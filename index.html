@@ -432,7 +432,7 @@ document.addEventListener("touchmove", function(e){
 
     <section id="mapSection" aria-label="地圖選擇與我的地圖">
       <h2>選擇地圖</h2>
-      <p class="mapHint">選一張地圖來玩（多人時由房主選，大家會用同一張）。也可以上傳房間／辦公室的影片或照片當參考，自己拖曳家具位置做一張新地圖。影片只是參考、不會自動掃描生成，家具位置要在編輯器裡自己調整。地圖存在這台裝置的瀏覽器裡，下次開啟還在。</p>
+      <p class="mapHint">選一張地圖來玩（多人時由房主選，大家會用同一張）。也可以上傳房間／辦公室的影片或照片當參考，自己拖曳物件位置做一張新地圖。影片只是參考、不會自動掃描生成，家具位置要在編輯器裡自己調整。地圖存在這台裝置的瀏覽器裡，下次開啟還在。</p>
       <div id="mapChips"></div>
       <div class="mapBtnRow">
         <button class="mapBtn" id="btnNewMap" type="button">＋ 上傳影片做新地圖</button>
@@ -443,7 +443,7 @@ document.addEventListener("touchmove", function(e){
 
     <p class="soloHead">單人模式</p>
     <div class="modeRow solo">
-      <button class="modeBtn" id="btnSeekMode" type="button"><b>我來找</b><span>拖曳轉視角，雙指開合或滑鼠滾輪調遠近。拿愛的小手找 3 個躲起來的小小人物，靠近揮打、打到屁股就找到，5 分鐘內全部打中。箱子和小道具可以用手拖開檢查。</span></button>
+      <button class="modeBtn" id="btnSeekMode" type="button"><b>我來找</b><span>拖曳轉視角，雙指開合或滑鼠滾輪調遠近。拿愛的小手找 3 個躲起來的小小人物，靠近揮打、打到屁股就找到，5 分鐘內全部打中。小道具可以用手拖開檢查。</span></button>
       <button class="modeBtn alt" id="btnHideMode" type="button"><b>我來躲</b><span>白色小人走到任何位置站好就躲好了，旁邊小調色盤選顏色，直接在小人身上塗。1 分鐘躲藏、鬼找 5 分鐘，躲著時滑動畫面看外面。</span></button>
     </div>
     <p class="howto">操作：左邊搖桿移動、拖曳畫面轉視角（躲起來之後也能自由滑動看外面情況）。電腦可用 WASD 移動、滑鼠拖曳、空白鍵跳躍、E 鍵互動、Q 鍵換姿勢。靠近紙箱或小道具時，用手指或滑鼠拖曳就能把東西移開，檢查後面有沒有躲人。按「跳」可以跳上/爬到紙箱、桌子、櫃子、層架上面或角落站好躲藏，再跳一次跳下來。躲藏不用按按鈕：白色小人走到想躲的位置站好，旁邊就會出現小調色盤，在小調色盤選顏色，直接在畫面的小人身上塗抹就好；想換位置直接走過去再站好。躲好後按調色盤下面的「姿勢」可以換站立、蹲下、坐下、躺下、貼牆站、手舉起，配合躲的位置。人物從一開始就是固定的小尺寸。</p>
@@ -451,11 +451,11 @@ document.addEventListener("touchmove", function(e){
   </div>
 </div>
 
-<!-- 地圖編輯器：上傳影片/照片參考，俯視拖曳家具位置 -->
+<!-- 地圖編輯器：上傳影片/照片參考，俯視拖曳物件位置 -->
 <div id="mapEditor" class="hidden" role="dialog" aria-label="地圖編輯器">
   <div class="edPanel">
     <h2 id="edTitle">做一張新地圖</h2>
-    <p class="edNote">上傳房間或辦公室的影片／照片當參考（影片可以擷取一張畫面），再在右邊俯視圖拖曳家具到你想要的位置。影片只是供你對照，不會自動掃描或生成地圖，家具位置請自己調整。編輯時 3D 房間會即時跟著變，儲存後下次開啟還能選這張地圖玩。</p>
+    <p class="edNote">上傳房間或辦公室的影片／照片當參考（影片可以擷取一張畫面），再在右邊俯視圖拖曳物件到你想要的位置。影片只是供你對照，不會自動掃描或生成地圖，家具位置請自己調整。編輯時 3D 房間會即時跟著變，儲存後下次開啟還能選這張地圖玩。</p>
     <div class="edGrid">
       <div>
         <p class="edLabel">地圖名稱</p>
@@ -471,9 +471,9 @@ document.addEventListener("touchmove", function(e){
         <p id="edStatus"></p>
       </div>
       <div>
-        <p class="edLabel">俯視編輯：拖曳家具調整位置（上方是房間後方）</p>
-        <canvas id="edCanvas" width="640" height="480" aria-label="俯視家具位置編輯"></canvas>
-        <p id="edItemName">點選一件家具來拖曳</p>
+        <p class="edLabel">俯視編輯：拖曳物件調整位置（上方是房間後方）</p>
+        <canvas id="edCanvas" width="640" height="480" aria-label="俯視物件位置編輯"></canvas>
+        <p id="edItemName">點選一件物件來拖曳</p>
         <div id="edItems"></div>
         <div class="edBtnRow">
           <button class="edBtn" id="edRotate" type="button">旋轉 45°</button>
@@ -6054,6 +6054,7 @@ function roomZoneAt(x,z){
   if(best && bestD<=1.2){
     return { id:best.id, name:best.name, camoName:best.camoName, camo:best.camo, dist:bestD };
   }
+  if(activeStation)return {id:null,name:currentBase==="reef"?"海床上":"發射平台上",camoName:currentBase==="reef"?"淺金沙地":"藍灰合金",camo:currentBase==="reef"?["#eccb91","#deb982","#ffe4b1","#ba9465"]:["#48577a","#576689","#223253","#55eeff"],dist:bestD};
   var nearWall=(x<-3.25||x>3.25||z<-2.25||z>2.25);
   if(nearWall){
     return { id:null, name:"辦公室牆邊", camoName:"淺灰白牆面與淺色地板", camo:["#e6eae2","#e8e6da","#f4f6f2","#cdd4ca"], dist:bestD };
@@ -6203,7 +6204,7 @@ var userMaps=[];
 
 function captureBases(){
   var out={};
-  ["office"].forEach(function(base){
+  Object.keys(MAP_SPOTS).forEach(function(base){
     out[base]={ spots:{}, zones:MAP_ZONES[base].map(function(z){ return {x:z.x,z:z.z}; }) };
     MAP_SPOTS[base].forEach(function(sp){
       out[base].spots[sp.id]={
@@ -6256,12 +6257,12 @@ var MAP_ITEMS={
   ]
 };
 function defaultItemState(base){
-  var st={};
+  var st=base==="office"?{}:{theme:base};
   MAP_ITEMS[base].forEach(function(it){ st[it.id]={ x:it.defX, z:it.defZ, rot:0 }; });
   return st;
 }
 function currentItemState(base){
-  var st=activeStation?{theme:activeStation.id}:{};
+  var st=base==="office"?{}:{theme:base};
   MAP_ITEMS[base].forEach(function(it){ st[it.id]={ x:it.curX, z:it.curZ, rot:it.curRot }; });
   return st;
 }
@@ -6288,92 +6289,265 @@ function buildClueProps(){
     return g;
   });
 }
-var stationMaps={}, activeStation=null;
-function makeStation(id,name,tag,layout,props){
-  var items=defaultItemState("office");
-  items.theme=id;
-  Object.keys(layout).forEach(function(key){
-    var p=layout[key]; items[key]={x:p[0],z:p[1],rot:(p[2]||0)*Math.PI/2};
-  });
-  var sea=id==="reef", c=document.createElement("canvas");
-  c.width=1024;c.height=400;
-  var ctx=c.getContext("2d"), grad=ctx.createLinearGradient(0,0,0,400);
-  grad.addColorStop(0,sea?"#56e4da":"#100f39");
-  grad.addColorStop(1,sea?"#04305d":"#7456ac");
-  ctx.fillStyle=grad;ctx.fillRect(0,0,1024,400);
-  function oval(x,y,a,b,color,angle){
-    ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,a,b,angle||0,0,Math.PI*2);ctx.fill();
-  }
-  for(var i=0;i<240;i++){
-    var x=i*397%1024,y=i*i*37%400,r=1+i%4;
-    oval(x,y,r*.6,r*.6,"#ffffff85");
-  }
-  if(sea){
-    for(var j=0;j<9;j++){
-      ctx.fillStyle="#ccffff20";ctx.beginPath();ctx.moveTo(j*136,0);ctx.lineTo(j*136+44,0);ctx.lineTo(j*136-138,400);ctx.fill();
-    }
-    for(var i=0;i<19;i++){
-      var x=40+i*163%940,y=60+i*i*17%195;
-      var ink=["#ffc65d","#ff7c69","#acf6df"][i%3];
-      ctx.fillStyle=ink;ctx.beginPath();ctx.moveTo(x+12,y);ctx.lineTo(x+32,y-10);ctx.lineTo(x+32,y+10);ctx.fill();
-      oval(x,y,19,10,ink);oval(x-9,y-2,2.5,2.5,"#012d50");
-    }
-    for(var i=0;i<56;i++){
-      var x=i*19,h=22+i*37%95;
-      oval(x,399,10,h,i%3?"#0c948b":"#ff8079",Math.sin(i)*.4);
-      oval(x+10,400-h*.45,6,h*.48,"#49d5b6",.7);
-    }
-  }else{
-    oval(230,175,142,18,"#ffc989",-.32);
-    var g=ctx.createLinearGradient(202,100,260,260);
-    g.addColorStop(0,"#ffe5a3");g.addColorStop(.5,"#ff856c");g.addColorStop(1,"#752e78");
-    oval(230,175,85,85,g);
-    ctx.strokeStyle="#ffe8ac";ctx.lineWidth=9;ctx.beginPath();ctx.ellipse(230,175,142,19,-.32,0,Math.PI);ctx.stroke();
-    oval(787,140,54,54,"#87dcff");oval(804,129,46,46,"#4653a7");
-    for(var i=0;i<12;i++)oval(38+i*94,420,94,46+i*53%61,"#30285b");
-  }
-  ctx.fillStyle="#091d37";ctx.fillRect(0,350,1024,50);
-  ctx.fillStyle="#a4ffff";ctx.font="bold 24px monospace";
-  ctx.fillText(sea?"02     P A C I F I C    /    REEF LAB":"01     O R B I T    /    STAR LAB",38,383);
-  var wall=new THREE.CanvasTexture(c);wall.colorSpace=THREE.SRGBColorSpace;
-  var floor=document.createElement("canvas");floor.width=floor.height=512;
-  var f=floor.getContext("2d");f.fillStyle=sea?"#73baba":"#495576";f.fillRect(0,0,512,512);
-  f.strokeStyle=sea?"#b3e9d4":"#7788ab";f.lineWidth=2;
-  for(var i=0;i<8;i++)for(var j=0;j<6;j++)f.strokeRect(i*64,j*512/6,64,512/6);
-  f.strokeStyle=sea?"#ffe5ab":"#80ecff";f.lineWidth=5;f.strokeRect(19,24,474,464);
-  f.beginPath();f.ellipse(256,256,94,125,0,0,Math.PI*2);f.stroke();
-  var tile=new THREE.CanvasTexture(floor);tile.colorSpace=THREE.SRGBColorSpace;
-  stationMaps[id]={id:id,name:name,tag:tag,items:items,props:props,thumb:c.toDataURL("image/jpeg",.81),
-    wall:new THREE.MeshBasicMaterial({map:wall}),floor:new THREE.MeshStandardMaterial({map:tile})};
+var stationMaps={},activeStation=null,officeProps,officeMeshes;
+function createWorld(id,name,tag,spawn,entry){
+  var root=new THREE.Group();
+  root.name=id;root.visible=false;scene.add(root);
+  MAP_SPOTS[id]=[];MAP_ITEMS[id]=[];MAP_COLLIDERS[id]=[];MAP_ZONES[id]=[];
+  MAP_SPAWN[id]=spawn;MAP_MINI[id]=spawn;
+  var world=stationMaps[id]={id:id,name:name,tag:tag,root:root,entry:entry,props:[],meshes:[],motion:[]};
+  world.landmark=function(key,label,x,z,w,d,height,side,colors){
+    var g=new THREE.Group();g.name=key;g.position.set(x,0,z);root.add(g);
+    var index=MAP_ITEMS[id].length;
+    var dx=side[0],dz=side[1],px=x+dx*(w/2+.13),pz=z+dz*(d/2+.13);
+    var spot={id:key,baseId:key,name:label+"旁",check:[px+dx*.4,pz+dz*.4],hide:[px,pz],
+      peek:[px,0,pz],eye:[px,.3,pz],face:Math.atan2(dx,dz),peekBend:.35,
+      camoName:label, camo:colors,verb:"搜尋"+label,checked:false,hasHider:false,isPlayerPoint:false};
+    MAP_SPOTS[id].push(spot);
+    MAP_ZONES[id].push({id:key,x:x,z:z,name:spot.name,camoName:label,camo:colors});
+    MAP_COLLIDERS[id].push({});
+    MAP_ITEMS[id].push(mapItem(key,label,[g],w,d,colors[0],{spot:key,zone:index,collider:index,tops:[height]}));
+    return g;
+  };
+  world.prop=function(key,x,z,w,h){
+    var g=new THREE.Group();g.position.set(x,0,z);root.add(g);
+    world.props.push({id:key,group:g,defX:x,defZ:z,defRot:0,w:w,d:w,h:h,col:null,surf:null});
+    return g;
+  };
+  world.finish=function(){
+    world.props.forEach(function(p){p.group.traverse(function(m){if(m.isMesh){m.userData.movableId=p.id;world.meshes.push(m);}});});
+    world.items=defaultItemState(id);
+  };
+  return world;
 }
-var stationWalls=officeGroup.children.filter(function(m){return m.geometry && m.geometry.type==="PlaneGeometry" && m.geometry.parameters.height===ROOM.h;});
-var originalWalls=stationWalls.map(function(m){return m.material;}), originalFloor=officeFloor.material;
-function applyStation(theme){
-  activeStation=stationMaps[theme]||null;
-  stationWalls.forEach(function(m,i){m.material=activeStation?activeStation.wall:originalWalls[i];});
-  officeFloor.material=activeStation?activeStation.floor:originalFloor;
-  [officeWhiteboard,officeProjScreen,officeGlassBoard,officeScreens].forEach(function(m){m.visible=!activeStation;});
-  movableProps.forEach(function(p,i){
-    if(!p.home)p.home=[p.defX,p.defZ];
-    var pos=activeStation?activeStation.props[i]:p.home;
-    p.defX=pos[0];p.defZ=pos[1];
+function hoop(parent,r,t,color,x,y,z,tilt){
+  var m=new THREE.Mesh(new THREE.TorusGeometry(r,t,7,48),new THREE.MeshBasicMaterial({color:color}));
+  m.rotation.x=tilt||0;m.position.set(x,y,z);parent.add(m);return m;
+}
+function shape(parent,geo,col,x,y,z){
+  var m=new THREE.Mesh(geo,mat(col,.67));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+function pebble(parent,color,x,y,z,a,b,c){
+  var m=shape(parent,new THREE.DodecahedronGeometry(1,0),color,x,y,z);
+  m.scale.set(a,b,c);return m;
+}
+function worldSky(world,sea){
+  var tex=canvasTex(2048,768,function(c,w,h){
+    var g=c.createLinearGradient(0,0,0,h);
+    g.addColorStop(0,sea?"#affff4":"#080625");g.addColorStop(.47,sea?"#149eb5":"#311961");g.addColorStop(1,sea?"#032545":"#111831");
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+    var seed=379;
+    function noise(){seed=seed*16807%2147483647;return seed/2147483647;}
+    for(var i=0;i<1800;i++){
+      c.fillStyle=i%5?"#ddffff88":"#ffffff";var n=noise()*2.4;c.fillRect(noise()*w,noise()*h,n,n);
+    }
+    if(sea){
+      for(var j=0;j<42;j++){
+        var x=noise()*w;c.fillStyle="#bdfefa18";c.beginPath();c.moveTo(x,0);c.lineTo(x+noise()*80,0);c.lineTo(x-220,600);c.fill();
+      }
+      for(var j=0;j<120;j++){
+        c.fillStyle="#06466a77";c.beginPath();c.ellipse(j*18,592,25,noise()*184,0,0,7);c.fill();
+      }
+    }else{
+      for(var j=0;j<3;j++){
+        var x=330+670*j,y=298+38*j;
+        c.save();c.translate(x,y);c.rotate(-.32);
+        var p=c.createLinearGradient(0,-95,0,95);
+        p.addColorStop(0,j===1?"#fff1bd":"#a3fdff");p.addColorStop(.5,j===1?"#ef8251":"#567ee8");p.addColorStop(1,"#322064");
+        c.fillStyle=p;c.beginPath();c.arc(0,0,90,0,7);c.fill();
+        c.strokeStyle="#ffe7b9";c.lineWidth=9;c.beginPath();c.ellipse(0,0,145,20,0,-.9,4.04);c.stroke();c.restore();
+      }
+    }
   });
-  resetMovableProps();
+  world.thumb=tex.image.toDataURL("image/jpeg",.8);
+  var sky=new THREE.Mesh(new THREE.CylinderGeometry(21,21,24,80,1,true),new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:false}));
+  sky.renderOrder=-5;world.root.add(sky);
+}
+function buildOrbit(){
+  var W=createWorld("orbit","星環觀測站","火箭發射台",[0,2.26],[0,-2.64]),root=W.root;
+  worldSky(W,false);
+  var navy=0x223253,white=0xd7e5ff,hot=0xff653a,aqua=0x55eeff,gold=0xffba40;
+  var ice=["#d7e5ff","#42648a","#55eeff","#223253"],fire=["#ff653a","#fff3dc","#ffba40","#283959"];
+  root.add(rbox(8.12,.28,6.12,.12,navy,0,-.15,0));
+  for(var i=0;i<8;i++)for(var j=0;j<6;j++){
+    root.add(box(.985,.035,.985,(i+j)%2?0x48577a:0x576689,i-3.5,-.017,j-2.5));
+  }
+  for(var sign of [-1,1]){
+    root.add(box(.055,.05,6,aqua,sign*3.96,.02,0),box(8,.05,.055,aqua,0,.02,sign*2.96));
+    for(var j=0;j<12;j++)root.add(box(.18,.008,.066,gold,sign*.66,.009,j*.47-2.6));
+    for(var k=0;k<4;k++){
+      var panel=new THREE.Group();root.add(panel);panel.position.set(sign*5.2,-.42,k*1.6-2.4);panel.rotation.z=sign*.18;
+      panel.add(box(2.4,.07,1.46,0x28357d,0,0,0));
+      for(var a=0;a<7;a++)panel.add(box(.016,.02,1.46,0x9ed4fc,a*.39-1.17,.04,0));
+      for(var a of [-.71,0,.71])panel.add(box(2.4,.02,.02,white,0,.04,a));
+    }
+  }
+  for(var i=0;i<58;i++){
+    var a=i*2.4,r=8+i%9;
+    pebble(root,0x665987,Math.sin(a)*r,(i*29%17)-8,Math.cos(a)*r,.25+i%5*.14,.27+i%3*.21,.45).castShadow=false;
+  }
+  function pad(g,r,h){g.add(cyl(r,r,h,navy,0,h/2,0,12));hoop(g,r*.92,.024,aqua,0,h,0,Math.PI/2);}
+  var g=W.landmark("launch","曙光號火箭",-2.53,-1.67,1.38,1.38,.22,[1,0],fire);
+  pad(g,.72,.22);g.add(cyl(.32,.32,1.42,white,0,1.07,0),cyl(.015,.325,.66,hot,0,2.11,0),cyl(.33,.33,.16,hot,0,.64,0));
+  for(var s of [-1,1]){
+    g.add(cyl(.13,.13,.84,gold,s*.4,.72,0),cyl(.01,.13,.25,hot,s*.4,1.265,0));
+    var fin=box(.12,.59,.42,hot,s*.45,.53,0);fin.rotation.z=-s*.26;g.add(fin);
+  }
+  hoop(g,.151,.033,navy,0,1.34,.307);g.add(ball(.146,0x249dd2,0,1.34,.28));
+  var g=W.landmark("core","懸浮星核",0,-.58,1.28,1.28,.32,[0,1],ice);
+  pad(g,.66,.32);
+  var crystal=shape(g,new THREE.OctahedronGeometry(.36),aqua,0,1,0);
+  crystal.material.emissive.setHex(0x087eab);
+  var orbitA=hoop(g,.59,.027,gold,0,1,0,.62),orbitB=hoop(g,.5,.02,aqua,0,1,0,-.82);
+  W.motion.push(function(t){orbitA.rotation.y=t;orbitB.rotation.y=-t*.7;crystal.rotation.y=t;crystal.position.y=1+.07*Math.sin(t*2);});
+  var g=W.landmark("dish","深空天線",2.52,-1.88,1.25,1.14,.39,[0,1],ice);
+  pad(g,.58,.39);g.add(cyl(.09,.22,.71,white,0,.73,0));
+  var dish=new THREE.Group();g.add(dish);dish.position.y=1.32;dish.rotation.x=-.72;dish.rotation.z=.32;
+  var bowl=shape(dish,new THREE.SphereGeometry(.74,26,10,0,Math.PI*2,2.1,Math.PI-2.1),white,0,.39,0);
+  bowl.material.side=THREE.DoubleSide;dish.add(cyl(.028,.028,.63,navy,0,-.04,0),ball(.09,hot,0,.29,0));
+  hoop(dish,.64,.028,aqua,0,.018,0,Math.PI/2);
+  var g=W.landmark("rover","月球探測車",2.21,.29,1.45,.88,.63,[0,1],fire);
+  g.add(rbox(1.26,.4,.74,.08,gold,0,.42,0),rbox(.72,.3,.59,.05,white,-.16,.74,0),box(.65,.17,.04,navy,-.16,.76,.3));
+  for(var x of [-.5,0,.5])for(var s of [-1,1]){
+    var wheel=cyl(.19,.19,.15,navy,x,.19,s*.4);wheel.rotation.x=Math.PI/2;g.add(wheel);
+    var hub=cyl(.092,.092,.17,white,x,.19,s*.4);hub.rotation.x=Math.PI/2;g.add(hub);
+  }
+  g.add(cyl(.02,.02,.58,navy,.38,.88,0),ball(.074,hot,.38,1.18,0));
+  for(var s of [-1,1]){
+    var g=W.landmark("cell"+s,s<0?"藍光能源柱":"琥珀能源柱",s*3.14,1.96,.82,.83,1.18,[-s,0],s<0?ice:fire);
+    pad(g,.42,.16);g.add(cyl(.31,.31,.94,s<0?aqua:gold,0,.64,0),cyl(.4,.4,.14,white,0,1.12,0));
+    for(var h of [.32,.62,.92])g.add(cyl(.33,.33,.055,navy,0,h,0));
+  }
+  var g=W.landmark("dock","太空艙",-2.57,.4,1.64,.94,.94,[1,0],ice);
+  g.add(rbox(1.57,.94,.94,.21,white,0,.47,0),rbox(1.42,.45,.08,.04,navy,0,.54,.46));
+  for(var x of [-.44,0,.44]){hoop(g,.14,.02,aqua,x,.54,.515);g.add(ball(.109,0x35619f,x,.54,.5));}
+  var g=W.landmark("steps","升降跳台",-1.4,1.9,.84,.84,.48,[0,-1],ice);pad(g,.44,.48);
+  var g=W.landmark("probe","導航信標",1.53,2.18,.62,.65,.64,[0,-1],fire);pad(g,.34,.64);
+  var g=W.landmark("relay","訊號中繼台",1.04,-2.39,.7,.7,.81,[-1,0],ice);pad(g,.36,.81);
+  [[-3.45,1.25],[3.41,-.86],[-1.2,-2.52],[.86,1.05]].forEach(function(p,i){
+    var g=W.prop("battery"+i,p[0],p[1],.4,.48);
+    g.add(cyl(.18,.18,.42,white,0,.24,0,8),cyl(.2,.2,.18,hot,0,.24,0,8));
+    for(var h of [.04,.44])g.add(cyl(.2,.2,.08,navy,0,h,0,8));
+  });
+  W.finish();
+}
+function buildReef(){
+  var W=createWorld("reef","珊瑚海底站","沉船尋寶",[-.45,2.32],[3.43,-2.44]),root=W.root;
+  worldSky(W,true);
+  var rose=0xff6868,amber=0xffbc46,pearl=0xffebcd,rock=0x417582,teal=0x168b91;
+  var reef=["#417582","#168b91","#63ced0","#114966"],red=["#ff6868","#ffbaa0","#ffbc46","#cd394c"],wood=["#854632","#cd8650","#553548","#ffbc46"];
+  var sand=canvasTex(1024,768,function(c,w,h){
+    c.fillStyle="#eccb91";c.fillRect(0,0,w,h);
+    for(var i=0;i<3800;i++){c.fillStyle=i%2?"#ae7b4944":"#fff8ca77";c.fillRect(i*173%1024,i*i*13%769,2+i%4,2);}
+    c.strokeStyle="#fffbd64d";c.lineWidth=6;
+    for(var j=0;j<19;j++){c.beginPath();for(var i=0;i<=1024;i+=6)c.lineTo(i,j*45+11*Math.sin(i*.023+j*.4)+5*Math.cos(i*.041));c.stroke();}
+  });
+  var bed=new THREE.Mesh(new THREE.PlaneGeometry(8.1,6.1),new THREE.MeshStandardMaterial({map:sand}));
+  bed.rotation.x=-Math.PI/2;bed.receiveShadow=true;root.add(bed);
+  root.add(box(30,.1,30,0x418e91,0,-.22,0));
+  for(var j=0;j<56;j++){
+    var a=j*Math.PI/28,x=4.26*Math.sin(a),z=3.26*Math.cos(a);
+    if(Math.abs(x)<4 && Math.abs(z)<3){var k=Math.min(4.28/Math.abs(x),3.28/Math.abs(z));x*=k;z*=k;}
+    pebble(root,j%2?rock:teal,x,-.11,z,.32,.24+j%4*.043,.31);
+    var a=j*2.4,r=8+j%5;
+    pebble(root,j%2?teal:rock,r*Math.cos(a),-.24,r*Math.sin(a),1.4,.6+j%7*.54,1.32).castShadow=false;
+  }
+  function coral(g,x,y,z,col,h){
+    var stem=cyl(.052,.09,h,col,x,y+h/2,z,8);g.add(stem);
+    for(var s of [-1,1]){
+      var arm=cyl(.044,.065,h*.48,col,x+s*h*.155,y+h*(s===1?.4:.61),z,8);arm.rotation.z=-s*.86;g.add(arm);
+      g.add(cyl(.04,.045,h*.32,col,x+s*h*.33,y+h*(s===1?.7:.91),z,8));
+      g.add(ball(.052,pearl,x+s*h*.33,y+h*(s===1?.86:1.07),z));
+    }
+  }
+  var g=W.landmark("wreck","沉船甲板",-1.72,-1.45,2.58,1.04,.75,[0,1],wood);
+  g.add(rbox(2.48,.65,.95,.17,0x67383a,0,.36,0),box(2.58,.1,1.03,0xdb9453,0,.72,0));
+  for(var i=0;i<3;i++)g.add(box(2.39,.034,.99,0x9d5b35,0,.22+i*.18,0));
+  for(var x of [-.83,-.28,.28,.83]){
+    hoop(g,.116,.023,amber,x,.43,.51);var port=cyl(.106,.106,.04,0x143444,x,.43,.5);port.rotation.x=Math.PI/2;g.add(port);
+  }
+  var mast=cyl(.039,.069,1.79,0x603d32,-.35,1.6,0);g.add(mast);
+  g.add(box(1.47,.055,.055,0x67383a,-.35,2.09,0));
+  var sail=shape(g,new THREE.PlaneGeometry(1.32,.85,10,6),pearl,-.35,1.63,.07);
+  sail.material.side=THREE.DoubleSide;
+  var verts=sail.geometry.attributes.position;
+  for(var i=0;i<verts.count;i++){verts.setZ(i,.17*Math.cos(verts.getX(i)*2.3));if(verts.getY(i)<-.4)verts.setY(i,-.44+(i%3)*.075);}
+  sail.geometry.computeVertexNormals();
+  g.add(box(.42,.19,.04,rose,-.13,2.36,0));coral(g,.87,.77,0,rose,.52);
+  for(var s of [-1,1]){
+    var x=1.54+s*.87;
+    var g=W.landmark("arch"+s,s<0?"海蝕拱門西柱":"海蝕拱門東柱",x,-.58,.65,.82,1.53,[0,1],reef);
+    for(var i=0;i<4;i++)pebble(g,i%2?rock:teal,0,.21+i*.35,0,.41-i*.022,.29,.47);
+    g.add(cyl(.34,.33,.12,0x66bfa6,0,1.47,0,8));
+  }
+  var bridge=new THREE.Group();root.add(bridge);W.bridge=bridge;
+  bridge.add(rbox(2.34,.31,.84,.145,rock,0,0,0));
+  coral(bridge,.75,.14,0,rose,.4);coral(bridge,-.83,.14,0,amber,.33);
+  var g=W.landmark("clam","珍珠貝",-2.84,1.47,1.44,1.07,.33,[1,0],red);
+  g.add(cyl(.68,.44,.28,0xff9d91,0,.17,0,12));
+  for(var i=-4;i<=4;i++){
+    var rib=ball(.145,i%2?0xff9eaf:0xffc6b0,i*.122,.64-Math.abs(i)*.048,-.26);
+    rib.scale.set(1,3.72,1);rib.rotation.z=-i*.205;rib.rotation.x=-.28;g.add(rib);
+  }
+  g.add(ball(.3,0xfff6e5,0,.57,.13,.12));
+  var g=W.landmark("gold","海盜寶藏",1.61,1.63,1.05,.75,.64,[-1,0],wood);
+  g.add(rbox(1.05,.65,.75,.12,0x9d4c27,0,.33,0),box(1.075,.06,.772,amber,0,.39,0));
+  for(var s of [-1,1])g.add(rbox(.09,.69,.78,.04,amber,s*.36,.34,0));
+  g.add(box(.18,.2,.04,amber,0,.34,.41),ball(.048,0x362434,0,.36,.43));
+  [[-3.37,-.08],[-.74,.57],[3.17,1.43],[1.51,-2.29],[-3.49,-2.46]].forEach(function(p,i){
+    var h=[.4,.67,.87,.48,.39][i],g=W.landmark("garden"+i,["鹿角珊瑚","彩虹礁","管狀海綿","海葵花園","火焰珊瑚"][i],p[0],p[1],.86,.77,h,i===3?[1,0]:i===4?[1,0]:i===2?[0,-1]:[1,0],i%2?reef:red);
+    pebble(g,rock,0,h*.45,0,.55,h*.68,.48);g.add(cyl(.42,.46,.105,0x56ac9a,0,h-.052,0,8));
+    if(i%2===0&&i!==2){coral(g,-.12,h,0,rose,.8);coral(g,.21,h,.12,amber,.43);}
+    else for(var j=0;j<5;j++){
+      var a=j*1.257,x=.25*Math.sin(a),z=.24*Math.cos(a),v=.31+j*.081;
+      g.add(cyl(.098,.071,v,j%2?0xb36de5:amber,x,h+v/2,z,9));
+      hoop(g,.09,.02,pearl,x,h+v,z,Math.PI/2);
+    }
+  });
+  [[-3.44,2.51],[-1.57,1.91],[3.44,-1.5],[-1.84,.28]].forEach(function(p,i){
+    var g=W.prop("urchin"+i,p[0],p[1],.41,.39);
+    pebble(g,0x7649ac,0,.19,0,.22,.21,.22);
+    for(var j=0;j<8;j++){var a=j*.785;var spike=cyl(.008,.046,.19,0xcd9efc,.181*Math.sin(a),.27,.181*Math.cos(a),6);spike.rotation.z=-.93;spike.rotation.y=a;g.add(spike);}
+  });
+  for(var i=0;i<13;i++){
+    let fish=new THREE.Group(),index=i;
+    root.add(fish);var col=i%2?0xff9634:0xffde59;
+    var body=ball(.13,col,0,0,0);body.scale.set(1.8,.91,.52);fish.add(body);
+    var tail=cyl(.13,.01,.15,col,-.254,0,0,3);tail.rotation.z=Math.PI/2;fish.add(tail);
+    for(var s of [-1,1])fish.add(ball(.024,0x111932,.144,.031,s*.051));
+    fish.add(cyl(.074,.074,.055,pearl,0,0,0).rotateZ(Math.PI/2));
+    W.motion.push(function(t){var a=t*.23+index*.43;fish.position.set(5.4*Math.sin(a),1.65+index%5*.35+.13*Math.sin(t*2+index),4.5*Math.cos(a));fish.rotation.y=a+.1*Math.sin(6*t+index);});
+  }
+  W.finish();
 }
 function initStations(){
-  makeStation("orbit","星環觀測站","雙廊探索",{
-    deskA:[-1.85,.04,1],deskB:[.65,.04,1],orange:[3.58,-.35],orangeTable:[-.55,-2.47,2],
-    lowShelf:[-.65,2.57,2],boxes:[2.34,-2.38],hardCases:[2.43,-1.13],
-    tape:[2.22,.45],rack:[-3.54,.24],shelf:[-3.55,1.99]
-  },[[-.55,.3],[-2,2.56],[2.96,1.37],[-3.18,-2.5],[-.55,-1.48],[1.93,-.29]]);
-  makeStation("reef","珊瑚海底站","交錯迷宮",{
-    deskA:[.97,-1.41],deskB:[-1.03,.75,2],orangeTable:[-.54,2.47],
-    lowShelf:[-2.52,-2.57],boxes:[-2.25,-1.25],hardCases:[2.43,.58],
-    tape:[1.94,-.14],rack:[-3.55,.06],shelf:[-3.54,1.98],cabinet:[3.59,1.04],
-    orange:[3.56,-1.35],floorMonitors:[3.62,-2.25]
-  },[[1.44,1.08],[-2.73,2.14],[2.96,1.67],[-1.43,-.52],[.14,-2.56],[2.51,-2.56]]);
+  officeProps=movableProps;officeMeshes=movableMeshes;
+  buildOrbit();buildReef();MAP_BASES=captureBases();
 }
-
+function switchWorld(base){
+  activeStation=stationMaps[base]||null;
+  officeGroup.visible=!activeStation;
+  officeProps.forEach(function(p){p.group.visible=!activeStation;});
+  Object.values(stationMaps).forEach(function(w){w.root.visible=w===activeStation;});
+  movableProps=activeStation?activeStation.props:officeProps;
+  movableMeshes=activeStation?activeStation.meshes:officeMeshes;
+  dragProp=null;dragPointerId=null;resetMovableProps();
+  var sea=base==="reef";
+  scene.background.setHex(sea?0x389cab:activeStation?0x100c34:0xe8dcc4);
+  scene.fog=sea?new THREE.FogExp2(0x48adbc,.088):null;
+  ceilLight.color.setHex(sea?0xc3fffb:activeStation?0xc0daff:0xffe4b8);
+  lampLight.color.setHex(sea?0xffb892:activeStation?0x887aff:0xffc37a);
+}
+function bridgeSurface(){
+  var left=mapItemById("reef","arch-1"),right=mapItemById("reef","arch1");
+  var x=(left.curX+right.curX)/2,z=(left.curZ+right.curZ)/2,span=Math.hypot(left.curX-right.curX,left.curZ-right.curZ);
+  var bridge=activeStation.bridge;
+  bridge.visible=span<2.8 && span>.83;
+  if(!bridge.visible)return;
+  bridge.position.set(x,1.64,z);bridge.rotation.y=Math.atan2(left.curZ-right.curZ,right.curX-left.curX);
+  bridge.scale.x=(span+.6)/2.34;
+  SURFACES.push({x:x,z:z,top:1.795,hw:(span+.6)/2,hd:.42,ux:Math.cos(bridge.rotation.y),uz:-Math.sin(bridge.rotation.y)});
+}
 // Cache horizontal furniture surfaces in world space, including rotated layouts.
 function addLandingFaces(group){
   group.updateWorldMatrix(true,true);
@@ -6394,10 +6568,10 @@ function addLandingFaces(group){
   });
 }
 function applyMap(base, state){
-  applyStation(state&&state.theme);
-  base="office";   /* 共用家具、碰撞與藏身點資料 */
+  base=state&&stationMaps[state.theme]&&!state.deskA?state.theme:base;
+  if(!Object.prototype.hasOwnProperty.call(stationMaps,base))base="office";
   currentBase=base;
-  officeGroup.visible=true;
+  switchWorld(base);
   SPOTS=MAP_SPOTS[base];
   ZONES=MAP_ZONES[base];
   colliders=MAP_COLLIDERS[base];
@@ -6445,14 +6619,15 @@ function applyMap(base, state){
     if(it.tops.length && it.id!=="tape") it.groups.forEach(addLandingFaces);
     if(it.collider>=0) COLLIDER_TOPS[it.collider]=it.tops||[];
   });
+  if(base==="reef") bridgeSurface();
   buildClueProps();
   if(typeof registerMovableSurfaces==="function") registerMovableSurfaces();
   resetOfficeVisuals();
   menuMini.group.position.set(MAP_MINI[base][0],0,MAP_MINI[base][1]);
   var desc=$("menuDesc"), note=$("menuNote");
   if(desc&&note&&activeStation){
-    desc.textContent=activeStation.id==="reef"?"魚群游過觀景窗，交錯的桌排擋住視線。繞到轉角，仔細找找紙箱後面！":"沿著雙廊搜索星環觀測站。穿過桌排之間的通道，別漏看層架和箱頂！";
-    note.textContent="長按拖開小箱子，或跳到家具上尋找藏身處。";
+    desc.textContent=activeStation.id==="reef"?"穿過海蝕拱門，在沉船與巨大珍珠貝之間搜尋。別漏掉珊瑚叢旁的小身影！":"登上發射平台，繞過曙光號火箭。看看月球車後方、旋轉星核下方和深空天線旁邊。";
+    note.textContent=activeStation.id==="reef"?"長按紫色海膽可移開，二段跳能登上海蝕拱門。":"長按橘白色電池可移開，利用跳台跳上太空艙。";
   }else if(desc&&note){
     desc.innerHTML="這是照辦公室照片重建的地圖：金屬網架層架、橘色長桌、綠隔板辦公桌、投影布幕、玻璃白板、淺綠置物櫃、滅火器和紙箱堆……到處都可能藏著小小人物。人物固定小小的、一開始是全白的，<b>站好躲起來後選顏色、直接在小人身上塗</b>，還能跳上桌子、箱子和層架上面躲。";
     note.textContent="辦公室是照你傳的照片重建的（沒有真人，螢幕、白板和標示只有簡化色塊）。多人連線在上方，單人模式在下方。";
@@ -6465,6 +6640,7 @@ function mapItemById(base,id){
 }
 /* 鬼從磨砂玻璃滑門進來，跟著地圖位置走 */
 function doorEntry(){
+  if(activeStation)return activeStation.entry.slice();
   var it=mapItemById(currentBase,"glassdoor");
   if(!it) return [-0.7,-2.66];
   var dx=-it.curX, dz=-it.curZ, d=Math.hypot(dx,dz)||1;
@@ -6632,7 +6808,7 @@ function tryStartPropDrag(e){
   var prop=movableById(hits[0].object.userData.movableId);
   if(!prop) return false;
   var dist=Math.hypot(prop.group.position.x-playerPos.x,prop.group.position.z-playerPos.z);
-  if(dist>1.75){ showToast("走近一點，才能用手把箱子移開",1600); return false; }
+  if(dist>1.75){ showToast("走近一點，才能用手把道具移開",1600); return false; }
   var pt=floorPointAt(e.clientX,e.clientY);
   if(!pt) return false;
   dragProp=prop; dragPointerId=e.pointerId;
@@ -6817,8 +6993,8 @@ function collide(pos, r, feetY){
   }
 }
 function segmentClear(ax,az,bx,bz){
-  var steps=22;
-  for(var i=2;i<steps-1;i++){
+  var steps=activeStation?Math.max(2,Math.ceil(Math.hypot(bx-ax,bz-az)/.08)):22;
+  for(var i=activeStation?1:2;i<(activeStation?steps:steps-1);i++){
     var t=i/steps, x=lerp(ax,bx,t), z=lerp(az,bz,t);
     for(var j=0;j<colliders.length;j++){
       var c=colliders[j], e=0.2;
@@ -6830,7 +7006,18 @@ function segmentClear(ax,az,bx,bz){
 var LANE_POINTS=[[0,-0.2],[-2.85,-0.2],[2.25,-0.2],[0,-2.05],[2.25,-1.55],[-2.85,0.7],[2.3,1.55],[0,1.62],[-1.9,1.62],[1.95,2.35],[-2.85,-2.05],[2.45,0.55],[-0.55,-0.2],[1.6,-2.05],[-2.2,2.35]];
 function findPath(ax,az,bx,bz){
   if(segmentClear(ax,az,bx,bz)) return [[bx,bz]];
-  var nodes=[[ax,az]].concat(LANE_POINTS).concat([[bx,bz]]);
+  var lanes=LANE_POINTS;
+  if(activeStation){
+    lanes=[];
+    colliders.forEach(function(c){
+      [c.minX-.25,c.maxX+.25].forEach(function(x){
+        [c.minZ-.25,c.maxZ+.25].forEach(function(z){
+          if(Math.abs(x)<3.79 && Math.abs(z)<2.79 && !insideCollider(x,z,.21)) lanes.push([x,z]);
+        });
+      });
+    });
+  }
+  var nodes=[[ax,az]].concat(lanes).concat([[bx,bz]]);
   var n=nodes.length, dist=[], prev=[], done=[];
   for(var i=0;i<n;i++){ dist.push(Infinity); prev.push(-1); done.push(false); }
   dist[0]=0;
@@ -6873,7 +7060,7 @@ function resetOfficeVisuals(){
 }
 function spotVisual(spot, done){
   var id=spot.baseId||spot.id;
-  var it=mapItemById("office",id);
+  var it=mapItemById(currentBase,id);
   if(it && it.groups[0] && id!=="tape"){
     shake(it.groups[0],0.035);
     sfxPop();
@@ -7205,7 +7392,7 @@ function startSeek(){
   $("hud").classList.remove("hidden");
   $("btnAction").textContent="愛的小手";
   setHUD("用愛的小手打到躲起來的小小人物！","小人物 0 / 3");
-  showToast("按跳躍上桌，空中再按可二段跳。長按拖開箱子，找到人按「愛的小手」！",4600);
+  showToast("空中再按跳躍可二段跳。長按拖開道具，找到人按「愛的小手」！",4600);
   sfxGiggle();
 }
 function startHide(){
@@ -7313,7 +7500,7 @@ function checkAround(){
       var zone=roomZoneAt(playerPos.x,playerPos.z);
       burst(new THREE.Vector3(playerPos.x,0.5,playerPos.z),[0xcfc4ae,0xb8a888],14,0.9);
       sfxWrong();
-      showToast("揮空了！靠近一點再揮愛的小手，或把箱子拖開看看後面",2000);
+      showToast("揮空了！靠近一點再揮愛的小手，或把道具拖開看看後面",2000);
     }
   });
 }
@@ -7839,7 +8026,7 @@ function selectedUserMap(){
 }
 function applySelectedMap(){
   var um=selectedUserMap();
-  if(um) applyMap("office", um.items);
+  if(um) applyMap(um.base||um.id, um.items);
   else applyMap("office", null);
 }
 function selectMap(id){
@@ -7914,7 +8101,7 @@ function openMapEditor(opts){
   opts=opts||{};
   var base, items, name, editingId=null, thumb=null;
   if(opts.userMap){
-    base="office";
+    base=stationMaps[opts.userMap.base]?opts.userMap.base:"office";
     items=JSON.parse(JSON.stringify(opts.userMap.items));
     name=opts.userMap.name; editingId=opts.userMap.id; thumb=opts.userMap.thumb||null;
   }else if(opts.fromCurrent){
@@ -7936,7 +8123,7 @@ function openMapEditor(opts){
   $("edTitle").textContent=editingId?"編輯地圖":"做一張新地圖";
   $("edName").value=name;
   $("edDelete").classList.toggle("hidden",!editingId);
-  $("edStatus").textContent="目前以「辦公室」的家具為基礎編輯。";
+  $("edStatus").textContent="目前編輯「"+(stationMaps[base]?stationMaps[base].name:"辦公室")+"」的場景物件。";
   resetEdPreview();
   if(thumb){
     var img=$("edImg"); img.src=thumb; img.style.display="block";
@@ -8070,7 +8257,7 @@ function edDragEnd(e){
 $("edCanvas").addEventListener("pointerup",edDragEnd);
 $("edCanvas").addEventListener("pointercancel",edDragEnd);
 $("edRotate").addEventListener("click",function(){
-  if(!edDraft||!edSelected){ $("edItemName").textContent="先點選一件家具再旋轉。"; return; }
+  if(!edDraft||!edSelected){ $("edItemName").textContent="先點選一件物件再旋轉。"; return; }
   var it=mapItemById(edDraft.base,edSelected);
   var st=edDraft.items[edSelected];
   st.rot=((st.rot||0)+Math.PI/4)%(Math.PI*2);
@@ -8098,7 +8285,7 @@ $("edSave").addEventListener("click",function(){
   if(!edDraft) return;
   var name=($("edName").value||"").trim()||("我的地圖 "+(userMaps.length+1));
   var id=edDraft.editingId||("map"+Date.now().toString(36));
-  var record={ id:id, name:name, base:"office",
+  var record={ id:id, name:name, base:edDraft.base,
     items:JSON.parse(JSON.stringify(edDraft.items)), thumb:edDraft.thumb||null };
   var replaced=false;
   userMaps=userMaps.map(function(m){ if(m.id===id){ replaced=true; return record; } return m; });
@@ -8128,14 +8315,14 @@ $("edFile").addEventListener("change",function(e){
   if(file.type.indexOf("video")===0){
     var v=$("edVideo");
     v.src=edObjectUrl; v.style.display="block";
-    $("edStatus").textContent="影片載入了：播放到想參考的畫面，按「擷取目前畫面」。再對照俯視圖拖曳家具。";
+    $("edStatus").textContent="影片載入了：播放到想參考的畫面，按「擷取目前畫面」。再對照俯視圖拖曳物件。";
   }else if(file.type.indexOf("image")===0){
     var img=$("edImg");
     img.onload=function(){
       if(edDraft) edDraft.thumb=edMakeThumb(img,img.naturalWidth,img.naturalHeight);
     };
     img.src=edObjectUrl; img.style.display="block";
-    $("edStatus").textContent="照片載入了：對照照片，在俯視圖拖曳家具到對應位置。";
+    $("edStatus").textContent="照片載入了：對照照片，在俯視圖拖曳物件到對應位置。";
   }else{
     $("edStatus").textContent="這個檔案不是影片或照片，請重新選擇。";
   }
@@ -8705,7 +8892,7 @@ function mpStartGame(msg){
   mp.phase="hidePhase";
   mp.foundIds={};
   mp.lastStates={};
-  applyMap("office", msg.items||null);
+  applyMap(msg.base||"office", msg.items||null);
   resetCommon();
   G.multi=true; G.mpFound=false;
   var me=null;
@@ -8755,7 +8942,7 @@ function mpSetPhase(phase,timeLeft){
     if(G.painting) closeCamo();
     if(G.mpRole==="seeker"){
       setHUD("開始找人！5 分鐘內找出所有人","找人階段");
-      showToast("時間到，開始找人！靠眼睛仔細找，箱子可以拖開檢查，靠近按「愛的小手」揮打。",4200);
+      showToast("時間到，開始找人！靠眼睛仔細找，道具可以拖開檢查，靠近按「愛的小手」揮打。",4200);
       sfxDoor();
     }else if(!G.hiddenSpot&&!G.mpFound){
       /* 還沒躲好就自動就地躲起來 */
@@ -8816,7 +9003,7 @@ function mpPressAction(){
         else mpSend({ type:"foundClaim", targetId:best });
       },240);
     }else{
-      showToast("揮空了！靠近一點再揮愛的小手，或把箱子拖開看看。",2200);
+      showToast("揮空了！靠近一點再揮愛的小手，或把道具拖開看看。",2200);
     }
     return;
   }
@@ -9151,7 +9338,7 @@ function updateTimers(dt){
     if(G.timeLeft<=0){
       G.timeLeft=0;
       var left=hiders.filter(function(c){ return !c.found; }).map(function(c){ return c.name; }).join("、");
-      endGame(false,"5 分鐘到了！","還有小小人物沒被找到："+left+"。他們可以躲在任何位置，只是保護色跟背景融在一起。下次仔細看家具旁邊、牆邊的小小身影，記得把箱子和小道具拖開檢查後面！");
+      endGame(false,"5 分鐘到了！","還有小小人物沒被找到："+left+"。他們可以躲在任何位置，只是保護色跟背景融在一起。下次仔細看物件旁邊、角落的小小身影，記得把小道具拖開檢查後面！");
     }
   }else if(G.phase==="hidePhase"){
     G.timeLeft-=dt;
@@ -9224,7 +9411,7 @@ function updatePrompt(){
       btn.textContent="愛的小手";
       btn.classList.remove("dim");
       text=G.phase==="hidePhase" ? "躲的人正在找位置站好、畫保護色，等一下就開始找！"
-        : "靠眼睛找，箱子可以拖開檢查；靠近躲的人按「愛的小手」揮打";
+        : "靠眼睛找，道具可以拖開檢查；靠近躲的人按「愛的小手」揮打";
     }else if(G.mpFound){
       btn.style.display="none";
       text="你被找到了，可以自由走動看其他人躲";
@@ -9247,7 +9434,7 @@ function updatePrompt(){
     btn.style.display="";
     btn.textContent="愛的小手";
     btn.classList.remove("dim");
-    text="靠眼睛仔細找，長按箱子再拖開檢查；靠近按「愛的小手」揮打";
+    text="靠眼睛仔細找，長按道具再拖開檢查；靠近按「愛的小手」揮打";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && !G.hiddenSpot){
     btn.style.display="none";   /* 躲藏不用按按鈕，站好就好 */
     text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，旁邊出現小調色盤";
@@ -9379,6 +9566,7 @@ function animate(){
   var dt=Math.min(0.05,(now-lastT)/1000);
   lastT=now;
   try{
+    if(activeStation) activeStation.motion.forEach(function(move){move(now*.001);});
     updateTweens(dt);
     updatePlayer(dt);
     if(G.multi) mpUpdateRemotes(dt);
