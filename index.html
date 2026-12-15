@@ -335,6 +335,7 @@
   #camoMeter { height:6px; border-radius:999px; background:#4a3a28; overflow:hidden; }
   #camoMeterFill { height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg,#d98a7a,#f2c879,#57c785); transition:width .35s; }
   /* 調色盤在旁邊時，搖桿和主畫面拖曳都照常能用：想換位置直接走、滑動看四周 */
+  body.painting #togglePalette { display:none !important; } /* 調色盤展開時水彩筆按鈕隱藏，不擋顏色 */
   body.painting #toast { left:auto; right:10px; transform:translateY(-6px); max-width:min(44vw,320px); }
   body.painting #toast.show { transform:translateY(0); }
   @media (max-width:760px){
@@ -7737,11 +7738,14 @@ renderer.domElement.addEventListener("pointermove",function(e){
   if(e.pointerId!==lookId) return;
   var dx=e.clientX-lookLast.x, dy=e.clientY-lookLast.y;
   lookLast={x:e.clientX,y:e.clientY};
-  /* 簡化版操作：轉向只用陀螺儀。移動時滑動不轉視角（不跟陀螺儀打架），
-     站著躲好時滑動看外面；陀螺儀關閉/不支援時滑動全程可用。畫畫模式不轉視角。 */
+  /* 手指上下滑隨時調整視角上下（移動中、站著、畫畫模式滑小人旁邊都可以）：
+     上滑鏡頭升高往下看、下滑鏡頭降低往上看；放手後陀螺儀以目前視角重新校正（lookEnd），不拉回去。
+     左右滑維持簡化版規則：轉向只用陀螺儀，移動時/畫畫時左右滑不轉向，
+     站著躲好或陀螺儀關閉時左右滑看外面。畫小人本身在 bodyPaintMove 已處理，不會誤觸。 */
+  eyeTilt=clamp(eyeTilt-dy*.007,-1.3,1.32);
   if(paintMode) return;
   if(gyroOn && inputVector().mag>0.04) return;
-  camYaw-=dx*.006;eyeTilt=clamp(eyeTilt-dy*.005,-1.3,1.32);return;
+  camYaw-=dx*.006;return;
 });
 function lookEnd(e){
   bodyPaintEnd(e);
@@ -8521,18 +8525,21 @@ function openCamo(){
   if(!G.paletteFolded){
     $("palette").classList.remove("hidden");
     document.body.classList.add("painting");
+    $("togglePalette").hidden=true; /* 展開時立刻隱藏水彩筆按鈕，顏色一排完整可見 */
   }else hidePalette();
   updateCamoMatch();
 }
 function foldPalette(){
   G.paletteFolded=true;
   hidePalette();
+  $("togglePalette").hidden=!(G.mode==="hide" && !!G.hiddenSpot); /* 收起後水彩筆按鈕回來，顯示目前色點可繼續畫/換色 */
   syncBrushButton();   /* 縮小成水彩筆後仍可繼續畫，不用再展開 */
 }
 $("togglePalette").addEventListener("click",function(){
   ensureAudio(); sfxPop();
   enterPaintMode();   /* 點水彩筆進入畫畫獨立模式 */
   G.paletteFolded=false;
+  $("togglePalette").hidden=true;
   openCamo();
 });
 $("foldPalette").addEventListener("click",function(){ sfxPop(); brushActive=true; foldPalette(); });   /* 縮小仍在畫畫模式，可繼續畫 */
@@ -10401,12 +10408,12 @@ function followView(dt){
     playerPos.x+bx*dist*Math.cos(pitch),
     playerPos.y+0.22+dist*Math.sin(pitch),
     playerPos.z+bz*dist*Math.cos(pitch));
-  var look=new THREE.Vector3(playerPos.x+fx*0.6,playerPos.y+0.17,playerPos.z+fz*0.6);
+  var look=new THREE.Vector3(playerPos.x+fx*0.6,playerPos.y+0.17-eyeSm*0.35,playerPos.z+fz*0.6); /* 手指/陀螺儀上下：注視點跟著上下，小人仍在畫面內 */
   /* 調色盤展開時平滑移到小人正前方近距離，直接在小人身上塗；收起回到後上方跟隨 */
   paintBlend+=((paletteOpen?1:0)-paintBlend)*(1-Math.exp(-dt*6));
   if(paintBlend>0.001){
     var k=paintBlend*paintBlend*(3-2*paintBlend);
-    var posP=new THREE.Vector3(playerPos.x+fx*1.02+rx*0.28,playerPos.y+0.45,playerPos.z+fz*1.02+rz*0.28);
+    var posP=new THREE.Vector3(playerPos.x+fx*1.02+rx*0.28,playerPos.y+0.45+eyeSm*0.18,playerPos.z+fz*1.02+rz*0.28); /* 畫畫時滑旁邊上下也能調整角度 */
     var lookP=new THREE.Vector3(playerPos.x,playerPos.y+0.15,playerPos.z);
     pos.lerp(posP,k); look.lerp(lookP,k);
   }
