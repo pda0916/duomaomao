@@ -7240,12 +7240,14 @@ var G = {
   hiddenSpot:null, graceLeft:0,
   seekerQueue:[], seekerChecks:0, seekerTotal:18,
   seekerEnterTimer:0, paletteFolded:false,
-  camoMatch:0, painting:false, standTimer:0, paletteSpotId:null, hideDist:2.1, hideDistTarget:2.1, pose:0, vy:0, grounded:true, shakeT:0,
+  camoMatch:0, painting:false, standTimer:0, paletteSpotId:null, hideDist:2.35, hideDistTarget:2.35, pose:0, vy:0, grounded:true, shakeT:0,
   startTime:0, won:false
 };
 var playerPos = new THREE.Vector3(0,0,1.1);
 var playerFace = Math.PI;
-var camYaw=0, camPitch=0.34, camDist=3.7;
+var camYaw=0, camPitch=0.38, camDist=3.7;
+/* 第三人稱平滑狀態：顯示角度/距離平滑追上輸入，鏡頭剛性跟著小人走，不拖尾亂晃 */
+var camYawSm=0, camPitchSm=0.38, camDistSm=2.35, camTargetY=null;
 var walkPhase=0, seekerWalkPhase=0, stepTimer=0;
 var menuTime=0;
 
@@ -7560,9 +7562,9 @@ function cancelPropHold(){
 }
 renderer.domElement.addEventListener("contextmenu",function(e){e.preventDefault();});
 function zoomBy(factor){
-  if(G.mode==="seek" && G.phase!=="end") G.hideDistTarget=clamp(G.hideDistTarget*factor,0.55,6.5);
+  if(G.mode==="seek" && G.phase!=="end") G.hideDistTarget=clamp(G.hideDistTarget*factor,0.85,4.2);
   else if(G.mode==="hide" && G.phase!=="end")
-    G.hideDistTarget=clamp(G.hideDistTarget*factor,1.05,4.6);
+    G.hideDistTarget=clamp(G.hideDistTarget*factor,0.95,3.8);
   else camDist=clamp(camDist*factor,2.8,5.6);
 }
 renderer.domElement.addEventListener("pointerdown",function(e){
@@ -7609,14 +7611,9 @@ renderer.domElement.addEventListener("pointermove",function(e){
   /* 躲起來之後一樣能自由滑動畫面看外面：左右轉一整圈、上下看，
      不會被鎖住，也不會因為調色盤開著就滑不動 */
   if(firstPerson){camYaw-=dx*.006;eyeTilt=clamp(eyeTilt-dy*.005,-1.3,1.32);return;}
-  if(G.mode==="seek"){
-    if(e.buttons&2){zoomBy(Math.exp(dy*0.009));return;}
-    camYaw-=dx*0.007;
-    camPitch=clamp(camPitch+dy*0.006,-0.42,1.46);
-    return;
-  }
+  if(G.mode==="seek" && (e.buttons&2)){zoomBy(Math.exp(dy*0.009));return;}
   camYaw-=dx*0.0055;
-  camPitch=clamp(camPitch+dy*0.004,0.03,1.15);
+  camPitch=clamp(camPitch+dy*0.0045,-0.10,1.20);
 });
 function lookEnd(e){
   bodyPaintEnd(e);
@@ -7674,14 +7671,14 @@ function resetCommon(){
   /* 每局開始都是全白的，躲好之後才能上保護色 */
   resetPaintSet(paintParts);
   G.camoMatch=0; G.painting=false; G.standTimer=0; G.paletteSpotId=null; G.pose=0; G.vy=0; G.grounded=true; G.airJump=false; G.shakeT=0; player.swingT=0; player.spankT=0; seeker.swingT=0;
-  G.hideDist=2.1; G.hideDistTarget=2.1;
+  G.hideDist=2.35; G.hideDistTarget=2.35; camYawSm=camYaw; camPitchSm=camPitch; camDistSm=2.35; camTargetY=null;
   if(typeof resetMovableProps==="function") resetMovableProps();
   $("btnAction").style.display="";
   hidePalette();
   playerPos.set(MAP_SPAWN[currentBase][0],0,MAP_SPAWN[currentBase][1]); playerFace=Math.PI;
   player.group.position.copy(playerPos);
   player.group.rotation.y=Math.PI;
-  camYaw=0; camPitch=0.34; camDist=3.7;
+  camYaw=0; camPitch=0.38; camDist=3.7; camYawSm=0; camPitchSm=0.38; camTargetY=null;
   G.checking=false; G.hiddenSpot=null; G.found=0; G.seekerChecks=0;
   freeRing.visible=false;
   promptLastText="";
@@ -9944,34 +9941,67 @@ function updateCamera(dt){
     return;
   }
   if(firstPerson&&activePlay()){eyeView();return;}
-  if(G.mode==="hide" && G.hiddenSpot && G.phase!=="end"){
-    /* 躲起來之後一樣能自由滑動畫面看外面情況：鏡頭繞著小小的自己
-       轉一整圈、上下看、兩指縮放，鬼從哪邊來都看得到 */
-    G.hideDist=lerp(G.hideDist,G.hideDistTarget,1-Math.exp(-dt*6));
-    var hTarget=new THREE.Vector3(playerPos.x,playerPos.y+0.28,playerPos.z);
-    desired.set(
-      hTarget.x+Math.sin(camYaw)*Math.cos(camPitch)*G.hideDist,
-      clamp(hTarget.y+Math.sin(camPitch)*G.hideDist,0.35,3.6),
-      hTarget.z+Math.cos(camYaw)*Math.cos(camPitch)*G.hideDist
-    );
-    camera.position.lerp(desired,1-Math.exp(-dt*7));
-    camLookTarget.lerp(hTarget,1-Math.exp(-dt*9));
-    camera.lookAt(camLookTarget);
-    return;
+  /* ===== 第三人稱（找/躲、單人/多人共用）=====
+     鏡頭剛性跟在小人後方：位置由小人位置直接算出，不用 lerp 拖尾，
+     移動時小人固定在畫面中央附近、不亂晃；滑動旋轉的角度與縮放距離
+     做平滑追趕。鏡頭會被牆壁與家具擋住自動拉近，不穿牆、不被擋到看不見小人；
+     躲好站定時一樣能滑動繞著看外面。 */
+  var smallFigure=(G.mode==="hide"||G.mode==="seek");
+  var wantDist=smallFigure?G.hideDistTarget:camDist;
+  G.hideDist=wantDist;
+  var kAng=1-Math.exp(-dt*16);
+  var yawDiff=Math.atan2(Math.sin(camYaw-camYawSm),Math.cos(camYaw-camYawSm));
+  camYawSm+=yawDiff*kAng;
+  camPitchSm+=(camPitch-camPitchSm)*kAng;
+  var headH=G.pose===6?0.10:(G.pose===1?0.20:0.30);
+  var ty=playerPos.y+(smallFigure?headH:0.72);
+  if(camTargetY===null||Math.abs(ty-camTargetY)>1.2) camTargetY=ty;
+  else camTargetY+=(ty-camTargetY)*(1-Math.exp(-dt*11));   /* 跳躍/落地時高度柔和跟隨 */
+  var target=new THREE.Vector3(playerPos.x,camTargetY,playerPos.z);
+  var cp=Math.cos(camPitchSm), sp=Math.sin(camPitchSm);
+  var dirv=new THREE.Vector3(Math.sin(camYawSm)*cp,sp,Math.cos(camYawSm)*cp);
+  /* 碰撞：沿 target→鏡頭方向找最近的牆/家具，鏡頭只能到那之前 */
+  var clear=wantDist;
+  (function(){
+    var lo=[-ROOM.x+0.16,0.16,-ROOM.z+0.16], hi=[ROOM.x-0.16,ROOM.h-0.12,ROOM.z-0.16];
+    var o=[target.x,target.y,target.z], d=[dirv.x,dirv.y,dirv.z], tMax=wantDist;
+    for(var a=0;a<3;a++){
+      if(Math.abs(d[a])<1e-6) continue;
+      var t1=(lo[a]-o[a])/d[a], t2=(hi[a]-o[a])/d[a];
+      var tExit=Math.max(t1,t2);
+      if(tExit>=0&&tExit<tMax) tMax=tExit;
+    }
+    clear=Math.min(clear,Math.max(0,tMax));
+    for(var i=0;i<colliders.length;i++){
+      var c=colliders[i], tops=COLLIDER_TOPS[i]||[];
+      var top=tops.length?Math.max.apply(null,tops):0.9;
+      var bLo=[c.minX-0.07,-0.1,c.minZ-0.07], bHi=[c.maxX+0.07,top+0.05,c.maxZ+0.07];
+      var tEnter=0, tLeave=clear, hit=true;
+      for(var a2=0;a2<3;a2++){
+        if(Math.abs(d[a2])<1e-6){ if(o[a2]<bLo[a2]||o[a2]>bHi[a2]){hit=false;break;} continue; }
+        var u1=(bLo[a2]-o[a2])/d[a2], u2=(bHi[a2]-o[a2])/d[a2];
+        tEnter=Math.max(tEnter,Math.min(u1,u2));
+        tLeave=Math.min(tLeave,Math.max(u1,u2));
+        if(tEnter>tLeave){hit=false;break;}
+      }
+      /* tEnter 太小代表小人本來就貼著/站在這件家具上，不算擋鏡頭 */
+      if(hit&&tEnter>0.30&&tEnter<clear) clear=tEnter;
+    }
+  })();
+  var allowed=Math.max(0.38,clear-0.06);
+  if(allowed<camDistSm) camDistSm=allowed;                 /* 被擋：立刻拉近 */
+  else camDistSm+=(Math.min(wantDist,allowed)-camDistSm)*(1-Math.exp(-dt*5)); /* 沒擋：慢慢拉回 */
+  camera.position.copy(target).addScaledVector(dirv,camDistSm);
+  /* 鏡頭落點若在家具裡面，抬到家具上方看小人，不要鑽進家具 */
+  for(var ci=0;ci<colliders.length;ci++){
+    var cc=colliders[ci], ct=COLLIDER_TOPS[ci]||[];
+    var cTop=ct.length?Math.max.apply(null,ct):0.9;
+    if(camera.position.x>cc.minX-0.05&&camera.position.x<cc.maxX+0.05&&
+       camera.position.z>cc.minZ-0.05&&camera.position.z<cc.maxZ+0.05&&
+       camera.position.y<cTop+0.05) camera.position.y=cTop+0.14;
   }
-  /* 躲的人固定小尺寸：走動時鏡頭也拉近看得清，站好躲藏時畫面不跳 */
-  var smallFigure=(G.mode==="hide"||G.mode==="seek");   /* 找的人一樣小，鏡頭拉近 */
-  var effDist=smallFigure?G.hideDistTarget:camDist;
-  if(smallFigure) G.hideDist=lerp(G.hideDist,G.hideDistTarget,1-Math.exp(-dt*6));
-  var target=new THREE.Vector3(playerPos.x,playerPos.y+(smallFigure?0.28:0.72),playerPos.z);
-  desired.set(
-    target.x+Math.sin(camYaw)*Math.cos(camPitch)*effDist,
-    target.y+Math.sin(camPitch)*effDist,
-    target.z+Math.cos(camYaw)*Math.cos(camPitch)*effDist
-  );
-  desired.y=clamp(desired.y,G.mode==="seek"?0.06:0.35,3.6);
-  camera.position.lerp(desired,1-Math.exp(-dt*7));
-  camLookTarget.lerp(target,1-Math.exp(-dt*9));
+  camera.position.y=clamp(camera.position.y,0.16,ROOM.h-0.10);
+  camLookTarget.copy(target); camLookTarget.y+=0.04;
   camera.lookAt(camLookTarget);
 }
 
@@ -10123,7 +10153,7 @@ $("fullBtn").onclick=async function(){
 function switchView(){
   firstPerson=!firstPerson;eyeTilt=.09;
   if(firstPerson && G.painting)showToast("第一人稱請用放大塗鴉上色",1600);
-  if(!firstPerson && activePlay()){updateCamera(2);camera.updateMatrixWorld();occlusionClock=0;}
+  if(!firstPerson && activePlay()){camYawSm=camYaw;camPitchSm=camPitch;camDistSm=Math.min(camDistSm,G.hideDistTarget);camTargetY=null;updateCamera(0.016);camera.updateMatrixWorld();occlusionClock=0;}
   $("viewBtn").textContent=firstPerson?"第三人稱":"第一人稱";
   $("viewBtn").classList.toggle("on",firstPerson);
 }
