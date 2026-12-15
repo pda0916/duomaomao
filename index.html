@@ -186,11 +186,6 @@
   .mpKey:active { transform:scale(.95); background:rgba(143,216,194,.45); }
   .mpKey.fn { font-size:17px; color:#bfe8d8; }
   #mpCode[readonly] { cursor:default; font-size:30px; letter-spacing:.35em; min-height:58px; }
-  #mpLink {
-    width:100%; font-family:inherit; font-size:12.5px; color:#d9f2e6; margin-top:7px;
-    background:rgba(0,0,0,.3); border:1px solid rgba(143,216,194,.4); border-radius:9px;
-    padding:9px 10px; min-height:40px;
-  }
   #mpPlayers { margin-top:11px; }
   #mpPlayers .mpLabel { font-size:13px; font-weight:900; color:#8fd8c2; margin-bottom:6px; }
   .mpPlayer {
@@ -633,7 +628,7 @@ document.addEventListener("touchmove", function(e){
     <div class="homeGrid">
       <section id="mpSection" class="homePanel" aria-label="多人遊玩">
         <h2>👥 多人遊玩</h2>
-        <p class="mpHint"><b>我當鬼開房間</b>，傳連結給朋友進來躲：開房間的人就是鬼（恐怖小白人拿愛的小手找人），點連結進來的人都是躲的人。<b>等 1 位朋友加入即可開始，沒人就跟電腦玩。</b>連線只同步遊戲狀態。</p>
+        <p class="mpHint"><b>我當鬼開房間</b>，把 4 個數字告訴朋友點按鈕進來躲：開房間的人就是鬼（恐怖小白人拿愛的小手找人），加入的人都是躲的人。<b>等 1 位朋友加入即可開始，沒人就跟電腦玩。</b>連線只同步遊戲狀態。</p>
         <div class="mpRow">
           <input class="mpInput" id="mpName" type="text" maxlength="12" placeholder="你的暱稱" autocomplete="off">
           <button class="mpBtn" id="mpCreate" type="button">我當鬼・建立房間</button>
@@ -661,12 +656,9 @@ document.addEventListener("touchmove", function(e){
           <div class="mpRoomLabel">房間代碼（隨機產生，把這 4 個數字告訴朋友點按加入）</div>
           <div id="mpRoomCode">----</div>
           <p id="mpAlive" style="margin:4px 0 0;font-size:13px;font-weight:800;color:#8ef0b3;text-align:center"></p>
-          <p class="mpHint" style="margin:6px 0 0">按「用 LINE 傳送」選好友就能把房間碼傳過去；朋友點連結就會自動加入房間當躲的人、直接進入遊戲；也可以在首頁照著這 4 個數字點按鈕，按滿就自動進入；你就是鬼，先等他們躲好上色，時間到再去找。</p>
-          <input id="mpLink" type="text" readonly aria-label="邀請連結" value="https://pda0916.github.io/duomaomao/?openExternalBrowser=1">
+          <p class="mpHint" style="margin:6px 0 0">把這 4 個數字告訴朋友，在首頁照著點數字按鈕，按滿就自動進入；也可以按「用 LINE 傳送」選好友把房間碼傳過去。你就是鬼，先等他們躲好上色，時間到再去找。</p>
           <div class="mpRow" style="margin-top:8px">
             <a class="mpBtn line" id="mpLineShare" href="#" target="_blank" rel="noopener">用 LINE 傳送房間碼</a>
-            <button class="mpBtn" id="mpCopySuffix" type="button">一鍵複製加入連結</button>
-            <button class="mpBtn ghost" id="mpCopyLink" type="button">複製房間碼</button>
             <button class="mpBtn ghost" id="mpLeave" type="button">離開房間</button>
           </div>
         </div>
@@ -678,7 +670,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-7（中繼連線・房間號碼隨機產生：房主建房後保持畫面開啟，朋友點數字按鈕或點連結加入；失敗請截圖回報）</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-8（中繼連線・房間號碼隨機產生：房主建房後保持畫面開啟，朋友點數字按鈕或點連結加入；失敗請截圖回報）</p>
       </section>
 
       <div>
@@ -9559,7 +9551,7 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="12157";
+var MP_VERSION="12158";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
@@ -9736,7 +9728,6 @@ function mpLeaveRoom(msg){
 function mpShowRoomBox(){
   $("mpRoomBox").classList.add("show");
   $("mpRoomCode").textContent=mp.roomCode;
-  $("mpLink").value=gameShareUrl(mp.roomCode);
   $("mpLineShare").href=mpLineShareUrl(mp.roomCode);
   $("mpCode").value=mp.roomCode;
   $("mpSection").classList.remove("invite");
@@ -9879,8 +9870,8 @@ function mpRelayCreate(code){
       mp.players=[{ id:mp.myId, name:mpName(), host:true, role:null }];
       mpSetBusy(false); mpShowRoomBox(); renderMpPlayers();
       mpAliveSet("✅ 房間 "+code+" 等待朋友加入中（中繼連線正常，請保持畫面開啟）");
-      mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+code+"。把加入連結傳給朋友，等 1 位朋友加入即可開始。")
-        :"房間建立好了！把加入連結傳給朋友，或請朋友輸入房間碼 "+code+" 加入；沒朋友也可以直接按開始跟電腦玩。");
+      mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+code+"。把這 4 個數字告訴朋友點按鈕加入，或用 LINE 傳送；等 1 位朋友加入即可開始。")
+        :"房間建立好了！把這 4 個數字告訴朋友點按鈕加入，或用 LINE 傳送房間碼 "+code+" 加入；沒朋友也可以直接按開始跟電腦玩。");
       mp.codeChangedFrom=null;
       mpRelayHostPresence();
       mpRelayTimer(setInterval(mpRelayHostPresence,2000));
@@ -9945,7 +9936,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間碼打錯。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再按一次「加入房間」。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-7）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-8）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -9988,7 +9979,7 @@ function mpTryCreate(code){
     mpSetBusy(false);
     mpShowRoomBox();
     renderMpPlayers();
-    mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+mp.roomCode+"。把加入連結傳給朋友，等 1 位朋友加入即可開始。")
+    mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+mp.roomCode+"。把這 4 個數字告訴朋友點按鈕加入，或用 LINE 傳送；等 1 位朋友加入即可開始。")
       :"房間建立好了！把加入連結傳給朋友，等 1 位朋友加入即可開始；如果沒有朋友加入，也可以直接按開始跟電腦玩。");
     mp.codeChangedFrom=null;
     /* 同時註冊舊版前綴 id：朋友還開著舊版時用舊前綴也連得進來。
@@ -10535,7 +10526,7 @@ function mpHostStart(){
        電腦來找＝你躲（鬼巡查）；你來找＝電腦的小小人物躲。 */
     var cpuSeeks=false; /* 房主就是鬼：沒朋友時鬼找電腦躲的人 */
     if(cpuSeeks) startHide(); else startSeek();
-    mpStatus("沒有朋友加入，已改跟電腦玩。想跟朋友玩，回到首頁重新建立房間、把加入連結傳給他，等 1 位朋友加入即可開始。");
+    mpStatus("沒有朋友加入，已改跟電腦玩。想跟朋友玩，回到首頁重新建立房間、把 4 個數字告訴他點按鈕加入，等 1 位朋友加入即可開始。");
     showToast(cpuSeeks
       ? "沒有朋友加入，電腦來找你！"+fmtTime(hideSecs())+"內躲好並上保護色。"
       : "沒有朋友加入，電腦躲起來了！"+fmtTime(seekSecs())+"內把小小人物找出來。",4200);
@@ -10816,13 +10807,6 @@ function gameShareUrl(code){
   if(code) url.searchParams.set("room",code);
   return url.toString();
 }
-function mpCopyText(text,doneMsg,failMsg){
-  var done=function(){ mpStatus(doneMsg); };
-  var fail=function(){ mpStatus(failMsg,true); };
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(text).then(done,fail);
-  }else fail();
-}
 function mpLineShareUrl(code){
   var msg="來玩 3D 躲貓貓！\n房間碼："+code+
     "\n"+gameShareUrl(code)+"\n點連結就會自動加入、直接進入遊戲，不用再點任何畫面。";
@@ -10832,22 +10816,8 @@ $("mpLineShare").addEventListener("click",function(e){
   var code=mp.roomCode||"";
   if(!code){ e.preventDefault(); return; }
   this.href=mpLineShareUrl(code);
-  mpStatus("已開啟 LINE，選一位好友把房間碼 "+code+" 傳過去就可以。如果 LINE 沒有開啟，請用下面的「複製房間碼」或「一鍵複製加入連結」，自己貼到 LINE 傳給朋友。");
+  mpStatus("已開啟 LINE，選一位好友把房間碼 "+code+" 傳過去就可以。如果 LINE 沒有開啟，請把這 4 個數字直接告訴朋友點按鈕加入。");
 });
-$("mpCopySuffix").addEventListener("click",function(){
-  var code=mp.roomCode||"";
-  var link=gameShareUrl(code);
-  mpCopyText(link,
-    "加入連結複製好了！傳給朋友點開就會自動加入房間、直接進入遊戲，不用再點任何畫面。等 1 位朋友加入即可開始，沒人也可以直接跟電腦玩。",
-    "複製失敗，請複製上面輸入框的連結傳給朋友，或把房間碼 "+code+" 直接告訴朋友。");
-});
-$("mpCopyLink").addEventListener("click",function(){
-  var code=mp.roomCode||"";
-  mpCopyText(code,
-    "房間碼 "+code+" 複製好了，傳給朋友輸入就能加入！",
-    "複製失敗，請把房間碼 "+code+" 直接告訴朋友。");
-});
-$("mpLink").addEventListener("click",function(){ this.select(); });
 /* 輸入房間代碼只留數字、最多 4 位；按 Enter 直接加入／建立 */
 $("mpCode").addEventListener("input",function(){
   this.value=this.value.replace(/\D/g,"").slice(0,4);
