@@ -203,6 +203,23 @@
   #mpStart.show { display:block; }
   #mpStatus { font-size:13px; color:#bfe8d8; line-height:1.6; margin:10px 0 0; }
   #mpStatus.err { color:#ffb3a0; font-weight:800; }
+  /* 朋友點連結自動加入：全螢幕等待畫面，不用點任何按鈕 */
+  #autoJoinOverlay { position:fixed; inset:0; z-index:40; display:none; align-items:center; justify-content:center;
+    background:rgba(14,10,6,.88); backdrop-filter:blur(5px); padding:20px; }
+  #autoJoinOverlay.show { display:flex; }
+  .autoJoinCard { max-width:420px; width:100%; text-align:center; background:rgba(30,22,14,.97);
+    border:1px solid rgba(255,214,150,.45); border-radius:20px; padding:28px 22px; color:#f3e6cf;
+    box-shadow:0 22px 60px rgba(0,0,0,.6); }
+  .autoJoinCard h2 { margin:0 0 10px; font-size:24px; color:#ffd97a; font-weight:900; }
+  .autoJoinCard p { margin:0; font-size:15px; line-height:1.7; color:#e8dcc4; }
+  .autoJoinSpin { width:46px; height:46px; margin:0 auto 16px; border-radius:50%;
+    border:5px solid rgba(255,214,150,.25); border-top-color:#ffb340; animation:autoJoinSpin .9s linear infinite; }
+  @keyframes autoJoinSpin { to{transform:rotate(360deg)} }
+  @media (prefers-reduced-motion: reduce){ .autoJoinSpin{animation:none} }
+  #autoJoinHome { display:none; margin:18px auto 0; border:none; cursor:pointer; font-family:inherit;
+    font-weight:900; font-size:16px; border-radius:12px; padding:13px 26px; color:#07352a;
+    background:linear-gradient(130deg,#8fd8c2,#57c785); }
+  #autoJoinHome.show { display:block; }
   #mpMapInfo { display:none; font-size:13px; font-weight:800; color:#ffd97a; line-height:1.55; margin:10px 0 0; }
   #mpMapInfo.show { display:block; }
   /* 朋友點邀請連結進來：多人區亮起來，加入按鈕提醒他按這裡 */
@@ -382,7 +399,6 @@ document.addEventListener("touchmove", function(e){
 #hud #btnMenu{display:none}
 #tools,#moves{display:flex;position:absolute;gap:5px;pointer-events:none;right:10px}
 #tools{top:calc(9px + env(safe-area-inset-top,0px))}
-#gyroBtn.on{background:#3fae8c;color:#fff;border-color:#a8e6c8}
 #moves{bottom:calc(var(--moveY,152px) + env(safe-area-inset-bottom,0px))}
 #moves .tool{font-size:calc(15px * var(--buttonScale,1));padding:7px calc(13px * var(--buttonScale,1));min-height:calc(50px * var(--buttonScale,1))}
 #hud #topbar{max-width:calc(100vw - 202px)}
@@ -420,7 +436,7 @@ document.addEventListener("touchmove", function(e){
 <div id="hud" class="hidden">
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
   <button class="smallBtn" id="btnMenu" type="button">主選單</button>
-  <div id="tools"><button class="tool on" id="gyroBtn" type="button" aria-pressed="true">陀螺儀：開</button><button class="tool" id="pauseBtn" aria-label="暫停">Ⅱ</button><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
+  <div id="tools"><button class="tool" id="pauseBtn" aria-label="暫停">Ⅱ</button><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
   <div id="moves"><button class="tool" id="crouchBtn">蹲下</button><button class="tool" id="proneBtn">趴下</button><button class="tool" id="runBtn">奔跑</button></div>
   <div id="toast"></div>
   <div id="prompt"></div>
@@ -605,6 +621,14 @@ document.addEventListener("touchmove", function(e){
     <p>這個遊戲用直式玩就好。</p>
   </div>
 </div>
+<div id="autoJoinOverlay" role="dialog" aria-label="自動加入房間">
+  <div class="autoJoinCard">
+    <div class="autoJoinSpin" id="autoJoinSpin" aria-hidden="true"></div>
+    <h2 id="autoJoinTitle">正在加入房間…</h2>
+    <p id="autoJoinText">不用點任何按鈕，連上後會自動進入遊戲。</p>
+    <button id="autoJoinHome" type="button">回首頁</button>
+  </div>
+</div>
 <div class="cardWrap" id="menuWrap">
   <div class="card">
     <header class="homeHero">
@@ -628,7 +652,7 @@ document.addEventListener("touchmove", function(e){
         <div id="mpRoomBox">
           <div class="mpRoomLabel">房間碼（把這個傳給朋友）</div>
           <div id="mpRoomCode">------</div>
-          <p class="mpHint" style="margin:6px 0 0">按「用 LINE 傳送」選好友就能把房間碼傳過去；朋友打開遊戲、輸入暱稱和房間碼即可加入。也可以複製下面完整加入連結傳給朋友，點開會用瀏覽器開啟並自動帶入房間碼。</p>
+          <p class="mpHint" style="margin:6px 0 0">按「用 LINE 傳送」選好友就能把房間碼傳過去；朋友點連結就會自動加入房間、直接進入遊戲，不用再點任何畫面。</p>
           <input id="mpLink" type="text" readonly aria-label="邀請連結" value="https://pda0916.github.io/duomaomao/?openExternalBrowser=1&amp;room=------">
           <div class="mpRow" style="margin-top:8px">
             <a class="mpBtn line" id="mpLineShare" href="#" target="_blank" rel="noopener">用 LINE 傳送房間碼</a>
@@ -7708,18 +7732,13 @@ renderer.domElement.addEventListener("wheel",function(e){
 
 
 /* ================= 手機陀螺儀控制方向 =================
-   預設開啟；第一次觸碰/開始遊戲時請求 DeviceOrientation 權限（iOS 需點按授權），開關仍可關閉。
+   預設開啟自動運作，不顯示開關；第一次觸碰時請求 DeviceOrientation 權限（iOS 需點按授權）。
    開啟時以目前手機姿勢校正歸零：左右轉動手機轉向、上下傾斜看上下，
    搖桿照常移動（移動方向以目前視角為準，兩者並用）。
    不支援/未授權只顯示提示，搖桿與滑動視角照常可用，不卡死。 */
 var gyroOn=false, gyroWanted=true, gyroBase=null, gyroTimer=null, gyroGotEvent=false;
 function gyroWrapDeg(d){ return ((d+540)%360)-180; }
-function gyroSetBtn(){
-  var b=$("gyroBtn"); if(!b) return;
-  b.textContent=(gyroOn||gyroWanted)?"陀螺儀：開":"陀螺儀：關";
-  b.classList.toggle("on",gyroOn||gyroWanted);
-  b.setAttribute("aria-pressed",(gyroOn||gyroWanted)?"true":"false");
-}
+function gyroSetBtn(){}   /* 不顯示陀螺儀開關，預設開啟自動運作 */
 function gyroStop(msg){
   gyroOn=false; gyroWanted=false; gyroBase=null;
   window.removeEventListener("deviceorientation",gyroMove);
@@ -7763,14 +7782,10 @@ function gyroStart(){
   if(typeof DeviceOrientationEvent.requestPermission==="function"){
     DeviceOrientationEvent.requestPermission().then(function(state){
       if(state==="granted") begin();
-      else { gyroWanted=false; gyroSetBtn(); showToast("陀螺儀未授權，搖桿照常可用；想用請再點一次並允許",3200); }
+      else { gyroWanted=false; gyroSetBtn(); showToast("陀螺儀未授權，搖桿照常可用",3200); }
     }).catch(function(){ gyroWanted=false; gyroSetBtn(); showToast("陀螺儀授權失敗，搖桿照常可用",3000); });
   }else begin();
 }
-$("gyroBtn").onclick=function(){
-  if(gyroOn||gyroWanted) gyroStop("陀螺儀已關閉，回到搖桿＋滑動視角");
-  else { gyroWanted=true; gyroSetBtn(); gyroStart(); }
-};
 /* 預設開啟：第一次觸碰（開始遊戲等）時自動啟用並校正；桌機不自動跳提示 */
 document.addEventListener("pointerdown",function(){
   if(gyroWanted && !gyroOn && window.matchMedia && matchMedia("(pointer:coarse)").matches) gyroStart();
@@ -8865,7 +8880,7 @@ var mp={
   conns:{}, players:[], phase:"lobby", seekerId:null,
   timeLeft:0, timerAcc:0, stateAcc:0,
   remotes:{}, lastStates:{}, foundIds:{}, joinTimer:null, createTries:0,
-  mapName:null
+  mapName:null, autoJoin:false, welcomed:false, lastStart:null
 };
 function mpSetBusy(busy){
   $("mpCreate").disabled=!!busy;
@@ -8895,6 +8910,31 @@ function mpName(){
   var n=($("mpName").value||"").trim();
   return n||"玩家";
 }
+/* 暱稱：用上次的，沒有就自動產生一個，朋友點連結不用輸入任何東西 */
+function mpEnsureName(){
+  var n=($("mpName").value||"").trim();
+  if(!n){
+    try{ n=(localStorage.getItem("hideSeekName")||"").trim(); }catch(e){}
+  }
+  if(!n) n="玩家"+(10+Math.floor(Math.random()*90));
+  $("mpName").value=n.slice(0,12);
+  try{ localStorage.setItem("hideSeekName",$("mpName").value); }catch(e){}
+  return $("mpName").value;
+}
+function mpAutoJoinShow(title,text,isErr){
+  $("autoJoinTitle").textContent=title;
+  $("autoJoinText").textContent=text;
+  $("autoJoinSpin").style.display=isErr?"none":"block";
+  $("autoJoinHome").classList.toggle("show",!!isErr);
+  $("autoJoinOverlay").classList.add("show");
+}
+function mpAutoJoinHide(){
+  $("autoJoinOverlay").classList.remove("show");
+}
+function mpAutoJoinFail(text){
+  if(!mp.autoJoin) return;
+  mpAutoJoinShow("加入失敗",text,true);
+}
 function mpGenCode(){
   var chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789", code="";
   for(var i=0;i<6;i++) code+=chars[Math.floor(Math.random()*chars.length)];
@@ -8914,11 +8954,13 @@ function mpEnsurePeer(cb){
   s.onload=function(){
     mpPeerLoading=false; mpSetBusy(false);
     if(typeof Peer!=="undefined") cb();
-    else mpStatus("連線元件載入失敗（可能是網路擋住了）。請檢查網路後重新整理再試，或先玩下方單人模式。",true);
+    else { mpStatus("連線元件載入失敗（可能是網路擋住了）。請檢查網路後重新整理再試，或先玩下方單人模式。",true);
+      mpAutoJoinFail("連線元件載入失敗，可能是網路擋住了。請檢查網路後重新點一次朋友傳的連結。"); }
   };
   s.onerror=function(){
     mpPeerLoading=false; mpSetBusy(false);
     mpStatus("連線元件載入失敗（可能是網路擋住了）。請檢查網路後重新整理再試，或先玩下方單人模式。",true);
+    mpAutoJoinFail("連線元件載入失敗，可能是網路擋住了。請檢查網路後重新點一次朋友傳的連結。");
   };
   document.head.appendChild(s);
 }
@@ -8957,6 +8999,7 @@ function mpShowRoomBox(){
 }
 function mpCreateRoom(){
   ensureAudio();
+  mpEnsureName();
   mpEnsurePeer(function(){
     mpCleanupPeer();
     mp.createTries=0;
@@ -9003,17 +9046,23 @@ function mpErrText(err){
   if(t==="ssl-unavailable") return "需要安全連線（https）才能連線";
   return "連線發生問題（"+(t||"未知錯誤")+"）";
 }
-function mpJoinRoom(){
+function mpJoinRoom(auto){
   ensureAudio();
+  mpEnsureName();
+  mp.autoJoin=!!auto;
   var code=($("mpCode").value||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
   if(code.length<4){
     mpStatus("請先輸入房主給你的房間碼（6 個字），再按「加入房間」。",true);
+    mpAutoJoinFail("這個連結的房間碼不完整，請請朋友重新傳一次加入連結。");
     return;
   }
+  if(auto) mpAutoJoinShow("正在加入房間 "+code+"…","不用點任何按鈕，連上後會自動進入遊戲。");
   mpEnsurePeer(function(){ mpDoJoin(code); });
 }
 function mpDoJoin(code){
+  var auto=mp.autoJoin;
   mpCleanupPeer();
+  mp.autoJoin=auto; mp.welcomed=false;
   mp.isHost=false; mp.roomCode=code;
   mpSetBusy(true);
   mpStatus("正在加入房間 "+code+" ……");
@@ -9026,6 +9075,7 @@ function mpDoJoin(code){
     mp.joinTimer=setTimeout(function(){
       mpStatus("加入逾時：房主沒有回應。請確認房間碼正確、房主還在房間裡，再按一次「加入房間」；也可以先玩下方單人模式。",true);
       mpCleanupPeer();
+      mpAutoJoinFail("房主沒有回應，房間可能已結束。請請朋友重新建立房間、再傳一次連結。");
     },14000);
     conn.on("open",function(){
       conn.send({ type:"hello", name:mpName() });
@@ -9033,18 +9083,26 @@ function mpDoJoin(code){
     });
     conn.on("data",function(msg){ mpDispatch(msg,null); });
     conn.on("close",function(){
-      if(mp.phase==="lobby"&&!mp.players.length) return;
+      if(!mp.welcomed){
+        if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
+        mpStatus("加入失敗：房間不存在或房主已離開。",true);
+        mpCleanupPeer();
+        mpAutoJoinFail("房間不存在或房主已離開。請請朋友重新建立房間、再傳一次連結。");
+        return;
+      }
       mpHostGone();
     });
     conn.on("error",function(err){
       mpStatus("加入失敗："+mpErrText(err)+"。請再試一次，或先玩下方單人模式。",true);
       mpCleanupPeer();
+      mpAutoJoinFail("加入失敗："+mpErrText(err)+"。請重新點一次朋友傳的連結。");
     });
   });
   peer.on("error",function(err){
     if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
     mpStatus("加入失敗："+mpErrText(err)+"。請確認房間碼後再試一次，或先玩下方單人模式。",true);
     mpCleanupPeer();
+    mpAutoJoinFail("加入失敗："+mpErrText(err)+"。請請朋友確認房間還開著，再重新點一次連結。");
   });
   peer.on("disconnected",function(){
     if(mp.peer!==peer||peer.destroyed) return;
@@ -9064,13 +9122,33 @@ function mpHostAccept(conn){
     if(!msg||!msg.type) return;
     if(msg.type==="hello"){
       var name=String(msg.name||"玩家").slice(0,12);
+      if(mp.players.length>=8 && !mp.players.some(function(pl){ return pl.id===conn.peer; })){
+        try{ conn.send({ type:"reject", reason:"房間已滿（最多 8 人）" }); }catch(e){}
+        setTimeout(function(){ try{ conn.close(); }catch(e){} },400);
+        return;
+      }
       mp.conns[conn.peer]=conn;
       mp.players=mp.players.filter(function(pl){ return pl.id!==conn.peer; });
-      mp.players.push({ id:conn.peer, name:name, host:false, role:null });
+      var inGame=(mp.phase==="hidePhase"||mp.phase==="seekPhase")&&mp.lastStart;
+      mp.players.push({ id:conn.peer, name:name, host:false, role:inGame?"hider":null });
       conn.send({ type:"welcome", myId:conn.peer, roomCode:mp.roomCode, players:mp.players, mapName:mpCurrentMapName() });
-      mpBroadcast(mpLobbyMsg(),conn.peer);
+      if(inGame){
+        /* 遊戲進行中點連結進來也直接進遊戲（當躲的人），不用等下一局 */
+        var spawns={};
+        for(var k in mp.lastStart.spawns) spawns[k]=mp.lastStart.spawns[k];
+        var hi=mp.players.filter(function(pl){ return pl.role==="hider"; }).length-1;
+        spawns[conn.peer]=[MAP_SPAWN[currentBase][0]+(hi%3-1)*0.55,
+                           MAP_SPAWN[currentBase][1]+Math.floor(hi/3)*0.55];
+        conn.send({ type:"start", players:mp.players, seekerId:mp.seekerId,
+          base:mp.lastStart.base, items:mp.lastStart.items, spawns:spawns });
+        conn.send({ type:"phase", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft) });
+        mpBroadcast({ type:"joinedMid", player:{ id:conn.peer, name:name, host:false, role:"hider" } },conn.peer);
+        mpStatus(name+" 中途加入了，已經直接進入遊戲當躲的人。");
+      }else{
+        mpBroadcast(mpLobbyMsg(),conn.peer);
+        mpStatus(name+" 加入了！等 1 位朋友即可開始，現在共 "+mp.players.length+" 人，可以按「開始多人遊戲」，也可以等更多朋友。");
+      }
       renderMpPlayers();
-      mpStatus(name+" 加入了！等 1 位朋友即可開始，現在共 "+mp.players.length+" 人，可以按「開始多人遊戲」，也可以等更多朋友。");
       sfxPop();
       return;
     }
@@ -9335,17 +9413,34 @@ function mpDispatch(msg,fromId){
   if(msg.type==="welcome"){
     if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
     mpSetBusy(false);
+    mp.welcomed=true;
     mp.myId=msg.myId; mp.roomCode=msg.roomCode; mp.players=msg.players||[];
     mp.mapName=msg.mapName||null;
     mpShowRoomBox();
     renderMpPlayers();
-    mpStatus("加入房間成功！等房主選好地圖、分配角色後開始遊戲。");
+    mpStatus("加入房間成功！等房主開始遊戲，開始後會自動進入，不用點任何按鈕。");
+    if(mp.autoJoin) mpAutoJoinShow("已加入房間！",
+      "現在共 "+mp.players.length+" 人，等待房主開始……房主一開始，你就會自動進入遊戲，不用點任何按鈕。");
     sfxPop();
+  }else if(msg.type==="reject"){
+    if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
+    mpStatus("加入失敗："+(msg.reason||"房間無法加入"),true);
+    mpCleanupPeer();
+    mpAutoJoinFail("加入失敗："+(msg.reason||"房間無法加入")+"。請等房主開新房間再點連結。");
+  }else if(msg.type==="joinedMid"){
+    if(msg.player && !mp.players.some(function(pl){ return pl.id===msg.player.id; })){
+      mp.players.push(msg.player);
+      if(G.multi) mpEnsureRemote(msg.player);
+      renderMpPlayers();
+      showToast(msg.player.name+" 中途加入了！",2600);
+    }
   }else if(msg.type==="lobby"){
     mp.players=msg.players||[];
     if(msg.mapName) mp.mapName=msg.mapName;
     mpSyncMapInfo();
     renderMpPlayers();
+    if(mp.autoJoin && mp.welcomed) mpAutoJoinShow("已加入房間！",
+      "現在共 "+mp.players.length+" 人，等待房主開始……房主一開始，你就會自動進入遊戲，不用點任何按鈕。");
   }else if(msg.type==="start"){
     mpStartGame(msg);
   }else if(msg.type==="phase"){
@@ -9405,10 +9500,13 @@ function mpHostStart(){
   });
   var msg={ type:"start", players:mp.players, seekerId:seekerId,
     base:currentBase, items:currentItemState(currentBase), spawns:spawns };
+  mp.lastStart=msg;
   mpBroadcast(msg);
   mpStartGame(msg);
 }
 function mpStartGame(msg){
+  mpAutoJoinHide();
+  mp.autoJoin=false;
   mp.players=msg.players||mp.players;
   mp.seekerId=msg.seekerId;
   mp.phase="hidePhase";
@@ -9620,6 +9718,7 @@ function mpBackToLobby(){
   mpBackToLobbyLocal();
 }
 function mpBackToLobbyLocal(){
+  mpAutoJoinHide();
   mp.phase="lobby";
   mp.foundIds={};
   mp.players.forEach(function(pl){ pl.role=null; });
@@ -9667,7 +9766,7 @@ function mpCopyText(text,doneMsg,failMsg){
 }
 function mpLineShareUrl(code){
   var msg="來玩 3D 躲貓貓！\n房間碼："+code+
-    "\n"+gameShareUrl(code)+"\n輸入暱稱即可加入。連結會用瀏覽器開啟；若仍在 LINE 內，請從選單選擇以瀏覽器開啟。";
+    "\n"+gameShareUrl(code)+"\n點連結就會自動加入、直接進入遊戲，不用再點任何畫面。";
   return "https://line.me/R/msg/text/?"+encodeURIComponent(msg);
 }
 $("mpLineShare").addEventListener("click",function(e){
@@ -9680,7 +9779,7 @@ $("mpCopySuffix").addEventListener("click",function(){
   var code=mp.roomCode||"";
   var link=gameShareUrl(code);
   mpCopyText(link,
-    "加入連結複製好了！傳給朋友點開會用瀏覽器開啟、自動帶入房間碼，輸入暱稱就能加入。等 1 位朋友加入即可開始，沒人也可以直接跟電腦玩。",
+    "加入連結複製好了！傳給朋友點開就會自動加入房間、直接進入遊戲，不用再點任何畫面。等 1 位朋友加入即可開始，沒人也可以直接跟電腦玩。",
     "複製失敗，請複製上面輸入框的連結傳給朋友，或把房間碼 "+code+" 直接告訴朋友。");
 });
 $("mpCopyLink").addEventListener("click",function(){
@@ -9703,9 +9802,20 @@ $("mpName").addEventListener("keydown",function(e){
   if(($("mpCode").value||"").trim().length>=4) mpJoinRoom();
   else mpCreateRoom();
 });
-/* 朋友點加入連結進來（?room=房間碼 或 #room=房間碼）：自動帶入房間碼 */
+$("autoJoinHome").addEventListener("click",function(){
+  mp.autoJoin=false;
+  mpAutoJoinHide();
+  mpStatus("已回到首頁。可以自己建立房間、輸入房間碼加入，或玩下方單人模式。");
+});
+/* 朋友點加入連結進來（?room=房間碼 或 #room=房間碼）：
+   自動產生/沿用暱稱、自動加入房間、房主開始後自動進遊戲，
+   全程不用點任何畫面。iOS 陀螺儀授權在進遊戲後第一次觸碰搖桿時
+   由既有 pointerdown 流程自動請求，不用額外畫面擋住進入。 */
 (function(){
   try{
+    var savedName="";
+    try{ savedName=(localStorage.getItem("hideSeekName")||"").trim(); }catch(e){}
+    if(savedName) $("mpName").value=savedName.slice(0,12);
     var room=new URLSearchParams(window.location.search).get("room");
     if(!room&&window.location.hash){
       room=new URLSearchParams(window.location.hash.replace(/^#/,"")).get("room");
@@ -9713,10 +9823,7 @@ $("mpName").addEventListener("keydown",function(e){
     room=(room||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);
     if(room.length>=4){
       $("mpCode").value=room;
-      $("mpSection").classList.add("invite");
-      $("mpJoin").classList.add("invitePulse");
-      mpStatus("朋友邀請你加入房間 "+room+"：輸入暱稱後按「加入房間」就能一起玩！");
-      setTimeout(function(){ try{ $("mpName").focus(); }catch(e){} },350);
+      mpJoinRoom(true);
     }
   }catch(e){}
 })();
