@@ -508,6 +508,78 @@ document.addEventListener("touchmove", function(e){
     .homeSteps span{flex:none}
   }
 </style>
+
+<style id="landscapeMode">
+  /* ===== 橫向模式（2026-12-15）：手機直向提示轉橫向，橫向版面適配 ===== */
+  #rotateHint{display:none;position:fixed;inset:0;z-index:200;align-items:center;justify-content:center;
+    background:radial-gradient(120% 120% at 50% 30%,#2c2114,#14100b 70%);color:#fff3da;text-align:center;
+    padding:24px calc(24px + env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) calc(24px + env(safe-area-inset-left,0px))}
+  #rotateHint .rotateCard{max-width:min(420px,92vw)}
+  #rotateHint .rotatePhone{font-size:64px;line-height:1;display:inline-block;animation:rotatePhone 1.6s ease-in-out infinite}
+  @keyframes rotatePhone{0%,25%{transform:rotate(0deg)}60%,100%{transform:rotate(90deg)}}
+  @media (prefers-reduced-motion: reduce){#rotateHint .rotatePhone{animation:none;transform:rotate(90deg)}}
+  #rotateHint h2{margin:14px 0 6px;font-size:30px;font-weight:900;color:#ffd97a}
+  #rotateHint p{margin:0 0 18px;font-size:15.5px;line-height:1.7;color:#f0e2c8}
+  #rotateBtn{border:none;cursor:pointer;font-family:inherit;font-weight:900;font-size:17px;border-radius:999px;
+    padding:14px 28px;min-height:52px;color:#2c1c05;background:linear-gradient(145deg,#ffc96b,#f08c1e);
+    box-shadow:0 10px 26px rgba(0,0,0,.45);touch-action:manipulation}
+  #rotateBtn:active{transform:scale(.96)}
+  /* 手機（觸控）直向才顯示提示；轉橫向自動消失，電腦窄視窗不受影響 */
+  @media (orientation:portrait) and (pointer:coarse){#rotateHint{display:flex}}
+  body.portrait-touch #rotateHint{display:flex}
+  @media (orientation:landscape){body.portrait-touch #rotateHint{display:none}}
+
+  /* 橫向矮螢幕（手機橫拿）：首頁雙欄緊湊、HUD 左右分工不擋中央 */
+  @media (orientation:landscape) and (max-height:540px){
+    #menuWrap{padding:6px calc(8px + env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) calc(8px + env(safe-area-inset-left,0px))}
+    #menuWrap .card{width:min(1080px,100%);max-height:calc(100dvh - 12px);border-radius:20px}
+    .homeHero{padding:10px 20px 0}
+    .homeHero h1{font-size:clamp(28px,5.5vh,40px);margin:6px 0 3px}
+    .homeHero #menuDesc{font-size:13px;line-height:1.5}
+    .homeBadge{font-size:11px;padding:3px 11px}
+    .homeSteps{margin:8px auto 0;gap:6px}
+    .homeSteps span{flex:1 1 150px;padding:6px 9px;font-size:11.5px;line-height:1.4}
+    .homeSteps b{font-size:13px}
+    .homeGrid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:10px;padding:10px 14px 2px;align-items:start}
+    .homePanel,#mapSection{padding:12px 13px}
+    .homePanel h2{font-size:19px}
+    #mpSection h2{font-size:20px}
+    #mpSection .mpHint{font-size:12px;margin-bottom:8px}
+    #mpSection .mpInput,#mpSection .mpBtn{min-height:44px;font-size:15px;padding:9px 12px}
+    #mpRoomCode{font-size:28px}
+    #mpStart{font-size:17px;padding:12px}
+    .mapChip img{width:48px;height:32px}
+    .mapBtnRow .mapBtn{min-height:44px;font-size:13.5px}
+    .soloPanel .modeRow{gap:8px}
+    .soloPanel .modeBtn{padding:10px 13px}
+    .soloPanel .modeBtn b{font-size:16.5px}
+    .homeFoot{padding:2px 16px 14px}
+    /* HUD：左搖桿、右按鈕，上方資訊靠邊，中央留給小人 */
+    #hud #topbar{top:calc(6px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-width:40vw;padding:4px 10px}
+    #hud #tools{top:calc(6px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px))}
+    #hud #joy{left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:106px;height:106px}
+    #hud #btnAction{right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:84px;height:84px;font-size:17px}
+    #hud #btnJump{bottom:calc(20px + env(safe-area-inset-bottom,0px));width:66px;height:66px;font-size:19px}
+    #hud #moves{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(108px + env(safe-area-inset-bottom,0px))}
+    #hud #toast{top:calc(46px + env(safe-area-inset-top,0px));max-width:min(52vw,480px)}
+    #hud #prompt{bottom:calc(104px + env(safe-area-inset-bottom,0px));max-width:38vw;font-size:12px}
+    #palette{left:calc(8px + env(safe-area-inset-left,0px));top:calc(46px + env(safe-area-inset-top,0px));width:144px;
+      max-height:calc(100dvh - 176px - env(safe-area-inset-top,0px))}
+    #togglePalette{left:calc(8px + env(safe-area-inset-left,0px));top:calc(46px + env(safe-area-inset-top,0px))}
+    #ghostRadar{right:calc(6px + env(safe-area-inset-right,0px));top:36%}
+    #options section{width:min(560px,94vw);max-height:94dvh;padding:14px 18px}
+    #options label,#options .pair{margin:8px 0}
+    .card{max-height:calc(100dvh - 16px)}
+  }
+</style>
+<div id="rotateHint" role="dialog" aria-label="請轉成橫向">
+  <div class="rotateCard">
+    <span class="rotatePhone" aria-hidden="true">📱</span>
+    <h2>請轉成橫向</h2>
+    <p>這個遊戲用橫向玩比較好控制：<br>把手機轉成橫向，就會自動進入遊戲。</p>
+    <button id="rotateBtn" type="button">點我全螢幕橫向</button>
+  </div>
+</div>
 <div class="cardWrap" id="menuWrap">
   <div class="card">
     <header class="homeHero">
@@ -10183,6 +10255,47 @@ function eyeView(){
   camera.rotation.order="YXZ";camera.rotation.set(-eyeTilt,camYaw,0,"YXZ");
   camLookTarget.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()));
 }
+
+/* ===== 橫向模式：直向提示、嘗試鎖定 landscape（不支援時提示引導，不卡死） ===== */
+(function(){
+  var hint=$("rotateHint"),btn=$("rotateBtn");
+  function isTouch(){return window.matchMedia&&matchMedia("(pointer:coarse)").matches;}
+  function updateRotate(){
+    document.body.classList.toggle("portrait-touch",innerHeight>innerWidth&&isTouch());
+  }
+  function lockLandscape(){
+    try{
+      if(screen.orientation&&screen.orientation.lock){
+        var r=screen.orientation.lock("landscape");
+        if(r&&r.catch)r.catch(function(){});
+      }
+    }catch(e){}
+  }
+  async function goLandscape(){
+    try{
+      var root=document.documentElement;
+      if(!document.fullscreenElement&&root.requestFullscreen){
+        try{await root.requestFullscreen({navigationUI:"hide"});}
+        catch(e){await root.requestFullscreen();}
+      }
+    }catch(e){}
+    lockLandscape();updateRotate();
+    setTimeout(function(){updateRotate();if(typeof saveControls==="function")saveControls();if(typeof fitCamera==="function")fitCamera();},120);
+  }
+  if(btn)btn.addEventListener("click",goLandscape);
+  /* 第一次觸碰時先嘗試直接鎖定（部分瀏覽器需全螢幕才允許，失敗就靠提示引導） */
+  document.addEventListener("pointerdown",function once(){
+    document.removeEventListener("pointerdown",once);
+    if(isTouch())lockLandscape();
+  });
+  document.addEventListener("fullscreenchange",function(){
+    if(document.fullscreenElement)lockLandscape();
+    updateRotate();
+  });
+  window.addEventListener("resize",updateRotate);
+  window.addEventListener("orientationchange",function(){setTimeout(updateRotate,60);});
+  updateRotate();
+})();
 
 initMaps();
 goMenu();
