@@ -315,13 +315,6 @@
   }
   .swatch:active { transform:scale(.92); }
   .swatch.sel { border-color:#fff; outline:2.5px solid #ffb340; outline-offset:1px; }
-  #btnPose {
-    width:100%; margin-top:8px; border:1.5px solid rgba(255,214,150,.55);
-    background:rgba(255,247,234,.1); color:#ffe9c4; font-family:inherit;
-    font-weight:900; font-size:14px; border-radius:11px; padding:9px 4px;
-    min-height:40px; cursor:pointer;
-  }
-  #btnPose:active { transform:scale(.96); }
   #camoMeterWrap { margin-top:8px; }
   #camoMeterLabel { font-size:11.5px; font-weight:900; color:#ffd97a; margin-bottom:3px; }
   #camoMeter { height:10px; border-radius:999px; background:#4a3a28; overflow:hidden; }
@@ -587,7 +580,7 @@ body.picking #hud,body.picking #ghostMark,body.picking #ghostRadar,body.picking 
     <footer class="homeFoot">
       <details>
         <summary>操作說明</summary>
-        <p class="howto">左邊搖桿移動、拖曳畫面轉視角（躲起來後也能滑動看外面）。電腦：WASD 移動、滑鼠拖曳、空白鍵跳躍、E 互動、Q 換姿勢。靠近紙箱或小道具可拖曳移開檢查；按「跳」可跳上紙箱、桌子、櫃子、層架上面或角落。躲藏不用按按鈕：走到想躲的位置站好，旁邊小調色盤選顏色，直接在小人身上塗；按「姿勢」可換站立、蹲下、坐下、躺下、貼牆站、手舉起。</p>
+        <p class="howto">左邊搖桿移動、拖曳畫面轉視角（躲起來後也能滑動看外面）。電腦：WASD 移動、滑鼠拖曳、空白鍵跳躍、E 互動、Q 換姿勢。靠近紙箱或小道具可拖曳移開檢查；按「跳」可跳上紙箱、桌子、櫃子、層架上面或角落。躲藏不用按按鈕：走到想躲的位置站好，旁邊小調色盤選顏色，直接在小人身上塗；姿勢用畫面上的蹲下、趴下按鈕（電腦按 Q 可輪流換姿勢）。</p>
       </details>
       <p class="note" id="menuNote">辦公室是照你傳的照片重建的（沒有真人，螢幕、白板和標示只有簡化色塊）。</p>
     </footer>
@@ -642,7 +635,6 @@ body.picking #hud,body.picking #ghostMark,body.picking #ghostRadar,body.picking 
   <div id="camoColors"></div>
   <div class="palLabel">其他顏色</div>
   <div id="paintColors"></div>
-  <button id="btnPose" type="button">姿勢：站立 ↻</button>
   <div id="camoMeterWrap">
     <div id="camoMeterLabel">保護色完成度 0%</div>
     <div id="camoMeter"><div id="camoMeterFill"></div></div>
@@ -7726,7 +7718,7 @@ function startHide(){
   $("endWrap").classList.add("hidden");
   $("hud").classList.remove("hidden");saveControls();
   setHUD("走到想躲的位置站好就好","不用按按鈕");
-  showToast("躲藏 1 分鐘：小小白色人走到想躲的位置站好，旁邊小調色盤選顏色、直接在小人身上塗、按「姿勢」換姿勢；滑動旁邊看四周",4600);
+  showToast("躲藏 1 分鐘：小小白色人走到想躲的位置站好，旁邊小調色盤選顏色、直接在小人身上塗，姿勢用畫面上的按鈕換；滑動旁邊看四周",4600);
 }
 function goMenu(){
   resetCommon();
@@ -8363,7 +8355,6 @@ function openCamo(){
   G.painting=true;
   G.paletteSpotId=spot.id;
   $("palSpot").textContent=spot.name;
-  $("btnPose").textContent="姿勢："+poseName(G.pose)+" ↻";
   if(newSpot){
     G.hideDistTarget=Math.min(G.hideDistTarget,1.65);   /* 鏡頭拉近，小人夠大才好直接塗 */
     var box=$("camoColors");
@@ -8394,10 +8385,8 @@ function cyclePose(){
   if(!G.hiddenSpot) return;
   ensureAudio(); sfxPop();
   sprint=false;G.pose=(G.pose+1)%POSES.length;
-  $("btnPose").textContent="姿勢："+poseName(G.pose)+" ↻";
   showToast("姿勢換成「"+poseName(G.pose)+"」",1300);
 }
-$("btnPose").addEventListener("click",cyclePose);
 function closeCamo(){
   G.painting=false;
   hidePalette();
@@ -10108,7 +10097,6 @@ $("viewBtn").onclick=switchView;
 function setMove(n){
   if(n===-1){sprint=!sprint;G.pose=0;}
   else{sprint=false;G.pose=G.pose===n?0:n;}
-  $("btnPose").textContent="姿勢："+poseName(G.pose)+" ↻";
 }
 $("crouchBtn").onclick=function(){setMove(1);};$("proneBtn").onclick=function(){setMove(6);};$("runBtn").onclick=function(){setMove(-1);};
 function mobileHud(){
