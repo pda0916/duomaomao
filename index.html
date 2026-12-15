@@ -669,10 +669,10 @@ document.addEventListener("touchmove", function(e){
     <div class="homeGrid">
       <section id="mpSection" class="homePanel" aria-label="多人遊玩">
         <h2>👥 多人遊玩</h2>
-        <p class="mpHint">跟朋友加入同一個房間：1 個人找、其他人躲。<b>等 1 位朋友加入即可開始，沒人就跟電腦玩。</b>連線只同步遊戲狀態，不會上傳你的影片或照片。</p>
+        <p class="mpHint"><b>我當鬼開房間</b>，傳連結給朋友進來躲：開房間的人就是鬼（恐怖小白人拿愛的小手找人），點連結進來的人都是躲的人。<b>等 1 位朋友加入即可開始，沒人就跟電腦玩。</b>連線只同步遊戲狀態，不會上傳你的影片或照片。</p>
         <div class="mpRow">
           <input class="mpInput" id="mpName" type="text" maxlength="12" placeholder="你的暱稱" autocomplete="off">
-          <button class="mpBtn" id="mpCreate" type="button">建立房間</button>
+          <button class="mpBtn" id="mpCreate" type="button">我當鬼・建立房間</button>
         </div>
         <div class="mpRow">
           <input class="mpInput code" id="mpCode" type="text" maxlength="8" placeholder="房間碼" autocomplete="off">
@@ -681,7 +681,7 @@ document.addEventListener("touchmove", function(e){
         <div id="mpRoomBox">
           <div class="mpRoomLabel">房間碼（把這個傳給朋友）</div>
           <div id="mpRoomCode">------</div>
-          <p class="mpHint" style="margin:6px 0 0">按「用 LINE 傳送」選好友就能把房間碼傳過去；朋友點連結就會自動加入房間、直接進入遊戲，不用再點任何畫面。</p>
+          <p class="mpHint" style="margin:6px 0 0">按「用 LINE 傳送」選好友就能把房間碼傳過去；朋友點連結就會自動加入房間當躲的人、直接進入遊戲，不用再點任何畫面；你就是鬼，先等他們躲好上色，時間到再去找。</p>
           <input id="mpLink" type="text" readonly aria-label="邀請連結" value="https://pda0916.github.io/duomaomao/?openExternalBrowser=1&amp;room=------">
           <div class="mpRow" style="margin-top:8px">
             <a class="mpBtn line" id="mpLineShare" href="#" target="_blank" rel="noopener">用 LINE 傳送房間碼</a>
@@ -693,8 +693,8 @@ document.addEventListener("touchmove", function(e){
         <p id="mpMapInfo"></p>
         <div id="mpPlayers"></div>
         <div id="mpSeekerRow">
-          <span>誰來找人：</span>
-          <select id="mpSeekerSel" aria-label="指定找的人"></select>
+          <span>鬼（找的人）：房主（你）</span>
+          <select id="mpSeekerSel" aria-label="指定找的人" style="display:none"></select>
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
@@ -6264,8 +6264,33 @@ function makeKid(opts){
     tailTip.material = pm("torso",0xfff3da,1);
     body.add(tailTip);
   }
+  /* 鬼造型：慘白臉、黑洞眼睛、裂嘴、披頭散髮、破布披風（不血腥） */
+  var ghost=new THREE.Group(); body.add(ghost);
+  [-1,1].forEach(function(side){
+    var eye=ball(0.055,0x050508,side*0.095,0.02,0.225,0.35);
+    eye.scale.set(1,1.45,0.45); ghost.add(eye);                 /* 黑洞眼睛 */
+    for(var hI=0;hI<4;hI++){                                     /* 披頭散髮 */
+      var strand=new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.012,0.62-hI*0.07,7),mat(0x111116,0.95));
+      strand.position.set(side*(0.16+hI*0.045),0.98-hI*0.03,-0.02-hI*0.035);
+      strand.rotation.z=side*(0.10+hI*0.07); strand.castShadow=true; ghost.add(strand);
+    }
+  });
+  for(var mI=0;mI<5;mI++){                                       /* 裂嘴 */
+    var seg=rbox(0.055,0.018,0.02,0.008,0x1a0d12,(mI-2)*0.052,1.06-Math.abs(mI-2)*0.012,0.245);
+    seg.rotation.z=(mI-2)*-0.28; ghost.add(seg);
+  }
+  var cloak=new THREE.Mesh(new THREE.ConeGeometry(0.36,0.82,18,1,true),
+    new THREE.MeshStandardMaterial({color:0xe8e8f0,roughness:0.95,transparent:true,opacity:0.55,side:THREE.DoubleSide}));
+  cloak.position.y=0.52; cloak.castShadow=true; ghost.add(cloak); /* 破布披風、漂浮感 */
+  for(var tI=0;tI<7;tI++){
+    var rag=new THREE.Mesh(new THREE.ConeGeometry(0.045,0.16+(tI%3)*0.05,6),mat(0xdcdce6,0.95));
+    var ang=tI/7*Math.PI*2;
+    rag.position.set(Math.sin(ang)*0.30,0.10,Math.cos(ang)*0.30);
+    rag.rotation.x=Math.PI; ghost.add(rag);
+  }
+  ghost.visible=!!opts.ghost;
   g.scale.setScalar(s);
-  return { group:g, body:body, head:head, armL:armL, armR:armR, legL:legL, legR:legR, tail:tail,
+  return { group:g, body:body, head:head, armL:armL, armR:armR, legL:legL, legR:legR, tail:tail, ghost:ghost,
            };
 }
 
@@ -6273,11 +6298,11 @@ function makeKid(opts){
    走動、站好躲藏、上色、變換姿勢時大小都固定不變，不會躲起來才縮小；
    只有找的人是正常大小 */
 var PLAYER_SCALE=0.19, HIDDEN_SCALE=0.19, HIDER_SCALE=0.19;
-var HUNTER_SCALE=HIDDEN_SCALE*2.5; // Only the hunter seen by a hiding player is larger.
+var HUNTER_SCALE=HIDDEN_SCALE; /* 鬼跟躲的人一樣小尺寸 */
 var player = makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:true, tail:true, scale:HIDDEN_SCALE, paintSet:paintParts });
 scene.add(player.group);
 
-var seeker = makeKid({ body:0x6a5a9e, pants:0x3a3a4e, skin:0xf2c8a8, hair:0x2a2438, ears:false, tail:false, scale:HUNTER_SCALE });
+var seeker = makeKid({ body:0xf2f2f8, pants:0xe2e2ea, skin:0xf7f7fa, hair:0x111116, ears:false, tail:false, ghost:true, scale:HUNTER_SCALE });
 seeker.group.visible=false;
 scene.add(seeker.group);
 /* 鬼的手電筒 */
@@ -9273,9 +9298,9 @@ function mpEnsureRemote(pl){
   var set=makePaintSet();
   var kid=makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff,
     ears:true, tail:true, scale:HIDDEN_SCALE, paintSet:set });
-  if(pl.role==="seeker"){kid.group.scale.setScalar(HUNTER_SCALE);mpPaintSolid(set,"#6a5a9e");}
+  if(pl.role==="seeker"){kid.group.scale.setScalar(HUNTER_SCALE);mpPaintSolid(set,"#f4f4f8");}
   kid.hand=makeLoveHand(kid.armR);
-  kid.hand.visible=(pl.role==="seeker");
+  kid.hand.visible=(pl.role==="seeker"); if(kid.ghost) kid.ghost.visible=(pl.role==="seeker");
   var label=mpNameSprite(pl.name);
   kid.group.add(label);
   kid.group.visible=false;
@@ -9315,7 +9340,7 @@ function mpUpdateRemotes(dt){
     var hideFromSeeker=(G.mpRole==="seeker"&&G.phase==="hidePhase"&&r.role==="hider");
     g.visible=!hideFromSeeker;
     r.label.visible=!(r.hidden&&!r.found);
-    if(r.kid.hand) r.kid.hand.visible=(r.role==="seeker");
+    if(r.kid.hand) r.kid.hand.visible=(r.role==="seeker"); if(r.kid.ghost) r.kid.ghost.visible=(r.role==="seeker");
   }
   /* 本機狀態同步（約每秒 10 次） */
   mp.stateAcc+=dt;
@@ -9456,7 +9481,7 @@ function mpHostStart(){
   if(mp.players.length<2){
     /* 0 位朋友加入：不卡在等待畫面，電腦補位直接開始。
        電腦來找＝你躲（鬼巡查）；你來找＝電腦的小小人物躲。 */
-    var cpuSeeks=$("mpSeekerSel").value!=="__self_seek";
+    var cpuSeeks=false; /* 房主就是鬼：沒朋友時鬼找電腦躲的人 */
     if(cpuSeeks) startHide(); else startSeek();
     mpStatus("沒有朋友加入，已改跟電腦玩。想跟朋友玩，回到首頁重新建立房間、把加入連結傳給他，等 1 位朋友加入即可開始。");
     showToast(cpuSeeks
@@ -9464,7 +9489,7 @@ function mpHostStart(){
       : "沒有朋友加入，電腦躲起來了！5 分鐘內把小小人物找出來。",4200);
     return;
   }
-  var seekerId=$("mpSeekerSel").value||mp.players[0].id;
+  var seekerId=mp.myId; /* 開房間的人（房主）就是鬼，進來的人都躲 */
   mp.seekerId=seekerId;
   mp.players.forEach(function(pl){ pl.role=(pl.id===seekerId)?"seeker":"hider"; });
   var entry=doorEntry();
@@ -9516,7 +9541,7 @@ function mpStartGame(msg){
   playerFace=Math.PI;
   player.group.position.copy(playerPos);
   if(G.mpRole==="seeker"){
-    mpPaintSolid(paintParts,"#6a5a9e");
+    mpPaintSolid(paintParts,"#f4f4f8");
     player.group.scale.setScalar(HIDDEN_SCALE);
     setHUD("你是找的人！等躲的人躲好……","躲藏階段");
     showToast("你是找的人！躲的人有 1 分鐘躲藏和上保護色，你先在門口等，時間到就開始找！",4600);
@@ -10077,7 +10102,8 @@ function updatePrompt(){
   if(jump.textContent!==caption) jump.textContent=caption;
   jump.classList.toggle("air",!G.grounded&&!G.airJump);
   jump.classList.toggle("spent",!G.grounded&&!!G.airJump);
-  playerHand.visible=(G.mode==="seek"&&G.phase!=="menu"&&G.phase!=="end");
+  playerHand.visible=(isSeekerRole()&&G.phase!=="menu"&&G.phase!=="end");
+  if(player.ghost) player.ghost.visible=isSeekerRole()&&G.phase!=="menu";
   var text="";
   var canPaint=G.mode==="hide" && !!G.hiddenSpot && !G.mpFound &&
     (G.phase==="hidePhase"||G.phase==="seekPhase");
@@ -10473,7 +10499,7 @@ function followView(dt){
   dt=dt||0.016;
   if(!fpHand) fpHand=buildFpHand();
   var seeker=isSeekerRole();
-  document.body.classList.toggle("seeker-view",seeker&&activePlay());
+  document.body.classList.remove("seeker-view"); /* 鬼也是小白人跟隨視角，不用準心 */
   if(eyeSm===null) eyeSm=eyeTilt;
   eyeSm+=(eyeTilt-eyeSm)*(1-Math.exp(-dt*12));
   var fx=-Math.sin(camYaw), fz=-Math.cos(camYaw);   /* 往前看的方向 */
@@ -10482,49 +10508,23 @@ function followView(dt){
   if(speed>0.15 && G.grounded) bobPhase+=dt*(6+speed*2.2);
   var tilt=clamp(eyeSm,-1.05,1.05);   /* 手指滑上看上、滑下看下 */
   var pos, look;
-  if(seeker){
-    /* 鬼：第一人稱真人視野往前看，畫面只有一隻愛的小手尋找 */
-    var eyeH=G.pose===6?0.42:G.pose===1?0.92:1.45;
-    if(eyeHSm===null) eyeHSm=eyeH;
-    eyeHSm+=(eyeH-eyeHSm)*(1-Math.exp(-dt*8));
-    var bob=(speed>0.15&&G.grounded)?Math.sin(bobPhase)*0.018:0;
-    pos=new THREE.Vector3(playerPos.x,playerPos.y+eyeHSm+bob,playerPos.z);
-    look=new THREE.Vector3(pos.x+fx*Math.cos(tilt),pos.y+Math.sin(tilt),pos.z+fz*Math.cos(tilt));
-    player.group.visible=G.phase==="end"||G.phase==="caught";
-    playerFace=Math.atan2(fx,fz);   /* 面向跟視角一致，多人同步方向正確 */
-  }else{
-    /* 人（躲的人）：人物全程在畫面上，鏡頭在人物後上方跟隨；
-       直接在人物身上畫保護色，不切自拍角度；滑旁邊轉視角看外面，
-       站著滑動可繞到人物正面畫臉和身體正面。 */
-    var dist=paintMode?0.72:clamp(G.hideDistTarget||1.35,0.95,2.6);
-    var camH=(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
-    pos=new THREE.Vector3(playerPos.x-fx*dist,playerPos.y+Math.max(0.16,camH),playerPos.z-fz*dist);
-    look=new THREE.Vector3(playerPos.x+fx*(paintMode?0.02:0.38),
-      playerPos.y+0.16+tilt*(paintMode?0.05:0.22),playerPos.z+fz*(paintMode?0.02:0.38));
-    player.group.visible=true;
-    /* 人物面向由移動方向決定（updatePlayer 設定），站著畫圖時不跟鏡頭轉，
-       這樣滑動繞視角就能看到並畫到人物正面 */
-  }
+  /* 人和鬼都是小小人物全程在畫面上：鏡頭在人物後上方跟隨往前看。
+     躲的人直接在人物身上畫保護色；鬼是恐怖小白人、手拿愛的小手尋找。 */
+  var dist=paintMode?0.72:clamp(G.hideDistTarget||1.35,0.95,2.6);
+  var camH=(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
+  pos=new THREE.Vector3(playerPos.x-fx*dist,playerPos.y+Math.max(0.16,camH),playerPos.z-fz*dist);
+  look=new THREE.Vector3(playerPos.x+fx*(paintMode?0.02:0.38),
+    playerPos.y+0.16+tilt*(paintMode?0.05:0.22),playerPos.z+fz*(paintMode?0.02:0.38));
+  player.group.visible=true;
+  if(player.ghost) player.ghost.visible=seeker;
+  /* 人物面向由移動方向決定（updatePlayer 設定），站著畫圖時不跟鏡頭轉 */
   pos.x=clamp(pos.x,-ROOM.x+0.06,ROOM.x-0.06);
   pos.z=clamp(pos.z,-ROOM.z+0.06,ROOM.z-0.06);
   pos.y=clamp(pos.y,0.07,ROOM.h-0.08);
   camera.position.copy(pos);
   camLookTarget.copy(look);
   camera.lookAt(camLookTarget);
-  /* 鬼的愛的小手：右下伸向前方，走動晃動、揮打往前揮；不顯示手臂和人物 */
-  var showHand=seeker&&activePlay();
-  fpHand.visible=showHand;
-  if(showHand){
-    var love=fpHand.getObjectByName("fpLoveHand");
-    if(love) love.visible=true;
-    var arm=fpHand.getObjectByName("fpArm"); if(arm) arm.visible=false;
-    var fist=fpHand.getObjectByName("fpFist"); if(fist) fist.visible=false;
-    var swingK=0;
-    if(player.swingT>0){ var sp=1-Math.max(0,player.swingT)/0.45; swingK=Math.sin(sp*Math.PI); }
-    var sway=(speed>0.15&&G.grounded)?Math.sin(bobPhase)*0.012:Math.sin(performance.now()*0.0016)*0.004;
-    fpHand.position.set(0.30-swingK*0.16,-0.32+sway+swingK*0.10,-0.55-swingK*0.22);
-    fpHand.rotation.set(-0.12-swingK*0.85,-0.10-swingK*0.25,0.06+sway*2);
-  }
+  fpHand.visible=false; /* 愛的小手拿在小白人手上，不再用第一人稱手 */
 }
 
 /* ===== 直式模式：不強制橫向；全螢幕時嘗試鎖定 portrait（不支援不卡死，電腦正常） ===== */
