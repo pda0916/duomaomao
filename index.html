@@ -619,14 +619,14 @@ document.addEventListener("touchmove", function(e){
           <button class="mpBtn" id="mpCreate" type="button">我當鬼・建立房間</button>
         </div>
         <div class="mpRow">
-          <input class="mpInput code" id="mpCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4 位數字代碼" autocomplete="off">
+          <input class="mpInput code" id="mpCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="1234" placeholder="4 位數字代碼" autocomplete="off">
           <button class="mpBtn alt" id="mpJoin" type="button">加入房間</button>
         </div>
         <div id="mpRoomBox">
-          <div class="mpRoomLabel">房間代碼（4 位數字，把這個傳給朋友）</div>
-          <div id="mpRoomCode">----</div>
+          <div class="mpRoomLabel">房間代碼（預設 1234，可改其他 4 位數字，把這個傳給朋友）</div>
+          <div id="mpRoomCode">1234</div>
           <p class="mpHint" style="margin:6px 0 0">按「用 LINE 傳送」選好友就能把房間碼傳過去；朋友點連結就會自動加入房間當躲的人、直接進入遊戲，不用再點任何畫面；你就是鬼，先等他們躲好上色，時間到再去找。</p>
-          <input id="mpLink" type="text" readonly aria-label="邀請連結" value="https://pda0916.github.io/duomaomao/?openExternalBrowser=1&amp;room=----">
+          <input id="mpLink" type="text" readonly aria-label="邀請連結" value="https://pda0916.github.io/duomaomao/?openExternalBrowser=1&amp;room=1234">
           <div class="mpRow" style="margin-top:8px">
             <a class="mpBtn line" id="mpLineShare" href="#" target="_blank" rel="noopener">用 LINE 傳送房間碼</a>
             <button class="mpBtn" id="mpCopySuffix" type="button">一鍵複製加入連結</button>
@@ -9214,6 +9214,7 @@ function spankEffect(kid,pos,isSelf){
   if(isSelf) G.shakeT=0.6;
 }
 function cyclePose(){
+  if(isSeekerRole()){G.pose=0;return;}   /* 鬼固定站立尋找 */
   if(!G.hiddenSpot && !paintMode) return;   /* 畫畫移動中也可換姿勢 */
   ensureAudio(); sfxPop();
   G.pose=(G.pose+1)%POSES.length;
@@ -9409,6 +9410,7 @@ function mpCleanupPeer(){
 function mpLeaveRoom(msg){
   var wasIn=!!mp.peer;
   mpCleanupPeer();
+  $("mpCode").value="1234";   /* 房間號碼預設 1234，可再改 */
   G.multi=false; G.mpRole=null; G.mpFound=false;
   if(msg) mpStatus(msg,false);
   return wasIn;
@@ -9426,16 +9428,19 @@ function mpShowRoomBox(){
 function mpCreateRoom(){
   ensureAudio();
   mpEnsureName();
+  var want=($("mpCode").value||"").trim().replace(/\D/g,"").slice(0,4);
+  if(want.length!==4) want="1234";   /* 房間號碼預設 1234，可改其他 4 位數字 */
+  $("mpCode").value=want;
   mpEnsurePeer(function(){
     mpCleanupPeer();
-    mp.createTries=0;
+    mp.createTries=0; mp.codeChangedFrom=null;
     mpSetBusy(true);
-    mpStatus("正在建立房間……");
-    mpTryCreate();
+    mpStatus("正在建立房間 "+want+" ……");
+    mpTryCreate(want);
   });
 }
-function mpTryCreate(){
-  var code=mpGenCode();
+function mpTryCreate(code){
+  code=code||mpGenCode();
   var peer=new Peer(MP_PREFIX+code);
   mp.peer=peer; mp.isHost=true; mp.roomCode=code;
   peer.on("open",function(id){
@@ -9444,15 +9449,18 @@ function mpTryCreate(){
     mpSetBusy(false);
     mpShowRoomBox();
     renderMpPlayers();
-    mpStatus("房間建立好了！把加入連結傳給朋友，等 1 位朋友加入即可開始；如果沒有朋友加入，也可以直接按開始跟電腦玩。");
+    mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+mp.roomCode+"。把加入連結傳給朋友，等 1 位朋友加入即可開始。")
+      :"房間建立好了！把加入連結傳給朋友，等 1 位朋友加入即可開始；如果沒有朋友加入，也可以直接按開始跟電腦玩。");
+    mp.codeChangedFrom=null;
     sfxPop();
   });
   peer.on("connection",function(conn){ mpHostAccept(conn); });
   peer.on("error",function(err){
     if(err && err.type==="unavailable-id" && mp.createTries<20){
       mp.createTries++;
+      if(!mp.codeChangedFrom) mp.codeChangedFrom=code;   /* 預設 1234 被占用就自動換號並顯示 */
       try{ peer.destroy(); }catch(e){}
-      mpTryCreate();
+      mpTryCreate(mpGenCode());
       return;
     }
     mpStatus("建立房間失敗："+mpErrText(err)+"。請檢查網路後再按一次「建立房間」，或先玩下方單人模式。",true);
@@ -10510,7 +10518,7 @@ function updateFpHud(){
     });
   }
   $("fpTime").textContent=(G.phase==="menu"||G.phase==="end")?"--":fmtTime(Math.max(0,G.timeLeft));
-  $("fpPoseHint").textContent=!activePlay()?"":paintMode?"畫保護色中・直接畫在人物身上":
+  $("fpPoseHint").textContent=!activePlay()?"":isSeekerRole()?"鬼固定站立尋找・靠近躲的人按愛的小手":paintMode?"畫保護色中・直接畫在人物身上":
     (G.pose===6?"趴下中・點「站立」站起來":G.pose===1?"蹲下中・點「站立」站起來":"站立・蹲下躲角落・跳躍攀爬家具");
   $("fpPhase").textContent=G.phase==="hidePhase"?"躲藏時間":
     (G.phase==="seekPhase"||G.phase==="play")?"搜尋時間":"";
@@ -10796,13 +10804,14 @@ $("fullBtn").onclick=async function(){
   }catch(e){$("optionNote").textContent="此瀏覽器未開放全螢幕，請改用系統瀏覽器或加到主畫面。";}
 };
 function switchView(){ firstPerson=true; } /* 第一人稱真人視野往前看 */
-function setMove(n){   /* 畫畫移動中也可站立/蹲下/趴下 */
+function setMove(n){   /* 畫畫移動中也可站立/蹲下/趴下；鬼固定站立 */
+  if(isSeekerRole()){G.pose=0;return;}
   if(n===0){G.pose=0;}   /* 站立：蹲下/趴下後站起來 */
   else{G.pose=G.pose===n?0:n;}
 }
 $("crouchBtn").onclick=function(){setMove(1);};$("proneBtn").onclick=function(){setMove(6);};$("standBtn").onclick=function(){setMove(0);};
 function mobileHud(){
-  $("moves").hidden=!activePlay()||(G.multi&&G.mpRole==="seeker"&&G.phase==="hidePhase");
+  $("moves").hidden=!activePlay()||isSeekerRole();   /* 鬼不需要站立/蹲下/趴下，固定站立尋找 */
   $("pauseBtn").hidden=!!G.multi;
   $("crouchBtn").classList.toggle("on",G.pose===1);$("proneBtn").classList.toggle("on",G.pose===6);$("standBtn").classList.toggle("on",G.pose===0);
 }
