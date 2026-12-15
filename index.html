@@ -609,7 +609,8 @@ document.addEventListener("touchmove", function(e){
     <div class="autoJoinSpin" id="autoJoinSpin" aria-hidden="true"></div>
     <h2 id="autoJoinTitle">正在加入房間…</h2>
     <p id="autoJoinText">不用點任何按鈕，連上後會自動進入遊戲。</p>
-    <button id="autoJoinHome" type="button">回首頁</button>
+    <a id="autoJoinExternal" href="#" style="display:none;margin:18px auto 0;padding:12px 22px;border-radius:999px;background:#06c755;color:#fff;font-weight:900;text-decoration:none">用外部瀏覽器開啟加入（LINE 內連不上點這個）</a>
+    <button id="autoJoinHome" type="button">取消加入，回首頁</button>
   </div>
 </div>
 <div class="cardWrap" id="menuWrap">
@@ -652,6 +653,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-3（新舊版本可互連；加入失敗時請把下方訊息截圖回報）</p>
       </section>
 
       <div>
@@ -9333,13 +9335,29 @@ function initMaps(){
 /* 房間碼在 PeerJS 公共伺服器上是全域 id：前綴必須夠獨特，否則預設 1234
    會跟別人/自己舊分頁的同名房間衝突，朋友輸入 1234 會連到別人的房間或逾時。 */
 var MP_PREFIX="duomaomao-pda0916-room-";
+/* 舊版前綴：上一版改前綴後，兩台裝置只要有一台還開著舊版（瀏覽器/LINE 快取
+   沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
+   加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
+var MP_OLD_PREFIX="hide-seek-3d-";
+var MP_VERSION="12153";
+/* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
+   （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
+   加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
+var MP_ICE={ iceServers:[
+  { urls:"stun:stun.l.google.com:19302" },
+  { urls:"stun:stun1.l.google.com:19302" },
+  { urls:"turn:openrelay.metered.ca:80", username:"openrelayproject", credential:"openrelayproject" },
+  { urls:"turn:openrelay.metered.ca:443", username:"openrelayproject", credential:"openrelayproject" },
+  { urls:"turn:openrelay.metered.ca:443?transport=tcp", username:"openrelayproject", credential:"openrelayproject" },
+  { urls:"turn:0.peerjs.com:3478", username:"peerjs", credential:"peerjsp" }
+]};
 var mp={
   peer:null, isHost:false, myId:null, roomCode:null, hostConn:null,
   conns:{}, players:[], phase:"lobby", seekerId:null,
   timeLeft:0, timerAcc:0, stateAcc:0,
   remotes:{}, lastStates:{}, foundIds:{}, joinTimer:null, createTries:0,
   mapName:null, autoJoin:false, welcomed:false, lastStart:null,
-  joinTries:0, helloTimer:null, createTimer:null
+  joinTries:0, helloTimer:null, createTimer:null, aliasPeer:null, retryPending:false
 };
 function mpSetBusy(busy){
   $("mpCreate").disabled=!!busy;
@@ -9380,11 +9398,18 @@ function mpEnsureName(){
   try{ localStorage.setItem("hideSeekName",$("mpName").value); }catch(e){}
   return $("mpName").value;
 }
+function mpInLineApp(){ return /\bLine\//i.test(navigator.userAgent||""); }
 function mpAutoJoinShow(title,text,isErr){
   $("autoJoinTitle").textContent=title;
-  $("autoJoinText").textContent=text;
+  $("autoJoinText").textContent=text+(mpInLineApp()?"（你正在 LINE 內建瀏覽器，連線常被擋；若一直連不上，請點下方綠色按鈕改用外部瀏覽器開啟。）":"");
   $("autoJoinSpin").style.display=isErr?"none":"block";
-  $("autoJoinHome").classList.toggle("show",!!isErr);
+  $("autoJoinHome").classList.add("show");   /* 加入中也能取消，不會卡在重試畫面 */
+  var ext=$("autoJoinExternal");
+  if(mpInLineApp()){
+    var code=mp.roomCode||(($("mpCode").value||"").trim());
+    ext.href=gameShareUrl(code.length===4?code:null);
+    ext.style.display="inline-block";
+  }else ext.style.display="none";
   $("autoJoinOverlay").classList.add("show");
 }
 function mpAutoJoinHide(){
@@ -9409,21 +9434,25 @@ function mpEnsurePeer(cb){
   mpPeerLoading=true;
   mpSetBusy(true);
   mpStatus("正在載入連線元件……");
-  var s=document.createElement("script");
-  s.src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
-  s.onload=function(){
-    mpPeerLoading=false; mpSetBusy(false);
-    var q=mpPeerQueue; mpPeerQueue=[];
-    if(typeof Peer!=="undefined"){ q.forEach(function(f){ try{ f(); }catch(e){} }); }
-    else { mpStatus("連線元件載入失敗（可能是網路擋住了）。請檢查網路後重新整理再試，或先玩下方單人模式。",true);
-      mpAutoJoinFail("連線元件載入失敗，可能是網路擋住了。請檢查網路後重新點一次朋友傳的連結。"); }
+  var cdns=["https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
+            "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js",
+            "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"];
+  var tryCdn=function(i){
+    if(typeof Peer!=="undefined"){ mpPeerLoading=false; mpSetBusy(false);
+      var q=mpPeerQueue; mpPeerQueue=[]; q.forEach(function(f){ try{ f(); }catch(e){} }); return; }
+    if(i>=cdns.length){
+      mpPeerLoading=false; mpSetBusy(false); mpPeerQueue=[];
+      mpStatus("連線元件載入失敗（peerjs-cdn）：網路可能擋住了連線元件。請換網路或重新整理再試，或先玩下方單人模式。",true);
+      mpAutoJoinFail("連線元件載入失敗（peerjs-cdn），可能是網路擋住了。請檢查網路後重新點一次朋友傳的連結。");
+      return;
+    }
+    var s=document.createElement("script");
+    s.src=cdns[i];
+    s.onload=function(){ tryCdn(i+1); };
+    s.onerror=function(){ tryCdn(i+1); };
+    document.head.appendChild(s);
   };
-  s.onerror=function(){
-    mpPeerLoading=false; mpSetBusy(false); mpPeerQueue=[];
-    mpStatus("連線元件載入失敗（可能是網路擋住了）。請檢查網路後重新整理再試，或先玩下方單人模式。",true);
-    mpAutoJoinFail("連線元件載入失敗，可能是網路擋住了。請檢查網路後重新點一次朋友傳的連結。");
-  };
-  document.head.appendChild(s);
+  tryCdn(0);
 }
 function mpCleanupPeer(){
   if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
@@ -9432,6 +9461,8 @@ function mpCleanupPeer(){
   try{ if(mp.hostConn) mp.hostConn.close(); }catch(e){}
   for(var id in mp.conns){ try{ mp.conns[id].close(); }catch(e){} }
   try{ if(mp.peer) mp.peer.destroy(); }catch(e){}
+  try{ if(mp.aliasPeer) mp.aliasPeer.destroy(); }catch(e){}
+  mp.aliasPeer=null; mp.retryPending=false;
   mp.peer=null; mp.hostConn=null; mp.conns={};
   mp.isHost=false; mp.myId=null; mp.roomCode=null; mp.mapName=null;
   mp.players=[]; mp.phase="lobby"; mp.seekerId=null;
@@ -9477,7 +9508,7 @@ function mpCreateRoom(){
 }
 function mpTryCreate(code){
   code=code||mpGenCode();
-  var peer=new Peer(MP_PREFIX+code);
+  var peer=new Peer(MP_PREFIX+code,{ config:MP_ICE });
   mp.peer=peer; mp.isHost=true; mp.roomCode=code;
   if(mp.createTimer) clearTimeout(mp.createTimer);
   mp.createTimer=setTimeout(function(){
@@ -9495,6 +9526,15 @@ function mpTryCreate(code){
     mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+mp.roomCode+"。把加入連結傳給朋友，等 1 位朋友加入即可開始。")
       :"房間建立好了！把加入連結傳給朋友，等 1 位朋友加入即可開始；如果沒有朋友加入，也可以直接按開始跟電腦玩。");
     mp.codeChangedFrom=null;
+    /* 同時註冊舊版前綴 id：朋友還開著舊版時用舊前綴也連得進來。
+       舊 id 被占用就忽略（不影響新版加入）。 */
+    try{
+      var alias=new Peer(MP_OLD_PREFIX+mp.roomCode,{ config:MP_ICE });
+      mp.aliasPeer=alias;
+      alias.on("connection",function(conn){ mpHostAccept(conn); });
+      alias.on("error",function(){});
+      alias.on("disconnected",function(){ try{ alias.reconnect(); }catch(e){} });
+    }catch(e){}
     sfxPop();
   });
   peer.on("connection",function(conn){ mpHostAccept(conn); });
@@ -9524,8 +9564,8 @@ function mpTryCreate(code){
 }
 function mpErrText(err){
   var t=err&&err.type?err.type:"";
-  if(t==="network"||t==="server-error"||t==="socket-error"||t==="socket-closed") return "網路連不上連線伺服器";
-  if(t==="peer-unavailable") return "找不到這個房間碼（房主可能已離開，或房間碼打錯）";
+  if(t==="network"||t==="server-error"||t==="socket-error"||t==="socket-closed") return "網路連不上連線伺服器（"+t+"）";
+  if(t==="peer-unavailable") return "找不到這個房間碼（peer-unavailable：房主可能已離開、還沒建好房，或房間碼打錯）";
   if(t==="browser-incompatible") return "這個瀏覽器不支援即時連線";
   if(t==="ssl-unavailable") return "需要安全連線（https）才能連線";
   return "連線發生問題（"+(t||"未知錯誤")+"）";
@@ -9544,21 +9584,22 @@ function mpJoinRoom(auto){
   if(auto) mpAutoJoinShow("正在加入房間 "+code+"…","不用點任何按鈕，連上後會自動進入遊戲。");
   mpEnsurePeer(function(){ mpDoJoin(code); });
 }
-function mpDoJoin(code){
+function mpDoJoin(code,prefix){
   var auto=mp.autoJoin;
+  prefix=prefix||MP_PREFIX;
   mpCleanupPeer();
-  mp.autoJoin=auto; mp.welcomed=false;
+  mp.autoJoin=auto; mp.welcomed=false; mp.joinPrefix=prefix;
   mp.isHost=false; mp.roomCode=code;
   mpSetBusy(true);
-  mpStatus("正在加入房間 "+code+" ……");
-  var peer=new Peer();
+  mpStatus("正在加入房間 "+code+" ……（連線中，請稍等）");
+  var peer=new Peer({ config:MP_ICE });
   mp.peer=peer;
   /* 整體逾時從一開始就計時（連 PeerJS 伺服器都連不上時也要能重試/報錯，
      不能一直卡在加入中、按鈕被停用） */
-  mp.joinTimer=setTimeout(function(){ mpJoinRetryOrFail(code,"加入逾時：房主沒有回應。"); },16000);
+  mp.joinTimer=setTimeout(function(){ if(mp.peer===peer) mpJoinRetryOrFail(code,"加入逾時（timeout）：房主沒有回應，可能是兩邊網路打不通。"); },11000);
   peer.on("open",function(id){
     mp.myId=id;
-    var conn=peer.connect(MP_PREFIX+code,{ reliable:true });
+    var conn=peer.connect(prefix+code,{ reliable:true });
     mp.hostConn=conn;
     conn.on("open",function(){
       var sayHello=function(){ try{ conn.send({ type:"hello", name:mpName() }); }catch(e){} };
@@ -9573,7 +9614,12 @@ function mpDoJoin(code){
       mpStatus("已連上房主，等待房主確認加入……");
     });
     conn.on("data",function(msg){ mpDispatch(msg,null); });
+    conn.on("iceStateChanged",function(state){
+      if((state==="failed"||state==="closed")&&!mp.welcomed&&mp.peer===peer)
+        mpJoinRetryOrFail(code,"加入失敗（ice-"+state+"）：兩邊網路直接連不上，正在改用中繼重試。");
+    });
     conn.on("close",function(){
+      if(mp.peer!==peer) return;
       if(!mp.welcomed){
         mpJoinRetryOrFail(code,"加入失敗：房間不存在或房主已離開。");
         return;
@@ -9581,11 +9627,13 @@ function mpDoJoin(code){
       mpHostGone();
     });
     conn.on("error",function(err){
+      if(mp.peer!==peer) return;
       if(mp.welcomed){ mpHostGone(); return; }
       mpJoinRetryOrFail(code,"加入失敗："+mpErrText(err)+"。");
     });
   });
   peer.on("error",function(err){
+    if(mp.peer!==peer) return;
     if(mp.welcomed) return;   /* 已加入後的暫時性錯誤不要把房間拆掉 */
     mpJoinRetryOrFail(code,"加入失敗："+mpErrText(err)+"。");
   });
@@ -9597,15 +9645,18 @@ function mpDoJoin(code){
 /* 加入失敗先自動重試（房主可能剛建好房/正在重連/舊連線還沒釋放）：
    共試 4 次，真的不行才明說失敗。重試時保留 autoJoin 覆蓋畫面。 */
 function mpJoinRetryOrFail(code,reason){
-  if(mp.welcomed) return;
+  if(mp.welcomed||mp.retryPending) return;   /* error/close/逾時同時觸發只重試一次 */
   var auto=mp.autoJoin;
-  if(mp.joinTries<3){
+  if(mp.joinTries<5){
     mp.joinTries++;
+    mp.retryPending=true;
+    /* 新舊前綴交替試：房主若還在舊版，舊前綴才連得到 */
+    var nextPrefix=(mp.joinPrefix===MP_PREFIX)?MP_OLD_PREFIX:MP_PREFIX;
     mpCleanupPeer();
-    mp.autoJoin=auto;
+    mp.autoJoin=auto; mp.retryPending=true;
     mpStatus(reason+"正在自動重試加入房間 "+code+"（第 "+(mp.joinTries+1)+" 次）……");
-    if(auto) mpAutoJoinShow("正在加入房間 "+code+"…","連線重試中，不用點任何按鈕，連上後會自動進入遊戲。");
-    setTimeout(function(){ mpDoJoin(code); },1800);
+    if(auto) mpAutoJoinShow("正在加入房間 "+code+"…",reason+"連線重試中（第 "+(mp.joinTries+1)+" / 6 次），不用點任何按鈕，連上後會自動進入遊戲。");
+    setTimeout(function(){ mp.retryPending=false; mpDoJoin(code,nextPrefix); },1500);
     return;
   }
   mpStatus(reason+"請確認房間碼正確、房主還在房間裡，再按一次「加入房間」；也可以先玩下方單人模式。",true);
@@ -10274,6 +10325,7 @@ function gameShareUrl(code){
     new URLSearchParams(location.search).forEach(function(v,k){ url.searchParams.set(k,v); });
   }catch(e){}
   url.searchParams.set("openExternalBrowser","1");
+  url.searchParams.set("v",MP_VERSION);   /* 避免朋友開到瀏覽器快取的舊版 */
   if(code) url.searchParams.set("room",code);
   return url.toString();
 }
@@ -10324,6 +10376,7 @@ $("mpName").addEventListener("keydown",function(e){
 });
 $("autoJoinHome").addEventListener("click",function(){
   mp.autoJoin=false;
+  mpCleanupPeer();   /* 取消加入要真的停掉重試，不要在背景一直連 */
   mpAutoJoinHide();
   mpStatus("已回到首頁。可以自己建立房間、輸入房間碼加入，或玩下方單人模式。");
 });
@@ -10340,6 +10393,21 @@ $("autoJoinHome").addEventListener("click",function(){
       room=new URLSearchParams(window.location.hash.replace(/^#/,"")).get("room");
     }
     room=(room||"").replace(/\D/g,"").slice(0,4);
+    if(room.length===4&&mpInLineApp()&&!new URLSearchParams(window.location.search).get("openExternalBrowser")){
+      /* 在 LINE 內建瀏覽器點連結進來：帶 openExternalBrowser=1 重新導向，
+         LINE 會改用 Safari/Chrome 開啟（WebRTC 在外部瀏覽器穩得多）。
+         只跳一次，避免迴圈；跳不出去就照常在 LINE 內嘗試加入。 */
+      try{
+        if(!sessionStorage.getItem("mpLineBounce")){
+          sessionStorage.setItem("mpLineBounce","1");
+          var u=new URL(window.location.href);
+          u.searchParams.set("openExternalBrowser","1");
+          u.searchParams.set("v",MP_VERSION);
+          window.location.replace(u.toString());
+          return;
+        }
+      }catch(e){}
+    }
     if(room.length===4){
       $("mpCode").value=room;
       mpJoinRoom(true);
