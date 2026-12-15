@@ -636,6 +636,7 @@ document.addEventListener("touchmove", function(e){
         <div id="mpRoomBox">
           <div class="mpRoomLabel">房間代碼（預設 1234，可改其他 4 位數字，把這個傳給朋友）</div>
           <div id="mpRoomCode">1234</div>
+          <p id="mpAlive" style="margin:4px 0 0;font-size:13px;font-weight:800;color:#8ef0b3;text-align:center"></p>
           <p class="mpHint" style="margin:6px 0 0">按「用 LINE 傳送」選好友就能把房間碼傳過去；朋友點連結就會自動加入房間當躲的人、直接進入遊戲，不用再點任何畫面；你就是鬼，先等他們躲好上色，時間到再去找。</p>
           <input id="mpLink" type="text" readonly aria-label="邀請連結" value="https://pda0916.github.io/duomaomao/?openExternalBrowser=1&amp;room=1234">
           <div class="mpRow" style="margin-top:8px">
@@ -653,7 +654,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-3（新舊版本可互連；加入失敗時請把下方訊息截圖回報）</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-4（房主建房後請保持畫面開啟等待朋友；加入失敗時請把下方訊息截圖回報）</p>
       </section>
 
       <div>
@@ -9339,7 +9340,7 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="12153";
+var MP_VERSION="12154";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
@@ -9357,7 +9358,8 @@ var mp={
   timeLeft:0, timerAcc:0, stateAcc:0,
   remotes:{}, lastStates:{}, foundIds:{}, joinTimer:null, createTries:0,
   mapName:null, autoJoin:false, welcomed:false, lastStart:null,
-  joinTries:0, helloTimer:null, createTimer:null, aliasPeer:null, retryPending:false
+  joinTries:0, helloTimer:null, createTimer:null, aliasPeer:null, retryPending:false,
+  keepTimer:null, hostReady:false
 };
 function mpSetBusy(busy){
   $("mpCreate").disabled=!!busy;
@@ -9383,6 +9385,34 @@ function mpStatus(text,isErr){
   el.textContent=text||"";
   el.classList.toggle("err",!!isErr);
 }
+function mpAliveSet(text,ok){
+  var el=$("mpAlive"); if(!el) return;
+  el.textContent=text||"";
+  el.style.color=ok===false?"#ffb3a0":"#8ef0b3";
+}
+/* 房主保持在線：切去 LINE 傳連結、鎖屏或網路瞬斷時，PeerJS 訊號連線會斷、
+   房間 id 被伺服器收回，朋友就 peer-unavailable / timeout。定時檢查並自動
+   重連同一個房號；回到畫面（visibility/focus）也立刻檢查。 */
+function mpHostKeepAlive(){
+  if(!mp.isHost||!mp.hostReady||!mp.roomCode) return;
+  var peer=mp.peer;
+  if(!peer||peer.destroyed){
+    var code=mp.roomCode;
+    mp.hostReady=false; mp.myId=null; mp.createTries=0;
+    if(mp.phase==="lobby"){ mp.conns={}; mp.players=[]; }
+    mpAliveSet("⚠️ 房間連線中斷，正在用同一個房號 "+code+" 重新建立……",false);
+    mpStatus("房間連線中斷，正在用同一個房號 "+code+" 重新建立，請保持畫面開啟……",true);
+    mpTryCreate(code);
+    return;
+  }
+  if(peer.disconnected){
+    mpAliveSet("⚠️ 跟連線伺服器斷線，正在重連房間 "+mp.roomCode+" ……",false);
+    try{ peer.reconnect(); }catch(e){}
+  }
+}
+document.addEventListener("visibilitychange",function(){ if(!document.hidden) mpHostKeepAlive(); });
+window.addEventListener("focus",mpHostKeepAlive);
+window.addEventListener("pageshow",mpHostKeepAlive);
 function mpName(){
   var n=($("mpName").value||"").trim();
   return n||"玩家";
@@ -9458,6 +9488,8 @@ function mpCleanupPeer(){
   if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
   if(mp.helloTimer){ clearInterval(mp.helloTimer); mp.helloTimer=null; }
   if(mp.createTimer){ clearTimeout(mp.createTimer); mp.createTimer=null; }
+  if(mp.keepTimer){ clearInterval(mp.keepTimer); mp.keepTimer=null; }
+  mp.hostReady=false;
   try{ if(mp.hostConn) mp.hostConn.close(); }catch(e){}
   for(var id in mp.conns){ try{ mp.conns[id].close(); }catch(e){} }
   try{ if(mp.peer) mp.peer.destroy(); }catch(e){}
@@ -9509,7 +9541,7 @@ function mpCreateRoom(){
 function mpTryCreate(code){
   code=code||mpGenCode();
   var peer=new Peer(MP_PREFIX+code,{ config:MP_ICE });
-  mp.peer=peer; mp.isHost=true; mp.roomCode=code;
+  mp.peer=peer; mp.isHost=true; mp.roomCode=code; mp.myId=null; mp.hostReady=false;
   if(mp.createTimer) clearTimeout(mp.createTimer);
   mp.createTimer=setTimeout(function(){
     if(mp.peer!==peer||mp.myId) return;
@@ -9518,7 +9550,16 @@ function mpTryCreate(code){
   },16000);
   peer.on("open",function(id){
     if(mp.createTimer){ clearTimeout(mp.createTimer); mp.createTimer=null; }
-    mp.myId=id;
+    if(mp.hostReady&&mp.myId===id){
+      /* 斷線重連成功：不要重置玩家名單、不要重複註冊舊前綴 alias */
+      mpAliveSet("✅ 房間 "+mp.roomCode+" 等待朋友加入中（連線正常，請保持畫面開啟）");
+      mpStatus("已重新連上，房間 "+mp.roomCode+" 等待朋友加入中。");
+      return;
+    }
+    mp.myId=id; mp.hostReady=true;
+    mpAliveSet("✅ 房間 "+code+" 等待朋友加入中（連線正常，請保持畫面開啟）");
+    if(mp.keepTimer) clearInterval(mp.keepTimer);
+    mp.keepTimer=setInterval(mpHostKeepAlive,4000);
     mp.players=[{ id:id, name:mpName(), host:true, role:null }];
     mpSetBusy(false);
     mpShowRoomBox();
@@ -9529,16 +9570,27 @@ function mpTryCreate(code){
     /* 同時註冊舊版前綴 id：朋友還開著舊版時用舊前綴也連得進來。
        舊 id 被占用就忽略（不影響新版加入）。 */
     try{
+      if(mp.aliasPeer&&!mp.aliasPeer.destroyed) throw 0;
       var alias=new Peer(MP_OLD_PREFIX+mp.roomCode,{ config:MP_ICE });
       mp.aliasPeer=alias;
       alias.on("connection",function(conn){ mpHostAccept(conn); });
-      alias.on("error",function(){});
+      alias.on("error",function(){ /* 舊前綴 id 被別人/舊分頁占用就放棄 alias，不影響新版房間 */
+        try{ alias.destroy(); }catch(e){}
+        if(mp.aliasPeer===alias) mp.aliasPeer=null;
+      });
       alias.on("disconnected",function(){ try{ alias.reconnect(); }catch(e){} });
     }catch(e){}
     sfxPop();
   });
   peer.on("connection",function(conn){ mpHostAccept(conn); });
   peer.on("error",function(err){
+    if(mp.hostReady){
+      /* 房間已建立後的暫時性錯誤（重連時 unavailable-id、network 等）：
+         絕不能拆掉房間，交給 keepalive 重連同一個房號 */
+      mpAliveSet("⚠️ 房間 "+mp.roomCode+" 連線異常（"+((err&&err.type)||"未知")+"），正在自動重連……",false);
+      if(peer.disconnected&&!peer.destroyed){ try{ peer.reconnect(); }catch(e){} }
+      return;
+    }
     if(err && err.type==="unavailable-id" && mp.createTries<20){
       mp.createTries++;
       try{ peer.destroy(); }catch(e){}
@@ -9558,6 +9610,7 @@ function mpTryCreate(code){
   });
   peer.on("disconnected",function(){
     if(mp.peer!==peer||peer.destroyed) return;
+    mpAliveSet("⚠️ 跟連線伺服器斷線，正在重連房間 "+mp.roomCode+" ……",false);
     mpStatus("跟連線伺服器的連線中斷，正在重新連線……已加入的朋友不受影響。",true);
     try{ peer.reconnect(); }catch(e){}
   });
@@ -9596,7 +9649,7 @@ function mpDoJoin(code,prefix){
   mp.peer=peer;
   /* 整體逾時從一開始就計時（連 PeerJS 伺服器都連不上時也要能重試/報錯，
      不能一直卡在加入中、按鈕被停用） */
-  mp.joinTimer=setTimeout(function(){ if(mp.peer===peer) mpJoinRetryOrFail(code,"加入逾時（timeout）：房主沒有回應，可能是兩邊網路打不通。"); },11000);
+  mp.joinTimer=setTimeout(function(){ if(mp.peer===peer) mpJoinRetryOrFail(code,"加入逾時（timeout）：房主沒有回應，可能是兩邊網路打不通。"); },9000);
   peer.on("open",function(id){
     mp.myId=id;
     var conn=peer.connect(prefix+code,{ reliable:true });
@@ -9650,8 +9703,10 @@ function mpJoinRetryOrFail(code,reason){
   if(mp.joinTries<5){
     mp.joinTries++;
     mp.retryPending=true;
-    /* 新舊前綴交替試：房主若還在舊版，舊前綴才連得到 */
-    var nextPrefix=(mp.joinPrefix===MP_PREFIX)?MP_OLD_PREFIX:MP_PREFIX;
+    /* 不再交替試舊前綴：舊前綴太通用，hide-seek-3d-1234 常被別人/舊分頁占用，
+       試舊前綴只會 peer-unavailable 或連到別人的房間 timeout，白白浪費重試。
+       房主端仍註冊舊前綴 alias，舊版朋友照樣連得進新版房間。 */
+    var nextPrefix=MP_PREFIX;
     mpCleanupPeer();
     mp.autoJoin=auto; mp.retryPending=true;
     mpStatus(reason+"正在自動重試加入房間 "+code+"（第 "+(mp.joinTries+1)+" 次）……");
