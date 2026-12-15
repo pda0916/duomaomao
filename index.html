@@ -612,13 +612,11 @@ document.addEventListener("touchmove", function(e){
     <header class="homeHero">
       <span class="homeBadge">多人躲貓貓 · 上保護色</span>
       <h1>3D 躲貓貓</h1>
-      <p id="menuDesc">白色小人走到想躲的位置站好，選顏色直接在身上塗，在辦公室的桌子、箱子和層架之間躲好。找的人拿愛的小手，打到屁股就找到！</p>
     </header>
 
     <div class="homeGrid">
       <section id="mpSection" class="homePanel" aria-label="多人遊玩">
         <h2>👥 多人遊玩</h2>
-        <p class="mpHint"><b>我當鬼開房間</b>，房間會出現在下方列表，朋友直接點房間進來躲：開房間的人就是鬼（恐怖小白人拿愛的小手找人），加入的人都是躲的人。<b>等 1 位朋友加入即可開始，沒人就跟電腦玩。</b>連線只同步遊戲狀態。</p>
         <div class="mpAvaRow">
           <span class="mpAvaWrap"><button id="mpAvatarBtn" type="button" title="拍大頭照或上傳照片" aria-label="拍大頭照或上傳照片">📷</button><button id="mpAvatarRemove" type="button" title="移除大頭照" aria-label="移除大頭照">×</button></span>
           <input type="file" id="mpAvatarFile" accept="image/*" hidden>
@@ -638,7 +636,6 @@ document.addEventListener("touchmove", function(e){
           <div class="mpRoomLabel">房間代碼（隨機產生，朋友在首頁下方房間列表點你的房間加入）</div>
           <div id="mpRoomCode">----</div>
           <p id="mpAlive" style="margin:4px 0 0;font-size:13px;font-weight:800;color:#8ef0b3;text-align:center"></p>
-          <p class="mpHint" style="margin:6px 0 0">朋友在首頁下方「目前可加入的房間」重新整理後，點你的房間就直接加入；也可以按「用 LINE 傳送」選好友把房間碼傳過去。你就是鬼，先等他們躲好上色，時間到再去找。</p>
           <div class="mpRow" style="margin-top:8px">
             <a class="mpBtn line" id="mpLineShare" href="#" target="_blank" rel="noopener">用 LINE 傳送房間碼</a>
             <button class="mpBtn ghost" id="mpLeave" type="button">離開房間</button>
@@ -652,13 +649,12 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-17（中繼連線・房間號碼隨機產生：房主建房後保持畫面開啟，朋友在下方房間列表重新整理後點房間加入，或點 LINE 連結加入；失敗請截圖回報）</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-18</p>
       </section>
 
       <div>
         <section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>🗺️ 選擇地圖</h2>
-          <p class="mapHint">選一張地圖來玩（多人時由房主選）。「我家」是照家裡照片重建的：客廳、餐廳、廚房、神明桌角落和樓梯區連通的大空間。</p>
           <div id="mapChips"></div>
           <p id="mapStatus"></p>
         </section>
@@ -674,13 +670,6 @@ document.addEventListener("touchmove", function(e){
       </div>
     </div>
 
-    <footer class="homeFoot">
-      <details>
-        <summary>操作說明</summary>
-        <p class="howto">左邊搖桿移動、拖曳畫面轉視角（躲起來後也能滑動看外面）。電腦：WASD 移動、滑鼠拖曳、空白鍵跳躍、E 互動、Q 換姿勢。靠近紙箱或小道具可拖曳移開檢查；按「跳」可跳上紙箱、桌子、櫃子、層架上面或角落。躲藏不用按按鈕：走到想躲的位置站好，旁邊小調色盤選顏色，直接在小人身上塗；姿勢用畫面上的站立、蹲下、趴下按鈕（電腦按 Q 可輪流換姿勢）。</p>
-      </details>
-      <p class="note" id="menuNote">辦公室是照你傳的照片重建的（沒有真人，螢幕、白板和標示只有簡化色塊）。</p>
-    </footer>
   </div>
 </div>
 
@@ -7827,26 +7816,6 @@ function applyMap(base, state){
   if(typeof registerMovableSurfaces==="function") registerMovableSurfaces();
   resetOfficeVisuals();
   menuMini.group.position.set(MAP_MINI[base][0],0,MAP_MINI[base][1]);
-  var desc=$("menuDesc"), note=$("menuNote");
-  if(desc&&note&&base==="home"){
-    desc.textContent="我家：開放式長型格局，客廳在遠端（金窗簾、灰沙發、跳床、神明桌角落）、餐廳在中間（餐桌黑椅、樓梯在旁邊）、廚房在另一端（中島、木紋櫃、白冰箱）。躲的人有 30 秒找地方躲，鬼有 180 秒一區一區找！";
-    note.textContent="長按拖開紙箱，也能跳上沙發、茶几、餐桌和樓梯躲。";
-  }else if(desc&&note&&base==="mansion"){
-    desc.textContent="一整層樓的大房子：中央走廊連著客廳、臥室、廚房、書房、遊戲房、浴室、辦公室、儲藏室共 8 間房。躲的人有 30 秒找地方躲，鬼有 180 秒一間一間找！";
-    note.textContent="長按拖開走廊和房間裡的紙箱，也能跳上沙發、床和桌子躲。";
-  }else if(desc&&note&&base==="forest"){
-    desc.textContent="森林：大橡樹、松樹、石頭堆、灌木叢、空心樹幹、蘑菇和池塘，還有兔子、松鼠、小鳥和小鹿。躲的人有 30 秒找地方躲，鬼有 180 秒在樹林裡找！";
-    note.textContent="躲在樹後、灌木裡、石頭旁，站上草地按自動背景色變綠色；長按拖開小木頭，也能跳上樹樁和石頭。";
-  }else if(desc&&note&&activeStation){
-    desc.textContent=currentBase==="toys"?"穿過積木城堡，跳上大鼓，繞到小熊和玩具火車背後找找看！":activeStation.id==="reef"?"穿過海蝕拱門，在沉船與巨大珍珠貝之間搜尋。別漏掉珊瑚叢旁的小身影！":"登上發射平台，繞過曙光號火箭。看看月球車後方、旋轉星核下方和深空天線旁邊。";
-    note.textContent=currentBase==="toys"?"長按彩色骰子就能拖動，二段跳可以登上城門。":activeStation.id==="reef"?"長按紫色海膽可移開，二段跳能登上海蝕拱門。":"長按橘白色電池可移開，利用跳台跳上太空艙。";
-  }else if(desc&&note&&spaciousOffice){
-    desc.textContent="中央是六人辦公區，兩側走道通往測試台、列印區與收納櫃。別忘了檢查桌下和紙箱後面。";
-    note.textContent="長按拖開小道具，也能跳上桌面或層架。";
-  }else if(desc&&note){
-    desc.innerHTML="這是照辦公室照片重建的地圖：金屬網架層架、橘色長桌、綠隔板辦公桌、投影布幕、玻璃白板、淺綠置物櫃、滅火器和紙箱堆……到處都可能藏著小小人物。人物固定小小的、一開始是全白的，<b>站好躲起來後選顏色、直接在小人身上塗</b>，還能跳上桌子、箱子和層架上面躲。";
-    note.textContent="真實辦公室：牆面、地板、天花板與桌面貼上你影片的實景畫面（已避開真人與可讀文字），家具是 3D 模型。多人連線在上方，單人模式在下方。";
-  }
 }
 function mapItemById(base,id){
   var found=null;
@@ -8141,7 +8110,7 @@ var G = {
   hiddenSpot:null, graceLeft:0,
   seekerQueue:[], seekerChecks:0, seekerTotal:18,
   seekerEnterTimer:0, paletteFolded:true,
-  camoMatch:0, painting:false, standTimer:0, paletteSpotId:null, hideDist:1.5, hideDistTarget:1.5, pose:0, vy:0, grounded:true, shakeT:0, climbing:false, climbTop:0, climbNX:0, climbNZ:1, climbWall:false, moving:false,
+  camoMatch:0, painting:false, standTimer:0, paletteSpotId:null, hideDist:1.5, hideDistTarget:1.5, pose:0, vy:0, grounded:true, shakeT:0, climbing:false, climbTop:0, climbNX:0, climbNZ:1, climbWall:false, climbPX:0, climbPZ:0, climbSX:0, climbSZ:0, climbMinX:0, climbMaxX:0, climbMinZ:0, climbMaxZ:0, climbTargetY:0, climbCross:0, airVX:0, airVZ:0, climbFromX:0, climbFromZ:0, climbToX:0, climbToZ:0, moving:false,
   startTime:0, won:false
 };
 var playerPos = new THREE.Vector3(0,0,1.1);
@@ -8627,7 +8596,7 @@ function resetCommon(){
   playerBend=0;
   /* 每局開始都是全白的，躲好之後才能上保護色 */
   resetPaintSet(paintParts);
-  G.camoMatch=0; G.painting=false; G.standTimer=0; G.paletteSpotId=null; G.pose=0; G.vy=0; G.grounded=true; G.airJump=false; G.climbing=false; G.moving=false; G.shakeT=0; player.swingT=0; player.spankT=0; seeker.swingT=0;
+  G.camoMatch=0; G.painting=false; G.standTimer=0; G.paletteSpotId=null; G.pose=0; G.vy=0; G.grounded=true; G.airJump=false; G.climbing=false; G.climbCross=0; G.climbTargetY=0; G.moving=false; G.shakeT=0; player.swingT=0; player.spankT=0; seeker.swingT=0;
   G.hideDist=1.5; G.hideDistTarget=1.5; camYawSm=camYaw; camPitchSm=camPitch; camDistSm=1.5; camTargetY=null;
   if(typeof resetMovableProps==="function") resetMovableProps();
   $("btnAction").style.display="";
@@ -9057,7 +9026,7 @@ function findClimbTarget(){
       var m=Math.min(dl,dr,dt2,db);
       ox=m===dl?-1:m===dr?1:0; oz=m===dt2?-1:m===db?1:0; nx=playerPos.x; nz=playerPos.z;
     }
-    bestD=d; best={ top:Math.min(maxY,ROOM.h-0.35), sx:nx, sz:nz, nx:ox, nz:oz, wall:false };
+    bestD=d; best={ top:Math.min(maxY,ROOM.h-0.35), sx:nx, sz:nz, nx:ox, nz:oz, wall:false, minX:c.minX, maxX:c.maxX, minZ:c.minZ, maxZ:c.maxZ };
   }
   /* 房間外牆也能爬（森林邊界樹林/牆面）：停在牆上看/躲，再跳下 */
   var wallTop=ROOM.h-0.35, walls=[
@@ -9068,7 +9037,7 @@ function findClimbTarget(){
   for(var w=0;w<walls.length;w++){
     if(walls[w].d<bestD && wallTop>playerPos.y+0.45){
       bestD=walls[w].d;
-      best={ top:wallTop, sx:walls[w].sx, sz:walls[w].sz, nx:walls[w].nx, nz:walls[w].nz, wall:true };
+      best={ top:wallTop, sx:walls[w].sx, sz:walls[w].sz, nx:walls[w].nx, nz:walls[w].nz, wall:true, minX:-ROOM.x, maxX:ROOM.x, minZ:-ROOM.z, maxZ:ROOM.z };
     }
   }
   return best;
@@ -9079,22 +9048,18 @@ function pressJump(){
   if(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker") return;
   if(G.checking) return;
   if(G.climbing){
-    if(playerPos.y>=G.climbTop-0.05){
-      /* 在樹上/牆上頂端再按跳躍：往外跳下 */
+    if(G.climbCross>0) return;   /* 正在平滑跨上頂面，不打斷、不位移 */
+    if(playerPos.y>=G.climbTop-0.05 && G.climbTargetY>=G.climbTop-0.05){
+      /* 在樹上/牆上頂端再按跳躍：往外跳下（不瞬移，靠初速離開） */
       G.climbing=false; G.grounded=false; G.airJump=true; G.vy=3.4; G.standTimer=0;
-      playerPos.x+=G.climbNX*0.38; playerPos.z+=G.climbNZ*0.38;
+      G.airVX=G.climbNX*1.6; G.airVZ=G.climbNZ*1.6;
       playerFace=Math.atan2(G.climbNX,G.climbNZ);
       sfxPop();
     }else{
-      /* 攀爬中按跳躍：再往上爬一截 */
+      /* 攀爬中按跳躍：目標高度往上一截，實際位置在主迴圈平滑爬上去，不瞬移 */
       if(G.hiddenSpot) unhide();
-      playerPos.y=Math.min(G.climbTop,playerPos.y+0.6);
+      G.climbTargetY=Math.min(G.climbTop,Math.max(G.climbTargetY,playerPos.y)+0.6);
       walkPhase+=1.6; sfxStep();
-      if(playerPos.y>=G.climbTop-0.01 && !G.climbWall){
-        playerPos.x-=G.climbNX*0.30; playerPos.z-=G.climbNZ*0.30;
-        G.climbing=false; G.grounded=true; G.vy=0;
-        showToast("爬上來了！站好就能躲藏，按跳躍跳下去",2200);
-      }
     }
     return;
   }
@@ -9103,9 +9068,13 @@ function pressJump(){
   if(ct){
     if(G.hiddenSpot) unhide();
     G.climbing=true; G.climbTop=ct.top; G.climbNX=ct.nx; G.climbNZ=ct.nz; G.climbWall=ct.wall;
-    G.grounded=false; G.vy=0; G.standTimer=0;
-    playerPos.x=ct.sx+ct.nx*0.14; playerPos.z=ct.sz+ct.nz*0.14;
-    playerPos.y=Math.min(ct.top,playerPos.y+0.55);
+    G.climbSX=ct.sx; G.climbSZ=ct.sz;
+    G.climbMinX=ct.minX; G.climbMaxX=ct.maxX; G.climbMinZ=ct.minZ; G.climbMaxZ=ct.maxZ;
+    /* 錨點鎖定：攀爬全程 x/z 固定在表面外 0.14 處，不漂移；開始時不瞬移過去，
+       主迴圈會平滑貼上錨點，高度也平滑往上爬 */
+    G.climbPX=ct.sx+ct.nx*0.14; G.climbPZ=ct.sz+ct.nz*0.14;
+    G.climbCross=0; G.climbTargetY=Math.min(ct.top,playerPos.y+0.55);
+    G.grounded=false; G.vy=0; G.standTimer=0; moveVel.x=0; moveVel.z=0;
     playerFace=Math.atan2(-ct.nx,-ct.nz);
     sfxPop();
     showToast("攀爬中！搖桿上推往上爬、下拉下降，停下就停在上面，到頂按跳躍跳下",3200);
@@ -9604,7 +9573,7 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="121517";
+var MP_VERSION="121518";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
@@ -10177,7 +10146,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-17）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-18）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -10655,7 +10624,7 @@ function mpUpdateRemotes(dt){
   }
   /* 本機狀態同步（約每秒 10 次） */
   mp.stateAcc+=dt;
-  if(mp.stateAcc>=0.1){
+  if(mp.stateAcc>=(G.climbing||G.moving?0.05:0.1)){
     mp.stateAcc=0;
     mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace,
       hidden:!!G.hiddenSpot&&!G.mpFound, found:G.mpFound, pose:G.pose,
@@ -11181,24 +11150,62 @@ function updatePlayer(dt){
   }
   var moving=false;
   if(G.climbing && !G.checking && (canMove || G.hiddenSpot)){
-    /* 攀爬中：搖桿上推往上爬、下拉下降、左右沿牆/樹幹橫移；停下就停在樹上牆上 */
-    var cinp=inputVector();
-    if(cinp.mag>0.04){
-      if(G.hiddenSpot) unhide();
-      playerPos.y=clamp(playerPos.y+cinp.y*1.15*dt,0,G.climbTop);
-      var tx=-G.climbNZ, tz=G.climbNX;
-      playerPos.x=clamp(playerPos.x+tx*cinp.x*0.85*dt,-ROOM.x+0.12,ROOM.x-0.12);
-      playerPos.z=clamp(playerPos.z+tz*cinp.x*0.85*dt,-ROOM.z+0.12,ROOM.z-0.12);
-      moving=true; walkPhase+=dt*9;
-      stepTimer-=dt; if(stepTimer<=0){ stepTimer=0.4; sfxStep(); }
-    }
-    if(playerPos.y>=G.climbTop-0.01 && !G.climbWall){
-      /* 爬到家具/樹頂：跨上去站好（之後可躲藏、再跳下） */
-      playerPos.x-=G.climbNX*0.30; playerPos.z-=G.climbNZ*0.30;
-      playerPos.y=G.climbTop; G.climbing=false; G.grounded=true; G.vy=0;
-      showToast("爬上來了！站好就能躲藏，按跳躍跳下去",2200);
-    }else if(playerPos.y<=0.02){
-      playerPos.y=0; G.climbing=false; G.grounded=true; G.vy=0;
+    /* 攀爬中：x/z 鎖定錨點（樹幹/牆面表面外固定位置），停下完全不漂移；
+       橫移只沿表面移動並夾在該面範圍內，到頂平滑跨上頂面，不瞬移、不被擠出 */
+    if(G.climbCross>0){
+      G.climbCross+=dt/0.28;
+      var ct2=Math.min(1,G.climbCross), ce=ct2*ct2*(3-2*ct2);
+      playerPos.x=lerp(G.climbFromX,G.climbToX,ce);
+      playerPos.z=lerp(G.climbFromZ,G.climbToZ,ce);
+      playerPos.y=G.climbTop;
+      moving=ct2<1; walkPhase+=dt*9;
+      if(ct2>=1){
+        G.climbCross=0; G.climbing=false; G.grounded=true; G.vy=0; G.standTimer=0;
+        playerPos.x=G.climbToX; playerPos.z=G.climbToZ; playerPos.y=G.climbTop;
+        showToast("爬上來了！站好就能躲藏，按跳躍跳下去",2200);
+      }
+    }else{
+      var cinp=inputVector();
+      if(cinp.mag>0.04){
+        if(G.hiddenSpot) unhide();
+        G.climbTargetY=clamp(G.climbTargetY+cinp.y*1.15*dt,0,G.climbTop);
+        /* 橫移：沿表面切線移動錨點，夾在該面範圍內，不會滑離樹幹/牆面 */
+        var tx=-G.climbNZ, tz=G.climbNX;
+        G.climbSX=clamp(G.climbSX+tx*cinp.x*0.85*dt,G.climbMinX,G.climbMaxX);
+        G.climbSZ=clamp(G.climbSZ+tz*cinp.x*0.85*dt,G.climbMinZ,G.climbMaxZ);
+        if(Math.abs(G.climbNX)>=Math.abs(G.climbNZ)) G.climbSX=G.climbNX>0?G.climbMaxX:G.climbMinX;
+        else G.climbSZ=G.climbNZ>0?G.climbMaxZ:G.climbMinZ;
+        G.climbPX=G.climbSX+G.climbNX*0.14;
+        G.climbPZ=G.climbSZ+G.climbNZ*0.14;
+        moving=true; walkPhase+=dt*9;
+        stepTimer-=dt; if(stepTimer<=0){ stepTimer=0.4; sfxStep(); }
+      }
+      /* 平滑貼上錨點與目標高度（開始攀爬/按跳躍往上爬都不瞬移） */
+      var ck=1-Math.exp(-dt*10);
+      playerPos.x+=(G.climbPX-playerPos.x)*ck;
+      playerPos.z+=(G.climbPZ-playerPos.z)*ck;
+      if(Math.abs(G.climbPX-playerPos.x)<0.002) playerPos.x=G.climbPX;
+      if(Math.abs(G.climbPZ-playerPos.z)<0.002) playerPos.z=G.climbPZ;
+      var dy=G.climbTargetY-playerPos.y;
+      if(Math.abs(dy)>0.002){
+        playerPos.y+=dy*(1-Math.exp(-dt*7));
+        if(Math.abs(G.climbTargetY-playerPos.y)<0.01) playerPos.y=G.climbTargetY;
+        moving=true; walkPhase+=dt*7;
+      }else playerPos.y=G.climbTargetY;
+      if(playerPos.y>=G.climbTop-0.01 && G.climbTargetY>=G.climbTop-0.01 && !G.climbWall){
+        /* 到頂：確認頂面真的站得住才平滑跨上去；窄樹幹頂面站不住就停在樹上，
+           不跨、不掉、不被碰撞擠到位移，按跳躍往外跳下 */
+        var inX=G.climbPX-G.climbNX*0.24, inZ=G.climbPZ-G.climbNZ*0.24;
+        if(supportHeight(inX,inZ,G.climbTop+0.01)>=G.climbTop-0.04){
+          G.climbFromX=playerPos.x; G.climbFromZ=playerPos.z;
+          G.climbToX=inX; G.climbToZ=inZ; G.climbCross=0.0001;
+          playerPos.y=G.climbTop;
+        }else{
+          playerPos.y=G.climbTop; G.climbTargetY=G.climbTop;
+        }
+      }else if(playerPos.y<=0.02 && G.climbTargetY<=0.02){
+        playerPos.y=0; G.climbing=false; G.grounded=true; G.vy=0;
+      }
     }
     moveVel.x=0; moveVel.z=0;
   }else if(canMove && !G.checking){
@@ -11236,6 +11243,8 @@ function updatePlayer(dt){
       else { G.grounded=false; G.vy=0; }
     }
     if(!G.grounded){
+      playerPos.x+=G.airVX*dt; playerPos.z+=G.airVZ*dt;
+      G.airVX*=Math.exp(-dt*3); G.airVZ*=Math.exp(-dt*3);
       var prevY=playerPos.y;
       playerPos.y+=G.vy*dt-4.9*dt*dt;
       G.vy-=9.8*dt;
