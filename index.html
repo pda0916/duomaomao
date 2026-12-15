@@ -514,8 +514,8 @@ document.addEventListener("touchmove", function(e){
   }
 </style>
 
-<style id="landscapeMode">
-  /* ===== 橫向模式（2026-12-15）：手機直向提示轉橫向，橫向版面適配 ===== */
+<style id="portraitMode">
+  /* ===== 直式模式（2026-12-15 改回）：不強制橫向，直式手機版面適配 ===== */
   #rotateHint{display:none;position:fixed;inset:0;z-index:200;align-items:center;justify-content:center;
     background:radial-gradient(120% 120% at 50% 30%,#2c2114,#14100b 70%);color:#fff3da;text-align:center;
     padding:24px calc(24px + env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) calc(24px + env(safe-area-inset-left,0px))}
@@ -529,12 +529,28 @@ document.addEventListener("touchmove", function(e){
     padding:14px 28px;min-height:52px;color:#2c1c05;background:linear-gradient(145deg,#ffc96b,#f08c1e);
     box-shadow:0 10px 26px rgba(0,0,0,.45);touch-action:manipulation}
   #rotateBtn:active{transform:scale(.96)}
-  /* 手機（觸控）直向才顯示提示；轉橫向自動消失，電腦窄視窗不受影響 */
-  @media (orientation:portrait) and (pointer:coarse){#rotateHint{display:flex}}
-  body.portrait-touch #rotateHint{display:flex}
-  @media (orientation:landscape){body.portrait-touch #rotateHint{display:none}}
+  /* 改回直式：不再顯示轉橫向提示（元素保留 id 但永遠隱藏） */
+  #rotateHint{display:none!important}
+  /* 直式手機：首頁單欄、HUD 左右分工不擋中央，文字不溢出 */
+  @media (orientation:portrait) and (max-width:640px){
+    .homeGrid{grid-template-columns:minmax(0,1fr)}
+    .homeSteps{flex-direction:column}
+    .homeSteps span{flex:none}
+    #hud #topbar{top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-width:calc(100vw - 190px)}
+    #hud #tools{top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px))}
+    #hud #joy{left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:118px;height:118px}
+    #hud #btnAction{right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));width:90px;height:90px;font-size:17px}
+    #hud #btnJump{bottom:calc(34px + env(safe-area-inset-bottom,0px));width:68px;height:68px;font-size:19px}
+    #hud #moves{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(128px + env(safe-area-inset-bottom,0px))}
+    #hud #toast{max-width:min(92vw,480px)}
+    #hud #prompt{bottom:calc(170px + env(safe-area-inset-bottom,0px));max-width:80vw}
+    #palette{left:calc(8px + env(safe-area-inset-left,0px));top:calc(52px + env(safe-area-inset-top,0px));width:146px;
+      max-height:calc(100dvh - 300px - env(safe-area-inset-top,0px))}
+    #togglePalette{left:calc(8px + env(safe-area-inset-left,0px));top:calc(52px + env(safe-area-inset-top,0px))}
+    #lineHint{width:calc(100dvw - 16px)}
+  }
 
-  /* 橫向矮螢幕（手機橫拿）：首頁雙欄緊湊、HUD 左右分工不擋中央 */
+  /* 若使用者自行轉橫向（矮螢幕）：仍保留緊湊版面，不強制、不擋 */
   @media (orientation:landscape) and (max-height:540px){
     #menuWrap{padding:6px calc(8px + env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) calc(8px + env(safe-area-inset-left,0px))}
     #menuWrap .card{width:min(1080px,100%);max-height:calc(100dvh - 12px);border-radius:20px}
@@ -604,7 +620,7 @@ document.addEventListener("touchmove", function(e){
   }
 </style>
 <style id="lineInAppStyle">
-  /* ===== LINE 內建瀏覽器提示：工具列無法移除，引導用外部瀏覽器全畫面橫向 ===== */
+  /* ===== LINE 內建瀏覽器提示：工具列無法移除，引導用外部瀏覽器全畫面直式 ===== */
   #lineHint{position:fixed;z-index:150;top:calc(6px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
     width:min(700px,calc(100dvw - 16px));box-sizing:border-box;display:flex;align-items:center;gap:8px;
     background:rgba(16,40,28,.95);color:#eafff2;border:1px solid rgba(96,220,150,.55);border-radius:14px;
@@ -623,16 +639,16 @@ document.addEventListener("touchmove", function(e){
   }
 </style>
 <div id="lineHint" role="note" aria-label="LINE 內開提示" hidden>
-  <span class="lineHintText">你正在 LINE 裡面開遊戲：上下工具列是 LINE 的，遊戲沒辦法移除。想全畫面橫向玩，請點右下角選單選「以瀏覽器開啟」，或複製連結貼到 Safari／Chrome 開啟。</span>
+  <span class="lineHintText">你正在 LINE 裡面開遊戲：上下工具列是 LINE 的，遊戲沒辦法移除。想全畫面直式玩，請點右下角選單選「以瀏覽器開啟」，或複製連結貼到 Safari／Chrome 開啟。</span>
   <button id="lineCopyBtn" type="button">複製遊戲連結</button>
   <button id="lineHintClose" type="button" aria-label="關閉提示">✕</button>
 </div>
-<div id="rotateHint" role="dialog" aria-label="請轉成橫向">
+<div id="rotateHint" role="dialog" aria-label="直式模式">
   <div class="rotateCard">
     <span class="rotatePhone" aria-hidden="true">📱</span>
-    <h2>請轉成橫向</h2>
-    <p>這個遊戲用橫向玩比較好控制：<br>把手機轉成橫向，就會自動進入遊戲。</p>
-    <button id="rotateBtn" type="button">點我全螢幕橫向</button>
+    <h2>直式模式</h2>
+    <p>這個遊戲用直式玩就好。</p>
+    <button id="rotateBtn" type="button">點我全螢幕直式</button>
   </div>
 </div>
 <div class="cardWrap" id="menuWrap">
@@ -646,7 +662,7 @@ document.addEventListener("touchmove", function(e){
         <span><b>2 · 邀朋友</b>建立房間，用 LINE 傳房間碼</span>
         <span><b>3 · 開始躲</b>躲 1 分鐘，找 5 分鐘</span>
       </div>
-      <button id="homeFullBtn" type="button">⛶ 全螢幕橫向玩（移除上下白邊）</button>
+      <button id="homeFullBtn" type="button">⛶ 全螢幕直式玩（移除上下白邊）</button>
       <p class="homeFullNote">上下白色是瀏覽器工具列，點全螢幕就會消失；iPhone 若沒反應，請用 Safari 分享 → 加入主畫面，再從主畫面開啟。</p>
     </header>
 
@@ -9551,7 +9567,7 @@ $("mpLeave").addEventListener("click",function(){
 });
 $("mpStart").addEventListener("click",mpHostStart);
 /* 分享/複製連結一律加上 openExternalBrowser=1：朋友在 LINE 點連結時改用
-   外部瀏覽器（Safari/Chrome）開啟，避開 LINE 內建瀏覽器的全螢幕/橫向限制。
+   外部瀏覽器（Safari/Chrome）開啟，避開 LINE 內建瀏覽器的全螢幕限制。
    既有參數（含 ?room=房間碼）保留，參數之間自動用 & 組合。 */
 function gameShareUrl(code){
   var base="https://pda0916.github.io/duomaomao/";
@@ -10332,22 +10348,23 @@ function eyeView(){
   camLookTarget.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()));
 }
 
-/* ===== 橫向模式：直向提示、嘗試鎖定 landscape（不支援時提示引導，不卡死） ===== */
+/* ===== 直式模式：不強制橫向；全螢幕時嘗試鎖定 portrait（不支援不卡死，電腦正常） ===== */
 (function(){
   var hint=$("rotateHint"),btn=$("rotateBtn"),homeBtn=$("homeFullBtn");
   function isTouch(){return window.matchMedia&&matchMedia("(pointer:coarse)").matches;}
   function updateRotate(){
-    document.body.classList.toggle("portrait-touch",innerHeight>innerWidth&&isTouch());
+    document.body.classList.remove("portrait-touch");
+    document.body.classList.toggle("portrait-mode",innerHeight>=innerWidth);
   }
-  function lockLandscape(){
+  function lockPortrait(){
     try{
       if(screen.orientation&&screen.orientation.lock){
-        var r=screen.orientation.lock("landscape");
+        var r=screen.orientation.lock("portrait");
         if(r&&r.catch)r.catch(function(){});
       }
     }catch(e){}
   }
-  async function goLandscape(){
+  async function goPortrait(){
     try{
       var root=document.documentElement;
       var fs=root.requestFullscreen||root.webkitRequestFullscreen;
@@ -10356,26 +10373,26 @@ function eyeView(){
         catch(e){try{await fs.call(root);}catch(e2){}}
       }
     }catch(e){}
-    lockLandscape();updateRotate();
+    lockPortrait();updateRotate();
     setTimeout(function(){updateRotate();if(typeof saveControls==="function")saveControls();if(typeof fitCamera==="function")fitCamera();},120);
   }
-  if(btn)btn.addEventListener("click",goLandscape);
-  if(homeBtn)homeBtn.addEventListener("click",goLandscape);
-  /* 開始遊戲時（觸控裝置）自動進全螢幕橫向，移除瀏覽器上下白邊 */
+  if(btn)btn.addEventListener("click",goPortrait);
+  if(homeBtn)homeBtn.addEventListener("click",goPortrait);
+  /* 開始遊戲時（觸控裝置）自動進全螢幕直式，移除瀏覽器上下白邊 */
   ["btnSeekMode","btnHideMode","mpStart","btnAgain"].forEach(function(id){
-    var el=$(id);if(el)el.addEventListener("click",function(){if(isTouch())goLandscape();});
+    var el=$(id);if(el)el.addEventListener("click",function(){if(isTouch())goPortrait();});
   });
   function syncFs(){document.body.classList.toggle("is-fullscreen",!!(document.fullscreenElement||document.webkitFullscreenElement));}
   document.addEventListener("webkitfullscreenchange",function(){syncFs();updateRotate();});
   if(window.visualViewport)visualViewport.addEventListener("resize",function(){updateRotate();if(typeof fitCamera==="function")fitCamera();});
   syncFs();
-  /* 第一次觸碰時先嘗試直接鎖定（部分瀏覽器需全螢幕才允許，失敗就靠提示引導） */
+  /* 第一次觸碰時先嘗試鎖定直式（部分瀏覽器需全螢幕才允許，失敗不影響遊玩） */
   document.addEventListener("pointerdown",function once(){
     document.removeEventListener("pointerdown",once);
-    if(isTouch())lockLandscape();
+    if(isTouch())lockPortrait();
   });
   document.addEventListener("fullscreenchange",function(){
-    if(document.fullscreenElement)lockLandscape();
+    if(document.fullscreenElement)lockPortrait();
     syncFs();updateRotate();
     setTimeout(function(){if(typeof saveControls==="function")saveControls();if(typeof fitCamera==="function")fitCamera();},120);
   });
@@ -10385,7 +10402,7 @@ function eyeView(){
 })();
 
 /* ===== LINE 內建瀏覽器偵測：上下工具列是 LINE 的、遊戲無法移除，
-   顯示可關閉小提示，引導用外部瀏覽器全畫面橫向玩，不擋遊戲操作 ===== */
+   顯示可關閉小提示，引導用外部瀏覽器全畫面直式玩，不擋遊戲操作 ===== */
 (function(){
   if(!/Line\//i.test(navigator.userAgent||"")) return;
   document.body.classList.add("line-inapp");
