@@ -79,6 +79,9 @@
     font-family:inherit; font-size:22px; font-weight:900; pointer-events:auto; cursor:pointer;
     box-shadow:0 8px 22px rgba(0,0,0,.5); touch-action:none; display:none;
   }
+  #btnJump.air { background:radial-gradient(circle at 35% 30%,#bceeff,#51aaff); color:#123456; }
+  #btnJump.spent { opacity:.55; }
+  @media(max-width:355px){#btnJump{width:62px;height:62px;right:118px;font-size:17px} #btnAction{right:10px} #joy{left:8px}}
   #btnJump:active { transform:scale(.92); }
   #btnAction.dim { filter:grayscale(.7) brightness(.75); }
   .smallBtn {
@@ -376,7 +379,7 @@ document.addEventListener("touchmove", function(e){
     <p>指針到綠色區時，按下「屏住呼吸」！</p>
   </div>
   <div id="joy"><div id="joyKnob"></div></div>
-  <button id="btnJump" type="button">跳</button>
+  <button id="btnJump" type="button" title="跳躍（空白鍵），空中再按一次可二段跳">跳躍</button>
   <button id="btnAction" type="button">找找看</button>
 </div>
 
@@ -6361,6 +6364,25 @@ function initStations(){
   },[[1.44,1.08],[-2.73,2.14],[2.96,1.67],[-1.43,-.52],[.14,-2.56],[2.51,-2.56]]);
 }
 
+// Cache horizontal furniture surfaces in world space, including rotated layouts.
+function addLandingFaces(group){
+  group.updateWorldMatrix(true,true);
+  group.traverseVisible(function(m){
+    if(!m.isMesh) return;
+    var geo=m.geometry;
+    if(!geo.boundingBox) geo.computeBoundingBox();
+    var bounds=geo.boundingBox, size=bounds.getSize(new THREE.Vector3());
+    if(size.x<0.15 || size.z<0.15) return;
+    var axis=new THREE.Vector3(0,1,0).transformDirection(m.matrixWorld);
+    if(axis.y<0.97) return;
+    var center=bounds.getCenter(new THREE.Vector3());
+    center.y=bounds.max.y;
+    center.applyMatrix4(m.matrixWorld);
+    if(center.y<0.14 || center.y>ROOM.h-0.4) return;
+    var right=new THREE.Vector3(1,0,0).transformDirection(m.matrixWorld);
+    SURFACES.push({top:center.y,x:center.x,z:center.z,ux:right.x,uz:right.z,hw:size.x/2,hd:size.z/2});
+  });
+}
 function applyMap(base, state){
   applyStation(state&&state.theme);
   base="office";   /* 共用家具、碰撞與藏身點資料 */
@@ -6410,11 +6432,7 @@ function applyMap(base, state){
   /* 可爬上去站的家具頂面（跳躍/攀爬用），跟著家具位置走 */
   SURFACES=[]; COLLIDER_TOPS=[];
   MAP_ITEMS[base].forEach(function(it){
-    var c=Math.abs(Math.cos(it.curRot)), sn=Math.abs(Math.sin(it.curRot));
-    var hw=(c*it.cw+sn*it.cd)/2, hd=(sn*it.cw+c*it.cd)/2;
-    (it.tops||[]).forEach(function(top){
-      SURFACES.push({ minX:it.curX-hw, maxX:it.curX+hw, minZ:it.curZ-hd, maxZ:it.curZ+hd, top:top });
-    });
+    if(it.tops.length && it.id!=="tape") it.groups.forEach(addLandingFaces);
     if(it.collider>=0) COLLIDER_TOPS[it.collider]=it.tops||[];
   });
   buildClueProps();
@@ -6749,6 +6767,12 @@ function supportHeight(x,z,maxTop){
   var best=0;
   for(var i=0;i<SURFACES.length;i++){
     var sf=SURFACES[i];
+    if(sf.top>maxTop || sf.top<=best) continue;
+    if(sf.ux!==undefined){
+      var dx=x-sf.x,dz=z-sf.z;
+      if(Math.abs(dx*sf.ux+dz*sf.uz)<=sf.hw+0.025 && Math.abs(dz*sf.ux-dx*sf.uz)<=sf.hd+0.025) best=sf.top;
+      continue;
+    }
     if(sf.top<=maxTop && sf.top>best &&
        x>=sf.minX-0.04 && x<=sf.maxX+0.04 && z>=sf.minZ-0.04 && z<=sf.maxZ+0.04) best=sf.top;
   }
@@ -6756,6 +6780,7 @@ function supportHeight(x,z,maxTop){
 }
 function collide(pos, r, feetY){
   feetY=feetY||0;
+  var onSurface=pos===playerPos && feetY>0.14 && supportHeight(pos.x,pos.z,feetY+0.06)>0;
   pos.x=clamp(pos.x,-ROOM.x+r+0.04,ROOM.x-r-0.04);
   pos.z=clamp(pos.z,-ROOM.z+r+0.04,ROOM.z-r-0.04);
   for(var i=0;i<colliders.length;i++){
@@ -6763,7 +6788,7 @@ function collide(pos, r, feetY){
     var tops=COLLIDER_TOPS[i]||[];
     var climbable=false;
     for(var ti=0;ti<tops.length;ti++)
-      if(tops[ti]<=feetY+0.55 && tops[ti]>=feetY-0.35) climbable=true;
+      if(tops[ti]<=feetY+0.09 || onSurface) climbable=true;
     if(climbable) continue;
     var c=colliders[i];
     var nx=clamp(pos.x,c.minX,c.maxX), nz=clamp(pos.z,c.minZ,c.maxZ);
@@ -7101,7 +7126,7 @@ function resetCommon(){
   playerBend=0;
   /* 每局開始都是全白的，躲好之後才能上保護色 */
   resetPaintSet(paintParts);
-  G.camoMatch=0; G.painting=false; G.standTimer=0; G.paletteSpotId=null; G.pose=0; G.vy=0; G.grounded=true; G.shakeT=0; player.swingT=0; player.spankT=0; seeker.swingT=0;
+  G.camoMatch=0; G.painting=false; G.standTimer=0; G.paletteSpotId=null; G.pose=0; G.vy=0; G.grounded=true; G.airJump=false; G.shakeT=0; player.swingT=0; player.spankT=0; seeker.swingT=0;
   G.hideDist=2.1; G.hideDistTarget=2.1;
   if(typeof resetMovableProps==="function") resetMovableProps();
   $("btnAction").style.display="";
@@ -7170,7 +7195,7 @@ function startSeek(){
   $("hud").classList.remove("hidden");
   $("btnAction").textContent="愛的小手";
   setHUD("用愛的小手打到躲起來的小小人物！","小人物 0 / 3");
-  showToast("單指上下左右轉視角，雙指開合調遠近。靠近箱子長按再拖開，找到人按「愛的小手」！",4600);
+  showToast("按跳躍上桌，空中再按可二段跳。長按拖開箱子，找到人按「愛的小手」！",4600);
   sfxGiggle();
 }
 function startHide(){
@@ -7532,10 +7557,11 @@ function pressJump(){
   ensureAudio();
   if(G.phase==="menu"||G.phase==="end"||G.phase==="breath") return;
   if(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker") return;
-  if(!G.grounded) return;
+  if(G.checking || (!G.grounded && G.airJump)) return;
+  G.airJump=!G.grounded;
   if(G.hiddenSpot) unhide();   /* 躲著按跳就站起來跳 */
-  G.vy=3.6; G.grounded=false; G.standTimer=0;
-  playerPos.y+=0.02;
+  G.vy=4.8; G.grounded=false; G.standTimer=0;
+  playerPos.y=Math.min(ROOM.h-0.4,playerPos.y+0.01);
   sfxPop();
   burst(new THREE.Vector3(playerPos.x,playerPos.y+0.05,playerPos.z),[0xffffff,0xa8e6c8],8,0.7);
 }
@@ -8999,16 +9025,17 @@ function updatePlayer(dt){
   /* 跳躍/攀爬物理：站在家具頂面、走出邊緣會掉下來、跳向家具會爬上去 */
   if(G.phase!=="menu"){
     if(G.grounded){
-      var sup=supportHeight(playerPos.x,playerPos.z,playerPos.y+0.35);
-      if(sup>=playerPos.y-0.35) playerPos.y=sup;
+      var sup=supportHeight(playerPos.x,playerPos.z,playerPos.y+0.09);
+      if(sup>=playerPos.y-0.12) playerPos.y=sup;
       else { G.grounded=false; G.vy=0; }
     }
     if(!G.grounded){
       var prevY=playerPos.y;
+      playerPos.y+=G.vy*dt-4.9*dt*dt;
       G.vy-=9.8*dt;
-      playerPos.y+=G.vy*dt;
-      var landTop=supportHeight(playerPos.x,playerPos.z,prevY+(G.vy<1.5?0.55:0.05));
-      if(playerPos.y<=landTop){
+      if(playerPos.y>=ROOM.h-0.4){playerPos.y=ROOM.h-0.4;G.vy=0;}
+      var landTop=supportHeight(playerPos.x,playerPos.z,prevY+0.035);
+      if(G.vy<=0 && playerPos.y<=landTop){
         playerPos.y=landTop; G.vy=0; G.grounded=true; G.standTimer=0;
         sfxStep();
         burst(new THREE.Vector3(playerPos.x,playerPos.y+0.04,playerPos.z),[0xffffff,0xffd97a],7,0.6);
@@ -9166,7 +9193,11 @@ function showEdgePrompt(text){
 function updatePrompt(){
   var btn=$("btnAction");
   $("btnJump").style.display=
-    (G.phase==="play"||G.phase==="hidePhase"||G.phase==="seekPhase")?"":"none";
+    (G.phase==="play"||G.phase==="hidePhase"||G.phase==="seekPhase") && !(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker")?"block":"none";
+  var jump=$("btnJump"), caption=G.grounded?"跳躍":G.airJump?"空中":"再跳";
+  if(jump.textContent!==caption) jump.textContent=caption;
+  jump.classList.toggle("air",!G.grounded&&!G.airJump);
+  jump.classList.toggle("spent",!G.grounded&&!!G.airJump);
   playerHand.visible=(G.mode==="seek"&&G.phase!=="menu"&&G.phase!=="end");
   var text="";
   /* 小調色盤自動跟著躲藏狀態出現/收起：站好就出現，
