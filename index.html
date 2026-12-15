@@ -89,26 +89,6 @@
   #btnJump.spent { opacity:.55; }
   @media(max-width:355px){#btnJump{width:62px;height:62px;right:118px;font-size:17px} #btnAction{right:10px} #joy{left:8px}}
   #btnJump:active { transform:scale(.92); }
-  #btnSprint {
-    position:absolute; right:calc(10px + env(safe-area-inset-right,0px)); bottom:calc(232px + env(safe-area-inset-bottom,0px) + var(--bottom-padding,0px));
-    width:88px; height:88px; border-radius:50%; border:3px solid rgba(255,255,255,.65); z-index:8;
-    background:radial-gradient(circle at 35% 30%, #ffe29a, #f59e0b); color:#4a2a02;
-    font-family:inherit; font-size:19px; font-weight:900; pointer-events:auto; cursor:pointer;
-    box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 calc(var(--stam,1)*26px) rgba(255,180,0,.85); touch-action:none; display:none; padding-bottom:20px; line-height:1.05;
-  }
-  #btnSprint::after{content:"";position:absolute;left:12px;right:12px;bottom:10px;height:9px;border-radius:99px;border:1px solid rgba(74,42,2,.45);
-    background-color:rgba(74,42,2,.30);background-image:linear-gradient(90deg,#fff7cc,#ffffff);
-    background-size:calc(var(--stam,1)*100%) 100%;background-repeat:no-repeat}
-  #btnSprint.full{animation:sprintFull .55s ease-in-out infinite alternate}
-  @keyframes sprintFull{from{filter:brightness(1.05)}to{filter:brightness(1.35)}}
-  #btnSprint.on{transform:scale(.93);filter:brightness(1.25)}
-  #btnSprint.empty{filter:grayscale(.75) brightness(.8)}
-  /* 衝刺速度線：畫面邊緣放射線往外衝，中央保持清楚；蓄力越多越明顯 */
-  #speedLines{position:absolute;inset:-12%;pointer-events:none;z-index:5;opacity:0;
-    background:repeating-conic-gradient(from 0deg at 50% 50%,transparent 0deg 5deg,rgba(255,255,255,.6) 5deg 6deg,transparent 6deg 13deg);
-    -webkit-mask-image:radial-gradient(circle,transparent 40%,#000 76%);mask-image:radial-gradient(circle,transparent 40%,#000 76%);
-    animation:speedRush .26s linear infinite alternate}
-  @keyframes speedRush{from{transform:scale(1)}to{transform:scale(1.16)}}
   #btnAction.dim { filter:grayscale(.7) brightness(.75); }
   .smallBtn {
     position:absolute; pointer-events:auto; cursor:pointer; font-family:inherit; font-weight:700;
@@ -398,7 +378,6 @@ document.addEventListener("touchmove", function(e){
 <div id="ghostMark" hidden>鬼</div>
 
 <div id="hud" class="hidden">
-  <div id="speedLines" aria-hidden="true"></div>
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
   <div id="crosshair" aria-hidden="true"></div>
   <div id="fpTop" aria-hidden="true"><div id="fpIcons"></div><div id="fpTime">--</div><div id="fpPhase">搜尋時間</div></div>
@@ -412,7 +391,6 @@ document.addEventListener("touchmove", function(e){
 
   <div id="joy"><div id="joyKnob"></div></div>
   <button id="btnJump" type="button" title="跳躍（空白鍵）：可跳上家具/箱子，空中再按一次可二段跳">跳躍</button>
-  <button id="btnSprint" type="button" title="衝刺（按住）：一開始自動蓄力，最多10秒，蓄力秒數越多衝刺越快，衝刺消耗蓄力">⚡衝刺<br><span id="sprintPct" style="font-size:12px">蓄力0秒</span></button>
   <button id="btnAction" type="button">找找看</button>
 </div>
 
@@ -551,7 +529,6 @@ document.addEventListener("touchmove", function(e){
     #hud #joy{left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:118px;height:118px}
     #hud #btnAction{right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));width:90px;height:90px;font-size:17px}
     #hud #btnJump{bottom:calc(34px + env(safe-area-inset-bottom,0px));width:68px;height:68px;font-size:19px}
-    #hud #btnSprint{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(206px + env(safe-area-inset-bottom,0px));width:84px;height:84px;font-size:18px}
     #hud #moves{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(128px + env(safe-area-inset-bottom,0px))}
     #hud #toast{max-width:min(92vw,480px)}
     #hud #prompt{bottom:calc(170px + env(safe-area-inset-bottom,0px));max-width:80vw}
@@ -586,7 +563,6 @@ document.addEventListener("touchmove", function(e){
     #hud #joy{left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:106px;height:106px}
     #hud #btnAction{right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:84px;height:84px;font-size:17px}
     #hud #btnJump{bottom:calc(20px + env(safe-area-inset-bottom,0px));width:66px;height:66px;font-size:19px}
-    #hud #btnSprint{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(182px + env(safe-area-inset-bottom,0px));width:76px;height:76px;font-size:17px}
     #hud #moves{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(108px + env(safe-area-inset-bottom,0px))}
     #hud #toast{top:calc(46px + env(safe-area-inset-top,0px));max-width:min(52vw,480px)}
     #hud #prompt{bottom:calc(104px + env(safe-area-inset-bottom,0px));max-width:38vw;font-size:12px}
@@ -673,7 +649,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-4</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-5</p>
       </section>
 
       <div>
@@ -5460,7 +5436,7 @@ function fitCamera(){
   var targetH=100*Math.PI/180;
   var vFov=2*Math.atan(Math.tan(targetH/2)/camera.aspect)*180/Math.PI;
   baseFov = Math.max(62, Math.min(96, vFov));
-  camera.fov = baseFov + (typeof G!=="undefined"?(G.sprintFx||0)*14:0);
+  camera.fov = baseFov;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
@@ -8141,7 +8117,7 @@ var G = {
   hiddenSpot:null, graceLeft:0,
   seekerQueue:[], seekerChecks:0, seekerTotal:18,
   seekerEnterTimer:0, paletteFolded:true,
-  camoMatch:0, painting:false, standTimer:0, paletteSpotId:null, hideDist:1.5, hideDistTarget:1.5, pose:0, vy:0, grounded:true, shakeT:0, airVX:0, airVZ:0, moving:false, sprinting:false, stamina:0, sprintFx:0, sprintLock:false,
+  camoMatch:0, painting:false, standTimer:0, paletteSpotId:null, hideDist:1.5, hideDistTarget:1.5, pose:0, vy:0, grounded:true, shakeT:0, airVX:0, airVZ:0, moving:false,
   startTime:0, won:false
 };
 var playerPos = new THREE.Vector3(0,0,1.1);
@@ -8362,7 +8338,7 @@ function applyPoseInstant(kid, pose){
   kid.legL.rotation.set(P.legLx,0,P.legLz); kid.legR.rotation.set(P.legRx,0,P.legRz);
   kid.head.rotation.set(P.headX,0,P.headZ);
 }
-function animateKid(kid, moving, phase, dt, bend, pose, sprintFx){
+function animateKid(kid, moving, phase, dt, bend, pose){
   var kFast=1-Math.exp(-dt*14), kMed=1-Math.exp(-dt*10), kPose=1-Math.exp(-dt*8);
   if(kid.spankT>0){
     /* 被愛的小手打屁股：翹屁股、扭來扭去 */
@@ -8408,8 +8384,7 @@ function animateKid(kid, moving, phase, dt, bend, pose, sprintFx){
     if(kid.tail) kid.tail.rotation.y=Math.sin(performance.now()*0.003)*0.18;
     return;
   }
-  var fx=clamp(sprintFx||0,0,1);   /* 衝刺往前效果強度：蓄力越多越強 */
-  var swing = moving ? Math.sin(phase)*(0.75+0.55*fx) : 0;   /* 衝刺快速大擺手擺腳 */
+  var swing = moving ? Math.sin(phase)*0.75 : 0;   /* 正常跑步擺手擺腳 */
   kid.legL.rotation.x = lerp(kid.legL.rotation.x, swing, kFast);
   kid.legR.rotation.x = lerp(kid.legR.rotation.x, -swing, kFast);
   kid.legL.rotation.z = lerp(kid.legL.rotation.z, 0, kMed);
@@ -8425,12 +8400,12 @@ function animateKid(kid, moving, phase, dt, bend, pose, sprintFx){
   if(!(kid===player && G.phase==="menu")){
     kid.armR.rotation.z = lerp(kid.armR.rotation.z, 0, kMed);
   }
-  kid.head.rotation.x = lerp(kid.head.rotation.x, -fx*0.28, kMed);   /* 身體前傾時頭抬起看前方 */
+  kid.head.rotation.x = lerp(kid.head.rotation.x, 0, kMed);
   if(kid!==seeker) kid.head.rotation.z = lerp(kid.head.rotation.z, 0, kMed);
-  var bob = moving ? Math.abs(Math.sin(phase))*(0.05+0.045*fx) : Math.sin(performance.now()*0.0022)*0.012;
+  var bob = moving ? Math.abs(Math.sin(phase))*0.05 : Math.sin(performance.now()*0.0022)*0.012;
   kid.body.position.y = bob - (bend||0)*0.3;
   kid.body.position.z = lerp(kid.body.position.z, 0, kMed);
-  kid.body.rotation.x = (bend||0)*0.55 + fx*0.48;   /* 衝刺身體往前傾，蓄力越多傾越多 */
+  kid.body.rotation.x = (bend||0)*0.55;
   if(kid.tail) kid.tail.rotation.y = Math.sin(performance.now()*0.003)*0.18;
 }
 function faceTowards(obj, targetAngle, dt, speed){
@@ -8595,7 +8570,6 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
-  G.stamina=0; G.sprinting=false; G.sprintFx=0;  /* 蓄力從 0 秒開始自動累積，最多 10 秒 */ G.sprintLock=false; sprintHeld=false;
   resumePlay();stopInput();clearFade();gameTasks=[];exposure=0;firstPerson=true;
   shakingFurniture.forEach(function(angle,group){group.rotation.z=angle;});
   shakingFurniture.clear();
@@ -9041,18 +9015,6 @@ function pressJump(){
   burst(new THREE.Vector3(playerPos.x,playerPos.y+0.05,playerPos.z),[0xffffff,0xa8e6c8],8,0.7);
 }
 $("btnJump").addEventListener("pointerdown",function(e){ e.preventDefault(); pressJump(); });
-/* 衝刺：右邊按鈕按住加快逃跑（人和鬼都可用），放開停；電腦 Shift 也可以 */
-var sprintHeld=false, sprintTrailT=0;
-(function(){
-  var b=$("btnSprint");
-  function on(e){ e.preventDefault(); try{b.setPointerCapture(e.pointerId);}catch(err){} sprintHeld=true; }
-  function off(e){ sprintHeld=false; }
-  b.addEventListener("pointerdown",on);
-  b.addEventListener("pointerup",off);
-  b.addEventListener("pointercancel",off);
-  b.addEventListener("lostpointercapture",off);
-  b.addEventListener("contextmenu",function(e){e.preventDefault();});
-})();
 $("btnSeekMode").addEventListener("click",startSeek);
 $("btnHideMode").addEventListener("click",startHide);
 $("btnAgain").addEventListener("click",function(){
@@ -9537,7 +9499,7 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="121604";
+var MP_VERSION="121605";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
@@ -10110,7 +10072,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-4）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-5）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -10575,11 +10537,11 @@ function mpUpdateRemotes(dt){
     var cur=g.scale.x;
     g.scale.setScalar(cur+(targetScale-cur)*(1-Math.exp(-dt*6)));
     var moving=dist>0.06||!!r.run;
-    if(moving) r.walk+=dt*(r.run>=2?17:11);   /* 遠端衝刺跑步動畫加快 */
+    if(moving) r.walk+=dt*11;   /* 遠端正常跑步動畫 */
     r.kid.climbing=false;
     /* 遠端玩家一樣：移動正常跑步，停下回姿勢 */
     animateKid(r.kid,moving,r.walk,dt,0,
-      (!moving&&r.role==="hider"&&!r.found)?(r.pose||0):null,r.run>=2?0.85:0);
+      (!moving&&r.role==="hider"&&!r.found)?(r.pose||0):null);
     /* 躲藏階段找的人看不到躲的人（不會偷看到位置）；躲好後名牌也藏起來 */
     var hideFromSeeker=(G.mpRole==="seeker"&&G.phase==="hidePhase"&&r.role==="hider");
     g.visible=!hideFromSeeker;
@@ -10592,7 +10554,7 @@ function mpUpdateRemotes(dt){
     mp.stateAcc=0;
     mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace,
       hidden:!!G.hiddenSpot&&!G.mpFound, found:G.mpFound, pose:G.pose,
-      climb:0, run:G.sprinting?2:(G.moving?1:0) });
+      climb:0, run:G.moving?1:0 });
   }
 }
 /* ---- 保護色同步 ---- */
@@ -11124,44 +11086,22 @@ function updatePlayer(dt){
       var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);    /* 鏡頭右邊的方向 */
       var dx=fx*inp.y+rx*inp.x, dz=fz*inp.y+rz*inp.x;
       var d=Math.hypot(dx,dz); dx/=d; dz/=d;
-      /* 衝刺蓄力（單位：秒）：遊戲一開始就自動蓄力，每秒累積 1 秒、最多 10 秒；
-         按住右邊衝刺鈕（或 Shift）衝刺，每衝刺 1 秒消耗 1 秒蓄力，
-         蓄力秒數越多衝刺越快（10 秒 x2.7、5 秒約 x1.9、1 秒約 x1.26），
-         衝刺中蓄力下降速度跟著變慢，放開後繼續自動蓄力到 10 秒 */
-      var wantSprint=(sprintHeld||keys["shift"])&&G.stamina>0.05;
-      G.sprinting=!!wantSprint;
-      var sprintMul=G.sprinting?(1.1+(G.stamina/10)*1.6):1;
-      if(G.sprinting) G.stamina=Math.max(0,G.stamina-dt);
-      var speed=2.0*mapSpeedMul()*inp.mag*sprintMul;   /* 不管什麼姿勢，移動都正常跑步速度 */
+      var speed=2.0*mapSpeedMul()*inp.mag;   /* 不管什麼姿勢，移動都正常跑步速度 */
       moveVel.x=dx*speed; moveVel.z=dz*speed;
       playerFace=Math.atan2(dx,dz);
       playerPos.x+=moveVel.x*dt;
       playerPos.z+=moveVel.z*dt;
       collide(playerPos,0.10,playerPos.y);
       moving=speed>0.12;
-      walkPhase+=dt*11*Math.min(2.8,speed/2.0);   /* 衝刺時跑步動畫明顯加快 */
+      walkPhase+=dt*11*Math.min(1.4,speed/2.0);   /* 正常跑步動畫 */
       stepTimer-=dt;
-      if(moving && stepTimer<=0){ stepTimer=G.sprinting?Math.max(0.11,0.24-(G.stamina/10)*0.11):0.34; sfxStep(); }
+      if(moving && stepTimer<=0){ stepTimer=0.34; sfxStep(); }
     }else{
       moveVel.x=0; moveVel.z=0;
     }
   }else{
     moveVel.x=0; moveVel.z=0;   /* 不能移動時不滑行（躲好/檢查中） */
   }
-  if(!moving) G.sprinting=false;
-  /* 衝刺往前效果：強度隨蓄力秒數（0~10 秒）增減，平滑進出不瞬間跳 */
-  var fxTarget=G.sprinting?(0.35+0.65*(G.stamina/10)):0;
-  G.sprintFx+=(fxTarget-G.sprintFx)*(1-Math.exp(-dt*(G.sprinting?7:5)));
-  if(G.sprintFx<0.01&&!G.sprinting) G.sprintFx=0;
-  if(G.sprinting&&moving){   /* 腳後速度塵霧/殘影粒子，蓄力越多越密 */
-    sprintTrailT-=dt;
-    if(sprintTrailT<=0){
-      sprintTrailT=0.09-0.05*G.sprintFx;
-      burst(new THREE.Vector3(playerPos.x-Math.sin(playerFace)*0.22,playerPos.y+0.08,playerPos.z-Math.cos(playerFace)*0.22),
-        [0xffffff,0xffd97a],2+Math.round(G.sprintFx*4),0.55);
-    }
-  }
-  if(!G.sprinting){ G.stamina=Math.min(10,G.stamina+dt); G.sprintLock=false; }   /* 自動蓄力：每秒 +1 秒，最多累積 10 秒 */
   /* 跳躍物理：站在家具頂面、走出邊緣會掉下來、跳向家具可站上去 */
   if(G.phase!=="menu"){
     if(G.grounded){
@@ -11190,7 +11130,7 @@ function updatePlayer(dt){
   G.moving=moving;
   /* 不管選什麼姿勢：移動時正常跑步動畫，停下來回到選的姿勢 */
   animateKid(player,moving,walkPhase,dt,playerBend,
-    (!moving&&G.grounded&&activePlay())?G.pose:null,G.sprintFx);
+    (!moving&&G.grounded&&activePlay())?G.pose:null);
   if(G.phase==="menu"){
     player.armR.rotation.x=-2.7;
     player.armR.rotation.z=Math.sin(performance.now()*0.006)*0.45;
@@ -11388,14 +11328,6 @@ function updatePrompt(){
   if(jump.textContent!==caption) jump.textContent=caption;
   jump.classList.toggle("air",!G.grounded&&!G.airJump);
   jump.classList.toggle("spent",!G.grounded&&!!G.airJump);
-  var spr=$("btnSprint");
-  spr.style.display=$("btnJump").style.display;
-  spr.style.setProperty("--stam",(G.stamina/10).toFixed(3));
-  spr.classList.toggle("on",!!G.sprinting);
-  spr.classList.toggle("full",G.stamina>=9.99&&!G.sprinting);
-  spr.classList.toggle("empty",G.stamina<=0.05);
-  var sl=$("speedLines"); if(sl) sl.style.opacity=((G.sprintFx||0)*0.62).toFixed(2);
-  var pct=$("sprintPct"); if(pct) pct.textContent="蓄力"+(G.stamina>=9.95?"10":G.stamina.toFixed(1))+"秒";
   playerHand.visible=(isSeekerRole()&&G.phase!=="menu"&&G.phase!=="end");
   if(player.setGhost) player.setGhost(isSeekerRole()&&G.phase!=="menu");
   var text="";
@@ -11806,7 +11738,7 @@ function followView(dt){
   var pos, look;
   /* 人和鬼都是小小人物全程在畫面上：鏡頭在人物後上方跟隨往前看。
      躲的人直接在人物身上畫保護色；鬼是白色幽靈、手拿愛的小手尋找。 */
-  var dist=(paintMode?(speed>0.15?1.05:0.72):clamp(G.hideDistTarget||1.35,0.95,2.6))+(G.sprintFx||0)*0.28;   /* 衝刺鏡頭稍微拉開 */   /* 邊走邊畫鏡頭拉遠一點看路，站著畫拉近 */
+  var dist=(paintMode?(speed>0.15?1.05:0.72):clamp(G.hideDistTarget||1.35,0.95,2.6));   /* 邊走邊畫鏡頭拉遠一點看路，站著畫拉近 */
   var camH=(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
   pos=new THREE.Vector3(playerPos.x-fx*dist,playerPos.y+Math.max(0.16,camH),playerPos.z-fz*dist);
   look=new THREE.Vector3(playerPos.x+fx*(paintMode?0.02:0.38),
@@ -11818,8 +11750,7 @@ function followView(dt){
   pos.z=clamp(pos.z,-ROOM.z+0.06,ROOM.z-0.06);
   pos.y=clamp(pos.y,0.07,ROOM.h-0.08);
   camera.position.copy(pos);
-  /* 衝刺視野拉開（FOV 最多 +14°），蓄力越多拉越開，放開平滑收回 */
-  var targetFov=baseFov+(G.sprintFx||0)*14;
+  var targetFov=baseFov;
   if(Math.abs(camera.fov-targetFov)>0.01){
     camera.fov+=(targetFov-camera.fov)*(1-Math.exp(-dt*6));
     camera.updateProjectionMatrix();
