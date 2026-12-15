@@ -6248,7 +6248,7 @@ function defaultItemState(base){
   return st;
 }
 function currentItemState(base){
-  var st={};
+  var st=activeStation?{theme:activeStation.id}:{};
   MAP_ITEMS[base].forEach(function(it){ st[it.id]={ x:it.curX, z:it.curZ, rot:it.curRot }; });
   return st;
 }
@@ -6275,8 +6275,95 @@ function buildClueProps(){
     return g;
   });
 }
+var stationMaps={}, activeStation=null;
+function makeStation(id,name,tag,layout,props){
+  var items=defaultItemState("office");
+  items.theme=id;
+  Object.keys(layout).forEach(function(key){
+    var p=layout[key]; items[key]={x:p[0],z:p[1],rot:(p[2]||0)*Math.PI/2};
+  });
+  var sea=id==="reef", c=document.createElement("canvas");
+  c.width=1024;c.height=400;
+  var ctx=c.getContext("2d"), grad=ctx.createLinearGradient(0,0,0,400);
+  grad.addColorStop(0,sea?"#56e4da":"#100f39");
+  grad.addColorStop(1,sea?"#04305d":"#7456ac");
+  ctx.fillStyle=grad;ctx.fillRect(0,0,1024,400);
+  function oval(x,y,a,b,color,angle){
+    ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,a,b,angle||0,0,Math.PI*2);ctx.fill();
+  }
+  for(var i=0;i<240;i++){
+    var x=i*397%1024,y=i*i*37%400,r=1+i%4;
+    oval(x,y,r*.6,r*.6,"#ffffff85");
+  }
+  if(sea){
+    for(var j=0;j<9;j++){
+      ctx.fillStyle="#ccffff20";ctx.beginPath();ctx.moveTo(j*136,0);ctx.lineTo(j*136+44,0);ctx.lineTo(j*136-138,400);ctx.fill();
+    }
+    for(var i=0;i<19;i++){
+      var x=40+i*163%940,y=60+i*i*17%195;
+      var ink=["#ffc65d","#ff7c69","#acf6df"][i%3];
+      ctx.fillStyle=ink;ctx.beginPath();ctx.moveTo(x+12,y);ctx.lineTo(x+32,y-10);ctx.lineTo(x+32,y+10);ctx.fill();
+      oval(x,y,19,10,ink);oval(x-9,y-2,2.5,2.5,"#012d50");
+    }
+    for(var i=0;i<56;i++){
+      var x=i*19,h=22+i*37%95;
+      oval(x,399,10,h,i%3?"#0c948b":"#ff8079",Math.sin(i)*.4);
+      oval(x+10,400-h*.45,6,h*.48,"#49d5b6",.7);
+    }
+  }else{
+    oval(230,175,142,18,"#ffc989",-.32);
+    var g=ctx.createLinearGradient(202,100,260,260);
+    g.addColorStop(0,"#ffe5a3");g.addColorStop(.5,"#ff856c");g.addColorStop(1,"#752e78");
+    oval(230,175,85,85,g);
+    ctx.strokeStyle="#ffe8ac";ctx.lineWidth=9;ctx.beginPath();ctx.ellipse(230,175,142,19,-.32,0,Math.PI);ctx.stroke();
+    oval(787,140,54,54,"#87dcff");oval(804,129,46,46,"#4653a7");
+    for(var i=0;i<12;i++)oval(38+i*94,420,94,46+i*53%61,"#30285b");
+  }
+  ctx.fillStyle="#091d37";ctx.fillRect(0,350,1024,50);
+  ctx.fillStyle="#a4ffff";ctx.font="bold 24px monospace";
+  ctx.fillText(sea?"02     P A C I F I C    /    REEF LAB":"01     O R B I T    /    STAR LAB",38,383);
+  var wall=new THREE.CanvasTexture(c);wall.colorSpace=THREE.SRGBColorSpace;
+  var floor=document.createElement("canvas");floor.width=floor.height=512;
+  var f=floor.getContext("2d");f.fillStyle=sea?"#73baba":"#495576";f.fillRect(0,0,512,512);
+  f.strokeStyle=sea?"#b3e9d4":"#7788ab";f.lineWidth=2;
+  for(var i=0;i<8;i++)for(var j=0;j<6;j++)f.strokeRect(i*64,j*512/6,64,512/6);
+  f.strokeStyle=sea?"#ffe5ab":"#80ecff";f.lineWidth=5;f.strokeRect(19,24,474,464);
+  f.beginPath();f.ellipse(256,256,94,125,0,0,Math.PI*2);f.stroke();
+  var tile=new THREE.CanvasTexture(floor);tile.colorSpace=THREE.SRGBColorSpace;
+  stationMaps[id]={id:id,name:name,tag:tag,items:items,props:props,thumb:c.toDataURL("image/jpeg",.81),
+    wall:new THREE.MeshBasicMaterial({map:wall}),floor:new THREE.MeshStandardMaterial({map:tile})};
+}
+var stationWalls=officeGroup.children.filter(function(m){return m.geometry && m.geometry.type==="PlaneGeometry" && m.geometry.parameters.height===ROOM.h;});
+var originalWalls=stationWalls.map(function(m){return m.material;}), originalFloor=officeFloor.material;
+function applyStation(theme){
+  activeStation=stationMaps[theme]||null;
+  stationWalls.forEach(function(m,i){m.material=activeStation?activeStation.wall:originalWalls[i];});
+  officeFloor.material=activeStation?activeStation.floor:originalFloor;
+  [officeWhiteboard,officeProjScreen,officeGlassBoard,officeScreens].forEach(function(m){m.visible=!activeStation;});
+  movableProps.forEach(function(p,i){
+    if(!p.home)p.home=[p.defX,p.defZ];
+    var pos=activeStation?activeStation.props[i]:p.home;
+    p.defX=pos[0];p.defZ=pos[1];
+  });
+  resetMovableProps();
+}
+function initStations(){
+  makeStation("orbit","星環觀測站","雙廊探索",{
+    deskA:[-1.85,.04,1],deskB:[.65,.04,1],orange:[3.58,-.35],orangeTable:[-.55,-2.47,2],
+    lowShelf:[-.65,2.57,2],boxes:[2.34,-2.38],hardCases:[2.43,-1.13],
+    tape:[2.22,.45],rack:[-3.54,.24],shelf:[-3.55,1.99]
+  },[[-.55,.3],[-2,2.56],[2.96,1.37],[-3.18,-2.5],[-.55,-1.48],[1.93,-.29]]);
+  makeStation("reef","珊瑚海底站","交錯迷宮",{
+    deskA:[.97,-1.41],deskB:[-1.03,.75,2],orangeTable:[-.54,2.47],
+    lowShelf:[-2.52,-2.57],boxes:[-2.25,-1.25],hardCases:[2.43,.58],
+    tape:[1.94,-.14],rack:[-3.55,.06],shelf:[-3.54,1.98],cabinet:[3.59,1.04],
+    orange:[3.56,-1.35],floorMonitors:[3.62,-2.25]
+  },[[1.44,1.08],[-2.73,2.14],[2.96,1.67],[-1.43,-.52],[.14,-2.56],[2.51,-2.56]]);
+}
+
 function applyMap(base, state){
-  base="office";   /* 只保留辦公室地圖（自存地圖也是辦公室家具的版本） */
+  applyStation(state&&state.theme);
+  base="office";   /* 共用家具、碰撞與藏身點資料 */
   currentBase=base;
   officeGroup.visible=true;
   SPOTS=MAP_SPOTS[base];
@@ -6335,7 +6422,10 @@ function applyMap(base, state){
   resetOfficeVisuals();
   menuMini.group.position.set(MAP_MINI[base][0],0,MAP_MINI[base][1]);
   var desc=$("menuDesc"), note=$("menuNote");
-  if(desc&&note){
+  if(desc&&note&&activeStation){
+    desc.textContent=activeStation.id==="reef"?"魚群游過觀景窗，交錯的桌排擋住視線。繞到轉角，仔細找找紙箱後面！":"沿著雙廊搜索星環觀測站。穿過桌排之間的通道，別漏看層架和箱頂！";
+    note.textContent="長按拖開小箱子，或跳到家具上尋找藏身處。";
+  }else if(desc&&note){
     desc.innerHTML="這是照辦公室照片重建的地圖：金屬網架層架、橘色長桌、綠隔板辦公桌、投影布幕、玻璃白板、淺綠置物櫃、滅火器和紙箱堆……到處都可能藏著小小人物。人物固定小小的、一開始是全白的，<b>站好躲起來後選顏色、直接在小人身上塗</b>，還能跳上桌子、箱子和層架上面躲。";
     note.textContent="辦公室是照你傳的照片重建的（沒有真人，螢幕、白板和標示只有簡化色塊）。多人連線在上方，單人模式在下方。";
   }
@@ -7702,10 +7792,11 @@ function loadMaps(){
     if(data && Array.isArray(data.maps)) userMaps=data.maps.filter(function(m){ return m && m.id && m.items; });
     if(data && data.selected) selectedMapId=data.selected;
   }catch(e){ userMaps=[]; }
-  if(selectedMapId!=="office" &&
+  if(selectedMapId!=="office" && !stationMaps[selectedMapId] &&
      !userMaps.some(function(m){ return m.id===selectedMapId; })) selectedMapId="office";
 }
 function selectedUserMap(){
+  if(stationMaps[selectedMapId]) return stationMaps[selectedMapId];
   var found=null;
   userMaps.forEach(function(m){ if(m.id===selectedMapId) found=m; });
   return found;
@@ -7733,7 +7824,7 @@ function renderMapChips(){
   box.innerHTML="";
   var defs=[
     { id:"office", name:"辦公室", tag:"照片重建", thumb:null }
-  ].concat(userMaps.map(function(m){
+  ].concat(Object.values(stationMaps),userMaps.map(function(m){
     return { id:m.id, name:m.name, tag:"我的地圖", thumb:m.thumb||null, user:true };
   }));
   defs.forEach(function(d){
@@ -7795,7 +7886,7 @@ function openMapEditor(opts){
     items=currentItemState(base);
     var um=selectedUserMap();
     name=um?um.name:"辦公室（我的版）";
-    if(um){ editingId=um.id; thumb=um.thumb||null; }
+    if(um && !stationMaps[um.id]){ editingId=um.id; thumb=um.thumb||null; }
   }else{
     base=currentBase;
     items=defaultItemState(base);
@@ -8025,6 +8116,7 @@ $("edCapture").addEventListener("click",function(){
   $("edStatus").textContent="已擷取目前畫面當參考圖，會跟地圖一起存在這台裝置。";
 });
 function initMaps(){
+  initStations();
   loadMaps();
   applySelectedMap();
   renderMapChips();
@@ -9114,7 +9206,7 @@ function updatePrompt(){
     btn.style.display="";
     btn.textContent="愛的小手";
     btn.classList.remove("dim");
-    text="靠眼睛仔細找，箱子和小道具可以拖開檢查；靠近按「愛的小手」揮打";
+    text="靠眼睛仔細找，長按箱子再拖開檢查；靠近按「愛的小手」揮打";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && !G.hiddenSpot){
     btn.style.display="none";   /* 躲藏不用按按鈕，站好就好 */
     text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，旁邊出現小調色盤";
