@@ -348,6 +348,11 @@
   }
   .swatch:active { transform:scale(.92); }
   .swatch.sel { border-color:#fff; outline:2.5px solid #ffb340; outline-offset:1px; }
+  #paintTargetRow { display:flex; gap:4px; order:2; flex:none; }
+  .palTarget { flex:none; min-height:30px; padding:3px 10px; border-radius:999px; cursor:pointer;
+    border:1.5px solid rgba(255,214,150,.55); background:rgba(255,247,234,.08); color:#ffe9c4;
+    font:800 12px system-ui; white-space:nowrap; }
+  .palTarget.sel { background:#ffb340; color:#3a2405; border-color:#ffb340; }
   #camoMeterWrap { order:7; flex:0 0 58px; min-width:58px; }
   #camoMeterLabel { font-size:9.5px; white-space:nowrap; font-weight:900; color:#ffd97a; margin-bottom:3px; }
   #camoMeter { height:6px; border-radius:999px; background:#4a3a28; overflow:hidden; }
@@ -777,6 +782,7 @@ document.addEventListener("touchmove", function(e){
 <aside id="palette" class="hidden" aria-label="小調色盤">
   <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
   <div id="palCurrentRow"><span id="palCurrent"></span><span>目前的顏色</span></div>
+  <div id="paintTargetRow"><button id="paintBodyBtn" class="palTarget sel" type="button">畫人物</button><button id="paintBgBtn" class="palTarget" type="button">畫背景</button></div>
   <p id="palHint">選好顏色，直接在螢幕上的小人身上塗抹上色</p>
   <div class="palLabel">周圍的顏色</div>
   <div id="camoColors"></div>
@@ -7917,6 +7923,7 @@ function resetCommon(){
   shakingFurniture.clear();
   tweens.length=0;
   resetOfficeVisuals();
+  clearBgPaint();   /* 新的一局背景上色重置 */
   SPOTS.forEach(function(s){ s.checked=false; s.hasHider=false; s.isPlayerPoint=false; });
   clueProps.forEach(function(t){ t.visible=false; });
   G.seekerQueue=[]; G.seekerEnterTimer=0; G.paletteFolded=true; $("togglePalette").hidden=true;
@@ -8374,7 +8381,7 @@ var paintColor="#dcbc52";
 var brushActive=false;   /* 調色盤收起後畫筆保持啟用，可直接繼續畫小人 */
 function syncBrushButton(){
   var dot=$("brushColorDot"); if(dot) dot.style.background=paintColor;
-  var lab=$("brushLabel"); if(lab) lab.textContent=paintMode?"🖌️ 可繼續畫・換色":"🖌️ 水彩筆";
+  var lab=$("brushLabel"); if(lab) lab.textContent=paintMode?(paintTarget==="bg"?"🖌️ 畫背景・換色":"🖌️ 可繼續畫・換色"):"🖌️ 水彩筆";
   var btn=$("togglePalette"); if(btn) btn.classList.toggle("brushOn",paintMode);
 }
 function syncPaintMode(){
@@ -8468,6 +8475,15 @@ function tryStartBodyPaint(e){
   if(bodyPaintId!==null) return true;   /* 畫的時候其他手指不轉視角 */
   if(!G.painting || !G.hiddenSpot || G.mode!=="hide") return false;
   if(!paintMode) return false;   /* 畫畫獨立模式才上色；走動模式滑小人是轉視角 */
+  if(paintTarget==="bg"){   /* 畫背景：在牆壁/地板/家具上按就開始塗，沒按到表面則轉視角 */
+    bgLastStamp=null;
+    if(!stampBgAtScreen(e.clientX,e.clientY)) return false;
+    bodyPaintId=e.pointerId;
+    bodyPaintLast={x:e.clientX,y:e.clientY};
+    ensureAudio();
+    e.preventDefault();
+    return true;
+  }
   var c=playerScreenCenter();
   var nearFigure=Math.hypot(e.clientX-c.x,e.clientY-c.y)<92;   /* 開始塗抹的判定範圍加大 */
   if(!nearFigure) return false;
@@ -8482,19 +8498,131 @@ function bodyPaintMove(e){
   if(e.pointerId!==bodyPaintId) return false;
   var from=bodyPaintLast, to={x:e.clientX,y:e.clientY};
   var d=Math.hypot(to.x-from.x,to.y-from.y);
+  var now=performance.now();
+  if(paintTarget==="bg"){
+    var bsteps=Math.max(1,Math.ceil(d/14));   /* 背景大筆刷，間距放寬不卡 */
+    for(var bi=1;bi<=bsteps;bi++)
+      stampBgAtScreen(lerp(from.x,to.x,bi/bsteps),lerp(from.y,to.y,bi/bsteps));
+    bodyPaintLast=to;
+    if(now-bgSyncTimer>350){ bgSyncTimer=now; flushBgPaintSync(); }   /* 邊畫邊同步 */
+    e.preventDefault();
+    return true;
+  }
   var steps=Math.max(1,Math.ceil(d/4));   /* 塗抹更密，不會斷斷續續 */
   for(var i=1;i<=steps;i++)
     paintAtScreen(lerp(from.x,to.x,i/steps),lerp(from.y,to.y,i/steps));
   bodyPaintLast=to;
-  var now=performance.now();
   if(now-bodyPaintMatchTimer>450){ bodyPaintMatchTimer=now; updateCamoMatch(); }
   e.preventDefault();
   return true;
 }
 function bodyPaintEnd(e){
   if(e.pointerId!==bodyPaintId) return;
-  bodyPaintId=null; bodyPaintLast=null;
+  bodyPaintId=null; bodyPaintLast=null; bgLastStamp=null;
+  flushBgPaintSync();   /* 背景上色同步給其他玩家 */
   updateCamoMatch();   /* 同步保護色給其他玩家 */
+}
+
+/* ---- 背景上色：水彩筆切「畫背景」後，直接在牆壁/地板/家具表面塗抹 ----
+   用貼花圓點貼在表面（大筆刷、柔邊），躲的人可把背景塗成接近自己的保護色；
+   塗抹點同步給其他玩家，新的一局重置清除。 */
+var paintTarget="body";   /* body=畫人物，bg=畫背景 */
+var bgPaintGroup=new THREE.Group(); scene.add(bgPaintGroup);
+var bgSplats=[], bgPaintPending=[], bgLastStamp=null, bgSyncTimer=0;
+var bgSplatTex=canvasTex(128,128,function(g){
+  var grad=g.createRadialGradient(64,64,8,64,64,62);
+  grad.addColorStop(0,"rgba(255,255,255,0.92)");
+  grad.addColorStop(0.65,"rgba(255,255,255,0.75)");
+  grad.addColorStop(1,"rgba(255,255,255,0)");
+  g.fillStyle=grad; g.fillRect(0,0,128,128);
+});
+var bgSplatGeo=new THREE.CircleGeometry(1,24);
+var bgSplatMats={};
+function bgSplatMat(color){
+  if(!bgSplatMats[color]) bgSplatMats[color]=new THREE.MeshBasicMaterial({
+    color:new THREE.Color(color), map:bgSplatTex, transparent:true, opacity:0.88,
+    depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 });
+  return bgSplatMats[color];
+}
+function addBgSplat(d){
+  if(!d || !isFinite(d.x+d.y+d.z+d.nx+d.ny+d.nz)) return;
+  var r=clamp(d.r||0.22,0.05,0.6);
+  var m=new THREE.Mesh(bgSplatGeo,bgSplatMat(d.c||"#ffffff"));
+  var n=new THREE.Vector3(d.nx,d.ny,d.nz).normalize();
+  m.position.set(d.x+n.x*0.012,d.y+n.y*0.012,d.z+n.z*0.012);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);
+  m.scale.setScalar(r);
+  m.renderOrder=2;
+  bgPaintGroup.add(m);
+  bgSplats.push({x:d.x,y:d.y,z:d.z,nx:d.nx,ny:d.ny,nz:d.nz,c:d.c,r:r});
+  while(bgPaintGroup.children.length>900){   /* 上限保護效能，移除最舊的 */
+    bgPaintGroup.remove(bgPaintGroup.children[0]); bgSplats.shift();
+  }
+}
+function clearBgPaint(){
+  if(!bgPaintGroup) return;
+  while(bgPaintGroup.children.length) bgPaintGroup.remove(bgPaintGroup.children[0]);
+  bgSplats=[]; bgPaintPending=[]; bgLastStamp=null;
+  paintTarget="body"; syncPaintTarget();
+}
+function syncPaintTarget(){
+  var b=$("paintBodyBtn"), g=$("paintBgBtn");
+  if(b) b.classList.toggle("sel",paintTarget==="body");
+  if(g) g.classList.toggle("sel",paintTarget==="bg");
+  var hint=$("palHint");
+  if(hint) hint.textContent=paintTarget==="bg"
+    ? "選好顏色，直接在牆壁、地板、家具上塗抹上色"
+    : "選好顏色，直接在螢幕上的小人身上塗抹上色";
+  syncBrushButton();
+}
+function setPaintTarget(t){
+  paintTarget=t; bgLastStamp=null;
+  syncPaintTarget();
+  showToast(t==="bg"?"畫背景：選顏色直接在牆壁、地板、家具上塗":"畫人物：直接在小人身上塗保護色",2200);
+}
+$("paintBodyBtn").addEventListener("click",function(){ ensureAudio(); sfxPop(); setPaintTarget("body"); });
+$("paintBgBtn").addEventListener("click",function(){ ensureAudio(); sfxPop(); setPaintTarget("bg"); });
+function bgPaintTargets(){
+  var roots=[activeStation?activeStation.root:officeGroup];
+  (movableProps||[]).forEach(function(pr){ if(pr.group.visible) roots.push(pr.group); });
+  var meshes=[];
+  roots.forEach(function(root){
+    root.traverse(function(obj){
+      if(!obj.isMesh) return;
+      var o=obj, vis=true;
+      while(o){ if(!o.visible){ vis=false; break; } o=o.parent; }
+      if(vis) meshes.push(obj);
+    });
+  });
+  return meshes;
+}
+function stampBgAtScreen(x,y){
+  var ndc=new THREE.Vector2((x/window.innerWidth)*2-1,-(y/window.innerHeight)*2+1);
+  paintRaycaster.setFromCamera(ndc,camera);
+  var hits=paintRaycaster.intersectObjects(bgPaintTargets(),false);
+  for(var i=0;i<hits.length;i++){
+    var hit=hits[i];
+    if(!hit.face) continue;
+    if(bgLastStamp && hit.point.distanceTo(bgLastStamp)<0.09) return true;   /* 太近不重複蓋 */
+    var n=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    var d={ x:+hit.point.x.toFixed(3), y:+hit.point.y.toFixed(3), z:+hit.point.z.toFixed(3),
+            nx:+n.x.toFixed(3), ny:+n.y.toFixed(3), nz:+n.z.toFixed(3),
+            c:paintColor, r:0.22 };   /* 大筆刷好畫 */
+    addBgSplat(d);
+    bgPaintPending.push(d);
+    bgLastStamp=hit.point.clone();
+    return true;
+  }
+  return false;
+}
+function flushBgPaintSync(){
+  if(!bgPaintPending.length) return;
+  var splats=bgPaintPending; bgPaintPending=[];
+  if(G.multi) mpSend({ type:"bgPaint", splats:splats });
+}
+function applyBgPaintSplats(splats){
+  if(!Array.isArray(splats)) return;
+  splats.slice(0,400).forEach(addBgSplat);
 }
 var PAINT_COLORS=["#ff5252","#ff8c42","#ffd166","#58b368","#4a90d9","#8a5a34","#2b2b2b","#ffffff"];
 PAINT_COLORS.forEach(function(c){
@@ -9237,6 +9365,7 @@ function mpHostAccept(conn){
         conn.send({ type:"start", players:mp.players, seekerId:mp.seekerId,
           base:mp.lastStart.base, items:mp.lastStart.items, spawns:spawns });
         conn.send({ type:"phase", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft) });
+        if(bgSplats.length) conn.send({ type:"bgPaint", splats:bgSplats.slice(-600) });   /* 中途加入也看得到已塗的背景 */
         mpBroadcast({ type:"joinedMid", player:{ id:conn.peer, name:name, host:false, role:"hider" } },conn.peer);
         mpStatus(name+" 中途加入了，已經直接進入遊戲當躲的人。");
       }else{
@@ -9296,6 +9425,10 @@ function mpSend(msg){
     }
     if(msg.type==="paint"){
       mpBroadcast({ type:"paint", from:mp.myId, parts:msg.parts });
+      return;
+    }
+    if(msg.type==="bgPaint"){
+      mpBroadcast({ type:"bgPaint", from:mp.myId, splats:msg.splats });
       return;
     }
     mpDispatch(msg,mp.myId); return;
@@ -9486,6 +9619,9 @@ function mpHostHandle(msg,fromId){
   }else if(msg.type==="paint"){
     mpApplyRemotePaint(fromId,msg.parts);
     mpBroadcast({ type:"paint", from:fromId, parts:msg.parts },fromId);
+  }else if(msg.type==="bgPaint"){
+    applyBgPaintSplats(msg.splats);
+    mpBroadcast({ type:"bgPaint", from:fromId, splats:msg.splats },fromId);
   }else if(msg.type==="foundClaim"){
     mpValidateFound(fromId,msg.targetId);
   }
@@ -9547,6 +9683,8 @@ function mpDispatch(msg,fromId){
     if(msg.from&&msg.from!==mp.myId) mpApplyState(msg.from,msg);
   }else if(msg.type==="paint"){
     if(msg.from&&msg.from!==mp.myId) mpApplyRemotePaint(msg.from,msg.parts);
+  }else if(msg.type==="bgPaint"){
+    if(msg.from!==mp.myId) applyBgPaintSplats(msg.splats);
   }else if(msg.type==="propMove"){
     mpApplyPropMove(msg.id,msg.x,msg.z);
   }else if(msg.type==="swing"){
@@ -10220,7 +10358,7 @@ function updatePrompt(){
     }else if(G.hiddenSpot){
       btn.style.display="none";
       text=G.phase==="hidePhase"
-        ? (paintMode?"畫畫模式：直接在小人身上塗，點水彩筆換色，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆畫保護色；搖桿換位置、滑動看外面")
+        ? (paintMode?(paintTarget==="bg"?"畫背景模式：直接在牆壁、地板、家具上塗，點水彩筆換色，畫好點「完成畫畫」":"畫畫模式：直接在小人身上塗，點水彩筆換色，畫好點「完成畫畫」"):"站好躲好了，點上方水彩筆畫保護色；搖桿換位置、滑動看外面")
         : "找的人進來了！避開紅色視線，移動後停下就能重新躲好";
     }else{
       btn.style.display="none";
@@ -10239,7 +10377,7 @@ function updatePrompt(){
     text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點上方水彩筆上色";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && G.hiddenSpot){
     btn.style.display="none";
-    text=paintMode?"畫畫模式：直接在小人身上塗，點水彩筆換色，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆畫保護色；搖桿換位置、滑動看外面";
+    text=paintMode?(paintTarget==="bg"?"畫背景模式：直接在牆壁、地板、家具上塗，點水彩筆換色，畫好點「完成畫畫」":"畫畫模式：直接在小人身上塗，點水彩筆換色，畫好點「完成畫畫」"):"站好躲好了，點上方水彩筆畫保護色；搖桿換位置、滑動看外面";
   }else if(G.mode==="hide"){
     btn.style.display="none";
     if(G.phase==="seekPhase")text="避開紅色視線移動，停下約 1 秒重新躲好";
