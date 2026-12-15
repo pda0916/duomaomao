@@ -12,6 +12,10 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#17130f; }
   body { font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; color:#fff7ea; user-select:none; -webkit-user-select:none; }
+  html, body { overscroll-behavior:none; }
+  body { position:fixed; inset:0; -webkit-touch-callout:none; }
+  #game, #hud { touch-action:none; }
+  .card, #mapEditor, #palette { overscroll-behavior:none; touch-action:pan-y; }
   #game { position:fixed; inset:0; }
   #game canvas { display:block; touch-action:none; }
 
@@ -348,6 +352,16 @@
 </style>
 </head>
 <body>
+<script>
+// Keep native scrolling inside menus only, including on mobile Safari.
+document.addEventListener("touchmove", function(e){
+  if(!e.cancelable) return;
+  const panel = e.target.closest(".card, #mapEditor, #palette");
+  if(!panel || panel.scrollHeight <= panel.clientHeight || e.target.closest("canvas")){
+    e.preventDefault();
+  }
+}, {passive:false});
+</script>
 <div id="game"></div>
 
 <div id="hud" class="hidden">
