@@ -6729,6 +6729,18 @@ function findPath(ax,az,bx,bz){
 }
 
 /* ================= 家具互動動畫 ================= */
+var shakingFurniture=new Map();
+function shake(group, amplitude){
+  if(shakingFurniture.has(group)) return;
+  var start=group.rotation.z;
+  shakingFurniture.set(group,start);
+  addTween(0.48,function(_,t){
+    group.rotation.z=start+amplitude*Math.sin(t*6*Math.PI)*(1-t);
+  },function(){
+    group.rotation.z=start;
+    shakingFurniture.delete(group);
+  });
+}
 function resetOfficeVisuals(){
   if(animOffice.boxesTop) animOffice.boxesTop.rotation.z=0;
   if(animOffice.rackYellow) animOffice.rackYellow.rotation.z=0;
@@ -6947,6 +6959,8 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
+  shakingFurniture.forEach(function(angle,group){group.rotation.z=angle;});
+  shakingFurniture.clear();
   tweens.length=0;
   resetOfficeVisuals();
   SPOTS.forEach(function(s){ s.checked=false; s.hasHider=false; s.isPlayerPoint=false; });
