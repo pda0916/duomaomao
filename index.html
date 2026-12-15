@@ -435,6 +435,10 @@ document.addEventListener("touchmove", function(e){
 
 <div id="hud" class="hidden">
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
+  <div id="crosshair" aria-hidden="true"></div>
+  <div id="fpTop" aria-hidden="true"><div id="fpIcons"></div><div id="fpTime">--</div><div id="fpPhase">搜尋時間</div></div>
+  <div id="fpPlayers" aria-label="玩家名單"></div>
+  <div id="fpPoseHint" aria-hidden="true"></div>
   <button class="smallBtn" id="btnMenu" type="button">主選單</button>
   <div id="tools"><button class="tool" id="pauseBtn" aria-label="暫停">Ⅱ</button><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
   <div id="moves"><button class="tool" id="crouchBtn">蹲下</button><button class="tool" id="proneBtn">趴下</button><button class="tool" id="standBtn">站立</button></div>
@@ -446,6 +450,30 @@ document.addEventListener("touchmove", function(e){
   <button id="btnAction" type="button">找找看</button>
 </div>
 
+<style id="fpHudStyle">
+  /* 第一人稱畫面（照使用者截圖佈局）：中央準心、上方玩家圖示＋時間、左側玩家名單 */
+  #crosshair{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);pointer-events:none;z-index:6;opacity:.92}
+  #crosshair::before,#crosshair::after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px rgba(0,0,0,.85)}
+  #crosshair::before{left:50%;top:0;width:2px;height:100%;transform:translateX(-50%)}
+  #crosshair::after{top:50%;left:0;height:2px;width:100%;transform:translateY(-50%)}
+  #fpTop{position:absolute;left:50%;top:calc(6px + env(safe-area-inset-top,0px));transform:translateX(-50%);text-align:center;pointer-events:none;z-index:6;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8);font-family:system-ui}
+  #fpIcons{font-size:21px;line-height:1;letter-spacing:3px}
+  #fpIcons .fpIco{color:#fff}
+  #fpIcons .fpIco.seeker{color:#ff4b4b}
+  #fpIcons .fpIco.found{opacity:.35}
+  #fpTime{font-size:25px;font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
+  #fpPhase{font-size:12px;font-weight:800;opacity:.95}
+  #fpPlayers{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px));z-index:6;pointer-events:none;color:#fff;font:800 13px system-ui;text-shadow:0 1px 4px rgba(0,0,0,.85);max-width:34vw}
+  #fpPlayers .fpRow{display:flex;gap:6px;align-items:center;padding:2px 0;white-space:nowrap;overflow:hidden}
+  #fpPlayers .fpDot{color:#fff;font-size:15px}
+  #fpPlayers .fpDot.seeker{color:#ff4b4b}
+  #fpPlayers .fpRow.found{opacity:.45;text-decoration:line-through}
+  #fpPlayers .fpTag{font-size:11px;background:rgba(255,75,75,.85);border-radius:6px;padding:1px 5px}
+  body.paint-mode #crosshair{display:none}
+  #fpPoseHint{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;pointer-events:none;color:#fff;font:800 12.5px system-ui;text-shadow:0 1px 4px rgba(0,0,0,.85);background:rgba(0,0,0,.28);border-radius:999px;padding:4px 12px;white-space:nowrap}
+  #fpPoseHint:empty{display:none}
+  @media(max-height:480px){#fpPlayers{top:calc(64px + env(safe-area-inset-top,0px))}#fpTime{font-size:20px}#fpIcons{font-size:17px}}
+</style>
 <style id="homeRedesign">
   /* ===== 首頁重新設計（2026-12-15）：只改版面與視覺，功能 id 與 JS 不變 ===== */
   #menuWrap{align-items:center;justify-content:center;padding:14px 10px calc(14px + env(safe-area-inset-bottom,0px))}
@@ -5499,7 +5527,11 @@ camera.position.set(3.4, 2.6, 4.6);
 
 function fitCamera(){
   camera.aspect = window.innerWidth/window.innerHeight;
-  camera.fov = camera.aspect<1 ? 76 : 72; /* 像拿手機看房間的自然視野 */
+  /* 人物視野跟真人一樣往前看：水平視野約 100°（左右周邊看得到），
+     直式手機垂直 FOV 放大到 96° 補左右範圍，橫式約 67°，不魚眼不變形 */
+  var targetH=100*Math.PI/180;
+  var vFov=2*Math.atan(Math.tan(targetH/2)/camera.aspect)*180/Math.PI;
+  camera.fov = Math.max(62, Math.min(96, vFov));
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
@@ -9988,8 +10020,55 @@ function showEdgePrompt(text){
     promptHideTimer=null;
   },2800);
 }
+
+/* 第一人稱 HUD：上方玩家圖示＋時間、左側玩家名單（只學截圖佈局，不抄排行榜） */
+var fpHudCache="";
+function updateFpHud(){
+  var icons=$("fpIcons"), list=$("fpPlayers");
+  if(!icons||!list) return;
+  var rows=[];
+  if(G.multi && mp.players.length){
+    mp.players.forEach(function(pl){
+      rows.push({name:pl.name+(pl.id===mp.myId?"（你）":""), seeker:pl.role==="seeker",
+        found:!!(mp.foundIds&&mp.foundIds[pl.id])});
+    });
+  }else if(G.mode==="seek"){
+    rows.push({name:"你",seeker:true,found:false});
+    hiders.forEach(function(h){ rows.push({name:h.name,seeker:false,found:!!h.found}); });
+  }else if(G.mode==="hide"){
+    rows.push({name:"找的人",seeker:true,found:false});
+    rows.push({name:"你",seeker:false,found:!!G.mpFound});
+  }
+  var key=rows.map(function(r){return r.name+(r.seeker?"S":"")+(r.found?"F":"");}).join("|");
+  if(key!==fpHudCache){
+    fpHudCache=key;
+    icons.innerHTML=""; list.innerHTML="";
+    rows.forEach(function(r){
+      var ico=document.createElement("span");
+      ico.className="fpIco"+(r.seeker?" seeker":"")+(r.found?" found":"");
+      ico.textContent="♟"; icons.appendChild(ico);
+      var row=document.createElement("div");
+      row.className="fpRow"+(r.found?" found":"");
+      var dot=document.createElement("span");
+      dot.className="fpDot"+(r.seeker?" seeker":""); dot.textContent="♟";
+      var nm=document.createElement("span"); nm.textContent=r.name;
+      row.appendChild(dot); row.appendChild(nm);
+      if(r.seeker){
+        var tag=document.createElement("span"); tag.className="fpTag"; tag.textContent="找的人";
+        row.appendChild(tag);
+      }
+      list.appendChild(row);
+    });
+  }
+  $("fpTime").textContent=(G.phase==="menu"||G.phase==="end")?"--":fmtTime(Math.max(0,G.timeLeft));
+  $("fpPoseHint").textContent=!activePlay()?"":paintMode?"畫保護色中・完成後回到第一人稱":
+    (G.pose===6?"趴下中・點「站立」站起來":G.pose===1?"蹲下中・點「站立」站起來":"站立・蹲下躲角落・跳躍攀爬家具");
+  $("fpPhase").textContent=G.phase==="hidePhase"?"躲藏時間":
+    (G.phase==="seekPhase"||G.phase==="play")?"搜尋時間":"";
+}
 function updatePrompt(){
   mobileHud();
+  updateFpHud();
   var btn=$("btnAction");
   $("btnJump").style.display=
     (G.phase==="play"||G.phase==="hidePhase"||G.phase==="seekPhase") && !(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker")?"block":"none";
@@ -10178,7 +10257,7 @@ function animate(){
       menuMini.armR.rotation.z=Math.sin(now*0.006)*0.45;
       menuMini.group.position.y=Math.abs(Math.sin(now*0.0024))*0.02;
     }
-    player.group.visible=true;   /* 全程看得到自己的小人物 */
+    if(G.phase==="menu") player.group.visible=true;   /* 第一人稱不顯示自己身體，畫畫自拍時 followView 會顯示 */
     renderer.render(scene,camera);
   }catch(err){
     if(!frameErrorShown){
@@ -10192,7 +10271,7 @@ function animate(){
 
 var prefs={joy:100,key:100,detail:renderer.lowPowerMode?"low":"medium"};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem("seekControls2")||"{}"));}catch(ignore){}
-var paused=false,pausedAt=0,firstPerson=false,eyeTilt=.09,gameTasks=[]; /* 鏡頭後上方跟隨，全程看得到小人物 */
+var paused=false,pausedAt=0,firstPerson=true,eyeTilt=0,gameTasks=[]; /* 第一人稱眼睛高度往前看，寬視野 */
 function activePlay(){return ["hidePhase","seekPhase","play"].includes(G.phase);}
 function saveControls(){
   var joy=prefs.joy/100,key=prefs.key/100,style=document.documentElement.style;
@@ -10265,7 +10344,7 @@ $("fullBtn").onclick=async function(){
     fullLabel();
   }catch(e){$("optionNote").textContent="此瀏覽器未開放全螢幕，請改用系統瀏覽器或加到主畫面。";}
 };
-function switchView(){ firstPerson=false; } /* 固定跟隨鏡頭，全程看得到小人物 */
+function switchView(){ firstPerson=true; } /* 第一人稱真人視野往前看 */
 function setMove(n){
   if(paintMode) return;
   if(n===0){G.pose=0;}   /* 站立：蹲下/趴下後站起來 */
@@ -10359,24 +10438,29 @@ function canSpot(){
 var eyeHSm=null, bobPhase=0, fpHand=null;
 function isSeekerRole(){ return G.mode==="seek" || (G.multi && G.mpRole==="seeker"); }
 function buildFpHand(){
-  /* 畫面下方自己的手拿愛的小手（找的人專用 viewmodel） */
+  /* 第一人稱右下：自己的手臂伸向前方，手臂用保護色貼圖（躲的人畫的顏色會顯示），
+     找的人手上拿愛的小手（不是槍）；躲的人只看得到手臂和手 */
   var g=new THREE.Group();
-  var skin=mat(0xf2c8a8,0.65), pink=mat(0xff8fab,0.55), stickM=mat(0xffd166,0.6);
-  var wrist=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.045,0.22,12),skin);
-  wrist.position.set(0,-0.10,0.10); wrist.rotation.x=1.15; g.add(wrist);
-  var fist=ball(0.052,0xf2c8a8,0,0,0,0.65); fist.material=skin; g.add(fist);
-  var stick=new THREE.Mesh(new THREE.CylinderGeometry(0.011,0.011,0.30,10),stickM);
-  stick.position.set(0,0.15,-0.02); stick.rotation.x=0.22; g.add(stick);
-  var palm=ball(0.075,0xff8fab,0,0.33,-0.055,0.55); palm.material=pink;
-  palm.scale.set(1,1.25,0.38); g.add(palm);
-  [-0.045,-0.015,0.015,0.045].forEach(function(x,i){
-    var f=new THREE.Mesh(new THREE.CylinderGeometry(0.013,0.015,0.085-(i===0||i===3?0.02:0),8),pink);
-    f.position.set(x,0.43,-0.055); g.add(f);
+  var armMat=paintParts.armR.material;   /* 跟小人右手同一張保護色貼圖，畫了馬上變色 */
+  var pink=mat(0xff8fab,0.55), stickM=mat(0xffd166,0.6);
+  /* 前臂：從畫面右下伸向中央前方 */
+  var fore=new THREE.Mesh(new THREE.CylinderGeometry(0.038,0.052,0.52,14),armMat);
+  fore.position.set(0.10,-0.16,0.16); fore.rotation.set(1.25,0,-0.42); g.add(fore);
+  var fist=ball(0.055,0xffffff,0,0,0,0.65); fist.material=armMat; g.add(fist);
+  /* 愛的小手：握柄＋手掌＋手指，朝前方 */
+  var love=new THREE.Group(); love.name="fpLoveHand"; g.add(love);
+  var stick=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.34,10),stickM);
+  stick.position.set(-0.03,0.10,-0.14); stick.rotation.set(1.05,0,0.18); love.add(stick);
+  var palm=ball(0.082,0xff8fab,-0.075,0.17,-0.30,0.55); palm.material=pink;
+  palm.scale.set(1,1.25,0.38); love.add(palm);
+  [-0.05,-0.017,0.017,0.05].forEach(function(x,i){
+    var f=new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.016,0.09-(i===0||i===3?0.02:0),8),pink);
+    f.position.set(-0.075+x,0.285,-0.30); f.rotation.z=(i-1.5)*0.10; love.add(f);
   });
-  var thumb=new THREE.Mesh(new THREE.CylinderGeometry(0.013,0.015,0.07,8),pink);
-  thumb.position.set(-0.075,0.34,-0.055); thumb.rotation.z=0.7; g.add(thumb);
-  g.position.set(0.27,-0.30,-0.52);
-  g.rotation.set(-0.25,-0.15,0.1);
+  var thumb=new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.016,0.075,8),pink);
+  thumb.position.set(-0.155,0.18,-0.30); thumb.rotation.z=0.7; love.add(thumb);
+  g.position.set(0.30,-0.32,-0.55);
+  g.rotation.set(-0.12,-0.10,0.06);
   g.traverse(function(m){ if(m.isMesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;} });
   g.visible=false;
   camera.add(g);
@@ -10386,40 +10470,54 @@ function buildFpHand(){
 var eyeSm=null, paintBlend=0;
 function followView(dt){
   dt=dt||0.016;
-  if(fpHand) fpHand.visible=false;   /* 不再用第一人稱手，愛的小手拿在小人手上看得到 */
-  player.group.visible=true;
-  var paletteOpen=G.painting && paintMode && !!G.hiddenSpot;   /* 畫畫模式鏡頭留在小人前方近距離，縮小調色盤也能繼續畫 */
-  var targetDist=paletteOpen?Math.min(G.hideDistTarget,1.25):G.hideDistTarget;
-  camDistSm+=(targetDist-camDistSm)*(1-Math.exp(-dt*7));
-  if(eyeSm===null) eyeSm=eyeTilt;
-  eyeSm+=(eyeTilt-eyeSm)*(1-Math.exp(-dt*10));
-  var pitch=clamp(0.42+eyeSm*0.5,0.06,1.12);   /* 手指滑動上下：鏡頭升降看上下 */
-  var dist=camDistSm;
-  var bx=Math.sin(camYaw), bz=Math.cos(camYaw);          /* 鏡頭在小人後方 */
-  var fx=-bx, fz=-bz;                                    /* 往前看房間 */
-  var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);
-  var pos=new THREE.Vector3(
-    playerPos.x+bx*dist*Math.cos(pitch),
-    playerPos.y+0.22+dist*Math.sin(pitch),
-    playerPos.z+bz*dist*Math.cos(pitch));
-  var look=new THREE.Vector3(playerPos.x+fx*0.6,playerPos.y+0.17-eyeSm*0.35,playerPos.z+fz*0.6); /* 手指滑動上下：注視點跟著上下，小人仍在畫面內 */
-  /* 調色盤展開時平滑移到小人正前方近距離，直接在小人身上塗；收起回到後上方跟隨 */
+  if(!fpHand) fpHand=buildFpHand();
+  var paletteOpen=G.painting && paintMode && !!G.hiddenSpot;   /* 畫畫模式切自拍角度畫自己，收起回第一人稱 */
   paintBlend+=((paletteOpen?1:0)-paintBlend)*(1-Math.exp(-dt*6));
+  if(eyeSm===null) eyeSm=eyeTilt;
+  eyeSm+=(eyeTilt-eyeSm)*(1-Math.exp(-dt*12));
+  var fx=-Math.sin(camYaw), fz=-Math.cos(camYaw);   /* 往前看的方向 */
+  var bx=-fx, bz=-fz, rx=Math.cos(camYaw), rz=-Math.sin(camYaw);
+  /* 眼睛高度：找的人真人高度，躲的人小小人物高度；站立/蹲下/趴下跟著變 */
+  var seekerEye=isSeekerRole();
+  var eyeH=seekerEye ? (G.pose===6?0.42:G.pose===1?0.92:1.45)
+                     : (G.pose===6?0.11:G.pose===1?0.20:0.30);
+  if(eyeHSm===null) eyeHSm=eyeH;
+  eyeHSm+=(eyeH-eyeHSm)*(1-Math.exp(-dt*8));
+  var speed=Math.hypot(moveVel.x,moveVel.z);
+  if(speed>0.15 && G.grounded) bobPhase+=dt*(6+speed*2.2);
+  var bob=(speed>0.15&&G.grounded)?Math.sin(bobPhase)*0.018*(seekerEye?1:0.4):0;
+  var tilt=clamp(eyeSm,-1.05,1.05);   /* 手指滑上看上、滑下看下 */
+  var pos=new THREE.Vector3(playerPos.x,playerPos.y+eyeHSm+bob,playerPos.z);
+  var look=new THREE.Vector3(
+    pos.x+fx*Math.cos(tilt), pos.y+Math.sin(tilt), pos.z+fz*Math.cos(tilt));
+  /* 畫畫自拍角度：鏡頭移到小人正前方近距離，直接在小人身上塗 */
   if(paintBlend>0.001){
     var k=paintBlend*paintBlend*(3-2*paintBlend);
-    var posP=new THREE.Vector3(playerPos.x+fx*1.02+rx*0.28,playerPos.y+0.45+eyeSm*0.18,playerPos.z+fz*1.02+rz*0.28); /* 畫畫時滑旁邊上下也能調整角度 */
+    var posP=new THREE.Vector3(playerPos.x+fx*0.85+rx*0.22,playerPos.y+0.42+eyeSm*0.15,playerPos.z+fz*0.85+rz*0.22);
     var lookP=new THREE.Vector3(playerPos.x,playerPos.y+0.15,playerPos.z);
     pos.lerp(posP,k); look.lerp(lookP,k);
   }
-  pos.x=clamp(pos.x,-ROOM.x+0.15,ROOM.x-0.15);
-  pos.z=clamp(pos.z,-ROOM.z+0.15,ROOM.z-0.15);
-  pos.y=clamp(pos.y,0.18,ROOM.h-0.10);
-  /* 靠牆時鏡頭被夾住也不要貼到小人身上看不到人：太近就抬高 */
-  if(Math.hypot(pos.x-playerPos.x,pos.z-playerPos.z)<0.42)
-    pos.y=Math.max(pos.y,Math.min(ROOM.h-0.10,playerPos.y+0.78));
+  pos.x=clamp(pos.x,-ROOM.x+0.06,ROOM.x-0.06);
+  pos.z=clamp(pos.z,-ROOM.z+0.06,ROOM.z-0.06);
+  pos.y=clamp(pos.y,0.07,ROOM.h-0.08);
   camera.position.copy(pos);
   camLookTarget.copy(look);
   camera.lookAt(camLookTarget);
+  /* 第一人稱看不到自己身體（畫畫自拍時才顯示）；面向跟視角一致，多人同步方向正確 */
+  player.group.visible=paintBlend>0.04 || G.phase==="end" || G.phase==="caught";
+  playerFace=paintBlend>0.5 ? Math.atan2(bx,bz) : Math.atan2(fx,fz);
+  /* 右下手臂：保護色手臂＋（找的人）愛的小手，走動晃動、揮打往前揮 */
+  var showHand=activePlay() && paintBlend<0.5;
+  fpHand.visible=showHand;
+  if(showHand){
+    var love=fpHand.getObjectByName("fpLoveHand");
+    if(love) love.visible=isSeekerRole();
+    var swingK=0;
+    if(player.swingT>0){ var sp=1-Math.max(0,player.swingT)/0.45; swingK=Math.sin(sp*Math.PI); }
+    var sway=(speed>0.15&&G.grounded)?Math.sin(bobPhase)*0.012:Math.sin(performance.now()*0.0016)*0.004;
+    fpHand.position.set(0.30-swingK*0.16,-0.32+sway+swingK*0.10,-0.55-swingK*0.22);
+    fpHand.rotation.set(-0.12-swingK*0.85,-0.10-swingK*0.25,0.06+sway*2);
+  }
 }
 
 /* ===== 直式模式：不強制橫向；全螢幕時嘗試鎖定 portrait（不支援不卡死，電腦正常） ===== */
