@@ -58,6 +58,8 @@
     max-width:min(86vw,520px); pointer-events:none;
   }
   #prompt.show { opacity:1; }
+  /* 遊戲中不顯示說明文字，畫面中央保持乾淨（使用者要求移除） */
+  #prompt, #fpPoseHint, #objective { display:none !important; }
 
   /* ---------- touch controls ---------- */
   #joy {
@@ -649,7 +651,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-5</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-6</p>
       </section>
 
       <div>
@@ -8152,6 +8154,8 @@ function tweenVal(from,to,dur,set,done){
 /* ================= UI ================= */
 var toastTimer=null;
 function showToast(text, dur){
+  /* 遊戲說明類長提示不再顯示，避免擋住畫面中央；只保留短事件回饋 */
+  if(/點上方|搖桿|滑動|滑螢幕|長按道具|靠眼睛|空中再按|白色小人走到|你是找的人|你是躲的人|時間到，開始找人|找的人來了|避開紅色視線|站好了|已重新躲好|畫好了|人物已變成腳下|姿勢換成|走近一點，才能用手|躲的人還在躲藏|移動後停下|站穩就躲好/.test(text)) return;
   var el=$("toast");
   el.textContent=text;
   el.classList.add("show");
@@ -9499,7 +9503,7 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="121605";
+var MP_VERSION="121606";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
@@ -10072,7 +10076,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-5）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-6）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -11313,8 +11317,7 @@ function updateFpHud(){
     });
   }
   $("fpTime").textContent=(G.phase==="menu"||G.phase==="end")?"--":fmtTime(Math.max(0,G.timeLeft));
-  $("fpPoseHint").textContent=!activePlay()?"":isSeekerRole()?"鬼固定站立尋找・靠近躲的人按愛的小手":paintMode?"畫保護色中・直接畫在人物身上":
-    (G.pose!==0?poseName(G.pose)+"中・移動會正常跑步、停下回姿勢":"站立・選姿勢躲藏");
+  $("fpPoseHint").textContent="";
   $("fpPhase").textContent=G.phase==="hidePhase"?"躲藏時間":
     (G.phase==="seekPhase"||G.phase==="play")?"搜尋時間":"";
 }
