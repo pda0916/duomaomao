@@ -502,6 +502,48 @@ body.studioOn #hud,body.studioOn #palette,body.studioOn #ghostRadar,body.studioO
     #mpSection .mpBtn{flex:1}
     .homeFoot{padding:4px 14px 18px}
   }
+  /* ===== 手機版首頁溢出修正（2026-12-15）：grid/flex 子項 min-content 撐寬卡片 ===== */
+  html{-webkit-text-size-adjust:100%}
+  #menuWrap{width:100%;max-width:100vw;overflow:hidden}
+  #menuWrap .card{width:min(1020px,100%);max-width:100%;overflow-x:hidden}
+  .homeHero,.homeGrid,.homeFoot,.homePanel,#mapSection{min-width:0;max-width:100%}
+  .homeGrid{grid-template-columns:minmax(0,1fr)}
+  .homeGrid>*{min-width:0;max-width:100%}
+  @media(min-width:860px){.homeGrid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}}
+  #menuWrap .card p,#menuWrap .card h1,#menuWrap .card h2,#menuWrap .card span,
+  #menuWrap .card summary,#menuWrap .card .howto{overflow-wrap:break-word;word-break:break-word}
+  .homeSteps span{min-width:0}
+  .mpRow>*{min-width:0}
+  #mpSection .mpBtn,.mapBtn,.modeBtn{white-space:normal;overflow-wrap:break-word;word-break:break-word;line-height:1.35}
+  #mpSeekerSel{min-width:0}
+  .mpPlayer{min-width:0;flex-wrap:wrap}
+  #mapChips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,158px),1fr))}
+  .mapChip{min-width:0;max-width:100%}
+  .mapChip .mapPick{min-width:0;flex:1 1 auto;text-align:left}
+  .mapChip .mapPick>span{min-width:0;overflow-wrap:break-word;word-break:break-word}
+  .mapChip img{flex:0 0 auto;max-width:38%}
+  .mapChip .mapMini{flex:0 0 auto}
+  .mapChip:has(.mapMini){grid-column:1/-1}
+  .mapBtnRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .mapBtnRow .mapBtn{min-width:0;padding:11px 8px}
+  .soloPanel .modeBtn{max-width:100%}
+  .soloPanel .modeBtn b,.soloPanel .modeBtn span{overflow-wrap:break-word;word-break:break-word}
+  @media(max-width:640px){
+    #menuWrap .card{width:100%}
+    .homeHero h1{font-size:clamp(32px,10vw,44px)}
+    .mapChip img{width:48px;height:34px}
+    .mapChip .mapPick{font-size:14px;gap:6px}
+    .mapBtnRow .mapBtn{font-size:14px;min-height:52px}
+    #mpSection .mpBtn{padding:12px 10px;font-size:16px}
+    .homePanel h2{font-size:20px}
+    #mpSection h2{font-size:22px}
+  }
+  @media(max-width:380px){
+    #mapChips{grid-template-columns:minmax(0,1fr)}
+    .mapBtnRow{grid-template-columns:minmax(0,1fr)}
+    .homeSteps{flex-direction:column}
+    .homeSteps span{flex:none}
+  }
 </style>
 <div class="cardWrap" id="menuWrap">
   <div class="card">
