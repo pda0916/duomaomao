@@ -111,7 +111,7 @@
   #brushColorDot{width:16px;height:16px;border-radius:50%;background:#dcbc52;border:2px solid #fff8;box-shadow:0 0 0 1px #0006;flex:none}
   #togglePalette.brushOn{border-color:#fff;box-shadow:0 0 0 2px #ffdc9366}
   #togglePalette[hidden]{display:none !important} /* hidden 要真的隱藏：首頁/選單/結算不出現水彩筆 */
-  #paintDoneBtn{display:flex;align-items:center;gap:6px;position:fixed;left:calc(8px + env(safe-area-inset-left,0px));top:calc(106px + env(safe-area-inset-top,0px));z-index:13;background:#3fae8c;color:#fff;border:2px solid #a8e6c8;border-radius:999px;padding:8px 16px;font:900 15px system-ui;min-height:44px;touch-action:manipulation;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+  #paintActionRow{display:flex;align-items:center;gap:8px;position:fixed;left:calc(8px + env(safe-area-inset-left,0px));top:calc(106px + env(safe-area-inset-top,0px));z-index:13;max-width:calc(100vw - 16px)}  #paintActionRow[hidden]{display:none}  #autoCamoBtn{flex:none;display:flex;align-items:center;background:rgba(28,20,13,.72);color:#ffe9c4;border:1.5px solid rgba(255,214,150,.65);border-radius:999px;padding:6px 11px;font:800 12px system-ui;min-height:38px;touch-action:manipulation;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap;backdrop-filter:blur(6px)}  #paintDoneBtn{display:flex;align-items:center;gap:6px;background:#3fae8c;color:#fff;border:2px solid #a8e6c8;border-radius:999px;padding:8px 16px;font:900 15px system-ui;min-height:44px;touch-action:manipulation;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4);white-space:nowrap}
   #paintDoneBtn[hidden]{display:none}
   body.paint-mode #joy{opacity:.35}
   body.paint-mode #moves,body.paint-mode #btnJump{opacity:.35}
@@ -675,11 +675,10 @@ document.addEventListener("touchmove", function(e){
 
 <!-- 小調色盤：站好躲起來後自動出現在旁邊，一隻水彩筆畫自己就好，沒有其他按鈕 -->
 <button id="togglePalette" type="button" hidden aria-label="水彩筆，點開換顏色"><span id="brushColorDot"></span><span id="brushLabel">🖌️ 水彩筆</span></button>
-<button id="paintDoneBtn" type="button" hidden>✓ 完成畫畫</button>
+<div id="paintActionRow" hidden><button id="autoCamoBtn" type="button">✨ 自動變背景色</button><button id="paintDoneBtn" type="button">✓ 完成畫畫</button></div>
 <aside id="palette" class="hidden" aria-label="小調色盤">
   <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
   <div id="palCurrentRow"><span id="palCurrent"></span><span>目前的顏色</span></div>
-  <div id="paintTargetRow"><button id="autoCamoBtn" class="palTarget" type="button">✨ 自動變背景色</button></div>
   <p id="palHint">點水彩筆人物自動變成背景顏色，也可以選顏色直接在小人身上塗抹微調</p>
   <div class="palLabel">周圍的顏色</div>
   <div id="camoColors"></div>
@@ -8852,7 +8851,7 @@ function syncBrushButton(){
 }
 function syncPaintMode(){
   document.body.classList.toggle("paint-mode",paintMode);
-  var done=$("paintDoneBtn"); if(done) done.hidden=!paintMode;
+  var row=$("paintActionRow"); if(row) row.hidden=!paintMode;
   syncBrushButton();
 }
 function enterPaintMode(){
