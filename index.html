@@ -5527,7 +5527,7 @@ camera.position.set(3.4, 2.6, 4.6);
 
 function fitCamera(){
   camera.aspect = window.innerWidth/window.innerHeight;
-  camera.fov = camera.aspect<1 ? 70 : 58;
+  camera.fov = camera.aspect<1 ? 76 : 72; /* 像拿手機看房間的自然視野 */
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
@@ -10042,6 +10042,7 @@ function updateHunterIndicator(){
 function updateCamera(dt){
   var desired=new THREE.Vector3(), look=new THREE.Vector3();
   if(G.phase==="menu"){
+    if(fpHand)fpHand.visible=false;
     menuTime+=dt;
     var a=menuTime*0.11+0.6;
     desired.set(Math.sin(a)*4.7,2.75,Math.cos(a)*4.7);
@@ -10052,6 +10053,7 @@ function updateCamera(dt){
     return;
   }
   if(G.multi && G.mpRole==="seeker" && G.phase==="hidePhase"){
+    if(fpHand)fpHand.visible=false;
     desired.set(3.4,3.1,3.6);
     look.set(0,0.4,0);
     camera.position.lerp(desired,1-Math.exp(-dt*3));
@@ -10061,6 +10063,7 @@ function updateCamera(dt){
   }
   if(activePlay()){
     if(G.painting && G.mode==="hide" && G.hiddenSpot){
+      if(fpHand)fpHand.visible=false;
       /* 上色時短暫顯示自己的小人（自拍角度），直接在小人身上塗；收起調色盤回到第一人稱 */
       var back=new THREE.Vector3(Math.sin(camYaw),0,Math.cos(camYaw));
       camera.position.copy(playerPos).addScaledVector(back,1.15);
@@ -10072,9 +10075,9 @@ function updateCamera(dt){
       camera.lookAt(camLookTarget);
       return;
     }
-    eyeView();return;
+    eyeView(dt);return;
   }
-  eyeView();
+  eyeView(dt);
 }
 function animate(){
   requestAnimationFrame(animate);
@@ -10307,11 +10310,63 @@ function updateSight(dt){
 function canSpot(){
   return G.hiddenSpot && seekerDistance()<detectionRadius() && inSight(seeker.group.position,seeker.group.rotation.y);
 }
-function eyeView(){
-  var h=G.pose===6?.10:G.pose===1?.175:.266;
-  camera.position.copy(playerPos);camera.position.y+=h;
-  camera.rotation.order="YXZ";camera.rotation.set(-eyeTilt,camYaw,0,"YXZ");
+/* ===== 第一人稱：像拿著手機在房間裡走動找人 =====
+   找的人是真人高度站在房間裡，眼睛約 1.45m，低頭看桌下/箱子後、
+   抬頭看櫃子上；躲的人是小小人物，從躲藏位置的眼睛高度看外面。
+   轉動手機（陀螺儀）或滑動就是轉頭；搖桿往視角前方走。 */
+var eyeHSm=null, bobPhase=0, fpHand=null;
+function isSeekerRole(){ return G.mode==="seek" || (G.multi && G.mpRole==="seeker"); }
+function buildFpHand(){
+  /* 畫面下方自己的手拿愛的小手（找的人專用 viewmodel） */
+  var g=new THREE.Group();
+  var skin=mat(0xf2c8a8,0.65), pink=mat(0xff8fab,0.55), stickM=mat(0xffd166,0.6);
+  var wrist=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.045,0.22,12),skin);
+  wrist.position.set(0,-0.10,0.10); wrist.rotation.x=1.15; g.add(wrist);
+  var fist=ball(0.052,0xf2c8a8,0,0,0,0.65); fist.material=skin; g.add(fist);
+  var stick=new THREE.Mesh(new THREE.CylinderGeometry(0.011,0.011,0.30,10),stickM);
+  stick.position.set(0,0.15,-0.02); stick.rotation.x=0.22; g.add(stick);
+  var palm=ball(0.075,0xff8fab,0,0.33,-0.055,0.55); palm.material=pink;
+  palm.scale.set(1,1.25,0.38); g.add(palm);
+  [-0.045,-0.015,0.015,0.045].forEach(function(x,i){
+    var f=new THREE.Mesh(new THREE.CylinderGeometry(0.013,0.015,0.085-(i===0||i===3?0.02:0),8),pink);
+    f.position.set(x,0.43,-0.055); g.add(f);
+  });
+  var thumb=new THREE.Mesh(new THREE.CylinderGeometry(0.013,0.015,0.07,8),pink);
+  thumb.position.set(-0.075,0.34,-0.055); thumb.rotation.z=0.7; g.add(thumb);
+  g.position.set(0.27,-0.30,-0.52);
+  g.rotation.set(-0.25,-0.15,0.1);
+  g.traverse(function(m){ if(m.isMesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;} });
+  g.visible=false;
+  camera.add(g);
+  scene.add(camera);
+  return g;
+}
+function eyeView(dt){
+  dt=dt||0.016;
+  var seeker=isSeekerRole();
+  var h=seeker ? (G.pose===6?0.42:G.pose===1?0.92:1.45)
+               : (G.pose===6?0.10:G.pose===1?0.175:0.266);
+  if(eyeHSm===null) eyeHSm=h;
+  eyeHSm+=(h-eyeHSm)*(1-Math.exp(-dt*9)); /* 蹲下/趴下時眼睛平滑降低 */
+  var speedNow=Math.hypot(moveVel.x,moveVel.z);
+  var bob=0;
+  if(speedNow>0.15 && G.grounded){
+    bobPhase+=dt*(sprint?11:8.5)*Math.min(1.4,speedNow/2.45);
+    bob=Math.sin(bobPhase)*(seeker?0.028:0.007); /* 走動輕微晃動，不暈 */
+  }
+  camera.position.copy(playerPos);
+  camera.position.y+=eyeHSm+bob;
+  camera.rotation.order="YXZ";
+  camera.rotation.set(-eyeTilt,camYaw,Math.sin(bobPhase)*0.004*(speedNow>0.15?1:0),"YXZ");
   camLookTarget.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()));
+  if(!fpHand) fpHand=buildFpHand();
+  var showHand=seeker && activePlay() && !G.painting;
+  fpHand.visible=showHand;
+  if(showHand){
+    var sw=player.swingT>0 ? Math.sin(Math.PI*(1-Math.max(0,player.swingT)/0.45)) : 0;
+    fpHand.position.set(0.27-sw*0.10,-0.30+sw*0.16+Math.sin(bobPhase)*0.008,-0.52-sw*0.22);
+    fpHand.rotation.set(-0.25-sw*1.25,-0.15,0.1+sw*0.35); /* 揮打時往前揮出去 */
+  }
 }
 
 /* ===== 直式模式：不強制橫向；全螢幕時嘗試鎖定 portrait（不支援不卡死，電腦正常） ===== */
