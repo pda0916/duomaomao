@@ -61,17 +61,17 @@
   /* ---------- touch controls ---------- */
   #joy {
     position:absolute; left:22px; bottom:calc(30px + env(safe-area-inset-bottom,0px) + var(--bottom-padding,0px));
-    width:124px; height:124px; border-radius:50%; pointer-events:auto; touch-action:none;
+    width:148px; height:148px; border-radius:50%; pointer-events:auto; touch-action:none;
     background:rgba(255,247,234,.10); border:2px solid rgba(255,247,234,.35);
   }
   #joyKnob {
-    position:absolute; left:50%; top:50%; width:54px; height:54px; border-radius:50%;
+    position:absolute; left:50%; top:50%; width:64px; height:64px; border-radius:50%;
     transform:translate(-50%,-50%); background:rgba(255,179,64,.9);
     box-shadow:0 4px 14px rgba(0,0,0,.45); pointer-events:none;
   }
   #btnAction {
     position:absolute; right:24px; bottom:calc(34px + env(safe-area-inset-bottom,0px) + var(--bottom-padding,0px));
-    width:96px; height:96px; border-radius:50%; border:3px solid rgba(255,255,255,.55);
+    width:104px; height:104px; border-radius:50%; border:3px solid rgba(255,255,255,.55);
     background:radial-gradient(circle at 35% 30%, #ffc96b, #f08c1e); color:#3a2405;
     font-family:inherit; font-size:19px; font-weight:900; pointer-events:auto; cursor:pointer;
     box-shadow:0 8px 22px rgba(0,0,0,.5); touch-action:none; line-height:1.15; padding:6px;
@@ -79,7 +79,7 @@
   #btnAction:active { transform:scale(.94); }
   #btnJump {
     position:absolute; right:134px; bottom:calc(40px + env(safe-area-inset-bottom,0px) + var(--bottom-padding,0px));
-    width:74px; height:74px; border-radius:50%; border:3px solid rgba(255,255,255,.55);
+    width:84px; height:84px; border-radius:50%; border:3px solid rgba(255,255,255,.55);
     background:radial-gradient(circle at 35% 30%, #a8e6c8, #3fae8c); color:#07352a;
     font-family:inherit; font-size:22px; font-weight:900; pointer-events:auto; cursor:pointer;
     box-shadow:0 8px 22px rgba(0,0,0,.5); touch-action:none; display:none;
@@ -109,6 +109,11 @@
   #togglePalette{display:flex;align-items:center;gap:6px;position:fixed;left:calc(8px + env(safe-area-inset-left,0px));top:calc(50px + env(safe-area-inset-top,0px));z-index:13;background:rgba(55,40,30,.82);color:#ffdc93;border:1px solid #ffda87aa;border-radius:999px;padding:6px 11px;font:800 13px system-ui;min-height:36px;touch-action:manipulation;cursor:pointer;backdrop-filter:blur(6px)}
   #brushColorDot{width:16px;height:16px;border-radius:50%;background:#dcbc52;border:2px solid #fff8;box-shadow:0 0 0 1px #0006;flex:none}
   #togglePalette.brushOn{border-color:#fff;box-shadow:0 0 0 2px #ffdc9366}
+  #paintDoneBtn{display:flex;align-items:center;gap:6px;position:fixed;left:calc(8px + env(safe-area-inset-left,0px));top:calc(106px + env(safe-area-inset-top,0px));z-index:13;background:#3fae8c;color:#fff;border:2px solid #a8e6c8;border-radius:999px;padding:8px 16px;font:900 15px system-ui;min-height:44px;touch-action:manipulation;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+  #paintDoneBtn[hidden]{display:none}
+  body.paint-mode #joy{opacity:.35}
+  body.paint-mode #moves,body.paint-mode #btnJump{opacity:.35}
+  body.paint-mode #moves .tool{pointer-events:none}
   #foldPalette {background:#ffdc9326;color:#ffdc93;border:1px solid #ffdc9366;border-radius:999px;min-height:30px;padding:3px 9px;font:800 12px system-ui;white-space:nowrap;cursor:pointer}
   .palHead{justify-content:space-between;position:sticky;top:-9px;background:#261c13;align-items:center!important;z-index:1}
 
@@ -376,8 +381,8 @@ document.addEventListener("touchmove", function(e){
 #tools,#moves{display:flex;position:absolute;gap:5px;pointer-events:none;right:10px}
 #tools{top:calc(9px + env(safe-area-inset-top,0px))}
 #gyroBtn.on{background:#3fae8c;color:#fff;border-color:#a8e6c8}
-#moves{bottom:calc(var(--moveY,143px) + env(safe-area-inset-bottom,0px))}
-#moves .tool{font-size:calc(14px * var(--buttonScale,1));padding:5px calc(10px * var(--buttonScale,1));min-height:calc(41px * var(--buttonScale,1))}
+#moves{bottom:calc(var(--moveY,152px) + env(safe-area-inset-bottom,0px))}
+#moves .tool{font-size:calc(15px * var(--buttonScale,1));padding:7px calc(13px * var(--buttonScale,1));min-height:calc(50px * var(--buttonScale,1))}
 #hud #topbar{max-width:calc(100vw - 202px)}
 #hud #btnAction,#hud #btnJump{transform-origin:bottom right;scale:var(--buttonScale,1)}
 #hud #joy{transform-origin:bottom left;scale:var(--joyScale,1);left:12px}
@@ -778,6 +783,7 @@ document.addEventListener("touchmove", function(e){
 
 <!-- 小調色盤：站好躲起來後自動出現在旁邊，一隻水彩筆畫自己就好，沒有其他按鈕 -->
 <button id="togglePalette" type="button" hidden aria-label="水彩筆，點開換顏色"><span id="brushColorDot"></span><span id="brushLabel">🖌️ 水彩筆</span></button>
+<button id="paintDoneBtn" type="button" hidden>✓ 完成畫畫</button>
 <aside id="palette" class="hidden" aria-label="小調色盤">
   <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
   <div id="palCurrentRow"><span id="palCurrent"></span><span>目前的顏色</span></div>
@@ -7628,6 +7634,7 @@ function faceTowards(obj, targetAngle, dt, speed){
 
 /* ================= 輸入 ================= */
 var keys={}, joyVec={x:0,y:0};
+var paintMode=false;   /* 畫畫獨立模式：點水彩筆進入，畫畫時搖桿與陀螺儀暫停，點完成回走動 */
 window.addEventListener("keydown",function(e){
   if(!$("options").hidden){if(e.key==="Escape")resumePlay();return;}
   if(activePlay()&&!e.repeat){
@@ -7723,15 +7730,17 @@ renderer.domElement.addEventListener("pointermove",function(e){
   if(ids.length===2){
     var a=lookPointers[ids[0]], b=lookPointers[ids[1]];
     var d=Math.hypot(a.x-b.x,a.y-b.y);
-    if(pinchDist>0 && d>0) zoomBy(pinchDist/d);
+    if(!paintMode && pinchDist>0 && d>0) zoomBy(pinchDist/d);
     pinchDist=d;
     return;
   }
   if(e.pointerId!==lookId) return;
   var dx=e.clientX-lookLast.x, dy=e.clientY-lookLast.y;
   lookLast={x:e.clientX,y:e.clientY};
-  /* 躲起來之後一樣能自由滑動畫面看外面：左右轉一整圈、上下看，
-     不會被鎖住，也不會因為調色盤開著就滑不動 */
+  /* 簡化版操作：轉向只用陀螺儀。移動時滑動不轉視角（不跟陀螺儀打架），
+     站著躲好時滑動看外面；陀螺儀關閉/不支援時滑動全程可用。畫畫模式不轉視角。 */
+  if(paintMode) return;
+  if(gyroOn && inputVector().mag>0.04) return;
   camYaw-=dx*.006;eyeTilt=clamp(eyeTilt-dy*.005,-1.3,1.32);return;
 });
 function lookEnd(e){
@@ -7747,11 +7756,13 @@ function lookEnd(e){
   }
   if(e.pointerId===lookId) lookId=null;
   if(Object.keys(lookPointers).length<2) pinchDist=0;
+  if(gyroOn) gyroBase=null;   /* 滑動看過外面後以目前視角重新校正陀螺儀 */
 }
 renderer.domElement.addEventListener("pointerup",lookEnd);
 renderer.domElement.addEventListener("pointercancel",lookEnd);
 renderer.domElement.addEventListener("lostpointercapture",lookEnd);
 renderer.domElement.addEventListener("wheel",function(e){
+  if(paintMode) return;
   zoomBy(1+e.deltaY*0.0009);
 },{passive:true});
 
@@ -7780,6 +7791,7 @@ function gyroMove(e){
   if(!gyroOn || e.alpha===null || e.alpha===undefined) return;
   gyroGotEvent=true;
   if(gyroTimer){ clearTimeout(gyroTimer); gyroTimer=null; }
+  if(paintMode || lookId!==null) return;   /* 畫畫/滑動看外面時陀螺儀暫停，不搶視角 */
   var beta=(e.beta===null||e.beta===undefined)?0:e.beta;
   if(!gyroBase){
     /* 校正歸零：以開啟當下的手機姿勢與目前視角為基準 */
@@ -7826,6 +7838,7 @@ document.addEventListener("pointerdown",function(){
 gyroSetBtn();
 
 function inputVector(){
+  if(paintMode) return {x:0,y:0,mag:0};   /* 畫畫模式暫停走動，一次只做一件事 */
   var x=joyVec.x, y=joyVec.y;
   if(keys["w"]||keys["arrowup"]) y+=1;
   if(keys["s"]||keys["arrowdown"]) y-=1;
@@ -8084,6 +8097,7 @@ function unhide(){
   G.hiddenSpot=null;
   G.standTimer=0;
   G.painting=false;
+  paintMode=false; brushActive=false; syncPaintMode();
   G.paletteSpotId=null;
   hidePalette();
   player.group.visible=true;
@@ -8256,6 +8270,7 @@ $("btnAction").addEventListener("pointerdown",function(e){ e.preventDefault(); p
    在高處站好一樣能躲藏、換姿勢、上保護色；再跳一次就能跳下來 */
 function pressJump(){
   ensureAudio();
+  if(paintMode) return;   /* 畫畫模式一次只做一件事，畫好點完成再走動 */
   if(!activePlay()||paused) return;
   if(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker") return;
   if(G.checking || (!G.grounded && G.airJump)) return;
@@ -8294,8 +8309,26 @@ var paintColor="#dcbc52";
 var brushActive=false;   /* 調色盤收起後畫筆保持啟用，可直接繼續畫小人 */
 function syncBrushButton(){
   var dot=$("brushColorDot"); if(dot) dot.style.background=paintColor;
-  var lab=$("brushLabel"); if(lab) lab.textContent=brushActive?"🖌️ 可繼續畫・換色":"🖌️ 水彩筆";
-  var btn=$("togglePalette"); if(btn) btn.classList.toggle("brushOn",brushActive);
+  var lab=$("brushLabel"); if(lab) lab.textContent=paintMode?"🖌️ 可繼續畫・換色":"🖌️ 水彩筆";
+  var btn=$("togglePalette"); if(btn) btn.classList.toggle("brushOn",paintMode);
+}
+function syncPaintMode(){
+  document.body.classList.toggle("paint-mode",paintMode);
+  var done=$("paintDoneBtn"); if(done) done.hidden=!paintMode;
+  syncBrushButton();
+}
+function enterPaintMode(){
+  if(G.mode!=="hide" || !G.hiddenSpot) return;
+  paintMode=true; brushActive=true;   /* 進入畫畫模式：搖桿與陀螺儀暫停，專心畫小人 */
+  joyVec.x=0; joyVec.y=0;
+  syncPaintMode();
+}
+function exitPaintMode(){
+  paintMode=false; brushActive=false;
+  foldPalette();
+  gyroBase=null;   /* 回走動模式時陀螺儀以目前視角重新校正 */
+  syncPaintMode();
+  showToast("畫好了！搖桿走路、轉手機看方向",2200);
 }
 function selectPaintColor(c, el, byUser){
   paintColor=c;
@@ -8380,7 +8413,7 @@ var bodyPaintId=null, bodyPaintLast=null, bodyPaintMatchTimer=0;
 function tryStartBodyPaint(e){
   if(bodyPaintId!==null) return true;   /* 畫的時候其他手指不轉視角 */
   if(!G.painting || !G.hiddenSpot || G.mode!=="hide") return false;
-  if(!brushActive && G.paletteFolded) return false;   /* 未選色時滑小人是轉視角；選色收起後畫筆啟用才上色 */
+  if(!paintMode) return false;   /* 畫畫獨立模式才上色；走動模式滑小人是轉視角 */
   var c=playerScreenCenter();
   var nearFigure=Math.hypot(e.clientX-c.x,e.clientY-c.y)<92;   /* 開始塗抹的判定範圍加大 */
   if(!nearFigure && !raycastPlayer(e.clientX,e.clientY)) return false;
@@ -8498,10 +8531,12 @@ function foldPalette(){
 }
 $("togglePalette").addEventListener("click",function(){
   ensureAudio(); sfxPop();
+  enterPaintMode();   /* 點水彩筆進入畫畫獨立模式 */
   G.paletteFolded=false;
   openCamo();
 });
-$("foldPalette").addEventListener("click",function(){ sfxPop(); brushActive=true; foldPalette(); });
+$("foldPalette").addEventListener("click",function(){ sfxPop(); brushActive=true; foldPalette(); });   /* 縮小仍在畫畫模式，可繼續畫 */
+$("paintDoneBtn").addEventListener("click",function(){ ensureAudio(); sfxPop(); exitPaintMode(); });
 /* 被愛的小手打到：翹屁股動畫＋星星＋啪啪聲；自己被打時畫面震動 */
 function spankEffect(kid,pos,isSelf){
   kid.spankT=1.3;
@@ -8510,13 +8545,13 @@ function spankEffect(kid,pos,isSelf){
   if(isSelf) G.shakeT=0.6;
 }
 function cyclePose(){
-  if(!G.hiddenSpot) return;
+  if(paintMode || !G.hiddenSpot) return;
   ensureAudio(); sfxPop();
   sprint=false;G.pose=(G.pose+1)%POSES.length;
   showToast("姿勢換成「"+poseName(G.pose)+"」",1300);
 }
 function closeCamo(){
-  G.painting=false; brushActive=false; syncBrushButton();
+  G.painting=false; brushActive=false; paintMode=false; syncPaintMode();
   hidePalette();
   updateCamoMatch();
 }
@@ -9780,14 +9815,14 @@ function updatePlayer(dt){
       var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);
       var dx=fx*inp.y+rx*inp.x, dz=fz*inp.y+rz*inp.x;
       var d=Math.hypot(dx,dz); dx/=d; dz/=d;
-      var speed=(G.pose===6?.76:G.pose===1?1.38:sprint?3.95:2.45)*inp.mag;
+      var speed=(G.pose===6?.65:G.pose===1?1.15:sprint?3.3:2.0)*inp.mag;   /* 簡化版：走慢一點好控制 */
       moveVel.x=dx*speed; moveVel.z=dz*speed;
       playerFace=Math.atan2(dx,dz);
       playerPos.x+=moveVel.x*dt;
       playerPos.z+=moveVel.z*dt;
       collide(playerPos,0.2,playerPos.y);
       moving=speed>0.12;
-      walkPhase+=dt*(sprint?16:11)*Math.min(1,speed/2.45);
+      walkPhase+=dt*(sprint?16:11)*Math.min(1,speed/2.0);
       stepTimer-=dt;
       if(moving && stepTimer<=0){ stepTimer=0.34; sfxStep(); }
     }else{
@@ -9818,7 +9853,7 @@ function updatePlayer(dt){
     }
   }
   player.group.position.copy(playerPos);
-  faceTowards(player.group,playerFace,dt,12);
+  faceTowards(player.group,playerFace,dt,7);   /* 轉身平滑，不瞬間甩頭 */
   animateKid(player,moving,walkPhase,dt,playerBend,
     (G.grounded&&activePlay()&&(G.pose===1||G.pose===6||G.hiddenSpot))?G.pose:null);
   if(moving&&G.grounded&&(G.pose===1||G.pose===6)){
@@ -9989,7 +10024,7 @@ function updatePrompt(){
     }else if(G.hiddenSpot){
       btn.style.display="none";
       text=G.phase==="hidePhase"
-        ? (brushActive?"水彩筆已選色，直接在小人身上繼續畫；點水彩筆換色，滑旁邊看四周":"點上方水彩筆選色，選好收起也能直接畫小人")
+        ? (paintMode?"畫畫模式：直接在小人身上塗，點水彩筆換色，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆畫保護色；轉手機或滑動看四周")
         : "找的人進來了！避開紅色視線，移動後停下就能重新躲好";
     }else{
       btn.style.display="none";
@@ -10008,7 +10043,7 @@ function updatePrompt(){
     text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點上方水彩筆上色";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && G.hiddenSpot){
     btn.style.display="none";
-    text=brushActive?"水彩筆已選色，直接在小人身上繼續畫；點水彩筆換色，滑旁邊看四周":"點上方水彩筆選色，選好收起也能直接畫小人";
+    text=paintMode?"畫畫模式：直接在小人身上塗，點水彩筆換色，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆畫保護色；轉手機或滑動看四周";
   }else if(G.mode==="hide"){
     btn.style.display="none";
     if(G.phase==="seekPhase")text="避開紅色視線移動，停下約 1 秒重新躲好";
@@ -10161,18 +10196,18 @@ function activePlay(){return ["hidePhase","seekPhase","play"].includes(G.phase);
 function saveControls(){
   var joy=prefs.joy/100,key=prefs.key/100,style=document.documentElement.style;
   var narrow=innerHeight<=480;
-  var width=innerWidth-34,joyW=(joyEl.offsetWidth||parseFloat(getComputedStyle(joyEl).width)||124)*joy,keyW=((parseFloat(getComputedStyle($("btnJump")).width)||74)+96+10)*key;
+  var width=innerWidth-34,joyW=(joyEl.offsetWidth||parseFloat(getComputedStyle(joyEl).width)||148)*joy,keyW=((parseFloat(getComputedStyle($("btnJump")).width)||84)+104+10)*key;
   var factor=Math.min(1,width/(joyW+keyW+(narrow?165:0)));
   if(!narrow && innerHeight>640 && width<joyW+keyW){
     // Stack jump above the action button on small phones.
     style.setProperty("--jumpX","14px");
-    $("btnJump").style.bottom="calc("+(42+98*key)+"px + env(safe-area-inset-bottom,0px))";
-    style.setProperty("--moveY",(49+175*key)+"px");
-    factor=Math.min(1,width/(joyW+96*key));
+    $("btnJump").style.bottom="calc("+(44+106*key)+"px + env(safe-area-inset-bottom,0px))";
+    style.setProperty("--moveY",(50+190*key)+"px");
+    factor=Math.min(1,width/(joyW+104*key));
   }else{
     $("btnJump").style.bottom="";
-    style.setProperty("--jumpX",(18+98*key*factor)+"px");
-    style.setProperty("--moveY",(44+96*key*factor)+"px");
+    style.setProperty("--jumpX",(18+106*key*factor)+"px");
+    style.setProperty("--moveY",(46+104*key*factor)+"px");
   }
   style.setProperty("--joyScale",joy*factor);style.setProperty("--buttonScale",key*factor);
   $("prompt").style.bottom=narrow?"80px":"calc(var(--moveY) + 60px + env(safe-area-inset-bottom,0px))";
@@ -10231,6 +10266,7 @@ $("fullBtn").onclick=async function(){
 };
 function switchView(){ firstPerson=false; } /* 固定跟隨鏡頭，全程看得到小人物 */
 function setMove(n){
+  if(paintMode) return;
   if(n===-1){sprint=!sprint;G.pose=0;}
   else{sprint=false;G.pose=G.pose===n?0:n;}
 }
@@ -10351,7 +10387,7 @@ function followView(dt){
   dt=dt||0.016;
   if(fpHand) fpHand.visible=false;   /* 不再用第一人稱手，愛的小手拿在小人手上看得到 */
   player.group.visible=true;
-  var paletteOpen=G.painting && (!G.paletteFolded || brushActive) && !!G.hiddenSpot;   /* 收起後畫筆啟用：鏡頭留在小人前方近距離，方便繼續畫 */
+  var paletteOpen=G.painting && paintMode && !!G.hiddenSpot;   /* 畫畫模式鏡頭留在小人前方近距離，縮小調色盤也能繼續畫 */
   var targetDist=paletteOpen?Math.min(G.hideDistTarget,1.25):G.hideDistTarget;
   camDistSm+=(targetDist-camDistSm)*(1-Math.exp(-dt*7));
   if(eyeSm===null) eyeSm=eyeTilt;
