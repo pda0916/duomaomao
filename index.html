@@ -379,6 +379,9 @@
   #ghostMark {pointer-events:none;transform:translate(-50%,-100%);padding:2px 9px;border-radius:20px;background:#b32344;}
   #ghostMark:after {content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:#ffa4a7}
 </style>
+<style id="plan2dStyle">
+  #plan2d{position:fixed;inset:0;z-index:4;width:100dvw;height:100dvh;display:block;pointer-events:none;background:#f3eee1}
+</style>
 </head>
 <body>
 <script>
@@ -430,6 +433,7 @@ document.addEventListener("touchmove", function(e){
 </section></div>
 
 <div id="game"></div>
+<canvas id="plan2d" aria-label="2D 平面圖"></canvas>
 <button id="ghostRadar" hidden type="button" aria-label="轉向鬼的位置"><b id="ghostArrow">↑</b><span id="ghostRange"></span><small>點我看鬼</small></button>
 <div id="ghostMark" hidden>鬼</div>
 
@@ -634,7 +638,7 @@ document.addEventListener("touchmove", function(e){
     <header class="homeHero">
       <span class="homeBadge">多人躲貓貓 · 上保護色</span>
       <h1>3D 躲貓貓</h1>
-      <p id="menuDesc">白色小人走到想躲的位置站好，選顏色直接在身上塗，躲進辦公室的桌子、箱子和層架之間。找的人拿愛的小手，打到屁股就找到！</p>
+      <p id="menuDesc">白色小人走到想躲的位置站好，選顏色直接在身上塗，在辦公室平面圖的桌子、箱子和層架之間躲好。找的人拿愛的小手，打到屁股就找到！</p>
     </header>
 
     <div class="homeGrid">
@@ -7201,10 +7205,7 @@ function mpApplyPropMove(id,x,z){
 }
 var dragProp=null, dragPointerId=null, dragOffset={x:0,z:0}, dragSyncAcc=0;
 function floorPointAt(x,y){
-  var ndc=new THREE.Vector2((x/window.innerWidth)*2-1,-(y/window.innerHeight)*2+1);
-  paintRaycaster.setFromCamera(ndc,camera);
-  var pt=new THREE.Vector3();
-  return paintRaycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),pt)?pt:null;
+  return planUnproject(x,y); /* 平面圖螢幕座標轉地圖座標 */
 }
 function propCollides(prop,x,z){
   var rot=prop.group.rotation.y;
@@ -7220,11 +7221,14 @@ function propCollides(prop,x,z){
 function tryStartPropDrag(e){
   if(dragProp) return true;
   if(G.phase==="menu"||G.phase==="end"||G.phase==="caught") return false;
-  var ndc=new THREE.Vector2((e.clientX/window.innerWidth)*2-1,-(e.clientY/window.innerHeight)*2+1);
-  paintRaycaster.setFromCamera(ndc,camera);
-  var hits=paintRaycaster.intersectObjects(movableMeshes,false);
-  if(!hits.length) return false;
-  var prop=movableById(hits[0].object.userData.movableId);
+  /* 2D 平面圖：點在小道具圖示附近就拖開檢查 */
+  var prop=null, bestPd=64;
+  (movableProps||[]).forEach(function(pr){
+    if(!pr.group || !pr.group.visible) return;
+    var pp=planProject(pr.group.position.x,pr.group.position.z);
+    var pd=Math.hypot(e.clientX-pp.x,e.clientY-pp.y);
+    if(pd<bestPd){ bestPd=pd; prop=pr; }
+  });
   if(!prop) return false;
   var dist=Math.hypot(prop.group.position.x-playerPos.x,prop.group.position.z-playerPos.z);
   if(dist>1.75){ showToast("走近一點，才能用手把道具移開",1600); return false; }
@@ -7595,7 +7599,7 @@ function faceTowards(obj, targetAngle, dt, speed){
 
 /* ================= 輸入 ================= */
 var keys={}, joyVec={x:0,y:0};
-var paintMode=false;   /* 畫畫獨立模式：點水彩筆進入，畫畫時搖桿與陀螺儀暫停，點完成回走動 */
+var paintMode=false;   /* 畫畫獨立模式：點水彩筆進入，畫畫時搖桿暫停，點完成回走動 */
 window.addEventListener("keydown",function(e){
   if(!$("options").hidden){if(e.key==="Escape")resumePlay();return;}
   if(activePlay()&&!e.repeat){
@@ -7644,7 +7648,7 @@ joyEl.addEventListener("lostpointercapture",joyEnd);
 window.addEventListener("pointerup",joyEnd);
 joyEl.addEventListener("pointercancel",joyEnd);
 
-var lookId=null, lookLast={x:0,y:0};
+var lookId=null, lookLast={x:0,y:0}, lookStart=null;
 var lookPointers={}, pinchDist=0, propHold=null;
 function cancelPropHold(){
   if(propHold) clearTimeout(propHold.timer);
@@ -7679,6 +7683,7 @@ renderer.domElement.addEventListener("pointerdown",function(e){
     lookId=null;   /* 兩指是縮放，不是轉視角 */
   }else{
     lookId=e.pointerId; lookLast={x:e.clientX,y:e.clientY};
+    lookStart={x:e.clientX,y:e.clientY,t:performance.now()};
   }
 });
 renderer.domElement.addEventListener("pointermove",function(e){
@@ -7691,25 +7696,28 @@ renderer.domElement.addEventListener("pointermove",function(e){
   if(ids.length===2){
     var a=lookPointers[ids[0]], b=lookPointers[ids[1]];
     var d=Math.hypot(a.x-b.x,a.y-b.y);
-    if(!paintMode && pinchDist>0 && d>0) zoomBy(pinchDist/d);
+    if(!paintMode && pinchDist>0 && d>0) planZoomBy(d/pinchDist); /* 雙指張開放大平面圖 */
     pinchDist=d;
     return;
   }
   if(e.pointerId!==lookId) return;
   var dx=e.clientX-lookLast.x, dy=e.clientY-lookLast.y;
   lookLast={x:e.clientX,y:e.clientY};
-  /* 手指上下滑隨時調整視角上下（移動中、站著、畫畫模式滑小人旁邊都可以）：
-     上滑鏡頭升高往下看、下滑鏡頭降低往上看；放手後陀螺儀以目前視角重新校正（lookEnd），不拉回去。
-     左右滑維持簡化版規則：轉向只用陀螺儀，移動時/畫畫時左右滑不轉向，
-     站著躲好或陀螺儀關閉時左右滑看外面。畫小人本身在 bodyPaintMove 已處理，不會誤觸。 */
-  eyeTilt=clamp(eyeTilt-dy*.007,-1.3,1.32);
-  if(paintMode) return;
-  if(gyroOn && inputVector().mag>0.04) return;
-  camYaw-=dx*.006;return;
+  /* 2D 平面圖手部控制：手指滑螢幕平移地圖（移動中、站著都可以）；
+     畫畫模式滑小人本身在 bodyPaintMove 已處理上色，滑旁邊平移地圖，不會誤觸。 */
+  planPan(dx,dy);return;
 });
 function lookEnd(e){
   bodyPaintEnd(e);
+  var wasDragProp=!!dragProp;
   propDragEnd(e);
+  /* 點哪走哪：短點平面圖（沒滑動）就設定走過去的目標 */
+  if(lookStart && !wasDragProp && !paintMode && activePlay() &&
+     performance.now()-lookStart.t<350 &&
+     Math.hypot(e.clientX-lookStart.x,e.clientY-lookStart.y)<12){
+    planTapTarget(e.clientX,e.clientY);
+  }
+  lookStart=null;
   if(!lookPointers[e.pointerId]) return;
   cancelPropHold();
   delete lookPointers[e.pointerId];
@@ -7720,81 +7728,30 @@ function lookEnd(e){
   }
   if(e.pointerId===lookId) lookId=null;
   if(Object.keys(lookPointers).length<2) pinchDist=0;
-  if(gyroOn) gyroBase=null;   /* 滑動看過外面後以目前視角重新校正陀螺儀 */
 }
 renderer.domElement.addEventListener("pointerup",lookEnd);
 renderer.domElement.addEventListener("pointercancel",lookEnd);
 renderer.domElement.addEventListener("lostpointercapture",lookEnd);
 renderer.domElement.addEventListener("wheel",function(e){
   if(paintMode) return;
-  zoomBy(1+e.deltaY*0.0009);
+  planZoomBy(1-e.deltaY*0.001);
 },{passive:true});
 
 
-/* ================= 手機陀螺儀控制方向 =================
-   預設開啟自動運作，不顯示開關；第一次觸碰時請求 DeviceOrientation 權限（iOS 需點按授權）。
-   開啟時以目前手機姿勢校正歸零：左右轉動手機轉向、上下傾斜看上下，
-   搖桿照常移動（移動方向以目前視角為準，兩者並用）。
-   不支援/未授權只顯示提示，搖桿與滑動視角照常可用，不卡死。 */
-var gyroOn=false, gyroWanted=true, gyroBase=null, gyroTimer=null, gyroGotEvent=false;
-function gyroWrapDeg(d){ return ((d+540)%360)-180; }
-function gyroSetBtn(){}   /* 不顯示陀螺儀開關，預設開啟自動運作 */
-function gyroStop(msg){
-  gyroOn=false; gyroWanted=false; gyroBase=null;
-  window.removeEventListener("deviceorientation",gyroMove);
-  if(gyroTimer){ clearTimeout(gyroTimer); gyroTimer=null; }
-  gyroSetBtn();
-  if(msg) showToast(msg,2800);
-}
-function gyroMove(e){
-  if(!gyroOn || e.alpha===null || e.alpha===undefined) return;
-  gyroGotEvent=true;
-  if(gyroTimer){ clearTimeout(gyroTimer); gyroTimer=null; }
-  if(paintMode || lookId!==null) return;   /* 畫畫/滑動看外面時陀螺儀暫停，不搶視角 */
-  var beta=(e.beta===null||e.beta===undefined)?0:e.beta;
-  if(!gyroBase){
-    /* 校正歸零：以開啟當下的手機姿勢與目前視角為基準 */
-    gyroBase={alpha:e.alpha,beta:beta,yaw:camYaw,pitch:camPitch,eye:eyeTilt};
-    showToast("陀螺儀已校正：轉動手機轉向、上下傾斜看上下，搖桿照常移動",3000);
-    return;
-  }
-  var dAlpha=gyroWrapDeg(e.alpha-gyroBase.alpha)*Math.PI/180;
-  var dBeta=(beta-gyroBase.beta)*Math.PI/180;
-  /* 靈敏度適中：轉向 0.9 倍、上下 0.65 倍；平滑追趕不抖 */
-  var targetYaw=gyroBase.yaw-dAlpha*0.9;
-  var yawDiff=Math.atan2(Math.sin(targetYaw-camYaw),Math.cos(targetYaw-camYaw));
-  camYaw+=yawDiff*0.28;
-  var targetEye=clamp(gyroBase.eye-dBeta*0.65,-1.3,1.32);
-  eyeTilt+=(targetEye-eyeTilt)*0.28;
-}
-function gyroStart(){
-  if(typeof DeviceOrientationEvent==="undefined"){
-    gyroWanted=false; gyroSetBtn(); showToast("這台裝置或瀏覽器不支援陀螺儀，搖桿照常可用",3000); return;
-  }
-  function begin(){
-    gyroOn=true; gyroBase=null; gyroGotEvent=false; gyroSetBtn();
-    window.addEventListener("deviceorientation",gyroMove);
-    showToast("陀螺儀開啟中，請保持目前姿勢校正…",2200);
-    gyroTimer=setTimeout(function(){
-      if(gyroOn && !gyroGotEvent) gyroStop("沒有收到陀螺儀訊號，可能不支援或未授權，搖桿照常可用");
-    },2500);
-  }
-  if(typeof DeviceOrientationEvent.requestPermission==="function"){
-    DeviceOrientationEvent.requestPermission().then(function(state){
-      if(state==="granted") begin();
-      else { gyroWanted=false; gyroSetBtn(); showToast("陀螺儀未授權，搖桿照常可用",3200); }
-    }).catch(function(){ gyroWanted=false; gyroSetBtn(); showToast("陀螺儀授權失敗，搖桿照常可用",3000); });
-  }else begin();
-}
-/* 預設開啟：第一次觸碰（開始遊戲等）時自動啟用並校正；桌機不自動跳提示 */
-document.addEventListener("pointerdown",function(){
-  if(gyroWanted && !gyroOn && window.matchMedia && matchMedia("(pointer:coarse)").matches) gyroStart();
-},{passive:true});
-gyroSetBtn();
+/* 純手部控制：左手搖桿移動，手指滑螢幕左右轉向、上下調整視角。 */
 
 function inputVector(){
   if(paintMode) return {x:0,y:0,mag:0};   /* 畫畫模式暫停走動，一次只做一件事 */
   var x=joyVec.x, y=joyVec.y;
+  /* 點哪走哪：沒推搖桿時朝平面圖上點的目標走，搖桿一推就取消目標 */
+  if(Math.hypot(x,y)>0.08) planTarget=null;
+  else if(planTarget && !keys["w"] && !keys["a"] && !keys["s"] && !keys["d"]){
+    var tdx=planTarget.x-playerPos.x, tdz=planTarget.z-playerPos.z;
+    var td=Math.hypot(tdx,tdz);
+    if(td<0.16) planTarget=null;
+    else if(planRotated()){ return {x:tdz/td,y:tdx/td,mag:Math.min(1,0.35+td*0.5)}; }
+    else { x=tdx/td; y=-tdz/td; return {x:x,y:y,mag:Math.min(1,0.35+td*0.5)}; }
+  }
   if(keys["w"]||keys["arrowup"]) y+=1;
   if(keys["s"]||keys["arrowdown"]) y-=1;
   if(keys["a"]||keys["arrowleft"]) x-=1;
@@ -8278,16 +8235,15 @@ function syncPaintMode(){
 }
 function enterPaintMode(){
   if(G.mode!=="hide" || !G.hiddenSpot) return;
-  paintMode=true; brushActive=true;   /* 進入畫畫模式：搖桿與陀螺儀暫停，專心畫小人 */
+  paintMode=true; brushActive=true;   /* 進入畫畫模式：搖桿暫停，專心畫小人 */
   joyVec.x=0; joyVec.y=0;
   syncPaintMode();
 }
 function exitPaintMode(){
   paintMode=false; brushActive=false;
   foldPalette();
-  gyroBase=null;   /* 回走動模式時陀螺儀以目前視角重新校正 */
   syncPaintMode();
-  showToast("畫好了！搖桿走路、轉手機看方向",2200);
+  showToast("畫好了！搖桿或點地圖走路",2200);
 }
 function selectPaintColor(c, el, byUser){
   paintColor=c;
@@ -8340,26 +8296,19 @@ function projectToScreen(v3){
   return { x:(v.x*0.5+0.5)*window.innerWidth, y:(-v.y*0.5+0.5)*window.innerHeight };
 }
 function playerScreenCenter(){
-  return projectToScreen(new THREE.Vector3(playerPos.x,playerPos.y+0.14,playerPos.z));
+  return planProject(playerPos.x,playerPos.z); /* 平面圖上小人的位置 */
 }
 function paintAtScreen(x,y){
-  var hit=raycastPlayer(x,y);
-  if(hit && hit.uv && hit.object.userData.paintPart){
-    stampPartUV(hit.object.userData.paintPart,hit.uv);
-    return true;
-  }
-  /* 手指比小人還大、沒正中部位時，畫到最靠近的部位，不會畫不上去 */
+  /* 2D 平面圖上直接畫小人：依手指位置對應頭/身體/手/腳部位 */
+  var c=playerScreenCenter(), u=planFigureScale();
   var anchors=[
-    ["head",player.head.localToWorld(new THREE.Vector3(0,0,0))],
-    ["torso",player.body.localToWorld(new THREE.Vector3(0,0.72,0))],
-    ["armL",player.armL.localToWorld(new THREE.Vector3(0,-0.22,0))],
-    ["armR",player.armR.localToWorld(new THREE.Vector3(0,-0.22,0))],
-    ["legL",player.legL.localToWorld(new THREE.Vector3(0,-0.23,0))],
-    ["legR",player.legR.localToWorld(new THREE.Vector3(0,-0.23,0))]
+    ["head",{x:c.x,y:c.y-26*u}],["torso",{x:c.x,y:c.y+2*u}],
+    ["armL",{x:c.x-24*u,y:c.y+2*u}],["armR",{x:c.x+24*u,y:c.y+2*u}],
+    ["legL",{x:c.x-11*u,y:c.y+28*u}],["legR",{x:c.x+11*u,y:c.y+28*u}]
   ];
-  var best=null,bestD=95,bestP=null;   /* 部位判定放寬，手指沒正中也畫得上去 */
+  var best=null,bestD=110,bestP=null;   /* 部位判定放寬，手指沒正中也畫得上去 */
   anchors.forEach(function(a){
-    var p=projectToScreen(a[1]);
+    var p=a[1];
     var d=Math.hypot(x-p.x,y-p.y);
     if(d<bestD){ bestD=d; best=a[0]; bestP=p; }
   });
@@ -8375,7 +8324,7 @@ function tryStartBodyPaint(e){
   if(!paintMode) return false;   /* 畫畫獨立模式才上色；走動模式滑小人是轉視角 */
   var c=playerScreenCenter();
   var nearFigure=Math.hypot(e.clientX-c.x,e.clientY-c.y)<92;   /* 開始塗抹的判定範圍加大 */
-  if(!nearFigure && !raycastPlayer(e.clientX,e.clientY)) return false;
+  if(!nearFigure) return false;
   bodyPaintId=e.pointerId;
   bodyPaintLast={x:e.clientX,y:e.clientY};
   ensureAudio();
@@ -9341,7 +9290,7 @@ function mpUpdateRemotes(dt){
   mp.stateAcc+=dt;
   if(mp.stateAcc>=0.1){
     mp.stateAcc=0;
-    mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:G.mpRole==="seeker"?camYaw+Math.PI:playerFace,
+    mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace,
       hidden:!!G.hiddenSpot&&!G.mpFound, found:G.mpFound, pose:G.pose });
   }
 }
@@ -9551,7 +9500,7 @@ function mpStartGame(msg){
   $("btnAction").textContent="愛的小手";
   renderMpPlayers();
   sfxGiggle();
-  mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:G.mpRole==="seeker"?camYaw+Math.PI:playerFace, hidden:false, found:false, pose:G.pose });
+  mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace, hidden:false, found:false, pose:G.pose });
   if(G.mpRole==="hider") mpSendPaint();
 }
 function mpSetPhase(phase,timeLeft){
@@ -9809,8 +9758,7 @@ $("autoJoinHome").addEventListener("click",function(){
 });
 /* 朋友點加入連結進來（?room=房間碼 或 #room=房間碼）：
    自動產生/沿用暱稱、自動加入房間、房主開始後自動進遊戲，
-   全程不用點任何畫面。iOS 陀螺儀授權在進遊戲後第一次觸碰搖桿時
-   由既有 pointerdown 流程自動請求，不用額外畫面擋住進入。 */
+   全程不用點任何畫面。 */
 (function(){
   try{
     var savedName="";
@@ -9865,8 +9813,10 @@ function updatePlayer(dt){
       /* 原本的控制方式：搖桿/WASD 推哪個方向，小人就往哪個方向走
          （以目前鏡頭方向為準）；滑動轉視角，鏡頭跟隨小人，
          不強制把視角轉回前方。 */
-      var fx=-Math.sin(camYaw), fz=-Math.cos(camYaw);
-      var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);
+      camYaw=0; /* 2D 平面圖：搖桿推哪個方向，小人就往平面圖那個方向走 */
+      var fx=0, fz=-1;
+      var rx=1, rz=0;
+      if(planRotated()){ fx=1; fz=0; rx=0; rz=1; }
       var dx=fx*inp.y+rx*inp.x, dz=fz*inp.y+rz*inp.x;
       var d=Math.hypot(dx,dz); dx/=d; dz/=d;
       var speed=(G.pose===6?.65:G.pose===1?1.15:2.0)*inp.mag;   /* 簡化版：走慢一點好控制 */
@@ -10078,7 +10028,7 @@ function updatePrompt(){
     }else if(G.hiddenSpot){
       btn.style.display="none";
       text=G.phase==="hidePhase"
-        ? (paintMode?"畫畫模式：直接在小人身上塗，點水彩筆換色，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆畫保護色；轉手機或滑動看四周")
+        ? (paintMode?"畫畫模式：直接在小人身上塗，點水彩筆換色，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆畫保護色；點地圖走過去、滑動看地圖")
         : "找的人進來了！避開紅色視線，移動後停下就能重新躲好";
     }else{
       btn.style.display="none";
@@ -10097,7 +10047,7 @@ function updatePrompt(){
     text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點上方水彩筆上色";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && G.hiddenSpot){
     btn.style.display="none";
-    text=paintMode?"畫畫模式：直接在小人身上塗，點水彩筆換色，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆畫保護色；轉手機或滑動看四周";
+    text=paintMode?"畫畫模式：直接在小人身上塗，點水彩筆換色，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆畫保護色；點地圖走過去、滑動看地圖";
   }else if(G.mode==="hide"){
     btn.style.display="none";
     if(G.phase==="seekPhase")text="避開紅色視線移動，停下約 1 秒重新躲好";
@@ -10176,6 +10126,256 @@ function updateCamera(dt){
      多人找人等待躲藏階段也一樣跟著自己，不會看不到人。 */
   followView(dt);
 }
+
+/* ================= 2D 大地圖平面圖（像賣房子的房間平面圖） =================
+   俯視整層平面：牆壁、門、家具俯視圖示與名稱標籤，小人物在平面圖上
+   移動躲藏/找人，全程看得到自己。手部控制：搖桿或點哪走哪移動、
+   手指滑動平移地圖、雙指縮放。遊戲邏輯（躲藏、上色、姿勢、愛的小手、
+   多人同步、計時）沿用原本座標，只換畫面呈現。 */
+var planCanvas=$("plan2d"), planCtx=planCanvas.getContext("2d");
+var planZoom=1, planPanX=0, planPanY=0, planTarget=null;
+function planRotated(){
+  /* 直式手機：平面圖長邊直放，整層圖大而清楚 */
+  return window.innerHeight>window.innerWidth && ROOM.x>ROOM.z;
+}
+function planFit(){
+  var w=window.innerWidth, h=window.innerHeight;
+  var top=104, bottom=(G.phase==="menu"?70:196);
+  var pw=planRotated()?ROOM.z*2:ROOM.x*2;
+  var ph=planRotated()?ROOM.x*2:ROOM.z*2;
+  var scale=Math.min((w-20)/pw,(h-top-bottom)/ph)*planZoom;
+  return { w:w,h:h,scale:scale,rot:planRotated(),
+    cx:w/2+planPanX, cy:top+(h-top-bottom)/2+planPanY };
+}
+function planProject(x,z){
+  var f=planFit();
+  if(f.rot) return { x:f.cx+z*f.scale, y:f.cy-x*f.scale, scale:f.scale };
+  return { x:f.cx+x*f.scale, y:f.cy+z*f.scale, scale:f.scale };
+}
+function planUnproject(px,py){
+  var f=planFit();
+  if(f.rot) return { x:-(py-f.cy)/f.scale, z:(px-f.cx)/f.scale };
+  return { x:(px-f.cx)/f.scale, z:(py-f.cy)/f.scale };
+}
+function planFace(face){
+  /* 世界朝向轉成平面圖上的方向角 */
+  if(!planRotated()) return face;
+  return Math.atan2(Math.cos(face),-Math.sin(face));
+}
+function planFigureScale(){ return clamp(planFit().scale/46,0.75,1.7); }
+function planPan(dx,dy){
+  planPanX=clamp(planPanX+dx,-window.innerWidth*0.6,window.innerWidth*0.6);
+  planPanY=clamp(planPanY+dy,-window.innerHeight*0.6,window.innerHeight*0.6);
+}
+function planZoomBy(factor){
+  planZoom=clamp(planZoom*factor,0.8,3.2);
+}
+function planTapTarget(px,py){
+  var pt=planUnproject(px,py);
+  if(Math.abs(pt.x)>ROOM.x+0.4 || Math.abs(pt.z)>ROOM.z+0.4) return;
+  planTarget={ x:clamp(pt.x,0.25-ROOM.x,ROOM.x-0.25),
+               z:clamp(pt.z,0.25-ROOM.z,ROOM.z-0.25) };
+}
+function planRoundRect(c,x,y,w,h,r){
+  r=Math.min(r,w/2,h/2);
+  c.beginPath();
+  c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r);
+  c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath();
+}
+function planFigure(c,px,py,face,color,opts){
+  opts=opts||{};
+  var u=planFigureScale()*(opts.big?1.25:1);
+  if(opts.pose===6) u*=0.82; else if(opts.pose===1) u*=0.92;
+  c.save(); c.translate(px,py);
+  /* 影子 */
+  c.fillStyle="rgba(60,45,25,.25)";
+  c.beginPath(); c.ellipse(0,34*u,20*u,6*u,0,0,7); c.fill();
+  /* 方向指示 */
+  if(face!==null && face!==undefined){
+    c.strokeStyle=opts.ring||"#e08a2e"; c.lineWidth=3*u; c.lineCap="round";
+    c.beginPath(); c.moveTo(Math.sin(face)*24*u,Math.cos(face)*24*u);
+    c.lineTo(Math.sin(face)*36*u,Math.cos(face)*36*u); c.stroke();
+  }
+  /* 腳 */
+  c.fillStyle=color; c.strokeStyle="#4a3a28"; c.lineWidth=2*u;
+  [-11,11].forEach(function(off){
+    planRoundRect(c,(off-7)*u,16*u,14*u,20*u,6*u); c.fill(); c.stroke();
+  });
+  /* 身體（保護色） */
+  planRoundRect(c,-19*u,-14*u,38*u,36*u,13*u); c.fill(); c.stroke();
+  /* 手 */
+  [-26,26].forEach(function(off){
+    c.beginPath(); c.arc(off*u,4*u,8*u,0,7); c.fill(); c.stroke();
+  });
+  /* 愛的小手 */
+  if(opts.hand){
+    var sw=opts.swing?Math.sin(Math.min(1,opts.swing)*Math.PI):0;
+    c.save(); c.translate(30*u,-2*u); c.rotate(-0.5-sw*1.5);
+    c.strokeStyle="#c94f7c"; c.lineWidth=4*u; c.lineCap="round";
+    c.beginPath(); c.moveTo(0,0); c.lineTo(0,-24*u); c.stroke();
+    c.fillStyle="#ff8fb3"; c.strokeStyle="#c94f7c"; c.lineWidth=2*u;
+    c.beginPath(); c.ellipse(0,-34*u,11*u,14*u,0,0,7); c.fill(); c.stroke();
+    c.restore();
+  }
+  /* 頭 */
+  c.fillStyle="#fff6ea";
+  c.beginPath(); c.arc(0,-30*u,16*u,0,7); c.fill(); c.stroke();
+  c.fillStyle="#4a3a28";
+  c.beginPath(); c.arc(-5.5*u,-31*u,2.2*u,0,7); c.fill();
+  c.beginPath(); c.arc(5.5*u,-31*u,2.2*u,0,7); c.fill();
+  c.strokeStyle="#4a3a28"; c.lineWidth=2*u;
+  c.beginPath(); c.arc(0,-27*u,6*u,0.25,Math.PI-0.25); c.stroke();
+  /* 名字 */
+  if(opts.name){
+    c.font="800 "+Math.round(13*u)+"px system-ui,sans-serif";
+    c.textAlign="center";
+    var tw=c.measureText(opts.name).width+14*u;
+    c.fillStyle="rgba(40,30,18,.85)";
+    planRoundRect(c,-tw/2,-66*u,tw,20*u,10*u); c.fill();
+    c.fillStyle="#ffe9c4"; c.fillText(opts.name,0,-52*u);
+  }
+  if(opts.spank){
+    c.font="900 "+Math.round(22*u)+"px system-ui,sans-serif";
+    c.textAlign="center"; c.fillStyle="#d92b2b";
+    c.fillText("啪！",34*u,-44*u);
+  }
+  c.restore();
+}
+function drawPlan2D(){
+  var dpr=Math.min(2,window.devicePixelRatio||1);
+  var W=window.innerWidth,H=window.innerHeight;
+  if(planCanvas.width!==Math.round(W*dpr)||planCanvas.height!==Math.round(H*dpr)){
+    planCanvas.width=Math.round(W*dpr); planCanvas.height=Math.round(H*dpr);
+  }
+  var c=planCtx;
+  c.setTransform(dpr,0,0,dpr,0,0);
+  /* 紙面背景 */
+  c.fillStyle="#f3eee1"; c.fillRect(0,0,W,H);
+  c.strokeStyle="rgba(160,145,110,.16)"; c.lineWidth=1;
+  for(var gx=0;gx<W;gx+=28){ c.beginPath(); c.moveTo(gx,0); c.lineTo(gx,H); c.stroke(); }
+  for(var gy=0;gy<H;gy+=28){ c.beginPath(); c.moveTo(0,gy); c.lineTo(W,gy); c.stroke(); }
+  var f=planFit(), sc=f.scale;
+  var rw=(f.rot?ROOM.z:ROOM.x)*2*sc, rh=(f.rot?ROOM.x:ROOM.z)*2*sc;
+  var x0=f.cx-rw/2, y0=f.cy-rh/2;
+  /* 房間地板 */
+  c.fillStyle="#fffdf6"; c.fillRect(x0,y0,rw,rh);
+  c.strokeStyle="rgba(190,175,140,.35)";
+  var step=sc*0.5;
+  for(var tx=x0+step;tx<x0+rw-1;tx+=step){ c.beginPath(); c.moveTo(tx,y0); c.lineTo(tx,y0+rh); c.stroke(); }
+  for(var ty=y0+step;ty<y0+rh-1;ty+=step){ c.beginPath(); c.moveTo(x0,ty); c.lineTo(x0+rw,ty); c.stroke(); }
+  /* 家具俯視圖示＋標籤 */
+  var items=(typeof MAP_ITEMS!=="undefined"&&MAP_ITEMS[currentBase])||[];
+  items.forEach(function(it){
+    if(it.id==="clock"||it.id==="projector"||it.id==="cctv") return;
+    var p=planProject(it.curX,it.curZ);
+    var iw=Math.max(14,(f.rot?it.d:it.w)*sc), ih=Math.max(12,(f.rot?it.w:it.d)*sc);
+    c.save(); c.translate(p.x,p.y); c.rotate(-(it.curRot||0));
+    c.fillStyle=it.color||"#d8d2bc";
+    c.globalAlpha=0.82;
+    planRoundRect(c,-iw/2,-ih/2,iw,ih,Math.min(8,ih/3)); c.fill();
+    c.globalAlpha=1;
+    c.strokeStyle="rgba(74,58,40,.75)"; c.lineWidth=1.8; c.stroke();
+    /* 家具細節線（桌椅/層架感） */
+    c.strokeStyle="rgba(74,58,40,.35)"; c.lineWidth=1.2;
+    if(iw>56&&ih>26){
+      c.beginPath(); c.moveTo(-iw/2+5,0); c.lineTo(iw/2-5,0); c.stroke();
+      for(var lx=-iw/2+iw/5;lx<iw/2-4;lx+=iw/5){
+        c.beginPath(); c.moveTo(lx,-ih/2+4); c.lineTo(lx,ih/2-4); c.stroke();
+      }
+    }
+    c.restore();
+    /* 名稱標籤 */
+    if(sc>26){
+      c.font="800 "+clamp(Math.round(sc*0.24),10,15)+"px system-ui,sans-serif";
+      c.textAlign="center";
+      var label=it.label||"";
+      var tw2=c.measureText(label).width;
+      if(tw2<iw+46){
+        c.fillStyle="rgba(255,253,246,.88)";
+        planRoundRect(c,p.x-tw2/2-5,p.y-10,tw2+10,20,9); c.fill();
+        c.fillStyle="#4a3a28"; c.fillText(label,p.x,p.y+5);
+      }
+    }
+    /* 門：開啟弧線 */
+    if(/門/.test(it.label||"")){
+      c.save(); c.translate(p.x,p.y);
+      c.strokeStyle="#8a6d3b"; c.lineWidth=2; c.setLineDash([5,4]);
+      c.beginPath(); c.arc(0,0,Math.max(iw,ih)*0.55,0,Math.PI/2); c.stroke();
+      c.setLineDash([]); c.restore();
+    }
+  });
+  /* 可移動小道具 */
+  (movableProps||[]).forEach(function(pr){
+    if(!pr.group||!pr.group.visible) return;
+    var pp=planProject(pr.group.position.x,pr.group.position.z);
+    var s2=clamp(sc*0.34,14,30);
+    c.fillStyle="#c9a06a"; c.strokeStyle="#7a5a34"; c.lineWidth=1.8;
+    planRoundRect(c,pp.x-s2/2,pp.y-s2/2,s2,s2,4); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(pp.x-s2/2,pp.y); c.lineTo(pp.x+s2/2,pp.y); c.stroke();
+  });
+  /* 牆壁（粗線，像平面圖） */
+  c.strokeStyle="#33302a"; c.lineWidth=Math.max(6,sc*0.14);
+  c.strokeRect(x0,y0,rw,rh);
+  c.strokeStyle="rgba(51,48,42,.35)"; c.lineWidth=2;
+  c.strokeRect(x0-7,y0-7,rw+14,rh+14);
+  /* 標題＋指北 */
+  var names={office:"辦公室平面圖",orbit:"星環觀測站平面圖",reef:"珊瑚海底站平面圖",toys:"巨型玩具房平面圖"};
+  c.fillStyle="#4a3a28"; c.textAlign="left";
+  c.font="900 17px system-ui,sans-serif";
+  c.fillText(names[currentBase]||"平面圖",14,Math.max(24,y0-16));
+  c.textAlign="right"; c.font="900 15px system-ui,sans-serif";
+  c.fillText(f.rot?"北 ←":"北 ↑",W-14,Math.max(24,y0-16));
+  /* 點哪走哪目標標記 */
+  if(planTarget){
+    var tp=planProject(planTarget.x,planTarget.z);
+    c.strokeStyle="#e08a2e"; c.lineWidth=3; c.lineCap="round";
+    var r2=11+Math.sin(performance.now()*0.008)*2;
+    c.beginPath(); c.arc(tp.x,tp.y,r2,0,7); c.stroke();
+    c.beginPath(); c.arc(tp.x,tp.y,3,0,7); c.fillStyle="#e08a2e"; c.fill();
+  }
+  /* 躲起來的 NPC 小人（保護色） */
+  if(typeof hiders!=="undefined") hiders.forEach(function(hd){
+    if(!hd.group.visible||hd.found) return;
+    var hp=planProject(hd.group.position.x,hd.group.position.z);
+    planFigure(c,hp.x,hp.y,planFace(hd.group.rotation.y),
+      (hd.spot&&hd.spot.camo&&hd.spot.camo[0])||"#ffffff",{});
+  });
+  /* 鬼/找的人 NPC */
+  if(typeof seeker!=="undefined"&&seeker.group.visible&&G.mode==="hide"){
+    var sp=planProject(seeker.group.position.x,seeker.group.position.z);
+    planFigure(c,sp.x,sp.y,planFace(seeker.group.rotation.y),"#6a5a9e",
+      {big:true,hand:true,swing:seeker.swingT>0?1-seeker.swingT/0.45:0,name:"找的人"});
+  }
+  /* 多人其他玩家（躲藏階段找的人看不到躲的人，沿用 group.visible） */
+  if(G.multi&&typeof mp!=="undefined"&&mp.remotes){
+    Object.keys(mp.remotes).forEach(function(id){
+      var r=mp.remotes[id];
+      if(!r.kid.group.visible) return;
+      var rp=planProject(r.kid.group.position.x,r.kid.group.position.z);
+      planFigure(c,rp.x,rp.y,planFace(r.kid.group.rotation.y),
+        r.role==="seeker"?"#6a5a9e":"#ffffff",
+        {big:r.role==="seeker",hand:r.role==="seeker",
+         name:(r.label&&r.label.visible)?r.name:null,pose:r.pose,
+         spank:r.kid.spankT>0});
+    });
+  }
+  /* 自己：全程看得到 */
+  var me=planProject(playerPos.x,playerPos.z);
+  var iAmSeeker=G.mode==="seek"||(G.multi&&G.mpRole==="seeker");
+  if(G.hiddenSpot&&!G.mpFound){
+    c.strokeStyle="rgba(224,138,46,.85)"; c.lineWidth=3; c.setLineDash([7,6]);
+    c.beginPath(); c.arc(me.x,me.y,44*planFigureScale(),0,7); c.stroke(); c.setLineDash([]);
+  }
+  planFigure(c,me.x,me.y,planFace(playerFace),paintColor||"#ffffff",
+    {name:"你",pose:G.pose,hand:iAmSeeker,
+     swing:player.swingT>0?1-player.swingT/0.45:0,spank:player.spankT>0,
+     ring:"#e08a2e"});
+  if(playerPos.y>0.15){
+    c.font="800 12px system-ui,sans-serif"; c.textAlign="center";
+    c.fillStyle="#7a5a34"; c.fillText("在高處",me.x,me.y+58*planFigureScale());
+  }
+}
+
 function animate(){
   requestAnimationFrame(animate);
   var now=performance.now();
@@ -10233,6 +10433,7 @@ function animate(){
     }
     player.group.visible=true;   /* 全程看得到自己的小人物 */
     renderer.render(scene,camera);
+    drawPlan2D(); /* 2D 大地圖平面圖覆蓋 3D 畫面 */
   }catch(err){
     if(!frameErrorShown){
       frameErrorShown=true;
@@ -10408,7 +10609,7 @@ function canSpot(){
 }
 /* ===== 跟隨鏡頭：像拿手機跟著小人物在房間裡走動找人 =====
    鏡頭在小人後上方、往前看房間，從頭到尾都看得到自己的小人物；
-   轉動手機（陀螺儀）或滑動轉視角，搖桿移動。 */
+   手指滑螢幕轉視角，搖桿移動。 */
 var eyeHSm=null, bobPhase=0, fpHand=null;
 function isSeekerRole(){ return G.mode==="seek" || (G.multi && G.mpRole==="seeker"); }
 function buildFpHand(){
@@ -10446,7 +10647,7 @@ function followView(dt){
   camDistSm+=(targetDist-camDistSm)*(1-Math.exp(-dt*7));
   if(eyeSm===null) eyeSm=eyeTilt;
   eyeSm+=(eyeTilt-eyeSm)*(1-Math.exp(-dt*10));
-  var pitch=clamp(0.42+eyeSm*0.5,0.06,1.12);   /* 陀螺儀/滑動上下：鏡頭升降看上下 */
+  var pitch=clamp(0.42+eyeSm*0.5,0.06,1.12);   /* 手指滑動上下：鏡頭升降看上下 */
   var dist=camDistSm;
   var bx=Math.sin(camYaw), bz=Math.cos(camYaw);          /* 鏡頭在小人後方 */
   var fx=-bx, fz=-bz;                                    /* 往前看房間 */
@@ -10455,7 +10656,7 @@ function followView(dt){
     playerPos.x+bx*dist*Math.cos(pitch),
     playerPos.y+0.22+dist*Math.sin(pitch),
     playerPos.z+bz*dist*Math.cos(pitch));
-  var look=new THREE.Vector3(playerPos.x+fx*0.6,playerPos.y+0.17-eyeSm*0.35,playerPos.z+fz*0.6); /* 手指/陀螺儀上下：注視點跟著上下，小人仍在畫面內 */
+  var look=new THREE.Vector3(playerPos.x+fx*0.6,playerPos.y+0.17-eyeSm*0.35,playerPos.z+fz*0.6); /* 手指滑動上下：注視點跟著上下，小人仍在畫面內 */
   /* 調色盤展開時平滑移到小人正前方近距離，直接在小人身上塗；收起回到後上方跟隨 */
   paintBlend+=((paletteOpen?1:0)-paintBlend)*(1-Math.exp(-dt*6));
   if(paintBlend>0.001){
