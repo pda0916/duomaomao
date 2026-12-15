@@ -190,6 +190,7 @@
   }
   .mpPlayer .mpRole { margin-left:auto; font-size:12px; font-weight:900; padding:3px 10px; border-radius:999px; background:#ffb340; color:#3a2405; }
   .mpPlayer .mpRole.hide { background:#8fd8c2; color:#07352a; }
+  .mpPlayer .mpRole.seeker { background:#e11d2e; color:#fff; }
   .mpPlayer .mpHost { font-size:11px; color:#ffd97a; font-weight:900; }
   #mpSeekerRow { display:none; align-items:center; gap:8px; margin-top:9px; font-size:13.5px; font-weight:800; color:#ffe9c4; }
   #mpSeekerRow.show { display:flex; }
@@ -392,6 +393,8 @@ document.addEventListener("touchmove", function(e){
   <div id="joy"><div id="joyKnob"></div></div>
   <button id="btnJump" type="button" title="跳躍（空白鍵），空中再按一次可二段跳">跳躍</button>
   <button id="btnAction" type="button">找找看</button>
+  <button id="btnWhistle" type="button" hidden>📣 哨子</button>
+  <div id="whistleNote" aria-hidden="true">🎵</div>
 </div>
 
 <style id="fpHudStyle">
@@ -412,11 +415,18 @@ document.addEventListener("touchmove", function(e){
   #fpPlayers .fpDot{color:#fff;font-size:15px}
   #fpPlayers .fpDot.seeker{color:#ff4b4b}
   #fpPlayers .fpRow.found{opacity:.45;text-decoration:line-through}
-  #fpPlayers .fpTag{font-size:11px;background:rgba(255,75,75,.85);border-radius:6px;padding:1px 5px}
+  #fpPlayers .fpTag{font-size:12px;font-weight:900;background:#e11d2e;color:#fff;border-radius:6px;padding:1px 7px;text-shadow:none}
   body.paint-mode #crosshair{display:none}
   body:not(.seeker-view) #crosshair{display:none}
   #fpPoseHint{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;pointer-events:none;color:#fff;font:800 12.5px system-ui;text-shadow:0 1px 4px rgba(0,0,0,.85);background:rgba(0,0,0,.28);border-radius:999px;padding:4px 12px;white-space:nowrap}
   #fpPoseHint:empty{display:none}
+  #btnWhistle{position:absolute;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(192px + env(safe-area-inset-bottom,0px));z-index:7;min-height:50px;padding:8px 16px;border-radius:999px;border:2px solid rgba(255,255,255,.75);background:linear-gradient(160deg,#ffd97a,#ff9d3c);color:#4a2703;font:900 16px system-ui;box-shadow:0 6px 18px rgba(0,0,0,.4);touch-action:manipulation}
+  #btnWhistle[hidden]{display:none}
+  #btnWhistle.cooling{filter:grayscale(.65) brightness(.8);opacity:.75}
+  #btnWhistle:active{transform:scale(.94)}
+  #whistleNote{position:absolute;left:50%;bottom:38%;transform:translateX(-50%);z-index:7;font-size:40px;opacity:0;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+  #whistleNote.show{animation:whistleFloat 1s ease-out}
+  @keyframes whistleFloat{0%{opacity:0;transform:translate(-50%,14px) scale(.7)}25%{opacity:1}100%{opacity:0;transform:translate(-50%,-52px) scale(1.15)}}
   @media(max-height:480px){#fpPlayers{top:calc(64px + env(safe-area-inset-top,0px))}#fpTime{font-size:20px}#fpIcons{font-size:17px}}
 </style>
 <style id="homeRedesign">
@@ -7892,6 +7902,8 @@ function tone(f0,f1,dur,type,vol,delay){
 }
 function sfxGiggle(){ tone(880,990,0.1,"triangle",0.16); tone(990,880,0.1,"triangle",0.16,0.11); tone(1046,1174,0.13,"triangle",0.15,0.22); }
 function sfxPop(){ tone(420,900,0.14,"sine",0.2); }
+function sfxWhistle(vol){ ensureAudio(); vol=Math.max(.02,Math.min(.3,vol||.2));
+  for(var i=0;i<6;i++) tone(i%2?2480:2140,i%2?2140:2480,0.075,"sine",vol,i*0.075); }
 function sfxWhoosh(){ tone(500,1500,0.16,"sine",0.09); }
 function sfxSlap(delay){ tone(950,170,0.09,"square",0.2,delay||0); tone(320,85,0.13,"triangle",0.32,delay||0); }
 function sfxFound(){ [523,659,784,1046].forEach(function(f,i){ tone(f,f,0.22,"triangle",0.18,i*0.09); }); sfxGiggle(); }
@@ -9638,6 +9650,10 @@ function mpSend(msg){
       mpBroadcast({ type:"paint", from:mp.myId, parts:msg.parts });
       return;
     }
+    if(msg.type==="whistle"){
+      mpBroadcast({ type:"whistle", from:mp.myId, x:msg.x, z:msg.z });
+      return;
+    }
     mpDispatch(msg,mp.myId); return;
   }
   if(mp.hostConn&&mp.hostConn.open){
@@ -9665,8 +9681,8 @@ function renderMpPlayers(){
     }
     if(pl.role){
       var role=document.createElement("span");
-      role.className="mpRole"+(pl.role==="hider"?" hide":"");
-      role.textContent=pl.role==="seeker"?"找的人":"躲的人";
+      role.className="mpRole"+(pl.role==="hider"?" hide":" seeker");
+      role.textContent=pl.role==="seeker"?"鬼":"躲的人";
       row.appendChild(role);
     }
     box.appendChild(row);
@@ -9823,6 +9839,9 @@ function mpHostHandle(msg,fromId){
   }else if(msg.type==="swing"){
     mpOnSwing(fromId);
     mpBroadcast({ type:"swing", from:fromId },fromId);
+  }else if(msg.type==="whistle"){
+    playWhistleAt(msg.x,msg.z);
+    mpBroadcast({ type:"whistle", from:fromId, x:msg.x, z:msg.z },fromId);
   }else if(msg.type==="paint"){
     mpApplyRemotePaint(fromId,msg.parts);
     mpBroadcast({ type:"paint", from:fromId, parts:msg.parts },fromId);
@@ -9891,6 +9910,8 @@ function mpDispatch(msg,fromId){
     mpApplyPropMove(msg.id,msg.x,msg.z);
   }else if(msg.type==="swing"){
     if(msg.from!==mp.myId) mpOnSwing(msg.from);
+  }else if(msg.type==="whistle"){
+    if(msg.from!==mp.myId) playWhistleAt(msg.x,msg.z);
   }else if(msg.type==="foundReject"){
     showToast("揮空了！再靠近一點揮愛的小手。",2200);
   }else if(msg.type==="found"){
@@ -10493,7 +10514,7 @@ function updateFpHud(){
     rows.push({name:"你",seeker:true,found:false});
     hiders.forEach(function(h){ rows.push({name:h.name,seeker:false,found:!!h.found}); });
   }else if(G.mode==="hide"){
-    rows.push({name:"找的人",seeker:true,found:false});
+    rows.push({name:"鬼",seeker:true,found:false});
     rows.push({name:"你",seeker:false,found:!!G.mpFound});
   }
   var key=rows.map(function(r){return r.name+(r.seeker?"S":"")+(r.found?"F":"");}).join("|");
@@ -10511,7 +10532,7 @@ function updateFpHud(){
       var nm=document.createElement("span"); nm.textContent=r.name;
       row.appendChild(dot); row.appendChild(nm);
       if(r.seeker){
-        var tag=document.createElement("span"); tag.className="fpTag"; tag.textContent="找的人";
+        var tag=document.createElement("span"); tag.className="fpTag"; tag.textContent="鬼";
         row.appendChild(tag);
       }
       list.appendChild(row);
@@ -10810,8 +10831,26 @@ function setMove(n){   /* 畫畫移動中也可站立/蹲下/趴下；鬼固定�
   else{G.pose=G.pose===n?0:n;}
 }
 $("crouchBtn").onclick=function(){setMove(1);};$("proneBtn").onclick=function(){setMove(6);};$("standBtn").onclick=function(){setMove(0);};
+var whistleReadyAt=0;
+function showWhistleNote(){ var n=$("whistleNote"); if(!n) return;
+  n.classList.remove("show"); void n.offsetWidth; n.classList.add("show"); }
+function playWhistleAt(x,z){   /* 聽到哨聲，音量依距離；不顯示躲藏位置 */
+  var d=Math.hypot((x||0)-playerPos.x,(z||0)-playerPos.z);
+  sfxWhistle(Math.max(.035,Math.min(.26,.27-d*0.014))); showWhistleNote(); }
+function blowWhistle(){
+  if(isSeekerRole()||G.mpFound||!activePlay()) return;
+  var now=performance.now(); if(now<whistleReadyAt) return;
+  whistleReadyAt=now+5000;   /* 5 秒冷卻，避免連續刷 */
+  sfxWhistle(.22); showWhistleNote();
+  if(G.multi) mpSend({ type:"whistle", x:playerPos.x, z:playerPos.z });
+}
+$("btnWhistle").onclick=blowWhistle;
 function mobileHud(){
   $("moves").hidden=!activePlay()||isSeekerRole();   /* 鬼不需要站立/蹲下/趴下，固定站立尋找 */
+  var wb=$("btnWhistle"), wLeft=Math.ceil((whistleReadyAt-performance.now())/1000);
+  wb.hidden=!activePlay()||isSeekerRole()||G.mpFound;   /* 只有躲的人（人）有哨子，鬼不顯示 */
+  wb.classList.toggle("cooling",wLeft>0);
+  wb.textContent=wLeft>0?("📣 "+wLeft):"📣 哨子";
   $("pauseBtn").hidden=!!G.multi;
   $("crouchBtn").classList.toggle("on",G.pose===1);$("proneBtn").classList.toggle("on",G.pose===6);$("standBtn").classList.toggle("on",G.pose===0);
 }
