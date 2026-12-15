@@ -172,6 +172,7 @@
   .mpBtn.ghost { background:transparent; color:#bfe8d8; border:1.5px solid rgba(143,216,194,.6); box-shadow:none; font-size:14px; }
   .mpBtn:active { transform:scale(.96); }
   .mpBtn:disabled { opacity:.45; cursor:default; }
+  #mpCreate { pointer-events:auto; position:relative; z-index:2; touch-action:manipulation; }
   #mpRoomBox { display:none; margin-top:11px; background:rgba(255,247,234,.07); border-radius:13px; padding:11px 12px; }
   #mpRoomBox.show { display:block; }
   #mpRoomCode { font-size:26px; font-weight:900; letter-spacing:.22em; color:#ffd97a; }
@@ -636,7 +637,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-12（中繼連線・房間號碼隨機產生：房主建房後保持畫面開啟，朋友在下方房間列表重新整理後點房間加入，或點 LINE 連結加入；失敗請截圖回報）</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-13（中繼連線・房間號碼隨機產生：房主建房後保持畫面開啟，朋友在下方房間列表重新整理後點房間加入，或點 LINE 連結加入；失敗請截圖回報）</p>
       </section>
 
       <div>
@@ -9504,7 +9505,7 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="121512";
+var MP_VERSION="121513";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
@@ -9525,8 +9526,20 @@ var mp={
   lastSeen:{}, relayTimers:[], hostSeenAt:0, transport:null, probeHost:null,
   relayTopics:null, relayOnMsg:null, relayOnReady:null, relayLastRx:0, relayReconnecting:false, resumeId:null
 };
+var mpBusyWatchdog=null;
 function mpSetBusy(busy){
   $("mpCreate").disabled=!!busy;
+  if(mpBusyWatchdog){ clearTimeout(mpBusyWatchdog); mpBusyWatchdog=null; }
+  if(busy){
+    /* 保底：自動接回舊房間/中繼連線卡住時，按鈕不能一直鎖死。
+       等太久就恢復可按，使用者再按一次會取消舊連線重新建立。 */
+    mpBusyWatchdog=setTimeout(function(){
+      mpBusyWatchdog=null;
+      $("mpCreate").disabled=false;
+      if(!mp.hostReady&&!mp.welcomed)
+        mpStatus("連線等太久了，「我當鬼・建立房間」已恢復可以按，再按一次重新建立房間。",true);
+    },9000);
+  }
 }
 function mpCurrentMapName(){
   var um=selectedUserMap();
@@ -9700,7 +9713,9 @@ function mpCleanupPeer(){
 }
 function mpLeaveRoom(msg){
   var wasIn=!!mp.peer||mp.transport==="relay";
+  mpAutoJoinHide(); mp.autoJoin=false; mp.welcomed=false;
   mpCleanupPeer();
+  mpSetBusy(false);
   G.multi=false; G.mpRole=null; G.mpFound=false;
   if(msg) mpStatus(msg,false);
   return wasIn;
@@ -10022,7 +10037,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-12）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-13）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -10033,6 +10048,16 @@ function mpRelayJoin(code){
 function mpCreateRoom(){
   ensureAudio();
   mpEnsureName();
+  if(mp.isHost&&mp.hostReady&&mp.roomCode){
+    mpStatus("你已經在房間 "+mp.roomCode+" 了。要重新建立新房間，請先按下方「離開房間」，再按建立房間。");
+    return;
+  }
+  if(!mp.isHost&&mp.welcomed&&mp.roomCode){
+    mpStatus("你已經加入房間 "+mp.roomCode+" 了。要自己建立新房間，請先按下方「離開房間」，再按建立房間。");
+    return;
+  }
+  /* 正在自動接回/加入舊房間時按建立：取消舊連線，直接建立新房間，不要卡住 */
+  mpAutoJoinHide(); mp.autoJoin=false;
   var want=mpGenCode();   /* 房間號碼隨機產生 4 位數字 */
   mp.createTries=0; mp.codeChangedFrom=null;
   mpRelayCreate(want);
