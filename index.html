@@ -405,7 +405,7 @@ document.addEventListener("touchmove", function(e){
 
   <div id="joy"><div id="joyKnob"></div></div>
   <button id="btnJump" type="button" title="跳躍（空白鍵）：可跳上家具/箱子，空中再按一次可二段跳">跳躍</button>
-  <button id="btnSprint" type="button" title="衝刺（按住）：蓄力越多衝刺越快，衝刺消耗蓄力，放開自動蓄力">⚡衝刺<br><span id="sprintPct" style="font-size:13px">100%</span></button>
+  <button id="btnSprint" type="button" title="衝刺（按住）：一開始自動蓄力，最多10秒，蓄力秒數越多衝刺越快，衝刺消耗蓄力">⚡衝刺<br><span id="sprintPct" style="font-size:12px">蓄力0秒</span></button>
   <button id="btnAction" type="button">找找看</button>
 </div>
 
@@ -666,7 +666,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-2</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-3</p>
       </section>
 
       <div>
@@ -8132,7 +8132,7 @@ var G = {
   hiddenSpot:null, graceLeft:0,
   seekerQueue:[], seekerChecks:0, seekerTotal:18,
   seekerEnterTimer:0, paletteFolded:true,
-  camoMatch:0, painting:false, standTimer:0, paletteSpotId:null, hideDist:1.5, hideDistTarget:1.5, pose:0, vy:0, grounded:true, shakeT:0, airVX:0, airVZ:0, moving:false, sprinting:false, stamina:1, sprintLock:false,
+  camoMatch:0, painting:false, standTimer:0, paletteSpotId:null, hideDist:1.5, hideDistTarget:1.5, pose:0, vy:0, grounded:true, shakeT:0, airVX:0, airVZ:0, moving:false, sprinting:false, stamina:0, sprintLock:false,
   startTime:0, won:false
 };
 var playerPos = new THREE.Vector3(0,0,1.1);
@@ -8585,7 +8585,7 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
-  G.stamina=1; G.sprinting=false; G.sprintLock=false; sprintHeld=false;
+  G.stamina=0; G.sprinting=false;  /* 蓄力從 0 秒開始自動累積，最多 10 秒 */ G.sprintLock=false; sprintHeld=false;
   resumePlay();stopInput();clearFade();gameTasks=[];exposure=0;firstPerson=true;
   shakingFurniture.forEach(function(angle,group){group.rotation.z=angle;});
   shakingFurniture.clear();
@@ -9527,7 +9527,7 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="121602";
+var MP_VERSION="121603";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
@@ -10100,7 +10100,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-2）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-3）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -11114,13 +11114,14 @@ function updatePlayer(dt){
       var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);    /* 鏡頭右邊的方向 */
       var dx=fx*inp.y+rx*inp.x, dz=fz*inp.y+rz*inp.x;
       var d=Math.hypot(dx,dz); dx/=d; dz/=d;
-      /* 衝刺蓄力：蓄力自動增加；按住右邊衝刺鈕（或 Shift）衝刺並消耗蓄力，
-         蓄力越多衝刺越快（滿蓄力 x2.7、半蓄力約 x1.85、快沒蓄力約 x1.1），
-         衝刺中蓄力下降速度跟著變慢，放開後自動蓄力約 4 秒充滿 */
-      var wantSprint=(sprintHeld||keys["shift"])&&G.stamina>0.02;
+      /* 衝刺蓄力（單位：秒）：遊戲一開始就自動蓄力，每秒累積 1 秒、最多 10 秒；
+         按住右邊衝刺鈕（或 Shift）衝刺，每衝刺 1 秒消耗 1 秒蓄力，
+         蓄力秒數越多衝刺越快（10 秒 x2.7、5 秒約 x1.9、1 秒約 x1.26），
+         衝刺中蓄力下降速度跟著變慢，放開後繼續自動蓄力到 10 秒 */
+      var wantSprint=(sprintHeld||keys["shift"])&&G.stamina>0.05;
       G.sprinting=!!wantSprint;
-      var sprintMul=G.sprinting?(1.1+G.stamina*1.6):1;
-      if(G.sprinting) G.stamina=Math.max(0,G.stamina-dt/2.4);
+      var sprintMul=G.sprinting?(1.1+(G.stamina/10)*1.6):1;
+      if(G.sprinting) G.stamina=Math.max(0,G.stamina-dt);
       var speed=2.0*mapSpeedMul()*inp.mag*sprintMul;   /* 不管什麼姿勢，移動都正常跑步速度 */
       moveVel.x=dx*speed; moveVel.z=dz*speed;
       playerFace=Math.atan2(dx,dz);
@@ -11130,7 +11131,7 @@ function updatePlayer(dt){
       moving=speed>0.12;
       walkPhase+=dt*11*Math.min(2.8,speed/2.0);   /* 衝刺時跑步動畫明顯加快 */
       stepTimer-=dt;
-      if(moving && stepTimer<=0){ stepTimer=G.sprinting?Math.max(0.11,0.24-G.stamina*0.11):0.34; sfxStep(); }
+      if(moving && stepTimer<=0){ stepTimer=G.sprinting?Math.max(0.11,0.24-(G.stamina/10)*0.11):0.34; sfxStep(); }
     }else{
       moveVel.x=0; moveVel.z=0;
     }
@@ -11138,7 +11139,7 @@ function updatePlayer(dt){
     moveVel.x=0; moveVel.z=0;   /* 不能移動時不滑行（躲好/檢查中） */
   }
   if(!moving) G.sprinting=false;
-  if(!G.sprinting){ G.stamina=Math.min(1,G.stamina+dt/4); G.sprintLock=false; }   /* 自動蓄力：約 4 秒充滿 */
+  if(!G.sprinting){ G.stamina=Math.min(10,G.stamina+dt); G.sprintLock=false; }   /* 自動蓄力：每秒 +1 秒，最多累積 10 秒 */
   /* 跳躍物理：站在家具頂面、走出邊緣會掉下來、跳向家具可站上去 */
   if(G.phase!=="menu"){
     if(G.grounded){
@@ -11367,11 +11368,11 @@ function updatePrompt(){
   jump.classList.toggle("spent",!G.grounded&&!!G.airJump);
   var spr=$("btnSprint");
   spr.style.display=$("btnJump").style.display;
-  spr.style.setProperty("--stam",G.stamina.toFixed(3));
+  spr.style.setProperty("--stam",(G.stamina/10).toFixed(3));
   spr.classList.toggle("on",!!G.sprinting);
-  spr.classList.toggle("full",G.stamina>=0.99&&!G.sprinting);
-  spr.classList.toggle("empty",G.stamina<=0.02);
-  var pct=$("sprintPct"); if(pct) pct.textContent="蓄力"+Math.round(G.stamina*100)+"%";
+  spr.classList.toggle("full",G.stamina>=9.99&&!G.sprinting);
+  spr.classList.toggle("empty",G.stamina<=0.05);
+  var pct=$("sprintPct"); if(pct) pct.textContent="蓄力"+(G.stamina>=9.95?"10":G.stamina.toFixed(1))+"秒";
   playerHand.visible=(isSeekerRole()&&G.phase!=="menu"&&G.phase!=="end");
   if(player.setGhost) player.setGhost(isSeekerRole()&&G.phase!=="menu");
   var text="";
