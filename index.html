@@ -106,7 +106,9 @@
   #btnSound { top:calc(10px + env(safe-area-inset-top,0px)); right:12px; padding:7px 12px; font-size:13px; min-height:38px; }
   #btnMenu  { top:calc(10px + env(safe-area-inset-top,0px)); right:104px; padding:7px 12px; font-size:13px; min-height:38px; }
 
-  #togglePalette {position:fixed;left:calc(8px + env(safe-area-inset-left,0px));top:calc(50px + env(safe-area-inset-top,0px));z-index:13;background:rgba(55,40,30,.82);color:#ffdc93;border:1px solid #ffda87aa;border-radius:999px;padding:6px 11px;font:800 13px system-ui;min-height:36px;touch-action:manipulation;cursor:pointer;backdrop-filter:blur(6px)}
+  #togglePalette{display:flex;align-items:center;gap:6px;position:fixed;left:calc(8px + env(safe-area-inset-left,0px));top:calc(50px + env(safe-area-inset-top,0px));z-index:13;background:rgba(55,40,30,.82);color:#ffdc93;border:1px solid #ffda87aa;border-radius:999px;padding:6px 11px;font:800 13px system-ui;min-height:36px;touch-action:manipulation;cursor:pointer;backdrop-filter:blur(6px)}
+  #brushColorDot{width:16px;height:16px;border-radius:50%;background:#dcbc52;border:2px solid #fff8;box-shadow:0 0 0 1px #0006;flex:none}
+  #togglePalette.brushOn{border-color:#fff;box-shadow:0 0 0 2px #ffdc9366}
   #foldPalette {background:#ffdc9326;color:#ffdc93;border:1px solid #ffdc9366;border-radius:999px;min-height:30px;padding:3px 9px;font:800 12px system-ui;white-space:nowrap;cursor:pointer}
   .palHead{justify-content:space-between;position:sticky;top:-9px;background:#261c13;align-items:center!important;z-index:1}
 
@@ -775,7 +777,7 @@ document.addEventListener("touchmove", function(e){
 </div>
 
 <!-- 小調色盤：站好躲起來後自動出現在旁邊，一隻水彩筆畫自己就好，沒有其他按鈕 -->
-<button id="togglePalette" type="button" hidden>🖌️ 水彩筆</button>
+<button id="togglePalette" type="button" hidden aria-label="水彩筆，點開換顏色"><span id="brushColorDot"></span><span id="brushLabel">🖌️ 水彩筆</span></button>
 <aside id="palette" class="hidden" aria-label="小調色盤">
   <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
   <div id="palCurrentRow"><span id="palCurrent"></span><span>目前的顏色</span></div>
@@ -8289,12 +8291,19 @@ $("btnSound").addEventListener("click",function(){
    站好躲起來後，旁邊自動出現小調色盤：選顏色、在小人身上畫一畫就好，
    沒有其他工具按鈕。主畫面拖曳全程是轉視角，躲著也能滑動看外面。 */
 var paintColor="#dcbc52";
+var brushActive=false;   /* 調色盤收起後畫筆保持啟用，可直接繼續畫小人 */
+function syncBrushButton(){
+  var dot=$("brushColorDot"); if(dot) dot.style.background=paintColor;
+  var lab=$("brushLabel"); if(lab) lab.textContent=brushActive?"🖌️ 可繼續畫・換色":"🖌️ 水彩筆";
+  var btn=$("togglePalette"); if(btn) btn.classList.toggle("brushOn",brushActive);
+}
 function selectPaintColor(c, el, byUser){
   paintColor=c;
-  if(byUser) foldPalette();   /* 選好顏色自動收起，不擋畫面 */
+  if(byUser){ brushActive=true; foldPalette(); }   /* 選好顏色自動收起，畫筆保持啟用直接繼續畫 */
   var cur=$("palCurrent"); if(cur) cur.style.background=c;
   var all=document.querySelectorAll(".swatch,.camoSwatch");
   for(var i=0;i<all.length;i++) all[i].classList.toggle("sel",all[i]===el);
+  syncBrushButton();
 }
 /* 直接畫在主畫面的小人身上：調色盤只選顏色，
    手指/滑鼠在人物身上拖曳就上色，顏色即時出現在對應部位；
@@ -8371,6 +8380,7 @@ var bodyPaintId=null, bodyPaintLast=null, bodyPaintMatchTimer=0;
 function tryStartBodyPaint(e){
   if(bodyPaintId!==null) return true;   /* 畫的時候其他手指不轉視角 */
   if(!G.painting || !G.hiddenSpot || G.mode!=="hide") return false;
+  if(!brushActive && G.paletteFolded) return false;   /* 未選色時滑小人是轉視角；選色收起後畫筆啟用才上色 */
   var c=playerScreenCenter();
   var nearFigure=Math.hypot(e.clientX-c.x,e.clientY-c.y)<92;   /* 開始塗抹的判定範圍加大 */
   if(!nearFigure && !raycastPlayer(e.clientX,e.clientY)) return false;
@@ -8484,13 +8494,14 @@ function openCamo(){
 function foldPalette(){
   G.paletteFolded=true;
   hidePalette();
+  syncBrushButton();   /* 縮小成水彩筆後仍可繼續畫，不用再展開 */
 }
 $("togglePalette").addEventListener("click",function(){
   ensureAudio(); sfxPop();
   G.paletteFolded=false;
   openCamo();
 });
-$("foldPalette").addEventListener("click",function(){ sfxPop(); foldPalette(); });
+$("foldPalette").addEventListener("click",function(){ sfxPop(); brushActive=true; foldPalette(); });
 /* 被愛的小手打到：翹屁股動畫＋星星＋啪啪聲；自己被打時畫面震動 */
 function spankEffect(kid,pos,isSelf){
   kid.spankT=1.3;
@@ -8505,7 +8516,7 @@ function cyclePose(){
   showToast("姿勢換成「"+poseName(G.pose)+"」",1300);
 }
 function closeCamo(){
-  G.painting=false;
+  G.painting=false; brushActive=false; syncBrushButton();
   hidePalette();
   updateCamoMatch();
 }
@@ -9978,7 +9989,7 @@ function updatePrompt(){
     }else if(G.hiddenSpot){
       btn.style.display="none";
       text=G.phase==="hidePhase"
-        ? "點調色盤可以上色，滑動畫面看四周"
+        ? (brushActive?"水彩筆已選色，直接在小人身上繼續畫；點水彩筆換色，滑旁邊看四周":"點上方水彩筆選色，選好收起也能直接畫小人")
         : "找的人進來了！避開紅色視線，移動後停下就能重新躲好";
     }else{
       btn.style.display="none";
@@ -9997,7 +10008,7 @@ function updatePrompt(){
     text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點上方水彩筆上色";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && G.hiddenSpot){
     btn.style.display="none";
-    text="點上方水彩筆選色、直接畫小人，滑動畫面看四周";
+    text=brushActive?"水彩筆已選色，直接在小人身上繼續畫；點水彩筆換色，滑旁邊看四周":"點上方水彩筆選色，選好收起也能直接畫小人";
   }else if(G.mode==="hide"){
     btn.style.display="none";
     if(G.phase==="seekPhase")text="避開紅色視線移動，停下約 1 秒重新躲好";
@@ -10340,7 +10351,7 @@ function followView(dt){
   dt=dt||0.016;
   if(fpHand) fpHand.visible=false;   /* 不再用第一人稱手，愛的小手拿在小人手上看得到 */
   player.group.visible=true;
-  var paletteOpen=G.painting && !G.paletteFolded && !!G.hiddenSpot;
+  var paletteOpen=G.painting && (!G.paletteFolded || brushActive) && !!G.hiddenSpot;   /* 收起後畫筆啟用：鏡頭留在小人前方近距離，方便繼續畫 */
   var targetDist=paletteOpen?Math.min(G.hideDistTarget,1.25):G.hideDistTarget;
   camDistSm+=(targetDist-camDistSm)*(1-Math.exp(-dt*7));
   if(eyeSm===null) eyeSm=eyeTilt;
