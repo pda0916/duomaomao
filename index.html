@@ -20,7 +20,8 @@
   html, body { overscroll-behavior:none; }
   body { position:fixed; inset:0; -webkit-touch-callout:none; }
   #game, #hud { touch-action:none; }
-  .card, #palette { overscroll-behavior:none; touch-action:pan-y; }
+  .card { overscroll-behavior:none; touch-action:pan-y; }
+  #palette { overscroll-behavior:contain; touch-action:pan-x; -webkit-overflow-scrolling:touch; scroll-behavior:smooth; }
   #game { position:fixed; inset:0; }
   #game canvas { display:block; touch-action:none; }
 
@@ -270,24 +271,26 @@
   #palCurrent { width:22px; height:22px; border-radius:50%; border:2.5px solid #fff; box-shadow:0 3px 8px rgba(0,0,0,.45); background:#dcbc52; }
   #palHint { margin:0; order:6; flex-basis:100%; font-size:11px; text-align:left; color:#d9c8a8; line-height:1.35; }
   .palLabel { font-size:11px; font-weight:900; color:#ffd97a; margin:0; white-space:nowrap; }
-  #camoColors { display:flex; gap:5px; order:3; flex:none; } #palette .palLabel{order:2} #palette .palLabel ~ .palLabel{order:4}
+  #camoColors { display:flex; gap:5px; order:3; flex:none; touch-action:pan-x; } #palette .palLabel{order:2} #palette .palLabel ~ .palLabel{order:4}
   .camoSwatch {
     flex:none; width:30px; height:30px; border-radius:50%; border:2.5px solid rgba(255,255,255,.65);
     cursor:pointer; padding:0; box-shadow:0 3px 8px rgba(0,0,0,.4);
   }
+  .camoSwatch { touch-action:pan-x; }
   .camoSwatch:active { transform:scale(.92); }
   .camoSwatch.sel { border-color:#fff; outline:2.5px solid #ffb340; outline-offset:1px; }
-  #paintColors { display:flex; flex-wrap:nowrap; gap:5px; order:5; flex:none; }
+  #paintColors { display:flex; flex-wrap:nowrap; gap:5px; order:5; flex:none; touch-action:pan-x; padding-right:4px; }
   .swatch {
     flex:none; width:30px; height:30px; border-radius:50%; border:2.5px solid rgba(255,255,255,.65);
     cursor:pointer; padding:0; box-shadow:0 3px 8px rgba(0,0,0,.4);
   }
+  .swatch { touch-action:pan-x; }
   .swatch:active { transform:scale(.92); }
   .swatch.sel { border-color:#fff; outline:2.5px solid #ffb340; outline-offset:1px; }
   #paintTargetRow { display:flex; gap:4px; order:2; flex:none; }
-  .palTarget { flex:none; min-height:30px; padding:3px 10px; border-radius:999px; cursor:pointer;
+  .palTarget { flex:none; min-height:22px; padding:1px 7px; border-radius:999px; cursor:pointer;
     border:1.5px solid rgba(255,214,150,.55); background:rgba(255,247,234,.08); color:#ffe9c4;
-    font:800 12px system-ui; white-space:nowrap; }
+    font:800 10px system-ui; white-space:nowrap; }
   .palTarget.sel { background:#ffb340; color:#3a2405; border-color:#ffb340; }
   #camoMeterWrap { order:7; flex:0 0 58px; min-width:58px; }
   #camoMeterLabel { font-size:9.5px; white-space:nowrap; font-weight:900; color:#ffd97a; margin-bottom:3px; }
@@ -9050,13 +9053,24 @@ $("autoCamoBtn").addEventListener("click",function(){
   enterPaintMode();
   applyAutoCamo(true);
 });
-var PAINT_COLORS=["#ff5252","#ff8c42","#ffd166","#58b368","#4a90d9","#8a5a34","#2b2b2b","#ffffff"];
+/* 調色盤左右拉動捲動選更多顏色：滑動距離大就捲動不選色，輕點才選色，避免誤觸 */
+function bindSwatchTap(b,c){
+  var sx=0, sy=0, moved=false;
+  b.addEventListener("pointerdown",function(e){ sx=e.clientX; sy=e.clientY; moved=false; });
+  b.addEventListener("pointermove",function(e){ if(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10) moved=true; });
+  b.addEventListener("pointerup",function(e){
+    if(moved) return;
+    e.preventDefault(); ensureAudio(); sfxPop(); selectPaintColor(c,b,true);
+  });
+  b.addEventListener("click",function(e){ e.preventDefault(); });
+}
+var PAINT_COLORS=["#ff5252","#ff8c42","#ffb340","#ffd166","#fff3b0","#b8e986","#58b368","#1e7a4f","#7fd1c0","#4ac3d9","#4a90d9","#2b4c9b","#7b61c9","#c961c9","#ff7eb6","#ffb3c1","#f2c9a0","#d9a066","#a9713f","#8a5a34","#5c4033","#9aa0a6","#6b7280","#3f454b","#2b2b2b","#f5f0e6","#ffffff","#d8cfc0"];
 PAINT_COLORS.forEach(function(c){
   var b=document.createElement("button");
   b.type="button"; b.className="swatch";
   b.style.background=c;
   b.setAttribute("aria-label","顏色 "+c);
-  b.addEventListener("pointerdown",function(e){ e.preventDefault(); ensureAudio(); sfxPop(); selectPaintColor(c,b,true); });
+  bindSwatchTap(b,c);
   $("paintColors").appendChild(b);
 });
 /* ---- 保護色完成度：身上顏色和周圍家具顏色越接近，完成度越高 ---- */
@@ -9120,7 +9134,7 @@ function openCamo(){
       b.type="button"; b.className="camoSwatch";
       b.style.background=c;
       b.setAttribute("aria-label","周圍的顏色 "+c);
-      b.addEventListener("pointerdown",function(e){ e.preventDefault(); ensureAudio(); sfxPop(); selectPaintColor(c,b,true); });
+      bindSwatchTap(b,c);
       box.appendChild(b);
     });
     /* 預設就選周圍的第一個顏色，馬上能用水彩筆畫 */
