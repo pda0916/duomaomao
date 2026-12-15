@@ -10059,7 +10059,13 @@ $("fullBtn").onclick=async function(){
 function switchView(){
   firstPerson=!firstPerson;eyeTilt=.09;
   if(firstPerson && G.painting)showToast("切回第三人稱，直接畫螢幕上的小人",1600);
-  if(!firstPerson && activePlay()){camYawSm=camYaw;camPitchSm=camPitch;camDistSm=Math.min(camDistSm,G.hideDistTarget);camTargetY=null;updateCamera(0.016);camera.updateMatrixWorld();occlusionClock=0;}
+  /* 第一/第三人稱共用 camYaw（前方=-sin/-cos），切換方向不跳；
+     切回第三人稱時鏡頭回到小人正後方、朝小人前方看（看得到背影與前方環境） */
+  if(!firstPerson && activePlay()){
+    camYaw=Math.atan2(-Math.sin(playerFace),-Math.cos(playerFace));
+    moveLockHeading=null;moveLockInputAngle=null;
+    camYawSm=camYaw;camPitchSm=camPitch;camDistSm=Math.min(camDistSm,G.hideDistTarget);camTargetY=null;updateCamera(0.016);camera.updateMatrixWorld();occlusionClock=0;
+  }
   $("viewBtn").textContent=firstPerson?"第三人稱":"第一人稱";
   $("viewBtn").classList.toggle("on",firstPerson);
 }
