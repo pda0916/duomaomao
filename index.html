@@ -7885,7 +7885,10 @@ function ensureAudio(){
   if(!audioCtx){
     try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
   }
-  if(audioCtx && audioCtx.state==="suspended") audioCtx.resume();
+  if(audioCtx && audioCtx.state!=="running"){
+    try{ var pr=audioCtx.resume(); if(pr&&pr.catch) pr.catch(function(){}); }catch(e){}
+  }
+  return audioCtx;
 }
 function tone(f0,f1,dur,type,vol,delay){
   if(!soundOn || !audioCtx) return;
@@ -7902,8 +7905,19 @@ function tone(f0,f1,dur,type,vol,delay){
 }
 function sfxGiggle(){ tone(880,990,0.1,"triangle",0.16); tone(990,880,0.1,"triangle",0.16,0.11); tone(1046,1174,0.13,"triangle",0.15,0.22); }
 function sfxPop(){ tone(420,900,0.14,"sine",0.2); }
-function sfxWhistle(vol){ ensureAudio(); vol=Math.max(.02,Math.min(.3,vol||.2));
-  for(var i=0;i<6;i++) tone(i%2?2480:2140,i%2?2140:2480,0.075,"sine",vol,i*0.075); }
+function sfxWhistle(vol){ ensureAudio(); vol=Math.max(.18,Math.min(.55,vol||.35));
+  var played=false;
+  function play(){ if(played||!audioCtx) return; played=true;
+    for(var i=0;i<9;i++){
+      tone(i%2?2480:2140,i%2?2140:2480,0.09,"sine",vol,i*0.09);
+      tone(i%2?1240:1070,i%2?1070:1240,0.09,"triangle",vol*0.55,i*0.09);
+    } }
+  /* iOS 音訊被系統暫停時，先等 resume 成功再排聲音，否則排了也不響 */
+  if(audioCtx && audioCtx.state!=="running" && audioCtx.resume){
+    try{ audioCtx.resume().then(play).catch(play); }catch(e){ play(); }
+    setTimeout(play,450);
+  }else play();
+}
 function sfxWhoosh(){ tone(500,1500,0.16,"sine",0.09); }
 function sfxSlap(delay){ tone(950,170,0.09,"square",0.2,delay||0); tone(320,85,0.13,"triangle",0.32,delay||0); }
 function sfxFound(){ [523,659,784,1046].forEach(function(f,i){ tone(f,f,0.22,"triangle",0.18,i*0.09); }); sfxGiggle(); }
@@ -8266,6 +8280,8 @@ window.addEventListener("keydown",function(e){
 });
 window.addEventListener("keyup",function(e){ keys[e.key.toLowerCase()]=false; });
 document.addEventListener("pointerdown",ensureAudio);
+document.addEventListener("touchend",ensureAudio);
+document.addEventListener("click",ensureAudio);
 
 var joyEl=$("joy"), joyKnob=$("joyKnob"), joyId=null;
 function joyMove(e){
@@ -10522,9 +10538,11 @@ function updateFpHud(){
     fpHudCache=key;
     icons.innerHTML=""; list.innerHTML="";
     rows.forEach(function(r){
-      var ico=document.createElement("span");
-      ico.className="fpIco"+(r.seeker?" seeker":"")+(r.found?" found":"");
-      ico.textContent="♟"; icons.appendChild(ico);
+      if(!r.seeker){   /* 最上面的棋子不包含鬼，只顯示躲的人 */
+        var ico=document.createElement("span");
+        ico.className="fpIco"+(r.found?" found":"");
+        ico.textContent="♟"; icons.appendChild(ico);
+      }
       var row=document.createElement("div");
       row.className="fpRow"+(r.found?" found":"");
       var dot=document.createElement("span");
@@ -10832,16 +10850,17 @@ function setMove(n){   /* 畫畫移動中也可站立/蹲下/趴下；鬼固定�
 }
 $("crouchBtn").onclick=function(){setMove(1);};$("proneBtn").onclick=function(){setMove(6);};$("standBtn").onclick=function(){setMove(0);};
 var whistleReadyAt=0;
-function showWhistleNote(){ var n=$("whistleNote"); if(!n) return;
+function showWhistleNote(heard){ var n=$("whistleNote"); if(!n) return;
+  n.innerHTML=heard?"🎵<div style=\"font-size:19px;font-weight:900;color:#fff\">聽到哨聲</div>":"🎵";
   n.classList.remove("show"); void n.offsetWidth; n.classList.add("show"); }
-function playWhistleAt(x,z){   /* 聽到哨聲，音量依距離；不顯示躲藏位置 */
+function playWhistleAt(x,z){   /* 聽到哨聲，音量依距離但遠處也要聽得見；不顯示躲藏位置 */
   var d=Math.hypot((x||0)-playerPos.x,(z||0)-playerPos.z);
-  sfxWhistle(Math.max(.035,Math.min(.26,.27-d*0.014))); showWhistleNote(); }
+  sfxWhistle(Math.max(.24,Math.min(.52,.54-d*0.016))); showWhistleNote(true); }
 function blowWhistle(){
   if(isSeekerRole()||G.mpFound||!activePlay()) return;
   var now=performance.now(); if(now<whistleReadyAt) return;
   whistleReadyAt=now+5000;   /* 5 秒冷卻，避免連續刷 */
-  sfxWhistle(.22); showWhistleNote();
+  sfxWhistle(.4); showWhistleNote();
   if(G.multi) mpSend({ type:"whistle", x:playerPos.x, z:playerPos.z });
 }
 $("btnWhistle").onclick=blowWhistle;
