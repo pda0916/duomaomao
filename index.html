@@ -113,9 +113,7 @@
   #togglePalette[hidden]{display:none !important} /* hidden 要真的隱藏：首頁/選單/結算不出現水彩筆 */
   #paintActionRow{display:flex;align-items:center;gap:8px;position:fixed;left:calc(8px + env(safe-area-inset-left,0px));top:calc(106px + env(safe-area-inset-top,0px));z-index:13;max-width:calc(100vw - 16px)}  #paintActionRow[hidden]{display:none}  #autoCamoBtn{flex:none;display:flex;align-items:center;background:rgba(28,20,13,.72);color:#ffe9c4;border:1.5px solid rgba(255,214,150,.65);border-radius:999px;padding:6px 11px;font:800 12px system-ui;min-height:38px;touch-action:manipulation;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap;backdrop-filter:blur(6px)}  #paintDoneBtn{display:flex;align-items:center;gap:6px;background:#3fae8c;color:#fff;border:2px solid #a8e6c8;border-radius:999px;padding:8px 16px;font:900 15px system-ui;min-height:44px;touch-action:manipulation;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4);white-space:nowrap}
   #paintDoneBtn[hidden]{display:none}
-  body.paint-mode #joy{opacity:.35}
-  body.paint-mode #moves,body.paint-mode #btnJump{opacity:.35}
-  body.paint-mode #moves .tool{pointer-events:none}
+  /* 畫畫模式搖桿/姿勢/跳躍照常可用：調色盤出來也能移動 */
   #foldPalette {background:#ffdc9326;color:#ffdc93;border:1px solid #ffdc9366;border-radius:999px;min-height:30px;padding:3px 9px;font:800 12px system-ui;white-space:nowrap;cursor:pointer}
   .palHead{justify-content:space-between;position:sticky;top:-9px;background:#261c13;align-items:center!important;z-index:1}
 
@@ -8233,7 +8231,7 @@ function faceTowards(obj, targetAngle, dt, speed){
 
 /* ================= 輸入 ================= */
 var keys={}, joyVec={x:0,y:0};
-var paintMode=false;   /* 畫畫獨立模式：點水彩筆進入，畫畫時搖桿暫停，點完成回走動 */
+var paintMode=false;   /* 畫畫模式：點水彩筆進入，調色盤出來也能搖桿移動、邊走邊畫，點完成結束 */
 window.addEventListener("keydown",function(e){
   if(!$("options").hidden){if(e.key==="Escape")resumePlay();return;}
   if(activePlay()&&!e.repeat){
@@ -8330,7 +8328,7 @@ renderer.domElement.addEventListener("pointermove",function(e){
   if(ids.length===2){
     var a=lookPointers[ids[0]], b=lookPointers[ids[1]];
     var d=Math.hypot(a.x-b.x,a.y-b.y);
-    if(!paintMode && pinchDist>0 && d>0) zoomBy(pinchDist/d); /* 雙指張合縮放鏡頭距離 */
+    if(pinchDist>0 && d>0) zoomBy(pinchDist/d); /* 雙指張合縮放鏡頭距離（畫畫時也可以） */
     pinchDist=d;
     return;
   }
@@ -8362,7 +8360,6 @@ renderer.domElement.addEventListener("pointerup",lookEnd);
 renderer.domElement.addEventListener("pointercancel",lookEnd);
 renderer.domElement.addEventListener("lostpointercapture",lookEnd);
 renderer.domElement.addEventListener("wheel",function(e){
-  if(paintMode) return;
   zoomBy(1+e.deltaY*0.001);
 },{passive:true});
 
@@ -8370,7 +8367,6 @@ renderer.domElement.addEventListener("wheel",function(e){
 /* 純手部控制：左手搖桿移動，手指滑螢幕左右轉向、上下調整視角。 */
 
 function inputVector(){
-  if(paintMode) return {x:0,y:0,mag:0};   /* 畫畫模式暫停走動，一次只做一件事 */
   var x=joyVec.x, y=joyVec.y;
   if(keys["w"]||keys["arrowup"]) y+=1;
   if(keys["s"]||keys["arrowdown"]) y-=1;
@@ -8633,10 +8629,19 @@ function unhide(){
   
   G.hiddenSpot=null;
   G.standTimer=0;
-  G.painting=false;
-  paintMode=false; brushActive=false; syncPaintMode();
-  G.paletteSpotId=null;
-  hidePalette();
+  if(paintMode){
+    /* 調色盤出來時移動換位置：不退出畫畫、不收調色盤，邊走邊畫，
+       站好重新躲好後 openCamo 會依新位置刷新周圍顏色 */
+    G.painting=true; G.paletteSpotId=null;
+    if(G.paletteFolded) hidePalette();
+    else { $("palette").classList.remove("hidden"); document.body.classList.add("painting"); $("togglePalette").hidden=true; }
+    syncPaintMode();
+  }else{
+    G.painting=false;
+    brushActive=false; syncPaintMode();
+    G.paletteSpotId=null;
+    hidePalette();
+  }
   player.group.visible=true;
   playerBend=0;
   resetOfficeVisuals();
@@ -8807,7 +8812,6 @@ $("btnAction").addEventListener("pointerdown",function(e){ e.preventDefault(); p
    在高處站好一樣能躲藏、換姿勢、上保護色；再跳一次就能跳下來 */
 function pressJump(){
   ensureAudio();
-  if(paintMode) return;   /* 畫畫模式一次只做一件事，畫好點完成再走動 */
   if(!activePlay()||paused) return;
   if(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker") return;
   if(G.checking || (!G.grounded && G.airJump)) return;
@@ -8855,9 +8859,8 @@ function syncPaintMode(){
   syncBrushButton();
 }
 function enterPaintMode(){
-  if(G.mode!=="hide" || !G.hiddenSpot) return;
-  paintMode=true; brushActive=true;   /* 進入畫畫模式：搖桿暫停，專心畫小人 */
-  joyVec.x=0; joyVec.y=0;
+  if(G.mode!=="hide") return;
+  paintMode=true; brushActive=true; G.painting=true;   /* 進入畫畫模式：搖桿照常移動，邊走邊畫 */
   syncPaintMode();
 }
 function exitPaintMode(){
@@ -8938,8 +8941,8 @@ function paintAtScreen(x,y){
 var bodyPaintId=null, bodyPaintLast=null, bodyPaintMatchTimer=0;
 function tryStartBodyPaint(e){
   if(bodyPaintId!==null) return true;   /* 畫的時候其他手指不轉視角 */
-  if(!G.painting || !G.hiddenSpot || G.mode!=="hide") return false;
-  if(!paintMode) return false;   /* 畫畫獨立模式才上色；走動模式滑小人是轉視角 */
+  if(G.mode!=="hide") return false;
+  if(!paintMode) return false;   /* 畫畫模式才上色（含移動換位置中）；非畫畫模式滑小人是轉視角 */
   var c=playerScreenCenter();
   var nearFigure=Math.hypot(e.clientX-c.x,e.clientY-c.y)<92;   /* 開始塗抹的判定範圍加大 */
   if(!nearFigure) return false;
@@ -9036,8 +9039,8 @@ function backgroundColorsBehind(){
   return colors.length?colors:["#e8e6da","#cdd4ca","#f4f6f2"];
 }
 function applyAutoCamo(force){
-  if(G.mode!=="hide" || !G.hiddenSpot) return false;
-  var key=G.hiddenSpot.id+"@"+Math.round(playerPos.x*2)+","+Math.round(playerPos.z*2);
+  if(G.mode!=="hide") return false;   /* 移動中也可以自動變目前位置的背景色 */
+  var key=(G.hiddenSpot?G.hiddenSpot.id:"move")+"@"+Math.round(playerPos.x*2)+","+Math.round(playerPos.z*2);
   if(!force && autoCamoSpotKey===key) return false;   /* 同一位置只自動上一次，不蓋掉手動微調 */
   autoCamoSpotKey=key;
   var palette=backgroundColorsBehind();
@@ -9170,7 +9173,7 @@ function spankEffect(kid,pos,isSelf){
   if(isSelf) G.shakeT=0.6;
 }
 function cyclePose(){
-  if(paintMode || !G.hiddenSpot) return;
+  if(!G.hiddenSpot && !paintMode) return;   /* 畫畫移動中也可換姿勢 */
   ensureAudio(); sfxPop();
   G.pose=(G.pose+1)%POSES.length;
   showToast("姿勢換成「"+poseName(G.pose)+"」",1300);
@@ -10244,7 +10247,7 @@ function updatePlayer(dt){
   var moving=false;
   if(canMove && !G.checking){
     var inp=inputVector();
-    if(inp.mag>0.04 && !G.paletteFolded) foldPalette();   /* 開始移動自動收起調色盤 */
+    /* 調色盤出來也能移動：開始走不收起調色盤，邊走邊選色/畫 */
     if(inp.mag>0.03){
       /* 原本的控制方式：搖桿/WASD 推哪個方向，小人就往哪個方向走
          （以目前鏡頭方向為準）；滑動轉視角，鏡頭跟隨小人，
@@ -10485,11 +10488,12 @@ function updatePrompt(){
   playerHand.visible=(isSeekerRole()&&G.phase!=="menu"&&G.phase!=="end");
   if(player.ghost) player.ghost.visible=isSeekerRole()&&G.phase!=="menu";
   var text="";
-  var canPaint=G.mode==="hide" && !!G.hiddenSpot && !G.mpFound &&
+  var canPaint=G.mode==="hide" && (!!G.hiddenSpot || paintMode) && !G.mpFound &&
     (G.phase==="hidePhase"||G.phase==="seekPhase");
   $("togglePalette").hidden=!canPaint || !G.paletteFolded;
   if(canPaint){
-    if(!G.painting || G.paletteSpotId!==G.hiddenSpot.id) openCamo();
+    if(G.hiddenSpot && (!G.painting || G.paletteSpotId!==G.hiddenSpot.id)) openCamo();
+    /* 移動換位置中（還沒重新躲好）調色盤維持展開，不被關掉 */
     $("palette").classList.toggle("hidden",G.paletteFolded);
     document.body.classList.toggle("painting",!G.paletteFolded);
   }else if(G.painting) closeCamo();
@@ -10510,7 +10514,7 @@ function updatePrompt(){
     }else if(G.hiddenSpot){
       btn.style.display="none";
       text=G.phase==="hidePhase"
-        ? (paintMode?"畫畫模式：人物已是背景顏色，可選色在身上微調，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆人物自動變背景色；搖桿換位置、滑動看外面")
+        ? (paintMode?"畫畫中：搖桿可移動換位置，邊走邊選色在身上畫，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆人物自動變背景色；搖桿換位置、滑動看外面")
         : "找的人進來了！避開紅色視線，移動後停下就能重新躲好";
     }else{
       btn.style.display="none";
@@ -10529,7 +10533,7 @@ function updatePrompt(){
     text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點上方水彩筆上色";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && G.hiddenSpot){
     btn.style.display="none";
-    text=paintMode?"畫畫模式：人物已是背景顏色，可選色在身上微調，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆人物自動變背景色；搖桿換位置、滑動看外面";
+    text=paintMode?"畫畫中：搖桿可移動換位置，邊走邊選色在身上畫，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆人物自動變背景色；搖桿換位置、滑動看外面";
   }else if(G.mode==="hide"){
     btn.style.display="none";
     if(G.phase==="seekPhase")text="避開紅色視線移動，停下約 1 秒重新躲好";
@@ -10752,8 +10756,7 @@ $("fullBtn").onclick=async function(){
   }catch(e){$("optionNote").textContent="此瀏覽器未開放全螢幕，請改用系統瀏覽器或加到主畫面。";}
 };
 function switchView(){ firstPerson=true; } /* 第一人稱真人視野往前看 */
-function setMove(n){
-  if(paintMode) return;
+function setMove(n){   /* 畫畫移動中也可站立/蹲下/趴下 */
   if(n===0){G.pose=0;}   /* 站立：蹲下/趴下後站起來 */
   else{G.pose=G.pose===n?0:n;}
 }
@@ -10890,7 +10893,7 @@ function followView(dt){
   var pos, look;
   /* 人和鬼都是小小人物全程在畫面上：鏡頭在人物後上方跟隨往前看。
      躲的人直接在人物身上畫保護色；鬼是恐怖小白人、手拿愛的小手尋找。 */
-  var dist=paintMode?0.72:clamp(G.hideDistTarget||1.35,0.95,2.6);
+  var dist=paintMode?(speed>0.15?1.05:0.72):clamp(G.hideDistTarget||1.35,0.95,2.6);   /* 邊走邊畫鏡頭拉遠一點看路，站著畫拉近 */
   var camH=(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
   pos=new THREE.Vector3(playerPos.x-fx*dist,playerPos.y+Math.max(0.16,camH),playerPos.z-fz*dist);
   look=new THREE.Vector3(playerPos.x+fx*(paintMode?0.02:0.38),
