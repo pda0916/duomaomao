@@ -357,8 +357,8 @@
 <script>
 // Keep native scrolling inside menus only, including on mobile Safari.
 document.addEventListener("touchmove", function(e){
-  if(!e.cancelable) return;
-  const panel = e.target.closest(".card, #mapEditor, #palette");
+  if(!e.cancelable || e.target.matches("input[type=range]")) return;
+  const panel = e.target.closest(".card, #mapEditor, #palette, #options section");
   if(!panel || panel.scrollHeight <= panel.clientHeight || e.target.closest("canvas")){
     e.preventDefault();
   }
@@ -402,6 +402,46 @@ body.studioOn #hud,body.studioOn #palette,body.studioOn #ghostRadar,body.studioO
 <div id="studioColors"></div>
 </div></section>
 
+<style>
+#hud .tool,#options button,#options select,#pickColor,#cancelPick{border:1px solid #ffe0aa70;color:#fff3da;background:#282030e8;border-radius:16px;font:800 14px system-ui;min-height:40px;padding:7px 11px;touch-action:manipulation;pointer-events:auto;cursor:pointer}
+#hud .tool.on,#options #resumeGame,#pickColor{background:#ffcc72;color:#422910}
+#hud #btnMenu{display:none}
+#tools,#moves{display:flex;position:absolute;gap:5px;pointer-events:none;right:10px}
+#tools{top:calc(9px + env(safe-area-inset-top,0px))}
+#moves{bottom:calc(var(--moveY,143px) + env(safe-area-inset-bottom,0px))}
+#moves .tool{font-size:calc(14px * var(--buttonScale,1));padding:5px calc(10px * var(--buttonScale,1));min-height:calc(41px * var(--buttonScale,1))}
+#hud #topbar{max-width:calc(100vw - 202px)}
+#hud #btnAction,#hud #btnJump{transform-origin:bottom right;scale:var(--buttonScale,1)}
+#hud #joy{transform-origin:bottom left;scale:var(--joyScale,1);left:12px}
+#hud #btnAction{right:12px}
+#hud #btnJump{right:var(--jumpX,118px)}
+#options{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#100c1ac2;padding:12px;pointer-events:auto}
+#options[hidden],#cancelPick[hidden],#moves[hidden],#tools [hidden]{display:none}
+#options section{width:min(385px,94vw);max-height:90dvh;overflow:auto;touch-action:pan-y;border:1px solid #ffdb9780;border-radius:24px;background:#272134;padding:19px;box-shadow:0 12px 50px #0007}
+#options h2{font-size:20px;margin:0 0 14px;color:#ffda8e}
+#options label,#options .pair{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;font-size:14px}
+#options input{width:45%;accent-color:#ffbd6e;touch-action:none}
+#options .pair button{flex:1;position:static}
+#options #resumeGame{width:100%;font-size:16px}
+#options p{color:#f8d599;font-size:13px}
+#pickColor{width:100%;margin-top:5px;background:#276456;color:white}
+#cancelPick{position:fixed;z-index:34;top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);white-space:nowrap}
+body.picking #hud,body.picking #ghostMark,body.picking #ghostRadar,body.picking #togglePalette{visibility:hidden}
+#ghostRadar{top:40%}
+@media(max-width:370px){#hud #tools .tool{padding:5px 7px;font-size:12px}#hud #topbar{max-width:calc(100vw - 158px)}}
+@media(max-height:480px){#moves{bottom:calc(16px + env(safe-area-inset-bottom));right:calc(50% - 72px)}#ghostRadar{top:37%;right:6px}#hud #prompt{bottom:80px;max-width:36vw;font-size:11px}}
+</style>
+<div id="options" hidden><section>
+<h2 id="optionTitle">已暫停</h2>
+<label>搖桿大小<input id="joySize" type="range" min="70" max="135" step="5"><output id="joyPct"></output></label>
+<label>按鈕大小<input id="keySize" type="range" min="80" max="125" step="5"><output id="keyPct"></output></label>
+<label>畫質<select id="detail"><option value="low">省電</option><option value="medium">標準</option><option value="high">精細</option></select></label>
+<div class="pair"><button id="fullBtn">全螢幕</button><button id="btnSound">聲音：開</button></div>
+<div class="pair"><button id="menuBack">回主選單</button><button id="resetPrefs">恢復預設</button></div>
+<p id="optionNote"></p><button id="resumeGame">繼續遊戲</button>
+</section></div>
+<button id="cancelPick" hidden>點選場景吸色 · 按此取消</button>
+
 <div id="game"></div>
 <button id="ghostRadar" hidden type="button" aria-label="轉向鬼的位置"><b id="ghostArrow">↑</b><span id="ghostRange"></span><small>點我看鬼</small></button>
 <div id="ghostMark" hidden>鬼</div>
@@ -409,7 +449,8 @@ body.studioOn #hud,body.studioOn #palette,body.studioOn #ghostRadar,body.studioO
 <div id="hud" class="hidden">
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
   <button class="smallBtn" id="btnMenu" type="button">主選單</button>
-  <button class="smallBtn" id="btnSound" type="button">聲音：開</button>
+  <div id="tools"><button class="tool" id="viewBtn">第一人稱</button><button class="tool" id="pauseBtn" aria-label="暫停">Ⅱ</button><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
+  <div id="moves"><button class="tool" id="crouchBtn">蹲下</button><button class="tool" id="proneBtn">趴下</button><button class="tool" id="runBtn">奔跑</button></div>
   <div id="toast"></div>
   <div id="prompt"></div>
 
@@ -520,7 +561,7 @@ body.studioOn #hud,body.studioOn #palette,body.studioOn #ghostRadar,body.studioO
 <aside id="palette" class="hidden" aria-label="小調色盤">
   <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
   <div id="palCurrentRow"><span id="palCurrent"></span><span>目前的顏色</span></div>
-  <button id="openStudio">放大塗鴉 ✎</button><p id="palHint">可直接塗，或放大後分部位上色</p>
+  <button id="pickColor">吸取場景顏色</button><button id="openStudio">放大塗鴉 ✎</button><p id="palHint">可直接塗，或放大後分部位上色</p>
   <div class="palLabel">周圍的顏色</div>
   <div id="camoColors"></div>
   <div class="palLabel">其他顏色</div>
@@ -6081,6 +6122,7 @@ function roomZoneAt(x,z){
   if(best && bestD<=1.2){
     return { id:best.id, name:best.name, camoName:best.camoName, camo:best.camo, dist:bestD };
   }
+  if(currentBase==="toys")return {id:null,name:"拼圖地墊",camoName:"馬卡龍地墊",camo:["#ffdfa2","#91dac7","#f1aca1","#94c5e9"],dist:bestD};
   if(activeStation)return {id:null,name:currentBase==="reef"?"海床上":"發射平台上",camoName:currentBase==="reef"?"淺金沙地":"藍灰合金",camo:currentBase==="reef"?["#eccb91","#deb982","#ffe4b1","#ba9465"]:["#48577a","#576689","#223253","#55eeff"],dist:bestD};
   var nearWall=(x<-3.25||x>3.25||z<-2.25||z>2.25);
   if(nearWall){
@@ -6547,9 +6589,98 @@ function buildReef(){
   }
   W.finish();
 }
+function buildToyRoom(){
+  var W=createWorld("toys","巨型玩具房","積木城堡",[0,2.25],[3.5,-2.38]),root=W.root;
+  var red=0xe84b50,blue=0x4082cd,yellow=0xffc449,mint=0x33b695,cream=0xffebc4,brown=0xb86938,dark=0x432a31;
+  var candy=["#e84b50","#4082cd","#ffc449","#33b695"],honey=["#b86938","#f3ba74","#ffebc4","#432a31"];
+  var wallpaper=canvasTex(1024,512,function(c,w,h){
+    c.fillStyle="#a9dce5";c.fillRect(0,0,w,h);
+    for(var i=0;i<24;i++){c.fillStyle="#ffffff22";c.fillRect(i*44,0,22,h);}
+    for(var i=0;i<14;i++){
+      var x=i*167%1024,y=i*137%300+45;
+      c.fillStyle="#fff9ee";for(var j=-1;j<=1;j++){c.beginPath();c.arc(x+25*j,y+Math.abs(j)*7,24-6*Math.abs(j),0,7);c.fill();}
+    }
+    c.fillStyle="#f9cc81";c.fillRect(0,393,w,120);
+    for(var i=0;i<22;i++){c.fillStyle=["#dd6263","#517ebc","#e9ac3d","#319c89"][i%4];c.beginPath();c.moveTo(i*48,0);c.lineTo(i*48+44,0);c.lineTo(i*48+22,57);c.fill();}
+  });
+  W.thumb=wallpaper.image.toDataURL("image/jpeg",.8);
+  for(var i=0;i<4;i++){
+    var a=i*Math.PI/2,dist=i%2?4.08:3.08;
+    var wall=new THREE.Mesh(new THREE.PlaneGeometry(i%2?6.2:8.2,4),new THREE.MeshBasicMaterial({map:wallpaper}));
+    wall.rotation.y=a;wall.position.set(-Math.sin(a)*dist,2,-Math.cos(a)*dist);root.add(wall);
+  }
+  for(var x=0;x<8;x++)for(var z=0;z<6;z++){
+    var color=[0xffdfa2,0x91dac7,0xf1aca1,0x94c5e9][(x+z*3)%4];
+    root.add(rbox(.996,.12,.996,.035,color,x-3.5,-.06,z-2.5));
+  }
+  function round(g,r,col,x,y,z,sx,sy,sz){var m=ball(r,col,x,y,z);m.scale.set(sx||1,sy||1,sz||1);g.add(m);return m;}
+  function brick(g,x,y,z,w,h,d,col){
+    g.add(rbox(w,h,d,.045,col,x,y+h/2,z));
+    for(var i=-1;i<=1;i+=2)g.add(cyl(.085,.085,.055,col,x+i*w*.25,y+h+.025,z,12));
+  }
+  var g=W.landmark("bear","蜂蜜小熊",-2.68,-1.82,1.58,1.25,.48,[1,0],honey);
+  round(g,.63,brown,0,.66,0,1,1.1,.8);round(g,.47,cream,0,.65,.31,1,1,.56);
+  round(g,.69,brown,0,1.59,0,1,.94,.91);
+  for(var side of [-1,1]){
+    round(g,.245,brown,side*.48,2.05,0);round(g,.15,0xffbc85,side*.48,2.05,.16);
+    round(g,.24,brown,side*.59,.73,.12,1,1.65,1).rotation.z=side*.39;
+    round(g,.31,brown,side*.424,.27,.36);round(g,.19,cream,side*.424,.27,.62,1,1,.48);
+    round(g,.066,dark,side*.245,1.67,.563);round(g,.018,0xffffff,side*.245+.015,1.69,.62);
+    round(g,.13,red,side*.126,1.035,.565,1.14,.8,.48).rotation.z=side*.42;
+  }
+  round(g,.26,cream,0,1.45,.55,1,.79,.58);round(g,.088,dark,0,1.49,.694,1,.74,.5);
+  round(g,.074,yellow,0,1.035,.62);
+  for(var side of [-1,1]){
+    var g=W.landmark("castle"+side,side<0?"藍塔":"紅塔",.48+side*.91,-1.58,.74,.79,1.27,[0,1],candy);
+    for(var i=0;i<3;i++)brick(g,0,i*.44,0,.73,.431,.76,[yellow,side<0?blue:red,cream][i]);
+    g.add(cyl(.01,.53,.69,side<0?blue:red,0,1.72,0,4).rotateY(Math.PI/4),box(.19,.28,.03,dark,0,1.08,.39));
+    g.add(cyl(.016,.016,.41,brown,0,2.16,0,8),box(.31,.175,.025,side<0?red:blue,.16,2.26,0));
+  }
+  var lintel=new THREE.Group();root.add(lintel);W.bridge=lintel;
+  lintel.add(rbox(2.34,.29,.63,.045,mint,0,0,0));
+  for(var j=-2;j<=2;j++)lintel.add(box(.22,.2,.42,yellow,j*.32,.225,0));
+  var g=W.landmark("locomotive","嘟嘟小火車",2.48,.02,1.83,.86,.65,[0,1],candy);
+  g.add(rbox(1.8,.24,.79,.04,blue,0,.31,0),box(.65,.81,.71,red,.499,.77,0),rbox(.8,.1,.88,.035,yellow,.49,1.21,0));
+  g.add(cyl(.327,.327,1.02,mint,-.34,.66,0).rotateZ(Math.PI/2),cyl(.16,.10,.39,dark,-.63,1.09,0),cyl(.19,.19,.09,red,-.63,1.28,0));
+  for(var s of [-1,1]){
+    g.add(box(.36,.32,.02,0xa9e5fa,.48,.89,s*.36));
+    for(var j of [-.61,-.06,.55]){
+      g.add(cyl(.218,.218,.104,red,j,.22,s*.406).rotateX(Math.PI/2),cyl(.094,.094,.113,yellow,j,.22,s*.412).rotateX(Math.PI/2));
+    }
+  }
+  var g=W.landmark("drum","星星鼓",-2.63,.42,1.19,1.19,.87,[1,0],candy);
+  g.add(cyl(.565,.565,.79,red,0,.43,0),cyl(.57,.57,.05,cream,0,.86,0));
+  for(var y of [.09,.81])g.add(cyl(.606,.606,.09,blue,0,y,0));
+  for(var i=0;i<12;i++){
+    var a=i*Math.PI/6;var stick=box(.044,.76,.04,yellow,Math.sin(a)*.566,.453,Math.cos(a)*.566);
+    stick.rotation.order="YXZ";stick.rotation.y=a;stick.rotation.z=i%2?.39:-.39;g.add(stick);
+  }
+  var g=W.landmark("rings","彩虹套圈",-.52,.46,.94,.94,.19,[-1,0],candy);
+  g.add(cyl(.475,.475,.17,cream,0,.09,0),cyl(.066,.066,1.13,brown,0,.6,0));
+  for(var j=0;j<5;j++)shape(g,new THREE.TorusGeometry(.37-.05*j,.097,10,30),[blue,mint,yellow,0xff844d,red][j],0,.27+.185*j,0).rotation.x=Math.PI/2;
+  round(g,.125,yellow,0,1.18,0);
+  var g=W.landmark("duck","小黃鴨",2.71,1.98,1.1,.98,.59,[-1,0],candy);
+  round(g,.54,yellow,0,.41,0,1,.78,.9);round(g,.36,yellow,0,.96,.15);
+  round(g,.21,0xf96f2c,0,.92,.5,1,.39,.87);
+  for(var s of [-1,1]){round(g,.052,dark,s*.139,1.033,.469);round(g,.25,0xffae31,s*.39,.43,0,.76,.78,1.23);}
+  g.rotation.y=-.74;
+  [[-2.38,2.16],[2.8,-1.65],[.79,1.53]].forEach(function(p,i){
+    var g=W.landmark("block"+i,["ABC 積木","數字積木","木製跳台"][i],p[0],p[1],.79,.78,[.82,1.23,.41][i],i===2?[0,-1]:i===1?[0,1]:[-1,0],candy);
+    for(var j=0;j<[2,3,1][i];j++)brick(g,0,.41*j,0,.78,.397,.77,[blue,red,yellow,mint][(j+i)%4]);
+    var tex=canvasTex(128,128,function(c){c.fillStyle="#fff2ce";c.fillRect(0,0,128,128);c.fillStyle="#334977";c.font="bold 104px sans-serif";c.textAlign="center";c.fillText(["A","3","B"][i],64,103);});
+    var label=new THREE.Mesh(new THREE.PlaneGeometry(.33,.33),new THREE.MeshBasicMaterial({map:tex}));label.position.set(0,.2,.39);g.add(label);
+  });
+  [[-1.29,1.73],[1.81,1.13],[-1.36,-2.48],[3.56,-.96]].forEach(function(p,i){
+    var g=W.prop("toyCube"+i,p[0],p[1],.44,.44);
+    g.add(rbox(.44,.44,.44,.05,[blue,yellow,red,mint][i],0,.22,0));
+    for(var j=-1;j<=1;j++)round(g,.046,cream,j*.112,.22+j*.112,.22);
+  });
+  W.finish();
+}
+
 function initStations(){
   officeProps=movableProps;officeMeshes=movableMeshes;
-  buildOrbit();buildReef();MAP_BASES=captureBases();
+  buildOrbit();buildReef();buildToyRoom();MAP_BASES=captureBases();
 }
 function switchWorld(base){
   activeStation=stationMaps[base]||null;
@@ -6560,13 +6691,14 @@ function switchWorld(base){
   movableMeshes=activeStation?activeStation.meshes:officeMeshes;
   dragProp=null;dragPointerId=null;resetMovableProps();
   var sea=base==="reef";
+  if(base==="toys"){scene.background.setHex(0xffdfa2);scene.fog=null;ceilLight.color.setHex(0xfff5df);lampLight.color.setHex(0xffc997);return;}
   scene.background.setHex(sea?0x389cab:activeStation?0x100c34:0xe8dcc4);
   scene.fog=sea?new THREE.FogExp2(0x48adbc,.088):null;
   ceilLight.color.setHex(sea?0xc3fffb:activeStation?0xc0daff:0xffe4b8);
   lampLight.color.setHex(sea?0xffb892:activeStation?0x887aff:0xffc37a);
 }
 function bridgeSurface(){
-  var left=mapItemById("reef","arch-1"),right=mapItemById("reef","arch1");
+  var key=currentBase==="toys"?"castle":"arch";var left=mapItemById(currentBase,key+"-1"),right=mapItemById(currentBase,key+"1");
   var x=(left.curX+right.curX)/2,z=(left.curZ+right.curZ)/2,span=Math.hypot(left.curX-right.curX,left.curZ-right.curZ);
   var bridge=activeStation.bridge;
   bridge.visible=span<2.8 && span>.83;
@@ -6646,15 +6778,16 @@ function applyMap(base, state){
     if(it.tops.length && it.id!=="tape") it.groups.forEach(addLandingFaces);
     if(it.collider>=0) COLLIDER_TOPS[it.collider]=it.tops||[];
   });
-  if(base==="reef") bridgeSurface();
+  if(base==="reef"||base==="toys") bridgeSurface();
+  prepareView();
   buildClueProps();
   if(typeof registerMovableSurfaces==="function") registerMovableSurfaces();
   resetOfficeVisuals();
   menuMini.group.position.set(MAP_MINI[base][0],0,MAP_MINI[base][1]);
   var desc=$("menuDesc"), note=$("menuNote");
   if(desc&&note&&activeStation){
-    desc.textContent=activeStation.id==="reef"?"穿過海蝕拱門，在沉船與巨大珍珠貝之間搜尋。別漏掉珊瑚叢旁的小身影！":"登上發射平台，繞過曙光號火箭。看看月球車後方、旋轉星核下方和深空天線旁邊。";
-    note.textContent=activeStation.id==="reef"?"長按紫色海膽可移開，二段跳能登上海蝕拱門。":"長按橘白色電池可移開，利用跳台跳上太空艙。";
+    desc.textContent=currentBase==="toys"?"穿過積木城堡，跳上大鼓，繞到小熊和玩具火車背後找找看！":activeStation.id==="reef"?"穿過海蝕拱門，在沉船與巨大珍珠貝之間搜尋。別漏掉珊瑚叢旁的小身影！":"登上發射平台，繞過曙光號火箭。看看月球車後方、旋轉星核下方和深空天線旁邊。";
+    note.textContent=currentBase==="toys"?"長按彩色骰子就能拖動，二段跳可以登上城門。":activeStation.id==="reef"?"長按紫色海膽可移開，二段跳能登上海蝕拱門。":"長按橘白色電池可移開，利用跳台跳上太空艙。";
   }else if(desc&&note){
     desc.innerHTML="這是照辦公室照片重建的地圖：金屬網架層架、橘色長桌、綠隔板辦公桌、投影布幕、玻璃白板、淺綠置物櫃、滅火器和紙箱堆……到處都可能藏著小小人物。人物固定小小的、一開始是全白的，<b>站好躲起來後選顏色、直接在小人身上塗</b>，還能跳上桌子、箱子和層架上面躲。";
     note.textContent="辦公室是照你傳的照片重建的（沒有真人，螢幕、白板和標示只有簡化色塊）。多人連線在上方，單人模式在下方。";
@@ -7109,6 +7242,7 @@ var POSES=[
   { name:"手舉起", bodyY:0.02,  bodyZ:0,    bodyRotX:-0.06, armLx:0,     armRx:0,     armLz:-2.75, armRz:2.75,  legLx:0,     legRx:0,     legLz:-0.14, legRz:0.14,  headX:-0.16, headZ:0 }
 ];
 function poseName(i){ return POSES[((i%POSES.length)+POSES.length)%POSES.length].name; }
+POSES.push(Object.assign({},POSES[0],{name:"趴下",bodyY:.28,bodyZ:-.74,bodyRotX:1.53,armLx:-2.75,armRx:-2.75,armLz:-.38,armRz:.38,headX:-.65}));
 function applyPoseInstant(kid, pose){
   var P=POSES[pose]||POSES[0];
   kid.body.position.y=P.bodyY; kid.body.position.z=P.bodyZ; kid.body.rotation.x=P.bodyRotX;
@@ -7197,7 +7331,16 @@ function faceTowards(obj, targetAngle, dt, speed){
 /* ================= 輸入 ================= */
 var keys={}, joyVec={x:0,y:0};
 window.addEventListener("keydown",function(e){
+  if(!$("options").hidden){if(e.key==="Escape")resumePlay();return;}
+  if(e.key==="Escape"&&picking){reopenPalette();return;}
   if(!$("studio").hidden){if(e.key==="Escape")exitStudio();return;}
+  if(activePlay()&&!e.repeat){
+    if(e.key==="Escape"){settings();return;}
+    if(e.code==="KeyV")switchView();
+    if(e.code==="KeyC")setMove(1);
+    if(e.code==="KeyZ")setMove(6);
+    if(e.code==="ShiftLeft")setMove(-1);
+  }
   keys[e.key.toLowerCase()]=true;
   if(e.key===" " && !e.repeat){
     ensureAudio();
@@ -7216,7 +7359,7 @@ function joyMove(e){
   var dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
   var max=r.width/2-8, d=Math.hypot(dx,dy);
   if(d>max){ dx*=max/d; dy*=max/d; }
-  joyKnob.style.transform="translate(calc(-50% + "+dx+"px), calc(-50% + "+dy+"px))";
+  var scale=r.width/joyEl.offsetWidth;joyKnob.style.transform="translate(calc(-50% + "+dx/scale+"px), calc(-50% + "+dy/scale+"px))";
   joyVec.x=dx/max; joyVec.y=-dy/max;
   if(Math.hypot(joyVec.x,joyVec.y)<0.14){ joyVec.x=0; joyVec.y=0; }
 }
@@ -7287,6 +7430,7 @@ renderer.domElement.addEventListener("pointermove",function(e){
   lookLast={x:e.clientX,y:e.clientY};
   /* 躲起來之後一樣能自由滑動畫面看外面：左右轉一整圈、上下看，
      不會被鎖住，也不會因為調色盤開著就滑不動 */
+  if(firstPerson){camYaw-=dx*.006;eyeTilt=clamp(eyeTilt-dy*.005,-1.3,1.32);return;}
   if(G.mode==="seek"){
     if(e.buttons&2){zoomBy(Math.exp(dy*0.009));return;}
     camYaw-=dx*0.007;
@@ -7330,6 +7474,7 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
+  resumePlay();endPick();stopInput();clearFade();gameTasks=[];exposure=0;sprint=false;if(firstPerson)switchView();
   exitStudio();
   shakingFurniture.forEach(function(angle,group){group.rotation.z=angle;});
   shakingFurniture.clear();
@@ -7416,7 +7561,7 @@ function startSeek(){
   });
   $("menuWrap").classList.add("hidden");
   $("endWrap").classList.add("hidden");
-  $("hud").classList.remove("hidden");
+  $("hud").classList.remove("hidden");saveControls();
   $("btnAction").textContent="愛的小手";
   setHUD("用愛的小手打到躲起來的小小人物！","小人物 0 / 3");
   showToast("空中再按跳躍可二段跳。長按拖開道具，找到人按「愛的小手」！",4600);
@@ -7430,7 +7575,7 @@ function startHide(){
   menuMini.group.visible=false;
   $("menuWrap").classList.add("hidden");
   $("endWrap").classList.add("hidden");
-  $("hud").classList.remove("hidden");
+  $("hud").classList.remove("hidden");saveControls();
   setHUD("走到想躲的位置站好就好","不用按按鈕");
   showToast("躲藏 1 分鐘：小小白色人走到想躲的位置站好，旁邊小調色盤選顏色、直接在小人身上塗、按「姿勢」換姿勢；滑動旁邊看四周",4600);
 }
@@ -7443,6 +7588,7 @@ function goMenu(){
   $("menuWrap").classList.remove("hidden");
 }
 function endGame(won, title, text){
+  endPick();resumePlay();
   exitStudio();
   G.phase="end"; G.won=won;
   freeRing.visible=false;
@@ -7455,13 +7601,13 @@ function endGame(won, title, text){
   $("prompt").classList.remove("show");
   $("endTitle").textContent=title;
   $("endText").textContent=text;
-  setTimeout(function(){ $("endWrap").classList.remove("hidden"); }, won?700:900);
+  afterPlay(function(){ if(G.phase==="end")$("endWrap").classList.remove("hidden"); }, won?700:900);
   if(won){
     sfxWin();
     var p=player.group.visible?playerPos.clone():new THREE.Vector3(0,1,0);
     p.y=1.4;
     burst(p,[0xffd97a,0xff9d8a,0x8fd8c2,0xa8c8ff],60,2.8);
-    setTimeout(function(){ burst(new THREE.Vector3(rand(-2,2),1.8,rand(-1.5,1.5)),[0xffd97a,0x8fd8c2,0xf6b8c8],44,2.4); },350);
+    afterPlay(function(){ burst(new THREE.Vector3(rand(-2,2),1.8,rand(-1.5,1.5)),[0xffd97a,0x8fd8c2,0xf6b8c8],44,2.4); },350);
   }else{
     sfxLose();
   }
@@ -7546,15 +7692,17 @@ function hideIn(spot){
   player.group.scale.setScalar(HIDDEN_SCALE);   /* 大小固定，站好不會縮小 */
   playerBend=deepCrouch[spot.baseId||spot.id]&&spot.zoneDist<0.55?0.5:0.12;
   updateCamoMatch();
+  if(G.phase==="seekPhase")G.paletteFolded=true;
   if(!G.paletteFolded) openCamo();
   if(G.phase==="seekPhase"){
     if(!G.multi){
       /* 鬼的巡查清單裡加入玩家躲的位置，排在前面幾個檢查 */
+      G.seekerQueue=G.seekerQueue.filter(function(s){return !s.isPlayerPoint;});
       G.seekerQueue.splice(Math.min(2,G.seekerQueue.length),0,makePlayerSearchPoint());
-      G.seekerTotal=G.seekerChecks+G.seekerQueue.length;
+      G.seekerTotal=G.seekerChecks+G.seekerQueue.length+(seekerState&&seekerState.spot?1:0);
     }
     setHUD("站好了，畫上保護色！",spot.name);
-    showToast("站好了！在旁邊選顏色，直接在小人身上塗；滑動旁邊可以看外面情況",3400);
+    showToast("已重新躲好，可開調色盤補色",3400);
   }else{
     setHUD("站好了，選顏色直接在身上塗",spot.name);
     /* 躲藏共 1 分鐘，找位置和畫保護色都算在裡面 */
@@ -7570,6 +7718,7 @@ function hideHere(){
 }
 /* 躲藏時間內想換位置：直接走就好，走動會自動站起來，站好再自動躲好 */
 function unhide(){
+  endPick();
   G.hiddenSpot=null;
   G.standTimer=0;
   G.painting=false;
@@ -7630,6 +7779,7 @@ function makeSearchQueue(){
   return selected;
 }
 function startSeekerPhase(){
+  endPick();
   exitStudio();
   G.phase="seekPhase";
   G.timeLeft=300;   /* 鬼找人 5 分鐘 */
@@ -7638,14 +7788,14 @@ function startSeekerPhase(){
 
   /* 躲藏 1 分鐘到了還沒站好，就直接在站的地方躲好，不用按按鈕；
      小調色盤留著，鬼進來之後還能補色、滑動畫面看外面 */
-  if(!G.hiddenSpot) hideHere();
+  if(!G.hiddenSpot && G.grounded && inputVector().mag<.08) hideHere();
   G.seekerQueue=makeSearchQueue();
   G.seekerTotal=G.seekerQueue.length;
   setHUD("鬼進來了，不要出聲……","已檢查 0 / "+G.seekerTotal);
   updateCamoMatch();
   showToast(G.camoMatch>=0.65
-    ? "鬼進來了！保護色很像，點右側箭頭看鬼的位置。"
-    : "鬼進來了！點右側箭頭看鬼的位置，記得補上保護色。",3400);
+    ? "鬼來了！避開紅色視線再移動，停下就會重新躲好。"
+    : "鬼來了！避開紅色視線，換位置後記得補色。",3400);
   foldPalette();
   /* 鬼登場：從目前地圖的門進來（房間是房門、辦公室是玻璃滑門） */
   var entry=doorEntry();
@@ -7658,7 +7808,7 @@ function startSeekerPhase(){
 }
 var seekerState=null;
 function seekerNextSpot(){
-  if(G.seekerQueue.length===0 || G.seekerChecks>=G.seekerTotal){
+  if(G.seekerQueue.length===0){
     /* 鬼放棄 */
     showToast("鬼找累了，放棄了！",3000);
     var spotName=G.hiddenSpot?G.hiddenSpot.name:"房間裡";
@@ -7685,16 +7835,16 @@ function seekerArriveCheck(spot){
   }
   var inspection=seekerState;
   if(foundHere){
-    setTimeout(function(){
+    afterPlay(function(){
       if(G.phase!=="seekPhase" || seekerState!==inspection)return;
-      if(G.hiddenSpot && seekerDistance()<detectionRadius()){
+      if(canSpot()){
         caughtBySeeker("鬼靠近後認出了你");
       }else{
         seekerBend=0;G.seekerChecks++;seekerNextSpot();
       }
     },650);
   }else{
-    setTimeout(function(){
+    afterPlay(function(){
       if(G.phase!=="seekPhase" || seekerState!==inspection) return;
       seekerBend=0;
       G.seekerChecks++;
@@ -7711,7 +7861,7 @@ function seekerArriveCheck(spot){
 function seekerDistance(){
   return Math.hypot(seeker.group.position.x-playerPos.x,seeker.group.position.z-playerPos.z);
 }
-function detectionRadius(){return .24+1.12*(1-G.camoMatch);}
+function detectionRadius(){return (.24+1.12*(1-G.camoMatch))*(G.pose===6?.65:G.pose===1?.82:1);}
 function caughtBySeeker(reason){
 
   player.group.visible=true;
@@ -7720,9 +7870,9 @@ function caughtBySeeker(reason){
   G.phase="caught";
   seeker.swingT=0.45; sfxWhoosh();
   /* 被愛的小手打屁股：翹屁股動畫＋星星＋畫面震動，播完才結算 */
-  setTimeout(function(){ spankEffect(player,playerPos,true); },220);
+  afterPlay(function(){ spankEffect(player,playerPos,true); },220);
   showToast("啪啪啪！被愛的小手打到屁股了！",2600);
-  setTimeout(function(){
+  afterPlay(function(){
     endGame(false,"被找到了！",reason+"，鬼用愛的小手打到你的屁股了。下次躲好後把保護色塗得跟周圍更像一點！");
   },1500);
 }
@@ -7744,7 +7894,7 @@ $("btnAction").addEventListener("pointerdown",function(e){ e.preventDefault(); p
    在高處站好一樣能躲藏、換姿勢、上保護色；再跳一次就能跳下來 */
 function pressJump(){
   ensureAudio();
-  if(G.phase==="menu"||G.phase==="end"||G.phase==="caught") return;
+  if(!activePlay()||paused||picking) return;
   if(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker") return;
   if(G.checking || (!G.grounded && G.airJump)) return;
   G.airJump=!G.grounded;
@@ -7868,6 +8018,11 @@ $("openStudio").onclick=function(){
     list.appendChild(b);
     if(c===paintColor&&!list.querySelector(".picked"))b.classList.add("picked");
   });
+  if(!list.querySelector(".picked")){
+    var picked=paintColor,custom=list.lastElementChild;
+    custom.style.background=picked;custom.classList.add("picked");custom.setAttribute("aria-label","吸取顏色 "+picked);
+    custom.onclick=function(){selectPaintColor(picked,null);list.querySelectorAll("button").forEach(function(btn){btn.classList.toggle("picked",btn===custom);});};
+  }
   model.group.rotation.y=0;studioHistory=[];studioStats();
   $("studio").hidden=false;document.body.classList.add("studioOn");
 };
@@ -7967,7 +8122,7 @@ function paintAtScreen(x,y){
 var bodyPaintId=null, bodyPaintLast=null, bodyPaintMatchTimer=0;
 function tryStartBodyPaint(e){
   if(bodyPaintId!==null) return true;   /* 畫的時候其他手指不轉視角 */
-  if(!G.painting || !G.hiddenSpot || G.mode!=="hide") return false;
+  if(firstPerson || !G.painting || !G.hiddenSpot || G.mode!=="hide") return false;
   var c=playerScreenCenter();
   var nearFigure=Math.hypot(e.clientX-c.x,e.clientY-c.y)<44;
   if(!nearFigure && !raycastPlayer(e.clientX,e.clientY)) return false;
@@ -8088,7 +8243,7 @@ function spankEffect(kid,pos,isSelf){
 function cyclePose(){
   if(!G.hiddenSpot) return;
   ensureAudio(); sfxPop();
-  G.pose=(G.pose+1)%POSES.length;
+  sprint=false;G.pose=(G.pose+1)%POSES.length;
   $("btnPose").textContent="姿勢："+poseName(G.pose)+" ↻";
   showToast("姿勢換成「"+poseName(G.pose)+"」",1300);
 }
@@ -8834,7 +8989,7 @@ function mpUpdateRemotes(dt){
     var moving=dist>0.06;
     if(moving) r.walk+=dt*11;
     animateKid(r.kid,moving,r.walk,dt,0,
-      (r.role==="hider"&&r.hidden&&!r.found)?(r.pose||0):null);
+      (r.pose===1||r.pose===6||(r.role==="hider"&&r.hidden&&!r.found))?(r.pose||0):null);
     /* 躲藏階段找的人看不到躲的人（不會偷看到位置）；躲好後名牌也藏起來 */
     var hideFromSeeker=(G.mpRole==="seeker"&&G.phase==="hidePhase"&&r.role==="hider");
     g.visible=!hideFromSeeker;
@@ -8845,7 +9000,7 @@ function mpUpdateRemotes(dt){
   mp.stateAcc+=dt;
   if(mp.stateAcc>=0.1){
     mp.stateAcc=0;
-    mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace,
+    mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:G.mpRole==="seeker"?camYaw+Math.PI:playerFace,
       hidden:!!G.hiddenSpot&&!G.mpFound, found:G.mpFound, pose:G.pose });
   }
 }
@@ -9029,14 +9184,15 @@ function mpStartGame(msg){
   }
   $("menuWrap").classList.add("hidden");
   $("endWrap").classList.add("hidden");
-  $("hud").classList.remove("hidden");
+  $("hud").classList.remove("hidden");saveControls();
   $("btnAction").textContent="愛的小手";
   renderMpPlayers();
   sfxGiggle();
-  mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace, hidden:false, found:false, pose:G.pose });
+  mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:G.mpRole==="seeker"?camYaw+Math.PI:playerFace, hidden:false, found:false, pose:G.pose });
   if(G.mpRole==="hider") mpSendPaint();
 }
 function mpSetPhase(phase,timeLeft){
+  endPick();
   mp.phase=phase;
   G.phase=phase;
   G.timeLeft=timeLeft; mp.timeLeft=timeLeft;
@@ -9048,12 +9204,12 @@ function mpSetPhase(phase,timeLeft){
       sfxDoor();
     }else if(!G.hiddenSpot&&!G.mpFound){
       /* 還沒躲好就自動就地躲起來 */
-      hideHere();
+      if(G.grounded&&inputVector().mag<.08)hideHere();
       setHUD("找的人來了，不要出聲……","找人階段");
-      showToast("時間到！你就地站好躲起來了，找的人開始找了，滑動畫面看外面、不要出聲……",3600);
+      showToast("找的人來了！移動後停下約 1 秒就能重新躲好。",3600);
     }else{
       setHUD("找的人來了，不要出聲……","找人階段");
-      showToast("找的人開始找了！躲著不要動，手機響了也不要慌。",3600);
+      showToast("避開紅色視線再移動，停下約 1 秒就能重新躲好。",3600);
     }
   }
 }
@@ -9171,6 +9327,7 @@ function mpEndGame(seekerWon,title,text){
   mpOnEnd(seekerWon,title,text);
 }
 function mpOnEnd(seekerWon,title,text){
+  endPick();resumePlay();
   mp.phase="end";
   G.phase="end";
   if(G.painting) closeCamo();
@@ -9178,7 +9335,7 @@ function mpOnEnd(seekerWon,title,text){
   $("endTitle").textContent=title;
   $("endText").textContent=text+(iWon?" 你贏了！":" 下次再加油！");
   $("btnAgain").textContent="回大廳再玩一次";
-  setTimeout(function(){ $("endWrap").classList.remove("hidden"); },700);
+  afterPlay(function(){ if(G.phase==="end")$("endWrap").classList.remove("hidden"); },700);
   if(iWon){
     sfxWin();
     burst(new THREE.Vector3(playerPos.x,1.2,playerPos.z),[0xffd97a,0xff9d8a,0x8fd8c2],44,2.6);
@@ -9280,7 +9437,7 @@ function updatePlayer(dt){
   /* 躲藏不用按按鈕：白色小人走到想躲的位置、站穩約 1 秒就自動躲好，
      旁邊出現小調色盤；躲藏時間內想換位置直接走，站好再自動躲好 */
   var isHider=G.mode==="hide" && !G.mpFound && (!G.multi || G.mpRole==="hider");
-  if(isHider && G.phase==="hidePhase"){
+  if(isHider && (G.phase==="hidePhase"||G.phase==="seekPhase")){
     var inp0=inputVector();
     if(G.hiddenSpot){
       if(inp0.mag>0.35) unhide();
@@ -9290,8 +9447,6 @@ function updatePlayer(dt){
       G.standTimer+=dt;
       if(G.standTimer>0.9){ G.standTimer=0; hideHere(); }
     }
-  }else if(isHider && G.phase==="seekPhase" && !G.hiddenSpot && G.grounded){
-    hideHere();   /* 找人階段還沒躲好就直接在站的地方躲好（跳下來落地後也一樣） */
   }
   var canMove = (G.phase==="play") ||
     (G.phase==="hidePhase" && !G.hiddenSpot) ||
@@ -9310,12 +9465,12 @@ function updatePlayer(dt){
       var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);
       var dx=fx*inp.y+rx*inp.x, dz=fz*inp.y+rz*inp.x;
       var d=Math.hypot(dx,dz); dx/=d; dz/=d;
-      var speed=2.45*inp.mag;
+      var speed=(G.pose===6?.76:G.pose===1?1.38:sprint?3.95:2.45)*inp.mag;
       playerPos.x+=dx*speed*dt;
       playerPos.z+=dz*speed*dt;
       collide(playerPos,0.2,playerPos.y);
       playerFace=Math.atan2(dx,dz);
-      walkPhase+=dt*11*inp.mag;
+      walkPhase+=dt*(sprint?16:11)*inp.mag;
       moving=true;
       stepTimer-=dt;
       if(stepTimer<=0){ stepTimer=0.34; sfxStep(); }
@@ -9345,7 +9500,12 @@ function updatePlayer(dt){
   player.group.position.copy(playerPos);
   faceTowards(player.group,playerFace,dt,12);
   animateKid(player,moving,walkPhase,dt,playerBend,
-    (G.mode==="hide"&&G.hiddenSpot&&!G.mpFound&&G.phase!=="end")?G.pose:null);
+    (G.grounded&&activePlay()&&(G.pose===1||G.pose===6||G.hiddenSpot))?G.pose:null);
+  if(moving&&G.grounded&&(G.pose===1||G.pose===6)){
+    var crawl=Math.sin(walkPhase)*.22;
+    player.legL.rotation.x=POSES[G.pose].legLx+crawl;player.legR.rotation.x=POSES[G.pose].legRx-crawl;
+    player.armL.rotation.x=POSES[G.pose].armLx-crawl;player.armR.rotation.x=POSES[G.pose].armRx+crawl;
+  }
   if(G.phase==="menu"){
     player.armR.rotation.x=-2.7;
     player.armR.rotation.z=Math.sin(performance.now()*0.006)*0.45;
@@ -9420,7 +9580,7 @@ function updateSeeker(dt){
   /* 鬼巡查經過玩家躲的位置旁邊時也會注意到（保護色越好，要靠越近） */
   if(G.phase==="seekPhase" && G.hiddenSpot && seekerState && seekerState.mode==="go" &&
      G.seekerEnterTimer<=0){
-    if(seekerDistance()<detectionRadius()*.72){
+    if(canSpot() && seekerDistance()<detectionRadius()*.72){
       seekerArriveCheck(makePlayerSearchPoint());
     }
   }
@@ -9444,7 +9604,7 @@ function updateTimers(dt){
     G.timeLeft-=dt;
     if(G.seekerEnterTimer>0) G.seekerEnterTimer-=dt;
 
-    if(!G.hiddenSpot && G.grounded) hideHere();   /* 站著就自動躲好 */
+
     if(G.timeLeft<=0 && G.phase==="seekPhase"){
       G.timeLeft=0;
       var spotName=G.hiddenSpot?G.hiddenSpot.name:"房間裡";
@@ -9474,6 +9634,7 @@ function showEdgePrompt(text){
   },2800);
 }
 function updatePrompt(){
+  mobileHud();
   var btn=$("btnAction");
   $("btnJump").style.display=
     (G.phase==="play"||G.phase==="hidePhase"||G.phase==="seekPhase") && !(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker")?"block":"none";
@@ -9486,6 +9647,7 @@ function updatePrompt(){
   var canPaint=G.mode==="hide" && !!G.hiddenSpot && !G.mpFound &&
     (G.phase==="hidePhase"||G.phase==="seekPhase");
   $("togglePalette").hidden=!(canPaint && G.paletteFolded);
+  if(picking&&!canPaint)endPick();
   var wantPalette=canPaint && !G.paletteFolded;
   if(wantPalette && (!G.painting || G.paletteSpotId!==G.hiddenSpot.id)) openCamo();
   else if(!wantPalette && G.painting) closeCamo();
@@ -9507,7 +9669,7 @@ function updatePrompt(){
       btn.style.display="none";
       text=G.phase==="hidePhase"
         ? "點調色盤可以上色，滑動畫面看四周"
-        : "找的人進來了，滑動畫面看外面，躲著不要出聲……";
+        : "找的人進來了！避開紅色視線，移動後停下就能重新躲好";
     }else{
       btn.style.display="none";
       text="站好就躲好了，不用按按鈕";
@@ -9528,7 +9690,7 @@ function updatePrompt(){
     text="點調色盤可以上色，滑動畫面看四周";
   }else if(G.mode==="hide"){
     btn.style.display="none";
-    if(G.phase==="seekPhase")text="滑動畫面觀察鬼的位置，點調色盤可以補色";
+    if(G.phase==="seekPhase")text="避開紅色視線移動，停下約 1 秒重新躲好";
   }
   showEdgePrompt(text);
 }
@@ -9563,7 +9725,7 @@ $("ghostRadar").addEventListener("click",function(){
   var p=visibleHunter();
   if(!p) return;
   camYaw=Math.atan2(playerPos.x-p.x,playerPos.z-p.z);
-  camPitch=0.48;
+  camPitch=0.48;eyeTilt=0;
   G.hideDistTarget=Math.max(2.7,G.hideDistTarget);
 });
 var hunterPoint=new THREE.Vector3(), hunterView=new THREE.Vector3();
@@ -9606,6 +9768,7 @@ function updateCamera(dt){
     camera.lookAt(camLookTarget);
     return;
   }
+  if(firstPerson&&activePlay()){eyeView();return;}
   if(G.mode==="hide" && G.hiddenSpot && G.phase!=="end"){
     /* 躲起來之後一樣能自由滑動畫面看外面情況：鏡頭繞著小小的自己
        轉一整圈、上下看、兩指縮放，鬼從哪邊來都看得到 */
@@ -9642,7 +9805,9 @@ function animate(){
   var now=performance.now();
   var dt=Math.min(0.05,(now-lastT)/1000);
   lastT=now;
+  if(paused)return;
   try{
+    tickTasks(dt);
     if(activeStation) activeStation.motion.forEach(function(move){move(now*.001);});
     updateTweens(dt);
     updatePlayer(dt);
@@ -9658,7 +9823,7 @@ function animate(){
       camera.position.y+=rand(-sh,sh)*0.7;
       camera.rotation.z+=rand(-sh,sh)*0.35;
     }
-    updateHunterIndicator();
+    updateHunterIndicator();updateSight(dt);fadeBlockers(dt);
     updateParticles(dt);
     /* 腳下提示圈跟著玩家：躲藏時表示站這裡就能躲，
        找人時放大成檢查範圍，表示站這裡就能查周圍 */
@@ -9689,7 +9854,14 @@ function animate(){
       menuMini.armR.rotation.z=Math.sin(now*0.006)*0.45;
       menuMini.group.position.y=Math.abs(Math.sin(now*0.0024))*0.02;
     }
-    if($("studio").hidden) renderer.render(scene,camera);else renderStudio();
+    if($("studio").hidden){
+      var showSelf=player.group.visible;
+      if(firstPerson&&activePlay()){player.group.visible=false;freeRing.visible=false;}
+      if(picking){fan.visible=false;freeRing.visible=false;}
+      renderer.render(scene,camera);
+      player.group.visible=showSelf;
+      if(picking)sampleScene();
+    }else renderStudio();
   }catch(err){
     if(!frameErrorShown){
       frameErrorShown=true;
@@ -9700,8 +9872,199 @@ function animate(){
   }
 }
 
+var prefs={joy:100,key:100,detail:renderer.lowPowerMode?"low":"medium"};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem("seekControls2")||"{}"));}catch(ignore){}
+var paused=false,pausedAt=0,firstPerson=false,sprint=false,eyeTilt=.09,gameTasks=[],samplePoint=null,picking=false;
+function activePlay(){return ["hidePhase","seekPhase","play"].includes(G.phase);}
+function saveControls(){
+  var joy=prefs.joy/100,key=prefs.key/100,style=document.documentElement.style;
+  var narrow=innerHeight<=480;
+  var width=innerWidth-34,joyW=(joyEl.offsetWidth||parseFloat(getComputedStyle(joyEl).width)||124)*joy,keyW=((parseFloat(getComputedStyle($("btnJump")).width)||74)+96+10)*key;
+  var factor=Math.min(1,width/(joyW+keyW+(narrow?165:0)));
+  if(!narrow && innerHeight>640 && width<joyW+keyW){
+    // Stack jump above the action button on small phones.
+    style.setProperty("--jumpX","14px");
+    $("btnJump").style.bottom="calc("+(42+98*key)+"px + env(safe-area-inset-bottom,0px))";
+    style.setProperty("--moveY",(49+175*key)+"px");
+    factor=Math.min(1,width/(joyW+96*key));
+  }else{
+    $("btnJump").style.bottom="";
+    style.setProperty("--jumpX",(18+98*key*factor)+"px");
+    style.setProperty("--moveY",(44+96*key*factor)+"px");
+  }
+  style.setProperty("--joyScale",joy*factor);style.setProperty("--buttonScale",key*factor);
+  $("prompt").style.bottom=narrow?"80px":"calc(var(--moveY) + 60px + env(safe-area-inset-bottom,0px))";
+  $("joyPct").textContent=prefs.joy+"%";$("keyPct").textContent=prefs.key+"%";
+  $("joySize").value=prefs.joy;$("keySize").value=prefs.key;$("detail").value=prefs.detail;
+  try{localStorage.setItem("seekControls2",JSON.stringify(prefs));}catch(ignore){}
+}
+function quality(){
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,{low:.85,medium:1.4,high:2}[prefs.detail]));
+  renderer.shadowMap.enabled=prefs.detail!=="low";
+  renderer.shadowMap.type=prefs.detail==="high"?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
+  scene.traverse(function(m){if(m.material)m.material.needsUpdate=true;});
+  fitCamera();
+}
+$("joySize").oninput=function(){prefs.joy=+this.value;saveControls();};
+$("keySize").oninput=function(){prefs.key=+this.value;saveControls();};
+$("detail").onchange=function(){prefs.detail=this.value;saveControls();quality();};
+$("resetPrefs").onclick=function(){prefs={joy:100,key:100,detail:"medium"};saveControls();quality();};
+window.addEventListener("resize",saveControls);
+function afterPlay(fn,ms){gameTasks.push({fn:fn,left:ms/1000});}
+function tickTasks(dt){
+  for(var i=gameTasks.length-1;i>=0;i--){
+    var task=gameTasks[i];if(task&&(task.left-=dt)<=0){gameTasks.splice(i,1);task.fn();}
+  }
+}
+function stopInput(){
+  keys={};joyEnd({pointerId:joyId});lookPointers={};lookId=null;cancelPropHold();
+  if(dragProp)propDragEnd({pointerId:dragPointerId});
+  if(bodyPaintId!==null)bodyPaintEnd({pointerId:bodyPaintId});
+}
+function settings(){
+  if(!activePlay()||!$("options").hidden)return;
+  stopInput();paused=!G.multi;pausedAt=performance.now();
+  $("options").hidden=false;$("optionTitle").textContent=paused?"已暫停 · 遊戲設定":"遊戲設定 · 多人遊戲仍在進行";
+  $("optionNote").textContent="按鍵會配合螢幕寬度調整。電腦按 V 切換視角，C 蹲下，Z 趴下，左 Shift 奔跑。";
+  $("resumeGame").textContent=paused?"繼續遊戲":"返回遊戲";
+}
+function resumePlay(){
+  if(paused){G.startTime+=performance.now()-pausedAt;lastT=performance.now();}
+  paused=false;$("options").hidden=true;
+}
+$("configBtn").onclick=settings;$("pauseBtn").onclick=settings;
+$("resumeGame").onclick=resumePlay;
+$("menuBack").onclick=function(){resumePlay();$("btnMenu").click();};
+document.addEventListener("visibilitychange",function(){if(document.hidden&&!G.multi&&activePlay()){exitStudio();endPick();settings();}});
+function fullLabel(){$("fullBtn").textContent=document.fullscreenElement||document.webkitFullscreenElement?"退出全螢幕":"全螢幕";}
+document.addEventListener("fullscreenchange",fullLabel);document.addEventListener("webkitfullscreenchange",fullLabel);
+$("fullBtn").onclick=async function(){
+  try{
+    var root=document.documentElement;
+    if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+    else await (root.requestFullscreen||root.webkitRequestFullscreen).call(root);
+    fullLabel();
+  }catch(e){$("optionNote").textContent="此瀏覽器未開放全螢幕，請改用系統瀏覽器或加到主畫面。";}
+};
+function switchView(){
+  firstPerson=!firstPerson;eyeTilt=.09;
+  if(firstPerson && G.painting)showToast("第一人稱請用放大塗鴉上色",1600);
+  if(!firstPerson && activePlay()){updateCamera(2);camera.updateMatrixWorld();occlusionClock=0;}
+  $("viewBtn").textContent=firstPerson?"第三人稱":"第一人稱";
+  $("viewBtn").classList.toggle("on",firstPerson);
+}
+$("viewBtn").onclick=switchView;
+function setMove(n){
+  if(n===-1){sprint=!sprint;G.pose=0;}
+  else{sprint=false;G.pose=G.pose===n?0:n;}
+  $("btnPose").textContent="姿勢："+poseName(G.pose)+" ↻";
+}
+$("crouchBtn").onclick=function(){setMove(1);};$("proneBtn").onclick=function(){setMove(6);};$("runBtn").onclick=function(){setMove(-1);};
+function mobileHud(){
+  $("moves").hidden=!activePlay()||(G.multi&&G.mpRole==="seeker"&&G.phase==="hidePhase");
+  $("pauseBtn").hidden=!!G.multi;
+  $("crouchBtn").classList.toggle("on",G.pose===1);$("proneBtn").classList.toggle("on",G.pose===6);$("runBtn").classList.toggle("on",sprint);
+}
+function endPick(){picking=false;samplePoint=null;$("cancelPick").hidden=true;document.body.classList.remove("picking");}
+$("pickColor").onclick=function(){foldPalette();picking=true;$("cancelPick").hidden=false;document.body.classList.add("picking");};
+function reopenPalette(){endPick();if(G.hiddenSpot&&activePlay()){G.paletteFolded=false;openCamo();}}
+$("cancelPick").onclick=reopenPalette;
+function sampleScene(){
+  if(!samplePoint)return;
+  var gl=renderer.getContext(),pixel=new Uint8Array(4),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+  gl.readPixels(clamp(Math.floor(samplePoint.x*w/innerWidth),0,w-1),clamp(h-1-Math.floor(samplePoint.y*h/innerHeight),0,h-1),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+  var color="#"+Array.from(pixel.slice(0,3)).map(function(n){return n.toString(16).padStart(2,"0");}).join("");
+  reopenPalette();selectPaintColor(color,null);showToast("已吸取 "+color+"，可直接塗色或放大塗鴉",1800);
+}
+renderer.domElement.addEventListener("pointerdown",function(e){
+  if(picking){samplePoint={x:e.clientX,y:e.clientY};e.stopImmediatePropagation();e.preventDefault();}
+},true);
+var viewRay=new THREE.Raycaster(),occlusionTargets=[],faded=new Map(),occlusionClock=0;
+function clearFade(){
+  faded.forEach(function(original,m){m.material.dispose();m.material=original;});faded.clear();
+}
+function prepareView(){
+  clearFade();occlusionTargets=[];
+  var world=activeStation?activeStation.root:officeGroup;
+  world.updateMatrixWorld(true);
+  world.children.forEach(function(child){
+    if(child.visible && (child.isGroup || (child.isMesh && child.geometry.type!=="PlaneGeometry" && child.material.side!==THREE.BackSide)))occlusionTargets.push(child);
+  });
+  if(!activeStation)movableProps.forEach(function(p){occlusionTargets.push(p.group);});
+}
+function fadeBlockers(dt){
+  if(firstPerson||!activePlay()||picking||!$("studio").hidden){clearFade();return;}
+  occlusionClock-=dt;if(occlusionClock>0)return;occlusionClock=.10;
+  var point=playerPos.clone();point.y+=G.pose===6?.06:.19;
+  var dir=point.sub(camera.position),d=dir.length(),next=new Set();
+  viewRay.set(camera.position,dir.normalize());viewRay.far=Math.max(0,d-.065);
+  occlusionTargets.forEach(function(obj){
+    if(viewRay.intersectObject(obj,true).length){
+      obj.traverseVisible(function(m){if(m.isMesh&&m.material&&!Array.isArray(m.material))next.add(m);});
+    }
+  });
+  faded.forEach(function(mat,m){if(!next.has(m)){m.material.dispose();m.material=mat;faded.delete(m);}});
+  next.forEach(function(m){
+    if(faded.has(m))return;
+    var original=m.material;
+    if(original.opacity<.22)return;
+    faded.set(m,original);m.material=original.clone();m.material.transparent=true;m.material.opacity=.2;m.material.depthWrite=false;
+  });
+}
+var visionSteps=48,visionAngle=.72,visionRange=2.65,exposure=0;
+var fanGeo=new THREE.BufferGeometry(),fanPos=new THREE.BufferAttribute(new Float32Array((visionSteps+2)*3),3);
+fanGeo.setAttribute("position",fanPos);
+var triangles=[];for(var si=0;si<visionSteps;si++)triangles.push(0,si+1,si+2);
+fanGeo.setIndex(triangles);
+var fan=new THREE.Mesh(fanGeo,new THREE.MeshBasicMaterial({color:0xff182b,transparent:true,opacity:.36,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));
+fan.frustumCulled=false;fan.visible=false;fan.renderOrder=3;scene.add(fan);
+function sightLength(p,angle){
+  var dx=Math.sin(angle)||1e-8,dz=Math.cos(angle)||1e-8;
+  var far=Math.min(visionRange,((dx>0?ROOM.x:-ROOM.x)-p.x)/dx,((dz>0?ROOM.z:-ROOM.z)-p.z)/dz);
+  for(var c of colliders){
+    var a=(c.minX-p.x)/dx,b=(c.maxX-p.x)/dx,l=(c.minZ-p.z)/dz,r=(c.maxZ-p.z)/dz;
+    var near=Math.max(Math.min(a,b),Math.min(l,r));
+    if(near>0 && near<far && near<=Math.min(Math.max(a,b),Math.max(l,r)))far=near;
+  }
+  return far;
+}
+function inSight(p,face){
+  var dx=playerPos.x-p.x,dz=playerPos.z-p.z,d=Math.hypot(dx,dz);
+  var a=Math.atan2(dx,dz);
+  return (d<.18||Math.cos(a-face)>=Math.cos(visionAngle)) && d<=sightLength(p,a)+.03;
+}
+function updateSight(dt){
+  var p=visibleHunter();
+  fan.visible=!!p && !G.mpFound;
+  if(!fan.visible){exposure=0;return;}
+  var face=(G.multi?mp.remotes[mp.seekerId].kid.group:seeker.group).rotation.y;
+  fan.position.set(p.x,.047,p.z);
+  for(var i=0;i<=visionSteps;i++){
+    var a=face+visionAngle*(2*i/visionSteps-1),d=sightLength(p,a);
+    fanPos.setXYZ(i+1,d*Math.sin(a),0,d*Math.cos(a));
+  }
+  fanPos.needsUpdate=true;
+  var exposed=inSight(p,face);
+  fan.material.opacity=exposed?.54:.31;
+  if(G.multi||G.seekerEnterTimer>0)return;
+  if(!G.hiddenSpot && exposed){
+    exposure+=dt*(sprint?1.65:G.pose===6?.5:G.pose===1?.72:1);
+    if(exposure>.56)caughtBySeeker("你在鬼的視線裡移動，被發現了");
+  }else exposure=Math.max(0,exposure-dt*2);
+}
+function canSpot(){
+  return G.hiddenSpot && seekerDistance()<detectionRadius() && inSight(seeker.group.position,seeker.group.rotation.y);
+}
+function eyeView(){
+  var h=G.pose===6?.10:G.pose===1?.175:.266;
+  camera.position.copy(playerPos);camera.position.y+=h;
+  camera.rotation.order="YXZ";camera.rotation.set(-eyeTilt,camYaw,0,"YXZ");
+  camLookTarget.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()));
+}
+
 initMaps();
 goMenu();
+saveControls();quality();
 camera.position.set(3.6,3.0,4.4);
 animate();
 window.gameReady=true;
