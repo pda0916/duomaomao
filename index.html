@@ -21,7 +21,7 @@
   body { position:fixed; inset:0; -webkit-touch-callout:none; }
   #game, #hud { touch-action:none; }
   .card { overscroll-behavior:none; touch-action:pan-y; }
-  #palette { overscroll-behavior:contain; touch-action:pan-x; -webkit-overflow-scrolling:touch; scroll-behavior:smooth; }
+  #palette { overscroll-behavior:contain; touch-action:pan-x; -webkit-overflow-scrolling:touch; scroll-behavior:auto; }
   #game { position:fixed; inset:0; }
   #game canvas { display:block; touch-action:none; }
 
@@ -328,7 +328,9 @@
 document.addEventListener("touchmove", function(e){
   if(!e.cancelable || e.target.matches("input[type=range]")) return;
   const panel = e.target.closest(".card, #palette, #options section");
-  if(!panel || panel.scrollHeight <= panel.clientHeight || e.target.closest("canvas")){
+  // 調色盤是左右捲動：scrollWidth>clientWidth 也要放行，否則 preventDefault 會把橫向滑動吃掉
+  const canScroll = panel && (panel.scrollHeight > panel.clientHeight || panel.scrollWidth > panel.clientWidth);
+  if(!canScroll || e.target.closest("canvas")){
     e.preventDefault();
   }
 }, {passive:false});
@@ -9075,6 +9077,36 @@ function bindSwatchTap(b,c){
   });
   b.addEventListener("click",function(e){ e.preventDefault(); });
 }
+/* 調色盤手動拖曳捲動：手指左右滑直接捲動顏色列（原生捲動被攔截時也有效），輕點仍選色 */
+(function(){
+  var pal=$("palette"), pid=null, startX=0, startScroll=0, dragging=false, suppressClick=false;
+  pal.addEventListener("pointerdown",function(e){
+    if(pid!==null) return;
+    pid=e.pointerId; startX=e.clientX; startScroll=pal.scrollLeft; dragging=false;
+  });
+  pal.addEventListener("pointermove",function(e){
+    if(e.pointerId!==pid) return;
+    var dx=e.clientX-startX;
+    if(!dragging && Math.abs(dx)>10){
+      dragging=true;
+      try{ pal.setPointerCapture(pid); }catch(err){}
+    }
+    if(dragging){
+      pal.scrollLeft=startScroll-dx;
+      e.preventDefault();
+    }
+  });
+  function endDrag(e){
+    if(e.pointerId!==pid) return;
+    if(dragging) suppressClick=true;
+    pid=null; dragging=false;
+  }
+  pal.addEventListener("pointerup",endDrag);
+  pal.addEventListener("pointercancel",endDrag);
+  pal.addEventListener("click",function(e){
+    if(suppressClick){ suppressClick=false; e.preventDefault(); e.stopPropagation(); }
+  },true);
+})();
 var PAINT_COLORS=["#ff5252","#ff8c42","#ffb340","#ffd166","#fff3b0","#b8e986","#58b368","#1e7a4f","#7fd1c0","#4ac3d9","#4a90d9","#2b4c9b","#7b61c9","#c961c9","#ff7eb6","#ffb3c1","#f2c9a0","#d9a066","#a9713f","#8a5a34","#5c4033","#9aa0a6","#6b7280","#3f454b","#2b2b2b","#f5f0e6","#ffffff","#d8cfc0"];
 PAINT_COLORS.forEach(function(c){
   var b=document.createElement("button");
