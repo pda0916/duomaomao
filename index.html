@@ -459,62 +459,138 @@ body.picking #hud,body.picking #ghostMark,body.picking #ghostRadar,body.picking 
   <button id="btnAction" type="button">找找看</button>
 </div>
 
+<style id="homeRedesign">
+  /* ===== 首頁重新設計（2026-12-15）：只改版面與視覺，功能 id 與 JS 不變 ===== */
+  #menuWrap{align-items:center;justify-content:center;padding:14px 10px calc(14px + env(safe-area-inset-bottom,0px))}
+  #menuWrap .card{width:min(1020px,97vw);max-height:calc(100dvh - 28px);margin:0;padding:0;overflow-y:auto;border-radius:28px;
+    background:linear-gradient(160deg,rgba(38,28,18,.94),rgba(18,26,24,.94) 58%,rgba(24,20,34,.94));
+    border:1px solid rgba(255,217,150,.45);box-shadow:0 28px 80px rgba(0,0,0,.65);scrollbar-width:thin}
+  .homeHero{padding:26px 28px 6px;text-align:center}
+  .homeBadge{display:inline-block;padding:5px 14px;border-radius:999px;background:rgba(255,179,64,.16);
+    border:1px solid rgba(255,201,107,.55);color:#ffd97a;font-size:12.5px;font-weight:900;letter-spacing:.14em}
+  .homeHero h1{font-size:clamp(38px,7vw,58px);margin:10px 0 6px;line-height:1.1;
+    background:linear-gradient(92deg,#ffe9a8,#ffb340 55%,#8fd8c2);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .homeHero #menuDesc{max-width:720px;margin:0 auto;font-size:14.5px;line-height:1.7;color:#f0e2c8}
+  .homeSteps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:16px auto 4px;max-width:760px}
+  .homeSteps span{flex:1 1 180px;padding:10px 12px;border-radius:14px;background:rgba(255,247,234,.07);
+    border:1px solid rgba(255,214,150,.25);font-size:13px;font-weight:800;color:#ffe9c4;line-height:1.5}
+  .homeSteps b{display:block;font-size:15px;color:#8fd8c2;margin-bottom:2px}
+  .homeGrid{display:grid;grid-template-columns:1fr;gap:14px;padding:16px 20px 4px}
+  @media(min-width:860px){.homeGrid{grid-template-columns:1.15fr .85fr;align-items:start}}
+  .homePanel{border-radius:20px;padding:18px;background:rgba(255,247,234,.055);border:1px solid rgba(255,214,150,.28)}
+  .homePanel h2{font-size:22px;margin:0 0 6px;color:#ffd97a}
+  .homePanel .panelSub{font-size:12.5px;color:#d9c8a8;line-height:1.65;margin:0 0 12px}
+  #mpSection{margin:0;border:2px solid rgba(143,216,194,.6);background:linear-gradient(165deg,rgba(24,48,40,.75),rgba(16,30,28,.6))}
+  #mpSection h2{color:#8fd8c2;font-size:24px}
+  #mpSection .mpHint{font-size:13px}
+  #mpSection .mpRow{gap:9px}
+  #mpSection .mpInput{min-height:54px;border-radius:14px;font-size:17px;background:rgba(0,0,0,.28)}
+  #mpSection .mpBtn{min-height:54px;border-radius:14px;font-size:17px;padding:12px 20px}
+  #mpRoomBox{border:1px dashed rgba(255,217,122,.6);border-radius:16px;padding:14px}
+  #mpRoomCode{font-size:34px;text-align:center}
+  .mpRoomLabel{text-align:center}
+  #mpStart{font-size:20px;padding:16px;border-radius:16px}
+  #mapSection{margin:0;border-top:none;padding:18px}
+  #mapChips{gap:9px}
+  .mapChip{border-radius:15px;padding:7px 9px 7px 7px}
+  .mapChip img{width:64px;height:42px;border-radius:10px}
+  .mapBtnRow .mapBtn{flex:1;min-height:50px;border-radius:14px;font-size:15px}
+  .soloPanel .modeRow{margin:0;flex-direction:column;gap:10px}
+  .soloPanel .modeBtn{flex:none;width:100%;border-radius:16px;padding:15px 17px}
+  .soloPanel .modeBtn b{font-size:19px}
+  .homeFoot{padding:6px 28px 24px}
+  .homeFoot details{border:1px solid rgba(255,214,150,.3);border-radius:14px;padding:10px 15px;background:rgba(255,247,234,.045)}
+  .homeFoot summary{cursor:pointer;font-weight:900;color:#ffd97a;font-size:14.5px;min-height:30px}
+  .homeFoot .howto{margin-top:8px}
+  .homeFoot .note{text-align:center;margin-top:12px}
+  @media(max-width:640px){
+    #menuWrap{padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px))}
+    #menuWrap .card{border-radius:22px;max-height:calc(100dvh - 16px)}
+    .homeHero{padding:20px 16px 2px}
+    .homeGrid{padding:12px 12px 2px;gap:11px}
+    .homePanel,#mapSection{padding:15px 14px}
+    .homeSteps span{flex:1 1 100px;padding:8px 9px;font-size:12px}
+    #mpSection .mpBtn{flex:1}
+    .homeFoot{padding:4px 14px 18px}
+  }
+</style>
 <div class="cardWrap" id="menuWrap">
   <div class="card">
-    <h1>3D 躲貓貓</h1>
-    <p id="menuDesc">這是照辦公室照片重建的地圖：金屬網架層架、橘色長桌、綠隔板辦公桌、投影布幕、玻璃白板、淺綠置物櫃、滅火器和紙箱堆……到處都可能藏著小小人物。人物固定小小的、一開始是全白的，<b>站好躲起來後選顏色、直接在小人身上塗</b>，還能跳上桌子、箱子和層架上面躲。</p>
+    <header class="homeHero">
+      <span class="homeBadge">多人躲貓貓 · 上保護色</span>
+      <h1>3D 躲貓貓</h1>
+      <p id="menuDesc">白色小人走到想躲的位置站好，選顏色直接在身上塗，躲進辦公室的桌子、箱子和層架之間。找的人拿愛的小手，打到屁股就找到！</p>
+      <div class="homeSteps">
+        <span><b>1 · 選地圖</b>辦公室或自己做的地圖</span>
+        <span><b>2 · 邀朋友</b>建立房間，用 LINE 傳房間碼</span>
+        <span><b>3 · 開始躲</b>躲 1 分鐘，找 5 分鐘</span>
+      </div>
+    </header>
 
-    <section id="mpSection" aria-label="多人遊玩">
-      <h2>多人遊玩</h2>
-      <p class="mpHint">跟朋友用連結加入同一個房間：1 個人找、其他人躲。<b>等 1 位朋友加入即可開始，沒人就跟電腦玩</b>，不用一直等。躲藏 1 分鐘、找人 5 分鐘，白色小人走到想躲的位置站好就好，旁邊會出現小調色盤選顏色，直接在小人身上塗。連線只同步遊戲狀態，不會上傳你的影片或照片。</p>
-      <div class="mpRow">
-        <input class="mpInput" id="mpName" type="text" maxlength="12" placeholder="你的暱稱" autocomplete="off">
-        <button class="mpBtn" id="mpCreate" type="button">建立房間</button>
-      </div>
-      <div class="mpRow">
-        <input class="mpInput code" id="mpCode" type="text" maxlength="8" placeholder="房間碼" autocomplete="off">
-        <button class="mpBtn alt" id="mpJoin" type="button">加入房間</button>
-      </div>
-      <div id="mpRoomBox">
-        <div class="mpRoomLabel">房間碼（把這個傳給朋友）</div>
-        <div id="mpRoomCode">------</div>
-        <p class="mpHint" style="margin:6px 0 0">按「用 LINE 傳送」選好友，就能把房間碼傳過去；朋友打開遊戲、輸入暱稱和房間碼就能加入。也可以把下面這串加在分享給朋友的遊戲連結後面，朋友點開會自動帶入房間碼。</p>
-        <input id="mpLink" type="text" readonly aria-label="邀請連結尾巴" value="?room=------">
-        <div class="mpRow" style="margin-top:8px">
-          <a class="mpBtn line" id="mpLineShare" href="#" target="_blank" rel="noopener">用 LINE 傳送房間碼</a>
-          <button class="mpBtn" id="mpCopySuffix" type="button">一鍵複製加入連結尾巴</button>
-          <button class="mpBtn ghost" id="mpCopyLink" type="button">複製房間碼</button>
-          <button class="mpBtn ghost" id="mpLeave" type="button">離開房間</button>
+    <div class="homeGrid">
+      <section id="mpSection" class="homePanel" aria-label="多人遊玩">
+        <h2>👥 多人遊玩</h2>
+        <p class="mpHint">跟朋友加入同一個房間：1 個人找、其他人躲。<b>等 1 位朋友加入即可開始，沒人就跟電腦玩。</b>連線只同步遊戲狀態，不會上傳你的影片或照片。</p>
+        <div class="mpRow">
+          <input class="mpInput" id="mpName" type="text" maxlength="12" placeholder="你的暱稱" autocomplete="off">
+          <button class="mpBtn" id="mpCreate" type="button">建立房間</button>
         </div>
-      </div>
-      <p id="mpMapInfo"></p>
-      <div id="mpPlayers"></div>
-      <div id="mpSeekerRow">
-        <span>誰來找人：</span>
-        <select id="mpSeekerSel" aria-label="指定找的人"></select>
-      </div>
-      <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
-      <p id="mpStatus"></p>
-    </section>
+        <div class="mpRow">
+          <input class="mpInput code" id="mpCode" type="text" maxlength="8" placeholder="房間碼" autocomplete="off">
+          <button class="mpBtn alt" id="mpJoin" type="button">加入房間</button>
+        </div>
+        <div id="mpRoomBox">
+          <div class="mpRoomLabel">房間碼（把這個傳給朋友）</div>
+          <div id="mpRoomCode">------</div>
+          <p class="mpHint" style="margin:6px 0 0">按「用 LINE 傳送」選好友就能把房間碼傳過去；朋友打開遊戲、輸入暱稱和房間碼即可加入。也可以把下面這串加在分享連結後面，朋友點開會自動帶入。</p>
+          <input id="mpLink" type="text" readonly aria-label="邀請連結尾巴" value="?room=------">
+          <div class="mpRow" style="margin-top:8px">
+            <a class="mpBtn line" id="mpLineShare" href="#" target="_blank" rel="noopener">用 LINE 傳送房間碼</a>
+            <button class="mpBtn" id="mpCopySuffix" type="button">一鍵複製加入連結尾巴</button>
+            <button class="mpBtn ghost" id="mpCopyLink" type="button">複製房間碼</button>
+            <button class="mpBtn ghost" id="mpLeave" type="button">離開房間</button>
+          </div>
+        </div>
+        <p id="mpMapInfo"></p>
+        <div id="mpPlayers"></div>
+        <div id="mpSeekerRow">
+          <span>誰來找人：</span>
+          <select id="mpSeekerSel" aria-label="指定找的人"></select>
+        </div>
+        <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
+        <p id="mpStatus"></p>
+      </section>
 
-    <section id="mapSection" aria-label="地圖選擇與我的地圖">
-      <h2>選擇地圖</h2>
-      <p class="mapHint">選一張地圖來玩（多人時由房主選，大家會用同一張）。也可以上傳房間／辦公室的影片或照片當參考，自己拖曳物件位置做一張新地圖。影片只是參考、不會自動掃描生成，家具位置要在編輯器裡自己調整。地圖存在這台裝置的瀏覽器裡，下次開啟還在。</p>
-      <div id="mapChips"></div>
-      <div class="mapBtnRow">
-        <button class="mapBtn" id="btnNewMap" type="button">＋ 上傳影片做新地圖</button>
-        <button class="mapBtn alt" id="btnEditMap" type="button">編輯目前地圖擺設</button>
-      </div>
-      <p id="mapStatus"></p>
-    </section>
+      <div>
+        <section id="mapSection" class="homePanel" aria-label="地圖選擇與我的地圖">
+          <h2>🗺️ 選擇地圖</h2>
+          <p class="mapHint">選一張地圖來玩（多人時由房主選）。也可以上傳影片或照片當參考，自己拖曳物件做新地圖；影片不會自動掃描生成，地圖存在這台裝置裡。</p>
+          <div id="mapChips"></div>
+          <div class="mapBtnRow">
+            <button class="mapBtn" id="btnNewMap" type="button">＋ 上傳影片做新地圖</button>
+            <button class="mapBtn alt" id="btnEditMap" type="button">編輯目前地圖擺設</button>
+          </div>
+          <p id="mapStatus"></p>
+        </section>
 
-    <p class="soloHead">單人模式</p>
-    <div class="modeRow solo">
-      <button class="modeBtn" id="btnSeekMode" type="button"><b>我來找</b><span>拖曳轉視角，雙指開合或滑鼠滾輪調遠近。拿愛的小手找 3 個躲起來的小小人物，靠近揮打、打到屁股就找到，5 分鐘內全部打中。小道具可以用手拖開檢查。</span></button>
-      <button class="modeBtn alt" id="btnHideMode" type="button"><b>我來躲</b><span>白色小人走到任何位置站好就躲好了，旁邊小調色盤選顏色，直接在小人身上塗。1 分鐘躲藏、鬼找 5 分鐘，躲著時滑動畫面看外面。</span></button>
+        <section class="homePanel soloPanel" style="margin-top:14px" aria-label="單人模式">
+          <h2>🎮 單人模式</h2>
+          <p class="panelSub">沒朋友在線時，先跟電腦玩一局。</p>
+          <div class="modeRow solo">
+            <button class="modeBtn" id="btnSeekMode" type="button"><b>我來找</b><span>拿愛的小手找 3 個躲起來的小小人物，靠近揮打、打到屁股就找到，5 分鐘內全部打中。</span></button>
+            <button class="modeBtn alt" id="btnHideMode" type="button"><b>我來躲</b><span>走到任何位置站好就躲好了，選顏色直接在小人身上塗。躲 1 分鐘、鬼找 5 分鐘。</span></button>
+          </div>
+        </section>
+      </div>
     </div>
-    <p class="howto">操作：左邊搖桿移動、拖曳畫面轉視角（躲起來之後也能自由滑動看外面情況）。電腦可用 WASD 移動、滑鼠拖曳、空白鍵跳躍、E 鍵互動、Q 鍵換姿勢。靠近紙箱或小道具時，用手指或滑鼠拖曳就能把東西移開，檢查後面有沒有躲人。按「跳」可以跳上/爬到紙箱、桌子、櫃子、層架上面或角落站好躲藏，再跳一次跳下來。躲藏不用按按鈕：白色小人走到想躲的位置站好，旁邊就會出現小調色盤，在小調色盤選顏色，直接在畫面的小人身上塗抹就好；想換位置直接走過去再站好。躲好後按調色盤下面的「姿勢」可以換站立、蹲下、坐下、躺下、貼牆站、手舉起，配合躲的位置。人物從一開始就是固定的小尺寸。</p>
-    <p class="note" id="menuNote">辦公室是照你傳的照片重建的（沒有真人，螢幕、白板和標示只有簡化色塊）。</p>
+
+    <footer class="homeFoot">
+      <details>
+        <summary>操作說明</summary>
+        <p class="howto">左邊搖桿移動、拖曳畫面轉視角（躲起來後也能滑動看外面）。電腦：WASD 移動、滑鼠拖曳、空白鍵跳躍、E 互動、Q 換姿勢。靠近紙箱或小道具可拖曳移開檢查；按「跳」可跳上紙箱、桌子、櫃子、層架上面或角落。躲藏不用按按鈕：走到想躲的位置站好，旁邊小調色盤選顏色，直接在小人身上塗；按「姿勢」可換站立、蹲下、坐下、躺下、貼牆站、手舉起。</p>
+      </details>
+      <p class="note" id="menuNote">辦公室是照你傳的照片重建的（沒有真人，螢幕、白板和標示只有簡化色塊）。</p>
+    </footer>
   </div>
 </div>
 
