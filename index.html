@@ -7211,6 +7211,9 @@ var playerFace = Math.PI;
 var camYaw=0, camPitch=0.38, camDist=3.7;
 /* 第三人稱平滑狀態：顯示角度/距離平滑追上輸入，鏡頭剛性跟著小人走，不拖尾亂晃 */
 var camYawSm=0, camPitchSm=0.38, camDistSm=2.35, camTargetY=null;
+/* 往前看跟移動：移動方向鎖定在世界座標，鏡頭平滑轉到小人後方朝前方看，
+   不會側著走、也不會因鏡頭轉動讓移動方向跟著打轉 */
+var moveLockHeading=null, moveLockInputAngle=null;
 var walkPhase=0, seekerWalkPhase=0, stepTimer=0;
 var menuTime=0;
 
@@ -7640,6 +7643,7 @@ function resetCommon(){
   player.group.position.copy(playerPos);
   player.group.rotation.y=Math.PI;
   camYaw=0; camPitch=0.38; camDist=3.7; camYawSm=0; camPitchSm=0.38; camTargetY=null;
+  moveLockHeading=null; moveLockInputAngle=null;
   G.checking=false; G.hiddenSpot=null; G.found=0; G.seekerChecks=0;
   freeRing.visible=false;
   promptLastText="";
@@ -9508,6 +9512,36 @@ function updatePlayer(dt){
       var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);
       var dx=fx*inp.y+rx*inp.x, dz=fz*inp.y+rz*inp.x;
       var d=Math.hypot(dx,dz); dx/=d; dz/=d;
+      if(!firstPerson){
+        /* 視角往前看跟移動：搖桿/WASD 方向一開始以目前鏡頭前方為準，
+           之後鎖定世界方向直走，鏡頭平滑轉到小人正後方、朝移動前方看；
+           改變推動方向才重新取向。滑動看周圍時（lookId 按著）不強制拉回，
+           放開後移動中會自己轉回前方。躲好站定不移動時仍可自由滑動看外面。 */
+        var inpAngle=Math.atan2(inp.x,inp.y);
+        var candidate=Math.atan2(dx,dz);
+        if(moveLockHeading===null){
+          moveLockHeading=candidate; moveLockInputAngle=inpAngle;
+        }else{
+          var delta=Math.atan2(Math.sin(inpAngle-moveLockInputAngle),Math.cos(inpAngle-moveLockInputAngle));
+          if(Math.abs(delta)>0.55){
+            /* 明顯改變推動方向：若新方向其實就是目前直走方向（鏡頭已轉到後方、
+               玩家改推「前」），保持直走只換錨點；否則照新方向轉向 */
+            var candDiff=Math.abs(Math.atan2(Math.sin(candidate-moveLockHeading),Math.cos(candidate-moveLockHeading)));
+            if(candDiff<0.55){ moveLockInputAngle=inpAngle; }
+            else{ moveLockHeading=candidate; moveLockInputAngle=inpAngle; }
+          }else{
+            /* 小幅微調推動方向，移動方向跟著偏，方便繞家具 */
+            moveLockHeading+=delta*Math.min(1,dt*3);
+            moveLockInputAngle+=delta*Math.min(1,dt*3);
+          }
+          dx=Math.sin(moveLockHeading); dz=Math.cos(moveLockHeading);
+        }
+        if(lookId===null){
+          var wantYaw=Math.atan2(-dx,-dz);   /* 鏡頭在小人後方、朝移動方向前方看 */
+          var yawTurn=Math.atan2(Math.sin(wantYaw-camYaw),Math.cos(wantYaw-camYaw));
+          camYaw+=yawTurn*(1-Math.exp(-dt*4.2));
+        }
+      }
       var speed=(G.pose===6?.76:G.pose===1?1.38:sprint?3.95:2.45)*inp.mag;
       playerPos.x+=dx*speed*dt;
       playerPos.z+=dz*speed*dt;
@@ -9517,7 +9551,11 @@ function updatePlayer(dt){
       moving=true;
       stepTimer-=dt;
       if(stepTimer<=0){ stepTimer=0.34; sfxStep(); }
+    }else{
+      moveLockHeading=null; moveLockInputAngle=null;   /* 放開搖桿，下次移動重新以鏡頭前方為準 */
     }
+  }else{
+    moveLockHeading=null; moveLockInputAngle=null;
   }
   /* 跳躍/攀爬物理：站在家具頂面、走出邊緣會掉下來、跳向家具會爬上去 */
   if(G.phase!=="menu"){
