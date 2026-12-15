@@ -187,7 +187,8 @@
   .mpPlayer .mpRole.hide { background:#8fd8c2; color:#07352a; }
   .mpPlayer .mpRole.seeker { background:#e11d2e; color:#fff; }
   .mpPlayer .mpHost { font-size:11px; color:#ffd97a; font-weight:900; }
-  .mpAvaWrap{position:relative;flex:0 0 auto}
+  .mpAvaRow{display:flex;justify-content:center;margin:2px 0 10px}
+  .mpAvaWrap{position:relative;flex:0 0 auto;display:inline-block}
   #mpAvatarBtn{width:54px;height:54px;border-radius:50%;border:2px solid rgba(255,217,150,.75);background:rgba(0,0,0,.3);color:#ffd97a;font-size:24px;cursor:pointer;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center}
   #mpAvatarBtn img{width:100%;height:100%;object-fit:cover;display:block}
   #mpAvatarRemove{position:absolute;right:-4px;top:-4px;width:20px;height:20px;border-radius:50%;border:none;background:#e11d2e;color:#fff;font-size:12px;font-weight:900;line-height:1;cursor:pointer;padding:0;display:none}
@@ -618,10 +619,12 @@ document.addEventListener("touchmove", function(e){
       <section id="mpSection" class="homePanel" aria-label="多人遊玩">
         <h2>👥 多人遊玩</h2>
         <p class="mpHint"><b>我當鬼開房間</b>，房間會出現在下方列表，朋友直接點房間進來躲：開房間的人就是鬼（恐怖小白人拿愛的小手找人），加入的人都是躲的人。<b>等 1 位朋友加入即可開始，沒人就跟電腦玩。</b>連線只同步遊戲狀態。</p>
-        <div class="mpRow">
+        <div class="mpAvaRow">
           <span class="mpAvaWrap"><button id="mpAvatarBtn" type="button" title="拍大頭照或上傳照片" aria-label="拍大頭照或上傳照片">📷</button><button id="mpAvatarRemove" type="button" title="移除大頭照" aria-label="移除大頭照">×</button></span>
           <input type="file" id="mpAvatarFile" accept="image/*" hidden>
-          <input class="mpInput" id="mpName" type="text" maxlength="12" placeholder="你的暱稱（點左邊圓圈拍大頭照）" autocomplete="off">
+        </div>
+        <div class="mpRow">
+          <input class="mpInput" id="mpName" type="text" maxlength="12" placeholder="你的暱稱（點上方圓圈拍大頭照）" autocomplete="off">
           <button class="mpBtn" id="mpCreate" type="button">我當鬼・建立房間</button>
         </div>
         <div id="mpRoomListWrap">
@@ -649,7 +652,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-15（中繼連線・房間號碼隨機產生：房主建房後保持畫面開啟，朋友在下方房間列表重新整理後點房間加入，或點 LINE 連結加入；失敗請截圖回報）</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-16（中繼連線・房間號碼隨機產生：房主建房後保持畫面開啟，朋友在下方房間列表重新整理後點房間加入，或點 LINE 連結加入；失敗請截圖回報）</p>
       </section>
 
       <div>
@@ -9517,7 +9520,7 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="121515";
+var MP_VERSION="121516";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
@@ -10090,7 +10093,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-15）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-16）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
