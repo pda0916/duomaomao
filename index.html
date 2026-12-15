@@ -312,6 +312,15 @@
   }
   .edItemChip.sel { background:#ffb340; color:#3a2405; border-color:#ffb340; }
   #edStatus { font-size:12.5px; color:#a9d8c6; line-height:1.55; margin:10px 0 0; }
+  #edPhotos { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .edPhoto { width:86px; text-align:center; }
+  .edPhoto img { width:86px; height:64px; object-fit:cover; border-radius:9px; display:block;
+    border:1.5px solid rgba(255,214,150,.5); }
+  .edPhoto .edPhotoTag { display:block; font-size:11px; font-weight:900; color:#ffd97a; margin:3px 0 2px; }
+  .edPhoto .edPhotoBtns { display:flex; gap:3px; justify-content:center; }
+  .edPhoto button { flex:1; min-height:28px; border-radius:7px; cursor:pointer; padding:2px 0;
+    border:1.5px solid rgba(255,214,150,.5); background:rgba(255,247,234,.08); color:#ffe9c4;
+    font:800 12px system-ui; }
   /* ---------- 小調色盤：站好躲起來後自動出現在旁邊，一隻水彩筆畫自己，
      不切畫面、不擋中央，主畫面隨時能滑動看外面情況 ---------- */
   #palette {
@@ -708,10 +717,10 @@ document.addEventListener("touchmove", function(e){
       <div>
         <section id="mapSection" class="homePanel" aria-label="地圖選擇與我的地圖">
           <h2>🗺️ 選擇地圖</h2>
-          <p class="mapHint">選一張地圖來玩（多人時由房主選）。也可以上傳影片或照片當參考，自己拖曳物件做新地圖；影片不會自動掃描生成，地圖存在這台裝置裡。</p>
+          <p class="mapHint">選一張地圖來玩（多人時由房主選）。也可以一次上傳多張房間照片，自動貼到四面牆、地板和桌面當真實地圖；地圖存在這台裝置裡。</p>
           <div id="mapChips"></div>
           <div class="mapBtnRow">
-            <button class="mapBtn" id="btnNewMap" type="button">＋ 上傳影片做新地圖</button>
+            <button class="mapBtn" id="btnNewMap" type="button">＋ 上傳多張照片做新地圖</button>
             <button class="mapBtn alt" id="btnEditMap" type="button">編輯目前地圖擺設</button>
           </div>
           <p id="mapStatus"></p>
@@ -742,16 +751,17 @@ document.addEventListener("touchmove", function(e){
 <div id="mapEditor" class="hidden" role="dialog" aria-label="地圖編輯器">
   <div class="edPanel">
     <h2 id="edTitle">做一張新地圖</h2>
-    <p class="edNote">上傳房間或辦公室的影片／照片當參考（影片可以擷取一張畫面），再在右邊俯視圖拖曳物件到你想要的位置。影片只是供你對照，不會自動掃描或生成地圖，家具位置請自己調整。編輯時 3D 房間會即時跟著變，儲存後下次開啟還能選這張地圖玩。</p>
+    <p class="edNote">一次選多張房間不同角度的照片（最多 8 張），會自動分配貼到後牆、前牆、左牆、右牆、地板和桌面，變成真實感地圖；縮圖下方可以刪除或左右換順序。也可以上傳一支影片擷取畫面加入。右邊俯視圖拖曳物件調整家具位置，儲存後下次開啟還能選這張地圖玩。</p>
     <div class="edGrid">
       <div>
         <p class="edLabel">地圖名稱</p>
         <input id="edName" type="text" maxlength="24" placeholder="例如：我的辦公室">
         <p class="edLabel">參考影片／照片</p>
-        <label class="edUpload" for="edFile">上傳影片或照片<small>點這裡選擇檔案，顯示在下方對照</small></label>
-        <input id="edFile" type="file" accept="video/*,image/*">
+        <label class="edUpload" for="edFile">上傳多張照片（或一支影片）<small>點這裡一次選多張，自動貼到牆面、地板、桌面</small></label>
+        <input id="edFile" type="file" accept="video/*,image/*" multiple>
         <video id="edVideo" controls playsinline muted></video>
         <img id="edImg" alt="參考畫面">
+        <div id="edPhotos" aria-label="已上傳的照片"></div>
         <div class="edBtnRow">
           <button class="edBtn" id="edCapture" type="button">擷取目前畫面</button>
         </div>
@@ -782,8 +792,8 @@ document.addEventListener("touchmove", function(e){
 <aside id="palette" class="hidden" aria-label="小調色盤">
   <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
   <div id="palCurrentRow"><span id="palCurrent"></span><span>目前的顏色</span></div>
-  <div id="paintTargetRow"><button id="paintBodyBtn" class="palTarget sel" type="button">畫人物</button><button id="paintBgBtn" class="palTarget" type="button">畫背景</button></div>
-  <p id="palHint">選好顏色，直接在螢幕上的小人身上塗抹上色</p>
+  <div id="paintTargetRow"><button id="autoCamoBtn" class="palTarget" type="button">✨ 自動變背景色</button></div>
+  <p id="palHint">點水彩筆人物自動變成背景顏色，也可以選顏色直接在小人身上塗抹微調</p>
   <div class="palLabel">周圍的顏色</div>
   <div id="camoColors"></div>
   <div class="palLabel">其他顏色</div>
@@ -6187,6 +6197,74 @@ function realTex(name,rx,ry){
     });
   });
 })();
+
+/* ---- 我的地圖多張照片貼圖：一次上傳多張，自動分配四面牆/地板/桌面 ----
+   順序：後牆、前牆、左牆、右牆、地板、桌面，多的當牆面掛畫。
+   照片壓縮後存在本機 localStorage；多人時房主把照片同步給朋友。 */
+var photoTexGroup=new THREE.Group(); scene.add(photoTexGroup);
+var photoDeskOrig=[];
+var PHOTO_SLOTS=["後牆","前牆","左牆","右牆","地板","桌面","掛畫","掛畫"];
+function photoTexture(src){
+  var img=new Image();
+  var t=new THREE.Texture(img);
+  t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4;
+  img.onload=function(){ t.needsUpdate=true; };
+  img.src=src;
+  return t;
+}
+function clearPhotoTextures(){
+  while(photoTexGroup.children.length){
+    var m=photoTexGroup.children[0];
+    photoTexGroup.remove(m);
+    if(m.material){ if(m.material.map) m.material.map.dispose(); m.material.dispose(); }
+    if(m.geometry) m.geometry.dispose();
+  }
+  photoDeskOrig.forEach(function(o){ o.mesh.material=o.mat; });
+  photoDeskOrig=[];
+}
+function applyPhotoTextures(photos){
+  clearPhotoTextures();
+  if(!photos || !photos.length) return;
+  var walls=[
+    [ROOM.x*2,0,1.5,-ROOM.z+0.035,0],
+    [ROOM.x*2,0,1.5,ROOM.z-0.035,Math.PI],
+    [ROOM.z*2,-ROOM.x+0.035,1.5,0,Math.PI/2],
+    [ROOM.z*2,ROOM.x-0.035,1.5,0,-Math.PI/2]
+  ];
+  photos.slice(0,8).forEach(function(src,i){
+    if(i<4){
+      var w=walls[i];
+      var m=new THREE.Mesh(new THREE.PlaneGeometry(w[0],ROOM.h),
+        new THREE.MeshStandardMaterial({ map:photoTexture(src), roughness:1 }));
+      m.position.set(w[1],w[2],w[3]); m.rotation.y=w[4]; m.receiveShadow=true;
+      photoTexGroup.add(m);
+    }else if(i===4){
+      var f=new THREE.Mesh(new THREE.PlaneGeometry(ROOM.x*2,ROOM.z*2),
+        new THREE.MeshStandardMaterial({ map:photoTexture(src), roughness:0.9 }));
+      f.rotation.x=-Math.PI/2; f.position.y=0.015; f.receiveShadow=true;
+      photoTexGroup.add(f);
+    }else if(i===5){
+      var deskTex2=photoTexture(src);
+      [officeDeskRowA,officeDeskRowB,officeOrangeTable,officeTestBench].forEach(function(g){
+        g.traverse(function(mm){
+          if(!mm.isMesh||!mm.geometry.parameters) return;
+          var pp=mm.geometry.parameters;
+          if(pp.width>=1.2 && pp.depth>=0.55 && pp.height<=0.09 && mm.position.y>0.6 && mm.position.y<0.9){
+            photoDeskOrig.push({ mesh:mm, mat:mm.material });
+            mm.material=mm.material.clone(); mm.material.map=deskTex2; mm.material.needsUpdate=true;
+          }
+        });
+      });
+    }else{
+      var side=i===6?-1:1;
+      var panel=new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.5),
+        new THREE.MeshStandardMaterial({ map:photoTexture(src), roughness:1 }));
+      panel.position.set(side*1.8,1.7,side<0?-ROOM.z+0.05:ROOM.z-0.05);
+      panel.rotation.y=side<0?0:Math.PI;
+      photoTexGroup.add(panel);
+    }
+  });
+}
 var overhead=officeGroup.children.filter(function(m){return m.position.y>2.85;}).concat([officeProjector,officeCctv]);
 /* ================= 角色 ================= */
 /* 全白素體的塗鴉貼圖：頭 / 身體 / 左右手 / 左右腳各一張。
@@ -7923,7 +8001,7 @@ function resetCommon(){
   shakingFurniture.clear();
   tweens.length=0;
   resetOfficeVisuals();
-  clearBgPaint();   /* 新的一局背景上色重置 */
+  autoCamoSpotKey=null;   /* 新的一局自動背景色重新計算 */
   SPOTS.forEach(function(s){ s.checked=false; s.hasHider=false; s.isPlayerPoint=false; });
   clueProps.forEach(function(t){ t.visible=false; });
   G.seekerQueue=[]; G.seekerEnterTimer=0; G.paletteFolded=true; $("togglePalette").hidden=true;
@@ -8381,7 +8459,7 @@ var paintColor="#dcbc52";
 var brushActive=false;   /* 調色盤收起後畫筆保持啟用，可直接繼續畫小人 */
 function syncBrushButton(){
   var dot=$("brushColorDot"); if(dot) dot.style.background=paintColor;
-  var lab=$("brushLabel"); if(lab) lab.textContent=paintMode?(paintTarget==="bg"?"🖌️ 畫背景・換色":"🖌️ 可繼續畫・換色"):"🖌️ 水彩筆";
+  var lab=$("brushLabel"); if(lab) lab.textContent=paintMode?"🖌️ 可繼續畫・換色":"🖌️ 水彩筆";
   var btn=$("togglePalette"); if(btn) btn.classList.toggle("brushOn",paintMode);
 }
 function syncPaintMode(){
@@ -8475,15 +8553,6 @@ function tryStartBodyPaint(e){
   if(bodyPaintId!==null) return true;   /* 畫的時候其他手指不轉視角 */
   if(!G.painting || !G.hiddenSpot || G.mode!=="hide") return false;
   if(!paintMode) return false;   /* 畫畫獨立模式才上色；走動模式滑小人是轉視角 */
-  if(paintTarget==="bg"){   /* 畫背景：在牆壁/地板/家具上按就開始塗，沒按到表面則轉視角 */
-    bgLastStamp=null;
-    if(!stampBgAtScreen(e.clientX,e.clientY)) return false;
-    bodyPaintId=e.pointerId;
-    bodyPaintLast={x:e.clientX,y:e.clientY};
-    ensureAudio();
-    e.preventDefault();
-    return true;
-  }
   var c=playerScreenCenter();
   var nearFigure=Math.hypot(e.clientX-c.x,e.clientY-c.y)<92;   /* 開始塗抹的判定範圍加大 */
   if(!nearFigure) return false;
@@ -8499,15 +8568,6 @@ function bodyPaintMove(e){
   var from=bodyPaintLast, to={x:e.clientX,y:e.clientY};
   var d=Math.hypot(to.x-from.x,to.y-from.y);
   var now=performance.now();
-  if(paintTarget==="bg"){
-    var bsteps=Math.max(1,Math.ceil(d/14));   /* 背景大筆刷，間距放寬不卡 */
-    for(var bi=1;bi<=bsteps;bi++)
-      stampBgAtScreen(lerp(from.x,to.x,bi/bsteps),lerp(from.y,to.y,bi/bsteps));
-    bodyPaintLast=to;
-    if(now-bgSyncTimer>350){ bgSyncTimer=now; flushBgPaintSync(); }   /* 邊畫邊同步 */
-    e.preventDefault();
-    return true;
-  }
   var steps=Math.max(1,Math.ceil(d/4));   /* 塗抹更密，不會斷斷續續 */
   for(var i=1;i<=steps;i++)
     paintAtScreen(lerp(from.x,to.x,i/steps),lerp(from.y,to.y,i/steps));
@@ -8518,112 +8578,93 @@ function bodyPaintMove(e){
 }
 function bodyPaintEnd(e){
   if(e.pointerId!==bodyPaintId) return;
-  bodyPaintId=null; bodyPaintLast=null; bgLastStamp=null;
-  flushBgPaintSync();   /* 背景上色同步給其他玩家 */
+  bodyPaintId=null; bodyPaintLast=null;
+  /* 保護色同步給其他玩家 */
   updateCamoMatch();   /* 同步保護色給其他玩家 */
 }
 
-/* ---- 背景上色：水彩筆切「畫背景」後，直接在牆壁/地板/家具表面塗抹 ----
-   用貼花圓點貼在表面（大筆刷、柔邊），躲的人可把背景塗成接近自己的保護色；
-   塗抹點同步給其他玩家，新的一局重置清除。 */
-var paintTarget="body";   /* body=畫人物，bg=畫背景 */
-var bgPaintGroup=new THREE.Group(); scene.add(bgPaintGroup);
-var bgSplats=[], bgPaintPending=[], bgLastStamp=null, bgSyncTimer=0;
-var bgSplatTex=canvasTex(128,128,function(g){
-  var grad=g.createRadialGradient(64,64,8,64,64,62);
-  grad.addColorStop(0,"rgba(255,255,255,0.92)");
-  grad.addColorStop(0.65,"rgba(255,255,255,0.75)");
-  grad.addColorStop(1,"rgba(255,255,255,0)");
-  g.fillStyle=grad; g.fillRect(0,0,128,128);
-});
-var bgSplatGeo=new THREE.CircleGeometry(1,24);
-var bgSplatMats={};
-function bgSplatMat(color){
-  if(!bgSplatMats[color]) bgSplatMats[color]=new THREE.MeshBasicMaterial({
-    color:new THREE.Color(color), map:bgSplatTex, transparent:true, opacity:0.88,
-    depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 });
-  return bgSplatMats[color];
+/* ---- 把人物畫成背景顏色：躲好點水彩筆，自動吸取身後/周圍背景色塗滿全身 ----
+   射線往人物身後打，取打到的牆壁/家具表面顏色（貼圖就取打到位置的像素平均），
+   再加上躲藏點周圍的顏色一起當保護色調色盤；仍看得到人物輪廓，不是完全隱形。
+   之後可手動選色在人物身上微調。保護色透過 updateCamoMatch 同步給其他玩家。 */
+var autoCamoSpotKey=null;
+function sampleSurfaceColor(hit){
+  try{
+    var mat=Array.isArray(hit.object.material)?hit.object.material[0]:hit.object.material;
+    if(mat && mat.map && mat.map.image && hit.uv){
+      var img=mat.map.image;
+      var iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height;
+      if(iw&&ih){
+        var c=sampleSurfaceColor._c||(sampleSurfaceColor._c=document.createElement("canvas"));
+        c.width=16; c.height=16;
+        var g=c.getContext("2d",{willReadFrequently:true});
+        var sx=clamp(hit.uv.x,0,1)*(iw-16), sy=clamp(1-hit.uv.y,0,1)*(ih-16);
+        g.drawImage(img,sx,sy,16,16,0,0,16,16);
+        var d=g.getImageData(0,0,16,16).data, r=0,gg=0,b=0,n=0;
+        for(var i=0;i<d.length;i+=16){ r+=d[i]; gg+=d[i+1]; b+=d[i+2]; n++; }
+        if(n) return "#"+[r/n,gg/n,b/n].map(function(v){
+          return ("0"+Math.round(clamp(v,0,255)).toString(16)).slice(-2); }).join("");
+      }
+    }
+    if(mat && mat.color){
+      var col=mat.color;
+      if(!(col.r>0.97&&col.g>0.97&&col.b>0.97))   /* 白色多半是貼圖底色，不採用 */
+        return "#"+col.getHexString();
+    }
+  }catch(e){}
+  return null;
 }
-function addBgSplat(d){
-  if(!d || !isFinite(d.x+d.y+d.z+d.nx+d.ny+d.nz)) return;
-  var r=clamp(d.r||0.22,0.05,0.6);
-  var m=new THREE.Mesh(bgSplatGeo,bgSplatMat(d.c||"#ffffff"));
-  var n=new THREE.Vector3(d.nx,d.ny,d.nz).normalize();
-  m.position.set(d.x+n.x*0.012,d.y+n.y*0.012,d.z+n.z*0.012);
-  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);
-  m.scale.setScalar(r);
-  m.renderOrder=2;
-  bgPaintGroup.add(m);
-  bgSplats.push({x:d.x,y:d.y,z:d.z,nx:d.nx,ny:d.ny,nz:d.nz,c:d.c,r:r});
-  while(bgPaintGroup.children.length>900){   /* 上限保護效能，移除最舊的 */
-    bgPaintGroup.remove(bgPaintGroup.children[0]); bgSplats.shift();
-  }
-}
-function clearBgPaint(){
-  if(!bgPaintGroup) return;
-  while(bgPaintGroup.children.length) bgPaintGroup.remove(bgPaintGroup.children[0]);
-  bgSplats=[]; bgPaintPending=[]; bgLastStamp=null;
-  paintTarget="body"; syncPaintTarget();
-}
-function syncPaintTarget(){
-  var b=$("paintBodyBtn"), g=$("paintBgBtn");
-  if(b) b.classList.toggle("sel",paintTarget==="body");
-  if(g) g.classList.toggle("sel",paintTarget==="bg");
-  var hint=$("palHint");
-  if(hint) hint.textContent=paintTarget==="bg"
-    ? "選好顏色，直接在牆壁、地板、家具上塗抹上色"
-    : "選好顏色，直接在螢幕上的小人身上塗抹上色";
-  syncBrushButton();
-}
-function setPaintTarget(t){
-  paintTarget=t; bgLastStamp=null;
-  syncPaintTarget();
-  showToast(t==="bg"?"畫背景：選顏色直接在牆壁、地板、家具上塗":"畫人物：直接在小人身上塗保護色",2200);
-}
-$("paintBodyBtn").addEventListener("click",function(){ ensureAudio(); sfxPop(); setPaintTarget("body"); });
-$("paintBgBtn").addEventListener("click",function(){ ensureAudio(); sfxPop(); setPaintTarget("bg"); });
-function bgPaintTargets(){
-  var roots=[activeStation?activeStation.root:officeGroup];
-  (movableProps||[]).forEach(function(pr){ if(pr.group.visible) roots.push(pr.group); });
+function backgroundColorsBehind(){
+  var colors=[];
+  var root=activeStation?activeStation.root:officeGroup;
   var meshes=[];
-  roots.forEach(function(root){
-    root.traverse(function(obj){
-      if(!obj.isMesh) return;
-      var o=obj, vis=true;
-      while(o){ if(!o.visible){ vis=false; break; } o=o.parent; }
-      if(vis) meshes.push(obj);
-    });
+  root.traverse(function(obj){
+    if(!obj.isMesh) return;
+    var o=obj, vis=true;
+    while(o){ if(!o.visible){ vis=false; break; } o=o.parent; }
+    if(vis) meshes.push(obj);
   });
-  return meshes;
+  /* 從人物往身後（鏡頭反方向）與往下（地板）各打一條射線取背景色 */
+  var camDir=new THREE.Vector3();
+  camera.getWorldDirection(camDir);
+  var origin=new THREE.Vector3(playerPos.x,playerPos.y+0.22,playerPos.z);
+  var dirs=[camDir.clone(), new THREE.Vector3(0,-1,0),
+            new THREE.Vector3(Math.sin(playerFace),0,Math.cos(playerFace))];
+  dirs.forEach(function(dir){
+    paintRaycaster.set(origin,dir.normalize());
+    paintRaycaster.far=12;
+    var hits=paintRaycaster.intersectObjects(meshes,false);
+    for(var i=0;i<hits.length;i++){
+      if(hits[i].distance<0.08) continue;
+      var c=sampleSurfaceColor(hits[i]);
+      if(c && colors.indexOf(c)<0) colors.push(c);
+      break;
+    }
+  });
+  paintRaycaster.far=Infinity;
+  var spot=G.hiddenSpot;
+  if(spot && spot.camo) spot.camo.forEach(function(c){
+    if(colors.indexOf(c)<0) colors.push(c);
+  });
+  return colors.length?colors:["#e8e6da","#cdd4ca","#f4f6f2"];
 }
-function stampBgAtScreen(x,y){
-  var ndc=new THREE.Vector2((x/window.innerWidth)*2-1,-(y/window.innerHeight)*2+1);
-  paintRaycaster.setFromCamera(ndc,camera);
-  var hits=paintRaycaster.intersectObjects(bgPaintTargets(),false);
-  for(var i=0;i<hits.length;i++){
-    var hit=hits[i];
-    if(!hit.face) continue;
-    if(bgLastStamp && hit.point.distanceTo(bgLastStamp)<0.09) return true;   /* 太近不重複蓋 */
-    var n=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-    var d={ x:+hit.point.x.toFixed(3), y:+hit.point.y.toFixed(3), z:+hit.point.z.toFixed(3),
-            nx:+n.x.toFixed(3), ny:+n.y.toFixed(3), nz:+n.z.toFixed(3),
-            c:paintColor, r:0.22 };   /* 大筆刷好畫 */
-    addBgSplat(d);
-    bgPaintPending.push(d);
-    bgLastStamp=hit.point.clone();
-    return true;
-  }
-  return false;
+function applyAutoCamo(force){
+  if(G.mode!=="hide" || !G.hiddenSpot) return false;
+  var key=G.hiddenSpot.id+"@"+Math.round(playerPos.x*2)+","+Math.round(playerPos.z*2);
+  if(!force && autoCamoSpotKey===key) return false;   /* 同一位置只自動上一次，不蓋掉手動微調 */
+  autoCamoSpotKey=key;
+  var palette=backgroundColorsBehind();
+  paintCamouflage(paintParts,palette);
+  selectPaintColor(palette[0],null,false);
+  updateCamoMatch();   /* 同步保護色給其他玩家 */
+  showToast("人物已變成背景顏色！想微調就選顏色在身上塗",2400);
+  return true;
 }
-function flushBgPaintSync(){
-  if(!bgPaintPending.length) return;
-  var splats=bgPaintPending; bgPaintPending=[];
-  if(G.multi) mpSend({ type:"bgPaint", splats:splats });
-}
-function applyBgPaintSplats(splats){
-  if(!Array.isArray(splats)) return;
-  splats.slice(0,400).forEach(addBgSplat);
-}
+$("autoCamoBtn").addEventListener("click",function(){
+  ensureAudio(); sfxPop();
+  enterPaintMode();
+  applyAutoCamo(true);
+});
 var PAINT_COLORS=["#ff5252","#ff8c42","#ffd166","#58b368","#4a90d9","#8a5a34","#2b2b2b","#ffffff"];
 PAINT_COLORS.forEach(function(c){
   var b=document.createElement("button");
@@ -8716,6 +8757,7 @@ function foldPalette(){
 $("togglePalette").addEventListener("click",function(){
   ensureAudio(); sfxPop();
   enterPaintMode();   /* 點水彩筆進入畫畫獨立模式 */
+  applyAutoCamo(false);   /* 躲好點水彩筆，人物自動變成背景顏色 */
   G.paletteFolded=false;
   $("togglePalette").hidden=true;
   openCamo();
@@ -8772,6 +8814,7 @@ function applySelectedMap(){
   var um=selectedUserMap();
   if(um) applyMap(um.base||um.id, um.items);
   else applyMap("office", null);
+  applyPhotoTextures(um && um.photos ? um.photos : null);
 }
 function selectMap(id){
   selectedMapId=id;
@@ -8837,23 +8880,24 @@ function selectedUserMapById(id){
 }
 
 /* ---- 俯視編輯器 ---- */
-var edDraft=null;   /* {base, items, editingId, thumb} */
+var edDraft=null;   /* {base, items, editingId, thumb, photos} */
 var edSelected=null;
 var edDrag=null;
 var edObjectUrl=null;
 function openMapEditor(opts){
   opts=opts||{};
-  var base, items, name, editingId=null, thumb=null;
+  var base, items, name, editingId=null, thumb=null, photos=[];
   if(opts.userMap){
     base=stationMaps[opts.userMap.base]?opts.userMap.base:"office";
     items=JSON.parse(JSON.stringify(opts.userMap.items));
     name=opts.userMap.name; editingId=opts.userMap.id; thumb=opts.userMap.thumb||null;
+    photos=(opts.userMap.photos||[]).slice(0,8);
   }else if(opts.fromCurrent){
     base=currentBase;
     items=currentItemState(base);
     var um=selectedUserMap();
     name=um?um.name:"辦公室（我的版）";
-    if(um && !stationMaps[um.id]){ editingId=um.id; thumb=um.thumb||null; }
+    if(um && !stationMaps[um.id]){ editingId=um.id; thumb=um.thumb||null; photos=(um.photos||[]).slice(0,8); }
   }else{
     base=currentBase;
     items=defaultItemState(base);
@@ -8862,19 +8906,18 @@ function openMapEditor(opts){
   /* 補齊缺少的家具（舊資料或新家具） */
   var defs=defaultItemState(base);
   for(var k in defs) if(!items[k]&&k!=="officePlan")items[k]=defs[k];
-  edDraft={ base:base, items:items, editingId:editingId, thumb:thumb };
+  edDraft={ base:base, items:items, editingId:editingId, thumb:thumb, photos:photos };
   edSelected=null;
   $("edTitle").textContent=editingId?"編輯地圖":"做一張新地圖";
   $("edName").value=name;
   $("edDelete").classList.toggle("hidden",!editingId);
   $("edStatus").textContent="目前編輯「"+(stationMaps[base]?stationMaps[base].name:"辦公室")+"」的場景物件。";
   resetEdPreview();
-  if(thumb){
-    var img=$("edImg"); img.src=thumb; img.style.display="block";
-  }
+  renderEdPhotos();
   buildEdItemChips();
   drawEditor();
   applyMap(base, items);
+  applyPhotoTextures(edDraft.photos);
   $("mapEditor").classList.remove("hidden");
   $("mapEditor").scrollTop=0;
 }
@@ -8970,7 +9013,7 @@ function edClamp(it,st){
   st.x=clamp(st.x,-ROOM.x+Math.min(hw,ROOM.x-0.1),ROOM.x-Math.min(hw,ROOM.x-0.1));
   st.z=clamp(st.z,-ROOM.z+Math.min(hd,ROOM.z-0.1),ROOM.z-Math.min(hd,ROOM.z-0.1));
 }
-function edLiveApply(){ applyMap(edDraft.base, edDraft.items); }
+function edLiveApply(){ applyMap(edDraft.base, edDraft.items); applyPhotoTextures(edDraft.photos); }
 $("edCanvas").addEventListener("pointerdown",function(e){
   if(!edDraft) return;
   var p=edPos(e), it=edItemAt(p);
@@ -9030,7 +9073,9 @@ $("edSave").addEventListener("click",function(){
   var name=($("edName").value||"").trim()||("我的地圖 "+(userMaps.length+1));
   var id=edDraft.editingId||("map"+Date.now().toString(36));
   var record={ id:id, name:name, base:edDraft.base,
-    items:JSON.parse(JSON.stringify(edDraft.items)), thumb:edDraft.thumb||null };
+    items:JSON.parse(JSON.stringify(edDraft.items)),
+    thumb:(edDraft.photos&&edDraft.photos[0])||edDraft.thumb||null,
+    photos:(edDraft.photos||[]).slice(0,8) };
   var replaced=false;
   userMaps=userMaps.map(function(m){ if(m.id===id){ replaced=true; return record; } return m; });
   if(!replaced) userMaps.push(record);
@@ -9041,46 +9086,109 @@ $("edSave").addEventListener("click",function(){
   closeMapEditor(false);
   $("mapStatus").textContent=saved
     ? "已儲存地圖「"+name+"」並選用，下次開啟還在。按上方多人或下方單人開始玩。"
-    : "地圖「"+name+"」已選用，但瀏覽器儲存空間不足，下次開啟可能不在。";
+    : "地圖「"+name+"」已選用，但照片太多、瀏覽器儲存空間不足（上限約 5MB），下次開啟可能不在；刪掉幾張照片或減少地圖再存一次。";
   sfxPop();
 });
-/* 上傳影片/照片：只在本機預覽，可擷取畫面當參考圖（縮圖跟地圖一起存本機） */
-function edMakeThumb(source,sw,sh){
-  var w=320, h=Math.max(1,Math.round(320*sh/sw));
+/* 上傳多張照片做地圖：一次多選，壓縮後自動貼四面牆/地板/桌面，
+   縮圖可刪除、左右換順序；照片只存這台裝置，多人時房主同步給朋友。 */
+function edCompress(source,sw,sh,maxDim,quality){
+  var scale=Math.min(1,maxDim/Math.max(sw,sh));
+  var w=Math.max(1,Math.round(sw*scale)), h=Math.max(1,Math.round(sh*scale));
   var c=document.createElement("canvas"); c.width=w; c.height=h;
   c.getContext("2d").drawImage(source,0,0,w,h);
-  return c.toDataURL("image/jpeg",0.72);
+  return c.toDataURL("image/jpeg",quality);
+}
+function edPhotosSizeKB(){
+  var n=0; (edDraft.photos||[]).forEach(function(p){ n+=p.length; });
+  return Math.round(n*3/4/1024);
+}
+function renderEdPhotos(){
+  var box=$("edPhotos"); if(!box) return;
+  box.innerHTML="";
+  if(!edDraft) return;
+  (edDraft.photos||[]).forEach(function(src,i){
+    var wrap=document.createElement("div"); wrap.className="edPhoto";
+    var img=document.createElement("img"); img.src=src; img.alt="照片 "+(i+1);
+    var tag=document.createElement("span"); tag.className="edPhotoTag";
+    tag.textContent=(i+1)+"・"+(PHOTO_SLOTS[i]||"掛畫");
+    var btns=document.createElement("div"); btns.className="edPhotoBtns";
+    [["←",-1],["→",1],["✕",0]].forEach(function(cfg){
+      var b=document.createElement("button"); b.type="button"; b.textContent=cfg[0];
+      b.setAttribute("aria-label",cfg[1]===0?"刪除這張照片":(cfg[1]<0?"往前移":"往後移"));
+      b.addEventListener("click",function(){
+        if(cfg[1]===0) edDraft.photos.splice(i,1);
+        else{
+          var j=i+cfg[1];
+          if(j<0||j>=edDraft.photos.length) return;
+          var t=edDraft.photos[i]; edDraft.photos[i]=edDraft.photos[j]; edDraft.photos[j]=t;
+        }
+        edDraft.thumb=edDraft.photos[0]||null;
+        renderEdPhotos(); applyPhotoTextures(edDraft.photos);
+        $("edStatus").textContent="目前 "+edDraft.photos.length+" 張照片（約 "+edPhotosSizeKB()+"KB），會依順序貼到後牆、前牆、左牆、右牆、地板、桌面。";
+      });
+      btns.appendChild(b);
+    });
+    wrap.appendChild(img); wrap.appendChild(tag); wrap.appendChild(btns);
+    box.appendChild(wrap);
+  });
+}
+function edAddPhoto(dataUrl){
+  if(!edDraft) return false;
+  if(edDraft.photos.length>=8){
+    $("edStatus").textContent="最多 8 張照片（四面牆＋地板＋桌面＋2 張掛畫），先刪掉一張再加。";
+    return false;
+  }
+  edDraft.photos.push(dataUrl);
+  edDraft.thumb=edDraft.photos[0];
+  return true;
 }
 $("edFile").addEventListener("change",function(e){
-  var file=e.target.files&&e.target.files[0];
-  if(!file||!edDraft) return;
-  resetEdPreview();
-  edObjectUrl=URL.createObjectURL(file);
-  if(file.type.indexOf("video")===0){
+  var files=Array.prototype.slice.call(e.target.files||[]);
+  if(!files.length||!edDraft) return;
+  var images=files.filter(function(f){ return f.type.indexOf("image")===0; });
+  var video=files.filter(function(f){ return f.type.indexOf("video")===0; })[0];
+  if(video && !images.length){
+    resetEdPreview();
+    edObjectUrl=URL.createObjectURL(video);
     var v=$("edVideo");
     v.src=edObjectUrl; v.style.display="block";
-    $("edStatus").textContent="影片載入了：播放到想參考的畫面，按「擷取目前畫面」。再對照俯視圖拖曳物件。";
-  }else if(file.type.indexOf("image")===0){
-    var img=$("edImg");
-    img.onload=function(){
-      if(edDraft) edDraft.thumb=edMakeThumb(img,img.naturalWidth,img.naturalHeight);
-    };
-    img.src=edObjectUrl; img.style.display="block";
-    $("edStatus").textContent="照片載入了：對照照片，在俯視圖拖曳物件到對應位置。";
-  }else{
-    $("edStatus").textContent="這個檔案不是影片或照片，請重新選擇。";
+    $("edStatus").textContent="影片載入了：播放到想用的畫面，按「擷取目前畫面」加入照片。也可以一次選多張照片直接貼牆。";
+    return;
   }
+  if(!images.length){
+    $("edStatus").textContent="這些檔案不是照片或影片，請重新選擇。";
+    return;
+  }
+  var added=0, done=0;
+  $("edStatus").textContent="正在處理 "+images.length+" 張照片……";
+  images.forEach(function(file){
+    var url=URL.createObjectURL(file);
+    var img=new Image();
+    img.onload=function(){
+      URL.revokeObjectURL(url);
+      if(edAddPhoto(edCompress(img,img.naturalWidth,img.naturalHeight,640,0.68))) added++;
+      done++;
+      if(done===images.length){
+        renderEdPhotos(); applyPhotoTextures(edDraft.photos);
+        $("edStatus").textContent="已加入 "+added+" 張照片，共 "+edDraft.photos.length+" 張（約 "+edPhotosSizeKB()+
+          "KB；瀏覽器儲存上限約 5MB）。照片已自動貼到牆面、地板和桌面，縮圖可刪除或換順序，命名後按儲存地圖。";
+      }
+    };
+    img.onerror=function(){ URL.revokeObjectURL(url); done++; };
+    img.src=url;
+  });
+  e.target.value="";
 });
 $("edCapture").addEventListener("click",function(){
   var v=$("edVideo");
   if(!edDraft||!v.src||!v.videoWidth){
-    $("edStatus").textContent="先上傳一支影片，播放到想參考的畫面再擷取。";
+    $("edStatus").textContent="先上傳一支影片，播放到想用的畫面再擷取；或直接一次選多張照片。";
     return;
   }
-  edDraft.thumb=edMakeThumb(v,v.videoWidth,v.videoHeight);
-  var img=$("edImg");
-  img.src=edDraft.thumb; img.style.display="block";
-  $("edStatus").textContent="已擷取目前畫面當參考圖，會跟地圖一起存在這台裝置。";
+  if(edAddPhoto(edCompress(v,v.videoWidth,v.videoHeight,640,0.68))){
+    renderEdPhotos(); applyPhotoTextures(edDraft.photos);
+    $("edStatus").textContent="已擷取畫面加入照片，共 "+edDraft.photos.length+" 張，會跟地圖一起存在這台裝置。";
+  }
 });
 function initMaps(){
   initStations();
@@ -9363,9 +9471,9 @@ function mpHostAccept(conn){
         spawns[conn.peer]=[MAP_SPAWN[currentBase][0]+(hi%3-1)*0.55,
                            MAP_SPAWN[currentBase][1]+Math.floor(hi/3)*0.55];
         conn.send({ type:"start", players:mp.players, seekerId:mp.seekerId,
-          base:mp.lastStart.base, items:mp.lastStart.items, spawns:spawns });
+          base:mp.lastStart.base, items:mp.lastStart.items, spawns:spawns,
+          mapName:mp.lastStart.mapName, photos:mp.lastStart.photos||[] });
         conn.send({ type:"phase", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft) });
-        if(bgSplats.length) conn.send({ type:"bgPaint", splats:bgSplats.slice(-600) });   /* 中途加入也看得到已塗的背景 */
         mpBroadcast({ type:"joinedMid", player:{ id:conn.peer, name:name, host:false, role:"hider" } },conn.peer);
         mpStatus(name+" 中途加入了，已經直接進入遊戲當躲的人。");
       }else{
@@ -9425,10 +9533,6 @@ function mpSend(msg){
     }
     if(msg.type==="paint"){
       mpBroadcast({ type:"paint", from:mp.myId, parts:msg.parts });
-      return;
-    }
-    if(msg.type==="bgPaint"){
-      mpBroadcast({ type:"bgPaint", from:mp.myId, splats:msg.splats });
       return;
     }
     mpDispatch(msg,mp.myId); return;
@@ -9619,9 +9723,6 @@ function mpHostHandle(msg,fromId){
   }else if(msg.type==="paint"){
     mpApplyRemotePaint(fromId,msg.parts);
     mpBroadcast({ type:"paint", from:fromId, parts:msg.parts },fromId);
-  }else if(msg.type==="bgPaint"){
-    applyBgPaintSplats(msg.splats);
-    mpBroadcast({ type:"bgPaint", from:fromId, splats:msg.splats },fromId);
   }else if(msg.type==="foundClaim"){
     mpValidateFound(fromId,msg.targetId);
   }
@@ -9683,8 +9784,6 @@ function mpDispatch(msg,fromId){
     if(msg.from&&msg.from!==mp.myId) mpApplyState(msg.from,msg);
   }else if(msg.type==="paint"){
     if(msg.from&&msg.from!==mp.myId) mpApplyRemotePaint(msg.from,msg.parts);
-  }else if(msg.type==="bgPaint"){
-    if(msg.from!==mp.myId) applyBgPaintSplats(msg.splats);
   }else if(msg.type==="propMove"){
     mpApplyPropMove(msg.id,msg.x,msg.z);
   }else if(msg.type==="swing"){
@@ -9731,8 +9830,14 @@ function mpHostStart(){
       hi++;
     }
   });
+  var umap=selectedUserMap();
+  var syncPhotos=[], syncSize=0;
+  ((umap&&umap.photos)||[]).slice(0,8).forEach(function(ph){
+    if(syncSize+ph.length<900000){ syncPhotos.push(ph); syncSize+=ph.length; }
+  });
   var msg={ type:"start", players:mp.players, seekerId:seekerId,
-    base:currentBase, items:currentItemState(currentBase), spawns:spawns };
+    base:currentBase, items:currentItemState(currentBase), spawns:spawns,
+    mapName:mpCurrentMapName(), photos:syncPhotos };
   mp.lastStart=msg;
   mpBroadcast(msg);
   mpStartGame(msg);
@@ -9746,6 +9851,7 @@ function mpStartGame(msg){
   mp.foundIds={};
   mp.lastStates={};
   applyMap(msg.base||"office", msg.items||null);
+  applyPhotoTextures(msg.photos||null);   /* 房主的多張照片地圖同步給朋友 */
   resetCommon();
   G.multi=true; G.mpFound=false;
   var me=null;
@@ -10358,7 +10464,7 @@ function updatePrompt(){
     }else if(G.hiddenSpot){
       btn.style.display="none";
       text=G.phase==="hidePhase"
-        ? (paintMode?(paintTarget==="bg"?"畫背景模式：直接在牆壁、地板、家具上塗，點水彩筆換色，畫好點「完成畫畫」":"畫畫模式：直接在小人身上塗，點水彩筆換色，畫好點「完成畫畫」"):"站好躲好了，點上方水彩筆畫保護色；搖桿換位置、滑動看外面")
+        ? (paintMode?"畫畫模式：人物已是背景顏色，可選色在身上微調，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆人物自動變背景色；搖桿換位置、滑動看外面")
         : "找的人進來了！避開紅色視線，移動後停下就能重新躲好";
     }else{
       btn.style.display="none";
@@ -10377,7 +10483,7 @@ function updatePrompt(){
     text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點上方水彩筆上色";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && G.hiddenSpot){
     btn.style.display="none";
-    text=paintMode?(paintTarget==="bg"?"畫背景模式：直接在牆壁、地板、家具上塗，點水彩筆換色，畫好點「完成畫畫」":"畫畫模式：直接在小人身上塗，點水彩筆換色，畫好點「完成畫畫」"):"站好躲好了，點上方水彩筆畫保護色；搖桿換位置、滑動看外面";
+    text=paintMode?"畫畫模式：人物已是背景顏色，可選色在身上微調，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆人物自動變背景色；搖桿換位置、滑動看外面";
   }else if(G.mode==="hide"){
     btn.style.display="none";
     if(G.phase==="seekPhase")text="避開紅色視線移動，停下約 1 秒重新躲好";
