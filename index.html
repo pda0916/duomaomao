@@ -5981,11 +5981,12 @@ function makeKid(opts){
 /* 玩家人物：小小的全白素體。躲的人從一開始就是固定的小尺寸（約原來的 1/3），
    走動、站好躲藏、上色、變換姿勢時大小都固定不變，不會躲起來才縮小；
    只有找的人是正常大小 */
-var PLAYER_SCALE=0.19, HIDDEN_SCALE=0.19, HIDER_SCALE=0.19;   /* 找的人跟躲的人一樣大，固定小尺寸 */   /* 固定小尺寸，比之前稍微大一點點 */
+var PLAYER_SCALE=0.19, HIDDEN_SCALE=0.19, HIDER_SCALE=0.19;
+var HUNTER_SCALE=HIDDEN_SCALE*2.5; // Only the hunter seen by a hiding player is larger.
 var player = makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:true, tail:true, scale:HIDDEN_SCALE, paintSet:paintParts });
 scene.add(player.group);
 
-var seeker = makeKid({ body:0x6a5a9e, pants:0x3a3a4e, skin:0xf2c8a8, hair:0x2a2438, ears:false, tail:false, scale:HIDDEN_SCALE });
+var seeker = makeKid({ body:0x6a5a9e, pants:0x3a3a4e, skin:0xf2c8a8, hair:0x2a2438, ears:false, tail:false, scale:HUNTER_SCALE });
 seeker.group.visible=false;
 scene.add(seeker.group);
 /* 鬼的手電筒 */
@@ -8507,7 +8508,7 @@ function mpEnsureRemote(pl){
   var set=makePaintSet();
   var kid=makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff,
     ears:true, tail:true, scale:HIDDEN_SCALE, paintSet:set });
-  if(pl.role==="seeker") mpPaintSolid(set,"#6a5a9e");
+  if(pl.role==="seeker"){kid.group.scale.setScalar(HUNTER_SCALE);mpPaintSolid(set,"#6a5a9e");}
   kid.hand=makeLoveHand(kid.armR);
   kid.hand.visible=(pl.role==="seeker");
   var label=mpNameSprite(pl.name);
@@ -8538,7 +8539,7 @@ function mpUpdateRemotes(dt){
     g.position.x+=dx*k; g.position.z+=dz*k;
     g.position.y+=((r.y||0)-g.position.y)*k;   /* 高度同步：站在家具上也看得到 */
     faceTowards(g,r.face,dt,10);
-    var targetScale=HIDDEN_SCALE;   /* 找的人跟躲的人一樣大 */
+    var targetScale=r.role==="seeker" ? HUNTER_SCALE : HIDDEN_SCALE;
     var cur=g.scale.x;
     g.scale.setScalar(cur+(targetScale-cur)*(1-Math.exp(-dt*6)));
     var moving=dist>0.06;
@@ -9268,6 +9269,26 @@ function updatePrompt(){
   showEdgePrompt(text);
 }
 
+// Draw only the parts behind opaque scenery, following the animated limbs.
+var hunterGhostMaterial=new THREE.MeshBasicMaterial({color:0xff3658,transparent:true,
+  opacity:0.52,depthFunc:THREE.GreaterDepth,depthWrite:false,toneMapped:false});
+var hunterOverlay=null;
+function setHunterOverlay(root){
+  if(hunterOverlay && hunterOverlay.root===root) return;
+  if(hunterOverlay) hunterOverlay.parts.forEach(function(m){m.removeFromParent();});
+  hunterOverlay=null;
+  if(!root) return;
+  var meshes=[];
+  root.traverse(function(m){if(m.isMesh) meshes.push(m);});
+  var parts=meshes.map(function(m){
+    var part=new THREE.Mesh(m.geometry,hunterGhostMaterial);
+    part.raycast=function(){};
+    part.renderOrder=8;
+    m.add(part);
+    return part;
+  });
+  hunterOverlay={root:root,parts:parts};
+}
 function visibleHunter(){
   if(G.mode!=="hide" || (G.phase!=="seekPhase" && G.phase!=="breath")) return null;
   if(!G.multi) return seeker.group.visible?seeker.group.position:null;
@@ -9284,6 +9305,7 @@ $("ghostRadar").addEventListener("click",function(){
 var hunterPoint=new THREE.Vector3(), hunterView=new THREE.Vector3();
 function updateHunterIndicator(){
   var p=visibleHunter(),radar=$("ghostRadar"),mark=$("ghostMark");
+  setHunterOverlay(p?(G.multi?mp.remotes[mp.seekerId].kid.group:seeker.group):null);
   radar.hidden=!p;
   if(!p){mark.hidden=true;return;}
   camera.updateMatrixWorld();
@@ -9295,7 +9317,7 @@ function updateHunterIndicator(){
   radar.classList.toggle("near",dist<1.5);
   var label="鬼 "+dist.toFixed(1)+" m";
   if($("ghostRange").textContent!==label) $("ghostRange").textContent=label;
-  hunterPoint.copy(p);hunterPoint.y+=0.45;hunterPoint.project(camera);
+  hunterPoint.copy(p);hunterPoint.y+=HUNTER_SCALE*(G.multi?2.75:2.25);hunterPoint.project(camera);
   var x=(1+hunterPoint.x)*innerWidth/2,y=(1-hunterPoint.y)*innerHeight/2;
   mark.hidden=hunterPoint.z>1||hunterPoint.z< -1||x<20||x>innerWidth-20||y<40||y>innerHeight;
   if(!mark.hidden){mark.style.left=x+"px";mark.style.top=y+"px";}
