@@ -441,12 +441,7 @@ document.addEventListener("touchmove", function(e){
     border:1px solid rgba(255,201,107,.55);color:#ffd97a;font-size:12.5px;font-weight:900;letter-spacing:.14em}
   .homeHero h1{font-size:clamp(38px,7vw,58px);margin:10px 0 6px;line-height:1.1;
     background:linear-gradient(92deg,#ffe9a8,#ffb340 55%,#8fd8c2);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .homeHero #menuDesc{max-width:720px;margin:0 auto;font-size:14.5px;line-height:1.7;color:#f0e2c8}
-  .homeSteps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:16px auto 4px;max-width:760px}
-  .homeSteps span{flex:1 1 180px;padding:10px 12px;border-radius:14px;background:rgba(255,247,234,.07);
-    border:1px solid rgba(255,214,150,.25);font-size:13px;font-weight:800;color:#ffe9c4;line-height:1.5}
-  .homeSteps b{display:block;font-size:15px;color:#8fd8c2;margin-bottom:2px}
-  .homeGrid{display:grid;grid-template-columns:1fr;gap:14px;padding:16px 20px 4px}
+  .homeHero #menuDesc{max-width:720px;margin:0 auto;font-size:14.5px;line-height:1.7;color:#f0e2c8}  .homeGrid{display:grid;grid-template-columns:1fr;gap:14px;padding:16px 20px 4px}
   @media(min-width:860px){.homeGrid{grid-template-columns:1.15fr .85fr;align-items:start}}
   .homePanel{border-radius:20px;padding:18px;background:rgba(255,247,234,.055);border:1px solid rgba(255,214,150,.28)}
   .homePanel h2{font-size:22px;margin:0 0 6px;color:#ffd97a}
@@ -479,9 +474,7 @@ document.addEventListener("touchmove", function(e){
     #menuWrap .card{border-radius:22px;max-height:calc(100dvh - 16px)}
     .homeHero{padding:20px 16px 2px}
     .homeGrid{padding:12px 12px 2px;gap:11px}
-    .homePanel,#mapSection{padding:15px 14px}
-    .homeSteps span{flex:1 1 100px;padding:8px 9px;font-size:12px}
-    #mpSection .mpBtn{flex:1}
+    .homePanel,#mapSection{padding:15px 14px}    #mpSection .mpBtn{flex:1}
     .homeFoot{padding:4px 14px 18px}
   }
   /* ===== 手機版首頁溢出修正（2026-12-15）：grid/flex 子項 min-content 撐寬卡片 ===== */
@@ -493,9 +486,7 @@ document.addEventListener("touchmove", function(e){
   .homeGrid>*{min-width:0;max-width:100%}
   @media(min-width:860px){.homeGrid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}}
   #menuWrap .card p,#menuWrap .card h1,#menuWrap .card h2,#menuWrap .card span,
-  #menuWrap .card summary,#menuWrap .card .howto{overflow-wrap:break-word;word-break:break-word}
-  .homeSteps span{min-width:0}
-  .mpRow>*{min-width:0}
+  #menuWrap .card summary,#menuWrap .card .howto{overflow-wrap:break-word;word-break:break-word}  .mpRow>*{min-width:0}
   #mpSection .mpBtn,.mapBtn,.modeBtn{white-space:normal;overflow-wrap:break-word;word-break:break-word;line-height:1.35}
   #mpSeekerSel{min-width:0}
   .mpPlayer{min-width:0;flex-wrap:wrap}
@@ -522,10 +513,7 @@ document.addEventListener("touchmove", function(e){
   }
   @media(max-width:380px){
     #mapChips{grid-template-columns:minmax(0,1fr)}
-    .mapBtnRow{grid-template-columns:minmax(0,1fr)}
-    .homeSteps{flex-direction:column}
-    .homeSteps span{flex:none}
-  }
+    .mapBtnRow{grid-template-columns:minmax(0,1fr)}  }
 </style>
 
 <style id="portraitMode">
@@ -543,10 +531,7 @@ document.addEventListener("touchmove", function(e){
   #rotateHint{display:none!important}
   /* 直式手機：首頁單欄、HUD 左右分工不擋中央，文字不溢出 */
   @media (orientation:portrait) and (max-width:640px){
-    .homeGrid{grid-template-columns:minmax(0,1fr)}
-    .homeSteps{flex-direction:column}
-    .homeSteps span{flex:none}
-    #hud #topbar{top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-width:calc(100vw - 190px)}
+    .homeGrid{grid-template-columns:minmax(0,1fr)}    #hud #topbar{top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-width:calc(100vw - 190px)}
     #hud #tools{top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px))}
     #hud #joy{left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:118px;height:118px}
     #hud #btnAction{right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));width:90px;height:90px;font-size:17px}
@@ -565,11 +550,7 @@ document.addEventListener("touchmove", function(e){
     .homeHero{padding:10px 20px 0}
     .homeHero h1{font-size:clamp(28px,5.5vh,40px);margin:6px 0 3px}
     .homeHero #menuDesc{font-size:13px;line-height:1.5}
-    .homeBadge{font-size:11px;padding:3px 11px}
-    .homeSteps{margin:8px auto 0;gap:6px}
-    .homeSteps span{flex:1 1 150px;padding:6px 9px;font-size:11.5px;line-height:1.4}
-    .homeSteps b{font-size:13px}
-    .homeGrid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:10px;padding:10px 14px 2px;align-items:start}
+    .homeBadge{font-size:11px;padding:3px 11px}    .homeGrid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:10px;padding:10px 14px 2px;align-items:start}
     .homePanel,#mapSection{padding:12px 13px}
     .homePanel h2{font-size:19px}
     #mpSection h2{font-size:20px}
@@ -630,11 +611,6 @@ document.addEventListener("touchmove", function(e){
       <span class="homeBadge">多人躲貓貓 · 上保護色</span>
       <h1>3D 躲貓貓</h1>
       <p id="menuDesc">白色小人走到想躲的位置站好，選顏色直接在身上塗，躲進辦公室的桌子、箱子和層架之間。找的人拿愛的小手，打到屁股就找到！</p>
-      <div class="homeSteps">
-        <span><b>1 · 選地圖</b>辦公室或自己做的地圖</span>
-        <span><b>2 · 邀朋友</b>建立房間，用 LINE 傳房間碼</span>
-        <span><b>3 · 開始躲</b>躲 1 分鐘，找 5 分鐘</span>
-      </div>
     </header>
 
     <div class="homeGrid">
