@@ -396,8 +396,8 @@ body.studioOn #hud,body.studioOn #palette,body.studioOn #ghostRadar,body.studioO
 </div></section>
 
 <style>
-#hud .tool,#options button,#options select,#pickColor,#cancelPick{border:1px solid #ffe0aa70;color:#fff3da;background:#282030e8;border-radius:16px;font:800 14px system-ui;min-height:40px;padding:7px 11px;touch-action:manipulation;pointer-events:auto;cursor:pointer}
-#hud .tool.on,#options #resumeGame,#pickColor{background:#ffcc72;color:#422910}
+#hud .tool,#options button,#options select{border:1px solid #ffe0aa70;color:#fff3da;background:#282030e8;border-radius:16px;font:800 14px system-ui;min-height:40px;padding:7px 11px;touch-action:manipulation;pointer-events:auto;cursor:pointer}
+#hud .tool.on,#options #resumeGame{background:#ffcc72;color:#422910}
 #hud #btnMenu{display:none}
 #tools,#moves{display:flex;position:absolute;gap:5px;pointer-events:none;right:10px}
 #tools{top:calc(9px + env(safe-area-inset-top,0px))}
@@ -409,7 +409,7 @@ body.studioOn #hud,body.studioOn #palette,body.studioOn #ghostRadar,body.studioO
 #hud #btnAction{right:12px}
 #hud #btnJump{right:var(--jumpX,118px)}
 #options{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#100c1ac2;padding:12px;pointer-events:auto}
-#options[hidden],#cancelPick[hidden],#moves[hidden],#tools [hidden]{display:none}
+#options[hidden],#moves[hidden],#tools [hidden]{display:none}
 #options section{width:min(385px,94vw);max-height:90dvh;overflow:auto;touch-action:pan-y;border:1px solid #ffdb9780;border-radius:24px;background:#272134;padding:19px;box-shadow:0 12px 50px #0007}
 #options h2{font-size:20px;margin:0 0 14px;color:#ffda8e}
 #options label,#options .pair{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;font-size:14px}
@@ -417,9 +417,6 @@ body.studioOn #hud,body.studioOn #palette,body.studioOn #ghostRadar,body.studioO
 #options .pair button{flex:1;position:static}
 #options #resumeGame{width:100%;font-size:16px}
 #options p{color:#f8d599;font-size:13px}
-#pickColor{width:100%;margin-top:5px;background:#276456;color:white}
-#cancelPick{position:fixed;z-index:34;top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);white-space:nowrap}
-body.picking #hud,body.picking #ghostMark,body.picking #ghostRadar,body.picking #togglePalette{visibility:hidden}
 #ghostRadar{top:40%}
 @media(max-width:370px){#hud #tools .tool{padding:5px 7px;font-size:12px}#hud #topbar{max-width:calc(100vw - 158px)}}
 @media(max-height:480px){#moves{bottom:calc(16px + env(safe-area-inset-bottom));right:calc(50% - 72px)}#ghostRadar{top:37%;right:6px}#hud #prompt{bottom:80px;max-width:36vw;font-size:11px}}
@@ -433,7 +430,6 @@ body.picking #hud,body.picking #ghostMark,body.picking #ghostRadar,body.picking 
 <div class="pair"><button id="menuBack">回主選單</button><button id="resetPrefs">恢復預設</button></div>
 <p id="optionNote"></p><button id="resumeGame">繼續遊戲</button>
 </section></div>
-<button id="cancelPick" hidden>點選場景吸色 · 按此取消</button>
 
 <div id="game"></div>
 <button id="ghostRadar" hidden type="button" aria-label="轉向鬼的位置"><b id="ghostArrow">↑</b><span id="ghostRange"></span><small>點我看鬼</small></button>
@@ -630,7 +626,7 @@ body.picking #hud,body.picking #ghostMark,body.picking #ghostRadar,body.picking 
 <aside id="palette" class="hidden" aria-label="小調色盤">
   <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
   <div id="palCurrentRow"><span id="palCurrent"></span><span>目前的顏色</span></div>
-  <button id="pickColor">吸取場景顏色</button><button id="openStudio">放大塗鴉 ✎</button><p id="palHint">可直接塗，或放大後分部位上色</p>
+  <button id="openStudio">放大塗鴉 ✎</button><p id="palHint">可直接塗，或放大後分部位上色</p>
   <div class="palLabel">周圍的顏色</div>
   <div id="camoColors"></div>
   <div class="palLabel">其他顏色</div>
@@ -7473,7 +7469,6 @@ function faceTowards(obj, targetAngle, dt, speed){
 var keys={}, joyVec={x:0,y:0};
 window.addEventListener("keydown",function(e){
   if(!$("options").hidden){if(e.key==="Escape")resumePlay();return;}
-  if(e.key==="Escape"&&picking){reopenPalette();return;}
   if(!$("studio").hidden){if(e.key==="Escape")exitStudio();return;}
   if(activePlay()&&!e.repeat){
     if(e.key==="Escape"){settings();return;}
@@ -7615,7 +7610,7 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
-  resumePlay();endPick();stopInput();clearFade();gameTasks=[];exposure=0;sprint=false;if(firstPerson)switchView();
+  resumePlay();stopInput();clearFade();gameTasks=[];exposure=0;sprint=false;if(firstPerson)switchView();
   exitStudio();
   shakingFurniture.forEach(function(angle,group){group.rotation.z=angle;});
   shakingFurniture.clear();
@@ -7729,7 +7724,7 @@ function goMenu(){
   $("menuWrap").classList.remove("hidden");
 }
 function endGame(won, title, text){
-  endPick();resumePlay();
+  resumePlay();
   exitStudio();
   G.phase="end"; G.won=won;
   freeRing.visible=false;
@@ -7859,7 +7854,7 @@ function hideHere(){
 }
 /* 躲藏時間內想換位置：直接走就好，走動會自動站起來，站好再自動躲好 */
 function unhide(){
-  endPick();
+  
   G.hiddenSpot=null;
   G.standTimer=0;
   G.painting=false;
@@ -7921,7 +7916,7 @@ function makeSearchQueue(){
   return selected;
 }
 function startSeekerPhase(){
-  endPick();
+  
   exitStudio();
   G.phase="seekPhase";
   G.timeLeft=300;   /* 鬼找人 5 分鐘 */
@@ -8036,7 +8031,7 @@ $("btnAction").addEventListener("pointerdown",function(e){ e.preventDefault(); p
    在高處站好一樣能躲藏、換姿勢、上保護色；再跳一次就能跳下來 */
 function pressJump(){
   ensureAudio();
-  if(!activePlay()||paused||picking) return;
+  if(!activePlay()||paused) return;
   if(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker") return;
   if(G.checking || (!G.grounded && G.airJump)) return;
   G.airJump=!G.grounded;
@@ -8162,7 +8157,7 @@ $("openStudio").onclick=function(){
   });
   if(!list.querySelector(".picked")){
     var picked=paintColor,custom=list.lastElementChild;
-    custom.style.background=picked;custom.classList.add("picked");custom.setAttribute("aria-label","吸取顏色 "+picked);
+    custom.style.background=picked;custom.classList.add("picked");custom.setAttribute("aria-label","目前顏色 "+picked);
     custom.onclick=function(){selectPaintColor(picked,null);list.querySelectorAll("button").forEach(function(btn){btn.classList.toggle("picked",btn===custom);});};
   }
   model.group.rotation.y=0;studioHistory=[];studioStats();
@@ -9331,7 +9326,7 @@ function mpStartGame(msg){
   if(G.mpRole==="hider") mpSendPaint();
 }
 function mpSetPhase(phase,timeLeft){
-  endPick();
+  
   mp.phase=phase;
   G.phase=phase;
   G.timeLeft=timeLeft; mp.timeLeft=timeLeft;
@@ -9466,7 +9461,7 @@ function mpEndGame(seekerWon,title,text){
   mpOnEnd(seekerWon,title,text);
 }
 function mpOnEnd(seekerWon,title,text){
-  endPick();resumePlay();
+  resumePlay();
   mp.phase="end";
   G.phase="end";
   if(G.painting) closeCamo();
@@ -9786,7 +9781,6 @@ function updatePrompt(){
   var canPaint=G.mode==="hide" && !!G.hiddenSpot && !G.mpFound &&
     (G.phase==="hidePhase"||G.phase==="seekPhase");
   $("togglePalette").hidden=!(canPaint && G.paletteFolded);
-  if(picking&&!canPaint)endPick();
   var wantPalette=canPaint && !G.paletteFolded;
   if(wantPalette && (!G.painting || G.paletteSpotId!==G.hiddenSpot.id)) openCamo();
   else if(!wantPalette && G.painting) closeCamo();
@@ -9997,10 +9991,8 @@ function animate(){
     if($("studio").hidden){
       var showSelf=player.group.visible;
       if(firstPerson&&activePlay()){player.group.visible=false;freeRing.visible=false;}
-      if(picking){fan.visible=false;freeRing.visible=false;}
       renderer.render(scene,camera);
       player.group.visible=showSelf;
-      if(picking)sampleScene();
     }else renderStudio();
   }catch(err){
     if(!frameErrorShown){
@@ -10014,7 +10006,7 @@ function animate(){
 
 var prefs={joy:100,key:100,detail:renderer.lowPowerMode?"low":"medium"};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem("seekControls2")||"{}"));}catch(ignore){}
-var paused=false,pausedAt=0,firstPerson=false,sprint=false,eyeTilt=.09,gameTasks=[],samplePoint=null,picking=false;
+var paused=false,pausedAt=0,firstPerson=false,sprint=false,eyeTilt=.09,gameTasks=[];
 function activePlay(){return ["hidePhase","seekPhase","play"].includes(G.phase);}
 function saveControls(){
   var joy=prefs.joy/100,key=prefs.key/100,style=document.documentElement.style;
@@ -10075,7 +10067,7 @@ function resumePlay(){
 $("configBtn").onclick=settings;$("pauseBtn").onclick=settings;
 $("resumeGame").onclick=resumePlay;
 $("menuBack").onclick=function(){resumePlay();$("btnMenu").click();};
-document.addEventListener("visibilitychange",function(){if(document.hidden&&!G.multi&&activePlay()){exitStudio();endPick();settings();}});
+document.addEventListener("visibilitychange",function(){if(document.hidden&&!G.multi&&activePlay()){exitStudio();settings();}});
 function fullLabel(){$("fullBtn").textContent=document.fullscreenElement||document.webkitFullscreenElement?"退出全螢幕":"全螢幕";}
 document.addEventListener("fullscreenchange",fullLabel);document.addEventListener("webkitfullscreenchange",fullLabel);
 $("fullBtn").onclick=async function(){
@@ -10104,20 +10096,6 @@ function mobileHud(){
   $("pauseBtn").hidden=!!G.multi;
   $("crouchBtn").classList.toggle("on",G.pose===1);$("proneBtn").classList.toggle("on",G.pose===6);$("runBtn").classList.toggle("on",sprint);
 }
-function endPick(){picking=false;samplePoint=null;$("cancelPick").hidden=true;document.body.classList.remove("picking");}
-$("pickColor").onclick=function(){foldPalette();picking=true;$("cancelPick").hidden=false;document.body.classList.add("picking");};
-function reopenPalette(){endPick();if(G.hiddenSpot&&activePlay()){G.paletteFolded=false;openCamo();}}
-$("cancelPick").onclick=reopenPalette;
-function sampleScene(){
-  if(!samplePoint)return;
-  var gl=renderer.getContext(),pixel=new Uint8Array(4),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
-  gl.readPixels(clamp(Math.floor(samplePoint.x*w/innerWidth),0,w-1),clamp(h-1-Math.floor(samplePoint.y*h/innerHeight),0,h-1),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
-  var color="#"+Array.from(pixel.slice(0,3)).map(function(n){return n.toString(16).padStart(2,"0");}).join("");
-  reopenPalette();selectPaintColor(color,null);showToast("已吸取 "+color+"，可直接塗色或放大塗鴉",1800);
-}
-renderer.domElement.addEventListener("pointerdown",function(e){
-  if(picking){samplePoint={x:e.clientX,y:e.clientY};e.stopImmediatePropagation();e.preventDefault();}
-},true);
 var viewRay=new THREE.Raycaster(),occlusionTargets=[],faded=new Map(),occlusionClock=0;
 function clearFade(){
   faded.forEach(function(original,m){m.material.dispose();m.material=original;});faded.clear();
@@ -10132,7 +10110,7 @@ function prepareView(){
   if(!activeStation)movableProps.forEach(function(p){occlusionTargets.push(p.group);});
 }
 function fadeBlockers(dt){
-  if(firstPerson||!activePlay()||picking||!$("studio").hidden){clearFade();return;}
+  if(firstPerson||!activePlay()||!$("studio").hidden){clearFade();return;}
   occlusionClock-=dt;if(occlusionClock>0)return;occlusionClock=.10;
   var point=playerPos.clone();point.y+=G.pose===6?.06:.19;
   var dir=point.sub(camera.position),d=dir.length(),next=new Set();
