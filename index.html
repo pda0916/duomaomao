@@ -603,6 +603,30 @@ document.addEventListener("touchmove", function(e){
     .homeFullNote{display:none}
   }
 </style>
+<style id="lineInAppStyle">
+  /* ===== LINE 內建瀏覽器提示：工具列無法移除，引導用外部瀏覽器全畫面橫向 ===== */
+  #lineHint{position:fixed;z-index:150;top:calc(6px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
+    width:min(700px,calc(100dvw - 16px));box-sizing:border-box;display:flex;align-items:center;gap:8px;
+    background:rgba(16,40,28,.95);color:#eafff2;border:1px solid rgba(96,220,150,.55);border-radius:14px;
+    padding:8px 10px;font-size:13px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+  #lineHint[hidden]{display:none!important}
+  #lineHint .lineHintText{flex:1 1 auto;min-width:0}
+  #lineCopyBtn{flex:0 0 auto;border:none;cursor:pointer;font-family:inherit;font-weight:900;font-size:13px;
+    border-radius:999px;padding:8px 14px;min-height:38px;color:#06351c;background:linear-gradient(145deg,#7be8a8,#2fbf71);
+    touch-action:manipulation}
+  #lineCopyBtn:active{transform:scale(.96)}
+  #lineHintClose{flex:0 0 auto;border:none;cursor:pointer;font-family:inherit;font-weight:900;font-size:15px;
+    width:34px;height:34px;border-radius:50%;color:#c9f5da;background:rgba(255,255,255,.12);touch-action:manipulation}
+  @media (orientation:landscape) and (max-height:540px){
+    #lineHint{font-size:12px;padding:6px 8px}
+    #lineCopyBtn{min-height:34px;padding:6px 12px;font-size:12px}
+  }
+</style>
+<div id="lineHint" role="note" aria-label="LINE 內開提示" hidden>
+  <span class="lineHintText">你正在 LINE 裡面開遊戲：上下工具列是 LINE 的，遊戲沒辦法移除。想全畫面橫向玩，請點右下角選單選「以瀏覽器開啟」，或複製連結貼到 Safari／Chrome 開啟。</span>
+  <button id="lineCopyBtn" type="button">複製遊戲連結</button>
+  <button id="lineHintClose" type="button" aria-label="關閉提示">✕</button>
+</div>
 <div id="rotateHint" role="dialog" aria-label="請轉成橫向">
   <div class="rotateCard">
     <span class="rotatePhone" aria-hidden="true">📱</span>
@@ -641,11 +665,11 @@ document.addEventListener("touchmove", function(e){
         <div id="mpRoomBox">
           <div class="mpRoomLabel">房間碼（把這個傳給朋友）</div>
           <div id="mpRoomCode">------</div>
-          <p class="mpHint" style="margin:6px 0 0">按「用 LINE 傳送」選好友就能把房間碼傳過去；朋友打開遊戲、輸入暱稱和房間碼即可加入。也可以把下面這串加在分享連結後面，朋友點開會自動帶入。</p>
-          <input id="mpLink" type="text" readonly aria-label="邀請連結尾巴" value="?room=------">
+          <p class="mpHint" style="margin:6px 0 0">按「用 LINE 傳送」選好友就能把房間碼傳過去；朋友打開遊戲、輸入暱稱和房間碼即可加入。也可以複製下面完整加入連結傳給朋友，點開會用瀏覽器開啟並自動帶入房間碼。</p>
+          <input id="mpLink" type="text" readonly aria-label="邀請連結" value="https://pda0916.github.io/duomaomao/?openExternalBrowser=1&amp;room=------">
           <div class="mpRow" style="margin-top:8px">
             <a class="mpBtn line" id="mpLineShare" href="#" target="_blank" rel="noopener">用 LINE 傳送房間碼</a>
-            <button class="mpBtn" id="mpCopySuffix" type="button">一鍵複製加入連結尾巴</button>
+            <button class="mpBtn" id="mpCopySuffix" type="button">一鍵複製加入連結</button>
             <button class="mpBtn ghost" id="mpCopyLink" type="button">複製房間碼</button>
             <button class="mpBtn ghost" id="mpLeave" type="button">離開房間</button>
           </div>
@@ -8834,7 +8858,7 @@ function mpLeaveRoom(msg){
 function mpShowRoomBox(){
   $("mpRoomBox").classList.add("show");
   $("mpRoomCode").textContent=mp.roomCode;
-  $("mpLink").value="?room="+mp.roomCode;
+  $("mpLink").value=gameShareUrl(mp.roomCode);
   $("mpLineShare").href=mpLineShareUrl(mp.roomCode);
   $("mpCode").value=mp.roomCode;
   $("mpSection").classList.remove("invite");
@@ -9526,6 +9550,24 @@ $("mpLeave").addEventListener("click",function(){
   mpLeaveRoom("已離開房間。可以建立新房間、加入別人的房間，或玩下方單人模式。");
 });
 $("mpStart").addEventListener("click",mpHostStart);
+/* 分享/複製連結一律加上 openExternalBrowser=1：朋友在 LINE 點連結時改用
+   外部瀏覽器（Safari/Chrome）開啟，避開 LINE 內建瀏覽器的全螢幕/橫向限制。
+   既有參數（含 ?room=房間碼）保留，參數之間自動用 & 組合。 */
+function gameShareUrl(code){
+  var base="https://pda0916.github.io/duomaomao/";
+  try{
+    if(/^https?:$/.test(location.protocol)) base=location.origin+location.pathname;
+  }catch(e){}
+  var url;
+  try{ url=new URL(base); }
+  catch(e){ url=new URL("https://pda0916.github.io/duomaomao/"); }
+  try{
+    new URLSearchParams(location.search).forEach(function(v,k){ url.searchParams.set(k,v); });
+  }catch(e){}
+  url.searchParams.set("openExternalBrowser","1");
+  if(code) url.searchParams.set("room",code);
+  return url.toString();
+}
 function mpCopyText(text,doneMsg,failMsg){
   var done=function(){ mpStatus(doneMsg); };
   var fail=function(){ mpStatus(failMsg,true); };
@@ -9535,20 +9577,21 @@ function mpCopyText(text,doneMsg,failMsg){
 }
 function mpLineShareUrl(code){
   var msg="來玩 3D 躲貓貓！\n房間碼："+code+
-    "\nhttps://pda0916.github.io/duomaomao/?openExternalBrowser=1&room="+encodeURIComponent(code)+"\n輸入暱稱即可加入。若仍在 LINE 內，請從選單選擇以瀏覽器開啟。";
+    "\n"+gameShareUrl(code)+"\n輸入暱稱即可加入。連結會用瀏覽器開啟；若仍在 LINE 內，請從選單選擇以瀏覽器開啟。";
   return "https://line.me/R/msg/text/?"+encodeURIComponent(msg);
 }
 $("mpLineShare").addEventListener("click",function(e){
   var code=mp.roomCode||"";
   if(!code){ e.preventDefault(); return; }
   this.href=mpLineShareUrl(code);
-  mpStatus("已開啟 LINE，選一位好友把房間碼 "+code+" 傳過去就可以。如果 LINE 沒有開啟，請用下面的「複製房間碼」或「一鍵複製加入連結尾巴」，自己貼到 LINE 傳給朋友。");
+  mpStatus("已開啟 LINE，選一位好友把房間碼 "+code+" 傳過去就可以。如果 LINE 沒有開啟，請用下面的「複製房間碼」或「一鍵複製加入連結」，自己貼到 LINE 傳給朋友。");
 });
 $("mpCopySuffix").addEventListener("click",function(){
   var code=mp.roomCode||"";
-  mpCopyText("?room="+code,
-    "加入連結尾巴 ?room="+code+" 複製好了！把它加在分享給朋友的遊戲連結後面，朋友點開會自動帶入房間碼，輸入暱稱就能加入。等 1 位朋友加入即可開始，沒人也可以直接跟電腦玩。",
-    "複製失敗，請把 ?room="+code+" 加在遊戲連結後面傳給朋友，或把房間碼 "+code+" 直接告訴朋友。");
+  var link=gameShareUrl(code);
+  mpCopyText(link,
+    "加入連結複製好了！傳給朋友點開會用瀏覽器開啟、自動帶入房間碼，輸入暱稱就能加入。等 1 位朋友加入即可開始，沒人也可以直接跟電腦玩。",
+    "複製失敗，請複製上面輸入框的連結傳給朋友，或把房間碼 "+code+" 直接告訴朋友。");
 });
 $("mpCopyLink").addEventListener("click",function(){
   var code=mp.roomCode||"";
@@ -10339,6 +10382,45 @@ function eyeView(){
   window.addEventListener("resize",updateRotate);
   window.addEventListener("orientationchange",function(){setTimeout(updateRotate,60);});
   updateRotate();
+})();
+
+/* ===== LINE 內建瀏覽器偵測：上下工具列是 LINE 的、遊戲無法移除，
+   顯示可關閉小提示，引導用外部瀏覽器全畫面橫向玩，不擋遊戲操作 ===== */
+(function(){
+  if(!/Line\//i.test(navigator.userAgent||"")) return;
+  document.body.classList.add("line-inapp");
+  var hint=$("lineHint"),copyBtn=$("lineCopyBtn"),closeBtn=$("lineHintClose");
+  if(!hint) return;
+  var dismissed=false;
+  try{ dismissed=sessionStorage.getItem("duomaomao-line-hint-dismissed")==="1"; }catch(e){}
+  if(!dismissed) hint.hidden=false;
+  if(closeBtn) closeBtn.addEventListener("click",function(){
+    hint.hidden=true;
+    try{ sessionStorage.setItem("duomaomao-line-hint-dismissed","1"); }catch(e){}
+  });
+  if(copyBtn) copyBtn.addEventListener("click",function(){
+    var code=(typeof mp!=="undefined"&&mp&&mp.roomCode)?mp.roomCode:"";
+    var link=gameShareUrl(code);
+    var done=function(){
+      copyBtn.textContent="複製好了！貼到 Safari 開啟";
+      setTimeout(function(){ copyBtn.textContent="複製遊戲連結"; },2600);
+    };
+    var fail=function(){
+      try{
+        var ta=document.createElement("textarea");
+        ta.value=link;ta.style.position="fixed";ta.style.opacity="0";
+        document.body.appendChild(ta);ta.focus();ta.select();
+        var ok=document.execCommand("copy");
+        document.body.removeChild(ta);
+        if(ok){ done(); return; }
+      }catch(e){}
+      copyBtn.textContent="複製失敗，請用選單以瀏覽器開啟";
+      setTimeout(function(){ copyBtn.textContent="複製遊戲連結"; },2600);
+    };
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(link).then(done,fail);
+    }else fail();
+  });
 })();
 
 initMaps();
