@@ -90,16 +90,18 @@
   @media(max-width:355px){#btnJump{width:62px;height:62px;right:118px;font-size:17px} #btnAction{right:10px} #joy{left:8px}}
   #btnJump:active { transform:scale(.92); }
   #btnSprint {
-    position:absolute; right:24px; bottom:calc(216px + env(safe-area-inset-bottom,0px) + var(--bottom-padding,0px));
-    width:76px; height:76px; border-radius:50%; border:3px solid rgba(255,255,255,.55);
+    position:absolute; right:calc(10px + env(safe-area-inset-right,0px)); bottom:calc(232px + env(safe-area-inset-bottom,0px) + var(--bottom-padding,0px));
+    width:88px; height:88px; border-radius:50%; border:3px solid rgba(255,255,255,.65); z-index:8;
     background:radial-gradient(circle at 35% 30%, #ffe29a, #f59e0b); color:#4a2a02;
-    font-family:inherit; font-size:18px; font-weight:900; pointer-events:auto; cursor:pointer;
-    box-shadow:0 8px 22px rgba(0,0,0,.5); touch-action:none; display:none; padding-bottom:14px;
+    font-family:inherit; font-size:19px; font-weight:900; pointer-events:auto; cursor:pointer;
+    box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 calc(var(--stam,1)*26px) rgba(255,180,0,.85); touch-action:none; display:none; padding-bottom:20px; line-height:1.05;
   }
-  #btnSprint::after{content:"";position:absolute;left:13px;right:13px;bottom:11px;height:6px;border-radius:99px;
-    background-color:rgba(74,42,2,.28);background-image:linear-gradient(#fff,#fff);
+  #btnSprint::after{content:"";position:absolute;left:12px;right:12px;bottom:10px;height:9px;border-radius:99px;border:1px solid rgba(74,42,2,.45);
+    background-color:rgba(74,42,2,.30);background-image:linear-gradient(90deg,#fff7cc,#ffffff);
     background-size:calc(var(--stam,1)*100%) 100%;background-repeat:no-repeat}
-  #btnSprint.on{transform:scale(.93);filter:brightness(1.18)}
+  #btnSprint.full{animation:sprintFull .55s ease-in-out infinite alternate}
+  @keyframes sprintFull{from{filter:brightness(1.05)}to{filter:brightness(1.35)}}
+  #btnSprint.on{transform:scale(.93);filter:brightness(1.25)}
   #btnSprint.empty{filter:grayscale(.75) brightness(.8)}
   #btnAction.dim { filter:grayscale(.7) brightness(.75); }
   .smallBtn {
@@ -403,7 +405,7 @@ document.addEventListener("touchmove", function(e){
 
   <div id="joy"><div id="joyKnob"></div></div>
   <button id="btnJump" type="button" title="跳躍（空白鍵）：可跳上家具/箱子，空中再按一次可二段跳">跳躍</button>
-  <button id="btnSprint" type="button" title="衝刺（按住）：加快逃跑，有體力限制">⚡衝刺</button>
+  <button id="btnSprint" type="button" title="衝刺（按住）：蓄力越多衝刺越快，衝刺消耗蓄力，放開自動蓄力">⚡衝刺<br><span id="sprintPct" style="font-size:13px">100%</span></button>
   <button id="btnAction" type="button">找找看</button>
 </div>
 
@@ -542,7 +544,7 @@ document.addEventListener("touchmove", function(e){
     #hud #joy{left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:118px;height:118px}
     #hud #btnAction{right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));width:90px;height:90px;font-size:17px}
     #hud #btnJump{bottom:calc(34px + env(safe-area-inset-bottom,0px));width:68px;height:68px;font-size:19px}
-    #hud #btnSprint{right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(192px + env(safe-area-inset-bottom,0px));width:68px;height:68px;font-size:16px}
+    #hud #btnSprint{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(206px + env(safe-area-inset-bottom,0px));width:84px;height:84px;font-size:18px}
     #hud #moves{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(128px + env(safe-area-inset-bottom,0px))}
     #hud #toast{max-width:min(92vw,480px)}
     #hud #prompt{bottom:calc(170px + env(safe-area-inset-bottom,0px));max-width:80vw}
@@ -577,7 +579,7 @@ document.addEventListener("touchmove", function(e){
     #hud #joy{left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:106px;height:106px}
     #hud #btnAction{right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:84px;height:84px;font-size:17px}
     #hud #btnJump{bottom:calc(20px + env(safe-area-inset-bottom,0px));width:66px;height:66px;font-size:19px}
-    #hud #btnSprint{right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(172px + env(safe-area-inset-bottom,0px));width:62px;height:62px;font-size:15px}
+    #hud #btnSprint{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(182px + env(safe-area-inset-bottom,0px));width:76px;height:76px;font-size:17px}
     #hud #moves{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(108px + env(safe-area-inset-bottom,0px))}
     #hud #toast{top:calc(46px + env(safe-area-inset-top,0px));max-width:min(52vw,480px)}
     #hud #prompt{bottom:calc(104px + env(safe-area-inset-bottom,0px));max-width:38vw;font-size:12px}
@@ -664,7 +666,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-1</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-2</p>
       </section>
 
       <div>
@@ -9525,7 +9527,7 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="121601";
+var MP_VERSION="121602";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
@@ -10098,7 +10100,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-1）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-2）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -11112,21 +11114,23 @@ function updatePlayer(dt){
       var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);    /* 鏡頭右邊的方向 */
       var dx=fx*inp.y+rx*inp.x, dz=fz*inp.y+rz*inp.x;
       var d=Math.hypot(dx,dz); dx/=d; dz/=d;
-      /* 衝刺：按住右邊衝刺鈕（或 Shift）速度 x1.65，體力約 3.5 秒用完、放開慢慢回復，
-         體力用完要回覆到 1/4 才能再衝，避免無限衝刺 */
-      var wantSprint=(sprintHeld||keys["shift"])&&!G.sprintLock&&G.stamina>0;
+      /* 衝刺蓄力：蓄力自動增加；按住右邊衝刺鈕（或 Shift）衝刺並消耗蓄力，
+         蓄力越多衝刺越快（滿蓄力 x2.7、半蓄力約 x1.85、快沒蓄力約 x1.1），
+         衝刺中蓄力下降速度跟著變慢，放開後自動蓄力約 4 秒充滿 */
+      var wantSprint=(sprintHeld||keys["shift"])&&G.stamina>0.02;
       G.sprinting=!!wantSprint;
-      if(G.sprinting){ G.stamina=Math.max(0,G.stamina-dt/3.5); if(G.stamina<=0) G.sprintLock=true; }
-      var speed=2.0*mapSpeedMul()*inp.mag*(G.sprinting?1.65:1);   /* 不管什麼姿勢，移動都正常跑步速度 */
+      var sprintMul=G.sprinting?(1.1+G.stamina*1.6):1;
+      if(G.sprinting) G.stamina=Math.max(0,G.stamina-dt/2.4);
+      var speed=2.0*mapSpeedMul()*inp.mag*sprintMul;   /* 不管什麼姿勢，移動都正常跑步速度 */
       moveVel.x=dx*speed; moveVel.z=dz*speed;
       playerFace=Math.atan2(dx,dz);
       playerPos.x+=moveVel.x*dt;
       playerPos.z+=moveVel.z*dt;
       collide(playerPos,0.10,playerPos.y);
       moving=speed>0.12;
-      walkPhase+=dt*11*Math.min(1.7,speed/2.0);   /* 衝刺時跑步動畫加快 */
+      walkPhase+=dt*11*Math.min(2.8,speed/2.0);   /* 衝刺時跑步動畫明顯加快 */
       stepTimer-=dt;
-      if(moving && stepTimer<=0){ stepTimer=G.sprinting?0.22:0.34; sfxStep(); }
+      if(moving && stepTimer<=0){ stepTimer=G.sprinting?Math.max(0.11,0.24-G.stamina*0.11):0.34; sfxStep(); }
     }else{
       moveVel.x=0; moveVel.z=0;
     }
@@ -11134,7 +11138,7 @@ function updatePlayer(dt){
     moveVel.x=0; moveVel.z=0;   /* 不能移動時不滑行（躲好/檢查中） */
   }
   if(!moving) G.sprinting=false;
-  if(!G.sprinting){ G.stamina=Math.min(1,G.stamina+dt/5); if(G.sprintLock&&G.stamina>=0.25) G.sprintLock=false; }
+  if(!G.sprinting){ G.stamina=Math.min(1,G.stamina+dt/4); G.sprintLock=false; }   /* 自動蓄力：約 4 秒充滿 */
   /* 跳躍物理：站在家具頂面、走出邊緣會掉下來、跳向家具可站上去 */
   if(G.phase!=="menu"){
     if(G.grounded){
@@ -11365,7 +11369,9 @@ function updatePrompt(){
   spr.style.display=$("btnJump").style.display;
   spr.style.setProperty("--stam",G.stamina.toFixed(3));
   spr.classList.toggle("on",!!G.sprinting);
-  spr.classList.toggle("empty",!!G.sprintLock);
+  spr.classList.toggle("full",G.stamina>=0.99&&!G.sprinting);
+  spr.classList.toggle("empty",G.stamina<=0.02);
+  var pct=$("sprintPct"); if(pct) pct.textContent="蓄力"+Math.round(G.stamina*100)+"%";
   playerHand.visible=(isSeekerRole()&&G.phase!=="menu"&&G.phase!=="end");
   if(player.setGhost) player.setGhost(isSeekerRole()&&G.phase!=="menu");
   var text="";
