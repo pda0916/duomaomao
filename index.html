@@ -6952,7 +6952,7 @@ function buildToyRoom(){
    牆壁是實體盒子（碰撞精準）、門口留通道，家具用 landmark 登記，
    躲藏點/保護色區域/多人同步沿用既有系統。 */
 
-/* ================= 我家地圖（照使用者家裡 4 張照片重建） =================
+/* ================= 我家地圖（照使用者家裡照片重建，開放式長型格局） =================
    客廳（金色窗簾落地窗、灰色 L 型沙發、茶几、電視櫃電視、冷氣、白地磚）、
    餐廳＋樓梯（黑欄杆樓梯、餐桌黑椅、吊燈、牆上時鐘與月曆色塊、雜物架）、
    廚房（木紋吊櫃/地櫃、流理台水槽、瓦斯爐炒鍋、窗戶、白冰箱、磁磚牆）、
@@ -6960,26 +6960,32 @@ function buildToyRoom(){
    照片中的真人不做進遊戲；匾額/月曆/文件文字不重現，只用色塊簡化。
    大空間多區域連通，牆壁實體碰撞、開口通道寬敞，家具 landmark 登記躲藏點。 */
 function buildHome(){
-  var W=createWorld("home","我家","客廳・餐廳・廚房・神明桌・樓梯",[0.4,0.6],[9.7,5.6]),root=W.root;
+  /* 開放式長型格局（照 2 張照片）：西端客廳（金窗簾落地窗、灰沙發靠窗、
+     茶几、北牆電視櫃、跳床在客廳側邊、神明桌在南牆角落）→ 中間餐廳
+     （餐桌黑椅、北牆時鐘月曆、吊燈、樓梯在餐廳南側）→ 東端廚房
+     （中島、北牆木紋櫃流理台、東牆白冰箱）。照片真人不做、文字色塊。 */
+  var W=createWorld("home","我家","客廳・餐廳・廚房・神明桌・樓梯",[-1.5,2.8],[9.6,4.8]),root=W.root;
   var wallGroup=new THREE.Group(); root.add(wallGroup); W.wallGroup=wallGroup;
   var thumbTex=canvasTex(512,384,function(c,w,h){
     c.fillStyle="#f7f3ea";c.fillRect(0,0,w,h);
-    c.fillStyle="#e8c96a";c.fillRect(16,16,150,170);      /* 客廳金窗簾 */
-    c.fillStyle="#9aa0a6";c.fillRect(40,110,120,60);       /* 灰沙發 */
-    c.fillStyle="#e9e2d2";c.fillRect(182,16,150,170);      /* 餐廳 */
-    c.fillStyle="#3a3a40";c.fillRect(215,80,90,55);        /* 餐桌黑椅 */
-    c.fillStyle="#b07a45";c.fillRect(348,16,148,170);      /* 廚房木櫃 */
-    c.fillStyle="#ffffff";c.fillRect(440,90,42,96);        /* 白冰箱 */
-    c.fillStyle="#efe6da";c.fillRect(16,202,220,166);      /* 神明桌角落 */
-    c.fillStyle="#4a3226";c.fillRect(45,285,160,42);
-    c.fillStyle="#d92b2b";c.beginPath();c.arc(80,268,13,0,7);c.arc(170,268,13,0,7);c.fill();
-    c.fillStyle="#e5ddcb";c.fillRect(252,202,244,166);     /* 玄關走道 */
+    c.fillStyle="#e8c96a";c.fillRect(16,40,54,304);        /* 客廳金窗簾（西端） */
+    c.fillStyle="#9aa0a6";c.fillRect(78,120,52,150);        /* 灰沙發靠窗 */
+    c.fillStyle="#9aa0a6";c.fillRect(78,292,150,44);        /* L 型沙發（南） */
+    c.fillStyle="#7a5c3e";c.fillRect(90,52,150,34);         /* 電視櫃（北牆） */
+    c.fillStyle="#2a9db8";c.beginPath();c.arc(268,108,34,0,7);c.fill(); /* 跳床 */
+    c.fillStyle="#4a3226";c.fillRect(240,300,96,36);        /* 神明桌 */
+    c.fillStyle="#d92b2b";c.beginPath();c.arc(258,318,9,0,7);c.arc(318,318,9,0,7);c.fill();
+    c.fillStyle="#3a3a40";c.fillRect(300,150,96,64);        /* 餐桌黑椅（中間） */
+    c.fillStyle="#d8d2c4";c.fillRect(292,300,130,40);       /* 樓梯（餐廳南側） */
+    c.fillStyle="#e8e2d4";c.fillRect(424,120,34,150);       /* 廚房中島 */
+    c.fillStyle="#b07a45";c.fillRect(360,40,136,40);        /* 木紋廚櫃（北牆） */
+    c.fillStyle="#ffffff";c.fillRect(452,96,42,74);         /* 白冰箱（東牆） */
     c.strokeStyle="#8a7a5c";c.lineWidth=6;c.strokeRect(8,8,496,368);
     c.fillStyle="#5a4a32";c.font="900 34px sans-serif";c.textAlign="center";
-    c.fillText("我 家",256,120);
+    c.fillText("我 家",150,210);
   });
   W.thumb=thumbTex.image.toDataURL("image/jpeg",.85);
-  /* 白地磚地板（照片全屋白地磚）+ 區域地毯/木地板色塊 */
+  /* 白地磚地板（照片全屋白地磚） */
   var tileTex=canvasTex(256,256,function(c,w,h){
     c.fillStyle="#f4f1ea";c.fillRect(0,0,w,h);
     c.strokeStyle="#cfc9ba";c.lineWidth=3;
@@ -6996,15 +7002,14 @@ function buildHome(){
     var r=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat(col,0.98));
     r.rotation.x=-Math.PI/2; r.position.set(cx,0.012,cz); r.receiveShadow=true; root.add(r);
   }
-  rug(-7.4,-3.4,5.6,4.6,0xd8cfbc);   /* 客廳地毯 */
-  rug(0.2,-3.2,3.6,3.0,0xcbb99a);    /* 餐廳 */
-  rug(-7.6,4.6,5.4,4.2,0xd9c8b4);    /* 神明桌角落 */
-  rug(4.6,4.4,9.5,2.2,0xb98a68);     /* 玄關走道木色 */
+  rug(-7.6,0,5.2,6.4,0xd8cfbc);      /* 客廳 */
+  rug(0.6,-0.8,4.2,3.4,0xcbb99a);    /* 餐廳 */
+  rug(8.2,-2.6,5.4,5.6,0xd9c8b4);    /* 廚房 */
   var ceil=new THREE.Mesh(new THREE.PlaneGeometry(22.4,15.4),mat(0xfbf8f1,0.95));
   ceil.rotation.x=Math.PI/2; ceil.position.y=3.1; root.add(ceil);
-  /* 天花板燈板 + 區域名牌 */
-  [["客廳",-7.4,-4.6],["餐廳",0.2,-4.6],["廚房",7.2,-4.6],["神明桌",-7.6,3.4],["玄關",5.5,4.4]].forEach(function(zn){
-    var panel=box(1.5,0.05,0.7,0xfdf6e0,zn[1],3.04,zn[2],0.5);
+  /* 天花板燈板 + 區域名牌（開放式格局，名牌掛在各區上方） */
+  [["客廳",-7.6,-1.8],["餐廳",0.6,-2.8],["廚房",8.2,-3.4],["神明桌",-3.4,4.6],["樓梯",2.8,3.9]].forEach(function(zn){
+    var panel=box(1.5,0.05,0.7,0xfdf6e0,zn[1],3.04,zn[2]-1.2,0.5);
     panel.material=mat(0xfdf6e0,0.5,{emissive:0xfff2cc,emissiveIntensity:0.8});
     panel.castShadow=false; wallGroup.add(panel);
     var signTex=canvasTex(256,80,function(c,w,h){
@@ -7015,7 +7020,7 @@ function buildHome(){
     });
     var sign=new THREE.Mesh(new THREE.PlaneGeometry(1.05,0.33),
       new THREE.MeshBasicMaterial({ map:signTex }));
-    sign.position.set(zn[1],2.62,zn[2]+1.9); wallGroup.add(sign);
+    sign.position.set(zn[1],2.62,zn[2]); wallGroup.add(sign);
   });
   function table(g,w,d,col,h,legCol){
     g.add(box(w,0.07,d,col,0,h-0.035,0));
@@ -7029,105 +7034,64 @@ function buildHome(){
     for(var i=-1;i<=1;i+=2) g.add(box(0.04,h*0.45,0.03,0x8a7a5c,i*w*0.07,h*0.55,d/2+0.015));
   }
   var g;
-  /* ===== 客廳 ===== */
-  g=W.landmark("homeSofa","灰色L型沙發",-7.5,-4.4,3.6,1.5,0.9,[0,1],["#9aa0a6","#7e858d","#c9ccd0","#5e646c"]);
-  g.add(rbox(3.6,0.45,1.15,0.1,0x9aa0a6,0,0.32,-0.15));
-  g.add(rbox(3.6,0.8,0.3,0.1,0x8b9299,0,0.72,-0.6));
-  g.add(rbox(1.15,0.45,1.5,0.1,0x9aa0a6,1.22,0.32,0));          /* L 型貴妃椅 */
-  g.add(rbox(0.32,0.62,1.15,0.09,0x7e858d,-1.65,0.55,-0.15));
-  g.add(rbox(0.6,0.16,0.6,0.06,0xe8ddc2,-0.9,0.62,-0.2));
-  g.add(rbox(0.6,0.16,0.6,0.06,0xb8c8d8,0.15,0.62,-0.2));
-  g=W.landmark("homeTv","電視櫃",-7.5,-7.05,3.4,0.65,0.6,[0,1],["#6a5138","#1c1c20","#3d6fd9","#e8ddc2"]);
-  cabinet(g,3.4,0.55,0.62,0x7a5c3e,0x5e4630);
-  g.add(box(2.3,1.3,0.07,0x1c1c20,0,1.45,-0.12));
-  var tvScr=new THREE.Mesh(new THREE.PlaneGeometry(2.16,1.16),new THREE.MeshBasicMaterial({ map:officeBlueTex }));
-  tvScr.position.set(0,1.45,-0.08); g.add(tvScr);
-  g.add(rbox(1.15,0.34,0.26,0.05,0xf2f2ee,1.05,2.62,-0.1));     /* 冷氣 */
-  g=W.landmark("homeCoffee","茶几",-7.5,-2.35,1.7,0.95,0.45,[0,1],["#e8e2d4","#8a6a44","#c9b896","#5e4630"]);
-  table(g,1.7,0.95,0xe8e2d4,0.45,0x8a6a44);
-  g.add(box(1.4,0.05,0.7,0xc9b896,0,0.14,0));
-  g.add(cyl(0.16,0.2,0.1,0xd95f5f,-0.4,0.52,0,14));
-  g.add(box(0.42,0.06,0.3,0x4a90d9,0.35,0.5,0.08));
-  g=W.landmark("homeCurtain","金色窗簾落地窗",-10.55,-3.6,0.55,4.2,2.6,[1,0],["#e8c96a","#d4af4e","#f6e3a0","#b8903a"]);
-  g.add(box(0.1,2.7,4.4,0xbfe0ee,-0.18,1.45,0));                 /* 落地窗玻璃 */
-  for(var ci=0;ci<9;ci++)
-    g.add(cyl(0.09,0.11,2.65,ci%2?0xe8c96a:0xd4af4e,0.08,1.42,-1.95+ci*0.49,10));
-  g.add(box(0.14,0.1,4.5,0x8a6a44,0.05,2.82,0));
-  /* ===== 餐廳＋樓梯 ===== */
-  g=W.landmark("homeStairs","樓梯",-2.55,-3.4,1.25,5.6,1.6,[1,0],["#d8d2c4","#2a2a30","#b8b0a0","#4a4a52"]);
-  for(var si=0;si<11;si++){
-    var sh=0.16+si*0.155;
-    g.add(box(1.15,sh,0.52,0xd8d2c4,0,sh/2,2.55-si*0.51));
+  /* ===== 客廳（西端遠處） ===== */
+  g=W.landmark("homeCurtain","金色窗簾落地窗",-10.55,0,0.55,6.6,2.6,[1,0],["#e8c96a","#d4af4e","#f6e3a0","#b8903a"]);
+  g.add(box(0.1,2.7,6.8,0x2e3a42,-0.18,1.45,0));                 /* 落地窗玻璃（夜色） */
+  g.add(box(0.12,2.7,0.1,0x1c1c20,-0.12,1.45,0));
+  for(var ci=0;ci<14;ci++){
+    if(ci===6||ci===7) continue;                                  /* 中間落地窗露出 */
+    g.add(cyl(0.09,0.11,2.65,ci%2?0xe8c96a:0xd4af4e,0.08,1.42,-3.12+ci*0.48,10));
   }
-  for(var ri2=0;ri2<9;ri2++)
-    g.add(cyl(0.025,0.025,0.95,0x2a2a30,0.58,0.75+ri2*0.17,2.3-ri2*0.57,8));
-  var rail=cyl(0.035,0.035,5.9,0x2a2a30,0.58,1.72,0,10);
-  rail.rotation.x=Math.PI/2-0.29; g.add(rail);
-  g=W.landmark("homeDining","餐桌",0.35,-3.3,2.3,1.35,0.78,[0,1],["#8a6a44","#2a2a30","#e8ddc2","#5e4630"]);
-  table(g,2.3,1.35,0x9a7a52,0.78,0x5e4630);
-  [[-0.7,-1.0],[0.7,-1.0],[-0.7,1.0],[0.7,1.0]].forEach(function(cp){
-    g.add(rbox(0.48,0.07,0.48,0.03,0x2a2a30,cp[0],0.46,cp[1]));
-    g.add(box(0.48,0.6,0.06,0x2a2a30,cp[0],0.8,cp[1]+(cp[1]<0?-0.23:0.23)));
-    [[-0.19,-0.19],[0.19,-0.19],[-0.19,0.19],[0.19,0.19]].forEach(function(lp){
-      g.add(box(0.05,0.46,0.05,0x1c1c20,cp[0]+lp[0],0.23,cp[1]+lp[1]));
-    });
+  g.add(box(0.14,0.1,6.9,0x8a6a44,0.05,2.82,0));
+  g=W.landmark("homeSofa","灰沙發靠窗",-9.12,0,1.3,4.4,0.95,[1,0],["#9aa0a6","#7e858d","#c9ccd0","#5e646c"]);
+  g.add(rbox(1.15,0.45,4.4,0.1,0x9aa0a6,0,0.32,0));
+  g.add(rbox(0.3,0.85,4.4,0.1,0x8b9299,-0.45,0.72,0));           /* 椅背靠窗 */
+  g.add(rbox(1.15,0.62,0.32,0.09,0x7e858d,0,0.55,-2.05));
+  g.add(rbox(1.15,0.62,0.32,0.09,0x7e858d,0,0.55,2.05));
+  g.add(rbox(0.6,0.16,0.7,0.06,0xe8ddc2,0.05,0.62,-1.2));
+  g.add(rbox(0.6,0.16,0.7,0.06,0xb8c8d8,0.05,0.62,0.1));
+  g.add(rbox(0.6,0.16,0.7,0.06,0xd8b8c8,0.05,0.62,1.35));
+  g=W.landmark("homeSofaL","L型沙發",-7.8,5.95,4.6,1.25,0.95,[0,-1],["#9aa0a6","#7e858d","#c9ccd0","#5e646c"]);
+  g.add(rbox(4.6,0.45,1.15,0.1,0x9aa0a6,0,0.32,0));
+  g.add(rbox(4.6,0.85,0.3,0.1,0x8b9299,0,0.72,0.45));             /* 椅背靠南牆 */
+  g.add(rbox(0.32,0.62,1.15,0.09,0x7e858d,-2.15,0.55,0));
+  g.add(rbox(0.32,0.62,1.15,0.09,0x7e858d,2.15,0.55,0));
+  g.add(rbox(0.7,0.16,0.6,0.06,0xe8ddc2,-1.4,0.62,-0.05));
+  g.add(rbox(0.7,0.16,0.6,0.06,0xc95f5f,0.2,0.62,-0.05));
+  g.add(rbox(0.7,0.16,0.6,0.06,0xb8c8d8,1.6,0.62,-0.05));
+  g=W.landmark("homeCoffee","茶几",-7.5,0,1.05,2.1,0.45,[1,0],["#e8e2d4","#8a6a44","#c9b896","#5e4630"]);
+  table(g,1.05,2.1,0xe8e2d4,0.45,0x8a6a44);
+  g.add(box(0.75,0.05,1.8,0xc9b896,0,0.14,0));
+  g.add(box(0.55,0.28,0.75,0x5a5a52,0,0.62,-0.4));               /* 收納籃 */
+  g.add(cyl(0.16,0.2,0.1,0xd95f5f,0,0.52,0.55,14));
+  g=W.landmark("homeTv","電視櫃",-7.6,-6.95,3.8,0.65,0.6,[0,1],["#cbb99a","#1c1c20","#e8ddc2","#8a6a44"]);
+  cabinet(g,3.8,0.55,0.62,0xcbb99a,0xb8a888);
+  g.add(box(2.3,1.3,0.07,0x1c1c20,-0.3,1.45,0.12));               /* 電視朝客廳（南） */
+  var tvScr=new THREE.Mesh(new THREE.PlaneGeometry(2.16,1.16),new THREE.MeshBasicMaterial({ map:officeBlueTex }));
+  tvScr.position.set(-0.3,1.45,0.165); g.add(tvScr);
+  g.add(rbox(0.34,0.42,0.3,0.08,0xa86a3a,1.45,0.82,0.05));        /* 葫蘆擺飾簡化 */
+  g.add(rbox(1.5,0.34,0.26,0.05,0xf2f2ee,0.6,2.72,-0.1));         /* 冷氣（窗簾上方牆） */
+  g=W.landmark("homeTramp","跳床",-4.1,-4.7,2.3,2.3,0.55,[0,1],["#2a9db8","#1c1c20","#57c8dd","#d95f5f"]);
+  g.add(cyl(1.12,1.12,0.14,0x2a9db8,0,0.48,0,28));                /* 跳床邊框 */
+  g.add(cyl(0.92,0.92,0.06,0x1c1c20,0,0.53,0,28));                /* 黑色彈跳面 */
+  g.add(cyl(0.2,0.2,0.03,0xd95f5f,0,0.57,0,18));
+  [[-0.85,-0.85],[0.85,-0.85],[-0.85,0.85],[0.85,0.85]].forEach(function(lp){
+    g.add(cyl(0.045,0.045,0.46,0x3a6ad9,lp[0],0.23,lp[1],10));
+    g.add(cyl(0.09,0.11,0.08,0xd95f5f,lp[0],0.04,lp[1],10));
   });
-  g.add(cyl(0.34,0.4,0.1,0xe8e2d4,0,0.85,0,16));
-  g.add(ball(0.11,0xf2a03c,-0.12,0.95,0.05)); g.add(ball(0.11,0xd95f5f,0.14,0.95,-0.06));
-  /* 吊燈（餐桌上方）+ 牆上時鐘/月曆色塊（不寫字） */
-  var lampShade=cyl(0.16,0.42,0.4,0xf2c14e,0.35,2.25,-3.3,18); wallGroup.add(lampShade);
-  wallGroup.add(cyl(0.02,0.02,0.65,0x4a3a2c,0.35,2.78,-3.3,8));
-  var clockFace=cyl(0.34,0.34,0.06,0xffffff,1.9,2.25,-7.38,24);
-  clockFace.rotation.x=Math.PI/2; wallGroup.add(clockFace);
-  wallGroup.add(box(0.05,0.24,0.03,0x2a2a30,1.9,2.33,-7.34));
-  var clockHand=box(0.04,0.18,0.03,0x2a2a30,1.98,2.22,-7.34); clockHand.rotation.z=-0.9; wallGroup.add(clockHand);
-  wallGroup.add(box(0.62,0.85,0.04,0xfdf6e0,2.85,1.95,-7.4));   /* 月曆紙色塊 */
-  wallGroup.add(box(0.62,0.2,0.045,0xd95f5f,2.85,2.28,-7.4));
-  g=W.landmark("homeShelf","雜物架",2.55,-6.9,1.5,0.7,1.7,[0,1],["#b8a888","#d95f5f","#4a90d9","#f2c14e"]);
-  [-0.72,0.72].forEach(function(sx){ g.add(box(0.06,1.7,0.66,0x8a7a5c,sx,0.85,0)); });
-  for(var sh2=0;sh2<4;sh2++) g.add(box(1.5,0.05,0.66,0xb8a888,0,0.12+sh2*0.5,0));
-  for(var it2=0;it2<8;it2++)
-    g.add(box(0.3,0.34,0.42,[0xd95f5f,0x4a90d9,0xf2c14e,0x57b87a][it2%4],
-      -0.52+(it2%4)*0.36,0.32+Math.floor(it2/4)*0.5,0));
-  /* ===== 廚房 ===== */
-  g=W.landmark("homeKitchen","廚房流理台",7.1,-6.95,6.6,0.95,0.95,[0,1],["#b07a45","#8a5c30","#e8e2d4","#5e4630"]);
-  cabinet(g,6.6,0.9,0.9,0xb07a45,0xe8e2d4);                        /* 木紋地櫃 */
-  for(var di=0;di<6;di++) g.add(box(0.92,0.62,0.03,0x9a6838,-2.72+di*1.09,0.48,0.47));
-  g.add(box(2.6,0.95,0.42,0xb07a45,-1.9,2.35,-0.24));              /* 木紋吊櫃 */
-  g.add(box(1.7,0.95,0.42,0xb07a45,2.35,2.35,-0.24));
-  for(var di2=0;di2<4;di2++) g.add(box(0.03,0.8,0.03,0x6a4a26,-2.9+di2*0.68,2.35,-0.02));
-  g.add(box(1.15,0.05,0.66,0x9aa2a6,-1.7,0.96,0.02));              /* 水槽 */
-  g.add(box(0.95,0.16,0.5,0x7e888e,-1.7,0.9,0.02));
-  var faucet=cyl(0.03,0.03,0.42,0xb9c2c6,-1.7,1.18,-0.3,10); g.add(faucet);
-  var faucetArm=cyl(0.025,0.025,0.4,0xb9c2c6,-1.7,1.38,-0.12,10); faucetArm.rotation.x=Math.PI/2; g.add(faucetArm);
-  g.add(box(1.0,0.04,0.72,0x3a3a40,0.85,0.97,0));                  /* 瓦斯爐 */
-  g.add(cyl(0.17,0.17,0.03,0x1c1c20,0.62,1.0,-0.16,18));
-  g.add(cyl(0.13,0.13,0.03,0x1c1c20,1.1,1.0,0.16,18));
-  g.add(cyl(0.24,0.2,0.17,0x4a4a52,0.62,1.09,-0.16,18));           /* 炒鍋 */
-  var wokHandle=cyl(0.025,0.025,0.42,0x2a2a30,0.95,1.14,-0.3,8); wokHandle.rotation.z=1.1; g.add(wokHandle);
-  g.add(box(1.5,1.15,0.06,0xbfe0ee,0.35,2.0,-0.44));               /* 窗戶 */
-  g.add(box(1.56,0.07,0.08,0xffffff,0.35,2.6,-0.44));
-  g.add(box(0.07,1.15,0.08,0xffffff,0.35,2.0,-0.44));
-  for(var ti=0;ti<8;ti++) g.add(box(0.78,0.5,0.02,ti%2?0xe4e8e2:0xd8e2da,-2.85+ti*0.82,1.32,-0.46)); /* 磁磚牆 */
-  g=W.landmark("homeFridge","白冰箱",10.35,-4.6,1.15,1.25,1.95,[-1,0],["#ffffff","#e8eae4","#c9ccc9","#9aa2a6"]);
-  g.add(rbox(1.1,1.95,1.2,0.05,0xf7f7f2,0,0.98,0));
-  g.add(box(0.03,0.85,0.05,0xb9bcba,-0.58,1.25,0.42));
-  g.add(box(1.12,0.03,1.22,0xd8dcd2,0,1.32,0));
-  g.add(box(0.3,0.4,0.02,0xf2c14e,-0.57,1.6,-0.2));
-  g=W.landmark("homeIsland","廚房中島",4.6,-3.5,2.5,1.05,0.95,[-1,0],["#e8e2d4","#b07a45","#8a5c30","#5e4630"]);
-  cabinet(g,2.5,0.9,1.0,0xa87a4e,0xf2ede0);
-  g.add(cyl(0.3,0.36,0.12,0x57b87a,-0.7,1.02,0,14));
-  g.add(box(0.5,0.3,0.36,0xd95f5f,0.65,1.13,0.1));
-  /* ===== 神明桌角落 ===== */
-  g=W.landmark("homeAltar","神明桌",-8.6,6.75,3.4,0.95,1.35,[0,-1],["#4a3226","#d92b2b","#e8c96a","#2e1e16"]);
-  g.add(rbox(3.4,0.16,0.95,0.03,0x4a3226,0,1.05,0));
-  g.add(box(3.1,0.85,0.8,0x3d2a1e,0,0.55,0));
-  [[-1.55,-0.38],[1.55,-0.38],[-1.55,0.38],[1.55,0.38]].forEach(function(lp){
+  g.add(cyl(0.035,0.035,0.95,0xe8e2d4,0.95,0.95,-0.95,10));       /* 扶手桿 */
+  var trampBar=cyl(0.035,0.035,0.85,0x2a9db8,0.95,1.42,-0.55,10);
+  trampBar.rotation.x=Math.PI/2; g.add(trampBar);
+  /* ===== 神明桌角落（客廳南牆東側） ===== */
+  g=W.landmark("homeAltar","神明桌",-3.3,6.8,3.1,0.95,1.35,[0,-1],["#4a3226","#d92b2b","#e8c96a","#2e1e16"]);
+  g.add(rbox(3.1,0.16,0.95,0.03,0x4a3226,0,1.05,0));
+  g.add(box(2.85,0.85,0.8,0x3d2a1e,0,0.55,0));
+  [[-1.42,-0.38],[1.42,-0.38],[-1.42,0.38],[1.42,0.38]].forEach(function(lp){
     g.add(box(0.14,1.0,0.14,0x2e1e16,lp[0],0.5,lp[1]));
   });
-  g.add(box(2.5,0.72,0.07,0xe8c96a,0,2.3,0.42));                   /* 金色匾額色塊（不寫字） */
   g.add(box(2.66,0.86,0.05,0x6a4a26,0,2.3,0.46));
-  [-1.25,1.25].forEach(function(lx){                                /* 紅燈 */
+  g.add(box(2.5,0.72,0.07,0xe8c96a,0,2.3,0.42));                   /* 金色匾額色塊（不寫字） */
+  [-1.15,1.15].forEach(function(lx){                                /* 紅燈 */
     g.add(cyl(0.09,0.13,0.3,0x8a6a2a,lx,1.28,0.18,12));
     var bulb=ball(0.13,0xff3b30,lx,1.56,0.18,0.4);
     bulb.material=mat(0xff3b30,0.4,{emissive:0xff2211,emissiveIntensity:1.6});
@@ -7135,46 +7099,108 @@ function buildHome(){
   });
   g.add(rbox(0.55,0.75,0.4,0.08,0xc9a24e,0,1.5,0.22));             /* 神像簡化金色造型 */
   g.add(ball(0.19,0xe8c96a,0,2.02,0.22));
-  g.add(cyl(0.3,0.38,0.16,0x8a2a2a,0,1.18,0.05,14));               /* 香爐 */
-  g.add(cyl(0.2,0.26,0.1,0xe8e2d4,-0.75,1.18,0.05,14));
-  g.add(ball(0.1,0xf2a03c,-0.82,1.3,0.02)); g.add(ball(0.1,0xf2a03c,-0.66,1.3,0.1));
-  g=W.landmark("homeAltarSofa","神明桌旁灰沙發",-5.6,5.9,2.5,1.1,0.9,[0,-1],["#9aa0a6","#7e858d","#c9ccd0","#5e646c"]);
-  g.add(rbox(2.5,0.45,1.1,0.1,0x9aa0a6,0,0.32,0));
-  g.add(rbox(2.5,0.8,0.3,0.1,0x8b9299,0,0.72,0.42));
-  g.add(rbox(0.32,0.62,1.1,0.09,0x7e858d,-1.1,0.55,0));
-  g.add(rbox(0.32,0.62,1.1,0.09,0x7e858d,1.1,0.55,0));
-  g=W.landmark("homeToys","玩具車與粉紅球",-9.6,3.6,1.6,1.1,0.5,[1,0],["#f28bb4","#4a90d9","#f2c14e","#e8ddc2"]);
-  g.add(rbox(0.85,0.3,0.45,0.08,0x4a90d9,-0.25,0.28,0));           /* 玩具車 */
-  g.add(rbox(0.45,0.28,0.42,0.07,0x7ab8e8,-0.3,0.55,0));
-  [[-0.55,-0.24],[0.05,-0.24],[-0.55,0.24],[0.05,0.24]].forEach(function(wp){
-    var wh=cyl(0.13,0.13,0.08,0x2a2a30,wp[0],0.13,wp[1],14); wh.rotation.x=Math.PI/2; g.add(wh);
+  g.add(cyl(0.3,0.38,0.16,0x8a2a2a,0,1.18,-0.05,14));              /* 香爐 */
+  g.add(cyl(0.2,0.26,0.1,0xe8e2d4,-0.72,1.18,-0.05,14));
+  g.add(ball(0.1,0xf2a03c,-0.79,1.3,-0.08)); g.add(ball(0.1,0xf2a03c,-0.63,1.3,0));
+  g=W.landmark("homeToys","玩具車與粉紅球",-5.35,6.55,1.5,1.0,0.5,[0,-1],["#f28bb4","#ffffff","#f2c14e","#2a2a30"]);
+  g.add(rbox(0.85,0.3,0.45,0.08,0xf7f7f2,-0.22,0.28,0));           /* 白色玩具車 */
+  g.add(rbox(0.45,0.28,0.42,0.07,0xe8e2d4,-0.28,0.55,0));
+  g.add(cyl(0.05,0.05,0.3,0xf2c14e,-0.28,0.82,0,10));
+  [[-0.52,-0.24],[0.08,-0.24],[-0.52,0.24],[0.08,0.24]].forEach(function(wp){
+    var wh=cyl(0.13,0.13,0.08,0xf2c14e,wp[0],0.13,wp[1],14); wh.rotation.x=Math.PI/2; g.add(wh);
   });
-  g.add(ball(0.34,0xf28bb4,0.55,0.34,0.15));                       /* 粉紅球 */
-  g.add(ball(0.2,0xf2c14e,0.45,0.2,-0.35));
-  /* ===== 玄關 / 走道 ===== */
-  g=W.landmark("homeShoeCab","鞋櫃",0.2,7.0,2.6,0.65,1.15,[0,-1],["#a87a4e","#8a5c30","#e8ddc2","#5e4630"]);
-  cabinet(g,2.6,1.1,0.62,0xa87a4e,0xe8ddc2);
-  [[-0.8,0xd95f5f],[-0.35,0x4a90d9],[0.15,0xf2c14e],[0.65,0x57b87a]].forEach(function(sh){
-    g.add(rbox(0.34,0.13,0.16,0.05,sh[1],sh[0],0.07,-0.55));
+  g.add(ball(0.32,0xf28bb4,0.55,0.32,0.12));                       /* 粉紅球 */
+  /* ===== 餐廳（中間）＋樓梯（餐廳南側） ===== */
+  g=W.landmark("homeDining","餐桌",0.6,-0.9,2.5,2.9,0.78,[0,1],["#2a2a30","#1c1c20","#e8ddc2","#4a4a52"]);
+  table(g,2.5,1.45,0x2e2e34,0.78,0xb8b8b0);                        /* 黑色桌面 */
+  [[-0.8,-1.08],[0.8,-1.08],[-0.8,1.08],[0.8,1.08]].forEach(function(cp){
+    g.add(rbox(0.5,0.07,0.5,0.03,0x1c1c20,cp[0],0.46,cp[1]));      /* 黑椅 */
+    g.add(box(0.5,0.68,0.06,0x1c1c20,cp[0],0.85,cp[1]+(cp[1]<0?-0.24:0.24)));
+    [[-0.2,-0.2],[0.2,-0.2],[-0.2,0.2],[0.2,0.2]].forEach(function(lp){
+      g.add(box(0.05,0.46,0.05,0x8a929a,cp[0]+lp[0],0.23,cp[1]+lp[1]));
+    });
   });
-  g=W.landmark("homeStorage","收納層架",7.6,6.9,3.2,0.8,1.9,[0,-1],["#b8a888","#c9a06a","#8ac8dd","#f2d81e"]);
-  [-1.55,1.55].forEach(function(sx){ g.add(box(0.07,1.9,0.76,0x8a7a5c,sx,0.95,0)); });
-  for(var sh3=0;sh3<4;sh3++) g.add(box(3.2,0.05,0.76,0xb8a888,0,0.14+sh3*0.56,0));
+  g.add(cyl(0.3,0.36,0.1,0xe8e2d4,-0.5,0.85,0,16));
+  g.add(box(0.44,0.2,0.32,0xd8c8e8,0.55,0.9,0.1));
+  g.add(cyl(0.09,0.09,0.3,0x57b8c9,0.05,0.95,-0.35,12));
+  /* 三盞吊燈（餐桌上方）+ 北牆時鐘/月曆色塊（不寫字） */
+  [-0.75,0,0.75].forEach(function(lx){
+    var shade=cyl(0.09,0.17,0.34,0xf7f7f2,0.6+lx,2.2,-0.9,16); wallGroup.add(shade);
+    wallGroup.add(cyl(0.015,0.015,0.72,0x4a3a2c,0.6+lx,2.74,-0.9,8));
+  });
+  var clockFace=cyl(0.36,0.36,0.06,0xffffff,-1.9,2.3,-7.38,24);
+  clockFace.rotation.x=Math.PI/2; wallGroup.add(clockFace);
+  wallGroup.add(box(0.05,0.25,0.03,0x2a2a30,-1.9,2.39,-7.34));
+  var clockHand=box(0.04,0.19,0.03,0x2a2a30,-1.81,2.26,-7.34); clockHand.rotation.z=-0.9; wallGroup.add(clockHand);
+  wallGroup.add(box(0.62,0.85,0.04,0xfdf6e0,-1.9,1.62,-7.4));      /* 月曆紙色塊 */
+  wallGroup.add(box(0.62,0.2,0.045,0xd95f5f,-1.9,1.95,-7.4));
+  g=W.landmark("homeShelf","雜物架",3.3,-6.9,1.7,0.7,1.7,[0,1],["#b8a888","#d95f5f","#4a90d9","#f2c14e"]);
+  [-0.82,0.82].forEach(function(sx){ g.add(box(0.06,1.7,0.66,0x8a7a5c,sx,0.85,0)); });
+  for(var sh2=0;sh2<4;sh2++) g.add(box(1.7,0.05,0.66,0xb8a888,0,0.12+sh2*0.5,0));
+  for(var it2=0;it2<8;it2++)
+    g.add(box(0.32,0.34,0.42,[0xd95f5f,0x4a90d9,0xf2c14e,0x57b87a][it2%4],
+      -0.6+(it2%4)*0.4,0.32+Math.floor(it2/4)*0.5,0));
+  g=W.landmark("homeStairs","樓梯",2.7,6.05,5.8,1.35,1.7,[0,-1],["#d8d2c4","#2a2a30","#b8b0a0","#4a4a52"]);
+  for(var si=0;si<11;si++){                                        /* 沿南牆往東爬升 */
+    var sh=0.16+si*0.155;
+    g.add(box(0.54,sh,1.25,0xd8d2c4,-2.6+si*0.52,sh/2,0));
+  }
+  for(var ri2=0;ri2<9;ri2++)                                       /* 黑欄杆（北側） */
+    g.add(cyl(0.025,0.025,0.95,0x2a2a30,-2.35+ri2*0.58,0.72+ri2*0.17,-0.62,8));
+  var rail=cyl(0.04,0.04,5.9,0x2a2a30,0,1.72,-0.62,10);
+  rail.rotation.z=Math.PI/2-0.29; g.add(rail);
+  g.add(ball(0.09,0x2a2a30,-2.85,1.02,-0.62));
+  g.add(rbox(0.6,0.85,0.45,0.08,0x3a3a52,-2.45,0.62,0.25));        /* 樓梯下掛衣/雜物簡化 */
+  /* ===== 廚房（東端） ===== */
+  g=W.landmark("homeIsland","廚房中島",5.5,-1.9,1.05,4.1,0.98,[-1,0],["#e8ddc2","#d8c8a8","#b07a45","#8a6a44"]);
+  cabinet(g,1.0,0.92,4.05,0xdcc9a8,0xf2ede0);
+  g.add(box(0.7,0.34,0.9,0x8a929a,0,1.15,-1.2));
+  g.add(cyl(0.26,0.32,0.12,0x57b87a,0,1.06,0.3,14));
+  g.add(box(0.55,0.3,0.7,0xd95f5f,0,1.14,1.35));
+  g=W.landmark("homeKitchen","廚房流理台",8.15,-6.95,5.7,0.95,0.95,[0,1],["#b07a45","#8a5c30","#e8e2d4","#5e4630"]);
+  cabinet(g,5.7,0.9,0.9,0xb07a45,0xe8e2d4);                        /* 木紋地櫃 */
+  for(var di=0;di<5;di++) g.add(box(0.95,0.62,0.03,0x9a6838,-2.25+di*1.13,0.48,0.47));
+  g.add(box(2.5,0.95,0.42,0xb07a45,-1.55,2.35,-0.24));             /* 木紋吊櫃 */
+  g.add(box(1.6,0.95,0.42,0xb07a45,1.95,2.35,-0.24));
+  for(var di2=0;di2<4;di2++) g.add(box(0.03,0.8,0.03,0x6a4a26,-2.5+di2*0.64,2.35,-0.02));
+  g.add(box(1.15,0.05,0.66,0x9aa2a6,0.55,0.96,0.02));              /* 水槽 */
+  g.add(box(0.95,0.16,0.5,0x7e888e,0.55,0.9,0.02));
+  var faucet=cyl(0.03,0.03,0.42,0xb9c2c6,0.55,1.18,-0.3,10); g.add(faucet);
+  var faucetArm=cyl(0.025,0.025,0.4,0xb9c2c6,0.55,1.38,-0.12,10); faucetArm.rotation.x=Math.PI/2; g.add(faucetArm);
+  g.add(box(1.0,0.04,0.72,0x3a3a40,-1.75,0.97,0));                 /* 瓦斯爐 */
+  g.add(cyl(0.17,0.17,0.03,0x1c1c20,-1.98,1.0,-0.16,18));
+  g.add(cyl(0.13,0.13,0.03,0x1c1c20,-1.5,1.0,0.16,18));
+  g.add(cyl(0.24,0.2,0.17,0x4a4a52,-1.98,1.09,-0.16,18));          /* 炒鍋 */
+  var wokHandle=cyl(0.025,0.025,0.42,0x2a2a30,-1.65,1.14,-0.3,8); wokHandle.rotation.z=1.1; g.add(wokHandle);
+  g.add(box(1.6,1.15,0.06,0x2e4a52,0.35,2.0,-0.44));               /* 窗戶（夜色） */
+  g.add(box(1.66,0.07,0.08,0xffffff,0.35,2.6,-0.44));
+  g.add(box(0.07,1.15,0.08,0xffffff,0.35,2.0,-0.44));
+  for(var ti=0;ti<7;ti++) g.add(box(0.78,0.5,0.02,ti%2?0xe4e8e2:0xd8e2da,-2.45+ti*0.82,1.32,-0.46)); /* 磁磚牆 */
+  g=W.landmark("homeFridge","白冰箱",10.35,-3.9,1.15,1.25,1.95,[-1,0],["#ffffff","#e8eae4","#c9ccc9","#9aa2a6"]);
+  g.add(rbox(1.1,1.95,1.2,0.05,0xf7f7f2,0,0.98,0));
+  g.add(box(0.03,0.85,0.05,0xb9bcba,-0.58,1.25,0.42));
+  g.add(box(1.12,0.03,1.22,0xd8dcd2,0,1.32,0));
+  g.add(box(0.02,0.34,0.3,0xd92b2b,-0.57,1.62,-0.15));             /* 紅色春聯色塊 */
+  g=W.landmark("homeStorage","收納層架",8.7,6.9,3.4,0.8,1.9,[0,-1],["#b8a888","#c9a06a","#8ac8dd","#f2d81e"]);
+  [-1.65,1.65].forEach(function(sx){ g.add(box(0.07,1.9,0.76,0x8a7a5c,sx,0.95,0)); });
+  for(var sh3=0;sh3<4;sh3++) g.add(box(3.4,0.05,0.76,0xb8a888,0,0.14+sh3*0.56,0));
   for(var it3=0;it3<9;it3++)
-    g.add(box(0.72,0.4,0.55,[0xc9a06a,0x8ac8dd,0xf2d81e,0xd8d2bc][it3%4],
-      -1.05+(it3%3)*1.05,0.38+Math.floor(it3/3)*0.56,0));
-  g=W.landmark("homeBench","玄關長椅",4.3,3.1,2.2,0.65,0.55,[0,1],["#9a7a52","#7a5c3e","#e8ddc2","#5e4630"]);
-  g.add(rbox(2.2,0.18,0.65,0.05,0x9a7a52,0,0.46,0));
-  [[-0.95,-0.22],[0.95,-0.22],[-0.95,0.22],[0.95,0.22]].forEach(function(lp){
+    g.add(box(0.78,0.4,0.55,[0xc9a06a,0x8ac8dd,0xf2d81e,0xd8d2bc][it3%4],
+      -1.12+(it3%3)*1.12,0.38+Math.floor(it3/3)*0.56,0));
+  g=W.landmark("homeBench","玄關長椅",6.15,6.85,1.9,0.65,0.55,[0,-1],["#9a7a52","#7a5c3e","#e8ddc2","#5e4630"]);
+  g.add(rbox(1.9,0.18,0.65,0.05,0x9a7a52,0,0.46,0));
+  [[-0.8,-0.22],[0.8,-0.22],[-0.8,0.22],[0.8,0.22]].forEach(function(lp){
     g.add(box(0.09,0.4,0.09,0x5e4630,lp[0],0.2,lp[1]));
   });
-  g.add(rbox(0.7,0.14,0.5,0.05,0xb8c8d8,-0.55,0.62,0));
+  [[-0.5,0xd95f5f],[-0.1,0x4a90d9],[0.35,0xf2c14e]].forEach(function(sh){
+    g.add(rbox(0.34,0.13,0.16,0.05,sh[1],sh[0],0.07,-0.55));       /* 鞋子 */
+  });
   /* 可拖動小道具 */
-  [[-5.2,-1.2],[2.2,1.6],[-6.8,1.9],[6.4,1.4],[9.3,-1.6]].forEach(function(pp,i){
+  [[-5.6,2.6],[-1.8,-3.6],[3.1,2.2],[7.2,1.8],[9.5,-0.8]].forEach(function(pp,i){
     var pg=W.prop("homeBox"+i,pp[0],pp[1],0.52,0.5);
     cardboardBox(pg,0.52,0.5,0.52,0,0,0,i*0.4,i%2===0);
   });
-  /* ---- 牆壁（家具登記完才加） ---- */
+  /* ---- 牆壁（家具登記完才加；開放式格局只有外牆與短隔牆） ---- */
   var wallMat=0xf3ead8, wallMat2=0xe9e4d4;
   function wall(cx,cz,w,d,col){
     var m=box(w,3.1,d,col||wallMat,cx,1.55,cz,0.96);
@@ -7184,17 +7210,15 @@ function buildHome(){
   }
   wall(0,-7.59,22.36,0.18); wall(0,7.59,22.36,0.18);
   wall(-11.09,0,0.18,15.36); wall(11.09,0,0.18,15.36);
-  /* 客廳/餐廳隔間（中段大開口連通） */
-  wall(-3.6,-6.1,0.16,2.8,wallMat2); wall(-3.6,-0.15,0.16,2.3,wallMat2);
-  /* 餐廳/廚房隔間（開口通中島） */
-  wall(3.1,-6.6,0.16,1.8,wallMat); wall(3.1,-0.7,0.16,2.6,wallMat);
-  /* 北區/南區隔間：客廳與神明桌、餐廳與玄關之間留寬開口 */
-  wall(-9.2,0.9,3.6,0.16,wallMat2); wall(-1.4,0.9,4.4,0.16,wallMat);
-  wall(6.2,0.9,4.4,0.16,wallMat2); wall(10.2,0.9,1.6,0.16,wallMat2);
-  /* 神明桌角落/玄關隔間（開口在沙發旁） */
-  wall(-4.3,5.6,0.16,3.8,wallMat);
+  /* 客廳/餐廳之間北牆短隔段（電視牆延伸，中間全開放） */
+  wall(-3.4,-6.55,0.16,1.9,wallMat2);
+  /* 餐廳/廚房之間南側短隔段（中島以南留寬通道） */
+  wall(5.5,3.4,0.16,2.6,wallMat2);
+  /* 神明桌角落西側短隔段（沙發與神桌之間留開口） */
+  wall(-5.55,4.15,0.16,1.7,wallMat);
   W.finish();
 }
+
 
 function buildMansion(){
   var W=createWorld("mansion","大房子・多房間","8間房＋走廊・一整層樓",[-9.6,0],[9.6,0]),root=W.root;
@@ -7523,7 +7547,7 @@ function applyMap(base, state){
   menuMini.group.position.set(MAP_MINI[base][0],0,MAP_MINI[base][1]);
   var desc=$("menuDesc"), note=$("menuNote");
   if(desc&&note&&base==="home"){
-    desc.textContent="我家：客廳、餐廳、廚房、神明桌角落和樓梯區連通的大空間，金色窗簾、灰沙發、木紋廚櫃、深色神桌紅燈都在。躲的人有 90 秒找地方躲，鬼有 7 分鐘一區一區找！";
+    desc.textContent="我家：開放式長型格局，客廳在遠端（金窗簾、灰沙發、跳床、神明桌角落）、餐廳在中間（餐桌黑椅、樓梯在旁邊）、廚房在另一端（中島、木紋櫃、白冰箱）。躲的人有 90 秒找地方躲，鬼有 7 分鐘一區一區找！";
     note.textContent="長按拖開紙箱，也能跳上沙發、茶几、餐桌和樓梯躲。";
   }else if(desc&&note&&base==="mansion"){
     desc.textContent="一整層樓的大房子：中央走廊連著客廳、臥室、廚房、書房、遊戲房、浴室、辦公室、儲藏室共 8 間房。躲的人有 90 秒找地方躲，鬼有 7 分鐘一間一間找！";
