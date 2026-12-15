@@ -290,36 +290,37 @@
   /* ---------- 小調色盤：站好躲起來後自動出現在旁邊，一隻水彩筆畫自己，
      不切畫面、不擋中央，主畫面隨時能滑動看外面情況 ---------- */
   #palette {
-    position:fixed; z-index:12; left:10px; top:calc(54px + env(safe-area-inset-top,0px));
-    width:160px; max-height:calc(100vh - 246px); max-height:calc(100dvh - 246px - env(safe-area-inset-top,0px)); /* 不蓋住左下搖桿，躲好也能推搖桿換位置 */
-    overflow-y:auto; scrollbar-width:none;
+    position:fixed; z-index:12; left:calc(8px + env(safe-area-inset-left,0px)); right:calc(8px + env(safe-area-inset-right,0px));
+    top:calc(52px + env(safe-area-inset-top,0px)); width:auto; max-height:none;
+    display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; gap:6px 8px;
+    overflow:visible; scrollbar-width:none;
     background:rgba(28,20,13,.88); border:1px solid rgba(255,214,150,.45); border-radius:16px;
     padding:9px 10px 10px; backdrop-filter:blur(8px); box-shadow:0 14px 36px rgba(0,0,0,.5);
     color:#f3e6cf;
   }
   #palette::-webkit-scrollbar { display:none; }
-  .palHead { display:flex; align-items:baseline; gap:6px; }
+  .palHead { display:flex; align-items:center; gap:6px; order:0; }
   .palHead b { font-size:15px; font-weight:900; color:#ffd97a; white-space:nowrap; }
   #palSpot { font-size:10.5px; font-weight:700; color:#a9d8c6; line-height:1.3; }
-  #palCurrentRow { display:flex; align-items:center; gap:7px; margin-top:6px; font-size:11.5px; font-weight:900; color:#ffe9c4; }
+  #palCurrentRow { display:flex; align-items:center; gap:5px; order:1; font-size:11.5px; font-weight:900; color:#ffe9c4; }
   #palCurrent { width:26px; height:26px; border-radius:50%; border:2.5px solid #fff; box-shadow:0 3px 8px rgba(0,0,0,.45); background:#dcbc52; }
-  #palHint { margin:2px 0 0; font-size:11px; text-align:center; color:#d9c8a8; line-height:1.35; }
-  .palLabel { font-size:11px; font-weight:900; color:#ffd97a; margin:7px 0 4px; }
-  #camoColors { display:flex; gap:5px; }
+  #palHint { margin:0; order:6; flex-basis:100%; font-size:11px; text-align:left; color:#d9c8a8; line-height:1.35; }
+  .palLabel { font-size:11px; font-weight:900; color:#ffd97a; margin:0; white-space:nowrap; }
+  #camoColors { display:flex; gap:5px; order:3; } #palette .palLabel{order:2} #palette .palLabel ~ .palLabel{order:4}
   .camoSwatch {
-    flex:1; height:32px; border-radius:50%; border:2.5px solid rgba(255,255,255,.65);
+    flex:none; width:34px; height:34px; border-radius:50%; border:2.5px solid rgba(255,255,255,.65);
     cursor:pointer; padding:0; box-shadow:0 3px 8px rgba(0,0,0,.4);
   }
   .camoSwatch:active { transform:scale(.92); }
   .camoSwatch.sel { border-color:#fff; outline:2.5px solid #ffb340; outline-offset:1px; }
-  #paintColors { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; }
+  #paintColors { display:flex; flex-wrap:wrap; gap:5px; order:5; }
   .swatch {
-    height:30px; border-radius:50%; border:2.5px solid rgba(255,255,255,.65);
+    flex:none; width:34px; height:34px; border-radius:50%; border:2.5px solid rgba(255,255,255,.65);
     cursor:pointer; padding:0; box-shadow:0 3px 8px rgba(0,0,0,.4);
   }
   .swatch:active { transform:scale(.92); }
   .swatch.sel { border-color:#fff; outline:2.5px solid #ffb340; outline-offset:1px; }
-  #camoMeterWrap { margin-top:8px; }
+  #camoMeterWrap { order:7; flex:1 1 140px; min-width:120px; }
   #camoMeterLabel { font-size:11.5px; font-weight:900; color:#ffd97a; margin-bottom:3px; }
   #camoMeter { height:10px; border-radius:999px; background:#4a3a28; overflow:hidden; }
   #camoMeterFill { height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg,#d98a7a,#f2c879,#57c785); transition:width .35s; }
@@ -327,10 +328,10 @@
   body.painting #toast { left:auto; right:10px; transform:translateY(-6px); max-width:min(44vw,320px); }
   body.painting #toast.show { transform:translateY(0); }
   @media (max-width:760px){
-    #palette { left:8px; top:calc(50px + env(safe-area-inset-top,0px)); width:152px; padding:8px 9px 9px; }
+    #palette { left:calc(6px + env(safe-area-inset-left,0px)); right:calc(6px + env(safe-area-inset-right,0px)); top:calc(50px + env(safe-area-inset-top,0px)); width:auto; padding:7px 8px; }
     .palLabel { margin:5px 0 3px; }
-    .camoSwatch { height:30px; }
-    .swatch { height:24px; }
+    .camoSwatch { width:32px; height:32px; }
+    .swatch { width:32px; height:32px; }
   }
   #err {
     position:fixed; inset:auto 12px 12px 12px; z-index:50; display:none;
@@ -407,7 +408,7 @@ document.addEventListener("touchmove", function(e){
 <div id="hud" class="hidden">
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
   <button class="smallBtn" id="btnMenu" type="button">主選單</button>
-  <div id="tools"><button class="tool" id="gyroBtn" type="button" aria-pressed="false">陀螺儀：關</button><button class="tool" id="viewBtn">第一人稱</button><button class="tool" id="pauseBtn" aria-label="暫停">Ⅱ</button><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
+  <div id="tools"><button class="tool on" id="gyroBtn" type="button" aria-pressed="true">陀螺儀：開</button><button class="tool" id="pauseBtn" aria-label="暫停">Ⅱ</button><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
   <div id="moves"><button class="tool" id="crouchBtn">蹲下</button><button class="tool" id="proneBtn">趴下</button><button class="tool" id="runBtn">奔跑</button></div>
   <div id="toast"></div>
   <div id="prompt"></div>
@@ -545,8 +546,7 @@ document.addEventListener("touchmove", function(e){
     #hud #moves{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(128px + env(safe-area-inset-bottom,0px))}
     #hud #toast{max-width:min(92vw,480px)}
     #hud #prompt{bottom:calc(170px + env(safe-area-inset-bottom,0px));max-width:80vw}
-    #palette{left:calc(8px + env(safe-area-inset-left,0px));top:calc(52px + env(safe-area-inset-top,0px));width:146px;
-      max-height:calc(100dvh - 300px - env(safe-area-inset-top,0px))}
+    #palette{left:calc(6px + env(safe-area-inset-left,0px));right:calc(6px + env(safe-area-inset-right,0px));top:calc(50px + env(safe-area-inset-top,0px));width:auto;max-height:none}
     #togglePalette{left:calc(8px + env(safe-area-inset-left,0px));top:calc(52px + env(safe-area-inset-top,0px))}
     #lineHint{width:calc(100dvw - 16px)}
   }
@@ -585,8 +585,7 @@ document.addEventListener("touchmove", function(e){
     #hud #moves{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(108px + env(safe-area-inset-bottom,0px))}
     #hud #toast{top:calc(46px + env(safe-area-inset-top,0px));max-width:min(52vw,480px)}
     #hud #prompt{bottom:calc(104px + env(safe-area-inset-bottom,0px));max-width:38vw;font-size:12px}
-    #palette{left:calc(8px + env(safe-area-inset-left,0px));top:calc(46px + env(safe-area-inset-top,0px));width:144px;
-      max-height:calc(100dvh - 176px - env(safe-area-inset-top,0px))}
+    #palette{left:calc(6px + env(safe-area-inset-left,0px));right:calc(6px + env(safe-area-inset-right,0px));top:calc(44px + env(safe-area-inset-top,0px));width:auto;max-height:none}
     #togglePalette{left:calc(8px + env(safe-area-inset-left,0px));top:calc(46px + env(safe-area-inset-top,0px))}
     #ghostRadar{right:calc(6px + env(safe-area-inset-right,0px));top:36%}
     #options section{width:min(560px,94vw);max-height:94dvh;padding:14px 18px}
@@ -7728,10 +7727,7 @@ renderer.domElement.addEventListener("pointermove",function(e){
   lookLast={x:e.clientX,y:e.clientY};
   /* 躲起來之後一樣能自由滑動畫面看外面：左右轉一整圈、上下看，
      不會被鎖住，也不會因為調色盤開著就滑不動 */
-  if(firstPerson){camYaw-=dx*.006;eyeTilt=clamp(eyeTilt-dy*.005,-1.3,1.32);return;}
-  if(G.mode==="seek" && (e.buttons&2)){zoomBy(Math.exp(dy*0.006));return;}
-  camYaw-=dx*0.0055;
-  camPitch=clamp(camPitch+dy*0.0045,-0.10,1.20);
+  camYaw-=dx*.006;eyeTilt=clamp(eyeTilt-dy*.005,-1.3,1.32);return;
 });
 function lookEnd(e){
   bodyPaintEnd(e);
@@ -7756,20 +7752,20 @@ renderer.domElement.addEventListener("wheel",function(e){
 
 
 /* ================= 手機陀螺儀控制方向 =================
-   預設關閉；點開關才請求 DeviceOrientation 權限（iOS 需點按授權）。
+   預設開啟；第一次觸碰/開始遊戲時請求 DeviceOrientation 權限（iOS 需點按授權），開關仍可關閉。
    開啟時以目前手機姿勢校正歸零：左右轉動手機轉向、上下傾斜看上下，
    搖桿照常移動（移動方向以目前視角為準，兩者並用）。
    不支援/未授權只顯示提示，搖桿與滑動視角照常可用，不卡死。 */
-var gyroOn=false, gyroBase=null, gyroTimer=null, gyroGotEvent=false;
+var gyroOn=false, gyroWanted=true, gyroBase=null, gyroTimer=null, gyroGotEvent=false;
 function gyroWrapDeg(d){ return ((d+540)%360)-180; }
 function gyroSetBtn(){
   var b=$("gyroBtn"); if(!b) return;
-  b.textContent=gyroOn?"陀螺儀：開":"陀螺儀：關";
-  b.classList.toggle("on",gyroOn);
-  b.setAttribute("aria-pressed",gyroOn?"true":"false");
+  b.textContent=(gyroOn||gyroWanted)?"陀螺儀：開":"陀螺儀：關";
+  b.classList.toggle("on",gyroOn||gyroWanted);
+  b.setAttribute("aria-pressed",(gyroOn||gyroWanted)?"true":"false");
 }
 function gyroStop(msg){
-  gyroOn=false; gyroBase=null;
+  gyroOn=false; gyroWanted=false; gyroBase=null;
   window.removeEventListener("deviceorientation",gyroMove);
   if(gyroTimer){ clearTimeout(gyroTimer); gyroTimer=null; }
   gyroSetBtn();
@@ -7792,17 +7788,12 @@ function gyroMove(e){
   var targetYaw=gyroBase.yaw-dAlpha*0.9;
   var yawDiff=Math.atan2(Math.sin(targetYaw-camYaw),Math.cos(targetYaw-camYaw));
   camYaw+=yawDiff*0.28;
-  if(firstPerson){
-    var targetEye=clamp(gyroBase.eye-dBeta*0.65,-1.3,1.32);
-    eyeTilt+=(targetEye-eyeTilt)*0.28;
-  }else{
-    var targetPitch=clamp(gyroBase.pitch+dBeta*0.65,-0.10,1.20);
-    camPitch+=(targetPitch-camPitch)*0.28;
-  }
+  var targetEye=clamp(gyroBase.eye-dBeta*0.65,-1.3,1.32);
+  eyeTilt+=(targetEye-eyeTilt)*0.28;
 }
 function gyroStart(){
   if(typeof DeviceOrientationEvent==="undefined"){
-    showToast("這台裝置或瀏覽器不支援陀螺儀，搖桿照常可用",3000); return;
+    gyroWanted=false; gyroSetBtn(); showToast("這台裝置或瀏覽器不支援陀螺儀，搖桿照常可用",3000); return;
   }
   function begin(){
     gyroOn=true; gyroBase=null; gyroGotEvent=false; gyroSetBtn();
@@ -7815,14 +7806,19 @@ function gyroStart(){
   if(typeof DeviceOrientationEvent.requestPermission==="function"){
     DeviceOrientationEvent.requestPermission().then(function(state){
       if(state==="granted") begin();
-      else showToast("陀螺儀未授權，搖桿照常可用；想用請再點一次並允許",3200);
-    }).catch(function(){ showToast("陀螺儀授權失敗，搖桿照常可用",3000); });
+      else { gyroWanted=false; gyroSetBtn(); showToast("陀螺儀未授權，搖桿照常可用；想用請再點一次並允許",3200); }
+    }).catch(function(){ gyroWanted=false; gyroSetBtn(); showToast("陀螺儀授權失敗，搖桿照常可用",3000); });
   }else begin();
 }
 $("gyroBtn").onclick=function(){
-  if(gyroOn) gyroStop("陀螺儀已關閉，回到搖桿＋滑動視角");
-  else gyroStart();
+  if(gyroOn||gyroWanted) gyroStop("陀螺儀已關閉，回到搖桿＋滑動視角");
+  else { gyroWanted=true; gyroSetBtn(); gyroStart(); }
 };
+/* 預設開啟：第一次觸碰（開始遊戲等）時自動啟用並校正；桌機不自動跳提示 */
+document.addEventListener("pointerdown",function(){
+  if(gyroWanted && !gyroOn && window.matchMedia && matchMedia("(pointer:coarse)").matches) gyroStart();
+},{passive:true});
+gyroSetBtn();
 
 function inputVector(){
   var x=joyVec.x, y=joyVec.y;
@@ -7837,7 +7833,7 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
-  resumePlay();stopInput();clearFade();gameTasks=[];exposure=0;sprint=false;if(firstPerson)switchView();
+  resumePlay();stopInput();clearFade();gameTasks=[];exposure=0;sprint=false;firstPerson=true;
   shakingFurniture.forEach(function(angle,group){group.rotation.z=angle;});
   shakingFurniture.clear();
   tweens.length=0;
@@ -8370,7 +8366,7 @@ function paintAtScreen(x,y){
 var bodyPaintId=null, bodyPaintLast=null, bodyPaintMatchTimer=0;
 function tryStartBodyPaint(e){
   if(bodyPaintId!==null) return true;   /* 畫的時候其他手指不轉視角 */
-  if(firstPerson || !G.painting || !G.hiddenSpot || G.mode!=="hide") return false;
+  if(!G.painting || !G.hiddenSpot || G.mode!=="hide") return false;
   var c=playerScreenCenter();
   var nearFigure=Math.hypot(e.clientX-c.x,e.clientY-c.y)<92;   /* 開始塗抹的判定範圍加大 */
   if(!nearFigure && !raycastPlayer(e.clientX,e.clientY)) return false;
@@ -10063,71 +10059,23 @@ function updateCamera(dt){
     camera.lookAt(camLookTarget);
     return;
   }
-  if(firstPerson&&activePlay()){eyeView();return;}
-  /* ===== 第三人稱（找/躲、單人/多人共用）=====
-     鏡頭剛性跟在小人後方：位置由小人位置直接算出，不用 lerp 拖尾，
-     移動時小人固定在畫面中央附近、不亂晃；滑動旋轉的角度與縮放距離
-     做平滑追趕。鏡頭會被牆壁與家具擋住自動拉近，不穿牆、不被擋到看不見小人；
-     躲好站定時一樣能滑動繞著看外面。 */
-  var smallFigure=(G.mode==="hide"||G.mode==="seek");
-  var wantDist=smallFigure?G.hideDistTarget:camDist;
-  G.hideDist=wantDist;
-  var kAng=1-Math.exp(-dt*16);
-  var yawDiff=Math.atan2(Math.sin(camYaw-camYawSm),Math.cos(camYaw-camYawSm));
-  camYawSm+=yawDiff*kAng;
-  camPitchSm+=(camPitch-camPitchSm)*kAng;
-  var headH=G.pose===6?0.10:(G.pose===1?0.20:0.30);
-  var ty=playerPos.y+(smallFigure?headH:0.72);
-  if(camTargetY===null||Math.abs(ty-camTargetY)>1.2) camTargetY=ty;
-  else camTargetY+=(ty-camTargetY)*(1-Math.exp(-dt*11));   /* 跳躍/落地時高度柔和跟隨 */
-  var target=new THREE.Vector3(playerPos.x,camTargetY,playerPos.z);
-  var cp=Math.cos(camPitchSm), sp=Math.sin(camPitchSm);
-  var dirv=new THREE.Vector3(Math.sin(camYawSm)*cp,sp,Math.cos(camYawSm)*cp);
-  /* 碰撞：沿 target→鏡頭方向找最近的牆/家具，鏡頭只能到那之前 */
-  var clear=wantDist;
-  (function(){
-    var lo=[-ROOM.x+0.16,0.16,-ROOM.z+0.16], hi=[ROOM.x-0.16,ROOM.h-0.12,ROOM.z-0.16];
-    var o=[target.x,target.y,target.z], d=[dirv.x,dirv.y,dirv.z], tMax=wantDist;
-    for(var a=0;a<3;a++){
-      if(Math.abs(d[a])<1e-6) continue;
-      var t1=(lo[a]-o[a])/d[a], t2=(hi[a]-o[a])/d[a];
-      var tExit=Math.max(t1,t2);
-      if(tExit>=0&&tExit<tMax) tMax=tExit;
+  if(activePlay()){
+    if(G.painting && G.mode==="hide" && G.hiddenSpot){
+      /* 上色時短暫顯示自己的小人（自拍角度），直接在小人身上塗；收起調色盤回到第一人稱 */
+      var back=new THREE.Vector3(Math.sin(camYaw),0,Math.cos(camYaw));
+      camera.position.copy(playerPos).addScaledVector(back,1.15);
+      camera.position.y=playerPos.y+0.55;
+      camera.position.x=clamp(camera.position.x,-ROOM.x+0.15,ROOM.x-0.15);
+      camera.position.z=clamp(camera.position.z,-ROOM.z+0.15,ROOM.z-0.15);
+      camera.position.y=clamp(camera.position.y,0.18,ROOM.h-0.10);
+      camLookTarget.set(playerPos.x,playerPos.y+0.16,playerPos.z);
+      camera.lookAt(camLookTarget);
+      return;
     }
-    clear=Math.min(clear,Math.max(0,tMax));
-    for(var i=0;i<colliders.length;i++){
-      var c=colliders[i], tops=COLLIDER_TOPS[i]||[];
-      var top=tops.length?Math.max.apply(null,tops):0.9;
-      var bLo=[c.minX-0.07,-0.1,c.minZ-0.07], bHi=[c.maxX+0.07,top+0.05,c.maxZ+0.07];
-      var tEnter=0, tLeave=clear, hit=true;
-      for(var a2=0;a2<3;a2++){
-        if(Math.abs(d[a2])<1e-6){ if(o[a2]<bLo[a2]||o[a2]>bHi[a2]){hit=false;break;} continue; }
-        var u1=(bLo[a2]-o[a2])/d[a2], u2=(bHi[a2]-o[a2])/d[a2];
-        tEnter=Math.max(tEnter,Math.min(u1,u2));
-        tLeave=Math.min(tLeave,Math.max(u1,u2));
-        if(tEnter>tLeave){hit=false;break;}
-      }
-      /* tEnter 太小代表小人本來就貼著/站在這件家具上，不算擋鏡頭 */
-      if(hit&&tEnter>0.30&&tEnter<clear) clear=tEnter;
-    }
-  })();
-  var allowed=Math.max(0.38,clear-0.06);
-  if(allowed<camDistSm) camDistSm=allowed;                 /* 被擋：立刻拉近 */
-  else camDistSm+=(Math.min(wantDist,allowed)-camDistSm)*(1-Math.exp(-dt*5)); /* 沒擋：慢慢拉回 */
-  camera.position.copy(target).addScaledVector(dirv,camDistSm);
-  /* 鏡頭落點若在家具裡面，抬到家具上方看小人，不要鑽進家具 */
-  for(var ci=0;ci<colliders.length;ci++){
-    var cc=colliders[ci], ct=COLLIDER_TOPS[ci]||[];
-    var cTop=ct.length?Math.max.apply(null,ct):0.9;
-    if(camera.position.x>cc.minX-0.05&&camera.position.x<cc.maxX+0.05&&
-       camera.position.z>cc.minZ-0.05&&camera.position.z<cc.maxZ+0.05&&
-       camera.position.y<cTop+0.05) camera.position.y=cTop+0.14;
+    eyeView();return;
   }
-  camera.position.y=clamp(camera.position.y,0.16,ROOM.h-0.10);
-  camLookTarget.copy(target); camLookTarget.y+=0.04;
-  camera.lookAt(camLookTarget);
+  eyeView();
 }
-
 function animate(){
   requestAnimationFrame(animate);
   var now=performance.now();
@@ -10184,7 +10132,7 @@ function animate(){
       menuMini.group.position.y=Math.abs(Math.sin(now*0.0024))*0.02;
     }
     var showSelf=player.group.visible;
-    if(firstPerson&&activePlay()){player.group.visible=false;freeRing.visible=false;}
+    if(activePlay() && !(G.painting&&G.mode==="hide"&&G.hiddenSpot)){player.group.visible=false;freeRing.visible=false;}
     renderer.render(scene,camera);
     player.group.visible=showSelf;
   }catch(err){
@@ -10199,7 +10147,7 @@ function animate(){
 
 var prefs={joy:100,key:100,detail:renderer.lowPowerMode?"low":"medium"};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem("seekControls2")||"{}"));}catch(ignore){}
-var paused=false,pausedAt=0,firstPerson=false,sprint=false,eyeTilt=.09,gameTasks=[];
+var paused=false,pausedAt=0,firstPerson=true,sprint=false,eyeTilt=.09,gameTasks=[]; /* 只留第一人稱 */
 function activePlay(){return ["hidePhase","seekPhase","play"].includes(G.phase);}
 function saveControls(){
   var joy=prefs.joy/100,key=prefs.key/100,style=document.documentElement.style;
@@ -10272,19 +10220,7 @@ $("fullBtn").onclick=async function(){
     fullLabel();
   }catch(e){$("optionNote").textContent="此瀏覽器未開放全螢幕，請改用系統瀏覽器或加到主畫面。";}
 };
-function switchView(){
-  firstPerson=!firstPerson;eyeTilt=.09;
-  if(firstPerson && G.painting)showToast("切回第三人稱，直接畫螢幕上的小人",1600);
-  /* 第一/第三人稱共用 camYaw（前方=-sin/-cos），切換方向不跳；
-     切回第三人稱時鏡頭回到小人正後方、朝小人前方看（看得到背影與前方環境） */
-  if(!firstPerson && activePlay()){
-    camYaw=Math.atan2(-Math.sin(playerFace),-Math.cos(playerFace));
-    camYawSm=camYaw;camPitchSm=camPitch;camDistSm=Math.min(camDistSm,G.hideDistTarget);camTargetY=null;updateCamera(0.016);camera.updateMatrixWorld();occlusionClock=0;
-  }
-  $("viewBtn").textContent=firstPerson?"第三人稱":"第一人稱";
-  $("viewBtn").classList.toggle("on",firstPerson);
-}
-$("viewBtn").onclick=switchView;
+function switchView(){ firstPerson=true; } /* 第三人稱已移除，只留第一人稱 */
 function setMove(n){
   if(n===-1){sprint=!sprint;G.pose=0;}
   else{sprint=false;G.pose=G.pose===n?0:n;}
@@ -10309,7 +10245,7 @@ function prepareView(){
   if(!activeStation)movableProps.forEach(function(p){occlusionTargets.push(p.group);});
 }
 function fadeBlockers(dt){
-  if(firstPerson||!activePlay()){clearFade();return;}
+  if(!activePlay()){clearFade();return;}
   occlusionClock-=dt;if(occlusionClock>0)return;occlusionClock=.10;
   var point=playerPos.clone();point.y+=G.pose===6?.06:.19;
   var dir=point.sub(camera.position),d=dir.length(),next=new Set();
