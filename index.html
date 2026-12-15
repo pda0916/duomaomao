@@ -431,7 +431,7 @@ document.addEventListener("touchmove", function(e){
 
     <p class="soloHead">單人模式</p>
     <div class="modeRow solo">
-      <button class="modeBtn" id="btnSeekMode" type="button"><b>我來找</b><span>拿愛的小手找 3 個躲起來的小小人物，靠近揮打、打到屁股就找到，5 分鐘內全部打中。箱子和小道具可以用手拖開檢查。</span></button>
+      <button class="modeBtn" id="btnSeekMode" type="button"><b>我來找</b><span>拖曳轉視角，雙指開合或滑鼠滾輪調遠近。拿愛的小手找 3 個躲起來的小小人物，靠近揮打、打到屁股就找到，5 分鐘內全部打中。箱子和小道具可以用手拖開檢查。</span></button>
       <button class="modeBtn alt" id="btnHideMode" type="button"><b>我來躲</b><span>白色小人走到任何位置站好就躲好了，旁邊小調色盤選顏色，直接在小人身上塗。1 分鐘躲藏、鬼找 5 分鐘，躲著時滑動畫面看外面。</span></button>
     </div>
     <p class="howto">操作：左邊搖桿移動、拖曳畫面轉視角（躲起來之後也能自由滑動看外面情況）。電腦可用 WASD 移動、滑鼠拖曳、空白鍵跳躍、E 鍵互動、Q 鍵換姿勢。靠近紙箱或小道具時，用手指或滑鼠拖曳就能把東西移開，檢查後面有沒有躲人。按「跳」可以跳上/爬到紙箱、桌子、櫃子、層架上面或角落站好躲藏，再跳一次跳下來。躲藏不用按按鈕：白色小人走到想躲的位置站好，旁邊就會出現小調色盤，在小調色盤選顏色，直接在畫面的小人身上塗抹就好；想換位置直接走過去再站好。躲好後按調色盤下面的「姿勢」可以換站立、蹲下、坐下、躺下、貼牆站、手舉起，配合躲的位置。人物從一開始就是固定的小尺寸。</p>
@@ -6894,15 +6894,32 @@ window.addEventListener("pointerup",joyEnd);
 joyEl.addEventListener("pointercancel",joyEnd);
 
 var lookId=null, lookLast={x:0,y:0};
-var lookPointers={}, pinchDist=0;
+var lookPointers={}, pinchDist=0, propHold=null;
+function cancelPropHold(){
+  if(propHold) clearTimeout(propHold.timer);
+  propHold=null;
+}
+renderer.domElement.addEventListener("contextmenu",function(e){e.preventDefault();});
 function zoomBy(factor){
-  if((G.mode==="hide"||G.mode==="seek") && G.phase!=="end")
+  if(G.mode==="seek" && G.phase!=="end") G.hideDistTarget=clamp(G.hideDistTarget*factor,0.55,6.5);
+  else if(G.mode==="hide" && G.phase!=="end")
     G.hideDistTarget=clamp(G.hideDistTarget*factor,1.05,4.6);
   else camDist=clamp(camDist*factor,2.8,5.6);
 }
 renderer.domElement.addEventListener("pointerdown",function(e){
   if(tryStartBodyPaint(e)) return;   /* 在小人身上按：直接上色，不轉視角 */
-  if(tryStartPropDrag(e)) return;    /* 在箱子/道具上按：拖開檢查，不轉視角 */
+  try{renderer.domElement.setPointerCapture(e.pointerId);}catch(ignore){}
+  if(G.mode==="seek"){
+    cancelPropHold();
+    if(dragProp) propDragEnd({pointerId:dragPointerId});
+    if(Object.keys(lookPointers).length>=2) return;
+    if(!Object.keys(lookPointers).length && e.button===0){
+      propHold={x:e.clientX,y:e.clientY,timer:setTimeout(function(){
+        propHold=null;
+        if(lookId===e.pointerId && G.mode==="seek") tryStartPropDrag(e);
+      },300)};
+    }
+  }else if(tryStartPropDrag(e)) return;    /* 在箱子/道具上按：拖開檢查，不轉視角 */
   lookPointers[e.pointerId]={x:e.clientX,y:e.clientY};
   var ids=Object.keys(lookPointers);
   if(ids.length===2){
@@ -6915,6 +6932,8 @@ renderer.domElement.addEventListener("pointerdown",function(e){
 });
 renderer.domElement.addEventListener("pointermove",function(e){
   if(bodyPaintMove(e)) return;   /* 塗抹中：畫面不滑動 */
+  if(propHold && Math.hypot(e.clientX-propHold.x,e.clientY-propHold.y)>7) cancelPropHold();
+  if(dragProp && e.pointerId===dragPointerId) lookPointers[e.pointerId]={x:e.clientX,y:e.clientY};
   if(propDragMove(e)) return;    /* 搬東西中：畫面不滑動 */
   if(lookPointers[e.pointerId]) lookPointers[e.pointerId]={x:e.clientX,y:e.clientY};
   var ids=Object.keys(lookPointers);
@@ -6930,18 +6949,32 @@ renderer.domElement.addEventListener("pointermove",function(e){
   lookLast={x:e.clientX,y:e.clientY};
   /* 躲起來之後一樣能自由滑動畫面看外面：左右轉一整圈、上下看，
      不會被鎖住，也不會因為調色盤開著就滑不動 */
+  if(G.mode==="seek"){
+    if(e.buttons&2){zoomBy(Math.exp(dy*0.009));return;}
+    camYaw-=dx*0.007;
+    camPitch=clamp(camPitch+dy*0.006,-0.42,1.46);
+    return;
+  }
   camYaw-=dx*0.0055;
   camPitch=clamp(camPitch+dy*0.004,0.03,1.15);
 });
 function lookEnd(e){
   bodyPaintEnd(e);
   propDragEnd(e);
+  if(!lookPointers[e.pointerId]) return;
+  cancelPropHold();
   delete lookPointers[e.pointerId];
+  var remaining=Object.keys(lookPointers);
+  if(remaining.length===1){
+    lookId=Number(remaining[0]);
+    lookLast=lookPointers[lookId];
+  }
   if(e.pointerId===lookId) lookId=null;
   if(Object.keys(lookPointers).length<2) pinchDist=0;
 }
 renderer.domElement.addEventListener("pointerup",lookEnd);
 renderer.domElement.addEventListener("pointercancel",lookEnd);
+renderer.domElement.addEventListener("lostpointercapture",lookEnd);
 renderer.domElement.addEventListener("wheel",function(e){
   zoomBy(1+e.deltaY*0.0012);
 },{passive:true});
@@ -7047,7 +7080,7 @@ function startSeek(){
   $("hud").classList.remove("hidden");
   $("btnAction").textContent="愛的小手";
   setHUD("用愛的小手打到躲起來的小小人物！","小人物 0 / 3");
-  showToast("他們躲好、也塗上保護色了……靠眼睛仔細找，靠近後按「愛的小手」揮打；箱子和小道具可以用手拖開檢查後面！",4600);
+  showToast("單指上下左右轉視角，雙指開合調遠近。靠近箱子長按再拖開，找到人按「愛的小手」！",4600);
   sfxGiggle();
 }
 function startHide(){
@@ -9148,7 +9181,7 @@ function updateCamera(dt){
     target.y+Math.sin(camPitch)*effDist,
     target.z+Math.cos(camYaw)*Math.cos(camPitch)*effDist
   );
-  desired.y=clamp(desired.y,0.35,3.6);
+  desired.y=clamp(desired.y,G.mode==="seek"?0.06:0.35,3.6);
   camera.position.lerp(desired,1-Math.exp(-dt*7));
   camLookTarget.lerp(target,1-Math.exp(-dt*9));
   camera.lookAt(camLookTarget);
