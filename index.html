@@ -437,7 +437,7 @@ document.addEventListener("touchmove", function(e){
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
   <button class="smallBtn" id="btnMenu" type="button">主選單</button>
   <div id="tools"><button class="tool" id="pauseBtn" aria-label="暫停">Ⅱ</button><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
-  <div id="moves"><button class="tool" id="crouchBtn">蹲下</button><button class="tool" id="proneBtn">趴下</button><button class="tool" id="runBtn">奔跑</button></div>
+  <div id="moves"><button class="tool" id="crouchBtn">蹲下</button><button class="tool" id="proneBtn">趴下</button><button class="tool" id="standBtn">站立</button></div>
   <div id="toast"></div>
   <div id="prompt"></div>
 
@@ -697,7 +697,7 @@ document.addEventListener("touchmove", function(e){
     <footer class="homeFoot">
       <details>
         <summary>操作說明</summary>
-        <p class="howto">左邊搖桿移動、拖曳畫面轉視角（躲起來後也能滑動看外面）。電腦：WASD 移動、滑鼠拖曳、空白鍵跳躍、E 互動、Q 換姿勢。靠近紙箱或小道具可拖曳移開檢查；按「跳」可跳上紙箱、桌子、櫃子、層架上面或角落。躲藏不用按按鈕：走到想躲的位置站好，旁邊小調色盤選顏色，直接在小人身上塗；姿勢用畫面上的蹲下、趴下按鈕（電腦按 Q 可輪流換姿勢）。</p>
+        <p class="howto">左邊搖桿移動、拖曳畫面轉視角（躲起來後也能滑動看外面）。電腦：WASD 移動、滑鼠拖曳、空白鍵跳躍、E 互動、Q 換姿勢。靠近紙箱或小道具可拖曳移開檢查；按「跳」可跳上紙箱、桌子、櫃子、層架上面或角落。躲藏不用按按鈕：走到想躲的位置站好，旁邊小調色盤選顏色，直接在小人身上塗；姿勢用畫面上的站立、蹲下、趴下按鈕（電腦按 Q 可輪流換姿勢）。</p>
       </details>
       <p class="note" id="menuNote">辦公室是照你傳的照片重建的（沒有真人，螢幕、白板和標示只有簡化色塊）。</p>
     </footer>
@@ -7603,7 +7603,7 @@ window.addEventListener("keydown",function(e){
     if(e.code==="KeyV")switchView();
     if(e.code==="KeyC")setMove(1);
     if(e.code==="KeyZ")setMove(6);
-    if(e.code==="ShiftLeft")setMove(-1);
+    if(e.code==="KeyX")setMove(0);
   }
   keys[e.key.toLowerCase()]=true;
   if(e.key===" " && !e.repeat){
@@ -7806,7 +7806,7 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
-  resumePlay();stopInput();clearFade();gameTasks=[];exposure=0;sprint=false;firstPerson=true;
+  resumePlay();stopInput();clearFade();gameTasks=[];exposure=0;firstPerson=true;
   shakingFurniture.forEach(function(angle,group){group.rotation.z=angle;});
   shakingFurniture.clear();
   tweens.length=0;
@@ -8509,7 +8509,7 @@ function spankEffect(kid,pos,isSelf){
 function cyclePose(){
   if(paintMode || !G.hiddenSpot) return;
   ensureAudio(); sfxPop();
-  sprint=false;G.pose=(G.pose+1)%POSES.length;
+  G.pose=(G.pose+1)%POSES.length;
   showToast("姿勢換成「"+poseName(G.pose)+"」",1300);
 }
 function closeCamo(){
@@ -9869,14 +9869,14 @@ function updatePlayer(dt){
       var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);
       var dx=fx*inp.y+rx*inp.x, dz=fz*inp.y+rz*inp.x;
       var d=Math.hypot(dx,dz); dx/=d; dz/=d;
-      var speed=(G.pose===6?.65:G.pose===1?1.15:sprint?3.3:2.0)*inp.mag;   /* 簡化版：走慢一點好控制 */
+      var speed=(G.pose===6?.65:G.pose===1?1.15:2.0)*inp.mag;   /* 簡化版：走慢一點好控制 */
       moveVel.x=dx*speed; moveVel.z=dz*speed;
       playerFace=Math.atan2(dx,dz);
       playerPos.x+=moveVel.x*dt;
       playerPos.z+=moveVel.z*dt;
       collide(playerPos,0.2,playerPos.y);
       moving=speed>0.12;
-      walkPhase+=dt*(sprint?16:11)*Math.min(1,speed/2.0);
+      walkPhase+=dt*11*Math.min(1,speed/2.0);
       stepTimer-=dt;
       if(moving && stepTimer<=0){ stepTimer=0.34; sfxStep(); }
     }else{
@@ -10245,7 +10245,7 @@ function animate(){
 
 var prefs={joy:100,key:100,detail:renderer.lowPowerMode?"low":"medium"};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem("seekControls2")||"{}"));}catch(ignore){}
-var paused=false,pausedAt=0,firstPerson=false,sprint=false,eyeTilt=.09,gameTasks=[]; /* 鏡頭後上方跟隨，全程看得到小人物 */
+var paused=false,pausedAt=0,firstPerson=false,eyeTilt=.09,gameTasks=[]; /* 鏡頭後上方跟隨，全程看得到小人物 */
 function activePlay(){return ["hidePhase","seekPhase","play"].includes(G.phase);}
 function saveControls(){
   var joy=prefs.joy/100,key=prefs.key/100,style=document.documentElement.style;
@@ -10297,7 +10297,7 @@ function settings(){
   if(!activePlay()||!$("options").hidden)return;
   stopInput();paused=!G.multi;pausedAt=performance.now();
   $("options").hidden=false;$("optionTitle").textContent=paused?"已暫停 · 遊戲設定":"遊戲設定 · 多人遊戲仍在進行";
-  $("optionNote").textContent="按鍵會配合螢幕寬度調整。電腦 C 蹲下，Z 趴下，左 Shift 奔跑。";
+  $("optionNote").textContent="按鍵會配合螢幕寬度調整。電腦 X 站立，C 蹲下，Z 趴下。";
   $("resumeGame").textContent=paused?"繼續遊戲":"返回遊戲";
 }
 function resumePlay(){
@@ -10321,14 +10321,14 @@ $("fullBtn").onclick=async function(){
 function switchView(){ firstPerson=false; } /* 固定跟隨鏡頭，全程看得到小人物 */
 function setMove(n){
   if(paintMode) return;
-  if(n===-1){sprint=!sprint;G.pose=0;}
-  else{sprint=false;G.pose=G.pose===n?0:n;}
+  if(n===0){G.pose=0;}   /* 站立：蹲下/趴下後站起來 */
+  else{G.pose=G.pose===n?0:n;}
 }
-$("crouchBtn").onclick=function(){setMove(1);};$("proneBtn").onclick=function(){setMove(6);};$("runBtn").onclick=function(){setMove(-1);};
+$("crouchBtn").onclick=function(){setMove(1);};$("proneBtn").onclick=function(){setMove(6);};$("standBtn").onclick=function(){setMove(0);};
 function mobileHud(){
   $("moves").hidden=!activePlay()||(G.multi&&G.mpRole==="seeker"&&G.phase==="hidePhase");
   $("pauseBtn").hidden=!!G.multi;
-  $("crouchBtn").classList.toggle("on",G.pose===1);$("proneBtn").classList.toggle("on",G.pose===6);$("runBtn").classList.toggle("on",sprint);
+  $("crouchBtn").classList.toggle("on",G.pose===1);$("proneBtn").classList.toggle("on",G.pose===6);$("standBtn").classList.toggle("on",G.pose===0);
 }
 var viewRay=new THREE.Raycaster(),occlusionTargets=[],faded=new Map(),occlusionClock=0;
 function clearFade(){
@@ -10399,7 +10399,7 @@ function updateSight(dt){
   fan.material.opacity=exposed?.54:.31;
   if(G.multi||G.seekerEnterTimer>0)return;
   if(!G.hiddenSpot && exposed){
-    exposure+=dt*(sprint?1.65:G.pose===6?.5:G.pose===1?.72:1);
+    exposure+=dt*(G.pose===6?.5:G.pose===1?.72:1);
     if(exposure>.56)caughtBySeeker("你在鬼的視線裡移動，被發現了");
   }else exposure=Math.max(0,exposure-dt*2);
 }
