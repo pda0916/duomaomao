@@ -104,7 +104,6 @@
   #togglePalette {position:fixed;left:10px;top:calc(54px + env(safe-area-inset-top,0px));z-index:13;background:#37281ef5;color:#ffdc93;border:1px solid #ffda87aa;border-radius:20px;padding:9px 13px;font:800 14px system-ui;min-height:42px;touch-action:manipulation;cursor:pointer}
   #foldPalette {background:#ffdc9326;color:#ffdc93;border:1px solid #ffdc9366;border-radius:12px;min-height:38px;padding:4px 9px;font:800 13px system-ui;white-space:nowrap;cursor:pointer}
   .palHead{justify-content:space-between;position:sticky;top:-9px;background:#261c13;align-items:center!important;z-index:1}
-  body.studioOn #togglePalette{display:none}
 
   /* ---------- cards ---------- */
   .cardWrap { position:fixed; inset:0; z-index:10; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; }
@@ -357,43 +356,7 @@ document.addEventListener("touchmove", function(e){
   }
 }, {passive:false});
 </script>
-<style>
-#openStudio,#studio button{font:800 14px system-ui;color:#fff1d5;border:1px solid #ffffff42;background:#ffffff14;border-radius:13px;min-height:40px;padding:5px 11px;cursor:pointer;touch-action:manipulation}
-#openStudio,#studio .chosen,#studio #studioDone{background:#ffca6a;color:#362516}
-#openStudio{width:100%;margin-top:5px}
-#studio{position:fixed;inset:0;z-index:35;color:#fff1d5;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);font:700 14px system-ui}
-#studio[hidden]{display:none}
-body.studioOn #hud,body.studioOn #palette,body.studioOn #ghostRadar,body.studioOn #ghostMark{visibility:hidden}
-#studioBar,#studioTools{background:#211e2a;padding:9px 12px;display:flex;align-items:center;gap:8px;justify-content:center}
-#studioBar{justify-content:space-between}
-#studioClock{color:#ffce79;font-size:13px}
-#studioView{position:relative;flex:1;touch-action:none;min-height:0;cursor:crosshair}
-#studioView button{position:absolute;top:45%;background:#211e2abb;min-width:46px;font-size:20px}
-#turnLeft{left:12px}#turnRight{right:12px}
-#studioTools{flex-direction:column}
-#studioTools>div{display:flex;align-items:center;justify-content:center;gap:6px;max-width:100%}
-#studioColors{display:grid!important;grid-template-columns:repeat(6,1fr);width:min(100%,340px)}
-#studioColors button{border:2px solid #ffffff52;min-height:35px;border-radius:10px}
-#studioColors button.picked{outline:3px solid white;outline-offset:1px;box-shadow:inset 0 0 0 2px #191621}
-#studioSize{width:100px;accent-color:#ffca6a;touch-action:none}
-#studio button:disabled{opacity:.42}
-#studioHint{font-size:12px;line-height:1.4;color:#ffdaa1}
-@media(orientation:landscape) and (max-height:560px){
-#studio{display:grid;grid-template-columns:1fr min(46vw,355px);grid-template-rows:54px 1fr}
-#studioBar{grid-column:2;grid-row:1;padding:5px}#studioView{grid-column:1;grid-row:1/3}
-#studioTools{grid-column:2;padding:6px;overflow:auto}
-#studio button{font-size:12px;padding:4px 7px;min-height:34px}
-}
-</style>
-<section id="studio" hidden>
-<div id="studioBar"><span>放大塗鴉</span><span id="studioClock"></span><button id="studioDone">完成 ✓</button></div>
-<div id="studioView"><button id="turnLeft" aria-label="往左轉">↶</button><button id="turnRight" aria-label="往右轉">↷</button></div>
-<div id="studioTools">
-<div id="studioHint">拖曳塗色，按左右箭頭轉身</div>
-<div><button id="brushTool" class="chosen">畫筆</button><button id="fillTool">塗滿部位</button><button id="undoTool">復原</button></div>
-<div><label for="studioSize">筆刷大小</label><input type="range" id="studioSize" min="6" max="64" value="30"><span id="studioMatch"></span></div>
-<div id="studioColors"></div>
-</div></section>
+
 
 <style>
 #hud .tool,#options button,#options select{border:1px solid #ffe0aa70;color:#fff3da;background:#282030e8;border-radius:16px;font:800 14px system-ui;min-height:40px;padding:7px 11px;touch-action:manipulation;pointer-events:auto;cursor:pointer}
@@ -668,7 +631,7 @@ body.studioOn #hud,body.studioOn #palette,body.studioOn #ghostRadar,body.studioO
 <aside id="palette" class="hidden" aria-label="小調色盤">
   <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
   <div id="palCurrentRow"><span id="palCurrent"></span><span>目前的顏色</span></div>
-  <button id="openStudio">放大塗鴉 ✎</button><p id="palHint">可直接塗，或放大後分部位上色</p>
+  <p id="palHint">選好顏色，直接在螢幕上的小人身上塗抹上色</p>
   <div class="palLabel">周圍的顏色</div>
   <div id="camoColors"></div>
   <div class="palLabel">其他顏色</div>
@@ -7513,7 +7476,6 @@ function faceTowards(obj, targetAngle, dt, speed){
 var keys={}, joyVec={x:0,y:0};
 window.addEventListener("keydown",function(e){
   if(!$("options").hidden){if(e.key==="Escape")resumePlay();return;}
-  if(!$("studio").hidden){if(e.key==="Escape")exitStudio();return;}
   if(activePlay()&&!e.repeat){
     if(e.key==="Escape"){settings();return;}
     if(e.code==="KeyV")switchView();
@@ -7650,7 +7612,6 @@ function inputVector(){
 /* ================= 模式流程 ================= */
 function resetCommon(){
   resumePlay();stopInput();clearFade();gameTasks=[];exposure=0;sprint=false;if(firstPerson)switchView();
-  exitStudio();
   shakingFurniture.forEach(function(angle,group){group.rotation.z=angle;});
   shakingFurniture.clear();
   tweens.length=0;
@@ -7764,7 +7725,6 @@ function goMenu(){
 }
 function endGame(won, title, text){
   resumePlay();
-  exitStudio();
   G.phase="end"; G.won=won;
   freeRing.visible=false;
   G.painting=false;
@@ -7956,7 +7916,6 @@ function makeSearchQueue(){
 }
 function startSeekerPhase(){
   
-  exitStudio();
   G.phase="seekPhase";
   G.timeLeft=300;   /* 鬼找人 5 分鐘 */
   G.seekerChecks=0;
@@ -8126,130 +8085,17 @@ player.group.traverse(function(obj){
   }
 });
 var paintRaycaster=new THREE.Raycaster();
-var studioScene=new THREE.Scene(), studioCam=new THREE.OrthographicCamera(-1,1,1,-1,.01,20);
-studioScene.background=new THREE.Color(0x373346);
-studioScene.add(new THREE.HemisphereLight(0xffffff,0xe2d3fc,1.85));
-var studioLight=new THREE.DirectionalLight(0xfff5e2,1.65);
-studioLight.position.set(3,4,5);studioScene.add(studioLight);
-var model=makeKid({body:0xffffff,skin:0xffffff,hair:0xffffff,ears:true,tail:true,paintSet:paintParts});
-studioScene.add(model.group);
-model.armL.rotation.z=-.5;model.armR.rotation.z=.5;
-var studioMeshes=[],studioHistory=[],studioPointer=null,studioLast=null,studioFill=false,studioStroke=null;
-model.group.traverse(function(m){
-  if(m.isMesh)for(var key in paintParts)if(m.material===paintParts[key].material){
-    m.userData.paintPart=key;studioMeshes.push(m);break;
-  }
-});
-studioCam.position.set(0,.8,5);
-function renderStudio(){
-  var r=$("studioView").getBoundingClientRect();
-  var unit=Math.max(1,Math.min(r.height/1.92,r.width/1.65));
-  studioCam.left=-(r.left+r.width/2)/unit;studioCam.right=studioCam.left+innerWidth/unit;
-  studioCam.top=(r.top+r.height/2)/unit;studioCam.bottom=studioCam.top-innerHeight/unit;
-  studioCam.updateProjectionMatrix();
-  renderer.render(studioScene,studioCam);
-  var status=(G.phase==="hidePhase"?"躲藏 ":"鬼在找你 ")+$("timer").textContent;
-  if($("studioClock").textContent!==status)$("studioClock").textContent=status;
-}
-function studioStats(){
-  $("studioMatch").textContent="保護色 "+Math.round(updateCamoMatch()*100)+"%";
-  $("undoTool").disabled=!studioHistory.length;
-}
-function endStudioStroke(){
-  if(studioPointer===null)return;
-  studioPointer=null;studioLast=null;
-  if(studioStroke&&Object.keys(studioStroke).length){
-    studioHistory.push(studioStroke);
-    if(studioHistory.length>10)studioHistory.shift();
-    studioStats();
-  }
-  studioStroke=null;
-}
-function exitStudio(){
-  if($("studio").hidden)return;
-  endStudioStroke();$("studio").hidden=true;
-  document.body.classList.remove("studioOn");studioHistory=[];
-}
-function foldPalette(){
-  exitStudio();G.paletteFolded=true;
-  if(G.painting)closeCamo();
-}
-$("foldPalette").onclick=foldPalette;
-$("studioDone").onclick=foldPalette;
-$("togglePalette").onclick=function(){
-  if(!G.hiddenSpot)return;
-  G.paletteFolded=false;this.hidden=true;openCamo();
-};
-$("openStudio").onclick=function(){
-  if(!G.painting||!G.hiddenSpot)return;
-  studioTool(false);
-  var list=$("studioColors");list.replaceChildren();
-  G.hiddenSpot.camo.concat(PAINT_COLORS).forEach(function(c,i){
-    var b=document.createElement("button");b.style.background=c;
-    b.setAttribute("aria-label",(i<4?"保護色":"顏色")+c);
-    b.onclick=function(){
-      var swatches=document.querySelectorAll("#camoColors button,#paintColors button");
-      selectPaintColor(c,swatches[i]);list.querySelectorAll("button").forEach(function(btn){btn.classList.toggle("picked",btn===b);});
-    };
-    list.appendChild(b);
-    if(c===paintColor&&!list.querySelector(".picked"))b.classList.add("picked");
-  });
-  if(!list.querySelector(".picked")){
-    var picked=paintColor,custom=list.lastElementChild;
-    custom.style.background=picked;custom.classList.add("picked");custom.setAttribute("aria-label","目前顏色 "+picked);
-    custom.onclick=function(){selectPaintColor(picked,null);list.querySelectorAll("button").forEach(function(btn){btn.classList.toggle("picked",btn===custom);});};
-  }
-  model.group.rotation.y=0;studioHistory=[];studioStats();
-  $("studio").hidden=false;document.body.classList.add("studioOn");
-};
-$("turnLeft").onclick=function(){model.group.rotation.y-=Math.PI/4;};
-$("turnRight").onclick=function(){model.group.rotation.y+=Math.PI/4;};
-function studioTool(fill){
-  studioFill=fill;$("brushTool").classList.toggle("chosen",!fill);$("fillTool").classList.toggle("chosen",fill);
-  $("studioSize").disabled=fill;
-  $("studioHint").textContent=fill?"點一下頭、身體、手或腳，整個部位就會上色":"拖曳塗色，按左右箭頭轉身";
-}
-$("brushTool").onclick=function(){studioTool(false);};
-$("fillTool").onclick=function(){studioTool(true);};
-$("undoTool").onclick=function(){
-  var saved=studioHistory.pop();if(!saved)return;
-  for(var k in saved){paintParts[k].ctx.putImageData(saved[k],0,0);paintParts[k].tex.needsUpdate=true;}
-  studioStats();
-};
-function studioPaint(x,y){
-  paintRaycaster.setFromCamera(new THREE.Vector2(x/innerWidth*2-1,1-y/innerHeight*2),studioCam);
-  var hit=paintRaycaster.intersectObjects(studioMeshes,false)[0];if(!hit||!hit.uv)return;
-  var key=hit.object.userData.paintPart,part=paintParts[key];
-  if(!studioStroke[key])studioStroke[key]=part.ctx.getImageData(0,0,256,256);
-  if(studioFill){part.ctx.fillStyle=paintColor;part.ctx.fillRect(0,0,256,256);part.tex.needsUpdate=true;}
-  else stampPartUV(key,hit.uv);
-}
-$("studioView").onpointerdown=function(e){
-  if(e.target!==this||studioPointer!==null)return;
-  model.group.updateMatrixWorld(true);
-  studioPointer=e.pointerId;studioStroke={};this.setPointerCapture(e.pointerId);
-  studioLast=[e.clientX,e.clientY];studioPaint(e.clientX,e.clientY);
-};
-$("studioView").onpointermove=function(e){
-  if(e.pointerId!==studioPointer||studioFill)return;
-  var x=e.clientX,y=e.clientY,n=Math.min(48,Math.ceil(Math.hypot(x-studioLast[0],y-studioLast[1])/3));
-  for(var i=1;i<=n;i++)studioPaint(lerp(studioLast[0],x,i/n),lerp(studioLast[1],y,i/n));
-  studioLast=[x,y];
-};
-["pointerup","pointercancel","lostpointercapture"].forEach(function(type){
-  $("studioView").addEventListener(type,function(e){if(studioPointer===e.pointerId)endStudioStroke();});
-});
 
 function stampPartUV(part,uv){
   var g=paintParts[part].ctx;
   var tx=(((uv.x+(part==="head"?0.25:0))%1)+1)%1*256, ty=(1-uv.y)*256;
-  var tr=Number($("studioSize").value);
+  var tr=62;   /* 大筆刷：直接畫螢幕上的小人，一次塗到較大面積，手指也好畫 */
   for(var wrap=-1;wrap<=1;wrap++){
     var cx=tx+wrap*256;
     if(cx+tr<0||cx-tr>256) continue;
     var grad=g.createRadialGradient(cx,ty,tr*0.15,cx,ty,tr);
-    grad.addColorStop(0,hexRGBA(paintColor,0.66));
-    grad.addColorStop(0.65,hexRGBA(paintColor,0.42));
+    grad.addColorStop(0,hexRGBA(paintColor,0.80));
+    grad.addColorStop(0.65,hexRGBA(paintColor,0.55));
     grad.addColorStop(1,hexRGBA(paintColor,0));
     g.fillStyle=grad;
     g.beginPath(); g.arc(cx,ty,tr,0,7); g.fill();
@@ -8284,15 +8130,15 @@ function paintAtScreen(x,y){
     ["legL",player.legL.localToWorld(new THREE.Vector3(0,-0.23,0))],
     ["legR",player.legR.localToWorld(new THREE.Vector3(0,-0.23,0))]
   ];
-  var best=null,bestD=45,bestP=null;
+  var best=null,bestD=95,bestP=null;   /* 部位判定放寬，手指沒正中也畫得上去 */
   anchors.forEach(function(a){
     var p=projectToScreen(a[1]);
     var d=Math.hypot(x-p.x,y-p.y);
     if(d<bestD){ bestD=d; best=a[0]; bestP=p; }
   });
   if(!best) return false;
-  stampPartUV(best,{ x:clamp(0.5+(x-bestP.x)/130,0.06,0.94),
-                     y:clamp(0.5-(y-bestP.y)/130,0.06,0.94) });
+  stampPartUV(best,{ x:clamp(0.5+(x-bestP.x)/190,0.04,0.96),
+                     y:clamp(0.5-(y-bestP.y)/190,0.04,0.96) });
   return true;
 }
 var bodyPaintId=null, bodyPaintLast=null, bodyPaintMatchTimer=0;
@@ -8300,7 +8146,7 @@ function tryStartBodyPaint(e){
   if(bodyPaintId!==null) return true;   /* 畫的時候其他手指不轉視角 */
   if(firstPerson || !G.painting || !G.hiddenSpot || G.mode!=="hide") return false;
   var c=playerScreenCenter();
-  var nearFigure=Math.hypot(e.clientX-c.x,e.clientY-c.y)<44;
+  var nearFigure=Math.hypot(e.clientX-c.x,e.clientY-c.y)<92;   /* 開始塗抹的判定範圍加大 */
   if(!nearFigure && !raycastPlayer(e.clientX,e.clientY)) return false;
   bodyPaintId=e.pointerId;
   bodyPaintLast={x:e.clientX,y:e.clientY};
@@ -8313,7 +8159,7 @@ function bodyPaintMove(e){
   if(e.pointerId!==bodyPaintId) return false;
   var from=bodyPaintLast, to={x:e.clientX,y:e.clientY};
   var d=Math.hypot(to.x-from.x,to.y-from.y);
-  var steps=Math.max(1,Math.ceil(d/6));
+  var steps=Math.max(1,Math.ceil(d/4));   /* 塗抹更密，不會斷斷續續 */
   for(var i=1;i<=steps;i++)
     paintAtScreen(lerp(from.x,to.x,i/steps),lerp(from.y,to.y,i/steps));
   bodyPaintLast=to;
@@ -8377,7 +8223,6 @@ function updateCamoMatch(){
   return G.camoMatch;
 }
 function hidePalette(){
-  exitStudio();
   $("palette").classList.add("hidden");
   document.body.classList.remove("painting");
 }
@@ -10085,12 +9930,10 @@ function animate(){
       menuMini.armR.rotation.z=Math.sin(now*0.006)*0.45;
       menuMini.group.position.y=Math.abs(Math.sin(now*0.0024))*0.02;
     }
-    if($("studio").hidden){
-      var showSelf=player.group.visible;
-      if(firstPerson&&activePlay()){player.group.visible=false;freeRing.visible=false;}
-      renderer.render(scene,camera);
-      player.group.visible=showSelf;
-    }else renderStudio();
+    var showSelf=player.group.visible;
+    if(firstPerson&&activePlay()){player.group.visible=false;freeRing.visible=false;}
+    renderer.render(scene,camera);
+    player.group.visible=showSelf;
   }catch(err){
     if(!frameErrorShown){
       frameErrorShown=true;
@@ -10164,7 +10007,7 @@ function resumePlay(){
 $("configBtn").onclick=settings;$("pauseBtn").onclick=settings;
 $("resumeGame").onclick=resumePlay;
 $("menuBack").onclick=function(){resumePlay();$("btnMenu").click();};
-document.addEventListener("visibilitychange",function(){if(document.hidden&&!G.multi&&activePlay()){exitStudio();settings();}});
+document.addEventListener("visibilitychange",function(){if(document.hidden&&!G.multi&&activePlay()){settings();}});
 function fullLabel(){$("fullBtn").textContent=document.fullscreenElement||document.webkitFullscreenElement?"退出全螢幕":"全螢幕";}
 document.addEventListener("fullscreenchange",fullLabel);document.addEventListener("webkitfullscreenchange",fullLabel);
 $("fullBtn").onclick=async function(){
@@ -10177,7 +10020,7 @@ $("fullBtn").onclick=async function(){
 };
 function switchView(){
   firstPerson=!firstPerson;eyeTilt=.09;
-  if(firstPerson && G.painting)showToast("第一人稱請用放大塗鴉上色",1600);
+  if(firstPerson && G.painting)showToast("切回第三人稱，直接畫螢幕上的小人",1600);
   if(!firstPerson && activePlay()){camYawSm=camYaw;camPitchSm=camPitch;camDistSm=Math.min(camDistSm,G.hideDistTarget);camTargetY=null;updateCamera(0.016);camera.updateMatrixWorld();occlusionClock=0;}
   $("viewBtn").textContent=firstPerson?"第三人稱":"第一人稱";
   $("viewBtn").classList.toggle("on",firstPerson);
@@ -10207,7 +10050,7 @@ function prepareView(){
   if(!activeStation)movableProps.forEach(function(p){occlusionTargets.push(p.group);});
 }
 function fadeBlockers(dt){
-  if(firstPerson||!activePlay()||!$("studio").hidden){clearFade();return;}
+  if(firstPerson||!activePlay()){clearFade();return;}
   occlusionClock-=dt;if(occlusionClock>0)return;occlusionClock=.10;
   var point=playerPos.clone();point.y+=G.pose===6?.06:.19;
   var dir=point.sub(camera.position),d=dir.length(),next=new Set();
