@@ -9330,13 +9330,16 @@ function initMaps(){
    房間碼加入。房主是權威：計時、階段、找到判定與勝負由房主同步；
    每位玩家同步自己的位置/朝向/躲藏狀態/保護色。連線只傳遊戲狀態，
    連不上就明說錯誤，不假裝已連線。 */
-var MP_PREFIX="hide-seek-3d-";
+/* 房間碼在 PeerJS 公共伺服器上是全域 id：前綴必須夠獨特，否則預設 1234
+   會跟別人/自己舊分頁的同名房間衝突，朋友輸入 1234 會連到別人的房間或逾時。 */
+var MP_PREFIX="duomaomao-pda0916-room-";
 var mp={
   peer:null, isHost:false, myId:null, roomCode:null, hostConn:null,
   conns:{}, players:[], phase:"lobby", seekerId:null,
   timeLeft:0, timerAcc:0, stateAcc:0,
   remotes:{}, lastStates:{}, foundIds:{}, joinTimer:null, createTries:0,
-  mapName:null, autoJoin:false, welcomed:false, lastStart:null
+  mapName:null, autoJoin:false, welcomed:false, lastStart:null,
+  joinTries:0, helloTimer:null, createTimer:null
 };
 function mpSetBusy(busy){
   $("mpCreate").disabled=!!busy;
@@ -9398,8 +9401,10 @@ function mpGenCode(){
 /* 連線元件（PeerJS）先用 unpkg，載不到就自動換 jsdelivr 再試一次，
    兩邊都失敗才明說錯誤，不假裝已連線 */
 var mpPeerLoading=false;
+var mpPeerQueue=[];
 function mpEnsurePeer(cb){
   if(typeof Peer!=="undefined"){ cb(); return; }
+  mpPeerQueue.push(cb);   /* 載入中按的建立/加入先排隊，載好依序執行，不要默默沒反應 */
   if(mpPeerLoading) return;
   mpPeerLoading=true;
   mpSetBusy(true);
@@ -9408,12 +9413,13 @@ function mpEnsurePeer(cb){
   s.src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
   s.onload=function(){
     mpPeerLoading=false; mpSetBusy(false);
-    if(typeof Peer!=="undefined") cb();
+    var q=mpPeerQueue; mpPeerQueue=[];
+    if(typeof Peer!=="undefined"){ q.forEach(function(f){ try{ f(); }catch(e){} }); }
     else { mpStatus("連線元件載入失敗（可能是網路擋住了）。請檢查網路後重新整理再試，或先玩下方單人模式。",true);
       mpAutoJoinFail("連線元件載入失敗，可能是網路擋住了。請檢查網路後重新點一次朋友傳的連結。"); }
   };
   s.onerror=function(){
-    mpPeerLoading=false; mpSetBusy(false);
+    mpPeerLoading=false; mpSetBusy(false); mpPeerQueue=[];
     mpStatus("連線元件載入失敗（可能是網路擋住了）。請檢查網路後重新整理再試，或先玩下方單人模式。",true);
     mpAutoJoinFail("連線元件載入失敗，可能是網路擋住了。請檢查網路後重新點一次朋友傳的連結。");
   };
@@ -9421,6 +9427,8 @@ function mpEnsurePeer(cb){
 }
 function mpCleanupPeer(){
   if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
+  if(mp.helloTimer){ clearInterval(mp.helloTimer); mp.helloTimer=null; }
+  if(mp.createTimer){ clearTimeout(mp.createTimer); mp.createTimer=null; }
   try{ if(mp.hostConn) mp.hostConn.close(); }catch(e){}
   for(var id in mp.conns){ try{ mp.conns[id].close(); }catch(e){} }
   try{ if(mp.peer) mp.peer.destroy(); }catch(e){}
@@ -9471,7 +9479,14 @@ function mpTryCreate(code){
   code=code||mpGenCode();
   var peer=new Peer(MP_PREFIX+code);
   mp.peer=peer; mp.isHost=true; mp.roomCode=code;
+  if(mp.createTimer) clearTimeout(mp.createTimer);
+  mp.createTimer=setTimeout(function(){
+    if(mp.peer!==peer||mp.myId) return;
+    mpStatus("建立房間逾時：連不上連線伺服器。請檢查網路後再按一次「建立房間」，或先玩下方單人模式。",true);
+    mpCleanupPeer();
+  },16000);
   peer.on("open",function(id){
+    if(mp.createTimer){ clearTimeout(mp.createTimer); mp.createTimer=null; }
     mp.myId=id;
     mp.players=[{ id:id, name:mpName(), host:true, role:null }];
     mpSetBusy(false);
@@ -9486,9 +9501,16 @@ function mpTryCreate(code){
   peer.on("error",function(err){
     if(err && err.type==="unavailable-id" && mp.createTries<20){
       mp.createTries++;
-      if(!mp.codeChangedFrom) mp.codeChangedFrom=code;   /* 預設 1234 被占用就自動換號並顯示 */
       try{ peer.destroy(); }catch(e){}
-      mpTryCreate(mpGenCode());
+      if(mp.createTries<=5){
+        /* 先重試同一個號碼：多半是自己舊分頁/剛離開的房間還沒被伺服器釋放，
+           直接換號會讓朋友輸入的 1234 連不到這間房。 */
+        mpStatus("房間號碼 "+code+" 還被舊連線占用，正在重試同一個號碼（第 "+mp.createTries+" 次）……");
+        setTimeout(function(){ if(mp.isHost&&!mp.myId) mpTryCreate(code); },1600);
+      }else{
+        if(!mp.codeChangedFrom) mp.codeChangedFrom=code;   /* 重試多次仍被占用才自動換號並顯示 */
+        mpTryCreate(mpGenCode());
+      }
       return;
     }
     mpStatus("建立房間失敗："+mpErrText(err)+"。請檢查網路後再按一次「建立房間」，或先玩下方單人模式。",true);
@@ -9509,6 +9531,7 @@ function mpErrText(err){
   return "連線發生問題（"+(t||"未知錯誤")+"）";
 }
 function mpJoinRoom(auto){
+  mp.joinTries=0;
   ensureAudio();
   mpEnsureName();
   mp.autoJoin=!!auto;
@@ -9530,46 +9553,65 @@ function mpDoJoin(code){
   mpStatus("正在加入房間 "+code+" ……");
   var peer=new Peer();
   mp.peer=peer;
+  /* 整體逾時從一開始就計時（連 PeerJS 伺服器都連不上時也要能重試/報錯，
+     不能一直卡在加入中、按鈕被停用） */
+  mp.joinTimer=setTimeout(function(){ mpJoinRetryOrFail(code,"加入逾時：房主沒有回應。"); },16000);
   peer.on("open",function(id){
     mp.myId=id;
     var conn=peer.connect(MP_PREFIX+code,{ reliable:true });
     mp.hostConn=conn;
-    mp.joinTimer=setTimeout(function(){
-      mpStatus("加入逾時：房主沒有回應。請確認房間碼正確、房主還在房間裡，再按一次「加入房間」；也可以先玩下方單人模式。",true);
-      mpCleanupPeer();
-      mpAutoJoinFail("房主沒有回應，房間可能已結束。請請朋友重新建立房間、再傳一次連結。");
-    },14000);
     conn.on("open",function(){
-      conn.send({ type:"hello", name:mpName() });
+      var sayHello=function(){ try{ conn.send({ type:"hello", name:mpName() }); }catch(e){} };
+      sayHello();
+      /* hello 若在房主還沒掛好處理器時送出可能遺失：歡迎訊息來之前每 2 秒重送，
+         房主端會去重，不會重複加入名單。 */
+      if(mp.helloTimer) clearInterval(mp.helloTimer);
+      mp.helloTimer=setInterval(function(){
+        if(mp.welcomed||mp.hostConn!==conn){ clearInterval(mp.helloTimer); mp.helloTimer=null; return; }
+        sayHello();
+      },2000);
       mpStatus("已連上房主，等待房主確認加入……");
     });
     conn.on("data",function(msg){ mpDispatch(msg,null); });
     conn.on("close",function(){
       if(!mp.welcomed){
-        if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
-        mpStatus("加入失敗：房間不存在或房主已離開。",true);
-        mpCleanupPeer();
-        mpAutoJoinFail("房間不存在或房主已離開。請請朋友重新建立房間、再傳一次連結。");
+        mpJoinRetryOrFail(code,"加入失敗：房間不存在或房主已離開。");
         return;
       }
       mpHostGone();
     });
     conn.on("error",function(err){
-      mpStatus("加入失敗："+mpErrText(err)+"。請再試一次，或先玩下方單人模式。",true);
-      mpCleanupPeer();
-      mpAutoJoinFail("加入失敗："+mpErrText(err)+"。請重新點一次朋友傳的連結。");
+      if(mp.welcomed){ mpHostGone(); return; }
+      mpJoinRetryOrFail(code,"加入失敗："+mpErrText(err)+"。");
     });
   });
   peer.on("error",function(err){
-    if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
-    mpStatus("加入失敗："+mpErrText(err)+"。請確認房間碼後再試一次，或先玩下方單人模式。",true);
-    mpCleanupPeer();
-    mpAutoJoinFail("加入失敗："+mpErrText(err)+"。請請朋友確認房間還開著，再重新點一次連結。");
+    if(mp.welcomed) return;   /* 已加入後的暫時性錯誤不要把房間拆掉 */
+    mpJoinRetryOrFail(code,"加入失敗："+mpErrText(err)+"。");
   });
   peer.on("disconnected",function(){
     if(mp.peer!==peer||peer.destroyed) return;
     try{ peer.reconnect(); }catch(e){}
   });
+}
+/* 加入失敗先自動重試（房主可能剛建好房/正在重連/舊連線還沒釋放）：
+   共試 4 次，真的不行才明說失敗。重試時保留 autoJoin 覆蓋畫面。 */
+function mpJoinRetryOrFail(code,reason){
+  if(mp.welcomed) return;
+  var auto=mp.autoJoin;
+  if(mp.joinTries<3){
+    mp.joinTries++;
+    mpCleanupPeer();
+    mp.autoJoin=auto;
+    mpStatus(reason+"正在自動重試加入房間 "+code+"（第 "+(mp.joinTries+1)+" 次）……");
+    if(auto) mpAutoJoinShow("正在加入房間 "+code+"…","連線重試中，不用點任何按鈕，連上後會自動進入遊戲。");
+    setTimeout(function(){ mpDoJoin(code); },1800);
+    return;
+  }
+  mpStatus(reason+"請確認房間碼正確、房主還在房間裡，再按一次「加入房間」；也可以先玩下方單人模式。",true);
+  mpCleanupPeer();
+  mp.autoJoin=auto;
+  mpAutoJoinFail(reason+"房間可能已結束，請請朋友重新建立房間、再傳一次連結。");
 }
 function mpHostGone(){
   var inGame=G.multi;
@@ -9584,6 +9626,11 @@ function mpHostAccept(conn){
     if(!msg||!msg.type) return;
     if(msg.type==="hello"){
       var name=String(msg.name||"玩家").slice(0,12);
+      if(mp.conns[conn.peer] && mp.players.some(function(pl){ return pl.id===conn.peer; })){
+        /* 重送的 hello（加入者還沒收到 welcome）：只重送 welcome，不重複加名單 */
+        try{ conn.send({ type:"welcome", myId:conn.peer, roomCode:mp.roomCode, players:mp.players, mapName:mpCurrentMapName() }); }catch(e){}
+        return;
+      }
       if(mp.players.length>=8 && !mp.players.some(function(pl){ return pl.id===conn.peer; })){
         try{ conn.send({ type:"reject", reason:"房間已滿（最多 8 人）" }); }catch(e){}
         setTimeout(function(){ try{ conn.close(); }catch(e){} },400);
