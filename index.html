@@ -5638,6 +5638,11 @@ var MESH_COLLIDERS = [];   /* 依每個模型實際範圍生成的精準碰撞�
 
 /* 辦公室範圍（只保留辦公室地圖，房間地圖已移除） */
 var ROOM = { x:4, z:3, h:3 };
+/* 大型多房間地圖的邊界比單一房間大很多，套用地圖時依地圖調整 */
+var MAP_BOUNDS={ mansion:[11,8] };
+function hideSecs(){ return currentBase==="mansion"?90:60; }    /* 大地圖躲藏 90 秒 */
+function seekSecs(){ return currentBase==="mansion"?420:300; }  /* 大地圖找人 7 分鐘 */
+function mapSpeedMul(){ return currentBase==="mansion"?1.3:1; } /* 大地圖走快一點 */
 
 /* ================= 辦公室地圖（照使用者辦公室照片重建） =================
    金屬網架層架（印表機、黃色影印紙盒、鍵盤、主機）、橘色長桌與黑網椅、
@@ -6204,6 +6209,7 @@ function realTex(name,rx,ry){
 var photoTexGroup=new THREE.Group(); scene.add(photoTexGroup);
 var photoDeskOrig=[];
 var PHOTO_SLOTS=["後牆","前牆","左牆","右牆","地板","桌面","掛畫","掛畫"];
+var PHOTO_SLOTS_MANSION=["客廳牆","臥室牆","廚房牆","書房牆","遊戲房牆","浴室牆","辦公室牆","儲藏室牆"];
 function photoTexture(src){
   var img=new Image();
   var t=new THREE.Texture(img);
@@ -6225,6 +6231,19 @@ function clearPhotoTextures(){
 function applyPhotoTextures(photos){
   clearPhotoTextures();
   if(!photos || !photos.length) return;
+  if(currentBase==="mansion"){
+    /* 多張照片分配到不同房間的牆面（8 間房各一張） */
+    var roomWalls=[[-8.25,-7.88,0],[-2.75,-7.88,0],[2.75,-7.88,0],[8.25,-7.88,0],
+                   [-8.25,7.88,Math.PI],[-2.75,7.88,Math.PI],[2.75,7.88,Math.PI],[8.25,7.88,Math.PI]];
+    photos.slice(0,8).forEach(function(src,i){
+      var w=roomWalls[i];
+      var m=new THREE.Mesh(new THREE.PlaneGeometry(4.6,2.7),
+        new THREE.MeshStandardMaterial({ map:photoTexture(src), roughness:1 }));
+      m.position.set(w[0],1.5,w[1]); m.rotation.y=w[2]; m.receiveShadow=true;
+      photoTexGroup.add(m);
+    });
+    return;
+  }
   var walls=[
     [ROOM.x*2,0,1.5,-ROOM.z+0.035,0],
     [ROOM.x*2,0,1.5,ROOM.z-0.035,Math.PI],
@@ -6649,7 +6668,7 @@ var MAP_COLLIDERS={ office:OFFICE_COLLIDERS };
 var MAP_SPAWN={ office:[1.95,2.35] };
 var MAP_MINI={ office:[1.35,1.85] };
 var currentBase="office";
-var selectedMapId="office";
+var selectedMapId="mansion";
 var userMaps=[];
 
 function captureBases(){
@@ -7123,9 +7142,206 @@ function buildToyRoom(){
   W.finish();
 }
 
+
+/* ================= 大型多房間地圖：一整層樓 =================
+   22m x 16m，中央走廊 + 8 間房（客廳/臥室/廚房/書房/遊戲房/浴室/
+   辦公室/儲藏室），每間房家具與躲藏點不同，鬼要一間一間找。
+   牆壁是實體盒子（碰撞精準）、門口留通道，家具用 landmark 登記，
+   躲藏點/保護色區域/編輯器/多人同步沿用既有系統。 */
+function buildMansion(){
+  var W=createWorld("mansion","大房子・多房間","8間房＋走廊・一整層樓",[-9.6,0],[9.6,0]),root=W.root;
+  var wallGroup=new THREE.Group(); root.add(wallGroup); W.wallGroup=wallGroup;
+  var thumbTex=canvasTex(512,384,function(c,w,h){
+    c.fillStyle="#f3e9d2";c.fillRect(0,0,w,h);
+    var cols=["#f6c9a0","#b8d8f0","#f9e79f","#c9e4c5","#f5b7d0","#a8e6e0","#d5c6f0","#e8d8b8"];
+    for(var i=0;i<8;i++){var x=16+(i%4)*122,y=i<4?16:216;c.fillStyle=cols[i];c.fillRect(x,y,112,152);}
+    c.fillStyle="#fffaf0";c.fillRect(16,176,480,32);
+    c.strokeStyle="#8a7a5c";c.lineWidth=6;c.strokeRect(8,8,496,368);
+    c.fillStyle="#5a4a32";c.font="900 30px sans-serif";c.textAlign="center";
+    c.fillText("8 間房・大房子",256,200);
+  });
+  W.thumb=thumbTex.image.toDataURL("image/jpeg",.85);
+  /* 地板：整層木地板 + 走廊地毯 + 每間房不同地板色 */
+  var floor=new THREE.Mesh(new THREE.PlaneGeometry(22.4,16.4),
+    new THREE.MeshStandardMaterial({ map:floorTex, roughness:0.8 }));
+  floor.rotation.x=-Math.PI/2; floor.position.y=0.002; floor.receiveShadow=true; root.add(floor);
+  var carpet=new THREE.Mesh(new THREE.PlaneGeometry(21.8,2.3),mat(0x9a4a56,0.98));
+  carpet.rotation.x=-Math.PI/2; carpet.position.y=0.012; carpet.receiveShadow=true; root.add(carpet);
+  var roomCols=[0xf6e3c8,0xdcecf7,0xfdf3d0,0xe2f0dc,0xfde3ee,0xd8f2ef,0xe6def5,0xf0e6d2];
+  var roomNames=["客廳","臥室","廚房","書房","遊戲房","浴室","辦公室","儲藏室"];
+  var roomCX=[-8.25,-2.75,2.75,8.25];
+  for(var ri=0;ri<8;ri++){
+    var cx=roomCX[ri%4], cz=ri<4?-4.6:4.6;
+    var rf=new THREE.Mesh(new THREE.PlaneGeometry(5.4,6.7),mat(roomCols[ri],0.95));
+    rf.rotation.x=-Math.PI/2; rf.position.set(cx,0.008,cz); rf.receiveShadow=true; root.add(rf);
+    /* 天花板燈板（不加實體燈，效能優先） */
+    var panel=box(1.5,0.05,0.7,0xfdf6e0,cx,2.94,cz,0.5);
+    panel.material=mat(0xfdf6e0,0.5,{emissive:0xfff2cc,emissiveIntensity:0.85});
+    panel.castShadow=false; wallGroup.add(panel);
+    /* 門口房間名牌（走廊側） */
+    var signTex=canvasTex(256,80,function(c,w,h){
+      c.fillStyle="#fffaf0";c.fillRect(0,w*0,w,h);
+      c.strokeStyle="#b08954";c.lineWidth=6;c.strokeRect(3,3,w-6,h-6);
+      c.fillStyle="#5a4a32";c.font="900 40px sans-serif";c.textAlign="center";c.textBaseline="middle";
+      c.fillText(roomNames[ri],w/2,h/2+2);
+    });
+    var sign=new THREE.Mesh(new THREE.PlaneGeometry(1.05,0.33),
+      new THREE.MeshBasicMaterial({ map:signTex }));
+    sign.position.set(cx,2.42,ri<4?-1.08:1.08);
+    if(ri>=4) sign.rotation.y=Math.PI;
+    wallGroup.add(sign);
+  }
+  var ceil=new THREE.Mesh(new THREE.PlaneGeometry(22.4,16.4),
+    new THREE.MeshStandardMaterial({ map:officeCeilTex, roughness:0.95 }));
+  ceil.rotation.x=Math.PI/2; ceil.position.y=3; root.add(ceil);
+
+  /* ---- 家具小工具（landmark 群組內 local 座標） ---- */
+  function table(g,w,d,col,h){
+    g.add(box(w,0.07,d,col,0,h-0.035,0));
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(s){
+      g.add(box(0.08,h-0.07,0.08,0x6a5138,s[0]*(w/2-0.09),(h-0.07)/2,s[1]*(d/2-0.09)));
+    });
+  }
+  function shelfUnit(g,w,h,d,col,items){
+    g.add(box(0.06,h,d,col,-w/2+0.03,h/2,0)); g.add(box(0.06,h,d,col,w/2-0.03,h/2,0));
+    g.add(box(w,0.06,d,col,0,h-0.03,0)); g.add(box(w,0.06,d,col,0,0.03,0));
+    for(var i=1;i<4;i++) g.add(box(w-0.1,0.045,d-0.04,col,0,h*i/4,0));
+    if(items) for(var j=0;j<10;j++){
+      g.add(box(0.16,0.3,0.22,[0xd95f5f,0x4a90d9,0xf2c14e,0x57b87a,0x9a6ad9][j%5],
+        -w/2+0.28+(j%5)*(w-0.5)/4, h*(Math.floor(j/5)+1)/4+0.17, 0));
+    }
+  }
+  function cabinet(g,w,h,d,col){
+    g.add(rbox(w,h,d,0.03,col,0,h/2,0));
+    g.add(box(w*0.92,0.04,d*0.92,0xffffff,0,h+0.02,0));
+    for(var i=-1;i<=1;i+=2) g.add(box(0.04,h*0.5,0.03,0x8a7a5c,i*w*0.06,h*0.55,d/2+0.015));
+  }
+  var g;
+  /* 客廳（北1） */
+  g=W.landmark("sofa","沙發",-9.2,-5.4,2.5,1.05,0.85,[0,1],["#7a9cc4","#5f83ad","#e8ddc2","#3a4a5e"]);
+  g.add(rbox(2.5,0.45,1.05,0.1,0x7a9cc4,0,0.32,0));
+  g.add(rbox(2.5,0.75,0.28,0.1,0x6a8cb4,0,0.72,-0.4));
+  g.add(rbox(0.3,0.62,1.05,0.09,0x5f83ad,-1.12,0.55,0)); g.add(rbox(0.3,0.62,1.05,0.09,0x5f83ad,1.12,0.55,0));
+  g.add(rbox(0.55,0.16,0.55,0.06,0xf2c14e,-0.6,0.62,0.08)); g.add(rbox(0.55,0.16,0.55,0.06,0xe88aa0,0.6,0.62,0.08));
+  g=W.landmark("tv","電視櫃",-8.25,-7.45,2.7,0.62,0.62,[0,1],["#4a3a2c","#1c1c20","#3d6fd9","#e8ddc2"]);
+  cabinet(g,2.7,0.55,0.6,0x6a5138);
+  g.add(box(1.9,1.05,0.06,0x1c1c20,0,1.25,-0.1));
+  var tvScr=new THREE.Mesh(new THREE.PlaneGeometry(1.78,0.94),new THREE.MeshBasicMaterial({ map:officeBlueTex }));
+  tvScr.position.set(0,1.25,-0.065); g.add(tvScr);
+  /* 臥室（北2） */
+  g=W.landmark("bed","大床",-3.95,-6.1,1.9,2.7,0.62,[1,0],["#f2d8e0","#e8a8bc","#ffffff","#b87a92"]);
+  g.add(rbox(1.9,0.4,2.7,0.06,0x8a6a4c,0,0.2,0));
+  g.add(rbox(1.8,0.28,2.55,0.08,0xfdf4f6,0,0.5,0));
+  g.add(rbox(1.8,0.14,1.7,0.06,0xe8a8bc,0,0.66,0.42));
+  g.add(rbox(0.7,0.16,0.45,0.07,0xffffff,-0.45,0.68,-0.95)); g.add(rbox(0.7,0.16,0.45,0.07,0xffffff,0.45,0.68,-0.95));
+  g.add(box(1.9,1.0,0.1,0x8a6a4c,0,0.7,-1.36));
+  g=W.landmark("wardrobe","衣櫃",-1.15,-7.35,1.9,0.75,2.1,[0,1],["#a8845e","#8a6a44","#e8ddc2","#5e4630"]);
+  cabinet(g,1.9,2.05,0.72,0xa8845e);
+  /* 廚房（北3） */
+  g=W.landmark("counter","廚房流理台",2.75,-7.4,3.6,0.85,0.95,[0,1],["#e8e2d4","#b8c8c4","#5e7a72","#3a4a46"]);
+  cabinet(g,3.6,0.9,0.82,0xb8c8c4);
+  g.add(box(0.7,0.04,0.55,0x8a929a,-0.9,0.97,0));
+  g.add(cyl(0.16,0.16,0.03,0x2a2a30,0.75,0.97,-0.14,18)); g.add(cyl(0.12,0.12,0.03,0x2a2a30,1.2,0.97,0.14,18));
+  g=W.landmark("dining","餐桌",2.75,-4.1,2.1,1.25,0.78,[1,0],["#c9a06a","#a87f4e","#f2e3c8","#6a5138"]);
+  table(g,2.1,1.25,0xc9a06a,0.78);
+  [[-0.65,-0.95],[0.65,-0.95],[-0.65,0.95],[0.65,0.95]].forEach(function(cp){
+    g.add(rbox(0.46,0.07,0.46,0.03,0xa87f4e,cp[0],0.46,cp[1]));
+    g.add(box(0.46,0.55,0.06,0xa87f4e,cp[0],0.78,cp[1]+(cp[1]<0?-0.22:0.22)));
+  });
+  g.add(cyl(0.3,0.36,0.12,0xe88aa0,0,0.86,0,16));
+  /* 書房（北4） */
+  g=W.landmark("studyDesk","書桌",7.3,-6.9,2.1,0.95,0.8,[0,1],["#7a5c3e","#e8ddc2","#3d6fd9","#2a2a30"]);
+  table(g,2.1,0.95,0x7a5c3e,0.8);
+  monitor(g,-0.4,0.8,-0.18,0,officeScreenTex,1);
+  g.add(box(0.55,0.04,0.38,0xf2c14e,0.55,0.83,0.05));
+  g=W.landmark("bookshelf","大書櫃",10.4,-4.6,0.75,2.8,2.0,[-1,0],["#8a6a44","#d95f5f","#4a90d9","#f2c14e"]);
+  g.rotation.y=Math.PI/2; shelfUnit(g,2.8,2.0,0.7,0x8a6a44,true);
+  /* 遊戲房（南1） */
+  g=W.landmark("toyCastle","玩具城堡",-9.3,6.1,2.0,1.6,1.25,[0,-1],["#e84b50","#4082cd","#ffc449","#33b695"]);
+  g.add(rbox(2.0,0.8,1.6,0.06,0xffc449,0,0.4,0));
+  [[-0.8,-0.6],[0.8,-0.6],[-0.8,0.6],[0.8,0.6]].forEach(function(tp,i){
+    g.add(cyl(0.3,0.34,1.25,[0x4082cd,0xe84b50,0x33b695,0x9a6ad9][i],tp[0],0.62,tp[1],12));
+    g.add(cyl(0.02,0.4,0.45,0xe84b50,tp[0],1.47,tp[1],12));
+  });
+  g=W.landmark("ballPit","球池",-7.1,3.6,2.2,1.7,0.55,[-1,0],["#f5b7d0","#7ac8e8","#f9e79f","#a8e0b0"]);
+  g.add(rbox(2.2,0.55,1.7,0.12,0xf5b7d0,0,0.27,0));
+  for(var bi=0;bi<14;bi++) g.add(ball(0.17,[0xe84b50,0x4082cd,0xffc449,0x33b695,0x9a6ad9][bi%5],
+    -0.85+(bi%5)*0.42,0.58,-0.5+Math.floor(bi/5)*0.45));
+  /* 浴室（南2） */
+  g=W.landmark("tub","浴缸",-3.9,6.9,2.5,1.25,0.68,[0,-1],["#ffffff","#bfe3f0","#8ac8dd","#e8f4f8"]);
+  g.add(rbox(2.5,0.68,1.25,0.16,0xffffff,0,0.34,0));
+  g.add(rbox(2.25,0.1,1.0,0.08,0xbfe3f0,0,0.62,0));
+  g.add(ball(0.16,0xffc449,0.7,0.78,0.1));
+  g=W.landmark("sinkCab","洗手台櫃",-1.2,7.4,1.7,0.75,0.92,[0,-1],["#d8ecec","#ffffff","#8ac8dd","#5e8a94"]);
+  cabinet(g,1.7,0.88,0.72,0xd8ecec);
+  g.add(cyl(0.34,0.28,0.14,0xffffff,0,0.98,0,20));
+  g.add(box(1.2,1.1,0.05,0xcfe8f2,0,1.75,0.36));
+  /* 辦公室（南3） */
+  g=W.landmark("officeDesks","辦公桌排",2.1,6.5,3.4,1.3,0.8,[0,-1],["#a9c46a","#e8ddc2","#232328","#8fb573"]);
+  table(g,3.4,1.3,0xe8ddc2,0.78);
+  g.add(box(3.4,0.5,0.06,0xa9c46a,0,1.05,0));
+  monitor(g,-1.0,0.78,-0.32,0,officeScreenTex,1); monitor(g,0.1,0.78,0.32,Math.PI,officeBlueTex,1);
+  monitor(g,1.15,0.78,-0.32,0,officeCctvTex,1);
+  g=W.landmark("fileCab","文件櫃",4.75,4.2,0.8,2.4,1.7,[-1,0],["#b8c4c0","#8a9a94","#e8e2d4","#5e6a64"]);
+  g.rotation.y=Math.PI/2; cabinet(g,2.4,1.65,0.75,0xb8c4c0);
+  /* 儲藏室（南4） */
+  g=W.landmark("crateStack","大紙箱堆",7.2,6.7,2.2,1.5,1.3,[0,-1],["#c9a06a","#d4ac76","#b8905a","#8a6a44"]);
+  cardboardBox(g,1.0,0.72,0.85,-0.55,0,-0.25,0.1,false);
+  cardboardBox(g,0.9,0.62,0.8,0.55,0,0.2,-0.15,true);
+  cardboardBox(g,0.8,0.58,0.7,-0.45,0.72,-0.2,0.3,false);
+  cardboardBox(g,0.65,0.5,0.6,0.6,0.62,0.25,0.05,false);
+  g=W.landmark("storeShelf","儲藏層架",10.4,4.6,0.75,2.8,1.95,[-1,0],["#b9c2c6","#f2d81e","#232328","#8a929a"]);
+  g.rotation.y=Math.PI/2; shelfUnit(g,2.8,1.95,0.7,0xb9c2c6,false);
+  for(var si=0;si<6;si++) g.add(box(0.55,0.34,0.5,[0xf2d81e,0xc9a06a,0x8ac8dd][si%3],
+    -1.0+(si%3)*1.0,0.68+Math.floor(si/3)*0.98,0));
+  /* 走廊長椅（走廊也能躲） */
+  g=W.landmark("hallBench","走廊長椅",0,0.78,2.4,0.62,0.5,[0,-1],["#9a4a56","#7a3a44","#e8d8c8","#5e2e36"]);
+  g.add(rbox(2.4,0.32,0.62,0.08,0x9a4a56,0,0.34,0));
+  g.add(rbox(2.4,0.55,0.16,0.06,0x7a3a44,0,0.72,0.26));
+  [[-1.05],[1.05]].forEach(function(lp){ g.add(box(0.09,0.2,0.5,0x4a3238,lp[0],0.1,0)); });
+
+  /* 可拖動小道具：紙箱/收納箱散在走廊與房間 */
+  [[-6.2,0.55],[5.9,-0.55],[-8.3,-3.1],[8.4,3.0],[-0.4,5.6],[3.9,-2.6]].forEach(function(pp,i){
+    var pg=W.prop("mBox"+i,pp[0],pp[1],0.52,0.5);
+    cardboardBox(pg,0.52,0.5,0.52,0,0,0,i*0.4,i%2===0);
+  });
+
+  /* ---- 牆壁（家具登記完才加，碰撞索引不衝突） ---- */
+  var wallMat=0xe9e0cc, wallMat2=0xdfe6da;
+  function wall(cx,cz,w,d,col){
+    var m=box(w,3,d,col||wallMat,cx,1.5,cz,0.96);
+    m.castShadow=false; wallGroup.add(m);
+    MAP_COLLIDERS.mansion.push({minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2,minY:0,maxY:3});
+    return m;
+  }
+  /* 外牆 */
+  wall(0,-8.09,22.36,0.18); wall(0,8.09,22.36,0.18);
+  wall(-11.09,0,0.18,16.36); wall(11.09,0,0.18,16.36);
+  /* 走廊牆（z=±1.2），每間房門口留 1.15m 通道 */
+  [-1.2,1.2].forEach(function(wz){
+    var edges=[-11,-8.825,-7.675,-3.325,-2.175,2.175,3.325,7.675,8.825,11];
+    for(var i=0;i<edges.length;i+=2){
+      var a=edges[i],b=edges[i+1];
+      wall((a+b)/2,wz,b-a,0.16,wz<0?wallMat:wallMat2);
+    }
+    roomCX.forEach(function(cx){
+      /* 門框與門楣（門楣在頭頂上方，不擋人） */
+      wallGroup.add(box(0.09,2.15,0.22,0x8a6a44,cx-0.6,1.07,wz));
+      wallGroup.add(box(0.09,2.15,0.22,0x8a6a44,cx+0.6,1.07,wz));
+      wallGroup.add(box(1.29,0.85,0.16,wz<0?wallMat:wallMat2,cx,2.57,wz));
+    });
+  });
+  /* 房間隔間牆 */
+  [-5.5,0,5.5].forEach(function(wx){
+    wall(wx,-4.6,0.16,6.8,wallMat2);
+    wall(wx,4.6,0.16,6.8,wallMat);
+  });
+  W.finish();
+}
+
 function initStations(){
   officeProps=movableProps;officeMeshes=movableMeshes;
-  buildOrbit();buildReef();buildToyRoom();MAP_BASES=captureBases();
+  buildMansion();buildOrbit();buildReef();buildToyRoom();MAP_BASES=captureBases();
 }
 function switchWorld(base){
   activeStation=stationMaps[base]||null;
@@ -7136,6 +7352,7 @@ function switchWorld(base){
   movableMeshes=activeStation?activeStation.meshes:officeMeshes;
   dragProp=null;dragPointerId=null;resetMovableProps();
   var sea=base==="reef";
+  if(base==="mansion"){scene.background.setHex(0xe8dcc4);scene.fog=null;ceilLight.color.setHex(0xffe4b8);lampLight.color.setHex(0xffc37a);return;}
   if(base==="toys"){scene.background.setHex(0xffdfa2);scene.fog=null;ceilLight.color.setHex(0xfff5df);lampLight.color.setHex(0xffc997);return;}
   scene.background.setHex(sea?0x389cab:activeStation?0x100c34:0xe8dcc4);
   scene.fog=sea?new THREE.FogExp2(0x48adbc,.088):null;
@@ -7195,6 +7412,11 @@ function applyMap(base, state){
   if(!Object.prototype.hasOwnProperty.call(stationMaps,base))base="office";
   currentBase=base;
   setOfficeSize(base==="office"&&(!state||state.officePlan===2));
+  if(MAP_BOUNDS[base]){ ROOM.x=MAP_BOUNDS[base][0]; ROOM.z=MAP_BOUNDS[base][1]; }
+  if(typeof ED_W!=="undefined") ED_S=Math.min(ED_W/(ROOM.x*2),ED_H/(ROOM.z*2));
+  moonLight.shadow.camera.left=base==="mansion"?-12:-6; moonLight.shadow.camera.right=base==="mansion"?12:6;
+  moonLight.shadow.camera.top=base==="mansion"?10:6; moonLight.shadow.camera.bottom=base==="mansion"?-10:-6;
+  moonLight.shadow.camera.updateProjectionMatrix();
   switchWorld(base);
   SPOTS=MAP_SPOTS[base];
   ZONES=MAP_ZONES[base];
@@ -7245,6 +7467,7 @@ function applyMap(base, state){
     if(it.collider>=0) COLLIDER_TOPS[it.collider]=it.tops||[];
     it.groups.forEach(addMeshColliders);
   });
+  if(activeStation&&activeStation.wallGroup) addMeshColliders(activeStation.wallGroup);
   if(base==="reef"||base==="toys") bridgeSurface();
   prepareView();
   buildClueProps();
@@ -7252,7 +7475,10 @@ function applyMap(base, state){
   resetOfficeVisuals();
   menuMini.group.position.set(MAP_MINI[base][0],0,MAP_MINI[base][1]);
   var desc=$("menuDesc"), note=$("menuNote");
-  if(desc&&note&&activeStation){
+  if(desc&&note&&base==="mansion"){
+    desc.textContent="一整層樓的大房子：中央走廊連著客廳、臥室、廚房、書房、遊戲房、浴室、辦公室、儲藏室共 8 間房。躲的人有 90 秒找地方躲，鬼有 7 分鐘一間一間找！";
+    note.textContent="長按拖開走廊和房間裡的紙箱，也能跳上沙發、床和桌子躲。";
+  }else if(desc&&note&&activeStation){
     desc.textContent=currentBase==="toys"?"穿過積木城堡，跳上大鼓，繞到小熊和玩具火車背後找找看！":activeStation.id==="reef"?"穿過海蝕拱門，在沉船與巨大珍珠貝之間搜尋。別漏掉珊瑚叢旁的小身影！":"登上發射平台，繞過曙光號火箭。看看月球車後方、旋轉星核下方和深空天線旁邊。";
     note.textContent=currentBase==="toys"?"長按彩色骰子就能拖動，二段跳可以登上城門。":activeStation.id==="reef"?"長按紫色海膽可移開，二段跳能登上海蝕拱門。":"長按橘白色電池可移開，利用跳台跳上太空艙。";
   }else if(desc&&note&&spaciousOffice){
@@ -7668,7 +7894,7 @@ function collide(pos, r, feetY){
   }
 }
 function segmentClear(ax,az,bx,bz){
-  var steps=(activeStation||spaciousOffice)?Math.max(2,Math.ceil(Math.hypot(bx-ax,bz-az)/.08)):22;
+  var steps=(activeStation||spaciousOffice)?Math.max(2,Math.ceil(Math.hypot(bx-ax,bz-az)/(currentBase==="mansion"?.18:.08))):22;
   for(var i=(activeStation||spaciousOffice)?1:2;i<((activeStation||spaciousOffice)?steps:steps-1);i++){
     var t=i/steps, x=lerp(ax,bx,t), z=lerp(az,bz,t);
     for(var j=0;j<colliders.length;j++){
@@ -7682,7 +7908,11 @@ var LANE_POINTS=[[0,-0.2],[-2.85,-0.2],[2.25,-0.2],[0,-2.05],[2.25,-1.55],[-2.85
 function findPath(ax,az,bx,bz){
   if(segmentClear(ax,az,bx,bz)) return [[bx,bz]];
   var lanes=LANE_POINTS;
-  if(activeStation||spaciousOffice){
+  if(currentBase==="mansion"){
+    lanes=[[-9.6,0],[-8.25,0],[-5.5,0],[-2.75,0],[0,0],[2.75,0],[5.5,0],[8.25,0],[9.6,0],
+      [-8.25,-2.2],[-2.75,-2.2],[2.75,-2.2],[8.25,-2.2],[-8.25,2.2],[-2.75,2.2],[2.75,2.2],[8.25,2.2],
+      [-8.25,-4.6],[-2.75,-4.6],[0.85,-3.2],[8.25,-4.6],[-8.25,4.9],[-2.75,4.6],[2.75,4.6],[8.25,4.6],[-6.9,-6.5],[1.2,-6.5],[-6.9,6.5],[6.9,5.6],[4.9,-3.4]];
+  }else if(activeStation||spaciousOffice){
     lanes=[];
     colliders.forEach(function(c){
       [c.minX-.25,c.maxX+.25].forEach(function(x){
@@ -8037,7 +8267,7 @@ function startSeek(){
   ensureAudio();
   if(typeof mp!=="undefined"&&mp.peer) mpLeaveRoom("已離開多人房間，開始跟電腦玩。");
   resetCommon();
-  G.mode="seek"; G.phase="play"; player.group.scale.setScalar(PLAYER_SCALE); G.timeLeft=300;   /* 找人 5 分鐘 */ G.startTime=performance.now();
+  G.mode="seek"; G.phase="play"; player.group.scale.setScalar(PLAYER_SCALE); G.timeLeft=seekSecs();   /* 找人 5 分鐘 */ G.startTime=performance.now();
   menuMini.group.visible=false;
   /* 小小人物可以躲在房間任何位置：至少兩個是隨機的自由位置
      （地墊上、牆邊、家具旁邊、空地板…），另一個可能躲進家具裡 */
@@ -8093,13 +8323,13 @@ function startHide(){
   ensureAudio();
   if(typeof mp!=="undefined"&&mp.peer) mpLeaveRoom("已離開多人房間，開始跟電腦玩。");
   resetCommon();
-  G.mode="hide"; G.phase="hidePhase"; G.timeLeft=60;   /* 躲藏＋上保護色共 1 分鐘 */ G.startTime=performance.now();
+  G.mode="hide"; G.phase="hidePhase"; G.timeLeft=hideSecs();   /* 躲藏＋上保護色共 1 分鐘 */ G.startTime=performance.now();
   menuMini.group.visible=false;
   $("menuWrap").classList.add("hidden");
   $("endWrap").classList.add("hidden");
   $("hud").classList.remove("hidden");saveControls();
   setHUD("走到想躲的位置站好就好","不用按按鈕");
-  showToast("躲藏 1 分鐘：白色小人走到想躲的位置站好，點上方水彩筆選顏色、直接在小人身上塗，姿勢用畫面上的按鈕換；滑動旁邊看四周",4600);
+  showToast("躲藏 "+fmtTime(hideSecs())+"：白色小人走到想躲的位置站好，點上方水彩筆選顏色、直接在小人身上塗，姿勢用畫面上的按鈕換；滑動旁邊看四周",4600);
 }
 function goMenu(){
   resetCommon();
@@ -8191,7 +8421,7 @@ function checkAround(){
       if(G.found>=3){
         var used=Math.round((performance.now()-G.startTime)/1000);
         showToast("全部找到了！",2600);
-        endGame(true,"全部找到了！","3 個小小人物都被你找到了，用了 "+fmtTime(used)+"，5 分鐘還剩下 "+fmtTime(G.timeLeft)+"。他們躲在任何位置、保護色再厲害，還是被你看穿了！");
+        endGame(true,"全部找到了！","3 個小小人物都被你找到了，用了 "+fmtTime(used)+"，"+fmtTime(seekSecs())+"還剩下 "+fmtTime(G.timeLeft)+"。他們躲在任何位置、保護色再厲害，還是被你看穿了！");
       }else{
         showToast("啪！愛的小手打到"+hider.name+"的屁股了，還剩 "+(3-G.found)+" 個",2800);
       }
@@ -8308,7 +8538,7 @@ function makeSearchQueue(){
 function startSeekerPhase(){
   
   G.phase="seekPhase";
-  G.timeLeft=300;   /* 鬼找人 5 分鐘 */
+  G.timeLeft=seekSecs();   /* 鬼找人 5 分鐘 */
   G.seekerChecks=0;
   G.seekerEnterTimer=2.5;   /* 鬼剛進門的緩衝，貼著門躲不會一開門就被抓 */
 
@@ -8832,9 +9062,9 @@ function selectMap(id){
 function renderMapChips(){
   var box=$("mapChips");
   box.innerHTML="";
-  var defs=[
+  var defs=Object.values(stationMaps).concat([
     { id:"office", name:"真實辦公室", tag:"影片實景貼圖・六人工作區", thumb:null }
-  ].concat(Object.values(stationMaps),userMaps.map(function(m){
+  ],userMaps.map(function(m){
     return { id:m.id, name:m.name, tag:"我的地圖", thumb:m.thumb||null, user:true };
   }));
   defs.forEach(function(d){
@@ -8960,8 +9190,8 @@ function drawEditor(){
   g.fillStyle=edDraft.base==="office"?"#e3e7e4":"#efe6d4";
   g.fillRect(0,0,ED_W,ED_H);
   g.strokeStyle="rgba(120,105,80,.25)"; g.lineWidth=1;
-  for(var gx=1;gx<8;gx++){ g.beginPath(); g.moveTo(gx*ED_S,0); g.lineTo(gx*ED_S,ED_H); g.stroke(); }
-  for(var gz=1;gz<6;gz++){ g.beginPath(); g.moveTo(0,gz*ED_S); g.lineTo(ED_W,gz*ED_S); g.stroke(); }
+  for(var gx=1;gx<ROOM.x*2;gx++){ g.beginPath(); g.moveTo(gx*ED_S,0); g.lineTo(gx*ED_S,ED_H); g.stroke(); }
+  for(var gz=1;gz<ROOM.z*2;gz++){ g.beginPath(); g.moveTo(0,gz*ED_S); g.lineTo(ED_W,gz*ED_S); g.stroke(); }
   g.strokeStyle="#8a7a5c"; g.lineWidth=5; g.strokeRect(2,2,ED_W-4,ED_H-4);
   g.fillStyle="rgba(90,75,55,.75)"; g.font="700 13px sans-serif"; g.textAlign="center";
   g.fillText("房間後方",ED_W/2,20);
@@ -9110,7 +9340,7 @@ function renderEdPhotos(){
     var wrap=document.createElement("div"); wrap.className="edPhoto";
     var img=document.createElement("img"); img.src=src; img.alt="照片 "+(i+1);
     var tag=document.createElement("span"); tag.className="edPhotoTag";
-    tag.textContent=(i+1)+"・"+(PHOTO_SLOTS[i]||"掛畫");
+    tag.textContent=(i+1)+"・"+((edDraft&&edDraft.base==="mansion"?PHOTO_SLOTS_MANSION:PHOTO_SLOTS)[i]||"掛畫");
     var btns=document.createElement("div"); btns.className="edPhotoBtns";
     [["←",-1],["→",1],["✕",0]].forEach(function(cfg){
       var b=document.createElement("button"); b.type="button"; b.textContent=cfg[0];
@@ -9812,8 +10042,8 @@ function mpHostStart(){
     if(cpuSeeks) startHide(); else startSeek();
     mpStatus("沒有朋友加入，已改跟電腦玩。想跟朋友玩，回到首頁重新建立房間、把加入連結傳給他，等 1 位朋友加入即可開始。");
     showToast(cpuSeeks
-      ? "沒有朋友加入，電腦來找你！1 分鐘內躲好並上保護色。"
-      : "沒有朋友加入，電腦躲起來了！5 分鐘內把小小人物找出來。",4200);
+      ? "沒有朋友加入，電腦來找你！"+fmtTime(hideSecs())+"內躲好並上保護色。"
+      : "沒有朋友加入，電腦躲起來了！"+fmtTime(seekSecs())+"內把小小人物找出來。",4200);
     return;
   }
   var seekerId=mp.myId; /* 開房間的人（房主）就是鬼，進來的人都躲 */
@@ -9859,7 +10089,7 @@ function mpStartGame(msg){
   G.mpRole=me?me.role:"hider";
   G.mode=G.mpRole==="seeker"?"seek":"hide";
   G.phase="hidePhase";
-  G.timeLeft=60; mp.timeLeft=60;
+  G.timeLeft=hideSecs(); mp.timeLeft=hideSecs();
   menuMini.group.visible=false;
   mpClearRemotes();
   mp.players.forEach(function(pl){
@@ -9878,11 +10108,11 @@ function mpStartGame(msg){
     mpPaintSolid(paintParts,"#f4f4f8");
     player.group.scale.setScalar(HIDDEN_SCALE);
     setHUD("你是找的人！等躲的人躲好……","躲藏階段");
-    showToast("你是找的人！躲的人有 1 分鐘躲藏和上保護色，你先在門口等，時間到就開始找！",4600);
+    showToast("你是找的人！躲的人有 "+fmtTime(hideSecs())+"躲藏和上保護色，你先在門口等，時間到就開始找！",4600);
   }else{
     player.group.scale.setScalar(HIDDEN_SCALE);
     setHUD("走到想躲的位置站好就好","不用按按鈕");
-    showToast("你是躲的人！白色小人走到想躲的位置站好，點上方水彩筆選顏色，直接在小人身上塗。找的人 1 分鐘後開始找，躲著也能滑動畫面看外面！",4600);
+    showToast("你是躲的人！白色小人走到想躲的位置站好，點上方水彩筆選顏色，直接在小人身上塗。找的人 "+fmtTime(hideSecs())+"後開始找，躲著也能滑動畫面看外面！",4600);
   }
   $("menuWrap").classList.add("hidden");
   $("endWrap").classList.add("hidden");
@@ -9901,7 +10131,7 @@ function mpSetPhase(phase,timeLeft){
   if(phase==="seekPhase"){
     if(G.mpRole==="hider") foldPalette();
     if(G.mpRole==="seeker"){
-      setHUD("開始找人！5 分鐘內找出所有人","找人階段");
+      setHUD("開始找人！"+fmtTime(seekSecs())+"內找出所有人","找人階段");
       showToast("時間到，開始找人！靠眼睛仔細找，道具可以拖開檢查，靠近按「愛的小手」揮打。",4200);
       sfxDoor();
     }else if(!G.hiddenSpot&&!G.mpFound){
@@ -9925,11 +10155,11 @@ function mpUpdateTimers(dt){
     }
     if(mp.timeLeft<=0){
       if(mp.phase==="hidePhase"){
-        mp.phase="seekPhase"; mp.timeLeft=300;
-        mpBroadcast({ type:"phase", phase:"seekPhase", timeLeft:300 });
-        mpSetPhase("seekPhase",300);
+        mp.phase="seekPhase"; mp.timeLeft=seekSecs();
+        mpBroadcast({ type:"phase", phase:"seekPhase", timeLeft:seekSecs() });
+        mpSetPhase("seekPhase",seekSecs());
       }else{
-        mpEndGame(false,"躲的人贏了！","5 分鐘到了，找的人還沒找到所有人。躲的人靠保護色成功藏住了！");
+        mpEndGame(false,"躲的人贏了！",""+fmtTime(seekSecs())+"到了，找的人還沒找到所有人。躲的人靠保護色成功藏住了！");
       }
     }
   }
@@ -10207,7 +10437,7 @@ function updatePlayer(dt){
       var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);    /* 鏡頭右邊的方向 */
       var dx=fx*inp.y+rx*inp.x, dz=fz*inp.y+rz*inp.x;
       var d=Math.hypot(dx,dz); dx/=d; dz/=d;
-      var speed=(G.pose===6?.65:G.pose===1?1.15:2.0)*inp.mag;   /* 簡化版：走慢一點好控制 */
+      var speed=(G.pose===6?.65:G.pose===1?1.15:2.0)*mapSpeedMul()*inp.mag;   /* 簡化版：走慢一點好控制 */
       moveVel.x=dx*speed; moveVel.z=dz*speed;
       playerFace=Math.atan2(dx,dz);
       playerPos.x+=moveVel.x*dt;
@@ -10294,7 +10524,7 @@ function updateSeeker(dt){
       var px=seeker.group.position.x, pz=seeker.group.position.z;
       var dx=target[0]-px, dz=target[1]-pz;
       var dist=Math.hypot(dx,dz);
-      var speed=seekerState.mode==="leave"?1.9:1.55;
+      var speed=(seekerState.mode==="leave"?1.9:1.55)*mapSpeedMul();
       if(dist<0.09){
         path.shift();
         if(path.length===0){
@@ -10342,7 +10572,7 @@ function updateTimers(dt){
     if(G.timeLeft<=0){
       G.timeLeft=0;
       var left=hiders.filter(function(c){ return !c.found; }).map(function(c){ return c.name; }).join("、");
-      endGame(false,"5 分鐘到了！","還有小小人物沒被找到："+left+"。他們可以躲在任何位置，只是保護色跟背景融在一起。下次仔細看物件旁邊、角落的小小身影，記得把小道具拖開檢查後面！");
+      endGame(false,""+fmtTime(seekSecs())+"到了！","還有小小人物沒被找到："+left+"。他們可以躲在任何位置，只是保護色跟背景融在一起。下次仔細看物件旁邊、角落的小小身影，記得把小道具拖開檢查後面！");
     }
   }else if(G.phase==="hidePhase"){
     G.timeLeft-=dt;
@@ -10355,7 +10585,7 @@ function updateTimers(dt){
     if(G.timeLeft<=0 && G.phase==="seekPhase"){
       G.timeLeft=0;
       var spotName=G.hiddenSpot?G.hiddenSpot.name:"房間裡";
-      endGame(true,"你躲成功了！","鬼找滿 5 分鐘都找不到你，最後放棄離開。你一直小小的躲在"+spotName+"，保護色完成度 "+Math.round(G.camoMatch*100)+"%，太厲害了！");
+      endGame(true,"你躲成功了！","鬼找滿 "+fmtTime(seekSecs())+"都找不到你，最後放棄離開。你一直小小的躲在"+spotName+"，保護色完成度 "+Math.round(G.camoMatch*100)+"%，太厲害了！");
       var leaveTo=doorEntry(); seekerState={ mode:"leave", path:findPath(seeker.group.position.x,seeker.group.position.z,leaveTo[0],leaveTo[1]), spot:null, wait:0 };
     }
   }
