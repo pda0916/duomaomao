@@ -187,6 +187,12 @@
   .mpPlayer .mpRole.hide { background:#8fd8c2; color:#07352a; }
   .mpPlayer .mpRole.seeker { background:#e11d2e; color:#fff; }
   .mpPlayer .mpHost { font-size:11px; color:#ffd97a; font-weight:900; }
+  .mpAvaWrap{position:relative;flex:0 0 auto}
+  #mpAvatarBtn{width:54px;height:54px;border-radius:50%;border:2px solid rgba(255,217,150,.75);background:rgba(0,0,0,.3);color:#ffd97a;font-size:24px;cursor:pointer;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  #mpAvatarBtn img{width:100%;height:100%;object-fit:cover;display:block}
+  #mpAvatarRemove{position:absolute;right:-4px;top:-4px;width:20px;height:20px;border-radius:50%;border:none;background:#e11d2e;color:#fff;font-size:12px;font-weight:900;line-height:1;cursor:pointer;padding:0;display:none}
+  .mpPlayer .mpAva{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:2px solid rgba(255,217,150,.7)}
+  .mpPlayer .mpAvaDef{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.14);display:inline-flex;align-items:center;justify-content:center;font-size:16px;flex:0 0 auto}
   #mpSeekerRow { display:none; align-items:center; gap:8px; margin-top:9px; font-size:13.5px; font-weight:800; color:#ffe9c4; }
   #mpSeekerRow.show { display:flex; }
   #mpSeekerSel {
@@ -398,6 +404,10 @@ document.addEventListener("touchmove", function(e){
   #fpIcons .fpIco{color:#fff}
   #fpIcons .fpIco.seeker{color:#ff4b4b}
   #fpIcons .fpIco.found{opacity:.35}
+  #fpIcons .fpAva{width:30px;height:30px;border-radius:50%;object-fit:cover;vertical-align:middle;margin:0 2px;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.7)}
+  #fpIcons .fpAva.found{opacity:.35}
+  #fpPlayers .fpAva{width:24px;height:24px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:2px solid rgba(255,255,255,.9)}
+  #fpPlayers .fpRow.found .fpAva{opacity:.5}
   #fpTime{font-size:25px;font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
   #fpPhase{font-size:12px;font-weight:800;opacity:.95}
   #fpPlayers{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px));z-index:6;pointer-events:none;color:#fff;font:800 13px system-ui;text-shadow:0 1px 4px rgba(0,0,0,.85);max-width:34vw}
@@ -609,7 +619,9 @@ document.addEventListener("touchmove", function(e){
         <h2>👥 多人遊玩</h2>
         <p class="mpHint"><b>我當鬼開房間</b>，房間會出現在下方列表，朋友直接點房間進來躲：開房間的人就是鬼（恐怖小白人拿愛的小手找人），加入的人都是躲的人。<b>等 1 位朋友加入即可開始，沒人就跟電腦玩。</b>連線只同步遊戲狀態。</p>
         <div class="mpRow">
-          <input class="mpInput" id="mpName" type="text" maxlength="12" placeholder="你的暱稱" autocomplete="off">
+          <span class="mpAvaWrap"><button id="mpAvatarBtn" type="button" title="拍大頭照或上傳照片" aria-label="拍大頭照或上傳照片">📷</button><button id="mpAvatarRemove" type="button" title="移除大頭照" aria-label="移除大頭照">×</button></span>
+          <input type="file" id="mpAvatarFile" accept="image/*" hidden>
+          <input class="mpInput" id="mpName" type="text" maxlength="12" placeholder="你的暱稱（點左邊圓圈拍大頭照）" autocomplete="off">
           <button class="mpBtn" id="mpCreate" type="button">我當鬼・建立房間</button>
         </div>
         <div id="mpRoomListWrap">
@@ -637,7 +649,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-14（中繼連線・房間號碼隨機產生：房主建房後保持畫面開啟，朋友在下方房間列表重新整理後點房間加入，或點 LINE 連結加入；失敗請截圖回報）</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-15（中繼連線・房間號碼隨機產生：房主建房後保持畫面開啟，朋友在下方房間列表重新整理後點房間加入，或點 LINE 連結加入；失敗請截圖回報）</p>
       </section>
 
       <div>
@@ -9505,7 +9517,7 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="121514";
+var MP_VERSION="121515";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
@@ -9622,6 +9634,55 @@ function mpEnsureName(){
   $("mpName").value=n.slice(0,12);
   try{ localStorage.setItem("hideSeekName",$("mpName").value); }catch(e){}
   return $("mpName").value;
+}
+/* 大頭照：暱稱旁圓圈拍照/上傳，裁正方形壓成小圖存本機，
+   顯示在首頁、遊戲上方圖示與名單，多人同步小圖給其他玩家 */
+var myAvatar="";
+try{ var _av=localStorage.getItem("hideSeekAvatar")||""; if(mpValidAvatar(_av)) myAvatar=_av; }catch(e){}
+function mpValidAvatar(a){
+  return typeof a==="string"&&a.length<=40000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a);
+}
+function mpRenderMyAvatar(){
+  var btn=$("mpAvatarBtn"); if(!btn) return;
+  btn.innerHTML="";
+  if(myAvatar){ var img=document.createElement("img"); img.src=myAvatar; img.alt="我的大頭照"; btn.appendChild(img); }
+  else btn.textContent="📷";
+  $("mpAvatarRemove").style.display=myAvatar?"block":"none";
+}
+function mpSetAvatar(a){
+  myAvatar=mpValidAvatar(a)?a:"";
+  try{ if(myAvatar) localStorage.setItem("hideSeekAvatar",myAvatar); else localStorage.removeItem("hideSeekAvatar"); }catch(e){}
+  mpRenderMyAvatar();
+  /* 已在房間裡換照片：同步給其他玩家 */
+  if(mp.roomCode&&mp.myId){
+    mp.players.forEach(function(pl){ if(pl.id===mp.myId) pl.avatar=myAvatar||null; });
+    renderMpPlayers(); fpHudCache="";
+    if(mp.isHost) mpBroadcast(mpLobbyMsg());
+    else mpSend({ type:"avatar", avatar:myAvatar||null });
+  }
+}
+function mpAvatarFromFile(file){
+  if(!file) return;
+  var url=URL.createObjectURL(file), img=new Image();
+  img.onload=function(){
+    URL.revokeObjectURL(url);
+    var side=Math.min(img.naturalWidth,img.naturalHeight);
+    if(!side){ mpStatus("這張照片讀不到，請換一張試試。",true); return; }
+    var sx=(img.naturalWidth-side)/2, sy=(img.naturalHeight-side)/2;
+    var sizes=[96,72,56], out="";
+    for(var i=0;i<sizes.length;i++){
+      var c=document.createElement("canvas"); c.width=c.height=sizes[i];
+      c.getContext("2d").drawImage(img,sx,sy,side,side,0,0,sizes[i],sizes[i]);
+      out=c.toDataURL("image/jpeg",0.72);
+      if(out.length<=30000) break;
+    }
+    if(!mpValidAvatar(out)){ mpStatus("照片太大了，請換一張小一點的。",true); return; }
+    mpSetAvatar(out);
+    mpStatus("大頭照設定好了！遊戲上方和玩家名單都會顯示你的照片。");
+    sfxPop();
+  };
+  img.onerror=function(){ URL.revokeObjectURL(url); mpStatus("這張照片讀不到，請換一張試試。",true); };
+  img.src=url;
 }
 function mpInLineApp(){ return /\bLine\//i.test(navigator.userAgent||""); }
 function mpAutoJoinShow(title,text,isErr){
@@ -9819,7 +9880,7 @@ function mpRelayResync(){
       mpAliveSet("✅ 房間 "+mp.roomCode+" 已重新連線（請保持畫面開啟）");
     }
   }else{
-    mpRelayPublish(mpTopic(mp.roomCode,"host"),mpEnvelope({ type:"hello", name:mpName(), resume:!!G.multi }));
+    mpRelayPublish(mpTopic(mp.roomCode,"host"),mpEnvelope({ type:"hello", name:mpName(), avatar:myAvatar||null, resume:!!G.multi }));
     mp.hostSeenAt=Date.now();
   }
 }
@@ -9960,7 +10021,7 @@ function mpRelayCreate(code){
         mpRelayCreate(mpGenCode()); return;
       }
       mp.hostReady=true; mpSaveSession();
-      if(!mp.players.some(function(pl){return pl.id===mp.myId;})) mp.players=[{ id:mp.myId, name:mpName(), host:true, role:null }];
+      if(!mp.players.some(function(pl){return pl.id===mp.myId;})) mp.players=[{ id:mp.myId, name:mpName(), host:true, role:null, avatar:myAvatar||null }];
       mpSetBusy(false); mpShowRoomBox(); renderMpPlayers();
       mpAliveSet("✅ 房間 "+code+" 等待朋友加入中（中繼連線正常，請保持畫面開啟）");
       mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+code+"。朋友在首頁下方房間列表重新整理後點你的房間加入，或用 LINE 傳送；等 1 位朋友加入即可開始。")
@@ -9987,7 +10048,7 @@ function mpRelayHostSweep(){
 function mpRelayHostMsg(env){
   if(!env||!env.msg||env.from===mp.myId||mpSeenMid(env.mid)) return;
   mp.lastSeen[env.from]=Date.now();
-  if(env.msg.type==="hello"){ mpHostHello(env.from,env.msg.name,env.msg.resume); return; }
+  if(env.msg.type==="hello"){ mpHostHello(env.from,env.msg.name,env.msg.resume,env.msg.avatar); return; }
   if(env.msg.type==="ping") return;
   mpHostHandle(env.msg,env.from);
 }
@@ -10002,7 +10063,7 @@ function mpRelayJoin(code){
   if(auto) mpAutoJoinShow("正在加入房間 "+code+"…","中繼連線中，不用點任何按鈕，連上後會自動進入遊戲。");
   var topics=[mpTopic(code,"all"),mpTopic(code,"to/"+mp.myId),mpTopic(code,"presence")];
   var hello=function(){
-    mpRelayPublish(mpTopic(code,"host"),mpEnvelope({ type:"hello", name:mpName(), resume:!!G.multi }));
+    mpRelayPublish(mpTopic(code,"host"),mpEnvelope({ type:"hello", name:mpName(), avatar:myAvatar||null, resume:!!G.multi }));
   };
   mpRelayConnect(topics,function(topic,obj){
     if(topic.endsWith("/presence")){
@@ -10029,7 +10090,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-14）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-15）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -10076,7 +10137,7 @@ function mpTryCreate(code){
     mpAliveSet("✅ 房間 "+code+" 等待朋友加入中（連線正常，請保持畫面開啟）");
     if(mp.keepTimer) clearInterval(mp.keepTimer);
     mp.keepTimer=setInterval(mpHostKeepAlive,4000);
-    mp.players=[{ id:id, name:mpName(), host:true, role:null }];
+    mp.players=[{ id:id, name:mpName(), host:true, role:null, avatar:myAvatar||null }];
     mpSetBusy(false);
     mpShowRoomBox();
     renderMpPlayers();
@@ -10174,7 +10235,7 @@ function mpDoJoin(code,prefix){
     var conn=peer.connect(prefix+code,{ reliable:true });
     mp.hostConn=conn;
     conn.on("open",function(){
-      var sayHello=function(){ try{ conn.send({ type:"hello", name:mpName() }); }catch(e){} };
+      var sayHello=function(){ try{ conn.send({ type:"hello", name:mpName(), avatar:myAvatar||null }); }catch(e){} };
       sayHello();
       /* hello 若在房主還沒掛好處理器時送出可能遺失：歡迎訊息來之前每 2 秒重送，
          房主端會去重，不會重複加入名單。 */
@@ -10245,9 +10306,12 @@ function mpHostGone(){
   mpStatus("房主離開了，房間已結束。可以自己建立房間邀請朋友，或先玩下方單人模式。",true);
   if(inGame) goMenu();
 }
-function mpHostHello(fromId,rawName,resume){
+function mpHostHello(fromId,rawName,resume,rawAvatar){
+      var avatar=mpValidAvatar(rawAvatar)?rawAvatar:null;
       var name=String(rawName||"玩家").slice(0,12);
       if(mp.players.some(function(pl){ return pl.id===fromId; })){
+        mp.players.forEach(function(pl){ if(pl.id===fromId){ pl.name=name; pl.avatar=avatar; } });
+        renderMpPlayers(); fpHudCache="";
         /* 同一位玩家斷線重連：只同步名單/階段，不重置他的位置與躲藏狀態 */
         mpDirect(fromId,{ type:"welcome", myId:fromId, roomCode:mp.roomCode, players:mp.players, mapName:mpCurrentMapName() });
         if((mp.phase==="hidePhase"||mp.phase==="seekPhase")&&mp.lastStart&&!resume){
@@ -10271,7 +10335,7 @@ function mpHostHello(fromId,rawName,resume){
         send:function(m){ mpDirect(fromId,m); }, close:function(){} };
       mp.players=mp.players.filter(function(pl){ return pl.id!==fromId; });
       var inGame=(mp.phase==="hidePhase"||mp.phase==="seekPhase")&&mp.lastStart;
-      mp.players.push({ id:fromId, name:name, host:false, role:inGame?"hider":null });
+      mp.players.push({ id:fromId, name:name, host:false, role:inGame?"hider":null, avatar:avatar });
       mpDirect(fromId,{ type:"welcome", myId:fromId, roomCode:mp.roomCode, players:mp.players, mapName:mpCurrentMapName() });
       if(inGame){
         /* 遊戲進行中點連結進來也直接進遊戲（當躲的人），不用等下一局 */
@@ -10284,7 +10348,7 @@ function mpHostHello(fromId,rawName,resume){
           base:mp.lastStart.base, items:mp.lastStart.items, spawns:spawns,
           mapName:mp.lastStart.mapName });
         mpDirect(fromId,{ type:"phase", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft) });
-        mpBroadcast({ type:"joinedMid", player:{ id:fromId, name:name, host:false, role:"hider" } },fromId);
+        mpBroadcast({ type:"joinedMid", player:{ id:fromId, name:name, host:false, role:"hider", avatar:avatar } },fromId);
         mpStatus(name+" 中途加入了，已經直接進入遊戲當躲的人。");
       }else{
         mpBroadcast(mpLobbyMsg(),fromId);
@@ -10297,7 +10361,7 @@ function mpHostAccept(conn){
   mp.conns[conn.peer]=conn;
   conn.on("data",function(msg){
     if(!msg||!msg.type) return;
-    if(msg.type==="hello"){ mpHostHello(conn.peer,msg.name); return; }
+    if(msg.type==="hello"){ mpHostHello(conn.peer,msg.name,false,msg.avatar); return; }
     mpHostHandle(msg,conn.peer);
   });
   conn.on("close",function(){ mpPlayerLeft(conn.peer); });
@@ -10376,6 +10440,13 @@ function renderMpPlayers(){
   mp.players.forEach(function(pl){
     var row=document.createElement("div");
     row.className="mpPlayer";
+    if(mpValidAvatar(pl.avatar)){
+      var ava=document.createElement("img"); ava.className="mpAva"; ava.src=pl.avatar; ava.alt="";
+      row.appendChild(ava);
+    }else{
+      var avd=document.createElement("span"); avd.className="mpAvaDef"; avd.textContent=pl.role==="seeker"?"👻":"🙂";
+      row.appendChild(avd);
+    }
     var nm=document.createElement("span");
     nm.textContent=pl.name+(pl.id===mp.myId?"（你）":"");
     row.appendChild(nm);
@@ -10547,6 +10618,11 @@ function mpHostHandle(msg,fromId){
   }else if(msg.type==="paint"){
     mpApplyRemotePaint(fromId,msg.parts);
     mpBroadcast({ type:"paint", from:fromId, parts:msg.parts },fromId);
+  }else if(msg.type==="avatar"){
+    var av=mpValidAvatar(msg.avatar)?msg.avatar:null;
+    mp.players.forEach(function(pl){ if(pl.id===fromId) pl.avatar=av; });
+    renderMpPlayers(); fpHudCache="";
+    mpBroadcast(mpLobbyMsg());
   }else if(msg.type==="foundClaim"){
     mpValidateFound(fromId,msg.targetId);
   }
@@ -10926,6 +11002,10 @@ $("mpLineShare").addEventListener("click",function(e){
   this.href=mpLineShareUrl(code);
   mpStatus("已開啟 LINE，選一位好友把房間碼 "+code+" 傳過去就可以。如果 LINE 沒有開啟，請朋友在首頁下方房間列表重新整理後點你的房間加入。");
 });
+$("mpAvatarBtn").addEventListener("click",function(){ $("mpAvatarFile").click(); });
+$("mpAvatarFile").addEventListener("change",function(){ mpAvatarFromFile(this.files&&this.files[0]); this.value=""; });
+$("mpAvatarRemove").addEventListener("click",function(e){ e.stopPropagation(); mpSetAvatar(""); mpStatus("大頭照已移除。"); });
+mpRenderMyAvatar();
 /* 暱稱欄按 Enter 直接建立房間；加入房間只用下方房間列表點選 */
 $("mpName").addEventListener("keydown",function(e){
   if(e.key!=="Enter") return;
@@ -11203,29 +11283,41 @@ function updateFpHud(){
   if(G.multi && mp.players.length){
     mp.players.forEach(function(pl){
       rows.push({name:pl.name+(pl.id===mp.myId?"（你）":""), seeker:pl.role==="seeker",
+        avatar:mpValidAvatar(pl.avatar)?pl.avatar:null,
         found:!!(mp.foundIds&&mp.foundIds[pl.id])});
     });
   }else if(G.mode==="seek"){
-    rows.push({name:"你",seeker:true,found:false});
+    rows.push({name:"你",seeker:true,found:false,avatar:myAvatar||null});
     hiders.forEach(function(h){ rows.push({name:h.name,seeker:false,found:!!h.found}); });
   }else if(G.mode==="hide"){
     rows.push({name:"鬼",seeker:true,found:false});
-    rows.push({name:"你",seeker:false,found:!!G.mpFound});
+    rows.push({name:"你",seeker:false,found:!!G.mpFound,avatar:myAvatar||null});
   }
-  var key=rows.map(function(r){return r.name+(r.seeker?"S":"")+(r.found?"F":"");}).join("|");
+  var key=rows.map(function(r){return r.name+(r.seeker?"S":"")+(r.found?"F":"")+(r.avatar?r.avatar.length+":"+r.avatar.slice(-10):"");}).join("|");
   if(key!==fpHudCache){
     fpHudCache=key;
     icons.innerHTML=""; list.innerHTML="";
     rows.forEach(function(r){
-      if(!r.seeker){   /* 最上面的棋子不包含鬼，只顯示躲的人 */
-        var ico=document.createElement("span");
-        ico.className="fpIco"+(r.found?" found":"");
-        ico.textContent="♟"; icons.appendChild(ico);
+      if(!r.seeker){   /* 最上面的棋子不包含鬼，只顯示躲的人（有大頭照顯示照片） */
+        if(r.avatar){
+          var aimg=document.createElement("img");
+          aimg.className="fpAva"+(r.found?" found":""); aimg.src=r.avatar; aimg.alt=r.name;
+          icons.appendChild(aimg);
+        }else{
+          var ico=document.createElement("span");
+          ico.className="fpIco"+(r.found?" found":"");
+          ico.textContent="♟"; icons.appendChild(ico);
+        }
       }
       var row=document.createElement("div");
       row.className="fpRow"+(r.found?" found":"");
-      var dot=document.createElement("span");
-      dot.className="fpDot"+(r.seeker?" seeker":""); dot.textContent="♟";
+      var dot;
+      if(r.avatar){
+        dot=document.createElement("img"); dot.className="fpAva"; dot.src=r.avatar; dot.alt="";
+      }else{
+        dot=document.createElement("span");
+        dot.className="fpDot"+(r.seeker?" seeker":""); dot.textContent="♟";
+      }
       var nm=document.createElement("span"); nm.textContent=r.name;
       row.appendChild(dot); row.appendChild(nm);
       if(r.seeker){
