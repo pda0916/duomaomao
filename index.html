@@ -8973,14 +8973,19 @@ function bodyPaintEnd(e){
   updateCamoMatch();   /* 同步保護色給其他玩家 */
 }
 
-/* ---- 把人物畫成背景顏色：躲好點水彩筆，自動吸取身後/周圍背景色塗滿全身 ----
-   射線往人物身後打，取打到的牆壁/家具表面顏色（貼圖就取打到位置的像素平均），
-   再加上躲藏點周圍的顏色一起當保護色調色盤；仍看得到人物輪廓，不是完全隱形。
-   之後可手動選色在人物身上微調。保護色透過 updateCamoMatch 同步給其他玩家。 */
+/* ---- 自動背景色：站在什麼顏色的上面，人物就變成什麼顏色 ----
+   從人物腳下往下打射線，取站立面（地板、桌面、沙發、櫃子頂等）
+   腳下位置的顏色：有貼圖取打到位置的像素平均，沒貼圖取材質色。
+   人物全身塗成那個顏色；移動換位置再按一次就重新吸取。
+   之後可手動選色在人物身上微調。保護色透過 updateCamoMatch 同步。 */
 var autoCamoSpotKey=null;
-function sampleSurfaceColor(hit){
+function sampleSurfaceColor(hit, allowWhite){
   try{
-    var mat=Array.isArray(hit.object.material)?hit.object.material[0]:hit.object.material;
+    var mat=hit.object.material;
+    if(Array.isArray(mat)){
+      var mi=(hit.face && hit.face.materialIndex!==undefined)?hit.face.materialIndex:0;
+      mat=mat[mi]||mat[0];
+    }
     if(mat && mat.map && mat.map.image && hit.uv){
       var img=mat.map.image;
       var iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height;
@@ -8998,56 +9003,60 @@ function sampleSurfaceColor(hit){
     }
     if(mat && mat.color){
       var col=mat.color;
-      if(!(col.r>0.97&&col.g>0.97&&col.b>0.97))   /* 白色多半是貼圖底色，不採用 */
+      /* 站在白色表面上就變白色；allowWhite 時不排除白色材質 */
+      if(allowWhite || !(col.r>0.97&&col.g>0.97&&col.b>0.97))
         return "#"+col.getHexString();
     }
   }catch(e){}
   return null;
 }
-function backgroundColorsBehind(){
-  var colors=[];
+function standingSurfaceColor(){
   var root=activeStation?activeStation.root:officeGroup;
   var meshes=[];
-  root.traverse(function(obj){
-    if(!obj.isMesh) return;
-    var o=obj, vis=true;
-    while(o){ if(!o.visible){ vis=false; break; } o=o.parent; }
-    if(vis) meshes.push(obj);
-  });
-  /* 從人物往身後（鏡頭反方向）與往下（地板）各打一條射線取背景色 */
-  var camDir=new THREE.Vector3();
-  camera.getWorldDirection(camDir);
-  var origin=new THREE.Vector3(playerPos.x,playerPos.y+0.22,playerPos.z);
-  var dirs=[camDir.clone(), new THREE.Vector3(0,-1,0),
-            new THREE.Vector3(Math.sin(playerFace),0,Math.cos(playerFace))];
-  dirs.forEach(function(dir){
-    paintRaycaster.set(origin,dir.normalize());
-    paintRaycaster.far=12;
+  function collect(from){
+    from.traverse(function(obj){
+      if(!obj.isMesh) return;
+      var o=obj, vis=true;
+      while(o){ if(!o.visible){ vis=false; break; } o=o.parent; }
+      if(vis && meshes.indexOf(obj)<0) meshes.push(obj);
+    });
+  }
+  collect(root);
+  /* 可拖動紙箱/小道具也算站立面（辦公室的道具不在 officeGroup 裡） */
+  if(typeof movableProps!=="undefined" && movableProps)
+    movableProps.forEach(function(p){ if(p.group) collect(p.group); });
+  /* 先取正腳下，取不到再試腳邊四個小偏移 */
+  var offsets=[[0,0],[0.05,0],[-0.05,0],[0,0.05],[0,-0.05]];
+  for(var k=0;k<offsets.length;k++){
+    var origin=new THREE.Vector3(playerPos.x+offsets[k][0],playerPos.y+0.18,playerPos.z+offsets[k][1]);
+    paintRaycaster.set(origin,new THREE.Vector3(0,-1,0));
+    paintRaycaster.far=playerPos.y+0.45;   /* 一路打到地板 */
     var hits=paintRaycaster.intersectObjects(meshes,false);
     for(var i=0;i<hits.length;i++){
-      if(hits[i].distance<0.08) continue;
-      var c=sampleSurfaceColor(hits[i]);
-      if(c && colors.indexOf(c)<0) colors.push(c);
-      break;
+      if(hits[i].distance<0.02) continue;
+      if(hits[i].point.y>playerPos.y+0.035) continue;   /* 腳底以上的東西不算站立面 */
+      var c=sampleSurfaceColor(hits[i],true);
+      if(c){ paintRaycaster.far=Infinity; return c; }
+      break;   /* 這條射線打到的第一個站立面取不到色，換偏移再試 */
     }
-  });
+  }
   paintRaycaster.far=Infinity;
-  var spot=G.hiddenSpot;
-  if(spot && spot.camo) spot.camo.forEach(function(c){
-    if(colors.indexOf(c)<0) colors.push(c);
-  });
-  return colors.length?colors:["#e8e6da","#cdd4ca","#f4f6f2"];
+  return null;
 }
 function applyAutoCamo(force){
-  if(G.mode!=="hide") return false;   /* 移動中也可以自動變目前位置的背景色 */
-  var key=(G.hiddenSpot?G.hiddenSpot.id:"move")+"@"+Math.round(playerPos.x*2)+","+Math.round(playerPos.z*2);
+  if(G.mode!=="hide") return false;   /* 移動中也可以自動變目前站著的顏色 */
+  var key=(G.hiddenSpot?G.hiddenSpot.id:"move")+"@"+Math.round(playerPos.x*2)+","+Math.round(playerPos.y*10)+","+Math.round(playerPos.z*2);
   if(!force && autoCamoSpotKey===key) return false;   /* 同一位置只自動上一次，不蓋掉手動微調 */
   autoCamoSpotKey=key;
-  var palette=backgroundColorsBehind();
-  paintCamouflage(paintParts,palette);
-  selectPaintColor(palette[0],null,false);
+  var color=standingSurfaceColor();
+  if(!color){
+    var spot=G.hiddenSpot;
+    color=(spot && spot.camo && spot.camo[0])||"#e8e6da";
+  }
+  paintCamouflage(paintParts,[color]);   /* 全身變成腳下站著的顏色 */
+  selectPaintColor(color,null,false);
   updateCamoMatch();   /* 同步保護色給其他玩家 */
-  showToast("人物已變成背景顏色！想微調就選顏色在身上塗",2400);
+  showToast("人物已變成腳下站著的顏色！換位置再按一次重新吸取",2400);
   return true;
 }
 $("autoCamoBtn").addEventListener("click",function(){
@@ -9158,7 +9167,7 @@ function foldPalette(){
 $("togglePalette").addEventListener("click",function(){
   ensureAudio(); sfxPop();
   enterPaintMode();   /* 點水彩筆進入畫畫獨立模式 */
-  applyAutoCamo(false);   /* 躲好點水彩筆，人物自動變成背景顏色 */
+  applyAutoCamo(false);   /* 躲好點水彩筆，人物自動變成腳下站著的顏色 */
   G.paletteFolded=false;
   $("togglePalette").hidden=true;
   openCamo();
@@ -10514,7 +10523,7 @@ function updatePrompt(){
     }else if(G.hiddenSpot){
       btn.style.display="none";
       text=G.phase==="hidePhase"
-        ? (paintMode?"畫畫中：搖桿可移動換位置，邊走邊選色在身上畫，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆人物自動變背景色；搖桿換位置、滑動看外面")
+        ? (paintMode?"畫畫中：搖桿可移動換位置，邊走邊選色在身上畫，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆人物自動變腳下站著的顏色；搖桿換位置、滑動看外面")
         : "找的人進來了！避開紅色視線，移動後停下就能重新躲好";
     }else{
       btn.style.display="none";
@@ -10533,7 +10542,7 @@ function updatePrompt(){
     text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點上方水彩筆上色";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && G.hiddenSpot){
     btn.style.display="none";
-    text=paintMode?"畫畫中：搖桿可移動換位置，邊走邊選色在身上畫，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆人物自動變背景色；搖桿換位置、滑動看外面";
+    text=paintMode?"畫畫中：搖桿可移動換位置，邊走邊選色在身上畫，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆人物自動變腳下站著的顏色；搖桿換位置、滑動看外面";
   }else if(G.mode==="hide"){
     btn.style.display="none";
     if(G.phase==="seekPhase")text="避開紅色視線移動，停下約 1 秒重新躲好";
