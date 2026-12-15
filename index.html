@@ -101,18 +101,10 @@
   #btnSound { top:calc(10px + env(safe-area-inset-top,0px)); right:12px; padding:7px 12px; font-size:13px; min-height:38px; }
   #btnMenu  { top:calc(10px + env(safe-area-inset-top,0px)); right:104px; padding:7px 12px; font-size:13px; min-height:38px; }
 
-  /* ---------- breath meter ---------- */
-  #breath {
-    position:absolute; left:50%; bottom:calc(148px + env(safe-area-inset-bottom,0px) + var(--bottom-padding,0px)); transform:translateX(-50%);
-    width:min(380px,84vw); background:rgba(24,17,11,.85); border:1px solid rgba(255,214,150,.4);
-    border-radius:16px; padding:11px 16px 12px; text-align:center; display:none;
-  }
-  #breath.show { display:block; }
-  #breath h3 { margin:0 0 8px; font-size:16px; color:#ffd97a; }
-  #breathBar { position:relative; height:26px; border-radius:999px; background:#4a3a28; overflow:hidden; }
-  #breathZone { position:absolute; top:0; bottom:0; background:#57c785; border-radius:6px; }
-  #breathNeedle { position:absolute; top:-2px; bottom:-2px; width:6px; margin-left:-3px; background:#fff; border-radius:3px; box-shadow:0 0 8px #fff; }
-  #breath p { margin:8px 0 0; font-size:13px; color:#ffe9c4; }
+  #togglePalette {position:fixed;left:10px;top:calc(54px + env(safe-area-inset-top,0px));z-index:13;background:#37281ef5;color:#ffdc93;border:1px solid #ffda87aa;border-radius:20px;padding:9px 13px;font:800 14px system-ui;min-height:42px;touch-action:manipulation;cursor:pointer}
+  #foldPalette {background:#ffdc9326;color:#ffdc93;border:1px solid #ffdc9366;border-radius:12px;min-height:38px;padding:4px 9px;font:800 13px system-ui;white-space:nowrap;cursor:pointer}
+  .palHead{justify-content:space-between;position:sticky;top:-9px;background:#261c13;align-items:center!important;z-index:1}
+  body.studioOn #togglePalette{display:none}
 
   /* ---------- cards ---------- */
   .cardWrap { position:fixed; inset:0; z-index:10; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; }
@@ -420,11 +412,7 @@ body.studioOn #hud,body.studioOn #palette,body.studioOn #ghostRadar,body.studioO
   <button class="smallBtn" id="btnSound" type="button">聲音：開</button>
   <div id="toast"></div>
   <div id="prompt"></div>
-  <div id="breath">
-    <h3>鬼在檢查你躲的地方！</h3>
-    <div id="breathBar"><div id="breathZone"></div><div id="breathNeedle"></div></div>
-    <p>指針到綠色區時，按下「屏住呼吸」！</p>
-  </div>
+
   <div id="joy"><div id="joyKnob"></div></div>
   <button id="btnJump" type="button" title="跳躍（空白鍵），空中再按一次可二段跳">跳躍</button>
   <button id="btnAction" type="button">找找看</button>
@@ -528,8 +516,9 @@ body.studioOn #hud,body.studioOn #palette,body.studioOn #ghostRadar,body.studioO
 </div>
 
 <!-- 小調色盤：站好躲起來後自動出現在旁邊，一隻水彩筆畫自己就好，沒有其他按鈕 -->
+<button id="togglePalette" type="button" hidden>🎨 調色盤</button>
 <aside id="palette" class="hidden" aria-label="小調色盤">
-  <div class="palHead"><b>水彩筆</b><span id="palSpot"></span></div>
+  <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
   <div id="palCurrentRow"><span id="palCurrent"></span><span>目前的顏色</span></div>
   <button id="openStudio">放大塗鴉 ✎</button><p id="palHint">可直接塗，或放大後分部位上色</p>
   <div class="palLabel">周圍的顏色</div>
@@ -6838,7 +6827,7 @@ function propCollides(prop,x,z){
 }
 function tryStartPropDrag(e){
   if(dragProp) return true;
-  if(G.phase==="menu"||G.phase==="end"||G.phase==="breath") return false;
+  if(G.phase==="menu"||G.phase==="end"||G.phase==="caught") return false;
   var ndc=new THREE.Vector2((e.clientX/window.innerWidth)*2-1,-(e.clientY/window.innerHeight)*2+1);
   paintRaycaster.setFromCamera(ndc,camera);
   var hits=paintRaycaster.intersectObjects(movableMeshes,false);
@@ -6905,7 +6894,7 @@ function sfxFound(){ [523,659,784,1046].forEach(function(f,i){ tone(f,f,0.22,"tr
 function sfxWrong(){ tone(220,160,0.25,"triangle",0.12); }
 function sfxStep(){ tone(140,90,0.07,"sine",0.045); }
 function sfxDoor(){ tone(180,90,0.7,"sawtooth",0.05); tone(90,60,0.7,"triangle",0.08); }
-function sfxHeart(){ tone(62,45,0.14,"sine",0.5); tone(58,42,0.12,"sine",0.38,0.18); }
+
 function sfxWin(){ [523,659,784,1046,784,1046,1318].forEach(function(f,i){ tone(f,f,0.3,"triangle",0.18,i*0.13); }); }
 function sfxLose(){ [392,330,262,196].forEach(function(f,i){ tone(f,f*0.94,0.34,"triangle",0.16,i*0.18); }); }
 /* 有方向的聲音：pan -1 左邊、1 右邊，vol 依距離大小 */
@@ -6934,19 +6923,18 @@ function spatialTone(f0,f1,dur,type,vol,delay,pan){
 var G = {
   mode:"menu",            /* menu | seek | hide */
   multi:false, mpRole:null, mpFound:false,
-  phase:"menu",           /* menu | play | hidePhase | seekPhase | breath | end */
+  phase:"menu",           /* menu | play | hidePhase | seekPhase | caught | end */
   timeLeft:0, found:0, checking:false,
   hiddenSpot:null, graceLeft:0,
   seekerQueue:[], seekerChecks:0, seekerTotal:18,
-  seekerEnterTimer:0, breathCooldown:0,
-  breathT:0, breathZoneC:0.5, breathZoneHalf:0.15, breathLeft:0,
+  seekerEnterTimer:0, paletteFolded:false,
   camoMatch:0, painting:false, standTimer:0, paletteSpotId:null, hideDist:2.1, hideDistTarget:2.1, pose:0, vy:0, grounded:true, shakeT:0,
   startTime:0, won:false
 };
 var playerPos = new THREE.Vector3(0,0,1.1);
 var playerFace = Math.PI;
 var camYaw=0, camPitch=0.34, camDist=3.7;
-var walkPhase=0, seekerWalkPhase=0, stepTimer=0, heartTimer=0;
+var walkPhase=0, seekerWalkPhase=0, stepTimer=0;
 var menuTime=0;
 
 var tweens=[];
@@ -7213,8 +7201,7 @@ window.addEventListener("keydown",function(e){
   keys[e.key.toLowerCase()]=true;
   if(e.key===" " && !e.repeat){
     ensureAudio();
-    if(G.phase==="breath") pressAction();
-    else pressJump();
+    pressJump();
     e.preventDefault();
   }
   if(e.key.toLowerCase()==="e" && !e.repeat){ ensureAudio(); pressAction(); }
@@ -7350,7 +7337,7 @@ function resetCommon(){
   resetOfficeVisuals();
   SPOTS.forEach(function(s){ s.checked=false; s.hasHider=false; s.isPlayerPoint=false; });
   clueProps.forEach(function(t){ t.visible=false; });
-  G.seekerQueue=[]; G.seekerEnterTimer=0; G.breathCooldown=0;
+  G.seekerQueue=[]; G.seekerEnterTimer=0; G.paletteFolded=false; $("togglePalette").hidden=true;
   hiders.forEach(function(c){
     c.found=false; c.spot=null; c.group.visible=false;
     c.group.rotation.z=0; applyPoseInstant(c,0); c.baseBodyY=0; c.pose=0;
@@ -7376,7 +7363,7 @@ function resetCommon(){
   freeRing.visible=false;
   promptLastText="";
   if(promptHideTimer){ clearTimeout(promptHideTimer); promptHideTimer=null; }
-  $("breath").classList.remove("show");
+
   $("prompt").classList.remove("show");
 }
 function startSeek(){
@@ -7464,7 +7451,7 @@ function endGame(won, title, text){
   player.group.visible=true;
   player.group.scale.setScalar(G.mode==="seek"&&!G.multi?PLAYER_SCALE:HIDDEN_SCALE);
   applyPoseInstant(player,0);   /* 結束站回來 */
-  $("breath").classList.remove("show");
+
   $("prompt").classList.remove("show");
   $("endTitle").textContent=title;
   $("endText").textContent=text;
@@ -7559,7 +7546,7 @@ function hideIn(spot){
   player.group.scale.setScalar(HIDDEN_SCALE);   /* 大小固定，站好不會縮小 */
   playerBend=deepCrouch[spot.baseId||spot.id]&&spot.zoneDist<0.55?0.5:0.12;
   updateCamoMatch();
-  openCamo();   /* 旁邊的小調色盤自動出現 */
+  if(!G.paletteFolded) openCamo();
   if(G.phase==="seekPhase"){
     if(!G.multi){
       /* 鬼的巡查清單裡加入玩家躲的位置，排在前面幾個檢查 */
@@ -7648,7 +7635,7 @@ function startSeekerPhase(){
   G.timeLeft=300;   /* 鬼找人 5 分鐘 */
   G.seekerChecks=0;
   G.seekerEnterTimer=2.5;   /* 鬼剛進門的緩衝，貼著門躲不會一開門就被抓 */
-  G.breathCooldown=0;
+
   /* 躲藏 1 分鐘到了還沒站好，就直接在站的地方躲好，不用按按鈕；
      小調色盤留著，鬼進來之後還能補色、滑動畫面看外面 */
   if(!G.hiddenSpot) hideHere();
@@ -7659,7 +7646,7 @@ function startSeekerPhase(){
   showToast(G.camoMatch>=0.65
     ? "鬼進來了！保護色很像，點右側箭頭看鬼的位置。"
     : "鬼進來了！點右側箭頭看鬼的位置，記得補上保護色。",3400);
-  $("btnAction").textContent="屏住呼吸";
+  foldPalette();
   /* 鬼登場：從目前地圖的門進來（房間是房門、辦公室是玻璃滑門） */
   var entry=doorEntry();
   seeker.group.visible=true;
@@ -7693,37 +7680,22 @@ function seekerArriveCheck(spot){
   var foundHere=false, distToPlayer=1e9;
   if(G.hiddenSpot){
     updateCamoMatch();
-    distToPlayer=Math.hypot(seeker.group.position.x-playerPos.x,seeker.group.position.z-playerPos.z);
-    var detection=0.85+(1-G.camoMatch)*0.75;
-    foundHere=(spot.isPlayerPoint || distToPlayer<detection) && G.breathCooldown<=0;
+    distToPlayer=seekerDistance();
+    foundHere=distToPlayer<detectionRadius();
   }
+  var inspection=seekerState;
   if(foundHere){
-    /* 屏住呼吸事件 */
     setTimeout(function(){
-      if(G.phase!=="seekPhase") return;
-      /* 鬼到面前了，先把上色小窗收起來 */
-      G.painting=false;
-      hidePalette();
-      G.phase="breath";
-      updateCamoMatch();
-      /* 保護色越像周圍，鬼越不容易注意到小小的你：
-         綠色區越寬、可以憋氣的時間也越長 */
-      G.breathZoneHalf=0.09+G.camoMatch*0.11;
-      G.breathT=0; G.breathLeft=3.6+G.camoMatch*1.6;
-      G.breathZoneC=rand(G.breathZoneHalf+0.05,1-G.breathZoneHalf-0.05);
-      var zone=$("breathZone");
-      zone.style.left=((G.breathZoneC-G.breathZoneHalf)*100)+"%";
-      zone.style.width=(G.breathZoneHalf*200)+"%";
-      $("breath").classList.add("show");
-      setHUD("他就在你面前！","屏住呼吸！");
-      showToast(G.camoMatch>=0.65
-        ? "你的保護色跟周圍融在一起，他好像沒注意到你……"
-        : "你的顏色跟周圍不太像，他盯著這邊看……",2600);
-      sfxHeart();
+      if(G.phase!=="seekPhase" || seekerState!==inspection)return;
+      if(G.hiddenSpot && seekerDistance()<detectionRadius()){
+        caughtBySeeker("鬼靠近後認出了你");
+      }else{
+        seekerBend=0;G.seekerChecks++;seekerNextSpot();
+      }
     },650);
   }else{
     setTimeout(function(){
-      if(G.phase!=="seekPhase") return;
+      if(G.phase!=="seekPhase" || seekerState!==inspection) return;
       seekerBend=0;
       G.seekerChecks++;
       setHUD(undefined,"已檢查 "+G.seekerChecks+" / "+G.seekerTotal);
@@ -7736,34 +7708,12 @@ function seekerArriveCheck(spot){
     },1250);
   }
 }
-function breathJudge(){
-  var pos=breathNeedlePos();
-  $("breath").classList.remove("show");
-  if(Math.abs(pos-G.breathZoneC)<=G.breathZoneHalf){
-    G.phase="seekPhase";
-    seekerBend=0;
-    G.seekerChecks++;
-    /* 剛躲過一次檢查，鬼先去別處巡查，不會馬上回頭再查你 */
-    G.breathCooldown=18;
-    G.seekerQueue=G.seekerQueue.filter(function(c){ return !c.isPlayerPoint; });
-    G.seekerTotal=G.seekerChecks+G.seekerQueue.length;
-    setHUD("他沒發現你！繼續躲好","已檢查 "+G.seekerChecks+" / "+G.seekerTotal);
-    showToast(G.camoMatch>=0.65
-      ? "好險！保護色幫你融入背景，他看了一眼就走開了……"
-      : "好險！他看了一眼就走開了……",3000);
-    sfxPop();
-    burst(new THREE.Vector3(playerPos.x,1.1,playerPos.z),[0x8fd8c2,0xffd97a],24,1.6);
-    setTimeout(function(){ if(G.phase==="seekPhase") seekerNextSpot(); },900);
-  }else{
-    caughtBySeeker("你忍不住打了個噴嚏");
-  }
+function seekerDistance(){
+  return Math.hypot(seeker.group.position.x-playerPos.x,seeker.group.position.z-playerPos.z);
 }
-function breathNeedlePos(){
-  var t=(G.breathT*0.85)%2;
-  return t<1?t:2-t;
-}
+function detectionRadius(){return .24+1.12*(1-G.camoMatch);}
 function caughtBySeeker(reason){
-  $("breath").classList.remove("show");
+
   player.group.visible=true;
   playerBend=0;
   seekerBend=0;
@@ -7773,7 +7723,7 @@ function caughtBySeeker(reason){
   setTimeout(function(){ spankEffect(player,playerPos,true); },220);
   showToast("啪啪啪！被愛的小手打到屁股了！",2600);
   setTimeout(function(){
-    endGame(false,"被找到了！",reason+"，鬼用愛的小手打到你的屁股了。下次躲好後把保護色塗得跟周圍更像一點，屏住呼吸的時機再抓準一點！");
+    endGame(false,"被找到了！",reason+"，鬼用愛的小手打到你的屁股了。下次躲好後把保護色塗得跟周圍更像一點！");
   },1500);
 }
 
@@ -7781,7 +7731,7 @@ function caughtBySeeker(reason){
 function pressAction(){
   ensureAudio();
   if(G.multi){ mpPressAction(); return; }
-  if(G.phase==="breath"){ breathJudge(); return; }
+
   if(G.mode==="seek" && G.phase==="play"){
     if(G.checking) return;
     checkAround();   /* 任何位置都能查，不限家具旁邊 */
@@ -7794,7 +7744,7 @@ $("btnAction").addEventListener("pointerdown",function(e){ e.preventDefault(); p
    在高處站好一樣能躲藏、換姿勢、上保護色；再跳一次就能跳下來 */
 function pressJump(){
   ensureAudio();
-  if(G.phase==="menu"||G.phase==="end"||G.phase==="breath") return;
+  if(G.phase==="menu"||G.phase==="end"||G.phase==="caught") return;
   if(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker") return;
   if(G.checking || (!G.grounded && G.airJump)) return;
   G.airJump=!G.grounded;
@@ -7894,7 +7844,16 @@ function exitStudio(){
   endStudioStroke();$("studio").hidden=true;
   document.body.classList.remove("studioOn");studioHistory=[];
 }
-$("studioDone").onclick=exitStudio;
+function foldPalette(){
+  exitStudio();G.paletteFolded=true;
+  if(G.painting)closeCamo();
+}
+$("foldPalette").onclick=foldPalette;
+$("studioDone").onclick=foldPalette;
+$("togglePalette").onclick=function(){
+  if(!G.hiddenSpot)return;
+  G.paletteFolded=false;this.hidden=true;openCamo();
+};
 $("openStudio").onclick=function(){
   if(!G.painting||!G.hiddenSpot)return;
   studioTool(false);
@@ -8093,7 +8052,7 @@ function hidePalette(){
 }
 function openCamo(){
   if(G.mode!=="hide" || !G.hiddenSpot) return;
-  if(G.phase==="breath" || G.phase==="end") return;
+  if(G.phase==="caught" || G.phase==="end") return;
   var spot=G.hiddenSpot;
   var newSpot=G.paletteSpotId!==spot.id;
   G.painting=true;
@@ -9082,7 +9041,7 @@ function mpSetPhase(phase,timeLeft){
   G.phase=phase;
   G.timeLeft=timeLeft; mp.timeLeft=timeLeft;
   if(phase==="seekPhase"){
-    if(G.painting) closeCamo();
+    if(G.mpRole==="hider") foldPalette();
     if(G.mpRole==="seeker"){
       setHUD("開始找人！5 分鐘內找出所有人","找人階段");
       showToast("時間到，開始找人！靠眼睛仔細找，道具可以拖開檢查，靠近按「愛的小手」揮打。",4200);
@@ -9421,7 +9380,7 @@ function updatePlayer(dt){
 function updateSeeker(dt){
   if(!seeker.group.visible) return;
   var moving=false;
-  if(seekerState && (seekerState.mode==="go"||seekerState.mode==="leave") && G.phase!=="breath" && (G.phase!=="end"||seekerState.mode==="leave")){
+  if(seekerState && (seekerState.mode==="go"||seekerState.mode==="leave") && (G.phase!=="end"||seekerState.mode==="leave")){
     var path=seekerState.path;
     if(path.length>0){
       var target=path[0];
@@ -9460,18 +9419,13 @@ function updateSeeker(dt){
   }
   /* 鬼巡查經過玩家躲的位置旁邊時也會注意到（保護色越好，要靠越近） */
   if(G.phase==="seekPhase" && G.hiddenSpot && seekerState && seekerState.mode==="go" &&
-     G.seekerEnterTimer<=0 && G.breathCooldown<=0){
-    var pd=Math.hypot(seeker.group.position.x-playerPos.x,seeker.group.position.z-playerPos.z);
-    if(pd<0.5+(1-G.camoMatch)*0.4){
+     G.seekerEnterTimer<=0){
+    if(seekerDistance()<detectionRadius()*.72){
       seekerArriveCheck(makePlayerSearchPoint());
     }
   }
   animateKid(seeker,moving,seekerWalkPhase,dt,seekerBend);
-  if(G.phase==="breath"){
-    seeker.head.rotation.z=Math.sin(performance.now()*0.004)*0.14;
-  }else{
-    seeker.head.rotation.z=0;
-  }
+  seeker.head.rotation.z=0;
 }
 
 function updateTimers(dt){
@@ -9489,7 +9443,7 @@ function updateTimers(dt){
   }else if(G.phase==="seekPhase"){
     G.timeLeft-=dt;
     if(G.seekerEnterTimer>0) G.seekerEnterTimer-=dt;
-    if(G.breathCooldown>0) G.breathCooldown-=dt;
+
     if(!G.hiddenSpot && G.grounded) hideHere();   /* 站著就自動躲好 */
     if(G.timeLeft<=0 && G.phase==="seekPhase"){
       G.timeLeft=0;
@@ -9497,19 +9451,8 @@ function updateTimers(dt){
       endGame(true,"你躲成功了！","鬼找滿 5 分鐘都找不到你，最後放棄離開。你一直小小的躲在"+spotName+"，保護色完成度 "+Math.round(G.camoMatch*100)+"%，太厲害了！");
       var leaveTo=doorEntry(); seekerState={ mode:"leave", path:findPath(seeker.group.position.x,seeker.group.position.z,leaveTo[0],leaveTo[1]), spot:null, wait:0 };
     }
-  }else if(G.phase==="breath"){
-    G.breathT+=dt;
-    G.breathLeft-=dt;
-    $("breathNeedle").style.left=(breathNeedlePos()*100)+"%";
-    heartTimer-=dt;
-    if(heartTimer<=0){ heartTimer=0.78; sfxHeart(); }
-    if(G.breathLeft<=0){
-      caughtBySeeker("你憋不住氣，喘了一大口");
-      return;
-    }
   }
-  /* 計時器顯示 */
-  var showT=(G.phase==="breath")?G.breathLeft:G.timeLeft;
+  var showT=G.timeLeft;
   $("timer").textContent=(G.phase==="menu"||G.phase==="end")?"--":fmtTime(showT);
   $("timer").classList.toggle("low",showT<=10 && G.phase!=="menu" && G.phase!=="end");
 }
@@ -9540,11 +9483,10 @@ function updatePrompt(){
   jump.classList.toggle("spent",!G.grounded&&!!G.airJump);
   playerHand.visible=(G.mode==="seek"&&G.phase!=="menu"&&G.phase!=="end");
   var text="";
-  /* 小調色盤自動跟著躲藏狀態出現/收起：站好就出現，
-     屏住呼吸、被找到時先收起，結束後自動回來 */
-  var wantPalette=G.mode==="hide" && !!G.hiddenSpot && !G.mpFound &&
-    (G.phase==="hidePhase"||G.phase==="seekPhase") &&
-    true;
+  var canPaint=G.mode==="hide" && !!G.hiddenSpot && !G.mpFound &&
+    (G.phase==="hidePhase"||G.phase==="seekPhase");
+  $("togglePalette").hidden=!(canPaint && G.paletteFolded);
+  var wantPalette=canPaint && !G.paletteFolded;
   if(wantPalette && (!G.painting || G.paletteSpotId!==G.hiddenSpot.id)) openCamo();
   else if(!wantPalette && G.painting) closeCamo();
 
@@ -9560,11 +9502,11 @@ function updatePrompt(){
       text="你被找到了，可以自由走動看其他人躲";
     }else if(G.phase==="hidePhase" && !G.hiddenSpot){
       btn.style.display="none";
-      text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，旁邊出現小調色盤";
+      text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點調色盤可以上色";
     }else if(G.hiddenSpot){
       btn.style.display="none";
       text=G.phase==="hidePhase"
-        ? "選顏色直接在身上塗；想換位置直接走，滑動旁邊看四周"
+        ? "點調色盤可以上色，滑動畫面看四周"
         : "找的人進來了，滑動畫面看外面，躲著不要出聲……";
     }else{
       btn.style.display="none";
@@ -9580,21 +9522,13 @@ function updatePrompt(){
     text="靠眼睛仔細找，長按道具再拖開檢查；靠近按「愛的小手」揮打";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && !G.hiddenSpot){
     btn.style.display="none";   /* 躲藏不用按按鈕，站好就好 */
-    text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，旁邊出現小調色盤";
+    text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點調色盤可以上色";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && G.hiddenSpot){
     btn.style.display="none";
-    text="選顏色直接在身上塗；想換位置直接走，滑動旁邊看四周";
-  }else if(G.phase==="breath"){
-    btn.style.display="";
-    btn.textContent="屏住呼吸";
-    btn.classList.remove("dim");
-  }else if(G.mode==="hide" && G.phase==="seekPhase"){
-    btn.style.display="";
-    {
-      btn.textContent="屏住呼吸";
-      btn.classList.add("dim");
-      text="滑動畫面看外面情況，躲著不要出聲……";
-    }
+    text="點調色盤可以上色，滑動畫面看四周";
+  }else if(G.mode==="hide"){
+    btn.style.display="none";
+    if(G.phase==="seekPhase")text="滑動畫面觀察鬼的位置，點調色盤可以補色";
   }
   showEdgePrompt(text);
 }
@@ -9620,7 +9554,7 @@ function setHunterOverlay(root){
   hunterOverlay={root:root,parts:parts};
 }
 function visibleHunter(){
-  if(G.mode!=="hide" || (G.phase!=="seekPhase" && G.phase!=="breath")) return null;
+  if(G.mode!=="hide" || (G.phase!=="seekPhase")) return null;
   if(!G.multi) return seeker.group.visible?seeker.group.position:null;
   var remote=mp.remotes[mp.seekerId];
   return remote && remote.hasState ? remote.kid.group.position : null;
