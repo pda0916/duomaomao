@@ -619,7 +619,7 @@ document.addEventListener("touchmove", function(e){
     <div class="homeGrid">
       <section id="mpSection" class="homePanel" aria-label="多人遊玩">
         <h2>👥 多人遊玩</h2>
-        <p class="mpHint"><b>我當鬼開房間</b>，把 4 個數字告訴朋友點按鈕進來躲：開房間的人就是鬼（恐怖小白人拿愛的小手找人），加入的人都是躲的人。<b>等 1 位朋友加入即可開始，沒人就跟電腦玩。</b>連線只同步遊戲狀態。</p>
+        <p class="mpHint"><b>我當鬼開房間</b>，房間會出現在下方列表，朋友直接點房間進來躲：開房間的人就是鬼（恐怖小白人拿愛的小手找人），加入的人都是躲的人。<b>等 1 位朋友加入即可開始，沒人就跟電腦玩。</b>連線只同步遊戲狀態。</p>
         <div class="mpRow">
           <input class="mpInput" id="mpName" type="text" maxlength="12" placeholder="你的暱稱" autocomplete="off">
           <button class="mpBtn" id="mpCreate" type="button">我當鬼・建立房間</button>
@@ -628,7 +628,11 @@ document.addEventListener("touchmove", function(e){
           <input class="mpInput code" id="mpCode" type="text" readonly maxlength="4" placeholder="點下面數字加入" autocomplete="off" aria-label="房間代碼">
           <button class="mpBtn alt" id="mpJoin" type="button">加入房間</button>
         </div>
-        <p class="mpHint" style="margin:8px 0 0">朋友建立房間後會出現 4 個數字，照著點下面數字按鈕，按滿 4 位就自動進入房間，不用打字。</p>
+        <div id="mpRoomListWrap">
+          <div class="mpLabel" style="font-weight:900;color:#8fd8c2;margin:10px 0 6px">🏠 目前可加入的房間（直接點房間加入）</div>
+          <div id="mpRoomList"><p class="mpHint" style="margin:0">正在尋找房間……朋友建立房間後會自動出現在這裡，點一下就加入。</p></div>
+        </div>
+        <p class="mpHint" style="margin:8px 0 0">也可以照房主給的 4 個數字點下面數字按鈕加入（備用）。</p>
         <div class="mpKeypad" id="mpKeypad" aria-label="數字按鈕加入房間">
           <button class="mpKey" type="button" data-key="1">1</button>
           <button class="mpKey" type="button" data-key="2">2</button>
@@ -661,7 +665,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-9（中繼連線・房間號碼隨機產生：房主建房後保持畫面開啟，朋友點數字按鈕或點連結加入；失敗請截圖回報）</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-10（中繼連線・房間號碼隨機產生：房主建房後保持畫面開啟，朋友點數字按鈕或點連結加入；失敗請截圖回報）</p>
       </section>
 
       <div>
@@ -9529,7 +9533,7 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="12159";
+var MP_VERSION="121510";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
@@ -9565,6 +9569,16 @@ function mpSyncMapInfo(){
     ? "你選的地圖："+mpCurrentMapName()+"（朋友加入後會用同一張地圖，可在下方換）"
     : "房主選的地圖："+(mp.mapName||"開始時由房主決定");
   el.classList.add("show");
+}
+/* 玩家名單去重：同 id 只留一人；同暱稱的舊連線（重複加入產生新 id）也只留最新一位 */
+function mpDedupePlayers(list){
+  var byId={}, out=[];
+  (list||[]).forEach(function(pl){
+    if(!pl||!pl.id) return;
+    if(byId[pl.id]){ var i=out.indexOf(byId[pl.id]); out[i]=pl; byId[pl.id]=pl; return; }
+    byId[pl.id]=pl; out.push(pl);
+  });
+  return out;
 }
 function mpLobbyMsg(){
   return { type:"lobby", players:mp.players, mapName:mpCurrentMapName() };
@@ -9868,8 +9882,75 @@ function mpDirect(id,msg){
   if(mp.transport==="relay"){ mpRelayPublish(mpTopic(mp.roomCode,"to/"+id),mpEnvelope(msg)); return; }
   if(mp.conns[id]){ try{ mp.conns[id].send(msg); }catch(e){} }
 }
+/* ===== 房間列表：房主定期廣播到 lobby，首頁訂閱顯示可點加入的房間 ===== */
+var mpRooms={}, mpDiscWs=null, mpDiscBroker=0;
+function mpLobbyTopic(){ return "duomaomao/pda0916/lobby"; }
+function mpPublishRoomListing(){
+  if(!mp.isHost||!mp.hostReady||mp.transport!=="relay") return;
+  mpRelayPublish(mpLobbyTopic(),{ code:mp.roomCode, hostId:mp.myId, hostName:mpName(),
+    mapName:mpCurrentMapName(), players:mpDedupePlayers(mp.players).length,
+    phase:mp.phase, ts:Date.now() });
+}
+function mpRenderRoomList(){
+  var box=$("mpRoomList"); if(!box) return;
+  var now=Date.now();
+  Object.keys(mpRooms).forEach(function(c){ if(now-mpRooms[c].ts>12000) delete mpRooms[c]; });
+  var codes=Object.keys(mpRooms).sort();
+  if(!codes.length){
+    box.innerHTML='<p class="mpHint" style="margin:0">目前沒有可加入的房間。朋友建立房間後會自動出現在這裡，點一下就加入；你也可以自己建立房間當鬼。</p>';
+    return;
+  }
+  box.innerHTML="";
+  codes.forEach(function(c){
+    var r=mpRooms[c], mine=(mp.isHost&&mp.roomCode===c);
+    var btn=document.createElement("button");
+    btn.type="button"; btn.className="mpBtn alt"; btn.style.cssText="display:block;width:100%;text-align:left;margin:0 0 8px;min-height:56px";
+    btn.disabled=mine;
+    btn.textContent=(mine?"🏠 你的房間 ":"🏠 房間 ")+c+"　・　"+(r.hostName||"房主")+" 當鬼　・　"+(r.mapName||"")+"　・　"+r.players+" 人　・　"+
+      (r.phase==="lobby"?"等待加入，點我加入":"遊戲進行中，點我加入躲藏");
+    btn.onclick=function(){ $("mpCode").value=c; mpJoinRoom(false); };
+    box.appendChild(btn);
+  });
+}
+function mpStartDiscovery(){
+  MP_BROKERS.forEach(function(url,idx){ mpDiscConnect(url,idx); });
+}
+function mpDiscConnect(url,idx){
+  var ws;
+  try{ ws=new WebSocket(url,"mqtt"); }catch(e){ setTimeout(function(){mpDiscConnect(url,idx);},5000); return; }
+  ws.binaryType="arraybuffer";
+  var buf=new Uint8Array(0);
+  ws.onopen=function(){
+    var body=mqttStr("MQTT").concat([4,2,0,30],mqttStr("duomaomao-disc-"+idx+"-"+Math.random().toString(36).slice(2,9)));
+    ws.send(mqttPacket(0x10,body));
+  };
+  ws.onmessage=function(ev){
+    var data=new Uint8Array(ev.data);
+    var nb=new Uint8Array(buf.length+data.length); nb.set(buf); nb.set(data,buf.length); buf=nb;
+    while(buf.length>=2){
+      var mul=1,len=0,pos=1,digit;
+      do{ if(pos>=buf.length) return; digit=buf[pos++]; len+=(digit&127)*mul; mul*=128; }while(digit&128);
+      if(buf.length<pos+len) return;
+      var type=buf[0]>>4, pkt=buf.slice(pos,pos+len); buf=buf.slice(pos+len);
+      if(type===2){
+        var sub=[0,1].concat(mqttStr(mpLobbyTopic()),[0]);
+        ws.send(mqttPacket(0x82,sub));
+        setInterval(function(){ try{ if(ws.readyState===1)ws.send(new Uint8Array([0xC0,0])); }catch(e){} },15000);
+      }else if(type===3){
+        var tlen=(pkt[0]<<8)|pkt[1], off=2+tlen;
+        var obj=null; try{ obj=JSON.parse(new TextDecoder().decode(pkt.slice(off))); }catch(e){}
+        if(obj&&/^\d{4}$/.test(obj.code||"")&&(!mpRooms[obj.code]||obj.ts>=mpRooms[obj.code].ts)){ mpRooms[obj.code]=obj; mpRenderRoomList(); }
+      }
+    }
+  };
+  ws.onerror=function(){};
+  ws.onclose=function(){ setTimeout(function(){mpDiscConnect(url,idx);},4000); };
+}
+setInterval(mpRenderRoomList,4000); /* 房間逾時自動消失 */
+setTimeout(mpStartDiscovery,600);
 function mpRelayHostPresence(){
   mpRelayPublish(mpTopic(mp.roomCode,"presence"),{ from:mp.myId, host:true, ts:Date.now() });
+  mpPublishRoomListing();
 }
 /* 房主（中繼）：先探測房號是否已被其他房主占用，再正式建房 */
 function mpRelayCreate(code){
@@ -9964,7 +10045,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間碼打錯。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再按一次「加入房間」。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-9）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-10）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -10077,6 +10158,9 @@ function mpJoinRoom(auto){
     mpAutoJoinFail("這個連結的房間碼不完整，請請朋友重新傳一次加入連結。");
     return;
   }
+  if(mp.roomCode===code&&mp.transport==="relay"&&!mp.isHost) return; /* 已在加入/已加入，不要重複加入變兩個人 */
+  var sess=mpLoadSession();
+  if(sess&&sess.code===code&&!sess.isHost) mp.resumeId=sess.myId; /* 同房間重加入沿用同一身分 */
   if(auto) mpAutoJoinShow("正在加入房間 "+code+"…","不用點任何按鈕，連上後會自動進入遊戲。");
   mpRelayJoin(code);
 }
@@ -10187,6 +10271,10 @@ function mpHostHello(fromId,rawName,resume){
         mpDirect(fromId,{ type:"reject", reason:"房間已滿（最多 8 人）" });
         return;
       }
+      /* 同一位朋友重複加入/舊連線殘留：移除同暱稱舊身分，名單只留一人 */
+      mp.players.filter(function(pl){ return pl.name===name&&pl.id!==fromId&&!pl.host; })
+        .forEach(function(pl){ delete mp.conns[pl.id]; delete mp.lastSeen[pl.id]; mpRemoveRemote(pl.id); });
+      mp.players=mp.players.filter(function(pl){ return !(pl.name===name&&pl.id!==fromId&&!pl.host); });
       mp.conns[fromId]={ peer:fromId, open:true,
         send:function(m){ mpDirect(fromId,m); }, close:function(){} };
       mp.players=mp.players.filter(function(pl){ return pl.id!==fromId; });
@@ -10285,6 +10373,7 @@ function mpSend(msg){
   }
 }
 function renderMpPlayers(){
+  mp.players=mpDedupePlayers(mp.players);
   var box=$("mpPlayers");
   box.innerHTML="";
   if(!mp.players.length) return;
@@ -10489,7 +10578,7 @@ function mpDispatch(msg,fromId){
     if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
     mpSetBusy(false);
     mp.welcomed=true;
-    mp.myId=msg.myId; mp.roomCode=msg.roomCode; mp.players=msg.players||[];
+    mp.myId=msg.myId; mp.roomCode=msg.roomCode; mp.players=mpDedupePlayers(msg.players);
     mp.mapName=msg.mapName||null; mpSaveSession();
     mpShowRoomBox();
     renderMpPlayers();
@@ -10503,14 +10592,14 @@ function mpDispatch(msg,fromId){
     mpCleanupPeer();
     mpAutoJoinFail("加入失敗："+(msg.reason||"房間無法加入")+"。請等房主開新房間再點連結。");
   }else if(msg.type==="joinedMid"){
-    if(msg.player && !mp.players.some(function(pl){ return pl.id===msg.player.id; })){
-      mp.players.push(msg.player);
+    if(msg.player && !mp.players.some(function(pl){ return pl.id===msg.player.id||pl.name===msg.player.name; })){
+      mp.players.push(msg.player); mp.players=mpDedupePlayers(mp.players);
       if(G.multi) mpEnsureRemote(msg.player);
       renderMpPlayers();
       showToast(msg.player.name+" 中途加入了！",2600);
     }
   }else if(msg.type==="lobby"){
-    mp.players=msg.players||[];
+    mp.players=mpDedupePlayers(msg.players);
     if(msg.mapName) mp.mapName=msg.mapName;
     mpSyncMapInfo();
     renderMpPlayers();
@@ -10583,7 +10672,7 @@ function mpHostStart(){
 function mpStartGame(msg){
   mpAutoJoinHide();
   mp.autoJoin=false;
-  mp.players=msg.players||mp.players;
+  mp.players=mpDedupePlayers(msg.players&&msg.players.length?msg.players:mp.players);
   mp.seekerId=msg.seekerId;
   mp.phase="hidePhase";
   mp.foundIds={};
