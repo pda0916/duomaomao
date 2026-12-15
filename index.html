@@ -538,10 +538,6 @@ document.addEventListener("touchmove", function(e){
   @media (prefers-reduced-motion: reduce){#rotateHint .rotatePhone{animation:none;transform:rotate(90deg)}}
   #rotateHint h2{margin:14px 0 6px;font-size:30px;font-weight:900;color:#ffd97a}
   #rotateHint p{margin:0 0 18px;font-size:15.5px;line-height:1.7;color:#f0e2c8}
-  #rotateBtn{border:none;cursor:pointer;font-family:inherit;font-weight:900;font-size:17px;border-radius:999px;
-    padding:14px 28px;min-height:52px;color:#2c1c05;background:linear-gradient(145deg,#ffc96b,#f08c1e);
-    box-shadow:0 10px 26px rgba(0,0,0,.45);touch-action:manipulation}
-  #rotateBtn:active{transform:scale(.96)}
   /* 改回直式：不再顯示轉橫向提示（元素保留 id 但永遠隱藏） */
   #rotateHint{display:none!important}
   /* 直式手機：首頁單欄、HUD 左右分工不擋中央，文字不溢出 */
@@ -559,7 +555,6 @@ document.addEventListener("touchmove", function(e){
     #hud #prompt{bottom:calc(170px + env(safe-area-inset-bottom,0px));max-width:80vw}
     #palette{left:calc(6px + env(safe-area-inset-left,0px));right:calc(6px + env(safe-area-inset-right,0px));top:calc(50px + env(safe-area-inset-top,0px));width:auto;max-height:none}
     #togglePalette{left:calc(8px + env(safe-area-inset-left,0px));top:calc(52px + env(safe-area-inset-top,0px))}
-    #lineHint{width:calc(100dvw - 16px)}
   }
 
   /* 若使用者自行轉橫向（矮螢幕）：仍保留緊湊版面，不強制、不擋 */
@@ -605,61 +600,27 @@ document.addEventListener("touchmove", function(e){
   }
 </style>
 <style id="fullscreenMode">
-  /* ===== 全畫面滿版：移除上下白色邊條 ===== */
+  /* ===== 滿版版面 ===== */
   html,body{margin:0!important;padding:0!important;width:100%;height:100%;width:100dvw;height:100dvh;background:#17130f!important;overflow:hidden}
   body{position:fixed;inset:0}
   #game,#hud,.cardWrap,#rotateHint,#options{position:fixed;inset:0;width:100dvw;height:100dvh}
   #game canvas{width:100%!important;height:100%!important;display:block}
-  /* 首頁卡片滿版貼齊四邊，不留白邊；內容仍可捲動 */
+  /* 首頁卡片滿版貼齊四邊；內容仍可捲動 */
   #menuWrap{padding:0!important;align-items:stretch;justify-content:stretch;background:#17130f}
   #menuWrap .card{width:100%!important;max-width:none!important;height:100dvh;max-height:100dvh!important;margin:0!important;border:none!important;border-radius:0!important;
     padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
     padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
   .cardWrap:not(#menuWrap){background:rgba(10,7,4,.45)}
-  #homeFullBtn{display:inline-flex;align-items:center;gap:6px;margin:10px auto 0;border:none;cursor:pointer;font-family:inherit;
-    font-weight:900;font-size:15px;border-radius:999px;padding:11px 22px;min-height:46px;color:#2c1c05;
-    background:linear-gradient(145deg,#ffc96b,#f08c1e);box-shadow:0 8px 20px rgba(0,0,0,.4);touch-action:manipulation}
-  #homeFullBtn:active{transform:scale(.96)}
-  body.is-fullscreen #homeFullBtn{display:none}
-  .homeFullNote{font-size:11.5px;color:#a9d8c6;margin:6px 0 0;line-height:1.5}
-  body.is-fullscreen .homeFullNote{display:none}
   @media (orientation:landscape) and (max-height:540px){
     #menuWrap{padding:0!important}
     #menuWrap .card{max-height:100dvh;border-radius:0}
-    #homeFullBtn{margin-top:6px;padding:8px 18px;min-height:40px;font-size:13.5px}
-    .homeFullNote{display:none}
   }
 </style>
-<style id="lineInAppStyle">
-  /* ===== LINE 內建瀏覽器提示：工具列無法移除，引導用外部瀏覽器全畫面直式 ===== */
-  #lineHint{position:fixed;z-index:150;top:calc(6px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
-    width:min(700px,calc(100dvw - 16px));box-sizing:border-box;display:flex;align-items:center;gap:8px;
-    background:rgba(16,40,28,.95);color:#eafff2;border:1px solid rgba(96,220,150,.55);border-radius:14px;
-    padding:8px 10px;font-size:13px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.45)}
-  #lineHint[hidden]{display:none!important}
-  #lineHint .lineHintText{flex:1 1 auto;min-width:0}
-  #lineCopyBtn{flex:0 0 auto;border:none;cursor:pointer;font-family:inherit;font-weight:900;font-size:13px;
-    border-radius:999px;padding:8px 14px;min-height:38px;color:#06351c;background:linear-gradient(145deg,#7be8a8,#2fbf71);
-    touch-action:manipulation}
-  #lineCopyBtn:active{transform:scale(.96)}
-  #lineHintClose{flex:0 0 auto;border:none;cursor:pointer;font-family:inherit;font-weight:900;font-size:15px;
-    width:34px;height:34px;border-radius:50%;color:#c9f5da;background:rgba(255,255,255,.12);touch-action:manipulation}
-  @media (orientation:landscape) and (max-height:540px){
-    #lineHint{font-size:12px;padding:6px 8px}
-    #lineCopyBtn{min-height:34px;padding:6px 12px;font-size:12px}
-  }
-</style>
-<div id="lineHint" role="note" aria-label="LINE 內開提示" hidden>
-  <span class="lineHintText">你正在 LINE 裡面開遊戲：上下工具列是 LINE 的，遊戲沒辦法移除。想全畫面直式玩，請點右下角選單選「以瀏覽器開啟」，或複製連結貼到 Safari／Chrome 開啟。</span>
-  <button id="lineCopyBtn" type="button">複製遊戲連結</button>
-  <button id="lineHintClose" type="button" aria-label="關閉提示">✕</button>
-</div>
 <div id="rotateHint" role="dialog" aria-label="直式模式">
   <div class="rotateCard">
     <span class="rotatePhone" aria-hidden="true">📱</span>
     <h2>直式模式</h2>
     <p>這個遊戲用直式玩就好。</p>
-    <button id="rotateBtn" type="button">點我全螢幕直式</button>
   </div>
 </div>
 <div class="cardWrap" id="menuWrap">
@@ -673,8 +634,6 @@ document.addEventListener("touchmove", function(e){
         <span><b>2 · 邀朋友</b>建立房間，用 LINE 傳房間碼</span>
         <span><b>3 · 開始躲</b>躲 1 分鐘，找 5 分鐘</span>
       </div>
-      <button id="homeFullBtn" type="button">⛶ 全螢幕直式玩（移除上下白邊）</button>
-      <p class="homeFullNote">上下白色是瀏覽器工具列，點全螢幕就會消失；iPhone 若沒反應，請用 Safari 分享 → 加入主畫面，再從主畫面開啟。</p>
     </header>
 
     <div class="homeGrid">
@@ -10430,7 +10389,7 @@ function followView(dt){
 
 /* ===== 直式模式：不強制橫向；全螢幕時嘗試鎖定 portrait（不支援不卡死，電腦正常） ===== */
 (function(){
-  var hint=$("rotateHint"),btn=$("rotateBtn"),homeBtn=$("homeFullBtn");
+  var hint=$("rotateHint");
   function isTouch(){return window.matchMedia&&matchMedia("(pointer:coarse)").matches;}
   function updateRotate(){
     document.body.classList.remove("portrait-touch");
@@ -10456,9 +10415,7 @@ function followView(dt){
     lockPortrait();updateRotate();
     setTimeout(function(){updateRotate();if(typeof saveControls==="function")saveControls();if(typeof fitCamera==="function")fitCamera();},120);
   }
-  if(btn)btn.addEventListener("click",goPortrait);
-  if(homeBtn)homeBtn.addEventListener("click",goPortrait);
-  /* 開始遊戲時（觸控裝置）自動進全螢幕直式，移除瀏覽器上下白邊 */
+  /* 開始遊戲時（觸控裝置）自動進全螢幕直式 */
   ["btnSeekMode","btnHideMode","mpStart","btnAgain"].forEach(function(id){
     var el=$(id);if(el)el.addEventListener("click",function(){if(isTouch())goPortrait();});
   });
@@ -10481,44 +10438,6 @@ function followView(dt){
   updateRotate();
 })();
 
-/* ===== LINE 內建瀏覽器偵測：上下工具列是 LINE 的、遊戲無法移除，
-   顯示可關閉小提示，引導用外部瀏覽器全畫面直式玩，不擋遊戲操作 ===== */
-(function(){
-  if(!/Line\//i.test(navigator.userAgent||"")) return;
-  document.body.classList.add("line-inapp");
-  var hint=$("lineHint"),copyBtn=$("lineCopyBtn"),closeBtn=$("lineHintClose");
-  if(!hint) return;
-  var dismissed=false;
-  try{ dismissed=sessionStorage.getItem("duomaomao-line-hint-dismissed")==="1"; }catch(e){}
-  if(!dismissed) hint.hidden=false;
-  if(closeBtn) closeBtn.addEventListener("click",function(){
-    hint.hidden=true;
-    try{ sessionStorage.setItem("duomaomao-line-hint-dismissed","1"); }catch(e){}
-  });
-  if(copyBtn) copyBtn.addEventListener("click",function(){
-    var code=(typeof mp!=="undefined"&&mp&&mp.roomCode)?mp.roomCode:"";
-    var link=gameShareUrl(code);
-    var done=function(){
-      copyBtn.textContent="複製好了！貼到 Safari 開啟";
-      setTimeout(function(){ copyBtn.textContent="複製遊戲連結"; },2600);
-    };
-    var fail=function(){
-      try{
-        var ta=document.createElement("textarea");
-        ta.value=link;ta.style.position="fixed";ta.style.opacity="0";
-        document.body.appendChild(ta);ta.focus();ta.select();
-        var ok=document.execCommand("copy");
-        document.body.removeChild(ta);
-        if(ok){ done(); return; }
-      }catch(e){}
-      copyBtn.textContent="複製失敗，請用選單以瀏覽器開啟";
-      setTimeout(function(){ copyBtn.textContent="複製遊戲連結"; },2600);
-    };
-    if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(link).then(done,fail);
-    }else fail();
-  });
-})();
 
 initMaps();
 goMenu();
