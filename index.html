@@ -619,14 +619,14 @@ document.addEventListener("touchmove", function(e){
           <button class="mpBtn" id="mpCreate" type="button">我當鬼・建立房間</button>
         </div>
         <div class="mpRow">
-          <input class="mpInput code" id="mpCode" type="text" maxlength="8" placeholder="房間碼" autocomplete="off">
+          <input class="mpInput code" id="mpCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4 位數字代碼" autocomplete="off">
           <button class="mpBtn alt" id="mpJoin" type="button">加入房間</button>
         </div>
         <div id="mpRoomBox">
-          <div class="mpRoomLabel">房間碼（把這個傳給朋友）</div>
-          <div id="mpRoomCode">------</div>
+          <div class="mpRoomLabel">房間代碼（4 位數字，把這個傳給朋友）</div>
+          <div id="mpRoomCode">----</div>
           <p class="mpHint" style="margin:6px 0 0">按「用 LINE 傳送」選好友就能把房間碼傳過去；朋友點連結就會自動加入房間當躲的人、直接進入遊戲，不用再點任何畫面；你就是鬼，先等他們躲好上色，時間到再去找。</p>
-          <input id="mpLink" type="text" readonly aria-label="邀請連結" value="https://pda0916.github.io/duomaomao/?openExternalBrowser=1&amp;room=------">
+          <input id="mpLink" type="text" readonly aria-label="邀請連結" value="https://pda0916.github.io/duomaomao/?openExternalBrowser=1&amp;room=----">
           <div class="mpRow" style="margin-top:8px">
             <a class="mpBtn line" id="mpLineShare" href="#" target="_blank" rel="noopener">用 LINE 傳送房間碼</a>
             <button class="mpBtn" id="mpCopySuffix" type="button">一鍵複製加入連結</button>
@@ -656,8 +656,8 @@ document.addEventListener("touchmove", function(e){
           <h2>🎮 單人模式</h2>
           <p class="panelSub">沒朋友在線時，先跟電腦玩一局。</p>
           <div class="modeRow solo">
-            <button class="modeBtn" id="btnSeekMode" type="button"><b>我來找</b><span>拿愛的小手找 3 個躲起來的小小人物，靠近揮打、打到屁股就找到，1 分鐘內全部打中。</span></button>
-            <button class="modeBtn alt" id="btnHideMode" type="button"><b>我來躲</b><span>走到任何位置站好就躲好了，選顏色直接在小人身上塗。躲 30 秒、鬼找 1 分鐘。</span></button>
+            <button class="modeBtn" id="btnSeekMode" type="button"><b>我來找</b><span>拿愛的小手找 3 個躲起來的小小人物，靠近揮打、打到屁股就找到，180 秒內全部打中。</span></button>
+            <button class="modeBtn alt" id="btnHideMode" type="button"><b>我來躲</b><span>走到任何位置站好就躲好了，選顏色直接在小人身上塗。躲 30 秒、鬼找 180 秒。</span></button>
           </div>
         </section>
       </div>
@@ -5527,7 +5527,7 @@ var ROOM = { x:4, z:3, h:3 };
 /* 大型多房間地圖的邊界比單一房間大很多，套用地圖時依地圖調整 */
 var MAP_BOUNDS={ mansion:[11,8], home:[11,7.5] };
 function hideSecs(){ return 30; }    /* 躲藏 30 秒（所有地圖） */
-function seekSecs(){ return 60; }  /* 找人 1 分鐘（所有地圖） */
+function seekSecs(){ return 180; }  /* 鬼找人 180 秒（所有地圖） */
 function mapSpeedMul(){ return (currentBase==="mansion"||currentBase==="home")?1.3:1; } /* 大地圖走快一點 */
 
 /* ================= 辦公室地圖（照使用者辦公室照片重建） =================
@@ -7626,10 +7626,10 @@ function applyMap(base, state){
   menuMini.group.position.set(MAP_MINI[base][0],0,MAP_MINI[base][1]);
   var desc=$("menuDesc"), note=$("menuNote");
   if(desc&&note&&base==="home"){
-    desc.textContent="我家：開放式長型格局，客廳在遠端（金窗簾、灰沙發、跳床、神明桌角落）、餐廳在中間（餐桌黑椅、樓梯在旁邊）、廚房在另一端（中島、木紋櫃、白冰箱）。躲的人有 30 秒找地方躲，鬼有 1 分鐘一區一區找！";
+    desc.textContent="我家：開放式長型格局，客廳在遠端（金窗簾、灰沙發、跳床、神明桌角落）、餐廳在中間（餐桌黑椅、樓梯在旁邊）、廚房在另一端（中島、木紋櫃、白冰箱）。躲的人有 30 秒找地方躲，鬼有 180 秒一區一區找！";
     note.textContent="長按拖開紙箱，也能跳上沙發、茶几、餐桌和樓梯躲。";
   }else if(desc&&note&&base==="mansion"){
-    desc.textContent="一整層樓的大房子：中央走廊連著客廳、臥室、廚房、書房、遊戲房、浴室、辦公室、儲藏室共 8 間房。躲的人有 30 秒找地方躲，鬼有 1 分鐘一間一間找！";
+    desc.textContent="一整層樓的大房子：中央走廊連著客廳、臥室、廚房、書房、遊戲房、浴室、辦公室、儲藏室共 8 間房。躲的人有 30 秒找地方躲，鬼有 180 秒一間一間找！";
     note.textContent="長按拖開走廊和房間裡的紙箱，也能跳上沙發、床和桌子躲。";
   }else if(desc&&note&&activeStation){
     desc.textContent=currentBase==="toys"?"穿過積木城堡，跳上大鼓，繞到小熊和玩具火車背後找找看！":activeStation.id==="reef"?"穿過海蝕拱門，在沉船與巨大珍珠貝之間搜尋。別漏掉珊瑚叢旁的小身影！":"登上發射平台，繞過曙光號火箭。看看月球車後方、旋轉星核下方和深空天線旁邊。";
@@ -8422,7 +8422,7 @@ function startSeek(){
   ensureAudio();
   if(typeof mp!=="undefined"&&mp.peer) mpLeaveRoom("已離開多人房間，開始跟電腦玩。");
   resetCommon();
-  G.mode="seek"; G.phase="play"; player.group.scale.setScalar(PLAYER_SCALE); G.timeLeft=seekSecs();   /* 找人 1 分鐘 */ G.startTime=performance.now();
+  G.mode="seek"; G.phase="play"; player.group.scale.setScalar(PLAYER_SCALE); G.timeLeft=seekSecs();   /* 找人 180 秒 */ G.startTime=performance.now();
   menuMini.group.visible=false;
   /* 小小人物可以躲在房間任何位置：至少兩個是隨機的自由位置
      （地墊上、牆邊、家具旁邊、空地板…），另一個可能躲進家具裡 */
@@ -8702,7 +8702,7 @@ function makeSearchQueue(){
 function startSeekerPhase(){
   
   G.phase="seekPhase";
-  G.timeLeft=seekSecs();   /* 鬼找人 1 分鐘 */
+  G.timeLeft=seekSecs();   /* 鬼找人 180 秒 */
   G.seekerChecks=0;
   G.seekerEnterTimer=2.5;   /* 鬼剛進門的緩衝，貼著門躲不會一開門就被抓 */
 
@@ -9363,9 +9363,8 @@ function mpAutoJoinFail(text){
   mpAutoJoinShow("加入失敗",text,true);
 }
 function mpGenCode(){
-  var chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789", code="";
-  for(var i=0;i<6;i++) code+=chars[Math.floor(Math.random()*chars.length)];
-  return code;
+  /* 4 位數字代碼（0000-9999，保留開頭的 0） */
+  return String(Math.floor(Math.random()*10000)).padStart(4,"0");
 }
 /* 連線元件（PeerJS）先用 unpkg，載不到就自動換 jsdelivr 再試一次，
    兩邊都失敗才明說錯誤，不假裝已連線 */
@@ -9450,7 +9449,7 @@ function mpTryCreate(){
   });
   peer.on("connection",function(conn){ mpHostAccept(conn); });
   peer.on("error",function(err){
-    if(err && err.type==="unavailable-id" && mp.createTries<5){
+    if(err && err.type==="unavailable-id" && mp.createTries<20){
       mp.createTries++;
       try{ peer.destroy(); }catch(e){}
       mpTryCreate();
@@ -9477,9 +9476,9 @@ function mpJoinRoom(auto){
   ensureAudio();
   mpEnsureName();
   mp.autoJoin=!!auto;
-  var code=($("mpCode").value||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
-  if(code.length<4){
-    mpStatus("請先輸入房主給你的房間碼（6 個字），再按「加入房間」。",true);
+  var code=($("mpCode").value||"").trim().replace(/\D/g,"").slice(0,4);
+  if(code.length!==4){
+    mpStatus("請先輸入房主給你的 4 位數字代碼，再按「加入房間」。",true);
     mpAutoJoinFail("這個連結的房間碼不完整，請請朋友重新傳一次加入連結。");
     return;
   }
@@ -10218,9 +10217,9 @@ $("mpCopyLink").addEventListener("click",function(){
     "複製失敗，請把房間碼 "+code+" 直接告訴朋友。");
 });
 $("mpLink").addEventListener("click",function(){ this.select(); });
-/* 輸入房間碼自動轉大寫、只留英數字；按 Enter 直接加入／建立 */
+/* 輸入房間代碼只留數字、最多 4 位；按 Enter 直接加入／建立 */
 $("mpCode").addEventListener("input",function(){
-  this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);
+  this.value=this.value.replace(/\D/g,"").slice(0,4);
 });
 $("mpCode").addEventListener("keydown",function(e){
   if(e.key==="Enter"){ e.preventDefault(); mpJoinRoom(); }
@@ -10228,7 +10227,7 @@ $("mpCode").addEventListener("keydown",function(e){
 $("mpName").addEventListener("keydown",function(e){
   if(e.key!=="Enter") return;
   e.preventDefault();
-  if(($("mpCode").value||"").trim().length>=4) mpJoinRoom();
+  if(($("mpCode").value||"").trim().length===4) mpJoinRoom();
   else mpCreateRoom();
 });
 $("autoJoinHome").addEventListener("click",function(){
@@ -10248,8 +10247,8 @@ $("autoJoinHome").addEventListener("click",function(){
     if(!room&&window.location.hash){
       room=new URLSearchParams(window.location.hash.replace(/^#/,"")).get("room");
     }
-    room=(room||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);
-    if(room.length>=4){
+    room=(room||"").replace(/\D/g,"").slice(0,4);
+    if(room.length===4){
       $("mpCode").value=room;
       mpJoinRoom(true);
     }
