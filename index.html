@@ -7214,6 +7214,8 @@ var camYawSm=0, camPitchSm=0.38, camDistSm=2.35, camTargetY=null;
 /* 往前看跟移動：移動方向鎖定在世界座標，鏡頭平滑轉到小人後方朝前方看，
    不會側著走、也不會因鏡頭轉動讓移動方向跟著打轉 */
 var moveLockHeading=null, moveLockInputAngle=null;
+/* 控制穩定化：實際速度平滑追上目標速度，起步/停步不瞬間暴衝 */
+var moveVel={x:0,z:0};
 var walkPhase=0, seekerWalkPhase=0, stepTimer=0;
 var menuTime=0;
 
@@ -7506,7 +7508,13 @@ function joyMove(e){
   if(d>max){ dx*=max/d; dy*=max/d; }
   var scale=r.width/joyEl.offsetWidth;joyKnob.style.transform="translate(calc(-50% + "+dx/scale+"px), calc(-50% + "+dy/scale+"px))";
   joyVec.x=dx/max; joyVec.y=-dy/max;
-  if(Math.hypot(joyVec.x,joyVec.y)<0.14){ joyVec.x=0; joyVec.y=0; }
+  /* 死區加大到 0.22，超過死區後用曲線換算：小幅推動慢速、推到底才全速 */
+  var jm=Math.hypot(joyVec.x,joyVec.y);
+  if(jm<0.22){ joyVec.x=0; joyVec.y=0; }
+  else{
+    var scaled=Math.pow((jm-0.22)/0.78,1.5)/jm;
+    joyVec.x*=scaled; joyVec.y*=scaled;
+  }
 }
 joyEl.addEventListener("pointerdown",function(e){ joyId=e.pointerId; try{joyEl.setPointerCapture(e.pointerId);}catch(err){console.warn(err);} joyMove(e); e.preventDefault(); });
 joyEl.addEventListener("pointermove",function(e){ if(e.pointerId===joyId) joyMove(e); });
@@ -7575,10 +7583,10 @@ renderer.domElement.addEventListener("pointermove",function(e){
   lookLast={x:e.clientX,y:e.clientY};
   /* 躲起來之後一樣能自由滑動畫面看外面：左右轉一整圈、上下看，
      不會被鎖住，也不會因為調色盤開著就滑不動 */
-  if(firstPerson){camYaw-=dx*.006;eyeTilt=clamp(eyeTilt-dy*.005,-1.3,1.32);return;}
-  if(G.mode==="seek" && (e.buttons&2)){zoomBy(Math.exp(dy*0.009));return;}
-  camYaw-=dx*0.0055;
-  camPitch=clamp(camPitch+dy*0.0045,-0.10,1.20);
+  if(firstPerson){camYaw-=dx*.0038;eyeTilt=clamp(eyeTilt-dy*.0035,-1.3,1.32);return;}
+  if(G.mode==="seek" && (e.buttons&2)){zoomBy(Math.exp(dy*0.006));return;}
+  camYaw-=dx*0.0036;
+  camPitch=clamp(camPitch+dy*0.0032,-0.10,1.20);
 });
 function lookEnd(e){
   bodyPaintEnd(e);
@@ -7598,7 +7606,7 @@ renderer.domElement.addEventListener("pointerup",lookEnd);
 renderer.domElement.addEventListener("pointercancel",lookEnd);
 renderer.domElement.addEventListener("lostpointercapture",lookEnd);
 renderer.domElement.addEventListener("wheel",function(e){
-  zoomBy(1+e.deltaY*0.0012);
+  zoomBy(1+e.deltaY*0.0009);
 },{passive:true});
 
 function inputVector(){
@@ -9487,8 +9495,8 @@ function updatePlayer(dt){
   if(isHider && (G.phase==="hidePhase"||G.phase==="seekPhase")){
     var inp0=inputVector();
     if(G.hiddenSpot){
-      if(inp0.mag>0.14) unhide();   /* 輕推搖桿就站起來換位置，不要卡在原地 */
-    }else if(inp0.mag>0.08 || !G.grounded){
+      if(inp0.mag>0.04) unhide();   /* 輕推搖桿就站起來換位置，不要卡在原地 */
+    }else if(inp0.mag>0.04 || !G.grounded){
       G.standTimer=0;
     }else{
       G.standTimer+=dt;
@@ -9505,9 +9513,10 @@ function updatePlayer(dt){
       (G.mpRole==="seeker" && G.phase==="seekPhase");
   }
   var moving=false;
+  var wantVelX=0, wantVelZ=0, wantSpeed=0;
   if(canMove && !G.checking){
     var inp=inputVector();
-    if(inp.mag>0.05){
+    if(inp.mag>0.03){
       var fx=-Math.sin(camYaw), fz=-Math.cos(camYaw);
       var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);
       var dx=fx*inp.y+rx*inp.x, dz=fz*inp.y+rz*inp.x;
@@ -9531,31 +9540,42 @@ function updatePlayer(dt){
             else{ moveLockHeading=candidate; moveLockInputAngle=inpAngle; }
           }else{
             /* 小幅微調推動方向，移動方向跟著偏，方便繞家具 */
-            moveLockHeading+=delta*Math.min(1,dt*3);
-            moveLockInputAngle+=delta*Math.min(1,dt*3);
+            moveLockHeading+=delta*Math.min(1,dt*1.6);
+            moveLockInputAngle+=delta*Math.min(1,dt*1.6);
           }
           dx=Math.sin(moveLockHeading); dz=Math.cos(moveLockHeading);
         }
         if(lookId===null){
           var wantYaw=Math.atan2(-dx,-dz);   /* 鏡頭在小人後方、朝移動方向前方看 */
           var yawTurn=Math.atan2(Math.sin(wantYaw-camYaw),Math.cos(wantYaw-camYaw));
-          camYaw+=yawTurn*(1-Math.exp(-dt*4.2));
+          camYaw+=yawTurn*(1-Math.exp(-dt*2.4));
         }
       }
       var speed=(G.pose===6?.76:G.pose===1?1.38:sprint?3.95:2.45)*inp.mag;
-      playerPos.x+=dx*speed*dt;
-      playerPos.z+=dz*speed*dt;
-      collide(playerPos,0.2,playerPos.y);
+      wantVelX=dx*speed; wantVelZ=dz*speed; wantSpeed=speed;
       playerFace=Math.atan2(dx,dz);
-      walkPhase+=dt*(sprint?16:11)*inp.mag;
-      moving=true;
-      stepTimer-=dt;
-      if(stepTimer<=0){ stepTimer=0.34; sfxStep(); }
     }else{
       moveLockHeading=null; moveLockInputAngle=null;   /* 放開搖桿，下次移動重新以鏡頭前方為準 */
     }
   }else{
     moveLockHeading=null; moveLockInputAngle=null;
+    moveVel.x=0; moveVel.z=0;   /* 不能移動時不滑行（躲好/檢查中） */
+  }
+  if(canMove && !G.checking){
+    /* 加速/減速平滑：實際速度用指數追趕目標速度，WASD 與搖桿同樣穩定 */
+    var vk=1-Math.exp(-dt*(wantSpeed>0?5:7));
+    moveVel.x+=(wantVelX-moveVel.x)*vk;
+    moveVel.z+=(wantVelZ-moveVel.z)*vk;
+    var actualSpeed=Math.hypot(moveVel.x,moveVel.z);
+    if(actualSpeed>0.02){
+      playerPos.x+=moveVel.x*dt;
+      playerPos.z+=moveVel.z*dt;
+      collide(playerPos,0.2,playerPos.y);
+      moving=actualSpeed>0.12;
+      walkPhase+=dt*(sprint?16:11)*Math.min(1,actualSpeed/2.45);
+      stepTimer-=dt;
+      if(moving && stepTimer<=0){ stepTimer=0.34; sfxStep(); }
+    }
   }
   /* 跳躍/攀爬物理：站在家具頂面、走出邊緣會掉下來、跳向家具會爬上去 */
   if(G.phase!=="menu"){
@@ -9579,7 +9599,7 @@ function updatePlayer(dt){
     }
   }
   player.group.position.copy(playerPos);
-  faceTowards(player.group,playerFace,dt,12);
+  faceTowards(player.group,playerFace,dt,7);
   animateKid(player,moving,walkPhase,dt,playerBend,
     (G.grounded&&activePlay()&&(G.pose===1||G.pose===6||G.hiddenSpot))?G.pose:null);
   if(moving&&G.grounded&&(G.pose===1||G.pose===6)){
@@ -9857,14 +9877,14 @@ function updateCamera(dt){
   var smallFigure=(G.mode==="hide"||G.mode==="seek");
   var wantDist=smallFigure?G.hideDistTarget:camDist;
   G.hideDist=wantDist;
-  var kAng=1-Math.exp(-dt*16);
+  var kAng=1-Math.exp(-dt*9);
   var yawDiff=Math.atan2(Math.sin(camYaw-camYawSm),Math.cos(camYaw-camYawSm));
   camYawSm+=yawDiff*kAng;
   camPitchSm+=(camPitch-camPitchSm)*kAng;
   var headH=G.pose===6?0.10:(G.pose===1?0.20:0.30);
   var ty=playerPos.y+(smallFigure?headH:0.72);
   if(camTargetY===null||Math.abs(ty-camTargetY)>1.2) camTargetY=ty;
-  else camTargetY+=(ty-camTargetY)*(1-Math.exp(-dt*11));   /* 跳躍/落地時高度柔和跟隨 */
+  else camTargetY+=(ty-camTargetY)*(1-Math.exp(-dt*8));   /* 跳躍/落地時高度柔和跟隨 */
   var target=new THREE.Vector3(playerPos.x,camTargetY,playerPos.z);
   var cp=Math.cos(camPitchSm), sp=Math.sin(camPitchSm);
   var dirv=new THREE.Vector3(Math.sin(camYawSm)*cp,sp,Math.cos(camYawSm)*cp);
@@ -9898,7 +9918,7 @@ function updateCamera(dt){
   })();
   var allowed=Math.max(0.38,clear-0.06);
   if(allowed<camDistSm) camDistSm=allowed;                 /* 被擋：立刻拉近 */
-  else camDistSm+=(Math.min(wantDist,allowed)-camDistSm)*(1-Math.exp(-dt*5)); /* 沒擋：慢慢拉回 */
+  else camDistSm+=(Math.min(wantDist,allowed)-camDistSm)*(1-Math.exp(-dt*4)); /* 沒擋：慢慢拉回 */
   camera.position.copy(target).addScaledVector(dirv,camDistSm);
   /* 鏡頭落點若在家具裡面，抬到家具上方看小人，不要鑽進家具 */
   for(var ci=0;ci<colliders.length;ci++){
@@ -10027,6 +10047,7 @@ function tickTasks(dt){
   }
 }
 function stopInput(){
+  moveVel.x=0;moveVel.z=0;
   keys={};joyEnd({pointerId:joyId});lookPointers={};lookId=null;cancelPropHold();
   if(dragProp)propDragEnd({pointerId:dragPointerId});
   if(bodyPaintId!==null)bodyPaintEnd({pointerId:bodyPaintId});
