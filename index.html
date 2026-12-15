@@ -352,6 +352,13 @@
     .card{ margin-bottom:0; }
     #joy{ width:110px; height:110px; }
   }
+  #ghostRadar,#ghostMark {position:fixed;z-index:14;color:white;background:#481932ed;border:2px solid #ffa4a7;font:800 13px system-ui;box-shadow:0 3px 12px #17051a55;}
+  #ghostRadar {right:12px;top:46%;transform:translateY(-50%);width:76px;border-radius:20px;padding:7px 0;touch-action:none;cursor:pointer;}
+  #ghostRadar b {display:block;font-size:27px;line-height:32px;color:#ffd69c}
+  #ghostRadar small {display:block;color:#ffe7db;font-size:11px;margin-top:2px}
+  #ghostRadar.near {background:#a91e2b;border-color:#ffeab3}
+  #ghostMark {pointer-events:none;transform:translate(-50%,-100%);padding:2px 9px;border-radius:20px;background:#b32344;}
+  #ghostMark:after {content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:#ffa4a7}
 </style>
 </head>
 <body>
@@ -366,6 +373,8 @@ document.addEventListener("touchmove", function(e){
 }, {passive:false});
 </script>
 <div id="game"></div>
+<button id="ghostRadar" hidden type="button" aria-label="轉向鬼的位置"><b id="ghostArrow">↑</b><span id="ghostRange"></span><small>點我看鬼</small></button>
+<div id="ghostMark" hidden>鬼</div>
 
 <div id="hud" class="hidden">
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
@@ -7418,8 +7427,8 @@ function startSeekerPhase(){
   setHUD("鬼進來了，不要出聲……","已檢查 0 / "+G.seekerTotal);
   updateCamoMatch();
   showToast(G.camoMatch>=0.65
-    ? "門開了……鬼進來了。保護色跟周圍很像，滑動畫面看他走到哪了！"
-    : "門開了……鬼進來了。顏色跟周圍不太像，快選顏色直接在身上補一補，滑動旁邊看外面！",3400);
+    ? "鬼進來了！保護色很像，點右側箭頭看鬼的位置。"
+    : "鬼進來了！點右側箭頭看鬼的位置，記得補上保護色。",3400);
   $("btnAction").textContent="屏住呼吸";
   /* 鬼登場：從目前地圖的門進來（房間是房門、辦公室是玻璃滑門） */
   var entry=doorEntry();
@@ -9259,6 +9268,38 @@ function updatePrompt(){
   showEdgePrompt(text);
 }
 
+function visibleHunter(){
+  if(G.mode!=="hide" || (G.phase!=="seekPhase" && G.phase!=="breath")) return null;
+  if(!G.multi) return seeker.group.visible?seeker.group.position:null;
+  var remote=mp.remotes[mp.seekerId];
+  return remote && remote.hasState ? remote.kid.group.position : null;
+}
+$("ghostRadar").addEventListener("click",function(){
+  var p=visibleHunter();
+  if(!p) return;
+  camYaw=Math.atan2(playerPos.x-p.x,playerPos.z-p.z);
+  camPitch=0.48;
+  G.hideDistTarget=Math.max(2.7,G.hideDistTarget);
+});
+var hunterPoint=new THREE.Vector3(), hunterView=new THREE.Vector3();
+function updateHunterIndicator(){
+  var p=visibleHunter(),radar=$("ghostRadar"),mark=$("ghostMark");
+  radar.hidden=!p;
+  if(!p){mark.hidden=true;return;}
+  camera.updateMatrixWorld();
+  camera.getWorldDirection(hunterView);
+  var dx=p.x-playerPos.x,dz=p.z-playerPos.z;
+  var angle=Math.atan2(dx,-dz)-Math.atan2(hunterView.x,-hunterView.z);
+  $("ghostArrow").style.transform="rotate("+angle+"rad)";
+  var dist=playerPos.distanceTo(p);
+  radar.classList.toggle("near",dist<1.5);
+  var label="鬼 "+dist.toFixed(1)+" m";
+  if($("ghostRange").textContent!==label) $("ghostRange").textContent=label;
+  hunterPoint.copy(p);hunterPoint.y+=0.45;hunterPoint.project(camera);
+  var x=(1+hunterPoint.x)*innerWidth/2,y=(1-hunterPoint.y)*innerHeight/2;
+  mark.hidden=hunterPoint.z>1||hunterPoint.z< -1||x<20||x>innerWidth-20||y<40||y>innerHeight;
+  if(!mark.hidden){mark.style.left=x+"px";mark.style.top=y+"px";}
+}
 function updateCamera(dt){
   var desired=new THREE.Vector3(), look=new THREE.Vector3();
   if(G.phase==="menu"){
@@ -9330,6 +9371,7 @@ function animate(){
       camera.position.y+=rand(-sh,sh)*0.7;
       camera.rotation.z+=rand(-sh,sh)*0.35;
     }
+    updateHunterIndicator();
     updateParticles(dt);
     /* 腳下提示圈跟著玩家：躲藏時表示站這裡就能躲，
        找人時放大成檢查範圍，表示站這裡就能查周圍 */
