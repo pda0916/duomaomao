@@ -8,9 +8,9 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="3D躲貓貓" />
+<meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
-<title>3D躲貓貓遊戲</title>
+<title>鬼抓人</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -89,6 +89,18 @@
   #btnJump.spent { opacity:.55; }
   @media(max-width:355px){#btnJump{width:62px;height:62px;right:118px;font-size:17px} #btnAction{right:10px} #joy{left:8px}}
   #btnJump:active { transform:scale(.92); }
+  #btnSprint {
+    position:absolute; right:24px; bottom:calc(216px + env(safe-area-inset-bottom,0px) + var(--bottom-padding,0px));
+    width:76px; height:76px; border-radius:50%; border:3px solid rgba(255,255,255,.55);
+    background:radial-gradient(circle at 35% 30%, #ffe29a, #f59e0b); color:#4a2a02;
+    font-family:inherit; font-size:18px; font-weight:900; pointer-events:auto; cursor:pointer;
+    box-shadow:0 8px 22px rgba(0,0,0,.5); touch-action:none; display:none; padding-bottom:14px;
+  }
+  #btnSprint::after{content:"";position:absolute;left:13px;right:13px;bottom:11px;height:6px;border-radius:99px;
+    background-color:rgba(74,42,2,.28);background-image:linear-gradient(#fff,#fff);
+    background-size:calc(var(--stam,1)*100%) 100%;background-repeat:no-repeat}
+  #btnSprint.on{transform:scale(.93);filter:brightness(1.18)}
+  #btnSprint.empty{filter:grayscale(.75) brightness(.8)}
   #btnAction.dim { filter:grayscale(.7) brightness(.75); }
   .smallBtn {
     position:absolute; pointer-events:auto; cursor:pointer; font-family:inherit; font-weight:700;
@@ -391,6 +403,7 @@ document.addEventListener("touchmove", function(e){
 
   <div id="joy"><div id="joyKnob"></div></div>
   <button id="btnJump" type="button" title="跳躍（空白鍵）：可跳上家具/箱子，空中再按一次可二段跳">跳躍</button>
+  <button id="btnSprint" type="button" title="衝刺（按住）：加快逃跑，有體力限制">⚡衝刺</button>
   <button id="btnAction" type="button">找找看</button>
 </div>
 
@@ -529,6 +542,7 @@ document.addEventListener("touchmove", function(e){
     #hud #joy{left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:118px;height:118px}
     #hud #btnAction{right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));width:90px;height:90px;font-size:17px}
     #hud #btnJump{bottom:calc(34px + env(safe-area-inset-bottom,0px));width:68px;height:68px;font-size:19px}
+    #hud #btnSprint{right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(192px + env(safe-area-inset-bottom,0px));width:68px;height:68px;font-size:16px}
     #hud #moves{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(128px + env(safe-area-inset-bottom,0px))}
     #hud #toast{max-width:min(92vw,480px)}
     #hud #prompt{bottom:calc(170px + env(safe-area-inset-bottom,0px));max-width:80vw}
@@ -563,6 +577,7 @@ document.addEventListener("touchmove", function(e){
     #hud #joy{left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:106px;height:106px}
     #hud #btnAction{right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:84px;height:84px;font-size:17px}
     #hud #btnJump{bottom:calc(20px + env(safe-area-inset-bottom,0px));width:66px;height:66px;font-size:19px}
+    #hud #btnSprint{right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(172px + env(safe-area-inset-bottom,0px));width:62px;height:62px;font-size:15px}
     #hud #moves{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(108px + env(safe-area-inset-bottom,0px))}
     #hud #toast{top:calc(46px + env(safe-area-inset-top,0px));max-width:min(52vw,480px)}
     #hud #prompt{bottom:calc(104px + env(safe-area-inset-bottom,0px));max-width:38vw;font-size:12px}
@@ -610,8 +625,8 @@ document.addEventListener("touchmove", function(e){
 <div class="cardWrap" id="menuWrap">
   <div class="card">
     <header class="homeHero">
-      <span class="homeBadge">多人躲貓貓 · 上保護色</span>
-      <h1>3D 躲貓貓</h1>
+      <span class="homeBadge">多人鬼抓人 · 上保護色</span>
+      <h1>鬼抓人</h1>
     </header>
 
     <div class="homeGrid">
@@ -649,7 +664,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-19</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-1</p>
       </section>
 
       <div>
@@ -6221,33 +6236,38 @@ function makeKid(opts){
     tailTip.material = pm("torso",0xfff3da,1);
     body.add(tailTip);
   }
-  /* 鬼造型：慘白臉、黑洞眼睛、裂嘴、披頭散髮、破布披風（不血腥） */
+  /* 鬼造型：白色幽靈——圓圓的頭＋飄浮白布身體＋波浪下擺，
+     黑橢圓眼睛與小嘴巴、粉紅腮紅，可愛恐怖不血腥；手臂露在外面拿愛的小手 */
   var ghost=new THREE.Group(); body.add(ghost);
+  var sheetMat=new THREE.MeshStandardMaterial({color:0xf7f7ff,roughness:0.85,transparent:true,opacity:0.96,side:THREE.DoubleSide});
+  var dome=new THREE.Mesh(new THREE.SphereGeometry(0.31,24,18),sheetMat);
+  dome.position.y=1.2; dome.scale.set(1,1.08,0.96); dome.castShadow=true; ghost.add(dome);
+  var sheet=new THREE.Mesh(new THREE.CylinderGeometry(0.30,0.40,0.92,24,1,true),sheetMat);
+  sheet.position.y=0.66; sheet.castShadow=true; ghost.add(sheet);
+  for(var wI=0;wI<9;wI++){                                     /* 波浪下擺 */
+    var wang=wI/9*Math.PI*2;
+    var wave=ball(0.105,0xf7f7ff,Math.sin(wang)*0.36,0.20+(wI%2)*0.055,Math.cos(wang)*0.36,0.85);
+    wave.material=sheetMat; wave.scale.set(1,1.25,1); ghost.add(wave);
+  }
   [-1,1].forEach(function(side){
-    var eye=ball(0.055,0x050508,side*0.095,0.02,0.225,0.35);
-    eye.scale.set(1,1.45,0.45); ghost.add(eye);                 /* 黑洞眼睛 */
-    for(var hI=0;hI<4;hI++){                                     /* 披頭散髮 */
-      var strand=new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.012,0.62-hI*0.07,7),mat(0x111116,0.95));
-      strand.position.set(side*(0.16+hI*0.045),0.98-hI*0.03,-0.02-hI*0.035);
-      strand.rotation.z=side*(0.10+hI*0.07); strand.castShadow=true; ghost.add(strand);
-    }
+    var eye=ball(0.045,0x14141c,side*0.105,1.26,0.285,0.35);
+    eye.scale.set(1,1.6,0.45); ghost.add(eye);                 /* 黑橢圓眼睛 */
+    var cheek=ball(0.05,0xf6a8c8,side*0.185,1.13,0.25,1);
+    cheek.scale.set(1,0.65,0.4); ghost.add(cheek);             /* 粉紅腮紅 */
   });
-  for(var mI=0;mI<5;mI++){                                       /* 裂嘴 */
-    var seg=rbox(0.055,0.018,0.02,0.008,0x1a0d12,(mI-2)*0.052,1.06-Math.abs(mI-2)*0.012,0.245);
-    seg.rotation.z=(mI-2)*-0.28; ghost.add(seg);
+  var mouth=ball(0.042,0x14141c,0,1.10,0.30,0.35);
+  mouth.scale.set(0.85,1.35,0.45); ghost.add(mouth);           /* 小嘴巴 */
+  /* 變幽靈時藏起小人身體（軀幹/頭/頭髮/腳/尾巴），只留幽靈與手臂拿愛的小手 */
+  var humanParts=[torso,belly,head,legL,legR];
+  if(tail) humanParts.push(tail);
+  body.children.forEach(function(c){ if(c!==ghost&&humanParts.indexOf(c)<0&&c!==armL&&c!==armR) humanParts.push(c); });
+  function setGhost(v){
+    ghost.visible=!!v;
+    humanParts.forEach(function(p){ p.visible=!v; });
   }
-  var cloak=new THREE.Mesh(new THREE.ConeGeometry(0.36,0.82,18,1,true),
-    new THREE.MeshStandardMaterial({color:0xe8e8f0,roughness:0.95,transparent:true,opacity:0.55,side:THREE.DoubleSide}));
-  cloak.position.y=0.52; cloak.castShadow=true; ghost.add(cloak); /* 破布披風、漂浮感 */
-  for(var tI=0;tI<7;tI++){
-    var rag=new THREE.Mesh(new THREE.ConeGeometry(0.045,0.16+(tI%3)*0.05,6),mat(0xdcdce6,0.95));
-    var ang=tI/7*Math.PI*2;
-    rag.position.set(Math.sin(ang)*0.30,0.10,Math.cos(ang)*0.30);
-    rag.rotation.x=Math.PI; ghost.add(rag);
-  }
-  ghost.visible=!!opts.ghost;
+  setGhost(!!opts.ghost);
   g.scale.setScalar(s);
-  return { group:g, body:body, head:head, armL:armL, armR:armR, legL:legL, legR:legR, tail:tail, ghost:ghost,
+  return { group:g, body:body, head:head, armL:armL, armR:armR, legL:legL, legR:legR, tail:tail, ghost:ghost, setGhost:setGhost,
            };
 }
 
@@ -8110,7 +8130,7 @@ var G = {
   hiddenSpot:null, graceLeft:0,
   seekerQueue:[], seekerChecks:0, seekerTotal:18,
   seekerEnterTimer:0, paletteFolded:true,
-  camoMatch:0, painting:false, standTimer:0, paletteSpotId:null, hideDist:1.5, hideDistTarget:1.5, pose:0, vy:0, grounded:true, shakeT:0, airVX:0, airVZ:0, moving:false,
+  camoMatch:0, painting:false, standTimer:0, paletteSpotId:null, hideDist:1.5, hideDistTarget:1.5, pose:0, vy:0, grounded:true, shakeT:0, airVX:0, airVZ:0, moving:false, sprinting:false, stamina:1, sprintLock:false,
   startTime:0, won:false
 };
 var playerPos = new THREE.Vector3(0,0,1.1);
@@ -8563,6 +8583,7 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
+  G.stamina=1; G.sprinting=false; G.sprintLock=false; sprintHeld=false;
   resumePlay();stopInput();clearFade();gameTasks=[];exposure=0;firstPerson=true;
   shakingFurniture.forEach(function(angle,group){group.rotation.z=angle;});
   shakingFurniture.clear();
@@ -9008,6 +9029,18 @@ function pressJump(){
   burst(new THREE.Vector3(playerPos.x,playerPos.y+0.05,playerPos.z),[0xffffff,0xa8e6c8],8,0.7);
 }
 $("btnJump").addEventListener("pointerdown",function(e){ e.preventDefault(); pressJump(); });
+/* 衝刺：右邊按鈕按住加快逃跑（人和鬼都可用），放開停；電腦 Shift 也可以 */
+var sprintHeld=false;
+(function(){
+  var b=$("btnSprint");
+  function on(e){ e.preventDefault(); try{b.setPointerCapture(e.pointerId);}catch(err){} sprintHeld=true; }
+  function off(e){ sprintHeld=false; }
+  b.addEventListener("pointerdown",on);
+  b.addEventListener("pointerup",off);
+  b.addEventListener("pointercancel",off);
+  b.addEventListener("lostpointercapture",off);
+  b.addEventListener("contextmenu",function(e){e.preventDefault();});
+})();
 $("btnSeekMode").addEventListener("click",startSeek);
 $("btnHideMode").addEventListener("click",startHide);
 $("btnAgain").addEventListener("click",function(){
@@ -9492,7 +9525,7 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="121519";
+var MP_VERSION="121601";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
@@ -10065,7 +10098,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-19）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-1）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -10497,7 +10530,7 @@ function mpEnsureRemote(pl){
     ears:true, tail:true, scale:HIDDEN_SCALE, paintSet:set });
   if(pl.role==="seeker"){kid.group.scale.setScalar(HUNTER_SCALE);mpPaintSolid(set,"#f4f4f8");}
   kid.hand=makeLoveHand(kid.armR);
-  kid.hand.visible=(pl.role==="seeker"); if(kid.ghost) kid.ghost.visible=(pl.role==="seeker");
+  kid.hand.visible=(pl.role==="seeker"); if(kid.setGhost) kid.setGhost(pl.role==="seeker");
   var label=mpNameSprite(pl.name);
   kid.group.add(label);
   kid.group.visible=false;
@@ -10530,7 +10563,7 @@ function mpUpdateRemotes(dt){
     var cur=g.scale.x;
     g.scale.setScalar(cur+(targetScale-cur)*(1-Math.exp(-dt*6)));
     var moving=dist>0.06||!!r.run;
-    if(moving) r.walk+=dt*11;
+    if(moving) r.walk+=dt*(r.run>=2?17:11);   /* 遠端衝刺跑步動畫加快 */
     r.kid.climbing=false;
     /* 遠端玩家一樣：移動正常跑步，停下回姿勢 */
     animateKid(r.kid,moving,r.walk,dt,0,
@@ -10539,7 +10572,7 @@ function mpUpdateRemotes(dt){
     var hideFromSeeker=(G.mpRole==="seeker"&&G.phase==="hidePhase"&&r.role==="hider");
     g.visible=!hideFromSeeker;
     r.label.visible=!(r.hidden&&!r.found);
-    if(r.kid.hand) r.kid.hand.visible=(r.role==="seeker"); if(r.kid.ghost) r.kid.ghost.visible=(r.role==="seeker");
+    if(r.kid.hand) r.kid.hand.visible=(r.role==="seeker"); if(r.kid.setGhost) r.kid.setGhost(r.role==="seeker");
   }
   /* 本機狀態同步（約每秒 10 次） */
   mp.stateAcc+=dt;
@@ -10547,7 +10580,7 @@ function mpUpdateRemotes(dt){
     mp.stateAcc=0;
     mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace,
       hidden:!!G.hiddenSpot&&!G.mpFound, found:G.mpFound, pose:G.pose,
-      climb:0, run:G.moving?1:0 });
+      climb:0, run:G.sprinting?2:(G.moving?1:0) });
   }
 }
 /* ---- 保護色同步 ---- */
@@ -10614,7 +10647,7 @@ function mpApplyState(id,msg){
   r.x=msg.x; r.y=msg.y||0; r.z=msg.z; r.face=msg.face;
   r.hidden=!!msg.hidden; r.found=!!msg.found;
   r.pose=clamp(Math.floor(msg.pose)||0,0,POSES.length-1);
-  r.climb=!!msg.climb; r.run=!!msg.run;
+  r.climb=!!msg.climb; r.run=clamp(Math.floor(msg.run)||0,0,2);
   r.hasState=true;
   if(mp.isHost) mp.lastStates[id]={ x:msg.x, y:msg.y, z:msg.z, face:msg.face, hidden:msg.hidden, found:msg.found, pose:msg.pose, climb:msg.climb, run:msg.run };
 }
@@ -10971,7 +11004,7 @@ function gameShareUrl(code){
   return url.toString();
 }
 function mpLineShareUrl(code){
-  var msg="來玩 3D 躲貓貓！\n房間碼："+code+
+  var msg="來玩鬼抓人！\n房間碼："+code+
     "\n"+gameShareUrl(code)+"\n點連結就會自動加入、直接進入遊戲，不用再點任何畫面。";
   return "https://line.me/R/msg/text/?"+encodeURIComponent(msg);
 }
@@ -11079,22 +11112,29 @@ function updatePlayer(dt){
       var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);    /* 鏡頭右邊的方向 */
       var dx=fx*inp.y+rx*inp.x, dz=fz*inp.y+rz*inp.x;
       var d=Math.hypot(dx,dz); dx/=d; dz/=d;
-      var speed=2.0*mapSpeedMul()*inp.mag;   /* 不管什麼姿勢，移動都正常跑步速度 */
+      /* 衝刺：按住右邊衝刺鈕（或 Shift）速度 x1.65，體力約 3.5 秒用完、放開慢慢回復，
+         體力用完要回覆到 1/4 才能再衝，避免無限衝刺 */
+      var wantSprint=(sprintHeld||keys["shift"])&&!G.sprintLock&&G.stamina>0;
+      G.sprinting=!!wantSprint;
+      if(G.sprinting){ G.stamina=Math.max(0,G.stamina-dt/3.5); if(G.stamina<=0) G.sprintLock=true; }
+      var speed=2.0*mapSpeedMul()*inp.mag*(G.sprinting?1.65:1);   /* 不管什麼姿勢，移動都正常跑步速度 */
       moveVel.x=dx*speed; moveVel.z=dz*speed;
       playerFace=Math.atan2(dx,dz);
       playerPos.x+=moveVel.x*dt;
       playerPos.z+=moveVel.z*dt;
       collide(playerPos,0.10,playerPos.y);
       moving=speed>0.12;
-      walkPhase+=dt*11*Math.min(1,speed/2.0);
+      walkPhase+=dt*11*Math.min(1.7,speed/2.0);   /* 衝刺時跑步動畫加快 */
       stepTimer-=dt;
-      if(moving && stepTimer<=0){ stepTimer=0.34; sfxStep(); }
+      if(moving && stepTimer<=0){ stepTimer=G.sprinting?0.22:0.34; sfxStep(); }
     }else{
       moveVel.x=0; moveVel.z=0;
     }
   }else{
     moveVel.x=0; moveVel.z=0;   /* 不能移動時不滑行（躲好/檢查中） */
   }
+  if(!moving) G.sprinting=false;
+  if(!G.sprinting){ G.stamina=Math.min(1,G.stamina+dt/5); if(G.sprintLock&&G.stamina>=0.25) G.sprintLock=false; }
   /* 跳躍物理：站在家具頂面、走出邊緣會掉下來、跳向家具可站上去 */
   if(G.phase!=="menu"){
     if(G.grounded){
@@ -11321,8 +11361,13 @@ function updatePrompt(){
   if(jump.textContent!==caption) jump.textContent=caption;
   jump.classList.toggle("air",!G.grounded&&!G.airJump);
   jump.classList.toggle("spent",!G.grounded&&!!G.airJump);
+  var spr=$("btnSprint");
+  spr.style.display=$("btnJump").style.display;
+  spr.style.setProperty("--stam",G.stamina.toFixed(3));
+  spr.classList.toggle("on",!!G.sprinting);
+  spr.classList.toggle("empty",!!G.sprintLock);
   playerHand.visible=(isSeekerRole()&&G.phase!=="menu"&&G.phase!=="end");
-  if(player.ghost) player.ghost.visible=isSeekerRole()&&G.phase!=="menu";
+  if(player.setGhost) player.setGhost(isSeekerRole()&&G.phase!=="menu");
   var text="";
   var canPaint=G.mode==="hide" && (!!G.hiddenSpot || paintMode) && !G.mpFound &&
     (G.phase==="hidePhase"||G.phase==="seekPhase");
@@ -11719,7 +11764,7 @@ function followView(dt){
   dt=dt||0.016;
   if(!fpHand) fpHand=buildFpHand();
   var seeker=isSeekerRole();
-  document.body.classList.remove("seeker-view"); /* 鬼也是小白人跟隨視角，不用準心 */
+  document.body.classList.remove("seeker-view"); /* 鬼也是幽靈跟隨視角，不用準心 */
   if(eyeSm===null) eyeSm=eyeTilt;
   eyeSm+=(eyeTilt-eyeSm)*(1-Math.exp(-dt*12));
   var fx=-Math.sin(camYaw), fz=-Math.cos(camYaw);   /* 往前看的方向 */
@@ -11729,14 +11774,14 @@ function followView(dt){
   var tilt=clamp(eyeSm,-1.05,1.05);   /* 手指滑上看上、滑下看下 */
   var pos, look;
   /* 人和鬼都是小小人物全程在畫面上：鏡頭在人物後上方跟隨往前看。
-     躲的人直接在人物身上畫保護色；鬼是恐怖小白人、手拿愛的小手尋找。 */
+     躲的人直接在人物身上畫保護色；鬼是白色幽靈、手拿愛的小手尋找。 */
   var dist=paintMode?(speed>0.15?1.05:0.72):clamp(G.hideDistTarget||1.35,0.95,2.6);   /* 邊走邊畫鏡頭拉遠一點看路，站著畫拉近 */
   var camH=(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
   pos=new THREE.Vector3(playerPos.x-fx*dist,playerPos.y+Math.max(0.16,camH),playerPos.z-fz*dist);
   look=new THREE.Vector3(playerPos.x+fx*(paintMode?0.02:0.38),
     playerPos.y+0.16+tilt*(paintMode?0.05:0.22),playerPos.z+fz*(paintMode?0.02:0.38));
   player.group.visible=true;
-  if(player.ghost) player.ghost.visible=seeker;
+  if(player.setGhost) player.setGhost(seeker);
   /* 人物面向由移動方向決定（updatePlayer 設定），站著畫圖時不跟鏡頭轉 */
   pos.x=clamp(pos.x,-ROOM.x+0.06,ROOM.x-0.06);
   pos.z=clamp(pos.z,-ROOM.z+0.06,ROOM.z-0.06);
@@ -11744,7 +11789,7 @@ function followView(dt){
   camera.position.copy(pos);
   camLookTarget.copy(look);
   camera.lookAt(camLookTarget);
-  fpHand.visible=false; /* 愛的小手拿在小白人手上，不再用第一人稱手 */
+  fpHand.visible=false; /* 愛的小手拿在幽靈手上，不再用第一人稱手 */
 }
 
 /* ===== 直式模式：不強制橫向；全螢幕時嘗試鎖定 portrait（不支援不卡死，電腦正常） ===== */
