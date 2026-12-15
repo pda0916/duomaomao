@@ -369,6 +369,7 @@ document.addEventListener("touchmove", function(e){
 #hud #btnMenu{display:none}
 #tools,#moves{display:flex;position:absolute;gap:5px;pointer-events:none;right:10px}
 #tools{top:calc(9px + env(safe-area-inset-top,0px))}
+#gyroBtn.on{background:#3fae8c;color:#fff;border-color:#a8e6c8}
 #moves{bottom:calc(var(--moveY,143px) + env(safe-area-inset-bottom,0px))}
 #moves .tool{font-size:calc(14px * var(--buttonScale,1));padding:5px calc(10px * var(--buttonScale,1));min-height:calc(41px * var(--buttonScale,1))}
 #hud #topbar{max-width:calc(100vw - 202px)}
@@ -406,7 +407,7 @@ document.addEventListener("touchmove", function(e){
 <div id="hud" class="hidden">
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
   <button class="smallBtn" id="btnMenu" type="button">主選單</button>
-  <div id="tools"><button class="tool" id="viewBtn">第一人稱</button><button class="tool" id="pauseBtn" aria-label="暫停">Ⅱ</button><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
+  <div id="tools"><button class="tool" id="gyroBtn" type="button" aria-pressed="false">陀螺儀：關</button><button class="tool" id="viewBtn">第一人稱</button><button class="tool" id="pauseBtn" aria-label="暫停">Ⅱ</button><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
   <div id="moves"><button class="tool" id="crouchBtn">蹲下</button><button class="tool" id="proneBtn">趴下</button><button class="tool" id="runBtn">奔跑</button></div>
   <div id="toast"></div>
   <div id="prompt"></div>
@@ -7752,6 +7753,76 @@ renderer.domElement.addEventListener("lostpointercapture",lookEnd);
 renderer.domElement.addEventListener("wheel",function(e){
   zoomBy(1+e.deltaY*0.0009);
 },{passive:true});
+
+
+/* ================= 手機陀螺儀控制方向 =================
+   預設關閉；點開關才請求 DeviceOrientation 權限（iOS 需點按授權）。
+   開啟時以目前手機姿勢校正歸零：左右轉動手機轉向、上下傾斜看上下，
+   搖桿照常移動（移動方向以目前視角為準，兩者並用）。
+   不支援/未授權只顯示提示，搖桿與滑動視角照常可用，不卡死。 */
+var gyroOn=false, gyroBase=null, gyroTimer=null, gyroGotEvent=false;
+function gyroWrapDeg(d){ return ((d+540)%360)-180; }
+function gyroSetBtn(){
+  var b=$("gyroBtn"); if(!b) return;
+  b.textContent=gyroOn?"陀螺儀：開":"陀螺儀：關";
+  b.classList.toggle("on",gyroOn);
+  b.setAttribute("aria-pressed",gyroOn?"true":"false");
+}
+function gyroStop(msg){
+  gyroOn=false; gyroBase=null;
+  window.removeEventListener("deviceorientation",gyroMove);
+  if(gyroTimer){ clearTimeout(gyroTimer); gyroTimer=null; }
+  gyroSetBtn();
+  if(msg) showToast(msg,2800);
+}
+function gyroMove(e){
+  if(!gyroOn || e.alpha===null || e.alpha===undefined) return;
+  gyroGotEvent=true;
+  if(gyroTimer){ clearTimeout(gyroTimer); gyroTimer=null; }
+  var beta=(e.beta===null||e.beta===undefined)?0:e.beta;
+  if(!gyroBase){
+    /* 校正歸零：以開啟當下的手機姿勢與目前視角為基準 */
+    gyroBase={alpha:e.alpha,beta:beta,yaw:camYaw,pitch:camPitch,eye:eyeTilt};
+    showToast("陀螺儀已校正：轉動手機轉向、上下傾斜看上下，搖桿照常移動",3000);
+    return;
+  }
+  var dAlpha=gyroWrapDeg(e.alpha-gyroBase.alpha)*Math.PI/180;
+  var dBeta=(beta-gyroBase.beta)*Math.PI/180;
+  /* 靈敏度適中：轉向 0.9 倍、上下 0.65 倍；平滑追趕不抖 */
+  var targetYaw=gyroBase.yaw-dAlpha*0.9;
+  var yawDiff=Math.atan2(Math.sin(targetYaw-camYaw),Math.cos(targetYaw-camYaw));
+  camYaw+=yawDiff*0.28;
+  if(firstPerson){
+    var targetEye=clamp(gyroBase.eye-dBeta*0.65,-1.3,1.32);
+    eyeTilt+=(targetEye-eyeTilt)*0.28;
+  }else{
+    var targetPitch=clamp(gyroBase.pitch+dBeta*0.65,-0.10,1.20);
+    camPitch+=(targetPitch-camPitch)*0.28;
+  }
+}
+function gyroStart(){
+  if(typeof DeviceOrientationEvent==="undefined"){
+    showToast("這台裝置或瀏覽器不支援陀螺儀，搖桿照常可用",3000); return;
+  }
+  function begin(){
+    gyroOn=true; gyroBase=null; gyroGotEvent=false; gyroSetBtn();
+    window.addEventListener("deviceorientation",gyroMove);
+    showToast("陀螺儀開啟中，請保持目前姿勢校正…",2200);
+    gyroTimer=setTimeout(function(){
+      if(gyroOn && !gyroGotEvent) gyroStop("沒有收到陀螺儀訊號，可能不支援或未授權，搖桿照常可用");
+    },2500);
+  }
+  if(typeof DeviceOrientationEvent.requestPermission==="function"){
+    DeviceOrientationEvent.requestPermission().then(function(state){
+      if(state==="granted") begin();
+      else showToast("陀螺儀未授權，搖桿照常可用；想用請再點一次並允許",3200);
+    }).catch(function(){ showToast("陀螺儀授權失敗，搖桿照常可用",3000); });
+  }else begin();
+}
+$("gyroBtn").onclick=function(){
+  if(gyroOn) gyroStop("陀螺儀已關閉，回到搖桿＋滑動視角");
+  else gyroStart();
+};
 
 function inputVector(){
   var x=joyVec.x, y=joyVec.y;
