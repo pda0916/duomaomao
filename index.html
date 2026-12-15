@@ -5414,7 +5414,7 @@ var ROOM = { x:4, z:3, h:3 };
    不重現，只做簡化色塊（滅火器、出口等通用標誌也是色塊）。 */
 var officeGroup = new THREE.Group(); scene.add(officeGroup);
 var OFFICE_COLLIDERS=[];
-for(var oci=0;oci<11;oci++) OFFICE_COLLIDERS.push({minX:0,maxX:0,minZ:0,maxZ:0});
+for(var oci=0;oci<12;oci++) OFFICE_COLLIDERS.push({minX:0,maxX:0,minZ:0,maxZ:0});
 var animOffice={};
 
 function screenTexture(kind){
@@ -5563,6 +5563,7 @@ officeCeil.rotation.x=Math.PI/2; officeCeil.position.y=ROOM.h; officeGroup.add(o
   officeGroup.add(box(0.62,0.04,0.62,0xd8dcd2,vp[0],ROOM.h-0.03,vp[1]));
   for(var vi=0;vi<4;vi++) officeGroup.add(box(0.52,0.02,0.05,0xaab0a4,vp[0],ROOM.h-0.055,vp[1]-0.18+vi*0.12));
 });
+var officeShell=officeGroup.children.map(function(mesh){return {mesh:mesh,x:mesh.position.x,z:mesh.position.z};});
 /* 地板黃黑警戒線（測試區入口）與地板標示色塊（不寫字） */
 tapeStrip(officeGroup,-2.62,0.62,0.09,2.6,0);
 tapeStrip(officeGroup,-3.3,1.92,1.45,0.09,0);
@@ -5570,6 +5571,7 @@ officeGroup.add(box(0.62,0.012,0.42,0xfdf8ec,-2.95,0.012,1.92));
 officeGroup.add(box(0.5,0.014,0.1,0xd96a8a,-2.95,0.014,1.86));
 officeGroup.add(box(0.42,0.014,0.1,0xd96a8a,-2.95,0.014,2.0));
 
+var oldFloorSigns=officeGroup.children.slice(officeShell.length);
 function officeChair(parent,x,z,ry,coat){
   var g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=ry; parent.add(g);
   g.add(rbox(0.5,0.09,0.48,0.04,0x232328,0,0.47,0));
@@ -5609,18 +5611,18 @@ function officeDeskUnit(parent,x,z,ry,idx){
     g.add(box(0.36,0.02,0.02,0xb9b29a,0.4,dy,0.29));
     g.add(box(0.14,0.025,0.03,0x8a929a,0.4,dy+0.07,0.29));
   });
-  if(idx%3===2) pcTower(g,0.42,0.77,-0.14,0,false);          /* 桌上黑主機 */
+  if(idx%3===2) pcTower(g,0.44,0.77,-0.10,0,false);          /* 桌上黑主機 */
   else pcTower(g,-0.48,0.02,-0.08,0,false);                  /* 桌下黑主機 */
   monitor(g,-0.1,0.77,-0.24,0,idx%3===1?officeBlueTex:officeScreenTex,1);
-  if(idx%2===0){ /* 筆電 */
-    g.add(box(0.34,0.025,0.24,0x3a3f46,0.34,0.78,0.1));
-    var lap=box(0.34,0.24,0.02,0x2a4a6a,0.34,0.9,-0.02); lap.rotation.x=-0.25; g.add(lap);
+  if(idx===0||idx===3){ /* 筆電 */
+    g.add(box(0.34,0.025,0.24,0x3a3f46,0.405,0.78,0.13));
+    var lap=box(0.34,0.24,0.02,0x2a4a6a,0.405,0.9,0.01); lap.rotation.x=-0.25; g.add(lap);
   }
   g.add(box(0.44,0.025,0.16,0x232328,-0.1,0.785,0.08));      /* 鍵盤 */
-  g.add(rbox(0.07,0.035,0.11,0.02,0x232328,0.2,0.79,0.09));  /* 滑鼠 */
+  g.add(rbox(0.07,0.035,0.11,0.02,0x232328,0.16,0.79,0.16));  /* 滑鼠 */
   if(idx===1||idx===4){ /* 藍色回收桶（桌下） */
-    g.add(cyl(0.17,0.14,0.42,0x2456c8,-0.42,0.21,0.22,16));
-    g.add(box(0.16,0.12,0.012,0xfdf8ec,-0.42,0.26,0.385));
+    g.add(cyl(0.135,0.119,0.42,0x2456c8,-0.51,0.21,0.33,16));
+    g.add(box(0.16,0.12,0.012,0xfdf8ec,-0.51,0.26,0.465));
   }
   /* 桌面雜物：水壺、紙堆、桌曆、黃色零食包、衛生紙捲、馬克杯 */
   var smalls=[
@@ -5631,10 +5633,8 @@ function officeDeskUnit(parent,x,z,ry,idx){
     function(){ g.add(cyl(0.065,0.065,0.11,0xffffff,-0.46,0.83,0.2,16)); g.add(box(0.1,0.012,0.14,0xffffff,-0.38,0.775,0.26)); },
     function(){ g.add(cyl(0.045,0.04,0.11,0xc65b4e,0.52,0.83,0.02,12)); }
   ];
-  smalls[idx%smalls.length]();
-  smalls[(idx+2)%smalls.length]();
-  smalls[(idx+4)%smalls.length]();
-  officeChair(g,0,0.66,Math.PI,idx===1?0x5a4a34:(idx===4?0x2e6ab8:0));
+  smalls[[0,1,2,4,3,0][idx]]();
+  officeChair(g,-.08,.61,0,idx===1?0x5a4a34:(idx===4?0x2e6ab8:0));
   return g;
 }
 var officeDeskRowA=new THREE.Group(); officeDeskRowA.position.set(-0.55,0,-1.25); officeGroup.add(officeDeskRowA);
@@ -5652,22 +5652,21 @@ officeOrangeTable.add(rbox(3.6,0.07,0.85,0.02,0xd97a34,0,0.74,0));
     officeOrangeTable.add(box(0.16,0.025,0.03,0x8a929a,px,dy+0.07,-0.35));
   });
 });
-pcTower(officeOrangeTable,1.05,0.78,-0.08,0,false);
-pcTower(officeOrangeTable,0.55,0.78,-0.1,0,false);
-officeOrangeTable.add(rbox(0.52,0.3,0.42,0.04,0x2e2e34,-1.35,0.93,0));      /* 印表機 */
-officeOrangeTable.add(box(0.4,0.02,0.3,0xfdf8ec,-1.35,1.09,0.02));
-var printPaper=box(0.36,0.012,0.42,0xffffff,-1.35,0.92,0.38); printPaper.rotation.x=0.5; officeOrangeTable.add(printPaper);
-officeOrangeTable.add(box(0.36,0.025,0.26,0x3a3f46,-0.35,0.79,0.05));       /* 筆電 */
-var otLap=box(0.36,0.25,0.02,0x2a4a6a,-0.35,0.92,-0.09); otLap.rotation.x=-0.25; officeOrangeTable.add(otLap);
-officeOrangeTable.add(box(0.44,0.025,0.16,0x232328,0.15,0.79,0.18));
-officeOrangeTable.add(box(0.32,0.06,0.24,0xfdf8ec,-0.85,0.81,0.18));
-officeOrangeTable.add(cyl(0.04,0.045,0.2,0xd96a8a,1.55,0.88,0.2,12));
-officeOrangeTable.add(cyl(0.19,0.16,0.46,0x2456c8,0.75,0.23,0.32,16));      /* 藍色回收桶 */
-officeChair(officeOrangeTable,-1.1,-0.72,Math.PI,0x3a3f46);
-officeChair(officeOrangeTable,0.35,-0.72,Math.PI,0);
-officeChair(officeOrangeTable,1.5,-0.72,Math.PI-0.35,0);
+/* 共用列印區：印表機在左端，兩個操作位面向桌面。 */
+officeOrangeTable.add(rbox(.5,.3,.41,.035,0x323238,-1.44,.93,.08));
+officeOrangeTable.add(box(.36,.018,.27,0xfffdf6,-1.44,1.09,.08));
+officeOrangeTable.add(box(.35,.018,.23,0xfffff2,-1.44,.88,-.22));
+pcTower(officeOrangeTable,1.48,.78,.08,Math.PI,false);
+monitor(officeOrangeTable,.54,.78,.21,Math.PI,officeBlueTex,.94);
+officeOrangeTable.add(box(.43,.025,.16,0x303036,.54,.79,-.16));
+officeOrangeTable.add(rbox(.075,.036,.105,.018,0x24242a,.22,.797,-.15));
+officeOrangeTable.add(box(.42,.025,.28,0x3a3f46,-.58,.79,-.09));
+var otLap=box(.42,.28,.021,0x2a4a6a,-.58,.93,.088);otLap.rotation.x=.2;officeOrangeTable.add(otLap);
+officeOrangeTable.add(box(.28,.05,.22,0xfdf8ec,1.05,.81,-.15));
+officeOrangeTable.add(cyl(.045,.05,.21,0xd96a8a,-1.02,.88,.19,12));
+officeChair(officeOrangeTable,-.58,-.68,Math.PI,0x3a3f46);
+officeChair(officeOrangeTable,.54,-.68,Math.PI,0);
 
-/* 金屬網架層架：印表機、黃色影印紙盒、鍵盤、主機 */
 var officeRack=new THREE.Group(); officeRack.position.set(-3.52,0,-0.15); officeRack.rotation.y=Math.PI/2; officeGroup.add(officeRack);
 (function(){
   var chrome=0xb9c2c6;
@@ -5725,7 +5724,7 @@ pcTower(officeLowShelf,-0.55,0.03,0,0,false);
 pcTower(officeLowShelf,-0.28,0.03,0,0,false);
 pcTower(officeLowShelf,0.42,0.53,0,0,false);
 pcTower(officeLowShelf,-0.45,0.53,0,0,false);
-cardboardBox(officeLowShelf,0.78,0.52,0.46,0.38,1.0,0,0.06,true);
+officeLowShelf.add(rbox(.68,.18,.37,.024,0x7393a9,.37,1.1,0));
 
 /* 大白板貼滿紙張＋旁邊紙張色塊 */
 var officeWhiteboard=new THREE.Group(); officeWhiteboard.position.set(-2.45,0,-2.93); officeGroup.add(officeWhiteboard);
@@ -5833,11 +5832,13 @@ officeGlassBoard.add(box(1.9,0.04,0.1,0xaab8b0,0,1.2,0.05));
 
 /* 牆邊地上排黑螢幕（背面朝房間） */
 var officeFloorMonitors=new THREE.Group(); officeFloorMonitors.position.set(3.66,0,1.45); officeFloorMonitors.rotation.y=Math.PI/2; officeGroup.add(officeFloorMonitors);
-[-0.42,0,0.42].forEach(function(mx,i){
-  var fm=monitor(officeFloorMonitors,mx,0.02,i%2?0.05:-0.03,0,officeScreenTex,0.95);
-  fm.rotation.x=-0.06;
+officeFloorMonitors.rotation.y=-Math.PI/2;
+officeFloorMonitors.add(rbox(1.72,.57,.45,.032,0xc9d0c6,0,.29,0));
+[-.55,0,.55].forEach(function(mx){
+  officeFloorMonitors.add(box(.51,.45,.025,0xe5e6dd,mx,.29,.225));
+  officeFloorMonitors.add(box(.14,.025,.026,0x777d83,mx,.4,.25));
+  monitor(officeFloorMonitors,mx,.58,-.04,0,officeScreenTex,.81);
 });
-officeFloorMonitors.add(box(0.2,0.26,0.012,0xfdf8ec,-0.42,0.42,-0.045));
 
 /* 紅色滅火器＋紅框＋牆上紅色標示色塊 */
 var officeExtinguisher=new THREE.Group(); officeExtinguisher.position.set(3.6,0,2.35); officeGroup.add(officeExtinguisher);
@@ -5854,8 +5855,8 @@ officeExtinguisher.add(box(0.14,0.2,0.015,0xf2d06b,0,0.58,-0.14));
 [[0,-0.34,0.8,0.07],[0,0.34,0.8,0.07],[-0.37,0,0.07,0.75],[0.37,0,0.07,0.75]].forEach(function(rp){
   var redStrip=box(rp[2],0.012,rp[3],0xc0272d,rp[0],0.012,rp[1]); officeExtinguisher.add(redStrip);
 });
-var extSign=box(0.2,0.52,0.02,0xc0272d,0.36,1.65,0); officeExtinguisher.add(extSign);
-[1.8,1.65,1.5].forEach(function(sy){ officeExtinguisher.add(box(0.11,0.09,0.022,0xffffff,0.36,sy,0)); });
+var extSign=box(0.2,0.52,0.02,0xc0272d,0.36,1.65,0); extSign.rotation.y=-Math.PI/2;officeExtinguisher.add(extSign);
+[1.8,1.65,1.5].forEach(function(sy){ officeExtinguisher.add(box(0.022,0.09,0.11,0xffffff,0.346,sy,0)); });
 
 /* 地上黑硬殼箱堆 */
 var officeHardCases=new THREE.Group(); officeHardCases.position.set(-2.72,0,1.3); officeGroup.add(officeHardCases);
@@ -5886,8 +5887,7 @@ tapeStrip(officeTape,0.63,0,0.09,1.2,0);
 officeTape.add(box(0.56,0.012,0.38,0xfdf8ec,0,0.012,0));
 officeTape.add(box(0.44,0.014,0.09,0xd96a8a,0,0.014,-0.07));
 officeTape.add(box(0.38,0.014,0.09,0xd96a8a,0,0.014,0.09));
-cardboardBox(officeTape,0.44,0.38,0.4,-0.32,0,-0.28,0.2,false);
-pcTower(officeTape,0.36,0,0.3,0.4,false);
+
 
 /* 牆上時鐘 */
 var officeClock=new THREE.Group(); officeClock.position.set(-0.72,0,-2.95); officeGroup.add(officeClock);
@@ -5910,6 +5910,10 @@ officeCctv.add(ball(0.045,0x1c1c20,0.15,2.6,0.13,0.35));
   officeGroup.add(box(0.022,0.06,0.32,0xffffff,rp[0],rp[1]-0.02,rp[2]));
 });
 
+officeGroup.children.slice(-6).forEach(function(mesh){
+  officeShell.push({mesh:mesh,x:mesh.position.x,z:mesh.position.z});
+});
+var overhead=officeGroup.children.filter(function(m){return m.position.y>2.85;}).concat([officeProjector,officeCctv]);
 /* ================= 角色 ================= */
 /* 全白素體的塗鴉貼圖：頭 / 身體 / 左右手 / 左右腳各一張。
    玩家和每個躲起來的小小人物各有一套，保護色互不干擾。 */
@@ -6124,7 +6128,7 @@ function roomZoneAt(x,z){
   }
   if(currentBase==="toys")return {id:null,name:"拼圖地墊",camoName:"馬卡龍地墊",camo:["#ffdfa2","#91dac7","#f1aca1","#94c5e9"],dist:bestD};
   if(activeStation)return {id:null,name:currentBase==="reef"?"海床上":"發射平台上",camoName:currentBase==="reef"?"淺金沙地":"藍灰合金",camo:currentBase==="reef"?["#eccb91","#deb982","#ffe4b1","#ba9465"]:["#48577a","#576689","#223253","#55eeff"],dist:bestD};
-  var nearWall=(x<-3.25||x>3.25||z<-2.25||z>2.25);
+  var nearWall=Math.abs(x)>ROOM.x-.75||Math.abs(z)>ROOM.z-.75;
   if(nearWall){
     return { id:null, name:"辦公室牆邊", camoName:"淺灰白牆面與淺色地板", camo:["#e6eae2","#e8e6da","#f4f6f2","#cdd4ca"], dist:bestD };
   }
@@ -6155,7 +6159,7 @@ function insideCollider(x,z,expand){
 /* 隨機一個房間裡任何可站的位置（避開家具本體、玩家起點、彼此太近） */
 function randomFreePos(existing){
   for(var attempt=0;attempt<240;attempt++){
-    var x=rand(-3.55,3.55), z=rand(-2.55,2.55);
+    var x=rand(.45-ROOM.x,ROOM.x-.45),z=rand(.45-ROOM.z,ROOM.z-.45);
     if(Math.hypot(x-MAP_SPAWN[currentBase][0],z-MAP_SPAWN[currentBase][1])<1.3) continue;
     if(insideCollider(x,z,0.22)) continue;
     var ok=true;
@@ -6257,7 +6261,7 @@ var OFFICE_ZONES=[
   { id:"projScreen", x:2.45, z:-2.85, name:"投影布幕前面", camoName:"布幕的白色", camo:["#f4f6f2","#e6eae2","#2a2a30","#d8dcd2"] },
   { id:"fireDoor", x:-2.9, z:2.8, name:"防火門黑地墊上", camoName:"金屬門與黑地墊", camo:["#b9bcba","#232328","#c9ccc9","#d92b2b"] },
   { id:"glassBoard", x:3.85, z:0.5, name:"玻璃白板前面", camoName:"玻璃白板的淺綠", camo:["#dcebe4","#e6eae2","#aab8b0","#d96a8a"] },
-  { id:"floorMonitors", x:3.6, z:1.45, name:"地上黑螢幕排旁邊", camoName:"螢幕背面的黑色", camo:["#1c1c20","#2a2a30","#e8e6da","#3a3f46"] }
+  { id:"floorMonitors", x:3.6, z:1.45, name:"備用螢幕櫃旁邊", camoName:"螢幕背面的黑色", camo:["#1c1c20","#2a2a30","#e8e6da","#3a3f46"] }
 ];
 OFFICE_SPOTS.forEach(function(sp){
   sp.checked=false; sp.hasHider=false; sp.isPlayerPoint=false; sp.baseId=sp.id;
@@ -6319,19 +6323,83 @@ var MAP_ITEMS={
     mapItem("projScreen","投影布幕",[officeProjScreen],2.75,0.3,"#f4f6f2",{zone:15}),
     mapItem("fireDoor","防火門",[officeFireDoor],1.2,0.35,"#b9bcba",{zone:16}),
     mapItem("glassBoard","玻璃白板",[officeGlassBoard],0.3,1.95,"#dcebe4",{zone:17}),
-    mapItem("floorMonitors","地上黑螢幕排",[officeFloorMonitors],0.45,1.35,"#1c1c20",{zone:18}),
+    mapItem("floorMonitors","備用螢幕櫃",[officeFloorMonitors],0.49,1.72,"#1c1c20",{zone:18,collider:11,tops:[.58]}),
     mapItem("clock","時鐘",[officeClock],0.5,0.25,"#e8eae4",{}),
     mapItem("projector","投影機",[officeProjector],0.45,0.4,"#d8dcd8",{}),
     mapItem("cctv","監視攝影機",[officeCctv],0.35,0.35,"#e8eae4",{})
   ]
 };
+var spaciousOffice=false;
+var officeLayout={
+  deskA:[-.64,-.94,2],deskB:[-.64,-.04,2],orangeTable:[-.31,3.18],
+  rack:[-4.57,-.39],shelf:[-4.57,1.52],lowShelf:[-3.06,-3.27],
+  hardCases:[-1.51,-3.32],boxes:[3.73,-3.19],cabinet:[4.61,-1.69],
+  orange:[4.6,-.16],floorMonitors:[4.65,1.41],extinguisher:[4.51,3.04],
+  tape:[3.17,1.36],glassdoor:[-4.88,-2.26],fireDoor:[-3.37,3.68],
+  whiteboard:[-3.36,-3.68],screens:[-.66,-3.68],projScreen:[1.86,-3.69],
+  glassBoard:[4.94,1.43],projector:[1.86,.19],clock:[4.08,-3.69],cctv:[-4.6,-3.36]
+};
+var supplyPositions={box1:[.88,-3.4],box2:[1.42,-3.4],box3:[2,-3.4],crate1:[2.59,3.4],bin1:[1.92,3.4],case1:[-.57,-3.4]};
+function officeDefaults(){
+  var data={officePlan:2};
+  Object.keys(officeLayout).forEach(function(id){
+    var p=officeLayout[id];data[id]={x:p[0],z:p[1],rot:(p[2]||0)*Math.PI/2};
+  });
+  return data;
+}
+function setOfficeSize(wide){
+  spaciousOffice=wide;
+  var factor=wide?1.25:1;
+  ROOM.x=4*factor;ROOM.z=3*factor;ED_S=80/factor;
+  officeShell.forEach(function(item){
+    var m=item.mesh;m.position.x=item.x*factor;m.position.z=item.z*factor;
+    if(m===officeFloor||m===officeCeil)m.scale.set(factor,factor,1);
+    else if(m.geometry.type==="PlaneGeometry")m.scale.x=factor;
+    else if(m.geometry.parameters.width>5)m.scale.x=factor;
+    else if(m.geometry.parameters.depth>5)m.scale.z=factor;
+  });
+  oldFloorSigns.forEach(function(m){m.visible=!wide;});
+  officeProps.forEach(function(p){
+    if(!p.original)p.original=[p.defX,p.defZ,p.defRot];
+    var a=wide?supplyPositions[p.id]:p.original;
+    p.defX=a[0];p.defZ=a[1];p.defRot=a[2]||0;
+  });
+  MAP_SPAWN.office=wide?[2.32,2.64]:[1.95,2.35];
+  MAP_MINI.office=wide?[1.98,1.45]:[1.35,1.85];
+}
+function adjustOfficeItem(it,spot){
+  var dir=it.curRot,c=Math.cos(dir),sn=Math.sin(dir);
+  function pt(x,z){return [it.curX+x*c+z*sn,it.curZ-x*sn+z*c];}
+  function bounds(w,d,dx,dz){
+    var ctr=pt(dx,dz),hw=(Math.abs(c)*w+Math.abs(sn)*d)/2,hd=(Math.abs(sn)*w+Math.abs(c)*d)/2;
+    Object.assign(colliders[it.collider],{minX:ctr[0]-hw,maxX:ctr[0]+hw,minZ:ctr[1]-hd,maxZ:ctr[1]+hd});
+  }
+  var coords={
+    deskA:[0,1.4,-.08,.02],deskB:[0,-1.4,.08,-.02],
+    orangeTable:[0,-1.52,.02,.02],rack:[.79,0,.35,0],shelf:[.78,0,.36,0],
+    cabinet:[-.78,0,-.34,0],orange:[-.79,0,-.37,0],
+    lowShelf:[0,.82,0,.33],boxes:[-.2,.91,-.2,.02],
+    hardCases:[0,.77,0,.03],extinguisher:[-.83,0,-.39,0],tape:[0,.95,0,0]
+  };
+  if(it.id==="deskA"||it.id==="deskB")bounds(4.09,1.47,0,it.id==="deskA"?.3:-.3);
+  if(it.id==="orangeTable")bounds(3.66,1.6,0,-.345);
+  if(it.id==="boxes")bounds(1.71,.91,-.07,.04);
+  if(it.id==="lowShelf")bounds(1.76,.62,0,0);
+  var p=coords[it.id];if(!p||!spot)return;
+  spot.check=pt(p[0],p[1]);spot.hide=pt(p[2],p[3]);
+  spot.peek=[spot.hide[0],spot.peek[1],spot.hide[1]];
+  spot.eye=[spot.hide[0],spot.eye[1],spot.hide[1]];
+  spot.face=Math.atan2(spot.check[0]-spot.hide[0],spot.check[1]-spot.hide[1]);
+}
+
 function defaultItemState(base){
+  if(base==="office")return officeDefaults();
   var st=base==="office"?{}:{theme:base};
   MAP_ITEMS[base].forEach(function(it){ st[it.id]={ x:it.defX, z:it.defZ, rot:0 }; });
   return st;
 }
 function currentItemState(base){
-  var st=base==="office"?{}:{theme:base};
+  var st=base==="office"?{officePlan:spaciousOffice?2:1}:{theme:base};
   MAP_ITEMS[base].forEach(function(it){ st[it.id]={ x:it.curX, z:it.curZ, rot:it.curRot }; });
   return st;
 }
@@ -6730,6 +6798,7 @@ function applyMap(base, state){
   base=state&&stationMaps[state.theme]&&!state.deskA?state.theme:base;
   if(!Object.prototype.hasOwnProperty.call(stationMaps,base))base="office";
   currentBase=base;
+  setOfficeSize(base==="office"&&(!state||state.officePlan===2));
   switchWorld(base);
   SPOTS=MAP_SPOTS[base];
   ZONES=MAP_ZONES[base];
@@ -6764,6 +6833,7 @@ function applyMap(base, state){
         var peek=xformPoint(b.peek[0],b.peek[2],it);
         sp.peek=[peek[0],b.peek[1],peek[1]];
         sp.face=b.face+it.curRot;
+        if(spaciousOffice)adjustOfficeItem(it,sp);
       }
     }
     if(it.zone>=0 && ZONES[it.zone]){
@@ -6788,6 +6858,9 @@ function applyMap(base, state){
   if(desc&&note&&activeStation){
     desc.textContent=currentBase==="toys"?"穿過積木城堡，跳上大鼓，繞到小熊和玩具火車背後找找看！":activeStation.id==="reef"?"穿過海蝕拱門，在沉船與巨大珍珠貝之間搜尋。別漏掉珊瑚叢旁的小身影！":"登上發射平台，繞過曙光號火箭。看看月球車後方、旋轉星核下方和深空天線旁邊。";
     note.textContent=currentBase==="toys"?"長按彩色骰子就能拖動，二段跳可以登上城門。":activeStation.id==="reef"?"長按紫色海膽可移開，二段跳能登上海蝕拱門。":"長按橘白色電池可移開，利用跳台跳上太空艙。";
+  }else if(desc&&note&&spaciousOffice){
+    desc.textContent="中央是六人辦公區，兩側走道通往測試台、列印區與收納櫃。別忘了檢查桌下和紙箱後面。";
+    note.textContent="長按拖開小道具，也能跳上桌面或層架。";
   }else if(desc&&note){
     desc.innerHTML="這是照辦公室照片重建的地圖：金屬網架層架、橘色長桌、綠隔板辦公桌、投影布幕、玻璃白板、淺綠置物櫃、滅火器和紙箱堆……到處都可能藏著小小人物。人物固定小小的、一開始是全白的，<b>站好躲起來後選顏色、直接在小人身上塗</b>，還能跳上桌子、箱子和層架上面躲。";
     note.textContent="辦公室是照你傳的照片重建的（沒有真人，螢幕、白板和標示只有簡化色塊）。多人連線在上方，單人模式在下方。";
@@ -6804,7 +6877,7 @@ function doorEntry(){
   var it=mapItemById(currentBase,"glassdoor");
   if(!it) return [-0.7,-2.66];
   var dx=-it.curX, dz=-it.curZ, d=Math.hypot(dx,dz)||1;
-  return [clamp(it.curX+dx/d*0.55,-3.6,3.6), clamp(it.curZ+dz/d*0.55,-2.6,2.6)];
+  return [clamp(it.curX+dx/d*0.55,.4-ROOM.x,ROOM.x-.4), clamp(it.curZ+dz/d*0.55,.4-ROOM.z,ROOM.z-.4)];
 }
 
 /* ================= 粒子（愛心/星星爆發） ================= */
@@ -6936,8 +7009,8 @@ function mpSendProp(prop){
 function mpApplyPropMove(id,x,z){
   var prop=movableById(id);
   if(!prop) return;
-  prop.group.position.x=clamp(x,-3.7,3.7);
-  prop.group.position.z=clamp(z,-2.75,2.75);
+  prop.group.position.x=clamp(x,.3-ROOM.x,ROOM.x-.3);
+  prop.group.position.z=clamp(z,.25-ROOM.z,ROOM.z-.25);
   updateMovableBounds(prop);
 }
 var dragProp=null, dragPointerId=null, dragOffset={x:0,z:0}, dragSyncAcc=0;
@@ -6981,8 +7054,8 @@ function propDragMove(e){
   if(!dragProp || e.pointerId!==dragPointerId) return false;
   var pt=floorPointAt(e.clientX,e.clientY);
   if(pt){
-    var nx=clamp(pt.x+dragOffset.x,-3.7,3.7);
-    var nz=clamp(pt.z+dragOffset.z,-2.75,2.75);
+    var nx=clamp(pt.x+dragOffset.x,.3-ROOM.x,ROOM.x-.3);
+    var nz=clamp(pt.z+dragOffset.z,.25-ROOM.z,ROOM.z-.25);
     if(!propCollides(dragProp,nx,dragProp.group.position.z)) dragProp.group.position.x=nx;
     if(!propCollides(dragProp,dragProp.group.position.x,nz)) dragProp.group.position.z=nz;
     updateMovableBounds(dragProp);
@@ -7152,8 +7225,8 @@ function collide(pos, r, feetY){
   }
 }
 function segmentClear(ax,az,bx,bz){
-  var steps=activeStation?Math.max(2,Math.ceil(Math.hypot(bx-ax,bz-az)/.08)):22;
-  for(var i=activeStation?1:2;i<(activeStation?steps:steps-1);i++){
+  var steps=(activeStation||spaciousOffice)?Math.max(2,Math.ceil(Math.hypot(bx-ax,bz-az)/.08)):22;
+  for(var i=(activeStation||spaciousOffice)?1:2;i<((activeStation||spaciousOffice)?steps:steps-1);i++){
     var t=i/steps, x=lerp(ax,bx,t), z=lerp(az,bz,t);
     for(var j=0;j<colliders.length;j++){
       var c=colliders[j], e=0.2;
@@ -7166,12 +7239,12 @@ var LANE_POINTS=[[0,-0.2],[-2.85,-0.2],[2.25,-0.2],[0,-2.05],[2.25,-1.55],[-2.85
 function findPath(ax,az,bx,bz){
   if(segmentClear(ax,az,bx,bz)) return [[bx,bz]];
   var lanes=LANE_POINTS;
-  if(activeStation){
+  if(activeStation||spaciousOffice){
     lanes=[];
     colliders.forEach(function(c){
       [c.minX-.25,c.maxX+.25].forEach(function(x){
         [c.minZ-.25,c.maxZ+.25].forEach(function(z){
-          if(Math.abs(x)<3.79 && Math.abs(z)<2.79 && !insideCollider(x,z,.21)) lanes.push([x,z]);
+          if(Math.abs(x)<ROOM.x-.21 && Math.abs(z)<ROOM.z-.21 && !insideCollider(x,z,.21)) lanes.push([x,z]);
         });
       });
     });
@@ -7744,6 +7817,7 @@ function makeSearchQueue(){
   });
   var gx=[-3.2,-2.2,-1.2,-0.2,0.8,1.8,2.8];
   var gz=[-2.2,-1.3,-0.4,0.5,1.4,2.3];
+  if(spaciousOffice){gx=[-4.3,-3.4,-2.4,-1.3,0,1.2,2.1,3.1,4];gz=[-2.58,-1.68,-.66,.36,1.55,2.48,3.18];}
   gx.forEach(function(x){
     gz.forEach(function(z){
       var jx=x+rand(-0.25,0.25), jz=z+rand(-0.25,0.25);
@@ -8292,7 +8366,7 @@ function selectMap(id){
   persistMaps();
   renderMapChips();
   var um=selectedUserMap();
-  $("mapStatus").textContent="目前地圖："+(um?um.name:"辦公室（照片）")+
+  $("mapStatus").textContent="目前地圖："+(um?um.name:"辦公室")+
     "。多人遊玩時由房主選地圖，大家會用同一張。";
   if(typeof mp!=="undefined"&&mp.peer){
     mpSyncMapInfo();
@@ -8303,7 +8377,7 @@ function renderMapChips(){
   var box=$("mapChips");
   box.innerHTML="";
   var defs=[
-    { id:"office", name:"辦公室", tag:"照片重建", thumb:null }
+    { id:"office", name:"辦公室", tag:"六人工作區", thumb:null }
   ].concat(Object.values(stationMaps),userMaps.map(function(m){
     return { id:m.id, name:m.name, tag:"我的地圖", thumb:m.thumb||null, user:true };
   }));
@@ -8374,7 +8448,7 @@ function openMapEditor(opts){
   }
   /* 補齊缺少的家具（舊資料或新家具） */
   var defs=defaultItemState(base);
-  for(var k in defs) if(!items[k]) items[k]=defs[k];
+  for(var k in defs) if(!items[k]&&k!=="officePlan")items[k]=defs[k];
   edDraft={ base:base, items:items, editingId:editingId, thumb:thumb };
   edSelected=null;
   $("edTitle").textContent=editingId?"編輯地圖":"做一張新地圖";
@@ -8601,7 +8675,7 @@ function initMaps(){
   applySelectedMap();
   renderMapChips();
   var um=selectedUserMap();
-  $("mapStatus").textContent="目前地圖："+(um?um.name:"辦公室（照片）")+"。";
+  $("mapStatus").textContent="目前地圖："+(um?um.name:"辦公室")+"。";
 }
 
 
@@ -8624,7 +8698,7 @@ function mpSetBusy(busy){
 }
 function mpCurrentMapName(){
   var um=selectedUserMap();
-  return um?um.name:"辦公室（照片）";
+  return um?um.name:"辦公室";
 }
 function mpSyncMapInfo(){
   var el=$("mpMapInfo");
@@ -9823,6 +9897,7 @@ function animate(){
       camera.position.y+=rand(-sh,sh)*0.7;
       camera.rotation.z+=rand(-sh,sh)*0.35;
     }
+    if(currentBase==="office")overhead.forEach(function(m){m.visible=camera.position.y<ROOM.h-.12;});
     updateHunterIndicator();updateSight(dt);fadeBlockers(dt);
     updateParticles(dt);
     /* 腳下提示圈跟著玩家：躲藏時表示站這裡就能躲，
@@ -9988,7 +10063,7 @@ function prepareView(){
   var world=activeStation?activeStation.root:officeGroup;
   world.updateMatrixWorld(true);
   world.children.forEach(function(child){
-    if(child.visible && (child.isGroup || (child.isMesh && child.geometry.type!=="PlaneGeometry" && child.material.side!==THREE.BackSide)))occlusionTargets.push(child);
+    if((child.visible||overhead.includes(child)) && (child.isGroup || (child.isMesh && child.geometry.type!=="PlaneGeometry" && child.material.side!==THREE.BackSide)))occlusionTargets.push(child);
   });
   if(!activeStation)movableProps.forEach(function(p){occlusionTargets.push(p.group);});
 }
@@ -9999,7 +10074,7 @@ function fadeBlockers(dt){
   var dir=point.sub(camera.position),d=dir.length(),next=new Set();
   viewRay.set(camera.position,dir.normalize());viewRay.far=Math.max(0,d-.065);
   occlusionTargets.forEach(function(obj){
-    if(viewRay.intersectObject(obj,true).length){
+    if(obj.visible && viewRay.intersectObject(obj,true).length){
       obj.traverseVisible(function(m){if(m.isMesh&&m.material&&!Array.isArray(m.material))next.add(m);});
     }
   });
