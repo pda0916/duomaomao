@@ -654,7 +654,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-4（房主建房後請保持畫面開啟等待朋友；加入失敗時請把下方訊息截圖回報）</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-5（中繼連線：房主建房後保持畫面開啟，朋友輸入代碼或點連結加入；失敗請截圖回報）</p>
       </section>
 
       <div>
@@ -9340,16 +9340,13 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="12154";
+var MP_VERSION="12155";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
 var MP_ICE={ iceServers:[
   { urls:"stun:stun.l.google.com:19302" },
   { urls:"stun:stun1.l.google.com:19302" },
-  { urls:"turn:openrelay.metered.ca:80", username:"openrelayproject", credential:"openrelayproject" },
-  { urls:"turn:openrelay.metered.ca:443", username:"openrelayproject", credential:"openrelayproject" },
-  { urls:"turn:openrelay.metered.ca:443?transport=tcp", username:"openrelayproject", credential:"openrelayproject" },
   { urls:"turn:0.peerjs.com:3478", username:"peerjs", credential:"peerjsp" }
 ]};
 var mp={
@@ -9359,7 +9356,9 @@ var mp={
   remotes:{}, lastStates:{}, foundIds:{}, joinTimer:null, createTries:0,
   mapName:null, autoJoin:false, welcomed:false, lastStart:null,
   joinTries:0, helloTimer:null, createTimer:null, aliasPeer:null, retryPending:false,
-  keepTimer:null, hostReady:false
+  keepTimer:null, hostReady:false,
+  relay:null, relayBroker:0, relaySeq:0, seenMids:{}, seenOrder:[],
+  lastSeen:{}, relayTimers:[], hostSeenAt:0, transport:null, probeHost:null
 };
 function mpSetBusy(busy){
   $("mpCreate").disabled=!!busy;
@@ -9371,7 +9370,7 @@ function mpCurrentMapName(){
 }
 function mpSyncMapInfo(){
   var el=$("mpMapInfo");
-  if(!mp.peer||!mp.roomCode){ el.classList.remove("show"); el.textContent=""; return; }
+  if((!mp.peer&&mp.transport!=="relay")||!mp.roomCode){ el.classList.remove("show"); el.textContent=""; return; }
   el.textContent=mp.isHost
     ? "你選的地圖："+mpCurrentMapName()+"（朋友加入後會用同一張地圖，可在下方換）"
     : "房主選的地圖："+(mp.mapName||"開始時由房主決定");
@@ -9485,6 +9484,7 @@ function mpEnsurePeer(cb){
   tryCdn(0);
 }
 function mpCleanupPeer(){
+  mpRelayClose();
   if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
   if(mp.helloTimer){ clearInterval(mp.helloTimer); mp.helloTimer=null; }
   if(mp.createTimer){ clearTimeout(mp.createTimer); mp.createTimer=null; }
@@ -9494,7 +9494,7 @@ function mpCleanupPeer(){
   for(var id in mp.conns){ try{ mp.conns[id].close(); }catch(e){} }
   try{ if(mp.peer) mp.peer.destroy(); }catch(e){}
   try{ if(mp.aliasPeer) mp.aliasPeer.destroy(); }catch(e){}
-  mp.aliasPeer=null; mp.retryPending=false;
+  mp.aliasPeer=null; mp.retryPending=false; mp.lastSeen={}; mp.transport=null; mp.probeHost=null;
   mp.peer=null; mp.hostConn=null; mp.conns={};
   mp.isHost=false; mp.myId=null; mp.roomCode=null; mp.mapName=null;
   mp.players=[]; mp.phase="lobby"; mp.seekerId=null;
@@ -9507,7 +9507,7 @@ function mpCleanupPeer(){
   renderMpPlayers();
 }
 function mpLeaveRoom(msg){
-  var wasIn=!!mp.peer;
+  var wasIn=!!mp.peer||mp.transport==="relay";
   mpCleanupPeer();
   $("mpCode").value="1234";   /* 房間號碼預設 1234，可再改 */
   G.multi=false; G.mpRole=null; G.mpFound=false;
@@ -9524,19 +9524,224 @@ function mpShowRoomBox(){
   $("mpJoin").classList.remove("invitePulse");
   mpSyncMapInfo();
 }
+
+/* ===== 中繼連線（MQTT over WebSocket，免伺服器公開 broker）=====
+   WebRTC 在手機行動網路（CGNAT）常 timeout：訊號通、資料通道開不起來。
+   改用 WSS 中繼同步遊戲訊息（443 連接埠，LINE/外部瀏覽器都能通），
+   PeerJS 保留為備援。訊息以 mid 去重，不會重複處理。 */
+var MP_BROKERS=["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt"];
+function mpUid(){ return "u"+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4); }
+function mpTopic(code,kind){ return "duomaomao/pda0916/room/"+code+"/"+kind; }
+function mqttEncLen(n){ var out=[]; do{ var b=n%128; n=Math.floor(n/128); if(n>0)b|=128; out.push(b); }while(n>0); return out; }
+function mqttStr(str){ var e=new TextEncoder().encode(str); return [e.length>>8,e.length&255].concat(Array.from(e)); }
+function mqttPacket(type,body){ return new Uint8Array([type].concat(mqttEncLen(body.length),body)); }
+function mpRelayClose(){
+  (mp.relayTimers||[]).forEach(function(t){ clearInterval(t); clearTimeout(t); });
+  mp.relayTimers=[];
+  if(mp.relay){ try{ mp.relay.ws.close(); }catch(e){} mp.relay=null; }
+}
+function mpRelayTimer(t){ mp.relayTimers.push(t); return t; }
+/* 連到 broker 並訂閱 topics；onMsg(topic,obj) 收訊息；onReady 連上；onFail 失敗 */
+function mpRelayConnect(topics,onMsg,onReady,onFail){
+  var brokerIdx=mp.relayBroker||0;
+  var attempt=function(idx){
+    if(idx>=MP_BROKERS.length){ if(onFail)onFail(); return; }
+    var ws, done=false, myId=mp.myId||mpUid();
+    try{ ws=new WebSocket(MP_BROKERS[idx],"mqtt"); }catch(e){ attempt(idx+1); return; }
+    ws.binaryType="arraybuffer";
+    var relay={ ws:ws, broker:idx, ready:false, buf:new Uint8Array(0) };
+    mp.relay=relay;
+    var failTimer=setTimeout(function(){ if(!done){ try{ws.close();}catch(e){} } },7000);
+    ws.onopen=function(){
+      var body=mqttStr("MQTT").concat([4,2,0,30],mqttStr("duomaomao-"+myId+"-"+Math.random().toString(36).slice(2,7)));
+      ws.send(mqttPacket(0x10,body));
+    };
+    ws.onmessage=function(ev){
+      var data=new Uint8Array(ev.data);
+      var buf=new Uint8Array(relay.buf.length+data.length);
+      buf.set(relay.buf); buf.set(data,relay.buf.length); relay.buf=buf;
+      while(relay.buf.length>=2){
+        var mul=1,len=0,pos=1,digit;
+        do{ if(pos>=relay.buf.length) return; digit=relay.buf[pos++]; len+=(digit&127)*mul; mul*=128; }while(digit&128);
+        if(relay.buf.length<pos+len) return;
+        var type=relay.buf[0]>>4, flags=relay.buf[0]&15;
+        var pkt=relay.buf.slice(pos,pos+len);
+        relay.buf=relay.buf.slice(pos+len);
+        if(type===2){ /* CONNACK */
+          if(pkt[1]!==0){ try{ws.close();}catch(e){} return; }
+          relay.ready=true; done=true; clearTimeout(failTimer); mp.relayBroker=idx;
+          var sub=[0,1]; topics.forEach(function(t){ sub=sub.concat(mqttStr(t),[0]); });
+          ws.send(mqttPacket(0x82,sub));
+          mpRelayTimer(setInterval(function(){ try{ if(ws.readyState===1)ws.send(new Uint8Array([0xC0,0])); }catch(e){} },20000));
+          if(onReady)onReady();
+        }else if(type===3){ /* PUBLISH */
+          var tlen=(pkt[0]<<8)|pkt[1];
+          var topic=new TextDecoder().decode(pkt.slice(2,2+tlen));
+          var off=2+tlen, qos=(flags>>1)&3;
+          if(qos>0){ var pid=(pkt[off]<<8)|pkt[off+1]; off+=2;
+            try{ ws.send(mqttPacket(0x40,[pid>>8,pid&255])); }catch(e){} }
+          var payload=new TextDecoder().decode(pkt.slice(off));
+          var obj=null; try{ obj=JSON.parse(payload); }catch(e){}
+          if(obj) onMsg(topic,obj);
+        }
+      }
+    };
+    ws.onerror=function(){};
+    ws.onclose=function(){
+      if(mp.relay!==relay) return;
+      if(!done){ clearTimeout(failTimer); attempt(idx+1); return; }
+      /* 已連上後斷線：自動重連同一 broker（房主/客人保持在線） */
+      relay.ready=false;
+      mpRelayTimer(setTimeout(function(){
+        if(mp.roomCode&&mp.transport==="relay") mpRelayReconnect(topics,onMsg,onReady);
+      },2000));
+    };
+  };
+  attempt(brokerIdx);
+}
+function mpRelayReconnect(topics,onMsg,onReady){
+  var old=mp.relay; mp.relay=null;
+  if(old){ try{old.ws.close();}catch(e){} }
+  mpRelayConnect(topics,onMsg,function(){
+    if(mp.isHost) mpRelayHostPresence();
+    if(onReady)onReady();
+  },function(){});
+}
+function mpRelayPublish(topic,obj){
+  if(!mp.relay||!mp.relay.ready||mp.relay.ws.readyState!==1) return false;
+  try{
+    var payload=new TextEncoder().encode(JSON.stringify(obj));
+    var body=mqttStr(topic).concat(Array.from(payload));
+    mp.relay.ws.send(mqttPacket(0x30,body));
+    return true;
+  }catch(e){ return false; }
+}
+function mpEnvelope(msg,exceptId){
+  return { from:mp.myId, except:exceptId||null, mid:mp.myId+"-"+(++mp.relaySeq), msg:msg };
+}
+function mpSeenMid(mid){
+  if(!mid) return false;
+  if(mp.seenMids[mid]) return true;
+  mp.seenMids[mid]=1; mp.seenOrder.push(mid);
+  if(mp.seenOrder.length>600){ var old=mp.seenOrder.splice(0,300); old.forEach(function(m){ delete mp.seenMids[m]; }); }
+  return false;
+}
+function mpDirect(id,msg){
+  if(mp.transport==="relay"){ mpRelayPublish(mpTopic(mp.roomCode,"to/"+id),mpEnvelope(msg)); return; }
+  if(mp.conns[id]){ try{ mp.conns[id].send(msg); }catch(e){} }
+}
+function mpRelayHostPresence(){
+  mpRelayPublish(mpTopic(mp.roomCode,"presence"),{ from:mp.myId, host:true, ts:Date.now() });
+}
+/* 房主（中繼）：先探測房號是否已被其他房主占用，再正式建房 */
+function mpRelayCreate(code){
+  mpCleanupPeer();
+  mp.isHost=true; mp.roomCode=code; mp.myId=mpUid(); mp.transport="relay"; mp.hostReady=false;
+  mpSetBusy(true);
+  mpStatus("正在建立房間 "+code+"（中繼連線）……");
+  var probed=false, occupiedBy=null;
+  var topics=[mpTopic(code,"presence"),mpTopic(code,"host"),mpTopic(code,"all")];
+  mpRelayConnect(topics,function(topic,obj){
+    if(topic.endsWith("/presence")){
+      if(obj.from&&obj.from!==mp.myId&&Date.now()-obj.ts<6000) occupiedBy=obj.from;
+      return;
+    }
+    if(!mp.hostReady) return;
+    if(topic.endsWith("/host")) mpRelayHostMsg(obj);
+  },function(){
+    /* 等 1.4 秒看有沒有別的房主在線（心跳每 2 秒） */
+    mpRelayTimer(setTimeout(function(){
+      if(mp.transport!=="relay"||mp.roomCode!==code) return;
+      if(occupiedBy){
+        if(!mp.codeChangedFrom) mp.codeChangedFrom=code;
+        mpRelayCreate(mpGenCode()); return;
+      }
+      mp.hostReady=true;
+      mp.players=[{ id:mp.myId, name:mpName(), host:true, role:null }];
+      mpSetBusy(false); mpShowRoomBox(); renderMpPlayers();
+      mpAliveSet("✅ 房間 "+code+" 等待朋友加入中（中繼連線正常，請保持畫面開啟）");
+      mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+code+"。把加入連結傳給朋友，等 1 位朋友加入即可開始。")
+        :"房間建立好了！把加入連結傳給朋友，或請朋友輸入房間碼 "+code+" 加入；沒朋友也可以直接按開始跟電腦玩。");
+      mp.codeChangedFrom=null;
+      mpRelayHostPresence();
+      mpRelayTimer(setInterval(mpRelayHostPresence,2000));
+      mpRelayTimer(setInterval(mpRelayHostSweep,3000));
+      sfxPop();
+    },1400));
+  },function(){
+    /* 中繼全失敗才退回 PeerJS */
+    mpStatus("中繼連線失敗，改用點對點連線建立房間……",true);
+    mp.transport=null; mpEnsurePeer(function(){ mpCleanupPeer(); mp.createTries=0; mpSetBusy(true); mpTryCreate(code); });
+  });
+}
+function mpRelayHostSweep(){
+  if(!mp.isHost||!mp.hostReady) return;
+  var now=Date.now();
+  Object.keys(mp.lastSeen).forEach(function(id){
+    if(now-mp.lastSeen[id]>12000) mpPlayerLeft(id);
+  });
+}
+function mpRelayHostMsg(env){
+  if(!env||!env.msg||env.from===mp.myId||mpSeenMid(env.mid)) return;
+  mp.lastSeen[env.from]=Date.now();
+  if(env.msg.type==="hello"){ mpHostHello(env.from,env.msg.name); return; }
+  if(env.msg.type==="ping") return;
+  mpHostHandle(env.msg,env.from);
+}
+/* 客人（中繼）：訂閱廣播+自己的頻道，向房主頻道送 hello */
+function mpRelayJoin(code){
+  var auto=mp.autoJoin;
+  mpCleanupPeer();
+  mp.autoJoin=auto; mp.welcomed=false; mp.isHost=false; mp.roomCode=code;
+  mp.myId=mpUid(); mp.transport="relay"; mp.hostSeenAt=0;
+  mpSetBusy(true);
+  mpStatus("正在加入房間 "+code+"（中繼連線）……");
+  if(auto) mpAutoJoinShow("正在加入房間 "+code+"…","中繼連線中，不用點任何按鈕，連上後會自動進入遊戲。");
+  var topics=[mpTopic(code,"all"),mpTopic(code,"to/"+mp.myId),mpTopic(code,"presence")];
+  var hello=function(){
+    mpRelayPublish(mpTopic(code,"host"),mpEnvelope({ type:"hello", name:mpName() }));
+  };
+  mpRelayConnect(topics,function(topic,obj){
+    if(topic.endsWith("/presence")){
+      if(obj.host) mp.hostSeenAt=Date.now();
+      return;
+    }
+    if(!obj||!obj.msg||obj.from===mp.myId||mpSeenMid(obj.mid)) return;
+    if(obj.except&&obj.except===mp.myId) return;
+    mp.hostSeenAt=Date.now();
+    mpDispatch(obj.msg,obj.from);
+  },function(){
+    hello();
+    mpRelayTimer(setInterval(function(){ if(!mp.welcomed) hello(); },2000));
+    mpRelayTimer(setInterval(function(){
+      if(mp.transport!=="relay") return;
+      mpRelayPublish(mpTopic(code,"host"),mpEnvelope({ type:"ping" }));
+      if(mp.welcomed&&mp.hostSeenAt&&Date.now()-mp.hostSeenAt>15000) mpHostGone();
+    },3000));
+    if(mp.joinTimer) clearTimeout(mp.joinTimer);
+    mp.joinTimer=setTimeout(function(){
+      if(mp.welcomed) return;
+      var reason=mp.hostSeenAt
+        ? "加入逾時（relay-timeout）：看到房主在線但沒收到回應，請房主保持畫面開啟再試一次。"
+        : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間碼打錯。";
+      mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再按一次「加入房間」。",true);
+      var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-5）。");
+    },14000);
+  },function(){
+    mpStatus("中繼連線失敗，改用點對點連線加入……",true);
+    mp.transport=null; mpEnsurePeer(function(){ mpDoJoin(code); });
+  });
+}
+
 function mpCreateRoom(){
   ensureAudio();
   mpEnsureName();
   var want=($("mpCode").value||"").trim().replace(/\D/g,"").slice(0,4);
   if(want.length!==4) want="1234";   /* 房間號碼預設 1234，可改其他 4 位數字 */
   $("mpCode").value=want;
-  mpEnsurePeer(function(){
-    mpCleanupPeer();
-    mp.createTries=0; mp.codeChangedFrom=null;
-    mpSetBusy(true);
-    mpStatus("正在建立房間 "+want+" ……");
-    mpTryCreate(want);
-  });
+  mp.createTries=0; mp.codeChangedFrom=null;
+  mpRelayCreate(want);
 }
 function mpTryCreate(code){
   code=code||mpGenCode();
@@ -9635,7 +9840,7 @@ function mpJoinRoom(auto){
     return;
   }
   if(auto) mpAutoJoinShow("正在加入房間 "+code+"…","不用點任何按鈕，連上後會自動進入遊戲。");
-  mpEnsurePeer(function(){ mpDoJoin(code); });
+  mpRelayJoin(code);
 }
 function mpDoJoin(code,prefix){
   var auto=mp.autoJoin;
@@ -9726,48 +9931,47 @@ function mpHostGone(){
   mpStatus("房主離開了，房間已結束。可以自己建立房間邀請朋友，或先玩下方單人模式。",true);
   if(inGame) goMenu();
 }
-function mpHostAccept(conn){
-  conn.on("open",function(){});
-  conn.on("data",function(msg){
-    if(!msg||!msg.type) return;
-    if(msg.type==="hello"){
-      var name=String(msg.name||"玩家").slice(0,12);
-      if(mp.conns[conn.peer] && mp.players.some(function(pl){ return pl.id===conn.peer; })){
-        /* 重送的 hello（加入者還沒收到 welcome）：只重送 welcome，不重複加名單 */
-        try{ conn.send({ type:"welcome", myId:conn.peer, roomCode:mp.roomCode, players:mp.players, mapName:mpCurrentMapName() }); }catch(e){}
+function mpHostHello(fromId,rawName){
+      var name=String(rawName||"玩家").slice(0,12);
+      if(mp.players.some(function(pl){ return pl.id===fromId; })){
+        mpDirect(fromId,{ type:"welcome", myId:fromId, roomCode:mp.roomCode, players:mp.players, mapName:mpCurrentMapName() });
         return;
       }
-      if(mp.players.length>=8 && !mp.players.some(function(pl){ return pl.id===conn.peer; })){
-        try{ conn.send({ type:"reject", reason:"房間已滿（最多 8 人）" }); }catch(e){}
-        setTimeout(function(){ try{ conn.close(); }catch(e){} },400);
+      if(mp.players.length>=8){
+        mpDirect(fromId,{ type:"reject", reason:"房間已滿（最多 8 人）" });
         return;
       }
-      mp.conns[conn.peer]=conn;
-      mp.players=mp.players.filter(function(pl){ return pl.id!==conn.peer; });
+      mp.conns[fromId]={ peer:fromId, open:true,
+        send:function(m){ mpDirect(fromId,m); }, close:function(){} };
+      mp.players=mp.players.filter(function(pl){ return pl.id!==fromId; });
       var inGame=(mp.phase==="hidePhase"||mp.phase==="seekPhase")&&mp.lastStart;
-      mp.players.push({ id:conn.peer, name:name, host:false, role:inGame?"hider":null });
-      conn.send({ type:"welcome", myId:conn.peer, roomCode:mp.roomCode, players:mp.players, mapName:mpCurrentMapName() });
+      mp.players.push({ id:fromId, name:name, host:false, role:inGame?"hider":null });
+      mpDirect(fromId,{ type:"welcome", myId:fromId, roomCode:mp.roomCode, players:mp.players, mapName:mpCurrentMapName() });
       if(inGame){
         /* 遊戲進行中點連結進來也直接進遊戲（當躲的人），不用等下一局 */
         var spawns={};
         for(var k in mp.lastStart.spawns) spawns[k]=mp.lastStart.spawns[k];
         var hi=mp.players.filter(function(pl){ return pl.role==="hider"; }).length-1;
-        spawns[conn.peer]=[MAP_SPAWN[currentBase][0]+(hi%3-1)*0.55,
+        spawns[fromId]=[MAP_SPAWN[currentBase][0]+(hi%3-1)*0.55,
                            MAP_SPAWN[currentBase][1]+Math.floor(hi/3)*0.55];
-        conn.send({ type:"start", players:mp.players, seekerId:mp.seekerId,
+        mpDirect(fromId,{ type:"start", players:mp.players, seekerId:mp.seekerId,
           base:mp.lastStart.base, items:mp.lastStart.items, spawns:spawns,
           mapName:mp.lastStart.mapName });
-        conn.send({ type:"phase", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft) });
-        mpBroadcast({ type:"joinedMid", player:{ id:conn.peer, name:name, host:false, role:"hider" } },conn.peer);
+        mpDirect(fromId,{ type:"phase", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft) });
+        mpBroadcast({ type:"joinedMid", player:{ id:fromId, name:name, host:false, role:"hider" } },fromId);
         mpStatus(name+" 中途加入了，已經直接進入遊戲當躲的人。");
       }else{
-        mpBroadcast(mpLobbyMsg(),conn.peer);
+        mpBroadcast(mpLobbyMsg(),fromId);
         mpStatus(name+" 加入了！等 1 位朋友即可開始，現在共 "+mp.players.length+" 人，可以按「開始多人遊戲」，也可以等更多朋友。");
       }
       renderMpPlayers();
       sfxPop();
-      return;
-    }
+}
+function mpHostAccept(conn){
+  mp.conns[conn.peer]=conn;
+  conn.on("data",function(msg){
+    if(!msg||!msg.type) return;
+    if(msg.type==="hello"){ mpHostHello(conn.peer,msg.name); return; }
     mpHostHandle(msg,conn.peer);
   });
   conn.on("close",function(){ mpPlayerLeft(conn.peer); });
@@ -9781,6 +9985,7 @@ function mpPlayerLeft(id){
     return pl.id!==id;
   });
   delete mp.conns[id];
+  delete mp.lastSeen[id];
   delete mp.lastStates[id];
   mpRemoveRemote(id);
   mpBroadcast(mpLobbyMsg());
@@ -9800,6 +10005,10 @@ function mpPlayerLeft(id){
   }
 }
 function mpBroadcast(msg,exceptId){
+  if(mp.transport==="relay"){
+    mpRelayPublish(mpTopic(mp.roomCode,"all"),mpEnvelope(msg,exceptId));
+    return;
+  }
   for(var id in mp.conns){
     if(id===exceptId) continue;
     try{ mp.conns[id].send(msg); }catch(e){}
@@ -9824,6 +10033,10 @@ function mpSend(msg){
       return;
     }
     mpDispatch(msg,mp.myId); return;
+  }
+  if(mp.transport==="relay"){
+    mpRelayPublish(mpTopic(mp.roomCode,"host"),mpEnvelope(msg));
+    return;
   }
   if(mp.hostConn&&mp.hostConn.open){
     try{ mp.hostConn.send(msg); }catch(e){}
@@ -10275,7 +10488,7 @@ function mpValidateFound(seekerId,targetId){
   var reject=function(){
     /* 判定沒過也要讓找的人知道，不要揮了完全沒反應 */
     if(seekerId===mp.myId) showToast("揮空了！再靠近一點揮愛的小手。",2200);
-    else if(mp.conns[seekerId]){ try{ mp.conns[seekerId].send({ type:"foundReject" }); }catch(e){} }
+    else mpDirect(seekerId,{ type:"foundReject" });
   };
   if(!seekerState||!targetState){ reject(); return; }
   var d=Math.hypot(seekerState.x-targetState.x,seekerState.z-targetState.z);
