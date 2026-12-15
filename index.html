@@ -630,15 +630,15 @@ document.addEventListener("touchmove", function(e){
           <button class="mpBtn" id="mpCreate" type="button">我當鬼・建立房間</button>
         </div>
         <div class="mpRow">
-          <input class="mpInput code" id="mpCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="1234" placeholder="4 位數字代碼" autocomplete="off">
+          <input class="mpInput code" id="mpCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="輸入 4 位數字代碼加入" autocomplete="off">
           <button class="mpBtn alt" id="mpJoin" type="button">加入房間</button>
         </div>
         <div id="mpRoomBox">
-          <div class="mpRoomLabel">房間代碼（預設 1234，可改其他 4 位數字，把這個傳給朋友）</div>
-          <div id="mpRoomCode">1234</div>
+          <div class="mpRoomLabel">房間代碼（隨機產生，把這個傳給朋友）</div>
+          <div id="mpRoomCode">----</div>
           <p id="mpAlive" style="margin:4px 0 0;font-size:13px;font-weight:800;color:#8ef0b3;text-align:center"></p>
           <p class="mpHint" style="margin:6px 0 0">按「用 LINE 傳送」選好友就能把房間碼傳過去；朋友點連結就會自動加入房間當躲的人、直接進入遊戲，不用再點任何畫面；你就是鬼，先等他們躲好上色，時間到再去找。</p>
-          <input id="mpLink" type="text" readonly aria-label="邀請連結" value="https://pda0916.github.io/duomaomao/?openExternalBrowser=1&amp;room=1234">
+          <input id="mpLink" type="text" readonly aria-label="邀請連結" value="https://pda0916.github.io/duomaomao/?openExternalBrowser=1">
           <div class="mpRow" style="margin-top:8px">
             <a class="mpBtn line" id="mpLineShare" href="#" target="_blank" rel="noopener">用 LINE 傳送房間碼</a>
             <button class="mpBtn" id="mpCopySuffix" type="button">一鍵複製加入連結</button>
@@ -654,7 +654,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-5（中繼連線：房主建房後保持畫面開啟，朋友輸入代碼或點連結加入；失敗請截圖回報）</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1215-6（中繼連線・房間號碼隨機產生：房主建房後保持畫面開啟，朋友輸入代碼或點連結加入；失敗請截圖回報）</p>
       </section>
 
       <div>
@@ -9340,7 +9340,7 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="12155";
+var MP_VERSION="12156";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
@@ -9509,7 +9509,7 @@ function mpCleanupPeer(){
 function mpLeaveRoom(msg){
   var wasIn=!!mp.peer||mp.transport==="relay";
   mpCleanupPeer();
-  $("mpCode").value="1234";   /* 房間號碼預設 1234，可再改 */
+  $("mpCode").value="";   /* 離開房間後清空代碼，下次建立隨機產生 */
   G.multi=false; G.mpRole=null; G.mpFound=false;
   if(msg) mpStatus(msg,false);
   return wasIn;
@@ -9726,7 +9726,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間碼打錯。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再按一次「加入房間」。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-5）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1215-6）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -9738,7 +9738,7 @@ function mpCreateRoom(){
   ensureAudio();
   mpEnsureName();
   var want=($("mpCode").value||"").trim().replace(/\D/g,"").slice(0,4);
-  if(want.length!==4) want="1234";   /* 房間號碼預設 1234，可改其他 4 位數字 */
+  if(want.length!==4) want=mpGenCode();   /* 房間號碼隨機產生 4 位數字，可手動修改 */
   $("mpCode").value=want;
   mp.createTries=0; mp.codeChangedFrom=null;
   mpRelayCreate(want);
