@@ -651,7 +651,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-6</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-7</p>
       </section>
 
       <div>
@@ -8155,7 +8155,7 @@ function tweenVal(from,to,dur,set,done){
 var toastTimer=null;
 function showToast(text, dur){
   /* 遊戲說明類長提示不再顯示，避免擋住畫面中央；只保留短事件回饋 */
-  if(/點上方|搖桿|滑動|滑螢幕|長按道具|靠眼睛|空中再按|白色小人走到|你是找的人|你是躲的人|時間到，開始找人|找的人來了|避開紅色視線|站好了|已重新躲好|畫好了|人物已變成腳下|姿勢換成|走近一點，才能用手|躲的人還在躲藏|移動後停下|站穩就躲好/.test(text)) return;
+  if(/點上方|搖桿|滑動|滑螢幕|長按道具|靠眼睛|空中再按|白色小人走到|你是找的人|你是躲的人|時間到，開始找人|找的人來了|避開紅色視線|站好了|已重新躲好|畫好了|人物已變成腳下|人物已依部位|姿勢換成|走近一點，才能用手|躲的人還在躲藏|移動後停下|站穩就躲好/.test(text)) return;
   var el=$("toast");
   el.textContent=text;
   el.classList.add("show");
@@ -9169,10 +9169,10 @@ function bodyPaintEnd(e){
   updateCamoMatch();   /* 同步保護色給其他玩家 */
 }
 
-/* ---- 自動背景色：站在什麼顏色的上面，人物就變成什麼顏色 ----
-   從人物腳下往下打射線，取站立面（地板、桌面、沙發、櫃子頂等）
-   腳下位置的顏色：有貼圖取打到位置的像素平均，沒貼圖取材質色。
-   人物全身塗成那個顏色；移動換位置再按一次就重新吸取。
+/* ---- 自動背景色：分部位融入背景 ----
+   頭、身體、手、腳各自吸取該部位周圍背景顏色（正下方表面或正後方
+   近距離牆/樹幹/灌木）：有貼圖取打到位置的像素平均，沒貼圖取材質色。
+   例如頭綠色、身體腳土色；移動換位置/換姿勢再按一次就重新吸取。
    之後可手動選色在人物身上微調。保護色透過 updateCamoMatch 同步。 */
 var autoCamoSpotKey=null;
 function sampleSurfaceColor(hit, allowWhite){
@@ -9206,7 +9206,7 @@ function sampleSurfaceColor(hit, allowWhite){
   }catch(e){}
   return null;
 }
-function standingSurfaceColor(){
+function collectSceneMeshes(){
   var root=activeStation?activeStation.root:officeGroup;
   var meshes=[];
   function collect(from){
@@ -9218,17 +9218,21 @@ function standingSurfaceColor(){
     });
   }
   collect(root);
-  /* 可拖動紙箱/小道具也算站立面（辦公室的道具不在 officeGroup 裡） */
+  /* 可拖動紙箱/小道具也算背景表面（辦公室的道具不在 officeGroup 裡） */
   if(typeof movableProps!=="undefined" && movableProps)
     movableProps.forEach(function(p){ if(p.group) collect(p.group); });
+  return meshes;
+}
+function standingSurfaceColor(){
+  var meshes=collectSceneMeshes();
   /* 先取正腳下，取不到再試腳邊四個小偏移 */
   var offsets=[[0,0],[0.05,0],[-0.05,0],[0,0.05],[0,-0.05]];
-  for(var k=0;k<offsets.length;k++){
+  for(var k=0;k<offsets.length;k++) {
     var origin=new THREE.Vector3(playerPos.x+offsets[k][0],playerPos.y+0.18,playerPos.z+offsets[k][1]);
     paintRaycaster.set(origin,new THREE.Vector3(0,-1,0));
     paintRaycaster.far=playerPos.y+0.45;   /* 一路打到地板 */
     var hits=paintRaycaster.intersectObjects(meshes,false);
-    for(var i=0;i<hits.length;i++){
+    for(var i=0;i<hits.length;i++) {
       if(hits[i].distance<0.02) continue;
       if(hits[i].point.y>playerPos.y+0.035) continue;   /* 腳底以上的東西不算站立面 */
       var c=sampleSurfaceColor(hits[i],true);
@@ -9239,20 +9243,99 @@ function standingSurfaceColor(){
   paintRaycaster.far=Infinity;
   return null;
 }
-function applyAutoCamo(force){
-  if(G.mode!=="hide") return false;   /* 移動中也可以自動變目前站著的顏色 */
-  var key=(G.hiddenSpot?G.hiddenSpot.id:"move")+"@"+Math.round(playerPos.x*2)+","+Math.round(playerPos.y*10)+","+Math.round(playerPos.z*2);
-  if(!force && autoCamoSpotKey===key) return false;   /* 同一位置只自動上一次，不蓋掉手動微調 */
-  autoCamoSpotKey=key;
-  var color=standingSurfaceColor();
-  if(!color){
-    var spot=G.hiddenSpot;
-    color=(spot && spot.camo && spot.camo[0])||"#e8e6da";
+/* ---- 分部位自動背景色：頭、身體、手、腳各自融入自己周圍的背景 ----
+   例如森林趴下時頭靠綠色草地/樹葉就變綠色、身體和腳在土色地面就變土色，
+   不是全身單一腳下顏色。每個部位取色方式：
+   1) 該部位正下方表面（趴/坐/蹲在地面邊界時，頭下是草地、身體下是泥土）
+   2) 該部位正後方近距離背景（站/蹲靠牆、樹幹、灌木時，頭後是牆/葉色）
+   後方背景夠近（貼著躲）時優先，否則用正下方表面色。 */
+function partWorldCenter(part){
+  var box=new THREE.Box3(), tmp=new THREE.Box3(), found=false;
+  playerPaintMeshes.forEach(function(m){
+    if(m.userData.paintPart!==part) return;
+    tmp.setFromObject(m);
+    if(!isFinite(tmp.min.x)) return;
+    if(!found){ box.copy(tmp); found=true; } else box.union(tmp);
+  });
+  if(found) return box.getCenter(new THREE.Vector3());
+  return new THREE.Vector3(playerPos.x,playerPos.y+0.15,playerPos.z);
+}
+function samplePartBackgroundColor(part, meshes){
+  var c=partWorldCenter(part);
+  var downColor=null, behindColor=null, behindDist=Infinity;
+  /* 1) 部位正下方表面 */
+  paintRaycaster.set(new THREE.Vector3(c.x,c.y+0.03,c.z),new THREE.Vector3(0,-1,0));
+  paintRaycaster.far=Math.max(0.2,c.y-playerPos.y+0.5);
+  var hits=paintRaycaster.intersectObjects(meshes,false);
+  for(var i=0;i<hits.length;i++){
+    if(hits[i].distance<0.015) continue;
+    if(hits[i].point.y>c.y+0.02) continue;
+    downColor=sampleSurfaceColor(hits[i],true);
+    if(downColor) break;
   }
-  paintCamouflage(paintParts,[color]);   /* 全身變成腳下站著的顏色 */
-  selectPaintColor(color,null,false);
-  updateCamoMatch();   /* 同步保護色給其他玩家 */
-  showToast("人物已變成腳下站著的顏色！換位置再按一次重新吸取",2400);
+  /* 2) 部位正後方背景（從鏡頭穿過部位往後打） */
+  var dir=c.clone().sub(camera.position);
+  if(dir.lengthSq()>0.0001){
+    dir.normalize();
+    paintRaycaster.set(c.clone().addScaledVector(dir,0.05),dir);
+    paintRaycaster.far=1.4;
+    var bh=paintRaycaster.intersectObjects(meshes,false);
+    for(var j=0;j<bh.length;j++){
+      if(bh[j].distance<0.02) continue;
+      var bc=sampleSurfaceColor(bh[j],true);
+      if(bc){ behindColor=bc; behindDist=bh[j].distance; break; }
+    }
+  }
+  paintRaycaster.far=Infinity;
+  /* 貼著牆/樹幹/灌木躲時後方背景就是融入對象；離背景遠時用腳下/身下表面 */
+  if(behindColor && behindDist<0.5) return behindColor;
+  return downColor || behindColor || null;
+}
+function shadeColor(hex, f){
+  var rgb=hexRGB(hex);
+  return "#"+rgb.map(function(v){
+    return ("0"+Math.round(clamp(v*f,0,255)).toString(16)).slice(-2); }).join("");
+}
+function paintPartColor(part, color, blendColors){
+  var g=paintParts[part].ctx;
+  g.globalAlpha=1;
+  g.fillStyle=color;
+  g.fillRect(0,0,256,256);
+  /* 同色深淺斑塊＋少量鄰近部位色，讓邊界自然融入、不死板 */
+  for(var i=0;i<22;i++){
+    g.fillStyle=(i%5===4 && blendColors && blendColors.length)
+      ? blendColors[Math.floor(Math.random()*blendColors.length)]
+      : shadeColor(color,rand(0.86,1.12));
+    g.globalAlpha=(i%5===4)?rand(0.10,0.22):rand(0.35,0.7);
+    g.beginPath();
+    g.ellipse(Math.random()*256,Math.random()*256,rand(14,46),rand(9,30),Math.random()*Math.PI,0,7);
+    g.fill();
+  }
+  g.globalAlpha=1;
+  paintParts[part].tex.needsUpdate=true;
+}
+function applyAutoCamo(force){
+  if(G.mode!=="hide") return false;   /* 移動中也可以自動變目前位置的背景色 */
+  var key=(G.hiddenSpot?G.hiddenSpot.id:"move")+"@"+Math.round(playerPos.x*2)+","+Math.round(playerPos.y*10)+","+Math.round(playerPos.z*2)+",pose"+G.pose;
+  if(!force && autoCamoSpotKey===key) return false;   /* 同一位置姿勢只自動上一次，不蓋掉手動微調 */
+  autoCamoSpotKey=key;
+  var meshes=collectSceneMeshes();
+  var spot=G.hiddenSpot;
+  var fallback=standingSurfaceColor()||(spot && spot.camo && spot.camo[0])||"#e8e6da";
+  var parts=["head","torso","armL","armR","legL","legR"];
+  var colors={};
+  parts.forEach(function(part,pi){
+    colors[part]=samplePartBackgroundColor(part,meshes)
+      || (spot && spot.camo && spot.camo[pi%spot.camo.length])
+      || fallback;
+  });
+  var allColors=parts.map(function(part){ return colors[part]; });
+  parts.forEach(function(part){
+    paintPartColor(part,colors[part],allColors.filter(function(c){ return c!==colors[part]; }));
+  });
+  selectPaintColor(colors.torso,null,false);
+  updateCamoMatch();   /* 同步各部位保護色給其他玩家（mpSendPaint 逐部位傳） */
+  showToast("人物已依部位融入背景：頭、身體、手腳各吸周圍顏色",2400);
   return true;
 }
 $("autoCamoBtn").addEventListener("click",function(){
@@ -9393,7 +9476,7 @@ function foldPalette(){
 $("togglePalette").addEventListener("click",function(){
   ensureAudio(); sfxPop();
   enterPaintMode();   /* 點水彩筆進入畫畫獨立模式 */
-  applyAutoCamo(false);   /* 躲好點水彩筆，人物自動變成腳下站著的顏色 */
+  applyAutoCamo(false);   /* 躲好點水彩筆，人物各部位自動融入周圍背景 */
   G.paletteFolded=false;
   $("togglePalette").hidden=true;
   openCamo();
@@ -9503,7 +9586,7 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="121606";
+var MP_VERSION="121607";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
@@ -10076,7 +10159,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-6）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-7）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
