@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-43">
+<meta name="build-version" content="1216-44">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -445,7 +445,7 @@ document.addEventListener("touchmove", function(e){
   <div id="prompt"></div>
 
   <div id="joy"><div id="joyKnob"></div></div>
-  <button id="btnJump" type="button" title="爬（空白鍵）：靠近樹/牆/桌子按一下往上爬一階，搖桿往外推放手下來">爬</button>
+  <button id="btnJump" type="button" title="跳躍（空白鍵）：每跳約30公分，靠近牆/柱子/樹/桌子可一階一階跳上去，搖桿往外推放手下來">跳躍</button>
   <button id="btnAction" type="button">找找看</button>
 </div>
 
@@ -700,7 +700,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-43</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-44</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -9002,7 +9002,7 @@ var G = {
   hiddenSpot:null, graceLeft:0,
   seekerQueue:[], seekerChecks:0, seekerTotal:18,
   seekerEnterTimer:0, paletteFolded:true,
-  camoMatch:0, painting:false, standTimer:0, paletteSpotId:null, hideDist:1.5, hideDistTarget:1.5, pose:0, vy:0, grounded:true, shakeT:0, airVX:0, airVZ:0, moving:false, climb:false, climbT:0, climbNX:0, climbNZ:1,
+  camoMatch:0, painting:false, standTimer:0, paletteSpotId:null, hideDist:1.5, hideDistTarget:1.5, pose:0, vy:0, grounded:true, shakeT:0, airVX:0, airVZ:0, moving:false, climb:false, jumpT:0, climbNX:0, climbNZ:1,
   startTime:0, won:false
 };
 var playerPos = new THREE.Vector3(0,0,1.1);
@@ -9097,8 +9097,8 @@ function collide(pos, r, feetY){
       var nx=clamp(pos.x,c.minX,c.maxX), nz=clamp(pos.z,c.minZ,c.maxZ);
       var dx=pos.x-nx, dz=pos.z-nz, d2=dx*dx+dz*dz;
       if(d2>=r*r) continue;
-      /* 走上低階梯輔助：只有一小階（樓梯）自動走上去，桌子/高家具要按「爬」一階一階上 */
-      if(pos===playerPos && !G.climb && maxY>feetY+0.02 && maxY<=feetY+0.62 &&
+      /* 走上低階梯輔助：只有一小階（樓梯）自動走上去，桌子/高家具要按「跳躍」一階一階跳上 */
+      if(pos===playerPos && !G.climb && maxY>feetY+0.02 && maxY<=feetY+0.34 &&
          (!G.grounded || maxY<=feetY+0.24) &&
          supportHeight(nx,nz,maxY+0.01)>=maxY-0.04){
         var overhead=false;
@@ -9302,15 +9302,15 @@ function animateKid(kid, moving, phase, dt, bend, pose){
     }
   }
   if(kid.hand) kid.hand.rotation.x=swingHandX;
-  if(kid.climbing && kid.swingT<=0){
-    /* 爬的姿勢：雙手往上抓、雙腳輪流踩，身體貼著樹/牆/桌子 */
-    var ct=performance.now()*0.006, ca=Math.sin(ct)*0.55;
-    kid.armL.rotation.x=lerp(kid.armL.rotation.x,-2.55+ca,kFast);
-    kid.armR.rotation.x=lerp(kid.armR.rotation.x,-2.55-ca,kFast);
+  if(kid.jumping && kid.swingT<=0){
+    /* 跳的姿勢：雙手往上舉、雙腳彎曲分開，身體往前傾 */
+    var ct=performance.now()*0.006, ca=Math.sin(ct)*0.18;
+    kid.armL.rotation.x=lerp(kid.armL.rotation.x,-2.85+ca,kFast);
+    kid.armR.rotation.x=lerp(kid.armR.rotation.x,-2.85-ca,kFast);
     kid.armL.rotation.z=lerp(kid.armL.rotation.z,-0.35,kMed);
     kid.armR.rotation.z=lerp(kid.armR.rotation.z,0.35,kMed);
-    kid.legL.rotation.x=lerp(kid.legL.rotation.x,-0.85-ca*0.6,kFast);
-    kid.legR.rotation.x=lerp(kid.legR.rotation.x,-0.85+ca*0.6,kFast);
+    kid.legL.rotation.x=lerp(kid.legL.rotation.x,-1.05-ca,kFast);
+    kid.legR.rotation.x=lerp(kid.legR.rotation.x,0.55+ca,kFast);
     kid.legL.rotation.z=lerp(kid.legL.rotation.z,-0.22,kMed);
     kid.legR.rotation.z=lerp(kid.legR.rotation.z,0.22,kMed);
     kid.head.rotation.x=lerp(kid.head.rotation.x,-0.3,kMed);
@@ -9555,7 +9555,7 @@ function resetCommon(){
   playerBend=0;
   /* 每局開始都是全白的，躲好之後才能上保護色 */
   resetPaintSet(paintParts);
-  G.camoMatch=0; G.painting=false; G.standTimer=0; G.paletteSpotId=null; G.pose=0; G.vy=0; G.grounded=true; G.airJump=false; G.climb=false; G.climbT=0; player.climbing=false; G.moving=false; G.shakeT=0; player.swingT=0; player.spankT=0; seeker.swingT=0;
+  G.camoMatch=0; G.painting=false; G.standTimer=0; G.paletteSpotId=null; G.pose=0; G.vy=0; G.grounded=true; G.airJump=false; G.climb=false; G.jumpT=0; player.jumping=false; G.moving=false; G.shakeT=0; player.swingT=0; player.spankT=0; seeker.swingT=0;
   player.flattenT=0; player.flattenDone=false; player.body.scale.set(1,1,1);
   seeker.flattenT=0; seeker.flattenDone=false; seeker.body.scale.set(1,1,1);
   G.hideDist=1.5; G.hideDistTarget=1.5; camYawSm=camYaw; camPitchSm=camPitch; camDistSm=1.5; camTargetY=null;
@@ -9626,7 +9626,7 @@ function startSeek(){
   $("hud").classList.remove("hidden");saveControls();
   $("btnAction").textContent="愛的小手";
   setHUD("用愛的小手打到躲起來的小小人物！","小人物 0 / 3");
-  showToast("靠近樹/牆/桌子按「爬」一階一階往上。長按拖開道具，找到人按「愛的小手」！",4600);
+  showToast("靠近牆/柱子/樹/桌子按「跳躍」一階一階往上跳。長按拖開道具，找到人按「愛的小手」！",4600);
   sfxGiggle();
 }
 function startHide(){
@@ -9967,9 +9967,10 @@ function pressAction(){
   /* 躲藏不用按按鈕：站好就躲好，調色盤自動出現在旁邊 */
 }
 $("btnAction").addEventListener("pointerdown",function(e){ e.preventDefault(); pressAction(); });
-/* 爬：取代跳躍。靠近樹/牆/桌子/家具按一下往上爬一階（約 0.36 公尺），
-   一階一階往上；爬到家具頂自動站上去，在高處一樣能躲藏、上保護色。
-   爬在牆/樹上時搖桿沿牆橫移、往外推放手下來。 */
+/* 跳躍：每跳約 30 公分。空地原地跳起約 30 公分再落下；
+   靠近牆/柱子/樹/桌子往它跳，一跳往上 30 公分並貼著站穩，
+   再按再往上跳一階，跳到頂面站上去；在高處一樣能躲藏、上保護色。
+   貼在牆/樹上時搖桿沿表面橫移、往外推放手下來。 */
 function findClimbTarget(){
   var px=playerPos.x, pz=playerPos.z, py=playerPos.y;
   var fx=Math.sin(playerFace), fz=Math.cos(playerFace);   /* 面向 */
@@ -9978,24 +9979,24 @@ function findClimbTarget(){
     if(dist>0.68) return;
     var facing=-(fx*nx+fz*nz);   /* 面向表面時為正 */
     var score=dist-(facing>0.3?0.25:0);
-    if(score<bestScore){ bestScore=score; best={nx:nx,nz:nz,top:top,ax:ax,az:az}; }
+    if(score<bestScore){ bestScore=score; best={nx:nx,nz:nz,top:top,ax:ax,az:az,facing:facing}; }
   }
   /* 四面牆 */
   consider(-1,0,ROOM.x-px,ROOM.h,ROOM.x,pz);
   consider(1,0,px+ROOM.x,ROOM.h,-ROOM.x,pz);
   consider(0,-1,ROOM.z-pz,ROOM.h,px,ROOM.z);
   consider(0,1,pz+ROOM.z,ROOM.h,px,-ROOM.z);
-  /* 樹/桌子/家具等碰撞體 */
+  /* 柱子/樹/桌子/家具等碰撞體 */
   var list=MESH_COLLIDERS.length?MESH_COLLIDERS:colliders;
   for(var i=0;i<list.length;i++){
     var c=list[i];
     var minY=(c.minY===undefined?0:c.minY), maxY=(c.maxY===undefined?3:c.maxY);
-    if(maxY<=py+0.02) continue;          /* 頂面已在腳下以下，不用爬；只差一點也要能爬上頂 */
+    if(maxY<=py+0.02) continue;          /* 頂面已在腳下以下，不用跳；只差一點也要能跳上頂 */
     if(minY>py+0.72) continue;           /* 太高搆不到（頭頂以上的隔板） */
     var qx=clamp(px,c.minX,c.maxX), qz=clamp(pz,c.minZ,c.maxZ);
     var dx=px-qx, dz=pz-qz, d=Math.hypot(dx,dz);
     if(d<0.02){
-      /* 人在物件 footprint 內（站在上面或貼著）：往面向的反方向退到邊緣再爬 */
+      /* 人在物件 footprint 內（站在上面或貼著）：往面向的反方向退到邊緣再跳 */
       if(py>=maxY-0.05) continue;
       consider(-fx,-fz,0.3,maxY,qx,qz);
     }else{
@@ -10004,37 +10005,44 @@ function findClimbTarget(){
   }
   return best;
 }
-function pressClimb(){
+function pressJump(){
   ensureAudio();
   if(!activePlay()||paused||G.mpFound) return;
   if(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker") return;
-  if(G.checking || G.climbT>0) return;   /* 一階爬完才能再按下一階 */
-  if(!G.grounded && !G.climb) return;    /* 掉落中不能爬 */
+  if(G.checking || G.jumpT>0) return;   /* 一跳跳完才能再按下一跳 */
+  if(!G.grounded && !G.climb) return;    /* 空中/掉落中不能再跳 */
+  if(G.hiddenSpot) unhide();   /* 躲著按跳就站起來跳 */
   var t=findClimbTarget();
-  if(!t){ showToast("靠近樹、牆或桌子再按爬",1500); return; }
-  if(G.hiddenSpot) unhide();   /* 躲著按爬就站起來爬 */
-  var step=0.36, ceil=ROOM.h-0.45;
+  if(!t || (!G.climb && t.facing<=0)){
+    /* 空地跳：跳起約 30 公分再落下（vy 由 h=vy^2/2g 反推） */
+    G.climb=false; G.grounded=false; G.vy=Math.sqrt(2*9.8*0.30); G.standTimer=0;
+    G.airVX=moveVel.x*0.85; G.airVZ=moveVel.z*0.85;
+    sfxStep();
+    burst(new THREE.Vector3(playerPos.x,playerPos.y+0.04,playerPos.z),[0xffffff,0xffd97a],6,0.55);
+    return;
+  }
+  /* 往牆/柱子/樹/桌子跳：一跳往上約 30 公分 */
+  var step=0.30, ceil=ROOM.h-0.45;
   var toY=Math.min(playerPos.y+step,ceil);
   var ontoTop=false;
-  if(t.top<ceil && toY>=t.top-0.02){ toY=t.top; ontoTop=true; }   /* 最後一階站上頂面 */
+  if(t.top<ceil && toY>=t.top-0.02){ toY=t.top; ontoTop=true; }   /* 最後一跳站上頂面 */
   var tx,tz;
   if(ontoTop){ tx=t.ax-t.nx*0.20; tz=t.az-t.nz*0.20; }            /* 往頂面內側站 */
-  else{ tx=t.ax+t.nx*0.17; tz=t.az+t.nz*0.17; }                   /* 貼著表面爬 */
+  else{ tx=t.ax+t.nx*0.17; tz=t.az+t.nz*0.17; }                   /* 貼著表面站穩 */
   tx=clamp(tx,-ROOM.x+0.14,ROOM.x-0.14); tz=clamp(tz,-ROOM.z+0.14,ROOM.z-0.14);
   var fromX=playerPos.x, fromY=playerPos.y, fromZ=playerPos.z;
   G.climb=!ontoTop; G.climbNX=t.nx; G.climbNZ=t.nz;
-  G.grounded=true; G.vy=0; G.standTimer=0; G.climbT=0.34;
-  playerFace=Math.atan2(-t.nx,-t.nz);   /* 面向樹/牆/桌子 */
-  addTween(0.34,function(k){
+  G.grounded=true; G.vy=0; G.standTimer=0; G.jumpT=0.38;
+  playerFace=Math.atan2(-t.nx,-t.nz);   /* 面向牆/柱子/樹/桌子 */
+  addTween(0.38,function(k){
     playerPos.x=lerp(fromX,tx,k);
     playerPos.z=lerp(fromZ,tz,k);
-    playerPos.y=lerp(fromY,toY,k)+Math.sin(k*Math.PI)*0.03;   /* 一階一階往上挪 */
-  },function(){ playerPos.y=toY; G.climbT=0; });
+    playerPos.y=lerp(fromY,toY,k)+Math.sin(k*Math.PI)*0.14;   /* 跳的弧線，落點高約 30 公分 */
+  },function(){ playerPos.y=toY; G.jumpT=0; });
   sfxStep();
-  burst(new THREE.Vector3(playerPos.x,playerPos.y+0.05,playerPos.z),[0xffffff,0xa8e6c8],6,0.55);
+  burst(new THREE.Vector3(playerPos.x,playerPos.y+0.04,playerPos.z),[0xffffff,0xa8e6c8],6,0.55);
 }
-function pressJump(){ pressClimb(); }   /* 空白鍵/舊呼叫改走爬 */
-$("btnJump").addEventListener("pointerdown",function(e){ e.preventDefault(); pressClimb(); });
+$("btnJump").addEventListener("pointerdown",function(e){ e.preventDefault(); pressJump(); });
 $("btnSeekMode").addEventListener("click",startSeek);
 $("btnHideMode").addEventListener("click",startHide);
 $("btnAgain").addEventListener("click",function(){
@@ -11363,7 +11371,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-43）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-44）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -11832,7 +11840,7 @@ function mpUpdateRemotes(dt){
     g.scale.setScalar(cur+(targetScale-cur)*(1-Math.exp(-dt*6)));
     var moving=dist>0.06||!!r.run;
     if(moving) r.walk+=dt*11;   /* 遠端正常跑步動畫 */
-    r.kid.climbing=!!r.climb;
+    r.kid.jumping=!!r.climb;
     /* 遠端玩家一樣：移動正常跑步，停下回姿勢 */
     animateKid(r.kid,moving,r.walk,dt,0,
       (!moving&&r.role==="hider"&&!r.found)?(r.pose||0):null);
@@ -11848,7 +11856,7 @@ function mpUpdateRemotes(dt){
     mp.stateAcc=0;
     mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace,
       hidden:!!G.hiddenSpot&&!G.mpFound, found:G.mpFound, pose:G.pose,
-      climb:(G.climb||G.climbT>0)?1:0, run:G.moving?1:0 });
+      climb:(G.climb||G.jumpT>0)?1:0, run:G.moving?1:0 });
   }
 }
 /* ---- 保護色同步 ---- */
@@ -12647,9 +12655,9 @@ function updatePlayer(dt){
       (G.mpRole==="seeker" && G.phase==="seekPhase"));   /* 被拍扁消失後不能移動、不用跟在鬼後面 */
   }
   var moving=false;
-  if(G.climbT>0){ moveVel.x=0; moveVel.z=0; }   /* 爬一階的過程中不移動，爬完再操作 */
+  if(G.jumpT>0){ moveVel.x=0; moveVel.z=0; }   /* 跳一階的過程中不移動，跳完再操作 */
   else if(canMove && !G.checking && G.climb){
-    /* 爬在樹/牆上：搖桿往外推放手下來，沿表面橫移，往表面推不動（按爬往上） */
+    /* 貼在樹/牆上：搖桿往外推放手下來，沿表面橫移，往表面推不動（按跳躍往上） */
     var inpC=inputVector();
     if(inpC.mag>0.03){
       var cfx=-Math.sin(camYaw), cfz=-Math.cos(camYaw);
@@ -12712,8 +12720,8 @@ function updatePlayer(dt){
   }else{
     moveVel.x=0; moveVel.z=0;   /* 不能移動時不滑行（躲好/檢查中） */
   }
-  /* 高度物理：爬在樹/牆上時抓牢不掉；站在家具頂面、走出邊緣會掉下來 */
-  if(G.phase!=="menu" && !G.climb && G.climbT<=0){
+  /* 高度物理：貼在樹/牆上時抓牢不掉；站在家具頂面、走出邊緣會掉下來 */
+  if(G.phase!=="menu" && !G.climb && G.jumpT<=0){
     if(G.grounded){
       var sup=supportHeight(playerPos.x,playerPos.z,playerPos.y+0.09);
       if(sup>=playerPos.y-0.03) playerPos.y=sup;
@@ -12738,7 +12746,7 @@ function updatePlayer(dt){
   player.group.position.copy(playerPos);
   faceTowards(player.group,playerFace,dt,10,900);   /* 平滑轉向，上限 900 度/秒 */
   G.moving=moving;
-  player.climbing=!!(G.climb||G.climbT>0);
+  player.jumping=!!(G.climb||G.jumpT>0||!G.grounded);
   /* 不管選什麼姿勢：移動時正常跑步動畫，停下來回到選的姿勢 */
   animateKid(player,moving,walkPhase,dt,playerBend,
     (!moving&&G.grounded&&activePlay())?G.pose:null);
@@ -12924,9 +12932,9 @@ function updatePrompt(){
   var btn=$("btnAction");
   $("btnJump").style.display=
     (G.phase==="play"||G.phase==="hidePhase"||G.phase==="seekPhase") && !(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker")?"block":"none";
-  var jump=$("btnJump"), caption=(G.climb||G.climbT>0)?"再爬":G.grounded?"爬":"掉落";
+  var jump=$("btnJump"), caption=(G.climb||G.jumpT>0)?"再跳":G.grounded?"跳躍":"空中";
   if(jump.textContent!==caption) jump.textContent=caption;
-  jump.classList.toggle("air",!!(G.climb||G.climbT>0));
+  jump.classList.toggle("air",!!(G.climb||G.jumpT>0));
   jump.classList.toggle("spent",!G.grounded&&!G.climb);
   playerHand.visible=(isSeekerRole()&&G.phase!=="menu"&&G.phase!=="end");
   if(player.setGhost) player.setGhost(isSeekerRole()&&G.phase!=="menu");
@@ -13178,7 +13186,7 @@ function settings(){
   if(!activePlay()||!$("options").hidden)return;
   stopInput();paused=!G.multi;pausedAt=performance.now();
   $("options").hidden=false;$("optionTitle").textContent=paused?"已暫停 · 遊戲設定":"遊戲設定 · 多人遊戲仍在進行";
-  $("optionNote").textContent="按鍵會配合螢幕寬度調整。電腦 X 站立，C 蹲下，Z 趴下，B 坐下，F 舉手；按「爬」可一階一階爬樹/牆/桌子。";
+  $("optionNote").textContent="按鍵會配合螢幕寬度調整。電腦 X 站立，C 蹲下，Z 趴下，B 坐下，F 舉手；按「跳躍」可一階一階跳上牆/柱子/樹/桌子。";
   $("resumeGame").textContent=paused?"繼續遊戲":"返回遊戲";
 }
 function resumePlay(){
@@ -13511,7 +13519,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-43";
+  var BUILD="1216-44";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
