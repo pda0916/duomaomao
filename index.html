@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-25">
+<meta name="build-version" content="1216-26">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -691,7 +691,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-25</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-26</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -5613,10 +5613,10 @@ var MESH_COLLIDERS = [];   /* 依每個模型實際範圍生成的精準碰撞�
 /* 辦公室範圍（只保留辦公室地圖，房間地圖已移除） */
 var ROOM = { x:4, z:3, h:3 };
 /* 大型多房間地圖的邊界比單一房間大很多，套用地圖時依地圖調整 */
-var MAP_BOUNDS={ mansion:[11,8], home:[11,7.5], forest:[6,4.5], office2:[7,5] };
+var MAP_BOUNDS={ mansion:[11,8], home:[11,7.5], forest:[6,4.5], office2:[7,5], haunted:[7,5] };
 function hideSecs(){ return 30; }    /* 躲藏 30 秒（所有地圖） */
 function seekSecs(){ return 180; }  /* 鬼找人 180 秒（所有地圖） */
-function mapSpeedMul(){ return (currentBase==="mansion"||currentBase==="home"||currentBase==="forest"||currentBase==="office2")?1.25:1; } /* 大地圖走快一點 */
+function mapSpeedMul(){ return (currentBase==="mansion"||currentBase==="home"||currentBase==="forest"||currentBase==="office2"||currentBase==="haunted")?1.25:1; } /* 大地圖走快一點 */
 
 /* ================= 辦公室地圖（照使用者辦公室照片重建） =================
    金屬網架層架（印表機、黃色影印紙盒、鍵盤、主機）、橘色長桌與黑網椅、
@@ -8096,9 +8096,337 @@ function buildOffice2(){
   W.finish();
 }
 
+function buildHaunted(){
+  /* 鬼屋恐怖地圖：昏暗老木屋、紅燈籠搖晃、棺材蛛網燭光、漂浮鬼影裝飾（不血腥）。 */
+  var W=createWorld("haunted","鬼屋","紅燈籠・棺材・漂浮鬼影",[1.6,3.8],[-6.3,4.2]),root=W.root;
+  var wood=0x4a3421,wood2=0x5d422a,darkWood=0x33241a,wallC=0x3d4438,red=0xb81f24,
+      cloth=0x5a2e35,cloth2=0x3e4a3a,bone=0xd8cfb8,gray=0x6e6a60,
+      darkC=["#33241a","#4a3421","#3d4438","#b81f24"],woodC=["#4a3421","#5d422a","#33241a","#d8cfb8"],
+      redC=["#b81f24","#5a2e35","#33241a","#e8a33d"];
+  var thumbTex=canvasTex(512,288,function(c,w,h){
+    c.fillStyle="#141a16";c.fillRect(0,0,w,h);
+    c.fillStyle="#e8e4c8";c.beginPath();c.arc(440,52,30,0,7);c.fill();
+    c.fillStyle="#241a12";c.fillRect(120,110,272,178);
+    c.fillStyle="#171008";c.beginPath();c.moveTo(96,118);c.lineTo(256,38);c.lineTo(416,118);c.fill();
+    c.fillStyle="#0d0a06";c.fillRect(228,196,56,92);
+    [160,330].forEach(function(x){c.fillStyle="#7a1a1e";c.fillRect(x,150,44,58);
+      c.fillStyle="#e8a33d";c.fillRect(x+8,158,28,42);});
+    [92,420].forEach(function(x){c.fillStyle="#c1272d";c.beginPath();
+      c.ellipse(x,150,24,32,0,0,7);c.fill();c.fillStyle="#ffd98a";
+      c.beginPath();c.ellipse(x,150,10,16,0,0,7);c.fill();});
+    c.fillStyle="rgba(230,235,225,.85)";
+    c.beginPath();c.arc(256,150,20,Math.PI,0);c.lineTo(276,196);c.lineTo(264,186);
+    c.lineTo(256,198);c.lineTo(247,186);c.lineTo(236,196);c.closePath();c.fill();
+    c.fillStyle="#141a16";c.beginPath();c.arc(248,148,4,0,7);c.arc(264,148,4,0,7);c.fill();
+  });
+  W.thumb=thumbTex.image.toDataURL("image/jpeg",.85);
+  var shell=new THREE.Group();root.add(shell);W.wallGroup=shell;
+  var floorTex=canvasTex(512,512,function(c,w,h){
+    c.fillStyle="#3a2a1c";c.fillRect(0,0,w,h);
+    for(var i=0;i<6;i++){c.fillStyle=i%2?"#43301f":"#372818";c.fillRect(0,i*86,w,84);
+      c.fillStyle="#241a10";c.fillRect(0,i*86+82,w,4);
+      for(var j=0;j<40;j++){c.fillStyle="rgba(20,12,6,.35)";
+        c.fillRect(j*131%512,i*86+8+(j*37%66),46,3);}}
+  });
+  floorTex.wrapS=floorTex.wrapT=THREE.RepeatWrapping;floorTex.repeat.set(3,2);
+  var floor=new THREE.Mesh(new THREE.PlaneGeometry(14.4,10.4),
+    new THREE.MeshStandardMaterial({map:floorTex,roughness:1}));
+  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;shell.add(floor);
+  var wallTex=canvasTex(512,256,function(c,w,h){
+    c.fillStyle="#3d4438";c.fillRect(0,0,w,h);
+    for(var i=0;i<46;i++){c.fillStyle=i%3?"rgba(24,28,22,.5)":"rgba(96,102,84,.4)";
+      c.beginPath();c.ellipse(i*173%512,i*97%256,26+(i%5)*14,14+(i%4)*9,i,0,7);c.fill();}
+    c.strokeStyle="rgba(16,18,14,.65)";c.lineWidth=2;
+    for(var j=0;j<9;j++){c.beginPath();var x=j*61+20;c.moveTo(x,0);
+      c.lineTo(x+18,80);c.lineTo(x-8,160);c.lineTo(x+12,256);c.stroke();}
+    c.fillStyle="#2c2118";c.fillRect(0,226,w,30);
+  });
+  wallTex.wrapS=THREE.RepeatWrapping;wallTex.repeat.set(3,1);
+  var wallMat=new THREE.MeshStandardMaterial({map:wallTex,roughness:1});
+  function wall(w,h,d,x,y,z){
+    var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),wallMat);
+    m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;shell.add(m);return m;
+  }
+  wall(14.4,3.2,.18,0,1.6,-5.09);wall(14.4,3.2,.18,0,1.6,5.09);
+  wall(.18,3.2,10.4,-7.09,1.6,0);wall(.18,3.2,10.4,7.09,1.6,0);
+  /* 兩道隔牆分三區，中間留走廊門洞 */
+  [-2.3,2.3].forEach(function(x){
+    wall(.18,3.2,3.9,x,1.6,-3.05);wall(.18,3.2,3.9,x,1.6,3.05);
+    shell.add(box(.24,.5,2.2,darkWood,x,2.95,0));
+    shell.add(box(.26,2.5,.14,wood,x,1.25,-1.1),box(.26,2.5,.14,wood,x,1.25,1.1));
+  });
+  var ceil=new THREE.Mesh(new THREE.PlaneGeometry(14.4,10.4),mat(0x241c14,1));
+  ceil.rotation.x=Math.PI/2;ceil.position.y=3.2;shell.add(ceil);
+  for(var bi=-3;bi<=3;bi++)shell.add(box(.22,.2,10.4,darkWood,bi*2,3.08,0));
+  /* 北牆月光窗＋破窗簾、黃符紙色塊（無文字） */
+  [-4.6,0,4.6].forEach(function(x){
+    var win=new THREE.Group();win.position.set(x,1.85,-4.97);shell.add(win);
+    var glow=new THREE.Mesh(new THREE.PlaneGeometry(1.15,1.5),
+      new THREE.MeshBasicMaterial({color:0x8fa8c8}));
+    win.add(glow);
+    win.add(box(1.29,.09,.07,darkWood,0,.79,.02),box(1.29,.09,.07,darkWood,0,-.79,.02),
+            box(.09,1.66,.07,darkWood,-.62,0,.02),box(.09,1.66,.07,darkWood,.62,0,.02),
+            box(.05,1.5,.05,darkWood,0,0,.03),box(1.15,.05,.05,darkWood,0,.1,.03));
+    var cur=box(.34,1.35,.04,cloth,-.48,-.05,.07);cur.rotation.z=.06;win.add(cur);
+    var cur2=box(.26,.95,.04,cloth,.52,-.28,.07);cur2.rotation.z=-.1;win.add(cur2);
+  });
+  [[-6.94,-2.6,Math.PI/2],[-6.94,1.4,Math.PI/2],[6.94,-3.4,-Math.PI/2],[6.94,1.2,-Math.PI/2],
+   [-1.2,4.97,Math.PI],[3.8,4.97,Math.PI]].forEach(function(p,i){
+    var t=box(.24,.72,.02,0xe8c84a,p[0],1.7,p[1]);t.rotation.y=p[2];t.rotation.z=(i%3-1)*.07;
+    shell.add(t);
+    var seal=box(.1,.1,.025,red,p[0],1.48,p[1]);seal.rotation.y=p[2];shell.add(seal);
+  });
+  /* 入口破木門（鬼從此進） */
+  var door=new THREE.Group();door.position.set(-6.3,0,4.97);shell.add(door);
+  door.add(box(1.24,.12,.12,darkWood,0,2.42,0),box(.12,2.5,.12,darkWood,-.6,1.25,0),
+           box(.12,2.5,.12,darkWood,.6,1.25,0));
+  for(var di=-2;di<=2;di++){var plank=box(.21,2.34,.06,di%2?wood:wood2,di*.23,1.17,-.02);
+    plank.rotation.z=di===2?.05:0;door.add(plank);}
+  door.add(box(1.05,.14,.04,darkWood,0,1.85,-.07),box(1.05,.14,.04,darkWood,0,.55,-.07),
+           ball(.05,0x8a7a3a,.42,1.15,-.09));
+  /* 紅燈籠：走廊與各房間，搖晃＋暖光 */
+  var lanterns=[],flames=[];
+  function lantern(x,z,drop,light){
+    var pivot=new THREE.Group();pivot.position.set(x,3.05,z);root.add(pivot);
+    pivot.add(cyl(.012,.012,drop,0x1c1410,0,-drop/2,0,6));
+    var body=ball(.21,red,0,-drop-.2,0,.6);body.scale.y=.86;
+    body.material=new THREE.MeshStandardMaterial({color:red,roughness:.6,
+      emissive:0x7a1408,emissiveIntensity:.9});
+    pivot.add(body);
+    var core=ball(.1,0xffc46b,0,-drop-.2,0);
+    core.material=new THREE.MeshBasicMaterial({color:0xffc46b});pivot.add(core);
+    pivot.add(cyl(.09,.11,.05,0xc9a227,0,-drop-.015,0,12),
+              cyl(.11,.09,.05,0xc9a227,0,-drop-.39,0,12));
+    for(var ti=-1;ti<=1;ti++)pivot.add(cyl(.008,.008,.22,red,ti*.05,-drop-.53,0,5));
+    if(light){
+      var pl=new THREE.PointLight(0xff7a3d,5.5,6.5,1.9);
+      pl.position.set(0,-drop-.2,0);pivot.add(pl);
+      lanterns.push({pivot:pivot,light:pl,phase:x*1.7+z});
+    }else lanterns.push({pivot:pivot,light:null,phase:x*1.7+z});
+    return pivot;
+  }
+  lantern(-4.6,0,.55,true);lantern(0,0,.45,true);lantern(4.6,0,.55,true);
+  lantern(-4.6,-3.2,.7,false);lantern(4.6,3.2,.7,false);lantern(0,3.6,.65,false);
+  /* 蠟燭 */
+  function candle(g,x,y,z,s){
+    s=s||1;
+    g.add(cyl(.035*s,.045*s,.16*s,bone,x,y+.08*s,z,10));
+    var f=ball(.028*s,0xffb84d,x,y+.2*s,z);
+    f.material=new THREE.MeshBasicMaterial({color:0xffb84d});
+    f.scale.y=1.7;g.add(f);flames.push(f);
+    return f;
+  }
+  /* 蛛網：牆角半透明扇面＋放射線 */
+  function cobweb(x,y,z,ry){
+    var web=new THREE.Group();web.position.set(x,y,z);web.rotation.y=ry;root.add(web);
+    var m=new THREE.Mesh(new THREE.CircleGeometry(.62,9,0,Math.PI/2),
+      new THREE.MeshBasicMaterial({color:0xd8dcd2,transparent:true,opacity:.22,
+        side:THREE.DoubleSide,depthWrite:false}));
+    web.add(m);
+    for(var i=0;i<=4;i++){var a=i*Math.PI/8;
+      var line=box(.62,.008,.008,0xe8ece2,Math.cos(a)*.31,Math.sin(a)*.31,.005);
+      line.rotation.z=a;line.material=new THREE.MeshBasicMaterial({color:0xe8ece2,
+        transparent:true,opacity:.45});web.add(line);}
+    [.22,.4,.56].forEach(function(r){
+      var arc=new THREE.Mesh(new THREE.TorusGeometry(r,.006,5,18,Math.PI/2),
+        new THREE.MeshBasicMaterial({color:0xe8ece2,transparent:true,opacity:.4}));
+      web.add(arc);});
+  }
+  cobweb(-6.9,2.55,-4.9,0);cobweb(6.9,2.55,-4.9,-Math.PI/2);
+  cobweb(-2.42,2.55,-4.9,0);cobweb(2.42,2.55,4.9,Math.PI);
+  cobweb(-6.9,2.55,4.9,Math.PI/2);
+  /* 漂浮鬼影裝飾（半透明，不擋人、不血腥） */
+  var ghosts=[];
+  function ghostDeco(x,z,scale,phase){
+    var gh=new THREE.Group();gh.position.set(x,1.5,z);root.add(gh);
+    var gm=new THREE.MeshStandardMaterial({color:0xe6ebdf,roughness:.9,
+      transparent:true,opacity:.5,emissive:0x5a6a72,emissiveIntensity:.35});
+    var head=new THREE.Mesh(new THREE.SphereGeometry(.24,20,16),gm);
+    head.position.y=.42;gh.add(head);
+    var bodyM=new THREE.Mesh(new THREE.CylinderGeometry(.2,.34,.78,16,1,true),gm);
+    bodyM.position.y=-.08;gh.add(bodyM);
+    for(var i=0;i<6;i++){var a=i/6*Math.PI*2;
+      var tip=new THREE.Mesh(new THREE.ConeGeometry(.09,.24,8),gm);
+      tip.position.set(Math.sin(a)*.27,-.55,Math.cos(a)*.27);tip.rotation.x=Math.PI;gh.add(tip);}
+    for(var s of [-1,1]){
+      var eye=ball(.035,0x14181c,s*.085,.47,.21);eye.scale.y=1.7;gh.add(eye);
+      var arm=new THREE.Mesh(new THREE.CylinderGeometry(.045,.07,.5,9),gm);
+      arm.position.set(s*.3,.22,.06);arm.rotation.z=s*1.05;gh.add(arm);
+    }
+    var mouth=ball(.045,0x14181c,0,.3,.215);mouth.scale.y=1.5;gh.add(mouth);
+    gh.scale.setScalar(scale);
+    ghosts.push({g:gh,x:x,z:z,phase:phase});
+    return gh;
+  }
+  ghostDeco(-4.4,-1.9,1,0);ghostDeco(1.5,-2.2,.8,2.1);ghostDeco(5.2,1.6,1.1,4.2);
+  ghostDeco(-1.4,2.4,.7,1.3);
+  /* 家具小幫手 */
+  function oldChair(g,x,z,ry,tilt){
+    var ch=new THREE.Group();ch.position.set(x,0,z);ch.rotation.y=ry;
+    if(tilt)ch.rotation.z=tilt;g.add(ch);
+    ch.add(box(.46,.05,.44,wood,0,.45,0));
+    [[-.2,-.19],[.2,-.19],[-.2,.19],[.2,.19]].forEach(function(p){
+      ch.add(box(.05,.45,.05,darkWood,p[0],.22,p[1]));});
+    ch.add(box(.05,.62,.05,darkWood,-.2,.78,-.2),box(.05,.62,.05,darkWood,.2,.78,-.2),
+           box(.45,.1,.04,wood2,0,1.02,-.2),box(.45,.08,.04,wood2,0,.76,-.2));
+    return ch;
+  }
+  var g;
+  /* 西房：棺材 */
+  g=W.landmark("coffin","棺材",-5.6,-3.6,1.1,2.2,.68,[1,0],darkC);
+  g.add(box(.82,.5,1.9,darkWood,0,.32,.12),box(1.02,.5,.72,wood,0,.32,-.78));
+  g.add(box(.9,.1,2.0,wood2,0,.62,.06),box(1.1,.1,.8,wood,0,.62,-.78));
+  var lid=box(.86,.07,1.7,wood2,.34,.72,.3);lid.rotation.z=.16;lid.rotation.y=.2;g.add(lid);
+  g.add(box(.3,.04,.3,0xc9a227,0,.7,-.78));
+  candle(g,-.55,0,-1.15,1.3);candle(g,.55,0,-1.2,1);candle(g,-.5,0,1.15,.9);
+  /* 西房：供桌燭光 */
+  g=W.landmark("altar","供桌",-6.25,-.1,.95,2.4,.92,[1,0],redC);
+  g.add(box(.8,.07,2.3,darkWood,0,.88,0),box(.72,.62,2.14,cloth,0,.52,0));
+  [[-.32,-1.05],[.32,-1.05],[-.32,1.05],[.32,1.05]].forEach(function(p){
+    g.add(box(.08,.88,.08,darkWood,p[0],.44,p[1]));});
+  g.add(box(.1,.5,.7,wood2,-.28,1.18,0),box(.06,.34,.5,0x2c2118,-.2,1.18,0));
+  [-.75,0,.75].forEach(function(z,i){candle(g,.18,.92,z,i===1?1.35:1);});
+  g.add(cyl(.16,.12,.1,0x8a6a2a,.05,.97,-.42,12),cyl(.16,.12,.1,0x8a6a2a,.05,.97,.42,12));
+  /* 西房：舊衣櫃 */
+  g=W.landmark("wardrobe","舊衣櫃",-6.3,2.7,.95,1.9,2.05,[1,0],woodC);
+  g.add(box(.85,2.0,1.8,wood,0,1.0,0),box(.92,.12,1.9,darkWood,0,2.06,0));
+  var doorA=box(.05,1.78,.82,wood2,.45,.98,-.44);g.add(doorA);
+  var doorB=box(.05,1.78,.82,wood2,.62,.98,.62);doorB.rotation.y=-.55;g.add(doorB);
+  g.add(box(.04,1.5,.6,0x1c1410,.44,.95,.42),ball(.035,0xc9a227,.5,1.0,-.08));
+  /* 西南：搖椅 */
+  g=W.landmark("rocking","搖椅",-3.9,3.8,1.0,1.0,.95,[0,-1],woodC);
+  oldChair(g,0,0,.5,0);
+  [-.24,.24].forEach(function(x){var r=box(.05,.05,.95,darkWood,x,.03,0);
+    r.rotation.y=.5;g.add(r);});
+  var doll=ball(.13,bone,.05,.62,.05);g.add(doll);
+  g.add(ball(.09,0x2c2118,.05,.78,.05),ball(.025,0x14181c,.0,.8,.13),
+        ball(.025,0x14181c,.1,.8,.13));
+  /* 中廳北：舊書櫃 */
+  g=W.landmark("bookshelf","舊書櫃",-1.25,-4.45,1.7,.75,1.95,[0,1],woodC);
+  g.add(box(1.66,1.95,.62,darkWood,0,.98,0));
+  [0.42,0.92,1.42].forEach(function(y,ri){
+    g.add(box(1.5,.05,.5,wood,0,y,.08));
+    for(var i=0;i<8;i++){if(ri===1&&i>5)continue;
+      var bk=box(.11,.34+(i%3)*.05,.34,[0x5a2e35,0x3e4a3a,0x4a3a5a,0x6b5a43,0x2e3a4a][(i+ri)%5],
+        -.66+i*.17,y+.2,.1);
+      if(ri===2&&i===7)bk.rotation.z=.35;g.add(bk);}
+  });
+  var fallen=box(1.1,.06,.4,wood2,.3,.06,.75);fallen.rotation.y=.4;g.add(fallen);
+  /* 中廳北：壁爐 */
+  g=W.landmark("fireplace","壁爐",.85,-4.5,1.7,.85,1.5,[0,1],
+    ["#6e4a3a","#33241a","#e86a2d","#8d8578"]);
+  g.add(box(1.66,1.5,.7,0x6e4a3a,0,.75,0),box(1.86,.12,.86,gray,0,1.55,0));
+  g.add(box(.92,.86,.1,0x180f08,0,.52,.32));
+  [-.22,0,.22].forEach(function(x){var log=cyl(.07,.07,.6,darkWood,x,.14,.36,8);
+    log.rotation.x=Math.PI/2;log.rotation.z=x;g.add(log);});
+  var fireGlow=ball(.3,0xe86a2d,0,.34,.38);fireGlow.scale.set(1.25,.85,.5);
+  fireGlow.material=new THREE.MeshBasicMaterial({color:0xe86a2d});g.add(fireGlow);
+  flames.push(fireGlow);
+  candle(g,-.62,1.61,0,1);candle(g,.62,1.61,0,.85);
+  var fireLight=new THREE.PointLight(0xff8a3d,4,5.5,1.9);
+  fireLight.position.set(.85,.7,-3.9);root.add(fireLight);
+  lanterns.push({pivot:null,light:fireLight,phase:2.6});
+  /* 中廳：長餐桌＋燭台＋破椅 */
+  g=W.landmark("dining","長餐桌",0,.1,2.7,1.35,.82,[0,1],darkC);
+  g.add(box(2.66,.08,1.3,darkWood,0,.78,0));
+  [[-1.22,-.54],[1.22,-.54],[-1.22,.54],[1.22,.54]].forEach(function(p){
+    g.add(box(.1,.78,.1,wood,p[0],.39,p[1]));});
+  g.add(box(2.3,.03,.62,cloth,0,.835,0));
+  [-.85,0,.85].forEach(function(x,i){
+    g.add(cyl(.05,.09,.3,0x8a6a2a,x,.97,0,10));candle(g,x,1.12,0,1.15);});
+  oldChair(g,-.9,-1.0,0,0);oldChair(g,.85,-1.0,.15,0);
+  oldChair(g,-.55,1.02,Math.PI,0);
+  var tipped=oldChair(g,1.35,1.15,2.4,0);tipped.rotation.x=-1.35;tipped.position.y=.24;
+  /* 中廳南：破沙發 */
+  g=W.landmark("sofa","破沙發",-.6,4.15,2.5,1.05,.95,[0,-1],
+    ["#5a2e35","#3e4a3a","#33241a","#d8cfb8"]);
+  g.add(rbox(2.4,.5,1.0,.1,cloth,0,.42,0),rbox(2.4,.85,.28,.1,cloth,0,.82,-.4));
+  g.add(rbox(.34,.72,1.0,.1,cloth,-1.12,.62,0),rbox(.34,.72,1.0,.1,cloth,1.12,.62,0));
+  var cushion=rbox(.72,.18,.72,.07,cloth2,-.55,.72,.05);cushion.rotation.z=.14;g.add(cushion);
+  var cushion2=rbox(.72,.18,.72,.07,0x6b5a43,.62,.68,.12);cushion2.rotation.x=.2;g.add(cushion2);
+  g.add(box(.5,.03,.4,bone,.1,.7,.28));
+  /* 東房：舊床 */
+  g=W.landmark("bed","舊床",5.75,-3.55,1.7,2.5,.72,[-1,0],
+    ["#d8cfb8","#5a2e35","#33241a","#3e4a3a"]);
+  g.add(box(1.6,.32,2.4,darkWood,0,.3,0),rbox(1.5,.24,2.3,.07,bone,0,.56,0));
+  g.add(box(1.66,1.15,.12,wood,0,.85,-1.24),box(1.66,.7,.12,wood,0,.55,1.24));
+  var blanket=rbox(1.52,.12,1.5,.05,cloth,.06,.66,.34);blanket.rotation.y=.06;g.add(blanket);
+  g.add(rbox(.62,.16,.42,.07,0xe8e0cc,-.3,.72,-.85));
+  candle(g,-1.05,0,-1.05,1.1);
+  /* 東房：石像 */
+  g=W.landmark("statue","石像",3.45,-4.25,.95,.95,1.75,[0,1],
+    ["#8d8578","#6e6a60","#3d4438","#d8cfb8"]);
+  g.add(box(.8,.5,.8,gray,0,.25,0),cyl(.2,.3,1.0,0x8d8578,0,1.0,0,12));
+  g.add(ball(.21,0x9a9488,0,1.72,0));
+  for(var s of [-1,1]){
+    var wing=box(.08,.85,.42,0x7d786c,s*.34,1.35,-.14);wing.rotation.z=-s*.42;g.add(wing);
+    g.add(ball(.03,0x2c2c28,s*.07,1.76,.19));
+  }
+  g.add(box(.3,.05,.05,0x6e6a60,0,1.58,.18));
+  /* 東房：酒桶堆 */
+  g=W.landmark("barrels","酒桶堆",6.15,-.4,1.25,1.7,1.05,[-1,0],woodC);
+  [[-.05,-.45],[.02,.42],[-.02,0]].forEach(function(p,i){
+    var y=i===2?1.02:.42;
+    var b=cyl(.34,.34,.84,i%2?wood2:wood,p[0],y,p[1],14);b.scale.x=1;g.add(b);
+    [-.26,.26].forEach(function(dy){
+      var hoopM=new THREE.Mesh(new THREE.TorusGeometry(.345,.02,6,24),mat(0x2c2c28,.6));
+      hoopM.rotation.x=Math.PI/2;hoopM.position.set(p[0],y+dy,p[1]);g.add(hoopM);});
+  });
+  /* 東南：木箱堆 */
+  g=W.landmark("crates","木箱堆",5.9,2.85,1.6,1.6,1.15,[-1,0],woodC);
+  [[-.35,-.35,.78],[.38,.3,.66],[-.1,.42,.55],[.05,-.05,.6]].forEach(function(p,i){
+    var y=i===3?1.08:p[2]/2;
+    var crate=box(p[2],p[2],p[2],i%2?wood2:wood,p[0],y,p[1]);crate.rotation.y=i*.28;g.add(crate);
+    var cross=box(p[2]*1.02,.07,.03,darkWood,p[0],y,p[1]+p[2]/2);
+    cross.rotation.z=.7;cross.rotation.y=i*.28;g.add(cross);
+  });
+  /* 東南：舊鋼琴 */
+  g=W.landmark("piano","舊鋼琴",3.55,4.05,1.95,1.05,1.25,[0,-1],
+    ["#1e1a16","#33241a","#e8e0cc","#b81f24"]);
+  g.add(box(1.9,1.15,.58,0x1e1a16,0,.72,-.18),box(1.98,.08,.66,darkWood,0,1.33,-.18));
+  g.add(box(1.7,.07,.42,0x2c241c,0,.68,.28),box(1.56,.03,.3,bone,0,.73,.32));
+  for(var i=0;i<14;i++)g.add(box(.045,.035,.17,0x141210,-.72+i*.11,.745,.38));
+  [[-.85,.42],[.85,.42]].forEach(function(p){g.add(box(.09,.66,.09,darkWood,p[0],.33,p[1]));});
+  candle(g,-.7,1.37,-.18,1);candle(g,.72,1.37,-.18,.85);
+  var sheet=box(.52,.4,.02,bone,0,1.12,.14);sheet.rotation.x=-.28;g.add(sheet);
+  /* 可拖動小道具：小木箱、酒桶、燭台箱 */
+  [[-4.2,1.9],[1.7,2.9],[4.1,-1.8]].forEach(function(p,i){
+    var pg=W.prop("hauntedProp"+i,p[0],p[1],.52,.5);
+    if(i===1){
+      pg.add(cyl(.26,.26,.52,wood2,0,.26,0,13));
+      var hm=new THREE.Mesh(new THREE.TorusGeometry(.265,.018,6,22),mat(0x2c2c28,.6));
+      hm.rotation.x=Math.PI/2;hm.position.y=.38;pg.add(hm);
+    }else{
+      var cr=box(.52,.5,.52,i?wood:wood2,0,.25,0);cr.rotation.y=i*.4;pg.add(cr);
+      pg.add(box(.54,.06,.54,darkWood,0,.5,0));
+      if(i===0)candle(pg,0,.53,0,.9);
+    }
+  });
+  /* 動畫：燈籠搖晃閃爍、燭火跳動、鬼影漂浮 */
+  W.motion.push(function(t){
+    lanterns.forEach(function(L){
+      if(L.pivot){L.pivot.rotation.z=.09*Math.sin(t*1.25+L.phase);
+        L.pivot.rotation.x=.06*Math.sin(t*.93+L.phase*1.4);}
+      if(L.light)L.light.intensity=(L.pivot?5.5:4)+
+        .9*Math.sin(t*7+L.phase)+.5*Math.sin(t*13.7+L.phase*2);
+    });
+    flames.forEach(function(f,i){
+      var s=1+.16*Math.sin(t*9+i*1.7)+.08*Math.sin(t*17+i);
+      f.scale.y=(f.geometry&&f.geometry.type==="SphereGeometry"&&f.scale.x>1?.85:1.7)*s;
+    });
+    ghosts.forEach(function(gh){
+      gh.g.position.y=1.5+.17*Math.sin(t*.85+gh.phase);
+      gh.g.position.x=gh.x+.35*Math.sin(t*.32+gh.phase);
+      gh.g.position.z=gh.z+.28*Math.cos(t*.27+gh.phase);
+      gh.g.rotation.y=.5*Math.sin(t*.4+gh.phase);
+    });
+  });
+  W.finish();
+}
+
 function initStations(){
   officeProps=movableProps;officeMeshes=movableMeshes;
-  buildHome();buildOffice2();buildMansion();buildForest();buildOrbit();buildReef();buildToyRoom();MAP_BASES=captureBases();
+  buildHome();buildOffice2();buildHaunted();buildMansion();buildForest();buildOrbit();buildReef();buildToyRoom();MAP_BASES=captureBases();
 }
 function switchWorld(base){
   activeStation=stationMaps[base]||null;
@@ -8109,6 +8437,8 @@ function switchWorld(base){
   movableMeshes=activeStation?activeStation.meshes:officeMeshes;
   dragProp=null;dragPointerId=null;resetMovableProps();
   var sea=base==="reef";
+  ceilLight.intensity=20;lampLight.intensity=7;moonLight.intensity=1.5;
+  if(base==="haunted"){scene.background.setHex(0x0d1210);scene.fog=new THREE.FogExp2(0x101613,.045);ceilLight.color.setHex(0xff9a5c);ceilLight.intensity=6;lampLight.color.setHex(0xff6a3d);lampLight.intensity=3;moonLight.intensity=.45;return;}
   if(base==="forest"){scene.background.setHex(0xbfe8ff);scene.fog=null;ceilLight.color.setHex(0xfff2cc);lampLight.color.setHex(0xffe0a3);return;}
   if(base==="mansion"||base==="home"||base==="office2"){scene.background.setHex(0xe8dcc4);scene.fog=null;ceilLight.color.setHex(0xffe4b8);lampLight.color.setHex(0xffc37a);return;}
   if(base==="toys"){scene.background.setHex(0xffdfa2);scene.fog=null;ceilLight.color.setHex(0xfff5df);lampLight.color.setHex(0xffc997);return;}
@@ -8172,8 +8502,8 @@ function applyMap(base, state){
   currentBase=base;
   setOfficeSize(base==="office"&&(!state||state.officePlan===2));
   if(MAP_BOUNDS[base]){ ROOM.x=MAP_BOUNDS[base][0]; ROOM.z=MAP_BOUNDS[base][1]; }
-  moonLight.shadow.camera.left=(base==="mansion"||base==="home"||base==="forest"||base==="office2")?-12:-6; moonLight.shadow.camera.right=(base==="mansion"||base==="home"||base==="forest"||base==="office2")?12:6;
-  moonLight.shadow.camera.top=(base==="mansion"||base==="home"||base==="forest"||base==="office2")?10:6; moonLight.shadow.camera.bottom=(base==="mansion"||base==="home"||base==="forest"||base==="office2")?-10:-6;
+  moonLight.shadow.camera.left=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted")?-12:-6; moonLight.shadow.camera.right=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted")?12:6;
+  moonLight.shadow.camera.top=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted")?10:6; moonLight.shadow.camera.bottom=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted")?-10:-6;
   moonLight.shadow.camera.updateProjectionMatrix();
   switchWorld(base);
   SPOTS=MAP_SPOTS[base];
@@ -10705,7 +11035,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-25）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-26）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -12789,7 +13119,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-25";
+  var BUILD="1216-26";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
