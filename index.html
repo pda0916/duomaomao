@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-20">
+<meta name="build-version" content="1216-21">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -334,8 +334,34 @@
   #ghostMark {pointer-events:none;transform:translate(-50%,-100%);padding:2px 9px;border-radius:20px;background:#b32344;}
   #ghostMark:after {content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:#ffa4a7}
 </style>
+<style id="bootCoverStyle">
+#bootCover{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse at top,#263664,transparent 70%),#10162e;color:#f4f7ff;transition:opacity .3s ease;animation:bootCoverFailsafe .4s ease 6s forwards}
+#bootCover.hide{opacity:0;pointer-events:none}
+#bootCover .bootBox{text-align:center}
+#bootCover .bootTitle{font-size:34px;font-weight:900;letter-spacing:4px}
+#bootCover .bootSub{margin-top:8px;color:#9ff5de;font:bold 10px system-ui;letter-spacing:3px}
+#bootCover .bootLoading{margin-top:22px;color:#bccbea;font-size:14px;font-weight:700}
+@keyframes bootCoverFailsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
+</style>
 </head>
 <body>
+<div id="bootCover" role="status" aria-label="載入中"><div class="bootBox"><div class="bootTitle">鬼抓人</div><div class="bootSub">HIDE &amp; SEEK</div><div class="bootLoading">載入中…</div></div></div>
+<script>
+(function(){
+  var done=false;
+  function hide(){
+    if(done) return; done=true;
+    var el=document.getElementById("bootCover");
+    if(!el) return;
+    el.classList.add("hide");
+    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },400);
+  }
+  function ready(){ requestAnimationFrame(function(){ requestAnimationFrame(hide); }); }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",ready);
+  else ready();
+  setTimeout(hide,4500);
+})();
+</script>
 <script>
 // Keep native scrolling inside menus only, including on mobile Safari.
 document.addEventListener("touchmove", function(e){
@@ -665,7 +691,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-20</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-21</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -673,7 +699,7 @@ document.addEventListener("touchmove", function(e){
             <input id="mpChatInput" type="text" maxlength="120" placeholder="輸入訊息，Enter 送出" autocomplete="off" enterkeyhint="send">
             <button id="mpChatSend" type="button">送出</button>
           </div>
-      </section><section class="homePanel soloPanel" style="margin-top:14px" aria-label="單人模式">
+      </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
           <p class="panelSub">選擇角色，立即和電腦對戰。</p>
           <div class="modeRow solo">
@@ -10377,7 +10403,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-20）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-21）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -12444,7 +12470,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-20";
+  var BUILD="1216-21";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
