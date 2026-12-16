@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-64">
+<meta name="build-version" content="1216-65">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -712,7 +712,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-64</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-65</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -727,7 +727,7 @@ document.addEventListener("touchmove", function(e){
           <p class="panelSub">選擇角色，立即和電腦對戰。</p>
           <div class="modeRow solo">
             <button class="modeBtn" id="btnSeekMode" type="button"><b>我來找</b><span>180 秒內，揮動愛的小手打中 3 個小人。</span></button>
-            <button class="modeBtn alt" id="btnHideMode" type="button"><b>我來躲</b><span>用 30 秒躲好、塗上保護色，再躲過 180 秒的搜索。</span></button>
+            <button class="modeBtn alt" id="btnHideMode" type="button"><b>我來躲</b><span>你和 2 個電腦同伴一起躲（共 3 人），用 30 秒躲好、塗上保護色，再躲過 180 秒的搜索。</span></button>
           </div>
         </section></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖</h2>
@@ -10352,27 +10352,23 @@ function resetCommon(){
   player.group.position.copy(playerPos);
   player.group.rotation.y=Math.PI;
   camYaw=0; camPitch=0.38; camDist=3.7; camYawSm=0; camPitchSm=0.38; camTargetY=null;
-  G.checking=false; G.hiddenSpot=null; G.found=0; G.seekerChecks=0; G.seekerSecondSweep=false;
+  G.checking=false; G.hiddenSpot=null; G.found=0; G.mpFound=false; fpHudCache=""; G.seekerChecks=0; G.seekerSecondSweep=false;
   freeRing.visible=false;
   promptLastText="";
   if(promptHideTimer){ clearTimeout(promptHideTimer); promptHideTimer=null; }
 
   $("prompt").classList.remove("show");
 }
-function startSeek(){
-  ensureAudio();
-  if(typeof mp!=="undefined"&&mp.peer) mpLeaveRoom("已離開多人房間，開始跟電腦玩。");
-  resetCommon();
-  G.mode="seek"; G.phase="play"; player.group.scale.setScalar(PLAYER_SCALE); G.timeLeft=seekSecs();   /* 找人 180 秒 */ G.startTime=performance.now();
-  menuMini.group.visible=false;
+/* 電腦躲藏者共用放置：單人找人放 3 個；單人我來躲放 2 個同伴（加玩家共 3 人） */
+function placeAiHiders(count){
   /* 小小人物可以躲在房間任何位置：至少兩個是隨機的自由位置
      （地墊上、牆邊、家具旁邊、空地板…），另一個可能躲進家具裡 */
   /* 電腦人聰明躲：至少一個躲家具高處，常有兩個；其餘躲家具裡或貼牆角，
      不再每次都只站在地板上面。經典躲藏點也優先挑高處的。 */
   var classicPool=shuffle(SPOTS.slice());
   classicPool.sort(function(a,b){return (b.peek[1]||0)-(a.peek[1]||0);});
-  var kinds=shuffle(["high",Math.random()<0.55?"high":"classic",Math.random()<0.55?"classic":"free"]);
-  var taken=[];
+  var kinds=count>=3?shuffle(["high",Math.random()<0.55?"high":"classic",Math.random()<0.55?"classic":"free"]):shuffle(["high",Math.random()<0.55?"classic":"free"]);
+  var taken=[[MAP_SPAWN[currentBase][0],MAP_SPAWN[currentBase][1]]];
   kinds.forEach(function(kind,i){
     var spot=null;
     if(kind==="high") spot=makeElevatedSpot(taken);
@@ -10414,6 +10410,16 @@ function startSeek(){
     hider.baseBodyY=POSES[hider.pose].bodyY;
     hider.group.visible=true;
   });
+}
+function companionHiders(){ return hiders.slice(0,2).filter(function(c){ return !!c.spot; }); }
+function allHideFound(){ return G.mpFound && companionHiders().every(function(c){ return c.found; }); }
+function startSeek(){
+  ensureAudio();
+  if(typeof mp!=="undefined"&&mp.peer) mpLeaveRoom("已離開多人房間，開始跟電腦玩。");
+  resetCommon();
+  G.mode="seek"; G.phase="play"; player.group.scale.setScalar(PLAYER_SCALE); G.timeLeft=seekSecs();   /* 找人 180 秒 */ G.startTime=performance.now();
+  menuMini.group.visible=false;
+  placeAiHiders(3);
   $("menuWrap").classList.add("hidden");
   $("endWrap").classList.add("hidden");
   $("hud").classList.remove("hidden");saveControls();
@@ -10427,13 +10433,14 @@ function startHide(){
   if(typeof mp!=="undefined"&&mp.peer) mpLeaveRoom("已離開多人房間，開始跟電腦玩。");
   resetCommon();
   G.mode="hide"; G.phase="hidePhase"; G.timeLeft=hideSecs();   /* 躲藏＋上保護色共 30 秒 */ G.startTime=performance.now();
+  placeAiHiders(2);   /* 2 個電腦同伴一起躲、自己上保護色，加玩家共 3 個躲的人 */
   syncBrushVisibility();   /* 一進遊戲水彩筆就在，不用等站好躲藏 */
   menuMini.group.visible=false;
   $("menuWrap").classList.add("hidden");
   $("endWrap").classList.add("hidden");
   $("hud").classList.remove("hidden");saveControls();
   setHUD("走到想躲的位置站好就好","不用按按鈕");
-  showToast("躲藏 "+fmtTime(hideSecs())+"：白色小人走到想躲的位置站好，點上方水彩筆選顏色、直接在小人身上塗，姿勢用畫面上的按鈕換；滑動旁邊看四周",4600);
+  showToast("你和 2 個電腦同伴一起躲（共 3 人）！躲藏 "+fmtTime(hideSecs())+"：走到想躲的位置站好，點上方水彩筆選顏色、直接在小人身上塗；同伴也會躲高處並上保護色",4600);
 }
 function goMenu(){
   if(typeof voiceScopeChanged==="function") voiceScopeChanged();
@@ -10533,11 +10540,14 @@ function showWinnerShots(winners,perfect){
 function myDisplayName(){ var n=($("mpName")&&$("mpName").value||"").trim(); return n||"我"; }
 function singleWinners(won){
   if(G.mode==="hide"){
-    if(won) return {perfect:true,list:[{name:myDisplayName(),pos:playerPos.clone(),face:playerFace,group:player.group,avatar:(typeof myAvatar!=="undefined"?myAvatar:"")}]};
+    if(won){ var surv=[];
+      if(!G.mpFound) surv.push({name:myDisplayName(),pos:playerPos.clone(),face:playerFace,group:player.group,avatar:(typeof myAvatar!=="undefined"?myAvatar:"")});
+      companionHiders().filter(function(c){ return !c.found; }).forEach(function(c){ surv.push({name:c.name,pos:c.group.position.clone(),face:c.group.rotation.y,group:c.group}); });
+      return {perfect:true,list:surv}; }
     return {perfect:false,list:[{name:"鬼",pos:seeker.group.position.clone(),face:seeker.group.rotation.y,group:seeker.group}]};
   }
   if(won) return {perfect:false,list:[{name:myDisplayName(),pos:playerPos.clone(),face:playerFace,group:player.group,avatar:(typeof myAvatar!=="undefined"?myAvatar:"")}]};
-  var left=hiders.filter(function(c){ return !c.found; });
+  var left=hiders.filter(function(c){ return c.spot && !c.found; });
   return {perfect:true,list:left.map(function(c){ return {name:c.name,pos:c.group.position.clone(),face:c.group.rotation.y,group:c.group}; })};
 }
 function mpWinners(seekerWon){
@@ -10711,6 +10721,12 @@ function unhide(){
 }
 /* 鬼巡查整個房間：家具位置＋散布各處的自由位置（地墊、牆邊、空地板…），
    玩家躲的位置排在第 3~6 個檢查 */
+function makeCompanionSearchPoint(c){
+  var sp=c.spot;
+  return { id:"companion-"+c.name, baseId:sp.baseId||sp.id, free:true, high:(sp.peek[1]||0)>0.3,
+    name:sp.name, check:sp.check, hide:sp.hide, peek:sp.peek, checked:false, hasHider:true,
+    isPlayerPoint:false, isCompanionPoint:true, companion:c, zoneDist:0, aiPri:3 };
+}
 function makeSearchQueue(secondSweep){
   var candidates=[];
   SPOTS.forEach(function(s){
@@ -10785,6 +10801,11 @@ function makeSearchQueue(secondSweep){
         : 5+Math.floor(Math.random()*4));
     selected.splice(Math.min(selected.length,insertAt),0,playerPoint);
   }
+  /* 電腦同伴躲的位置也排進鬼的巡查清單，鬼會逐一去找他們 */
+  companionHiders().filter(function(c){ return !c.found; }).forEach(function(c){
+    var at=secondSweep?4+Math.floor(Math.random()*6):2+Math.floor(Math.random()*7);
+    selected.splice(Math.min(selected.length,at),0,makeCompanionSearchPoint(c));
+  });
   return selected;
 }
 function startSeekerPhase(){
@@ -10829,7 +10850,7 @@ function seekerNextSpot(){
     /* 鬼放棄 */
     showToast("鬼找累了，放棄了！",3000);
     var spotName=G.hiddenSpot?G.hiddenSpot.name:"房間裡";
-    endGame(true,"你躲成功了！","鬼巡查了整個房間、檢查了 "+G.seekerChecks+" 個地方都沒找到你，最後放棄離開。你一直小小的躲在"+spotName+"，保護色完成度 "+Math.round(G.camoMatch*100)+"%，太厲害了！");
+    endGame(true,G.mpFound?"同伴躲成功了！":"你躲成功了！","鬼巡查了整個房間、檢查了 "+G.seekerChecks+" 個地方，最後放棄離開。"+(G.mpFound?"你雖然被找到，同伴成功躲到最後！":"你一直小小的躲在"+spotName+"，保護色完成度 "+Math.round(G.camoMatch*100)+"%，太厲害了！"));
     var leaveTo=doorEntry(); seekerState={ mode:"leave", path:findPath(seeker.group.position.x,seeker.group.position.z,leaveTo[0],leaveTo[1]), spot:null, wait:0 };
     return;
   }
@@ -10851,7 +10872,14 @@ function seekerArriveCheck(spot){
   /* 鬼檢查到玩家躲的位置附近就會注意到：保護色越像周圍，
      要靠得越近才會發現小小的你 */
   var foundHere=false, distToPlayer=1e9;
-  if(G.hiddenSpot){
+  var companionHere=null, companionDist=1e9;
+  companionHiders().forEach(function(c){
+    if(c.found) return;
+    var d=Math.hypot(seeker.group.position.x-c.group.position.x,seeker.group.position.z-c.group.position.z);
+    var hd=Math.abs(c.group.position.y-seeker.group.position.y);
+    if(d<companionDist && d<1.25 && hd<((c.group.position.y>0.3)?2.3:1.35)){ companionDist=d; companionHere=c; }
+  });
+  if(G.hiddenSpot && !G.mpFound){
     updateCamoMatch();
     distToPlayer=seekerDistance();
     var heightDiff=Math.abs(playerPos.y-seeker.group.position.y);
@@ -10859,11 +10887,13 @@ function seekerArriveCheck(spot){
       &&heightDiff<(spot.high?2.3:1.35);
   }
   var inspection=seekerState;
-  if(foundHere){
+  if(foundHere||companionHere){
     afterPlay(function(){
       if(G.phase!=="seekPhase" || seekerState!==inspection)return;
-      if(canSpot()){
+      if(foundHere && canSpot()){
         caughtBySeeker("鬼靠近後認出了你");
+      }else if(companionHere){
+        seekerBend=0; companionCaught(companionHere);
       }else{
         seekerBend=0;G.seekerChecks++;seekerNextSpot();
       }
@@ -10886,6 +10916,21 @@ function seekerDistance(){
   return Math.hypot(seeker.group.position.x-playerPos.x,seeker.group.position.z-playerPos.z);
 }
 function detectionRadius(){return (.24+1.12*(1-G.camoMatch))*(G.pose===6?.65:G.pose===1?.82:1)*(playerPos.y>0.8?0.78:1);}
+function companionCaught(c){
+  if(c.found) return;
+  c.found=true; fpHudCache="";
+  applyPoseInstant(c,0); c.baseBodyY=0;
+  spankEffect(c,c.group.position,false);
+  showFoundPop("👻 "+c.name+" 被找到了！","啪！被愛的小手拍扁了");
+  var left=companionHiders().filter(function(h){ return !h.found; }).length+(G.mpFound?0:1);
+  showToast("啪！同伴"+c.name+"被找到了，還剩 "+left+" 個躲的人",3000);
+  sfxFound(); G.seekerChecks++;
+  if(allHideFound()){
+    endGame(false,"全部被找到了！","你和 2 個電腦同伴都被鬼找到了。保護色再像，也逃不過仔細的眼睛，下次躲高處、塗得更像周圍一點！");
+    return;
+  }
+  seekerNextSpot();
+}
 function caughtBySeeker(reason){
 
   player.group.visible=true;
@@ -10895,9 +10940,20 @@ function caughtBySeeker(reason){
   startSwing(seeker); sfxWhoosh();
   /* 被愛的小手打屁股：翹屁股動畫＋星星＋畫面震動，播完才結算 */
   afterPlay(function(){ spankEffect(player,playerPos,true); },360);
+  G.mpFound=true; fpHudCache="";
+  if(G.painting) closeCamo();
+  hidePalette(); $("togglePalette").hidden=true; G.hiddenSpot=null; G.pose=0;
+  showFoundPop("👻 被找到了！","啪！被愛的小手拍扁了");
   showToast("啪啪啪！被愛的小手打到屁股了！",2600);
   afterPlay(function(){
-    endGame(false,"被找到了！",reason+"，鬼用愛的小手打到你的屁股了。下次躲好後把保護色塗得跟周圍更像一點！");
+    if(allHideFound()){
+      endGame(false,"全部被找到了！",reason+"，你和 2 個電腦同伴都被鬼找到了。下次躲好後把保護色塗得跟周圍更像一點！");
+    }else{
+      /* 你被找到但同伴還躲著：遊戲繼續，移動觀看同伴躲藏，不用跟在鬼後面 */
+      G.phase="seekPhase"; G.seekerChecks++;
+      showToast("你被找到了！同伴還躲著，移動觀看鬼繼續找他們",3400);
+      seekerNextSpot();
+    }
   },1500);
 }
 
@@ -12426,7 +12482,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-64）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-65）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -14017,7 +14073,7 @@ function updateSeeker(dt){
     faceTowards(seeker.group,Math.atan2(s.hide[0]-seeker.group.position.x,s.hide[1]-seeker.group.position.z),dt,8);
   }
   /* 鬼巡查經過玩家躲的位置旁邊時也會注意到（保護色越好，要靠越近） */
-  if(G.phase==="seekPhase" && G.hiddenSpot && seekerState && seekerState.mode==="go" &&
+  if(G.phase==="seekPhase" && !G.mpFound && G.hiddenSpot && seekerState && seekerState.mode==="go" &&
      G.seekerEnterTimer<=0){
     if(canSpot() && seekerDistance()<detectionRadius()*.72){
       seekerArriveCheck(makePlayerSearchPoint());
@@ -14047,7 +14103,7 @@ function updateTimers(dt){
     if(G.timeLeft<=0 && G.phase==="seekPhase"){
       G.timeLeft=0;
       var spotName=G.hiddenSpot?G.hiddenSpot.name:"房間裡";
-      endGame(true,"你躲成功了！","鬼找滿 "+fmtTime(seekSecs())+"都找不到你，最後放棄離開。你一直小小的躲在"+spotName+"，保護色完成度 "+Math.round(G.camoMatch*100)+"%，太厲害了！");
+      endGame(true,G.mpFound?"同伴躲成功了！":"你躲成功了！","鬼找滿 "+fmtTime(seekSecs())+"，最後放棄離開。"+(G.mpFound?"你雖然被找到，同伴成功躲到最後！":"你一直小小的躲在"+spotName+"，保護色完成度 "+Math.round(G.camoMatch*100)+"%，太厲害了！"));
       var leaveTo=doorEntry(); seekerState={ mode:"leave", path:findPath(seeker.group.position.x,seeker.group.position.z,leaveTo[0],leaveTo[1]), spot:null, wait:0 };
     }
   }
@@ -14093,6 +14149,7 @@ function updateFpHud(){
   }else if(G.mode==="hide"){
     rows.push({name:"鬼",seeker:true,found:false});
     rows.push({name:"你",seeker:false,found:!!G.mpFound,avatar:myAvatar||null});
+    if(!G.multi) companionHiders().forEach(function(h){ rows.push({name:h.name,seeker:false,found:!!h.found}); });
   }
   var key=rows.map(function(r){return r.name+(r.seeker?"S":"")+(r.found?"F":"")+(r.voice||"")+(r.speaking?"!":"")+(r.avatar?r.avatar.length+":"+r.avatar.slice(-10):"");}).join("|");
   if(key!==fpHudCache){
@@ -14141,7 +14198,7 @@ function updatePrompt(){
   mobileHud();
   updateFpHud();
   var btn=$("btnAction");
-  var showMoveBtns=(G.phase==="play"||G.phase==="hidePhase"||G.phase==="seekPhase") && !(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker");
+  var showMoveBtns=!G.mpFound && (G.phase==="play"||G.phase==="hidePhase"||G.phase==="seekPhase") && !(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker");
   $("btnJump").style.display=showMoveBtns?"block":"none";
   $("btnClimb").style.display=(showMoveBtns&&!isSeekerRole())?"block":"none";   /* 鬼只要二段跳，不顯示爬按鈕 */
   var jump=$("btnJump"), caption=G.grounded?"跳躍":G.airJump?"二段跳":"空中";
@@ -14202,7 +14259,8 @@ function updatePrompt(){
     text=paintMode?"畫畫中：搖桿可移動換位置，邊走邊選色在身上畫，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆人物自動變腳下站著的顏色；搖桿換位置、滑動看外面";
   }else if(G.mode==="hide"){
     btn.style.display="none";
-    if(G.phase==="seekPhase")text="避開紅色視線移動，停下約 1 秒重新躲好";
+    if(G.mpFound)text="你被找到了，移動觀看同伴躲藏";
+    else if(G.phase==="seekPhase")text="避開紅色視線移動，停下約 1 秒重新躲好";
   }
   showEdgePrompt(text);
 }
@@ -14310,7 +14368,7 @@ function animate(){
     /* 腳下提示圈跟著玩家：躲藏時表示站這裡就能躲，
        找人時放大成檢查範圍，表示站這裡就能查周圍 */
     var ringMode=null;
-    if(G.mode==="hide" && !G.hiddenSpot && (G.phase==="hidePhase"||G.phase==="seekPhase")) ringMode="hide";
+    if(G.mode==="hide" && !G.mpFound && !G.hiddenSpot && (G.phase==="hidePhase"||G.phase==="seekPhase")) ringMode="hide";
     else if(G.mode==="seek" && G.phase==="play") ringMode="seek";
     freeRing.visible=!!ringMode;
     if(ringMode){
@@ -14323,7 +14381,7 @@ function animate(){
     }
     /* 躲著的小小人物微微呼吸晃動 */
     hiders.forEach(function(hider,i){
-      if(hider.group.visible && !hider.found && hider.spot && G.phase==="play"){
+      if(hider.group.visible && !hider.found && hider.spot && (G.phase==="play"||(G.mode==="hide"&&(G.phase==="hidePhase"||G.phase==="seekPhase")))){
         hider.group.position.y=hider.spot.peek[1]+Math.sin(now*0.003+i*2.1)*0.014;
         hider.head.rotation.z=Math.sin(now*0.0022+i*1.6)*0.09;
       }
@@ -14502,7 +14560,7 @@ function updateSight(dt){
   var exposed=inSight(p,face);
   fan.material.opacity=exposed?.54:.31;
   if(G.multi||G.seekerEnterTimer>0)return;
-  if(!G.hiddenSpot && exposed){
+  if(!G.mpFound && !G.hiddenSpot && exposed){
     exposure+=dt*(G.pose===6?.5:G.pose===1?.72:1);
     if(exposure>.56)caughtBySeeker("你在鬼的視線裡移動，被發現了");
   }else exposure=Math.max(0,exposure-dt*2);
@@ -14735,7 +14793,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-64";
+  var BUILD="1216-65";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
