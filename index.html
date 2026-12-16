@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-89">
+<meta name="build-version" content="1217-90">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -145,6 +145,8 @@
   #paintDoneBtn[hidden]{display:none}
   .paintZoomBtn{flex:none;display:flex;align-items:center;background:rgba(28,20,13,.72);color:#ffe9c4;border:1.5px solid rgba(255,214,150,.65);border-radius:999px;padding:6px 10px;font:800 12px system-ui;min-height:38px;touch-action:manipulation;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap;backdrop-filter:blur(6px)}
   @media (max-width:430px){#paintActionRow{gap:5px}#autoCamoBtn{padding:6px 8px;font-size:11px}.paintZoomBtn{padding:6px 8px;font-size:11px}#paintDoneBtn{padding:7px 11px;font-size:13px;min-height:40px}}
+  /* 拉近特寫：人物置於畫面正中間，搖桿/跳躍/爬/姿勢/名單先藏起來不擋人物，拉遠或完成畫畫自動回來 */
+  body.paint-front-zoom #hud #joy,body.paint-front-zoom #hud #btnJump,body.paint-front-zoom #hud #btnClimb,body.paint-front-zoom #hud #moves,body.paint-front-zoom #fpPlayers{display:none !important}
   /* 畫畫模式搖桿/姿勢/跳躍照常可用：調色盤出來也能移動 */
   #foldPalette {background:#ffdc9326;color:#ffdc93;border:1px solid #ffdc9366;border-radius:999px;min-height:30px;padding:3px 9px;font:800 12px system-ui;white-space:nowrap;cursor:pointer}
   .palHead{justify-content:space-between;position:sticky;top:-9px;background:#261c13;align-items:center!important;z-index:1}
@@ -716,7 +718,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-89</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-90</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -784,7 +786,7 @@ document.addEventListener("touchmove", function(e){
 </style>
 <!-- 小調色盤：站好躲起來後自動出現在旁邊，一隻水彩筆畫自己就好，沒有其他按鈕 -->
 <button id="togglePalette" type="button" hidden aria-label="水彩筆，點開換顏色"><span id="brushColorDot"></span><span id="brushLabel">🖌️</span></button>
-<div id="paintActionRow" hidden><button id="autoCamoBtn" type="button">✨ 背景顏色</button><button id="paintZoomInBtn" class="paintZoomBtn" type="button" aria-label="放大人物，比較好畫畫">🔍 放大</button><button id="paintZoomResetBtn" class="paintZoomBtn" type="button" aria-label="還原拉遠，看整體人物">↩ 還原</button><button id="paintDoneBtn" type="button">✓ 完成畫畫</button></div>
+<div id="paintActionRow" hidden><button id="autoCamoBtn" type="button">✨ 背景顏色</button><button id="paintZoomInBtn" class="paintZoomBtn" type="button" aria-label="拉近人物，比較好畫畫">🔍 拉近</button><button id="paintZoomResetBtn" class="paintZoomBtn" type="button" aria-label="拉遠，看整體人物">↩ 拉遠</button><button id="paintDoneBtn" type="button">✓ 完成畫畫</button></div>
 <aside id="palette" class="hidden" aria-label="小調色盤">
   <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
   <div id="palCurrentRow"><span id="palCurrent"></span><span>目前的顏色</span></div>
@@ -10358,7 +10360,7 @@ function cancelPropHold(){
 renderer.domElement.addEventListener("contextmenu",function(e){e.preventDefault();});
 function zoomBy(factor){
   /* 雙指捏合：張開拉近看人物、合起拉遠看周圍（鬼和躲的人都可以） */
-  if(G.phase!=="end") G.hideDistTarget=clamp((G.hideDistTarget||1.5)*factor,0.55,4.5);
+  if(G.phase!=="end"){ G.hideDistTarget=clamp((G.hideDistTarget||1.5)*factor,0.55,4.5); paintFrontZoom=false; }   /* 雙指縮放就離開拉近特寫，按鈕回來 */
   else camDist=clamp(camDist*factor,2.8,5.6);
 }
 renderer.domElement.addEventListener("pointerdown",function(e){
@@ -11515,7 +11517,7 @@ function enterPaintMode(){
   syncPaintMode();
 }
 function exitPaintMode(){
-  paintMode=false; brushActive=false; paintFrontZoom=false;
+  paintMode=false; brushActive=false; paintFrontZoom=false; document.body.classList.remove("paint-front-zoom");
   G.hideDistTarget=Math.max(G.hideDistTarget||1.5,1.5);   /* 畫完回到正常距離，不卡在放大特寫 */
   foldPalette();
   syncPaintMode();
@@ -11968,7 +11970,7 @@ $("paintZoomInBtn").addEventListener("click",function(){
 });
 $("paintZoomResetBtn").addEventListener("click",function(){
   ensureAudio(); sfxPop(); enterPaintMode();
-  paintFrontZoom=false;
+  paintFrontZoom=false; document.body.classList.remove("paint-front-zoom");
   G.hideDistTarget=2.4;   /* 拉遠看整體人物與周圍保護色 */
 });
 /* 被愛的小手打到：直接被拍扁，稍後消失（本人與其他人看到的都一樣）；自己被打時畫面震動 */
@@ -12844,7 +12846,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-89）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-90）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -14852,12 +14854,21 @@ function followView(dt){
   if(paintMode) dist=clamp(dist*(speed>0.15?0.75:0.55),0.42,4.5);   /* 畫畫時依縮放比例再拉近一點，雙指仍可調整 */
   if(paintFrontZoom && speed>0.15) paintFrontZoom=false;   /* 走動就離開正面特寫 */
   var frontZoom=paintMode && paintFrontZoom;
+  document.body.classList.toggle("paint-front-zoom",frontZoom);   /* 特寫時藏起會擋人物的按鈕 */
+  if(frontZoom){
+    /* 拉近放到最大但整個人要完整落在正中間、不被上方調色盤/按鈕列擋住：
+       依目前 FOV 算距離，讓約70公分人物佔畫面高約62%，頭腳都留空 */
+    var tanHalf=Math.tan(camera.fov*Math.PI/360);
+    dist=0.72/(2*tanHalf*0.62);
+  }
   var camH=frontZoom?0.36:(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
   var specCur=syncSpecBar();
   var anchor=specCur?specCur.pos:playerPos;   /* 被抓後觀戰：鏡頭跟著同伴或鬼 */
   pos=new THREE.Vector3(anchor.x-fx*dist,anchor.y+Math.max(0.16,camH),anchor.z-fz*dist);
-  look=new THREE.Vector3(anchor.x+fx*(paintMode?0.02:0.38),
-    anchor.y+(frontZoom?0.36:0.22+tilt*(paintMode?0.05:0.22)),anchor.z+fz*(paintMode?0.02:0.38));
+  /* 特寫時看向人物中心稍上方，讓人物落在按鈕列下方的正中間（略低於螢幕中心），左右完全置中 */
+  var lookY=frontZoom?0.36+dist*Math.tan(camera.fov*Math.PI/360)*0.10:0.22+tilt*(paintMode?0.05:0.22);
+  look=new THREE.Vector3(anchor.x+fx*(frontZoom?0:(paintMode?0.02:0.38)),
+    anchor.y+lookY,anchor.z+fz*(frontZoom?0:(paintMode?0.02:0.38)));
   player.group.visible=!player.flattenDone;   /* 被拍扁消失後鏡頭跟隨也不要把人物顯示回來 */
   if(player.setGhost) player.setGhost(seeker);
   /* 人物面向由移動方向決定（updatePlayer 設定），站著畫圖時不跟鏡頭轉 */
@@ -15025,7 +15036,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-89";
+  var BUILD="1217-90";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
