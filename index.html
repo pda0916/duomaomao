@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-57">
+<meta name="build-version" content="1216-58">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -713,7 +713,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-57</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-58</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -824,7 +824,14 @@ document.addEventListener("touchmove", function(e){
   #perfectSection{margin:16px 12px 30px}
   #perfectList{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
   .perfectItem{margin:0;background:#121b33;border-radius:14px;overflow:hidden}
-  .perfectItem img.shot{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+  .perfectItem img.shot{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;cursor:zoom-in}
+  #perfectViewer{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(3,5,12,.94);padding:16px;box-sizing:border-box}
+  #perfectViewer[hidden]{display:none}
+  .perfectViewerCard{width:min(920px,96vw);text-align:center;color:#fff}
+  #perfectViewerImg{width:100%;max-height:78dvh;object-fit:contain;border-radius:16px;border:3px solid #ffce73;box-sizing:border-box;display:block;background:#222}
+  #perfectViewerCap{margin-top:10px;font-weight:900;font-size:20px;line-height:1.45}
+  #perfectViewerCap small{display:block;color:#bccbea;font-size:14px}
+  #perfectViewerClose{margin-top:12px;border:0;border-radius:999px;padding:12px 28px;background:#ffce73;color:#1a1400;font-size:17px;font-weight:900;cursor:pointer}
   .perfectItem figcaption{padding:8px 10px;color:#fff;font-weight:900;line-height:1.45}
   .perfectItem figcaption small{display:block;color:#bccbea;font-weight:700}
   .perfectItem figcaption img{width:24px;height:24px;border-radius:50%;vertical-align:-6px;margin-right:5px;object-fit:cover}
@@ -834,6 +841,13 @@ document.addEventListener("touchmove", function(e){
   <div class="winnerShotCard">
     <h2 id="winnerShotTitle">🏆 完美躲藏！</h2>
     <div id="winnerShotGrid"></div>
+  </div>
+</div>
+<div id="perfectViewer" hidden role="dialog" aria-label="完美躲藏照片放大觀看">
+  <div class="perfectViewerCard">
+    <img id="perfectViewerImg" alt="完美躲藏照片">
+    <div id="perfectViewerCap"></div>
+    <button id="perfectViewerClose" type="button">關閉</button>
   </div>
 </div>
 <div class="cardWrap hidden" id="endWrap">
@@ -10327,7 +10341,8 @@ function renderPerfectHides(){
   if(!list.length){ box.innerHTML='<p class="perfectEmpty">還沒有完美躲藏記錄。躲到時間結束沒被找到，照片就會留在這裡。</p>'; return; }
   list.forEach(function(r){
     var fig=document.createElement("figure"); fig.className="perfectItem";
-    var img=document.createElement("img"); img.className="shot"; img.src=r.img; img.alt=r.name+" 完美躲藏照片";
+    var img=document.createElement("img"); img.className="shot"; img.src=r.img; img.alt=r.name+" 完美躲藏照片"; img.title="點一下放大觀看";
+    img.addEventListener("click",function(){ openPerfectViewer(r); });
     var cap=document.createElement("figcaption");
     if(r.avatar){ var av=document.createElement("img"); av.src=r.avatar; av.alt=""; cap.appendChild(av); }
     cap.appendChild(document.createTextNode("🏆 "+r.name+" 完美躲藏"));
@@ -10335,6 +10350,17 @@ function renderPerfectHides(){
     cap.appendChild(small); fig.appendChild(img); fig.appendChild(cap); box.appendChild(fig);
   });
 }
+function openPerfectViewer(r){
+  var v=$("perfectViewer"); if(!v) return;
+  $("perfectViewerImg").src=r.img; $("perfectViewerImg").alt=r.name+" 完美躲藏照片";
+  var cap=$("perfectViewerCap"); cap.innerHTML="";
+  cap.appendChild(document.createTextNode("🏆 "+r.name+" 完美躲藏"));
+  var small=document.createElement("small"); small.textContent=(r.map||"")+(r.date?"・"+r.date:"");
+  cap.appendChild(small); v.hidden=false;
+}
+function closePerfectViewer(){ var v=$("perfectViewer"); if(v) v.hidden=true; }
+$("perfectViewer").addEventListener("click",function(e){ if(e.target===this) closePerfectViewer(); });
+$("perfectViewerClose").addEventListener("click",closePerfectViewer);
 renderPerfectHides();
 $("winnerShotWrap").addEventListener("click",function(){ this.hidden=true; });
 function captureWinnerShot(w){
@@ -12227,7 +12253,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-57）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-58）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -14403,7 +14429,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-57";
+  var BUILD="1216-58";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
