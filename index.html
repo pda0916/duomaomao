@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-72">
+<meta name="build-version" content="1216-73">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -714,7 +714,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-72</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-73</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -9820,7 +9820,12 @@ function stopMapBgm(){
   if(bgm.gain){ try{ bgm.gain.disconnect(); }catch(e){} bgm.gain=null; }
   bgm.map=null;
 }
+function mapBgmInGame(){
+  return typeof G!=="undefined" && !!G &&
+    ["hidePhase","seekPhase","play","caught","end"].indexOf(G.phase)>=0;
+}
 function startMapBgm(base){
+  if(!mapBgmInGame()){ stopMapBgm(); return; }  /* 首頁/大廳不播地圖音效，離開地圖就停 */
   if(!MAP_BGM[base]) base="home";
   if(bgm.map===base && bgm.timer) return;
   if(!soundOn || !audioCtx){ bgm.map=null; return; }  /* 等使用者點一下/開聲音再播 */
@@ -9861,8 +9866,10 @@ document.addEventListener("pointerdown",function(){
 },{ passive:true });
 document.addEventListener("visibilitychange",function(){
   if(document.hidden) stopMapBgm();
-  else if(soundOn && audioCtx && typeof currentBase!=="undefined") startMapBgm(currentBase);
+  else if(soundOn && audioCtx && typeof currentBase!=="undefined") startMapBgm(currentBase); /* 回前景只在遊戲中恢復，首頁不播 */
 });
+window.addEventListener("pagehide",function(){ stopMapBgm(); });
+window.addEventListener("blur",function(){ stopMapBgm(); });
 
 /* ================= 遊戲狀態 ================= */
 var G = {
@@ -10520,6 +10527,7 @@ function startSeek(){
   if(typeof mp!=="undefined"&&mp.peer) mpLeaveRoom("已離開多人房間，開始跟電腦玩。");
   resetCommon();
   G.mode="seek"; G.phase="play"; player.group.scale.setScalar(PLAYER_SCALE); G.timeLeft=seekSecs();   /* 找人 180 秒 */ G.startTime=performance.now();
+  if(typeof startMapBgm==="function") startMapBgm(currentBase);
   menuMini.group.visible=false;
   placeAiHiders(3);
   $("menuWrap").classList.add("hidden");
@@ -10535,6 +10543,7 @@ function startHide(){
   if(typeof mp!=="undefined"&&mp.peer) mpLeaveRoom("已離開多人房間，開始跟電腦玩。");
   resetCommon();
   G.mode="hide"; G.phase="hidePhase"; G.timeLeft=hideSecs();   /* 躲藏＋上保護色共 30 秒 */ G.startTime=performance.now();
+  if(typeof startMapBgm==="function") startMapBgm(currentBase);
   placeAiHiders(2);   /* 2 個電腦同伴一起躲、自己上保護色，加玩家共 3 個躲的人 */
   syncBrushVisibility();   /* 一進遊戲水彩筆就在，不用等站好躲藏 */
   menuMini.group.visible=false;
@@ -10545,6 +10554,7 @@ function startHide(){
   showToast("你和 2 個電腦同伴一起躲（共 3 人）！躲藏 "+fmtTime(hideSecs())+"：走到想躲的位置站好，點上方水彩筆選顏色、直接在小人身上塗；同伴也會躲高處並上保護色",4600);
 }
 function goMenu(){
+  if(typeof stopMapBgm==="function") stopMapBgm();  /* 回首頁立刻停地圖音樂與環境音 */
   if(typeof voiceScopeChanged==="function") voiceScopeChanged();
   resetCommon();
   paintMode=false; brushActive=false; syncPaintMode();
@@ -12256,6 +12266,7 @@ function mpCleanupPeer(){
   renderMpPlayers();
 }
 function mpLeaveRoom(msg){
+  if(typeof stopMapBgm==="function") stopMapBgm();  /* 離開房間/地圖就停音效；單人開局會在進入階段後重新啟動 */
   var wasIn=!!mp.peer||mp.transport==="relay";
   mpAutoJoinHide(); mp.autoJoin=false; mp.welcomed=false;
   mpCleanupPeer();
@@ -12763,7 +12774,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-72）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-73）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13811,6 +13822,7 @@ function mpStartGame(msg){
   $("endWrap").classList.add("hidden");
   $("hud").classList.remove("hidden");saveControls();
   $("btnAction").textContent="愛的小手";
+  ensureAudio();  /* 已進入遊戲階段，啟動這張地圖的音樂與環境音 */
   syncBrushVisibility();   /* 躲的人一進遊戲就有水彩筆，鬼沒有 */
   renderMpPlayers();
   voiceRender(); voiceAnnounce(true);
@@ -15160,7 +15172,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-72";
+  var BUILD="1216-73";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
