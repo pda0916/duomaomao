@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-60">
+<meta name="build-version" content="1216-61">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -713,7 +713,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-60</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-61</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -6549,6 +6549,110 @@ function randomFreePos(existing){
   }
   return [rand(-2,2),rand(-1.5,1.5)];
 }
+/* ===== 單人電腦 AI：會躲高處、貼家具角落、上對應保護色 ===== */
+function rectDist(x,z,c){
+  var dx=Math.max(c.minX-x,0,x-c.maxX), dz=Math.max(c.minZ-z,0,z-c.maxZ);
+  return Math.hypot(dx,dz);
+}
+function nearestZoneInfo(x,z){
+  var best=null,bestD=1e9;
+  ZONES.forEach(function(zn){
+    var d=Math.hypot(x-zn.x,z-zn.z);
+    if(d<bestD){bestD=d;best=zn;}
+  });
+  return {zone:best,dist:bestD};
+}
+/* 站在家具頂面時，鬼/玩家要檢查的接近點：往外退到地板上沒被家具擋住的位置 */
+function surfaceCheckPoint(px,pz,sf){
+  var dirs=[];
+  var ox=px-sf.x,oz=pz-sf.z,od=Math.hypot(ox,oz);
+  if(od>0.08)dirs.push([ox/od,oz/od]);
+  var cx=-px,cz=-pz,cd=Math.hypot(cx,cz)||1;
+  dirs.push([cx/cd,cz/cd],[1,0],[-1,0],[0,1],[0,-1]);
+  var best=null,bestScore=-1e9;
+  dirs.forEach(function(dir){
+    [0.62,0.85,1.1].forEach(function(step){
+      var x=clamp(px+dir[0]*step,.35-ROOM.x,ROOM.x-.35);
+      var z=clamp(pz+dir[1]*step,.35-ROOM.z,ROOM.z-.35);
+      if(insideCollider(x,z,0.16))return;
+      var score=Math.hypot(x-px,z-pz)-Math.abs(step-0.85)*0.4;
+      if(score>bestScore){bestScore=score;best=[x,z];}
+    });
+  });
+  return best||[clamp(px,.4-ROOM.x,ROOM.x-.4),clamp(pz,.4-ROOM.z,ROOM.z-.4)];
+}
+/* 從可站立家具頂面產生高處躲藏點：桌上、櫃上、層架、攤位棚頂、恐龍身上等，
+   不再只會站在地板上。只挑最上層頂面，避免躲進家具裡面。 */
+function elevatedSpotCandidates(){
+  var out=[],seen={};
+  (typeof SURFACES!=="undefined"?SURFACES:[]).forEach(function(sf){
+    if(sf.top<0.34||sf.top>2.15||sf.hw<0.13||sf.hd<0.13)return;
+    var key=Math.round(sf.x*3)+","+Math.round(sf.z*3)+","+Math.round(sf.top*5);
+    if(seen[key])return; seen[key]=1;
+    for(var t=0;t<4;t++){
+      var lx=rand(-0.62,0.62)*Math.max(0,sf.hw-0.1);
+      var lz=rand(-0.62,0.62)*Math.max(0,sf.hd-0.1);
+      var ux=(sf.ux===undefined?1:sf.ux),uz=(sf.uz===undefined?0:sf.uz);
+      var px=sf.x+lx*ux-lz*uz, pz=sf.z+lx*uz+lz*ux;
+      if(Math.abs(px)>ROOM.x-0.25||Math.abs(pz)>ROOM.z-0.25)continue;
+      if(supportHeight(px,pz,sf.top+0.02)<sf.top-0.045)continue;
+      if(supportHeight(px,pz,9)>sf.top+0.07)continue;   /* 上面還有東西就不是最上層 */
+      var nz=nearestZoneInfo(px,pz);
+      var zoneCamo=(nz.zone&&nz.dist<2.2)?nz.zone.camo:roomZoneAt(px,pz).camo;
+      var baseName=(nz.zone&&nz.dist<2.2)?nz.zone.name:"家具";
+      var name=baseName.replace(/旁邊|前面|下面|旁$/,"")+"上面";
+      var check=surfaceCheckPoint(px,pz,sf);
+      freeSpotSeq++;
+      out.push({
+        id:"high"+freeSpotSeq,baseId:(nz.zone?nz.zone.id:null),free:true,high:true,aiKind:"high",
+        name:name,check:check,hide:[px,pz],peek:[px,sf.top,pz],peekBend:0.2,
+        face:Math.atan2(check[0]-px,check[1]-pz),
+        camoName:(nz.zone?nz.zone.camoName:name),camo:zoneCamo.slice(),
+        verb:"看看"+name,checked:false,hasHider:false,isPlayerPoint:false,zoneDist:nz.dist,
+        aiScore:(sf.top>=0.45&&sf.top<=1.75?1:0.65)+Math.min(0.5,sf.hw*sf.hd)+Math.random()*0.55
+      });
+      break;
+    }
+  });
+  return out;
+}
+function makeElevatedSpot(taken){
+  var cands=elevatedSpotCandidates().filter(function(sp){
+    if(Math.hypot(sp.peek[0]-MAP_SPAWN[currentBase][0],sp.peek[2]-MAP_SPAWN[currentBase][1])<1.7)return false;
+    for(var i=0;i<taken.length;i++){
+      if(Math.hypot(sp.peek[0]-taken[i][0],sp.peek[2]-taken[i][1])<1.55)return false;
+    }
+    return true;
+  });
+  if(!cands.length)return null;
+  cands.sort(function(a,b){return b.aiScore-a.aiScore;});
+  return cands[Math.floor(Math.random()*Math.min(5,cands.length))];
+}
+/* 地板躲藏也聰明一點：貼著家具邊、牆邊、角落站，保護色才有東西可融入，
+   不站在空地板正中央。 */
+function smartFreePos(existing){
+  var best=null,bestScore=-1e9;
+  for(var attempt=0;attempt<180;attempt++){
+    var x=rand(.45-ROOM.x,ROOM.x-.45),z=rand(.45-ROOM.z,ROOM.z-.45);
+    if(Math.hypot(x-MAP_SPAWN[currentBase][0],z-MAP_SPAWN[currentBase][1])<1.5)continue;
+    if(insideCollider(x,z,0.22))continue;
+    var ok=true;
+    for(var i=0;i<existing.length;i++){
+      if(Math.hypot(x-existing[i][0],z-existing[i][1])<1.5){ok=false;break;}
+    }
+    if(!ok)continue;
+    var obstacleD=2;
+    colliders.forEach(function(c){obstacleD=Math.min(obstacleD,rectDist(x,z,c));});
+    var wallD=Math.min(ROOM.x-Math.abs(x),ROOM.z-Math.abs(z));
+    var score=Math.max(0,1-Math.abs(obstacleD-0.34)/0.85)*2.1
+      +Math.max(0,1-wallD/1.15)*1.25
+      +((ROOM.x-Math.abs(x)<1.05&&ROOM.z-Math.abs(z)<1.05)?0.85:0)
+      +(nearestZoneInfo(x,z).dist<1.2?0.65:0)
+      +Math.random()*0.75;
+    if(score>bestScore){bestScore=score;best=[x,z];}
+  }
+  return best||randomFreePos(existing);
+}
 /* 鬼要檢查玩家躲的位置時，站的接近點：從躲藏處往房間中間退一點 */
 function makePlayerSearchPoint(){
   var spot=G.hiddenSpot;
@@ -6566,6 +6670,7 @@ function makePlayerSearchPoint(){
     if(score>0.55) break;
   }
   var p=makeFreeSpot(px,pz,spot?spot.face:0);
+  p.peek=[px,playerPos.y,pz]; p.high=playerPos.y>0.3;
   p.name=spot?spot.name:p.name;
   p.baseId=spot?spot.baseId:p.baseId;
   p.check=[best.x,best.z];
@@ -10248,7 +10353,7 @@ function resetCommon(){
   player.group.position.copy(playerPos);
   player.group.rotation.y=Math.PI;
   camYaw=0; camPitch=0.38; camDist=3.7; camYawSm=0; camPitchSm=0.38; camTargetY=null;
-  G.checking=false; G.hiddenSpot=null; G.found=0; G.seekerChecks=0;
+  G.checking=false; G.hiddenSpot=null; G.found=0; G.seekerChecks=0; G.seekerSecondSweep=false;
   freeRing.visible=false;
   promptLastText="";
   if(promptHideTimer){ clearTimeout(promptHideTimer); promptHideTimer=null; }
@@ -10263,12 +10368,16 @@ function startSeek(){
   menuMini.group.visible=false;
   /* 小小人物可以躲在房間任何位置：至少兩個是隨機的自由位置
      （地墊上、牆邊、家具旁邊、空地板…），另一個可能躲進家具裡 */
+  /* 電腦人聰明躲：至少一個躲家具高處，常有兩個；其餘躲家具裡或貼牆角，
+     不再每次都只站在地板上面。經典躲藏點也優先挑高處的。 */
   var classicPool=shuffle(SPOTS.slice());
-  var kinds=shuffle(["free","free",Math.random()<0.5?"classic":"free"]);
+  classicPool.sort(function(a,b){return (b.peek[1]||0)-(a.peek[1]||0);});
+  var kinds=shuffle(["high",Math.random()<0.55?"high":"classic",Math.random()<0.55?"classic":"free"]);
   var taken=[];
   kinds.forEach(function(kind,i){
     var spot=null;
-    if(kind==="classic"){
+    if(kind==="high") spot=makeElevatedSpot(taken);
+    if(!spot&&kind!=="free"){
       for(var ci=0;ci<classicPool.length;ci++){
         var cand=classicPool[ci], farEnough=true;
         for(var ti=0;ti<taken.length;ti++){
@@ -10277,8 +10386,9 @@ function startSeek(){
         if(farEnough){ spot=cand; break; }
       }
     }
+    if(!spot&&kind==="classic") spot=makeElevatedSpot(taken);
     if(!spot){
-      var pos=randomFreePos(taken);
+      var pos=smartFreePos(taken);
       var faceToCenter=Math.atan2(-pos[0],-pos[1])+rand(-0.7,0.7);
       spot=makeFreeSpot(pos[0],pos[1],faceToCenter);
       spot.peekBend=rand(0.4,0.7);
@@ -10298,7 +10408,9 @@ function startSeek(){
     hider.group.rotation.y=spot.face;
     hider.group.rotation.z=0;
     /* 躲起來的小小人物也會配合位置擺姿勢：站、蹲、坐、貼牆或舉手 */
-    hider.pose=[0,1,1,2,4,5][Math.floor(Math.random()*6)];
+    hider.pose=(spot.peek[1]>0.3)
+      ? [0,1,2,2,1][Math.floor(Math.random()*5)]       /* 高處：坐、蹲、站著融入家具 */
+      : [0,1,1,2,4,5,6][Math.floor(Math.random()*7)]; /* 地板：蹲、趴、貼牆、舉手 */
     applyPoseInstant(hider,hider.pose);
     hider.baseBodyY=POSES[hider.pose].bodyY;
     hider.group.visible=true;
@@ -10308,7 +10420,7 @@ function startSeek(){
   $("hud").classList.remove("hidden");saveControls();
   $("btnAction").textContent="愛的小手";
   setHUD("用愛的小手打到躲起來的小小人物！","小人物 0 / 3");
-  showToast("「跳躍」是二段跳可以跳蠻高。長按拖開道具，找到人按「愛的小手」！",4600);
+  showToast("電腦人會躲桌上、櫃上和角落並上保護色，記得抬頭看高處！二段跳跳上去打。",4600);
   sfxGiggle();
 }
 function startHide(){
@@ -10556,7 +10668,8 @@ function hideIn(spot){
     if(!G.multi){
       /* 鬼的巡查清單裡加入玩家躲的位置，排在前面幾個檢查 */
       G.seekerQueue=G.seekerQueue.filter(function(s){return !s.isPlayerPoint;});
-      G.seekerQueue.splice(Math.min(2,G.seekerQueue.length),0,makePlayerSearchPoint());
+      /* 保護色越差鬼越快注意到這一區，塗得越像排得越後面 */
+      G.seekerQueue.splice(Math.min(G.camoMatch<0.4?1:(G.camoMatch<0.7?3:5),G.seekerQueue.length),0,makePlayerSearchPoint());
       G.seekerTotal=G.seekerChecks+G.seekerQueue.length+(seekerState&&seekerState.spot?1:0);
     }
     setHUD("站好了，點上方水彩筆補色！",spot.name);
@@ -10600,41 +10713,65 @@ function unhide(){
 }
 /* 鬼巡查整個房間：家具位置＋散布各處的自由位置（地墊、牆邊、空地板…），
    玩家躲的位置排在第 3~6 個檢查 */
-function makeSearchQueue(){
+function makeSearchQueue(secondSweep){
   var candidates=[];
   SPOTS.forEach(function(s){
     candidates.push({
-      id:s.id, baseId:s.id, free:false, name:s.name,
+      id:s.id, baseId:s.id, free:false, high:(s.peek[1]||0)>0.3, name:s.name,
       check:s.check, hide:s.hide, peek:s.peek,
       checked:false, hasHider:false,
-      isPlayerPoint:(G.hiddenSpot===s), zoneDist:0
+      isPlayerPoint:(G.hiddenSpot===s), zoneDist:0, aiPri:3
     });
+  });
+  /* 鬼也會檢查高處：桌上、櫃上、層架、棚頂、恐龍身上 */
+  shuffle(elevatedSpotCandidates()).slice(0,10).forEach(function(sp){
+    sp.aiPri=3; candidates.push(sp);
   });
   var gx=[-3.2,-2.2,-1.2,-0.2,0.8,1.8,2.8];
   var gz=[-2.2,-1.3,-0.4,0.5,1.4,2.3];
   if(spaciousOffice){gx=[-4.3,-3.4,-2.4,-1.3,0,1.2,2.1,3.1,4];gz=[-2.58,-1.68,-.66,.36,1.55,2.48,3.18];}
+  if(ROOM.x>5){gx=[];for(var fx=-ROOM.x+0.8;fx<ROOM.x-0.4;fx+=1.7)gx.push(fx);}
+  if(ROOM.z>4){gz=[];for(var fz=-ROOM.z+0.8;fz<ROOM.z-0.4;fz+=1.6)gz.push(fz);}
   gx.forEach(function(x){
     gz.forEach(function(z){
       var jx=x+rand(-0.25,0.25), jz=z+rand(-0.25,0.25);
       if(insideCollider(jx,jz,0.28)) return;
-      candidates.push(makeFreeSpot(jx,jz,0));
+      var sp=makeFreeSpot(jx,jz,0); sp.aiPri=1; candidates.push(sp);
     });
   });
+  /* 四個角落和牆邊也巡 */
+  [[-1,-1],[1,-1],[-1,1],[1,1],[0,-1],[0,1],[-1,0],[1,0]].forEach(function(v){
+    var x=v[0]*(ROOM.x-0.55), z=v[1]*(ROOM.z-0.55);
+    if(v[0]===0)x=rand(-1,1); if(v[1]===0)z=rand(-1,1);
+    if(insideCollider(x,z,0.25))return;
+    var sp=makeFreeSpot(x,z,0); sp.aiPri=2; sp.name="角落牆邊"; candidates.push(sp);
+  });
   shuffle(candidates);
-  var selected=[];
+  candidates.sort(function(a,b){return (b.aiPri||0)-(a.aiPri||0);});
+  var selected=[],cap=20;
   candidates.forEach(function(c){
-    if(selected.length>=17) return;
+    if(selected.length>=cap) return;
     for(var i=0;i<selected.length;i++){
-      if(Math.hypot(c.check[0]-selected[i].check[0],c.check[1]-selected[i].check[1])<1.25) return;
+      if(Math.hypot(c.check[0]-selected[i].check[0],c.check[1]-selected[i].check[1])<1.2) return;
     }
     selected.push(c);
   });
-  if(selected.length<17){
+  if(selected.length<cap){
     candidates.forEach(function(c){
-      if(selected.length>=17 || selected.indexOf(c)>=0) return;
+      if(selected.length>=cap || selected.indexOf(c)>=0) return;
       selected.push(c);
     });
   }
+  /* 系統性巡查：從門口開始就近一區一區找，不亂跑不重複折返 */
+  var entry=doorEntry(), ordered=[], cx=entry[0], cz=entry[1], pool=selected.slice();
+  while(pool.length){
+    pool.sort(function(a,b){
+      return Math.hypot(a.check[0]-cx,a.check[1]-cz)-Math.hypot(b.check[0]-cx,b.check[1]-cz);
+    });
+    var pick=pool.splice(Math.floor(Math.random()*Math.min(3,pool.length)),1)[0];
+    ordered.push(pick); cx=pick.check[0]; cz=pick.check[1];
+  }
+  selected=ordered;
   if(G.hiddenSpot){
     var playerPoint=null;
     selected=selected.filter(function(c){
@@ -10642,8 +10779,13 @@ function makeSearchQueue(){
       return true;
     });
     if(!playerPoint) playerPoint=makePlayerSearchPoint();
-    var insertAt=Math.min(selected.length,2+Math.floor(Math.random()*4));
-    selected.splice(insertAt,0,playerPoint);
+    /* 保護色塗得越像，鬼越晚才檢查到你這一區；塗太差很快就被盯上 */
+    var insertAt=secondSweep
+      ? 6+Math.floor(Math.random()*5)
+      : (G.camoMatch<0.35 ? 1+Math.floor(Math.random()*3)
+        : G.camoMatch<0.65 ? 3+Math.floor(Math.random()*3)
+        : 5+Math.floor(Math.random()*4));
+    selected.splice(Math.min(selected.length,insertAt),0,playerPoint);
   }
   return selected;
 }
@@ -10651,7 +10793,7 @@ function startSeekerPhase(){
   
   G.phase="seekPhase";
   G.timeLeft=seekSecs();   /* 鬼找人 180 秒 */
-  G.seekerChecks=0;
+  G.seekerChecks=0; G.seekerSecondSweep=false;
   G.seekerEnterTimer=2.5;   /* 鬼剛進門的緩衝，貼著門躲不會一開門就被抓 */
 
   /* 躲藏 30 秒到了還沒站好，就直接在站的地方躲好，不用按按鈕；
@@ -10676,6 +10818,15 @@ function startSeekerPhase(){
 }
 var seekerState=null;
 function seekerNextSpot(){
+  if(G.seekerQueue.length===0&&G.phase==="seekPhase"&&G.timeLeft>35&&!G.seekerSecondSweep){
+    /* 鬼聰明一點：第一輪沒找到不馬上放棄，第二輪專查高處和角落 */
+    G.seekerSecondSweep=true;
+    G.seekerQueue=makeSearchQueue(true);
+    G.seekerTotal=G.seekerChecks+G.seekerQueue.length;
+    if(G.seekerQueue.length){
+      showToast("鬼還沒放棄，開始第二輪仔細搜查高處和角落！",2800);
+    }
+  }
   if(G.seekerQueue.length===0){
     /* 鬼放棄 */
     showToast("鬼找累了，放棄了！",3000);
@@ -10691,7 +10842,13 @@ function seekerArriveCheck(spot){
   seekerState={ mode:"check", path:[], spot:spot, wait:0 };
   startSwing(seeker); sfxWhoosh();   /* 鬼揮愛的小手檢查這裡 */
   var baseId=spot.baseId||spot.id;
-  seekerBend=(baseId==="desk"||baseId==="suitcase"||baseId==="mattoys")?0.9:0.45;
+  seekerBend=spot.high?-0.35:((baseId==="desk"||baseId==="suitcase"||baseId==="mattoys")?0.9:0.45);
+  if(spot.high){
+    /* 查高處時鬼跳起來揮愛的小手，爬太高也不是絕對安全 */
+    var jumpH=Math.min(0.95,Math.max(0.35,(spot.peek[1]||0.6)*0.55));
+    addTween(0.55,function(_,t){ seeker.group.position.y=Math.sin(Math.PI*t)*jumpH; },
+      function(){ seeker.group.position.y=0; });
+  }
   spotVisual(spot,null);
   /* 鬼檢查到玩家躲的位置附近就會注意到：保護色越像周圍，
      要靠得越近才會發現小小的你 */
@@ -10699,7 +10856,9 @@ function seekerArriveCheck(spot){
   if(G.hiddenSpot){
     updateCamoMatch();
     distToPlayer=seekerDistance();
-    foundHere=distToPlayer<detectionRadius();
+    var heightDiff=Math.abs(playerPos.y-seeker.group.position.y);
+    foundHere=distToPlayer<detectionRadius()+(spot.high?0.55:0)
+      &&heightDiff<(spot.high?2.3:1.35);
   }
   var inspection=seekerState;
   if(foundHere){
@@ -10729,7 +10888,7 @@ function seekerArriveCheck(spot){
 function seekerDistance(){
   return Math.hypot(seeker.group.position.x-playerPos.x,seeker.group.position.z-playerPos.z);
 }
-function detectionRadius(){return (.24+1.12*(1-G.camoMatch))*(G.pose===6?.65:G.pose===1?.82:1);}
+function detectionRadius(){return (.24+1.12*(1-G.camoMatch))*(G.pose===6?.65:G.pose===1?.82:1)*(playerPos.y>0.8?0.78:1);}
 function caughtBySeeker(reason){
 
   player.group.visible=true;
@@ -12261,7 +12420,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-60）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-61）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13706,7 +13865,7 @@ function updateSeeker(dt){
       var px=seeker.group.position.x, pz=seeker.group.position.z;
       var dx=target[0]-px, dz=target[1]-pz;
       var dist=Math.hypot(dx,dz);
-      var speed=(seekerState.mode==="leave"?1.9:1.55)*mapSpeedMul();
+      var speed=(seekerState.mode==="leave"?1.9:(dist>2.2?1.95:(dist>1?1.72:1.5)))*mapSpeedMul();
       if(dist<0.09){
         path.shift();
         if(path.length===0){
@@ -13727,6 +13886,24 @@ function updateSeeker(dt){
         faceTowards(seeker.group,Math.atan2(dx,dz),dt,9);
         seekerWalkPhase+=dt*9.5;
         moving=true;
+        /* 卡住自救：1.1 秒幾乎沒前進就重新找路，再卡就跳過這點不原地耗時間 */
+        seekerState.stuckT=(seekerState.stuckT||0)+dt;
+        if(seekerState.stuckT>1.1){
+          var movedD=Math.hypot(seeker.group.position.x-(seekerState.lastX||0),
+            seeker.group.position.z-(seekerState.lastZ||0));
+          seekerState.stuckT=0;
+          seekerState.lastX=seeker.group.position.x;
+          seekerState.lastZ=seeker.group.position.z;
+          if(movedD<0.08&&seekerState.mode==="go"&&seekerState.spot){
+            if(!seekerState.repathed){
+              seekerState.repathed=true;
+              seekerState.path=findPath(seeker.group.position.x,seeker.group.position.z,
+                seekerState.spot.check[0],seekerState.spot.check[1]);
+            }else{
+              G.seekerChecks++; seekerNextSpot();
+            }
+          }
+        }
       }
     }
   }else if(seekerState && seekerState.mode==="enterWait"){
@@ -14455,7 +14632,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-60";
+  var BUILD="1216-61";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
