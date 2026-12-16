@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-44">
+<meta name="build-version" content="1216-45">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -700,7 +700,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-44</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-45</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -9002,7 +9002,7 @@ var G = {
   hiddenSpot:null, graceLeft:0,
   seekerQueue:[], seekerChecks:0, seekerTotal:18,
   seekerEnterTimer:0, paletteFolded:true,
-  camoMatch:0, painting:false, standTimer:0, paletteSpotId:null, hideDist:1.5, hideDistTarget:1.5, pose:0, vy:0, grounded:true, shakeT:0, airVX:0, airVZ:0, moving:false, climb:false, jumpT:0, climbNX:0, climbNZ:1,
+  camoMatch:0, painting:false, standTimer:0, paletteSpotId:null, hideDist:1.5, hideDistTarget:1.5, pose:0, vy:0, grounded:true, shakeT:0, airVX:0, airVZ:0, moving:false, climb:false, jumpT:0, climbNX:0, climbNZ:1, climbTop:0, climbBox:null,
   startTime:0, won:false
 };
 var playerPos = new THREE.Vector3(0,0,1.1);
@@ -9082,24 +9082,27 @@ function supportHeight(x,z,maxTop){
   }
   return best;
 }
-function collide(pos, r, feetY){
+function collide(pos, r, feetY, ignore){
   feetY=feetY||0;
   var playerH=0.30;   /* 小人物身高，頭頂以上的桌面/隔板不擋、腳下頂面可站 */
   pos.x=clamp(pos.x,-ROOM.x+r+0.02,ROOM.x-r-0.02);
   pos.z=clamp(pos.z,-ROOM.z+r+0.02,ROOM.z-r-0.02);
   var list=MESH_COLLIDERS.length?MESH_COLLIDERS:colliders;
-  for(var pass=0;pass<2;pass++){
+  for(var pass=0;pass<3;pass++){
     for(var i=0;i<list.length;i++){
       var c=list[i];
+      if(c===ignore) continue;
       var minY=(c.minY===undefined?0:c.minY), maxY=(c.maxY===undefined?3:c.maxY);
       if(maxY<=feetY+0.02) continue;              /* 站在這個物件上面/已跳過它 */
       if(minY>=feetY+playerH-0.02) continue;      /* 物件在頭頂上方（桌下、椅下可走） */
       var nx=clamp(pos.x,c.minX,c.maxX), nz=clamp(pos.z,c.minZ,c.maxZ);
       var dx=pos.x-nx, dz=pos.z-nz, d2=dx*dx+dz*dz;
       if(d2>=r*r) continue;
-      /* 走上低階梯輔助：只有一小階（樓梯）自動走上去，桌子/高家具要按「跳躍」一階一階跳上 */
-      if(pos===playerPos && !G.climb && maxY>feetY+0.02 && maxY<=feetY+0.34 &&
-         (!G.grounded || maxY<=feetY+0.24) &&
+      /* 走上低階梯輔助：只有一小階（樓梯約 16 公分）自動走上去；
+         空中只在腳已接近頂面（5 公分內）才站上邊緣，避免從側面穿越桌子/隔板再被吸上頂面。
+         箱子/桌子等較高障礙物要按「跳躍」，落點直接調整到頂面。 */
+      if(pos===playerPos && !G.climb && G.jumpT<=0 && maxY>feetY+0.02 &&
+         ((G.grounded && maxY<=feetY+0.17) || (!G.grounded && maxY<=feetY+0.05)) &&
          supportHeight(nx,nz,maxY+0.01)>=maxY-0.04){
         var overhead=false;
         for(var j=0;j<list.length;j++){
@@ -9126,6 +9129,17 @@ function collide(pos, r, feetY){
         pos.x=nx+dx/d*r; pos.z=nz+dz/d*r;
       }
     }
+  }
+}
+/* 分段移動＋每段碰撞：每段最多移動 2.5 公分，
+   就算掉幀（dt 最大 0.05 秒、速度約 2.3）也不會一幀跨過薄隔板/桌邊被推到另一側 */
+function movePlayerBy(dx,dz,ignore){
+  var dist=Math.hypot(dx,dz);
+  var steps=Math.max(1,Math.ceil(dist/0.025));
+  for(var i=0;i<steps;i++){
+    playerPos.x+=dx/steps;
+    playerPos.z+=dz/steps;
+    collide(playerPos,0.10,playerPos.y,ignore);
   }
 }
 function segmentClear(ax,az,bx,bz){
@@ -9975,11 +9989,11 @@ function findClimbTarget(){
   var px=playerPos.x, pz=playerPos.z, py=playerPos.y;
   var fx=Math.sin(playerFace), fz=Math.cos(playerFace);   /* 面向 */
   var best=null, bestScore=1e9;
-  function consider(nx,nz,dist,top,ax,az){
+  function consider(nx,nz,dist,top,ax,az,col){
     if(dist>0.68) return;
     var facing=-(fx*nx+fz*nz);   /* 面向表面時為正 */
     var score=dist-(facing>0.3?0.25:0);
-    if(score<bestScore){ bestScore=score; best={nx:nx,nz:nz,top:top,ax:ax,az:az,facing:facing}; }
+    if(score<bestScore){ bestScore=score; best={nx:nx,nz:nz,top:top,ax:ax,az:az,facing:facing,col:col||null}; }
   }
   /* 四面牆 */
   consider(-1,0,ROOM.x-px,ROOM.h,ROOM.x,pz);
@@ -9998,9 +10012,9 @@ function findClimbTarget(){
     if(d<0.02){
       /* 人在物件 footprint 內（站在上面或貼著）：往面向的反方向退到邊緣再跳 */
       if(py>=maxY-0.05) continue;
-      consider(-fx,-fz,0.3,maxY,qx,qz);
+      consider(-fx,-fz,0.3,maxY,qx,qz,c);
     }else{
-      consider(dx/d,dz/d,d,maxY,qx,qz);
+      consider(dx/d,dz/d,d,maxY,qx,qz,c);
     }
   }
   return best;
@@ -10021,24 +10035,48 @@ function pressJump(){
     burst(new THREE.Vector3(playerPos.x,playerPos.y+0.04,playerPos.z),[0xffffff,0xffd97a],6,0.55);
     return;
   }
-  /* 往牆/柱子/樹/桌子跳：一跳往上約 30 公分 */
-  var step=0.30, ceil=ROOM.h-0.45;
-  var toY=Math.min(playerPos.y+step,ceil);
-  var ontoTop=false;
-  if(t.top<ceil && toY>=t.top-0.02){ toY=t.top; ontoTop=true; }   /* 最後一跳站上頂面 */
+  /* 往牆/柱子/樹/桌子跳：跳躍高度依障礙物頂面調整，不固定 30 公分。
+     較矮的箱子/桌子（頂面在約 46 公分內）一跳直接落到最上面；
+     較高的把剩餘高度平均分成每跳不超過約 30 公分的階數，
+     最後一跳剛好到頂面，不會跳過頭、也不會只剩一小截。 */
+  var ceil=ROOM.h-0.45;
+  var rise=t.top-playerPos.y;
+  var ontoTop=false, toY;
+  if(t.top<ceil && rise<=0.46){ toY=t.top; ontoTop=true; }
+  else{
+    var hops=Math.max(1,Math.ceil(Math.min(rise,ceil-playerPos.y)/0.30));
+    toY=Math.min(playerPos.y+Math.min(rise,ceil-playerPos.y)/hops,ceil);
+    if(t.top<ceil && toY>=t.top-0.02){ toY=t.top; ontoTop=true; }
+  }
   var tx,tz;
-  if(ontoTop){ tx=t.ax-t.nx*0.20; tz=t.az-t.nz*0.20; }            /* 往頂面內側站 */
-  else{ tx=t.ax+t.nx*0.17; tz=t.az+t.nz*0.17; }                   /* 貼著表面站穩 */
+  if(ontoTop){
+    /* 落點只往頂面內側一點，並夾在頂面範圍內：
+       小箱子落到靠近邊緣/中央，不會固定往內 20 公分跳過頭到另一邊 */
+    tx=t.ax-t.nx*0.15; tz=t.az-t.nz*0.15;
+    if(t.col){
+      var mx=Math.min(0.11,(t.col.maxX-t.col.minX)/2);
+      var mz=Math.min(0.11,(t.col.maxZ-t.col.minZ)/2);
+      tx=clamp(tx,t.col.minX+mx,t.col.maxX-mx);
+      tz=clamp(tz,t.col.minZ+mz,t.col.maxZ-mz);
+    }
+  }else{ tx=t.ax+t.nx*0.17; tz=t.az+t.nz*0.17; }                   /* 貼著表面站穩 */
   tx=clamp(tx,-ROOM.x+0.14,ROOM.x-0.14); tz=clamp(tz,-ROOM.z+0.14,ROOM.z-0.14);
   var fromX=playerPos.x, fromY=playerPos.y, fromZ=playerPos.z;
   G.climb=!ontoTop; G.climbNX=t.nx; G.climbNZ=t.nz;
-  G.grounded=true; G.vy=0; G.standTimer=0; G.jumpT=0.38;
+  G.climbTop=t.top; G.climbBox=t.col;
+  G.grounded=true; G.vy=0; G.standTimer=0;
+  var jumpDur=0.32+Math.min(0.12,Math.abs(toY-fromY)*0.25);
+  G.jumpT=jumpDur;
   playerFace=Math.atan2(-t.nx,-t.nz);   /* 面向牆/柱子/樹/桌子 */
-  addTween(0.38,function(k){
+  /* 弧線高度依實際上升高度調整：最高點只比落點高約 3.5 公分，
+     矮箱子不會跳得比箱子高很多再落下 */
+  var arc=clamp((toY-fromY)/2+0.035,0.04,0.16);
+  addTween(jumpDur,function(k){
     playerPos.x=lerp(fromX,tx,k);
     playerPos.z=lerp(fromZ,tz,k);
-    playerPos.y=lerp(fromY,toY,k)+Math.sin(k*Math.PI)*0.14;   /* 跳的弧線，落點高約 30 公分 */
-  },function(){ playerPos.y=toY; G.jumpT=0; });
+    playerPos.y=lerp(fromY,toY,k)+Math.sin(k*Math.PI)*arc;
+    collide(playerPos,0.10,playerPos.y,t.col);   /* 跳的過程中也不穿越旁邊的桌子/隔板（目標本身除外） */
+  },function(){ playerPos.x=tx; playerPos.z=tz; playerPos.y=toY; collide(playerPos,0.10,toY,t.col); G.jumpT=0; });
   sfxStep();
   burst(new THREE.Vector3(playerPos.x,playerPos.y+0.04,playerPos.z),[0xffffff,0xa8e6c8],6,0.55);
 }
@@ -11371,7 +11409,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-44）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-45）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -12657,26 +12695,42 @@ function updatePlayer(dt){
   var moving=false;
   if(G.jumpT>0){ moveVel.x=0; moveVel.z=0; }   /* 跳一階的過程中不移動，跳完再操作 */
   else if(canMove && !G.checking && G.climb){
-    /* 貼在樹/牆上：搖桿往外推放手下來，沿表面橫移，往表面推不動（按跳躍往上） */
+    /* 貼在牆/樹/箱子側面：搖桿直接控制上下左右位置——
+       上推往上爬、下推往下爬、左右沿表面橫移（以面向牆壁的左右為準）。
+       爬到箱子/桌子頂端自動站上頂面，之後搖桿在頂面四處走；
+       往下爬到底就站回地面。 */
     var inpC=inputVector();
     if(inpC.mag>0.03){
-      var cfx=-Math.sin(camYaw), cfz=-Math.cos(camYaw);
-      var crx=Math.cos(camYaw), crz=-Math.sin(camYaw);
-      var cdx=cfx*inpC.y+crx*inpC.x, cdz=cfz*inpC.y+crz*inpC.x;
-      var cd=Math.hypot(cdx,cdz)||1; cdx/=cd; cdz/=cd;
-      var out=cdx*G.climbNX+cdz*G.climbNZ;          /* 往外（離開表面）的分量 */
-      var latX=cdx-out*G.climbNX, latZ=cdz-out*G.climbNZ;
-      if(out>0.55){
-        G.climb=false; G.grounded=false; G.vy=0;    /* 放手掉下來 */
-        moveVel.x=G.climbNX*0.8; moveVel.z=G.climbNZ*0.8;
-        G.airVX=G.climbNX*0.8; G.airVZ=G.climbNZ*0.8;
-      }else if(Math.hypot(latX,latZ)>0.25){
-        playerPos.x+=latX*0.85*inpC.mag*dt;
-        playerPos.z+=latZ*0.85*inpC.mag*dt;
-        playerPos.x=clamp(playerPos.x,-ROOM.x+0.14,ROOM.x-0.14);
-        playerPos.z=clamp(playerPos.z,-ROOM.z+0.14,ROOM.z-0.14);
-        collide(playerPos,0.10,playerPos.y);
+      var climbSpeed=0.85;
+      var rightX=G.climbNZ, rightZ=-G.climbNX;   /* 面向表面時的右手邊 */
+      if(Math.abs(inpC.x)>0.03){
+        movePlayerBy(rightX*inpC.x*climbSpeed*dt,rightZ*inpC.x*climbSpeed*dt,G.climbBox);
+        /* 橫移不超出這個物件的側面範圍，避免移到空中還貼著 */
+        if(G.climbBox){
+          if(Math.abs(G.climbNX)>0.7) playerPos.z=clamp(playerPos.z,G.climbBox.minZ-0.05,G.climbBox.maxZ+0.05);
+          else if(Math.abs(G.climbNZ)>0.7) playerPos.x=clamp(playerPos.x,G.climbBox.minX-0.05,G.climbBox.maxX+0.05);
+        }
         moving=true; walkPhase+=dt*7;
+      }
+      if(Math.abs(inpC.y)>0.03){
+        playerPos.y+=inpC.y*climbSpeed*dt;
+        moving=true; walkPhase+=dt*7;
+        var climbCeil=ROOM.h-0.45;
+        if(inpC.y>0 && G.climbBox && G.climbTop<climbCeil && playerPos.y>=G.climbTop-0.02){
+          /* 爬到頂：往頂面內側站上去，落點夾在頂面範圍內 */
+          playerPos.y=G.climbTop;
+          movePlayerBy(-G.climbNX*0.28,-G.climbNZ*0.28,G.climbBox);
+          var cmx=Math.min(0.11,(G.climbBox.maxX-G.climbBox.minX)/2);
+          var cmz=Math.min(0.11,(G.climbBox.maxZ-G.climbBox.minZ)/2);
+          playerPos.x=clamp(playerPos.x,G.climbBox.minX+cmx,G.climbBox.maxX-cmx);
+          playerPos.z=clamp(playerPos.z,G.climbBox.minZ+cmz,G.climbBox.maxZ-cmz);
+          G.climb=false; G.grounded=true; G.vy=0;
+        }else if(inpC.y<0 && playerPos.y<=0.001){
+          playerPos.y=supportHeight(playerPos.x,playerPos.z,0.09);
+          G.climb=false; G.grounded=true; G.vy=0;   /* 爬到底站回地面 */
+        }else{
+          playerPos.y=clamp(playerPos.y,0,Math.min(climbCeil,G.climbBox?G.climbTop:climbCeil));
+        }
       }
     }
     moveVel.x=0; moveVel.z=0;
@@ -12698,9 +12752,7 @@ function updatePlayer(dt){
       moveVel.x+=(dx*speed-moveVel.x)*ak;
       moveVel.z+=(dz*speed-moveVel.z)*ak;
       playerFace=Math.atan2(dx,dz);
-      playerPos.x+=moveVel.x*dt;
-      playerPos.z+=moveVel.z*dt;
-      collide(playerPos,0.10,playerPos.y);
+      movePlayerBy(moveVel.x*dt,moveVel.z*dt);   /* 分段碰撞，不穿越桌子/隔板 */
       speed=Math.hypot(moveVel.x,moveVel.z);
       moving=speed>0.12;
       walkPhase+=dt*11*Math.min(1.4,speed/2.0);   /* 正常跑步動畫 */
@@ -12712,8 +12764,7 @@ function updatePlayer(dt){
       moveVel.x*=dk; moveVel.z*=dk;
       if(Math.hypot(moveVel.x,moveVel.z)<0.03){ moveVel.x=0; moveVel.z=0; }
       else if(G.grounded){
-        playerPos.x+=moveVel.x*dt; playerPos.z+=moveVel.z*dt;
-        collide(playerPos,0.10,playerPos.y);
+        movePlayerBy(moveVel.x*dt,moveVel.z*dt);
         moving=true;
       }
     }
@@ -12728,7 +12779,7 @@ function updatePlayer(dt){
       else { G.grounded=false; G.vy=0; }
     }
     if(!G.grounded){
-      playerPos.x+=G.airVX*dt; playerPos.z+=G.airVZ*dt;
+      movePlayerBy(G.airVX*dt,G.airVZ*dt);   /* 空中移動也碰撞，不穿越桌子/隔板 */
       G.airVX*=Math.exp(-dt*3); G.airVZ*=Math.exp(-dt*3);
       var prevY=playerPos.y;
       playerPos.y+=G.vy*dt-4.9*dt*dt;
@@ -13519,7 +13570,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-44";
+  var BUILD="1216-45";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
