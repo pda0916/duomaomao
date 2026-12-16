@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-88">
+<meta name="build-version" content="1217-89">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -716,7 +716,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-88</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-89</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -6246,14 +6246,16 @@ var overhead=officeGroup.children.filter(function(m){return m.position.y>2.85;})
 /* ================= 角色 ================= */
 /* 全白素體的塗鴉貼圖：頭 / 身體 / 左右手 / 左右腳各一張。
    玩家和每個躲起來的小小人物各有一套，保護色互不干擾。 */
+var PAINT_SIZE=512;   /* 高解析塗鴉貼圖：畫哪裡顏色就落在哪裡，邊緣不糊 */
 function makePaintSet(){
   var set={};
   ["head","torso","armL","armR","legL","legR"].forEach(function(part){
-    var c=document.createElement("canvas"); c.width=256; c.height=256;
+    var c=document.createElement("canvas"); c.width=PAINT_SIZE; c.height=PAINT_SIZE;
     var g=c.getContext("2d");
-    g.fillStyle="#ffffff"; g.fillRect(0,0,256,256);
+    g.fillStyle="#ffffff"; g.fillRect(0,0,PAINT_SIZE,PAINT_SIZE);
     var tex=new THREE.CanvasTexture(c);
     tex.colorSpace=THREE.SRGBColorSpace;
+    tex.anisotropy=4;
     if(part==="head"){ tex.wrapS=THREE.RepeatWrapping; tex.offset.x=0.25; }
     set[part]={
       canvas:c, ctx:g, tex:tex,
@@ -6270,7 +6272,7 @@ function refreshPaintTextures(set){
 function resetPaintSet(set){
   for(var k in set){
     set[k].ctx.fillStyle="#ffffff";
-    set[k].ctx.fillRect(0,0,256,256);
+    set[k].ctx.fillRect(0,0,PAINT_SIZE,PAINT_SIZE);
   }
   refreshPaintTextures(set);
 }
@@ -6280,22 +6282,22 @@ function paintCamouflage(set, palette){
   parts.forEach(function(part, pi){
     var g=set[part].ctx;
     g.fillStyle=palette[pi%palette.length];
-    g.fillRect(0,0,256,256);
+    g.fillRect(0,0,PAINT_SIZE,PAINT_SIZE);
     for(var i=0;i<26;i++){
       g.fillStyle=palette[Math.floor(Math.random()*palette.length)];
       g.globalAlpha=rand(0.55,0.95);
       g.beginPath();
-      g.ellipse(Math.random()*256, Math.random()*256, rand(16,52), rand(10,34), Math.random()*Math.PI, 0, 7);
+      g.ellipse(Math.random()*PAINT_SIZE, Math.random()*PAINT_SIZE, rand(32,104), rand(20,68), Math.random()*Math.PI, 0, 7);
       g.fill();
     }
     g.globalAlpha=0.35;
     g.strokeStyle=palette[(pi+1)%palette.length];
-    g.lineWidth=rand(7,13);
+    g.lineWidth=rand(14,26);
     for(var s=0;s<4;s++){
       g.beginPath();
-      var y=Math.random()*256;
-      g.moveTo(-10,y);
-      g.bezierCurveTo(70,y+rand(-36,36),180,y+rand(-36,36),266,y+rand(-24,24));
+      var y=Math.random()*PAINT_SIZE;
+      g.moveTo(-20,y);
+      g.bezierCurveTo(140,y+rand(-72,72),360,y+rand(-72,72),PAINT_SIZE+20,y+rand(-48,48));
       g.stroke();
     }
     g.globalAlpha=1;
@@ -10293,7 +10295,7 @@ function faceTowards(obj, targetAngle, dt, speed, maxDegPerSec){
 
 /* ================= 輸入 ================= */
 var keys={}, joyVec={x:0,y:0};
-var paintMode=false;   /* 畫畫模式：點水彩筆進入，調色盤出來也能搖桿移動、邊走邊畫，點完成結束 */
+var paintMode=false; var paintFrontZoom=false;   /* 放大特寫：人物完全正面、鏡頭水平對正 */   /* 畫畫模式：點水彩筆進入，調色盤出來也能搖桿移動、邊走邊畫，點完成結束 */
 window.addEventListener("keydown",function(e){
   if(!$("options").hidden){if(e.key==="Escape")resumePlay();return;}
   if(activePlay()&&!e.repeat){
@@ -10409,6 +10411,7 @@ renderer.domElement.addEventListener("pointermove",function(e){
      畫畫模式滑小人本身在 bodyPaintMove 已處理上色，滑旁邊轉視角，不會誤觸。 */
   camYaw-=dx*0.0055;
   eyeTilt=clamp(eyeTilt-dy*0.0045,-1.1,1.1);
+  paintFrontZoom=false;   /* 自己滑動轉視角就離開正面特寫 */
   return;
 });
 function lookEnd(e){
@@ -11512,7 +11515,7 @@ function enterPaintMode(){
   syncPaintMode();
 }
 function exitPaintMode(){
-  paintMode=false; brushActive=false;
+  paintMode=false; brushActive=false; paintFrontZoom=false;
   G.hideDistTarget=Math.max(G.hideDistTarget||1.5,1.5);   /* 畫完回到正常距離，不卡在放大特寫 */
   foldPalette();
   syncPaintMode();
@@ -11544,19 +11547,36 @@ var paintRaycaster=new THREE.Raycaster();
 
 function stampPartUV(part,uv){
   var g=paintParts[part].ctx;
-  var tx=(((uv.x+(part==="head"?0.25:0))%1)+1)%1*256, ty=(1-uv.y)*256;
-  var tr=62;   /* 大筆刷：直接畫螢幕上的小人，一次塗到較大面積，手指也好畫 */
-  for(var wrap=-1;wrap<=1;wrap++){
-    var cx=tx+wrap*256;
-    if(cx+tr<0||cx-tr>256) continue;
-    var grad=g.createRadialGradient(cx,ty,tr*0.15,cx,ty,tr);
-    grad.addColorStop(0,hexRGBA(paintColor,0.80));
-    grad.addColorStop(0.65,hexRGBA(paintColor,0.55));
+  var tx=(((uv.x+(part==="head"?0.25:0))%1)+1)%1*PAINT_SIZE, ty=(1-uv.y)*PAINT_SIZE;
+  var tr=(part==="armL"||part==="armR"||part==="legL"||part==="legR")?26:32;
+  /* 精細筆刷：實心上色、邊緣只微微柔化，手指畫到哪顏色就落在哪，
+     不再一大團淡色暈開。頭是球體才左右接縫重複，身體/手腳不繞到背面。 */
+  var wraps=(part==="head")?[-1,0,1]:[0];
+  for(var wi=0;wi<wraps.length;wi++){
+    var cx=tx+wraps[wi]*PAINT_SIZE;
+    if(cx+tr<0||cx-tr>PAINT_SIZE) continue;
+    var grad=g.createRadialGradient(cx,ty,tr*0.55,cx,ty,tr);
+    grad.addColorStop(0,hexRGBA(paintColor,0.97));
+    grad.addColorStop(0.72,hexRGBA(paintColor,0.94));
+    grad.addColorStop(0.92,hexRGBA(paintColor,0.55));
     grad.addColorStop(1,hexRGBA(paintColor,0));
     g.fillStyle=grad;
     g.beginPath(); g.arc(cx,ty,tr,0,7); g.fill();
   }
   paintParts[part].tex.needsUpdate=true;
+}
+var lastPaintHit=null;   /* 上一個落點，用來在同一部位補齊筆觸不跳點 */
+function stampHit(hit){
+  var part=hit.object.userData.paintPart, uv=hit.uv;
+  if(lastPaintHit && lastPaintHit.part===part){
+    var dx=uv.x-lastPaintHit.uv.x, dy=uv.y-lastPaintHit.uv.y;
+    if(part==="head"){ if(dx>0.5)dx-=1; if(dx<-0.5)dx+=1; }
+    var dist=Math.hypot(dx,dy);
+    var steps=Math.min(24,Math.max(1,Math.ceil(dist/0.012)));
+    for(var i=1;i<=steps;i++)
+      stampPartUV(part,{ x:lastPaintHit.uv.x+dx*i/steps, y:lastPaintHit.uv.y+dy*i/steps });
+  }else stampPartUV(part,uv);
+  lastPaintHit={ part:part, uv:{x:uv.x,y:uv.y} };
 }
 function raycastPlayer(x,y){
   var ndc=new THREE.Vector2((x/window.innerWidth)*2-1,-(y/window.innerHeight)*2+1);
@@ -11572,19 +11592,18 @@ function playerScreenCenter(){
   return projectToScreen(new THREE.Vector3(playerPos.x,playerPos.y+0.15,playerPos.z));
 }
 function paintAtScreen(x,y){
-  /* 3D：直接畫在主畫面的小人身上，射線判定部位與 UV */
+  /* 只畫手指真正碰到的人物表面；手指差一點點沒正中時，取 18px 內
+     最近的人物表面落點（畫在邊緣），絕不猜部位硬塗身體。 */
   var hit=raycastPlayer(x,y);
-  if(hit && hit.object.userData.paintPart && hit.uv){
-    stampPartUV(hit.object.userData.paintPart,hit.uv);
-    return true;
+  if(!hit || !hit.uv){
+    var offs=[[0,-10],[0,10],[-10,0],[10,0],[-14,-14],[14,-14],[-14,14],[14,14],[0,-18],[0,18],[-18,0],[18,0]];
+    for(var i=0;i<offs.length && !hit;i++){
+      var h=raycastPlayer(x+offs[i][0],y+offs[i][1]);
+      if(h && h.uv) hit=h;
+    }
   }
-  /* 手指在小人附近沒正中時，仍塗到身體，範圍大一點好畫 */
-  var c=playerScreenCenter();
-  if(Math.hypot(x-c.x,y-c.y)<110){
-    stampPartUV("torso",{ x:clamp(0.5+(x-c.x)/190,0.04,0.96),
-                          y:clamp(0.5-(y-c.y)/190,0.04,0.96) });
-    return true;
-  }
+  if(hit && hit.object.userData.paintPart && hit.uv){ stampHit(hit); return true; }
+  lastPaintHit=null;   /* 手指離開人物就斷筆，不連到下一個落點 */
   return false;
 }
 var bodyPaintId=null, bodyPaintLast=null, bodyPaintMatchTimer=0;
@@ -11592,13 +11611,11 @@ function tryStartBodyPaint(e){
   if(bodyPaintId!==null) return true;   /* 畫的時候其他手指不轉視角 */
   if(G.mode!=="hide") return false;
   if(!paintMode) return false;   /* 畫畫模式才上色（含移動換位置中）；非畫畫模式滑小人是轉視角 */
-  var c=playerScreenCenter();
-  var nearFigure=Math.hypot(e.clientX-c.x,e.clientY-c.y)<92;   /* 開始塗抹的判定範圍加大 */
-  if(!nearFigure) return false;
+  lastPaintHit=null;
+  if(!paintAtScreen(e.clientX,e.clientY)) return false;   /* 真正碰到人物才開始畫，旁邊滑動仍是轉視角 */
   bodyPaintId=e.pointerId;
   bodyPaintLast={x:e.clientX,y:e.clientY};
   ensureAudio();
-  paintAtScreen(e.clientX,e.clientY);
   e.preventDefault();
   return true;
 }
@@ -11607,7 +11624,7 @@ function bodyPaintMove(e){
   var from=bodyPaintLast, to={x:e.clientX,y:e.clientY};
   var d=Math.hypot(to.x-from.x,to.y-from.y);
   var now=performance.now();
-  var steps=Math.max(1,Math.ceil(d/4));   /* 塗抹更密，不會斷斷續續 */
+  var steps=Math.max(1,Math.ceil(d/3));   /* 塗抹更密，筆觸連續不跳點 */
   for(var i=1;i<=steps;i++)
     paintAtScreen(lerp(from.x,to.x,i/steps),lerp(from.y,to.y,i/steps));
   bodyPaintLast=to;
@@ -11617,7 +11634,7 @@ function bodyPaintMove(e){
 }
 function bodyPaintEnd(e){
   if(e.pointerId!==bodyPaintId) return;
-  bodyPaintId=null; bodyPaintLast=null;
+  bodyPaintId=null; bodyPaintLast=null; lastPaintHit=null;
   /* 保護色同步給其他玩家 */
   updateCamoMatch();   /* 同步保護色給其他玩家 */
 }
@@ -11753,7 +11770,7 @@ function paintPartColor(part, color, blendColors){
   var g=paintParts[part].ctx;
   g.globalAlpha=1;
   g.fillStyle=color;
-  g.fillRect(0,0,256,256);
+  g.fillRect(0,0,PAINT_SIZE,PAINT_SIZE);
   /* 同色深淺斑塊＋少量鄰近部位色，讓邊界自然融入、不死板 */
   for(var i=0;i<22;i++){
     g.fillStyle=(i%5===4 && blendColors && blendColors.length)
@@ -11761,7 +11778,7 @@ function paintPartColor(part, color, blendColors){
       : shadeColor(color,rand(0.86,1.12));
     g.globalAlpha=(i%5===4)?rand(0.10,0.22):rand(0.35,0.7);
     g.beginPath();
-    g.ellipse(Math.random()*256,Math.random()*256,rand(14,46),rand(9,30),Math.random()*Math.PI,0,7);
+    g.ellipse(Math.random()*PAINT_SIZE,Math.random()*PAINT_SIZE,rand(28,92),rand(18,60),Math.random()*Math.PI,0,7);
     g.fill();
   }
   g.globalAlpha=1;
@@ -11859,12 +11876,12 @@ function updateCamoMatch(){
     var hit=0, total=0;
     for(var part in paintParts){
       var data;
-      try{ data=paintParts[part].ctx.getImageData(0,0,256,256).data; }
+      try{ data=paintParts[part].ctx.getImageData(0,0,PAINT_SIZE,PAINT_SIZE).data; }
       catch(e){ data=null; }
       if(!data) continue;
-      for(var y=8;y<256;y+=16){
-        for(var x=8;x<256;x+=16){
-          var idx=(y*256+x)*4;
+      for(var y=16;y<PAINT_SIZE;y+=32){
+        for(var x=16;x<PAINT_SIZE;x+=32){
+          var idx=(y*PAINT_SIZE+x)*4;
           var r=data[idx], g=data[idx+1], b=data[idx+2];
           var best=1e9;
           for(var i=0;i<palette.length;i++){
@@ -11939,14 +11956,19 @@ $("togglePalette").addEventListener("click",function(){
 });
 $("foldPalette").addEventListener("click",function(){ sfxPop(); brushActive=true; foldPalette(); });   /* 縮小仍在畫畫模式，可繼續畫 */
 $("paintDoneBtn").addEventListener("click",function(){ ensureAudio(); sfxPop(); exitPaintMode(); });
-/* 放大：鏡頭拉近人物比較好畫（可連按更近）；還原：稍微拉遠看整體畫出來的人物。
-   只改鏡頭距離目標值，沿用平滑跟隨；搖桿移動、雙指縮放照常可用 */
+/* 放大：按一次直接放到最大，人物轉成完全正面、鏡頭水平對正比較好畫；
+   還原：稍微拉遠看整體畫出來的人物。搖桿移動、雙指縮放照常可用 */
 $("paintZoomInBtn").addEventListener("click",function(){
   ensureAudio(); sfxPop(); enterPaintMode();
-  G.hideDistTarget=clamp(Math.min((G.hideDistTarget||1.5)*0.65,1.0),0.55,4.5);
+  G.hideDistTarget=0.55;   /* 一次放到最大（雙指縮放的最近距離） */
+  paintFrontZoom=true;
+  playerFace=camYaw;   /* 人物面向鏡頭：完全正面，不用把鏡頭塞進牆裡 */
+  player.group.rotation.y=playerFace;
+  eyeTilt=0;
 });
 $("paintZoomResetBtn").addEventListener("click",function(){
   ensureAudio(); sfxPop(); enterPaintMode();
+  paintFrontZoom=false;
   G.hideDistTarget=2.4;   /* 拉遠看整體人物與周圍保護色 */
 });
 /* 被愛的小手打到：直接被拍扁，稍後消失（本人與其他人看到的都一樣）；自己被打時畫面震動 */
@@ -12822,7 +12844,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-88）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-89）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13248,7 +13270,7 @@ function mpNameSprite(name){
 function mpPaintSolid(set,color){
   for(var k in set){
     set[k].ctx.fillStyle=color;
-    set[k].ctx.fillRect(0,0,256,256);
+    set[k].ctx.fillRect(0,0,PAINT_SIZE,PAINT_SIZE);
     set[k].tex.needsUpdate=true;
   }
 }
@@ -13360,16 +13382,16 @@ function mpUpdateRemotes(dt){
 }
 /* ---- 保護色同步 ---- */
 var mpPaintAcc=0, mpPaintCanvas=document.createElement("canvas");
-mpPaintCanvas.width=128; mpPaintCanvas.height=128;
+mpPaintCanvas.width=256; mpPaintCanvas.height=256;
 function mpSendPaint(){
   var now=performance.now();
   if(now-mpPaintAcc<700) return;
   mpPaintAcc=now;
   var parts={}, g=mpPaintCanvas.getContext("2d");
   for(var k in paintParts){
-    g.clearRect(0,0,128,128);
-    g.drawImage(paintParts[k].canvas,0,0,128,128);
-    parts[k]=mpPaintCanvas.toDataURL("image/jpeg",0.72);
+    g.clearRect(0,0,256,256);
+    g.drawImage(paintParts[k].canvas,0,0,256,256);
+    parts[k]=mpPaintCanvas.toDataURL("image/jpeg",0.88);
   }
   mpSend({ type:"paint", parts:parts });
 }
@@ -13381,8 +13403,8 @@ function mpApplyRemotePaint(id,parts){
     var img=new Image();
     img.onload=function(){
       var ctx=r.paintSet[k].ctx;
-      ctx.clearRect(0,0,256,256);
-      ctx.drawImage(img,0,0,256,256);
+      ctx.clearRect(0,0,PAINT_SIZE,PAINT_SIZE);
+      ctx.drawImage(img,0,0,PAINT_SIZE,PAINT_SIZE);
       r.paintSet[k].tex.needsUpdate=true;
     };
     img.src=parts[k];
@@ -14828,12 +14850,14 @@ function followView(dt){
   G.hideDist+=( (G.hideDistTarget||1.5)-G.hideDist )*(1-Math.exp(-dt*10));   /* 雙指縮放平滑拉遠/拉近 */
   var dist=clamp(G.hideDist,0.55,4.5);
   if(paintMode) dist=clamp(dist*(speed>0.15?0.75:0.55),0.42,4.5);   /* 畫畫時依縮放比例再拉近一點，雙指仍可調整 */
-  var camH=(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
+  if(paintFrontZoom && speed>0.15) paintFrontZoom=false;   /* 走動就離開正面特寫 */
+  var frontZoom=paintMode && paintFrontZoom;
+  var camH=frontZoom?0.36:(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
   var specCur=syncSpecBar();
   var anchor=specCur?specCur.pos:playerPos;   /* 被抓後觀戰：鏡頭跟著同伴或鬼 */
   pos=new THREE.Vector3(anchor.x-fx*dist,anchor.y+Math.max(0.16,camH),anchor.z-fz*dist);
   look=new THREE.Vector3(anchor.x+fx*(paintMode?0.02:0.38),
-    anchor.y+0.22+tilt*(paintMode?0.05:0.22),anchor.z+fz*(paintMode?0.02:0.38));
+    anchor.y+(frontZoom?0.36:0.22+tilt*(paintMode?0.05:0.22)),anchor.z+fz*(paintMode?0.02:0.38));
   player.group.visible=!player.flattenDone;   /* 被拍扁消失後鏡頭跟隨也不要把人物顯示回來 */
   if(player.setGhost) player.setGhost(seeker);
   /* 人物面向由移動方向決定（updatePlayer 設定），站著畫圖時不跟鏡頭轉 */
@@ -15001,7 +15025,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-88";
+  var BUILD="1217-89";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
