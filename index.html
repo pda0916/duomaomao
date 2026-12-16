@@ -656,7 +656,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-11</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-12</p>
         <div id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 聊天室</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！有人開房間會顯示在上方房間列表。</p></div>
@@ -6209,35 +6209,37 @@ function makeKid(opts){
   var headBall = ball(0.26,opts.skin,0,0,0,0.65);
   headBall.material = pm("head",opts.skin,0.65);
   head.add(headBall);
-  var hairCap = ball(0.27,opts.hair,0,0.07,-0.045,0.9);
+  var cuteParts=[]; /* 變鬼時藏起的可愛配件：頭髮、貓耳、腮紅、鼻子、小眼睛 */
+  var hairCap = ball(0.27,opts.hair,0,0.07,-0.045,0.9); cuteParts.push(hairCap);
   hairCap.material = pm("head",opts.hair,0.9);
   hairCap.scale.set(1,0.82,1); head.add(hairCap);
-  var tuft = ball(0.09,opts.hair,0,0.26,-0.05,0.9);            /* 小啾啾 */
+  var tuft = ball(0.09,opts.hair,0,0.26,-0.05,0.9); cuteParts.push(tuft); /* 小啾啾 */
   tuft.material = pm("head",opts.hair,0.9);
   head.add(tuft);
   if(opts.ears){
     [-1,1].forEach(function(side){
       var ear = new THREE.Mesh(new THREE.ConeGeometry(0.1,0.2,12), mat(opts.body,0.9));
       ear.position.set(side*0.17,0.3,0); ear.rotation.z=side*-0.25; ear.castShadow=true;
-      ear.material = pm("head",opts.body); head.add(ear);
+      ear.material = pm("head",opts.body); head.add(ear); cuteParts.push(ear);
       var inner = new THREE.Mesh(new THREE.ConeGeometry(0.05,0.11,10), mat(0xf6b8c8,0.9));
       inner.position.set(side*0.165,0.29,0.045); inner.rotation.z=side*-0.25;
-      inner.material = pm("head",0xf6b8c8); head.add(inner);
+      inner.material = pm("head",0xf6b8c8); head.add(inner); cuteParts.push(inner);
     });
   }
   [-1,1].forEach(function(side){
-    head.add(ball(0.032,0x2a2118,side*0.095,0.02,0.24,0.4));   /* 眼睛 */
-    var cheek = ball(0.045,0xf6a8a0,side*0.16,-0.07,0.2,1);
+    var cuteEye=ball(0.032,0x2a2118,side*0.095,0.02,0.24,0.4); head.add(cuteEye); cuteParts.push(cuteEye); /* 眼睛 */
+    var cheek = ball(0.045,0xf6a8a0,side*0.16,-0.07,0.2,1); cuteParts.push(cheek);
     cheek.material = pm("head",0xf6a8a0,1);
     cheek.scale.set(1,0.7,0.5); head.add(cheek);
   });
-  var nose = ball(0.028,0xe88a7a,0,-0.045,0.255,0.6);          /* 鼻子 */
+  var nose = ball(0.028,0xe88a7a,0,-0.045,0.255,0.6); cuteParts.push(nose); /* 鼻子 */
   nose.material = pm("head",0xe88a7a,0.6);
   head.add(nose);
   function limb(x,y,len,r,color,part){
     var pivot=new THREE.Group(); pivot.position.set(x,y,0);
     var m=rbox(r*2,len,r*2,r*0.8,color,0,-len/2+0.04,0);
     if(part) m.material = pm(part,color);
+    pivot.userData.mesh=m;
     pivot.add(m); body.add(pivot); return pivot;
   }
   var armL=limb(-0.27,0.92,0.44,0.075,opts.body,"armL");
@@ -6262,46 +6264,30 @@ function makeKid(opts){
     tailTip.material = pm("torso",0xfff3da,1);
     body.add(tailTip);
   }
-  /* 鬼造型：原本的恐怖小白人——慘白臉、黑洞眼睛、裂嘴、披頭散髮、
-     破布披風與破爛下擺，不血腥；小人身體與手腳保留，手拿愛的小手 */
-  var ghost=new THREE.Group(); body.add(ghost);
-  var cloakMat=new THREE.MeshStandardMaterial({color:0x2b2b33,roughness:0.95,transparent:true,opacity:0.9,side:THREE.DoubleSide});
-  var cloak=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.50,0.98,20,1,true),cloakMat);
-  cloak.position.set(0,0.62,-0.09); cloak.scale.set(1,1,0.68); cloak.castShadow=true; ghost.add(cloak);
-  for(var wI=0;wI<11;wI++){                                     /* 破爛下擺 */
-    var wang=wI/11*Math.PI*2;
-    var rag=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.24+(wI%3)*0.07,8),cloakMat);
-    rag.position.set(Math.sin(wang)*0.43,0.12-(wI%3)*0.025,Math.cos(wang)*0.29-0.09);
-    rag.rotation.x=Math.PI; rag.castShadow=true; ghost.add(rag);
-  }
-  var robe=rbox(0.44,0.58,0.08,0.05,0xd9d9e2,0,0.70,0.17);       /* 慘白破布衣身 */
-  robe.material=new THREE.MeshStandardMaterial({color:0xd9d9e2,roughness:0.95});
-  ghost.add(robe);
-  var face=ball(0.265,0xf4f4f8,0,1.22,0.018,0.65);               /* 慘白臉 */
-  face.scale.set(0.98,1.04,0.96); ghost.add(face);
-  var hairTop=ball(0.29,0x0d0d12,0,1.34,-0.035,0.95);           /* 披頭散髮 */
-  hairTop.scale.set(1.04,0.82,1); ghost.add(hairTop);
+  /* 鬼造型：白色恐怖小人——就是原本的白色小人身體、手腳，
+     只有臉變恐怖（黑洞眼睛＋裂嘴），手拿愛的小手；
+     不要披風、披頭散髮、幽靈布等任何附加造型，大小與躲的人相同 */
+  var ghost=new THREE.Group(); head.add(ghost);
   [-1,1].forEach(function(side){
-    var strand=rbox(0.14,0.78,0.17,0.05,0x0d0d12,side*0.255,0.94,0.055);
-    strand.rotation.z=side*0.06; ghost.add(strand);              /* 兩側長髮 */
-    var eye=ball(0.05,0x050508,side*0.10,1.27,0.265,0.3);
+    var eye=ball(0.05,0x050508,side*0.10,0.05,0.245,0.3);
     eye.scale.set(0.9,2.0,0.4); ghost.add(eye);                  /* 黑洞眼睛 */
   });
-  var backHair=rbox(0.50,0.86,0.13,0.06,0x0d0d12,0,0.96,-0.22);
-  ghost.add(backHair);
-  var mouth=rbox(0.20,0.035,0.025,0.012,0x050508,0,1.075,0.27); /* 裂嘴 */
+  var mouth=rbox(0.20,0.035,0.025,0.012,0x050508,0,-0.145,0.25); /* 裂嘴 */
   ghost.add(mouth);
   [-0.065,0,0.065].forEach(function(mx){
-    ghost.add(rbox(0.018,0.085,0.02,0.006,0x050508,mx,1.075,0.278));
+    ghost.add(rbox(0.018,0.085,0.02,0.006,0x050508,mx,-0.145,0.258));
   });
-  /* 變鬼時保留小人身體與手腳，只藏起貓耳尾巴等可愛配件 */
+  /* 變鬼時全身強制白色（頭、身體、手、腳），藏起可愛配件，只留恐怖臉 */
+  var ghostWhiteMat=mat(0xffffff,0.85);
+  var whiteParts=[torso,belly,headBall,armL.userData.mesh,armR.userData.mesh,handL,handR,
+                  legL.userData.mesh,legR.userData.mesh,shoeL,shoeR];
+  whiteParts.forEach(function(m){ m.userData.origMat=m.material; });
   function setGhost(v){
     ghost.visible=!!v;
     if(tail) tail.visible=!v;
     if(tailTip) tailTip.visible=!v;
-    head.children.forEach(function(c){
-      if(c.geometry&&c.geometry.type==="ConeGeometry") c.visible=!v;
-    });
+    cuteParts.forEach(function(c){ c.visible=!v; });
+    whiteParts.forEach(function(m){ m.material=v?ghostWhiteMat:m.userData.origMat; });
   }
   setGhost(!!opts.ghost);
   g.scale.setScalar(s);
@@ -10343,7 +10329,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-11）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-12）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
