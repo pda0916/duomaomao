@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-79">
+<meta name="build-version" content="1216-80">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -714,7 +714,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-79</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-80</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -12721,7 +12721,7 @@ function mpChatReceive(obj){
     if(obj.to&&obj.to!==mpChatId) return;
     if(obj.mid){ if(voiceSeen[obj.mid]) return; voiceSeen[obj.mid]=Date.now(); }
     voiceHandle(obj,obj.from);
-    if(obj.type==="voiceState"&&obj.query) voiceAnnounceTo(obj.from);
+    if(obj.scope===voiceScope()&&obj.type==="voiceState"&&obj.query) voiceAnnounceTo(obj.from);
   }
 }
 function mpChatSend(){
@@ -12835,7 +12835,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-79）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-80）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13402,6 +13402,13 @@ function mpApplyRemotePaint(id,parts){
 }
 /* ---- 房主處理玩家訊息 ---- */
 function mpHostHandle(msg,fromId){
+  if(msg.type==="roomVoice"){
+    if(msg.payload&&msg.payload.kind==="voice"&&msg.payload.scope===voiceScope()){
+      mpBroadcast(msg,fromId);
+      mpChatReceive(msg.payload);
+    }
+    return;
+  }
   if(msg.type==="state"){
     mp.lastStates[fromId]={ x:msg.x, y:msg.y, z:msg.z, face:msg.face, hidden:msg.hidden, found:msg.found, pose:msg.pose, climb:msg.climb, run:msg.run };
     mpApplyState(fromId,msg);
@@ -13471,6 +13478,7 @@ function mpApplyState(id,msg){
 }
 /* ---- 收到訊息（客人，或房主自己的事件） ---- */
 function mpDispatch(msg,fromId){
+  if(msg&&msg.type==="roomVoice"){ mpChatReceive(msg.payload); return; }
   if(!msg||!msg.type) return;
   if(msg.type==="welcome"){
     if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
@@ -13611,7 +13619,7 @@ function voiceRender(){
       line.className="voicePerson"+(voiceSpeaking[n.id]&&!n.muted?" speaking":"");
       var lamp=document.createElement("span"); lamp.className="voiceLamp"; lamp.setAttribute("aria-hidden","true");
       var nm=document.createElement("span"); nm.className="voiceName";
-      nm.textContent=(n.muted?"🔇 ":"")+n.name;
+      nm.textContent=(n.muted?"🔇 ":"")+n.name+(n.id!==selfId&&(!voicePCs[n.id]||voicePCs[n.id].connectionState!=="connected")?" · 連線中":"");
       line.appendChild(nm); line.appendChild(lamp);
       who.appendChild(line);
     });
@@ -13621,6 +13629,11 @@ function voiceRender(){
 function voicePublish(obj){
   obj.kind="voice"; obj.from=voiceSelfId(); obj.scope=voiceScope();
   obj.mid=voiceSelfId()+"-v"+(++voiceSeq)+"-"+Date.now().toString(36);
+  // 房內另走遊戲連線傳遞信令，兩條路收到相同 mid 只處理一次。
+  if(mp.roomCode){
+    var packet={type:"roomVoice",payload:obj};
+    try{ if(mp.isHost)mpBroadcast(packet); else mpSend(packet); }catch(e){}
+  }
   var sent=(typeof mpChatPublish==="function")?mpChatPublish(obj):0;
   if(!sent&&obj.type==="voiceState"&&typeof mpChatPending!=="undefined") mpChatPending.push(obj);
   return sent;
@@ -13643,6 +13656,7 @@ function voiceScopeChanged(){
   var scope=voiceScope();
   if(scope!==voiceLastScope){
     voiceLastScope=scope;
+    Object.keys(voicePCs).forEach(voicePeerClose);
     Object.keys(voiceStates).forEach(function(id){
       if(id!==voiceSelfId()&&voiceStates[id]&&voiceStates[id].scope!==scope){
         voicePeerClose(id); delete voiceStates[id]; delete voiceSpeaking[id];
@@ -13667,7 +13681,7 @@ setInterval(function(){
   if(changed) voiceRender();
 },5000);
 function voicePeerClose(id){
-  if(voicePCs[id]){ try{ voicePCs[id].close(); }catch(e){} delete voicePCs[id]; }
+  if(voicePCs[id]){ try{ voicePCs[id].onconnectionstatechange=null; voicePCs[id].close(); }catch(e){} delete voicePCs[id]; }
   if(voiceAudios[id]){ try{ voiceAudios[id].srcObject=null; voiceAudios[id].remove(); }catch(e){} delete voiceAudios[id]; }
   if(voiceAnalysers[id]){
     try{ if(voiceAnalysers[id]._voiceSrc) voiceAnalysers[id]._voiceSrc.disconnect(); }catch(e){}
@@ -13692,23 +13706,45 @@ function voiceReset(){
   if(voiceSpeakTimer){ clearInterval(voiceSpeakTimer); voiceSpeakTimer=null; }
   voiceRender();
 }
+function voiceUpdateTracks(){
+  var track=voiceStream?voiceStream.getAudioTracks()[0]:null;
+  Object.keys(voicePCs).forEach(function(id){
+    var pc=voicePCs[id];
+    if(!pc._voiceSender)return;
+    pc._voiceSender.replaceTrack(track).catch(function(){
+      if(voicePCs[id]===pc){voicePeerClose(id);voiceAnnounce(true);}
+    });
+  });
+}
 function voiceStop(announce){
-  var was=voiceOn;
-  if(announce&&was) { voiceOn=false; voiceBroadcastState(false); }
-  voiceReset();
-  voiceAnnounce(false);
-  setAudioSessionType("playback"); /* 切回播放工作階段,恢復喇叭音量 */
-  restoreGameAudio(true); /* 關麥後重建 AudioContext 恢復遊戲音效 */
+  voiceOn=false; voiceMuted=false;
+  if(voiceStream)voiceStream.getTracks().forEach(function(t){t.stop();});
+  voiceStream=null;
+  voicePeerClose(voiceSelfId());
+  delete voiceStates[voiceSelfId()];
+  delete voiceSpeaking[voiceSelfId()];
+  voiceUpdateTracks();
+  Object.keys(voicePCs).forEach(function(id){
+    if(voiceScope()==="lobby"||!voiceStates[id]||!voiceStates[id].on)voicePeerClose(id);
+  });
+  voiceRender();
+  if(announce)voiceAnnounce(true);
+  setAudioSessionType("playback");
+  restoreGameAudio(true);
 }
 function voiceEnsurePC(id){
   if(voicePCs[id]) return voicePCs[id];
   var pc=new RTCPeerConnection(MP_ICE);
   voicePCs[id]=pc;
-  if(voiceStream) voiceStream.getTracks().forEach(function(t){ pc.addTrack(t,voiceStream); });
+  // 先預留雙向音軌，聽眾之後開麥只需 replaceTrack。
+  var track=voiceStream&&voiceStream.getAudioTracks()[0];
+  if(voiceSelfId()<id)pc._voiceSender=pc.addTransceiver(track||"audio",{direction:"sendrecv"}).sender;
+  pc._voiceOfferAt=Date.now();
   pc.onicecandidate=function(e){
-    if(e.candidate) voiceSendTo(id,{ type:"voiceSignal", data:{ kind:"ice", candidate:e.candidate.toJSON() } });
+    if(voicePCs[id]===pc&&e.candidate) voiceSendTo(id,{ type:"voiceSignal", data:{ kind:"ice", candidate:e.candidate.toJSON() } });
   };
   pc.ontrack=function(e){
+    if(voicePCs[id]!==pc)return;
     var stream=(e.streams&&e.streams[0])||(e.track?new MediaStream([e.track]):null);
     if(!stream) return;
     var audio=voiceAudios[id];
@@ -13721,10 +13757,18 @@ function voiceEnsurePC(id){
     }
     audio.muted=false; audio.volume=1;
     if(audio.srcObject!==stream) audio.srcObject=stream;
-    var playPromise=audio.play(); if(playPromise&&playPromise.catch) playPromise.catch(function(){});
+    var play=function(){
+      if(voicePCs[id]!==pc)return;
+      audio.play().catch(function(err){
+        if(err.name==="NotAllowedError"&&audio.paused)showToast("點一下畫面，播放隊友語音。",3000);
+      });
+    };
+    e.track.onunmute=play; play();
     voiceAttachAnalyser(id,stream);
   };
   pc.onconnectionstatechange=function(){
+    if(voicePCs[id]!==pc)return;
+    voiceRender();
     if(pc.connectionState==="failed"||pc.connectionState==="closed"){
       voicePeerClose(id);
       setTimeout(function(){ voiceMaybeCall(id,true); },1200); /* 失敗自動重撥 */
@@ -13764,11 +13808,18 @@ function voiceAttachAnalyser(id,stream){
   }catch(e){}
 }
 function voiceMaybeCall(id,force){
-  if(!voiceOn||!voiceStream||!id||id===voiceSelfId()) return;
   var st=voiceStates[id];
-  if(!st||st.scope!==voiceScope()) return;
-  if(!st.on&&!force&&voiceScope()==="lobby") return; /* 首頁只撥給開麥的人;同房沒開麥也能聽 */
-  if(st.on&&String(voiceSelfId())>String(id)) return; /* 兩邊都開麥:id較小主動撥避免撞車;對方沒開麥則由我撥 */
+  if(!id||id===voiceSelfId()||!st||st.scope!==voiceScope())return;
+  if(voiceScope()==="lobby"?(!voiceOn||!st.on):(!voiceOn&&!st.on)){
+    voicePeerClose(id);return;
+  }
+  // 固定由較小的裝置 ID 發起，不隨開麥次序改變。
+  if(String(voiceSelfId())>String(id)){
+    var existing=voicePCs[id];
+    if(existing&&existing.connectionState!=="connected"&&Date.now()-existing._voiceOfferAt>12000)voicePeerClose(id);
+    if(!voicePCs[id])voiceSendTo(id,{type:"voiceSignal",data:{kind:"retry"}});
+    return;
+  }
   var pc=voiceEnsurePC(id);
   if(pc.connectionState==="connected") return;
   if(pc._voiceOffered&&Date.now()-(pc._voiceOfferAt||0)<7000) return;
@@ -13781,7 +13832,7 @@ function voiceMaybeCall(id,force){
   pc.createOffer().then(function(offer){
     return pc.setLocalDescription(offer);
   }).then(function(){
-    voiceSendTo(id,{ type:"voiceSignal", data:{ kind:"offer", sdp:pc.localDescription } });
+    if(voicePCs[id]===pc)voiceSendTo(id,{ type:"voiceSignal", data:{ kind:"offer", sdp:pc.localDescription } });
   }).catch(function(){ pc._voiceOffered=false; });
 }
 function voiceHandle(msg,fromId){
@@ -13796,14 +13847,20 @@ function voiceHandle(msg,fromId){
        他不用開麥就能聽到(A說話B聽不到常是因為B沒開麥就完全不接) */
     voiceStates[fromId]={ on:!!msg.on, muted:!!msg.muted, scope:scope, lastSeen:Date.now(),
       name:(typeof msg.name==="string"&&msg.name)?msg.name.slice(0,24):(voiceStates[fromId]&&voiceStates[fromId].name) };
-    if(msg.on) voiceMaybeCall(fromId);
-    else if(voiceOn) voiceMaybeCall(fromId,true);
+    voiceMaybeCall(fromId);
     voiceRender();
     return;
   }
   if(msg.type!=="voiceSignal"||!msg.data||scope!==voiceScope()) return;
   /* 沒開麥也要接聽:不要求 voiceOn/voiceStream,PC 沒有本地軌道也能收聲音 */
-  var data=msg.data, pc=voiceEnsurePC(fromId);
+  if(voiceScope()==="lobby"&&(!voiceOn||!voiceStates[fromId]||!voiceStates[fromId].on))return;
+  var data=msg.data;
+  if(data.kind==="retry"){
+    if(voiceSelfId()<fromId&&voicePCs[fromId]&&Date.now()-voicePCs[fromId]._voiceOfferAt>6000)voicePeerClose(fromId);
+    voiceMaybeCall(fromId); return;
+  }
+  if(data.kind==="offer"&&voiceSelfId()<fromId)return;
+  var pc=voiceEnsurePC(fromId);
   var flushIce=function(){
     var q=pc._voiceIceQ||[]; pc._voiceIceQ=[];
     q.forEach(function(c){ pc.addIceCandidate(new RTCIceCandidate(c)).catch(function(){}); });
@@ -13811,11 +13868,16 @@ function voiceHandle(msg,fromId){
   if(data.kind==="offer"){
     var doAnswer=function(){
       pc.setRemoteDescription(new RTCSessionDescription(data.sdp)).then(function(){
-        flushIce(); return pc.createAnswer();
+        flushIce();
+        // 接聽端使用對方 SDP 建立的音訊通道，避免送到未協商的第二條通道。
+        var tr=pc.getTransceivers().find(function(t){return t.receiver.track.kind==="audio"&&t.mid!==null;});
+        if(!tr)throw Error("Missing audio channel");
+        tr.direction="sendrecv"; pc._voiceSender=tr.sender;
+        return tr.sender.replaceTrack(voiceStream?voiceStream.getAudioTracks()[0]:null).then(function(){return pc.createAnswer();});
       }).then(function(answer){
         return pc.setLocalDescription(answer);
       }).then(function(){
-        voiceSendTo(fromId,{ type:"voiceSignal", data:{ kind:"answer", sdp:pc.localDescription } });
+        if(voicePCs[fromId]===pc)voiceSendTo(fromId,{ type:"voiceSignal", data:{ kind:"answer", sdp:pc.localDescription } });
       }).catch(function(){});
     };
     if(pc.signalingState==="have-local-offer"){
@@ -13847,15 +13909,10 @@ function voiceStart(){
     setAudioSessionType("play-and-record");
     restoreGameAudio(true); /* 開麥切換音訊工作階段後重建 AudioContext,避免遊戲音效消失 */
     voiceRender();
-    /* 先前只接聽的連線沒有我的麥克風軌道:拆掉重連,對方才聽得到我 */
-    Object.keys(voicePCs).forEach(function(id){
-      var pc=voicePCs[id], has=false;
-      try{ pc.getSenders().forEach(function(sn){ if(sn.track) has=true; }); }catch(e){}
-      if(!has) voicePeerClose(id);
-    });
+    voiceUpdateTracks();
     voiceLastScope=voiceScope(); voiceAnnounce(true); /* 通知目前頻道並詢問誰也開著語音 */
     Object.keys(voiceStates).forEach(function(id){ voiceMaybeCall(id,true); });
-    showToast(mp.roomCode?"麥克風已開啟，同房有開麥克風的人聽得到你，進遊戲不會中斷。":"麥克風已開啟，首頁有開麥克風的人聽得到你；進房間後只跟同房的人說話，進遊戲不會中斷。",3400);
+    showToast(mp.roomCode?"麥克風已開啟，正在連接同房玩家，進遊戲不會中斷。":"麥克風已開啟，首頁有開麥克風的人聽得到你；進房間後只跟同房的人說話，進遊戲不會中斷。",3400);
   }).catch(function(err){
     /* 裝置不支援指定參數時用最基本參數再要求一次(仍會跳允許視窗) */
     if(err&&(err.name==="OverconstrainedError"||err.name==="NotFoundError"||err.name==="TypeError")){
@@ -13864,7 +13921,7 @@ function voiceStart(){
         voiceStarting=false; voiceStream=stream; voiceOn=true; voiceMuted=false;
         voiceStates[voiceSelfId()]={ on:true, muted:false, scope:voiceScope(), lastSeen:Date.now() };
         voiceAttachAnalyser(voiceSelfId(),stream);
-        restoreGameAudio(true); voiceRender();
+        voiceUpdateTracks(); restoreGameAudio(true); voiceRender();
         voiceLastScope=voiceScope(); voiceAnnounce(true);
         Object.keys(voiceStates).forEach(voiceMaybeCall);
         showToast("麥克風已開啟。",2600);
@@ -15430,7 +15487,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-79";
+  var BUILD="1216-80";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
