@@ -642,7 +642,7 @@ document.addEventListener("touchmove", function(e){
           <div id="mpRoomCode">----</div>
           <p id="mpAlive" style="margin:4px 0 0;font-size:13px;font-weight:800;color:#8ef0b3;text-align:center"></p>
           <div class="mpRow" style="margin-top:8px">
-            <a class="mpBtn line" id="mpLineShare" href="#" target="_blank" rel="noopener">用 LINE 傳送房間碼</a>
+            <a class="mpBtn line" id="mpLineShare" href="#" target="_blank" rel="noopener">用 LINE 傳送遊戲網址</a>
             <button class="mpBtn ghost" id="mpLeave" type="button">離開房間</button>
           </div>
         </div>
@@ -654,7 +654,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-17</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-18</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -10301,7 +10301,7 @@ function mpRelayCreate(code){
       mpSetBusy(false); mpShowRoomBox(); renderMpPlayers();
       mpAliveSet("✅ 房間 "+code+" 等待朋友加入中（中繼連線正常，請保持畫面開啟）");
       mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+code+"。朋友在首頁下方房間列表重新整理後點你的房間加入，或用 LINE 傳送；等 1 位朋友加入即可開始。")
-        :"房間建立好了！朋友在首頁下方房間列表重新整理後點你的房間加入，或用 LINE 傳送房間碼 "+code+" 加入；沒朋友也可以直接按開始跟電腦玩。");
+        :"房間建立好了！朋友在首頁下方房間列表重新整理後點你的房間加入，或用 LINE 傳送遊戲網址，朋友打開後在房間列表點你的房間加入；沒朋友也可以直接按開始跟電腦玩。");
       mp.codeChangedFrom=null;
       mpRelayHostPresence();
       mpRelayTimer(setInterval(mpRelayHostPresence,2000));
@@ -10366,7 +10366,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-17）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-18）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -11502,16 +11502,13 @@ function gameShareUrl(code){
   if(code) url.searchParams.set("room",code);
   return url.toString();
 }
-function mpLineShareUrl(code){
-  var msg="來玩鬼抓人！\n房間碼："+code+
-    "\n"+gameShareUrl(code)+"\n點連結就會自動加入、直接進入遊戲，不用再點任何畫面。";
+function mpLineShareUrl(){
+  var msg="https://pda0916.github.io/duomaomao/";
   return "https://line.me/R/msg/text/?"+encodeURIComponent(msg);
 }
-$("mpLineShare").addEventListener("click",function(e){
-  var code=mp.roomCode||"";
-  if(!code){ e.preventDefault(); return; }
-  this.href=mpLineShareUrl(code);
-  mpStatus("已開啟 LINE，選一位好友把房間碼 "+code+" 傳過去就可以。如果 LINE 沒有開啟，請朋友在首頁下方房間列表重新整理後點你的房間加入。");
+$("mpLineShare").addEventListener("click",function(){
+  this.href=mpLineShareUrl();
+  mpStatus("已開啟 LINE，選一位好友把遊戲網址傳過去就可以。朋友打開後在首頁下方房間列表重新整理，點你的房間加入。");
 });
 $("mpAvatarBtn").addEventListener("click",function(){ $("mpAvatarFile").click(); });
 $("mpAvatarFile").addEventListener("change",function(){ mpAvatarFromFile(this.files&&this.files[0]); this.value=""; });
