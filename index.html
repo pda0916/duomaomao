@@ -6276,31 +6276,55 @@ function makeKid(opts){
     tailTip.material = pm("torso",0xfff3da,1);
     body.add(tailTip);
   }
-  /* 鬼造型：白色恐怖小人——就是原本的白色小人身體、手腳，
-     只有臉變恐怖（黑洞眼睛＋裂嘴），手拿愛的小手；
-     不要披風、披頭散髮、幽靈布等任何附加造型，大小與躲的人相同 */
-  var ghost=new THREE.Group(); head.add(ghost);
-  [-1,1].forEach(function(side){
-    var eye=ball(0.05,0x050508,side*0.10,0.05,0.245,0.3);
-    eye.scale.set(0.9,2.0,0.4); ghost.add(eye);                  /* 黑洞眼睛 */
-  });
-  var mouth=rbox(0.20,0.035,0.025,0.012,0x050508,0,-0.145,0.25); /* 裂嘴 */
-  ghost.add(mouth);
-  [-0.065,0,0.065].forEach(function(mx){
-    ghost.add(rbox(0.018,0.085,0.02,0.006,0x050508,mx,-0.145,0.258));
-  });
-  /* 變鬼時全身強制白色（頭、身體、手、腳），藏起可愛配件，只留恐怖臉 */
-  var ghostWhiteMat=mat(0xffffff,0.85);
-  var whiteParts=[torso,belly,headBall,armL.userData.mesh,armR.userData.mesh,handL,handR,
-                  legL.userData.mesh,legR.userData.mesh,shoeL,shoeR];
-  whiteParts.forEach(function(m){ m.userData.origMat=m.material; });
-  function setGhost(v){
-    ghost.visible=!!v;
-    if(tail) tail.visible=!v;
-    if(tailTip) tailTip.visible=!v;
-    cuteParts.forEach(function(c){ c.visible=!v; });
-    whiteParts.forEach(function(m){ m.material=v?ghostWhiteMat:m.userData.origMat; });
+  // Keep the original arm pivots for the held item and swing animation.
+  var ghost=new THREE.Group(); body.add(ghost);
+  ghost.name="月光幽靈";
+  var profile=[[.43,.29],[.402,.45],[.366,.66],[.349,.94],[.351,1.12],[.33,1.25],[.285,1.35],[.22,1.425],[.13,1.474],[.045,1.494],[0,1.496]];
+  var geom=new THREE.LatheGeometry(profile.map(function(p){return new THREE.Vector2(p[0],p[1]);}),48);
+  var positions=geom.attributes.position,colors=[],waves=[];
+  for(var i=0;i<positions.count;i++){
+    var y=positions.getY(i),a=Math.atan2(positions.getX(i),positions.getZ(i));
+    var weight=Math.max(0,1-(y-.29)/.52);
+    var tone=new THREE.Color(0x9278ed).lerp(new THREE.Color(0x8eeaff),Math.min(1,(y-.29)*3.3));
+    tone.lerp(new THREE.Color(0xf4faff),Math.min(1,Math.max(0,(y-.56)*2.4)));
+    colors.push(tone.r,tone.g,tone.b);
+    positions.setZ(i,positions.getZ(i)*.88-weight*.115);
+    if(weight>0)waves.push({i:i,y:y,a:a,w:weight});
   }
+  geom.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
+  var robe=new THREE.Mesh(geom,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.76,side:THREE.DoubleSide,emissive:0x152143}));
+  ghost.add(robe);
+  var ink=new THREE.MeshBasicMaterial({color:0x15112e});
+  function hollow(x,y,z,w,h,d){
+    var o=new THREE.Mesh(new THREE.SphereGeometry(1,18,12),ink);
+    o.position.set(x,y,z);o.scale.set(w,h,d);ghost.add(o);return o;
+  }
+  [-1,1].forEach(function(side){
+    var eye=hollow(side*.153,1.147,.268,.085,.147,.048);
+    eye.rotation.y=side*.43;eye.rotation.z=side*-.135;
+    var glint=ball(.022,0xc9ffff,side*.153-.012,1.18,.318);
+    glint.material=new THREE.MeshBasicMaterial({color:0xc9ffff});ghost.add(glint);
+  });
+  hollow(0,.89,.303,.061,.094,.022);
+  var mitts=[handL,handR].map(function(hand){
+    var mitt=ball(.091,0xb8eeff,0,-.417,0);mitt.scale.y=1.28;hand.parent.add(mitt);return mitt;
+  });
+  var normal=[head,torso,belly,legL,legR,handL,handR,armL.userData.mesh,armR.userData.mesh,tail,tailTip].filter(Boolean);
+  function setGhost(v){
+    ghost.visible=!!v;normal.forEach(function(m){m.visible=!v;});
+    mitts.forEach(function(m){m.visible=!!v;});
+    armL.position.x=v?-.424:-.27;armR.position.x=v?.424:.27;
+  }
+  ghost.userData.float=function(t){
+    ghost.position.y=.045*Math.sin(t*2.8);
+    ghost.rotation.z=.034*Math.sin(t*2.1);
+    waves.forEach(function(q){
+      positions.setY(q.i,q.y+q.w*(.086*Math.cos(7*q.a+t*2.6)+.031*Math.sin(3*q.a-t*3)));
+    });
+    positions.needsUpdate=true;geom.computeVertexNormals();
+  };
+  ghost.userData.float(0);
+
   setGhost(!!opts.ghost);
   g.scale.setScalar(s);
   return { group:g, body:body, head:head, armL:armL, armR:armR, legL:legL, legR:legR, tail:tail, ghost:ghost, setGhost:setGhost,
@@ -8400,6 +8424,7 @@ function applyPoseInstant(kid, pose){
   kid.head.rotation.set(P.headX,0,P.headZ);
 }
 function animateKid(kid, moving, phase, dt, bend, pose){
+  if(kid.ghost.visible)kid.ghost.userData.float(performance.now()*.001);
   var kFast=1-Math.exp(-dt*14), kMed=1-Math.exp(-dt*10), kPose=1-Math.exp(-dt*8);
   if(kid.spankT>0){
     /* 被愛的小手打屁股：翹屁股、扭來扭去 */
@@ -10707,7 +10732,9 @@ function renderMpPlayers(){
       var ava=document.createElement("img"); ava.className="mpAva"; ava.src=pl.avatar; ava.alt="";
       row.appendChild(ava);
     }else{
-      var avd=document.createElement("span"); avd.className="mpAvaDef"; avd.textContent=pl.role==="seeker"?"👻":"🙂";
+      var avd=document.createElement("span"); avd.className="mpAvaDef"; if(pl.role==="seeker"){
+        avd.innerHTML='<svg width="25" height="25" viewBox="0 0 24 24" role="img" aria-label="鬼"><path fill="#b9ecff" d="M3 21V10a9 9 0 0 1 18 0v11l-4-3-5 4-5-4z"/><g fill="#15112e"><ellipse cx="8.5" cy="9" rx="1.7" ry="3"/><ellipse cx="15.5" cy="9" rx="1.7" ry="3"/><ellipse cx="12" cy="14" rx="1.3" ry="2"/></g></svg>';
+      }else avd.textContent="🙂";
       row.appendChild(avd);
     }
     var nm=document.createElement("span");
@@ -11898,7 +11925,7 @@ function updatePrompt(){
 }
 
 // Draw only the parts behind opaque scenery, following the animated limbs.
-var hunterGhostMaterial=new THREE.MeshBasicMaterial({color:0xff3658,transparent:true,
+var hunterGhostMaterial=new THREE.MeshBasicMaterial({color:0x9087ff,transparent:true,
   opacity:0.52,depthFunc:THREE.GreaterDepth,depthWrite:false,toneMapped:false});
 var hunterOverlay=null;
 function setHunterOverlay(root){
@@ -11908,7 +11935,8 @@ function setHunterOverlay(root){
   if(!root) return;
   var meshes=[];
   root.traverse(function(m){if(m.isMesh) meshes.push(m);});
-  var parts=meshes.map(function(m){
+  var parts=meshes.filter(function(m){return !(m.parent.name==="月光幽靈" && m.material.isMeshBasicMaterial);}).map(function(m){
+
     var part=new THREE.Mesh(m.geometry,hunterGhostMaterial);
     part.raycast=function(){};
     part.renderOrder=8;
@@ -12249,7 +12277,7 @@ function followView(dt){
   var tilt=clamp(eyeSm,-1.05,1.05);   /* 手指滑上看上、滑下看下 */
   var pos, look;
   /* 人和鬼都是小小人物全程在畫面上：鏡頭在人物後上方跟隨往前看。
-     躲的人直接在人物身上畫保護色；鬼是恐怖小白人、手拿愛的小手尋找。 */
+     躲的人直接在人物身上畫保護色；鬼是漂浮幽靈、手拿愛的小手尋找。 */
   var dist=(paintMode?(speed>0.15?1.05:0.72):clamp(G.hideDistTarget||1.35,0.95,2.6));   /* 邊走邊畫鏡頭拉遠一點看路，站著畫拉近 */
   var camH=(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
   pos=new THREE.Vector3(playerPos.x-fx*dist,playerPos.y+Math.max(0.16,camH),playerPos.z-fz*dist);
