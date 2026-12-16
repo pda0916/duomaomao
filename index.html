@@ -387,6 +387,11 @@ document.addEventListener("touchmove", function(e){
   <div id="fpPoseHint" aria-hidden="true"></div>
   <button class="smallBtn" id="btnMenu" type="button">主選單</button>
   <div id="tools"><button class="tool" id="pauseBtn" aria-label="暫停">Ⅱ</button><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
+  <div id="voiceBox" hidden>
+    <button id="voiceBtn" type="button">🎙️ 語音：關</button>
+    <button id="voiceMuteBtn" type="button" hidden>🔇 靜音</button>
+    <div id="voiceWho"></div>
+  </div>
   <div id="moves" aria-label="姿勢"><button class="tool poseBtn" id="poseBtn0" type="button" title="站立"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L7 12 M12 9 L17 12 M12 13 L8 20 M12 13 L16 20"/></svg><span>站立</span></button><button class="tool poseBtn" id="poseBtn1" type="button" title="蹲下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 L10 12 M11 9 L7 14 M11 9 L15 13 M10 12 L6 15 L6 20 M10 12 L15 14 L16 20"/></svg><span>蹲下</span></button><button class="tool poseBtn" id="poseBtn6" type="button" title="趴下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4.5" cy="16.5" r="2.3"/><path d="M7 17 H16 M8 17 L5 20.5 M16 17 L21 14.5 M16 17 L21 19.5"/></svg><span>趴下</span></button><button class="tool poseBtn" id="poseBtn2" type="button" title="坐下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L8 14 M12 9 L16 14 M12 13 H17 V20 M12 13 H15 V20"/></svg><span>坐下</span></button><button class="tool poseBtn" id="poseBtn5" type="button" title="舉手"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L6 3.5 M12 9 L18 3.5 M12 13 L8 20 M12 13 L16 20"/></svg><span>舉手</span></button></div>
   <div id="toast"></div>
   <div id="prompt"></div>
@@ -651,7 +656,15 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-8</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-9</p>
+        <div id="mpChatWrap" aria-label="聊天室">
+          <div class="mpChatHead"><span>💬 聊天室</span><span id="mpChatState">連線中…</span></div>
+          <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！有人開房間會顯示在上方房間列表。</p></div>
+          <div class="mpChatRow">
+            <input id="mpChatInput" type="text" maxlength="120" placeholder="輸入訊息，Enter 送出" autocomplete="off" enterkeyhint="send">
+            <button id="mpChatSend" type="button">送出</button>
+          </div>
+        </div>
       </section>
 
       <div>
@@ -675,6 +688,30 @@ document.addEventListener("touchmove", function(e){
   </div>
 </div>
 
+<style id="chatVoiceStyle">
+  #mpChatWrap{margin-top:14px;border-top:1px solid rgba(255,255,255,.16);padding-top:10px;text-align:left}
+  .mpChatHead{display:flex;justify-content:space-between;align-items:center;font-weight:900;color:#8fd8c2;margin-bottom:6px}
+  #mpChatState{font-size:12px;font-weight:800;opacity:.75;color:#fff}
+  #mpChatLog{height:168px;overflow-y:auto;-webkit-overflow-scrolling:touch;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:7px}
+  .mpChatEmpty{margin:auto;color:rgba(255,255,255,.72);font-size:13px;text-align:center;line-height:1.5}
+  .mpChatMsg{display:flex;gap:7px;align-items:flex-start;max-width:100%}
+  .mpChatMsg.mine{flex-direction:row-reverse}
+  .mpChatAva{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:2px solid rgba(255,255,255,.85);background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:16px}
+  .mpChatBubble{background:rgba(255,255,255,.13);border-radius:13px;padding:6px 9px;min-width:0;max-width:82%}
+  .mpChatMsg.mine .mpChatBubble{background:rgba(20,150,110,.55)}
+  .mpChatMeta{font-size:11px;font-weight:900;color:#bff3dd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mpChatText{font-size:15px;line-height:1.35;word-break:break-word;white-space:pre-wrap}
+  .mpChatRow{display:flex;gap:8px;margin-top:8px}
+  #mpChatInput{flex:1;min-width:0;min-height:48px;border-radius:13px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.28);color:#fff;font-size:16px;padding:10px 12px;box-sizing:border-box}
+  #mpChatSend{min-height:48px;border:0;border-radius:13px;padding:10px 18px;background:#18a978;color:#fff;font-size:16px;font-weight:900;cursor:pointer}
+  #voiceBox{position:absolute;right:calc(8px + env(safe-area-inset-right,0px));top:calc(62px + env(safe-area-inset-top,0px));z-index:8;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
+  #voiceBox[hidden]{display:none}
+  #voiceBtn,#voiceMuteBtn{pointer-events:auto;min-height:42px;border:2px solid rgba(255,255,255,.75);border-radius:999px;background:rgba(20,24,32,.72);color:#fff;font:900 14px system-ui;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer}
+  #voiceBtn.on{background:rgba(18,150,105,.88)}
+  #voiceMuteBtn.muted{background:rgba(190,40,55,.9)}
+  #voiceWho{max-width:42vw;text-align:right;color:#fff;font:800 12px system-ui;text-shadow:0 1px 4px rgba(0,0,0,.9);line-height:1.45}
+  #voiceWho .speaking{color:#8ef0b3}
+</style>
 <!-- 小調色盤：站好躲起來後自動出現在旁邊，一隻水彩筆畫自己就好，沒有其他按鈕 -->
 <button id="togglePalette" type="button" hidden aria-label="水彩筆，點開換顏色"><span id="brushColorDot"></span><span id="brushLabel">🖌️ 水彩筆</span></button>
 <div id="paintActionRow" hidden><button id="autoCamoBtn" type="button">✨ 自動變背景色</button><button id="paintDoneBtn" type="button">✓ 完成畫畫</button></div>
@@ -9586,7 +9623,7 @@ var MP_PREFIX="duomaomao-pda0916-room-";
    沒更新），房間 id 就對不上、永遠加入不了。房主同時註冊新舊兩個 id，
    加入者新前綴連不到就自動改試舊前綴，新舊版本都能互連。 */
 var MP_OLD_PREFIX="hide-seek-3d-";
-var MP_VERSION="121607";
+var MP_VERSION="121609";
 /* ICE 設定：手機行動網路多在 CGNAT 後面，只靠 STUN 常常打不通 WebRTC
    （訊號連得上、資料通道永遠開不起來，看起來就是加入不了）。
    加上公開 TURN 中繼，兩邊都是行動網路也能經中繼連上。 */
@@ -9810,6 +9847,7 @@ function mpEnsurePeer(cb){
   tryCdn(0);
 }
 function mpCleanupPeer(){
+  voiceReset();
   mpRelayClose();
   if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
   if(mp.helloTimer){ clearInterval(mp.helloTimer); mp.helloTimer=null; }
@@ -9834,6 +9872,7 @@ function mpCleanupPeer(){
   renderMpPlayers();
 }
 function mpLeaveRoom(msg){
+  voiceStop(true);
   var wasIn=!!mp.peer||mp.transport==="relay";
   mpAutoJoinHide(); mp.autoJoin=false; mp.welcomed=false;
   mpCleanupPeer();
@@ -9989,6 +10028,7 @@ function mpDirect(id,msg){
 /* ===== 房間列表：房主定期廣播到 lobby，首頁訂閱顯示可點加入的房間 ===== */
 var mpRooms={}, mpDiscSockets={};
 function mpLobbyTopic(){ return "duomaomao/pda0916/lobby"; }
+function mpChatTopic(){ return "duomaomao/pda0916/chat"; }
 function mpPublishRoomListing(){
   if(!mp.isHost||!mp.hostReady||mp.transport!=="relay") return;
   mpRelayPublish(mpLobbyTopic(),{ code:mp.roomCode, hostId:mp.myId, hostName:mpName(),
@@ -10010,8 +10050,9 @@ function mpRenderRoomList(){
     var btn=document.createElement("button");
     btn.type="button"; btn.className="mpBtn alt"; btn.style.cssText="display:block;width:100%;text-align:left;margin:0 0 8px;min-height:56px";
     btn.disabled=mine;
-    btn.textContent=(mine?"🏠 你的房間 ":"🏠 房間 ")+c+"　・　"+(r.hostName||"房主")+" 當鬼　・　"+(r.mapName||"")+"　・　"+r.players+" 人　・　"+
-      (r.phase==="lobby"?"等待加入，點我加入":"遊戲進行中，點我加入躲藏");
+    var roomState=(r.phase==="lobby"?"🟢 等待加入・點我加入"
+      :(r.phase==="end"?"🟡 本局結束・等待下一局，點我加入":"🔴 正在遊玩中・點我加入躲藏"));
+    btn.textContent=(mine?"🏠 你的房間 ":"🏠 房間 ")+c+"　・　"+(r.hostName||"房主")+" 當鬼　・　"+(r.mapName||"")+"　・　"+r.players+" 人　・　"+roomState;
     btn.onclick=function(){ mpJoinRoom(c,false); };
     box.appendChild(btn);
   });
@@ -10037,13 +10078,19 @@ function mpDiscConnect(url,idx){
       if(buf.length<pos+len) return;
       var type=buf[0]>>4, pkt=buf.slice(pos,pos+len); buf=buf.slice(pos+len);
       if(type===2){
-        var sub=[0,1].concat(mqttStr(mpLobbyTopic()),[0]);
+        ws._mpReady=true;
+        var sub=[0,1].concat(mqttStr(mpLobbyTopic()),[0],mqttStr(mpChatTopic()),[0]);
         ws.send(mqttPacket(0x82,sub));
+        mpChatSetState("已連線");
+        mpChatFlushPending();
+        setTimeout(function(){ mpChatRequestHistory(idx); },700);
         setInterval(function(){ try{ if(ws.readyState===1)ws.send(new Uint8Array([0xC0,0])); }catch(e){} },15000);
       }else if(type===3){
         var tlen=(pkt[0]<<8)|pkt[1], off=2+tlen;
+        var topic=new TextDecoder().decode(pkt.slice(2,2+tlen));
         var obj=null; try{ obj=JSON.parse(new TextDecoder().decode(pkt.slice(off))); }catch(e){}
-        if(obj&&/^\d{4}$/.test(obj.code||"")&&(!mpRooms[obj.code]||obj.ts>=mpRooms[obj.code].ts)){ mpRooms[obj.code]=obj; mpRenderRoomList(); }
+        if(topic===mpChatTopic()){ if(obj) mpChatReceive(obj); }
+        else if(obj&&/^\d{4}$/.test(obj.code||"")&&(!mpRooms[obj.code]||obj.ts>=mpRooms[obj.code].ts)){ mpRooms[obj.code]=obj; mpRenderRoomList(); }
       }
     }
   };
@@ -10062,6 +10109,131 @@ function mpRefreshRoomList(){
   setTimeout(mpRenderRoomList,2600);
 }
 setTimeout(mpStartDiscovery,600);
+
+/* ===== 首頁聊天室：走房間列表同樣的 MQTT 發現通道，全部 broker 同步、mid 去重 ===== */
+var mpChatId="";
+try{ mpChatId=localStorage.getItem("duomaomaoChatId")||""; }catch(e){}
+if(!mpChatId){ mpChatId=mpUid(); try{ localStorage.setItem("duomaomaoChatId",mpChatId); }catch(e){} }
+var mpChatMsgs=[], mpChatSeen={}, mpChatPending=[], mpChatHistAt={};
+try{
+  var _chatSaved=JSON.parse(localStorage.getItem("duomaomaoChatRecent")||"[]");
+  if(Array.isArray(_chatSaved)) _chatSaved.slice(-30).forEach(function(m){
+    if(m&&m.id&&m.text&&!mpChatSeen[m.id]){ mpChatSeen[m.id]=1; mpChatMsgs.push(m); }
+  });
+}catch(e){}
+function mpChatSetState(t){ var el=$("mpChatState"); if(el) el.textContent=t; }
+function mpChatSave(){
+  try{
+    var slim=mpChatMsgs.slice(-30).map(function(m){
+      return { id:m.id, from:m.from, name:m.name, text:m.text, ts:m.ts };
+    });
+    localStorage.setItem("duomaomaoChatRecent",JSON.stringify(slim));
+  }catch(e){}
+}
+function mpChatRender(){
+  var log=$("mpChatLog"); if(!log) return;
+  var nearBottom=(log.scrollHeight-log.scrollTop-log.clientHeight)<90;
+  log.innerHTML="";
+  if(!mpChatMsgs.length){
+    log.innerHTML='<p class="mpChatEmpty">還沒有訊息，打聲招呼吧！有人開房間會顯示在上方房間列表。</p>';
+    return;
+  }
+  mpChatMsgs.slice(-50).forEach(function(m){
+    var row=document.createElement("div");
+    row.className="mpChatMsg"+(m.from===mpChatId?" mine":"");
+    if(mpValidAvatar(m.avatar)){
+      var img=document.createElement("img"); img.className="mpChatAva"; img.src=m.avatar; img.alt="";
+      row.appendChild(img);
+    }else{
+      var av=document.createElement("span"); av.className="mpChatAva"; av.textContent="🙂";
+      row.appendChild(av);
+    }
+    var bubble=document.createElement("div"); bubble.className="mpChatBubble";
+    var meta=document.createElement("div"); meta.className="mpChatMeta";
+    var d=new Date(m.ts||Date.now());
+    meta.textContent=String(m.name||"玩家").slice(0,12)+"　"+
+      String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+    var text=document.createElement("div"); text.className="mpChatText";
+    text.textContent=String(m.text||"").slice(0,120);
+    bubble.appendChild(meta); bubble.appendChild(text); row.appendChild(bubble);
+    log.appendChild(row);
+  });
+  if(nearBottom||mpChatMsgs.length<=2) log.scrollTop=log.scrollHeight;
+}
+function mpChatAdd(m){
+  if(!m||!m.id||!m.text||mpChatSeen[m.id]) return false;
+  mpChatSeen[m.id]=1;
+  mpChatMsgs.push({ id:String(m.id), from:String(m.from||""), name:String(m.name||"玩家").slice(0,12),
+    avatar:mpValidAvatar(m.avatar)?m.avatar:null, text:String(m.text).slice(0,120),
+    ts:Number(m.ts)||Date.now() });
+  mpChatMsgs.sort(function(a,b){ return a.ts-b.ts; });
+  if(mpChatMsgs.length>80) mpChatMsgs=mpChatMsgs.slice(-80);
+  mpChatSave(); mpChatRender();
+  return true;
+}
+function mpChatPublish(obj){
+  var sent=0;
+  Object.keys(mpDiscSockets).forEach(function(k){
+    var ws=mpDiscSockets[k];
+    if(ws&&ws._mpReady&&ws.readyState===1){
+      try{
+        var payload=new TextEncoder().encode(JSON.stringify(obj));
+        ws.send(mqttPacket(0x30,mqttStr(mpChatTopic()).concat(Array.from(payload))));
+        sent++;
+      }catch(e){}
+    }
+  });
+  return sent;
+}
+function mpChatFlushPending(){
+  if(!mpChatPending.length) return;
+  var q=mpChatPending; mpChatPending=[];
+  q.forEach(function(m){ if(!mpChatPublish(m)) mpChatPending.push(m); });
+}
+function mpChatRequestHistory(idx){
+  var now=Date.now(), key=(idx==null?"all":idx);
+  if(now-(mpChatHistAt[key]||0)<8000) return;
+  mpChatHistAt[key]=now;
+  var ws=mpDiscSockets[idx];
+  var obj={ kind:"historyReq", from:mpChatId, ts:now };
+  if(ws&&ws._mpReady&&ws.readyState===1){
+    try{
+      var payload=new TextEncoder().encode(JSON.stringify(obj));
+      ws.send(mqttPacket(0x30,mqttStr(mpChatTopic()).concat(Array.from(payload))));
+      return;
+    }catch(e){}
+  }
+  mpChatPublish(obj);
+}
+function mpChatReceive(obj){
+  if(!obj||typeof obj!=="object") return;
+  if(obj.kind==="msg"){ mpChatAdd(obj); return; }
+  if(obj.kind==="historyReq"){
+    if(obj.from&&obj.from!==mpChatId&&mpChatMsgs.length){
+      /* 只回最近 20 則；多台同時回也沒關係，接收端以 id 去重 */
+      mpChatPublish({ kind:"history", to:obj.from, from:mpChatId,
+        messages:mpChatMsgs.slice(-20) });
+    }
+    return;
+  }
+  if(obj.kind==="history"&&obj.to===mpChatId&&Array.isArray(obj.messages)){
+    obj.messages.slice(-20).forEach(mpChatAdd);
+  }
+}
+function mpChatSend(){
+  var input=$("mpChatInput"); if(!input) return;
+  var text=(input.value||"").trim().slice(0,120);
+  if(!text) return;
+  mpEnsureName();
+  var m={ kind:"msg", id:mpChatId+"-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),
+    from:mpChatId, name:mpName(), avatar:myAvatar||null, text:text, ts:Date.now() };
+  input.value="";
+  mpChatAdd(m);
+  if(!mpChatPublish(m)){
+    mpChatPending.push(m);
+    mpChatSetState("連線中，訊息會自動送出");
+  }else mpChatSetState("已連線");
+}
 function mpRelayHostPresence(){
   mpRelayPublish(mpTopic(mp.roomCode,"presence"),{ from:mp.myId, host:true, ts:Date.now() });
   mpPublishRoomListing();
@@ -10159,7 +10331,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-8）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-9）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -10446,6 +10618,7 @@ function mpPlayerLeft(id){
   delete mp.conns[id];
   delete mp.lastSeen[id];
   delete mp.lastStates[id];
+  voicePeerClose(id); delete voiceStates[id];
   mpRemoveRemote(id);
   mpBroadcast(mpLobbyMsg());
   mpBroadcast({ type:"left", id:id, name:gone?gone.name:"玩家" });
@@ -10697,6 +10870,14 @@ function mpHostHandle(msg,fromId){
     mpBroadcast(mpLobbyMsg());
   }else if(msg.type==="foundClaim"){
     mpValidateFound(fromId,msg.targetId);
+  }else if(msg.type==="voiceSignal"||msg.type==="voiceState"){
+    if(msg.type==="voiceState"){
+      /* 客人的語音狀態經房主轉播給其他客人，大家都看得到誰在語音中 */
+      mpBroadcast(Object.assign({},msg,{from:fromId}),fromId);
+      voiceHandle(msg,fromId);
+      if(msg.query) voiceAnnounceTo(fromId);
+    }else if(msg.to&&msg.to!==mp.myId) mpDirect(msg.to,Object.assign({},msg,{from:fromId}));
+    else voiceHandle(msg,fromId);
   }
 }
 function mpApplyState(id,msg){
@@ -10744,6 +10925,7 @@ function mpDispatch(msg,fromId){
     if(msg.mapName) mp.mapName=msg.mapName;
     mpSyncMapInfo();
     renderMpPlayers();
+    voiceRender();
     if(mp.autoJoin && mp.welcomed) mpAutoJoinShow("已加入房間！",
       "現在共 "+mp.players.length+" 人，等待房主開始……房主一開始，你就會自動進入遊戲，不用點任何按鈕。");
   }else if(msg.type==="start"){
@@ -10768,12 +10950,213 @@ function mpDispatch(msg,fromId){
   }else if(msg.type==="end"){
     mpOnEnd(msg.seekerWon,msg.title,msg.text);
   }else if(msg.type==="left"){
+    voicePeerClose(msg.id); delete voiceStates[msg.id]; voiceRender();
     mpRemoveRemote(msg.id);
     if(G.multi) showToast(msg.name+" 離開了房間",2600);
   }else if(msg.type==="backToLobby"){
     mpBackToLobbyLocal();
+  }else if(msg.type==="voiceSignal"||msg.type==="voiceState"){
+    voiceHandle(msg,msg.from||fromId);
+    if(msg.type==="voiceState"&&msg.query&&msg.from) voiceAnnounceTo(msg.from);
   }
 }
+
+/* ===== 語音聊天（預設關）：按鈕開啟才要求麥克風，WebRTC 網狀連線，
+   信令走現有房間訊息（中繼由房主轉發／PeerJS 直連），同房互相聽到 ===== */
+var voiceOn=false, voiceMuted=false, voiceStream=null, voiceStarting=false;
+var voicePCs={}, voiceStates={}, voiceAudios={}, voiceAnalysers={}, voiceSpeakTimer=null;
+function voiceNameOf(id){
+  var found=null;
+  mp.players.forEach(function(pl){ if(pl.id===id) found=pl; });
+  return found?found.name:"玩家";
+}
+function voiceRender(){
+  var box=$("voiceBox"); if(!box) return;
+  box.hidden=!G.multi;
+  var btn=$("voiceBtn"), mute=$("voiceMuteBtn"), who=$("voiceWho");
+  btn.textContent=voiceStarting?"🎙️ 語音開啟中…":(voiceOn?"🎤 語音：開（點我關閉）":"🎙️ 語音：關");
+  btn.classList.toggle("on",voiceOn);
+  mute.hidden=!voiceOn;
+  mute.textContent=voiceMuted?"🔇 已靜音（點我取消）":"🔇 靜音";
+  mute.classList.toggle("muted",voiceMuted);
+  var names=[];
+  Object.keys(voiceStates).forEach(function(id){
+    var st=voiceStates[id];
+    if(st&&st.on) names.push({ id:id, name:(id===mp.myId?"你":voiceNameOf(id)), muted:!!st.muted });
+  });
+  if(voiceOn&&!names.some(function(n){return n.id===mp.myId;}))
+    names.unshift({ id:mp.myId, name:"你", muted:voiceMuted });
+  who.innerHTML="";
+  if(names.length){
+    var head=document.createElement("div"); head.textContent="語音中："; who.appendChild(head);
+    names.forEach(function(n){
+      var line=document.createElement("div");
+      line.id="voiceWho-"+n.id;
+      line.textContent=(n.muted?"🔇 ":"🎤 ")+n.name;
+      who.appendChild(line);
+    });
+  }
+  fpHudCache="";
+}
+function voiceSendTo(to,msg){
+  msg.to=to;
+  if(mp.isHost){
+    if(to===mp.myId) voiceHandle(msg,mp.myId);
+    else mpDirect(to,Object.assign({},msg,{from:mp.myId}));
+  }else mpSend(msg);
+}
+function voiceBroadcastState(query){
+  if(!mp.roomCode||!mp.myId) return;
+  var msg={ type:"voiceState", from:mp.myId, on:voiceOn, muted:voiceMuted, query:!!query };
+  if(mp.isHost) mpBroadcast(msg);
+  else mpSend(msg);
+}
+function voiceAnnounce(query){ voiceBroadcastState(query); }
+function voiceAnnounceTo(to){
+  if(!to||to===mp.myId) return;
+  voiceSendTo(to,{ type:"voiceState", from:mp.myId, on:voiceOn, muted:voiceMuted });
+}
+function voicePeerClose(id){
+  if(voicePCs[id]){ try{ voicePCs[id].close(); }catch(e){} delete voicePCs[id]; }
+  if(voiceAudios[id]){ try{ voiceAudios[id].srcObject=null; voiceAudios[id].remove(); }catch(e){} delete voiceAudios[id]; }
+  delete voiceAnalysers[id];
+}
+function voiceReset(){
+  Object.keys(voicePCs).forEach(voicePeerClose);
+  if(voiceStream){ voiceStream.getTracks().forEach(function(t){ try{t.stop();}catch(e){} }); voiceStream=null; }
+  voiceOn=false; voiceMuted=false; voiceStarting=false; voiceStates={};
+  if(voiceSpeakTimer){ clearInterval(voiceSpeakTimer); voiceSpeakTimer=null; }
+  voiceRender();
+}
+function voiceStop(announce){
+  var was=voiceOn;
+  if(announce&&was) { voiceOn=false; voiceBroadcastState(false); }
+  voiceReset();
+}
+function voiceEnsurePC(id){
+  if(voicePCs[id]) return voicePCs[id];
+  var pc=new RTCPeerConnection(MP_ICE);
+  voicePCs[id]=pc;
+  if(voiceStream) voiceStream.getTracks().forEach(function(t){ pc.addTrack(t,voiceStream); });
+  pc.onicecandidate=function(e){
+    if(e.candidate) voiceSendTo(id,{ type:"voiceSignal", data:{ kind:"ice", candidate:e.candidate.toJSON() } });
+  };
+  pc.ontrack=function(e){
+    var stream=e.streams&&e.streams[0];
+    if(!stream) return;
+    var audio=voiceAudios[id];
+    if(!audio){
+      audio=document.createElement("audio");
+      audio.autoplay=true; audio.playsInline=true; audio.style.display="none";
+      document.body.appendChild(audio); voiceAudios[id]=audio;
+    }
+    audio.srcObject=stream;
+    var playPromise=audio.play(); if(playPromise&&playPromise.catch) playPromise.catch(function(){});
+    voiceAttachAnalyser(id,stream);
+  };
+  pc.onconnectionstatechange=function(){
+    if(pc.connectionState==="failed"||pc.connectionState==="closed") voicePeerClose(id);
+  };
+  return pc;
+}
+function voiceAttachAnalyser(id,stream){
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC) return;
+    var ctx=voiceAttachAnalyser._ctx||(voiceAttachAnalyser._ctx=new AC());
+    if(ctx.state==="suspended") ctx.resume();
+    var src=ctx.createMediaStreamSource(stream);
+    var an=ctx.createAnalyser(); an.fftSize=256;
+    src.connect(an);
+    voiceAnalysers[id]=an;
+    if(!voiceSpeakTimer){
+      voiceSpeakTimer=setInterval(function(){
+        Object.keys(voiceAnalysers).forEach(function(pid){
+          var el=$("voiceWho-"+pid); if(!el) return;
+          var data=new Uint8Array(voiceAnalysers[pid].frequencyBinCount);
+          voiceAnalysers[pid].getByteTimeDomainData(data);
+          var peak=0;
+          for(var i=0;i<data.length;i++) peak=Math.max(peak,Math.abs(data[i]-128));
+          el.classList.toggle("speaking",peak>14);
+        });
+      },220);
+    }
+  }catch(e){}
+}
+function voiceMaybeCall(id){
+  if(!voiceOn||!voiceStream||!id||id===mp.myId) return;
+  var st=voiceStates[id];
+  if(!st||!st.on) return;
+  if(String(mp.myId)>String(id)) return; /* id 較小的一方主動撥，避免同時 offer 撞車 */
+  var pc=voiceEnsurePC(id);
+  if(pc.signalingState!=="stable"||pc._voiceOffered) return;
+  pc._voiceOffered=true;
+  pc.createOffer().then(function(offer){
+    return pc.setLocalDescription(offer);
+  }).then(function(){
+    voiceSendTo(id,{ type:"voiceSignal", data:{ kind:"offer", sdp:pc.localDescription } });
+  }).catch(function(){ pc._voiceOffered=false; });
+}
+function voiceHandle(msg,fromId){
+  if(!msg||!fromId||fromId===mp.myId) return;
+  if(msg.type==="voiceState"){
+    voiceStates[fromId]={ on:!!msg.on, muted:!!msg.muted };
+    if(!msg.on) voicePeerClose(fromId);
+    else voiceMaybeCall(fromId);
+    voiceRender();
+    return;
+  }
+  if(msg.type!=="voiceSignal"||!voiceOn||!voiceStream||!msg.data) return;
+  var data=msg.data, pc=voiceEnsurePC(fromId);
+  if(data.kind==="offer"){
+    pc.setRemoteDescription(new RTCSessionDescription(data.sdp)).then(function(){
+      return pc.createAnswer();
+    }).then(function(answer){
+      return pc.setLocalDescription(answer);
+    }).then(function(){
+      voiceSendTo(fromId,{ type:"voiceSignal", data:{ kind:"answer", sdp:pc.localDescription } });
+    }).catch(function(){});
+  }else if(data.kind==="answer"){
+    if(pc.signalingState!=="stable")
+      pc.setRemoteDescription(new RTCSessionDescription(data.sdp)).catch(function(){});
+  }else if(data.kind==="ice"&&data.candidate){
+    pc.addIceCandidate(new RTCIceCandidate(data.candidate)).catch(function(){});
+  }
+}
+function voiceStart(){
+  if(voiceOn||voiceStarting) return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof RTCPeerConnection==="undefined"){
+    showToast("這個瀏覽器不支援語音聊天，請用 Safari/Chrome 外部瀏覽器開啟。",3600);
+    return;
+  }
+  voiceStarting=true; voiceRender();
+  navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:true, noiseSuppression:true }, video:false })
+  .then(function(stream){
+    voiceStarting=false; voiceStream=stream; voiceOn=true; voiceMuted=false;
+    voiceStates[mp.myId]={ on:true, muted:false };
+    voiceAttachAnalyser(mp.myId,stream);
+    voiceRender();
+    voiceAnnounce(true); /* 通知同房並詢問誰也開著語音 */
+    Object.keys(voiceStates).forEach(voiceMaybeCall);
+    showToast("語音已開啟，同房有開語音的人聽得到你。",2800);
+  }).catch(function(){
+    voiceStarting=false; voiceRender();
+    showToast("麥克風權限被拒絕，語音沒有開啟。可到瀏覽器設定允許麥克風後再按一次。",4200);
+  });
+}
+$("voiceBtn").addEventListener("click",function(){
+  ensureAudio();
+  if(voiceOn){ voiceStop(true); showToast("語音已關閉。",2000); }
+  else voiceStart();
+});
+$("voiceMuteBtn").addEventListener("click",function(){
+  if(!voiceOn||!voiceStream) return;
+  voiceMuted=!voiceMuted;
+  voiceStream.getAudioTracks().forEach(function(t){ t.enabled=!voiceMuted; });
+  voiceStates[mp.myId]={ on:true, muted:voiceMuted };
+  voiceBroadcastState(false);
+  voiceRender();
+});
 /* ---- 開始遊戲 ---- */
 function mpHostStart(){
   if(!mp.isHost) return;
@@ -10816,6 +11199,7 @@ function mpStartGame(msg){
   mp.players=mpDedupePlayers(msg.players&&msg.players.length?msg.players:mp.players);
   mp.seekerId=msg.seekerId;
   mp.phase="hidePhase";
+  mpPublishRoomListing();
   mp.foundIds={};
   mp.lastStates={};
   applyMap(msg.base||"office", msg.items||null);
@@ -10856,13 +11240,14 @@ function mpStartGame(msg){
   $("hud").classList.remove("hidden");saveControls();
   $("btnAction").textContent="愛的小手";
   renderMpPlayers();
+  voiceRender(); voiceAnnounce(true);
   sfxGiggle();
   mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace, hidden:false, found:false, pose:G.pose });
   if(G.mpRole==="hider") mpSendPaint();
 }
 function mpSetPhase(phase,timeLeft){
-  
   mp.phase=phase;
+  mpPublishRoomListing();
   G.phase=phase;
   G.timeLeft=timeLeft; mp.timeLeft=timeLeft;
   if(phase==="seekPhase"){
@@ -11007,6 +11392,7 @@ function mpEndGame(seekerWon,title,text){
 function mpOnEnd(seekerWon,title,text){
   resumePlay();
   mp.phase="end";
+  mpPublishRoomListing();
   G.phase="end";
   if(G.painting) closeCamo();
   var iWon=(G.mpRole==="seeker")===!!seekerWon;
@@ -11025,7 +11411,9 @@ function mpBackToLobby(){
 }
 function mpBackToLobbyLocal(){
   mpAutoJoinHide();
+  voiceStop(true);
   mp.phase="lobby";
+  mpPublishRoomListing();
   mp.foundIds={};
   mp.players.forEach(function(pl){ pl.role=null; });
   G.multi=false; G.mpRole=null; G.mpFound=false;
@@ -11040,6 +11428,13 @@ function mpBackToLobbyLocal(){
     : "回到大廳了，等房主開始下一局。");
 }
 $("mpCreate").addEventListener("click",mpCreateRoom);
+$("mpChatSend").addEventListener("click",mpChatSend);
+$("mpChatInput").addEventListener("keydown",function(e){
+  e.stopPropagation();
+  if(e.key==="Enter"){ e.preventDefault(); mpChatSend(); }
+});
+$("mpChatInput").addEventListener("keyup",function(e){ e.stopPropagation(); });
+mpChatRender();
 $("mpRefreshRooms").addEventListener("click",mpRefreshRoomList);
 $("mpLeave").addEventListener("click",function(){
   mpLeaveRoom("已離開房間。可以建立新房間、加入別人的房間，或玩下方單人模式。");
@@ -11354,8 +11749,9 @@ function updateFpHud(){
   var rows=[];
   if(G.multi && mp.players.length){
     mp.players.forEach(function(pl){
-      rows.push({name:pl.name+(pl.id===mp.myId?"（你）":""), seeker:pl.role==="seeker",
+      rows.push({id:pl.id,name:pl.name+(pl.id===mp.myId?"（你）":""), seeker:pl.role==="seeker",
         avatar:mpValidAvatar(pl.avatar)?pl.avatar:null,
+        voice:voiceStates[pl.id]&&voiceStates[pl.id].on?(voiceStates[pl.id].muted?"M":"V"):"",
         found:!!(mp.foundIds&&mp.foundIds[pl.id])});
     });
   }else if(G.mode==="seek"){
@@ -11365,7 +11761,7 @@ function updateFpHud(){
     rows.push({name:"鬼",seeker:true,found:false});
     rows.push({name:"你",seeker:false,found:!!G.mpFound,avatar:myAvatar||null});
   }
-  var key=rows.map(function(r){return r.name+(r.seeker?"S":"")+(r.found?"F":"")+(r.avatar?r.avatar.length+":"+r.avatar.slice(-10):"");}).join("|");
+  var key=rows.map(function(r){return r.name+(r.seeker?"S":"")+(r.found?"F":"")+(r.voice||"")+(r.avatar?r.avatar.length+":"+r.avatar.slice(-10):"");}).join("|");
   if(key!==fpHudCache){
     fpHudCache=key;
     icons.innerHTML=""; list.innerHTML="";
@@ -11392,6 +11788,10 @@ function updateFpHud(){
       }
       var nm=document.createElement("span"); nm.textContent=r.name;
       row.appendChild(dot); row.appendChild(nm);
+      if(r.voice){
+        var vt=document.createElement("span"); vt.textContent=r.voice==="M"?"🔇":"🎤";
+        row.appendChild(vt);
+      }
       if(r.seeker){
         var tag=document.createElement("span"); tag.className="fpTag"; tag.textContent="鬼";
         row.appendChild(tag);
