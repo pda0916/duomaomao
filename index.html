@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-69">
+<meta name="build-version" content="1216-70">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -712,7 +712,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-69</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-70</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -8977,16 +8977,109 @@ function buildNightMarket(){
       g.add(cyl(.15,.15,.04,color,x,1.14,f*.42,14));
     }
   }
+
+  /* 西瓜：瓜皮紋理（淺綠底＋深綠波浪條紋，條紋在兩端收攏） */
+  var rindTex=canvasTex(512,256,function(c,w,h){
+    var g=c.createLinearGradient(0,0,0,h);
+    g.addColorStop(0,"#57b84e");g.addColorStop(.5,"#3da244");g.addColorStop(1,"#2c8438");
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+    for(var i=0;i<8;i++){
+      var x0=i*64+8;
+      c.fillStyle="#14532d";c.beginPath();
+      c.moveTo(x0,0);
+      for(var y=0;y<=h;y+=16)c.lineTo(x0+14+Math.sin(y/38+i*1.7)*9,y);
+      for(var y2=h;y2>=0;y2-=16)c.lineTo(x0+34+Math.sin(y2/38+i*1.7)*9,y2);
+      c.closePath();c.fill();
+      c.fillStyle="rgba(190,242,150,.55)";c.beginPath();
+      c.moveTo(x0+36,0);
+      for(var y3=0;y3<=h;y3+=16)c.lineTo(x0+40+Math.sin(y3/38+i*1.7)*9,y3);
+      for(var y4=h;y4>=0;y4-=16)c.lineTo(x0+44+Math.sin(y4/38+i*1.7)*9,y4);
+      c.closePath();c.fill();
+    }
+    for(var k=0;k<500;k++){c.fillStyle=k%2?"rgba(255,255,220,.10)":"rgba(10,60,25,.12)";
+      c.fillRect(k*173%w,k*k*29%h,3,3);}
+  });
+  rindTex.wrapS=THREE.RepeatWrapping;
+  /* 西瓜切面：紅肉放射紋＋黑籽 */
+  var fleshTex=canvasTex(256,256,function(c,w,h){
+    var g=c.createRadialGradient(128,128,10,128,128,128);
+    g.addColorStop(0,"#ff6b6b");g.addColorStop(.65,"#f43f4e");g.addColorStop(1,"#d92638");
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+    c.strokeStyle="rgba(255,190,190,.45)";c.lineWidth=3;
+    for(var i=0;i<18;i++){var a=i/18*Math.PI*2;
+      c.beginPath();c.moveTo(128+Math.cos(a)*14,128+Math.sin(a)*14);
+      c.lineTo(128+Math.cos(a)*124,128+Math.sin(a)*124);c.stroke();}
+    c.fillStyle="#2b1a12";
+    [[.38,7],[.62,10],[.84,13]].forEach(function(ring,ri){
+      for(var j=0;j<ring[1];j++){var a2=j/ring[1]*Math.PI*2+ri*.45;
+        var x=128+Math.cos(a2)*ring[0]*118,y=128+Math.sin(a2)*ring[0]*118;
+        c.save();c.translate(x,y);c.rotate(a2+Math.PI/2);
+        c.beginPath();c.ellipse(0,0,4.2,7,0,0,7);c.fill();c.restore();}
+    });
+  });
+  function wholeWatermelon(g,x,y,z,r,ry){
+    var grp=new THREE.Group();grp.position.set(x,y,z);grp.rotation.y=ry||0;g.add(grp);
+    var m=new THREE.Mesh(new THREE.SphereGeometry(r,36,24),
+      new THREE.MeshStandardMaterial({map:rindTex,roughness:.42}));
+    m.rotation.z=Math.PI/2;              /* 條紋收攏的兩端朝左右 */
+    m.scale.set(.94,1.28,.94);           /* 橢圓長形 */
+    m.castShadow=true;m.receiveShadow=true;grp.add(m);
+    var stem=cyl(.018,.03,r*.42,0x6b7a2e,r*1.3,r*.14,0,7);   /* 瓜蒂 */
+    stem.rotation.z=-1.05;grp.add(stem);
+    var scar=ball(r*.16,0xd8e6a8,-r*1.26,0,0);scar.scale.set(.35,1,1);grp.add(scar);
+    return grp;
+  }
+  function halfWatermelon(g,f,x,y,z,r){
+    var grp=new THREE.Group();grp.position.set(x,y,z);
+    grp.rotation.x=f*.42;                /* 切面朝客人傾斜，看得到紅肉 */
+    g.add(grp);
+    var dome=new THREE.Mesh(
+      new THREE.SphereGeometry(r,36,18,0,Math.PI*2,Math.PI/2,Math.PI/2),
+      new THREE.MeshStandardMaterial({map:rindTex,roughness:.42,side:THREE.DoubleSide}));
+    dome.scale.set(1.18,1,1);dome.castShadow=true;dome.receiveShadow=true;grp.add(dome);
+    [[1,0x14532d,.002],[.94,0xeef3c8,.005]].forEach(function(d){
+      var disc=new THREE.Mesh(new THREE.CircleGeometry(r*d[0],36),mat(d[1],.6));
+      disc.rotation.x=-Math.PI/2;disc.position.y=d[2];disc.scale.set(1.18,1,1);grp.add(disc);
+    });
+    var flesh=new THREE.Mesh(new THREE.CircleGeometry(r*.86,36),
+      new THREE.MeshStandardMaterial({map:fleshTex,roughness:.35}));
+    flesh.rotation.x=-Math.PI/2;flesh.position.y=.008;flesh.scale.set(1.18,1,1);grp.add(flesh);
+    return grp;
+  }
+  function watermelonSlice(g,f,x,y,z,r,ry){
+    var grp=new THREE.Group();grp.position.set(x,y,z);
+    grp.rotation.y=ry||0;grp.rotation.x=-f*.16;g.add(grp);
+    var shape2=new THREE.Shape();
+    shape2.absarc(0,0,r,0,Math.PI,false);shape2.lineTo(-r,0);
+    var geo=new THREE.ExtrudeGeometry(shape2,{depth:.055,bevelEnabled:false});
+    var body=new THREE.Mesh(geo,[mat(0xf43f4e,.38),mat(0xeef3c8,.6)]);
+    body.position.z=-.027;body.castShadow=true;grp.add(body);
+    var rind=new THREE.Mesh(new THREE.TorusGeometry(r-.012,.034,10,32,Math.PI),
+      new THREE.MeshStandardMaterial({map:rindTex,roughness:.45}));
+    rind.castShadow=true;grp.add(rind);
+    var pale=new THREE.Mesh(new THREE.TorusGeometry(r-.055,.018,8,32,Math.PI),mat(0xeef3c8,.6));
+    grp.add(pale);
+    [[-.55,.35],[0,.62],[.55,.35],[-.28,.68],[.3,.7],[0,.3]].forEach(function(p){
+      [-1,1].forEach(function(side){
+        var seed=ball(.016,0x2b1a12,p[0]*r,p[1]*r,side*.032);
+        seed.scale.set(.7,1.25,.35);grp.add(seed);
+      });
+    });
+    return grp;
+  }
   /* 北側四攤（正面朝南） */
   stall("watermelon","西瓜伯","西瓜汁",-5.7,1,0x2e9e5b,"#14532d","#d9f99d",
     ["#2e9e5b","#e84b50","#14532d","#f7e8b0"],function(g,f){
-    [[-.95,.25],[ -.55,.28],[-.75,.62]].forEach(function(p){
-      var wm=ball(.3,0x2e7d3b,p[0],1.28,f*p[1]);wm.scale.set(1.15,.9,.9);g.add(wm);
-      for(var s=0;s<4;s++){var stripe=ball(.305,0x1f5c2a,p[0],1.28,f*p[1]);
-        stripe.scale.set(.22,.92,.92);stripe.position.x=p[0]-.24+s*.16;g.add(stripe);}
+    wholeWatermelon(g,-.92,1.26,f*.18,.27,.35);
+    wholeWatermelon(g,-.38,1.26,f*.14,.26,-.5);
+    wholeWatermelon(g,-.66,1.62,f*.16,.25,1.15);
+    halfWatermelon(g,f,.42,1.27,f*.28,.27);
+    watermelonSlice(g,f,.02,1.02,f*.58,.21,.25);
+    watermelonSlice(g,f,.8,1.02,f*.58,.19,-.3);
+    [.02,.3,.58].forEach(function(cz){
+      g.add(cyl(.085,.065,.23,0xe84b50,1.12,1.12,f*cz,12));
+      var straw2=cyl(.013,.013,.28,0x2e9e5b,1.16,1.31,f*cz,6);straw2.rotation.z=-.25;g.add(straw2);
     });
-    var half=ball(.26,0xe84b50,.55,1.2,f*.3);half.scale.y=.62;g.add(half);
-    cups(g,f,0xe84b50,4);
     g.add(cyl(.3,.26,.62,0xbfe3f2,1.05,1.3,-f*.35,14));   /* 果汁桶 */
     g.add(cyl(.31,.31,.07,0xe84b50,1.05,1.64,-f*.35,14));
   });
@@ -9058,13 +9151,16 @@ function buildNightMarket(){
   /* 豆豆牛也是西瓜汁，放在東南角，跟西北角西瓜伯距離最遠 */
   stall("doudouniu","豆豆牛","西瓜汁",5.7,-1,0xe84b50,"#7f1d1d","#ffe4e6",
     ["#e84b50","#2e9e5b","#14532d","#f7e8b0"],function(g,f){
-    [[-.95,.25],[-.55,.28],[-.75,.62]].forEach(function(p){
-      var wm=ball(.3,0x2e7d3b,p[0],1.28,f*p[1]);wm.scale.set(1.15,.9,.9);g.add(wm);
-      for(var s=0;s<4;s++){var stripe=ball(.305,0x1f5c2a,p[0],1.28,f*p[1]);
-        stripe.scale.set(.22,.92,.92);stripe.position.x=p[0]-.24+s*.16;g.add(stripe);}
+    wholeWatermelon(g,-.92,1.26,f*.18,.27,-.4);
+    wholeWatermelon(g,-.38,1.26,f*.14,.26,.55);
+    wholeWatermelon(g,-.66,1.62,f*.16,.25,-1.1);
+    halfWatermelon(g,f,.3,1.27,f*.28,.27);
+    watermelonSlice(g,f,-.08,1.02,f*.58,.21,-.25);
+    watermelonSlice(g,f,.74,1.02,f*.58,.19,.3);
+    [.02,.3,.58].forEach(function(cz){
+      g.add(cyl(.085,.065,.23,0xe84b50,1.12,1.12,f*cz,12));
+      var straw2=cyl(.013,.013,.28,0x2e9e5b,1.16,1.31,f*cz,6);straw2.rotation.z=-.25;g.add(straw2);
     });
-    var half=ball(.26,0xe84b50,.35,1.2,f*.3);half.scale.y=.62;g.add(half);
-    cups(g,f,0xe84b50,4);
     g.add(cyl(.3,.26,.62,0xbfe3f2,-1.05,1.3,-f*.35,14));  /* 果汁桶 */
     g.add(cyl(.31,.31,.07,0xe84b50,-1.05,1.64,-f*.35,14));
     var cowHead=ball(.3,0xffffff,1.0,1.55,-f*.35);cowHead.scale.set(1,.9,.85);g.add(cowHead);
@@ -12627,7 +12723,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-69）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-70）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -14953,7 +15049,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-69";
+  var BUILD="1216-70";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
