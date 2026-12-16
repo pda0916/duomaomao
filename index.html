@@ -12383,7 +12383,8 @@ window.gameReady=true;
 #menuWrap .modeBtn{text-align:left;padding:18px;background:#ffcd81;color:#22203a}
 #menuWrap .modeBtn.alt{background:#b7bbff}
 #menuWrap .modeBtn span{color:inherit;font-size:14px}
-#menuWrap #mpChatLog{height:clamp(160px,100dvh - 370px,450px);touch-action:pan-y}
+#menuWrap #mpChatWrap{margin-top:14px!important}
+#menuWrap #mpChatLog{height:200px;touch-action:pan-y}
 #menuWrap #mpChatInput{font-size:16px}
 #menuWrap .playColumn .homePanel[hidden],#menuWrap #quickMap,#menuWrap nav [data-page="2"],#menuWrap #mpSection:has(#mpRoomBox.show) #mpRoomListWrap{display:none}
 #menuWrap button:focus-visible{outline:3px solid #ffcd81;outline-offset:-3px}
@@ -12394,10 +12395,10 @@ window.gameReady=true;
 #menuWrap #quickMap{display:flex;width:100%;background:#2b395f;margin-bottom:12px;padding:0 14px;color:#96efd6;font-size:14px}
 #quickMap strong{flex:1;text-align:left;color:white}
 #menuWrap .homePanel{padding:15px}
-#menuWrap .homeGrid:not([data-view="2"]) #mapSection,#menuWrap .homeGrid:is([data-view="2"],[data-view="3"]) #quickMap{display:none}
+#menuWrap .homeGrid:not([data-view="2"]) #mapSection,#menuWrap .homeGrid[data-view="2"] #quickMap{display:none}
 #menuWrap .mapPick img{height:58px}
 #menuWrap .mapPick>span{padding:7px}
-#menuWrap #mpChatLog{height:max(140px,100dvh - 345px)}
+#menuWrap #mpChatLog{height:clamp(150px,26dvh,240px)}
 }
 @media(max-height:610px){#menuWrap .homeHero{padding:5px}#menuWrap .homeHero svg{height:48px}#menuWrap h1{font-size:26px}#menuWrap .modeBtn{padding:12px}}
 </style>
@@ -12406,18 +12407,24 @@ window.gameReady=true;
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#mpChatWrap'].map(s=>grid.querySelector(s)),mobile=matchMedia('(max-width:799px)'),log=document.getElementById('mpChatLog')
 let last=0
 function show(i){
+ const jumpToChat=i===3
+ if(jumpToChat)i=0
  if(i===2&&!mobile.matches)i=last
  if(i<2)last=i
  grid.dataset.view=i
- buttons.forEach((b,k)=>{b.setAttribute('aria-pressed',String(k===i));if(k!==2)panels[k].hidden=k!==i})
+ buttons.forEach((b,k)=>{b.setAttribute('aria-pressed',String(k===i));if(k!==2)panels[k].hidden=(k===3?0:k)!==i})
  grid.closest('.card').scrollTop=0
- if(i===3){buttons[3].classList.remove('unread');log.scrollTop=log.scrollHeight}
+ if(jumpToChat){panels[3].scrollIntoView({block:'end'});buttons[3].classList.remove('unread');log.scrollTop=log.scrollHeight}
 }
 buttons.forEach((b,k)=>b.onclick=()=>show(k))
 document.getElementById('quickMap').onclick=()=>show(2)
-panels[2].addEventListener('click',e=>{if(e.target.closest('.mapPick')&&mobile.matches)show(last)})
 mobile.addEventListener('change',()=>show(+grid.dataset.view))
-new MutationObserver(()=>{if(grid.dataset.view!=='3'&&log.querySelector('.mpChatMsg'))buttons[3].classList.add('unread')}).observe(log,{childList:true})
+let chatVisible=false
+new IntersectionObserver(([entry])=>{
+ chatVisible=entry.intersectionRatio>=0.5
+ if(chatVisible)buttons[3].classList.remove('unread')
+},{threshold:0.5}).observe(log)
+new MutationObserver(()=>{if(!chatVisible&&log.querySelector('.mpChatMsg'))buttons[3].classList.add('unread')}).observe(log,{childList:true})
 const room=document.getElementById('mpRoomBox')
 new MutationObserver(()=>{if(room.classList.contains('show'))show(0)}).observe(room,{attributes:true,attributeFilter:['class']})
 show(0)
