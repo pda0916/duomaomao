@@ -387,8 +387,8 @@ document.addEventListener("touchmove", function(e){
   <div id="fpPoseHint" aria-hidden="true"></div>
   <button class="smallBtn" id="btnMenu" type="button">主選單</button>
   <div id="voiceBox">
-    <button id="voiceBtn" type="button" aria-label="手機語音麥克風，預設關閉" title="手機語音麥克風（預設關）">🎤 麥克風：關</button>
-    <button id="voiceMuteBtn" type="button" hidden>🔇 靜音</button>
+    <button id="voiceBtn" type="button" aria-label="手機語音麥克風，預設關閉" title="手機語音麥克風（預設關）">🎤</button>
+    <button id="voiceMuteBtn" type="button" hidden aria-label="靜音" title="靜音">🔇</button>
     <div id="voiceWho"></div>
     <div id="tools"><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
   </div>
@@ -656,7 +656,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-15</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-16</p>
         <div id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 聊天室</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！有人開房間會顯示在上方房間列表。</p></div>
@@ -706,10 +706,15 @@ document.addEventListener("touchmove", function(e){
   #mpChatSend{min-height:48px;border:0;border-radius:13px;padding:10px 18px;background:#18a978;color:#fff;font-size:16px;font-weight:900;cursor:pointer}
   #voiceBox{position:absolute;right:calc(8px + env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
   #voiceBox[hidden]{display:none}
-  #voiceBtn{pointer-events:auto;min-width:132px;min-height:52px;border:3px solid #fff;border-radius:999px;background:rgba(190,40,55,.92);color:#fff;font:900 17px system-ui;padding:10px 16px;box-shadow:0 4px 16px rgba(0,0,0,.5);cursor:pointer;touch-action:manipulation;white-space:nowrap}
-  #voiceMuteBtn{pointer-events:auto;min-height:42px;border:2px solid rgba(255,255,255,.75);border-radius:999px;background:rgba(20,24,32,.78);color:#fff;font:900 14px system-ui;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;touch-action:manipulation}
+  #voiceBtn{pointer-events:auto;position:relative;width:40px;height:40px;min-width:40px;min-height:40px;border:2px solid rgba(255,255,255,.85);border-radius:50%;background:rgba(90,95,105,.82);color:#fff;font-size:19px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.4);cursor:pointer;touch-action:manipulation}
+  #voiceBtn::after{content:"";position:absolute;left:6px;right:6px;top:50%;height:3px;border-radius:2px;background:#ff5a5a;transform:rotate(-45deg);pointer-events:none}
+  #voiceMuteBtn{pointer-events:auto;width:36px;height:36px;min-width:36px;min-height:36px;border:2px solid rgba(255,255,255,.7);border-radius:50%;background:rgba(20,24,32,.72);color:#fff;font-size:16px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;touch-action:manipulation}
+  #voiceMuteBtn[hidden]{display:none}
   #voiceBox #tools{position:static;pointer-events:none}
-  #voiceBtn.on{background:rgba(18,150,105,.95)}
+  #voiceBtn.on{background:rgba(18,150,105,.92)}
+  #voiceBtn.on::after{display:none}
+  #voiceBtn.starting{background:rgba(210,150,30,.92)}
+  #voiceBtn.starting::after{display:none}
   #voiceBtn:active{transform:scale(.96)}
   #voiceMuteBtn.muted{background:rgba(190,40,55,.9)}
   #voiceWho{max-width:42vw;text-align:right;color:#fff;font:800 12px system-ui;text-shadow:0 1px 4px rgba(0,0,0,.9);line-height:1.45}
@@ -10343,7 +10348,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-15）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-16）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -10986,11 +10991,15 @@ function voiceRender(){
   var box=$("voiceBox"); if(!box) return;
   box.hidden=false; /* 單人與多人遊戲畫面右上角都顯示麥克風按鈕 */
   var btn=$("voiceBtn"), mute=$("voiceMuteBtn"), who=$("voiceWho");
-  btn.textContent=voiceStarting?"🎤 麥克風開啟中…":(voiceOn?"🎤 麥克風：開":"🎤 麥克風：關");
-  btn.setAttribute("aria-label",voiceOn?"手機語音麥克風已開啟，點我關閉":"手機語音麥克風已關閉，點我開啟");
+  btn.textContent="🎤";
+  btn.setAttribute("aria-label",voiceStarting?"手機語音麥克風開啟中":(voiceOn?"手機語音麥克風已開啟，點我關閉":"手機語音麥克風已關閉，點我開啟"));
+  btn.title=voiceStarting?"麥克風開啟中…":(voiceOn?"麥克風：開（點我關閉）":"麥克風：關（點我開啟）");
   btn.classList.toggle("on",voiceOn);
+  btn.classList.toggle("starting",voiceStarting);
   mute.hidden=!voiceOn;
-  mute.textContent=voiceMuted?"🔇 已靜音（點我取消）":"🔇 靜音";
+  mute.textContent=voiceMuted?"🔇":"🔊";
+  mute.setAttribute("aria-label",voiceMuted?"已靜音，點我取消靜音":"靜音");
+  mute.title=voiceMuted?"已靜音（點我取消）":"靜音";
   mute.classList.toggle("muted",voiceMuted);
   var names=[];
   Object.keys(voiceStates).forEach(function(id){
