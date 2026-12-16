@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-49">
+<meta name="build-version" content="1216-50">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -713,7 +713,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-49</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-50</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -9329,21 +9329,22 @@ function animateKid(kid, moving, phase, dt, bend, pose){
     }
   }
   if(kid.hand) kid.hand.rotation.x=swingHandX;
-  if(kid.jumping && kid.swingT<=0){
-    /* 跳的姿勢：雙手往上舉、雙腳彎曲分開，身體往前傾 */
-    var ct=performance.now()*0.006, ca=Math.sin(ct)*0.18;
-    kid.armL.rotation.x=lerp(kid.armL.rotation.x,-2.85+ca,kFast);
-    kid.armR.rotation.x=lerp(kid.armR.rotation.x,-2.85-ca,kFast);
-    kid.armL.rotation.z=lerp(kid.armL.rotation.z,-0.35,kMed);
-    kid.armR.rotation.z=lerp(kid.armR.rotation.z,0.35,kMed);
-    kid.legL.rotation.x=lerp(kid.legL.rotation.x,-1.05-ca,kFast);
-    kid.legR.rotation.x=lerp(kid.legR.rotation.x,0.55+ca,kFast);
-    kid.legL.rotation.z=lerp(kid.legL.rotation.z,-0.22,kMed);
-    kid.legR.rotation.z=lerp(kid.legR.rotation.z,0.22,kMed);
-    kid.head.rotation.x=lerp(kid.head.rotation.x,-0.3,kMed);
-    kid.body.position.y=lerp(kid.body.position.y,Math.abs(Math.sin(ct))*0.03,kMed);
-    kid.body.position.z=lerp(kid.body.position.z,0.04,kMed);
-    kid.body.rotation.x=lerp(kid.body.rotation.x,0.18,kMed);
+  if(kid.jumping){
+    /* 跳躍/爬的時候人物不要有動作：保持站立原樣，不舉手、不彎腳、不擺動 */
+    var P0=POSES[0];
+    kid.armL.rotation.x=swingArmX!==null?swingArmX:lerp(kid.armL.rotation.x,(kid.hand&&kid.hand.visible)?-0.55:P0.armLx,kFast);   /* 鬼仍朝上拿愛的小手 */
+    kid.armR.rotation.x=lerp(kid.armR.rotation.x,P0.armRx,kFast);
+    kid.armL.rotation.z=lerp(kid.armL.rotation.z,P0.armLz,kMed);
+    kid.armR.rotation.z=lerp(kid.armR.rotation.z,P0.armRz,kMed);
+    kid.legL.rotation.x=lerp(kid.legL.rotation.x,P0.legLx,kFast);
+    kid.legR.rotation.x=lerp(kid.legR.rotation.x,P0.legRx,kFast);
+    kid.legL.rotation.z=lerp(kid.legL.rotation.z,P0.legLz,kMed);
+    kid.legR.rotation.z=lerp(kid.legR.rotation.z,P0.legRz,kMed);
+    kid.head.rotation.x=lerp(kid.head.rotation.x,P0.headX,kMed);
+    kid.head.rotation.z=lerp(kid.head.rotation.z,P0.headZ,kMed);
+    kid.body.position.y=lerp(kid.body.position.y,P0.bodyY,kMed);
+    kid.body.position.z=lerp(kid.body.position.z,P0.bodyZ,kMed);
+    kid.body.rotation.x=lerp(kid.body.rotation.x,P0.bodyRotX+swingBend,kMed);
     return;
   }
   if(pose!==null && pose!==undefined && !moving){
@@ -11415,7 +11416,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-49）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-50）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -11885,7 +11886,7 @@ function mpUpdateRemotes(dt){
     var moving=dist>0.06||!!r.run;
     if(moving) r.walk+=dt*11;   /* 遠端正常跑步動畫 */
     r.kid.jumping=!!r.climb;
-    /* 遠端玩家一樣：移動正常跑步，停下回姿勢 */
+    /* 遠端玩家一樣：移動正常跑步並解除姿勢，停下站立；跳/爬不做動作 */
     animateKid(r.kid,moving,r.walk,dt,0,
       (!moving&&r.role==="hider"&&!r.found)?(r.pose||0):null);
     /* 躲藏階段找的人看不到躲的人（不會偷看到位置）；躲好後名牌也藏起來 */
@@ -12803,8 +12804,9 @@ function updatePlayer(dt){
   player.group.position.copy(playerPos);
   faceTowards(player.group,playerFace,dt,10,900);   /* 平滑轉向，上限 900 度/秒 */
   G.moving=moving;
+  if(moving) G.pose=0;   /* 移動就解除所有姿勢，回站立跑步，停下來也不再回到舊姿勢 */
   player.jumping=!!(G.climb||G.jumpT>0||!G.grounded);
-  /* 不管選什麼姿勢：移動時正常跑步動畫，停下來回到選的姿勢 */
+  /* 移動時正常跑步；停下來站立（姿勢已被移動解除，要重新按姿勢按鈕） */
   animateKid(player,moving,walkPhase,dt,playerBend,
     (!moving&&G.grounded&&activePlay())?G.pose:null);
   if(G.phase==="menu"){
@@ -13580,7 +13582,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-49";
+  var BUILD="1216-50";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
