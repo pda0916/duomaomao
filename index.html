@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-39">
+<meta name="build-version" content="1216-40">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -700,7 +700,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-39</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-40</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -6367,27 +6367,27 @@ torch.add(torchLight);
 torchLight.position.set(0,0,0.14);
 torchLight.target.position.set(0,-0.25,3);
 torch.add(torchLight.target);
-seeker.armL.rotation.x = -0.9; /* 鬼右手舉著愛的小手 */
+seeker.armL.rotation.x = -0.55; /* 鬼右手拿著朝上的愛的小手 */
 /* 愛的小手：找的人手上拿的塑膠小手拍，揮打到躲藏者就代表被找到 */
 function makeLoveHand(arm){
   /* 魔鬼樣式愛的小手：紅色魔鬼手掌＋尖指甲＋小惡魔角，拿在右手 */
-  var g=new THREE.Group(); g.position.set(0,-0.44,0.05); g.scale.setScalar(1.55); arm.add(g);   /* 愛的小手放大一點才看得清楚 */
-  g.add(cyl(0.022,0.026,0.36,0x2b0d12,0,-0.18,0,10));            /* 深色握柄 */
-  g.add(rbox(0.18,0.2,0.04,0.05,0xc01824,0,-0.45,0));            /* 紅色魔鬼手掌 */
+  var g=new THREE.Group(); g.position.set(0,-0.44,0.05); g.scale.setScalar(1.55); arm.add(g);   /* 愛的小手放大一點才看得清楚，預設朝上拿 */
+  g.add(cyl(0.022,0.026,0.36,0x2b0d12,0,0.18,0,10));             /* 深色握柄在下方 */
+  g.add(rbox(0.18,0.2,0.04,0.05,0xc01824,0,0.45,0));             /* 紅色魔鬼手掌朝上 */
   [-0.066,-0.022,0.022,0.066].forEach(function(fx,i){
-    var finger=rbox(0.034,0.15,0.032,0.015,0xd4202e,fx,-0.62,0);
-    finger.rotation.z=(i-1.5)*0.09; g.add(finger);
+    var finger=rbox(0.034,0.15,0.032,0.015,0xd4202e,fx,0.62,0);
+    finger.rotation.z=-(i-1.5)*0.09; g.add(finger);
     var claw=new THREE.Mesh(new THREE.ConeGeometry(0.016,0.07,8),mat(0x1a1a1e,0.5));
-    claw.position.set(fx-(i-1.5)*0.007,-0.725,0); claw.rotation.z=Math.PI+(i-1.5)*0.09; g.add(claw); /* 尖指甲 */
+    claw.position.set(fx+(i-1.5)*0.007,0.725,0); claw.rotation.z=-(i-1.5)*0.09; g.add(claw); /* 尖指甲朝上 */
   });
-  var thumb=rbox(0.034,0.11,0.032,0.015,0xd4202e,0.11,-0.48,0);
+  var thumb=rbox(0.034,0.11,0.032,0.015,0xd4202e,0.11,0.48,0);
   thumb.rotation.z=-0.7; g.add(thumb);
   var thumbClaw=new THREE.Mesh(new THREE.ConeGeometry(0.015,0.06,8),mat(0x1a1a1e,0.5));
-  thumbClaw.position.set(0.148,-0.525,0); thumbClaw.rotation.z=Math.PI-0.7; g.add(thumbClaw);
+  thumbClaw.position.set(0.148,0.525,0); thumbClaw.rotation.z=-0.7; g.add(thumbClaw);
   [-1,1].forEach(function(side){
     var horn=new THREE.Mesh(new THREE.ConeGeometry(0.028,0.11,10),mat(0x3a0a10,0.55));
-    horn.position.set(side*0.085,-0.315,0); horn.rotation.z=-side*0.55; g.add(horn); /* 小惡魔角 */
-    var eye=ball(0.016,0xffd23e,side*0.04,-0.43,0.028,0.4); g.add(eye);             /* 黃色魔鬼眼 */
+    horn.position.set(side*0.095,0.56,0); horn.rotation.z=-side*0.55; g.add(horn); /* 小惡魔角 */
+    var eye=ball(0.016,0xffd23e,side*0.04,0.43,0.028,0.4); g.add(eye);             /* 黃色魔鬼眼 */
   });
   g.visible=false;
   return g;
@@ -9307,7 +9307,7 @@ function animateKid(kid, moving, phase, dt, bend, pose){
   /* 打手機時把手機舉到耳邊：玩家打給躲的人、鬼打給玩家都一樣 */
   var armLTarget=-swing*0.8;
   var armRTarget=swing*0.8;
-  if(kid===seeker && G.phase!=="menu") armLTarget=-0.9;   /* 鬼右手舉著愛的小手 */
+  if(kid===seeker && G.phase!=="menu") armLTarget=-0.55;   /* 鬼右手拿著朝上的愛的小手 */
   if(swingArmX!==null) armLTarget=swingArmX;
   kid.armL.rotation.x = swingArmX!==null?swingArmX:lerp(kid.armL.rotation.x, armLTarget, kMed);
   kid.armR.rotation.x = lerp(kid.armR.rotation.x, armRTarget, kMed);
@@ -11271,7 +11271,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-39）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-40）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13392,7 +13392,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-39";
+  var BUILD="1216-40";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
