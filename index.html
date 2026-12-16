@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-53">
+<meta name="build-version" content="1216-54">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -713,7 +713,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-53</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-54</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -781,9 +781,18 @@ document.addEventListener("touchmove", function(e){
   #voiceMuteBtn.muted{background:rgba(190,40,55,.9)}
   #voiceWho{max-width:42vw;text-align:right;color:#fff;font:800 12px system-ui;text-shadow:0 1px 4px rgba(0,0,0,.9);line-height:1.45}
   #voiceWho .speaking{color:#8ef0b3}
+
+  /* 水彩筆只留圖案；按下後整排都是顏色，圖案緊貼右邊顏色不留空隙 */
+  #togglePalette{width:44px;height:44px;min-height:44px;padding:0;justify-content:center;left:calc(8px + env(safe-area-inset-left,0px));top:calc(50px + env(safe-area-inset-top,0px))}
+  #brushColorDot{display:none}
+  #brushLabel{font-size:22px;line-height:1}
+  body.painting #togglePalette{border-radius:999px 0 0 999px;border-right:none}
+  body.painting #palette{left:calc(52px + env(safe-area-inset-left,0px));top:calc(50px + env(safe-area-inset-top,0px));height:44px;max-height:44px;padding:6px 8px 6px 2px;border-left:none;border-radius:0 999px 999px 0;gap:5px}
+  #palette .palHead,#palette #palCurrentRow,#palette #camoMeterWrap{display:none !important}
+  #palette .swatch,#palette .camoSwatch{width:32px;height:32px}
 </style>
 <!-- 小調色盤：站好躲起來後自動出現在旁邊，一隻水彩筆畫自己就好，沒有其他按鈕 -->
-<button id="togglePalette" type="button" hidden aria-label="水彩筆，點開換顏色"><span id="brushColorDot"></span><span id="brushLabel">🖌️ 水彩筆</span></button>
+<button id="togglePalette" type="button" hidden aria-label="水彩筆，點開換顏色"><span id="brushColorDot"></span><span id="brushLabel">🖌️</span></button>
 <div id="paintActionRow" hidden><button id="autoCamoBtn" type="button">✨ 背景顏色</button><button id="paintDoneBtn" type="button">✓ 完成畫畫</button></div>
 <aside id="palette" class="hidden" aria-label="小調色盤">
   <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
@@ -10206,8 +10215,8 @@ function syncBrushVisibility(){
 }
 function syncBrushButton(){
   var dot=$("brushColorDot"); if(dot) dot.style.background=paintColor;
-  var lab=$("brushLabel"); if(lab) lab.textContent="🖌️ 水彩筆";
-  var btn=$("togglePalette"); if(btn) btn.classList.toggle("brushOn",paintMode);
+  var lab=$("brushLabel"); if(lab) lab.textContent="🖌️";
+  var btn=$("togglePalette"); if(btn){ btn.classList.toggle("brushOn",paintMode); btn.style.boxShadow="inset 0 0 0 3px "+paintColor; }
 }
 function syncPaintMode(){
   document.body.classList.toggle("paint-mode",paintMode);
@@ -10637,6 +10646,7 @@ function foldPalette(){
 $("togglePalette").addEventListener("click",function(){
   ensureAudio(); sfxPop();
   enterPaintMode();   /* 點水彩筆進入畫畫獨立模式 */
+  if(!G.paletteFolded){ foldPalette(); return; }   /* 再按一次水彩筆收起顏色列 */
   /* 點水彩筆只開調色盤，不自動變色；要按「背景顏色」才變色 */
   G.paletteFolded=false;
   $("togglePalette").hidden=false; /* 水彩筆不用特地消失 */
@@ -11497,7 +11507,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-53）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-54）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13671,7 +13681,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-53";
+  var BUILD="1216-54";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
