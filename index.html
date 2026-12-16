@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-73">
+<meta name="build-version" content="1216-74">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -488,7 +488,7 @@ document.addEventListener("touchmove", function(e){
   #fpPoseHint{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;pointer-events:none;color:#fff;font:800 12.5px system-ui;text-shadow:0 1px 4px rgba(0,0,0,.85);background:rgba(0,0,0,.28);border-radius:999px;padding:4px 12px;white-space:nowrap}
   #fpPoseHint:empty{display:none}
   @media(max-height:480px){#fpPlayers{top:calc(64px + env(safe-area-inset-top,0px))}#fpTime{font-size:20px}#fpIcons{font-size:17px}}
-#specBar{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 178px);transform:translateX(-50%);z-index:30;display:flex;gap:8px;align-items:center;background:rgba(20,16,34,.72);padding:8px 10px;border-radius:999px;backdrop-filter:blur(4px)}#specBar[hidden]{display:none}#specBar button{border:0;border-radius:999px;padding:10px 14px;font-size:15px;font-weight:700;background:#ffd97a;color:#3a2a10;cursor:pointer}#btnSpecGhost{background:#ff9d9d!important}#specName{color:#fff;font-size:13px;font-weight:700;white-space:nowrap;max-width:34vw;overflow:hidden;text-overflow:ellipsis}
+#specBar{position:absolute;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 22px);z-index:30;display:flex;flex-direction:column;gap:8px;align-items:stretch;background:rgba(20,16,34,.72);padding:10px;border-radius:20px;backdrop-filter:blur(4px);pointer-events:auto;touch-action:manipulation}#specBar[hidden]{display:none}#specBar button{border:0;border-radius:999px;padding:12px 16px;min-height:48px;font-size:15px;font-weight:700;background:#ffd97a;color:#3a2a10;cursor:pointer;pointer-events:auto;touch-action:manipulation}#specBar button:active{transform:scale(.96)}#btnSpecGhost{background:#ff9d9d!important}#specName{color:#fff;font-size:13px;font-weight:700;white-space:nowrap;max-width:42vw;overflow:hidden;text-overflow:ellipsis;text-align:center}
 </style>
 <style id="homeRedesign">
   /* ===== 首頁重新設計（2026-12-15）：只改版面與視覺，功能 id 與 JS 不變 ===== */
@@ -714,7 +714,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-73</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-74</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -12774,7 +12774,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-73）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-74）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -14973,14 +14973,23 @@ function syncSpecBar(){
   $("specName").textContent=cur?("👀 "+cur.name):"被抓到了，選視角看";
   return cur;
 }
-$("btnSpecMate").addEventListener("pointerdown",function(e){ e.preventDefault(); e.stopPropagation(); ensureAudio();
+/* #hud 是 pointer-events:none，觀戰列已在 CSS 重新開啟 pointer-events:auto；
+   pointerdown＋click 雙綁（350ms 去重避免同一次點擊切兩位），LINE 內建瀏覽器也按得到 */
+var specTapAt={mate:0,ghost:0};
+function specTapMate(e){ e.preventDefault(); e.stopPropagation();
+  var now=Date.now(); if(now-specTapAt.mate<350) return; specTapAt.mate=now; ensureAudio();
   var ms=specMates(); if(!ms.length){ showToast("同伴都被抓到了，看鬼視角吧",2200); return; }
   var idx=-1; for(var i=0;i<ms.length;i++) if(specKind==="mate"&&ms[i].id===specId) idx=i;
   var nxt=ms[(idx+1)%ms.length]; specKind="mate"; specId=nxt.id;
-  showToast("👀 正在看同伴："+nxt.name+(ms.length>1?"（再按切換下一位）":""),1800); });
-$("btnSpecGhost").addEventListener("pointerdown",function(e){ e.preventDefault(); e.stopPropagation(); ensureAudio();
+  showToast("👀 正在看同伴："+nxt.name+(ms.length>1?"（再按切換下一位）":""),1800); }
+function specTapGhost(e){ e.preventDefault(); e.stopPropagation();
+  var now=Date.now(); if(now-specTapAt.ghost<350) return; specTapAt.ghost=now; ensureAudio();
   var g=specGhost(); if(!g){ showToast("還看不到鬼",1800); return; }
-  specKind="ghost"; specId=g.id; showToast("👻 正在看鬼的視角",1800); });
+  specKind="ghost"; specId=g.id; showToast("👻 正在看鬼的視角",1800); }
+$("btnSpecMate").addEventListener("pointerdown",specTapMate);
+$("btnSpecMate").addEventListener("click",specTapMate);
+$("btnSpecGhost").addEventListener("pointerdown",specTapGhost);
+$("btnSpecGhost").addEventListener("click",specTapGhost);
 function followView(dt){
   dt=dt||0.016;
   if(!fpHand) fpHand=buildFpHand();
@@ -15172,7 +15181,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-73";
+  var BUILD="1216-74";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
