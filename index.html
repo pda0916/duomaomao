@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-26">
+<meta name="build-version" content="1216-27">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -691,7 +691,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-26</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-27</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -8558,6 +8558,7 @@ function applyMap(base, state){
   if(activeStation&&activeStation.wallGroup) addMeshColliders(activeStation.wallGroup);
   if(base==="reef"||base==="toys") bridgeSurface();
   prepareView();
+  if(typeof startMapBgm==="function") startMapBgm(base);
   buildClueProps();
   if(typeof registerMovableSurfaces==="function") registerMovableSurfaces();
   resetOfficeVisuals();
@@ -8799,6 +8800,7 @@ function ensureAudio(){
   if(audioCtx && audioCtx.state!=="running"){
     try{ var pr=audioCtx.resume(); if(pr&&pr.catch) pr.catch(function(){}); }catch(e){}
   }
+  if(audioCtx && typeof startMapBgm==="function" && typeof currentBase!=="undefined") startMapBgm(currentBase);
   return audioCtx;
 }
 function tone(f0,f1,dur,type,vol,delay){
@@ -8846,6 +8848,170 @@ function spatialTone(f0,f1,dur,type,vol,delay,pan){
   }
   o.start(t); o.stop(t+dur+0.05);
 }
+
+
+/* ================= 各地圖背景音樂＋環境音效（Web Audio 合成） =================
+   每張地圖有自己的旋律與環境聲：鬼屋恐怖低鳴風聲怪聲、海底水聲泡泡、
+   森林鳥叫風聲、我家溫馨、大房子音樂盒、辦公室輕音樂鍵盤聲、
+   玩具房歡樂、星環觀測站太空電子聲。切地圖自動切換，聲音關閉就停。 */
+var bgm={ map:null, timer:null, nodes:[], gain:null, step:0 };
+function bgmNote(midi,dur,type,vol,delay){
+  if(!audioCtx||!bgm.gain) return;
+  var f=440*Math.pow(2,(midi-69)/12), t=audioCtx.currentTime+(delay||0);
+  var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type=type||"sine"; o.frequency.value=f;
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(vol||0.04,t+0.03);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g); g.connect(bgm.gain);
+  o.start(t); o.stop(t+dur+0.05);
+}
+function bgmNoise(freq,vol,lfoRate,lfoDepth){
+  /* 循環噪音＋低通＋音量起伏：風聲/水聲 */
+  var len=audioCtx.sampleRate*2, buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate);
+  var d=buf.getChannelData(0), last=0;
+  for(var i=0;i<len;i++){ var w=Math.random()*2-1; last=(last+0.02*w)/1.02; d[i]=last*3.2; }
+  var src=audioCtx.createBufferSource(); src.buffer=buf; src.loop=true;
+  var flt=audioCtx.createBiquadFilter(); flt.type="lowpass"; flt.frequency.value=freq;
+  var g=audioCtx.createGain(); g.gain.value=vol;
+  var lfo=audioCtx.createOscillator(), lg=audioCtx.createGain();
+  lfo.frequency.value=lfoRate||0.1; lg.gain.value=lfoDepth||vol*0.6;
+  lfo.connect(lg); lg.connect(g.gain);
+  src.connect(flt); flt.connect(g); g.connect(bgm.gain);
+  src.start(); lfo.start();
+  bgm.nodes.push(src,lfo);
+}
+function bgmPad(midis,dur,vol,type){
+  midis.forEach(function(m){
+    var f=440*Math.pow(2,(m-69)/12), t=audioCtx.currentTime;
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||"sine"; o.frequency.value=f; o.detune.value=(Math.random()*8-4);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(vol,t+dur*0.3);
+    g.gain.linearRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); g.connect(bgm.gain);
+    o.start(t); o.stop(t+dur+0.1);
+  });
+}
+function bgmChirp(f0,f1,dur,vol,delay){
+  if(!audioCtx||!bgm.gain) return;
+  var t=audioCtx.currentTime+(delay||0);
+  var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type="sine";
+  o.frequency.setValueAtTime(f0,t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(40,f1),t+dur);
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(vol,t+0.02);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g); g.connect(bgm.gain);
+  o.start(t); o.stop(t+dur+0.05);
+}
+var MAP_BGM={
+  home:   { tempo:430, type:"triangle", vol:0.045,
+            melody:[72,0,76,0,79,0,76,0,74,0,72,0,69,0,72,0],
+            bass:[48,0,0,0,53,0,0,0,55,0,0,0,48,0,0,0] },
+  mansion:{ tempo:390, type:"sine", vol:0.05,
+            melody:[76,0,72,79,0,76,81,0,79,0,76,74,72,0,0,0],
+            bass:[45,0,0,52,0,0,50,0,0,52,0,0,45,0,0,0] },
+  office2:{ tempo:300, type:"triangle", vol:0.035,
+            melody:[69,72,76,72,74,72,69,0,67,72,76,79,76,74,72,0],
+            bass:[45,0,52,0,50,0,52,0,45,0,52,0,43,0,50,0] },
+  forest: { tempo:500, type:"sine", vol:0.04,
+            melody:[74,0,0,79,0,81,0,79,0,74,0,0,72,0,74,0],
+            bass:[50,0,0,0,0,0,55,0,57,0,0,0,0,0,50,0] },
+  haunted:{ tempo:680, type:"triangle", vol:0.04,
+            melody:[62,0,0,0,63,0,0,58,0,0,62,0,0,0,56,0],
+            bass:[38,0,0,0,0,0,39,0,38,0,0,0,36,0,0,0] },
+  reef:   { tempo:540, type:"sine", vol:0.045,
+            melody:[69,0,76,0,81,0,76,0,74,0,79,0,76,0,72,0],
+            bass:[45,0,0,0,0,0,52,0,43,0,0,0,0,0,50,0] },
+  toys:   { tempo:240, type:"triangle", vol:0.045,
+            melody:[72,76,79,76,81,79,76,74,72,76,79,84,79,76,74,72],
+            bass:[48,0,55,0,53,0,55,0,48,0,55,0,50,0,55,0] },
+  orbit:  { tempo:520, type:"sine", vol:0.035,
+            melody:[76,0,0,0,0,0,83,0,0,0,79,0,0,0,0,0],
+            bass:[41,0,0,0,0,0,0,0,39,0,0,0,0,0,0,0] }
+};
+function bgmAmbience(map,step){
+  var r=Math.random();
+  if(map==="haunted"){
+    if(r<0.10) bgmChirp(160+Math.random()*80,70,0.9,0.035);            /* 木門吱呀/怪聲 */
+    else if(r<0.15) bgmNote(88,1.6,"sine",0.02);                        /* 遠處鐘聲 */
+    else if(r<0.20){ bgmChirp(1100,900,0.18,0.02); bgmChirp(1100,850,0.25,0.02,0.28); } /* 貓頭鷹 */
+    else if(r<0.26) bgmChirp(600,1400,0.7,0.012);                       /* 鬼影飄過 */
+  }else if(map==="reef"){
+    if(r<0.35) bgmChirp(500+Math.random()*500,1200+Math.random()*600,0.16,0.025); /* 泡泡 */
+    if(r<0.12) bgmChirp(300,180,0.8,0.02,0.1);                          /* 水流咕嚕 */
+  }else if(map==="forest"){
+    if(r<0.30){ var f=2400+Math.random()*1200;                          /* 鳥叫 */
+      bgmChirp(f,f*1.3,0.09,0.018); bgmChirp(f*1.1,f*0.9,0.11,0.016,0.14);
+      if(r<0.12) bgmChirp(f,f*1.4,0.08,0.015,0.3); }
+    else if(r<0.36) bgmChirp(900,600,0.3,0.012);                        /* 蟲鳴 */
+  }else if(map==="office2"){
+    if(r<0.45){ var n=2+Math.floor(Math.random()*4);                    /* 鍵盤聲 */
+      for(var i=0;i<n;i++) bgmChirp(1800+Math.random()*800,1200,0.03,0.012,i*0.07); }
+    else if(r<0.50) bgmChirp(950,950,0.12,0.015);                       /* 訊息提示 */
+  }else if(map==="home"){
+    if(r<0.08) bgmChirp(2000,2000,0.04,0.012);                          /* 時鐘滴答 */
+    else if(r<0.12) bgmNote(84,0.5,"sine",0.015);                       /* 溫馨小鈴 */
+  }else if(map==="mansion"){
+    if(step%16===0) bgmChirp(1600,1600,0.05,0.014);                     /* 老鐘滴答 */
+    if(r<0.06) bgmNote(91,1.2,"sine",0.014);                            /* 音樂盒高音 */
+  }else if(map==="toys"){
+    if(r<0.14) bgmChirp(300,900,0.22,0.025);                            /* 彈簧玩具 boing */
+    else if(r<0.22) bgmNote(88+Math.floor(Math.random()*5),0.3,"square",0.012); /* 玩具鈴 */
+  }else if(map==="orbit"){
+    if(r<0.22) bgmChirp(1200+Math.random()*600,1200,0.09,0.014);        /* 儀器嗶聲 */
+    else if(r<0.28) bgmChirp(400,900,0.6,0.012);                        /* 通訊掃描 */
+  }
+}
+function stopMapBgm(){
+  if(bgm.timer){ clearInterval(bgm.timer); bgm.timer=null; }
+  bgm.nodes.forEach(function(n){ try{ n.stop(); }catch(e){} try{ n.disconnect(); }catch(e){} });
+  bgm.nodes=[];
+  if(bgm.gain){ try{ bgm.gain.disconnect(); }catch(e){} bgm.gain=null; }
+  bgm.map=null;
+}
+function startMapBgm(base){
+  if(!MAP_BGM[base]) base="home";
+  if(bgm.map===base && bgm.timer) return;
+  if(!soundOn || !audioCtx){ bgm.map=null; return; }  /* 等使用者點一下/開聲音再播 */
+  stopMapBgm();
+  var cfg=MAP_BGM[base];
+  bgm.map=base; bgm.step=0;
+  bgm.gain=audioCtx.createGain(); bgm.gain.gain.value=0.9;
+  bgm.gain.connect(audioCtx.destination);
+  /* 連續環境底噪/和弦墊 */
+  if(base==="haunted"){ bgmNoise(320,0.05,0.07,0.035); }                 /* 陰風 */
+  else if(base==="reef"){ bgmNoise(500,0.045,0.12,0.03); }               /* 水聲 */
+  else if(base==="forest"){ bgmNoise(700,0.022,0.09,0.014); }            /* 林間微風 */
+  else if(base==="orbit"){ bgmNoise(180,0.02,0.05,0.008); }              /* 太空艙低鳴 */
+  else if(base==="office2"){ bgmNoise(900,0.008,0.2,0.003); }            /* 冷氣聲 */
+  function tick(){
+    if(!soundOn || bgm.map!==base) return;
+    var st=bgm.step%16, dur=cfg.tempo/1000;
+    if(cfg.melody[st]) bgmNote(cfg.melody[st],dur*1.8,cfg.type,cfg.vol);
+    if(cfg.bass[st]) bgmNote(cfg.bass[st],dur*3.2,"sine",0.04);
+    if(st===0){
+      if(base==="haunted") bgmPad([38,44,50],dur*16,0.028,"triangle");  /* 恐怖低鳴和弦 */
+      else if(base==="orbit") bgmPad([53,60,67],dur*16,0.02,"sine");     /* 太空和弦墊 */
+      else if(base==="reef") bgmPad([57,64,71],dur*16,0.016,"sine");     /* 海底和弦墊 */
+      else if(base==="forest") bgmPad([62,69,74],dur*16,0.012,"sine");
+    }
+    bgmAmbience(base,bgm.step);
+    bgm.step++;
+  }
+  tick();
+  bgm.timer=setInterval(tick,cfg.tempo);
+}
+/* 第一次點畫面就啟動目前地圖音樂（瀏覽器規定要有使用者操作） */
+document.addEventListener("pointerdown",function(){
+  if(soundOn){ ensureAudio(); }
+},{ passive:true });
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden) stopMapBgm();
+  else if(soundOn && audioCtx && typeof currentBase!=="undefined") startMapBgm(currentBase);
+});
 
 /* ================= 遊戲狀態 ================= */
 var G = {
@@ -9776,6 +9942,7 @@ $("btnSound").addEventListener("click",function(){
   soundOn=!soundOn;
   $("btnSound").textContent=soundOn?"聲音：開":"聲音：關";
   if(soundOn){ ensureAudio(); sfxPop(); }
+  else if(typeof stopMapBgm==="function") stopMapBgm();
 });
 
 /* ================= 小調色盤：一隻水彩筆畫自己 =================
@@ -11035,7 +11202,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-26）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-27）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13119,7 +13286,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-26";
+  var BUILD="1216-27";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
