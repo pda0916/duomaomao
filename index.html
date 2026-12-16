@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-82">
+<meta name="build-version" content="1216-83">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -724,7 +724,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-82</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-83</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -6443,7 +6443,7 @@ function makeKid(opts){
 /* 玩家人物：小小的全白素體。躲的人從一開始就是固定的小尺寸（約原來的 1/3），
    走動、站好躲藏、上色、變換姿勢時大小都固定不變，不會躲起來才縮小；
    只有找的人是正常大小 */
-var PLAYER_SCALE=0.19, HIDDEN_SCALE=0.19, HIDER_SCALE=0.19;
+var PLAYER_SCALE=0.266, HIDDEN_SCALE=0.266, HIDER_SCALE=0.266; /* 所有人物由約50公分增加到70公分（放大1.4倍）：玩家、鬼、電腦人、多人遠端人物共用同一比例 */
 var HUNTER_SCALE=HIDDEN_SCALE; /* 鬼跟躲的人一樣小尺寸 */
 var player = makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:false, tail:false, scale:HIDDEN_SCALE, paintSet:paintParts });
 scene.add(player.group);
@@ -6509,7 +6509,7 @@ var hiders = hiderDefs.map(function(d){
   return c;
 });
 /* 選單裡站在地毯上的小小人物（全白，還沒躲、還沒上保護色） */
-var menuMini = makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:false, tail:false, scale:0.42, paintSet:paintParts });
+var menuMini = makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:false, tail:false, scale:0.588, paintSet:paintParts });
 menuMini.group.position.set(-0.85,0,1.15); menuMini.group.rotation.y=0.7;
 scene.add(menuMini.group);
 
@@ -11349,7 +11349,7 @@ var climbRaycaster=new THREE.Raycaster();
 function climbBodyGap(){
   /* 身體正面到中心的距離：躲的人軀幹半厚約 2.7 公分、頭半徑約 5 公分，
      取 3.5 公分讓身體貼住、頭輕輕靠著；鬼的幽靈袍比較寬，取 5.5 公分 */
-  return (G.mode==="seek"||(G.multi&&G.mpRole==="seeker"))?0.055:0.035;
+  return (G.mode==="seek"||(G.multi&&G.mpRole==="seeker"))?0.077:0.049; /* 人物放大1.4倍，爬牆貼服距離同步放大，身體正面仍貼住表面 */
 }
 function snapClimbContact(){
   var gap=climbBodyGap(), b=G.climbBox;
@@ -11377,14 +11377,14 @@ function snapClimbContact(){
     var surfR=null;
     if(b.mesh){
       for(var ph=0;ph<3;ph++){
-        var poy=playerPos.y+[0.04,0.14,0.24][ph];
+        var poy=playerPos.y+[0.056,0.196,0.336][ph];
         climbRaycaster.set(new THREE.Vector3(pcx+pdx*1.1,poy,pcz+pdz*1.1),
                            new THREE.Vector3(-pdx,0,-pdz));
         climbRaycaster.far=2.2;
         var phits=climbRaycaster.intersectObject(b.mesh,true);
         for(var pi=0;pi<phits.length;pi++){
           var pp=phits[pi].point;
-          if(pp.y<playerPos.y-0.03||pp.y>playerPos.y+0.32) continue;
+          if(pp.y<playerPos.y-0.03||pp.y>playerPos.y+0.45) continue;
           var pr=Math.hypot(pp.x-pcx,pp.z-pcz);
           if(surfR===null||pr>surfR) surfR=pr;
           break;
@@ -11413,7 +11413,7 @@ function snapClimbContact(){
     for(var attempt=0;attempt<2;attempt++){
       var found=null;
       for(var h=0;h<3;h++){
-        var oy=playerPos.y+[0.04,0.14,0.24][h];
+        var oy=playerPos.y+[0.056,0.196,0.336][h];
         var origin=alongX
           ? new THREE.Vector3(face+G.climbNX*0.6,oy,playerPos.z)
           : new THREE.Vector3(playerPos.x,oy,face+G.climbNZ*0.6);
@@ -11422,7 +11422,7 @@ function snapClimbContact(){
         var hits=climbRaycaster.intersectObject(b.mesh,true);
         for(var i=0;i<hits.length;i++){
           var p=hits[i].point;
-          if(p.y<playerPos.y-0.03||p.y>playerPos.y+0.32) continue;
+          if(p.y<playerPos.y-0.03||p.y>playerPos.y+0.45) continue;
           var coord=alongX?p.x:p.z;
           var out=(alongX?G.climbNX:G.climbNZ)>0?coord:-coord;
           if(found===null||out>found) found=out;
@@ -12871,7 +12871,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-82）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-83）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15403,7 +15403,7 @@ function followView(dt){
   var anchor=specCur?specCur.pos:playerPos;   /* 被抓後觀戰：鏡頭跟著同伴或鬼 */
   pos=new THREE.Vector3(anchor.x-fx*dist,anchor.y+Math.max(0.16,camH),anchor.z-fz*dist);
   look=new THREE.Vector3(anchor.x+fx*(paintMode?0.02:0.38),
-    anchor.y+0.16+tilt*(paintMode?0.05:0.22),anchor.z+fz*(paintMode?0.02:0.38));
+    anchor.y+0.22+tilt*(paintMode?0.05:0.22),anchor.z+fz*(paintMode?0.02:0.38));
   player.group.visible=!player.flattenDone;   /* 被拍扁消失後鏡頭跟隨也不要把人物顯示回來 */
   if(player.setGhost) player.setGhost(seeker);
   /* 人物面向由移動方向決定（updatePlayer 設定），站著畫圖時不跟鏡頭轉 */
@@ -15571,7 +15571,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-82";
+  var BUILD="1216-83";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
