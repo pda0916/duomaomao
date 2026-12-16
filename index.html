@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-36">
+<meta name="build-version" content="1216-37">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -700,7 +700,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-36</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-37</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -9394,13 +9394,16 @@ function cancelPropHold(){
 }
 renderer.domElement.addEventListener("contextmenu",function(e){e.preventDefault();});
 function zoomBy(factor){
-  if(G.mode==="seek" && G.phase!=="end") G.hideDistTarget=clamp(G.hideDistTarget*factor,0.9,3.4);
-  else if(G.mode==="hide" && G.phase!=="end")
-    G.hideDistTarget=clamp(G.hideDistTarget*factor,0.9,3.4);
+  /* 雙指捏合：張開拉近看人物、合起拉遠看周圍（鬼和躲的人都可以） */
+  if(G.phase!=="end") G.hideDistTarget=clamp((G.hideDistTarget||1.5)*factor,0.55,4.5);
   else camDist=clamp(camDist*factor,2.8,5.6);
 }
 renderer.domElement.addEventListener("pointerdown",function(e){
-  if(tryStartBodyPaint(e)) return;   /* 在小人身上按：直接上色，不轉視角 */
+  if(bodyPaintId!==null && e.pointerId!==bodyPaintId){
+    /* 畫畫中第二隻手指下來：改成雙指縮放，不再上色 */
+    lookPointers[bodyPaintId]=bodyPaintLast||{x:e.clientX,y:e.clientY};
+    bodyPaintId=null; bodyPaintLast=null;
+  }else if(!Object.keys(lookPointers).length && tryStartBodyPaint(e)) return;   /* 在小人身上按：直接上色，不轉視角 */
   try{renderer.domElement.setPointerCapture(e.pointerId);}catch(ignore){}
   if(G.mode==="seek"){
     cancelPropHold();
@@ -11252,7 +11255,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-36）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-37）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13187,7 +13190,9 @@ function followView(dt){
   var pos, look;
   /* 人和鬼都是小小人物全程在畫面上：鏡頭在人物後上方跟隨往前看。
      躲的人直接在人物身上畫保護色；鬼是漂浮幽靈、手拿愛的小手尋找。 */
-  var dist=(paintMode?(speed>0.15?1.05:0.72):clamp(G.hideDistTarget||1.35,0.95,2.6));   /* 邊走邊畫鏡頭拉遠一點看路，站著畫拉近 */
+  G.hideDist+=( (G.hideDistTarget||1.5)-G.hideDist )*(1-Math.exp(-dt*10));   /* 雙指縮放平滑拉遠/拉近 */
+  var dist=clamp(G.hideDist,0.55,4.5);
+  if(paintMode) dist=clamp(dist*(speed>0.15?0.75:0.55),0.42,4.5);   /* 畫畫時依縮放比例再拉近一點，雙指仍可調整 */
   var camH=(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
   pos=new THREE.Vector3(playerPos.x-fx*dist,playerPos.y+Math.max(0.16,camH),playerPos.z-fz*dist);
   look=new THREE.Vector3(playerPos.x+fx*(paintMode?0.02:0.38),
@@ -13356,7 +13361,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-36";
+  var BUILD="1216-37";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
