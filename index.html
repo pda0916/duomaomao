@@ -329,7 +329,7 @@
 // Keep native scrolling inside menus only, including on mobile Safari.
 document.addEventListener("touchmove", function(e){
   if(!e.cancelable || e.target.matches("input[type=range]")) return;
-  const panel = e.target.closest(".card, #palette, #options section");
+  const panel = e.target.closest("#mpChatLog, #mpRoomList, .card, #palette, #options section");
   // 調色盤是左右捲動：scrollWidth>clientWidth 也要放行，否則 preventDefault 會把橫向滑動吃掉
   const canScroll = panel && (panel.scrollHeight > panel.clientHeight || panel.scrollWidth > panel.clientWidth);
   if(!canScroll || e.target.closest("canvas")){
@@ -619,30 +619,26 @@ document.addEventListener("touchmove", function(e){
 <div class="cardWrap" id="menuWrap">
   <div class="card">
     <header class="homeHero">
-      <span class="homeBadge">多人鬼抓人 · 上保護色</span>
-      <h1>鬼抓人</h1>
-    </header>
-
-    <div class="homeGrid">
+<svg width="62" height="62" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="mist" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#8fd6ff"/></linearGradient></defs><path fill="url(#mist)" d="M6 51C14 40 3 9 30 7Q54 5 53 35Q53 45 59 51Q55 61 45 53Q34 65 24 53Q10 61 6 51"/><g fill="#24234d"><ellipse cx="25" cy="29" rx="4" ry="7"/><ellipse cx="42" cy="29" rx="4" ry="7"/><ellipse cx="34" cy="39" rx="3" ry="4"/></g><path fill="#ffce73" d="M54 0l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>
+<div><h1>鬼抓人</h1><small>HIDE &amp; SEEK</small></div></header>
+<div class="homeGrid"><div class="playColumn"><nav aria-label="遊戲大廳"><button type="button" data-page="0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2q0-5 8-5t8 5v2M17 5q6 3 0 6m2 4q4 1 3 6"/></svg>多人</button><button type="button" data-page="1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21v-2q0-5 8-5t8 5v2"/></svg>單人</button><button type="button" data-page="2"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>地圖</button><button type="button" data-page="3"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 5q0-2 3-2h12q3 0 3 3v10q0 2-3 2H9l-6 4zM8 9h8m-8 4h5"/></svg>聊天</button></nav>
+<button id="quickMap" type="button"><span>目前地圖</span><strong></strong>更換 ›</button>
       <section id="mpSection" class="homePanel" aria-label="多人遊玩">
-        <h2>👥 多人遊玩</h2>
+        <h2>多人遊玩</h2>
         <div class="mpAvaRow">
           <span class="mpAvaWrap"><button id="mpAvatarBtn" type="button" title="拍大頭照或上傳照片" aria-label="拍大頭照或上傳照片">📷</button><button id="mpAvatarRemove" type="button" title="移除大頭照" aria-label="移除大頭照">×</button></span>
           <input type="file" id="mpAvatarFile" accept="image/*" hidden>
-        </div>
-        <div class="mpRow">
-          <input class="mpInput" id="mpName" type="text" maxlength="12" placeholder="你的暱稱（點上方圓圈拍大頭照）" autocomplete="off">
-          <button class="mpBtn" id="mpCreate" type="button">我當鬼・建立房間</button>
-        </div>
+          <input class="mpInput" id="mpName" type="text" maxlength="12" aria-label="你的暱稱" placeholder="輸入暱稱" autocomplete="off">
+          </div><button class="mpBtn" id="mpCreate" type="button">我當鬼・建立房間</button>
         <div id="mpRoomListWrap">
           <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px">
-            <span class="mpLabel" style="font-weight:900;color:#8fd8c2">🏠 目前可加入的房間（直接點房間加入）</span>
-            <button class="mpBtn alt" id="mpRefreshRooms" type="button" style="min-height:40px;padding:6px 14px;font-size:14px">🔄 重新整理</button>
+            <span class="mpLabel" style="font-weight:900;color:#8fd8c2">加入房間</span>
+            <button class="mpBtn alt" id="mpRefreshRooms" type="button" style="min-height:40px;padding:6px 14px;font-size:14px">重新整理</button>
           </div>
           <div id="mpRoomList"><p class="mpHint" style="margin:0">正在尋找房間……朋友建立房間後會自動出現在這裡，點一下就加入。</p></div>
         </div>
         <div id="mpRoomBox">
-          <div class="mpRoomLabel">房間代碼（隨機產生，朋友在首頁下方房間列表點你的房間加入）</div>
+          <div class="mpRoomLabel">房間代碼 · 分享給朋友一起玩</div>
           <div id="mpRoomCode">----</div>
           <p id="mpAlive" style="margin:4px 0 0;font-size:13px;font-weight:800;color:#8ef0b3;text-align:center"></p>
           <div class="mpRow" style="margin-top:8px">
@@ -659,32 +655,25 @@ document.addEventListener("touchmove", function(e){
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
         <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-17</p>
-        <div id="mpChatWrap" aria-label="聊天室">
-          <div class="mpChatHead"><span>💬 聊天室</span><span id="mpChatState">連線中…</span></div>
-          <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！有人開房間會顯示在上方房間列表。</p></div>
+        </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
+          <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
+          <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
           <div class="mpChatRow">
             <input id="mpChatInput" type="text" maxlength="120" placeholder="輸入訊息，Enter 送出" autocomplete="off" enterkeyhint="send">
             <button id="mpChatSend" type="button">送出</button>
           </div>
-        </div>
-      </section>
-
-      <div>
-        <section id="mapSection" class="homePanel" aria-label="地圖選擇">
-          <h2>🗺️ 選擇地圖</h2>
+      </section><section class="homePanel soloPanel" style="margin-top:14px" aria-label="單人模式">
+          <h2>單人模式</h2>
+          <p class="panelSub">選擇角色，立即和電腦對戰。</p>
+          <div class="modeRow solo">
+            <button class="modeBtn" id="btnSeekMode" type="button"><b>我來找</b><span>180 秒內，揮動愛的小手打中 3 個小人。</span></button>
+            <button class="modeBtn alt" id="btnHideMode" type="button"><b>我來躲</b><span>用 30 秒躲好、塗上保護色，再躲過 180 秒的搜索。</span></button>
+          </div>
+        </section></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
+          <h2>選擇地圖</h2>
           <div id="mapChips"></div>
           <p id="mapStatus"></p>
         </section>
-
-        <section class="homePanel soloPanel" style="margin-top:14px" aria-label="單人模式">
-          <h2>🎮 單人模式</h2>
-          <p class="panelSub">沒朋友在線時，先跟電腦玩一局。</p>
-          <div class="modeRow solo">
-            <button class="modeBtn" id="btnSeekMode" type="button"><b>我來找</b><span>拿愛的小手找 3 個躲起來的小小人物，靠近揮打、打到屁股就找到，180 秒內全部打中。</span></button>
-            <button class="modeBtn alt" id="btnHideMode" type="button"><b>我來躲</b><span>走到任何位置站好就躲好了，選顏色直接在小人身上塗。躲 30 秒、鬼找 180 秒。</span></button>
-          </div>
-        </section>
-      </div>
     </div>
 
   </div>
@@ -9637,9 +9626,9 @@ function renderMapChips(){
       pick.appendChild(img);
     }
     var label=document.createElement("span");
-    label.textContent=d.name;
+    label.textContent=d.name; pick.setAttribute("aria-pressed",String(selectedMapId===d.id)); if(selectedMapId===d.id) document.querySelector("#quickMap strong").textContent=d.name;
     var tag=document.createElement("span");
-    tag.className="mapTag"; tag.textContent=d.tag+(selectedMapId===d.id?"・使用中":"");
+    tag.className="mapTag"; tag.textContent=d.tag;
     label.appendChild(tag);
     pick.appendChild(label);
     pick.addEventListener("click",function(){ ensureAudio(); sfxPop(); selectMap(d.id); });
@@ -9880,7 +9869,7 @@ function mpEnsurePeer(cb){
       var q=mpPeerQueue; mpPeerQueue=[]; q.forEach(function(f){ try{ f(); }catch(e){} }); return; }
     if(i>=cdns.length){
       mpPeerLoading=false; mpSetBusy(false); mpPeerQueue=[];
-      mpStatus("連線元件載入失敗（peerjs-cdn）：網路可能擋住了連線元件。請換網路或重新整理再試，或先玩下方單人模式。",true);
+      mpStatus("連線元件載入失敗（peerjs-cdn）：網路可能擋住了連線元件。請換網路或重新整理再試，或先玩單人模式。",true);
       mpAutoJoinFail("連線元件載入失敗（peerjs-cdn），可能是網路擋住了。請檢查網路後重新點一次朋友傳的連結。");
       return;
     }
@@ -10181,7 +10170,7 @@ function mpChatRender(){
   var nearBottom=(log.scrollHeight-log.scrollTop-log.clientHeight)<90;
   log.innerHTML="";
   if(!mpChatMsgs.length){
-    log.innerHTML='<p class="mpChatEmpty">還沒有訊息，打聲招呼吧！有人開房間會顯示在上方房間列表。</p>';
+    log.innerHTML='<p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p>';
     return;
   }
   mpChatMsgs.slice(-50).forEach(function(m){
@@ -10409,7 +10398,7 @@ function mpTryCreate(code){
   if(mp.createTimer) clearTimeout(mp.createTimer);
   mp.createTimer=setTimeout(function(){
     if(mp.peer!==peer||mp.myId) return;
-    mpStatus("建立房間逾時：連不上連線伺服器。請檢查網路後再按一次「建立房間」，或先玩下方單人模式。",true);
+    mpStatus("建立房間逾時：連不上連線伺服器。請檢查網路後再按一次「建立房間」，或先玩單人模式。",true);
     mpCleanupPeer();
   },16000);
   peer.on("open",function(id){
@@ -10469,7 +10458,7 @@ function mpTryCreate(code){
       }
       return;
     }
-    mpStatus("建立房間失敗："+mpErrText(err)+"。請檢查網路後再按一次「建立房間」，或先玩下方單人模式。",true);
+    mpStatus("建立房間失敗："+mpErrText(err)+"。請檢查網路後再按一次「建立房間」，或先玩單人模式。",true);
     mpCleanupPeer();
   });
   peer.on("disconnected",function(){
@@ -10581,7 +10570,7 @@ function mpJoinRetryOrFail(code,reason){
     setTimeout(function(){ mp.retryPending=false; mpDoJoin(code,nextPrefix); },1500);
     return;
   }
-  mpStatus(reason+"請確認房主還在房間裡，再重新整理房間列表點房間加入；也可以先玩下方單人模式。",true);
+  mpStatus(reason+"請確認房主還在房間裡，再重新整理房間列表點房間加入；也可以先玩單人模式。",true);
   mpCleanupPeer();
   mp.autoJoin=auto;
   mpAutoJoinFail(reason+"房間可能已結束，請請朋友重新建立房間、再傳一次連結。");
@@ -10590,7 +10579,7 @@ function mpHostGone(){
   var inGame=G.multi;
   mpCleanupPeer();
   G.multi=false; G.mpRole=null; G.mpFound=false;
-  mpStatus("房主離開了，房間已結束。可以自己建立房間邀請朋友，或先玩下方單人模式。",true);
+  mpStatus("房主離開了，房間已結束。可以自己建立房間邀請朋友，或先玩單人模式。",true);
   if(inGame) goMenu();
 }
 function mpHostHello(fromId,rawName,resume,rawAvatar){
@@ -11491,7 +11480,7 @@ $("mpChatInput").addEventListener("keyup",function(e){ e.stopPropagation(); });
 mpChatRender();
 $("mpRefreshRooms").addEventListener("click",mpRefreshRoomList);
 $("mpLeave").addEventListener("click",function(){
-  mpLeaveRoom("已離開房間。可以建立新房間、加入別人的房間，或玩下方單人模式。");
+  mpLeaveRoom("已離開房間。可以建立新房間、加入別人的房間，或玩單人模式。");
 });
 $("mpStart").addEventListener("click",mpHostStart);
 /* 分享/複製連結一律加上 openExternalBrowser=1：朋友在 LINE 點連結時改用
@@ -11538,7 +11527,7 @@ $("autoJoinHome").addEventListener("click",function(){
   mp.autoJoin=false;
   mpCleanupPeer();   /* 取消加入要真的停掉重試，不要在背景一直連 */
   mpAutoJoinHide();
-  mpStatus("已回到首頁。可以自己建立房間，或在下方房間列表重新整理後點房間加入，或玩下方單人模式。");
+  mpStatus("已回到首頁。可以自己建立房間，或在下方房間列表重新整理後點房間加入，或玩單人模式。");
 });
 /* 朋友點加入連結進來（?room=房間碼 或 #room=房間碼）：
    自動產生/沿用暱稱、自動加入房間、房主開始後自動進遊戲，
@@ -12359,5 +12348,82 @@ camera.position.set(3.6,3.0,4.4);
 animate();
 window.gameReady=true;
 </script>
+<style>
+#menuWrap .card{background:radial-gradient(ellipse at top,#263664,transparent 70%),#10162e;color:#f4f7ff;touch-action:pan-y}
+#menuWrap .homeHero{display:flex;align-items:center;justify-content:center;gap:10px;padding:clamp(12px,4vh,44px) 0 20px}
+#menuWrap h1{background:none;color:white;font-size:34px;margin:0;letter-spacing:4px;text-shadow:none}
+.homeHero small{color:#9ff5de;font:bold 10px system-ui;letter-spacing:3px}
+#menuWrap .homeGrid{max-width:1020px;margin:auto;padding:0 20px 24px;display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.playColumn{min-width:0}
+#menuWrap nav{display:flex;background:#10172f;border-radius:18px;padding:5px;gap:4px;margin-bottom:14px}
+#menuWrap nav button,#quickMap{display:flex;align-items:center;justify-content:center;gap:8px;background:none;color:#c4cdea;font-family:inherit;font-weight:800;font-size:16px;border:none;min-height:50px;flex:1;border-radius:14px;cursor:pointer;position:relative}
+#menuWrap nav [aria-pressed=true],#menuWrap #mpCreate,#menuWrap #mpChatSend{background:#81efd0;color:#122538;box-shadow:none}
+#menuWrap nav .unread:after{content:"";position:absolute;right:6px;top:6px;background:#ffaf67;width:9px;height:9px;border-radius:50%}
+#menuWrap .homePanel{border:1px solid #ffffff22;border-radius:22px;background:#1d2847;padding:20px;text-align:left;margin:0!important;min-width:0}
+#menuWrap .homePanel h2,#menuWrap .mpChatHead{font-size:21px;margin:0 0 14px;color:#fff}
+#menuWrap .mpAvaRow{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+#menuWrap #mpName{min-width:0;flex:1;font-size:16px;border:1px solid #465679;background:#131d36}
+#menuWrap #mpAvatarBtn{border-color:#95a7cd}
+#menuWrap #mpCreate{width:100%;border:none}
+#mpRoomListWrap{border-top:1px solid #ffffff22;margin-top:20px;padding-top:6px}
+#menuWrap #mpRefreshRooms{background:#334366;color:#e0eaff;border:none;flex:none}
+#menuWrap #mpRoomList{max-height:230px;overflow:auto;touch-action:pan-y}
+#menuWrap #mpVersion{text-align:right;color:#b7c3e2}
+#menuWrap #mapChips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#menuWrap .mapChip{position:relative;background:#121b33;border:2px solid transparent;overflow:hidden;padding:0}
+#menuWrap .mapChip:last-child:nth-child(odd){grid-column:1/-1;background:linear-gradient(110deg,#334569,#192039)}
+#menuWrap .mapChip.sel{border-color:#81efd0;background:#203e50}
+#menuWrap .mapChip.sel:after{content:"✓";position:absolute;right:6px;top:6px;background:#81efd0;color:#102038;border-radius:50%;width:24px;line-height:24px;text-align:center;font-weight:bold;pointer-events:none}
+#menuWrap .mapPick{display:block;width:100%;padding:0;color:white;align-self:stretch}
+#menuWrap .mapPick img{max-width:none;width:100%;height:76px;border-radius:0;object-fit:cover}
+#menuWrap .mapPick>span{display:block;padding:9px}
+#menuWrap .mapTag,#menuWrap .panelSub,#menuWrap .mpHint,#menuWrap #mapStatus{color:#bccbea;line-height:1.55}
+#menuWrap #mapStatus{margin-top:14px}
+#menuWrap .modeRow{display:grid;grid-template-columns:1fr;gap:14px}
+#menuWrap .modeBtn{text-align:left;padding:18px;background:#ffcd81;color:#22203a}
+#menuWrap .modeBtn.alt{background:#b7bbff}
+#menuWrap .modeBtn span{color:inherit;font-size:14px}
+#menuWrap #mpChatLog{height:clamp(160px,100dvh - 370px,450px);touch-action:pan-y}
+#menuWrap #mpChatInput{font-size:16px}
+#menuWrap .playColumn .homePanel[hidden],#menuWrap #quickMap,#menuWrap nav [data-page="2"],#menuWrap #mpSection:has(#mpRoomBox.show) #mpRoomListWrap{display:none}
+#menuWrap button:focus-visible{outline:3px solid #ffcd81;outline-offset:-3px}
+@media(max-width:799px){
+#menuWrap .homeGrid{display:block;padding:0 12px 30px;max-width:550px}
+#menuWrap .homeHero{padding:14px 0}
+#menuWrap nav button,#menuWrap nav [data-page="2"]{display:flex;flex-direction:column;gap:3px;font-size:14px;padding:6px 0}
+#menuWrap #quickMap{display:flex;width:100%;background:#2b395f;margin-bottom:12px;padding:0 14px;color:#96efd6;font-size:14px}
+#quickMap strong{flex:1;text-align:left;color:white}
+#menuWrap .homePanel{padding:15px}
+#menuWrap .homeGrid:not([data-view="2"]) #mapSection,#menuWrap .homeGrid:is([data-view="2"],[data-view="3"]) #quickMap{display:none}
+#menuWrap .mapPick img{height:58px}
+#menuWrap .mapPick>span{padding:7px}
+#menuWrap #mpChatLog{height:max(140px,100dvh - 345px)}
+}
+@media(max-height:610px){#menuWrap .homeHero{padding:5px}#menuWrap .homeHero svg{height:48px}#menuWrap h1{font-size:26px}#menuWrap .modeBtn{padding:12px}}
+</style>
+<script>
+(()=>{
+const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#mpChatWrap'].map(s=>grid.querySelector(s)),mobile=matchMedia('(max-width:799px)'),log=document.getElementById('mpChatLog')
+let last=0
+function show(i){
+ if(i===2&&!mobile.matches)i=last
+ if(i<2)last=i
+ grid.dataset.view=i
+ buttons.forEach((b,k)=>{b.setAttribute('aria-pressed',String(k===i));if(k!==2)panels[k].hidden=k!==i})
+ grid.closest('.card').scrollTop=0
+ if(i===3){buttons[3].classList.remove('unread');log.scrollTop=log.scrollHeight}
+}
+buttons.forEach((b,k)=>b.onclick=()=>show(k))
+document.getElementById('quickMap').onclick=()=>show(2)
+panels[2].addEventListener('click',e=>{if(e.target.closest('.mapPick')&&mobile.matches)show(last)})
+mobile.addEventListener('change',()=>show(+grid.dataset.view))
+new MutationObserver(()=>{if(grid.dataset.view!=='3'&&log.querySelector('.mpChatMsg'))buttons[3].classList.add('unread')}).observe(log,{childList:true})
+const room=document.getElementById('mpRoomBox')
+new MutationObserver(()=>{if(room.classList.contains('show'))show(0)}).observe(room,{attributes:true,attributeFilter:['class']})
+show(0)
+})()
+</script>
+
+
 </body>
 </html>
