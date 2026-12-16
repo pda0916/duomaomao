@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-52">
+<meta name="build-version" content="1216-53">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -713,7 +713,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-52</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-53</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -10002,24 +10002,62 @@ function findClimbTarget(){
   var px=playerPos.x, pz=playerPos.z, py=playerPos.y;
   var fx=Math.sin(playerFace), fz=Math.cos(playerFace);   /* 面向 */
   var best=null, bestScore=1e9;
-  function consider(nx,nz,dist,top,ax,az,col){
-    if(dist>0.26) return;   /* 真的貼近東西才能爬：離太遠按爬不會隔空抓住、懸空爬 */
+  function consider(nx,nz,dist,top,ax,az,col,bonus,maxDist){
+    if(dist>(maxDist||0.26)) return;   /* 真的貼近東西才能爬：離太遠按爬不會隔空抓住、懸空爬 */
     var facing=-(fx*nx+fz*nz);   /* 面向表面時為正 */
-    if(facing<0.25) return;      /* 要面向牆壁/樹/柱子才抓得住 */
-    var score=dist-facing*0.05;
+    /* 貼著牆橫著走時面向與牆平行（facing≈0），以前會被門檻擋掉變成「有時候無法爬」；
+       按爬本來就會轉身貼緊表面，所以只排除幾乎背對表面的情況，
+       同時有兩個目標時仍優先面向的那個（score 加權）。 */
+    if(facing<-0.55) return;
+    var score=dist-facing*0.10-(bonus||0);
     if(score<bestScore){ bestScore=score; best={nx:nx,nz:nz,top:top,ax:ax,az:az,facing:facing,col:col||null}; }
   }
-  /* 四面牆（距離以人物中心到牆面計，走路貼牆時約 0.10） */
-  consider(-1,0,ROOM.x-px,ROOM.h,ROOM.x,pz);
-  consider(1,0,px+ROOM.x,ROOM.h,-ROOM.x,pz);
-  consider(0,-1,ROOM.z-pz,ROOM.h,px,ROOM.z);
-  consider(0,1,pz+ROOM.z,ROOM.h,px,-ROOM.z);
+  /* 四面外牆優先：牆邊常有踢腳板/低裝飾的碰撞盒比牆面更靠近人物，
+     以前會先抓到踢腳板、爬到它頂端就停，看起來像牆不能爬。
+     牆前若有高家具擋著（櫃子靠牆）就不直接抓牆，改爬家具，不穿越。 */
+  function wallBlocked(nx,nz,dist){
+    var list=MESH_COLLIDERS.length?MESH_COLLIDERS:colliders;
+    var ex=px-nx*dist, ez=pz-nz*dist;   /* 牆面上的點 */
+    for(var i=0;i<list.length;i++){
+      var c=list[i];
+      var minY=(c.minY===undefined?0:c.minY), maxY=(c.maxY===undefined?3:c.maxY);
+      if(maxY<=py+0.25) continue;              /* 踢腳板/低裝飾不擋爬牆 */
+      if(minY>=py+0.60) continue;              /* 頭頂以上的牆面裝飾不擋 */
+      if(c.minX<-ROOM.x-0.01||c.maxX>ROOM.x+0.01||c.minZ<-ROOM.z-0.01||c.maxZ>ROOM.z+0.01) continue; /* 牆體本身 */
+      /* 線段（人物→牆面）是否穿過這個碰撞盒（稍微放大） */
+      var lo=0, hi=1, dx=ex-px, dz=ez-pz, ok=true;
+      var axes=[[px,dx,c.minX-0.03,c.maxX+0.03],[pz,dz,c.minZ-0.03,c.maxZ+0.03]];
+      for(var a=0;a<2;a++){
+        var p0=axes[a][0], d=axes[a][1], mn=axes[a][2], mx=axes[a][3];
+        if(Math.abs(d)<1e-6){ if(p0<mn||p0>mx){ ok=false; break; } }
+        else{
+          var t1=(mn-p0)/d, t2=(mx-p0)/d;
+          if(t1>t2){ var tt=t1; t1=t2; t2=tt; }
+          lo=Math.max(lo,t1); hi=Math.min(hi,t2);
+          if(lo>hi){ ok=false; break; }
+        }
+      }
+      if(ok && hi>0.05 && lo<0.98) return true;
+    }
+    return false;
+  }
+  function considerWall(nx,nz,dist,ax,az){
+    if(dist>0.42) return;
+    if(wallBlocked(nx,nz,dist)) return;
+    consider(nx,nz,dist,ROOM.h,ax,az,null,0.18,0.42);
+  }
+  /* 四面牆（距離以人物中心到牆面計，走路貼牆時約 0.10；
+     牆邊有踢腳板時約 0.16，家具旁邊繞過去時放寬到 0.42 仍可抓牆貼緊） */
+  considerWall(-1,0,ROOM.x-px,ROOM.x,pz);
+  considerWall(1,0,px+ROOM.x,-ROOM.x,pz);
+  considerWall(0,-1,ROOM.z-pz,px,ROOM.z);
+  considerWall(0,1,pz+ROOM.z,px,-ROOM.z);
   /* 柱子/樹/桌子/家具等碰撞體 */
   var list=MESH_COLLIDERS.length?MESH_COLLIDERS:colliders;
   for(var i=0;i<list.length;i++){
     var c=list[i];
     var minY=(c.minY===undefined?0:c.minY), maxY=(c.maxY===undefined?3:c.maxY);
-    if(maxY<=py+0.06) continue;         /* 頂面已在腳邊，不用爬 */
+    if(maxY<=py+0.16) continue;         /* 踢腳板/低裝飾/小階不當爬的目標（會搶走牆壁，爬到頂就停） */
     if(minY>py+0.90) continue;           /* 太高搆不到（頭頂以上的隔板/吊櫃） */
     var qx=clamp(px,c.minX,c.maxX), qz=clamp(pz,c.minZ,c.maxZ);
     var dx=px-qx, dz=pz-qz;
@@ -11459,7 +11497,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-52）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-53）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13633,7 +13671,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-52";
+  var BUILD="1216-53";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
