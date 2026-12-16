@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-27">
+<meta name="build-version" content="1216-28">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -691,7 +691,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-27</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-28</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -722,22 +722,23 @@ document.addEventListener("touchmove", function(e){
   #mpChatWrap{margin-top:14px;border-top:1px solid rgba(255,255,255,.16);padding-top:10px;text-align:left}
   .mpChatHead{display:flex;justify-content:space-between;align-items:center;font-weight:900;color:#8fd8c2;margin-bottom:6px}
   #mpChatState{font-size:12px;font-weight:800;opacity:.75;color:#fff}
-  #mpChatLog{height:168px;overflow-y:auto;-webkit-overflow-scrolling:touch;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:7px}
+  #mpChatLog{height:224px;overflow-y:auto;-webkit-overflow-scrolling:touch;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:7px}
   .mpChatEmpty{margin:auto;color:rgba(255,255,255,.72);font-size:13px;text-align:center;line-height:1.5}
-  .mpChatMsg{display:flex;gap:7px;align-items:flex-start;max-width:100%}
-  .mpChatMsg.mine{flex-direction:row-reverse}
-  .mpChatAva{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:2px solid rgba(255,255,255,.85);background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:16px}
-  .mpChatBubble{background:rgba(255,255,255,.13);border-radius:13px;padding:6px 9px;min-width:0;max-width:82%}
+  .mpChatMsg{display:flex;gap:6px;align-items:flex-start;max-width:100%}
+  .mpChatMsg.mine{flex-direction:row}
+  .mpChatTime{flex:0 0 38px;width:38px;padding-top:4px;font-size:11px;font-weight:800;color:rgba(255,255,255,.6);white-space:nowrap;text-align:left}
+  .mpChatAva{width:24px;height:24px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:2px solid rgba(255,255,255,.85);background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:13px}
+  .mpChatBubble{background:rgba(255,255,255,.13);border-radius:11px;padding:5px 8px;min-width:0;flex:1}
   .mpChatMsg.mine .mpChatBubble{background:rgba(20,150,110,.55)}
   .mpChatMeta{font-size:11px;font-weight:800;color:rgba(255,255,255,.65);white-space:nowrap}
-  .mpChatWho{display:flex;flex-direction:column;align-items:center;gap:2px;width:54px;flex:0 0 54px;min-width:0}
-  .mpChatName{font-size:12px;font-weight:900;color:#fff;line-height:1.2;text-align:center;max-width:54px;word-break:break-all}
+  .mpChatWho{display:flex;flex-direction:row;align-items:center;gap:4px;flex:0 1 auto;min-width:0;max-width:118px;padding-top:1px}
+  .mpChatName{font-size:12px;font-weight:900;color:#fff;line-height:1.2;max-width:86px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #mpEmojiBtn{flex:0 0 auto;width:48px;min-height:48px;border:1px solid rgba(255,255,255,.22);border-radius:13px;background:rgba(0,0,0,.28);font-size:22px;line-height:1;cursor:pointer;padding:0}
   #mpEmojiPanel{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-top:8px;padding:8px;border:1px solid rgba(255,255,255,.14);border-radius:14px;background:rgba(0,0,0,.28)}
   #mpEmojiPanel[hidden]{display:none}
   #mpEmojiPanel button{border:0;background:transparent;font-size:24px;line-height:1.3;padding:4px 0;cursor:pointer;border-radius:10px}
   #mpEmojiPanel button:active{background:rgba(255,255,255,.18)}
-  .mpChatText{font-size:15px;line-height:1.35;word-break:break-word;white-space:pre-wrap}
+  .mpChatText{font-size:14px;line-height:1.3;word-break:break-word;white-space:pre-wrap}
   .mpChatRow{display:flex;gap:8px;margin-top:8px}
   #mpChatInput{flex:1;min-width:0;min-height:48px;border-radius:13px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.28);color:#fff;font-size:16px;padding:10px 12px;box-sizing:border-box}
   #mpChatSend{min-height:48px;border:0;border-radius:13px;padding:10px 18px;background:#18a978;color:#fff;font-size:16px;font-weight:900;cursor:pointer}
@@ -10627,6 +10628,7 @@ function mpSetAvatar(a){
   myAvatar=mpValidAvatar(a)?a:"";
   try{ if(myAvatar) localStorage.setItem("hideSeekAvatar",myAvatar); else localStorage.removeItem("hideSeekAvatar"); }catch(e){}
   mpRenderMyAvatar();
+  if(typeof mpChatRender==="function") mpChatRender();
   /* 已在房間裡換照片：同步給其他玩家 */
   if(mp.roomCode&&mp.myId){
     mp.players.forEach(function(pl){ if(pl.id===mp.myId) pl.avatar=myAvatar||null; });
@@ -10652,7 +10654,7 @@ function mpAvatarFromFile(file){
     }
     if(!mpValidAvatar(out)){ mpStatus("照片太大了，請換一張小一點的。",true); return; }
     mpSetAvatar(out);
-    mpStatus("大頭照設定好了！遊戲上方和玩家名單都會顯示你的照片。");
+    mpStatus("大頭照設定好了！聊天室、遊戲上方和玩家名單都會顯示你的照片。");
     sfxPop();
   };
   img.onerror=function(){ URL.revokeObjectURL(url); mpStatus("這張照片讀不到，請換一張試試。",true); };
@@ -10993,7 +10995,7 @@ function mpChatSetState(t){ var el=$("mpChatState"); if(el) el.textContent=t; }
 function mpChatSave(){
   try{
     var slim=mpChatMsgs.slice(-30).map(function(m){
-      return { id:m.id, from:m.from, name:m.name, text:m.text, ts:m.ts };
+      return { id:m.id, from:m.from, name:m.name, avatar:mpValidAvatar(m.avatar)?m.avatar:null, text:m.text, ts:m.ts };
     });
     localStorage.setItem("duomaomaoChatRecent",JSON.stringify(slim));
   }catch(e){}
@@ -11010,8 +11012,9 @@ function mpChatRender(){
     var row=document.createElement("div");
     row.className="mpChatMsg"+(m.from===mpChatId?" mine":"");
     var who=document.createElement("div"); who.className="mpChatWho";
-    if(mpValidAvatar(m.avatar)){
-      var img=document.createElement("img"); img.className="mpChatAva"; img.src=m.avatar; img.alt="";
+    var chatAva=(m.from===mpChatId&&mpValidAvatar(myAvatar))?myAvatar:m.avatar;
+    if(mpValidAvatar(chatAva)){
+      var img=document.createElement("img"); img.className="mpChatAva"; img.src=chatAva; img.alt="";
       who.appendChild(img);
     }else{
       var av=document.createElement("span"); av.className="mpChatAva"; av.textContent="🙂";
@@ -11019,14 +11022,15 @@ function mpChatRender(){
     }
     var nameEl=document.createElement("div"); nameEl.className="mpChatName";
     nameEl.textContent=String(m.name||"玩家").slice(0,12);
-    who.appendChild(nameEl); row.appendChild(who);
-    var bubble=document.createElement("div"); bubble.className="mpChatBubble";
-    var meta=document.createElement("div"); meta.className="mpChatMeta";
+    who.appendChild(nameEl);
+    var timeEl=document.createElement("div"); timeEl.className="mpChatTime";
     var d=new Date(m.ts||Date.now());
-    meta.textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+    timeEl.textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+    row.appendChild(timeEl); row.appendChild(who);
+    var bubble=document.createElement("div"); bubble.className="mpChatBubble";
     var text=document.createElement("div"); text.className="mpChatText";
     text.textContent=String(m.text||"").slice(0,120);
-    bubble.appendChild(meta); bubble.appendChild(text); row.appendChild(bubble);
+    bubble.appendChild(text); row.appendChild(bubble);
     log.appendChild(row);
   });
   if(nearBottom||mpChatMsgs.length<=2) log.scrollTop=log.scrollHeight;
@@ -11202,7 +11206,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-27）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-28）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13234,7 +13238,7 @@ window.gameReady=true;
 #menuWrap .modeBtn.alt{background:#b7bbff}
 #menuWrap .modeBtn span{color:inherit;font-size:14px}
 #menuWrap #mpChatWrap{margin-top:14px!important}
-#menuWrap #mpChatLog{height:200px;touch-action:pan-y}
+#menuWrap #mpChatLog{height:224px;touch-action:pan-y}
 #menuWrap #mpChatInput{font-size:16px}
 #menuWrap .playColumn .homePanel[hidden],#menuWrap #quickMap,#menuWrap nav [data-page="2"],#menuWrap #mpSection:has(#mpRoomBox.show) #mpRoomListWrap{display:none}
 #menuWrap button:focus-visible{outline:3px solid #ffcd81;outline-offset:-3px}
@@ -13248,7 +13252,7 @@ window.gameReady=true;
 #menuWrap .homeGrid:not([data-view="2"]) #mapSection,#menuWrap .homeGrid[data-view="2"] #quickMap{display:none}
 #menuWrap .mapPick img{height:58px}
 #menuWrap .mapPick>span{padding:7px}
-#menuWrap #mpChatLog{height:clamp(150px,26dvh,240px)}
+#menuWrap #mpChatLog{height:clamp(214px,32dvh,264px)}
 }
 @media(max-height:610px){#menuWrap .homeHero{padding:5px}#menuWrap .homeHero svg{height:48px}#menuWrap h1{font-size:26px}#menuWrap .modeBtn{padding:12px}}
 </style>
@@ -13286,7 +13290,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-27";
+  var BUILD="1216-28";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
