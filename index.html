@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-29">
+<meta name="build-version" content="1216-30">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -59,6 +59,14 @@
     opacity:0; transition:opacity .3s, transform .3s; max-width:min(88vw,560px); pointer-events:none;
   }
   #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  /* 被找到了：明顯跳出畫面（不擋操作，自動消失） */
+  #foundPop{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) scale(.7);z-index:40;
+    background:rgba(160,20,20,.92);border:3px solid #ffd97a;color:#fff;border-radius:22px;
+    padding:20px 34px;font-size:34px;font-weight:900;text-align:center;line-height:1.3;
+    opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;max-width:88vw;
+    box-shadow:0 10px 40px rgba(0,0,0,.55)}
+  #foundPop small{display:block;font-size:16px;font-weight:800;color:#ffe9c4;margin-top:4px}
+  #foundPop.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 
   /* 操作提示放下方邊緣小字，內容改變時短暫出現後自動淡出 */
   #prompt {
@@ -433,6 +441,7 @@ document.addEventListener("touchmove", function(e){
   </div>
   <div id="moves" aria-label="姿勢"><button class="tool poseBtn" id="poseBtn0" type="button" title="站立"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L7 12 M12 9 L17 12 M12 13 L8 20 M12 13 L16 20"/></svg><span>站立</span></button><button class="tool poseBtn" id="poseBtn1" type="button" title="蹲下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 L10 12 M11 9 L7 14 M11 9 L15 13 M10 12 L6 15 L6 20 M10 12 L15 14 L16 20"/></svg><span>蹲下</span></button><button class="tool poseBtn" id="poseBtn6" type="button" title="趴下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4.5" cy="16.5" r="2.3"/><path d="M7 17 H16 M8 17 L5 20.5 M16 17 L21 14.5 M16 17 L21 19.5"/></svg><span>趴下</span></button><button class="tool poseBtn" id="poseBtn2" type="button" title="坐下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L8 14 M12 9 L16 14 M12 13 H17 V20 M12 13 H15 V20"/></svg><span>坐下</span></button><button class="tool poseBtn" id="poseBtn5" type="button" title="舉手"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L6 3.5 M12 9 L18 3.5 M12 13 L8 20 M12 13 L16 20"/></svg><span>舉手</span></button></div>
   <div id="toast"></div>
+  <div id="foundPop" aria-live="assertive"></div>
   <div id="prompt"></div>
 
   <div id="joy"><div id="joyKnob"></div></div>
@@ -691,7 +700,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-29</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-30</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -9066,6 +9075,16 @@ function showToast(text, dur){
   if(toastTimer) clearTimeout(toastTimer);
   toastTimer=setTimeout(function(){ el.classList.remove("show"); }, dur||2400);
 }
+var foundPopTimer=null;
+function showFoundPop(title,sub){
+  var el=$("foundPop"); if(!el) return;
+  el.innerHTML="";
+  el.appendChild(document.createTextNode(title));
+  if(sub){ var sm=document.createElement("small"); sm.textContent=sub; el.appendChild(sm); }
+  el.classList.add("show");
+  if(foundPopTimer) clearTimeout(foundPopTimer);
+  foundPopTimer=setTimeout(function(){ el.classList.remove("show"); },2600);
+}
 function setHUD(objective, counter){
   if(objective!==undefined) $("objective").textContent=objective;
   if(counter!==undefined) $("counter").textContent=counter;
@@ -11240,7 +11259,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-29）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-30）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -11798,7 +11817,15 @@ function mpApplyState(id,msg){
   var r=mpEnsureRemote(pl);
   if(!r.hasState){ r.kid.group.position.set(msg.x,0,msg.z); }
   r.x=msg.x; r.y=msg.y||0; r.z=msg.z; r.face=msg.face;
-  r.hidden=!!msg.hidden; r.found=!!msg.found;
+  r.hidden=!!msg.hidden&&!mp.foundIds[id];
+  /* found 是房主判定為準，state 的 found:false 不能覆蓋已找到；
+     反之 state 帶 found:true 而本機漏收 found 訊息時，補觸發被找到顯示 */
+  var wasFound=!!mp.foundIds[id];
+  r.found=wasFound||!!msg.found;
+  if(msg.found&&!wasFound){
+    var fn=pl?pl.name:"玩家";
+    setTimeout(function(){ mpOnFound(id,fn); if(mp.isHost) mpCheckAllFound(); },0);
+  }
   r.pose=clamp(Math.floor(msg.pose)||0,0,POSES.length-1);
   r.climb=!!msg.climb; r.run=clamp(Math.floor(msg.run)||0,0,2);
   r.hasState=true;
@@ -11846,6 +11873,13 @@ function mpDispatch(msg,fromId){
   }else if(msg.type==="timer"){
     G.timeLeft=msg.timeLeft;
     mp.timeLeft=msg.timeLeft;
+    /* found 訊息若遺失，靠計時同步的 foundIds 補上被找到顯示 */
+    (msg.foundIds||[]).forEach(function(fid){
+      if(!mp.foundIds[fid]){
+        var fpl=null; mp.players.forEach(function(x){ if(x.id===fid) fpl=x; });
+        mpOnFound(fid,fpl?fpl.name:"玩家");
+      }
+    });
   }else if(msg.type==="state"){
     if(msg.from&&msg.from!==mp.myId) mpApplyState(msg.from,msg);
   }else if(msg.type==="paint"){
@@ -12190,7 +12224,8 @@ function mpUpdateTimers(dt){
     mp.timerAcc+=dt;
     if(mp.timerAcc>=0.25){
       mp.timerAcc=0;
-      mpBroadcast({ type:"timer", timeLeft:Math.max(0,mp.timeLeft) });
+      mpBroadcast({ type:"timer", timeLeft:Math.max(0,mp.timeLeft),
+        foundIds:Object.keys(mp.foundIds) });
     }
     if(mp.timeLeft<=0){
       if(mp.phase==="hidePhase"){
@@ -12222,7 +12257,7 @@ function mpPressAction(){
     var best=null,bestD=1.2;
     for(var id in mp.remotes){
       var r=mp.remotes[id];
-      if(r.role!=="hider"||r.found) continue;
+      if(r.role!=="hider"||r.found||mp.foundIds[id]) continue;
       /* 用最新同步位置判定，不用畫面上插值中的位置，避免延遲造成打不到 */
       var tx=r.hasState?r.x:r.kid.group.position.x;
       var tz=r.hasState?r.z:r.kid.group.position.z;
@@ -12254,6 +12289,10 @@ function mpValidateFound(seekerId,targetId){
     ? { x:playerPos.x, y:playerPos.y, z:playerPos.z } : mp.lastStates[seekerId];
   var targetState=(targetId===mp.myId)
     ? { x:playerPos.x, y:playerPos.y, z:playerPos.z } : mp.lastStates[targetId];
+  if(!seekerState&&mp.remotes[seekerId]&&mp.remotes[seekerId].hasState)
+    seekerState={ x:mp.remotes[seekerId].x, y:mp.remotes[seekerId].y||0, z:mp.remotes[seekerId].z };
+  if(!targetState&&mp.remotes[targetId]&&mp.remotes[targetId].hasState)
+    targetState={ x:mp.remotes[targetId].x, y:mp.remotes[targetId].y||0, z:mp.remotes[targetId].z };
   var reject=function(){
     /* 判定沒過也要讓找的人知道，不要揮了完全沒反應 */
     if(seekerId===mp.myId) showToast("揮空了！再靠近一點揮愛的小手。",2200);
@@ -12268,6 +12307,9 @@ function mpValidateFound(seekerId,targetId){
   mp.players.forEach(function(x){ if(x.id===targetId) pl=x; });
   var msg={ type:"found", id:targetId, name:pl?pl.name:"玩家" };
   mpBroadcast(msg);
+  mpDirect(targetId,msg);   /* 直送被找到本人，避免廣播遺失他還能繼續躲 */
+  setTimeout(function(){ mpBroadcast(msg); },450);
+  setTimeout(function(){ mpBroadcast(msg); mpDirect(targetId,msg); },1300);
   mpOnFound(targetId,msg.name);
   mpCheckAllFound();
 }
@@ -12279,7 +12321,13 @@ function mpCheckAllFound(){
   }
 }
 function mpOnFound(id,name){
+  var alreadyFound=!!mp.foundIds[id];
   mp.foundIds[id]=true;
+  fpHudCache="";   /* 上方圖示/左側名單立即更新被找到狀態 */
+  if(alreadyFound&&(id!==mp.myId||G.mpFound)){
+    var rr=mp.remotes[id]; if(rr){ rr.found=true; rr.hidden=false; }
+    return;   /* 重送的 found 不重播動畫/提示 */
+  }
   var r=mp.remotes[id];
   if(r){
     r.found=true; r.hidden=false;
@@ -12288,13 +12336,17 @@ function mpOnFound(id,name){
   if(id===mp.myId){
     G.mpFound=true;
     if(G.painting) closeCamo();
+    hidePalette(); $("togglePalette").hidden=true;
+    G.pose=0;   /* 被找到後自由觀看，不能再躲藏/上色 */
     G.hiddenSpot=null;
     playerBend=0;
     player.group.scale.setScalar(HIDDEN_SCALE);
     spankEffect(player,playerPos,true);   /* 自己的畫面：打屁股動畫＋震動 */
+    showFoundPop("👻 被找到了！","啪啪啪！被愛的小手打到屁股了，可以自由走動看其他人躲");
     showToast("啪啪啪！被愛的小手打到屁股了！可以自由走動看其他人躲。",3400);
     sfxFound();
   }else{
+    showFoundPop("👻 "+name+" 被找到了！","啪！被愛的小手打到屁股了");
     showToast("啪！"+name+" 被愛的小手打到屁股、被找到了！",3000);
     sfxFound();
   }
@@ -12304,9 +12356,11 @@ function mpEndGame(seekerWon,title,text){
   mp.phase="end";
   var msg={ type:"end", seekerWon:seekerWon, title:title, text:text };
   mpBroadcast(msg);
+  setTimeout(function(){ mpBroadcast(msg); },800);
   mpOnEnd(seekerWon,title,text);
 }
 function mpOnEnd(seekerWon,title,text){
+  if(G.phase==="end"&&mp.phase==="end") return;
   resumePlay();
   mp.phase="end";
   mpPublishRoomListing();
@@ -13324,7 +13378,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-29";
+  var BUILD="1216-30";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
