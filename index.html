@@ -350,7 +350,7 @@ document.addEventListener("touchmove", function(e){
 #hud #topbar{max-width:calc(100vw - 202px)}
 #hud #btnAction,#hud #btnJump{transform-origin:bottom right;scale:var(--buttonScale,1)}
 #hud #joy{transform-origin:bottom left;scale:var(--joyScale,1);left:12px}
-#hud #btnAction{right:12px}
+#hud #btnAction{right:calc(108px + env(safe-area-inset-right,0px))}
 #hud #btnJump{right:var(--jumpX,118px)}
 #options{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#100c1ac2;padding:12px;pointer-events:auto}
 #options[hidden],#moves[hidden],#tools [hidden]{display:none}
@@ -529,8 +529,8 @@ document.addEventListener("touchmove", function(e){
     .homeGrid{grid-template-columns:minmax(0,1fr)}    #hud #topbar{top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-width:calc(100vw - 190px)}
     #hud #tools{top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px))}
     #hud #joy{left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:118px;height:118px}
-    #hud #btnAction{right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));width:90px;height:90px;font-size:17px}
-    #hud #btnJump{bottom:calc(34px + env(safe-area-inset-bottom,0px));width:68px;height:68px;font-size:19px}
+    #hud #btnAction{right:calc(92px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));width:76px;height:76px;font-size:16px}
+    #hud #btnJump{right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));width:72px;height:72px;font-size:19px}
     #hud #moves{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(128px + env(safe-area-inset-bottom,0px))}
     #hud #toast{max-width:min(92vw,480px)}
     #hud #prompt{bottom:calc(170px + env(safe-area-inset-bottom,0px));max-width:80vw}
@@ -563,8 +563,8 @@ document.addEventListener("touchmove", function(e){
     #hud #topbar{top:calc(6px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-width:40vw;padding:4px 10px}
     #hud #tools{top:calc(6px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px))}
     #hud #joy{left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:106px;height:106px}
-    #hud #btnAction{right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:84px;height:84px;font-size:17px}
-    #hud #btnJump{bottom:calc(20px + env(safe-area-inset-bottom,0px));width:66px;height:66px;font-size:19px}
+    #hud #btnAction{right:calc(90px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:72px;height:72px;font-size:16px}
+    #hud #btnJump{right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:70px;height:70px;font-size:19px}
     #hud #moves{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(108px + env(safe-area-inset-bottom,0px))}
     #hud #toast{top:calc(46px + env(safe-area-inset-top,0px));max-width:min(52vw,480px)}
     #hud #prompt{bottom:calc(104px + env(safe-area-inset-bottom,0px));max-width:38vw;font-size:12px}
@@ -651,7 +651,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-7</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-8</p>
       </section>
 
       <div>
@@ -10159,7 +10159,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-7）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-8）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -11620,14 +11620,14 @@ function saveControls(){
   var width=innerWidth-34,joyW=(joyEl.offsetWidth||parseFloat(getComputedStyle(joyEl).width)||148)*joy,keyW=((parseFloat(getComputedStyle($("btnJump")).width)||84)+104+10)*key;
   var factor=Math.min(1,width/(joyW+keyW+(narrow?165:0)));
   if(!narrow && innerHeight>640 && width<joyW+keyW){
-    // Stack jump above the action button on small phones.
+    // Jump stays in the bottom-right thumb corner; action sits to its left.
     style.setProperty("--jumpX","14px");
-    $("btnJump").style.bottom="calc("+(44+106*key)+"px + env(safe-area-inset-bottom,0px))";
+    $("btnJump").style.bottom="";
     style.setProperty("--moveY",(50+190*key)+"px");
     factor=Math.min(1,width/(joyW+104*key));
   }else{
     $("btnJump").style.bottom="";
-    style.setProperty("--jumpX",(18+106*key*factor)+"px");
+    style.setProperty("--jumpX","14px");
     style.setProperty("--moveY",(46+104*key*factor)+"px");
   }
   style.setProperty("--joyScale",joy*factor);style.setProperty("--buttonScale",key*factor);
