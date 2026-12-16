@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-24">
+<meta name="build-version" content="1216-25">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -691,7 +691,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-24</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-25</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -6598,7 +6598,7 @@ var MAP_ZONES={ office:OFFICE_ZONES };
 var MAP_COLLIDERS={ office:OFFICE_COLLIDERS };
 var MAP_SPAWN={ office:[1.95,2.35] };
 var MAP_MINI={ office:[1.35,1.85] };
-var currentBase="office";
+var currentBase="home";
 var selectedMapId="home";
 
 
@@ -7806,14 +7806,14 @@ function buildMansion(){
   W.finish();
 }
 
-/* ================= 辦公室2地圖（照使用者新影片格局重建） =================
+/* ================= 辦公室地圖（原辦公室2）（照使用者新影片格局重建） =================
    入口黃黑警戒膠帶、左側矮櫃大紙箱/黑硬箱、白板牆、綠色隔板辦公桌多排
    （螢幕鍵盤主機線材）、紙箱泡泡紙、牆上時鐘、投影布幕、右側長桌筆電
    與牆上螢幕、塑膠袋零件堆、後方會議桌與投影機、玻璃白板、地上螢幕包、
    淺綠置物櫃上黃色影印紙箱、橘色抽屜櫃、鐵架、霧面玻璃門出口。
    影片裡的真人不做進遊戲，螢幕/白板/箱子上的可讀文字不重現，只做色塊。 */
 function buildOffice2(){
-  var W=createWorld("office2","辦公室2","綠隔板辦公桌・白板牆・會議桌",[-1.2,4.0],[-5.5,4.25]),root=W.root;
+  var W=createWorld("office2","辦公室","綠隔板辦公桌・白板牆・會議桌",[-1.2,4.0],[-5.5,4.25]),root=W.root;
   var wallC=0xe9ebe4,wood=0xd9b98a,wood2=0xc9a06a,green=0xa9c46a,green2=0x8fb573,
       black=0x232328,dark=0x2e2e34,gray=0x9aa2a6,card=0xc9a06a,card2=0xb8905a,
       deskC=["#a9c46a","#d9b98a","#232328","#3d6fd9"],cardC=["#c9a06a","#b8905a","#e8e6da","#232328"];
@@ -8167,7 +8167,8 @@ function addMeshColliders(group){
 }
 function applyMap(base, state){
   base=state&&stationMaps[state.theme]&&!state.deskA?state.theme:base;
-  if(!Object.prototype.hasOwnProperty.call(stationMaps,base))base="office";
+  if(base==="office")base="office2"; /* 真實辦公室已移除，舊房間/舊存檔改用辦公室 */
+  if(!Object.prototype.hasOwnProperty.call(stationMaps,base))base="home";
   currentBase=base;
   setOfficeSize(base==="office"&&(!state||state.officePlan===2));
   if(MAP_BOUNDS[base]){ ROOM.x=MAP_BOUNDS[base][0]; ROOM.z=MAP_BOUNDS[base][1]; }
@@ -9912,7 +9913,7 @@ function closeCamo(){
 }
 
 /* ================= 地圖選擇 =================
-   只保留內建地圖（我家/大房子/真實辦公室等），沒有編輯與上傳模式。
+   只保留內建地圖（我家/大房子/辦公室等），沒有編輯與上傳模式。
    選到的地圖存在這台裝置，下次開啟沿用；多人時由房主選、同步給朋友。 */
 var MAP_STORE_KEY="hideSeekMaps.v2";
 function persistMaps(){
@@ -9924,7 +9925,8 @@ function loadMaps(){
     var raw=localStorage.getItem(MAP_STORE_KEY);
     if(raw){ var data=JSON.parse(raw); if(data && data.selected) selectedMapId=data.selected; }
   }catch(e){}
-  if(selectedMapId!=="office" && !stationMaps[selectedMapId]) selectedMapId="home";
+  if(selectedMapId==="office") selectedMapId="office2"; /* 真實辦公室已移除 */
+  if(!stationMaps[selectedMapId]) selectedMapId="home";
 }
 function selectedUserMap(){
   return stationMaps[selectedMapId]||null;
@@ -9938,7 +9940,7 @@ function selectMap(id){
   persistMaps();
   renderMapChips();
   var um=selectedUserMap();
-  $("mapStatus").textContent="目前地圖："+(um?um.name:"真實辦公室")+
+  $("mapStatus").textContent="目前地圖："+(um?um.name:"辦公室")+
     "。多人遊玩時由房主選地圖，大家會用同一張。";
   if(typeof mp!=="undefined"&&mp.peer){
     mpSyncMapInfo();
@@ -9948,9 +9950,7 @@ function selectMap(id){
 function renderMapChips(){
   var box=$("mapChips");
   box.innerHTML="";
-  var defs=Object.values(stationMaps).concat([
-    { id:"office", name:"真實辦公室", tag:"影片實景貼圖・六人工作區", thumb:null }
-  ]);
+  var defs=Object.values(stationMaps);
   defs.forEach(function(d){
     var chip=document.createElement("div");
     chip.className="mapChip"+(selectedMapId===d.id?" sel":"");
@@ -9978,7 +9978,7 @@ function initMaps(){
   applySelectedMap();
   renderMapChips();
   var um=selectedUserMap();
-  $("mapStatus").textContent="目前地圖："+(um?um.name:"真實辦公室")+"。";
+  $("mapStatus").textContent="目前地圖："+(um?um.name:"辦公室")+"。";
 }
 
 
@@ -10024,7 +10024,7 @@ function mpSetBusy(busy){
 }
 function mpCurrentMapName(){
   var um=selectedUserMap();
-  return um?um.name:"真實辦公室";
+  return um?um.name:"辦公室";
 }
 function mpSyncMapInfo(){
   var el=$("mpMapInfo");
@@ -10705,7 +10705,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-24）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-25）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -11584,7 +11584,7 @@ function mpStartGame(msg){
   mpPublishRoomListing();
   mp.foundIds={};
   mp.lastStates={};
-  applyMap(msg.base||"office", msg.items||null);
+  applyMap(msg.base||"home", msg.items||null);
   resetCommon();
   G.multi=true; G.mpFound=false;
   var me=null;
@@ -12789,7 +12789,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-24";
+  var BUILD="1216-25";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
