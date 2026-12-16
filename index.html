@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-32">
+<meta name="build-version" content="1216-33">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -700,7 +700,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-32</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-33</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -6248,7 +6248,7 @@ function paintCamouflage(set, palette){
   refreshPaintTextures(set);
 }
 function makeKid(opts){
-  /* opts: body 衣服色, skin, hair, scale, ears 是否貓耳帽 */
+  /* opts: body 衣服色, skin, hair, scale（小人無耳朵、無肚子，像個人） */
   var g = new THREE.Group();
   var s = opts.scale||1;
   var paintSet = opts.paintSet || null;
@@ -6259,30 +6259,17 @@ function makeKid(opts){
   var torso = rbox(0.42,0.52,0.3,0.12,opts.body,0,0.72,0);
   torso.material = pm("torso",opts.body);
   body.add(torso);
-  var belly = ball(0.17,0xfff3da,0,0.66,0.12,1);               /* 肚肚 */
-  belly.material = pm("torso",0xfff3da,1);
-  body.add(belly);
   var head = new THREE.Group(); head.position.y=1.22; body.add(head);
   var headBall = ball(0.26,opts.skin,0,0,0,0.65);
   headBall.material = pm("head",opts.skin,0.65);
   head.add(headBall);
-  var cuteParts=[]; /* 變鬼時藏起的可愛配件：頭髮、貓耳、腮紅、鼻子、小眼睛 */
+  var cuteParts=[]; /* 變鬼時藏起的可愛配件：頭髮、腮紅、鼻子、小眼睛 */
   var hairCap = ball(0.27,opts.hair,0,0.07,-0.045,0.9); cuteParts.push(hairCap);
   hairCap.material = pm("head",opts.hair,0.9);
   hairCap.scale.set(1,0.82,1); head.add(hairCap);
   var tuft = ball(0.09,opts.hair,0,0.26,-0.05,0.9); cuteParts.push(tuft); /* 小啾啾 */
   tuft.material = pm("head",opts.hair,0.9);
   head.add(tuft);
-  if(opts.ears){
-    [-1,1].forEach(function(side){
-      var ear = new THREE.Mesh(new THREE.ConeGeometry(0.1,0.2,12), mat(opts.body,0.9));
-      ear.position.set(side*0.17,0.3,0); ear.rotation.z=side*-0.25; ear.castShadow=true;
-      ear.material = pm("head",opts.body); head.add(ear); cuteParts.push(ear);
-      var inner = new THREE.Mesh(new THREE.ConeGeometry(0.05,0.11,10), mat(0xf6b8c8,0.9));
-      inner.position.set(side*0.165,0.29,0.045); inner.rotation.z=side*-0.25;
-      inner.material = pm("head",0xf6b8c8); head.add(inner); cuteParts.push(inner);
-    });
-  }
   [-1,1].forEach(function(side){
     var cuteEye=ball(0.032,0x2a2118,side*0.095,0.02,0.24,0.4); head.add(cuteEye); cuteParts.push(cuteEye); /* 眼睛 */
     var cheek = ball(0.045,0xf6a8a0,side*0.16,-0.07,0.2,1); cuteParts.push(cheek);
@@ -6354,7 +6341,7 @@ function makeKid(opts){
   var mitts=[handL,handR].map(function(hand){
     var mitt=ball(.091,0xb8eeff,0,-.417,0);mitt.scale.y=1.28;hand.parent.add(mitt);return mitt;
   });
-  var normal=[head,torso,belly,legL,legR,handL,handR,armL.userData.mesh,armR.userData.mesh,tail,tailTip].filter(Boolean);
+  var normal=[head,torso,legL,legR,handL,handR,armL.userData.mesh,armR.userData.mesh,tail,tailTip].filter(Boolean);
   function setGhost(v){
     ghost.visible=!!v;normal.forEach(function(m){m.visible=!v;});
     mitts.forEach(function(m){m.visible=!!v;});
@@ -6381,7 +6368,7 @@ function makeKid(opts){
    只有找的人是正常大小 */
 var PLAYER_SCALE=0.19, HIDDEN_SCALE=0.19, HIDER_SCALE=0.19;
 var HUNTER_SCALE=HIDDEN_SCALE; /* 鬼跟躲的人一樣小尺寸 */
-var player = makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:true, tail:false, scale:HIDDEN_SCALE, paintSet:paintParts });
+var player = makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:false, tail:false, scale:HIDDEN_SCALE, paintSet:paintParts });
 scene.add(player.group);
 
 var seeker = makeKid({ body:0xf2f2f8, pants:0xe2e2ea, skin:0xf7f7fa, hair:0x111116, ears:false, tail:false, ghost:true, scale:HUNTER_SCALE });
@@ -6437,14 +6424,14 @@ var hiderDefs=[
 ];
 var hiders = hiderDefs.map(function(d){
   var set=makePaintSet();
-  var c=makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:true, tail:false, scale:HIDER_SCALE, paintSet:set });
+  var c=makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:false, tail:false, scale:HIDER_SCALE, paintSet:set });
   c.name=d.name; c.found=false; c.spot=null; c.baseBodyY=0; c.paintSet=set;
   c.group.visible=false;
   scene.add(c.group);
   return c;
 });
 /* 選單裡站在地毯上的小小人物（全白，還沒躲、還沒上保護色） */
-var menuMini = makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:true, tail:false, scale:0.42, paintSet:paintParts });
+var menuMini = makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:false, tail:false, scale:0.42, paintSet:paintParts });
 menuMini.group.position.set(-0.85,0,1.15); menuMini.group.rotation.y=0.7;
 scene.add(menuMini.group);
 
@@ -11259,7 +11246,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-32）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-33）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -11691,7 +11678,7 @@ function mpEnsureRemote(pl){
   if(r) return r;
   var set=makePaintSet();
   var kid=makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff,
-    ears:true, tail:false, scale:HIDDEN_SCALE, paintSet:set });
+    ears:false, tail:false, scale:HIDDEN_SCALE, paintSet:set });
   if(pl.role==="seeker"){kid.group.scale.setScalar(HUNTER_SCALE);mpPaintSolid(set,"#f4f4f8");}
   kid.hand=makeLoveHand(kid.armL); /* 右手拿 */
   kid.hand.visible=(pl.role==="seeker"); if(kid.setGhost) kid.setGhost(pl.role==="seeker");
@@ -13378,7 +13365,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-32";
+  var BUILD="1216-33";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
