@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-86">
+<meta name="build-version" content="1216-87">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -233,6 +233,7 @@
   }
   #mpStart { width:100%; margin-top:11px; font-size:18px; padding:14px; display:none; }
   #mpStart.show { display:block; }
+  #mpStart:disabled { opacity:.55; cursor:not-allowed; }
   #mpStart.hasPlayers { animation:mpStartPulse .85s ease-in-out infinite alternate; }
   @keyframes mpStartPulse {
     from { filter:brightness(1); transform:scale(1); box-shadow:0 0 0 0 rgba(255,217,122,.0),0 8px 22px rgba(0,0,0,.35); }
@@ -713,7 +714,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-86</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-87</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -12743,7 +12744,7 @@ function mpRelayCreate(code){
       mpSetBusy(false); mpShowRoomBox(); renderMpPlayers();
       mpAliveSet("✅ 房間 "+code+" 等待朋友加入中（中繼連線正常，請保持畫面開啟）");
       mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+code+"。朋友在首頁下方房間列表重新整理後點你的房間加入，或用 LINE 傳送；等 1 位朋友加入即可開始。")
-        :"房間建立好了！朋友在首頁下方房間列表重新整理後點你的房間加入，或用 LINE 傳送遊戲網址，朋友打開後在房間列表點你的房間加入；沒朋友也可以直接按開始跟電腦玩。");
+        :"房間建立好了！朋友在首頁下方房間列表重新整理後點你的房間加入，或用 LINE 傳送遊戲網址，朋友打開後在房間列表點你的房間加入；至少 2 人才能開始。");
       mp.codeChangedFrom=null;
       mpRelayHostPresence();
       mpRelayTimer(setInterval(mpRelayHostPresence,2000));
@@ -12808,7 +12809,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-86）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-87）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13192,13 +13193,11 @@ function renderMpPlayers(){
   var prev=sel.value;
   sel.innerHTML="";
   if(mp.players.length<2){
-    /* 0 位朋友：電腦補位，房主選自己找還是電腦找 */
-    [["__cpu_seek","電腦來找，你來躲"],["__self_seek","你來找，電腦躲"]].forEach(function(pair){
-      var opt=document.createElement("option");
-      opt.value=pair[0]; opt.textContent=pair[1];
-      sel.appendChild(opt);
-    });
-    sel.value=(prev==="__cpu_seek"||prev==="__self_seek")?prev:"__cpu_seek";
+    /* 至少 2 人才能開始：還沒朋友加入時不提供電腦補位 */
+    var opt=document.createElement("option");
+    opt.value=mp.myId||""; opt.textContent="等朋友加入後開始";
+    sel.appendChild(opt);
+    sel.value=opt.value;
   }else{
     mp.players.forEach(function(pl){
       var opt=document.createElement("option");
@@ -13212,10 +13211,10 @@ function renderMpPlayers(){
   $("mpSeekerRow").classList.toggle("show",mp.isHost&&mp.phase==="lobby");
   var startBtn=$("mpStart");
   startBtn.classList.toggle("show",mp.isHost&&mp.phase==="lobby");
-  startBtn.disabled=false;
+  startBtn.disabled=mp.players.length<2;
   startBtn.classList.toggle("hasPlayers",mp.players.length>=2);
   startBtn.textContent=mp.players.length<2
-    ? "沒朋友就跟電腦玩（開始）"
+    ? "等待朋友加入（至少 2 人才能開始）"
     : "✨ 開始多人遊戲（"+mp.players.length+" 人）✨";
 }
 /* ---- 遠端玩家人物 ---- */
@@ -13526,14 +13525,10 @@ function mpHostStart(){
   if(!mp.isHost) return;
   ensureAudio();
   if(mp.players.length<2){
-    /* 0 位朋友加入：不卡在等待畫面，電腦補位直接開始。
-       電腦來找＝你躲（鬼巡查）；你來找＝電腦的小小人物躲。 */
-    var cpuSeeks=false; /* 房主就是鬼：沒朋友時鬼找電腦躲的人 */
-    if(cpuSeeks) startHide(); else startSeek();
-    mpStatus("沒有朋友加入，已改跟電腦玩。想跟朋友玩，回到首頁重新建立房間、把 4 個數字告訴他點按鈕加入，等 1 位朋友加入即可開始。");
-    showToast(cpuSeeks
-      ? "沒有朋友加入，電腦來找你！"+fmtTime(hideSecs())+"內躲好並上保護色。"
-      : "沒有朋友加入，電腦躲起來了！"+fmtTime(seekSecs())+"內把小小人物找出來。",4200);
+    /* 多人遊戲至少 2 人才能開始，不再用電腦補位 */
+    mpStatus("還沒有朋友加入，至少 2 人才能開始。請朋友在首頁下方房間列表點你的房間加入，或用 LINE 傳送遊戲網址。");
+    showToast("至少 2 人才能開始，等朋友加入後再按開始。",3200);
+    renderMpPlayers();
     return;
   }
   var seekerId=mp.myId; /* 開房間的人（房主）就是鬼，進來的人都躲 */
@@ -14993,7 +14988,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-86";
+  var BUILD="1216-87";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
