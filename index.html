@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-81">
+<meta name="build-version" content="1216-82">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -706,6 +706,16 @@ document.addEventListener("touchmove", function(e){
             <button class="mpBtn ghost" id="mpLeave" type="button">離開房間</button>
           </div>
         </div>
+        <section id="groupCall" aria-label="房間群聊">
+          <strong>房間群聊</strong>
+          <span id="callCount"></span>
+          <div id="callMembers"></div>
+          <div class="mpRow">
+            <button type="button" id="callMic"></button>
+            <button type="button" id="callListen">播放語音</button>
+          </div>
+          <small>大家都能同時說話。關麥也能聽，離房自動關麥。</small>
+        </section>
         <p id="mpMapInfo"></p>
         <div id="mpPlayers"></div>
         <div id="mpSeekerRow">
@@ -714,7 +724,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-81</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-82</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -768,6 +778,15 @@ document.addEventListener("touchmove", function(e){
   .mpChatRow{display:flex;gap:8px;margin-top:8px}
   #mpChatInput{flex:1;min-width:0;min-height:48px;border-radius:13px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.28);color:#fff;font-size:16px;padding:10px 12px;box-sizing:border-box}
   #mpChatSend{min-height:48px;border:0;border-radius:13px;padding:10px 18px;background:#18a978;color:#fff;font-size:16px;font-weight:900;cursor:pointer}
+  #groupCall{display:none;background:#102039;border:1px solid #43637a;border-radius:16px;padding:13px;margin:12px 0;text-align:left;color:white}
+  #mpRoomBox.show+#groupCall{display:block}
+  #callCount{float:right;font-size:13px;color:#89efd2}
+  #callMembers{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  #callMembers span{background:#263b57;padding:6px 9px;font-size:13px;border-radius:10px}
+  #callMembers .speaking{background:#137153}
+  #groupCall button{border:0;min-height:46px;border-radius:12px;padding:8px 10px;background:#81efd0;color:#102039;font-weight:800;font-size:15px;flex:1;cursor:pointer}
+  #groupCall #callListen{background:#394f76;color:white}
+  #groupCall small{display:block;color:#bbcee1;line-height:1.5;margin-top:8px}
   #voiceBox{position:fixed;right:calc(8px + env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));z-index:45;width:44px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
   body.voice-in-game #voiceBox:not(.dragged){right:calc(54px + env(safe-area-inset-right,0px))} /* 遊戲中麥克風在齒輪左邊，不重疊 */
   #voiceBox[hidden]{display:none}
@@ -9911,7 +9930,7 @@ function startMapBgm(base){
 }
 /* 第一次點畫面就啟動目前地圖音樂（瀏覽器規定要有使用者操作） */
 document.addEventListener("pointerdown",function(e){
-  if(e.target&&e.target.closest&&e.target.closest("#voiceBtn,#voiceMuteBtn")) return; /* 麥克風按鈕自己處理,避免先動音訊工作階段擋住允許視窗 */
+  if(e.target&&e.target.closest&&e.target.closest("#voiceBtn,#voiceMuteBtn,#callMic")) return; /* 麥克風按鈕自己處理,避免先動音訊工作階段擋住允許視窗 */
   if(!soundOn) return;
   if(audioRecreatePending){ recreateAudioCtx(); restoreGameAudio(false); }
   else ensureAudio();
@@ -12852,7 +12871,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-81）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-82）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13607,7 +13626,40 @@ function voiceMyName(){
   mp.players.forEach(function(pl){ if(pl.id===mp.myId) found=pl; });
   return (found&&found.name)||(typeof mpName==="function"?mpName():"")||"你";
 }
+function renderGroupCall(){
+  if(!mp.roomCode)return;
+  var list=$("callMembers"),self=voiceSelfId(),count=0;
+  list.replaceChildren();
+  var peers=new Map([[self,"你"]]);
+  mp.players.forEach(function(p){if(p.id!==mp.myId&&p.voiceId)peers.set(p.voiceId,p.name);});
+  Object.keys(voiceStates).forEach(function(id){
+    if(id!==self&&!peers.has(id)&&voiceStates[id].scope===voiceScope())peers.set(id,voiceNameOf(id));
+  });
+  peers.forEach(function(name,id){
+    var me=id===self, st=me?{on:voiceOn,muted:voiceMuted}:voiceStates[id];
+    var ready=me||!!(voicePCs[id]&&voicePCs[id].connectionState==="connected");
+    var talking=st&&st.on&&!st.muted;
+    if(ready&&talking)count++;
+    var label=!st?"等待連線":!ready&&(voiceOn||st.on)?"連線中":!st.on?"收聽":st.muted?"靜音":"開麥";
+    var item=document.createElement("span");
+    item.id="callMember-"+id;
+    item.classList.toggle("speaking",!!voiceSpeaking[id]&&!!talking);
+    item.textContent=name+" · "+label;
+    list.appendChild(item);
+  });
+  $("callCount").textContent=count+" 人開麥";
+  $("callMic").textContent=voiceStarting?"開啟中…":!voiceOn?"開麥加入群聊":voiceMuted?"解除靜音":"我的麥克風靜音";
+  $("callMic").disabled=voiceStarting;
+}
+$("callMic").onclick=function(){if(voiceOn)$("voiceMuteBtn").click();else voiceStart();};
+$("callListen").onclick=function(){
+  Object.values(voiceAudios).forEach(function(a){if(a.srcObject)a.play().catch(function(){showToast("請允許瀏覽器播放聲音。",2500);});});
+  if(voiceAttachAnalyser._ctx)voiceAttachAnalyser._ctx.resume().catch(function(){});
+  voiceAnnounce(true);
+  showToast("已嘗試播放同房玩家的語音。",1800);
+};
 function voiceRender(){
+  renderGroupCall();
   var box=$("voiceBox"); if(!box) return;
   box.hidden=false; /* 首頁、房間、遊戲全程顯示懸浮麥克風 */
   document.body.classList.toggle("voice-in-game",!$("hud").classList.contains("hidden"));
@@ -13633,7 +13685,7 @@ function voiceRender(){
     names.unshift({ id:selfId, name:"你", muted:voiceMuted });
   who.innerHTML="";
   if(names.length){
-    var head=document.createElement("div"); head.className="voiceHead"; head.textContent="🎤 語音中"; who.appendChild(head);
+    var head=document.createElement("div"); head.className="voiceHead"; head.textContent=mp.roomCode?"🎤 房間群聊":"🎤 大廳語音"; who.appendChild(head);
     names.forEach(function(n){
       var line=document.createElement("div");
       line.id="voiceWho-"+n.id;
@@ -13676,6 +13728,7 @@ function voiceAnnounceTo(to){
 function voiceScopeChanged(){
   var scope=voiceScope();
   if(scope!==voiceLastScope){
+    if(scope==="lobby"&&voiceOn)voiceStop(false);
     voiceLastScope=scope;
     Object.keys(voicePCs).forEach(voicePeerClose);
     Object.keys(voiceStates).forEach(function(id){
@@ -13822,6 +13875,7 @@ function voiceAttachAnalyser(id,stream){
           if(!!voiceSpeaking[pid]!==speaking){ voiceSpeaking[pid]=speaking; changed=true; }
           var el=$("voiceWho-"+pid);
           if(el) el.classList.toggle("speaking",speaking);
+          var member=$("callMember-"+pid); if(member)member.classList.toggle("speaking",speaking);
         });
         if(changed) fpHudCache="";
       },120);
@@ -13874,6 +13928,10 @@ function voiceHandle(msg,fromId){
   }
   if(msg.type!=="voiceSignal"||!msg.data||scope!==voiceScope()) return;
   /* 沒開麥也要接聽:不要求 voiceOn/voiceStream,PC 沒有本地軌道也能收聲音 */
+  // 訊號早於狀態到達時，主動要求對方補送狀態。
+  if(!voiceStates[fromId]&&msg.data.kind==="offer"){
+    voiceSendTo(fromId,{type:"voiceState",on:voiceOn,muted:voiceMuted,name:voiceMyName(),query:true});
+  }
   if(voiceScope()==="lobby"&&(!voiceOn||!voiceStates[fromId]||!voiceStates[fromId].on))return;
   var data=msg.data;
   if(data.kind==="retry"){
@@ -13920,10 +13978,12 @@ function voiceStart(){
     showToast("這個瀏覽器不支援語音聊天，請用 Safari/Chrome 外部瀏覽器開啟。",3600);
     return;
   }
+  var requestedScope=voiceScope();
   voiceStarting=true; voiceRender();
   setAudioSessionType("play-and-record"); /* 必須在要求權限之前切換,否則 iOS 不跳允許視窗直接拒絕 */
   navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:true, noiseSuppression:true }, video:false })
   .then(function(stream){
+    if(requestedScope!==voiceScope()){stream.getTracks().forEach(function(t){t.stop();});voiceStarting=false;voiceRender();return;}
     voiceStarting=false; voiceStream=stream; voiceOn=true; voiceMuted=false;
     voiceStates[voiceSelfId()]={ on:true, muted:false, scope:voiceScope(), lastSeen:Date.now() };
     voiceAttachAnalyser(voiceSelfId(),stream);
@@ -13933,13 +13993,14 @@ function voiceStart(){
     voiceUpdateTracks();
     voiceLastScope=voiceScope(); voiceAnnounce(true); /* 通知目前頻道並詢問誰也開著語音 */
     Object.keys(voiceStates).forEach(function(id){ voiceMaybeCall(id,true); });
-    showToast(mp.roomCode?"麥克風已開啟，正在連接同房玩家，進遊戲不會中斷。":"麥克風已開啟，首頁有開麥克風的人聽得到你；進房間後只跟同房的人說話，進遊戲不會中斷。",3400);
+    showToast(mp.roomCode?"已開麥，房內大家可以同時說話。":"麥克風已開啟，首頁有開麥克風的人聽得到你；進房間後只跟同房的人說話，進遊戲不會中斷。",3400);
   }).catch(function(err){
     /* 裝置不支援指定參數時用最基本參數再要求一次(仍會跳允許視窗) */
     if(err&&(err.name==="OverconstrainedError"||err.name==="NotFoundError"||err.name==="TypeError")){
       setAudioSessionType("play-and-record");
       return navigator.mediaDevices.getUserMedia({ audio:true, video:false }).then(function(stream){
-        voiceStarting=false; voiceStream=stream; voiceOn=true; voiceMuted=false;
+        if(requestedScope!==voiceScope()){stream.getTracks().forEach(function(t){t.stop();});voiceStarting=false;voiceRender();return;}
+    voiceStarting=false; voiceStream=stream; voiceOn=true; voiceMuted=false;
         voiceStates[voiceSelfId()]={ on:true, muted:false, scope:voiceScope(), lastSeen:Date.now() };
         voiceAttachAnalyser(voiceSelfId(),stream);
         voiceUpdateTracks(); restoreGameAudio(true); voiceRender();
@@ -13964,7 +14025,7 @@ document.addEventListener("pointerdown",function(){
 },true);
 $("voiceBtn").addEventListener("click",function(){
   if(Date.now()<voiceDragSuppressUntil) return; /* 剛拖移完不要誤觸開關 */
-  if(voiceOn){ ensureAudio(); voiceStop(true); showToast("語音已關閉。",2000); }
+  if(voiceOn){ ensureAudio(); voiceStop(true); showToast(mp.roomCode?"已關麥，仍可收聽房間群聊。":"語音已關閉。",2000); }
   else voiceStart(); /* 開麥不要先 ensureAudio,讓允許視窗直接跳出來 */
 });
 $("voiceMuteBtn").addEventListener("click",function(){
@@ -15510,7 +15571,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-81";
+  var BUILD="1216-82";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
