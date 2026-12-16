@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-40">
+<meta name="build-version" content="1216-41">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -700,7 +700,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-40</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-41</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -9236,11 +9236,11 @@ function applyPoseInstant(kid, pose){
 }
 function animateKid(kid, moving, phase, dt, bend, pose){
   if(kid.flattenT>0){
-    /* 被愛的小手打到：直接被拍扁，停一下後消失，不跟在鬼後面 */
+    /* 被愛的小手打到：直接被拍扁，持續3秒後消失，不跟在鬼後面 */
     kid.flattenT-=dt;
-    var fp=1-Math.max(0,kid.flattenT)/1.15;
-    var squash=Math.min(1,fp/0.3); squash=1-Math.pow(1-squash,3);
-    var vanish=fp>0.78?Math.min(1,(fp-0.78)/0.22):0;
+    var fElapsed=3-Math.max(0,kid.flattenT);   /* 拍扁總共持續3秒 */
+    var squash=Math.min(1,fElapsed/0.35); squash=1-Math.pow(1-squash,3);   /* 前0.35秒壓扁 */
+    var vanish=fElapsed>2.75?Math.min(1,(fElapsed-2.75)/0.25):0;   /* 拍扁停留到2.75秒，最後0.25秒消失 */
     var fxz=(1+0.75*squash)*(1-vanish);
     kid.body.scale.set(Math.max(0.001,fxz),Math.max(0.04,(1-0.93*squash)*(1-vanish*0.5)),Math.max(0.001,fxz));
     kid.body.position.y=0; kid.body.position.z=0; kid.body.rotation.x=0;
@@ -10421,7 +10421,7 @@ $("paintDoneBtn").addEventListener("click",function(){ ensureAudio(); sfxPop(); 
 /* 被愛的小手打到：直接被拍扁，稍後消失（本人與其他人看到的都一樣）；自己被打時畫面震動 */
 function spankEffect(kid,pos,isSelf){
   kid.spankT=0;
-  kid.flattenT=1.15; kid.flattenDone=false;
+  kid.flattenT=3; kid.flattenDone=false;   /* 被拍扁持續3秒再消失 */
   kid.group.visible=true; kid.group.rotation.z=0;
   applyPoseInstant(kid,0); kid.baseBodyY=0;
   burst(new THREE.Vector3(pos.x,pos.y+0.12,pos.z),[0xffd97a,0xff9d8a,0xf6b8c8],36,2.0);
@@ -11271,7 +11271,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-40）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-41）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13392,7 +13392,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-40";
+  var BUILD="1216-41";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
