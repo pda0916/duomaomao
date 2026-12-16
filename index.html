@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-75">
+<meta name="build-version" content="1216-76">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -714,7 +714,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-75</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-76</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -9624,13 +9624,19 @@ function propDragEnd(e){
 }
 
 /* ================= 音效（Web Audio 合成） ================= */
-var audioCtx=null, soundOn=true;
+var audioCtx=null, soundOn=true, audioRecreatePending=false;
+function setAudioSessionType(type){
+  /* iOS:開麥會切到 play-and-record(常變小聲/聽筒),關麥後必須切回 playback 才恢復喇叭音量 */
+  try{ if(navigator.audioSession) navigator.audioSession.type=type; }catch(e){}
+}
 function ensureAudio(){
+  if(typeof voiceOn==="undefined" || !voiceOn) setAudioSessionType("playback");
   if(!audioCtx){
-    try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-    audioCtx.addEventListener("statechange",function(){
-      if(audioCtx.state!=="running" && soundOn && !document.hidden &&
-         typeof mapBgmInGame==="function" && mapBgmInGame()) restoreGameAudio();
+    try{ var createdCtx=new (window.AudioContext||window.webkitAudioContext)(); audioCtx=createdCtx;
+    createdCtx.addEventListener("statechange",function(){
+      if(audioCtx!==createdCtx) return; /* 已重建的舊 context 不要再觸發恢復 */
+      if(createdCtx.state!=="running" && createdCtx.state!=="closed" && soundOn && !document.hidden &&
+         typeof mapBgmInGame==="function" && mapBgmInGame()) restoreGameAudio(createdCtx.state==="interrupted");
     });
   }catch(e){}
   }
@@ -9642,19 +9648,38 @@ function ensureAudio(){
 }
 /* 手機開/關麥克風會切換音訊工作階段，遊戲 AudioContext 可能被系統中斷(suspended/interrupted)，
    BGM 計時器還在跑但沒聲音。開關麥後主動 resume 並重啟 BGM，避免音效突然不見。 */
-function restoreGameAudio(){
+function recreateAudioCtx(){
+  /* iOS/LINE 開關麥後,舊 AudioContext 常呈現 state=running 卻完全無聲(音訊工作階段/取樣率已切換),
+     resume 救不回來,必須關掉舊的、重建新的才會出聲。 */
+  if(typeof stopMapBgm==="function") stopMapBgm();
+  var old=audioCtx; audioCtx=null; audioRecreatePending=false;
+  if(old){ try{ var cp=old.close(); if(cp&&cp.catch) cp.catch(function(){}); }catch(e){} }
+  var ctx=ensureAudio();
+  if(ctx){ /* 播一小段無聲 buffer 把新 context 的輸出真正打開 */
+    try{
+      var buf=ctx.createBuffer(1,1,ctx.sampleRate), src=ctx.createBufferSource();
+      src.buffer=buf; src.connect(ctx.destination); src.start(0);
+    }catch(e){}
+  }
+  return ctx;
+}
+function restoreGameAudio(recreate){
   if(!soundOn) return;
-  [0,350,1000].forEach(function(ms){
+  if(recreate) audioRecreatePending=true;
+  /* 關麥後系統釋放音訊工作階段需要時間:先 resume,400ms 與 1500ms 再重建 context 確保出聲 */
+  [[0,false],[400,!!recreate],[1500,!!recreate],[3000,false]].forEach(function(job){
     setTimeout(function(){
       if(!soundOn || document.hidden) return;
-      ensureAudio();
+      setAudioSessionType((typeof voiceOn!=="undefined"&&voiceOn)?"play-and-record":"playback");
+      if(job[1] || audioRecreatePending || (audioCtx&&audioCtx.state==="interrupted")) recreateAudioCtx();
+      else ensureAudio();
       if(audioCtx && audioCtx.state!=="running"){
         try{ var pr=audioCtx.resume(); if(pr&&pr.catch) pr.catch(function(){}); }catch(e){}
       }
       if(typeof mapBgmInGame==="function" && mapBgmInGame() && typeof currentBase!=="undefined"){
         stopMapBgm(); startMapBgm(currentBase);
       }
-    },ms);
+    },job[0]);
   });
 }
 function tone(f0,f1,dur,type,vol,delay){
@@ -9884,7 +9909,9 @@ function startMapBgm(base){
 }
 /* 第一次點畫面就啟動目前地圖音樂（瀏覽器規定要有使用者操作） */
 document.addEventListener("pointerdown",function(){
-  if(soundOn){ ensureAudio(); }
+  if(!soundOn) return;
+  if(audioRecreatePending){ recreateAudioCtx(); restoreGameAudio(false); }
+  else ensureAudio();
 },{ passive:true });
 document.addEventListener("visibilitychange",function(){
   if(document.hidden) stopMapBgm();
@@ -12796,7 +12823,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-75）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-76）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13554,11 +13581,25 @@ setInterval(function(){
 function voicePeerClose(id){
   if(voicePCs[id]){ try{ voicePCs[id].close(); }catch(e){} delete voicePCs[id]; }
   if(voiceAudios[id]){ try{ voiceAudios[id].srcObject=null; voiceAudios[id].remove(); }catch(e){} delete voiceAudios[id]; }
-  delete voiceAnalysers[id];
+  if(voiceAnalysers[id]){
+    try{ if(voiceAnalysers[id]._voiceSrc) voiceAnalysers[id]._voiceSrc.disconnect(); }catch(e){}
+    try{ voiceAnalysers[id].disconnect(); }catch(e){}
+    delete voiceAnalysers[id];
+  }
 }
 function voiceReset(){
   Object.keys(voicePCs).forEach(voicePeerClose);
   if(voiceStream){ voiceStream.getTracks().forEach(function(t){ try{t.stop();}catch(e){} }); voiceStream=null; }
+  /* 語音分析用的第二個 AudioContext 與所有 analyser 一併釋放,否則 iOS 會以為還在通話中而保持靜音/小聲 */
+  Object.keys(voiceAnalysers).forEach(function(id){
+    try{ if(voiceAnalysers[id]._voiceSrc) voiceAnalysers[id]._voiceSrc.disconnect(); }catch(e){}
+    try{ voiceAnalysers[id].disconnect(); }catch(e){}
+  });
+  voiceAnalysers={};
+  if(typeof voiceAttachAnalyser!=="undefined" && voiceAttachAnalyser._ctx){
+    var actx=voiceAttachAnalyser._ctx; voiceAttachAnalyser._ctx=null;
+    try{ var ap=actx.close(); if(ap&&ap.catch) ap.catch(function(){}); }catch(e){}
+  }
   voiceOn=false; voiceMuted=false; voiceStarting=false; voiceStates={}; voiceSpeaking={}; voiceSpeakUntil={};
   if(voiceSpeakTimer){ clearInterval(voiceSpeakTimer); voiceSpeakTimer=null; }
   voiceRender();
@@ -13568,7 +13609,8 @@ function voiceStop(announce){
   if(announce&&was) { voiceOn=false; voiceBroadcastState(false); }
   voiceReset();
   voiceAnnounce(false);
-  restoreGameAudio(); /* 關麥後恢復遊戲音效 */
+  setAudioSessionType("playback"); /* 切回播放工作階段,恢復喇叭音量 */
+  restoreGameAudio(true); /* 關麥後重建 AudioContext 恢復遊戲音效 */
 }
 function voiceEnsurePC(id){
   if(voicePCs[id]) return voicePCs[id];
@@ -13605,6 +13647,7 @@ function voiceAttachAnalyser(id,stream){
     var src=ctx.createMediaStreamSource(stream);
     var an=ctx.createAnalyser(); an.fftSize=256;
     src.connect(an);
+    an._voiceSrc=src;
     voiceAnalysers[id]=an;
     if(!voiceSpeakTimer){
       voiceSpeakTimer=setInterval(function(){
@@ -13683,7 +13726,8 @@ function voiceStart(){
     voiceStarting=false; voiceStream=stream; voiceOn=true; voiceMuted=false;
     voiceStates[voiceSelfId()]={ on:true, muted:false, scope:voiceScope(), lastSeen:Date.now() };
     voiceAttachAnalyser(voiceSelfId(),stream);
-    restoreGameAudio(); /* 開麥後恢復遊戲音效 */
+    setAudioSessionType("play-and-record");
+    restoreGameAudio(true); /* 開麥切換音訊工作階段後重建 AudioContext,避免遊戲音效消失 */
     voiceRender();
     voiceLastScope=voiceScope(); voiceAnnounce(true); /* 通知目前頻道並詢問誰也開著語音 */
     Object.keys(voiceStates).forEach(voiceMaybeCall);
@@ -15205,7 +15249,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-75";
+  var BUILD="1216-76";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
