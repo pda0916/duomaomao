@@ -386,11 +386,11 @@ document.addEventListener("touchmove", function(e){
   <div id="fpPlayers" aria-label="玩家名單"></div>
   <div id="fpPoseHint" aria-hidden="true"></div>
   <button class="smallBtn" id="btnMenu" type="button">主選單</button>
-  <div id="tools"><button class="tool" id="pauseBtn" aria-label="暫停">Ⅱ</button><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
-  <div id="voiceBox" hidden>
-    <button id="voiceBtn" type="button">🎙️ 語音：關</button>
+  <div id="voiceBox">
+    <button id="voiceBtn" type="button" aria-label="手機語音麥克風，預設關閉" title="手機語音麥克風（預設關）">🎤 麥克風：關</button>
     <button id="voiceMuteBtn" type="button" hidden>🔇 靜音</button>
     <div id="voiceWho"></div>
+    <div id="tools"><button class="tool" id="pauseBtn" aria-label="暫停">Ⅱ</button><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
   </div>
   <div id="moves" aria-label="姿勢"><button class="tool poseBtn" id="poseBtn0" type="button" title="站立"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L7 12 M12 9 L17 12 M12 13 L8 20 M12 13 L16 20"/></svg><span>站立</span></button><button class="tool poseBtn" id="poseBtn1" type="button" title="蹲下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 L10 12 M11 9 L7 14 M11 9 L15 13 M10 12 L6 15 L6 20 M10 12 L15 14 L16 20"/></svg><span>蹲下</span></button><button class="tool poseBtn" id="poseBtn6" type="button" title="趴下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4.5" cy="16.5" r="2.3"/><path d="M7 17 H16 M8 17 L5 20.5 M16 17 L21 14.5 M16 17 L21 19.5"/></svg><span>趴下</span></button><button class="tool poseBtn" id="poseBtn2" type="button" title="坐下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L8 14 M12 9 L16 14 M12 13 H17 V20 M12 13 H15 V20"/></svg><span>坐下</span></button><button class="tool poseBtn" id="poseBtn5" type="button" title="舉手"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L6 3.5 M12 9 L18 3.5 M12 13 L8 20 M12 13 L16 20"/></svg><span>舉手</span></button></div>
   <div id="toast"></div>
@@ -656,7 +656,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-13</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-14</p>
         <div id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 聊天室</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！有人開房間會顯示在上方房間列表。</p></div>
@@ -704,10 +704,13 @@ document.addEventListener("touchmove", function(e){
   .mpChatRow{display:flex;gap:8px;margin-top:8px}
   #mpChatInput{flex:1;min-width:0;min-height:48px;border-radius:13px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.28);color:#fff;font-size:16px;padding:10px 12px;box-sizing:border-box}
   #mpChatSend{min-height:48px;border:0;border-radius:13px;padding:10px 18px;background:#18a978;color:#fff;font-size:16px;font-weight:900;cursor:pointer}
-  #voiceBox{position:absolute;right:calc(8px + env(safe-area-inset-right,0px));top:calc(62px + env(safe-area-inset-top,0px));z-index:8;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
+  #voiceBox{position:absolute;right:calc(8px + env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
   #voiceBox[hidden]{display:none}
-  #voiceBtn,#voiceMuteBtn{pointer-events:auto;min-height:42px;border:2px solid rgba(255,255,255,.75);border-radius:999px;background:rgba(20,24,32,.72);color:#fff;font:900 14px system-ui;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer}
-  #voiceBtn.on{background:rgba(18,150,105,.88)}
+  #voiceBtn{pointer-events:auto;min-width:132px;min-height:52px;border:3px solid #fff;border-radius:999px;background:rgba(190,40,55,.92);color:#fff;font:900 17px system-ui;padding:10px 16px;box-shadow:0 4px 16px rgba(0,0,0,.5);cursor:pointer;touch-action:manipulation;white-space:nowrap}
+  #voiceMuteBtn{pointer-events:auto;min-height:42px;border:2px solid rgba(255,255,255,.75);border-radius:999px;background:rgba(20,24,32,.78);color:#fff;font:900 14px system-ui;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;touch-action:manipulation}
+  #voiceBox #tools{position:static;pointer-events:none}
+  #voiceBtn.on{background:rgba(18,150,105,.95)}
+  #voiceBtn:active{transform:scale(.96)}
   #voiceMuteBtn.muted{background:rgba(190,40,55,.9)}
   #voiceWho{max-width:42vw;text-align:right;color:#fff;font:800 12px system-ui;text-shadow:0 1px 4px rgba(0,0,0,.9);line-height:1.45}
   #voiceWho .speaking{color:#8ef0b3}
@@ -8725,6 +8728,7 @@ function startHide(){
   showToast("躲藏 "+fmtTime(hideSecs())+"：白色小人走到想躲的位置站好，點上方水彩筆選顏色、直接在小人身上塗，姿勢用畫面上的按鈕換；滑動旁邊看四周",4600);
 }
 function goMenu(){
+  voiceStop(true);
   resetCommon();
   paintMode=false; brushActive=false; syncPaintMode();
   $("togglePalette").hidden=true; hidePalette();
@@ -10339,7 +10343,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-13）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-14）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -10980,9 +10984,10 @@ function voiceNameOf(id){
 }
 function voiceRender(){
   var box=$("voiceBox"); if(!box) return;
-  box.hidden=!G.multi;
+  box.hidden=false; /* 單人與多人遊戲畫面右上角都顯示麥克風按鈕 */
   var btn=$("voiceBtn"), mute=$("voiceMuteBtn"), who=$("voiceWho");
-  btn.textContent=voiceStarting?"🎙️ 語音開啟中…":(voiceOn?"🎤 語音：開（點我關閉）":"🎙️ 語音：關");
+  btn.textContent=voiceStarting?"🎤 麥克風開啟中…":(voiceOn?"🎤 麥克風：開":"🎤 麥克風：關");
+  btn.setAttribute("aria-label",voiceOn?"手機語音麥克風已開啟，點我關閉":"手機語音麥克風已關閉，點我開啟");
   btn.classList.toggle("on",voiceOn);
   mute.hidden=!voiceOn;
   mute.textContent=voiceMuted?"🔇 已靜音（點我取消）":"🔇 靜音";
@@ -10992,8 +10997,9 @@ function voiceRender(){
     var st=voiceStates[id];
     if(st&&st.on) names.push({ id:id, name:(id===mp.myId?"你":voiceNameOf(id)), muted:!!st.muted });
   });
-  if(voiceOn&&!names.some(function(n){return n.id===mp.myId;}))
-    names.unshift({ id:mp.myId, name:"你", muted:voiceMuted });
+  var selfId=mp.myId||"me";
+  if(voiceOn&&!names.some(function(n){return n.id===selfId;}))
+    names.unshift({ id:selfId, name:"你", muted:voiceMuted });
   who.innerHTML="";
   if(names.length){
     var head=document.createElement("div"); head.textContent="語音中："; who.appendChild(head);
@@ -11141,12 +11147,12 @@ function voiceStart(){
   navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:true, noiseSuppression:true }, video:false })
   .then(function(stream){
     voiceStarting=false; voiceStream=stream; voiceOn=true; voiceMuted=false;
-    voiceStates[mp.myId]={ on:true, muted:false };
-    voiceAttachAnalyser(mp.myId,stream);
+    voiceStates[mp.myId||"me"]={ on:true, muted:false };
+    voiceAttachAnalyser(mp.myId||"me",stream);
     voiceRender();
     voiceAnnounce(true); /* 通知同房並詢問誰也開著語音 */
     Object.keys(voiceStates).forEach(voiceMaybeCall);
-    showToast("語音已開啟，同房有開語音的人聽得到你。",2800);
+    showToast(G.multi?"麥克風已開啟，同房有開語音的人聽得到你。":"麥克風已開啟。單人模式沒有其他玩家，多人同房時可語音聊天。",2800);
   }).catch(function(){
     voiceStarting=false; voiceRender();
     showToast("麥克風權限被拒絕，語音沒有開啟。可到瀏覽器設定允許麥克風後再按一次。",4200);
@@ -11161,7 +11167,7 @@ $("voiceMuteBtn").addEventListener("click",function(){
   if(!voiceOn||!voiceStream) return;
   voiceMuted=!voiceMuted;
   voiceStream.getAudioTracks().forEach(function(t){ t.enabled=!voiceMuted; });
-  voiceStates[mp.myId]={ on:true, muted:voiceMuted };
+  voiceStates[mp.myId||"me"]={ on:true, muted:voiceMuted };
   voiceBroadcastState(false);
   voiceRender();
 });
