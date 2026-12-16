@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-38">
+<meta name="build-version" content="1216-39">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -700,7 +700,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-38</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-39</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -9323,12 +9323,17 @@ function animateKid(kid, moving, phase, dt, bend, pose){
   kid.body.rotation.x = (bend||0)*0.55;
   if(kid.tail) kid.tail.rotation.y = Math.sin(performance.now()*0.003)*0.18;
 }
-function faceTowards(obj, targetAngle, dt, speed){
+function faceTowards(obj, targetAngle, dt, speed, maxDegPerSec){
   var cur=obj.rotation.y;
   var diff=targetAngle-cur;
   while(diff>Math.PI) diff-=Math.PI*2;
   while(diff<-Math.PI) diff+=Math.PI*2;
-  obj.rotation.y = cur + diff*(1-Math.exp(-dt*(speed||10)));
+  var step=diff*(1-Math.exp(-dt*(speed||10)));   /* 平滑轉向，不瞬間跳轉 */
+  if(maxDegPerSec){
+    var maxStep=maxDegPerSec*Math.PI/180*dt;      /* 轉向速度上限（度/秒） */
+    step=Math.max(-maxStep,Math.min(maxStep,step));
+  }
+  obj.rotation.y = cur + step;
 }
 
 /* ================= 輸入 ================= */
@@ -9367,11 +9372,11 @@ function joyMove(e){
   if(d>max){ dx*=max/d; dy*=max/d; }
   var scale=r.width/joyEl.offsetWidth;joyKnob.style.transform="translate(calc(-50% + "+dx/scale+"px), calc(-50% + "+dy/scale+"px))";
   joyVec.x=dx/max; joyVec.y=-dy/max;
-  /* 原本的搖桿手感：死區 0.14，超過死區線性換算，推多少走多快 */
+  /* 固定式搖桿：底座不動、360 度移動；死區 12%，超過死區線性換算，推多少走多快 */
   var jm=Math.hypot(joyVec.x,joyVec.y);
-  if(jm<0.14){ joyVec.x=0; joyVec.y=0; }
+  if(jm<0.12){ joyVec.x=0; joyVec.y=0; }
   else{
-    var scaled=((jm-0.14)/0.86)/jm;
+    var scaled=((jm-0.12)/0.88)/jm;
     joyVec.x*=scaled; joyVec.y*=scaled;
   }
 }
@@ -11266,7 +11271,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-38）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-39）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -12561,18 +12566,30 @@ function updatePlayer(dt){
       var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);    /* 鏡頭右邊的方向 */
       var dx=fx*inp.y+rx*inp.x, dz=fz*inp.y+rz*inp.x;
       var d=Math.hypot(dx,dz); dx/=d; dz/=d;
-      var speed=2.0*mapSpeedMul()*inp.mag;   /* 不管什麼姿勢，移動都正常跑步速度 */
-      moveVel.x=dx*speed; moveVel.z=dz*speed;
+      var speed=2.0*mapSpeedMul()*inp.mag;   /* 速度隨搖桿推動幅度變化 */
+      /* 平滑加速到目標速度，避免瞬間起步；方向改變也平順 */
+      var ak=1-Math.exp(-dt*12);
+      moveVel.x+=(dx*speed-moveVel.x)*ak;
+      moveVel.z+=(dz*speed-moveVel.z)*ak;
       playerFace=Math.atan2(dx,dz);
       playerPos.x+=moveVel.x*dt;
       playerPos.z+=moveVel.z*dt;
       collide(playerPos,0.10,playerPos.y);
+      speed=Math.hypot(moveVel.x,moveVel.z);
       moving=speed>0.12;
       walkPhase+=dt*11*Math.min(1.4,speed/2.0);   /* 正常跑步動畫 */
       stepTimer-=dt;
       if(moving && stepTimer<=0){ stepTimer=0.34; sfxStep(); }
     }else{
-      moveVel.x=0; moveVel.z=0;
+      /* 放開搖桿快速停止（約 0.15 秒內停下），避免過度滑行 */
+      var dk=Math.exp(-dt*18);
+      moveVel.x*=dk; moveVel.z*=dk;
+      if(Math.hypot(moveVel.x,moveVel.z)<0.03){ moveVel.x=0; moveVel.z=0; }
+      else if(G.grounded){
+        playerPos.x+=moveVel.x*dt; playerPos.z+=moveVel.z*dt;
+        collide(playerPos,0.10,playerPos.y);
+        moving=true;
+      }
     }
   }else{
     moveVel.x=0; moveVel.z=0;   /* 不能移動時不滑行（躲好/檢查中） */
@@ -12601,7 +12618,7 @@ function updatePlayer(dt){
     }
   }
   player.group.position.copy(playerPos);
-  faceTowards(player.group,playerFace,dt,7);   /* 轉身平滑，不瞬間甩頭 */
+  faceTowards(player.group,playerFace,dt,10,900);   /* 平滑轉向，上限 900 度/秒 */
   G.moving=moving;
   /* 不管選什麼姿勢：移動時正常跑步動畫，停下來回到選的姿勢 */
   animateKid(player,moving,walkPhase,dt,playerBend,
@@ -13214,13 +13231,16 @@ function followView(dt){
   pos.x=clamp(pos.x,-ROOM.x+0.06,ROOM.x-0.06);
   pos.z=clamp(pos.z,-ROOM.z+0.06,ROOM.z-0.06);
   pos.y=clamp(pos.y,0.07,ROOM.h-0.08);
-  camera.position.copy(pos);
+  /* 攝影機平滑跟隨角色；距離太遠（換圖/重生）直接定位不拖影 */
+  if(camera.position.distanceTo(pos)>3) camera.position.copy(pos);
+  else camera.position.lerp(pos,1-Math.exp(-dt*8));
   var targetFov=baseFov;
   if(Math.abs(camera.fov-targetFov)>0.01){
     camera.fov+=(targetFov-camera.fov)*(1-Math.exp(-dt*6));
     camera.updateProjectionMatrix();
   }
-  camLookTarget.copy(look);
+  if(camLookTarget.distanceTo(look)>3) camLookTarget.copy(look);
+  else camLookTarget.lerp(look,1-Math.exp(-dt*10));
   camera.lookAt(camLookTarget);
   fpHand.visible=false; /* 愛的小手拿在鬼手上，不再用第一人稱手 */
 }
@@ -13372,7 +13392,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-38";
+  var BUILD="1216-39";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
