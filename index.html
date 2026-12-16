@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-28">
+<meta name="build-version" content="1216-29">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -691,7 +691,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-28</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-29</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -10951,7 +10951,7 @@ function mpDiscConnect(url,idx){
         ws._mpReady=true;
         var sub=[0,1].concat(mqttStr(mpLobbyTopic()),[0],mqttStr(mpChatTopic()),[0]);
         ws.send(mqttPacket(0x82,sub));
-        mpChatSetState("已連線");
+        mpChatPublishPresence();
         mpChatFlushPending();
         setTimeout(function(){ mpChatRequestHistory(idx); },700);
         setInterval(function(){ try{ if(ws.readyState===1)ws.send(new Uint8Array([0xC0,0])); }catch(e){} },15000);
@@ -10965,7 +10965,7 @@ function mpDiscConnect(url,idx){
     }
   };
   ws.onerror=function(){};
-  ws.onclose=function(){ if(!ws._refreshClose) setTimeout(function(){mpDiscConnect(url,idx);},4000); };
+  ws.onclose=function(){ ws._mpReady=false; if(typeof mpChatUpdateState==="function") mpChatUpdateState(); if(!ws._refreshClose) setTimeout(function(){mpDiscConnect(url,idx);},4000); };
 }
 setInterval(mpRenderRoomList,3000); /* 自動刷新：房間逾時自動消失、新房間自動出現 */
 /* 重新整理房間列表：清掉舊列表、重連發現通道，帶出最新可加入房間（房主每2秒廣播一次） */
@@ -10992,6 +10992,36 @@ try{
   });
 }catch(e){}
 function mpChatSetState(t){ var el=$("mpChatState"); if(el) el.textContent=t; }
+/* 大廳在線人數：每台裝置每5秒在聊天通道廣播 presence 心跳，
+   以裝置 id 去重（同一人連三個 broker 只算1人），15秒沒心跳視為離線。 */
+var mpChatPresence={};
+function mpChatAnyReady(){
+  return Object.keys(mpDiscSockets).some(function(k){
+    var ws=mpDiscSockets[k]; return ws&&ws._mpReady&&ws.readyState===1;
+  });
+}
+function mpChatOnlineCount(){
+  var now=Date.now();
+  Object.keys(mpChatPresence).forEach(function(id){
+    if(now-mpChatPresence[id]>15000) delete mpChatPresence[id];
+  });
+  if(mpChatAnyReady()) mpChatPresence[mpChatId]=now;
+  return Object.keys(mpChatPresence).length;
+}
+function mpChatUpdateState(){
+  if(!mpChatAnyReady()){ mpChatSetState("連線中…"); return; }
+  mpChatSetState("已連線"+mpChatOnlineCount()+"人");
+}
+function mpChatPublishPresence(){
+  if(mpChatPublish({ kind:"presence", from:mpChatId, ts:Date.now() }))
+    mpChatPresence[mpChatId]=Date.now();
+  mpChatUpdateState();
+}
+setInterval(mpChatPublishPresence,5000);
+setInterval(mpChatUpdateState,3000);
+document.addEventListener("visibilitychange",function(){
+  if(!document.hidden) mpChatPublishPresence();
+});
 function mpChatSave(){
   try{
     var slim=mpChatMsgs.slice(-30).map(function(m){
@@ -11082,6 +11112,10 @@ function mpChatRequestHistory(idx){
 }
 function mpChatReceive(obj){
   if(!obj||typeof obj!=="object") return;
+  if(obj.kind==="presence"){
+    if(obj.from){ mpChatPresence[String(obj.from)]=Date.now(); mpChatUpdateState(); }
+    return;
+  }
   if(obj.kind==="msg"){ mpChatAdd(obj); return; }
   if(obj.kind==="historyReq"){
     if(obj.from&&obj.from!==mpChatId&&mpChatMsgs.length){
@@ -11107,7 +11141,7 @@ function mpChatSend(){
   if(!mpChatPublish(m)){
     mpChatPending.push(m);
     mpChatSetState("連線中，訊息會自動送出");
-  }else mpChatSetState("已連線");
+  }else mpChatUpdateState();
 }
 function mpRelayHostPresence(){
   mpRelayPublish(mpTopic(mp.roomCode,"presence"),{ from:mp.myId, host:true, ts:Date.now() });
@@ -11206,7 +11240,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-28）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-29）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13290,7 +13324,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-28";
+  var BUILD="1216-29";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
