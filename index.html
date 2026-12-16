@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1216-74">
+<meta name="build-version" content="1216-75">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -714,7 +714,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-74</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-75</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -9627,13 +9627,35 @@ function propDragEnd(e){
 var audioCtx=null, soundOn=true;
 function ensureAudio(){
   if(!audioCtx){
-    try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
+    try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    audioCtx.addEventListener("statechange",function(){
+      if(audioCtx.state!=="running" && soundOn && !document.hidden &&
+         typeof mapBgmInGame==="function" && mapBgmInGame()) restoreGameAudio();
+    });
+  }catch(e){}
   }
   if(audioCtx && audioCtx.state!=="running"){
     try{ var pr=audioCtx.resume(); if(pr&&pr.catch) pr.catch(function(){}); }catch(e){}
   }
   if(audioCtx && typeof startMapBgm==="function" && typeof currentBase!=="undefined") startMapBgm(currentBase);
   return audioCtx;
+}
+/* 手機開/關麥克風會切換音訊工作階段，遊戲 AudioContext 可能被系統中斷(suspended/interrupted)，
+   BGM 計時器還在跑但沒聲音。開關麥後主動 resume 並重啟 BGM，避免音效突然不見。 */
+function restoreGameAudio(){
+  if(!soundOn) return;
+  [0,350,1000].forEach(function(ms){
+    setTimeout(function(){
+      if(!soundOn || document.hidden) return;
+      ensureAudio();
+      if(audioCtx && audioCtx.state!=="running"){
+        try{ var pr=audioCtx.resume(); if(pr&&pr.catch) pr.catch(function(){}); }catch(e){}
+      }
+      if(typeof mapBgmInGame==="function" && mapBgmInGame() && typeof currentBase!=="undefined"){
+        stopMapBgm(); startMapBgm(currentBase);
+      }
+    },ms);
+  });
 }
 function tone(f0,f1,dur,type,vol,delay){
   if(!soundOn || !audioCtx) return;
@@ -12774,7 +12796,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-74）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-75）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13546,6 +13568,7 @@ function voiceStop(announce){
   if(announce&&was) { voiceOn=false; voiceBroadcastState(false); }
   voiceReset();
   voiceAnnounce(false);
+  restoreGameAudio(); /* 關麥後恢復遊戲音效 */
 }
 function voiceEnsurePC(id){
   if(voicePCs[id]) return voicePCs[id];
@@ -13660,6 +13683,7 @@ function voiceStart(){
     voiceStarting=false; voiceStream=stream; voiceOn=true; voiceMuted=false;
     voiceStates[voiceSelfId()]={ on:true, muted:false, scope:voiceScope(), lastSeen:Date.now() };
     voiceAttachAnalyser(voiceSelfId(),stream);
+    restoreGameAudio(); /* 開麥後恢復遊戲音效 */
     voiceRender();
     voiceLastScope=voiceScope(); voiceAnnounce(true); /* 通知目前頻道並詢問誰也開著語音 */
     Object.keys(voiceStates).forEach(voiceMaybeCall);
@@ -15181,7 +15205,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1216-74";
+  var BUILD="1216-75";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
