@@ -390,7 +390,7 @@ document.addEventListener("touchmove", function(e){
     <button id="voiceBtn" type="button" aria-label="手機語音麥克風，預設關閉" title="手機語音麥克風（預設關）">🎤 麥克風：關</button>
     <button id="voiceMuteBtn" type="button" hidden>🔇 靜音</button>
     <div id="voiceWho"></div>
-    <div id="tools"><button class="tool" id="pauseBtn" aria-label="暫停">Ⅱ</button><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
+    <div id="tools"><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
   </div>
   <div id="moves" aria-label="姿勢"><button class="tool poseBtn" id="poseBtn0" type="button" title="站立"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L7 12 M12 9 L17 12 M12 13 L8 20 M12 13 L16 20"/></svg><span>站立</span></button><button class="tool poseBtn" id="poseBtn1" type="button" title="蹲下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 L10 12 M11 9 L7 14 M11 9 L15 13 M10 12 L6 15 L6 20 M10 12 L15 14 L16 20"/></svg><span>蹲下</span></button><button class="tool poseBtn" id="poseBtn6" type="button" title="趴下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4.5" cy="16.5" r="2.3"/><path d="M7 17 H16 M8 17 L5 20.5 M16 17 L21 14.5 M16 17 L21 19.5"/></svg><span>趴下</span></button><button class="tool poseBtn" id="poseBtn2" type="button" title="坐下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L8 14 M12 9 L16 14 M12 13 H17 V20 M12 13 H15 V20"/></svg><span>坐下</span></button><button class="tool poseBtn" id="poseBtn5" type="button" title="舉手"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L6 3.5 M12 9 L18 3.5 M12 13 L8 20 M12 13 L16 20"/></svg><span>舉手</span></button></div>
   <div id="toast"></div>
@@ -656,7 +656,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-14</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1216-15</p>
         <div id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 聊天室</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！有人開房間會顯示在上方房間列表。</p></div>
@@ -10343,7 +10343,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-14）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1216-15）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -12085,7 +12085,7 @@ function resumePlay(){
   if(paused){G.startTime+=performance.now()-pausedAt;lastT=performance.now();}
   paused=false;$("options").hidden=true;
 }
-$("configBtn").onclick=settings;$("pauseBtn").onclick=settings;
+$("configBtn").onclick=settings;
 $("resumeGame").onclick=resumePlay;
 $("menuBack").onclick=function(){resumePlay();$("btnMenu").click();};
 document.addEventListener("visibilitychange",function(){if(document.hidden&&!G.multi&&activePlay()){settings();}});
@@ -12108,7 +12108,6 @@ function setMove(n){   /* 五種人形姿勢：站立/蹲下/趴下/坐下/舉�
 [0,1,6,2,5].forEach(function(n){ var b=$("poseBtn"+n); if(b) b.onclick=function(){setMove(n);}; });
 function mobileHud(){
   $("moves").hidden=!activePlay()||isSeekerRole();   /* 鬼無姿勢按鈕，固定站立尋找 */
-  $("pauseBtn").hidden=!!G.multi;
   [0,1,6,2,5].forEach(function(n){ var b=$("poseBtn"+n); if(b) b.classList.toggle("on",G.pose===n); });
 }
 var viewRay=new THREE.Raycaster(),occlusionTargets=[],faded=new Map(),occlusionClock=0;
