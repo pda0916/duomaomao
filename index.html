@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-145">
+<meta name="build-version" content="1217-146">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -734,7 +734,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-145</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-146</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -5701,10 +5701,10 @@ var MESH_COLLIDERS = [];   /* 依每個模型實際範圍生成的精準碰撞�
 /* 辦公室範圍（只保留辦公室地圖，房間地圖已移除） */
 var ROOM = { x:4, z:3, h:3 };
 /* 大型多房間地圖的邊界比單一房間大很多，套用地圖時依地圖調整 */
-var MAP_BOUNDS={ mansion:[11,8], home:[11,7.5], forest:[6,4.5], office2:[7,5], haunted:[7,5], dino:[8,5.5], nightmarket:[8,5.5], shoecabinet:[7,5] };
+var MAP_BOUNDS={ mansion:[11,8], home:[11,7.5], forest:[6,4.5], office2:[7,5], haunted:[7,5], dino:[8,5.5], nightmarket:[8,5.5], shoecabinet:[7,5], twofloor:[7,5] };
 function hideSecs(){ return 30; }    /* 躲藏 30 秒（所有地圖） */
 function seekSecs(){ return 180; }  /* 鬼找人 180 秒（所有地圖） */
-function mapSpeedMul(){ return (currentBase==="mansion"||currentBase==="home"||currentBase==="forest"||currentBase==="office2"||currentBase==="haunted"||currentBase==="dino"||currentBase==="nightmarket"||currentBase==="shoecabinet")?1.25:1; } /* 大地圖走快一點 */
+function mapSpeedMul(){ return (currentBase==="mansion"||currentBase==="home"||currentBase==="forest"||currentBase==="office2"||currentBase==="haunted"||currentBase==="dino"||currentBase==="nightmarket"||currentBase==="shoecabinet"||currentBase==="twofloor")?1.25:1; } /* 大地圖走快一點 */
 
 /* ================= 辦公室地圖（照使用者辦公室照片重建） =================
    金屬網架層架（印表機、黃色影印紙盒、鍵盤、主機）、橘色長桌與黑網椅、
@@ -6618,6 +6618,7 @@ function roomZoneAt(x,z){
     return { id:best.id, name:best.name, camoName:best.camoName, camo:best.camo, dist:bestD };
   }
   if(currentBase==="toys")return {id:null,name:"拼圖地墊",camoName:"馬卡龍地墊",camo:["#ffdfa2","#91dac7","#f1aca1","#94c5e9"],dist:bestD};
+  if(currentBase==="twofloor")return {id:null,name:"客廳木地板",camoName:"淺色木地板與米白牆",camo:["#c9a06a","#e8dcc4","#a87f4e","#f4efe4"],dist:bestD};
   if(currentBase==="forest")return {id:null,name:"草地上",camoName:"森林草地",camo:["#4caf50","#3e9e4f","#63c74d","#2e7d3b"],dist:bestD};
   if(activeStation)return {id:null,name:currentBase==="reef"?"海床上":"發射平台上",camoName:currentBase==="reef"?"淺金沙地":"藍灰合金",camo:currentBase==="reef"?["#eccb91","#deb982","#ffe4b1","#ba9465"]:["#48577a","#576689","#223253","#55eeff"],dist:bestD};
   var nearWall=Math.abs(x)>ROOM.x-.75||Math.abs(z)>ROOM.z-.75;
@@ -6688,6 +6689,7 @@ function surfaceCheckPoint(px,pz,sf){
       var x=clamp(px+dir[0]*step,.35-ROOM.x,ROOM.x-.35);
       var z=clamp(pz+dir[1]*step,.35-ROOM.z,ROOM.z-.35);
       if(insideCollider(x,z,0.16))return;
+      if(currentBase==="twofloor"&&sf.top>=1.55&&z>-0.78)return; /* 二樓高處的檢查點要留在二樓地板上，鬼才會走樓梯上來查 */
       var score=Math.hypot(x-px,z-pz)-Math.abs(step-0.85)*0.4;
       if(score>bestScore){bestScore=score;best=[x,z];}
     });
@@ -6699,7 +6701,7 @@ function surfaceCheckPoint(px,pz,sf){
 function elevatedSpotCandidates(){
   var out=[],seen={};
   (typeof SURFACES!=="undefined"?SURFACES:[]).forEach(function(sf){
-    if(sf.top<0.34||sf.top>2.15||sf.hw<0.13||sf.hd<0.13)return;
+    if(sf.noElevated||sf.top<0.34||sf.top>2.15||sf.hw<0.13||sf.hd<0.13)return;
     var key=Math.round(sf.x*3)+","+Math.round(sf.z*3)+","+Math.round(sf.top*5);
     if(seen[key])return; seen[key]=1;
     for(var t=0;t<4;t++){
@@ -6787,6 +6789,7 @@ function makePlayerSearchPoint(){
   p.name=spot?spot.name:p.name;
   p.baseId=spot?spot.baseId:p.baseId;
   p.check=[best.x,best.z];
+  if(currentBase==="twofloor"&&playerPos.y>=1.2&&p.check[1]>-0.78)p.check[1]=-0.95; /* 躲二樓時鬼的檢查點也在二樓，走樓梯上來 */
   p.isPlayerPoint=true;
   return p;
 }
@@ -9481,9 +9484,231 @@ function buildShoeCabinet(){
   W.finish();
 }
 
+/* ================= 兩層樓地圖（使用者選 B 新做，鞋櫃地圖不動） =================
+   一樓客廳＋餐廳廚房，東側樓梯一階一階走上二樓臥室（床、衣櫃、書桌）。
+   二樓地板高 1.6 公尺（人物 70 公分、跳躍/爬高上限 2.55~2.6 的既有系統內），
+   樓梯 10 階、每階高 0.16（走上低階梯輔助 0.17 內）、深 0.32、寬 1.4。
+   樓板與樓梯放 colliderGroup（模型碰撞＋手動站立面），不做 landmark，
+   免得一樓樓板下的空間被 AI 路徑當成擋住；欄杆是玻璃面板（opacity .7 會生成碰撞）。 */
+var TWOFLOOR={ floorY:1.6, stairX:6.2, stairBottomZ:3.15, stairTopZ:-1.3 };
+function twofloorSurfaces(){
+  /* 二樓地板（主區＋樓梯口東側條）與每一階樓梯、柱頂：可站立面。
+     noElevated：電腦人不把二樓地板/樓梯當家具高處躲，躲二樓靠臥室家具點。 */
+  SURFACES.push({x:-0.75,z:-2.8,top:1.6,hw:6.25,hd:2.2,ux:1,uz:0,noElevated:true});
+  SURFACES.push({x:6.25,z:-2.8,top:1.6,hw:0.75,hd:2.2,ux:1,uz:0,noElevated:true});
+  for(var i=0;i<10;i++)
+    SURFACES.push({x:6.2,z:2.44-i*0.32,top:(i+1)*0.16,hw:0.7,hd:0.16,ux:1,uz:0,noElevated:true});
+  [-4,0,4].forEach(function(px){
+    SURFACES.push({x:px,z:-0.6,top:1.44,hw:0.12,hd:0.12,ux:1,uz:0,noElevated:true});
+  });
+}
+function buildTwoFloor(){
+  var W=createWorld("twofloor","兩層樓","一樓客廳・樓梯上二樓臥室",[0.5,4.2],[-6.3,4.3]),root=W.root;
+  var wallC=0xf4efe4,wall2=0xe9dfca,wood=0xc9a06a,wood2=0xa87f4e,cream=0xf7f2e6;
+  var sofaC=["#3e8e8a","#2f6f6b","#f2d492","#c9a06a"],bedC=["#f2a0a8","#ffffff","#8fc7e8","#c9a06a"],
+      wardC=["#e8dcc4","#c9a06a","#a87f4e","#f7f2e6"],kitC=["#dfe8e2","#9db8a8","#ffffff","#5a6a62"],
+      bookC=["#d95f5f","#3d8fd9","#57c785","#f2b705"],floorC=["#c9a06a","#a87f4e","#e8dcc4","#8a6a44"];
+  /* 縮圖：兩層樓剖面示意（無文字） */
+  var thumbTex=canvasTex(512,288,function(c,w,h){
+    c.fillStyle="#f4efe4";c.fillRect(0,0,w,h);
+    c.fillStyle="#8a6a44";c.fillRect(0,0,w,16);
+    c.fillStyle="#c9a06a";c.fillRect(24,140,330,14);          /* 二樓地板 */
+    c.fillStyle="#bfe3ea";c.fillRect(24,104,330,36);          /* 玻璃欄杆 */
+    c.fillStyle="#a87f4e";c.fillRect(24,100,330,6);
+    for(var j=0;j<8;j++){c.fillStyle="#c9a06a";c.fillRect(354+j*17,252-j*14,17,14);} /* 樓梯 */
+    c.fillStyle="#f2a0a8";c.fillRect(48,104,120,36);          /* 床 */
+    c.fillStyle="#ffffff";c.fillRect(48,104,34,36);
+    c.fillStyle="#e8dcc4";c.fillRect(196,52,64,88);           /* 衣櫃 */
+    c.strokeStyle="#c9a06a";c.strokeRect(196,52,64,88);
+    c.beginPath();c.moveTo(228,52);c.lineTo(228,140);c.stroke();
+    c.fillStyle="#3e8e8a";c.fillRect(48,214,150,38);          /* 沙發 */
+    c.fillStyle="#2f6f6b";c.fillRect(48,196,150,22);
+    c.fillStyle="#2a2a30";c.fillRect(250,196,86,52);          /* 電視 */
+    c.fillStyle="#8fc7e8";c.fillRect(258,204,70,36);
+    c.fillStyle="#a87f4e";c.fillRect(0,262,w,26);
+  });
+  W.thumb=thumbTex.image.toDataURL("image/jpeg",.85);
+  /* 外殼：木地板、米白牆（高 3.3）、天花板與樑、窗戶、吊燈 */
+  var shell=new THREE.Group();root.add(shell);W.wallGroup=shell;
+  var floorTex=canvasTex(512,512,function(c,w,h){
+    c.fillStyle="#c9a06a";c.fillRect(0,0,w,h);
+    for(var j=0;j<8;j++){c.fillStyle=j%2?"#bf955e":"#d2aa72";c.fillRect(0,j*64,w,64);
+      c.strokeStyle="#a87f4e";c.lineWidth=3;c.beginPath();c.moveTo(0,j*64);c.lineTo(w,j*64);c.stroke();
+      c.beginPath();c.moveTo((j*173)%512,j*64);c.lineTo((j*173)%512,j*64+64);c.stroke();}
+    for(var k=0;k<900;k++){c.fillStyle="rgba(138,106,68,.35)";c.fillRect(k*197%512,k*k*31%512,14,2);}
+  });
+  floorTex.wrapS=floorTex.wrapT=THREE.RepeatWrapping;floorTex.repeat.set(4,3);
+  var floor=new THREE.Mesh(new THREE.PlaneGeometry(14.4,10.4),
+    new THREE.MeshStandardMaterial({map:floorTex,roughness:.6}));
+  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;shell.add(floor);
+  shell.add(box(14.4,3.3,.18,wallC,0,1.65,-5.09),box(14.4,3.3,.18,wall2,0,1.65,5.09),
+            box(.18,3.3,10.4,wallC,-7.09,1.65,0),box(.18,3.3,10.4,wall2,7.09,1.65,0));
+  shell.add(box(14.4,.1,.05,wood2,0,.05,-4.97),box(14.4,.1,.05,wood2,0,.05,4.97),
+            box(.05,.1,10.4,wood2,-6.97,.05,0),box(.05,.1,10.4,wood2,6.97,.05,0));
+  var ceil=new THREE.Mesh(new THREE.PlaneGeometry(14.4,10.4),mat(0xfbf7ec,.95));
+  ceil.rotation.x=Math.PI/2;ceil.position.y=3.3;shell.add(ceil);
+  [-4.5,0,4.5].forEach(function(bx){ shell.add(box(.22,.24,10.4,wood2,bx,3.18,0)); });
+  /* 南牆大窗＋東牆高窗（色塊窗框，無文字） */
+  [[-2.6,1.9,3.4,1.5,4.97],[2.8,1.9,2.6,1.5,4.97]].forEach(function(wn){
+    shell.add(box(wn[2],wn[3],.06,0xbfe3f2,wn[0],wn[1],wn[4]));
+    shell.add(box(wn[2]+.12,.09,.09,cream,wn[0],wn[1]+wn[3]/2,wn[4]-.02));
+    shell.add(box(wn[2]+.12,.09,.09,cream,wn[0],wn[1]-wn[3]/2,wn[4]-.02));
+    shell.add(box(.07,wn[3],.08,cream,wn[0],wn[1],wn[4]-.02));
+  });
+  shell.add(box(.06,1.1,2.2,0xbfe3f2,6.97,2.45,-2.6),box(.09,.09,2.32,cream,6.95,3.02,-2.6),
+            box(.09,.09,2.32,cream,6.95,1.88,-2.6));
+  /* 西南入口門（鬼從這裡進來） */
+  var door=new THREE.Group();door.position.set(-6.3,0,4.96);shell.add(door);
+  door.add(box(1.15,2.25,.07,wood,0,1.13,0),box(1.29,.09,.1,wood2,0,2.3,0),
+           box(.08,2.3,.1,wood2,-.62,1.15,0),box(.08,2.3,.1,wood2,.62,1.15,0),
+           ball(.05,0xf2c81e,.42,1.05,-.07));
+  /* 吊燈：一樓客廳開敞區＋二樓臥室（樓板下用吸頂燈） */
+  [[-2.6,2.4,2.55],[2.6,2.4,2.55],[-3,-3,3.0],[2.5,-3,3.0]].forEach(function(p){
+    shell.add(cyl(.015,.015,3.3-p[2],0x8a6a44,p[0],(3.3+p[2])/2,p[1],8));
+    shell.add(cyl(.09,.24,.24,0xf7e8c8,p[0],p[2],p[1],18));
+    shell.add(ball(.07,0xfff3cc,p[0],p[2]-.13,p[1]));
+  });
+  [[-3,-3],[2,-3]].forEach(function(p){ shell.add(cyl(.3,.36,.07,0xf7e8c8,p[0],1.4,p[1],20)); });
+  /* 樓板＋樓梯＋欄杆（colliderGroup：模型碰撞，站立面由 twofloorSurfaces 補） */
+  var slabG=new THREE.Group();root.add(slabG);W.colliderGroup=slabG;
+  var slabTopM=new THREE.MeshStandardMaterial({map:floorTex,roughness:.6});
+  var slabEdgeM=mat(wood2,.7),slabBotM=mat(0xf1e9d8,.9);
+  function slabPiece(cx,cz,w,d){
+    var m=new THREE.Mesh(new THREE.BoxGeometry(w,.16,d),
+      [slabEdgeM,slabEdgeM,slabTopM,slabBotM,slabEdgeM,slabEdgeM]);
+    m.position.set(cx,1.52,cz);m.castShadow=true;m.receiveShadow=true;slabG.add(m);
+  }
+  slabPiece(-0.75,-2.8,12.5,4.4);       /* 主區 x[-7,5.5] z[-5,-0.6] */
+  slabPiece(6.25,-2.8,1.5,4.4);         /* 樓梯口東側條 x[5.5,7] z[-5,-0.6]，與頂階相接無空隙 */
+  slabG.add(box(12.5,.07,.06,wood2,-0.75,1.56,-0.57));   /* 樓板邊飾條 */
+  [-4,0,4].forEach(function(px){        /* 樓板下支撐柱（可爬，柱頂可站） */
+    slabG.add(box(.24,1.44,.24,cream,px,.72,-0.6));
+    slabG.add(box(.32,.08,.32,wood2,px,1.4,-0.6));
+    slabG.add(box(.32,.08,.32,wood2,px,.04,-0.6));
+  });
+  /* 樓梯：10 階實心木階，東牆邊由南往北上樓 */
+  for(var si=0;si<10;si++){
+    var top=(si+1)*0.16, sz=2.44-si*0.32;
+    slabG.add(box(1.4,top,.32,si%2?0xbf955e:wood,6.2,top/2,sz));
+    slabG.add(box(1.44,.03,.05,wood2,6.2,top-.015,sz+.145));   /* 踏面鼻條 */
+  }
+  /* 玻璃欄杆：樓板邊＋樓梯口西側＋樓梯斜面（opacity .7 生成碰撞，跳得過去、走不過去） */
+  var glassM=new THREE.MeshStandardMaterial({color:0xbfe3ea,transparent:true,opacity:0.7,roughness:.15});
+  function glass(w,h,d,x,y,z,rx){
+    var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),glassM);
+    m.position.set(x,y,z);if(rx)m.rotation.x=rx;m.receiveShadow=true;slabG.add(m);return m;
+  }
+  glass(12.5,.5,.05,-0.75,1.85,-0.6);
+  slabG.add(box(12.5,.06,.11,wood2,-0.75,2.13,-0.6));
+  for(var pi=0;pi<7;pi++) slabG.add(box(.05,.5,.05,wood2,-6.8+pi*2.03,1.85,-0.6));
+  var slope=Math.atan2(1.6,3.2), slopeLen=Math.hypot(3.2,1.6)+.25;
+  glass(.05,.5,slopeLen,5.43,1.28,0.92,slope);
+  var handrail=box(.1,.06,slopeLen,wood2,5.43,1.56,0.92);handrail.rotation.x=slope;slabG.add(handrail);
+  var wallRail=box(.08,.06,slopeLen,wood2,6.9,1.35,0.92);wallRail.rotation.x=slope;slabG.add(wallRail);
+  slabG.add(box(.07,.95,.07,wood2,5.43,.48,2.62));       /* 樓梯口扶手柱 */
+  slabG.add(ball(.06,wood2,5.43,.99,2.62));
+  /* 地毯（一樓客廳＋二樓床邊，薄片不擋人） */
+  var rug1=new THREE.Mesh(new THREE.PlaneGeometry(4.4,3),mat(0xe8b4b8,.95));
+  rug1.rotation.x=-Math.PI/2;rug1.position.set(-2.6,.012,3.4);rug1.receiveShadow=true;shell.add(rug1);
+  var rug2=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1.8),mat(0xa8c8e8,.95));
+  rug2.rotation.x=-Math.PI/2;rug2.position.set(-4.4,1.612,-1.9);rug2.receiveShadow=true;slabG.add(rug2);
+  /* ===== 一樓家具 ===== */
+  var g=W.landmark("sofa","沙發",-2.6,2.7,2.6,1,.62,[0,-1],sofaC);
+  g.add(rbox(2.6,.42,1,.09,0x3e8e8a,0,.28,0),rbox(2.6,.62,.26,.09,0x2f6f6b,0,.55,-.4),
+        rbox(.3,.34,1,.08,0x2f6f6b,-1.18,.55,0),rbox(.3,.34,1,.08,0x2f6f6b,1.18,.55,0),
+        rbox(.72,.16,.66,.06,0xf2d492,-.62,.52,.08),rbox(.72,.16,.66,.06,0x57b8b2,.62,.52,.08),
+        rbox(.4,.4,.14,.06,0xf2a0a8,-.95,.66,-.24),rbox(.4,.4,.14,.06,0xf7f2e6,.95,.66,-.24));
+  g=W.landmark("coffee","茶几",-2.6,3.85,1.5,.75,.45,[1,0],floorC);
+  g.add(rbox(1.5,.07,.75,.03,wood,0,.42,0),box(1.3,.05,.55,wood2,0,.14,0));
+  [[-.66,-.29],[.66,-.29],[-.66,.29],[.66,.29]].forEach(function(q){g.add(box(.07,.4,.07,wood2,q[0],.2,q[1]));});
+  g.add(box(.34,.05,.26,0xd95f5f,-.35,.48,0),cyl(.07,.055,.1,0xffffff,.42,.5,.12,14));
+  g=W.landmark("tvstand","電視櫃",-2.6,4.58,2.6,.55,.55,[1,0],floorC);
+  g.add(rbox(2.6,.5,.55,.04,wood,0,.27,0),box(2.3,.06,.04,wood2,0,.3,-.28),
+        box(.05,.3,.04,0x8a6a44,-.6,.27,-.29),box(.05,.3,.04,0x8a6a44,.6,.27,-.29));
+  g.add(box(1.7,1,.06,0x2a2a30,0,1.12,.12),box(1.54,.86,.03,0x8fc7e8,0,1.12,.08),
+        box(.5,.3,.02,0xf7f2e6,-.35,1.24,.06),ball(.14,0xf2c81e,.42,1.3,.06));
+  g=W.landmark("bookshelf","書櫃",-6.55,1.1,.7,2.4,1.5,[1,0],bookC);
+  g.add(box(.7,1.5,2.4,wood2,0,.75,0));
+  for(var sh=0;sh<3;sh++){
+    g.add(box(.06,.05,2.24,wood,.34,.28+sh*.48,0));
+    for(var bk=0;bk<9;bk++)
+      g.add(box(.3,.34,.16,[0xd95f5f,0x3d8fd9,0x57c785,0xf2b705,0xb48ce8][(bk+sh)%5],
+                .2,.48+sh*.48,-.96+bk*.24));
+  }
+  g=W.landmark("dining","餐桌",-3.2,-3.1,2.3,1.3,.78,[0,1],floorC);
+  g.add(rbox(2.3,.08,1.3,.03,wood,0,.74,0));
+  [[-1.02,-.52],[1.02,-.52],[-1.02,.52],[1.02,.52]].forEach(function(q){g.add(box(.09,.72,.09,wood2,q[0],.36,q[1]));});
+  [[-.7,-.95],[.7,-.95],[-.7,.95],[.7,.95]].forEach(function(q){
+    g.add(rbox(.48,.07,.48,.03,0x8fc7e8,q[0],.46,q[1]));
+    g.add(rbox(.48,.55,.07,.03,0x6aa8cc,q[0],.78,q[1]+(q[1]>0?.24:-.24)));
+    g.add(box(.42,.44,.42,0x6aa8cc,q[0],.22,q[1]));
+  });
+  g.add(cyl(.3,.24,.1,0xffffff,0,.83,0,18),ball(.09,0xd95f5f,-.1,.92,.05),ball(.09,0xf2b705,.12,.92,-.06),
+        ball(.09,0x57c785,.02,.92,.14));
+  g=W.landmark("kitchen","廚房流理台",0.9,-4.55,3.6,.85,.92,[0,1],kitC);
+  g.add(rbox(3.6,.86,.85,.04,0xdfe8e2,0,.45,0),box(3.7,.07,.92,0xffffff,0,.92,0));
+  [-1.2,0,1.2].forEach(function(dx){g.add(box(.04,.6,.04,0x9db8a8,dx,.45,.44));});
+  g.add(box(.8,.04,.55,0xb9c8c0,-.9,.96,0),cyl(.05,.05,.22,0x9aa2a6,-.9,1.08,-.28,10));
+  [[.75,-.18],[1.15,-.18],[.75,.18],[1.15,.18]].forEach(function(q){
+    var ring=cyl(.13,.13,.02,0x2a2a30,q[0],.97,q[1],18);g.add(ring);});
+  g.add(cyl(.16,.13,.16,0xd95f5f,1.55,1.04,.1,16));
+  g=W.landmark("fridge","冰箱",3.6,-4.5,.95,.95,1.38,[0,1],kitC);
+  g.add(rbox(.95,1.38,.95,.05,0xeef3f6,0,.69,0),box(.97,.04,.97,0xc8d4dc,0,.92,0),
+        box(.05,.5,.05,0x9aa2a6,-.36,.62,.5),box(.05,.3,.05,0x9aa2a6,-.36,1.12,.5),
+        box(.3,.4,.02,0xf2d492,.15,1.1,.49),box(.22,.26,.02,0xf2a0a8,-.18,.55,.49));
+  g=W.landmark("plant","盆栽",-6.35,3.2,.75,.75,.95,[1,0],["#57c785","#2e7d3b","#c96a4a","#f4efe4"]);
+  g.add(cyl(.3,.22,.45,0xc96a4a,0,.23,0,16),cyl(.04,.05,.5,0x7a4a2b,0,.65,0,10),
+        ball(.34,0x57c785,0,1.02,0),ball(.26,0x2e7d3b,-.24,.86,.1),ball(.26,0x63c74d,.24,.88,-.08));
+  /* ===== 二樓臥室家具（模型 y+1.6，躲藏點高度同步抬到二樓） ===== */
+  function upSpot(){ var sp=MAP_SPOTS.twofloor[MAP_SPOTS.twofloor.length-1];
+    sp.peek[1]=1.6; sp.eye[1]=1.95; }
+  g=W.landmark("bed","床",-4.6,-3.3,2.4,1.8,2.08,[0,1],bedC); upSpot();
+  g.add(rbox(2.4,.3,1.8,.05,wood,0,1.78,0),rbox(2.3,.22,1.7,.07,0xffffff,0,2.0,0),
+        rbox(2.34,.14,1.16,.06,0xf2a0a8,0,2.06,.26),
+        rbox(2.4,.85,.16,.05,wood2,0,2.05,-.86),
+        rbox(.72,.16,.44,.06,0xffffff,-.56,2.12,-.58),rbox(.72,.16,.44,.06,0xdff0ff,.56,2.12,-.58),
+        ball(.17,0xf2d492,.7,2.2,.42));
+  g=W.landmark("wardrobe","衣櫃",-0.8,-4.55,2.7,.85,2.6,[0,1],wardC); upSpot();
+  g.add(rbox(2.7,1,.85,.04,0xe8dcc4,0,2.1,0),
+        box(.04,.86,.04,wood2,-.45,2.1,.44),box(.04,.86,.04,wood2,.45,2.1,.44),
+        box(.05,.34,.05,0x8a6a44,-.56,2.1,.46),box(.05,.34,.05,0x8a6a44,-.34,2.1,.46),
+        box(.05,.34,.05,0x8a6a44,.34,2.1,.46),box(.05,.34,.05,0x8a6a44,.56,2.1,.46),
+        box(2.74,.07,.89,wood2,0,2.63,0));
+  g=W.landmark("desk2","書桌",2.9,-4.5,1.9,.85,2.36,[0,1],floorC); upSpot();
+  g.add(rbox(1.9,.07,.85,.03,wood,0,2.33,0));
+  [[-.86,-.34],[.86,-.34],[-.86,.34],[.86,.34]].forEach(function(q){g.add(box(.08,.72,.08,wood2,q[0],1.97,q[1]));});
+  g.add(box(.62,.42,.05,0x2a2a30,-.3,2.62,-.24),box(.54,.34,.02,0x8fc7e8,-.3,2.62,-.21),
+        box(.56,.04,.22,0xf7f2e6,-.3,2.39,.12),box(.36,.05,.28,0xd95f5f,.58,2.4,.05),
+        cyl(.06,.045,.14,0xf2b705,.82,2.44,-.2,12));
+  g.add(rbox(.5,.07,.5,.03,0xb48ce8,0,2.06,.78),rbox(.5,.55,.07,.03,0x9a72cc,0,2.36,1.02),
+        box(.44,.44,.44,0x9a72cc,0,1.83,.78));
+  g=W.landmark("dresser","斗櫃",-6.55,-1.7,.7,1.9,2.36,[1,0],wardC); upSpot();
+  g.add(rbox(.7,.76,1.9,.04,0xe8dcc4,0,1.98,0));
+  [-.6,0,.6].forEach(function(dz){g.add(box(.04,.6,.05,wood2,.36,1.98,dz));
+    g.add(ball(.04,0x8a6a44,.38,1.98,dz));});
+  g.add(box(.4,.3,.5,0xf2a0a8,0,2.52,-.5),cyl(.14,.1,.24,0x57c785,0,2.48,.55,14));
+  g=W.landmark("toychest","玩具箱",1.2,-1.4,1.5,.75,2.12,[0,-1],bookC); upSpot();
+  g.add(rbox(1.5,.52,.75,.05,0x3d8fd9,0,1.86,0),rbox(1.56,.09,.81,.04,0xf2b705,0,2.16,0),
+        ball(.16,0xd95f5f,-.45,2.28,.1),ball(.13,0x57c785,.05,2.26,-.12),
+        box(.26,.26,.26,0xb48ce8,.48,2.3,.08));
+  /* 可拖紙箱（一樓） */
+  [[4.7,4.1],[-5.9,-1.9]].forEach(function(p,i){
+    var pg=W.prop("tfbox"+i,p[0],p[1],.55,.55);
+    pg.add(box(.55,.42,.55,0xc9a06a,0,.21,0),box(.47,.3,.47,0xb8905a,.04,.57,.02),
+           box(.56,.05,.2,0xa87f4e,0,.44,0));
+  });
+  W.finish();
+  /* AI 路徑/自由躲藏避開樓梯與支撐柱的平面範圍（玩家碰撞走模型碰撞盒，不受影響） */
+  MAP_COLLIDERS.twofloor.push(
+    {minX:5.5,maxX:6.9,minZ:-0.92,maxZ:2.6},
+    {minX:-4.12,maxX:-3.88,minZ:-0.72,maxZ:-0.48},
+    {minX:-0.12,maxX:0.12,minZ:-0.72,maxZ:-0.48},
+    {minX:3.88,maxX:4.12,minZ:-0.72,maxZ:-0.48});
+}
+
 function initStations(){
   officeProps=movableProps;officeMeshes=movableMeshes;
-  buildHome();buildOffice2();buildHaunted();buildMansion();buildForest();buildOrbit();buildReef();buildToyRoom();buildDino();buildNightMarket();buildShoeCabinet();MAP_BASES=captureBases();
+  buildHome();buildOffice2();buildHaunted();buildMansion();buildForest();buildOrbit();buildReef();buildToyRoom();buildDino();buildNightMarket();buildShoeCabinet();buildTwoFloor();MAP_BASES=captureBases();
 }
 function switchWorld(base){
   activeStation=stationMaps[base]||null;
@@ -9499,7 +9724,7 @@ function switchWorld(base){
   if(base==="dino"){scene.background.setHex(0xffd9a0);scene.fog=null;ceilLight.color.setHex(0xfff0cc);lampLight.color.setHex(0xffd9a3);return;}
   if(base==="nightmarket"){scene.background.setHex(0x141c38);scene.fog=new THREE.FogExp2(0x1a2340,.028);ceilLight.color.setHex(0xffd9a3);ceilLight.intensity=11;lampLight.color.setHex(0xffb36b);lampLight.intensity=5;moonLight.intensity=.7;return;}
   if(base==="forest"){scene.background.setHex(0xbfe8ff);scene.fog=null;ceilLight.color.setHex(0xfff2cc);lampLight.color.setHex(0xffe0a3);return;}
-  if(base==="mansion"||base==="home"||base==="office2"||base==="shoecabinet"){scene.background.setHex(0xe8dcc4);scene.fog=null;ceilLight.color.setHex(0xffe4b8);lampLight.color.setHex(0xffc37a);return;}
+  if(base==="mansion"||base==="home"||base==="office2"||base==="shoecabinet"||base==="twofloor"){scene.background.setHex(0xe8dcc4);scene.fog=null;ceilLight.color.setHex(0xffe4b8);lampLight.color.setHex(0xffc37a);return;}
   if(base==="toys"){scene.background.setHex(0xffdfa2);scene.fog=null;ceilLight.color.setHex(0xfff5df);lampLight.color.setHex(0xffc997);return;}
   scene.background.setHex(sea?0x389cab:activeStation?0x100c34:0xe8dcc4);
   scene.fog=sea?new THREE.FogExp2(0x48adbc,.088):null;
@@ -9561,8 +9786,8 @@ function applyMap(base, state){
   currentBase=base;
   setOfficeSize(base==="office"&&(!state||state.officePlan===2));
   if(MAP_BOUNDS[base]){ ROOM.x=MAP_BOUNDS[base][0]; ROOM.z=MAP_BOUNDS[base][1]; }
-  moonLight.shadow.camera.left=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet")?-12:-6; moonLight.shadow.camera.right=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet")?12:6;
-  moonLight.shadow.camera.top=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet")?10:6; moonLight.shadow.camera.bottom=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet")?-10:-6;
+  moonLight.shadow.camera.left=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet"||base==="twofloor")?-12:-6; moonLight.shadow.camera.right=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet"||base==="twofloor")?12:6;
+  moonLight.shadow.camera.top=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet"||base==="twofloor")?10:6; moonLight.shadow.camera.bottom=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet"||base==="twofloor")?-10:-6;
   moonLight.shadow.camera.updateProjectionMatrix();
   switchWorld(base);
   SPOTS=MAP_SPOTS[base];
@@ -9615,7 +9840,9 @@ function applyMap(base, state){
     it.groups.forEach(addMeshColliders);
   });
   if(activeStation&&activeStation.wallGroup) addMeshColliders(activeStation.wallGroup);
+  if(activeStation&&activeStation.colliderGroup) addMeshColliders(activeStation.colliderGroup);
   if(base==="reef"||base==="toys") bridgeSurface();
+  if(base==="twofloor") twofloorSurfaces();
   prepareView();
   if(typeof startMapBgm==="function") startMapBgm(base);
   buildClueProps();
@@ -10046,6 +10273,9 @@ var MAP_BGM={
   shoecabinet:{ tempo:330, type:"triangle", vol:0.032,
             melody:[72,0,76,79,0,76,74,0,72,0,69,72,74,0,0,0],
             bass:[45,0,52,0,48,0,52,0,45,0,52,0,43,0,50,0] },
+  twofloor:{ tempo:360, type:"sine", vol:0.04,
+            melody:[72,0,76,79,0,81,79,76,74,0,72,74,76,0,0,0],
+            bass:[48,0,55,0,53,0,55,0,48,0,55,0,50,0,55,0] },
   orbit:  { tempo:520, type:"sine", vol:0.035,
             melody:[76,0,0,0,0,0,83,0,0,0,79,0,0,0,0,0],
             bass:[41,0,0,0,0,0,0,0,39,0,0,0,0,0,0,0] }
@@ -10056,6 +10286,11 @@ function bgmAmbience(map,step){
     if(r<0.08) bgmChirp(900,500,0.12,0.016);                       /* 鞋櫃門喀聲 */
     else if(r<0.13) bgmNote(84,0.4,"sine",0.012);                  /* 遠處提示音 */
     else if(r<0.18) bgmChirp(500,320,0.2,0.014);                   /* 腳步回音 */
+  }
+  if(map==="twofloor"){
+    if(r<0.07) bgmChirp(300,190,0.16,0.016);                       /* 樓梯木板吱聲 */
+    else if(r<0.12) bgmNote(84,0.5,"sine",0.013);                  /* 溫馨小鈴 */
+    else if(r<0.17) bgmChirp(1500,1500,0.05,0.01);                 /* 時鐘滴答 */
   }
   if(map==="haunted"){
     if(r<0.10) bgmChirp(160+Math.random()*80,70,0.9,0.035);            /* 木門吱呀/怪聲 */
@@ -10125,6 +10360,7 @@ function startMapBgm(base){
   else if(base==="forest"){ bgmNoise(700,0.022,0.09,0.014); }            /* 林間微風 */
   else if(base==="orbit"){ bgmNoise(180,0.02,0.05,0.008); }              /* 太空艙低鳴 */
   else if(base==="office2"||base==="shoecabinet"){ bgmNoise(900,0.008,0.2,0.003); } /* 冷氣聲 */
+  else if(base==="twofloor"){ bgmNoise(650,0.01,0.16,0.004); }      /* 家裡底噪 */
   else if(base==="dino"){ bgmNoise(600,0.02,0.08,0.012); }               /* 叢林風聲 */
   else if(base==="nightmarket"){ bgmNoise(420,0.03,0.16,0.016); }        /* 夜市人聲底噪 */
   function tick(){
@@ -10247,6 +10483,40 @@ function supportHeight(x,z,maxTop){
   }
   return best;
 }
+/* 頭頂上方樓板/桌面：跳躍與爬牆不能穿過去（兩層樓樓板下跳不高過樓板底）。
+   回傳腳底最高可到多少，沒有遮擋回傳 Infinity。 */
+function overheadCeiling(x,z,feetY){
+  var best=Infinity;
+  var list=(typeof MESH_COLLIDERS!=="undefined"&&MESH_COLLIDERS.length)?MESH_COLLIDERS:[];
+  for(var i=0;i<list.length;i++){
+    var c=list[i];
+    var minY=(c.minY===undefined?0:c.minY);
+    if(minY<=feetY+0.10) continue;                 /* 已在頭頂高度以下：站在上面/旁邊，不擋 */
+    if(x<c.minX-0.02||x>c.maxX+0.02||z<c.minZ-0.02||z>c.maxZ+0.02) continue;
+    if(minY-0.42<best) best=minY-0.42;
+  }
+  return best;
+}
+/* 隔著樓板不能打到人：鬼與目標之間有大片樓板（minY>0.9、平面夠大）擋住就打不到，
+   從樓梯口/欄杆邊斜打過去不受影響；桌子櫃子等家具不擋（照舊可隔著揮）。 */
+function ghostHitBlocked(x1,y1,z1,x2,y2,z2){
+  var lo=Math.min(y1,y2), hi=Math.max(y1,y2);
+  if(hi-lo<0.5) return false;
+  var list=(typeof MESH_COLLIDERS!=="undefined"&&MESH_COLLIDERS.length)?MESH_COLLIDERS:[];
+  for(var i=0;i<list.length;i++){
+    var c=list[i];
+    var minY=(c.minY===undefined?0:c.minY), maxY=(c.maxY===undefined?3:c.maxY);
+    if(minY<=0.9||minY<=lo+0.45||maxY>hi+0.02) continue;
+    var sx=c.maxX-c.minX, sz=c.maxZ-c.minZ;
+    if(!((sx>2.5&&sz>1.2)||(sz>2.5&&sx>1.2))) continue;   /* 只認樓板這種大片水平面 */
+    var t0=(minY-y1)/(y2-y1), t1=(maxY-y1)/(y2-y1);
+    var tm=(t0+t1)/2;
+    if(tm<0||tm>1) continue;
+    var px=x1+(x2-x1)*tm, pz=z1+(z2-z1)*tm;
+    if(px>=c.minX-0.02&&px<=c.maxX+0.02&&pz>=c.minZ-0.02&&pz<=c.maxZ+0.02) return true;
+  }
+  return false;
+}
 function collide(pos, r, feetY, ignore){
   feetY=feetY||0;
   var playerH=0.30;   /* 小人物身高，頭頂以上的桌面/隔板不擋、腳下頂面可站 */
@@ -10274,7 +10544,7 @@ function collide(pos, r, feetY, ignore){
           var o=list[j];
           if(o===c) continue;
           var oMin=(o.minY===undefined?0:o.minY), oMax=(o.maxY===undefined?3:o.maxY);
-          if(oMin<maxY+playerH && oMax>maxY+0.05 &&
+          if(oMin>feetY+playerH-0.05 && oMin<maxY+playerH && oMax>maxY+0.05 &&
              pos.x>o.minX-r && pos.x<o.maxX+r && pos.z>o.minZ-r && pos.z<o.maxZ+r){ overhead=true; break; }
         }
         if(!overhead){
@@ -10319,7 +10589,7 @@ function segmentClear(ax,az,bx,bz){
   return true;
 }
 var LANE_POINTS=[[0,-0.2],[-2.85,-0.2],[2.25,-0.2],[0,-2.05],[2.25,-1.55],[-2.85,0.7],[2.3,1.55],[0,1.62],[-1.9,1.62],[1.95,2.35],[-2.85,-2.05],[2.45,0.55],[-0.55,-0.2],[1.6,-2.05],[-2.2,2.35]];
-function findPath(ax,az,bx,bz){
+function findPathInner(ax,az,bx,bz){
   if(segmentClear(ax,az,bx,bz)) return [[bx,bz]];
   var lanes=LANE_POINTS;
   if(currentBase==="home"){
@@ -10361,6 +10631,18 @@ function findPath(ax,az,bx,bz){
   var path=[], cur=n-1;
   while(cur>0){ path.unshift(nodes[cur]); cur=prev[cur]; }
   return path;
+}
+/* 兩層樓：起訖在不同樓層時，電腦鬼經樓梯上下樓（一階一階走，高度在 updateSeeker 貼樓梯面） */
+function findPath(ax,az,bx,bz,ay,by){
+  if(currentBase==="twofloor" && ay!==undefined && by!==undefined && (ay<1.2)!==(by<1.2)){
+    var up=by>=1.2, sx=TWOFLOOR.stairX;
+    var a=up?[sx,TWOFLOOR.stairBottomZ]:[sx,TWOFLOOR.stairTopZ];
+    var b=up?[sx,TWOFLOOR.stairTopZ]:[sx,TWOFLOOR.stairBottomZ];
+    return findPathInner(ax,az,a[0],a[1])
+      .concat([[sx,2.44],[sx,-0.76],b])
+      .concat(findPathInner(b[0],b[1],bx,bz));
+  }
+  return findPathInner(ax,az,bx,bz);
 }
 
 /* ================= 家具互動動畫 ================= */
@@ -11246,7 +11528,7 @@ function checkAround(){
     hiders.forEach(function(c){
       if(c.found||!c.spot) return;
       var d=Math.hypot(c.group.position.x-playerPos.x,c.group.position.z-playerPos.z);
-      if(d<=bestD && ghostHitVerticalOk(c.group.position.y,playerPos.y)){ bestD=d; hider=c; }
+      if(d<=bestD && ghostHitVerticalOk(c.group.position.y,playerPos.y) && !ghostHitBlocked(playerPos.x,playerPos.y,playerPos.z,c.group.position.x,c.group.position.y,c.group.position.z)){ bestD=d; hider=c; }
     });
     if(hider){
       var spot=hider.spot;
@@ -11477,11 +11759,11 @@ function seekerNextSpot(){
     showToast("鬼找累了，放棄了！",3000);
     var spotName=G.hiddenSpot?G.hiddenSpot.name:"房間裡";
     endGame(true,G.mpFound?"同伴躲成功了！":"你躲成功了！","鬼巡查了整個房間、檢查了 "+G.seekerChecks+" 個地方，最後放棄離開。"+(G.mpFound?"你雖然被找到，同伴成功躲到最後！":"你一直小小的躲在"+spotName+"，保護色完成度 "+Math.round(G.camoMatch*100)+"%，太厲害了！"));
-    var leaveTo=doorEntry(); seekerState={ mode:"leave", path:findPath(seeker.group.position.x,seeker.group.position.z,leaveTo[0],leaveTo[1]), spot:null, wait:0 };
+    var leaveTo=doorEntry(); seekerState={ mode:"leave", path:findPath(seeker.group.position.x,seeker.group.position.z,leaveTo[0],leaveTo[1],seeker.group.position.y,0), spot:null, wait:0 };
     return;
   }
   var spot=G.seekerQueue.shift();
-  seekerState={ mode:"go", path:findPath(seeker.group.position.x,seeker.group.position.z,spot.check[0],spot.check[1]), spot:spot, wait:0 };
+  seekerState={ mode:"go", path:findPath(seeker.group.position.x,seeker.group.position.z,spot.check[0],spot.check[1],seeker.group.position.y,spot.peek?spot.peek[1]:0), spot:spot, wait:0 };
 }
 function seekerArriveCheck(spot){
   seekerState={ mode:"check", path:[], spot:spot, wait:0 };
@@ -11490,9 +11772,10 @@ function seekerArriveCheck(spot){
   seekerBend=spot.high?-0.35:((baseId==="desk"||baseId==="suitcase"||baseId==="mattoys")?0.9:0.45);
   if(spot.high){
     /* 查高處時鬼跳起來揮愛的小手，爬太高也不是絕對安全 */
-    var jumpH=Math.min(0.95,Math.max(0.35,(spot.peek[1]||0.6)*0.55));
-    addTween(0.55,function(_,t){ seeker.group.position.y=Math.sin(Math.PI*t)*jumpH; },
-      function(){ seeker.group.position.y=0; });
+    var jumpH=Math.min(0.95,Math.max(0.35,((spot.peek[1]||0.6)-seeker.group.position.y)*0.55+0.35));
+    var seekerBaseY=seeker.group.position.y;
+    addTween(0.55,function(_,t){ seeker.group.position.y=seekerBaseY+Math.sin(Math.PI*t)*jumpH; },
+      function(){ seeker.group.position.y=seekerBaseY; });
   }
   spotVisual(spot,null);
   /* 鬼檢查到玩家躲的位置附近就會注意到：保護色越像周圍，
@@ -11502,7 +11785,7 @@ function seekerArriveCheck(spot){
   companionHiders().forEach(function(c){
     if(c.found) return;
     var d=Math.hypot(seeker.group.position.x-c.group.position.x,seeker.group.position.z-c.group.position.z);
-    if(d<companionDist && d<=GHOST_HIT_H && ghostHitVerticalOk(c.group.position.y,seeker.group.position.y)){ companionDist=d; companionHere=c; }
+    if(d<companionDist && d<=GHOST_HIT_H && ghostHitVerticalOk(c.group.position.y,seeker.group.position.y) && !ghostHitBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,c.group.position.x,c.group.position.y,c.group.position.z)){ companionDist=d; companionHere=c; }
   });
   if(spot.isCompanionPoint && spot.companion && !spot.companion.found){
     /* 鬼專程來查同伴躲的位置並揮打，站在檢查點就打得到，不因檢查點離同伴稍遠而落空 */
@@ -11515,7 +11798,8 @@ function seekerArriveCheck(spot){
        保護色只影響鬼多晚查到這一區，不能讓揮打穿過人卻沒反應 */
     foundHere=distToPlayer<=GHOST_HIT_H
       &&(spot.isPlayerPoint || distToPlayer<detectionRadius()+(spot.high?0.55:0))
-      &&ghostHitVerticalOk(playerPos.y,seeker.group.position.y);
+      &&ghostHitVerticalOk(playerPos.y,seeker.group.position.y)
+      &&!ghostHitBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,playerPos.x,playerPos.y,playerPos.z);
   }
   var inspection=seekerState;
   if(foundHere||companionHere){
@@ -11525,12 +11809,14 @@ function seekerArriveCheck(spot){
       if(G.phase!=="seekPhase" || seekerState!==inspection)return;
       var playerStill=foundHere && !G.mpFound && G.hiddenSpot
         && seekerDistance()<=GHOST_HIT_H
-        && ghostHitVerticalOk(playerPos.y,seeker.group.position.y);
+        && ghostHitVerticalOk(playerPos.y,seeker.group.position.y)
+        && !ghostHitBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,playerPos.x,playerPos.y,playerPos.z);
       var compStill=companionHere && !companionHere.found
         && (Math.hypot(seeker.group.position.x-companionHere.group.position.x,
                       seeker.group.position.z-companionHere.group.position.z)<=GHOST_HIT_H
             || (spot.isCompanionPoint && spot.companion===companionHere)) /* 專程查同伴躲點不因檢查點稍遠落空 */
-        && ghostHitVerticalOk(companionHere.group.position.y,seeker.group.position.y);
+        && ghostHitVerticalOk(companionHere.group.position.y,seeker.group.position.y)
+        && !ghostHitBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,companionHere.group.position.x,companionHere.group.position.y,companionHere.group.position.z);
       if(playerStill){
         caughtBySeeker("鬼靠近後認出了你",true);
       }else if(compStill){
@@ -11902,7 +12188,8 @@ function pressClimb(){
   /* 按下爬先往上約 10 公分（抓住往上帶的感覺），之後才開始用搖桿爬 */
   G.climbStartT=0.28;
   G.climbStartY=playerPos.y;
-  var liftCap=Math.min(ROOM.h-0.45, t.col?Math.max(playerPos.y,t.top-0.02):ROOM.h-0.45);
+  var liftCap=Math.min(ROOM.h-0.45,overheadCeiling(playerPos.x,playerPos.z,playerPos.y),
+    t.col?Math.max(playerPos.y,t.top-0.02):ROOM.h-0.45);
   G.climbLiftY=Math.min(playerPos.y+0.10,liftCap);
   sfxStep();
   burst(new THREE.Vector3(playerPos.x,playerPos.y+0.04,playerPos.z),[0xffffff,0xa8e6c8],6,0.55);
@@ -12533,7 +12820,9 @@ function blowWhistle(){
     var wx=clamp(playerPos.x+Math.cos(ang)*off,0.45-ROOM.x,ROOM.x-0.45);
     var wz=clamp(playerPos.z+Math.sin(ang)*off,0.45-ROOM.z,ROOM.z-0.45);
     if(insideCollider(wx,wz,0.25)){ wx=playerPos.x; wz=playerPos.z; }
+    if(currentBase==="twofloor"&&playerPos.y>=1.2&&wz>-0.78)wz=-1.2;   /* 二樓吹哨，鬼上二樓找附近 */
     var spot=makeFreeSpot(wx,wz,0);
+    spot.peek[1]=playerPos.y; spot.high=playerPos.y>0.3;
     spot.name="口哨聲附近"; spot.isPlayerPoint=false; spot.isWhistleSpot=true;
     /* 連續吹口哨只更新最新聲音位置，不在佇列堆一堆舊口哨點 */
     G.seekerQueue=G.seekerQueue.filter(function(q){ return !q.isWhistleSpot; });
@@ -13475,7 +13764,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-145）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-146）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -14383,7 +14672,7 @@ function mpPressAction(){
       var dView=Math.hypot(gp.x-playerPos.x,gp.z-playerPos.z);
       var d=Math.min(dSync,dView);
       var ty=(dSync<=dView&&r.hasState)?(r.y||0):gp.y;
-      if(d<=bestD && ghostHitVerticalOk(ty,playerPos.y)){ bestD=d; best=id; } /* 往上2.4公尺 */
+      if(d<=bestD && ghostHitVerticalOk(ty,playerPos.y) && !ghostHitBlocked(playerPos.x,playerPos.y,playerPos.z,gp.x,ty,gp.z)){ bestD=d; best=id; } /* 往上2.4公尺、隔樓板打不到 */
     }
     if(best){
       setTimeout(function(){
@@ -14444,6 +14733,7 @@ function mpValidateFound(seekerId,targetId,claimPos){
                                          seekerState.z-tr.kid.group.position.z));
   if(d>GHOST_HIT_H+0.3){ reject(); return; }   /* 左右1.2公尺＋0.3網路延遲容錯，畫面上打得到就應該算 */
   if(!ghostHitVerticalOk(targetState.y||0,seekerState.y||0,0.3)){ reject(); return; } /* 往上2.4公尺＋0.3容錯 */
+  if(ghostHitBlocked(seekerState.x,seekerState.y||0,seekerState.z,targetState.x,targetState.y||0,targetState.z)){ reject(); return; } /* 隔著樓板打不到 */
   mp.foundIds[targetId]=true;
   var pl=null;
   mp.players.forEach(function(x){ if(x.id===targetId) pl=x; });
@@ -14777,7 +15067,7 @@ function updatePlayer(dt){
       if(Math.abs(inpC.y)>0.03){
         playerPos.y+=inpC.y*climbSpeed*dt;
         moving=true; walkPhase+=dt*7;
-        var climbCeil=ROOM.h-0.45;
+        var climbCeil=Math.min(ROOM.h-0.45,overheadCeiling(playerPos.x,playerPos.z,playerPos.y));
         if(inpC.y>0 && G.climbBox && G.climbTop<climbCeil && playerPos.y>=G.climbTop-0.02){
           /* 爬到頂：往頂面內側站上去，落點夾在頂面範圍內 */
           playerPos.y=G.climbTop;
@@ -14842,7 +15132,7 @@ function updatePlayer(dt){
   if(G.phase!=="menu" && !G.climb && G.jumpT<=0 && !G.mpFound){   /* 被拍扁就停在原地消失，不掉落 */
     if(G.grounded){
       var sup=supportHeight(playerPos.x,playerPos.z,playerPos.y+0.09);
-      if(sup>=playerPos.y-0.03) playerPos.y=sup;
+      if(sup>=playerPos.y-0.20) playerPos.y=sup;   /* 下樓梯一階一階貼著走，不每階掉一次 */
       else { G.grounded=false; G.vy=0; }
     }
     if(!G.grounded){
@@ -14852,6 +15142,8 @@ function updatePlayer(dt){
       playerPos.y+=G.vy*dt-4.9*dt*dt;
       G.vy-=9.8*dt;
       if(playerPos.y>=ROOM.h-0.4){playerPos.y=ROOM.h-0.4;G.vy=0;}
+      if(G.vy>0){ var ceilY=overheadCeiling(playerPos.x,playerPos.z,playerPos.y);
+        if(playerPos.y>ceilY && ceilY>=prevY-0.02){ playerPos.y=ceilY; G.vy=0; } }   /* 樓板下跳不穿樓板 */
       var landTop=supportHeight(playerPos.x,playerPos.z,prevY+0.035);
       if(G.vy<=0 && playerPos.y<=landTop){
         playerPos.y=landTop; G.vy=0; G.grounded=true; G.airJump=false; G.standTimer=0;
@@ -14916,6 +15208,12 @@ function updateSeeker(dt){
       }else{
         seeker.group.position.x+=dx/dist*speed*dt;
         seeker.group.position.z+=dz/dist*speed*dt;
+        /* 高度貼著腳下地面：走樓梯一階一階上下、二樓地板上走、一樓樓板下走都不穿樓板 */
+        var supY=supportHeight(seeker.group.position.x,seeker.group.position.z,seeker.group.position.y+0.22);
+        if(seekerState.spot&&seekerState.spot.peek&&seekerState.spot.peek[1]>=1.2&&
+           seeker.group.position.y>=1.2&&supY<1.2)supY=1.6;   /* 查二樓途中路線繞到樓板邊也不掉下去 */
+        seeker.group.position.y+=(supY-seeker.group.position.y)*Math.min(1,dt*9);
+        if(Math.abs(supY-seeker.group.position.y)<0.01) seeker.group.position.y=supY;
         faceTowards(seeker.group,Math.atan2(dx,dz),dt,9);
         seekerWalkPhase+=dt*9.5;
         moving=true;
@@ -14931,7 +15229,8 @@ function updateSeeker(dt){
             if(!seekerState.repathed){
               seekerState.repathed=true;
               seekerState.path=findPath(seeker.group.position.x,seeker.group.position.z,
-                seekerState.spot.check[0],seekerState.spot.check[1]);
+                seekerState.spot.check[0],seekerState.spot.check[1],
+                seeker.group.position.y,seekerState.spot.peek?seekerState.spot.peek[1]:0);
             }else{
               G.seekerChecks++; seekerNextSpot();
             }
@@ -14978,7 +15277,7 @@ function updateTimers(dt){
       G.timeLeft=0;
       var spotName=G.hiddenSpot?G.hiddenSpot.name:"房間裡";
       endGame(true,G.mpFound?"同伴躲成功了！":"你躲成功了！","鬼找滿 "+fmtTime(seekSecs())+"，最後放棄離開。"+(G.mpFound?"你雖然被找到，同伴成功躲到最後！":"你一直小小的躲在"+spotName+"，保護色完成度 "+Math.round(G.camoMatch*100)+"%，太厲害了！"));
-      var leaveTo=doorEntry(); seekerState={ mode:"leave", path:findPath(seeker.group.position.x,seeker.group.position.z,leaveTo[0],leaveTo[1]), spot:null, wait:0 };
+      var leaveTo=doorEntry(); seekerState={ mode:"leave", path:findPath(seeker.group.position.x,seeker.group.position.z,leaveTo[0],leaveTo[1],seeker.group.position.y,0), spot:null, wait:0 };
     }
   }
   var showT=G.timeLeft;
@@ -15465,7 +15764,8 @@ function updateSight(dt){
   if(G.multi||G.seekerEnterTimer>0)return;
   if(!G.mpFound && !G.hiddenSpot && G.phase==="seekPhase" && !G.endPending
      && seekerDistance()<=GHOST_HIT_H
-     && ghostHitVerticalOk(playerPos.y,seeker.group.position.y)){
+     && ghostHitVerticalOk(playerPos.y,seeker.group.position.y)
+     && !ghostHitBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,playerPos.x,playerPos.y,playerPos.z)){
     /* 沒躲好又被鬼貼到愛的小手範圍內：直接被抓，不會穿過鬼還沒反應 */
     caughtBySeeker("你沒躲好，被鬼貼身抓到了");
   }else if(!G.mpFound && !G.hiddenSpot && exposed){
@@ -15631,6 +15931,11 @@ function followView(dt){
   pos.x=clamp(pos.x,-ROOM.x+0.06,ROOM.x-0.06);
   pos.z=clamp(pos.z,-ROOM.z+0.06,ROOM.z-0.06);
   pos.y=clamp(pos.y,0.07,ROOM.h-0.08);
+  if(currentBase==="twofloor"&&pos.z<-0.55){
+    /* 鏡頭跟人物同一層：人在一樓樓板下鏡頭不鑽到二樓、人在二樓鏡頭不沉到樓板下，免得樓板擋住人物 */
+    if(anchor.y<1.35&&pos.y>1.36)pos.y=1.36;
+    else if(anchor.y>=1.35&&pos.y<1.68)pos.y=1.68;
+  }
   /* 攝影機平滑跟隨角色；距離太遠（換圖/重生）直接定位不拖影 */
   if(camera.position.distanceTo(pos)>3) camera.position.copy(pos);
   else camera.position.lerp(pos,1-Math.exp(-dt*8));
@@ -15854,7 +16159,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-145";
+  var BUILD="1217-146";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
