@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-146">
+<meta name="build-version" content="1217-147">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -734,7 +734,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-146</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-147</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -13764,7 +13764,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-146）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-147）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -14232,7 +14232,11 @@ function mpReconcilePlayers(){
     if(mp.seekerId) pl.role=(pl.id===mp.seekerId)?"seeker":"hider";
   });
   var me=null; mp.players.forEach(function(pl){ if(pl.id===mp.myId) me=pl; });
-  if(me&&G.multi){ G.mpRole=me.role; G.mode=G.mpRole==="seeker"?"seek":"hide"; }
+  if(G.multi&&(me||mp.seekerId)){
+    G.mpRole=(mp.seekerId&&mp.myId===mp.seekerId)?"seeker":(me?me.role:G.mpRole);
+    G.mode=G.mpRole==="seeker"?"seek":"hide";
+    if(G.mpRole==="seeker"){ G.hiddenSpot=null; G.checking=false; }
+  }
   Object.keys(mp.remotes).forEach(function(id){
     if(mp.players.some(function(pl){ return pl.id===id; })) return;
     var r=mp.remotes[id];
@@ -14480,6 +14484,14 @@ function mpDispatch(msg,fromId){
     if(Array.isArray(msg.players)&&msg.players.length){
       mp.players=mpDedupePlayers(msg.players); mpReconcilePlayers();
     }
+    /* 階段漏收自救：phase 只廣播一次，漏收的鬼會永久停在躲藏階段
+       不能移動（像當掉）。計時同步每 0.25 秒帶階段，漏了自動補切換 */
+    if(msg.phase&&(msg.phase==="hidePhase"||msg.phase==="seekPhase")&&
+       G.multi&&G.phase!==msg.phase&&G.phase!=="end"){
+      mpSetPhase(msg.phase,msg.timeLeft);
+    }else if(msg.phase&&(msg.phase==="hidePhase"||msg.phase==="seekPhase")){
+      mp.phase=msg.phase;
+    }
     G.timeLeft=msg.timeLeft;
     mp.timeLeft=msg.timeLeft;
     /* found 訊息若遺失，靠計時同步的 foundIds 補上被找到顯示 */
@@ -14562,7 +14574,10 @@ function mpStartGame(msg){
   G.multi=true; G.mpFound=false;
   var me=null;
   mp.players.forEach(function(pl){ if(pl.id===mp.myId) me=pl; });
-  G.mpRole=me?me.role:"hider";
+  /* 鬼身分以 seekerId 為準：名單漏了自己/角色欄位殘留時，
+     被指定當鬼的人也不能被誤判成躲的人而自動躲好卡住 */
+  G.mpRole=(mp.seekerId&&mp.myId===mp.seekerId)?"seeker":(me?me.role:"hider");
+  if(G.mpRole==="seeker"){ G.hiddenSpot=null; G.checking=false; }
   G.mode=G.mpRole==="seeker"?"seek":"hide";
   G.phase="hidePhase";
   G.timeLeft=hideSecs(); mp.timeLeft=hideSecs();
@@ -14608,7 +14623,10 @@ function mpSetPhase(phase,timeLeft){
   G.timeLeft=timeLeft; mp.timeLeft=timeLeft;
   if(phase==="seekPhase"){
     /* 找人階段開始不強制收起顏色列，使用者點開的就留著 */
-    if(G.mpRole==="seeker"){
+    if(G.mpRole==="seeker"||(mp.seekerId&&mp.myId===mp.seekerId)){
+      G.mpRole="seeker"; G.mode="seek";
+      G.hiddenSpot=null; G.checking=false; G.climb=false; G.mpFound=false;
+      if(typeof resumePlay==="function") resumePlay();
       setHUD("開始找人！"+fmtTime(seekSecs())+"內找出所有人","找人階段");
       showToast("時間到，開始找人！靠眼睛仔細找，道具可以拖開檢查，靠近按「愛的小手」揮打。",4200);
       sfxDoor();
@@ -14624,14 +14642,23 @@ function mpSetPhase(phase,timeLeft){
   }
 }
 function mpUpdateTimers(dt){
+  if(!mp.isHost&&G.multi&&(mp.phase==="hidePhase"||mp.phase==="seekPhase")){
+    /* 客人本機也倒數：房主計時訊息暫時中斷/漏收 phase 時，
+       躲藏時間到就自己切到找人階段解鎖移動，不會一直卡住像當掉；
+       房主計時同步到達時會再校正秒數與階段 */
+    mp.timeLeft-=dt;
+    if(mp.phase==="hidePhase"&&mp.timeLeft<=0){
+      mpSetPhase("seekPhase",seekSecs());
+    }else if(mp.timeLeft<0) mp.timeLeft=0;
+  }
   if(mp.isHost&&(mp.phase==="hidePhase"||mp.phase==="seekPhase")){
     mp.timeLeft-=dt;
     mp.timerAcc+=dt;
     if(mp.timerAcc>=0.25){
       mp.timerAcc=0;
-      mpBroadcast({ type:"timer", timeLeft:Math.max(0,mp.timeLeft),
+      mpBroadcast({ type:"timer", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft),
         foundIds:Object.keys(mp.foundIds), seekerId:mp.seekerId,
-        players:mp.players }); /* 名單/鬼身分持續校正,漏收 start/lobby 也能自己修好 */
+        players:mp.players }); /* 名單/鬼身分/階段持續校正,漏收 phase 也能自己修好,鬼不會卡住不能動 */
     }
     if(mp.timeLeft<=0 && !mp.endPending){
       if(mp.phase==="hidePhase"){
@@ -15023,9 +15050,10 @@ function updatePlayer(dt){
     (G.phase==="seekPhase" && !G.hiddenSpot) ||
     (G.phase==="end"));   /* 被拍扁後不能再移動（單人多人一致） */
   if(G.multi){
-    canMove = !G.mpFound && (
-      (G.mpRole==="hider" && (G.phase==="hidePhase"||G.phase==="seekPhase") && !G.hiddenSpot) ||
-      (G.mpRole==="seeker" && G.phase==="seekPhase"));   /* 被拍扁消失後不能移動、不用跟在鬼後面 */
+    var amSeeker=(G.mpRole==="seeker"||(typeof mp!=="undefined"&&mp.seekerId&&mp.myId===mp.seekerId));
+    canMove = (amSeeker ? (G.phase==="seekPhase")
+      : (!G.mpFound && G.mpRole==="hider" && (G.phase==="hidePhase"||G.phase==="seekPhase") && !G.hiddenSpot));
+    /* 鬼找人階段永遠可移動，不被 mpFound/hiddenSpot 殘留狀態卡住 */
   }
   var moving=false;
   if(G.jumpT>0){ moveVel.x=0; moveVel.z=0; }   /* 跳一階的過程中不移動，跳完再操作 */
@@ -15365,8 +15393,9 @@ function updateFpHud(){
   }
   $("fpTime").textContent=(G.phase==="menu"||G.phase==="end")?"--":fmtTime(Math.max(0,G.timeLeft));
   $("fpPoseHint").textContent="";
-  $("fpPhase").textContent=G.phase==="hidePhase"?"躲藏時間":
-    (G.phase==="seekPhase"||G.phase==="play")?"搜尋時間":"";
+  $("fpPhase").textContent=G.phase==="hidePhase"
+    ? (G.multi&&isSeekerRole()?"你是鬼・等躲藏結束就可移動":"躲藏時間")
+    : (G.phase==="seekPhase"||G.phase==="play")?"搜尋時間":"";
 }
 function updatePrompt(){
   mobileHud();
@@ -15400,7 +15429,7 @@ function updatePrompt(){
       btn.style.display=G.phase==="seekPhase"?"":"none";
       btn.textContent="愛的小手";
       btn.classList.remove("dim");
-      text=G.phase==="hidePhase" ? "躲的人正在找位置站好、畫保護色，等一下就開始找！"
+      text=G.phase==="hidePhase" ? "你是鬼👻 躲藏時間剩 "+fmtTime(Math.max(0,G.timeLeft))+"，躲的人正在躲藏；時間到自動開始找人、搖桿就能移動（不是當掉）"
         : "靠眼睛找，道具可以拖開檢查；靠近躲的人按「愛的小手」揮打";
     }else if(G.mpFound){
       btn.style.display="none";
@@ -15780,7 +15809,7 @@ function canSpot(){
    鏡頭在小人後上方、往前看房間，從頭到尾都看得到自己的小人物；
    手指滑螢幕轉視角，搖桿移動。 */
 var eyeHSm=null, bobPhase=0, fpHand=null;
-function isSeekerRole(){ return G.mode==="seek" || (G.multi && G.mpRole==="seeker"); }
+function isSeekerRole(){ return G.mode==="seek" || (G.multi && (G.mpRole==="seeker"||(typeof mp!=="undefined"&&mp.seekerId&&mp.myId===mp.seekerId))); }
 function buildFpHand(){
   /* 第一人稱右下：自己的手臂伸向前方，手臂用保護色貼圖（躲的人畫的顏色會顯示），
      找的人手上拿愛的小手（不是槍）；躲的人只看得到手臂和手 */
@@ -16159,7 +16188,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-146";
+  var BUILD="1217-147";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
