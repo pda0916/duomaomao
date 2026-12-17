@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-135">
+<meta name="build-version" content="1217-136">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -721,7 +721,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-135</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-136</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -6339,28 +6339,37 @@ function makeKid(opts){
     return paintSet ? paintSet[part].material : mat(color, rough===undefined?0.9:rough);
   }
   var body = new THREE.Group(); g.add(body);
-  var torso = rbox(0.50,0.40,0.34,0.16,opts.body,0,0.50,0);   /* Q版短身體：更寬更圓，深度回到圓潤 */
+  /* 身體改一體平滑橢圓球（無方塊面邊界、無關節接縫），寬高深與原本相同，
+     貼圖連續繞身體一圈，畫畫跨過側面不會跳格或出現接縫線 */
+  var torso = ball(1,opts.body,0,0.50,0);
+  torso.scale.set(0.25,0.21,0.17);   /* Q版短身體：寬0.50、高0.42、深0.34 */
   torso.material = pm("torso",opts.body);
-  if(paintSet) paintAtlasUV(torso);
   body.add(torso);
   var head = new THREE.Group(); head.position.y=1.07; body.add(head);
   var headBall = ball(0.44,opts.skin,0,0,0,0.65);   /* Q版圓頭：直徑約佔總高 58%，頭頂高度與原本相同 */
   headBall.scale.z=0.92;   /* 圓頭前後略收一點；全部空白無眼睛無嘴巴 */
   headBall.material = pm("head",opts.skin,0.65);
   head.add(headBall);
+  /* 手腳一體成形膠囊：肩膀到手尖、髖部到腳底都是同一根平滑圓柱，
+     沒有手掌球、沒有手肘/膝蓋關節、沒有接縫，整根都好畫保護色。
+     膠囊上端埋進身體裡面，肩膀/髖部看不到分界線；貼圖連續繞一圈。 */
   function limb(x,y,len,r,color,part){
     var pivot=new THREE.Group(); pivot.position.set(x,y,0);
-    var m=rbox(r*2,len,r*1.84,r*0.72,color,0,-len/2+0.04,0);   /* Q版手腳圓潤一點 */
-    if(part){ m.material = pm(part,color); if(paintSet) paintAtlasUV(m); }
+    var m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,20), mat(color,0.9));
+    m.position.y=-len/2-0.04;   /* 上端圓頭埋進身體，下端圓頭就是手尖/腳底 */
+    m.scale.z=0.92;
+    m.castShadow=true; m.receiveShadow=true;
+    if(part){ m.material = pm(part,color); }
     pivot.userData.mesh=m;
     pivot.add(m); body.add(pivot); return pivot;
   }
-  var armL=limb(-0.28,0.68,0.34,0.085,opts.body,"armL");   /* Q版短手垂在短身體兩側 */
-  var armR=limb( 0.28,0.68,0.34,0.085,opts.body,"armR");
-  var handL=ball(0.075,opts.skin,0,-0.32,0,0.65); handL.scale.z=0.92; handL.material=pm("armL",opts.skin,0.65); if(paintSet) paintAtlasUV(handL,6); armL.add(handL);
-  var handR=ball(0.075,opts.skin,0,-0.32,0,0.65); handR.scale.z=0.92; handR.material=pm("armR",opts.skin,0.65); if(paintSet) paintAtlasUV(handR,6); armR.add(handR);
-  var legL=limb(-0.13,0.36,0.36,0.105,opts.pants,"legL");   /* Q版短腳加粗，腳底位置與原本相同 */
-  var legR=limb( 0.13,0.36,0.36,0.105,opts.pants,"legR");
+  var armL=limb(-0.25,0.66,0.26,0.085,opts.body,"armL");   /* Q版短手一體垂在短身體兩側，肩膀埋進身體 */
+  var armR=limb( 0.25,0.66,0.26,0.085,opts.body,"armR");
+  /* 手尖位置只留空的定位點（鬼手套/愛的小手對位用），不再有手掌球關節 */
+  var handL=new THREE.Group(); handL.position.set(0,-0.36,0); armL.add(handL);
+  var handR=new THREE.Group(); handR.position.set(0,-0.36,0); armR.add(handR);
+  var legL=limb(-0.13,0.38,0.20,0.105,opts.pants,"legL");   /* Q版短腳一體加粗，腳底位置與原本相同 */
+  var legR=limb( 0.13,0.38,0.20,0.105,opts.pants,"legR");
   var tail = null, tailTip = null;
   if(opts.tail){
     var curve = new THREE.CatmullRomCurve3([
@@ -6415,8 +6424,8 @@ function makeKid(opts){
   function setGhost(v){
     ghost.visible=!!v;normal.forEach(function(m){m.visible=!v;});
     mitts.forEach(function(m){m.visible=!!v;});
-    armL.position.x=v?-.424:-.28;armR.position.x=v?.424:.28;
-    armL.position.y=armR.position.y=v?0.94:0.68;   /* 鬼的手臂/愛的小手高度不變，躲的人Q版短手在短身體兩側 */
+    armL.position.x=v?-.424:-.25;armR.position.x=v?.424:.25;
+    armL.position.y=armR.position.y=v?0.94:0.66;   /* 鬼的手臂/愛的小手高度不變，躲的人Q版短手在短身體兩側 */
   }
   ghost.userData.float=function(t){
     ghost.position.y=.045*Math.sin(t*2.8);
@@ -11771,9 +11780,8 @@ var paintRaycaster=new THREE.Raycaster();
 function stampPartUV(part,uv){
   var g=paintParts[part].ctx;
   var tx=(((uv.x+(part==="head"?0.25:0))%1)+1)%1*PAINT_SIZE, ty=(1-uv.y)*PAINT_SIZE;
-  /* 筆刷大小依圖集格子縮放：身體/手腳每個面只佔貼圖 1/4 寬、1/2 高，
-     橢圓筆刷在畫面上跟以前一樣大，但只落在手指碰到的那一面。 */
-  var tr=(part==="armL"||part==="armR"||part==="legL"||part==="legR")?26:32;
+  /* 小人全部一體平滑表面（頭/身體橢圓球、手腳膠囊），貼圖連續繞一圈、
+     沒有面格子也沒有關節接縫，筆刷跨過側面連續上色不跳格。 */
   /* 頭是球體：貼圖橫向繞頭一整圈，正面只看到半圈。原本頭筆刷半徑 32，
      在畫面上等於頭寬約 1/4（身體只有約 1/8），一畫就暈開一大片、細節畫不出來。
      改成半徑 15（畫面約頭寬 1/8，跟身體一致好畫細節）；
@@ -11782,21 +11790,21 @@ function stampPartUV(part,uv){
   if(part==="head"){
     ry=15;
     rx=15*Math.max(0.38,Math.sin(Math.PI*clamp(uv.y,0,1)));
-  }else{ rx=tr/4; ry=tr/2; }
+  }else if(part==="torso"){
+    ry=26;   /* 身體正面約佔貼圖半圈，筆刷寬約身體寬 1/8，跟以前一樣好畫 */
+    rx=17*Math.max(0.38,Math.sin(Math.PI*clamp(uv.y,0,1)));
+  }else if(part==="legL"||part==="legR"){
+    ry=20; rx=16;   /* 腳膠囊較粗，筆刷比例跟手一致 */
+  }else{
+    ry=20; rx=14;   /* 手膠囊：整根連續，畫到手尖也不斷 */
+  }
   /* 精細筆刷：實心上色、邊緣只微微柔化，手指畫到哪顏色就落在哪，
-     不再一大團淡色暈開。頭是球體才左右接縫重複，身體/手腳不繞到背面。 */
-  var wraps=(part==="head")?[-1,0,1]:[0];
+     不再一大團淡色暈開。全部部位貼圖都繞一圈，左右接縫重複上色不斷線。 */
+  var wraps=[-1,0,1];
   for(var wi=0;wi<wraps.length;wi++){
     var cx=tx+wraps[wi]*PAINT_SIZE;
     if(cx+rx<0||cx-rx>PAINT_SIZE) continue;
     g.save();
-    if(part!=="head"){
-      /* 裁切在這一面自己的格子內：畫到邊緣也不會溢到背面/側面的格子 */
-      var cellW=PAINT_SIZE/4, cellH=PAINT_SIZE/2;
-      g.beginPath();
-      g.rect(Math.floor(tx/cellW)*cellW,Math.floor(ty/cellH)*cellH,cellW,cellH);
-      g.clip();
-    }
     g.translate(cx,ty); g.scale(rx/ry,1);
     /* 頭筆刷邊緣收硬：實心到接近邊緣才快速淡出，細節線條不暈；
        其他部位維持原本柔邊。 */
@@ -11818,11 +11826,10 @@ function stampHit(hit){
   var part=hit.object.userData.paintPart, uv=hit.uv;
   if(lastPaintHit && lastPaintHit.part===part){
     var dx=uv.x-lastPaintHit.uv.x, dy=uv.y-lastPaintHit.uv.y;
-    if(part==="head"){ if(dx>0.5)dx-=1; if(dx<-0.5)dx+=1; }
+    if(dx>0.5)dx-=1; if(dx<-0.5)dx+=1;   /* 全部部位貼圖繞一圈，跨接縫補線不跳點 */
     var dist=Math.hypot(dx,dy);
     if(dist>0.09){ stampPartUV(part,uv); lastPaintHit={ part:part, uv:{x:uv.x,y:uv.y} }; return; }
-    /* 跨面（正面滑到側面）時 UV 會跳到圖集另一格，不補線，
-       否則會在其他面上拉出一條暈開的痕跡 */
+    /* 一體平滑表面沒有面格子，手指滑到側面 UV 連續，補線不會暈到其他地方 */
     var steps=Math.min(24,Math.max(1,Math.ceil(dist/0.006)));
     for(var i=1;i<=steps;i++)
       stampPartUV(part,{ x:lastPaintHit.uv.x+dx*i/steps, y:lastPaintHit.uv.y+dy*i/steps });
@@ -13253,7 +13260,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-135）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-136）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15617,7 +15624,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-135";
+  var BUILD="1217-136";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
