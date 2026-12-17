@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-131">
+<meta name="build-version" content="1217-132">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -721,7 +721,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-131</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-132</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -10183,11 +10183,41 @@ var POSES=[
   /* 6 跪坐（新編號4） */     { name:"跪坐",     bodyX:0,    bodyY:-0.4,  bodyZ:-0.05, bodyRotX:0.12,  bodyRotZ:0,    armLx:0.35,  armRx:0.35,  armLz:-0.18, armRz:0.18,  legLx:1.7,   legRx:1.7,   legLz:-0.08, legRz:0.08,  headX:-0.05, headZ:0.05 },
   /* 8 側躺（新編號5） */     { name:"側躺",     bodyX:0.72, bodyY:0.3,   bodyZ:0.05,  bodyRotX:0,     bodyRotZ:1.53, armLx:-0.2,  armRx:0.25,  armLz:-2.7,  armRz:0.2,   legLx:-0.3,  legRx:0.18,  legLz:-0.06, legRz:0.1,   headX:0,     headZ:0.18 }
 ];
+/* 爬在牆/樹/柱子/家具側面時的牆上姿勢：不是把地板姿勢直接搬上去（那樣身體會往外懸空），
+   而是整個人轉過來背面貼著牆面、正面朝外，像躺/坐在牆上一樣完整顯示。
+   bodyRotY=π 把正面轉向外側；手腳盡量攤在牆面平面上；headZ 把大頭往正面帶一點、
+   limbZ 把手腳往背面帶，讓頭/身體/手腳的背面在同一平面，貼牆位移才能整面貼住不懸空。
+   站立維持面向牆爬的姿勢；選其他姿勢才轉成背貼牆。 */
+var WALL_POSES=[
+  /* 站立：面向牆爬 */ { bodyX:0,    bodyY:0,     bodyZ:0, bodyRotX:0,     bodyRotY:0,        bodyRotZ:0,    armLx:0.06,  armRx:-0.06, armLz:-0.14, armRz:0.14,  legLx:0,     legRx:0,     legLz:-0.04, legRz:0.04,  headX:0,     headZ:0,    headPosZ:0,    limbZ:0 },
+  /* 大字躺牆上：背貼牆、手腳在牆面攤開 */ { bodyX:0, bodyY:0.02, bodyZ:0, bodyRotX:0, bodyRotY:Math.PI, bodyRotZ:0, armLx:0, armRx:0, armLz:-2.3, armRz:2.3, legLx:0, legRx:0, legLz:-0.55, legRz:0.55, headX:0, headZ:0, headPosZ:0.235, limbZ:-0.08 },
+  /* 跪趴縮牆上：背貼牆縮成一團 */ { bodyX:0, bodyY:-0.12, bodyZ:0, bodyRotX:-0.35, bodyRotY:Math.PI, bodyRotZ:0, armLx:-0.5, armRx:-0.5, armLz:-0.9, armRz:0.9, legLx:-0.55, legRx:-0.55, legLz:-0.35, legRz:0.35, headX:0.55, headZ:0, headPosZ:0.235, limbZ:-0.08 },
+  /* 彎腰抱頭牆上：屁股背貼牆、上身往外彎 */ { bodyX:0, bodyY:-0.2, bodyZ:0, bodyRotX:-0.75, bodyRotY:Math.PI, bodyRotZ:0, armLx:-2.6, armRx:-2.6, armLz:-0.4, armRz:0.4, legLx:-0.12, legRx:0.1, legLz:-0.08, legRz:0.08, headX:-0.3, headZ:0, headPosZ:0.235, limbZ:-0.08 },
+  /* 跪坐牆上：背和屁股貼牆坐著、腳往外彎 */ { bodyX:0, bodyY:-0.34, bodyZ:0, bodyRotX:-0.08, bodyRotY:Math.PI, bodyRotZ:0, armLx:0.35, armRx:0.35, armLz:-0.3, armRz:0.3, legLx:-1.2, legRx:-1.2, legLz:-0.3, legRz:0.3, headX:-0.05, headZ:0.05, headPosZ:0.235, limbZ:-0.08 },
+  /* 側躺牆上：身體橫躺在牆面、背貼牆 */ { bodyX:-0.72, bodyY:0.3, bodyZ:0, bodyRotX:0, bodyRotY:Math.PI, bodyRotZ:1.53, armLx:-0.2, armRx:0.25, armLz:-2.7, armRz:0.2, legLx:-0.3, legRx:0.18, legLz:-0.06, legRz:0.1, headX:0, headZ:0.18, headPosZ:0.235, limbZ:-0.08 }
+];
+function poseExtras(kid,P,k){
+  /* 頭前後位置、手腳前後位置、身體左右轉向的平滑插值；地面姿勢沒有這些欄位就回到 0 */
+  kid.head.position.z=lerp(kid.head.position.z,P.headPosZ||0,k);
+  var lz=P.limbZ||0;
+  kid.armL.position.z=lerp(kid.armL.position.z,lz,k);
+  kid.armR.position.z=lerp(kid.armR.position.z,lz,k);
+  kid.legL.position.z=lerp(kid.legL.position.z,lz,k);
+  kid.legR.position.z=lerp(kid.legR.position.z,lz,k);
+  kid.body.rotation.y=lerp(kid.body.rotation.y,P.bodyRotY||0,k);
+}
+function poseExtrasReset(kid){
+  kid.head.position.z=0;
+  kid.armL.position.z=0; kid.armR.position.z=0;
+  kid.legL.position.z=0; kid.legR.position.z=0;
+  kid.body.rotation.y=0;
+}
 function poseName(i){ return POSES[((i%POSES.length)+POSES.length)%POSES.length].name; }
 function applyPoseInstant(kid, pose){
   kid.wallShiftZ=0;
   var P=POSES[pose]||POSES[0];
   kid.body.position.x=P.bodyX||0; kid.body.position.y=P.bodyY; kid.body.position.z=P.bodyZ; kid.body.rotation.x=P.bodyRotX; kid.body.rotation.z=P.bodyRotZ||0;
+  poseExtrasReset(kid);
   kid.armL.rotation.set(P.armLx,0,P.armLz); kid.armR.rotation.set(P.armRx,0,P.armRz);
   kid.legL.rotation.set(P.legLx,0,P.legLz); kid.legR.rotation.set(P.legRx,0,P.legRz);
   kid.head.rotation.set(P.headX,0,P.headZ);
@@ -10235,6 +10265,7 @@ function animateKid(kid, moving, phase, dt, bend, pose){
     var fxz=(1+0.75*squash)*(1-vanish);
     kid.body.scale.set(Math.max(0.001,fxz),Math.max(0.04,(1-0.93*squash)*(1-vanish*0.5)),Math.max(0.001,fxz));
     kid.body.position.x=0; kid.body.position.y=0; kid.body.position.z=0; kid.body.rotation.x=0; kid.body.rotation.z=0;
+    poseExtrasReset(kid);
     kid.wallShiftZ=0;
     kid.group.rotation.z=0;
     if(kid.flattenT<=0){
@@ -10254,6 +10285,7 @@ function animateKid(kid, moving, phase, dt, bend, pose){
     kid.body.rotation.x=0.95;
     kid.body.position.y=-0.2+Math.abs(Math.sin(nowMs*0.028))*0.06;
     kid.body.position.x=0; kid.body.position.z=0; kid.body.rotation.z=0;
+    poseExtrasReset(kid);
     kid.armL.rotation.set(0.85,0,-0.55);
     kid.armR.rotation.set(0.85,0,0.55);
     kid.legL.rotation.set(-0.28,0,-0.1);
@@ -10311,12 +10343,14 @@ function animateKid(kid, moving, phase, dt, bend, pose){
     kid.body.position.z=lerp(kid.body.position.z,P0.bodyZ,kMed);
     kid.body.rotation.x=lerp(kid.body.rotation.x,P0.bodyRotX+swingBend,kMed);
     kid.body.rotation.z=lerp(kid.body.rotation.z,P0.bodyRotZ||0,kMed);
+    poseExtras(kid,P0,kMed);   /* 離牆跳下時轉回面向前方、頭手腳前後位置收回 */
     return;
   }
   if(((pose!==null && pose!==undefined) || kid.climbing) && (!moving || kid.climbing)){
     /* 躲好時的姿勢：平滑換過去，上色、滑動看外面都不影響，姿勢保留。
        爬在高處時沿表面移動也保留姿勢，不被移動解除、不掉落 */
-    var P=POSES[pose||0]||POSES[0];
+    var onWall=kid.climbing && !kid.ghost.visible;   /* 鬼爬牆維持幽靈面向牆，不套牆上姿勢 */
+    var P=onWall?(WALL_POSES[pose||0]||WALL_POSES[0]):(POSES[pose||0]||POSES[0]);
     if(kid.wallShiftZ){ kid.body.position.z+=kid.wallShiftZ; kid.wallShiftZ=0; }   /* 先還原上一幀貼牆位移，再插值，避免位移累積漂移 */
     kid.legL.rotation.x=lerp(kid.legL.rotation.x,P.legLx,kPose);
     kid.legR.rotation.x=lerp(kid.legR.rotation.x,P.legRx,kPose);
@@ -10334,9 +10368,10 @@ function animateKid(kid, moving, phase, dt, bend, pose){
     kid.body.position.z=lerp(kid.body.position.z,P.bodyZ,kPose);
     kid.body.rotation.x=lerp(kid.body.rotation.x,P.bodyRotX+swingBend,kPose);
     kid.body.rotation.z=lerp(kid.body.rotation.z,P.bodyRotZ||0,kPose);
+    poseExtras(kid,P,kPose);   /* 牆上姿勢轉成背貼牆；地面姿勢回到正面 */
     if(kid.climbing){
-      /* 貼牆完整人物：依這一幀姿勢的實際前緣（頭/手/腳/身體誰最靠牆）調整身體前後，
-         最靠牆的部位剛好碰到牆面（留 2mm），其餘部位都在牆外看得到；
+      /* 貼牆完整人物：依這一幀姿勢的實際靠牆面（背貼牆時是背面、站立爬時是正面）
+         調整身體前後，最靠牆的部位剛好碰到牆面（留 2mm），其餘部位都在牆外看得到；
          切換姿勢的每一幀都重算，過程全程不穿進牆/樹/家具，也不離牆懸空 */
       var front=kidLocalFront(kid);
       var allowed=((kid.climbGap||0.049)-0.002)/kid.group.scale.x;
@@ -10371,6 +10406,7 @@ function animateKid(kid, moving, phase, dt, bend, pose){
   kid.body.position.z = lerp(kid.body.position.z, 0, kMed);
   kid.body.rotation.x = (bend||0)*0.55 + swingBend;
   kid.body.rotation.z = lerp(kid.body.rotation.z, 0, kMed);
+  poseExtras(kid,POSES[0],kMed);   /* 地面跑步轉回正面、頭手腳前後位置收回 */
   if(kid.tail) kid.tail.rotation.y = Math.sin(performance.now()*0.003)*0.18;
 }
 function faceTowards(obj, targetAngle, dt, speed, maxDegPerSec){
@@ -13161,7 +13197,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-131）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-132）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15527,7 +15563,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-131";
+  var BUILD="1217-132";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
