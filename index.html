@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-152">
+<meta name="build-version" content="1217-153">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -734,7 +734,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-152</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-153</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -13809,7 +13809,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-152）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-153）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -16040,7 +16040,7 @@ function buildFpHand(){
 var eyeSm=null, paintBlend=0;
 
 /* ===== 被抓後觀戰：同伴視角（連續按切換下一位同伴）／鬼視角 ===== */
-var specKind=null, specId=null;
+var specKind=null, specId=null, specSnap=false;
 function specClear(){ specKind=null; specId=null; }
 function specAvailable(){
   if(!G.mpFound || G.phase==="end" || G.phase==="menu") return false;
@@ -16049,8 +16049,15 @@ function specAvailable(){
 function specMates(){
   var out=[];
   if(G.multi && typeof mp!=="undefined"){
+    /* 多人多鬼：同伴以 seekerIds 權威清單排除所有鬼（不用可能過期的 r.role），
+       依名單順序排（電腦同伴也在名單裡），連續按才會依序切換、不跳號 */
+    var seen={};
+    (mp.players||[]).forEach(function(pl){ var id=pl.id, r=mp.remotes[id];
+      if(id===mp.myId || mpIsSeekerId(id) || !r || r.found || (mp.foundIds&&mp.foundIds[id]) || !r.hasState) return;
+      seen[id]=1; out.push({id:id,name:r.name||pl.name||"同伴",pos:r.kid.group.position}); });
     Object.keys(mp.remotes).forEach(function(id){ var r=mp.remotes[id];
-      if(r.role!=="seeker" && !r.found && r.hasState) out.push({id:id,name:r.name||"同伴",pos:r.kid.group.position}); });
+      if(seen[id] || id===mp.myId || mpIsSeekerId(id) || r.found || (mp.foundIds&&mp.foundIds[id]) || !r.hasState) return;
+      out.push({id:id,name:r.name||"同伴",pos:r.kid.group.position}); });
   }else{
     companionHiders().forEach(function(c){ if(!c.found) out.push({id:c.name,name:c.name,pos:c.group.position}); });
   }
@@ -16059,8 +16066,14 @@ function specMates(){
 function specGhosts(){
   var out=[];
   if(G.multi && typeof mp!=="undefined"){
+    /* 多個鬼依 seekerIds 順序排，連續按鬼視角依序切換每一位鬼 */
+    var seen={};
+    (mp.seekerIds||[]).forEach(function(id){ var r=mp.remotes[id];
+      if(id===mp.myId || !r || !r.hasState) return;
+      seen[id]=1; out.push({id:id,name:(r.name||"鬼")+"（鬼）",pos:r.kid.group.position}); });
     Object.keys(mp.remotes).forEach(function(id){ var r=mp.remotes[id];
-      if(mpIsSeekerId(id) && r.hasState) out.push({id:id,name:(r.name||"鬼")+"（鬼）",pos:r.kid.group.position}); });
+      if(seen[id] || id===mp.myId || !mpIsSeekerId(id) || !r.hasState) return;
+      out.push({id:id,name:(r.name||"鬼")+"（鬼）",pos:r.kid.group.position}); });
     return out;
   }
   if(seeker.group.visible) out.push({id:"ghost",name:"鬼",pos:seeker.group.position});
@@ -16068,7 +16081,9 @@ function specGhosts(){
 }
 function specGhost(){
   var gs=specGhosts();
-  if(specKind==="ghost"){ for(var i=0;i<gs.length;i++) if(gs[i].id===specId) return gs[i]; }
+  if(specKind==="ghost"){ for(var i=0;i<gs.length;i++) if(gs[i].id===specId) return gs[i];
+    return null; /* 正在看的鬼離開了：回 null 讓 syncSpecBar 自動切下一位並更新 specId，
+                    以前直接回第一位鬼但 specId 沒更新，再按鬼視角會停在同一位像沒反應 */ }
   return gs.length?gs[0]:null;
 }
 function specCurrent(){
@@ -16088,7 +16103,13 @@ function syncSpecBar(){
     if(ms.length){ specKind="mate"; specId=ms[0].id; cur=ms[0]; }
     else { var g=specGhost(); if(g){ specKind="ghost"; specId=g.id; cur=g; } else specClear(); }
   }
-  $("specName").textContent=cur?("👀 "+cur.name):"被抓到了，選視角看";
+  if(cur){
+    var list=(specKind==="ghost")?specGhosts():specMates(), at=-1;
+    for(var i=0;i<list.length;i++) if(list[i].id===cur.id) at=i;
+    $("specName").textContent="👀 "+cur.name+(list.length>1&&at>=0?("（"+(at+1)+"/"+list.length+"）"):"");
+    var key=specKind+":"+cur.id;
+    if(key!==syncSpecBar._key){ syncSpecBar._key=key; specSnap=true; } /* 切換對象鏡頭直接跳過去，不拖影穿牆 */
+  }else{ syncSpecBar._key=null; $("specName").textContent="被抓到了，選視角看"; }
   return cur;
 }
 /* #hud 是 pointer-events:none，觀戰列已在 CSS 重新開啟 pointer-events:auto；
@@ -16171,7 +16192,7 @@ function followView(dt){
     else if(anchor.y>=1.35&&pos.y<1.68)pos.y=1.68;
   }
   /* 攝影機平滑跟隨角色；距離太遠（換圖/重生）直接定位不拖影 */
-  if(camera.position.distanceTo(pos)>3) camera.position.copy(pos);
+  if(specSnap||camera.position.distanceTo(pos)>3){ camera.position.copy(pos); camLookTarget.copy(look); specSnap=false; }
   else camera.position.lerp(pos,1-Math.exp(-dt*8));
   var targetFov=baseFov;
   if(Math.abs(camera.fov-targetFov)>0.01){
@@ -16397,7 +16418,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-152";
+  var BUILD="1217-153";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
