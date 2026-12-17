@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-180">
+<meta name="build-version" content="1217-181">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -767,7 +767,7 @@
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-180</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-181</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button id="mpVoiceBtn" type="button" aria-label="開啟麥克風語音聊天" title="麥克風：開啟後，在首頁或遊戲中都能和同樣開啟麥克風的人說話">🎙️</button><span id="mpVoiceState">未開麥</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -11048,7 +11048,7 @@ function faceTowards(obj, targetAngle, dt, speed, maxDegPerSec){
 
 /* ================= 輸入 ================= */
 var keys={}, joyVec={x:0,y:0};
-var paintMode=false; var paintFrontZoom=false; var paintFarZoom=false;   /* 拉近/拉遠只改距離：看哪一面就拉到哪一面，不轉鏡頭到正面或背面 */ var brushDoneHidden=false;   /* 繪圖完成後上方水彩按鈕隱藏，再按繪圖才回來 */   /* 畫畫模式：點水彩筆進入，調色盤出來也能搖桿移動、邊走邊畫，點完成結束 */
+var paintMode=false; var paintFrontZoom=false; var paintFarZoom=false; var paintZoomSaved=null; var paintZoomActive=false; var paintZoomManual=false;   /* 自動拉近狀態：saved=打開前距離/俯仰，active=目前由自動拉近接管，manual=使用者已用拉遠/雙指改過距離 */   /* 拉近/拉遠只改距離：看哪一面就拉到哪一面，不轉鏡頭到正面或背面 */ var brushDoneHidden=false;   /* 繪圖完成後上方水彩按鈕隱藏，再按繪圖才回來 */   /* 畫畫模式：點水彩筆進入，調色盤出來也能搖桿移動、邊走邊畫，點完成結束 */
 window.addEventListener("keydown",function(e){
   if(!$("options").hidden){if(e.key==="Escape")resumePlay();return;}
   if(activePlay()&&!e.repeat){
@@ -11111,7 +11111,7 @@ function cancelPropHold(){
 renderer.domElement.addEventListener("contextmenu",function(e){e.preventDefault();});
 function zoomBy(factor){
   /* 雙指捏合：張開拉近看人物、合起拉遠看周圍（鬼和躲的人都可以） */
-  if(G.phase!=="end"){ G.hideDistTarget=clamp((G.hideDistTarget||1.5)*factor,0.55,4.5); paintFrontZoom=false; paintFarZoom=false; }   /* 雙指縮放就離開拉近/拉遠 */
+  if(G.phase!=="end"){ G.hideDistTarget=clamp((G.hideDistTarget||1.5)*factor,0.55,4.5); paintFrontZoom=false; paintFarZoom=false; paintZoomManual=true; }   /* 雙指/滾輪縮放就離開拉近/拉遠，且不再自動拉回特寫（關閉仍恢復打開前距離） */
   else camDist=clamp(camDist*factor,2.8,5.6);
 }
 renderer.domElement.addEventListener("pointerdown",function(e){
@@ -11232,7 +11232,8 @@ function resetCommon(){
   player.flattenT=0; player.flattenDone=false; player.body.scale.set(1,1,1);
   seeker.flattenT=0; seeker.flattenDone=false; seeker.body.scale.set(1,1,1);
   G.hideDist=1.5; G.hideDistTarget=1.5; camYawSm=camYaw; camPitchSm=camPitch; camDistSm=1.5; camTargetY=null;
-  paintFrontZoom=false; paintFarZoom=false; paintZoomSaved=null;   /* 新的一局不帶上一局繪圖拉近與記住的原距離 */
+  if(paintZoomSaved) eyeTilt=paintZoomSaved.eyeTilt;   /* 上一局開著繪圖直接離開/重開：俯仰也恢復，不只距離 */
+  paintFrontZoom=false; paintFarZoom=false; paintZoomSaved=null; paintZoomActive=false; paintZoomManual=false;   /* 新的一局不帶上一局繪圖拉近與記住的原距離 */
   if(typeof resetMovableProps==="function") resetMovableProps();
   $("btnAction").style.display="";
   hidePalette();
@@ -12432,23 +12433,22 @@ function enterPaintMode(){
    不轉角色、不轉鏡頭方向（camYaw 不動），水平從人物中間看，頭到腳整個身體
    剛好放進上下按鈕之間（frontZoom 取景），這是看得到全身的最近距離。
    拉近前先記住原本的距離與俯仰，關閉繪圖（完成／再按繪圖／收起調色盤）時恢復。 */
-var paintZoomSaved=null;
 function paintZoomClosest(){
   if(G.mode!=="hide") return;
-  if(!paintZoomSaved) paintZoomSaved={dist:G.hideDistTarget||1.5,eyeTilt:eyeTilt||0};
+  if(!paintZoomActive) paintZoomSaved={dist:G.hideDistTarget||1.5,eyeTilt:eyeTilt||0};   /* 只在第一次接管時記原距離；走動後停下重新拉近不覆寫 */
+  paintZoomActive=true; paintZoomManual=false;
   G.hideDistTarget=0.35;
   paintFrontZoom=true; paintFarZoom=false;
   eyeTilt=0;   /* 水平從人物中間看；camYaw 不動，保留目前看的那一面 */
 }
 function paintZoomRestore(){
-  paintFrontZoom=false; paintFarZoom=false;
-  if(paintZoomSaved){
+  paintFrontZoom=false; paintFarZoom=false;   /* 旗標永遠清掉，避免拉遠狀態殘留到一般遊玩把鏡頭鎖在最遠 */
+  if(paintZoomActive && paintZoomSaved){
     G.hideDistTarget=paintZoomSaved.dist;   /* 恢復打開繪圖前的距離，不卡在放大特寫 */
     eyeTilt=paintZoomSaved.eyeTilt;
-    paintZoomSaved=null;
-  }else{
-    G.hideDistTarget=Math.max(G.hideDistTarget||1.5,1.5);
   }
+  /* 已恢復過（先收起調色盤、再按完成）就不再二次改距離，使用者之後自己調的距離保留 */
+  paintZoomActive=false; paintZoomManual=false;
 }
 function exitPaintMode(){
   paintMode=false; brushActive=false;
@@ -12982,7 +12982,7 @@ $("paintZoomInBtn").addEventListener("click",function(){
 $("paintZoomResetBtn").addEventListener("click",function(){
   ensureAudio(); sfxPop(); enterPaintMode();
   /* 拉遠只改距離：不轉角色、也不轉鏡頭方向，從目前看的那一面看整體 */
-  paintFrontZoom=false; paintFarZoom=true;
+  paintFrontZoom=false; paintFarZoom=true; paintZoomManual=true;   /* 使用者主動拉遠：停下也不自動拉回特寫，關閉才恢復打開前距離 */
   eyeTilt=0;
   G.hideDistTarget=4.5;   /* 拉遠到最遠（以前2.4又被畫畫模式乘0.55縮回，根本不夠遠） */
 });
@@ -13076,6 +13076,7 @@ function cyclePose(){
 }
 function closeCamo(){
   G.painting=false; brushActive=false; paintMode=false; syncPaintMode();
+  G.paletteFolded=true;   /* 調色盤已收起，狀態要一致，否則下次點水彩筆會先被當成收起而不是開啟 */
   paintZoomRestore();   /* 被抓／結算／不能再畫時也恢復打開繪圖前的距離，不卡在特寫觀戰 */
   hidePalette(); syncBrushVisibility();
   updateCamoMatch();
@@ -14750,7 +14751,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-180）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-181）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -17670,7 +17671,13 @@ function followView(dt){
   if(peekCur) dist=clamp(Math.max(dist,1.9),0.55,4.5); /* 鬼比較大，拉開一點看得到鬼和前方 */
   if(paintMode && !paintFarZoom && !peekCur) dist=clamp(dist*(speed>0.15?0.75:0.55),0.42,4.5);   /* 畫畫時依縮放比例再拉近一點，雙指仍可調整；拉遠時不縮回 */
   if(paintFarZoom) dist=4.5;   /* 拉遠真的到最遠，看整體人物與周圍 */
-  if(paintFrontZoom && speed>0.15) paintFrontZoom=false;   /* 走動就離開拉近特寫 */
+  if(paintFrontZoom && speed>0.15){
+    paintFrontZoom=false;   /* 走動就離開拉近特寫 */
+    if(paintZoomActive && paintZoomSaved) G.hideDistTarget=paintZoomSaved.dist;   /* 走動時回到打開前的距離看路，不要卡在0.35超近裁切頭腳 */
+  }
+  /* 調色盤還開著、使用者沒主動拉遠/雙指縮放、走動停下後自動回到最近特寫繼續畫；
+     看鬼/觀戰時不搶鏡頭，速度門檻比離開門檻低，避免慢走時特寫反覆開關 */
+  if(paintMode && paintZoomActive && !paintZoomManual && !paintFrontZoom && !G.paletteFolded && speed<0.05 && !peekCur && !specCur) paintZoomClosest();
   var frontZoom=paintMode && paintFrontZoom && !peekCur;
   var frontLookY=0.35;
   if(frontZoom){
@@ -17947,7 +17954,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-180";
+  var BUILD="1217-181";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
