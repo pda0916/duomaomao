@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-172">
+<meta name="build-version" content="1217-173">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -736,7 +736,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-172</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-173</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button id="mpVoiceBtn" type="button" aria-label="開啟麥克風語音聊天" title="麥克風：開啟後，在首頁或遊戲中都能和同樣開啟麥克風的人說話">🎙️</button><span id="mpVoiceState">未開麥</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -13202,6 +13202,29 @@ function mpSyncMapInfo(){
   el.classList.add("show");
 }
 /* 玩家名單去重：同 id 只留一人；同暱稱的舊連線（重複加入產生新 id）也只留最新一位 */
+function mpValidSlot(slot){ return Number.isInteger(slot)&&slot>=0&&slot<8; }
+function mpFirstEmptySlot(list){
+  var used={};
+  (list||[]).forEach(function(pl){ if(pl&&mpValidSlot(pl.slot)) used[pl.slot]=true; });
+  for(var i=0;i<8;i++) if(!used[i]) return i;
+  return -1;
+}
+/* 人員格位置：每個人記住自己在 8 格裡的哪一格（slot 0-7），
+   房主點哪個空位加電腦，電腦就留在那一格，不再一律補在名單最後。
+   沒帶 slot 的舊名單依原順序補第一個空位；slot 衝突的後到者改補空位。 */
+function mpNormalizeSlots(list){
+  var used={}, pending=[];
+  (list||[]).forEach(function(pl){
+    if(mpValidSlot(pl.slot)&&!used[pl.slot]) used[pl.slot]=true;
+    else pending.push(pl);
+  });
+  pending.forEach(function(pl){
+    var slot=mpFirstEmptySlot(list);
+    pl.slot=slot>=0?slot:7;
+    used[pl.slot]=true;
+  });
+  return (list||[]).slice().sort(function(a,b){ return a.slot-b.slot; });
+}
 function mpDedupePlayers(list){
   var byId={}, out=[];
   (list||[]).forEach(function(pl){
@@ -13209,7 +13232,7 @@ function mpDedupePlayers(list){
     if(byId[pl.id]){ var i=out.indexOf(byId[pl.id]); out[i]=pl; byId[pl.id]=pl; return; }
     byId[pl.id]=pl; out.push(pl);
   });
-  return out;
+  return mpNormalizeSlots(out);
 }
 /* 鬼數量可選 1 或 2：seekerIds 是權威清單，seekerId 保留第一位鬼相容舊版 */
 function mpIsSeekerId(id){
@@ -13639,7 +13662,7 @@ function mpPublishRoomListing(){
     seekerName:skNames.length?skNames.join("、"):mpName(), ghostCount:(mp.seekerIds||[]).length,
     mapName:mpRoomMapName(), players:roster.length,
     members:roster.slice(0,8).map(function(pl){ return { name:String(pl.name||"玩家").slice(0,12),
-      avatar:(_fullAv&&mpValidAvatar(pl.avatar))?pl.avatar:null, seeker:mpIsSeekerId(pl.id), bot:!!pl.bot }; }),
+      avatar:(_fullAv&&mpValidAvatar(pl.avatar))?pl.avatar:null, seeker:mpIsSeekerId(pl.id), bot:!!pl.bot, slot:pl.slot }; }),
     phase:mp.phase, ts:Date.now() });
 }
 function mpRenderRoomList(){
@@ -13688,11 +13711,25 @@ function mpRenderRoomList(){
     sub.appendChild(subLine1); sub.appendChild(subLine2);
     info.appendChild(sub);
     var members=(Array.isArray(r.members)&&r.members.length)?r.members.slice(0,8)
-      :[{name:r.seekerName||r.hostName||"房主",avatar:null,seeker:true}];
+      :[{name:r.seekerName||r.hostName||"房主",avatar:null,seeker:true,slot:0}];
     var row=document.createElement("span"); row.className="mpRoomCardMembers";
-    row.style.gridTemplateColumns="repeat("+members.length+",minmax(0,1fr))";
+    /* 有空格（例如電腦加在第 5 格）時照 8 格排，位置跟房間裡一致；沒空格維持原本緊湊排法 */
+    var _hasGap=members.some(function(m,i){ return mpValidSlot(m.slot)&&m.slot!==i; });
+    row.style.gridTemplateColumns="repeat("+(_hasGap?8:members.length)+",minmax(0,1fr))";
+    if(_hasGap){
+      var _usedSlots={};
+      members.forEach(function(m){ if(mpValidSlot(m.slot)) _usedSlots[m.slot]=true; });
+      for(var _si=0;_si<8;_si++){
+        if(_usedSlots[_si]) continue;
+        var _emptyCell=document.createElement("span");
+        _emptyCell.className="mpRoomCardMember"; _emptyCell.style.order=_si+1;
+        _emptyCell.setAttribute("aria-hidden","true");
+        row.appendChild(_emptyCell);
+      }
+    }
     members.forEach(function(m){
       var cell=document.createElement("span"); cell.className="mpRoomCardMember"; cell.title=String(m.name||"玩家");
+      if(_hasGap&&mpValidSlot(m.slot)) cell.style.order=m.slot+1;
       if(mpValidAvatar(m.avatar)){
         var av=document.createElement("img"); av.className="mpRoomCardAva"+(m.seeker?" seeker":""); av.src=m.avatar; av.alt="";
         cell.appendChild(av);
@@ -14566,7 +14603,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-172）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-173）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -14890,7 +14927,7 @@ function mpHostHello(fromId,rawName,resume,rawAvatar){
         delete mp.conns[old.id]; delete mp.lastSeen[old.id]; delete mp.lastStates[old.id];
         mpRemoveRemote(old.id);
         mp.players=mp.players.filter(function(pl){ return pl.id!==old.id; });
-        mp.players.push({ id:fromId, name:name, host:false,
+        mp.players.push({ id:fromId, name:name, host:false, slot:old.slot,
           role:mpIsSeekerId(fromId)?"seeker":"hider", avatar:avatar });
         mpBroadcast({ type:"left", id:old.id, name:old.name });
       }else if(away){
@@ -14899,7 +14936,7 @@ function mpHostHello(fromId,rawName,resume,rawAvatar){
         restorePos=away.pos||null;
         wasFound=!!away.found;
         transferPaint=away.paint||null;
-        mp.players.push({ id:fromId, name:name, host:false,
+        mp.players.push({ id:fromId, name:name, host:false, slot:away.slot,
           role:away.seeker?"seeker":"hider", avatar:avatar||away.avatar||null });
         if(away.seeker&&!mpIsSeekerId(fromId))
           mpSetSeekerIds((mp.seekerIds||[]).concat([fromId]));
@@ -14907,7 +14944,7 @@ function mpHostHello(fromId,rawName,resume,rawAvatar){
         if(restorePos) mp.lastStates[fromId]=restorePos;
         delete mp.awayPlayers[away.id]; delete mp.awayPlayers[fromId];
       }else{
-        mp.players.push({ id:fromId, name:name, host:false, role:"hider", avatar:avatar });
+        mp.players.push({ id:fromId, name:name, host:false, slot:mpFirstEmptySlot(mp.players), role:"hider", avatar:avatar });
       }
       mpSyncRoles();
       mp.conns[fromId]={ peer:fromId, open:true,
@@ -14927,7 +14964,7 @@ function mpHostHello(fromId,rawName,resume,rawAvatar){
         if(!existing){
           var joinedPl=null; mp.players.forEach(function(pl){ if(pl.id===fromId) joinedPl=pl; });
           mpBroadcast({ type:"joinedMid",
-            player:{ id:fromId, name:name, host:false,
+            player:{ id:fromId, name:name, host:false, slot:joinedPl?joinedPl.slot:undefined,
               role:joinedPl?joinedPl.role:"hider", avatar:avatar, found:wasFound },
             seekerIds:(mp.seekerIds||[]).slice(), foundIds:Object.keys(mp.foundIds) },fromId);
           mpBroadcast({ type:"timer", phase:mp.phase, timeLeft:mpCurrentTimeLeft(),
@@ -14965,7 +15002,7 @@ function mpPlayerLeft(id){
     /* 遊戲中離開/當掉超過寬限：先記下角色、位置、被抓狀態與保護色，
        之後點房間卡回來照記錄恢復（躲的人離開照舊算被找到，不會靠斷線復活） */
     var goneRemote=mp.remotes[id];
-    mp.awayPlayers[id]={ id:id, name:gone.name, avatar:gone.avatar||null,
+    mp.awayPlayers[id]={ id:id, name:gone.name, avatar:gone.avatar||null, slot:gone.slot,
       seeker:mpIsSeekerId(id),
       found:mpIsSeekerId(id)?false:true,
       pos:mp.lastStates[id]||null,
@@ -15051,7 +15088,7 @@ function mpBroadcast(msg,exceptId){
        接收端會保留自己已有的照片（見 timer 處理）。 */
     var slim={}; for(var _k in msg) slim[_k]=msg[_k];
     slim.players=msg.players.map(function(pl){
-      return { id:pl.id, name:pl.name, host:!!pl.host, bot:!!pl.bot,
+      return { id:pl.id, name:pl.name, host:!!pl.host, bot:!!pl.bot, slot:pl.slot,
         role:pl.role, style:pl.style };
     });
     msg=slim;
@@ -15106,20 +15143,24 @@ function mpSend(msg){
    點電腦頭像移除），由房主模擬躲藏或找人並同步給所有人；
    名單、開始、被抓、結算都走既有多人流程，鬼可以正常抓到電腦人。 */
 function mpIsBot(pl){ return !!(pl&&pl.bot); }
-function mpAddBot(){
+function mpAddBot(slot){
   if(!mp.isHost||mp.phase!=="lobby"||mp.players.length>=8) return;
+  /* 點哪個空位，電腦就新增在哪一格；格子已被占或沒指定才補第一個空位 */
+  if(!mpValidSlot(slot)||mp.players.some(function(pl){ return pl.slot===slot; }))
+    slot=mpFirstEmptySlot(mp.players);
+  if(slot<0) return;
   ensureAudio(); sfxPop();
   var n=1;
   while(mp.players.some(function(pl){ return pl.name==="電腦"+n; })) n++;
   var bot={ id:"bot-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8),
-    name:"電腦"+n, host:false, bot:true, role:"hider", avatar:null,
+    name:"電腦"+n, host:false, bot:true, slot:slot, role:"hider", avatar:null,
     style:(n%2?"U":"X") };
   mp.players.push(bot);
   mp.players=mpDedupePlayers(mp.players);
   mpBroadcast(mpLobbyMsg());
   if(typeof mpPublishRoomListing==="function") mpPublishRoomListing();
   renderMpPlayers(); fpHudCache="";
-  mpStatus("已加入"+bot.name+"，現在共 "+mp.players.length+" 人。點"+bot.name+"卡片「設定鬼」可以讓電腦當鬼，點電腦頭像移除。");
+  mpStatus("已把"+bot.name+"加入第 "+(slot+1)+" 格，現在共 "+mp.players.length+" 人。點"+bot.name+"卡片「設定鬼」可以讓電腦當鬼，點電腦頭像移除。");
 }
 function mpRemoveBot(id){
   if(!mp.isHost||mp.phase!=="lobby") return;
@@ -15432,6 +15473,7 @@ function renderMpPlayers(){
   mp.players.forEach(function(pl){
     var row=document.createElement("div");
     row.className="mpPlayer";
+    row.style.order=(mpValidSlot(pl.slot)?pl.slot:7)+1; /* 照格子位置排，電腦留在點的那一格 */
     var isSeeker=mpIsSeekerId(pl.id);
     var avaEl;
     if(mpValidAvatar(pl.avatar)){
@@ -15477,17 +15519,19 @@ function renderMpPlayers(){
     }
     grid.appendChild(row);
   });
-  for(var ei=mp.players.length;ei<8;ei++){
+  for(var ei=0;ei<8;ei++){
+    if(mp.players.some(function(pl){ return pl.slot===ei; })) continue;
     var canAddBot=mp.isHost&&mp.phase==="lobby";
     var empty=document.createElement(canAddBot?"button":"div");
     if(canAddBot) empty.type="button";
     empty.className="mpPlayer mpEmpty";
+    empty.style.order=ei+1;
     empty.innerHTML=canAddBot
       ? "<span class=\"mpEmptyPlus\">🤖</span><span class=\"mpPName\">點空位加電腦</span><span class=\"mpRole empty\">空位</span>"
       : "<span class=\"mpEmptyPlus\">+</span><span class=\"mpPName\">等待加入…</span><span class=\"mpRole empty\">空位</span>";
     if(canAddBot){
-      empty.setAttribute("aria-label","點空位增加電腦，可設定成鬼或人");
-      empty.addEventListener("click",mpAddBot);
+      empty.setAttribute("aria-label","點第 "+(ei+1)+" 格空位增加電腦，電腦會新增在這一格，可設定成鬼或人");
+      (function(slot){ empty.addEventListener("click",function(){ mpAddBot(slot); }); })(ei);
     }
     grid.appendChild(empty);
   }
@@ -17706,7 +17750,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-172";
+  var BUILD="1217-173";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
