@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-137">
+<meta name="build-version" content="1217-138">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -721,7 +721,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-137</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-138</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -6330,8 +6330,9 @@ function paintAtlasUV(mesh, region){
   uv.needsUpdate=true;
 }
 function makeKid(opts){
-  /* opts: body, skin, scale（頭小一點、身體大一點、比例像真人一點：
-     全部空白無眼睛無嘴巴，總高度不變，可上保護色；鬼幽靈不變） */
+  /* opts: body, skin, scale（照 U 版示意圖：圓球頭約佔總高三成、寬圓長身體、
+     粗長手臂貼身垂下、粗直雙腿圓腳掌，全部空白無五官無關節一體成型，
+     總高度不變，可上保護色；鬼幽靈不變） */
   var g = new THREE.Group();
   var s = opts.scale||1;
   var paintSet = opts.paintSet || null;
@@ -6339,15 +6340,17 @@ function makeKid(opts){
     return paintSet ? paintSet[part].material : mat(color, rough===undefined?0.9:rough);
   }
   var body = new THREE.Group(); g.add(body);
-  /* 身體改一體平滑橢圓球（無方塊面邊界、無關節接縫），寬高深與原本相同，
-     貼圖連續繞身體一圈，畫畫跨過側面不會跳格或出現接縫線 */
-  var torso = ball(1,opts.body,0,0.62,0);
-  torso.scale.set(0.27,0.27,0.18);   /* 身體加大：寬0.54、高0.54、深0.36（原本寬0.50、高0.42、深0.34） */
+  /* U 版身體：寬圓長膠囊，肩膀圓滑銜接、兩側平直、底部圓臀，
+     無方塊面邊界、無關節接縫，貼圖連續繞身體一圈好畫保護色 */
+  var torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22,0.28,8,28), mat(opts.body,0.9));
+  torso.position.set(0,0.76,0);
+  torso.scale.set(1,1,0.73);   /* 寬0.44、高0.72、深0.32，頂部1.12與圓頭重疊、底部0.40包住髖部 */
+  torso.castShadow=true; torso.receiveShadow=true;
   torso.material = pm("torso",opts.body);
   body.add(torso);
-  var head = new THREE.Group(); head.position.y=1.17; body.add(head);
-  var headBall = ball(0.34,opts.skin,0,0,0,0.65);   /* 頭縮小：直徑0.68約佔總高45%（原本58%），頭頂高度與原本相同 */
-  headBall.scale.z=0.92;   /* 圓頭前後略收一點；全部空白無眼睛無嘴巴 */
+  var head = new THREE.Group(); head.position.y=1.28; body.add(head);
+  var headBall = ball(0.23,opts.skin,0,0,0,0.65);   /* U 版圓球頭：直徑0.46約佔總高30%，頭頂1.51與原本相同 */
+  headBall.scale.z=0.95;   /* 幾乎正圓球；全部空白無眼睛無嘴巴 */
   headBall.material = pm("head",opts.skin,0.65);
   head.add(headBall);
   /* 手腳一體成形膠囊：肩膀到手尖、髖部到腳底都是同一根平滑圓柱，
@@ -6363,13 +6366,28 @@ function makeKid(opts){
     pivot.userData.mesh=m;
     pivot.add(m); body.add(pivot); return pivot;
   }
-  var armL=limb(-0.27,0.80,0.34,0.080,opts.body,"armL");   /* 手拉長一點垂在身體兩側，肩膀埋進身體，指尖約到大腿位置 */
-  var armR=limb( 0.27,0.80,0.34,0.080,opts.body,"armR");
-  /* 手尖位置只留空的定位點（鬼手套/愛的小手對位用），不再有手掌球關節 */
-  var handL=new THREE.Group(); handL.position.set(0,-0.44,0); armL.add(handL);
-  var handR=new THREE.Group(); handR.position.set(0,-0.44,0); armR.add(handR);
-  var legL=limb(-0.14,0.44,0.28,0.095,opts.pants,"legL");   /* 腳拉長一點，腳底位置與原本相同 */
-  var legR=limb( 0.14,0.44,0.28,0.095,opts.pants,"legR");
+  var armL=limb(-0.245,0.96,0.36,0.068,opts.body,"armL");   /* U 版粗長手臂貼身垂下，肩膀埋進身體，手尖到大腿中段 */
+  var armR=limb( 0.245,0.96,0.36,0.068,opts.body,"armR");
+  /* U 版手掌略寬扁平、與手臂同一部位貼圖一體銜接（不是關節球），拇指側朝身體 */
+  function handMesh(arm,side,part){
+    var h=ball(1,opts.body,side*-0.008,-0.465,0.004,0.9);
+    h.scale.set(0.072,0.105,0.042);
+    h.material=pm(part,opts.body);
+    arm.add(h); return h;
+  }
+  var handMeshL=handMesh(armL,-1,"armL"), handMeshR=handMesh(armR,1,"armR");
+  /* 手尖定位點（鬼手套/愛的小手對位用） */
+  var handL=new THREE.Group(); handL.position.set(0,-0.50,0); armL.add(handL);
+  var handR=new THREE.Group(); handR.position.set(0,-0.50,0); armR.add(handR);
+  var legL=limb(-0.115,0.50,0.30,0.088,opts.pants,"legL");   /* U 版粗直雙腿靠攏，髖部埋進身體底部 */
+  var legR=limb( 0.115,0.50,0.30,0.088,opts.pants,"legR");
+  /* U 版圓頭腳掌往前伸、與小腿同一部位貼圖一體銜接，腳底約0.02與原本落點相同 */
+  [legL,legR].forEach(function(leg,idx){
+    var foot=ball(1,opts.pants,0,-0.43,0.035,0.9);
+    foot.scale.set(0.088,0.05,0.135);
+    foot.material=pm(idx===0?"legL":"legR",opts.pants);
+    leg.add(foot);
+  });
   var tail = null, tailTip = null;
   if(opts.tail){
     var curve = new THREE.CatmullRomCurve3([
@@ -6419,13 +6437,13 @@ function makeKid(opts){
   var mitts=[handL,handR].map(function(hand){
     var mitt=ball(.091,0xb8eeff,0,-.417,0);mitt.scale.y=1.28;hand.parent.add(mitt);return mitt;
   });
-  var normal=[head,torso,legL,legR,handL,handR,armL.userData.mesh,armR.userData.mesh,tail,tailTip].filter(Boolean);
+  var normal=[head,torso,legL,legR,handL,handR,handMeshL,handMeshR,armL.userData.mesh,armR.userData.mesh,tail,tailTip].filter(Boolean);
   /* 切換鬼形態時躲的人頭/身體/手腳一起隱藏，鬼幽靈維持原樣 */
   function setGhost(v){
     ghost.visible=!!v;normal.forEach(function(m){m.visible=!v;});
     mitts.forEach(function(m){m.visible=!!v;});
-    armL.position.x=v?-.424:-.27;armR.position.x=v?.424:.27;
-    armL.position.y=armR.position.y=v?0.94:0.80;   /* 鬼的手臂/愛的小手高度不變，躲的人手臂在加大身體兩側 */
+    armL.position.x=v?-.424:-.245;armR.position.x=v?.424:.245;
+    armL.position.y=armR.position.y=v?0.94:0.96;   /* 鬼的手臂/愛的小手高度不變，躲的人手臂貼在U版身體兩側 */
   }
   ghost.userData.float=function(t){
     ghost.position.y=.045*Math.sin(t*2.8);
@@ -6455,7 +6473,7 @@ var seeker = makeKid({ body:0xf2f2f8, pants:0xe2e2ea, skin:0xf7f7fa, hair:0x1111
 seeker.group.visible=false;
 scene.add(seeker.group);
 /* 鬼的手電筒 */
-var torch = new THREE.Group(); torch.position.set(0,-0.46,0.06); seeker.armL.add(torch);
+var torch = new THREE.Group(); torch.position.set(0,-0.50,0.06); seeker.armL.add(torch);
 var torchBody = cyl(0.035,0.045,0.16,0x333a42,0,0,0.05,12); torchBody.rotation.x=Math.PI/2; torch.add(torchBody);
 var torchLens = ball(0.04,0xfff0c8,0,0,0.14,0.3);
 torchLens.material = mat(0xfff0c8,0.3,{emissive:0xffe2a8,emissiveIntensity:2.4});
@@ -6469,7 +6487,7 @@ seeker.armL.rotation.x = -0.55; /* 鬼右手拿著朝上的愛的小手 */
 /* 愛的小手：找的人手上拿的塑膠小手拍，揮打到躲藏者就代表被找到 */
 function makeLoveHand(arm){
   /* 魔鬼樣式愛的小手：紅色魔鬼手掌＋尖指甲＋小惡魔角，拿在右手 */
-  var g=new THREE.Group(); g.position.set(0,-0.44,0.05); g.scale.setScalar(1.55); arm.add(g);   /* 愛的小手放大一點才看得清楚，預設朝上拿 */
+  var g=new THREE.Group(); g.position.set(0,-0.50,0.05); g.scale.setScalar(1.55); arm.add(g);   /* 愛的小手放大一點才看得清楚，預設朝上拿 */
   g.add(cyl(0.022,0.026,0.36,0x2b0d12,0,0.18,0,10));             /* 深色握柄在下方 */
   g.add(rbox(0.18,0.2,0.04,0.05,0xc01824,0,0.45,0));             /* 紅色魔鬼手掌朝上 */
   [-0.066,-0.022,0.022,0.066].forEach(function(fx,i){
@@ -10198,10 +10216,10 @@ var POSES=[
    站立維持面向牆爬的姿勢；選其他姿勢才轉成背貼牆。 */
 var WALL_POSES=[
   /* 站立：面向牆爬 */ { bodyX:0, bodyY:0,     bodyZ:0, bodyRotX:0,     bodyRotY:0,        bodyRotZ:0, armLx:0.06,  armRx:-0.06, armLz:-0.14, armRz:0.14,  legLx:0,     legRx:0,     legLz:-0.04, legRz:0.04,  headX:0,     headZ:0, headPosZ:0,     limbZ:0 },
-  /* 蹲下牆上：背貼牆蹲著、腳往外彎 */ { bodyX:0, bodyY:-0.32, bodyZ:0, bodyRotX:-0.18, bodyRotY:Math.PI, bodyRotZ:0, armLx:-0.45, armRx:-0.45, armLz:-0.45, armRz:0.45,  legLx:-0.95, legRx:-0.95, legLz:-0.55, legRz:0.55,  headX:0.10,  headZ:0, headPosZ:0.133, limbZ:-0.10 },
-  /* 趴下牆上：整個人躺在牆面、背貼牆、手往頭上伸 */ { bodyX:0, bodyY:0.02, bodyZ:0, bodyRotX:0, bodyRotY:Math.PI, bodyRotZ:0, armLx:0, armRx:0, armLz:-2.75, armRz:2.75, legLx:0, legRx:0, legLz:-0.10, legRz:0.10, headX:0, headZ:0, headPosZ:0.133, limbZ:-0.10 },
-  /* 坐下牆上：背和屁股貼牆坐著、腳往外伸 */ { bodyX:0, bodyY:-0.38, bodyZ:0, bodyRotX:-0.08, bodyRotY:Math.PI, bodyRotZ:0, armLx:0.30,  armRx:0.30,  armLz:-0.30, armRz:0.30,  legLx:-1.25, legRx:-1.25, legLz:-0.12, legRz:0.12,  headX:-0.05, headZ:0, headPosZ:0.133, limbZ:-0.10 },
-  /* 舉手牆上：背貼牆、雙手在牆面舉高 */ { bodyX:0, bodyY:0, bodyZ:0, bodyRotX:0, bodyRotY:Math.PI, bodyRotZ:0, armLx:0, armRx:0, armLz:-2.95, armRz:2.95, legLx:0, legRx:0, legLz:-0.08, legRz:0.08, headX:-0.08, headZ:0, headPosZ:0.133, limbZ:-0.10 }
+  /* 蹲下牆上：背貼牆蹲著、腳往外彎 */ { bodyX:0, bodyY:-0.32, bodyZ:0, bodyRotX:-0.18, bodyRotY:Math.PI, bodyRotZ:0, armLx:-0.45, armRx:-0.45, armLz:-0.45, armRz:0.45,  legLx:-0.95, legRx:-0.95, legLz:-0.55, legRz:0.55,  headX:0.10,  headZ:0, headPosZ:0.058, limbZ:-0.08 },
+  /* 趴下牆上：整個人躺在牆面、背貼牆、手往頭上伸 */ { bodyX:0, bodyY:0.02, bodyZ:0, bodyRotX:0, bodyRotY:Math.PI, bodyRotZ:0, armLx:0, armRx:0, armLz:-2.75, armRz:2.75, legLx:0, legRx:0, legLz:-0.10, legRz:0.10, headX:0, headZ:0, headPosZ:0.058, limbZ:-0.08 },
+  /* 坐下牆上：背和屁股貼牆坐著、腳往外伸 */ { bodyX:0, bodyY:-0.38, bodyZ:0, bodyRotX:-0.08, bodyRotY:Math.PI, bodyRotZ:0, armLx:0.30,  armRx:0.30,  armLz:-0.30, armRz:0.30,  legLx:-1.25, legRx:-1.25, legLz:-0.12, legRz:0.12,  headX:-0.05, headZ:0, headPosZ:0.058, limbZ:-0.08 },
+  /* 舉手牆上：背貼牆、雙手在牆面舉高 */ { bodyX:0, bodyY:0, bodyZ:0, bodyRotX:0, bodyRotY:Math.PI, bodyRotZ:0, armLx:0, armRx:0, armLz:-2.95, armRz:2.95, legLx:0, legRx:0, legLz:-0.08, legRz:0.08, headX:-0.08, headZ:0, headPosZ:0.058, limbZ:-0.08 }
 ];
 function poseExtras(kid,P,k){
   /* 頭前後位置、手腳前後位置、身體左右轉向的平滑插值；地面姿勢沒有這些欄位就回到 0 */
@@ -13260,7 +13278,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-137）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-138）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15624,7 +15642,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-137";
+  var BUILD="1217-138";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
