@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-144">
+<meta name="build-version" content="1217-145">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -734,7 +734,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-144</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-145</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -5701,10 +5701,10 @@ var MESH_COLLIDERS = [];   /* 依每個模型實際範圍生成的精準碰撞�
 /* 辦公室範圍（只保留辦公室地圖，房間地圖已移除） */
 var ROOM = { x:4, z:3, h:3 };
 /* 大型多房間地圖的邊界比單一房間大很多，套用地圖時依地圖調整 */
-var MAP_BOUNDS={ mansion:[11,8], home:[11,7.5], forest:[6,4.5], office2:[7,5], haunted:[7,5], dino:[8,5.5], nightmarket:[8,5.5] };
+var MAP_BOUNDS={ mansion:[11,8], home:[11,7.5], forest:[6,4.5], office2:[7,5], haunted:[7,5], dino:[8,5.5], nightmarket:[8,5.5], shoecabinet:[7,5] };
 function hideSecs(){ return 30; }    /* 躲藏 30 秒（所有地圖） */
 function seekSecs(){ return 180; }  /* 鬼找人 180 秒（所有地圖） */
-function mapSpeedMul(){ return (currentBase==="mansion"||currentBase==="home"||currentBase==="forest"||currentBase==="office2"||currentBase==="haunted"||currentBase==="dino"||currentBase==="nightmarket")?1.25:1; } /* 大地圖走快一點 */
+function mapSpeedMul(){ return (currentBase==="mansion"||currentBase==="home"||currentBase==="forest"||currentBase==="office2"||currentBase==="haunted"||currentBase==="dino"||currentBase==="nightmarket"||currentBase==="shoecabinet")?1.25:1; } /* 大地圖走快一點 */
 
 /* ================= 辦公室地圖（照使用者辦公室照片重建） =================
    金屬網架層架（印表機、黃色影印紙盒、鍵盤、主機）、橘色長桌與黑網椅、
@@ -9363,9 +9363,127 @@ function buildNightMarket(){
   W.finish();
 }
 
+/* ================= 鞋櫃地圖（照使用者影片格局重建） =================
+   多排米白鞋櫃（黑方孔＋黑圓孔）、寬走道、灰斑點地磚、輕鋼架
+   天花板與方形燈、綠色出口燈色塊。影片裡的真人不做進遊戲，
+   櫃號/海報等可讀文字不重現，只做色塊與孔洞圖案。 */
+function buildShoeCabinet(){
+  var W=createWorld("shoecabinet","鞋櫃","多排米白鞋櫃・寬走道・躲櫃子後面",[0,4.3],[-6.3,4.3]),root=W.root;
+  var cream=0xf1efe6,cream2=0xe4e1d2,wallC=0xf4f4f0,gray=0x9aa0a4,dark=0x2a2a2e;
+  var cabC=["#f1efe6","#e4e1d2","#2a2a2e","#b9bcb4"],floorC=["#c9c9c7","#a9aaa6","#e2e2de","#8f918c"];
+  /* 縮圖：鞋櫃排色塊示意（無文字） */
+  var thumbTex=canvasTex(512,288,function(c,w,h){
+    c.fillStyle="#d8d8d4";c.fillRect(0,0,w,h);
+    c.fillStyle="#ffffff";c.fillRect(0,0,w,44);
+    for(var i=0;i<3;i++){c.fillStyle="#f4f6f2";c.fillRect(60+i*150,10,90,20);}
+    for(var r=0;r<3;r++){var x=36+r*164;
+      c.fillStyle="#f1efe6";c.fillRect(x,58,118,196);
+      c.strokeStyle="#c9c6b8";c.strokeRect(x,58,118,196);
+      for(var j=0;j<8;j++)for(var k=0;k<3;k++){
+        c.fillStyle="#2a2a2e";c.fillRect(x+12+k*36,72+j*22,11,13);
+        c.beginPath();c.arc(x+32+k*36,78+j*22,6,0,7);c.fill();}}
+    c.fillStyle="#b9b9b5";c.fillRect(0,254,w,34);
+  });
+  W.thumb=thumbTex.image.toDataURL("image/jpeg",.85);
+  /* 外殼：灰斑點地磚、白牆、輕鋼架天花板＋方形燈 */
+  var shell=new THREE.Group();root.add(shell);W.wallGroup=shell;
+  var floorTex=canvasTex(512,512,function(c,w,h){
+    c.fillStyle="#c9c9c7";c.fillRect(0,0,w,h);
+    for(var j=0;j<2600;j++){c.fillStyle=["#a9aaa6","#e2e2de","#8f918c","#f0f0ea"][j%4];
+      c.fillRect(j*173%512,j*j*29%512,3,3);}
+    c.strokeStyle="#a3a49e";c.lineWidth=3;
+    for(var i=0;i<=2;i++){c.beginPath();c.moveTo(i*256,0);c.lineTo(i*256,h);c.stroke();
+      c.beginPath();c.moveTo(0,i*256);c.lineTo(w,i*256);c.stroke();}
+  });
+  floorTex.wrapS=floorTex.wrapT=THREE.RepeatWrapping;floorTex.repeat.set(4,3);
+  var floor=new THREE.Mesh(new THREE.PlaneGeometry(14.4,10.4),
+    new THREE.MeshStandardMaterial({map:floorTex,roughness:.55}));
+  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;shell.add(floor);
+  shell.add(box(14.4,3,.18,wallC,0,1.5,-5.09),box(14.4,3,.18,wallC,0,1.5,5.09),
+            box(.18,3,10.4,wallC,-7.09,1.5,0),box(.18,3,10.4,wallC,7.09,1.5,0));
+  shell.add(box(14.4,.09,.05,0xb9bcb4,0,.045,-4.97),box(14.4,.09,.05,0xb9bcb4,0,.045,4.97),
+            box(.05,.09,10.4,0xb9bcb4,-6.97,.045,0),box(.05,.09,10.4,0xb9bcb4,6.97,.045,0));
+  var ceilTex=canvasTex(512,512,function(c,w,h){
+    c.fillStyle="#f2f3ee";c.fillRect(0,0,w,h);
+    c.strokeStyle="#c8ccc4";c.lineWidth=3;
+    for(var i=0;i<=4;i++){c.beginPath();c.moveTo(i*128,0);c.lineTo(i*128,h);c.stroke();
+      c.beginPath();c.moveTo(0,i*128);c.lineTo(w,i*128);c.stroke();}
+  });
+  ceilTex.wrapS=ceilTex.wrapT=THREE.RepeatWrapping;ceilTex.repeat.set(5,4);
+  var ceil=new THREE.Mesh(new THREE.PlaneGeometry(14.4,10.4),
+    new THREE.MeshStandardMaterial({map:ceilTex,roughness:.95}));
+  ceil.rotation.x=Math.PI/2;ceil.position.y=3;shell.add(ceil);
+  [[-4.4,-2.6],[0,-2.6],[4.4,-2.6],[-4.4,1.8],[0,1.8],[4.4,1.8]].forEach(function(p){
+    shell.add(box(1.3,.05,.45,0xffffff,p[0],2.94,p[1]));
+    shell.add(box(1.3,.03,.05,0xc8ccc4,p[0],2.9,p[1]-.16));
+    shell.add(box(1.3,.03,.05,0xc8ccc4,p[0],2.9,p[1]+.16));
+  });
+  /* 南牆入口門＋綠色出口燈色塊（無文字）；北牆藍色海報色塊（無文字） */
+  var door=new THREE.Group();door.position.set(-6.3,0,4.96);shell.add(door);
+  door.add(box(1.15,2.25,.07,0xe8eae4,0,1.13,0),box(1.29,.09,.1,gray,0,2.3,0),
+           box(.08,2.3,.1,gray,-.62,1.15,0),box(.08,2.3,.1,gray,.62,1.15,0),
+           box(.7,.05,.06,dark,0,1.02,-.07),box(.62,.2,.06,0x1fae54,0,2.56,-.03),
+           box(.38,.08,.02,0xffffff,-.06,2.56,-.07));
+  shell.add(box(.85,1.25,.04,0x2a4a9a,5.9,1.75,-4.96),box(.65,.16,.02,0xffffff,5.9,2.12,-4.93),
+            box(.55,.1,.02,0x8fc7e8,5.9,1.72,-4.93),box(.55,.1,.02,0xf2c81e,5.9,1.5,-4.93));
+  /* 鞋櫃門面貼圖：米白門格、黑方孔、黑圓孔、小把手（無文字） */
+  var cabTex=canvasTex(1024,384,function(c,w,h){
+    c.fillStyle="#f1efe6";c.fillRect(0,0,w,h);
+    var cols=12,rows=10,cw=w/cols,ch=h/rows;
+    for(var j=0;j<rows;j++)for(var i=0;i<cols;i++){
+      var x=i*cw,y=j*ch;
+      c.fillStyle=(i+j)%2?"#eeebdf":"#f4f2e9";c.fillRect(x+2,y+2,cw-4,ch-4);
+      c.strokeStyle="#c9c6b8";c.lineWidth=2;c.strokeRect(x+2,y+2,cw-4,ch-4);
+      c.fillStyle="#17171a";c.fillRect(x+cw*.14,y+ch*.24,cw*.2,ch*.52);
+      c.beginPath();c.arc(x+cw*.58,y+ch*.5,ch*.27,0,7);c.fill();
+      c.fillStyle="#d8d5c8";c.fillRect(x+cw*.8,y+ch*.4,cw*.13,ch*.2);
+    }
+    c.fillStyle="#dcd9cc";c.fillRect(0,h/2-3,w,6);
+  });
+  var cabFront=new THREE.MeshStandardMaterial({map:cabTex,roughness:.6});
+  var cabSide=mat(cream,.6),cabTop=mat(cream2,.7);
+  function cabinetRow(g,w,d,h){
+    var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+      [cabFront,cabFront,cabTop,cabTop,cabSide,cabSide]);
+    m.position.y=h/2;m.castShadow=true;m.receiveShadow=true;g.add(m);
+    g.add(box(w+.04,.06,d+.04,cream2,0,h+.03,0));
+    g.add(box(w+.02,.1,d+.02,0xd8d5c8,0,.05,0));
+    return m;
+  }
+  /* 三排雙面鞋櫃：走道約 2.9 公尺寬，櫃頂 2.15 公尺可爬可站 */
+  [[-4.4,"西排鞋櫃",[1,0]],[0,"中排鞋櫃",[1,0]],[4.4,"東排鞋櫃",[-1,0]]].forEach(function(r,i){
+    var g=W.landmark("cabrow"+i,r[1],r[0],-0.2,1.5,6.4,2.15,r[2],cabC);
+    cabinetRow(g,1.5,6.4,2.15);
+  });
+  /* 北牆整面鞋櫃（單面靠牆） */
+  var ng=W.landmark("cabnorth","北牆鞋櫃",-2.6,-4.55,5.6,.8,2.15,[0,1],cabC);
+  var nm=new THREE.Mesh(new THREE.BoxGeometry(5.6,2.15,.8),
+    [cabSide,cabSide,cabTop,cabTop,cabFront,cabSide]);
+  nm.position.y=1.075;nm.castShadow=true;nm.receiveShadow=true;ng.add(nm);
+  ng.add(box(5.64,.06,.84,cream2,0,2.18,0));
+  /* 東牆矮鞋櫃（可跳上站） */
+  var eg=W.landmark("cabeast","矮鞋櫃",6.55,1.6,.8,3.6,1.05,[-1,0],cabC);
+  cabinetRow(eg,.8,3.6,1.05);
+  /* 走道長凳（換鞋凳，可站可躲旁邊） */
+  [[-2.2,2.2],[2.2,-2.6]].forEach(function(p,i){
+    var g=W.landmark("bench"+i,"換鞋長凳",p[0],p[1],.55,1.9,.45,[1,0],floorC);
+    g.add(rbox(.55,.09,1.9,.03,0xc9a06a,0,.42,0));
+    [[-.2,-.82],[.2,-.82],[-.2,.82],[.2,.82]].forEach(function(q){
+      g.add(box(.06,.4,.06,gray,q[0],.2,q[1]));});
+    g.add(box(.45,.04,1.7,0xb8905a,0,.14,0));
+  });
+  /* 可拖紙箱與鞋盒堆 */
+  [[-6.2,-3.6],[6.2,4.2],[-2.2,-3.9]].forEach(function(p,i){
+    var g=W.prop("shoebox"+i,p[0],p[1],.55,.55);
+    g.add(box(.55,.42,.55,0xc9a06a,0,.21,0),box(.47,.3,.47,0xb8905a,.04,.57,.02),
+          box(.56,.05,.2,0xa87f4e,0,.44,0));
+  });
+  W.finish();
+}
+
 function initStations(){
   officeProps=movableProps;officeMeshes=movableMeshes;
-  buildHome();buildOffice2();buildHaunted();buildMansion();buildForest();buildOrbit();buildReef();buildToyRoom();buildDino();buildNightMarket();MAP_BASES=captureBases();
+  buildHome();buildOffice2();buildHaunted();buildMansion();buildForest();buildOrbit();buildReef();buildToyRoom();buildDino();buildNightMarket();buildShoeCabinet();MAP_BASES=captureBases();
 }
 function switchWorld(base){
   activeStation=stationMaps[base]||null;
@@ -9381,7 +9499,7 @@ function switchWorld(base){
   if(base==="dino"){scene.background.setHex(0xffd9a0);scene.fog=null;ceilLight.color.setHex(0xfff0cc);lampLight.color.setHex(0xffd9a3);return;}
   if(base==="nightmarket"){scene.background.setHex(0x141c38);scene.fog=new THREE.FogExp2(0x1a2340,.028);ceilLight.color.setHex(0xffd9a3);ceilLight.intensity=11;lampLight.color.setHex(0xffb36b);lampLight.intensity=5;moonLight.intensity=.7;return;}
   if(base==="forest"){scene.background.setHex(0xbfe8ff);scene.fog=null;ceilLight.color.setHex(0xfff2cc);lampLight.color.setHex(0xffe0a3);return;}
-  if(base==="mansion"||base==="home"||base==="office2"){scene.background.setHex(0xe8dcc4);scene.fog=null;ceilLight.color.setHex(0xffe4b8);lampLight.color.setHex(0xffc37a);return;}
+  if(base==="mansion"||base==="home"||base==="office2"||base==="shoecabinet"){scene.background.setHex(0xe8dcc4);scene.fog=null;ceilLight.color.setHex(0xffe4b8);lampLight.color.setHex(0xffc37a);return;}
   if(base==="toys"){scene.background.setHex(0xffdfa2);scene.fog=null;ceilLight.color.setHex(0xfff5df);lampLight.color.setHex(0xffc997);return;}
   scene.background.setHex(sea?0x389cab:activeStation?0x100c34:0xe8dcc4);
   scene.fog=sea?new THREE.FogExp2(0x48adbc,.088):null;
@@ -9443,8 +9561,8 @@ function applyMap(base, state){
   currentBase=base;
   setOfficeSize(base==="office"&&(!state||state.officePlan===2));
   if(MAP_BOUNDS[base]){ ROOM.x=MAP_BOUNDS[base][0]; ROOM.z=MAP_BOUNDS[base][1]; }
-  moonLight.shadow.camera.left=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket")?-12:-6; moonLight.shadow.camera.right=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket")?12:6;
-  moonLight.shadow.camera.top=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket")?10:6; moonLight.shadow.camera.bottom=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket")?-10:-6;
+  moonLight.shadow.camera.left=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet")?-12:-6; moonLight.shadow.camera.right=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet")?12:6;
+  moonLight.shadow.camera.top=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet")?10:6; moonLight.shadow.camera.bottom=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet")?-10:-6;
   moonLight.shadow.camera.updateProjectionMatrix();
   switchWorld(base);
   SPOTS=MAP_SPOTS[base];
@@ -9925,12 +10043,20 @@ var MAP_BGM={
   nightmarket:{ tempo:285, type:"triangle", vol:0.04,
             melody:[72,76,79,76,81,79,76,74,72,74,76,74,69,72,74,0],
             bass:[48,0,55,0,53,0,55,0,48,0,55,0,50,0,55,0] },
+  shoecabinet:{ tempo:330, type:"triangle", vol:0.032,
+            melody:[72,0,76,79,0,76,74,0,72,0,69,72,74,0,0,0],
+            bass:[45,0,52,0,48,0,52,0,45,0,52,0,43,0,50,0] },
   orbit:  { tempo:520, type:"sine", vol:0.035,
             melody:[76,0,0,0,0,0,83,0,0,0,79,0,0,0,0,0],
             bass:[41,0,0,0,0,0,0,0,39,0,0,0,0,0,0,0] }
 };
 function bgmAmbience(map,step){
   var r=Math.random();
+  if(map==="shoecabinet"){
+    if(r<0.08) bgmChirp(900,500,0.12,0.016);                       /* 鞋櫃門喀聲 */
+    else if(r<0.13) bgmNote(84,0.4,"sine",0.012);                  /* 遠處提示音 */
+    else if(r<0.18) bgmChirp(500,320,0.2,0.014);                   /* 腳步回音 */
+  }
   if(map==="haunted"){
     if(r<0.10) bgmChirp(160+Math.random()*80,70,0.9,0.035);            /* 木門吱呀/怪聲 */
     else if(r<0.15) bgmNote(88,1.6,"sine",0.02);                        /* 遠處鐘聲 */
@@ -9998,7 +10124,7 @@ function startMapBgm(base){
   else if(base==="reef"){ bgmNoise(500,0.045,0.12,0.03); }               /* 水聲 */
   else if(base==="forest"){ bgmNoise(700,0.022,0.09,0.014); }            /* 林間微風 */
   else if(base==="orbit"){ bgmNoise(180,0.02,0.05,0.008); }              /* 太空艙低鳴 */
-  else if(base==="office2"){ bgmNoise(900,0.008,0.2,0.003); }            /* 冷氣聲 */
+  else if(base==="office2"||base==="shoecabinet"){ bgmNoise(900,0.008,0.2,0.003); } /* 冷氣聲 */
   else if(base==="dino"){ bgmNoise(600,0.02,0.08,0.012); }               /* 叢林風聲 */
   else if(base==="nightmarket"){ bgmNoise(420,0.03,0.16,0.016); }        /* 夜市人聲底噪 */
   function tick(){
@@ -13349,7 +13475,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-144）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-145）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15728,7 +15854,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-144";
+  var BUILD="1217-145";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
