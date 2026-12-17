@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-128">
+<meta name="build-version" content="1217-129">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -721,7 +721,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-128</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-129</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -6330,8 +6330,8 @@ function paintAtlasUV(mesh, region){
   uv.needsUpdate=true;
 }
 function makeKid(opts){
-  /* opts: body, skin, scale（躲的人大頭短身體、全部空白無眼睛無嘴巴，
-     前後壓扁一點點好貼牆躲藏，總高度不變，可上保護色；鬼幽靈不變） */
+  /* opts: body, skin, scale（Q版可愛小人：圓頭短身體短手腳、全部空白無眼睛無嘴巴，
+     總高度不變，可上保護色；鬼幽靈不變） */
   var g = new THREE.Group();
   var s = opts.scale||1;
   var paintSet = opts.paintSet || null;
@@ -6339,28 +6339,28 @@ function makeKid(opts){
     return paintSet ? paintSet[part].material : mat(color, rough===undefined?0.9:rough);
   }
   var body = new THREE.Group(); g.add(body);
-  var torso = rbox(0.46,0.42,0.27,0.13,opts.body,0,0.52,0);   /* 短身體前後壓扁一點點（深度 0.34→0.27），寬高不變 */
+  var torso = rbox(0.50,0.40,0.34,0.16,opts.body,0,0.50,0);   /* Q版短身體：更寬更圓，深度回到圓潤 */
   torso.material = pm("torso",opts.body);
   if(paintSet) paintAtlasUV(torso);
   body.add(torso);
-  var head = new THREE.Group(); head.position.y=1.11; body.add(head);
-  var headBall = ball(0.40,opts.skin,0,0,0,0.65);   /* 大頭：直徑約佔總高 53%，頭頂高度與原本相同 */
-  headBall.scale.z=0.82;   /* 頭前後壓扁一點點，寬高不變；全部空白無眼睛無嘴巴 */
+  var head = new THREE.Group(); head.position.y=1.07; body.add(head);
+  var headBall = ball(0.44,opts.skin,0,0,0,0.65);   /* Q版圓頭：直徑約佔總高 58%，頭頂高度與原本相同 */
+  headBall.scale.z=0.92;   /* 圓頭前後略收一點；全部空白無眼睛無嘴巴 */
   headBall.material = pm("head",opts.skin,0.65);
   head.add(headBall);
   function limb(x,y,len,r,color,part){
     var pivot=new THREE.Group(); pivot.position.set(x,y,0);
-    var m=rbox(r*2,len,r*1.64,r*0.66,color,0,-len/2+0.04,0);   /* 手腳前後壓扁一點點，寬度長度不變 */
+    var m=rbox(r*2,len,r*1.84,r*0.72,color,0,-len/2+0.04,0);   /* Q版手腳圓潤一點 */
     if(part){ m.material = pm(part,color); if(paintSet) paintAtlasUV(m); }
     pivot.userData.mesh=m;
     pivot.add(m); body.add(pivot); return pivot;
   }
-  var armL=limb(-0.27,0.72,0.38,0.075,opts.body,"armL");   /* 短手垂在短身體兩側 */
-  var armR=limb( 0.27,0.72,0.38,0.075,opts.body,"armR");
-  var handL=ball(0.07,opts.skin,0,-0.36,0,0.65); handL.scale.z=0.82; handL.material=pm("armL",opts.skin,0.65); if(paintSet) paintAtlasUV(handL,6); armL.add(handL);
-  var handR=ball(0.07,opts.skin,0,-0.36,0,0.65); handR.scale.z=0.82; handR.material=pm("armR",opts.skin,0.65); if(paintSet) paintAtlasUV(handR,6); armR.add(handR);
-  var legL=limb(-0.12,0.38,0.38,0.095,opts.pants,"legL");   /* 短腳，腳底位置與原本相同 */
-  var legR=limb( 0.12,0.38,0.38,0.095,opts.pants,"legR");
+  var armL=limb(-0.28,0.68,0.34,0.085,opts.body,"armL");   /* Q版短手垂在短身體兩側 */
+  var armR=limb( 0.28,0.68,0.34,0.085,opts.body,"armR");
+  var handL=ball(0.075,opts.skin,0,-0.32,0,0.65); handL.scale.z=0.92; handL.material=pm("armL",opts.skin,0.65); if(paintSet) paintAtlasUV(handL,6); armL.add(handL);
+  var handR=ball(0.075,opts.skin,0,-0.32,0,0.65); handR.scale.z=0.92; handR.material=pm("armR",opts.skin,0.65); if(paintSet) paintAtlasUV(handR,6); armR.add(handR);
+  var legL=limb(-0.13,0.36,0.36,0.105,opts.pants,"legL");   /* Q版短腳加粗，腳底位置與原本相同 */
+  var legR=limb( 0.13,0.36,0.36,0.105,opts.pants,"legR");
   var tail = null, tailTip = null;
   if(opts.tail){
     var curve = new THREE.CatmullRomCurve3([
@@ -6415,8 +6415,8 @@ function makeKid(opts){
   function setGhost(v){
     ghost.visible=!!v;normal.forEach(function(m){m.visible=!v;});
     mitts.forEach(function(m){m.visible=!!v;});
-    armL.position.x=v?-.424:-.27;armR.position.x=v?.424:.27;
-    armL.position.y=armR.position.y=v?0.94:0.72;   /* 鬼的手臂/愛的小手高度不變，躲的人短手在短身體兩側 */
+    armL.position.x=v?-.424:-.28;armR.position.x=v?.424:.28;
+    armL.position.y=armR.position.y=v?0.94:0.68;   /* 鬼的手臂/愛的小手高度不變，躲的人Q版短手在短身體兩側 */
   }
   ghost.userData.float=function(t){
     ghost.position.y=.045*Math.sin(t*2.8);
@@ -13114,7 +13114,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-128）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-129）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15429,7 +15429,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-128";
+  var BUILD="1217-129";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
