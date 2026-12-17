@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-94">
+<meta name="build-version" content="1217-95">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -717,7 +717,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-94</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-95</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -12861,7 +12861,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-94）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-95）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -14870,20 +14870,22 @@ function followView(dt){
   if(paintFrontZoom && speed>0.15) paintFrontZoom=false;   /* 走動就離開正面特寫 */
   var frontZoom=paintMode && paintFrontZoom;
   if(frontZoom){
-    /* 拉近：人物剛好在畫面正中央並放大到好畫畫。依 FOV 與螢幕高寬算距離，
-       人物約佔畫面高 74%（矮螢幕自動縮一點），
+    /* 拉近：照使用者截圖的角度——人物正面、約佔畫面高 42%，
+       位置在畫面中間偏上，頭在按鈕列下方、腳上方留一大片地面，
+       不會被上方按鈕列和下方姿勢按鈕擋住。依 FOV 算距離，
        窄螢幕再依寬度收一點，手臂不超出左右邊 */
     var tanHalf=Math.tan(camera.fov*Math.PI/360);
     var vh=window.innerHeight||800, aspect=(window.innerWidth||400)/vh;
-    var fill=Math.min(0.74,Math.max(0.60,1-220/vh),aspect*1.65);
+    var fill=Math.min(0.42,aspect*0.95);
     dist=0.72/(2*tanHalf*fill);
   }
-  var camH=frontZoom?0.36:(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
+  /* 拉近鏡頭比人物中心高一點、微微俯看正面（截圖角度），不是水平貼臉 */
+  var camH=frontZoom?0.34+dist*0.30:(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
   var specCur=syncSpecBar();
   var anchor=specCur?specCur.pos:playerPos;   /* 被抓後觀戰：鏡頭跟著同伴或鬼 */
   pos=new THREE.Vector3(anchor.x-fx*dist,anchor.y+Math.max(0.16,camH),anchor.z-fz*dist);
-  /* 特寫時鏡頭與人物中心同高、看向人物正中心，人物剛好落在畫面正中央（上下左右都置中） */
-  var lookY=frontZoom?0.36:0.22+tilt*(paintMode?0.05:0.22);
+  /* 拉近看向人物下半身高度，人物落在畫面中間偏上（截圖位置），左右置中 */
+  var lookY=frontZoom?0.22:0.22+tilt*(paintMode?0.05:0.22);
   look=new THREE.Vector3(anchor.x+fx*(frontZoom?0:(paintMode?0.02:0.38)),
     anchor.y+lookY,anchor.z+fz*(frontZoom?0:(paintMode?0.02:0.38)));
   player.group.visible=!player.flattenDone;   /* 被拍扁消失後鏡頭跟隨也不要把人物顯示回來 */
@@ -15053,7 +15055,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-94";
+  var BUILD="1217-95";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
