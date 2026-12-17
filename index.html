@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-95">
+<meta name="build-version" content="1217-96">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -717,7 +717,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-95</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-96</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -6305,6 +6305,21 @@ function paintCamouflage(set, palette){
   });
   refreshPaintTextures(set);
 }
+/* 身體/手腳是圓角方塊：原本六個面共用同一張貼圖的同一個位置，
+   畫正面，背面/側面/上面同位置也會出現顏色，看起來像暈開到其他地方。
+   把每個面對應到貼圖的不同區塊（4x2 圖集：第0-5格六個面、第6格手掌球、
+   第7格尾巴），畫哪一面就只有那一面有顏色。 */
+function paintAtlasUV(mesh, region){
+  var geo=mesh.geometry, uv=geo.attributes.uv;
+  if(!uv) return;
+  var perFace=Math.floor(uv.count/6);
+  for(var i=0;i<uv.count;i++){
+    var cell=(region===undefined)?Math.min(5,Math.floor(i/Math.max(1,perFace))):region;
+    var col=cell%4, row=Math.floor(cell/4);
+    uv.setXY(i,(col+uv.getX(i))/4,(row+uv.getY(i))/2);
+  }
+  uv.needsUpdate=true;
+}
 function makeKid(opts){
   /* opts: body, skin, scale（躲的人純白無臉光滑人形：圓頭、長身體、垂手、直腿，無頭髮眼睛鼻子腮紅耳朵肚子尾巴，可上保護色） */
   var g = new THREE.Group();
@@ -6316,6 +6331,7 @@ function makeKid(opts){
   var body = new THREE.Group(); g.add(body);
   var torso = rbox(0.38,0.62,0.28,0.15,opts.body,0,0.68,0);
   torso.material = pm("torso",opts.body);
+  if(paintSet) paintAtlasUV(torso);
   body.add(torso);
   var head = new THREE.Group(); head.position.y=1.24; body.add(head);
   var headBall = ball(0.27,opts.skin,0,0,0,0.65);
@@ -6324,14 +6340,14 @@ function makeKid(opts){
   function limb(x,y,len,r,color,part){
     var pivot=new THREE.Group(); pivot.position.set(x,y,0);
     var m=rbox(r*2,len,r*2,r*0.8,color,0,-len/2+0.04,0);
-    if(part) m.material = pm(part,color);
+    if(part){ m.material = pm(part,color); if(paintSet) paintAtlasUV(m); }
     pivot.userData.mesh=m;
     pivot.add(m); body.add(pivot); return pivot;
   }
   var armL=limb(-0.25,0.94,0.5,0.07,opts.body,"armL");
   var armR=limb( 0.25,0.94,0.5,0.07,opts.body,"armR");
-  var handL=ball(0.07,opts.skin,0,-0.48,0,0.65); handL.material=pm("armL",opts.skin,0.65); armL.add(handL);
-  var handR=ball(0.07,opts.skin,0,-0.48,0,0.65); handR.material=pm("armR",opts.skin,0.65); armR.add(handR);
+  var handL=ball(0.07,opts.skin,0,-0.48,0,0.65); handL.material=pm("armL",opts.skin,0.65); if(paintSet) paintAtlasUV(handL,6); armL.add(handL);
+  var handR=ball(0.07,opts.skin,0,-0.48,0,0.65); handR.material=pm("armR",opts.skin,0.65); if(paintSet) paintAtlasUV(handR,6); armR.add(handR);
   var legL=limb(-0.11,0.48,0.48,0.085,opts.pants,"legL");
   var legR=limb( 0.11,0.48,0.48,0.085,opts.pants,"legR");
   var tail = null, tailTip = null;
@@ -6343,9 +6359,11 @@ function makeKid(opts){
       new THREE.Vector3(0.2,0.88,-0.36)
     ]);
     tail = new THREE.Mesh(new THREE.TubeGeometry(curve,16,0.045,8), pm("torso",opts.body,0.95));
+    if(paintSet) paintAtlasUV(tail,7);
     tail.castShadow=true; body.add(tail);
     tailTip = ball(0.06,0xfff3da,0.2,0.9,-0.36,1);
     tailTip.material = pm("torso",0xfff3da,1);
+    if(paintSet) paintAtlasUV(tailTip,7);
     body.add(tailTip);
   }
   // Keep the original arm pivots for the held item and swing animation.
@@ -11550,20 +11568,33 @@ var paintRaycaster=new THREE.Raycaster();
 function stampPartUV(part,uv){
   var g=paintParts[part].ctx;
   var tx=(((uv.x+(part==="head"?0.25:0))%1)+1)%1*PAINT_SIZE, ty=(1-uv.y)*PAINT_SIZE;
+  /* 筆刷大小依圖集格子縮放：身體/手腳每個面只佔貼圖 1/4 寬、1/2 高，
+     橢圓筆刷在畫面上跟以前一樣大，但只落在手指碰到的那一面。 */
   var tr=(part==="armL"||part==="armR"||part==="legL"||part==="legR")?26:32;
+  var rx=(part==="head")?tr:tr/4, ry=(part==="head")?tr:tr/2;
   /* 精細筆刷：實心上色、邊緣只微微柔化，手指畫到哪顏色就落在哪，
      不再一大團淡色暈開。頭是球體才左右接縫重複，身體/手腳不繞到背面。 */
   var wraps=(part==="head")?[-1,0,1]:[0];
   for(var wi=0;wi<wraps.length;wi++){
     var cx=tx+wraps[wi]*PAINT_SIZE;
-    if(cx+tr<0||cx-tr>PAINT_SIZE) continue;
-    var grad=g.createRadialGradient(cx,ty,tr*0.55,cx,ty,tr);
+    if(cx+rx<0||cx-rx>PAINT_SIZE) continue;
+    g.save();
+    if(part!=="head"){
+      /* 裁切在這一面自己的格子內：畫到邊緣也不會溢到背面/側面的格子 */
+      var cellW=PAINT_SIZE/4, cellH=PAINT_SIZE/2;
+      g.beginPath();
+      g.rect(Math.floor(tx/cellW)*cellW,Math.floor(ty/cellH)*cellH,cellW,cellH);
+      g.clip();
+    }
+    g.translate(cx,ty); g.scale(rx/ry,1);
+    var grad=g.createRadialGradient(0,0,ry*0.55,0,0,ry);
     grad.addColorStop(0,hexRGBA(paintColor,0.97));
     grad.addColorStop(0.72,hexRGBA(paintColor,0.94));
     grad.addColorStop(0.92,hexRGBA(paintColor,0.55));
     grad.addColorStop(1,hexRGBA(paintColor,0));
     g.fillStyle=grad;
-    g.beginPath(); g.arc(cx,ty,tr,0,7); g.fill();
+    g.beginPath(); g.arc(0,0,ry,0,7); g.fill();
+    g.restore();
   }
   paintParts[part].tex.needsUpdate=true;
 }
@@ -11574,7 +11605,10 @@ function stampHit(hit){
     var dx=uv.x-lastPaintHit.uv.x, dy=uv.y-lastPaintHit.uv.y;
     if(part==="head"){ if(dx>0.5)dx-=1; if(dx<-0.5)dx+=1; }
     var dist=Math.hypot(dx,dy);
-    var steps=Math.min(24,Math.max(1,Math.ceil(dist/0.012)));
+    if(dist>0.09){ stampPartUV(part,uv); lastPaintHit={ part:part, uv:{x:uv.x,y:uv.y} }; return; }
+    /* 跨面（正面滑到側面）時 UV 會跳到圖集另一格，不補線，
+       否則會在其他面上拉出一條暈開的痕跡 */
+    var steps=Math.min(24,Math.max(1,Math.ceil(dist/0.006)));
     for(var i=1;i<=steps;i++)
       stampPartUV(part,{ x:lastPaintHit.uv.x+dx*i/steps, y:lastPaintHit.uv.y+dy*i/steps });
   }else stampPartUV(part,uv);
@@ -12861,7 +12895,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-95）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-96）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15055,7 +15089,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-95";
+  var BUILD="1217-96";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
