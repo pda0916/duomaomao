@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-143">
+<meta name="build-version" content="1217-144">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -734,7 +734,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-143</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-144</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -10276,7 +10276,7 @@ var POSES=[
   /* 殭屍：雙手往前伸直站立、頭微微垂下 */ { name:"殭屍", bodyX:0, bodyY:0,     bodyZ:0,     bodyRotX:0.06,  bodyRotZ:0, armLx:-1.57, armRx:-1.57, armLz:-0.06, armRz:0.06,  legLx:0,     legRx:0,     legLz:-0.04, legRz:0.04,  headX:0.12,  headZ:0 },
   /* 趴下 */ { name:"趴下", bodyX:0, bodyY:0.03,  bodyZ:-0.55, bodyRotX:1.45,  bodyRotZ:0, armLx:-2.55, armRx:-2.55, armLz:-0.35, armRz:0.35,  legLx:0,     legRx:0,     legLz:-0.10, legRz:0.10,  headX:-0.35, headZ:0 },
   /* 坐下 */ { name:"坐下", bodyX:0, bodyY:-0.34, bodyZ:-0.02, bodyRotX:0.08,  bodyRotZ:0, armLx:0.30,  armRx:0.30,  armLz:-0.25, armRz:0.25,  legLx:-1.35, legRx:-1.35, legLz:-0.12, legRz:0.12,  headX:-0.05, headZ:0 },
-  /* 舉手 */ { name:"舉手", bodyX:0, bodyY:0,     bodyZ:0,     bodyRotX:-0.05, bodyRotZ:0, armLx:0,     armRx:0,     armLz:-2.95, armRz:2.95,  legLx:0,     legRx:0,     legLz:-0.08, legRz:0.08,  headX:-0.08, headZ:0 }
+  /* 舉手：雙手一起舉高、往兩側張開成 V 字，兩隻手都看得到 */ { name:"舉手", bodyX:0, bodyY:0,     bodyZ:0,     bodyRotX:-0.05, bodyRotZ:0, armLx:0,     armRx:0,     armLz:-2.65, armRz:2.65,  legLx:0,     legRx:0,     legLz:-0.08, legRz:0.08,  headX:-0.08, headZ:0 }
 ];
 /* 中性站立：跳躍保持原樣不做動作、鬼爬牆維持幽靈面向牆 */
 var NEUTRAL_POSE={ bodyX:0, bodyY:0, bodyZ:0, bodyRotX:0, bodyRotY:0, bodyRotZ:0, armLx:0.06, armRx:-0.06, armLz:-0.14, armRz:0.14, legLx:0, legRx:0, legLz:-0.04, legRz:0.04, headX:0, headZ:0, headPosZ:0, limbZ:0 };
@@ -10290,7 +10290,7 @@ var WALL_POSES=[
   /* 殭屍牆上：背貼牆、雙手朝外往前伸直 */ { bodyX:0, bodyY:0, bodyZ:0, bodyRotX:-0.06, bodyRotY:Math.PI, bodyRotZ:0, armLx:-1.57, armRx:-1.57, armLz:-0.06, armRz:0.06, legLx:0, legRx:0, legLz:-0.04, legRz:0.04, headX:0.12, headZ:0, headPosZ:0.058, limbZ:-0.08 },
   /* 趴下牆上：整個人躺在牆面、背貼牆、手往頭上伸 */ { bodyX:0, bodyY:0.02, bodyZ:0, bodyRotX:0, bodyRotY:Math.PI, bodyRotZ:0, armLx:0, armRx:0, armLz:-2.75, armRz:2.75, legLx:0, legRx:0, legLz:-0.10, legRz:0.10, headX:0, headZ:0, headPosZ:0.058, limbZ:-0.08 },
   /* 坐下牆上：背和屁股貼牆坐著、腳往外伸 */ { bodyX:0, bodyY:-0.38, bodyZ:0, bodyRotX:-0.08, bodyRotY:Math.PI, bodyRotZ:0, armLx:0.30,  armRx:0.30,  armLz:-0.30, armRz:0.30,  legLx:-1.25, legRx:-1.25, legLz:-0.12, legRz:0.12,  headX:-0.05, headZ:0, headPosZ:0.058, limbZ:-0.08 },
-  /* 舉手牆上：背貼牆、雙手在牆面舉高 */ { bodyX:0, bodyY:0, bodyZ:0, bodyRotX:0, bodyRotY:Math.PI, bodyRotZ:0, armLx:0, armRx:0, armLz:-2.95, armRz:2.95, legLx:0, legRx:0, legLz:-0.08, legRz:0.08, headX:-0.08, headZ:0, headPosZ:0.058, limbZ:-0.08 }
+  /* 舉手牆上：背貼牆、雙手在牆面舉高往兩側張開成 V 字 */ { bodyX:0, bodyY:0, bodyZ:0, bodyRotX:0, bodyRotY:Math.PI, bodyRotZ:0, armLx:0, armRx:0, armLz:-2.65, armRz:2.65, legLx:0, legRx:0, legLz:-0.08, legRz:0.08, headX:-0.08, headZ:0, headPosZ:0.058, limbZ:-0.08 }
 ];
 function poseExtras(kid,P,k){
   /* 頭前後位置、手腳前後位置、身體左右轉向的平滑插值；地面姿勢沒有這些欄位就回到 0 */
@@ -13349,7 +13349,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-143）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-144）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15728,7 +15728,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-143";
+  var BUILD="1217-144";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
