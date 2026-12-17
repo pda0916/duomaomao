@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-176">
+<meta name="build-version" content="1217-177">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -746,7 +746,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-176</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-177</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button id="mpVoiceBtn" type="button" aria-label="開啟麥克風語音聊天" title="麥克風：開啟後，在首頁或遊戲中都能和同樣開啟麥克風的人說話">🎙️</button><span id="mpVoiceState">未開麥</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -6402,6 +6402,18 @@ function paintAtlasUV(mesh, region){
   }
   uv.needsUpdate=true;
 }
+/* 手掌球/腳掌球與手臂/腿膠囊共用同一張部位貼圖時，兩邊原本都用整張
+   貼圖的 UV：畫腳底（腳掌球底部）等於畫到腿膠囊同一個 UV 位置，腿也
+   跟著上色，看起來像暈過去。把同一張貼圖上下分區：手掌/腳掌只用
+   v 0~0.22、膠囊只用 v 0.28~1，中間 0.22~0.28 留約 31px 隔離帶
+   （比筆刷半徑大），畫哪邊都跨不過隔離帶暈到另一邊；背景顏色與
+   多人同步仍是原本 6 個部位，不用改格式。 */
+function paintUVBand(mesh,v0,v1){
+  var uv=mesh.geometry.attributes.uv;
+  if(!uv) return;
+  for(var i=0;i<uv.count;i++) uv.setY(i,v0+uv.getY(i)*(v1-v0));
+  uv.needsUpdate=true;
+}
 function makeKid(opts){
   /* opts: body, skin, scale（照 U 版示意圖：圓球頭約佔總高三成、寬圓長身體、
      粗長手臂貼身垂下、粗直雙腿圓腳掌，全部空白無五官無關節一體成型，
@@ -6435,7 +6447,7 @@ function makeKid(opts){
     m.position.y=-len/2-0.04;   /* 上端圓頭埋進身體，下端圓頭就是手尖/腳底 */
     m.scale.z=0.92;
     m.castShadow=true; m.receiveShadow=true;
-    if(part){ m.material = pm(part,color); }
+    if(part){ m.material = pm(part,color); if(paintSet) paintUVBand(m,0.28,1); }   /* 膠囊只用貼圖上段，下段留給手掌/腳掌 */
     pivot.userData.mesh=m;
     pivot.add(m); body.add(pivot); return pivot;
   }
@@ -6446,6 +6458,7 @@ function makeKid(opts){
     var h=ball(1,opts.body,side*-0.008,-0.465,0.004,0.9);
     h.scale.set(0.072,0.105,0.042);
     h.material=pm(part,opts.body);
+    if(paintSet) paintUVBand(h,0,0.22);   /* 手掌只用貼圖下段，畫手掌不暈到手臂 */
     arm.add(h); return h;
   }
   var handMeshL=handMesh(armL,-1,"armL"), handMeshR=handMesh(armR,1,"armR");
@@ -6454,11 +6467,13 @@ function makeKid(opts){
   var handR=new THREE.Group(); handR.position.set(0,-0.50,0); armR.add(handR);
   var legL=limb(-0.115,0.50,0.30,0.088,opts.pants,"legL");   /* U 版粗直雙腿靠攏，髖部埋進身體底部 */
   var legR=limb( 0.115,0.50,0.30,0.088,opts.pants,"legR");
-  /* U 版圓頭腳掌往前伸、與小腿同一部位貼圖一體銜接，腳底約0.02與原本落點相同 */
+  /* U 版圓頭腳掌往前伸、與小腿同一部位貼圖但 UV 分區（腳掌用下段、
+     小腿用上段），腳底約0.02與原本落點相同，畫腳底不會暈到小腿 */
   var footMeshes=[legL,legR].map(function(leg,idx){
     var foot=ball(1,opts.pants,0,-0.43,0.035,0.9);
     foot.scale.set(0.088,0.05,0.135);
     foot.material=pm(idx===0?"legL":"legR",opts.pants);
+    if(paintSet) paintUVBand(foot,0,0.22);   /* 腳掌只用貼圖下段，畫腳底不暈到腳 */
     leg.add(foot); return foot;
   });
   var tail = null, tailTip = null;
@@ -6554,6 +6569,7 @@ function makeKid(opts){
     [armL,armR].forEach(function(arm,idx){
       var m=arm.userData.mesh;
       m.geometry.dispose(); m.geometry=new THREE.CapsuleGeometry(st.armR,st.armLen,6,20);
+      if(paintSet) paintUVBand(m,0.28,1);   /* 換造型重建幾何後重新分區，不然手掌顏色又會暈到手臂 */
       m.position.y=-st.armLen/2-0.04;
       var h=idx===0?handMeshL:handMeshR;
       h.position.set((idx===0?1:-1)*0.008,st.handY,0.004); h.scale.set(st.handSX,st.handSY,st.handSZ);
@@ -6563,6 +6579,7 @@ function makeKid(opts){
       leg.position.x=(idx===0?-1:1)*st.legX; leg.position.y=st.legY;
       var m=leg.userData.mesh;
       m.geometry.dispose(); m.geometry=new THREE.CapsuleGeometry(st.legR,st.legLen,6,20);
+      if(paintSet) paintUVBand(m,0.28,1);   /* 換造型重建幾何後重新分區，不然腳底顏色又會暈到腳 */
       m.position.y=-st.legLen/2-0.04;
       var f=footMeshes[idx];
       f.position.set(0,st.footY,st.footZ); f.scale.set(st.footSX,st.footSY,st.footSZ);
@@ -12461,6 +12478,11 @@ function stampPartUV(part,uv){
   }else if(part==="torso"){
     ry=26;   /* 身體正面約佔貼圖半圈，筆刷寬約身體寬 1/8，跟以前一樣好畫 */
     rx=17*Math.max(0.38,Math.sin(Math.PI*clamp(uv.y,0,1)));
+  }else if((part==="legL"||part==="legR"||part==="armL"||part==="armR") && uv.y<0.25){
+    /* 手掌/腳掌在貼圖下段（v<0.22）：筆刷縮小，畫腳底只落在腳底、
+       不爬上腳背；靠近腳底/掌心極點經線收攏，橫向加寬補回寬度，
+       一筆就蓋得住腳底寬度。 */
+    ry=12; rx=(uv.y<0.03)?44:22;
   }else if(part==="legL"||part==="legR"){
     ry=20; rx=16;   /* 腳膠囊較粗，筆刷比例跟手一致 */
   }else{
@@ -14706,7 +14728,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-176）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-177）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -17903,7 +17925,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-176";
+  var BUILD="1217-177";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
