@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-157">
+<meta name="build-version" content="1217-158">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -734,7 +734,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-157</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-158</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -12979,6 +12979,7 @@ var mp={
   relay:null, relayBroker:0, relaySeq:0, seenMids:{}, seenOrder:[],
   lastSeen:{}, relayTimers:[], hostSeenAt:0, transport:null, probeHost:null,
   hostId:null, hostEpoch:0, hostTimersStarted:false, guestPingStarted:false, hostStaleToastAt:0,
+  clockOffsetMs:null, clockRttMs:null, clockHostId:null, clockSeq:0,
   relayTopics:null, relayOnMsg:null, relayOnReady:null, relayLastRx:0, relayReconnecting:false, resumeId:null
 };
 
@@ -12997,14 +12998,70 @@ function gRefreshTimeLeft(){
     G.timeLeft=(G.phaseEndsAt-Date.now())/1000;
   return G.timeLeft;
 }
-function mpSetTimeLeft(sec){
-  mp.timeLeft=sec; G.timeLeft=Math.max(0,sec);
-  mp.phaseEndsAt=Date.now()+Math.max(0,sec)*1000;
+/* ===== 房主時鐘校正（同一結束時刻）=====
+   中繼伺服器本身不提供可信的伺服器時間，所以以房主裝置為全房
+   權威時鐘：客人每 3 秒 ping 房主，用往返時間估計兩台裝置的
+   時鐘差（房主回覆時刻 + 往返/2 - 本機收到時刻）。房主所有計時
+   訊息都帶同一個 endsAt（房主時鐘的階段結束時刻），客人用校正
+   後的房主時間倒數，不再各自用自己裝置的時鐘從收到訊息那刻
+   開始扣——網路延遲與各裝置時鐘快慢都不會讓大家秒數不一致。 */
+function mpHostNow(){
+  return Date.now()+(mp.isHost?0:(mp.clockOffsetMs||0));
+}
+function mpNoteHostClock(msg,fromId){
+  if(mp.isHost||!msg||!isFinite(msg.hostNow)) return;
+  var hid=msg.hostId||fromId||mp.hostId;
+  if(mp.clockOffsetMs===null||mp.clockHostId!==hid){
+    mp.clockOffsetMs=msg.hostNow-Date.now();
+    mp.clockHostId=hid; mp.clockRttMs=null;
+  }
+}
+function mpOnClockPong(msg,fromId){
+  if(mp.isHost||!msg||!isFinite(msg.t0)||!isFinite(msg.hostNow)) return;
+  var t1=Date.now(), rtt=t1-msg.t0;
+  if(rtt<0||rtt>10000) return;
+  var hid=msg.hostId||fromId||mp.hostId;
+  if(mp.hostId&&hid&&hid!==mp.hostId) return;
+  var sample=msg.hostNow+rtt/2-t1;
+  if(mp.clockOffsetMs===null||mp.clockHostId!==hid){
+    mp.clockOffsetMs=sample; mp.clockRttMs=rtt;
+  }else if(rtt<=(mp.clockRttMs||9999)*1.5+50){
+    mp.clockOffsetMs=mp.clockOffsetMs*0.7+sample*0.3;
+    mp.clockRttMs=Math.min(mp.clockRttMs||rtt,rtt);
+  }else{
+    mp.clockOffsetMs=mp.clockOffsetMs*0.9+sample*0.1;
+  }
+  mp.clockHostId=hid;
+  mpRefreshTimeLeft();
+}
+function mpStampTimerMsg(msg){
+  if(!mp.isHost||!msg) return msg;
+  if(msg.type==="timer"||msg.type==="phase"||msg.type==="start"||msg.type==="welcome"){
+    msg.hostNow=Date.now();
+    if(!isFinite(msg.endsAt)){
+      if(mp.phaseEndsAt&&(msg.phase==="hidePhase"||msg.phase==="seekPhase"||msg.type==="timer"||msg.type==="phase"))
+        msg.endsAt=mp.phaseEndsAt;
+      else if(isFinite(msg.timeLeft)) msg.endsAt=msg.hostNow+Math.max(0,msg.timeLeft)*1000;
+    }
+    if(!msg.hostId) msg.hostId=mp.myId;
+    if(msg.hostEpoch===undefined) msg.hostEpoch=mp.hostEpoch||0;
+  }
+  return msg;
+}
+function mpSetTimeLeft(sec,endsAt){
+  if(isFinite(endsAt)&&endsAt>0){
+    mp.phaseEndsAt=endsAt;
+    mp.timeLeft=(endsAt-mpHostNow())/1000;
+  }else{
+    mp.timeLeft=sec;
+    mp.phaseEndsAt=mpHostNow()+Math.max(0,sec)*1000;
+  }
+  G.timeLeft=Math.max(0,mp.timeLeft);
   G.phaseEndsAt=mp.phaseEndsAt;
 }
 function mpRefreshTimeLeft(){
   if(mp.phaseEndsAt&&(mp.phase==="hidePhase"||mp.phase==="seekPhase")){
-    mp.timeLeft=(mp.phaseEndsAt-Date.now())/1000;
+    mp.timeLeft=(mp.phaseEndsAt-mpHostNow())/1000;
     G.timeLeft=Math.max(0,mp.timeLeft);
   }
   return mp.timeLeft;
@@ -13018,14 +13075,14 @@ function mpCatchUpTimer(){
   mpRefreshTimeLeft();
   if(mp.timeLeft>0||mp.endPending) return false;
   if(mp.phase==="hidePhase"){
-    mp.phaseEndsAt=(mp.phaseEndsAt||Date.now())+seekSecs()*1000;
-    mp.timeLeft=(mp.phaseEndsAt-Date.now())/1000;
+    mp.phaseEndsAt=(mp.phaseEndsAt||mpHostNow())+seekSecs()*1000;
+    mp.timeLeft=(mp.phaseEndsAt-mpHostNow())/1000;
     if(mp.timeLeft>0){
       if(mp.isHost){
         mp.phase="seekPhase";
         mpBroadcast({ type:"phase", phase:"seekPhase", timeLeft:mp.timeLeft });
       }
-      mpSetPhase("seekPhase",mp.timeLeft);
+      mpSetPhase("seekPhase",mp.timeLeft,mp.phaseEndsAt);
       return true;
     }
     mp.phase="seekPhase"; G.phase="seekPhase"; /* 躲藏+找人都耗完了，往下結算 */
@@ -13319,6 +13376,7 @@ function mpCleanupPeer(){
   mp.isHost=false; mp.myId=null; mp.roomCode=null; mp.mapName=null;
   mp.players=[]; mp.phase="lobby"; mp.timeLeft=0; mp.phaseEndsAt=0; mp.seekerId=null; mp.seekerIds=[]; mp.ghostCount=1; mp.botStates={}; mp.botAcc=0; mp.botGhostAi={}; mp.awayPlayers={};
   mp.hostId=null; mp.hostEpoch=0; mp.hostTimersStarted=false; mp.guestPingStarted=false; mp.hostStaleToastAt=0; mp.hostSeenAt=0;
+  mp.clockOffsetMs=null; mp.clockRttMs=null; mp.clockHostId=null;
   mpClearRemotes();
   mpSetBusy(false);
   $("mpRoomBox").classList.remove("show");
@@ -13488,6 +13546,7 @@ function mpSeenMid(mid){
   return false;
 }
 function mpDirect(id,msg){
+  mpStampTimerMsg(msg);
   if(mp.transport==="relay"){ mpRelayPublish(mpTopic(mp.roomCode,"to/"+id),mpEnvelope(msg)); return; }
   if(mp.conns[id]){ try{ mp.conns[id].send(msg); }catch(e){} }
 }
@@ -13804,6 +13863,7 @@ function mpAcceptHost(hostId,epoch){
   if(epoch<(mp.hostEpoch||0)) return false;
   if(mp.hostId&&hostId!==mp.hostId&&epoch<=(mp.hostEpoch||0)) return false;
   var changed=mp.hostId!==hostId;
+  if(changed&&mp.clockHostId!==hostId){ mp.clockOffsetMs=null; mp.clockRttMs=null; mp.clockHostId=null; }
   mp.hostId=hostId; mp.hostEpoch=epoch; mp.hostSeenAt=Date.now(); mp.hostStaleToastAt=0;
   if(changed) mp.players.forEach(function(pl){ pl.host=(pl.id===hostId); });
   return changed;
@@ -13847,7 +13907,11 @@ function mpHostRelayMsg(topic,obj){
     if(mpSeenMid(obj.mid)) return;
     mp.lastSeen[obj.from]=Date.now();
     if(obj.msg.type==="hello"){ mpHostHello(obj.from,obj.msg.name,obj.msg.resume,obj.msg.avatar); return; }
-    if(obj.msg.type==="ping") return;
+    if(obj.msg.type==="ping"){
+      if(isFinite(obj.msg.t0)) mpDirect(obj.from,{ type:"clockPong", t0:obj.msg.t0,
+        hostNow:Date.now(), hostId:mp.myId, hostEpoch:mp.hostEpoch||0 });
+      return;
+    }
     mpHostHandle(obj.msg,obj.from);
   }
 }
@@ -13857,13 +13921,19 @@ function mpStartHostTimers(){
   mpRelayTimer(setInterval(function(){ if(mp.isHost&&mp.hostReady) mpRelayHostPresence(); },2000));
   mpRelayTimer(setInterval(function(){ if(mp.isHost&&mp.hostReady) mpRelayHostSweep(); },3000));
 }
+function mpClockPing(){
+  if(mp.transport!=="relay"||!mp.roomCode||mp.isHost) return;
+  mpRelayPublish(mpTopic(mp.roomCode,"host"),
+    mpEnvelope({ type:"ping", t0:Date.now(), seq:++mp.clockSeq }));
+}
 function mpStartGuestPing(){
   if(mp.guestPingStarted) return;
   mp.guestPingStarted=true;
+  mpClockPing();
   mpRelayTimer(setInterval(function(){
     if(mp.transport!=="relay"||!mp.roomCode||mp.phase==="end") return;
-    if(mp.isHost) return; /* 已接手當房主就不用再 ping 自己 */
-    mpRelayPublish(mpTopic(mp.roomCode,"host"),mpEnvelope({ type:"ping" }));
+    if(mp.isHost) return;
+    mpClockPing();
     if(!mp.welcomed||!mp.hostSeenAt) return;
     var silent=Date.now()-mp.hostSeenAt;
     if(silent>6000&&Date.now()-mp.hostStaleToastAt>20000){
@@ -13882,7 +13952,11 @@ function mpStartGuestPing(){
 function mpTakeoverHost(){
   if(mp.isHost||mp.transport!=="relay"||!mp.roomCode||mp.phase==="end"||!mp.welcomed) return;
   var oldHostId=mp.hostId;
+  var takeoverLeft=(mp.phaseEndsAt&&(mp.phase==="hidePhase"||mp.phase==="seekPhase"))
+    ? (mp.phaseEndsAt-mpHostNow())/1000 : null;
+  mp.clockOffsetMs=null; mp.clockRttMs=null; mp.clockHostId=null;
   mp.isHost=true; mp.hostReady=true;
+  if(takeoverLeft!==null) mpSetTimeLeft(takeoverLeft);
   mp.hostId=mp.myId; mp.hostEpoch=(mp.hostEpoch||0)+1;
   mp.hostSeenAt=Date.now(); mp.hostStaleToastAt=0;
   mp.players.forEach(function(pl){ pl.host=(pl.id===mp.myId); });
@@ -13940,6 +14014,7 @@ function mpTakeoverHost(){
 function mpStepDownHost(newHostId,epoch){
   if(!mp.isHost||mp.transport!=="relay"||!mp.roomCode) return;
   mp.isHost=false; mp.hostReady=false;
+  mp.clockOffsetMs=null; mp.clockRttMs=null; mp.clockHostId=null;
   mp.hostId=newHostId; mp.hostEpoch=epoch||mp.hostEpoch;
   mp.hostSeenAt=Date.now(); mp.welcomed=true;
   mpRefreshTimeLeft(); /* 跳出期間時間照走，回來不顯示跳出前的舊秒數 */
@@ -14024,7 +14099,11 @@ function mpRelayHostMsg(env){
   if(!env||!env.msg||env.from===mp.myId||mpSeenMid(env.mid)) return;
   mp.lastSeen[env.from]=Date.now();
   if(env.msg.type==="hello"){ mpHostHello(env.from,env.msg.name,env.msg.resume,env.msg.avatar); return; }
-  if(env.msg.type==="ping") return;
+  if(env.msg.type==="ping"){
+    if(isFinite(env.msg.t0)) mpDirect(env.from,{ type:"clockPong", t0:env.msg.t0,
+      hostNow:Date.now(), hostId:mp.myId, hostEpoch:mp.hostEpoch||0 });
+    return;
+  }
   mpHostHandle(env.msg,env.from);
 }
 /* 客人（中繼）：訂閱廣播+自己的頻道，向房主頻道送 hello */
@@ -14052,7 +14131,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-157）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-158）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -14518,6 +14597,7 @@ function mpPlayerLeft(id){
   }
 }
 function mpBroadcast(msg,exceptId){
+  mpStampTimerMsg(msg);
   if(mp.transport==="relay"){
     mpRelayPublish(mpTopic(mp.roomCode,"all"),mpEnvelope(msg,exceptId));
     return;
@@ -15133,7 +15213,10 @@ function mpApplyRemotePaint(id,parts){
 }
 /* ---- 房主處理玩家訊息 ---- */
 function mpHostHandle(msg,fromId){
-  if(msg.type==="state"){
+  if(msg.type==="ping"){
+    if(isFinite(msg.t0)) mpDirect(fromId,{ type:"clockPong", t0:msg.t0,
+      hostNow:Date.now(), hostId:mp.myId, hostEpoch:mp.hostEpoch||0 });
+  }else if(msg.type==="state"){
     mp.lastStates[fromId]={ x:msg.x, y:msg.y, z:msg.z, face:msg.face, hidden:msg.hidden, found:msg.found, pose:msg.pose, style:msg.style, climb:msg.climb, run:msg.run };
     mpApplyState(fromId,msg);
     if(!msg.direct) mpBroadcast({ type:"state", from:fromId, x:msg.x, y:msg.y, z:msg.z, face:msg.face,
@@ -15208,7 +15291,10 @@ function mpApplyState(id,msg){
 function mpDispatch(msg,fromId){
   if(mp.phase==="end")return;
   if(!msg||!msg.type) return;
-  if(msg.type==="welcome"){
+  if(msg.type==="clockPong"){
+    mpOnClockPong(msg,fromId);
+  }else if(msg.type==="welcome"){
+    mpNoteHostClock(msg,fromId);
     if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
     mpSetBusy(false);
     mp.welcomed=true;
@@ -15264,10 +15350,13 @@ function mpDispatch(msg,fromId){
     if(mp.autoJoin && mp.welcomed) mpAutoJoinShow("已加入房間！",
       "現在共 "+mp.players.length+" 人，等待房主開始……房主一開始，你就會自動進入遊戲，不用點任何按鈕。");
   }else if(msg.type==="start"){
+    mpNoteHostClock(msg,fromId);
     mpStartGame(msg);
   }else if(msg.type==="phase"){
-    mpSetPhase(msg.phase,msg.timeLeft);
+    mpNoteHostClock(msg,fromId);
+    mpSetPhase(msg.phase,msg.timeLeft,msg.endsAt);
   }else if(msg.type==="timer"){
+    mpNoteHostClock(msg,fromId);
     if(msg.hostId) mpAcceptHost(msg.hostId,msg.hostEpoch||0);
     mpAdoptSeekers(msg);
     if(Array.isArray(msg.players)&&msg.players.length){
@@ -15278,17 +15367,17 @@ function mpDispatch(msg,fromId){
     var timerPhaseChanged=!!(msg.phase&&(msg.phase==="hidePhase"||msg.phase==="seekPhase")&&
        G.multi&&G.phase!==msg.phase&&G.phase!=="end");
     if(timerPhaseChanged){
-      mpSetPhase(msg.phase,msg.timeLeft);
+      mpSetPhase(msg.phase,msg.timeLeft,msg.endsAt);
     }else if(msg.phase&&(msg.phase==="hidePhase"||msg.phase==="seekPhase")){
       mp.phase=msg.phase;
     }
-    if(isFinite(msg.timeLeft)){
-      /* 舊房主跳出回來廣播跳出前的舊秒數時，不能把時間倒退回去 */
-      if(!timerPhaseChanged&&(mp.phase==="hidePhase"||mp.phase==="seekPhase")){
+    if(isFinite(msg.endsAt)||isFinite(msg.timeLeft)){
+      var incomingLeft=isFinite(msg.endsAt)?(msg.endsAt-mpHostNow())/1000:msg.timeLeft;
+      if(!timerPhaseChanged&&(mp.phase==="hidePhase"||mp.phase==="seekPhase")&&mp.phaseEndsAt){
         mpRefreshTimeLeft();
-        if(msg.timeLeft>mp.timeLeft+1.5) msg.timeLeft=Math.max(0,mp.timeLeft);
+        if(incomingLeft>mp.timeLeft+1.5) incomingLeft=null;
       }
-      mpSetTimeLeft(msg.timeLeft);
+      if(incomingLeft!==null) mpSetTimeLeft(incomingLeft,msg.endsAt);
     }
     /* found 訊息若遺失，靠計時同步的 foundIds 補上被找到顯示 */
     (msg.foundIds||[]).forEach(function(fid){
@@ -15359,10 +15448,13 @@ function mpHostStart(){
   });
   mp.botGhostAi={};
   var botStates=mpMakeBotStates(spawns); /* 電腦人挑躲藏點上保護色；電腦鬼在門口出生找人 */
+  var startNow=Date.now();
   var msg={ type:"start", players:mp.players, seekerId:mp.seekerId,
     seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
     base:currentBase, items:currentItemState(currentBase), spawns:spawns,
-    botStates:botStates, mapName:mpCurrentMapName() };
+    botStates:botStates, mapName:mpCurrentMapName(),
+    phase:"hidePhase", timeLeft:hideSecs(), hostNow:startNow,
+    endsAt:startNow+hideSecs()*1000, hostId:mp.myId, hostEpoch:mp.hostEpoch||0 };
   mp.lastStart=msg;
   mpBroadcast(msg);
   mpStartGame(msg);
@@ -15394,7 +15486,7 @@ function mpStartGame(msg){
   if(G.mpRole==="seeker"){ G.hiddenSpot=null; G.checking=false; }
   G.mode=G.mpRole==="seeker"?"seek":"hide";
   G.phase=phase0;
-  mpSetTimeLeft(isFinite(msg.timeLeft)?msg.timeLeft:hideSecs());
+  mpSetTimeLeft(isFinite(msg.timeLeft)?msg.timeLeft:hideSecs(),msg.endsAt);
   menuMini.group.visible=false;
   mpClearRemotes();
   mp.players.forEach(function(pl){
@@ -15485,16 +15577,17 @@ function mpStartGame(msg){
     }else if(G.mpRole==="hider"&&!G.mpFound) mpSendPaint();
   }else if(G.mpRole==="hider"&&!G.mpFound) mpSendPaint();
 }
-function mpSetPhase(phase,timeLeft){
-  /* 同階段收到比本機實際剩餘大很多的秒數（舊房主跳出回來的舊同步）不倒退 */
-  if(phase===mp.phase&&phase===G.phase&&(phase==="hidePhase"||phase==="seekPhase")&&isFinite(timeLeft)){
+function mpSetPhase(phase,timeLeft,endsAt){
+  var incomingLeft=isFinite(endsAt)?(endsAt-mpHostNow())/1000:timeLeft;
+  if(phase===mp.phase&&phase===G.phase&&(phase==="hidePhase"||phase==="seekPhase")&&isFinite(incomingLeft)&&mp.phaseEndsAt){
     mpRefreshTimeLeft();
-    if(timeLeft>mp.timeLeft+1.5) timeLeft=Math.max(0,mp.timeLeft);
+    if(incomingLeft>mp.timeLeft+1.5){ incomingLeft=Math.max(0,mp.timeLeft); endsAt=mp.phaseEndsAt; }
   }
   mp.phase=phase;
   mpPublishRoomListing();
   G.phase=phase;
-  mpSetTimeLeft(isFinite(timeLeft)?timeLeft:0);
+  mpSetTimeLeft(isFinite(incomingLeft)?incomingLeft:0,endsAt);
+  timeLeft=mp.timeLeft;
   if(phase==="seekPhase"){
     /* 找人階段開始不強制收起顏色列，使用者點開的就留著 */
     if(G.mpRole==="seeker"||mpIsSeekerId(mp.myId)){
@@ -17119,7 +17212,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-157";
+  var BUILD="1217-158";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
