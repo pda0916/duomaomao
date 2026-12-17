@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-107">
+<meta name="build-version" content="1217-108">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -722,7 +722,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-107</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-108</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -12998,7 +12998,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-107）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-108）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15029,21 +15029,32 @@ function followView(dt){
   if(paintFarZoom) dist=4.5;   /* 拉遠真的到最遠，看整體人物與周圍 */
   if(paintFrontZoom && speed>0.15) paintFrontZoom=false;   /* 走動就離開拉近特寫 */
   var frontZoom=paintMode && paintFrontZoom;
+  var frontLookY=0.35;
   if(frontZoom){
-    /* 拉近目前看的那一面：不分正面背面，人物約佔畫面高 66%（以前42%太遠、不好畫），
-       左右置中。依 FOV 算距離，窄螢幕再依寬度收一點，手臂不超出左右邊 */
+    /* 拉近要看到整個身體：不分正面背面，看哪一面就拉到哪一面，角色不轉身。
+       以前人物佔畫面高約66%置中，頭會被上方顏色列/按鈕列擋住、腳被下方口哨姿勢繪圖擋住，
+       看不到整個身體不好畫。現在量出上方按鈕列下緣到下方按鈕列上緣的可用範圍，
+       整個人物（頭到腳，含舉手留一點邊）剛好放進這個範圍、盡量放大，中心對齊可用範圍中間。 */
     var tanHalf=Math.tan(camera.fov*Math.PI/360);
     var vh=window.innerHeight||800, aspect=(window.innerWidth||400)/vh;
-    var fill=Math.min(0.66,aspect*1.15);
-    dist=0.72/(2*tanHalf*fill);
+    var safeTop=vh*0.20, safeBottom=vh*0.78;
+    var actRow=$("paintActionRow"), palEl=$("palette"), movesEl=$("moves");
+    if(actRow && !actRow.hidden) safeTop=Math.max(safeTop,actRow.getBoundingClientRect().bottom+8);
+    if(palEl && !palEl.classList.contains("hidden")) safeTop=Math.max(safeTop,palEl.getBoundingClientRect().bottom+8);
+    if(movesEl) safeBottom=Math.min(safeBottom,movesEl.getBoundingClientRect().top-8);
+    if(safeBottom-safeTop<vh*0.34){ safeTop=vh*0.20; safeBottom=vh*0.78; }   /* 量測異常時退回預設範圍 */
+    var fill=Math.min(0.58,(safeBottom-safeTop)/vh*0.97,aspect*1.25);
+    dist=0.76/(2*tanHalf*fill);   /* 0.76=人物70公分再加頭腳留邊，整個身體都入鏡 */
+    /* 人物中心對齊可用範圍中間：鏡頭與看向同高一起微調，視線仍水平、不俯看 */
+    frontLookY=0.35+(((safeTop+safeBottom)/2)/vh-0.5)*(2*dist*tanHalf);
   }
-  /* 拉近鏡頭與人物中間同高（人物70公分，中間約35公分），水平看目前那一面，不從上往下俯看 */
-  var camH=frontZoom?0.35:(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
+  /* 拉近鏡頭與看向同高，水平看目前那一面，不從上往下俯看 */
+  var camH=frontZoom?frontLookY:(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
   var specCur=syncSpecBar();
   var anchor=specCur?specCur.pos:playerPos;   /* 被抓後觀戰：鏡頭跟著同伴或鬼 */
   pos=new THREE.Vector3(anchor.x-fx*dist,anchor.y+Math.max(0.16,camH),anchor.z-fz*dist);
   /* 拉近看向人物正中間：鏡頭高度與看向高度相同，視線水平 */
-  var lookY=frontZoom?0.35:0.22+tilt*(paintMode?0.05:0.22);
+  var lookY=frontZoom?frontLookY:0.22+tilt*(paintMode?0.05:0.22);
   look=new THREE.Vector3(anchor.x+fx*(frontZoom?0:(paintMode?0.02:0.38)),
     anchor.y+lookY,anchor.z+fz*(frontZoom?0:(paintMode?0.02:0.38)));
   player.group.visible=!player.flattenDone;   /* 被拍扁消失後鏡頭跟隨也不要把人物顯示回來 */
@@ -15213,7 +15224,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-107";
+  var BUILD="1217-108";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
