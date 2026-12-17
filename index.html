@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-160">
+<meta name="build-version" content="1217-161">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -734,7 +734,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-160</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-161</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -5698,10 +5698,10 @@ var MESH_COLLIDERS = [];   /* 依每個模型實際範圍生成的精準碰撞�
 /* 辦公室範圍（只保留辦公室地圖，房間地圖已移除） */
 var ROOM = { x:4, z:3, h:3 };
 /* 大型多房間地圖的邊界比單一房間大很多，套用地圖時依地圖調整 */
-var MAP_BOUNDS={ mansion:[11,8], home:[11,7.5], forest:[6,4.5], office2:[7,5], haunted:[7,5], dino:[8,5.5], nightmarket:[8,5.5], shoecabinet:[7,5], twofloor:[7,5], home2:[7,5] };
+var MAP_BOUNDS={ mansion:[11,8], home:[11,7.5], forest:[6,4.5], office2:[7,5], haunted:[7,5], dino:[8,5.5], nightmarket:[8,5.5], shoecabinet:[7,5], twofloor:[7,5] };
 function hideSecs(){ return 30; }    /* 躲藏 30 秒（所有地圖） */
 function seekSecs(){ return 180; }  /* 鬼找人 180 秒（所有地圖） */
-function mapSpeedMul(){ return (currentBase==="mansion"||currentBase==="home"||currentBase==="forest"||currentBase==="office2"||currentBase==="haunted"||currentBase==="dino"||currentBase==="nightmarket"||currentBase==="shoecabinet"||currentBase==="twofloor"||currentBase==="home2")?1.25:1; } /* 大地圖走快一點 */
+function mapSpeedMul(){ return (currentBase==="mansion"||currentBase==="home"||currentBase==="forest"||currentBase==="office2"||currentBase==="haunted"||currentBase==="dino"||currentBase==="nightmarket"||currentBase==="shoecabinet"||currentBase==="twofloor")?1.25:1; } /* 大地圖走快一點 */
 
 /* ================= 辦公室地圖（照使用者辦公室照片重建） =================
    金屬網架層架（印表機、黃色影印紙盒、鍵盤、主機）、橘色長桌與黑網椅、
@@ -6616,7 +6616,7 @@ function roomZoneAt(x,z){
   }
   if(currentBase==="toys")return {id:null,name:"拼圖地墊",camoName:"馬卡龍地墊",camo:["#ffdfa2","#91dac7","#f1aca1","#94c5e9"],dist:bestD};
   if(currentBase==="twofloor")return {id:null,name:"客廳木地板",camoName:"淺色木地板與米白牆",camo:["#c9a06a","#e8dcc4","#a87f4e","#f4efe4"],dist:bestD};
-  if(currentBase==="home2")return {id:null,name:"客廳白地磚",camoName:"白色地磚與米白牆",camo:["#f4f2ec","#e8e2d2","#d8cfb8","#ffffff"],dist:bestD};
+  if(currentBase==="home")return {id:null,name:"客廳白地磚",camoName:"白色地磚與米白牆",camo:["#f4f2ec","#e8e2d2","#d8cfb8","#ffffff"],dist:bestD};
   if(currentBase==="forest")return {id:null,name:"草地上",camoName:"森林草地",camo:["#4caf50","#3e9e4f","#63c74d","#2e7d3b"],dist:bestD};
   if(activeStation)return {id:null,name:currentBase==="reef"?"海床上":"發射平台上",camoName:currentBase==="reef"?"淺金沙地":"藍灰合金",camo:currentBase==="reef"?["#eccb91","#deb982","#ffe4b1","#ba9465"]:["#48577a","#576689","#223253","#55eeff"],dist:bestD};
   var nearWall=Math.abs(x)>ROOM.x-.75||Math.abs(z)>ROOM.z-.75;
@@ -7746,8 +7746,8 @@ function buildHome(){
   wallGroup.add(box(0.62,0.85,0.04,0xfdf6e0,-1.9,1.62,-7.4));      /* 月曆紙色塊 */
   wallGroup.add(box(0.62,0.2,0.045,0xd95f5f,-1.9,1.95,-7.4));
   g=W.landmark("homeShelf","雜物架",3.3,-6.9,1.7,0.7,1.7,[0,1],["#b8a888","#d95f5f","#4a90d9","#f2c14e"]);
-  [-0.82,0.82].forEach(function(sx){ g.add(box(0.06,1.7,0.66,0x8a7a5c,sx,0.85,0)); });
-  for(var sh2=0;sh2<4;sh2++) g.add(box(1.7,0.05,0.66,0xb8a888,0,0.12+sh2*0.5,0));
+  [-0.82,0.82].forEach(function(sx){ g.add(box(0.06,1.7,0.66,0x2a2a2e,sx,0.85,0)); });
+  for(var sh2=0;sh2<4;sh2++) g.add(box(1.7,0.05,0.66,0x2a2a2e,0,0.12+sh2*0.5,0));
   for(var it2=0;it2<8;it2++)
     g.add(box(0.32,0.34,0.42,[0xd95f5f,0x4a90d9,0xf2c14e,0x57b87a][it2%4],
       -0.6+(it2%4)*0.4,0.32+Math.floor(it2/4)*0.5,0));
@@ -7764,7 +7764,7 @@ function buildHome(){
   g.add(rbox(0.6,0.85,0.45,0.08,0x3a3a52,-2.45,0.62,0.25));        /* 樓梯下掛衣/雜物簡化 */
   /* ===== 廚房（東端） ===== */
   g=W.landmark("homeIsland","廚房中島",5.5,-1.9,1.05,4.1,0.98,[-1,0],["#e8ddc2","#d8c8a8","#b07a45","#8a6a44"]);
-  cabinet(g,1.0,0.92,4.05,0xdcc9a8,0xf2ede0);
+  cabinet(g,1.0,0.92,4.05,0xf0dfae,0xf7ecc8);
   g.add(box(0.7,0.34,0.9,0x8a929a,0,1.15,-1.2));
   g.add(cyl(0.26,0.32,0.12,0x57b87a,0,1.06,0.3,14));
   g.add(box(0.55,0.3,0.7,0xd95f5f,0,1.14,1.35));
@@ -7866,6 +7866,50 @@ function buildHome(){
   D.add(cyl(0.24,0.2,0.42,0xc0392b,10.5,0.21,-1.25,16));
   var broom=cyl(0.025,0.025,1.25,0x8a6a44,10.75,0.66,-0.7,8); broom.rotation.z=0.18; D.add(broom);
   D.add(box(0.3,0.22,0.08,0x57b87a,10.62,0.12,-0.7));
+  /* ===== 影片修飾（2026-12-17 影片：真人不做、時鐘日曆電視文字不做） ===== */
+  /* 餐廳東側深色玻璃隔屏（影片餐桌旁整面深玻璃，留南北通道不擋路） */
+  D.add(box(0.08,2.55,2.3,0x232a30,3.05,1.32,-3.55));
+  D.add(box(0.1,2.6,0.08,0x11151a,3.05,1.32,-4.68));
+  D.add(box(0.1,2.6,0.08,0x11151a,3.05,1.32,-2.42));
+  /* 中島上瓶罐盒子（影片中島檯面生活雜物） */
+  [[5.42,-3.35,0xf2f2ee],[5.62,-3.05,0xf2c14e],[5.45,-2.7,0x8ac8dd],[5.6,0.05,0xd95f5f],[5.45,0.42,0xf2f2ee]].forEach(function(pp){
+    D.add(cyl(0.09,0.1,0.3,pp[2],pp[0],1.16,pp[1],12));
+  });
+  D.add(box(0.62,0.24,0.8,0xd8b8a0,5.5,1.13,-0.55));
+  /* 時鐘後紅日曆背板＋金色色塊（不寫字、不做數字） */
+  D.add(box(0.92,1.62,0.03,0xc0272d,-1.9,2.02,-7.45));
+  D.add(box(0.62,0.3,0.035,0xe8c96a,-1.9,1.78,-7.44));
+  /* 電視上方紅愛心牆飾（影片電視牆上方小愛心） */
+  D.add(ball(0.13,0xd94a5a,-8.05,2.42,-7.42));
+  D.add(ball(0.13,0xd94a5a,-7.82,2.42,-7.42));
+  var heartTip=cyl(0.01,0.17,0.3,0xd94a5a,-7.94,2.2,-7.42,4); heartTip.rotation.y=Math.PI/4; D.add(heartTip);
+  /* 跳床花邊：藍綠邊框點綴彩色小花點 */
+  for(var fi=0;fi<16;fi++){
+    var fa=fi/16*Math.PI*2;
+    D.add(ball(0.055,[0xf28bb4,0xf2c14e,0x57c785,0xffffff][fi%4],-4.1+Math.cos(fa)*1.02,0.57,-4.7+Math.sin(fa)*1.02));
+  }
+  /* 沙發格紋座墊布＋茶几花布（影片沙發座面格紋、茶几淺花布） */
+  D.add(box(0.95,0.05,3.9,0xe8e6da,-9.05,0.58,0));
+  D.add(box(4.1,0.05,0.95,0xe8e6da,-7.8,0.58,5.9));
+  D.add(box(1.12,0.05,2.18,0xdfe4cf,-7.5,0.48,0));
+  /* 露營椅（影片沙發與茶几之間米色露營椅，取代一般折疊椅旁再加一張） */
+  D.add(rbox(0.62,0.08,0.58,0.03,0xd8cf9e,-6.35,0.42,-1.55));
+  var campBack=rbox(0.62,0.62,0.08,0.03,0xd8cf9e,-6.35,0.78,-1.86); campBack.rotation.x=-0.18; D.add(campBack);
+  [[-0.26,-0.24],[0.26,-0.24],[-0.26,0.24],[0.26,0.24]].forEach(function(lp){
+    var leg=cyl(0.022,0.022,0.5,0x6a5a42,-6.35+lp[0],0.21,-1.55+lp[1],8); leg.rotation.z=lp[0]>0?-0.16:0.16; D.add(leg);
+  });
+  /* 神明桌後鏡面櫃（影片神桌後深框鏡面，鏡面只做淺色反光塊） */
+  D.add(box(2.5,1.55,0.07,0x2e2118,-3.3,2.25,7.44));
+  D.add(box(0.72,1.38,0.08,0xc8d4d2,-4.05,2.25,7.43));
+  D.add(box(0.72,1.38,0.08,0xd8e2e0,-3.3,2.25,7.43));
+  D.add(box(0.72,1.38,0.08,0xc8d4d2,-2.55,2.25,7.43));
+  /* 樓梯深棕側板（影片白磁磚樓梯側面深棕斜面） */
+  var stairSide=box(5.9,0.5,0.06,0x4a3226,2.7,0.95,6.72); stairSide.rotation.z=0.29; D.add(stairSide);
+  /* 餐桌上生活小物（影片餐桌碗盤水壺書本色塊，不做文字） */
+  D.add(cyl(0.16,0.12,0.09,0xf7f7f2,0.15,0.86,-1.35,16));
+  D.add(cyl(0.09,0.1,0.3,0xa8d8c9,1.15,0.97,-0.35,12));
+  D.add(box(0.55,0.05,0.42,0xf2c14e,0.95,0.84,-1.55));
+  D.add(box(0.4,0.16,0.3,0xd8b8d8,0.05,0.9,-0.15));
   /* ---- 牆壁（家具登記完才加；開放式格局只有外牆與短隔牆） ---- */
   var wallMat=0xf3ead8, wallMat2=0xe9e4d4;
   function wall(cx,cz,w,d,col){
@@ -9704,198 +9748,9 @@ function buildTwoFloor(){
     {minX:3.88,maxX:4.12,minZ:-0.72,maxZ:-0.48});
 }
 
-/* ================= 我家2地圖（照使用者影片格局重建） =================
-   開放式廚房＋米色中島、黑餐桌椅、電視牆＋矮電視櫃、圓彈跳床、
-   L 型灰沙發＋金色窗簾、茶几、深木神明桌＋鏡面、白樓梯上小平台、
-   黑層架雜物、牆上時鐘與紅日曆色塊。影片裡的真人不做進遊戲，
-   時鐘數字/日曆/電視畫面等可讀文字不重現，只做色塊與指針。 */
-function buildHome2(){
-  var W=createWorld("home2","我家2","廚房中島・客廳沙發・神明桌・樓梯",[-0.5,4.0],[-6.4,4.2]),root=W.root;
-  var wallC=0xf6f1e6,beige=0xe9dcc0,beige2=0xdcc9a4,dark=0x2a2a2e,gray=0x8a8f96,wood=0x6a4a34;
-  var kitC=["#e9dcc0","#f6f1e6","#b9c4c8","#8a8f96"],sofaC=["#9aa0a6","#7d838a","#e8e2d2","#c9b896"],
-      altarC=["#4a3226","#6a4a34","#b03a3a","#d8b25a"],floorC=["#f4f2ec","#e8e2d2","#d8cfb8","#ffffff"],
-      shelfC=["#2a2a2e","#d95f5f","#f2b705","#57c785"],tvC=["#3d6ad9","#8fc7e8","#f6f1e6","#2a2a2e"];
-  /* 縮圖：客廳色塊示意（無文字） */
-  var thumbTex=canvasTex(512,288,function(c,w,h){
-    c.fillStyle="#f6f1e6";c.fillRect(0,0,w,h);
-    c.fillStyle="#e9dcc0";c.fillRect(20,26,220,64);            /* 廚房中島 */
-    c.fillStyle="#2a2a2e";c.fillRect(60,120,150,20);           /* 黑餐桌 */
-    c.fillStyle="#3d6ad9";c.fillRect(24,176,110,64);           /* 電視 */
-    c.fillStyle="#9aa0a6";c.fillRect(320,120,160,58);          /* 灰沙發 */
-    c.fillStyle="#c9b896";c.fillRect(320,52,160,58);           /* 窗簾 */
-    c.fillStyle="#4a3226";c.fillRect(420,190,72,52);           /* 神明桌 */
-    for(var j=0;j<6;j++){c.fillStyle="#ffffff";c.strokeStyle="#c9c2ae";
-      c.fillRect(180+j*26,262-j*13,26,13);c.strokeRect(180+j*26,262-j*13,26,13);} /* 樓梯 */
-    c.fillStyle="#e8e2d2";c.fillRect(0,262,w,26);
-  });
-  W.thumb=thumbTex.image.toDataURL("image/jpeg",.85);
-  /* 外殼：白地磚、米白牆、天花板與吸頂燈 */
-  var shell=new THREE.Group();root.add(shell);W.wallGroup=shell;
-  var floorTex=canvasTex(512,512,function(c,w,h){
-    c.fillStyle="#f4f2ec";c.fillRect(0,0,w,h);
-    for(var j=0;j<700;j++){c.fillStyle=j%2?"#eae6da":"#faf8f2";c.fillRect(j*173%512,j*j*29%512,4,4);}
-    c.strokeStyle="#d8d2c2";c.lineWidth=3;
-    for(var i=0;i<=2;i++){c.beginPath();c.moveTo(i*256,0);c.lineTo(i*256,h);c.stroke();
-      c.beginPath();c.moveTo(0,i*256);c.lineTo(w,i*256);c.stroke();}
-  });
-  floorTex.wrapS=floorTex.wrapT=THREE.RepeatWrapping;floorTex.repeat.set(4,3);
-  var floor=new THREE.Mesh(new THREE.PlaneGeometry(14.4,10.4),
-    new THREE.MeshStandardMaterial({map:floorTex,roughness:.45}));
-  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;shell.add(floor);
-  shell.add(box(14.4,3,.18,wallC,0,1.5,-5.09),box(14.4,3,.18,wallC,0,1.5,5.09),
-            box(.18,3,10.4,wallC,-7.09,1.5,0),box(.18,3,10.4,wallC,7.09,1.5,0));
-  shell.add(box(14.4,.09,.05,beige2,0,.045,-4.97),box(14.4,.09,.05,beige2,0,.045,4.97),
-            box(.05,.09,10.4,beige2,-6.97,.045,0),box(.05,.09,10.4,beige2,6.97,.045,0));
-  var ceil=new THREE.Mesh(new THREE.PlaneGeometry(14.4,10.4),mat(0xfbf8f0,.95));
-  ceil.rotation.x=Math.PI/2;ceil.position.y=3;shell.add(ceil);
-  [[-3.5,-2],[2.5,-2],[-3.5,2.2],[2.5,2.2]].forEach(function(p){
-    shell.add(cyl(.34,.42,.08,0xfff3d8,p[0],2.94,p[1],22));
-    shell.add(ball(.09,0xfff8e0,p[0],2.86,p[1]));
-  });
-  /* 金色窗簾（東牆，沙發後方） */
-  for(var ci=0;ci<7;ci++)
-    shell.add(box(.07,2.5,.5,ci%2?0xc9b896:0xbfae86,6.93,1.45,-0.45+ci*.5));
-  shell.add(cyl(.03,.03,3.6,0x8a7a5a,6.9,2.74,1.05,10)).children;
-  shell.children[shell.children.length-1].rotation.x=Math.PI/2;
-  /* 牆上時鐘＋紅日曆色塊（北牆，無數字無文字） */
-  shell.add(box(.72,1.05,.04,0xc23a3a,4.1,1.72,-4.96),box(.6,.42,.02,0xffffff,4.1,1.42,-4.93));
-  var clockFace=cyl(.34,.34,.05,0xffffff,4.1,2.28,-4.94,28);clockFace.rotation.x=Math.PI/2;shell.add(clockFace);
-  var clockRim=new THREE.Mesh(new THREE.TorusGeometry(.34,.028,8,36),mat(0x9aa0a6,.5));
-  clockRim.position.set(4.1,2.28,-4.9);shell.add(clockRim);
-  var hand1=box(.03,.24,.02,dark,4.1,2.36,-4.9);hand1.rotation.z=-.5;shell.add(hand1);
-  var hand2=box(.025,.3,.02,dark,4.03,2.2,-4.9);hand2.rotation.z=2.4;shell.add(hand2);
-  /* 北牆東側房門＋西南入口門（鬼從這裡進來） */
-  [[5.9,-4.96,0],[-6.4,4.96,0]].forEach(function(p){
-    var door=new THREE.Group();door.position.set(p[0],0,p[1]);shell.add(door);
-    door.add(box(1.05,2.2,.07,0xe4dcc8,0,1.1,0),box(1.19,.09,.1,beige2,0,2.25,0),
-             box(.08,2.25,.1,beige2,-.57,1.13,0),box(.08,2.25,.1,beige2,.57,1.13,0),
-             ball(.045,0xc9a24a,p[1]<0?-.4:.4,1.05,p[1]<0?.07:-.07));
-  });
-  /* ===== 廚房：北牆流理台＋吊櫃、冰箱、米色中島 ===== */
-  var g=W.landmark("kitchen2","廚房流理台",-2.2,-4.55,6,.85,.92,[0,1],kitC);
-  g.add(rbox(6,.86,.85,.04,0xe2d8c2,0,.45,0),box(6.1,.07,.92,0xffffff,0,.92,0));
-  [-2,-.7,.7,2].forEach(function(dx){g.add(box(.04,.6,.04,beige2,dx,.45,.44));});
-  g.add(box(.9,.04,.55,0xb9c8c0,-1.6,.96,0),cyl(.05,.05,.24,gray,-1.6,1.08,-.28,10));
-  [[.6,-.18],[1.05,-.18],[.6,.18],[1.05,.18]].forEach(function(q){
-    g.add(cyl(.13,.13,.02,dark,q[0],.97,q[1],18));});
-  g.add(cyl(.17,.14,.17,0xd95f5f,2.2,1.05,.08,16),box(.5,.34,.4,0xf0ead8,-2.6,1.13,-.1));
-  g.add(rbox(4.6,.8,.42,.03,0xe9dcc0,-.4,2.05,-.2));           /* 吊櫃 */
-  [-1.9,-.4,1.1].forEach(function(dx){g.add(box(.04,.64,.04,beige2,dx,2.05,.02));});
-  g=W.landmark("fridge2","冰箱",1.7,-4.5,.95,.95,1.5,[0,1],kitC);
-  g.add(rbox(.95,1.5,.95,.05,0xe8ecec,0,.75,0),box(.97,.04,.97,0xc8d0d2,0,1.0,0),
-        box(.05,.55,.05,gray,-.36,.66,.5),box(.05,.32,.05,gray,-.36,1.24,.5),
-        box(.3,.42,.02,0xf2d492,.16,1.2,.49),box(.22,.28,.02,0xf2a0a8,-.16,.6,.49));
-  g=W.landmark("island","廚房中島",-2.2,-2.7,3.6,.9,1.05,[0,1],kitC);
-  g.add(rbox(3.6,1.0,.9,.04,beige,0,.52,0),box(3.75,.08,1.02,0xf7f2e2,0,1.06,0));
-  g.add(cyl(.09,.07,.24,0xf2c81e,-1.2,1.22,.1,12),cyl(.08,.06,.2,0xffffff,-.9,1.2,-.15,12),
-        box(.42,.3,.34,0xd95f5f,.9,1.25,0),ball(.13,0x57c785,1.45,1.22,.12));
-  /* 黑層架雜物（西牆） */
-  g=W.landmark("shelf2","置物層架",-6.55,-2.6,.7,2.6,1.6,[1,0],shelfC);
-  [[-.3,-1.24],[.3,-1.24],[-.3,1.24],[.3,1.24]].forEach(function(q){
-    g.add(box(.06,1.6,.06,dark,q[0],.8,q[1]));});
-  for(var sh=0;sh<4;sh++){
-    g.add(box(.66,.05,2.56,dark,0,.18+sh*.44,0));
-    for(var bk=0;bk<5;bk++)
-      g.add(box(.44,.3,.4,[0xd95f5f,0xf2b705,0x57c785,0x3d8fd9,0xe8e2d2][(bk+sh)%5],
-                0,.36+sh*.44,-1.0+bk*.5));
-  }
-  /* 黑餐桌＋黑椅 */
-  g=W.landmark("dining2","餐桌",-3.4,-0.2,2.4,2.1,.78,[0,1],floorC);
-  g.add(rbox(2.4,.08,1.3,.03,0x232326,0,.74,0));
-  [[-1.05,-.52],[1.05,-.52],[-1.05,.52],[1.05,.52]].forEach(function(q){
-    g.add(box(.09,.72,.09,dark,q[0],.36,q[1]));});
-  [[-.75,-.92],[.75,-.92],[-.75,.92],[.75,.92]].forEach(function(q){
-    g.add(rbox(.5,.07,.5,.03,0x333338,q[0],.46,q[1]));
-    g.add(rbox(.5,.58,.08,.03,0x2a2a2e,q[0],.8,q[1]+(q[1]>0?.25:-.25)));
-    g.add(box(.44,.44,.44,0x3a3a40,q[0],.22,q[1]));
-  });
-  g.add(cyl(.26,.2,.09,0xffffff,-.5,.83,.1,16),cyl(.2,.16,.08,0xf2e8d8,.35,.83,-.15,16),
-        box(.5,.04,.36,0xf2c81e,.75,.8,.22),cyl(.07,.055,.16,0xf2e14a,-.95,.86,-.25,12));
-  /* 電視牆＋矮電視櫃（西牆） */
-  g=W.landmark("tv2","電視櫃",-6.55,1.6,.7,2.8,.5,[1,0],tvC);
-  g.add(rbox(.62,.46,2.8,.04,beige,0,.25,0));
-  [-.9,0,.9].forEach(function(dz){g.add(box(.04,.34,.05,beige2,.33,.25,dz));});
-  g.add(box(.07,1.15,1.95,dark,-.28,1.35,0),box(.03,1.0,1.8,0x3d6ad9,-.23,1.35,0),
-        box(.02,.5,.8,0x8fc7e8,-.21,1.5,-.35),ball(.16,0xf2c81e,-.2,1.62,.5));
-  g.add(box(.3,.06,.5,0xd95f5f,.05,.52,-1.0),cyl(.06,.05,.18,0xffffff,.05,.58,.9,12));
-  /* 圓彈跳床（西南） */
-  g=W.landmark("trampoline","彈跳床",-4.2,3.8,1.7,1.7,.38,[0,-1],["#2a6ad9","#232326","#8fc7e8","#f4f2ec"]);
-  var tramp=cyl(.82,.82,.1,0x232326,0,.33,0,28);g.add(tramp);
-  var trampRim=new THREE.Mesh(new THREE.TorusGeometry(.82,.07,10,40),mat(0x2a6ad9,.6));
-  trampRim.rotation.x=Math.PI/2;trampRim.position.y=.36;trampRim.castShadow=true;g.add(trampRim);
-  [[-.6,-.6],[.6,-.6],[-.6,.6],[.6,.6]].forEach(function(q){
-    g.add(cyl(.035,.035,.3,gray,q[0],.15,q[1],8));});
-  g.add(cyl(.035,.035,1.05,gray,-.78,.85,0,8));
-  var tbar=cyl(.035,.035,.7,dark,-.78,1.38,0,8);tbar.rotation.x=Math.PI/2;g.add(tbar);
-  /* L 型灰沙發＋茶几＋露營椅 */
-  g=W.landmark("sofa2","灰沙發",4.7,0.9,1.1,3.4,.68,[-1,0],sofaC);
-  g.add(rbox(1.0,.42,3.4,.09,0x9aa0a6,0,.28,0),rbox(.28,.68,3.4,.09,0x7d838a,.42,.6,0),
-        rbox(1.0,.34,.3,.08,0x7d838a,0,.56,-1.58),rbox(1.0,.34,.3,.08,0x7d838a,0,.56,1.58));
-  [-1.05,0,1.05].forEach(function(dz,i){
-    g.add(rbox(.78,.16,.95,.06,i%2?0xaab0b6:0x8f959c,-.05,.53,dz));
-    g.add(rbox(.16,.48,.9,.06,0xb6bcc2,.24,.72,dz));
-  });
-  g.add(rbox(.14,.42,.42,.06,0xf2a0a8,.1,.68,-1.25),rbox(.14,.42,.42,.06,0x8fc7e8,.1,.68,.4));
-  g=W.landmark("chaise","貴妃椅",3.0,2.35,2.2,1.0,.6,[0,1],sofaC);
-  g.add(rbox(2.2,.42,1.0,.09,0x9aa0a6,0,.28,0),rbox(2.2,.6,.26,.09,0x7d838a,0,.56,.4),
-        rbox(.3,.34,1.0,.08,0x7d838a,.98,.54,0),
-        rbox(1.1,.15,.72,.06,0xe8e2d2,-.6,.53,-.05),rbox(.42,.42,.14,.06,0xf2d492,.7,.66,.22));
-  g=W.landmark("coffee2","茶几",2.7,0.9,1.0,1.9,.45,[-1,0],floorC);
-  g.add(rbox(1.0,.07,1.9,.03,0xe4dcc8,0,.42,0),box(.84,.05,1.7,beige2,0,.13,0));
-  [[-.42,-.84],[.42,-.84],[-.42,.84],[.42,.84]].forEach(function(q){
-    g.add(box(.07,.4,.07,wood,q[0],.2,q[1]));});
-  g.add(box(.4,.05,.55,0x3d8fd9,-.1,.48,-.45),cyl(.07,.055,.12,0xffffff,.2,.52,.5,12),
-        box(.34,.16,.46,0xf2a0a8,.05,.54,.05));
-  g=W.landmark("campchair","露營椅",0.4,2.9,.7,.7,.62,[0,-1],["#c9b896","#8a7a5a","#f4f2ec","#9aa0a6"]);
-  g.add(rbox(.62,.06,.58,.03,0xc9b896,0,.42,0),rbox(.62,.55,.06,.03,0xbfae86,0,.72,.28));
-  [[-.26,-.24],[.26,-.24],[-.26,.24],[.26,.24]].forEach(function(q){
-    var leg=cyl(.025,.025,.46,gray,q[0],.21,q[1],8);leg.rotation.z=q[0]>0?.18:-.18;g.add(leg);});
-  /* 深木神明桌＋紅桌巾＋鏡面（東牆北段，無文字） */
-  g=W.landmark("altar","神明桌",6.35,-2.4,.9,2.4,1.08,[-1,0],altarC);
-  g.add(rbox(.85,.09,2.4,.03,wood,0,1.04,0),box(.7,.04,2.2,0xb03a3a,0,1.1,0));
-  [[-.34,-1.08],[.34,-1.08],[-.34,1.08],[.34,1.08]].forEach(function(q){
-    g.add(box(.09,1.0,.09,0x4a3226,q[0],.5,q[1]));});
-  g.add(box(.7,.5,2.1,0x54382a,0,.68,0));
-  g.add(box(.5,.62,.7,0x3a2a20,.05,1.45,-.55),box(.04,.5,.58,0xd8b25a,-.22,1.45,-.55),
-        cyl(.09,.11,.3,0xb03a3a,-.1,1.28,.35,12),cyl(.09,.11,.3,0xb03a3a,-.1,1.28,.78,12),
-        ball(.09,0xf2c81e,-.1,1.5,.35),ball(.09,0xf2c81e,-.1,1.5,.78),
-        cyl(.16,.12,.1,0xd8b25a,-.12,1.18,-.05,14));
-  shell.add(box(.06,1.3,1.7,0x4a3226,6.94,2.05,-2.4),box(.03,1.16,1.56,0xcfe0e2,6.9,2.05,-2.4));
-  /* 白樓梯上小平台（南牆東段，8 階每階高 .16 一階一階走） */
-  g=W.landmark("stairs2","樓梯",3.7,4.25,3.8,1.3,1.28,[0,-1],floorC);
-  for(var si=0;si<8;si++){
-    var top=(si+1)*0.16, sx=-1.69+si*0.48;
-    g.add(box(.48,top,1.3,si%2?0xf0ece0:0xfaf8f2,sx,top/2,0));
-    g.add(box(.05,.03,1.32,0xd8cfb8,sx+.22,top-.015,0));
-  }
-  var railSlope=Math.atan2(1.28,3.36), railLen=Math.hypot(3.36,1.28)+.3;
-  var rail=box(railLen,.07,.07,0x3a3a40,0,1.28,-.68);rail.rotation.z=railSlope;g.add(rail);
-  [-1.9,-.7,.5,1.7].forEach(function(px){
-    var ph=.64+(px+1.9)*.38;
-    g.add(box(.06,ph,.06,0x3a3a40,px,ph/2+.1,-.68));
-  });
-  g=W.landmark("landing","樓梯平台",6.15,4.25,1.5,1.3,1.28,[0,-1],floorC);
-  g.add(box(1.5,1.28,1.3,0xf4f0e4,0,.64,0),box(1.54,.06,1.34,0xe4dcc8,0,1.3,0));
-  g.add(box(1.5,.07,.07,0x3a3a40,0,2.05,-.62));
-  [-.68,0,.68].forEach(function(px){g.add(box(.06,.74,.06,0x3a3a40,px,1.68,-.62));});
-  g.add(box(.55,.42,.55,0xc9a06a,.35,1.54,.25),ball(.17,0xd95f5f,-.4,1.5,-.2));
-  /* 衣帽架（樓梯口旁，掛外套色塊） */
-  g=W.landmark("coatrack","衣帽架",1.25,3.35,.55,.55,1.7,[0,-1],["#3a4a5a","#57c785","#2a2a2e","#f4f2ec"]);
-  g.add(cyl(.035,.035,1.7,dark,0,.85,0,10),cyl(.26,.3,.05,dark,0,.03,0,16));
-  g.add(rbox(.34,.85,.16,.06,0x3a4a5a,.1,1.18,0),rbox(.3,.7,.14,.06,0x57c785,-.14,1.26,.08),
-        rbox(.3,.95,.14,.06,0x2a2a2e,.02,1.1,-.14));
-  /* 可拖紙箱 */
-  [[-6.2,0.1],[0.9,-1.3]].forEach(function(p,i){
-    var pg=W.prop("home2box"+i,p[0],p[1],.55,.55);
-    pg.add(box(.55,.42,.55,0xc9a06a,0,.21,0),box(.47,.3,.47,0xb8905a,.04,.57,.02),
-           box(.56,.05,.2,0xa87f4e,0,.44,0));
-  });
-  W.finish();
-}
-
 function initStations(){
   officeProps=movableProps;officeMeshes=movableMeshes;
-  buildHome();buildOffice2();buildHaunted();buildMansion();buildForest();buildOrbit();buildReef();buildToyRoom();buildDino();buildNightMarket();buildShoeCabinet();buildTwoFloor();buildHome2();MAP_BASES=captureBases();
+  buildHome();buildOffice2();buildHaunted();buildMansion();buildForest();buildOrbit();buildReef();buildToyRoom();buildDino();buildNightMarket();buildShoeCabinet();buildTwoFloor();MAP_BASES=captureBases();
 }
 function switchWorld(base){
   activeStation=stationMaps[base]||null;
@@ -9911,7 +9766,7 @@ function switchWorld(base){
   if(base==="dino"){scene.background.setHex(0xffd9a0);scene.fog=null;ceilLight.color.setHex(0xfff0cc);lampLight.color.setHex(0xffd9a3);return;}
   if(base==="nightmarket"){scene.background.setHex(0x141c38);scene.fog=new THREE.FogExp2(0x1a2340,.028);ceilLight.color.setHex(0xffd9a3);ceilLight.intensity=11;lampLight.color.setHex(0xffb36b);lampLight.intensity=5;moonLight.intensity=.7;return;}
   if(base==="forest"){scene.background.setHex(0xbfe8ff);scene.fog=null;ceilLight.color.setHex(0xfff2cc);lampLight.color.setHex(0xffe0a3);return;}
-  if(base==="mansion"||base==="home"||base==="office2"||base==="shoecabinet"||base==="twofloor"||base==="home2"){scene.background.setHex(0xe8dcc4);scene.fog=null;ceilLight.color.setHex(0xffe4b8);lampLight.color.setHex(0xffc37a);return;}
+  if(base==="mansion"||base==="home"||base==="office2"||base==="shoecabinet"||base==="twofloor"){scene.background.setHex(0xe8dcc4);scene.fog=null;ceilLight.color.setHex(0xffe4b8);lampLight.color.setHex(0xffc37a);return;}
   if(base==="toys"){scene.background.setHex(0xffdfa2);scene.fog=null;ceilLight.color.setHex(0xfff5df);lampLight.color.setHex(0xffc997);return;}
   scene.background.setHex(sea?0x389cab:activeStation?0x100c34:0xe8dcc4);
   scene.fog=sea?new THREE.FogExp2(0x48adbc,.088):null;
@@ -9973,8 +9828,8 @@ function applyMap(base, state){
   currentBase=base;
   setOfficeSize(base==="office"&&(!state||state.officePlan===2));
   if(MAP_BOUNDS[base]){ ROOM.x=MAP_BOUNDS[base][0]; ROOM.z=MAP_BOUNDS[base][1]; }
-  moonLight.shadow.camera.left=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet"||base==="twofloor"||base==="home2")?-12:-6; moonLight.shadow.camera.right=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet"||base==="twofloor"||base==="home2")?12:6;
-  moonLight.shadow.camera.top=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet"||base==="twofloor"||base==="home2")?10:6; moonLight.shadow.camera.bottom=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet"||base==="twofloor"||base==="home2")?-10:-6;
+  moonLight.shadow.camera.left=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet"||base==="twofloor")?-12:-6; moonLight.shadow.camera.right=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet"||base==="twofloor")?12:6;
+  moonLight.shadow.camera.top=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet"||base==="twofloor")?10:6; moonLight.shadow.camera.bottom=(base==="mansion"||base==="home"||base==="forest"||base==="office2"||base==="haunted"||base==="dino"||base==="nightmarket"||base==="shoecabinet"||base==="twofloor")?-10:-6;
   moonLight.shadow.camera.updateProjectionMatrix();
   switchWorld(base);
   SPOTS=MAP_SPOTS[base];
@@ -10463,9 +10318,6 @@ var MAP_BGM={
   twofloor:{ tempo:360, type:"sine", vol:0.04,
             melody:[72,0,76,79,0,81,79,76,74,0,72,74,76,0,0,0],
             bass:[48,0,55,0,53,0,55,0,48,0,55,0,50,0,55,0] },
-  home2:  { tempo:400, type:"sine", vol:0.042,
-            melody:[76,0,74,72,74,0,76,0,79,0,76,74,72,0,0,0],
-            bass:[48,0,55,0,53,0,55,0,50,0,55,0,48,0,55,0] },
   orbit:  { tempo:520, type:"sine", vol:0.035,
             melody:[76,0,0,0,0,0,83,0,0,0,79,0,0,0,0,0],
             bass:[41,0,0,0,0,0,0,0,39,0,0,0,0,0,0,0] }
@@ -10476,11 +10328,6 @@ function bgmAmbience(map,step){
     if(r<0.08) bgmChirp(900,500,0.12,0.016);                       /* 鞋櫃門喀聲 */
     else if(r<0.13) bgmNote(84,0.4,"sine",0.012);                  /* 遠處提示音 */
     else if(r<0.18) bgmChirp(500,320,0.2,0.014);                   /* 腳步回音 */
-  }
-  if(map==="home2"){
-    if(r<0.09) bgmChirp(2000,2000,0.04,0.012);                     /* 牆上時鐘滴答 */
-    else if(r<0.14) bgmChirp(700,1050,0.14,0.013);                 /* 電視節目聲 */
-    else if(r<0.18) bgmChirp(260,760,0.2,0.02);                    /* 彈跳床 boing */
   }
   if(map==="twofloor"){
     if(r<0.07) bgmChirp(300,190,0.16,0.016);                       /* 樓梯木板吱聲 */
@@ -10555,7 +10402,7 @@ function startMapBgm(base){
   else if(base==="forest"){ bgmNoise(700,0.022,0.09,0.014); }            /* 林間微風 */
   else if(base==="orbit"){ bgmNoise(180,0.02,0.05,0.008); }              /* 太空艙低鳴 */
   else if(base==="office2"||base==="shoecabinet"){ bgmNoise(900,0.008,0.2,0.003); } /* 冷氣聲 */
-  else if(base==="twofloor"||base==="home2"){ bgmNoise(650,0.01,0.16,0.004); }      /* 家裡底噪 */
+  else if(base==="twofloor"||base==="home"){ bgmNoise(650,0.01,0.16,0.004); }      /* 家裡底噪 */
   else if(base==="dino"){ bgmNoise(600,0.02,0.08,0.012); }               /* 叢林風聲 */
   else if(base==="nightmarket"){ bgmNoise(420,0.03,0.16,0.016); }        /* 夜市人聲底噪 */
   function tick(){
@@ -13047,6 +12894,7 @@ function loadMaps(){
     if(raw){ var data=JSON.parse(raw); if(data && data.selected) selectedMapId=data.selected; }
   }catch(e){}
   if(selectedMapId==="office") selectedMapId="office2"; /* 真實辦公室已移除 */
+  if(selectedMapId==="home2") selectedMapId="home"; /* 我家2已移除，改回我家 */
   if(!stationMaps[selectedMapId]) selectedMapId="home";
 }
 function selectedUserMap(){
@@ -14301,7 +14149,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-160）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-161）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -17382,7 +17230,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-160";
+  var BUILD="1217-161";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
