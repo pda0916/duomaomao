@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-116">
+<meta name="build-version" content="1217-117">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -723,7 +723,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-116</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-117</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -10868,11 +10868,11 @@ function checkAround(){
     addTween(0.6,function(){},finishCheck);
   }
   addTween(0.36,function(){},function(){
-    var hider=null, bestD=1.2;
+    var hider=null, bestD=GHOST_HIT_H;
     hiders.forEach(function(c){
       if(c.found||!c.spot) return;
       var d=Math.hypot(c.group.position.x-playerPos.x,c.group.position.z-playerPos.z);
-      if(d<bestD && Math.abs(c.group.position.y-playerPos.y)<1.35){ bestD=d; hider=c; }
+      if(d<=bestD && ghostHitVerticalOk(c.group.position.y,playerPos.y)){ bestD=d; hider=c; }
     });
     if(hider){
       var spot=hider.spot;
@@ -11128,8 +11128,7 @@ function seekerArriveCheck(spot){
   companionHiders().forEach(function(c){
     if(c.found) return;
     var d=Math.hypot(seeker.group.position.x-c.group.position.x,seeker.group.position.z-c.group.position.z);
-    var hd=Math.abs(c.group.position.y-seeker.group.position.y);
-    if(d<companionDist && d<1.25 && hd<((c.group.position.y>0.3)?2.3:1.35)){ companionDist=d; companionHere=c; }
+    if(d<companionDist && d<=GHOST_HIT_H && ghostHitVerticalOk(c.group.position.y,seeker.group.position.y)){ companionDist=d; companionHere=c; }
   });
   if(spot.isCompanionPoint && spot.companion && !spot.companion.found){
     /* 鬼專程來查同伴躲的位置並揮打，站在檢查點就打得到，不因檢查點離同伴稍遠而落空 */
@@ -11138,12 +11137,11 @@ function seekerArriveCheck(spot){
   if(G.hiddenSpot && !G.mpFound){
     updateCamoMatch();
     distToPlayer=seekerDistance();
-    var heightDiff=Math.abs(playerPos.y-seeker.group.position.y);
-    /* 鬼專程查到玩家躲的位置並揮愛的小手：1.2公尺打擊範圍內就被抓，
+    /* 鬼專程查到玩家躲的位置並揮愛的小手：左右1.2公尺、往上2公尺內就被抓，
        保護色只影響鬼多晚查到這一區，不能讓揮打穿過人卻沒反應 */
-    foundHere=((spot.isPlayerPoint && distToPlayer<1.35)
-      || distToPlayer<detectionRadius()+(spot.high?0.55:0))
-      &&heightDiff<(spot.high?2.3:1.5);
+    foundHere=distToPlayer<=GHOST_HIT_H
+      &&(spot.isPlayerPoint || distToPlayer<detectionRadius()+(spot.high?0.55:0))
+      &&ghostHitVerticalOk(playerPos.y,seeker.group.position.y);
   }
   var inspection=seekerState;
   if(foundHere||companionHere){
@@ -11152,11 +11150,13 @@ function seekerArriveCheck(spot){
     afterPlay(function(){
       if(G.phase!=="seekPhase" || seekerState!==inspection)return;
       var playerStill=foundHere && !G.mpFound && G.hiddenSpot
-        && seekerDistance()<1.4
-        && Math.abs(playerPos.y-seeker.group.position.y)<(spot.high?2.3:1.6);
+        && seekerDistance()<=GHOST_HIT_H
+        && ghostHitVerticalOk(playerPos.y,seeker.group.position.y);
       var compStill=companionHere && !companionHere.found
-        && Math.hypot(seeker.group.position.x-companionHere.group.position.x,
-                      seeker.group.position.z-companionHere.group.position.z)<1.6;
+        && (Math.hypot(seeker.group.position.x-companionHere.group.position.x,
+                      seeker.group.position.z-companionHere.group.position.z)<=GHOST_HIT_H
+            || (spot.isCompanionPoint && spot.companion===companionHere)) /* 專程查同伴躲點不因檢查點稍遠落空 */
+        && ghostHitVerticalOk(companionHere.group.position.y,seeker.group.position.y);
       if(playerStill){
         caughtBySeeker("鬼靠近後認出了你",true);
       }else if(compStill){
@@ -11181,6 +11181,13 @@ function seekerArriveCheck(spot){
 }
 function seekerDistance(){
   return Math.hypot(seeker.group.position.x-playerPos.x,seeker.group.position.z-playerPos.z);
+}
+/* 鬼打人距離：左右（水平）1.2 公尺、目標在鬼上方最多 2 公尺；
+   目標在鬼下方維持原本 1.35 公尺。extra 只給多人房主驗證網路延遲容錯。 */
+var GHOST_HIT_H=1.2, GHOST_HIT_UP=2.0, GHOST_HIT_DOWN=1.35;
+function ghostHitVerticalOk(targetY,ghostY,extra){
+  var dy=(targetY||0)-(ghostY||0); extra=extra||0;
+  return dy<=GHOST_HIT_UP+extra && dy>=-(GHOST_HIT_DOWN+extra);
 }
 function detectionRadius(){return (.24+1.12*(1-G.camoMatch))*(G.pose===6?.65:G.pose===1?.82:1)*(playerPos.y>0.8?0.78:1);}
 function companionCaught(c){
@@ -13059,7 +13066,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-116）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-117）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13950,7 +13957,7 @@ function mpPressAction(){
     if(mp.isHost) mpBroadcast({ type:"swing", from:mp.myId });
     else mpSend({ type:"swing" });
     /* 找最近的、還沒被找到的躲藏者，打中就代表被找到 */
-    var best=null,bestD=1.35;
+    var best=null,bestD=GHOST_HIT_H; /* 左右1.2公尺 */
     for(var id in mp.remotes){
       var r=mp.remotes[id];
       var rpl=null; mp.players.forEach(function(pl){ if(pl.id===id) rpl=pl; });
@@ -13963,7 +13970,7 @@ function mpPressAction(){
       var dView=Math.hypot(gp.x-playerPos.x,gp.z-playerPos.z);
       var d=Math.min(dSync,dView);
       var ty=(dSync<=dView&&r.hasState)?(r.y||0):gp.y;
-      if(d<bestD && Math.abs(ty-playerPos.y)<1.5){ bestD=d; best=id; }
+      if(d<=bestD && ghostHitVerticalOk(ty,playerPos.y)){ bestD=d; best=id; } /* 往上2公尺 */
     }
     if(best){
       setTimeout(function(){
@@ -14022,8 +14029,8 @@ function mpValidateFound(seekerId,targetId,claimPos){
   var tr=mp.remotes[targetId];
   if(tr&&tr.kid) d=Math.min(d,Math.hypot(seekerState.x-tr.kid.group.position.x,
                                          seekerState.z-tr.kid.group.position.z));
-  if(d>1.65){ reject(); return; }   /* 含網路延遲容錯，畫面上打得到就應該算 */
-  if(Math.abs((seekerState.y||0)-(targetState.y||0))>1.7){ reject(); return; }
+  if(d>GHOST_HIT_H+0.3){ reject(); return; }   /* 左右1.2公尺＋0.3網路延遲容錯，畫面上打得到就應該算 */
+  if(!ghostHitVerticalOk(targetState.y||0,seekerState.y||0,0.3)){ reject(); return; } /* 往上2公尺＋0.3容錯 */
   mp.foundIds[targetId]=true;
   var pl=null;
   mp.players.forEach(function(x){ if(x.id===targetId) pl=x; });
@@ -14992,8 +14999,8 @@ function updateSight(dt){
   fan.material.opacity=exposed?.54:.31;
   if(G.multi||G.seekerEnterTimer>0)return;
   if(!G.mpFound && !G.hiddenSpot && G.phase==="seekPhase" && !G.endPending
-     && seekerDistance()<1.2
-     && Math.abs(playerPos.y-seeker.group.position.y)<1.35){
+     && seekerDistance()<=GHOST_HIT_H
+     && ghostHitVerticalOk(playerPos.y,seeker.group.position.y)){
     /* 沒躲好又被鬼貼到愛的小手範圍內：直接被抓，不會穿過鬼還沒反應 */
     caughtBySeeker("你沒躲好，被鬼貼身抓到了");
   }else if(!G.mpFound && !G.hiddenSpot && exposed){
@@ -15363,7 +15370,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-116";
+  var BUILD="1217-117";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
