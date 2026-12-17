@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-121">
+<meta name="build-version" content="1217-122">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -723,7 +723,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-121</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-122</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <button id="mpChatToggle" type="button" aria-expanded="false" aria-controls="mpChatBody"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span><span id="mpChatToggleIcon">▸ 展開</span></button>
           <div id="mpChatBody" hidden>
@@ -12748,9 +12748,12 @@ function mpChatTopic(){ return "duomaomao/pda0916/chat"; }
 function mpPublishRoomListing(){
   if(!mp.isHost||!mp.hostReady||mp.transport!=="relay") return;
   var sk=null; mp.players.forEach(function(pl){ if(pl.id===mp.seekerId) sk=pl; });
+  var roster=mpDedupePlayers(mp.players);
   mpRelayPublish(mpLobbyTopic(),{ code:mp.roomCode, hostId:mp.myId, hostName:mpName(),
     seekerName:sk?sk.name:mpName(),
-    mapName:mpCurrentMapName(), players:mpDedupePlayers(mp.players).length,
+    mapName:mpCurrentMapName(), players:roster.length,
+    members:roster.slice(0,8).map(function(pl){ return { name:String(pl.name||"玩家").slice(0,12),
+      avatar:mpValidAvatar(pl.avatar)?pl.avatar:null, seeker:pl.id===mp.seekerId }; }),
     phase:mp.phase, ts:Date.now() });
 }
 function mpRenderRoomList(){
@@ -12766,11 +12769,45 @@ function mpRenderRoomList(){
   codes.forEach(function(c){
     var r=mpRooms[c], mine=(mp.isHost&&mp.roomCode===c);
     var btn=document.createElement("button");
-    btn.type="button"; btn.className="mpBtn alt"; btn.style.cssText="display:block;width:100%;text-align:left;margin:0 0 8px;min-height:56px";
-    btn.disabled=mine;
-    var roomState=(r.phase==="lobby"?"🟢 等待加入・點我加入"
-      :"🔴 正在遊玩中・點我加入躲藏");
-    btn.textContent=(mine?"🏠 你的房間 ":"🏠 房間 ")+c+"　・　"+(r.seekerName||r.hostName||"房主")+" 當鬼　・　"+(r.mapName||"")+"　・　"+r.players+" 人　・　"+roomState;
+    btn.type="button"; btn.className="mpRoomCard"; btn.disabled=mine;
+    btn.setAttribute("aria-label",(mine?"你的房間 ":"加入房間 ")+c+"，"+(r.mapName||"")+"，"+(r.seekerName||r.hostName||"房主")+" 當鬼，"+r.players+" 人");
+    /* 左：地圖圖案（依房主同步的地圖名稱找預覽圖） */
+    var def=Object.values(stationMaps).filter(function(d){ return d.name===r.mapName; })[0];
+    if(def&&def.thumb){
+      var img=document.createElement("img"); img.className="mpRoomCardImg"; img.src=def.thumb; img.alt=r.mapName||"地圖";
+      btn.appendChild(img);
+    }else{
+      var ph=document.createElement("span"); ph.className="mpRoomCardImg mpRoomCardPh"; ph.textContent="🏠";
+      btn.appendChild(ph);
+    }
+    /* 右：房號、地圖名稱、人員大頭照、鬼名字、等待標籤 */
+    var info=document.createElement("span"); info.className="mpRoomCardInfo";
+    var top=document.createElement("span"); top.className="mpRoomCardTop";
+    var code=document.createElement("strong"); code.textContent=(mine?"🏠 你的房間 ":"🏠 房間 ")+c;
+    var tag=document.createElement("span");
+    tag.className="mpRoomCardTag"+(r.phase==="lobby"?" wait":" play");
+    tag.textContent=mine?"已建立":(r.phase==="lobby"?"🟢 等待中・點我加入":"🔴 遊玩中・點我加入躲藏");
+    top.appendChild(code); top.appendChild(tag); info.appendChild(top);
+    var sub=document.createElement("span"); sub.className="mpRoomCardSub";
+    sub.textContent="🗺️ "+(r.mapName||"地圖")+"　・　👻 "+(r.seekerName||r.hostName||"房主")+" 當鬼　・　"+r.players+" / 8 人";
+    info.appendChild(sub);
+    var members=(Array.isArray(r.members)&&r.members.length)?r.members.slice(0,8)
+      :[{name:r.seekerName||r.hostName||"房主",avatar:null,seeker:true}];
+    var row=document.createElement("span"); row.className="mpRoomCardMembers";
+    members.forEach(function(m){
+      var cell=document.createElement("span"); cell.className="mpRoomCardMember"; cell.title=String(m.name||"玩家");
+      if(mpValidAvatar(m.avatar)){
+        var av=document.createElement("img"); av.className="mpRoomCardAva"+(m.seeker?" seeker":""); av.src=m.avatar; av.alt="";
+        cell.appendChild(av);
+      }else{
+        var avd=document.createElement("span"); avd.className="mpRoomCardAva def"+(m.seeker?" seeker":"");
+        avd.textContent=m.seeker?"👻":"🙂"; cell.appendChild(avd);
+      }
+      var nm=document.createElement("small"); nm.textContent=String(m.name||"玩家").slice(0,12);
+      cell.appendChild(nm); row.appendChild(cell);
+    });
+    info.appendChild(row);
+    btn.appendChild(info);
     btn.onclick=function(){ mpJoinRoom(c,false); };
     box.appendChild(btn);
   });
@@ -13106,7 +13143,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-121）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-122）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15310,7 +15347,25 @@ window.gameReady=true;
 #menuWrap .mpPlayer .mpAva,#menuWrap .mpPlayer .mpAvaDef{width:44px;height:44px;font-size:22px}
 #menuWrap .mpPlayer .mpWait{color:#bccbea;font-weight:800;font-size:14px;padding:10px 2px 2px}
 #menuWrap #mpRefreshRooms{background:#334366;color:#e0eaff;border:none;flex:none}
-#menuWrap #mpRoomList{max-height:230px;overflow:auto;touch-action:pan-y}
+#menuWrap #mpRoomList{max-height:360px;overflow:auto;touch-action:pan-y}
+#menuWrap .mpRoomCard{display:flex;gap:12px;width:100%;text-align:left;margin:0 0 10px;padding:10px;border-radius:16px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:#fff;font-family:inherit;cursor:pointer;box-sizing:border-box}
+#menuWrap .mpRoomCard:active{transform:scale(.985)}
+#menuWrap .mpRoomCard:disabled{opacity:.75;cursor:default}
+#menuWrap .mpRoomCardImg{width:104px;height:104px;flex:none;border-radius:12px;object-fit:cover;background:#121b33}
+#menuWrap .mpRoomCardPh{display:flex;align-items:center;justify-content:center;font-size:44px}
+#menuWrap .mpRoomCardInfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+#menuWrap .mpRoomCardTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#menuWrap .mpRoomCardTop strong{font-size:19px;letter-spacing:.04em;white-space:nowrap}
+#menuWrap .mpRoomCardTag{flex:none;font-size:12px;font-weight:900;border-radius:999px;padding:4px 9px;color:#06283f;background:#81efd0}
+#menuWrap .mpRoomCardTag.play{background:#ffcd81}
+#menuWrap .mpRoomCardSub{font-size:13.5px;font-weight:800;color:#cfe3ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#menuWrap .mpRoomCardMembers{display:flex;gap:7px;overflow:hidden;margin-top:2px}
+#menuWrap .mpRoomCardMember{display:flex;flex-direction:column;align-items:center;gap:2px;width:40px;flex:none;min-width:0}
+#menuWrap .mpRoomCardAva{width:36px;height:36px;border-radius:50%;object-fit:cover;border:2.5px solid #1d9e4b;background:rgba(255,255,255,.14)}
+#menuWrap .mpRoomCardAva.seeker{border-color:#ff5566}
+#menuWrap .mpRoomCardAva.def{display:flex;align-items:center;justify-content:center;font-size:19px;box-sizing:border-box}
+#menuWrap .mpRoomCardMember small{max-width:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:800;color:#e6efff}
+@media(max-width:430px){#menuWrap .mpRoomCardImg{width:86px;height:96px}#menuWrap .mpRoomCardTop strong{font-size:17px}#menuWrap .mpRoomCardTag{font-size:11px;padding:3px 7px}}
 #menuWrap #mpVersion{text-align:right;color:#b7c3e2}
 #menuWrap #mapChips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #menuWrap .mapChip{position:relative;background:#121b33;border:2px solid transparent;overflow:hidden;padding:0}
@@ -15412,7 +15467,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-121";
+  var BUILD="1217-122";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
