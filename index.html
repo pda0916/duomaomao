@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-96">
+<meta name="build-version" content="1217-97">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -410,6 +410,11 @@ document.addEventListener("touchmove", function(e){
 #tools{top:calc(9px + env(safe-area-inset-top,0px))}
 #moves{bottom:calc(var(--moveY,152px) + env(safe-area-inset-bottom,0px))}
 #moves .tool{font-size:calc(15px * var(--buttonScale,1));padding:7px calc(13px * var(--buttonScale,1));min-height:calc(50px * var(--buttonScale,1))}#moves{gap:4px}#moves .poseBtn{display:flex;flex-direction:column;align-items:center;gap:1px;width:calc(48px * var(--buttonScale,1));padding:5px 2px 4px;font-size:11px;line-height:1.1}#moves .poseBtn svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#moves .poseBtn svg circle{fill:currentColor;stroke:none}
+#moves .mainBtn{display:flex;flex-direction:column;align-items:center;gap:1px;width:calc(68px * var(--buttonScale,1));padding:6px 2px 5px;font-size:13px;line-height:1.15}
+#moves .mainBtn .mainIcon{font-size:22px;line-height:1}
+#moves .mainBtn.cooling{opacity:.45}
+#poseTray{position:absolute;right:0;bottom:calc(100% + 6px);display:flex;gap:4px;pointer-events:none}
+#poseTray[hidden]{display:none}
 #hud #topbar{max-width:calc(100vw - 202px)}
 #hud #btnAction,#hud #btnJump,#hud #btnClimb{transform-origin:bottom right;scale:var(--buttonScale,1)}
 #hud #joy{transform-origin:bottom left;scale:var(--joyScale,1);left:12px}
@@ -451,7 +456,7 @@ document.addEventListener("touchmove", function(e){
   <div id="fpPoseHint" aria-hidden="true"></div>
   <button class="smallBtn" id="btnMenu" type="button">主選單</button>
   <div id="tools"><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
-  <div id="moves" aria-label="姿勢"><button class="tool poseBtn" id="poseBtn0" type="button" title="站立"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L7 12 M12 9 L17 12 M12 13 L8 20 M12 13 L16 20"/></svg><span>站立</span></button><button class="tool poseBtn" id="poseBtn1" type="button" title="蹲下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 L10 12 M11 9 L7 14 M11 9 L15 13 M10 12 L6 15 L6 20 M10 12 L15 14 L16 20"/></svg><span>蹲下</span></button><button class="tool poseBtn" id="poseBtn6" type="button" title="趴下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4.5" cy="16.5" r="2.3"/><path d="M7 17 H16 M8 17 L5 20.5 M16 17 L21 14.5 M16 17 L21 19.5"/></svg><span>趴下</span></button><button class="tool poseBtn" id="poseBtn2" type="button" title="坐下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L8 14 M12 9 L16 14 M12 13 H17 V20 M12 13 H15 V20"/></svg><span>坐下</span></button><button class="tool poseBtn" id="poseBtn5" type="button" title="舉手"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L6 3.5 M12 9 L18 3.5 M12 13 L8 20 M12 13 L16 20"/></svg><span>舉手</span></button></div>
+  <div id="moves" aria-label="口哨、姿勢、繪圖"><div id="poseTray" hidden aria-label="各種姿勢"><button class="tool poseBtn" id="poseBtn0" type="button" title="站立"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L7 12 M12 9 L17 12 M12 13 L8 20 M12 13 L16 20"/></svg><span>站立</span></button><button class="tool poseBtn" id="poseBtn1" type="button" title="蹲下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 L10 12 M11 9 L7 14 M11 9 L15 13 M10 12 L6 15 L6 20 M10 12 L15 14 L16 20"/></svg><span>蹲下</span></button><button class="tool poseBtn" id="poseBtn6" type="button" title="趴下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4.5" cy="16.5" r="2.3"/><path d="M7 17 H16 M8 17 L5 20.5 M16 17 L21 14.5 M16 17 L21 19.5"/></svg><span>趴下</span></button><button class="tool poseBtn" id="poseBtn2" type="button" title="坐下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L8 14 M12 9 L16 14 M12 13 H17 V20 M12 13 H15 V20"/></svg><span>坐下</span></button><button class="tool poseBtn" id="poseBtn5" type="button" title="舉手"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L6 3.5 M12 9 L18 3.5 M12 13 L8 20 M12 13 L16 20"/></svg><span>舉手</span></button></div><button class="tool mainBtn" id="btnWhistle" type="button" title="口哨：鬼靠近時吹口哨，讓鬼知道你在附近（冷卻5秒）"><span class="mainIcon">📣</span><span id="whistleLabel">口哨</span></button><button class="tool mainBtn" id="btnPoseMain" type="button" title="姿勢：展開站立、蹲下、趴下、坐下、舉手"><span class="mainIcon">🧍</span><span>姿勢</span></button><button class="tool mainBtn" id="btnDrawMain" type="button" title="繪圖：開啟水彩筆，畫白色小人物"><span class="mainIcon">🖌️</span><span>繪圖</span></button></div>
   <div id="toast"></div>
   <div id="foundPop" aria-live="assertive"></div>
   <div id="prompt"></div>
@@ -717,7 +722,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-96</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-97</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -9691,6 +9696,15 @@ function tone(f0,f1,dur,type,vol,delay){
 }
 function sfxGiggle(){ tone(880,990,0.1,"triangle",0.16); tone(990,880,0.1,"triangle",0.16,0.11); tone(1046,1174,0.13,"triangle",0.15,0.22); }
 function sfxPop(){ tone(420,900,0.14,"sine",0.2); }
+/* 口哨聲：兩聲短哨，音量依距離（近大遠小），不給方向、不提示躲在哪裡 */
+function sfxWhistle(vol){
+  var v=Math.max(0.015,Math.min(0.3,vol||0.22));
+  tone(1568,2093,0.16,"sine",v);
+  tone(2093,1865,0.2,"sine",v,0.18);
+}
+function whistleVolume(dist){
+  return Math.max(0.02,0.28/(1+Math.max(0,dist)*0.35));
+}
 function sfxWhoosh(){ tone(500,1500,0.16,"sine",0.09); }
 function sfxSlap(delay){ tone(950,170,0.09,"square",0.2,delay||0); tone(320,85,0.13,"triangle",0.32,delay||0); }
 function sfxFound(){ [523,659,784,1046].forEach(function(f,i){ tone(f,f,0.22,"triangle",0.18,i*0.09); }); sfxGiggle(); }
@@ -11992,11 +12006,11 @@ function foldPalette(){
   syncBrushVisibility();   /* 收起調色盤只收顏色列，水彩筆本身不消失 */
   syncPaintMode();
 }
-$("togglePalette").addEventListener("click",function(){
+function togglePaintPalette(){
   ensureAudio(); sfxPop();
-  enterPaintMode();   /* 點水彩筆進入畫畫獨立模式 */
-  if(!G.paletteFolded){ foldPalette(); return; }   /* 再按一次水彩筆收起顏色列 */
-  /* 點水彩筆只開調色盤，不自動變色；要按「背景顏色」才變色 */
+  enterPaintMode();   /* 點水彩筆／繪圖進入畫畫獨立模式 */
+  if(!G.paletteFolded){ foldPalette(); return; }   /* 再按一次收起顏色列 */
+  /* 只開調色盤，不自動變色；要按「背景顏色」才變色 */
   G.paletteFolded=false;
   $("togglePalette").hidden=false; /* 水彩筆不用特地消失 */
   /* 第一次點就立刻顯示顏色列：還沒站好躲藏（openCamo 會提早返回）也一樣 */
@@ -12004,7 +12018,8 @@ $("togglePalette").addEventListener("click",function(){
   document.body.classList.add("painting");
   openCamo();
   syncPaintMode();
-});
+}
+$("togglePalette").addEventListener("click",togglePaintPalette);
 $("foldPalette").addEventListener("click",function(){ sfxPop(); brushActive=true; foldPalette(); });   /* 縮小仍在畫畫模式，可繼續畫 */
 $("paintDoneBtn").addEventListener("click",function(){ ensureAudio(); sfxPop(); exitPaintMode(); });
 /* 放大：按一次直接放到最大，人物轉成完全正面、鏡頭水平對正比較好畫；
@@ -12031,6 +12046,51 @@ function spankEffect(kid,pos,isSelf){
   burst(new THREE.Vector3(pos.x,pos.y+0.12,pos.z),[0xffd97a,0xff9d8a,0xf6b8c8],36,2.0);
   sfxSlap(0); sfxSlap(0.18);
   if(isSelf) G.shakeT=0.6;
+}
+/* ===== 下面三顆：口哨／姿勢／繪圖 ===== */
+var poseTrayOpen=false, whistleReadyAt=0, whistleHeardAt={};
+function setPoseTray(open){
+  poseTrayOpen=!!open;
+  var tray=$("poseTray"); if(tray) tray.hidden=!poseTrayOpen;
+  var btn=$("btnPoseMain"); if(btn) btn.classList.toggle("on",poseTrayOpen||G.pose!==0);
+}
+function hearWhistle(fromId,x,z){
+  /* 同一人 4 秒內只播一次，避免重送/連按洗版；只用距離算音量，不顯示方向或位置 */
+  var now=performance.now();
+  if(fromId && whistleHeardAt[fromId] && now-whistleHeardAt[fromId]<4000) return;
+  if(fromId) whistleHeardAt[fromId]=now;
+  ensureAudio();
+  var dist=(isFinite(x)&&isFinite(z))?Math.hypot(playerPos.x-x,playerPos.z-z):4;
+  sfxWhistle(whistleVolume(dist));
+  if(isSeekerRole()) showToast("📣 聽到口哨聲！有人在附近……",2200);
+}
+function blowWhistle(){
+  if(isSeekerRole()||G.mpFound||G.mode!=="hide") return;
+  if(G.phase!=="seekPhase"){ showToast("鬼還沒進來找人，先躲好再吹口哨挑釁他。",2200); return; }
+  var now=performance.now();
+  if(now<whistleReadyAt){ showToast("口哨冷卻中，"+Math.ceil((whistleReadyAt-now)/1000)+" 秒後再吹。",1400); return; }
+  whistleReadyAt=now+5000;   /* 冷卻 5 秒，避免一直吵 */
+  ensureAudio(); sfxWhistle(0.24);
+  showToast("📣 你吹了口哨，鬼聽得到了！",2000);
+  if(G.multi){
+    mpSend({ type:"whistle", x:playerPos.x, z:playerPos.z });
+  }else if(seekerState && seeker.group.visible){
+    /* 單人：電腦鬼往口哨聲「附近」來找，落點隨機偏 1.2~2.2 公尺，
+       不直接知道正確位置；保護色好、躲得好，鬼查附近也可能錯過 */
+    var ang=Math.random()*Math.PI*2, off=1.2+Math.random()*1.0;
+    var wx=clamp(playerPos.x+Math.cos(ang)*off,0.45-ROOM.x,ROOM.x-0.45);
+    var wz=clamp(playerPos.z+Math.sin(ang)*off,0.45-ROOM.z,ROOM.z-0.45);
+    if(insideCollider(wx,wz,0.25)){ wx=playerPos.x; wz=playerPos.z; }
+    var spot=makeFreeSpot(wx,wz,0);
+    spot.name="口哨聲附近"; spot.isPlayerPoint=false;
+    if(seekerState.mode==="go" && seekerState.spot){
+      G.seekerQueue.unshift(seekerState.spot);   /* 原本要查的點排回去，不丟掉 */
+      G.seekerQueue.unshift(spot);
+      seekerNextSpot();
+    }else{
+      G.seekerQueue.unshift(spot);
+    }
+  }
 }
 function cyclePose(){
   if(isSeekerRole()){G.pose=0;return;}   /* 鬼固定站立尋找 */
@@ -12895,7 +12955,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-96）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-97）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13472,6 +13532,10 @@ function mpHostHandle(msg,fromId){
   }else if(msg.type==="propMove"){
     mpApplyPropMove(msg.id,msg.x,msg.z);
     mpBroadcast({ type:"propMove", id:msg.id, x:msg.x, z:msg.z },fromId);
+  }else if(msg.type==="whistle"){
+    /* 房主（鬼）聽到，音量依距離；再轉給其他躲的人聽，不提示方向/位置 */
+    hearWhistle(fromId,msg.x,msg.z);
+    mpBroadcast({ type:"whistle", from:fromId, x:msg.x, z:msg.z },fromId);
   }else if(msg.type==="swing"){
     mpOnSwing(fromId);
     mpBroadcast({ type:"swing", from:fromId },fromId);
@@ -13590,6 +13654,8 @@ function mpDispatch(msg,fromId){
     if(msg.from&&msg.from!==mp.myId) mpApplyRemotePaint(msg.from,msg.parts);
   }else if(msg.type==="propMove"){
     mpApplyPropMove(msg.id,msg.x,msg.z);
+  }else if(msg.type==="whistle"){
+    if(msg.from!==mp.myId) hearWhistle(msg.from,msg.x,msg.z);
   }else if(msg.type==="swing"){
     if(msg.from!==mp.myId) mpOnSwing(msg.from);
   }else if(msg.type==="foundReject"){
@@ -14697,10 +14763,21 @@ function setMove(n){   /* 五種人形姿勢：站立/蹲下/趴下/坐下/舉�
   if(n===0){G.pose=0;}
   else{G.pose=G.pose===n?0:n;}
 }
-[0,1,6,2,5].forEach(function(n){ var b=$("poseBtn"+n); if(b) b.onclick=function(){setMove(n);}; });
+[0,1,6,2,5].forEach(function(n){ var b=$("poseBtn"+n); if(b) b.onclick=function(){ ensureAudio(); sfxPop(); setMove(n); setPoseTray(false); }; });
+$("btnWhistle").onclick=function(){ blowWhistle(); };
+$("btnPoseMain").onclick=function(){ ensureAudio(); sfxPop(); setPoseTray(!poseTrayOpen); };
+$("btnDrawMain").onclick=function(){ togglePaintPalette(); };
 function mobileHud(){
-  $("moves").hidden=!activePlay()||isSeekerRole()||G.mpFound;   /* 鬼無姿勢按鈕；被拍扁消失後也不用 */
+  var hideMoves=!activePlay()||isSeekerRole()||G.mpFound;
+  $("moves").hidden=hideMoves;   /* 鬼無口哨/姿勢/繪圖；被拍扁消失後也不用，觀戰按鈕照舊在右下 */
+  if(hideMoves && poseTrayOpen) setPoseTray(false);
   [0,1,6,2,5].forEach(function(n){ var b=$("poseBtn"+n); if(b) b.classList.toggle("on",G.pose===n); });
+  var poseBtn=$("btnPoseMain"); if(poseBtn) poseBtn.classList.toggle("on",poseTrayOpen||G.pose!==0);
+  var drawBtn=$("btnDrawMain"); if(drawBtn) drawBtn.classList.toggle("on",!!paintMode);
+  var remain=Math.ceil((whistleReadyAt-performance.now())/1000);
+  var wBtn=$("btnWhistle"), wLab=$("whistleLabel");
+  if(wBtn) wBtn.classList.toggle("cooling",remain>0);
+  if(wLab){ var txt=remain>0?("口哨 "+remain):"口哨"; if(wLab.textContent!==txt) wLab.textContent=txt; }
 }
 var viewRay=new THREE.Raycaster(),occlusionTargets=[],faded=new Map(),occlusionClock=0;
 function clearFade(){
@@ -15089,7 +15166,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-96";
+  var BUILD="1217-97";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
