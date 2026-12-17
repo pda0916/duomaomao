@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-174">
+<meta name="build-version" content="1217-175">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -457,7 +457,7 @@ document.addEventListener("touchmove", function(e){
 </section></div>
 
 <div id="game"></div>
-<button id="ghostRadar" hidden type="button" aria-label="轉向鬼的位置"><b id="ghostArrow">↑</b><span id="ghostRange"></span><small>點我看鬼</small></button>
+<button id="ghostRadar" hidden type="button" aria-label="轉向鬼的位置"><b id="ghostArrow">↑</b><span id="ghostRange"></span><small id="ghostRadarLabel">點我看鬼</small></button>
 <div id="ghostMark" hidden>鬼</div>
 
 <div id="hud" class="hidden">
@@ -500,6 +500,8 @@ document.addEventListener("touchmove", function(e){
   #fpPhase{font-size:12px;font-weight:800;opacity:.95}
   #fpPlayers{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px));z-index:6;pointer-events:none;color:#fff;font:800 13px system-ui;text-shadow:0 1px 4px rgba(0,0,0,.85);max-width:34vw}
   #fpPlayers .fpRow{display:flex;gap:6px;align-items:center;padding:2px 0;white-space:nowrap;overflow:hidden}
+  #fpPlayers .fpRow.ghostRow{pointer-events:auto;cursor:pointer;border-radius:999px;padding-right:6px}
+  #fpPlayers .fpRow.peekGhost{background:rgba(225,29,46,.55);box-shadow:0 0 0 2px rgba(255,255,255,.75)}
   #fpPlayers .fpDot{color:#fff;font-size:15px}
   #fpPlayers .fpDot.seeker{color:#ff4b4b}
   #fpPlayers .fpDot.bot{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:linear-gradient(145deg,#dff6ff,#9fd8ef);border:2px solid rgba(255,255,255,.9);font-size:16px;flex:0 0 auto}
@@ -736,7 +738,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-174</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-175</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button id="mpVoiceBtn" type="button" aria-label="開啟麥克風語音聊天" title="麥克風：開啟後，在首頁或遊戲中都能和同樣開啟麥克風的人說話">🎙️</button><span id="mpVoiceState">未開麥</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -10504,6 +10506,7 @@ var G = {
 var playerPos = new THREE.Vector3(0,0,1.1);
 var playerFace = Math.PI;
 var camYaw=0, camPitch=0.38, camDist=3.7;
+var peekGhostId=null, peekYawOffset=0; /* 躲藏中看鬼視角：只換鏡頭，不改自己的 camYaw/移動方向 */
 /* 第三人稱平滑狀態：顯示角度/距離平滑追上輸入，鏡頭剛性跟著小人走，不拖尾亂晃 */
 var camYawSm=0, camPitchSm=0.38, camDistSm=2.35, camTargetY=null;
 /* 往前看跟移動：移動方向鎖定在世界座標，鏡頭平滑轉到小人後方朝前方看，
@@ -11137,7 +11140,7 @@ renderer.domElement.addEventListener("pointermove",function(e){
   lookLast={x:e.clientX,y:e.clientY};
   /* 3D 手部控制：手指滑螢幕左右轉向、上下調整視角（移動中、站著都可以）；
      畫畫模式滑小人本身在 bodyPaintMove 已處理上色，滑旁邊轉視角，不會誤觸。 */
-  camYaw-=dx*0.0055;
+  if(peekGhostId) peekYawOffset-=dx*0.0055; else camYaw-=dx*0.0055; /* 看鬼視角時滑動繞鬼看，不動自己視角/移動方向 */
   if(!paintFrontZoom) eyeTilt=clamp(eyeTilt-dy*0.0045,-1.1,1.1);   /* 拉近時保持水平從人物中間看，上下滑不改變俯仰 */
   /* 滑動轉視角不離開拉近：轉到哪一面，就在那一面繼續拉近畫 */
   return;
@@ -14673,7 +14676,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-174）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-175）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -16922,11 +16925,11 @@ function updateFpHud(){
     rows.push({name:"你",seeker:true,found:false,avatar:myAvatar||null});
     hiders.forEach(function(h){ rows.push({name:h.name,seeker:false,bot:true,found:!!h.found}); });
   }else if(G.mode==="hide"){
-    rows.push({name:"鬼",seeker:true,bot:!G.multi,found:false});
+    rows.push({id:"ghost",name:"鬼",seeker:true,bot:!G.multi,found:false});
     rows.push({name:"你",seeker:false,found:!!G.mpFound,avatar:myAvatar||null});
     if(!G.multi) companionHiders().forEach(function(h){ rows.push({name:h.name,seeker:false,bot:true,found:!!h.found}); });
   }
-  var key=(G.multi?"M|":"")+rows.map(function(r){return r.name+(r.seeker?"S":"")+(r.bot?"B":"")+(r.found?"F":"")+(r.avatar?r.avatar.length+":"+r.avatar.slice(-10):"");}).join("|");
+  var key=(G.multi?"M|":"")+"peek:"+(peekGhostId||"")+"|"+rows.map(function(r){return r.name+(r.seeker?"S":"")+(r.bot?"B":"")+(r.found?"F":"")+(r.avatar?r.avatar.length+":"+r.avatar.slice(-10):"");}).join("|");
   if(key!==fpHudCache){
     fpHudCache=key;
     icons.innerHTML=""; list.innerHTML="";
@@ -16943,7 +16946,8 @@ function updateFpHud(){
         }
       }
       var row=document.createElement("div");
-      row.className="fpRow"+(r.found?" found":"");
+      row.className="fpRow"+(r.found?" found":"")+(r.seeker?" ghostRow":"")+((peekGhostId&&r.id===peekGhostId)?" peekGhost":"");
+      if(r.seeker&&r.id) row.dataset.ghostId=r.id;
       var dot;
       if(r.avatar){
         dot=document.createElement("img"); dot.className="fpAva"; dot.src=r.avatar; dot.alt="";
@@ -17074,18 +17078,61 @@ function visibleHunter(){
   var g=visibleHunterGroup();
   return g?g.position:null;
 }
-$("ghostRadar").addEventListener("click",function(){
-  var p=visibleHunter();
-  if(!p) return;
-  camYaw=Math.atan2(playerPos.x-p.x,playerPos.z-p.z);
-  camPitch=0.48;eyeTilt=0;
-  G.hideDistTarget=Math.max(2.2,G.hideDistTarget);
+/* ===== 躲藏中看鬼視角：點「點我看鬼」或左邊名單的鬼，鏡頭切到鬼身後跟鬼同方向看；
+   多位鬼依 seekerIds 順序逐一切換，最後再點回自己。只換鏡頭錨點，
+   自己的位置/移動方向(camYaw)/保護色/被抓判定完全不動，也不提示位置給鬼。 ===== */
+function peekAvailable(){
+  return G.mode==="hide" && !G.mpFound && G.phase==="seekPhase" && !isSeekerRole();
+}
+function peekCurrent(){
+  if(!peekGhostId) return null;
+  if(!peekAvailable()){ peekGhostId=null; peekYawOffset=0; return null; }
+  var gs=specGhosts();
+  for(var i=0;i<gs.length;i++) if(gs[i].id===peekGhostId) return gs[i];
+  if(gs.length){ peekGhostId=gs[0].id; peekYawOffset=0; specSnap=true; return gs[0]; } /* 看的鬼離開：自動切下一位 */
+  peekGhostId=null; peekYawOffset=0; return null;
+}
+function peekSet(id){
+  peekGhostId=id; peekYawOffset=0; specSnap=true; fpHudCache="";
+}
+function peekBackSelf(){
+  peekGhostId=null; peekYawOffset=0; specSnap=true; fpHudCache="";
+  showToast("👀 回到自己視角",1500);
+}
+function peekShow(g,gs){
+  var at=gs.indexOf(g);
+  showToast("👻 正在看"+g.name+"的視角"+(gs.length>1?("（"+(at+1)+"/"+gs.length+"，再點看下一位鬼、最後回自己）"):"（再點回自己）"),2200);
+}
+function peekCycle(){ /* 點我看鬼：自己→鬼1→鬼2…→自己 */
+  if(!peekAvailable()) return;
+  var gs=specGhosts(); if(!gs.length){ showToast("還看不到鬼",1800); return; }
+  var idx=-1; for(var i=0;i<gs.length;i++) if(gs[i].id===peekGhostId) idx=i;
+  if(idx>=gs.length-1){ peekBackSelf(); return; }
+  var g=gs[idx+1]; peekSet(g.id); peekShow(g,gs);
+}
+function peekPick(id){ /* 點左邊名單某位鬼：看他；再點同一位回自己 */
+  if(!peekAvailable()) return;
+  if(peekGhostId===id){ peekBackSelf(); return; }
+  var gs=specGhosts();
+  for(var i=0;i<gs.length;i++) if(gs[i].id===id){ peekSet(id); peekShow(gs[i],gs); return; }
+  showToast("還看不到這位鬼",1800);
+}
+$("ghostRadar").addEventListener("click",function(){ peekCycle(); });
+$("fpPlayers").addEventListener("click",function(e){
+  var row=e.target&&e.target.closest?e.target.closest(".ghostRow"):null;
+  if(row&&row.dataset.ghostId) peekPick(row.dataset.ghostId);
 });
 var hunterPoint=new THREE.Vector3(), hunterView=new THREE.Vector3();
 function updateHunterIndicator(){
   var p=visibleHunter(),radar=$("ghostRadar"),mark=$("ghostMark");
   setHunterOverlay(visibleHunterGroup());
   radar.hidden=!p;
+  var peekOn=!!peekCurrent();
+  var peekGs=peekOn?specGhosts():[], peekAt=-1;
+  for(var pi=0;pi<peekGs.length;pi++) if(peekGs[pi].id===peekGhostId) peekAt=pi;
+  var radarLabel=!peekOn?"點我看鬼":(peekAt<peekGs.length-1?"下一位鬼":"點我回自己");
+  if($("ghostRadarLabel").textContent!==radarLabel) $("ghostRadarLabel").textContent=radarLabel;
+  radar.setAttribute("aria-label",peekOn?"回到自己視角":"看鬼的視角");
   if(!p){mark.hidden=true;return;}
   camera.updateMatrixWorld();
   camera.getWorldDirection(hunterView);
@@ -17098,7 +17145,7 @@ function updateHunterIndicator(){
   if($("ghostRange").textContent!==label) $("ghostRange").textContent=label;
   hunterPoint.copy(p);hunterPoint.y+=HUNTER_SCALE*(G.multi?2.75:2.25);hunterPoint.project(camera);
   var x=(1+hunterPoint.x)*innerWidth/2,y=(1-hunterPoint.y)*innerHeight/2;
-  mark.hidden=hunterPoint.z>1||hunterPoint.z< -1||x<20||x>innerWidth-20||y<40||y>innerHeight;
+  mark.hidden=peekOn||hunterPoint.z>1||hunterPoint.z< -1||x<20||x>innerWidth-20||y<40||y>innerHeight;
   if(!mark.hidden){mark.style.left=x+"px";mark.style.top=y+"px";}
 }
 function updateCamera(dt){
@@ -17466,13 +17513,13 @@ function specGhosts(){
     var seen={};
     (mp.seekerIds||[]).forEach(function(id){ var r=mp.remotes[id];
       if(id===mp.myId || !r || !r.hasState) return;
-      seen[id]=1; out.push({id:id,name:(r.name||"鬼")+"（鬼）",pos:r.kid.group.position}); });
+      seen[id]=1; out.push({id:id,name:(r.name||"鬼")+"（鬼）",pos:r.kid.group.position,face:r.kid.group.rotation.y}); });
     Object.keys(mp.remotes).forEach(function(id){ var r=mp.remotes[id];
       if(seen[id] || id===mp.myId || !mpIsSeekerId(id) || !r.hasState) return;
-      out.push({id:id,name:(r.name||"鬼")+"（鬼）",pos:r.kid.group.position}); });
+      out.push({id:id,name:(r.name||"鬼")+"（鬼）",pos:r.kid.group.position,face:r.kid.group.rotation.y}); });
     return out;
   }
-  if(seeker.group.visible) out.push({id:"ghost",name:"鬼",pos:seeker.group.position});
+  if(seeker.group.visible) out.push({id:"ghost",name:"鬼",pos:seeker.group.position,face:seeker.group.rotation.y});
   return out;
 }
 function specGhost(){
@@ -17543,11 +17590,14 @@ function followView(dt){
   /* 人和鬼都是小小人物全程在畫面上：鏡頭在人物後上方跟隨往前看。
      躲的人直接在人物身上畫保護色；鬼是漂浮幽靈、手拿愛的小手尋找。 */
   G.hideDist+=( (G.hideDistTarget||1.5)-G.hideDist )*(1-Math.exp(-dt*10));   /* 雙指縮放平滑拉遠/拉近 */
+  var specCur=syncSpecBar();
+  var peekCur=specCur?null:peekCurrent(); /* 被抓觀戰優先；躲藏中看鬼只換鏡頭 */
   var dist=clamp(G.hideDist,0.55,4.5);
-  if(paintMode && !paintFarZoom) dist=clamp(dist*(speed>0.15?0.75:0.55),0.42,4.5);   /* 畫畫時依縮放比例再拉近一點，雙指仍可調整；拉遠時不縮回 */
+  if(peekCur) dist=clamp(Math.max(dist,1.9),0.55,4.5); /* 鬼比較大，拉開一點看得到鬼和前方 */
+  if(paintMode && !paintFarZoom && !peekCur) dist=clamp(dist*(speed>0.15?0.75:0.55),0.42,4.5);   /* 畫畫時依縮放比例再拉近一點，雙指仍可調整；拉遠時不縮回 */
   if(paintFarZoom) dist=4.5;   /* 拉遠真的到最遠，看整體人物與周圍 */
   if(paintFrontZoom && speed>0.15) paintFrontZoom=false;   /* 走動就離開拉近特寫 */
-  var frontZoom=paintMode && paintFrontZoom;
+  var frontZoom=paintMode && paintFrontZoom && !peekCur;
   var frontLookY=0.35;
   if(frontZoom){
     /* 拉近要看到整個身體：不分正面背面，看哪一面就拉到哪一面，角色不轉身。
@@ -17569,8 +17619,11 @@ function followView(dt){
   }
   /* 拉近鏡頭與看向同高，水平看目前那一面，不從上往下俯看 */
   var camH=frontZoom?frontLookY:(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
-  var specCur=syncSpecBar();
-  var anchor=specCur?specCur.pos:playerPos;   /* 被抓後觀戰：鏡頭跟著同伴或鬼 */
+  if(peekCur){ /* 鏡頭在鬼身後、跟鬼面向同方向看（face+PI 換算 camYaw 慣例）；滑動可繞鬼看 */
+    var viewYaw=(peekCur.face||0)+Math.PI+peekYawOffset;
+    fx=-Math.sin(viewYaw); fz=-Math.cos(viewYaw);
+  }
+  var anchor=specCur?specCur.pos:(peekCur?peekCur.pos:playerPos);   /* 被抓後觀戰跟同伴/鬼；躲藏中看鬼跟鬼 */
   pos=new THREE.Vector3(anchor.x-fx*dist,anchor.y+Math.max(0.16,camH),anchor.z-fz*dist);
   /* 拉近看向人物正中間：鏡頭高度與看向高度相同，視線水平 */
   var lookY=frontZoom?frontLookY:0.22+tilt*(paintMode?0.05:0.22);
@@ -17820,7 +17873,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-174";
+  var BUILD="1217-175";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
