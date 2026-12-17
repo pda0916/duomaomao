@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-98">
+<meta name="build-version" content="1217-99">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -456,7 +456,7 @@ document.addEventListener("touchmove", function(e){
   <div id="fpPoseHint" aria-hidden="true"></div>
   <button class="smallBtn" id="btnMenu" type="button">主選單</button>
   <div id="tools"><button class="tool" id="configBtn" aria-label="設定">⚙</button></div>
-  <div id="moves" aria-label="口哨、姿勢、繪圖"><div id="poseTray" hidden aria-label="各種姿勢"><button class="tool poseBtn" id="poseBtn0" type="button" title="站立"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L7 12 M12 9 L17 12 M12 13 L8 20 M12 13 L16 20"/></svg><span>站立</span></button><button class="tool poseBtn" id="poseBtn1" type="button" title="蹲下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 L10 12 M11 9 L7 14 M11 9 L15 13 M10 12 L6 15 L6 20 M10 12 L15 14 L16 20"/></svg><span>蹲下</span></button><button class="tool poseBtn" id="poseBtn6" type="button" title="趴下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4.5" cy="16.5" r="2.3"/><path d="M7 17 H16 M8 17 L5 20.5 M16 17 L21 14.5 M16 17 L21 19.5"/></svg><span>趴下</span></button><button class="tool poseBtn" id="poseBtn2" type="button" title="坐下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L8 14 M12 9 L16 14 M12 13 H17 V20 M12 13 H15 V20"/></svg><span>坐下</span></button><button class="tool poseBtn" id="poseBtn5" type="button" title="舉手"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L6 3.5 M12 9 L18 3.5 M12 13 L8 20 M12 13 L16 20"/></svg><span>舉手</span></button></div><button class="tool mainBtn" id="btnWhistle" type="button" title="口哨：鬼靠近時吹口哨，讓鬼知道你在附近（不用等，可連續吹）"><span class="mainIcon">📣</span><span id="whistleLabel">口哨</span></button><button class="tool mainBtn" id="btnPoseMain" type="button" title="姿勢：展開站立、蹲下、趴下、坐下、舉手"><span class="mainIcon">🧍</span><span>姿勢</span></button><button class="tool mainBtn" id="btnDrawMain" type="button" title="繪圖：開啟水彩筆，畫白色小人物"><span class="mainIcon">🖌️</span><span>繪圖</span></button></div>
+  <div id="moves" aria-label="口哨、姿勢、繪圖"><div id="poseTray" hidden aria-label="各種姿勢"><button class="tool poseBtn" id="poseBtn0" type="button" title="站立"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L7 12 M12 9 L17 12 M12 13 L8 20 M12 13 L16 20"/></svg><span>站立</span></button><button class="tool poseBtn" id="poseBtn1" type="button" title="蹲下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 L10 12 M11 9 L7 14 M11 9 L15 13 M10 12 L6 15 L6 20 M10 12 L15 14 L16 20"/></svg><span>蹲下</span></button><button class="tool poseBtn" id="poseBtn6" type="button" title="趴下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4.5" cy="16.5" r="2.3"/><path d="M7 17 H16 M8 17 L5 20.5 M16 17 L21 14.5 M16 17 L21 19.5"/></svg><span>趴下</span></button><button class="tool poseBtn" id="poseBtn2" type="button" title="坐下"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L8 14 M12 9 L16 14 M12 13 H17 V20 M12 13 H15 V20"/></svg><span>坐下</span></button><button class="tool poseBtn" id="poseBtn5" type="button" title="舉手"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.3"/><path d="M12 7 V13 M12 9 L6 3.5 M12 9 L18 3.5 M12 13 L8 20 M12 13 L16 20"/></svg><span>舉手</span></button></div><button class="tool mainBtn" id="btnWhistle" type="button" title="口哨：鬼靠近時吹口哨，讓鬼知道你在附近（不用等，可連續吹）"><span class="mainIcon">📣</span><span id="whistleLabel">口哨</span></button><button class="tool mainBtn" id="btnPoseMain" type="button" title="姿勢：展開站立、蹲下、趴下、坐下、舉手"><span class="mainIcon">🧍</span><span>姿勢</span></button><button class="tool mainBtn" id="btnDrawMain" type="button" title="繪圖：直接顯示顏色，畫白色小人物；再按一次繪圖完成"><span class="mainIcon">🖌️</span><span>繪圖</span></button></div>
   <div id="toast"></div>
   <div id="foundPop" aria-live="assertive"></div>
   <div id="prompt"></div>
@@ -722,7 +722,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-98</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-99</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -779,12 +779,10 @@ document.addEventListener("touchmove", function(e){
   #hud #tools{pointer-events:none}
   #hud #configBtn{pointer-events:auto;width:40px;height:40px;min-width:40px;min-height:40px;padding:0;border-radius:50%;font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center}
 
-  /* 水彩筆只留圖案；按下後整排都是顏色，圖案緊貼右邊顏色不留空隙 */
-  #togglePalette{width:44px;height:44px;min-height:44px;padding:0;justify-content:center;left:calc(8px + env(safe-area-inset-left,0px));top:calc(50px + env(safe-area-inset-top,0px))}
+  /* 上方水彩筆圖案消失：按下面「繪圖」直接顯示整排顏色，不用再點圖案 */
+  #togglePalette{display:none !important}
   #brushColorDot{display:none}
-  #brushLabel{font-size:22px;line-height:1}
-  body.painting #togglePalette{border-radius:999px 0 0 999px;border-right:none}
-  body.painting #palette{left:calc(52px + env(safe-area-inset-left,0px));top:calc(50px + env(safe-area-inset-top,0px));height:44px;max-height:44px;padding:6px 8px 6px 2px;border-left:none;border-radius:0 999px 999px 0;gap:5px}
+  body.painting #palette{left:calc(6px + env(safe-area-inset-left,0px));right:calc(6px + env(safe-area-inset-right,0px));top:calc(50px + env(safe-area-inset-top,0px));height:44px;max-height:44px;padding:6px 8px;border-radius:999px;gap:5px}
   #palette .palHead,#palette #palCurrentRow,#palette #camoMeterWrap{display:none !important}
   #palette .swatch,#palette .camoSwatch{width:32px;height:32px}
 </style>
@@ -10611,7 +10609,7 @@ function startHide(){
   $("endWrap").classList.add("hidden");
   $("hud").classList.remove("hidden");saveControls();
   setHUD("走到想躲的位置站好就好","不用按按鈕");
-  showToast("你和 2 個電腦同伴一起躲（共 3 人）！躲藏 "+fmtTime(hideSecs())+"：走到想躲的位置站好，點上方水彩筆選顏色、直接在小人身上塗；同伴也會躲高處並上保護色",4600);
+  showToast("你和 2 個電腦同伴一起躲（共 3 人）！躲藏 "+fmtTime(hideSecs())+"：走到想躲的位置站好，點下面「繪圖」直接選顏色、在小人身上塗；同伴也會躲高處並上保護色",4600);
 }
 function goMenu(){
   if(typeof stopMapBgm==="function") stopMapBgm();  /* 回首頁立刻停地圖音樂與環境音 */
@@ -10903,12 +10901,12 @@ function hideIn(spot){
       G.seekerQueue.splice(Math.min(G.camoMatch<0.4?1:(G.camoMatch<0.7?3:5),G.seekerQueue.length),0,makePlayerSearchPoint());
       G.seekerTotal=G.seekerChecks+G.seekerQueue.length+(seekerState&&seekerState.spot?1:0);
     }
-    setHUD("站好了，點上方水彩筆補色！",spot.name);
-    showToast("已重新躲好，點上方水彩筆可補色",3400);
+    setHUD("站好了，點下面「繪圖」補色！",spot.name);
+    showToast("已重新躲好，點下面「繪圖」可補色",3400);
   }else{
-    setHUD("站好了，點上方水彩筆選色",spot.name);
+    setHUD("站好了，點下面「繪圖」選色",spot.name);
     /* 躲藏共 30 秒，找位置和畫保護色都算在裡面 */
-    showToast("站好了！點上方「水彩筆」選顏色，再直接在小人身上塗抹（躲藏時間剩 "+fmtTime(G.timeLeft)+"）",3600);
+    showToast("站好了！點下面「繪圖」上方直接顯示顏色，再在小人身上塗抹（躲藏時間剩 "+fmtTime(G.timeLeft)+"）",3600);
   }
   sfxPop();
 }
@@ -12959,7 +12957,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-98）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-99）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13750,7 +13748,7 @@ function mpStartGame(msg){
   }else{
     player.group.scale.setScalar(HIDDEN_SCALE);
     setHUD("走到想躲的位置站好就好","不用按按鈕");
-    showToast("你是躲的人！白色小人走到想躲的位置站好，點上方水彩筆選顏色，直接在小人身上塗。找的人 "+fmtTime(hideSecs())+"後開始找，躲著也能滑動畫面看外面！",4600);
+    showToast("你是躲的人！白色小人走到想躲的位置站好，點下面「繪圖」直接選顏色，在小人身上塗。找的人 "+fmtTime(hideSecs())+"後開始找，躲著也能滑動畫面看外面！",4600);
   }
   $("menuWrap").classList.add("hidden");
   $("endWrap").classList.add("hidden");
@@ -14512,11 +14510,11 @@ function updatePrompt(){
       text="你被找到了，被拍扁消失了";
     }else if(G.phase==="hidePhase" && !G.hiddenSpot){
       btn.style.display="none";
-      text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點上方水彩筆上色";
+      text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點下面「繪圖」上色";
     }else if(G.hiddenSpot){
       btn.style.display="none";
       text=G.phase==="hidePhase"
-        ? (paintMode?"畫畫中：搖桿可移動換位置，邊走邊選色在身上畫，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆人物自動變腳下站著的顏色；搖桿換位置、滑動看外面")
+        ? (paintMode?"畫畫中：搖桿可移動換位置，邊走邊選色在身上畫，畫好點「完成畫畫」":"站好躲好了，點下面「繪圖」選顏色或按背景顏色；搖桿換位置、滑動看外面")
         : "找的人進來了！避開紅色視線，移動後停下就能重新躲好";
     }else{
       btn.style.display="none";
@@ -14532,10 +14530,10 @@ function updatePrompt(){
     text="靠眼睛仔細找，長按道具再拖開檢查；靠近按「愛的小手」揮打";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && !G.hiddenSpot){
     btn.style.display="none";   /* 躲藏不用按按鈕，站好就好 */
-    text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點上方水彩筆上色";
+    text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點下面「繪圖」上色";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && G.hiddenSpot){
     btn.style.display="none";
-    text=paintMode?"畫畫中：搖桿可移動換位置，邊走邊選色在身上畫，畫好點「完成畫畫」":"站好躲好了，點上方水彩筆人物自動變腳下站著的顏色；搖桿換位置、滑動看外面";
+    text=paintMode?"畫畫中：搖桿可移動換位置，邊走邊選色在身上畫，畫好點「完成畫畫」":"站好躲好了，點下面「繪圖」選顏色或按背景顏色；搖桿換位置、滑動看外面";
   }else if(G.mode==="hide"){
     btn.style.display="none";
     if(G.mpFound)text="你被找到了，被拍扁消失了";
@@ -15173,7 +15171,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-98";
+  var BUILD="1217-99";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
