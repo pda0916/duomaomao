@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-168">
+<meta name="build-version" content="1217-169">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -736,7 +736,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-168</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-169</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button id="mpVoiceBtn" type="button" aria-label="開啟麥克風語音聊天" title="麥克風：開啟後，在首頁或遊戲中都能和同樣開啟麥克風的人說話">🎙️</button><span id="mpVoiceState">未開麥</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -14505,7 +14505,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-168）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-169）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -16746,12 +16746,12 @@ function updateFpHud(){
     rows.push({name:"你",seeker:false,found:!!G.mpFound,avatar:myAvatar||null});
     if(!G.multi) companionHiders().forEach(function(h){ rows.push({name:h.name,seeker:false,bot:true,found:!!h.found}); });
   }
-  var key=rows.map(function(r){return r.name+(r.seeker?"S":"")+(r.bot?"B":"")+(r.found?"F":"")+(r.avatar?r.avatar.length+":"+r.avatar.slice(-10):"");}).join("|");
+  var key=(G.multi?"M|":"")+rows.map(function(r){return r.name+(r.seeker?"S":"")+(r.bot?"B":"")+(r.found?"F":"")+(r.avatar?r.avatar.length+":"+r.avatar.slice(-10):"");}).join("|");
   if(key!==fpHudCache){
     fpHudCache=key;
     icons.innerHTML=""; list.innerHTML="";
     rows.forEach(function(r){
-      if(!r.seeker){   /* 最上面不包含鬼，只顯示躲的人（有大頭照顯示照片、電腦顯示機器人） */
+      if(!G.multi && !r.seeker){   /* 多人取消上方圖案（左邊名單已有）；單人上方只顯示躲的人 */
         if(r.avatar){
           var aimg=document.createElement("img");
           aimg.className="fpAva"+(r.found?" found":""); aimg.src=r.avatar; aimg.alt=r.name;
@@ -17640,7 +17640,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-168";
+  var BUILD="1217-169";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
