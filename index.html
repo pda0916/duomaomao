@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-173">
+<meta name="build-version" content="1217-174">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -736,7 +736,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-173</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-174</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button id="mpVoiceBtn" type="button" aria-label="開啟麥克風語音聊天" title="麥克風：開啟後，在首頁或遊戲中都能和同樣開啟麥克風的人說話">🎙️</button><span id="mpVoiceState">未開麥</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -838,6 +838,42 @@ document.addEventListener("touchmove", function(e){
   .winnerShotItem img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:16px;border:3px solid #ffce73;box-sizing:border-box;display:block;background:#222}
   .winnerShotItem figcaption{margin-top:7px;font-weight:900;font-size:18px}
   .winnerShotItem figcaption img{width:28px;height:28px;border-radius:50%;border:2px solid #fff;vertical-align:-7px;margin-right:6px;display:inline-block;aspect-ratio:1}
+  /* A版結束判定：金色聚光燈由遠拉近、拍照閃光定格、獎盃＋彩帶公布（沒有領取獎勵按鈕） */
+  #winnerShotWrap{overflow:hidden}
+  #winnerFx{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+  .winnerShotCard{position:relative;z-index:2}
+  .winnerBeam{position:absolute;left:50%;top:-4%;width:min(64vw,440px);height:80%;transform:translateX(-50%);background:linear-gradient(to bottom,rgba(255,240,180,.95),rgba(255,208,84,.48) 55%,rgba(255,190,50,.06));clip-path:polygon(43% 0,57% 0,100% 100%,0 100%);filter:blur(2px);opacity:0;mix-blend-mode:screen}
+  #winnerShotWrap.zooming .winnerBeam{animation:winnerBeamIn .7s ease-out forwards}
+  #winnerShotWrap.celebrate .winnerBeam{opacity:.55}
+  @keyframes winnerBeamIn{from{opacity:0}to{opacity:.9}}
+  .winnerRing{position:absolute;left:50%;top:68%;width:min(58vw,350px);height:66px;transform:translateX(-50%) scale(.55);border:5px solid rgba(255,216,96,.95);border-radius:50%;box-shadow:0 0 30px rgba(255,200,60,.9),inset 0 0 24px rgba(255,200,60,.65);opacity:0}
+  #winnerShotWrap.zooming .winnerRing{animation:winnerRingIn 2.4s ease-in-out forwards}
+  #winnerShotWrap.celebrate .winnerRing{opacity:.85;transform:translateX(-50%) scale(1)}
+  @keyframes winnerRingIn{0%{opacity:0;transform:translateX(-50%) scale(.45)}25%{opacity:.95}100%{opacity:.95;transform:translateX(-50%) scale(1)}}
+  #winnerFrame{position:absolute;left:50%;top:50%;width:min(72vw,420px);height:min(58dvh,520px);transform:translate(-50%,-50%) scale(1.18);opacity:0}
+  #winnerShotWrap.zooming #winnerFrame{animation:winnerFrameIn 2.4s ease-in-out forwards}
+  @keyframes winnerFrameIn{0%{opacity:0;transform:translate(-50%,-50%) scale(1.18)}20%{opacity:.95}100%{opacity:.95;transform:translate(-50%,-50%) scale(1)}}
+  #winnerFrame i{position:absolute;width:34px;height:34px;border:5px solid rgba(255,255,255,.92)}
+  #winnerFrame i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0;border-radius:14px 0 0 0}
+  #winnerFrame i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0;border-radius:0 14px 0 0}
+  #winnerFrame i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;border-radius:0 0 0 14px}
+  #winnerFrame i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0;border-radius:0 0 14px 0}
+  #winnerTrophy{display:none;font-size:clamp(62px,15vw,100px);line-height:1.05;filter:drop-shadow(0 0 22px rgba(255,205,70,.95)) drop-shadow(0 6px 10px rgba(0,0,0,.55))}
+  #winnerShotWrap.celebrate #winnerTrophy{display:block;animation:winnerTrophyIn .65s cubic-bezier(.2,1.6,.4,1) both}
+  @keyframes winnerTrophyIn{0%{transform:translateY(46px) scale(.4);opacity:0}60%{transform:translateY(-10px) scale(1.12);opacity:1}100%{transform:translateY(0) scale(1);opacity:1}}
+  #winnerShotWrap.celebrate .winnerShotCard h2{background:linear-gradient(180deg,#fff3b0,#ffc93c 55%,#ff9d2e);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 8px rgba(0,0,0,.7))}
+  #winnerShotWrap.zooming .winnerShotCard h2{color:#ffd97a}
+  .winnerShotItem img{box-shadow:0 0 26px rgba(255,205,70,.75)}
+  #winnerConfetti{position:absolute;inset:0;overflow:hidden}
+  .winnerConfettiPiece{position:absolute;top:-26px;border-radius:2px;opacity:0}
+  #winnerShotWrap.celebrate .winnerConfettiPiece{animation:winnerConfettiFall linear forwards}
+  @keyframes winnerConfettiFall{0%{opacity:1;transform:translateY(0) rotate(0deg)}100%{opacity:.9;transform:translateY(112dvh) rotate(680deg)}}
+  #winnerFlash{position:absolute;inset:0;background:#fff;opacity:0}
+  #winnerShotWrap.flash #winnerFlash{animation:winnerFlashOut .45s ease-out both}
+  @keyframes winnerFlashOut{0%{opacity:.95}100%{opacity:0}}
+  #winnerSnap{position:absolute;left:50%;top:16%;transform:translateX(-50%) rotate(-6deg) scale(.5);font-size:clamp(26px,7vw,40px);font-weight:900;color:#fff;text-shadow:0 3px 12px #000;opacity:0}
+  #winnerShotWrap.celebrate #winnerSnap{animation:winnerSnapPop 1.1s ease-out both}
+  @keyframes winnerSnapPop{0%{opacity:0;transform:translateX(-50%) rotate(-6deg) scale(.5)}25%{opacity:1;transform:translateX(-50%) rotate(-6deg) scale(1.15)}45%{transform:translateX(-50%) rotate(-6deg) scale(1)}100%{opacity:0;transform:translateX(-50%) rotate(-6deg) scale(1)}}
   #perfectSection{margin:16px 12px 30px}
   #perfectTitle{width:100%;display:flex;align-items:center;gap:8px;color:#fff;font-size:21px;font-weight:900;padding:2px 0;text-align:left;box-sizing:border-box}
   #perfectCount{font-size:14px;color:#bccbea;font-weight:800}
@@ -857,7 +893,16 @@ document.addEventListener("touchmove", function(e){
   #perfectEmpty,.perfectEmpty{color:#bccbea;margin:0;line-height:1.6}
 </style>
 <div id="winnerShotWrap" hidden role="dialog" aria-label="贏家躲藏照片">
+  <div id="winnerFx" aria-hidden="true">
+    <div class="winnerBeam"></div>
+    <div class="winnerRing"></div>
+    <div id="winnerFrame"><i></i><i></i><i></i><i></i></div>
+    <div id="winnerConfetti"></div>
+    <div id="winnerSnap">📸 咔嚓！</div>
+    <div id="winnerFlash"></div>
+  </div>
   <div class="winnerShotCard">
+    <div id="winnerTrophy" aria-hidden="true">🏆</div>
     <h2 id="winnerShotTitle">🏆 完美躲藏！</h2>
     <div id="winnerShotGrid"></div>
   </div>
@@ -11327,7 +11372,27 @@ function closePerfectViewer(){ var v=$("perfectViewer"); if(v) v.hidden=true; }
 $("perfectViewer").addEventListener("click",function(e){ if(e.target===this) closePerfectViewer(); });
 $("perfectViewerClose").addEventListener("click",closePerfectViewer);
 renderPerfectHides();
-$("winnerShotWrap").addEventListener("click",function(){ if(winnerZoom){ if(performance.now()-(winnerZoom.startedAt||0)<900) return; /* 結算瞬間手指還按著搖桿/畫面，放開的點擊不能把由遠拉近直接跳過 */ finishWinnerZoom(); }else{ this.hidden=true; } });
+function winnerFxReset(wrap){ wrap.classList.remove("zooming","celebrate","flash"); }
+function winnerFxStart(){
+  /* A版：每次揭曉重生彩帶，拉近時金色光束＋光圈＋取景框，定格時獎盃＋彩帶。
+     純畫面效果、不加領取獎勵按鈕；效果出錯也不能卡住揭曉與結算。 */
+  try{
+    var wrap=$("winnerShotWrap"); winnerFxReset(wrap);
+    var box=$("winnerConfetti"); box.innerHTML="";
+    var colors=["#ffd23c","#ff6b9d","#4ecdc4","#a78bfa","#ff9f43","#7bed9f","#70a1ff"];
+    for(var i=0;i<44;i++){
+      var d=document.createElement("div"); d.className="winnerConfettiPiece";
+      var w=7+Math.random()*7;
+      d.style.left=(Math.random()*100)+"%";
+      d.style.width=w+"px"; d.style.height=(w*1.6)+"px";
+      d.style.background=colors[i%colors.length];
+      d.style.animationDuration=(1.9+Math.random()*1.3)+"s";
+      d.style.animationDelay=(Math.random()*0.9)+"s";
+      box.appendChild(d);
+    }
+  }catch(e){}
+}
+$("winnerShotWrap").addEventListener("click",function(){ if(winnerZoom){ if(performance.now()-(winnerZoom.startedAt||0)<900) return; /* 結算瞬間手指還按著搖桿/畫面，放開的點擊不能把由遠拉近直接跳過 */ finishWinnerZoom(); }else{ this.hidden=true; winnerFxReset(this); } });
 /* 完美躲藏揭曉：鏡頭由遠拉近到贏家前方，再定格顯示照片 */
 var winnerZoom=null;
 function winnerCamPose(w){
@@ -11427,8 +11492,11 @@ function finishWinnerZoom(){
   winnerZoom=null;
   var wrap=$("winnerShotWrap"); wrap.classList.remove("zooming");
   clearTimeout(wrap._hideTimer);
-  if(!_hasShots){ wrap.hidden=true; return; } /* 拍照失敗也已拉近看過贏家，不留空照片框 */
-  wrap._hideTimer=setTimeout(function(){ wrap.hidden=true; },3000);
+  /* A版定格瞬間：白色閃光＋咔嚓聲，獎盃彈出、彩帶落下公布誰贏 */
+  try{ tone(1900,700,0.07,"square",0.12); tone(1200,500,0.09,"square",0.1,0.09); }catch(e){}
+  wrap.classList.remove("flash"); void wrap.offsetWidth; wrap.classList.add("flash","celebrate");
+  if(!_hasShots){ wrap._hideTimer=setTimeout(function(){ wrap.hidden=true; winnerFxReset(wrap); },900); return; } /* 拍照失敗也已拉近看過贏家，閃光彩帶後收起，不留空照片框 */
+  wrap._hideTimer=setTimeout(function(){ wrap.hidden=true; winnerFxReset(wrap); },3000);
 }
 function updateWinnerZoom(dt){
   if(!winnerZoom) return false;
@@ -11469,7 +11537,7 @@ function captureWinnerShot(w){
 function showWinnerShots(winners,perfect){
   try{ return showWinnerShotsInner(winners,perfect); }
   catch(e){ /* 揭曉出任何異常都不能卡住結算：收起照片層、回傳0讓結算面板照常出現 */
-    try{ var _w=$("winnerShotWrap"); _w.hidden=true; _w.classList.remove("zooming"); winnerZoom=null; }catch(_e){}
+    try{ var _w=$("winnerShotWrap"); _w.hidden=true; winnerFxReset(_w); winnerZoom=null; }catch(_e){}
     return 0;
   }
 }
@@ -11480,14 +11548,15 @@ function showWinnerShotsInner(winners,perfect){
   if(!shots.length){
     /* 拍照失敗（例如多人遠端人物狀態異常）也不能整段揭曉消失：
        照樣由遠拉近到贏家前方看他躲在哪裡，只是沒有定格照片 */
-    $("winnerShotTitle").textContent=perfect?"🏆 完美躲藏！看看他躲在哪裡":"🏆 贏家！";
+    $("winnerShotTitle").textContent=perfect?"🏆 完美躲藏！看看他躲在哪裡":"👻 鬼贏了！看看鬼在哪裡";
     $("winnerShotGrid").innerHTML="";
     var wrap0=$("winnerShotWrap"); wrap0.hidden=false;
     clearTimeout(wrap0._hideTimer);
+    winnerFxStart();
     wrap0.classList.add("zooming");
     startWinnerZoom(winners[0]);
     if(winnerZoom) winnerZoom.hasShots=false;
-    return 2400;
+    return 3300; /* 拉近2.4秒＋閃光彩帶0.9秒 */
   }
   if(perfect){
     var now=new Date(), date=(now.getMonth()+1)+"/"+now.getDate();
@@ -11495,7 +11564,7 @@ function showWinnerShotsInner(winners,perfect){
     perfectSave(recs.concat(perfectLoad()));
     renderPerfectHides();
   }
-  $("winnerShotTitle").textContent=perfect?"🏆 完美躲藏！看看他躲在哪裡":"🏆 贏家！";
+  $("winnerShotTitle").textContent=perfect?"🏆 完美躲藏！看看他躲在哪裡":"👻 鬼贏了！看看鬼在哪裡";
   var grid=$("winnerShotGrid"); grid.innerHTML="";
   shots.forEach(function(s){
     var fig=document.createElement("figure"); fig.className="winnerShotItem";
@@ -11507,6 +11576,7 @@ function showWinnerShotsInner(winners,perfect){
   });
   var wrap=$("winnerShotWrap"); wrap.hidden=false;
   clearTimeout(wrap._hideTimer);
+  winnerFxStart();
   wrap.classList.add("zooming");
   startWinnerZoom(shots[0].w);
   return 5400; /* 鏡頭由遠拉近2.4秒＋定格照片3秒 */
@@ -14603,7 +14673,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-173）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-174）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -16313,7 +16383,7 @@ function mpOnEnd(seekerWon,title,text){
   $("endText").textContent=text+(iWon?" 你贏了！":" 下次再加油！");
   $("btnAgain").textContent="離開房間，回大廳";
   $("endWrap").classList.add("hidden"); /* 結算畫面等揭曉拉近＋拍照完才出現，不能先蓋住 */
-  var _ww=$("winnerShotWrap"); _ww.hidden=true; _ww.classList.remove("zooming"); winnerZoom=null;
+  var _ww=$("winnerShotWrap"); _ww.hidden=true; if(typeof winnerFxReset==="function")winnerFxReset(_ww); winnerZoom=null;
   var _win=mpWinners(seekerWon), _shotMs=showWinnerShots(_win.list,_win.perfect);
   afterPlay(function(){ if(G.phase==="end")$("endWrap").classList.remove("hidden"); }, _shotMs?(_shotMs+250):700);
   if(iWon){
@@ -17750,7 +17820,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-173";
+  var BUILD="1217-174";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
