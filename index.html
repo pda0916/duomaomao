@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-105">
+<meta name="build-version" content="1217-106">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -722,7 +722,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-105</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-106</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -10326,7 +10326,7 @@ function faceTowards(obj, targetAngle, dt, speed, maxDegPerSec){
 
 /* ================= 輸入 ================= */
 var keys={}, joyVec={x:0,y:0};
-var paintMode=false; var paintFrontZoom=false; var paintFarZoom=false;   /* 拉近=背面特寫；拉遠=真的拉到最遠看整體 */ var brushDoneHidden=false;   /* 繪圖完成後上方水彩按鈕隱藏，再按繪圖才回來 */   /* 放大特寫：人物完全正面、鏡頭水平對正 */   /* 畫畫模式：點水彩筆進入，調色盤出來也能搖桿移動、邊走邊畫，點完成結束 */
+var paintMode=false; var paintFrontZoom=false; var paintFarZoom=false;   /* 拉近/拉遠只改距離：看哪一面就拉到哪一面，不轉鏡頭到正面或背面 */ var brushDoneHidden=false;   /* 繪圖完成後上方水彩按鈕隱藏，再按繪圖才回來 */   /* 畫畫模式：點水彩筆進入，調色盤出來也能搖桿移動、邊走邊畫，點完成結束 */
 window.addEventListener("keydown",function(e){
   if(!$("options").hidden){if(e.key==="Escape")resumePlay();return;}
   if(activePlay()&&!e.repeat){
@@ -10441,8 +10441,8 @@ renderer.domElement.addEventListener("pointermove",function(e){
   /* 3D 手部控制：手指滑螢幕左右轉向、上下調整視角（移動中、站著都可以）；
      畫畫模式滑小人本身在 bodyPaintMove 已處理上色，滑旁邊轉視角，不會誤觸。 */
   camYaw-=dx*0.0055;
-  eyeTilt=clamp(eyeTilt-dy*0.0045,-1.1,1.1);
-  paintFrontZoom=false;   /* 自己滑動轉視角就離開背面特寫 */
+  if(!paintFrontZoom) eyeTilt=clamp(eyeTilt-dy*0.0045,-1.1,1.1);   /* 拉近時保持水平從人物中間看，上下滑不改變俯仰 */
+  /* 滑動轉視角不離開拉近：轉到哪一面，就在那一面繼續拉近畫 */
   return;
 });
 function lookEnd(e){
@@ -11905,13 +11905,6 @@ function applyAutoCamo(force){
   showToast("已依貼著的背景上色：貼什麼就上什麼顏色",2400);
   return true;
 }
-/* 只移動鏡頭繞到人物正面/背面，不改 playerFace：
-   角色在地圖上的方向、多人同步面向都不會被拉近/拉遠/背景顏色自動轉身 */
-function moveCameraAroundPlayer(targetYaw){
-  var delta=Math.atan2(Math.sin(targetYaw-camYaw),Math.cos(targetYaw-camYaw));
-  camYaw+=delta;   /* 走最短角度，鏡頭平滑繞過去 */
-  eyeTilt=0;
-}
 $("autoCamoBtn").addEventListener("click",function(){
   ensureAudio(); sfxPop();
   enterPaintMode();
@@ -12069,18 +12062,21 @@ function togglePaintPalette(){
 $("togglePalette").addEventListener("click",togglePaintPalette);
 $("foldPalette").addEventListener("click",function(){ sfxPop(); brushActive=true; foldPalette(); });   /* 縮小仍在畫畫模式，可繼續畫 */
 $("paintDoneBtn").addEventListener("click",function(){ ensureAudio(); sfxPop(); exitPaintMode(); });
-/* 拉近：人物背對鏡頭看背面（鬼看到的那一面），一次拉到很近比較好畫；
-   拉遠：真的拉到最遠看整體人物與周圍保護色。搖桿移動、雙指縮放照常可用 */
+/* 拉近/拉遠不是正面背面問題：我看哪一面就拉到哪一面。
+   兩顆都只改鏡頭距離，不改 camYaw（目前看的那一面）、不轉角色；
+   拉近水平從人物中間看（eyeTilt 歸零），拉遠從同一面拉到最遠看整體。
+   拉近後滑動轉視角也不離開特寫，轉到哪一面就在那一面畫。 */
 $("paintZoomInBtn").addEventListener("click",function(){
   ensureAudio(); sfxPop(); enterPaintMode();
   G.hideDistTarget=0.35;
   paintFrontZoom=true; paintFarZoom=false;
-  moveCameraAroundPlayer(playerFace+Math.PI);   /* 鏡頭移到人物背面：拉近看背面，角色不轉身 */
+  eyeTilt=0;   /* 水平從人物中間看；camYaw 不動，保留目前看的那一面 */
 });
 $("paintZoomResetBtn").addEventListener("click",function(){
   ensureAudio(); sfxPop(); enterPaintMode();
-  /* 拉遠只改距離：不轉角色、也不轉鏡頭方向，從目前角度看整體 */
+  /* 拉遠只改距離：不轉角色、也不轉鏡頭方向，從目前看的那一面看整體 */
   paintFrontZoom=false; paintFarZoom=true;
+  eyeTilt=0;
   G.hideDistTarget=4.5;   /* 拉遠到最遠（以前2.4又被畫畫模式乘0.55縮回，根本不夠遠） */
 });
 /* 被愛的小手打到：直接被拍扁，稍後消失（本人與其他人看到的都一樣）；自己被打時畫面震動 */
@@ -13002,7 +12998,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-105）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-106）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15031,17 +15027,17 @@ function followView(dt){
   var dist=clamp(G.hideDist,0.55,4.5);
   if(paintMode && !paintFarZoom) dist=clamp(dist*(speed>0.15?0.75:0.55),0.42,4.5);   /* 畫畫時依縮放比例再拉近一點，雙指仍可調整；拉遠時不縮回 */
   if(paintFarZoom) dist=4.5;   /* 拉遠真的到最遠，看整體人物與周圍 */
-  if(paintFrontZoom && speed>0.15) paintFrontZoom=false;   /* 走動就離開背面特寫 */
+  if(paintFrontZoom && speed>0.15) paintFrontZoom=false;   /* 走動就離開拉近特寫 */
   var frontZoom=paintMode && paintFrontZoom;
   if(frontZoom){
-    /* 拉近看背面：人物背對鏡頭、約佔畫面高 66%（以前42%太遠、不好畫），
+    /* 拉近目前看的那一面：不分正面背面，人物約佔畫面高 66%（以前42%太遠、不好畫），
        左右置中。依 FOV 算距離，窄螢幕再依寬度收一點，手臂不超出左右邊 */
     var tanHalf=Math.tan(camera.fov*Math.PI/360);
     var vh=window.innerHeight||800, aspect=(window.innerWidth||400)/vh;
     var fill=Math.min(0.66,aspect*1.15);
     dist=0.72/(2*tanHalf*fill);
   }
-  /* 拉近鏡頭與人物中間同高（人物70公分，中間約35公分），水平看背面，不從上往下俯看 */
+  /* 拉近鏡頭與人物中間同高（人物70公分，中間約35公分），水平看目前那一面，不從上往下俯看 */
   var camH=frontZoom?0.35:(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
   var specCur=syncSpecBar();
   var anchor=specCur?specCur.pos:playerPos;   /* 被抓後觀戰：鏡頭跟著同伴或鬼 */
@@ -15217,7 +15213,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-105";
+  var BUILD="1217-106";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
