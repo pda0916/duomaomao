@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-177">
+<meta name="build-version" content="1217-178">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -32,7 +32,7 @@
   body { position:fixed; inset:0; -webkit-touch-callout:none; }
   #game, #hud { touch-action:none; }
   .card { overscroll-behavior:none; touch-action:pan-y; }
-  #palette { overscroll-behavior:contain; touch-action:pan-x; -webkit-overflow-scrolling:touch; scroll-behavior:auto; }
+  #palette { overscroll-behavior:none; touch-action:pan-x; -webkit-overflow-scrolling:touch; scroll-behavior:auto; }
   #game { position:fixed; inset:0; }
   #game canvas { display:block; touch-action:none; }
 
@@ -389,15 +389,36 @@
 </script>
 <script>
 // Keep native scrolling inside menus only, including on mobile Safari.
-document.addEventListener("touchmove", function(e){
-  if(!e.cancelable || e.target.matches("input[type=range]")) return;
-  const panel = e.target.closest("#mpChatLog, #mpRoomList, .card, #palette, #options section");
-  // 調色盤是左右捲動：scrollWidth>clientWidth 也要放行，否則 preventDefault 會把橫向滑動吃掉
-  const canScroll = panel && (panel.scrollHeight > panel.clientHeight || panel.scrollWidth > panel.clientWidth);
-  if(!canScroll || e.target.closest("canvas")){
-    e.preventDefault();
-  }
-}, {passive:false});
+// 調色盤只准左右捲顏色：上下滑、或捲到左右邊緣再拖，都鎖住不讓整個遊戲畫面跟著上下移動/橡皮筋。
+(function(){
+  var startX=0, startY=0;
+  document.addEventListener("touchstart", function(e){
+    var t=e.touches && e.touches[0];
+    if(t){ startX=t.clientX; startY=t.clientY; }
+  }, {passive:true});
+  document.addEventListener("touchmove", function(e){
+    if(!e.cancelable || e.target.matches("input[type=range]")) return;
+    var pal=e.target.closest("#palette");
+    if(pal){
+      var t=e.touches && e.touches[0];
+      var dx=t?t.clientX-startX:0, dy=t?t.clientY-startY:0;
+      var atLeft=pal.scrollLeft<=0, atRight=pal.scrollLeft+pal.clientWidth>=pal.scrollWidth-1;
+      // 上下為主、或已捲到邊緣還往外拖：攔下，不捲整個畫面；左右為主且還能捲才放行選顏色
+      if(Math.abs(dy)>Math.abs(dx) || (dx>0&&atLeft) || (dx<0&&atRight)) e.preventDefault();
+      return;
+    }
+    const panel = e.target.closest("#mpChatLog, #mpRoomList, .card, #options section");
+    const canScroll = panel && (panel.scrollHeight > panel.clientHeight || panel.scrollWidth > panel.clientWidth);
+    if(!canScroll || e.target.closest("canvas")){
+      e.preventDefault();
+    }
+  }, {passive:false});
+  // 點繪圖/顏色/畫畫按鈕不要取得焦點：瀏覽器為了把焦點按鈕捲進畫面，會瞬間上下移動整個遊戲畫面。
+  // mousedown preventDefault 只擋焦點，click 照常觸發，開調色盤/選色不受影響。
+  document.addEventListener("mousedown", function(e){
+    if(e.target.closest && e.target.closest("#palette button, #paintActionRow button, #togglePalette, #btnDrawMain")) e.preventDefault();
+  }, true);
+})();
 </script>
 
 
@@ -746,7 +767,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-177</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-178</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button id="mpVoiceBtn" type="button" aria-label="開啟麥克風語音聊天" title="麥克風：開啟後，在首頁或遊戲中都能和同樣開啟麥克風的人說話">🎙️</button><span id="mpVoiceState">未開麥</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -14728,7 +14749,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-177）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-178）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -17925,7 +17946,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-177";
+  var BUILD="1217-178";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
