@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-93">
+<meta name="build-version" content="1217-94">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -717,7 +717,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-93</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-94</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -10860,8 +10860,9 @@ function hideIn(spot){
   player.group.scale.setScalar(HIDDEN_SCALE);   /* 大小固定，站好不會縮小 */
   playerBend=deepCrouch[spot.baseId||spot.id]&&spot.zoneDist<0.55?0.5:0.12;
   updateCamoMatch();
-  G.paletteFolded=true;   /* 調色盤預設收起成上方小水彩筆，不擋畫面 */
-  openCamo();             /* 只準備顏色，不展開 */
+  /* 不強制收起調色盤：使用者已點開顏色列時，站好躲藏不能讓顏色突然消失；
+     還沒點開時維持收起（開局預設），openCamo 依目前狀態顯示 */
+  openCamo();
   if(G.phase==="seekPhase"){
     if(!G.multi){
       /* 鬼的巡查清單裡加入玩家躲的位置，排在前面幾個檢查 */
@@ -11015,7 +11016,7 @@ function startSeekerPhase(){
   showToast(G.camoMatch>=0.65
     ? "鬼來了！避開紅色視線再移動，停下就會重新躲好。"
     : "鬼來了！避開紅色視線，換位置後記得補色。",3400);
-  foldPalette();
+  /* 找人階段開始不強制收起顏色列，使用者點開的就留著 */
   /* 鬼登場：從目前地圖的門進來（房間是房門、辦公室是玻璃滑門） */
   var entry=doorEntry();
   seeker.group.visible=true;
@@ -11524,7 +11525,7 @@ function exitPaintMode(){
 }
 function selectPaintColor(c, el, byUser){
   paintColor=c;
-  if(byUser){ brushActive=true; foldPalette(); }   /* 選好顏色自動收起，畫筆保持啟用直接繼續畫 */
+  if(byUser){ brushActive=true; }   /* 選顏色不收起顏色列：點調色盤顏色不能突然消失，要收起再按一次水彩筆 */
   var cur=$("palCurrent"); if(cur) cur.style.background=c;
   var all=document.querySelectorAll(".swatch,.camoSwatch");
   for(var i=0;i<all.length;i++) all[i].classList.toggle("sel",all[i]===el);
@@ -11964,6 +11965,9 @@ $("togglePalette").addEventListener("click",function(){
   /* 點水彩筆只開調色盤，不自動變色；要按「背景顏色」才變色 */
   G.paletteFolded=false;
   $("togglePalette").hidden=false; /* 水彩筆不用特地消失 */
+  /* 第一次點就立刻顯示顏色列：還沒站好躲藏（openCamo 會提早返回）也一樣 */
+  $("palette").classList.remove("hidden");
+  document.body.classList.add("painting");
   openCamo();
   syncPaintMode();
 });
@@ -12857,7 +12861,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-93）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-94）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13661,7 +13665,7 @@ function mpSetPhase(phase,timeLeft){
   G.phase=phase;
   G.timeLeft=timeLeft; mp.timeLeft=timeLeft;
   if(phase==="seekPhase"){
-    if(G.mpRole==="hider") foldPalette();
+    /* 找人階段開始不強制收起顏色列，使用者點開的就留著 */
     if(G.mpRole==="seeker"){
       setHUD("開始找人！"+fmtTime(seekSecs())+"內找出所有人","找人階段");
       showToast("時間到，開始找人！靠眼睛仔細找，道具可以拖開檢查，靠近按「愛的小手」揮打。",4200);
@@ -15049,7 +15053,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-93";
+  var BUILD="1217-94";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
