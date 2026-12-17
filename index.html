@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-104">
+<meta name="build-version" content="1217-105">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -722,7 +722,7 @@ document.addEventListener("touchmove", function(e){
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-104</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-105</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -11795,6 +11795,35 @@ function partWorldCenter(part){
 function samplePartBackgroundColor(part, meshes){
   var c=partWorldCenter(part);
   var downColor=null, behindColor=null, behindDist=Infinity;
+  /* 0) 貼在什麼東西上面就上什麼顏色：先找該部位周圍最近、真的貼著的
+        表面（水平八方向＋正下方近距離），例如背貼牆就上牆色、靠樹幹
+        就上樹幹色、趴在草地上就上草地色。不看遠處背景，避免沒貼著
+        的牆/家具顏色跑到身上。 */
+  vartouchColor=null,touchDist=Infinity;
+  for(var a=0;a<8;a++){
+    var ang=a*Math.PI/4;
+    paintRaycaster.set(c.clone(),new THREE.Vector3(Math.sin(ang),0,Math.cos(ang)));
+    paintRaycaster.far=0.30;
+    var th=paintRaycaster.intersectObjects(meshes,false);
+    for(var ti=0;ti<th.length;ti++){
+      if(th[ti].distance<0.02||th[ti].distance>=touchDist) continue;
+      var tc=sampleSurfaceColor(th[ti],true);
+      if(tc){ touchColor=tc; touchDist=th[ti].distance; }
+      break;
+    }
+  }
+  paintRaycaster.set(new THREE.Vector3(c.x,c.y+0.03,c.z),new THREE.Vector3(0,-1,0));
+  paintRaycaster.far=0.25;
+  var dh=paintRaycaster.intersectObjects(meshes,false);
+  for(var di=0;di<dh.length;di++){
+    if(dh[di].distance<0.015||dh[di].distance>=touchDist) continue;
+    if(dh[di].point.y>c.y+0.02) continue;
+    var dc=sampleSurfaceColor(dh[di],true);
+    if(dc){ touchColor=dc; touchDist=dh[di].distance; }
+    break;
+  }
+  paintRaycaster.far=Infinity;
+  if(touchColor) return touchColor;
   /* 1) 部位正下方表面 */
   paintRaycaster.set(new THREE.Vector3(c.x,c.y+0.03,c.z),new THREE.Vector3(0,-1,0));
   paintRaycaster.far=Math.max(0.2,c.y-playerPos.y+0.5);
@@ -11873,7 +11902,7 @@ function applyAutoCamo(force){
   });
   selectPaintColor(colors.torso,null,false);
   updateCamoMatch();   /* 同步各部位保護色給其他玩家（mpSendPaint 逐部位傳） */
-  showToast("已從正面依部位融入背景：頭、身體、手腳各吸正面後方顏色",2400);
+  showToast("已依貼著的背景上色：貼什麼就上什麼顏色",2400);
   return true;
 }
 /* 只移動鏡頭繞到人物正面/背面，不改 playerFace：
@@ -11886,10 +11915,10 @@ function moveCameraAroundPlayer(targetYaw){
 $("autoCamoBtn").addEventListener("click",function(){
   ensureAudio(); sfxPop();
   enterPaintMode();
-  /* 背景色從正面角度調整：鏡頭移到人物正前方看正面、視角水平，
-     角色本身不轉身；再依正面看過去每個部位後面的背景上色。
+  /* 背景顏色只上色：不調整鏡頭角度、不移動鏡頭位置，
+     角色本身也不轉身，保持按下前原來的畫面位置。
+     取色看人物貼在什麼東西上面就上什麼顏色（見 samplePartBackgroundColor）。
      按鈕不隱藏、不換位置，也不強制拉近（要放大畫畫再按拉近） */
-  moveCameraAroundPlayer(playerFace);
   applyAutoCamo(true);
 });
 /* 調色盤左右拉動捲動選更多顏色：滑動距離大就捲動不選色，輕點才選色，避免誤觸 */
@@ -12973,7 +13002,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-104）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-105）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15188,7 +15217,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-104";
+  var BUILD="1217-105";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
