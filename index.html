@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-169">
+<meta name="build-version" content="1217-170">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -736,7 +736,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-169</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-170</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button id="mpVoiceBtn" type="button" aria-label="開啟麥克風語音聊天" title="麥克風：開啟後，在首頁或遊戲中都能和同樣開啟麥克風的人說話">🎙️</button><span id="mpVoiceState">未開麥</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -6350,7 +6350,7 @@ function makeKid(opts){
   /* opts: body, skin, scale（照 U 版示意圖：圓球頭約佔總高三成、寬圓長身體、
      粗長手臂貼身垂下、粗直雙腿圓腳掌，全部空白無五官無關節一體成型，
      總高度不變，可上保護色；鬼幽靈不變） */
-  var g = new THREE.Group();
+  var g = new THREE.Group(); g.userData.isKid=true; /* 揭曉鏡頭射線要略過所有人物，鬼站在贏家旁邊不能擋住拉近路線 */
   var s = opts.scale||1;
   var paintSet = opts.paintSet || null;
   function pm(part, color, rough){
@@ -11326,7 +11326,7 @@ function closePerfectViewer(){ var v=$("perfectViewer"); if(v) v.hidden=true; }
 $("perfectViewer").addEventListener("click",function(e){ if(e.target===this) closePerfectViewer(); });
 $("perfectViewerClose").addEventListener("click",closePerfectViewer);
 renderPerfectHides();
-$("winnerShotWrap").addEventListener("click",function(){ if(winnerZoom){ finishWinnerZoom(); }else{ this.hidden=true; } });
+$("winnerShotWrap").addEventListener("click",function(){ if(winnerZoom){ if(performance.now()-(winnerZoom.startedAt||0)<900) return; /* 結算瞬間手指還按著搖桿/畫面，放開的點擊不能把由遠拉近直接跳過 */ finishWinnerZoom(); }else{ this.hidden=true; } });
 /* 完美躲藏揭曉：鏡頭由遠拉近到贏家前方，再定格顯示照片 */
 var winnerZoom=null;
 function winnerCamPose(w){
@@ -11343,7 +11343,7 @@ function winnerCamPose(w){
     var hits=ray.intersectObjects(scene.children,true);
     for(var i=0;i<hits.length;i++){
       var o=hits[i].object, skip=false;
-      for(var a=o;a;a=a.parent){ if(a===w.group||a===w.label||a.visible===false){ skip=true; break; } }
+      for(var a=o;a;a=a.parent){ if(a===w.group||a===w.label||a.visible===false||(a.userData&&a.userData.isKid)){ skip=true; break; } }
       if(skip||o.isSprite) continue;
       if(o.material&&o.material.transparent&&o.material.opacity<0.25) continue;
       return hits[i].distance;
@@ -11383,20 +11383,28 @@ function winnerCamPose(w){
     var dir2=best.end.clone().sub(look).normalize();
     best.end.copy(look).addScaledVector(dir2,Math.max(0.55,best.clear-0.15));
   }
-  /* 揭曉起點：同一方向拉遠，但不超過射線查到的通暢距離，拉近過程不穿牆 */
-  var far=new THREE.Vector3(pos.x+Math.sin(best.ang)*3.6,(pos.y||0)+1.55,pos.z+Math.cos(best.ang)*3.6);
-  far.x=clamp(far.x,-ROOM.x+0.25,ROOM.x-0.25);
-  far.z=clamp(far.z,-ROOM.z+0.25,ROOM.z-0.25);
-  far.y=clamp(far.y,0.35,Math.max(0.6,ROOM.h-0.2));
-  var farClear=clearDist(far), farLen=far.distanceTo(look);
-  var start;
-  if(farClear>=farLen-0.03&&farLen>best.end.distanceTo(look)+0.7){ start=far; }
-  else{
+  /* 揭曉起點：先同方向拉遠；被家具擋住就換角度找真的夠遠又通暢的起點，
+     不然多人躲在家具旁時起點只比終點遠一點點，看起來完全沒有由遠拉近。
+     起點不超過射線查到的通暢距離，拉近過程不穿牆。 */
+  var endDist=best.end.distanceTo(look), start=null, bestStart=null, bestStartDist=0;
+  var farOffsets=[0,0.5,-0.5,1.0,-1.0,1.6,-1.6,2.3,-2.3,Math.PI];
+  for(var fi=0;fi<farOffsets.length&&!start;fi++){
+    var fang=best.ang+farOffsets[fi];
+    var far=new THREE.Vector3(pos.x+Math.sin(fang)*3.6,(pos.y||0)+1.55,pos.z+Math.cos(fang)*3.6);
+    far.x=clamp(far.x,-ROOM.x+0.25,ROOM.x-0.25);
+    far.z=clamp(far.z,-ROOM.z+0.25,ROOM.z-0.25);
+    far.y=clamp(far.y,0.35,Math.max(0.6,ROOM.h-0.2));
+    if(inCollider(far)) continue;
+    var farClear=clearDist(far), farLen=far.distanceTo(look);
+    if(farClear>=farLen-0.03&&farLen>endDist+1.2){ start=far; break; }
     var dir3=far.clone().sub(look).normalize();
-    var sd=Math.max(best.end.distanceTo(look)+0.35,Math.min(farLen,farClear-0.18));
-    start=look.clone().addScaledVector(dir3,sd);
-    if(inCollider(start)||clearDist(start)<start.distanceTo(look)-0.03) start=best.end.clone().add(new THREE.Vector3(0,0.55,0));
+    var sd=Math.min(farLen,farClear-0.18);
+    if(sd>endDist+0.45){
+      var cand=look.clone().addScaledVector(dir3,sd);
+      if(!inCollider(cand)&&sd>bestStartDist){ bestStart=cand; bestStartDist=sd; }
+    }
   }
+  if(!start) start=bestStart||best.end.clone().add(new THREE.Vector3(0,0.9,0));
   return {start:start,end:best.end,look:look};
 }
 function startWinnerZoom(w){
@@ -11404,20 +11412,25 @@ function startWinnerZoom(w){
   if(w.group) w.group.visible=true;
   if(w.label) w.label.visible=false;
   winnerZoom={t:0,dur:2.4,start:pose.start,end:pose.end,look:pose.look,
-    fovFrom:baseFov+6,fovTo:baseFov};
+    fovFrom:baseFov+6,fovTo:baseFov,group:w.group||null,label:w.label||null,
+    startedAt:performance.now(),hasShots:true};
   camera.position.copy(pose.start); camera.lookAt(pose.look);
 }
 function finishWinnerZoom(){
   if(!winnerZoom) return;
+  var _hasShots=winnerZoom.hasShots!==false;
   camera.position.copy(winnerZoom.end); camera.lookAt(winnerZoom.look);
   camera.fov=baseFov; camera.updateProjectionMatrix();
   winnerZoom=null;
   var wrap=$("winnerShotWrap"); wrap.classList.remove("zooming");
   clearTimeout(wrap._hideTimer);
+  if(!_hasShots){ wrap.hidden=true; return; } /* 拍照失敗也已拉近看過贏家，不留空照片框 */
   wrap._hideTimer=setTimeout(function(){ wrap.hidden=true; },3000);
 }
 function updateWinnerZoom(dt){
   if(!winnerZoom) return false;
+  if(winnerZoom.group) winnerZoom.group.visible=true; /* 多人每幀更新不能把贏家藏回去 */
+  if(winnerZoom.label) winnerZoom.label.visible=false;
   winnerZoom.t+=dt;
   var p=Math.min(1,winnerZoom.t/winnerZoom.dur);
   var e=p<0.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2; /* easeInOutCubic：慢起、加速、慢停定格 */
@@ -11454,7 +11467,18 @@ function showWinnerShots(winners,perfect){
   if(!winners||!winners.length) return 0;
   var shots=[];
   winners.forEach(function(w){ var img=captureWinnerShot(w); if(img) shots.push({w:w,img:img}); });
-  if(!shots.length) return 0;
+  if(!shots.length){
+    /* 拍照失敗（例如多人遠端人物狀態異常）也不能整段揭曉消失：
+       照樣由遠拉近到贏家前方看他躲在哪裡，只是沒有定格照片 */
+    $("winnerShotTitle").textContent=perfect?"🏆 完美躲藏！看看他躲在哪裡":"🏆 贏家！";
+    $("winnerShotGrid").innerHTML="";
+    var wrap0=$("winnerShotWrap"); wrap0.hidden=false;
+    clearTimeout(wrap0._hideTimer);
+    wrap0.classList.add("zooming");
+    startWinnerZoom(winners[0]);
+    if(winnerZoom) winnerZoom.hasShots=false;
+    return 2400;
+  }
   if(perfect){
     var now=new Date(), date=(now.getMonth()+1)+"/"+now.getDate();
     var recs=shots.map(function(s){ return {name:s.w.name,img:s.img,avatar:s.w.avatar||"",map:(typeof mpCurrentMapName==="function"?mpCurrentMapName():""),date:date}; });
@@ -11491,15 +11515,27 @@ function singleWinners(won){
   return {perfect:true,list:left.map(function(c){ return {name:c.name,pos:c.group.position.clone(),face:c.group.rotation.y,group:c.group}; })};
 }
 function mpWinners(seekerWon){
+  /* 多人完美躲藏揭曉：鬼身分以 seekerIds 權威清單為準（不用可能過期的 pl.role）；
+     贏家遠端人物若還沒建好/狀態還沒到，用電腦狀態或最後同步位置補上，
+     不能因為 remotes 缺人就整段由遠拉近拍照消失 */
   var list=[];
   mp.players.forEach(function(pl){
-    var isWinner=seekerWon?(pl.role==="seeker"):(pl.role==="hider"&&!mp.foundIds[pl.id]);
+    var isWinner=seekerWon?mpIsSeekerId(pl.id):(!mpIsSeekerId(pl.id)&&!mp.foundIds[pl.id]);
     if(!isWinner) return;
     if(pl.id===mp.myId){
       list.push({name:pl.name,pos:playerPos.clone(),face:playerFace,group:player.group,avatar:pl.avatar||(typeof myAvatar!=="undefined"?myAvatar:"")});
     }else{
-      var r=mp.remotes[pl.id]; if(!r) return;
-      list.push({name:pl.name,pos:r.kid.group.position.clone(),face:r.face||0,group:r.kid.group,label:r.label,avatar:pl.avatar||""});
+      var r=mp.remotes[pl.id]||(typeof mpEnsureRemote==="function"?mpEnsureRemote(pl):null);
+      if(!r) return;
+      var st=(mp.botStates&&mp.botStates[pl.id])||(mp.lastStates&&mp.lastStates[pl.id])||null;
+      if(st&&!r.hasState){
+        r.x=st.x; r.y=st.y||0; r.z=st.z; r.face=st.face||0; r.hasState=true;
+        r.kid.group.position.set(st.x,st.y||0,st.z);
+        r.kid.group.rotation.y=st.face||0;
+      }
+      if(!seekerWon){ r.found=false; r.kid.flattenDone=false; }
+      r.kid.group.visible=true;
+      list.push({name:pl.name,pos:r.kid.group.position.clone(),face:r.face||(st?st.face||0:0),group:r.kid.group,label:r.label,avatar:pl.avatar||""});
     }
   });
   return {perfect:!seekerWon,list:list};
@@ -14505,7 +14541,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-169）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-170）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15566,6 +15602,9 @@ function mpUpdateRemotes(dt){
     var hideFromSeeker=(G.mpRole==="seeker"&&G.phase==="hidePhase"&&r.role==="hider");
     g.visible=!hideFromSeeker && !r.kid.flattenDone;   /* 被拍扁後消失，不再出現 */
     r.label.visible=!(r.hidden&&!r.found) && !r.found;
+    if(typeof winnerZoom!=="undefined"&&winnerZoom&&winnerZoom.group===g){
+      g.visible=true; r.label.visible=false; /* 完美躲藏揭曉中：贏家完整人物看得到、名牌不擋 */
+    }
     r.role=mpIsSeekerId(id)?"seeker":"hider"; /* 鬼造型以鬼清單為準,兩位鬼在對方畫面都是幽靈不是小白人 */
     if(r.kid.hand) r.kid.hand.visible=(r.role==="seeker"); if(r.kid.setGhost) r.kid.setGhost(r.role==="seeker");
   }
@@ -16204,6 +16243,8 @@ function mpOnEnd(seekerWon,title,text){
   $("endTitle").textContent=title;
   $("endText").textContent=text+(iWon?" 你贏了！":" 下次再加油！");
   $("btnAgain").textContent="離開房間，回大廳";
+  $("endWrap").classList.add("hidden"); /* 結算畫面等揭曉拉近＋拍照完才出現，不能先蓋住 */
+  var _ww=$("winnerShotWrap"); _ww.hidden=true; _ww.classList.remove("zooming"); winnerZoom=null;
   var _win=mpWinners(seekerWon), _shotMs=showWinnerShots(_win.list,_win.perfect);
   afterPlay(function(){ if(G.phase==="end")$("endWrap").classList.remove("hidden"); }, _shotMs?(_shotMs+250):700);
   if(iWon){
@@ -17640,7 +17681,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-169";
+  var BUILD="1217-170";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
