@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-123">
+<meta name="build-version" content="1217-124">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -201,7 +201,6 @@
     background:linear-gradient(130deg,#8fd8c2,#57c785); box-shadow:0 6px 14px rgba(0,0,0,.35);
   }
   .mpBtn.alt { background:linear-gradient(145deg,#7ad9ff,#3d8fd9); color:#06283f; }
-  .mpBtn.line { background:#06c755; color:#fff; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
   .mpBtn.ghost { background:transparent; color:#bfe8d8; border:1.5px solid rgba(143,216,194,.6); box-shadow:none; font-size:14px; }
   .mpBtn:active { transform:scale(.96); }
   .mpBtn:disabled { opacity:.45; cursor:default; }
@@ -715,7 +714,6 @@ document.addEventListener("touchmove", function(e){
           <div class="mpCodeBox"><span class="mpCodeTag"># 房間號碼</span><div id="mpRoomCode">----</div></div>
           <p id="mpAlive" style="margin:4px 0 0;font-size:13px;font-weight:800;color:#8ef0b3;text-align:center"></p>
           <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
-          <a class="mpBtn line" id="mpLineShare" href="#" target="_blank" rel="noopener">LINE 傳送遊戲網址</a>
           <button class="mpBtn ghost" id="mpLeave" type="button">離開房間</button>
         </div>
         <p id="mpMapInfo"></p>
@@ -723,7 +721,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-123</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-124</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -12558,7 +12556,6 @@ function mpCleanupPeer(){
   mp.endRetry=null;
   mpAliveSet("");
   $("mpRoomCode").textContent="----";
-  $("mpLineShare").href="#";
   mp.lastStates={}; mp.foundIds={};
   try{ if(mp.hostConn) mp.hostConn.close(); }catch(e){}
   for(var id in mp.conns){ try{ mp.conns[id].close(); }catch(e){} }
@@ -12595,7 +12592,6 @@ function mpLeaveRoom(msg){
 function mpShowRoomBox(){
   $("mpRoomBox").classList.add("show");
   $("mpRoomCode").textContent=mp.roomCode;
-  $("mpLineShare").href=mpLineShareUrl(mp.roomCode);
   $("mpSection").classList.remove("invite");
   mpSyncMapInfo();
 }
@@ -13060,8 +13056,8 @@ function mpRelayCreate(code){
       if(!mp.players.some(function(pl){return pl.id===mp.myId;})) mp.players=[{ id:mp.myId, name:mpName(), host:true, role:"seeker", avatar:myAvatar||null }];
       mpSetBusy(false); mpShowRoomBox(); renderMpPlayers();
       mpAliveSet("✅ 房間 "+code+" 等待朋友加入中（中繼連線正常，請保持畫面開啟）");
-      mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+code+"。朋友在首頁下方房間列表重新整理後點你的房間加入，或用 LINE 傳送；等 1 位朋友加入即可開始。")
-        :"房間建立好了！朋友在首頁下方房間列表重新整理後點你的房間加入，或用 LINE 傳送遊戲網址，朋友打開後在房間列表點你的房間加入；至少 2 人才能開始。");
+      mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+code+"。朋友在首頁下方房間列表重新整理後點你的房間加入；等 1 位朋友加入即可開始。")
+        :"房間建立好了！朋友在首頁下方房間列表重新整理後點你的房間加入；至少 2 人才能開始。");
       mp.codeChangedFrom=null;
       mpRelayHostPresence();
       mpRelayTimer(setInterval(mpRelayHostPresence,2000));
@@ -13126,7 +13122,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-123）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-124）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13177,7 +13173,7 @@ function mpTryCreate(code){
     mpSetBusy(false);
     mpShowRoomBox();
     renderMpPlayers();
-    mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+mp.roomCode+"。朋友在首頁下方房間列表重新整理後點你的房間加入，或用 LINE 傳送；等 1 位朋友加入即可開始。")
+    mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+mp.roomCode+"。朋友在首頁下方房間列表重新整理後點你的房間加入；等 1 位朋友加入即可開始。")
       :"房間建立好了！把加入連結傳給朋友，等 1 位朋友加入即可開始；如果沒有朋友加入，也可以直接按開始跟電腦玩。");
     mp.codeChangedFrom=null;
     /* 同時註冊舊版前綴 id：朋友還開著舊版時用舊前綴也連得進來。
@@ -13877,7 +13873,7 @@ function mpHostStart(){
   ensureAudio();
   if(mp.players.length<2){
     /* 多人遊戲至少 2 人才能開始，不再用電腦補位 */
-    mpStatus("還沒有朋友加入，至少 2 人才能開始。請朋友在首頁下方房間列表點你的房間加入，或用 LINE 傳送遊戲網址。");
+    mpStatus("還沒有朋友加入，至少 2 人才能開始。請朋友在首頁下方房間列表點你的房間加入。");
     showToast("至少 2 人才能開始，等朋友加入後再按開始。",3200);
     renderMpPlayers();
     return;
@@ -14254,14 +14250,6 @@ function gameShareUrl(code){
   if(code) url.searchParams.set("room",code);
   return url.toString();
 }
-function mpLineShareUrl(){
-  var msg="https://pda0916.github.io/duomaomao/";
-  return "https://line.me/R/msg/text/?"+encodeURIComponent(msg);
-}
-$("mpLineShare").addEventListener("click",function(){
-  this.href=mpLineShareUrl();
-  mpStatus("已開啟 LINE，選一位好友把遊戲網址傳過去就可以。朋友打開後在首頁下方房間列表重新整理，點你的房間加入。");
-});
 $("mpAvatarBtn").addEventListener("click",function(){ $("mpAvatarFile").click(); });
 $("mpAvatarFile").addEventListener("change",function(){ mpAvatarFromFile(this.files&&this.files[0]); this.value=""; });
 $("mpAvatarRemove").addEventListener("click",function(e){ e.stopPropagation(); mpSetAvatar(""); mpStatus("大頭照已移除。"); });
@@ -15412,7 +15400,6 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpRoomCode{font-size:40px;color:#fff;letter-spacing:.14em;line-height:1;text-shadow:0 0 16px rgba(120,180,255,.75)}
 #menuWrap #mpRoomBox.show #mpStart{width:100%;margin-top:12px;background:linear-gradient(180deg,#ffb52e,#ff7a1a);color:#fff;font-size:22px;font-weight:900;padding:14px;border-radius:15px;border:2px solid #ffd97a;box-shadow:0 0 18px rgba(255,150,30,.55)}
 #menuWrap #mpRoomBox.show #mpStart:disabled{opacity:.55;box-shadow:none}
-#menuWrap #mpRoomBox.show #mpLineShare{display:block;width:100%;box-sizing:border-box;text-align:center;margin-top:10px;background:#06c755;color:#fff;font-size:17px;font-weight:900;padding:13px;border-radius:15px;text-decoration:none}
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
@@ -15450,7 +15437,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-123";
+  var BUILD="1217-124";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
