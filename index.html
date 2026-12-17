@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-108">
+<meta name="build-version" content="1217-109">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -706,6 +706,11 @@ document.addEventListener("touchmove", function(e){
           <div id="mpRoomList"><p class="mpHint" style="margin:0">正在尋找房間……朋友建立房間後會自動出現在這裡，點一下就加入。</p></div>
         </div>
         <div id="mpRoomBox">
+          <button id="mpRoomMap" type="button" aria-label="目前地圖，點一下換地圖">
+            <img id="mpRoomMapImg" alt="">
+            <span id="mpRoomMapInfo"><strong id="mpRoomMapName">地圖</strong><small id="mpRoomMapTag"></small></span>
+            <span id="mpRoomMapChange">換地圖 ›</span>
+          </button>
           <div class="mpRoomLabel">房間代碼 · 分享給朋友一起玩</div>
           <div id="mpRoomCode">----</div>
           <p id="mpAlive" style="margin:4px 0 0;font-size:13px;font-weight:800;color:#8ef0b3;text-align:center"></p>
@@ -713,16 +718,16 @@ document.addEventListener("touchmove", function(e){
             <a class="mpBtn line" id="mpLineShare" href="#" target="_blank" rel="noopener">用 LINE 傳送遊戲網址</a>
             <button class="mpBtn ghost" id="mpLeave" type="button">離開房間</button>
           </div>
+          <div id="mpPlayers"></div>
         </div>
         <p id="mpMapInfo"></p>
-        <div id="mpPlayers"></div>
         <div id="mpSeekerRow">
           <span>鬼（找的人）：房主（你）</span>
           <select id="mpSeekerSel" aria-label="指定找的人" style="display:none"></select>
         </div>
         <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-108</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-109</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -12178,9 +12183,9 @@ function selectMap(id){
   var um=selectedUserMap();
   $("mapStatus").textContent="目前地圖："+(um?um.name:"辦公室")+
     "。多人遊玩時由房主選地圖，大家會用同一張。";
-  if(typeof mp!=="undefined"&&mp.peer){
+  if(typeof mp!=="undefined"&&mp.roomCode){
     mpSyncMapInfo();
-    if(mp.isHost) mpBroadcast(mpLobbyMsg());
+    if(mp.isHost){ mpBroadcast(mpLobbyMsg()); if(typeof mpPublishRoomListing==="function") mpPublishRoomListing(); }
   }
 }
 function renderMapChips(){
@@ -12267,9 +12272,26 @@ function mpCurrentMapName(){
 }
 function mpSyncMapInfo(){
   var el=$("mpMapInfo");
+  /* A版建立房間畫面：上方大塊地圖圖案。房主看自己選的，加入者看房主同步來的地圖名 */
+  var def=selectedUserMap();
+  if(!mp.isHost&&mp.mapName){
+    var found=Object.values(stationMaps).filter(function(d){ return d.name===mp.mapName; })[0];
+    if(found) def=found;
+  }
+  var btn=$("mpRoomMap");
+  if(btn&&def){
+    var img=$("mpRoomMapImg");
+    if(def.thumb&&img.getAttribute("src")!==def.thumb) img.src=def.thumb;
+    img.alt=def.name;
+    $("mpRoomMapName").textContent=def.name;
+    $("mpRoomMapTag").textContent=def.tag||"";
+    $("mpRoomMapChange").textContent=mp.isHost?"換地圖 ›":"房主選的地圖";
+    btn.disabled=!mp.isHost;
+    btn.setAttribute("aria-label",mp.isHost?("目前地圖 "+def.name+"，點一下換地圖"):("房主選的地圖 "+def.name));
+  }
   if((!mp.peer&&mp.transport!=="relay")||!mp.roomCode){ el.classList.remove("show"); el.textContent=""; return; }
   el.textContent=mp.isHost
-    ? "你選的地圖："+mpCurrentMapName()+"（朋友加入後會用同一張地圖，可在下方換）"
+    ? "你選的地圖："+mpCurrentMapName()+"（朋友加入後會用同一張地圖，點上方地圖圖案可換）"
     : "房主選的地圖："+(mp.mapName||"開始時由房主決定");
   el.classList.add("show");
 }
@@ -12998,7 +13020,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-108）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-109）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13348,7 +13370,7 @@ function renderMpPlayers(){
   if(!mp.players.length) return;
   var head=document.createElement("div");
   head.className="mpLabel";
-  head.textContent="玩家名單（"+mp.players.length+" 人）";
+  head.textContent="加入人員（"+mp.players.length+" 人）";
   box.appendChild(head);
   mp.players.forEach(function(pl){
     var row=document.createElement("div");
@@ -13378,6 +13400,12 @@ function renderMpPlayers(){
     }
     box.appendChild(row);
   });
+  if(mp.players.length<2){
+    var wait=document.createElement("div");
+    wait.className="mpWait";
+    wait.textContent="等待朋友加入……朋友在首頁房間列表點你的房間就會進來。";
+    box.appendChild(wait);
+  }
   var sel=$("mpSeekerSel");
   var prev=sel.value;
   sel.innerHTML="";
@@ -14043,6 +14071,12 @@ function mpBackToLobbyLocal(){
   document.querySelector('#menuWrap [data-page="0"]').click();
 }
 $("mpCreate").addEventListener("click",mpCreateRoom);
+$("mpRoomMap").addEventListener("click",function(){
+  if(!mp.isHost) return;
+  ensureAudio(); sfxPop();
+  var q=$("quickMap"); if(q) q.click();
+  var sec=$("mapSection"); if(sec&&window.innerWidth>=800) sec.scrollIntoView({behavior:"smooth",block:"start"});
+});
 $("mpChatSend").addEventListener("click",function(){ var p=$("mpEmojiPanel"); if(p) p.hidden=true; mpChatSend(); });
 (function(){
   var panel=$("mpEmojiPanel"), btn=$("mpEmojiBtn"), input=$("mpChatInput");
@@ -15154,6 +15188,18 @@ window.gameReady=true;
 #menuWrap #mpAvatarBtn{border-color:#95a7cd}
 #menuWrap #mpCreate{width:100%;border:none}
 #mpRoomListWrap{border-top:1px solid #ffffff22;margin-top:20px;padding-top:6px}
+#mpRoomMap{position:relative;display:block;width:100%;padding:0;border:none;border-radius:16px;overflow:hidden;background:#121b33;color:#fff;font-family:inherit;text-align:left;cursor:pointer;margin-bottom:12px}
+#mpRoomMap img{display:block;width:100%;height:150px;object-fit:cover}
+#mpRoomMapInfo{position:absolute;left:0;right:0;bottom:0;padding:26px 12px 10px;background:linear-gradient(transparent,rgba(5,10,25,.88));display:block}
+#mpRoomMapInfo strong{display:block;font-size:20px;line-height:1.2}
+#mpRoomMapInfo small{display:block;color:#cfe3ff;font-size:12px;margin-top:2px}
+#mpRoomMapChange{position:absolute;top:10px;right:10px;background:rgba(5,10,25,.72);color:#9ff5de;font-size:13px;font-weight:900;padding:6px 10px;border-radius:999px}
+#mpRoomMap:disabled{cursor:default;opacity:1}
+#menuWrap #mpPlayers{margin-top:14px;text-align:left}
+#menuWrap #mpPlayers .mpLabel{font-size:15px;color:#fff;margin-bottom:8px}
+#menuWrap .mpPlayer{padding:9px 11px;border-radius:13px;background:rgba(255,255,255,.08)}
+#menuWrap .mpPlayer .mpAva,#menuWrap .mpPlayer .mpAvaDef{width:44px;height:44px;font-size:22px}
+#menuWrap .mpPlayer .mpWait{color:#bccbea;font-weight:800;font-size:14px;padding:10px 2px 2px}
 #menuWrap #mpRefreshRooms{background:#334366;color:#e0eaff;border:none;flex:none}
 #menuWrap #mpRoomList{max-height:230px;overflow:auto;touch-action:pan-y}
 #menuWrap #mpVersion{text-align:right;color:#b7c3e2}
@@ -15224,7 +15270,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-108";
+  var BUILD="1217-109";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
