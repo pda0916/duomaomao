@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-132">
+<meta name="build-version" content="1217-133">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -721,7 +721,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-132</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-133</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -11290,7 +11290,7 @@ function companionCaught(c){
   c.found=true; fpHudCache="";
   applyPoseInstant(c,0); c.baseBodyY=0;
   spankEffect(c,c.group.position,false);
-  showFoundPop("👻 "+c.name+" 被找到了！","啪！被愛的小手拍扁了");
+  /* 其他人(電腦同伴)被抓不跳紅框,只要上方小提示就好 */
   var left=companionHiders().filter(function(h){ return !h.found; }).length+(G.mpFound?0:1);
   showToast("啪！同伴"+c.name+"被找到了，還剩 "+left+" 個躲的人",3000);
   sfxFound(); G.seekerChecks++;
@@ -13197,7 +13197,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-132）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-133）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -14216,9 +14216,7 @@ function mpOnFound(id,name){
     showToast("啪！被愛的小手拍扁了！",3000);
     sfxFound();
   }else{
-    /* 鬼那邊只要看到對方被拍扁,不跳紅色視窗;其他躲的人才跳紅色視窗知道同伴被找到了 */
-    var iAmGhost=(mp.seekerId&&mp.myId===mp.seekerId)||G.mpRole==="seeker";
-    if(!iAmGhost) showFoundPop("👻 "+name+" 被找到了！","啪！被愛的小手拍扁了");
+    /* 其他人被抓不跳紅框(鬼和其他躲的人都一樣),只要畫面上方小提示就好;只有被抓本人跳紅框 */
     showToast("啪！"+name+" 被愛的小手拍扁、被找到了！",3000);
     sfxFound();
   }
@@ -15563,7 +15561,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-132";
+  var BUILD="1217-133";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
