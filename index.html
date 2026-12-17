@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-150">
+<meta name="build-version" content="1217-151">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -227,7 +227,7 @@
   .mpPlayer .mpAva{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:2px solid rgba(255,217,150,.7)}
   .mpPlayer .mpAvaDef{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.14);display:inline-flex;align-items:center;justify-content:center;font-size:16px;flex:0 0 auto}
   #mpSeekerRow { display:none; align-items:center; gap:8px; margin-top:9px; font-size:13.5px; font-weight:800; color:#ffe9c4; }
-  #mpSeekerRow.show { display:flex; }
+  #mpSeekerRow.show { display:flex; flex-wrap:wrap; }
   #mpSeekerSel {
     flex:1; font-family:inherit; font-size:15px; font-weight:700; color:#fff3da;
     background:rgba(255,247,234,.12); border:1.5px solid rgba(255,214,150,.55);
@@ -734,7 +734,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-150</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-151</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -12968,7 +12968,7 @@ var MP_ICE={ iceServers:[
 ]};
 var mp={
   peer:null, isHost:false, myId:null, roomCode:null, hostConn:null,
-  conns:{}, players:[], phase:"lobby", seekerId:null, botStates:{}, botAcc:0,
+  conns:{}, players:[], phase:"lobby", seekerId:null, seekerIds:[], ghostCount:1, botStates:{}, botAcc:0,
   timeLeft:0, timerAcc:0, stateAcc:0,
   remotes:{}, lastStates:{}, foundIds:{}, joinTimer:null, createTries:0,
   mapName:null, autoJoin:false, welcomed:false, lastStart:null,
@@ -13024,8 +13024,39 @@ function mpDedupePlayers(list){
   });
   return out;
 }
+/* 鬼數量可選 1 或 2：seekerIds 是權威清單，seekerId 保留第一位鬼相容舊版 */
+function mpIsSeekerId(id){
+  if(!id) return false;
+  if(mp.seekerIds&&mp.seekerIds.length) return mp.seekerIds.indexOf(id)>=0;
+  return id===mp.seekerId;
+}
+function mpSyncRoles(){
+  mp.players.forEach(function(pl){ pl.role=mpIsSeekerId(pl.id)?"seeker":"hider"; });
+}
+function mpSetSeekerIds(ids){
+  var out=[];
+  (ids||[]).forEach(function(id){
+    if(id&&out.indexOf(id)<0) out.push(id); /* 不限鬼數量：可多人當鬼、多人躲 */
+  });
+  mp.seekerIds=out;
+  mp.seekerId=out.length?out[0]:null;
+  mp.ghostCount=out.length;
+  mpSyncRoles();
+  return out;
+}
+function mpAdoptSeekers(msg){
+  if(!msg) return;
+  if(Array.isArray(msg.seekerIds)) mpSetSeekerIds(msg.seekerIds);
+  else if(msg.seekerId&&!(mp.seekerIds&&mp.seekerIds.length)) mpSetSeekerIds([msg.seekerId]);
+  else mpSyncRoles();
+}
+function mpSeekerNames(){
+  return mp.players.filter(function(pl){ return mpIsSeekerId(pl.id); })
+    .map(function(pl){ return pl.name+(pl.id===mp.myId?"（你）":""); });
+}
 function mpLobbyMsg(){
-  return { type:"lobby", players:mp.players, mapName:mpCurrentMapName(), seekerId:mp.seekerId, phase:mp.phase };
+  return { type:"lobby", players:mp.players, mapName:mpCurrentMapName(),
+    seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length, phase:mp.phase };
 }
 function mpStatus(text,isErr){
   var el=$("mpStatus");
@@ -13221,7 +13252,7 @@ function mpCleanupPeer(){
   mp.relayTopics=null; mp.relayOnMsg=null; mp.relayOnReady=null; mp.relayReconnecting=false; mpClearSession();
   mp.peer=null; mp.hostConn=null; mp.conns={};
   mp.isHost=false; mp.myId=null; mp.roomCode=null; mp.mapName=null;
-  mp.players=[]; mp.phase="lobby"; mp.seekerId=null; mp.botStates={}; mp.botAcc=0;
+  mp.players=[]; mp.phase="lobby"; mp.seekerId=null; mp.seekerIds=[]; mp.ghostCount=1; mp.botStates={}; mp.botAcc=0;
   mpClearRemotes();
   mpSetBusy(false);
   $("mpRoomBox").classList.remove("show");
@@ -13397,13 +13428,13 @@ function mpLobbyTopic(){ return "duomaomao/pda0916/lobby"; }
 function mpChatTopic(){ return "duomaomao/pda0916/chat"; }
 function mpPublishRoomListing(){
   if(!mp.isHost||!mp.hostReady||mp.transport!=="relay") return;
-  var sk=null; mp.players.forEach(function(pl){ if(pl.id===mp.seekerId) sk=pl; });
   var roster=mpDedupePlayers(mp.players);
+  var skNames=roster.filter(function(pl){ return mpIsSeekerId(pl.id); }).map(function(pl){ return pl.name; });
   mpRelayPublish(mpLobbyTopic(),{ code:mp.roomCode, hostId:mp.myId, hostName:mpName(),
-    seekerName:sk?sk.name:mpName(),
+    seekerName:skNames.length?skNames.join("、"):mpName(), ghostCount:(mp.seekerIds||[]).length,
     mapName:mpCurrentMapName(), players:roster.length,
     members:roster.slice(0,8).map(function(pl){ return { name:String(pl.name||"玩家").slice(0,12),
-      avatar:mpValidAvatar(pl.avatar)?pl.avatar:null, seeker:pl.id===mp.seekerId, bot:!!pl.bot }; }),
+      avatar:mpValidAvatar(pl.avatar)?pl.avatar:null, seeker:mpIsSeekerId(pl.id), bot:!!pl.bot }; }),
     phase:mp.phase, ts:Date.now() });
 }
 function mpRenderRoomList(){
@@ -13688,7 +13719,7 @@ function mpRelayHostPresence(){
 function mpRelayCreate(code){
   mpCleanupPeer();
   mp.isHost=true; mp.roomCode=code; mp.myId=mp.resumeId||mpUid(); mp.resumeId=null; mp.transport="relay"; mp.hostReady=false;
-  mp.seekerId=mp.myId; /* 建立房間預設房主當鬼，房主可在人員卡片改指定其他人 */
+  mpSetSeekerIds([mp.myId]); /* 建立房間預設房主當鬼，房主可選 1/2 個鬼並指定人選 */
   mpSetBusy(true);
   mpStatus("正在建立房間 "+code+"（中繼連線）……");
   var probed=false, occupiedBy=null;
@@ -13778,7 +13809,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-150）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-151）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13821,7 +13852,7 @@ function mpTryCreate(code){
       mpStatus("已重新連上，房間 "+mp.roomCode+" 等待朋友加入中。");
       return;
     }
-    mp.myId=id; mp.hostReady=true; mp.seekerId=id; /* 預設房主當鬼 */
+    mp.myId=id; mp.hostReady=true; mpSetSeekerIds([id]); /* 預設房主當鬼 */
     mpAliveSet("✅ 房間 "+code+" 等待朋友加入中（連線正常，請保持畫面開啟）");
     if(mp.keepTimer) clearInterval(mp.keepTimer);
     mp.keepTimer=setInterval(mpHostKeepAlive,4000);
@@ -14003,11 +14034,11 @@ function mpHostHello(fromId,rawName,resume,rawAvatar){
         mp.players.forEach(function(pl){ if(pl.id===fromId){ pl.name=name; pl.avatar=avatar; } });
         renderMpPlayers(); fpHudCache="";
         /* 同一位玩家斷線重連：只同步名單/階段，不重置他的位置與躲藏狀態 */
-        mpDirect(fromId,{ type:"welcome", myId:fromId, roomCode:mp.roomCode, players:mp.players, seekerId:mp.seekerId, mapName:mpCurrentMapName() });
+        mpDirect(fromId,{ type:"welcome", myId:fromId, roomCode:mp.roomCode, players:mp.players, seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length, mapName:mpCurrentMapName() });
         if((mp.phase==="hidePhase"||mp.phase==="seekPhase")&&mp.lastStart&&!resume){
           var spawns2={}; for(var k2 in mp.lastStart.spawns) spawns2[k2]=mp.lastStart.spawns[k2];
           var ls=mp.lastStates[fromId]; if(ls) spawns2[fromId]=[ls.x,ls.z];
-          mpDirect(fromId,{ type:"start", players:mp.players, seekerId:mp.seekerId,
+          mpDirect(fromId,{ type:"start", players:mp.players, seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
             base:mp.lastStart.base, items:mp.lastStart.items, spawns:spawns2, botStates:mp.botStates, mapName:mp.lastStart.mapName });
         }
         if(mp.phase!=="lobby") mpDirect(fromId,{ type:"phase", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft) });
@@ -14020,15 +14051,15 @@ function mpHostHello(fromId,rawName,resume,rawAvatar){
       /* 同一位朋友重複加入/舊連線殘留：移除同暱稱舊身分，名單只留一人 */
       mp.players.filter(function(pl){ return pl.name===name&&pl.id!==fromId&&!pl.host&&!pl.bot; })
         .forEach(function(pl){ delete mp.conns[pl.id]; delete mp.lastSeen[pl.id]; delete mp.lastStates[pl.id]; mpRemoveRemote(pl.id);
-        if(mp.seekerId===pl.id) mp.seekerId=fromId; /* 被指定當鬼的人換新身分重連，鬼身分跟著換過去 */
+        if(mpIsSeekerId(pl.id)) mpSetSeekerIds((mp.seekerIds||[]).map(function(x){ return x===pl.id?fromId:x; })); /* 被指定當鬼的人換新身分重連，鬼身分跟著換過去 */
         mpBroadcast({ type:"left", id:pl.id, name:pl.name }); });
       mp.players=mp.players.filter(function(pl){ return !(pl.name===name&&pl.id!==fromId&&!pl.host); });
       mp.conns[fromId]={ peer:fromId, open:true,
         send:function(m){ mpDirect(fromId,m); }, close:function(){} };
       mp.players=mp.players.filter(function(pl){ return pl.id!==fromId; });
       var inGame=(mp.phase==="hidePhase"||mp.phase==="seekPhase")&&mp.lastStart;
-      mp.players.push({ id:fromId, name:name, host:false, role:(mp.seekerId===fromId)?"seeker":"hider", avatar:avatar });
-      mpDirect(fromId,{ type:"welcome", myId:fromId, roomCode:mp.roomCode, players:mp.players, seekerId:mp.seekerId, mapName:mpCurrentMapName() });
+      mp.players.push({ id:fromId, name:name, host:false, role:mpIsSeekerId(fromId)?"seeker":"hider", avatar:avatar });
+      mpDirect(fromId,{ type:"welcome", myId:fromId, roomCode:mp.roomCode, players:mp.players, seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length, mapName:mpCurrentMapName() });
       if(inGame){
         /* 遊戲進行中點連結進來也直接進遊戲（當躲的人），不用等下一局 */
         var spawns={};
@@ -14036,7 +14067,7 @@ function mpHostHello(fromId,rawName,resume,rawAvatar){
         var hi=mp.players.filter(function(pl){ return pl.role==="hider"; }).length-1;
         spawns[fromId]=[MAP_SPAWN[currentBase][0]+(hi%3-1)*0.55,
                            MAP_SPAWN[currentBase][1]+Math.floor(hi/3)*0.55];
-        mpDirect(fromId,{ type:"start", players:mp.players, seekerId:mp.seekerId,
+        mpDirect(fromId,{ type:"start", players:mp.players, seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
           base:mp.lastStart.base, items:mp.lastStart.items, spawns:spawns,
           botStates:mp.botStates, mapName:mp.lastStart.mapName });
         mpDirect(fromId,{ type:"phase", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft) });
@@ -14071,16 +14102,21 @@ function mpPlayerLeft(id){
   delete mp.lastSeen[id];
   delete mp.lastStates[id];
   mpRemoveRemote(id);
-  if(mp.phase==="lobby"&&mp.seekerId===id){
-    mp.seekerId=mp.myId; /* 被指定當鬼的人離開，自動換回房主當鬼 */
-    mp.players.forEach(function(pl){ pl.role=(pl.id===mp.seekerId)?"seeker":"hider"; });
+  var wasSeeker=mpIsSeekerId(id);
+  if(wasSeeker){
+    mpSetSeekerIds((mp.seekerIds||[]).filter(function(x){ return x!==id; }));
   }
   mpBroadcast(mpLobbyMsg());
   mpBroadcast({ type:"left", id:id, name:gone?gone.name:"玩家" });
   renderMpPlayers();
   if(mp.phase!=="lobby"){
-    if(id===mp.seekerId){
+    if(wasSeeker&&!(mp.seekerIds&&mp.seekerIds.length)){
       mpEndGame(false,"找的人離開了","找的人中途離開，這局結束。回到大廳重新分配角色再玩一次！");
+    }else if(wasSeeker){
+      showToast("一位鬼離開了，剩下的鬼繼續找人！",3000);
+      mpBroadcast({ type:"timer", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft),
+        foundIds:Object.keys(mp.foundIds), seekerId:mp.seekerId,
+        seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length, players:mp.players });
     }else{
       mp.foundIds[id]=true;
       mpCheckAllFound();
@@ -14109,7 +14145,7 @@ function mpSend(msg){
       mp.lastStates[mp.myId]={ x:msg.x, y:msg.y, z:msg.z, face:msg.face, hidden:msg.hidden, found:msg.found, pose:msg.pose, style:msg.style, climb:msg.climb, run:msg.run };
       mpBroadcast({ type:"state", from:mp.myId, x:msg.x, y:msg.y, z:msg.z, face:msg.face,
         hidden:msg.hidden, found:msg.found, pose:msg.pose, style:msg.style, climb:msg.climb, run:msg.run,
-        name:msg.name||mpName(), role:G.mpRole, seekerId:mp.seekerId });
+        name:msg.name||mpName(), role:G.mpRole, seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length });
       return;
     }
     if(msg.type==="paint"){
@@ -14214,46 +14250,49 @@ function mpSyncBots(dt){
       hidden:!found, found:found, pose:st.pose, style:st.style, climb:0, run:0 };
     mpBroadcast({ type:"state", from:id, x:st.x, y:st.y||0, z:st.z, face:st.face||0,
       hidden:!found, found:found, pose:st.pose, style:st.style, climb:0, jump:0, run:0,
-      camo:st.camo, name:pl.name, role:"hider", seekerId:mp.seekerId });
+      camo:st.camo, name:pl.name, role:"hider", seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length });
   });
 }
-/* 房主指定誰當鬼：預設房主，點人員卡片「設為鬼」換人，同步所有人 */
+/* 房主點人員卡切換鬼/人：不限數量，可多人當鬼、多人躲；至少 1 鬼 1 躲才能開始 */
 function mpSetSeeker(id){
   if(!mp.isHost||mp.phase!=="lobby") return;
   var target=null;
   mp.players.forEach(function(pl){ if(pl.id===id) target=pl; });
-  if(!target||target.bot||mp.seekerId===id) return; /* 電腦固定躲藏同伴，不指定當鬼 */
+  if(!target||target.bot) return; /* 電腦固定躲藏同伴，不指定當鬼 */
   ensureAudio(); sfxPop();
-  mp.seekerId=id;
-  mp.players.forEach(function(pl){ pl.role=(pl.id===id)?"seeker":"hider"; });
-  mpBroadcast(mpLobbyMsg()); /* 名單+seekerId 同步給所有加入者，卡片即時換鬼/躲標籤 */
+  var cur=(mp.seekerIds||[]).slice();
+  if(mpIsSeekerId(id)){
+    mpSetSeekerIds(cur.filter(function(x){ return x!==id; }));
+    mpStatus("已把 "+target.name+" 設定為人（躲的人）。現在鬼："+(mpSeekerNames().join("、")||"還沒有鬼")+"；至少要 1 個鬼、1 位躲的人才能開始。");
+  }else{
+    cur.push(id); mpSetSeekerIds(cur);
+    mpStatus("已把 "+target.name+" 設定為鬼。現在鬼（"+cur.length+" 人）："+mpSeekerNames().join("、")+"，其他人躲；至少要留 1 位躲的人才能開始。");
+  }
+  mpBroadcast(mpLobbyMsg()); /* 名單+鬼清單同步給所有加入者，卡片即時換鬼/人標籤 */
   if(typeof mpPublishRoomListing==="function") mpPublishRoomListing();
-  renderMpPlayers();
-  mpStatus(id===mp.myId
-    ? "換回你（房主）當鬼，朋友都躲。按「開始多人遊戲」就開始。"
-    : "已指定 "+target.name+" 當鬼，你（房主）改成躲的人。按「開始多人遊戲」後，"+target.name+" 是鬼、你在躲藏階段躲好。");
+  renderMpPlayers(); fpHudCache="";
 }
 function renderMpPlayers(){
   mp.players=mpDedupePlayers(mp.players);
-  /* 房主端保險：指定的鬼不在名單（離開/舊狀態）就換回房主，永遠只有一個鬼 */
-  if(mp.isHost&&mp.phase==="lobby"&&mp.players.length&&
-     !mp.players.some(function(pl){ return pl.id===mp.seekerId; })){
-    mp.seekerId=mp.myId;
-    mp.players.forEach(function(pl){ pl.role=(pl.id===mp.seekerId)?"seeker":"hider"; });
-  }
+  /* 房主端保險：鬼清單只留名單內的真人（可以暫時 0 個鬼，開始按鈕會提示補） */
+  if(mp.isHost&&mp.phase==="lobby"&&mp.players.length){
+    var valid=(mp.seekerIds||[])
+      .filter(function(id){ return mp.players.some(function(pl){ return pl.id===id&&!pl.bot; }); });
+    mpSetSeekerIds(valid);
+  }else mpSyncRoles();
   var box=$("mpPlayers");
   box.innerHTML="";
   if(!mp.players.length) return;
   var head=document.createElement("div");
   head.className="mpLabel mpPlayersHead";
-  var seekerCount=mp.players.filter(function(pl){return mp.seekerId?pl.id===mp.seekerId:pl.role==="seeker";}).length;
+  var seekerCount=mp.players.filter(function(pl){return mpIsSeekerId(pl.id);}).length;
   head.innerHTML="<span>👥 人員 <b>"+mp.players.length+" / 8</b></span><small>🔴 鬼 "+seekerCount+" 人・🟢 躲的人 "+(mp.players.length-seekerCount)+" 人</small>";
   box.appendChild(head);
   var grid=document.createElement("div"); grid.className="mpPlayerGrid"; box.appendChild(grid);
   mp.players.forEach(function(pl){
     var row=document.createElement("div");
     row.className="mpPlayer";
-    var isSeeker=mp.seekerId?(pl.id===mp.seekerId):(pl.role==="seeker"||pl.host);
+    var isSeeker=mpIsSeekerId(pl.id);
     if(mpValidAvatar(pl.avatar)){
       var ava=document.createElement("img"); ava.className="mpAva"; ava.src=pl.avatar; ava.alt="";
       row.appendChild(ava);
@@ -14286,10 +14325,11 @@ function renderMpPlayers(){
       rmBtn.setAttribute("aria-label","移除 "+pl.name);
       (function(pid){ rmBtn.addEventListener("click",function(){ mpRemoveBot(pid); }); })(pl.id);
       row.appendChild(rmBtn);
-    }else if(mp.isHost&&mp.phase==="lobby"&&!isSeeker){
+    }else if(mp.isHost&&mp.phase==="lobby"&&!pl.bot){
       var setBtn=document.createElement("button");
-      setBtn.type="button"; setBtn.className="mpSetSeeker"; setBtn.textContent="設為鬼";
-      setBtn.setAttribute("aria-label","指定 "+pl.name+" 當鬼");
+      setBtn.type="button"; setBtn.className="mpSetSeeker";
+      setBtn.textContent=isSeeker?"設定人":"設定鬼";
+      setBtn.setAttribute("aria-label",isSeeker?("把 "+pl.name+" 設定為人，躲的人"):("把 "+pl.name+" 設定為鬼"));
       (function(pid){ setBtn.addEventListener("click",function(){ mpSetSeeker(pid); }); })(pl.id);
       row.appendChild(setBtn);
     }
@@ -14309,20 +14349,22 @@ function renderMpPlayers(){
     }
     grid.appendChild(empty);
   }
-  var seekerPl=null;
-  mp.players.forEach(function(pl){ if(pl.id===mp.seekerId) seekerPl=pl; });
-  var seekerName=seekerPl?(seekerPl.name+(seekerPl.id===mp.myId?"（你）":"")):"房主";
+  var seekerName=mpSeekerNames().join("、")||"房主";
   $("mpSeekerInfo").textContent="👻 鬼（找的人）："+seekerName+
-    (mp.isHost&&mp.phase==="lobby"?"　・　點空位加電腦，點「設為鬼」可換人當鬼":"");
+    (mp.isHost&&mp.phase==="lobby"?"　・　點人員卡「設定鬼／設定人」切換，可多人當鬼；點空位加電腦":"");
   $("mpSeekerRow").classList.toggle("show",mp.phase==="lobby"&&!!mp.roomCode);
   var startBtn=$("mpStart");
   startBtn.classList.toggle("show",mp.isHost&&mp.phase==="lobby");
-  startBtn.disabled=mp.players.length<2;
-  startBtn.classList.toggle("hasPlayers",mp.players.length>=2);
+  var hiderCount=mp.players.length-seekerCount;
+  var canStart=mp.players.length>=2&&seekerCount>=1&&hiderCount>=1;
+  startBtn.disabled=!canStart;
+  startBtn.classList.toggle("hasPlayers",canStart);
   var botCount=mp.players.filter(mpIsBot).length;
   startBtn.textContent=mp.players.length<2
     ? "等待朋友加入，或點空位加電腦"
-    : "✨ 開始多人遊戲（"+mp.players.length+" 人"+(botCount?"，含電腦 "+botCount:"")+"）✨";
+    : seekerCount<1 ? "還沒有鬼，點一位人員「設定鬼」"
+    : hiderCount<1 ? "還沒有躲的人，點一位「設定人」或點空位加電腦"
+    : "✨ 開始多人遊戲（"+mp.players.length+" 人・"+seekerCount+" 個鬼"+(botCount?"，含電腦 "+botCount:"")+"）✨";
 }
 /* ---- 遠端玩家人物 ---- */
 function mpNameSprite(name){
@@ -14351,15 +14393,13 @@ function mpReconcilePlayers(){
      每位遠端人物的鬼/人造型跟 seekerId 同步 */
   if(mp.myId&&!mp.players.some(function(pl){ return pl.id===mp.myId; })){
     mp.players.push({ id:mp.myId, name:mpName(), host:!!mp.isHost,
-      role:(mp.seekerId&&mp.myId===mp.seekerId)?"seeker":"hider",
+      role:mpIsSeekerId(mp.myId)?"seeker":"hider",
       avatar:myAvatar||null });
   }
-  mp.players.forEach(function(pl){
-    if(mp.seekerId) pl.role=(pl.id===mp.seekerId)?"seeker":"hider";
-  });
+  mpSyncRoles();
   var me=null; mp.players.forEach(function(pl){ if(pl.id===mp.myId) me=pl; });
-  if(G.multi&&(me||mp.seekerId)){
-    G.mpRole=(mp.seekerId&&mp.myId===mp.seekerId)?"seeker":(me?me.role:G.mpRole);
+  if(G.multi&&(me||(mp.seekerIds&&mp.seekerIds.length))){
+    G.mpRole=mpIsSeekerId(mp.myId)?"seeker":(me?me.role:G.mpRole);
     G.mode=G.mpRole==="seeker"?"seek":"hide";
     if(G.mpRole==="seeker"){ G.hiddenSpot=null; G.checking=false; }
   }
@@ -14369,7 +14409,7 @@ function mpReconcilePlayers(){
     if(r&&r.hasState&&r.lastStateAt&&Date.now()-r.lastStateAt<6000){
       /* 名單漏了但人還在同步位置:補回名單,不要刪掉人物害揮打跳過他 */
       mp.players.push({ id:id, name:r.name||"玩家", host:false,
-        role:(mp.seekerId&&id===mp.seekerId)?"seeker":"hider", avatar:null });
+        role:mpIsSeekerId(id)?"seeker":"hider", avatar:null });
     }else mpRemoveRemote(id);
   });
   if(G.multi) mp.players.forEach(function(pl){ if(pl.id!==mp.myId) mpEnsureRemote(pl); });
@@ -14380,7 +14420,7 @@ function mpEnsureRemote(pl){
   if(r){
     /* 角色以最新名單/seekerId 為準:重連換 id 或下一局換鬼時,
        舊人物不能還停在上一局的「人」造型(湯圓是鬼卻顯示人就是這個原因) */
-    var wantRole=(mp.seekerId&&pl.id===mp.seekerId)?"seeker":(mp.seekerId?"hider":(pl.role||r.role));
+    var wantRole=((mp.seekerIds&&mp.seekerIds.length)||mp.seekerId)?(mpIsSeekerId(pl.id)?"seeker":"hider"):(pl.role||r.role);
     if(wantRole&&wantRole!==r.role){
       r.role=wantRole;
       if(wantRole==="seeker") mpPaintSolid(r.paintSet,"#f4f4f8");
@@ -14398,7 +14438,7 @@ function mpEnsureRemote(pl){
   var set=makePaintSet();
   var kid=makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff,
     ears:false, tail:false, scale:HIDDEN_SCALE, paintSet:set });
-  var role0=(mp.seekerId&&pl.id===mp.seekerId)?"seeker":(mp.seekerId?"hider":pl.role);
+  var role0=((mp.seekerIds&&mp.seekerIds.length)||mp.seekerId)?(mpIsSeekerId(pl.id)?"seeker":"hider"):pl.role;
   if(role0==="seeker"){kid.group.scale.setScalar(HUNTER_SCALE);mpPaintSolid(set,"#f4f4f8");}
   kid.hand=makeLoveHand(kid.armL); /* 右手拿 */
   kid.hand.visible=(role0==="seeker"); if(kid.setGhost) kid.setGhost(role0==="seeker");
@@ -14437,7 +14477,7 @@ function mpUpdateRemotes(dt){
     if(moving) r.walk+=dt*11;   /* 遠端正常跑步動畫 */
     r.kid.jumping=!!(r.climb||r.jump);
     r.kid.climbing=!!r.climb;
-    r.kid.climbGap=((mp.seekerId?id===mp.seekerId:r.role==="seeker")?0.077:0.049);   /* 遠端貼牆完整人物跟本機同一算法 */
+    r.kid.climbGap=(mpIsSeekerId(id)?0.077:0.049);   /* 遠端貼牆完整人物跟本機同一算法 */
     /* 遠端玩家一樣：地面移動正常跑步並解除姿勢；爬到高處可保持/變換姿勢，跳躍不做動作 */
     animateKid(r.kid,moving&&!r.climb,r.walk,dt,0,
       (((!moving||r.climb)&&r.role==="hider"&&!r.found))?(r.pose||0):null);
@@ -14445,7 +14485,7 @@ function mpUpdateRemotes(dt){
     var hideFromSeeker=(G.mpRole==="seeker"&&G.phase==="hidePhase"&&r.role==="hider");
     g.visible=!hideFromSeeker && !r.kid.flattenDone;   /* 被拍扁後消失，不再出現 */
     r.label.visible=!(r.hidden&&!r.found) && !r.found;
-    if(mp.seekerId) r.role=(id===mp.seekerId)?"seeker":"hider"; /* 鬼造型以 seekerId 為準,對方看到的鬼一定是幽靈不是小白人 */
+    r.role=mpIsSeekerId(id)?"seeker":"hider"; /* 鬼造型以鬼清單為準,兩位鬼在對方畫面都是幽靈不是小白人 */
     if(r.kid.hand) r.kid.hand.visible=(r.role==="seeker"); if(r.kid.setGhost) r.kid.setGhost(r.role==="seeker");
   }
   /* 本機狀態同步（約每秒 10 次） */
@@ -14454,7 +14494,7 @@ function mpUpdateRemotes(dt){
     mp.stateAcc=0;
     mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace,
       hidden:!!G.hiddenSpot&&!G.mpFound, found:G.mpFound, pose:G.pose, style:myStyle,
-      name:mpName(), role:G.mpRole, seekerId:mp.seekerId,
+      name:mpName(), role:G.mpRole, seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
       climb:G.climb?1:0, jump:G.jumpT>0?1:0, run:G.moving?1:0 });   /* 爬牆與跳躍分開同步，遠端才分得出高處姿勢 */
   }
 }
@@ -14495,7 +14535,7 @@ function mpHostHandle(msg,fromId){
     mpApplyState(fromId,msg);
     mpBroadcast({ type:"state", from:fromId, x:msg.x, y:msg.y, z:msg.z, face:msg.face,
       hidden:msg.hidden, found:msg.found, pose:msg.pose, style:msg.style, climb:msg.climb, run:msg.run,
-      name:msg.name, role:msg.role, seekerId:mp.seekerId },fromId);
+      name:msg.name, role:msg.role, seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length },fromId);
   }else if(msg.type==="propMove"){
     mpApplyPropMove(msg.id,msg.x,msg.z);
     mpBroadcast({ type:"propMove", id:msg.id, x:msg.x, z:msg.z },fromId);
@@ -14521,22 +14561,24 @@ function mpHostHandle(msg,fromId){
 function mpApplyState(id,msg){
   var pl=null;
   mp.players.forEach(function(x){ if(x.id===id) pl=x; });
-  if(msg.seekerId) mp.seekerId=msg.seekerId;
-  if(msg.role==="seeker") mp.seekerId=id;
+  if(Array.isArray(msg.seekerIds)&&msg.seekerIds.length&&!mp.isHost) mpAdoptSeekers(msg);
+  else if(msg.role==="seeker"&&!mpIsSeekerId(id)&&
+          mp.players.some(function(x){ return x.id===id&&!x.bot; })){
+    /* 狀態說他是鬼但清單漏了：補進清單，不要把其他鬼擠掉 */
+    mpSetSeekerIds((mp.seekerIds||[]).concat([id]));
+  }
   if(!pl){
     /* 名單漏了這個人但他還在同步:補回名單+人物,否則鬼揮打會跳過他、造型也不同步 */
     pl={ id:id, name:String(msg.name||"玩家").slice(0,12), host:false,
-      role:(mp.seekerId&&id===mp.seekerId)?"seeker":"hider", avatar:null };
+      role:mpIsSeekerId(id)?"seeker":"hider", avatar:null };
     mp.players.push(pl); mp.players=mpDedupePlayers(mp.players);
     renderMpPlayers(); fpHudCache="";
   }
   if(msg.name&&pl.name!==msg.name){ pl.name=String(msg.name).slice(0,12); fpHudCache=""; }
-  if(mp.seekerId) pl.role=(id===mp.seekerId)?"seeker":"hider";
-  else if(msg.role) pl.role=msg.role;
+  pl.role=mpIsSeekerId(id)?"seeker":"hider";
   var r=mpEnsureRemote(pl);
   r.lastStateAt=Date.now();
-  if(mp.seekerId) r.role=(id===mp.seekerId)?"seeker":"hider";
-  else if(msg.role) r.role=msg.role;
+  r.role=pl.role;
   if(!r.hasState){ r.kid.group.position.set(msg.x,0,msg.z); }
   r.x=msg.x; r.y=msg.y||0; r.z=msg.z; r.face=msg.face;
   r.hidden=!!msg.hidden&&!mp.foundIds[id];
@@ -14568,8 +14610,7 @@ function mpDispatch(msg,fromId){
     mpSetBusy(false);
     mp.welcomed=true;
     mp.myId=msg.myId; mp.roomCode=msg.roomCode; mp.players=mpDedupePlayers(msg.players);
-    if(msg.seekerId) mp.seekerId=msg.seekerId;
-    if(mp.seekerId) mp.players.forEach(function(pl){ pl.role=(pl.id===mp.seekerId)?"seeker":"hider"; });
+    mpAdoptSeekers(msg);
     mp.mapName=msg.mapName||null; mpSaveSession();
     mpShowRoomBox();
     renderMpPlayers();
@@ -14598,7 +14639,7 @@ function mpDispatch(msg,fromId){
     }
   }else if(msg.type==="lobby"){
     mp.players=mpDedupePlayers(msg.players);
-    if(msg.seekerId) mp.seekerId=msg.seekerId;
+    mpAdoptSeekers(msg);
     mpReconcilePlayers();
     if(msg.mapName) mp.mapName=msg.mapName;
     mpSyncMapInfo();
@@ -14610,7 +14651,7 @@ function mpDispatch(msg,fromId){
   }else if(msg.type==="phase"){
     mpSetPhase(msg.phase,msg.timeLeft);
   }else if(msg.type==="timer"){
-    if(msg.seekerId) mp.seekerId=msg.seekerId;
+    mpAdoptSeekers(msg);
     if(Array.isArray(msg.players)&&msg.players.length){
       mp.players=mpDedupePlayers(msg.players); mpReconcilePlayers();
     }
@@ -14666,15 +14707,25 @@ function mpHostStart(){
     renderMpPlayers();
     return;
   }
-  var seekerId=(mp.seekerId&&mp.players.some(function(pl){ return pl.id===mp.seekerId&&!pl.bot; }))
-    ? mp.seekerId : mp.myId; /* 預設房主當鬼；指定真人當鬼；電腦固定躲藏 */
-  mp.seekerId=seekerId;
-  mp.players.forEach(function(pl){ pl.role=(pl.id===seekerId)?"seeker":"hider"; });
+  var seekers=(mp.seekerIds||[]).filter(function(id){
+    return mp.players.some(function(pl){ return pl.id===id&&!pl.bot; });
+  });
+  mpSetSeekerIds(seekers);
+  if(!seekers.length){
+    mpStatus("還沒有鬼。點一位人員的「設定鬼」後再開始（至少 1 個鬼、1 位躲的人）。");
+    showToast("還沒有鬼，點一位人員「設定鬼」後再開始。",3200);
+    renderMpPlayers(); return;
+  }
+  if(!mp.players.some(function(pl){ return pl.role==="hider"; })){
+    mpStatus("還沒有躲的人。點一位人員「設定人」，或點空位加電腦躲藏同伴後再開始。");
+    showToast("還沒有躲的人，設定一位人或點空位加電腦後再開始。",3200);
+    renderMpPlayers(); return;
+  }
   var entry=doorEntry();
   var spawns={};
-  var hi=0;
+  var hi=0, gi=0;
   mp.players.forEach(function(pl){
-    if(pl.role==="seeker") spawns[pl.id]=entry;
+    if(pl.role==="seeker"){ spawns[pl.id]=[entry[0]+(gi%3-1)*0.55,entry[1]+Math.floor(gi/3)*0.55]; gi++; }
     else{
       spawns[pl.id]=[MAP_SPAWN[currentBase][0]+(hi%3-1)*0.55,
                      MAP_SPAWN[currentBase][1]+Math.floor(hi/3)*0.55];
@@ -14682,7 +14733,8 @@ function mpHostStart(){
     }
   });
   var botStates=mpMakeBotStates(); /* 電腦依目前地圖挑躲藏點、姿勢與保護色 */
-  var msg={ type:"start", players:mp.players, seekerId:seekerId,
+  var msg={ type:"start", players:mp.players, seekerId:mp.seekerId,
+    seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
     base:currentBase, items:currentItemState(currentBase), spawns:spawns,
     botStates:botStates, mapName:mpCurrentMapName() };
   mp.lastStart=msg;
@@ -14693,8 +14745,7 @@ function mpStartGame(msg){
   mpAutoJoinHide();
   mp.autoJoin=false;
   mp.players=mpDedupePlayers(msg.players&&msg.players.length?msg.players:mp.players);
-  mp.seekerId=msg.seekerId;
-  mp.players.forEach(function(pl){ if(mp.seekerId) pl.role=(pl.id===mp.seekerId)?"seeker":"hider"; });
+  mpAdoptSeekers(msg);
   mp.phase="hidePhase";
   mpPublishRoomListing();
   mp.foundIds={};
@@ -14707,7 +14758,7 @@ function mpStartGame(msg){
   mp.players.forEach(function(pl){ if(pl.id===mp.myId) me=pl; });
   /* 鬼身分以 seekerId 為準：名單漏了自己/角色欄位殘留時，
      被指定當鬼的人也不能被誤判成躲的人而自動躲好卡住 */
-  G.mpRole=(mp.seekerId&&mp.myId===mp.seekerId)?"seeker":(me?me.role:"hider");
+  G.mpRole=mpIsSeekerId(mp.myId)?"seeker":(me?me.role:"hider");
   if(G.mpRole==="seeker"){ G.hiddenSpot=null; G.checking=false; }
   G.mode=G.mpRole==="seeker"?"seek":"hide";
   G.phase="hidePhase";
@@ -14731,7 +14782,7 @@ function mpStartGame(msg){
     mpPaintSolid(paintParts,"#f4f4f8");
     player.group.scale.setScalar(HIDDEN_SCALE);
     setHUD("你是找的人！等躲的人躲好……","躲藏階段");
-    showToast("你是找的人！躲的人有 "+fmtTime(hideSecs())+"躲藏和上保護色，你先在門口等，時間到就開始找！",4600);
+    showToast("你是找的人！"+((mp.seekerIds||[]).length>1?"這局有 "+(mp.seekerIds||[]).length+" 個鬼一起找，":"")+"躲的人有 "+fmtTime(hideSecs())+"躲藏和上保護色，你先在門口等，時間到就開始找！",4600);
   }else{
     player.group.scale.setScalar(HIDDEN_SCALE);
     setHUD("走到想躲的位置站好就好","不用按按鈕");
@@ -14745,7 +14796,7 @@ function mpStartGame(msg){
   syncBrushVisibility();   /* 躲的人一進遊戲就有水彩筆，鬼沒有 */
   renderMpPlayers();
   sfxGiggle();
-  mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace, hidden:false, found:false, pose:G.pose, style:myStyle });
+  mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace, hidden:false, found:false, pose:G.pose, style:myStyle, name:mpName(), role:G.mpRole, seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length });
   if(G.mpRole==="hider") mpSendPaint();
 }
 function mpSetPhase(phase,timeLeft){
@@ -14755,7 +14806,7 @@ function mpSetPhase(phase,timeLeft){
   G.timeLeft=timeLeft; mp.timeLeft=timeLeft;
   if(phase==="seekPhase"){
     /* 找人階段開始不強制收起顏色列，使用者點開的就留著 */
-    if(G.mpRole==="seeker"||(mp.seekerId&&mp.myId===mp.seekerId)){
+    if(G.mpRole==="seeker"||mpIsSeekerId(mp.myId)){
       G.mpRole="seeker"; G.mode="seek";
       G.hiddenSpot=null; G.checking=false; G.climb=false; G.mpFound=false;
       if(typeof resumePlay==="function") resumePlay();
@@ -14791,7 +14842,8 @@ function mpUpdateTimers(dt){
       mp.timerAcc=0;
       mpBroadcast({ type:"timer", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft),
         foundIds:Object.keys(mp.foundIds), seekerId:mp.seekerId,
-        players:mp.players }); /* 名單/鬼身分/階段持續校正,漏收 phase 也能自己修好,鬼不會卡住不能動 */
+        seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
+        players:mp.players }); /* 名單/鬼清單/階段持續校正,漏收 phase 也能自己修好,鬼不會卡住不能動 */
     }
     if(mp.timeLeft<=0 && !mp.endPending){
       if(mp.phase==="hidePhase"){
@@ -14823,7 +14875,7 @@ function mpPressAction(){
     for(var id in mp.remotes){
       var r=mp.remotes[id];
       var rpl=null; mp.players.forEach(function(pl){ if(pl.id===id) rpl=pl; });
-      var rRole=(mp.seekerId&&id===mp.seekerId)?"seeker":"hider"; /* 只有一個鬼,其餘遠端人物都是躲的人,角色欄位遺失也不能跳過 */
+      var rRole=mpIsSeekerId(id)?"seeker":"hider"; /* 兩位鬼都不能被打，其餘遠端人物都是躲的人 */
       if(id===mp.myId||rRole!=="hider"||r.found||mp.foundIds[id]) continue;
       /* 同步位置與畫面上實際位置取較近者:任一邊延遲/殘留舊位置,
          人明明站在鬼旁邊也不能揮了完全沒反應 */
@@ -14858,13 +14910,14 @@ function mpValidateFound(seekerId,targetId,claimPos){
   if(!mp.isHost){ reject0(); return; }
   if(mp.phase!=="seekPhase"&&G.multi&&G.phase==="seekPhase") mp.phase="seekPhase"; /* 階段欄位不同步不能讓揮打完全沒反應 */
   if(mp.phase!=="seekPhase"){ reject0(); return; }
-  if(seekerId!==mp.seekerId){
+  if(!mpIsSeekerId(seekerId)){
     var claimer=null; mp.players.forEach(function(x){ if(x.id===seekerId) claimer=x; });
-    if((seekerId===mp.myId&&G.mpRole==="seeker")||(claimer&&claimer.role==="seeker")){
-      mp.seekerId=seekerId; /* seekerId 殘留舊值:以實際揮打的鬼為準並校正 */
-      mp.players.forEach(function(x){ x.role=(x.id===seekerId)?"seeker":"hider"; });
+    if((seekerId===mp.myId&&G.mpRole==="seeker")||(claimer&&claimer.role==="seeker"&&!claimer.bot)){
+      /* 鬼清單殘留舊值:以實際揮打的鬼為準補進清單，不擠掉另一位鬼 */
+      mpSetSeekerIds((mp.seekerIds||[]).concat([seekerId]));
     }else{ reject0(); return; }
   }
+  if(mpIsSeekerId(targetId)){ reject0(); return; } /* 鬼不能打鬼 */
   if(mp.foundIds[targetId]) return;
   if(!mp.players.some(function(x){ return x.id===targetId; })&&mp.remotes[targetId]){
     mp.players.push({ id:targetId, name:mp.remotes[targetId].name||"玩家", host:false, role:"hider", avatar:null });
@@ -15184,7 +15237,7 @@ function updatePlayer(dt){
     (G.phase==="seekPhase" && !G.hiddenSpot) ||
     (G.phase==="end"));   /* 被拍扁後不能再移動（單人多人一致） */
   if(G.multi){
-    var amSeeker=(G.mpRole==="seeker"||(typeof mp!=="undefined"&&mp.seekerId&&mp.myId===mp.seekerId));
+    var amSeeker=(G.mpRole==="seeker"||(typeof mp!=="undefined"&&mpIsSeekerId(mp.myId)));
     canMove = (amSeeker ? (G.phase==="seekPhase")
       : (!G.mpFound && G.mpRole==="hider" && (G.phase==="hidePhase"||G.phase==="seekPhase") && !G.hiddenSpot));
     /* 鬼找人階段永遠可移動，不被 mpFound/hiddenSpot 殘留狀態卡住 */
@@ -15473,14 +15526,14 @@ function updateFpHud(){
   if(G.multi && mp.players.length){
     mp.players.forEach(function(pl){
       rows.push({id:pl.id,name:pl.name+(pl.id===mp.myId?"（你）":""),
-        seeker:(mp.seekerId?pl.id===mp.seekerId:pl.role==="seeker")||(pl.id===mp.myId&&G.mpRole==="seeker"),
+        seeker:mpIsSeekerId(pl.id)||(pl.id===mp.myId&&G.mpRole==="seeker"),
         avatar:mpValidAvatar(pl.avatar)?pl.avatar:null,
         found:!!(mp.foundIds&&mp.foundIds[pl.id])});
     });
     Object.keys(mp.remotes||{}).forEach(function(id){
       if(mp.players.some(function(pl){ return pl.id===id; })) return;
       var r=mp.remotes[id];
-      rows.push({id:id,name:r.name||"玩家",seeker:!!(mp.seekerId&&id===mp.seekerId),
+      rows.push({id:id,name:r.name||"玩家",seeker:mpIsSeekerId(id),
         avatar:null,found:!!(mp.foundIds&&mp.foundIds[id])});
     });
   }else if(G.mode==="seek"){
@@ -15623,11 +15676,21 @@ function setHunterOverlay(root){
   });
   hunterOverlay={root:root,parts:parts};
 }
-function visibleHunter(){
+function visibleHunterGroup(){
   if(G.mode!=="hide" || (G.phase!=="seekPhase")) return null;
-  if(!G.multi) return seeker.group.visible?seeker.group.position:null;
-  var remote=mp.remotes[mp.seekerId];
-  return remote && remote.hasState ? remote.kid.group.position : null;
+  if(!G.multi) return seeker.group.visible?seeker.group:null;
+  var best=null,bestD=1e9;
+  (mp.seekerIds&&mp.seekerIds.length?mp.seekerIds:[mp.seekerId]).forEach(function(id){
+    var remote=id?mp.remotes[id]:null;
+    if(!remote||!remote.hasState) return;
+    var d=remote.kid.group.position.distanceTo(playerPos);
+    if(d<bestD){ bestD=d; best=remote.kid.group; }
+  });
+  return best;
+}
+function visibleHunter(){
+  var g=visibleHunterGroup();
+  return g?g.position:null;
 }
 $("ghostRadar").addEventListener("click",function(){
   var p=visibleHunter();
@@ -15639,7 +15702,7 @@ $("ghostRadar").addEventListener("click",function(){
 var hunterPoint=new THREE.Vector3(), hunterView=new THREE.Vector3();
 function updateHunterIndicator(){
   var p=visibleHunter(),radar=$("ghostRadar"),mark=$("ghostMark");
-  setHunterOverlay(p?(G.multi?mp.remotes[mp.seekerId].kid.group:seeker.group):null);
+  setHunterOverlay(visibleHunterGroup());
   radar.hidden=!p;
   if(!p){mark.hidden=true;return;}
   camera.updateMatrixWorld();
@@ -15833,7 +15896,7 @@ function setMove(n){   /* 五種姿勢，由左到右一排：站立/殭屍/趴�
   try{ if(mp&&mp.phase&&mp.phase!=="lobby"&&mp.phase!=="end")
     mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace,
       hidden:!!G.hiddenSpot&&!G.mpFound, found:G.mpFound, pose:G.pose, style:myStyle,
-      name:mpName(), role:G.mpRole, seekerId:mp.seekerId,
+      name:mpName(), role:G.mpRole, seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
       climb:G.climb?1:0, jump:G.jumpT>0?1:0, run:G.moving?1:0 }); }catch(e){}
 }; });
 $("btnWhistle").onclick=function(){ blowWhistle(); };
@@ -15915,7 +15978,7 @@ function updateSight(dt){
   var p=visibleHunter();
   fan.visible=!!p && !G.mpFound;
   if(!fan.visible){exposure=0;return;}
-  var face=(G.multi?mp.remotes[mp.seekerId].kid.group:seeker.group).rotation.y;
+  var _hg=visibleHunterGroup(); var face=(_hg?_hg.rotation.y:seeker.group.rotation.y);
   fan.position.set(p.x,.047,p.z);
   for(var i=0;i<=visionSteps;i++){
     var a=face+visionAngle*(2*i/visionSteps-1),d=sightLength(p,a);
@@ -15943,7 +16006,7 @@ function canSpot(){
    鏡頭在小人後上方、往前看房間，從頭到尾都看得到自己的小人物；
    手指滑螢幕轉視角，搖桿移動。 */
 var eyeHSm=null, bobPhase=0, fpHand=null;
-function isSeekerRole(){ return G.mode==="seek" || (G.multi && (G.mpRole==="seeker"||(typeof mp!=="undefined"&&mp.seekerId&&mp.myId===mp.seekerId))); }
+function isSeekerRole(){ return G.mode==="seek" || (G.multi && (G.mpRole==="seeker"||(typeof mp!=="undefined"&&mpIsSeekerId(mp.myId)))); }
 function buildFpHand(){
   /* 第一人稱右下：自己的手臂伸向前方，手臂用保護色貼圖（躲的人畫的顏色會顯示），
      找的人手上拿愛的小手（不是槍）；躲的人只看得到手臂和手 */
@@ -15993,14 +16056,20 @@ function specMates(){
   }
   return out;
 }
-function specGhost(){
+function specGhosts(){
+  var out=[];
   if(G.multi && typeof mp!=="undefined"){
-    var ids=Object.keys(mp.remotes);
-    for(var i=0;i<ids.length;i++){ var r=mp.remotes[ids[i]];
-      if(r.role==="seeker" && r.hasState) return {id:ids[i],name:"鬼",pos:r.kid.group.position}; }
-    return null;
+    Object.keys(mp.remotes).forEach(function(id){ var r=mp.remotes[id];
+      if(mpIsSeekerId(id) && r.hasState) out.push({id:id,name:(r.name||"鬼")+"（鬼）",pos:r.kid.group.position}); });
+    return out;
   }
-  return seeker.group.visible ? {id:"ghost",name:"鬼",pos:seeker.group.position} : null;
+  if(seeker.group.visible) out.push({id:"ghost",name:"鬼",pos:seeker.group.position});
+  return out;
+}
+function specGhost(){
+  var gs=specGhosts();
+  if(specKind==="ghost"){ for(var i=0;i<gs.length;i++) if(gs[i].id===specId) return gs[i]; }
+  return gs.length?gs[0]:null;
 }
 function specCurrent(){
   if(specKind==="mate"){ var ms=specMates();
@@ -16033,8 +16102,10 @@ function specTapMate(e){ e.preventDefault(); e.stopPropagation();
   showToast("👀 正在看同伴："+nxt.name+(ms.length>1?"（再按切換下一位）":""),1800); }
 function specTapGhost(e){ e.preventDefault(); e.stopPropagation();
   var now=Date.now(); if(now-specTapAt.ghost<350) return; specTapAt.ghost=now; ensureAudio();
-  var g=specGhost(); if(!g){ showToast("還看不到鬼",1800); return; }
-  specKind="ghost"; specId=g.id; showToast("👻 正在看鬼的視角",1800); }
+  var gs=specGhosts(); if(!gs.length){ showToast("還看不到鬼",1800); return; }
+  var idx=-1; for(var i=0;i<gs.length;i++) if(specKind==="ghost"&&gs[i].id===specId) idx=i;
+  var g=gs[(idx+1)%gs.length];
+  specKind="ghost"; specId=g.id; showToast("👻 正在看"+g.name+"的視角"+(gs.length>1?"（再按切換下一位鬼）":""),1800); }
 $("btnSpecMate").addEventListener("pointerdown",specTapMate);
 $("btnSpecMate").addEventListener("click",specTapMate);
 $("btnSpecGhost").addEventListener("pointerdown",specTapGhost);
@@ -16326,7 +16397,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-150";
+  var BUILD="1217-151";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
