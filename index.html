@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-161">
+<meta name="build-version" content="1217-162">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -734,7 +734,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-161</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-162</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -14149,7 +14149,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-161）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-162）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -16566,8 +16566,8 @@ function animate(){
     /* 腳下提示圈跟著玩家：躲藏時表示站這裡就能躲，
        找人時放大成檢查範圍，表示站這裡就能查周圍 */
     var ringMode=null;
-    if(G.mode==="hide" && !G.mpFound && !G.hiddenSpot && (G.phase==="hidePhase"||G.phase==="seekPhase")) ringMode="hide";
-    else if(G.mode==="seek" && G.phase==="play") ringMode="seek";
+    if(isSeekerRole() && (G.phase==="play" || (G.multi && G.phase==="seekPhase"))) ringMode="seek"; /* 多人鬼找人階段也要有腳下範圍圈，跟單人鬼一樣；鬼身分優先，避免 mode 殘留躲藏時圈變躲藏圈 */
+    else if(G.mode==="hide" && !G.mpFound && !G.hiddenSpot && (G.phase==="hidePhase"||G.phase==="seekPhase")) ringMode="hide";
     freeRing.visible=!!ringMode;
     if(ringMode){
       var pulse=1+Math.sin(now*0.005)*0.1;
@@ -16575,7 +16575,7 @@ function animate(){
       freeRing.scale.set(ringScale,ringScale,1);
       freeRing.material.color.setHex(ringMode==="seek"?0x8fd8c2:0xffd97a);
       freeRing.material.opacity=ringMode==="seek"?0.32:0.75+Math.sin(now*0.005)*0.2;
-      freeRing.position.set(playerPos.x,0.035,playerPos.z);
+      freeRing.position.set(playerPos.x,supportHeight(playerPos.x,playerPos.z,playerPos.y+0.09)+0.035,playerPos.z);
     }
     /* 躲著的小小人物微微呼吸晃動 */
     hiders.forEach(function(hider,i){
@@ -16790,7 +16790,7 @@ function updateSight(dt){
   fan.visible=!!p && !G.mpFound;
   if(!fan.visible){exposure=0;return;}
   var _hg=visibleHunterGroup(); var face=(_hg?_hg.rotation.y:seeker.group.rotation.y);
-  fan.position.set(p.x,.047,p.z);
+  fan.position.set(p.x,supportHeight(p.x,p.z,(p.y||0)+0.09)+.047,p.z); /* 扇形貼在鬼腳下那層地板，二樓/家具上也看得到 */
   for(var i=0;i<=visionSteps;i++){
     var a=face+visionAngle*(2*i/visionSteps-1),d=sightLength(p,a);
     fanPos.setXYZ(i+1,d*Math.sin(a),0,d*Math.cos(a));
@@ -17230,7 +17230,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-161";
+  var BUILD="1217-162";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
