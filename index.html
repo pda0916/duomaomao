@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-171">
+<meta name="build-version" content="1217-172">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -736,7 +736,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-171</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-172</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button id="mpVoiceBtn" type="button" aria-label="開啟麥克風語音聊天" title="麥克風：開啟後，在首頁或遊戲中都能和同樣開啟麥克風的人說話">🎙️</button><span id="mpVoiceState">未開麥</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -11338,6 +11338,8 @@ function winnerCamPose(w){
   var pos=w.pos, face=(w.face==null?0:w.face);
   var look=new THREE.Vector3(pos.x,(pos.y||0)+0.20,pos.z);
   var ray=new THREE.Raycaster();
+  ray.camera=camera; /* 場景裡有多人名牌 Sprite：three.js 對 Sprite 做 raycast 必須有 raycaster.camera，
+     沒設會在 e.camera.matrixWorld 爆 TypeError，拍照被 catch 吞掉、拉近整段中斷（完美躲藏異常） */
   function clearDist(cam){
     var dir=cam.clone().sub(look), len=dir.length(); if(len<0.01) return 0;
     ray.set(look,dir.normalize()); ray.far=len;
@@ -11465,6 +11467,13 @@ function captureWinnerShot(w){
 }
 /* winners:[{name,pos,face,group,label,avatar}]；perfect=true 存首頁記錄。回傳顯示毫秒 */
 function showWinnerShots(winners,perfect){
+  try{ return showWinnerShotsInner(winners,perfect); }
+  catch(e){ /* 揭曉出任何異常都不能卡住結算：收起照片層、回傳0讓結算面板照常出現 */
+    try{ var _w=$("winnerShotWrap"); _w.hidden=true; _w.classList.remove("zooming"); winnerZoom=null; }catch(_e){}
+    return 0;
+  }
+}
+function showWinnerShotsInner(winners,perfect){
   if(!winners||!winners.length) return 0;
   var shots=[];
   winners.forEach(function(w){ var img=captureWinnerShot(w); if(img) shots.push({w:w,img:img}); });
@@ -12105,7 +12114,7 @@ function findClimbTarget(){
    方形碰撞盒的面比看得到的表面更外面，越靠邊空隙越大（所有地圖都一樣）。
    現在改成對實際模型打射線找看得到的表面，身體正面貼上去；
    橫向也不超出物件側面（留身體寬度），避免爬到角落邊緣懸空。 */
-var climbRaycaster=new THREE.Raycaster();
+var climbRaycaster=new THREE.Raycaster(); climbRaycaster.camera=camera; /* 同揭曉射線：避免碰到 Sprite 時 e.camera 為 null */
 function climbBodyGap(){
   /* 身體正面到中心的距離：躲的人軀幹半厚約 2.7 公分、頭半徑約 5 公分，
      取 3.5 公分讓身體貼住、頭輕輕靠著；鬼的幽靈袍比較寬，取 5.5 公分 */
@@ -14557,7 +14566,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-171）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-172）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -17211,7 +17220,7 @@ function fadeBlockers(dt){
   occlusionClock-=dt;if(occlusionClock>0)return;occlusionClock=.10;
   var point=playerPos.clone();point.y+=(G.pose===2)?.06:.19;
   var dir=point.sub(camera.position),d=dir.length(),next=new Set();
-  viewRay.set(camera.position,dir.normalize());viewRay.far=Math.max(0,d-.065);
+  viewRay.camera=camera; viewRay.set(camera.position,dir.normalize());viewRay.far=Math.max(0,d-.065);
   occlusionTargets.forEach(function(obj){
     if(obj.visible && viewRay.intersectObject(obj,true).length){
       obj.traverseVisible(function(m){if(m.isMesh&&m.material&&!Array.isArray(m.material))next.add(m);});
@@ -17697,7 +17706,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-171";
+  var BUILD="1217-172";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
