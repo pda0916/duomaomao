@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-130">
+<meta name="build-version" content="1217-131">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -721,7 +721,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-130</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-131</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -10185,11 +10185,43 @@ var POSES=[
 ];
 function poseName(i){ return POSES[((i%POSES.length)+POSES.length)%POSES.length].name; }
 function applyPoseInstant(kid, pose){
+  kid.wallShiftZ=0;
   var P=POSES[pose]||POSES[0];
   kid.body.position.x=P.bodyX||0; kid.body.position.y=P.bodyY; kid.body.position.z=P.bodyZ; kid.body.rotation.x=P.bodyRotX; kid.body.rotation.z=P.bodyRotZ||0;
   kid.armL.rotation.set(P.armLx,0,P.armLz); kid.armR.rotation.set(P.armRx,0,P.armRz);
   kid.legL.rotation.set(P.legLx,0,P.legLz); kid.legR.rotation.set(P.legRx,0,P.legRz);
   kid.head.rotation.set(P.headX,0,P.headZ);
+}
+/* 姿勢碰撞：量出當下姿勢（含切換過程每一幀的插值）人物實際占的範圍，
+   不是只看人物中心。爬牆時依前緣把身體退/靠到剛好貼牆，完整人物不被牆吃掉；
+   地面姿勢則用整個人物範圍推離牆壁/樹/家具，切換過程全程不穿透。 */
+var _poseMat=new THREE.Matrix4(), _poseVec=new THREE.Vector3();
+function kidPoseCorners(kid, local, cb){
+  kid.group.updateMatrixWorld(true);
+  if(local) _poseMat.copy(kid.group.matrixWorld).invert();
+  kid.body.traverse(function(m){
+    if(!m.isMesh) return;
+    var n=m;
+    while(n && n!==kid.body){ if(!n.visible) return; n=n.parent; }
+    if(!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    var bb=m.geometry.boundingBox;
+    for(var xi=0;xi<2;xi++) for(var yi=0;yi<2;yi++) for(var zi=0;zi<2;zi++){
+      _poseVec.set(xi?bb.max.x:bb.min.x, yi?bb.max.y:bb.min.y, zi?bb.max.z:bb.min.z)
+        .applyMatrix4(m.matrixWorld);
+      if(local) _poseVec.applyMatrix4(_poseMat);
+      cb(_poseVec);
+    }
+  });
+}
+function kidLocalFront(kid){
+  var maxZ=-Infinity;
+  kidPoseCorners(kid,true,function(v){ if(v.z>maxZ) maxZ=v.z; });
+  return maxZ;
+}
+function kidWorldBox(kid, out){
+  out.makeEmpty();
+  kidPoseCorners(kid,false,function(v){ out.expandByPoint(v); });
+  return out;
 }
 var SWING_DUR=0.62;   /* 舉高→往下拍→停→收回，拍下瞬間約在 0.36 秒 */
 function startSwing(kid){ kid.swingT=SWING_DUR; kid.swingImpactDone=false; }
@@ -10203,6 +10235,7 @@ function animateKid(kid, moving, phase, dt, bend, pose){
     var fxz=(1+0.75*squash)*(1-vanish);
     kid.body.scale.set(Math.max(0.001,fxz),Math.max(0.04,(1-0.93*squash)*(1-vanish*0.5)),Math.max(0.001,fxz));
     kid.body.position.x=0; kid.body.position.y=0; kid.body.position.z=0; kid.body.rotation.x=0; kid.body.rotation.z=0;
+    kid.wallShiftZ=0;
     kid.group.rotation.z=0;
     if(kid.flattenT<=0){
       kid.flattenT=0; kid.flattenDone=true;
@@ -10259,6 +10292,7 @@ function animateKid(kid, moving, phase, dt, bend, pose){
   }
   if(kid.hand) kid.hand.rotation.x=swingHandX;
   if(kid.jumping && !kid.climbing){
+    kid.wallShiftZ=0;   /* 離牆後貼牆位移由跳躍插值自然收回，不再還原造成跳動 */
     /* 跳躍的時候人物不要有動作：保持站立原樣，不舉手、不彎腳、不擺動。
        爬到高處貼在牆/樹/家具上不算跳躍，改走下面姿勢分支，可變換姿勢不掉落 */
     var P0=POSES[0];
@@ -10283,6 +10317,7 @@ function animateKid(kid, moving, phase, dt, bend, pose){
     /* 躲好時的姿勢：平滑換過去，上色、滑動看外面都不影響，姿勢保留。
        爬在高處時沿表面移動也保留姿勢，不被移動解除、不掉落 */
     var P=POSES[pose||0]||POSES[0];
+    if(kid.wallShiftZ){ kid.body.position.z+=kid.wallShiftZ; kid.wallShiftZ=0; }   /* 先還原上一幀貼牆位移，再插值，避免位移累積漂移 */
     kid.legL.rotation.x=lerp(kid.legL.rotation.x,P.legLx,kPose);
     kid.legR.rotation.x=lerp(kid.legR.rotation.x,P.legRx,kPose);
     kid.legL.rotation.z=lerp(kid.legL.rotation.z,P.legLz,kPose);
@@ -10296,13 +10331,22 @@ function animateKid(kid, moving, phase, dt, bend, pose){
     var breathe=Math.sin(performance.now()*0.0022)*0.008;
     kid.body.position.x=lerp(kid.body.position.x,P.bodyX||0,kPose);
     kid.body.position.y=lerp(kid.body.position.y,P.bodyY+breathe,kPose);
-    /* 貼牆姿勢身體往牆方向最多移 5 公分，避免大字躺等姿勢穿進牆/樹裡 */
-    kid.body.position.z=lerp(kid.body.position.z,kid.climbing?Math.min(P.bodyZ,0.05):P.bodyZ,kPose);
+    kid.body.position.z=lerp(kid.body.position.z,P.bodyZ,kPose);
     kid.body.rotation.x=lerp(kid.body.rotation.x,P.bodyRotX+swingBend,kPose);
     kid.body.rotation.z=lerp(kid.body.rotation.z,P.bodyRotZ||0,kPose);
+    if(kid.climbing){
+      /* 貼牆完整人物：依這一幀姿勢的實際前緣（頭/手/腳/身體誰最靠牆）調整身體前後，
+         最靠牆的部位剛好碰到牆面（留 2mm），其餘部位都在牆外看得到；
+         切換姿勢的每一幀都重算，過程全程不穿進牆/樹/家具，也不離牆懸空 */
+      var front=kidLocalFront(kid);
+      var allowed=((kid.climbGap||0.049)-0.002)/kid.group.scale.x;
+      var shift=Math.max(-0.45,front-allowed);
+      if(Math.abs(shift)>0.001){ kid.body.position.z-=shift; kid.wallShiftZ=shift; }
+    }
     if(kid.tail) kid.tail.rotation.y=Math.sin(performance.now()*0.003)*0.18;
     return;
   }
+  kid.wallShiftZ=0;
   var swing = moving ? Math.sin(phase)*0.75 : 0;   /* 正常跑步擺手擺腳 */
   kid.legL.rotation.x = lerp(kid.legL.rotation.x, swing, kFast);
   kid.legR.rotation.x = lerp(kid.legR.rotation.x, -swing, kFast);
@@ -13117,7 +13161,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-130）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-131）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -13660,6 +13704,7 @@ function mpUpdateRemotes(dt){
     if(moving) r.walk+=dt*11;   /* 遠端正常跑步動畫 */
     r.kid.jumping=!!(r.climb||r.jump);
     r.kid.climbing=!!r.climb;
+    r.kid.climbGap=((mp.seekerId?id===mp.seekerId:r.role==="seeker")?0.077:0.049);   /* 遠端貼牆完整人物跟本機同一算法 */
     /* 遠端玩家一樣：地面移動正常跑步並解除姿勢；爬到高處可保持/變換姿勢，跳躍不做動作 */
     animateKid(r.kid,moving&&!r.climb,r.walk,dt,0,
       (((!moving||r.climb)&&r.role==="hider"&&!r.found))?(r.pose||0):null);
@@ -14308,6 +14353,52 @@ var camLookTarget=new THREE.Vector3(0,0.9,0);
 var lastT=performance.now();
 var frameErrorShown=false;
 
+/* 地面姿勢碰撞：姿勢範圍（躺下往後伸、側躺往旁邊伸、手腳掃過的範圍）
+   若碰到牆壁/樹/家具，把人物中心往外推到剛好不重疊；每一幀都做，
+   所以姿勢切換過程中也不會穿透。爬牆時排除正在爬的那個物件
+   （前後貼牆由 animateKid 的貼牆位移處理），只擋側邊的牆/家具。 */
+var _poseWorldBox=new THREE.Box3(), _poseShift=new THREE.Vector3();
+function resolvePlayerPoseCollision(){
+  var b=player.body;
+  var poseActive=G.pose!==0 || Math.abs(b.position.x)>0.04 || Math.abs(b.position.z)>0.04 ||
+                 Math.abs(b.rotation.z)>0.04 || Math.abs(b.rotation.x)>0.25;
+  if(!poseActive || !activePlay()) return;
+  kidWorldBox(player,_poseWorldBox);
+  if(_poseWorldBox.isEmpty()) return;
+  function applyShift(dx,dz){
+    if(!dx && !dz) return;
+    playerPos.x+=dx; playerPos.z+=dz;
+    _poseShift.set(dx,0,dz); _poseWorldBox.translate(_poseShift);
+  }
+  /* 房間四面外牆：整個人物範圍都要在牆內 */
+  if(_poseWorldBox.min.x<-ROOM.x) applyShift(-ROOM.x-_poseWorldBox.min.x,0);
+  if(_poseWorldBox.max.x> ROOM.x) applyShift( ROOM.x-_poseWorldBox.max.x,0);
+  if(_poseWorldBox.min.z<-ROOM.z) applyShift(0,-ROOM.z-_poseWorldBox.min.z);
+  if(_poseWorldBox.max.z> ROOM.z) applyShift(0, ROOM.z-_poseWorldBox.max.z);
+  var list=MESH_COLLIDERS.length?MESH_COLLIDERS:colliders;
+  for(var pass=0;pass<3;pass++){
+    var pushed=false;
+    for(var i=0;i<list.length;i++){
+      var c=list[i];
+      if(G.climb && c===G.climbBox) continue;   /* 正在爬的牆/樹/家具由貼牆位移處理 */
+      var minY=(c.minY===undefined?0:c.minY), maxY=(c.maxY===undefined?3:c.maxY);
+      if(maxY<=playerPos.y+0.02) continue;      /* 站/躺在這個物件頂面上，不推 */
+      if(minY>=_poseWorldBox.max.y-0.01 || maxY<=_poseWorldBox.min.y+0.01) continue;   /* 高度不重疊（桌下等） */
+      if(_poseWorldBox.max.x<=c.minX || _poseWorldBox.min.x>=c.maxX ||
+         _poseWorldBox.max.z<=c.minZ || _poseWorldBox.min.z>=c.maxZ) continue;
+      var pushL=_poseWorldBox.max.x-c.minX, pushR=c.maxX-_poseWorldBox.min.x;
+      var pushU=_poseWorldBox.max.z-c.minZ, pushD=c.maxZ-_poseWorldBox.min.z;
+      var m=Math.min(pushL,pushR,pushU,pushD);
+      if(m===pushL) applyShift(-pushL,0);
+      else if(m===pushR) applyShift(pushR,0);
+      else if(m===pushU) applyShift(0,-pushU);
+      else applyShift(0,pushD);
+      pushed=true;
+    }
+    if(!pushed) break;
+  }
+  player.group.position.copy(playerPos);
+}
 function updatePlayer(dt){
   /* 躲藏不用按按鈕：白色小人走到想躲的位置、站穩約 1 秒就自動躲好，
      旁邊出現小調色盤；躲藏時間內想換位置直接走，站好再自動躲好 */
@@ -14462,9 +14553,11 @@ function updatePlayer(dt){
   if(moving && !G.climb) G.pose=0;   /* 地面移動就解除姿勢回站立跑步；爬在高處沿表面移動保留姿勢、不掉落 */
   player.jumping=!!(G.climb||G.jumpT>0||!G.grounded);
   player.climbing=!!G.climb;
+  player.climbGap=climbBodyGap();   /* 貼牆位移以中心到牆面的實際距離為準 */
   /* 地面移動時正常跑步；停下來或爬到高處（牆/樹/家具側面與頂面）都能變換姿勢 */
   animateKid(player,moving&&!G.climb,walkPhase,dt,playerBend,
     (((!moving||G.climb)&&(G.grounded||G.climb)&&activePlay()))?G.pose:null);
+  resolvePlayerPoseCollision();   /* 姿勢切換每一幀都擋牆/樹/家具，不穿透 */
   if(G.phase==="menu"){
     player.armR.rotation.x=-2.7;
     player.armR.rotation.z=Math.sin(performance.now()*0.006)*0.45;
@@ -15434,7 +15527,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-130";
+  var BUILD="1217-131";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
