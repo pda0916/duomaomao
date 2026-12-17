@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-112">
+<meta name="build-version" content="1217-113">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -724,7 +724,7 @@ document.addEventListener("touchmove", function(e){
           <select id="mpSeekerSel" aria-label="指定找的人" style="display:none"></select>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-112</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-113</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
@@ -13034,7 +13034,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-112）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-113）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15249,8 +15249,8 @@ window.gameReady=true;
 #menuWrap #mpChatLog{height:clamp(214px,32dvh,264px)}
 }
 @media(max-height:610px){#menuWrap .homeHero{padding:5px}#menuWrap .homeHero svg{height:48px}#menuWrap h1{font-size:26px}#menuWrap .modeBtn{padding:12px}}
-/* 建立房間中間卡片：房間彈窗置中，周圍首頁仍可見（略變暗） */
-#menuWrap #mpRoomBox.show{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,520px);max-height:92dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;z-index:80;background:#16203f;border:1px solid rgba(255,255,255,.25);border-radius:22px;padding:14px;margin:0;box-shadow:0 0 0 100vmax rgba(5,10,25,.45),0 18px 50px rgba(0,0,0,.55)}
+/* 建立房間嵌入首頁中間：跟著首頁版面排列、上下內容可捲動看見，不是懸浮彈窗、無遮罩 */
+#menuWrap #mpRoomBox.show{position:static;width:auto;max-height:none;overflow:visible;background:#16203f;border:1px solid rgba(255,255,255,.25);border-radius:22px;padding:14px;margin:14px 0 0;box-shadow:0 10px 28px rgba(0,0,0,.35)}
 #menuWrap #mpRoomBox.show #mpRoomMap{border-radius:16px;border:2px solid #3d7bff;box-shadow:0 0 14px rgba(61,123,255,.45);margin-bottom:12px}
 #menuWrap #mpRoomBox.show #mpRoomMap img{height:clamp(140px,22dvh,210px)}
 #mpRoomMapBadge{position:absolute;top:10px;left:10px;background:rgba(5,10,25,.72);color:#fff;font-size:13px;font-weight:900;padding:6px 12px;border-radius:999px}
@@ -15303,7 +15303,7 @@ new IntersectionObserver(([entry])=>{
 },{threshold:0.5}).observe(log)
 new MutationObserver(()=>{if(!chatVisible&&log.querySelector('.mpChatMsg'))buttons[3].classList.add('unread')}).observe(log,{childList:true})
 const room=document.getElementById('mpRoomBox')
-new MutationObserver(()=>{if(room.classList.contains('show'))show(0)}).observe(room,{attributes:true,attributeFilter:['class']})
+new MutationObserver(()=>{if(room.classList.contains('show')){show(0);requestAnimationFrame(()=>room.scrollIntoView({block:'center',behavior:'smooth'}))}}).observe(room,{attributes:true,attributeFilter:['class']})
 show(0)
 })()
 </script>
@@ -15313,7 +15313,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-112";
+  var BUILD="1217-113";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
