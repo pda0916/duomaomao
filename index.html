@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-167">
+<meta name="build-version" content="1217-168">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -491,6 +491,7 @@ document.addEventListener("touchmove", function(e){
   #fpIcons .fpIco{color:#fff}
   #fpIcons .fpIco.seeker{color:#ff4b4b}
   #fpIcons .fpIco.found{opacity:.35}
+  #fpIcons .fpIco.bot{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:linear-gradient(145deg,#dff6ff,#9fd8ef);border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.7);font-size:19px;vertical-align:middle;margin:0 2px;letter-spacing:0}
   #fpIcons .fpAva{width:30px;height:30px;border-radius:50%;object-fit:cover;vertical-align:middle;margin:0 2px;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.7)}
   #fpIcons .fpAva.found{opacity:.35}
   #fpPlayers .fpAva{width:24px;height:24px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:2px solid rgba(255,255,255,.9)}
@@ -501,6 +502,7 @@ document.addEventListener("touchmove", function(e){
   #fpPlayers .fpRow{display:flex;gap:6px;align-items:center;padding:2px 0;white-space:nowrap;overflow:hidden}
   #fpPlayers .fpDot{color:#fff;font-size:15px}
   #fpPlayers .fpDot.seeker{color:#ff4b4b}
+  #fpPlayers .fpDot.bot{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:linear-gradient(145deg,#dff6ff,#9fd8ef);border:2px solid rgba(255,255,255,.9);font-size:16px;flex:0 0 auto}
   #fpPlayers .fpRow.found{opacity:.45;text-decoration:line-through}
   #fpPlayers .fpTag{font-size:12px;font-weight:900;background:#e11d2e;color:#fff;border-radius:6px;padding:1px 7px;text-shadow:none}
   body.paint-mode #crosshair{display:none}
@@ -734,7 +736,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-167</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-168</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button id="mpVoiceBtn" type="button" aria-label="開啟麥克風語音聊天" title="麥克風：開啟後，在首頁或遊戲中都能和同樣開啟麥克風的人說話">🎙️</button><span id="mpVoiceState">未開麥</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -13650,7 +13652,7 @@ function mpRenderRoomList(){
         cell.appendChild(av);
       }else{
         var avd=document.createElement("span"); avd.className="mpRoomCardAva def"+(m.seeker?" seeker":"");
-        avd.textContent=m.seeker?"👻":(m.bot?"🤖":"🙂"); cell.appendChild(avd);
+        avd.textContent=m.bot?"🤖":(m.seeker?"👻":"🙂"); cell.appendChild(avd);
       }
       var nm=document.createElement("small"); nm.textContent=String(m.name||"玩家").slice(0,12);
       cell.appendChild(nm); row.appendChild(cell);
@@ -14503,7 +14505,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-167）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-168）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15374,7 +15376,7 @@ function renderMpPlayers(){
     if(mpValidAvatar(pl.avatar)){
       avaEl=document.createElement("img"); avaEl.className="mpAva"; avaEl.src=pl.avatar; avaEl.alt="";
     }else{
-      avaEl=document.createElement("span"); avaEl.className="mpAvaDef"; if(isSeeker){
+      avaEl=document.createElement("span"); avaEl.className="mpAvaDef"; if(pl.bot){ avaEl.textContent="🤖"; }else if(isSeeker){
         avaEl.innerHTML='<svg width="25" height="25" viewBox="0 0 24 24" role="img" aria-label="鬼"><path fill="#b9ecff" d="M3 21V10a9 9 0 0 1 18 0v11l-4-3-5 4-5-4z"/><g fill="#15112e"><ellipse cx="8.5" cy="9" rx="1.7" ry="3"/><ellipse cx="15.5" cy="9" rx="1.7" ry="3"/><ellipse cx="12" cy="14" rx="1.3" ry="2"/></g></svg>';
       }else avaEl.textContent=pl.bot?"🤖":"🙂";
     }
@@ -15525,7 +15527,7 @@ function mpEnsureRemote(pl){
   kid.group.add(label);
   kid.group.visible=false;
   scene.add(kid.group);
-  r={ kid:kid, paintSet:set, label:label, role:role0, name:pl.name,
+  r={ kid:kid, paintSet:set, label:label, role:role0, name:pl.name, bot:!!pl.bot,
       x:0, z:0, face:0, hidden:false, found:false, hasState:false, walk:0 };
   mp.remotes[pl.id]=r;
   return r;
@@ -16727,37 +16729,37 @@ function updateFpHud(){
     mp.players.forEach(function(pl){
       rows.push({id:pl.id,name:pl.name+(pl.id===mp.myId?"（你）":""),
         seeker:mpIsSeekerId(pl.id)||(pl.id===mp.myId&&G.mpRole==="seeker"),
-        avatar:mpValidAvatar(pl.avatar)?pl.avatar:null,
+        avatar:mpValidAvatar(pl.avatar)?pl.avatar:null,bot:!!pl.bot,
         found:!!(mp.foundIds&&mp.foundIds[pl.id])});
     });
     Object.keys(mp.remotes||{}).forEach(function(id){
       if(mp.players.some(function(pl){ return pl.id===id; })) return;
       var r=mp.remotes[id];
       rows.push({id:id,name:r.name||"玩家",seeker:mpIsSeekerId(id),
-        avatar:null,found:!!(mp.foundIds&&mp.foundIds[id])});
+        avatar:null,bot:!!r.bot,found:!!(mp.foundIds&&mp.foundIds[id])});
     });
   }else if(G.mode==="seek"){
     rows.push({name:"你",seeker:true,found:false,avatar:myAvatar||null});
-    hiders.forEach(function(h){ rows.push({name:h.name,seeker:false,found:!!h.found}); });
+    hiders.forEach(function(h){ rows.push({name:h.name,seeker:false,bot:true,found:!!h.found}); });
   }else if(G.mode==="hide"){
-    rows.push({name:"鬼",seeker:true,found:false});
+    rows.push({name:"鬼",seeker:true,bot:!G.multi,found:false});
     rows.push({name:"你",seeker:false,found:!!G.mpFound,avatar:myAvatar||null});
-    if(!G.multi) companionHiders().forEach(function(h){ rows.push({name:h.name,seeker:false,found:!!h.found}); });
+    if(!G.multi) companionHiders().forEach(function(h){ rows.push({name:h.name,seeker:false,bot:true,found:!!h.found}); });
   }
-  var key=rows.map(function(r){return r.name+(r.seeker?"S":"")+(r.found?"F":"")+(r.avatar?r.avatar.length+":"+r.avatar.slice(-10):"");}).join("|");
+  var key=rows.map(function(r){return r.name+(r.seeker?"S":"")+(r.bot?"B":"")+(r.found?"F":"")+(r.avatar?r.avatar.length+":"+r.avatar.slice(-10):"");}).join("|");
   if(key!==fpHudCache){
     fpHudCache=key;
     icons.innerHTML=""; list.innerHTML="";
     rows.forEach(function(r){
-      if(!r.seeker){   /* 最上面的棋子不包含鬼，只顯示躲的人（有大頭照顯示照片） */
+      if(!r.seeker){   /* 最上面不包含鬼，只顯示躲的人（有大頭照顯示照片、電腦顯示機器人） */
         if(r.avatar){
           var aimg=document.createElement("img");
           aimg.className="fpAva"+(r.found?" found":""); aimg.src=r.avatar; aimg.alt=r.name;
           icons.appendChild(aimg);
         }else{
           var ico=document.createElement("span");
-          ico.className="fpIco"+(r.found?" found":"");
-          ico.textContent="♟"; icons.appendChild(ico);
+          ico.className="fpIco"+(r.bot?" bot":"")+(r.found?" found":"");
+          ico.textContent=r.bot?"🤖":"♟"; icons.appendChild(ico);
         }
       }
       var row=document.createElement("div");
@@ -16767,7 +16769,7 @@ function updateFpHud(){
         dot=document.createElement("img"); dot.className="fpAva"; dot.src=r.avatar; dot.alt="";
       }else{
         dot=document.createElement("span");
-        dot.className="fpDot"+(r.seeker?" seeker":""); dot.textContent="♟";
+        dot.className="fpDot"+(r.bot?" bot":(r.seeker?" seeker":"")); dot.textContent=r.bot?"🤖":"♟";
       }
       var nm=document.createElement("span"); nm.textContent=r.name;
       row.appendChild(dot); row.appendChild(nm);
@@ -17638,7 +17640,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-167";
+  var BUILD="1217-168";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
