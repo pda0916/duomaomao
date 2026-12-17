@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-118">
+<meta name="build-version" content="1217-119">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -723,15 +723,17 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-118</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-119</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
-          <div class="mpChatHead"><span>大廳聊天</span><span id="mpChatState">連線中…</span></div>
+          <button id="mpChatToggle" type="button" aria-expanded="false" aria-controls="mpChatBody"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span><span id="mpChatToggleIcon">▸ 展開</span></button>
+          <div id="mpChatBody" hidden>
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
           <div id="mpEmojiPanel" hidden aria-label="表情"></div>
           <div class="mpChatRow">
             <button id="mpEmojiBtn" type="button" aria-label="表情" title="表情">😊</button>
             <input id="mpChatInput" type="text" maxlength="120" placeholder="輸入訊息，Enter 送出" autocomplete="off" enterkeyhint="send">
             <button id="mpChatSend" type="button">送出</button>
+          </div>
           </div>
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -755,8 +757,10 @@ document.addEventListener("touchmove", function(e){
 
 <style id="chatStyle">
   #mpChatWrap{margin-top:14px;border-top:1px solid rgba(255,255,255,.16);padding-top:10px;text-align:left}
-  .mpChatHead{display:flex;justify-content:space-between;align-items:center;font-weight:900;color:#8fd8c2;margin-bottom:6px}
-  #mpChatState{font-size:12px;font-weight:800;opacity:.75;color:#fff}
+  #mpChatToggle{width:100%;display:flex;align-items:center;gap:8px;border:0;background:transparent;font-family:inherit;font-size:16px;font-weight:900;color:#8fd8c2;margin-bottom:6px;padding:6px 0;cursor:pointer;text-align:left}
+  #mpChatState{margin-left:auto;font-size:12px;font-weight:800;opacity:.75;color:#fff;white-space:nowrap}
+  #mpChatToggleIcon{font-size:15px;color:#ffce73;font-weight:900;white-space:nowrap}
+  #mpChatBody[hidden]{display:none}
   #mpChatLog{height:224px;overflow-y:auto;-webkit-overflow-scrolling:touch;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:7px}
   .mpChatEmpty{margin:auto;color:rgba(255,255,255,.72);font-size:13px;text-align:center;line-height:1.5}
   .mpChatMsg{display:flex;gap:6px;align-items:flex-start;max-width:100%}
@@ -12821,6 +12825,22 @@ try{
   });
 }catch(e){}
 function mpChatSetState(t){ var el=$("mpChatState"); if(el) el.textContent=t; }
+/* 大廳聊天也可以縮放：預設收起只剩標題一行，點標題展開／再點收起，不用每次顯示全部；
+   收起時訊息照常接收保存、導覽「聊天」未讀提示照舊，展開時拉到聊天位置並捲到最新訊息。 */
+var mpChatOpen=false;
+function mpChatSetOpen(open,scroll){
+  mpChatOpen=!!open;
+  var btn=$("mpChatToggle"), body=$("mpChatBody"); if(!btn||!body) return;
+  btn.setAttribute("aria-expanded",mpChatOpen?"true":"false");
+  body.hidden=!mpChatOpen;
+  var icon=$("mpChatToggleIcon"); if(icon) icon.textContent=mpChatOpen?"▾ 收起":"▸ 展開";
+  if(mpChatOpen){
+    var log=$("mpChatLog"); if(log) log.scrollTop=log.scrollHeight;
+    if(scroll) requestAnimationFrame(function(){ var w=$("mpChatWrap"); if(w) w.scrollIntoView({block:"start",behavior:"smooth"}); var l=$("mpChatLog"); if(l) l.scrollTop=l.scrollHeight; });
+  }
+}
+window.mpChatSetOpen=mpChatSetOpen;
+$("mpChatToggle").addEventListener("click",function(){ mpChatSetOpen(!mpChatOpen,true); });
 /* 大廳在線人數：每台裝置每5秒在聊天通道廣播 presence 心跳，
    以裝置 id 去重（同一人連三個 broker 只算1人），15秒沒心跳視為離線。 */
 var mpChatPresence={};
@@ -13071,7 +13091,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-118）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-119）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15353,7 +15373,7 @@ function show(i){
  grid.dataset.view=i
  buttons.forEach((b,k)=>{b.setAttribute('aria-pressed',String(k===i));if(k!==2)panels[k].hidden=(k===3?0:k)!==i})
  grid.closest('.card').scrollTop=0
- if(jumpToChat){panels[3].scrollIntoView({block:'end'});buttons[3].classList.remove('unread');log.scrollTop=log.scrollHeight}
+ if(jumpToChat){if(window.mpChatSetOpen)window.mpChatSetOpen(true);panels[3].scrollIntoView({block:'end'});buttons[3].classList.remove('unread');log.scrollTop=log.scrollHeight}
 }
 buttons.forEach((b,k)=>b.onclick=()=>show(k))
 document.getElementById('quickMap').onclick=()=>show(2)
@@ -15375,7 +15395,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-118";
+  var BUILD="1217-119";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
