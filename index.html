@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-156">
+<meta name="build-version" content="1217-157">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -734,7 +734,7 @@ document.addEventListener("touchmove", function(e){
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-156</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-157</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -10399,7 +10399,7 @@ var G = {
   mode:"menu",            /* menu | seek | hide */
   multi:false, mpRole:null, mpFound:false,
   phase:"menu",           /* menu | play | hidePhase | seekPhase | caught | end */
-  timeLeft:0, found:0, checking:false,
+  timeLeft:0, phaseEndsAt:0, found:0, checking:false,
   hiddenSpot:null, graceLeft:0,
   seekerQueue:[], seekerChecks:0, seekerTotal:18,
   seekerEnterTimer:0, paletteFolded:true,
@@ -11199,7 +11199,7 @@ function startSeek(){
   if(typeof mp!=="undefined"&&(mp.peer||mp.transport||mp.roomCode||G.multi)) mpLeaveRoom("已離開多人房間，開始跟電腦玩。");
   G.multi=false; G.mpRole=null;
   resetCommon();
-  G.mode="seek"; G.phase="play"; player.group.scale.setScalar(PLAYER_SCALE); G.timeLeft=seekSecs();   /* 找人 180 秒 */ G.startTime=performance.now();
+  G.mode="seek"; G.phase="play"; player.group.scale.setScalar(PLAYER_SCALE); gSetTimeLeft(seekSecs());   /* 找人 180 秒 */ G.startTime=performance.now();
   if(typeof startMapBgm==="function") startMapBgm(currentBase);
   menuMini.group.visible=false;
   placeAiHiders(3);
@@ -11216,7 +11216,7 @@ function startHide(){
   if(typeof mp!=="undefined"&&(mp.peer||mp.transport||mp.roomCode||G.multi)) mpLeaveRoom("已離開多人房間，開始跟電腦玩。");
   G.multi=false; G.mpRole=null;
   resetCommon();
-  G.mode="hide"; G.phase="hidePhase"; G.timeLeft=hideSecs();   /* 躲藏＋上保護色共 30 秒 */ G.startTime=performance.now();
+  G.mode="hide"; G.phase="hidePhase"; gSetTimeLeft(hideSecs());   /* 躲藏＋上保護色共 30 秒 */ G.startTime=performance.now();
   if(typeof startMapBgm==="function") startMapBgm(currentBase);
   placeAiHiders(2);   /* 2 個電腦同伴一起躲、自己上保護色，加玩家共 3 個躲的人 */
   syncBrushVisibility();   /* 一進遊戲水彩筆就在，不用等站好躲藏 */
@@ -11730,12 +11730,12 @@ function makeSearchQueue(secondSweep){
   });
   return selected;
 }
-function startSeekerPhase(){
-  
+function startSeekerPhase(carryLeft){
   G.phase="seekPhase";
-  G.timeLeft=seekSecs();   /* 鬼找人 180 秒 */
+  /* 背景把躲藏時間耗完才回來：找人時間扣掉多耗的部分，不從滿秒重算 */
+  gSetTimeLeft(isFinite(carryLeft)?Math.max(0,carryLeft):seekSecs());
   G.seekerChecks=0; G.seekerSecondSweep=false;
-  G.seekerEnterTimer=2.5;   /* 鬼剛進門的緩衝，貼著門躲不會一開門就被抓 */
+  G.seekerEnterTimer=G.timeLeft<seekSecs()-2.5?0:2.5;   /* 鬼剛進門的緩衝，貼著門躲不會一開門就被抓 */
 
   /* 躲藏 30 秒到了還沒站好，就直接在站的地方躲好，不用按按鈕；
      小調色盤留著，鬼進來之後還能補色、滑動畫面看外面 */
@@ -12971,7 +12971,7 @@ var MP_ICE={ iceServers:[
 var mp={
   peer:null, isHost:false, myId:null, roomCode:null, hostConn:null,
   conns:{}, players:[], phase:"lobby", seekerId:null, seekerIds:[], ghostCount:1, botStates:{}, botAcc:0, botGhostAi:{}, awayPlayers:{},
-  timeLeft:0, timerAcc:0, stateAcc:0,
+  timeLeft:0, phaseEndsAt:0, timerAcc:0, stateAcc:0,
   remotes:{}, lastStates:{}, foundIds:{}, joinTimer:null, createTries:0,
   mapName:null, autoJoin:false, welcomed:false, lastStart:null,
   joinTries:0, helloTimer:null, createTimer:null, aliasPeer:null, retryPending:false,
@@ -12981,6 +12981,63 @@ var mp={
   hostId:null, hostEpoch:0, hostTimersStarted:false, guestPingStarted:false, hostStaleToastAt:0,
   relayTopics:null, relayOnMsg:null, relayOnReady:null, relayLastRx:0, relayReconnecting:false, resumeId:null
 };
+
+/* ===== 計時照實際時間走 =====
+   以前每幀用 dt（上限 0.05 秒）扣秒，跳出/切背景/當掉時畫面迴圈
+   (requestAnimationFrame) 停住，時間就凍結在跳出前；房主回來還把舊秒數
+   廣播回去，蓋掉客人已經倒數掉的時間，看起來像時間完全沒減少。
+   改成記下這一階段的實際結束時刻，剩餘秒數永遠用現在時間推算：
+   不管誰跳出多久、房主接手或重新加入，回來看到的都是正確剩餘時間。 */
+function gSetTimeLeft(sec){
+  G.timeLeft=sec;
+  G.phaseEndsAt=Date.now()+Math.max(0,sec)*1000;
+}
+function gRefreshTimeLeft(){
+  if(G.phaseEndsAt&&(G.phase==="play"||G.phase==="hidePhase"||G.phase==="seekPhase"))
+    G.timeLeft=(G.phaseEndsAt-Date.now())/1000;
+  return G.timeLeft;
+}
+function mpSetTimeLeft(sec){
+  mp.timeLeft=sec; G.timeLeft=Math.max(0,sec);
+  mp.phaseEndsAt=Date.now()+Math.max(0,sec)*1000;
+  G.phaseEndsAt=mp.phaseEndsAt;
+}
+function mpRefreshTimeLeft(){
+  if(mp.phaseEndsAt&&(mp.phase==="hidePhase"||mp.phase==="seekPhase")){
+    mp.timeLeft=(mp.phaseEndsAt-Date.now())/1000;
+    G.timeLeft=Math.max(0,mp.timeLeft);
+  }
+  return mp.timeLeft;
+}
+function mpCurrentTimeLeft(){ mpRefreshTimeLeft(); return Math.max(0,mp.timeLeft); }
+/* 背景/跳出期間階段時間耗完：回來（或接手、重新加入）時先補上
+   躲藏→找人切換，找人時間要扣掉背景多耗掉的部分，不能又從滿秒開始；
+   連找人時間都耗完就直接結算。客人先本機切換，房主同步到達再校正。 */
+function mpCatchUpTimer(){
+  if(mp.phase!=="hidePhase"&&mp.phase!=="seekPhase") return false;
+  mpRefreshTimeLeft();
+  if(mp.timeLeft>0||mp.endPending) return false;
+  if(mp.phase==="hidePhase"){
+    mp.phaseEndsAt=(mp.phaseEndsAt||Date.now())+seekSecs()*1000;
+    mp.timeLeft=(mp.phaseEndsAt-Date.now())/1000;
+    if(mp.timeLeft>0){
+      if(mp.isHost){
+        mp.phase="seekPhase";
+        mpBroadcast({ type:"phase", phase:"seekPhase", timeLeft:mp.timeLeft });
+      }
+      mpSetPhase("seekPhase",mp.timeLeft);
+      return true;
+    }
+    mp.phase="seekPhase"; G.phase="seekPhase"; /* 躲藏+找人都耗完了，往下結算 */
+  }
+  if(mp.phase==="seekPhase"&&mp.timeLeft<=0){
+    mp.timeLeft=0; G.timeLeft=0;
+    if(mp.isHost)
+      mpEndGame(false,"躲的人贏了！",""+fmtTime(seekSecs())+"到了，找的人還沒找到所有人。躲的人靠保護色成功藏住了！");
+    /* 客人先停在 0 秒，等房主（或接手的新房主）結算訊息，不自己判輸贏 */
+  }
+  return true;
+}
 var mpBusyWatchdog=null;
 function mpSetBusy(busy){
   /* 建立房間按鈕永遠可點：連線/接回卡住時也不能把按鈕鎖死。
@@ -13260,7 +13317,7 @@ function mpCleanupPeer(){
   mp.relayTopics=null; mp.relayOnMsg=null; mp.relayOnReady=null; mp.relayReconnecting=false; mpClearSession();
   mp.peer=null; mp.hostConn=null; mp.conns={};
   mp.isHost=false; mp.myId=null; mp.roomCode=null; mp.mapName=null;
-  mp.players=[]; mp.phase="lobby"; mp.seekerId=null; mp.seekerIds=[]; mp.ghostCount=1; mp.botStates={}; mp.botAcc=0; mp.botGhostAi={}; mp.awayPlayers={};
+  mp.players=[]; mp.phase="lobby"; mp.timeLeft=0; mp.phaseEndsAt=0; mp.seekerId=null; mp.seekerIds=[]; mp.ghostCount=1; mp.botStates={}; mp.botAcc=0; mp.botGhostAi={}; mp.awayPlayers={};
   mp.hostId=null; mp.hostEpoch=0; mp.hostTimersStarted=false; mp.guestPingStarted=false; mp.hostStaleToastAt=0; mp.hostSeenAt=0;
   mpClearRemotes();
   mpSetBusy(false);
@@ -13390,7 +13447,7 @@ function mpRelayResync(){
     if(mp.hostReady){
       mpBroadcastHostClaim();
       mpBroadcast(mpLobbyMsg());
-      if(mp.phase!=="lobby") mpBroadcast({ type:"phase", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft) });
+      if(mp.phase!=="lobby") mpBroadcast({ type:"phase", phase:mp.phase, timeLeft:mpCurrentTimeLeft() });
       mpAliveSet("✅ 房間 "+mp.roomCode+" 已重新連線（請保持畫面開啟）");
     }
   }else{
@@ -13400,6 +13457,8 @@ function mpRelayResync(){
 }
 /* 回前景/網路恢復：連線若已死立刻重連，不要等計時器（背景計時器會被凍結） */
 function mpResumeConnection(){
+  if(mp.phase==="end")return;
+  mpCatchUpTimer(); /* 回前景先依實際時間補階段/結算，再同步給其他人 */
   if(mp.phase==="end")return;
   mpHostKeepAlive();
   if(mp.transport!=="relay"||!mp.roomCode) return;
@@ -13865,8 +13924,9 @@ function mpTakeoverHost(){
   mpStartHostTimers();
   mpBroadcastHostClaim();
   mpBroadcast(mpLobbyMsg());
+  mpCatchUpTimer(); /* 接手時依實際時間校正：原房主不在期間時間照走，不回到舊秒數 */
   if(mp.phase==="hidePhase"||mp.phase==="seekPhase")
-    mpBroadcast({ type:"timer", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft),
+    mpBroadcast({ type:"timer", phase:mp.phase, timeLeft:mpCurrentTimeLeft(),
       foundIds:Object.keys(mp.foundIds), seekerId:mp.seekerId,
       seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
       players:mp.players });
@@ -13882,6 +13942,7 @@ function mpStepDownHost(newHostId,epoch){
   mp.isHost=false; mp.hostReady=false;
   mp.hostId=newHostId; mp.hostEpoch=epoch||mp.hostEpoch;
   mp.hostSeenAt=Date.now(); mp.welcomed=true;
+  mpRefreshTimeLeft(); /* 跳出期間時間照走，回來不顯示跳出前的舊秒數 */
   mp.players.forEach(function(pl){ pl.host=(pl.id===newHostId); });
   mpSaveSession();
   showToast("你不在的期間朋友已接手當房主，你重新加入遊戲繼續玩！",4600);
@@ -13991,7 +14052,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-156）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-157）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -14264,13 +14325,15 @@ function mpRejoinStartMsg(fromId,restorePos,wasFound,rejoin,paintOverride){
     seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
     base:currentBase, items:currentItemState(currentBase), spawns:spawns,
     botStates:mp.botStates, mapName:mpCurrentMapName(),
-    phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft),
+    phase:mp.phase, timeLeft:mpCurrentTimeLeft(),
     foundIds:Object.keys(mp.foundIds), states:states, paints:paints,
     restore:{ x:rp.x, y:rp.y||0, z:rp.z, face:(rp.face===undefined?Math.PI:rp.face),
       pose:rp.pose||0, style:rp.style||"U", hidden:!!rp.hidden,
       found:!!wasFound, rejoin:!!rejoin } };
 }
 function mpHostHello(fromId,rawName,resume,rawAvatar){
+  if(mp.phase==="end")return;
+  mpCatchUpTimer(); /* 重新加入的人拿到的是依實際時間算的剩餘秒數 */
   if(mp.phase==="end")return;
       var avatar=mpValidAvatar(rawAvatar)?rawAvatar:null;
       var name=String(rawName||"玩家").slice(0,12);
@@ -14346,14 +14409,14 @@ function mpHostHello(fromId,rawName,resume,rawAvatar){
       if(inGame&&(!resume||!existing)){
         /* 點房間卡重新加入：直接進遊戲恢復角色/位置/被抓狀態，不用等下一局 */
         mpDirect(fromId,mpRejoinStartMsg(fromId,restorePos,wasFound,rejoin,transferPaint));
-        mpDirect(fromId,{ type:"phase", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft) });
+        mpDirect(fromId,{ type:"phase", phase:mp.phase, timeLeft:mpCurrentTimeLeft() });
         if(!existing){
           var joinedPl=null; mp.players.forEach(function(pl){ if(pl.id===fromId) joinedPl=pl; });
           mpBroadcast({ type:"joinedMid",
             player:{ id:fromId, name:name, host:false,
               role:joinedPl?joinedPl.role:"hider", avatar:avatar, found:wasFound },
             seekerIds:(mp.seekerIds||[]).slice(), foundIds:Object.keys(mp.foundIds) },fromId);
-          mpBroadcast({ type:"timer", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft),
+          mpBroadcast({ type:"timer", phase:mp.phase, timeLeft:mpCurrentTimeLeft(),
             foundIds:Object.keys(mp.foundIds), seekerId:mp.seekerId,
             seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
             players:mp.players });
@@ -14427,7 +14490,7 @@ function mpPlayerLeft(id){
         delete mp.botGhostAi[subBot.id];
         mpApplyBotStates(mp.botStates);
         mpBroadcast(mpLobbyMsg());
-        mpBroadcast({ type:"timer", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft),
+        mpBroadcast({ type:"timer", phase:mp.phase, timeLeft:mpCurrentTimeLeft(),
           foundIds:Object.keys(mp.foundIds), seekerId:mp.seekerId,
           seekerIds:(mp.seekerIds||[]).slice(), ghostCount:1, players:mp.players });
         showToast("鬼離開了，"+subBot.name+" 接替當鬼，遊戲繼續！",4200);
@@ -14437,7 +14500,7 @@ function mpPlayerLeft(id){
       }
     }else if(wasSeeker){
       showToast("一位鬼離開了，剩下的鬼繼續找人！",3000);
-      mpBroadcast({ type:"timer", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft),
+      mpBroadcast({ type:"timer", phase:mp.phase, timeLeft:mpCurrentTimeLeft(),
         foundIds:Object.keys(mp.foundIds), seekerId:mp.seekerId,
         seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length, players:mp.players });
     }else{
@@ -15212,14 +15275,21 @@ function mpDispatch(msg,fromId){
     }
     /* 階段漏收自救：phase 只廣播一次，漏收的鬼會永久停在躲藏階段
        不能移動（像當掉）。計時同步每 0.25 秒帶階段，漏了自動補切換 */
-    if(msg.phase&&(msg.phase==="hidePhase"||msg.phase==="seekPhase")&&
-       G.multi&&G.phase!==msg.phase&&G.phase!=="end"){
+    var timerPhaseChanged=!!(msg.phase&&(msg.phase==="hidePhase"||msg.phase==="seekPhase")&&
+       G.multi&&G.phase!==msg.phase&&G.phase!=="end");
+    if(timerPhaseChanged){
       mpSetPhase(msg.phase,msg.timeLeft);
     }else if(msg.phase&&(msg.phase==="hidePhase"||msg.phase==="seekPhase")){
       mp.phase=msg.phase;
     }
-    G.timeLeft=msg.timeLeft;
-    mp.timeLeft=msg.timeLeft;
+    if(isFinite(msg.timeLeft)){
+      /* 舊房主跳出回來廣播跳出前的舊秒數時，不能把時間倒退回去 */
+      if(!timerPhaseChanged&&(mp.phase==="hidePhase"||mp.phase==="seekPhase")){
+        mpRefreshTimeLeft();
+        if(msg.timeLeft>mp.timeLeft+1.5) msg.timeLeft=Math.max(0,mp.timeLeft);
+      }
+      mpSetTimeLeft(msg.timeLeft);
+    }
     /* found 訊息若遺失，靠計時同步的 foundIds 補上被找到顯示 */
     (msg.foundIds||[]).forEach(function(fid){
       if(!mp.foundIds[fid]){
@@ -15324,8 +15394,7 @@ function mpStartGame(msg){
   if(G.mpRole==="seeker"){ G.hiddenSpot=null; G.checking=false; }
   G.mode=G.mpRole==="seeker"?"seek":"hide";
   G.phase=phase0;
-  G.timeLeft=(isFinite(msg.timeLeft)?msg.timeLeft:hideSecs());
-  mp.timeLeft=G.timeLeft;
+  mpSetTimeLeft(isFinite(msg.timeLeft)?msg.timeLeft:hideSecs());
   menuMini.group.visible=false;
   mpClearRemotes();
   mp.players.forEach(function(pl){
@@ -15417,17 +15486,22 @@ function mpStartGame(msg){
   }else if(G.mpRole==="hider"&&!G.mpFound) mpSendPaint();
 }
 function mpSetPhase(phase,timeLeft){
+  /* 同階段收到比本機實際剩餘大很多的秒數（舊房主跳出回來的舊同步）不倒退 */
+  if(phase===mp.phase&&phase===G.phase&&(phase==="hidePhase"||phase==="seekPhase")&&isFinite(timeLeft)){
+    mpRefreshTimeLeft();
+    if(timeLeft>mp.timeLeft+1.5) timeLeft=Math.max(0,mp.timeLeft);
+  }
   mp.phase=phase;
   mpPublishRoomListing();
   G.phase=phase;
-  G.timeLeft=timeLeft; mp.timeLeft=timeLeft;
+  mpSetTimeLeft(isFinite(timeLeft)?timeLeft:0);
   if(phase==="seekPhase"){
     /* 找人階段開始不強制收起顏色列，使用者點開的就留著 */
     if(G.mpRole==="seeker"||mpIsSeekerId(mp.myId)){
       G.mpRole="seeker"; G.mode="seek";
       G.hiddenSpot=null; G.checking=false; G.climb=false; G.mpFound=false;
       if(typeof resumePlay==="function") resumePlay();
-      setHUD("開始找人！"+fmtTime(seekSecs())+"內找出所有人","找人階段");
+      setHUD("開始找人！"+fmtTime(Math.max(0,timeLeft))+"內找出所有人","找人階段");
       showToast("時間到，開始找人！靠眼睛仔細找，道具可以拖開檢查，靠近按「愛的小手」揮打。",4200);
       sfxDoor();
     }else if(mp.rejoinAt&&Date.now()-mp.rejoinAt<3000){
@@ -15447,34 +15521,21 @@ function mpSetPhase(phase,timeLeft){
 }
 function mpUpdateTimers(dt){
   mpSyncBots(dt);
-  if(!mp.isHost&&G.multi&&(mp.phase==="hidePhase"||mp.phase==="seekPhase")){
-    /* 客人本機也倒數：房主計時訊息暫時中斷/漏收 phase 時，
-       躲藏時間到就自己切到找人階段解鎖移動，不會一直卡住像當掉；
-       房主計時同步到達時會再校正秒數與階段 */
-    mp.timeLeft-=dt;
-    if(mp.phase==="hidePhase"&&mp.timeLeft<=0){
-      mpSetPhase("seekPhase",seekSecs());
-    }else if(mp.timeLeft<0) mp.timeLeft=0;
+  /* 剩餘時間用實際結束時刻推算：跳出/背景/當掉期間照走，
+     回來第一幀就正確；躲藏耗完自動切找人並扣掉多耗的時間 */
+  if(mp.phase==="hidePhase"||mp.phase==="seekPhase"){
+    mpRefreshTimeLeft();
+    if(mp.timeLeft<=0) mpCatchUpTimer();
   }
   if(mp.isHost&&(mp.phase==="hidePhase"||mp.phase==="seekPhase")){
-    mp.timeLeft-=dt;
     mp.timerAcc+=dt;
     if(mp.timerAcc>=0.25){
       mp.timerAcc=0;
-      mpBroadcast({ type:"timer", phase:mp.phase, timeLeft:Math.max(0,mp.timeLeft),
+      mpBroadcast({ type:"timer", phase:mp.phase, timeLeft:mpCurrentTimeLeft(),
         foundIds:Object.keys(mp.foundIds), seekerId:mp.seekerId,
         seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
         hostId:mp.myId, hostEpoch:mp.hostEpoch||0,
         players:mp.players }); /* 名單/鬼清單/階段持續校正,漏收 phase 也能自己修好,鬼不會卡住不能動 */
-    }
-    if(mp.timeLeft<=0 && !mp.endPending){
-      if(mp.phase==="hidePhase"){
-        mp.phase="seekPhase"; mp.timeLeft=seekSecs();
-        mpBroadcast({ type:"phase", phase:"seekPhase", timeLeft:seekSecs() });
-        mpSetPhase("seekPhase",seekSecs());
-      }else{
-        mpEndGame(false,"躲的人贏了！",""+fmtTime(seekSecs())+"到了，找的人還沒找到所有人。躲的人靠保護色成功藏住了！");
-      }
     }
   }
   G.timeLeft=Math.max(0,mp.timeLeft);
@@ -16095,18 +16156,21 @@ function updateSeeker(dt){
 
 function updateTimers(dt){
   if(G.multi){ mpUpdateTimers(dt); return; }
+  gRefreshTimeLeft(); /* 單人跳出/背景時間也照實際時間走（手動暫停除外，見 resumePlay） */
   if(G.phase==="play"){
-    G.timeLeft-=dt;
     if(G.timeLeft<=0 && !G.endPending){
       G.timeLeft=0;
       var left=hiders.filter(function(c){ return !c.found; }).map(function(c){ return c.name; }).join("、");
       endGame(false,""+fmtTime(seekSecs())+"到了！","還有小小人物沒被找到："+left+"。他們可以躲在任何位置，只是保護色跟背景融在一起。下次仔細看物件旁邊、角落的小小身影，記得把小道具拖開檢查後面！");
     }
   }else if(G.phase==="hidePhase"){
-    G.timeLeft-=dt;
-    if(G.timeLeft<=0){ G.timeLeft=0; startSeekerPhase(); }
+    if(G.timeLeft<=0){
+      var carryLeft=seekSecs()+G.timeLeft; /* G.timeLeft 為負：背景多耗的秒數 */
+      startSeekerPhase(carryLeft);
+      if(G.timeLeft>0){ /* 已進找人階段，下一幀照找人計時走 */ }
+      else{ G.phase="seekPhase"; }
+    }
   }else if(G.phase==="seekPhase"){
-    G.timeLeft-=dt;
     if(G.seekerEnterTimer>0) G.seekerEnterTimer-=dt;
 
 
@@ -16431,7 +16495,7 @@ function animate(){
 
 var prefs={joy:100,key:100,detail:renderer.lowPowerMode?"low":"medium"};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem("seekControls2")||"{}"));}catch(ignore){}
-var paused=false,pausedAt=0,firstPerson=true,eyeTilt=0,gameTasks=[]; /* 第一人稱眼睛高度往前看，寬視野 */
+var paused=false,pausedAt=0,bgHiddenAt=0,firstPerson=true,eyeTilt=0,gameTasks=[]; /* 第一人稱眼睛高度往前看，寬視野 */
 function activePlay(){return ["hidePhase","seekPhase","play"].includes(G.phase);}
 function saveControls(){
   var joy=prefs.joy/100,key=prefs.key/100,style=document.documentElement.style;
@@ -16487,13 +16551,27 @@ function settings(){
   $("resumeGame").textContent=paused?"繼續遊戲":"返回遊戲";
 }
 function resumePlay(){
-  if(paused){G.startTime+=performance.now()-pausedAt;lastT=performance.now();}
+  if(paused){
+    var pauseMs=performance.now()-pausedAt;
+    G.startTime+=pauseMs;
+    if(G.phaseEndsAt) G.phaseEndsAt+=pauseMs; /* 只有前景手動暫停不扣時間，跳出背景的時間照走 */
+    lastT=performance.now();
+  }
   paused=false;$("options").hidden=true;
 }
 $("configBtn").onclick=settings;
 $("resumeGame").onclick=resumePlay;
 $("menuBack").onclick=function(){resumePlay();$("btnMenu").click();};
-document.addEventListener("visibilitychange",function(){if(document.hidden&&!G.multi&&activePlay()){settings();}});
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden){
+    bgHiddenAt=Date.now();
+    if(!G.multi&&activePlay()) settings();
+  }else if(bgHiddenAt){
+    /* 背景經過的時間不算暫停：把暫停起點往後推，恢復時只扣前景暫停 */
+    if(paused) pausedAt+=Date.now()-bgHiddenAt;
+    bgHiddenAt=0;
+  }
+});
 function fullLabel(){$("fullBtn").textContent=document.fullscreenElement||document.webkitFullscreenElement?"退出全螢幕":"全螢幕";}
 document.addEventListener("fullscreenchange",fullLabel);document.addEventListener("webkitfullscreenchange",fullLabel);
 $("fullBtn").onclick=async function(){
@@ -17041,7 +17119,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-156";
+  var BUILD="1217-157";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
