@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-222">
+<meta name="build-version" content="1218-223">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -921,7 +921,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-222</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-223</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -16004,9 +16004,14 @@ function mpChatSend(){
   }else mpChatUpdateState();
 }
 
-function mpRelayHostPresence(){
-  mpRelayPublish(mpTopic(mp.roomCode,"presence"),{ from:mp.myId, host:true, epoch:mp.hostEpoch||0, ts:Date.now() });
-  mpPublishRoomListing();
+function mpRelayHostPresence(routeOnly=false){
+  const status={from:mp.myId,host:true,epoch:mp.hostEpoch||0,ts:Date.now()};
+  if(G.multi&&mp.lastStart?.round){
+    status.round=mp.lastStart.round;
+    status.relayOnly=mpRoute.relayOnly;
+  }
+  mpRelayPublish(mpTopic(mp.roomCode,"presence"),status);
+  if(!routeOnly)mpPublishRoomListing();
 }
 function mpBroadcastHostClaim(){
   if(!mp.isHost||mp.transport!=="relay"||!mp.roomCode) return;
@@ -16051,7 +16056,69 @@ function mpReceiveMotion(id,m,direct=true){
 }
 // 公開中繼繼續管理房間與結算。每位玩家只嘗試與房主建立一條遊戲資料通道。
 // 以臨時金鑰加密 SDP，避免中繼訂閱者直接看見 ICE 位址。不開音訊或視訊。
+// 直連共用房主上傳。保留資料通道探測，壅塞時暫停逐人複製，改由中繼分送。
 const mpFastLinks=new Map();
+function mpNewRoute(){
+  return {relayOnly:false,until:0,stableFrom:0,queuedFrom:0,attempts:0,resumedAt:0};
+}
+let mpRoute=mpNewRoute();
+function mpRelayOnline(){
+  return mp.relay?.ready&&mp.relay.ws.readyState===1;
+}
+function mpUseRelay(){
+  return mpRoute.relayOnly&&mpRelayOnline()&&(mp.isHost||performance.now()<mpRoute.until);
+}
+function mpReadRoute(obj){
+  if(mp.isHost||!G.multi||mp.phase==="end"||obj.from!==mp.hostId||
+     (obj.epoch||0)!==(mp.hostEpoch||0)||!obj.round||obj.round!==mp.lastStart?.round)return;
+  // 每兩秒隨房主在線訊息更新。漏收恢復訊息也不會一直鎖住直連。
+  mpRoute.relayOnly=obj.relayOnly===true;
+  mpRoute.until=performance.now()+6500;
+}
+function mpWatchRoute(){
+  if(!mp.isHost||mp.soloBattle||mp.transport!=="relay"||mp.phase==="end"||!mpRelayOnline())return;
+  const r=mpRoute;
+  if(!r.relayOnly&&mpFastLinks.size<2)return;
+  const now=performance.now();
+  let sum=0,largest=0,slow=0,healthy=0;
+  for(const c of mpFastLinks.values()){
+    if(c.dc?.readyState!=="open"||c.rtt==null)continue;
+    const queued=c.dc.bufferedAmount;
+    sum+=queued;largest=Math.max(largest,queued);
+    if(now-c.pong>1600||c.rtt>145||c.lastRtt>165||(c.waitSince!=null&&now-c.waitSince>Math.max(115,c.rtt+45)))slow++;
+    else if(c.rtt<125&&c.lastRtt<135&&queued<256)healthy++;
+  }
+  // 排除積壓最多的一條，避免單一玩家訊號差導致整房切換。
+  const shared=sum-largest;
+  if(shared<640)r.queuedFrom=0;
+  else if(!r.queuedFrom)r.queuedFrom=now;
+  if(!r.relayOnly){
+    if(now-r.resumedAt>30000)r.attempts=0;
+    if(slow<2&&shared<1600&&!(r.queuedFrom&&now-r.queuedFrom>=40))return;
+    r.relayOnly=true;r.stableFrom=0;
+    r.until=now+Math.min(90000,15000*2**r.attempts);
+    r.attempts=Math.min(3,r.attempts+1);
+    mpRelayHostPresence(true);
+    return;
+  }
+  // 低負載時的短暫好轉不代表能承受全房直連。反覆壅塞時延長等待。
+  if(slow>=2||shared>=256||!healthy||mp.relay.ws.bufferedAmount>1024){
+    r.stableFrom=0;return;
+  }
+  if(!r.stableFrom)r.stableFrom=now;
+  if(now<r.until||now-r.stableFrom<4000)return;
+  r.relayOnly=false;r.resumedAt=now;r.queuedFrom=0;
+  mpRelayHostPresence(true);
+}
+function mpFastPing(c){
+  const dc=c.dc;
+  if(dc?.readyState!=="open"||dc.bufferedAmount>=4096)return;
+  const now=performance.now();
+  if(now-c.lastProbe<100)return;
+  c.lastProbe=now;c.sent=0;
+  if(c.waitSince==null)c.waitSince=Math.floor(now);
+  dc.send("?"+Math.floor(now));
+}
 function mpFastClose(id){
   const c=mpFastLinks.get(id);
   if(!c)return;
@@ -16060,12 +16127,18 @@ function mpFastClose(id){
   if(c.dc){c.dc.onopen=c.dc.onmessage=c.dc.onclose=null;c.dc.close()}
   if(c.pc){c.pc.ondatachannel=c.pc.onconnectionstatechange=null;c.pc.close()}
 }
-function mpFastReset(){for(const id of mpFastLinks.keys())mpFastClose(id)}
+function mpFastReset(){
+  for(const id of mpFastLinks.keys())mpFastClose(id);
+  mpRoute=mpNewRoute();
+}
 function mpFastCurrent(c){return mpFastLinks.get(c.id)===c}
 function mpFastReady(id){
   const c=mpFastLinks.get(id);
-  return !!c&&c.dc?.readyState==="open"&&c.dc.bufferedAmount<4096&&
-    performance.now()-c.pong<1600&&c.rtt<Math.min(145,(mp.clockRttMs||180)+10);
+  if(!c||c.dc?.readyState!=="open"||mpUseRelay()||c.dc.bufferedAmount>=4096)return false;
+  const now=performance.now();
+  if(now-c.pong>=1600)return false;
+  if(!mpRelayOnline())return true;
+  return !(now<c.slowUntil)&&c.rtt<Math.min(145,(mp.clockRttMs||180)+10);
 }
 function mpFastBind(c,dc){
   if(!mpFastCurrent(c)||c.dc||dc.label!=="motion"){dc.close();return}
@@ -16079,7 +16152,9 @@ function mpFastBind(c,dc){
     if(e.data[0]==="!"){
       const now=performance.now(),rtt=now-Number(e.data.slice(1));
       if(rtt>=0&&rtt<1600){
-        c.pong=now;c.rtt=c.rtt==null?rtt:c.rtt*.65+rtt*.35;
+        c.pong=now;c.lastRtt=rtt;c.rtt=c.rtt==null?rtt:c.rtt*.65+rtt*.35;
+        if(c.waitSince!=null&&Number(e.data.slice(1))>=c.waitSince)c.waitSince=undefined;
+        if(rtt>165)c.slowUntil=now+2500;
         clearTimeout(c.deadline);
       }
       return;
@@ -16094,9 +16169,7 @@ function mpFastBind(c,dc){
       mpGuestRelayMsg("",env);
     }
   };
-  const ping=()=>{
-    if(dc.readyState==="open"&&dc.bufferedAmount<4096)dc.send("?"+performance.now());
-  };
+  const ping=()=>mpFastPing(c);
   dc.onopen=()=>{if(!c.probe){ping();c.probe=setInterval(ping,750)}};
   if(dc.readyState==="open")dc.onopen();
 }
@@ -16105,10 +16178,19 @@ function mpFastType(m){
 }
 function mpFastSend(id,packet){
   if(!mpFastReady(id))return false;
-  try{mpFastLinks.get(id).dc.send(packet);return true}catch(_){return false}
+  const c=mpFastLinks.get(id);
+  try{
+    c.dc.send(packet);
+    // 有多人正在交換遊戲資料才加快探測，不另外建立計時器。
+    if(mp.isHost&&mpFastLinks.size>1){
+      c.sent=(c.sent||0)+packet.length;
+      if(performance.now()-c.lastProbe>=(c.sent>=220?100:350))mpFastPing(c);
+    }
+    return true;
+  }catch(_){return false}
 }
 function mpFastBroadcast(env){
-  if(!mpFastLinks.size||!mpFastType(env.msg))return false;
+  if(!mpFastLinks.size||!mpFastType(env.msg)||mpUseRelay())return false;
   let complete=true,packet;
   for(const p of mp.players){
     if(p.bot||p.id===mp.myId||p.id===env.except)continue;
@@ -16197,7 +16279,7 @@ async function mpFastHandle(id,m){
 }
 function mpGuestRelayMsg(topic,obj){
   if(topic.endsWith("/presence")){
-    if(obj.host) mpAcceptHost(obj.from,obj.epoch||0);
+    if(obj.host){mpAcceptHost(obj.from,obj.epoch||0);mpReadRoute(obj)}
     return;
   }
   if(!obj||!obj.msg||obj.from===mp.myId||mpSeenMid(obj.mid)) return;
@@ -16464,7 +16546,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-222）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-223）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -17574,6 +17656,7 @@ function mpClearRemotes(){
   mp.remotes={};
 }
 function mpUpdateRemotes(dt){
+  mpWatchRoute();
   for(var id in mp.remotes){
     var r=mp.remotes[id];
     if(!r.hasState) continue;
@@ -20503,18 +20586,25 @@ function mpShowNetwork(){
   const el=$("connectionInfo");
   el.hidden=!G.multi||!!mp.soloBattle;
   if(el.hidden)return;
-  let info;
+  let info,ms;
   if(mp.isHost){
     const guests=mp.players.filter(p=>!p.bot&&p.id!==mp.myId);
     const direct=guests.filter(p=>mpFastReady(p.id)).length;
-    info="房主"+(guests.length&&mp.transport==="relay"?" · "+direct+"/"+guests.length+" 人直連":"");
+    info="房主";
+    if(mpUseRelay())info+=" · 自動中繼 · 等待直連穩定";
+    else if(guests.length&&mp.transport==="relay"){
+      info+=" · "+direct+"/"+guests.length+" 人直連";
+      if(direct<guests.length)info+=" · "+(guests.length-direct)+" 人中繼";
+    }
   }else if(mpFastReady(mp.hostId)){
-    info="房主直連 · 往返 "+Math.round(mpFastLinks.get(mp.hostId).rtt)+" ms";
+    info="房主直連";
+    ms=Math.round(mpFastLinks.get(mp.hostId).rtt);
   }else{
     const s=mp.relaySample;
-    info=mp.transport==="relay"?"中繼連線":"點對點連線";
-    if(s&&s.id===mp.hostId&&performance.now()-s.at<8000)info+=" · 往返 "+s.ms+" ms";
+    info=mpUseRelay()?"自動中繼":mp.transport==="relay"?"中繼連線":"點對點連線";
+    if(s&&s.id===mp.hostId&&performance.now()-s.at<8000)ms=s.ms;
   }
+  if(ms!=null)info+=" · 往返 "+ms+" ms"+(ms>=180?"（延遲偏高）":"");
   el.textContent=info+(mp.fps?" · "+mp.fps+" FPS":"");
 }
 function settings(){
@@ -21183,7 +21273,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-222";
+  var BUILD="1218-223";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
