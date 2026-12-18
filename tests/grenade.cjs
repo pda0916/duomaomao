@@ -74,8 +74,31 @@ function install(){
     effect:()=>{
       const g=duel.bombs[0]
       return {pin:g?.pin.parent===scene,danger:g?.danger,trail:g?.tail.visible,
+        travel:g&&g.path.fly+g.path.drop,tenth:g?.tenth,beat:g?.beat,
         landed:g?.landed,flash:g?.cloud?.count,notice:$("grenadeNotice").textContent,
         pooled:duel.bombArt.pool.length}
+    },
+    dodge:()=>{
+      const self={x:0,y:0,z:0,face:0},ai={path:[],stuck:0}
+      const move=grenadeDodge('a',self,ai)
+      const team=grenadeDodge('d',self,{path:[]})
+      const friend=grenadeDodge('b',self,{path:[]})
+      const away=grenadeDodge('c',{x:1,y:0,z:0},{path:[]})
+      return {move:!!move,team:!!team,friend:!!friend,away:away?.x}
+    },
+    escape:()=>{
+      // The bot must dodge even if the thrower is eliminated during flight.
+      at(30000);position();colliders.length=0
+      hostGrenade('b',{face:Math.PI,range:3,n:duel.throws.b+1,at:duel.at})
+      const g=duel.bombs[0],v=mp.botStates.c={x:.2,y:0,z:0,face:0}
+      Object.assign(duel.hp,{a:20,b:0,c:20,d:0})
+      delete duel.ai.c
+      const land=30000+Math.ceil(g.path.fly+g.path.drop)
+      for(let ms=0;ms<1500;ms+=20){at(land+ms);advanceGrenades();duelBot('c',.02)}
+      at(land+1499);advanceGrenades()
+      playerPos.x=-3
+      at(land+1500);advanceGrenades()
+      return {distance:Math.hypot(v.x,v.z),hp:duel.hp.c,self:duel.hp.a,exploded:!!g.cloud}
     },
     status:()=>({hp:duel.hp,kills:duel.kills,score:duel.playerKills.b,
       bombs:duel.bombs.length,land:duel.bombs[0]?.path.land,remaining:grenadeLeft('b'),
@@ -131,7 +154,7 @@ async function run(){
     assert(!(await b('drain')).some(m=>m.type==='battleThrow'))
     let first
     for(let i=0;i<3;i++){
-      const t=i*2000+50
+      const t=i*3100+50
       await step(t)
       if(i===1)await pages[1].keyboard.press('g')
       else await button.tap({timeout:3000})
@@ -151,13 +174,26 @@ async function run(){
       const flight=await both('effect')
       assert(flight.every(f=>f.pin&&f.trail))
       assert(flight[0].danger&&!flight[1].danger)
-      await step(t+750)
-      assert((await both('effect')).every(f=>f.landed&&f.pin&&!f.trail))
-      await step(t+1070)
+      assert(flight.every(f=>f.tenth===undefined))
+      const land=t+Math.ceil(flight[0].travel)
+      const before=await a('status')
+      await step(land+1)
+      const justLanded=await both('effect')
+      assert(justLanded.every(f=>f.landed&&f.pin&&!f.trail&&f.tenth===15&&f.beat===0),JSON.stringify(justLanded))
+      assert(!(await a('dodge')).move)
+      await step(land+501)
+      assert((await both('effect')).every(f=>f.tenth===10&&f.beat===1))
+      const dodge=await a('dodge')
+      assert(dodge.move&&!dodge.team&&!dodge.friend&&dodge.away>.99)
+      await step(land+1499)
+      assert((await both('effect')).every(f=>f.tenth===1&&f.beat===4&&!f.flash))
+      for(const s of await both('status'))assert.deepEqual(s.hp,before.hp)
+      await step(land+1500)
       const blast=await both('effect')
       assert(blast.every(f=>!f.pin&&f.flash>0&&f.flash<=64))
       if(i===0)assert.deepEqual(blast.map(f=>f.notice),['被手榴彈炸中','手榴彈命中'])
-      await step(t+1850)
+      assert(!(await a('dodge')).move)
+      await step(land+2350)
       assert((await both('effect')).every(f=>f.pooled===1))
       const [s,g]=await both('status')
       console.log('throw',i+1,s.hp,s.kills,g.shown)
@@ -172,9 +208,9 @@ async function run(){
     await a('receive',[{...first,n:4}])
     assert.equal((await a('status')).bombs,0)
     assert.equal((await a('status')).score,1)
-    await a('revive');await send(a,b);await step(6500)
+    await a('revive');await send(a,b);await step(9400)
     assert((await b('status')).hidden)
-    await step(16000)
+    await step(20000)
     await both('position')
     await a('receive',[first])
     assert.equal((await a('status')).bombs,0)
@@ -182,20 +218,23 @@ async function run(){
     await both('cover')
     await button.tap({timeout:3000})
     await send(b,a);await send(a,b)
-    await step(17500)
+    await step(23000)
     const [h,g]=await both('status')
     assert.equal(h.hp.a,10);assert.equal(h.hp.c,5)
     assert.equal(g.shown,'2');assert.deepEqual(g.hp,h.hp)
     await both('uncover')
     await button.tap({timeout:3000})
-    await send(b,a);await send(a,b);await step(19000)
+    await send(b,a);await send(a,b);await step(26000)
     for(const state of await both('status')){
       assert.deepEqual(state.kills,[1,3])
       assert.equal(state.hp.a,0);assert.equal(state.hp.c,0)
       assert.equal(state.score,3)
     }
+    const escape=await a('escape')
+    assert(escape.exploded&&escape.distance>=2&&escape.hp===20&&escape.self===20,JSON.stringify(escape))
+    console.log('Bot and player escaped before the blast',escape)
     assert.deepEqual(errors,[])
-    console.log('PASS prep, touch, desktop, falloff, friendly fire, cover, duplicates, capacity, respawn, warning, blast, hit feedback and reuse')
+    console.log('PASS prep, touch, desktop, falloff, friendly fire, cover, duplicates, capacity, respawn, countdown, 1500ms fuse, dodge, blast, hit feedback and reuse')
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

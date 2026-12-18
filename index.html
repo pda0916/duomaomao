@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-227">
+<meta name="build-version" content="1218-228">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -946,7 +946,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-227</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-228</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -16873,7 +16873,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-227）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-228）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -18578,7 +18578,7 @@ function duelCleanup(){
 }
 const DUEL_PREP_MS=3000,DUEL_MS=120000,DUEL_HP=20,DUEL_RESPAWN_MS=10000;
 const DUEL_TIMING=`倒數 ${DUEL_PREP_MS/1000} 秒，水槍戰 ${DUEL_MS/1000} 秒`;
-$("soloBattleRules").textContent=DUEL_TIMING+"。每條命 3 顆手榴彈，按住預覽、放開就丟。";
+$("soloBattleRules").textContent=DUEL_TIMING+"。每條命 3 顆手榴彈，按住預覽、放開投擲，落地 1.5 秒後爆炸。";
 function duelTime(){return duel.at+DUEL_MS-mpHostNow()}
 function duelLeaders(){
   let kills=0;
@@ -18871,7 +18871,8 @@ function waterMesh(k){
   return gun.jet.clone();
 }
 // 手榴彈的準心給出方向和距離，實際飛行與落點由房主從角色位置推算。
-const GRENADE_STOCK=3,GRENADE_RANGE=8,GRENADE_RADIUS=2,GRENADE_FUSE=380;
+const GRENADE_STOCK=3,GRENADE_RANGE=8,GRENADE_RADIUS=2,GRENADE_FUSE=1500;
+const GRENADE_BEEPS=[0,480,870,1180,1390];
 const grenadeButton=$("btnGrenade");
 function grenadeLeft(id){
   // 每條命佔四個序號。保留已用數量和生命編號，避免補發的舊請求在重生後再次生效。
@@ -18965,6 +18966,29 @@ function grenadeMarker(color,enemy){
   });
   return new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,toneMapped:false});
 }
+// 每個數字只畫一次。各顆共用貼圖，依房主時鐘每 0.1 秒切換，不送倒數封包。
+function grenadeClock(art,tenth){
+  if(!art.clocks[tenth]){
+    const map=canvasTex(192,112,c=>{
+      c.lineJoin="round";
+      c.beginPath();c.moveTo(28,7);c.lineTo(164,7);
+      c.quadraticCurveTo(185,7,185,28);c.lineTo(185,64);
+      c.quadraticCurveTo(185,85,164,85);c.lineTo(112,85);
+      c.lineTo(96,105);c.lineTo(80,85);c.lineTo(28,85);
+      c.quadraticCurveTo(7,85,7,64);c.lineTo(7,28);
+      c.quadraticCurveTo(7,7,28,7);c.closePath();
+      c.lineWidth=13;c.strokeStyle="#111";c.stroke();
+      c.fillStyle="#191919";c.fill();
+      c.lineWidth=5;c.strokeStyle="#fff";c.stroke();
+      c.fillStyle="#fff";c.textAlign="center";c.textBaseline="middle";
+      c.font="900 76px Arial,sans-serif";
+      c.fillText((tenth/10).toFixed(1),96,50);
+    });
+    art.clocks[tenth]=[0xffda59,0x57ffda,0xff5561].map(color=>
+      new THREE.SpriteMaterial({map,color,transparent:true,depthWrite:false,toneMapped:false}));
+  }
+  return art.clocks[tenth];
+}
 function grenadeArt(){
   if(duel.bombArt)return duel.bombArt;
   const model=new THREE.Group();
@@ -19011,7 +19035,7 @@ function grenadeArt(){
   const pins=[grenadeMarker("#ffbe35",false),grenadeMarker("#46f5cf",false),grenadeMarker("#ff3546",true)];
   const dots=new THREE.SphereGeometry(.026,6,4);
   const glow=new THREE.MeshBasicMaterial({color:0xffe29b});
-  return duel.bombArt={model,ring,decal,dots,glow,wall,rim,pins,streak,flame,puff,pool:[],nextBoom:0};
+  return duel.bombArt={model,ring,decal,dots,glow,wall,rim,pins,streak,flame,puff,pool:[],clocks:[],nextBoom:0,nextBeep:0};
 }
 function grenadeZone(path,preview){
   const art=grenadeArt();
@@ -19024,6 +19048,7 @@ function grenadeZone(path,preview){
 const grenadeUp=new THREE.Vector3(0,1,0);
 function grenadeWarning(g){
   const a=grenadeArt(),index=g.by===mp.myId?0:duelTeammate(g.by)?1:2;
+  g.pinIndex=index;
   g.danger=index===2;
   const color=[0xffb122,0x35fbd3,0xff253f][index];
   g.zone.material.color.setHex(color);
@@ -19042,33 +19067,49 @@ function grenadeWarning(g){
 function grenadeFlight(g,t,elapsed){
   const {model,tail,zone,wall,pin,path}=g;
   grenadeLocation(path,t,model.position);
-  model.rotation.z=t*.012;
-  const landing=elapsed>=-GRENADE_FUSE,pulse=.5+.5*Math.cos(elapsed*(landing ? .033 :.017));
+  const age=elapsed+GRENADE_FUSE,landing=age>=0;
+  model.rotation.z=Math.min(t,path.fly+path.drop)*.012;
+  // 落地後光圈與警報同步加速。若封包晚到，直接顯示剩餘時間，不補播先前的警報。
+  let pulse=.5+.5*Math.cos(t*.017);
+  if(landing){
+    const art=duel.bombArt,tenth=Math.ceil(-elapsed/100);
+    if(g.tenth!==tenth){
+      g.tenth=tenth;
+      pin.material=grenadeClock(art,tenth)[g.pinIndex];
+    }
+    let beat=0;
+    while(beat+1<GRENADE_BEEPS.length&&age>=GRENADE_BEEPS[beat+1])beat++;
+    const start=GRENADE_BEEPS[beat],end=GRENADE_BEEPS[beat+1]??GRENADE_FUSE;
+    pulse=.5+.5*Math.cos(2*Math.PI*(age-start)/(end-start));
+    if(g.beat!==beat){
+      g.beat=beat;
+      if(g.danger&&duel.hp[mp.myId]&&playerPos.distanceTo(path.land)<3.4&&
+         age-start<100&&elapsed< -45&&t+g.time>=art.nextBeep){
+        art.nextBeep=t+g.time+85;
+        tone(790+beat*95,990+beat*95,.075,"triangle",.12);
+      }
+    }
+  }
+  g.landed=landing;
   // 尾焰從稍早的軌跡點指向彈體，撞牆後隨落下的方向轉彎。
   const axis=grenadeLocation(path,Math.max(0,t-135),tail.position).sub(model.position);
   const len=axis.length();
-  tail.visible=len>.08;
+  tail.visible=!landing&&len>.08;
   if(tail.visible){
     tail.quaternion.setFromUnitVectors(grenadeUp,axis.normalize());
     tail.position.multiplyScalar(len*.5).add(model.position);
     tail.scale.set(.059,len,.059);
   }
-  const size=clamp(camera.position.distanceTo(path.land)*.078,.19,.66)*(1+.1*pulse);
-  pin.scale.set(size,size*1.125,1);
-  // 敵方警示抬高，近距離時避開角色的頭頂血條與準心。
-  pin.position.y=path.land.y+(g.danger ? .67 : .42)+size*(.87+.12*pulse);
-  zone.material.opacity=(landing ? .78 :.54)+.21*pulse;
-  const h=(landing ? .19 :.11)+pulse*.065;
+  const size=clamp(camera.position.distanceTo(path.land)*.078,.19,.66)*(landing ? 1 : 1+.1*pulse);
+  if(landing)pin.scale.set(size*2.05,size*1.2,1);
+  else pin.scale.set(size,size*1.125,1);
+  // 倒數固定在血條上方，僅在飛行時讓圖示隨光圈跳動。
+  pin.position.y=path.land.y+(g.danger ? .67 : .42)+size*(landing ? 1.5 : .87+.12*pulse);
+  zone.material.opacity=landing ? .54+.45*pulse : .54+.21*pulse;
+  const h=landing ? .15+pulse*.13 : .11+pulse*.065;
   wall.scale.set(GRENADE_RADIUS,h,GRENADE_RADIUS);
   wall.position.y=zone.position.y+h*.5;
   wall.material.opacity=.74+pulse*.24;
-  if(landing&&!g.landed){
-    g.landed=true;
-    if(g.danger&&playerPos.distanceTo(path.land)<3.4&&elapsed< -90){
-      tone(790,990,.075,"triangle",.12);
-      if(elapsed< -230)tone(980,1240,.075,"triangle",.12,.135);
-    }
-  }
 }
 // 同一顆的火球、煙團、亮芒和飛散火星共用一個繪製批次，下一顆可重用。
 function grenadeCloud(art){
@@ -19185,6 +19226,7 @@ function clearGrenades(){
   if(a){
     for(const p of a.model.children){p.geometry.dispose();p.material.dispose()}
     for(const p of a.pins){p.map.dispose();p.dispose()}
+    a.clocks.forEach(row=>{row[0].map.dispose();for(const m of row)m.dispose()});
     for(const cloud of a.pool){cloud.dispose();cloud.material.dispose()}
     for(const r of [a.wall,a.rim,a.puff,a.streak,a.flame,a.ring,a.decal,a.dots,a.glow])r.dispose();
     duel.bombArt=null;
@@ -19441,6 +19483,40 @@ function duelRoute(v,t){
   for(let k=best;k!==start;k=prev[k])path.push([(k%w)*step-ROOM.x,Math.floor(k/w)*step-ROOM.z]);
   return path.reverse();
 }
+// 電腦只躲已落地的敵方手榴彈。留反應時間，在掩體後仍可照常追擊。
+function grenadeDodge(id,v,ai){
+  if(!duel.bombs.length){ai.escape=null;return null}
+  const now=mpHostNow();
+  if(now<ai.dodgeCheck)return ai.escape;
+  ai.dodgeCheck=now+125;
+  const ghost=mpIsSeekerId(id);
+  let x=0,z=0,urgent=Infinity,closest=null;
+  for(const g of duel.bombs){
+    if(!g.landed||!g.model||g.ghost===ghost)continue;
+    const {land,fly,drop}=g.path,age=now-g.time-fly-drop;
+    if(age<300||age>=GRENADE_FUSE)continue;
+    const dx=v.x-land.x,dz=v.z-land.z,d=Math.hypot(dx,v.y-land.y+.055,dz);
+    if(d>GRENADE_RADIUS+.25||duelBlocked(land,new THREE.Vector3(v.x,v.y+.19,v.z)))continue;
+    const cost=(GRENADE_FUSE-age+250)*(d+.15);
+    if(cost<urgent){urgent=cost;closest=land}
+    x+=dx/cost;z+=dz/cost;
+  }
+  if(!closest){ai.escape=null;return null}
+  // 只有方向互相抵銷時才改用最近的落點。加權向量的長度並非公尺。
+  if(Math.hypot(x,z)<.00001){
+    x=v.x-closest.x;z=v.z-closest.z;
+    if(Math.hypot(x,z)<.001){x=Math.cos(v.face||0);z=-Math.sin(v.face||0)}
+  }
+  const len=Math.hypot(x,z);
+  x/=len;z/=len;
+  // 正後方撞牆時改往側邊跑，繼續沿用一般移動的速度及碰撞判定。
+  if(ai.stuck>.06||Math.abs(v.x+x*.18)>ROOM.x-.14||Math.abs(v.z+z*.18)>ROOM.z-.14){
+    const sign=ai.side===-1?-1:1;
+    const sx=-z*sign;z=x*sign;x=sx;
+  }
+  ai.path.length=0;ai.repath=0;
+  return ai.escape={x,z};
+}
 function duelBot(id,dt){
   const v=mp.botStates[id],r=mp.remotes[id],gun=duelWeapons[duel.gear[id]||1];
   if(!r||!v)return;
@@ -19466,13 +19542,15 @@ function duelBot(id,dt){
     if(visible&&(!ai.visible||target!==ai.target))ai.wait=Math.max(ai.wait,rand(.24,.5));
     ai.target=target;ai.visible=visible;ai.scan=rand(.13,.21);
   }
-  const t=ai.target&&duelPos(ai.target);
-  if(!t){r.run=r.climb=0;return}
-  const dx=t.x-v.x,dz=t.z-v.z,dist=Math.max(.001,Math.hypot(dx,dz));
-  const inRange=ai.visible&&Math.hypot(dist,t.y-v.y)<gun.range;
+  const t=ai.target&&duelPos(ai.target),escape=grenadeDodge(id,v,ai);
+  if(!t&&!escape){r.run=r.climb=0;return}
+  const dx=t?t.x-v.x:0,dz=t?t.z-v.z:0,dist=Math.max(.001,Math.hypot(dx,dz));
+  const inRange=t&&ai.visible&&Math.hypot(dist,t.y-v.y)<gun.range;
   // Keep the body facing the enemy while strafing or backing away.
   let mx=0,mz=0,speed=2.4*mapSpeedMul();
-  if(!inRange||dist>ai.spacing+.45){
+  if(escape){
+    mx=escape.x;mz=escape.z;
+  }else if(!inRange||dist>ai.spacing+.45){
     if(ai.repath<=0){
       ai.path=ai.visible&&ai.detour<=0?[]:duelRoute(v,t);
       ai.repath=rand(.36,.55);
@@ -19498,7 +19576,8 @@ function duelBot(id,dt){
       if(ai.stuck>.16){ai.repath=0;ai.detour=1;ai.step=0;ai.stuck=0}
     }else{v.run=1;ai.stuck=0}
   }
-  v.face=ai.visible||!v.run?Math.atan2(t.x-v.x,t.z-v.z):Math.atan2(mx,mz);
+  v.face=t&&(ai.visible||!v.run)?Math.atan2(t.x-v.x,t.z-v.z):Math.atan2(mx,mz);
+  if(!t){Object.assign(r,v);return}
   // Partial lead and small angular error let moving opponents dodge, especially at long range.
   if(ai.lastTarget===ai.target&&dt>0){
     const a=1-Math.exp(-dt*6);
@@ -19530,7 +19609,7 @@ function duelChoice(on){
     $(id).disabled=!can;
     $(id).setAttribute("aria-pressed",String((id==="ruleFight")===mp.battle));
   }
-  $("ruleInfo").textContent=mp.battle?"鬼隊在北、人隊在南。"+DUEL_TIMING+"。全員配備水槍。按住發射鍵連射，走過地上的水槍就能換槍。每條命有 3 顆手榴彈，按住預覽落點，放開投擲。每人 "+DUEL_HP+" 滴血，水槍命中扣 1 滴。手榴彈中心扣 10 滴，2 公尺內越遠傷害越低，不傷隊友和自己。被擊倒 "+(DUEL_RESPAWN_MS/1000)+" 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
+  $("ruleInfo").textContent=mp.battle?"鬼隊在北、人隊在南。"+DUEL_TIMING+"。全員配備水槍。按住發射鍵連射，走過地上的水槍就能換槍。每條命有 3 顆手榴彈，按住預覽落點，放開投擲，落地 1.5 秒後爆炸。每人 "+DUEL_HP+" 滴血，水槍命中扣 1 滴。手榴彈中心扣 10 滴，2 公尺內越遠傷害越低，不傷隊友和自己。被擊倒 "+(DUEL_RESPAWN_MS/1000)+" 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
 }
 for(const id of ["ruleHide","ruleFight"])$(id).onclick=()=>{
   if(!mp.isHost||mp.phase!=="lobby")return;
@@ -21423,7 +21502,7 @@ function settings(){
   if(duel)$("crosshair").classList.remove("waterAim");
   $("options").hidden=false;$("optionTitle").textContent=paused?"已暫停 · 遊戲設定":"遊戲設定 · 多人遊戲仍在進行";
   mpShowNetwork();
-  $("optionNote").textContent=duel?"爬牆和跳躍時也能連射，按「放手」或「跳躍」離牆。點手榴彈直接投擲，按住拖曳可調整落點，放開就丟。每條命 3 顆，爆炸半徑 2 公尺，中心扣 10 滴。電腦按 G 投擲、右鍵切換瞄準，按住左鍵或 E 連射。":"按鍵會配合螢幕寬度調整。電腦 X 站立，C 殭屍，Z 趴下，B 坐下，F 舉手；空白鍵二段跳、R 爬牆/爬樹/爬柱子。";
+  $("optionNote").textContent=duel?"爬牆和跳躍時也能連射，按「放手」或「跳躍」離牆。點手榴彈直接投擲，按住拖曳可調整落點，放開就丟。每條命 3 顆，落地 1.5 秒後爆炸，爆炸半徑 2 公尺，中心扣 10 滴。電腦按 G 投擲、右鍵切換瞄準，按住左鍵或 E 連射。":"按鍵會配合螢幕寬度調整。電腦 X 站立，C 殭屍，Z 趴下，B 坐下，F 舉手；空白鍵二段跳、R 爬牆/爬樹/爬柱子。";
   $("resumeGame").textContent=paused?"繼續遊戲":"返回遊戲";
 }
 function resumePlay(){
@@ -22083,7 +22162,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-227";
+  var BUILD="1218-228";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
