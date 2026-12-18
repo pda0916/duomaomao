@@ -1,0 +1,71 @@
+// node server/run.cjs. Serves only the bundled engine inside an isolated Edge session.
+// No network listener. A named pipe enforces a single instance on this machine.
+const fs=require('node:fs'),path=require('node:path'),net=require('node:net')
+const {chromium}=require('playwright-core')
+const root=path.resolve(__dirname,'..'),dir=path.join(process.env.LOCALAPPDATA,'DuomaomaoHost')
+const read=f=>fs.readFileSync(path.join(root,f),'utf8')
+const roomsMax=4
+const args=['--site-per-process','--disable-renderer-backgrounding','--disable-background-timer-throttling','--disable-background-networking','--disable-features=CalculateNativeWinOcclusion','--mute-audio']
+async function boot({testKey,namespace,brokers,errors=[]}={}){
+  const identity=testKey||JSON.parse(fs.readFileSync(path.join(dir,'identity.json'),'utf8'))
+  const source=read('index.html'),lib=read('arena.js')
+  if(!testKey&&(!lib.includes(identity.x)||!lib.includes(identity.y)))throw Error('Local key and published verification key differ')
+  const relay=brokers||JSON.parse(source.match(/var MP_BROKERS=(\[.*?\]);/)[1])
+  const html=source.replaceAll('new THREE.WebGLRenderer(', 'new window.NoGpu(')
+    .replace('function updateCamera(dt){',()=>read('server/room.js')+'\nfunction updateCamera(dt){')
+    .replace('function ensureAudio(){','function ensureAudio(){return;')
+    .replace('setTimeout(mpStartDiscovery,600);','')
+    .replace('function animate(){','function animate(){return;')
+  const browser=await chromium.launch({channel:'msedge',args,chromiumSandbox:true})
+  try{
+    const context=await browser.newContext({serviceWorkers:'block',viewport:{width:360,height:640}})
+    await context.route('**/*',route=>{
+      const url=route.request().url()
+      if(url==='https://localhost/')return route.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'})
+      if(/^https:\/\/duomaomao-\d{4}\.test\/$/.test(url))return route.fulfill({
+        contentType:'text/html; charset=utf-8',body:html,headers:{'Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'"}})
+      return route.abort()
+    })
+    await context.addInitScript(()=>{
+      window.NoGpu=class{constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}setPixelRatio(){}setSize(){}render(){}}
+    })
+    const page=await context.newPage()
+    page.on('pageerror',e=>{if(errors.length<15){errors.push(e.message);console.error('engine',String(e.stack).slice(0,480))}})
+    page.on('console',m=>{if(m.text().startsWith('room init'))console.error(m.text().slice(0,190))})
+    await page.goto('https://localhost/')
+    await page.addScriptTag({content:testKey?lib.replace(/const signingKey=.*?;/,'const signingKey='+JSON.stringify({kty:identity.kty,x:identity.x,y:identity.y,crv:identity.crv})+';').replace('duomaomao/pda0916/pc1/',namespace):lib})
+    await page.addScriptTag({content:read('server/controller.js')})
+    await page.evaluate(args=>window.startDesk(...args),[identity,relay,roomsMax])
+    return {browser,page,errors}
+  }catch(err){await browser.close();throw err}
+}
+module.exports={boot,read,args}
+if(require.main===module){
+  const pipe=net.createServer(socket=>socket.destroy())
+  pipe.once('error',err=>{process.exit(err.code==='EADDRINUSE'?0:1)})
+  pipe.listen('\\\\.\\pipe\\DuomaomaoHost-'+require('crypto').createHash('sha256').update(dir).digest('hex').slice(0,16),async()=>{
+    const status=path.join(dir,'status.json')
+    const log=(s)=>fs.writeFileSync(status,JSON.stringify({time:new Date().toISOString(),pid:process.pid,...s},null,2))
+    const wait=ms=>new Promise(ok=>setTimeout(ok,ms))
+    let current,stop=false
+    for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{stop=true;current?.close().catch(()=>{})})
+    while(!stop){
+      try{
+        log({state:'starting'})
+        const {browser,page,errors}=await boot()
+        current=browser
+        while(!stop&&browser.isConnected()&&!page.isClosed()){
+          const data=await new Promise((ok,no)=>{
+            const timer=setTimeout(()=>no(Error('watchdog timeout')),30000)
+            page.evaluate(()=>window.pcStatus()).then(ok,no).finally(()=>clearTimeout(timer))
+          })
+          log({state:data.brokers?'ready':'connecting',...data,errors:errors.length})
+          await wait(3000)
+        }
+      }catch(err){log({state:'retrying',message:String(err.message).slice(0,130)})}
+      finally{if(current)await current.close().catch(()=>{});current=null}
+      if(!stop)await wait(7000)
+    }
+    log({state:'stopped'});pipe.close()
+  })
+}

@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-228">
+<meta name="build-version" content="1218-229">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -946,7 +946,8 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-228</p>
+        <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至中央伺服器</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-229</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -5880,7 +5881,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="arena.js?v=1218-229"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -11201,7 +11202,7 @@ function resetMovableProps(){
   });
 }
 function mpSendProp(prop){
-  if(!G.multi || typeof mp==="undefined" || !mp.peer) return;
+  if(!G.multi || typeof mp==="undefined" || (!mp.peer&&!pcSession)) return;
   var msg={ type:"propMove", id:prop.id,
     x:Math.round(prop.group.position.x*100)/100,
     z:Math.round(prop.group.position.z*100)/100 };
@@ -14635,6 +14636,7 @@ function applySelectedMap(){
   applyMap(selectedMapId, null);
 }
 function selectMap(id){
+  if(typeof pcSession!=="undefined"&&pcSession&&mp.phase==="lobby"&&pcManager())pcCommand("map",id);
   selectedMapId=id;
   applySelectedMap();
   persistMaps();
@@ -14649,7 +14651,7 @@ function selectMap(id){
     var picker=$("mpRoomMapPicker"); if(picker&&!picker.hidden&&typeof mpRenderRoomMapPicker==="function") mpRenderRoomMapPicker();
     /* 換地圖換完回房間頁面：房主在房間選完地圖，自動切回多人頁並捲到首頁中間的房間區塊，
        地圖圖案已由 mpSyncMapInfo 更新、也已同步給加入者，不用自己再找房間。 */
-    if(mp.isHost&&mp.phase==="lobby"){
+    if(pcManager()&&mp.phase==="lobby"){
       var roomBox=$("mpRoomBox");
       if(roomBox&&roomBox.classList.contains("show")){
         var navBtn=document.querySelector('#menuWrap [data-page="0"]');
@@ -14863,7 +14865,7 @@ function mpSyncMapInfo(){
   var el=$("mpMapInfo");
   /* 建立房間畫面：上方一行地圖名稱（無預覽圖）。房主看自己選的，加入者看房主同步來的地圖名 */
   var def=selectedUserMap();
-  if(!mp.isHost&&mp.mapName){
+  if((pcSession||!mp.isHost)&&mp.mapName){
     var found=Object.values(stationMaps).filter(function(d){ return d.name===mp.mapName; })[0];
     if(found) def=found;
   }
@@ -14871,13 +14873,13 @@ function mpSyncMapInfo(){
   if(btn&&def){
     $("mpRoomMapName").textContent=def.name;
     $("mpRoomMapTag").textContent=def.tag||"";
-    $("mpRoomMapChange").textContent=mp.isHost?"換地圖 ›":"房主選的地圖";
-    btn.disabled=!mp.isHost;
-    btn.setAttribute("aria-label",mp.isHost?("目前地圖 "+def.name+"，點一下換地圖"):("房主選的地圖 "+def.name));
+    $("mpRoomMapChange").textContent=pcManager()?"換地圖 ›":"房主選的地圖";
+    btn.disabled=!pcManager();
+    btn.setAttribute("aria-label",pcManager()?("目前地圖 "+def.name+"，點一下換地圖"):("房主選的地圖 "+def.name));
   }
-  if((!mp.peer&&mp.transport!=="relay")||!mp.roomCode){ el.classList.remove("show"); el.textContent=""; return; }
-  el.textContent=mp.isHost
-    ? "你選的地圖："+mpCurrentMapName()+"（朋友加入後會用同一張地圖，點上方「換地圖」可換）"
+  if((!mp.peer&&mp.transport!=="relay"&&!pcSession)||!mp.roomCode){ el.classList.remove("show"); el.textContent=""; return; }
+  el.textContent=pcManager()
+    ? "你選的地圖："+(mp.mapName||mpCurrentMapName())+"（朋友加入後會用同一張地圖，點上方「換地圖」可換）"
     : "房主選的地圖："+(mp.mapName||"開始時由房主決定");
   el.classList.add("show");
 }
@@ -14983,7 +14985,7 @@ function mpLoadSession(){
    房間 id 被伺服器收回，朋友就 peer-unavailable / timeout。定時檢查並自動
    重連同一個房號；回到畫面（visibility/focus）也立刻檢查。 */
 function mpHostKeepAlive(){
-  if(mp.transport==="relay"||mp.phase==="end")return;
+  if(mp.transport==="relay"||mp.transport==="central"||mp.phase==="end")return;
   if(!mp.isHost||!mp.hostReady||!mp.roomCode) return;
   var peer=mp.peer;
   if(!peer||peer.destroyed){
@@ -15127,6 +15129,7 @@ function mpEnsurePeer(cb){
   tryCdn(0);
 }
 function mpCleanupPeer(){
+  pcDrop();
   mp.relaySample=null;
   mpFastReset();
   mpRelayClose();
@@ -15169,7 +15172,7 @@ function mpLeaveRoom(msg){
     if(mpRooms[mp.roomCode])mpRooms[mp.roomCode].phase="end";
     mpRenderRoomList();
   }
-  var wasIn=!!mp.peer||mp.transport==="relay";
+  var wasIn=!!mp.peer||mp.transport==="relay"||!!pcSession;
   mpAutoJoinHide(); mp.autoJoin=false; mp.welcomed=false;
   mpCleanupPeer();
   mpSetBusy(false);
@@ -15299,6 +15302,7 @@ function mpRelayResync(){
 }
 /* 回前景/網路恢復：連線若已死立刻重連，不要等計時器（背景計時器會被凍結） */
 function mpResumeConnection(){
+  if(pcSession){if(mp.welcomed&&mp.phase!=="end"){mpSend({type:"ping",t0:Date.now()});if(!G.multi)pcSession.link?.send("resync")}return}
   if(mp.phase==="end")return;
   mpCatchUpTimer(); /* 回前景先依實際時間補階段/結算，再同步給其他人 */
   if(mp.phase==="end")return;
@@ -15332,7 +15336,7 @@ function mpEncodeFrame(env,m,ids,at){
     m.type==="battleSwing"?MP_SWING:m.type==="battleJet"?MP_JET:m.type==="battleState"?MP_HP:
     m.type==="battleThrow"?MP_THROW:m.type==="battleGrenade"?MP_GRENADE:0;
   if(!kind||m.camo?.length||(kind!==MP_MOTION&&(!duel||m.at!==at)))return;
-  const sender=ids.indexOf(env.from), seq=env.mid?Number(env.mid.slice(env.from.length+1)):0;
+  const sender=env.from==="~pc"&&mp.isHost&&mp.transport==="central"?15:ids.indexOf(env.from), seq=env.mid?Number(env.mid.slice(env.from.length+1)):0;
   if(sender<0||!Number.isInteger(seq)||seq<0||seq>0xffffffff)return;
   // 首部 14 bytes：版本、類別和發送者、開局時間、訊息序號（直連和中繼共用）。
   const size=kind===MP_MOTION?MP_MOVE_BYTES:kind===MP_MOVES?MP_MOVE_BYTES*m.rows.length:
@@ -15393,8 +15397,8 @@ function mpDecodeFrame(bytes){
   const ids=mp.lastStart?.wireIds;
   if(!ids||!G.multi||bytes.length<MP_HEADER||bytes.length>16384||bytes[0]!==MP_WIRE)return;
   const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
-  const kind=bytes[1]>>4,from=ids[bytes[1]&15],at=v.getFloat64(2),seq=v.getUint32(10);
-  if(!from||from===mp.myId||at!==mp.lastStart.wireAt||!mp.players.some(p=>p.id===from&&!p.bot))return;
+  const kind=bytes[1]>>4,from=(bytes[1]&15)===15&&mp.transport==="central"?"~pc":ids[bytes[1]&15],at=v.getFloat64(2),seq=v.getUint32(10);
+  if(!from||from===mp.myId||at!==mp.lastStart.wireAt||(from!=="~pc"&&!mp.players.some(p=>p.id===from&&!p.bot)))return;
   if(kind!==MP_MOTION&&(!duel||duel.at!==at))return;
   if(from!==mp.hostId&&kind!==MP_MOTION&&kind!==MP_SWING&&kind!==MP_THROW)return;
   const env={from,mid:seq?from+"-"+seq:null};
@@ -15524,7 +15528,7 @@ function mpDirect(id,msg){
 }
 /* ===== 房間列表：房主定期廣播到 lobby，首頁訂閱顯示可點加入的房間 ===== */
 var mpRooms={}, mpDiscSockets={};
-function mpLobbyTopic(){ return "duomaomao/pda0916/lobby"; }
+function mpLobbyTopic(){ return window.Arena?Arena.root+"rooms":"duomaomao/pda0916/lobby"; }
 function mpChatTopic(){ return "duomaomao/pda0916/chat"; }
 function mpPublishRoomListing(){
   if(!mp.isHost||!mp.hostReady||mp.transport!=="relay") return;
@@ -15557,7 +15561,7 @@ function mpRenderRoomList(){
   }
   box.innerHTML="";
   codes.forEach(function(c){
-    var r=mpRooms[c], mine=(mp.isHost&&mp.roomCode===c);
+    var r=mpRooms[c], mine=(mp.roomCode===c&&(mp.isHost||mp.welcomed));
     var sess=mpLoadSession();
     var canRejoin=r.phase!=="lobby"&&((sess&&sess.code===c&&!sess.isHost)||
       (Array.isArray(r.members)&&r.members.some(function(m){ return m.name===mpName(); })));
@@ -15663,6 +15667,7 @@ function mpDiscConnect(url,idx){
         ws._mpReady=true;
         ws._listening=!$("menuWrap").classList.contains("hidden");
         var sub=[0,1].concat(mqttStr(mpChatTopic()),[0],mqttStr(mpHistoryTopic(mpChatId)),[0]);
+        if(pcInbox)sub=sub.concat(mqttStr(pcInbox+"+"),[0],mqttStr(Arena.root+"text/all"),[0],mqttStr(Arena.root+"text/"+mpChatId),[0]);
         if(ws._listening)sub=sub.concat(mqttStr(mpLobbyTopic()),[0]);
         ws.send(mqttPacket(0x82,sub));
         mpChatPublishPresence(ws);
@@ -15673,6 +15678,10 @@ function mpDiscConnect(url,idx){
       }else if(type===3){
         var tlen=(pkt[0]<<8)|pkt[1], off=2+tlen;
         var topic=decoder.decode(pkt.subarray(2,off));
+        if(pcInbox&&topic.startsWith(pcInbox)){
+          if(topic===pcSession?.topic)pcSession.link?.receive(pkt.subarray(off),ws);
+          continue;
+        }
         if(topic===mpLobbyTopic()&&!ws._listening)continue;
         if(topic.startsWith(VOICE_PATH)){
           if(!lobbyVoice?.stream||pkt.length-off>20000)continue;
@@ -15683,6 +15692,14 @@ function mpDiscConnect(url,idx){
         }
         var payloadText=decoder.decode(pkt.subarray(off));
         var obj=null; try{ obj=JSON.parse(payloadText); }catch(e){}
+        if(topic===mpLobbyTopic()&&window.Arena){pcListing(obj,ws);continue}
+        if(pcInbox&&topic.startsWith(Arena.root+"text/")){
+          if(obj)Arena.verify(obj).then(m=>{
+            if(m&&(m.kind==="msg"||m.kind==="history"))mpChatReceive(m,ws);
+          }).catch(()=>{});
+          continue;
+        }
+        if(pcInbox&&obj?.kind!=="presence")continue;
         if(topic===mpChatTopic()||topic===mpHistoryTopic(mpChatId)){ if(obj) mpChatReceive(obj,ws); }
         else if(obj&&/^\d{4}$/.test(obj.code||"")&&(!mpRooms[obj.code]||obj.ts>mpRooms[obj.code].ts)){
           /* 瘦身版列表不帶大頭照：保留上一份已有的照片，不要閃爍消失 */
@@ -15812,6 +15829,7 @@ function mpChatAdd(m,batch=false){
   return true;
 }
 function mpChatPublish(obj,topic,via){
+  if(!topic&&pcInbox&&(obj.kind==="msg"||obj.kind==="historyReq"))topic=Arena.root+"post";
   var sent=0, packet=null;
   Object.keys(mpDiscSockets).forEach(function(k){
     var ws=mpDiscSockets[k];
@@ -16255,6 +16273,7 @@ function mpChatRequestHistory(idx){
   mpChatHistAt[key]=now;
   var ws=mpDiscSockets[idx];
   var obj={ kind:"historyReq", from:mpChatId, ts:now, direct:true, known:mpChatMsgs.slice(-20).map(m=>m.id) };
+  if(pcInbox){mpChatPublish(obj,null,ws);return}
   if(ws&&ws._mpReady&&ws.readyState===1){
     try{
       var payload=new TextEncoder().encode(JSON.stringify(obj));
@@ -16873,7 +16892,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-228）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-229）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -16881,22 +16900,176 @@ function mpRelayJoin(code){
   });
 }
 
+// Windows 伺服器是唯一判定端。「房主」僅代表等候室設定權，並非主機。
+var pcDirectory=null,pcSession=null,pcInbox=window.Arena?Arena.root+"out/"+Arena.random()+"/":"";
+function pcManager(){
+  return mp.isHost||!!(pcSession&&mp.welcomed&&mp.players.some(p=>p.id===mp.myId&&p.host));
+}
+function pcIndicator(){
+  const el=$("pcHealth");
+  if(!el)return;
+  const ready=pcDirectory&&Date.now()-pcDirectory.at<10500;
+  el.textContent=ready?"● 中央伺服器在線":"○ 正在連線至中央伺服器";
+  el.style.color=ready?"#89f3d1":"#ffce92";
+}
+async function pcListing(obj,ws){
+  try{
+    if(!window.Arena||!obj||typeof obj.sig!=="string"||obj.sig===pcDirectory?.sig)return;
+    const info=await Arena.verify(obj);
+    if(!info||!info.pub||!Number.isSafeInteger(info.ts)||!Array.isArray(info.rooms)||
+       info.ts<=(pcDirectory?.ts||0))return;
+    const now=Date.now();
+    pcDirectory={...info,at:now,ws,sig:obj.sig};
+    const rooms={};
+    for(const entry of info.rooms){
+      const prev=mpRooms[entry.code];
+      if(!entry.withAvatars&&prev?.members){
+        for(const p of entry.members)p.avatar=prev.members.find(m=>m.slot===p.slot&&m.name===p.name)?.avatar||null;
+      }
+      rooms[entry.code]={...entry,ts:now};
+    }
+    mpRooms=rooms;pcIndicator();mpRenderRoomList();
+    if(pcSession&&!pcSession.link)pcBegin(pcSession);
+  }catch{}
+}
+function pcDrop(){
+  const s=pcSession;pcSession=null;
+  if(!s)return;
+  clearInterval(s.timer);
+  if(s.link){
+    if(mp.myId&&mp.phase!=="end"){
+      if(s.link.direct())s.link.send("leave");
+      s.link.relay("leave");
+    }
+    s.link.close();
+  }
+}
+function pcCommand(op,value){
+  if(!pcSession)return false;
+  if(pcManager()&&mp.phase==="lobby")mpSend({type:"pcCommand",op,value});
+  return true;
+}
+function pcSend(msg){
+  if(!pcSession?.link||!mp.welcomed)return;
+  if(msg.type==="ping"){msg.phase=mp.phase;msg.round=G.multi?mp.lastStart?.round:null}
+  const motion=msg.type==="state";
+  if(motion)msg=mpMotion(msg);
+  pcSession.link.send(mpEncodePlay(mpEnvelope(msg)),motion);
+}
+function pcReceive(s,data){
+  if(pcSession!==s)return;
+  const obj=typeof data==="string"?JSON.parse(data):null;
+  if(obj?.challenge){
+    s.auth=JSON.stringify({join:obj.challenge,pass:s.pass,name:mpName(),code:s.code,avatar:myAvatar,map:selectedMapId});
+    s.link.relay(s.auth);return;
+  }
+  const env=obj?mpUnpackPlay(obj):mpDecodeFrame(data);
+  if(!env||env.from!=="~pc"||!env.msg)return;
+  const m=env.msg;
+  if(m.type==="clockPong"&&duel&&m.throws){
+    for(const {id} of mp.players){
+      const n=m.throws[id];
+      if(duel.hp[id]&&Number.isSafeInteger(n)&&n>(duel.throws[id]||0)){
+        duel.throws[id]=n;
+        if(id===mp.myId)duel.pendingBomb=0;
+      }
+    }
+  }
+  if(m.type==="pcError"){mpStatus(m.message,true);showToast(m.message,2800);return}
+  if(m.type==="start"&&G.multi&&mp.lastStart?.round===m.round)return;
+  if(!mp.welcomed&&m.type!=="welcome"&&m.type!=="reject"){
+    if(m.type==="start")s.start=env;
+    return;
+  }
+  const manager=pcManager();
+  mpGuestRelayMsg("",env);
+  if(m.type==="welcome"){
+    try{localStorage.setItem("pcRejoin",JSON.stringify({code:mp.roomCode,pass:s.pass,ts:Date.now()}))}catch{}
+    mpAliveSet("中央伺服器已連線",true);
+    mpSend({type:"ping",t0:Date.now()});
+    if(s.start){const start=s.start;s.start=null;mpGuestRelayMsg("",start)}
+  }
+  if((m.type==="lobby"||m.type==="welcome")&&mp.phase==="lobby"&&pcManager()&&!manager){
+    mpAutoJoinHide();
+    mpStatus("你是房主，可以選模式、換地圖、設定隊伍，再開始遊戲。");
+  }
+}
+function pcReadySocket(s){
+  const candidates=[s.link?.via,pcDirectory?.ws,...Object.values(mpDiscSockets)];
+  return candidates.find(ws=>ws?._mpReady&&ws.readyState===1);
+}
+async function pcBegin(s){
+  if(s.keying||s.link||!pcDirectory||Date.now()-pcDirectory.at>10000)return;
+  s.keying=true;
+  try{
+    const info=pcDirectory,local=await Arena.keys(),key=await Arena.derive(local,info.pub);
+    if(pcSession!==s)return;
+    const id=pcInbox.slice(-33,-1)+"/"+Arena.random();
+    s.topic=Arena.root+"out/"+id;
+    const route=(bytes,motion)=>{
+      const ws=pcReadySocket(s);
+      if(ws&&(!motion||ws.bufferedAmount<32000))Arena.publish(ws,Arena.root+"in/"+id,bytes);
+    };
+    s.intro=new Uint8Array([254,...Arena.enc.encode(local.pub)]);
+    s.link=new Arena.Link(false,id,key,route,d=>pcReceive(s,d));
+    s.link.via=info.ws;s.link.route(s.intro);
+    s.pub=info.pub;
+  }catch{pcFail(s,"無法建立加密連線，請用瀏覽器重新開啟遊戲。")}
+}
+function pcFail(s,msg){
+  if(pcSession!==s)return;
+  const playing=G.multi;
+  mpCleanupPeer();mpStatus(msg,true);mpAutoJoinFail(msg);
+  if(playing){G.multi=false;goMenu();mpStatus(msg,true);showToast(msg,4000)}
+}
+function pcEnter(code="",auto=false){
+  if(!window.Arena||!window.crypto?.subtle){
+    const msg="無法載入中央連線，請重新整理遊戲。";
+    mpStatus(msg,true);mpAutoJoinFail(msg);return;
+  }
+  if(pcSession&&mp.welcomed&&(!code||code===mp.roomCode)){
+    mpStatus("你已經在房間 "+mp.roomCode+" 了。");return;
+  }
+  mpCleanupPeer();mp.welcomed=false;mp.autoJoin=auto;mp.lastStart=null;
+  mp.seenMids={};mp.seenOrder=[];mp.transport="central";
+  let pass=Arena.random();
+  try{
+    const saved=JSON.parse(localStorage.getItem("pcRejoin"));
+    if(code&&saved?.code===code&&Date.now()-saved.ts<3600000)pass=saved.pass;
+  }catch{}
+  const s=pcSession={code,pass,since:Date.now()};
+  mpSetBusy(true);mpStatus(code?"正在連線至房間 "+code+"…":"中央伺服器正在建立房間…");
+  if(auto)mpAutoJoinShow("正在加入房間 "+code+"…","連線成功後會自動進入遊戲。");
+  pcBegin(s);
+  s.timer=setInterval(()=>{
+    const now=Date.now(),c=s.link;
+    if(mp.phase==="end"){clearInterval(s.timer);return}
+    if(!mp.welcomed){
+      if(now-s.since>19000){pcFail(s,"中央伺服器暫時無法連線，請稍後再試。");return}
+      if(!c)pcBegin(s);
+      else {
+        const paths=Object.values(mpDiscSockets).filter(w=>w?._mpReady&&w.readyState===1);
+        if(paths.length)c.via=paths[(paths.indexOf(c.via)+1)%paths.length];
+        if(s.auth)c.relay(s.auth);else c.route(s.intro);
+      }
+      return;
+    }
+    const silence=now-c.last;
+    if(silence>4500){
+      if(c.direct())c.resetRTC();
+      const paths=Object.values(mpDiscSockets).filter(w=>w?._mpReady&&w.readyState===1);
+      if(paths.length)c.via=paths[(paths.indexOf(c.via)+1)%paths.length];
+    }
+    if(silence>23000){pcFail(s,"中央伺服器連線中斷，請從房間列表重新加入。");return}
+    if(silence>5000)c.relay("resync");
+    mpSend({type:"ping",t0:now});
+    mpAliveSet(silence>5000?"正在恢復中央連線…":c.direct()?"中央伺服器 · 直連":"中央伺服器 · 中繼",silence<=5000);
+  },1800);
+}
+setInterval(pcIndicator,3000);
+
 function mpCreateRoom(){
-  ensureAudio();
-  mpEnsureName();
-  if(mp.isHost&&mp.hostReady&&mp.roomCode){
-    mpStatus("你已經在房間 "+mp.roomCode+" 了。要重新建立新房間，請先按下方「離開房間」，再按建立房間。");
-    return;
-  }
-  if(!mp.isHost&&mp.welcomed&&mp.roomCode){
-    mpStatus("你已經加入房間 "+mp.roomCode+" 了。要自己建立新房間，請先按下方「離開房間」，再按建立房間。");
-    return;
-  }
-  /* 正在自動接回/加入舊房間時按建立：取消舊連線，直接建立新房間，不要卡住 */
-  mpAutoJoinHide(); mp.autoJoin=false;
-  var want=mpGenCode();   /* 房間號碼隨機產生 4 位數字 */
-  mp.createTries=0; mp.codeChangedFrom=null;
-  mpRelayCreate(want);
+  ensureAudio();mpEnsureName();pcEnter();
 }
 function mpTryCreate(code){
   code=code||mpGenCode();
@@ -17004,7 +17177,7 @@ function mpJoinRoom(code,auto){
     if(sess.name) $("mpName").value=String(sess.name).slice(0,12);
   }
   if(auto) mpAutoJoinShow("正在加入房間 "+code+"…","不用點任何按鈕，連上後會自動進入遊戲。");
-  mpRelayJoin(code);
+  pcEnter(code,auto);
 }
 function mpDoJoin(code,prefix){
   var auto=mp.autoJoin;
@@ -17233,6 +17406,7 @@ function mpHostHello(fromId,rawName,resume,rawAvatar,compact){
       mpSyncRoles();
       const member=mp.players.find(p=>p.id===fromId);
       if(member){
+        if(mp.pcCaptain)member.host=member.id===mp.pcCaptain;
         member.legacy=mp.transport==="relay"&&!compact;
         member.wire=compact===2?2:0;
       }
@@ -17410,6 +17584,7 @@ function duelFlushMoves(dt){
   duel.moves.clear();
 }
 function mpSend(msg){
+  if(pcSession){pcSend(msg);return}
   if(mp.soloBattle)return;
   if(duel&&msg.type==="state")msg.packed=true;
   mpRoundMsg(msg);
@@ -17467,6 +17642,7 @@ function mpSend(msg){
    名單、開始、被抓、結算都走既有多人流程，鬼可以正常抓到電腦人。 */
 function mpIsBot(pl){ return !!(pl&&pl.bot); }
 function mpAddBot(slot){
+  if(pcCommand("add",slot))return;
   if(!mp.isHost||mp.phase!=="lobby"||mp.players.length>=8) return;
   /* 點哪個空位，電腦就新增在哪一格；格子已被占或沒指定才補第一個空位 */
   if(!mpValidSlot(slot)||mp.players.some(function(pl){ return pl.slot===slot; }))
@@ -17486,6 +17662,7 @@ function mpAddBot(slot){
   mpStatus("已把"+bot.name+"加入第 "+(slot+1)+" 格，現在共 "+mp.players.length+" 人。點"+bot.name+"卡片「設定鬼」可以讓電腦當鬼，點電腦頭像移除。");
 }
 function mpRemoveBot(id){
+  if(pcCommand("remove",id))return;
   if(!mp.isHost||mp.phase!=="lobby") return;
   var bot=null;
   mp.players.forEach(function(pl){ if(pl.id===id&&pl.bot) bot=pl; });
@@ -17764,6 +17941,7 @@ function mpSyncBots(dt){
 }
 /* 房主點人員卡切換鬼/人：不限數量，可多人當鬼、多人躲；至少 1 鬼 1 躲才能開始 */
 function mpSetSeeker(id){
+  if(pcCommand("seeker",id))return;
   if(!mp.isHost||mp.phase!=="lobby") return;
   var target=null;
   mp.players.forEach(function(pl){ if(pl.id===id) target=pl; });
@@ -17784,7 +17962,7 @@ function mpSetSeeker(id){
 function renderMpPlayers(){
   mp.players=mpDedupePlayers(mp.players);
   /* 房主端保險：鬼清單只留名單內的人（真人或電腦都可以當鬼，可以暫時 0 個鬼，開始按鈕會提示補） */
-  if(mp.isHost&&mp.phase==="lobby"&&mp.players.length){
+  if(pcManager()&&mp.phase==="lobby"&&mp.players.length){
     var valid=(mp.seekerIds||[])
       .filter(function(id){ return mp.players.some(function(pl){ return pl.id===id; }); });
     mpSetSeekerIds(valid);
@@ -17812,7 +17990,7 @@ function renderMpPlayers(){
         avaEl.innerHTML='<svg width="25" height="25" viewBox="0 0 24 24" role="img" aria-label="鬼"><path fill="#b9ecff" d="M3 21V10a9 9 0 0 1 18 0v11l-4-3-5 4-5-4z"/><g fill="#15112e"><ellipse cx="8.5" cy="9" rx="1.7" ry="3"/><ellipse cx="15.5" cy="9" rx="1.7" ry="3"/><ellipse cx="12" cy="14" rx="1.3" ry="2"/></g></svg>';
       }else avaEl.textContent=pl.bot?"🤖":"🙂";
     }
-    if(mp.isHost&&mp.phase==="lobby"&&pl.bot){
+    if(pcManager()&&mp.phase==="lobby"&&pl.bot){
       /* 移除電腦：點電腦頭像就移除，不再有移除按鈕 */
       avaEl.classList.add("mpBotAvatar");
       avaEl.title="點頭像移除"+pl.name;
@@ -17839,7 +18017,7 @@ function renderMpPlayers(){
     role.textContent=isSeeker?"👻 鬼":"躲的人";
     if(mp.battle)role.textContent=isSeeker?"👻 鬼隊":"人隊";
     row.appendChild(role);
-    if(mp.isHost&&mp.phase==="lobby"){
+    if(pcManager()&&mp.phase==="lobby"){
       var setBtn=document.createElement("button");
       setBtn.type="button"; setBtn.className="mpSetSeeker";
       setBtn.textContent=isSeeker?"設定人":"設定鬼";
@@ -17851,7 +18029,7 @@ function renderMpPlayers(){
   });
   for(var ei=0;ei<8;ei++){
     if(mp.players.some(function(pl){ return pl.slot===ei; })) continue;
-    var canAddBot=mp.isHost&&mp.phase==="lobby";
+    var canAddBot=pcManager()&&mp.phase==="lobby";
     var empty=document.createElement(canAddBot?"button":"div");
     if(canAddBot) empty.type="button";
     empty.className="mpPlayer mpEmpty";
@@ -17867,11 +18045,11 @@ function renderMpPlayers(){
   }
   var seekerName=mpSeekerNames().join("、")||"房主";
   $("mpSeekerInfo").textContent="👻 鬼（找的人）："+seekerName+
-    (mp.isHost&&mp.phase==="lobby"?"　・　點人員卡「設定鬼／設定人」切換，可多人當鬼（電腦也可以）；點空位加電腦、點電腦頭像移除":"");
+    (pcManager()&&mp.phase==="lobby"?"　・　點人員卡「設定鬼／設定人」切換，可多人當鬼（電腦也可以）；點空位加電腦、點電腦頭像移除":"");
   $("mpSeekerRow").classList.toggle("show",mp.phase==="lobby"&&!!mp.roomCode);
   var startBtn=$("mpStart");
   duelChoice(mp.battle);
-  startBtn.classList.toggle("show",mp.isHost&&mp.phase==="lobby");
+  startBtn.classList.toggle("show",pcManager()&&mp.phase==="lobby");
   var hiderCount=mp.players.length-seekerCount;
   var canStart=mp.players.length>=2&&seekerCount>=1&&hiderCount>=1;
   startBtn.disabled=!canStart;
@@ -17910,7 +18088,7 @@ function mpPaintSolid(set,color){
 function mpReconcilePlayers(){
   /* 以房主名單為準校正:自己不在名單就補回、名單外舊人物移除、
      每位遠端人物的鬼/人造型跟 seekerId 同步 */
-  if(mp.myId&&!mp.players.some(function(pl){ return pl.id===mp.myId; })){
+  if(mp.myId!=="~pc"&&mp.myId&&!mp.players.some(function(pl){ return pl.id===mp.myId; })){
     mp.players.push({ id:mp.myId, name:mpName(), host:!!mp.isHost,
       role:mpIsSeekerId(mp.myId)?"seeker":"hider",
       avatar:myAvatar||null });
@@ -18024,7 +18202,7 @@ function mpUpdateRemotes(dt){
   mp.stateAcc+=dt;
   const active=!!(G.moving||G.climb||G.jumpT>0||!G.grounded);
   const turning=duel&&Math.abs(duel.lastFace-playerFace)>.05;
-  const relayGuest=!mp.isHost&&mp.transport==="relay"&&!mpFastReady(mp.hostId);
+  const relayGuest=pcSession?!pcSession.link?.direct():!mp.isHost&&mp.transport==="relay"&&!mpFastReady(mp.hostId);
   const movingInterval=relayGuest&&mp.players.length>=4 ? .075 : .05;
   const interval=duel?(active||turning ? movingInterval : .5):(active ? movingInterval : .2);
   if(mp.stateAcc+1e-6>=interval||(duel&&active!==duel.active)){
@@ -19604,7 +19782,7 @@ function duelBot(id,dt){
 
 function duelChoice(on){
   mp.battle=!!on;document.querySelector("#roomRules strong").textContent=mp.battle?"目前模式　⚔ 對戰模式":"目前模式　躲貓貓";
-  const can=mp.isHost&&mp.phase==="lobby";
+  const can=pcManager()&&mp.phase==="lobby";
   for(const id of ["ruleHide","ruleFight"]){
     $(id).disabled=!can;
     $(id).setAttribute("aria-pressed",String((id==="ruleFight")===mp.battle));
@@ -19612,6 +19790,7 @@ function duelChoice(on){
   $("ruleInfo").textContent=mp.battle?"鬼隊在北、人隊在南。"+DUEL_TIMING+"。全員配備水槍。按住發射鍵連射，走過地上的水槍就能換槍。每條命有 3 顆手榴彈，按住預覽落點，放開投擲，落地 1.5 秒後爆炸。每人 "+DUEL_HP+" 滴血，水槍命中扣 1 滴。手榴彈中心扣 10 滴，2 公尺內越遠傷害越低，不傷隊友和自己。被擊倒 "+(DUEL_RESPAWN_MS/1000)+" 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
 }
 for(const id of ["ruleHide","ruleFight"])$(id).onclick=()=>{
+  if(pcCommand("mode",id==="ruleFight"))return;
   if(!mp.isHost||mp.phase!=="lobby")return;
   duelChoice(id==="ruleFight");renderMpPlayers();mpBroadcast(mpLobbyMsg());mpPublishRoomListing();
 };
@@ -20102,6 +20281,7 @@ function leaveSoloBattle(){
   document.querySelector('#menuWrap [data-page="1"]').click();
 }
 function mpHostStart(){
+  if(pcCommand("start"))return;
   if(!mp.isHost) return;
   ensureAudio();
   if(mp.players.length<2){
@@ -20146,7 +20326,7 @@ function mpHostStart(){
     phase:"hidePhase", timeLeft:hideSecs(), hostNow:startNow,
     endsAt:startNow+hideSecs()*1000, hostId:mp.myId, hostEpoch:mp.hostEpoch||0 };
   if(mp.battle)duelPrepare(msg);
-  if(mp.transport==="relay"){
+  if(mp.transport==="relay"||mp.transport==="central"){
     const host=mp.players.find(p=>p.id===mp.myId);
     if(host)host.wire=2;
     if(mp.players.every(p=>p.bot||p.wire===2)){
@@ -20573,7 +20753,7 @@ function mpRenderRoomMapPicker(){
   });
 }
 $("mpRoomMap").addEventListener("click",function(){
-  if(!mp.isHost) return;
+  if(!pcManager()) return;
   ensureAudio(); sfxPop();
   /* 房間裡直接展開地圖選單選圖，不再跳去地圖頁面（跳頁看起來像沒作用） */
   var box=$("mpRoomMapPicker"); if(!box) return;
@@ -21476,7 +21656,10 @@ function mpShowNetwork(){
   el.hidden=!G.multi||!!mp.soloBattle;
   if(el.hidden)return;
   let info,ms;
-  if(mp.isHost){
+  if(pcSession){
+    info=pcSession.link?.direct()?"中央伺服器 · 直連":"中央伺服器 · 中繼";
+    if(mp.relaySample&&performance.now()-mp.relaySample.at<7000)ms=mp.relaySample.ms;
+  }else if(mp.isHost){
     const guests=mp.players.filter(p=>!p.bot&&p.id!==mp.myId);
     const direct=guests.filter(p=>mpFastReady(p.id)).length;
     info="房主";
@@ -22162,7 +22345,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-228";
+  var BUILD="1218-229";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

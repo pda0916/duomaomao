@@ -1,0 +1,148 @@
+// Injected only in the local headless copy, in the same scope as the game rules.
+// The PC owns simulation time but has no player slot, hitbox, points or input.
+window.pcRoom=function(code,deliver,changed){
+  const host="~pc";
+  Object.assign(mp,{transport:"central",myId:host,hostId:host,isHost:true,hostReady:true,phase:"lobby",roomCode:code,welcomed:true});
+  let ended=0,stepAt=performance.now(),maxDelay=0,lastMap=0;
+  const lastRestore=new Map();
+  const player=id=>mp.players.find(p=>p.id===id);
+  const leader=()=>mp.players.find(p=>p.host&&!p.bot);
+  const status=()=>({phase:mp.phase,mode:mp.battle?"battle":"hide",people:mp.players.filter(p=>!p.bot).length,bots:mp.players.filter(p=>p.bot).length,maxDelay:Math.round(maxDelay),score:duel?.kills||Object.keys(mp.foundIds).length});
+  function listing(full){
+    if(!leader()||mp.phase==="end")return null;
+    const members=mp.players.map(p=>({name:p.name,slot:p.slot,seeker:mpIsSeekerId(p.id),bot:!!p.bot,avatar:full&&mp.phase==="lobby"?p.avatar:null}));
+    return {code,hostId:host,hostName:leader().name,phase:mp.phase,players:members.length,members,withAvatars:full,
+      battle:!!mp.battle,seekerName:mpSeekerNames().join("、"),ghostCount:mp.ghostCount,mapName:mpRoomMapName()};
+  }
+  function send(m,to,except){
+    mpStampTimerMsg(m);mpRoundMsg(m);
+    if(m.type==="clockPong"&&duel)m.throws=duel.throws;
+    if(m.type==="lobby"||m.type==="welcome"||m.type==="start"||m.type==="end")changed();
+    if(m.type==="timer"&&m.players)m={...m,players:m.players.map(({avatar,...rest})=>rest)};
+    const packet=mpEncodePlay(mpEnvelope(m,except));
+    deliver(packet,to,except,m.type==="state"||m.type==="battleMoves");
+  }
+  mpDirect=(id,m)=>send(m,id);
+  mpBroadcast=(m,except)=>send(m,null,except);
+  mpSend=()=>{};
+  mpSaveSession=()=>{};
+  mpPublishRoomListing=changed;
+  mpStatus=(message,error)=>{if(error&&leader())send({type:"pcError",message},leader().id)};
+  mpOnEnd=()=>{mp.phase=G.phase="end";ended=Date.now();changed()};
+  const knownMap=id=>typeof id==="string"&&Object.hasOwn(stationMaps,id);
+  function check(id,name){
+    if(mp.phase==="end")return "本局已結束";
+    if(player(id))return "";
+    if(mp.players.length>=8)return "房間已滿（最多 8 人）";
+    if(mp.players.some(p=>p.name===name.slice(0,12))||Object.values(mp.awayPlayers).some(p=>p.id!==id&&p.name===name.slice(0,12)))return "暱稱已使用，請換一個暱稱";
+    return "";
+  }
+  function join(id,name,avatar,map){
+    if(knownMap(map))selectMap(map);
+    if(!mp.players.length)mpSetSeekerIds([id]);
+    const p=player(id);
+    const captain=leader()?.id||id;
+    mp.pcCaptain=captain;
+    mpHostHello(id,p?.name||name.slice(0,12),false,avatar,2);
+    if(mp.phase==="lobby")send(mpLobbyMsg());
+  }
+  function sync(id){
+    if(mp.phase==="lobby")send(mpLobbyMsg(),id);
+    else if(mp.phase!=="end"){
+      if(Date.now()-(lastRestore.get(id)||0)<1500)return;
+      lastRestore.set(id,Date.now());
+      const m=mpRejoinStartMsg(id,mp.lastStates[id],!!mp.foundIds[id],true);
+      send(m,id);
+    }
+  }
+  function repeat(id){
+    if(!player(id)||ended)return;
+    send({...mpLobbyMsg(),type:"welcome",myId:id,roomCode:code},id);
+    if(G.multi)sync(id);
+  }
+  function remove(id){
+    if(!player(id)||ended)return;
+    const was=leader()?.id===id;
+    if(was){
+      const next=mp.players.find(p=>!p.bot&&p.id!==id);
+      if(next)next.host=true;
+      mp.pcCaptain=next?.id;
+    }
+    mpPlayerLeft(id);
+    if(duel&&mp.phase==="seekPhase")duelSendState({...duel.hp});
+    if(mp.phase==="lobby"&&!mp.seekerIds.length&&leader()){mpSetSeekerIds([leader().id]);send(mpLobbyMsg())}
+    changed();
+  }
+  function command(id,m){
+    if(leader()?.id!==id||mp.phase!=="lobby")return;
+    if(m.op==="mode"){duelChoice(m.value===true);renderMpPlayers();send(mpLobbyMsg())}
+    if(m.op==="map"&&knownMap(m.value)&&Date.now()-lastMap>500){lastMap=Date.now();selectMap(m.value)}
+    if(m.op==="add"&&mpValidSlot(m.value))mpAddBot(m.value);
+    if(m.op==="remove"&&player(m.value)?.bot)mpRemoveBot(m.value);
+    if(m.op==="seeker"&&player(m.value))mpSetSeeker(m.value);
+    if(m.op==="start"){mpHostStart();stepAt=performance.now()}
+  }
+  function packet(id,data){
+    if(!player(id)||ended)return;
+    const env=typeof data==="string"?mpUnpackPlay(JSON.parse(data)):mpDecodeFrame(new Uint8Array(data));
+    if(!env||env.from!==id||!env.msg)return;
+    const m=env.msg;
+    if(m.type==="pcCommand"){command(id,m);return}
+    if(m.type==="ping"||m.type==="avatar"){
+      mpHostHandle(m,id);
+      if(m.type==="ping"&&G.multi&&m.round!==mp.lastStart?.round)sync(id);
+      return;
+    }
+    if(!G.multi||!["state","battleSwing","battleThrow","paint","swing","whistle","propMove","foundClaim"].includes(m.type))return;
+    if(m.type==="state"){
+      if(![m.x,m.y,m.z,m.face].every(Number.isFinite)||Math.abs(m.x)>ROOM.x+.5||Math.abs(m.z)>ROOM.z+.5||m.y<-.5||m.y>ROOM.h+3)return;
+      m.found=!!mp.foundIds[id];m.tick=Date.now();m.packed=true;
+      delete m.name;delete m.role;delete m.seekerId;delete m.seekerIds;delete m.camo;
+    }
+    if(m.type==="battleSwing"&&![m.face,m.pitch,m.seq].every(Number.isFinite))return;
+    if(m.type==="battleThrow"&&![m.face,m.range,m.n].every(Number.isFinite))return;
+    if(m.type==="foundClaim"&&!player(m.targetId))return;
+    if(m.type==="propMove"||m.type==="whistle"){
+      if(!Number.isFinite(m.x)||!Number.isFinite(m.z)||Math.abs(m.x)>ROOM.x+1||Math.abs(m.z)>ROOM.z+1)return;
+    }
+    if(m.type==="paint"){
+      if(!m.parts||typeof m.parts!=="object")return;
+      for(const [k,v] of Object.entries(m.parts)){
+        if(!Object.hasOwn(paintParts,k)||typeof v!=="string"||v.length>190000||!/^data:image\/(?:png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(v))return;
+      }
+    }
+    m.direct=false;m.from=id;
+    mpHostHandle(m,id);
+  }
+  setInterval(()=>{
+    const now=performance.now(),elapsed=now-stepAt;stepAt=now;
+    if(!G.multi||ended)return;
+    const dt=Math.min(.09,elapsed/1000);
+    maxDelay=Math.max(maxDelay,elapsed);
+    tickTasks(dt);
+    if(duel)duelTick(dt);else mpUpdateTimers(dt);
+    if(!ended){mpUpdateRemotes(dt);updateParticles(dt)}
+  },25);
+  return {join,check,packet,sync,repeat,remove,status,listing,done:()=>!!ended&&Date.now()-ended>7500};
+};
+window.addEventListener("message",event=>{
+  if(event.source!==parent||event.origin!=="https://localhost"||!event.ports.length)return;
+  const port=event.ports[0];
+  let dirty=true;
+  const api=window.pcRoom(event.data.code,(packet,to,except,motion)=>{
+    port.postMessage({type:"send",packet,to,except,motion});
+  },()=>{dirty=true});
+  port.onmessage=({data:{type,args}})=>{
+    try{
+      if(type==="check")port.postMessage({type,value:api.check(...args)});
+      else if(["join","remove","sync","repeat","packet"].includes(type))api[type](...args);
+    }catch(err){console.error("room operation",type,err.message)}
+  };
+  port.postMessage({type:"ready"});
+  let next=0;
+  setInterval(()=>{
+    if(!dirty&&Date.now()<next)return;
+    port.postMessage({type:"snapshot",status:api.status(),done:api.done(),updated:dirty,listing:dirty?api.listing(true):null});
+    next=Date.now()+1000;dirty=false;
+  },100);
+});

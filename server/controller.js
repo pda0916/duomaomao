@@ -1,0 +1,255 @@
+// Dedicated control page. No user profile, incoming HTTP listener, desktop control or admin API.
+window.startDesk=async function(identity,brokers,limit){
+  "use strict";
+  const A=window.Arena,{enc,dec,root}=A;
+  const sign=await crypto.subtle.importKey("jwk",identity,{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
+  identity=null;
+  const key=await A.keys(),rooms=new Map(),links=new Map(),routes=[];
+  let budget=48,lastFull=0,scheduled,serial=0,chatBudget=16;
+  const history=[],recent=new Map(),results=[];
+  const send=(ws,topic,bytes)=>A.publish(ws,root+topic,bytes);
+  function stats(){
+    return {brokers:routes.filter(s=>s._mpReady).length,rooms:[...rooms.values()].map(r=>r.api?.status()||{phase:"loading"}),
+      direct:[...links.values()].filter(c=>c?.direct()).length,online:[...links.values()].filter(c=>c?.room).length,results};
+  }
+  window.pcStatus=stats;
+  async function signed(topic,content){
+    const sig=A.base(await crypto.subtle.sign(A.signature,sign,enc.encode(content)));
+    const data=enc.encode(JSON.stringify({sig,content}));
+    for(const ws of routes)send(ws,topic,data);
+  }
+  // Public lobby text only. Keep a small in-memory history. Never log the messages.
+  function chat(bytes){
+    if(chatBudget<=0||bytes.length>44000)return;
+    let m;try{m=JSON.parse(dec.decode(bytes))}catch{return}
+    if(!m||typeof m.from!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(m.from))return;
+    const now=Date.now();
+    if(m.kind==="historyReq"){
+      if((recent.get(m.from)||0)>now-8000||!history.length)return;
+      recent.set(m.from,now);chatBudget--;
+      const known=new Set(Array.isArray(m.known)?m.known.slice(0,20):[]);
+      const messages=history.filter(h=>!known.has(h.id)).map(({avatar,...msg})=>msg);
+      if(messages.length)signed("text/"+m.from,JSON.stringify({kind:"history",messages,to:m.from,ts:now}));
+    }else if(m.kind==="msg"&&typeof m.id==="string"&&/^[a-z0-9_-]{1,110}$/i.test(m.id)&&
+      typeof m.text==="string"&&m.text.trim()&&!history.some(v=>v.id===m.id)){
+      const avatar=typeof m.avatar==="string"&&m.avatar.length<=40000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(m.avatar)?m.avatar:null;
+      const msg={kind:"msg",from:m.from,name:String(m.name||"玩家").slice(0,12),text:m.text.slice(0,120),id:m.id,avatar,ts:now};
+      chatBudget--;history.push(msg);if(history.length>20)history.shift();
+      signed("text/all",JSON.stringify(msg));
+    }
+  }
+  async function announce(full=false){
+    const now=Date.now();
+    if(full)lastFull=now;
+    const list=[];
+    for(const r of rooms.values()){
+      const entry=r.api?.listing(full);
+      if(entry)list.push(entry);
+    }
+    let content=JSON.stringify({ts:now,pub:key.pub,rooms:list,limit});
+    if(enc.encode(content).length>45000){
+      for(const entry of list){entry.withAvatars=false;for(const m of entry.members)m.avatar=null}
+      content=JSON.stringify({ts:now,pub:key.pub,rooms:list,limit});
+    }
+    await signed("rooms",content);
+  }
+  const change=()=>{if(!scheduled)scheduled=setTimeout(()=>{scheduled=null;announce(true)},220)};
+  function detach(c,leave){
+    if(links.get(c.id)!==c)return;
+    links.delete(c.id);
+    if(c.room&&c.room.people.get(c.player)===c){
+      const r=c.room;r.people.delete(c.player);
+      if(leave)r.api.remove(c.player);
+      if(!r.people.size)r.emptySince=Date.now();
+      change();
+    }
+    c.close();
+  }
+  function destroy(r){
+    if(!rooms.delete(r.code))return;
+    for(const c of r.people.values())detach(c,false);
+    r.port?.close();
+    r.frame.remove();change();
+  }
+  function newRoom(){
+    if(rooms.size>=limit)return;
+    let code;
+    do{code=String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000)}while(rooms.has(code));
+    const frame=document.createElement("iframe");
+    const room={code,frame,people:new Map(),tokens:new Map(),emptySince:Date.now(),serial:Promise.resolve()};
+    rooms.set(code,room);
+    // Each engine has a separate renderer process. Heavy map setup in one room
+    // must not block any other room, the encrypted links or their timers.
+    const origin="https://duomaomao-"+code+".test",channel=new MessageChannel(),port=room.port=channel.port1;
+    const post=(type,...args)=>port.postMessage({type,args});
+    room.ready=new Promise((ok,fail)=>{
+      const timeout=setTimeout(()=>fail(Error("room startup timeout")),15000);
+      let status,listing,done,check;
+      port.onmessage=({data:m})=>{
+        if(m.type==="ready"){
+          clearTimeout(timeout);
+          room.api={
+            status:()=>status,listing:full=>full?listing:listing&&{...listing,withAvatars:false,members:listing.members.map(p=>({...p,avatar:null}))},
+            done:()=>done,remove:id=>post("remove",id),sync:id=>post("sync",id),repeat:id=>post("repeat",id),packet:(id,d)=>post("packet",id,d),
+            check:(...args)=>new Promise(resolve=>{
+              const t=setTimeout(()=>resolve("伺服器忙碌中，請稍後再試"),7500);
+              check=v=>{clearTimeout(t);resolve(v)};post("check",...args);
+            }),
+            join:(...args)=>post("join",...args)
+          };
+          ok();return;
+        }
+        if(m.type==="check"){check?.(m.value);return}
+        if(m.type==="snapshot"){
+          if(m.status.phase==="end"&&status?.phase!=="end"){
+            results.push({time:Date.now(),mode:m.status.mode,score:m.status.score});
+            if(results.length>20)results.shift();
+          }
+          status=m.status;done=m.done;if(m.updated){listing=m.listing;change()}return;
+        }
+        if(m.type==="send")for(const [id,c] of room.people){
+          if((!m.to||id===m.to)&&id!==m.except)c.send(m.packet,m.motion);
+        }
+      };
+      frame.onload=()=>frame.contentWindow.postMessage({code},origin,[channel.port2]);
+      frame.src=origin+"/";document.body.append(frame);
+    });
+    return room;
+  }
+  const reply=(c,msg)=>c.send(JSON.stringify({from:"~pc",msg}));
+  function reject(c,reason){
+    reply(c,{type:"reject",reason});
+    setTimeout(()=>detach(c,false),2000);
+  }
+  async function register(c,req){
+    if(c.registering||c.closed)return;
+    c.registering=true;
+    const token=req.pass;
+    if(!/^[a-f0-9]{32}$/.test(token)||typeof req.name!=="string")return reject(c,"連線資料錯誤");
+    const r=req.code?rooms.get(req.code):newRoom();
+    if(!r)return reject(c,req.code?"房間已結束或房號錯誤":"伺服器房間已滿，請稍後再試");
+    try{await r.ready}catch(err){console.error("room init",String(err));destroy(r);return reject(c,"房間初始化失敗")}
+    if(c.closed||!rooms.has(r.code))return;
+    return r.serial=r.serial.catch(()=>{}).then(()=>seat(r,c,req,token));
+  }
+  async function seat(r,c,req,token){
+    const id=r.tokens.get(token)||"u"+A.random().slice(0,15);
+    const problem=await r.api.check(id,req.name);
+    if(c.closed||!rooms.has(r.code))return;
+    if(problem)return reject(c,problem);
+    const prev=r.people.get(id);
+    if(prev)detach(prev,false);
+    c.room=r;c.player=id;r.people.set(id,c);r.tokens.set(token,id);
+    r.api.join(id,req.name,req.avatar,req.code?null:req.map);
+    change();
+    c.nextOffer=0;c.last=Date.now();
+  }
+  function handle(c,data){
+    if(c.closed)return;
+    const now=Date.now();
+    if(now-c.since>=1000){c.since=now;c.count=c.bytes=0}
+    c.count++;c.bytes+=data.length;
+    if(c.count>110||c.bytes>650000)return;
+    if(!c.room){
+      if(typeof data!=="string"||data.length>43000)return;
+      const req=JSON.parse(data);
+      if(req.join===c.challenge)register(c,req).catch(e=>{console.error("join",String(e));detach(c,true)});
+      return;
+    }
+    if(typeof data==="string"&&data.startsWith('{"join":')&&JSON.parse(data).join===c.challenge){
+      if(now-(c.ackAt||0)>1300){
+        c.ackAt=now;c.room.api.repeat(c.player);
+      }
+      return;
+    }
+    if(data==="leave"){detach(c,true);return}
+    if(data==="resync"){if(now-(c.resynced||0)>1500){c.resynced=now;c.room.api.sync(c.player)}return}
+    if(c.room.people.get(c.player)===c)c.room.api.packet(c.player,data);
+  }
+  async function inbound(ws,id,bytes){
+    if(!/^[a-f0-9]{32}\/[a-f0-9]{32}$/.test(id))return;
+    let c=links.get(id);
+    if(bytes.length!==89||bytes[0]!==254){
+      if(c instanceof A.Link)c.receive(bytes,ws);
+      return;
+    }
+    if(c){
+      if(!c.room&&c.challenge&&Date.now()-(c.challengeAt||0)>850){
+        c.challengeAt=Date.now();c.via=ws;c.relay(JSON.stringify({challenge:c.challenge}));
+      }
+      return;
+    }
+    if(links.size>=limit*8+32||budget<=0)return;
+    budget--;
+    const pub=dec.decode(bytes.subarray(1));
+    links.set(id,null);
+    try{
+      const session=await A.derive(key,pub);
+      c=new A.Link(true,id,session,(packet,motion)=>{
+        const target=c.via?._mpReady?c.via:routes.find(w=>w._mpReady);
+        if(motion&&target?.bufferedAmount>48000)return;
+        send(target,"out/"+id,packet);
+      },data=>handle(c,data));
+      Object.assign(c,{via:ws,challenge:A.random(),challengeAt:Date.now(),since:Date.now(),count:0,bytes:0});
+      links.set(id,c);c.relay(JSON.stringify({challenge:c.challenge}));
+    }catch{links.delete(id)}
+  }
+  function text(s){const u=enc.encode(s);return [u.length>>8,u.length&255,...u]}
+  function mqtt(idx){
+    const ws=routes[idx]=new WebSocket(brokers[idx],"mqtt");
+    let pending=new Uint8Array(),last=Date.now();
+    const packet=(tag,data)=>ws.send(new Uint8Array([tag,data.length,...data]));
+    ws.binaryType="arraybuffer";
+    ws.onopen=()=>packet(16,[...text("MQTT"),4,2,0,35,...text("pc"+A.random().slice(0,18))]);
+    ws.onmessage=e=>{
+      last=Date.now();
+      const more=new Uint8Array(e.data);
+      if(pending.length+more.length>2000000){ws.close();return}
+      if(pending.length){
+        const all=new Uint8Array(pending.length+more.length);
+        all.set(pending);all.set(more,pending.length);pending=all;
+      }else pending=more;
+      while(pending.length>=2){
+        let n=0,p=1,b;
+        do{if(p>4){ws.close();return}if(p>=pending.length)return;b=pending[p];n+=(b&127)*128**(p-1);p++}while(b&128);
+        if(pending.length<p+n)return;
+        const tag=pending[0]>>4,data=pending.subarray(p,p+n);pending=pending.subarray(p+n);
+        if(tag===2&&data[1]===0){
+          packet(130,[0,1,...text(root+"in/+/+"),0]);
+          packet(130,[0,2,...text(root+"post"),0]);
+        }
+        if(tag===9&&data[2]===0){ws._mpReady=true;change()}
+        if(tag===3&&data.length>2){
+          const len=data[0]*256+data[1],topic=dec.decode(data.subarray(2,2+len));
+          if(topic.startsWith(root+"in/"))inbound(ws,topic.slice(root.length+3),data.subarray(2+len)).catch(()=>{});
+          if(topic===root+"post")chat(data.subarray(2+len));
+        }
+      }
+    };
+    const keep=setInterval(()=>{
+      if(Date.now()-last>41000)ws.close();
+      else if(ws.readyState===1)packet(192,[]);
+    },14000);
+    ws.onerror=()=>{};
+    ws.onclose=()=>{clearInterval(keep);ws._mpReady=false;setTimeout(()=>mqtt(idx),5000)};
+  }
+  brokers.forEach((_,i)=>mqtt(i));
+  setInterval(()=>{
+    const now=Date.now();budget=Math.min(48,budget+8);
+    chatBudget=Math.min(16,chatBudget+4);
+    for(const [id,t] of recent)if(now-t>10000)recent.delete(id);
+    while(history.length&&now-history[0].ts>3600000)history.shift();
+    for(const c of links.values()){
+      if(!c)continue;
+      if(now-c.last>(c.room?90000:16000)){detach(c,true);continue}
+      if(c.room&&!c.direct()&&now>=c.nextOffer&&now-c.last<8500){
+        c.nextOffer=now+((c.tries=(c.tries||0)+1)<4?8500:25000);
+        c.negotiate("start").catch(()=>{});
+      }
+    }
+    for(const r of rooms.values()){
+      if(r.api?.done()||(!r.people.size&&now-r.emptySince>18000))destroy(r);
+    }
+    if(++serial%2===0)announce(now-lastFull>9000);
+  },1000);
+};

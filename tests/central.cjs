@@ -1,0 +1,140 @@
+// Run node tests/central.cjs. Test namespace, disposable identity, real WSS and RTC.
+// Use --eight for a full room, --relay to disable WebRTC. GPU drawing is disabled.
+const {boot,read,args}=require('../server/run.cjs')
+const crypto=require('node:crypto'),assert=require('node:assert/strict'),{chromium}=require('playwright-core')
+const wait=ms=>new Promise(r=>setTimeout(r,ms))
+const testKey=crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({format:'jwk'})
+const {kty,x,y,crv}=testKey
+const namespace='duomaomao/qa/'+crypto.randomBytes(12).toString('hex')+'/'
+const lib=read('arena.js').replace(/const signingKey=.*?;/,'const signingKey='+JSON.stringify({kty,x,y,crv})+';').replace('duomaomao/pda0916/pc1/',namespace)
+const relay=process.argv.includes('--relay'),eight=process.argv.includes('--eight')
+function install(){
+  const moves=[],states=[],sample=mpMotionSample,receive=duelReceive
+  mpMotionSample=(r,m)=>{
+    const ok=sample(r,m)
+    if(ok&&m.run&&m.tick&&m.from!==mp.myId)moves.push(Date.now()-m.tick)
+    return ok
+  }
+  duelReceive=m=>{states.push(m.rev);return receive(m)}
+  window.api={
+    view:()=>({status:$("mpStatus").textContent,health:$("pcHealth").textContent,mode:mp.battle,players:mp.players.map(p=>[p.name,p.role,p.host]),phase:mp.phase,room:mp.roomCode,connected:mp.welcomed,active:!!pcSession?.link,ready:pcSession?.link?.direct(),server:mp.hostId,manager:pcManager(),ping:mp.relaySample?.ms,rooms:Object.keys(mpRooms),map:mp.mapName,err:mp.isHost,duel:!!duel,kills:duel?.kills,hp:duel?.hp,rev:duel?.rev,id:mp.myId,used:duel?.throws,received:moves.length,count:states.length}),
+    create:name=>{$("mpName").value=name;$("mpCreate").click()},
+    join:([name,code])=>{$("mpName").value=name;mpJoinRoom(code,false)},
+    mode:()=>$("ruleFight").click(),start:()=>$("mpStart").click(),map:()=>selectMap("yangmei"),
+    add:n=>mpAddBot(n),seeker:i=>mpSetSeeker(mp.players[i].id),
+    fake:()=>mpSend({type:'pcCommand',op:'mode',value:true}),
+    leave:()=>mpLeaveRoom(""),fire:()=>{duelPress();tossGrenade()},
+    lane:()=>{
+      for(let x=-3;x<=3;x+=.25)for(let z=-3;z<=3;z+=.25){
+        if(MESH_COLLIDERS.some(c=>c.minY<.46&&c.maxY>.03&&x>c.minX-.5&&x<c.maxX+.5&&z>c.minZ-1.7&&z<c.maxZ+1.7))continue
+        if(duel.drops.every(d=>Math.abs(d.x-x)>.8||Math.abs(d.z-z)>2))return {x,z}
+      }
+    },
+    place:({x,z})=>{playerPos.set(x,0,z);sendPlayerMotion()},
+    directed:()=>mpSend({type:"battleSwing",at:duel.at,seq:++duel.seq,face:0,pitch:0}),
+    move:()=>{const p=playerPos.clone();G.moving=true;window.motion=setInterval(()=>{playerPos.x=p.x+.1*Math.sin(Date.now()*.006);sendPlayerMotion()},70)},
+    stop:()=>clearInterval(window.motion)
+  }
+}
+async function run(){
+  const host=await boot({testKey,namespace})
+  const client=await chromium.launch({channel:'msedge',args})
+  const list=[],errors=host.errors
+  const html=read('index.html').replaceAll('new THREE.WebGLRenderer(', 'new window.NoGpu(')
+    .replace('function updateCamera(dt){',()=>';('+install.toString()+')();\nfunction updateCamera(dt){')
+    .replace('function mpChatPublishPresence(via){','function mpChatPublishPresence(via){return;')
+    .replace('function mpChatRequestHistory(idx){','function mpChatRequestHistory(idx){return;')
+    .replace('return "duomaomao/pda0916/chat"','return "'+namespace+'chat"')
+  const status=()=>host.page.evaluate(()=>pcStatus())
+  const call=(i,op,value)=>list[i].evaluate(([op,v])=>api[op](v),[op,value])
+  const view=i=>call(i,'view')
+  const check=async(i,fn,reason,limit=17000)=>{
+    const end=Date.now()+limit
+    let v
+    do{v=await view(i);if(fn(v))return v;await wait(150)}while(Date.now()<end)
+    throw Error(reason+' '+JSON.stringify(v))
+  }
+  async function add(i){
+    const p=list[i]=await client.newPage({viewport:{width:390,height:790},isMobile:true,hasTouch:true,serviceWorkers:'block'})
+    p.on('pageerror',e=>{if(errors.length<12){errors.push(e.message);console.error('client',i,String(e.stack).slice(0,370))}})
+    await p.route('**/*',r=>{
+      if(r.request().isNavigationRequest())return r.fulfill({contentType:'text/html',body:html})
+      if(r.request().url().includes('arena.js'))return r.fulfill({contentType:'text/javascript',body:lib})
+      return r.abort()
+    })
+    await p.addInitScript(disable=>{
+      if(disable)window.RTCPeerConnection=undefined
+      window.NoGpu=class{constructor(){this.domElement=document.createElement("canvas");this.shadowMap={}}setPixelRatio(){}setSize(){}render(){}}
+      const raf=window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame=f=>f.name==='animate'?0:raf(f)
+    },relay)
+    await p.goto('https://localhost/',{timeout:45000})
+  }
+  try{
+    await Promise.all([add(0),add(1),add(2)])
+    console.log('Service',await status())
+    await call(0,'create','P0')
+    const a=await check(0,v=>v.connected&&v.manager,'create')
+    console.log('Lobby',a.room,a.server,a.players.length,a.err)
+    assert.equal(a.server,'~pc');assert.equal(a.err,false)
+    await check(1,v=>v.rooms.includes(a.room),'list')
+    await list[0].evaluate(()=>{document.getElementById('mpChatInput').value='isolated test';document.getElementById('mpChatSend').click()})
+    await list[1].waitForFunction(()=>document.body.textContent.includes('isolated test')&&document.querySelector('.mpChatMsg')?.textContent.includes('isolated test'),null,{timeout:10000})
+    await call(1,'join',['P1',a.room]);await check(1,v=>v.connected,'join')
+    await call(1,'fake');await wait(950);assert.equal((await view(0)).mode,false)
+    await call(0,'map');await call(0,'mode')
+    await check(1,v=>v.mode&&v.map.includes("楊梅"),'mode & map')
+    await call(2,'create','P2')
+    const other=await check(2,v=>v.connected&&v.manager,'room 2')
+    assert.notEqual(other.room,a.room)
+    await call(2,'add',1);await check(2,v=>v.players.length===2,'bot')
+    await call(2,'start')
+    await check(2,v=>v.phase==='hidePhase','hide')
+    console.log('2 rooms, hide running',await status())
+    if(eight){
+      for(let i=3;i<9;i+=2)await Promise.all([add(i),add(i+1)])
+      for(let i=3;i<9;i++)await call(i,'join',['P'+i,a.room])
+      await check(0,v=>v.players.length===8,'full room')
+      for(const i of [2,3,4])await call(0,'seeker',i)
+      await check(0,v=>v.players.filter(p=>p[1]==='seeker').length===4,'4v4')
+    }else{
+      await call(0,'add',2)
+      await check(1,v=>v.players.length===3,'bot duel')
+    }
+    const indices=list.map((_,i)=>i).filter(i=>i!==2)
+    await call(0,'start')
+    await Promise.all(indices.map(i=>check(i,v=>v.duel&&v.phase==='seekPhase','duel '+i)))
+    if(!relay)await Promise.all(indices.map(i=>check(i,v=>v.ready,'WebRTC direct '+i,34000)))
+    await wait(3400)
+    if(eight){
+      const lane=await call(0,'lane')
+      await call(0,'place',{x:lane.x,z:lane.z-1})
+      await call(1,'place',{x:lane.x,z:lane.z+1})
+      await wait(500);await call(0,'directed')
+      const target=(await view(1)).id
+      await Promise.all(indices.map(i=>check(i,v=>v.hp[target]===19,'water shot '+i,5000)))
+      console.log('Hit confirmed on all 8 clients')
+    }
+    for(const i of indices){await call(i,'move');await call(i,'fire')}
+    await wait(3900)
+    const views=await Promise.all(indices.map(async i=>{await call(i,'stop');return view(i)}))
+    console.log('Active',await status(),views.map(v=>[v.ready,v.ping,v.received,v.rev]))
+    for(const v of views){
+      assert(v.received>2,'missing movement')
+      assert(v.used[v.id]>=1,'grenades '+JSON.stringify(v))
+      assert.equal(v.players.length,eight?8:3)
+      assert.equal(v.err,false)
+      assert.deepEqual(v.kills,views[0].kills)
+    }
+    await list[1].reload({timeout:40000})
+    await call(1,'join',['P1',a.room])
+    await check(1,v=>v.duel&&v.id===views[1].id,'reconnect')
+    await call(0,'leave')
+    await check(1,v=>v.manager&&v.duel&&v.players.length===views.length+(eight?-1:0),'transfer')
+    const b=await view(2)
+    assert.equal(b.room,other.room);assert.equal(b.mode,false)
+    assert.deepEqual(errors,[])
+    console.log('PASS creator left, reconnect, role validation, independent rooms, game state, bots')
+  }finally{console.log('Closing',await status());await Promise.all([client.close(),host.browser.close()])}
+}
+run().catch(err=>{console.error(err);process.exit(1)})
