@@ -490,6 +490,25 @@
 <div id="ghostMark" hidden>鬼</div>
 
 <div id="hud" class="hidden">
+<style>
+#mpRoomBox:has(#ruleFight[aria-pressed=true]) #mpStart{animation:none!important}
+#roomRules{margin:14px 0 10px;padding:12px;border-radius:16px;background:#0d1937;color:white;text-align:left}
+#roomRules div{display:flex;gap:6px;margin:8px 0}
+#roomRules button{flex:1;font:inherit;font-size:15px;font-weight:900;padding:12px 0;border:1px solid #556583;border-radius:12px;background:#243354;color:white;opacity:1}
+#roomRules button[aria-pressed=true]{background:#70eacf;color:#142741;border-color:#bafff2}
+#roomRules #ruleFight[aria-pressed=true]{background:#ffc75e;border-color:#ffe090}
+#ruleInfo{font-size:13px;line-height:1.5;color:#ddeaff}
+.fighting :is(#fpTop,#fpPlayers,#topbar,#moves,#prompt,#togglePalette,#hunterIndicator){display:none!important}
+.fighting #hud #toast{top:calc(90px + env(safe-area-inset-top,0px));max-width:85vw}
+#battleHUD{pointer-events:none;position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:12px;z-index:11;width:min(54vw,260px);background:#13233eee;border:1px solid #ffffff55;padding:10px 12px;border-radius:17px;color:white;font:bold 15px/1.35 sans-serif}
+#battleHUD[hidden]{display:none!important}
+#battleHUD section{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:13px}
+#battleHUD section div{flex:1;height:12px;background:#46546d;position:relative;border-radius:5px;overflow:hidden}
+#battleHUD section div:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#13233e calc(10% - 2px) 10%)}
+#battleBar{display:block;height:100%}
+#battleCount{position:fixed;top:38%;left:50%;transform:translate(-50%,-50%);font:1000 96px sans-serif;color:#ffe994;text-shadow:0 5px 0 #783815,0 6px 22px #0009}
+</style>
+<div id="battleHUD" hidden><strong id="battleTeams"></strong><section><div><b id="battleBar"></b></div><span id="battleLife"></span></section><div id="battleCount"></div></div>
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
   <div id="crosshair" aria-hidden="true"></div>
   <div id="fpTop" aria-hidden="true"><div id="fpIcons"></div><div id="fpTime">--</div><div id="fpPhase">搜尋時間</div></div>
@@ -756,6 +775,7 @@
             <span id="mpRoomMapChange">⟳ 換地圖 ›</span>
           </button>
           <div id="mpRoomMapPicker" hidden aria-label="在房間裡換地圖"></div>
+<div id="roomRules"><strong>遊戲模式</strong><div><button type="button" id="ruleHide" aria-pressed="true">躲貓貓</button><button type="button" id="ruleFight" aria-pressed="false">⚔️ 對戰模式</button></div><div id="ruleInfo"></div></div>
           <div id="mpPlayers"></div>
           <div class="mpCodeBox"><span class="mpCodeTag"># 房間號碼</span><div id="mpRoomCode">----</div></div>
           <p id="mpAlive" style="margin:4px 0 0;font-size:13px;font-weight:800;color:#8ef0b3;text-align:center"></p>
@@ -10715,6 +10735,7 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
+  duel=null;document.body.classList.remove("fighting");$("battleHUD").hidden=true;
   if(typeof specClear==="function") specClear();
   resumePlay();stopInput();clearFade();gameTasks=[];exposure=0;firstPerson=true;
   shakingFurniture.forEach(function(angle,group){group.rotation.z=angle;});
@@ -11291,6 +11312,7 @@ function hideIn(spot){
 }
 /* 站在哪裡就躲在哪裡，不用找固定位置、不用按按鈕 */
 function hideHere(){
+  if(duel)return false;
   var spot=makeFreeSpot(playerPos.x,playerPos.z,playerFace);
   spot.peek=[playerPos.x,playerPos.y,playerPos.z];   /* 在家具上面站好就躲在高處 */
   hideIn(spot);
@@ -11603,6 +11625,7 @@ function caughtBySeeker(reason,alreadySwung){
 /* ================= 主按鈕 ================= */
 function pressAction(){
   ensureAudio();
+  if(duel){duelPress();return;}
   if(G.mode==="seek" && G.phase==="play"){
     if(G.checking) return;
     checkAround(); return;
@@ -11867,6 +11890,7 @@ function updateSpinCarry(){
   }
 }
 function pressJump(){
+  if(duel&&!duelReady())return;
   ensureAudio();
   if(!activePlay()||paused||G.mpFound) return;
   if(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker") return;
@@ -11893,6 +11917,7 @@ function pressJump(){
 /* 爬：靠近牆壁/樹/柱子/家具按「爬」抓住表面，搖桿上下左右移動位置，
    爬到頂自動站上頂面；再按一次「放手」掉下來。躲的人和鬼都可以爬。 */
 function pressClimb(){
+  if(duel&&!duelReady())return;
   ensureAudio();
   if(!activePlay()||paused||G.mpFound) return;
   if(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker") return;
@@ -12007,6 +12032,7 @@ var brushActive=false;   /* 調色盤收起後畫筆保持啟用，可直接繼�
    不綁「已站好躲藏」——開局還沒站好、移動換位置、選色收起調色盤都不消失；
    鬼、首頁、結算、被找到後不顯示 */
 function brushShouldShow(){
+  if(duel)return false;
   /* 繪圖完成（再按繪圖／完成畫畫）後上方水彩按鈕隱藏，直到再按繪圖重新開啟 */
   return !brushDoneHidden && G.mode==="hide" && !G.mpFound && (G.phase==="hidePhase"||G.phase==="seekPhase");
 }
@@ -12891,6 +12917,7 @@ function mpCurrentTimeLeft(){ mpRefreshTimeLeft(); return Math.max(0,mp.timeLeft
    躲藏→找人切換，找人時間要扣掉背景多耗掉的部分，不能又從滿秒開始；
    連找人時間都耗完就直接結算。客人先本機切換，房主同步到達再校正。 */
 function mpCatchUpTimer(){
+  if(duel)return false;
   if(mp.phase!=="hidePhase"&&mp.phase!=="seekPhase") return false;
   mpRefreshTimeLeft();
   if(mp.timeLeft>0||mp.endPending) return false;
@@ -13016,7 +13043,7 @@ function mpRoomMapName(){
   return (!mp.isHost||mp.hostEpoch>0)&&mp.mapName ? mp.mapName : mpCurrentMapName();
 }
 function mpLobbyMsg(){
-  return { type:"lobby", players:mp.players, mapName:mpRoomMapName(),
+  return { type:"lobby", battle:!!mp.battle, players:mp.players, mapName:mpRoomMapName(),
     seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length, phase:mp.phase,
     hostId:mp.isHost?mp.myId:mp.hostId, hostEpoch:mp.hostEpoch||0 };
 }
@@ -13215,6 +13242,7 @@ function mpCleanupPeer(){
   mp.peer=null; mp.hostConn=null; mp.conns={};
   mp.isHost=false; mp.myId=null; mp.roomCode=null; mp.mapName=null;
   mp.players=[]; mp.phase="lobby"; mp.timeLeft=0; mp.phaseEndsAt=0; mp.seekerId=null; mp.seekerIds=[]; mp.ghostCount=1; mp.botStates={}; mp.botAcc=0; mp.botGhostAi={}; mp.awayPlayers={};
+  mp.battle=false;
   mp.hostId=null; mp.hostEpoch=0; mp.hostTimersStarted=false; mp.guestPingStarted=false; mp.hostStaleToastAt=0; mp.hostSeenAt=0;
   mp.clockOffsetMs=null; mp.clockRttMs=null; mp.clockHostId=null;
   mpClearRemotes();
@@ -14190,8 +14218,8 @@ function mpTakeoverHost(){
       st.x=r.x; st.y=r.y||0; st.z=r.z; st.face=r.face||0;
       st.pose=r.pose||0; st.style=r.style||st.style||"U"; st.run=r.run||0;
     }
-    st.hidden=mpIsSeekerId(pl.id)?false:!mp.foundIds[pl.id];
-    st.found=mpIsSeekerId(pl.id)?false:!!mp.foundIds[pl.id];
+    st.hidden=duel?false:mpIsSeekerId(pl.id)?false:!mp.foundIds[pl.id];
+    st.found=duel?!duel.hp[pl.id]:mpIsSeekerId(pl.id)?false:!!mp.foundIds[pl.id];
     mp.botStates[pl.id]=st;
     mp.lastStates[pl.id]={ x:st.x, y:st.y||0, z:st.z, face:st.face||0,
       hidden:st.hidden, found:st.found, pose:st.pose||0, style:st.style, climb:0, run:st.run||0 };
@@ -14297,7 +14325,7 @@ function mpRelayHostSweep(){
   });
   /* 其他躲的人都被抓了、只剩當掉的人沒被抓：不要讓全房等滿 90 秒才結算。
      失聯 25 秒以上算被找到（回來直接觀戰，不會靠斷線復活） */
-  if(mp.phase==="seekPhase"&&!mp.endPending){
+  if(!duel&&mp.phase==="seekPhase"&&!mp.endPending){
     var unfound=mp.players.filter(function(pl){
       return pl.role==="hider"&&!mp.foundIds[pl.id];
     });
@@ -14619,7 +14647,7 @@ function mpRejoinStartMsg(fromId,restorePos,wasFound,rejoin,paintOverride){
     spawns[fromId]=[rp.x,rp.z];
     states[fromId]={ x:rp.x, y:0, z:rp.z, face:Math.PI, pose:0, style:"U", hidden:false, found:false };
   }
-  return { type:"start", players:mp.players, seekerId:mp.seekerId,
+  return { type:"start", battle:!!duel,fightAt:duel?.at,hp:duel?.hp,rev:duel?.rev, players:mp.players, seekerId:mp.seekerId,
     seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
     base:currentBase, items:currentItemState(currentBase), spawns:spawns,
     botStates:mp.botStates, mapName:mpCurrentMapName(),
@@ -14677,11 +14705,13 @@ function mpHostHello(fromId,rawName,resume,rawAvatar){
         mp.players.push({ id:fromId, name:name, host:false, slot:old.slot,
           role:mpIsSeekerId(fromId)?"seeker":"hider", avatar:avatar });
         mpBroadcast({ type:"left", id:old.id, name:old.name });
+        if(duel){duel.hp[fromId]=duel.hp[old.id]??0;delete duel.hp[old.id]}
       }else if(away){
         /* 超過寬限被移出名單後點房間卡回來：照離開時記錄恢復鬼/人、位置、被抓狀態 */
         rejoin=true;
         restorePos=away.pos||null;
         wasFound=!!away.found;
+        if(duel){duel.hp[fromId]=0;away.found=wasFound=true}
         transferPaint=away.paint||null;
         mp.players.push({ id:fromId, name:name, host:false, slot:away.slot,
           role:away.seeker?"seeker":"hider", avatar:avatar||away.avatar||null });
@@ -14692,6 +14722,7 @@ function mpHostHello(fromId,rawName,resume,rawAvatar){
         delete mp.awayPlayers[away.id]; delete mp.awayPlayers[fromId];
       }else{
         mp.players.push({ id:fromId, name:name, host:false, slot:mpFirstEmptySlot(mp.players), role:"hider", avatar:avatar });
+        if(duel){duel.hp[fromId]=0;mp.foundIds[fromId]=true;wasFound=true}
       }
       mpSyncRoles();
       mp.conns[fromId]={ peer:fromId, open:true,
@@ -14700,14 +14731,15 @@ function mpHostHello(fromId,rawName,resume,rawAvatar){
         var mePl=null; mp.players.forEach(function(pl){ if(pl.id===fromId) mePl=pl; });
         if(mePl){ mpEnsureRemote(mePl); mpApplyRemotePaint(fromId,transferPaint); }
       }
-      mpDirect(fromId,{ type:"welcome", myId:fromId, roomCode:mp.roomCode, players:mp.players,
+      mpDirect(fromId,{ type:"welcome", battle:!!mp.battle, myId:fromId, roomCode:mp.roomCode, players:mp.players,
         seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(),
         ghostCount:(mp.seekerIds||[]).length, mapName:mpRoomMapName(), phase:mp.phase,
         hostId:mp.myId, hostEpoch:mp.hostEpoch||0 });
       if(inGame&&(!resume||!existing)){
         /* 點房間卡重新加入：直接進遊戲恢復角色/位置/被抓狀態，不用等下一局 */
         mpDirect(fromId,mpRejoinStartMsg(fromId,restorePos,wasFound,rejoin,transferPaint));
-        mpDirect(fromId,{ type:"phase", phase:mp.phase, timeLeft:mpCurrentTimeLeft() });
+        if(!duel)mpDirect(fromId,{ type:"phase", phase:mp.phase, timeLeft:mpCurrentTimeLeft() });
+
         if(!existing){
           var joinedPl=null; mp.players.forEach(function(pl){ if(pl.id===fromId) joinedPl=pl; });
           mpBroadcast({ type:"joinedMid",
@@ -14721,7 +14753,7 @@ function mpHostHello(fromId,rawName,resume,rawAvatar){
         }
         mpStatus(rejoin
           ? name+" 重新加入遊戲了，已恢復原本的角色與位置。"
-          : name+" 中途加入了，已經直接進入遊戲當躲的人。");
+          : name+" 已加入遊戲。");
         if(wasFound) mpCheckAllFound();
       }else if(!existing){
         mpBroadcast(mpLobbyMsg(),fromId);
@@ -14771,6 +14803,7 @@ function mpPlayerLeft(id){
   mpBroadcast(mpLobbyMsg());
   mpBroadcast({ type:"left", id:id, name:gone?gone.name:"玩家" });
   renderMpPlayers();
+  if(duel){duel.hp[id]=0;duelFinish();return;}
   if(mp.phase!=="lobby"){
     if(wasSeeker&&!(mp.seekerIds&&mp.seekerIds.length)){
       /* 唯一一位鬼當掉/離開：有電腦人就讓電腦接替當鬼，其他人繼續玩；
@@ -15160,22 +15193,22 @@ function mpSyncBots(dt){
   if(!mp.isHost||!G.multi||(mp.phase!=="hidePhase"&&mp.phase!=="seekPhase")) return;
   var ids=Object.keys(mp.botStates||{});
   if(!ids.length) return;
-  mpUpdateBotGhosts(dt);   /* 電腦鬼每幀移動，位置再定時同步給所有人 */
+  if(!duel)mpUpdateBotGhosts(dt);   /* 電腦鬼每幀移動，位置再定時同步給所有人 */
   var hasGhostBot=ids.some(function(id){ return mpIsSeekerId(id); });
   mp.botAcc+=dt;
-  if(mp.botAcc<(hasGhostBot?0.12:0.5)) return;
+  if(mp.botAcc<(duel ? .1 :hasGhostBot?0.12:0.5)) return;
   mp.botAcc=0;
   ids.forEach(function(id){
     var st=mp.botStates[id]; if(!st) return;
     var pl=null; mp.players.forEach(function(x){ if(x.id===id) pl=x; });
     if(!pl) return;
     var isGhost=mpIsSeekerId(id);
-    var found=isGhost?false:!!mp.foundIds[id];
+    var found=!duel&&isGhost?false:!!mp.foundIds[id];
     mp.lastStates[id]={ x:st.x, y:st.y||0, z:st.z, face:st.face||0,
-      hidden:isGhost?false:!found, found:found, pose:st.pose, style:st.style,
+      hidden:duel||isGhost?false:!found, found:found, pose:st.pose, style:st.style,
       climb:st.climb||0, run:st.run||0 };
     mpBroadcast({ type:"state", from:id, x:st.x, y:st.y||0, z:st.z, face:st.face||0,
-      hidden:isGhost?false:!found, found:found, pose:st.pose, style:st.style,
+      hidden:duel||isGhost?false:!found, found:found, pose:st.pose, style:st.style,
       climb:st.climb||0, jump:st.jump||0, run:st.run||0,
       camo:isGhost?null:st.camo, name:pl.name, role:isGhost?"seeker":"hider",
       seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length });
@@ -15215,6 +15248,7 @@ function renderMpPlayers(){
   head.className="mpLabel mpPlayersHead";
   var seekerCount=mp.players.filter(function(pl){return mpIsSeekerId(pl.id);}).length;
   head.innerHTML="<span>👥 人員 <b>"+mp.players.length+" / 8</b></span><small>🔴 鬼 "+seekerCount+" 人・🟢 躲的人 "+(mp.players.length-seekerCount)+" 人</small>";
+  if(mp.battle)head.querySelector("small").textContent="鬼隊 "+seekerCount+" 人 ・ 人隊 "+(mp.players.length-seekerCount)+" 人";
   box.appendChild(head);
   var grid=document.createElement("div"); grid.className="mpPlayerGrid"; box.appendChild(grid);
   mp.players.forEach(function(pl){
@@ -15255,6 +15289,7 @@ function renderMpPlayers(){
     var role=document.createElement("span");
     role.className="mpRole"+(isSeeker?" seeker":" hide");
     role.textContent=isSeeker?"👻 鬼":"躲的人";
+    if(mp.battle)role.textContent=isSeeker?"👻 鬼隊":"人隊";
     row.appendChild(role);
     if(mp.isHost&&mp.phase==="lobby"){
       var setBtn=document.createElement("button");
@@ -15287,6 +15322,7 @@ function renderMpPlayers(){
     (mp.isHost&&mp.phase==="lobby"?"　・　點人員卡「設定鬼／設定人」切換，可多人當鬼（電腦也可以）；點空位加電腦、點電腦頭像移除":"");
   $("mpSeekerRow").classList.toggle("show",mp.phase==="lobby"&&!!mp.roomCode);
   var startBtn=$("mpStart");
+  duelChoice(mp.battle);
   startBtn.classList.toggle("show",mp.isHost&&mp.phase==="lobby");
   var hiderCount=mp.players.length-seekerCount;
   var canStart=mp.players.length>=2&&seekerCount>=1&&hiderCount>=1;
@@ -15296,8 +15332,10 @@ function renderMpPlayers(){
   startBtn.textContent=mp.players.length<2
     ? "等待朋友加入，或點空位加電腦"
     : seekerCount<1 ? "還沒有鬼，點一位人員「設定鬼」"
-    : hiderCount<1 ? "還沒有躲的人，點一位「設定人」或點空位加電腦"
+
+    : hiderCount<1 ? "請設定人隊成員或點空位加電腦"
     : "✨ 開始多人遊戲（"+mp.players.length+" 人・"+seekerCount+" 個鬼"+(botCount?"，含電腦 "+botCount:"")+"）✨";
+  if(mp.battle&&canStart)startBtn.textContent="⚔️ 開始對戰（"+mp.players.length+" 人）";
 }
 /* ---- 遠端玩家人物 ---- */
 function mpNameSprite(name){
@@ -15413,7 +15451,7 @@ function mpUpdateRemotes(dt){
     r.kid.climbGap=(mpIsSeekerId(id)?0.077:0.049);   /* 遠端貼牆完整人物跟本機同一算法 */
     /* 遠端玩家一樣：地面移動正常跑步並解除姿勢；爬到高處可保持/變換姿勢，跳躍不做動作 */
     animateKid(r.kid,moving&&!r.climb,r.walk,dt,0,
-      (((!moving||r.climb)&&r.role==="hider"&&!r.found))?(r.pose||0):null);
+      (!duel&&((!moving||r.climb)&&r.role==="hider"&&!r.found))?(r.pose||0):null);
     /* 躲藏階段找的人看不到躲的人（不會偷看到位置）；躲好後名牌也藏起來 */
     var hideFromSeeker=(G.mpRole==="seeker"&&G.phase==="hidePhase"&&r.role==="hider");
     g.visible=!hideFromSeeker && !r.kid.flattenDone;   /* 被拍扁後消失，不再出現 */
@@ -15422,7 +15460,7 @@ function mpUpdateRemotes(dt){
       g.visible=true; r.label.visible=false; /* 完美躲藏揭曉中：贏家完整人物看得到、名牌不擋 */
     }
     r.role=mpIsSeekerId(id)?"seeker":"hider"; /* 鬼造型以鬼清單為準,兩位鬼在對方畫面都是幽靈不是小白人 */
-    if(r.kid.hand) r.kid.hand.visible=(r.role==="seeker"); if(r.kid.setGhost) r.kid.setGhost(r.role==="seeker");
+    if(r.kid.hand) r.kid.hand.visible=!!duel||(r.role==="seeker"); if(r.kid.setGhost) r.kid.setGhost(r.role==="seeker");
   }
   /* 本機狀態同步（約每秒 10 次） */
   mp.stateAcc+=dt;
@@ -15466,6 +15504,8 @@ function mpApplyRemotePaint(id,parts){
 }
 /* ---- 房主處理玩家訊息 ---- */
 function mpHostHandle(msg,fromId){
+  if(msg.type==="battleSwing"){if(!mp.botStates[fromId])duelStrike(fromId,msg);return;}
+  if(duel&&["foundClaim","paint","whistle","swing"].includes(msg.type))return;
   if(msg.type==="ping"){
     if(isFinite(msg.t0)) mpDirect(fromId,{ type:"clockPong", t0:msg.t0,
       hostNow:Date.now(), hostId:mp.myId, hostEpoch:mp.hostEpoch||0 });
@@ -15525,7 +15565,7 @@ function mpApplyState(id,msg){
      反之 state 帶 found:true 而本機漏收 found 訊息時，補觸發被找到顯示 */
   var wasFound=!!mp.foundIds[id];
   r.found=wasFound||!!msg.found;
-  if(msg.found&&!wasFound){
+  if(!duel&&msg.found&&!wasFound){
     var fn=pl?pl.name:"玩家";
     setTimeout(function(){ mpOnFound(id,fn); if(mp.isHost) mpCheckAllFound(); },0);
   }
@@ -15544,9 +15584,11 @@ function mpApplyState(id,msg){
 function mpDispatch(msg,fromId){
   if(mp.phase==="end")return;
   if(!msg||!msg.type) return;
+  if(msg.type==="battleState"){if(!mp.isHost&&(!fromId||fromId===mp.hostId))duelReceive(msg);return;}
   if(msg.type==="clockPong"){
     mpOnClockPong(msg,fromId);
   }else if(msg.type==="welcome"){
+    mp.battle=!!msg.battle;
     mpNoteHostClock(msg,fromId);
     if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
     mpSetBusy(false);
@@ -15592,6 +15634,7 @@ function mpDispatch(msg,fromId){
       }
     }
   }else if(msg.type==="lobby"){
+    if(msg.phase==="lobby")mp.battle=!!msg.battle;
     mp.players=mpDedupePlayers(msg.players);
     if(msg.hostId) mpAcceptHost(msg.hostId,msg.hostEpoch||0);
     if(msg.phase==="lobby") mp.phase="lobby";
@@ -15657,7 +15700,7 @@ function mpDispatch(msg,fromId){
   }else if(msg.type==="foundReject"){
     showToast("揮空了！再靠近一點揮愛的小手。",2200);
   }else if(msg.type==="found"){
-    mpOnFound(msg.id,msg.name);
+    if(!duel)mpOnFound(msg.id,msg.name);
   }else if(msg.type==="end"){
     mpOnEnd(msg.seekerWon,msg.title,msg.text);
   }else if(msg.type==="left"){
@@ -15669,6 +15712,178 @@ function mpDispatch(msg,fromId){
 }
 
 /* ---- 開始遊戲 ---- */
+/* Room battle. Only the host resolves a swing and publishes the resulting health. */
+var duel=null;
+function duelChoice(on){
+  mp.battle=!!on;
+  const can=mp.isHost&&mp.phase==="lobby";
+  for(const id of ["ruleHide","ruleFight"]){
+    $(id).disabled=!can;
+    $(id).setAttribute("aria-pressed",String((id==="ruleFight")===mp.battle));
+  }
+  $("ruleInfo").textContent=mp.battle?"倒數 5 秒，鬼和人用愛的小手互打。每人 10 格血，先淘汰對方全隊就贏。":"人先躲 30 秒，鬼有 180 秒找人。";
+}
+for(const id of ["ruleHide","ruleFight"])$(id).onclick=()=>{
+  if(!mp.isHost||mp.phase!=="lobby")return;
+  duelChoice(id==="ruleFight");renderMpPlayers();mpBroadcast(mpLobbyMsg());
+};
+function duelPrepare(msg){
+  // Pick free positions near the map start, keeping the teams apart.
+  const occupied=[],start=MAP_SPAWN[currentBase],pool=[];
+  for(let x=-ROOM.x+.32;x<ROOM.x-.25;x+=.48)for(let z=-ROOM.z+.32;z<ROOM.z-.25;z+=.48){
+    if(Math.hypot(x-start[0],z-start[1])>7)continue;
+    let v={x,z};collide(v,.19,0);
+    if(Math.hypot(v.x-x,v.z-z)<.001)pool.push([x,z]);
+  }
+  let far=pool.filter(([x,z])=>segmentClear(x,z,...start)).sort((a,b)=>Math.abs(Math.hypot(a[0]-start[0],a[1]-start[1])-3.7)-Math.abs(Math.hypot(b[0]-start[0],b[1]-start[1])-3.7))[0];
+  if(!far||Math.hypot(far[0]-start[0],far[1]-start[1])<2)far=doorEntry();
+  msg.battle=true;msg.hp={};msg.phase="seekPhase";msg.timeLeft=86400;
+  msg.botStates={};
+  for(const p of mp.players){
+    const ghost=mpIsSeekerId(p.id),base=ghost?far:start;
+    let best=Infinity,spot=msg.spawns[p.id];
+    for(const pt of pool){
+      const d=Math.hypot(pt[0]-base[0],pt[1]-base[1]);
+      if(d>=best||occupied.some(q=>Math.hypot(q[0]-pt[0],q[1]-pt[1])<(q[2]===ghost ? .46 :1.7)))continue;
+      best=d;spot=pt;
+    }
+    occupied.push([...spot,ghost]);msg.spawns[p.id]=spot;msg.hp[p.id]=10;
+    if(p.bot)msg.botStates[p.id]={x:spot[0],y:0,z:spot[1],face:0,style:p.style||"U",pose:0,found:false,hidden:false};
+  }
+  msg.hostNow=Date.now();msg.fightAt=msg.hostNow+5000;msg.endsAt=msg.hostNow+86400000;
+}
+function duelBegin(msg){
+  mp.battle=true;
+  duel={at:msg.fightAt,hp:{...msg.hp},last:{},ai:{},sync:0,next:0,rev:msg.rev||0,seq:0,seen:{}};
+  G.mpFound=duel.hp[mp.myId]===0;G.hiddenSpot=null;G.pose=0;
+  playerHand.visible=true;player.swingT=0;
+  for(const p of mp.players){
+    let r=mp.remotes[p.id];if(!r)continue;
+    r.hidden=false;r.found=!duel.hp[p.id];r.kid.flattenDone=r.found;r.kid.hand.visible=true;
+  }
+  let foe=duelTarget(mp.myId,false);
+  if(G.mpFound){player.flattenDone=true;specKind="mate";specSnap=true}
+  if(foe){let v=duelPos(foe);playerFace=Math.atan2(v.x-playerPos.x,v.z-playerPos.z);camYaw=camYawSm=playerFace-Math.PI;player.group.rotation.y=playerFace}
+  document.body.classList.add("fighting");
+  $("togglePalette").hidden=true;hidePalette();
+  showToast(G.mpFound?"已進入觀戰":(G.mpRole==="seeker"?"鬼隊":"人隊")+" · 每人 10 格血，靠近敵人揮拍！",2600);
+}
+function duelReady(){return duel&&G.phase==="seekPhase"&&mpHostNow()>=duel.at}
+function duelPos(id){return id===mp.myId?playerPos:mp.botStates[id]||mp.remotes[id]}
+function duelClear(a,b){
+  const from=new THREE.Vector3(a.x,a.y+.19,a.z),to=new THREE.Vector3(b.x,b.y+.19,b.z);
+  const line=new THREE.Line3(from,to),box3=new THREE.Box3(),hit=new THREE.Vector3();
+  let ray=new THREE.Ray(from,to.clone().sub(from).normalize());
+  for(let c of MESH_COLLIDERS){
+    if(c.maxY<Math.min(from.y,to.y)||c.minY>Math.max(from.y,to.y))continue;
+    box3.min.set(c.minX,c.minY,c.minZ);box3.max.set(c.maxX,c.maxY,c.maxZ);
+    if(ray.intersectBox(box3,hit)&&hit.distanceTo(from)<line.distance()-.015)return false;
+  }
+  return true;
+}
+function duelTarget(id,close){
+  let a=duelPos(id),best=close ? .94 :Infinity,pick=null;
+  if(!a)return null;
+  for(let p of mp.players){
+    if(!duel.hp[p.id]||mpIsSeekerId(id)===mpIsSeekerId(p.id))continue;
+    let b=duelPos(p.id);if(!b)continue;
+    let d=Math.hypot(a.x-b.x,a.z-b.z,a.y-b.y);
+    if(d<best&&(!close||duelClear(a,b))){best=d;pick=p.id}
+  }
+  return pick;
+}
+function duelFinish(){
+  if(!duel||!mp.isHost||G.phase!=="seekPhase")return;
+  let alive=mp.players.filter(p=>duel.hp[p.id]>0);
+  let ghosts=alive.some(p=>mpIsSeekerId(p.id)),people=alive.some(p=>!mpIsSeekerId(p.id));
+  if(!ghosts||!people)mpEndGame(ghosts,ghosts?"鬼隊獲勝！":"人隊獲勝！","對方已全數淘汰。");
+}
+function duelReceive(m){
+  if(!duel||m.at!==duel.at||m.rev<duel.rev||G.phase!=="seekPhase")return;
+  const fresh=m.rev>duel.rev;
+  duel.rev=m.rev;
+  if(fresh&&m.by&&m.by!==mp.myId&&mp.remotes[m.by])startSwing(mp.remotes[m.by].kid);
+  for(let p of mp.players){
+    let id=p.id,old=duel.hp[id],hp=m.hp[id];
+    if(!Number.isInteger(hp)||hp<0||hp>10)continue;
+    duel.hp[id]=hp;
+    if(!(hp<old))continue;
+    let self=id===mp.myId,kid=self?player:mp.remotes[id]?.kid;
+    if(kid){let v=kid.group.position;burst(new THREE.Vector3(v.x,v.y+.28,v.z),[0xff5757,0xffdc71,0xffffff],14,.65)}
+    if(self){G.shakeT=.21;showToast(hp?"被打中！剩 "+hp+" 格血":"已淘汰，切換觀戰",850)}
+    if(m.by===mp.myId)showToast((hp?"命中 ":"淘汰 ")+p.name+(hp?" · "+hp+"/10":""),650);
+    if(!hp){
+      mp.foundIds[id]=true;
+      if(self){G.mpFound=true;G.climb=false;stopInput();moveVel.x=moveVel.z=0;specKind="mate";specSnap=true}
+      else if(mp.remotes[id])mp.remotes[id].found=true;
+      if(kid)spankEffect(kid,kid.group.position,self);
+    }
+  }
+  if(fresh&&m.by===mp.myId&&!m.victim)showToast("揮空了，再靠近一點",500);
+}
+function duelStrike(id,request){
+  if(!mp.isHost||!duelReady()||!duel.hp[id]||request.at!==duel.at)return;
+  let now=mpHostNow();
+  if(now-(duel.last[id]||0)<600||request.seq<=(duel.seen[id]||0))return;
+  duel.seen[id]=request.seq;duel.last[id]=now;
+  const victim=duelTarget(id,true),hp={...duel.hp};
+  if(victim)hp[victim]--;
+  const msg={type:"battleState",at:duel.at,rev:duel.rev+1,hp,by:id,victim};
+  duelReceive(msg);mpBroadcast(msg);duelFinish();
+}
+function duelPress(){
+  if(!duelReady()||G.mpFound||paused||Date.now()<duel.next)return;
+  duel.next=Date.now()+660;
+  startSwing(player);sfxWhoosh();
+  let msg={type:"battleSwing",at:duel.at,seq:++duel.seq};
+  if(mp.isHost)duelStrike(mp.myId,msg);else mpSend(msg);
+}
+function duelTick(dt){
+  if(!duelReady()||!mp.isHost)return;
+  for(let id of Object.keys(mp.botStates)){
+    if(!duel.hp[id])continue;
+    const v=mp.botStates[id],target=duelTarget(id,false),r=mp.remotes[id];
+    if(!target||!r)continue;
+    let t=duelPos(target),ai=duel.ai[id]||(duel.ai[id]={wait:.85,path:[],repath:0});
+    let dist=Math.hypot(t.x-v.x,t.z-v.z);
+    ai.wait-=dt;ai.repath-=dt;
+    v.run=0;v.face=Math.atan2(t.x-v.x,t.z-v.z);
+    if(dist>.57||!duelClear(v,t)){
+      if(ai.repath<=0){ai.path=findPath(v.x,v.z,t.x,t.z,v.y,t.y);ai.repath=.55}
+      let [x,z]=ai.path[0]||[t.x,t.z],d=Math.hypot(x-v.x,z-v.z);
+      if(d<.14)ai.path.shift();
+      else{let k=Math.min(1,dt*1.8*mapSpeedMul()/d);v.x+=(x-v.x)*k;v.z+=(z-v.z)*k;collide(v,.12,v.y);v.run=1;v.face=Math.atan2(x-v.x,z-v.z)}
+    }
+    if(dist<1.3&&t.y>v.y+.4){v.y=Math.min(t.y,v.y+dt*1.45);v.climb=1}else{v.climb=0;v.y=Math.max(supportHeight(v.x,v.z,v.y+.08),v.y-dt*2.6)}
+    Object.assign(r,{x:v.x,y:v.y,z:v.z,face:v.face,run:v.run,hidden:false});
+    if(ai.wait<=0&&duelTarget(id,true)){ai.wait=.99+Math.random()*.26;duelStrike(id,{at:duel.at,seq:(duel.seen[id]||0)+1})}
+  }
+  duel.sync-=dt;
+  if(duel.sync<=0){
+    duel.sync=.5;
+    mpBroadcast({type:"battleState",at:duel.at,rev:duel.rev,hp:duel.hp});
+    duelFinish();
+  }
+  mpSyncBots(dt);
+}
+function duelHud(){
+  let hp=duel.hp[mp.myId]||0,sec=Math.max(0,Math.ceil((duel.at-mpHostNow())/1000)),g=0,h=0;
+  for(let p of mp.players)if(duel.hp[p.id])mpIsSeekerId(p.id)?g++:h++;
+  const show=G.phase==="seekPhase";
+  $("battleHUD").hidden=!show;
+  $("battleCount").textContent=sec?sec:"";
+  $("battleTeams").textContent=(mpIsSeekerId(mp.myId)?"你是鬼":"你是人")+"　鬼 "+g+"  vs  人 "+h;
+  $("battleLife").textContent=hp?hp+" / 10":"觀戰";
+  $("battleBar").style.width=hp*10+"%";
+  $("battleBar").style.background=hp<=3?"#ff6659":"#57e6ae";
+  $("moves").hidden=true;playerHand.visible=show&&hp>0;
+  $("btnAction").style.display=show&&hp?"block":"none";
+  $("btnAction").textContent="愛的小手";
+  $("btnAction").classList.toggle("dim",sec>0||Date.now()<duel.next);
+  $("btnJump").style.display=$("btnClimb").style.display=show&&hp&&!sec?"block":"none";
+  $("togglePalette").hidden=true;
+}
+
 function mpHostStart(){
   if(!mp.isHost) return;
   ensureAudio();
@@ -15705,7 +15920,7 @@ function mpHostStart(){
     }
   });
   mp.botGhostAi={};
-  var botStates=mpMakeBotStates(spawns); /* 電腦人挑躲藏點上保護色；電腦鬼在門口出生找人 */
+  var botStates=mp.battle?{}:mpMakeBotStates(spawns); /* 電腦人挑躲藏點上保護色；電腦鬼在門口出生找人 */
   var startNow=Date.now();
   var msg={ type:"start", players:mp.players, seekerId:mp.seekerId,
     seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
@@ -15713,6 +15928,7 @@ function mpHostStart(){
     botStates:botStates, mapName:mpCurrentMapName(),
     phase:"hidePhase", timeLeft:hideSecs(), hostNow:startNow,
     endsAt:startNow+hideSecs()*1000, hostId:mp.myId, hostEpoch:mp.hostEpoch||0 };
+  if(mp.battle)duelPrepare(msg);
   mp.lastStart=msg;
   mpBroadcast(msg);
   mpStartGame(msg);
@@ -15781,6 +15997,7 @@ function mpStartGame(msg){
       G.hiddenSpot.peek=[playerPos.x,playerPos.y,playerPos.z];
     }
   }
+  if(msg.battle){duelBegin(msg)}else
   if(restore&&restore.rejoin){
     player.group.scale.setScalar(HIDDEN_SCALE);
     if(G.mpRole!=="seeker"&&!G.mpFound&&!(msg.paints&&msg.paints[mp.myId])){ /* 保護色在下面恢復 */ }
@@ -15836,6 +16053,7 @@ function mpStartGame(msg){
   }else if(G.mpRole==="hider"&&!G.mpFound) mpSendPaint();
 }
 function mpSetPhase(phase,timeLeft,endsAt){
+  if(duel)return;
   var incomingLeft=isFinite(endsAt)?(endsAt-mpHostNow())/1000:timeLeft;
   if(phase===mp.phase&&phase===G.phase&&(phase==="hidePhase"||phase==="seekPhase")&&isFinite(incomingLeft)&&mp.phaseEndsAt){
     mpRefreshTimeLeft();
@@ -15937,6 +16155,7 @@ function mpOnSwing(fromId){
   if(r){ startSwing(r.kid); sfxWhoosh(); }
 }
 function mpValidateFound(seekerId,targetId,claimPos){
+  if(duel)return false;
   var reject0=function(){
     if(seekerId===mp.myId) showToast("揮空了！再靠近一點揮愛的小手。",2200);
     else mpDirect(seekerId,{ type:"foundReject" });
@@ -15994,6 +16213,7 @@ function mpValidateFound(seekerId,targetId,claimPos){
   mpCheckAllFound();
 }
 function mpCheckAllFound(){
+  if(duel)return false;
   if(!mp.isHost||mp.phase!=="seekPhase"||mp.endPending) return;
   var hiders=mp.players.filter(function(pl){ return pl.role==="hider"; });
   if(hiders.length&&hiders.every(function(pl){ return mp.foundIds[pl.id]; })){
@@ -16061,7 +16281,7 @@ function mpOnEnd(seekerWon,title,text){
   $("btnAgain").textContent="離開房間，回大廳";
   $("endWrap").classList.add("hidden"); /* 結算畫面等揭曉拉近＋拍照完才出現，不能先蓋住 */
   var _ww=$("winnerShotWrap"); _ww.hidden=true; if(typeof winnerFxReset==="function")winnerFxReset(_ww); winnerZoom=null;
-  var _win=mpWinners(seekerWon), _shotMs=showWinnerShots(_win.list,_win.perfect);
+  var _win=duel?null:mpWinners(seekerWon), _shotMs=duel?0:showWinnerShots(_win.list,_win.perfect);
   afterPlay(function(){ if(G.phase==="end")$("endWrap").classList.remove("hidden"); }, _shotMs?(_shotMs+250):700);
   if(iWon){
     sfxWin();
@@ -16276,7 +16496,7 @@ function resolvePlayerPoseCollision(){
 function updatePlayer(dt){
   /* 躲藏不用按按鈕：白色小人走到想躲的位置、站穩約 1 秒就自動躲好，
      旁邊出現小調色盤；躲藏時間內想換位置直接走，站好再自動躲好 */
-  var isHider=G.mode==="hide" && !G.mpFound && (!G.multi || G.mpRole==="hider");
+  var isHider=!duel&&G.mode==="hide" && !G.mpFound && (!G.multi || G.mpRole==="hider");
   if(isHider && (G.phase==="hidePhase"||G.phase==="seekPhase")){
     var inp0=inputVector();
     if(G.hiddenSpot){
@@ -16298,6 +16518,7 @@ function updatePlayer(dt){
       : (!G.mpFound && G.mpRole==="hider" && (G.phase==="hidePhase"||G.phase==="seekPhase") && !G.hiddenSpot));
     /* 鬼找人階段永遠可移動，不被 mpFound/hiddenSpot 殘留狀態卡住 */
   }
+  if(duel&&(!duelReady()||G.mpFound))canMove=false;
   var moving=false;
   if(G.jumpT>0){ moveVel.x=0; moveVel.z=0; }   /* 跳一階的過程中不移動，跳完再操作 */
   else if(canMove && !G.checking && G.climb){
@@ -16433,7 +16654,7 @@ function updatePlayer(dt){
   player.climbGap=climbBodyGap();   /* 貼牆位移以中心到牆面的實際距離為準 */
   /* 地面移動時正常跑步；停下來或爬到高處（牆/樹/家具側面與頂面）都能變換姿勢 */
   animateKid(player,moving&&!G.climb,walkPhase,dt,playerBend,
-    (((!moving||G.climb)&&(G.grounded||G.climb)&&activePlay()))?G.pose:null);
+    (!duel&&((!moving||G.climb)&&(G.grounded||G.climb)&&activePlay()))?G.pose:null);
   resolvePlayerPoseCollision();   /* 姿勢切換每一幀都擋牆/樹/家具，不穿透 */
   if(G.phase==="menu"){
     player.armR.rotation.x=-2.7;
@@ -16528,6 +16749,7 @@ function updateSeeker(dt){
 }
 
 function updateTimers(dt){
+  if(duel){duelTick(dt);return;}
   if(G.multi){ mpUpdateTimers(dt); return; }
   gRefreshTimeLeft(); /* 單人跳出/背景時間也照實際時間走（手動暫停除外，見 resumePlay） */
   if(G.phase==="play"){
@@ -16645,6 +16867,7 @@ function updateFpHud(){
     : (G.phase==="seekPhase"||G.phase==="play")?"搜尋時間":"";
 }
 function updatePrompt(){
+  if(duel){duelHud();return;}
   mobileHud();
   updateFpHud();
   var btn=$("btnAction");
@@ -17093,6 +17316,7 @@ function inSight(p,face){
   return (d<.18||Math.cos(a-face)>=Math.cos(visionAngle)) && d<=sightLength(p,a)+.03;
 }
 function updateSight(dt){
+  if(duel){fan.visible=false;exposure=0;return;}
   var p=visibleHunter();
   fan.visible=!!p && !G.mpFound;
   if(!fan.visible){exposure=0;return;}
@@ -17162,6 +17386,7 @@ var specKind=null, specId=null, specSnap=false;
 function specClear(){ specKind=null; specId=null; }
 function specAvailable(){
   if(!G.mpFound || G.phase==="end" || G.phase==="menu") return false;
+  if(duel)return true;
   return G.multi ? (typeof mp!=="undefined" && G.mpRole!=="seeker") : G.mode==="hide";
 }
 function specMates(){
@@ -17187,10 +17412,10 @@ function specGhosts(){
     /* 多個鬼依 seekerIds 順序排，連續按鬼視角依序切換每一位鬼 */
     var seen={};
     (mp.seekerIds||[]).forEach(function(id){ var r=mp.remotes[id];
-      if(id===mp.myId || !r || !r.hasState) return;
+      if((duel&&!duel.hp[id])||id===mp.myId || !r || !r.hasState) return;
       seen[id]=1; out.push({id:id,name:(r.name||"鬼")+"（鬼）",pos:r.kid.group.position,face:r.kid.group.rotation.y}); });
     Object.keys(mp.remotes).forEach(function(id){ var r=mp.remotes[id];
-      if(seen[id] || id===mp.myId || !mpIsSeekerId(id) || !r.hasState) return;
+      if((duel&&!duel.hp[id])||seen[id] || id===mp.myId || !mpIsSeekerId(id) || !r.hasState) return;
       out.push({id:id,name:(r.name||"鬼")+"（鬼）",pos:r.kid.group.position,face:r.kid.group.rotation.y}); });
     return out;
   }
