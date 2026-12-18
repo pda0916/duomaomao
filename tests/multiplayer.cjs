@@ -107,7 +107,7 @@ function install(){
    advance(dt)
  }
  function read(){
-   return {phase:G.phase,rev:duel.rev,hp:ids.map(id=>duel.hp[id]),kills:[...duel.kills],result:$("endTitle").textContent}
+   return {used:ids.map(id=>duel.throws[id]||0),phase:G.phase,rev:duel.rev,hp:ids.map(id=>duel.hp[id]),kills:[...duel.kills],result:$("endTitle").textContent}
  }
  function attach(j,route){
    const id=ids[j],c={id,pong:-Infinity}
@@ -124,6 +124,7 @@ function install(){
  }
  window.eight={
    setup,attach,ping,direct,frame,read,findLanes,position,
+   toss:()=>tossGrenade(),
    presence:()=>mpRelayHostPresence(true),
    held:()=>mpUseRelay(),
    ready:()=>[...mpFastLinks.keys()].filter(k=>mpFastReady(k)).length,
@@ -136,7 +137,7 @@ function install(){
 
 // 同一個上傳佇列供每位玩家的 WebRTC 和中繼連線共用。
 // 直連單程 30 ± 5 ms，中繼單程 70 ± 20 ms，保留各通道的傳送順序。
-function run({duration=12,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false}){
+function run({duration=12,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false,bombs=false}){
  const ids=Array.from({length:8},(_,i)=>"u1234567890"+(10+i))
  const clients=Array.from(document.querySelectorAll("iframe"),f=>f.contentWindow.eight)
  const topics=[],decoder=new TextDecoder(),pending=[],queue=[],last=new Map()
@@ -209,6 +210,7 @@ function run({duration=12,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false}
      const lanes=host.findLanes()
      clients.forEach(c=>c.position(lanes))
    }
+   if(bombs&&step===240)clients.forEach(c=>c.toss())
    if(now<end||duration===120&&now===end)clients.forEach(c=>c.frame(now,1/60))
  }
  const all=clients.map(c=>c.stats())
@@ -227,6 +229,8 @@ function run({duration=12,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false}
 
 async function main(){
  const cases=[
+   {name:"8 人同時投擲",bombs:true},
+   {name:"8 人同時投擲並限速",cap:10,bombs:true},
    {name:"正常網路",duration:120},
    {name:"單一玩家延遲偏高",badPeer:7},
    {name:"房主上傳 10 KB/s",cap:10},
@@ -238,6 +242,7 @@ async function main(){
      const v=await page.evaluate(run,options)
      console.log(options.name,"位置 P95",v.motion,"ms，血量 P95",v.hp,"ms")
      assert(v.played,"8 個非電腦角色都要有開火")
+     if(options.bombs)assert(v.final[0].used.every(n=>n===1),"8 人都應投擲成功")
      assert.equal(v.pending,0)
      for(const state of v.final)assert.deepEqual(state,v.final[0],"血量、比分和結算必須同步")
      assert(v.motion<=250&&v.hp<=250,"模擬同步延遲超標")

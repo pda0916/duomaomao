@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-224">
+<meta name="build-version" content="1218-225">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -493,7 +493,7 @@
 #roomRules #ruleFight[aria-pressed=true]{background:#ffc75e;border-color:#ffe090}
 #ruleInfo{font-size:13px;line-height:1.5;color:#ddeaff}
 .fighting :is(#fpTop,#fpPlayers,#topbar,#prompt,#togglePalette,#ghostRadar,#ghostMark,#btnSpecGhost){display:none!important}
-.fighting #hud #moves,.fighting #hud.battleOut :is(#joy,#btnAction,#btnClimb,#btnJump,#btnScope,#crosshair){display:none!important}
+.fighting #hud #moves,.fighting #hud.battleOut :is(#joy,#btnAction,#btnClimb,#btnJump,#btnGrenade,#crosshair){display:none!important}
 #battleHUD{pointer-events:none;position:absolute;top:calc(9px + env(safe-area-inset-top,0px));left:calc(7px + env(safe-area-inset-left,0px));z-index:11;color:#fff;font:700 12px/1.1 sans-serif;font-variant-numeric:tabular-nums}
 #reviveClock{position:fixed;top:42%;left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;padding:9px 15px;border-radius:16px;color:#fff;background:#10192deb;border:1px solid #ffffff42;box-shadow:0 5px 20px #06102333;font-size:16px;white-space:nowrap}
 #reviveClock b{font-size:26px;color:#ffdc88;min-width:2ch;text-align:center}
@@ -552,7 +552,7 @@
 </div>
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
   <div id="headHp" aria-hidden="true" hidden></div>
-  <button id="battleRadar" type="button" hidden aria-pressed="false" aria-label="放大雷達" aria-description="周圍 5 公尺，白色箭頭代表自己，綠色圓點是隊友，紅色菱形是敵人">
+  <button id="battleRadar" type="button" hidden aria-pressed="false" aria-label="放大雷達" aria-description="周圍 8 公尺，白色箭頭代表自己，綠色圓點是隊友，紅色菱形是敵人">
     <svg viewBox="-60 -60 120 120" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
       <defs>
         <linearGradient id="radarSea" x1="0" x2="0" y1="0" y2="1">
@@ -575,10 +575,16 @@
       <path d="M0 -9.9 7.8 7.15 0 4.18 -7.8 7.15Z" fill="#fffce8" stroke="#151c35" stroke-width="2"/>
     </svg>
   </button>
-  <button id="btnScope" type="button" aria-label="自動瞄準" aria-pressed="false" hidden>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>
-    </svg><span>瞄準</span>
+  <button id="btnGrenade" type="button" aria-label="手榴彈，剩餘 3 顆" hidden>
+    <svg viewBox="0 0 36 36" aria-hidden="true">
+      <g transform="rotate(28 18 19)" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="8" cy="9" r="4.3" fill="none" stroke="#ffdc89" stroke-width="2.2"/>
+        <rect x="13" y="5" width="9" height="9" rx="2" fill="#9ab8ce" stroke="#071624"/>
+        <path d="M12 6V3h11l7 7v10" stroke="#fff5d4" stroke-width="2.8" fill="none"/>
+        <rect x="7" y="10" width="21" height="23" rx="9" fill="#add950" stroke="#ebffab" stroke-width="1.5"/>
+        <path d="M9 17h17M8 25h19M15 11q-3 10 0 21m5-21q3 10 0 21" stroke="#305434" stroke-width="2" fill="none"/>
+      </g>
+    </svg><span>手榴彈</span><b id="grenadeCount" aria-hidden="true">3</b>
   </button>
   <div id="crosshair" aria-hidden="true">
     <svg viewBox="0 0 36 36" fill="none" stroke-linecap="round">
@@ -678,7 +684,7 @@ body.fighting #crosshair.waterAim.onTarget{color:#ff5963}
 .headGauge div{border:1px solid #09162b;padding:1px;height:7px;background:#192840;border-radius:5px;box-shadow:0 1px 2px #0006}
 .headGauge i{display:block;border-radius:3px;height:100%;background:#47ffbf}
 .headGauge.foe i{background:#ff5868}
-#hud #btnScope{
+#hud #btnGrenade{
   position:absolute;z-index:7;pointer-events:auto;touch-action:none;cursor:pointer;
   right:calc(11px + env(safe-area-inset-right,0px));bottom:calc(147px + 128px * var(--buttonScale,1) + env(safe-area-inset-bottom,0px));
   width:53px;height:53px;border-radius:50%;border:2px solid #ffffffbc;background:#10243bd9;
@@ -686,11 +692,15 @@ body.fighting #crosshair.waterAim.onTarget{color:#ff5963}
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
   font:800 11px/1 system-ui;padding:0
 }
-#btnScope svg{width:24px;height:24px;pointer-events:none}
-#hud #btnScope[aria-pressed="true"]{background:#75f5d5;color:#0b2941;border-color:#edfff9}
-#hud #btnScope[hidden],#headHp[hidden],.headGauge[hidden],body:not(.fighting) #waterControls{display:none}
+#btnGrenade svg{width:27px;height:27px;pointer-events:none}
+#hud #btnGrenade{border-color:#ffdd8d;background:linear-gradient(150deg,#304657,#142338);color:#fff8db}
+#btnGrenade b{position:absolute;right:-4px;top:-4px;min-width:21px;line-height:19px;font-size:14px;border:1.5px solid #fff8c5;border-radius:14px;color:#432506;background:#ffbf4d;box-shadow:0 2px 4px #08172866}
+#btnGrenade:active:not(:disabled){transform:scale(.96)}
+#hud #btnGrenade:disabled{cursor:default;filter:saturate(.35);opacity:.78}
+#hud #btnGrenade.empty{filter:grayscale(1);opacity:.58}
+#hud #btnGrenade[hidden],#headHp[hidden],.headGauge[hidden],body:not(.fighting) #waterControls{display:none}
 @media (orientation:portrait) and (max-width:640px),(orientation:landscape) and (max-height:540px){
-  #hud #btnScope{bottom:calc(105px + 94px * var(--buttonScale,1) + env(safe-area-inset-bottom,0px))}
+  #hud #btnGrenade{bottom:calc(105px + 94px * var(--buttonScale,1) + env(safe-area-inset-bottom,0px))}
 }
 #waterControls{border-top:1px solid #ffffff25;border-bottom:1px solid #ffffff25}
 #options #waterControls input[type=checkbox]{width:20px;height:20px;margin:0 2px}
@@ -921,7 +931,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-224</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-225</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -12104,6 +12114,7 @@ window.addEventListener("keydown",function(e){
   if(!$("options").hidden){if(e.key==="Escape")resumePlay();return;}
   if(activePlay()&&!e.repeat){
     if(e.key==="Escape"){settings();return;}
+    if(e.code==="KeyG"&&duel){ensureAudio();tossGrenade();return}
     if(e.code==="KeyV")switchView();
     if(e.code==="KeyC")setMove(1);
     if(e.code==="KeyZ")setMove(2);
@@ -15062,9 +15073,10 @@ function mpResumeConnection(){
 }
 // 第 2 版：開局一次約定 ID 順序。不能用會因斷線、換位而改變的 players 下標。
 // 每一包都能獨立還原，不依賴前一包。舊版、換 ID 或超出欄位範圍時沿用 JSON。
-const MP_WIRE=0xd2, MP_MOTION=1, MP_MOVES=2, MP_SWING=3, MP_JET=4, MP_HP=5;
+const MP_WIRE=0xd2, MP_MOTION=1, MP_MOVES=2, MP_SWING=3, MP_JET=4, MP_HP=5, MP_THROW=6, MP_GRENADE=7;
 // 長度以位元組計，裝備、個人戰績、掉落物冷卻時間是可選欄位。
 const MP_HEADER=14, MP_MOVE_BYTES=23, MP_SWING_BYTES=20, MP_JET_BYTES=22, MP_HP_BASE=13;
+const MP_THROW_BYTES=5, MP_GRENADE_BYTES=16;
 function mpHealthBytes(count,scores,full,drops){
   return MP_HP_BASE+count*(5+(scores?2:0))+(full?count+4*drops:0);
 }
@@ -15078,13 +15090,15 @@ function mpEncodePlay(env){
 }
 function mpEncodeFrame(env,m,ids,at){
   const kind=m.type==="state"?MP_MOTION:m.type==="battleMoves"?MP_MOVES:
-    m.type==="battleSwing"?MP_SWING:m.type==="battleJet"?MP_JET:m.type==="battleState"?MP_HP:0;
+    m.type==="battleSwing"?MP_SWING:m.type==="battleJet"?MP_JET:m.type==="battleState"?MP_HP:
+    m.type==="battleThrow"?MP_THROW:m.type==="battleGrenade"?MP_GRENADE:0;
   if(!kind||m.camo?.length||(kind!==MP_MOTION&&(!duel||m.at!==at)))return;
   const sender=ids.indexOf(env.from), seq=env.mid?Number(env.mid.slice(env.from.length+1)):0;
   if(sender<0||!Number.isInteger(seq)||seq<0||seq>0xffffffff)return;
   // 首部 14 bytes：版本、類別和發送者、開局時間、訊息序號（直連和中繼共用）。
   const size=kind===MP_MOTION?MP_MOVE_BYTES:kind===MP_MOVES?MP_MOVE_BYTES*m.rows.length:
     kind===MP_SWING?MP_SWING_BYTES:kind===MP_JET?MP_JET_BYTES:
+    kind===MP_THROW?MP_THROW_BYTES:kind===MP_GRENADE?MP_GRENADE_BYTES:
     mpHealthBytes(ids.length,m.playerKills,m.gear,m.drops?.length);
   const bytes=new Uint8Array(MP_HEADER+size),v=new DataView(bytes.buffer);
   bytes[0]=MP_WIRE;bytes[1]=(kind<<4)|sender;v.setFloat64(2,at);v.setUint32(10,seq);
@@ -15106,6 +15120,16 @@ function mpEncodeFrame(env,m,ids,at){
     for(const row of m.rows)if(!putMove(...row))return;
   }else if(kind===MP_SWING){
     v.setUint32(i,m.seq);v.setFloat64(i+4,m.face);v.setFloat64(i+12,m.pitch);
+  }else if(kind===MP_THROW||kind===MP_GRENADE){
+    // 每次投擲只同步一次初始狀態，不逐幀傳送拋物線。
+    if(m.n>255)return;
+    const angle=Math.atan2(Math.sin(m.face),Math.cos(m.face));
+    bytes[i++]=m.n;v.setInt16(i,Math.round(angle*32767/Math.PI));v.setUint16(i+2,Math.round(m.range*1000));i+=4;
+    if(kind===MP_GRENADE){
+      if(!ids.includes(m.by)||m.origin.some(x=>Math.abs(x)>32.76))return;
+      bytes[i++]=ids.indexOf(m.by);v.setInt32(i,m.time-at);i+=4;
+      for(const x of m.origin){v.setInt16(i,Math.round(x*1000));i+=2}
+    }
   }else if(kind===MP_JET){
     const j=m.jet;
     bytes[i++]=ids.indexOf(m.by);bytes[i++]=j.k;
@@ -15133,7 +15157,7 @@ function mpDecodeFrame(bytes){
   const kind=bytes[1]>>4,from=ids[bytes[1]&15],at=v.getFloat64(2),seq=v.getUint32(10);
   if(!from||from===mp.myId||at!==mp.lastStart.wireAt||!mp.players.some(p=>p.id===from&&!p.bot))return;
   if(kind!==MP_MOTION&&(!duel||duel.at!==at))return;
-  if(from!==mp.hostId&&kind!==MP_MOTION&&kind!==MP_SWING)return;
+  if(from!==mp.hostId&&kind!==MP_MOTION&&kind!==MP_SWING&&kind!==MP_THROW)return;
   const env={from,mid:seq?from+"-"+seq:null};
   const size=bytes.length-MP_HEADER;
   let i=MP_HEADER;
@@ -15159,6 +15183,16 @@ function mpDecodeFrame(bytes){
     if(!by||!duelWeapons[k])return;
     const [x,y,z,face,pitch]=[0,4,8,12,16].map(d=>v.getInt32(i+d)/10000);
     env.except=by;env.msg={type:"battleJet",at,by,jet:{k,x,y,z,face,pitch}};
+  }else if((kind===MP_THROW&&size===MP_THROW_BYTES)||(kind===MP_GRENADE&&size===MP_GRENADE_BYTES)){
+    const n=bytes[i++],face=v.getInt16(i)*Math.PI/32767,range=v.getUint16(i+2)/1000;i+=4;
+    if(!n||range<.3||range>GRENADE_RANGE)return;
+    if(kind===MP_THROW)env.msg={type:"battleThrow",at,n,face,range};
+    else{
+      const by=ids[bytes[i++]],time=at+v.getInt32(i);i+=4;
+      if(!by)return;
+      const origin=[0,2,4].map(offset=>v.getInt16(i+offset)/1000);
+      env.msg={type:"battleGrenade",at,n,face,range,by,time,origin};
+    }
   }else if(kind===MP_HP&&size>=MP_HP_BASE){
     const rev=v.getUint32(i),kills=[v.getUint16(i+4),v.getUint16(i+6)];i+=8;
     const by=ids[bytes[i++]],victim=ids[bytes[i++]],k=bytes[i++],scores=bytes[i++],full=bytes[i++];
@@ -16056,6 +16090,7 @@ function mpRelayHostPresence(routeOnly=false){
   if(G.multi&&mp.lastStart?.round){
     status.round=mp.lastStart.round;
     status.relayOnly=mpRoute.relayOnly;
+    if(duel&&Object.keys(duel.throws).length)status.throws=duel.throws;
   }
   mpRelayPublish(mpTopic(mp.roomCode,"presence"),status);
   if(!routeOnly)mpPublishRoomListing();
@@ -16119,6 +16154,12 @@ function mpReadRoute(obj){
   if(mp.isHost||!G.multi||mp.phase==="end"||obj.from!==mp.hostId||
      (obj.epoch||0)!==(mp.hostEpoch||0)||!obj.round||obj.round!==mp.lastStart?.round)return;
   // 每兩秒隨房主在線訊息更新。漏收恢復訊息也不會一直鎖住直連。
+  if(duel&&obj.throws){
+    for(const {id} of mp.players){
+      const n=obj.throws[id];
+      if(duel.hp[id]&&Number.isSafeInteger(n)&&n>(duel.throws[id]||0))duel.throws[id]=n;
+    }
+  }
   mpRoute.relayOnly=obj.relayOnly===true;
   mpRoute.until=performance.now()+6500;
 }
@@ -16211,7 +16252,7 @@ function mpFastBind(c,dc){
     const m=env.msg;
     if(mp.isHost){
       if(m.type==="state"){mpReceiveMotion(c.id,m,false);return}
-      if(m.type==="battleSwing"||m.type==="swing")mpRelayHostMsg(env);
+      if(m.type==="battleSwing"||m.type==="battleThrow"||m.type==="swing")mpRelayHostMsg(env);
     }else if(c.id===mp.hostId&&mpFastType(m)){
       mpGuestRelayMsg("",env);
     }
@@ -16221,7 +16262,7 @@ function mpFastBind(c,dc){
   if(dc.readyState==="open")dc.onopen();
 }
 function mpFastType(m){
-  return m.type==="state"||m.type==="battleMoves"||m.type==="battleJet"||m.type==="battleState"||m.type==="swing";
+  return m.type==="state"||m.type==="battleMoves"||m.type==="battleJet"||m.type==="battleGrenade"||m.type==="battleState"||m.type==="swing";
 }
 function mpFastSend(id,packet){
   if(!mpFastReady(id))return false;
@@ -16593,7 +16634,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-224）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-225）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -16862,7 +16903,7 @@ function mpRejoinStartMsg(fromId,restorePos,wasFound,rejoin,paintOverride){
     spawns[fromId]=[rp.x,rp.z];
     states[fromId]={ x:rp.x, y:0, z:rp.z, face:Math.PI, pose:0, style:"U", hidden:false, found:false };
   }
-  return { type:"start", round:mp.lastStart?.round, wireAt:mp.lastStart?.wireAt, wireIds:mp.lastStart?.wireIds, battle:!!duel,drops:duel?.drops,gear:duel?.gear,fightAt:duel?.at,hp:duel?.hp,rev:duel?.rev,kills:duel?.kills,playerKills:duel?.playerKills,revive:duel?.revive,starts:duel?.starts, players:mp.players, seekerId:mp.seekerId,
+  return { type:"start", round:mp.lastStart?.round, wireAt:mp.lastStart?.wireAt, wireIds:mp.lastStart?.wireIds, battle:!!duel,drops:duel?.drops,gear:duel?.gear,throws:duel?.throws,fightAt:duel?.at,hp:duel?.hp,rev:duel?.rev,kills:duel?.kills,playerKills:duel?.playerKills,revive:duel?.revive,starts:duel?.starts, players:mp.players, seekerId:mp.seekerId,
     seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
     base:currentBase, items:currentItemState(currentBase), spawns:spawns,
     botStates:mp.botStates, mapName:mpCurrentMapName(),
@@ -17174,7 +17215,7 @@ function mpSend(msg){
       return;
     }
     const env=mpEnvelope(msg);
-    if((msg.type==="battleSwing"||msg.type==="swing")&&mpFastReady(mp.hostId)&&mpFastSend(mp.hostId,mpEncodePlay(env)))return;
+    if((msg.type==="battleSwing"||msg.type==="battleThrow"||msg.type==="swing")&&mpFastReady(mp.hostId)&&mpFastSend(mp.hostId,mpEncodePlay(env)))return;
     mpRelayPublish(mpTopic(mp.roomCode,"host"),env);
     return;
   }
@@ -17804,6 +17845,7 @@ function mpHostHandle(msg,fromId){
   if(duel&&msg.type==="state"){
     if(msg.packed)duel.packed.add(fromId);else duel.packed.delete(fromId);
   }
+  if(msg.type==="battleThrow"){if(!mp.botStates[fromId]&&mp.players.some(p=>p.id===fromId&&!p.bot))hostGrenade(fromId,msg);return;}
   if(msg.type==="battleSwing"){if(!mp.botStates[fromId])duelStrike(fromId,msg);return;}
   if(duel&&["foundClaim","whistle","swing"].includes(msg.type))return;
   if(duel&&msg.type==="paint")return;
@@ -17910,6 +17952,10 @@ function mpDispatch(msg,fromId){
       if(id===mp.myId||!mp.players.some(p=>p.id===id)||![x,y,z,face].every(Number.isFinite))continue;
       mpApplyState(id,{x,y,z,face,run,climb,jump,style,tick,hidden:false,found:!duel.hp[id],pose:0});
     }
+    return;
+  }
+  if(msg.type==="battleGrenade"){
+    if(!mp.isHost&&fromId===mp.hostId)addGrenade(msg);
     return;
   }
   if(msg.type==="battleJet"){
@@ -18278,7 +18324,7 @@ function duelCleanup(){
   hideBattleRadar();
   $("headHp").replaceChildren();$("headHp").hidden=true;
   $("hud").classList.remove("battleOut");
-  $("btnScope").hidden=true;resetWaterAim();
+  grenadeButton.hidden=true;resetWaterAim();clearGrenades();
   if(duel.crowded)applyRenderBudget(false);
   document.body.classList.remove("preparing");for(let j of duel.jets)removeJet(j);
   waterRelease();
@@ -18293,7 +18339,7 @@ function duelCleanup(){
 }
 const DUEL_PREP_MS=3000,DUEL_MS=120000,DUEL_HP=20,DUEL_RESPAWN_MS=10000;
 const DUEL_TIMING=`倒數 ${DUEL_PREP_MS/1000} 秒，水槍戰 ${DUEL_MS/1000} 秒`;
-$("soloBattleRules").textContent=DUEL_TIMING+"，比擊殺數。";
+$("soloBattleRules").textContent=DUEL_TIMING+"。每條命 3 顆手榴彈，按住預覽、放開就丟。";
 function duelTime(){return duel.at+DUEL_MS-mpHostNow()}
 function duelLeaders(){
   let kills=0;
@@ -18339,6 +18385,10 @@ function duelRevive(id){
   const self=id===mp.myId,r=mp.remotes[id],bot=mp.botStates[id],kid=self?player:r?.kid;
   const [x,z]=duel.starts[id]||MAP_SPAWN[currentBase],face=mpIsSeekerId(id)?0:Math.PI;
   delete mp.foundIds[id];delete duel.ai[id];delete duel.last[id];
+  const step=GRENADE_STOCK+1;
+  duel.throws[id]=(Math.floor((duel.throws[id]||0)/step)+1)*step;
+  delete duel.nextBomb[id];
+  if(self)duel.pendingBomb=0;
   if(r)r.motion=null;
   if(kid){
     kid.flattenDone=false;kid.flattenT=kid.swingT=0;kid.body.scale.set(1,1,1);
@@ -18374,7 +18424,7 @@ function duelTeammate(id){
   return mpIsSeekerId(id)===mpIsSeekerId(mp.myId);
 }
 // 雷達沿用畫面上的角色座標與鏡頭水平角度，不額外傳送資料或重畫 3D 場景。
-const RADAR_RANGE=5;
+const RADAR_RANGE=8;
 const radarButton=$("battleRadar"),radarLayer=$("radarMarkers");
 function radarZoom(big){
   radarButton.setAttribute("aria-pressed",String(big));
@@ -18581,11 +18631,259 @@ function waterMesh(k){
   geo.dispose();
   return gun.jet.clone();
 }
-function waterRange(origin,dir,limit){
+// 手榴彈的準心給出方向和距離，實際飛行與落點由房主從角色位置推算。
+const GRENADE_STOCK=3,GRENADE_RANGE=8,GRENADE_RADIUS=2,GRENADE_FUSE=380;
+const grenadeButton=$("btnGrenade");
+function grenadeLeft(id){
+  // 每條命佔四個序號。保留已用數量和生命編號，避免補發的舊請求在重生後再次生效。
+  return GRENADE_STOCK-(duel.throws[id]||0)%(GRENADE_STOCK+1);
+}
+function grenadeDamage(distance){
+  return distance<GRENADE_RADIUS?Math.max(1,Math.round(10*(1-distance/GRENADE_RADIUS))):0;
+}
+function grenadeArc(origin,end,lift,u,out){
+  out.lerpVectors(origin,end,u);
+  out.y+=4*lift*u*(1-u);
+  return out;
+}
+function grenadePath(start,face,range){
+  const origin=new THREE.Vector3(start.x,Math.min(ROOM.h-.05,start.y+.26),start.z);
+  const end=origin.clone();
+  end.x+=range*Math.sin(face);end.z+=range*Math.cos(face);
+  end.y=.055+supportHeight(end.x,end.z,origin.y+.08);
+  const lift=Math.max(0,Math.min(.32+range*.09,ROOM.h-.085-Math.max(origin.y,end.y)));
+  const minX=Math.min(origin.x,end.x),maxX=Math.max(origin.x,end.x);
+  const minZ=Math.min(origin.z,end.z),maxZ=Math.max(origin.z,end.z);
+  const candidates=MESH_COLLIDERS.filter(c=>c.maxX>=minX&&c.minX<=maxX&&c.maxZ>=minZ&&c.minZ<=maxZ);
+  const prev=origin.clone(),point=origin.clone(),dir=new THREE.Vector3();
+  let stop=1;
+  for(let i=1;i<=20;i++){
+    grenadeArc(origin,end,lift,i/20,point);
+    const len=dir.subVectors(point,prev).length();
+    if(len>.00001){
+      const limit=waterRange(prev,dir.normalize(),len,candidates);
+      if(limit<len){
+        stop=Math.max(0,(i-1+limit/len)/20-.036/range);
+        break;
+      }
+    }
+    prev.copy(point);
+  }
+  const bend=grenadeArc(origin,end,lift,stop,new THREE.Vector3());
+  const land=bend.clone();
+  land.y=.055+supportHeight(bend.x,bend.z,bend.y+.02);
+  const fly=Math.max(50,stop*(390+range*55));
+  const drop=1000*Math.sqrt(Math.max(0,bend.y-land.y)/8);
+  return {origin,end,lift,stop,bend,land,fly,drop};
+}
+function grenadeLocation(path,ms,out){
+  if(ms<path.fly)return grenadeArc(path.origin,path.end,path.lift,path.stop*ms/path.fly,out);
+  const t=path.drop?clamp((ms-path.fly)/path.drop,0,1):1;
+  return out.lerpVectors(path.bend,path.land,t*t);
+}
+function grenadeImpact(g){
+  if(!mp.isHost||!duelReady())return;
+  const hp={...duel.hp},land=g.path.land;
+  let victim;
+  for(const {id} of mp.players){
+    if(!hp[id]||id===g.by||mpIsSeekerId(id)===g.ghost)continue;
+    const target=duelPos(id);
+    if(!target||mp.remotes[id]?.hasState===false&&!mp.botStates[id])continue;
+    const d=Math.hypot(target.x-land.x,target.y-(land.y-.055),target.z-land.z);
+    const amount=grenadeDamage(d);
+    if(!amount||duelBlocked(land,new THREE.Vector3(target.x,target.y+.19,target.z)))continue;
+    duelDamage(hp,g.by,id,amount);
+    if(!victim||!hp[id])victim=id;
+  }
+  // 一顆炸到多人也只同步一次血量與擊殺數。
+  if(victim)duelSendState(hp,{by:g.by,victim,k:0,impact:true});
+}
+// 模型共用幾何和材質。飛行、落點預警與擴散波在各裝置本機繪製。
+function grenadeArt(){
+  if(duel.bombArt)return duel.bombArt;
+  const model=new THREE.Group();
+  function part(geo,color,y){
+    const obj=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color}));
+    obj.position.y=y;model.add(obj);return obj;
+  }
+  part(new THREE.IcosahedronGeometry(.071,1),0x668b25,0);
+  part(new THREE.CylinderGeometry(.073,.073,.028,12),0xffcb34,0);
+  part(new THREE.CylinderGeometry(.032,.034,.04,8),0x253444,.069);
+  part(new THREE.TorusGeometry(.031,.008,5,12),0xfff0a5,.112);
+  // 共用一張透明地面標記。內圈為半徑一半，外緣對應傷害截止處。
+  const ring=new THREE.PlaneGeometry(2,2);
+  const decal=canvasTex(256,256,ctx=>{
+    ctx.translate(128,128);
+    const fade=ctx.createRadialGradient(0,0,0,0,0,127);
+    fade.addColorStop(0,"#ffffffaa");fade.addColorStop(.45,"#ffffff4f");fade.addColorStop(1,"#ffffff1e");
+    ctx.fillStyle=fade;
+    ctx.beginPath();ctx.arc(0,0,127,0,2*Math.PI);ctx.fill();
+    ctx.strokeStyle="#ffffff";ctx.lineWidth=6;
+    ctx.beginPath();ctx.arc(0,0,124,0,2*Math.PI);ctx.stroke();
+    ctx.lineWidth=3;ctx.setLineDash([10,7]);
+    ctx.beginPath();ctx.arc(0,0,64,0,2*Math.PI);ctx.stroke();
+    ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(0,0,10,0,2*Math.PI);ctx.fill();
+  });
+  const dots=new THREE.SphereGeometry(.026,6,4);
+  const glow=new THREE.MeshBasicMaterial({color:0xffe29b});
+  return duel.bombArt={model,ring,decal,dots,glow};
+}
+function grenadeZone(path,preview){
+  const art=grenadeArt();
+  const mat=new THREE.MeshBasicMaterial({map:art.decal,color:preview?0x44ffe1:0xff612e,transparent:true,opacity:.91,depthWrite:false});
+  const zone=new THREE.Mesh(art.ring,mat);
+  zone.rotation.x=-Math.PI/2;zone.scale.setScalar(GRENADE_RADIUS);
+  zone.position.copy(path.land);zone.position.y-=.036;
+  scene.add(zone);return zone;
+}
+function removeGrenade(g){
+  if(g.model)scene.remove(g.model);
+  scene.remove(g.zone);g.zone.material.dispose();
+}
+function clearGrenades(){
+  cancelGrenade();
+  for(const g of duel.bombs)removeGrenade(g);
+  duel.bombs.length=0;
+  const a=duel.bombArt;
+  if(a){
+    for(const p of a.model.children){p.geometry.dispose();p.material.dispose()}
+    a.ring.dispose();a.decal.dispose();a.dots.dispose();a.glow.dispose();duel.bombArt=null;
+  }
+}
+function advanceGrenades(){
+  const now=mpHostNow();
+  for(let i=duel.bombs.length-1;i>=0;i--){
+    const g=duel.bombs[i],p=g.path;
+    const t=Math.max(0,now-g.time),elapsed=t-p.fly-p.drop-GRENADE_FUSE;
+    if(elapsed<0){
+      grenadeLocation(p,t,g.model.position);
+      g.model.rotation.z=t*.012;
+      g.zone.material.opacity=.64+.34*Math.sin(t*.035);
+      continue;
+    }
+    if(g.model){
+      scene.remove(g.model);g.model=null;
+      burst(p.land,[0xff6120,0xffcd3d,0xfffbcf],duel.crowded?21:32,3.1);
+      particles[particles.length-1].max=.42;
+      tone(128,36,.26,"triangle",.15);
+      grenadeImpact(g);
+      g.zone.material.color.setHex(0xffbb41);
+    }
+    const u=clamp(elapsed/340,0,1);
+    g.zone.material.opacity=1-u;
+    g.zone.scale.setScalar(GRENADE_RADIUS*(1-(1-u)**3));
+    if(u===1){removeGrenade(g);duel.bombs.splice(i,1)}
+  }
+}
+function addGrenade(msg){
+  const {by,n,time,origin,face,range}=msg;
+  if(!duel||G.phase!=="seekPhase"||msg.at!==duel.at||!mp.players.some(p=>p.id===by)||
+     !Number.isSafeInteger(n)||n<=0||!Array.isArray(origin)||origin.length!==3||
+     ![...origin,face,range,time].every(Number.isFinite)||range<.3||range>GRENADE_RANGE||
+     time>mpHostNow()+2000||time<mpHostNow()-4000||duel.bombSeen[by]>=n)return;
+  duel.bombSeen[by]=n;
+  duel.throws[by]=Math.max(n,duel.throws[by]||0);
+  if(by===mp.myId)duel.pendingBomb=0;
+  const path=grenadePath({x:origin[0],y:origin[1],z:origin[2]},face,range);
+  const model=grenadeArt().model.clone();
+  model.position.copy(path.origin);scene.add(model);
+  const g={by,ghost:mpIsSeekerId(by),time,path,model,zone:grenadeZone(path,false)};
+  duel.bombs.push(g);
+  if(by===mp.myId)tone(310,640,.115,"sine",.06);
+}
+function hostGrenade(id,request){
+  if(!mp.isHost||!duelReady()||!duel.hp[id]||!grenadeLeft(id)||request.at!==duel.at)return;
+  const pos=duelPos(id),time=mpHostNow(),{face,range,n}=request;
+  if(!pos||n!==(duel.throws[id]||0)+1||![face,range].every(Number.isFinite)||
+     range<.3||range>GRENADE_RANGE||time<(duel.nextBomb[id]||0))return;
+  const msg={type:"battleGrenade",at:duel.at,time,by:id,n,origin:[pos.x,pos.y,pos.z],face,range};
+  duel.nextBomb[id]=time+480;
+  addGrenade(msg);mpBroadcast(msg);
+}
+function grenadeAvailable(){
+  return canWaterAim()&&duelReady()&&duel.hp[mp.myId]&&grenadeLeft(mp.myId)>0&&
+    mpHostNow()>=(duel.nextBomb[mp.myId]||0)&&mpHostNow()>=(duel.pendingBomb||0);
+}
+function grenadeControls(show){
+  if(grenadeButton.hidden===show)grenadeButton.hidden=!show;
+  if(!show){cancelGrenade();return}
+  const left=grenadeLeft(mp.myId);
+  if(duel.shownBombs!==left){
+    duel.shownBombs=left;
+    $("grenadeCount").textContent=String(left);
+    grenadeButton.setAttribute("aria-label","手榴彈，剩餘 "+left+" 顆");
+    grenadeButton.classList.toggle("empty",left===0);
+  }
+  const disabled=!grenadeAvailable();
+  if(grenadeButton.disabled!==disabled)grenadeButton.disabled=disabled;
+  const hand=duel.throwAim;
+  if(hand&&performance.now()>=hand.next)previewGrenade(hand);
+}
+function tossGrenade(){
+  if(!grenadeAvailable())return;
+  const {face,range}=waterSight("grenade");
+  const request={type:"battleThrow",face,range,at:duel.at,n:(duel.throws[mp.myId]||0)+1};
+  if(mp.isHost)hostGrenade(mp.myId,request);
+  else{
+    if(duel.sentHeight!==playerPos.y)sendPlayerMotion();
+    duel.pendingBomb=mpHostNow()+1200;
+    duel.nextBomb[mp.myId]=mpHostNow()+560;
+    mpSend(request);
+  }
+  grenadeControls(true);
+}
+function previewGrenade(hand){
+  const {face,range}=waterSight("grenade");
+  const path=grenadePath(playerPos,face,range);
+  if(!hand.zone){
+    const art=grenadeArt();
+    hand.zone=grenadeZone(path,true);hand.model=new THREE.Group();
+    for(let i=0;i<13;i++)hand.model.add(new THREE.Mesh(art.dots,art.glow));
+    scene.add(hand.model);
+  }
+  hand.zone.position.copy(path.land);hand.zone.position.y-=.036;
+  hand.model.children.forEach((dot,i)=>{
+    grenadeLocation(path,(i+1)/13*(path.fly+path.drop),dot.position);
+    dot.scale.setScalar(i===12?2.4:1);
+  });
+  hand.next=performance.now()+65;
+}
+function cancelGrenade(){
+  const hand=duel?.throwAim;
+  if(!hand)return;
+  duel.throwAim=null;
+  if(hand.zone)removeGrenade(hand);
+  if(grenadeButton.hasPointerCapture(hand.id))grenadeButton.releasePointerCapture(hand.id);
+}
+grenadeButton.addEventListener("pointerdown",e=>{
+  if(e.button!==0||!grenadeAvailable()||duel.throwAim)return;
+  e.preventDefault();
+  const hand=duel.throwAim={id:e.pointerId,x:e.clientX,y:e.clientY};
+  try{grenadeButton.setPointerCapture(e.pointerId)}catch(_){}
+  previewGrenade(hand);
+});
+grenadeButton.addEventListener("pointermove",e=>{
+  const h=duel?.throwAim;
+  if(h?.id!==e.pointerId||!canWaterAim())return;
+  waterLook(e.clientX-h.x,e.clientY-h.y,e);
+  h.x=e.clientX;h.y=e.clientY;
+});
+grenadeButton.addEventListener("pointerup",e=>{
+  if(duel?.throwAim?.id!==e.pointerId)return;
+  cancelGrenade();tossGrenade();
+});
+for(const evt of ["pointercancel","lostpointercapture"])grenadeButton.addEventListener(evt,e=>{
+  if(duel?.throwAim?.id===e.pointerId)cancelGrenade();
+});
+grenadeButton.addEventListener("contextmenu",e=>e.preventDefault());
+grenadeButton.addEventListener("click",e=>{if(!e.detail)tossGrenade()});
+window.addEventListener("blur",cancelGrenade);
+
+function waterRange(origin,dir,limit,obstacles=MESH_COLLIDERS){
   const ray=new THREE.Ray(origin,dir),box=new THREE.Box3(),hit=new THREE.Vector3();
   box.min.set(-ROOM.x,0,-ROOM.z);box.max.set(ROOM.x,ROOM.h,ROOM.z);
   if(ray.intersectBox(box,hit))limit=Math.min(limit,origin.distanceTo(hit));
-  for(const c of MESH_COLLIDERS){
+  for(const c of obstacles){
     box.min.set(c.minX,c.minY,c.minZ);box.max.set(c.maxX,c.maxY,c.maxZ);
     if(box.containsPoint(origin))return 0;
     if(ray.intersectBox(box,hit))limit=Math.min(limit,origin.distanceTo(hit));
@@ -18645,14 +18943,21 @@ function duelTransferKills(from,to){
   duel.playerKills[to]=duel.playerKills[from]||0;
   delete duel.playerKills[from];
   for(const jet of duel.jets)if(jet.by===from)jet.by=to;
+  for(const g of duel.bombs)if(g.by===from)g.by=to;
+  for(const data of [duel.throws,duel.bombSeen,duel.nextBomb]){
+    if(data[from]!=null){data[to]=data[from];delete data[from]}
+  }
 }
-function duelPublish(id,victim,k){
-  const hp={...duel.hp};hp[victim]--;
+function duelDamage(hp,id,victim,amount){
+  hp[victim]=Math.max(0,hp[victim]-amount);
   if(hp[victim]===0){
     duel.kills[mpIsSeekerId(victim)?1:0]++;
     duel.playerKills[id]=(duel.playerKills[id]||0)+1;
     duel.revive[victim]=mpHostNow()+DUEL_RESPAWN_MS;
   }
+}
+function duelPublish(id,victim,k){
+  const hp={...duel.hp};duelDamage(hp,id,victim,1);
   duelSendState(hp,{by:id,victim,k,impact:true});
 }
 
@@ -18762,6 +19067,13 @@ function duelBot(id,dt){
     ai.vz=lerp(ai.vz,clamp((t.z-ai.z)/dt,-5,5),a);
   }
   ai.x=t.x;ai.z=t.z;ai.lastTarget=ai.target;
+  // 電腦同樣每條命三顆，交火後才投擲，錯開每個角色的時機。
+  if(ai.throwAt==null)ai.throwAt=mpHostNow()+rand(3600,8500);
+  if(inRange&&dist>1.8&&dist<7.6&&grenadeLeft(id)&&mpHostNow()>=ai.throwAt&&duelClear(v,t)){
+    const face=Math.atan2(t.x-v.x,t.z-v.z)+rand(-.09,.09);
+    hostGrenade(id,{face,range:dist,n:(duel.throws[id]||0)+1,at:duel.at});
+    ai.throwAt=mpHostNow()+rand(7500,12500);ai.wait=.65;
+  }
   if(inRange&&ai.wait<=0&&duelClear(v,t)){
     const lead=dist/gun.speed*rand(.45,.83),x=t.x-v.x+ai.vx*lead,z=t.z-v.z+ai.vz*lead;
     v.face=Math.atan2(x,z)+rand(-.05,.05);
@@ -18779,7 +19091,7 @@ function duelChoice(on){
     $(id).disabled=!can;
     $(id).setAttribute("aria-pressed",String((id==="ruleFight")===mp.battle));
   }
-  $("ruleInfo").textContent=mp.battle?"鬼隊在北、人隊在南。"+DUEL_TIMING+"。全員配備水槍。點「瞄準」鎖定對手，按住發射鍵連射，走過地上的水槍就能換槍。每人 "+DUEL_HP+" 滴血，命中扣 1 滴。被擊倒 "+(DUEL_RESPAWN_MS/1000)+" 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
+  $("ruleInfo").textContent=mp.battle?"鬼隊在北、人隊在南。"+DUEL_TIMING+"。全員配備水槍。按住發射鍵連射，走過地上的水槍就能換槍。每條命有 3 顆手榴彈，按住預覽落點，放開投擲。每人 "+DUEL_HP+" 滴血，水槍命中扣 1 滴。手榴彈中心扣 10 滴，2 公尺內越遠傷害越低，不傷隊友和自己。被擊倒 "+(DUEL_RESPAWN_MS/1000)+" 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
 }
 for(const id of ["ruleHide","ruleFight"])$(id).onclick=()=>{
   if(!mp.isHost||mp.phase!=="lobby")return;
@@ -18833,6 +19145,8 @@ function duelBegin(msg){
   mp.battle=true;
   duel={kills:msg.kills||[0,0],revive:msg.revive||{},starts:msg.starts||msg.spawns,jets:[],at:msg.fightAt,hp:{...msg.hp},last:{},ai:{},sync:0,next:0,rev:msg.rev||0,seq:0,seen:{}};
   duel.playerKills=Object.assign(Object.create(null),msg.playerKills);
+  duel.throws=Object.assign(Object.create(null),msg.throws);
+  duel.bombs=[];duel.bombSeen=Object.create(null);duel.nextBomb=Object.create(null);
   duel.crowded=mp.players.length>=5;
   if(duel.crowded)applyRenderBudget(true);
   duel.headBars=new Map();
@@ -18985,14 +19299,10 @@ function scopeWater(on){
   duel.scope=on;
   duel.lockId=null;duel.manualUntil=0;
   if(on&&canWaterAim())waterCamera(clamp(G.hideDist,.55,4.5));
-  $("btnScope").setAttribute("aria-pressed",String(on));
-  $("btnScope").setAttribute("aria-label",on?"退出自動瞄準":"自動瞄準");
-  $("btnScope").lastElementChild.textContent=on?"取消":"瞄準";
 }
-$("btnScope").addEventListener("click",()=>{if(canWaterAim())scopeWater(!duel.scope)});
 function resetWaterAim(){
   if(!duel)return;
-  waterRelease();scopeWater(false);
+  cancelGrenade();waterRelease();scopeWater(false);
   duel.zoom=0;duel.nearSight=false;duel.lookAtTime=0;
   delete duel.mouseFire;
   $("hud").classList.remove("wetHit");
@@ -19044,21 +19354,21 @@ function waterSight(firing){
     mark=start.addScaledVector(dir,waterRange(start,dir,reach));
   }
   const line=mark.sub(src);
+  if(firing==="grenade"){
+    const range=clamp(Math.hypot(line.x,line.z),.3,GRENADE_RANGE);
+    return {face:Math.atan2(line.x,line.z),range};
+  }
   return {face:Math.atan2(line.x,line.z),pitch:Math.atan2(line.y,Math.hypot(line.x,line.z))};
 }
 function duelAim(){
   const sight=$("crosshair"),show=canWaterAim();
   $("hud").classList.toggle("wetHit",show&&G.shakeT>0);
-  if($("btnScope").hidden===show)$("btnScope").hidden=!show;
+  grenadeControls(show);
   sight.classList.toggle("waterAim",show);
   if(!show)return;
   const target=waterSight(false);
   sight.classList.toggle("onTarget",target);
   sight.classList.toggle("focused",!!duel.scope);
-  if(duel.scope){
-    const label=$("btnScope").lastElementChild,text=duel.lockId!=null?"已鎖定":"取消";
-    if(label.textContent!==text)label.textContent=text;
-  }
   sight.classList.toggle("confirmed",performance.now()<duel.hitUntil);
   if(waterHeld())repeatWater();
   else if(prefs.autoFire&&target)duelPress();
@@ -19178,6 +19488,7 @@ function duelTick(dt){
   if(duelTime()<=0){if(mp.isHost)duelScore();return}
   if(mp.isHost)duelRespawns();
   advanceWater(dt);
+  advanceGrenades();
 
   if(duelReady()&&!duel.started){
     document.body.classList.remove("preparing");duel.started=true;
@@ -19674,7 +19985,7 @@ function mpOnEnd(seekerWon,title,text,leaders){
   mpClearSession();
   G.phase="end";
   if(G.painting) closeCamo();
-  if(duel){resetWaterAim();hideBattleRadar();$("battleHUD").hidden=true;$("reviveClock").hidden=true}
+  if(duel){resetWaterAim();clearGrenades();hideBattleRadar();$("battleHUD").hidden=true;$("reviveClock").hidden=true}
   const draw=duel&&seekerWon===null;
   var iWon=!draw&&(G.mpRole==="seeker")===!!seekerWon;
   $("endTitle").textContent=title;
@@ -20660,7 +20971,7 @@ function settings(){
   if(duel)$("crosshair").classList.remove("waterAim");
   $("options").hidden=false;$("optionTitle").textContent=paused?"已暫停 · 遊戲設定":"遊戲設定 · 多人遊戲仍在進行";
   mpShowNetwork();
-  $("optionNote").textContent=duel?"爬牆和跳躍時也能連射，按「放手」或「跳躍」離牆。點「瞄準」會放大並追蹤射程內最靠近準心的可見對手。滑動可改瞄，再點一次退出。瞄準輔助可讓手動微調更穩。電腦按右鍵切換瞄準，按住左鍵或 E 連射。":"按鍵會配合螢幕寬度調整。電腦 X 站立，C 殭屍，Z 趴下，B 坐下，F 舉手；空白鍵二段跳、R 爬牆/爬樹/爬柱子。";
+  $("optionNote").textContent=duel?"爬牆和跳躍時也能連射，按「放手」或「跳躍」離牆。點手榴彈直接投擲，按住拖曳可調整落點，放開就丟。每條命 3 顆，爆炸半徑 2 公尺，中心扣 10 滴。電腦按 G 投擲、右鍵切換瞄準，按住左鍵或 E 連射。":"按鍵會配合螢幕寬度調整。電腦 X 站立，C 殭屍，Z 趴下，B 坐下，F 舉手；空白鍵二段跳、R 爬牆/爬樹/爬柱子。";
   $("resumeGame").textContent=paused?"繼續遊戲":"返回遊戲";
 }
 function resumePlay(){
@@ -21320,7 +21631,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-224";
+  var BUILD="1218-225";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
