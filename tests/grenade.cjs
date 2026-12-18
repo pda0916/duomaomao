@@ -71,6 +71,12 @@ function install(){
     },
     uncover:()=>{MESH_COLLIDERS.pop()},
     cover:()=>MESH_COLLIDERS.push({minX:.45,maxX:.5,minZ:-1,maxZ:1,minY:0,maxY:2}),
+    effect:()=>{
+      const g=duel.bombs[0]
+      return {pin:g?.pin.parent===scene,danger:g?.danger,trail:g?.tail.visible,
+        landed:g?.landed,flash:g?.cloud?.count,notice:$("grenadeNotice").textContent,
+        pooled:duel.bombArt.pool.length}
+    },
     status:()=>({hp:duel.hp,kills:duel.kills,score:duel.playerKills.b,
       bombs:duel.bombs.length,land:duel.bombs[0]?.path.land,remaining:grenadeLeft('b'),
       shown:$("grenadeCount").textContent,disabled:grenadeButton.disabled,hidden:grenadeButton.hidden}),
@@ -142,7 +148,17 @@ async function run(){
         assert.equal(s.remaining,2-i);assert.equal(s.bombs,1)
         if(!i)assert(Math.abs(s.land.z)<.01)
       }
-      await step(t+1500)
+      const flight=await both('effect')
+      assert(flight.every(f=>f.pin&&f.trail))
+      assert(flight[0].danger&&!flight[1].danger)
+      await step(t+750)
+      assert((await both('effect')).every(f=>f.landed&&f.pin&&!f.trail))
+      await step(t+1070)
+      const blast=await both('effect')
+      assert(blast.every(f=>!f.pin&&f.flash>0&&f.flash<=64))
+      if(i===0)assert.deepEqual(blast.map(f=>f.notice),['被手榴彈炸中','手榴彈命中'])
+      await step(t+1850)
+      assert((await both('effect')).every(f=>f.pooled===1))
       const [s,g]=await both('status')
       console.log('throw',i+1,s.hp,s.kills,g.shown)
       assert.deepEqual(s.hp,g.hp)
@@ -179,7 +195,7 @@ async function run(){
       assert.equal(state.score,3)
     }
     assert.deepEqual(errors,[])
-    console.log('PASS prep, touch, desktop, falloff, friendly fire, cover, duplicates, capacity, respawn')
+    console.log('PASS prep, touch, desktop, falloff, friendly fire, cover, duplicates, capacity, respawn, warning, blast, hit feedback and reuse')
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

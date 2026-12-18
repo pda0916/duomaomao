@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-226">
+<meta name="build-version" content="1218-227">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -553,6 +553,7 @@
 </div>
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
   <div id="headHp" aria-hidden="true" hidden></div>
+  <div id="grenadeNotice" aria-hidden="true"></div>
   <button id="battleRadar" type="button" hidden aria-pressed="false" aria-label="放大雷達" aria-description="周圍 8 公尺，白色箭頭代表自己，綠色圓點是隊友，紅色菱形是敵人">
     <svg viewBox="-60 -60 120 120" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
       <defs>
@@ -709,6 +710,19 @@ body.fighting #crosshair.waterAim.onTarget{color:#ff5963}
 #hud.wetHit:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 40px #f34f5866;pointer-events:none}
 body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 #crosshair .hitX{filter:drop-shadow(0 0 1px #071225)}
+#grenadeNotice{
+  position:absolute;left:50%;top:calc(50% + 38px);transform:translateX(-50%);
+  z-index:6;pointer-events:none;opacity:0;white-space:nowrap;
+  padding:4px 11px;border-radius:16px;border:1px solid currentColor;
+  color:#ffe781;background:#321b10eb;font-size:14px;font-weight:900;
+  box-shadow:0 2px 7px #180e1e59
+}
+#grenadeNotice.incoming{color:#fff1e7;background:#9b1c2eee}
+#grenadeNotice:before{
+  content:"";display:inline-block;height:16px;width:16px;vertical-align:-2px;
+  margin-right:5px;background:currentColor;
+  clip-path:polygon(49% 0,62% 32%,94% 12%,77% 47%,100% 66%,65% 66%,63% 100%,42% 74%,8% 95%,24% 59%,0 36%,37% 38%)
+}
 
   #fpPoseHint{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;pointer-events:none;color:#fff;font:800 12.5px system-ui;text-shadow:0 1px 4px rgba(0,0,0,.85);background:rgba(0,0,0,.28);border-radius:999px;padding:4px 12px;white-space:nowrap}
   #fpPoseHint:empty{display:none}
@@ -932,7 +946,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-226</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-227</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -16859,7 +16873,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-226）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-227）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -18923,56 +18937,257 @@ function grenadeImpact(g){
   // 一顆炸到多人也只同步一次血量與擊殺數。
   if(victim)duelSendState(hp,{by:g.by,victim,k:0,impact:true});
 }
-// 模型共用幾何和材質。飛行、落點預警與擴散波在各裝置本機繪製。
+// 飛行與爆炸只依房主原本的投擲時間和落點繪製，不改命中判定。
+const GRENADE_FX_MS=820;
+function grenadeMarker(color,enemy){
+  const map=canvasTex(128,144,ctx=>{
+    ctx.translate(64,59);
+    ctx.lineJoin="round";ctx.lineCap="round";
+    ctx.beginPath();
+    ctx.arc(0,0,50,0,Math.PI*2);
+    ctx.moveTo(-18,46);ctx.lineTo(0,76);ctx.lineTo(18,46);
+    ctx.lineWidth=10;ctx.strokeStyle="#191427";ctx.stroke();
+    ctx.fillStyle=color;ctx.fill();
+    ctx.beginPath();ctx.arc(0,0,44,0,Math.PI*2);
+    ctx.lineWidth=4;ctx.strokeStyle="#ffffdd";ctx.stroke();
+    ctx.fillStyle=enemy?"#fff":"#172338";
+    if(enemy){
+      ctx.beginPath();ctx.moveTo(-9,-26);ctx.lineTo(9,-26);
+      ctx.lineTo(6,6);ctx.lineTo(-6,6);ctx.fill();
+      ctx.beginPath();ctx.arc(0,21,8,0,Math.PI*2);ctx.fill();
+    }else{
+      ctx.rotate(.45);
+      ctx.beginPath();ctx.ellipse(0,9,20,22,0,0,Math.PI*2);ctx.fill();
+      ctx.fillRect(-10,-21,20,9);ctx.fillRect(0,-21,24,5);
+      ctx.fillRect(20,-20,5,23);
+      ctx.fillStyle=color;ctx.fillRect(-18,5,36,5);
+    }
+  });
+  return new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,toneMapped:false});
+}
 function grenadeArt(){
   if(duel.bombArt)return duel.bombArt;
   const model=new THREE.Group();
   function part(geo,color,y){
-    const obj=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color}));
+    const obj=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,toneMapped:false}));
     obj.position.y=y;model.add(obj);return obj;
   }
-  part(new THREE.IcosahedronGeometry(.071,1),0x668b25,0);
-  part(new THREE.CylinderGeometry(.073,.073,.028,12),0xffcb34,0);
-  part(new THREE.CylinderGeometry(.032,.034,.04,8),0x253444,.069);
-  part(new THREE.TorusGeometry(.031,.008,5,12),0xfff0a5,.112);
-  // 共用一張透明地面標記。內圈為半徑一半，外緣對應傷害截止處。
+  part(new THREE.IcosahedronGeometry(.082,1),0x507532,0);
+  part(new THREE.CylinderGeometry(.085,.085,.036,12),0xffda39,0);
+  part(new THREE.CylinderGeometry(.034,.04,.04,8),0x253444,.08);
+  part(new THREE.TorusGeometry(.035,.009,5,12),0xfff0a5,.124);
   const ring=new THREE.PlaneGeometry(2,2);
   const decal=canvasTex(256,256,ctx=>{
     ctx.translate(128,128);
     const fade=ctx.createRadialGradient(0,0,0,0,0,127);
-    fade.addColorStop(0,"#ffffffaa");fade.addColorStop(.45,"#ffffff4f");fade.addColorStop(1,"#ffffff1e");
+    fade.addColorStop(0,"#ffffffec");fade.addColorStop(.45,"#ffffff61");fade.addColorStop(.85,"#ffffff37");fade.addColorStop(1,"#ffffffae");
     ctx.fillStyle=fade;
     ctx.beginPath();ctx.arc(0,0,127,0,2*Math.PI);ctx.fill();
-    ctx.strokeStyle="#ffffff";ctx.lineWidth=6;
+    ctx.strokeStyle="#fff";ctx.lineWidth=7;
     ctx.beginPath();ctx.arc(0,0,124,0,2*Math.PI);ctx.stroke();
-    ctx.lineWidth=3;ctx.setLineDash([10,7]);
+    ctx.lineWidth=5;ctx.setLineDash([14,9]);
     ctx.beginPath();ctx.arc(0,0,64,0,2*Math.PI);ctx.stroke();
-    ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(0,0,10,0,2*Math.PI);ctx.fill();
+    ctx.lineWidth=8;ctx.setLineDash([21,12]);
+    ctx.beginPath();ctx.arc(0,0,110,0,2*Math.PI);ctx.stroke();
   });
+  // 地面光圈在低視角接近一條線，外緣另加有高度的光牆。
+  const wall=new THREE.CylinderGeometry(1,.99,1,48,1,true);
+  const rim=canvasTex(256,64,ctx=>{
+    const g=ctx.createLinearGradient(0,64,0,0);
+    g.addColorStop(0,"#fff");g.addColorStop(.19,"#fff");
+    g.addColorStop(.2,"#ffffff91");g.addColorStop(1,"#ffffff00");
+    ctx.fillStyle=g;ctx.fillRect(0,0,256,64);
+    ctx.transform(1,0,-.5,1,0,0);
+    for(let x=0;x<288;x+=32)ctx.fillRect(x,6,12,44);
+  });
+  const streak=new THREE.ConeGeometry(1,1,8);
+  const flame=new THREE.MeshBasicMaterial({color:0xffb32e,toneMapped:false,transparent:true,opacity:.86,depthWrite:false});
+  const puff=new THREE.IcosahedronGeometry(1,1),shade=[];
+  for(let i=0;i<puff.attributes.position.count;i++){
+    const light=.77+.23*puff.attributes.position.getY(i);
+    shade.push(light,light*light,light*light);
+  }
+  puff.setAttribute("color",new THREE.Float32BufferAttribute(shade,3));
+  const pins=[grenadeMarker("#ffbe35",false),grenadeMarker("#46f5cf",false),grenadeMarker("#ff3546",true)];
   const dots=new THREE.SphereGeometry(.026,6,4);
   const glow=new THREE.MeshBasicMaterial({color:0xffe29b});
-  return duel.bombArt={model,ring,decal,dots,glow};
+  return duel.bombArt={model,ring,decal,dots,glow,wall,rim,pins,streak,flame,puff,pool:[],nextBoom:0};
 }
 function grenadeZone(path,preview){
   const art=grenadeArt();
-  const mat=new THREE.MeshBasicMaterial({map:art.decal,color:preview?0x44ffe1:0xff612e,transparent:true,opacity:.91,depthWrite:false});
+  const mat=new THREE.MeshBasicMaterial({map:art.decal,color:preview?0x44ffe1:0xff612e,toneMapped:false,transparent:true,opacity:.91,depthWrite:false});
   const zone=new THREE.Mesh(art.ring,mat);
   zone.rotation.x=-Math.PI/2;zone.scale.setScalar(GRENADE_RADIUS);
   zone.position.copy(path.land);zone.position.y-=.036;
   scene.add(zone);return zone;
 }
+const grenadeUp=new THREE.Vector3(0,1,0);
+function grenadeWarning(g){
+  const a=grenadeArt(),index=g.by===mp.myId?0:duelTeammate(g.by)?1:2;
+  g.danger=index===2;
+  const color=[0xffb122,0x35fbd3,0xff253f][index];
+  g.zone.material.color.setHex(color);
+  g.pin=new THREE.Sprite(a.pins[index]);
+  g.pin.position.copy(g.path.land);
+  g.pin.renderOrder=4;
+  g.tail=new THREE.Mesh(a.streak,a.flame);
+  g.tail.visible=false;
+  g.wall=new THREE.Mesh(a.wall,new THREE.MeshBasicMaterial({
+    map:a.rim,color,side:THREE.DoubleSide,transparent:true,depthWrite:false,toneMapped:false
+  }));
+  g.wall.material.forceSinglePass=true;
+  g.wall.position.copy(g.path.land);g.wall.renderOrder=1;
+  scene.add(g.pin,g.tail,g.wall);
+}
+function grenadeFlight(g,t,elapsed){
+  const {model,tail,zone,wall,pin,path}=g;
+  grenadeLocation(path,t,model.position);
+  model.rotation.z=t*.012;
+  const landing=elapsed>=-GRENADE_FUSE,pulse=.5+.5*Math.cos(elapsed*(landing ? .033 :.017));
+  // 尾焰從稍早的軌跡點指向彈體，撞牆後隨落下的方向轉彎。
+  const axis=grenadeLocation(path,Math.max(0,t-135),tail.position).sub(model.position);
+  const len=axis.length();
+  tail.visible=len>.08;
+  if(tail.visible){
+    tail.quaternion.setFromUnitVectors(grenadeUp,axis.normalize());
+    tail.position.multiplyScalar(len*.5).add(model.position);
+    tail.scale.set(.059,len,.059);
+  }
+  const size=clamp(camera.position.distanceTo(path.land)*.078,.19,.66)*(1+.1*pulse);
+  pin.scale.set(size,size*1.125,1);
+  // 敵方警示抬高，近距離時避開角色的頭頂血條與準心。
+  pin.position.y=path.land.y+(g.danger ? .67 : .42)+size*(.87+.12*pulse);
+  zone.material.opacity=(landing ? .78 :.54)+.21*pulse;
+  const h=(landing ? .19 :.11)+pulse*.065;
+  wall.scale.set(GRENADE_RADIUS,h,GRENADE_RADIUS);
+  wall.position.y=zone.position.y+h*.5;
+  wall.material.opacity=.74+pulse*.24;
+  if(landing&&!g.landed){
+    g.landed=true;
+    if(g.danger&&playerPos.distanceTo(path.land)<3.4&&elapsed< -90){
+      tone(790,990,.075,"triangle",.12);
+      if(elapsed< -230)tone(980,1240,.075,"triangle",.12,.135);
+    }
+  }
+}
+// 同一顆的火球、煙團、亮芒和飛散火星共用一個繪製批次，下一顆可重用。
+function grenadeCloud(art){
+  if(art.pool.length)return art.pool.pop();
+  const mesh=new THREE.InstancedMesh(art.puff,new THREE.MeshBasicMaterial({
+    vertexColors:true,transparent:true,depthWrite:false,toneMapped:false
+  }),64);
+  mesh.renderOrder=2;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.8,0),3);
+  return mesh;
+}
+const blastPart=new THREE.Object3D(),blastTint=new THREE.Color(),blastDir=new THREE.Vector3();
+const blastColors=[0xff3d16,0xff9122,0xffef54,0xfffbd5,0x573e4e,0x99818a].map(c=>new THREE.Color(c));
+function grenadeBurst(g,elapsed){
+  const {cloud,wall,zone}=g;
+  const u=clamp(elapsed/GRENADE_FX_MS,0,1);
+  const front=1-(1-clamp(elapsed/350,0,1))**3;
+  const radius=GRENADE_RADIUS*(.08+.92*front);
+  const fade=1-clamp((elapsed-230)/420,0,1);
+  const h=.08+.4*(1-front*.7);
+  zone.scale.setScalar(radius);zone.material.opacity=fade;
+  wall.position.y=zone.position.y+h*.5;
+  wall.scale.set(radius,h,radius);wall.material.opacity=fade;
+  const small=duel.crowded,balls=small?7:10,rays=small?9:13;
+  const kick=1-(1-clamp(elapsed/165,0,1))**3;
+  const fire=(.3+.7*kick)*(1-clamp((elapsed-125)/340,0,1));
+  const lift=1-(1-u)**2;
+  // 多層煙火在鏡頭旁重疊時降低不透明度，保留近身戰的視野。
+  const far=clamp((camera.position.distanceTo(g.path.land)-1.5)/2.5,0,1);
+  cloud.material.opacity=(1-u**2)*(.18+.82*far);
+  cloud.scale.setScalar(.78+.22*far);
+  let count=0;
+  function draw(x,y,z,w,height,color){
+    blastPart.position.set(x,y,z);blastPart.scale.set(w,height,w);blastPart.updateMatrix();
+    cloud.setMatrixAt(count,blastPart.matrix);cloud.setColorAt(count++,color);
+  }
+  // 外圈高溫煙團向上翻滾，由橘紅冷卻至灰紫。
+  blastPart.quaternion.identity();
+  for(let j=0;j<balls;j++){
+    const theta=j*2.4,d=(.16+.53*kick+.51*lift)*(j%2 ? .9 :.65);
+    const y=.08+lift*(.56+.27*(j%4)),w=(.12+.3*kick+.08*(j%3))*(1-u**3);
+    blastTint.copy(blastColors[0]).lerp(blastColors[4+j%2],clamp((elapsed-120-j*5)/215,0,1));
+    draw(Math.cos(theta)*d,y,Math.sin(theta)*d,w,w*1.07,blastTint);
+  }
+  // 亮芒沿半球放射，內層火球先膨脹、再向上收縮。
+  if(fire>0){
+    for(let j=0;j<rays;j++){
+      const theta=j*2.4,spike=(.67+.17*(j%4))*fire;
+      blastDir.set(Math.cos(theta),.24+(j%5)*.46,Math.sin(theta)).normalize();
+      blastPart.quaternion.setFromUnitVectors(grenadeUp,blastDir);
+      draw(blastDir.x*spike,.08+blastDir.y*spike,blastDir.z*spike,.092*fire,spike,blastColors[1+j%2]);
+    }
+    blastPart.quaternion.identity();
+    for(let j=0;j<balls;j++){
+      const theta=j*2.4,d=(.35+.14*(j%3))*fire;
+      const w=(.31+.068*(j%4))*fire;
+      draw(Math.cos(theta)*d,.14+lift*(.68+.25*(j%3)),Math.sin(theta)*d,w,w*1.23,blastColors[j%2+1]);
+    }
+    draw(0,.15+lift*.65,0,fire*.49,fire*.45,blastColors[3]);
+  }
+  // 火星拋物線，長軸隨速度轉動。
+  const t=elapsed/1000,travel=(1-Math.exp(-4*t))*.66,drag=2.64-4*travel;
+  for(let j=0;j<(small?13:22);j++){
+    const theta=j*2.4,v=1.4+(j%5)*.59,vy=1.7+j%7*.74;
+    const y=.11+vy*t-6.3*t*t;
+    if(y<0)continue;
+    const x=Math.cos(theta)*v,z=Math.sin(theta)*v;
+    blastPart.quaternion.setFromUnitVectors(grenadeUp,blastDir.set(x*drag,vy-12.6*t,z*drag).normalize());
+    draw(x*travel,y,z*travel,.042*(1-u),(.19+j%3*.04)*(1-u)**2,blastColors[2+j%2]);
+  }
+  cloud.count=count;
+  cloud.instanceMatrix.needsUpdate=true;cloud.instanceColor.needsUpdate=true;
+}
+function grenadeBoom(land,art){
+  if(!soundOn||!audioCtx)return;
+  const ctx=audioCtx,now=ctx.currentTime;
+  // 集中引爆時合併音效，避免重疊爆音。
+  if(now<art.nextBoom)return;
+  art.nextBoom=now+.085;
+  const volume=clamp(1.19-camera.position.distanceTo(land)*.079,.13,1);
+  if(!art.noise){
+    art.noise=ctx.createBuffer(1,10800,24000);
+    const samples=art.noise.getChannelData(0);
+    let last=0,seed=317;
+    for(let i=0;i<samples.length;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const t=i/24000,n=seed/2147483648-1;
+      last+=.16*(n-last);
+      samples[i]=(last*2.1+n*.58*Math.exp(-33*t))*Math.exp(-10*t)*Math.min(1,t*500);
+    }
+  }
+  const src=ctx.createBufferSource(),amp=ctx.createGain();
+  src.buffer=art.noise;
+  amp.gain.value=.26*volume;src.connect(amp);amp.connect(ctx.destination);src.start(now);
+  tone(196,43,.44,"triangle",.24*volume);
+  tone(510,105,.13,"triangle",.095*volume);
+}
 function removeGrenade(g){
   if(g.model)scene.remove(g.model);
+  if(g.wall){
+    scene.remove(g.tail,g.pin,g.wall);
+    g.wall.material.dispose();
+  }
+  if(g.cloud){scene.remove(g.cloud);duel.bombArt.pool.push(g.cloud)}
   scene.remove(g.zone);g.zone.material.dispose();
 }
 function clearGrenades(){
   cancelGrenade();
+  duel.bombFeedback?.cancel();duel.bombFeedback=null;
   for(const g of duel.bombs)removeGrenade(g);
   duel.bombs.length=0;
   const a=duel.bombArt;
   if(a){
     for(const p of a.model.children){p.geometry.dispose();p.material.dispose()}
-    a.ring.dispose();a.decal.dispose();a.dots.dispose();a.glow.dispose();duel.bombArt=null;
+    for(const p of a.pins){p.map.dispose();p.dispose()}
+    for(const cloud of a.pool){cloud.dispose();cloud.material.dispose()}
+    for(const r of [a.wall,a.rim,a.puff,a.streak,a.flame,a.ring,a.decal,a.dots,a.glow])r.dispose();
+    duel.bombArt=null;
   }
 }
 function advanceGrenades(){
@@ -18980,26 +19195,25 @@ function advanceGrenades(){
   for(let i=duel.bombs.length-1;i>=0;i--){
     const g=duel.bombs[i],p=g.path;
     const t=Math.max(0,now-g.time),elapsed=t-p.fly-p.drop-GRENADE_FUSE;
-    if(elapsed<0){
-      grenadeLocation(p,t,g.model.position);
-      g.model.rotation.z=t*.012;
-      g.zone.material.opacity=.64+.34*Math.sin(t*.035);
+    if(elapsed<0&&g.model){
+      grenadeFlight(g,t,elapsed);
       continue;
     }
     if(g.model){
-      scene.remove(g.model);g.model=null;
-      burst(p.land,[0xff6120,0xffcd3d,0xfffbcf],duel.crowded?21:32,3.1);
-      particles[particles.length-1].max=.42;
-      tone(128,36,.26,"triangle",.15);
+      scene.remove(g.model,g.tail,g.pin);g.model=null;
       grenadeImpact(g);
-      g.zone.material.color.setHex(0xffbb41);
+      if(elapsed<GRENADE_FX_MS){
+        const art=grenadeArt();
+        g.cloud=grenadeCloud(art);g.cloud.position.copy(p.land);scene.add(g.cloud);
+        g.wall.material.color.setHex(0xffb32e);g.zone.material.color.setHex(0xff951f);
+        grenadeBoom(p.land,art);
+      }
     }
-    const u=clamp(elapsed/340,0,1);
-    g.zone.material.opacity=1-u;
-    g.zone.scale.setScalar(GRENADE_RADIUS*(1-(1-u)**3));
-    if(u===1){removeGrenade(g);duel.bombs.splice(i,1)}
+    if(elapsed>=GRENADE_FX_MS){removeGrenade(g);duel.bombs.splice(i,1)}
+    else grenadeBurst(g,Math.max(0,elapsed));
   }
 }
+
 function addGrenade(msg){
   const {by,n,time,origin,face,range}=msg;
   if(!duel||G.phase!=="seekPhase"||msg.at!==duel.at||!mp.players.some(p=>p.id===by)||
@@ -19013,7 +19227,7 @@ function addGrenade(msg){
   const model=grenadeArt().model.clone();
   model.position.copy(path.origin);scene.add(model);
   const g={by,ghost:mpIsSeekerId(by),time,path,model,zone:grenadeZone(path,false)};
-  duel.bombs.push(g);
+  grenadeWarning(g);duel.bombs.push(g);
   if(by===mp.myId)tone(310,640,.115,"sine",.06);
 }
 function hostGrenade(id,request){
@@ -19648,6 +19862,13 @@ window.addEventListener("keyup",()=>{if(duel&&!waterHeld())stopWaterRepeat()});
 window.addEventListener("blur",()=>{waterRelease();if(duel)delete duel.mouseFire;keys.e=false});
 
 
+function grenadeNotice(incoming){
+  const el=$("grenadeNotice");
+  el.classList.toggle("incoming",incoming);
+  el.textContent=incoming?"被手榴彈炸中":"手榴彈命中";
+  duel.bombFeedback?.cancel();
+  duel.bombFeedback=el.animate([{opacity:0},{opacity:1,offset:.06},{opacity:1,offset:.73},{opacity:0}],880);
+}
 function duelReceive(m){
   if(!duel||m.at!==duel.at||m.rev<duel.rev||G.phase!=="seekPhase")return;
 
@@ -19664,9 +19885,13 @@ function duelReceive(m){
     if(old===0&&hp>0)duelRevive(id);
     if(!(hp<old))continue;
     let self=id===mp.myId,kid=self?player:mp.remotes[id]?.kid;
-    if(kid){let v=kid.group.position;burst(new THREE.Vector3(v.x,v.y+.23,v.z),(duelWeapons[m.k]||duelWeapons[1]).splash,8,.53);particles[particles.length-1].max=.28}
+    const blast=m.k===0&&m.by&&m.victim;
+    if(blast){
+      if(self)grenadeNotice(true);
+      else if(m.by===mp.myId&&id===m.victim)grenadeNotice(false);
+    }else if(kid){let v=kid.group.position;burst(new THREE.Vector3(v.x,v.y+.23,v.z),(duelWeapons[m.k]||duelWeapons[1]).splash,8,.53);particles[particles.length-1].max=.28}
     if(self)G.shakeT=.21;
-    if(m.by===mp.myId&&id===m.victim){duel.hitUntil=performance.now()+160;if(!hp)showToast("擊倒！我方 +1",800)}
+    if(m.by===mp.myId&&id===m.victim){duel.hitUntil=performance.now()+(blast?360:160);if(!hp)showToast("擊倒！我方 +1",800)}
     if(!hp){
       mp.foundIds[id]=true;
       if(self){G.mpFound=true;G.climb=false;stopInput();resetWaterAim();moveVel.x=moveVel.z=0;specKind="mate";specSnap=true}
@@ -21858,7 +22083,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-226";
+  var BUILD="1218-227";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
