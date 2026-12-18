@@ -34,10 +34,16 @@ function install(){
     }
     const info=id=>{
       const el=show(id)
-      return el&&[el.firstChild.dataset.side,el.classList.contains('foe'),el.offsetWidth,el.lastChild.firstChild.style.width]
+      return el&&[el.querySelector('bdi').textContent,el.classList.contains('foe'),
+        el.lastChild.offsetWidth,el.lastChild.firstChild.style.width,el.querySelector('span').textContent]
     }
     const shots={distance:playerPos.distanceTo(foe.position),range:duelWeapons[1].range,
       far:info(enemy),ally:info(ally),self:info(mp.myId)}
+    const opponent=mp.players.find(p=>p.id===enemy),friend=mp.players.find(p=>p.id===ally)
+    opponent.name='<b>小白</b>'
+    const label=show(enemy).querySelector('bdi')
+    shots.literal=label.textContent===opponent.name&&!label.children.length
+    opponent.name='電腦3'
     // Low cover blocks the gun, but the camera sees the head over it.
     const cover=new THREE.Mesh(new THREE.BoxGeometry(2,1,.16),new THREE.MeshBasicMaterial({color:0x935d3b}))
     scene.add(cover)
@@ -66,11 +72,19 @@ function install(){
     shots.dead=!!show(enemy)
     duel.hp[enemy]=20;duel.revive[enemy]=mpHostNow()
     shots.shield=show(enemy)?.classList.contains('shielded')
+    opponent.name='超級無敵西瓜汁大隊長'
+    friend.name='WaterPlayer8'
     foe.position.copy(teammate.position)
+    foe.position.x+=.55
     const first=show(enemy).getBoundingClientRect(),second=show(ally).getBoundingClientRect()
     shots.separated=first.bottom<=second.top||second.bottom<=first.top
+    shots.long=label.scrollWidth>label.clientWidth&&getComputedStyle(label).textOverflow==='ellipsis'&&first.width<=105
+    opponent.name='豆豆牛'
+    friend.name='小白'
     foe.position.set(.93,0,-6.7)
     duel.hp[enemy]=9;delete duel.revive[enemy]
+    shots.renamed=[info(ally)[0],info(enemy)[0]]
+    duelHud()
     duelHeadHealth()
     renderer.render(scene,camera)
     return shots
@@ -97,14 +111,16 @@ async function run(){
     if(process.argv[2])await p.screenshot({path:process.argv[2]})
     assert.deepEqual(errors,[])
     assert(s.distance>s.range)
-    assert.deepEqual(s.far,['敵',true,42,'45%'])
-    assert.deepEqual(s.ally,['友',false,42,'100%'])
-    assert.equal(s.self[1],false)
+    assert.deepEqual(s.far,['電腦3',true,42,'45%','9'])
+    assert.deepEqual(s.ally,['電腦1',false,42,'100%','20'])
+    assert.deepEqual(s.self,['',false,42,'100%','20'])
+    assert(s.literal&&s.long)
+    assert.deepEqual(s.renamed,['小白','豆豆牛'])
     assert.deepEqual(s.far,s.near)
     assert(s.head&&s.chest&&s.faded&&!s.clearShot)
     assert(!s.covered&&!s.behind&&!s.outside&&!s.dead)
     assert(s.shield&&s.separated)
-    console.log('PASS distant health bars, team marks, cover, field of view, respawn and overlap')
+    console.log('PASS distant health bars, player names, truncation, cover, field of view, respawn and overlap')
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

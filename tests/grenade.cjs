@@ -27,6 +27,7 @@ function install(){
     Object.assign(mp,{myId:host?'a':'b',hostId:'a',isHost:host,phase:'lobby',
       roomCode:'1234',welcomed:true,transport:'test'})
     mp.players=['a','b','c','d'].map((id,slot)=>({id,slot,wire:2,host:id==='a',name:'Test '+id}))
+    $('mpName').value='Test '+mp.myId
     mpSetSeekerIds(['a','c'])
     const conn={open:true,send:m=>outgoing.push(roundTrip(m))}
     if(host){
@@ -69,6 +70,7 @@ function install(){
       const hp={...duel.hp};duelDamage(hp,'a','b',20)
       duelSendState(hp,{by:'a',victim:'b',k:1,impact:true})
     },
+    names:()=>['a','b'].map(id=>duel.headBars.get(id)?.label.textContent),
     shield:time=>{
       if(time!=null)at(time)
       duelHud();duelHeadHealth()
@@ -227,6 +229,7 @@ async function run(){
     await step(20000)
     await both('position')
     for(const s of await both('shield'))assert.deepEqual(s,{ms:3000,phase:'無敵 3 秒',protected:true})
+    assert.deepEqual(await both('names'),[['','Test b'],['Test a','']])
     await a('receive',[first])
     assert.equal((await a('status')).bombs,0)
     assert.equal((await b('status')).shown,'3')
