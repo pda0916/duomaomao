@@ -50,7 +50,7 @@ async function scenario({a,b,both,send,epoch,map,pages}){
   await a('walk','b')
   await a('tick',1000)
   await b('tick',1000)
-  assert.deepEqual(await b('self'),[1,'撿起',true])
+  assert.deepEqual(await b('self'),[1,'撿',true])
   assert.deepEqual(await b('gear'),[1,1,1,true],'Walking over a drop must not preview it')
   assert.equal((await a('gear'))[2],1,'Movement alone must not change guns on the host')
   assert(!(await b('drain')).some(m=>m.type==='battlePickup'))
@@ -83,9 +83,9 @@ async function scenario({a,b,both,send,epoch,map,pages}){
     assert.deepEqual(await b('gear'),[2,2,2,true],'No confirmation should restore the gun and drop')
   }
   await a('drop',4);await a('walkHere');await a('tick',2500)
-  assert.deepEqual(await a('self'),[1,'撿起',true])
+  assert.deepEqual(await a('self'),[1,'撿',true])
   await pages[0].keyboard.press('r');await a('tick',2520)
-  assert.deepEqual(await a('self'),[4,'撿起',false])
+  assert.deepEqual(await a('self'),[4,'撿',false])
   console.log('PASS manual touch and R pickup only, host, guest, rival and timeout rollback')
 
   await Promise.all(pages.map(p=>p.reload()))
