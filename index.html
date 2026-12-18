@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-235">
+<meta name="build-version" content="1219-236">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -510,6 +510,40 @@
 #battleClock.urgent{color:#ff6868}
 #battlePhase{font-size:11px;letter-spacing:2px;padding-left:2px;color:#a4f8e3}
 .preparing #battlePhase{color:#ffe3a3}
+#aimGuide{display:none}
+/* 跟著備戰倒數顯示，預留中央準心與下方按鍵的位置。 */
+body.fighting.preparing #hud:not(.battleOut) #aimGuide{
+  display:grid;position:fixed;left:50%;bottom:calc(50% + clamp(24px,5dvh,64px));transform:translateX(-50%);
+  width:min(356px,calc(100vw - 20px));box-sizing:border-box;pointer-events:none;
+  padding:10px 12px;gap:8px;border:1px solid #a4dffc63;border-radius:18px;
+  background:linear-gradient(155deg,#1a3050f7,#0c162df7);box-shadow:0 5px 18px #07132940;
+  text-align:center;font:700 14px/1.3 system-ui,sans-serif;white-space:nowrap;
+}
+#aimGuide .marks{display:grid;grid-template-columns:repeat(3,1fr);align-items:center;font-size:16px;font-weight:900}
+#aimGuide .marks span{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px}
+#aimGuide .marks span+span{border-left:1px solid #aacaff38}
+#aimGuide svg{width:30px;height:30px;stroke-linecap:round;fill:none;flex:none}
+#aimGuide .target{color:#ff858b}
+#aimGuide .target svg{color:#ff5963}
+#aimGuide .conditions{color:#dae8fc}
+#aimGuide .settings{display:flex;justify-content:space-evenly;align-items:center;border-top:1px solid #aacaff38;padding-top:7px;color:#83f6df}
+#guideFire{color:#ffda89}
+@media(max-height:720px),(max-width:350px){
+  body.fighting.preparing #hud:not(.battleOut) #aimGuide{font-size:13px;padding:7px 5px;gap:6px;border-radius:14px}
+  #aimGuide .marks{font-size:14px}
+  #aimGuide .marks span{flex-direction:row}
+  #aimGuide svg{width:24px;height:24px}
+  #aimGuide .settings{padding-top:5px}
+}
+@media(orientation:landscape) and (max-height:430px),(orientation:portrait) and (max-height:540px){
+  body.fighting.preparing #hud:not(.battleOut) #aimGuide{
+    bottom:calc(50% + 20px);padding:4px;gap:3px;font-size:12px
+  }
+  #aimGuide .settings{padding-top:3px}
+}
+@media(orientation:landscape) and (max-height:350px){
+  body.fighting.preparing #hud:not(.battleOut) #aimGuide{bottom:calc(50% + 27px);width:clamp(276px,100vw - 270px,356px);gap:2px}
+}
 #battlePhase.protected{color:#9eedff;font-size:12px;letter-spacing:.5px;padding-left:0}
 .teamScore{display:grid;justify-items:center;gap:1px;background:#0f2636ef;color:#88ffe1;font-size:11px;padding:4px 13px 4px 9px;border-radius:12px 0 0 12px;margin-right:-6px;min-width:68px}
 .teamScore.ghost{background:#341c2aef;color:#ffaca6}
@@ -525,6 +559,12 @@
   .teamScore b{font-size:16px}
 }
 #battleRoster{margin-top:4px;display:grid;gap:2px;width:clamp(96px,26vw,108px)}
+@media(orientation:portrait) and (max-height:785px){
+  .preparing #battleRoster{width:min(60vw,216px);grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(orientation:portrait) and (max-height:950px){
+  .preparing #battleRoster:has(.battleRow:nth-child(5)){width:min(60vw,216px);grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .battleRow{box-sizing:border-box;display:grid;grid-template-columns:19px minmax(0,1fr) auto;grid-template-rows:14px 3px;align-items:center;gap:2px 4px;border-radius:7px;background:#0b1429ad;padding:3px 5px 3px 3px;font-size:11px;text-shadow:0 1px 2px #0008}
 .battleRow.me{background:#121c32d9;color:#ffe49e}
 .battleRow.me span{box-shadow:0 0 0 1.4px #ffd06b}
@@ -549,6 +589,15 @@
     <div class="teamScore" id="myScore"><span></span><b>0</b></div>
     <div class="timeBox" role="timer"><b id="battleClock"></b><span id="battlePhase"></span></div>
     <div class="teamScore" id="otherScore"><span></span><b>0</b></div>
+  </div>
+  <div id="aimGuide" role="note" aria-label="水槍準心說明">
+    <div class="marks">
+      <span><svg viewBox="0 0 36 36" aria-hidden="true"><use href="#aimReticle"/></svg>尚未瞄準</span>
+      <span class="target"><svg viewBox="0 0 36 36" aria-hidden="true"><use href="#aimReticle"/></svg>瞄準敵人</span>
+      <span><svg viewBox="0 0 36 36" aria-hidden="true"><use href="#aimHit"/></svg>命中扣血</span>
+    </div>
+    <div class="conditions">射程 <b id="guideRange"></b> 公尺 · 不能穿牆 · 重生無敵 <b id="guideShield"></b> 秒</div>
+    <div class="settings"><span id="guideAssist"></span><span id="guideFire"></span></div>
   </div>
   <header><strong id="battleTeams"></strong></header>
   <aside id="battleRoster" aria-label="我方隊員、擊殺數與血量"></aside>
@@ -593,9 +642,11 @@
   <div id="crosshair" aria-hidden="true">
     <svg viewBox="0 0 36 36" fill="none" stroke-linecap="round">
       <path d="M18 3v6m0 18v6M3 18h6m18 0h6" stroke="#122542" stroke-width="4"/>
-      <path d="M18 3v6m0 18v6M3 18h6m18 0h6" stroke="currentColor" stroke-width="2.3"/>
-      <circle cx="18" cy="18" r="2" fill="currentColor" stroke="#142641" stroke-width=".9"/>
-      <path class="hitX" d="m6 6 5 5m14 14 5 5M6 30l5-5m14-14 5-5" stroke="white" stroke-width="2.5"/>
+      <g id="aimReticle">
+        <path d="M18 3v6m0 18v6M3 18h6m18 0h6" stroke="currentColor" stroke-width="2.3"/>
+        <circle cx="18" cy="18" r="2" fill="currentColor" stroke="#142641" stroke-width=".9"/>
+      </g>
+      <path id="aimHit" class="hitX" d="m6 6 5 5m14 14 5 5M6 30l5-5m14-14 5-5" stroke="white" stroke-width="2.5"/>
     </svg>
   </div>
   <div id="fpTop" aria-hidden="true"><div id="fpIcons"></div><div id="fpTime">--</div><div id="fpPhase">搜尋時間</div></div>
@@ -955,7 +1006,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-235</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-236</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -5889,7 +5940,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1218-235"></script>
+<script src="arena.js?v=1219-236"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -16905,7 +16956,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-235）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-236）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -20004,6 +20055,12 @@ function duelPrepare(msg){
   msg.drops=duelDrops(pool,occupied,anchors);
   msg.hostNow=Date.now();msg.fightAt=msg.hostNow+DUEL_PREP_MS;msg.endsAt=msg.fightAt+DUEL_MS;
 }
+function updateAimGuide(){
+  $("guideRange").textContent=duelWeapons[duel.gear[mp.myId]||1].range;
+  $("guideShield").textContent=DUEL_SHIELD_MS/1000;
+  $("guideAssist").textContent=prefs.assist?"瞄準輔助微調彈道":"瞄準輔助關閉";
+  $("guideFire").textContent=prefs.autoFire?"變紅自動開火":"按住「發射」連射";
+}
 function duelBegin(msg){
   mp.battle=true;
   duel={kills:msg.kills||[0,0],revive:msg.revive||{},starts:msg.starts||msg.spawns,jets:[],at:msg.fightAt,hp:{...msg.hp},last:{},ai:{},sync:0,next:0,rev:msg.rev||0,seq:0,seen:{}};
@@ -20034,6 +20091,7 @@ function duelBegin(msg){
   peekGhostId=null;peekYawOffset=0;setHunterOverlay(null);
   $("ghostRadar").hidden=$("ghostMark").hidden=true;
   document.body.classList.add("fighting");document.body.classList.toggle("preparing",mpHostNow()<duel.at);
+  if(document.body.classList.contains("preparing"))updateAimGuide();
   $("togglePalette").hidden=true;hidePalette();
   duelHud();
 }
@@ -21797,8 +21855,8 @@ function applyRenderBudget(crowded){
   fitCamera();
 }
 $("aimSensitivity").oninput=function(){prefs.sensitivity=+this.value;saveControls()};
-$("aimAssist").onchange=function(){prefs.assist=this.checked;saveControls()};
-$("aimFire").onchange=function(){prefs.autoFire=this.checked;saveControls()};
+$("aimAssist").onchange=function(){prefs.assist=this.checked;saveControls();if(duel)updateAimGuide()};
+$("aimFire").onchange=function(){prefs.autoFire=this.checked;saveControls();if(duel)updateAimGuide()};
 $("musicVolume").oninput=function(){prefs.music=+this.value;changeMusicVolume();saveControls()};
 $("joySize").oninput=function(){prefs.joy=+this.value;saveControls();};
 $("keySize").oninput=function(){prefs.key=+this.value;saveControls();};
@@ -22523,7 +22581,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-235";
+  var BUILD="1219-236";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

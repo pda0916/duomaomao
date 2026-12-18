@@ -170,6 +170,7 @@ async function run(extra,scenario){
     assert.deepEqual((await both('flat'))[0],[10,8,5,3,1,0,0])
     assert((await a('wall'))>=1.4)
     await step(-500)
+    for(const page of pages)assert(await page.locator('#aimGuide').isVisible())
     for(const s of await both('shield'))assert.equal(s.ms,0)
     assert((await b('status')).disabled)
     await pages[1].keyboard.press('g')
@@ -178,6 +179,7 @@ async function run(extra,scenario){
     for(let i=0;i<3;i++){
       const t=i*3100+50
       await step(t)
+      if(i===0)for(const page of pages)assert(await page.locator('#aimGuide').isHidden())
       if(i===1)await pages[1].keyboard.press('g')
       else await button.tap({timeout:3000})
       const batch=await send(b,a)
@@ -233,6 +235,7 @@ async function run(extra,scenario){
     await a('revive');await send(a,b);await step(9400)
     assert((await b('status')).hidden)
     await step(20000)
+    for(const page of pages)assert(await page.locator('#aimGuide').isHidden())
     await both('position')
     for(const s of await both('shield'))assert.deepEqual(s,{ms:3000,phase:'無敵 3 秒',protected:true})
     assert.deepEqual(await both('names'),[['','Test b'],['Test a','']])
