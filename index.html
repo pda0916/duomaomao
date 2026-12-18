@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-200">
+<meta name="build-version" content="1218-201">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -789,7 +789,7 @@
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-200</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-201</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button id="mpVoiceBtn" type="button" aria-label="開啟麥克風語音聊天" title="麥克風：開啟後，在首頁或遊戲中都能和同樣開啟麥克風的人說話">🎙️</button><span id="mpVoiceState">未開麥</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -5804,10 +5804,10 @@ var MESH_COLLIDERS = [];   /* 依每個模型實際範圍生成的精準碰撞�
 /* 辦公室範圍（只保留辦公室地圖，房間地圖已移除） */
 var ROOM = { x:4, z:3, h:3 };
 /* 大型多房間地圖的邊界比單一房間大很多，套用地圖時依地圖調整 */
-var MAP_BOUNDS={ home:[3.2,7.2], office2:[7,5], vale:[16,12], marvelhq:[11,8], marvelcity:[11,8], marvelspace:[11,8] };
+var MAP_BOUNDS={ home:[3.2,7.2], office2:[7,5], vale:[16,12], marvelhq:[11,8], marvelcity:[11,8], yangmei:[8,10],marvelspace:[11,8] };
 function hideSecs(){ return 30; }    /* 躲藏 30 秒（所有地圖） */
 function seekSecs(){ return 180; }  /* 鬼找人 180 秒（所有地圖） */
-function mapSpeedMul(){ if(currentBase==="vale")return 1.7; if(currentBase==="marvelhq"||currentBase==="marvelcity"||currentBase==="marvelspace")return 1.45; if(currentBase==="office2")return 1.25; return 1; }
+function mapSpeedMul(){ if(currentBase==="vale")return 1.7; if(currentBase==="yangmei")return 1.35; if(currentBase==="marvelhq"||currentBase==="marvelcity"||currentBase==="marvelspace")return 1.45; if(currentBase==="office2")return 1.25; return 1; }
 
 function buildVale(){
   /* ===== 寶可夢道館競技場（C版示意圖逐項對照） =====
@@ -7327,6 +7327,7 @@ function roomZoneAt(x,z){
   if(currentBase==="marvelhq")return {id:null,name:"總部大廳",camoName:"淺色大理石與紅地毯",camo:["#dfe4ec","#a01820","#2c3648","#f2b705"],dist:bestD};
   if(currentBase==="marvelcity")return {id:null,name:"城市街道",camoName:"灰色人行道與柏油路",camo:["#c9ccd2","#353a42","#a85a44","#57b8d8"],dist:bestD};
   if(currentBase==="vale")return {id:null,name:"道館大理石",camoName:"白金大理石與紫魔法環",camo:["#e9ebf2","#d9a83c","#c9aef5","#57b8e8"]};
+  if(currentBase==="yangmei")return {id:null,name:"夜市步道",camoName:"夜市石磚",camo:["#555168","#4e4e64","#48495e","#515065"],dist:bestD};
   if(currentBase==="marvelspace")return {id:null,name:"太空站地板",camoName:"深藍合金與青色光條",camo:["#22304a","#57e8ff","#2a3854","#f2b705"],dist:bestD};
   if(activeStation)return {id:null,name:"地板上",camoName:"淺色地板與牆面",camo:["#e8e2d2","#d8cfb8","#f4f2ec","#ffffff"],dist:bestD};
   var nearWall=Math.abs(x)>ROOM.x-.75||Math.abs(z)>ROOM.z-.75;
@@ -9830,9 +9831,193 @@ function buildMarvelSpace(){
   galleryFinish(W,shell);W.finish();
 }
 
+function buildYangmei(){
+  const W=createWorld("yangmei","楊梅夜市","西瓜伯・豆豆牛・燈籠小吃街",[0,8.1],[0,-8.6]),R=W.root,P=Math.PI;
+  const cream=0xffedba,iron=0x303447,red=0xe63438,wood=0xad5935;
+  function put(g,m,x,y,z){m.position.set(x,y,z);g.add(m);return m}
+  function B(g,x,y,z,w,h,d,c){return put(g,box(w,h,d,c),x,y,z)}
+  function C(g,x,y,z,r,h,c){return put(g,cyl(r,r,h,c,0,0,0,12),x,y,z)}
+  function O(g,x,y,z,r,c){return put(g,new THREE.Mesh(new THREE.SphereGeometry(r,14,10),mat(c,.65)),x,y,z)}
+  function lit(m){m.material.emissive.copy(m.material.color);m.material.emissiveIntensity=.64;m.castShadow=false;return m}
+  function panel(g,x,y,z,w,h,map,angle=0){
+    const m=put(g,new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map})),x,y,z);
+    m.rotation.y=angle;m.userData.noCollider=true;return m;
+  }
+  function board(g,x,y,z,w,h,title,color,sub="",a=0){
+    let t=canvasTex(768,256,(c,u,v)=>{
+      c.fillStyle=color;c.fillRect(0,0,u,v);c.strokeStyle="#ffe9a7";c.lineWidth=6;c.strokeRect(10,10,748,236);
+      c.textAlign="center";c.textBaseline="middle";c.fillStyle="#fff7cf";c.shadowColor="#481535";c.shadowOffsetY=6;
+      c.font="1000 "+(sub?118:154)+"px Microsoft JhengHei,sans-serif";c.fillText(title,384,sub?86:136,632);
+      if(sub){c.font="bold 66px Microsoft JhengHei,sans-serif";c.fillStyle="#ffeb88";c.fillText(sub,384,194,675)}
+      for(let i of [36,732])for(let j of [40,216]){c.beginPath();c.arc(i,j,9,0,7);c.fill()}
+    });
+    panel(g,x,y,z,w,h,t,a);return t;
+  }
+  const road=canvasTex(512,512,c=>{
+    c.fillStyle="#27273c";c.fillRect(0,0,512,512);
+    for(let j=0;j<8;j++)for(let i=-1;i<4;i++){
+      c.fillStyle=["#555168","#4e4e64","#48495e","#515065"][(j*7+i*i)%4];c.fillRect(128*i+j%2*64,64*j,126,62);
+    }
+    for(let i=0;i<6000;i++){c.fillStyle=i%2?"#ffffff12":"#1d14351c";c.fillRect(Math.random()*512,Math.random()*512,3,1)}
+  });road.wrapS=road.wrapT=THREE.RepeatWrapping;road.repeat.set(5,6);
+  B(R,0,-.055,0,16,.1,20,0xffffff).material.map=road;
+  const skyline=canvasTex(1024,512,c=>{
+    c.fillStyle="#1e2141";c.fillRect(0,0,1024,512);
+    for(let i=0;i<12;i++)for(let j=0;j<6;j++){
+      c.fillStyle=(i*7+j*13+i*j)%5<2?"#ffbd79":"#424772";c.fillRect(i*86+16,j*80+20,49,45);
+      c.fillStyle="#22223a";c.fillRect(i*86+39,j*80+20,4,45)
+    }
+  });
+  for(let side of [-1,1])for(let i=0;i<5;i++){
+    for(let axis of [0,1]){
+      let h=4+(i*7+axis*2+side)%4,x=axis?side*8.65:(i-2)*3.2,z=axis?(i-2)*4:side*10.65;
+      let m=B(R,x,h/2,z,axis?1.3:3.18,h,axis?3.98:1.3,0xffffff);
+      m.material.map=skyline;m.castShadow=false;
+      B(R,x,1.05,z,axis?1.35:3.13,2.1,axis?3.93:1.35,0x34314c);
+      lit(B(R,x,2.14,z,axis?1.48:3.1,.045,axis?3.9:1.48,[0xff9776,0x6bcdd5,0xf35d88][i%3]));
+    }
+  }
+  function lantern(g,x,y,z,r){
+    let m=lit(O(g,x,y,z,r,0xf32124));m.scale.y=1.27;
+    C(g,x,y,z,r*.49,2.64*r,iron);C(g,x,y-r*1.6,z,r*.11,r*.7,0xffbf43);
+    lit(C(g,x,y,z,r*1.005,r*.12,0xffab36))
+  }
+  for(let z of [-7,-3,1,5]){
+    B(R,0,3.18,z,16,.016,.016,iron);
+    for(let i=-7;i<=7;i++){
+      if(i%3===0)lantern(R,i,2.97,z,.15);
+      else lit(O(R,i,3.11,z,.064,i%2?0xffcf72:0xff8d68));
+    }
+  }
+  B(R,0,2.46,4.65,3.26,.81,.18,0x792342);
+  let logo=board(R,0,2.46,4.75,3.18,.76,"楊 梅 夜 市","#af193a");
+  panel(R,0,2.46,4.55,3.18,.76,logo,P);
+  for(let s of [-1,1]){
+    C(R,s*1.5,1.18,4.65,.064,2.36,red);
+    lit(B(R,0,2.46+s*.423,4.65,3.45,.052,.26,0xffb436));
+  }
+  W.thumb=canvasTex(512,288,c=>{
+    c.fillStyle="#191639";c.fillRect(0,0,512,288);
+    for(let i=0;i<9;i++){
+      c.fillStyle="#ff4141";c.beginPath();c.ellipse(16+i*60,22,19,26,0,0,7);c.fill();
+      c.fillStyle="#ffc149";c.fillRect(14+i*60,48,4,14);
+    }
+    c.drawImage(logo.image,27,72,458,137);
+    for(let i=0;i<16;i++){c.fillStyle=i%2?"#ffeeba":i<8?"#119875":"#ef4a5e";c.fillRect(i*32,228,32,60)}
+  }).image.toDataURL("image/jpeg",.9);
+  for(let side of [-1,1]){
+    board(R,side*3.45,1.27,side*9.96,3.25,.94,"楊 梅 夜 市","#8d1e45","在地好味  •  今晚開市",side>0?P:0);
+    for(let x of [-6,-2,2,6])lantern(R,x,1.84,side*9.7,.19)
+  }
+  const skin=canvasTex(256,128,c=>{
+    c.fillStyle="#83bb43";c.fillRect(0,0,256,128);
+    for(let i=0;i<10;i++)for(let j=0;j<128;j++){
+      c.fillStyle="#116039";c.fillRect(i*25.6+3*Math.sin(j*.34+i),j,10+2*Math.sin(j*.9),1)
+    }
+  });
+  function melon(g,x,y,z,r){
+    let m=O(g,x,y,z,r,0xffffff);m.material.map=skin;m.scale.y=1.06;
+  }
+  function vendor(g,cow){
+    let face=cow?0xfffaf1:0xffbd87;
+    C(g,0,.84,-.22,.19,.42,cow?iron:0x27674d);
+    O(g,0,1.21,-.22,.249,face);
+    for(let s of [-1,1]){
+      O(g,s*.21,1.27,-.24,.084,cow?iron:face);
+      if(cow)C(g,s*.14,1.427,-.22,.046,.145,cream).rotation.z=-s*.4;
+      O(g,s*.087,1.24,.014,.025,iron);
+      O(g,s*.22,.91,-.04,.075,face)
+    }
+    if(cow){O(g,0,1.135,.018,.093,0xff9eaa).scale.x=1.42;
+      for(let s of [-1,1])O(g,s*.046,1.14,.106,.015,iron)
+    }else{
+      C(g,0,1.39,-.22,.32,.045,0xefab3e);C(g,0,1.46,-.22,.185,.12,0xe09833);
+      O(g,0,1.14,.018,.048,iron).scale.set(2.1,.52,.6)
+    }
+  }
+  function stall(i,name,x,z,a,tone,bg,sub){
+    const juice=i<2,side=[Math.round(Math.sin(a)),Math.round(Math.cos(a))];
+    let g=W.landmark("ym"+i,name,x,z,a?1.2:2.38,a?2.38:1.2,.72,side,[bg,"#f5cf91","#38384a","#ffedc5"]);
+    let f=new THREE.Group();g.add(f);f.rotation.y=a;
+    B(f,0,.36,0,2.34,.7,1.14,tone);B(f,0,.736,0,2.46,.07,1.21,0xd2b396);
+    for(let s of [-1,1]){
+      B(f,s*1.13,1.22,-.49,.058,1.58,.058,iron);
+      B(f,s*1.13,1.22,.52,.043,1.58,.043,iron)
+    }
+    B(f,0,2,0,2.5,.12,1.49,tone);
+    for(let j=0;j<9;j++)B(f,(j-4)*.276,1.91,.73,.276,.19,.09,j%2?cream:tone);
+    lit(B(f,0,1.83,.6,2.24,.038,.05,0xffdf98));
+    B(f,0,1.66,.5,1.84,.44,.074,iron);
+    board(f,0,1.66,.54,1.84,.44,name,bg);
+    board(f,0,.388,.576,2.08,.545,sub,bg,juice?name+"  •  大杯 50 元":"楊梅夜市  •  "+name);
+    lantern(f,-.987,1.55,.67,.117);lantern(f,.987,1.55,.67,.117);
+    if(juice){
+      vendor(f,i===1);
+      for(let j=0;j<3;j++)melon(f,-.91+j*.285,.919,.32,.141);
+      melon(f,-.758,1.14,.32,.14);
+      for(let j=0;j<4;j++){
+        let u=.17+j*.186;
+        C(f,u,.895,.42,.078,.24,0xff3756);C(f,u,1.02,.42,.084,.027,cream);
+        C(f,u,1.082,.42,.009,.128,j%2?0x21b47e:0xffb743).rotation.z=.15
+      }
+      C(f,.874,.88,-.08,.127,.22,iron);C(f,.874,1.147,-.08,.114,.311,0xff6276);C(f,.874,1.32,-.08,.13,.044,iron);
+    }else{
+      B(f,0,.81,.13,1.78,.075,.75,iron);
+      for(let j=0;j<6;j++){
+        let u=(j-2.5)*.269;
+        if(i===2||i===3||i===8){
+          C(f,u,.935,.14,.084,.54,i===2?0xb53b22:i===3?0xffba29:0xf7cf99).rotation.x=P/2;
+          C(f,u,.935,.456,.012,.21,cream).rotation.x=P/2;
+        }else if(i===6||i===7){
+          C(f,u,.995,.21,.107,.29,i===6?0xc38756:0xffcb61);C(f,u,1.15,.21,.116,.026,cream);
+          C(f,u,1.219,.21,.017,.136,iron).rotation.z=-.19
+
+          if(i===6)for(let q=-1;q<=1;q++)O(f,u+q*.052,.89,.311,.022,iron)
+        }else if(i===10){
+          if(j%2===0){
+            C(f,u+.13,.87,.14,.254,.04,0xf8c560);
+            O(f,u+.11,.89,.13,.132,0xf67537).scale.y=.15;
+            for(let q of [-1,1])B(f,u+.095*q,.903,.12+q*.11,.132,.02,.045,0x639c33).rotation.y=q*.7
+          }
+        }else for(let q=0;q<3;q++){
+          if(i===5||i===11)O(f,u,.956,-.11+q*.22,.106,i===5?0xffb534:0xbb6227).scale.y=i===5?1:.65;
+          else B(f,u,.904,-.11+q*.22,.204,.12,.184,i===4?0xd38a35:0xe5a455).rotation.y=i===4?0:q*.44+j
+        }
+      }
+      if(i!==6&&i!==7)for(let j=0;j<3;j++){
+        const puff=O(f,0,0,0,.053,0xffeed9);puff.userData.noCollider=true;
+        puff.castShadow=false;puff.material.transparent=true;puff.material.depthWrite=false;
+        W.motion.push(t=>{let v=(t*.58+j/3+i*.6)%1;puff.position.set(.39+Math.sin(v*6+i)*.077,.99+v*.47,.22);puff.material.opacity=.3*(1-v);puff.scale.setScalar(.56+v)})
+      }
+      C(f,-.8,1.03,-.33,.194,.43,0x929bad);C(f,-.8,1.262,-.33,.206,.043,iron)
+    }
+  }
+  stall(0,"西瓜伯",-2.61,4,0,0x07765d,"#006649","現打西瓜汁");
+  stall(1,"豆豆牛",2.61,4,0,0xeb4761,"#be2246","現打西瓜汁");
+  let foods=["炭烤香腸","烤玉米","臭豆腐","地瓜球","珍珠奶茶","木瓜牛奶","大腸包小腸","鹽酥雞"];
+  let colors=["#ac3426","#946113","#6541ab","#bc5018","#155197","#ad3969","#07657b","#ae2632"];
+  foods.forEach((n,j)=>stall(j+2,n,j%2?5.65:-5.65,5.84-Math.floor(j/2)*3.62,j%2?-P/2:P/2,parseInt(colors[j].slice(1),16),colors[j],["炭火慢烤","醬烤玉米","酥炸臭豆腐","現炸地瓜球","手搖珍奶","鮮切木瓜","糯米腸","九層塔雞排"][j]));
+  stall(10,"蚵仔煎",-2,-7.88,0,0x118d88,"#006965","鮮蚵加蛋");
+  stall(11,"胡椒餅",2,-7.88,0,0xd44421,"#a23118","炭烤胡椒餅");
+  for(let s of [-1,1]){
+    let g=W.landmark("table"+s,"小吃圓桌",s*2.53,-1.84,1.41,1.41,.62,[0,1],["#df3839","#905044","#454959"]);
+    C(g,0,.3,0,.12,.6,iron);C(g,0,.59,0,.69,.064,red);C(g,0,.665,0,.15,.09,cream);
+    for(let i=0;i<4;i++){
+      let u=(i%2?1:-1)*.67,v=(i<2?1:-1)*.64;
+      C(g,u,.16,v,.145,.32,0x254898);C(g,u,.34,v,.204,.067,0x3874dc);
+    }
+    for(let j=0;j<3;j++){
+      let p=W.prop("ymcrate"+s+"_"+j,s*(3.39-j*.58),1.81,.53,.46);
+      B(p,0,.195,0,.53,.39,.53,j%2?0xffb449:0x148064);
+      B(p,0,.33,.266,.23,.05,.01,iron);melon(p,0,.415,0,.18)
+    }
+  }
+  W.finish();
+}
+
 function initStations(){
   officeProps=movableProps;officeMeshes=movableMeshes;
-  buildHome();buildOffice2();buildVale();buildMarvelHQ();buildMarvelCity();buildMarvelSpace();MAP_BASES=captureBases();
+  buildHome();buildOffice2();buildVale();buildMarvelHQ();buildMarvelCity();buildYangmei();buildMarvelSpace();MAP_BASES=captureBases();
 }
 function switchWorld(base){
   activeStation=stationMaps[base]||null;
@@ -9856,6 +10041,7 @@ function switchWorld(base){
   if(base==="home"||base==="office2"){scene.background.setHex(0xe8dcc4);scene.fog=null;ceilLight.color.setHex(0xffe4b8);lampLight.color.setHex(0xffc37a);return;}
   if(base==="marvelhq"){scene.background.setHex(0xe8ecf4);scene.fog=null;ceilLight.color.setHex(0xfff2e0);lampLight.color.setHex(0xffd9a3);return;}
   if(base==="marvelcity"){scene.background.setHex(0x9fd8f7);scene.fog=null;ceilLight.color.setHex(0xfff6e0);lampLight.color.setHex(0xffe0a3);return;}
+  if(base==="yangmei"){scene.background.setHex(0x10102e);scene.fog=new THREE.FogExp2(0x211640,.034);ceilLight.position.set(0,4,-2);ceilLight.color.setHex(0xffc475);ceilLight.intensity=30;lampLight.position.set(0,2.95,5);lampLight.color.setHex(0xffa85f);lampLight.intensity=17;return;}
   if(base==="marvelspace"){scene.background.setHex(0x0a1026);scene.fog=new THREE.FogExp2(0x101a3e,.02);ceilLight.color.setHex(0xbdf3ff);lampLight.color.setHex(0x887aff);return;}
   scene.background.setHex(sea?0x389cab:activeStation?0x100c34:0xe8dcc4);
   scene.fog=sea?new THREE.FogExp2(0x48adbc,.088):null;
@@ -10381,6 +10567,7 @@ var MAP_BGM={
   marvelcity:{ tempo:270, type:"triangle", vol:0.042,
             melody:[64,67,72,67,69,72,76,72,74,71,67,64,62,64,67,0],
             bass:[40,0,47,0,45,0,47,0,40,0,47,0,43,0,47,0] },
+  yangmei:{tempo:245,type:"triangle",vol:.038,melody:[72,76,79,81,79,76,74,0,69,72,74,76,74,72,69,0],bass:[48,0,55,0,45,0,52,0,41,0,48,0,43,0,55,0]},
   marvelspace:{ tempo:460, type:"sine", vol:0.04,
             melody:[69,0,76,0,81,0,79,76,74,0,79,0,83,0,79,0],
             bass:[41,0,0,48,0,0,43,0,41,0,0,48,0,0,46,0] },
@@ -14826,7 +15013,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-200）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-201）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -18382,7 +18569,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-200";
+  var BUILD="1218-201";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
