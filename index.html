@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-210">
+<meta name="build-version" content="1218-211">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -466,6 +466,11 @@
 <h2 id="optionTitle">已暫停</h2>
 <label>搖桿大小<input id="joySize" type="range" min="70" max="135" step="5"><output id="joyPct"></output></label>
 <label>按鈕大小<input id="keySize" type="range" min="80" max="125" step="5"><output id="keyPct"></output></label>
+<div id="waterControls">
+  <label>瞄準靈敏度<input id="aimSensitivity" type="range" min="40" max="180" step="5"><output id="aimPct"></output></label>
+  <label>瞄準輔助<input id="aimAssist" type="checkbox"></label>
+  <label>準心對敵自動開火<input id="aimFire" type="checkbox"></label>
+</div>
 <label>畫質<select id="detail"><option value="low">省電</option><option value="medium">標準</option><option value="high">精細</option></select></label>
 <div class="pair"><button id="fullBtn">全螢幕</button><button id="btnSound">聲音：開</button></div>
 <div class="pair"><button id="menuBack">回主選單</button><button id="resetPrefs">恢復預設</button></div>
@@ -525,6 +530,12 @@
   <aside id="battleRoster" aria-label="我方隊員與血量"></aside>
 </div>
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
+  <div id="headHp" aria-hidden="true" hidden></div>
+  <button id="btnScope" type="button" aria-label="精準瞄準" aria-pressed="false" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>
+    </svg><span>瞄準</span>
+  </button>
   <div id="crosshair" aria-hidden="true">
     <svg viewBox="0 0 36 36" fill="none" stroke-linecap="round">
       <path d="M18 3v6m0 18v6M3 18h6m18 0h6" stroke="#122542" stroke-width="4"/>
@@ -553,11 +564,11 @@
 <style id="fpHudStyle">
   /* 第一人稱畫面（照使用者截圖佈局）：中央準心、上方玩家圖示＋時間、左側玩家名單 */
 /* 水槍對戰：保持中心透空，瞄到敵方時變紅，實際命中才顯示白色叉線。 */
-body.fighting #crosshair.waterAim{display:block;width:34px;height:34px;color:white;opacity:1;filter:drop-shadow(0 1px 1px #081632af)}
+body.fighting #crosshair.waterAim{display:block;width:30px;height:30px;color:white;opacity:1}
 body.fighting #crosshair.waterAim:before,body.fighting #crosshair.waterAim:after{display:none}
 #crosshair svg{display:none}
 #crosshair.waterAim svg{display:block;height:100%;width:100%;overflow:visible}
-body.fighting #crosshair.waterAim.onTarget{color:#ff535e}
+body.fighting #crosshair.waterAim.onTarget{color:#ff5963}
 .waterAim .hitX{opacity:0}
 .waterAim.confirmed .hitX{opacity:1}
 .fighting #hud #btnAction[data-water]{
@@ -602,6 +613,33 @@ body.fighting #crosshair.waterAim.onTarget{color:#ff535e}
   #fpPlayers .fpTag{font-size:12px;font-weight:900;background:#e11d2e;color:#fff;border-radius:6px;padding:1px 7px;text-shadow:none}
   body.paint-mode #crosshair{display:none}
   body:not(.seeker-view) #crosshair{display:none}
+#headHp{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:4}
+.headGauge{position:absolute;left:0;top:0;width:42px;height:21px;pointer-events:none;color:white;text-align:center;font:900 12px/14px Arial,sans-serif;font-variant-numeric:tabular-nums}
+.headGauge b{display:block;font-weight:900;height:14px;-webkit-text-stroke:2.5px #071225;paint-order:stroke fill;text-shadow:0 1px 2px #071225}
+.headGauge div{border:1px solid #09162b;padding:1px;height:7px;background:#192840;border-radius:5px;box-shadow:0 1px 2px #0006}
+.headGauge i{display:block;border-radius:3px;height:100%;background:#47ffbf}
+.headGauge.foe i{background:#ff5868}
+#hud #btnScope{
+  position:absolute;z-index:7;pointer-events:auto;touch-action:none;cursor:pointer;
+  right:calc(11px + env(safe-area-inset-right,0px));bottom:calc(147px + 128px * var(--buttonScale,1) + env(safe-area-inset-bottom,0px));
+  width:53px;height:53px;border-radius:50%;border:2px solid #ffffffbc;background:#10243bd9;
+  box-shadow:inset 0 1px 5px #ffffff26,0 3px 10px #05102955;color:white;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  font:800 11px/1 system-ui;padding:0
+}
+#btnScope svg{width:24px;height:24px;pointer-events:none}
+#hud #btnScope[aria-pressed="true"]{background:#75f5d5;color:#0b2941;border-color:#edfff9}
+#hud #btnScope[hidden],#headHp[hidden],.headGauge[hidden],body:not(.fighting) #waterControls{display:none}
+@media (orientation:portrait) and (max-width:640px),(orientation:landscape) and (max-height:540px){
+  #hud #btnScope{bottom:calc(105px + 94px * var(--buttonScale,1) + env(safe-area-inset-bottom,0px))}
+}
+#waterControls{border-top:1px solid #ffffff25;border-bottom:1px solid #ffffff25}
+#options #waterControls input[type=checkbox]{width:20px;height:20px;margin:0 2px}
+#waterControls output{font-variant-numeric:tabular-nums}
+#hud.wetHit:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 40px #f34f5866;pointer-events:none}
+body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
+#crosshair .hitX{filter:drop-shadow(0 0 1px #071225)}
+
   #fpPoseHint{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;pointer-events:none;color:#fff;font:800 12.5px system-ui;text-shadow:0 1px 4px rgba(0,0,0,.85);background:rgba(0,0,0,.28);border-radius:999px;padding:4px 12px;white-space:nowrap}
   #fpPoseHint:empty{display:none}
   @media(max-height:480px){#fpPlayers{top:calc(64px + env(safe-area-inset-top,0px))}#fpTime{font-size:20px}#fpIcons{font-size:17px}}
@@ -824,7 +862,7 @@ body.fighting #crosshair.waterAim.onTarget{color:#ff535e}
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-210</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-211</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -12037,6 +12075,7 @@ renderer.domElement.addEventListener("pointerdown",function(e){
       },300)};
     }
   }else if(!duel&&tryStartPropDrag(e)) return;    /* 在箱子/道具上按：拖開檢查，不轉視角 */
+  if(duel)duel.lookAtTime=e.timeStamp;
   lookPointers[e.pointerId]={x:e.clientX,y:e.clientY};
   var ids=Object.keys(lookPointers);
   if(ids.length===2){
@@ -12067,6 +12106,7 @@ renderer.domElement.addEventListener("pointermove",function(e){
   lookLast={x:e.clientX,y:e.clientY};
   /* 3D 手部控制：手指滑螢幕左右轉向、上下調整視角（移動中、站著都可以）；
      畫畫模式滑小人本身在 bodyPaintMove 已處理上色，滑旁邊轉視角，不會誤觸。 */
+  if(canWaterAim()){waterLook(dx,dy,e);return}
   if(peekGhostId) peekYawOffset-=dx*0.0055; else camYaw-=dx*0.0055; /* 看鬼視角時滑動繞鬼看，不動自己視角/移動方向 */
   if(!paintFrontZoom) eyeTilt=clamp(eyeTilt-dy*0.0045,-1.1,1.1);   /* 拉近時保持水平從人物中間看，上下滑不改變俯仰 */
   /* 滑動轉視角不離開拉近：轉到哪一面，就在那一面繼續拉近畫 */
@@ -13020,7 +13060,7 @@ $("btnAction").addEventListener("pointerdown",function(e){
   e.preventDefault();
   if(duel){
     if(e.button!==0||!duelReady()||G.mpFound||duel.trigger!==undefined)return;
-    duel.trigger=e.pointerId;duel.aimX=e.clientX;duel.aimY=e.clientY;
+    duel.lookAtTime=e.timeStamp;duel.trigger=e.pointerId;duel.aimX=e.clientX;duel.aimY=e.clientY;
     try{this.setPointerCapture(e.pointerId)}catch(ignore){}
   }
   pressAction();
@@ -15439,7 +15479,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-210）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-211）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -17051,14 +17091,12 @@ function duelGearTick(){
 }
 function duelCleanup(){
   if(!duel)return;
-  if(duel.selfLabel){
-    player.group.remove(duel.selfLabel);
-    duel.selfLabel.material.map.dispose();duel.selfLabel.material.dispose();
-  }
+  $("headHp").replaceChildren();$("headHp").hidden=true;
+  $("btnScope").hidden=true;resetWaterAim();
   if(duel.crowded)applyRenderBudget(false);
   document.body.classList.remove("preparing");for(let j of duel.jets)removeJet(j);
   waterRelease();
-  $("crosshair").classList.remove("waterAim","onTarget","confirmed");
+  $("crosshair").classList.remove("waterAim","onTarget","confirmed","focused");
   const action=$("btnAction");
   delete action.dataset.water;action.removeAttribute("aria-label");action.textContent="愛的小手";
   for(let group of duel.models){
@@ -17109,47 +17147,72 @@ function duelSendState(hp,extras={}){
 function duelTeammate(id){
   return mpIsSeekerId(id)===mpIsSeekerId(mp.myId);
 }
-// 只在血量或陣營改變時更新貼圖。近距離限制顯示大小，遠處隨角色縮小。
+// 將頭頂位置投影到原生 HUD。血條與數字不再經過 WebGL 降解析度、材質過濾或縮放。
 function duelHeadHealth(){
-  const viewer=G.mpFound?mp.remotes[specId]?.kid.group.position:playerPos;
-  const px=2/(innerHeight*camera.projectionMatrix.elements[5]);
+  const layer=$("headHp"),viewer=G.mpFound?mp.remotes[specId]?.kid.group.position:playerPos;
+  const hidden=!viewer||G.phase!=="seekPhase"||paintMode;
+  if(layer.hidden!==hidden)layer.hidden=hidden;
+  if(hidden)return;
+  const W=innerWidth,H=innerHeight,active=[],bars=duel.headBars;
+  camera.updateMatrixWorld();
   for(const {id} of mp.players){
-    const self=id===mp.myId,r=mp.remotes[id],sp=self?duel.selfLabel:r?.label;
-    if(!sp)continue;
-    const g=sp.parent,hp=duel.hp[id],ally=duelTeammate(id);
-    sp.visible=false;
-    if(!viewer||!g?.visible||!hp||G.phase!=="seekPhase"||paintMode||(!self&&(!r.hasState||r.found)))continue;
-    const pos=g.position;
-    if(!self&&id!==specId&&!duelClear(viewer,pos))continue;
-    sp.visible=true;
-    sp.position.y=1.92;
-    const width=Math.min(1.52,46*px*camera.position.distanceTo(pos)/Math.max(.01,g.scale.x));
-    sp.scale.set(width,width*112/256,1);
-    if(sp.userData.hp===hp&&sp.userData.ally===ally)continue;
-    sp.userData.hp=hp;sp.userData.ally=ally;
-    const tex=sp.material.map,ctx=tex.image.getContext("2d");
-    sp.material.depthTest=true;sp.material.depthWrite=false;
-    const color=ally?"#51f2ba":"#ff686d";
-    // 數字置於上方，血條的整個內框都用來顯示血量比例。
-    ctx.clearRect(0,0,256,64);
-    ctx.save();
-    ctx.scale(1,64/112);
-    ctx.lineCap="round";
-    function bar(w,c){
-      ctx.beginPath();ctx.moveTo(24,87);ctx.lineTo(232,87);
-      ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();
+    const self=id===mp.myId,r=mp.remotes[id],g=self?player.group:r?.kid.group,hp=duel.hp[id];
+    if(!g?.visible||!hp||(!self&&(!r.hasState||r.found)))continue;
+    const pos=g.position,top=pos.clone();
+    top.y+=1.66*g.scale.y;
+    const projected=top.clone().project(camera);
+    if(projected.z< -1||projected.z>1||Math.abs(projected.x)>1||Math.abs(projected.y)>1)continue;
+    if(!self&&id!==specId){
+      if(!duelClear(viewer,pos))continue;
+      // 鏡頭看到的前景遮蔽物也要檢查，忽略人物背後已淡出的家具。
+      const dir=top.clone().sub(camera.position),d=dir.length();
+      dir.normalize();
+      const origin=camera.position.clone().addScaledVector(dir,Math.min(d,camera.position.distanceTo(viewer)));
+      if(duelBlocked(origin,top))continue;
     }
-    bar(46,"#0c1423");
-    bar(30,"#495162");
-    ctx.save();ctx.beginPath();ctx.rect(9,69,238*hp/DUEL_HP,36);ctx.clip();
-    bar(30,color);ctx.restore();
-    ctx.font="900 56px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
-    ctx.lineJoin="round";ctx.lineWidth=13;ctx.strokeStyle="#0c1423";ctx.fillStyle="#fff";
-    ctx.strokeText(String(hp),128,34);ctx.fillText(String(hp),128,34);
-    ctx.restore();
-    tex.needsUpdate=true;
+    const x=Math.round((projected.x+1)*W*.5),y=Math.round((1-projected.y)*H*.5)-24;
+    if(y<0)continue;
+    const half=self?21:clamp(Math.round(12+29/camera.position.distanceTo(pos)),16,21);
+    active.push({id,x,y,hp,half,ally:duelTeammate(id)});
+  }
+  active.sort((a,b)=>b.y-a.y);
+  const placed=[];
+  for(const p of active){
+    let bar=bars.get(p.id);
+    if(!bar){
+      const el=document.createElement("div");
+      el.className="headGauge";
+      el.innerHTML="<b></b><div><i></i></div>";
+      layer.appendChild(el);
+      bar={el,text:el.firstChild,fill:el.lastChild.firstChild};
+      bars.set(p.id,bar);
+    }
+    let {x,y,hp,ally,half}=p;
+    x=clamp(x,half+1,W-half-1);
+    // 先依距離縮短條寬，文字保持固定大小。只有重疊的血條才往上錯開。
+    let other;
+    while((other=placed.find(b=>Math.abs(b.x-x)<b.half+half+2&&Math.abs(b.y-y)<22)))y=other.y-22;
+    y=Math.max(0,y);
+    placed.push({x,y,half});
+    if(bar.half!==half){bar.half=half;bar.el.style.width=2*half+"px"}
+    x-=half;
+    if(bar.hp!==hp||bar.ally!==ally){
+      bar.hp=hp;bar.ally=ally;
+      bar.text.textContent=hp;
+      bar.fill.style.width=(hp/DUEL_HP*100)+"%";
+      bar.el.classList.toggle("foe",!ally);
+    }
+    if(bar.x!==x||bar.y!==y){
+      bar.x=x;bar.y=y;bar.el.style.transform="translate("+x+"px,"+y+"px)";
+    }
+    if(bar.el.hidden)bar.el.hidden=false;
+  }
+  for(const [id,bar] of bars){
+    if(!active.some(p=>p.id===id)&&!bar.el.hidden)bar.el.hidden=true;
+    if(!mp.players.some(p=>p.id===id)){bar.el.remove();bars.delete(id)}
   }
 }
+
 function duelRoster(){
   const list=$("battleRoster");
   const players=mp.players.filter(p=>duelTeammate(p.id)).sort((a,b)=>Number(b.id===mp.myId)-Number(a.id===mp.myId));
@@ -17440,8 +17503,7 @@ function duelBegin(msg){
   duel={kills:msg.kills||[0,0],revive:msg.revive||{},starts:msg.starts||msg.spawns,jets:[],at:msg.fightAt,hp:{...msg.hp},last:{},ai:{},sync:0,next:0,rev:msg.rev||0,seq:0,seen:{}};
   duel.crowded=mp.players.length>=5;
   if(duel.crowded)applyRenderBudget(true);
-  duel.selfLabel=mpNameSprite("");
-  player.group.add(duel.selfLabel);
+  duel.headBars=new Map();
   duel.moves=new Map();duel.packed=new Set();duel.flushIn=0;
   duel.gear={...msg.gear};duel.drops=msg.drops||[];duel.models=duel.drops.map(createDuelDrop);
   G.mpFound=duel.hp[mp.myId]===0;G.hiddenSpot=null;G.pose=0;
@@ -17470,6 +17532,9 @@ function duelPainting(){return !!duel&&G.phase==="seekPhase"&&!G.mpFound&&mpHost
 function duelPos(id){return id===mp.myId?playerPos:mp.botStates[id]||mp.remotes[id]}
 function duelClear(a,b){
   const from=new THREE.Vector3(a.x,a.y+.19,a.z),to=new THREE.Vector3(b.x,b.y+.19,b.z);
+  return !duelBlocked(from,to);
+}
+function duelBlocked(from,to){
   const distance=from.distanceTo(to)-.015,box3=new THREE.Box3(),hit=new THREE.Vector3();
   const x0=Math.min(from.x,to.x),x1=Math.max(from.x,to.x),z0=Math.min(from.z,to.z),z1=Math.max(from.z,to.z);
   const y0=Math.min(from.y,to.y),y1=Math.max(from.y,to.y);
@@ -17477,9 +17542,9 @@ function duelClear(a,b){
   for(let c of MESH_COLLIDERS){
     if(c.maxX<x0||c.minX>x1||c.maxZ<z0||c.minZ>z1||c.maxY<y0||c.minY>y1)continue;
     box3.min.set(c.minX,c.minY,c.minZ);box3.max.set(c.maxX,c.maxY,c.maxZ);
-    if(ray.intersectBox(box3,hit)&&hit.distanceTo(from)<distance)return false;
+    if(ray.intersectBox(box3,hit)&&hit.distanceTo(from)<distance)return true;
   }
-  return true;
+  return false;
 }
 // 第三人稱瞄準：角色在準心下方，轉動鏡頭時可以同時橫移、後退與射擊。
 function waterCamera(dist){
@@ -17502,27 +17567,81 @@ function waterCamera(dist){
   player.group.visible=!player.flattenDone;
   player.setGhost(mpIsSeekerId(mp.myId));
 }
-// 從畫面中央取景，再從角色身上射向該點。遮蔽物由水柱實際飛行路徑另行判斷。
+// 同一組指向控制供畫布和發射鍵使用。小幅修正直接跟手，只有快速橫掃才加快轉身。
+function canWaterAim(){
+  return !!duelReady()&&!G.mpFound&&!paintMode&&!paused&&$("options").hidden&&!document.hidden;
+}
+function waterLook(dx,dy,e){
+  const mouse=e.pointerType==="mouse",now=e.timeStamp;
+  const elapsed=clamp(now-(duel.lookAtTime||now-16),8,60);
+  duel.lookAtTime=now;
+  const rate=Math.abs(dx)/elapsed;
+  const turn=mouse||duel.scope?0:clamp((rate-.55)/1.1,0,1);
+  const drag=(mouse ? .0036 : .0045)*prefs.sensitivity/100;
+  const zoom=duel.scope ? .46 : 1;
+  const slow=prefs.assist&&duel.nearSight&&Math.hypot(dx,dy)<16 ? .62 : 1;
+  camYaw-=dx*drag*(1+turn*1.6)*zoom*slow;
+  eyeTilt=clamp(eyeTilt-dy*drag*.72*zoom*slow,-1.04,1.04);
+  eyeSm=eyeTilt;
+  // 在下一幀之前若正好按下射擊，仍使用這次手勢的方向。
+  waterCamera(clamp(G.hideDist,.55,4.5));
+}
+function scopeWater(on){
+  if(!duel)return;
+  duel.scope=on;
+  $("btnScope").setAttribute("aria-pressed",String(on));
+  $("btnScope").setAttribute("aria-label",on?"退出精準瞄準":"精準瞄準");
+  $("btnScope").lastElementChild.textContent=on?"還原":"瞄準";
+}
+$("btnScope").addEventListener("click",()=>{if(canWaterAim())scopeWater(!duel.scope)});
+function resetWaterAim(){
+  if(!duel)return;
+  scopeWater(false);
+  duel.zoom=0;duel.nearSight=false;duel.lookAtTime=0;
+  delete duel.mouseFire;
+  $("hud").classList.remove("wetHit");
+  if(camera.fov!==baseFov){camera.fov=baseFov;camera.updateProjectionMatrix()}
+}
+// 電腦可以直接在遊戲畫面按左鍵連射、右鍵切換精準瞄準，保留 E 鍵。
+renderer.domElement.addEventListener("pointerdown",e=>{
+  if(e.pointerType!=="mouse"||!canWaterAim())return;
+  if(e.button===2){scopeWater(!duel.scope);e.preventDefault()}
+  if(e.button===0){duel.mouseFire=true;pressAction()}
+});
+window.addEventListener("mouseup",e=>{if(duel&&e.button===0)delete duel.mouseFire});
+renderer.domElement.addEventListener("pointercancel",()=>{if(duel)delete duel.mouseFire});
+function waterFov(dt){
+  const zoom=duel.zoom||0,goal=duel.scope?1:0;
+  duel.zoom=Math.abs(goal-zoom)<.002?goal:lerp(zoom,goal,1-Math.exp(-dt*21));
+  const fov=2*Math.atan(Math.tan(baseFov*Math.PI/360)/(1+.75*duel.zoom))*180/Math.PI;
+  if(Math.abs(camera.fov-fov)>.001){camera.fov=fov;camera.updateProjectionMatrix()}
+}
+// 依畫面上的位置挑選最靠近準心的可見對手，瞄準輔助不改變視角。
 function waterSight(firing){
   const src=playerPos.clone();src.y+=.19;
   const dir=camera.getWorldDirection(new THREE.Vector3());
   const eye=camera.position,reach=duelWeapons[duel.gear[mp.myId]||1].range;
-  let mark=null,closest=Infinity;
   const scale=2/(innerHeight*camera.projectionMatrix.elements[5]);
+  let mark=null,score=Infinity,near=false;
   for(const {id} of mp.players){
     if(!duel.hp[id]||duelTeammate(id))continue;
     const p=duelPos(id);
     if(!p)continue;
-    const target=new THREE.Vector3(p.x,p.y+.19,p.z);
-    const along=target.clone().sub(src);
+    const target=new THREE.Vector3(p.x,p.y+.19,p.z),along=target.clone().sub(src);
     if(along.lengthSq()>reach*reach||along.dot(dir)<=0)continue;
     const delta=target.clone().sub(eye),depth=delta.dot(dir);
-    if(depth<=0||depth>=closest)continue;
-    // 準心內圈與角色有交集才對準軀幹，避免鏡頭和槍口的視差。
-    if(delta.addScaledVector(dir,-depth).length()>.18+Math.min(.12,scale*depth*5))continue;
-    if(!duelClear(playerPos,p))continue;
-    closest=depth;mark=target;
+    if(depth<=0)continue;
+    const unit=scale*depth,miss=delta.addScaledVector(dir,-depth).length();
+    const margin=prefs.assist?Math.min(.19,unit*9):0;
+    if(miss>.18+Math.min(.48,unit*21)||!duelClear(playerPos,p))continue;
+    const start=eye.clone().addScaledVector(dir,Math.min(depth,src.clone().sub(eye).dot(dir)));
+    if(duelBlocked(start,target))continue;
+    near=true;
+    const error=miss/unit;
+    if(miss>.18+margin||error>=score)continue;
+    score=error;mark=target;
   }
+  duel.nearSight=near;
   if(!firing)return !!mark;
   if(!mark){
     const start=eye.clone().addScaledVector(dir,Math.max(0,src.clone().sub(eye).dot(dir)+.05));
@@ -17532,13 +17651,18 @@ function waterSight(firing){
   return {face:Math.atan2(line.x,line.z),pitch:Math.atan2(line.y,Math.hypot(line.x,line.z))};
 }
 function duelAim(){
-  const sight=$("crosshair"),show=!!duelReady()&&!G.mpFound&&!paintMode&&$("options").hidden;
+  const sight=$("crosshair"),show=canWaterAim();
+  $("hud").classList.toggle("wetHit",show&&G.shakeT>0);
+  if($("btnScope").hidden===show)$("btnScope").hidden=!show;
   sight.classList.toggle("waterAim",show);
   if(!show)return;
-  sight.classList.toggle("onTarget",waterSight(false));
+  const target=waterSight(false);
+  sight.classList.toggle("onTarget",target);
+  sight.classList.toggle("focused",!!duel.scope);
   sight.classList.toggle("confirmed",performance.now()<duel.hitUntil);
-  if(duel.trigger!==undefined||keys.e)duelPress();
+  if(duel.trigger!==undefined||duel.mouseFire||keys.e||prefs.autoFire&&target)duelPress();
 }
+
 function waterButton(k){
   const b=$("btnAction"),gun=duelWeapons[k];
   if(b.dataset.water===String(k))return;
@@ -17551,12 +17675,11 @@ function waterRelease(e){
 }
 $("btnAction").addEventListener("pointermove",function(e){
   if(!duel||duel.trigger!==e.pointerId||!duelReady()||G.mpFound)return;
-  camYaw-=(e.clientX-duel.aimX)*.004;
-  eyeTilt=clamp(eyeTilt-(e.clientY-duel.aimY)*.0036,-1.1,1.1);
+  if(canWaterAim())waterLook(e.clientX-duel.aimX,e.clientY-duel.aimY,e);
   duel.aimX=e.clientX;duel.aimY=e.clientY;
 });
 for(const type of ["pointerup","pointercancel","lostpointercapture"])$("btnAction").addEventListener(type,waterRelease);
-window.addEventListener("blur",()=>{waterRelease();keys.e=false});
+window.addEventListener("blur",()=>{waterRelease();if(duel)delete duel.mouseFire;keys.e=false});
 
 
 function duelReceive(m){
@@ -17578,7 +17701,7 @@ function duelReceive(m){
     if(m.by===mp.myId&&id===m.victim){duel.hitUntil=performance.now()+160;if(!hp)showToast("擊倒！我方 +1",800)}
     if(!hp){
       mp.foundIds[id]=true;
-      if(self){G.mpFound=true;G.climb=false;stopInput();moveVel.x=moveVel.z=0;specKind="mate";specSnap=true}
+      if(self){G.mpFound=true;G.climb=false;stopInput();resetWaterAim();moveVel.x=moveVel.z=0;specKind="mate";specSnap=true}
       else if(mp.remotes[id])mp.remotes[id].found=true;
       if(kid)spankEffect(kid,kid.group.position,self);
     }
@@ -17600,7 +17723,7 @@ function duelStrike(id,request){
   mpBroadcast(m,id);
 }
 function duelPress(){
-  if(!duelReady()||G.mpFound||paused||!$("options").hidden||!duel.hp[mp.myId]||Date.now()<duel.next)return;
+  if(!canWaterAim()||!duel.hp[mp.myId]||Date.now()<duel.next)return;
   const gun=duelWeapons[duel.gear[mp.myId]||1],{face,pitch}=waterSight(true);
   duel.next=Date.now()+gun.delay;
   tone(870,310,.085,"sine",.065);
@@ -17622,7 +17745,7 @@ function duelTick(dt){
   if(duelReady()&&!duel.started){
     document.body.classList.remove("preparing");duel.started=true;bodyPaintId=bodyPaintLast=lastPaintHit=null;
     closeCamo();if(duel.painted){mpPaintAcc=-1e9;mpSendPaint()}
-    if(!G.mpFound)showToast("滑動瞄準，按住發射鍵連射",1600);
+    if(!G.mpFound)showToast("點「瞄準」放大，按住發射鍵連射",1800);
   }
   if(G.phase==="seekPhase")duelGearTick();
   if(!mp.isHost)return;
@@ -18089,7 +18212,7 @@ function mpOnEnd(seekerWon,title,text){
   mpClearSession();
   G.phase="end";
   if(G.painting) closeCamo();
-  if(duel){$("battleHUD").hidden=true;$("reviveClock").hidden=true}
+  if(duel){resetWaterAim();$("battleHUD").hidden=true;$("reviveClock").hidden=true}
   const draw=duel&&seekerWon===null;
   var iWon=!draw&&(G.mpRole==="seeker")===!!seekerWon;
   $("endTitle").textContent=title;
@@ -18903,7 +19026,8 @@ function animate(){
     updateTimers(dt);
     updatePrompt();
     updateCamera(dt);
-    if(G.shakeT>0){
+    if(duel&&G.shakeT>0)G.shakeT-=dt;
+    else if(G.shakeT>0){
       G.shakeT-=dt;
       var sh=Math.max(0,G.shakeT)*0.09;
       camera.position.x+=rand(-sh,sh);
@@ -18956,7 +19080,8 @@ function animate(){
   }
 }
 
-var prefs={joy:100,key:100,detail:renderer.lowPowerMode?"low":"medium"};
+const aimDefaults={sensitivity:100,assist:true,autoFire:false};
+var prefs={joy:100,key:100,...aimDefaults,detail:renderer.lowPowerMode?"low":"medium"};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem("seekControls2")||"{}"));}catch(ignore){}
 var paused=false,pausedAt=0,bgHiddenAt=0,firstPerson=true,eyeTilt=0,gameTasks=[]; /* 第一人稱眼睛高度往前看，寬視野 */
 function activePlay(){return ["hidePhase","seekPhase","play"].includes(G.phase);}
@@ -18979,6 +19104,8 @@ function saveControls(){
   style.setProperty("--joyScale",joy*factor);style.setProperty("--buttonScale",key*factor);
   $("prompt").style.bottom=narrow?"80px":"calc(var(--moveY) + 60px + env(safe-area-inset-bottom,0px))";
   $("joyPct").textContent=prefs.joy+"%";$("keyPct").textContent=prefs.key+"%";
+  $("aimSensitivity").value=prefs.sensitivity;$("aimPct").textContent=prefs.sensitivity+"%";
+  $("aimAssist").checked=prefs.assist;$("aimFire").checked=prefs.autoFire;
   $("joySize").value=prefs.joy;$("keySize").value=prefs.key;$("detail").value=prefs.detail;
   try{localStorage.setItem("seekControls2",JSON.stringify(prefs));}catch(ignore){}
 }
@@ -18991,10 +19118,13 @@ function applyRenderBudget(crowded){
   scene.traverse(function(m){if(m.material)m.material.needsUpdate=true;});
   fitCamera();
 }
+$("aimSensitivity").oninput=function(){prefs.sensitivity=+this.value;saveControls()};
+$("aimAssist").onchange=function(){prefs.assist=this.checked;saveControls()};
+$("aimFire").onchange=function(){prefs.autoFire=this.checked;saveControls()};
 $("joySize").oninput=function(){prefs.joy=+this.value;saveControls();};
 $("keySize").oninput=function(){prefs.key=+this.value;saveControls();};
 $("detail").onchange=function(){prefs.detail=this.value;saveControls();quality();};
-$("resetPrefs").onclick=function(){prefs={joy:100,key:100,detail:"medium"};saveControls();quality();};
+$("resetPrefs").onclick=function(){prefs={joy:100,key:100,...aimDefaults,detail:"medium"};saveControls();quality();};
 window.addEventListener("resize",saveControls);
 function afterPlay(fn,ms){gameTasks.push({fn:fn,left:ms/1000});}
 function tickTasks(dt){
@@ -19003,7 +19133,7 @@ function tickTasks(dt){
   }
 }
 function stopInput(){
-  waterRelease();
+  waterRelease();if(duel)delete duel.mouseFire;
   moveVel.x=0;moveVel.z=0;
   keys={};joyEnd({pointerId:joyId});lookPointers={};lookId=null;cancelPropHold();
   if(dragProp)propDragEnd({pointerId:dragPointerId});
@@ -19012,8 +19142,9 @@ function stopInput(){
 function settings(){
   if(!activePlay()||!$("options").hidden)return;
   stopInput();paused=!G.multi||mp.soloBattle;pausedAt=performance.now();
+  if(duel)$("crosshair").classList.remove("waterAim");
   $("options").hidden=false;$("optionTitle").textContent=paused?"已暫停 · 遊戲設定":"遊戲設定 · 多人遊戲仍在進行";
-  $("optionNote").textContent=duel?"滑動畫面或拖曳發射鍵瞄準，按住發射鍵或 E 連射。走過地上的水槍就能換槍。空白鍵跳躍，R 攀爬。":"按鍵會配合螢幕寬度調整。電腦 X 站立，C 殭屍，Z 趴下，B 坐下，F 舉手；空白鍵二段跳、R 爬牆/爬樹/爬柱子。";
+  $("optionNote").textContent=duel?"快滑轉身，慢滑微調。點「瞄準」放大，再點一次還原。瞄準輔助會在敵人附近降低靈敏度。電腦按右鍵切換瞄準，按住左鍵或 E 連射。":"按鍵會配合螢幕寬度調整。電腦 X 站立，C 殭屍，Z 趴下，B 坐下，F 舉手；空白鍵二段跳、R 爬牆/爬樹/爬柱子。";
   $("resumeGame").textContent=paused?"繼續遊戲":"返回遊戲";
 }
 function resumePlay(){
@@ -19034,7 +19165,7 @@ $("resumeGame").onclick=resumePlay;
 $("menuBack").onclick=function(){resumePlay();$("btnMenu").click();};
 document.addEventListener("visibilitychange",function(){
   if(document.hidden){
-    bgHiddenAt=Date.now();
+    bgHiddenAt=Date.now();if(duel)stopInput();
     if((!G.multi||mp.soloBattle)&&activePlay()) settings();
   }else if(bgHiddenAt){
     /* 背景經過的時間不算暫停：把暫停起點往後推，恢復時只扣前景暫停 */
@@ -19322,7 +19453,8 @@ function followView(dt){
   var seeker=isSeekerRole();
   document.body.classList.remove("seeker-view"); /* 鬼也是小白人跟隨視角，不用準心 */
   if(eyeSm===null) eyeSm=eyeTilt;
-  eyeSm+=(eyeTilt-eyeSm)*(1-Math.exp(-dt*12));
+  if(duelReady()&&!G.mpFound&&!paintMode)eyeSm=eyeTilt;
+  else eyeSm+=(eyeTilt-eyeSm)*(1-Math.exp(-dt*12));
   var fx=-Math.sin(camYaw), fz=-Math.cos(camYaw);   /* 往前看的方向 */
   var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);
   var speed=Math.hypot(moveVel.x,moveVel.z);
@@ -19337,7 +19469,7 @@ function followView(dt){
   var dist=clamp(G.hideDist,0.55,4.5);
   if(peekCur) dist=clamp(Math.max(dist,1.9),0.55,4.5); /* 鬼比較大，拉開一點看得到鬼和前方 */
   if(paintMode && !paintFarZoom && !peekCur) dist=clamp(dist*(speed>0.15?0.75:0.55),0.42,4.5);   /* 畫畫時依縮放比例再拉近一點，雙指仍可調整；拉遠時不縮回 */
-  if(duelReady()&&!specCur&&!G.mpFound&&!paintMode){waterCamera(dist);return}
+  if(duelReady()&&!specCur&&!G.mpFound&&!paintMode){waterFov(dt);waterCamera(dist);return}
   if(paintFarZoom) dist=4.5;   /* 拉遠真的到最遠，看整體人物與周圍 */
   if(paintFrontZoom && speed>0.15){
     paintFrontZoom=false;   /* 走動就離開拉近特寫 */
@@ -19640,7 +19772,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-210";
+  var BUILD="1218-211";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
