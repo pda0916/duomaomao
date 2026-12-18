@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-232">
+<meta name="build-version" content="1218-233">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -953,8 +953,8 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至中央伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-232</p>
+        <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-233</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -5888,7 +5888,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1218-232"></script>
+<script src="arena.js?v=1218-233"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -16899,7 +16899,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-232）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-233）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -16916,7 +16916,7 @@ function pcIndicator(){
   const el=$("pcHealth");
   if(!el)return;
   const ready=pcDirectory&&Date.now()-pcDirectory.at<10500;
-  el.textContent=ready?"● 中央伺服器在線":"○ 正在連線至中央伺服器";
+  el.textContent=ready?"● 伺服器在線":"○ 正在連線至伺服器";
   el.style.color=ready?"#89f3d1":"#ffce92";
 }
 async function pcListing(obj,ws){
@@ -16992,7 +16992,7 @@ function pcReceive(s,data){
   mpGuestRelayMsg("",env);
   if(m.type==="welcome"){
     try{localStorage.setItem("pcRejoin",JSON.stringify({code:mp.roomCode,pass:s.pass,ts:Date.now()}))}catch{}
-    mpAliveSet("中央伺服器已連線",true);
+    mpAliveSet("伺服器已連線",true);
     mpSend({type:"ping",t0:Date.now()});
     if(s.start){const start=s.start;s.start=null;mpGuestRelayMsg("",start)}
   }
@@ -17031,7 +17031,7 @@ function pcFail(s,msg){
 }
 function pcEnter(code="",auto=false){
   if(!window.Arena||!window.crypto?.subtle){
-    const msg="無法載入中央連線，請重新整理遊戲。";
+    const msg="無法載入伺服器連線，請重新整理遊戲。";
     mpStatus(msg,true);mpAutoJoinFail(msg);return;
   }
   if(pcSession&&mp.welcomed&&(!code||code===mp.roomCode)){
@@ -17045,14 +17045,14 @@ function pcEnter(code="",auto=false){
     if(code&&saved?.code===code&&Date.now()-saved.ts<3600000)pass=saved.pass;
   }catch{}
   const s=pcSession={code,pass,since:Date.now()};
-  mpSetBusy(true);mpStatus(code?"正在連線至房間 "+code+"…":"中央伺服器正在建立房間…");
+  mpSetBusy(true);mpStatus(code?"正在連線至房間 "+code+"…":"伺服器正在建立房間…");
   if(auto)mpAutoJoinShow("正在加入房間 "+code+"…","連線成功後會自動進入遊戲。");
   pcBegin(s);
   s.timer=setInterval(()=>{
     const now=Date.now(),c=s.link;
     if(mp.phase==="end"){clearInterval(s.timer);return}
     if(!mp.welcomed){
-      if(now-s.since>19000){pcFail(s,"中央伺服器暫時無法連線，請稍後再試。");return}
+      if(now-s.since>19000){pcFail(s,"伺服器暫時無法連線，請稍後再試。");return}
       if(!c)pcBegin(s);
       else {
         const paths=Object.values(mpDiscSockets).filter(w=>w?._mpReady&&w.readyState===1);
@@ -17067,10 +17067,10 @@ function pcEnter(code="",auto=false){
       const paths=Object.values(mpDiscSockets).filter(w=>w?._mpReady&&w.readyState===1);
       if(paths.length)c.via=paths[(paths.indexOf(c.via)+1)%paths.length];
     }
-    if(silence>23000){pcFail(s,"中央伺服器連線中斷，請從房間列表重新加入。");return}
+    if(silence>23000){pcFail(s,"伺服器連線中斷，請從房間列表重新加入。");return}
     if(silence>5000)c.relay("resync");
     mpSend({type:"ping",t0:now});
-    mpAliveSet(silence>5000?"正在恢復中央連線…":c.direct()?"中央伺服器 · 直連":"中央伺服器 · 中繼",silence<=5000);
+    mpAliveSet(silence>5000?"正在恢復伺服器連線…":c.direct()?"伺服器 · 直連":"伺服器 · 中繼",silence<=5000);
   },1800);
 }
 setInterval(pcIndicator,3000);
@@ -21715,7 +21715,7 @@ function mpShowNetwork(){
   if(el.hidden)return;
   let info,ms;
   if(pcSession){
-    info=pcSession.link?.direct()?"中央伺服器 · 直連":"中央伺服器 · 中繼";
+    info=pcSession.link?.direct()?"伺服器 · 直連":"伺服器 · 中繼";
     if(mp.relaySample&&performance.now()-mp.relaySample.at<7000)ms=mp.relaySample.ms;
   }else if(mp.isHost){
     const guests=mp.players.filter(p=>!p.bot&&p.id!==mp.myId);
@@ -22403,7 +22403,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-232";
+  var BUILD="1218-233";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
