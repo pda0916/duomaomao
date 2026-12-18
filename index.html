@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-223">
+<meta name="build-version" content="1218-224">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -921,7 +921,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-223</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-224</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -15404,7 +15404,7 @@ function mpDiscConnect(url,idx){
         if(topic.startsWith(VOICE_PATH)){
           if(!lobbyVoice?.stream||pkt.length-off>20000)continue;
           if(topic===VOICE_HERE||topic===VOICE_PATH+lobbyVoice.id){
-            try{lobbyVoiceReceive(JSON.parse(decoder.decode(pkt.subarray(off))))}catch(e){}
+            try{lobbyVoiceReceive(JSON.parse(decoder.decode(pkt.subarray(off))),ws)}catch(e){}
           }
           continue;
         }
@@ -15569,7 +15569,13 @@ function lobbyVoiceSubscribe(ws,on){
   try{ws.send(mqttPacket(on?0x82:0xa2,body))}catch(e){}
 }
 function lobbyVoiceSend(msg){
-  return mpChatPublish(msg,msg.to?VOICE_PATH+msg.to:VOICE_HERE);
+  const topic=msg.to?VOICE_PATH+msg.to:VOICE_HERE;
+  // 初次協商使用已收到對方上線通知的通道。連線重試或通道失效時恢復多路傳送。
+  if(msg.to&&msg.rev===1&&["offer","answer","ice"].includes(msg.kind)){
+    const via=lobbyVoice?.members.get(msg.to)?.via;
+    if(via&&mpChatPublish(msg,topic,via))return 1;
+  }
+  return mpChatPublish(msg,topic);
 }
 function voiceName(v){
   const name=mpName().slice(0,12);
@@ -15685,6 +15691,7 @@ function lobbyVoiceMute(){
   const v=lobbyVoice;
   if(!v?.joined)return;
   v.track.enabled=!v.track.enabled;
+  for(const c of v.peers.values())if(voiceConnected(c))voiceRate(v,c);
   voiceAnnounce(v,"here");
   voiceRender();
 }
@@ -15739,6 +15746,7 @@ async function lobbyVoiceJoin(){
         }
         v.offline=0;
         voiceAnnounce(v,"here");voiceMaintain(v);
+        for(const c of v.peers.values())voiceCheck(v,c);
       },4000);
     },650);
   }catch(e){
@@ -15756,26 +15764,65 @@ async function voicePlay(v,c){
   try{await c.audio.play()}catch(e){blocked=true}
   if(voiceCurrent(v,c)&&c.blocked!==blocked){c.blocked=blocked;voiceRender()}
 }
+// 只讀取通話本身的統計，不另外傳測速封包。每個對象分開調整。
+function voiceSample(c,rtt,loss){
+  if(!Number.isFinite(rtt)&&!Number.isFinite(loss))return;
+  const poor=rtt>=.25||loss>=.05;
+  const clear=!(rtt>=.18||loss>=.02);
+  c.poor=poor?(c.poor||0)+1:0;
+  c.clear=clear?(c.clear||0)+1:0;
+  if(rtt>=.45||loss>=.15||c.poor>=2)c.reduced=true;
+  else if(c.clear>=3)c.reduced=false;
+}
+async function voiceCheck(v,c){
+  if(!v.track.enabled||!voiceConnected(c)||c.checking||!c.pc.getStats)return;
+  c.checking=true;
+  try{
+    const stats=await c.pc.getStats();
+    if(!voiceCurrent(v,c)||!v.track.enabled)return;
+    let remote,pair;
+    stats.forEach(s=>{
+      if(s.type==="remote-inbound-rtp"&&s.kind!=="video")remote=s;
+      if(s.type==="candidate-pair"&&s.nominated&&s.state==="succeeded")pair=s;
+    });
+    const was=c.reduced;
+    voiceSample(c,remote?.roundTripTime??pair?.currentRoundTripTime,remote?.fractionLost);
+    if(was!==c.reduced)voiceRate(v,c);
+  }catch(e){}finally{c.checking=false}
+}
 async function voiceRate(v,c){
-  // 人多時降低每條連線的目標碼率。不同瀏覽器對編碼參數的支援不同。
-  const rate=v.members.size>=4?16000:24000;
-  if(c.rate===rate||c.settingRate||!voiceCurrent(v,c))return;
+  if(!voiceCurrent(v,c))return;
+  if(c.settingRate){c.ratePending=true;return}
+  const n=v.members.size,active=v.track.enabled;
+  const rate=c.reduced?11000:n>=6?14000:n>=4?16000:n>=3?20000:24000;
+  if(c.rate===rate&&c.active===active)return;
   c.settingRate=true;
   try{
     const p=c.sender.getParameters();
     if(!p.encodings?.length)return;
     p.encodings[0].maxBitrate=rate;
+    // 靜音時暫停編碼及送出。收音不受影響，麥克風軌也同步停用。
+    p.encodings[0].active=active;
     await c.sender.setParameters(p);
-    c.rate=rate;
-  }catch(e){}finally{c.settingRate=false}
+    c.rate=rate;c.active=active;
+  }catch(e){
+    // 不支援編碼參數時，仍由 track.enabled 控制靜音。
+  }finally{
+    c.settingRate=false;
+    if(c.ratePending){c.ratePending=false;voiceRate(v,c)}
+  }
 }
 function voiceRemote(pc,type,sdp){
-  // Opus 在沒有語音時減少送出的資料。若對方不支援，沿用原始協商內容。
+  // 40 ms 一包降低標頭開銷。保留對端明訂的間隔，協商失敗時沿用原設定。
   const m=sdp.match(/^a=rtpmap:(\d+) opus\/48000/im);
   if(m){
     const fmt="a=fmtp:"+m[1]+" ";
-    const dtx=sdp.split("\r\n").map(l=>l.startsWith(fmt)&&!l.includes("usedtx=")?l+";usedtx=1":l).join("\r\n");
-    if(dtx!==sdp)return pc.setRemoteDescription({type,sdp:dtx}).catch(()=>pc.setRemoteDescription({type,sdp}));
+    let tuned=sdp.split("\r\n").map(l=>l.startsWith(fmt)&&!l.includes("usedtx=")?l+";usedtx=1":l).join("\r\n");
+    const max=sdp.match(/^a=maxptime:(\d+)/m);
+    if(!/^a=ptime:/m.test(sdp)&&(!max||Number(max[1])>=40)){
+      tuned=tuned.trimEnd()+"\r\na=ptime:40\r\n";
+    }
+    if(tuned!==sdp)return pc.setRemoteDescription({type,sdp:tuned}).catch(()=>pc.setRemoteDescription({type,sdp}));
   }
   return pc.setRemoteDescription({type,sdp});
 }
@@ -15868,7 +15915,7 @@ async function voiceSignal(v,p,msg){
     else voiceRate(v,c);
   }catch(e){if(c&&voiceCurrent(v,c))voiceClose(v,id)}
 }
-function lobbyVoiceReceive(msg){
+function lobbyVoiceReceive(msg,via){
   const v=lobbyVoice;
   if(!v?.stream||!msg||typeof msg!=="object")return;
   const {from:id,kind,seq}=msg;
@@ -15894,7 +15941,7 @@ function lobbyVoiceReceive(msg){
     const next=p||{rev:0,queue:[],since:msg.since};
     const name=msg.name.slice(0,12)||"玩家",muted=!!msg.muted;
     const changed=name!==next.name||muted!==next.muted;
-    Object.assign(next,{last:Date.now(),seq,name,muted});
+    Object.assign(next,{last:Date.now(),seq,name,muted,via});
     v.members.set(id,next);
     if(!v.joined){
       if(v.members.size>=VOICE_MAX)lobbyVoiceLeave("語音已滿 8 人，請稍後再加入。");
@@ -16546,7 +16593,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-223）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-224）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -21273,7 +21320,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-223";
+  var BUILD="1218-224";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
