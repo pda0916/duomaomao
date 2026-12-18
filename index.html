@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-212">
+<meta name="build-version" content="1218-213">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -879,7 +879,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-212</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-213</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -11905,12 +11905,13 @@ function animateKid(kid, moving, phase, dt, bend, pose){
     }
   }
   if(kid.hand) kid.hand.rotation.x=swingHandX;
+  const armed=duel&&kid.hand?.weaponId;
   if(kid.jumping && !kid.climbing){
     kid.wallShiftZ=0;   /* 離牆後貼牆位移由跳躍插值自然收回，不再還原造成跳動 */
     /* 跳躍的時候人物不要有動作：保持站立原樣，不舉手、不彎腳、不擺動。
        爬到高處貼在牆/樹/家具上不算跳躍，改走下面姿勢分支，可變換姿勢不掉落 */
     var P0=NEUTRAL_POSE;   /* 跳躍保持站立原樣 */
-    kid.armL.rotation.x=swingArmX!==null?swingArmX:lerp(kid.armL.rotation.x,(kid.hand&&kid.hand.visible)?-0.55:P0.armLx,kFast);   /* 鬼仍朝上拿愛的小手 */
+    kid.armL.rotation.x=swingArmX!==null?swingArmX:lerp(kid.armL.rotation.x,armed?-1.04:(kid.hand&&kid.hand.visible)?-0.55:P0.armLx,kFast);   /* 鬼仍朝上拿愛的小手 */
     kid.armR.rotation.x=lerp(kid.armR.rotation.x,P0.armRx,kFast);
     kid.armL.rotation.z=lerp(kid.armL.rotation.z,P0.armLz,kMed);
     kid.armR.rotation.z=lerp(kid.armR.rotation.z,P0.armRz,kMed);
@@ -11931,14 +11932,14 @@ function animateKid(kid, moving, phase, dt, bend, pose){
   if(((pose!==null && pose!==undefined) || kid.climbing) && (!moving || kid.climbing)){
     /* 躲好時的姿勢：平滑換過去，上色、滑動看外面都不影響，姿勢保留。
        爬在高處時沿表面移動也保留姿勢，不被移動解除、不掉落 */
-    var onWall=kid.climbing && !kid.ghost.visible;   /* 鬼爬牆維持幽靈面向牆，不套牆上姿勢 */
-    var P=kid.ghost.visible?NEUTRAL_POSE:(onWall?(WALL_POSES[pose||0]||WALL_POSES[0]):(POSES[pose||0]||POSES[0]));   /* 鬼不套牆上姿勢，幽靈面向牆、愛的小手高度不變 */
+    var onWall=kid.climbing && !armed && !kid.ghost.visible;
+    var P=armed||kid.ghost.visible?NEUTRAL_POSE:(onWall?(WALL_POSES[pose||0]||WALL_POSES[0]):(POSES[pose||0]||POSES[0]));   /* 鬼不套牆上姿勢，幽靈面向牆、愛的小手高度不變 */
     if(kid.wallShiftZ){ kid.body.position.z+=kid.wallShiftZ; kid.wallShiftZ=0; }   /* 先還原上一幀貼牆位移，再插值，避免位移累積漂移 */
     kid.legL.rotation.x=lerp(kid.legL.rotation.x,P.legLx,kPose);
     kid.legR.rotation.x=lerp(kid.legR.rotation.x,P.legRx,kPose);
     kid.legL.rotation.z=lerp(kid.legL.rotation.z,P.legLz,kPose);
     kid.legR.rotation.z=lerp(kid.legR.rotation.z,P.legRz,kPose);
-    kid.armL.rotation.x=swingArmX!==null?swingArmX:lerp(kid.armL.rotation.x,P.armLx,kPose);
+    kid.armL.rotation.x=swingArmX!==null?swingArmX:lerp(kid.armL.rotation.x,armed?-1.04:P.armLx,kPose);
     kid.armR.rotation.x=lerp(kid.armR.rotation.x,P.armRx,kPose);
     kid.armL.rotation.z=lerp(kid.armL.rotation.z,P.armLz,kPose);
     kid.armR.rotation.z=lerp(kid.armR.rotation.z,P.armRz,kPose);
@@ -11951,7 +11952,7 @@ function animateKid(kid, moving, phase, dt, bend, pose){
     kid.body.rotation.x=lerp(kid.body.rotation.x,P.bodyRotX+swingBend,kPose);
     kid.body.rotation.z=lerp(kid.body.rotation.z,P.bodyRotZ||0,kPose);
     poseExtras(kid,P,kPose);   /* 牆上姿勢轉成背貼牆；地面姿勢回到正面 */
-    if(kid.climbing){
+    if(kid.climbing&&!armed){
       /* 貼牆完整人物：依這一幀姿勢的實際靠牆面（背貼牆時是背面、站立爬時是正面）
          調整身體前後，最靠牆的部位剛好碰到牆面（留 2mm），其餘部位都在牆外看得到；
          切換姿勢的每一幀都重算，過程全程不穿進牆/樹/家具，也不離牆懸空 */
@@ -13093,7 +13094,7 @@ function findClimbTarget(){
     /* 貼著牆橫著走時面向與牆平行（facing≈0），以前會被門檻擋掉變成「有時候無法爬」；
        按爬本來就會轉身貼緊表面，所以只排除幾乎背對表面的情況，
        同時有兩個目標時仍優先面向的那個（score 加權）。 */
-    if(facing<-0.55) return;
+    if(facing<-0.55&&(!duel||dist>.22))return; // 對戰中可背靠近牆抓住，不必先轉開準心
     var score=dist-facing*0.10-(bonus||0);
     if(score<bestScore){ bestScore=score; best={nx:nx,nz:nz,top:top,ax:ax,az:az,facing:facing,col:col||null}; }
   }
@@ -13187,13 +13188,14 @@ function findClimbTarget(){
    橫向也不超出物件側面（留身體寬度），避免爬到角落邊緣懸空。 */
 var climbRaycaster=new THREE.Raycaster(); climbRaycaster.camera=camera; /* 同揭曉射線：避免碰到 Sprite 時 e.camera 為 null */
 function climbBodyGap(){
+  if(duel)return .10; // 留出轉身和持槍的空間，槍口朝牆外
   /* 身體正面到中心的距離：躲的人軀幹半厚約 2.7 公分、頭半徑約 5 公分，
      取 3.5 公分讓身體貼住、頭輕輕靠著；鬼的幽靈袍比較寬，取 5.5 公分 */
   return (G.mode==="seek"||(G.multi&&G.mpRole==="seeker"))?0.077:0.049; /* 人物放大1.4倍，爬牆貼服距離同步放大，身體正面仍貼住表面 */
 }
 function snapClimbContact(){
   var gap=climbBodyGap(), b=G.climbBox;
-  playerFace=Math.atan2(-G.climbNX,-G.climbNZ);   /* 全程面向表面，不斜著爬 */
+  if(!duel)playerFace=Math.atan2(-G.climbNX,-G.climbNZ);
   if(!b){
     if(G.climbNX>0.7) playerPos.x=-ROOM.x+gap;
     else if(G.climbNX<-0.7) playerPos.x=ROOM.x-gap;
@@ -13213,7 +13215,7 @@ function snapClimbContact(){
     if(pd<0.02){ pdx=G.climbNX; pdz=G.climbNZ; pd=Math.hypot(pdx,pdz)||1; }
     pdx/=pd; pdz/=pd;
     G.climbNX=pdx; G.climbNZ=pdz;
-    playerFace=Math.atan2(-pdx,-pdz);   /* 面向樹幹/柱子中心 */
+    if(!duel)playerFace=Math.atan2(-pdx,-pdz);   /* 面向樹幹/柱子中心 */
     var surfR=null;
     if(b.mesh){
       /* 旋轉圓球（地球儀）多量腳底高度：球面越靠頂/底越窄，只量身體三個高度
@@ -13432,7 +13434,17 @@ function pressClimb(){
   playerPos.z=t.az+t.nz*climbBodyGap();
   if(!G.climbPole) collide(playerPos,climbBodyGap(),playerPos.y,t.col);
   snapClimbContact();
-  playerFace=Math.atan2(-t.nx,-t.nz);   /* 面向牆壁/樹/柱子 */
+  if(duel){
+    // 抓牆的方向與開火的方向分開。貼牆時先轉身朝場內，已經朝外瞄準則保留準心。
+    if(-Math.sin(camYaw)*G.climbNX-Math.cos(camYaw)*G.climbNZ<=0){
+      camYaw=camYawSm=Math.atan2(-G.climbNX,-G.climbNZ);
+      eyeTilt=eyeSm=-.08;
+      duel.lockId=null;
+    }
+    playerFace=Math.atan2(-Math.sin(camYaw),-Math.cos(camYaw));
+    player.group.rotation.y=playerFace;
+    waterCamera(clamp(G.hideDist,.55,4.5));
+  }else playerFace=Math.atan2(-t.nx,-t.nz);
   /* 按下爬先往上約 10 公分（抓住往上帶的感覺），之後才開始用搖桿爬 */
   G.climbStartT=0.28;
   G.climbStartY=playerPos.y;
@@ -15494,7 +15506,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-212）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-213）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -16608,11 +16620,15 @@ function mpUpdateRemotes(dt){
   if(mp.stateAcc>=interval||(duel&&active!==duel.active)){
     if(duel){duel.active=active;duel.lastFace=playerFace}
     mp.stateAcc=0;
-    mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace,
-      hidden:!!G.hiddenSpot&&!G.mpFound, found:G.mpFound, pose:G.pose, style:myStyle,
-      name:mpName(), role:G.mpRole, seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
-      climb:G.climb?1:0, jump:G.jumpT>0?1:0, run:G.moving?1:0 });   /* 爬牆與跳躍分開同步，遠端才分得出高處姿勢 */
+    sendPlayerMotion();
   }
+}
+function sendPlayerMotion(){
+  mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace,
+    hidden:!!G.hiddenSpot&&!G.mpFound, found:G.mpFound, pose:G.pose, style:myStyle,
+    name:mpName(), role:G.mpRole, seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
+    climb:G.climb?1:0, jump:(G.jumpT>0||duel&&!G.grounded&&!G.climb)?1:0, run:G.moving?1:0 });
+  if(duel)duel.sentHeight=playerPos.y;
 }
 /* ---- 保護色同步 ---- */
 var mpPaintAcc=0, mpPaintCanvas=document.createElement("canvas");
@@ -17610,6 +17626,15 @@ function duelBlocked(from,to){
   return false;
 }
 // 第三人稱瞄準：角色在準心下方，轉動鏡頭時可以同時橫移、後退與射擊。
+function facesWall(dx,dz){
+  return G.climb&&dx*G.climbNX+dz*G.climbNZ<0;
+}
+function limitWallAim(){
+  if(!G.climb)return;
+  const out=Math.atan2(-G.climbNX,-G.climbNZ);
+  const turn=camYaw-out;
+  camYaw=out+clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-Math.PI/2,Math.PI/2);
+}
 // 開鏡時先取畫面上最接近準心的敵人。保持同一個目標，直到失去視線、超出射程或被擊倒。
 function waterLock(){
   if(!duel.scope||performance.now()<duel.manualUntil)return null;
@@ -17623,7 +17648,7 @@ function waterLock(){
     const p=duelPos(id);
     if(!p||mp.remotes[id]?.hasState===false)continue;
     const target=new THREE.Vector3(p.x,p.y+.19,p.z),delta=target.clone().sub(src);
-    if(delta.lengthSq()>reach*reach||delta.lengthSq()<.001)continue;
+    if(facesWall(delta.x,delta.z)||delta.lengthSq()>reach*reach||delta.lengthSq()<.001)continue;
     const view=target.clone().project(camera);
     if(view.z< -1||view.z>1||Math.abs(view.x)>1||Math.abs(view.y)>1)continue;
     if(-delta.x*Math.sin(camYaw)-delta.z*Math.cos(camYaw)<=0)continue;
@@ -17637,6 +17662,7 @@ function waterLock(){
   return best;
 }
 function waterCamera(dist){
+  limitWallAim();
   const lock=waterLock();
   if(lock){
     const d=lock.delta;
@@ -17650,6 +17676,14 @@ function waterCamera(dist){
   const center=playerPos.clone();center.y+=.19;
   const pos=center.clone().addScaledVector(forward,-dist)
     .addScaledVector(up,.20+dist*.36).addScaledVector(right,dist*.19);
+  if(G.climb){
+    // 不讓第三人稱相機退到攀附面後面，保留肩上視角與向下瞄準的空間。
+    const back=(pos.x-center.x)*G.climbNX+(pos.z-center.z)*G.climbNZ;
+    if(back<-.035){
+      pos.x-=G.climbNX*(back+.035);
+      pos.z-=G.climbNZ*(back+.035);
+    }
+  }
   pos.x=clamp(pos.x,-ROOM.x+.06,ROOM.x-.06);
   pos.z=clamp(pos.z,-ROOM.z+.06,ROOM.z-.06);
   pos.y=clamp(pos.y,.10,ROOM.h-.08);
@@ -17732,7 +17766,7 @@ function waterSight(firing){
     const p=duelPos(id);
     if(!p)continue;
     const target=new THREE.Vector3(p.x,p.y+.19,p.z),along=target.clone().sub(src);
-    if(along.lengthSq()>reach*reach||along.dot(dir)<=0)continue;
+    if(facesWall(along.x,along.z)||along.lengthSq()>reach*reach||along.dot(dir)<=0)continue;
     const delta=target.clone().sub(eye),depth=delta.dot(dir);
     if(depth<=0)continue;
     const unit=scale*depth,miss=delta.addScaledVector(dir,-depth).length();
@@ -17869,6 +17903,10 @@ function duelPress(){
   const msg={type:"battleSwing",face,pitch,at:duel.at,seq:++duel.seq};
   if(mp.isHost)duelStrike(mp.myId,msg);
   else{
+    // 空中與牆上射擊前先同步最新高度，房主仍以玩家狀態決定水彈起點。
+    if(duel.sentHeight!==playerPos.y){
+      sendPlayerMotion();mp.stateAcc=0;
+    }
     // 自己的水柱即時出現，扣血及擊倒等房主確認。
     waterShot({by:mp.myId,jet:{x:playerPos.x,y:playerPos.y+.19,z:playerPos.z,face,pitch}});
     mpSend(msg);
@@ -18620,13 +18658,15 @@ function updatePlayer(dt){
     var inpC=G.climbStartT>0?{x:0,y:0,mag:0}:inputVector();
     if(inpC.mag>0.03){
       var climbSpeed=0.85;
-      var rightX=G.climbNZ, rightZ=-G.climbNX;   /* 面向表面時的右手邊 */
+      // 對戰時背靠牆，橫移方向跟著畫面。
+      var wallSide=duel?-1:1;
+      var rightX=G.climbNZ*wallSide, rightZ=-G.climbNX*wallSide;
       if(Math.abs(inpC.x)>0.03){
         if(G.climbPole){
           /* 繞樹幹/柱子橫移：轉角度，不沿直線移出樹幹側邊懸空 */
           var poleR=Math.max(0.12,Math.hypot(playerPos.x-G.climbPole.x,playerPos.z-G.climbPole.z));
           var poleA=Math.atan2(playerPos.z-G.climbPole.z,playerPos.x-G.climbPole.x)
-                    -inpC.x*climbSpeed*dt/poleR;
+                    -wallSide*inpC.x*climbSpeed*dt/poleR;
           playerPos.x=G.climbPole.x+Math.cos(poleA)*poleR;
           playerPos.z=G.climbPole.z+Math.sin(poleA)*poleR;
         }else{
@@ -18643,7 +18683,11 @@ function updatePlayer(dt){
         playerPos.y+=inpC.y*climbSpeed*dt;
         moving=true; walkPhase+=dt*7;
         var climbCeil=Math.min(ROOM.h-0.45,overheadCeiling(playerPos.x,playerPos.z,playerPos.y));
-        if(inpC.y>0 && G.climbBox && G.climbTop<climbCeil && playerPos.y>=G.climbTop-0.02){
+        if(duel){
+          // 到頂、到底都維持抓握，避免自動翻上窄邊後掉落。按放手或跳躍才離牆。
+          const cap=G.climbBox?Math.min(G.climbTop-.02,climbCeil):climbCeil;
+          playerPos.y=clamp(playerPos.y,G.climbBaseY,Math.max(G.climbBaseY,cap));
+        }else if(inpC.y>0 && G.climbBox && G.climbTop<climbCeil && playerPos.y>=G.climbTop-0.02){
           /* 爬到頂：往頂面內側站上去，落點夾在頂面範圍內 */
           playerPos.y=G.climbTop;
           if(G.climbPole){
@@ -18664,7 +18708,10 @@ function updatePlayer(dt){
         }
       }
     }
-    if(G.climb) snapClimbContact();   /* 移動後再貼緊實際表面，畫出來不留空隙 */
+    if(G.climb){
+      snapClimbContact();
+      if(duel){G.vy=G.airVX=G.airVZ=0;limitWallAim()}
+    }
     moveVel.x=0; moveVel.z=0;
   }
   else if(canMove && !G.checking){
@@ -18729,7 +18776,7 @@ function updatePlayer(dt){
     }
   }
   player.group.position.copy(playerPos);
-  if(duelReady()&&!G.mpFound&&!G.climb)playerFace=Math.atan2(-Math.sin(camYaw),-Math.cos(camYaw));
+  if(duelReady()&&!G.mpFound)playerFace=Math.atan2(-Math.sin(camYaw),-Math.cos(camYaw));
   faceTowards(player.group,playerFace,dt,duel?20:10,900);   /* 平滑轉向，上限 900 度/秒 */
   G.moving=moving;
   if(moving && !G.climb) G.pose=0;   /* 地面移動就解除姿勢回站立跑步；爬在高處沿表面移動保留姿勢、不掉落 */
@@ -19288,7 +19335,7 @@ function settings(){
   stopInput();paused=!G.multi||mp.soloBattle;pausedAt=performance.now();
   if(duel)$("crosshair").classList.remove("waterAim");
   $("options").hidden=false;$("optionTitle").textContent=paused?"已暫停 · 遊戲設定":"遊戲設定 · 多人遊戲仍在進行";
-  $("optionNote").textContent=duel?"點「瞄準」會放大並追蹤射程內最靠近準心的可見對手。滑動可改瞄，再點一次退出。瞄準輔助可讓手動微調更穩。電腦按右鍵切換瞄準，按住左鍵或 E 連射。":"按鍵會配合螢幕寬度調整。電腦 X 站立，C 殭屍，Z 趴下，B 坐下，F 舉手；空白鍵二段跳、R 爬牆/爬樹/爬柱子。";
+  $("optionNote").textContent=duel?"爬牆和跳躍時也能連射，按「放手」或「跳躍」離牆。點「瞄準」會放大並追蹤射程內最靠近準心的可見對手。滑動可改瞄，再點一次退出。瞄準輔助可讓手動微調更穩。電腦按右鍵切換瞄準，按住左鍵或 E 連射。":"按鍵會配合螢幕寬度調整。電腦 X 站立，C 殭屍，Z 趴下，B 坐下，F 舉手；空白鍵二段跳、R 爬牆/爬樹/爬柱子。";
   $("resumeGame").textContent=paused?"繼續遊戲":"返回遊戲";
 }
 function resumePlay(){
@@ -19916,7 +19963,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-212";
+  var BUILD="1218-213";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
