@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-186">
+<meta name="build-version" content="1217-187">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -767,7 +767,7 @@
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-186</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-187</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button id="mpVoiceBtn" type="button" aria-label="開啟麥克風語音聊天" title="麥克風：開啟後，在首頁或遊戲中都能和同樣開啟麥克風的人說話">🎙️</button><span id="mpVoiceState">未開麥</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -11135,7 +11135,13 @@ function addMeshColliders(group){
     if(bb.min.y>=2.55) return;                /* 天花板設備 */
     if(sx<0.035 && sz<0.035) return;          /* 細桿/小零件 */
     if(sx>ROOM.x*2.2 || sz>ROOM.z*2.2) return;
-    MESH_COLLIDERS.push({minX:bb.min.x,maxX:bb.max.x,minZ:bb.min.z,maxZ:bb.max.z,minY:bb.min.y,maxY:bb.max.y,mesh:m});
+    /* 可站頂面：軸對齊（斜欄杆/斜面不算）、平面夠大、高度在可站範圍。
+       樓梯階、二層平台、樓板、反應爐階梯靠這個被 supportHeight 認得。 */
+    var standable=false;
+    if(sx>=0.15 && sz>=0.15 && bb.max.y>=0.10 && bb.max.y<=ROOM.h-0.4){
+      standable=new THREE.Vector3(0,1,0).transformDirection(m.matrixWorld).y>=0.97;
+    }
+    MESH_COLLIDERS.push({minX:bb.min.x,maxX:bb.max.x,minZ:bb.min.z,maxZ:bb.max.z,minY:bb.min.y,maxY:bb.max.y,mesh:m,standable:standable});
   });
 }
 function applyMap(base, state){
@@ -11870,6 +11876,17 @@ function supportHeight(x,z,maxTop){
     if(sf.top<=maxTop && sf.top>best &&
        x>=sf.minX-0.01 && x<=sf.maxX+0.01 && z>=sf.minZ-0.01 && z<=sf.maxZ+0.01) best=sf.top;
   }
+  /* 樓梯/二層平台/樓板等放在 shell(wallGroup) 或 colliderGroup，不在 landmark 的
+     SURFACES 裡（SURFACES 只收 landmark 頂面）：以前 supportHeight 在樓梯上回傳 0，
+     走上小階輔助判定「上面沒站立面」就把人推回去、落地/貼地也認為腳下是地板，
+     所以所有地圖的樓梯都走不上去。軸對齊實體的頂面（addMeshColliders 標 standable）
+     一併當站立面，樓梯每一階、二層平台、反應爐階梯都算得到。 */
+  var list=(typeof MESH_COLLIDERS!=="undefined"&&MESH_COLLIDERS.length)?MESH_COLLIDERS:[];
+  for(var k=0;k<list.length;k++){
+    var c=list[k];
+    if(!c.standable || c.maxY>maxTop || c.maxY<=best) continue;
+    if(x>=c.minX-0.01 && x<=c.maxX+0.01 && z>=c.minZ-0.01 && z<=c.maxZ+0.01) best=c.maxY;
+  }
   return best;
 }
 /* 頭頂上方樓板/桌面：跳躍與爬牆不能穿過去（兩層樓樓板下跳不高過樓板底）。
@@ -11922,12 +11939,15 @@ function collide(pos, r, feetY, ignore){
       var nx=clamp(pos.x,c.minX,c.maxX), nz=clamp(pos.z,c.minZ,c.maxZ);
       var dx=pos.x-nx, dz=pos.z-nz, d2=dx*dx+dz*dz;
       if(d2>=r*r) continue;
-      /* 走上低階梯輔助：只有一小階（樓梯約 16 公分）自動走上去；
+      /* 走上低階梯輔助：一小階自動走上去（一般樓梯 16 公分、太空站反應爐階梯 20 公分，
+         所以門檻 22 公分；以前 17 公分，反應爐第一階就走不上去）。
          空中只在腳已接近頂面（5 公分內）才站上邊緣，避免從側面穿越桌子/隔板再被吸上頂面。
-         箱子/桌子等較高障礙物用二段跳跳上去，或按「爬」爬上去。 */
+         箱子/桌子等較高障礙物用二段跳跳上去，或按「爬」爬上去。
+         頂面邊條/唇口（例如二層平台金邊高出平台 6.5 公分）站立面比它低一點也准跨過去，
+         不然會被邊條擋在樓梯頂進不了二層；9 公分內的小唇口直接跨。 */
       if(pos===playerPos && !G.climb && G.jumpT<=0 && maxY>feetY+0.02 &&
-         ((G.grounded && maxY<=feetY+0.17) || (!G.grounded && maxY<=feetY+0.05)) &&
-         supportHeight(nx,nz,maxY+0.01)>=maxY-0.04){
+         ((G.grounded && maxY<=feetY+0.22) || (!G.grounded && maxY<=feetY+0.05)) &&
+         (supportHeight(nx,nz,maxY+0.01)>=maxY-0.09 || maxY<=feetY+0.09)){
         var overhead=false;
         for(var j=0;j<list.length;j++){
           var o=list[j];
@@ -13611,6 +13631,37 @@ function pressClimb(){
     return;
   }
   if(G.hiddenSpot) unhide();
+  /* 面前是樓梯台階（頂面只比腳高 22 公分內）時，按「爬」直接踏上那一階：
+     findClimbTarget 本來就排除 16 公分小階（怕搶走牆壁），以前在樓梯前按爬
+     不是抓到別的東西就是跳提示，看起來像樓梯不能爬。踏上去後搖桿往前走、
+     或再按爬，就一階一階上樓。 */
+  if(G.grounded){
+    var sfx2=Math.sin(playerFace), sfz2=Math.cos(playerFace), stepBest=null, stepDist=1e9;
+    var slist=MESH_COLLIDERS.length?MESH_COLLIDERS:colliders;
+    for(var si2=0;si2<slist.length;si2++){
+      var sc=slist[si2];
+      if(!sc.standable) continue;
+      var sMinY=(sc.minY===undefined?0:sc.minY);
+      if(sc.maxY<=playerPos.y+0.02 || sc.maxY>playerPos.y+0.22 || sMinY>playerPos.y+0.05) continue;
+      var sqx=clamp(playerPos.x,sc.minX,sc.maxX), sqz=clamp(playerPos.z,sc.minZ,sc.maxZ);
+      var sdx=playerPos.x-sqx, sdz=playerPos.z-sqz, sdist=Math.hypot(sdx,sdz);
+      if(sdist<0.02 || sdist>0.26) continue;
+      var snx=Math.abs(sdx)>=Math.abs(sdz)?(sdx>0?1:-1):0;
+      var snz=snx?0:(sdz>0?1:-1);
+      if(-(sfx2*snx+sfz2*snz)<0.3) continue;   /* 要面向台階才踏上去 */
+      if(sdist<stepDist){ stepDist=sdist; stepBest={col:sc,nx:snx,nz:snz,ax:sqx,az:sqz}; }
+    }
+    if(stepBest){
+      var scol=stepBest.col;
+      playerPos.x=clamp(stepBest.ax-stepBest.nx*0.16,scol.minX+0.05,scol.maxX-0.05);
+      playerPos.z=clamp(stepBest.az-stepBest.nz*0.16,scol.minZ+0.05,scol.maxZ-0.05);
+      playerPos.y=scol.maxY; G.grounded=true; G.vy=0; G.airJump=false; G.standTimer=0;
+      playerFace=Math.atan2(-stepBest.nx,-stepBest.nz);
+      sfxStep();
+      burst(new THREE.Vector3(playerPos.x,playerPos.y+0.04,playerPos.z),[0xffffff,0xa8e6c8],6,0.55);
+      return;
+    }
+  }
   var t=findClimbTarget();
   if(!t){
     showToast("貼著牆壁、樹或柱子，面向它再按「爬」。",2200);
@@ -16020,7 +16071,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-186）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-187）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -16798,7 +16849,7 @@ function mpUpdateBotGhosts(dt){
             st.face=Math.atan2(dx,dz);
             st.run=1;
             /* 高度貼腳下地面：走樓梯一階一階、二樓地板、樓板下都不穿樓板 */
-            var supY=supportHeight(st.x,st.z,(st.y||0)+0.22);
+            var supY=supportHeight(st.x,st.z,(st.y||0)+0.24);
             if(ai.spot&&ai.spot.peek&&ai.spot.peek[1]>=1.2&&(st.y||0)>=1.2&&supY<1.2) supY=1.6;
             st.y=(st.y||0)+(supY-(st.y||0))*Math.min(1,dt*9);
             if(Math.abs(supY-st.y)<0.01) st.y=supY;
@@ -18073,7 +18124,7 @@ function updatePlayer(dt){
   if(G.phase!=="menu" && !G.climb && G.jumpT<=0 && !G.mpFound){   /* 被拍扁就停在原地消失，不掉落 */
     if(G.grounded){
       var sup=supportHeight(playerPos.x,playerPos.z,playerPos.y+0.09);
-      if(sup>=playerPos.y-0.20) playerPos.y=sup;   /* 下樓梯一階一階貼著走，不每階掉一次 */
+      if(sup>=playerPos.y-0.24) playerPos.y=sup;   /* 下樓梯一階一階貼著走（反應爐階梯 20 公分），不每階掉一次 */
       else { G.grounded=false; G.vy=0; }
     }
     if(!G.grounded){
@@ -18150,7 +18201,7 @@ function updateSeeker(dt){
         seeker.group.position.x+=dx/dist*speed*dt;
         seeker.group.position.z+=dz/dist*speed*dt;
         /* 高度貼著腳下地面：走樓梯一階一階上下、二樓地板上走、一樓樓板下走都不穿樓板 */
-        var supY=supportHeight(seeker.group.position.x,seeker.group.position.z,seeker.group.position.y+0.22);
+        var supY=supportHeight(seeker.group.position.x,seeker.group.position.z,seeker.group.position.y+0.24);
         if(seekerState.spot&&seekerState.spot.peek&&seekerState.spot.peek[1]>=1.2&&
            seeker.group.position.y>=1.2&&supY<1.2)supY=1.6;   /* 查二樓途中路線繞到樓板邊也不掉下去 */
         seeker.group.position.y+=(supY-seeker.group.position.y)*Math.min(1,dt*9);
@@ -19223,7 +19274,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-186";
+  var BUILD="1217-187";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
