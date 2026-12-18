@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-204">
+<meta name="build-version" content="1218-205">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -815,7 +815,7 @@
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-204</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-205</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -12576,16 +12576,7 @@ function pressJump(){
 /* 爬：靠近牆壁/樹/柱子/家具按「爬」抓住表面，搖桿上下左右移動位置，
    爬到頂自動站上頂面；再按一次「放手」掉下來。躲的人和鬼都可以爬。 */
 function pressClimb(){
-  if(duel){
-    if(!duelReady()||G.mpFound||paused)return;
-    const index=duelNearby(mp.myId);
-    if(index>=0){
-      const msg={type:"battlePickup",at:duel.at,index};
-      if(mp.isHost)duelPickup(mp.myId,msg);else mpSend(msg);
-      return;
-    }
-  }
-
+  if(duel&&!duelReady())return;
   ensureAudio();
   if(!activePlay()||paused||G.mpFound) return;
   if(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker") return;
@@ -14717,7 +14708,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-204）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-205）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15869,7 +15860,6 @@ function mpHostHandle(msg,fromId){
   if(duel&&msg.type==="state"){
     if(msg.packed)duel.packed.add(fromId);else duel.packed.delete(fromId);
   }
-  if(msg.type==="battlePickup"){if(!mp.botStates[fromId])duelPickup(fromId,msg);return;}
   if(msg.type==="battleSwing"){if(!mp.botStates[fromId])duelStrike(fromId,msg);return;}
   if(duel&&["foundClaim","whistle","swing"].includes(msg.type))return;
   if(duel&&msg.type==="paint"&&mpHostNow()>duel.at+3000)return;
@@ -16154,32 +16144,28 @@ function createDuelDrop(d){
   ring.rotation.x=-Math.PI/2;ring.position.y=.014;
   group.add(model,ring);group.position.set(d.x,d.y,d.z);scene.add(group);return group;
 }
-function duelNearby(id){
-  if(!duelReady()||!duel.hp[id])return -1;
-  let p=duelPos(id),index=-1,nearest=.5;
-  if(!p||(id===mp.myId?G.climb:p.climb))return -1;
-  duel.drops.forEach((d,i)=>{
-    if(d.until>mpHostNow()||duel.gear[id]===d.k)return;
-    let distance=Math.hypot(p.x-d.x,p.z-d.z,p.y-d.y);
-    if(distance<nearest&&duelClear(p,d)){index=i;nearest=distance}
-  });
-  return index;
-}
-function duelPickup(id,msg){
-  if(!mp.isHost||!duelReady()||msg.at!==duel.at||!duel.hp[id])return;
-  const d=duel.drops[msg.index],p=duelPos(id);
-  if(!Number.isInteger(msg.index)||!d||!p||d.until>mpHostNow()||duel.gear[id]===d.k)return;
-  if(Math.hypot(p.x-d.x,p.y-d.y,p.z-d.z)>.65||!duelClear(p,d))return;
-  duel.gear[id]=d.k;d.until=mpHostNow()+8000;
-  duelSendState({...duel.hp});
-}
 function duelGearTick(){
   const now=mpHostNow();
-  duel.models.forEach((model,i)=>model.visible=now>=duel.drops[i].until);
-  if(mp.isHost&&duelReady())for(let id of Object.keys(mp.botStates)){
-    const index=duelNearby(id);
-    if(index>=0)duelPickup(id,{index,at:duel.at});
+  // 房主統一判定真人與電腦的拾取，使用同一份冷卻時間，避免同一件武器被重複領取。
+  if(mp.isHost&&duelReady()){
+    let picked=false;
+    for(const {id} of mp.players){
+      const p=duelPos(id);
+      if(!p||!duel.hp[id]||(id===mp.myId?G.climb:p.climb))continue;
+      let nearest=.5*.5,drop=null;
+      for(const d of duel.drops){
+        if(d.until>now||duel.gear[id]===d.k)continue;
+        const dist2=(p.x-d.x)**2+(p.y-d.y)**2+(p.z-d.z)**2;
+        if(dist2<nearest&&duelClear(p,d)){drop=d;nearest=dist2}
+      }
+      if(!drop)continue;
+      duel.gear[id]=drop.k;
+      drop.until=now+8000;
+      picked=true;
+    }
+    if(picked)duelSendState({...duel.hp});
   }
+  duel.models.forEach((model,i)=>model.visible=now>=duel.drops[i].until);
   for(let {id} of mp.players){
     let k=duel.gear[id]||0,self=id===mp.myId,hand=self?playerHand:mp.remotes[id]?.kid.hand;
     if(self&&k&&hand.weaponId!==k)showToast("撿到"+duelWeapons[k].name+"！",1000);
@@ -16203,7 +16189,7 @@ function duelCleanup(){
   equipDuelHand(playerHand,0);
   for(let r of Object.values(mp.remotes))equipDuelHand(r.kid?.hand,0);
 }
-const DUEL_MS=180000,DUEL_HP=100;
+const DUEL_MS=180000,DUEL_HP=20;
 function duelTime(){return duel.at+DUEL_MS-mpHostNow()}
 function duelScore(){
   const [g,h]=duel.kills;
@@ -16258,26 +16244,31 @@ function duelHeadHealth(){
     const pos=g.position;
     if(!self&&id!==specId&&!duelClear(viewer,pos))continue;
     sp.visible=true;
-    sp.position.y=1.81;
-    const width=Math.min(1.52,56*px*camera.position.distanceTo(pos)/Math.max(.01,g.scale.x));
-    sp.scale.set(width,width/4,1);
+    sp.position.y=1.92;
+    const width=Math.min(1.52,46*px*camera.position.distanceTo(pos)/Math.max(.01,g.scale.x));
+    sp.scale.set(width,width*112/256,1);
     if(sp.userData.hp===hp&&sp.userData.ally===ally)continue;
     sp.userData.hp=hp;sp.userData.ally=ally;
     const tex=sp.material.map,ctx=tex.image.getContext("2d");
     sp.material.depthTest=true;sp.material.depthWrite=false;
     const color=ally?"#51f2ba":"#ff686d";
+    // 數字置於上方，血條的整個內框都用來顯示血量比例。
     ctx.clearRect(0,0,256,64);
+    ctx.save();
+    ctx.scale(1,64/112);
     ctx.lineCap="round";
-    function line(x,end,w,c){
-      ctx.beginPath();ctx.moveTo(x,32);ctx.lineTo(end,32);
+    function bar(w,c){
+      ctx.beginPath();ctx.moveTo(24,87);ctx.lineTo(232,87);
       ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();
     }
-    line(32,224,62,"rgba(12,20,35,.90)");
-    line(27,142,19,"#495162");
-    ctx.save();ctx.beginPath();ctx.rect(17,18,135*hp/DUEL_HP,28);ctx.clip();
-    line(27,142,19,color);ctx.restore();
-    ctx.fillStyle="#ffffff";ctx.font="900 44px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
-    ctx.fillText(String(hp),201,34,85);
+    bar(46,"#0c1423");
+    bar(30,"#495162");
+    ctx.save();ctx.beginPath();ctx.rect(9,69,238*hp/DUEL_HP,36);ctx.clip();
+    bar(30,color);ctx.restore();
+    ctx.font="900 56px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.lineJoin="round";ctx.lineWidth=13;ctx.strokeStyle="#0c1423";ctx.fillStyle="#fff";
+    ctx.strokeText(String(hp),128,34);ctx.fillText(String(hp),128,34);
+    ctx.restore();
     tex.needsUpdate=true;
   }
 }
@@ -16444,7 +16435,7 @@ function duelChoice(on){
     $(id).disabled=!can;
     $(id).setAttribute("aria-pressed",String((id==="ruleFight")===mp.battle));
   }
-  $("ruleInfo").textContent=mp.battle?"鬼隊在北、人隊在南。原地上色 30 秒，開戰 3 分鐘。靠近武器按「撿起」，向前攻擊。每人 "+DUEL_HP+" 滴血，命中扣 1 滴。被擊倒 30 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
+  $("ruleInfo").textContent=mp.battle?"鬼隊在北、人隊在南。原地上色 30 秒，開戰 3 分鐘。走近武器自動撿取，向前攻擊。每人 "+DUEL_HP+" 滴血，命中扣 1 滴。被擊倒 30 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
 }
 for(const id of ["ruleHide","ruleFight"])$(id).onclick=()=>{
   if(!mp.isHost||mp.phase!=="lobby")return;
@@ -16625,7 +16616,7 @@ function duelTick(dt){
   if(duelReady()&&!duel.started){
     document.body.classList.remove("preparing");duel.started=true;bodyPaintId=bodyPaintLast=lastPaintHit=null;
     closeCamo();if(duel.painted){mpPaintAcc=-1e9;mpSendPaint()}
-    if(!G.mpFound)showToast("開戰！靠近武器按「撿起」",1600);
+    if(!G.mpFound)showToast("開戰！走近武器自動撿取",1600);
   }
   if(G.phase==="seekPhase")duelGearTick();
   if(!mp.isHost)return;
@@ -16647,11 +16638,10 @@ function duelHud(){
   const ghost=mpIsSeekerId(mp.myId),points=duel.kills[ghost?0:1];
   const show=G.phase==="seekPhase";
   const remaining=Math.max(0,Math.ceil(duelTime()/1000));duelRoster();
-  const nearby=duelNearby(mp.myId);
   const respawning=!hp&&!!duel.revive[mp.myId],wait=respawning?duelWait(mp.myId):null;
-  const key=[wait,nearby,ghost,points,remaining,duel.gear[mp.myId],paintMode,hp,sec,show,G.climb,G.grounded,Date.now()<duel.next].join("/");
+  const key=[wait,ghost,points,remaining,duel.gear[mp.myId],paintMode,hp,sec,show,G.climb,G.grounded,Date.now()<duel.next].join("/");
   if(duel.hudKey===key)return;duel.hudKey=key;
-  $("btnClimb").textContent=G.climb?"放手":nearby>=0?"撿起":"爬";$("btnJump").textContent=G.grounded?"跳躍":"二段跳";
+  $("btnClimb").textContent=G.climb?"放手":"爬";$("btnJump").textContent=G.grounded?"跳躍":"二段跳";
   $("battleHUD").hidden=!show;
   $("reviveClock").hidden=!show||!respawning;
   if(respawning)$("reviveSeconds").textContent=String(wait);
@@ -18589,7 +18579,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-204";
+  var BUILD="1218-205";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
