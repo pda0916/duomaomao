@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-216">
+<meta name="build-version" content="1218-217">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -525,8 +525,10 @@
 .battleRow.me span{box-shadow:0 0 0 1.4px #ffd06b}
 .battleRow span,.battleRow img{display:grid;place-items:center;border-radius:50%;width:19px;height:19px;object-fit:cover;background:#414763;font-size:13px;grid-row:1/3}
 .battleRow b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.battleRow small{font:inherit;text-align:right;color:#fff}
-.battleRow.out small{color:#ffd995}
+.battleRow small{color:#fff;font:800 11px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.battleRow small.hot{color:#ffd342;text-shadow:0 1px 2px #482700}
+.battleRow.out span{position:relative}
+.battleRow.out span::after{content:attr(data-status);position:absolute;inset:0;display:grid;place-items:center;white-space:nowrap;border-radius:50%;background:#0b1429dc;color:#ffd995;font:800 9px/1 system-ui,sans-serif}
 .battleRow div{grid-column:2/4;background:#ffffff40;height:3px;border-radius:4px;overflow:hidden}
 .battleRow i{display:block;height:100%;background:#53eac0}
 .battleRow.low i{background:#ff7166}
@@ -544,7 +546,7 @@
     <div class="teamScore" id="otherScore"><span></span><b>0</b></div>
   </div>
   <header><strong id="battleTeams"></strong></header>
-  <aside id="battleRoster" aria-label="我方隊員與血量"></aside>
+  <aside id="battleRoster" aria-label="我方隊員、擊殺數與血量"></aside>
 </div>
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
   <div id="headHp" aria-hidden="true" hidden></div>
@@ -880,7 +882,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-216</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-217</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -15901,7 +15903,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-216）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-217）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -16170,7 +16172,7 @@ function mpRejoinStartMsg(fromId,restorePos,wasFound,rejoin,paintOverride){
     spawns[fromId]=[rp.x,rp.z];
     states[fromId]={ x:rp.x, y:0, z:rp.z, face:Math.PI, pose:0, style:"U", hidden:false, found:false };
   }
-  return { type:"start", battle:!!duel,drops:duel?.drops,gear:duel?.gear,fightAt:duel?.at,hp:duel?.hp,rev:duel?.rev,kills:duel?.kills,revive:duel?.revive,starts:duel?.starts, players:mp.players, seekerId:mp.seekerId,
+  return { type:"start", battle:!!duel,drops:duel?.drops,gear:duel?.gear,fightAt:duel?.at,hp:duel?.hp,rev:duel?.rev,kills:duel?.kills,playerKills:duel?.playerKills,revive:duel?.revive,starts:duel?.starts, players:mp.players, seekerId:mp.seekerId,
     seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
     base:currentBase, items:currentItemState(currentBase), spawns:spawns,
     botStates:mp.botStates, mapName:mpCurrentMapName(),
@@ -16228,15 +16230,24 @@ function mpHostHello(fromId,rawName,resume,rawAvatar){
         mp.players.push({ id:fromId, name:name, host:false, slot:old.slot,
           role:mpIsSeekerId(fromId)?"seeker":"hider", avatar:avatar });
         mpBroadcast({ type:"left", id:old.id, name:old.name });
-        if(duel){duel.hp[fromId]=duel.hp[old.id]??0;delete duel.hp[old.id]}
-    if(duel){for(let data of [duel.starts,duel.revive])if(data[old.id]){data[fromId]=data[old.id];delete data[old.id]}}
-    if(duel&&duel.gear[old.id]){duel.gear[fromId]=duel.gear[old.id];delete duel.gear[old.id]}
+        if(duel){
+          duelTransferKills(old.id,fromId);
+          duel.hp[fromId]=duel.hp[old.id]??0;delete duel.hp[old.id];
+          for(const data of [duel.starts,duel.revive,duel.gear]){
+            if(data[old.id]){data[fromId]=data[old.id];delete data[old.id]}
+          }
+        }
       }else if(away){
         /* 超過寬限被移出名單後點房間卡回來：照離開時記錄恢復鬼/人、位置、被抓狀態 */
         rejoin=true;
         restorePos=away.pos||null;
         wasFound=!!away.found;
-        if(duel){duel.hp[fromId]=0;away.found=wasFound=true;duel.starts[fromId]=duel.starts[away.id]||MAP_SPAWN[currentBase];duel.revive[fromId]=duel.revive[away.id]||mpHostNow()+DUEL_RESPAWN_MS}
+        if(duel){
+          duelTransferKills(away.id,fromId);
+          duel.hp[fromId]=0;away.found=wasFound=true;
+          duel.starts[fromId]=duel.starts[away.id]||MAP_SPAWN[currentBase];
+          duel.revive[fromId]=duel.revive[away.id]||mpHostNow()+DUEL_RESPAWN_MS;
+        }
         transferPaint=away.paint||null;
         mp.players.push({ id:fromId, name:name, host:false, slot:away.slot,
           role:away.seeker?"seeker":"hider", avatar:avatar||away.avatar||null });
@@ -17570,6 +17581,8 @@ function duelRespawns(){
 }
 function duelSendState(hp,extras={}){
   const msg={type:"battleState",at:duel.at,rev:duel.rev+1,hp,kills:duel.kills,revive:duel.revive,...extras};
+  // 個人戰績只在擊倒與完整同步時傳送，普通命中不增加封包大小。
+  if(!extras.by||hp[extras.victim]===0)msg.playerKills=duel.playerKills;
   // 撿取、重生和定期同步才送完整配置。
   if(!extras.by)Object.assign(msg,{gear:duel.gear,drops:duel.drops,starts:duel.starts});
   duelReceive(msg);mpBroadcast(msg);
@@ -17651,8 +17664,9 @@ function duelRoster(){
   for(const [i,p] of players.entries()){
     const self=p.id===mp.myId,hp=duel.hp[p.id]||0,wait=duelWait(p.id);
     const row=list.children[i]||document.createElement("div");
-    if(row.hp===hp&&row.wait===wait)continue;
-    row.hp=hp;row.wait=wait;
+    const kills=duel.playerKills[p.id]||0;
+    if(row.hp===hp&&row.wait===wait&&row.kills===kills)continue;
+    row.hp=hp;row.wait=wait;row.kills=kills;
     if(!row.parentNode){
       const src=self&&myAvatar?myAvatar:p.avatar;
       row.innerHTML='<span></span><b></b><small></small><div><i></i></div>';
@@ -17662,10 +17676,12 @@ function duelRoster(){
       name.textContent=(self?"你·":"")+p.name;
       list.append(row);
     }
-    const [,name,life,bar]=row.children;
+    const [face,name,score,bar]=row.children;
     row.className="battleRow"+(self?" me":"")+(hp===0?" out":hp<=DUEL_HP*.3?" low":"");
-    life.textContent=hp?String(hp):wait?wait+"秒":"觀戰";
-    row.setAttribute("aria-label",name.textContent+"，"+(hp?"血量 "+hp+"/"+DUEL_HP:wait?wait+" 秒後重生":"觀戰"));
+    face.dataset.status=hp?"":wait?wait+"秒":"觀戰";
+    score.textContent=kills+"殺";
+    score.classList.toggle("hot",kills>10);
+    row.setAttribute("aria-label",name.textContent+"，擊殺 "+kills+"，"+(hp?"血量 "+hp+"/"+DUEL_HP:wait?wait+" 秒後重生":"觀戰"));
     bar.firstChild.style.width=hp*100/DUEL_HP+"%";
   }
 }
@@ -17792,10 +17808,17 @@ function advanceWater(dt){
     if(mp.isHost&&victim&&duelReady())duelPublish(j.by,victim,j.k);
   }
 }
+function duelTransferKills(from,to){
+  if(from===to)return;
+  duel.playerKills[to]=duel.playerKills[from]||0;
+  delete duel.playerKills[from];
+  for(const jet of duel.jets)if(jet.by===from)jet.by=to;
+}
 function duelPublish(id,victim,k){
   const hp={...duel.hp};hp[victim]--;
   if(hp[victim]===0){
     duel.kills[mpIsSeekerId(victim)?1:0]++;
+    duel.playerKills[id]=(duel.playerKills[id]||0)+1;
     duel.revive[victim]=mpHostNow()+DUEL_RESPAWN_MS;
   }
   duelSendState(hp,{by:id,victim,k,impact:true});
@@ -17977,6 +18000,7 @@ function duelPrepare(msg){
 function duelBegin(msg){
   mp.battle=true;
   duel={kills:msg.kills||[0,0],revive:msg.revive||{},starts:msg.starts||msg.spawns,jets:[],at:msg.fightAt,hp:{...msg.hp},last:{},ai:{},sync:0,next:0,rev:msg.rev||0,seq:0,seen:{}};
+  duel.playerKills=Object.assign(Object.create(null),msg.playerKills);
   duel.crowded=mp.players.length>=5;
   if(duel.crowded)applyRenderBudget(true);
   duel.headBars=new Map();
@@ -18257,6 +18281,7 @@ function duelReceive(m){
 
   duel.rev=m.rev;
   if(m.kills)duel.kills=m.kills;if(m.revive)duel.revive=m.revive;if(m.starts)duel.starts=m.starts;
+  if(m.playerKills&&!mp.isHost)duel.playerKills=Object.assign(Object.create(null),m.playerKills);
   if(m.gear)duel.gear={...m.gear};if(m.drops)duel.drops=m.drops;
 
   for(let p of mp.players){
@@ -18332,7 +18357,7 @@ function duelTick(dt){
   duel.sync-=dt;
   if(duel.sync<=0){
     duel.sync=.5;
-    mpBroadcast({type:"battleState",gear:duel.gear,drops:duel.drops,at:duel.at,rev:duel.rev,hp:duel.hp,kills:duel.kills,revive:duel.revive,starts:duel.starts});
+    mpBroadcast({type:"battleState",gear:duel.gear,drops:duel.drops,at:duel.at,rev:duel.rev,hp:duel.hp,kills:duel.kills,playerKills:duel.playerKills,revive:duel.revive,starts:duel.starts});
   }
   mpSyncBots(dt);duelFlushMoves(dt);
 }
@@ -20394,7 +20419,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-216";
+  var BUILD="1218-217";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
