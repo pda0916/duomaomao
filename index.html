@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-197">
+<meta name="build-version" content="1218-198">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -767,7 +767,7 @@
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-197</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-198</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button id="mpVoiceBtn" type="button" aria-label="開啟麥克風語音聊天" title="麥克風：開啟後，在首頁或遊戲中都能和同樣開啟麥克風的人說話">🎙️</button><span id="mpVoiceState">未開麥</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -7549,12 +7549,12 @@ function buildHome(){
    淺綠置物櫃上黃色影印紙箱、橘色抽屜櫃、鐵架、霧面玻璃門出口。
    影片裡的真人不做進遊戲，螢幕/白板/箱子上的可讀文字不重現，只做色塊。 */
 function buildVale(){
-  const W=createWorld("vale","星獸大草原","十二星獸・浮空首領・水晶環道",[0,4.35],[-1.65,5.5]),R=W.root,P=Math.PI,H=P/2;
+  const W=createWorld("vale","星獸大草原","寶可夢風格夥伴・中央超夢・水晶環道",[0,4.35],[-1.65,5.5]),R=W.root,P=Math.PI,H=P/2;
   const species=[
-    ["蜜桃絨",0xff878b,0xffdc73],["霜角鹿",0x84d9ff,0xe4fcff],["月芽鴞",0x8365dd,0xffc44e],
-    ["泡沫鰭",0x20b9c5,0xffa1bb],["熔岩犀",0xf36b35,0xffd963],["雲耳兔",0xffdfbc,0xff79ae],
-    ["青藤螺",0x79d780,0x238580],["星斑豹",0xffbb45,0x594372],["雪羽蛾",0xc995ff,0x56ece9],
-    ["紅傘菇",0xffe8b3,0xed435c],["薄荷龍",0x45dfbb,0xff9f55],["藍晶熊",0x5184de,0xa9f8ff]];
+    ["電氣鼠",0xffd83d,0xe83a30],["火焰蜥",0xf68b3c,0xffdf9e],["水龜",0x5db9e8,0x9a6a43],
+    ["種子蛙",0x63c7a5,0x3f9e63],["粉紅氣球",0xffb7d5,0x3fa7c4],["棕毛狐",0xb07a45,0xf3dfba],
+    ["黃鴨",0xffd94d,0xf3e3ae],["瞌睡熊",0x3f7d7a,0xf3e6c8],["紫影怪",0x6b4fa1,0xe83a30],
+    ["金幣貓",0xf3e3bd,0xd9a83c],["小企鵝",0x4a7fc9,0xffffff],["六尾狐",0xe8843c,0xf7c873]];
   function add(g,m,x,y,z){g.add(m);m.position.set(x,y,z);return m}
   function orb(g,x,y,z,a,b,d,c){let m=ball(1,c,x,y,z);m.geometry.scale(a,b,d);g.add(m);return m}
   function cone(g,x,y,z,r,h,c){return add(g,cyl(.01,r,h,c,8),x,y,z)}
@@ -7587,27 +7587,86 @@ function buildVale(){
     }
   }
   function beast(g,i){
-    let [name,c,d]=species[i],ink=0x302842;
-    orb(g,0,.48,0,.5,.48,.42,c);orb(g,0,.41,.25,.345,.33,.21,0xfff0ce);
-    orb(g,0,1,0,.615,.536,.512,c);eyes(g,1,.479,1);
-    orb(g,0,.887,.505,.063,.039,.026,ink);
-    for(let s of [-1,1]){
-      orb(g,s*.267,.114,.14,.186,.128,.238,d);
-      orb(g,s*.378,.904,.378,.084,.04,.044,0xff8791);
-      let arm=orb(g,s*.472,.494,0,.134,.255,.178,c);arm.rotation.z=s*.48;
-      if([1,4,7,10].includes(i))cone(g,s*.36,1.53,0,.175,i===1?.79:.49,d).rotation.z=-s*.33;
-      if([5,7,11].includes(i)){orb(g,s*.39,1.444,0,.204,i===5?.529:.21,.144,c).rotation.z=-s*.29;orb(g,s*.39,1.467,.105,.117,i===5?.369:.126,.065,d).rotation.z=-s*.29}
-      if([2,3,8,10].includes(i))for(let n=0;n<3;n++)orb(g,s*(.6+.1*n),.82+n*.24,-.18,.215,.407,.123,n===1?c:d).rotation.z=-s*(1.2-.26*n);
-      if(i===2)orb(g,s*.222,1,.407,.227,.232,.075,0xffeed8);
-      if(i===1||i===6)cone(g,s*.57,1.733,0,.084,.36,d).rotation.z=-s*.89;
-      if(i===3||i===6)rodTip(s);
-      if(i===0)orb(g,s*.17,1.59,0,.14,.287,.092,0x5ebe77).rotation.z=-s*.87;
-      if(i===7||i===11)for(let n=0;n<2;n++)orb(g,s*(.12+n*.16),1.326-n*.051,.396,.048,.074,.033,d)
+    let [name,c,d]=species[i],ink=0x302842,cream=0xfff0ce;
+    function foot(col){for(let s of [-1,1])orb(g,s*.27,.11,.16,.19,.12,.27,col||d)}
+    function arm(col){for(let s of [-1,1])orb(g,s*.5,.52,0,.13,.27,.17,col||c).rotation.z=s*.45}
+    function tail(x,y,z,a,b,dd,col,rz){let m=orb(g,x,y,z,a,b,dd,col);m.rotation.z=rz||0;return m}
+    if(i===4){ /* 粉紅氣球：圓球身、捲毛、大眼 */
+      orb(g,0,.72,0,.66,.64,.56,c);eyes(g,.82,.52,1.25);
+      orb(g,0,1.42,.18,.2,.18,.16,c);orb(g,.14,1.34,.3,.13,.12,.1,c);
+      for(let s of [-1,1]){orb(g,s*.42,1.28,0,.13,.2,.08,c).rotation.z=-s*.4;orb(g,s*.62,.62,0,.15,.2,.15,c);orb(g,s*.3,.1,.2,.2,.11,.26,c)}
+      orb(g,0,.6,.55,.09,.06,.03,0xb84a6e);return;
     }
-    function rodTip(s){orb(g,s*.27,1.51,0,.032,.282,.038,d).rotation.z=-s*.29;orb(g,s*.34,1.765,0,.091,.091,.091,d)}
-    if(i===4)cone(g,0,1,.576,.099,.41,d).rotation.x=1.24;
-    if(i===6)hoop(g,.472,.14,d,0,.624,-.31,0);
-    if(i===9){orb(g,0,1.46,0,.777,.339,.66,d);for(let s of [-1,0,1])orb(g,s*.36,1.59,.526-Math.abs(s)*.08,.106,.074,.081,0xffffff)}
+    if(i===7){ /* 瞌睡熊：大肚、奶油臉腹、小耳、閉眼 */
+      orb(g,0,.58,0,.68,.58,.52,c);orb(g,0,.52,.3,.48,.44,.26,d);
+      orb(g,0,1.18,.08,.5,.42,.42,d);orb(g,0,1.34,.34,.34,.2,.16,d);
+      for(let s of [-1,1]){cone(g,s*.36,1.56,0,.13,.26,c);orb(g,s*.2,1.24,.46,.11,.025,.03,ink);
+        orb(g,s*.66,.66,.05,.16,.34,.2,c).rotation.z=s*.5;orb(g,s*.38,.1,.34,.24,.12,.3,d)}
+      orb(g,0,1.08,.5,.07,.045,.03,ink);return;
+    }
+    if(i===8){ /* 紫影怪：尖耳、紅眼、大白牙笑容、背刺 */
+      orb(g,0,.68,0,.64,.62,.52,c);orb(g,0,1.12,0,.56,.48,.46,c);
+      for(let s of [-1,1]){cone(g,s*.42,1.62,0,.16,.5,c).rotation.z=-s*.35;
+        orb(g,s*.22,1.2,.44,.1,.13,.04,d);orb(g,s*.62,.6,0,.15,.3,.16,c).rotation.z=s*.6;
+        orb(g,s*.3,.1,.18,.2,.11,.26,c)}
+      orb(g,0,.94,.47,.34,.13,.05,0xffffff);
+      for(let n=-2;n<=2;n++)cone(g,n*.13,.88,.5,.045,.13,c).rotation.x=P;
+      for(let n=0;n<3;n++)cone(g,0,1.28-n*.34,-.44,.13,.34,c).rotation.x=-.5;
+      return;
+    }
+    /* 其餘：身體＋奶油肚＋頭 */
+    orb(g,0,.48,0,.5,.48,.42,c);
+    if(i!==2&&i!==10)orb(g,0,.41,.25,.345,.33,.21,i===1||i===5?d:cream);
+    if(i===10)orb(g,0,.46,.24,.36,.4,.22,0xffffff);
+    orb(g,0,1,0,.58,.52,.5,c);eyes(g,1.02,.47,1);
+    orb(g,0,.88,.5,.06,.04,.03,ink);foot(i===10?0xf59b3c:c);arm();
+    if(i===0){ /* 電氣鼠：尖耳黑尖、紅頰、閃電尾、背紋 */
+      for(let s of [-1,1]){cone(g,s*.4,1.62,0,.15,.62,c).rotation.z=-s*.42;cone(g,s*.55,1.86,0,.09,.3,ink).rotation.z=-s*.42;
+        orb(g,s*.42,.86,.4,.13,.13,.05,d)}
+      tail(.62,.42,-.3,.3,.1,.06,c,-.7);tail(.86,.72,-.3,.26,.1,.06,c,.5);tail(.66,1,-.3,.3,.11,.06,c,-.6);
+      for(let n=0;n<2;n++)orb(g,0,.72-n*.26,-.4,.3,.07,.05,0xa9742f);
+    }
+    if(i===1){ /* 火焰蜥：尾巴火焰、頭頂小角 */
+      tail(0,.34,-.55,.13,.13,.42,c,0).rotation.x=.5;
+      orb(g,0,.62,-.82,.17,.26,.17,0xf36b35);orb(g,0,.78,-.82,.1,.18,.1,0xffd963);
+      cone(g,0,1.56,-.05,.12,.3,c);
+    }
+    if(i===2){ /* 水龜：棕殼白邊、捲尾 */
+      orb(g,0,.52,-.16,.56,.54,.4,d);orb(g,0,.52,.22,.42,.44,.24,cream);
+      hoop(g,.5,.055,0xffffff,0,.52,.3,0);
+      tail(.3,.3,-.55,.16,.16,.16,c);tail(.42,.48,-.55,.12,.12,.12,c);
+    }
+    if(i===3){ /* 種子蛙：背上種子、深綠斑、紅眼 */
+      orb(g,0,1.02,-.3,.3,.34,.3,d);cone(g,0,1.42,-.3,.13,.28,0x63c7a5);
+      for(let s of [-1,1]){orb(g,s*.22,1.04,.47,.09,.12,.04,0xd94f4f);
+        orb(g,s*.34,1.28,.3,.12,.09,.05,0x2e7d6b);orb(g,s*.3,.62,.38,.13,.1,.05,0x2e7d6b)}
+    }
+    if(i===5){ /* 棕毛狐：長耳、奶油領毛、大尾巴 */
+      for(let s of [-1,1]){orb(g,s*.36,1.62,0,.15,.42,.09,c).rotation.z=-s*.3;orb(g,s*.36,1.6,.07,.08,.3,.04,ink).rotation.z=-s*.3}
+      orb(g,0,.78,.3,.42,.3,.24,d);
+      tail(.55,.5,-.45,.3,.42,.3,c,-.5);tail(.78,.86,-.45,.24,.3,.24,d,-.5);
+    }
+    if(i===6){ /* 黃鴨：扁嘴、頭上三根毛 */
+      orb(g,0,.9,.52,.3,.13,.18,cream);
+      for(let n=-1;n<=1;n++)orb(g,n*.12,1.58,0,.045,.2,.045,ink).rotation.z=-n*.35;
+      tail(0,.4,-.5,.2,.14,.3,c).rotation.x=.6;
+    }
+    if(i===9){ /* 金幣貓：額頭金幣、捲尾、鬍鬚 */
+      orb(g,0,1.34,.44,.16,.2,.05,d);
+      for(let s of [-1,1]){cone(g,s*.4,1.52,0,.16,.4,c).rotation.z=-s*.3;cone(g,s*.42,1.56,.06,.08,.22,ink).rotation.z=-s*.3;
+        for(let n=0;n<2;n++)orb(g,s*.52,.92-n*.12,.42,.2,.02,.02,ink).rotation.z=s*(.15-n*.3)}
+      tail(.5,.45,-.4,.1,.34,.1,c,-.6);tail(.72,.78,-.4,.14,.14,.14,c);
+    }
+    if(i===10){ /* 小企鵝：白臉、橘喙、披肩翅膀 */
+      orb(g,0,1.02,.3,.42,.4,.3,0xffffff);eyes(g,1.08,.62,.85);
+      cone(g,0,.94,.66,.11,.24,0xf59b3c).rotation.x=H+.5;
+      for(let s of [-1,1])orb(g,s*.52,.62,-.05,.14,.36,.2,0x35598f).rotation.z=s*.35;
+    }
+    if(i===11){ /* 六尾狐：頭頂捲毛、六條捲尾 */
+      for(let n=-1;n<=1;n++)orb(g,n*.24,1.5,.12,.17,.17,.15,d);
+      for(let s of [-1,1])cone(g,s*.44,1.48,0,.14,.42,c).rotation.z=-s*.35;
+      for(let n=0;n<6;n++){let a=(n-2.5)*.42;tail(Math.sin(a)*.62,.72,-.5,.16,.4,.16,n%2?d:c,-a)}
+    }
   }
   for(let i=0;i<12;i++){
     let a=i*P/6,x=11*Math.sin(a),z=-8*Math.cos(a),[name,c,d]=species[i],dir=Math.abs(x)>Math.abs(z)?[-Math.sign(x),0]:[0,-Math.sign(z)];
@@ -7622,21 +7681,34 @@ function buildVale(){
     });
     add(turn,new THREE.Mesh(new THREE.PlaneGeometry(1.04,.26),new THREE.MeshBasicMaterial({map:plate})),0,-.38,1.091).userData.noCollider=true;
   }
-  let core=place("eclipse","星環祭壇",0,0,4,1);
+  let core=place("eclipse","超夢祭壇",0,0,4,1);
   for(let i=0;i<4;i++)post(core,.125+.25*i,2-.25*i,.25,i%2?0x6759a2:0x343759);
   hoop(core,1.13,.048,0x6efaff,0,1.025,0,H);
-  let king=add(R,new THREE.Group(),0,1.45,0);
-  orb(king,0,1,0,.93,1.12,.757,0x483682);orb(king,0,1.54,.18,1.12,.92,.83,0xc9bfff);
-  orb(king,0,1.54,.717,.9,.57,.38,0x231d55);
+  let king=add(R,new THREE.Group(),0,1.95,0);
+  /* 中央超夢風格：灰白身、紫腹、長紫尾、頭後管子、三指手腳、紫眼 */
+  const pale=0xe8e4f2,purp=0x8a6fc9,deep=0x6b4fa1;
+  orb(king,0,.95,0,.52,.72,.44,pale);orb(king,0,.82,.24,.4,.56,.26,purp);
+  orb(king,0,1.92,.05,.46,.5,.44,pale);orb(king,0,1.74,.36,.3,.24,.2,pale);
   for(let s of [-1,1]){
-    orb(king,s*.347,1.55,1.066,.093,.232,.058,0x76ffff).rotation.z=-s*.35;
-    for(let j=0;j<3;j++)orb(king,s*(1.17+j*.34),1.14+j*.42,-.34,.246,.898,.253,[0x655ad9,0xbc9cff,0x7ce9ff][j]).rotation.z=-s*.84;
-    cone(king,s*.73,2.48,.11,.29,1.28,0xffc656).rotation.z=-s*.41;
+    cone(king,s*.3,2.42,0,.13,.42,pale).rotation.z=-s*.3;
+    orb(king,s*.19,1.98,.46,.085,.13,.04,deep).rotation.z=-s*.25;
+    orb(king,s*.62,1.05,0,.15,.52,.17,pale).rotation.z=s*.28;
+    orb(king,s*.78,.52,.08,.17,.17,.17,pale);
+    for(let f=-1;f<=1;f++)orb(king,s*.78+f*.13,.36,.14,.055,.16,.055,pale);
+    orb(king,s*.34,.28,.02,.2,.42,.22,pale).rotation.z=s*.18;
+    orb(king,s*.44,-.12,.14,.2,.12,.34,pale);
+    for(let f=-1;f<=1;f++)orb(king,s*.44+f*.14,-.14,.44,.06,.07,.12,pale);
   }
-  add(king,new THREE.Mesh(new THREE.OctahedronGeometry(.35),mat(0x74fff9,.23)),0,.568,.88);
-  hoop(king,1.87,.05,0xffdf7a,0,1.7,-.64,.16);
+  /* 頭後管子連到背 */
+  let tube=orb(king,0,1.78,-.52,.13,.62,.13,purp);tube.rotation.x=.55;
+  orb(king,0,2.14,-.34,.14,.14,.14,purp);orb(king,0,1.42,-.42,.15,.15,.15,purp);
+  /* 長紫尾：由腰後垂下再往前捲 */
+  tailSeg(0,.55,-.45,.2);tailSeg(0,.12,-.72,.24);tailSeg(0,-.3,-.66,.26);
+  tailSeg(0,-.62,-.3,.24);tailSeg(0,-.7,.18,.2);tailSeg(0,-.58,.58,.15);
+  function tailSeg(x,y,z,r){orb(king,x,y,z,r,r*1.25,r,purp)}
+  hoop(king,1.55,.045,0xc9bfff,0,1.1,-.2,.16);
   king.traverse(m=>m.userData.noCollider=true);
-  W.motion.push(t=>{king.position.y=1.45+.18*Math.sin(2*t);king.rotation.y=.47*Math.sin(t*.83)});
+  W.motion.push(t=>{king.position.y=1.95+.18*Math.sin(2*t);king.rotation.y=.47*Math.sin(t*.83)});
   for(let i=0;i<32;i++){
     let x=i<16?(i%8-3.5)*3.95:(i%2?14.6:-14.6),z=i<16?(i<8?-10.85:10.85):(Math.floor((i-16)/2)-3.5)*2.65;
     let g=place("grove"+i,"花冠樹",x,z,.88,1.6,[0,z>0?-1:1]);
@@ -14278,7 +14350,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-197）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-198）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -17482,7 +17554,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-197";
+  var BUILD="1218-198";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
