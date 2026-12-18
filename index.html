@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-236">
+<meta name="build-version" content="1219-237">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -509,7 +509,35 @@
 #battleClock{font:900 26px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.3px}
 #battleClock.urgent{color:#ff6868}
 #battlePhase{font-size:11px;letter-spacing:2px;padding-left:2px;color:#a4f8e3}
-.preparing #battlePhase{color:#ffe3a3}
+.preparing #battleTimer .timeBox{background:#ffce55;color:#1b2037;box-shadow:inset 0 0 0 2px #fff1af}
+.preparing #battlePhase{color:inherit}
+#readyCount{display:none}
+.fighting.preparing #crosshair{visibility:hidden}
+.fighting.preparing #hud:not(.battleOut) #readyCount{
+  display:grid;justify-items:center;position:fixed;left:50%;top:calc(50% - clamp(14px,3.5dvh,48px));
+  transform:translateX(-50%);pointer-events:none;font:900 clamp(42px,8dvh,90px)/1 system-ui,sans-serif;
+  color:#ffe17b;filter:drop-shadow(0 3px 4px #08132e70)
+}
+#readyCount b{
+  display:grid;place-items:center;width:1.3em;height:1.3em;border-radius:50%;box-sizing:border-box;
+  background:radial-gradient(ellipse at top,#354973,#0c1830 80%);border:.055em solid currentColor;
+  box-shadow:0 0 0 3px #111f37,inset 0 0 0 .045em #ffffff30;text-shadow:0 .045em #bb6514;
+  font-weight:900;padding-bottom:.09em
+}
+#readyCount span{
+  position:relative;margin-top:-.42em;background:linear-gradient(#ffed93,#ffb52d);color:#18223c;
+  padding:.22em 1em .28em 1.13em;white-space:nowrap;font-size:max(14px,.31em);letter-spacing:.13em;
+  clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%)
+}
+#readyCount::before,#readyCount::after{
+  content:"";position:absolute;top:.34em;width:.48em;height:.52em;background:currentColor;
+  clip-path:polygon(0 0,34% 0,68% 50%,34% 100%,0 100%,34% 50%);filter:drop-shadow(0 1px #16233a)
+}
+#readyCount::before{right:calc(50% + .74em)}
+#readyCount::after{left:calc(50% + .74em);transform:scaleX(-1)}
+@media(max-height:540px){
+  .fighting.preparing #hud:not(.battleOut) #readyCount{top:calc(50% - 11px);font-size:36px}
+}
 #aimGuide{display:none}
 /* 跟著備戰倒數顯示，預留中央準心與下方按鍵的位置。 */
 body.fighting.preparing #hud:not(.battleOut) #aimGuide{
@@ -581,6 +609,11 @@ body.fighting.preparing #hud:not(.battleOut) #aimGuide{
 @media(max-height:430px){#battleRoster{gap:1px;width:96px}.battleRow{padding-block:1px}}
 
 .fighting #hud #toast{top:calc(72px + env(safe-area-inset-top,0px));left:50%;max-width:min(43vw,460px);z-index:7}
+.fighting #hud #toast.battleStart{
+  top:30%;padding:5px 20px 6px 28px;border:2px solid #e1fff3;background:#67ffcd;color:#10213b;
+  font:900 clamp(21px,4dvh,36px)/1.1 system-ui,sans-serif;letter-spacing:.09em;
+  box-shadow:0 3px 0 #087b70,0 5px 15px #07142f70
+}
 .fighting.painting #hud #toast{top:calc(156px + env(safe-area-inset-top,0px))}
 </style>
 <div id="battleHUD" hidden>
@@ -590,6 +623,7 @@ body.fighting.preparing #hud:not(.battleOut) #aimGuide{
     <div class="timeBox" role="timer"><b id="battleClock"></b><span id="battlePhase"></span></div>
     <div class="teamScore" id="otherScore"><span></span><b>0</b></div>
   </div>
+  <div id="readyCount" role="status" aria-atomic="true"><b id="readySeconds"></b><span>備戰倒數</span></div>
   <div id="aimGuide" role="note" aria-label="水槍準心說明">
     <div class="marks">
       <span><svg viewBox="0 0 36 36" aria-hidden="true"><use href="#aimReticle"/></svg>尚未瞄準</span>
@@ -1006,7 +1040,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-236</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-237</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -5940,7 +5974,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-236"></script>
+<script src="arena.js?v=1219-237"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -11903,10 +11937,11 @@ function tweenVal(from,to,dur,set,done){
 
 /* ================= UI ================= */
 var toastTimer=null;
-function showToast(text, dur){
+function showToast(text, dur, battleStart=false){
   /* 遊戲說明類長提示不再顯示，避免擋住畫面中央；只保留短事件回饋 */
   if(/點上方|搖桿|滑動|滑螢幕|長按道具|靠眼睛|空中再按|靠近樹|白色小人走到|你是找的人|你是躲的人|時間到，開始找人|找的人來了|避開紅色視線|站好了|已重新躲好|畫好了|人物已變成腳下|人物已依部位|姿勢換成|走近一點，才能用手|躲的人還在躲藏|移動後停下|站穩就躲好/.test(text)) return;
   var el=$("toast");
+  el.classList.toggle("battleStart",battleStart);
   el.textContent=text;
   el.classList.add("show");
   if(toastTimer) clearTimeout(toastTimer);
@@ -16956,7 +16991,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-236）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-237）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -20429,7 +20464,7 @@ function duelTick(dt){
 
   if(duelReady()&&!duel.started){
     document.body.classList.remove("preparing");duel.started=true;
-    if(!G.mpFound)showToast("開戰！",800);
+    if(!G.mpFound)showToast("開戰！",800,true);
   }
   if(G.phase==="seekPhase")duelGearTick();
   if(!mp.isHost)return;
@@ -20464,6 +20499,13 @@ function duelHud(){
   $("battleTeams").textContent=ghost?"鬼隊·北":"人隊·南";
   $("battleTeams").classList.toggle("ghost",ghost);
   $("battleClock").textContent=fmtTime(sec||remaining);
+  if(sec>0&&duel.readySecond!==sec){
+    duel.readySecond=sec;
+    const digit=$("readySeconds");
+    digit.textContent=String(sec);
+    if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      digit.animate([{transform:"scale(.85)"},{transform:"scale(1.06)"},{transform:"scale(1)"}],{duration:230,easing:"ease-out"});
+  }
   $("battleClock").classList.toggle("urgent",show&&sec===0&&remaining<=15);
   $("battlePhase").textContent=sec?"備戰":shield?"無敵 "+shield+" 秒":"對戰";
   $("battlePhase").classList.toggle("protected",shield>0);
@@ -22581,7 +22623,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-236";
+  var BUILD="1219-237";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
