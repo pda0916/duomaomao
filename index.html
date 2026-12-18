@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-213">
+<meta name="build-version" content="1218-214">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -879,7 +879,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-213</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-214</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -15506,7 +15506,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-213）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-214）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15841,7 +15841,7 @@ function mpHostHello(fromId,rawName,resume,rawAvatar){
         rejoin=true;
         restorePos=away.pos||null;
         wasFound=!!away.found;
-        if(duel){duel.hp[fromId]=0;away.found=wasFound=true;duel.starts[fromId]=duel.starts[away.id]||MAP_SPAWN[currentBase];duel.revive[fromId]=duel.revive[away.id]||mpHostNow()+30000}
+        if(duel){duel.hp[fromId]=0;away.found=wasFound=true;duel.starts[fromId]=duel.starts[away.id]||MAP_SPAWN[currentBase];duel.revive[fromId]=duel.revive[away.id]||mpHostNow()+DUEL_RESPAWN_MS}
         transferPaint=away.paint||null;
         mp.players.push({ id:fromId, name:name, host:false, slot:away.slot,
           role:away.seeker?"seeker":"hider", avatar:avatar||away.avatar||null });
@@ -17138,13 +17138,13 @@ function duelCleanup(){
   equipDuelHand(playerHand,0);
   for(let r of Object.values(mp.remotes))equipDuelHand(r.kid?.hand,0);
 }
-const DUEL_PREP_MS=3000,DUEL_MS=180000,DUEL_HP=20;
+const DUEL_PREP_MS=3000,DUEL_MS=180000,DUEL_HP=20,DUEL_RESPAWN_MS=10000;
 function duelTime(){return duel.at+DUEL_MS-mpHostNow()}
 function duelScore(){
   const [g,h]=duel.kills;
   mpEndGame(g===h?null:g>h,g===h?"平手！":g>h?"鬼隊獲勝！":"人隊獲勝！","時間到！擊殺數　鬼隊 "+g+"：人隊 "+h);
 }
-function duelWait(id){return clamp(Math.ceil(((duel.revive[id]||0)-mpHostNow())/1000),0,30)}
+function duelWait(id){return clamp(Math.ceil(((duel.revive[id]||0)-mpHostNow())/1000),0,DUEL_RESPAWN_MS/1000)}
 function duelRevive(id){
   const self=id===mp.myId,r=mp.remotes[id],bot=mp.botStates[id],kid=self?player:r?.kid;
   const [x,z]=duel.starts[id]||MAP_SPAWN[currentBase],face=mpIsSeekerId(id)?0:Math.PI;
@@ -17399,7 +17399,7 @@ function duelPublish(id,victim,k){
   const hp={...duel.hp};hp[victim]--;
   if(hp[victim]===0){
     duel.kills[mpIsSeekerId(victim)?1:0]++;
-    duel.revive[victim]=mpHostNow()+30000;
+    duel.revive[victim]=mpHostNow()+DUEL_RESPAWN_MS;
   }
   duelSendState(hp,{by:id,victim,k,impact:true});
 }
@@ -17527,7 +17527,7 @@ function duelChoice(on){
     $(id).disabled=!can;
     $(id).setAttribute("aria-pressed",String((id==="ruleFight")===mp.battle));
   }
-  $("ruleInfo").textContent=mp.battle?"鬼隊在北、人隊在南。倒數 "+(DUEL_PREP_MS/1000)+" 秒，開戰 3 分鐘。全員配備水槍。點「瞄準」鎖定對手，按住發射鍵連射，走過地上的水槍就能換槍。每人 "+DUEL_HP+" 滴血，命中扣 1 滴。被擊倒 30 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
+  $("ruleInfo").textContent=mp.battle?"鬼隊在北、人隊在南。倒數 "+(DUEL_PREP_MS/1000)+" 秒，開戰 3 分鐘。全員配備水槍。點「瞄準」鎖定對手，按住發射鍵連射，走過地上的水槍就能換槍。每人 "+DUEL_HP+" 滴血，命中扣 1 滴。被擊倒 "+(DUEL_RESPAWN_MS/1000)+" 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
 }
 for(const id of ["ruleHide","ruleFight"])$(id).onclick=()=>{
   if(!mp.isHost||mp.phase!=="lobby")return;
@@ -19963,7 +19963,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-213";
+  var BUILD="1218-214";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
