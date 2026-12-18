@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-217">
+<meta name="build-version" content="1218-218">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -468,8 +468,8 @@
 <label>按鈕大小<input id="keySize" type="range" min="80" max="125" step="5"><output id="keyPct"></output></label>
 <div id="waterControls">
   <label>瞄準靈敏度<input id="aimSensitivity" type="range" min="40" max="180" step="5"><output id="aimPct"></output></label>
-  <label>瞄準輔助<input id="aimAssist" type="checkbox"></label>
-  <label>準心對敵自動開火<input id="aimFire" type="checkbox"></label>
+  <label>瞄準輔助<input id="aimAssist" type="checkbox" checked></label>
+  <label>準心對敵自動開火<input id="aimFire" type="checkbox" checked></label>
 </div>
 <label>畫質<select id="detail"><option value="low">省電</option><option value="medium">標準</option><option value="high">精細</option></select></label>
 <div class="pair"><button id="fullBtn">全螢幕</button><button id="btnSound">聲音：開</button></div>
@@ -882,7 +882,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-217</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-218</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -15903,7 +15903,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-217）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-218）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -19695,9 +19695,14 @@ function animate(){
   }
 }
 
-const aimDefaults={sensitivity:100,assist:true,autoFire:false};
+const aimDefaults={sensitivity:100,assist:true,autoFire:true,aimVersion:2};
 var prefs={joy:100,key:100,...aimDefaults,detail:renderer.lowPowerMode?"low":"medium"};
-try{Object.assign(prefs,JSON.parse(localStorage.getItem("seekControls2")||"{}"));}catch(ignore){}
+try{
+  const saved=JSON.parse(localStorage.getItem("seekControls2")||"{}");
+  // 舊版連未調整過的關閉值都會自動儲存。只在升級時套用新的自動開火預設。
+  if(saved.aimVersion==null)delete saved.autoFire;
+  Object.assign(prefs,saved);
+}catch(ignore){}
 var paused=false,pausedAt=0,bgHiddenAt=0,firstPerson=true,eyeTilt=0,gameTasks=[]; /* 第一人稱眼睛高度往前看，寬視野 */
 function activePlay(){return ["hidePhase","seekPhase","play"].includes(G.phase);}
 function saveControls(){
@@ -20419,7 +20424,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-217";
+  var BUILD="1218-218";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
