@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1217-187">
+<meta name="build-version" content="1217-188">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -767,7 +767,7 @@
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-187</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1217-188</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button id="mpVoiceBtn" type="button" aria-label="開啟麥克風語音聊天" title="麥克風：開啟後，在首頁或遊戲中都能和同樣開啟麥克風的人說話">🎙️</button><span id="mpVoiceState">未開麥</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -7143,6 +7143,13 @@ function hoop(parent,r,t,color,x,y,z,tilt){
   m.userData.noCollider=true;   /* 裝飾圓環不擋人：圓環的方形包圍盒會變成隱形牆（漫威總部星徽地板跳不上去就是這個） */
   m.rotation.x=tilt||0;m.position.set(x,y,z);parent.add(m);return m;
 }
+/* 旋轉/漂浮裝飾（全息地球、全息星球、反應爐核心、星核水晶…）：
+   爬上去或站在上面要跟著一起轉/浮動，不然人物黏在世界座標、
+   裝飾在身下自己轉（截圖爬地球儀就是這樣）。登記後主迴圈每幀
+   量測轉角與位移增量，把人物帶著繞中心走。 */
+var SPIN_CARRY=[];
+function spinCarry(obj){ obj.userData.spinCarry=true;
+  SPIN_CARRY.push({obj:obj,rot:null,x:0,y:0,z:0}); return obj; }
 function shape(parent,geo,col,x,y,z){
   var m=new THREE.Mesh(geo,mat(col,.67));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
 }
@@ -7216,7 +7223,7 @@ function buildOrbit(){
   var g=W.landmark("core","懸浮星核",0,-.58,1.28,1.28,.32,[0,1],ice);
   pad(g,.66,.32);
   var crystal=shape(g,new THREE.OctahedronGeometry(.36),aqua,0,1,0);
-  crystal.material.emissive.setHex(0x087eab);
+  crystal.material.emissive.setHex(0x087eab);spinCarry(crystal);
   var orbitA=hoop(g,.59,.027,gold,0,1,0,.62),orbitB=hoop(g,.5,.02,aqua,0,1,0,-.82);
   W.motion.push(function(t){orbitA.rotation.y=t;orbitB.rotation.y=-t*.7;crystal.rotation.y=t;crystal.position.y=1+.07*Math.sin(t*2);});
   var g=W.landmark("dish","深空天線",2.52,-1.88,1.25,1.14,.39,[0,1],ice);
@@ -10312,7 +10319,7 @@ function buildMarvelHQ(){
   });
   var globe=new THREE.Mesh(new THREE.SphereGeometry(.92,36,24),
     new THREE.MeshStandardMaterial({map:globeTex,roughness:.35,emissive:0x1a4a6a}));
-  globe.position.set(0,2.08,0);globe.castShadow=true;g.add(globe);
+  globe.position.set(0,2.08,0);globe.castShadow=true;g.add(globe);spinCarry(globe);
   var globeRing=hoop(g,1.18,.032,0xf2b705,0,2.08,0,.5);
   var globeRing2=hoop(g,1.05,.024,0x18c37a,0,2.08,0,-.9);
   ["iron","cap"].forEach(function(kind,i){
@@ -10397,7 +10404,7 @@ function buildMarvelHQ(){
     new THREE.MeshBasicMaterial({map:heroStarTex("#2456a6","#f2b705"),transparent:true}));
   tableStar.rotation.x=-Math.PI/2;tableStar.position.y=.84;g.add(tableStar);
   var holoPlanet=heroGlow(.42,0x57b8d8,0,1.5,0);
-  holoPlanet.material.transparent=true;holoPlanet.material.opacity=.55;g.add(holoPlanet);
+  holoPlanet.material.transparent=true;holoPlanet.material.opacity=.55;g.add(holoPlanet);spinCarry(holoPlanet);
   var holoOrbit=hoop(g,.66,.02,0xf2b705,0,1.5,0,.7);
   for(var ci=0;ci<6;ci++){
     var ca=ci*Math.PI/3;
@@ -10426,7 +10433,7 @@ function buildMarvelHQ(){
   heroPlant(g,1.85,.0,.8,.14);
   g=W.landmark("hqlounge","英雄休息區",6.6,2.2,4.8,3.0,.62,[-1,0],redC);
   g.add(rbox(4.6,.12,2.8,.04,0x2a3a5e,0,.06,0));
-  var loungeHolo=heroSofaSet(g,0xb01e24,0x2456a6);
+  var loungeHolo=heroSofaSet(g,0xb01e24,0x2456a6);spinCarry(loungeHolo);
   heroPlant(g,1.95,1.05,.75,.12);
   W.motion.push(function(t){loungeHolo.rotation.y=t*1.2;
     loungeHolo.position.y=.78+.04*Math.sin(t*2);});
@@ -10921,7 +10928,7 @@ function buildMarvelSpace(){
   glassTube.position.y=1.78;g.add(glassTube);
   g.add(cyl(1.45,1.45,.18,0x3a4a6e,0,3.02,0,36));
   g.add(cyl(.5,.72,.3,0x2a3854,0,3.24,0,24));
-  var core=heroGlow(.58,0x9df3ff,0,1.85,0);g.add(core);
+  var core=heroGlow(.58,0x9df3ff,0,1.85,0);g.add(core);spinCarry(core);
   var coreInner=heroGlow(.32,0xffffff,0,1.85,0);g.add(coreInner);
   var coreCol=cyl(.16,.24,1.9,0x57b8d8,0,1.55,0,16);
   coreCol.material=new THREE.MeshBasicMaterial({color:0x57b8d8,transparent:true,opacity:.65});g.add(coreCol);
@@ -10980,7 +10987,7 @@ function buildMarvelSpace(){
   g.add(cyl(.5,.5,.07,0x2c3648,-.85,.44,.45,22));
   g.add(cyl(.12,.18,.42,0xf2b705,-.85,.21,.45,14));
   var dormHolo=heroGlow(.2,0x57e8ff,-.85,.8,.45);
-  dormHolo.material.transparent=true;dormHolo.material.opacity=.6;g.add(dormHolo);
+  dormHolo.material.transparent=true;dormHolo.material.opacity=.6;g.add(dormHolo);spinCarry(dormHolo);
   ["groot","rocket"].forEach(function(kind,i){
     var hero=heroFigure(kind,kind==="rocket"?.8:1.02);
     hero.position.set(-1.75,.12,i?1.5:-1.5);hero.rotation.y=Math.PI/2;g.add(hero);
@@ -10995,10 +11002,10 @@ function buildMarvelSpace(){
   var holoTop=g.children[g.children.length-1];
   holoTop.material=new THREE.MeshBasicMaterial({color:0x57e8ff});
   var planet=heroGlow(.52,0x3d8fd9,-.55,1.62,0);
-  planet.material.transparent=true;planet.material.opacity=.82;g.add(planet);
+  planet.material.transparent=true;planet.material.opacity=.82;g.add(planet);spinCarry(planet);
   g.add(ball(.17,0x57c785,-.78,1.8,.38),ball(.13,0x57c785,-.28,1.46,.42));
   var pRing=hoop(g,.8,.024,0xf2b705,-.55,1.62,0,.55);
-  var moon=heroGlow(.14,0xd8dee8,.35,1.86,0);g.add(moon);
+  var moon=heroGlow(.14,0xd8dee8,.35,1.86,0);g.add(moon);spinCarry(moon);
   ["witch","loki"].forEach(function(kind,i){
     var hero=heroFigure(kind,1.05);
     hero.position.set(1.75,.12,i?.72:-.72);hero.rotation.y=Math.PI;g.add(hero);
@@ -13531,8 +13538,11 @@ function snapClimbContact(){
     playerFace=Math.atan2(-pdx,-pdz);   /* 面向樹幹/柱子中心 */
     var surfR=null;
     if(b.mesh){
-      for(var ph=0;ph<3;ph++){
-        var poy=playerPos.y+[0.056,0.196,0.336][ph];
+      /* 旋轉圓球（地球儀）多量腳底高度：球面越靠頂/底越窄，只量身體三個高度
+         會讓下半身陷進球面；含腳底那條射線才整個人貼在球面上跟著轉 */
+      var phs=b.mesh.userData.spinCarry?[0.01,0.056,0.196,0.336]:[0.056,0.196,0.336];
+      for(var ph=0;ph<phs.length;ph++){
+        var poy=playerPos.y+phs[ph];
         climbRaycaster.set(new THREE.Vector3(pcx+pdx*1.1,poy,pcz+pdz*1.1),
                            new THREE.Vector3(-pdx,0,-pdz));
         climbRaycaster.far=2.2;
@@ -13593,6 +13603,54 @@ function snapClimbContact(){
   }
   if(alongX) playerPos.x=surf+G.climbNX*gap;
   else playerPos.z=surf+G.climbNZ*gap;
+}
+/* 每幀在地圖動畫之後、人物移動之前：量測旋轉裝飾這一幀轉了多少、浮動多少，
+   人物正爬在它上面或站在它頂上時，把人物位置/面向/貼牆法線/鏡頭一起帶著轉，
+   人物就黏在裝飾表面跟著繞，而不是停在原地看它轉。 */
+var _spinPos=new THREE.Vector3(), _spinQuat=new THREE.Quaternion(),
+    _spinEuler=new THREE.Euler(), _spinScale=new THREE.Vector3();
+function updateSpinCarry(){
+  for(var i=0;i<SPIN_CARRY.length;i++){
+    var s=SPIN_CARRY[i], o=s.obj;
+    o.getWorldPosition(_spinPos);
+    o.getWorldQuaternion(_spinQuat);
+    _spinEuler.setFromQuaternion(_spinQuat,"YXZ");
+    var rot=_spinEuler.y;
+    if(s.rot===null){ s.rot=rot; s.x=_spinPos.x; s.y=_spinPos.y; s.z=_spinPos.z; continue; }
+    var dRot=rot-s.rot;
+    while(dRot>Math.PI)dRot-=Math.PI*2;
+    while(dRot<-Math.PI)dRot+=Math.PI*2;
+    var dx=_spinPos.x-s.x, dy=_spinPos.y-s.y, dz=_spinPos.z-s.z;
+    s.rot=rot; s.x=_spinPos.x; s.y=_spinPos.y; s.z=_spinPos.z;
+    /* 換地圖/切回來時角度與位置跳變：只重新對齊紀錄，不把人物瞬移過去 */
+    if(Math.abs(dRot)>0.2||Math.abs(dx)>0.2||Math.abs(dy)>0.2||Math.abs(dz)>0.2) continue;
+    if(!dRot && !dx && !dy && !dz) continue;
+    var climbing=G.climb && G.climbBox && G.climbBox.mesh===o;
+    var standing=false;
+    if(!climbing && G.grounded && !G.climb && playerPos.y>0.05 && o.geometry){
+      if(!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      o.getWorldScale(_spinScale);
+      var r=o.geometry.boundingSphere.radius*
+        Math.max(_spinScale.x,_spinScale.y,_spinScale.z);
+      standing=Math.abs(playerPos.y-(_spinPos.y+r))<0.14 &&
+        Math.hypot(playerPos.x-_spinPos.x,playerPos.z-_spinPos.z)<r+0.06;
+    }
+    if(!climbing && !standing) continue;
+    var ox=playerPos.x-_spinPos.x, oz=playerPos.z-_spinPos.z;
+    var cs=Math.cos(dRot), sn=Math.sin(dRot);
+    playerPos.x=_spinPos.x+ox*cs+oz*sn+dx;
+    playerPos.z=_spinPos.z-ox*sn+oz*cs+dz;
+    playerPos.y+=dy;
+    if(climbing){
+      var nx=G.climbNX, nz=G.climbNZ;
+      G.climbNX=nx*cs+nz*sn; G.climbNZ=-nx*sn+nz*cs;
+      if(G.climbPole){ G.climbPole.x=_spinPos.x; G.climbPole.z=_spinPos.z; }
+      if(G.climbStartT>0){ G.climbStartY+=dy; G.climbLiftY+=dy; }
+    }
+    playerFace+=dRot;
+    /* 鏡頭跟著繞，保持同一相對視角、不被地球儀擋住；看鬼/被抓觀戰時不搶鏡頭 */
+    if(!peekGhostId && !G.mpFound) camYaw+=dRot;
+  }
 }
 function pressJump(){
   ensureAudio();
@@ -13677,6 +13735,13 @@ function pressClimb(){
     if(tw<0.95 && td<0.95 && t.top-tMinY>0.7){
       G.climbPole={x:(t.col.minX+t.col.maxX)/2, z:(t.col.minZ+t.col.maxZ)/2};
     }
+  }
+  if(t.col && t.col.mesh && t.col.mesh.userData.spinCarry){
+    /* 旋轉的圓球裝飾（地球儀/全息星球/核心）繞中心爬：貼牆法線隨轉動連續變化，
+       用方形碰撞盒的軸向貼合會在轉到斜角時把人物拉回盒邊、跟轉動打架；
+       繞中心貼服（同樹幹/柱子）才能黏在球面上跟著轉。 */
+    var _sp=new THREE.Vector3(); t.col.mesh.getWorldPosition(_sp);
+    G.climbPole={x:_sp.x,z:_sp.z};
   }
   G.climbBaseY=G.grounded?playerPos.y:supportHeight(playerPos.x,playerPos.z,playerPos.y+0.01);
   G.grounded=true; G.vy=0; G.airJump=false; G.standTimer=0;
@@ -16071,7 +16136,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-187）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1217-188）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -18573,6 +18638,7 @@ function animate(){
   try{
     tickTasks(dt);
     if(activeStation) activeStation.motion.forEach(function(move){move(now*.001);});
+    updateSpinCarry();   /* 爬/站在旋轉裝飾上：跟著地球儀/星球/核心一起轉 */
     updateTweens(dt);
     updatePlayer(dt);
     if(G.multi) mpUpdateRemotes(dt);
@@ -19274,7 +19340,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1217-187";
+  var BUILD="1217-188";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
