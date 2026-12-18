@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-220">
+<meta name="build-version" content="1218-221">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -537,7 +537,7 @@
 .fighting.painting #battleRoster{display:none}
 @media(max-height:430px){#battleRoster{gap:1px;width:96px}.battleRow{padding-block:1px}}
 
-.fighting #hud #toast{top:calc(94px + env(safe-area-inset-top,0px));left:70%;max-width:50vw}
+.fighting #hud #toast{top:calc(72px + env(safe-area-inset-top,0px));left:50%;max-width:min(43vw,460px);z-index:7}
 .fighting.painting #hud #toast{top:calc(156px + env(safe-area-inset-top,0px))}
 </style>
 <div id="battleHUD" hidden>
@@ -552,6 +552,29 @@
 </div>
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
   <div id="headHp" aria-hidden="true" hidden></div>
+  <button id="battleRadar" type="button" hidden aria-pressed="false" aria-label="放大雷達" aria-description="周圍 5 公尺，白色箭頭代表自己，綠色圓點是隊友，紅色菱形是敵人">
+    <svg viewBox="-60 -60 120 120" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
+      <defs>
+        <linearGradient id="radarSea" x1="0" x2="0" y1="0" y2="1">
+          <stop stop-color="#144554" stop-opacity=".92"/><stop offset="1" stop-color="#0d2137" stop-opacity=".92"/>
+        </linearGradient>
+        <g id="radarAlly"><circle r="5.8" fill="#63f6d1" stroke="#0d2538" stroke-width="1.75"/><circle r="1.9" fill="#06485a"/></g>
+        <g id="radarEnemy"><path d="M0 -6.7 6.7 0 0 6.7 -6.7 0Z" fill="#ff566e" stroke="#340f28" stroke-width="1.9"/><path d="M-4.2 0 0 -4.2 4.2 0" fill="none" stroke="#ffc5c9" stroke-width="1.15"/></g>
+        <path id="radarTicks" d="M0 -56v6 M14.49 -54.09l-.52 1.93 M28 -48.5l-1 1.73 M39.6 -39.6l-1.42 1.42 M48.5 -28l-1.73 1 M54.09 -14.49l-1.93 .52"/>
+      </defs>
+      <circle r="58" fill="url(#radarSea)" stroke="#8cf6da" stroke-width="1.75"/>
+      <g fill="none" stroke="#8cf6da">
+        <circle r="53" opacity=".34"/><circle r="27" opacity=".46"/>
+        <path d="M-53 0H53M0 -53V53" opacity=".36"/>
+        <use href="#radarTicks"/><use href="#radarTicks" transform="rotate(90)"/>
+        <use href="#radarTicks" transform="rotate(180)"/><use href="#radarTicks" transform="rotate(270)"/>
+        <path d="M0 0L-25 -46.8A53 53 0 0 1 25 -46.8Z" fill="#97ffe038" stroke-opacity=".38"/>
+      </g>
+      <path d="M-4.6 -56H4.6L0 -50Z" fill="#fff3c7"/>
+      <g id="radarMarkers"></g>
+      <path d="M0 -9.9 7.8 7.15 0 4.18 -7.8 7.15Z" fill="#fffce8" stroke="#151c35" stroke-width="2"/>
+    </svg>
+  </button>
   <button id="btnScope" type="button" aria-label="自動瞄準" aria-pressed="false" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
       <circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>
@@ -635,6 +658,20 @@ body.fighting #crosshair.waterAim.onTarget{color:#ff5963}
   #fpPlayers .fpTag{font-size:12px;font-weight:900;background:#e11d2e;color:#fff;border-radius:6px;padding:1px 7px;text-shadow:none}
   body.paint-mode #crosshair{display:none}
   body:not(.seeker-view) #crosshair{display:none}
+/* 對戰雷達位在設定下方。矮橫螢幕改放齒輪左側，讓出瞄準與射擊區。 */
+#battleRadar{
+  appearance:none;position:absolute;z-index:6;right:calc(9px + env(safe-area-inset-right,0px));
+  top:calc(61px + env(safe-area-inset-top,0px));width:clamp(76px,22.56vw,98px);aspect-ratio:1;
+  border:0;padding:0;border-radius:50%;background:transparent;pointer-events:auto;touch-action:manipulation;
+  box-shadow:0 2px 7px #0003;cursor:zoom-in;-webkit-tap-highlight-color:transparent;
+}
+#battleRadar svg{display:block;width:100%;height:auto;pointer-events:none}
+#battleRadar[aria-pressed=true]{width:min(48vw,188px,30dvh);cursor:zoom-out}
+#battleRadar[hidden],body:not(.fighting) #battleRadar,#hud.battleOut #battleRadar{display:none}
+@media(orientation:landscape) and (max-height:540px){
+  #battleRadar{right:calc(70px + env(safe-area-inset-right,0px));top:calc(7px + env(safe-area-inset-top,0px));width:clamp(55px,18dvh,86px)}
+  #battleRadar[aria-pressed=true]{width:clamp(78px,min(32dvh,50vw - 185px - env(safe-area-inset-right,0px)),146px)}
+}
 #headHp{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:4}
 .headGauge{position:absolute;left:0;top:0;width:42px;height:21px;pointer-events:none;color:white;text-align:center;font:900 12px/14px Arial,sans-serif;font-variant-numeric:tabular-nums}
 .headGauge b{display:block;font-weight:900;height:14px;-webkit-text-stroke:2.5px #071225;paint-order:stroke fill;text-shadow:0 1px 2px #071225}
@@ -884,7 +921,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-220</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-221</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -16261,7 +16298,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-220）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-221）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -17923,6 +17960,7 @@ function duelGearTick(){
 }
 function duelCleanup(){
   if(!duel)return;
+  hideBattleRadar();
   $("headHp").replaceChildren();$("headHp").hidden=true;
   $("hud").classList.remove("battleOut");
   $("btnScope").hidden=true;resetWaterAim();
@@ -18019,6 +18057,55 @@ function duelSendState(hp,extras={}){
 }
 function duelTeammate(id){
   return mpIsSeekerId(id)===mpIsSeekerId(mp.myId);
+}
+// 雷達沿用畫面上的角色座標與鏡頭水平角度，不額外傳送資料或重畫 3D 場景。
+const RADAR_RANGE=5;
+const radarButton=$("battleRadar"),radarLayer=$("radarMarkers");
+function radarZoom(big){
+  radarButton.setAttribute("aria-pressed",String(big));
+  radarButton.setAttribute("aria-label",big?"縮小雷達":"放大雷達");
+}
+radarButton.addEventListener("click",()=>radarZoom(radarButton.getAttribute("aria-pressed")!=="true"));
+function hideBattleRadar(){
+  radarButton.hidden=true;
+  radarLayer.replaceChildren();
+  radarZoom(false);
+}
+function updateBattleRadar(now){
+  if(G.phase!=="seekPhase"||G.mpFound||!duel.hp[mp.myId]){
+    if(!radarButton.hidden)hideBattleRadar();
+    return;
+  }
+  if(radarButton.hidden)radarButton.hidden=false;
+  else if(now<duel.nextRadar)return;
+  duel.nextRadar=now+32;
+  const cs=Math.cos(camYaw),sn=Math.sin(camYaw);
+  let count=0;
+  for(const {id} of mp.players){
+    if(id===mp.myId||!duel.hp[id])continue;
+    const r=mp.remotes[id];
+    if(!r?.hasState||r.found)continue;
+    const p=r.kid.group.position,dx=p.x-playerPos.x,dz=p.z-playerPos.z;
+    const d2=dx*dx+dz*dz;
+    if(!(d2<=RADAR_RANGE*RADAR_RANGE))continue;
+    // 極近時標記仍留在白箭頭外，最遠時不超出圓框。
+    const d=Math.sqrt(d2),radius=clamp(d*54.5/RADAR_RANGE,13,50);
+    const x=d?(dx*cs-dz*sn)*radius/d:0;
+    const y=d?(dx*sn+dz*cs)*radius/d:-13;
+    let mark=radarLayer.children[count++];
+    if(!mark){
+      mark=document.createElementNS("http://www.w3.org/2000/svg","use");
+      radarLayer.append(mark);
+    }
+    const icon=duelTeammate(id)?"#radarAlly":"#radarEnemy";
+    if(mark.getAttribute("href")!==icon)mark.setAttribute("href",icon);
+    const tx=Math.round(x*4)/4,ty=Math.round(y*4)/4;
+    if(mark.tx!==tx||mark.ty!==ty){
+      mark.tx=tx;mark.ty=ty;
+      mark.setAttribute("transform","translate("+tx+" "+ty+")");
+    }
+  }
+  while(radarLayer.childElementCount>count)radarLayer.lastElementChild.remove();
 }
 // 將頭頂位置投影到原生 HUD。血條與數字不再經過 WebGL 降解析度、材質過濾或縮放。
 function duelHeadHealth(){
@@ -19257,7 +19344,7 @@ function mpOnEnd(seekerWon,title,text,leaders){
   mpClearSession();
   G.phase="end";
   if(G.painting) closeCamo();
-  if(duel){resetWaterAim();$("battleHUD").hidden=true;$("reviveClock").hidden=true}
+  if(duel){resetWaterAim();hideBattleRadar();$("battleHUD").hidden=true;$("reviveClock").hidden=true}
   const draw=duel&&seekerWon===null;
   var iWon=!draw&&(G.mpRole==="seeker")===!!seekerWon;
   $("endTitle").textContent=title;
@@ -20125,7 +20212,7 @@ function animate(){
       menuMini.group.position.y=Math.abs(Math.sin(now*0.0024))*0.02;
     }
     if(G.phase==="menu") player.group.visible=true;   /* 躲的人全程看得到人物；鬼第一人稱由 followView 隱藏身體 */
-    if(duel)duelHeadHealth();
+    if(duel){duelHeadHealth();updateBattleRadar(now)}
     renderer.render(scene,camera);
   }catch(err){
     if(!frameErrorShown){
@@ -20896,7 +20983,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-220";
+  var BUILD="1218-221";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
