@@ -16257,6 +16257,9 @@ function duelGearTick(){
 }
 function duelCleanup(){
   if(!duel)return;
+  if(duel.aim){
+    scene.remove(duel.aim);duel.aim.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});
+  }
   for(let group of duel.models){
     scene.remove(group);let ring=group.children[1];ring.geometry.dispose();ring.material.dispose();
   }
@@ -16279,7 +16282,7 @@ function duelChoice(on){
     $(id).disabled=!can;
     $(id).setAttribute("aria-pressed",String((id==="ruleFight")===mp.battle));
   }
-  $("ruleInfo").textContent=mp.battle?"備戰 30 秒可畫自己、跳躍和攀爬。開戰後用愛的小手互打，走近可撿水槍、長竹子或平底鍋。每人 10 滴血，命中一次扣 1 滴，先淘汰對方全隊就贏。":"人先躲 30 秒，鬼有 180 秒找人。";
+  $("ruleInfo").textContent=mp.battle?"備戰 30 秒可畫自己、跳躍和攀爬。開戰後朝前方扇形區揮拍，走近可撿水槍、長竹子或平底鍋。每人 10 滴血，命中一次扣 1 滴，先淘汰對方全隊就贏。":"人先躲 30 秒，鬼有 180 秒找人。";
 }
 for(const id of ["ruleHide","ruleFight"])$(id).onclick=()=>{
   if(!mp.isHost||mp.phase!=="lobby")return;
@@ -16342,14 +16345,40 @@ function duelClear(a,b){
   }
   return true;
 }
-function duelTarget(id,close){
+function duelHalfAngle(k){return k===1?Math.PI/15:Math.PI/4}
+function duelAim(){
+  if(!duel.aim){
+    duel.aim=new THREE.Group();scene.add(duel.aim);
+    duelWeapons.forEach(({range,color},k)=>{
+      let half=duelHalfAngle(k),g=new THREE.Group();
+      for(let [inner,opacity] of [[.14,.095],[range-.035,.66]]){
+        let arc=new THREE.Mesh(new THREE.RingGeometry(inner,range,40,1,-Math.PI/2-half,2*half),
+          new THREE.MeshBasicMaterial({color:color||0xffa329,transparent:true,opacity,depthWrite:false}));
+        arc.rotation.x=-Math.PI/2;g.add(arc);
+      }
+      duel.aim.add(g);
+    });
+  }
+  let group=duel.aim;
+  group.visible=!!duelReady()&&!G.mpFound;
+  if(!group.visible)return;
+  group.position.set(playerPos.x,supportHeight(playerPos.x,playerPos.z,playerPos.y+.09)+.024,playerPos.z);
+  group.rotation.y=playerFace;
+  group.children.forEach((g,i)=>g.visible=i===(duel.gear[mp.myId]||0));
+}
+function duelTarget(id,close,swingFace){
   let a=duelPos(id),best=close ? duelWeapons[duel.gear[id]||0].range :Infinity,pick=null;
   if(!a)return null;
   for(let p of mp.players){
     if(!duel.hp[p.id]||mpIsSeekerId(id)===mpIsSeekerId(p.id))continue;
     let b=duelPos(p.id);if(!b)continue;
     let d=Math.hypot(a.x-b.x,a.z-b.z,a.y-b.y);
-    if(d<best&&(!close||duelClear(a,b))){best=d;pick=p.id}
+    if(close){
+      const face=Number.isFinite(swingFace)?swingFace:(id===mp.myId?playerFace:a.face);
+      const dx=b.x-a.x,dz=b.z-a.z,flat=Math.hypot(dx,dz);
+      if(!Number.isFinite(face)||flat<.001||dx*Math.sin(face)+dz*Math.cos(face)<flat*Math.cos(duelHalfAngle(duel.gear[id]))-1e-8)continue;
+    }
+    if((d<best||(!pick&&d===best))&&(!close||duelClear(a,b))){best=d;pick=p.id}
   }
   return pick;
 }
@@ -16382,14 +16411,14 @@ function duelReceive(m){
       if(kid)spankEffect(kid,kid.group.position,self);
     }
   }
-  if(fresh&&m.by===mp.myId&&!m.victim)showToast("揮空了，再靠近一點",500);
+  if(fresh&&m.by===mp.myId&&!m.victim)showToast("揮空了，面向敵人再靠近一點",500);
 }
 function duelStrike(id,request){
   if(!mp.isHost||!duelReady()||!duel.hp[id]||request.at!==duel.at)return;
   let now=mpHostNow();
   if(now-(duel.last[id]||0)<600||request.seq<=(duel.seen[id]||0))return;
   duel.seen[id]=request.seq;duel.last[id]=now;
-  const victim=duelTarget(id,true),hp={...duel.hp};
+  const victim=duelTarget(id,true,request.face),hp={...duel.hp};
   if(victim)hp[victim]--;
   const msg={type:"battleState",gear:duel.gear,drops:duel.drops,at:duel.at,rev:duel.rev+1,hp,by:id,victim};
   duelReceive(msg);mpBroadcast(msg);duelFinish();
@@ -16398,7 +16427,7 @@ function duelPress(){
   if(!duelReady()||G.mpFound||paused||Date.now()<duel.next)return;
   duel.next=Date.now()+660;
   startSwing(player);sfxWhoosh();
-  let msg={type:"battleSwing",at:duel.at,seq:++duel.seq};
+  let msg={type:"battleSwing",face:playerFace,at:duel.at,seq:++duel.seq};
   if(mp.isHost)duelStrike(mp.myId,msg);else mpSend(msg);
 }
 function duelTick(dt){
@@ -17671,6 +17700,7 @@ function animate(){
     var ringMode=null;
     if(isSeekerRole() && (G.phase==="play" || (G.multi && G.phase==="seekPhase"))) ringMode="seek"; /* 多人鬼找人階段也要有腳下範圍圈，跟單人鬼一樣；鬼身分優先，避免 mode 殘留躲藏時圈變躲藏圈 */
     else if(G.mode==="hide" && !G.mpFound && !G.hiddenSpot && (G.phase==="hidePhase"||G.phase==="seekPhase")) ringMode="hide";
+    if(duel){ringMode=null;duelAim()}
     freeRing.visible=!!ringMode;
     if(ringMode){
       var pulse=1+Math.sin(now*0.005)*0.1;
