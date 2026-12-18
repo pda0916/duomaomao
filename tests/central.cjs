@@ -11,6 +11,7 @@ const lib=read('arena.js').replace(/const signingKey=.*?;/,'const signingKey='+J
 const relay=process.argv.includes('--relay'),eight=process.argv.includes('--eight')
 function install(){
   const moves=[],states=[],sample=mpMotionSample,receive=duelReceive
+  let releaseEdits,compact=false
   mpMotionSample=(r,m)=>{
     const ok=sample(r,m)
     if(ok&&m.run&&m.tick&&m.from!==mp.myId)moves.push(Date.now()-m.tick)
@@ -19,12 +20,57 @@ function install(){
   duelReceive=m=>{states.push(m.rev);return receive(m)}
   window.api={
     view:()=>({status:$("mpStatus").textContent,health:$("pcHealth").textContent,mode:mp.battle,players:mp.players.map(p=>[p.name,p.role,p.host]),phase:mp.phase,room:mp.roomCode,connected:mp.welcomed,active:!!pcSession?.link,ready:pcSession?.link?.direct(),server:mp.hostId,manager:pcManager(),ping:mp.relaySample?.ms,rooms:Object.keys(mpRooms),map:mp.mapName,err:mp.isHost,duel:!!duel,kills:duel?.kills,hp:duel?.hp,rev:duel?.rev,id:mp.myId,used:duel?.throws,received:moves.length,count:states.length}),
-    create:name=>{$("mpName").value=name;$("mpCreate").click()},
+    create:name=>{
+      if(name==='P0')myAvatar=document.createElement('canvas').toDataURL('image/jpeg')
+      $("mpName").value=name;$("mpCreate").click()
+    },
+    quickEdits:()=>{
+      // Keep the server unaware of the taps until all local UI checks are done.
+      const c=pcSession.link,send=c.send.bind(c),deliver=c.deliver,queue=[]
+      c.send=(d,...args)=>{
+        if(typeof d==='string'&&JSON.parse(d).msg?.op==='edit')queue.push(d)
+        else send(d,...args)
+      }
+      c.deliver=d=>{
+        if(typeof d==='string'&&JSON.parse(d).msg?.keepPhotos)compact=true
+        deliver(d)
+      }
+      releaseEdits=()=>{
+        c.send=send
+        // Newest first, duplicated, then the stale requests.
+        send(queue.at(-1))
+        for(const d of queue)send(d)
+        return queue.length
+      }
+      const slot=n=>document.querySelector('.mpPlayer[style*="order: '+n+';"]')
+      const times=[]
+      function tap(el,check){
+        const t=performance.now()
+        el.click()
+        times.push(+(performance.now()-t).toFixed(2))
+        if(!check())throw Error('No synchronous feedback at tap '+times.length)
+      }
+      tap($('ruleFight'),()=>$('ruleFight').getAttribute('aria-pressed')==='true')
+      tap($('ruleHide'),()=>$('ruleHide').getAttribute('aria-pressed')==='true')
+      tap(slot(8),()=>slot(8).querySelector('.mpBotAvatar'))
+      tap(slot(4),()=>slot(4).querySelector('.mpBotAvatar'))
+      tap(slot(8).querySelector('.mpSetSeeker'),()=>slot(8).querySelector('.seeker'))
+      tap(slot(4).querySelector('.mpBotAvatar'),()=>slot(4).classList.contains('mpEmpty'))
+      return times
+    },
+    flush:()=>releaseEdits(),
+    lobbyView:()=>({bots:Array.from(document.querySelectorAll('#mpPlayers .mpBotTag'),el=>+el.parentElement.style.order),
+      photos:document.querySelectorAll('#mpPlayers img.mpAva').length,pending:pcSession.edits?.length,compact}),
+    clearBot:()=>document.querySelector('#mpPlayers .mpBotAvatar').click(),
     join:([name,code])=>{$("mpName").value=name;mpJoinRoom(code,false)},
     mode:()=>$("ruleFight").click(),start:()=>$("mpStart").click(),map:()=>selectMap("yangmei"),
     add:n=>mpAddBot(n),seeker:i=>mpSetSeeker(mp.players[i].id),
     fake:()=>mpSend({type:'pcCommand',op:'mode',value:true}),
-    leave:()=>mpLeaveRoom(""),fire:()=>{duelPress();tossGrenade()},
+    leave:()=>mpLeaveRoom(""),fire:()=>{
+      const canThrow=grenadeAvailable()
+      duelPress();tossGrenade()
+      return {canThrow,pending:!!duel.pendingBomb}
+    },
     lane:()=>{
       for(let x=-3;x<=3;x+=.25)for(let z=-3;z<=3;z+=.25){
         if(MESH_COLLIDERS.some(c=>c.minY<.46&&c.maxY>.03&&x>c.minX-.5&&x<c.maxX+.5&&z>c.minZ-1.7&&z<c.maxZ+1.7))continue
@@ -95,13 +141,26 @@ async function run(){
     await list[1].waitForFunction(()=>document.body.textContent.includes('isolated test')&&document.querySelector('.mpChatMsg')?.textContent.includes('isolated test'),null,{timeout:10000})
     await call(1,'join',['P1',a.room]);await check(1,v=>v.connected,'join')
     await call(1,'fake');await wait(950);assert.equal((await view(0)).mode,false)
+    await check(0,v=>v.players.length===2,'roster')
+    const times=await call(0,'quickEdits')
+    await wait(500)
+    assert.deepEqual((await call(0,'lobbyView')).bots,[8])
+    assert.equal((await view(1)).players.length,2)
+    assert.equal(await call(0,'flush'),6)
+    for(const i of [0,1]){
+      await check(i,v=>v.players.length===3&&!v.mode&&v.players[2][1]==='seeker','fast lobby edits')
+      const ui=await call(i,'lobbyView')
+      assert.deepEqual(ui.bots,[8]);assert.equal(ui.photos,1);assert.equal(ui.pending,0)
+    }
+    console.log('Lobby taps to DOM (ms), held 500ms, reversed and duplicated',times,await call(0,'lobbyView'))
+    await call(0,'clearBot')
+    await check(1,v=>v.players.length===2,'remove')
     await call(0,'map');await call(0,'mode')
     await check(1,v=>v.mode&&v.map.includes("楊梅"),'mode & map')
     await call(2,'create','P2')
     const other=await check(2,v=>v.connected&&v.manager,'room 2')
     assert.notEqual(other.room,a.room)
-    await call(2,'add',1);await check(2,v=>v.players.length===2,'bot')
-    await call(2,'start')
+    await list[2].evaluate(()=>{api.add(1);document.getElementById('mpStart').click()})
     await check(2,v=>v.phase==='hidePhase','hide')
     console.log('2 rooms, hide running',await status())
     if(eight){
@@ -154,7 +213,11 @@ async function run(){
         console.log('All 8 clients saw one shield window, 3 protected shots, then 19 HP')
       }
     }
-    for(const i of indices){await call(i,'move');await call(i,'fire')}
+    for(const i of indices){
+      await call(i,'move')
+      const shot=await call(i,'fire')
+      assert(shot.canThrow&&shot.pending,'throw input '+i+' '+JSON.stringify(shot))
+    }
     await wait(3900)
     const views=await Promise.all(indices.map(async i=>{await call(i,'stop');return view(i)}))
     console.log('Active',await status(),views.map(v=>[v.ready,v.ping,v.received,v.rev]))

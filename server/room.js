@@ -4,6 +4,8 @@ window.pcRoom=function(code,deliver,changed){
   const host="~pc";
   Object.assign(mp,{transport:"central",myId:host,hostId:host,isHost:true,hostReady:true,phase:"lobby",roomCode:code,welcomed:true});
   let ended=0,stepAt=performance.now(),maxDelay=0,lastMap=0;
+  let editSeq=0,photoRev=0;
+  const photosSeen=new Map();
   const lastRestore=new Map();
   const player=id=>mp.players.find(p=>p.id===id);
   const leader=()=>mp.players.find(p=>p.host&&!p.bot);
@@ -16,6 +18,7 @@ window.pcRoom=function(code,deliver,changed){
   }
   function send(m,to,except){
     mpStampTimerMsg(m);mpRoundMsg(m);
+    if(m.type==="lobby"||m.type==="welcome")m={...m,editSeq,photoRev};
     if(m.type==="clockPong"&&duel)m.throws=duel.throws;
     if(m.type==="lobby"||m.type==="welcome"||m.type==="start"||m.type==="end")changed();
     if(m.type==="timer"&&m.players)m={...m,players:m.players.map(({avatar,...rest})=>rest)};
@@ -38,6 +41,7 @@ window.pcRoom=function(code,deliver,changed){
     return "";
   }
   function join(id,name,avatar,map){
+    photoRev++;
     if(knownMap(map))selectMap(map);
     if(!mp.players.length)mpSetSeekerIds([id]);
     const p=player(id);
@@ -62,6 +66,7 @@ window.pcRoom=function(code,deliver,changed){
   }
   function remove(id){
     if(!player(id)||ended)return;
+    photosSeen.delete(id);
     const was=leader()?.id===id;
     if(was){
       const next=mp.players.find(p=>!p.bot&&p.id!==id);
@@ -75,6 +80,27 @@ window.pcRoom=function(code,deliver,changed){
   }
   function command(id,m){
     if(leader()?.id!==id||mp.phase!=="lobby")return;
+    if(m.op==="edit"||m.op==="start"&&m.edits){
+      if(!Array.isArray(m.edits)||!m.edits.length||m.edits.length>32)return;
+      // The newest request includes previous unacknowledged taps. Apply each only once.
+      const before=editSeq;
+      for(const e of m.edits){
+        if(!Number.isSafeInteger(e?.seq)||e.seq<=editSeq)continue;
+        if(e.seq!==editSeq+1)break;
+        lobbyEdit(mp,e);
+        editSeq=e.seq;
+      }
+      mp.players=mpDedupePlayers(mp.players);
+      mpSetSeekerIds(mp.seekerIds);
+      const update=mpLobbyMsg();
+      // Keep quick edits on the small direct channel once everyone has the photos.
+      if(mp.players.every(p=>p.bot||photosSeen.get(p.id)===photoRev)){
+        update.keepPhotos=true;
+        update.players=mp.players.map(({avatar,...p})=>p);
+      }
+      send(update,before===editSeq?id:null);
+      if(m.op!=="start"||m.edits.at(-1)?.seq!==editSeq)return;
+    }
     if(m.op==="mode"){duelChoice(m.value===true);renderMpPlayers();send(mpLobbyMsg())}
     if(m.op==="map"&&knownMap(m.value)&&Date.now()-lastMap>500){lastMap=Date.now();selectMap(m.value)}
     if(m.op==="add"&&mpValidSlot(m.value))mpAddBot(m.value);
@@ -87,6 +113,8 @@ window.pcRoom=function(code,deliver,changed){
     const env=typeof data==="string"?mpUnpackPlay(JSON.parse(data)):mpDecodeFrame(new Uint8Array(data));
     if(!env||env.from!==id||!env.msg)return;
     const m=env.msg;
+    if(m.type==="avatar")photoRev++;
+    if(m.photoRev===photoRev&&mp.phase==="lobby")photosSeen.set(id,photoRev);
     if(m.type==="pcCommand"){command(id,m);return}
     if(m.type==="ping"||m.type==="avatar"){
       mpHostHandle(m,id);

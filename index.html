@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-234">
+<meta name="build-version" content="1218-235">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -491,6 +491,7 @@
 #roomRules div{display:flex;gap:6px;margin:8px 0}
 #roomRules button{flex:1;font:inherit;font-size:15px;font-weight:900;padding:12px 0;border:1px solid #556583;border-radius:12px;background:#243354;color:white;opacity:1}
 #roomRules button[aria-pressed=true]{background:#70eacf;color:#142741;border-color:#bafff2}
+#roomRules button,#mpPlayers button,#mpPlayers .mpBotAvatar{touch-action:manipulation}
 #roomRules #ruleFight[aria-pressed=true]{background:#ffc75e;border-color:#ffe090}
 #ruleInfo{font-size:13px;line-height:1.5;color:#ddeaff}
 .fighting :is(#fpTop,#fpPlayers,#topbar,#prompt,#togglePalette,#ghostRadar,#ghostMark,#btnSpecGhost){display:none!important}
@@ -954,7 +955,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-234</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-235</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -5888,7 +5889,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1218-234"></script>
+<script src="arena.js?v=1218-235"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -16904,7 +16905,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-234）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-235）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -16948,6 +16949,7 @@ function pcDrop(){
   const s=pcSession;pcSession=null;
   if(!s)return;
   clearInterval(s.timer);
+  clearTimeout(s.editTimer);
   if(s.link){
     if(mp.myId&&mp.phase!=="end"){
       if(s.link.direct())s.link.send("leave");
@@ -16956,13 +16958,61 @@ function pcDrop(){
     s.link.close();
   }
 }
+// 房主的預覽和伺服器共用同一套規則。空位被真人先佔用時，不能把電腦塞到另一格。
+function lobbyEdit(room,{op,value,seq}){
+  const pl=room.players.find(p=>p.id===value);
+  if(op==="mode"&&typeof value==="boolean")room.battle=value;
+  else if(op==="add"&&mpValidSlot(value)&&room.players.length<8&&!room.players.some(p=>p.slot===value)){
+    room.players.push(mpMakeLobbyBot(room.players,value,"bot-pc-"+seq));
+  }else if(op==="remove"&&pl?.bot){
+    room.players=room.players.filter(p=>p!==pl);
+    room.seekerIds=room.seekerIds.filter(id=>id!==value);
+  }else if(op==="seeker"&&pl){
+    room.seekerIds=room.seekerIds.includes(value)?room.seekerIds.filter(id=>id!==value):room.seekerIds.concat(value);
+  }else return false;
+  return true;
+}
+function pcLobbyView(){
+  const edits=pcSession?.edits;
+  if(!edits?.length||mp.phase!=="lobby"||!pcManager())return mp;
+  const view={battle:mp.battle,players:mp.players.slice(),seekerIds:mp.seekerIds.slice()};
+  for(const edit of edits)lobbyEdit(view,edit);
+  view.players.sort((a,b)=>a.slot-b.slot);
+  return view;
+}
+function pcSendEdits(s,retries=0){
+  // 一起帶上尚未確認的操作，切換直連與中繼時封包先後顛倒也不漏掉前一步。
+  mpSend({type:"pcCommand",op:"edit",edits:s.edits});
+  clearTimeout(s.editTimer);
+  s.editTimer=setTimeout(()=>{
+    if(pcSession!==s||!s.edits.length||mp.phase!=="lobby"||!pcManager())return;
+    if(retries<2){pcSendEdits(s,retries+1);return}
+    s.edits=[];s.editSeq=undefined;
+    renderMpPlayers();s.link.send("resync");
+    mpStatus("房間設定尚未確認，正在重新同步。",true);
+  },1600);
+}
 function pcCommand(op,value){
-  if(!pcSession)return false;
-  if(pcManager()&&mp.phase==="lobby")mpSend({type:"pcCommand",op,value});
+  const s=pcSession;
+  if(!s)return false;
+  if(!pcManager()||mp.phase!=="lobby")return true;
+  if(s.editSeq!==undefined&&["mode","add","remove","seeker"].includes(op)){
+    const view=pcLobbyView();
+    if(op==="mode"&&view.battle===value)return true;
+    if(op==="add"&&view.players.some(p=>p.slot===value))return true;
+    if(s.edits.length>=32){mpStatus("正在同步房間設定，請稍候。");return true}
+    s.edits.push({op,value,seq:s.editSeq+s.edits.length+1});
+    pcSendEdits(s);
+    renderMpPlayers();
+  }else{
+    // 按下開始時，讓伺服器先套用最後一次點選，再驗證隊伍及開局。
+    mpSend({type:"pcCommand",op,value,edits:op==="start"&&s.edits?.length?s.edits:undefined});
+  }
   return true;
 }
 function pcSend(msg){
   if(!pcSession?.link||!mp.welcomed)return;
+  if(mp.phase==="lobby"&&(msg.type==="ping"||msg.type==="pcCommand"))msg.photoRev=pcSession.photoRev;
   if(msg.type==="ping"){msg.phase=mp.phase;msg.round=G.multi?mp.lastStart?.round:null}
   const motion=msg.type==="state";
   if(motion)msg=mpMotion(msg);
@@ -16992,6 +17042,25 @@ function pcReceive(s,data){
   if(!mp.welcomed&&m.type!=="welcome"&&m.type!=="reject"){
     if(m.type==="start")s.start=env;
     return;
+  }
+  if(m.type==="lobby"||m.type==="welcome"){
+    if(m.phase==="lobby"&&(G.multi||mp.phase==="end"))return;
+    const mid=Number(env.mid?.split("-").pop());
+    if(mid&&mid<=s.lobbyMid)return;
+    if(mid)s.lobbyMid=mid;
+    if(m.keepPhotos){
+      if(m.photoRev!==s.photoRev){s.link.send("resync");return}
+      for(const p of m.players)p.avatar=mp.players.find(old=>old.id===p.id)?.avatar||null;
+    }
+    s.photoRev=m.photoRev;
+    if(Number.isSafeInteger(m.editSeq)){
+      s.editSeq=m.editSeq;
+      const owner=m.players.some(p=>p.host&&p.id===(m.myId||mp.myId));
+      s.edits=owner?(s.edits||[]).filter(e=>e.seq>m.editSeq):[];
+      if(!s.edits.length)clearTimeout(s.editTimer);
+    }
+  }else if(m.type==="start"){
+    clearTimeout(s.editTimer);s.edits=[];
   }
   const manager=pcManager();
   mpGuestRelayMsg("",env);
@@ -17656,6 +17725,11 @@ function mpSend(msg){
    點電腦頭像移除），由房主模擬躲藏或找人並同步給所有人；
    名單、開始、被抓、結算都走既有多人流程，鬼可以正常抓到電腦人。 */
 function mpIsBot(pl){ return !!(pl&&pl.bot); }
+function mpMakeLobbyBot(players,slot,id){
+  let n=1;
+  while(players.some(pl=>pl.name==="電腦"+n))n++;
+  return {id,name:"電腦"+n,host:false,bot:true,slot,role:"hider",avatar:null,style:n%2?"U":"X"};
+}
 function mpAddBot(slot){
   if(pcCommand("add",slot))return;
   if(!mp.isHost||mp.phase!=="lobby"||mp.players.length>=8) return;
@@ -17664,11 +17738,7 @@ function mpAddBot(slot){
     slot=mpFirstEmptySlot(mp.players);
   if(slot<0) return;
   ensureAudio(); sfxPop();
-  var n=1;
-  while(mp.players.some(function(pl){ return pl.name==="電腦"+n; })) n++;
-  var bot={ id:"bot-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8),
-    name:"電腦"+n, host:false, bot:true, slot:slot, role:"hider", avatar:null,
-    style:(n%2?"U":"X") };
+  var bot=mpMakeLobbyBot(mp.players,slot,"bot-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8));
   mp.players.push(bot);
   mp.players=mpDedupePlayers(mp.players);
   mpBroadcast(mpLobbyMsg());
@@ -17983,20 +18053,29 @@ function renderMpPlayers(){
     mpSetSeekerIds(valid);
   }else mpSyncRoles();
   var box=$("mpPlayers");
+  const view=pcLobbyView(),{players,battle}=view;
+  const isGhost=view===mp?mpIsSeekerId:id=>view.seekerIds.includes(id);
+  const canEdit=pcManager()&&mp.phase==="lobby";
+  // 確認時畫面相同就保留按鈕，避免手指剛按著下一個空位時被重建。
+  if(pcSession&&mp.phase==="lobby"&&players.length){
+    const key=JSON.stringify([mp.myId,mp.roomCode,canEdit,battle,players.map(p=>[p.slot,p.id,p.name,p.host,p.bot,isGhost(p.id)])]);
+    if(box.firstChild&&key===box.lobbyKey&&players.every((p,i)=>p.avatar===box.photos[i]))return;
+    box.lobbyKey=key;box.photos=players.map(p=>p.avatar);
+  }else box.lobbyKey=box.photos=null;
   box.innerHTML="";
-  if(!mp.players.length) return;
+  if(!players.length) return;
   var head=document.createElement("div");
   head.className="mpLabel mpPlayersHead";
-  var seekerCount=mp.players.filter(function(pl){return mpIsSeekerId(pl.id);}).length;
-  head.innerHTML="<span>👥 人員 <b>"+mp.players.length+" / 8</b></span><small>🔴 鬼 "+seekerCount+" 人・🟢 躲的人 "+(mp.players.length-seekerCount)+" 人</small>";
-  if(mp.battle)head.querySelector("small").textContent="鬼隊 "+seekerCount+" 人 ・ 人隊 "+(mp.players.length-seekerCount)+" 人";
+  var seekerCount=players.filter(function(pl){return isGhost(pl.id);}).length;
+  head.innerHTML="<span>👥 人員 <b>"+players.length+" / 8</b></span><small>🔴 鬼 "+seekerCount+" 人・🟢 躲的人 "+(players.length-seekerCount)+" 人</small>";
+  if(battle)head.querySelector("small").textContent="鬼隊 "+seekerCount+" 人 ・ 人隊 "+(players.length-seekerCount)+" 人";
   box.appendChild(head);
   var grid=document.createElement("div"); grid.className="mpPlayerGrid"; box.appendChild(grid);
-  mp.players.forEach(function(pl){
+  players.forEach(function(pl){
     var row=document.createElement("div");
     row.className="mpPlayer";
     row.style.order=(mpValidSlot(pl.slot)?pl.slot:7)+1; /* 照格子位置排，電腦留在點的那一格 */
-    var isSeeker=mpIsSeekerId(pl.id);
+    var isSeeker=isGhost(pl.id);
     var avaEl;
     if(mpValidAvatar(pl.avatar)){
       avaEl=document.createElement("img"); avaEl.className="mpAva"; avaEl.src=pl.avatar; avaEl.alt="";
@@ -18005,7 +18084,7 @@ function renderMpPlayers(){
         avaEl.innerHTML='<svg width="25" height="25" viewBox="0 0 24 24" role="img" aria-label="鬼"><path fill="#b9ecff" d="M3 21V10a9 9 0 0 1 18 0v11l-4-3-5 4-5-4z"/><g fill="#15112e"><ellipse cx="8.5" cy="9" rx="1.7" ry="3"/><ellipse cx="15.5" cy="9" rx="1.7" ry="3"/><ellipse cx="12" cy="14" rx="1.3" ry="2"/></g></svg>';
       }else avaEl.textContent=pl.bot?"🤖":"🙂";
     }
-    if(pcManager()&&mp.phase==="lobby"&&pl.bot){
+    if(canEdit&&pl.bot){
       /* 移除電腦：點電腦頭像就移除，不再有移除按鈕 */
       avaEl.classList.add("mpBotAvatar");
       avaEl.title="點頭像移除"+pl.name;
@@ -18030,9 +18109,9 @@ function renderMpPlayers(){
     var role=document.createElement("span");
     role.className="mpRole"+(isSeeker?" seeker":" hide");
     role.textContent=isSeeker?"👻 鬼":"躲的人";
-    if(mp.battle)role.textContent=isSeeker?"👻 鬼隊":"人隊";
+    if(battle)role.textContent=isSeeker?"👻 鬼隊":"人隊";
     row.appendChild(role);
-    if(pcManager()&&mp.phase==="lobby"){
+    if(canEdit){
       var setBtn=document.createElement("button");
       setBtn.type="button"; setBtn.className="mpSetSeeker";
       setBtn.textContent=isSeeker?"設定人":"設定鬼";
@@ -18043,8 +18122,8 @@ function renderMpPlayers(){
     grid.appendChild(row);
   });
   for(var ei=0;ei<8;ei++){
-    if(mp.players.some(function(pl){ return pl.slot===ei; })) continue;
-    var canAddBot=pcManager()&&mp.phase==="lobby";
+    if(players.some(function(pl){ return pl.slot===ei; })) continue;
+    var canAddBot=canEdit;
     var empty=document.createElement(canAddBot?"button":"div");
     if(canAddBot) empty.type="button";
     empty.className="mpPlayer mpEmpty";
@@ -18058,25 +18137,25 @@ function renderMpPlayers(){
     }
     grid.appendChild(empty);
   }
-  var seekerName=mpSeekerNames().join("、")||"房主";
+  var seekerName=players.filter(p=>isGhost(p.id)).map(p=>p.name+(p.id===mp.myId?"（你）":"")).join("、")||"房主";
   $("mpSeekerInfo").textContent="👻 鬼（找的人）："+seekerName+
-    (pcManager()&&mp.phase==="lobby"?"　・　點人員卡「設定鬼／設定人」切換，可多人當鬼（電腦也可以）；點空位加電腦、點電腦頭像移除":"");
+    (canEdit?"　・　點人員卡「設定鬼／設定人」切換，可多人當鬼（電腦也可以）；點空位加電腦、點電腦頭像移除":"");
   $("mpSeekerRow").classList.toggle("show",mp.phase==="lobby"&&!!mp.roomCode);
   var startBtn=$("mpStart");
-  duelChoice(mp.battle);
-  startBtn.classList.toggle("show",pcManager()&&mp.phase==="lobby");
-  var hiderCount=mp.players.length-seekerCount;
-  var canStart=mp.players.length>=2&&seekerCount>=1&&hiderCount>=1;
+  drawLobbyRules(battle);
+  startBtn.classList.toggle("show",canEdit);
+  var hiderCount=players.length-seekerCount;
+  var canStart=players.length>=2&&seekerCount>=1&&hiderCount>=1;
   startBtn.disabled=!canStart;
   startBtn.classList.toggle("hasPlayers",canStart);
-  var botCount=mp.players.filter(mpIsBot).length;
-  startBtn.textContent=mp.players.length<2
+  var botCount=players.filter(mpIsBot).length;
+  startBtn.textContent=players.length<2
     ? "等待朋友加入，或點空位加電腦"
     : seekerCount<1 ? "還沒有鬼，點一位人員「設定鬼」"
 
     : hiderCount<1 ? "請設定人隊成員或點空位加電腦"
-    : "✨ 開始多人遊戲（"+mp.players.length+" 人・"+seekerCount+" 個鬼"+(botCount?"，含電腦 "+botCount:"")+"）✨";
-  if(mp.battle&&canStart)startBtn.textContent="⚔️ 開始對戰（"+mp.players.length+" 人）";
+    : "✨ 開始多人遊戲（"+players.length+" 人・"+seekerCount+" 個鬼"+(botCount?"，含電腦 "+botCount:"")+"）✨";
+  if(battle&&canStart)startBtn.textContent="⚔️ 開始對戰（"+players.length+" 人）";
 }
 /* ---- 遠端玩家人物 ---- */
 function mpNameSprite(name){
@@ -19866,14 +19945,15 @@ function duelBot(id,dt){
   Object.assign(r,{x:v.x,y:v.y,z:v.z,face:v.face,run:v.run,climb:v.climb,hidden:false});
 }
 
-function duelChoice(on){
-  mp.battle=!!on;document.querySelector("#roomRules strong").textContent=mp.battle?"目前模式　⚔ 對戰模式":"目前模式　躲貓貓";
+function duelChoice(on){mp.battle=!!on;drawLobbyRules(mp.battle)}
+function drawLobbyRules(battle){
+  document.querySelector("#roomRules strong").textContent=battle?"目前模式　⚔ 對戰模式":"目前模式　躲貓貓";
   const can=pcManager()&&mp.phase==="lobby";
   for(const id of ["ruleHide","ruleFight"]){
     $(id).disabled=!can;
-    $(id).setAttribute("aria-pressed",String((id==="ruleFight")===mp.battle));
+    $(id).setAttribute("aria-pressed",String((id==="ruleFight")===battle));
   }
-  $("ruleInfo").textContent=mp.battle?"鬼隊在北、人隊在南。"+DUEL_TIMING+"。全員配備水槍。按住發射鍵連射，走過地上的水槍就能換槍。每條命有 3 顆手榴彈，按住預覽落點，放開投擲，落地 1.5 秒後爆炸。每人 "+DUEL_HP+" 滴血，水槍命中扣 1 滴。手榴彈中心扣 10 滴，2 公尺內越遠傷害越低，不傷隊友和自己。被擊倒 "+(DUEL_RESPAWN_MS/1000)+" 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
+  $("ruleInfo").textContent=battle?"鬼隊在北、人隊在南。"+DUEL_TIMING+"。全員配備水槍。按住發射鍵連射，走過地上的水槍就能換槍。每條命有 3 顆手榴彈，按住預覽落點，放開投擲，落地 1.5 秒後爆炸。每人 "+DUEL_HP+" 滴血，水槍命中扣 1 滴。手榴彈中心扣 10 滴，2 公尺內越遠傷害越低，不傷隊友和自己。被擊倒 "+(DUEL_RESPAWN_MS/1000)+" 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
 }
 for(const id of ["ruleHide","ruleFight"])$(id).onclick=()=>{
   if(pcCommand("mode",id==="ruleFight"))return;
@@ -22443,7 +22523,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-234";
+  var BUILD="1218-235";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
