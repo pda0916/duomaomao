@@ -7,7 +7,10 @@ function controls({at,advance}){
     at,advance,
     drop:k=>Object.assign(duel.drops[0],{x:0,y:0,z:3,k,until:0}),
     gear:()=>[playerHand.weaponId,+$('btnAction').dataset.water,duel.gear.b,duel.models[0].visible],
-    rival:()=>mpHostHandle({type:'state',x:0,y:0,z:3,face:0,tick:Date.now()},'c'),
+    walk:id=>mpHostHandle({type:'state',x:0,y:0,z:3,face:0,tick:Date.now()},id),
+    pickup:()=>mpHostHandle({type:'battlePickup',index:0,at:duel.at},'c'),
+    self:()=>[duel.gear[mp.myId],$('btnClimb').textContent,$('btnClimb').classList.contains('pickupReady')],
+    walkHere:()=>playerPos.set(0,0,3),
     seek:()=>{
       MESH_COLLIDERS.length=0;SURFACES.length=0;colliders.length=0
       G.phase=mp.phase='seekPhase'
@@ -38,11 +41,26 @@ async function scenario({a,b,both,send,epoch,map,pages}){
   await start(false)
   await both('flat')
   await both('drop',2)
+  await b('tick',-500)
+  await pages[1].keyboard.press('r')
+  assert(!(await b('drain')).some(m=>m.type==='battlePickup'))
+  await a('at',1000)
+  await a('pickup')
+  assert((await a('gear'))[3])
+  await a('walk','b')
+  await a('tick',1000)
   await b('tick',1000)
+  assert.deepEqual(await b('self'),[1,'撿起',true])
+  assert.deepEqual(await b('gear'),[1,1,1,true],'Walking over a drop must not preview it')
+  assert.equal((await a('gear'))[2],1,'Movement alone must not change guns on the host')
+  assert(!(await b('drain')).some(m=>m.type==='battlePickup'))
+  await pages[1].locator('#btnClimb').tap({timeout:3000})
+  await b('tick',1005)
   assert.deepEqual(await b('gear'),[2,2,1,false],'Preview before receiving the host result')
   await b('tick',1020)
   await a('at',1080)
   const packets=await send(b,a)
+  assert.equal(packets.filter(m=>m.type==='battlePickup').length,1)
   assert.equal(packets.filter(m=>m.type==='state').length,1)
   assert.equal((await a('gear'))[2],2,'Host should pick up on receipt, before the next tick')
   await b('at',1160);await send(a,b);await b('tick',1160)
@@ -51,16 +69,24 @@ async function scenario({a,b,both,send,epoch,map,pages}){
   // A rival reaches the same gun first. The preview rolls back on confirmation.
   await both('drop',3)
   await b('tick',1200)
+  assert.deepEqual(await b('gear'),[2,2,2,true])
+  await pages[1].keyboard.press('r')
+  await b('tick',1210)
   assert.deepEqual(await b('gear'),[3,3,2,false])
-  await a('at',1200);await a('rival');await send(a,b);await b('tick',1280)
+  await a('at',1200);await a('walk','c');await a('pickup');await send(a,b);await b('tick',1280)
   assert.deepEqual(await b('gear'),[2,2,2,false])
   await b('drop',4);await b('tick',1500)
+  await pages[1].keyboard.press('r');await b('tick',1500)
   assert.deepEqual(await b('gear'),[4,4,2,false])
   for(const t of [2301,2321]){
     await b('tick',t)
     assert.deepEqual(await b('gear'),[2,2,2,true],'No confirmation should restore the gun and drop')
   }
-  console.log('PASS pickup first tick, one motion, immediate host confirmation, rival and timeout rollback')
+  await a('drop',4);await a('walkHere');await a('tick',2500)
+  assert.deepEqual(await a('self'),[1,'撿起',true])
+  await pages[0].keyboard.press('r');await a('tick',2520)
+  assert.deepEqual(await a('self'),[4,'撿起',false])
+  console.log('PASS manual touch and R pickup only, host, guest, rival and timeout rollback')
 
   await Promise.all(pages.map(p=>p.reload()))
   await start(true)

@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-237">
+<meta name="build-version" content="1219-238">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -448,6 +448,11 @@
 #hud #joy{transform-origin:bottom left;scale:var(--joyScale,1);left:12px}
 #hud #btnAction{right:calc(52px + env(safe-area-inset-right,0px));bottom:calc(136px + env(safe-area-inset-bottom,0px) + var(--bottom-padding,0px));width:132px;height:132px;font-size:24px} /* 鬼愛的小手：在爬與跳躍正上方、放大 */
 #hud #btnClimb{right:calc(130px + env(safe-area-inset-right,0px));bottom:calc(40px + env(safe-area-inset-bottom,0px) + var(--bottom-padding,0px))}
+.fighting #hud #btnClimb{background:#1a2944db;color:#e4edf9;border-color:#cadcf388}
+.fighting #hud #btnClimb.pickupReady{
+  color:#3b2305;background:linear-gradient(#ffed92,#ffae36);border-color:#fff8c5;
+  box-shadow:0 0 0 3px #fcad28aa,0 0 20px #ffcd4fbd,0 4px 8px #17203955
+}
 #hud #btnJump{right:var(--jumpX,118px)}
 #options{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#100c1ac2;padding:12px;pointer-events:auto}
 #options[hidden],#moves[hidden],#tools [hidden]{display:none}
@@ -1040,7 +1045,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-237</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-238</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -5974,7 +5979,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-237"></script>
+<script src="arena.js?v=1219-238"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -13910,6 +13915,7 @@ function pressClimb(){
   if(duel&&!duelReady())return;
   ensureAudio();
   if(!activePlay()||paused||G.mpFound) return;
+  if(duel){duelPressPickup();return}
   if(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker") return;
   if(G.checking || G.jumpT>0) return;
   if(G.climb){
@@ -16609,7 +16615,7 @@ function mpFastBind(c,dc){
     const m=env.msg;
     if(mp.isHost){
       if(m.type==="state"){mpReceiveMotion(c.id,m,false);return}
-      if(m.type==="battleSwing"||m.type==="battleThrow"||m.type==="swing")mpRelayHostMsg(env);
+      if(m.type==="battleSwing"||m.type==="battleThrow"||m.type==="battlePickup"||m.type==="swing")mpRelayHostMsg(env);
     }else if(c.id===mp.hostId&&mpFastType(m)){
       mpGuestRelayMsg("",env);
     }
@@ -16991,7 +16997,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-237）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-238）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -17799,7 +17805,7 @@ function mpSend(msg){
       return;
     }
     const env=mpEnvelope(msg);
-    if((msg.type==="battleSwing"||msg.type==="battleThrow"||msg.type==="swing")&&mpFastReady(mp.hostId)&&mpFastSend(mp.hostId,mpEncodePlay(env)))return;
+    if((msg.type==="battleSwing"||msg.type==="battleThrow"||msg.type==="battlePickup"||msg.type==="swing")&&mpFastReady(mp.hostId)&&mpFastSend(mp.hostId,mpEncodePlay(env)))return;
     mpRelayPublish(mpTopic(mp.roomCode,"host"),env);
     return;
   }
@@ -18439,6 +18445,12 @@ function mpApplyRemotePaint(id,parts){
 }
 /* ---- 房主處理玩家訊息 ---- */
 function mpHostHandle(msg,fromId){
+  if(msg.type==="battlePickup"){
+    if(mp.isHost&&duelReady()&&msg.at===duel.at&&Number.isInteger(msg.index)&&
+       mp.players.some(p=>p.id===fromId&&!p.bot)&&duelTakeDrop(fromId,mpHostNow(),msg.index))
+      duelSendState({...duel.hp});
+    return;
+  }
   if(duel&&msg.type==="state"){
     if(msg.packed)duel.packed.add(fromId);else duel.packed.delete(fromId);
   }
@@ -18451,8 +18463,6 @@ function mpHostHandle(msg,fromId){
       hostNow:Date.now(), hostId:mp.myId, hostEpoch:mp.hostEpoch||0 });
   }else if(msg.type==="state"){
     if(mpApplyState(fromId,msg)===false)return;
-    // 連續收到多筆移動時也要檢查中間那一步，不等下一輪模擬才撿槍。
-    if(duel&&mp.isHost&&duelReady()&&duelTakeDrop(fromId,mpHostNow()))duelSendState({...duel.hp});
     if(!msg.direct) mpBroadcastMove({ type:"state", from:fromId, tick:msg.tick, x:msg.x, y:msg.y, z:msg.z, face:msg.face,
       hidden:msg.hidden, found:msg.found, pose:msg.pose, style:msg.style, climb:msg.climb, jump:msg.jump, run:msg.run,
       name:msg.name, role:msg.role, seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length },fromId);
@@ -18891,37 +18901,47 @@ function duelNearbyDrop(id,now){
   }
   return index;
 }
-function duelTakeDrop(id,now){
-  const drop=duel.drops[duelNearbyDrop(id,now)];
+function duelTakeDrop(id,now,requested){
+  const index=duelNearbyDrop(id,now);
+  if(requested!==undefined&&requested!==index)return false;
+  const drop=duel.drops[index];
   if(!drop)return false;
   duel.gear[id]=drop.k;
   drop.until=now+8000;
   return true;
 }
-function duelPreviewPickup(now){
-  const id=mp.myId,gear=duel.gear[id],pending=duel.pickup;
-  // 只預覽手上的模型、按鈕和水柱。有人先撿、陣亡或逾時就回到伺服器的配備。
-  if(pending&&(!duel.hp[id]||gear!==pending.from||duel.drops[pending.index].until>now||now>=pending.expires))
-    duel.pickup=null;
+const climbTitle=$("btnClimb").title;
+function duelPressPickup(){
+  if(!duelReady()||duel.pickup||!duel.hp[mp.myId])return;
+  const now=mpHostNow(),id=mp.myId;
   const index=duelNearbyDrop(id,now);
-  if(index===duel.lastNearby)return;
-  duel.lastNearby=index;
-  if(index<0)return;
-  duel.pickup={index,k:duel.drops[index].k,from:gear,expires:now+800};
-  // 跨進撿取範圍時提前送出這一步。這幀若已同步過相同位置就不重送。
+  if(index<0){showToast("靠近不同的水槍再撿起",900);return}
+  if(mp.isHost){
+    if(duelTakeDrop(id,now,index))duelSendState({...duel.hp});
+    return;
+  }
+  // 只在按下時預覽指定的槍。先同步位置，伺服器仍會檢查距離及遮擋。
+  duel.pickup={index,k:duel.drops[index].k,from:duel.gear[id],expires:now+800};
   if(duel.sentX!==playerPos.x||duel.sentZ!==playerPos.z||duel.sentHeight!==playerPos.y){
     sendPlayerMotion();mp.stateAcc=0;
   }
+  mpSend({type:"battlePickup",at:duel.at,index});
 }
 function duelShownGun(){return duel.pickup?.k||duel.gear[mp.myId]||1}
 function duelGearTick(){
-  const now=mpHostNow();
-  if(duelReady()){
-    if(mp.isHost){
-      let picked=false;
-      for(const {id} of mp.players)if(duelTakeDrop(id,now))picked=true;
-      if(picked)duelSendState({...duel.hp});
-    }else duelPreviewPickup(now);
+  const now=mpHostNow(),ready=duelReady(),id=mp.myId,pending=duel.pickup;
+  if(ready&&mp.isHost){
+    let picked=false;
+    for(const p of mp.players)if(p.bot&&duelTakeDrop(p.id,now))picked=true;
+    if(picked)duelSendState({...duel.hp});
+  }
+  if(pending&&(!duel.hp[id]||duel.gear[id]!==pending.from||duel.drops[pending.index].until>now||now>=pending.expires))
+    duel.pickup=null;
+  const nearby=ready&&!duel.pickup?duelNearbyDrop(id,now):-1;
+  if(nearby!==duel.lastNearby){
+    duel.lastNearby=nearby;
+    $("btnClimb").classList.toggle("pickupReady",nearby>=0);
+    $("btnClimb").title=nearby<0?"靠近地上的水槍，按撿起或 R 鍵換槍":"撿起"+duelWeapons[duel.drops[nearby].k].name+"（R 鍵）";
   }
   duel.models.forEach((group,i)=>{
     group.visible=now>=duel.drops[i].until&&duel.pickup?.index!==i;
@@ -18947,6 +18967,8 @@ function duelGearTick(){
 }
 function duelCleanup(){
   if(!duel)return;
+  $("btnClimb").title=climbTitle;
+  $("btnClimb").classList.remove("pickupReady");
   hideBattleRadar();
   $("headHp").replaceChildren();$("headHp").hidden=true;
   $("hud").classList.remove("battleOut");
@@ -18965,7 +18987,7 @@ function duelCleanup(){
 }
 const DUEL_PREP_MS=3000,DUEL_MS=120000,DUEL_HP=20,DUEL_RESPAWN_MS=10000,DUEL_SHIELD_MS=3000;
 const DUEL_TIMING=`倒數 ${DUEL_PREP_MS/1000} 秒，水槍戰 ${DUEL_MS/1000} 秒，重生後無敵 ${DUEL_SHIELD_MS/1000} 秒`;
-$("soloBattleRules").textContent=DUEL_TIMING+"。每條命 3 顆手榴彈，按住預覽、放開投擲，落地 1.5 秒後爆炸。";
+$("soloBattleRules").textContent=DUEL_TIMING+"。靠近水槍，按「撿起」或 R 鍵換槍。每條命 3 顆手榴彈，按住預覽、放開投擲，落地 1.5 秒後爆炸。";
 function duelTime(){return duel.at+DUEL_MS-mpHostNow()}
 function duelLeaders(){
   let kills=0;
@@ -20039,7 +20061,7 @@ function drawLobbyRules(battle){
     $(id).disabled=!can;
     $(id).setAttribute("aria-pressed",String((id==="ruleFight")===battle));
   }
-  $("ruleInfo").textContent=battle?"鬼隊在北、人隊在南。"+DUEL_TIMING+"。全員配備水槍。按住發射鍵連射，走過地上的水槍就能換槍。每條命有 3 顆手榴彈，按住預覽落點，放開投擲，落地 1.5 秒後爆炸。每人 "+DUEL_HP+" 滴血，水槍命中扣 1 滴。手榴彈中心扣 10 滴，2 公尺內越遠傷害越低，不傷隊友和自己。被擊倒 "+(DUEL_RESPAWN_MS/1000)+" 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
+  $("ruleInfo").textContent=battle?"鬼隊在北、人隊在南。"+DUEL_TIMING+"。全員配備水槍。按住發射鍵連射，靠近地上的水槍，按「撿起」或 R 鍵才會換槍。每條命有 3 顆手榴彈，按住預覽落點，放開投擲，落地 1.5 秒後爆炸。每人 "+DUEL_HP+" 滴血，水槍命中扣 1 滴。手榴彈中心扣 10 滴，2 公尺內越遠傷害越低，不傷隊友和自己。被擊倒 "+(DUEL_RESPAWN_MS/1000)+" 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
 }
 for(const id of ["ruleHide","ruleFight"])$(id).onclick=()=>{
   if(pcCommand("mode",id==="ruleFight"))return;
@@ -20491,7 +20513,7 @@ function duelHud(){
   const shield=Math.ceil(duelShieldMs(mp.myId)/1000);
   const key=[wait,shield,ghost,...duel.kills,remaining,duelShownGun(),G.mpFound,hp,sec,show,G.climb,G.grounded].join("/");
   if(duel.hudKey===key)return;duel.hudKey=key;
-  $("btnClimb").textContent=G.climb?"放手":"爬";$("btnJump").textContent=G.grounded?"跳躍":"二段跳";
+  $("btnClimb").textContent="撿起";$("btnJump").textContent=G.grounded?"跳躍":"二段跳";
   $("battleHUD").hidden=!show;
   $("reviveClock").hidden=!show||!respawning;
   if(respawning)$("reviveSeconds").textContent=String(wait);
@@ -21963,7 +21985,7 @@ function settings(){
   if(duel)$("crosshair").classList.remove("waterAim");
   $("options").hidden=false;$("optionTitle").textContent=paused?"已暫停 · 遊戲設定":"遊戲設定 · 多人遊戲仍在進行";
   mpShowNetwork();
-  $("optionNote").textContent=duel?"爬牆和跳躍時也能連射，按「放手」或「跳躍」離牆。點手榴彈直接投擲，按住拖曳可調整落點，放開就丟。每條命 3 顆，落地 1.5 秒後爆炸，爆炸半徑 2 公尺，中心扣 10 滴。電腦按 G 投擲、右鍵切換瞄準，按住左鍵或 E 連射。":"按鍵會配合螢幕寬度調整。電腦 X 站立，C 殭屍，Z 趴下，B 坐下，F 舉手；空白鍵二段跳、R 爬牆/爬樹/爬柱子。";
+  $("optionNote").textContent=duel?"靠近不同的水槍時，按亮起的「撿起」或 R 鍵換槍。跳躍時也能連射。點手榴彈直接投擲，按住拖曳可調整落點，放開就丟。每條命 3 顆，落地 1.5 秒後爆炸，爆炸半徑 2 公尺，中心扣 10 滴。電腦按 G 投擲、右鍵切換瞄準，按住左鍵或 E 連射。":"按鍵會配合螢幕寬度調整。電腦 X 站立，C 殭屍，Z 趴下，B 坐下，F 舉手；空白鍵二段跳、R 爬牆/爬樹/爬柱子。";
   $("resumeGame").textContent=paused?"繼續遊戲":"返回遊戲";
 }
 function resumePlay(){
@@ -22623,7 +22645,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-237";
+  var BUILD="1219-238";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

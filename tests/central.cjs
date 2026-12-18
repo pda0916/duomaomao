@@ -80,8 +80,13 @@ function install(){
     place:({x,z})=>{playerPos.set(x,0,z);sendPlayerMotion()},
     pickup:async()=>{
       const d=duel.drops.find(d=>!d.until&&d.k!==duel.gear[mp.myId])
+      const original=duel.gear[mp.myId]
       playerPos.set(d.x,d.y,d.z)
+      sendPlayerMotion()
+      await new Promise(r=>setTimeout(r,350))
+      if(duel.gear[mp.myId]!==original||playerHand.weaponId!==original)throw Error('Auto pickup on movement')
       const start=performance.now()
+      $('btnClimb').dispatchEvent(new PointerEvent('pointerdown',{button:0,pointerType:'touch'}))
       duelGearTick()
       const shown=playerHand.weaponId,preview=performance.now()-start
       while(duel.gear[mp.myId]!==d.k&&performance.now()-start<5000)
