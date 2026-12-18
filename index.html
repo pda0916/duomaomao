@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-229">
+<meta name="build-version" content="1218-230">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -509,6 +509,7 @@
 #battleClock.urgent{color:#ff6868}
 #battlePhase{font-size:11px;letter-spacing:2px;padding-left:2px;color:#a4f8e3}
 .preparing #battlePhase{color:#ffe3a3}
+#battlePhase.protected{color:#9eedff;font-size:12px;letter-spacing:.5px;padding-left:0}
 .teamScore{display:grid;justify-items:center;gap:1px;background:#0f2636ef;color:#88ffe1;font-size:11px;padding:4px 13px 4px 9px;border-radius:12px 0 0 12px;margin-right:-6px;min-width:68px}
 .teamScore.ghost{background:#341c2aef;color:#ffaca6}
 .teamScore b{font:900 18px/1 system-ui;color:white;font-variant-numeric:tabular-nums}
@@ -686,6 +687,8 @@ body.fighting #crosshair.waterAim.onTarget{color:#ff5963}
 .headGauge div{border:1px solid #09162b;padding:1px;height:7px;background:#192840;border-radius:5px;box-shadow:0 1px 2px #0006}
 .headGauge i{display:block;border-radius:3px;height:100%;background:#47ffbf}
 .headGauge.foe i{background:#ff5868}
+.headGauge.shielded div{border-color:#b8f4ff;box-shadow:0 0 0 1px #055996,0 0 6px #31baff}
+.headGauge.shielded b::before{content:"";display:inline-block;vertical-align:-1px;margin-right:2px;width:10px;height:12px;background:linear-gradient(90deg,#b8f4ff 50%,#3ac8ff 50%);clip-path:polygon(50% 0,100% 17%,94% 63%,77% 83%,50% 100%,23% 83%,6% 63%,0 17%)}
 #hud #btnGrenade{
   position:absolute;z-index:7;pointer-events:auto;touch-action:none;cursor:pointer;
   right:calc(11px + env(safe-area-inset-right,0px));bottom:calc(147px + 128px * var(--buttonScale,1) + env(safe-area-inset-bottom,0px));
@@ -947,7 +950,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至中央伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-229</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-230</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -5881,7 +5884,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1218-229"></script>
+<script src="arena.js?v=1218-230"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -16892,7 +16895,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-229）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-230）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -17489,7 +17492,10 @@ function mpPlayerLeft(id){
   mpBroadcast(mpLobbyMsg());
   mpBroadcast({ type:"left", id:id, name:gone?gone.name:"玩家" });
   renderMpPlayers();
-  if(duel){duel.hp[id]=0;return;}
+  if(duel){
+    if(duel.hp[id])delete duel.revive[id];
+    duel.hp[id]=0;return;
+  }
   if(mp.phase!=="lobby"){
     if(wasSeeker&&!(mp.seekerIds&&mp.seekerIds.length)){
       /* 唯一一位鬼當掉/離開：有電腦人就讓電腦接替當鬼，其他人繼續玩；
@@ -18754,8 +18760,8 @@ function duelCleanup(){
   equipDuelHand(playerHand,0);
   for(let r of Object.values(mp.remotes))equipDuelHand(r.kid?.hand,0);
 }
-const DUEL_PREP_MS=3000,DUEL_MS=120000,DUEL_HP=20,DUEL_RESPAWN_MS=10000;
-const DUEL_TIMING=`倒數 ${DUEL_PREP_MS/1000} 秒，水槍戰 ${DUEL_MS/1000} 秒`;
+const DUEL_PREP_MS=3000,DUEL_MS=120000,DUEL_HP=20,DUEL_RESPAWN_MS=10000,DUEL_SHIELD_MS=3000;
+const DUEL_TIMING=`倒數 ${DUEL_PREP_MS/1000} 秒，水槍戰 ${DUEL_MS/1000} 秒，重生後無敵 ${DUEL_SHIELD_MS/1000} 秒`;
 $("soloBattleRules").textContent=DUEL_TIMING+"。每條命 3 顆手榴彈，按住預覽、放開投擲，落地 1.5 秒後爆炸。";
 function duelTime(){return duel.at+DUEL_MS-mpHostNow()}
 function duelLeaders(){
@@ -18797,7 +18803,12 @@ function duelScore(){
   const [g,h]=duel.kills;
   mpEndGame(g===h?null:g>h,g===h?"平手！":g>h?"鬼隊獲勝！":"人隊獲勝！","時間到！擊殺數　鬼隊 "+g+"：人隊 "+h);
 }
-function duelWait(id){return clamp(Math.ceil(((duel.revive[id]||0)-mpHostNow())/1000),0,DUEL_RESPAWN_MS/1000)}
+// 共用原有的重生時間欄位。陣亡時記預定時間，存活時記實際重生時間，重連也沿用同一個倒數。
+function duelWait(id){return duel.hp[id]?0:clamp(Math.ceil(((duel.revive[id]||0)-mpHostNow())/1000),0,DUEL_RESPAWN_MS/1000)}
+function duelShieldMs(id){
+  const born=duel.revive[id];
+  return born&&duel.hp[id]?clamp(born+DUEL_SHIELD_MS-mpHostNow(),0,DUEL_SHIELD_MS):0;
+}
 function duelRevive(id){
   const self=id===mp.myId,r=mp.remotes[id],bot=mp.botStates[id],kid=self?player:r?.kid;
   const [x,z]=duel.starts[id]||MAP_SPAWN[currentBase],face=mpIsSeekerId(id)?0:Math.PI;
@@ -18821,11 +18832,18 @@ function duelRevive(id){
   for(let v of [bot,r,mp.lastStates[id]])if(v)Object.assign(v,{x,y:0,z,face,run:0,climb:false,jump:false,found:false,foundShown:false,hidden:false});
 }
 function duelRespawns(){
+  const now=mpHostNow();
   let hp=null;
   for(let {id} of mp.players){
-    if(!duel.revive[id]||duelWait(id)>0)continue;
+    const at=duel.revive[id];
+    if(!at)continue;
+    if(duel.hp[id]){
+      if(now>=at+DUEL_SHIELD_MS)delete duel.revive[id];
+      continue;
+    }
+    if(now<at)continue;
     if(!hp)hp={...duel.hp};
-    hp[id]=DUEL_HP;delete duel.revive[id];duel.gear[id]=1;
+    hp[id]=DUEL_HP;duel.revive[id]=now;duel.gear[id]=1;
   }
   if(hp)duelSendState(hp);
 }
@@ -18943,6 +18961,10 @@ function duelHeadHealth(){
       bar.text.textContent=hp;
       bar.fill.style.width=(hp/DUEL_HP*100)+"%";
       bar.el.classList.toggle("foe",!ally);
+    }
+    const shield=duelShieldMs(p.id)>0;
+    if(bar.shield!==shield){
+      bar.shield=shield;bar.el.classList.toggle("shielded",shield);
     }
     if(bar.x!==x||bar.y!==y){
       bar.x=x;bar.y=y;bar.el.style.transform="translate("+x+"px,"+y+"px)";
@@ -19110,7 +19132,7 @@ function grenadeImpact(g){
     const d=Math.hypot(target.x-land.x,target.y-(land.y-.055),target.z-land.z);
     const amount=grenadeDamage(d);
     if(!amount||duelBlocked(land,new THREE.Vector3(target.x,target.y+.19,target.z)))continue;
-    duelDamage(hp,g.by,id,amount);
+    if(!duelDamage(hp,g.by,id,amount))continue;
     if(!victim||!hp[id])victim=id;
   }
   // 一顆炸到多人也只同步一次血量與擊殺數。
@@ -19608,15 +19630,18 @@ function duelTransferKills(from,to){
   }
 }
 function duelDamage(hp,id,victim,amount){
+  if(!hp[victim]||duelShieldMs(victim)>0)return false;
   hp[victim]=Math.max(0,hp[victim]-amount);
   if(hp[victim]===0){
     duel.kills[mpIsSeekerId(victim)?1:0]++;
     duel.playerKills[id]=(duel.playerKills[id]||0)+1;
     duel.revive[victim]=mpHostNow()+DUEL_RESPAWN_MS;
   }
+  return true;
 }
 function duelPublish(id,victim,k){
-  const hp={...duel.hp};duelDamage(hp,id,victim,1);
+  const hp={...duel.hp};
+  if(!duelDamage(hp,id,victim,1))return;
   duelSendState(hp,{by:id,victim,k,impact:true});
 }
 
@@ -19702,11 +19727,11 @@ function duelBot(id,dt){
   ai.scan-=dt;ai.wait-=dt;ai.repath-=dt;ai.detour-=dt;ai.step-=dt;
   v.run=v.climb=0;
   // Stagger visibility tests across frames. Prefer a clear shot to a nearer enemy behind cover.
-  if(ai.scan<=0||!duel.hp[ai.target]){
+  if(ai.scan<=0||!duel.hp[ai.target]||duelShieldMs(ai.target)>0){
     const team=mpIsSeekerId(id);
     let best=Infinity,target=null,visible=false;
     for(const p of mp.players){
-      if(!duel.hp[p.id]||mpIsSeekerId(p.id)===team)continue;
+      if(!duel.hp[p.id]||mpIsSeekerId(p.id)===team||duelShieldMs(p.id)>0)continue;
       const t=duelPos(p.id);if(!t)continue;
       let score=Math.hypot(t.x-v.x,t.y-v.y,t.z-v.z)-(p.id===ai.target?.45:0);
       if(score>=best)continue;
@@ -19913,7 +19938,7 @@ function waterLock(){
   camera.updateMatrixWorld();
   let best=null,score=Infinity;
   for(const {id} of mp.players){
-    if(!duel.hp[id]||duelTeammate(id))continue;
+    if(!duel.hp[id]||duelTeammate(id)||duelShieldMs(id)>0)continue;
     const p=duelAimPos(id);
     if(!p||mp.remotes[id]?.hasState===false)continue;
     const target=new THREE.Vector3(p.x,p.y+.19,p.z),delta=target.clone().sub(src);
@@ -20027,7 +20052,7 @@ function waterSight(firing){
   const scale=2/(innerHeight*camera.projectionMatrix.elements[5]);
   let mark=null,score=Infinity,near=false;
   for(const {id} of mp.players){
-    if(!duel.hp[id]||duelTeammate(id))continue;
+    if(!duel.hp[id]||duelTeammate(id)||duelShieldMs(id)>0)continue;
     const p=duelAimPos(id);
     if(!p)continue;
     const target=new THREE.Vector3(p.x,p.y+.19,p.z),along=target.clone().sub(src);
@@ -20224,7 +20249,8 @@ function duelHud(){
   const show=G.phase==="seekPhase";
   const remaining=Math.max(0,Math.ceil(duelTime()/1000));duelRoster();
   const respawning=!hp&&!!duel.revive[mp.myId],wait=respawning?duelWait(mp.myId):null;
-  const key=[wait,ghost,...duel.kills,remaining,duel.gear[mp.myId],G.mpFound,hp,sec,show,G.climb,G.grounded].join("/");
+  const shield=Math.ceil(duelShieldMs(mp.myId)/1000);
+  const key=[wait,shield,ghost,...duel.kills,remaining,duel.gear[mp.myId],G.mpFound,hp,sec,show,G.climb,G.grounded].join("/");
   if(duel.hudKey===key)return;duel.hudKey=key;
   $("btnClimb").textContent=G.climb?"放手":"爬";$("btnJump").textContent=G.grounded?"跳躍":"二段跳";
   $("battleHUD").hidden=!show;
@@ -20235,7 +20261,8 @@ function duelHud(){
   $("battleTeams").classList.toggle("ghost",ghost);
   $("battleClock").textContent=fmtTime(sec||remaining);
   $("battleClock").classList.toggle("urgent",show&&sec===0&&remaining<=15);
-  $("battlePhase").textContent=sec?"備戰":"對戰";
+  $("battlePhase").textContent=sec?"備戰":shield?"無敵 "+shield+" 秒":"對戰";
+  $("battlePhase").classList.toggle("protected",shield>0);
   for(const side of ["myScore","otherScore"]){
     const box=$(side),isGhost=side==="myScore"?ghost:!ghost;
     box.classList.toggle("ghost",isGhost);
@@ -22345,7 +22372,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-229";
+  var BUILD="1218-230";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

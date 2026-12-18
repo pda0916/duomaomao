@@ -69,6 +69,19 @@ function install(){
       const hp={...duel.hp};duelDamage(hp,'a','b',20)
       duelSendState(hp,{by:'a',victim:'b',k:1,impact:true})
     },
+    shield:time=>{
+      if(time!=null)at(time)
+      duelHud();duelHeadHealth()
+      return {ms:duelShieldMs(mp.myId),phase:$("battlePhase").textContent,
+        protected:duel.headBars.get('a')?.el.classList.contains('shielded')}
+    },
+    testHits:()=>{
+      // Both teams respawned. A direct water hit and a point-blank blast must be harmless.
+      const rev=duel.rev
+      duelPublish('a','b',1);duelPublish('b','a',1)
+      grenadeImpact({by:'b',ghost:false,path:{land:new THREE.Vector3(0,.055,0)}})
+      return {updates:duel.rev-rev,spawn:mpRejoinStartMsg('b',null,false,true).revive.b-duel.at}
+    },
     uncover:()=>{MESH_COLLIDERS.pop()},
     cover:()=>MESH_COLLIDERS.push({minX:.45,maxX:.5,minZ:-1,maxZ:1,minY:0,maxY:2}),
     effect:()=>{
@@ -149,6 +162,7 @@ async function run(){
     assert.deepEqual((await both('flat'))[0],[10,8,5,3,1,0,0])
     assert((await a('wall'))>=1.4)
     await step(-500)
+    for(const s of await both('shield'))assert.equal(s.ms,0)
     assert((await b('status')).disabled)
     await pages[1].keyboard.press('g')
     assert(!(await b('drain')).some(m=>m.type==='battleThrow'))
@@ -212,13 +226,18 @@ async function run(){
     assert((await b('status')).hidden)
     await step(20000)
     await both('position')
+    for(const s of await both('shield'))assert.deepEqual(s,{ms:3000,phase:'無敵 3 秒',protected:true})
     await a('receive',[first])
     assert.equal((await a('status')).bombs,0)
     assert.equal((await b('status')).shown,'3')
     await both('cover')
     await button.tap({timeout:3000})
     await send(b,a);await send(a,b)
+    for(const s of await both('shield',21000))assert.equal(s.phase,'無敵 2 秒')
+    for(const s of await both('shield',22999))assert.deepEqual(s,{ms:1,phase:'無敵 1 秒',protected:true})
+    assert.deepEqual(await a('testHits'),{updates:0,spawn:20000})
     await step(23000)
+    for(const s of await both('shield'))assert.deepEqual(s,{ms:0,phase:'對戰',protected:false})
     const [h,g]=await both('status')
     assert.equal(h.hp.a,10);assert.equal(h.hp.c,5)
     assert.equal(g.shown,'2');assert.deepEqual(g.hp,h.hp)
@@ -234,7 +253,7 @@ async function run(){
     assert(escape.exploded&&escape.distance>=2&&escape.hp===20&&escape.self===20,JSON.stringify(escape))
     console.log('Bot and player escaped before the blast',escape)
     assert.deepEqual(errors,[])
-    console.log('PASS prep, touch, desktop, falloff, friendly fire, cover, duplicates, capacity, respawn, countdown, 1500ms fuse, dodge, blast, hit feedback and reuse')
+    console.log('PASS prep, touch, desktop, falloff, friendly fire, cover, duplicates, capacity, respawn, 3000ms shield, countdown, 1500ms fuse, dodge, blast, hit feedback and reuse')
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

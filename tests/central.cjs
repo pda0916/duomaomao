@@ -1,5 +1,6 @@
 // Run node tests/central.cjs. Test namespace, disposable identity, real WSS and RTC.
 // Use --eight for a full room, --relay to disable WebRTC. GPU drawing is disabled.
+// Add --shield to --eight to check respawn protection with live water shots.
 const {boot,read,args}=require('../server/run.cjs')
 const crypto=require('node:crypto'),assert=require('node:assert/strict'),{chromium}=require('playwright-core')
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
@@ -32,6 +33,7 @@ function install(){
     },
     place:({x,z})=>{playerPos.set(x,0,z);sendPlayerMotion()},
     directed:()=>mpSend({type:"battleSwing",at:duel.at,seq:++duel.seq,face:0,pitch:0}),
+    shield:id=>({ms:duelShieldMs(id),spawn:duel.revive[id],hp:duel.hp[id]}),
     move:()=>{const p=playerPos.clone();G.moving=true;window.motion=setInterval(()=>{playerPos.x=p.x+.1*Math.sin(Date.now()*.006);sendPlayerMotion()},70)},
     stop:()=>clearInterval(window.motion)
   }
@@ -114,6 +116,26 @@ async function run(){
       const target=(await view(1)).id
       await Promise.all(indices.map(i=>check(i,v=>v.hp[target]===19,'water shot '+i,5000)))
       console.log('Hit confirmed on all 8 clients')
+      if(process.argv.includes('--shield')){
+        for(let j=0;j<25&&(await view(0)).hp[target];j++){
+          await wait(560);await call(0,'directed')
+        }
+        await check(1,v=>v.hp[target]===0,'knockout',3000)
+        await check(1,v=>v.hp[target]===20,'respawn',13000)
+        await call(1,'place',{x:lane.x,z:lane.z+1})
+        await wait(350)
+        const shields=await Promise.all(indices.map(i=>call(i,'shield',target)))
+        assert(shields.every(s=>s.spawn===shields[0].spawn&&s.ms>0&&s.ms<=3000&&s.hp===20))
+        for(let j=0;j<3;j++){
+          await call(0,'directed');await wait(560)
+          const s=await call(1,'shield',target)
+          assert(s.ms>0&&s.hp===20&&s.spawn===shields[0].spawn)
+        }
+        await wait(Math.max(0,shields[0].spawn+3100-Date.now()))
+        await call(0,'directed')
+        await Promise.all(indices.map(i=>check(i,v=>v.hp[target]===19,'vulnerable again '+i,5000)))
+        console.log('All 8 clients saw one shield window, 3 protected shots, then 19 HP')
+      }
     }
     for(const i of indices){await call(i,'move');await call(i,'fire')}
     await wait(3900)
