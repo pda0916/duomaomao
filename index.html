@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-206">
+<meta name="build-version" content="1218-207">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -815,7 +815,7 @@
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-206</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-207</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -829,7 +829,22 @@
           </div>
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
-          <p class="panelSub">選擇角色，立即和電腦對戰。</p>
+          <section id="soloBattle" aria-label="單人對戰">
+            <div class="soloMatch">
+              <strong><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M3 3l4 1 12 13-2 2L4 7zM14 20l6-6m-2 4 4 4M14 7l3-3 4-1-1 4-3 3M3 14l7 7m0-7-8 8"/></svg>對戰</strong>
+              <select id="soloSize" aria-label="對戰人數">
+                <option value="1">1 對 1</option><option value="2">2 對 2</option>
+                <option value="3" selected>3 對 3</option><option value="4">4 對 4</option>
+              </select>
+            </div>
+            <p id="soloLineup"></p>
+            <div class="soloSides">
+              <button type="button" id="soloHuman">加入人隊</button>
+              <button type="button" id="soloGhost">加入鬼隊</button>
+            </div>
+            <small>備戰 10 秒，對戰 3 分鐘。擊殺數較多的隊伍獲勝。</small>
+          </section>
+          <h3 class="soloClassic">躲貓貓</h3>
           <div class="modeRow solo">
             <button class="modeBtn" id="btnSeekMode" type="button"><b>我來找</b><span>180 秒內，揮動愛的小手打中 3 個小人。</span></button>
             <button class="modeBtn alt" id="btnHideMode" type="button"><b>我來躲</b><span>你和 2 個電腦同伴一起躲（共 3 人），用 30 秒躲好、塗上保護色，再躲過 180 秒的搜索。</span></button>
@@ -12664,14 +12679,17 @@ $("btnClimb").addEventListener("pointerdown",function(e){ e.preventDefault(); pr
 $("btnSeekMode").addEventListener("click",startSeek);
 $("btnHideMode").addEventListener("click",startHide);
 $("btnAgain").addEventListener("click",function(){
+  if(mp.soloBattle){startSoloBattle(mpIsSeekerId(mp.myId));return}
   if(G.multi){ mpBackToLobby(); return; }
   if(G.mode==="seek") startSeek(); else startHide();
 });
 $("btnEndMenu").addEventListener("click",function(){
+  if(mp.soloBattle){leaveSoloBattle();return}
   if(G.multi){ mpBackToLobby(); return; }
   goMenu();
 });
 $("btnMenu").addEventListener("click",function(){
+  if(mp.soloBattle){leaveSoloBattle();return}
   if(G.multi){ mpLeaveRoom("已離開多人房間，回到單人選單。"); }
   goMenu();
 });
@@ -13476,7 +13494,7 @@ var MP_ICE={ iceServers:[
   { urls:"turns:openrelay.metered.ca:443", username:"openrelayproject", credential:"openrelayproject" }
 ]};
 var mp={
-  peer:null, isHost:false, myId:null, roomCode:null, hostConn:null,
+  soloBattle:false, soloPauseMs:0, peer:null, isHost:false, myId:null, roomCode:null, hostConn:null,
   conns:{}, players:[], phase:"lobby", seekerId:null, seekerIds:[], ghostCount:1, botStates:{}, botAcc:0, botGhostAi:{}, awayPlayers:{},
   timeLeft:0, phaseEndsAt:0, timerAcc:0, stateAcc:0,
   remotes:{}, lastStates:{}, foundIds:{}, joinTimer:null, createTries:0,
@@ -13513,6 +13531,7 @@ function gRefreshTimeLeft(){
    後的房主時間倒數，不再各自用自己裝置的時鐘從收到訊息那刻
    開始扣——網路延遲與各裝置時鐘快慢都不會讓大家秒數不一致。 */
 function mpHostNow(){
+  if(mp.soloBattle)return Date.now()-mp.soloPauseMs;
   return Date.now()+(mp.isHost?0:(mp.clockOffsetMs||0));
 }
 function mpNoteHostClock(msg,fromId){
@@ -13903,7 +13922,7 @@ function mpCleanupPeer(){
   mp.peer=null; mp.hostConn=null; mp.conns={};
   mp.isHost=false; mp.myId=null; mp.roomCode=null; mp.mapName=null;
   mp.players=[]; mp.phase="lobby"; mp.timeLeft=0; mp.phaseEndsAt=0; mp.seekerId=null; mp.seekerIds=[]; mp.ghostCount=1; mp.botStates={}; mp.botAcc=0; mp.botGhostAi={}; mp.awayPlayers={};
-  mp.battle=false;
+  mp.battle=false;mp.soloBattle=false;mp.soloPauseMs=0;
   mp.hostId=null; mp.hostEpoch=0; mp.hostTimersStarted=false; mp.guestPingStarted=false; mp.hostStaleToastAt=0; mp.hostSeenAt=0;
   mp.clockOffsetMs=null; mp.clockRttMs=null; mp.clockHostId=null;
   mpClearRemotes();
@@ -14708,7 +14727,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-206）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-207）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15190,6 +15209,7 @@ function mpRoundMsg(msg){
   return msg;
 }
 function mpBroadcast(msg,exceptId){
+  if(mp.soloBattle)return;
   mpStampTimerMsg(msg);
   mpRoundMsg(msg);
   if(msg&&msg.type==="timer"&&Array.isArray(msg.players)){
@@ -15227,6 +15247,7 @@ function duelFlushMoves(dt){
   duel.moves.clear();
 }
 function mpSend(msg){
+  if(mp.soloBattle)return;
   if(duel&&msg.type==="state")msg.packed=true;
   mpRoundMsg(msg);
   if(mp.isHost){
@@ -15812,6 +15833,7 @@ function mpUpdateRemotes(dt){
     if(r.kid.hand) r.kid.hand.visible=!!duel||(r.role==="seeker"); if(r.kid.setGhost) r.kid.setGhost(r.role==="seeker");
   }
   /* 本機狀態同步（約每秒 10 次） */
+  if(mp.soloBattle)return;
   mp.stateAcc+=dt;
   const active=!!(G.moving||G.climb||G.jumpT>0||!G.grounded);
   const turning=duel&&Math.abs(duel.lastFace-playerFace)>.05;
@@ -15829,6 +15851,7 @@ function mpUpdateRemotes(dt){
 var mpPaintAcc=0, mpPaintCanvas=document.createElement("canvas");
 mpPaintCanvas.width=256; mpPaintCanvas.height=256;
 function mpSendPaint(){
+  if(mp.soloBattle)return;
   var now=performance.now();
   if(now-mpPaintAcc<700) return;
   mpPaintAcc=now;
@@ -16626,6 +16649,7 @@ function duelTick(dt){
     duelBot(id,dt);
     if(!duelReady())return;
   }
+  if(mp.soloBattle)return;
   duel.sync-=dt;
   if(duel.sync<=0){
     duel.sync=.5;
@@ -16660,6 +16684,35 @@ function duelHud(){
   $("togglePalette").hidden=true;
 }
 
+// 單人局沿用對戰規則與電腦控制，所有角色在本機模擬，不建立房間。
+function soloLineup(){
+  const n=Number($("soloSize").value);
+  $("soloLineup").textContent=n===1?"你和 1 名電腦對手單挑。":"你和 "+(n-1)+" 名電腦隊友，迎戰 "+n+" 名電腦對手。";
+}
+$("soloSize").addEventListener("change",soloLineup);
+soloLineup();
+$("soloHuman").onclick=()=>startSoloBattle(false);
+$("soloGhost").onclick=()=>startSoloBattle(true);
+function startSoloBattle(ghost){
+  ensureAudio();
+  if(mp.roomCode||mp.transport||mp.peer||G.multi)mpLeaveRoom("");
+  const size=Number($("soloSize").value);
+  mp.soloBattle=true;mp.soloPauseMs=0;
+  mp.battle=true;mp.isHost=true;mp.myId="solo";mp.phase="lobby";
+  mp.players=Array.from({length:size*2},(_,i)=>({
+    id:i?"solo-bot-"+i:mp.myId,slot:i,host:i===0,bot:i!==0,
+    name:i?"電腦"+i:mpName(),avatar:i?null:myAvatar,
+    style:i?(i%2?"U":"X"):myStyle
+  }));
+  mpSetSeekerIds(mp.players.filter(p=>(p.slot<size)===ghost).map(p=>p.id));
+  mpHostStart();
+}
+function leaveSoloBattle(){
+  mpLeaveRoom("");
+  $("btnAgain").textContent="再玩一次";
+  goMenu();
+  document.querySelector('#menuWrap [data-page="1"]').click();
+}
 function mpHostStart(){
   if(!mp.isHost) return;
   ensureAudio();
@@ -17042,7 +17095,7 @@ function mpEndGame(seekerWon,title,text){
   mp.phase="end";
   var msg={ type:"end", seekerWon:seekerWon, title:title, text:text };
   mpBroadcast(msg);
-  mp.endRetry=setTimeout(function(){ if(mp.isHost&&mp.phase==="end")mpBroadcast(msg); },800);
+  if(!mp.soloBattle)mp.endRetry=setTimeout(function(){ if(mp.isHost&&mp.phase==="end")mpBroadcast(msg); },800);
   mpOnEnd(seekerWon,title,text);
 }
 function mpOnEnd(seekerWon,title,text){
@@ -17058,7 +17111,7 @@ function mpOnEnd(seekerWon,title,text){
   var iWon=!draw&&(G.mpRole==="seeker")===!!seekerWon;
   $("endTitle").textContent=title;
   $("endText").textContent=text+(draw?"":iWon?" 你贏了！":" 下次再加油！");
-  $("btnAgain").textContent="離開房間，回大廳";
+  $("btnAgain").textContent=mp.soloBattle?"再玩一次":"離開房間，回大廳";
   $("endWrap").classList.add("hidden"); /* 結算畫面等揭曉拉近＋拍照完才出現，不能先蓋住 */
   var _ww=$("winnerShotWrap"); _ww.hidden=true; if(typeof winnerFxReset==="function")winnerFxReset(_ww); winnerZoom=null;
   var _win=duel?null:mpWinners(seekerWon), _shotMs=duel?0:showWinnerShots(_win.list,_win.perfect);
@@ -17973,7 +18026,7 @@ function stopInput(){
 }
 function settings(){
   if(!activePlay()||!$("options").hidden)return;
-  stopInput();paused=!G.multi;pausedAt=performance.now();
+  stopInput();paused=!G.multi||mp.soloBattle;pausedAt=performance.now();
   $("options").hidden=false;$("optionTitle").textContent=paused?"已暫停 · 遊戲設定":"遊戲設定 · 多人遊戲仍在進行";
   $("optionNote").textContent="按鍵會配合螢幕寬度調整。電腦 X 站立，C 殭屍，Z 趴下，B 坐下，F 舉手；空白鍵二段跳、R 爬牆/爬樹/爬柱子。";
   $("resumeGame").textContent=paused?"繼續遊戲":"返回遊戲";
@@ -17981,6 +18034,10 @@ function settings(){
 function resumePlay(){
   if(paused){
     var pauseMs=performance.now()-pausedAt;
+    if(mp.soloBattle&&duel){
+      mp.soloPauseMs+=pauseMs;
+      duel.next+=pauseMs;
+    }
     G.startTime+=pauseMs;
     if(G.phaseEndsAt) G.phaseEndsAt+=pauseMs; /* 只有前景手動暫停不扣時間，跳出背景的時間照走 */
     lastT=performance.now();
@@ -17993,7 +18050,7 @@ $("menuBack").onclick=function(){resumePlay();$("btnMenu").click();};
 document.addEventListener("visibilitychange",function(){
   if(document.hidden){
     bgHiddenAt=Date.now();
-    if(!G.multi&&activePlay()) settings();
+    if((!G.multi||mp.soloBattle)&&activePlay()) settings();
   }else if(bgHiddenAt){
     /* 背景經過的時間不算暫停：把暫停起點往後推，恢復時只扣前景暫停 */
     if(paused) pausedAt+=Date.now()-bgHiddenAt;
@@ -18389,7 +18446,7 @@ function followView(dt){
     setTimeout(function(){updateRotate();if(typeof saveControls==="function")saveControls();if(typeof fitCamera==="function")fitCamera();},120);
   }
   /* 開始遊戲時（觸控裝置）自動進全螢幕直式 */
-  ["btnSeekMode","btnHideMode","mpStart","btnAgain"].forEach(function(id){
+  ["btnSeekMode","btnHideMode","soloHuman","soloGhost","mpStart","btnAgain"].forEach(function(id){
     var el=$(id);if(el)el.addEventListener("click",function(){if(isTouch())goPortrait();});
   });
   function syncFs(){document.body.classList.toggle("is-fullscreen",!!(document.fullscreenElement||document.webkitFullscreenElement));}
@@ -18484,6 +18541,20 @@ window.gameReady=true;
 #menuWrap .modeRow{display:grid;grid-template-columns:1fr;gap:14px}
 #menuWrap .modeBtn{text-align:left;padding:18px;background:#ffcd81;color:#22203a}
 #menuWrap .modeBtn.alt{background:#b7bbff}
+#soloBattle{background:#121c35;border:1px solid #415881;border-radius:17px;padding:14px}
+.soloMatch,.soloMatch strong{display:flex;align-items:center;gap:8px}
+.soloMatch{justify-content:space-between}
+.soloMatch strong,.soloClassic{font-size:18px;font-weight:900;color:#fff}
+.soloMatch svg{color:#9df2d8}
+#soloSize{background:#273758;color:#fff;font-family:inherit;font-weight:800;font-size:16px;border-radius:10px;border:1px solid #587298;padding:6px 9px;cursor:pointer}
+#soloLineup{margin:7px 0 12px;font-size:14px;color:#dbe6ff;line-height:1.4}
+.soloSides{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#soloBattle button{border:none;border-radius:12px;min-height:46px;font-family:inherit;font-weight:900;font-size:16px;cursor:pointer}
+#soloHuman{background:#81efd0;color:#0b342f}
+#soloGhost{background:#ffaaa5;color:#471f30}
+#soloBattle button:active{transform:scale(.97)}
+#soloBattle small{display:block;font-size:13px;line-height:1.5;color:#b4c8ed;margin-top:10px}
+.soloClassic{margin:17px 0 10px}
 #menuWrap .modeBtn span{color:inherit;font-size:14px}
 #menuWrap #mpChatWrap{margin-top:14px!important}
 #menuWrap #mpChatLog{height:224px;touch-action:pan-y}
@@ -18579,7 +18650,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-206";
+  var BUILD="1218-207";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
