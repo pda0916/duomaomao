@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-207">
+<meta name="build-version" content="1218-208">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -161,16 +161,6 @@
   .card h1 { margin:0 0 4px; font-size:30px; font-weight:900; letter-spacing:.02em; color:#ffd97a; }
   .card h2 { margin:0 0 6px; font-size:27px; font-weight:900; color:#ffd97a; }
   .card p { margin:6px 0; font-size:15px; line-height:1.65; color:#f3e6cf; }
-  .modeRow { display:flex; gap:12px; margin:16px 0 6px; flex-wrap:wrap; }
-  .modeBtn {
-    flex:1 1 200px; border:none; cursor:pointer; font-family:inherit; text-align:left;
-    border-radius:16px; padding:16px 18px; color:#2c1c05; min-height:44px;
-    background:linear-gradient(145deg,#ffc96b,#f08c1e); box-shadow:0 8px 20px rgba(0,0,0,.4);
-  }
-  .modeBtn.alt { background:linear-gradient(145deg,#8fd8c2,#3fae8c); color:#07352a; }
-  .modeBtn:active { transform:scale(.97); }
-  .modeBtn b { display:block; font-size:20px; font-weight:900; margin-bottom:4px; }
-  .modeBtn span { font-size:13.5px; line-height:1.5; font-weight:500; }
   .howto { font-size:13.5px; color:#d9c8a8; line-height:1.8; margin-top:12px; }
   .note { font-size:13px; color:#a9d8c6; margin-top:10px; line-height:1.6; }
   .bigBtn {
@@ -265,9 +255,6 @@
   /* 朋友點邀請連結進來：多人區亮起來，加入按鈕提醒他按這裡 */
   #mpSection.invite { border-color:#ffd97a; box-shadow:0 0 0 2px rgba(255,217,122,.35); }
   .soloHead { font-size:15px; font-weight:900; color:#ffd97a; margin:18px 0 2px; }
-  .modeRow.solo .modeBtn { flex:1 1 170px; padding:12px 15px; }
-  .modeRow.solo .modeBtn b { font-size:17px; }
-  .modeRow.solo .modeBtn span { font-size:12.5px; }
   /* ---------- 地圖選擇（首頁下方） ---------- */
   #mapSection { margin-top:16px; border-top:1px solid rgba(255,214,150,.3); padding-top:13px; }
   #mapSection h2 { font-size:19px; margin:0 0 4px; }
@@ -621,9 +608,6 @@
   .mapChip{border-radius:15px;padding:7px 9px 7px 7px}
   .mapChip img{width:64px;height:42px;border-radius:10px}
   .mapBtnRow .mapBtn{flex:1;min-height:50px;border-radius:14px;font-size:15px}
-  .soloPanel .modeRow{margin:0;flex-direction:column;gap:10px}
-  .soloPanel .modeBtn{flex:none;width:100%;border-radius:16px;padding:15px 17px}
-  .soloPanel .modeBtn b{font-size:19px}
   .homeFoot{padding:6px 28px 24px}
   .homeFoot details{border:1px solid rgba(255,214,150,.3);border-radius:14px;padding:10px 15px;background:rgba(255,247,234,.045)}
   .homeFoot summary{cursor:pointer;font-weight:900;color:#ffd97a;font-size:14.5px;min-height:30px}
@@ -647,7 +631,7 @@
   @media(min-width:860px){.homeGrid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}}
   #menuWrap .card p,#menuWrap .card h1,#menuWrap .card h2,#menuWrap .card span,
   #menuWrap .card summary,#menuWrap .card .howto{overflow-wrap:break-word;word-break:break-word}  .mpRow>*{min-width:0}
-  #mpSection .mpBtn,.mapBtn,.modeBtn{white-space:normal;overflow-wrap:break-word;word-break:break-word;line-height:1.35}
+  #mpSection .mpBtn,.mapBtn{white-space:normal;overflow-wrap:break-word;word-break:break-word;line-height:1.35}
   #mpSeekerSel{min-width:0}
   .mpPlayer{min-width:0;flex-wrap:wrap}
   #mapChips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,158px),1fr))}
@@ -659,8 +643,6 @@
   .mapChip:has(.mapMini){grid-column:1/-1}
   .mapBtnRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .mapBtnRow .mapBtn{min-width:0;padding:11px 8px}
-  .soloPanel .modeBtn{max-width:100%}
-  .soloPanel .modeBtn b,.soloPanel .modeBtn span{overflow-wrap:break-word;word-break:break-word}
   @media(max-width:640px){
     #menuWrap .card{width:100%}
     .homeHero h1{font-size:clamp(32px,10vw,44px)}
@@ -721,9 +703,6 @@
     #mpStart{font-size:17px;padding:12px}
     .mapChip img{width:48px;height:32px}
     .mapBtnRow .mapBtn{min-height:44px;font-size:13.5px}
-    .soloPanel .modeRow{gap:8px}
-    .soloPanel .modeBtn{padding:10px 13px}
-    .soloPanel .modeBtn b{font-size:16.5px}
     .homeFoot{padding:2px 16px 14px}
     /* HUD：左搖桿、右按鈕，上方資訊靠邊，中央留給小人 */
     #hud #topbar{top:calc(6px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-width:40vw;padding:4px 10px}
@@ -815,7 +794,7 @@
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-207</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-208</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -829,26 +808,33 @@
           </div>
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
-          <section id="soloBattle" aria-label="單人對戰">
+          <section id="soloBattle" class="soloMode" aria-labelledby="soloBattleTitle">
             <div class="soloMatch">
-              <strong><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M3 3l4 1 12 13-2 2L4 7zM14 20l6-6m-2 4 4 4M14 7l3-3 4-1-1 4-3 3M3 14l7 7m0-7-8 8"/></svg>對戰</strong>
+              <h3 id="soloBattleTitle"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><path d="m3 3 4.5 1L19 15.5 15.5 19 4 7.5 3 3ZM14 20.5l6.5-6.5M17.5 17.5l4 4M14.5 7l3-3L21 3l-1 4.5-3 3M9.5 17 8 18.5 5.5 16 7 14.5M3.5 14l6.5 6.5M6.5 17.5l-4 4"/></svg>對戰</h3>
               <select id="soloSize" aria-label="對戰人數">
                 <option value="1">1 對 1</option><option value="2">2 對 2</option>
                 <option value="3" selected>3 對 3</option><option value="4">4 對 4</option>
               </select>
             </div>
-            <p id="soloLineup"></p>
+            <p id="soloLineup" aria-live="polite"></p>
             <div class="soloSides">
-              <button type="button" id="soloHuman">加入人隊</button>
-              <button type="button" id="soloGhost">加入鬼隊</button>
+              <button type="button" id="soloHuman" class="asHuman"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 21v-1.5a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6V21"/></svg>加入人隊</button>
+              <button type="button" id="soloGhost" class="asGhost"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><path d="M4 21V10a8 8 0 0 1 16 0v11l-4-3-4 3-4-3z"/><path d="M9.3 9.5V11m5.4-1.5V11"/></svg>加入鬼隊</button>
             </div>
-            <small>備戰 10 秒，對戰 3 分鐘。擊殺數較多的隊伍獲勝。</small>
+            <small>備戰 10 秒，對戰 3 分鐘。擊殺數多者勝。</small>
           </section>
-          <h3 class="soloClassic">躲貓貓</h3>
-          <div class="modeRow solo">
-            <button class="modeBtn" id="btnSeekMode" type="button"><b>我來找</b><span>180 秒內，揮動愛的小手打中 3 個小人。</span></button>
-            <button class="modeBtn alt" id="btnHideMode" type="button"><b>我來躲</b><span>你和 2 個電腦同伴一起躲（共 3 人），用 30 秒躲好、塗上保護色，再躲過 180 秒的搜索。</span></button>
-          </div>
+          <section class="soloMode" aria-labelledby="soloClassicTitle">
+            <div class="soloMatch">
+              <h3 id="soloClassicTitle"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5M8 9.5V11m5-1.5V11"/></svg>躲貓貓</h3>
+              <span>3 人 1 鬼</span>
+            </div>
+            <p>塗上保護色躲藏，或用愛的小手抓人。</p>
+            <div class="soloSides">
+              <button type="button" id="btnHideMode" class="asHuman"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 21v-1.5a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6V21"/></svg>我來躲</button>
+              <button type="button" id="btnSeekMode" class="asGhost"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><path d="M4 21V10a8 8 0 0 1 16 0v11l-4-3-4 3-4-3z"/><path d="M9.3 9.5V11m5.4-1.5V11"/></svg>我來找</button>
+            </div>
+            <small>躲藏 30 秒，鬼有 3 分鐘找齊 3 人。</small>
+          </section>
         </section></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖</h2>
           <div id="mapChips"></div>
@@ -14727,7 +14713,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-207）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-208）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -16687,7 +16673,7 @@ function duelHud(){
 // 單人局沿用對戰規則與電腦控制，所有角色在本機模擬，不建立房間。
 function soloLineup(){
   const n=Number($("soloSize").value);
-  $("soloLineup").textContent=n===1?"你和 1 名電腦對手單挑。":"你和 "+(n-1)+" 名電腦隊友，迎戰 "+n+" 名電腦對手。";
+  $("soloLineup").textContent=n===1?"你和 1 名電腦對手單挑。":"你和 "+(n-1)+" 名電腦隊友，迎戰 "+n+" 名電腦。";
 }
 $("soloSize").addEventListener("change",soloLineup);
 soloLineup();
@@ -18538,24 +18524,28 @@ window.gameReady=true;
 #menuWrap .mapPick>span{display:block;padding:9px}
 #menuWrap .mapTag,#menuWrap .panelSub,#menuWrap .mpHint,#menuWrap #mapStatus{color:#bccbea;line-height:1.55}
 #menuWrap #mapStatus{margin-top:14px}
-#menuWrap .modeRow{display:grid;grid-template-columns:1fr;gap:14px}
-#menuWrap .modeBtn{text-align:left;padding:18px;background:#ffcd81;color:#22203a}
-#menuWrap .modeBtn.alt{background:#b7bbff}
-#soloBattle{background:#121c35;border:1px solid #415881;border-radius:17px;padding:14px}
-.soloMatch,.soloMatch strong{display:flex;align-items:center;gap:8px}
-.soloMatch{justify-content:space-between}
-.soloMatch strong,.soloClassic{font-size:18px;font-weight:900;color:#fff}
+.soloMode{background:#121c35;border:1px solid #415881;border-radius:17px;padding:14px}
+.soloMode+.soloMode{margin-top:12px}
+.soloMatch,.soloMatch h3,.soloSides button{display:flex;align-items:center;gap:8px}
+.soloMatch{justify-content:space-between;min-height:36px}
+.soloMatch h3{margin:0;font-size:18px;font-weight:900;color:#fff}
+.soloMode svg{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .soloMatch svg{color:#9df2d8}
-#soloSize{background:#273758;color:#fff;font-family:inherit;font-weight:800;font-size:16px;border-radius:10px;border:1px solid #587298;padding:6px 9px;cursor:pointer}
-#soloLineup{margin:7px 0 12px;font-size:14px;color:#dbe6ff;line-height:1.4}
-.soloSides{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#soloBattle button{border:none;border-radius:12px;min-height:46px;font-family:inherit;font-weight:900;font-size:16px;cursor:pointer}
-#soloHuman{background:#81efd0;color:#0b342f}
-#soloGhost{background:#ffaaa5;color:#471f30}
-#soloBattle button:active{transform:scale(.97)}
-#soloBattle small{display:block;font-size:13px;line-height:1.5;color:#b4c8ed;margin-top:10px}
-.soloClassic{margin:17px 0 10px}
-#menuWrap .modeBtn span{color:inherit;font-size:14px}
+.soloMatch span{color:#bccbea;font-size:14px;font-weight:700;padding-right:6px}
+#soloSize{background:#273758;color:#fff;font-family:inherit;font-weight:800;font-size:16px;border-radius:10px;border:1px solid #587298;padding:6px 9px;min-height:36px;cursor:pointer}
+.soloMode p{margin:7px 0 12px;font-size:14px;color:#dbe6ff;line-height:1.4}
+.soloSides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.soloSides button{justify-content:center;min-width:0;min-height:48px;padding:8px 4px;border:none;border-radius:12px;font-family:inherit;font-weight:900;font-size:16px;line-height:1.3;cursor:pointer}
+.soloSides .asHuman{background:#81efd0;color:#0b342f}
+.soloSides .asGhost{background:#ffaaa5;color:#471f30}
+.soloSides button:active{transform:scale(.97)}
+.soloMode small{display:block;font-size:13px;line-height:1.5;color:#b4c8ed;margin-top:10px}
+@media(max-width:360px),(max-height:640px){
+  .soloMode{padding:10px}
+  .soloMode p{margin:4px 0 9px}
+  .soloSides button{gap:5px;font-size:15px;min-height:44px}
+  .soloMode small{margin-top:7px}
+}
 #menuWrap #mpChatWrap{margin-top:14px!important}
 #menuWrap #mpChatLog{height:224px;touch-action:pan-y}
 #menuWrap #mpChatInput{font-size:16px}
@@ -18575,7 +18565,7 @@ window.gameReady=true;
 #menuWrap .mapPick>span{padding:7px}
 #menuWrap #mpChatLog{height:clamp(214px,32dvh,264px)}
 }
-@media(max-height:610px){#menuWrap .homeHero{padding:5px}#menuWrap .homeHero svg{height:48px}#menuWrap h1{font-size:26px}#menuWrap .modeBtn{padding:12px}}
+@media(max-height:610px){#menuWrap .homeHero{padding:5px}#menuWrap .homeHero svg{height:48px}#menuWrap h1{font-size:26px}}
 /* 建立房間嵌入首頁中間：跟著首頁版面排列、上下內容可捲動看見，不是懸浮彈窗、無遮罩 */
 #menuWrap #mpRoomBox.show{position:static;width:auto;max-height:none;overflow:visible;background:#16203f;border:1px solid rgba(255,255,255,.25);border-radius:22px;padding:14px;margin:14px 0 0;box-shadow:0 10px 28px rgba(0,0,0,.35)}
 #menuWrap #mpRoomBox.show #mpRoomMap{border-radius:16px;border:2px solid #3d7bff;box-shadow:0 0 14px rgba(61,123,255,.45);margin-bottom:12px}
@@ -18650,7 +18640,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-207";
+  var BUILD="1218-208";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
