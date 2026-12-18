@@ -6,9 +6,9 @@ const map=process.env.MAP||'yangmei'
 
 // Insert test accessors into an in-memory copy. Both clients run the game's own
 // start, network dispatch, equipment, shooting, collision and revival code.
-function install(){
+function install(extra){
   function roundTrip(m){
-    if(m.type==="start"){m.wireIds=m.players.map(p=>p.id);m.wireAt=m.fightAt}
+    if(m.type==="start"){m.wireIds=m.players.map(p=>p.id);m.wireAt=m.fightAt||m.hostNow}
     const packet=mpEncodePlay(mpEnvelope(m));
     if(m.type==="battleGrenade"&&packet.length!==30)throw Error("Expected 30 bytes")
     if(m.type==="battleThrow"&&packet.length!==19)throw Error("Expected 19 bytes")
@@ -21,21 +21,21 @@ function install(){
   const outgoing=[]
   let now=Date.now()
   const at=ms=>{now=duel.at+ms}
-  const setup=({host,epoch,map})=>{
+  const setup=({host,epoch,map,hide=false})=>{
     Date.now=()=>now
     now=epoch
     Object.assign(mp,{myId:host?'a':'b',hostId:'a',isHost:host,phase:'lobby',
       roomCode:'1234',welcomed:true,transport:'test'})
     mp.players=['a','b','c','d'].map((id,slot)=>({id,slot,wire:2,host:id==='a',name:'Test '+id}))
     $('mpName').value='Test '+mp.myId
-    mpSetSeekerIds(['a','c'])
+    mpSetSeekerIds(hide?['b']:['a','c'])
     const conn={open:true,send:m=>outgoing.push(roundTrip(m))}
     if(host){
       mp.conns.b=conn
     }else mp.hostConn=conn
     mpShowRoomBox()
     renderMpPlayers()
-    if(host){selectMap(map);duelChoice(true);mpHostStart()}
+    if(host){selectMap(map);duelChoice(!hide);mpHostStart()}
   }
 
   function position(){
@@ -122,12 +122,13 @@ function install(){
     drain:()=>outgoing.splice(0),
     receive:messages=>messages.forEach(m=>mp.isHost?mpHostHandle(m,'b'):mpDispatch(m,'a'))
   }
+  if(extra)Object.assign(window.testNet,extra({at,advance:ms=>{now+=ms;tickTasks(ms/1000)}}))
 }
-async function run(){
+async function run(extra,scenario){
   const raw=fs.readFileSync(file,'utf8')
   const marker='function updateCamera(dt){'
   assert(raw.includes(marker))
-  const html=raw.replace(marker,()=>';('+install.toString()+')();\n'+marker)
+  const html=raw.replace(marker,()=>';('+install.toString()+')('+(extra?.toString()||'')+');\n'+marker)
   const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader','--disable-background-networking']})
   const errors=[],pages=[]
   try{
@@ -152,6 +153,11 @@ async function run(){
       return batch
     }
     const epoch=Date.now()
+    if(scenario){
+      await scenario({a,b,both,send,epoch,map,pages})
+      assert.deepEqual(errors,[])
+      return
+    }
     await b('setup',{host:false,map,epoch})
     await a('setup',{host:true,map,epoch})
     const start=(await send(a,b)).find(m=>m.type==='start')
@@ -259,4 +265,5 @@ async function run(){
     console.log('PASS prep, touch, desktop, falloff, friendly fire, cover, duplicates, capacity, respawn, 3000ms shield, countdown, 1500ms fuse, dodge, blast, hit feedback and reuse')
   }finally{await browser.close()}
 }
-run().catch(e=>{console.error(e);process.exitCode=1})
+module.exports=run
+if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1})

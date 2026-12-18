@@ -32,6 +32,17 @@ function install(){
       }
     },
     place:({x,z})=>{playerPos.set(x,0,z);sendPlayerMotion()},
+    pickup:async()=>{
+      const d=duel.drops.find(d=>!d.until&&d.k!==duel.gear[mp.myId])
+      playerPos.set(d.x,d.y,d.z)
+      const start=performance.now()
+      duelGearTick()
+      const shown=playerHand.weaponId,preview=performance.now()-start
+      while(duel.gear[mp.myId]!==d.k&&performance.now()-start<5000)
+        await new Promise(r=>setTimeout(r,5))
+      return {want:d.k,shown,gear:duel.gear[mp.myId],preview,confirmed:performance.now()-start}
+    },
+    gun:id=>duel.gear[id],
     directed:()=>mpSend({type:"battleSwing",at:duel.at,seq:++duel.seq,face:0,pitch:0}),
     shield:id=>({ms:duelShieldMs(id),spawn:duel.revive[id],hp:duel.hp[id]}),
     move:()=>{const p=playerPos.clone();G.moving=true;window.motion=setInterval(()=>{playerPos.x=p.x+.1*Math.sin(Date.now()*.006);sendPlayerMotion()},70)},
@@ -109,6 +120,12 @@ async function run(){
     if(!relay)await Promise.all(indices.map(i=>check(i,v=>v.ready,'WebRTC direct '+i,34000)))
     await wait(3400)
     if(eight){
+      const picked=await call(1,'pickup')
+      console.log('Pickup on guest (ms)',picked)
+      assert.equal(picked.shown,picked.want)
+      assert.equal(picked.gear,picked.want)
+      const guest=(await view(1)).id
+      await Promise.all(indices.map(i=>list[i].waitForFunction(([id,k])=>api.gun(id)===k,[guest,picked.want],{timeout:5000})))
       const lane=await call(0,'lane')
       await call(0,'place',{x:lane.x,z:lane.z-1})
       await call(1,'place',{x:lane.x,z:lane.z+1})
