@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-189">
+<meta name="build-version" content="1218-190">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -767,7 +767,7 @@
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-189</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-190</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button id="mpVoiceBtn" type="button" aria-label="開啟麥克風語音聊天" title="麥克風：開啟後，在首頁或遊戲中都能和同樣開啟麥克風的人說話">🎙️</button><span id="mpVoiceState">未開麥</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -9845,6 +9845,220 @@ function buildTwoFloor(){
    經典配色與標誌性配件營造氛圍，不複製官方圖案/標誌/文字。
    每張 14x10 公尺，展示台/建築/控制台都是 landmark（碰撞＋躲藏點＋
    保護色），英雄站在台上或屋頂，台邊可躲、可爬上台。 */
+// 三個展示場景共用的表面、反光與儀表材質。使用固定種子，玩家看到相同的建築窗景。
+const galleryCache=new Map();
+function galleryPaint(key,w,h,paint){
+  if(!galleryCache.has(key))galleryCache.set(key,canvasTex(w,h,(c)=>{
+    let seed=5651;
+    paint(c,w,h,()=>((seed=seed*16807%2147483647)/2147483647));
+  }));
+  return galleryCache.get(key);
+}
+function horizonPaint(c,w,h,r){
+  let g=c.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,"#3971bc");g.addColorStop(.54,"#79c5ed");g.addColorStop(.78,"#ffeac4");g.addColorStop(1,"#91abc6");
+  c.fillStyle=g;c.fillRect(0,0,w,h);
+  for(let i=0;i<65;i++){
+    let x=r()*w,y=r()*h*.62;
+    c.save();c.translate(x,y);c.scale(5,.75);let cloud=c.createRadialGradient(0,0,0,0,0,34);
+    cloud.addColorStop(0,"#fff9ed66");cloud.addColorStop(1,"#ffffff00");c.fillStyle=cloud;c.fillRect(-34,-34,68,68);c.restore();
+  }
+  for(let row=0;row<3;row++){
+    for(let x=0;x<w;){
+      let width=19+r()*55,top=h*(.47+.12*row+.23*r());
+      c.fillStyle=["#829fc0","#547ca1","#355473"][row];c.fillRect(x,top,width,h-top);
+      c.fillRect(x+width*.15,top-8,width*.52,8);
+      if(r()>.58)c.fillRect(x+width*.4,top-43,2,43);
+      c.fillStyle="#172e4938";c.fillRect(x,top,width*.25,h-top);
+      for(let j=top+6;j<h;j+=9)for(let k=x+4;k<x+width-4;k+=7){
+        c.fillStyle=r()>.78?"#ffe2aeba":"#c2efff54";c.fillRect(k,j,4,5);
+      }
+      x+=width+2;
+    }
+  }
+}
+function galleryPlanet(){
+  return galleryPaint("orbit-glass",1024,512,(c,w,h,r)=>{
+    let sea=c.createLinearGradient(0,0,0,h);sea.addColorStop(0,"#92ffff");sea.addColorStop(.26,"#1169aa");sea.addColorStop(.64,"#083878");sea.addColorStop(1,"#56d6fa");
+    c.fillStyle=sea;c.fillRect(0,0,w,h);
+    for(let [x,y,a,b] of [[195,137,120,54],[253,192,36,30],[302,290,52,88],[530,208,61,90],[672,126,154,62],[790,316,51,34],[356,70,42,28],[891,199,15,31],[729,224,20,29],[638,204,20,40]]){
+      c.beginPath();
+      for(let j=0;j<90;j++){
+        let u=j/90*Math.PI*2,f=.82+.32*r()+.1*Math.sin(u*6);
+        c.lineTo(x+Math.cos(u)*a*f+Math.sin(u)*a*.27,y+Math.sin(u)*b*f);
+      }
+      c.closePath();c.fillStyle="#21bfbc";c.fill();c.strokeStyle="#a5ffed";c.stroke();
+      c.save();c.clip();for(let i=0;i<480;i++){
+        c.fillStyle=i%4?"#063d6677":"#fff2a4";c.fillRect(x-a+r()*a*2,y-b+r()*b*2,2,2)
+      }c.restore();
+    }
+    c.fillStyle="#9be7ff66";
+    for(let x=0;x<w;x+=32)c.fillRect(x,0,1,h);
+    for(let y=0;y<h;y+=32)c.fillRect(0,y,w,1);
+    for(let y=0;y<h;y+=5){c.fillStyle="#00366330";c.fillRect(0,y,w,1)}
+  });
+}
+function galleryMonitor(hue){
+  return galleryPaint("monitor"+hue,384,216,(c,w,h,r)=>{
+    c.fillStyle="#06172b";c.fillRect(0,0,w,h);
+    c.strokeStyle=hue;c.lineWidth=3;c.strokeRect(6,6,w-12,h-12);
+    c.fillStyle=hue;c.font="bold 15px monospace";c.fillText("SYS   /   LIVE   03",22,29);
+    for(let j=1;j<5;j++){c.beginPath();c.arc(99,121,17*j,.14*j,5.89);c.stroke()}
+    for(let i=0;i<65;i++){c.fillStyle=i%3?hue:"#ffffff";c.fillRect(61+r()*78,83+r()*78,3,3)}
+    for(let i=0;i<7;i++){c.fillStyle=i===1?"#f6ae60":hue;c.fillRect(193,29+14*i,40+r()*117,6)}
+    for(let i=0;i<26;i++){let a=9+r()*48;c.fillRect(192+6*i,191-a,4,a)}
+  });
+}
+// 小型硬表面倒角，外輪廓和碰撞尺寸維持不變。
+function galleryBevel(mesh){
+  let {width:w,height:h,depth:d}=mesh.geometry.parameters;
+  let r=Math.min(w,h,d)*.23;r=Math.min(.079,r);
+  if(r<.008||Math.max(w,h,d)>3)return;
+  let key=[w,h,d].join("/");
+  if(!galleryCache.has(key)){
+    let geo=new THREE.BoxGeometry(w,h,d,3,3,3),p=geo.attributes.position,normal=geo.attributes.normal;
+    const edge=(v,s)=>Math.sign(v)*(Math.abs(v)>s*.36?s/2:s/2-r);
+    for(let i=0;i<p.count;i++){
+      let x=edge(p.getX(i),w),y=edge(p.getY(i),h),z=edge(p.getZ(i),d);
+      let q=new THREE.Vector3(x,y,z).clamp(new THREE.Vector3(-w/2+r,-h/2+r,-d/2+r),new THREE.Vector3(w/2-r,h/2-r,d/2-r));
+      let n=new THREE.Vector3(x,y,z).sub(q).normalize();
+      normal.setXYZ(i,n.x,n.y,n.z);q.addScaledVector(n,r);p.setXYZ(i,q.x,q.y,q.z)
+    }
+    galleryCache.set(key,geo);
+  }
+  mesh.geometry=galleryCache.get(key)
+}
+function galleryFinish(W,shell){
+  const city=W.id==="marvelcity",space=W.id==="marvelspace",hq=W.id==="marvelhq";
+  const shadow=galleryPaint("soft",128,128,c=>{
+    let g=c.createRadialGradient(64,64,0,64,64,64);
+    g.addColorStop(0,"#050915bd");g.addColorStop(.55,"#05091573");g.addColorStop(1,"#05091500");c.fillStyle=g;c.fillRect(0,0,128,128)
+  });
+  const shadowMat=new THREE.MeshBasicMaterial({map:shadow,transparent:true,depthWrite:false,opacity:.8});
+  function contact(parent,x,y,z,w,d){
+    let m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),shadowMat);
+    m.position.set(x,y,z);m.rotation.x=-Math.PI/2;m.userData.noCollider=true;parent.add(m)
+  }
+  MAP_ITEMS[W.id].forEach(it=>contact(W.root,it.defX,city?.038:.012,it.defZ,it.w*1.46,it.d*1.45));
+  let figures=[];
+  W.root.traverse(m=>{
+    if(m.userData.displayModel)figures.push(m);
+    if(!m.isMesh||Array.isArray(m.material))return;
+    let a=m.material,geo=m.geometry;
+    if(!a.map&&geo.type==="BoxGeometry"){
+      let p=geo.parameters;
+      if(a.isMeshBasicMaterial&&Math.max(p.width,p.depth)>.35&&p.height>.2&&Math.min(p.depth,p.width)<.055&&Math.max(p.width,p.depth)<1.85){
+        m.material=new THREE.MeshBasicMaterial({map:galleryMonitor("#"+a.color.getHexString()),toneMapped:false});return
+      }
+      if(a.isMeshStandardMaterial)galleryBevel(m);
+    }
+    if(!a.isMeshStandardMaterial||a.map||a.transparent)return;
+    let col=a.color.getHex();
+    let metal=[0xf2b705,0xc0c8d4,0x8a94a6,0xd8dee8,0x9aa4b4,0x3a4a66].includes(col);
+    a.roughness=metal?.29:.55;a.metalness=metal?.29:.045;
+  });
+  figures.forEach(g=>{
+    contact(g,0,.007,0,.91,.58);
+    // 校正零件陷進曲面的問題，只移動原有小零件，保持外形與配色。
+    let dome=g.children.find(o=>o.geometry?.type==="SphereGeometry"&&o.geometry.parameters.radius>.21&&o.position.y>1.1);
+    if(dome){
+      let r=dome.geometry.parameters.radius;
+      for(let bit of g.children){
+        let {x,y,z}=bit.position;
+        if(!bit.isMesh||bit.geometry.type!=="SphereGeometry"||z<.14||y<1.05||y>1.36||Math.abs(x)>.22)continue;
+        let q=1-(x/(r*dome.scale.x))**2-((y-dome.position.y)/(r*dome.scale.y))**2;
+        if(q>0)bit.position.z=Math.max(z,r*dome.scale.z*Math.sqrt(q)+.003)
+      }
+    }
+    g.traverse(m=>{
+      if(!m.isMesh||!m.material.isMeshStandardMaterial)return;
+      m.material.roughness=Math.min(.41,m.material.roughness);
+      m.material.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",
+          "float edgeLight=pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.1); outgoingLight+=vec3(0.22,0.39,0.53)*edgeLight;\n#include <opaque_fragment>");
+      };
+    })
+  });
+  // 展廳地坪指示環，留空中央以保留原有台面和徽章。
+  function dial(parent,r,y,hue){
+    const map=galleryPaint("gauge"+hue,512,512,c=>{
+      c.translate(256,256);c.strokeStyle=hue;c.fillStyle=hue;
+      for(let i=0;i<120;i++){
+        c.fillRect(-1,213,i%5?1.4:4,i%5?7:16);c.rotate(Math.PI/60);
+      }
+      for(let i=0;i<8;i++){
+        c.beginPath();c.lineWidth=5;c.arc(0,0,237,.04,.68);c.stroke();
+        c.beginPath();c.lineWidth=2;c.arc(0,0,175,0,.56);c.stroke();
+        c.rotate(Math.PI/4);
+      }
+    });
+    const disc=new THREE.Mesh(new THREE.PlaneGeometry(2*r,2*r),new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}));
+    disc.rotation.x=-Math.PI/2;disc.position.y=y;disc.userData.noCollider=true;parent.add(disc);
+  }
+  if(hq)dial(W.root.getObjectByName("hqtable"),1.52,.837,"#70dfff");
+  if(space)dial(W.root.getObjectByName("spcore"),2.42,.235,"#91f8ff");
+  if(!city){
+    const luminous=galleryPaint("strip",256,128,c=>{
+      let f=c.createLinearGradient(0,0,0,128);f.addColorStop(0,"#ffffff00");f.addColorStop(.5,"#ffffff70");f.addColorStop(1,"#ffffff00");c.fillStyle=f;c.fillRect(0,0,256,128)
+    });
+    for(let k of [-1,1]){
+      let channel=new THREE.Mesh(new THREE.PlaneGeometry(15.83,.56),new THREE.MeshBasicMaterial({map:luminous,color:space?0x00dcff:0xffefd1,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+      channel.position.set(k*10.98,space?3.42:3.32,0);channel.rotation.y=-k*Math.PI/2;W.root.add(channel)
+    }
+  }
+
+  if(city){
+    // 讓原本的邊界保持碰撞，遠景延伸到街道盡頭。
+    shell.children.forEach(m=>{
+      if(m.isMesh&&m.geometry.type==="BoxGeometry"&&Math.max(m.geometry.parameters.width,m.geometry.parameters.depth)>15&&m.geometry.parameters.height>3){
+        m.material=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
+      }
+    });
+    let ring=new THREE.Mesh(new THREE.CylinderGeometry(26,26,24,96,1,true),new THREE.MeshBasicMaterial({map:galleryPaint("skyline",3072,768,horizonPaint),side:THREE.BackSide,fog:false,toneMapped:false}));
+    ring.position.y=6;W.root.add(ring);
+    const cap=new THREE.Mesh(new THREE.CircleGeometry(26.01,96),new THREE.MeshBasicMaterial({color:0x3971bc,toneMapped:false}));
+    cap.position.y=18;cap.rotation.x=Math.PI/2;W.root.add(cap);
+    const far=galleryPaint("avenue",1536,256,(c,w,h,r)=>{
+      c.clearRect(0,0,w,h);
+      for(let i=0;i<w;i+=68){
+        c.fillStyle=["#395b77","#8499ad","#587897"][Math.floor(r()*3)];let roof=28+Math.floor(r()*146);c.fillRect(i,roof,67,h-roof);c.fillRect(i+9,roof-9,29,9);
+        for(let y=roof+6;y<207;y+=21)for(let x=5;x<57;x+=14){c.fillStyle=r()>.77?"#ffe9ba":"#254462";c.fillRect(i+x,y,10,14)}
+        c.fillStyle="#1e3046";c.fillRect(i,219,66,37);c.fillStyle="#fbd59f";c.fillRect(i+4,225,56,5)
+      }
+    });
+    for(let k of [-1,1])for(let axis of [0,1]){
+      let street=new THREE.Mesh(new THREE.PlaneGeometry(33,5),new THREE.MeshBasicMaterial({map:far,alphaTest:.5}));
+      street.rotation.y=axis?-k*Math.PI/2:k===1?Math.PI:0;
+      street.position.set(axis?16*k:0,2.43,axis?0:14*k);W.root.add(street)
+    }
+    for(let k of [-1,1]){
+      for(let axis of [0,1]){
+        let rail=box(axis?.074:22,.16,axis?16:.074,0x657487,axis?11*k:0,.08,axis?0:8*k);
+        rail.castShadow=false;W.root.add(rail)
+      }
+    }
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(56,56),mat(0x5e7083,.92));ground.rotation.x=-Math.PI/2;ground.position.y=-.07;W.root.add(ground);
+  }else{
+    let rim=new THREE.DirectionalLight(space?0x83caff:0xc1dfff,space?1.38:1.08);rim.position.set(-4,3,-5);W.root.add(rim);
+    let light=new THREE.PointLight(space?0x34ceff:0x41d9ff,space?8:3.8,5.8,2);
+    light.position.set(0,space?1.85:1.4,space?-2.6:-.7);W.root.add(light);
+    let panel=galleryPaint(space?"bay":"gallery",512,512,(c,w,h)=>{
+      let grad=c.createLinearGradient(0,0,0,h);
+      grad.addColorStop(0,space?"#142744":"#8c9fb9");grad.addColorStop(.34,space?"#354b70":"#e0e6eb");grad.addColorStop(1,space?"#0f192a":"#768aa6");
+      c.fillStyle=grad;c.fillRect(0,0,w,h);c.strokeStyle=space?"#07122b":"#576882";c.lineWidth=5;c.strokeRect(2,0,508,512);
+      c.fillStyle=space?"#64dcff":"#fff5c9";c.fillRect(24,36,464,6);c.fillRect(45,473,422,3);
+      for(let i=0;i<10;i++)c.fillRect(40+12*i,56,7,3);
+      c.strokeStyle="#10163947";c.lineWidth=2;c.strokeRect(12,96,488,326);
+    });
+    shell.children.forEach(m=>{
+      if(m.isMesh&&m.geometry.type==="BoxGeometry"&&m.geometry.parameters.height>=3.5){
+        let t=panel.clone();t.wrapS=THREE.RepeatWrapping;t.repeat.x=m.geometry.parameters.width>15?9:7;t.needsUpdate=true;
+        m.material=mat(0xffffff,.61,{map:t});m.castShadow=false
+      }
+    });
+  }
+}
+
 function heroGlow(r,color,x,y,z){
   var m=ball(r,color,x,y,z);m.material=new THREE.MeshBasicMaterial({color:color});return m;
 }
@@ -9890,7 +10104,7 @@ function heroPosterTex(colors,kind){
    kind: iron cap thor hulk spidey widow hawkeye panther strange witch
          ant marvel falcon soldier loki groot rocket */
 function heroFigure(kind,scale){
-  var g=new THREE.Group();var s=scale||1;g.scale.setScalar(s);
+  var g=new THREE.Group();var s=scale||1;g.scale.setScalar(s);g.userData.displayModel=true;
   var skin=0xf2c79b;
   var P={
     iron:{suit:0xb01e24,trim:0xf2b705,legs:0x8f161c,boots:0xf2b705,head:0xf2b705,face:0xf7c948},
@@ -10250,16 +10464,7 @@ function buildMarvelHQ(){
     heroPlant(shell,sd*7.55,-2.55,.9);
   });
   /* 北牆窗景＋旗幟＋側牆海報 */
-  var winTex=canvasTex(512,256,function(c,w,h){
-    var gr=c.createLinearGradient(0,0,0,h);
-    gr.addColorStop(0,"#4aa8e8");gr.addColorStop(1,"#dff4fd");
-    c.fillStyle=gr;c.fillRect(0,0,w,h);
-    c.fillStyle="rgba(255,255,255,.95)";
-    [[90,60],[210,42],[360,70],[460,48]].forEach(function(q){
-      for(var j=0;j<3;j++){c.beginPath();c.ellipse(q[0]+j*42-42,q[1]+(j%2)*12,46,19,0,0,7);c.fill();}});
-    c.fillStyle="#7a94b4";
-    [0,70,150,250,340,430].forEach(function(bx,i){c.fillRect(bx,h-70-(i%3)*34,58,70+(i%3)*34);});
-  });
+  var winTex=galleryPaint("vista",1024,384,horizonPaint);
   [-6.2,6.2].forEach(function(wx){
     var win=new THREE.Mesh(new THREE.BoxGeometry(4.6,1.35,.06),
       [mat(0x2c3648,.6),mat(0x2c3648,.6),mat(0x2c3648,.6),mat(0x2c3648,.6),
@@ -10308,17 +10513,7 @@ function buildMarvelHQ(){
   g.add(box(3.68,.08,1.98,0xf2b705,0,.38,0));
   g.add(rbox(2.5,.5,1.35,.06,0x22304a,0,.62,0));
   g.add(cyl(.85,.95,.22,0x3a4a66,0,.97,0,28));
-  var globeTex=canvasTex(512,256,function(c,w,h){
-    var gr=c.createLinearGradient(0,0,0,h);
-    gr.addColorStop(0,"#7fd0f7");gr.addColorStop(.5,"#2c8fd9");gr.addColorStop(1,"#16345e");
-    c.fillStyle=gr;c.fillRect(0,0,w,h);
-    c.fillStyle="#3fae5a";
-    [[70,70,90,46],[180,120,64,80],[300,62,110,52],[410,130,76,58],[120,180,58,34],[360,196,70,30]]
-      .forEach(function(q){c.beginPath();c.ellipse(q[0],q[1],q[2]/2,q[3]/2,.4,0,7);c.fill();});
-    c.fillStyle="rgba(255,255,255,.85)";
-    [[60,40],[220,90],[390,36],[470,170],[150,210]].forEach(function(q){
-      c.beginPath();c.ellipse(q[0],q[1],44,13,0,0,7);c.fill();});
-  });
+  var globeTex=galleryPlanet();
   var globe=new THREE.Mesh(new THREE.SphereGeometry(.92,36,24),
     new THREE.MeshStandardMaterial({map:globeTex,roughness:.35,emissive:0x1a4a6a}));
   globe.position.set(0,2.08,0);globe.castShadow=true;g.add(globe);spinCarry(globe);
@@ -10405,8 +10600,8 @@ function buildMarvelHQ(){
   var tableStar=new THREE.Mesh(new THREE.CircleGeometry(.62,36),
     new THREE.MeshBasicMaterial({map:heroStarTex("#2456a6","#f2b705"),transparent:true}));
   tableStar.rotation.x=-Math.PI/2;tableStar.position.y=.84;g.add(tableStar);
-  var holoPlanet=heroGlow(.42,0x57b8d8,0,1.5,0);
-  holoPlanet.material.transparent=true;holoPlanet.material.opacity=.55;g.add(holoPlanet);spinCarry(holoPlanet);
+  var holoPlanet=heroGlow(.42,0xffffff,0,1.5,0);holoPlanet.material.map=galleryPlanet();
+  holoPlanet.material.transparent=true;holoPlanet.material.opacity=.86;g.add(holoPlanet);spinCarry(holoPlanet);
   var holoOrbit=hoop(g,.66,.02,0xf2b705,0,1.5,0,.7);
   for(var ci=0;ci<6;ci++){
     var ca=ci*Math.PI/3;
@@ -10453,7 +10648,7 @@ function buildMarvelHQ(){
            box(.57,.08,.57,0xf2b705,0,.4,0),
            box(.3,.16,.03,0xc1272d,0,.22,.29));
   });
-  W.finish();
+  galleryFinish(W,shell);W.finish();
 }
 
 /* ===== B 漫威城市：多街道大樓城市（22x16，對照示意圖） ===== */
@@ -10477,25 +10672,6 @@ function buildMarvelCity(){
     c.fillStyle="#c1272d";c.fillRect(356,246,92,28);
   });
   W.thumb=thumbTex.image.toDataURL("image/jpeg",.85);
-  var skyTex=canvasTex(2048,768,function(c,w,h){
-    var gr=c.createLinearGradient(0,0,0,h);
-    gr.addColorStop(0,"#3d9be8");gr.addColorStop(.55,"#9fd8f7");gr.addColorStop(1,"#e8f6fd");
-    c.fillStyle=gr;c.fillRect(0,0,w,h);
-    c.fillStyle="rgba(255,255,255,.94)";
-    var seed=12345;function rnd(){seed=seed*16807%2147483647;return seed/2147483647;}
-    for(var i=0;i<30;i++){var cx=rnd()*w,cy=36+rnd()*210;
-      for(var j=0;j<4;j++){c.beginPath();
-        c.ellipse(cx+j*52-78,cy+(j%2)*15,64,25,0,0,7);c.fill();}}
-    for(var b=0;b<40;b++){var bw=64+rnd()*96,bh=190+rnd()*300,bx=b*(w/38)-20;
-      c.fillStyle=["#6a86a8","#87a4c2","#59769a","#9ab4cc"][b%4];
-      c.fillRect(bx,h-bh,bw,bh);
-      c.fillStyle="rgba(255,243,204,.9)";
-      for(var wy=0;wy<8;wy++)for(var wx=0;wx<3;wx++)
-        if(rnd()>.38)c.fillRect(bx+10+wx*(bw/3),h-bh+16+wy*(bh/9),13,17);}
-  });
-  var sky=new THREE.Mesh(new THREE.CylinderGeometry(27,27,30,80,1,true),
-    new THREE.MeshBasicMaterial({map:skyTex,side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:false}));
-  sky.renderOrder=-5;root.add(sky);
   var walkTex=canvasTex(512,512,function(c,w,h){
     c.fillStyle="#c9ccd2";c.fillRect(0,0,w,h);
     for(var j=0;j<4;j++)for(var i=0;i<4;i++){
@@ -10508,8 +10684,13 @@ function buildMarvelCity(){
   });
   walkTex.wrapS=walkTex.wrapT=THREE.RepeatWrapping;walkTex.repeat.set(6,4.5);
   var shell=heroShell(W,walkTex,0x8a94a6,null,3.8);
+  const pavement=galleryPaint("road",512,512,(c,w,h,r)=>{
+    c.fillStyle="#393e4b";c.fillRect(0,0,w,h);
+    for(let i=0;i<35000;i++){c.fillStyle=i%2?"#bbc6da18":"#0a121b3a";c.fillRect(r()*w,r()*h,1+r()*2,1+r()*2)}
+  });
+  pavement.wrapS=pavement.wrapT=THREE.RepeatWrapping;
   function roadPlane(w2,d2,x,z){
-    var p2=new THREE.Mesh(new THREE.PlaneGeometry(w2,d2),mat(0x353a42,.92));
+    var p2=new THREE.Mesh(new THREE.PlaneGeometry(w2,d2),mat(0xffffff,.86,{map:pavement}));
     p2.rotation.x=-Math.PI/2;p2.position.set(x,.014,z);p2.receiveShadow=true;shell.add(p2);return p2;
   }
   roadPlane(4.4,16.4,0,0);
@@ -10540,7 +10721,12 @@ function buildMarvelCity(){
     g.add(cyl(.05,.07,2.6,0x2c3648,0,1.3,0,10));
     g.add(rbox(.3,.82,.24,.04,0x22242a,0,2.45,.16));
     [[0xff5a5a,2.72],[0xf2b705,2.45],[0x57e88a,2.18]].forEach(function(q){
-      g.add(heroGlow(.085,q[0],0,q[1],.3));});
+      let lamp=heroGlow(.085,q[0],0,q[1],.3);g.add(lamp);
+      let signal=new THREE.Color(q[0]);
+      W.motion.push(function(t){
+        let v=t%16,phase=Math.abs(Math.sin(ry))>.5?(v+8)%16:v;
+        lamp.material.color.copy(signal).multiplyScalar((phase<7?2.18:phase<8?2.45:2.72)===q[1]?1.7:.065)
+      });});
   }
   trafficLight(-2.65,-1.35,Math.PI);trafficLight(2.65,2.95,0);
   trafficLight(-2.65,2.95,Math.PI/2);trafficLight(2.65,-1.35,-Math.PI/2);
@@ -10610,7 +10796,14 @@ function buildMarvelCity(){
     /* 店面：玻璃＋條紋遮陽棚＋招牌色塊（面向街道） */
     var face=new THREE.Group();face.rotation.y=faceY;g.add(face);
     var fd=(Math.abs(Math.sin(faceY))>.5)?w:d, fw=(Math.abs(Math.sin(faceY))>.5)?d:w;
-    var glass=box(fw*.72,.95,.06,0x2c4a66,0,.55,fd/2+.03);face.add(glass);
+    let store=galleryPaint("shop"+key,512,192,(c,w,h,r)=>{
+      let g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,"#184160");g.addColorStop(.52,"#62a9cb");g.addColorStop(1,"#15314f");
+      c.fillStyle=g;c.fillRect(0,0,w,h);c.fillStyle="#102639";c.fillRect(0,140,w,52);
+      for(let i=0;i<12;i++){c.fillStyle=i%2?"#e58053":"#f3d691";c.fillRect(i*45,109+r()*12,28,30)}
+      for(let i=0;i<5;i++){c.fillStyle="#132537";c.fillRect(i*126,0,8,h);c.fillStyle="#ffebac";c.fillRect(i*126+34,32,63,7)}
+      c.fillStyle="#ffffff33";c.beginPath();c.moveTo(210,0);c.lineTo(383,0);c.lineTo(230,192);c.lineTo(58,192);c.fill()
+    });
+    var glass=box(fw*.72,.95,.06,0x2c4a66,0,.55,fd/2+.03);glass.material=mat(0xffffff,.21,{map:store});face.add(glass);
     face.add(box(fw*.76,.16,.08,opts.sign||0xc1272d,0,1.18,fd/2+.05));
     var awn=box(fw*.8,.06,.78,opts.awning||0x57a87a,0,1.02,fd/2+.34);awn.rotation.x=.34;face.add(awn);
     for(var aw=0;aw<7;aw++){if(aw%2){var stripe=box(fw*.8/7,.065,.79,0xffffff,
@@ -10693,6 +10886,13 @@ function buildMarvelCity(){
     cg.add(rbox(2.85,.52,1.28,.15,bodyCol,0,.5,0));
     cg.add(rbox(1.5,.5,1.14,.13,bodyCol,-.1,.98,0));
     cg.add(box(1.34,.36,1.18,0x2c4a66,-.1,1.0,0));
+    for(let side of [-1,1]){
+      cg.add(box(.024,.329,1.041,0x284257,-.1+side*.757,.982,0));
+      cg.add(box(.052,.373,.032,0x162031,-.1,1,side*.593));
+      cg.add(box(.15,.062,.117,bodyCol,.487,.858,side*.633));
+      cg.add(box(.07,.08,1.108,0x414d60,side*1.413,.349,0));
+      cg.add(box(.077,.138,.393,0xe7efef,side*1.424,.478,0));
+    }
     cg.add(box(.5,.14,.9,0x22242a,1.18,.72,0));
     [-.92,.92].forEach(function(dx){[-1,1].forEach(function(sd){
       var wheel=cyl(.29,.29,.17,0x1a1a20,dx,.29,sd*.62,22);wheel.rotation.x=Math.PI/2;cg.add(wheel);
@@ -10701,7 +10901,11 @@ function buildMarvelCity(){
     cg.add(box(.05,.13,.22,0xc1272d,-1.44,.58,.38),box(.05,.13,.22,0xc1272d,-1.44,.58,-.38));
     if(kind==="taxi"){
       cg.add(box(.56,.18,.36,0x22242a,-.1,1.34,0));
-      cg.add(box(.44,.11,.02,0xffffff,-.1,1.34,.19));
+      for(let k of [-1,1]){
+        let sign=new THREE.Mesh(new THREE.PlaneGeometry(.51,.153),new THREE.MeshBasicMaterial({map:galleryPaint("cab",256,80,c=>{
+          c.fillStyle="#ffce46";c.fillRect(0,0,256,80);c.fillStyle="#131b29";c.font="900 65px sans-serif";c.textAlign="center";c.fillText("TAXI",128,64);
+        })}));sign.position.set(-.1,1.34,k*.182);sign.rotation.y=k===1?0:Math.PI;cg.add(sign)
+      }
       for(var ck=0;ck<9;ck++)cg.add(box(.3,.13,.02,ck%2?0x22242a:0xffffff,-1.2+ck*.3,.36,.65));
     }
     if(kind==="police"){
@@ -10755,7 +10959,7 @@ function buildMarvelCity(){
     else pg.add(box(.55,.45,.55,0xc9a06a,0,.23,0),box(.57,.07,.2,0xa87f4e,0,.48,0),
       box(.2,.07,.57,0xa87f4e,0,.48,0));
   });
-  W.finish();
+  galleryFinish(W,shell);W.finish();
 }
 
 /* ===== C 漫威太空站：分區太空英雄基地（22x16，對照示意圖） ===== */
@@ -10931,6 +11135,20 @@ function buildMarvelSpace(){
   g.add(cyl(1.45,1.45,.18,0x3a4a6e,0,3.02,0,36));
   g.add(cyl(.5,.72,.3,0x2a3854,0,3.24,0,24));
   var core=heroGlow(.58,0x9df3ff,0,1.85,0);g.add(core);spinCarry(core);
+  const plasma=galleryPaint("plasma",512,256,(c,w,h,r)=>{
+    c.fillStyle="#0b61a7";c.fillRect(0,0,w,h);
+    for(let j=0;j<110;j++){c.strokeStyle=j%4?"#48f3ff88":"#fcffffcc";c.beginPath();for(let x=0;x<=w;x+=4)c.lineTo(x,j*2.43+Math.sin(x*.049+j*.092)*14+4*r());c.stroke()}
+  });
+  core.material.map=plasma;core.material.color.setHex(0xffffff);
+  const lightDisc=galleryPaint("bloom",128,128,c=>{
+    let g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,"#c4ffffce");g.addColorStop(.34,"#26baff78");g.addColorStop(1,"#146bff00");c.fillStyle=g;c.fillRect(0,0,128,128)
+  });
+  let flare=new THREE.Sprite(new THREE.SpriteMaterial({map:lightDisc,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));
+  flare.position.set(0,1.85,0);flare.scale.set(3.12,3.12,1);g.add(flare);
+  let motes=[];
+  for(let n=0;n<110;n++){let a=n*2.4,r=.7+(n%13)*.041;motes.push(Math.sin(a)*r,.76+(n*37%111)*.019,Math.cos(a)*r)}
+  let cloud=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(motes,3)),new THREE.PointsMaterial({color:0xb6faff,size:.024,transparent:true,opacity:.86,depthWrite:false}));g.add(cloud);
+  W.motion.push(function(t){cloud.rotation.y=t*.26;flare.material.opacity=.75+.17*Math.sin(t*2);core.rotation.y=t*.47});
   var coreInner=heroGlow(.32,0xffffff,0,1.85,0);g.add(coreInner);
   var coreCol=cyl(.16,.24,1.9,0x57b8d8,0,1.55,0,16);
   coreCol.material=new THREE.MeshBasicMaterial({color:0x57b8d8,transparent:true,opacity:.65});g.add(coreCol);
@@ -11067,7 +11285,7 @@ function buildMarvelSpace(){
            box(.57,.09,.57,0x57e8ff,0,.42,0),
            heroGlow(.05,0xf2b705,0,.24,.29));
   });
-  W.finish();
+  galleryFinish(W,shell);W.finish();
 }
 
 function initStations(){
@@ -16144,7 +16362,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-189）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-190）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -19348,7 +19566,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-189";
+  var BUILD="1218-190";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
