@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-211">
+<meta name="build-version" content="1218-212">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -491,20 +491,33 @@
 #roomRules #ruleFight[aria-pressed=true]{background:#ffc75e;border-color:#ffe090}
 #ruleInfo{font-size:13px;line-height:1.5;color:#ddeaff}
 .fighting :is(#fpTop,#fpPlayers,#topbar,#prompt,#togglePalette,#ghostRadar,#ghostMark,#btnSpecGhost){display:none!important}
-.fighting #moves :is(#btnWhistle,#btnPoseMain){display:none!important}.fighting #hud #moves{right:calc(158px + env(safe-area-inset-right,0px))!important}
+.fighting #hud #moves,.fighting #hud.battleOut :is(#joy,#btnAction,#btnClimb,#btnJump,#btnScope,#crosshair){display:none!important}
 #battleHUD{pointer-events:none;position:absolute;top:calc(9px + env(safe-area-inset-top,0px));left:calc(7px + env(safe-area-inset-left,0px));z-index:11;color:#fff;font:700 12px/1.1 sans-serif;font-variant-numeric:tabular-nums}
 #reviveClock{position:fixed;top:42%;left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;padding:9px 15px;border-radius:16px;color:#fff;background:#10192deb;border:1px solid #ffffff42;box-shadow:0 5px 20px #06102333;font-size:16px;white-space:nowrap}
 #reviveClock b{font-size:26px;color:#ffdc88;min-width:2ch;text-align:center}
-#reviveClock[hidden],#battleHUD[hidden],#battlePoints[hidden]{display:none!important}
+#reviveClock[hidden],#battleHUD[hidden]{display:none!important}
 #battleHUD header{display:flex;align-items:center;gap:7px;min-height:29px;width:max-content;padding:0 9px;background:#10192dd9;border-radius:15px;box-shadow:0 1px 4px #0002}
 #battleTeams{color:#8dffe3;font-size:12px}
 #battleTeams.ghost{color:#ffb5af}
-#battleTimer{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:grid;justify-items:center;min-width:86px;border-radius:16px;background:#10192de6;box-shadow:0 2px 6px #0003,inset 0 0 0 1px #ffffff26;padding:5px 0;gap:2px}
-#battleClock{font:900 27px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.3px}
+
+#battleTimer{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 2px 3px #08182e42);white-space:nowrap}
+#battleTimer .timeBox{display:grid;justify-items:center;min-width:82px;border-radius:13px;background:#10192df5;box-shadow:inset 0 0 0 1px #ffffff33;padding:5px 0;gap:2px;z-index:1}
+#battleClock{font:900 26px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.3px}
 #battlePhase{font-size:11px;letter-spacing:2px;padding-left:2px;color:#a4f8e3}
 .preparing #battlePhase{color:#ffe3a3}
-@media(max-width:350px),(max-height:430px){#battleTimer{min-width:72px;padding:4px 0;border-radius:12px}#battleClock{font-size:22px}#battleHUD header{gap:4px;padding:0 6px}#battlePoints{padding-left:4px}}
-#battlePoints{color:#ffe3a3;border-left:1px solid #fff5;padding-left:7px;font-size:11px}
+.teamScore{display:grid;justify-items:center;gap:1px;background:#0f2636ef;color:#88ffe1;font-size:11px;padding:4px 13px 4px 9px;border-radius:12px 0 0 12px;margin-right:-6px;min-width:68px}
+.teamScore.ghost{background:#341c2aef;color:#ffaca6}
+.teamScore b{font:900 18px/1 system-ui;color:white;font-variant-numeric:tabular-nums}
+.teamScore:last-child{padding:4px 9px 4px 13px;border-radius:0 12px 12px 0;margin:0 0 0 -6px}
+@media(max-width:500px){#battleHUD header{margin-top:54px;min-height:21px}}
+@media(max-width:355px),(max-height:430px){
+  #battleTimer .timeBox{min-width:68px;padding:4px 0}
+  #battleClock{font-size:22px}
+  #battleHUD header{gap:4px;padding:0 6px}
+  .teamScore{min-width:58px;font-size:10px;padding-inline:6px 10px}
+  .teamScore:last-child{padding-inline:10px 6px}
+  .teamScore b{font-size:16px}
+}
 #battleRoster{margin-top:4px;display:grid;gap:2px;width:clamp(96px,26vw,108px)}
 .battleRow{box-sizing:border-box;display:grid;grid-template-columns:19px minmax(0,1fr) auto;grid-template-rows:14px 3px;align-items:center;gap:2px 4px;border-radius:7px;background:#0b1429ad;padding:3px 5px 3px 3px;font-size:11px;text-shadow:0 1px 2px #0008}
 .battleRow.me{background:#121c32d9;color:#ffe49e}
@@ -518,20 +531,23 @@
 .battleRow.low i{background:#ff7166}
 .fighting.painting #battleRoster{display:none}
 @media(max-height:430px){#battleRoster{gap:1px;width:96px}.battleRow{padding-block:1px}}
-.fighting.preparing #hud :is(#joy,#btnJump,#btnClimb,#btnAction){display:none!important}
-.fighting.preparing #hud #moves{right:calc(22px + env(safe-area-inset-right,0px))!important}
+
 .fighting #hud #toast{top:calc(94px + env(safe-area-inset-top,0px));left:70%;max-width:50vw}
 .fighting.painting #hud #toast{top:calc(156px + env(safe-area-inset-top,0px))}
 </style>
 <div id="battleHUD" hidden>
   <div id="reviveClock" role="timer" hidden>重生中 <b id="reviveSeconds"></b>秒</div>
-  <div id="battleTimer" role="timer"><b id="battleClock"></b><span id="battlePhase"></span></div>
-  <header><strong id="battleTeams"></strong><span id="battlePoints" hidden></span></header>
+  <div id="battleTimer">
+    <div class="teamScore" id="myScore"><span></span><b>0</b></div>
+    <div class="timeBox" role="timer"><b id="battleClock"></b><span id="battlePhase"></span></div>
+    <div class="teamScore" id="otherScore"><span></span><b>0</b></div>
+  </div>
+  <header><strong id="battleTeams"></strong></header>
   <aside id="battleRoster" aria-label="我方隊員與血量"></aside>
 </div>
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
   <div id="headHp" aria-hidden="true" hidden></div>
-  <button id="btnScope" type="button" aria-label="精準瞄準" aria-pressed="false" hidden>
+  <button id="btnScope" type="button" aria-label="自動瞄準" aria-pressed="false" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
       <circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>
     </svg><span>瞄準</span>
@@ -575,13 +591,14 @@ body.fighting #crosshair.waterAim.onTarget{color:#ff5963}
   padding:0;border:3px solid #e3fbff;box-shadow:inset 0 -5px 0 #12659e77,inset 0 2px 0 #fff6,0 5px 16px #101e3f60;
   background:radial-gradient(circle at 38% 12%,#62ecff,#208bde 62%,#1966b7);
   color:white;text-shadow:0 1px 2px #074b8f;overflow:hidden;
-  -webkit-touch-callout:none;user-select:none
+  -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none
 }
 .fighting #btnAction[data-water]>*{position:absolute;pointer-events:none;left:0;width:100%;display:block}
 .fighting #btnAction[data-water] svg{top:3%;height:49%;filter:drop-shadow(0 1px 1px #053861aa)}
 .fighting #btnAction[data-water] b{top:50%;font-size:1em;font-weight:900;letter-spacing:.05em}
 .fighting #btnAction[data-water] small{top:75%;font-weight:700;line-height:1.1;font-size:13px;letter-spacing:.03em}
-.fighting #btnAction[data-water]:active{transform:scale(.96);filter:brightness(1.09)}
+.fighting #hud #btnAction[data-water].firing{transform:scale(.96);filter:brightness(1.12);border-color:#aaffec;box-shadow:inset 0 0 0 3px #18b9ba,0 0 0 4px #37e9d65c,0 5px 16px #101e3f60}
+.fighting #btnAction[data-water].firing b{font-size:.84em;top:51%}
 @media(max-height:700px),(max-width:480px){
   .fighting #btnAction[data-water] small{font-size:11px;top:76%}
 }
@@ -862,7 +879,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <span id="mpSeekerInfo">鬼（找的人）：房主</span>
         </div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-211</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-212</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="mpChatBody">
@@ -889,7 +906,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
               <button type="button" id="soloHuman" class="asHuman"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 21v-1.5a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6V21"/></svg>加入人隊</button>
               <button type="button" id="soloGhost" class="asGhost"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><path d="M4 21V10a8 8 0 0 1 16 0v11l-4-3-4 3-4-3z"/><path d="M9.3 9.5V11m5.4-1.5V11"/></svg>加入鬼隊</button>
             </div>
-            <small>備戰 10 秒，水槍戰 3 分鐘，比擊殺數。</small>
+            <small>倒數 3 秒，水槍戰 3 分鐘，比擊殺數。</small>
           </section>
           <section class="soloMode" aria-labelledby="soloClassicTitle">
             <div class="soloMatch">
@@ -7920,7 +7937,6 @@ function makeKid(opts){
   var normal=[head,torso,legL,legR,handL,handR,handMeshL,handMeshR,armL.userData.mesh,armR.userData.mesh,tail,tailTip].filter(Boolean);
   /* 切換鬼形態時躲的人頭/身體/手腳一起隱藏，鬼幽靈維持原樣 */
   function setGhost(v){
-    const map=v&&duel&&paintSet?paintSet.torso.tex:null;if(robe.material.map!==map){robe.material.map=map;robe.material.needsUpdate=true;}
     ghost.visible=!!v;normal.forEach(function(m){m.visible=!v;});
     mitts.forEach(function(m){m.visible=!!v;});
     armL.position.x=v?-.424:-curStyle.armX;armR.position.x=v?.424:curStyle.armX;
@@ -13042,7 +13058,7 @@ function caughtBySeeker(reason,alreadySwung){
 /* ================= 主按鈕 ================= */
 function pressAction(){
   ensureAudio();
-  if(duel){duelPress();return;}
+  if(duel){if(waterHeld())repeatWater();else duelPress();return;}
   if(G.mode==="seek" && G.phase==="play"){
     if(G.checking) return;
     checkAround(); return;
@@ -13059,7 +13075,7 @@ function pressAction(){
 $("btnAction").addEventListener("pointerdown",function(e){
   e.preventDefault();
   if(duel){
-    if(e.button!==0||!duelReady()||G.mpFound||duel.trigger!==undefined)return;
+    if(e.button!==0||!canWaterAim()||duel.trigger!==undefined)return;
     duel.lookAtTime=e.timeStamp;duel.trigger=e.pointerId;duel.aimX=e.clientX;duel.aimY=e.clientY;
     try{this.setPointerCapture(e.pointerId)}catch(ignore){}
   }
@@ -13461,7 +13477,7 @@ var brushActive=false;   /* 調色盤收起後畫筆保持啟用，可直接繼�
    不綁「已站好躲藏」——開局還沒站好、移動換位置、選色收起調色盤都不消失；
    鬼、首頁、結算、被找到後不顯示 */
 function brushShouldShow(){
-  if(duel)return duelPainting()&&!brushDoneHidden;
+  if(duel)return false;
   /* 繪圖完成（再按繪圖／完成畫畫）後上方水彩按鈕隱藏，直到再按繪圖重新開啟 */
   return !brushDoneHidden && G.mode==="hide" && !G.mpFound && (G.phase==="hidePhase"||G.phase==="seekPhase");
 }
@@ -13479,9 +13495,8 @@ function syncPaintMode(){
   syncBrushButton();
 }
 function enterPaintMode(){
-  if(duel?!duelPainting():G.mode!=="hide") return;
+  if(duel||G.mode!=="hide") return;
   paintMode=true; brushActive=true; G.painting=true;   /* 進入畫畫模式：搖桿照常移動，邊走邊畫 */
-  if(duel)duel.painted=true;
   syncPaintMode();
 }
 /* 打開繪圖自動拉到最近：跟按「拉近」同一種特寫——看哪一面就拉到哪一面、
@@ -13489,7 +13504,7 @@ function enterPaintMode(){
    剛好放進上下按鈕之間（frontZoom 取景），這是看得到全身的最近距離。
    拉近前先記住原本的距離與俯仰，關閉繪圖（完成／再按繪圖／收起調色盤）時恢復。 */
 function paintZoomClosest(){
-  if(duel?!duelPainting():G.mode!=="hide") return;
+  if(duel||G.mode!=="hide") return;
   if(!paintZoomActive) paintZoomSaved={dist:G.hideDistTarget||1.5,eyeTilt:eyeTilt||0};   /* 只在第一次接管時記原距離；走動後停下重新拉近不覆寫 */
   paintZoomActive=true; paintZoomManual=false;
   G.hideDistTarget=0.35;
@@ -13605,7 +13620,7 @@ function stampHit(hit){
 function raycastPlayer(x,y){
   var ndc=new THREE.Vector2((x/window.innerWidth)*2-1,-(y/window.innerHeight)*2+1);
   paintRaycaster.setFromCamera(ndc,camera);
-  var hits=paintRaycaster.intersectObjects(duel&&player.ghost.visible?[player.ghost.userData.paintSurface]:playerPaintMeshes,false);
+  var hits=paintRaycaster.intersectObjects(playerPaintMeshes,false);
   return hits.length?hits[0]:null;
 }
 function projectToScreen(v3){
@@ -13633,7 +13648,7 @@ function paintAtScreen(x,y){
 var bodyPaintId=null, bodyPaintLast=null, bodyPaintMatchTimer=0;
 function tryStartBodyPaint(e){
   if(bodyPaintId!==null) return true;   /* 畫的時候其他手指不轉視角 */
-  if(duel?!duelPainting():G.mode!=="hide") return false;
+  if(duel||G.mode!=="hide") return false;
   if(!paintMode) return false;   /* 畫畫模式才上色（含移動換位置中）；非畫畫模式滑小人是轉視角 */
   lastPaintHit=null;
   if(!paintAtScreen(e.clientX,e.clientY)) return false;   /* 真正碰到人物才開始畫，旁邊滑動仍是轉視角 */
@@ -13844,7 +13859,7 @@ function paintPartColor(part, color, blendColors){
   paintParts[part].tex.needsUpdate=true;
 }
 function applyAutoCamo(force){
-  if(duel?!duelPainting():G.mode!=="hide") return false;   /* 移動中也可以自動變目前位置的背景色 */
+  if(duel||G.mode!=="hide") return false;   /* 移動中也可以自動變目前位置的背景色 */
   var key=(G.hiddenSpot?G.hiddenSpot.id:"move")+"@"+Math.round(playerPos.x*2)+","+Math.round(playerPos.y*10)+","+Math.round(playerPos.z*2)+",pose"+G.pose;
   if(!force && autoCamoSpotKey===key) return false;   /* 同一位置姿勢只自動上一次，不蓋掉手動微調 */
   autoCamoSpotKey=key;
@@ -13963,7 +13978,7 @@ function updateCamoMatch(){
   $("camoMeterFill").style.width=pct+"%";
   $("camoMeterLabel").textContent="保護色完成度 "+pct+"%"+
     (pct>=80?"（融在一起了）":pct>=55?"（有點像）":pct>=25?"（還看得出）":"（很顯眼）");
-  if(G.multi && (duel?duelPainting():G.mpRole==="hider")) mpSendPaint();
+  if(G.multi && (!duel&&G.mpRole==="hider")) mpSendPaint();
   return G.camoMatch;
 }
 function hidePalette(){
@@ -14009,7 +14024,7 @@ function foldPalette(){
   syncPaintMode();
 }
 function togglePaintPalette(){
-  if(duel&&!duelPainting())return;
+  if(duel)return;
   ensureAudio(); sfxPop();
   brushDoneHidden=false;   /* 重新開啟繪圖，上方水彩按鈕回來 */
   enterPaintMode();   /* 點水彩筆／繪圖進入畫畫獨立模式 */
@@ -15479,7 +15494,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-211）。");
+      mpAutoJoinFail(reason+"請請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-212）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -15722,13 +15737,13 @@ function mpRejoinStartMsg(fromId,restorePos,wasFound,rejoin,paintOverride){
     if(pl.id===mp.myId){
       st={ x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace,
         pose:G.pose, style:myStyle, hidden:!!G.hiddenSpot&&!G.mpFound, found:!!G.mpFound };
-      if((duel||pl.role==="hider")) paints[pl.id]=mpPaintSnapshot(paintParts);
+      if((!duel&&pl.role==="hider")) paints[pl.id]=mpPaintSnapshot(paintParts);
     }else if(pl.bot){
       st=mp.botStates[pl.id]||null;
     }else{
       st=mp.lastStates[pl.id]||null;
       var r=mp.remotes[pl.id];
-      if((duel||pl.role==="hider")&&r) paints[pl.id]=mpPaintSnapshot(r.paintSet);
+      if((!duel&&pl.role==="hider")&&r) paints[pl.id]=mpPaintSnapshot(r.paintSet);
     }
     if(pl.id===fromId&&paintOverride) paints[pl.id]=paintOverride;
     if(st){
@@ -15799,7 +15814,7 @@ function mpHostHello(fromId,rawName,resume,rawAvatar){
         if(mp.foundIds[old.id]){ delete mp.foundIds[old.id]; mp.foundIds[fromId]=true; }
         if(restorePos) mp.lastStates[fromId]=restorePos;
         var oldRemote=mp.remotes[old.id];
-        if(oldRemote&&(duel||old.role==="hider")) transferPaint=mpPaintSnapshot(oldRemote.paintSet);
+        if(oldRemote&&(!duel&&old.role==="hider")) transferPaint=mpPaintSnapshot(oldRemote.paintSet);
         delete mp.conns[old.id]; delete mp.lastSeen[old.id]; delete mp.lastStates[old.id];
         mpRemoveRemote(old.id);
         mp.players=mp.players.filter(function(pl){ return pl.id!==old.id; });
@@ -16603,7 +16618,7 @@ function mpUpdateRemotes(dt){
 var mpPaintAcc=0, mpPaintCanvas=document.createElement("canvas");
 mpPaintCanvas.width=256; mpPaintCanvas.height=256;
 function mpSendPaint(){
-  if(mp.soloBattle)return;
+  if(duel||mp.soloBattle)return;
   var now=performance.now();
   if(now-mpPaintAcc<700) return;
   mpPaintAcc=now;
@@ -16616,6 +16631,7 @@ function mpSendPaint(){
   mpSend({ type:"paint", parts:parts });
 }
 function mpApplyRemotePaint(id,parts){
+  if(duel)return;
   var r=mp.remotes[id];
   if(!r||!parts) return;
   Object.keys(parts).forEach(function(k){
@@ -16637,7 +16653,7 @@ function mpHostHandle(msg,fromId){
   }
   if(msg.type==="battleSwing"){if(!mp.botStates[fromId])duelStrike(fromId,msg);return;}
   if(duel&&["foundClaim","whistle","swing"].includes(msg.type))return;
-  if(duel&&msg.type==="paint"&&mpHostNow()>duel.at+3000)return;
+  if(duel&&msg.type==="paint")return;
   if(msg.type==="ping"){
     if(isFinite(msg.t0)) mpDirect(fromId,{ type:"clockPong", t0:msg.t0,
       hostNow:Date.now(), hostId:mp.myId, hostEpoch:mp.hostEpoch||0 });
@@ -16866,13 +16882,13 @@ var duel=null;
 // 預設水槍與六款連發水槍。color 是拾取光圈，槍身和圖案在模型與圖示共用。
 const duelWeapons=[
   null,
-  {name:"泡泡水槍",range:12,delay:500,color:0x42dfff,body:0x097bdd,trim:0xff941d,tank:0x59f1ff},
-  {name:"西瓜水槍",range:12,delay:420,color:0xff5165,body:0xff314f,trim:0x008553,tank:0x90e94c},
-  {name:"蜜蜂水槍",range:12,delay:360,color:0xffc000,body:0xffbd08,trim:0x392137,tank:0xbcf6ff},
-  {name:"青蛙水槍",range:12,delay:310,color:0x73ef3c,body:0x61d119,trim:0x087058,tank:0xffcf20},
-  {name:"兔兔水槍",range:12,delay:265,color:0xff89cf,body:0xff4f9d,trim:0x952755,tank:0xffdfeb},
-  {name:"星光水槍",range:12,delay:225,color:0xba82ff,body:0x7026e6,trim:0xffb521,tank:0x26e5ff},
-  {name:"鯊魚水槍",range:12,delay:185,color:0x00e9d7,body:0x008eac,trim:0x072354,tank:0x15f1d7}
+  {name:"泡泡水槍",range:12,delay:500,speed:15,splash:[0x1cbfff,0xa2faff,0xffffff],color:0x42dfff,body:0x097bdd,trim:0xff941d,tank:0x59f1ff},
+  {name:"西瓜水槍",range:12,delay:420,speed:17,splash:[0xff3759,0x50ec83,0xffffff],color:0xff5165,body:0xff314f,trim:0x008553,tank:0x90e94c},
+  {name:"蜜蜂水槍",range:12,delay:360,speed:19,splash:[0xffbb00,0xffef88,0xffffff],color:0xffc000,body:0xffbd08,trim:0x392137,tank:0xbcf6ff},
+  {name:"青蛙水槍",range:12,delay:310,speed:21,splash:[0x60e627,0xcaff66,0xffffff],color:0x73ef3c,body:0x61d119,trim:0x087058,tank:0xffcf20},
+  {name:"兔兔水槍",range:12,delay:265,speed:23,splash:[0xff52b2,0xffc7ea,0xffffff],color:0xff89cf,body:0xff4f9d,trim:0x952755,tank:0xffdfeb},
+  {name:"星光水槍",range:12,delay:225,speed:25,splash:[0xab5afe,0xffe686,0xffffff],color:0xba82ff,body:0x7026e6,trim:0xffb521,tank:0x26e5ff},
+  {name:"鯊魚水槍",range:12,delay:185,speed:28,splash:[0x00ebd9,0x006aa5,0xffffff],color:0x00e9d7,body:0x008eac,trim:0x072354,tank:0x15f1d7}
 ];
 function gunBadge(k){
   const w=duelWeapons[k];
@@ -17092,6 +17108,7 @@ function duelGearTick(){
 function duelCleanup(){
   if(!duel)return;
   $("headHp").replaceChildren();$("headHp").hidden=true;
+  $("hud").classList.remove("battleOut");
   $("btnScope").hidden=true;resetWaterAim();
   if(duel.crowded)applyRenderBudget(false);
   document.body.classList.remove("preparing");for(let j of duel.jets)removeJet(j);
@@ -17105,7 +17122,7 @@ function duelCleanup(){
   equipDuelHand(playerHand,0);
   for(let r of Object.values(mp.remotes))equipDuelHand(r.kid?.hand,0);
 }
-const DUEL_PREP_MS=10000,DUEL_MS=180000,DUEL_HP=20;
+const DUEL_PREP_MS=3000,DUEL_MS=180000,DUEL_HP=20;
 function duelTime(){return duel.at+DUEL_MS-mpHostNow()}
 function duelScore(){
   const [g,h]=duel.kills;
@@ -17239,26 +17256,69 @@ function duelRoster(){
     bar.firstChild.style.width=hp*100/DUEL_HP+"%";
   }
 }
-// 每發水彈只用一個網格，所有人共用幾何與材質。末端的水珠留一段短尾跡。
-let jetTemplate;
-function waterMesh(){
-  if(!jetTemplate){
-    const geo=new THREE.SphereGeometry(1,9,6).toNonIndexed();
-    const pos=[],rgb=[],p=geo.attributes.position;
-    for(let i=0;i<7;i++){
-      const r=.058-i*.0065,color=new THREE.Color(i%2?0xb9fbff:0x16bfff);
-      for(let j=0;j<p.count;j++){
-        pos.push(p.getX(j)*r,p.getY(j)*r,p.getZ(j)*r*1.7-i*.125);
-        rgb.push(color.r,color.g,color.b);
-      }
+// 每種水彈共用一個模板，整串水珠與尾跡只需一次繪製。
+function waterMesh(k){
+  const gun=duelWeapons[k];
+  if(gun.jet)return gun.jet.clone();
+  const [main,accent,white]=gun.splash;
+  const geo=new THREE.SphereGeometry(1,8,5).toNonIndexed();
+  const pos=[],rgb=[],p=geo.attributes.position;
+  function drop(x,y,z,r,length,c){
+    const color=new THREE.Color(c);
+    for(let j=0;j<p.count;j++){
+      pos.push(x+p.getX(j)*r,y+p.getY(j)*r,z+p.getZ(j)*length);
+      rgb.push(color.r,color.g,color.b);
     }
-    const shape=new THREE.BufferGeometry();
-    shape.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
-    shape.setAttribute("color",new THREE.Float32BufferAttribute(rgb,3));
-    jetTemplate=new THREE.Mesh(shape,new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}));
-    geo.dispose();
   }
-  return jetTemplate.clone();
+  drop(0,0,0,.066,.096,main);
+  drop(-.024,.03,.018,.024,.049,white);
+  switch(k){
+    case 1: // 泡泡，大小交錯的藍色水珠
+      for(let i=1;i<=5;i++){
+        const r=.067-i*.008;
+        drop(Math.sin(i*3.8)*.034,.018*Math.cos(i),-i*.145,r,r,i%2?accent:main);
+      }
+      break;
+    case 2: // 西瓜，紅瓤與綠色瓜皮
+      for(let i=0;i<3;i++){
+        drop(0,0,-.14-i*.23,.055-i*.01,.105,main);
+        drop(0,0,-.21-i*.23,.063-i*.01,.045,accent);
+      }
+      break;
+    case 3: // 蜜蜂，金黃條紋配雙翅
+      for(let i=1;i<=6;i++)drop(0,0,-i*.108,.065-i*.006,.069,i%2?0x713909:main);
+      for(const d of [-1,1])drop(.068*d,.03,-.21,.041,.105,accent);
+      break;
+    case 4: // 青蛙，雙股螺旋
+      for(let i=1;i<=6;i++)for(const d of [-1,1])
+        drop(.063*d*Math.sin(i),.063*d*Math.cos(i),-i*.113,.042-i*.003,.08,d>0?main:accent);
+      break;
+    case 5: // 兔兔，雙耳形粉紅尾跡
+      for(const d of [-1,1]){
+        drop(.046*d,0,-.3,.042,.29,main);
+        drop(.06*d,.015,-.57,.032,.19,accent);
+        drop(.072*d,.02,-.84,.022,.045,main);
+      }
+      break;
+    case 6: // 星光，紫色彗尾與金色星芒
+      drop(0,0,-.43,.04,.47,main);
+      for(let i=0;i<5;i++){
+        const a=i*Math.PI*.4;
+        for(let j=1;j<=2;j++)drop(Math.sin(a)*.052*j,Math.cos(a)*.052*j,-.14*j,.041-j*.008,.064,accent);
+      }
+      break;
+    case 7: // 鯊魚，青色長矛與深藍色波紋
+      drop(0,0,-.52,.048,.6,main);
+      for(let i=1;i<=4;i++)for(const d of [-1,1])
+        drop(d*i*.026,0,-.12*i,.031-i*.003,.109,accent);
+      break;
+  }
+  const shape=new THREE.BufferGeometry();
+  shape.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  shape.setAttribute("color",new THREE.Float32BufferAttribute(rgb,3));
+  gun.jet=new THREE.Mesh(shape,new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}));
+  geo.dispose();
+  return gun.jet.clone();
 }
 function waterRange(origin,dir,limit){
   const ray=new THREE.Ray(origin,dir),box=new THREE.Box3(),hit=new THREE.Vector3();
@@ -17276,8 +17336,11 @@ function waterShot(m){
   if(![x,y,z,face,pitch].every(Number.isFinite))return;
   const origin=new THREE.Vector3(x,y,z),cp=Math.cos(pitch);
   const dir=new THREE.Vector3(Math.sin(face)*cp,Math.sin(pitch),Math.cos(face)*cp);
-  const limit=waterRange(origin,dir,duelWeapons[duel.gear[m.by]||1].range);
-  const mesh=waterMesh();
+  // 記住出膛時的槍種，飛行中換槍或重生不會改變已發射的水彈。
+  const k=m.jet.k??duel.gear[m.by]??1;
+  if(!Number.isInteger(k)||!duelWeapons[k])return;
+  const limit=waterRange(origin,dir,duelWeapons[k].range);
+  const mesh=waterMesh(k);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);
   mesh.position.copy(origin);mesh.visible=false;scene.add(mesh);
   const hand=m.by===mp.myId?playerHand:mp.remotes[m.by]?.kid.hand;
@@ -17285,13 +17348,13 @@ function waterShot(m){
   // 畫面上的水柱從手中槍口出發，短距離內與命中判定線會合。
   const offset=hand?.gear?hand.gear.localToWorld(new THREE.Vector3(0,.23,.54)).sub(origin):new THREE.Vector3();
   if(offset.lengthSq()>.48||offset.dot(dir)<0)offset.set(0,0,0);
-  duel.jets.push({by:m.by,origin,dir,mesh,limit,dist:0,offset});
+  duel.jets.push({by:m.by,k,origin,dir,mesh,limit,dist:0,offset});
 }
 function removeJet(j){scene.remove(j.mesh)}
 function advanceWater(dt){
   for(let i=duel.jets.length-1;i>=0;i--){
     const j=duel.jets[i];
-    let end=Math.min(j.limit,j.dist+dt*15),victim=null;
+    let end=Math.min(j.limit,j.dist+dt*duelWeapons[j.k].speed),victim=null;
     // 掃過兩幀之間的整段路徑，選最先碰到的敵人，避免高速水彈穿過目標。
     for(const {id} of mp.players){
       if(!duel.hp[id]||mpIsSeekerId(id)===mpIsSeekerId(j.by))continue;
@@ -17308,21 +17371,21 @@ function advanceWater(dt){
       .addScaledVector(j.offset,Math.max(0,1-end/1.6));
     j.mesh.visible=true;j.mesh.scale.z=Math.min(1,end/.88);
     if(!victim&&end<j.limit)continue;
-    if(victim||j.limit<duelWeapons[1].range){
-      burst(j.mesh.position.clone(),[0x35bcff,0xeaffff],7,.56);
+    if(victim||j.limit<duelWeapons[j.k].range){
+      burst(j.mesh.position.clone(),duelWeapons[j.k].splash,7,.56);
       particles[particles.length-1].max=.25;
     }
     removeJet(j);duel.jets.splice(i,1);
-    if(mp.isHost&&victim&&duelReady())duelPublish(j.by,victim);
+    if(mp.isHost&&victim&&duelReady())duelPublish(j.by,victim,j.k);
   }
 }
-function duelPublish(id,victim){
+function duelPublish(id,victim,k){
   const hp={...duel.hp};hp[victim]--;
   if(hp[victim]===0){
     duel.kills[mpIsSeekerId(victim)?1:0]++;
     duel.revive[victim]=mpHostNow()+30000;
   }
-  duelSendState(hp,{by:id,victim,impact:true});
+  duelSendState(hp,{by:id,victim,k,impact:true});
 }
 
 
@@ -17432,7 +17495,7 @@ function duelBot(id,dt){
   }
   ai.x=t.x;ai.z=t.z;ai.lastTarget=ai.target;
   if(inRange&&ai.wait<=0&&duelClear(v,t)){
-    const lead=dist/15*rand(.45,.83),x=t.x-v.x+ai.vx*lead,z=t.z-v.z+ai.vz*lead;
+    const lead=dist/gun.speed*rand(.45,.83),x=t.x-v.x+ai.vx*lead,z=t.z-v.z+ai.vz*lead;
     v.face=Math.atan2(x,z)+rand(-.05,.05);
     const pitch=Math.atan2(t.y-v.y,Math.hypot(x,z))+rand(-.022,.022);
     duelStrike(id,{at:duel.at,face:v.face,pitch,seq:(duel.seen[id]||0)+1});
@@ -17448,7 +17511,7 @@ function duelChoice(on){
     $(id).disabled=!can;
     $(id).setAttribute("aria-pressed",String((id==="ruleFight")===mp.battle));
   }
-  $("ruleInfo").textContent=mp.battle?"鬼隊在北、人隊在南。原地上色 "+(DUEL_PREP_MS/1000)+" 秒，開戰 3 分鐘。全員配備水槍。滑動瞄準，按住發射鍵連射，走過地上的水槍就能換槍。每人 "+DUEL_HP+" 滴血，命中扣 1 滴。被擊倒 30 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
+  $("ruleInfo").textContent=mp.battle?"鬼隊在北、人隊在南。倒數 "+(DUEL_PREP_MS/1000)+" 秒，開戰 3 分鐘。全員配備水槍。點「瞄準」鎖定對手，按住發射鍵連射，走過地上的水槍就能換槍。每人 "+DUEL_HP+" 滴血，命中扣 1 滴。被擊倒 30 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
 }
 for(const id of ["ruleHide","ruleFight"])$(id).onclick=()=>{
   if(!mp.isHost||mp.phase!=="lobby")return;
@@ -17523,12 +17586,12 @@ function duelBegin(msg){
   if(!G.mpFound){playerFace=mpIsSeekerId(mp.myId)?0:Math.PI;camYaw=camYawSm=playerFace-Math.PI;player.group.rotation.y=playerFace}
   peekGhostId=null;peekYawOffset=0;setHunterOverlay(null);
   $("ghostRadar").hidden=$("ghostMark").hidden=true;
-  document.body.classList.add("fighting");document.body.classList.toggle("preparing",duelPainting());
+  document.body.classList.add("fighting");document.body.classList.toggle("preparing",mpHostNow()<duel.at);
   $("togglePalette").hidden=true;hidePalette();
-  showToast(G.mpFound?"已進入觀戰":(G.mpRole==="seeker"?"鬼隊":"人隊")+" · 點繪圖為自己上色！",2600);
+  duelHud();
 }
 function duelReady(){return duel&&G.phase==="seekPhase"&&mpHostNow()>=duel.at&&duelTime()>0}
-function duelPainting(){return !!duel&&G.phase==="seekPhase"&&!G.mpFound&&mpHostNow()<duel.at}
+
 function duelPos(id){return id===mp.myId?playerPos:mp.botStates[id]||mp.remotes[id]}
 function duelClear(a,b){
   const from=new THREE.Vector3(a.x,a.y+.19,a.z),to=new THREE.Vector3(b.x,b.y+.19,b.z);
@@ -17547,7 +17610,39 @@ function duelBlocked(from,to){
   return false;
 }
 // 第三人稱瞄準：角色在準心下方，轉動鏡頭時可以同時橫移、後退與射擊。
+// 開鏡時先取畫面上最接近準心的敵人。保持同一個目標，直到失去視線、超出射程或被擊倒。
+function waterLock(){
+  if(!duel.scope||performance.now()<duel.manualUntil)return null;
+  const reach=duelWeapons[duel.gear[mp.myId]||1].range;
+  const src=playerPos.clone();src.y+=.19;
+  const eye=camera.position;
+  camera.updateMatrixWorld();
+  let best=null,score=Infinity;
+  for(const {id} of mp.players){
+    if(!duel.hp[id]||duelTeammate(id))continue;
+    const p=duelPos(id);
+    if(!p||mp.remotes[id]?.hasState===false)continue;
+    const target=new THREE.Vector3(p.x,p.y+.19,p.z),delta=target.clone().sub(src);
+    if(delta.lengthSq()>reach*reach||delta.lengthSq()<.001)continue;
+    const view=target.clone().project(camera);
+    if(view.z< -1||view.z>1||Math.abs(view.x)>1||Math.abs(view.y)>1)continue;
+    if(-delta.x*Math.sin(camYaw)-delta.z*Math.cos(camYaw)<=0)continue;
+    const cost=id===duel.lockId?-1:Math.hypot(view.x*camera.aspect,view.y);
+    if(cost>=score||duelBlocked(src,target)||duelBlocked(eye,target))continue;
+    score=cost;best={id,target,delta};
+    if(cost<0)break;
+  }
+  if(best?.id!==duel.lockId)duel.lockDrag=0;
+  duel.lockId=best?.id;
+  return best;
+}
 function waterCamera(dist){
+  const lock=waterLock();
+  if(lock){
+    const d=lock.delta;
+    camYaw=Math.atan2(-d.x,-d.z);
+    eyeSm=eyeTilt=clamp(Math.atan2(d.y,Math.hypot(d.x,d.z)),-1.04,1.04);
+  }
   const pitch=clamp(eyeSm,-1.04,1.04),cp=Math.cos(pitch),sp=Math.sin(pitch);
   const forward=new THREE.Vector3(-Math.sin(camYaw)*cp,sp,-Math.cos(camYaw)*cp);
   const right=new THREE.Vector3(Math.cos(camYaw),0,-Math.sin(camYaw));
@@ -17560,7 +17655,8 @@ function waterCamera(dist){
   pos.y=clamp(pos.y,.10,ROOM.h-.08);
   if(currentBase==="twofloor"&&pos.z<-.55)pos.y=playerPos.y<1.35?Math.min(pos.y,1.36):Math.max(pos.y,1.68);
   camera.position.copy(pos);
-  camLookTarget.copy(center).addScaledVector(forward,5);
+  if(lock)camLookTarget.copy(lock.target);
+  else camLookTarget.copy(center).addScaledVector(forward,5);
   camera.lookAt(camLookTarget);
   specSnap=false;
   fpHand.visible=false;
@@ -17569,19 +17665,25 @@ function waterCamera(dist){
 }
 // 同一組指向控制供畫布和發射鍵使用。小幅修正直接跟手，只有快速橫掃才加快轉身。
 function canWaterAim(){
-  return !!duelReady()&&!G.mpFound&&!paintMode&&!paused&&$("options").hidden&&!document.hidden;
+  return !!duel&&G.phase==="seekPhase"&&duelTime()>0&&!G.mpFound&&!paintMode&&!paused&&$("options").hidden&&!document.hidden;
 }
 function waterLook(dx,dy,e){
+  if(duel.scope){
+    // 容許按住發射時手指輕微晃動，刻意拖曳則讓玩家接手。
+    duel.lockDrag=(duel.lockDrag||0)+Math.hypot(dx,dy);
+    if(duel.lockId!=null&&duel.lockDrag<7)return;
+    duel.lockId=null;duel.manualUntil=performance.now()+450;
+  }
   const mouse=e.pointerType==="mouse",now=e.timeStamp;
   const elapsed=clamp(now-(duel.lookAtTime||now-16),8,60);
   duel.lookAtTime=now;
   const rate=Math.abs(dx)/elapsed;
   const turn=mouse||duel.scope?0:clamp((rate-.55)/1.1,0,1);
-  const drag=(mouse ? .0036 : .0045)*prefs.sensitivity/100;
-  const zoom=duel.scope ? .46 : 1;
-  const slow=prefs.assist&&duel.nearSight&&Math.hypot(dx,dy)<16 ? .62 : 1;
+  const drag=(mouse ? .0052 : .0068)*prefs.sensitivity/100;
+  const zoom=duel.scope ? .65 : 1;
+  const slow=prefs.assist&&duel.nearSight&&Math.hypot(dx,dy)<16 ? .84 : 1;
   camYaw-=dx*drag*(1+turn*1.6)*zoom*slow;
-  eyeTilt=clamp(eyeTilt-dy*drag*.72*zoom*slow,-1.04,1.04);
+  eyeTilt=clamp(eyeTilt-dy*drag*.82*zoom*slow,-1.04,1.04);
   eyeSm=eyeTilt;
   // 在下一幀之前若正好按下射擊，仍使用這次手勢的方向。
   waterCamera(clamp(G.hideDist,.55,4.5));
@@ -17589,14 +17691,16 @@ function waterLook(dx,dy,e){
 function scopeWater(on){
   if(!duel)return;
   duel.scope=on;
+  duel.lockId=null;duel.manualUntil=0;
+  if(on&&canWaterAim())waterCamera(clamp(G.hideDist,.55,4.5));
   $("btnScope").setAttribute("aria-pressed",String(on));
-  $("btnScope").setAttribute("aria-label",on?"退出精準瞄準":"精準瞄準");
-  $("btnScope").lastElementChild.textContent=on?"還原":"瞄準";
+  $("btnScope").setAttribute("aria-label",on?"退出自動瞄準":"自動瞄準");
+  $("btnScope").lastElementChild.textContent=on?"取消":"瞄準";
 }
 $("btnScope").addEventListener("click",()=>{if(canWaterAim())scopeWater(!duel.scope)});
 function resetWaterAim(){
   if(!duel)return;
-  scopeWater(false);
+  waterRelease();scopeWater(false);
   duel.zoom=0;duel.nearSight=false;duel.lookAtTime=0;
   delete duel.mouseFire;
   $("hud").classList.remove("wetHit");
@@ -17608,8 +17712,8 @@ renderer.domElement.addEventListener("pointerdown",e=>{
   if(e.button===2){scopeWater(!duel.scope);e.preventDefault()}
   if(e.button===0){duel.mouseFire=true;pressAction()}
 });
-window.addEventListener("mouseup",e=>{if(duel&&e.button===0)delete duel.mouseFire});
-renderer.domElement.addEventListener("pointercancel",()=>{if(duel)delete duel.mouseFire});
+window.addEventListener("mouseup",e=>{if(duel&&e.button===0){delete duel.mouseFire;if(!waterHeld())stopWaterRepeat()}});
+renderer.domElement.addEventListener("pointercancel",e=>{if(duel&&e.pointerType==="mouse"){delete duel.mouseFire;if(!waterHeld())stopWaterRepeat()}});
 function waterFov(dt){
   const zoom=duel.zoom||0,goal=duel.scope?1:0;
   duel.zoom=Math.abs(goal-zoom)<.002?goal:lerp(zoom,goal,1-Math.exp(-dt*21));
@@ -17659,8 +17763,13 @@ function duelAim(){
   const target=waterSight(false);
   sight.classList.toggle("onTarget",target);
   sight.classList.toggle("focused",!!duel.scope);
+  if(duel.scope){
+    const label=$("btnScope").lastElementChild,text=duel.lockId!=null?"已鎖定":"取消";
+    if(label.textContent!==text)label.textContent=text;
+  }
   sight.classList.toggle("confirmed",performance.now()<duel.hitUntil);
-  if(duel.trigger!==undefined||duel.mouseFire||keys.e||prefs.autoFire&&target)duelPress();
+  if(waterHeld())repeatWater();
+  else if(prefs.autoFire&&target)duelPress();
 }
 
 function waterButton(k){
@@ -17668,17 +17777,47 @@ function waterButton(k){
   if(b.dataset.water===String(k))return;
   b.dataset.water=String(k);
   b.setAttribute("aria-label",gun.name+"，按住連射");
-  b.innerHTML=gunBadge(k)+"<b>發射</b><small>"+gun.name+"</small>";
+  b.innerHTML=gunBadge(k)+"<b>"+(b.classList.contains("firing")?"連射中":"發射")+"</b><small>"+gun.name+"</small>";
+}
+function waterHeld(){return duel&&(duel.trigger!==undefined||duel.mouseFire||keys.e)}
+function setWaterFiring(on){
+  const btn=$("btnAction");
+  if(btn.classList.contains("firing")===on)return;
+  btn.classList.toggle("firing",on);
+  const label=btn.querySelector("b");
+  if(label)label.textContent=on?"連射中":"發射";
+}
+function stopWaterRepeat(){
+  if(!duel)return;
+  clearTimeout(duel.fireTimer);duel.fireTimer=null;
+  setWaterFiring(false);
+}
+// 由武器冷卻時間排下一發，低幀率時也不必等下一次畫面更新。
+function repeatWater(){
+  if(!waterHeld()||!canWaterAim()||!duel.hp[mp.myId]){stopWaterRepeat();return}
+  if(duel.fireTimer!=null||!duelReady())return;
+  setWaterFiring(true);
+  duelPress();
+  const round=duel;
+  round.fireTimer=setTimeout(()=>{
+    if(duel!==round)return;
+    round.fireTimer=null;repeatWater();
+  },Math.max(1,round.next-Date.now()));
 }
 function waterRelease(e){
-  if(duel&&(!e||duel.trigger===e.pointerId))delete duel.trigger;
+  if(!duel||e&&duel.trigger!==e.pointerId)return;
+  delete duel.trigger;
+  if(!e||!waterHeld())stopWaterRepeat();
 }
-$("btnAction").addEventListener("pointermove",function(e){
-  if(!duel||duel.trigger!==e.pointerId||!duelReady()||G.mpFound)return;
+// 監聽整個視窗，手指拖出按鈕仍持續發射，放開同一指才停止。
+window.addEventListener("pointermove",function(e){
+  if(!duel||duel.trigger!==e.pointerId)return;
   if(canWaterAim())waterLook(e.clientX-duel.aimX,e.clientY-duel.aimY,e);
   duel.aimX=e.clientX;duel.aimY=e.clientY;
-});
-for(const type of ["pointerup","pointercancel","lostpointercapture"])$("btnAction").addEventListener(type,waterRelease);
+},true);
+for(const type of ["pointerup","pointercancel"])window.addEventListener(type,waterRelease,true);
+$("btnAction").addEventListener("contextmenu",e=>{if(duel)e.preventDefault()});
+window.addEventListener("keyup",()=>{if(duel&&!waterHeld())stopWaterRepeat()});
 window.addEventListener("blur",()=>{waterRelease();if(duel)delete duel.mouseFire;keys.e=false});
 
 
@@ -17696,7 +17835,7 @@ function duelReceive(m){
     if(old===0&&hp>0)duelRevive(id);
     if(!(hp<old))continue;
     let self=id===mp.myId,kid=self?player:mp.remotes[id]?.kid;
-    if(kid){let v=kid.group.position;burst(new THREE.Vector3(v.x,v.y+.23,v.z),[0x9af2ff,0x46c7ff,0xffffff],8,.53);particles[particles.length-1].max=.28}
+    if(kid){let v=kid.group.position;burst(new THREE.Vector3(v.x,v.y+.23,v.z),(duelWeapons[m.k]||duelWeapons[1]).splash,8,.53);particles[particles.length-1].max=.28}
     if(self)G.shakeT=.21;
     if(m.by===mp.myId&&id===m.victim){duel.hitUntil=performance.now()+160;if(!hp)showToast("擊倒！我方 +1",800)}
     if(!hp){
@@ -17718,15 +17857,15 @@ function duelStrike(id,request){
   const jitter=id===mp.myId||mp.botStates[id]?0:Math.min(40,delay*.15);
   if(now+jitter<earliest)return;
   duel.seen[id]=seq;duel.last[id]=Math.max(earliest,now);
-  const m={type:"battleJet",at:duel.at,by:id,jet:{x:a.x,y:a.y+.19,z:a.z,face,pitch}};
+  const m={type:"battleJet",at:duel.at,by:id,jet:{k:duel.gear[id]||1,x:a.x,y:a.y+.19,z:a.z,face,pitch}};
   waterShot(m);
   mpBroadcast(m,id);
 }
 function duelPress(){
-  if(!canWaterAim()||!duel.hp[mp.myId]||Date.now()<duel.next)return;
+  if(!duelReady()||!canWaterAim()||!duel.hp[mp.myId]||Date.now()<duel.next)return;
   const gun=duelWeapons[duel.gear[mp.myId]||1],{face,pitch}=waterSight(true);
   duel.next=Date.now()+gun.delay;
-  tone(870,310,.085,"sine",.065);
+  tone(870+(gun.speed-15)*42,310+(gun.speed-15)*25,.085,"sine",.065);
   const msg={type:"battleSwing",face,pitch,at:duel.at,seq:++duel.seq};
   if(mp.isHost)duelStrike(mp.myId,msg);
   else{
@@ -17743,9 +17882,8 @@ function duelTick(dt){
   advanceWater(dt);
 
   if(duelReady()&&!duel.started){
-    document.body.classList.remove("preparing");duel.started=true;bodyPaintId=bodyPaintLast=lastPaintHit=null;
-    closeCamo();if(duel.painted){mpPaintAcc=-1e9;mpSendPaint()}
-    if(!G.mpFound)showToast("點「瞄準」放大，按住發射鍵連射",1800);
+    document.body.classList.remove("preparing");duel.started=true;
+    if(!G.mpFound)showToast("開戰！",800);
   }
   if(G.phase==="seekPhase")duelGearTick();
   if(!mp.isHost)return;
@@ -17765,11 +17903,11 @@ function duelTick(dt){
 }
 function duelHud(){
   const hp=duel.hp[mp.myId]||0,sec=Math.max(0,Math.ceil((duel.at-mpHostNow())/1000));
-  const ghost=mpIsSeekerId(mp.myId),points=duel.kills[ghost?0:1];
+  const ghost=mpIsSeekerId(mp.myId);
   const show=G.phase==="seekPhase";
   const remaining=Math.max(0,Math.ceil(duelTime()/1000));duelRoster();
   const respawning=!hp&&!!duel.revive[mp.myId],wait=respawning?duelWait(mp.myId):null;
-  const key=[wait,ghost,points,remaining,duel.gear[mp.myId],paintMode,hp,sec,show,G.climb,G.grounded].join("/");
+  const key=[wait,ghost,...duel.kills,remaining,duel.gear[mp.myId],G.mpFound,hp,sec,show,G.climb,G.grounded].join("/");
   if(duel.hudKey===key)return;duel.hudKey=key;
   $("btnClimb").textContent=G.climb?"放手":"爬";$("btnJump").textContent=G.grounded?"跳躍":"二段跳";
   $("battleHUD").hidden=!show;
@@ -17780,9 +17918,14 @@ function duelHud(){
   $("battleTeams").classList.toggle("ghost",ghost);
   $("battleClock").textContent=fmtTime(sec||remaining);
   $("battlePhase").textContent=sec?"備戰":"對戰";
-  $("battlePoints").textContent="擊殺 "+points;
-  $("battlePoints").hidden=!!sec;
-  $("moves").hidden=!(show&&hp&&sec);playerHand.visible=show&&hp>0;
+  for(const side of ["myScore","otherScore"]){
+    const box=$(side),isGhost=side==="myScore"?ghost:!ghost;
+    box.classList.toggle("ghost",isGhost);
+    box.firstElementChild.textContent=isGhost?"鬼隊擊殺":"人隊擊殺";
+    box.lastElementChild.textContent=String(duel.kills[isGhost?0:1]);
+  }
+  $("moves").hidden=true;playerHand.visible=show&&hp>0;
+  $("hud").classList.toggle("battleOut",!show||!hp||G.mpFound);
   $("btnAction").style.display=show&&hp?"block":"none";
   waterButton(duel.gear[mp.myId]||1);
   $("btnAction").classList.remove("dim");
@@ -17965,11 +18108,12 @@ function mpStartGame(msg){
     hidden:!!G.hiddenSpot&&!G.mpFound, found:G.mpFound, pose:G.pose, style:myStyle,
     name:mpName(), role:G.mpRole, seekerId:mp.seekerId,
     seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length });
+  if(duel)return;
   if(msg.paints){
     Object.keys(msg.paints).forEach(function(pid){
       if(pid!==mp.myId&&msg.paints[pid]) mpApplyRemotePaint(pid,msg.paints[pid]);
     });
-    if(msg.paints[mp.myId]&&(duel||G.mpRole==="hider")){
+    if(msg.paints[mp.myId]&&G.mpRole==="hider"){
       /* 自己的保護色恢復後再同步出去，不要先送出空白把別人畫面洗白 */
       var ownParts=msg.paints[mp.myId], pending=Object.keys(ownParts).length;
       Object.keys(ownParts).forEach(function(k){
@@ -19144,7 +19288,7 @@ function settings(){
   stopInput();paused=!G.multi||mp.soloBattle;pausedAt=performance.now();
   if(duel)$("crosshair").classList.remove("waterAim");
   $("options").hidden=false;$("optionTitle").textContent=paused?"已暫停 · 遊戲設定":"遊戲設定 · 多人遊戲仍在進行";
-  $("optionNote").textContent=duel?"快滑轉身，慢滑微調。點「瞄準」放大，再點一次還原。瞄準輔助會在敵人附近降低靈敏度。電腦按右鍵切換瞄準，按住左鍵或 E 連射。":"按鍵會配合螢幕寬度調整。電腦 X 站立，C 殭屍，Z 趴下，B 坐下，F 舉手；空白鍵二段跳、R 爬牆/爬樹/爬柱子。";
+  $("optionNote").textContent=duel?"點「瞄準」會放大並追蹤射程內最靠近準心的可見對手。滑動可改瞄，再點一次退出。瞄準輔助可讓手動微調更穩。電腦按右鍵切換瞄準，按住左鍵或 E 連射。":"按鍵會配合螢幕寬度調整。電腦 X 站立，C 殭屍，Z 趴下，B 坐下，F 舉手；空白鍵二段跳、R 爬牆/爬樹/爬柱子。";
   $("resumeGame").textContent=paused?"繼續遊戲":"返回遊戲";
 }
 function resumePlay(){
@@ -19453,7 +19597,7 @@ function followView(dt){
   var seeker=isSeekerRole();
   document.body.classList.remove("seeker-view"); /* 鬼也是小白人跟隨視角，不用準心 */
   if(eyeSm===null) eyeSm=eyeTilt;
-  if(duelReady()&&!G.mpFound&&!paintMode)eyeSm=eyeTilt;
+  if(duel&&!G.mpFound&&!paintMode)eyeSm=eyeTilt;
   else eyeSm+=(eyeTilt-eyeSm)*(1-Math.exp(-dt*12));
   var fx=-Math.sin(camYaw), fz=-Math.cos(camYaw);   /* 往前看的方向 */
   var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);
@@ -19469,7 +19613,7 @@ function followView(dt){
   var dist=clamp(G.hideDist,0.55,4.5);
   if(peekCur) dist=clamp(Math.max(dist,1.9),0.55,4.5); /* 鬼比較大，拉開一點看得到鬼和前方 */
   if(paintMode && !paintFarZoom && !peekCur) dist=clamp(dist*(speed>0.15?0.75:0.55),0.42,4.5);   /* 畫畫時依縮放比例再拉近一點，雙指仍可調整；拉遠時不縮回 */
-  if(duelReady()&&!specCur&&!G.mpFound&&!paintMode){waterFov(dt);waterCamera(dist);return}
+  if(duel&&!specCur&&!G.mpFound&&!paintMode){waterFov(dt);waterCamera(dist);return}
   if(paintFarZoom) dist=4.5;   /* 拉遠真的到最遠，看整體人物與周圍 */
   if(paintFrontZoom && speed>0.15){
     paintFrontZoom=false;   /* 走動就離開拉近特寫 */
@@ -19772,7 +19916,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-211";
+  var BUILD="1218-212";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
