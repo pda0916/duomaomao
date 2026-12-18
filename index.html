@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1218-230">
+<meta name="build-version" content="1218-231">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -684,11 +684,13 @@ body.fighting #crosshair.waterAim.onTarget{color:#ff5963}
 #headHp{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:4}
 .headGauge{position:absolute;left:0;top:0;width:42px;height:21px;pointer-events:none;color:white;text-align:center;font:900 12px/14px Arial,sans-serif;font-variant-numeric:tabular-nums}
 .headGauge b{display:block;font-weight:900;height:14px;-webkit-text-stroke:2.5px #071225;paint-order:stroke fill;text-shadow:0 1px 2px #071225}
+.headGauge b[data-side]::before{content:attr(data-side);color:#72ffda;margin-right:3px;font:900 11px/14px system-ui,sans-serif}
+.headGauge.foe b::before{color:#ff8791}
 .headGauge div{border:1px solid #09162b;padding:1px;height:7px;background:#192840;border-radius:5px;box-shadow:0 1px 2px #0006}
 .headGauge i{display:block;border-radius:3px;height:100%;background:#47ffbf}
 .headGauge.foe i{background:#ff5868}
 .headGauge.shielded div{border-color:#b8f4ff;box-shadow:0 0 0 1px #055996,0 0 6px #31baff}
-.headGauge.shielded b::before{content:"";display:inline-block;vertical-align:-1px;margin-right:2px;width:10px;height:12px;background:linear-gradient(90deg,#b8f4ff 50%,#3ac8ff 50%);clip-path:polygon(50% 0,100% 17%,94% 63%,77% 83%,50% 100%,23% 83%,6% 63%,0 17%)}
+.headGauge.shielded b::after{content:"";display:inline-block;vertical-align:-1px;margin-left:2px;width:10px;height:12px;background:linear-gradient(90deg,#b8f4ff 50%,#3ac8ff 50%);clip-path:polygon(50% 0,100% 17%,94% 63%,77% 83%,50% 100%,23% 83%,6% 63%,0 17%)}
 #hud #btnGrenade{
   position:absolute;z-index:7;pointer-events:auto;touch-action:none;cursor:pointer;
   right:calc(11px + env(safe-area-inset-right,0px));bottom:calc(147px + 128px * var(--buttonScale,1) + env(safe-area-inset-bottom,0px));
@@ -950,7 +952,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至中央伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-230</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1218-231</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -5884,7 +5886,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1218-230"></script>
+<script src="arena.js?v=1218-231"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -16895,7 +16897,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-230）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1218-231）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -18907,7 +18909,28 @@ function updateBattleRadar(now){
   }
   while(radarLayer.childElementCount>count)radarLayer.lastElementChild.remove();
 }
-// 將頭頂位置投影到原生 HUD。血條與數字不再經過 WebGL 降解析度、材質過濾或縮放。
+// 血條只看鏡頭視線，不受雷達半徑、射程或角色身前的矮掩體限制。
+const gaugeRay=new THREE.Raycaster(),gaugeHits=[],gaugeScreen=new THREE.Vector3();
+function gaugeOccludedBy(mesh){
+  // 只對射線穿過的碰撞盒檢查實際外形，略過鏡頭前已淡出的家具。
+  if(!mesh.visible||faded.has(mesh))return false;
+  gaugeHits.length=0;
+  gaugeRay.intersectObject(mesh,true,gaugeHits);
+  for(const {object,face} of gaugeHits){
+    const mat=Array.isArray(object.material)?object.material[face.materialIndex]:object.material;
+    if(!mat?.visible||mat.transparent&&mat.opacity<.6)continue;
+    let parent=object;
+    while(parent?.visible)parent=parent.parent;
+    if(!parent)return true;
+  }
+  return false;
+}
+function gaugeInSight(point,checkCover){
+  const p=gaugeScreen.copy(point).project(camera);
+  return Math.abs(p.x)<=1&&Math.abs(p.y)<=1&&Math.abs(p.z)<=1&&
+    (!checkCover||!duelBlocked(camera.position,point,true));
+}
+// 固定螢幕像素寬度，遠處的血量及敵友標示也能看清楚。
 function duelHeadHealth(){
   const layer=$("headHp"),viewer=G.mpFound?mp.remotes[specId]?.kid.group.position:playerPos;
   const hidden=!viewer||G.phase!=="seekPhase"||paintMode;
@@ -18916,24 +18939,15 @@ function duelHeadHealth(){
   const W=innerWidth,H=innerHeight,active=[],bars=duel.headBars;
   camera.updateMatrixWorld();
   for(const {id} of mp.players){
-    const self=id===mp.myId,r=mp.remotes[id],g=self?player.group:r?.kid.group,hp=duel.hp[id];
-    if(!g?.visible||!hp||(!self&&(!r.hasState||r.found)))continue;
-    const pos=g.position,top=pos.clone();
-    top.y+=1.66*g.scale.y;
-    const projected=top.clone().project(camera);
-    if(projected.z< -1||projected.z>1||Math.abs(projected.x)>1||Math.abs(projected.y)>1)continue;
-    if(!self&&id!==specId){
-      if(!duelClear(viewer,pos))continue;
-      // 鏡頭看到的前景遮蔽物也要檢查，忽略人物背後已淡出的家具。
-      const dir=top.clone().sub(camera.position),d=dir.length();
-      dir.normalize();
-      const origin=camera.position.clone().addScaledVector(dir,Math.min(d,camera.position.distanceTo(viewer)));
-      if(duelBlocked(origin,top))continue;
-    }
-    const x=Math.round((projected.x+1)*W*.5),y=Math.round((1-projected.y)*H*.5)-24;
-    if(y<0)continue;
-    const half=self?21:clamp(Math.round(12+29/camera.position.distanceTo(pos)),16,21);
-    active.push({id,x,y,hp,half,ally:duelTeammate(id)});
+    const self=id===mp.myId,r=mp.remotes[id],kid=self?player:r?.kid,hp=duel.hp[id];
+    if(!kid?.group.visible||!hp||(!self&&(!r.hasState||r.found)))continue;
+    const checkCover=!self&&!(G.mpFound&&id===specId);
+    // 取模型內部的頭部及胸口兩點，避免頭頂上方的空隙讓血條穿牆。
+    const part=kid.body.localToWorld(new THREE.Vector3(0,1.36,0));
+    if(!gaugeInSight(part,checkCover)&&!gaugeInSight(kid.body.localToWorld(part.set(0,.78,0)),checkCover))continue;
+    const top=kid.body.localToWorld(part.set(0,1.66,0)).project(camera);
+    const x=Math.round((top.x+1)*W*.5),y=Math.max(0,Math.round((1-top.y)*H*.5)-24);
+    active.push({id,x,y,hp,ally:duelTeammate(id)});
   }
   active.sort((a,b)=>b.y-a.y);
   const placed=[];
@@ -18947,18 +18961,21 @@ function duelHeadHealth(){
       bar={el,text:el.firstChild,fill:el.lastChild.firstChild};
       bars.set(p.id,bar);
     }
-    let {x,y,hp,ally,half}=p;
-    x=clamp(x,half+1,W-half-1);
-    // 先依距離縮短條寬，文字保持固定大小。只有重疊的血條才往上錯開。
+    let {x,y,hp,ally}=p;
+    x=clamp(x,22,W-22);
+    // 多個角色靠在一起時將血條錯開。
     let other;
-    while((other=placed.find(b=>Math.abs(b.x-x)<b.half+half+2&&Math.abs(b.y-y)<22)))y=other.y-22;
-    y=Math.max(0,y);
-    placed.push({x,y,half});
-    if(bar.half!==half){bar.half=half;bar.el.style.width=2*half+"px"}
-    x-=half;
+    while((other=placed.find(b=>Math.abs(b.x-x)<44&&Math.abs(b.y-y)<22)))y=other.y-22;
+    if(y<0){
+      y=p.y;
+      while((other=placed.find(b=>Math.abs(b.x-x)<44&&Math.abs(b.y-y)<22)))y=other.y+22;
+    }
+    placed.push({x,y});
+    x-=21;
     if(bar.hp!==hp||bar.ally!==ally){
       bar.hp=hp;bar.ally=ally;
       bar.text.textContent=hp;
+      if(p.id!==mp.myId)bar.text.dataset.side=ally?"友":"敵";
       bar.fill.style.width=(hp/DUEL_HP*100)+"%";
       bar.el.classList.toggle("foe",!ally);
     }
@@ -19907,15 +19924,19 @@ function duelClear(a,b){
   const from=new THREE.Vector3(a.x,a.y+.19,a.z),to=new THREE.Vector3(b.x,b.y+.19,b.z);
   return !duelBlocked(from,to);
 }
-function duelBlocked(from,to){
+function duelBlocked(from,to,sightOnly=false){
   const distance=from.distanceTo(to)-.015,box3=new THREE.Box3(),hit=new THREE.Vector3();
   const x0=Math.min(from.x,to.x),x1=Math.max(from.x,to.x),z0=Math.min(from.z,to.z),z1=Math.max(from.z,to.z);
   const y0=Math.min(from.y,to.y),y1=Math.max(from.y,to.y);
   let ray=new THREE.Ray(from,to.clone().sub(from).normalize());
+  if(sightOnly){gaugeRay.ray.copy(ray);gaugeRay.far=distance}
   for(let c of MESH_COLLIDERS){
     if(c.maxX<x0||c.minX>x1||c.maxZ<z0||c.minZ>z1||c.maxY<y0||c.minY>y1)continue;
     box3.min.set(c.minX,c.minY,c.minZ);box3.max.set(c.maxX,c.maxY,c.maxZ);
-    if(ray.intersectBox(box3,hit)&&hit.distanceTo(from)<distance)return true;
+    if(ray.intersectBox(box3,hit)&&hit.distanceTo(from)<distance){
+      if(sightOnly&&c.mesh&&!gaugeOccludedBy(c.mesh))continue;
+      return true;
+    }
   }
   return false;
 }
@@ -22372,7 +22393,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1218-230";
+  var BUILD="1218-231";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
