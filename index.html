@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-253">
+<meta name="build-version" content="1219-254">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -1049,7 +1049,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-253</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-254</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6018,7 +6018,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-253"></script>
+<script src="arena.js?v=1219-254"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -9161,7 +9161,7 @@ function makePlayerSearchPoint(){
   var best=null, bestScore=-1;
   for(var i=0;i<tries.length;i++){
     var v=new THREE.Vector3(px+tries[i][0]*0.78,0,pz+tries[i][1]*0.78);
-    collide(v,0.12);
+    collide(v,0.12,playerPos.y);
     var score=Math.hypot(v.x-px,v.z-pz);
     if(score>bestScore){ bestScore=score; best=v; }
     if(score>0.55) break;
@@ -9170,9 +9170,7 @@ function makePlayerSearchPoint(){
   p.peek=[px,playerPos.y,pz]; p.high=playerPos.y>0.3;
   p.name=spot?spot.name:p.name;
   p.baseId=spot?spot.baseId:p.baseId;
-  p.check=[best.x,best.z];
-  if(currentBase==="twofloor"&&playerPos.y>=1.2&&p.check[1]>-0.78)p.check[1]=-0.95;
-  if(currentBase==="infinity"){ if(playerPos.y>=2.85&&p.check[1]>-4.7)p.check[1]=-4.95; else if(playerPos.y>=1.0&&p.check[1]>-1.2)p.check[1]=-1.45; } /* 無限城躲二三樓，鬼檢查點也在該樓層 */ /* 躲二樓時鬼的檢查點也在二樓，走樓梯上來 */
+  p.check=bestScore<=1?[best.x,best.z]:[px,pz];
   p.isPlayerPoint=true;
   return p;
 }
@@ -12043,6 +12041,7 @@ function updateMovableBounds(prop){
   var x=prop.group.position.x, z=prop.group.position.z;
   if(prop.col){ prop.col.minX=x-hw; prop.col.maxX=x+hw; prop.col.minZ=z-hd; prop.col.maxZ=z+hd; prop.col.minY=0; prop.col.maxY=prop.h; }
   if(prop.surf){ prop.surf.minX=x-hw; prop.surf.maxX=x+hw; prop.surf.minZ=z-hd; prop.surf.maxZ=z+hd; prop.surf.top=prop.h; }
+  if(ghostNavCache&&ghostNavCache.meshes===MESH_COLLIDERS)ghostNavCache.grids[0]=null;
 }
 function registerMovableSurfaces(){
   movableProps.forEach(function(prop){
@@ -12956,36 +12955,222 @@ function findPathInner(ax,az,bx,bz){
   while(cur>0){ path.unshift(nodes[cur]); cur=prev[cur]; }
   return path;
 }
-/* 兩層樓：起訖在不同樓層時，電腦鬼經樓梯上下樓（一階一階走，高度在 updateSeeker 貼樓梯面） */
-function findPath(ax,az,bx,bz,ay,by){
-  if(currentBase==="infinity" && ay!==undefined && by!==undefined){
-    /* 無限城三層：電腦鬼經樓梯A（地面↔二樓）/樓梯B（二樓↔三樓）上下，
-       不然躲二三樓的人電腦鬼永遠打不到。樓層以高度判定。 */
-    var fl=function(y){ return y>=2.85?2:(y>=1.0?1:0); };
-    var f1=fl(ay), f2=fl(by);
-    if(f1!==f2){
-      var route=[], cx=ax, cz=az, f=f1;
-      var STAIRS=[{x:-3,bot:2.95,top:-1.45},{x:3.5,bot:-1.3,top:-4.95}];
-      while(f!==f2){
-        var up=f<f2, st=STAIRS[up?f:f-1];
-        var approach=up?[st.x,st.bot]:[st.x,st.top];
-        var exit=up?[st.x,st.top]:[st.x,st.bot];
-        route=route.concat(findPathInner(cx,cz,approach[0],approach[1]));
-        route.push(exit);
-        cx=exit[0]; cz=exit[1]; f+=up?1:-1;
+/* 電腦鬼走的節點是 [x,z,腳底高度]。地圖換了才重建，單人與房主共用。
+   樓梯由低到高排列，含入口與出口。樓板下方另有通道，不能只靠 x,z 猜樓層。 */
+var ghostNavCache;
+function ghostNavigation(){
+  if(ghostNavCache&&ghostNavCache.meshes===MESH_COLLIDERS)return ghostNavCache;
+  const nav={meshes:MESH_COLLIDERS,stairs:[],decks:[],patrol:[],grids:[]};
+  const item=currentBase==="home"?mapItemById("home","stairs2"):
+             currentBase==="onepiece"?mapItemById("onepiece","cabin"):null;
+  function point(x,z,y){
+    return item?[...xformPoint(x,z,item),y]:[x,z,y];
+  }
+  function flight(level,x,z,run,rise,count,width,entry,exit,lip=0){
+    const base=level?nav.decks[level-1].y:0;
+    const steps=[point(x,entry,base)];
+    for(let i=0;i<count;i++)steps.push(point(x,z+i*run,base+(i+1)*rise+lip));
+    if(exit)steps.push(exit);
+    nav.stairs.push({level,steps,width});
+  }
+  function deck(y,edge,patrol){
+    nav.decks.push({y,edge});
+    nav.patrol.push(point(patrol[0],patrol[1],y));
+  }
+  if(currentBase==="infinity"){
+    deck(1.9,-1,[-.8,-2.4]);
+    deck(3.8,-4.5,[1,-5.6]);
+    flight(0,-3,2.32,-.37,.19,10,.85,2.82,[-3,-1.5,1.9]);
+    flight(0,9.85,3.1,-.44,.19,10,.675,3.64,[9.85,-1.54,1.9]);
+    flight(1,3.5,-1.78,-.32,.19,10,.85,-1.35,[3.5,-4.98,3.8]);
+    flight(1,-9.85,-1.72,-.3,.19,10,.675,-1.35,[-9.85,-4.98,3.8]);
+  }else if(currentBase==="marvelhq"){
+    deck(1.6,-5.6,[0,-6.8]);
+    for(const x of [-8.6,8.6])flight(0,x,-3.14,-.26,.16,10,.7,-2.72,[x,-6,1.6]);
+  }else if(currentBase==="home"){
+    flight(0,2.51,-.154,.427,.196,10,.68,-.65,null,.017);
+    nav.patrol.push(nav.stairs[0].steps.at(-1));
+  }else if(currentBase==="onepiece"){
+    deck(1.87,null,[0,6.4]);
+    for(const s of [-1,1])flight(0,s*3.45,5,.25,.22,8,.45,4.55,point(s*3.1,6.75,1.87));
+    // 船艙與屋頂可在地圖編輯器一起移動、旋轉。
+    nav.roof=function(x,z){
+      const c=Math.cos(item.curRot),s=Math.sin(item.curRot),dx=x-item.curX,dz=z-item.curZ;
+      const u=clamp(dx*c-dz*s,-3.23,3.23),v=clamp(dx*s+dz*c,-1,1);
+      const y=Math.abs(u)<=1.7&&Math.abs(v-.35)<=.55?2.17:Math.abs(u)<=2.7&&Math.abs(v+.1)<=.75?2.05:1.87;
+      return point(u+item.defX,v+item.defZ,y);
+    };
+  }
+  ghostNavCache=nav;
+  return nav;
+}
+/* 先判斷腳下的樓板，再比對踏階。口哨或改道時保留已走到的階數。 */
+function ghostLevel(nav,x,z,y){
+  let level=0;
+  for(let i=nav.decks.length-1;i>=0;i--){
+    const deck=nav.decks[i];
+    if(y<deck.y-.065)continue;
+    if(nav.roof){
+      const p=nav.roof(x,z);
+      if(Math.hypot(p[0]-x,p[1]-z)>.19)continue;
+    }else if(z>deck.edge+.08)continue;
+    level=i+1;
+    break;
+  }
+  if(y>.01)for(const stair of nav.stairs){
+    const a=stair.steps[1],b=stair.steps[2],dx=b[0]-a[0],dz=b[1]-a[1];
+    const t=((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz);
+    if(level!==stair.level||y<=stair.steps[0][2]+.01)continue;
+    const last=stair.steps.length-1;
+    if(t< -1.6||t>last+.12||Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)>stair.width+.08)continue;
+    const i=clamp(Math.round(t)+1,0,last);
+    if(Math.abs(stair.steps[i][2]-y)<.27)return {level:stair.level+.5,stair,i};
+  }
+  return {level};
+}
+/* 幾何判定把整片樓板當遮擋，分離的踏階也要防止電腦從樓下直接抓人。 */
+function ghostSearchBlocked(x,y,z,tx,ty,tz){
+  if(Math.abs(ty-y)>.7){
+    const nav=ghostNavigation();
+    if(nav.stairs.length&&ghostLevel(nav,x,z,y).level!==ghostLevel(nav,tx,tz,ty).level)return true;
+  }
+  return ghostHitBlocked(x,y,z,tx,ty,tz);
+}
+/* 平面避障只取這一層腳邊的碰撞盒。重用格子和搜尋佇列，避免每幀掃描模型。 */
+function ghostFloorPath(nav,level,a,b){
+  if(level&&nav.roof)return [nav.roof(b[0],b[1])];
+  const deck=nav.decks[level-1],y=deck?deck.y:0,step=.2;
+  const w=Math.ceil(ROOM.x*2/step),h=Math.ceil((ROOM.z+(deck?deck.edge:ROOM.z))/step);
+  let grid=nav.grids[level];
+  if(!grid){
+    const blocked=new Uint8Array(w*h);
+    for(const c of nav.meshes){
+      if(c.minY>=y+.38||c.maxY<=y+.08||(c.standable&&c.maxY<=y+.23))continue;
+      const left=Math.max(0,Math.ceil((c.minX-.13+ROOM.x)/step));
+      const right=Math.min(w-1,Math.floor((c.maxX+.13+ROOM.x)/step));
+      if(left>right)continue;
+      // 圓台外框的四角常是通道，不能用整塊方盒封死。
+      const round=c.shape?.geometry.type==="CylinderGeometry"&&Math.abs(c.shape.matrix.elements[5])>.99;
+      for(let z=Math.max(0,Math.ceil((c.minZ-.13+ROOM.z)/step));z<h&&z*step<=c.maxZ+.13+ROOM.z;z++){
+        if(!round){blocked.fill(1,z*w+left,z*w+right+1);continue}
+        const dz=(z*step-ROOM.z-(c.minZ+c.maxZ)/2)/((c.maxZ-c.minZ)/2+.13);
+        for(let x=left;x<=right;x++){
+          const dx=(x*step-ROOM.x-(c.minX+c.maxX)/2)/((c.maxX-c.minX)/2+.13);
+          if(dx*dx+dz*dz<=1)blocked[z*w+x]=1;
+        }
       }
-      return route.concat(findPathInner(cx,cz,bx,bz));
+    }
+    grid=nav.grids[level]={blocked,q:new Int32Array(w*h),prev:new Int32Array(w*h)};
+  }
+  const {blocked,q,prev}=grid;
+  const index=(p)=>clamp(Math.round((p[0]+ROOM.x)/step),1,w-2)+w*clamp(Math.round((p[1]+ROOM.z)/step),1,h-1);
+  const dist=(i,p)=>((i%w)*step-ROOM.x-p[0])**2+(Math.floor(i/w)*step-ROOM.z-p[1])**2;
+  const node=i=>[(i%w)*step-ROOM.x,Math.floor(i/w)*step-ROOM.z,y];
+  let start=index(a);
+  if(blocked[start]){
+    let best=Infinity;
+    for(let i=w;i<w*h;i++){
+      if(blocked[i]||i%w===0||i%w===w-1)continue;
+      const d=dist(i,a);
+      if(d<best){best=d;start=i}
     }
   }
-  if(currentBase==="twofloor" && ay!==undefined && by!==undefined && (ay<1.2)!==(by<1.2)){
-    var up=by>=1.2, sx=TWOFLOOR.stairX;
-    var a=up?[sx,TWOFLOOR.stairBottomZ]:[sx,TWOFLOOR.stairTopZ];
-    var b=up?[sx,TWOFLOOR.stairTopZ]:[sx,TWOFLOOR.stairBottomZ];
-    return findPathInner(ax,az,a[0],a[1])
-      .concat([[sx,2.44],[sx,-0.76],b])
-      .concat(findPathInner(b[0],b[1],bx,bz));
+  let head=0,tail=1,best=start,score=Infinity;
+  q[0]=start;prev.fill(0);prev[start]=-1;
+  const dirs=[1,-1,w,-w,w+1,w-1,1-w,-1-w];
+  while(head<tail){
+    const k=q[head++],d=dist(k,b);
+    if(d<score){best=k;score=d;if(d<.021)break}
+    for(let j=0;j<dirs.length;j++){
+      const n=k+dirs[j];
+      if(n<w||n>=w*h||n%w===0||n%w===w-1||blocked[n]||prev[n])continue;
+      if(j>=4&&(blocked[k+(j%2?-1:1)]||blocked[k+(j<6?w:-w)]))continue;
+      q[tail++]=n;prev[n]=k;
+    }
   }
-  return findPathInner(ax,az,bx,bz);
+  // 只送轉角和終點給移動邏輯。
+  const path=[node(best)];
+  for(let i=best;i!==start;i=prev[i]){
+    const p=prev[i];
+    if(p!==start&&i-p!==p-prev[p])path.push(node(p));
+  }
+  if(dist(start,a)>.05)path.push(node(start));
+  return path.reverse();
+}
+function findPath(ax,az,bx,bz,ay=0,by=0,spot){
+  const nav=ghostNavigation();
+  if(!nav.stairs.length)return findPathInner(ax,az,bx,bz);
+  // 判層用原始位置，巡查仍然只走到附近的檢查點。
+  const peek=spot&&spot.peek;
+  const from=ghostLevel(nav,ax,az,ay),to=ghostLevel(nav,peek?peek[0]:bx,peek?peek[2]:bz,by);
+  const route=[];
+  function walk(stair,i,j){
+    const dir=i<j?1:-1;
+    for(;i!==j;i+=dir)route.push(stair.steps[i]);
+    route.push(stair.steps[j]);
+  }
+  if(from.stair&&from.stair===to.stair){
+    walk(from.stair,from.i,to.i);
+    return route;
+  }
+  const up=from.level<to.level;
+  const approachLow=up||from.level===to.level;
+  let f=from.level;
+  if(from.stair){
+    walk(from.stair,from.i,up?from.stair.steps.length-1:0);
+    f+=up ? .5 : -.5;
+  }
+  const dest=to.stair?(approachLow?Math.floor(to.level):Math.ceil(to.level)):to.level;
+  const goal=to.stair?to.stair.steps[approachLow?0:to.stair.steps.length-1]:[bx,bz];
+  let pos=route.at(-1)||[ax,az];
+  const distance=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+  while(f!==dest){
+    const cost=s=>distance(pos,s.steps.at(up?0:-1))+distance(goal,s.steps.at(up?-1:0));
+    const options=nav.stairs.filter(s=>s.level===(up?f:f-1)).sort((a,b)=>cost(a)-cost(b));
+    let chosen,approach;
+    for(const stair of options){
+      const entry=stair.steps.at(up?0:-1);
+      approach=ghostFloorPath(nav,f,pos,entry);
+      if(distance(approach.at(-1),entry)<.45){chosen=stair;break}
+    }
+    // 家具封住入口時先換另一座樓梯，全部封住就停在可達處。
+    if(!chosen)return route.concat(approach||[pos]);
+    route.push(...approach);
+    const end=chosen.steps.length-1;
+    walk(chosen,up?0:end,up?end:0);
+    pos=route.at(-1);
+    f+=up?1:-1;
+  }
+  let last=ghostFloorPath(nav,f,pos,goal);
+  if(!to.stair&&peek&&(spot.isPlayerPoint||spot.mpTargetId)){
+    const hiding=[peek[0],peek[2]];
+    if(distance(last.at(-1),hiding)>GHOST_HIT_H)last=ghostFloorPath(nav,f,pos,hiding);
+  }
+  route.push(...last);
+  if(to.stair&&distance(route.at(-1),goal)<.45)walk(to.stair,approachLow?0:to.stair.steps.length-1,to.i);
+  return route;
+}
+/* 每次移動最多走完本幀的距離。依踏階間的進度升降，重算時不再拿平滑後的高度猜下一階。 */
+function advanceGhost(pos,path,dt,leaving){
+  let face=null;
+  while(path.length&&dt>0){
+    const target=path[0],dx=target[0]-pos.x,dz=target[1]-pos.z,d=Math.hypot(dx,dz);
+    const speed=(leaving?1.9:d>2.2?1.95:d>1?1.72:1.5)*mapSpeedMul();
+    const t=d>0?Math.min(1,dt*speed/d):1;
+    pos.x+=dx*t;pos.z+=dz*t;
+    if(d>.001)face=Math.atan2(dx,dz);
+    if(target.length>2)pos.y=lerp(pos.y||0,target[2],t);
+    else{
+      // 道館入口、反應爐等低階梯也用實際踏面判斷下一階，顯示高度另行平滑。
+      const top=supportHeight(pos.x,pos.z,(path.footY??pos.y??0)+.24);
+      path.footY=top;
+      pos.y=lerp(pos.y||0,top,Math.min(1,dt*9));
+      if(Math.abs(top-pos.y)<.01)pos.y=top;
+    }
+    if(t<1)break;
+    path.shift();dt-=d/speed;
+  }
+  return face;
 }
 
 /* ================= 家具互動動畫 ================= */
@@ -14218,6 +14403,15 @@ function makeSearchQueue(secondSweep){
     ordered.push(pick); cx=pick.check[0]; cz=pick.check[1];
   }
   selected=ordered;
+  /* 即使這一輪沒抽到高處，鬼也會巡樓。保留玩家的保護色、延遲插隊及原巡查上限。 */
+  const nav=ghostNavigation();
+  nav.patrol.forEach(function(p,i){
+    const visit=makeFreeSpot(p[0],p[1],0);
+    visit.peek=[p[0],p[2],p[1]];
+    visit.high=true;
+    selected.splice(Math.min(5+i,selected.length),0,visit);
+    if(selected.length>cap)selected.pop();
+  });
   if(G.hiddenSpot){
     var playerPoint=null;
     selected=selected.filter(function(c){
@@ -14287,7 +14481,7 @@ function seekerNextSpot(){
     return;
   }
   var spot=G.seekerQueue.shift();
-  seekerState={ mode:"go", path:findPath(seeker.group.position.x,seeker.group.position.z,spot.check[0],spot.check[1],seeker.group.position.y,spot.peek?spot.peek[1]:0), spot:spot, wait:0 };
+  seekerState={ mode:"go", path:findPath(seeker.group.position.x,seeker.group.position.z,spot.check[0],spot.check[1],seeker.group.position.y,spot.peek?spot.peek[1]:0,spot), spot:spot, wait:0 };
 }
 function seekerArriveCheck(spot){
   seekerState={ mode:"check", path:[], spot:spot, wait:0 };
@@ -14309,7 +14503,7 @@ function seekerArriveCheck(spot){
   companionHiders().forEach(function(c){
     if(c.found) return;
     var d=Math.hypot(seeker.group.position.x-c.group.position.x,seeker.group.position.z-c.group.position.z);
-    if(d<companionDist && d<=GHOST_HIT_H && ghostHitVerticalOk(c.group.position.y,seeker.group.position.y) && !ghostHitBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,c.group.position.x,c.group.position.y,c.group.position.z)){ companionDist=d; companionHere=c; }
+    if(d<companionDist && d<=GHOST_HIT_H && ghostHitVerticalOk(c.group.position.y,seeker.group.position.y) && !ghostSearchBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,c.group.position.x,c.group.position.y,c.group.position.z)){ companionDist=d; companionHere=c; }
   });
   if(spot.isCompanionPoint && spot.companion && !spot.companion.found){
     /* 鬼專程來查同伴躲的位置並揮打，站在檢查點就打得到，不因檢查點離同伴稍遠而落空 */
@@ -14323,7 +14517,7 @@ function seekerArriveCheck(spot){
     foundHere=distToPlayer<=GHOST_HIT_H
       &&(spot.isPlayerPoint || distToPlayer<detectionRadius()+(spot.high?0.55:0))
       &&ghostHitVerticalOk(playerPos.y,seeker.group.position.y)
-      &&!ghostHitBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,playerPos.x,playerPos.y,playerPos.z);
+      &&!ghostSearchBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,playerPos.x,playerPos.y,playerPos.z);
   }
   var inspection=seekerState;
   if(foundHere||companionHere){
@@ -14334,13 +14528,13 @@ function seekerArriveCheck(spot){
       var playerStill=foundHere && !G.mpFound && G.hiddenSpot
         && seekerDistance()<=GHOST_HIT_H
         && ghostHitVerticalOk(playerPos.y,seeker.group.position.y)
-        && !ghostHitBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,playerPos.x,playerPos.y,playerPos.z);
+        && !ghostSearchBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,playerPos.x,playerPos.y,playerPos.z);
       var compStill=companionHere && !companionHere.found
         && (Math.hypot(seeker.group.position.x-companionHere.group.position.x,
                       seeker.group.position.z-companionHere.group.position.z)<=GHOST_HIT_H
             || (spot.isCompanionPoint && spot.companion===companionHere)) /* 專程查同伴躲點不因檢查點稍遠落空 */
         && ghostHitVerticalOk(companionHere.group.position.y,seeker.group.position.y)
-        && !ghostHitBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,companionHere.group.position.x,companionHere.group.position.y,companionHere.group.position.z);
+        && !ghostSearchBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,companionHere.group.position.x,companionHere.group.position.y,companionHere.group.position.z);
       if(playerStill){
         caughtBySeeker("鬼靠近後認出了你",true);
       }else if(compStill){
@@ -15493,10 +15687,8 @@ function blowWhistle(){
     var wx=clamp(playerPos.x+Math.cos(ang)*off,0.45-ROOM.x,ROOM.x-0.45);
     var wz=clamp(playerPos.z+Math.sin(ang)*off,0.45-ROOM.z,ROOM.z-0.45);
     if(insideCollider(wx,wz,0.25)){ wx=playerPos.x; wz=playerPos.z; }
-    if(currentBase==="twofloor"&&playerPos.y>=1.2&&wz>-0.78)wz=-1.2;
-    if(currentBase==="infinity"){ if(playerPos.y>=2.85&&wz>-4.7)wz=-4.95; else if(playerPos.y>=1.0&&wz>-1.2)wz=-1.45; }   /* 二樓吹哨，鬼上二樓找附近 */
     var spot=makeFreeSpot(wx,wz,0);
-    spot.peek[1]=playerPos.y; spot.high=playerPos.y>0.3;
+    spot.peek=[playerPos.x,playerPos.y,playerPos.z]; spot.high=playerPos.y>0.3;
     spot.name="口哨聲附近"; spot.isPlayerPoint=false; spot.isWhistleSpot=true;
     /* 連續吹口哨只更新最新聲音位置，不在佇列堆一堆舊口哨點 */
     G.seekerQueue=G.seekerQueue.filter(function(q){ return !q.isWhistleSpot; });
@@ -17944,7 +18136,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-253）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-254）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -18915,7 +19107,7 @@ function mpBotGhostNext(id,ai,st){
   var spot=ai.queue.shift()||null;
   ai.spot=spot; ai.mode="go"; ai.wait=0; ai.stuckT=0; ai.repathed=false;
   ai.lastX=st.x; ai.lastZ=st.z;
-  ai.path=spot?findPath(st.x,st.z,spot.check[0],spot.check[1],st.y||0,spot.peek?spot.peek[1]:0):[];
+  ai.path=spot?findPath(st.x,st.z,spot.check[0],spot.check[1],st.y||0,spot.peek?spot.peek[1]:0,spot):[];
 }
 function mpBotGhostCheck(id,ai,st){
   ai.mode="check"; ai.wait=1.15; ai.swingAt=SWING_HIT; ai.checked=false; st.run=0;
@@ -18937,7 +19129,7 @@ function mpBotGhostCatch(id,st){
     var p=mpHiderPos(pl); if(!p) return;
     var d=Math.hypot(p.x-st.x,p.z-st.z);
     if(d<=bestD&&ghostHitVerticalOk(p.y||0,st.y||0)&&
-       !ghostHitBlocked(st.x,st.y||0,st.z,p.x,p.y||0,p.z)){ bestD=d; best=pl.id; }
+       !ghostSearchBlocked(st.x,st.y||0,st.z,p.x,p.y||0,p.z)){ bestD=d; best=pl.id; }
   });
   if(best) mpValidateFound(id,best,{ x:st.x, y:st.y||0, z:st.z });
 }
@@ -18953,14 +19145,12 @@ function mpBotGhostHearWhistle(fromId,x,z){
     var wx=clamp(x+Math.cos(ang)*off,0.45-ROOM.x,ROOM.x-0.45);
     var wz=clamp(z+Math.sin(ang)*off,0.45-ROOM.z,ROOM.z-0.45);
     if(insideCollider(wx,wz,0.25)){ wx=x; wz=z; }
-    if(currentBase==="twofloor"&&wy>=1.2&&wz>-0.78) wz=-1.2;
-    if(currentBase==="infinity"){ if(wy>=2.85&&wz>-4.7)wz=-4.95; else if(wy>=1.0&&wz>-1.2)wz=-1.45; }
     var spot=makeFreeSpot(wx,wz,0);
-    spot.peek=[x,wy,wz]; spot.hide=[x,z]; spot.high=wy>0.3; spot.name="口哨聲附近";
+    spot.peek=[x,wy,z]; spot.hide=[x,z]; spot.high=wy>0.3; spot.name="口哨聲附近";
     if(ai.mode==="check"){ ai.queue.unshift(spot); return; }  /* 正在揮打檢查：口哨點排下一個，不丟掉 */
     if(ai.spot) ai.queue.unshift(ai.spot);
     ai.spot=spot; ai.mode="go"; ai.wait=0; ai.repathed=false;
-    ai.path=findPath(st.x,st.z,wx,wz,st.y||0,wy);
+    ai.path=findPath(st.x,st.z,wx,wz,st.y||0,wy,spot);
   });
 }
 function mpUpdateBotGhosts(dt){
@@ -18999,7 +19189,7 @@ function mpUpdateBotGhosts(dt){
         mpBotGhostHiders().forEach(function(hp){
           var p=mpHiderPos(hp); if(!p) return;
           if(Math.hypot(p.x-st.x,p.z-st.z)<0.62&&ghostHitVerticalOk(p.y||0,st.y||0)&&
-             !ghostHitBlocked(st.x,st.y||0,st.z,p.x,p.y||0,p.z)) near=p;
+             !ghostSearchBlocked(st.x,st.y||0,st.z,p.x,p.y||0,p.z)) near=p;
         });
         if(near){
           ai.proxCd=2.5;
@@ -19014,23 +19204,11 @@ function mpUpdateBotGhosts(dt){
         var path=ai.path||[];
         if(!path.length){ mpBotGhostCheck(id,ai,st); }
         else{
-          var target=path[0];
-          var dx=target[0]-st.x, dz=target[1]-st.z;
-          var dist=Math.hypot(dx,dz);
-          var speed=(dist>2.2?1.95:(dist>1?1.72:1.5))*mapSpeedMul();
-          if(dist<0.09){
-            path.shift();
-            if(!path.length) mpBotGhostCheck(id,ai,st);
-          }else{
-            st.x+=dx/dist*speed*dt;
-            st.z+=dz/dist*speed*dt;
-            st.face=Math.atan2(dx,dz);
+          const face=advanceGhost(st,path,dt,false);
+          if(face!==null)st.face=face;
+          if(!path.length)mpBotGhostCheck(id,ai,st);
+          else{
             st.run=1;
-            /* 高度貼腳下地面：走樓梯一階一階、二樓地板、樓板下都不穿樓板 */
-            var supY=supportHeight(st.x,st.z,(st.y||0)+0.24);
-            if(ai.spot&&ai.spot.peek&&ai.spot.peek[1]>=1.2&&(st.y||0)>=1.2&&supY<1.2) supY=1.6;
-            st.y=(st.y||0)+(supY-(st.y||0))*Math.min(1,dt*9);
-            if(Math.abs(supY-st.y)<0.01) st.y=supY;
             /* 卡住自救：重新找路一次，再卡就跳過這點 */
             ai.stuckT=(ai.stuckT||0)+dt;
             if(ai.stuckT>1.1){
@@ -19040,7 +19218,7 @@ function mpUpdateBotGhosts(dt){
                 if(!ai.repathed){
                   ai.repathed=true;
                   ai.path=findPath(st.x,st.z,ai.spot.check[0],ai.spot.check[1],
-                    st.y||0,ai.spot.peek?ai.spot.peek[1]:0);
+                    st.y||0,ai.spot.peek?ai.spot.peek[1]:0,ai.spot);
                 }else mpBotGhostNext(id,ai,st);
               }
             }
@@ -22735,14 +22913,13 @@ function updateSeeker(dt){
   if(seekerState && (seekerState.mode==="go"||seekerState.mode==="leave") && (G.phase!=="end"||seekerState.mode==="leave")){
     var path=seekerState.path;
     if(path.length>0){
-      var target=path[0];
-      var px=seeker.group.position.x, pz=seeker.group.position.z;
-      var dx=target[0]-px, dz=target[1]-pz;
-      var dist=Math.hypot(dx,dz);
-      var speed=(seekerState.mode==="leave"?1.9:(dist>2.2?1.95:(dist>1?1.72:1.5)))*mapSpeedMul();
-      if(dist<0.09){
-        path.shift();
-        if(path.length===0){
+      const face=advanceGhost(seeker.group.position,path,dt,seekerState.mode==="leave");
+      if(face!==null){
+        faceTowards(seeker.group,face,dt,9);
+        seekerWalkPhase+=dt*9.5;
+        moving=true;
+      }
+      if(path.length===0){
           if(seekerState.mode==="leave"){
             seeker.group.visible=false;
             torchLight.intensity=0;
@@ -22753,19 +22930,7 @@ function updateSeeker(dt){
             seekerState.wait=0.7;
             seekerState.mode="enterWait";
           }
-        }
       }else{
-        seeker.group.position.x+=dx/dist*speed*dt;
-        seeker.group.position.z+=dz/dist*speed*dt;
-        /* 高度貼著腳下地面：走樓梯一階一階上下、二樓地板上走、一樓樓板下走都不穿樓板 */
-        var supY=supportHeight(seeker.group.position.x,seeker.group.position.z,seeker.group.position.y+0.24);
-        if(seekerState.spot&&seekerState.spot.peek&&seekerState.spot.peek[1]>=1.2&&
-           seeker.group.position.y>=1.2&&supY<1.2)supY=1.6;   /* 查二樓途中路線繞到樓板邊也不掉下去 */
-        seeker.group.position.y+=(supY-seeker.group.position.y)*Math.min(1,dt*9);
-        if(Math.abs(supY-seeker.group.position.y)<0.01) seeker.group.position.y=supY;
-        faceTowards(seeker.group,Math.atan2(dx,dz),dt,9);
-        seekerWalkPhase+=dt*9.5;
-        moving=true;
         /* 卡住自救：1.1 秒幾乎沒前進就重新找路，再卡就跳過這點不原地耗時間 */
         seekerState.stuckT=(seekerState.stuckT||0)+dt;
         if(seekerState.stuckT>1.1){
@@ -22779,7 +22944,7 @@ function updateSeeker(dt){
               seekerState.repathed=true;
               seekerState.path=findPath(seeker.group.position.x,seeker.group.position.z,
                 seekerState.spot.check[0],seekerState.spot.check[1],
-                seeker.group.position.y,seekerState.spot.peek?seekerState.spot.peek[1]:0);
+                seeker.group.position.y,seekerState.spot.peek?seekerState.spot.peek[1]:0,seekerState.spot);
             }else{
               G.seekerChecks++; seekerNextSpot();
             }
@@ -23466,16 +23631,19 @@ function updateSight(dt){
   if(!G.mpFound && !G.hiddenSpot && G.phase==="seekPhase" && !G.endPending
      && seekerDistance()<=GHOST_HIT_H
      && ghostHitVerticalOk(playerPos.y,seeker.group.position.y)
-     && !ghostHitBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,playerPos.x,playerPos.y,playerPos.z)){
+     && !ghostSearchBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,playerPos.x,playerPos.y,playerPos.z)){
     /* 沒躲好又被鬼貼到愛的小手範圍內：直接被抓，不會穿過鬼還沒反應 */
     caughtBySeeker("你沒躲好，被鬼貼身抓到了");
-  }else if(!G.mpFound && !G.hiddenSpot && exposed){
+  }else if(!G.mpFound && !G.hiddenSpot && exposed &&
+    !ghostSearchBlocked(p.x,p.y,p.z,playerPos.x,playerPos.y,playerPos.z)){
     exposure+=dt*((G.pose===2)?.5:(G.pose===3)?.72:1);
     if(exposure>.56)caughtBySeeker("你在鬼的視線裡移動，被發現了");
   }else exposure=Math.max(0,exposure-dt*2);
 }
 function canSpot(){
-  return G.hiddenSpot && seekerDistance()<detectionRadius() && inSight(seeker.group.position,seeker.group.rotation.y);
+  const p=seeker.group.position;
+  return G.hiddenSpot && seekerDistance()<detectionRadius() && inSight(p,seeker.group.rotation.y)
+    && !ghostSearchBlocked(p.x,p.y,p.z,playerPos.x,playerPos.y,playerPos.z);
 }
 /* ===== 跟隨鏡頭：像拿手機跟著小人物在房間裡走動找人 =====
    鏡頭在小人後上方、往前看房間，從頭到尾都看得到自己的小人物；
@@ -23977,7 +24145,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-253";
+  var BUILD="1219-254";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
