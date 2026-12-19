@@ -23,8 +23,8 @@ function controls(){
       const mid=m.localToWorld(new THREE.Vector3(.32,-.18,0))
       const ray=new THREE.Raycaster(mid.clone().add(dir),dir.clone().negate())
       const hit=ray.intersectObject(m)[0]
-      target=hit.point.clone().addScaledVector(dir,.049)
-      const pos=target.clone();pos.y-=.2
+      target=hit.point.clone().addScaledVector(dir,CLING_GAP)
+      const pos=target.clone();pos.y-=BODY_CENTER
       kid=mp.isHost?player:mp.remotes.a.kid
       set=mp.isHost?paintParts:mp.remotes.a.paintSet
       Object.assign(G,{phase:'seekPhase',grounded:true,mpFound:false})
@@ -43,7 +43,7 @@ function controls(){
         mpUpdateRemotes(.016)
       }
       for(const id of ['toast','palette','paintActionRow'])$(id).style.display='none'
-      return {mode:G.mode,role:G.mpRole,base:currentBase,pos:pos.toArray(),dir:dir.toArray()}
+      return {mode:G.mode,role:G.mpRole,base:currentBase,scale:kid.group.scale.y}
     },
     paint(){
       $('autoCamoBtn').click()
@@ -59,7 +59,7 @@ function controls(){
       activeStation.root.add(panel)
       G.climbBox={mesh:panel}
       G.climbNX=0;G.climbNZ=1
-      playerPos.set(0,.55,.074)
+      playerPos.set(0,.55,.025+CLING_GAP)
       player.group.position.copy(playerPos)
       mpPaintAcc=-Infinity
       hideHere()
@@ -95,7 +95,9 @@ async function scenario({a,b,both,send,epoch,pages}){
   await b('setup',{host:false,map,epoch,hide})
   await a('setup',{host:true,map,epoch,hide})
   await send(a,b);await send(b,a)
-  console.log(await both('wing'))
+  const viewsReady=await both('wing')
+  assert(viewsReady.every(v=>Math.abs(v.scale-.266*80/70)<1e-6))
+  console.log(viewsReady)
   const {colors,match}=await a('paint')
   assert.equal(colors.length,10)
   assert(colors.every(c=>c?.startsWith('#2e7f86@')),JSON.stringify(colors))

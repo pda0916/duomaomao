@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-243">
+<meta name="build-version" content="1219-244">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -1049,7 +1049,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-243</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-244</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -5983,7 +5983,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-243"></script>
+<script src="arena.js?v=1219-244"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -8237,11 +8237,12 @@ function makeKid(opts){
   return kidObj;
 }
 
-/* 玩家人物：小小的全白素體。躲的人從一開始就是固定的小尺寸（約原來的 1/3），
-   走動、站好躲藏、上色、變換姿勢時大小都固定不變，不會躲起來才縮小；
-   只有找的人是正常大小 */
-var PLAYER_SCALE=0.266, HIDDEN_SCALE=0.266, HIDER_SCALE=0.266; /* 所有人物由約50公分增加到70公分（放大1.4倍）：玩家、鬼、電腦人、多人遠端人物共用同一比例 */
-var HUNTER_SCALE=HIDDEN_SCALE; /* 鬼跟躲的人一樣小尺寸 */
+/* 沿用遊戲的角色比例尺，50 cm 對應縮放 .19。兩種造型的頭頂都在模型高度 1.51。 */
+const CHARACTER_CM=80, SIZE_RATIO=CHARACTER_CM/70;
+const PLAYER_SCALE=CHARACTER_CM*.0038, HIDDEN_SCALE=PLAYER_SCALE, HIDER_SCALE=PLAYER_SCALE, HUNTER_SCALE=PLAYER_SCALE;
+const BODY_HEIGHT=PLAYER_SCALE*1.51, BODY_CENTER=BODY_HEIGHT/2;
+const WALK_RADIUS=.078*SIZE_RATIO, CLING_GAP=.049*SIZE_RATIO, GHOST_GAP=.077*SIZE_RATIO;
+const SHOT_Y=.19*SIZE_RATIO, SHOT_RADIUS=.18*SIZE_RATIO;
 var player = makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:false, tail:false, scale:HIDDEN_SCALE, paintSet:paintParts });
 scene.add(player.group);
 
@@ -8306,7 +8307,7 @@ var hiders = hiderDefs.map(function(d){
   return c;
 });
 /* 選單裡站在地毯上的小小人物（全白，還沒躲、還沒上保護色） */
-var menuMini = makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:false, tail:false, scale:0.588, paintSet:paintParts });
+var menuMini = makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:false, tail:false, scale:0.588*SIZE_RATIO, paintSet:paintParts });
 menuMini.group.position.set(-0.85,0,1.15); menuMini.group.rotation.y=0.7;
 scene.add(menuMini.group);
 /* 我的造型選擇（U版/X版）：記在本機，下次開啟維持；姿勢列左邊兩顆按鈕直接切換 */
@@ -11149,7 +11150,7 @@ function hideContact(shape,x,z,lo,hi){
 }
 function hideSide(c,x,z,feet){
   const lo=Math.min(c.maxY-.015,feet+.015);
-  return hideContact(c.shape,x,z,lo,Math.max(lo+.015,feet+.39));
+  return hideContact(c.shape,x,z,lo,Math.max(lo+.015,feet+BODY_HEIGHT-.01));
 }
 function hideOnTop(shape,x,z,top){
   if(!shape)return true;
@@ -12126,7 +12127,7 @@ function overheadCeiling(x,z,feetY){
       const q=hideContact(c.shape,x,z,minY-.001,minY+.035);
       if(!q||q.dist>.02)continue;
     }
-    if(minY-0.42<best) best=minY-0.42;
+    best=Math.min(best,minY-BODY_HEIGHT-.02);
   }
   return best;
 }
@@ -12153,7 +12154,7 @@ function ghostHitBlocked(x1,y1,z1,x2,y2,z2){
 function collide(pos, r, feetY, ignore){
   feetY=feetY||0;
   var precise=pos===playerPos&&!duel;
-  var playerH=precise ? .40 : .30,edge=r+(precise?0:.02);
+  var playerH=precise ? BODY_HEIGHT : .30*SIZE_RATIO,edge=r+(precise?0:.02);
   pos.x=clamp(pos.x,-ROOM.x+edge,ROOM.x-edge);
   pos.z=clamp(pos.z,-ROOM.z+edge,ROOM.z-edge);
   var list=MESH_COLLIDERS.length?MESH_COLLIDERS:colliders;
@@ -12226,7 +12227,7 @@ function movePlayerBy(dx,dz,ignore){
   for(var i=0;i<steps;i++){
     playerPos.x+=dx/steps;
     playerPos.z+=dz/steps;
-    collide(playerPos,duel ? .10 : .078,playerPos.y,ignore);
+    collide(playerPos,duel ? .10*SIZE_RATIO : WALK_RADIUS,playerPos.y,ignore);
   }
 }
 function segmentClear(ax,az,bx,bz){
@@ -12533,7 +12534,7 @@ function animateKid(kid, moving, phase, dt, bend, pose){
          調整身體前後，最靠牆的部位剛好碰到牆面（留 2mm），其餘部位都在牆外看得到；
          切換姿勢的每一幀都重算，過程全程不穿進牆/樹/家具，也不離牆懸空 */
       var front=kidLocalFront(kid);
-      var allowed=((kid.climbGap||0.049)-0.002)/kid.group.scale.x;
+      var allowed=((kid.climbGap||CLING_GAP)-0.002)/kid.group.scale.x;
       var shift=Math.max(-0.45,front-allowed);
       if(Math.abs(shift)>0.001){ kid.body.position.z-=shift; kid.wallShiftZ=shift; }
     }
@@ -12768,7 +12769,7 @@ function resetCommon(){
   seeker.group.visible=false;
   torchLight.intensity=0;
   player.group.visible=true;
-  player.group.scale.setScalar(HIDDEN_SCALE);   /* 固定小尺寸，找人模式再放大 */
+  player.group.scale.setScalar(HIDDEN_SCALE);   /* 重設為遊戲中的統一尺寸 */
   applyPoseInstant(player,0);
   playerBend=0;
   /* 每局開始都是全白的，躲好之後才能上保護色 */
@@ -13833,12 +13834,12 @@ function findClimbTarget(){
     var c=list[i];
     var minY=(c.minY===undefined?0:c.minY), maxY=(c.maxY===undefined?3:c.maxY);
     if(maxY<=py+0.16) continue;         /* 踢腳板/低裝飾/小階不當爬的目標（會搶走牆壁，爬到頂就停） */
-    if(minY>py+(duel ? .90 : .39)) continue;           /* 太高搆不到（頭頂以上的隔板/吊櫃） */
+    if(minY>py+(duel ? .90 : BODY_HEIGHT-.01)) continue;           /* 太高搆不到（頭頂以上的隔板/吊櫃） */
     /* 樹葉/樹冠/棕櫚葉：碰撞盒又大又在頭頂上方，抓到它人會掛在葉子邊緣、
        離樹幹很遠（截圖就是這樣）。還沒爬到那個高度時不抓葉子，改抓樹幹；
        爬到樹幹頂附近（minY 跟腳差不多高）才准抓樹冠上去。 */
     var csx=c.maxX-c.minX, csz=c.maxZ-c.minZ;
-    if(minY>py+0.45 && (csx>0.9||csz>0.9)) continue;
+    if(minY>py+BODY_HEIGHT+.05 && (csx>0.9||csz>0.9)) continue;
     var qx=clamp(px,c.minX,c.maxX), qz=clamp(pz,c.minZ,c.maxZ);
     var dx=px-qx, dz=pz-qz;
     if(Math.hypot(dx,dz)>0.26) continue;
@@ -13885,10 +13886,8 @@ function findClimbTarget(){
    橫向也不超出物件側面（留身體寬度），避免爬到角落邊緣懸空。 */
 var climbRaycaster=new THREE.Raycaster(); climbRaycaster.camera=camera; /* 同揭曉射線：避免碰到 Sprite 時 e.camera 為 null */
 function climbBodyGap(){
-  if(duel)return .10; // 留出轉身和持槍的空間，槍口朝牆外
-  /* 身體正面到中心的距離：躲的人軀幹半厚約 2.7 公分、頭半徑約 5 公分，
-     取 3.5 公分讓身體貼住、頭輕輕靠著；鬼的幽靈袍比較寬，取 5.5 公分 */
-  return (G.mode==="seek"||(G.multi&&G.mpRole==="seeker"))?0.077:0.049; /* 人物放大1.4倍，爬牆貼服距離同步放大，身體正面仍貼住表面 */
+  if(duel)return .10*SIZE_RATIO; // 留出轉身和持槍的空間，槍口朝牆外
+  return (G.mode==="seek"||(G.multi&&G.mpRole==="seeker"))?GHOST_GAP:CLING_GAP;
 }
 function snapClimbContact(){
   var gap=climbBodyGap(), b=G.climbBox;
@@ -13928,14 +13927,14 @@ function snapClimbContact(){
          會讓下半身陷進球面；含腳底那條射線才整個人貼在球面上跟著轉 */
       var phs=b.mesh.userData.spinCarry?[0.01,0.056,0.196,0.336]:[0.056,0.196,0.336];
       for(var ph=0;ph<phs.length;ph++){
-        var poy=playerPos.y+phs[ph];
+        var poy=playerPos.y+phs[ph]*SIZE_RATIO;
         climbRaycaster.set(new THREE.Vector3(pcx+pdx*1.1,poy,pcz+pdz*1.1),
                            new THREE.Vector3(-pdx,0,-pdz));
         climbRaycaster.far=2.2;
         var phits=climbRaycaster.intersectObject(b.mesh,true);
         for(var pi=0;pi<phits.length;pi++){
           var pp=phits[pi].point;
-          if(pp.y<playerPos.y-0.03||pp.y>playerPos.y+0.45) continue;
+          if(pp.y<playerPos.y-0.03||pp.y>playerPos.y+BODY_HEIGHT+.05) continue;
           var pr=Math.hypot(pp.x-pcx,pp.z-pcz);
           if(surfR===null||pr>surfR) surfR=pr;
           break;
@@ -13964,7 +13963,7 @@ function snapClimbContact(){
     for(var attempt=0;attempt<2;attempt++){
       var found=null;
       for(var h=0;h<3;h++){
-        var oy=playerPos.y+[0.056,0.196,0.336][h];
+        var oy=playerPos.y+[0.056,0.196,0.336][h]*SIZE_RATIO;
         var origin=alongX
           ? new THREE.Vector3(face+G.climbNX*0.6,oy,playerPos.z)
           : new THREE.Vector3(playerPos.x,oy,face+G.climbNZ*0.6);
@@ -13973,7 +13972,7 @@ function snapClimbContact(){
         var hits=climbRaycaster.intersectObject(b.mesh,true);
         for(var i=0;i<hits.length;i++){
           var p=hits[i].point;
-          if(p.y<playerPos.y-0.03||p.y>playerPos.y+0.45) continue;
+          if(p.y<playerPos.y-0.03||p.y>playerPos.y+BODY_HEIGHT+.05) continue;
           var coord=alongX?p.x:p.z;
           var out=(alongX?G.climbNX:G.climbNZ)>0?coord:-coord;
           if(found===null||out>found) found=out;
@@ -14171,8 +14170,8 @@ function beginClimbContact(t){
   /* 按下爬先往上約 10 公分（抓住往上帶的感覺），之後才開始用搖桿爬 */
   G.climbStartT=0.28;
   G.climbStartY=playerPos.y;
-  var liftCap=Math.min(ROOM.h-0.45,overheadCeiling(playerPos.x,playerPos.z,playerPos.y),
-    t.col?Math.max(playerPos.y,t.top-0.02):ROOM.h-0.45);
+  var liftCap=Math.min(ROOM.h-BODY_HEIGHT-.05,overheadCeiling(playerPos.x,playerPos.z,playerPos.y),
+    t.col?Math.max(playerPos.y,t.top-0.02):ROOM.h-BODY_HEIGHT-.05);
   G.climbLiftY=Math.min(playerPos.y+0.10,liftCap);
   sfxStep();
   burst(new THREE.Vector3(playerPos.x,playerPos.y+0.04,playerPos.z),[0xffffff,0xa8e6c8],6,0.55);
@@ -14492,7 +14491,7 @@ function camoContact(){
       if(!mesh)return code;
       const pos=mesh.getWorldPosition(new THREE.Vector3()).addScaledVector(dir,-.18);
       const local=probe([hit.object],pos,dir,.65);
-      if(!local||camoMaterial(local)!==camoMaterial(hit)||local.point.distanceTo(hit.point)>.39)return code;
+      if(!local||camoMaterial(local)!==camoMaterial(hit)||local.point.distanceTo(hit.point)>BODY_HEIGHT)return code;
       return camoSurfaceCode(local,dir);
     };
   };
@@ -14507,7 +14506,7 @@ function camoContact(){
   if(G.climb){
     const dir=new THREE.Vector3(-G.climbNX,0,-G.climbNZ).normalize();
     for(const y of [.2,.32,.1,.04,.38]){
-      const hit=probe(targets,playerPos.clone().addScaledVector(up,y).addScaledVector(dir,-.18),dir,.7);
+      const hit=probe(targets,playerPos.clone().addScaledVector(up,y*SIZE_RATIO).addScaledVector(dir,-.18),dir,.7);
       if(hit)return surface(hit,dir);
     }
     if(held?.isMesh && held.material.color)return surface({object:held},dir);
@@ -14515,7 +14514,7 @@ function camoContact(){
   // 未爬牆時先找貼身的立面。所有部位沿同一方向投射，不跨物件。
   let best, direction;
   for(const height of [.19,.32,.08]){
-    const pos=playerPos.clone().addScaledVector(up,height);
+    const pos=playerPos.clone().addScaledVector(up,height*SIZE_RATIO);
     for(let i=0;i<12;i++){
       const angle=playerFace+i*Math.PI/6;
       const dir=new THREE.Vector3(Math.sin(angle),0,Math.cos(angle));
@@ -17112,7 +17111,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-243）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-244）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -18486,7 +18485,7 @@ function mpUpdateRemotes(dt){
     if(moving) r.walk+=dt*11;   /* 遠端正常跑步動畫 */
     r.kid.jumping=!!(r.climb||r.jump);
     r.kid.climbing=!!r.climb;
-    r.kid.climbGap=(mpIsSeekerId(id)?0.077:0.049);   /* 遠端貼牆完整人物跟本機同一算法 */
+    r.kid.climbGap=duel ? .10*SIZE_RATIO : (mpIsSeekerId(id)?GHOST_GAP:CLING_GAP);   /* 遠端貼牆完整人物跟本機同一算法 */
     /* 遠端玩家一樣：地面移動正常跑步並解除姿勢；爬到高處可保持/變換姿勢，跳躍不做動作 */
     animateKid(r.kid,moving&&!r.climb,r.walk,dt,0,
       (!duel&&((!moving||r.climb)&&r.role==="hider"&&!r.found))?(r.pose||0):null);
@@ -19757,7 +19756,7 @@ function grenadeArc(origin,end,lift,u,out){
   return out;
 }
 function grenadePath(start,face,range){
-  const origin=new THREE.Vector3(start.x,Math.min(ROOM.h-.05,start.y+.26),start.z);
+  const origin=new THREE.Vector3(start.x,Math.min(ROOM.h-.05,start.y+.26*SIZE_RATIO),start.z);
   const end=origin.clone();
   end.x+=range*Math.sin(face);end.z+=range*Math.cos(face);
   end.y=.055+supportHeight(end.x,end.z,origin.y+.08);
@@ -19801,7 +19800,7 @@ function grenadeImpact(g){
     if(!target||mp.remotes[id]?.hasState===false&&!mp.botStates[id])continue;
     const d=Math.hypot(target.x-land.x,target.y-(land.y-.055),target.z-land.z);
     const amount=grenadeDamage(d);
-    if(!amount||duelBlocked(land,new THREE.Vector3(target.x,target.y+.19,target.z)))continue;
+    if(!amount||duelBlocked(land,new THREE.Vector3(target.x,target.y+SHOT_Y,target.z)))continue;
     if(duel.fx.has(id))duel.fx.get(id).hit=performance.now();
     if(!mp.isHost||!duelDamage(hp,g.by,id,amount))continue;
     if(!victim||!hp[id])victim=id;
@@ -20270,12 +20269,12 @@ function advanceWater(dt){
     for(const {id} of mp.players){
       if(!duel.hp[id]||mpIsSeekerId(id)===mpIsSeekerId(j.by))continue;
       const t=duelPos(id);if(!t)continue;
-      const offset=new THREE.Vector3(t.x,t.y+.19,t.z).sub(j.origin),d=offset.dot(j.dir);
-      if(d<=0||d>j.limit||d<j.dist-.18||d>end+.18)continue;
+      const offset=new THREE.Vector3(t.x,t.y+SHOT_Y,t.z).sub(j.origin),d=offset.dot(j.dir);
+      if(d<=0||d>j.limit||d<j.dist-SHOT_RADIUS||d>end+SHOT_RADIUS)continue;
       const sideSq=offset.lengthSq()-d*d;
-      if(sideSq>.18*.18)continue;
-      const entry=Math.max(j.dist,d-Math.sqrt(.18*.18-sideSq));
-      if(entry>end||!duelClear({x:j.origin.x,y:j.origin.y-.19,z:j.origin.z},t))continue;
+      if(sideSq>SHOT_RADIUS*SHOT_RADIUS)continue;
+      const entry=Math.max(j.dist,d-Math.sqrt(SHOT_RADIUS*SHOT_RADIUS-sideSq));
+      if(entry>end||!duelClear({x:j.origin.x,y:j.origin.y-SHOT_Y,z:j.origin.z},t))continue;
       victim=id;end=entry;
     }
     j.dist=end;j.mesh.position.copy(j.origin).addScaledVector(j.dir,end)
@@ -20371,7 +20370,7 @@ function grenadeDodge(id,v,ai){
     const {land,fly,drop}=g.path,age=now-g.time-fly-drop;
     if(age<300||age>=GRENADE_FUSE)continue;
     const dx=v.x-land.x,dz=v.z-land.z,d=Math.hypot(dx,v.y-land.y+.055,dz);
-    if(d>GRENADE_RADIUS+.25||duelBlocked(land,new THREE.Vector3(v.x,v.y+.19,v.z)))continue;
+    if(d>GRENADE_RADIUS+.25||duelBlocked(land,new THREE.Vector3(v.x,v.y+SHOT_Y,v.z)))continue;
     const cost=(GRENADE_FUSE-age+250)*(d+.15);
     if(cost<urgent){urgent=cost;closest=land}
     x+=dx/cost;z+=dz/cost;
@@ -20589,7 +20588,7 @@ function duelAimPos(id){
   return r?.motion?r.kid.group.position:duelPos(id);
 }
 function duelClear(a,b){
-  const from=new THREE.Vector3(a.x,a.y+.19,a.z),to=new THREE.Vector3(b.x,b.y+.19,b.z);
+  const from=new THREE.Vector3(a.x,a.y+SHOT_Y,a.z),to=new THREE.Vector3(b.x,b.y+SHOT_Y,b.z);
   return !duelBlocked(from,to);
 }
 function duelBlocked(from,to,sightOnly=false){
@@ -20622,7 +20621,7 @@ function limitWallAim(){
 function waterLock(){
   if(!duel.scope||performance.now()<duel.manualUntil)return null;
   const reach=duelWeapons[duel.gear[mp.myId]||1].range;
-  const src=playerPos.clone();src.y+=.19;
+  const src=playerPos.clone();src.y+=SHOT_Y;
   const eye=camera.position;
   camera.updateMatrixWorld();
   let best=null,score=Infinity;
@@ -20630,7 +20629,7 @@ function waterLock(){
     if(!duel.hp[id]||duelTeammate(id)||concealed(id)||duelShieldMs(id)>0)continue;
     const p=duelAimPos(id);
     if(!p||mp.remotes[id]?.hasState===false)continue;
-    const target=new THREE.Vector3(p.x,p.y+.19,p.z),delta=target.clone().sub(src);
+    const target=new THREE.Vector3(p.x,p.y+SHOT_Y,p.z),delta=target.clone().sub(src);
     if(facesWall(delta.x,delta.z)||delta.lengthSq()>reach*reach||delta.lengthSq()<.001)continue;
     const view=target.clone().project(camera);
     if(view.z< -1||view.z>1||Math.abs(view.x)>1||Math.abs(view.y)>1)continue;
@@ -20656,7 +20655,7 @@ function waterCamera(dist){
   const forward=new THREE.Vector3(-Math.sin(camYaw)*cp,sp,-Math.cos(camYaw)*cp);
   const right=new THREE.Vector3(Math.cos(camYaw),0,-Math.sin(camYaw));
   const up=new THREE.Vector3().crossVectors(right,forward);
-  const center=playerPos.clone();center.y+=.19;
+  const center=playerPos.clone();center.y+=SHOT_Y;
   const pos=center.clone().addScaledVector(forward,-dist)
     .addScaledVector(up,.20+dist*.36).addScaledVector(right,dist*.19);
   if(G.climb){
@@ -20735,7 +20734,7 @@ function waterFov(dt){
 }
 // 依畫面上的位置挑選最靠近準心的可見對手，瞄準輔助不改變視角。
 function waterSight(firing){
-  const src=playerPos.clone();src.y+=.19;
+  const src=playerPos.clone();src.y+=SHOT_Y;
   const dir=camera.getWorldDirection(new THREE.Vector3());
   const eye=camera.position,reach=duelWeapons[duel.gear[mp.myId]||1].range;
   const scale=2/(innerHeight*camera.projectionMatrix.elements[5]);
@@ -20746,18 +20745,18 @@ function waterSight(firing){
     if(!duel.hp[id]||duelTeammate(id)||concealed(id)||duelShieldMs(id)>0)continue;
     const p=duelAimPos(id);
     if(!p)continue;
-    const target=new THREE.Vector3(p.x,p.y+.19,p.z),along=target.clone().sub(src);
+    const target=new THREE.Vector3(p.x,p.y+SHOT_Y,p.z),along=target.clone().sub(src);
     if(facesWall(along.x,along.z)||along.lengthSq()>reach*reach||along.dot(dir)<=0)continue;
     const delta=target.clone().sub(eye),depth=delta.dot(dir);
     if(depth<=0)continue;
     const unit=scale*depth,miss=delta.addScaledVector(dir,-depth).length();
     const margin=prefs.assist?Math.min(grenade ? .19 : .25,unit*(grenade?9:12)):0;
-    if(miss>.18+Math.min(.48,unit*21)||!duelClear(playerPos,p))continue;
+    if(miss>SHOT_RADIUS+Math.min(.48,unit*21)||!duelClear(playerPos,p))continue;
     const start=eye.clone().addScaledVector(dir,Math.min(depth,src.clone().sub(eye).dot(dir)));
     if(duelBlocked(start,target))continue;
     near=true;
     const error=miss/unit;
-    if(miss>.18+margin||error>=score)continue;
+    if(miss>SHOT_RADIUS+margin||error>=score)continue;
     score=error;mark=target;
   }
   duel.nearSight=near;
@@ -20886,7 +20885,7 @@ function duelStrike(id,request){
   const jitter=id===mp.myId||mp.botStates[id]?0:Math.min(40,delay*.15);
   if(now+jitter<earliest)return;
   duel.seen[id]=seq;duel.last[id]=Math.max(earliest,now);
-  const m={type:"battleJet",at:duel.at,by:id,jet:{k:duel.gear[id]||1,x:a.x,y:a.y+.19,z:a.z,face,pitch}};
+  const m={type:"battleJet",at:duel.at,by:id,jet:{k:duel.gear[id]||1,x:a.x,y:a.y+SHOT_Y,z:a.z,face,pitch}};
   waterShot(m);
   mpBroadcast(m,id);
 }
@@ -20903,7 +20902,7 @@ function duelPress(){
       sendPlayerMotion();mp.stateAcc=0;
     }
     // 自己的水柱即時出現，扣血及擊倒等房主確認。
-    waterShot({by:mp.myId,jet:{k:duelShownGun(),x:playerPos.x,y:playerPos.y+.19,z:playerPos.z,face,pitch}});
+    waterShot({by:mp.myId,jet:{k:duelShownGun(),x:playerPos.x,y:playerPos.y+SHOT_Y,z:playerPos.z,face,pitch}});
     mpSend(msg);
   }
 }
@@ -21731,7 +21730,7 @@ function updatePlayer(dt){
       if(Math.abs(inpC.y)>0.03){
         playerPos.y+=inpC.y*climbSpeed*dt;
         moving=true; walkPhase+=dt*7;
-        var climbCeil=Math.min(ROOM.h-0.45,overheadCeiling(playerPos.x,playerPos.z,playerPos.y));
+        var climbCeil=Math.min(ROOM.h-BODY_HEIGHT-.05,overheadCeiling(playerPos.x,playerPos.z,playerPos.y));
         // 複合造型：下方曲面收窄時，只有碰得到緊鄰的上層才接著爬。
         if(!duel&&inpC.y>0&&G.climbBox?.shape&&playerPos.y>=G.climbTop-.045){
           const next=findClimbTarget();
@@ -21826,7 +21825,7 @@ function updatePlayer(dt){
       var prevY=playerPos.y;
       playerPos.y+=G.vy*dt-4.9*dt*dt;
       G.vy-=9.8*dt;
-      if(playerPos.y>=ROOM.h-0.4){playerPos.y=ROOM.h-0.4;G.vy=0;}
+      if(playerPos.y>=ROOM.h-BODY_HEIGHT){playerPos.y=ROOM.h-BODY_HEIGHT;G.vy=0;}
       if(G.vy>0){ var ceilY=overheadCeiling(playerPos.x,playerPos.z,playerPos.y);
         if(playerPos.y>ceilY && ceilY>=prevY-0.02){ playerPos.y=ceilY; G.vy=0; } }   /* 樓板下跳不穿樓板 */
       var landTop=supportHeight(playerPos.x,playerPos.z,prevY+0.035,!duel);
@@ -22781,7 +22780,7 @@ function followView(dt){
      看鬼/觀戰時不搶鏡頭，速度門檻比離開門檻低，避免慢走時特寫反覆開關 */
   if(paintMode && paintZoomActive && !paintZoomManual && !paintFrontZoom && !G.paletteFolded && speed<0.05 && !peekCur && !specCur) paintZoomClosest();
   var frontZoom=paintMode && paintFrontZoom && !peekCur;
-  var frontLookY=0.35;
+  var frontLookY=BODY_CENTER;
   if(frontZoom){
     /* 拉近要看到整個身體：不分正面背面，看哪一面就拉到哪一面，角色不轉身。
        以前人物佔畫面高約66%置中，頭會被上方顏色列/按鈕列擋住、腳被下方口哨姿勢繪圖擋住，
@@ -22796,9 +22795,9 @@ function followView(dt){
     if(movesEl) safeBottom=Math.min(safeBottom,movesEl.getBoundingClientRect().top-8);
     if(safeBottom-safeTop<vh*0.34){ safeTop=vh*0.20; safeBottom=vh*0.78; }   /* 量測異常時退回預設範圍 */
     var fill=Math.min(0.58,(safeBottom-safeTop)/vh*0.97,aspect*1.25);
-    dist=0.76/(2*tanHalf*fill);   /* 0.76=人物70公分再加頭腳留邊，整個身體都入鏡 */
+    dist=(CHARACTER_CM/100+.06)/(2*tanHalf*fill);   /* 沿用繪圖模式的頭腳留邊 */
     /* 人物中心對齊可用範圍中間：鏡頭與看向同高一起微調，視線仍水平、不俯看 */
-    frontLookY=0.35+(((safeTop+safeBottom)/2)/vh-0.5)*(2*dist*tanHalf);
+    frontLookY=BODY_CENTER+(((safeTop+safeBottom)/2)/vh-0.5)*(2*dist*tanHalf);
   }
   /* 拉近鏡頭與看向同高，水平看目前那一面，不從上往下俯看 */
   var camH=frontZoom?frontLookY:(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
@@ -22809,7 +22808,7 @@ function followView(dt){
   var anchor=specCur?specCur.pos:(peekCur?peekCur.pos:playerPos);   /* 被抓後觀戰跟同伴/鬼；躲藏中看鬼跟鬼 */
   pos=new THREE.Vector3(anchor.x-fx*dist,anchor.y+Math.max(0.16,camH),anchor.z-fz*dist);
   /* 拉近看向人物正中間：鏡頭高度與看向高度相同，視線水平 */
-  var lookY=frontZoom?frontLookY:0.22+tilt*(paintMode?0.05:0.22);
+  var lookY=frontZoom?frontLookY:0.22*SIZE_RATIO+tilt*(paintMode?0.05:0.22);
   look=new THREE.Vector3(anchor.x+fx*(frontZoom?0:(paintMode?0.02:0.38)),
     anchor.y+lookY,anchor.z+fz*(frontZoom?0:(paintMode?0.02:0.38)));
   player.group.visible=!player.flattenDone;   /* 被拍扁消失後鏡頭跟隨也不要把人物顯示回來 */
@@ -23106,7 +23105,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-243";
+  var BUILD="1219-244";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

@@ -27,6 +27,9 @@ function installContacts(){
       $('toast').style.display='none'
       return [MESH_COLLIDERS.length,MESH_COLLIDERS.filter(c=>c.shape).length]
     },
+    sizes(){
+      return [player,seeker,...hiders].map(k=>k.group.scale.y)
+    },
     gate(){
       const x=-2.65,z=8.95,r=Math.SQRT1_2
       const col=MESH_COLLIDERS.find(c=>c.mesh.geometry?.type==='CylinderGeometry'&&Math.abs(c.maxY-2.9)<.01&&Math.abs((c.minX+c.maxX)/2-x)<.01&&Math.abs((c.minZ+c.maxZ)/2-z)<.01)
@@ -90,7 +93,7 @@ function installContacts(){
           for(const [nx,nz] of [[1,0],[0,1],[-1,0],[0,-1]]){
             const x=midX+nx*((c.maxX-c.minX)/2+.36),z=midZ+nz*((c.maxZ-c.minZ)/2+.36)
             if(Math.abs(x)>ROOM.x-.2||Math.abs(z)>ROOM.z-.2||supportHeight(x,z,.24,true)>.02)continue
-            if(MESH_COLLIDERS.some(b=>b.minY<.39&&b.maxY>.02&&x>b.minX-.09&&x<b.maxX+.09&&z>b.minZ-.09&&z<b.maxZ+.09))continue
+            if(MESH_COLLIDERS.some(b=>b.minY<BODY_HEIGHT-.01&&b.maxY>.02&&x>b.minX-.09&&x<b.maxX+.09&&z>b.minZ-.09&&z<b.maxZ+.09))continue
             set(x,0,z,Math.atan2(-nx,-nz))
             movePlayerBy(-nx*.55,-nz*.55)
             const target=findClimbTarget()
@@ -100,7 +103,7 @@ function installContacts(){
             // Verify the visible mesh independently of the collision outline.
             const ray=new THREE.Raycaster(),dir=new THREE.Vector3(-G.climbNX,0,-G.climbNZ)
             let gap=Infinity
-            for(let i=1;i<=19;i++){
+            for(let i=1;i<=22;i++){
               ray.set(new THREE.Vector3(playerPos.x,playerPos.y+i*.02,playerPos.z),dir)
               const nearest=ray.intersectObject(c.mesh,false)[0]
               if(nearest)gap=Math.min(gap,nearest.distance)
@@ -165,6 +168,8 @@ function installContacts(){
   await p.goto('https://localhost/')
   const run=(name,arg)=>p.evaluate(([n,arg])=>window.contactTests[n](arg),[name,arg])
   console.log(await run('setup'))
+  const sizes=await run('sizes')
+  assert(sizes.length>2&&sizes.every(s=>Math.abs(s-.266*80/70)<1e-6),JSON.stringify(sizes))
   const gate=await run('gate');console.log('Pillar',gate)
   if(process.env.SHOT_PREFIX)await p.screenshot({path:process.env.SHOT_PREFIX+'-gate.png'})
   const exhibit=await run("exhibit");console.log("Exhibit",exhibit)
@@ -175,15 +180,15 @@ function installContacts(){
   const full=await run('fullMap');console.table(full)
   const walls=[await run('diagonal'),await run('diagonal',true)];console.log('Diagonal walls',walls)
   assert.deepEqual(errors,[])
-  assert(exhibit.on&&Math.abs(exhibit.side-.049)<.008)
-  assert(crest.on&&crest.pos[1]>exhibit.top&&Math.abs(crest.cur-.049)<.008)
+  assert(exhibit.on&&Math.abs(exhibit.side-.056)<.008)
+  assert(crest.on&&crest.pos[1]>exhibit.top&&Math.abs(crest.cur-.056)<.008)
   assert(full.every(m=>m.count>=1))
   for(const wall of walls){
     assert(wall.held&&wall.release&&Math.abs(wall.free[0]-.69)<.001&&Math.abs(wall.free[1]-.21)<.001)
-    assert(Math.abs(wall.walk-.078)<.001&&Math.abs(wall.cling-.049)<.001)
+    assert(Math.abs(wall.walk-.0891)<.001&&Math.abs(wall.cling-.056)<.001)
   }
-  assert(gate.on&&gate.maxError<.008&&gate.climbed>1.2&&Math.abs(gate.walk-.078)<.005)
+  assert(gate.on&&gate.maxError<.008&&gate.climbed>1.2&&Math.abs(gate.walk-.0891)<.005)
   assert(platform.corner===0&&platform.old>.1&&platform.before[1]===0&&platform.after[1]>.35)
-  assert(maps.every(m=>m.wall===.078&&m.cling===.049&&m.walk===.078&&m.hold===.049))
+  assert(maps.every(m=>m.wall===.0891&&m.cling===.056&&m.walk===.0891&&m.hold===.056))
  }finally{await browser.close()}
 })().catch(e=>{console.error(e.stack);process.exitCode=1})

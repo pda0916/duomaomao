@@ -10,7 +10,8 @@ function controls({at}){
       prefs.assist=assist
       prefs.autoFire=auto
       // Keep the sight level with the targets instead of aiming at their feet.
-      camera.lookAt(0,.19,0)
+      camera.position.y=SHOT_Y
+      camera.lookAt(0,SHOT_Y,0)
       camera.updateMatrixWorld()
       // Human b at (0,0,3), teammate d directly under the reticle, ghost a offset to the right.
       for(const [id,x,z] of [['a',offset,3-dist],['c',5,3],['d',0,2]]){
@@ -44,16 +45,16 @@ async function scenario({a,b,both,send,epoch,map}){
   await b('drain')
   const aim=opts=>b('aim',opts)
   // Use the actual portrait projection, with the camera 0.5m behind the player.
-  const scale=await b('scale')
+  const scale=await b('scale'),radius=.18*80/70
   for(const dist of [2,6,11.8]){
     const unit=scale*(dist+.5)
-    const offset=.18+Math.min(.22,10.5*unit)
+    const offset=radius+Math.min(.22,10.5*unit)
     const v=await aim({dist,offset})
     assert(v.red,'Expected assist at '+dist+'m')
     assert(Math.abs(v.shot-Math.atan2(offset,-dist))<1e-6)
     assert(Math.abs(Math.sin(v.grenade))<1e-6,'Grenade should still fly straight')
     assert(!(await aim({dist,offset,assist:false})).red)
-    assert(!(await aim({dist,offset:.18+Math.min(.26,13*unit)})).red)
+    assert(!(await aim({dist,offset:radius+Math.min(.26,13*unit)})).red)
   }
   assert((await aim({assist:false})).red)
   for(const opts of [{wall:true},{shield:true},{dead:true},{dist:12.1},{dist:-1}]){
