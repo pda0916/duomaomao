@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-261">
+<meta name="build-version" content="1219-262">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -1070,7 +1070,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-261</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-262</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6112,7 +6112,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-261"></script>
+<script src="arena.js?v=1219-262"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -17184,7 +17184,8 @@ try{
   });
 }catch(e){}
 function mpChatSetState(t){ var el=$("mpChatState"); if(el) el.textContent=t; }
-/* 大廳聊天整塊顯示（展開／收起功能已移除）：標題、訊息區、表情、輸入框一直顯示。 */
+/* 只在多人頁繪製聊天紀錄，隱藏時收到的訊息留到回來再更新。 */
+var mpChatDirty=false;
 /* 大廳在線人數：每台裝置每5秒在聊天通道廣播 presence 心跳，
    以裝置 id 去重（同一人連三個 broker 只算1人），15秒沒心跳視為離線。 */
 var mpChatPresence=new Map(), onlineRendered="";
@@ -17425,7 +17426,8 @@ function mpChatSave(){
   }catch(e){}
 }
 function mpChatRender(){
-  if($("menuWrap").classList.contains("hidden"))return;
+  if($("menuWrap").classList.contains("hidden")||$("mpChatWrap").hidden){mpChatDirty=true;return}
+  mpChatDirty=false;
   var log=$("mpChatLog"); if(!log) return;
   var nearBottom=(log.scrollHeight-log.scrollTop-log.clientHeight)<90;
   log.innerHTML="";
@@ -18538,7 +18540,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-261）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-262）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -24400,6 +24402,13 @@ window.gameReady=true;
 #menuWrap #mpChatInput{font-size:16px}
 #menuWrap .playColumn .homePanel[hidden],#menuWrap #quickMap,#menuWrap nav [data-page="2"]{display:none}
 #menuWrap button:focus-visible{outline:3px solid #ffcd81;outline-offset:-3px}
+#menuWrap nav button[hidden],#menuWrap .homeGrid:not([data-view="0"]) :is(#mpChatWrap,nav [data-page="3"]){display:none!important}
+/* 手機選地圖時旋轉螢幕，維持地圖頁，不跳回多人。 */
+#menuWrap .homeGrid[data-view="2"] ~ #perfectSection{display:none}
+@media(min-width:800px){
+  #menuWrap .homeGrid[data-view="2"]{display:block;max-width:740px}
+  #menuWrap .homeGrid[data-view="2"] nav [data-page="2"]{display:flex}
+}
 @media(max-width:799px){
 #menuWrap .homeGrid{display:block;padding:0 12px 30px;max-width:550px}
 #menuWrap .homeHero{padding:14px 0}
@@ -24408,8 +24417,7 @@ window.gameReady=true;
 #quickMap strong{flex:1;text-align:left;color:white}
 #menuWrap .homePanel{padding:15px}
 #menuWrap .homeGrid:not([data-view="2"]) #mapSection,#menuWrap .homeGrid[data-view="2"] #quickMap{display:none}
-/* 選擇地圖頁下面不顯示完美躲藏，回到首頁（多人／單人）才顯示 */
-#menuWrap .homeGrid[data-view="2"] ~ #perfectSection{display:none}
+
 #menuWrap .mapPick img{height:58px}
 #menuWrap .mapPick>span{padding:7px}
 #menuWrap #mpChatLog{height:clamp(214px,32dvh,264px)}
@@ -24457,22 +24465,30 @@ window.gameReady=true;
 </style>
 <script>
 (()=>{
-const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#mpChatWrap'].map(s=>grid.querySelector(s)),mobile=matchMedia('(max-width:799px)'),log=document.getElementById('mpChatLog')
-let last=0
+const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#mpChatWrap'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
 function show(i){
  const jumpToChat=i===3
- if(jumpToChat)i=0
- if(i===2&&!mobile.matches)i=last
- if(i<2)last=i
- if(i!==0&&typeof lobbyVoiceLeave==="function")lobbyVoiceLeave()
+ if(jumpToChat){
+   if(buttons[3].hidden)return
+   i=0
+ }
+ const multiplayer=i===0
+ if(!multiplayer){
+   if(typeof lobbyVoiceLeave==="function")lobbyVoiceLeave()
+   document.getElementById("mpEmojiPanel").hidden=true
+ }
  grid.dataset.view=i
- buttons.forEach((b,k)=>{b.setAttribute('aria-pressed',String(k===i));if(k!==2)panels[k].hidden=(k===3?0:k)!==i})
+ buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))
+ panels[0].hidden=!multiplayer
+ panels[1].hidden=i!==1
+ buttons[3].hidden=panels[3].hidden=!multiplayer
+ if(multiplayer&&mpChatDirty)mpChatRender()
  grid.closest('.card').scrollTop=0
  if(jumpToChat){panels[3].scrollIntoView({block:'end'});buttons[3].classList.remove('unread');log.scrollTop=log.scrollHeight}
 }
 buttons.forEach((b,k)=>b.onclick=()=>show(k))
 document.getElementById('quickMap').onclick=()=>show(2)
-mobile.addEventListener('change',()=>show(+grid.dataset.view))
+
 let chatVisible=false
 new IntersectionObserver(([entry])=>{
  chatVisible=entry.intersectionRatio>=0.5
@@ -24490,7 +24506,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-261";
+  var BUILD="1219-262";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
