@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-256">
+<meta name="build-version" content="1219-257">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -1049,7 +1049,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-256</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-257</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6091,7 +6091,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-256"></script>
+<script src="arena.js?v=1219-257"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -7322,7 +7322,7 @@ function buildOnePiece(){
   {
     let g=place("cabin","船尾船艙",0,6.9,6.4,1.9,1.9,[0,-1],["#fff3d6","#d93a30","#8a5a30","#57b8e8"]);
     bx(g,0,.85,0,6.2,1.7,1.8,CREAM);
-    bx(g,0,1.78,0,6.6,.18,2.15,RED);
+    bx(g,0,1.78,0,6.6,.18,2.15,RED).userData.ghostFloor=true;
     bx(g,0,1.95,-.1,5.4,.2,1.5,0xf28c5e);
     cy(g,-2.4,2.3,-.2,.24,.3,.75,0x8a929a,14);         /* 煙囪 */
     glow(g,-2.4,2.85,-.2,.3,.24,.3,0xffffff,.55);
@@ -7645,7 +7645,7 @@ function buildInfinityCastle(){
 
   /* ---------- 樓板：二樓（北半）＋三樓（北側）＋欄杆＋柱子 ---------- */
   function slab(y,zc,depth){
-    let s=bx(coll,0,y-.09,zc,22,.18,depth,WOOD);
+    let s=bx(coll,0,y-.09,zc,22,.18,depth,WOOD);s.userData.ghostFloor=true;
     bx(coll,0,y-.02,zc+depth/2-.06,22,.1,.12,WOODD);           /* 前緣樑 */
     for(let i=0;i<11;i++)bx(coll,-10+i*2,y-.24,zc,.16,.14,depth-.3,WOODD); /* 樓板下樑 */
     /* 樓面木板紋 */
@@ -10731,7 +10731,8 @@ function buildMarvelHQ(){
   var emblemRing=hoop(shell,2.02,.035,0x18c37a,0,.03,3.6,Math.PI/2);
   emblemRing.material=new THREE.MeshBasicMaterial({color:0x18c37a});
   /* 二層平台（北側）＋玻璃欄杆＋左右樓梯 */
-  shell.add(box(22,.16,2.4,0x2c4a7a,0,1.52,-6.8));
+  const balcony=box(22,.16,2.4,0x2c4a7a,0,1.52,-6.8);
+  balcony.userData.ghostFloor=true;shell.add(balcony);
   shell.add(box(22,.07,.1,0xf2b705,0,1.63,-5.62));
   shell.add(box(22,.3,.06,0x57e8ff,0,1.3,-5.63)).children;
   var glowStrip=shell.children[shell.children.length-1];
@@ -12878,10 +12879,10 @@ function overheadCeiling(x,z,feetY){
 }
 /* 隔著樓板不能打到人：鬼與目標之間有大片樓板（minY>0.9、平面夠大）擋住就打不到，
    從樓梯口/欄杆邊斜打過去不受影響；桌子櫃子等家具不擋（照舊可隔著揮）。 */
-function ghostHitBlocked(x1,y1,z1,x2,y2,z2){
+function ghostHitBlocked(x1,y1,z1,x2,y2,z2,floors){
   var lo=Math.min(y1,y2), hi=Math.max(y1,y2);
   if(hi-lo<0.5) return false;
-  var list=(typeof MESH_COLLIDERS!=="undefined"&&MESH_COLLIDERS.length)?MESH_COLLIDERS:[];
+  var list=floors||((typeof MESH_COLLIDERS!=="undefined"&&MESH_COLLIDERS.length)?MESH_COLLIDERS:[]);
   for(var i=0;i<list.length;i++){
     var c=list[i];
     var minY=(c.minY===undefined?0:c.minY), maxY=(c.maxY===undefined?3:c.maxY);
@@ -13074,6 +13075,8 @@ function ghostNavigation(){
       return point(u+item.defX,v+item.defZ,y);
     };
   }
+  // 電腦鬼只把真正分層的地板當遮擋，不因棚頂或櫃子夠寬就判成樓板。
+  nav.floors=nav.decks.length?MESH_COLLIDERS.filter(c=>c.mesh?.userData.ghostFloor):[];
   ghostNavCache=nav;
   return nav;
 }
@@ -13103,11 +13106,11 @@ function ghostLevel(nav,x,z,y){
 }
 /* 幾何判定把整片樓板當遮擋，分離的踏階也要防止電腦從樓下直接抓人。 */
 function ghostSearchBlocked(x,y,z,tx,ty,tz){
-  if(Math.abs(ty-y)>.7){
-    const nav=ghostNavigation();
-    if(nav.stairs.length&&ghostLevel(nav,x,z,y).level!==ghostLevel(nav,tx,tz,ty).level)return true;
-  }
-  return ghostHitBlocked(x,y,z,tx,ty,tz);
+  if(Math.abs(ty-y)<.5)return false;
+  const nav=ghostNavigation();
+  if(Math.abs(ty-y)>.7&&nav.stairs.length&&
+     ghostLevel(nav,x,z,y).level!==ghostLevel(nav,tx,tz,ty).level)return true;
+  return ghostHitBlocked(x,y,z,tx,ty,tz,nav.floors);
 }
 /* 平面避障只取這一層腳邊的碰撞盒。重用格子和搜尋佇列，避免每幀掃描模型。 */
 function ghostFloorPath(nav,level,a,b){
@@ -13217,7 +13220,26 @@ function findPath(ax,az,bx,bz,ay=0,by=0,spot){
   let last=ghostFloorPath(nav,f,pos,goal);
   if(!to.stair&&peek&&(spot.isPlayerPoint||spot.mpTargetId)){
     const hiding=[peek[0],peek[2]];
-    if(distance(last.at(-1),hiding)>GHOST_HIT_H)last=ghostFloorPath(nav,f,pos,hiding);
+    if(by-last.at(-1)[2]>GHOST_HIT_UP+.88||distance(last.at(-1),hiding)>GHOST_HIT_H)last=ghostFloorPath(nav,f,pos,hiding);
+    // 有些高台夾在牆和樓梯之間，從地面碰不到時，改走到旁邊的踏階邊緣。
+    if(by>0&&distance(last.at(-1),hiding)>GHOST_HIT_H){
+      let side=null,near=GHOST_HIT_H;
+      for(const stair of nav.stairs){
+        if(stair.level!==f)continue;
+        const [a,b]=stair.steps.slice(1,3),len=distance(a,b);
+        const nx=(b[1]-a[1])/len,nz=(a[0]-b[0])/len;
+        for(const p of stair.steps.slice(1,-1)){
+          const off=clamp((hiding[0]-p[0])*nx+(hiding[1]-p[1])*nz,.16-stair.width,stair.width-.16);
+          const edge=[p[0]+nx*off,p[1]+nz*off,p[2]],d=distance(edge,hiding);
+          if(d>near||Math.abs(by-p[2])>.7||ghostSearchBlocked(edge[0],p[2],edge[1],peek[0],by,peek[2]))continue;
+          near=d;side={p,edge};
+        }
+      }
+      if(side){
+        const {p,edge}=side,steps=findPath(ax,az,p[0],p[1],ay,p[2]);
+        if(steps.at(-1)===p)return steps.concat([edge]);
+      }
+    }
   }
   route.push(...last);
   if(to.stair&&distance(route.at(-1),goal)<.45)walk(to.stair,approachLow?0:to.stair.steps.length-1,to.i);
@@ -14555,78 +14577,87 @@ function seekerNextSpot(){
   var spot=G.seekerQueue.shift();
   seekerState={ mode:"go", path:findPath(seeker.group.position.x,seeker.group.position.z,spot.check[0],spot.check[1],seeker.group.position.y,spot.peek?spot.peek[1]:0,spot), spot:spot, wait:0 };
 }
+/* 單人和房主在落掌當下判定。樓層取起跳前的位置，揮擊距離取現在的腳底高度。 */
+function botCanReach(pos,baseY,target){
+  const y=target.y||0;
+  return Math.hypot(pos.x-target.x,pos.z-target.z)<=GHOST_HIT_H
+    &&ghostHitVerticalOk(y,pos.y||0)
+    &&!ghostSearchBlocked(pos.x,baseY,pos.z,target.x,y,target.z);
+}
+function ghostCanClimb(pos,height){
+  // 與玩家一樣必須能抓到附近的牆面或柱子。
+  if(ROOM.x-Math.abs(pos.x)<=.42||ROOM.z-Math.abs(pos.z)<=.42)return true;
+  return MESH_COLLIDERS.some(c=>c.maxY>=pos.y+height&&c.minY<=pos.y+BODY_HEIGHT&&
+    Math.hypot(pos.x-clamp(pos.x,c.minX,c.maxX),pos.z-clamp(pos.z,c.minZ,c.maxZ))<=.42);
+}
+function prepareBotStrike(ai,pos){
+  const aim=ai.spot?.peek;
+  ai.mode="check";ai.elapsed=0;ai.checked=false;ai.swung=false;
+  ai.baseY=pos.y||0;ai.jumpH=0;ai.climbH=0;
+  const dy=aim?aim[1]-ai.baseY:0;
+  if(dy>.35&&!ghostSearchBlocked(pos.x,ai.baseY,pos.z,aim[0],aim[1],aim[2])){
+    const space=Math.max(0,Math.min(ROOM.h-BODY_HEIGHT,overheadCeiling(pos.x,pos.z,ai.baseY))-ai.baseY);
+    if(dy>GHOST_HIT_UP+.88){
+      const height=dy-GHOST_HIT_UP+.16;
+      if(space>=height&&ghostCanClimb(pos,height))ai.climbH=height;
+    }
+    if(!ai.climbH)ai.jumpH=Math.min(space,.95,dy*.55+.35);
+  }
+  // 高牆沿用玩家每秒 .85 公尺的爬速。一般高處則讓手掌在跳躍最高點拍下。
+  ai.rise=ai.climbH?ai.climbH/.85:ai.jumpH ? .275 : 0;
+  ai.impact=ai.climbH?ai.rise+SWING_HIT:Math.max(SWING_HIT,ai.rise);
+  ai.land=ai.climbH?ai.impact+SWING_HIT+Math.sqrt(2*ai.climbH/9.8):2*ai.rise;
+}
+function advanceBotStrike(ai,pos,dt){
+  const t=ai.elapsed+=dt;
+  if(ai.climbH){
+    const falling=Math.max(0,t-ai.impact-SWING_HIT);
+    pos.y=ai.baseY+Math.max(0,Math.min(.85*t,ai.climbH-4.9*falling*falling));
+  }else if(ai.jumpH){
+    pos.y=ai.baseY+ai.jumpH*Math.sin(Math.PI*Math.min(t/ai.land,1));
+  }
+  if(t>=ai.land)pos.y=ai.baseY;
+  if(!ai.swung&&t+1e-6>=ai.impact-SWING_HIT){ai.swung=true;return "swing"}
+  if(!ai.checked&&t+1e-6>=ai.impact){ai.checked=true;return "hit"}
+}
 function seekerArriveCheck(spot){
-  seekerState={ mode:"check", path:[], spot:spot, wait:0 };
-  startSwing(seeker); sfxWhoosh();   /* 鬼揮愛的小手檢查這裡 */
-  var baseId=spot.baseId||spot.id;
-  seekerBend=spot.high?-0.35:((baseId==="desk"||baseId==="suitcase"||baseId==="mattoys")?0.9:0.45);
-  if(spot.high){
-    /* 查高處時鬼跳起來揮愛的小手，爬太高也不是絕對安全 */
-    var jumpH=Math.min(0.95,Math.max(0.35,((spot.peek[1]||0.6)-seeker.group.position.y)*0.55+0.35));
-    var seekerBaseY=seeker.group.position.y;
-    addTween(0.55,function(_,t){ seeker.group.position.y=seekerBaseY+Math.sin(Math.PI*t)*jumpH; },
-      function(){ seeker.group.position.y=seekerBaseY; });
-  }
+  seekerState={mode:"check",path:[],spot,wait:0};
+  prepareBotStrike(seekerState,seeker.group.position);
+  const baseId=spot.baseId||spot.id;
+  seekerBend=spot.high?-.35:((baseId==="desk"||baseId==="suitcase"||baseId==="mattoys") ? .9 : .45);
   spotVisual(spot,null);
-  /* 鬼檢查到玩家躲的位置附近就會注意到：保護色越像周圍，
-     要靠得越近才會發現小小的你 */
-  var foundHere=false, distToPlayer=1e9;
-  var companionHere=null, companionDist=1e9;
-  companionHiders().forEach(function(c){
-    if(c.found) return;
-    var d=Math.hypot(seeker.group.position.x-c.group.position.x,seeker.group.position.z-c.group.position.z);
-    if(d<companionDist && d<=GHOST_HIT_H && ghostHitVerticalOk(c.group.position.y,seeker.group.position.y) && !ghostSearchBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,c.group.position.x,c.group.position.y,c.group.position.z)){ companionDist=d; companionHere=c; }
-  });
-  if(spot.isCompanionPoint && spot.companion && !spot.companion.found){
-    /* 鬼專程來查同伴躲的位置並揮打，站在檢查點就打得到，不因檢查點離同伴稍遠而落空 */
-    companionHere=spot.companion;
-  }
-  if(G.hiddenSpot && !G.mpFound){
-    updateCamoMatch();
-    distToPlayer=seekerDistance();
-    /* 鬼專程查到玩家躲的位置並揮愛的小手：左右1.2公尺、往上2.4公尺內就被抓，
-       保護色只影響鬼多晚查到這一區，不能讓揮打穿過人卻沒反應 */
-    foundHere=distToPlayer<=GHOST_HIT_H
-      &&(spot.isPlayerPoint || distToPlayer<detectionRadius()+(spot.high?0.55:0))
-      &&ghostHitVerticalOk(playerPos.y,seeker.group.position.y)
-      &&!ghostSearchBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,playerPos.x,playerPos.y,playerPos.z);
-  }
-  var inspection=seekerState;
-  if(foundHere||companionHere){
-    /* 愛的小手拍下瞬間就判定，不要等650毫秒再二次判定落空，
-       玩家會覺得鬼明明打到了卻沒反應 */
-    afterPlay(function(){
-      if(G.phase!=="seekPhase" || seekerState!==inspection)return;
-      var playerStill=foundHere && !G.mpFound && G.hiddenSpot
-        && seekerDistance()<=GHOST_HIT_H
-        && ghostHitVerticalOk(playerPos.y,seeker.group.position.y)
-        && !ghostSearchBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,playerPos.x,playerPos.y,playerPos.z);
-      var compStill=companionHere && !companionHere.found
-        && (Math.hypot(seeker.group.position.x-companionHere.group.position.x,
-                      seeker.group.position.z-companionHere.group.position.z)<=GHOST_HIT_H
-            || (spot.isCompanionPoint && spot.companion===companionHere)) /* 專程查同伴躲點不因檢查點稍遠落空 */
-        && ghostHitVerticalOk(companionHere.group.position.y,seeker.group.position.y)
-        && !ghostSearchBlocked(seeker.group.position.x,seeker.group.position.y,seeker.group.position.z,companionHere.group.position.x,companionHere.group.position.y,companionHere.group.position.z);
-      if(playerStill){
+  updateSeekerStrike(0);
+}
+function updateSeekerStrike(dt){
+  const ai=seekerState,pos=seeker.group.position,spot=ai.spot;
+  const action=advanceBotStrike(ai,pos,dt);
+  seeker.climbing=!!ai.climbH&&ai.elapsed<ai.impact+SWING_HIT;
+  if(action==="swing"){startSwing(seeker);sfxWhoosh()}
+  if(G.phase!=="seekPhase"||G.endPending)return;
+  if(action==="hit"){
+    if(G.hiddenSpot&&!G.mpFound){
+      updateCamoMatch();
+      if((spot.isPlayerPoint||seekerDistance()<detectionRadius()+(spot.high ? .55 : 0))&&
+         botCanReach(pos,ai.baseY,playerPos)){
         caughtBySeeker("鬼靠近後認出了你",true);
-      }else if(compStill){
-        seekerBend=0; companionCaught(companionHere);
-      }else{
-        seekerBend=0;G.seekerChecks++;seekerNextSpot();
+        return;
       }
-    },SWING_HIT*1000);
-  }else{
-    afterPlay(function(){
-      if(G.phase!=="seekPhase" || seekerState!==inspection) return;
-      seekerBend=0;
-      G.seekerChecks++;
-      if(G.hiddenSpot && distToPlayer<1.9){
-        showToast("鬼從你旁邊走過去……沒發現你！",1900);
-      }else{
-        showToast("鬼檢查了"+spot.name+"……沒人",1700);
-      }
-      seekerNextSpot();
-    },1250);
+    }
+    let nearest=null,best=Infinity;
+    for(const c of companionHiders()){
+      if(c.found||!botCanReach(pos,ai.baseY,c.group.position))continue;
+      const d=Math.hypot(pos.x-c.group.position.x,pos.z-c.group.position.z);
+      if(d<best){best=d;nearest=c}
+    }
+    if(nearest){seekerBend=0;companionCaught(nearest);return}
+  }
+  if(ai.elapsed<ai.land)return;
+  if(ai.resume){seekerNextSpot();return}
+  if(ai.elapsed>=ai.impact+1.1){
+    seekerBend=0;G.seekerChecks++;
+    if(G.hiddenSpot&&seekerDistance()<1.9)showToast("鬼從你旁邊走過去……沒發現你！",1900);
+    else showToast("鬼檢查了"+spot.name+"……沒人",1700);
+    seekerNextSpot();
   }
 }
 function seekerDistance(){
@@ -14635,7 +14666,7 @@ function seekerDistance(){
 /* 鬼打人距離：左右（水平）1.2 公尺、目標在鬼上方最多 2.4 公尺；
    目標在鬼下方維持原本 1.35 公尺。extra 只給多人房主驗證網路延遲容錯。 */
 var GHOST_HIT_H=1.2, GHOST_HIT_UP=2.4, GHOST_HIT_DOWN=1.35;
-/* 往上2.4：躲的人爬最高腳底約2.55，鬼在地面(0)還打不到(2.55>2.4)，只要跳起約0.15公尺以上就打得到，不必抓跳躍最高點時機。 */
+/* 攀高時先跳或爬到能觸及的位置，真人與電腦沿用同一個揮打範圍。 */
 function ghostHitVerticalOk(targetY,ghostY,extra){
   var dy=(targetY||0)-(ghostY||0); extra=extra||0;
   return dy<=GHOST_HIT_UP+extra && dy>=-(GHOST_HIT_DOWN+extra);
@@ -14658,7 +14689,7 @@ function companionCaught(c){
     },1500);
     return;
   }
-  seekerNextSpot();
+  if(seekerState?.mode==="check"&&seekerState.elapsed<seekerState.land)seekerState.resume=true; else seekerNextSpot();
 }
 function caughtBySeeker(reason,alreadySwung){
   if(G.mpFound || G.phase==="end") return;   /* 只觸發一次 */
@@ -18191,7 +18222,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-256）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-257）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -19165,28 +19196,34 @@ function mpBotGhostNext(id,ai,st){
   ai.path=spot?findPath(st.x,st.z,spot.check[0],spot.check[1],st.y||0,spot.peek?spot.peek[1]:0,spot):[];
 }
 function mpBotGhostCheck(id,ai,st){
-  ai.mode="check"; ai.wait=1.15; ai.swingAt=SWING_HIT; ai.checked=false; st.run=0;
-  var spot=ai.spot;
-  if(spot&&spot.hide) st.face=Math.atan2(spot.hide[0]-st.x,spot.hide[1]-st.z);
-  ai.baseY=st.y||0; ai.jumpH=0;
-  if(spot&&spot.peek&&spot.peek[1]>(st.y||0)+0.35)
-    ai.jumpH=Math.min(0.95,Math.max(0.35,(spot.peek[1]-(st.y||0))*0.55+0.35));
-  ai.jumpT=ai.jumpH?0.55:0;
-  st.jump=ai.jumpH?1:0;
-  mpBroadcast({ type:"swing", from:id });
-  var r=mp.remotes[id];
-  if(r){ startSwing(r.kid);
-    if(Math.hypot(st.x-playerPos.x,st.z-playerPos.z)<7) sfxWhoosh(); }
+  st.run=0;
+  if(ai.spot?.hide)st.face=Math.atan2(ai.spot.hide[0]-st.x,ai.spot.hide[1]-st.z);
+  prepareBotStrike(ai,st);
+  mpAdvanceBotStrike(id,ai,st,0);
 }
-function mpBotGhostCatch(id,st){
+function mpAdvanceBotStrike(id,ai,st,dt){
+  const action=advanceBotStrike(ai,st,dt);
+  st.climb=ai.climbH&&ai.elapsed<ai.impact+SWING_HIT?1:0;
+  st.jump=!st.climb&&ai.elapsed<ai.land?1:0;
+  if(action==="swing"){
+    mpBroadcast({type:"swing",from:id});
+    const r=mp.remotes[id];
+    if(r){
+      startSwing(r.kid);
+      if(Math.hypot(st.x-playerPos.x,st.z-playerPos.z)<7)sfxWhoosh();
+    }
+  }
+  if(action==="hit")mpBotGhostCatch(id,st,ai.baseY);
+  if(ai.elapsed>=Math.max(ai.land,ai.impact+1))mpBotGhostNext(id,ai,st);
+}
+function mpBotGhostCatch(id,st,baseY){
   var best=null,bestD=GHOST_HIT_H;
   mpBotGhostHiders().forEach(function(pl){
     var p=mpHiderPos(pl); if(!p) return;
     var d=Math.hypot(p.x-st.x,p.z-st.z);
-    if(d<=bestD&&ghostHitVerticalOk(p.y||0,st.y||0)&&
-       !ghostSearchBlocked(st.x,st.y||0,st.z,p.x,p.y||0,p.z)){ bestD=d; best=pl.id; }
+    if(d<=bestD&&botCanReach(st,baseY,p)){ bestD=d; best=pl.id; }
   });
-  if(best) mpValidateFound(id,best,{ x:st.x, y:st.y||0, z:st.z });
+  if(best) mpValidateFound(id,best,{x:st.x,y:st.y||0,z:st.z});
 }
 function mpBotGhostHearWhistle(fromId,x,z){
   /* 口哨：電腦鬼往聲音「附近」找（偏 1.2~2.2 公尺），不直接知道正確位置 */
@@ -19225,18 +19262,7 @@ function mpUpdateBotGhosts(dt){
       ai.wait-=dt; st.run=0;
       if(ai.wait<=0) mpBotGhostNext(id,ai,st);
     }else if(ai.mode==="check"){
-      ai.wait-=dt;
-      if(ai.jumpT>0){
-        ai.jumpT-=dt;
-        var t=1-Math.max(0,ai.jumpT)/0.55;
-        st.y=ai.baseY+Math.sin(Math.PI*t)*ai.jumpH;
-        if(ai.jumpT<=0){ st.y=ai.baseY; st.jump=0; }
-      }
-      if(!ai.checked){
-        ai.swingAt-=dt;
-        if(ai.swingAt<=0){ ai.checked=true; mpBotGhostCatch(id,st); }
-      }
-      if(ai.wait<=0){ st.y=ai.baseY; st.jump=0; mpBotGhostNext(id,ai,st); }
+      mpAdvanceBotStrike(id,ai,st,dt);
     }else if(ai.mode==="go"){
       /* 貼身經過躲的人：停下來揮打檢查（物理上撞到，不靠偷看位置） */
       if(ai.proxCd<=0){
@@ -19283,9 +19309,9 @@ function mpUpdateBotGhosts(dt){
     }
     var r=mp.remotes[id];
     if(r){ r.x=st.x; r.y=st.y||0; r.z=st.z; r.face=st.face||0;
-      r.run=st.run||0; r.jump=!!st.jump; r.hasState=true; r.lastStateAt=Date.now(); }
+      r.run=st.run||0; r.jump=!!st.jump; r.climb=!!st.climb; r.hasState=true; r.lastStateAt=Date.now(); }
     mp.lastStates[id]={ x:st.x, y:st.y||0, z:st.z, face:st.face||0,
-      hidden:false, found:false, pose:0, style:st.style, climb:0, run:st.run||0 };
+      hidden:false, found:false, pose:0, style:st.style, climb:st.climb||0, run:st.run||0 };
   });
 }
 function mpSyncBots(dt){
@@ -22419,18 +22445,25 @@ function mpValidateFound(seekerId,targetId,claimPos){
     if(seekerId===mp.myId) showToast("揮空了！再靠近一點揮愛的小手。",2200);
     else mpDirect(seekerId,{ type:"foundReject" });
   };
-  if(!seekerState&&claimPos) seekerState=claimPos;
-  if(!seekerState||!targetState){ reject(); return; }
-  var d=Math.hypot(seekerState.x-targetState.x,seekerState.z-targetState.z);
-  /* 鬼揮打當下位置、房主畫面上目標位置任一顯示在旁邊就算打中,
-     不要因同步位置殘留舊座標讓站在旁邊的人打不到 */
-  if(claimPos) d=Math.min(d,Math.hypot(claimPos.x-targetState.x,claimPos.z-targetState.z));
-  var tr=mp.remotes[targetId];
-  if(tr&&tr.kid) d=Math.min(d,Math.hypot(seekerState.x-tr.kid.group.position.x,
-                                         seekerState.z-tr.kid.group.position.z));
-  if(d>GHOST_HIT_H+0.3){ reject(); return; }   /* 左右1.2公尺＋0.3網路延遲容錯，畫面上打得到就應該算 */
-  if(!ghostHitVerticalOk(targetState.y||0,seekerState.y||0,0.3)){ reject(); return; } /* 往上2.4公尺＋0.3容錯 */
-  if(ghostHitBlocked(seekerState.x,seekerState.y||0,seekerState.z,targetState.x,targetState.y||0,targetState.z)){ reject(); return; } /* 隔著樓板打不到 */
+  const bot=mp.botStates[seekerId],ai=mp.botGhostAi[seekerId];
+  if(bot&&ai&&mp.players.some(p=>p.id===seekerId&&p.bot)){
+    // 主機模擬的鬼不需要網路容錯，使用當前幀，避開上一幀仍在起跳的舊高度。
+    targetState=mp.botStates[targetId]||targetState;
+    if(!targetState||!botCanReach(bot,ai.baseY,targetState))return;
+  }else{
+    if(!seekerState&&claimPos) seekerState=claimPos;
+    if(!seekerState||!targetState){ reject(); return; }
+    var d=Math.hypot(seekerState.x-targetState.x,seekerState.z-targetState.z);
+    /* 鬼揮打當下位置、房主畫面上目標位置任一顯示在旁邊就算打中,
+       不要因同步位置殘留舊座標讓站在旁邊的人打不到 */
+    if(claimPos) d=Math.min(d,Math.hypot(claimPos.x-targetState.x,claimPos.z-targetState.z));
+    var tr=mp.remotes[targetId];
+    if(tr&&tr.kid) d=Math.min(d,Math.hypot(seekerState.x-tr.kid.group.position.x,
+                                           seekerState.z-tr.kid.group.position.z));
+    if(d>GHOST_HIT_H+0.3){ reject(); return; }   /* 左右1.2公尺＋0.3網路延遲容錯，畫面上打得到就應該算 */
+    if(!ghostHitVerticalOk(targetState.y||0,seekerState.y||0,0.3)){ reject(); return; } /* 往上2.4公尺＋0.3容錯 */
+    if(ghostHitBlocked(seekerState.x,seekerState.y||0,seekerState.z,targetState.x,targetState.y||0,targetState.z)){ reject(); return; } /* 隔著樓板打不到 */
+  }
   mp.foundIds[targetId]=true;
   var pl=null;
   mp.players.forEach(function(x){ if(x.id===targetId) pl=x; });
@@ -22963,7 +22996,7 @@ function updatePlayer(dt){
 
 function updateSeeker(dt){
   if(!seeker.group.visible) return;
-  var moving=false;
+  var moving=false;seeker.climbing=false;
   if(seekerState && (seekerState.mode==="go"||seekerState.mode==="leave") && (G.phase!=="end"||seekerState.mode==="leave")){
     var path=seekerState.path;
     if(path.length>0){
@@ -23012,11 +23045,13 @@ function updateSeeker(dt){
   }else if(seekerState && seekerState.mode==="check" && seekerState.spot){
     var s=seekerState.spot;
     faceTowards(seeker.group,Math.atan2(s.hide[0]-seeker.group.position.x,s.hide[1]-seeker.group.position.z),dt,8);
+    updateSeekerStrike(dt);
   }
   /* 鬼巡查經過玩家躲的位置旁邊時也會注意到（保護色越好，要靠越近） */
   if(G.phase==="seekPhase" && !G.mpFound && G.hiddenSpot && seekerState && seekerState.mode==="go" &&
      G.seekerEnterTimer<=0){
-    if(canSpot() && seekerDistance()<detectionRadius()*.72){
+    if(canSpot() && seekerDistance()<detectionRadius()*.72&&
+       (playerPos.y-seeker.group.position.y<=GHOST_HIT_UP+.88||ghostCanClimb(seeker.group.position,playerPos.y-seeker.group.position.y-GHOST_HIT_UP+.16))){
       seekerArriveCheck(makePlayerSearchPoint());
     }
   }
@@ -24199,7 +24234,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-256";
+  var BUILD="1219-257";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
