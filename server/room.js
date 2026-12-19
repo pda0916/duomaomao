@@ -118,7 +118,17 @@ window.pcRoom=function(code,deliver,changed){
     if(m.type==="pcCommand"){command(id,m);return}
     if(m.type==="ping"||m.type==="avatar"){
       mpHostHandle(m,id);
-      if(m.type==="ping"&&G.multi&&m.round!==mp.lastStart?.round)sync(id);
+      if(m.type==="ping"&&G.multi){
+        if(m.round!==mp.lastStart?.round)sync(id);
+        else if(duel&&Number.isInteger(m.seats)&&m.seats!==pcSeatMask()&&Date.now()-(lastRestore.get(id)||0)>1500){
+          // A lost leave notification must not leave a stale captain. No photos on repair.
+          lastRestore.set(id,Date.now());
+          const update=mpLobbyMsg();
+          update.players=mp.players.map(({avatar,...p})=>p);
+          update.keepPhotos=true;
+          send(update,id);
+        }
+      }
       return;
     }
     if(!G.multi||!["state","battleSwing","battleThrow","paint","swing","whistle","propMove","foundClaim"].includes(m.type))return;
