@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-249">
+<meta name="build-version" content="1219-250">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -1049,9 +1049,13 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-249</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-250</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
-          <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
+          <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
+          <section id="onlineRoster" aria-label="在線玩家" hidden>
+            <div class="onlineTitle">在線玩家<small>每 5 秒更新</small></div>
+            <ul id="onlineNames" aria-label="玩家暱稱"></ul>
+          </section>
           <div id="voicePanel" role="group" aria-label="公開語音">
             <div class="voiceLine">
               <svg class="voiceWave" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M2 10v4m5-8v12m5-15v18m5-14v10m5-7v4"/></svg>
@@ -1126,7 +1130,23 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 <style id="chatStyle">
   #mpChatWrap{margin-top:14px;border-top:1px solid rgba(255,255,255,.16);padding-top:10px;text-align:left}
   .mpChatHead{width:100%;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:900;color:#8fd8c2;margin-bottom:6px;padding:6px 0;text-align:left;box-sizing:border-box}
-  #mpChatState{margin-left:auto;font-size:12px;font-weight:800;opacity:.75;color:#fff;white-space:nowrap}
+  #menuWrap #mpChatState{margin-left:auto;display:inline-flex;gap:7px;align-items:center;justify-content:center;min-height:40px;max-width:58%;padding:6px 12px;background:#112137;color:#87f5d3;border:1px solid #478675;border-radius:22px;line-height:1.3;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;box-shadow:none}
+  #mpChatState:enabled:before,#onlineNames li:before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:#7df4c5}
+  #mpChatState:enabled:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+  #menuWrap #mpChatState[aria-expanded=true]{background:#81efd0;color:#122538}
+  #mpChatState[aria-expanded=true]:after{transform:translateY(2px) rotate(225deg)}
+  #mpChatState[aria-expanded=true]:before{background:#165e54}
+  #menuWrap #mpChatState:disabled{color:#c2cce2;cursor:default;border-color:#485979;font-size:12px}
+  #mpChatState:focus-visible{outline:3px solid white;outline-offset:3px}
+  #onlineRoster{margin:0 0 14px;padding:12px;border:1px solid #ffffff21;border-radius:15px;background:#121c33;color:#eef5ff;text-align:left}
+  #onlineRoster[hidden]{display:none}
+  .onlineTitle{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:800}
+  .onlineTitle small{font-size:12px;color:#afbfda;font-weight:500}
+  #onlineNames{padding:0;margin:8px 0 0;max-height:min(28dvh,210px);overflow:auto;touch-action:pan-y;list-style:none}
+  #onlineNames li{display:flex;align-items:center;gap:9px;padding:8px 4px;font-size:15px;line-height:1.4}
+  #onlineNames li+li{border-top:1px solid #ffffff12}
+  #onlineNames bdi{overflow-wrap:anywhere;min-width:0}
+  #onlineNames small{margin-left:auto;padding:1px 8px;border-radius:12px;color:#88f1d2;background:#234341;flex:none}
   #mpChatLog{height:224px;overflow-y:auto;-webkit-overflow-scrolling:touch;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:7px}
   .mpChatEmpty{margin:auto;color:rgba(255,255,255,.72);font-size:13px;text-align:center;line-height:1.5}
   .mpChatMsg{display:flex;gap:6px;align-items:flex-start;max-width:100%}
@@ -5983,7 +6003,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-249"></script>
+<script src="arena.js?v=1219-250"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -16627,27 +16647,64 @@ function mpChatSetState(t){ var el=$("mpChatState"); if(el) el.textContent=t; }
 /* 大廳聊天整塊顯示（展開／收起功能已移除）：標題、訊息區、表情、輸入框一直顯示。 */
 /* 大廳在線人數：每台裝置每5秒在聊天通道廣播 presence 心跳，
    以裝置 id 去重（同一人連三個 broker 只算1人），15秒沒心跳視為離線。 */
-var mpChatPresence={};
+var mpChatPresence=new Map(), onlineRendered="";
+function onlineRemember(id,name){
+  if(typeof id!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(id))return;
+  const label=typeof name==="string"?name.trim().slice(0,12):"";
+  mpChatPresence.set(id,{name:label||"玩家",seen:Date.now()});
+}
+function onlineRender(){
+  const panel=$("onlineRoster"),list=$("onlineNames");
+  if(panel.hidden)return;
+  const names=[...mpChatPresence.entries()].filter(([id])=>id!==mpChatId).map(([,p])=>p.name);
+  names.sort((a,b)=>a.localeCompare(b,"zh-Hant"));
+  names.unshift(mpName().slice(0,12));
+  const key=JSON.stringify(names);
+  if(onlineRendered===key)return;
+  onlineRendered=key;
+  const top=list.scrollTop;
+  list.replaceChildren(...names.map((name,i)=>{
+    const row=document.createElement("li"),label=document.createElement("bdi");
+    label.textContent=name;row.append(label);
+    if(i===0){const badge=document.createElement("small");badge.textContent="你";row.append(badge)}
+    return row;
+  }));
+  list.scrollTop=top;
+}
+$("mpChatState").addEventListener("click",()=>{
+  const panel=$("onlineRoster");
+  panel.hidden=!panel.hidden;
+  $("mpChatState").setAttribute("aria-expanded",String(!panel.hidden));
+  mpChatUpdateState();
+});
+$("mpName").addEventListener("change",()=>mpChatPublishPresence());
 function mpChatAnyReady(){
   return Object.keys(mpDiscSockets).some(function(k){
     var ws=mpDiscSockets[k]; return ws&&ws._mpReady&&ws.readyState===1;
   });
 }
 function mpChatOnlineCount(){
-  var now=Date.now();
-  Object.keys(mpChatPresence).forEach(function(id){
-    if(now-mpChatPresence[id]>15000) delete mpChatPresence[id];
-  });
-  if(mpChatAnyReady()) mpChatPresence[mpChatId]=now;
-  return Object.keys(mpChatPresence).length;
+  const now=Date.now();
+  for(const [id,p] of mpChatPresence)if(now-p.seen>15000)mpChatPresence.delete(id);
+  if(mpChatAnyReady())onlineRemember(mpChatId,mpName());
+  return mpChatPresence.size;
 }
 function mpChatUpdateState(){
-  if(!mpChatAnyReady()){ mpChatSetState("連線中…"); return; }
-  mpChatSetState("已連線"+mpChatOnlineCount()+"人");
+  const btn=$("mpChatState");
+  btn.disabled=!mpChatAnyReady();
+  if(btn.disabled){
+    mpChatPresence.clear();onlineRendered="";
+    $("onlineNames").replaceChildren();$("onlineRoster").hidden=true;
+    btn.setAttribute("aria-expanded","false");btn.removeAttribute("aria-label");
+    mpChatSetState("連線中…");return;
+  }
+  const count=mpChatOnlineCount();
+  mpChatSetState("在線 "+count+" 人");
+  btn.setAttribute("aria-label",($("onlineRoster").hidden?"查看":"收起")+"在線玩家名單，共 "+count+" 人");
+  onlineRender();
 }
 function mpChatPublishPresence(via){
-  if(mpChatPublish({ kind:"presence", from:mpChatId, ts:Date.now(), name:mpName() },null,via))
-    mpChatPresence[mpChatId]=Date.now();
+  mpChatPublish({kind:"presence",from:mpChatId,ts:Date.now(),name:mpName()},null,via);
   mpChatUpdateState();
 }
 setInterval(mpChatPublishPresence,5000);
@@ -17170,7 +17227,7 @@ function mpChatReceive(obj,via){
   if(!obj||typeof obj!=="object") return;
   if(obj.kind==="presence"){
     if(obj.from){
-      mpChatPresence[String(obj.from)]=Date.now();
+      onlineRemember(obj.from,obj.name);
       mpChatUpdateState();
     }
     return;
@@ -17776,7 +17833,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-249）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-250）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -23797,7 +23854,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-249";
+  var BUILD="1219-250";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
