@@ -193,7 +193,18 @@ async function run(){
         window.requestAnimationFrame=f=>f.name==='animate'?0:raf(f)
       })
       await p.goto('https://localhost/',{timeout:45000})
-      await p.evaluate(()=>document.querySelector('nav [data-page="3"]').click())
+      const chat=p.locator('#mpChatWrap:visible, #voicePanel:visible, #mpChatBody:visible, #mpChatInput:visible')
+      const tab=i=>p.locator('nav [data-page="'+i+'"]').click()
+      await tab(1)
+      assert(await p.locator('.soloPanel').isVisible())
+      assert.equal(await chat.count(),0,'solo must hide the whole chat panel')
+      if(await p.locator('nav [data-page="2"]').isVisible()){
+        await tab(2)
+        assert(await p.locator('#mapSection').isVisible())
+        assert.equal(await chat.count(),0,'map selection must hide the whole chat panel')
+      }
+      await tab(3)
+      assert.equal(await chat.count(),4,'chat shortcut must restore text and voice')
       return p
     }
     const [a,c]=await Promise.all([open(360),open(1024)])

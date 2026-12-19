@@ -16,7 +16,9 @@ function install(){
     const round=x=>Math.round(x*1000)/1000
     const xyz=p=>[p.x,p.y,p.z].map(round)
     const cases=[
-      {map:'home',name:'wall',start:[-2,0,0],wall:-.7,side:-1,escape:true},
+      {map:'home',name:'wall',start:[-2,0,0],wall:-.7,side:-1,limit:3.405,escape:true},
+      {map:'home',name:'sofa wall',start:[1.15,0,5.35],wall:-4.62,sofa:true,limit:3.4,escape:true},
+      {map:'home',name:'shrine wall',start:[1.15,0,5.35],wall:-3.45,sofa:true,limit:3.4},
       {map:'office2',name:'locker',start:[-1,0,2],top:[-6.65,1.52,-1.62],escape:true},
       {map:'onepiece',name:'roof',start:[-3,0,1],top:[1,2.05,6.35]},
       {map:'marvelcity',name:'wide roof',start:[-2,0,1],top:[-4.38,2.115,-6.28]},
@@ -41,15 +43,21 @@ function install(){
         playerPos.y=top
       }else{
         // Use the real grab and movement code to discover each map's cap.
-        playerPos.set(test.wall,0,test.side*(ROOM.z-WALK_RADIUS))
-        playerFace=test.side===1?0:Math.PI
+        if(test.sofa){
+          playerPos.set(2.9,supportHeight(2.9,test.wall,1.5,true),test.wall)
+          playerFace=Math.PI/2
+        }else{
+          playerPos.set(test.wall,0,test.side*(ROOM.z-WALK_RADIUS))
+          playerFace=test.side===1?0:Math.PI
+        }
         pressClimb()
         const controls=inputVector
         try{
           inputVector=()=>({mag:1,x:0,y:1})
-          for(let i=0;i<220;i++)updatePlayer(.025)
+          for(let i=0;i<340;i++)updatePlayer(.025)
         }finally{inputVector=controls}
-        if(!G.climb||G.climbBox||playerPos.y<2.4)
+        const gap=(test.limit||ROOM.h)-playerPos.y-BODY_HEIGHT
+        if(!G.climb||G.climbBox||gap<0||gap>.06)
           throw Error('invalid climb '+test.name+' '+JSON.stringify(xyz(playerPos)))
       }
       hideHere()
@@ -101,7 +109,7 @@ function install(){
           // Move only after the swing has begun. Keep the original checkpoint
           // and hiding state so the hit test must read the new position.
           if(escape){
-            if(test.top)target.z+=1.9
+            if(test.top||test.sofa)target.z+=1.9
             else target.x+=2
             if(!multi)playerPos.set(target.x,target.y,target.z)
           }
@@ -111,11 +119,13 @@ function install(){
       }
       const delay=round((frame-swing)*dt)
       const issues=[]
+      if(!escape&&test.wall!==undefined&&base&&distance<=GHOST_HIT_H&&
+         !manualStrikeOpen({x:base[0],y:base[1],z:base[2]},target.x,target.y,target.z))issues.push('wall above manual reach')
       if(!swing||frame>rate*40)issues.push('no completed swing')
       if(caught()&&delay+.001<SWING_HIT)issues.push('premature hit')
       if(multi&&caught()&&!claims)issues.push('missing host validation')
       if(escape&&caught())issues.push('caught after escape')
-      if(!escape&&distance>GHOST_HIT_H+.001)issues.push('outside horizontal reach')
+      if(!escape&&Math.hypot(st.x-target.x,st.z-target.z)>GHOST_HIT_H+.001)issues.push('outside horizontal reach')
       if(!escape&&test.wall!==undefined&&base&&st.y<=base[1]+.08)issues.push('missing rise')
       if(!escape&&!caught())issues.push('missed stationary player')
       return {map:test.map,name:test.name,mode,rate,escape,goal,base,distance,delay,
