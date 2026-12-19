@@ -19,12 +19,13 @@ function controls({at,advance}){
           const r=mp.remotes[id]
           Object.assign(r,{x,y:0,z:0,hasState:true})
           r.kid.group.position.set(x,0,0)
-          mp.lastStates[id]={x,y:0,z:0}
+          mp.lastStates[id]={x,y:0,z:id==='b' ? .32 : 0} // last reported position before strafing
         }
       }
+      camera.position.set(0,SHOT_Y,0);camera.lookAt(.4,SHOT_Y,0)
       return G.mpRole
     },
-    slap:()=>{$('btnAction').dispatchEvent(new PointerEvent('pointerdown',{button:0,pointerType:'touch'}))},
+    spray:()=>{$('btnAction').dispatchEvent(new PointerEvent('pointerdown',{button:0,pointerType:'touch'}))},
     hit:()=>[!!mp.foundIds.a,(mp.myId==='a'?player:mp.remotes.a.kid).flattenT||0]
   }
 }
@@ -72,10 +73,11 @@ async function scenario({a,b,both,send,epoch,map,pages}){
   await Promise.all(pages.map(p=>p.reload()))
   await start(true)
   assert.deepEqual(await both('seek'),['hider','seeker'])
-  await b('slap')
+  await b('spray')
   const input=await b('drain')
-  assert.deepEqual(input.map(m=>m.type),['swing','foundClaim'])
-  assert.equal(input[1].targetId,'a')
+  assert.deepEqual(input.map(m=>m.type),['state','swing'])
+  assert.equal(input[0].z,0)
+  assert(input[1].jet.dx>.999)
   await a('advance',80)
   await a('receive',input)
   const result=await a('drain')
@@ -84,10 +86,7 @@ async function scenario({a,b,both,send,epoch,map,pages}){
   assert.deepEqual(await b('hit'),[false,0],'Do not flatten without confirmation')
   await b('receive',result)
   assert.deepEqual(await b('hit'),[true,3],'Late result should take effect immediately on the seeker')
-  await a('advance',149)
-  assert.deepEqual(await a('hit'),[true,0])
-  await a('advance',2)
-  assert.deepEqual(await a('hit'),[true,3],'Early result waits only for the arm to come down')
-  console.log('PASS slap claim on press, seeker sees flattening at 160ms simulated RTT, hider at local impact')
+  assert.deepEqual(await a('hit'),[true,3],'Host confirms first contact without a melee timer')
+  console.log('PASS water shot on press, confirmation at 160ms simulated RTT')
 }
 run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})

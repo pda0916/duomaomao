@@ -11,8 +11,8 @@ function install(){
     mpBroadcast=mpDirect=mpOnFound=mpCheckAllFound=()=>{}
     let seed=256,claims=0
     Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
-    const validate=mpValidateFound
-    mpValidateFound=(...args)=>{claims++;return validate(...args)}
+    const validate=mpConfirmHideHit
+    mpConfirmHideHit=(...args)=>{claims++;return validate(...args)}
     const round=x=>Math.round(x*1000)/1000
     const xyz=p=>[p.x,p.y,p.z].map(round)
     const cases=[
@@ -27,7 +27,7 @@ function install(){
       {map:'infinity',name:'third-floor summit',start:[-2.2,0,6.4],top:[0,6.055,-7.04]}
     ]
     function place(test){
-      gameTasks.length=tweens.length=0
+      resetHideShots();gameTasks.length=tweens.length=0
       Object.assign(G,{multi:false,mode:'hide',phase:'hidePhase',mpFound:false,
         climb:false,climbBox:null,grounded:true,jumpT:0,standTimer:0,checking:false,
         hiddenSpot:null,painting:false,moving:false,vy:0,seekerChecks:0,seekerEnterTimer:0,
@@ -106,7 +106,7 @@ function install(){
           swing=frame
           base=xyz(st)
           distance=round(Math.hypot(target.x-st.x,target.z-st.z))
-          // Move only after the swing has begun. Keep the original checkpoint
+          // Move only after the bot has started aiming. Keep the original checkpoint
           // and hiding state so the hit test must read the new position.
           if(escape){
             if(test.top||test.sofa)target.z+=1.9
@@ -119,14 +119,11 @@ function install(){
       }
       const delay=round((frame-swing)*dt)
       const issues=[]
-      if(!escape&&test.wall!==undefined&&base&&distance<=GHOST_HIT_H&&
-         !manualStrikeOpen({x:base[0],y:base[1],z:base[2]},target.x,target.y,target.z))issues.push('wall above manual reach')
-      if(!swing||frame>rate*40)issues.push('no completed swing')
+      if(!swing||frame>rate*40)issues.push('no completed shot')
       if(caught()&&delay+.001<SWING_HIT)issues.push('premature hit')
       if(multi&&caught()&&!claims)issues.push('missing host validation')
       if(escape&&caught())issues.push('caught after escape')
-      if(!escape&&Math.hypot(st.x-target.x,st.z-target.z)>GHOST_HIT_H+.001)issues.push('outside horizontal reach')
-      if(!escape&&test.wall!==undefined&&base&&st.y<=base[1]+.08)issues.push('missing rise')
+      if(!escape&&test.wall!==undefined&&base&&!spot.ranged&&st.y<=base[1]+.08)issues.push('missing rise')
       if(!escape&&!caught())issues.push('missed stationary player')
       return {map:test.map,name:test.name,mode,rate,escape,goal,base,distance,delay,
         end:xyz(st),claims,caught:caught(),issues,...(trace?{check:spot.check,path,samples}:{})}
