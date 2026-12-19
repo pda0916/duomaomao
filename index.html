@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-262">
+<meta name="build-version" content="1219-263">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -458,6 +458,7 @@
 #options .pair button{flex:1;position:static}
 #options #resumeGame{width:100%;font-size:16px}
 #options p{color:#f8d599;font-size:13px}
+#options #optionNote{margin:13px 0;color:#f8d599;font-size:13px}
 #options #connectionInfo{font:600 13px/1.4 system-ui,sans-serif;color:#92efda;margin:-6px 0 12px}
 #ghostRadar{top:40%}
 @media(max-width:370px){#hud #tools .tool{padding:5px 7px;font-size:12px}#hud #topbar{max-width:calc(100vw - 158px)}}
@@ -477,7 +478,7 @@
 <label>畫質<select id="detail"><option value="low">省電</option><option value="medium">標準</option><option value="high">精細</option></select></label>
 <div class="pair"><button id="fullBtn">全螢幕</button><button id="btnSound">聲音：開</button></div>
 <div class="pair"><button id="menuBack">回主選單</button><button id="resetPrefs">恢復預設</button></div>
-<p id="optionNote"></p><button id="resumeGame">繼續遊戲</button>
+<div id="optionNote"></div><button id="resumeGame">繼續遊戲</button>
 </section></div>
 
 <div id="game"></div>
@@ -488,12 +489,33 @@
 <style>
 #mpRoomBox:has(#ruleFight[aria-pressed=true]) #mpStart{animation:none!important}
 #roomRules{margin:14px 0 10px;padding:12px;border-radius:16px;background:#0d1937;color:white;text-align:left}
-#roomRules div{display:flex;gap:6px;margin:8px 0}
+#roomRules>div:not(#ruleInfo){display:flex;gap:6px;margin:8px 0}
 #roomRules button{flex:1;font:inherit;font-size:15px;font-weight:900;padding:12px 0;border:1px solid #556583;border-radius:12px;background:#243354;color:white;opacity:1}
 #roomRules button[aria-pressed=true]{background:#70eacf;color:#142741;border-color:#bafff2}
 #roomRules button,#mpPlayers button,#mpPlayers .mpBotAvatar{touch-action:manipulation}
 #roomRules #ruleFight[aria-pressed=true]{background:#ffc75e;border-color:#ffe090}
 #ruleInfo{font-size:13px;line-height:1.5;color:#ddeaff}
+.battleBrief{font-size:14px;line-height:1.5;color:#e2ebff;text-align:left;letter-spacing:0}
+#soloBattleRules{margin-top:13px}
+.battleGoal{display:flex;gap:8px;align-items:center;color:#fff;font-weight:800}
+.battleGoal b{display:inline-flex;align-items:center;gap:5px;color:#ffcf71;white-space:nowrap}
+.battleGoal svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.battleGoal span{border-left:1px solid #576787;padding-left:9px}
+.battleBrief dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:10px 0}
+.battleBrief dt{font-weight:800;color:#9debd9}
+.battleBrief dd{margin:0;overflow-wrap:anywhere;text-wrap:pretty}
+.battleBrief details{border-top:1px solid #344361}
+.battleBrief summary{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;margin:0 0 -7px;list-style:none;cursor:pointer;color:#bcd2ff;font-size:14px;font-weight:750;touch-action:manipulation}
+.battleBrief summary::-webkit-details-marker{display:none}
+.battleBrief summary::after{content:"";width:7px;height:7px;transform:rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0;margin:-4px 5px 0 0}
+.battleBrief details[open] summary{margin-bottom:0;color:white}
+.battleBrief details[open] summary::after{transform:rotate(225deg);margin-top:4px}
+.battleBrief summary:focus-visible{outline:2px solid #ffcf71;outline-offset:2px;border-radius:5px}
+.battleBrief h4{margin:12px 0 6px;color:#ffcf71;font-size:14px}
+.battleBrief details dl{margin:0;row-gap:8px}
+.battleBrief details dt{color:#bbccf1}
+.battleBrief .buffNote{display:block;margin:8px 0;color:#c8d7f6;font-size:13px}
+@media(max-width:369px){.battleBrief dl{column-gap:9px}.battleGoal{gap:6px}.battleGoal span{padding-left:6px}}
 .fighting :is(#fpTop,#fpPlayers,#topbar,#prompt,#togglePalette,#ghostRadar,#ghostMark,#btnSpecGhost){display:none!important}
 .fighting #hud #moves,.fighting #hud.battleOut :is(#joy,#btnAction,#btnClimb,#btnJump,#btnGrenade,#crosshair){display:none!important}
 #battleHUD{pointer-events:none;position:absolute;top:calc(9px + env(safe-area-inset-top,0px));left:calc(7px + env(safe-area-inset-left,0px));z-index:11;color:#fff;font:700 12px/1.1 sans-serif;font-variant-numeric:tabular-nums}
@@ -1070,7 +1092,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-262</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-263</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -1146,7 +1168,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
               <button type="button" id="soloHuman" class="asHuman"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 21v-1.5a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6V21"/></svg>加入人隊</button>
               <button type="button" id="soloGhost" class="asGhost"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><path d="M4 21V10a8 8 0 0 1 16 0v11l-4-3-4 3-4-3z"/><path d="M9.3 9.5V11m5.4-1.5V11"/></svg>加入鬼隊</button>
             </div>
-            <small id="soloBattleRules"></small>
+            <div id="soloBattleRules"></div>
           </section>
           <section class="soloMode" aria-labelledby="soloClassicTitle">
             <div class="soloMatch">
@@ -6112,7 +6134,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-262"></script>
+<script src="arena.js?v=1219-263"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -18540,7 +18562,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-262）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-263）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -20829,9 +20851,7 @@ function duelCleanup(){
   for(let r of Object.values(mp.remotes))equipDuelHand(r.kid?.hand,0);
 }
 const DUEL_PREP_MS=3000,DUEL_MS=120000,DUEL_HP=20,DUEL_RESPAWN_MS=10000,DUEL_SHIELD_MS=3000;
-const DUEL_TIMING=`倒數 ${DUEL_PREP_MS/1000} 秒，水槍戰 ${DUEL_MS/1000} 秒，重生後無敵 ${DUEL_SHIELD_MS/1000} 秒`;
-const POWER_RULES="走過水槍會換槍，道具自動拾取。盾牌無敵 10 秒，閃電鞋加速 50%，狂暴火焰讓水槍傷害加倍，兩者各持續 8 秒。隱形藥水持續 6 秒。愛心回復 10 滴血，手榴彈補 2 顆（上限 3 顆）。限時效果最多 2 種，陣亡後消失。";
-$("soloBattleRules").textContent=DUEL_TIMING+"。"+POWER_RULES+"每條命 3 顆手榴彈，按住預覽、放開投擲，落地 1.5 秒後爆炸。";
+
 function duelTime(){return duel.at+DUEL_MS-mpHostNow()}
 function duelLeaders(){
   let kills=0;
@@ -21181,6 +21201,49 @@ function grenadeLeft(id){
 function grenadeDamage(distance){
   return distance<GRENADE_RADIUS?Math.max(1,Math.round(10*(1-distance/GRENADE_RADIUS))):0;
 }
+// 對戰說明只在切換模式時建立。等待室更新玩家名單時保留展開狀態。
+function showBattleRules(container){
+  if(container.firstElementChild?.classList.contains("battleBrief"))return;
+  const powerText=[
+    "無敵 "+POWER_MS[0]/1000+" 秒",
+    "加速 50%，持續 "+POWER_MS[1]/1000+" 秒",
+    "水槍傷害加倍，持續 "+POWER_MS[2]/1000+" 秒",
+    "隱形 "+POWER_MS[3]/1000+" 秒",
+    "回復 10 滴血",
+    "補 2 顆，最多帶 "+GRENADE_STOCK+" 顆"
+  ];
+  const powers=powerText.map((text,i)=>"<dt>"+POWER_NAMES[i]+"</dt><dd>"+text+"</dd>").join("");
+  container.innerHTML=`<article class="battleBrief" aria-label="對戰玩法">
+    <header class="battleGoal"><b><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5M12 14v4m-4 3h8l-1-3H9z"/></svg>${DUEL_MS/60000} 分鐘</b><span>擊殺數多的隊伍獲勝</span></header>
+    <dl>
+      <dt>水槍</dt><dd>按住「發射」連射</dd>
+      <dt>手榴彈</dt><dd>按住瞄準，放開投擲</dd>
+      <dt>重生</dt><dd>${DUEL_RESPAWN_MS/1000} 秒後滿血，無敵 ${DUEL_SHIELD_MS/1000} 秒</dd>
+    </dl>
+    <details>
+      <summary>道具與詳細規則</summary>
+      <dl>
+        <dt>開局</dt><dd>倒數 ${DUEL_PREP_MS/1000} 秒，鬼隊在北，人隊在南。</dd>
+        <dt>血量</dt><dd>每人 ${DUEL_HP} 滴血，水槍每發扣 1 滴。</dd>
+        <dt>手榴彈</dt><dd>每條命有 ${GRENADE_STOCK} 顆，落地 ${GRENADE_FUSE/1000} 秒後爆炸。</dd>
+        <dt>爆炸</dt><dd>中心扣 ${grenadeDamage(0)} 滴血，${GRENADE_RADIUS} 公尺內越遠傷害越低。不會炸傷自己或隊友。</dd>
+        <dt>重生</dt><dd>回到原本的出生點，恢復全部血量。</dd>
+        <dt>平手</dt><dd>兩隊擊殺數相同。</dd>
+      </dl>
+      <h4>走過道具就能撿起</h4>
+      <dl><dt>水槍</dt><dd>換成地上的水槍</dd>${powers}</dl>
+      <span class="buffNote">限時效果最多 2 種，被擊倒後消失。</span>
+      <h4>操作技巧</h4>
+      <dl>
+        <dt>瞄準</dt><dd>滑動畫面瞄準。開啟自動開火後，準心變紅就會射擊。</dd>
+        <dt>投擲</dt><dd>點一下直接丟。按住拖曳可調整落點。</dd>
+        <dt>爬牆</dt><dd>爬牆和跳躍時也能連射。按「放手」或「跳躍」離牆。</dd>
+        <dt>電腦</dt><dd>按住滑鼠左鍵或 E 連射，右鍵切換瞄準，按 G 丟手榴彈。</dd>
+      </dl>
+    </details>
+  </article>`;
+}
+showBattleRules($("soloBattleRules"));
 function grenadeArc(origin,end,lift,u,out){
   out.lerpVectors(origin,end,u);
   out.y+=4*lift*u*(1-u);
@@ -21933,7 +21996,8 @@ function drawLobbyRules(battle){
     $(id).disabled=!can;
     $(id).setAttribute("aria-pressed",String((id==="ruleFight")===battle));
   }
-  $("ruleInfo").textContent=battle?"鬼隊在北、人隊在南。"+DUEL_TIMING+"。全員配備水槍。按住發射鍵連射。"+POWER_RULES+"每條命有 3 顆手榴彈，按住預覽落點，放開投擲，落地 1.5 秒後爆炸。每人 "+DUEL_HP+" 滴血，水槍命中扣 1 滴。手榴彈中心扣 10 滴，2 公尺內越遠傷害越低，不傷隊友和自己。被擊倒 "+(DUEL_RESPAWN_MS/1000)+" 秒後在原出生點滿血重生。時間到比全隊擊殺數。":"人先躲 30 秒，鬼有 180 秒找人。";
+  if(battle)showBattleRules($("ruleInfo"));
+  else $("ruleInfo").textContent="人先躲 30 秒，鬼有 180 秒找人。";
 }
 for(const id of ["ruleHide","ruleFight"])$(id).onclick=()=>{
   if(pcCommand("mode",id==="ruleFight"))return;
@@ -23829,7 +23893,8 @@ function settings(){
   if(duel)$("crosshair").classList.remove("waterAim");
   $("options").hidden=false;$("optionTitle").textContent=paused?"已暫停 · 遊戲設定":"遊戲設定 · 多人遊戲仍在進行";
   mpShowNetwork();
-  $("optionNote").textContent=duel?POWER_RULES+"爬牆和跳躍時也能連射，按「放手」或「跳躍」離牆。點手榴彈直接投擲，按住拖曳可調整落點，放開就丟。每條命 3 顆，落地 1.5 秒後爆炸，爆炸半徑 2 公尺，中心扣 10 滴。電腦按 G 投擲、右鍵切換瞄準，按住左鍵或 E 連射。":"按鍵會配合螢幕寬度調整。電腦 X 站立，C 殭屍，Z 趴下，B 坐下，F 舉手；空白鍵二段跳、R 爬牆/爬樹/爬柱子。";
+  if(duel)showBattleRules($("optionNote"));
+  else $("optionNote").textContent="按鍵會配合螢幕寬度調整。電腦 X 站立，C 殭屍，Z 趴下，B 坐下，F 舉手；空白鍵二段跳、R 爬牆/爬樹/爬柱子。";
   $("resumeGame").textContent=paused?"繼續遊戲":"返回遊戲";
 }
 function resumePlay(){
@@ -24506,7 +24571,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-262";
+  var BUILD="1219-263";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
