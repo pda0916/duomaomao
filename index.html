@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-242">
+<meta name="build-version" content="1219-243">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -1049,7 +1049,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-242</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-243</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -1162,7 +1162,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 <aside id="palette" class="hidden" aria-label="小調色盤">
   <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
   <div id="palCurrentRow"><span id="palCurrent"></span><span>目前的顏色</span></div>
-  <p id="palHint">按「背景顏色」人物才會變成背景顏色，也可以選顏色直接在小人身上塗抹微調</p>
+  <p id="palHint">按「背景顏色」後，換地方站穩會自動變色。手動塗畫會停止自動變色。</p>
   <div class="palLabel">周圍的顏色</div>
   <div id="camoColors"></div>
   <div class="palLabel">其他顏色</div>
@@ -5983,7 +5983,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-242"></script>
+<script src="arena.js?v=1219-243"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -7996,8 +7996,16 @@ function makePaintSet(size=PAINT_SIZE){
     tex.anisotropy=(part==="head")?8:4;   /* 頭貼圖取樣更銳利，畫的細節不糊 */
     if(part==="head"){ tex.wrapS=THREE.RepeatWrapping; tex.offset.x=0.25; }
     set[part]={
-      canvas:c, ctx:g, tex:tex,
+      canvas:c, ctx:g, tex:tex, camoNormal:new THREE.Vector3(),
       material:new THREE.MeshStandardMaterial({ map:tex, roughness:0.88, metalness:0 })
+    };
+    // 取用接觸面的世界法線，讓找人者換角度看也保有一致的明暗。保留微弱立體感。
+    set[part].material.onBeforeCompile=shader=>{
+      shader.uniforms.camoNormal={value:set[part].camoNormal};
+      shader.fragmentShader="uniform vec3 camoNormal;\n"+shader.fragmentShader.replace(
+        "#include <normal_fragment_maps>",
+        "#include <normal_fragment_maps>\nif(dot(camoNormal,camoNormal)>.5) normal=normalize(mix(normal,mat3(viewMatrix)*camoNormal,.88));"
+      );
     };
   });
   return set;
@@ -8009,6 +8017,7 @@ function refreshPaintTextures(set){
 }
 function resetPaintSet(set){
   for(var k in set){
+    clearCamoFill(set[k]);
     set[k].ctx.fillStyle="#ffffff";
     set[k].ctx.fillRect(0,0,PAINT_SIZE,PAINT_SIZE);
   }
@@ -8018,6 +8027,7 @@ function resetPaintSet(set){
 function paintCamouflage(set, palette){
   var parts=Object.keys(set);
   parts.forEach(function(part, pi){
+    clearCamoFill(set[part]);
     var g=set[part].ctx;
     g.fillStyle=palette[pi%palette.length];
     g.fillRect(0,0,PAINT_SIZE,PAINT_SIZE);
@@ -13396,7 +13406,7 @@ function hideIn(spot){
   player.group.visible=true;
   player.group.scale.setScalar(HIDDEN_SCALE);   /* 大小固定，站好不會縮小 */
   playerBend=deepCrouch[spot.baseId||spot.id]&&spot.zoneDist<0.55?0.5:0.12;
-  updateCamoMatch();
+  if(!autoCamoSpotKey||!applyAutoCamo(false))updateCamoMatch();
   /* 不強制收起調色盤：使用者已點開顏色列時，站好躲藏不能讓顏色突然消失；
      還沒點開時維持收起（開局預設），openCamo 依目前狀態顯示 */
   openCamo();
@@ -14277,6 +14287,8 @@ player.group.traverse(function(obj){
 var paintRaycaster=new THREE.Raycaster();
 
 function stampPartUV(part,uv){
+  autoCamoSpotKey=null;
+  clearCamoFill(paintParts[part]);
   var g=paintParts[part].ctx;
   var tx=(((uv.x+(part==="head"?0.25:0))%1)+1)%1*PAINT_SIZE, ty=(1-uv.y)*PAINT_SIZE;
   /* 小人全部一體平滑表面（頭/身體橢圓球、手腳膠囊），貼圖連續繞一圈、
@@ -14403,208 +14415,144 @@ function bodyPaintEnd(e){
   updateCamoMatch();   /* 同步保護色給其他玩家 */
 }
 
-/* ---- 自動背景色：分部位融入背景 ----
-   頭、身體、手、腳各自吸取該部位周圍背景顏色（正下方表面或正後方
-   近距離牆/樹幹/灌木）：有貼圖取打到位置的像素平均，沒貼圖取材質色。
-   例如頭綠色、身體腳土色；移動換位置/換姿勢再按一次就重新吸取。
-   之後可手動選色在人物身上微調。保護色透過 updateCamoMatch 同步。 */
+/* 背景顏色只在按下按鈕、或重新站好時取樣。全身共用一個接觸面，
+   貼圖細節也只取自同一個面，避免手腳沾到旁邊的道具或底座。 */
 var autoCamoSpotKey=null;
-function sampleSurfaceColor(hit, allowWhite){
-  try{
-    var mat=hit.object.material;
-    if(Array.isArray(mat)){
-      var mi=(hit.face && hit.face.materialIndex!==undefined)?hit.face.materialIndex:0;
-      mat=mat[mi]||mat[0];
-    }
-    if(mat && mat.map && mat.map.image && hit.uv){
-      var img=mat.map.image;
-      var iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height;
-      if(iw&&ih){
-        var c=sampleSurfaceColor._c||(sampleSurfaceColor._c=document.createElement("canvas"));
-        c.width=16; c.height=16;
-        var g=c.getContext("2d",{willReadFrequently:true});
-        var sx=clamp(hit.uv.x,0,1)*(iw-16), sy=clamp(1-hit.uv.y,0,1)*(ih-16);
-        g.drawImage(img,sx,sy,16,16,0,0,16,16);
-        var d=g.getImageData(0,0,16,16).data, r=0,gg=0,b=0,n=0;
-        for(var i=0;i<d.length;i+=16){ r+=d[i]; gg+=d[i+1]; b+=d[i+2]; n++; }
-        if(n) return "#"+[r/n,gg/n,b/n].map(function(v){
-          return ("0"+Math.round(clamp(v,0,255)).toString(16)).slice(-2); }).join("");
-      }
-    }
-    if(mat && mat.color){
-      var col=mat.color;
-      /* 站在白色表面上就變白色；allowWhite 時不排除白色材質 */
-      if(allowWhite || !(col.r>0.97&&col.g>0.97&&col.b>0.97))
-        return "#"+col.getHexString();
-    }
-  }catch(e){}
-  return null;
+const SOLID_CAMO=/^#[0-9a-f]{6}@[0-9a-f]{6}$/;
+function clearCamoFill(p){
+  p.pending=null;
+  p.solid=null;
+  p.camoNormal.set(0,0,0);
 }
-function collectSceneMeshes(){
-  var root=activeStation?activeStation.root:officeGroup;
-  var meshes=[];
-  function collect(from){
-    from.traverse(function(obj){
-      if(!obj.isMesh) return;
-      var o=obj, vis=true;
-      while(o){ if(!o.visible){ vis=false; break; } o=o.parent; }
-      if(vis && meshes.indexOf(obj)<0) meshes.push(obj);
+function setCamoFill(p,code){
+  p.pending=null;
+  if(p.solid===code)return;
+  p.solid=code;
+  p.ctx.fillStyle=code.slice(0,7);
+  p.ctx.fillRect(0,0,PAINT_SIZE,PAINT_SIZE);
+  p.tex.needsUpdate=true;
+  const n=parseInt(code.slice(8),16);
+  p.camoNormal.set((n>>16)-127,((n>>8)&255)-127,(n&255)-127).normalize();
+}
+function camoMaterial(hit){
+  const m=hit.object.material;
+  return Array.isArray(m)?m[hit.face?.materialIndex||0]:m;
+}
+function camoSurfaceCode(hit,dir){
+  const m=camoMaterial(hit), color=m.color.clone();
+  const map=m.map, image=map?.image;
+  if(image?.width && image.height && hit.uv){
+    try{
+      if(map.matrixAutoUpdate)map.updateMatrix();
+      const uv=map.transformUv(hit.uv.clone());
+      const ctx=camoSurfaceCode.ctx||(camoSurfaceCode.ctx=document.createElement("canvas").getContext("2d",{willReadFrequently:true}));
+      const w=Math.min(7,image.width),h=Math.min(7,image.height);
+      const x=clamp(Math.floor(uv.x*image.width-w/2),0,image.width-w);
+      const y=clamp(Math.floor(uv.y*image.height-h/2),0,image.height-h);
+      ctx.clearRect(0,0,w,h);
+      ctx.drawImage(image,x,y,w,h,0,0,w,h);
+      const data=ctx.getImageData(0,0,w,h).data;
+      let r=0,g=0,b=0,a=0;
+      for(let i=0;i<data.length;i+=4){
+        const weight=data[i+3];
+        r+=data[i]*weight;g+=data[i+1]*weight;b+=data[i+2]*weight;a+=weight;
+      }
+      if(a)color.multiply(new THREE.Color().setRGB(r/a/255,g/a/255,b/a/255,map.colorSpace||THREE.LinearSRGBColorSpace));
+    }catch(e){camoSurfaceCode.ctx=null;} // 無法讀取的圖片保留材質底色
+  }
+  const normal=hit.normal||hit.face?.normal;
+  const n=normal?normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)):dir.clone().negate();
+  if(n.dot(dir)>0)n.negate();
+  return "#"+color.getHexString()+"@"+n.toArray().map(v=>Math.round((v+1)*127).toString(16).padStart(2,"0")).join("");
+}
+function camoContact(){
+  const ray=new THREE.Raycaster(), up=new THREE.Vector3(0,1,0);
+  function probe(objects,origin,dir,far){
+    ray.set(origin,dir);ray.far=far;
+    return ray.intersectObjects(objects,false).find(hit=>{
+      const m=camoMaterial(hit);
+      return m?.visible && m.color && m.opacity>=.5;
     });
   }
-  collect(root);
-  /* 可拖動紙箱/小道具也算背景表面（辦公室的道具不在 officeGroup 裡） */
-  if(typeof movableProps!=="undefined" && movableProps)
-    movableProps.forEach(function(p){ if(p.group) collect(p.group); });
-  return meshes;
-}
-function standingSurfaceColor(){
-  var meshes=collectSceneMeshes();
-  /* 先取正腳下，取不到再試腳邊四個小偏移 */
-  var offsets=[[0,0],[0.05,0],[-0.05,0],[0,0.05],[0,-0.05]];
-  for(var k=0;k<offsets.length;k++) {
-    var origin=new THREE.Vector3(playerPos.x+offsets[k][0],playerPos.y+0.18,playerPos.z+offsets[k][1]);
-    paintRaycaster.set(origin,new THREE.Vector3(0,-1,0));
-    paintRaycaster.far=playerPos.y+0.45;   /* 一路打到地板 */
-    var hits=paintRaycaster.intersectObjects(meshes,false);
-    for(var i=0;i<hits.length;i++) {
-      if(hits[i].distance<0.02) continue;
-      if(hits[i].point.y>playerPos.y+0.035) continue;   /* 腳底以上的東西不算站立面 */
-      var c=sampleSurfaceColor(hits[i],true);
-      if(c){ paintRaycaster.far=Infinity; return c; }
-      break;   /* 這條射線打到的第一個站立面取不到色，換偏移再試 */
+  function meshes(root,set){
+    root.updateWorldMatrix(true,true);
+    const sphere=new THREE.Sphere();
+    root.traverseVisible(o=>{
+      if(!o.isMesh||set.has(o))return;
+      if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
+      sphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+      if(sphere.distanceToPoint(playerPos)<.8)set.add(o);
+    });
+  }
+  const surface=(hit,dir)=>{
+    const code=camoSurfaceCode(hit,dir);
+    return part=>{
+      if(!camoMaterial(hit).map && !hit.normal)return code;
+      const mesh=playerPaintMeshes.find(o=>o.userData.paintPart===part);
+      if(!mesh)return code;
+      const pos=mesh.getWorldPosition(new THREE.Vector3()).addScaledVector(dir,-.18);
+      const local=probe([hit.object],pos,dir,.65);
+      if(!local||camoMaterial(local)!==camoMaterial(hit)||local.point.distanceTo(hit.point)>.39)return code;
+      return camoSurfaceCode(local,dir);
+    };
+  };
+  const held=G.climb&&G.climbBox?.mesh;
+  const sceneMeshes=new Set();
+  if(!held){
+    meshes(activeStation?activeStation.root:officeGroup,sceneMeshes);
+    for(const p of movableProps)if(p.group)meshes(p.group,sceneMeshes);
+  }
+  if(held)meshes(held,sceneMeshes);
+  const targets=[...sceneMeshes];
+  if(G.climb){
+    const dir=new THREE.Vector3(-G.climbNX,0,-G.climbNZ).normalize();
+    for(const y of [.2,.32,.1,.04,.38]){
+      const hit=probe(targets,playerPos.clone().addScaledVector(up,y).addScaledVector(dir,-.18),dir,.7);
+      if(hit)return surface(hit,dir);
     }
+    if(held?.isMesh && held.material.color)return surface({object:held},dir);
   }
-  paintRaycaster.far=Infinity;
-  return null;
-}
-/* ---- 分部位自動背景色：頭、身體、手、腳各自融入自己周圍的背景 ----
-   例如森林趴下時頭靠綠色草地/樹葉就變綠色、身體和腳在土色地面就變土色，
-   不是全身單一腳下顏色。每個部位取色方式：
-   1) 該部位正下方表面（趴/坐/蹲在地面邊界時，頭下是草地、身體下是泥土）
-   2) 該部位正後方近距離背景（站/蹲靠牆、樹幹、灌木時，頭後是牆/葉色）
-   後方背景夠近（貼著躲）時優先，否則用正下方表面色。 */
-function partWorldCenter(part){
-  var box=new THREE.Box3(), tmp=new THREE.Box3(), found=false;
-  playerPaintMeshes.forEach(function(m){
-    if(m.userData.paintPart!==part) return;
-    tmp.setFromObject(m);
-    if(!isFinite(tmp.min.x)) return;
-    if(!found){ box.copy(tmp); found=true; } else box.union(tmp);
-  });
-  if(found) return box.getCenter(new THREE.Vector3());
-  return new THREE.Vector3(playerPos.x,playerPos.y+0.15,playerPos.z);
-}
-function samplePartBackgroundColor(part, meshes){
-  var c=partWorldCenter(part);
-  var downColor=null, behindColor=null, behindDist=Infinity;
-  /* 0) 貼在什麼東西上面就上什麼顏色：先找該部位周圍最近、真的貼著的
-        表面（水平八方向＋正下方近距離），例如背貼牆就上牆色、靠樹幹
-        就上樹幹色、趴在草地上就上草地色。不看遠處背景，避免沒貼著
-        的牆/家具顏色跑到身上。 */
-  var touchColor=null,touchDist=Infinity;
-  for(var a=0;a<8;a++){
-    var ang=a*Math.PI/4;
-    paintRaycaster.set(c.clone(),new THREE.Vector3(Math.sin(ang),0,Math.cos(ang)));
-    paintRaycaster.far=0.30;
-    var th=paintRaycaster.intersectObjects(meshes,false);
-    for(var ti=0;ti<th.length;ti++){
-      if(th[ti].distance<0.02||th[ti].distance>=touchDist) continue;
-      var tc=sampleSurfaceColor(th[ti],true);
-      if(tc){ touchColor=tc; touchDist=th[ti].distance; }
-      break;
+  // 未爬牆時先找貼身的立面。所有部位沿同一方向投射，不跨物件。
+  let best, direction;
+  for(const height of [.19,.32,.08]){
+    const pos=playerPos.clone().addScaledVector(up,height);
+    for(let i=0;i<12;i++){
+      const angle=playerFace+i*Math.PI/6;
+      const dir=new THREE.Vector3(Math.sin(angle),0,Math.cos(angle));
+      const hit=probe(targets,pos,dir,best?.distance||.21);
+      if(hit && (!best||hit.distance<best.distance-.001)){best=hit;direction=dir;}
     }
+    if(best)break;
   }
-  paintRaycaster.set(new THREE.Vector3(c.x,c.y+0.03,c.z),new THREE.Vector3(0,-1,0));
-  paintRaycaster.far=0.25;
-  var dh=paintRaycaster.intersectObjects(meshes,false);
-  for(var di=0;di<dh.length;di++){
-    if(dh[di].distance<0.015||dh[di].distance>=touchDist) continue;
-    if(dh[di].point.y>c.y+0.02) continue;
-    var dc=sampleSurfaceColor(dh[di],true);
-    if(dc){ touchColor=dc; touchDist=dh[di].distance; }
-    break;
-  }
-  paintRaycaster.far=Infinity;
-  if(touchColor) return touchColor;
-  /* 1) 部位正下方表面 */
-  paintRaycaster.set(new THREE.Vector3(c.x,c.y+0.03,c.z),new THREE.Vector3(0,-1,0));
-  paintRaycaster.far=Math.max(0.2,c.y-playerPos.y+0.5);
-  var hits=paintRaycaster.intersectObjects(meshes,false);
-  for(var i=0;i<hits.length;i++){
-    if(hits[i].distance<0.015) continue;
-    if(hits[i].point.y>c.y+0.02) continue;
-    downColor=sampleSurfaceColor(hits[i],true);
-    if(downColor) break;
-  }
-  /* 2) 部位正後方背景（從人物正面角度看過去：站在人物正前方、
-        與人物中心同高，視線穿過該部位後打到的就是正面看過去
-        該部位後面的背景；頭後是牆/樹葉、腳後是地面，各部位不同。
-        不再用目前鏡頭角度，鏡頭在背後/上方斜看也不會取錯方向） */
-  var fx=Math.sin(playerFace), fz=Math.cos(playerFace);   /* 人物面向（正面） */
-  var viewer=new THREE.Vector3(playerPos.x+fx*1.4,playerPos.y+0.36,playerPos.z+fz*1.4);
-  var dir=c.clone().sub(viewer);
-  if(dir.lengthSq()>0.0001){
-    dir.normalize();
-    paintRaycaster.set(c.clone().addScaledVector(dir,0.05),dir);
-    paintRaycaster.far=4;
-    var bh=paintRaycaster.intersectObjects(meshes,false);
-    for(var j=0;j<bh.length;j++){
-      if(bh[j].distance<0.02) continue;
-      var bc=sampleSurfaceColor(bh[j],true);
-      if(bc){ behindColor=bc; behindDist=bh[j].distance; break; }
-    }
-  }
-  paintRaycaster.far=Infinity;
-  /* 正面看過去部位後面的背景就是融入對象（貼牆時是牆、腳後是地面）；
-     後方太遠/沒背景（戶外頭後是天空）才用部位正下方表面色 */
-  if(behindColor && behindDist<2.5) return behindColor;
-  return downColor || behindColor || null;
-}
-function shadeColor(hex, f){
-  var rgb=hexRGB(hex);
-  return "#"+rgb.map(function(v){
-    return ("0"+Math.round(clamp(v*f,0,255)).toString(16)).slice(-2); }).join("");
-}
-function paintPartColor(part, color, blendColors){
-  var g=paintParts[part].ctx;
-  g.globalAlpha=1;
-  g.fillStyle=color;
-  g.fillRect(0,0,PAINT_SIZE,PAINT_SIZE);
-  /* 同色深淺斑塊＋少量鄰近部位色，讓邊界自然融入、不死板 */
-  for(var i=0;i<22;i++){
-    g.fillStyle=(i%5===4 && blendColors && blendColors.length)
-      ? blendColors[Math.floor(Math.random()*blendColors.length)]
-      : shadeColor(color,rand(0.86,1.12));
-    g.globalAlpha=(i%5===4)?rand(0.10,0.22):rand(0.35,0.7);
-    g.beginPath();
-    g.ellipse(Math.random()*PAINT_SIZE,Math.random()*PAINT_SIZE,rand(28,92),rand(18,60),Math.random()*Math.PI,0,7);
-    g.fill();
-  }
-  g.globalAlpha=1;
-  paintParts[part].tex.needsUpdate=true;
+  if(best)return surface(best,direction);
+  const down=up.clone().negate();
+  const floor=probe(targets,playerPos.clone().addScaledVector(up,.055),down,.32);
+  return floor?surface(floor,down):null;
 }
 function applyAutoCamo(force){
-  if(duel||G.mode!=="hide") return false;   /* 移動中也可以自動變目前位置的背景色 */
-  var key=(G.hiddenSpot?G.hiddenSpot.id:"move")+"@"+Math.round(playerPos.x*2)+","+Math.round(playerPos.y*10)+","+Math.round(playerPos.z*2)+",pose"+G.pose;
-  if(!force && autoCamoSpotKey===key) return false;   /* 同一位置姿勢只自動上一次，不蓋掉手動微調 */
+  if(duel||G.mode!=="hide")return false;
+  const key=[...playerPos.toArray().map(v=>Math.round(v*50)),G.pose,G.climb?G.climbBox?.mesh?.uuid||"wall":"ground"].join(",");
+  if(!force&&autoCamoSpotKey===key&&Object.values(paintParts).every(p=>p.solid)){
+    if(G.hiddenSpot)G.hiddenSpot.surfaceColors=Object.fromEntries(Object.entries(paintParts).map(([k,p])=>[k,p.solid.slice(0,7)]));
+    return false;
+  }
+  player.group.updateWorldMatrix(true,true);
+  const sample=camoContact();
+  if(!sample){
+    if(force)showToast("靠近牆面或站穩後再試一次",1800);
+    return false;
+  }
   autoCamoSpotKey=key;
-  var meshes=collectSceneMeshes();
-  var spot=G.hiddenSpot;
-  var fallback=standingSurfaceColor()||(spot && spot.camo && spot.camo[0])||"#e8e6da";
-  var parts=["head","torso","armL","handL","armR","handR","legL","footL","legR","footR"];   /* 10 個部位各自取自己貼著的背景色，手掌/腳掌也獨立取色 */
-  var colors={};
-  parts.forEach(function(part,pi){
-    colors[part]=samplePartBackgroundColor(part,meshes)
-      || (spot && spot.camo && spot.camo[pi%spot.camo.length])
-      || fallback;
-  });
-  var allColors=parts.map(function(part){ return colors[part]; });
-  parts.forEach(function(part){
-    paintPartColor(part,colors[part],allColors.filter(function(c){ return c!==colors[part]; }));
-  });
+  const colors={};
+  for(const [part,p] of Object.entries(paintParts)){
+    const code=sample(part);
+    colors[part]=code.slice(0,7);
+    setCamoFill(p,code);
+  }
+  if(G.hiddenSpot)G.hiddenSpot.surfaceColors=colors;
   selectPaintColor(colors.torso,null,false);
-  updateCamoMatch();   /* 同步各部位保護色給其他玩家（mpSendPaint 逐部位傳） */
-  showToast("已依貼著的背景上色：貼什麼就上什麼顏色",2400);
+  updateCamoMatch();
+  if(force)showToast("已融入背景，換地方站穩後會自動變色",2400);
   return true;
 }
 $("autoCamoBtn").addEventListener("click",function(){
@@ -14612,7 +14560,7 @@ $("autoCamoBtn").addEventListener("click",function(){
   enterPaintMode();
   /* 背景顏色只上色：不調整鏡頭角度、不移動鏡頭位置，
      角色本身也不轉身，保持按下前原來的畫面位置。
-     取色看人物貼在什麼東西上面就上什麼顏色（見 samplePartBackgroundColor）。
+     取色看人物貼在什麼東西上面就上什麼顏色（見 camoContact）。
      按鈕不隱藏、不換位置；拉近是打開繪圖時自動做的，背景顏色本身不動鏡頭 */
   applyAutoCamo(true);
 });
@@ -14675,9 +14623,15 @@ function updateCamoMatch(){
   var spot=G.hiddenSpot;
   if(!spot || !spot.camo){ G.camoMatch=0; }
   else{
-    var palette=spot.camo.map(hexRGB);
+    var defaultPalette=spot.camo.map(hexRGB);
     var hit=0, total=0;
     for(var part in paintParts){
+      const target=spot.surfaceColors?.[part];
+      if(target&&paintParts[part].solid?.slice(0,7)===target){
+        const samples=(PAINT_SIZE/32)**2;
+        hit+=samples;total+=samples;continue;
+      }
+      const palette=target?[hexRGB(target)]:defaultPalette;
       var data;
       try{ data=paintParts[part].ctx.getImageData(0,0,PAINT_SIZE,PAINT_SIZE).data; }
       catch(e){ data=null; }
@@ -17158,7 +17112,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-242）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-243）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -17607,6 +17561,7 @@ function mpPaintSnapshot(set){
   if(!set) return null;
   var parts={}, g=mpPaintCanvas.getContext("2d");
   for(var k in set){
+    if(set[k].solid){parts[k]=set[k].solid;continue;}
     g.clearRect(0,0,256,256);
     g.drawImage(set[k].canvas,0,0,256,256);
     parts[k]=mpPaintCanvas.toDataURL("image/jpeg",0.88);
@@ -18427,6 +18382,7 @@ function mpNameSprite(name){
 }
 function mpPaintSolid(set,color){
   for(var k in set){
+    clearCamoFill(set[k]);
     set[k].ctx.fillStyle=color;
     set[k].ctx.fillRect(0,0,PAINT_SIZE,PAINT_SIZE);
     set[k].tex.needsUpdate=true;
@@ -18588,23 +18544,31 @@ function mpSendPaint(){
   mp.paintSent=next;
   mpSend({type:"paint",parts});
 }
+function applyPaintData(p,value,done=()=>{}){
+  if(!p||typeof value!=="string"){done();return;}
+  if(SOLID_CAMO.test(value)){setCamoFill(p,value);done();return;}
+  if(!/^data:image\/(?:png|jpeg|webp);base64,/.test(value)){done();return;}
+  const img=p.pending=new Image();
+  img.onload=()=>{
+    if(p.pending===img){
+      clearCamoFill(p);
+      p.ctx.clearRect(0,0,PAINT_SIZE,PAINT_SIZE);
+      p.ctx.drawImage(img,0,0,PAINT_SIZE,PAINT_SIZE);
+      p.tex.needsUpdate=true;
+    }
+    done();
+  };
+  img.onerror=done;
+  img.src=value;
+}
 function mpApplyRemotePaint(id,parts){
   if(duel)return;
-  var r=mp.remotes[id];
-  if(!r||!parts) return;
-  Object.keys(parts).forEach(function(k){
-    if(!r.paintSet[k]) return;
-    var img=new Image();
-    img.onload=function(){
-      var ctx=r.paintSet[k].ctx;
-      ctx.clearRect(0,0,PAINT_SIZE,PAINT_SIZE);
-      ctx.drawImage(img,0,0,PAINT_SIZE,PAINT_SIZE);
-      r.paintSet[k].tex.needsUpdate=true;
-    };
-    img.src=parts[k];
-  });
+  const r=mp.remotes[id];
+  if(!r||!parts)return;
+  for(const k of Object.keys(parts)){
+    if(Object.hasOwn(r.paintSet,k))applyPaintData(r.paintSet[k],parts[k]);
+  }
 }
-/* ---- 房主處理玩家訊息 ---- */
 function mpHostHandle(msg,fromId){
   if(duel&&msg.type==="state"){
     if(msg.packed)duel.packed.add(fromId);else duel.packed.delete(fromId);
@@ -21212,18 +21176,13 @@ function mpStartGame(msg){
     if(msg.paints[mp.myId]&&G.mpRole==="hider"){
       /* 自己的保護色恢復後再同步出去，不要先送出空白把別人畫面洗白 */
       var ownParts=msg.paints[mp.myId], pending=Object.keys(ownParts).length;
-      Object.keys(ownParts).forEach(function(k){
-        if(!paintParts[k]){ if(--pending<=0&&!G.mpFound){ mpPaintAcc=0; mpSendPaint(); } return; }
-        var img=new Image();
-        img.onload=function(){
-          var ctx=paintParts[k].ctx;
-          ctx.clearRect(0,0,PAINT_SIZE,PAINT_SIZE);
-          ctx.drawImage(img,0,0,PAINT_SIZE,PAINT_SIZE);
-          paintParts[k].tex.needsUpdate=true;
-          if(--pending<=0&&!G.mpFound){ mpPaintAcc=0; mpSendPaint(); }
-        };
-        img.onerror=function(){ if(--pending<=0&&!G.mpFound){ mpPaintAcc=0; mpSendPaint(); } };
-        img.src=ownParts[k];
+      Object.keys(ownParts).forEach(k=>{
+        applyPaintData(Object.hasOwn(paintParts,k)?paintParts[k]:null,ownParts[k],()=>{
+          if(--pending<=0&&!G.mpFound){
+            if(Object.values(paintParts).every(p=>p.solid))autoCamoSpotKey="restored";
+            mpPaintAcc=0;mpSendPaint();
+          }
+        });
       });
     }else if(G.mpRole==="hider"&&!G.mpFound) mpSendPaint();
   }else if(G.mpRole==="hider"&&!G.mpFound) mpSendPaint();
@@ -23147,7 +23106,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-242";
+  var BUILD="1219-243";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

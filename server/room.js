@@ -136,7 +136,8 @@ window.pcRoom=function(code,deliver,changed){
     if(m.type==="paint"){
       if(!m.parts||typeof m.parts!=="object")return;
       for(const [k,v] of Object.entries(m.parts)){
-        if(!Object.hasOwn(paintParts,k)||typeof v!=="string"||v.length>190000||!/^data:image\/(?:png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(v))return;
+        if(!Object.hasOwn(paintParts,k)||typeof v!=="string"||v.length>190000)return;
+        if(!SOLID_CAMO.test(v)&&!/^data:image\/(?:png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(v))return;
       }
     }
     m.direct=false;m.from=id;
