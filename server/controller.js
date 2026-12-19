@@ -42,12 +42,13 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     }finally{writing=null}
   }
   async function roster(m){
-    const now=Date.now();
+    const now=Date.now(),{filter="all",search=""}=m;
     if(pageBudget<=0||typeof m.request!=="string"||!/^[a-f0-9]{32}$/.test(m.request)||
+       !["all","online","offline"].includes(filter)||typeof search!=="string"||search.length>24||
        !Number.isSafeInteger(m.page)||m.page<0||m.page>1000000||now-(requested.get(m.from)||0)<500)return;
     requested.set(m.from,now);pageBudget--;
     await flushVisits();
-    const result=await window.visitPage(m.from,m.page);
+    const result=await window.visitPage(m.from,m.page,filter,search);
     if(result)await signed("text/"+m.from,JSON.stringify({kind:"roster",request:m.request,...result}));
   }
   // Public lobby text only. Keep a small in-memory history. Never log the messages.

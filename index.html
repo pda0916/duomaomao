@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-255">
+<meta name="build-version" content="1219-256">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -1049,14 +1049,41 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-255</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-256</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
-            <div class="onlineTitle">玩家上線紀錄<small>台灣時間</small></div>
+            <div class="onlineTitle"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2q0-4 7-4t7 4v2m-1-15q6 3 0 6m3 3q4 1 4 4v2"/></svg>玩家上線紀錄</span><small id="visitCount"></small></div>
+            <div id="visitTabs" role="group" aria-label="依上線狀態篩選">
+              <button type="button" id="visitAll" aria-pressed="true">全部 <span></span></button>
+              <button type="button" id="visitOnline" aria-pressed="false">在線 <span></span></button>
+              <button type="button" id="visitOffline" aria-pressed="false">離線 <span></span></button>
+              <button type="button" id="visitSearchBtn" aria-label="搜尋暱稱" aria-controls="visitFind" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg></button>
+            </div>
+            <div id="visitFind" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+              <input id="visitSearch" type="text" maxlength="24" autocomplete="off" enterkeyhint="search" spellcheck="false" aria-label="搜尋玩家暱稱" placeholder="搜尋暱稱">
+              <button type="button" id="visitSearchClose" aria-label="清除並關閉搜尋"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+            </div>
             <div id="visitStatus" role="status"></div>
             <ul id="onlineNames" aria-label="玩家暱稱與上線時間"></ul>
+            <template id="visitEntry">
+              <li>
+                <button type="button" class="visitSummary" aria-expanded="false">
+                  <span class="visitIcon" aria-hidden="true"></span>
+                  <span class="visitName"><bdi></bdi><em>（你）</em><small class="visitState"></small></span>
+                  <span class="visitSession"><strong></strong><small></small></span>
+                  <svg class="visitArrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="visitDetail" hidden>
+                  <div class="visitDurations"><span><small></small><strong></strong></span><span>累計在線<strong></strong></span></div>
+                  <div class="visitStamp"><span></span><time></time></div>
+                  <div class="visitStamp"><span>最後在線</span><time></time></div>
+                </div>
+              </li>
+            </template>
             <div id="visitPages" hidden><button type="button" id="visitPrev">上一頁</button><span id="visitPage"></span><button id="visitNext" type="button">下一頁</button></div>
+            <div class="visitFoot"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>台灣時間</span><span>點一下展開完整紀錄</span></div>
           </section>
           </section>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -1134,34 +1161,80 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   #mpChatWrap{margin-top:14px;border-top:1px solid rgba(255,255,255,.16);padding-top:10px;text-align:left}
   .mpChatHead{width:100%;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:900;color:#8fd8c2;margin-bottom:6px;padding:6px 0;text-align:left;box-sizing:border-box}
   #menuWrap #mpChatState{margin-left:auto;display:inline-flex;gap:7px;align-items:center;justify-content:center;min-height:40px;max-width:58%;padding:6px 12px;background:#112137;color:#87f5d3;border:1px solid #478675;border-radius:22px;line-height:1.3;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;box-shadow:none}
-  #mpChatState:enabled:before,#onlineNames li:before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:#7df4c5}
+  #mpChatState:enabled:before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:#7df4c5}
   #mpChatState:enabled:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
   #menuWrap #mpChatState[aria-expanded=true]{background:#81efd0;color:#122538}
   #mpChatState[aria-expanded=true]:after{transform:translateY(2px) rotate(225deg)}
   #mpChatState[aria-expanded=true]:before{background:#165e54}
   #menuWrap #mpChatState:disabled{color:#c2cce2;cursor:default;border-color:#485979;font-size:12px}
   #mpChatState:focus-visible{outline:3px solid white;outline-offset:3px}
-  #onlineRoster{margin:0 0 14px;padding:12px;border:1px solid #ffffff21;border-radius:15px;background:#121c33;color:#eef5ff;text-align:left}
-  #onlineRoster[hidden]{display:none}
-  .onlineTitle{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:800}
-  .onlineTitle small{font-size:12px;color:#afbfda;font-weight:500}
-  #menuWrap .visitNote,#visitStatus{font-size:12px;line-height:1.55;color:#bbc9e3;margin:6px 0 10px}
-  #onlineNames{padding:0;margin:6px 0 0;max-height:min(42dvh,380px);overflow:auto;touch-action:pan-y;list-style:none}
-  #onlineNames li{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:10px 2px;font-size:15px;line-height:1.4}
-  #onlineNames li+li{border-top:1px solid #ffffff1c}
-  #onlineNames bdi{overflow-wrap:anywhere;min-width:0;font-weight:800}
-  #onlineNames small{font-size:12px;font-weight:700;color:#88f1d2;background:#234341;padding:2px 8px;border-radius:12px}
-  #onlineNames .away:before{background:#93a3bf}
-  #onlineNames .away small{color:#d1dbef;background:#29364f}
-  #onlineNames .visitDurations{grid-column:2/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:3px 0 2px;padding:7px 0;border-radius:10px;background:#ffffff09}
-  #onlineNames .visitDurations span{display:grid;gap:2px;font-size:12px;line-height:1.4;color:#b7c7e1;text-align:center}
-  #onlineNames .visitDurations span+span{border-left:1px solid #ffffff20}
-  #onlineNames .visitDurations strong{font-size:15px;font-variant-numeric:tabular-nums;color:#f2f6ff}
-  #onlineNames li:not(.away) .visitDurations span:first-child strong{color:#88f1d2}
-  #onlineNames time{grid-column:2/-1;font-size:12px;line-height:1.5;color:#c4d2ec;font-variant-numeric:tabular-nums}
-  #visitPages:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px;font-size:13px}
-  #menuWrap #visitPages button{padding:8px 12px;border:1px solid #485979;border-radius:12px;background:#20314e;color:white;cursor:pointer;font-size:13px}
-  #menuWrap #visitPages button:disabled{opacity:.45;cursor:default}
+  #onlineRoster{--line:#2b3c53;--mint:#7cf3ce;--sub:#acbfd9;--pad:clamp(10px,3vw,17px);margin:0 0 14px;overflow:hidden;border:1px solid #364965;border-radius:19px;background:#121f34;color:#f2f6ff;text-align:left;font-variant-numeric:tabular-nums;container-type:inline-size}
+  #onlineRoster[hidden],#onlineRoster [hidden]{display:none!important}
+  #onlineRoster svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;flex:none}
+  #onlineRoster button{background:none;color:inherit;font-family:inherit;font-weight:650;box-shadow:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+  #onlineRoster .onlineTitle,#onlineRoster .onlineTitle span,.visitFoot,.visitFoot span,#visitTabs,#visitFind,.visitStamp,#visitPages{display:flex;align-items:center;gap:7px}
+  #onlineRoster .onlineTitle,.visitFoot,.visitStamp,#visitPages{justify-content:space-between}
+  #onlineRoster .onlineTitle{padding:16px var(--pad) 12px;font-weight:800;font-size:18px;line-height:1.4}
+  #onlineRoster .onlineTitle svg{width:21px;height:21px;color:var(--mint)}
+  #visitCount,.visitState{display:flex;align-items:center;gap:6px;color:var(--mint);font-size:12px;font-weight:700}
+  #visitCount{border-radius:20px;background:#174340;padding:5px 10px;white-space:nowrap}
+  #visitCount:before,.visitState:before{content:"";background:currentColor;width:7px;height:7px;border-radius:50%;flex:none}
+  #visitTabs,#visitFind{margin:0 var(--pad) 11px;gap:3px;min-height:36px;color:var(--sub)}
+  #onlineRoster #visitTabs button{font-size:13px;padding:7px 10px;min-height:36px;white-space:nowrap;border-radius:10px}
+  #onlineRoster #visitTabs button[aria-pressed=true],#onlineRoster #visitTabs button:hover{background:#273953;color:var(--mint)}
+  #onlineRoster #visitTabs #visitSearchBtn,#onlineRoster #visitSearchClose{display:grid;place-items:center;margin-left:auto;width:36px;height:36px;padding:0;flex:none}
+  #onlineRoster #visitTabs #visitSearchBtn{border:1px solid #384c68}
+  #visitFind{min-height:36px;background:#1c2c43;border:1px solid #465979;border-radius:11px;padding-left:10px;gap:8px}
+  #visitFind:focus-within{border-color:var(--mint)}
+  #menuWrap #visitSearch{padding:0;outline:0;border:0;background:none;color:#f2f6ff;font:inherit;font-size:16px;min-width:0;flex:1;width:100%}
+  #visitSearch::placeholder{color:#afbed6}
+  #visitStatus{font-size:13px;line-height:1.5;color:var(--sub);padding:6px var(--pad) 14px;text-align:center}
+  #visitStatus:empty{display:none}
+  #onlineNames{padding:0 var(--pad);margin:0;max-height:min(45dvh,420px);overflow:auto;touch-action:pan-y;list-style:none;border-top:1px solid var(--line);scrollbar-width:thin;scrollbar-color:#364b67 transparent}
+  #onlineNames:empty{display:none}
+  #onlineNames li+li{border-top:1px solid var(--line)}
+  #onlineRoster .visitSummary{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:10px;text-align:left;min-height:66px;padding:10px 0;border-radius:0;line-height:1.4;font-size:15px}
+  #onlineRoster .visitSummary:enabled:hover{background:#8197ba0e}
+  #onlineRoster .visitSummary:disabled{cursor:default;opacity:1}
+  #onlineRoster .visitIcon{width:39px;height:39px;border-radius:12px;background:var(--fill);display:grid;place-items:center}
+  #onlineRoster .visitIcon svg{width:85%;height:85%;stroke:none}
+  .visitName bdi{font-weight:780;overflow-wrap:anywhere}
+  .visitName em,.visitSession small,.visitDurations small{font-size:12px;font-style:normal;font-weight:550;color:var(--sub)}
+  .visitName em{white-space:nowrap}
+  .visitState{margin-top:2px}.away .visitState{color:var(--sub)}
+  .visitSession{text-align:right}.visitSession small{display:block}
+  .visitSession strong,.visitDurations strong,.visitStamp time{font-family:"Segoe UI",Arial,sans-serif;letter-spacing:.015em}
+  .visitSession strong{font-size:16px;font-weight:700}
+  #onlineNames li:not(.away) .visitSession strong,#onlineNames li:not(.away) .visitDurations span:first-child strong{color:var(--mint)}
+  #onlineRoster .visitArrow{color:#95aac5;width:16px}
+  .visitSummary[aria-expanded=true] .visitArrow{transform:rotate(180deg)}
+  .visitDetail{padding:11px 12px;background:#1c2c43;border-radius:13px;margin-bottom:12px}
+  .visitDurations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:8px;padding:8px 0;border-radius:11px;background:#11172c4d}
+  .visitDurations span{display:grid;gap:2px;font-size:12px;line-height:1.4;color:var(--sub);text-align:center}
+  .visitDurations span+span{border-left:1px solid #ffffff20}
+  .visitDurations strong{font-size:18px;color:#f2f6ff}
+  .visitStamp{font-size:12px;line-height:1.85;color:var(--sub);flex-wrap:wrap}
+  .visitStamp time{font-size:13px;font-weight:600;color:#f2f6ff}
+  #visitPages{padding:8px var(--pad);border-top:1px solid var(--line);font-size:13px}
+  #onlineRoster #visitPages button{padding:7px 11px;border:1px solid #485979;border-radius:11px;background:#20314e;font-size:13px}
+  #onlineRoster #visitPages button:disabled{opacity:.45;cursor:default}
+  .visitFoot{padding:11px var(--pad);color:var(--sub);border-top:1px solid var(--line);font-size:12px;line-height:1.5}
+  .visitFoot span{gap:5px}#onlineRoster .visitFoot svg{width:14px;height:14px}
+  @container (max-width:345px){
+    #onlineRoster .onlineTitle{font-size:16px}
+    #onlineRoster .visitSummary{font-size:14px;gap:7px;min-height:62px}
+    #onlineRoster .visitIcon{height:34px;width:34px;border-radius:10px}
+    #onlineRoster #visitTabs button{padding:7px 8px}
+    .visitSession strong{font-size:15px}.visitStamp time{font-size:12px}.visitDurations strong{font-size:16px}
+  }
+  @container (max-width:287px){
+    #onlineRoster .onlineTitle{font-size:15px}
+    #visitCount{padding:4px 7px}
+    #onlineRoster #visitTabs button{padding:6px 4px;font-size:12px}
+    #onlineRoster .visitSummary{gap:5px}
+    #onlineRoster .visitIcon{height:29px;width:29px}
+    .visitFoot{font-size:11px}.visitDetail{padding:8px}
+  }
   #mpChatLog{height:224px;overflow-y:auto;-webkit-overflow-scrolling:touch;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:7px}
   .mpChatEmpty{margin:auto;color:rgba(255,255,255,.72);font-size:13px;text-align:center;line-height:1.5}
   .mpChatMsg{display:flex;gap:6px;align-items:flex-start;max-width:100%}
@@ -6018,7 +6091,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-255"></script>
+<script src="arena.js?v=1219-256"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -16774,9 +16847,22 @@ function onlineRemember(id,name){
   mpChatPresence.set(id,{name:label||"玩家",seen:Date.now()});
 }
 var visits={page:0,request:null,asked:0,received:0,data:null};
+const visitFilters={all:$("visitAll"),online:$("visitOnline"),offline:$("visitOffline")};
+const visitExpanded=new Set();
+let visitFilter="all",visitQuery="",visitTimer=0,visitEarliest=0,visitLastSent=0;
 function resetVisits(){
+  clearTimeout(visitTimer);
+  visitTimer=0;
   visits={page:0,request:null,asked:0,received:0,data:null};
+  visitExpanded.clear();
   onlineRendered="";
+}
+function visitReload(page=0,delay=0){
+  resetVisits();
+  visits.page=page;
+  visitEarliest=Date.now()+delay;
+  $("onlineNames").scrollTop=0;
+  onlineRender();
 }
 function visitTime(ms){
   return new Date(ms+8*3600000).toISOString().slice(0,19).replace("T"," ").replaceAll("-","/");
@@ -16790,49 +16876,111 @@ function visitDuration(ms){
 function acceptVisits(m){
   if(mpLobbyPaused||$("onlineRoster").hidden||!visits.request||m.request!==visits.request||
      m.page!==visits.page||!Array.isArray(m.rows)||m.rows.length>20||!Number.isSafeInteger(m.now))return;
+  if(m.page&&!m.rows.length){visitReload(m.page-1);return;}
   visits.data=m;visits.request=null;visits.received=Date.now();
   onlineRender();
 }
+// 固定圖案由匿名代號選取，暱稱一律以文字顯示。
+function visitAvatar(key){
+ const colors=["#8ef3d2","#ffbfd8","#a8dfff","#ffd382","#c4b5ff","#edf2ff","#ffd0a3","#adf1a2"];
+ const fills=["#145854","#834563","#355483","#835333","#554384","#526489","#924d36","#39714f"];
+ let id=0;
+ for(const ch of key)id=(id*31+ch.codePointAt(0))%colors.length;
+ const hats=[
+ '<path fill="#ffe277" d="M4 6V2h2v2h2V1h2v3h2V2h2v4Z"/><path fill="#ff9f4e" d="M4 5h10v1H4z"/>',
+ '<path fill="#ffcee4" d="M4 6V0h3v6h4V0h3v6Z"/><path fill="#ec729c" d="M5 2h1v3H5zm7 0h1v3h-1z"/>',
+ '<path fill="#75b8ff" d="M3 8V5h2V3h8v2h2v3h-2V6h-2V5H7v1H5v2Z"/><path fill="#5061de" d="M1 8h4v5H1zm12 0h4v5h-4Z"/><path fill="#fff" d="M2 9h1v3H2zm13 0h1v3h-1z"/>',
+ '<path fill="#ffce7b" d="M3 7V3h4v4zm8 0V3h4v4Z"/><path fill="#b97a41" d="M4 4h2v2H4zm8 0h2v2h-2z"/>',
+ '<path fill="#c4b5ff" d="M3 8V2h1v1h1v1h1v1h6V4h1V3h1V2h1v6Z"/><path fill="#ffdf8f" d="M9 4h2v1H9z"/>',
+ '<path fill="#f4a4c6" d="M7 5H4V3h3zm4 0V3h3v2h-3z"/>',
+ '<path fill="#8fee88" d="M8 5V3h2V1h4v2h-3v2Z"/>',
+ '<path fill="#ffc85a" d="M2 7h14V6h-3V3H5v3H2z"/><path fill="#df7759" d="M5 5h8v1H5z"/>'
+ ];
+ return `<span class="visitIcon" aria-hidden="true" style="--fill:${fills[id]}"><svg viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true"><path fill="${colors[id]}" d="M2 16V9h1V7h1V6h2V5h6v1h2v1h1v2h1v7h-3v-2h-2v2H7v-2H5v2Z"/><path fill="#172438" d="M6 8h2v3H6zm5 0h2v3h-2zM8 11h3v1H8z"/><path fill="#ff8da3" d="M4 11h2v1H4zm9 0h2v1h-2z"/>${hats[id]}</svg></span>`
+}
+
+function visitRow(p,data,index){
+  const row=$("visitEntry").content.firstElementChild.cloneNode(true);
+  const btn=row.querySelector(".visitSummary"),detail=row.querySelector(".visitDetail");
+  const live=!data||data.now-p.seen<=15000;
+  const key=p.tag||[p.name,p.login,index].join("/");
+  row.classList.toggle("away",!live);
+  btn.querySelector(".visitIcon").outerHTML=visitAvatar(p.me?"":p.tag||p.name);
+  btn.querySelector("bdi").textContent=p.name;
+  btn.querySelector("em").hidden=!p.me;
+  btn.querySelector(".visitState").textContent=live?"在線":"離線";
+  if(!data){
+    btn.disabled=true;
+    btn.querySelector(".visitSession").hidden=btn.querySelector(".visitArrow").hidden=true;
+    detail.remove();
+    return row;
+  }
+  const label=live?"本次在線":"上次時長",duration=visitDuration(p.seen-p.login);
+  btn.querySelector(".visitSession strong").textContent=duration;
+  btn.querySelector(".visitSession small").textContent=label;
+  detail.querySelector(".visitDurations small").textContent=label;
+  const times=detail.querySelectorAll(".visitDurations strong");
+  times[0].textContent=duration;
+  times[1].textContent=visitDuration(p.totalMs);
+  detail.querySelector(".visitStamp span").textContent=live?"本次上線":"上次上線";
+  detail.querySelectorAll("time").forEach((el,i)=>{
+    const ms=i?p.seen:p.login;
+    el.dateTime=new Date(ms).toISOString();el.textContent=visitTime(ms);
+  });
+  btn.dataset.key=key;
+  detail.id="visitDetail"+index;
+  btn.setAttribute("aria-controls",detail.id);
+  detail.hidden=!visitExpanded.has(key);
+  btn.setAttribute("aria-expanded",String(!detail.hidden));
+  btn.onclick=()=>{
+    if(detail.hidden)visitExpanded.add(key);else visitExpanded.delete(key);
+    detail.hidden=!detail.hidden;
+    btn.setAttribute("aria-expanded",String(!detail.hidden));
+    if(!detail.hidden){
+      const list=$("onlineNames"),bottom=detail.getBoundingClientRect().bottom-list.getBoundingClientRect().bottom;
+      if(bottom>0)list.scrollTop+=bottom+8;
+    }
+  };
+  return row;
+}
 function onlineRender(){
   const panel=$("onlineRoster"),list=$("onlineNames");
-  if(panel.hidden||mpLobbyPaused)return;
+  if(panel.hidden||mpLobbyPaused||$("mpChatWrap").hidden)return;
   const now=Date.now();
   if(pcInbox&&now-visits.asked>=5000){
-    visits.asked=now;visits.request=Arena.random();
-    mpChatPublish({kind:"rosterReq",request:visits.request,from:mpChatId,page:visits.page},Arena.root+"post");
+    // 搜尋輸入、切頁和狀態篩選共用伺服器的請求間隔。
+    const delay=Math.max(visitEarliest,visitLastSent+650)-now;
+    clearTimeout(visitTimer);
+    if(delay>0)visitTimer=setTimeout(onlineRender,delay);
+    else{
+      visitLastSent=visits.asked=now;visits.request=Arena.random();
+      mpChatPublish({kind:"rosterReq",request:visits.request,from:mpChatId,page:visits.page,
+        filter:visitFilter,search:visitQuery},Arena.root+"post");
+    }
   }
   const data=now-visits.received<12000?visits.data:null;
-  const rows=data?data.rows:[...mpChatPresence].map(([id,p])=>({name:p.name,me:id===mpChatId}));
-  const pending=!data&&pcInbox&&now-visits.asked<3500;
-  const key=JSON.stringify([data?.now,rows,pending,visits.page]);
+  const pending=!data&&pcInbox&&(!visits.asked||now-visits.asked<3500);
+  const rows=data?data.rows:pending||visitFilter==="offline"?[]:[...mpChatPresence]
+    .filter(([,p])=>p.name.toLowerCase().includes(visitQuery.toLowerCase()))
+    .map(([id,p])=>({name:p.name,me:id===mpChatId}));
+  const key=JSON.stringify([data?.now,rows,pending,visits.page,visitFilter,visitQuery]);
   if(onlineRendered===key)return;
   onlineRendered=key;
-  $("visitStatus").textContent=data?"在線 "+data.online+" 人 · 時長以時、分、秒顯示":pending?"正在讀取上線紀錄…":"暫時只顯示目前連線的玩家";
-  const top=list.scrollTop;
-  list.replaceChildren(...rows.map(p=>{
-    const row=document.createElement("li"),label=document.createElement("bdi"),badge=document.createElement("small");
-    const live=!data||data.now-p.seen<=15000;
-    row.classList.toggle("away",!live);
-    label.textContent=p.name+(p.me?"（你）":"");
-    badge.textContent=live?"在線":"離線";row.append(label,badge);
-    if(data){
-      const durations=document.createElement("div");
-      durations.className="visitDurations";
-      for(const [title,ms] of [[live?"本次在線":"上次時長",p.seen-p.login],["累計在線",p.totalMs]]){
-        const part=document.createElement("span"),value=document.createElement("strong");
-        value.textContent=visitDuration(ms);
-        part.append(title,value);durations.append(part);
-      }
-      row.append(durations);
-      for(const [title,ms] of [["上次上線",p.login],["最後在線",p.seen]]){
-        const el=document.createElement("time");el.dateTime=new Date(ms).toISOString();
-        el.textContent=title+"  "+visitTime(ms);row.append(el);
-      }
-    }
-    return row;
-  }));
+  const count=data?.online??mpChatPresence.size;
+  $("visitCount").textContent="在線 "+count+" 人";
+  if(!pending){
+    const counts={all:data?.total,online:count,offline:data?.total==null?null:data.total-count};
+    for(const [k,button] of Object.entries(visitFilters))
+      button.querySelector("span").textContent=counts[k]??"";
+  }
+  $("visitStatus").textContent=pending?"正在讀取上線紀錄…":!data?"暫時只能查詢目前連線的玩家":
+    rows.length?"":visitQuery?"找不到符合的暱稱":visitFilter==="offline"?"目前沒有離線玩家":
+    visitFilter==="online"?"目前沒有人在線":"尚無上線紀錄";
+  const top=list.scrollTop,focusKey=list.contains(document.activeElement)?document.activeElement.dataset.key:null;
+  list.replaceChildren(...rows.map((p,i)=>visitRow(p,data,i)));
   list.scrollTop=top;
-  $("visitPages").hidden=!visits.page&&!data?.more;
+  if(focusKey)Array.from(list.querySelectorAll("button")).find(b=>b.dataset.key===focusKey)?.focus({preventScroll:true});
+  $("visitPages").hidden=!data||(!visits.page&&!data.more);
   $("visitPrev").disabled=!visits.page;
   $("visitNext").disabled=!data?.more;
   $("visitPage").textContent="第 "+(visits.page+1)+" 頁";
@@ -16841,13 +16989,47 @@ function visitTurn(delta){
   if(mpLobbyPaused||$("onlineRoster").hidden)return;
   const n=visits.page+delta;
   if(n<0||delta>0&&!visits.data?.more)return;
-  resetVisits();visits.page=n;$("onlineNames").scrollTop=0;onlineRender();
+  visitReload(n);
 }
+function selectVisitFilter(filter){
+  visitFilter=filter;
+  for(const [k,b] of Object.entries(visitFilters))b.setAttribute("aria-pressed",String(k===filter));
+}
+for(const [k,b] of Object.entries(visitFilters))b.onclick=()=>{
+  if(k!==visitFilter){selectVisitFilter(k);visitReload()}
+};
+function visitFind(open){
+  $("visitFind").hidden=!open;
+  $("visitTabs").hidden=open;
+  $("visitSearchBtn").setAttribute("aria-expanded",String(open));
+  $("visitSearch").value=visitQuery="";
+  selectVisitFilter("all");
+}
+$("visitSearchBtn").onclick=()=>{
+  const reset=visitFilter!=="all"||visits.page>0;
+  visitFind(true);if(reset)visitReload();$("visitSearch").focus();
+};
+$("visitSearchClose").onclick=()=>{
+  const reset=!!visitQuery;
+  visitFind(false);if(reset)visitReload();$("visitSearchBtn").focus();
+};
+function visitInput(){
+  const q=$("visitSearch").value.trim().slice(0,24);
+  if(q!==visitQuery){visitQuery=q;visitReload(0,320)}
+}
+$("visitSearch").addEventListener("input",e=>{if(!e.isComposing)visitInput()});
+$("visitSearch").addEventListener("compositionend",visitInput);
+$("visitSearch").addEventListener("keydown",e=>{
+  e.stopPropagation();
+  if(e.isComposing)return;
+  if(e.key==="Escape")$("visitSearchClose").click();
+  if(e.key==="Enter"){visitInput();e.target.blur()}
+});
 $("visitPrev").onclick=()=>visitTurn(-1);
 $("visitNext").onclick=()=>visitTurn(1);
 $("mpChatState").addEventListener("click",()=>{
   const panel=$("onlineRoster");
-  panel.hidden=!panel.hidden;resetVisits();
+  panel.hidden=!panel.hidden;resetVisits();visitFind(false);
   $("mpChatState").setAttribute("aria-expanded",String(!panel.hidden));
   mpChatUpdateState();
 });
@@ -18009,7 +18191,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-255）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-256）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -24017,7 +24199,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-255";
+  var BUILD="1219-256";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

@@ -5,7 +5,8 @@ const crypto=require('node:crypto'),assert=require('node:assert/strict'),fs=requ
 const testKey=crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({format:'jwk'})
 const {kty,x,y,crv}=testKey,namespace='duomaomao/qa/'+crypto.randomUUID()+'/'
 const lib=read('arena.js').replace(/const signingKey=.*?;/,'const signingKey='+JSON.stringify({kty,x,y,crv})+';').replace('duomaomao/pda0916/pc1/',namespace)
-const html=read('index.html').replaceAll('duomaomao/pda0916/chat',namespace+'chat')
+// Roster tests exercise the actual lobby and transports without drawing two 3D scenes.
+const html=read('index.html').replaceAll('new THREE.WebGLRenderer(', 'new window.NoGpu(').replaceAll('duomaomao/pda0916/chat',namespace+'chat')
 const visitFile=path.join(os.tmpdir(),'qa-'+crypto.randomUUID()+'.sqlite')
 function checkDurations(){
   // Upgrade a v252 database without changing its key or losing the existing login.
@@ -18,6 +19,10 @@ function checkDurations(){
   old.close()
   let db=openVisits(visitFile)
   const lookup=()=>db.page(id,0,t+15000).rows[0]
+  const tag=lookup().tag
+  assert.equal(typeof tag,'string')
+  assert(tag&&tag!==id&&tag!==key)
+  assert(!JSON.stringify(lookup()).includes(key))
   assert.equal(lookup().me,1)
   assert.equal(lookup().totalMs,6000)
   const heartbeat=ms=>db.record([{id,name:'After'}],t+ms)
@@ -29,6 +34,7 @@ function checkDurations(){
   assert.equal(lookup().totalMs,21000)
   heartbeat(41001);db.close()
   db=openVisits(visitFile)
+  assert.equal(lookup().tag,tag,'same viewer and player across rename and restart')
   assert.equal(lookup().totalMs,26000)
   assert.equal(db.page(id,0,t+100000).online,0)
   heartbeat(100000);heartbeat(112500)
@@ -36,16 +42,143 @@ function checkDurations(){
   db.close()
   console.log('PASS migration, duplicate, stale, 15s boundary, offline gap, restart, totals')
 }
+function checkPages(db,now){
+  const page=(n,filter,search)=>db.page('u0',n,now,filter,search)
+  const all=page(0),tail=page(1),live=page(0,'online'),away=page(0,'offline')
+  assert.equal(all.more,true)
+  assert.equal(tail.more,false)
+  assert.equal(tail.rows.at(-1).name,'Guest22')
+  assert.equal(new Set([...all.rows,...tail.rows].map(p=>p.tag)).size,23)
+  assert.deepEqual(live.rows,[all.rows[0]])
+  assert.equal(away.rows.length,20)
+  assert.equal(away.more,true)
+  assert.equal(page(1,'offline').rows.length,2)
+  const match=page(0,'offline','eSt22')
+  assert.deepEqual(match.rows,[tail.rows.at(-1)])
+  assert.equal(match.more,false)
+  assert.deepEqual(page(0,'online','Guest22').rows,[])
+  for(const result of [live,away,match,page(0,'all','%'),page(0,'all','_')]){
+    assert.equal(result.total,23)
+    assert.equal(result.online,1)
+  }
+  for(const literal of ['%','_'])assert.equal(page(0,'all',literal).rows.length,0)
+  const other=db.page('u1',0,now,'offline','Guest22').rows[0]
+  assert.notEqual(other.tag,match.rows[0].tag,'anonymous tags are scoped to one viewer')
+  for(const row of [...all.rows,...tail.rows]){
+    assert(row.tag&&!('player' in row)&&!('id' in row))
+  }
+  console.log('PASS scoped tags, global counts, filters, literal and cross-page search')
+}
+async function checkDetails(a,wait){
+  const summaries=a.locator('#onlineNames li button.visitSummary')
+  const expanded=a.locator('#onlineNames li:has(button.visitSummary[aria-expanded="true"])')
+  assert.equal(await summaries.count(),20)
+  assert.equal(await expanded.count(),0)
+  const names=summaries.filter({hasText:'Test A'})
+  assert.equal(await names.count(),2)
+  await names.first().click()
+  assert.equal(await expanded.count(),1)
+  assert(await expanded.locator('.visitDetail').isVisible())
+  assert.equal(await expanded.locator('.visitDetail time').count(),2)
+  assert.equal(await expanded.locator('.visitDurations strong').count(),2)
+  const snapshot=()=>a.evaluate(()=>{
+    const i=[...$('onlineNames').querySelectorAll('li')].findIndex(el=>
+      el.querySelector('.visitSummary')?.getAttribute('aria-expanded')==='true')
+    const el=$('onlineNames').querySelectorAll('li')[i]
+    return {row:visits.data.rows[i],durations:[...el.querySelectorAll('.visitDurations strong')].map(v=>v.textContent),
+      times:[...el.querySelectorAll('time')].map(v=>Date.parse(v.dateTime))}
+  })
+  const before=await snapshot()
+  assert(before.row.tag)
+  await a.waitForFunction(({tag,seen})=>visits.data?.rows.some(p=>p.tag===tag&&p.seen>seen),
+    before.row,{timeout:35000})
+  assert.equal(await names.count(),2)
+  assert.equal(await expanded.count(),1)
+  const after=await snapshot()
+  assert.equal(after.row.tag,before.row.tag,'the same player stays open after refresh')
+  assert.equal(after.row.login,before.row.login)
+  assert(after.times.includes(after.row.login)&&after.times.includes(after.row.seen))
+  assert.notDeepEqual(after.times,before.times)
+  assert.notDeepEqual(after.durations,before.durations)
+  await expanded.locator('.visitSummary').click()
+  await wait(()=>!$('onlineNames').querySelector('.visitSummary[aria-expanded="true"]'))
+  assert.equal(await a.locator('#onlineNames .visitDetail:visible').count(),0)
+}
+async function checkControls(a,wait){
+  const click=id=>a.locator('#'+id).click()
+  const firstPage=()=>wait(()=>visits.data?.page===0&&visits.data.rows.length===20&&
+    visits.data.rows.filter(p=>p.name==='Test A').length===2)
+  const secondPage=async()=>{
+    await click('visitNext')
+    await wait(()=>visits.data?.page===1&&visits.data.rows.length===5)
+  }
+  assert(await a.evaluate(()=>!visits.data.rows.some(p=>p.name==='Guest22')))
+  await secondPage()
+  const tag=await a.evaluate(()=>visits.data.rows.find(p=>p.name==='Guest22').tag)
+  await click('visitSearchBtn')
+  const search=a.locator('#visitSearch')
+  await search.fill('Guest22')
+  await wait(()=>visits.data?.page===0&&visits.data.rows.length===1&&visits.data.rows[0].name==='Guest22')
+  assert.deepEqual(await a.evaluate(()=>[visits.data.total,visits.data.online,visits.data.rows[0].tag]),[25,2,tag])
+  assert.equal(await a.locator('#onlineNames li.away').count(),1)
+  await click('visitSearchClose')
+  await firstPage()
+  assert.equal(await search.inputValue(),'')
+  assert(await search.isHidden())
+  await secondPage()
+  await click('visitOnline')
+  await wait(()=>visits.data?.page===0&&visits.data.rows.length===2&&visits.data.rows.every(p=>p.name==='Test A'))
+  assert.equal(await a.locator('#onlineNames li.away').count(),0)
+  await click('visitOffline')
+  await wait(()=>visits.data?.page===0&&$('onlineNames').querySelectorAll('li.away').length===20)
+  await click('visitNext')
+  await wait(()=>visits.data?.page===1&&visits.data.rows.length===3)
+  await click('visitAll')
+  await firstPage()
+  console.log('PASS same-name expansion and time refresh, search reset, tab switching and pagination')
+}
+async function checkMultiplayer(a,c,wait){
+  // Both clients use the disposable host. Count attempted roster requests
+  // across an entire refresh interval, including requests sent and cleared.
+  await a.evaluate(()=>{
+    const publish=mpChatPublish
+    window.pausedRosters=0
+    mpChatPublish=(m,...args)=>{
+      if(mpLobbyPaused&&m?.kind==='rosterReq')window.pausedRosters++
+      return publish(m,...args)
+    }
+    $('mpCreate').click()
+  })
+  await wait(()=>mp.welcomed&&pcManager()&&mp.roomCode)
+  await c.evaluate(code=>mpJoinRoom(code,false),await a.evaluate(()=>mp.roomCode))
+  await wait(()=>mp.players.length===2)
+  await a.evaluate(()=>$('mpStart').click())
+  await wait(()=>G.multi&&mpLobbyPaused&&mp.phase==='hidePhase')
+  await a.waitForTimeout(6500)
+  assert(await a.evaluate(()=>G.multi&&mpLobbyPaused&&!mpLobbyTimer&&!visits.asked&&
+    !visits.request&&!window.pausedRosters))
+  await a.evaluate(()=>{
+    mpBackToLobbyLocal()
+    document.querySelector('nav [data-page="3"]').click()
+    if($('onlineRoster').hidden)$('mpChatState').click()
+  })
+  await wait(()=>!mpLobbyPaused&&mpLobbyTimer&&visits.data?.page===0&&visits.data.total===25)
+  console.log('PASS multiplayer pauses roster requests and resumes on return')
+}
 async function run(){
   checkDurations()
   const db=openVisits(visitFile),now=Date.now()-600000
-  db.record(Array.from({length:23},(_,i)=>({name:'Guest'+i,id:'u'+i})),now)
+  // Give one offline name a deterministic place on the second page.
+  db.record([{name:'Guest22',id:'u22'}],now-5000)
+  db.record(Array.from({length:22},(_,i)=>({name:'Guest'+i,id:'u'+i})),now)
   db.record([{id:'u0',name:'Renamed'}],now+5000)
   assert.equal(db.page('u0',0,now+5000).rows[0].login,now)
   db.record([{id:'u0',name:'Renamed'}],now+30000)
   const r=db.page('u0',0,now+30000)
   assert.equal(r.online,1);assert.equal(r.rows[0].login,now+30000);assert.equal(r.rows[0].me,1)
-  assert.equal(db.page('u0',1).rows.length,3);db.close()
+  assert.equal(db.page('u0',1).rows.length,3)
+  checkPages(db,now+30000)
+  db.close()
   const host=await boot({testKey,namespace,visitFile})
   const b=await chromium.launch({channel:'msedge',args:['--mute-audio','--enable-gpu']})
   try{
@@ -53,7 +186,12 @@ async function run(){
       const p=await b.newPage({viewport:{width,height:760},isMobile:width<600,hasTouch:true})
       p.on('pageerror',e=>host.errors.push(e.message))
       await p.route('**/*',r=>r.request().isNavigationRequest()?r.fulfill({contentType:'text/html; charset=utf-8',body:html}):r.request().url().includes('arena.js')?r.fulfill({contentType:'text/javascript',body:lib}):r.abort())
-      await p.addInitScript(()=>localStorage.setItem('hideSeekName','Test A'))
+      await p.addInitScript(()=>{
+        localStorage.setItem('hideSeekName','Test A')
+        window.NoGpu=class{constructor(){this.domElement=document.createElement("canvas");this.shadowMap={}}setPixelRatio(){}setSize(){}render(){}}
+        const raf=window.requestAnimationFrame.bind(window)
+        window.requestAnimationFrame=f=>f.name==='animate'?0:raf(f)
+      })
       await p.goto('https://localhost/',{timeout:45000})
       await p.evaluate(()=>document.querySelector('nav [data-page="3"]').click())
       return p
@@ -68,9 +206,12 @@ async function run(){
     assert.deepEqual(await a.evaluate(()=>[0,59999,3600000,90061000,360000000].map(visitDuration)),
       ['00:00:00','00:00:59','01:00:00','25:01:01','100:00:00'])
     assert(await a.evaluate(()=>$('onlineNames').scrollWidth<=$('onlineNames').clientWidth))
+    await checkDetails(a,wait)
+    await checkControls(a,wait)
     await c.evaluate(()=>{$('mpName').value='Test B';$('mpName').dispatchEvent(new Event('change'))})
     await wait(()=>visits.data?.rows.some(p=>p.name==='Test B'))
     if(process.env.QA_PNG)await a.locator('#mpChatWrap').screenshot({path:process.env.QA_PNG})
+    await checkMultiplayer(a,c,wait)
     await c.close()
     await a.locator('#visitNext').click()
     await wait(()=>visits.data?.page===1&&visits.data.rows.length===5)
@@ -82,7 +223,7 @@ async function run(){
     await wait(()=>mpLobbyPaused&&duel&&duelReady())
     await a.waitForTimeout(6500)
     assert(await a.evaluate(()=>!visits.asked&&!mpLobbyTimer))
-    await a.evaluate(()=>leaveSoloBattle())
+    await a.evaluate(()=>{leaveSoloBattle();document.querySelector('nav [data-page="3"]').click()})
     await wait(()=>visits.data?.online===1)
     assert.deepEqual(host.errors,[])
     console.log('PASS persistence, same names, rename, live/offline, paging, pause and return')

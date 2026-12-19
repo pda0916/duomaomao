@@ -27,10 +27,14 @@ function openVisits(file){
         THEN max(0,visits.seen-visits.login) ELSE 0 END,
       login=CASE WHEN excluded.seen-visits.seen>${gap} THEN excluded.login ELSE visits.login END,
       seen=excluded.seen WHERE excluded.seen>=visits.seen`)
-  const read=db.prepare(`SELECT player=? AS me,name,login,seen,
-    prior_ms+max(0,seen-login) AS totalMs
-    FROM visits ORDER BY seen DESC,player LIMIT 21 OFFSET ?`)
+  // Keep the seen index usable and treat % and _ as ordinary nickname characters.
+  const read=condition=>db.prepare(`SELECT player,name,login,seen,
+    prior_ms+max(0,seen-login) AS totalMs FROM visits
+    WHERE ${condition} (?='' OR instr(lower(name),lower(?))>0)
+    ORDER BY seen DESC,player LIMIT 21 OFFSET ?`)
+  const pages=new Map([['all',read('')],['online',read('seen>=? AND')],['offline',read('seen<? AND')]])
   const count=db.prepare('SELECT count(*) AS n FROM visits WHERE seen>=?')
+  const total=db.prepare('SELECT count(*) AS n FROM visits')
   return {
     record(batch,now=Date.now()){
       if(!Array.isArray(batch)||!batch.length||batch.length>256)return
@@ -44,10 +48,16 @@ function openVisits(file){
         db.exec('COMMIT')
       }catch(e){db.exec('ROLLBACK');throw e}
     },
-    page(id,page,now=Date.now()){
-      if(!valid(id)||!Number.isSafeInteger(page)||page<0||page>1000000)return null
-      const rows=read.all(key(id),page*20)
-      return {now,page,online:count.get(now-gap).n,more:rows.length>20,rows:rows.slice(0,20)}
+    page(id,page,now=Date.now(),filter='all',search=''){
+      if(!valid(id)||!Number.isSafeInteger(page)||page<0||page>1000000||
+         !pages.has(filter)||typeof search!=='string'||search.length>24)return null
+      const viewer=key(id),cutoff=now-gap,args=filter==='all'?[]:[cutoff]
+      const rows=pages.get(filter).all(...args,search,search,page*20)
+      return {now,page,total:total.get().n,online:count.get(cutoff).n,more:rows.length>20,
+        rows:rows.slice(0,20).map(({player,...row})=>({
+          ...row,me:Number(player===viewer),
+          tag:crypto.createHmac('sha256',salt).update('roster:'+viewer+':'+player).digest('hex').slice(0,20)
+        }))}
     },
     close(){db.close()}
   }
@@ -86,8 +96,8 @@ async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
     await page.exposeBinding('recordVisits',({frame},batch)=>{
       if(frame===page.mainFrame())visits.record(batch)
     })
-    await page.exposeBinding('visitPage',({frame},id,n)=>{
-      if(frame===page.mainFrame())return visits.page(id,n)
+    await page.exposeBinding('visitPage',({frame},id,n,filter,search)=>{
+      if(frame===page.mainFrame())return visits.page(id,n,Date.now(),filter,search)
     })
     await page.addScriptTag({content:testKey?lib.replace(/const signingKey=.*?;/,'const signingKey='+JSON.stringify({kty:identity.kty,x:identity.x,y:identity.y,crv:identity.crv})+';').replace('duomaomao/pda0916/pc1/',namespace):lib})
     await page.addScriptTag({content:read('server/controller.js')})
