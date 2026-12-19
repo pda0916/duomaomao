@@ -1,125 +1,112 @@
-// Two game clients, real climbing surface, paint packets and WebGL lighting.
+// Two offline game clients. Run node tests/camo.cjs with playwright-core and Edge.
 const run=require('./grenade.cjs'),assert=require('node:assert/strict')
 function controls(){
-  let dir,target,kid,set
-  function snapshot(){return Object.values(set).map(p=>p.solid)}
-  function frame(hidden){
-    kid.group.visible=!hidden
-    camera.position.copy(target).addScaledVector(dir,mp.isHost?1.37:2.24)
-    if(!mp.isHost)camera.position.add(new THREE.Vector3(dir.z*.36,.18,-dir.x*.36))
-    camera.lookAt(target);camera.fov=55;camera.updateProjectionMatrix();camera.updateMatrixWorld()
-    renderer.render(scene,camera)
-    const gl=renderer.getContext(),data=new Uint8Array(4)
-    gl.readPixels(gl.drawingBufferWidth>>1,gl.drawingBufferHeight>>1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,data)
-    return Array.from(data).slice(0,3)
+  const parts=()=>G.multi&&!mp.isHost?mp.remotes.a.paintSet:paintParts
+  function state(){
+    const list=Object.values(parts())
+    const white=list.filter(p=>{
+      const {width,height}=p.canvas
+      const data=p.ctx.getImageData(0,0,width,height).data
+      return new Uint32Array(data.buffer).every(px=>px===0xffffffff)
+    }).length
+    return {white,clean:list.every(p=>!p.pending&&!p.camoNormal.lengthSq())}
+  }
+  function draw(){
+    selectPaintColor('#fa1749',null,true)
+    for(const key in paintParts)stampPartUV(key,{x:.5,y:.5})
+    mpPaintAcc=-Infinity
+    updateCamoMatch()
+    return state()
   }
   return {
-    wing(){
-      activeStation.root.updateWorldMatrix(true,true)
-      const col=MESH_COLLIDERS.find(c=>c.mesh?.material?.color?.getHexString()==='2e7f86'&&c.mesh.position.x>.5)
-      if(!col)throw Error('Missing wing on '+currentBase)
-      const m=col.mesh
-      dir=new THREE.Vector3(0,0,1).transformDirection(m.matrixWorld)
-      const mid=m.localToWorld(new THREE.Vector3(.32,-.18,0))
-      const ray=new THREE.Raycaster(mid.clone().add(dir),dir.clone().negate())
-      const hit=ray.intersectObject(m)[0]
-      target=hit.point.clone().addScaledVector(dir,CLING_GAP)
-      const pos=target.clone();pos.y-=BODY_CENTER
-      kid=mp.isHost?player:mp.remotes.a.kid
-      set=mp.isHost?paintParts:mp.remotes.a.paintSet
-      Object.assign(G,{phase:'seekPhase',grounded:true,mpFound:false})
-      if(mp.isHost){
-        playerPos.copy(pos)
-        Object.assign(G,{climb:true,climbBox:col,climbNX:dir.x,climbNZ:dir.z})
-        G.hiddenSpot=makeFreeSpot(pos.x,pos.z,0)
-        mpPaintAcc=-Infinity;mp.paintSent=null
-      }
-      kid.group.position.copy(pos)
-      kid.group.rotation.y=Math.atan2(-dir.x,-dir.z)
-      kid.group.visible=true
-      applyPoseInstant(kid,0)
-      if(!mp.isHost){
-        Object.assign(mp.remotes.a,{hasState:true,hidden:true,climb:true,x:pos.x,y:pos.y,z:pos.z,face:kid.group.rotation.y})
-        mpUpdateRemotes(.016)
-      }
-      for(const id of ['toast','palette','paintActionRow'])$(id).style.display='none'
-      return {mode:G.mode,role:G.mpRole,base:currentBase,scale:kid.group.scale.y}
+    state,draw,
+    solo(){selectMap('home');startHide();mobileHud();return state()},
+    menu(){goMenu()},
+    open(){
+      hideHere()
+      mobileHud()
+      $('btnDrawMain').click()
+      return [paintMode,$('resetPaintBtn').textContent,G.camoMatch]
     },
-    paint(){
-      $('autoCamoBtn').click()
-      return {colors:snapshot(),match:G.camoMatch}
+    view(){
+      return [paintMode,paintColor,G.paletteFolded,G.hideDistTarget,camYaw,eyeTilt,playerFace,...playerPos.toArray()]
     },
-    sample(){
-      const wall=frame(true),body=frame(false)
-      return {wall,body,colors:snapshot(),error:Math.max(...body.map((c,i)=>Math.abs(c-wall[i]))),
-        shader:renderer.info.programs.every(p=>p.diagnostics?.runnable!==false)}
+    move(){
+      unhide()
+      playerPos.x-=.22
+      hideHere()
+      return state()
     },
-    change(){
-      const panel=box(3,3,.05,0x3372ae,0,1.5,0)
-      activeStation.root.add(panel)
-      G.climbBox={mesh:panel}
-      G.climbNX=0;G.climbNZ=1
-      playerPos.set(0,.55,.025+CLING_GAP)
-      player.group.position.copy(playerPos)
+    match(){return G.camoMatch},
+    async race(){
+      // A previous device may have used a solid fill. A JPEG from the old
+      // session and a second finger may also still be in flight.
+      const old=paintParts.head.canvas.toDataURL('image/jpeg')
+      const pending=new Promise(resolve=>applyPaintData(paintParts.head,old,resolve))
+      setCamoFill(paintParts.armL,'#ac3345@ff007f')
+      bodyPaintId=9; bodyPaintLast={x:2,y:5}; lastPaintHit={part:'head',uv:{x:.5,y:.5}}
+      $('resetPaintBtn').click()
+      await pending
+      return [state(),bodyPaintId,bodyPaintLast,lastPaintHit]
+    },
+    ready(){return Object.values(parts()).every(p=>!p.pending)},
+    rejoin(){
+      const msg=mpRejoinStartMsg(mp.myId,null,false,true)
+      const blank=Object.values(msg.paints[mp.myId])
+      mpStartGame(msg)
+      return [blank.length,blank.every(x=>x==='#ffffff@7f7f7f'),state()]
+    },
+    repaint(){
+      selectPaintColor('#0097af',null,true)
+      stampPartUV('footR',{x:.55,y:.5})
       mpPaintAcc=-Infinity
-      hideHere()
-      return snapshot()
-    },
-    manual(){
-      selectPaintColor('#ff0066',null,true)
-      stampPartUV('head',{x:.5,y:.5})
-      playerPos.x+=.2
-      hideHere()
-      const parts=mpPaintSnapshot(set)
-      return [parts.head.startsWith('data:image/jpeg'),parts.torso,set.head.camoNormal.length(),autoCamoSpotKey]
-    },
-    standing(){
-      const c=document.createElement('canvas');c.width=c.height=16
-      const ctx=c.getContext('2d')
-      ctx.fillStyle='#976634';ctx.fillRect(0,0,16,16)
-      const panel=G.climbBox.mesh
-      panel.material.color.set(0xffffff)
-      panel.material.map=new THREE.CanvasTexture(c)
-      panel.material.map.colorSpace=THREE.SRGBColorSpace
-      G.climb=false;G.climbBox=null
-      player.group.position.copy(playerPos)
-      applyAutoCamo(true)
-      const result=snapshot()
-      resetPaintSet(set)
-      return [result,Object.values(set).every(p=>!p.solid&&p.camoNormal.length()===0)]
+      updateCamoMatch()
+      return state()
     }
   }
 }
-async function scenario({a,b,both,send,epoch,pages}){
-  const map='vale',hide=true
-  await b('setup',{host:false,map,epoch,hide})
-  await a('setup',{host:true,map,epoch,hide})
+async function scenario({a,b,send,pages,epoch}){
+  const white={white:10,clean:true},painted={white:0,clean:true}
+  const reset=pages[0].locator('#resetPaintBtn')
+  assert.deepEqual(await a('solo'),white)
+  const [open,label,score]=await a('open')
+  assert(open&&label==='還原')
+  assert.deepEqual(await a('draw'),painted)
+  const view=await a('view')
+  await reset.tap({timeout:5000})
+  assert.deepEqual(await a('state'),white)
+  assert.deepEqual(await a('view'),view)
+  assert.equal(await a('match'),score)
+  assert.equal((await a('repaint')).white,9)
+  assert.deepEqual(await a('race'),[white,null,null,null])
+  assert.deepEqual(await a('move'),white)
+  await a('menu')
+  console.log('PASS solo reset, full canvas pixels, brush, camera, delayed image and move')
+
+  const config={epoch,map:'home',hide:true}
+  await b('setup',{...config,host:false})
+  await a('setup',{...config,host:true})
   await send(a,b);await send(b,a)
-  const viewsReady=await both('wing')
-  assert(viewsReady.every(v=>Math.abs(v.scale-.266*80/70)<1e-6))
-  console.log(viewsReady)
-  const {colors,match}=await a('paint')
-  assert.equal(colors.length,10)
-  assert(colors.every(c=>c?.startsWith('#2e7f86@')),JSON.stringify(colors))
-  assert.equal(match,1)
-  const paint=(await send(a,b)).find(m=>m.type==='paint')
-  const bytes=Buffer.byteLength(JSON.stringify(paint))
-  console.log('paint JSON bytes',bytes)
-  assert(bytes<500)
-  const views=await both('sample')
-  for(let i=0;i<2;i++){
-    const {wall,body,error,shader}=views[i]
-    console.log(i?'seeker':'hider',{wall,body,error,shader})
-    if(process.env.SHOT_PREFIX)await pages[i].screenshot({path:process.env.SHOT_PREFIX+(i?'-seeker.png':'-hider.png')})
-    assert.deepEqual(views[i].colors,colors)
-    assert(shader&&error<=36&&wall[1]>wall[0]+15)
+  assert((await a('open'))[0])
+  await send(a,b)
+  assert.deepEqual(await a('draw'),painted)
+  await send(a,b)
+  const remote=async()=>{
+    await pages[1].waitForFunction(()=>window.testNet.ready(),null,{timeout:5000})
+    return b('state')
   }
-  const blue=await a('change')
-  assert(blue.every(c=>c.startsWith('#3372ae@')))
-  assert.deepEqual(await a('manual'),[true,blue[1],0,null])
-  const [wood,reset]=await a('standing')
-  assert(wood.every(c=>c.startsWith('#976634@')),JSON.stringify(wood))
-  assert(reset)
-  console.log('PASS wall contact, texture, adaptive paint, manual override, reset and remote color')
+  assert.deepEqual(await remote(),painted)
+  await reset.tap({timeout:5000})
+  const packet=(await send(a,b)).find(m=>m.type==='paint')
+  assert.equal(Object.keys(packet.parts).length,10)
+  assert(Buffer.byteLength(JSON.stringify(packet))<500)
+  assert.deepEqual(await remote(),white)
+  assert.deepEqual(await a('move'),white)
+  assert.deepEqual(await a('rejoin'),[10,true,white])
+  assert.deepEqual(await a('move'),white)
+  assert.equal((await a('repaint')).white,9)
+  await send(a,b)
+  assert.equal((await remote()).white,9)
+  console.log('PASS multiplayer reset, remote color, rejoin, repaint and compact packet')
 }
 run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})

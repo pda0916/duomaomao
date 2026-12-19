@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-254">
+<meta name="build-version" content="1219-255">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -141,10 +141,10 @@
   #brushColorDot{width:16px;height:16px;border-radius:50%;background:#dcbc52;border:2px solid #fff8;box-shadow:0 0 0 1px #0006;flex:none}
   #togglePalette.brushOn{border-color:#fff;box-shadow:0 0 0 2px #ffdc9366}
   #togglePalette[hidden]{display:none !important} /* hidden 要真的隱藏：首頁/選單/結算不出現水彩筆 */
-  #paintActionRow{display:flex;align-items:center;gap:6px;position:fixed;left:calc(8px + env(safe-area-inset-left,0px));top:calc(106px + env(safe-area-inset-top,0px));z-index:13;max-width:calc(100vw - 16px)}  #paintActionRow[hidden]{display:none}  #autoCamoBtn{flex:none;display:flex;align-items:center;background:rgba(28,20,13,.72);color:#ffe9c4;border:1.5px solid rgba(255,214,150,.65);border-radius:999px;padding:6px 11px;font:800 12px system-ui;min-height:38px;touch-action:manipulation;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap;backdrop-filter:blur(6px)}  #paintDoneBtn{display:flex;align-items:center;gap:6px;background:#3fae8c;color:#fff;border:2px solid #a8e6c8;border-radius:999px;padding:8px 16px;font:900 15px system-ui;min-height:44px;touch-action:manipulation;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4);white-space:nowrap}
+  #paintActionRow{display:flex;align-items:center;gap:6px;position:fixed;left:calc(8px + env(safe-area-inset-left,0px));top:calc(106px + env(safe-area-inset-top,0px));z-index:13;max-width:calc(100vw - 16px)}  #paintActionRow[hidden]{display:none}  #resetPaintBtn{flex:none;display:flex;align-items:center;background:rgba(28,20,13,.72);color:#ffe9c4;border:1.5px solid rgba(255,214,150,.65);border-radius:999px;padding:6px 11px;font:800 12px system-ui;min-height:38px;touch-action:manipulation;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap;backdrop-filter:blur(6px)}  #paintDoneBtn{display:flex;align-items:center;gap:6px;background:#3fae8c;color:#fff;border:2px solid #a8e6c8;border-radius:999px;padding:8px 16px;font:900 15px system-ui;min-height:44px;touch-action:manipulation;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4);white-space:nowrap}
   #paintDoneBtn[hidden]{display:none}
   .paintZoomBtn{flex:none;display:flex;align-items:center;background:rgba(28,20,13,.72);color:#ffe9c4;border:1.5px solid rgba(255,214,150,.65);border-radius:999px;padding:6px 10px;font:800 12px system-ui;min-height:38px;touch-action:manipulation;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap;backdrop-filter:blur(6px)}
-  @media (max-width:430px){#paintActionRow{gap:5px}#autoCamoBtn{padding:6px 8px;font-size:11px}.paintZoomBtn{padding:6px 8px;font-size:11px}#paintDoneBtn{padding:7px 11px;font-size:13px;min-height:40px}}
+  @media (max-width:430px){#paintActionRow{gap:5px}#resetPaintBtn{padding:6px 8px;font-size:11px}.paintZoomBtn{padding:6px 8px;font-size:11px}#paintDoneBtn{padding:7px 11px;font-size:13px;min-height:40px}}
   /* 拉近特寫：只拉近鏡頭讓人物置中放大，按鈕不隱藏、也不換位置 */
   /* 畫畫模式搖桿/姿勢/跳躍照常可用：調色盤出來也能移動 */
   #foldPalette {background:#ffdc9326;color:#ffdc93;border:1px solid #ffdc9366;border-radius:999px;min-height:30px;padding:3px 9px;font:800 12px system-ui;white-space:nowrap;cursor:pointer}
@@ -1049,7 +1049,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-254</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-255</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -1193,11 +1193,11 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 </style>
 <!-- 小調色盤：站好躲起來後自動出現在旁邊，一隻水彩筆畫自己就好，沒有其他按鈕 -->
 <button id="togglePalette" type="button" hidden aria-label="水彩筆，點開換顏色"><span id="brushColorDot"></span><span id="brushLabel">🖌️</span></button>
-<div id="paintActionRow" hidden><button id="autoCamoBtn" type="button">✨ 背景顏色</button><button id="paintZoomInBtn" class="paintZoomBtn" type="button" aria-label="拉近人物，比較好畫畫">🔍 拉近</button><button id="paintZoomResetBtn" class="paintZoomBtn" type="button" aria-label="拉遠，看整體人物">↩ 拉遠</button><button id="paintDoneBtn" type="button">✓ 完成畫畫</button></div>
+<div id="paintActionRow" hidden><button id="resetPaintBtn" type="button" title="清除全身塗色，恢復角色原本的白色">還原</button><button id="paintZoomInBtn" class="paintZoomBtn" type="button" aria-label="拉近人物，比較好畫畫">🔍 拉近</button><button id="paintZoomResetBtn" class="paintZoomBtn" type="button" aria-label="拉遠，看整體人物">↩ 拉遠</button><button id="paintDoneBtn" type="button">✓ 完成畫畫</button></div>
 <aside id="palette" class="hidden" aria-label="小調色盤">
   <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
   <div id="palCurrentRow"><span id="palCurrent"></span><span>目前的顏色</span></div>
-  <p id="palHint">按「背景顏色」後，換地方站穩會自動變色。手動塗畫會停止自動變色。</p>
+  <p id="palHint">按「還原」可清除全身塗色，讓角色恢復白色。</p>
   <div class="palLabel">周圍的顏色</div>
   <div id="camoColors"></div>
   <div class="palLabel">其他顏色</div>
@@ -6018,7 +6018,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-254"></script>
+<script src="arena.js?v=1219-255"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -8672,13 +8672,13 @@ function refreshPaintTextures(set){
   set=set||paintParts;
   for(var k in set) set[k].tex.needsUpdate=true;
 }
+/* 純白與零法線是開局狀態。沿用純色封包，還原時不用傳十張白色貼圖。 */
+const ORIGINAL_PAINT="#ffffff@7f7f7f";
 function resetPaintSet(set){
-  for(var k in set){
-    clearCamoFill(set[k]);
-    set[k].ctx.fillStyle="#ffffff";
-    set[k].ctx.fillRect(0,0,PAINT_SIZE,PAINT_SIZE);
+  for(const p of Object.values(set)){
+    clearCamoFill(p);
+    setCamoFill(p,ORIGINAL_PAINT);
   }
-  refreshPaintTextures(set);
 }
 /* 把一套素體塗成保護色：底色加斑塊花紋，顏色來自躲藏點周圍的家具 */
 function paintCamouflage(set, palette){
@@ -13634,7 +13634,6 @@ function resetCommon(){
   shakingFurniture.clear();
   tweens.length=0;
   resetOfficeVisuals();
-  autoCamoSpotKey=null;   /* 新的一局自動背景色重新計算 */
   SPOTS.forEach(function(s){ s.checked=false; s.hasHider=false; s.isPlayerPoint=false; });
   clueProps.forEach(function(t){ t.visible=false; });
   G.seekerQueue=[]; G.seekerEnterTimer=0; G.paletteFolded=true; brushDoneHidden=false; $("togglePalette").hidden=true;
@@ -14284,7 +14283,7 @@ function hideIn(spot){
   player.group.visible=true;
   player.group.scale.setScalar(HIDDEN_SCALE);   /* 大小固定，站好不會縮小 */
   playerBend=deepCrouch[spot.baseId||spot.id]&&spot.zoneDist<0.55?0.5:0.12;
-  if(!autoCamoSpotKey||!applyAutoCamo(false))updateCamoMatch();
+  updateCamoMatch();
   /* 不強制收起調色盤：使用者已點開顏色列時，站好躲藏不能讓顏色突然消失；
      還沒點開時維持收起（開局預設），openCamo 依目前狀態顯示 */
   openCamo();
@@ -15172,7 +15171,6 @@ player.group.traverse(function(obj){
 var paintRaycaster=new THREE.Raycaster();
 
 function stampPartUV(part,uv){
-  autoCamoSpotKey=null;
   clearCamoFill(paintParts[part]);
   var g=paintParts[part].ctx;
   var tx=(((uv.x+(part==="head"?0.25:0))%1)+1)%1*PAINT_SIZE, ty=(1-uv.y)*PAINT_SIZE;
@@ -15300,9 +15298,7 @@ function bodyPaintEnd(e){
   updateCamoMatch();   /* 同步保護色給其他玩家 */
 }
 
-/* 背景顏色只在按下按鈕、或重新站好時取樣。全身共用一個接觸面，
-   貼圖細節也只取自同一個面，避免手腳沾到旁邊的道具或底座。 */
-var autoCamoSpotKey=null;
+/* 純色格式仍用於多人同步與讀取之前保存的塗色。 */
 const SOLID_CAMO=/^#[0-9a-f]{6}@[0-9a-f]{6}$/;
 function clearCamoFill(p){
   p.pending=null;
@@ -15319,135 +15315,19 @@ function setCamoFill(p,code){
   const n=parseInt(code.slice(8),16);
   p.camoNormal.set((n>>16)-127,((n>>8)&255)-127,(n&255)-127).normalize();
 }
-function camoMaterial(hit){
-  const m=hit.object.material;
-  return Array.isArray(m)?m[hit.face?.materialIndex||0]:m;
-}
-function camoSurfaceCode(hit,dir){
-  const m=camoMaterial(hit), color=m.color.clone();
-  const map=m.map, image=map?.image;
-  if(image?.width && image.height && hit.uv){
-    try{
-      if(map.matrixAutoUpdate)map.updateMatrix();
-      const uv=map.transformUv(hit.uv.clone());
-      const ctx=camoSurfaceCode.ctx||(camoSurfaceCode.ctx=document.createElement("canvas").getContext("2d",{willReadFrequently:true}));
-      const w=Math.min(7,image.width),h=Math.min(7,image.height);
-      const x=clamp(Math.floor(uv.x*image.width-w/2),0,image.width-w);
-      const y=clamp(Math.floor(uv.y*image.height-h/2),0,image.height-h);
-      ctx.clearRect(0,0,w,h);
-      ctx.drawImage(image,x,y,w,h,0,0,w,h);
-      const data=ctx.getImageData(0,0,w,h).data;
-      let r=0,g=0,b=0,a=0;
-      for(let i=0;i<data.length;i+=4){
-        const weight=data[i+3];
-        r+=data[i]*weight;g+=data[i+1]*weight;b+=data[i+2]*weight;a+=weight;
-      }
-      if(a)color.multiply(new THREE.Color().setRGB(r/a/255,g/a/255,b/a/255,map.colorSpace||THREE.LinearSRGBColorSpace));
-    }catch(e){camoSurfaceCode.ctx=null;} // 無法讀取的圖片保留材質底色
-  }
-  const normal=hit.normal||hit.face?.normal;
-  const n=normal?normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)):dir.clone().negate();
-  if(n.dot(dir)>0)n.negate();
-  return "#"+color.getHexString()+"@"+n.toArray().map(v=>Math.round((v+1)*127).toString(16).padStart(2,"0")).join("");
-}
-function camoContact(){
-  const ray=new THREE.Raycaster(), up=new THREE.Vector3(0,1,0);
-  function probe(objects,origin,dir,far){
-    ray.set(origin,dir);ray.far=far;
-    return ray.intersectObjects(objects,false).find(hit=>{
-      const m=camoMaterial(hit);
-      return m?.visible && m.color && m.opacity>=.5;
-    });
-  }
-  function meshes(root,set){
-    root.updateWorldMatrix(true,true);
-    const sphere=new THREE.Sphere();
-    root.traverseVisible(o=>{
-      if(!o.isMesh||set.has(o))return;
-      if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
-      sphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
-      if(sphere.distanceToPoint(playerPos)<.8)set.add(o);
-    });
-  }
-  const surface=(hit,dir)=>{
-    const code=camoSurfaceCode(hit,dir);
-    return part=>{
-      if(!camoMaterial(hit).map && !hit.normal)return code;
-      const mesh=playerPaintMeshes.find(o=>o.userData.paintPart===part);
-      if(!mesh)return code;
-      const pos=mesh.getWorldPosition(new THREE.Vector3()).addScaledVector(dir,-.18);
-      const local=probe([hit.object],pos,dir,.65);
-      if(!local||camoMaterial(local)!==camoMaterial(hit)||local.point.distanceTo(hit.point)>BODY_HEIGHT)return code;
-      return camoSurfaceCode(local,dir);
-    };
-  };
-  const held=G.climb&&G.climbBox?.mesh;
-  const sceneMeshes=new Set();
-  if(!held){
-    meshes(activeStation?activeStation.root:officeGroup,sceneMeshes);
-    for(const p of movableProps)if(p.group)meshes(p.group,sceneMeshes);
-  }
-  if(held)meshes(held,sceneMeshes);
-  const targets=[...sceneMeshes];
-  if(G.climb){
-    const dir=new THREE.Vector3(-G.climbNX,0,-G.climbNZ).normalize();
-    for(const y of [.2,.32,.1,.04,.38]){
-      const hit=probe(targets,playerPos.clone().addScaledVector(up,y*SIZE_RATIO).addScaledVector(dir,-.18),dir,.7);
-      if(hit)return surface(hit,dir);
-    }
-    if(held?.isMesh && held.material.color)return surface({object:held},dir);
-  }
-  // 未爬牆時先找貼身的立面。所有部位沿同一方向投射，不跨物件。
-  let best, direction;
-  for(const height of [.19,.32,.08]){
-    const pos=playerPos.clone().addScaledVector(up,height*SIZE_RATIO);
-    for(let i=0;i<12;i++){
-      const angle=playerFace+i*Math.PI/6;
-      const dir=new THREE.Vector3(Math.sin(angle),0,Math.cos(angle));
-      const hit=probe(targets,pos,dir,best?.distance||.21);
-      if(hit && (!best||hit.distance<best.distance-.001)){best=hit;direction=dir;}
-    }
-    if(best)break;
-  }
-  if(best)return surface(best,direction);
-  const down=up.clone().negate();
-  const floor=probe(targets,playerPos.clone().addScaledVector(up,.055),down,.32);
-  return floor?surface(floor,down):null;
-}
-function applyAutoCamo(force){
-  if(duel||G.mode!=="hide")return false;
-  const key=[...playerPos.toArray().map(v=>Math.round(v*50)),G.pose,G.climb?G.climbBox?.mesh?.uuid||"wall":"ground"].join(",");
-  if(!force&&autoCamoSpotKey===key&&Object.values(paintParts).every(p=>p.solid)){
-    if(G.hiddenSpot)G.hiddenSpot.surfaceColors=Object.fromEntries(Object.entries(paintParts).map(([k,p])=>[k,p.solid.slice(0,7)]));
-    return false;
-  }
-  player.group.updateWorldMatrix(true,true);
-  const sample=camoContact();
-  if(!sample){
-    if(force)showToast("靠近牆面或站穩後再試一次",1800);
-    return false;
-  }
-  autoCamoSpotKey=key;
-  const colors={};
-  for(const [part,p] of Object.entries(paintParts)){
-    const code=sample(part);
-    colors[part]=code.slice(0,7);
-    setCamoFill(p,code);
-  }
-  if(G.hiddenSpot)G.hiddenSpot.surfaceColors=colors;
-  selectPaintColor(colors.torso,null,false);
-  updateCamoMatch();
-  if(force)showToast("已融入背景，換地方站穩後會自動變色",2400);
-  return true;
-}
-$("autoCamoBtn").addEventListener("click",function(){
+$("resetPaintBtn").addEventListener("click",function(){
+  if(!paintMode||!brushShouldShow())return;
   ensureAudio(); sfxPop();
-  enterPaintMode();
-  /* 背景顏色只上色：不調整鏡頭角度、不移動鏡頭位置，
-     角色本身也不轉身，保持按下前原來的畫面位置。
-     取色看人物貼在什麼東西上面就上什麼顏色（見 camoContact）。
-     按鈕不隱藏、不換位置；拉近是打開繪圖時自動做的，背景顏色本身不動鏡頭 */
-  applyAutoCamo(true);
+  // 中止另一根手指尚未結束的筆觸，保留顏色選擇、鏡頭和繪圖模式。
+  bodyPaintId=null; bodyPaintLast=null; lastPaintHit=null;
+  resetPaintSet(paintParts);
+  if(G.multi&&G.mpRole==="hider"){
+    // 立即覆蓋各部位，包括仍在解碼的舊筆觸。
+    mpPaintAcc=-Infinity;
+    mp.paintSent=null;
+  }
+  updateCamoMatch();
+  showToast("已還原全身顏色",1500);
 });
 /* 調色盤左右拉動捲動選更多顏色：滑動距離大就捲動不選色，輕點才選色，避免誤觸 */
 function bindSwatchTap(b,c){
@@ -15508,15 +15388,9 @@ function updateCamoMatch(){
   var spot=G.hiddenSpot;
   if(!spot || !spot.camo){ G.camoMatch=0; }
   else{
-    var defaultPalette=spot.camo.map(hexRGB);
+    var palette=spot.camo.map(hexRGB);
     var hit=0, total=0;
     for(var part in paintParts){
-      const target=spot.surfaceColors?.[part];
-      if(target&&paintParts[part].solid?.slice(0,7)===target){
-        const samples=(PAINT_SIZE/32)**2;
-        hit+=samples;total+=samples;continue;
-      }
-      const palette=target?[hexRGB(target)]:defaultPalette;
       var data;
       try{ data=paintParts[part].ctx.getImageData(0,0,PAINT_SIZE,PAINT_SIZE).data; }
       catch(e){ data=null; }
@@ -15593,7 +15467,6 @@ function togglePaintPalette(){
   brushDoneHidden=false;   /* 重新開啟繪圖，上方水彩按鈕回來 */
   enterPaintMode();   /* 點水彩筆／繪圖進入畫畫獨立模式 */
   if(!G.paletteFolded){ foldPalette(); return; }   /* 再按一次收起顏色列 */
-  /* 只開調色盤，不自動變色；要按「背景顏色」才變色 */
   G.paletteFolded=false;
   $("togglePalette").hidden=false; /* 水彩筆不用特地消失 */
   /* 第一次點就立刻顯示顏色列：還沒站好躲藏（openCamo 會提早返回）也一樣 */
@@ -18136,7 +18009,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-254）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-255）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -22219,7 +22092,6 @@ function mpStartGame(msg){
       Object.keys(ownParts).forEach(k=>{
         applyPaintData(Object.hasOwn(paintParts,k)?paintParts[k]:null,ownParts[k],()=>{
           if(--pending<=0&&!G.mpFound){
-            if(Object.values(paintParts).every(p=>p.solid))autoCamoSpotKey="restored";
             mpPaintAcc=0;mpSendPaint();
           }
         });
@@ -23132,7 +23004,7 @@ function updatePrompt(){
     }else if(G.hiddenSpot){
       btn.style.display="none";
       text=G.phase==="hidePhase"
-        ? (paintMode?"畫畫中：搖桿可移動換位置，邊走邊選色在身上畫，畫好點「完成畫畫」":"站好躲好了，點下面「繪圖」選顏色或按背景顏色；搖桿換位置、滑動看外面")
+        ? (paintMode?"在角色身上塗色，按「還原」可清除全身顏色，畫好按「完成畫畫」":"已躲好，點「繪圖」選顏色，搖桿可換位置，滑動可看周圍")
         : "找的人進來了！避開紅色視線，移動後停下就能重新躲好";
     }else{
       btn.style.display="none";
@@ -23151,7 +23023,7 @@ function updatePrompt(){
     text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點下面「繪圖」上色";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && G.hiddenSpot){
     btn.style.display="none";
-    text=paintMode?"畫畫中：搖桿可移動換位置，邊走邊選色在身上畫，畫好點「完成畫畫」":"站好躲好了，點下面「繪圖」選顏色或按背景顏色；搖桿換位置、滑動看外面";
+    text=paintMode?"在角色身上塗色，按「還原」可清除全身顏色，畫好按「完成畫畫」":"已躲好，點「繪圖」選顏色，搖桿可換位置，滑動可看周圍";
   }else if(G.mode==="hide"){
     btn.style.display="none";
     if(G.mpFound)text="你被找到了，被拍扁消失了";
@@ -24145,7 +24017,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-254";
+  var BUILD="1219-255";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
