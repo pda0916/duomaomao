@@ -1,0 +1,55 @@
+// Run node tests/visits.cjs. Uses an isolated topic, disposable identity and separate database.
+const {boot,read,openVisits}=require('../server/run.cjs')
+const {chromium}=require('playwright-core')
+const crypto=require('node:crypto'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+const testKey=crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({format:'jwk'})
+const {kty,x,y,crv}=testKey,namespace='duomaomao/qa/'+crypto.randomUUID()+'/'
+const lib=read('arena.js').replace(/const signingKey=.*?;/,'const signingKey='+JSON.stringify({kty,x,y,crv})+';').replace('duomaomao/pda0916/pc1/',namespace)
+const html=read('index.html').replaceAll('duomaomao/pda0916/chat',namespace+'chat')
+const visitFile=path.join(os.tmpdir(),'qa-'+crypto.randomUUID()+'.sqlite')
+async function run(){
+  const db=openVisits(visitFile),now=Date.now()-600000
+  db.record(Array.from({length:23},(_,i)=>({name:'Guest'+i,id:'u'+i})),now)
+  db.record([{id:'u0',name:'Renamed'}],now+5000)
+  assert.equal(db.page('u0',0,now+5000).rows[0].login,now)
+  db.record([{id:'u0',name:'Renamed'}],now+30000)
+  const r=db.page('u0',0,now+30000)
+  assert.equal(r.online,1);assert.equal(r.rows[0].login,now+30000);assert.equal(r.rows[0].me,1)
+  assert.equal(db.page('u0',1).rows.length,3);db.close()
+  const host=await boot({testKey,namespace,visitFile})
+  const b=await chromium.launch({channel:'msedge',args:['--mute-audio','--enable-gpu']})
+  try{
+    async function open(width){
+      const p=await b.newPage({viewport:{width,height:760},isMobile:width<600,hasTouch:true})
+      p.on('pageerror',e=>host.errors.push(e.message))
+      await p.route('**/*',r=>r.request().isNavigationRequest()?r.fulfill({contentType:'text/html; charset=utf-8',body:html}):r.request().url().includes('arena.js')?r.fulfill({contentType:'text/javascript',body:lib}):r.abort())
+      await p.addInitScript(()=>localStorage.setItem('hideSeekName','Test A'))
+      await p.goto('https://localhost/',{timeout:45000})
+      await p.evaluate(()=>document.querySelector('nav [data-page="3"]').click())
+      return p
+    }
+    const [a,c]=await Promise.all([open(360),open(1024)])
+    const wait=fn=>a.waitForFunction(fn,null,{timeout:35000})
+    await wait(()=>pcDirectory&&mpChatPresence.size===2)
+    await a.locator('#mpChatState').click()
+    await wait(()=>visits.data?.rows.filter(p=>p.name==='Test A').length===2)
+    assert.equal(await a.locator('#onlineNames time').count(),40)
+    await c.evaluate(()=>{$('mpName').value='Test B';$('mpName').dispatchEvent(new Event('change'))})
+    await wait(()=>visits.data?.rows.some(p=>p.name==='Test B'))
+    if(process.env.QA_PNG)await a.locator('#mpChatWrap').screenshot({path:process.env.QA_PNG})
+    await c.close()
+    await a.locator('#visitNext').click()
+    await wait(()=>visits.data?.page===1&&visits.data.rows.length===5)
+    await a.locator('#visitPrev').click()
+    await wait(()=>visits.data?.page===0&&visits.data.online===1&&$('onlineNames').querySelector('.away')?.textContent.includes('Test B'))
+    await a.evaluate(()=>startSoloBattle(false))
+    await wait(()=>mpLobbyPaused&&duel&&duelReady())
+    await a.waitForTimeout(6500)
+    assert(await a.evaluate(()=>!visits.asked&&!mpLobbyTimer))
+    await a.evaluate(()=>leaveSoloBattle())
+    await wait(()=>visits.data?.online===1)
+    assert.deepEqual(host.errors,[])
+    console.log('PASS persistence, same names, rename, live/offline, paging, pause and return')
+  }finally{await b.close();await host.browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{for(const ext of ['','-wal','-shm'])fs.rmSync(visitFile+ext,{force:true})})

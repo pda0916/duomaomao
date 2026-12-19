@@ -1,5 +1,5 @@
 // Dedicated control page. No user profile, incoming HTTP listener, desktop control or admin API.
-window.startDesk=async function(identity,brokers,limit){
+window.startDesk=async function(identity,brokers,limit,presenceTopic){
   "use strict";
   const A=window.Arena,{enc,dec,root}=A;
   const sign=await crypto.subtle.importKey("jwk",identity,{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
@@ -18,12 +18,46 @@ window.startDesk=async function(identity,brokers,limit){
     const data=enc.encode(JSON.stringify({sig,content}));
     for(const ws of routes)send(ws,topic,data);
   }
+  // Three brokers may deliver the same heartbeat. Coalesce writes outside the room frames.
+  const pendingVisits=new Map(),seenVisit=new Map(),requested=new Map();
+  let visitBudget=64,pageBudget=12,writing=null;
+  function heartbeat(bytes){
+    if(bytes.length>512||visitBudget<=0||pendingVisits.size>=256)return;
+    let m;try{m=JSON.parse(dec.decode(bytes))}catch{return}
+    if(m?.kind!=="presence"||typeof m.from!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(m.from)||
+       !Number.isSafeInteger(m.ts)||typeof m.name!=="string"||!m.name.trim()||m.name.length>12)return;
+    const prev=seenVisit.get(m.from),now=Date.now();
+    if(prev&&(prev.ts>=m.ts||now-prev.at<200&&m.name===prev.name))return;
+    visitBudget--;seenVisit.set(m.from,{ts:m.ts,at:now,name:m.name});
+    pendingVisits.set(m.from,{id:m.from,name:m.name});
+  }
+  async function flushVisits(){
+    if(writing)await writing;
+    if(writing||!pendingVisits.size)return;
+    const batch=[...pendingVisits.values()];pendingVisits.clear();
+    writing=window.recordVisits(batch);
+    try{await writing}catch(e){
+      for(const row of batch)if(!pendingVisits.has(row.id)&&pendingVisits.size<256)pendingVisits.set(row.id,row);
+      throw e;
+    }finally{writing=null}
+  }
+  async function roster(m){
+    const now=Date.now();
+    if(pageBudget<=0||typeof m.request!=="string"||!/^[a-f0-9]{32}$/.test(m.request)||
+       !Number.isSafeInteger(m.page)||m.page<0||m.page>1000000||now-(requested.get(m.from)||0)<500)return;
+    requested.set(m.from,now);pageBudget--;
+    await flushVisits();
+    const result=await window.visitPage(m.from,m.page);
+    if(result)await signed("text/"+m.from,JSON.stringify({kind:"roster",request:m.request,...result}));
+  }
   // Public lobby text only. Keep a small in-memory history. Never log the messages.
   function chat(bytes){
-    if(chatBudget<=0||bytes.length>44000)return;
+    if(bytes.length>44000)return;
     let m;try{m=JSON.parse(dec.decode(bytes))}catch{return}
     if(!m||typeof m.from!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(m.from))return;
     const now=Date.now();
+    if(m.kind==="rosterReq"){roster(m).catch(()=>{});return}
+    if(chatBudget<=0)return;
     if(m.kind==="historyReq"){
       if((recent.get(m.from)||0)>now-8000||!history.length)return;
       recent.set(m.from,now);chatBudget--;
@@ -217,11 +251,13 @@ window.startDesk=async function(identity,brokers,limit){
         if(tag===2&&data[1]===0){
           packet(130,[0,1,...text(root+"in/+/+"),0]);
           packet(130,[0,2,...text(root+"post"),0]);
+          if(presenceTopic)packet(130,[0,3,...text(presenceTopic),0]);
         }
         if(tag===9&&data[2]===0){ws._mpReady=true;change()}
         if(tag===3&&data.length>2){
           const len=data[0]*256+data[1],topic=dec.decode(data.subarray(2,2+len));
           if(topic.startsWith(root+"in/"))inbound(ws,topic.slice(root.length+3),data.subarray(2+len)).catch(()=>{});
+          if(topic===presenceTopic)heartbeat(data.subarray(2+len));
           if(topic===root+"post")chat(data.subarray(2+len));
         }
       }
@@ -236,6 +272,10 @@ window.startDesk=async function(identity,brokers,limit){
   brokers.forEach((_,i)=>mqtt(i));
   setInterval(()=>{
     const now=Date.now();budget=Math.min(48,budget+8);
+    visitBudget=Math.min(64,visitBudget+32);pageBudget=Math.min(12,pageBudget+6);
+    for(const [id,v] of seenVisit)if(now-v.at>20000)seenVisit.delete(id);
+    for(const [id,t] of requested)if(now-t>10000)requested.delete(id);
+    if(pendingVisits.size)flushVisits().catch(()=>console.error("visit storage unavailable"));
     chatBudget=Math.min(16,chatBudget+4);
     for(const [id,t] of recent)if(now-t>10000)recent.delete(id);
     while(history.length&&now-history[0].ts>3600000)history.shift();

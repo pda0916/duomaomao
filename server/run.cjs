@@ -4,9 +4,48 @@ const fs=require('node:fs'),path=require('node:path'),net=require('node:net')
 const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),dir=path.join(process.env.LOCALAPPDATA,'DuomaomaoHost')
 const read=f=>fs.readFileSync(path.join(root,f),'utf8')
+// Latest visit per browser. The local lookup key is never returned to other players.
+function openVisits(file){
+  const {DatabaseSync}=require('node:sqlite'),crypto=require('node:crypto')
+  const db=new DatabaseSync(file)
+  db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
+    CREATE TABLE IF NOT EXISTS visits (player TEXT PRIMARY KEY,name TEXT NOT NULL,login INTEGER NOT NULL,seen INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS by_seen ON visits(seen DESC,player);
+    CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, salt BLOB NOT NULL);
+    INSERT OR IGNORE INTO settings VALUES(1,randomblob(32));`)
+  const salt=db.prepare('SELECT salt FROM settings WHERE id=1').get().salt
+  const key=id=>crypto.createHmac('sha256',salt).update(id).digest('hex')
+  const valid=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(id)
+  const save=db.prepare(`INSERT INTO visits VALUES(?,?,?,?)
+    ON CONFLICT(player) DO UPDATE SET name=excluded.name,
+      login=CASE WHEN excluded.seen-visits.seen>15000 THEN excluded.login ELSE visits.login END,
+      seen=excluded.seen`)
+  const read=db.prepare('SELECT player=? AS me,name,login,seen FROM visits ORDER BY seen DESC,player LIMIT 21 OFFSET ?')
+  const count=db.prepare('SELECT count(*) AS n FROM visits WHERE seen>=?')
+  return {
+    record(batch,now=Date.now()){
+      if(!Array.isArray(batch)||!batch.length||batch.length>256)return
+      db.exec('BEGIN')
+      try{
+        for(const item of batch){
+          if(!valid(item?.id)||typeof item.name!=='string')continue
+          const name=item.name.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,12)
+          if(name)save.run(key(item.id),name,now,now)
+        }
+        db.exec('COMMIT')
+      }catch(e){db.exec('ROLLBACK');throw e}
+    },
+    page(id,page,now=Date.now()){
+      if(!valid(id)||!Number.isSafeInteger(page)||page<0||page>1000000)return null
+      const rows=read.all(key(id),page*20)
+      return {now,page,online:count.get(now-15000).n,more:rows.length>20,rows:rows.slice(0,20)}
+    },
+    close(){db.close()}
+  }
+}
 const roomsMax=4
 const args=['--site-per-process','--disable-renderer-backgrounding','--disable-background-timer-throttling','--disable-background-networking','--disable-features=CalculateNativeWinOcclusion','--mute-audio']
-async function boot({testKey,namespace,brokers,errors=[]}={}){
+async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
   const identity=testKey||JSON.parse(fs.readFileSync(path.join(dir,'identity.json'),'utf8'))
   const source=read('index.html'),lib=read('arena.js')
   if(!testKey&&(!lib.includes(identity.x)||!lib.includes(identity.y)))throw Error('Local key and published verification key differ')
@@ -33,13 +72,21 @@ async function boot({testKey,namespace,brokers,errors=[]}={}){
     page.on('pageerror',e=>{if(errors.length<15){errors.push(e.message);console.error('engine',String(e.stack).slice(0,480))}})
     page.on('console',m=>{if(m.text().startsWith('room init'))console.error(m.text().slice(0,190))})
     await page.goto('https://localhost/')
+    const visits=openVisits(testKey?(visitFile||':memory:'):path.join(dir,'players.sqlite'))
+    browser.once('disconnected',()=>visits.close())
+    await page.exposeBinding('recordVisits',({frame},batch)=>{
+      if(frame===page.mainFrame())visits.record(batch)
+    })
+    await page.exposeBinding('visitPage',({frame},id,n)=>{
+      if(frame===page.mainFrame())return visits.page(id,n)
+    })
     await page.addScriptTag({content:testKey?lib.replace(/const signingKey=.*?;/,'const signingKey='+JSON.stringify({kty:identity.kty,x:identity.x,y:identity.y,crv:identity.crv})+';').replace('duomaomao/pda0916/pc1/',namespace):lib})
     await page.addScriptTag({content:read('server/controller.js')})
-    await page.evaluate(args=>window.startDesk(...args),[identity,relay,roomsMax])
+    await page.evaluate(args=>window.startDesk(...args),[identity,relay,roomsMax,testKey?namespace+'chat':'duomaomao/pda0916/chat'])
     return {browser,page,errors}
   }catch(err){await browser.close();throw err}
 }
-module.exports={boot,read,args}
+module.exports={boot,read,args,openVisits}
 if(require.main===module){
   const pipe=net.createServer(socket=>socket.destroy())
   pipe.once('error',err=>{process.exit(err.code==='EADDRINUSE'?0:1)})

@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-251">
+<meta name="build-version" content="1219-252">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -1022,7 +1022,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <span class="mpAvaWrap"><button id="mpAvatarBtn" type="button" title="拍大頭照或上傳照片" aria-label="拍大頭照或上傳照片">📷</button><button id="mpAvatarRemove" type="button" title="移除大頭照" aria-label="移除大頭照">×</button></span>
           <input type="file" id="mpAvatarFile" accept="image/*" hidden>
           <input class="mpInput" id="mpName" type="text" maxlength="12" aria-label="你的暱稱" placeholder="輸入暱稱" autocomplete="off">
-          </div><button class="mpBtn" id="mpCreate" type="button">建立房間</button>
+          </div><p class="visitNote">暱稱與上線時間會保存在遊戲伺服器，所有玩家都能查看。請用暱稱，避免填寫真名。</p><button class="mpBtn" id="mpCreate" type="button">建立房間</button>
         <div id="mpRoomListWrap">
           <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px">
             <span class="mpLabel" style="font-weight:900;color:#8fd8c2">加入房間</span>
@@ -1049,12 +1049,15 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-251</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-252</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
-          <section id="onlineRoster" aria-label="在線玩家" hidden>
-            <div class="onlineTitle">在線玩家<small>每 5 秒更新</small></div>
-            <ul id="onlineNames" aria-label="玩家暱稱"></ul>
+          <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
+            <div class="onlineTitle">玩家上線紀錄<small>台灣時間</small></div>
+            <div id="visitStatus" role="status"></div>
+            <ul id="onlineNames" aria-label="玩家暱稱與上線時間"></ul>
+            <div id="visitPages" hidden><button type="button" id="visitPrev">上一頁</button><span id="visitPage"></span><button id="visitNext" type="button">下一頁</button></div>
+          </section>
           </section>
           <div id="voicePanel" role="group" aria-label="公開語音">
             <div class="voiceLine">
@@ -1142,11 +1145,18 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   #onlineRoster[hidden]{display:none}
   .onlineTitle{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:800}
   .onlineTitle small{font-size:12px;color:#afbfda;font-weight:500}
-  #onlineNames{padding:0;margin:8px 0 0;max-height:min(28dvh,210px);overflow:auto;touch-action:pan-y;list-style:none}
-  #onlineNames li{display:flex;align-items:center;gap:9px;padding:8px 4px;font-size:15px;line-height:1.4}
-  #onlineNames li+li{border-top:1px solid #ffffff12}
-  #onlineNames bdi{overflow-wrap:anywhere;min-width:0}
-  #onlineNames small{margin-left:auto;padding:1px 8px;border-radius:12px;color:#88f1d2;background:#234341;flex:none}
+  #menuWrap .visitNote,#visitStatus{font-size:12px;line-height:1.55;color:#bbc9e3;margin:6px 0 10px}
+  #onlineNames{padding:0;margin:6px 0 0;max-height:min(42dvh,380px);overflow:auto;touch-action:pan-y;list-style:none}
+  #onlineNames li{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:10px 2px;font-size:15px;line-height:1.4}
+  #onlineNames li+li{border-top:1px solid #ffffff1c}
+  #onlineNames bdi{overflow-wrap:anywhere;min-width:0;font-weight:800}
+  #onlineNames small{font-size:12px;font-weight:700;color:#88f1d2;background:#234341;padding:2px 8px;border-radius:12px}
+  #onlineNames .away:before{background:#93a3bf}
+  #onlineNames .away small{color:#d1dbef;background:#29364f}
+  #onlineNames time{grid-column:2/-1;font-size:12px;line-height:1.5;color:#c4d2ec;font-variant-numeric:tabular-nums}
+  #visitPages:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px;font-size:13px}
+  #menuWrap #visitPages button{padding:8px 12px;border:1px solid #485979;border-radius:12px;background:#20314e;color:white;cursor:pointer;font-size:13px}
+  #menuWrap #visitPages button:disabled{opacity:.45;cursor:default}
   #mpChatLog{height:224px;overflow-y:auto;-webkit-overflow-scrolling:touch;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:7px}
   .mpChatEmpty{margin:auto;color:rgba(255,255,255,.72);font-size:13px;text-align:center;line-height:1.5}
   .mpChatMsg{display:flex;gap:6px;align-items:flex-start;max-width:100%}
@@ -6003,7 +6013,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-251"></script>
+<script src="arena.js?v=1219-252"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -16567,6 +16577,7 @@ function mpSetMenuHidden(hidden){
   mpLobbyPaused=hidden;
   if(hidden){
     mpPlayingName=mpName();
+    resetVisits();
     clearInterval(mpLobbyTimer);mpLobbyTimer=0;
   }else{
     mpChatHistAt={};
@@ -16635,7 +16646,8 @@ function mpDiscConnect(url,idx){
         if(topic===mpLobbyTopic()&&window.Arena){pcListing(obj,ws);continue}
         if(pcInbox&&topic.startsWith(Arena.root+"text/")){
           if(obj)Arena.verify(obj).then(m=>{
-            if(m&&(m.kind==="msg"||m.kind==="history"))mpChatReceive(m,ws);
+            if(m?.kind==="roster")acceptVisits(m);
+            else if(m&&(m.kind==="msg"||m.kind==="history"))mpChatReceive(m,ws);
           }).catch(()=>{});
           continue;
         }
@@ -16691,31 +16703,71 @@ function onlineRemember(id,name){
   const label=typeof name==="string"?name.trim().slice(0,12):"";
   mpChatPresence.set(id,{name:label||"玩家",seen:Date.now()});
 }
+var visits={page:0,request:null,asked:0,received:0,data:null};
+function resetVisits(){
+  visits={page:0,request:null,asked:0,received:0,data:null};
+  onlineRendered="";
+}
+function visitTime(ms){
+  return new Date(ms+8*3600000).toISOString().slice(0,19).replace("T"," ").replaceAll("-","/");
+}
+function acceptVisits(m){
+  if(mpLobbyPaused||$("onlineRoster").hidden||!visits.request||m.request!==visits.request||
+     m.page!==visits.page||!Array.isArray(m.rows)||m.rows.length>20||!Number.isSafeInteger(m.now))return;
+  visits.data=m;visits.request=null;visits.received=Date.now();
+  onlineRender();
+}
 function onlineRender(){
   const panel=$("onlineRoster"),list=$("onlineNames");
-  if(panel.hidden)return;
-  const names=[...mpChatPresence.entries()].filter(([id])=>id!==mpChatId).map(([,p])=>p.name);
-  names.sort((a,b)=>a.localeCompare(b,"zh-Hant"));
-  names.unshift(mpName().slice(0,12));
-  const key=JSON.stringify(names);
+  if(panel.hidden||mpLobbyPaused)return;
+  const now=Date.now();
+  if(pcInbox&&now-visits.asked>=5000){
+    visits.asked=now;visits.request=Arena.random();
+    mpChatPublish({kind:"rosterReq",request:visits.request,from:mpChatId,page:visits.page},Arena.root+"post");
+  }
+  const data=now-visits.received<12000?visits.data:null;
+  const rows=data?data.rows:[...mpChatPresence].map(([id,p])=>({name:p.name,me:id===mpChatId}));
+  const pending=!data&&pcInbox&&now-visits.asked<3500;
+  const key=JSON.stringify([data?.now,rows,pending,visits.page]);
   if(onlineRendered===key)return;
   onlineRendered=key;
+  $("visitStatus").textContent=data?"在線 "+data.online+" 人 · 最近連線優先":pending?"正在讀取上線紀錄…":"暫時只顯示目前連線的玩家";
   const top=list.scrollTop;
-  list.replaceChildren(...names.map((name,i)=>{
-    const row=document.createElement("li"),label=document.createElement("bdi");
-    label.textContent=name;row.append(label);
-    if(i===0){const badge=document.createElement("small");badge.textContent="你";row.append(badge)}
+  list.replaceChildren(...rows.map(p=>{
+    const row=document.createElement("li"),label=document.createElement("bdi"),badge=document.createElement("small");
+    const live=!data||data.now-p.seen<=15000;
+    row.classList.toggle("away",!live);
+    label.textContent=p.name+(p.me?"（你）":"");
+    badge.textContent=live?"在線":"離線";row.append(label,badge);
+    if(data){
+      for(const [title,ms] of [["上次上線",p.login],["最後在線",p.seen]]){
+        const el=document.createElement("time");el.dateTime=new Date(ms).toISOString();
+        el.textContent=title+"  "+visitTime(ms);row.append(el);
+      }
+    }
     return row;
   }));
   list.scrollTop=top;
+  $("visitPages").hidden=!visits.page&&!data?.more;
+  $("visitPrev").disabled=!visits.page;
+  $("visitNext").disabled=!data?.more;
+  $("visitPage").textContent="第 "+(visits.page+1)+" 頁";
 }
+function visitTurn(delta){
+  if(mpLobbyPaused||$("onlineRoster").hidden)return;
+  const n=visits.page+delta;
+  if(n<0||delta>0&&!visits.data?.more)return;
+  resetVisits();visits.page=n;$("onlineNames").scrollTop=0;onlineRender();
+}
+$("visitPrev").onclick=()=>visitTurn(-1);
+$("visitNext").onclick=()=>visitTurn(1);
 $("mpChatState").addEventListener("click",()=>{
   const panel=$("onlineRoster");
-  panel.hidden=!panel.hidden;
+  panel.hidden=!panel.hidden;resetVisits();
   $("mpChatState").setAttribute("aria-expanded",String(!panel.hidden));
   mpChatUpdateState();
 });
-$("mpName").addEventListener("change",()=>mpChatPublishPresence());
+$("mpName").addEventListener("change",()=>{mpEnsureName();mpChatPublishPresence()});
 function mpChatAnyReady(){
   return Object.keys(mpDiscSockets).some(function(k){
     var ws=mpDiscSockets[k]; return ws&&ws._mpReady&&ws.readyState===1;
@@ -16732,14 +16784,14 @@ function mpChatUpdateState(){
   const btn=$("mpChatState");
   btn.disabled=!mpChatAnyReady();
   if(btn.disabled){
-    mpChatPresence.clear();onlineRendered="";
+    mpChatPresence.clear();resetVisits();
     $("onlineNames").replaceChildren();$("onlineRoster").hidden=true;
     btn.setAttribute("aria-expanded","false");btn.removeAttribute("aria-label");
     mpChatSetState("連線中…");return;
   }
   const count=mpChatOnlineCount();
   mpChatSetState("在線 "+count+" 人");
-  btn.setAttribute("aria-label",($("onlineRoster").hidden?"查看":"收起")+"在線玩家名單，共 "+count+" 人");
+  btn.setAttribute("aria-label",($("onlineRoster").hidden?"查看":"收起")+"玩家上線紀錄，目前在線 "+count+" 人");
   onlineRender();
 }
 function mpChatPublishPresence(via){
@@ -17873,7 +17925,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-251）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-252）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -22350,6 +22402,7 @@ $("autoJoinHome").addEventListener("click",function(){
     var savedName="";
     try{ savedName=(localStorage.getItem("hideSeekName")||"").trim(); }catch(e){}
     if(savedName) $("mpName").value=savedName.slice(0,12);
+    else mpEnsureName();
     var room=new URLSearchParams(window.location.search).get("room");
     if(!room&&window.location.hash){
       room=new URLSearchParams(window.location.hash.replace(/^#/,"")).get("room");
@@ -23905,7 +23958,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-251";
+  var BUILD="1219-252";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
