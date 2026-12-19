@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-244">
+<meta name="build-version" content="1219-245">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -1049,7 +1049,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-244</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-245</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -5983,7 +5983,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-244"></script>
+<script src="arena.js?v=1219-245"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -6128,10 +6128,10 @@ var MESH_COLLIDERS = [];   /* 依每個模型實際範圍生成的精準碰撞�
 /* 辦公室範圍（只保留辦公室地圖，房間地圖已移除） */
 var ROOM = { x:4, z:3, h:3 };
 /* 大型多房間地圖的邊界比單一房間大很多，套用地圖時依地圖調整 */
-var MAP_BOUNDS={ home:[3.2,7.2], office2:[7,5], vale:[16,12], marvelhq:[11,8], marvelcity:[11,8], yangmei:[8,10],marvelspace:[11,8], onepiece:[11,8] };
+var MAP_BOUNDS={ home:[3.2,7.2], office2:[7,5], vale:[16,12], marvelhq:[11,8], marvelcity:[11,8], yangmei:[8,10],marvelspace:[11,8], onepiece:[11,8], infinity:[11,8,6.6] };
 function hideSecs(){ return 30; }    /* 躲藏 30 秒（所有地圖） */
 function seekSecs(){ return 180; }  /* 鬼找人 180 秒（所有地圖） */
-function mapSpeedMul(){ if(currentBase==="vale")return 1.7; if(currentBase==="onepiece")return 1.45; if(currentBase==="yangmei")return 1.35; if(currentBase==="marvelhq"||currentBase==="marvelcity"||currentBase==="marvelspace")return 1.45; if(currentBase==="office2")return 1.25; return 1; }
+function mapSpeedMul(){ if(currentBase==="vale")return 1.7; if(currentBase==="onepiece"||currentBase==="infinity")return 1.45; if(currentBase==="yangmei")return 1.35; if(currentBase==="marvelhq"||currentBase==="marvelcity"||currentBase==="marvelspace")return 1.45; if(currentBase==="office2")return 1.25; return 1; }
 
 function buildVale(){
   /* ===== 寶可夢道館競技場（C版示意圖逐項對照） =====
@@ -7416,6 +7416,603 @@ function buildOnePiece(){
 }
 
 
+function buildInfinityCastle(){
+  /* ===== 鬼滅之刃・無限城（C版示意圖逐項對照） =====
+     日式建築迷宮、多層樓梯走廊、倒置房間、紫色傳送門、燈籠、藤花、
+     琵琶與鳴女、眼睛牆；高度比其他地圖高（天花板 6.6 公尺、三層樓：
+     地面／二樓 1.9／三樓 3.8，樓梯連通）。人物分散擺放各樓層角落，
+     不擠中央：炭治郎/禰豆子/善逸/伊之助（庭院）、義勇/忍/煉獄/宇髄/
+     無一郎（一樓和室）、蜜璃/小芭內/實彌/悲鳴嶼（二樓迴廊）、
+     鳴女/無慘/猗窩座（三樓）。皆原創造型＋經典配色配件（市松羽織、
+     竹筒、黃色三角羽織、野豬頭、火焰羽織、蝴蝶羽織等），
+     不複製官方圖案/標誌/文字。 */
+  const W=createWorld("infinity","鬼滅之刃・無限城","無限城・三層樓梯・柱與鬼分散各層",[0,6.2],[-2.2,6.4]),R=W.root,P=Math.PI,H=P/2;
+  const WOOD=0x8a5a34,WOODD=0x5a3a22,WOODL=0xc98a4b,CREAM=0xf3e6c8,PAPER=0xf7ecd2,RED=0xb8322e,GOLD=0xd9a83c,SKIN=0xffcf9e,BLACK=0x24232a,WHITE=0xffffff,PURP=0x8a5cf6,PURPD=0x4a2a7a,TEAL=0x2e7f7a;
+  function add(g,m,x,y,z){g.add(m);if(x!==undefined)m.position.set(x,y,z);return m}
+  function orb(g,x,y,z,a,b,d,c,rough){let m=new THREE.Mesh(new THREE.SphereGeometry(1,18,13),mat(c,rough===undefined?.72:rough));m.geometry.scale(a,b,d);m.castShadow=true;m.receiveShadow=true;return add(g,m,x,y,z)}
+  function bx(g,x,y,z,w,h,d,c){let m=box(w,h,d,c,x,y,z);g.add(m);return m}
+  function cy(g,x,y,z,rt,rb,h,c,seg){let m=cyl(rt,rb,h,c,x,y,z,seg||20);g.add(m);return m}
+  function cone(g,x,y,z,r,h,c){return cy(g,x,y,z,.012,r,h,c,12)}
+  function glow(g,x,y,z,a,b,d,c,op){let m=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:op===undefined?.9:op}));m.geometry.scale(a,b,d);m.userData.noCollider=true;return add(g,m,x,y,z)}
+  function eyes(g,y,z,dx,s,c){for(let q of[-1,1]){orb(g,q*dx,y,z,.062*s,.095*s,.04*s,c||0x241b3a);glow(g,q*dx-.02*s,y+.035*s,z+.035*s,.022*s,.028*s,.014*s,0xffffff)}}
+  function limb(g,x,y,z,len,r,c,rz,rx){let m=cy(g,x,y,z,r,r*.82,len,c,12);m.rotation.z=rz||0;m.rotation.x=rx||0;return m}
+  function smile(g,y,z,w,c){let m=add(g,new THREE.Mesh(new THREE.TorusGeometry(w,w*.16,8,20,P),mat(c||0x7a3b2e,.6)),0,y,z);m.rotation.z=P;m.userData.noCollider=true;return m}
+  function place(k,n,x,z,w,d,h,side,camo){return W.landmark(k,n,x,z,w,d,h,side,camo)}
+  const coll=new THREE.Group();R.add(coll);W.colliderGroup=coll;
+  const anim={bob:[],lanterns:[],portals:[],eyes:[],sway:[]};
+  const F2=1.9,F3=3.8; /* 二樓/三樓地板高度 */
+
+  /* ---------- 地面：木地板＋榻榻米和室＋石庭院＋紫色傳送陣 ---------- */
+  const floorTex=canvasTex(1408,1024,c=>{
+    let seed=1219245,rand=()=>((seed=seed*16807%2147483647)/2147483647);
+    c.translate(704,512);c.scale(64,64);
+    c.fillStyle="#6e4a2c";c.fillRect(-11,-8,22,16);
+    /* 北側和室木地板＋榻榻米 */
+    for(let j=-8;j<-1;j++){c.fillStyle=j%2?"#8a5f38":"#7d5530";c.fillRect(-11,j,22,1);
+      c.strokeStyle="rgba(60,36,18,.6)";c.lineWidth=.04;c.beginPath();c.moveTo(-11,j);c.lineTo(11,j);c.stroke()}
+    for(let i=0;i<8;i++)for(let j=0;j<3;j++){let x=-10.4+i*2.65,z=-7.6+j*2.15;
+      c.fillStyle=(i+j)%2?"#c9bd8a":"#bfb183";c.fillRect(x,z,2.45,1.95);
+      c.strokeStyle="#5a6e46";c.lineWidth=.09;c.strokeRect(x,z,2.45,1.95)}
+    /* 南側石庭院 */
+    c.fillStyle="#4a4258";c.fillRect(-11,-1,22,9);
+    for(let i=0;i<260;i++){let x=-10.8+rand()*21.6,z=-.8+rand()*8.6;
+      c.fillStyle=["#5a5170","#3e3750","#665c7e","#554a6e"][i%4];
+      c.beginPath();c.ellipse(x,z,.32+rand()*.5,.24+rand()*.36,rand()*3,0,P*2);c.fill();
+      c.strokeStyle="rgba(20,14,34,.55)";c.lineWidth=.035;c.stroke()}
+    /* 中央參道＋紫色傳送陣 */
+    c.fillStyle="#7a6a8e";c.fillRect(-1.1,-1,2.2,9);
+    c.strokeStyle="#d9c8ff";c.lineWidth=.07;c.strokeRect(-1.1,-1,2.2,9);
+    for(let r of[1.7,1.25,.8]){c.strokeStyle="rgba(168,110,255,.9)";c.lineWidth=.1;
+      c.beginPath();c.arc(0,3.4,r,0,P*2);c.stroke()}
+    for(let i=0;i<8;i++){let a=i*P/4;c.fillStyle="#c9a8ff";
+      c.beginPath();c.arc(Math.sin(a)*1.45,3.4+Math.cos(a)*1.45,.13,0,P*2);c.fill()}
+    /* 藤花瓣散落 */
+    for(let i=0;i<180;i++){c.fillStyle=["#b48ae8","#9a6ad8","#cdb0f2"][i%3];
+      c.beginPath();c.ellipse(-10.8+rand()*21.6,-.6+rand()*8.4,.07,.045,rand()*3,0,P*2);c.fill()}
+  });
+  let floor=add(R,new THREE.Mesh(new THREE.PlaneGeometry(22,16),mat(0xffffff,.7,{map:floorTex})),0,0,0);
+  floor.rotation.x=-H;floor.receiveShadow=true;floor.userData.noCollider=true;
+
+  /* ---------- 四面牆：障子門格窗＋木樑（北牆眼睛牆） ---------- */
+  const shojiTex=canvasTex(1024,512,c=>{
+    c.fillStyle="#3a2a44";c.fillRect(0,0,1024,512);
+    for(let i=0;i<8;i++){let x=i*128;
+      c.fillStyle=i%2?"#e8dcc0":"#dfd0ae";c.fillRect(x+8,40,112,400);
+      c.strokeStyle="#5a3a22";c.lineWidth=7;c.strokeRect(x+8,40,112,400);
+      c.lineWidth=4;for(let j=1;j<5;j++){c.beginPath();c.moveTo(x+8,40+j*80);c.lineTo(x+120,40+j*80);c.stroke()}
+      c.beginPath();c.moveTo(x+64,40);c.lineTo(x+64,440);c.stroke();
+      c.fillStyle="rgba(255,190,110,.28)";c.fillRect(x+8,40,112,400)}
+    c.fillStyle="#4a2e1c";c.fillRect(0,0,1024,34);c.fillRect(0,446,1024,66);
+    c.fillStyle="#d9a83c";for(let i=0;i<8;i++)c.fillRect(i*128+56,452,16,16);
+  });
+  function wall(x,z,w,ry){
+    let m=add(coll,new THREE.Mesh(new THREE.PlaneGeometry(w,6.6),
+      new THREE.MeshStandardMaterial({map:shojiTex,roughness:.85,side:THREE.DoubleSide})),x,3.3,z);
+    m.rotation.y=ry;m.receiveShadow=true;m.userData.noCollider=true;return m;
+  }
+  wall(0,-8,22,0);wall(0,8,22,P);wall(-11,0,16,H);wall(11,0,16,-H);
+  /* 北牆上層眼睛牆（鳴女的眼睛） */
+  for(let i=0;i<7;i++){
+    let x=-8.4+i*2.8,y=5.55+(i%2)*.55;
+    let eg=new THREE.Group();eg.position.set(x,y,-7.88);coll.add(eg);
+    orb(eg,0,0,0,.52,.34,.1,WHITE).userData.noCollider=true;
+    orb(eg,0,0,.08,.2,.2,.07,[0x8a3ad8,0xd83a5a,0xe8a33a][i%3]).userData.noCollider=true;
+    orb(eg,0,0,.14,.085,.085,.05,BLACK).userData.noCollider=true;
+    glow(eg,-.06,.07,.17,.035,.035,.02,0xffffff);
+    anim.eyes.push(eg);
+  }
+  /* 屋頂：北側瓦屋頂＋南側倒置屋簷 */
+  for(let s of[-1,1]){
+    let roof=bx(coll,0,6.05,-6.1+s*1.55,22.6,.16,3.6,0x2e3448);
+    roof.rotation.x=s*.42;roof.userData.noCollider=true;
+    let ridge=cy(coll,0,6.72,-6.1,.17,.17,22.6,0x3d4666,10);
+    ridge.rotation.z=H;ridge.userData.noCollider=true;
+  }
+  for(let i=0;i<12;i++){let t=bx(coll,-10.2+i*1.85,5.35,-4.35,.5,.1,1.1,0x39415e);
+    t.rotation.x=.42;t.userData.noCollider=true}
+
+  /* ---------- 樓板：二樓（北半）＋三樓（北側）＋欄杆＋柱子 ---------- */
+  function slab(y,zc,depth){
+    let s=bx(coll,0,y-.09,zc,22,.18,depth,WOOD);
+    bx(coll,0,y-.02,zc+depth/2-.06,22,.1,.12,WOODD);           /* 前緣樑 */
+    for(let i=0;i<11;i++)bx(coll,-10+i*2,y-.24,zc,.16,.14,depth-.3,WOODD); /* 樓板下樑 */
+    /* 樓面木板紋 */
+    for(let i=0;i<10;i++){let p=bx(coll,-9.9+i*2.2,y+.012,zc,2.05,.024,depth-.25,i%2?0x9a6a3e:0x8f6136);
+      p.userData.noCollider=true}
+    return s;
+  }
+  slab(F2,-4.5,7);    /* 二樓 z -8..-1 */
+  slab(F3,-6.25,3.5); /* 三樓 z -8..-4.5 */
+  function railing(y,z,gaps){
+    let inGap=x=>gaps.some(g=>x>g[0]&&x<g[1]);
+    for(let x=-10.7;x<=10.7;x+=.55){
+      if(inGap(x))continue;
+      cy(coll,x,y+.32,z,.04,.04,.64,WOODD,8);
+    }
+    let edges=[-11];gaps.forEach(g=>{edges.push(g[0],g[1])});edges.push(11);
+    for(let i=0;i<edges.length;i+=2){
+      let w=edges[i+1]-edges[i];if(w<.3)continue;
+      bx(coll,(edges[i]+edges[i+1])/2,y+.66,z,w,.09,.11,WOODL);
+      bx(coll,(edges[i]+edges[i+1])/2,y+.34,z,w,.06,.07,WOOD);
+    }
+  }
+  railing(F2,-1.08,[[-3.95,-2.05],[9.1,10.65]]);  /* 二樓欄杆，樓梯A/C開口 */
+  railing(F3,-4.58,[[-10.65,-9.1],[2.55,4.45]]);  /* 三樓欄杆，樓梯D/B開口 */
+  /* 支撐柱（可爬） */
+  for(let x=-10.2;x<=10.21;x+=2.55){
+    cy(coll,x,F2/2,-1.28,.17,.19,F2,WOODD,14);
+    cy(coll,x,F2+.06,-1.28,.24,.24,.12,GOLD,14);
+  }
+  for(let x=-10.2;x<=10.21;x+=2.55){
+    if(x>2.2&&x<4.8)continue; /* 樓梯B位置不擋 */
+    cy(coll,x,F2+(F3-F2)/2,-4.78,.15,.17,F3-F2,WOODD,14);
+  }
+  /* 一樓和室屏風隔間（留門口） */
+  function screen(x,z,w,ry){
+    let g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;coll.add(g);
+    bx(g,0,.86,0,w,1.72,.1,PAPER);
+    bx(g,0,1.74,0,w+.08,.1,.16,WOODD);bx(g,0,.05,0,w+.08,.1,.16,WOODD);
+    for(let i=-2;i<=2;i++)bx(g,i*w/5,.86,.06,.06,1.66,.04,WOOD);
+    for(let j=0;j<4;j++)bx(g,0,.28+j*.42,.06,w,.05,.04,WOOD);
+    orb(g,w*.32,.92,.09,.09,.09,.04,0xd83a5a).userData.noCollider=true;
+    return g;
+  }
+  screen(-6.8,-3.6,3.4,0);screen(6.9,-3.6,3.4,0);
+  screen(-3.4,-6.4,2.6,H);screen(3.6,-6.4,2.6,H);
+
+  /* ---------- 樓梯：A 地面→二樓、B 二樓→三樓、C 東側、D 西側 ---------- */
+  function stairs(x,z0,y0,steps,rise,run,width,dir){
+    /* dir=-1 往北上升；每階 19 公分，走得上去 */
+    for(let i=0;i<steps;i++){
+      let top=y0+(i+1)*rise,z=z0+dir*i*run;
+      bx(coll,x,top-.09,z,width,.18,run+.14,i%2?WOODL:WOOD);
+      bx(coll,x,top-.2,z+dir*(run/2),width,.1,.08,WOODD);
+    }
+    /* 扶手柱＋斜扶手 */
+    for(let s of[-1,1]){
+      for(let i=0;i<steps;i+=3){
+        let top=y0+(i+1)*rise,z=z0+dir*i*run;
+        cy(coll,x+s*(width/2-.05),top+.3,z,.04,.04,.62,WOODD,8);
+      }
+      let len=Math.hypot(steps*run,steps*rise);
+      let rail=bx(coll,x+s*(width/2-.05),y0+steps*rise/2+.62,z0+dir*(steps-1)*run/2,.08,.08,len,WOODL);
+      rail.rotation.x=dir*Math.atan2(steps*rise,steps*run);
+      rail.userData.noCollider=true;
+    }
+    /* 樓梯下三角支撐 */
+    bx(coll,x,y0+.3,z0+dir*(steps-1)*run,width-.3,.6,.24,WOODD);
+  }
+  stairs(-3,2.32,0,10,.19,.37,1.7,-1);        /* A：頂階 z≈-1.0 接二樓 */
+  stairs(3.5,-1.78,F2,10,.19,.32,1.7,-1);     /* B：頂階 z≈-4.66 接三樓 */
+  stairs(9.85,3.1,0,10,.19,.44,1.35,-1);      /* C：東側地面→二樓角 */
+  stairs(-9.85,-1.72,F2,10,.19,.3,1.35,-1);   /* D：西側二樓→三樓角 */
+
+  /* ---------- 鳥居＋傳送門＋倒置房間＋浮空階梯 ---------- */
+  {
+    let g=new THREE.Group();g.position.set(0,0,6.9);coll.add(g);
+    for(let s of[-1,1]){cy(g,s*1.5,1.55,0,.17,.2,3.1,RED,14);cy(g,s*1.5,.16,0,.26,.3,.32,BLACK,14)}
+    bx(g,0,3.28,0,4.3,.3,.34,RED);bx(g,0,2.78,0,3.7,.2,.26,RED);
+    bx(g,0,3.02,0,.22,.6,.24,RED);
+    bx(g,0,3.5,0,4.5,.14,.42,BLACK);
+  }
+  function portal(x,y,z,ry,s){
+    let g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;coll.add(g);
+    let ring=add(g,new THREE.Mesh(new THREE.TorusGeometry(1.05*s,.09*s,10,36),
+      new THREE.MeshBasicMaterial({color:PURP,transparent:true,opacity:.92})),0,0,0);
+    ring.userData.noCollider=true;
+    let disc=add(g,new THREE.Mesh(new THREE.CircleGeometry(.98*s,30),
+      new THREE.MeshBasicMaterial({color:0x6a3ad8,transparent:true,opacity:.42,side:THREE.DoubleSide})),0,0,0);
+    disc.userData.noCollider=true;
+    for(let i=0;i<6;i++){let a=i*P/3;
+      glow(g,Math.sin(a)*1.05*s,Math.cos(a)*1.05*s,.06,.09*s,.09*s,.05,0xd9b8ff,.95)}
+    anim.portals.push(g);return g;
+  }
+  portal(-7.6,2.9,1.6,.5,1);portal(7.6,3.6,.6,-.5,1.15);portal(0,5.1,-3.2,0,.85);
+  /* 倒置房間（重力反轉區，懸空裝飾不擋人） */
+  {
+    let g=new THREE.Group();g.position.set(6.6,5.15,3.9);g.rotation.z=P;coll.add(g);
+    bx(g,0,.75,0,3.4,1.5,2.6,PAPER);bx(g,0,1.56,0,3.7,.14,2.9,WOODD);
+    let rf=bx(g,0,1.95,0,4.1,.16,3.3,0x2e3448);rf.rotation.z=.16;
+    for(let s of[-1,1])bx(g,s*1.2,.75,1.33,.85,1.1,.06,0xffe0a8);
+    bx(g,0,.75,1.33,.7,1.3,.06,WOOD);
+    g.traverse(m=>{m.userData.noCollider=true});
+    anim.sway.push({g:g,base:5.15,ph:1.2,amp:.12});
+  }
+  /* 浮空階梯（西側庭院上方） */
+  for(let i=0;i<6;i++){
+    let st=bx(coll,-7.8+i*.62,2.6+i*.42,5.6-i*.3,1.05,.13,.62,i%2?WOODL:WOOD);
+    st.userData.noCollider=true;
+    anim.sway.push({g:st,base:2.6+i*.42,ph:i*.7,amp:.07});
+  }
+  /* 燈籠串＋藤花 */
+  function lantern(x,y,z,c,s){
+    let g=new THREE.Group();g.position.set(x,y,z);coll.add(g);
+    cy(g,0,.34*s,0,.02,.02,.4*s,BLACK,6).userData.noCollider=true;
+    let body=orb(g,0,0,0,.21*s,.27*s,.21*s,c);body.material=mat(c,.55,{emissive:c,emissiveIntensity:.55});
+    body.userData.noCollider=true;
+    cy(g,0,.27*s,0,.1*s,.13*s,.07,BLACK,10).userData.noCollider=true;
+    cy(g,0,-.3*s,0,.12*s,.09*s,.07,BLACK,10).userData.noCollider=true;
+    glow(g,0,0,0,.3*s,.36*s,.3*s,0xffc475,.16);
+    anim.lanterns.push({g:g,ph:x*1.3+z});
+    return g;
+  }
+  for(let i=0;i<9;i++)lantern(-9.6+i*2.4,2.55,-.55,i%2?0xffb84d:0xff8a5a,1);
+  for(let i=0;i<7;i++)lantern(-8.4+i*2.8,4.45,-4.05,i%2?0xc9a8ff:0xffb84d,.9);
+  for(let i=0;i<5;i++)lantern(-6+i*3,3.6,6.2,0xff9a6a,.95);
+  lantern(-3,2.9,2.9,0xffb84d,1.1);lantern(3.5,4.7,-1.2,0xc9a8ff,1);
+  /* 藤花垂簾（二樓欄杆下） */
+  for(let i=0;i<26;i++){
+    let x=-10.4+i*.83;if(x>-4.1&&x<-1.9)continue;
+    let len=.5+((i*37)%10)/14;
+    cone(coll,x,F2-len/2+.05,-.92,.13,len,[0x9a6ad8,0xb48ae8,0x8a5cc8][i%3]).userData.noCollider=true;
+    orb(coll,x,F2+.02,-.92,.17,.11,.17,0x5a8a4a).userData.noCollider=true;
+  }
+  /* 紫色瀑布（北牆兩側） */
+  for(let s of[-1,1]){
+    let fall=add(coll,new THREE.Mesh(new THREE.PlaneGeometry(.85,4.6),
+      new THREE.MeshBasicMaterial({color:0x8a6aff,transparent:true,opacity:.34,side:THREE.DoubleSide})),
+      s*10.55,3.1,-4.6);
+    fall.rotation.y=s*H;fall.userData.noCollider=true;
+    glow(coll,s*10.4,.25,-4.6,.55,.18,.8,0xa88aff,.5);
+  }
+
+  /* ---------- 角色共用：低展示台＋名牌＋身體 ---------- */
+  function pedestal(g,name,color,low){
+    let h=low?.16:.42;
+    cy(g,0,h/2,0,low?.92:.98,low?1.0:1.08,h,WOODD,26);
+    cy(g,0,h+.025,0,.86,.9,.05,color,26);
+    hoop(g,.9,.032,GOLD,0,h+.02,0,H);
+    let plate=add(g,new THREE.Mesh(new THREE.PlaneGeometry(1.1,.32),
+      new THREE.MeshBasicMaterial({map:canvasTex(512,152,c=>{
+        c.fillStyle="#2a1e3e";c.fillRect(0,0,512,152);
+        c.strokeStyle="#d9a83c";c.lineWidth=12;c.strokeRect(10,10,492,132);
+        c.fillStyle="#f3e6c8";c.textAlign="center";c.textBaseline="middle";
+        c.font="bold 68px 'Noto Sans TC',sans-serif";c.fillText(name,256,80);
+      }),transparent:true})),0,low?.1:.24,.96);
+    plate.rotation.x=-.18;plate.userData.noCollider=true;
+    return h+.05;
+  }
+  function figure(key,name,x,z,floorY,color,camo,faceRy,scale,build,low){
+    let side=[0,1];
+    let g=place(key,name,x,z,1.95,1.95,.5,side,camo);
+    g.position.y=floorY;
+    let top=pedestal(g,name,color,low);
+    let ch=new THREE.Group();ch.position.y=top;ch.rotation.y=faceRy;ch.scale.setScalar(scale||1);
+    g.add(ch);build(ch);
+    /* 躲藏點高度跟著樓層（電腦鬼才會走樓梯上來查） */
+    let spot=MAP_SPOTS["infinity"][MAP_SPOTS["infinity"].length-1];
+    spot.peek[1]=floorY+top;spot.eye[1]=floorY+top+.55;
+    return ch;
+  }
+  function body(g,coat,inner,pants){
+    /* 羽織外袍＋內衫＋褲＋腳 */
+    orb(g,0,.62,0,.34,.42,.26,coat);
+    orb(g,0,.66,.13,.2,.34,.15,inner);
+    bx(g,0,.34,.02,.44,.16,.3,coat);
+    for(let s of[-1,1]){
+      limb(g,s*.15,.2,0,.4,.1,pants,s*.1);
+      orb(g,s*.17,.035,.1,.11,.055,.17,0x6e4a2c);
+      limb(g,s*.4,.68,.02,.52,.095,coat,s*.5);       /* 袖子 */
+      orb(g,s*.53,.46,.05,.085,.1,.085,SKIN);        /* 手 */
+    }
+    bx(g,0,.46,.24,.34,.09,.05,WHITE);               /* 腰帶 */
+  }
+  function head(g,skin,hair,hairStyle,eyeC){
+    orb(g,0,1.22,0,.27,.3,.25,skin||SKIN);
+    eyes(g,1.24,.225,.1,1,eyeC);
+    smile(g,1.1,.24,.07);
+    orb(g,-.16,1.13,.2,.06,.04,.03,0xf7a8a8).userData.noCollider=true;
+    orb(g,.16,1.13,.2,.06,.04,.03,0xf7a8a8).userData.noCollider=true;
+    if(hairStyle==="spiky"){orb(g,0,1.42,-.03,.3,.22,.28,hair);
+      for(let i=0;i<7;i++){let a=(i-3)*.42;cone(g,Math.sin(a)*.24,1.58,-.04+Math.cos(a)*.1,.09,.3,hair).rotation.z=-a*.7}}
+    else if(hairStyle==="long"){orb(g,0,1.4,-.05,.3,.24,.28,hair);
+      bx(g,0,.92,-.2,.5,.95,.16,hair);
+      for(let s of[-1,1])bx(g,s*.27,1.02,.02,.13,.7,.2,hair)}
+    else if(hairStyle==="bob"){orb(g,0,1.38,-.04,.31,.27,.29,hair);
+      for(let s of[-1,1])bx(g,s*.27,1.12,0,.14,.42,.24,hair)}
+    else if(hairStyle==="pony"){orb(g,0,1.42,-.04,.29,.22,.27,hair);
+      limb(g,0,1.28,-.3,.62,.11,hair,0,.5)}
+    else if(hairStyle==="flame"){orb(g,0,1.4,-.04,.3,.24,.28,hair);
+      for(let i=0;i<6;i++){let a=(i-2.5)*.4;
+        cone(g,Math.sin(a)*.25,1.6,-.05,.1,.34,i%2?0xd83a2e:hair).rotation.z=-a*.8}}
+    else if(hairStyle==="mohawk"){bx(g,0,1.56,-.02,.16,.3,.5,hair)}
+    else{orb(g,0,1.42,-.04,.29,.21,.27,hair)}
+  }
+  function katana(g,x,y,z,rz,bladeC){
+    let k=new THREE.Group();k.position.set(x,y,z);k.rotation.z=rz;g.add(k);
+    limb(k,0,-.16,0,.34,.035,BLACK,0);
+    cy(k,0,.02,0,.07,.07,.03,GOLD,12);
+    let bl=bx(k,0,.42,0,.045,.78,.012,bladeC||0xdfe8f2);bl.userData.noCollider=true;
+    return k;
+  }
+
+  /* ---------- 庭院四人 ---------- */
+  let tanjiro=figure("tanjiro","炭治郎",-6.5,3.8,0,0x2e7f6e,
+    ["#2e7f6e","#1e3a34","#7a3b2e","#f3e6c8"],.5,1,ch=>{
+    body(ch,0x2e7f6e,0x3a3a44,0x4a3a34);
+    /* 市松格紋羽織 */
+    for(let i=0;i<4;i++)for(let j=0;j<3;j++)
+      if((i+j)%2)bx(ch,-.24+i*.16,.5+j*.24,.245,.15,.22,.03,0x1e3a34).userData.noCollider=true;
+    head(ch,SKIN,0x7a2e2e,"spiky",0xb83a3a);
+    bx(ch,-.14,1.38,.22,.13,.16,.04,0xa84a3a).userData.noCollider=true; /* 額頭疤 */
+    cy(ch,.3,1.12,.14,.055,.055,.1,0xf3e6c8,10).rotation.x=H;          /* 花札耳飾 */
+    katana(ch,.58,.62,.1,-.7,0x2a2a33);
+    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:0,amp:.05,sp:2.4});
+  });
+  figure("nezuko","禰豆子",-4.1,5.9,0,0xf2a8b8,
+    ["#f2a8b8","#3a2a2e","#d86a8a","#f7ecd2"],.25,.88,ch=>{
+    body(ch,0x3a2a2e,0xf2a8b8,0xf7ecd2);
+    for(let i=0;i<3;i++)bx(ch,0,.52+i*.2,.25,.4,.07,.03,0xd86a8a).userData.noCollider=true;
+    head(ch,0xffe3d0,0x2a1e22,"long",0xd86a8a);
+    cy(ch,0,1.1,.26,.05,.05,.24,0x7ab86a,10).rotation.z=H;   /* 竹筒 */
+    orb(ch,-.2,1.48,.16,.07,.07,.05,0xf28ab0);               /* 緞帶 */
+    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:1.4,amp:.04,sp:2});
+  });
+  figure("zenitsu","善逸",5.9,5.4,0,0xf2c83d,
+    ["#f2c83d","#e88a2e","#fff3d6","#5a4632"],-.4,1,ch=>{
+    body(ch,0xf2c83d,0x3a3a44,0x5a4632);
+    for(let i=0;i<6;i++){let a=i*1.05;
+      cone(ch,Math.sin(a)*.22,.72+Math.cos(a)*.18,.26,.07,.16,0xffffff).rotation.x=P}
+    head(ch,SKIN,0xf2b83d,"bob",0x8a5a1e);
+    katana(ch,-.58,.62,.1,.7,0xf7e8a8);
+    bx(ch,.45,.78,-.24,.34,.42,.2,0x8a5a34);                 /* 木箱 */
+  });
+  figure("inosuke","伊之助",8.5,2.7,0,0x8a9ab8,
+    ["#8a9ab8","#f2b8c8","#5a6e8e","#ffcf9e"],-.8,1,ch=>{
+    orb(ch,0,.62,0,.32,.4,.25,SKIN);                          /* 裸上身 */
+    bx(ch,0,.34,0,.46,.2,.32,0x5a6e8e);
+    for(let s of[-1,1]){limb(ch,s*.15,.2,0,.4,.1,0x3a3a44,s*.12);
+      orb(ch,s*.17,.035,.1,.11,.055,.17,SKIN);
+      limb(ch,s*.42,.72,.02,.5,.1,SKIN,s*.75);
+      katana(ch,s*.62,.95,.08,s*-2.4,0xc8d4e2)}               /* 雙刀鋸齒 */
+    orb(ch,0,1.24,0,.3,.32,.3,0x9aa8bc);                      /* 野豬頭 */
+    orb(ch,0,1.16,.27,.15,.12,.1,0xf2b8c8);                   /* 豬鼻 */
+    orb(ch,-.06,1.18,.36,.035,.035,.02,0x8a4a5e);orb(ch,.06,1.18,.36,.035,.035,.02,0x8a4a5e);
+    eyes(ch,1.34,.26,.13,.9,0x2e6ad8);
+    for(let s of[-1,1]){cone(ch,s*.24,1.56,-.02,.09,.24,0x8a9ab8).rotation.z=s*-.4;
+      cone(ch,s*.16,.98,.2,.045,.2,WHITE).rotation.x=P}       /* 獠牙 */
+    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:2.6,amp:.07,sp:3.2});
+  });
+
+  /* ---------- 一樓和室五人（低台，頭不撞二樓樓板） ---------- */
+  figure("giyu","義勇",-8.7,-5.9,0,0x8a2e3a,
+    ["#8a2e3a","#2e4a6e","#24232a","#f3e6c8"],.35,.8,ch=>{
+    body(ch,0x8a2e3a,0x2a2a33,0x3a3a44);
+    bx(ch,-.17,.68,.24,.3,.6,.03,0x2e4a6e).userData.noCollider=true; /* 半半羽織 */
+    for(let i=0;i<3;i++)bx(ch,-.17,.5+i*.2,.26,.3,.06,.02,0x7ab8c8).userData.noCollider=true;
+    head(ch,SKIN,0x1e2430,"pony",0x2e4a8a);
+    katana(ch,.58,.62,.1,-.7,0x4a7ab8);
+  },true);
+  figure("shinobu","忍",-5.3,-3.1,0,0x7a4fd0,
+    ["#7a4fd0","#f7ecd2","#b48ae8","#2a2a33"],.55,.78,ch=>{
+    body(ch,0xf7ecd2,0x2a2a33,0x3a3a44);
+    for(let s of[-1,1]){let wing=orb(ch,s*.48,.72,-.16,.34,.44,.06,0xd9c8f2);
+      wing.rotation.z=s*.5;wing.userData.noCollider=true;
+      orb(ch,s*.55,.9,-.14,.09,.09,.04,0x7a4fd0).userData.noCollider=true}
+    head(ch,0xffe3d0,0x2a2438,"bob",0x7a4fd0);
+    orb(ch,.24,1.5,.1,.11,.07,.05,0xb48ae8);                  /* 蝴蝶髮飾 */
+    orb(ch,.34,1.42,.1,.08,.05,.04,0x7a4fd0);
+    katana(ch,.58,.62,.1,-.9,0xb48ae8);
+  },true);
+  figure("rengoku","煉獄",.4,-6.3,0,0xf28a2e,
+    ["#f28a2e","#d83a2e","#fff3d6","#2a2a33"],0,.82,ch=>{
+    body(ch,0xfff3d6,0x2a2a33,0x3a3a44);
+    for(let i=0;i<5;i++)cone(ch,-.28+i*.14,.34,.24,.08,.24,i%2?0xd83a2e:0xf28a2e).rotation.x=P;
+    head(ch,SKIN,0xf2c83d,"flame",0xd83a2e);
+    katana(ch,.58,.62,.1,-.7,0xd83a2e);
+    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:.8,amp:.04,sp:2.2});
+  },true);
+  figure("uzui","宇髄",5.5,-3.3,0,0x3ab8c8,
+    ["#3ab8c8","#d83a8a","#f2d488","#2a2a33"],-.5,.84,ch=>{
+    body(ch,0x2a2a33,0x3a3a44,0x2a2a33);
+    bx(ch,0,.78,.24,.5,.18,.05,0x3ab8c8).userData.noCollider=true;
+    head(ch,SKIN,0xe8e8f0,"pony",0xd83a8a);
+    bx(ch,0,1.44,.2,.46,.12,.08,0xd9d9e2);                    /* 寶石頭飾 */
+    for(let i=0;i<5;i++)orb(ch,-.18+i*.09,1.44,.26,.04,.05,.03,
+      [0xd83a5a,0x3ab8c8,0xf2d488,0x7ed957,0xb48ae8][i]).userData.noCollider=true;
+    katana(ch,.6,.8,-.1,-2.2,0xdfe8f2);katana(ch,-.6,.8,-.1,2.2,0xdfe8f2);
+  },true);
+  figure("muichiro","無一郎",8.7,-6.4,0,0x5ab8a8,
+    ["#5ab8a8","#2a3a3e","#b8e8dc","#f3e6c8"],-.3,.76,ch=>{
+    body(ch,0x2a3a3e,0x3a4a4e,0x3a4a4e);
+    head(ch,0xffe3d0,0x1e2e2a,"long",0x5ab8a8);
+    for(let s of[-1,1])bx(ch,s*.27,.86,.06,.13,.4,.18,0x5ab8a8); /* 髮尾薄荷 */
+    katana(ch,.58,.62,.1,-.7,0xb8e8dc);
+  },true);
+
+  /* ---------- 二樓迴廊四人 ---------- */
+  figure("mitsuri","蜜璃",-8.5,-2.8,F2,0xf28ab0,
+    ["#f28ab0","#7ed957","#fff3d6","#3a5a3a"],.45,.92,ch=>{
+    body(ch,0xfff3d6,0x2a2a33,0x3a5a3a);
+    head(ch,0xffe3d0,0xf28ab0,"long",0x7ed957);
+    for(let s of[-1,1]){limb(ch,s*.3,1.3,-.18,.66,.09,0xf28ab0,s*.35,.3);
+      orb(ch,s*.42,.98,-.3,.1,.12,.1,0x7ed957)}               /* 三股辮髮尾綠 */
+    katana(ch,.58,.62,.1,-1.3,0xf2b8c8);
+    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:1.9,amp:.05,sp:2.6});
+  });
+  figure("obanai","小芭內",-5.7,-3.5,F2,0x3a3a44,
+    ["#3a3a44","#f7ecd2","#8a9a8a","#24232a"],.3,.9,ch=>{
+    body(ch,0x3a3a44,0x2a2a33,0x2a2a33);
+    for(let i=0;i<3;i++)bx(ch,0,.52+i*.2,.25,.42,.07,.03,0xf7ecd2).userData.noCollider=true;
+    head(ch,SKIN,0x1e1e26,"bob",0xd8b83a);
+    bx(ch,0,1.08,.22,.34,.14,.08,0xf7ecd2);                   /* 繃帶口罩 */
+    /* 鏑丸白蛇繞頸 */
+    let snake=add(ch,new THREE.Mesh(new THREE.TorusGeometry(.24,.055,8,22),mat(WHITE,.6)),0,1.02,.05);
+    snake.rotation.x=H-.4;
+    orb(ch,.26,1.14,.18,.07,.06,.09,WHITE);
+    orb(ch,.3,1.17,.25,.02,.02,.015,0xd83a3a);
+    katana(ch,.58,.62,.1,-.8,0xc8b8e8);
+  });
+  figure("sanemi","實彌",.9,-2.7,F2,0xe8e8f0,
+    ["#e8e8f0","#ffcf9e","#3a3a44","#8a9a8a"],-.15,.95,ch=>{
+    body(ch,0xf7ecd2,SKIN,0x3a3a44);
+    bx(ch,0,.72,.24,.3,.44,.04,SKIN).userData.noCollider=true; /* 敞胸疤痕 */
+    bx(ch,-.06,.78,.27,.2,.035,.02,0xc86a5a).userData.noCollider=true;
+    bx(ch,.05,.64,.27,.16,.035,.02,0xc86a5a).userData.noCollider=true;
+    head(ch,SKIN,0xe8e8f0,"spiky",0x3a3a44);
+    bx(ch,-.12,1.3,.23,.16,.04,.03,0xc86a5a).userData.noCollider=true;
+    katana(ch,.58,.62,.1,-.7,0x7ed957);
+  });
+  figure("gyomei","悲鳴嶼",7.7,-2.9,F2,0x6e7a5a,
+    ["#6e7a5a","#f3e6c8","#8a2e3a","#3a3a44"],-.45,1.08,ch=>{
+    body(ch,0x6e7a5a,0x2a2a33,0x3a3a44);
+    bx(ch,0,.8,.25,.52,.3,.04,0xf3e6c8).userData.noCollider=true;
+    head(ch,0xe8b88a,0x1e1e26,"mohawk",0xf7ecd2);
+    for(let s of[-1,1])orb(ch,s*.1,1.24,.24,.055,.07,.03,0xf7ecd2).userData.noCollider=true;
+    /* 佛珠＋流星錘斧 */
+    for(let i=0;i<8;i++){let a=i*P/4;
+      orb(ch,Math.sin(a)*.2,.98+Math.cos(a)*.16,.26,.04,.04,.04,0x8a2e3a).userData.noCollider=true}
+    limb(ch,.62,.7,.1,.7,.035,0x8a8a92,-.6);
+    orb(ch,.86,.42,.1,.13,.13,.13,0x5a5a62);
+    bx(ch,-.62,.95,.1,.3,.22,.05,0xc8ccd4).rotation.z=.6;
+  });
+
+  /* ---------- 三樓三人：鳴女・無慘・猗窩座 ---------- */
+  let nakime=figure("nakime","鳴女",-7.8,-6.4,F3,0x8a5cf6,
+    ["#8a5cf6","#2a1e3e","#f7ecd2","#24232a"],.4,.92,ch=>{
+    body(ch,0x2a1e3e,0xf7ecd2,0x3a2a4e);
+    head(ch,0xf7e3d0,0x1e1626,"long",0x8a5cf6);
+    bx(ch,0,1.3,.2,.5,.34,.1,0x1e1626);                       /* 瀏海遮眼 */
+    orb(ch,0,1.26,.27,.09,.11,.05,0xd83a8a);                  /* 額頭大眼 */
+    orb(ch,0,1.26,.32,.04,.05,.03,BLACK);
+    /* 琵琶 */
+    let biwa=new THREE.Group();biwa.position.set(.18,.55,.34);biwa.rotation.z=-.5;ch.add(biwa);
+    orb(biwa,0,0,0,.3,.38,.12,0xc98a4b);
+    limb(biwa,0,.55,0,.62,.05,0x8a5a34,0);
+    bx(biwa,0,.88,0,.16,.14,.08,WOODD);
+    for(let i=-1;i<=1;i++)bx(biwa,i*.09,.2,.13,.018,.85,.012,0xf7ecd2).userData.noCollider=true;
+    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:.4,amp:.03,sp:1.6});
+  });
+  figure("muzan","無慘",0,-6.6,F3,0x2a1e3e,
+    ["#2a1e3e","#f7ecd2","#d83a5a","#24232a"],0,1.05,ch=>{
+    body(ch,0x24232a,0xf7ecd2,0x1e1e26);
+    bx(ch,0,.8,.25,.34,.36,.04,0xf7ecd2).userData.noCollider=true; /* 白西裝襯衫 */
+    bx(ch,0,.78,.28,.09,.4,.03,0xd83a5a).userData.noCollider=true; /* 紅領帶 */
+    head(ch,0xf7e3d0,0x1e1626,"bob",0xd83a5a);
+    cy(ch,0,1.62,0,.34,.36,.07,WHITE,22);                     /* 白禮帽 */
+    cy(ch,0,1.78,0,.23,.25,.26,WHITE,22);
+    bx(ch,0,1.68,0,.52,.07,.52,0xd83a5a).userData.noCollider=true;
+    for(let s of[-1,1]){limb(ch,s*.55,.95,-.1,.85,.07,0x8a2e4e,s*1.15,.4);
+      cone(ch,s*.95,1.28,-.28,.09,.34,0xd83a5a).rotation.z=s*-1.2} /* 觸手 */
+    glow(ch,0,.85,-.42,.62,.85,.18,0x8a3ad8,.3);              /* 紫色氣場 */
+    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:2.1,amp:.06,sp:1.8});
+  });
+  figure("akaza","猗窩座",7.8,-6.4,F3,0x3a6ad8,
+    ["#3a6ad8","#f7e3d0","#d83a8a","#24232a"],-.4,1,ch=>{
+    orb(ch,0,.62,0,.33,.42,.26,0xf7e3d0);
+    bx(ch,0,.34,0,.46,.2,.32,0x3a6ad8);
+    for(let s of[-1,1]){limb(ch,s*.15,.2,0,.4,.1,0xf7e3d0,s*.12);
+      orb(ch,s*.17,.035,.1,.11,.055,.17,0xf7e3d0);
+      limb(ch,s*.44,.78,.05,.55,.1,0xf7e3d0,s*.95);           /* 拳勢 */
+      orb(ch,s*.68,.95,.08,.11,.11,.11,0xf7e3d0);
+      bx(ch,s*.44,.78,.14,.2,.3,.04,0x3a6ad8).userData.noCollider=true} /* 刺青 */
+    bx(ch,0,.72,.25,.4,.1,.04,0x3a6ad8).userData.noCollider=true;
+    bx(ch,0,.52,.25,.34,.08,.04,0x3a6ad8).userData.noCollider=true;
+    head(ch,0xf7e3d0,0xd83a8a,"spiky",0xf2c83d);
+    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:3.1,amp:.06,sp:3});
+  });
+
+  /* ---------- 其他躲藏地標：琵琶台/藤花棚/寶箱/屏風後/鳥居 ---------- */
+  {
+    let g=place("biwastage","琵琶舞台",-3.4,-6.2,2.6,1.8,.55,[0,1],
+      ["#8a5a34","#c98a4b","#8a5cf6","#f3e6c8"]);
+    g.position.y=F3;
+    bx(g,0,.27,0,2.5,.54,1.7,WOOD);bx(g,0,.57,0,2.6,.07,1.8,WOODL);
+    for(let s of[-1,1])cy(g,s*1.05,.85,-.6,.06,.06,.6,WOODD,10);
+    orb(g,0,.82,.15,.34,.42,.14,0xc98a4b);
+    limb(g,0,1.35,.15,.7,.055,0x8a5a34,0);
+    let spot=MAP_SPOTS["infinity"][MAP_SPOTS["infinity"].length-1];
+    spot.peek[1]=F3+.6;spot.eye[1]=F3+1.1;
+  }
+  {
+    let g=place("wisteria","藤花棚",-9.3,5.6,2.2,1.6,1.5,[1,0],
+      ["#9a6ad8","#b48ae8","#5a8a4a","#8a5a34"]);
+    for(let s of[-1,1])cy(g,s*.9,.75,0,.09,.11,1.5,WOODD,12);
+    bx(g,0,1.55,0,2.3,.12,1.7,WOOD);
+    for(let i=0;i<12;i++){let x=-1+i*.18;
+      cone(g,x,1.15,(i%3-1)*.45,.14,.85,[0x9a6ad8,0xb48ae8,0xcdb0f2][i%3]).userData.noCollider=true}
+    orb(g,0,1.68,0,1.15,.24,.85,0x5a8a4a);
+  }
+  {
+    let g=place("swordstand","日輪刀架",9.4,5.8,1.8,1.2,1.1,[-1,0],
+      ["#5a3a22","#dfe8f2","#d83a2e","#2e7f6e"]);
+    bx(g,0,.5,0,1.7,1.0,.9,WOODD);bx(g,0,1.05,0,1.8,.1,1.0,WOODL);
+    for(let i=0;i<4;i++)katana(g,-.6+i*.4,1.35,.15,(i-1.5)*.22,
+      [0x2a2a33,0xd83a2e,0x4a7ab8,0x7ed957][i]);
+  }
+  {
+    let g=place("torii","鳥居",2.9,6.9,2.4,1.0,1.6,[-1,0],
+      ["#b8322e","#24232a","#f3e6c8","#4a4258"]);
+    bx(g,0,.4,0,1.6,.8,.8,0x554a6e);
+    orb(g,0,1.05,0,.5,.34,.4,0x665c7e);
+    lantern(2.9,1.9,6.9,0xffb84d,.9);
+  }
+
+  /* ---------- 可拖道具：木箱/燈籠/琵琶/葫蘆/飯糰盤/藤花籃 ---------- */
+  const PROP_POS=[[-2.6,4.6],[2.7,4.4],[-6.2,.6],[6.4,.9],[-1.8,-3.4],[1.9,1.8]];
+  PROP_POS.forEach((pp,i)=>{
+    let g=W.prop("infinityProp"+i,pp[0],pp[1],.6,.6);
+    if(i===0){bx(g,0,.3,0,.66,.6,.5,0x8a5a34);bx(g,0,.63,0,.7,.08,.54,WOODD);
+      bx(g,0,.3,.27,.2,.26,.05,GOLD);for(let s of[-1,1])bx(g,s*.24,.3,.26,.07,.6,.04,BLACK)}
+    else if(i===1){orb(g,0,.34,0,.3,.38,.3,0xffb84d);cy(g,0,.74,0,.13,.16,.1,BLACK,12);
+      glow(g,0,.34,0,.42,.5,.42,0xffc475,.18)}
+    else if(i===2){orb(g,0,.3,0,.34,.42,.14,0xc98a4b);limb(g,0,.85,0,.6,.05,0x8a5a34,.3)}
+    else if(i===3){orb(g,0,.26,0,.3,.34,.3,0xd9b878);orb(g,0,.62,0,.19,.22,.19,0xc9a868);
+      cy(g,0,.86,0,.07,.07,.1,0x5a3a22,10)}
+    else if(i===4){cy(g,0,.07,0,.44,.36,.14,0x3a5a8a,20);
+      for(let k=0;k<3;k++){cone(g,-.2+k*.2,.3,(k%2)*.16-.08,.17,.3,WHITE);
+        bx(g,-.2+k*.2,.2,(k%2)*.16+.07,.16,.16,.04,0x1e3a2e)}}
+    else{cy(g,0,.24,0,.42,.32,.48,0xa87c46,16);
+      for(let k=0;k<6;k++)cone(g,Math.sin(k*2.1)*.22,.62,Math.cos(k*2.1)*.22,.13,.4,
+        [0x9a6ad8,0xb48ae8][k%2]).userData.noCollider=true}
+  });
+
+  /* ---------- 動畫：人物律動、燈籠搖、傳送門轉、眼睛眨、倒置房浮 ---------- */
+  W.motion.push(t=>{
+    anim.bob.forEach(b=>{
+      b.g.position.y=b.base+Math.abs(Math.sin(t*b.sp+b.ph))*b.amp;
+      b.g.rotation.y=(b.baseRot||0)+.14*Math.sin(t*b.sp*.5+b.ph);
+    });
+    anim.lanterns.forEach(l=>{l.g.rotation.z=.09*Math.sin(t*1.7+l.ph);
+      l.g.rotation.x=.06*Math.sin(t*1.3+l.ph*1.7)});
+    anim.portals.forEach((p,i)=>{p.rotation.z=t*(.5+i*.17);
+      let s=1+.05*Math.sin(t*2.4+i*2);p.scale.set(s,s,1)});
+    anim.eyes.forEach((e,i)=>{let blink=(Math.sin(t*.9+i*1.7)>.965)?.12:1;
+      e.scale.y+=(blink-e.scale.y)*.35});
+    anim.sway.forEach(s=>{s.g.position.y=s.base+Math.sin(t*1.1+s.ph)*s.amp});
+  });
+
+  /* ---------- 縮圖：俯視無限城（三層樓板＋樓梯＋人物色點） ---------- */
+  const thumbTex=canvasTex(512,384,c=>{
+    c.fillStyle="#1c1430";c.fillRect(0,0,512,384);
+    c.translate(256,192);c.scale(21,21);
+    c.fillStyle="#4a4258";c.fillRect(-11,-8,22,16);
+    c.fillStyle="#6e4a2c";c.fillRect(-11,-8,22,7);
+    c.fillStyle="#8a5f38";c.fillRect(-11,-8,22,3.5);
+    c.strokeStyle="#d9a83c";c.lineWidth=.22;c.strokeRect(-10.8,-7.8,21.6,15.6);
+    c.strokeStyle="#f3e6c8";c.lineWidth=.14;
+    c.beginPath();c.moveTo(-11,-1);c.lineTo(11,-1);c.stroke();
+    c.beginPath();c.moveTo(-11,-4.5);c.lineTo(11,-4.5);c.stroke();
+    c.fillStyle="#c98a4b";
+    c.fillRect(-3.85,-1,1.7,3.5);c.fillRect(2.65,-4.5,1.7,3.2);
+    c.fillRect(9.2,-1,1.35,4.4);c.fillRect(-10.5,-4.5,1.35,3);
+    c.strokeStyle="#8a5cf6";c.lineWidth=.3;
+    c.beginPath();c.arc(0,3.4,1.7,0,P*2);c.stroke();
+    c.fillStyle="#b8322e";c.fillRect(-2.2,6.6,4.4,.55);
+    const dots=[[-6.5,3.8,"#2e7f6e"],[-4.1,5.9,"#f2a8b8"],[5.9,5.4,"#f2c83d"],[8.5,2.7,"#8a9ab8"],
+      [-8.7,-5.9,"#8a2e3a"],[-5.3,-3.1,"#7a4fd0"],[.4,-6.3,"#f28a2e"],[5.5,-3.3,"#3ab8c8"],
+      [8.7,-6.4,"#5ab8a8"],[-8.5,-2.8,"#f28ab0"],[-5.7,-3.5,"#3a3a44"],[.9,-2.7,"#e8e8f0"],
+      [7.7,-2.9,"#6e7a5a"],[-7.8,-6.4,"#8a5cf6"],[0,-6.6,"#d83a5a"],[7.8,-6.4,"#3a6ad8"]];
+    for(let d of dots){c.fillStyle=d[2];c.beginPath();c.arc(d[0],d[1],.82,0,P*2);c.fill();
+      c.strokeStyle="#f3e6c8";c.lineWidth=.15;c.stroke()}
+    c.fillStyle="#c9a8ff";
+    for(let i=0;i<14;i++){c.beginPath();c.arc(-10+i*1.55,-.55,.22,0,P*2);c.fill()}
+  });
+  W.thumb=thumbTex.image.toDataURL("image/jpeg",.85);
+  W.finish();
+}
+
+
 /* ================= 辦公室地圖（照使用者辦公室照片重建） =================
    金屬網架層架（印表機、黃色影印紙盒、鍵盤、主機）、橘色長桌與黑網椅、
    投影機與大投影布幕、玻璃白板、牆邊地上排黑螢幕、紅色滅火器與紅框、
@@ -8342,6 +8939,7 @@ function roomZoneAt(x,z){
   if(currentBase==="marvelcity")return {id:null,name:"城市街道",camoName:"灰色人行道與柏油路",camo:["#c9ccd2","#353a42","#a85a44","#57b8d8"],dist:bestD};
   if(currentBase==="vale")return {id:null,name:"道館大理石",camoName:"白金大理石與紫魔法環",camo:["#e9ebf2","#d9a83c","#c9aef5","#57b8e8"]};
   if(currentBase==="onepiece")return {id:null,name:"千陽號甲板",camoName:"木板甲板與草皮",camo:["#c98a4b","#4cb944","#fff3d6","#d93a30"],dist:bestD};
+  if(currentBase==="infinity")return {id:null,name:"無限城石庭院",camoName:"石庭院與木地板、藤花紫",camo:["#4a4258","#8a5f38","#9a6ad8","#f3e6c8"],dist:bestD};
   if(currentBase==="yangmei")return {id:null,name:"夜市步道",camoName:"夜市石磚",camo:["#555168","#4e4e64","#48495e","#515065"],dist:bestD};
   if(currentBase==="marvelspace")return {id:null,name:"太空站地板",camoName:"深藍合金與青色光條",camo:["#22304a","#57e8ff","#2a3854","#f2b705"],dist:bestD};
   if(activeStation)return {id:null,name:"地板上",camoName:"淺色地板與牆面",camo:["#e8e2d2","#d8cfb8","#f4f2ec","#ffffff"],dist:bestD};
@@ -8425,7 +9023,7 @@ function surfaceCheckPoint(px,pz,sf){
 function elevatedSpotCandidates(){
   var out=[],seen={};
   (typeof SURFACES!=="undefined"?SURFACES:[]).forEach(function(sf){
-    if(sf.noElevated||sf.top<0.34||sf.top>2.15||sf.hw<0.13||sf.hd<0.13)return;
+    if(sf.noElevated||sf.top<0.34||sf.top>ROOM.h-0.85||sf.hw<0.13||sf.hd<0.13)return; /* 無限城二三樓高處也可躲 */
     var key=Math.round(sf.x*3)+","+Math.round(sf.z*3)+","+Math.round(sf.top*5);
     if(seen[key])return; seen[key]=1;
     for(var t=0;t<4;t++){
@@ -8513,7 +9111,8 @@ function makePlayerSearchPoint(){
   p.name=spot?spot.name:p.name;
   p.baseId=spot?spot.baseId:p.baseId;
   p.check=[best.x,best.z];
-  if(currentBase==="twofloor"&&playerPos.y>=1.2&&p.check[1]>-0.78)p.check[1]=-0.95; /* 躲二樓時鬼的檢查點也在二樓，走樓梯上來 */
+  if(currentBase==="twofloor"&&playerPos.y>=1.2&&p.check[1]>-0.78)p.check[1]=-0.95;
+  if(currentBase==="infinity"){ if(playerPos.y>=2.85&&p.check[1]>-4.7)p.check[1]=-4.95; else if(playerPos.y>=1.0&&p.check[1]>-1.2)p.check[1]=-1.45; } /* 無限城躲二三樓，鬼檢查點也在該樓層 */ /* 躲二樓時鬼的檢查點也在二樓，走樓梯上來 */
   p.isPlayerPoint=true;
   return p;
 }
@@ -11032,7 +11631,7 @@ function buildYangmei(){
 
 function initStations(){
   officeProps=movableProps;officeMeshes=movableMeshes;
-  buildHome();buildOffice2();buildVale();buildMarvelHQ();buildMarvelCity();buildYangmei();buildMarvelSpace();buildOnePiece();MAP_BASES=captureBases();
+  buildHome();buildOffice2();buildVale();buildMarvelHQ();buildMarvelCity();buildYangmei();buildMarvelSpace();buildOnePiece();buildInfinityCastle();MAP_BASES=captureBases();
 }
 function switchWorld(base){
   activeStation=stationMaps[base]||null;
@@ -11058,6 +11657,7 @@ function switchWorld(base){
   if(base==="marvelcity"){scene.background.setHex(0x9fd8f7);scene.fog=null;ceilLight.color.setHex(0xfff6e0);lampLight.color.setHex(0xffe0a3);return;}
   if(base==="yangmei"){scene.background.setHex(0x10102e);scene.fog=new THREE.FogExp2(0x211640,.034);ceilLight.position.set(0,4,-2);ceilLight.color.setHex(0xffc475);ceilLight.intensity=30;lampLight.position.set(0,2.95,5);lampLight.color.setHex(0xffa85f);lampLight.intensity=17;return;}
   if(base==="onepiece"){scene.background.setHex(0x8fd8f7);scene.fog=new THREE.Fog(0xbfeaff,26,70);ceilLight.position.set(0,8,0);ceilLight.color.setHex(0xfff6e0);ceilLight.intensity=24;lampLight.position.set(0,3.4,6);lampLight.color.setHex(0xffe0a3);lampLight.intensity=9;moonLight.intensity=2.1;return;}
+  if(base==="infinity"){scene.background.setHex(0x1c1430);scene.fog=new THREE.Fog(0x2a1e44,24,64);ceilLight.position.set(0,6.2,1);ceilLight.color.setHex(0xffd9a8);ceilLight.intensity=30;lampLight.position.set(0,3.2,5);lampLight.color.setHex(0xb48aff);lampLight.intensity=12;moonLight.intensity=1.9;return;}
   if(base==="marvelspace"){scene.background.setHex(0x0a1026);scene.fog=new THREE.FogExp2(0x101a3e,.02);ceilLight.color.setHex(0xbdf3ff);lampLight.color.setHex(0x887aff);return;}
   scene.background.setHex(sea?0x389cab:activeStation?0x100c34:0xe8dcc4);
   scene.fog=sea?new THREE.FogExp2(0x48adbc,.088):null;
@@ -11191,7 +11791,7 @@ function addMeshColliders(group){
     var sx=bb.max.x-bb.min.x, sy=bb.max.y-bb.min.y, sz=bb.max.z-bb.min.z;
     if(sy<0.04) return;                       /* 地板貼紙/膠帶/薄片不擋 */
     if(bb.max.y<=0.12 && sy<0.09) return;     /* 貼地薄裝飾/地毯邊/地板圓環不擋人；12 公分低平台是實體，靠走上小階輔助站上去 */
-    if(bb.min.y>=2.55) return;                /* 天花板設備 */
+    if(bb.min.y>=ROOM.h-0.45) return;          /* 天花板設備（無限城天花板 6.6，三樓樓板也要生成碰撞） */
     if(sx<0.035 && sz<0.035) return;          /* 細桿/小零件 */
     if(sx>ROOM.x*2.2 || sz>ROOM.z*2.2) return;
     /* 可站頂面：軸對齊（斜欄杆/斜面不算）、平面夠大、高度在可站範圍。
@@ -11209,7 +11809,7 @@ function applyMap(base, state){
   if(!Object.prototype.hasOwnProperty.call(stationMaps,base))base="home";
   currentBase=base;
   setOfficeSize(base==="office"&&(!state||state.officePlan===2));
-  if(MAP_BOUNDS[base]){ ROOM.x=MAP_BOUNDS[base][0]; ROOM.z=MAP_BOUNDS[base][1]; }
+  if(MAP_BOUNDS[base]){ ROOM.x=MAP_BOUNDS[base][0]; ROOM.z=MAP_BOUNDS[base][1]; ROOM.h=MAP_BOUNDS[base][2]||3; }
   moonLight.shadow.camera.left=-12; moonLight.shadow.camera.right=12;
   moonLight.shadow.camera.top=10; moonLight.shadow.camera.bottom=-10;
   moonLight.shadow.camera.updateProjectionMatrix();
@@ -11690,6 +12290,17 @@ const MAP_BGM={
       ["2451","2-3. 6-5- 2-.. ..32 | 1-2. 6-8- 6--- ..65 | 2-35 6.5. 2--3 5-2- | 1--- ---- .... ..23"]
     ]
   },
+  infinity:{ // 無限城，琵琶撥弦與夜色五聲音階
+    bpm:96,key:57,minor:true,lead:"bamboo",reply:"silk",back:"haze",swing:.08,
+    bass:"1--- ..5- 8--- ..3-",comp:"1.3. .2.3 5.3. .2..",pick:"1..3 2.35 8..5 3.21",
+    kit:["0 8","4 12","2 6 10 14"],noise:[420,.012,.16,.005],
+    phrases:[
+      ["1635","5--- 3.5. 8--- 5.3. | 2--- 3.2. 1--- ..35 | 6--- 5.6. 8--- 9.8. | 5--- 3--- 2--- 1---"],
+      ["4165","8--- 6.8. a--- 8.6. | 5--- 6.5. 3--- ..56 | 8--- 9.8. 6--- 5.3. | 2--- 3--- 5--- ...."],
+      ["6351","3.5. 8.5. 6--- 5.3. | 2.3. 5.3. 2--- 1.2. | 3.5. 8.9. a--- 8.6. | 5--- 3.2. 1--- ...."],
+      ["2451","2--- 4.2. 5--- 4.3. | 6--- 5.6. 8--- 6.5. | 3--- 2.3. 5--- 3.2. | 1--- ---- ---- ..35"]
+    ]
+  },
   onepiece:{ // 揚帆，六八拍甲板舞曲
     bpm:135,key:60,lead:"reed",reply:"nylon",back:"nylon",
     bass:"1--- ..5- --..",comp:"1.*. *.3. *.*.",pick:"1.32 3.2. 434.",
@@ -11908,7 +12519,7 @@ function bgmStep(cfg,b,i,t,unit,intensity){
   }
   // 不同場景的打擊樂、過門與收尾。躲藏時留空間給腳步、口哨。
   const map=bgm.map,soft=map==="home"||map==="office2"||map==="marvelspace";
-  const snare=soft?"brush":map==="yangmei"||map==="onepiece"?"wood":"snap";
+  const snare=soft?"brush":map==="yangmei"||map==="onepiece"||map==="infinity"?"wood":"snap";
   const groove=(dueling?1:active?.75:.38)*(rest?.45:1);
   if(drums[0].includes(i)&&(active||i===0))
     bgmDrum(map==="yangmei"?"tom":"kick",t,.054*groove,soft?.87:1);
@@ -12285,6 +12896,25 @@ function findPathInner(ax,az,bx,bz){
 }
 /* 兩層樓：起訖在不同樓層時，電腦鬼經樓梯上下樓（一階一階走，高度在 updateSeeker 貼樓梯面） */
 function findPath(ax,az,bx,bz,ay,by){
+  if(currentBase==="infinity" && ay!==undefined && by!==undefined){
+    /* 無限城三層：電腦鬼經樓梯A（地面↔二樓）/樓梯B（二樓↔三樓）上下，
+       不然躲二三樓的人電腦鬼永遠打不到。樓層以高度判定。 */
+    var fl=function(y){ return y>=2.85?2:(y>=1.0?1:0); };
+    var f1=fl(ay), f2=fl(by);
+    if(f1!==f2){
+      var route=[], cx=ax, cz=az, f=f1;
+      var STAIRS=[{x:-3,bot:2.95,top:-1.45},{x:3.5,bot:-1.3,top:-4.95}];
+      while(f!==f2){
+        var up=f<f2, st=STAIRS[up?f:f-1];
+        var approach=up?[st.x,st.bot]:[st.x,st.top];
+        var exit=up?[st.x,st.top]:[st.x,st.bot];
+        route=route.concat(findPathInner(cx,cz,approach[0],approach[1]));
+        route.push(exit);
+        cx=exit[0]; cz=exit[1]; f+=up?1:-1;
+      }
+      return route.concat(findPathInner(cx,cz,bx,bz));
+    }
+  }
   if(currentBase==="twofloor" && ay!==undefined && by!==undefined && (ay<1.2)!==(by<1.2)){
     var up=by>=1.2, sx=TWOFLOOR.stairX;
     var a=up?[sx,TWOFLOOR.stairBottomZ]:[sx,TWOFLOOR.stairTopZ];
@@ -13820,7 +14450,7 @@ function findClimbTarget(){
   function considerWall(nx,nz,dist,ax,az){
     if(dist>0.42) return;
     if(wallBlocked(nx,nz,dist)) return;
-    consider(nx,nz,dist,ROOM.h,ax,az,null,0.18,0.42);
+    consider(nx,nz,dist,currentBase==="infinity"?4.35:ROOM.h,ax,az,null,0.18,0.42); /* 無限城外牆爬到三樓欄杆高就好，不爬到天花板躲電腦鬼 */
   }
   /* 四面牆（距離以人物中心到牆面計，走路貼牆時約 0.10；
      牆邊有踢腳板時約 0.16，家具旁邊繞過去時放寬到 0.42 仍可抓牆貼緊） */
@@ -14801,7 +15431,8 @@ function blowWhistle(){
     var wx=clamp(playerPos.x+Math.cos(ang)*off,0.45-ROOM.x,ROOM.x-0.45);
     var wz=clamp(playerPos.z+Math.sin(ang)*off,0.45-ROOM.z,ROOM.z-0.45);
     if(insideCollider(wx,wz,0.25)){ wx=playerPos.x; wz=playerPos.z; }
-    if(currentBase==="twofloor"&&playerPos.y>=1.2&&wz>-0.78)wz=-1.2;   /* 二樓吹哨，鬼上二樓找附近 */
+    if(currentBase==="twofloor"&&playerPos.y>=1.2&&wz>-0.78)wz=-1.2;
+    if(currentBase==="infinity"){ if(playerPos.y>=2.85&&wz>-4.7)wz=-4.95; else if(playerPos.y>=1.0&&wz>-1.2)wz=-1.45; }   /* 二樓吹哨，鬼上二樓找附近 */
     var spot=makeFreeSpot(wx,wz,0);
     spot.peek[1]=playerPos.y; spot.high=playerPos.y>0.3;
     spot.name="口哨聲附近"; spot.isPlayerPoint=false; spot.isWhistleSpot=true;
@@ -17111,7 +17742,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-244）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-245）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -18101,6 +18732,7 @@ function mpBotGhostHearWhistle(fromId,x,z){
     var wz=clamp(z+Math.sin(ang)*off,0.45-ROOM.z,ROOM.z-0.45);
     if(insideCollider(wx,wz,0.25)){ wx=x; wz=z; }
     if(currentBase==="twofloor"&&wy>=1.2&&wz>-0.78) wz=-1.2;
+    if(currentBase==="infinity"){ if(wy>=2.85&&wz>-4.7)wz=-4.95; else if(wy>=1.0&&wz>-1.2)wz=-1.45; }
     var spot=makeFreeSpot(wx,wz,0);
     spot.peek=[x,wy,wz]; spot.hide=[x,z]; spot.high=wy>0.3; spot.name="口哨聲附近";
     if(ai.mode==="check"){ ai.queue.unshift(spot); return; }  /* 正在揮打檢查：口哨點排下一個，不丟掉 */
@@ -21766,7 +22398,7 @@ function updatePlayer(dt){
           playerPos.y=G.climbBaseY;
           G.climb=false; G.grounded=true; G.vy=0;   /* 爬到底站回地面 */
         }else{
-          playerPos.y=clamp(playerPos.y,G.climbBaseY,Math.min(climbCeil,G.climbBox?G.climbTop:climbCeil));
+          playerPos.y=clamp(playerPos.y,G.climbBaseY,Math.min(climbCeil,G.climbTop||climbCeil));
         }
       }
     }
@@ -23105,7 +23737,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-244";
+  var BUILD="1219-245";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
