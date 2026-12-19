@@ -9,6 +9,17 @@ function controls({at,advance}){
     nearby:x=>{duel.drops[0].x=x;return duelNearbyDrop('b',mpHostNow())},
     gear:()=>[playerHand.weaponId,+$('btnAction').dataset.water,duel.gear.b,duel.models[0].visible],
     rival:()=>mpHostHandle({type:'state',x:0,y:0,z:3,face:0,tick:Date.now()},'c'),
+    checkPick:()=>{
+      updatePrompt();hideSight()
+      const hand=mp.isHost?mp.remotes.b.kid.hand:playerHand
+      const gun=ensureHideGun(hand)
+      return [hand.hideKind,hand.children.filter(c=>c===gun).length,hideShots.seq,hideShots.jets.size,
+        $('btnAction').style.display==='none'?'hidden':$('btnAction').dataset.hideGun]
+    },
+    phase:()=>{
+      mp.phaseEndsAt=Date.now()-1
+      mpCatchUpTimer()
+    },
     seek:()=>{
       MESH_COLLIDERS.length=0;SURFACES.length=0;colliders.length=0
       G.phase=mp.phase='seekPhase'
@@ -77,6 +88,25 @@ async function scenario({a,b,both,send,epoch,map,pages}){
 
   await Promise.all(pages.map(p=>p.reload()))
   await start(true)
+  assert.deepEqual(await both('checkPick'),[[1,1,0,0,'hidden'],[1,1,0,0,'pick']])
+  await a('spray')
+  assert.deepEqual(await a('drain'),[],'Hiders cannot pick a gun')
+  for(let i=1;i<=8;i++){
+    await b('spray')
+    assert.deepEqual(await b('checkPick'),[i%7+1,1,0,0,'pick'])
+  }
+  const picks=await b('drain')
+  assert.equal(picks.length,8)
+  assert(picks.every((m,i)=>m.type==='swing'&&m.pick===i+1&&!m.jet))
+  await a('receive',[picks[7],picks[1],picks[7]])
+  assert.deepEqual(await a('checkPick'),[2,1,0,0,'hidden'])
+  const confirm=await send(a,b)
+  assert.equal(confirm.filter(m=>m.pick).length,1)
+  await a('phase')
+  await send(a,b)
+  await a('receive',[{...picks[7],pick:9}])
+  assert.deepEqual(await both('checkPick'),[[2,1,0,0,'hidden'],[2,1,0,0,'fire']])
+  console.log('PASS all seven choices, wrap, independent pick counter, no prep shots or late changes')
   assert.deepEqual(await both('seek'),['hider','seeker'])
   await b('spray')
   const input=await b('drain')
