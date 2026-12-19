@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-247">
+<meta name="build-version" content="1219-248">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -1049,7 +1049,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-247</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-248</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -5983,7 +5983,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-247"></script>
+<script src="arena.js?v=1219-248"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -17771,7 +17771,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-247）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-248）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -21074,13 +21074,18 @@ function duelBot(id,dt){
     if(target!==ai.target){
       ai.path=[];ai.repath=0;ai.vx=ai.vz=0;
     }
-    if(visible&&(!ai.visible||target!==ai.target))ai.wait=Math.max(ai.wait,rand(.24,.5));
     ai.target=target;ai.visible=visible;ai.scan=rand(.13,.21);
   }
   const t=ai.target&&duelPos(ai.target),escape=grenadeDodge(id,v,ai);
-  if(!t&&!escape){r.run=r.climb=0;return}
+  if(!t&&!escape){ai.tracking=null;r.run=r.climb=0;return}
   const dx=t?t.x-v.x:0,dz=t?t.z-v.z:0,dist=Math.max(.001,Math.hypot(dx,dz));
   const inRange=t&&ai.visible&&Math.hypot(dist,t.y-v.y)<gun.range;
+  // Reacquire after cover, a target change or entering weapon range.
+  if(inRange&&ai.tracking!==ai.target){
+    ai.wait=Math.max(ai.wait,rand(.68,1.04));
+    ai.burst=0;
+  }
+  ai.tracking=inRange?ai.target:null;
   // Keep the body facing the enemy while strafing or backing away.
   let mx=0,mz=0,speed=2.4*mapSpeedMul()*speedBoost(id);
   if(escape){
@@ -21121,18 +21126,21 @@ function duelBot(id,dt){
   }
   ai.x=t.x;ai.z=t.z;ai.lastTarget=ai.target;
   // 電腦同樣每條命三顆，交火後才投擲，錯開每個角色的時機。
-  if(ai.throwAt==null)ai.throwAt=mpHostNow()+rand(3600,8500);
-  if(inRange&&dist>1.8&&dist<7.6&&grenadeLeft(id)&&mpHostNow()>=ai.throwAt&&duelClear(v,t)){
-    const face=Math.atan2(t.x-v.x,t.z-v.z)+rand(-.09,.09);
-    hostGrenade(id,{face,range:dist,n:(duel.throws[id]||0)+1,at:duel.at});
-    ai.throwAt=mpHostNow()+rand(7500,12500);ai.wait=.65;
+  if(ai.throwAt==null)ai.throwAt=mpHostNow()+rand(6500,11000);
+  if(inRange&&ai.wait<=0&&dist>1.8&&dist<7.6&&grenadeLeft(id)&&mpHostNow()>=ai.throwAt&&duelClear(v,t)){
+    const face=Math.atan2(t.x-v.x,t.z-v.z)+rand(-.16,.16);
+    hostGrenade(id,{face,range:clamp(dist+rand(-.85,.85),.3,GRENADE_RANGE),n:(duel.throws[id]||0)+1,at:duel.at});
+    ai.throwAt=mpHostNow()+rand(11500,16500);ai.wait=.9;ai.burst=0;
   }
   if(inRange&&ai.wait<=0&&duelClear(v,t)){
-    const lead=dist/gun.speed*rand(.45,.83),x=t.x-v.x+ai.vx*lead,z=t.z-v.z+ai.vz*lead;
-    v.face=Math.atan2(x,z)+rand(-.05,.05);
-    const pitch=Math.atan2(t.y-v.y,Math.hypot(x,z))+rand(-.022,.022);
+    const lead=dist/gun.speed*rand(.25,.62),x=t.x-v.x+ai.vx*lead,z=t.z-v.z+ai.vz*lead;
+    v.face=Math.atan2(x,z)+rand(-.09,.09);
+    const pitch=Math.atan2(t.y-v.y,Math.hypot(x,z))+rand(-.036,.036);
     duelStrike(id,{at:duel.at,face:v.face,pitch,seq:(duel.seen[id]||0)+1});
-    ai.wait=gun.delay/1000*rand(1.06,1.28);
+    // Fast guns still help, but each short burst leaves a dodge window.
+    if(!ai.burst)ai.burst=Math.random()<.5?3:4;
+    ai.wait=Math.max(.36,gun.delay/1000*1.4)*rand(1,1.16);
+    if(--ai.burst===0)ai.wait+=rand(.42,.72);
   }
   Object.assign(r,{x:v.x,y:v.y,z:v.z,face:v.face,run:v.run,climb:v.climb,hidden:false});
 }
@@ -23774,7 +23782,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-247";
+  var BUILD="1219-248";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
