@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-248">
+<meta name="build-version" content="1219-249">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -1049,7 +1049,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-248</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-249</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -5983,7 +5983,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-248"></script>
+<script src="arena.js?v=1219-249"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -16442,6 +16442,7 @@ function mpRenderRoomList(){
     var sess=mpLoadSession();
     var canRejoin=r.phase!=="lobby"&&((sess&&sess.code===c&&!sess.isHost)||
       (Array.isArray(r.members)&&r.members.some(function(m){ return m.name===mpName(); })));
+    var botSeat=r.phase==="lobby"&&r.players===8&&Array.isArray(r.members)&&r.members.some(m=>m.bot);
     var btn=document.createElement("button");
     btn.type="button"; btn.className="mpRoomCard"; btn.disabled=mine;
     btn.setAttribute("aria-label",(mine?"你的房間 ":(canRejoin?"重新加入遊戲 ":"加入房間 "))+c+"，"+(r.battle?"對戰模式":"躲貓貓")+"，"+(r.mapName||"")+"，"+(r.seekerName||r.hostName||"房主")+" 當鬼，"+r.players+" 人");
@@ -16461,6 +16462,10 @@ function mpRenderRoomList(){
     var tag=document.createElement("span");
     tag.className="mpRoomCardTag"+(r.phase==="lobby"?" wait":" play");
     tag.textContent=mine?"已建立":(r.phase==="lobby"?"🟢 等待中・點我加入":(canRejoin?"🔴 遊玩中・點我重新加入":(r.battle?"🔴 對戰中・點我觀戰":"🔴 遊玩中・點我加入躲藏")));
+    if(botSeat&&!mine){
+      tag.textContent="🟢 可加入・電腦讓位";
+      btn.setAttribute("aria-label",btn.getAttribute("aria-label")+"，可加入，電腦會自動讓位");
+    }
     top.appendChild(code); top.appendChild(tag); info.appendChild(top);
     /* 地圖名＋人數第一行、誰當鬼第二行：鬼名接在地圖名後面太長會被截掉 */
     var sub=document.createElement("span"); sub.className="mpRoomCardSub";
@@ -17771,7 +17776,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-248）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-249）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -18273,6 +18278,11 @@ function mpRejoinStartMsg(fromId,restorePos,wasFound,rejoin,paintOverride){
       pose:rp.pose||0, style:rp.style||"U", hidden:!!rp.hidden,
       found:!!wasFound, rejoin:!!rejoin } };
 }
+// Reserve nothing on a join request. Choose the slot only when admitting a new player.
+function mpLobbyBotSeat(){
+  if(mp.phase!=="lobby"||mp.players.length!==8)return null;
+  return mp.players.filter(p=>p.bot&&!p.host).sort((a,b)=>b.slot-a.slot)[0]||null;
+}
 function mpHostHello(fromId,rawName,resume,rawAvatar,compact){
   if(mp.phase==="end")return;
   mpCatchUpTimer(); /* 重新加入的人拿到的是依實際時間算的剩餘秒數 */
@@ -18292,7 +18302,8 @@ function mpHostHello(fromId,rawName,resume,rawAvatar,compact){
           if(mp.awayPlayers[k].name===name) away=mp.awayPlayers[k];
         });
       }
-      if(!existing&&!sameName&&!away&&mp.players.length>=8){
+      const seatBot=!existing&&!sameName&&!away&&mpLobbyBotSeat();
+      if(!existing&&!sameName&&!away&&!seatBot&&mp.players.length>=8){
         mpDirect(fromId,{ type:"reject", reason:"房間已滿（最多 8 人）" });
         return;
       }
@@ -18348,7 +18359,11 @@ function mpHostHello(fromId,rawName,resume,rawAvatar,compact){
         if(restorePos) mp.lastStates[fromId]=restorePos;
         delete mp.awayPlayers[away.id]; delete mp.awayPlayers[fromId];
       }else{
-        mp.players.push({ id:fromId, name:name, host:false, slot:mpFirstEmptySlot(mp.players), role:"hider", avatar:avatar });
+        const newcomer={id:fromId,name,host:false,slot:seatBot?seatBot.slot:mpFirstEmptySlot(mp.players),role:"hider",avatar};
+        if(seatBot){
+          mp.players[mp.players.indexOf(seatBot)]=newcomer;
+          mpSetSeekerIds(mp.seekerIds.map(id=>id===seatBot.id?fromId:id));
+        }else mp.players.push(newcomer);
         if(duel){duel.hp[fromId]=0;mp.foundIds[fromId]=true;wasFound=true}
       }
       mpSyncRoles();
@@ -23782,7 +23797,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-248";
+  var BUILD="1219-249";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

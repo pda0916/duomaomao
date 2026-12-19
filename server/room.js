@@ -36,7 +36,7 @@ window.pcRoom=function(code,deliver,changed){
   function check(id,name){
     if(mp.phase==="end")return "本局已結束";
     if(player(id))return "";
-    if(mp.players.length>=8)return "房間已滿（最多 8 人）";
+    if(mp.players.length>=8&&!mpLobbyBotSeat())return "房間已滿（最多 8 人）";
     if(mp.players.some(p=>p.name===name.slice(0,12))||Object.values(mp.awayPlayers).some(p=>p.id!==id&&p.name===name.slice(0,12)))return "暱稱已使用，請換一個暱稱";
     return "";
   }

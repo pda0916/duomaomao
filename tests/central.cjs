@@ -143,6 +143,36 @@ async function run(){
     console.log('Lobby',a.room,a.server,a.players.length,a.err)
     assert.equal(a.server,'~pc');assert.equal(a.err,false)
     await check(1,v=>v.rooms.includes(a.room),'list')
+    if(process.argv.includes('--bot-seats')){
+      await call(0,'mode')
+      await check(0,v=>v.mode,'battle')
+      for(let i=1;i<=7;i++)await call(0,'add',i)
+      await check(0,v=>v.players.length===8,'fill')
+      await call(0,'seeker',7)
+      await check(0,v=>v.players[7][1]==='seeker','assign')
+      await list[1].waitForFunction(c=>[...document.querySelectorAll('.mpRoomCard')].some(b=>b.textContent.includes(c)&&b.textContent.includes('電腦讓位')),a.room,{timeout:20000})
+      await call(1,'join',['P1',a.room])
+      await check(1,v=>v.connected,'replace')
+      for(const i of [0,1]){
+        const v=await check(i,v=>v.players.some(p=>p[0]==='P1'),'sync')
+        assert.equal(v.players.length,8)
+        assert.deepEqual(v.players[7].slice(0,2),['P1','seeker'])
+        assert.equal(v.manager,i===0)
+      }
+      await call(2,'join',['P2',a.room])
+      await check(2,v=>v.connected,'second replacement')
+      for(const i of [0,1,2]){
+        const v=await check(i,v=>v.players.some(p=>p[0]==='P2'),'second sync')
+        assert.equal(v.players.length,8)
+        assert.deepEqual(v.players[6].slice(0,2),['P2','hider'])
+        assert.equal(v.players[7][0],'P1')
+      }
+      await call(0,'start')
+      for(const i of [0,1,2])await check(i,v=>v.duel,'start')
+      assert.deepEqual(errors,[])
+      console.log('PASS full lobby: 2 replacements, both teams, manager, listing and battle start')
+      return
+    }
     await list[0].evaluate(()=>{document.getElementById('mpChatInput').value='isolated test';document.getElementById('mpChatSend').click()})
     await list[1].waitForFunction(()=>document.body.textContent.includes('isolated test')&&document.querySelector('.mpChatMsg')?.textContent.includes('isolated test'),null,{timeout:10000})
     await call(1,'join',['P1',a.room]);await check(1,v=>v.connected,'join')
