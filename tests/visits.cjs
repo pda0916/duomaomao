@@ -7,7 +7,37 @@ const {kty,x,y,crv}=testKey,namespace='duomaomao/qa/'+crypto.randomUUID()+'/'
 const lib=read('arena.js').replace(/const signingKey=.*?;/,'const signingKey='+JSON.stringify({kty,x,y,crv})+';').replace('duomaomao/pda0916/pc1/',namespace)
 const html=read('index.html').replaceAll('duomaomao/pda0916/chat',namespace+'chat')
 const visitFile=path.join(os.tmpdir(),'qa-'+crypto.randomUUID()+'.sqlite')
+function checkDurations(){
+  // Upgrade a v252 database without changing its key or losing the existing login.
+  const {DatabaseSync}=require('node:sqlite'),old=new DatabaseSync(visitFile)
+  const salt=crypto.randomBytes(32),id='u0',t=Date.now()-900000
+  const key=crypto.createHmac('sha256',salt).update(id).digest('hex')
+  old.exec('CREATE TABLE settings(id INTEGER PRIMARY KEY,salt BLOB NOT NULL);CREATE TABLE visits(player TEXT PRIMARY KEY,name TEXT NOT NULL,login INTEGER NOT NULL,seen INTEGER NOT NULL)')
+  old.prepare('INSERT INTO settings VALUES(1,?)').run(salt)
+  old.prepare('INSERT INTO visits VALUES(?,?,?,?)').run(key,'Before',t,t+6000)
+  old.close()
+  let db=openVisits(visitFile)
+  const lookup=()=>db.page(id,0,t+15000).rows[0]
+  assert.equal(lookup().me,1)
+  assert.equal(lookup().totalMs,6000)
+  const heartbeat=ms=>db.record([{id,name:'After'}],t+ms)
+  heartbeat(21000);heartbeat(21000);heartbeat(14000)
+  assert.equal(lookup().login,t)
+  assert.equal(lookup().totalMs,21000)
+  heartbeat(36001)
+  assert.equal(lookup().login,t+36001)
+  assert.equal(lookup().totalMs,21000)
+  heartbeat(41001);db.close()
+  db=openVisits(visitFile)
+  assert.equal(lookup().totalMs,26000)
+  assert.equal(db.page(id,0,t+100000).online,0)
+  heartbeat(100000);heartbeat(112500)
+  assert.equal(lookup().totalMs,38500)
+  db.close()
+  console.log('PASS migration, duplicate, stale, 15s boundary, offline gap, restart, totals')
+}
 async function run(){
+  checkDurations()
   const db=openVisits(visitFile),now=Date.now()-600000
   db.record(Array.from({length:23},(_,i)=>({name:'Guest'+i,id:'u'+i})),now)
   db.record([{id:'u0',name:'Renamed'}],now+5000)
@@ -34,6 +64,10 @@ async function run(){
     await a.locator('#mpChatState').click()
     await wait(()=>visits.data?.rows.filter(p=>p.name==='Test A').length===2)
     assert.equal(await a.locator('#onlineNames time').count(),40)
+    assert.equal(await a.locator('#onlineNames .visitDurations strong').count(),40)
+    assert.deepEqual(await a.evaluate(()=>[0,59999,3600000,90061000,360000000].map(visitDuration)),
+      ['00:00:00','00:00:59','01:00:00','25:01:01','100:00:00'])
+    assert(await a.evaluate(()=>$('onlineNames').scrollWidth<=$('onlineNames').clientWidth))
     await c.evaluate(()=>{$('mpName').value='Test B';$('mpName').dispatchEvent(new Event('change'))})
     await wait(()=>visits.data?.rows.some(p=>p.name==='Test B'))
     if(process.env.QA_PNG)await a.locator('#mpChatWrap').screenshot({path:process.env.QA_PNG})
@@ -42,6 +76,8 @@ async function run(){
     await wait(()=>visits.data?.page===1&&visits.data.rows.length===5)
     await a.locator('#visitPrev').click()
     await wait(()=>visits.data?.page===0&&visits.data.online===1&&$('onlineNames').querySelector('.away')?.textContent.includes('Test B'))
+    assert(await a.evaluate(()=>$('onlineNames').querySelector('.away .visitDurations').textContent.includes('上次時長')))
+    assert(await a.evaluate(()=>visits.data.rows.every(p=>p.totalMs>=p.seen-p.login)))
     await a.evaluate(()=>startSoloBattle(false))
     await wait(()=>mpLobbyPaused&&duel&&duelReady())
     await a.waitForTimeout(6500)

@@ -13,14 +13,23 @@ function openVisits(file){
     CREATE INDEX IF NOT EXISTS by_seen ON visits(seen DESC,player);
     CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, salt BLOB NOT NULL);
     INSERT OR IGNORE INTO settings VALUES(1,randomblob(32));`)
+  // Existing rows already carry the last session, so only store earlier sessions here.
+  if(!db.prepare("PRAGMA table_info(visits)").all().some(c=>c.name==='prior_ms')){
+    db.exec('ALTER TABLE visits ADD COLUMN prior_ms INTEGER NOT NULL DEFAULT 0')
+  }
   const salt=db.prepare('SELECT salt FROM settings WHERE id=1').get().salt
   const key=id=>crypto.createHmac('sha256',salt).update(id).digest('hex')
   const valid=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(id)
-  const save=db.prepare(`INSERT INTO visits VALUES(?,?,?,?)
+  const gap=15000
+  const save=db.prepare(`INSERT INTO visits(player,name,login,seen) VALUES(?,?,?,?)
     ON CONFLICT(player) DO UPDATE SET name=excluded.name,
-      login=CASE WHEN excluded.seen-visits.seen>15000 THEN excluded.login ELSE visits.login END,
-      seen=excluded.seen`)
-  const read=db.prepare('SELECT player=? AS me,name,login,seen FROM visits ORDER BY seen DESC,player LIMIT 21 OFFSET ?')
+      prior_ms=visits.prior_ms+CASE WHEN excluded.seen-visits.seen>${gap}
+        THEN max(0,visits.seen-visits.login) ELSE 0 END,
+      login=CASE WHEN excluded.seen-visits.seen>${gap} THEN excluded.login ELSE visits.login END,
+      seen=excluded.seen WHERE excluded.seen>=visits.seen`)
+  const read=db.prepare(`SELECT player=? AS me,name,login,seen,
+    prior_ms+max(0,seen-login) AS totalMs
+    FROM visits ORDER BY seen DESC,player LIMIT 21 OFFSET ?`)
   const count=db.prepare('SELECT count(*) AS n FROM visits WHERE seen>=?')
   return {
     record(batch,now=Date.now()){
@@ -38,7 +47,7 @@ function openVisits(file){
     page(id,page,now=Date.now()){
       if(!valid(id)||!Number.isSafeInteger(page)||page<0||page>1000000)return null
       const rows=read.all(key(id),page*20)
-      return {now,page,online:count.get(now-15000).n,more:rows.length>20,rows:rows.slice(0,20)}
+      return {now,page,online:count.get(now-gap).n,more:rows.length>20,rows:rows.slice(0,20)}
     },
     close(){db.close()}
   }
