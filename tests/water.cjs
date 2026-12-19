@@ -127,6 +127,18 @@ function install(){
         return false
       }
       pressAction()
+      if(!multi){
+        const hit=!test.miss&&!test.blocked
+        requireTest(hideShots.pops.size===(hit?1:0),'Unexpected number of water bursts')
+        if(hit){
+          const kid=test.front?front:human,mesh=[...hideShots.pops][0]
+          requireTest(!kid.group.visible&&!kid.flattenT&&kid.body.scale.y===1,'Shot must remove a hider without squashing')
+          requireTest(mesh.parent===scene&&mesh.position.distanceTo(hidePoint(kid.group.position))<.001,
+            'Water burst missing at the hit position')
+          updateTweens(.7)
+          requireTest(!hideShots.pops.size&&!mesh.parent&&!kid.group.visible,'Water burst did not clear')
+        }
+      }
       if(test.front){
         if(!multi)requireTest(front.found&&!human.found,'First shot must hit only the nearer player')
         const shots=()=>sent.filter(m=>m.type==='swing')

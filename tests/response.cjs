@@ -26,7 +26,12 @@ function controls({at,advance}){
       return G.mpRole
     },
     spray:()=>{$('btnAction').dispatchEvent(new PointerEvent('pointerdown',{button:0,pointerType:'touch'}))},
-    hit:()=>[!!mp.foundIds.a,(mp.myId==='a'?player:mp.remotes.a.kid).flattenT||0]
+    hit:()=>{
+      const kid=mp.myId==='a'?player:mp.remotes.a.kid
+      return [!!mp.foundIds.a,kid.group.visible,kid.flattenT||0,kid.body.scale.y,hideShots.pops.size]
+    },
+    replay:()=>mpOnFound('a','Runner','b'),
+    finishPop:()=>{updateTweens(.7);mpUpdateRemotes(.01);updateCamera(.01)}
   }
 }
 async function scenario({a,b,both,send,epoch,map,pages}){
@@ -83,10 +88,15 @@ async function scenario({a,b,both,send,epoch,map,pages}){
   const result=await a('drain')
   assert(result.some(m=>m.type==='found'&&m.by==='b'&&m.id==='a'))
   await b('advance',160)
-  assert.deepEqual(await b('hit'),[false,0],'Do not flatten without confirmation')
+  assert.deepEqual(await b('hit'),[false,true,0,1,0],'Wait for confirmation before the water burst')
   await b('receive',result)
-  assert.deepEqual(await b('hit'),[true,3],'Late result should take effect immediately on the seeker')
-  assert.deepEqual(await a('hit'),[true,3],'Host confirms first contact without a melee timer')
-  console.log('PASS water shot on press, confirmation at 160ms simulated RTT')
+  const burst=[true,false,0,1,1]
+  assert.deepEqual(await both('hit'),[burst,burst],'Both views show a single burst and hide the unsquashed character')
+  await both('replay')
+  assert.deepEqual(await both('hit'),[burst,burst],'Retries must not double the burst')
+  await both('finishPop')
+  const gone=[true,false,0,1,0]
+  assert.deepEqual(await both('hit'),[gone,gone],'A camera or motion update must not restore a hit character')
+  console.log('PASS water burst, duplicate suppression and cleanup at 160ms simulated RTT')
 }
 run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})

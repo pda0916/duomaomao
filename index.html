@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-259">
+<meta name="build-version" content="1219-260">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -1049,7 +1049,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-259</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-260</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6091,7 +6091,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-259"></script>
+<script src="arena.js?v=1219-260"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -13394,10 +13394,10 @@ function hideGunRecoil(kid,pitch=0){
 function startSwing(kid,pitch=0){hideGunRecoil(kid,pitch)}
 function animateKid(kid, moving, phase, dt, bend, pose){
   if(kid.flattenT>0){
-    /* 被水槍打到：直接被拍扁，持續3秒後消失，不跟在鬼後面 */
+    /* 對戰模式被擊倒：直接被拍扁，持續3秒後消失，不跟在鬼後面 */
     kid.flattenT-=dt;
     var fElapsed=3-Math.max(0,kid.flattenT);   /* 拍扁總共持續3秒 */
-    var squash=Math.min(1,fElapsed/(duel ? .35 : .14)); squash=1-Math.pow(1-squash,3);
+    var squash=Math.min(1,fElapsed/.35); squash=1-Math.pow(1-squash,3);
     var vanish=fElapsed>2.75?Math.min(1,(fElapsed-2.75)/0.25):0;   /* 拍扁停留到2.75秒，最後0.25秒消失 */
     var fxz=(1+0.75*squash)*(1-vanish);
     kid.body.scale.set(Math.max(0.001,fxz),Math.max(0.04,(1-0.93*squash)*(1-vanish*0.5)),Math.max(0.001,fxz));
@@ -14271,7 +14271,7 @@ function endGame(won, title, text){
   paintMode=false; brushActive=false; syncPaintMode();
   $("togglePalette").hidden=true;
   hidePalette();
-  player.group.visible=!player.flattenDone;   /* 被拍扁消失的人結算時不要再出現 */
+  player.group.visible=!player.flattenDone;   /* 被水槍擊中消失的人結算時不要再出現 */
   player.group.scale.setScalar(G.mode==="seek"&&!G.multi?PLAYER_SCALE:HIDDEN_SCALE);
   if(!player.flattenT&&!player.flattenDone) applyPoseInstant(player,0);   /* 結束站回來 */
 
@@ -14302,9 +14302,12 @@ function nearestSpot(maxDist){
 }
 /* 躲貓貓水槍。發射時判定一次，水柱用本機動畫，不逐幀傳送。 */
 const HIDE_FIRE_MS=440;
-const hideShots={next:0,seq:0,sent:new THREE.Vector3(),senders:new Map(),jets:new Set(),hitUntil:0,trigger:null};
+const hideShots={next:0,seq:0,sent:new THREE.Vector3(),senders:new Map(),jets:new Set(),pops:new Set(),focus:null,hitUntil:0,trigger:null};
 function resetHideShots(){
   for(const jet of hideShots.jets)scene.remove(jet);
+  for(const mesh of hideShots.pops)releaseWaterPop(mesh);
+  hideShots.focus=null;
+  clearTimeout(foundPopTimer);$("foundPop").classList.remove("show");
   hideShots.sent.set(Infinity,Infinity,Infinity);
   hideShots.jets.clear();hideShots.senders.clear();
   hideShots.next=hideShots.seq=hideShots.hitUntil=0;hideShots.trigger=null;
@@ -14432,10 +14435,10 @@ function hideLook(dx,dy){
 function hideSoloFound(hider){
   if(hider.found||G.endPending)return;
   hider.found=true;
-  applyPoseInstant(hider,0);hider.baseBodyY=0;
+
   G.found++;
   if(hider.clueIndex!==undefined)clueProps[hider.clueIndex].visible=false;
-  spankEffect(hider,hider.group.position,false);
+  hideWaterPop(hider,hider.group.position);
   sfxFound();
   if(G.found>=3){
     const used=Math.round((performance.now()-G.startTime)/1000);
@@ -14801,14 +14804,13 @@ function detectionRadius(){return (.24+1.12*(1-G.camoMatch))*((G.pose===2)?.65:(
 function companionCaught(c){
   if(c.found) return;
   c.found=true; fpHudCache="";
-  applyPoseInstant(c,0); c.baseBodyY=0;
-  spankEffect(c,c.group.position,false);
+  hideWaterPop(c,c.group.position,c.name);
   /* 其他人(電腦同伴)被抓不跳紅框,只要上方小提示就好 */
   var left=companionHiders().filter(function(h){ return !h.found; }).length+(G.mpFound?0:1);
   showToast("水槍命中！同伴"+c.name+"被找到了，還剩 "+left+" 個躲的人",3000);
   sfxFound(); G.seekerChecks++;
   if(allHideFound()){
-    /* 最後一個被抓也要先看拍扁反應，再結算，不要立刻跳贏家畫面 */
+    /* 最後一個被抓也要先看水槍擊中反應，再結算，不要立刻跳贏家畫面 */
     G.endPending=true;
     afterPlay(function(){
       endGame(false,"全部被找到了！","你和 2 個電腦同伴都被鬼找到了。保護色再像，也逃不過仔細的眼睛，下次躲高處、塗得更像周圍一點！");
@@ -14819,7 +14821,7 @@ function companionCaught(c){
 }
 function caughtBySeeker(reason){
   if(G.mpFound || G.phase==="end") return;   /* 只觸發一次 */
-  player.group.visible=true;
+
   playerBend=0;
   seekerBend=0;
   G.phase="caught";
@@ -14829,19 +14831,19 @@ function caughtBySeeker(reason){
   G.vy=0; G.airVX=0; G.airVZ=0; moveVel.x=0; moveVel.z=0; G.moving=false;
   if(G.painting) closeCamo();
   hidePalette(); $("togglePalette").hidden=true; G.hiddenSpot=null; G.pose=0;
-  showFoundPop("👻 被找到了！","被鬼的水槍射中了！");
+
   var leftAfter=companionHiders().filter(function(c){ return !c.found; }).length;
   showToast(leftAfter>0
     ? "被水槍射中了！還剩 "+leftAfter+" 個同伴躲著"
     : "被水槍射中了！",3000);
   sfxFound();
-  spankEffect(player,playerPos,true);
+  hideWaterPop(player,playerPos);
   afterPlay(function(){
     if(allHideFound()){
       endGame(false,"全部被找到了！",reason+"，你和 2 個電腦同伴都被鬼找到了。下次躲好後把保護色塗得跟周圍更像一點！");
     }else{
       /* 你被找到但同伴還躲著：遊戲繼續，鬼繼續找同伴；
-         你已拍扁消失，不能再移動/跳躍/爬/上色，滑動畫面觀看就好 */
+         你已水槍擊中消失，不能再移動/跳躍/爬/上色，滑動畫面觀看就好 */
       G.phase="seekPhase"; G.seekerChecks++;
       showToast("你被找到了！同伴還躲著，滑動畫面看鬼繼續找他們",3400);
       seekerNextSpot();
@@ -15722,14 +15724,92 @@ $("paintZoomResetBtn").addEventListener("click",function(){
   eyeTilt=0;
   G.hideDistTarget=4.5;   /* 拉遠到最遠（以前2.4又被畫畫模式乘0.55縮回，根本不夠遠） */
 });
-/* 水槍命中後保留原本的退場動畫。 */
-function spankEffect(kid,pos,isSelf){
+// 命中時人物立刻退場。整團泡沫、水柱和飛散的水珠只用一次繪製，可在下一次命中重用。
+const waterPopPool=[];
+function waterPopMesh(){
+  const reused=waterPopPool.pop();
+  if(reused)return reused;
+  const geo=new THREE.SphereGeometry(1,10,7),rgb=[];
+  const p=geo.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const light=.73+.27*p.getY(i);
+    rgb.push(light*light,light,1);
+  }
+  geo.setAttribute("color",new THREE.Float32BufferAttribute(rgb,3));
+  const mesh=new THREE.InstancedMesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}),48);
+  mesh.name="waterPop";
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(),2.5);
+  const colors=[0x099aff,0x47dbff,0x92faff,0xffffff].map(c=>new THREE.Color(c));
+  for(let i=0;i<48;i++)mesh.setColorAt(i,colors[i%4]);
+  return mesh;
+}
+function releaseWaterPop(mesh){
+  if(!hideShots.pops.delete(mesh))return;
+  scene.remove(mesh);
+  waterPopPool.push(mesh);
+}
+function hideWaterPop(kid,pos,mateId){
+  kid.flattenT=kid.spankT=0;
+  kid.flattenDone=true;
+  kid.group.visible=false;
+  if(mp.isHost&&mp.transport==="central")return;
+  const mesh=waterPopMesh(),part=new THREE.Object3D();
+  mesh.position.copy(hidePoint(pos));
+  mesh.scale.setScalar(clamp(.76+camera.position.distanceTo(mesh.position)*.085,.8,1.65));
+  hideShots.pops.add(mesh);
+  scene.add(mesh);
+  if(kid===player){
+    G.shakeT=.2;
+    afterPlay(()=>{if(G.mpFound&&!duel)showFoundPop("💦 被找到了！","被鬼的水槍射中了！")},420);
+  }
+  if(mateId&&specKind==="mate"&&specId===mateId){
+    // 觀戰跟著被射中的同伴時，先看到水花，再自動切換視角。
+    const focus=hideShots.focus={id:mateId,pos:pos.clone()};
+    afterPlay(()=>{if(hideShots.focus===focus)hideShots.focus=null},420);
+  }
+  tone(620,95,.14,"sine",.14);
+  tone(450,1050,.09,"sine",.075,.075);
+  const up=new THREE.Vector3(0,1,0),axis=new THREE.Vector3();
+  function animatePop(_,u){
+    const t=.68*u,spread=1-Math.exp(-11*t),foam=1-smooth(clamp(t/.35,0,1));
+    const travel=(1-Math.exp(-3.8*t))/3.8;
+    for(let i=0;i<48;i++){
+      const a=i*2.4,x=Math.cos(a),z=Math.sin(a);
+      if(i<10){
+        const r=.22*spread,s=(.13+.045*(i%3))*foam;
+        part.position.set(x*r,t*.52+(i%3-1)*r*.65,z*r);
+        part.scale.setScalar(s);part.quaternion.identity();
+      }else if(i<22){
+        const d=spread*(.26+.056*(i%4)),w=(.046+.013*(i%3))*foam;
+        axis.set(x,.12+(i%5)*.47,z).normalize();
+        part.position.copy(axis).multiplyScalar(d);
+        part.scale.set(w,(.06+d*.79)*foam,w);
+        part.quaternion.setFromUnitVectors(up,axis);
+      }else{
+        // 水珠離開中心後減速、向下落，長軸跟著速度方向旋轉。
+        const speed=1.3+(i%6)*.49,vy=.1+(i%7)*.54;
+        const d=speed*travel,v=speed*(1-3.8*travel);
+        part.position.set(x*d,vy*t-4.65*t*t,z*d);
+        part.quaternion.setFromUnitVectors(up,axis.set(x*v,vy-9.3*t,z*v).normalize());
+        const w=(.029+.013*(i%3))*(1-u*u);
+        part.scale.set(w,w*(1.3+2.1*(1-u)**3),w);
+      }
+      part.updateMatrix();mesh.setMatrixAt(i,part.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate=true;
+  }
+  animatePop(0,0);
+  addTween(.68,animatePop,()=>releaseWaterPop(mesh));
+}
+/* 對戰模式保留原有的擊倒與重生動畫。 */
+function duelKnockout(kid,pos,isSelf){
   kid.spankT=0;
   kid.flattenT=3; kid.flattenDone=false;   /* 被拍扁持續3秒再消失 */
   kid.group.visible=true; kid.group.rotation.z=0;
   applyPoseInstant(kid,0); kid.baseBodyY=0;
-  burst(new THREE.Vector3(pos.x,pos.y+.12,pos.z),duel?[0xffd97a,0xff9d8a,0xf6b8c8]:duelWeapons[1].splash,24,1.6);
-  if(duel){sfxSlap(0);sfxSlap(.18)}else tone(510,130,.14,"sine",.1);
+  burst(new THREE.Vector3(pos.x,pos.y+.12,pos.z),[0xffd97a,0xff9d8a,0xf6b8c8],24,1.6);
+  sfxSlap(0);sfxSlap(.18);
   if(isSelf) G.shakeT=0.6;
 }
 /* ===== 下面三顆：口哨／姿勢／繪圖 ===== */
@@ -18346,7 +18426,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-259）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-260）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -19268,7 +19348,8 @@ function mpApplyBotStates(states){
     r.hasState=true; r.lastStateAt=Date.now();
     r.kid.group.position.set(st.x,st.y||0,st.z);
     r.kid.group.rotation.y=st.face||0;
-    r.kid.group.visible=true;
+    if(!duel&&r.found){r.foundShown=true;r.kid.flattenDone=true}
+    r.kid.group.visible=!!duel||!r.kid.flattenDone;
     if(!isGhost&&Array.isArray(st.camo)&&st.camo.length){
       var key=st.camo.join("|");
       if(r.botCamoKey!==key){ r.botCamoKey=key; paintCamouflage(r.paintSet,st.camo); }
@@ -19714,8 +19795,9 @@ function mpUpdateRemotes(dt){
       (!duel&&((!moving||r.climb)&&r.role==="hider"&&!r.found))?(r.pose||0):null);
     /* 躲藏階段找的人看不到躲的人（不會偷看到位置）；躲好後名牌也藏起來 */
     var hideFromSeeker=(G.mpRole==="seeker"&&G.phase==="hidePhase"&&r.role==="hider");
-    g.visible=!hideFromSeeker && !r.kid.flattenDone;   /* 被拍扁後消失，不再出現 */
-    r.label.visible=!duel&&!r.hidden&&!r.found;
+    const out=!duel&&(r.found||mp.foundIds[id]);
+    g.visible=!hideFromSeeker&&!r.kid.flattenDone&&!out;
+    r.label.visible=!duel&&!r.hidden&&!out;
     if(typeof winnerZoom!=="undefined"&&winnerZoom&&winnerZoom.group===g){
       g.visible=true; r.label.visible=false; /* 完美躲藏揭曉中：贏家完整人物看得到、名牌不擋 */
     }
@@ -19943,7 +20025,11 @@ function mpDispatch(msg,fromId){
     mpAutoJoinFail("加入失敗："+(msg.reason||"房間無法加入")+"。請等房主開新房間再點連結。");
   }else if(msg.type==="joinedMid"){
     if(Array.isArray(msg.seekerIds)) mpSetSeekerIds(msg.seekerIds);
-    (msg.foundIds||[]).forEach(function(fid){ mp.foundIds[fid]=true; });
+    (msg.foundIds||[]).forEach(function(fid){
+      if(!duel&&G.multi&&!mp.foundIds[fid]&&(fid===mp.myId||mp.remotes[fid]))
+        mpOnFound(fid,mp.remotes[fid]?.name||"玩家");
+      else mp.foundIds[fid]=true;
+    });
     if(msg.player){
       /* 同名換新 id 重連:舊身分(可能是舊鬼)必須移除,不能跟新身分同時存在,
          否則畫面有兩個人、鬼距離/揮打判定用到舊位置 */
@@ -22109,7 +22195,7 @@ function duelReceive(m){
       mp.foundIds[id]=true;
       if(self){G.mpFound=true;G.climb=false;stopInput();resetWaterAim();moveVel.x=moveVel.z=0;specKind="mate";specSnap=true}
       else if(mp.remotes[id])mp.remotes[id].found=true;
-      if(kid)spankEffect(kid,kid.group.position,self);
+      if(kid)duelKnockout(kid,kid.group.position,self);
     }
   }
 }
@@ -22538,7 +22624,7 @@ function mpCheckAllFound(){
   if(!mp.isHost||mp.phase!=="seekPhase"||mp.endPending) return;
   var hiders=mp.players.filter(function(pl){ return pl.role==="hider"; });
   if(hiders.length&&hiders.every(function(pl){ return mp.foundIds[pl.id]; })){
-    /* 最後一個被抓先看拍扁反應再結算 */
+    /* 最後一個被抓先看水槍擊中反應再結算 */
     mp.endPending=true;
     mp.finishTimer=setTimeout(function(){
       mp.endPending=false;
@@ -22556,14 +22642,14 @@ function mpOnFound(id,name,by){
   var alreadyShown=(id===mp.myId)?G.mpFound:!!(r&&r.foundShown);
   if(alreadyShown){
     if(r){ r.found=true; r.hidden=false; }
-    return;   /* 重送的 found 不重播拍扁動畫/提示 */
+    return;   /* 重送的 found 不重播水槍擊中動畫/提示 */
   }
   if(r){r.found=true;r.hidden=false;r.foundShown=true}
   if(id===mp.myId){
     G.mpFound=true;
     if(G.painting) closeCamo();
     hidePalette(); $("togglePalette").hidden=true;
-    G.pose=0;   /* 被找到直接被拍扁消失，不能再躲藏/上色/移動，不用跟在鬼後面 */
+    G.pose=0;   /* 被找到直接被水槍擊中消失，不能再躲藏/上色/移動，不用跟在鬼後面 */
     G.hiddenSpot=null;
     playerBend=0; G.vy=0; G.moving=false;
     G.climb=false; G.climbStartT=0; G.climbPole=null;
@@ -22574,11 +22660,10 @@ function mpOnFound(id,name,by){
   function impact(){
     if(duel||!G.multi||!mp.foundIds[id])return;
     if(id===mp.myId){
-      spankEffect(player,playerPos,true);
-      showFoundPop("👻 被找到了！","被鬼的水槍射中了！");
+      hideWaterPop(player,playerPos);
       showToast("被鬼的水槍射中了！",2500);
     }else{
-      if(r&&r===mp.remotes[id])spankEffect(r.kid,r.kid.group.position,false);
+      if(r&&r===mp.remotes[id])hideWaterPop(r.kid,r.kid.group.position,id);
       showToast("水槍命中！"+name+" 被找到了！",2500);
     }
     sfxFound();
@@ -22861,7 +22946,7 @@ function updatePlayer(dt){
   var canMove = !G.mpFound && ((G.phase==="play") ||
     (G.phase==="hidePhase" && !G.hiddenSpot) ||
     (G.phase==="seekPhase" && !G.hiddenSpot) ||
-    (G.phase==="end"));   /* 被拍扁後不能再移動（單人多人一致） */
+    (G.phase==="end"));   /* 被水槍擊中後不能再移動（單人多人一致） */
   if(G.multi){
     var amSeeker=(G.mpRole==="seeker"||(typeof mp!=="undefined"&&mpIsSeekerId(mp.myId)));
     canMove = (amSeeker ? (G.phase==="seekPhase")
@@ -22997,7 +23082,7 @@ function updatePlayer(dt){
     moveVel.x=0; moveVel.z=0;   /* 不能移動時不滑行（躲好/檢查中） */
   }
   /* 高度物理：貼在樹/牆上時抓牢不掉；站在家具頂面、走出邊緣會掉下來 */
-  if(G.phase!=="menu" && !G.climb && G.jumpT<=0 && !G.mpFound){   /* 被拍扁就停在原地消失，不掉落 */
+  if(G.phase!=="menu" && !G.climb && G.jumpT<=0 && !G.mpFound){   /* 被水槍擊中就停在原地消失，不掉落 */
     if(G.grounded){
       var sup=supportHeight(playerPos.x,playerPos.z,playerPos.y+0.09,!duel);
       if(sup>=playerPos.y-0.24) playerPos.y=sup;   /* 下樓梯一階一階貼著走（反應爐階梯 20 公分），不每階掉一次 */
@@ -23043,10 +23128,7 @@ function updatePlayer(dt){
     player.body.position.y+=Math.abs(Math.sin(performance.now()*0.007))*0.16;
     player.armL.rotation.x=-2.8; player.armR.rotation.x=-2.8;
   }
-  /* 找到的小小人物直接被拍扁、稍後消失，不跟在鬼後面 */
-  hiders.forEach(function(hider){
-    if(hider.found && hider.flattenT>0) animateKid(hider,false,0,dt,0,null);
-  });
+
 }
 
 function updateSeeker(dt){
@@ -23272,7 +23354,7 @@ function updatePrompt(){
         : "滑動畫面瞄準，按住發射或 E 鍵連射。長按道具可拖開。";
     }else if(G.mpFound){
       btn.style.display="none";
-      text="你被找到了，被拍扁消失了";
+      text="你被水槍射中了，可以選擇觀戰視角";
     }else if(G.phase==="hidePhase" && !G.hiddenSpot){
       btn.style.display="none";
       text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點下面「繪圖」上色";
@@ -23301,7 +23383,7 @@ function updatePrompt(){
     text=paintMode?"在角色身上塗色，按「還原」可清除全身顏色，畫好按「完成畫畫」":"已躲好，點「繪圖」選顏色，搖桿可換位置，滑動可看周圍";
   }else if(G.mode==="hide"){
     btn.style.display="none";
-    if(G.mpFound)text="你被找到了，被拍扁消失了";
+    if(G.mpFound)text="你被水槍射中了，可以選擇觀戰視角";
     else if(G.phase==="seekPhase")text="避開紅色視線移動，停下約 1 秒重新躲好";
   }
   showEdgePrompt(text);
@@ -23684,7 +23766,7 @@ $("btnDrawMain").onclick=function(){
 };
 function mobileHud(){
   var hideMoves=!activePlay()||isSeekerRole()||G.mpFound;
-  $("moves").hidden=hideMoves;   /* 鬼無口哨/姿勢/繪圖；被拍扁消失後也不用，觀戰按鈕照舊在右下 */
+  $("moves").hidden=hideMoves;   /* 鬼無口哨/姿勢/繪圖；被水槍擊中消失後也不用，觀戰按鈕照舊在右下 */
   if(hideMoves && poseTrayOpen) setPoseTray(false);
   [0,1,2,3,4].forEach(function(n){ var b=$("poseBtn"+n); if(b) b.classList.toggle("on",G.pose===n); });
   var bu=$("styleBtnU"), bx=$("styleBtnX");
@@ -23889,6 +23971,7 @@ function syncSpecBar(){
   }
   bar.hidden=false;
   var cur=specCurrent();
+  if(!cur&&specKind==="mate"&&hideShots.focus?.id===specId)return hideShots.focus;
   if(specKind && !cur){ /* 正在看的人也被抓到了：自動切下一位同伴，沒有就看鬼 */
     var ms=specMates();
     if(ms.length){ specKind="mate"; specId=ms[0].id; cur=ms[0]; }
@@ -23987,7 +24070,7 @@ function followView(dt){
   var lookY=frontZoom?frontLookY:0.22*SIZE_RATIO+tilt*(paintMode?0.05:0.22);
   look=new THREE.Vector3(anchor.x+fx*(frontZoom?0:(paintMode?0.02:0.38)),
     anchor.y+lookY,anchor.z+fz*(frontZoom?0:(paintMode?0.02:0.38)));
-  player.group.visible=!player.flattenDone;   /* 被拍扁消失後鏡頭跟隨也不要把人物顯示回來 */
+  player.group.visible=!player.flattenDone;   /* 被水槍擊中消失後鏡頭跟隨也不要把人物顯示回來 */
   if(player.setGhost) player.setGhost(seeker);
   /* 人物面向由移動方向決定（updatePlayer 設定），站著畫圖時不跟鏡頭轉 */
   pos.x=clamp(pos.x,-ROOM.x+0.06,ROOM.x-0.06);
@@ -24281,7 +24364,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-259";
+  var BUILD="1219-260";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
