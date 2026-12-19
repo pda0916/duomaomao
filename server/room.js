@@ -121,7 +121,7 @@ window.pcRoom=function(code,deliver,changed){
       if(m.type==="ping"&&G.multi&&m.round!==mp.lastStart?.round)sync(id);
       return;
     }
-    if(!G.multi||!["state","battleSwing","battleThrow","battlePickup","paint","swing","whistle","propMove","foundClaim"].includes(m.type))return;
+    if(!G.multi||!["state","battleSwing","battleThrow","paint","swing","whistle","propMove","foundClaim"].includes(m.type))return;
     if(m.type==="state"){
       if(![m.x,m.y,m.z,m.face].every(Number.isFinite)||Math.abs(m.x)>ROOM.x+.5||Math.abs(m.z)>ROOM.z+.5||m.y<-.5||m.y>ROOM.h+3)return;
       m.found=!!mp.foundIds[id];m.tick=Date.now();m.packed=true;

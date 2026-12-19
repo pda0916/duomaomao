@@ -74,19 +74,20 @@ function install(){
     lane:()=>{
       for(let x=-3;x<=3;x+=.25)for(let z=-3;z<=3;z+=.25){
         if(MESH_COLLIDERS.some(c=>c.minY<.46&&c.maxY>.03&&x>c.minX-.5&&x<c.maxX+.5&&z>c.minZ-1.7&&z<c.maxZ+1.7))continue
-        if(duel.drops.every(d=>Math.abs(d.x-x)>.8||Math.abs(d.z-z)>2))return {x,z}
+        if([...duel.drops,...duel.supplies].every(d=>Math.abs(d.x-x)>.8||Math.abs(d.z-z)>2))return {x,z}
       }
     },
     place:({x,z})=>{playerPos.set(x,0,z);sendPlayerMotion()},
+    takeShield:()=>{
+      const d=duel.supplies[0]
+      playerPos.set(d.x,d.y,d.z);sendPlayerMotion()
+      return mp.myId
+    },
+    shieldExpiry:id=>duel.buffs[id]?.[0],
     pickup:async()=>{
       const d=duel.drops.find(d=>!d.until&&d.k!==duel.gear[mp.myId])
-      const original=duel.gear[mp.myId]
       playerPos.set(d.x,d.y,d.z)
-      sendPlayerMotion()
-      await new Promise(r=>setTimeout(r,350))
-      if(duel.gear[mp.myId]!==original||playerHand.weaponId!==original)throw Error('Auto pickup on movement')
       const start=performance.now()
-      $('btnClimb').dispatchEvent(new PointerEvent('pointerdown',{button:0,pointerType:'touch'}))
       duelGearTick()
       const shown=playerHand.weaponId,preview=performance.now()-start
       while(duel.gear[mp.myId]!==d.k&&performance.now()-start<5000)
@@ -197,6 +198,11 @@ async function run(){
       const target=(await view(1)).id
       await Promise.all(indices.map(i=>check(i,v=>v.hp[target]===19,'water shot '+i,5000)))
       console.log('Hit confirmed on all 8 clients')
+      const protectedId=await call(8,'takeShield')
+      await Promise.all(indices.map(i=>list[i].waitForFunction(id=>api.shieldExpiry(id)>Date.now(),protectedId,{timeout:5500})))
+      const ends=await Promise.all(indices.map(i=>call(i,'shieldExpiry',protectedId)))
+      assert.equal(new Set(ends).size,1)
+      console.log('All 8 clients received the same shield expiry')
       if(process.argv.includes('--shield')){
         for(let j=0;j<25&&(await view(0)).hp[target];j++){
           await wait(560);await call(0,'directed')

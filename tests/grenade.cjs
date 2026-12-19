@@ -57,6 +57,7 @@ function install(extra){
       // Isolate a level test lane and keep weapon drops out of the way.
       MESH_COLLIDERS.length=0;SURFACES.length=0
       for(const d of duel.drops)d.until=duel.at+120000
+      for(const d of duel.supplies)d.until=duel.at+120000
       prefs.autoFire=false;position()
       return [0,.5,1,1.5,1.99,2,2.5].map(grenadeDamage)
     },
