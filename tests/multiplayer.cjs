@@ -137,7 +137,7 @@ function install(){
 
 // 同一個上傳佇列供每位玩家的 WebRTC 和中繼連線共用。
 // 直連單程 30 ± 5 ms，中繼單程 70 ± 20 ms，保留各通道的傳送順序。
-function run({duration=12,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false,bombs=false}){
+function run({duration=12,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false,bombs=false,map="yangmei"}){
  const ids=Array.from({length:8},(_,i)=>"u1234567890"+(10+i))
  const clients=Array.from(document.querySelectorAll("iframe"),f=>f.contentWindow.eight)
  const topics=[],decoder=new TextDecoder(),pending=[],queue=[],last=new Map()
@@ -175,7 +175,7 @@ function run({duration=12,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false,
      if(list.includes(topic))enqueue("mqtt"+i+j,t+70+jitter(20),j,bytes)
    })
  }
- clients.forEach((c,i)=>topics.push(c.setup(i,ids,"yangmei",publish)))
+ clients.forEach((c,i)=>topics.push(c.setup(i,ids,map,publish)))
  const host=clients[0]
  host.launch()
  for(let step=0;now<end||queue.length&&now<end+10000;step++){
@@ -229,6 +229,8 @@ function run({duration=12,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false,
 
 async function main(){
  const cases=[
+   {name:"無限城 8 人同時投擲",map:"infinity",bombs:true},
+   {name:"無限城限速再恢復",map:"infinity",cap:10,start:5250,stop:10000,duration:30},
    {name:"8 人同時投擲",bombs:true},
    {name:"8 人同時投擲並限速",cap:10,bombs:true},
    {name:"正常網路",duration:120},

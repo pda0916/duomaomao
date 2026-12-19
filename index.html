@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-245">
+<meta name="build-version" content="1219-246">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -1049,7 +1049,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-245</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-246</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><span id="mpChatState">連線中…</span></div>
           <div id="voicePanel" role="group" aria-label="公開語音">
@@ -5983,7 +5983,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-245"></script>
+<script src="arena.js?v=1219-246"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -7429,11 +7429,35 @@ function buildInfinityCastle(){
   const W=createWorld("infinity","鬼滅之刃・無限城","無限城・三層樓梯・柱與鬼分散各層",[0,6.2],[-2.2,6.4]),R=W.root,P=Math.PI,H=P/2;
   const WOOD=0x8a5a34,WOODD=0x5a3a22,WOODL=0xc98a4b,CREAM=0xf3e6c8,PAPER=0xf7ecd2,RED=0xb8322e,GOLD=0xd9a83c,SKIN=0xffcf9e,BLACK=0x24232a,WHITE=0xffffff,PURP=0x8a5cf6,PURPD=0x4a2a7a,TEAL=0x2e7f7a;
   function add(g,m,x,y,z){g.add(m);if(x!==undefined)m.position.set(x,y,z);return m}
-  function orb(g,x,y,z,a,b,d,c,rough){let m=new THREE.Mesh(new THREE.SphereGeometry(1,18,13),mat(c,rough===undefined?.72:rough));m.geometry.scale(a,b,d);m.castShadow=true;m.receiveShadow=true;return add(g,m,x,y,z)}
-  function bx(g,x,y,z,w,h,d,c){let m=box(w,h,d,c,x,y,z);g.add(m);return m}
-  function cy(g,x,y,z,rt,rb,h,c,seg){let m=cyl(rt,rb,h,c,x,y,z,seg||20);g.add(m);return m}
+  // 同尺寸的樓梯、欄杆和裝飾共用幾何與材質，保留各自的碰撞、動畫與遮擋判定。
+  const shapes=new Map(),finishes=new Map();
+  function shared(cache,key,create){
+    if(!cache.has(key))cache.set(key,create());
+    return cache.get(key);
+  }
+  function solid(g,x,y,z,geo,c,rough){
+    const finish=shared(finishes,c+":"+rough,()=>mat(c,rough));
+    const m=new THREE.Mesh(geo,finish);
+    m.castShadow=m.receiveShadow=true;
+    return add(g,m,x,y,z);
+  }
+  function orb(g,x,y,z,a,b,d,c,rough=.72){
+    const geo=shared(shapes,"o"+[a,b,d],()=>new THREE.SphereGeometry(1,18,13).scale(a,b,d));
+    return solid(g,x,y,z,geo,c,rough);
+  }
+  function bx(g,x,y,z,w,h,d,c){
+    return solid(g,x,y,z,shared(shapes,"b"+[w,h,d],()=>new THREE.BoxGeometry(w,h,d)),c,.85);
+  }
+  function cy(g,x,y,z,rt,rb,h,c,seg=20){
+    return solid(g,x,y,z,shared(shapes,"c"+[rt,rb,h,seg],()=>new THREE.CylinderGeometry(rt,rb,h,seg)),c,.8);
+  }
   function cone(g,x,y,z,r,h,c){return cy(g,x,y,z,.012,r,h,c,12)}
-  function glow(g,x,y,z,a,b,d,c,op){let m=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:op===undefined?.9:op}));m.geometry.scale(a,b,d);m.userData.noCollider=true;return add(g,m,x,y,z)}
+  const halo=new THREE.SphereGeometry(1,12,8);
+  function glow(g,x,y,z,a,b,d,c,op=.9){
+    const finish=shared(finishes,"glow"+[c,op],()=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:op}));
+    const m=new THREE.Mesh(halo,finish);
+    m.scale.set(a,b,d);m.userData.noCollider=true;return add(g,m,x,y,z);
+  }
   function eyes(g,y,z,dx,s,c){for(let q of[-1,1]){orb(g,q*dx,y,z,.062*s,.095*s,.04*s,c||0x241b3a);glow(g,q*dx-.02*s,y+.035*s,z+.035*s,.022*s,.028*s,.014*s,0xffffff)}}
   function limb(g,x,y,z,len,r,c,rz,rx){let m=cy(g,x,y,z,r,r*.82,len,c,12);m.rotation.z=rz||0;m.rotation.x=rx||0;return m}
   function smile(g,y,z,w,c){let m=add(g,new THREE.Mesh(new THREE.TorusGeometry(w,w*.16,8,20,P),mat(c||0x7a3b2e,.6)),0,y,z);m.rotation.z=P;m.userData.noCollider=true;return m}
@@ -7628,7 +7652,8 @@ function buildInfinityCastle(){
   function lantern(x,y,z,c,s){
     let g=new THREE.Group();g.position.set(x,y,z);coll.add(g);
     cy(g,0,.34*s,0,.02,.02,.4*s,BLACK,6).userData.noCollider=true;
-    let body=orb(g,0,0,0,.21*s,.27*s,.21*s,c);body.material=mat(c,.55,{emissive:c,emissiveIntensity:.55});
+    let body=orb(g,0,0,0,.21*s,.27*s,.21*s,c);
+    body.material=shared(finishes,"lamp"+c,()=>mat(c,.55,{emissive:c,emissiveIntensity:.55}));
     body.userData.noCollider=true;
     cy(g,0,.27*s,0,.1*s,.13*s,.07,BLACK,10).userData.noCollider=true;
     cy(g,0,-.3*s,0,.12*s,.09*s,.07,BLACK,10).userData.noCollider=true;
@@ -12292,7 +12317,7 @@ const MAP_BGM={
   },
   infinity:{ // 無限城，琵琶撥弦與夜色五聲音階
     bpm:96,key:57,minor:true,lead:"bamboo",reply:"silk",back:"haze",swing:.08,
-    bass:"1--- ..5- 8--- ..3-",comp:"1.3. .2.3 5.3. .2..",pick:"1..3 2.35 8..5 3.21",
+    bass:"1--- ..5- 8--- ..3-",comp:"1.3. .2.3 4.3. .2..",pick:"1..3 2.34 1..4 3.21",
     kit:["0 8","4 12","2 6 10 14"],noise:[420,.012,.16,.005],
     phrases:[
       ["1635","5--- 3.5. 8--- 5.3. | 2--- 3.2. 1--- ..35 | 6--- 5.6. 8--- 9.8. | 5--- 3--- 2--- 1---"],
@@ -12363,6 +12388,8 @@ const BGM_RESONANCE={
   pulse:[2.008,.21,.32],air:[2.004,.23,.93],bamboo:[2.002,.15,.46]
 };
 function bgmPlay(voice,midi,t,length,level,bus){
+  // 跳過無效音高，避免 Web Audio 拋錯使排程每次都卡在同一拍。
+  if(!Number.isFinite(midi))return;
   const ctx=audioCtx,[partials,rise,hold,tail,volume,bend]=BGM_VOICES[voice];
   if(!bgm.waves[voice]){
     bgm.waves[voice]=ctx.createPeriodicWave(new Float32Array(partials.length+1),new Float32Array([0,...partials]));
@@ -17290,7 +17317,9 @@ function mpWatchRoute(){
   else if(!r.queuedFrom)r.queuedFrom=now;
   if(!r.relayOnly){
     if(now-r.resumedAt>30000)r.attempts=0;
-    if(slow<2&&shared<1600&&!(r.queuedFrom&&now-r.queuedFrom>=40))return;
+    // 同一幀的多人命中廣播可能還沒送出。大佇列至少連續兩次取樣仍積壓才切換。
+    const congested=r.queuedFrom&&now>r.queuedFrom&&(shared>=1600||now-r.queuedFrom>=40);
+    if(slow<2&&!congested)return;
     r.relayOnly=true;r.stableFrom=0;
     r.until=now+Math.min(90000,15000*2**r.attempts);
     r.attempts=Math.min(3,r.attempts+1);
@@ -17742,7 +17771,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-245）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-246）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -23174,6 +23203,14 @@ function fadeBlockers(dt){
   var dir=point.sub(camera.position),d=dir.length(),next=new Set();
   viewRay.camera=camera; viewRay.set(camera.position,dir.normalize());viewRay.far=Math.max(0,d-.065);
   occlusionTargets.forEach(function(obj){
+    // 無限城整棟樓共用碰撞群組。穿過樓板時只淡化視線上實際命中的零件。
+    if(currentBase==="infinity"&&obj===activeStation?.colliderGroup){
+      if(obj.visible)for(const hit of viewRay.intersectObject(obj,true)){
+        const m=hit.object;
+        if(m.isMesh&&m.visible&&m.material&&!Array.isArray(m.material))next.add(m);
+      }
+      return;
+    }
     if(obj.visible && viewRay.intersectObject(obj,true).length){
       obj.traverseVisible(function(m){if(m.isMesh&&m.material&&!Array.isArray(m.material))next.add(m);});
     }
@@ -23737,7 +23774,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-245";
+  var BUILD="1219-246";
   function inGame(){ var h=document.getElementById("hud"); return h && !h.classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

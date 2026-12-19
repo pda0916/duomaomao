@@ -30,6 +30,17 @@ function installContacts(){
     sizes(){
       return [player,seeker,...hiders].map(k=>k.group.scale.y)
     },
+    castleFloor(){
+      applyMap('infinity',null)
+      set(0,0,-3,0)
+      camera.position.set(0,3.1,-3)
+      fadeBlockers(.2)
+      // The ray also clips a separate display stand upstairs. Count only architecture.
+      const hits=[...faded],building=activeStation.colliderGroup
+      const count=hits.filter(([m])=>building.getObjectById(m.id)).length
+      clearFade()
+      return {count,restored:hits.every(([m,original])=>m.material===original)}
+    },
     gate(){
       const x=-2.65,z=8.95,r=Math.SQRT1_2
       const col=MESH_COLLIDERS.find(c=>c.mesh.geometry?.type==='CylinderGeometry'&&Math.abs(c.maxY-2.9)<.01&&Math.abs((c.minX+c.maxX)/2-x)<.01&&Math.abs((c.minZ+c.maxZ)/2-z)<.01)
@@ -179,6 +190,8 @@ function installContacts(){
   const maps=await run('maps');console.table(maps)
   const full=await run('fullMap');console.table(full)
   const walls=[await run('diagonal'),await run('diagonal',true)];console.log('Diagonal walls',walls)
+  const floor=await run('castleFloor');console.log('Castle floor occlusion',floor)
+  assert(floor.count>0&&floor.count<10&&floor.restored)
   assert.deepEqual(errors,[])
   assert(exhibit.on&&Math.abs(exhibit.side-.056)<.008)
   assert(crest.on&&crest.pos[1]>exhibit.top&&Math.abs(crest.cur-.056)<.008)

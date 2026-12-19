@@ -9,6 +9,9 @@ function install(){
     async render({map,preview}){
       const cfg=MAP_BGM[map],rate=24000
       const size=bgmBar(cfg,0,0).length,seconds=size*15/cfg.bpm
+      // Chord patterns index the four chord tones. Bass and melody use scale degrees.
+      for(const row of [cfg.pick,cfg.comp])
+        check(/^[1-4.* -]+$/.test(row),map+' invalid chord index in '+row)
       for(const [roots,part] of cfg.phrases){
         check(/^[1-7]{4}$/.test(roots)&&part.split('|').length===4,map+' phrase')
         for(const s of [...part.split('|'),cfg.bass,cfg.pick,cfg.comp])
