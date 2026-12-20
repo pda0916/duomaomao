@@ -25,7 +25,7 @@ function install(){
     Object.defineProperty(performance,'now',{configurable:true,value:()=>now})
     // Keep local shot selection and host hit detection. Record the packets
     // that would have left the client, and skip remote effects and results UI.
-    mpSend=m=>{sent.push(JSON.parse(JSON.stringify(m)));return true}
+    mpSend=(m,priority=false)=>{sent.push({...JSON.parse(JSON.stringify(m)),priority});return true}
     mpBroadcast=m=>broadcast.push(m)
     mpDirect=mpOnFound=mpCheckAllFound=()=>{}
 
@@ -65,10 +65,51 @@ function install(){
       return playerPos.toArray()
     }
 
+    function touch(el,type,x,y,id){
+      el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',
+        pointerId:id,button:0,buttons:type==='pointerup'?0:1,clientX:x,clientY:y}))
+    }
+    function swipeRight(){
+      const canvas=renderer.domElement
+      touch(canvas,'pointerdown',210,280,7)
+      touch(canvas,'pointermove',340,280,7)
+      touch(canvas,'pointerup',340,280,7)
+    }
+    // Place the target in CSS pixels using the real shoulder camera, independently
+    // of the game's target selection and shooting code.
+    function phoneTarget(test){
+      G.hideDist=G.hideDistTarget=test.zoom||1.5
+      function view(){
+        camYaw=0
+        eyeSm=eyeTilt=test.pitch||0
+        waterCamera(G.hideDist)
+        camera.updateMatrixWorld()
+      }
+      view()
+      if(test.swipe){
+        // Measure the finished gesture first, then replay it without a frame
+        // between the last pointermove and firing.
+        swipeRight()
+        requireTest(Math.abs(camYaw)>.2,'Swipe did not turn the camera')
+        waterCamera(G.hideDist)
+        camera.updateMatrixWorld()
+      }
+      const px=test.offset||0
+      const eye=camera.position
+      const dir=new THREE.Vector3(2*px/innerWidth,0,.5).unproject(camera).sub(eye).normalize()
+      const point=eye.clone().addScaledVector(dir,test.depth)
+      const projected=point.clone().project(camera)
+      requireTest(Math.abs(projected.x*innerWidth/2-px)<.01&&Math.abs(projected.y)<.001,'Unexpected target projection')
+      if(px)requireTest(camera.getWorldDirection(new THREE.Vector3()).cross(dir).length()*test.depth>SHOT_RADIUS,
+        'Offset did not clear the normal hit radius')
+      if(test.swipe)view()
+      return [point.x,point.y-SHOT_Y,point.z]
+    }
     function shoot(test,to,multi){
       reset('seek',multi?'seekPhase':'play',multi)
       playerPos.set(...test.from)
       player.group.position.copy(playerPos)
+      if(test.phone)to=phoneTarget(test)
       const [human,front]=hiders
       for(const h of hiders){h.spot=null;h.found=false;h.flattenDone=false}
       human.spot=makeFreeSpot(to[0],to[2],0)
@@ -96,16 +137,18 @@ function install(){
         }
         mpSetSeekerIds(['ghost'])
       }
-      prefs.assist=false
+      prefs.assist=!!test.assist
       const origin=vec(test.from,SHOT_Y),aim=vec(to,SHOT_Y)
       const direction=aim.clone().sub(origin).normalize()
       const dist=origin.distanceTo(aim)
       const covered=waterRange(origin,direction,dist)<dist-.02
       requireTest(covered===!!test.blocked,'Unexpected cover on line of sight')
-      if(test.miss)aim.z-=test.miss
-      camera.position.copy(origin)
-      camera.lookAt(aim)
-      camera.updateMatrixWorld()
+      if(!test.phone&&test.miss)aim.z-=test.miss
+      if(!test.phone){
+        camera.position.copy(origin)
+        camera.lookAt(aim)
+        camera.updateMatrixWorld()
+      }
       playerFace=Math.atan2(aim.x-origin.x,aim.z-origin.z)
       if(test.revoked){
         // Prepare a real in-flight shot, then remove the shooter's role before delivery.
@@ -126,7 +169,11 @@ function install(){
           'Host accepted a non-seeker shot')
         return false
       }
-      pressAction()
+      if(test.phone){
+        if(test.swipe)swipeRight()
+        touch($('btnAction'),'pointerdown',290,640,8)
+        touch($('btnAction'),'pointerup',290,640,8)
+      }else pressAction()
       if(!multi){
         const hit=!test.miss&&!test.blocked
         requireTest(hideShots.pops.size===(hit?1:0),'Unexpected number of water bursts')
@@ -171,11 +218,15 @@ function install(){
       requireTest(!sent.some(m=>m.type==='foundClaim'),'Used legacy melee claim')
       const shots=sent.filter(m=>m.type==='swing')
       requireTest(shots.length===1&&shots[0].jet,'Expected one water shot')
+      const motion=sent[sent.indexOf(shots[0])-1]
+      requireTest(motion?.type==='state'&&motion.priority&&motion.x===playerPos.x&&
+        motion.y===playerPos.y&&motion.z===playerPos.z,'Missing reliable position before shot')
       const jet=shots[0].jet
       const dir=new THREE.Vector3(jet.dx,jet.dy,jet.dz)
       requireTest([jet.x,jet.y,jet.z,jet.dx,jet.dy,jet.dz].every(Number.isFinite),'Non-finite jet')
       requireTest(Math.abs(dir.length()-1)<.0001,'Expected unit direction')
-      requireTest(dir.dot(aim.clone().sub(origin).normalize())>.999,'Jet did not follow crosshair')
+      if(!test.phone||!test.miss&&!test.blocked)
+        requireTest(dir.dot(aim.clone().sub(origin).normalize())>.999,'Jet did not follow crosshair')
       requireTest(playerPos.distanceTo(new THREE.Vector3(jet.x,jet.y,jet.z))<.001,'Incorrect shot origin')
       // The server receives only the serialized shot and its own player states.
       resetHideShots()
@@ -201,6 +252,32 @@ function install(){
         rows.push(row)
       }
     }
+    const phoneCases=[
+      {name:'near',depth:2.3,zoom:.55},
+      {name:'far',depth:22,zoom:4.5,pitch:.23},
+      {name:'above',depth:6,pitch:1.2},
+      {name:'assist 22 px',depth:8.2,offset:22,assist:true},
+      {name:'far assist 22 px',depth:26,zoom:4.5,pitch:.23,offset:22,assist:true},
+      {name:'near vertical overhead',depth:7,pitch:1.54,assist:true},
+      {name:'steep downward angle',depth:3,pitch:-1.54,assist:true},
+      {name:'unassisted 22 px',depth:8.2,offset:22,miss:true},
+      {name:'clear miss',depth:8.2,offset:95,assist:true,miss:true},
+      {name:'wall',depth:8.2,assist:true,blocked:true},
+      {name:'swipe then fire before animation frame',depth:8.2,swipe:true}
+    ]
+    const room=ROOM,colliders=MESH_COLLIDERS
+    try{
+      ROOM={x:30,z:30,h:16}
+      for(const test of phoneCases)for(const mode of ['solo','multi']){
+        MESH_COLLIDERS=test.blocked?[{minX:-10,maxX:10,minY:0,maxY:16,minZ:-3,maxZ:-2.8}]:[]
+        const row={map:'phone',name:test.name,mode,expected:!test.miss&&!test.blocked,issues:[]}
+        try{
+          row.caught=shoot({...test,phone:true,from:[0,2,0]},null,mode==='multi')
+          if(row.caught!==row.expected)row.issues.push(row.expected?'Missed exposed player':'Unexpected hit')
+        }catch(e){row.issues.push(e.message)}
+        rows.push(row)
+      }
+    }finally{ROOM=room;MESH_COLLIDERS=colliders}
     return rows
   }
 }
@@ -216,7 +293,7 @@ async function main(){
     .replace(anchor,()=>';('+install.toString()+')();\n'+anchor)
   const browser=await chromium.launch({channel:'msedge',args:['--disable-background-networking','--mute-audio']})
   try{
-    const p=await browser.newPage({serviceWorkers:'block',viewport:{width:390,height:800}})
+    const p=await browser.newPage({serviceWorkers:'block',isMobile:true,hasTouch:true,viewport:{width:390,height:800}})
     p.on('pageerror',err=>console.error(err.stack))
     await p.route('**/*',r=>r.request().isNavigationRequest()&&r.request().url()==='https://localhost/'?
       r.fulfill({contentType:'text/html; charset=utf-8',body:html}):r.abort())

@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-290">
+<meta name="build-version" content="1219-291">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -480,7 +480,7 @@
 <div id="waterControls">
   <label>瞄準靈敏度<input id="aimSensitivity" type="range" min="40" max="180" step="5"><output id="aimPct"></output></label>
   <label>瞄準輔助<input id="aimAssist" type="checkbox" checked></label>
-  <label>準心對敵自動開火<input id="aimFire" type="checkbox" checked></label>
+  <label id="autoFireOption">準心對敵自動開火<input id="aimFire" type="checkbox" checked></label>
 </div>
 <label>背景音樂<input id="musicVolume" type="range" min="0" max="100" step="5"><output id="musicPct"></output></label>
 <label>畫質<select id="detail"><option value="low">省電</option><option value="medium">標準</option><option value="high">精細</option></select></label>
@@ -866,7 +866,8 @@ body:is(.fighting,.seeker-view) #btnAction[data-water].firing b{font-size:.84em;
 #btnGrenade:active:not(:disabled){transform:scale(.96)}
 #hud #btnGrenade:disabled{cursor:default;filter:saturate(.35);opacity:.78}
 #hud #btnGrenade.empty{filter:grayscale(1);opacity:.58}
-#hud #btnGrenade[hidden],#headHp[hidden],.headGauge[hidden],body:not(.fighting) #waterControls{display:none}
+#hud #btnGrenade[hidden],#headHp[hidden],.headGauge[hidden],
+body:not(.fighting) #options:not(.seekAimPrefs) #waterControls,body:not(.fighting) #options #autoFireOption{display:none}
 @media (orientation:portrait) and (max-width:640px),(orientation:landscape) and (max-height:540px){
   #hud #btnGrenade{bottom:calc(105px + 94px * var(--buttonScale,1) + env(safe-area-inset-bottom,0px))}
 }
@@ -1114,7 +1115,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-290</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-291</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6178,7 +6179,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-290"></script>
+<script src="arena.js?v=1219-291"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -15270,6 +15271,7 @@ renderer.domElement.addEventListener("pointerdown",function(e){
     }
   }else if(!duel && (!paintMode || !Object.keys(lookPointers).length) && tryStartPropDrag(e)) return;    /* 在箱子/道具上按：拖開檢查，不轉視角 */
   if(duel)duel.lookAtTime=e.timeStamp;
+  else if(hideCanFire())hideShots.lookAtTime=e.timeStamp;
   lookPointers[e.pointerId]={x:e.clientX,y:e.clientY};
   var ids=Object.keys(lookPointers);
   if(ids.length===2){
@@ -15302,7 +15304,10 @@ renderer.domElement.addEventListener("pointermove",function(e){
   /* 3D 手部控制：手指滑螢幕左右轉向、上下調整視角（移動中、站著都可以）；
      畫畫模式滑小人本身在 bodyPaintMove 已處理上色，滑旁邊轉視角，不會誤觸。 */
   if(canWaterAim()){waterLook(dx,dy,e);return}
-  if(hideCanFire()){hideLook(dx,dy);return}
+  if(hideCanFire()){
+    if(lookStart&&Math.hypot(e.clientX-lookStart.x,e.clientY-lookStart.y)>=6)lookStart=null;
+    hideLook(dx,dy,e);return
+  }
   if(peekGhostId) peekYawOffset-=dx*0.0055; else camYaw-=dx*0.0055; /* 看鬼視角時滑動繞鬼看，不動自己視角/移動方向 */
   if(!paintFrontZoom) eyeTilt=clamp(eyeTilt-dy*0.0045,-1.1,1.1);   /* 拉近時保持水平從人物中間看，上下滑不改變俯仰 */
   /* 滑動轉視角不離開拉近：轉到哪一面，就在那一面繼續拉近畫 */
@@ -15947,14 +15952,14 @@ function nearestSpot(maxDist){
 }
 /* 躲貓貓水槍。發射時判定一次，水柱用本機動畫，不逐幀傳送。 */
 const HIDE_FIRE_MS=440;
-const hideShots={next:0,choice:0,pickLeft:0,picks:new Map(),seq:0,sent:new THREE.Vector3(),senders:new Map(),jets:new Set(),pops:new Set(),focus:null,hitUntil:0,trigger:null};
+const hideShots={next:0,choice:0,pickLeft:0,picks:new Map(),seq:0,lookAtTime:0,senders:new Map(),jets:new Set(),pops:new Set(),focus:null,hitUntil:0,trigger:null};
 function resetHideShots(){
   for(const jet of hideShots.jets)scene.remove(jet);
   for(const mesh of hideShots.pops)releaseWaterPop(mesh);
   hideShots.focus=null;
   hideShots.choice=hideShots.pickLeft=0;hideShots.picks.clear();$("soloPick").hidden=true;
   clearTimeout(foundPopTimer);$("foundPop").classList.remove("show");
-  hideShots.sent.set(Infinity,Infinity,Infinity);
+  hideShots.lookAtTime=0;
   hideShots.jets.clear();hideShots.senders.clear();
   hideShots.next=hideShots.seq=hideShots.hitUntil=0;hideShots.trigger=null;
   $("crosshair").classList.remove("waterAim","onTarget","focused","confirmed");
@@ -15965,7 +15970,7 @@ function resetHideShots(){
   }
 }
 function hideCanFire(){
-  return !duel&&!G.endPending&&!G.mpFound&&!paused&&!document.hidden&&
+  return !duel&&!G.endPending&&!G.mpFound&&!paused&&!document.hidden&&$("options").hidden&&
     (G.multi?G.mpRole==="seeker"&&G.phase==="seekPhase":G.mode==="seek"&&G.phase==="play");
 }
 // 用本局點擊次數同時表示款式及順序，重送或先到的舊封包都不會多切一次。
@@ -16067,15 +16072,34 @@ function hideAim(){
   const near=Math.max(0,origin.clone().sub(eye).dot(forward));
   const start=eye.clone().addScaledVector(forward,near);
   const unit=2/(innerHeight*camera.projectionMatrix.elements[5]);
-  let best=Infinity,mark=null;
+  // 只在開槍時計算螢幕上的誤差。先選準心直接碰到的人，再輔助附近的目標。
+  // 距離再遠也限制修正量，避免掃過遠處就自動抓人。
+  const pixels=prefs.assist?clamp(Math.min(innerWidth,innerHeight)*.07,24,30):0;
+  let best=Infinity,first=Infinity,mark=null;
   for(const t of hideTargets()){
     const p=hidePoint(t.pos),delta=p.clone().sub(eye),depth=delta.dot(forward);
-    if(depth<=0||depth<near-.1)continue;
+    if(depth<=near+.001)continue;
     const miss=delta.addScaledVector(forward,-depth).length();
-    const assist=prefs.assist?Math.min(.24,unit*depth*12):0;
-    if(miss>SHOT_RADIUS+assist||miss/depth>=best)continue;
+    const scale=unit*depth,margin=Math.min(2.25,scale*pixels);
+    let gap=Math.max(0,miss-SHOT_RADIUS);
+    // 近身、坐下或趴下時，頭和身體未必落在站姿的中心。依畫面判斷，
+    // 實際仍射向同步位置，讓主機沿原有水彈路徑判定第一個命中的人。
+    if(pixels&&gap>0&&gap<margin+.48){
+      const kid=G.multi?mp.remotes[t.id]?.kid:t.id;
+      if(kid?.group.visible){
+        for(const point of [kid.head.getWorldPosition(new THREE.Vector3()),kid.body.localToWorld(new THREE.Vector3(0,.65,0))]){
+          if(point.distanceToSquared(p)>.48*.48)continue;
+          const v=point.sub(eye),d=v.dot(forward);
+          if(d<=near)continue;
+          const off=v.addScaledVector(forward,-d).length();
+          gap=Math.min(gap,Math.max(0,off-BODY_HEIGHT*.19)*depth/d);
+        }
+      }
+    }
+    const error=gap/scale;
+    if(gap>margin||error>best||(error===best&&depth>=first))continue;
     if(hideCovered(origin,p)||hideCovered(start,p))continue;
-    mark=p;best=miss/depth;
+    mark=p;best=error;first=depth;
   }
   if(!mark)mark=start.clone().addScaledVector(forward,hideRayLimit(start,forward));
   const dir=mark.sub(origin);
@@ -16127,7 +16151,8 @@ function hideFire(){
     else{
       const origin=hidePoint(playerPos);
       showHideWater(player,origin,dir,hideTrace(playerPos,dir).length);
-      if(!hideShots.sent.equals(playerPos)){sendPlayerMotion();mp.stateAcc=0}
+      // 水彈和出手位置走同一條可靠通道，跑動、跳躍中也能從當下的位置射出。
+      sendPlayerMotion(true);mp.stateAcc=0;
       mpSend({type:"swing",jet});
     }
   }else{
@@ -16144,9 +16169,18 @@ function hideSight(){
   if(hideShots.trigger!==null||keys.e)hideFire();
   s.classList.toggle("confirmed",performance.now()<hideShots.hitUntil);
 }
-function hideLook(dx,dy){
-  camYaw-=dx*.0055;
-  eyeTilt=clamp(eyeTilt-dy*.0045,-1.545,1.545);
+function hideLook(dx,dy,e){
+  if(!dx&&!dy)return;
+  const elapsed=clamp(e.timeStamp-hideShots.lookAtTime,8,60);
+  hideShots.lookAtTime=e.timeStamp;
+  // 慢滑時讓目標跟著指尖微調，快滑保留原來的轉身速度。
+  const fine=clamp(2/(innerHeight*camera.projectionMatrix.elements[5]),.0015,.0036);
+  const speed=e.pointerType==="mouse"?1:clamp((Math.hypot(dx,dy)/elapsed-.25)/.8,0,1);
+  const drag=lerp(fine,.0055,speed)*prefs.sensitivity/100;
+  camYaw-=dx*drag;
+  eyeSm=eyeTilt=clamp(eyeTilt-dy*drag*.82,-1.545,1.545);
+  // 手勢和按下發射可能在同一幀，先把肩上鏡頭同步到最新角度。
+  waterCamera(clamp(G.hideDist,.55,4.5));
 }
 function hideSoloFound(hider){
   if(hider.found||G.endPending)return;
@@ -16586,6 +16620,7 @@ $("btnAction").addEventListener("pointerdown",function(e){
     if(e.button!==0)return;
   }else if(hideCanFire()){
     if(e.button!==0||hideShots.trigger!==null)return;
+    hideShots.lookAtTime=e.timeStamp;
     hideShots.trigger=e.pointerId;hideShots.x=e.clientX;hideShots.y=e.clientY;
     try{this.setPointerCapture(e.pointerId)}catch(_){}
   }
@@ -16593,7 +16628,7 @@ $("btnAction").addEventListener("pointerdown",function(e){
 });
 window.addEventListener("pointermove",e=>{
   if(e.pointerId!==hideShots.trigger||!hideCanFire())return;
-  hideLook(e.clientX-hideShots.x,e.clientY-hideShots.y);
+  hideLook(e.clientX-hideShots.x,e.clientY-hideShots.y,e);
   hideShots.x=e.clientX;hideShots.y=e.clientY;
 },true);
 for(const evt of ["pointerup","pointercancel","lostpointercapture"])window.addEventListener(evt,e=>{
@@ -20003,7 +20038,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-290）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-291）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -20134,7 +20169,7 @@ function pcSend(msg,priority=false){
   if(msg.type==="ping"){msg.phase=mp.phase;msg.round=G.multi?mp.lastStart?.round:null;if(G.multi&&duel)msg.seats=pcSeatMask()}
   const motion=msg.type==="state";
   if(motion)msg=mpMotion(msg);
-  // 撿取那一步仍用原來的位置封包，改走與開槍、投擲相同的可靠通道。
+  // 撿取和開火時的位置封包，走與開槍、投擲相同的可靠通道。
   pcSession.link.send(mpEncodePlay(mpEnvelope(msg)),motion&&!priority);
 }
 function pcReceive(s,data){
@@ -21423,7 +21458,6 @@ function sendPlayerMotion(priority=false){
     name:mpName(), role:G.mpRole, seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
     climb:G.climb?1:0, jump:(G.jumpT>0||duel&&!G.grounded&&!G.climb)?1:0, run:G.moving?1:0 },priority);
   if(duel)duel.sentHeight=playerPos.y;
-  else if(G.mpRole==="seeker")hideShots.sent.copy(playerPos);
 }
 /* ---- 保護色同步 ---- */
 var mpPaintAcc=0, mpPaintCanvas=document.createElement("canvas");
@@ -23864,6 +23898,7 @@ function waterLock(){
   duel.lockId=best?.id;
   return best;
 }
+const hideViewLine=new THREE.Line3(),hideViewFoot=new THREE.Vector3();
 function waterCamera(dist){
   if(duel)limitWallAim();
   const lock=duel?waterLock():null;
@@ -23878,8 +23913,10 @@ function waterCamera(dist){
   const right=new THREE.Vector3(Math.cos(camYaw),0,-Math.sin(camYaw));
   const up=new THREE.Vector3().crossVectors(right,forward);
   const center=playerPos.clone();center.y+=SHOT_Y;
+  // 找人時越接近正上、正下方，鏡頭越靠近中線，讓近處也能對準。
+  const shoulder=duel?1:Math.min(1,cp*1.18);
   const pos=center.clone().addScaledVector(forward,-dist)
-    .addScaledVector(up,.20+dist*.36).addScaledVector(right,dist*.19);
+    .addScaledVector(up,(.20+dist*.36)*shoulder).addScaledVector(right,dist*.19*shoulder);
   if(G.climb){
     // 不讓第三人稱相機退到攀附面後面，保留肩上視角與向下瞄準的空間。
     const back=(pos.x-center.x)*G.climbNX+(pos.z-center.z)*G.climbNZ;
@@ -23898,7 +23935,10 @@ function waterCamera(dist){
   camera.lookAt(camLookTarget);
   specSnap=false;
   if(fpHand)fpHand.visible=false;
-  player.group.visible=!player.flattenDone;
+  // 俯仰角很大或貼牆時，自己的模型可能擋在準心正中。
+  const obscured=!duel&&hideViewLine.set(pos,camLookTarget)
+    .closestPointToPoint(center,true,hideViewFoot).distanceToSquared(center)<.18*.18;
+  player.group.visible=!player.flattenDone&&!obscured;
   player.setGhost(!duel||mpIsSeekerId(mp.myId));
 }
 // 同一組指向控制供畫布和發射鍵使用。小幅修正直接跟手，只有快速橫掃才加快轉身。
@@ -25636,6 +25676,7 @@ function mpShowNetwork(){
 }
 function settings(){
   if(!activePlay()||!$("options").hidden)return;
+  $("options").classList.toggle("seekAimPrefs",!duel&&isSeekerRole());
   stopInput();paused=!G.multi||mp.soloBattle;pausedAt=performance.now();
   if(paused)stopCombatAudio();
   if(duel)$("crosshair").classList.remove("waterAim");
@@ -26342,7 +26383,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-290";
+  var BUILD="1219-291";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
