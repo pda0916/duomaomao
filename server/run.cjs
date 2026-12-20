@@ -112,7 +112,16 @@ async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
   const source=read('index.html'),lib=read('arena.js')
   if(!testKey&&(!lib.includes(identity.x)||!lib.includes(identity.y)))throw Error('Local key and published verification key differ')
   const relay=brokers||JSON.parse(source.match(/var MP_BROKERS=(\[.*?\]);/)[1])
+  // The room uses the real map geometry, colliders and AI, but has no display.
+  // Keep the texture/image interfaces used by map builders, without painting
+  // large canvases or decoding the embedded photographs in every renderer.
   const html=source.replaceAll('new THREE.WebGLRenderer(', 'new window.NoGpu(')
+    .replace(/"data:image\/jpeg;base64,[^"\r\n]{400,}"/g,'""')
+    .replace('img.src=REAL_TEX_SRC[name];','')
+    .replace('loader.load(T[k])','new THREE.Texture()')
+    .replace('function canvasTex(w,h,draw){','function canvasTex(w,h,draw){w=h=1;draw=()=>{};')
+    .replace('function renderMapChips(){','function renderMapChips(){return;')
+    .replace('function syncMapChips(){','function syncMapChips(){return;')
     .replace('function updateCamera(dt){',()=>read('server/room.js')+'\nfunction updateCamera(dt){')
     .replace('function ensureAudio(){','function ensureAudio(){return;')
     .replace('setTimeout(mpStartDiscovery,600);','')

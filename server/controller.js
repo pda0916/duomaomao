@@ -5,6 +5,10 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   const sign=await crypto.subtle.importKey("jwk",identity,{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
   identity=null;
   const key=await A.keys(),rooms=new Map(),links=new Map(),routes=[];
+  // A single pristine engine can wait outside the room directory. Never recycle
+  // a used frame: it could still contain a previous game's identity or timers.
+  let spare=null,refillTimer;
+  const startup={prepared:0,warmHits:0,failures:0,retries:0,lastReadyMs:null,lastSeatMs:null};
   let budget=48,lastFull=0,scheduled,serial=0,chatBudget=16;
   const recent=new Map(),posted=new Map(),chatAuthors=new Set(),results=[];
   let historyBudget=16;
@@ -13,6 +17,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   const send=(ws,topic,bytes)=>A.publish(ws,root+topic,bytes);
   function stats(){
     return {brokers:routes.filter(s=>s._mpReady).length,rooms:[...rooms.values()].map(r=>r.api?.status()||{phase:"loading"}),
+      startup:{...startup,standby:!spare?"none":spare.api?"ready":"loading"},
       direct:[...links.values()].filter(c=>c?.direct()).length,online:[...links.values()].filter(c=>c?.room).length,results};
   }
   window.pcStatus=stats;
@@ -160,39 +165,77 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     }
     c.close();
   }
-  function destroy(r){
-    if(!rooms.delete(r.code))return;
-    for(const c of r.people.values())detach(c,false);
-    r.port?.close();
-    r.frame.remove();change();
+  function dispose(r){
+    r.frame.onload=r.frame.onerror=null;
+    r.port.close();
+    r.frame.remove();
   }
-  function newRoom(){
-    if(rooms.size>=limit)return;
+  function destroy(r){
+    if(rooms.get(r.code)!==r)return;
+    rooms.delete(r.code);
+    for(const c of r.people.values())detach(c,false);
+    dispose(r);change();refill();
+  }
+  function refill(delay=1500){
+    if(refillTimer||spare||rooms.size>=limit)return;
+    refillTimer=setTimeout(async()=>{
+      refillTimer=null;
+      if(spare||rooms.size>=limit)return;
+      if([...rooms.values()].some(r=>!r.api)){refill();return}
+      const r=spare=prepareRoom();
+      const ready=await r.ready;
+      if(!ready&&spare===r){
+        spare=null;dispose(r);refill(3500);
+      }
+    },delay);
+  }
+  function discardStale(){
+    if(!spare?.api||Date.now()-spare.pulse<6500)return;
+    startup.failures++;startup.lastFailure="heartbeat";
+    dispose(spare);spare=null;
+  }
+  function prepareRoom(){
+    const started=performance.now();
     let code;
     do{code=String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000)}while(rooms.has(code));
     const frame=document.createElement("iframe");
     const room={code,frame,people:new Map(),tokens:new Map(),emptySince:Date.now(),serial:Promise.resolve()};
-    rooms.set(code,room);
     // Each engine has a separate renderer process. Heavy map setup in one room
     // must not block any other room, the encrypted links or their timers.
     const origin="https://duomaomao-"+code+".test",channel=new MessageChannel(),port=room.port=channel.port1;
     const post=(type,...args)=>port.postMessage({type,args});
-    room.ready=new Promise((ok,fail)=>{
-      const timeout=setTimeout(()=>fail(Error("room startup timeout")),15000);
+    room.ready=new Promise(ok=>{
+      let timeout,settled=false,deadline=Infinity;
+      const fail=stage=>{
+        if(settled)return;
+        settled=true;clearTimeout(timeout);
+        startup.failures++;startup.lastFailure=stage;
+        ok(false);
+      };
+      let loaded=false;
+      room.limitWait=ms=>{
+        deadline=Math.min(deadline,performance.now()+ms);
+        clearTimeout(timeout);
+        timeout=setTimeout(()=>fail(loaded?"handshake":"load"),Math.max(0,deadline-performance.now()));
+      };
+      room.limitWait(15000);
       let status,listing,check;
       port.onmessage=({data:m})=>{
         if(m.type==="ready"){
+          if(settled)return;
+          settled=true;room.pulse=Date.now();
           clearTimeout(timeout);
+          startup.prepared++;startup.lastReadyMs=Math.round(performance.now()-started);
           room.api={
             status:()=>status,listing:full=>full?listing:listing&&{...listing,withAvatars:false,members:listing.members.map(p=>({...p,avatar:null}))},
             remove:id=>post("remove",id),sync:id=>post("sync",id),repeat:id=>post("repeat",id),packet:(id,d)=>post("packet",id,d),
             check:(...args)=>new Promise(resolve=>{
-              const t=setTimeout(()=>resolve("伺服器忙碌中，請稍後再試"),7500);
+              const t=setTimeout(()=>resolve(null),room.opening?1500:7500);
               check=v=>{clearTimeout(t);resolve(v)};post("check",...args);
             }),
             join:(...args)=>post("join",...args)
           };
-          ok();return;
+          ok(true);return;
         }
         if(m.type==="check"){check?.(m.value);return}
         if(m.type==="snapshot"){
@@ -200,16 +243,57 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
             results.push({time:Date.now(),mode:m.status.mode,score:m.status.score});
             if(results.length>20)results.shift();
           }
-          status=m.status;if(m.updated){listing=m.listing;change()}return;
+          room.pulse=Date.now();
+          status=m.status;if(m.updated){listing=m.listing;if(rooms.get(code)===room)change()}return;
         }
         if(m.type==="send")for(const [id,c] of room.people){
           if((!m.to||id===m.to)&&id!==m.except)c.send(m.packet,m.motion);
         }
       };
-      frame.onload=()=>frame.contentWindow.postMessage({code},origin,[channel.port2]);
+      frame.onerror=()=>fail("navigation");
+      frame.onload=()=>{
+        if(settled||loaded)return;
+        loaded=true;
+        try{frame.contentWindow.postMessage({code},origin,[channel.port2])}
+        catch{fail("handshake");return}
+        // An empty/error document can fire load without a working room script.
+        room.limitWait(1200);
+      };
       frame.src=origin+"/";document.body.append(frame);
     });
     return room;
+  }
+  async function create(c,req,token){
+    const began=performance.now();
+    // Never retry a join as a create, or have two active frames for a request.
+    for(let attempt=0;attempt<2;attempt++){
+      if(c.closed)return;
+      if(rooms.size>=limit)return reject(c,"伺服器房間已滿，請稍後再試");
+      discardStale();
+      const r=spare||prepareRoom();
+      spare=null;
+      const warm=!!r.api;
+      r.opening=true;rooms.set(r.code,r);
+      // Bound two cold starts and the first seat checks within the phone's 19 s wait.
+      if(!warm)r.limitWait(6500);
+      const ready=await r.ready;
+      if(rooms.get(r.code)!==r)return;
+      if(ready&&!c.closed){
+        const seated=await seat(r,c,req,token);
+        if(seated){
+          r.opening=false;
+          startup.lastSeatMs=Math.round(performance.now()-began);
+          if(warm)startup.warmHits++;
+          refill();return;
+        }
+        if(seated!==false){destroy(r);return}
+        startup.failures++;startup.lastFailure="seat";
+      }
+      destroy(r);
+      if(c.closed)return;
+      if(attempt===0)startup.retries++;
+    }
+    reject(c,"房間暫時無法啟動，請再試一次。");
   }
   const reply=(c,msg)=>c.send(JSON.stringify({from:"~pc",msg}));
   function reject(c,reason){
@@ -221,16 +305,17 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     c.registering=true;
     const token=req.pass;
     if(!/^[a-f0-9]{32}$/.test(token)||typeof req.name!=="string")return reject(c,"連線資料錯誤");
-    const r=req.code?rooms.get(req.code):newRoom();
-    if(!r)return reject(c,req.code?"房間已結束或房號錯誤":"伺服器房間已滿，請稍後再試");
-    try{await r.ready}catch(err){console.error("room init",String(err));destroy(r);return reject(c,"房間初始化失敗")}
-    if(c.closed||!rooms.has(r.code))return;
+    if(!req.code)return create(c,req,token);
+    const r=rooms.get(req.code);
+    if(!r||r.opening)return reject(c,"房間已結束或房號錯誤");
     return r.serial=r.serial.catch(()=>{}).then(()=>seat(r,c,req,token));
   }
   async function seat(r,c,req,token){
+    if(c.closed||rooms.get(r.code)!==r)return;
     const id=r.tokens.get(token)||"u"+A.random().slice(0,15);
     const problem=await r.api.check(id,req.name,req.battleMaps===1);
-    if(c.closed||!rooms.has(r.code))return;
+    if(c.closed||rooms.get(r.code)!==r)return;
+    if(problem===null)return r.opening?false:reject(c,"伺服器忙碌中，請稍後再試");
     if(problem)return reject(c,problem);
     const prev=r.people.get(id);
     if(prev)detach(prev,false);
@@ -238,6 +323,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     r.api.join(id,req.name,req.avatar,req.code?null:req.map,req.battleMaps===1,req.delta===1);
     change();
     c.nextOffer=0;c.last=Date.now();
+    return true;
   }
   function handle(c,data){
     if(c.closed)return;
@@ -268,8 +354,8 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
       if(c instanceof A.Link)c.receive(bytes,ws);
       return;
     }
-    if(c){
-      if(!c.room&&c.challenge&&Date.now()-(c.challengeAt||0)>850){
+    if(links.has(id)){
+      if(c&&!c.room&&c.challenge&&Date.now()-(c.challengeAt||0)>850){
         c.challengeAt=Date.now();c.via=ws;c.relay(JSON.stringify({challenge:c.challenge}));
       }
       return;
@@ -331,6 +417,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     ws.onclose=()=>{clearInterval(keep);ws._mpReady=false;setTimeout(()=>mqtt(idx),5000)};
   }
   brokers.forEach((_,i)=>mqtt(i));
+  refill(0);
   setInterval(()=>{
     const now=Date.now();budget=Math.min(48,budget+8);
     visitBudget=Math.min(64,visitBudget+32);pageBudget=Math.min(12,pageBudget+6);
@@ -351,8 +438,9 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
         c.negotiate("start").catch(()=>{});
       }
     }
+    discardStale();refill();
     for(const r of rooms.values()){
-      if(!r.people.size&&now-r.emptySince>18000)destroy(r);
+      if(!r.opening&&!r.people.size&&now-r.emptySince>18000)destroy(r);
     }
     if(++serial%2===0&&!scheduled)announce();
   },1000);

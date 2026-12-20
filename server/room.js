@@ -215,7 +215,7 @@ window.pcRoom=function(code,deliver,changed){
   return {join,check,packet,sync,repeat,remove,status,listing};
 };
 window.addEventListener("message",event=>{
-  if(event.source!==parent||event.origin!=="https://localhost"||!event.ports.length)return;
+  if(!window.gameReady||event.source!==parent||event.origin!=="https://localhost"||!event.ports.length)return;
   const port=event.ports[0];
   let dirty=true;
   const api=window.pcRoom(event.data.code,(packet,to,except,motion)=>{

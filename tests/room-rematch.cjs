@@ -291,4 +291,5 @@ async function run(){
     server.close()
   }
 }
-run().catch(e=>{console.error(e);process.exitCode=1})
+module.exports={testKey,namespace,relay,mobile}
+if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1})
