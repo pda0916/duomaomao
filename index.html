@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-283">
+<meta name="build-version" content="1219-284">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1107,7 +1107,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-283</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-284</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6172,7 +6172,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-283"></script>
+<script src="arena.js?v=1219-284"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -11911,7 +11911,7 @@ function clearFieldArt(world){
   world.root.clear();world.artReady=false;
 }
 // 以每件掩體為單位合併靜態頂點。鏡頭只淡化擋住玩家的那一件。
-function batchField(group){
+function* batchField(group){
   const T=THREE,src=group.children.slice(),parts=[],p=new T.Vector3(),norm=new T.Matrix3();
   let count=0,indices=0;
   for(const o of src){
@@ -11929,6 +11929,7 @@ function batchField(group){
     const g=o.geometry,{position,normal,color}=g.attributes,m=o.material,c=m.color.clone();
     if(m.emissive)c.add(m.emissive.clone().multiplyScalar(m.emissiveIntensity));
     for(let n=0;n<position.count;n++){
+      if((v+n)%4096===0)yield;
       const k=3*(v+n);
       p.fromBufferAttribute(position,n).applyMatrix4(o.matrix).toArray(xyz,k);
       p.fromBufferAttribute(normal,n).applyNormalMatrix(norm).toArray(ns,k);
@@ -12050,8 +12051,23 @@ function battleBackdrop(world){
   sky.position.y=12.95;sky.renderOrder=-2;sky.userData.scenery=true;
   world.root.add(sky);
 }
+// 只暫存選定的場地。背景建立時不掛入場景、不修改碰撞資料，換圖可直接放棄。
+let plannedField=null;
+function planField(world){
+  const plan={id:world.id,cover:world.cover,root:new THREE.Group(),ready:false};
+  plan.steps=fieldArtSteps(plan);
+  return plan;
+}
 function buildFieldArt(world){
   if(world.artReady||(mp.isHost&&mp.transport==="central"))return;
+  const plan=plannedField?.id===world.id?plannedField:planField(world);
+  plannedField=null;
+  // 若提早開局，同一個生成器只需完成剩餘部分，不等下一個閒置時段。
+  while(!plan.ready)plan.steps.next();
+  world.root.add(...plan.root.children.slice());
+  world.artReady=true;
+}
+function* fieldArtSteps(world){
   const T=THREE,decor=new T.Group();
   decor.userData.scenery=true;
   world.root.add(decor);
@@ -12073,16 +12089,18 @@ const ctx=grad.getContext('2d'),g=ctx.createRadialGradient(64,64,0,64,64,64);g.a
 const blob=new T.CanvasTexture(grad),plane=new T.PlaneGeometry(1,1)
 function glow(x,z,rx,rz,col,opacity=.4,y=.025){const m=new T.Mesh(plane,new T.MeshBasicMaterial({map:blob,color:col,transparent:true,opacity,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.scale.set(rx*2,rz*2,1);decor.add(m);return m}
 function shadow(x,z,rx,rz,opacity=.33){return glow(x,z,rx,rz,'#0e0a23',opacity,.035)}
-function harbor(items){
+function* harbor(items){
  const ink='#253752',line='#fff7cf',gold='#ffb327',silver='#b5cecf'
  const tile=box(0,-.34,0,32,.64,24,'#5a7788')
  let seed=604;const rand=()=>((seed=seed*16807%2147483647)/2147483647)
  const sea=box(0,-.61,0,61,.24,54,'#0996ba')
  for(let j=0;j<400;j++){
+ if(j%80===0)yield;
  let x=(rand()-.5)*50,z=(rand()-.5)*40;if(Math.abs(x)<15.8&&Math.abs(z)<11.8)continue
  box(x,-.47,z,.15+rand()*.7,.01,.04+rand()*.09,rand()>.32?'#21b6cb':'#66d5de')
  }
  for(let i=-8;i<8;i++)for(let j=-6;j<6;j++){
+ if(j===-6&&i%4===0)yield;
  box(i*2+1,-.045,j*2+1,1.976,.09,1.976,['#91a9b6','#8ca5b4','#92aab8','#8fa8b8'][Math.floor(rand()*4)])
  }
  for(let sign of [-1,1]){
@@ -12123,6 +12141,7 @@ function harbor(items){
  ring(0,.024,0,2.43,.026,line)
  const colors=['#ffac13','#08949b','#eb4542','#038cc9','#024f9f','#f46329','#ffc32f','#156cb4','#f24847','#0c9b81','#ffa415']
  for(const {x,z,w,d,type,i} of items){
+ yield;
  beginCover(i);
  const tall=w<d, c=colors[(i+Math.floor(i/11)*3)%colors.length]
  const block=(dx,y,dz,a,b,f,color)=>box(x+(tall?dz:dx),y,z+(tall?dx:dz),tall?f:a,b,tall?a:f,color)
@@ -12177,7 +12196,7 @@ function harbor(items){
  }
  }
 }
-function market(items) {
+function* market(items) {
   // Everything inside the curb follows a cover footprint from the map.
   let seed = 81321;
   const rand = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0) / 4294967296);
@@ -12400,12 +12419,16 @@ function market(items) {
     }
     ball(x,1.46,z,r*.58,.24,r*.56,'#ffc0db');
   }
-  items.forEach((p,n)=>{beginCover(n);p.type==='tree'?cherry(p,n):vendor(p,p.i??n)});
+  for(const [n,p] of items.entries()){
+    yield;
+    beginCover(n);p.type==='tree'?cherry(p,n):vendor(p,p.i??n);
+  }
   scene=decor;
   // Small, shallow shop façades along the sidewalks, beyond all playable lanes.
   const sparse=items.length>34;
   for(const side of [-1,1]){
     for(const vertical of [false,true]){
+      yield;
       const count=vertical?6:8, len=vertical?24:32,offset=vertical?17:13;
       const X=(u,v)=>vertical?side*(offset-v):u,Z=(u,v)=>vertical?u:side*(offset-v);
       const b=(u,y,v,w,h,d,c)=>box(X(u,v),y,Z(u,v),vertical?d:w,h,vertical?w:d,c);
@@ -12437,7 +12460,7 @@ function market(items) {
   }
 }
 
-function canyon(items) {
+function* canyon(items) {
   // A fixed seed keeps all views of the arena consistent.
   let seed = 26217;
   const rnd = () => ((seed = Math.imul(1664525,seed)+1013904223 >>> 0) / 4294967296);
@@ -12477,6 +12500,7 @@ function canyon(items) {
     for(let i=0;i<9;i++)tri([x,y,z],rim[(i+1)%9],rim[i],c);
   }
   for(let i=0;i<47;i++) {
+    if(i%12===0)yield;
     const x=(rnd()-.5)*28,z=(rnd()-.5)*22;
     if(Math.abs(x)<3.3 && (Math.abs(z)<2.6||Math.abs(z)>7.2))continue;
     patch(x,z,.6+rnd()*1.65,.32+rnd()*.66,.003+i*.00015,i%2?'#fbd28a':'#efb96b');
@@ -12561,13 +12585,14 @@ function canyon(items) {
       for(const a of [-1,1])box(x,h+.052,z,Math.hypot(w-1.7*t,d-1.7*t),.086,t*.94,a>0?'#ffcd7b':'#f0ac58',a*Math.atan2(d-1.7*t,w-1.7*t));
     }
   }
-  items.forEach(({x,z,w,d,type,i},n)=>{
+  for(const [n,{x,z,w,d,type,i}] of items.entries()){
+    yield;
     beginCover(n);
     const id=Number.isInteger(i)?i:n;
     if(type==='rock')rockGroup(x,z,w,d,id);
     else packingCase(x,z,w,d,id);
     flush(true);
-  });
+  }
   scene=decor;
 
   // Narrow gauge railway on the western shelf.
@@ -12620,7 +12645,7 @@ function canyon(items) {
   flush(true);
 }
 
-function park(items) {
+function* park(items) {
   const white='#fffced', foam='#d5ffff', blue='#107dab', teal='#00b7bd'
   const coral='#ff5262', mango='#ffaf21', grape='#9768e7', pink='#ff67ac'
   const lime='#a8e747', aqua='#12d4e1', navy='#206ab4'
@@ -12669,6 +12694,7 @@ function park(items) {
   box(0,-.25,0,32,.5,24,'#92e8e9')
   const pool=['#57d2e0','#65dae4','#5cd7df','#61d3e1','#70dfe4','#61d9e4']
   for(let i=0;i<80;i++)for(let j=0;j<60;j++){
+    if(j===0&&i%6===0)yield;
     const x=(i-39.5)*.4,z=(j-29.5)*.4
     const r=Math.hypot(x/1.27,z)
     let c=pool[Math.floor(rnd()*pool.length)]
@@ -12764,7 +12790,8 @@ function park(items) {
     }
     ball(tx+.075*size,y+h-.04*size,tz,.13*size,.13*size,.13*size,mango)
   }
-  items.forEach(({x,z,w,d,type,i},index)=>{
+  for(const [index,{x,z,w,d,type,i}] of items.entries()){
+    yield;
     beginCover(index);
     const k=i??index,r=Math.min(w,d)*.485,ink=[coral,mango,grape,pink][k%4]
     shadow(x,z,w*.6,d*.6,.25)
@@ -12779,7 +12806,7 @@ function park(items) {
         if(k%3===0)beach(x,1.28,z,r*.4)
         else ball(x,1.05,z,r*.51,.12,r*.51,aqua)
       }
-      flush(true);return
+      flush(true);continue
     }
     slab(x,.01,z,w,.66,d,r*.75,blue)
     slab(x,.67,z,w,.15,d,r*.75,white)
@@ -12795,10 +12822,11 @@ function park(items) {
       }
     }
     flush(true)
-  })
+  }
   scene=decor;
   // Elevated slides follow the perimeter, leaving the playing surface clear.
   for(const s of [-1,1]){
+    yield;
     const path=new THREE.CatmullRomCurve3([
       [7,2.52,-13],[12,2.45,-13.35],[15.7,2.3,-13],[16.95,2.15,-11],
       [17.4,1.94,-7.4],[16.64,1.72,-3.2],[17.42,1.52,1.3],
@@ -12826,7 +12854,7 @@ function park(items) {
 }
 
   const draw={harbor,market,canyon,park};
-  draw[world.id](world.cover);
+  yield* draw[world.id](world.cover);
   scene=decor;
   // 陣地引導與中場搶槍區只在地面著色，維持原有的武器與補給規則。
   for(const s of [-1,1]){
@@ -12839,11 +12867,13 @@ function park(items) {
   }
   if(world.id!=="harbor")ring(0,.025,0,2.04,.034,"#ffcd38");
   for(const group of world.root.children){
-    batchField(group);
+    yield;
+    yield* batchField(group);
     group.scale.y=FIELD_Y;
   }
+  yield;
   battleBackdrop(world);
-  world.artReady=true;
+  world.ready=true;
 }
 
 function initStations(){
@@ -17674,6 +17704,7 @@ function closeSoloMaps(){
 }
 function rememberSoloBattle(id){
   soloMapId=id;
+  prepareGameAssets(true,id);
   try{localStorage.setItem("soloBattleMap",id)}catch{}
 }
 function bindSoloMaps(prefix,battle){
@@ -18039,6 +18070,7 @@ function mpSyncMapInfo(){
     var found=fieldByName(roomName);
     if(found) def=found;
   }
+  if(def&&mp.roomCode&&mp.phase==="lobby")prepareGameAssets(pcSession?pcLobbyView().battle:mp.battle,def.id);
   var btn=$("mpRoomMap");
   if(btn&&def){
     $("mpRoomMapName").textContent=def.name;
@@ -18301,6 +18333,7 @@ function mpEnsurePeer(cb){
   tryCdn(0);
 }
 function mpCleanupPeer(){
+  if(mp.roomCode)cancelGameAssets();
   pcDrop();
   mp.relaySample=null;
   mpFastReset();
@@ -18847,6 +18880,7 @@ function mpSetMenuHidden(hidden){
   $("menuWrap").classList.toggle("hidden",hidden);
   if(mpLobbyPaused===hidden)return;
   mpLobbyPaused=hidden;
+  if(hidden)prepareRoundAssets();else cancelGameAssets();
   if(hidden){
     mpPlayingName=mpName();
     resetVisits();
@@ -20381,7 +20415,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-283）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-284）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -22125,6 +22159,98 @@ const duelWeapons=[
   {name:"星光水槍",range:12,delay:225,speed:25,splash:[0xab5afe,0xffe686,0xffffff],color:0xba82ff,body:0x7026e6,trim:0xffb521,tank:0x26e5ff},
   {name:"鯊魚水槍",range:12,delay:185,speed:28,splash:[0x00ebd9,0x006aa5,0xffffff],color:0x00e9d7,body:0x008eac,trim:0x072354,tank:0x15f1d7}
 ];
+// 優先讓輸入和畫面更新。閒置時每批只處理少量素材，不延長開局倒數。
+let assetJob=null;
+function cancelGameAssets(){
+  if(assetJob){
+    if(assetJob.idle)window.cancelIdleCallback?.(assetJob.handle);
+    else clearTimeout(assetJob.handle);
+    assetJob=null;
+  }
+  plannedField=null;
+}
+function queueGameAssets(key,steps,valid){
+  const job=assetJob={key,idle:typeof window.requestIdleCallback==="function"};
+  function schedule(){
+    job.handle=job.idle?window.requestIdleCallback(run,{timeout:120}):setTimeout(run,24);
+  }
+  function run(deadline){
+    if(assetJob!==job)return;
+    if(!valid()){cancelGameAssets();return}
+    if(document.hidden){job.handle=null;return}
+    const end=performance.now()+3;
+    try{
+      if(!deadline||deadline.didTimeout||deadline.timeRemaining()>1){
+        do{
+          if(steps.next().done){assetJob=null;return}
+        }while(performance.now()<end&&(!deadline||deadline.timeRemaining()>2));
+      }
+      schedule();
+    }catch(err){
+      // 暫存不完整時回到原本的即時建立流程。
+      cancelGameAssets();
+      console.warn("略過預載",err);
+    }
+  }
+  job.resume=()=>{if(!document.hidden&&job.handle===null)schedule()};
+  schedule();
+}
+document.addEventListener("visibilitychange",()=>assetJob?.resume());
+function* sharedAssetSteps(battle){
+  for(let k=1;k<duelWeapons.length;k++){
+    const w=duelWeapons[k];
+    if(!w.model){w.model=drawWaterGun(k,false);yield}
+    if(!w.jet){waterMesh(k);yield}
+  }
+  if(!waterPopPool.length&&!hideShots.pops.size){waterPopPool.push(waterPopMesh());yield}
+  if(!battle)return;
+  for(const coin of [true,false])for(let k=0;k<POWER_COLORS.length;k++){
+    if(!coin&&k===3)continue;
+    if(!powerMaps.has(k+(coin?10:0))){powerMap(k,coin);yield}
+  }
+}
+function prepareGameAssets(battle,id=soloMapId||sharedMapId){
+  if(G.phase!=="menu"||mpLobbyPaused||mp.isHost&&mp.transport==="central")return;
+  const target=battle&&battleOnly(id)&&!stationMaps[id].artReady?stationMaps[id]:null;
+  const key=battle?(target?.id||"battle"):"classic";
+  if(assetJob?.key===key||target&&plannedField?.id===id&&plannedField.ready)return;
+  cancelGameAssets();
+  const plan=plannedField=target?planField(target):null;
+  function* load(){
+    yield* sharedAssetSteps(battle);
+    if(plan)yield* plan.steps;
+  }
+  queueGameAssets(key,load(),()=>G.phase==="menu"&&!mpLobbyPaused);
+}
+function prepareRoundAssets(){
+  cancelGameAssets();
+  if(mp.isHost&&mp.transport==="central")return;
+  const round=duel;
+  const valid=()=>mpLobbyPaused&&duel===round&&!G.endPending&&(round?
+    G.phase==="seekPhase"&&round.at-mpHostNow()>250:
+    G.phase==="hidePhase"&&G.timeLeft>1||soloPickLeft()>1);
+  if(!valid())return;
+  function* load(){
+    yield* sharedAssetSteps(!!round);
+    // 只編譯水彈和水花的材質，絕不預先開火或把特效加到場景中。
+    if(renderer.compileAsync){
+      for(const mesh of [duelWeapons[1].jet,waterPopPool[0]])if(mesh){
+        renderer.compileAsync(mesh,camera,scene).catch(()=>{});
+        yield;
+      }
+    }
+    if(!round)return;
+    const art=grenadeArt();
+    yield;
+    if(renderer.initTexture){
+      for(const map of [art.decal,art.rim,...art.pins.map(p=>p.map),...powerMaps.values()]){
+        renderer.initTexture(map);
+        yield;
+      }
+    }
+  }
+  queueGameAssets("round",load(),valid);
+}
 function gunBadge(k){
   const w=duelWeapons[k];
   return w.badge||(w.badge=drawWaterGun(k,true));
@@ -22276,13 +22402,16 @@ function equipDuelHand(hand,k){
   if(k)hand.add(hand.gear);
 }
 function duelDrops(pool,occupied,anchors){
-  let spots=[],dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const spots=[],dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  // 出生位置已固定。先排除太近的點，保留原本候選順序及隨機取樣次數。
+  const candidates=pool.filter(pt=>!occupied.some(q=>dist(pt,q)<.7));
   // 兩邊出生區各有三款同等配備。中場放置射速最快的三款。
   const guns=[2,3,4,4,3,2,5,7,6];
   for(let i=0;i<guns.length;i++){
     let anchor=anchors[Math.floor(i/3)],best=null,score=Infinity;
-    for(let pt of pool){
-      if(occupied.some(q=>dist(pt,q)<.7)||spots.some(q=>dist(pt,q)<(i<6?1.1:1.45)))continue;
+    const gap=i<6?1.1:1.45;
+    for(const pt of candidates){
+      if(spots.some(q=>Math.abs(pt[0]-q[0])<gap&&Math.abs(pt[1]-q[1])<gap&&dist(pt,q)<gap))continue;
       let d=Math.hypot(pt[0]-anchor[0]-(i%3-1)*1.62,pt[1]-anchor[1])+Math.random()*.32;
       if(d<score){score=d;best=pt}
     }
@@ -23960,7 +24089,11 @@ function duelPrepare(msg){
     }
     if(q.length>largest.length)largest=q;
   }
-  for(let i of largest){const pt=cell(i);if(supportHeight(...pt,.22)<.025&&!MESH_COLLIDERS.some(c=>c.minY<.32&&c.maxY>.02&&c.maxY<=.21&&pt[0]>c.minX-.19&&pt[0]<c.maxX+.19&&pt[1]>c.minZ-.19&&pt[1]<c.maxZ+.19))pool.push(pt)}
+  const low=MESH_COLLIDERS.filter(c=>c.minY<.32&&c.maxY>.02&&c.maxY<=.21);
+  for(const i of largest){
+    const pt=cell(i),[x,z]=pt;
+    if(supportHeight(x,z,.22)<.025&&!low.some(c=>x>c.minX-.19&&x<c.maxX+.19&&z>c.minZ-.19&&z<c.maxZ+.19))pool.push(pt);
+  }
 
   const mid=0,depth=ROOM.z*(currentBase==="office2"?.73:.82),anchors=[];
   msg.battle=true;msg.gear={};msg.hp={};msg.phase="seekPhase";msg.timeLeft=(DUEL_PREP_MS+DUEL_MS)/1000;msg.botStates={};
@@ -26548,6 +26681,7 @@ function show(i){
    i=0
  }
  const multiplayer=i===0
+ if(i===1)prepareGameAssets(true);
  if(i!==1)closeSoloMaps()
  if(!multiplayer){
    if(typeof lobbyVoiceLeave==="function")lobbyVoiceLeave()
@@ -26583,7 +26717,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-283";
+  var BUILD="1219-284";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
