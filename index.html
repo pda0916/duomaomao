@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-267">
+<meta name="build-version" content="1219-268">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -1119,7 +1119,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-267</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-268</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6173,7 +6173,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-267"></script>
+<script src="arena.js?v=1219-268"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -16403,12 +16403,13 @@ function mpCatchUpTimer(){
   }
   return true;
 }
-var mpBusyWatchdog=null;
 function mpSetBusy(busy){
-  /* 建立房間按鈕永遠可點：連線/接回卡住時也不能把按鈕鎖死。
-     按下建立會取消舊連線重新建立（見 mpCreateRoom）。 */
-  $("mpCreate").disabled=false;
-  if(mpBusyWatchdog){ clearTimeout(mpBusyWatchdog); mpBusyWatchdog=null; }
+  const button=$("mpCreate");
+  const creating=busy&&pcSession?.code==="";
+  const joined=pcSession&&mp.welcomed&&mp.roomCode;
+  button.disabled=creating||!!joined;
+  button.setAttribute("aria-busy",String(creating));
+  button.textContent=creating?"建立中，請稍候…":joined?"已在房間 "+mp.roomCode:"建立房間";
 }
 function mpCurrentMapName(){
   var um=selectedUserMap();
@@ -18696,7 +18697,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-267）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-268）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -18838,7 +18839,10 @@ function pcReceive(s,data){
       }
     }
   }
-  if(m.type==="pcError"){mpStatus(m.message,true);showToast(m.message,2800);return}
+  if(m.type==="pcError"){
+    if(!mp.welcomed&&s.code===""){pcFail(s,m.message);return}
+    mpStatus(m.message,true);showToast(m.message,2800);return;
+  }
   if(m.type==="start"&&G.multi&&mp.lastStart?.round===m.round)return;
   if(!mp.welcomed&&m.type!=="welcome"&&m.type!=="reject"){
     if(m.type==="start")s.start=env;
@@ -18905,6 +18909,8 @@ function pcFail(s,msg){
   if(playing){G.multi=false;goMenu();mpStatus(msg,true);showToast(msg,4000)}
 }
 function pcEnter(code="",auto=false){
+  // 等待房號時保留原連線和重送計時器，不能因再次送出而產生另一間房。
+  if(!code&&pcSession?.code===""&&!mp.welcomed)return;
   if(!window.Arena||!window.crypto?.subtle){
     const msg="無法載入伺服器連線，請重新整理遊戲。";
     mpStatus(msg,true);mpAutoJoinFail(msg);return;
@@ -18924,6 +18930,7 @@ function pcEnter(code="",auto=false){
   if(auto)mpAutoJoinShow("正在加入房間 "+code+"…","連線成功後會自動進入遊戲。");
   pcBegin(s);
   s.timer=setInterval(()=>{
+    if(pcSession!==s)return;
     const now=Date.now(),c=s.link;
     if(mp.phase==="end"){clearInterval(s.timer);return}
     if(!mp.welcomed){
@@ -18951,6 +18958,7 @@ function pcEnter(code="",auto=false){
 if(!mpLobbyPaused)mpLobbyTimer=setInterval(mpLobbyRefresh,3000);
 
 function mpCreateRoom(){
+  if($("mpCreate").disabled)return;
   ensureAudio();mpEnsureName();pcEnter();
 }
 function mpTryCreate(code){
@@ -20278,9 +20286,9 @@ function mpDispatch(msg,fromId){
     mp.battle=!!msg.battle;
     mpNoteHostClock(msg,fromId);
     if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
-    mpSetBusy(false);
     mp.welcomed=true;
     mp.myId=msg.myId; mp.roomCode=msg.roomCode; mp.players=mpDedupePlayers(msg.players);
+    mpSetBusy(false);
     if(msg.hostId){ mp.hostId=msg.hostId; mp.hostEpoch=msg.hostEpoch||0; mp.hostSeenAt=Date.now(); }
     if(msg.phase) mp.phase=msg.phase;
     mpAdoptSeekers(msg);
@@ -20295,7 +20303,8 @@ function mpDispatch(msg,fromId){
     sfxPop();
   }else if(msg.type==="reject"){
     if(mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer=null; }
-    mpStatus("加入失敗："+(msg.reason||"房間無法加入"),true);
+    const creating=pcSession?.code===""&&!mp.welcomed;
+    mpStatus((creating?"建立房間失敗，":"加入失敗，")+(msg.reason||"請稍後再試。"),true);
     mpCleanupPeer();
     mpAutoJoinFail("加入失敗："+(msg.reason||"房間無法加入")+"。請等房主開新房間再點連結。");
   }else if(msg.type==="joinedMid"){
@@ -23168,9 +23177,9 @@ $("mpAvatarRemove").addEventListener("click",function(e){ e.stopPropagation(); m
 mpRenderMyAvatar();
 /* 暱稱欄按 Enter 直接建立房間；加入房間只用下方房間列表點選 */
 $("mpName").addEventListener("keydown",function(e){
-  if(e.key!=="Enter") return;
+  if(e.key!=="Enter"||e.isComposing||e.keyCode===229)return;
   e.preventDefault();
-  mpCreateRoom();
+  if(!e.repeat)mpCreateRoom();
 });
 $("autoJoinHome").addEventListener("click",function(){
   mp.autoJoin=false;
@@ -23215,7 +23224,7 @@ $("autoJoinHome").addEventListener("click",function(){
          清掉舊房間保存狀態，避免每次開啟都試圖接回。 */
       mpClearSession();
       mp.resumeId=null;
-      $("mpCreate").disabled=false;
+      mpSetBusy(false);
     }
   }catch(e){}
 })();
@@ -24535,6 +24544,8 @@ window.gameReady=true;
 #menuWrap #mpName{min-width:0;flex:1;font-size:16px;border:1px solid #465679;background:#131d36}
 #menuWrap #mpAvatarBtn{border-color:#95a7cd}
 #menuWrap #mpCreate{width:100%;border:none}
+#menuWrap #mpCreate:disabled{opacity:1;background:#293b53;color:#bfcedf}
+#menuWrap #mpCreate[aria-busy="true"]{background:#24574f;color:#b8ffea;cursor:progress}
 #mpRoomListWrap{border-top:1px solid #ffffff22;margin-top:20px;padding-top:6px}
 #mpRoomMap{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:12px 14px;border:none;border-radius:16px;background:#121b33;color:#fff;font-family:inherit;text-align:left;cursor:pointer;margin-bottom:12px}
 #mpRoomMapInfo{flex:1;min-width:0;display:block}
@@ -24742,7 +24753,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-267";
+  var BUILD="1219-268";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
