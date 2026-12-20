@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-293">
+<meta name="build-version" content="1219-294">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -399,7 +399,7 @@
 (function(){
   document.addEventListener("touchmove", function(e){
     if(e.defaultPrevented || !e.cancelable || e.target.matches("input[type=range]")) return;
-    const panel = e.target.closest("#mpChatLog, #mpRoomList, .card, #options section");
+    const panel = e.target.closest("#mpChatLog, #mpRoomList, .card, #optionScroll");
     const canScroll = panel && (panel.scrollHeight > panel.clientHeight || panel.scrollWidth > panel.clientWidth);
     if(!canScroll || e.target.closest("canvas")){
       e.preventDefault();
@@ -457,22 +457,37 @@
 #hud #btnAction{right:calc(52px + env(safe-area-inset-right,0px));bottom:calc(136px + env(safe-area-inset-bottom,0px) + var(--bottom-padding,0px));width:132px;height:132px;font-size:24px} /* 鬼水槍：在爬與跳躍正上方、放大 */
 #hud #btnClimb{right:calc(130px + env(safe-area-inset-right,0px));bottom:calc(40px + env(safe-area-inset-bottom,0px) + var(--bottom-padding,0px))}
 #hud #btnJump{right:var(--jumpX,118px)}
-#options{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#100c1ac2;padding:12px;pointer-events:auto}
+#options{position:fixed;inset:0;z-index:60;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;background:#100c1ac2;pointer-events:auto;
+  padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
 #options[hidden],#moves[hidden],#tools [hidden]{display:none}
-#options section{width:min(385px,94vw);max-height:90dvh;overflow:auto;touch-action:pan-y;border:1px solid #ffdb9780;border-radius:24px;background:#272134;padding:19px;box-shadow:0 12px 50px #0007}
-#options h2{font-size:20px;margin:0 0 14px;color:#ffda8e}
+/* 只有設定內容能捲動，返回鍵在同一張卡片的獨立底列。 */
+#options section{--pad:18px;width:min(385px,100%);max-height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #ffdb9780;border-radius:24px;background:#272134;box-shadow:0 12px 50px #0007}
+#optionScroll{position:relative;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:var(--pad) var(--pad) 0}
+#options h2{font-size:clamp(17px,5vw,20px);margin:0 0 14px;color:#ffda8e}
 #options label,#options .pair{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;font-size:14px}
 #options input{width:45%;accent-color:#ffbd6e;touch-action:none}
 #options .pair button{flex:1;position:static}
-#options #resumeGame{width:100%;font-size:16px}
+#options footer{flex:none;padding:12px var(--pad) var(--pad);border-top:1px solid #ffffff20}
+#options #resumeGame{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;font-size:17px;touch-action:manipulation}
+#options #resumeGame::before{content:"";border:7px solid transparent;border-left:11px solid currentColor;border-right:0}
+#options #resumeGame:active{background:#ffb94d}
+#optionHelp{border-top:1px solid #ffffff20}
+#optionHelp>summary{margin:0;min-height:46px}
+#optionHelp[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+@media(max-height:610px),(max-width:355px){
+  #options section{--pad:13px}
+  #options #optionScroll :is(label,.pair){margin:8px 0}
+  #options footer{padding-top:10px}
+}
 #options p{color:#f8d599;font-size:13px}
-#options #optionNote{margin:13px 0;color:#f8d599;font-size:13px}
+#options #optionNote{margin:0 0 12px}
 #options #connectionInfo{font:600 13px/1.4 system-ui,sans-serif;color:#92efda;margin:-6px 0 12px}
 #ghostRadar{top:40%}
 @media(max-width:370px){#hud #tools .tool{padding:5px 7px;font-size:12px}#hud #topbar{max-width:calc(100vw - 158px)}}
 @media(max-height:480px){#moves{bottom:calc(16px + env(safe-area-inset-bottom));right:calc(50% - 72px)}#ghostRadar{top:37%;right:6px}#hud #prompt{bottom:80px;max-width:36vw;font-size:11px}}
 </style>
-<div id="options" hidden><section>
+<div id="options" hidden><section aria-labelledby="optionTitle">
+<div id="optionScroll">
 <h2 id="optionTitle">已暫停</h2>
 <p id="connectionInfo" hidden></p>
 <label>搖桿大小<input id="joySize" type="range" min="70" max="135" step="5"><output id="joyPct"></output></label>
@@ -485,8 +500,14 @@
 <label>背景音樂<input id="musicVolume" type="range" min="0" max="100" step="5"><output id="musicPct"></output></label>
 <label>畫質<select id="detail"><option value="low">省電</option><option value="medium">標準</option><option value="high">精細</option></select></label>
 <div class="pair"><button id="fullBtn">全螢幕</button><button id="btnSound">聲音：開</button></div>
+<p id="fullHint" role="status" hidden>此瀏覽器未開放全螢幕，請改用系統瀏覽器或加到主畫面。</p>
 <div class="pair"><button id="menuBack">回主選單</button><button id="resetPrefs">恢復預設</button></div>
-<div id="optionNote"></div><button id="resumeGame">繼續遊戲</button>
+<details id="optionHelp" class="gameBrief">
+  <summary>玩法說明</summary>
+  <div id="optionNote"></div>
+</details>
+</div>
+<footer><button type="button" id="resumeGame">繼續遊戲</button></footer>
 </section></div>
 
 <div id="game"></div>
@@ -1036,7 +1057,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
     #palette{left:calc(6px + env(safe-area-inset-left,0px));right:calc(6px + env(safe-area-inset-right,0px));top:calc(44px + env(safe-area-inset-top,0px));width:auto;max-height:none}
     #togglePalette{left:calc(8px + env(safe-area-inset-left,0px));top:calc(46px + env(safe-area-inset-top,0px))}
     #ghostRadar{right:calc(6px + env(safe-area-inset-right,0px));top:36%}
-    #options section{width:min(560px,94vw);max-height:94dvh;padding:14px 18px}
+    #options section{width:min(560px,100%)}
     #options label,#options .pair{margin:8px 0}
     .card{max-height:calc(100dvh - 16px)}
   }
@@ -1115,7 +1136,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-293</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-294</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6177,7 +6198,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-293"></script>
+<script src="arena.js?v=1219-294"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -20058,7 +20079,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-293）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-294）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -25709,17 +25730,24 @@ function mpShowNetwork(){
   if(ms!=null)info+=" · 往返 "+ms+" ms"+(ms>=180?"（延遲偏高）":"");
   el.textContent=info+(mp.fps?" · "+mp.fps+" FPS":"");
 }
+$("optionHelp").addEventListener("toggle",function(){
+  if(this.open)$("optionScroll").scrollTop=this.offsetTop;
+});
 function settings(){
   if(!activePlay()||!$("options").hidden)return;
   $("options").classList.toggle("seekAimPrefs",!duel&&isSeekerRole());
   stopInput();paused=!G.multi||mp.soloBattle;pausedAt=performance.now();
   if(paused)stopCombatAudio();
   if(duel)$("crosshair").classList.remove("waterAim");
+  $("fullHint").hidden=true;
+  $("optionHelp").open=false;
+  $("optionNote").querySelector("details[open]")?.removeAttribute("open");
   $("options").hidden=false;$("optionTitle").textContent=paused?"已暫停 · 遊戲設定":"遊戲設定 · 多人遊戲仍在進行";
   mpShowNetwork();
   if(duel)showBattleRules($("optionNote"));
   else showHideRules($("optionNote"),!G.multi);
   $("resumeGame").textContent=paused?"繼續遊戲":"返回遊戲";
+  $("optionScroll").scrollTop=0;
 }
 function resumePlay(){
   if(paused){
@@ -25736,6 +25764,15 @@ function resumePlay(){
 }
 $("configBtn").onclick=settings;
 $("resumeGame").onclick=resumePlay;
+// 快速捲動說明後，瀏覽器可能只用第一次點擊來停止慣性。確認手指
+// 從返回鍵按下、仍在按鈕上放開時就返回，並取消後續的模擬點擊。
+$("resumeGame").addEventListener("touchend",function(e){
+  if(e.changedTouches.length!==1)return;
+  const t=e.changedTouches[0];
+  if(!this.contains(document.elementFromPoint(t.clientX,t.clientY)))return;
+  if(e.cancelable)e.preventDefault();
+  resumePlay();
+},{passive:false});
 $("menuBack").onclick=function(){resumePlay();$("btnMenu").click();};
 document.addEventListener("visibilitychange",function(){
   if(document.hidden){
@@ -25750,12 +25787,13 @@ document.addEventListener("visibilitychange",function(){
 function fullLabel(){$("fullBtn").textContent=document.fullscreenElement||document.webkitFullscreenElement?"退出全螢幕":"全螢幕";}
 document.addEventListener("fullscreenchange",fullLabel);document.addEventListener("webkitfullscreenchange",fullLabel);
 $("fullBtn").onclick=async function(){
+  $("fullHint").hidden=true;
   try{
     var root=document.documentElement;
     if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
     else await (root.requestFullscreen||root.webkitRequestFullscreen).call(root);
     fullLabel();
-  }catch(e){$("optionNote").textContent="此瀏覽器未開放全螢幕，請改用系統瀏覽器或加到主畫面。";}
+  }catch(e){$("fullHint").hidden=false}
 };
 function switchView(){ firstPerson=true; } /* 第一人稱真人視野往前看 */
 function setMove(n){   /* 五種姿勢，由左到右一排：站立/殭屍/趴下/坐下/舉手；鬼固定站立、無姿勢按鈕 */
@@ -26418,7 +26456,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-293";
+  var BUILD="1219-294";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
