@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-291">
+<meta name="build-version" content="1219-292">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1115,7 +1115,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-291</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-292</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6179,7 +6179,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-291"></script>
+<script src="arena.js?v=1219-292"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -15188,7 +15188,12 @@ document.addEventListener("click",resumePlayAudio);
 
 var joyEl=$("joy"), joyKnob=$("joyKnob"), joyId=null;
 var joyBase=null;
+function portraitBattleTouch(e){
+  return !!duel&&e.pointerType==="touch"&&innerHeight>=innerWidth;
+}
 function inThumbArea(e){
+  // 直式對戰只接受從左下角起手的移動。指頭滑過邊界不會改變用途。
+  if(portraitBattleTouch(e))return e.clientX<innerWidth*.4&&e.clientY>=innerHeight*.6;
   if(e.pointerType!=="touch"||e.clientX>=innerWidth*.5||e.clientY<innerHeight*.5)return false;
   // 繪圖時留出角色和雙指縮放區，左下仍可移動。
   if(paintMode&&(e.clientX>=innerWidth*.4||e.clientY<innerHeight*.7||raycastPlayer(e.clientX,e.clientY)?.uv))return false;
@@ -15226,7 +15231,11 @@ function joyMove(e){
     joyVec.x*=scaled; joyVec.y*=scaled;
   }
 }
-joyEl.addEventListener("pointerdown",joyStart);
+joyEl.addEventListener("pointerdown",e=>{
+  // 放大搖桿時，圖示邊緣也要遵守和遊戲畫面相同的觸控分區。
+  if(portraitBattleTouch(e))gamePointerDown(e);
+  else joyStart(e);
+});
 joyEl.addEventListener("pointermove",joyMove);
 function joyEnd(e){
   if(joyId===null||(e&&e.pointerId!==joyId))return;
@@ -15251,8 +15260,20 @@ function zoomBy(factor){
   if(G.phase!=="end"){ G.hideDistTarget=clamp((G.hideDistTarget||1.5)*factor,0.55,4.5); paintFrontZoom=false; paintFarZoom=false; paintZoomManual=true; }   /* 雙指/滾輪縮放就離開拉近/拉遠，且不再自動拉回特寫（關閉仍恢復打開前距離） */
   else camDist=clamp(camDist*factor,2.8,5.6);
 }
-renderer.domElement.addEventListener("pointerdown",function(e){
-  if(inThumbArea(e)&&joyStart(e))return;
+function gamePointerDown(e){
+  const split=portraitBattleTouch(e);
+  if(inThumbArea(e)&&(joyStart(e)||split))return;
+  // 左拇指落在搖桿旁時，右手仍能轉向。保留上方與右側的雙指縮放。
+  const nearPad=split&&e.clientX<innerWidth*.5&&e.clientY>=innerHeight*.45;
+  if(split){
+    if(Object.keys(lookPointers).length>=2)return;
+    if(nearPad&&(duel.trigger!==undefined||duel.throwAim))return;
+    if(lookId!==null&&(nearPad||lookStart?.nearPad)){
+      if(nearPad&&(!lookStart?.nearPad||e.clientX<=lookStart.x))return;
+      delete lookPointers[lookId];
+      lookId=null;lookStart=null;
+    }
+  }
   try{renderer.domElement.setPointerCapture(e.pointerId);}catch(ignore){}
   if(bodyPaintId!==null && e.pointerId!==bodyPaintId){
     /* 畫畫中第二隻手指下來：改成雙指縮放，不再上色 */
@@ -15280,9 +15301,10 @@ renderer.domElement.addEventListener("pointerdown",function(e){
     lookId=null;   /* 兩指是縮放，不是轉視角 */
   }else{
     lookId=e.pointerId; lookLast={x:e.clientX,y:e.clientY};
-    lookStart={x:e.clientX,y:e.clientY,t:performance.now()};
+    lookStart={x:e.clientX,y:e.clientY,t:performance.now(),nearPad};
   }
-});
+}
+renderer.domElement.addEventListener("pointerdown",gamePointerDown);
 renderer.domElement.addEventListener("pointermove",function(e){
   if(e.pointerId===joyId){joyMove(e);return;}
   if(bodyPaintMove(e)) return;   /* 塗抹中：畫面不滑動 */
@@ -17116,7 +17138,7 @@ function syncPaintGestures(){
   }
   if(!paintMode && bodyPaintId!=null) bodyPaintEnd({pointerId:bodyPaintId});
 }
-window.addEventListener("blur",function(){ if(paintMode||joyId!==null) stopInput(); });
+window.addEventListener("blur",function(){ if(duel||paintMode||joyId!==null) stopInput(); });
 function syncPaintMode(){
   if(paintMode!==document.body.classList.contains("paint-mode")) syncPaintGestures();
   document.body.classList.toggle("paint-mode",paintMode);
@@ -20038,7 +20060,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-291）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-292）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -24092,6 +24114,7 @@ window.addEventListener("pointermove",function(e){
   duel.aimX=e.clientX;duel.aimY=e.clientY;
 },true);
 for(const type of ["pointerup","pointercancel"])window.addEventListener(type,waterRelease,true);
+$("btnAction").addEventListener("lostpointercapture",waterRelease);
 $("btnAction").addEventListener("contextmenu",e=>{if(duel)e.preventDefault()});
 window.addEventListener("keyup",()=>{if(duel&&!waterHeld())stopWaterRepeat()});
 window.addEventListener("blur",()=>{waterRelease();if(duel)delete duel.mouseFire;keys.e=false});
@@ -25621,7 +25644,20 @@ $("joySize").oninput=function(){prefs.joy=+this.value;saveControls();};
 $("keySize").oninput=function(){prefs.key=+this.value;saveControls();};
 $("detail").onchange=function(){prefs.detail=this.value;saveControls();quality();};
 $("resetPrefs").onclick=function(){prefs={joy:100,key:100,music:75,...aimDefaults,detail:"medium"};changeMusicVolume();saveControls();quality();};
-window.addEventListener("resize",function(){joyEnd();saveControls()});
+let controlsWidth=innerWidth,controlsPortrait=innerHeight>=innerWidth;
+window.addEventListener("resize",function(){
+  const portrait=innerHeight>=innerWidth;
+  // LINE 的工具列收合只改變高度。保留兩指與原點，真正旋轉時再解除觸控。
+  const keep=duel&&portrait&&controlsPortrait&&controlsWidth===innerWidth;
+  if(!keep){if(duel)stopInput();else joyEnd()}
+  controlsWidth=innerWidth;controlsPortrait=portrait;
+  saveControls();
+  if(keep&&joyBase&&joyEl.style.translate){
+    joyEl.style.translate="";
+    const r=joyEl.getBoundingClientRect();
+    joyEl.style.translate=(joyBase.x-r.left-r.width/2)+"px "+(joyBase.y-r.top-r.height/2)+"px";
+  }
+});
 function afterPlay(fn,ms){gameTasks.push({fn:fn,left:ms/1000});}
 function tickTasks(dt){
   for(var i=gameTasks.length-1;i>=0;i--){
@@ -25631,7 +25667,8 @@ function tickTasks(dt){
 function stopInput(){
   hideShots.trigger=null;waterRelease();if(duel)delete duel.mouseFire;
   moveVel.x=0;moveVel.z=0;
-  keys={};joyEnd();lookPointers={};lookId=null;cancelPropHold();
+  keys={};joyEnd();lookPointers={};lookId=lookStart=null;pinchDist=0;cancelPropHold();
+  if(duel)cancelGrenade();
   if(dragProp)propDragEnd({pointerId:dragPointerId});
   if(bodyPaintId!==null)bodyPaintEnd({pointerId:bodyPaintId});
 }
@@ -26383,7 +26420,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-291";
+  var BUILD="1219-292";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

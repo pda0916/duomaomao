@@ -87,6 +87,88 @@ async function scenario({a,b,both,send,pages,epoch}){
   await b('setup',{host:false,map:'home',epoch})
   await a('setup',{host:true,map:'home',epoch})
   await send(a,b);await send(b,a);await both('flat');await both('tick',4000)
+  // Right-hand swipes can start just left of the centre line, and pass
+  // through the whole pad. Their job must not depend on the other thumb.
+  const middle=pt(179,534,2),cross=pt(48,607,2)
+  for(const p of [middle,right]){
+    const initial=await state()
+    await down(p);await move(cross)
+    const s=await state()
+    assert.equal(s.id,null,'camera swipe took the joystick')
+    assert.equal(s.v.mag,0);assert.notDeepEqual(s.camera,initial.camera)
+    assert.equal(s.zoom,initial.zoom)
+    await end();await idle()
+  }
+  // The left finger missed the base. It must not force a pinch, even if
+  // it arrived before the right thumb or is the third finger on the screen.
+  for(const miss of [pt(164,575),pt(82,413),pt(145,395)]){
+    for(const first of [right,miss]){
+      await down(first);await down(first,first===right?miss:right)
+      const held=await state()
+      await move(miss,pt(318,369,2))
+      const aimed=await state()
+      assert.notDeepEqual(aimed.camera,held.camera,'missed pad froze camera')
+      assert.equal(aimed.zoom,held.zoom,'unexpected pinch')
+      assert.equal(aimed.v.mag,0)
+      await cancel();await idle()
+    }
+  }
+  await down(left);await down(left,right)
+  const pair=await state(),extra=pt(64,587,3)
+  await down(left,right,extra)
+  await move(pt(142,467),pt(303,363,2),extra)
+  const moving=await state()
+  assert.equal(moving.id,pair.id);assert(moving.v.y>.99)
+  assert.equal(moving.look,1);assert.equal(moving.zoom,pair.zoom)
+  assert.notDeepEqual(moving.camera,pair.camera)
+  await cancel();await idle()
+  await down(right);await a('blur');await idle();await cancel()
+  await down(right);await down(right,pt(109,250))
+  const pinch=await state()
+  await move(pt(318,430,2),pt(79,242))
+  assert.notEqual((await state()).zoom,pinch.zoom,'intentional pinch unavailable')
+  await cancel();await idle()
+  console.log('PASS central and crossing swipes, missed and extra left touches, blur and intentional pinch')
+  // Reproduce LINE's changing browser chrome without rotating the phone.
+  const resize=async(width,height)=>{
+    await page.setViewportSize({width,height})
+    await page.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h,[width,height])
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(true))))
+  }
+  for(const [w,h] of [[320,544],[390,668],[430,762]]){
+    await resize(w,h)
+    const pad=pt(Math.round(w*.23),Math.round(h*.73)),view=pt(Math.round(w*.57),Math.round(h*.46),2)
+    await down(view);await down(view,pad)
+    const start=await state()
+    origin(start,pad)
+    const run=pt(pad.x,pad.y-90),turn=pt(view.x-60,view.y-15,2)
+    await move(run,turn)
+    await resize(w,h+56)
+    const stretched=await state()
+    assert.equal(stretched.id,start.id);assert(stretched.v.y>.99)
+    close(stretched.base.x,pad.x);close(stretched.base.y,pad.y)
+    assert.notDeepEqual(stretched.camera,start.camera)
+    // A cancellation for just the moving thumb must not transfer control.
+    await page.locator('#game canvas').first().dispatchEvent('pointercancel',
+      {pointerType:'touch',pointerId:stretched.id,bubbles:true})
+    await move(run,pt(35,Math.round(h*.7),2))
+    const free=await state()
+    assert.equal(free.id,null);assert.equal(free.v.mag,0);assert.equal(free.look,1)
+    assert.notDeepEqual(free.camera,stretched.camera);assert.equal(free.zoom,start.zoom)
+    await cancel();await idle()
+  }
+  await resize(390,800)
+  await a('size',135)
+  const large=await state()
+  const edge=pt(161,large.base.y,2)
+  await down(edge);await move(pt(112,large.base.y-80,2))
+  const swipe=await state()
+  assert.equal(swipe.id,null);assert.notDeepEqual(swipe.camera,large.camera)
+  await cancel();await idle()
+  await a('size',100)
+  await page.keyboard.down('a');assert((await state()).v.x<-.99)
+  await page.keyboard.up('a');await idle()
+  console.log('PASS three portrait sizes, height changes, left release, large pad and keyboard')
   const before=await state(),[jump,,fire]=before.buttons
   const trigger=pt(fire.x,fire.y,2),jumping=pt(jump.x,jump.y,3)
   await down(trigger);await down(trigger,left)
