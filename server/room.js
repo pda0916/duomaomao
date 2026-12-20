@@ -32,17 +32,25 @@ window.pcRoom=function(code,deliver,changed){
   mpPublishRoomListing=changed;
   mpStatus=(message,error)=>{if(error&&leader())send({type:"pcError",message},leader().id)};
   mpOnEnd=()=>{mp.phase=G.phase="end";ended=Date.now();changed()};
-  const knownMap=id=>typeof id==="string"&&Object.hasOwn(stationMaps,id);
-  function check(id,name){
+  const modernMaps=new Set();
+  function compatibleMap(id){
+    if(!mapAllowed(id,mp.battle))return false;
+    if(!battleOnly(id)||mp.players.every(p=>p.bot||modernMaps.has(p.id)))return true;
+    mpStatus("房內有人使用舊版，請先重新整理遊戲再選對戰專用地圖。",true);
+    return false;
+  }
+  function check(id,name,supportsMaps){
+    if(battleOnly(currentBase)&&!supportsMaps)return "這間使用對戰專用地圖，請重新整理遊戲再加入。";
     if(mp.phase==="end")return "本局已結束";
     if(player(id))return "";
     if(mp.players.length>=8&&!mpLobbyBotSeat())return "房間已滿（最多 8 人）";
     if(mp.players.some(p=>p.name===name.slice(0,12))||Object.values(mp.awayPlayers).some(p=>p.id!==id&&p.name===name.slice(0,12)))return "暱稱已使用，請換一個暱稱";
     return "";
   }
-  function join(id,name,avatar,map){
+  function join(id,name,avatar,map,supportsMaps){
+    if(supportsMaps)modernMaps.add(id);else modernMaps.delete(id);
     photoRev++;
-    if(knownMap(map))selectMap(map);
+    if(!mp.players.length&&mapAllowed(map,false))useHostMap(map);
     if(!mp.players.length)mpSetSeekerIds([id]);
     const p=player(id);
     const captain=leader()?.id||id;
@@ -66,7 +74,7 @@ window.pcRoom=function(code,deliver,changed){
   }
   function remove(id){
     if(!player(id)||ended)return;
-    photosSeen.delete(id);
+    photosSeen.delete(id);modernMaps.delete(id);
     const was=leader()?.id===id;
     if(was){
       const next=mp.players.find(p=>!p.bot&&p.id!==id);
@@ -87,9 +95,12 @@ window.pcRoom=function(code,deliver,changed){
       for(const e of m.edits){
         if(!Number.isSafeInteger(e?.seq)||e.seq<=editSeq)continue;
         if(e.seq!==editSeq+1)break;
-        lobbyEdit(mp,e);
+        if(e.op!=="map"||compatibleMap(e.value))lobbyEdit(mp,e);
         editSeq=e.seq;
       }
+      // Only build the final choice, including when the last edit came with Start.
+      const field=fieldByName(mp.mapName);
+      if(field&&field.id!==currentBase)useHostMap(field.id);
       mp.players=mpDedupePlayers(mp.players);
       mpSetSeekerIds(mp.seekerIds);
       const update=mpLobbyMsg();
@@ -102,7 +113,7 @@ window.pcRoom=function(code,deliver,changed){
       if(m.op!=="start"||m.edits.at(-1)?.seq!==editSeq)return;
     }
     if(m.op==="mode"){duelChoice(m.value===true);renderMpPlayers();send(mpLobbyMsg())}
-    if(m.op==="map"&&knownMap(m.value)&&Date.now()-lastMap>500){lastMap=Date.now();selectMap(m.value)}
+    if(m.op==="map"&&compatibleMap(m.value)&&Date.now()-lastMap>500){lastMap=Date.now();selectMap(m.value)}
     if(m.op==="add"&&mpValidSlot(m.value))mpAddBot(m.value);
     if(m.op==="remove"&&player(m.value)?.bot)mpRemoveBot(m.value);
     if(m.op==="seeker"&&player(m.value))mpSetSeeker(m.value);

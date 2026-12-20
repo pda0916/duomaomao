@@ -1,5 +1,6 @@
 // Run node tests/central.cjs. Test namespace, disposable identity, real WSS and RTC.
 // Use --eight for a full room, --relay to disable WebRTC. GPU drawing is disabled.
+// Use --maps for dedicated arenas, immediate start and rejoin.
 // Add --shield to --eight to check respawn protection with live water shots.
 const {boot,read,args}=require('../server/run.cjs')
 const crypto=require('node:crypto'),assert=require('node:assert/strict'),{chromium}=require('playwright-core')
@@ -141,6 +142,39 @@ async function run(){
     await call(0,'create','P0')
     const a=await check(0,v=>v.connected&&v.manager,'create')
     console.log('Lobby',a.room,a.server,a.players.length,a.err)
+    if(process.argv.includes('--maps')){
+      await call(1,'join',['P1',a.room])
+      await check(1,v=>v.connected,'second player')
+      await check(0,v=>v.players.length===2,'roster')
+      const pick=(id,start=false)=>list[0].evaluate(([id,start])=>{
+        $('ruleFight').click()
+        $('mpRoomMap').click()
+        const choice=$('mpRoomMapPicker').querySelector('button[data-map="'+id+'"]')
+        if(!choice)throw Error('Missing '+id)
+        choice.click()
+        if(start)$('mpStart').click()
+      },[id,start])
+      for(const [id,name] of [['harbor','彩虹貨櫃港'],['market','星光夜市'],['canyon','紅岩峽谷'],['park','夏日水樂園']]){
+        await pick(id)
+        for(const i of [0,1])await check(i,v=>v.mode&&v.map===name,name)
+        await list[0].evaluate(()=>$('ruleHide').click())
+        for(const i of [0,1])await check(i,v=>!v.mode&&v.map==='我家','restore home')
+        console.log('PASS both clients confirmed',name,'and restored home')
+      }
+      // Mode, map and Start are sent within a single browser task.
+      await pick('market',true)
+      for(const i of [0,1]){
+        await check(i,v=>v.duel&&v.map==='星光夜市','immediate battle start')
+        assert.deepEqual(await list[i].evaluate(()=>[currentBase,duel.drops.length,duel.supplies.length]),['market',9,6])
+      }
+      await list[1].reload({timeout:45000})
+      await call(1,'join',['P1',a.room])
+      await check(1,v=>v.duel&&v.map==='星光夜市','battle rejoin')
+      assert.equal(await list[1].evaluate(()=>currentBase),'market')
+      assert.deepEqual(errors,[])
+      console.log('PASS rapid mode/map/start and guest rejoin')
+      return
+    }
     assert.equal(a.server,'~pc');assert.equal(a.err,false)
     await check(1,v=>v.rooms.includes(a.room),'list')
     if(process.argv.includes('--bot-seats')){

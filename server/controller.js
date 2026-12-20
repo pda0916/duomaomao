@@ -169,13 +169,13 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   }
   async function seat(r,c,req,token){
     const id=r.tokens.get(token)||"u"+A.random().slice(0,15);
-    const problem=await r.api.check(id,req.name);
+    const problem=await r.api.check(id,req.name,req.battleMaps===1);
     if(c.closed||!rooms.has(r.code))return;
     if(problem)return reject(c,problem);
     const prev=r.people.get(id);
     if(prev)detach(prev,false);
     c.room=r;c.player=id;r.people.set(id,c);r.tokens.set(token,id);
-    r.api.join(id,req.name,req.avatar,req.code?null:req.map);
+    r.api.join(id,req.name,req.avatar,req.code?null:req.map,req.battleMaps===1);
     change();
     c.nextOffer=0;c.last=Date.now();
   }
