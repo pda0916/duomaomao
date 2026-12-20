@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-265">
+<meta name="build-version" content="1219-266">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -32,7 +32,7 @@
   body { position:fixed; inset:0; -webkit-touch-callout:none; }
   #game, #hud { touch-action:none; }
   .card { overscroll-behavior:none; touch-action:pan-y; }
-  #palette { overscroll-behavior:none; touch-action:pan-x; -webkit-overflow-scrolling:touch; scroll-behavior:auto; }
+  #palette, #paintActionRow { overscroll-behavior:none; touch-action:none; }
   #game { position:fixed; inset:0; }
   #game canvas { display:block; touch-action:none; }
 
@@ -296,20 +296,18 @@
   #palCurrent { width:22px; height:22px; border-radius:50%; border:2.5px solid #fff; box-shadow:0 3px 8px rgba(0,0,0,.45); background:#dcbc52; }
   #palHint { margin:0; order:6; flex-basis:100%; font-size:11px; text-align:left; color:#d9c8a8; line-height:1.35; }
   .palLabel { font-size:11px; font-weight:900; color:#ffd97a; margin:0; white-space:nowrap; }
-  #camoColors { display:flex; gap:5px; order:3; flex:none; touch-action:pan-x; } #palette .palLabel{order:2} #palette .palLabel ~ .palLabel{order:4}
+  #camoColors { display:flex; gap:5px; order:3; flex:none; } #palette .palLabel{order:2} #palette .palLabel ~ .palLabel{order:4}
   .camoSwatch {
     flex:none; width:30px; height:30px; border-radius:50%; border:2.5px solid rgba(255,255,255,.65);
     cursor:pointer; padding:0; box-shadow:0 3px 8px rgba(0,0,0,.4);
   }
-  .camoSwatch { touch-action:pan-x; }
   .camoSwatch:active { transform:scale(.92); }
   .camoSwatch.sel { border-color:#fff; outline:2.5px solid #ffb340; outline-offset:1px; }
-  #paintColors { display:flex; flex-wrap:nowrap; gap:5px; order:5; flex:none; touch-action:pan-x; padding-right:4px; }
+  #paintColors { display:flex; flex-wrap:nowrap; gap:5px; order:5; flex:none; padding-right:4px; }
   .swatch {
     flex:none; width:30px; height:30px; border-radius:50%; border:2.5px solid rgba(255,255,255,.65);
     cursor:pointer; padding:0; box-shadow:0 3px 8px rgba(0,0,0,.4);
   }
-  .swatch { touch-action:pan-x; }
   .swatch:active { transform:scale(.92); }
   .swatch.sel { border-color:#fff; outline:2.5px solid #ffb340; outline-offset:1px; }
   #paintTargetRow { display:flex; gap:4px; order:2; flex:none; }
@@ -378,24 +376,9 @@
 </script>
 <script>
 // Keep native scrolling inside menus only, including on mobile Safari.
-// 調色盤只准左右捲顏色：上下滑、或捲到左右邊緣再拖，都鎖住不讓整個遊戲畫面跟著上下移動/橡皮筋。
 (function(){
-  var startX=0, startY=0;
-  document.addEventListener("touchstart", function(e){
-    var t=e.touches && e.touches[0];
-    if(t){ startX=t.clientX; startY=t.clientY; }
-  }, {passive:true});
   document.addEventListener("touchmove", function(e){
-    if(!e.cancelable || e.target.matches("input[type=range]")) return;
-    var pal=e.target.closest("#palette");
-    if(pal){
-      var t=e.touches && e.touches[0];
-      var dx=t?t.clientX-startX:0, dy=t?t.clientY-startY:0;
-      var atLeft=pal.scrollLeft<=0, atRight=pal.scrollLeft+pal.clientWidth>=pal.scrollWidth-1;
-      // 上下為主、或已捲到邊緣還往外拖：攔下，不捲整個畫面；左右為主且還能捲才放行選顏色
-      if(Math.abs(dy)>Math.abs(dx) || (dx>0&&atLeft) || (dx<0&&atRight)) e.preventDefault();
-      return;
-    }
+    if(e.defaultPrevented || !e.cancelable || e.target.matches("input[type=range]")) return;
     const panel = e.target.closest("#mpChatLog, #mpRoomList, .card, #options section");
     const canScroll = panel && (panel.scrollHeight > panel.clientHeight || panel.scrollWidth > panel.clientWidth);
     if(!canScroll || e.target.closest("canvas")){
@@ -1094,7 +1077,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-265</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-266</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6135,7 +6118,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-265"></script>
+<script src="arena.js?v=1219-266"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -13672,12 +13655,12 @@ function zoomBy(factor){
   else camDist=clamp(camDist*factor,2.8,5.6);
 }
 renderer.domElement.addEventListener("pointerdown",function(e){
+  try{renderer.domElement.setPointerCapture(e.pointerId);}catch(ignore){}
   if(bodyPaintId!==null && e.pointerId!==bodyPaintId){
     /* 畫畫中第二隻手指下來：改成雙指縮放，不再上色 */
     lookPointers[bodyPaintId]=bodyPaintLast||{x:e.clientX,y:e.clientY};
     bodyPaintId=null; bodyPaintLast=null;
   }else if(!Object.keys(lookPointers).length && tryStartBodyPaint(e)) return;   /* 在小人身上按：直接上色，不轉視角 */
-  try{renderer.domElement.setPointerCapture(e.pointerId);}catch(ignore){}
   if(!duel&&G.mode==="seek"){
     cancelPropHold();
     if(dragProp) propDragEnd({pointerId:dragPointerId});
@@ -13688,7 +13671,7 @@ renderer.domElement.addEventListener("pointerdown",function(e){
         if(lookId===e.pointerId && G.mode==="seek") tryStartPropDrag(e);
       },300)};
     }
-  }else if(!duel&&tryStartPropDrag(e)) return;    /* 在箱子/道具上按：拖開檢查，不轉視角 */
+  }else if(!duel && (!paintMode || !Object.keys(lookPointers).length) && tryStartPropDrag(e)) return;    /* 在箱子/道具上按：拖開檢查，不轉視角 */
   if(duel)duel.lookAtTime=e.timeStamp;
   lookPointers[e.pointerId]={x:e.clientX,y:e.clientY};
   var ids=Object.keys(lookPointers);
@@ -15477,7 +15460,24 @@ function syncBrushButton(){
   var lab=$("brushLabel"); if(lab) lab.textContent="🖌️";
   var btn=$("togglePalette"); if(btn){ btn.classList.toggle("brushOn",paintMode); btn.style.boxShadow="inset 0 0 0 3px "+paintColor; }
 }
+// 只在繪圖期間攔截畫布和色盤的原生手勢。第一下就取消捲動，
+// 筆觸、轉視角、雙指縮放與橫向選色仍交給 Pointer Events。
+// 不攔按鈕的 touchstart，保留還原、拉近、完成等原生 click。
+function preventPaintScroll(e){
+  if(e.cancelable) e.preventDefault();
+}
+function syncPaintGestures(){
+  for(const area of [renderer.domElement,$("palette")]){
+    for(const type of ["touchstart","touchmove","gesturestart","gesturechange"]){
+      if(paintMode) area.addEventListener(type,preventPaintScroll,{capture:true,passive:false});
+      else area.removeEventListener(type,preventPaintScroll,true);
+    }
+  }
+  if(!paintMode && bodyPaintId!=null) bodyPaintEnd({pointerId:bodyPaintId});
+}
+window.addEventListener("blur",function(){ if(paintMode) stopInput(); });
 function syncPaintMode(){
+  if(paintMode!==document.body.classList.contains("paint-mode")) syncPaintGestures();
   document.body.classList.toggle("paint-mode",paintMode);
   var row=$("paintActionRow"); if(row) row.hidden=!paintMode;
   syncBrushButton();
@@ -15709,7 +15709,7 @@ function bindSwatchTap(b,c){
   });
   b.addEventListener("click",function(e){ e.preventDefault(); });
 }
-/* 調色盤手動拖曳捲動：手指左右滑直接捲動顏色列（原生捲動被攔截時也有效），輕點仍選色 */
+/* 色盤用指標位移控制 scrollLeft，垂直拖動不捲頁，輕點才選色 */
 (function(){
   var pal=$("palette"), pid=null, startX=0, startScroll=0, dragging=false, suppressClick=false;
   pal.addEventListener("pointerdown",function(e){
@@ -15735,6 +15735,7 @@ function bindSwatchTap(b,c){
   }
   pal.addEventListener("pointerup",endDrag);
   pal.addEventListener("pointercancel",endDrag);
+  window.addEventListener("blur",function(){ pid=null; dragging=false; });
   pal.addEventListener("click",function(e){
     if(suppressClick){ suppressClick=false; e.preventDefault(); e.stopPropagation(); }
   },true);
@@ -18571,7 +18572,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-265）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-266）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -23958,7 +23959,7 @@ $("resumeGame").onclick=resumePlay;
 $("menuBack").onclick=function(){resumePlay();$("btnMenu").click();};
 document.addEventListener("visibilitychange",function(){
   if(document.hidden){
-    bgHiddenAt=Date.now();if(duel)stopInput();
+    bgHiddenAt=Date.now();if(duel||paintMode)stopInput();
     if((!G.multi||mp.soloBattle)&&activePlay()) settings();
   }else if(bgHiddenAt){
     /* 背景經過的時間不算暫停：把暫停起點往後推，恢復時只扣前景暫停 */
@@ -24614,7 +24615,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-265";
+  var BUILD="1219-266";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

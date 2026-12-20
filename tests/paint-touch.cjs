@@ -1,0 +1,121 @@
+// Offline mobile input regression. Run node tests/paint-touch.cjs with Edge.
+const run=require('./grenade.cjs'),assert=require('node:assert/strict')
+function controls(){
+  const canvas=renderer.domElement
+  const touches=[]
+  for(const type of ['touchstart','touchmove']){
+    document.addEventListener(type,e=>{
+      const area=e.target===canvas?'game':e.target.closest('#palette')?'palette':'other'
+      touches.push({area,type,blocked:e.defaultPrevented,cancelable:e.cancelable})
+    },{passive:true})
+  }
+  return {
+    prepare(solo){
+      if(solo){selectMap('home');startHide()}
+      playerPos.set(0,0,0)
+      player.group.position.copy(playerPos)
+      hideHere();mobileHud()
+    },
+    aim(){
+      followView(2)
+      camera.updateMatrixWorld();player.group.updateMatrixWorld(true)
+      const x=Math.floor(innerWidth/2)
+      for(let y=300;y<500;y+=4){
+        if(document.elementFromPoint(x,y)===canvas&&raycastPlayer(x,y)?.uv)return {x,y,id:1}
+      }
+      throw Error('No visible character surface')
+    },
+    events:()=>touches.splice(0),
+    state:()=>({
+      active:paintMode,held:bodyPaintId!==null&&canvas.hasPointerCapture(bodyPaintId),
+      idle:bodyPaintId===null&&lookId===null&&!Object.keys(lookPointers).length,
+      zoom:G.hideDistTarget,scroll:$('palette').scrollLeft,color:paintColor,
+      view:[scrollX,scrollY,visualViewport.offsetTop,visualViewport.scale,camYaw,eyeTilt,...playerPos.toArray()]
+    }),
+    pixels(){
+      let count=0
+      for(const p of Object.values(paintParts)){
+        const data=p.ctx.getImageData(0,0,PAINT_SIZE,PAINT_SIZE).data
+        for(const px of new Uint32Array(data.buffer))if(px!==0xffffffff)count++
+      }
+      return count
+    },
+    menu(){goMenu()}
+  }
+}
+
+async function scenario({a,b,send,pages,epoch}){
+  const page=pages[0],cdp=await page.context().newCDPSession(page)
+  const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+  const tap=id=>page.locator('#'+id).tap({timeout:5000})
+  for(const solo of [true,false]){
+    if(!solo){
+      const config={epoch,map:'home',hide:true}
+      await b('setup',{...config,host:false})
+      await a('setup',{...config,host:true})
+      await send(a,b);await send(b,a)
+    }
+    await a('prepare',solo)
+    await tap('btnDrawMain')
+    const start=await a('aim'),init=await a('state')
+    assert(init.active)
+    await a('events')
+    const swatch={id:1,x:260,y:72}
+    await touch('touchStart',swatch)
+    await touch('touchMove',{...swatch,x:95,y:83})
+    await touch('touchEnd')
+    const palette=await a('state')
+    assert(palette.scroll>init.scroll)
+    assert.equal(palette.color,init.color)
+    await page.touchscreen.tap(150,72)
+    assert.notEqual((await a('state')).color,init.color)
+    assert.equal(await a('pixels'),0)
+    await touch('touchStart',start)
+    assert((await a('state')).held)
+    const first=await a('pixels')
+    assert(first>0)
+    for(const y of [start.y+48,560,670,360,115,55,start.y]){
+      await touch('touchMove',{...start,y})
+      assert.deepEqual((await a('state')).view,init.view)
+    }
+    await touch('touchEnd')
+    assert((await a('state')).idle)
+    assert((await a('pixels'))>first)
+    const events=await a('events')
+    for(const area of ['game','palette']){
+      const own=events.filter(e=>e.area===area)
+      assert(own.some(e=>e.type==='touchstart'&&e.blocked),JSON.stringify(own))
+      assert(own.some(e=>e.type==='touchmove'))
+      assert(own.every(e=>!e.cancelable||e.blocked))
+    }
+    await touch('touchStart',start)
+    await touch('touchCancel')
+    assert((await a('state')).idle)
+    await touch('touchStart',start)
+    await touch('touchStart',start,{...start,id:2,x:335})
+    const before=await a('pixels')
+    await touch('touchMove',{...start,y:start.y+10},{...start,id:2,x:230})
+    assert.equal(await a('pixels'),before)
+    const zoomed=await a('state')
+    assert(zoomed.zoom>init.zoom)
+    assert.deepEqual(zoomed.view,init.view)
+    await touch('touchEnd')
+    assert((await a('state')).idle)
+    await tap('resetPaintBtn')
+    assert.equal(await a('pixels'),0)
+    await tap('paintZoomResetBtn')
+    await tap('paintZoomInBtn')
+    assert.equal((await a('state')).zoom,init.zoom)
+    await tap('paintDoneBtn')
+    assert(!(await a('state')).active)
+    await a('events')
+    await touch('touchStart',start)
+    await touch('touchMove',{...start,x:start.x+45})
+    await touch('touchEnd')
+    assert((await a('events')).some(e=>e.type==='touchstart'&&e.area==='game'&&!e.blocked))
+    assert.notEqual((await a('state')).view[4],init.view[4])
+    if(solo)await a('menu')
+    console.log('PASS',solo?'solo':'multiplayer','stroke, capture, viewport, palette, cancel, pinch, reset, exit and look')
+  }
+}
+run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})
