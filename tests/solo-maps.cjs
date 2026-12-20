@@ -9,6 +9,7 @@ function hooks(){
       current:currentBase,mode:G.mode,classic:$('classicMapName').textContent,
       battle:$('soloMapName').textContent,room:mp.roomCode,roomMap:mp.mapName
     }),
+    switchMode:on=>duelChoice(on),
     host:epoch=>{
       const start=mpHostStart
       try{
@@ -52,6 +53,25 @@ async function scenario({pages,a,b,send,epoch,both}){
   assert(await p.locator('#classicMapPicker').isHidden())
   await tab(2)
   assert.equal((await a('state')).view,'2')
+  const filter=key=>'#mapFilters [data-filter="'+key+'"]'
+  const card=id=>'#mapChips [data-map="'+id+'"]'
+  const visible=()=>p.locator('#mapChips button:visible').count()
+  assert.equal(await visible(),13)
+  assert.equal(new Set(await p.locator('#mapChips button').evaluateAll(nodes=>nodes.map(n=>n.dataset.map))).size,13)
+  assert.equal(await p.locator('#mapChips img').count(),13)
+  for(const [key,n] of [['general',9],['battle',4],['all',13],['battle',4]]){
+    await tap(filter(key))
+    assert.equal(await visible(),n)
+    assert.equal(await p.locator(filter(key)).getAttribute('aria-pressed'),'true')
+  }
+  await tap(card('market'))
+  assert.equal(await p.locator(card('market')).getAttribute('aria-pressed'),'true')
+  assert.equal((await a('state')).battle,'星光夜市')
+  assert.equal((await a('state')).classic,'辦公室')
+  await tab(0)
+  await tab(2)
+  assert.equal(await visible(),13)
+  console.log('PASS 13 maps, filters, separate battle choice, default view on return')
   await tab(1)
   assert(await p.locator('#soloMapPicker').isHidden())
   for(const [btn,mode] of [['#btnHideMode','hide'],['#btnSeekMode','seek']]){
@@ -65,6 +85,20 @@ async function scenario({pages,a,b,send,epoch,both}){
   await a('host',epoch)
   await send(a,b)
   await both('drain')
+  await tab(2,pages[1])
+  assert.equal(await pages[1].locator('#mapChips button:visible:disabled').count(),13)
+  await a('switchMode',false)
+  await tab(2)
+  assert.equal(await p.locator('#mapChips button:visible:enabled').count(),9)
+  assert(await p.locator(card('market')).isDisabled())
+  await a('switchMode',true)
+  assert.equal(await p.locator('#mapChips button:visible:enabled').count(),13)
+  await tap(card('canyon'))
+  assert.equal((await a('state')).roomMap,'紅岩峽谷')
+  await send(a,b)
+  assert.equal((await b('state')).roomMap,'紅岩峽谷')
+  await both('drain')
+  console.log('PASS guest read-only, host mode limits, host selection synced')
   const before=await both('state')
   for(const [i,page] of pages.entries()){
     await tab(1,page)
