@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-278">
+<meta name="build-version" content="1219-279">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1100,7 +1100,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-278</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-279</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6164,7 +6164,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-278"></script>
+<script src="arena.js?v=1219-279"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -13347,6 +13347,7 @@ function recreateAudioCtx(){
   /* iOS/LINE 音訊中斷後,舊 AudioContext 可能呈現 state=running 卻完全無聲(音訊工作階段/取樣率已切換),
      resume 救不回來,必須關掉舊的、重建新的才會出聲。 */
   if(typeof stopMapBgm==="function") stopMapBgm();
+  stopCombatAudio();combatBank=null;
   var old=audioCtx; audioCtx=null; audioRecreatePending=false;
   if(old){ try{ var cp=old.close(); if(cp&&cp.catch) cp.catch(function(){}); }catch(e){} }
   var ctx=ensureAudio();
@@ -13430,6 +13431,208 @@ function spatialTone(f0,f1,dur,type,vol,delay,pan){
   o.start(t); o.stop(t+dur+0.05);
 }
 
+
+/* 水槍聲由短促的氣壓、槍機、噴水和低頻衝擊合成。只在首次備戰時產生樣本，
+   不下載音檔，也不動用地圖或電腦玩家的亂數。 */
+function makeCombatKit(ctx){
+  const rate=24000,kit=Object.create(null),recipes=Object.create(null);
+  function sample(name,length,build){
+    recipes[name]={length,build,seed:1709+Object.keys(recipes).length*397};
+  }
+  function get(name){
+    if(kit[name])return kit[name];
+    let {length,build,seed}=recipes[name];
+    const buf=ctx.createBuffer(1,Math.ceil(rate*length),rate),data=buf.getChannelData(0);
+    // 每層獨立起音與指數衰減。兩個截止頻率之間的噪聲用於水霧與金屬瞬態。
+    function layer(at,life,rise,level,hz,end,sweep,noisy){
+      const start=Math.round(at*rate),stop=Math.min(data.length,start+Math.ceil(life*rate*6));
+      const up=1/(rise*rate),decay=Math.exp(-1/(life*rate)),bend=Math.exp(-1/(sweep*rate));
+      const step=2*Math.PI/rate,lp=1-Math.exp(-step*hz),hp=1-Math.exp(-step*end);
+      let lo=0,hi=0,phase=0,f=hz,amp=level;
+      for(let i=start;i<stop;i++){
+        let v;
+        if(noisy){
+          seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+          const n=seed/2147483648-1;
+          lo+=lp*(n-lo);hi+=hp*(n-hi);
+          v=lo-hi;
+        }else{
+          phase+=f*step;f=end+(f-end)*bend;v=Math.sin(phase);
+        }
+        data[i]+=v*amp*Math.min(1,(i-start)*up);
+        amp*=decay;
+      }
+    }
+    const air=(at,life,rise,amp,top,bottom)=>layer(at,life,rise,amp,top,bottom,1,true);
+    const ring=(at,life,rise,amp,from,to=from,bend=.01)=>layer(at,life,rise,amp,from,to,bend,false);
+    build(air,ring);
+    let peak=.01;
+    for(let i=0;i<data.length;i++){
+      const x=data[i];
+      data[i]=x/(1+.67*Math.abs(x))*Math.min(1,(data.length-i)/240);
+      peak=Math.max(peak,Math.abs(data[i]));
+    }
+    for(let i=0;i<data.length;i++)data[i]/=peak;
+    return kit[name]=buf;
+  }
+  // 各槍的膛音、槍機音高、回彈時間與噴流長度，依泡泡到鯊魚的順序。
+  const guns=[
+    [106,1570,.098,.086],[138,980,.077,.067],[184,2310,.055,.050],
+    [96,830,.067,.071],[163,1860,.043,.051],[146,2780,.049,.045],[112,1240,.036,.040]
+  ];
+  guns.forEach(([body,metal,latch,tail],i)=>{
+    sample("shot"+(i+1),tail*3+.105,(air,ring)=>{
+      air(0,.010,.00035,2.45,10400,1100);
+      air(.001,.015+tail*.21,.0008,3.25,1100+body*9,175);
+      air(.003,tail,.002,4.2,590,55);
+      ring(.001,.022+tail*.39,.001,1.21,body*3.4,body,.006);
+      ring(.002,.031,.001,.64,body*4,body*1.85,.009);
+      air(.014,tail*.78,.012,.91,8600,1550);
+      // 水滴上滑、滑套回彈。快槍縮短尾音，給下一發留空間。
+      ring(.022,.022,.002,.29,body*2.6,body*6,.018);
+      ring(.038,.016,.002,.16,body*4,body*9,.014);
+      air(latch,.013,.0006,1.38,7900,930);
+      ring(latch,.015,.0006,.34,metal,metal*.79);
+      air(latch+.022,.008,.0004,.93,6600,580);
+      if(i===2||i===5)ring(.006,.034,.001,.39,metal,metal*.45,.018);
+      if(i===0||i===3)ring(latch*.7,.033,.002,.46,body*2,body*4,.025);
+      if(i===1||i===6)air(latch*.48,.014,.001,2.4,5600,170);
+    });
+  });
+  sample("splash",.21,(air,ring)=>{
+    air(0,.013,.0006,1.6,9500,550);air(.002,.042,.004,2.05,2850,330);
+    for(let i=0;i<5;i++)ring(.009+i*.014,.011,.001,.28,490+i*148,1260+i*190,.009);
+  });
+  sample("pass",.145,(air,ring)=>{
+    air(0,.036,.044,1.8,7200,920);ring(.012,.029,.034,.36,2200,390,.05);
+  });
+  sample("hit",.16,(air,ring)=>{
+    air(0,.014,.0006,1.9,8900,1400);
+    ring(0,.024,.001,.67,1650,1260);ring(.004,.033,.001,.34,2640,2480);
+    ring(.018,.015,.001,.3,810);
+  });
+  sample("kill",.46,(air,ring)=>{
+    air(0,.019,.0005,1.95,8800,780);
+    for(const [t,hz] of [[0,740],[.066,1110],[.124,1480]]){
+      ring(t,.066,.002,.58,hz*1.05,hz);ring(t,.042,.002,.22,hz*2);
+    }
+  });
+  sample("hurt",.26,(air,ring)=>{
+    air(0,.049,.001,3.3,1420,75);air(.002,.018,.0008,1.4,6300,780);
+    ring(0,.064,.001,1,310,73,.027);ring(.01,.04,.002,.52,490,130,.018);
+  });
+  sample("pop",.49,(air,ring)=>{
+    air(.003,.08,.003,2.5,4900,190);air(.01,.087,.005,2.7,1100,45);
+    ring(0,.077,.001,1.16,370,68,.012);
+    for(let i=0;i<9;i++){
+      const t=.03+i*.028,hz=210+(i*197)%560;
+      air(t,.013,.001,.88,7500,1900);ring(t,.022,.002,.38,hz,hz*2.5,.025);
+    }
+  });
+  sample("boom",1.04,(air,ring)=>{
+    air(0,.015,.0004,2.8,9700,850);air(.001,.069,.001,3.9,4300,300);
+    air(.003,.153,.004,5.2,1250,48);air(.013,.19,.018,7.6,305,30);
+    ring(0,.112,.002,1.2,249,51,.029);ring(.008,.091,.005,.72,381,94,.02);
+    for(const t of [.057,.136,.225,.39,.61]){
+      air(t,.048,.002,1.5-t*2,3600,150);air(t,.091,.007,3.1-4*t,570,36);
+    }
+  });
+  sample("ready",.17,(air,ring)=>{
+    ring(0,.044,.002,.6,530);air(0,.013,.0008,1.2,5600,600);
+  });
+  sample("go",.4,(air,ring)=>{
+    ring(0,.092,.003,.64,1060);ring(.06,.08,.004,.31,1590);
+    air(0,.032,.0006,1.6,6900,790);ring(0,.082,.003,1,198,66,.021);
+  });
+  // 倒數期間分批預熱。提早開火時只合成需要的一個樣本。
+  const queue=Object.keys(recipes);
+  return {ctx,get,queue};
+}
+
+// 第一個反射音的延遲（毫秒）、反射比例、反射低通頻率。室內短、峽谷長、戶外疏。
+const combatRooms={
+  home:[31,.19,2800], office2:[44,.21,3500], marvelhq:[62,.22,3900],
+  marvelcity:[91,.18,2900], marvelspace:[48,.26,4700], vale:[79,.23,3400],
+  yangmei:[54,.13,2250], infinity:[73,.19,2500], onepiece:[84,.11,1900],
+  harbor:[105,.18,2700], market:[51,.16,2400], canyon:[147,.28,3100], park:[96,.09,1650]
+};
+let combatBank=null,combatMix=null;
+function stopCombatAudio(){
+  if(!combatMix)return;
+  clearTimeout(combatMix.warm);
+  combatMix.out.disconnect();
+  combatMix=null;
+}
+function combatBus(){
+  const ctx=audioCtx;
+  if(!soundOn||!ctx||document.hidden||mp.isHost&&mp.transport==="central")return;
+  if(combatMix?.ctx===ctx&&combatMix.map===currentBase)return combatMix;
+  stopCombatAudio();
+  if(combatBank?.ctx!==ctx)combatBank=makeCombatKit(ctx);
+  const bank=combatBank, [ms,wet,cut]=combatRooms[currentBase]||combatRooms.home;
+  const dry=ctx.createGain(),far=ctx.createBiquadFilter(),out=ctx.createWaveShaper();
+  // 保留小聲的遠處細節，只壓縮密集交火同時疊加的峰值，留餘量給配樂。
+  const curve=new Float32Array(2049);
+  for(let i=0;i<curve.length;i++)curve[i]=.76*Math.tanh((i-1024)/330);
+  out.curve=curve;
+  dry.gain.value=.4;
+  dry.connect(out);out.connect(ctx.destination);
+  far.frequency.value=2450;far.Q.value=.35;far.connect(dry);
+  const room=ctx.createBiquadFilter();
+  room.frequency.value=cut;room.Q.value=.45;dry.connect(room);
+  for(const scale of [1,1.69]){
+    const echo=ctx.createDelay(.3),amp=ctx.createGain();
+    echo.delayTime.value=ms*.001*scale;amp.gain.value=wet/scale;
+    room.connect(echo);echo.connect(amp);amp.connect(out);
+  }
+  const mix=combatMix={ctx,bank,map:currentBase,dry,far,out,until:[],next:{},serial:0};
+  function warm(){
+    if(combatMix!==mix||!bank.queue.length)return;
+    bank.get(bank.queue.shift());
+    if(bank.queue.length)mix.warm=setTimeout(warm,24);
+  }
+  if(bank.queue.length)mix.warm=setTimeout(warm,30);
+  return mix;
+}
+function combatSound(key,pos=null,level=1,rate=1){
+  if(!soundOn||!audioCtx||audioCtx.state!=="running"||document.hidden||paused||!mapBgmInGame()||G.phase==="end")return;
+  const mix=combatBus();
+  if(!mix)return;
+  const {ctx,until,next}=mix,now=ctx.currentTime;
+  const shot=key.startsWith("shot");
+  // 槍聲保留每個射手的節奏；同時的爆炸、水花及擦身音合併，保留本人的回饋。
+  if(now<(next[key]||0))return;
+  let n=0;
+  for(const end of until)if(end>now)until[n++]=end;
+  until.length=n;
+  if(n>=18||n>=13&&pos&&(shot||key==="splash"||key==="pass"))return;
+  let pan=0,distance=0;
+  if(pos){
+    const eye=camera.position,dx=pos.x-eye.x,dy=pos.y-eye.y,dz=pos.z-eye.z;
+    distance=Math.hypot(dx,dy,dz);
+    if(!Number.isFinite(distance))return;
+    const right=camera.matrixWorld.elements;
+    pan=clamp((dx*right[0]+dy*right[1]+dz*right[2])/Math.max(.65,distance),-.85,.85);
+    level/=1+.105*distance+.008*distance*distance;
+    // 保住準心回饋和近身警示的清晰度，密集交火時只收低其他槍聲與水花。
+    if(n>4&&(shot||key==="splash"))level/=1+.095*(n-4);
+  }
+  if(level<.018)return;
+  if(key==="boom")next[key]=now+.085;
+  if(key==="pass"||key==="pop"||key==="hurt")next[key]=now+.075;
+  if(key==="splash")next[key]=now+.038;
+  if(shot||key==="splash"||key==="boom")rate*=1+((++mix.serial*7)%13-6)*.006;
+  const buffer=mix.bank.get(key),src=ctx.createBufferSource(),gain=ctx.createGain();
+  src.buffer=buffer;src.playbackRate.value=rate;
+  gain.gain.value=level;
+  src.connect(gain);
+  const bus=distance>6?mix.far:mix.dry;
+  if(pos&&ctx.createStereoPanner){
+    const p=ctx.createStereoPanner();p.pan.value=pan;gain.connect(p);p.connect(bus);
+  }else gain.connect(bus);
+  until.push(now+buffer.duration/rate);
+  src.start(now);
+}
 
 /* ================= 地圖配樂（原創曲譜，Web Audio） =================
    一格是十六分音符，1..9,a..f 為從主音起算的音階級數。- 延音，. 休止。
@@ -13748,6 +13951,20 @@ function bgmStep(cfg,b,i,t,unit,intensity){
     bgmPlay(voice,m,t,unit*run(rhythm)*.92,accent*(arp?.017:.02),back);
   }
   // 不同場景的打擊樂、過門與收尾。躲藏時留空間給腳步、口哨。
+  // 對戰沿用各圖的主題和拍號，換上重拍、切分低音和軍鼓，最後 20 秒加密。
+  if(duel&&G.phase==="seekPhase"&&dueling){
+    const beat=i%4,down=beat===0,fill=line===3&&i>=length-4;
+    if(i%8===0||i===length-2||i===6||urgent&&down)bgmDrum("kick",t,.105,1.15);
+    if(i%8===4||length===12&&i===10)bgmDrum("snap",t,.062,1.06);
+    if(beat===2||urgent&&beat===3)bgmDrum("hat",t,beat===2 ? .027 : .015,1.02);
+    if(fill&&(urgent||i%2))bgmDrum("tom",t,.054,1.4-(i-length+4)*.19);
+    if((beat===2||urgent&&beat===3)&&!low){
+      let m=pitch(root+(i===6?4:0))-24;
+      if(m<34)m+=12;
+      bgmPlay("bass",m,t,unit*.78,.047,center);
+    }
+    return;
+  }
   const map=bgm.map,soft=map==="home"||map==="office2"||map==="marvelspace";
   const snare=soft?"brush":map==="yangmei"||map==="onepiece"||map==="infinity"?"wood":"snap";
   const groove=(dueling?1:active?.75:.38)*(rest?.45:1);
@@ -13787,7 +14004,9 @@ function changeMusicVolume(){
 }
 // 以音訊時鐘排程，保留 320 ms 緩衝。畫面卡頓時跳過過期拍點，不補播一串音符。
 function bgmSchedule(cfg,now,until,intensity){
-  const u=15/cfg.bpm,barLength=bgm.bar.length;
+  const battle=duel&&G.phase==="seekPhase"&&intensity>=2;
+  const tempo=battle ? Math.max(122,cfg.bpm+10)+(intensity===3?8:0) : cfg.bpm;
+  const u=15/tempo,barLength=bgm.bar.length;
   if(bgm.next<now-u){
     const skip=Math.ceil((now+.02-bgm.next)/u);
     bgm.step+=skip;
@@ -13841,11 +14060,11 @@ document.addEventListener("pointerdown",function(e){
   else ensureAudio();
 },{ passive:true });
 document.addEventListener("visibilitychange",function(){
-  if(document.hidden) stopMapBgm();
+  if(document.hidden){stopCombatAudio();stopMapBgm();}
   else if(soundOn && audioCtx && typeof currentBase!=="undefined") startMapBgm(currentBase); /* 回前景只在遊戲中恢復，首頁不播 */
 });
-window.addEventListener("pagehide",function(){ stopMapBgm(); });
-window.addEventListener("blur",function(){ stopMapBgm(); });
+window.addEventListener("pagehide",function(){ stopCombatAudio();stopMapBgm(); });
+window.addEventListener("blur",function(){ stopCombatAudio();stopMapBgm(); });
 window.addEventListener("focus",function(){ if(audioCtx&&mapBgmInGame())startMapBgm(currentBase); });
 
 /* ================= 遊戲狀態 ================= */
@@ -14830,6 +15049,7 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
+  stopCombatAudio();
   setEndButtons(false);
   resetHideShots();lobbyVoiceLeave();
   $("killAward").hidden=true;
@@ -14955,6 +15175,7 @@ function startSeek(){
   resetCommon();
   G.mode="seek"; G.phase="play"; player.group.scale.setScalar(PLAYER_SCALE); gSetTimeLeft(seekSecs());   /* 找人 180 秒 */ G.startTime=performance.now();
   if(typeof startMapBgm==="function") startMapBgm(currentBase);
+  combatBus();
   menuMini.group.visible=false;
   placeAiHiders(3);
   mpSetMenuHidden(true);
@@ -14973,6 +15194,7 @@ function startHide(){
   resetCommon();
   G.mode="hide"; G.phase="hidePhase"; gSetTimeLeft(hideSecs());   /* 躲藏＋上保護色共 30 秒 */ G.startTime=performance.now();
   if(typeof startMapBgm==="function") startMapBgm(currentBase);
+  combatBus();
   placeAiHiders(2);   /* 2 個電腦同伴一起躲、自己上保護色，加玩家共 3 個躲的人 */
   syncBrushVisibility();   /* 一進遊戲水彩筆就在，不用等站好躲藏 */
   menuMini.group.visible=false;
@@ -15576,8 +15798,8 @@ function hideTrace(pos,dir){
 function showHideWater(kid,origin,dir,length){
   if(mp.isHost&&mp.transport==="central")return;
   if(kid)hideGunRecoil(kid,Math.asin(clamp(dir.y,-1,1)));
-  if(origin.distanceToSquared(playerPos)<144)tone(960,290,.095,"sine",.065);
   const k=hideGunKind(kid?.hand),mesh=waterMesh(k),end=origin.clone().addScaledVector(dir,length);
+  if(origin.distanceToSquared(playerPos)<144)combatSound("shot"+k,null,kid===player ? .32:.19);
   const tip=kid?.hand?.hideGun?.localToWorld(new THREE.Vector3(0,.23,.54));
   if(tip&&tip.distanceToSquared(origin)<.36&&length>.55)origin=tip;
   mesh.position.copy(origin);mesh.scale.z=.05;
@@ -16519,7 +16741,7 @@ $("btnSound").addEventListener("click",function(){
   soundOn=!soundOn;
   $("btnSound").textContent=soundOn?"聲音：開":"聲音：關";
   if(soundOn){ ensureAudio(); sfxPop(); }
-  else if(typeof stopMapBgm==="function") stopMapBgm();
+  else{stopCombatAudio();stopMapBgm();}
 });
 
 /* ================= 小調色盤：一隻水彩筆畫自己 =================
@@ -16992,8 +17214,7 @@ function waterPop(kid,pos,mateId){
     const focus=hideShots.focus={id:mateId,pos:pos.clone()};
     afterPlay(()=>{if(hideShots.focus===focus)hideShots.focus=null},420);
   }
-  tone(620,95,.14,"sine",.14);
-  tone(450,1050,.09,"sine",.075,.075);
+  combatSound("pop",duel&&kid!==player?pos:null,duel ? .52:.29);
   const up=new THREE.Vector3(0,1,0),axis=new THREE.Vector3();
   function animatePop(_,u){
     const t=.68*u,spread=1-Math.exp(-11*t),foam=1-smooth(clamp(t/.35,0,1));
@@ -19809,7 +20030,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-278）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-279）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -22696,7 +22917,7 @@ function grenadeArt(){
   const pins=[grenadeMarker("#ffbe35",false),grenadeMarker("#46f5cf",false),grenadeMarker("#ff3546",true)];
   const dots=new THREE.SphereGeometry(.026,6,4);
   const glow=new THREE.MeshBasicMaterial({color:0xffe29b});
-  return duel.bombArt={model,ring,decal,dots,glow,wall,rim,pins,streak,flame,puff,pool:[],clocks:[],nextBoom:0,nextBeep:0};
+  return duel.bombArt={model,ring,decal,dots,glow,wall,rim,pins,streak,flame,puff,pool:[],clocks:[],nextBeep:0};
 }
 function grenadeZone(path,preview){
   const art=grenadeArt();
@@ -22845,29 +23066,8 @@ function grenadeBurst(g,elapsed){
   cloud.count=count;
   cloud.instanceMatrix.needsUpdate=true;cloud.instanceColor.needsUpdate=true;
 }
-function grenadeBoom(land,art){
-  if(!soundOn||!audioCtx)return;
-  const ctx=audioCtx,now=ctx.currentTime;
-  // 集中引爆時合併音效，避免重疊爆音。
-  if(now<art.nextBoom)return;
-  art.nextBoom=now+.085;
-  const volume=clamp(1.19-camera.position.distanceTo(land)*.079,.13,1);
-  if(!art.noise){
-    art.noise=ctx.createBuffer(1,10800,24000);
-    const samples=art.noise.getChannelData(0);
-    let last=0,seed=317;
-    for(let i=0;i<samples.length;i++){
-      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-      const t=i/24000,n=seed/2147483648-1;
-      last+=.16*(n-last);
-      samples[i]=(last*2.1+n*.58*Math.exp(-33*t))*Math.exp(-10*t)*Math.min(1,t*500);
-    }
-  }
-  const src=ctx.createBufferSource(),amp=ctx.createGain();
-  src.buffer=art.noise;
-  amp.gain.value=.26*volume;src.connect(amp);amp.connect(ctx.destination);src.start(now);
-  tone(196,43,.44,"triangle",.24*volume);
-  tone(510,105,.13,"triangle",.095*volume);
+function grenadeBoom(land){
+  combatSound("boom",land,.85);
 }
 function removeGrenade(g){
   if(g.model)scene.remove(g.model);
@@ -22909,7 +23109,7 @@ function advanceGrenades(){
         const art=grenadeArt();
         g.cloud=grenadeCloud(art);g.cloud.position.copy(p.land);scene.add(g.cloud);
         g.wall.material.color.setHex(0xffb32e);g.zone.material.color.setHex(0xff951f);
-        grenadeBoom(p.land,art);
+        grenadeBoom(p.land);
       }
     }
     if(elapsed>=GRENADE_FX_MS){removeGrenade(g);duel.bombs.splice(i,1)}
@@ -22931,7 +23131,7 @@ function addGrenade(msg){
   model.position.copy(path.origin);scene.add(model);
   const g={by,ghost:mpIsSeekerId(by),time,path,model,zone:grenadeZone(path,false)};
   grenadeWarning(g);duel.bombs.push(g);
-  if(by===mp.myId)tone(310,640,.115,"sine",.06);
+  if(by===mp.myId)combatSound("pass",null,.19,.72);
 }
 function hostGrenade(id,request){
   if(!mp.isHost||!duelReady()||!duel.hp[id]||!grenadeLeft(id)||request.at!==duel.at)return;
@@ -23050,6 +23250,9 @@ function waterShot(m){
   // 記住出膛時的槍種，飛行中換槍或重生不會改變已發射的水彈。
   const k=m.jet.k??duel.gear[m.by]??1;
   if(!Number.isInteger(k)||!duelWeapons[k])return;
+  // 客戶端即時畫自己的水彈，房主只轉給其他人。每發水彈在這裡播一次。
+  const local=m.by===mp.myId;
+  combatSound("shot"+k,local?null:origin,local ? .49 : .35);
   const limit=waterRange(origin,dir,duelWeapons[k].range);
   const mesh=waterMesh(k);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);
@@ -23078,6 +23281,13 @@ function advanceWater(dt){
       if(entry>end||!duelClear({x:j.origin.x,y:j.origin.y-SHOT_Y,z:j.origin.z},t))continue;
       victim=id;end=entry;
     }
+    // 只在水彈飛越視角的那一刻判斷擦身，沿用既有軌跡，不另做射線碰撞。
+    if(!victim&&j.by!==mp.myId&&soundOn&&audioCtx&&!G.mpFound&&!(mp.isHost&&mp.transport==="central")){
+      const eye=camera.position,x=eye.x-j.origin.x,y=eye.y-j.origin.y,z=eye.z-j.origin.z;
+      const along=x*j.dir.x+y*j.dir.y+z*j.dir.z;
+      if(along>Math.max(1,j.dist)&&along<=end&&x*x+y*y+z*z-along*along<.8)
+        combatSound("pass",j.origin.clone().addScaledVector(j.dir,along),.21);
+    }
     j.dist=end;j.mesh.position.copy(j.origin).addScaledVector(j.dir,end)
       .addScaledVector(j.offset,Math.max(0,1-end/1.6));
     j.mesh.visible=true;j.mesh.scale.z=Math.min(1,end/.88);
@@ -23085,6 +23295,7 @@ function advanceWater(dt){
     if(victim||j.limit<duelWeapons[j.k].range){
       burst(j.mesh.position.clone(),duelWeapons[j.k].splash,7,.56);
       particles[particles.length-1].max=.25;
+      if(!victim)combatSound("splash",j.mesh.position,.23);
     }
     removeJet(j);duel.jets.splice(i,1);
     if(victim&&duel.fx.has(victim))duel.fx.get(victim).hit=performance.now();
@@ -23679,6 +23890,10 @@ function duelReceive(m){
     if(!(hp<old))continue;
     let self=id===mp.myId,kid=self?player:mp.remotes[id]?.kid;
     const blast=m.k===0&&m.by&&m.victim;
+    // 只以房主確認的血量下降播放命中回饋，盾牌擋下、重送或預測都不計分。
+    if(self)combatSound("hurt",null,hp ? .32 : .39);
+    else if(m.by===mp.myId&&id===m.victim)combatSound(hp?"hit":"kill",null,hp ? .22 : .34);
+    else if(!blast&&hp&&kid)combatSound("splash",kid.group.position,.19);
     if(blast){
       if(self)grenadeNotice(true);
       else if(m.by===mp.myId&&id===m.victim)grenadeNotice(false);
@@ -23712,7 +23927,6 @@ function duelPress(){
   if(!duelReady()||!canWaterAim()||!duel.hp[mp.myId]||Date.now()<duel.next)return;
   const gun=duelWeapons[duel.gear[mp.myId]||1],{face,pitch}=waterSight(true);
   duel.next=Date.now()+gun.delay;
-  tone(870+(gun.speed-15)*42,310+(gun.speed-15)*25,.085,"sine",.065);
   const msg={type:"battleSwing",face,pitch,at:duel.at,seq:++duel.seq};
   if(mp.isHost)duelStrike(mp.myId,msg);
   else{
@@ -23735,6 +23949,7 @@ function duelTick(dt){
 
   if(duelReady()&&!duel.started){
     document.body.classList.remove("preparing");duel.started=true;
+    if(duelTime()>DUEL_MS-1000)combatSound("go",null,.36);
     if(!G.mpFound)showToast("開戰！",800,true);
   }
   if(G.phase==="seekPhase")duelGearTick();
@@ -23773,6 +23988,7 @@ function duelHud(){
   $("battleClock").textContent=fmtTime(sec||remaining);
   if(sec>0&&duel.readySecond!==sec){
     duel.readySecond=sec;
+    if(show&&sec<=3)combatSound("ready",null,.19,1+(3-sec)*.08);
     const digit=$("readySeconds");
     digit.textContent=String(sec);
     if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
@@ -23982,9 +24198,10 @@ function mpStartGame(msg){
   $("hud").classList.remove("hidden");saveControls();
   if(!duel&&G.mpRole==="seeker"){hideGunButton();eyeTilt=eyeSm=0}
   ensureAudio();  /* 已進入遊戲階段，啟動這張地圖的音樂與環境音 */
+  combatBus();
   syncBrushVisibility();   /* 躲的人一進遊戲就有水彩筆，鬼沒有 */
   renderMpPlayers();
-  sfxGiggle();
+  if(!duel)sfxGiggle();
   if(restore&&restore.rejoin) mp.rejoinAt=Date.now();
   mpSaveSession();
   mpSend({ type:"state", x:playerPos.x, y:playerPos.y, z:playerPos.z, face:playerFace,
@@ -24189,7 +24406,7 @@ function mpOnEnd(seekerWon,title,text,leaders){
   joyEnd();
   G.phase="end";
   if(G.painting) closeCamo();
-  if(duel){resetWaterAim();clearGrenades();hideBattleRadar();$("battleHUD").hidden=true;$("reviveClock").hidden=true}
+  if(duel){stopCombatAudio();resetWaterAim();clearGrenades();hideBattleRadar();$("battleHUD").hidden=true;$("reviveClock").hidden=true}
   const draw=duel&&seekerWon===null;
   var iWon=!draw&&(G.mpRole==="seeker")===!!seekerWon;
   $("endTitle").textContent=title;
@@ -25192,6 +25409,7 @@ function mpShowNetwork(){
 function settings(){
   if(!activePlay()||!$("options").hidden)return;
   stopInput();paused=!G.multi||mp.soloBattle;pausedAt=performance.now();
+  if(paused)stopCombatAudio();
   if(duel)$("crosshair").classList.remove("waterAim");
   $("options").hidden=false;$("optionTitle").textContent=paused?"已暫停 · 遊戲設定":"遊戲設定 · 多人遊戲仍在進行";
   mpShowNetwork();
@@ -25926,7 +26144,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-278";
+  var BUILD="1219-279";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
