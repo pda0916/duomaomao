@@ -11,16 +11,16 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-277">
-<meta name="description" content="躲貓貓多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
+<meta name="build-version" content="1219-278">
+<meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
 <meta property="og:title" content="躲貓貓" />
-<meta property="og:description" content="躲貓貓多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
+<meta property="og:description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:url" content="https://pda0916.github.io/duomaomao/" />
 <meta name="twitter:card" content="summary" />
 <meta name="twitter:title" content="躲貓貓" />
-<meta name="twitter:description" content="躲貓貓多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
+<meta name="twitter:description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <link rel="canonical" href="https://pda0916.github.io/duomaomao/" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
@@ -371,13 +371,13 @@
 #bootCover.hide{opacity:0;pointer-events:none}
 #bootCover .bootBox{text-align:center}
 #bootCover .bootTitle{font-size:34px;font-weight:900;letter-spacing:4px}
-#bootCover .bootSub{margin-top:8px;color:#9ff5de;font:bold 10px system-ui;letter-spacing:3px}
+#bootCover .bootSub{margin-top:8px;color:#9ff5de;font:bold 13px system-ui;letter-spacing:.05em}
 #bootCover .bootLoading{margin-top:22px;color:#bccbea;font-size:14px;font-weight:700}
 @keyframes bootCoverFailsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
 </style>
 </head>
 <body>
-<div id="bootCover" role="status" aria-label="載入中"><div class="bootBox"><div class="bootTitle">躲貓貓</div><div class="bootSub">HIDE &amp; SEEK</div><div class="bootLoading">載入中…</div></div></div>
+<div id="bootCover" role="status" aria-label="載入中"><div class="bootBox"><div class="bootTitle">躲貓貓</div><div class="bootSub">塗色躲藏・水槍對戰</div><div class="bootLoading">載入中…</div></div></div>
 <script>
 (function(){
   var done=false;
@@ -1064,7 +1064,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   <div class="card">
     <header class="homeHero">
 <svg width="62" height="62" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="mist" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#8fd6ff"/></linearGradient></defs><path fill="url(#mist)" d="M6 51C14 40 3 9 30 7Q54 5 53 35Q53 45 59 51Q55 61 45 53Q34 65 24 53Q10 61 6 51"/><g fill="#24234d"><ellipse cx="25" cy="29" rx="4" ry="7"/><ellipse cx="42" cy="29" rx="4" ry="7"/><ellipse cx="34" cy="39" rx="3" ry="4"/></g><path fill="#ffce73" d="M54 0l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>
-<div><h1>躲貓貓</h1><small>HIDE &amp; SEEK</small></div></header>
+<div><h1>躲貓貓</h1><small>塗色躲藏・水槍對戰</small></div></header>
 <div class="homeGrid"><div class="playColumn"><nav aria-label="遊戲大廳"><button type="button" data-page="0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2q0-5 8-5t8 5v2M17 5q6 3 0 6m2 4q4 1 3 6"/></svg>多人</button><button type="button" data-page="1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21v-2q0-5 8-5t8 5v2"/></svg>單人</button><button type="button" data-page="2"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>地圖</button><button type="button" data-page="3"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 5q0-2 3-2h12q3 0 3 3v10q0 2-3 2H9l-6 4zM8 9h8m-8 4h5"/></svg>聊天</button></nav>
 <button id="quickMap" type="button"><span>目前地圖</span><strong></strong>更換 ›</button>
       <section id="mpSection" class="homePanel" aria-label="多人遊玩">
@@ -1100,7 +1100,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-277</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-278</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6164,7 +6164,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-277"></script>
+<script src="arena.js?v=1219-278"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -19809,7 +19809,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-277）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-278）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -25657,7 +25657,7 @@ window.gameReady=true;
 #menuWrap .card{background:radial-gradient(ellipse at top,#263664,transparent 70%),#10162e;color:#f4f7ff;touch-action:pan-y}
 #menuWrap .homeHero{display:flex;align-items:center;justify-content:center;gap:10px;padding:clamp(12px,4vh,44px) 0 20px}
 #menuWrap h1{background:none;color:white;font-size:34px;margin:0;letter-spacing:4px;text-shadow:none}
-.homeHero small{color:#9ff5de;font:bold 10px system-ui;letter-spacing:3px}
+.homeHero small{color:#9ff5de;font:bold 13px system-ui;letter-spacing:.05em}
 #menuWrap .homeGrid{max-width:1020px;margin:auto;padding:0 20px 24px;display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
 .playColumn{min-width:0}
 #menuWrap nav{display:flex;background:#10172f;border-radius:18px;padding:5px;gap:4px;margin-bottom:14px}
@@ -25926,7 +25926,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-277";
+  var BUILD="1219-278";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
