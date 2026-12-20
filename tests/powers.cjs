@@ -32,7 +32,8 @@ function hooks({at}){
     },
     hit:n=>duelDamage({...duel.hp},'a','b',n),
     fire:()=>duelPublish('b','a',1),
-    spend:()=>{duel.throws.b=3},
+    spend:n=>{duel.throws.b=(duel.throws.b||0)+n},
+    ammo:()=>{grenadeControls(true);return Number($('grenadeCount').textContent)},
     wound:n=>{duel.hp.b=n},
     at,
     state:()=>({
@@ -106,8 +107,14 @@ async function scenario({a,b,both,send,epoch,map,pages}){
   await pickup(4,20000,false);await pickup(5,20100,false)
   await both('wound',8)
   assert.equal((await pickup(4,20200)).hp,18)
-  await both('spend')
-  assert.equal((await pickup(5,20300)).left,2)
+  for(const spent of [3,2,1]){
+    await both('spend',spent)
+    assert.equal(await b('ammo'),3-spent)
+    assert.equal((await pickup(5,20600-spent*100)).left,3)
+    assert.equal(await b('ammo'),3)
+  }
+  await pickup(5,20600,false)
+  console.log('PASS grenades refill from 0, 1, 2 to 3 on both clients, no pickup when full')
   await pickup(1,31500)
   await a('kill');await send(a,b)
   for(const v of await both('state'))assert(v.hp===0&&v.speed===1)
