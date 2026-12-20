@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-273">
+<meta name="build-version" content="1219-274">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -451,6 +451,9 @@
 #hud #topbar{max-width:calc(100vw - 202px)}
 #hud #btnAction,#hud #btnJump,#hud #btnClimb{transform-origin:bottom right;scale:var(--buttonScale,1)}
 #hud #joy{transform-origin:bottom left;scale:var(--joyScale,1);left:12px}
+/* 觸控時原位只留淡色提示，拖移中的底座不遮住其他按鍵。 */
+@media(any-pointer:coarse){#hud #joy:not(.held){opacity:.52}}
+#hud #joy.held{pointer-events:none;z-index:-1}
 #hud #btnAction{right:calc(52px + env(safe-area-inset-right,0px));bottom:calc(136px + env(safe-area-inset-bottom,0px) + var(--bottom-padding,0px));width:132px;height:132px;font-size:24px} /* 鬼水槍：在爬與跳躍正上方、放大 */
 #hud #btnClimb{right:calc(130px + env(safe-area-inset-right,0px));bottom:calc(40px + env(safe-area-inset-bottom,0px) + var(--bottom-padding,0px))}
 #hud #btnJump{right:var(--jumpX,118px)}
@@ -1097,7 +1100,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-273</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-274</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6161,7 +6164,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-273"></script>
+<script src="arena.js?v=1219-274"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -14663,14 +14666,38 @@ document.addEventListener("touchend",ensureAudio);
 document.addEventListener("click",ensureAudio);
 
 var joyEl=$("joy"), joyKnob=$("joyKnob"), joyId=null;
+var joyBase=null;
+function inThumbArea(e){
+  if(e.pointerType!=="touch"||e.clientX>=innerWidth*.5||e.clientY<innerHeight*.5)return false;
+  // 繪圖時留出角色和雙指縮放區，左下仍可移動。
+  if(paintMode&&(e.clientX>=innerWidth*.4||e.clientY<innerHeight*.7||raycastPlayer(e.clientX,e.clientY)?.uv))return false;
+  return true;
+}
+function joyStart(e){
+  if(joyId!==null||e.button!==0||!activePlay()||paused||G.mpFound||G.endPending||
+     !$("options").hidden||document.hidden||(G.multi&&G.mpRole==="seeker"&&G.phase==="hidePhase"))return false;
+  const r=joyEl.getBoundingClientRect();
+  if(!r.width)return false;
+  const cx=r.left+r.width/2,cy=r.top+r.height/2,touch=e.pointerType==="touch";
+  // 觸點就是原點，靠邊按下時也不會自己走動。一次量出縮放，拖曳時不重讀版面。
+  joyBase={x:touch?e.clientX:cx,y:touch?e.clientY:cy,scale:r.width/joyEl.offsetWidth,radius:Math.max(1,r.width/2-8)};
+  joyId=e.pointerId;
+  try{e.currentTarget.setPointerCapture(joyId)}catch{}
+  if(touch)joyEl.style.translate=(e.clientX-cx)+"px "+(e.clientY-cy)+"px";
+  joyEl.classList.add("held");
+  joyMove(e);
+  e.preventDefault();
+  return true;
+}
 function joyMove(e){
-  var r=joyEl.getBoundingClientRect();
-  var dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
-  var max=r.width/2-8, d=Math.hypot(dx,dy);
-  if(d>max){ dx*=max/d; dy*=max/d; }
-  var scale=r.width/joyEl.offsetWidth;joyKnob.style.transform="translate(calc(-50% + "+dx/scale+"px), calc(-50% + "+dy/scale+"px))";
+  if(e.pointerId!==joyId||!joyBase)return;
+  const {x,y,scale,radius:max}=joyBase;
+  let dx=e.clientX-x,dy=e.clientY-y;
+  const d=Math.hypot(dx,dy);
+  if(d>max){dx*=max/d;dy*=max/d}
+  joyKnob.style.transform="translate(calc(-50% + "+dx/scale+"px), calc(-50% + "+dy/scale+"px))";
   joyVec.x=dx/max; joyVec.y=-dy/max;
-  /* 固定式搖桿：底座不動、360 度移動；死區 12%，超過死區線性換算，推多少走多快 */
+  /* 保留 12% 死區和推幅控速。 */
   var jm=Math.hypot(joyVec.x,joyVec.y);
   if(jm<0.12){ joyVec.x=0; joyVec.y=0; }
   else{
@@ -14678,16 +14705,18 @@ function joyMove(e){
     joyVec.x*=scaled; joyVec.y*=scaled;
   }
 }
-joyEl.addEventListener("pointerdown",function(e){ joyId=e.pointerId; try{joyEl.setPointerCapture(e.pointerId);}catch(err){console.warn(err);} joyMove(e); e.preventDefault(); });
-joyEl.addEventListener("pointermove",function(e){ if(e.pointerId===joyId) joyMove(e); });
+joyEl.addEventListener("pointerdown",joyStart);
+joyEl.addEventListener("pointermove",joyMove);
 function joyEnd(e){
-  if(e.pointerId!==joyId) return;
-  joyId=null; joyVec.x=0; joyVec.y=0;
+  if(joyId===null||(e&&e.pointerId!==joyId))return;
+  joyId=null;joyBase=null;joyVec.x=0;joyVec.y=0;
+  joyEl.style.translate="";
+  joyEl.classList.remove("held");
   joyKnob.style.transform="translate(-50%,-50%)";
 }
 joyEl.addEventListener("lostpointercapture",joyEnd);
 window.addEventListener("pointerup",joyEnd);
-joyEl.addEventListener("pointercancel",joyEnd);
+window.addEventListener("pointercancel",joyEnd);
 
 var lookId=null, lookLast={x:0,y:0}, lookStart=null;
 var lookPointers={}, pinchDist=0, propHold=null;
@@ -14702,6 +14731,7 @@ function zoomBy(factor){
   else camDist=clamp(camDist*factor,2.8,5.6);
 }
 renderer.domElement.addEventListener("pointerdown",function(e){
+  if(inThumbArea(e)&&joyStart(e))return;
   try{renderer.domElement.setPointerCapture(e.pointerId);}catch(ignore){}
   if(bodyPaintId!==null && e.pointerId!==bodyPaintId){
     /* 畫畫中第二隻手指下來：改成雙指縮放，不再上色 */
@@ -14732,6 +14762,7 @@ renderer.domElement.addEventListener("pointerdown",function(e){
   }
 });
 renderer.domElement.addEventListener("pointermove",function(e){
+  if(e.pointerId===joyId){joyMove(e);return;}
   if(bodyPaintMove(e)) return;   /* 塗抹中：畫面不滑動 */
   if(propHold && Math.hypot(e.clientX-propHold.x,e.clientY-propHold.y)>7) cancelPropHold();
   if(dragProp && e.pointerId===dragPointerId) lookPointers[e.pointerId]={x:e.clientX,y:e.clientY};
@@ -14758,12 +14789,13 @@ renderer.domElement.addEventListener("pointermove",function(e){
   return;
 });
 function lookEnd(e){
+  if(e.pointerId===joyId){joyEnd(e);return;}
   if(e.type==="pointerup"&&e.button===0&&lookId===e.pointerId&&lookStart&&!dragProp&&
      performance.now()-lookStart.t<280&&Math.hypot(e.clientX-lookStart.x,e.clientY-lookStart.y)<6&&hideCanFire())pressAction();
   bodyPaintEnd(e);
   propDragEnd(e);
-  lookStart=null;
   if(!lookPointers[e.pointerId]) return;
+  lookStart=null;
   cancelPropHold();
   delete lookPointers[e.pointerId];
   var remaining=Object.keys(lookPointers);
@@ -15354,6 +15386,7 @@ function endGame(won, title, text){
   if(G.phase==="end") return;   /* 結算只跑一次，不重複存完美躲藏記錄 */
   G.endPending=false;
   resumePlay();
+  joyEnd();
   G.phase="end"; G.won=won;
   freeRing.visible=false;
   G.painting=false;
@@ -15985,6 +16018,7 @@ function caughtBySeeker(reason){
   playerBend=0;
   seekerBend=0;
   G.phase="caught";
+  joyEnd();
   G.mpFound=true; fpHudCache="";
   // 水槍命中後進入觀戰。
   G.climb=false; G.climbStartT=0; G.climbPole=null;
@@ -16524,7 +16558,7 @@ function syncPaintGestures(){
   }
   if(!paintMode && bodyPaintId!=null) bodyPaintEnd({pointerId:bodyPaintId});
 }
-window.addEventListener("blur",function(){ if(paintMode) stopInput(); });
+window.addEventListener("blur",function(){ if(paintMode||joyId!==null) stopInput(); });
 function syncPaintMode(){
   if(paintMode!==document.body.classList.contains("paint-mode")) syncPaintGestures();
   document.body.classList.toggle("paint-mode",paintMode);
@@ -19775,7 +19809,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-273）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-274）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -23459,7 +23493,7 @@ function waterCamera(dist){
   else camLookTarget.copy(center).addScaledVector(forward,5);
   camera.lookAt(camLookTarget);
   specSnap=false;
-  fpHand.visible=false;
+  if(fpHand)fpHand.visible=false;
   player.group.visible=!player.flattenDone;
   player.setGhost(!duel||mpIsSeekerId(mp.myId));
 }
@@ -24110,6 +24144,7 @@ function mpOnFound(id,name,by){
   }
   if(r){r.found=true;r.hidden=false;r.foundShown=true}
   if(id===mp.myId){
+    joyEnd();
     G.mpFound=true;
     if(G.painting) closeCamo();
     hidePalette(); $("togglePalette").hidden=true;
@@ -24150,6 +24185,7 @@ function mpOnEnd(seekerWon,title,text,leaders){
   mp.phase="end";
   mpPublishRoomListing();
   mpClearSession();
+  joyEnd();
   G.phase="end";
   if(G.painting) closeCamo();
   if(duel){resetWaterAim();clearGrenades();hideBattleRadar();$("battleHUD").hidden=true;$("reviveClock").hidden=true}
@@ -25099,7 +25135,7 @@ $("joySize").oninput=function(){prefs.joy=+this.value;saveControls();};
 $("keySize").oninput=function(){prefs.key=+this.value;saveControls();};
 $("detail").onchange=function(){prefs.detail=this.value;saveControls();quality();};
 $("resetPrefs").onclick=function(){prefs={joy:100,key:100,music:75,...aimDefaults,detail:"medium"};changeMusicVolume();saveControls();quality();};
-window.addEventListener("resize",saveControls);
+window.addEventListener("resize",function(){joyEnd();saveControls()});
 function afterPlay(fn,ms){gameTasks.push({fn:fn,left:ms/1000});}
 function tickTasks(dt){
   for(var i=gameTasks.length-1;i>=0;i--){
@@ -25109,7 +25145,7 @@ function tickTasks(dt){
 function stopInput(){
   hideShots.trigger=null;waterRelease();if(duel)delete duel.mouseFire;
   moveVel.x=0;moveVel.z=0;
-  keys={};joyEnd({pointerId:joyId});lookPointers={};lookId=null;cancelPropHold();
+  keys={};joyEnd();lookPointers={};lookId=null;cancelPropHold();
   if(dragProp)propDragEnd({pointerId:dragPointerId});
   if(bodyPaintId!==null)bodyPaintEnd({pointerId:bodyPaintId});
 }
@@ -25180,7 +25216,7 @@ $("resumeGame").onclick=resumePlay;
 $("menuBack").onclick=function(){resumePlay();$("btnMenu").click();};
 document.addEventListener("visibilitychange",function(){
   if(document.hidden){
-    bgHiddenAt=Date.now();if(duel||paintMode)stopInput();
+    bgHiddenAt=Date.now();if(duel||paintMode||joyId!==null)stopInput();
     if((!G.multi||mp.soloBattle)&&activePlay()) settings();
   }else if(bgHiddenAt){
     /* 背景經過的時間不算暫停：把暫停起點往後推，恢復時只扣前景暫停 */
@@ -25889,7 +25925,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-273";
+  var BUILD="1219-274";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
