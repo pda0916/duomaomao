@@ -7,6 +7,8 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   const key=await A.keys(),rooms=new Map(),links=new Map(),routes=[];
   let budget=48,lastFull=0,scheduled,serial=0,chatBudget=16;
   const history=[],recent=new Map(),results=[];
+  const photoUpdates=new Map();
+  let photoBudget=32;
   const send=(ws,topic,bytes)=>A.publish(ws,root+topic,bytes);
   function stats(){
     return {brokers:routes.filter(s=>s._mpReady).length,rooms:[...rooms.values()].map(r=>r.api?.status()||{phase:"loading"}),
@@ -48,8 +50,21 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
        !Number.isSafeInteger(m.page)||m.page<0||m.page>1000000||now-(requested.get(m.from)||0)<500)return;
     requested.set(m.from,now);pageBudget--;
     await flushVisits();
-    const result=await window.visitPage(m.from,m.page,filter,search);
+    const known=Array.isArray(m.knownPhotos)?m.knownPhotos.slice(0,20).filter(v=>typeof v==="string"&&v.length===20):[];
+    const result=await window.visitPage(m.from,m.page,filter,search,known);
     if(result)await signed("text/"+m.from,JSON.stringify({kind:"roster",request:m.request,...result}));
+  }
+  // Public thumbnails are separate from gameplay and the 5-second presence packets.
+  function portrait(m,now){
+    if(!photoBudget||!Number.isSafeInteger(m.ts)||m.ts<=(photoUpdates.get(m.from)?.ts||0))return;
+    const avatar=m.avatar;
+    if(avatar!==null&&!(typeof avatar==="string"&&avatar.length<=1800&&
+      /^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(avatar)))return;
+    photoBudget--;photoUpdates.set(m.from,{ts:m.ts,at:now});
+    window.visitPortrait(m.from,avatar).catch(()=>{});
+    let changed=false;
+    for(const msg of history)if(msg.from===m.from&&msg.avatar!==avatar){msg.avatar=avatar;changed=true}
+    if(changed)signed("text/all",JSON.stringify({kind:"portrait",from:m.from,avatar,ts:now}));
   }
   // Public lobby text only. Keep a small in-memory history. Never log the messages.
   function chat(bytes){
@@ -58,13 +73,22 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     if(!m||typeof m.from!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(m.from))return;
     const now=Date.now();
     if(m.kind==="rosterReq"){roster(m).catch(()=>{});return}
+    if(m.kind==="portrait"){portrait(m,now);return}
     if(chatBudget<=0)return;
     if(m.kind==="historyReq"){
       if((recent.get(m.from)||0)>now-8000||!history.length)return;
       recent.set(m.from,now);chatBudget--;
       const known=new Set(Array.isArray(m.known)?m.known.slice(0,20):[]);
-      const messages=history.filter(h=>!known.has(h.id)).map(({avatar,...msg})=>msg);
-      if(messages.length)signed("text/"+m.from,JSON.stringify({kind:"history",messages,to:m.from,ts:now}));
+      const avatars=[];
+      let remaining=36000;
+      const messages=history.filter(h=>!known.has(h.id)).map(({avatar,...msg})=>{
+        if(!avatar)return msg;
+        let index=avatars.indexOf(avatar);
+        if(index<0&&avatar.length<=remaining){remaining-=avatar.length;index=avatars.push(avatar)-1}
+        if(index>=0)msg.avatar=index;
+        return msg;
+      });
+      if(messages.length)signed("text/"+m.from,JSON.stringify({kind:"history",messages,avatars,to:m.from,ts:now}));
     }else if(m.kind==="msg"&&typeof m.id==="string"&&/^[a-z0-9_-]{1,110}$/i.test(m.id)&&
       typeof m.text==="string"&&m.text.trim()&&!history.some(v=>v.id===m.id)){
       const avatar=typeof m.avatar==="string"&&m.avatar.length<=40000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(m.avatar)?m.avatar:null;
@@ -278,6 +302,8 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     for(const [id,t] of requested)if(now-t>10000)requested.delete(id);
     if(pendingVisits.size)flushVisits().catch(()=>console.error("visit storage unavailable"));
     chatBudget=Math.min(16,chatBudget+4);
+    photoBudget=Math.min(32,photoBudget+8);
+    for(const [id,v] of photoUpdates)if(now-v.at>30000)photoUpdates.delete(id);
     for(const [id,t] of recent)if(now-t>10000)recent.delete(id);
     while(history.length&&now-history[0].ts>3600000)history.shift();
     for(const c of links.values()){

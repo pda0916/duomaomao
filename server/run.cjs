@@ -20,6 +20,8 @@ function openVisits(file){
   const salt=db.prepare('SELECT salt FROM settings WHERE id=1').get().salt
   const key=id=>crypto.createHmac('sha256',salt).update(id).digest('hex')
   const valid=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(id)
+  // Lobby thumbnails live in this process only, separate from the visit database.
+  const portraits=new Map()
   const gap=15000
   const save=db.prepare(`INSERT INTO visits(player,name,login,seen) VALUES(?,?,?,?)
     ON CONFLICT(player) DO UPDATE SET name=excluded.name,
@@ -48,16 +50,31 @@ function openVisits(file){
         db.exec('COMMIT')
       }catch(e){db.exec('ROLLBACK');throw e}
     },
-    page(id,page,now=Date.now(),filter='all',search=''){
+    portrait(id,avatar){
+      if(!valid(id)||!(avatar===null||typeof avatar==='string'&&avatar.length<=1800&&
+        /^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(avatar)))return
+      const player=key(id)
+      portraits.delete(player)
+      if(avatar)portraits.set(player,avatar)
+      if(portraits.size>512)portraits.delete(portraits.keys().next().value)
+    },
+    page(id,page,now=Date.now(),filter='all',search='',knownPhotos=[]){
       if(!valid(id)||!Number.isSafeInteger(page)||page<0||page>1000000||
          !pages.has(filter)||typeof search!=='string'||search.length>24)return null
       const viewer=key(id),cutoff=now-gap,args=filter==='all'?[]:[cutoff]
       const rows=pages.get(filter).all(...args,search,search,page*20)
       return {now,page,total:total.get().n,online:count.get(cutoff).n,more:rows.length>20,
-        rows:rows.slice(0,20).map(({player,...row})=>({
-          ...row,me:Number(player===viewer),
-          tag:crypto.createHmac('sha256',salt).update('roster:'+viewer+':'+player).digest('hex').slice(0,20)
-        }))}
+        rows:rows.slice(0,20).map(({player,...row})=>{
+          row.me=Number(player===viewer)
+          row.tag=crypto.createHmac('sha256',salt).update('roster:'+viewer+':'+player).digest('hex').slice(0,20)
+          const avatar=!row.me&&portraits.get(player)
+          if(avatar){
+            // Keep the revision viewer-specific, like the anonymous row tag.
+            row.avatarRev=crypto.createHmac('sha256',salt).update(row.tag+avatar).digest('hex').slice(0,20)
+            if(!knownPhotos.includes(row.avatarRev))row.avatar=avatar
+          }
+          return row
+        })}
     },
     close(){db.close()}
   }
@@ -96,8 +113,11 @@ async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
     await page.exposeBinding('recordVisits',({frame},batch)=>{
       if(frame===page.mainFrame())visits.record(batch)
     })
-    await page.exposeBinding('visitPage',({frame},id,n,filter,search)=>{
-      if(frame===page.mainFrame())return visits.page(id,n,Date.now(),filter,search)
+    await page.exposeBinding('visitPortrait',({frame},id,avatar)=>{
+      if(frame===page.mainFrame())visits.portrait(id,avatar)
+    })
+    await page.exposeBinding('visitPage',({frame},id,n,filter,search,knownPhotos)=>{
+      if(frame===page.mainFrame())return visits.page(id,n,Date.now(),filter,search,knownPhotos)
     })
     await page.addScriptTag({content:testKey?lib.replace(/const signingKey=.*?;/,'const signingKey='+JSON.stringify({kty:identity.kty,x:identity.x,y:identity.y,crv:identity.crv})+';').replace('duomaomao/pda0916/pc1/',namespace):lib})
     await page.addScriptTag({content:read('server/controller.js')})

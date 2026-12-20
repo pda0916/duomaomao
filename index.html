@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-281">
+<meta name="build-version" content="1219-282">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1100,7 +1100,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-281</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-282</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -1265,6 +1265,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   #onlineRoster .visitSummary:disabled{cursor:default;opacity:1}
   #onlineRoster .visitIcon{width:39px;height:39px;border-radius:12px;background:var(--fill);display:grid;place-items:center}
   #onlineRoster .visitIcon svg{width:85%;height:85%;stroke:none}
+  #onlineRoster .visitIcon img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
   .visitName bdi{font-weight:780;overflow-wrap:anywhere}
   .visitName em,.visitSession small,.visitDurations small{font-size:12px;font-style:normal;font-weight:550;color:var(--sub)}
   .visitName em{white-space:nowrap}
@@ -6164,7 +6165,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-281"></script>
+<script src="arena.js?v=1219-282"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -18134,7 +18135,9 @@ function mpSetAvatar(a){
   myAvatar=mpValidAvatar(a)?a:"";
   try{ if(myAvatar) localStorage.setItem("hideSeekAvatar",myAvatar); else localStorage.removeItem("hideSeekAvatar"); }catch(e){}
   mpRenderMyAvatar();
-  if(typeof mpChatRender==="function") mpChatRender();
+  refreshChatPortrait(mpChatId,myAvatar||null);
+  onlineRendered="";onlineRender();
+  syncLobbyPortrait();
   /* 已在房間裡換照片：同步給其他玩家 */
   if(mp.roomCode&&mp.myId){
     mp.players.forEach(function(pl){ if(pl.id===mp.myId) pl.avatar=myAvatar||null; });
@@ -18842,7 +18845,7 @@ function mpDiscConnect(url,idx){
         if(pcInbox&&topic.startsWith(Arena.root+"text/")){
           if(obj)Arena.verify(obj).then(m=>{
             if(m?.kind==="roster")acceptVisits(m);
-            else if(m&&(m.kind==="msg"||m.kind==="history"))mpChatReceive(m,ws);
+            else if(m&&(m.kind==="msg"||m.kind==="history"||m.kind==="portrait"))mpChatReceive(m,ws);
           }).catch(()=>{});
           continue;
         }
@@ -18930,6 +18933,11 @@ function acceptVisits(m){
   if(mpLobbyPaused||$("onlineRoster").hidden||!visits.request||m.request!==visits.request||
      m.page!==visits.page||!Array.isArray(m.rows)||m.rows.length>20||!Number.isSafeInteger(m.now))return;
   if(m.page&&!m.rows.length){visitReload(m.page-1);return;}
+  // 伺服器略過已經收到的縮圖。代號和照片版本都相同才沿用，移除後不再顯示。
+  for(const row of m.rows)if(row.avatarRev&&!row.avatar){
+    const old=visits.data?.rows.find(v=>v.tag===row.tag&&v.avatarRev===row.avatarRev);
+    if(old)row.avatar=old.avatar;
+  }
   visits.data=m;visits.request=null;visits.received=Date.now();
   onlineRender();
 }
@@ -18958,7 +18966,13 @@ function visitRow(p,data,index){
   const live=!data||data.now-p.seen<=15000;
   const key=p.tag||[p.name,p.login,index].join("/");
   row.classList.toggle("away",!live);
-  btn.querySelector(".visitIcon").outerHTML=visitAvatar(p.me?"":p.tag||p.name);
+  const icon=btn.querySelector(".visitIcon"),photo=p.me?myAvatar:p.avatar;
+  const fallback=()=>{icon.outerHTML=visitAvatar(p.me?"":p.tag||p.name)};
+  if(mpValidAvatar(photo)){
+    const img=document.createElement("img");
+    img.alt="";img.decoding="async";img.onerror=fallback;
+    icon.appendChild(img);img.src=photo;
+  }else fallback();
   btn.querySelector("bdi").textContent=p.name;
   btn.querySelector("em").hidden=!p.me;
   btn.querySelector(".visitState").textContent=live?"在線":"離線";
@@ -19008,15 +19022,18 @@ function onlineRender(){
     else{
       visitLastSent=visits.asked=now;visits.request=Arena.random();
       mpChatPublish({kind:"rosterReq",request:visits.request,from:mpChatId,page:visits.page,
-        filter:visitFilter,search:visitQuery},Arena.root+"post");
+        filter:visitFilter,search:visitQuery,
+        knownPhotos:visits.data?.rows.filter(p=>p.avatar&&p.avatarRev).map(p=>p.avatarRev)},Arena.root+"post");
     }
   }
   const data=now-visits.received<12000?visits.data:null;
   const pending=!data&&pcInbox&&(!visits.asked||now-visits.asked<3500);
+  // 名單暫時離線時只沿用相同聊天識別碼的照片，不能靠暱稱猜。
+  const photos=!data&&!pending?new Map(mpChatMsgs.map(m=>[m.from,m.avatar])):null;
   const rows=data?data.rows:pending||visitFilter==="offline"?[]:[...mpChatPresence]
     .filter(([,p])=>p.name.toLowerCase().includes(visitQuery.toLowerCase()))
-    .map(([id,p])=>({name:p.name,me:id===mpChatId}));
-  const key=JSON.stringify([data?.now,rows,pending,visits.page,visitFilter,visitQuery]);
+    .map(([id,p])=>({id,name:p.name,me:id===mpChatId,avatar:photos.get(id)}));
+  const key=JSON.stringify([data?.now,data?null:rows.map(p=>[p.id,p.name]),pending,visits.page,visitFilter,visitQuery]);
   if(onlineRendered===key)return;
   onlineRendered=key;
   const count=data?.online??mpChatPresence.size;
@@ -19113,6 +19130,32 @@ function mpChatUpdateState(){
   btn.setAttribute("aria-label",($("onlineRoster").hidden?"查看":"收起")+"玩家上線紀錄，目前在線 "+count+" 人");
   onlineRender();
 }
+// 縮圖只在大廳換照、首次連線或主機重開時送一次，遊戲中不編碼或傳送。
+let lobbyPortrait=null,lastPortraitTs=0;
+async function syncLobbyPortrait(){
+  if(mpLobbyPaused||!pcDirectory||!mpChatAnyReady())return;
+  if(lobbyPortrait?.source!==myAvatar){
+    const item=lobbyPortrait={source:myAvatar,avatar:null,loading:true};
+    if(myAvatar)try{
+      const img=new Image();img.src=myAvatar;await img.decode();
+      if(item!==lobbyPortrait)return;
+      if(mpLobbyPaused){lobbyPortrait=null;return}
+      const canvas=document.createElement("canvas");
+      for(const size of [56,44,32,24]){
+        canvas.width=canvas.height=size;
+        canvas.getContext("2d").drawImage(img,0,0,size,size);
+        const src=canvas.toDataURL("image/jpeg",.70);
+        if(src.length<=1800&&mpValidAvatar(src)){item.avatar=src;break}
+      }
+    }catch{}
+    item.loading=false;
+    if(item!==lobbyPortrait)return;
+  }
+  if(mpLobbyPaused||lobbyPortrait.loading||lobbyPortrait.sent===pcDirectory.pub)return;
+  lastPortraitTs=Math.max(Date.now(),lastPortraitTs+1);
+  if(mpChatPublish({kind:"portrait",from:mpChatId,avatar:lobbyPortrait.avatar,ts:lastPortraitTs},Arena.root+"post"))
+    lobbyPortrait.sent=pcDirectory.pub;
+}
 function mpChatPublishPresence(via){
   mpChatPublish({kind:"presence",from:mpChatId,ts:Date.now(),name:mpLobbyPaused?mpPlayingName:mpName()},null,via);
   if(!mpLobbyPaused)mpChatUpdateState();
@@ -19130,7 +19173,19 @@ function mpChatSave(){
     localStorage.setItem("duomaomaoChatRecent",JSON.stringify(slim));
   }catch(e){}
 }
+function chatDefaultIcon(){
+  const span=document.createElement("span");span.className="mpChatAva";span.textContent="🙂";
+  return span;
+}
+function refreshChatPortrait(id,avatar){
+  let changed=false;
+  for(const m of mpChatMsgs)if(m.from===id&&m.avatar!==avatar){m.avatar=avatar;changed=true}
+  for(const m of mpChatPending)if(m.from===id)m.avatar=avatar;
+  if(changed)mpChatSave();
+  if(changed||id===mpChatId)mpChatRender();
+}
 function mpChatRender(){
+  if(!visits.data)onlineRendered="";
   if($("menuWrap").classList.contains("hidden")||$("mpChatWrap").hidden){mpChatDirty=true;return}
   mpChatDirty=false;
   var log=$("mpChatLog"); if(!log) return;
@@ -19144,13 +19199,13 @@ function mpChatRender(){
     var row=document.createElement("div");
     row.className="mpChatMsg"+(m.from===mpChatId?" mine":"");
     var who=document.createElement("div"); who.className="mpChatWho";
-    var chatAva=(m.from===mpChatId&&mpValidAvatar(myAvatar))?myAvatar:m.avatar;
+    var chatAva=m.from===mpChatId?myAvatar:m.avatar;
     if(mpValidAvatar(chatAva)){
-      var img=document.createElement("img"); img.className="mpChatAva"; img.src=chatAva; img.alt="";
-      who.appendChild(img);
+      var img=document.createElement("img");img.className="mpChatAva";img.alt="";
+      img.onerror=()=>img.replaceWith(chatDefaultIcon());
+      who.appendChild(img);img.src=chatAva;
     }else{
-      var av=document.createElement("span"); av.className="mpChatAva"; av.textContent="🙂";
-      who.appendChild(av);
+      who.appendChild(chatDefaultIcon());
     }
     var nameEl=document.createElement("div"); nameEl.className="mpChatName";
     nameEl.textContent=String(m.name||"玩家").slice(0,12);
@@ -19644,6 +19699,10 @@ function mpChatReceive(obj,via){
     }
     return;
   }
+  if(obj.kind==="portrait"){
+    if(obj.from!==mpChatId&&(obj.avatar===null||mpValidAvatar(obj.avatar)))refreshChatPortrait(obj.from,obj.avatar);
+    return;
+  }
   if(obj.kind==="msg"){ mpChatAdd(obj); return; }
   if(obj.kind==="historyReq"){
     // 三條大廳連線常同時收到同一人的要求，只從來源回傳缺少的訊息。
@@ -19685,7 +19744,7 @@ function mpChatSend(){
   if(!text) return;
   mpEnsureName();
   var m={ kind:"msg", id:mpChatId+"-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),
-    from:mpChatId, name:mpName(), avatar:myAvatar||null, text:text, ts:Date.now() };
+    from:mpChatId, name:mpName(), avatar:(lobbyPortrait?.source===myAvatar&&lobbyPortrait.avatar)||myAvatar||null, text:text, ts:Date.now() };
   input.value="";
   mpChatAdd(m);
   if(!mpChatPublish(m)){
@@ -20245,7 +20304,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-281）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-282）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -20274,6 +20333,7 @@ async function pcListing(obj,ws){
        info.ts<=(pcDirectory?.ts||0))return;
     const now=Date.now();
     pcDirectory={...info,at:now,ws,sig:obj.sig};
+    syncLobbyPortrait();
     const rooms={};
     for(const entry of info.rooms){
       const prev=mpRooms[entry.code];
@@ -26439,7 +26499,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-281";
+  var BUILD="1219-282";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

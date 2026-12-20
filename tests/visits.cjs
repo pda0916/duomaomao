@@ -6,7 +6,7 @@ const testKey=crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'}).private
 const {kty,x,y,crv}=testKey,namespace='duomaomao/qa/'+crypto.randomUUID()+'/'
 const lib=read('arena.js').replace(/const signingKey=.*?;/,'const signingKey='+JSON.stringify({kty,x,y,crv})+';').replace('duomaomao/pda0916/pc1/',namespace)
 // Roster tests exercise the actual lobby and transports without drawing two 3D scenes.
-const html=read('index.html').replaceAll('new THREE.WebGLRenderer(', 'new window.NoGpu(').replaceAll('duomaomao/pda0916/chat',namespace+'chat')
+const html=read('index.html').replaceAll('new THREE.WebGLRenderer(', 'new window.NoGpu(').replaceAll('duomaomao/pda0916/',namespace)
 const visitFile=path.join(os.tmpdir(),'qa-'+crypto.randomUUID()+'.sqlite')
 function checkDurations(){
   // Upgrade a v252 database without changing its key or losing the existing login.
@@ -67,7 +67,21 @@ function checkPages(db,now){
   for(const row of [...all.rows,...tail.rows]){
     assert(row.tag&&!('player' in row)&&!('id' in row))
   }
-  console.log('PASS scoped tags, global counts, filters, literal and cross-page search')
+  const thumbnail='data:image/jpeg;base64,/9j/2Q=='
+  db.portrait('u22',thumbnail)
+  const photo=(viewer='u0',known=[])=>db.page(viewer,0,now,'offline','Guest22',known).rows[0]
+  const saved=photo()
+  assert.equal(saved.avatar,thumbnail)
+  assert(saved.avatarRev&&saved.avatarRev!==photo('u1').avatarRev)
+  const cached=photo('u0',[saved.avatarRev])
+  assert.equal(cached.avatarRev,saved.avatarRev)
+  assert(!('avatar' in cached),'do not resend unchanged thumbnails')
+  db.portrait('u22','https://invalid.invalid/')
+  db.portrait('u22','data:image/jpeg;base64,'+'A'.repeat(1800))
+  assert.deepEqual(photo(),saved,'reject external and oversized thumbnails')
+  db.portrait('u22',null)
+  assert.deepEqual(photo(),match.rows[0],'deleting a photo leaves visit times intact')
+  console.log('PASS scoped tags, global counts, filters, literal and cross-page search, photo cache and removal')
 }
 async function checkDetails(a,wait){
   const summaries=a.locator('#onlineNames li button.visitSummary')
@@ -137,6 +151,53 @@ async function checkControls(a,wait){
   await firstPage()
   console.log('PASS same-name expansion and time refresh, search reset, tab switching and pagination')
 }
+// Sample a decoded pixel so the test also works with resized/recompressed thumbnails.
+function expectPhoto(page,selector,rgb){
+  return page.waitForFunction(({selector,rgb})=>{
+    const img=document.querySelector(selector)
+    if(!img?.complete||!img.naturalWidth)return false
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=1
+    const ctx=canvas.getContext('2d')
+    ctx.drawImage(img,0,0,1,1)
+    const pixel=ctx.getImageData(0,0,1,1).data
+    return rgb.every((v,i)=>Math.abs(pixel[i]-v)<15)
+  },{selector,rgb},{timeout:35000,polling:200})
+}
+async function checkPhotos(a,c){
+  const setPhoto=(page,color)=>page.evaluate(color=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=96
+    const ctx=canvas.getContext('2d')
+    ctx.fillStyle=color
+    ctx.fillRect(0,0,96,96)
+    mpSetAvatar(canvas.toDataURL('image/jpeg',.72))
+  },color)
+  await c.locator('#mpChatState').click()
+  await c.waitForFunction(()=>visits.data?.rows.filter(p=>p.name==='Test A').length===2)
+  const self='#onlineNames li:not(.away):has(em:not([hidden])) .visitIcon'
+  const other='#onlineNames li:not(.away):has(em[hidden]) .visitIcon'
+  const mine='#mpChatLog .mpChatMsg.mine .mpChatWho img'
+  await Promise.all([setPhoto(a,'#f00'),setPhoto(c,'#00f')])
+  await Promise.all([
+    expectPhoto(a,self+' img',[255,0,0]),expectPhoto(c,other+' img',[255,0,0]),
+    expectPhoto(c,self+' img',[0,0,255]),expectPhoto(a,other+' img',[0,0,255])
+  ])
+  // Seed a local message with the original photo without publishing chat text.
+  await a.evaluate(()=>mpChatAdd({id:'avatar-test',from:mpChatId,name:mpName(),avatar:myAvatar,text:'Test',ts:Date.now()}))
+  await expectPhoto(a,mine,[255,0,0])
+  await setPhoto(a,'#0f0')
+  await Promise.all([expectPhoto(a,self+' img',[0,255,0]),expectPhoto(c,other+' img',[0,255,0])])
+  await a.evaluate(()=>$('mpAvatarRemove').click())
+  await Promise.all([a.locator(self+' svg').waitFor(),c.locator(other+' svg').waitFor()])
+  assert.equal(await a.locator(self+' img').count(),0)
+  assert.equal(await c.locator(other+' img').count(),0)
+  assert.equal(await a.locator('#mpChatLog .mpChatMsg.mine .mpChatText').textContent(),'Test')
+  assert.equal(await a.locator(mine).count(),0,'removing a photo clears old messages too')
+  await expectPhoto(a,other+' img',[0,0,255])
+  await c.locator('#mpChatState').click()
+  console.log('PASS same-name mobile and desktop photos, replacement, removal and old chat fallback')
+}
 async function checkMultiplayer(a,c,wait){
   // Both clients use the disposable host. Count attempted roster requests
   // across an entire refresh interval, including requests sent and cleared.
@@ -144,7 +205,7 @@ async function checkMultiplayer(a,c,wait){
     const publish=mpChatPublish
     window.pausedRosters=0
     mpChatPublish=(m,...args)=>{
-      if(mpLobbyPaused&&m?.kind==='rosterReq')window.pausedRosters++
+      if(mpLobbyPaused&&['rosterReq','portrait'].includes(m?.kind))window.pausedRosters++
       return publish(m,...args)
     }
     $('mpCreate').click()
@@ -229,6 +290,7 @@ async function run(){
     assert(await a.evaluate(()=>$('onlineNames').scrollWidth<=$('onlineNames').clientWidth))
     await checkDetails(a,wait)
     await checkControls(a,wait)
+    await checkPhotos(a,c)
     await c.evaluate(()=>{$('mpName').value='Test B';$('mpName').dispatchEvent(new Event('change'))})
     await wait(()=>visits.data?.rows.some(p=>p.name==='Test B'))
     if(process.env.QA_PNG)await a.locator('#mpChatWrap').screenshot({path:process.env.QA_PNG})
@@ -238,6 +300,7 @@ async function run(){
     await wait(()=>visits.data?.page===1&&visits.data.rows.length===5)
     await a.locator('#visitPrev').click()
     await wait(()=>visits.data?.page===0&&visits.data.online===1&&$('onlineNames').querySelector('.away')?.textContent.includes('Test B'))
+    await expectPhoto(a,'#onlineNames li.away .visitIcon img',[0,0,255])
     assert(await a.evaluate(()=>$('onlineNames').querySelector('.away .visitDurations').textContent.includes('上次時長')))
     assert(await a.evaluate(()=>visits.data.rows.every(p=>p.totalMs>=p.seen-p.login)))
     await a.evaluate(()=>startSoloBattle(false))
