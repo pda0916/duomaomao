@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-266">
+<meta name="build-version" content="1219-267">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -141,10 +141,52 @@
   #brushColorDot{width:16px;height:16px;border-radius:50%;background:#dcbc52;border:2px solid #fff8;box-shadow:0 0 0 1px #0006;flex:none}
   #togglePalette.brushOn{border-color:#fff;box-shadow:0 0 0 2px #ffdc9366}
   #togglePalette[hidden]{display:none !important} /* hidden 要真的隱藏：首頁/選單/結算不出現水彩筆 */
-  #paintActionRow{display:flex;align-items:center;gap:6px;position:fixed;left:calc(8px + env(safe-area-inset-left,0px));top:calc(106px + env(safe-area-inset-top,0px));z-index:13;max-width:calc(100vw - 16px)}  #paintActionRow[hidden]{display:none}  #resetPaintBtn{flex:none;display:flex;align-items:center;background:rgba(28,20,13,.72);color:#ffe9c4;border:1.5px solid rgba(255,214,150,.65);border-radius:999px;padding:6px 11px;font:800 12px system-ui;min-height:38px;touch-action:manipulation;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap;backdrop-filter:blur(6px)}  #paintDoneBtn{display:flex;align-items:center;gap:6px;background:#3fae8c;color:#fff;border:2px solid #a8e6c8;border-radius:999px;padding:8px 16px;font:900 15px system-ui;min-height:44px;touch-action:manipulation;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4);white-space:nowrap}
-  #paintDoneBtn[hidden]{display:none}
-  .paintZoomBtn{flex:none;display:flex;align-items:center;background:rgba(28,20,13,.72);color:#ffe9c4;border:1.5px solid rgba(255,214,150,.65);border-radius:999px;padding:6px 10px;font:800 12px system-ui;min-height:38px;touch-action:manipulation;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap;backdrop-filter:blur(6px)}
-  @media (max-width:430px){#paintActionRow{gap:5px}#resetPaintBtn{padding:6px 8px;font-size:11px}.paintZoomBtn{padding:6px 8px;font-size:11px}#paintDoneBtn{padding:7px 11px;font-size:13px;min-height:40px}}
+  #paintActionRow{
+    --ink:#dcbc52;position:fixed;z-index:13;left:calc(8px + env(safe-area-inset-left,0px));top:calc(101px + env(safe-area-inset-top,0px));
+    width:min(478px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
+    display:grid;grid-template-columns:1fr 1.16fr 1.16fr 1.93fr 1.8fr;gap:5px;
+  }
+  #paintActionRow [hidden],#paintActionRow[hidden]{display:none!important}
+  #paintActionRow button{
+    display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:44px;padding:0;
+    color:#fff1d6;background:rgba(36,26,19,.9);border:1px solid #ffd696a6;border-radius:22px;
+    font:800 13px system-ui;white-space:nowrap;touch-action:none;cursor:pointer;box-shadow:0 3px 9px #160b073d;
+  }
+  #paintActionRow button:active:not(:disabled){transform:scale(.96)}
+  #paintActionRow button:focus-visible{outline:2px solid white;outline-offset:1px}
+  #paintActionRow svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  #paintActionRow #paintDoneBtn{background:#218368;border:2px solid #aff6d9;color:#fff;font-size:14px;gap:0}
+  #paintActionRow #paintLimbBtn{background:#33261b;border-color:#ffce75;color:#ffdc9b}
+  #paintLimbBtn::before,#paintPartTray [data-pair].filled::before{content:"";width:11px;height:11px;border:1.5px solid #fff;border-radius:50%;background:var(--ink);flex:none}
+  #paintLimbBtn::after{content:"";width:5px;height:5px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+  #paintActionRow #paintLimbBtn[aria-expanded="true"]{background:#ffd58f;color:#392611}
+  #paintLimbBtn[aria-expanded="true"]::after{transform:translateY(1px) rotate(225deg)}
+  #paintPartTray{
+    position:absolute;right:0;top:calc(100% + 6px);width:clamp(242px,calc(100vw - 100px),280px);display:grid;grid-template-columns:repeat(5,1fr);
+    gap:3px;padding:4px;background:#211920f5;border:1px solid #ffe4ae85;border-radius:18px;box-shadow:0 5px 16px #130a0c55;
+  }
+  #paintPartTray button{border:0;border-radius:13px;background:#ffffff10;box-shadow:none;gap:3px}
+  #paintPartTray #undoLimbBtn{color:#ffd58f;background:transparent}
+  #paintPartTray #undoLimbBtn:disabled{opacity:.47;cursor:default}
+  body.paint-mode #fpPlayers{top:calc(151px + env(safe-area-inset-top,0px))}
+  body.paint-mode #fpIcons{display:none}
+  body.paint-mode #fpTop{top:calc(3px + env(safe-area-inset-top,0px))}
+  body.paint-mode #fpTime{font-size:22px}
+  @media(min-width:568px) and (max-height:575px){
+    #paintActionRow{width:min(410px,calc(100vw - 274px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}
+    #paintPartTray{left:calc(100% + 6px);right:auto;top:-5px;width:252px}
+  }
+  @media(max-width:374px),(min-width:568px) and (max-width:743px) and (max-height:575px){
+    #paintActionRow{grid-template-columns:repeat(3,1fr) 1.86fr 1.4fr;gap:4px}
+    #paintActionRow button{font-size:12px;gap:3px}
+    #paintActionRow .paintZoomBtn svg,#paintDoneBtn span{display:none}
+    #paintActionRow #paintDoneBtn{font-size:13px}
+  }
+  @media(max-width:345px){
+    #paintPartTray{width:228px;padding:3px 1px;gap:1px}
+    #paintPartTray button{border-radius:11px}
+    #paintLimbBtn::before{width:9px;height:9px}
+  }
   /* 拉近特寫：只拉近鏡頭讓人物置中放大，按鈕不隱藏、也不換位置 */
   /* 畫畫模式搖桿/姿勢/跳躍照常可用：調色盤出來也能移動 */
   #foldPalette {background:#ffdc9326;color:#ffdc93;border:1px solid #ffdc9366;border-radius:999px;min-height:30px;padding:3px 9px;font:800 12px system-ui;white-space:nowrap;cursor:pointer}
@@ -1077,7 +1119,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-266</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-267</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -1293,7 +1335,20 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 </style>
 <!-- 小調色盤：站好躲起來後自動出現在旁邊，一隻水彩筆畫自己就好，沒有其他按鈕 -->
 <button id="togglePalette" type="button" hidden aria-label="水彩筆，點開換顏色"><span id="brushColorDot"></span><span id="brushLabel">🖌️</span></button>
-<div id="paintActionRow" hidden><button id="resetPaintBtn" type="button" title="清除全身塗色，恢復角色原本的白色">還原</button><button id="paintZoomInBtn" class="paintZoomBtn" type="button" aria-label="拉近人物，比較好畫畫">🔍 拉近</button><button id="paintZoomResetBtn" class="paintZoomBtn" type="button" aria-label="拉遠，看整體人物">↩ 拉遠</button><button id="paintDoneBtn" type="button">✓ 完成畫畫</button></div>
+<div id="paintActionRow" hidden>
+  <button id="resetPaintBtn" type="button" title="清除全身塗色，恢復角色原本的白色">還原</button>
+  <button id="paintZoomInBtn" class="paintZoomBtn" type="button" aria-label="拉近人物，比較好畫畫"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>拉近</button>
+  <button id="paintZoomResetBtn" class="paintZoomBtn" type="button" aria-label="拉遠，看整體人物"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/></svg>拉遠</button>
+  <button id="paintLimbBtn" type="button" aria-expanded="false" aria-controls="paintPartTray">手腳上色</button>
+  <div id="paintPartTray" role="group" aria-label="用選取的顏色塗滿左右兩側" hidden>
+    <button type="button" data-pair="hand" aria-label="塗滿兩隻手掌，包含手背">手掌</button>
+    <button type="button" data-pair="arm" aria-label="塗滿兩隻手臂">手臂</button>
+    <button type="button" data-pair="foot" aria-label="塗滿兩隻腳掌，包含腳底">腳掌</button>
+    <button type="button" data-pair="leg" aria-label="塗滿雙腿">雙腿</button>
+    <button type="button" id="undoLimbBtn" aria-label="撤銷上一次手腳上色" disabled>撤銷</button>
+  </div>
+  <button id="paintDoneBtn" type="button" aria-label="完成畫畫">✓ 完成<span>畫畫</span></button>
+</div>
 <aside id="palette" class="hidden" aria-label="小調色盤">
   <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
   <div id="palCurrentRow"><span id="palCurrent"></span><span>目前的顏色</span></div>
@@ -6118,7 +6173,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-266"></script>
+<script src="arena.js?v=1219-267"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -13655,6 +13710,7 @@ function zoomBy(factor){
   else camDist=clamp(camDist*factor,2.8,5.6);
 }
 renderer.domElement.addEventListener("pointerdown",function(e){
+  if(paintMode&&!$("paintPartTray").hidden)setPartTray(false);
   try{renderer.domElement.setPointerCapture(e.pointerId);}catch(ignore){}
   if(bodyPaintId!==null && e.pointerId!==bodyPaintId){
     /* 畫畫中第二隻手指下來：改成雙指縮放，不再上色 */
@@ -15479,6 +15535,7 @@ window.addEventListener("blur",function(){ if(paintMode) stopInput(); });
 function syncPaintMode(){
   if(paintMode!==document.body.classList.contains("paint-mode")) syncPaintGestures();
   document.body.classList.toggle("paint-mode",paintMode);
+  if(!paintMode){ setPartTray(false); rememberLimbFill(null); }
   var row=$("paintActionRow"); if(row) row.hidden=!paintMode;
   syncBrushButton();
 }
@@ -15517,6 +15574,7 @@ function exitPaintMode(){
 }
 function selectPaintColor(c, el, byUser){
   paintColor=c;
+  $("paintActionRow").style.setProperty("--ink",c);
   if(byUser){ brushActive=true; }   /* 選顏色不收起顏色列：點調色盤顏色不能突然消失，要收起再按一次水彩筆 */
   var cur=$("palCurrent"); if(cur) cur.style.background=c;
   var all=document.querySelectorAll(".swatch,.camoSwatch");
@@ -15540,6 +15598,7 @@ player.group.traverse(function(obj){
 var paintRaycaster=new THREE.Raycaster();
 
 function stampPartUV(part,uv){
+  if(lastLimbFill&&lastLimbFill.some(entry=>entry.part===part))rememberLimbFill(null);
   clearCamoFill(paintParts[part]);
   var g=paintParts[part].ctx;
   var tx=(((uv.x+(part==="head"?0.25:0))%1)+1)%1*PAINT_SIZE, ty=(1-uv.y)*PAINT_SIZE;
@@ -15684,11 +15743,69 @@ function setCamoFill(p,code){
   const n=parseInt(code.slice(8),16);
   p.camoNormal.set((n>>16)-127,((n>>8)&255)-127,(n&255)-127).normalize();
 }
+// 僅在點選部位時填滿左右兩張貼圖，繼續使用既有純色同步格式。
+var lastLimbFill=null;
+function rememberLimbFill(entry){
+  lastLimbFill=entry;
+  $("undoLimbBtn").disabled=!entry;
+}
+function setPartTray(open){
+  $("paintLimbBtn").setAttribute("aria-expanded",String(open));
+  $("paintPartTray").hidden=!open;
+  if(open) refreshPartColors();
+}
+function refreshPartColors(){
+  for(const button of $("paintPartTray").querySelectorAll("[data-pair]")){
+    const name=button.dataset.pair;
+    const code=paintParts[name+"L"].solid;
+    const filled=!!code&&code!==ORIGINAL_PAINT&&code===paintParts[name+"R"].solid;
+    button.classList.toggle("filled",filled);
+    if(filled)button.style.setProperty("--ink",code.slice(0,7));
+  }
+}
+$("paintLimbBtn").onclick=function(){
+  if(paintMode&&brushShouldShow()) setPartTray($("paintPartTray").hidden);
+};
+function endPaintStroke(){
+  bodyPaintId=null; bodyPaintLast=null; lastPaintHit=null;
+}
+$("paintPartTray").addEventListener("click",function(e){
+  const button=e.target.closest("button");
+  if(!button||button.disabled||!paintMode||!brushShouldShow())return;
+  endPaintStroke();
+  if(button===$("undoLimbBtn")){
+    if(!lastLimbFill)return;
+    for(const {part,solid,pixels} of lastLimbFill){
+      const p=paintParts[part];
+      if(solid)setCamoFill(p,solid);
+      else{
+        clearCamoFill(p);
+        p.ctx.putImageData(pixels,0,0);
+        p.tex.needsUpdate=true;
+      }
+    }
+    rememberLimbFill(null);
+  }else{
+    const code=paintColor.toLowerCase()+"@7f7f7f";
+    if(!SOLID_CAMO.test(code))return;
+    const parts=["L","R"].map(side=>button.dataset.pair+side);
+    if(parts.every(part=>paintParts[part].solid===code&&!paintParts[part].pending))return;
+    // 僅暫存上次改動的部位，已有純色就不讀像素。
+    rememberLimbFill(parts.map(part=>{
+      const p=paintParts[part];
+      return {part,solid:p.solid,pixels:p.solid?null:p.ctx.getImageData(0,0,PAINT_SIZE,PAINT_SIZE)};
+    }));
+    for(const part of parts)setCamoFill(paintParts[part],code);
+  }
+  ensureAudio(); sfxPop();
+  refreshPartColors();
+  updateCamoMatch();
+});
 $("resetPaintBtn").addEventListener("click",function(){
   if(!paintMode||!brushShouldShow())return;
   ensureAudio(); sfxPop();
   // 中止另一根手指尚未結束的筆觸，保留顏色選擇、鏡頭和繪圖模式。
-  bodyPaintId=null; bodyPaintLast=null; lastPaintHit=null;
+  endPaintStroke(); rememberLimbFill(null); setPartTray(false);
   resetPaintSet(paintParts);
   if(G.multi&&G.mpRole==="hider"){
     // 立即覆蓋各部位，包括仍在解碼的舊筆觸。
@@ -15760,23 +15877,30 @@ function updateCamoMatch(){
   else{
     var palette=spot.camo.map(hexRGB);
     var hit=0, total=0;
+    function matches(r,g,b){
+      for(const color of palette){
+        const dr=r-color[0], dg=g-color[1], db=b-color[2];
+        if(dr*dr+dg*dg+db*db<90*90)return true;
+      }
+      return false;
+    }
     for(var part in paintParts){
+      const p=paintParts[part];
+      // 純色每個取樣點相同，維持原本各部位權重，略過整張貼圖的讀取。
+      if(p.solid){
+        const samples=(PAINT_SIZE/32)**2;
+        total+=samples;
+        if(matches(...hexRGB(p.solid.slice(0,7))))hit+=samples;
+        continue;
+      }
       var data;
-      try{ data=paintParts[part].ctx.getImageData(0,0,PAINT_SIZE,PAINT_SIZE).data; }
-      catch(e){ data=null; }
-      if(!data) continue;
+      try{ data=p.ctx.getImageData(0,0,PAINT_SIZE,PAINT_SIZE).data; }
+      catch(e){ continue; }
       for(var y=16;y<PAINT_SIZE;y+=32){
         for(var x=16;x<PAINT_SIZE;x+=32){
           var idx=(y*PAINT_SIZE+x)*4;
-          var r=data[idx], g=data[idx+1], b=data[idx+2];
-          var best=1e9;
-          for(var i=0;i<palette.length;i++){
-            var dr=r-palette[i][0], dg=g-palette[i][1], db=b-palette[i][2];
-            var d=dr*dr+dg*dg+db*db;
-            if(d<best) best=d;
-          }
           total++;
-          if(best<90*90) hit++;
+          if(matches(data[idx],data[idx+1],data[idx+2]))hit++;
         }
       }
     }
@@ -18572,7 +18696,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-266）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-267）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -21270,6 +21394,7 @@ function showHideRules(container,solo){
       <dl>
         <dt>藏身</dt><dd>站穩約 1 秒自動躲好。鬼來了也能換位置。</dd>
         <dt>繪圖</dt><dd>點「繪圖」塗上周圍的顏色，點「還原」清除所有顏色。</dd>
+        <dt>手腳</dt><dd>選好顏色，點「手腳上色」再選部位，左右一起塗滿。按「撤銷」可退回上一次填色。</dd>
         <dt>觀戰</dt><dd>被抓後可切換視角看隊友。</dd>
       </dl>
       <h4>怎麼抓</h4>
@@ -24288,7 +24413,9 @@ function followView(dt){
     var actRow=$("paintActionRow"), palEl=$("palette"), movesEl=$("moves");
     if(actRow && !actRow.hidden) safeTop=Math.max(safeTop,actRow.getBoundingClientRect().bottom+8);
     if(palEl && !palEl.classList.contains("hidden")) safeTop=Math.max(safeTop,palEl.getBoundingClientRect().bottom+8);
-    if(movesEl) safeBottom=Math.min(safeBottom,movesEl.getBoundingClientRect().top-8);
+    // 橫放手機時下排按鍵在兩邊，保留中央空間，避開上方的上色工具。
+    if(aspect>1 && window.innerWidth>=568 && vh<=575) safeBottom=vh*.92;
+    else if(movesEl) safeBottom=Math.min(safeBottom,movesEl.getBoundingClientRect().top-8);
     if(safeBottom-safeTop<vh*0.34){ safeTop=vh*0.20; safeBottom=vh*0.78; }   /* 量測異常時退回預設範圍 */
     var fill=Math.min(0.58,(safeBottom-safeTop)/vh*0.97,aspect*1.25);
     dist=(CHARACTER_CM/100+.06)/(2*tanHalf*fill);   /* 沿用繪圖模式的頭腳留邊 */
@@ -24615,7 +24742,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-266";
+  var BUILD="1219-267";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
