@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>躲貓貓</title>
+  <meta name="description" content="塗上保護色躲起來，或拿起水槍分隊對戰！單人挑戰電腦，也能開房邀朋友一起玩。">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_TW">
+  <meta property="og:site_name" content="躲貓貓">
+  <meta property="og:title" content="躲貓貓">
+  <meta property="og:description" content="塗上保護色躲起來，或拿起水槍分隊對戰！單人挑戰電腦，也能開房邀朋友一起玩。">
+  <meta property="og:url" content="https://pda0916.github.io/duomaomao/play/">
+  <link rel="canonical" href="https://pda0916.github.io/duomaomao/play/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="躲貓貓">
+  <meta name="twitter:description" content="塗上保護色躲起來，或拿起水槍分隊對戰！單人挑戰電腦，也能開房邀朋友一起玩。">
+  <style>
+    body { margin:0; min-height:100vh; display:grid; place-items:center; background:#10162e; color:#f4f7ff; font:16px/1.6 system-ui,sans-serif; text-align:center }
+    h1 { margin:0; letter-spacing:.12em }
+    p { color:#9ff5de; margin:.25em 0 1.4em }
+    a { display:inline-block; color:#10162e; background:#80e9d1; padding:.65em 1.6em; border-radius:2em; font-weight:bold; text-decoration:none }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>躲貓貓</h1>
+    <p>塗色躲藏・水槍對戰</p>
+    <a id="play" href="../index.html?openExternalBrowser=1">進入遊戲</a>
+  </main>
+  <script>
+    // 預覽可直接讀取上方的靜態標籤。玩家沿用原遊戲及邀請連結的房號。
+    const play = document.getElementById("play");
+    const game = new URL(play.href);
+    game.search = location.search;
+    game.searchParams.set("openExternalBrowser", "1");
+    game.hash = location.hash;
+    play.href = game.href;
+    location.replace(game.href);
+  </script>
+</body>
+</html>
