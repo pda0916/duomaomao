@@ -11,6 +11,10 @@ function openVisits(file){
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
     CREATE TABLE IF NOT EXISTS visits (player TEXT PRIMARY KEY,name TEXT NOT NULL,login INTEGER NOT NULL,seen INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS by_seen ON visits(seen DESC,player);
+    CREATE TABLE IF NOT EXISTS lobby_chat (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
+      sender TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, salt BLOB NOT NULL);
     INSERT OR IGNORE INTO settings VALUES(1,randomblob(32));`)
   // Existing rows already carry the last session, so only store earlier sessions here.
@@ -37,7 +41,29 @@ function openVisits(file){
   const pages=new Map([['all',read('')],['online',read('seen>=? AND')],['offline',read('seen<? AND')]])
   const count=db.prepare('SELECT count(*) AS n FROM visits WHERE seen>=?')
   const total=db.prepare('SELECT count(*) AS n FROM visits')
+  // Server insertion order provides a stable cursor even for equal or out-of-order timestamps.
+  const chatColumns='seq,id,sender AS "from",name,text,ts'
+  const writeChat=db.prepare('INSERT INTO lobby_chat(id,sender,name,text,ts) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING')
+  const getChat=db.prepare('SELECT '+chatColumns+' FROM lobby_chat WHERE id=?')
+  const readChat=db.prepare('SELECT '+chatColumns+' FROM lobby_chat WHERE seq<? ORDER BY seq DESC LIMIT 21')
+  const chatField=(s,max)=>typeof s==='string'&&s.length<=max&&s.trim().length>0&&s.isWellFormed()&&
+    !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(s)
   return {
+    saveChat(m){
+      if(m?.kind!=='msg'||!valid(m.from)||typeof m.id!=='string'||!/^[a-zA-Z0-9_-]{1,110}$/.test(m.id)||
+         !chatField(m.name,12)||!chatField(m.text,120)||!Number.isSafeInteger(m.ts)||m.ts<=0||m.ts>8640000000000000)return null
+      const {changes}=writeChat.run(m.id,m.from,m.name,m.text,m.ts)
+      return {inserted:changes===1,message:{kind:'msg',...getChat.get(m.id)}}
+    },
+    chatPage(before=0){
+      if(!Number.isSafeInteger(before)||before<0)return null
+      const rows=readChat.all(before||Number.MAX_SAFE_INTEGER)
+      const messages=rows.slice(0,20).reverse().map(row=>{
+        const avatar=portraits.get(key(row.from))
+        return avatar?{kind:'msg',...row,avatar}:{kind:'msg',...row}
+      })
+      return {messages,more:rows.length>20}
+    },
     record(batch,now=Date.now()){
       if(!Array.isArray(batch)||!batch.length||batch.length>256)return
       db.exec('BEGIN')
@@ -110,6 +136,12 @@ async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
     await page.goto('https://localhost/')
     const visits=openVisits(testKey?(visitFile||':memory:'):path.join(dir,'players.sqlite'))
     browser.once('disconnected',()=>visits.close())
+    await page.exposeBinding('saveChat',({frame},message)=>{
+      if(frame===page.mainFrame())return visits.saveChat(message)
+    })
+    await page.exposeBinding('chatPage',({frame},before)=>{
+      if(frame===page.mainFrame())return visits.chatPage(before)
+    })
     await page.exposeBinding('recordVisits',({frame},batch)=>{
       if(frame===page.mainFrame())visits.record(batch)
     })

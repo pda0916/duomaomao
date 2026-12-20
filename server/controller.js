@@ -6,7 +6,8 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   identity=null;
   const key=await A.keys(),rooms=new Map(),links=new Map(),routes=[];
   let budget=48,lastFull=0,scheduled,serial=0,chatBudget=16;
-  const history=[],recent=new Map(),results=[];
+  const recent=new Map(),posted=new Map(),chatAuthors=new Set(),results=[];
+  let historyBudget=16;
   const photoUpdates=new Map();
   let photoBudget=32;
   const send=(ws,topic,bytes)=>A.publish(ws,root+topic,bytes);
@@ -62,11 +63,55 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
       /^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(avatar)))return;
     photoBudget--;photoUpdates.set(m.from,{ts:m.ts,at:now});
     window.visitPortrait(m.from,avatar).catch(()=>{});
-    let changed=false;
-    for(const msg of history)if(msg.from===m.from&&msg.avatar!==avatar){msg.avatar=avatar;changed=true}
-    if(changed)signed("text/all",JSON.stringify({kind:"portrait",from:m.from,avatar,ts:now}));
+    if(chatAuthors.has(m.from))signed("text/all",JSON.stringify({kind:"portrait",from:m.from,avatar,ts:now}));
   }
-  // Public lobby text only. Keep a small in-memory history. Never log the messages.
+  // Photos remain in memory. Only public text is persisted, outside the game frames.
+  function rememberAuthor(id){
+    chatAuthors.delete(id);chatAuthors.add(id);
+    if(chatAuthors.size>512)chatAuthors.delete(chatAuthors.values().next().value);
+  }
+  async function chatPage(m,now){
+    const {before=0,request=""}=m;
+    if(historyBudget<=0||!Number.isSafeInteger(before)||before<0||
+       typeof request!=="string"||(request?!/^[a-f0-9]{32}$/.test(request):before!==0))return;
+    // A single request can arrive via all three brokers. Legacy clients omit the token.
+    const token=m.from+":"+request;
+    if(recent.has(token))return;
+    recent.set(token,now);historyBudget--;
+    const page=await window.chatPage(before);
+    if(!page)return;
+    const known=new Set(!request&&Array.isArray(m.known)?m.known.slice(-20):[]);
+    const avatars=[];
+    const messages=page.messages.filter(h=>!known.has(h.id)).map(({avatar,...msg})=>{
+      rememberAuthor(msg.from);
+      if(avatar){
+        let index=avatars.indexOf(avatar);
+        if(index<0)index=avatars.push(avatar)-1;
+        msg.avatar=index;
+      }
+      return msg;
+    });
+    // An empty page is still an acknowledgement, including after a restart.
+    await signed("text/"+m.from,JSON.stringify({kind:"history",request,before,more:page.more,
+      messages,avatars,to:m.from,ts:now}));
+  }
+  async function postChat(m,now){
+    if(chatBudget<=0||typeof m.id!=="string"||!/^[a-z0-9_-]{1,110}$/i.test(m.id)||
+       typeof m.text!=="string"||!m.text.trim()||now-(posted.get(m.id)||0)<2500)return;
+    const clean=(s,n)=>s.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g," ").trim().slice(0,n).toWellFormed();
+    const text=clean(m.text,120);
+    if(!text)return;
+    chatBudget--;posted.set(m.id,now);
+    const name=typeof m.name==="string"&&clean(m.name,12)||"玩家";
+    const result=await window.saveChat({kind:"msg",from:m.from,id:m.id,name,text,ts:now});
+    if(!result||result.message.from!==m.from)return;
+    const msg=result.message;
+    rememberAuthor(m.from);
+    if(typeof m.avatar==="string"&&m.avatar.length<=1800&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(m.avatar))
+      msg.avatar=m.avatar;
+    // Retry acknowledgements go only to the original sender, not the whole lobby.
+    await signed(result.inserted?"text/all":"text/"+m.from,JSON.stringify(msg));
+  }
   function chat(bytes){
     if(bytes.length>44000)return;
     let m;try{m=JSON.parse(dec.decode(bytes))}catch{return}
@@ -74,28 +119,8 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     const now=Date.now();
     if(m.kind==="rosterReq"){roster(m).catch(()=>{});return}
     if(m.kind==="portrait"){portrait(m,now);return}
-    if(chatBudget<=0)return;
-    if(m.kind==="historyReq"){
-      if((recent.get(m.from)||0)>now-8000||!history.length)return;
-      recent.set(m.from,now);chatBudget--;
-      const known=new Set(Array.isArray(m.known)?m.known.slice(0,20):[]);
-      const avatars=[];
-      let remaining=36000;
-      const messages=history.filter(h=>!known.has(h.id)).map(({avatar,...msg})=>{
-        if(!avatar)return msg;
-        let index=avatars.indexOf(avatar);
-        if(index<0&&avatar.length<=remaining){remaining-=avatar.length;index=avatars.push(avatar)-1}
-        if(index>=0)msg.avatar=index;
-        return msg;
-      });
-      if(messages.length)signed("text/"+m.from,JSON.stringify({kind:"history",messages,avatars,to:m.from,ts:now}));
-    }else if(m.kind==="msg"&&typeof m.id==="string"&&/^[a-z0-9_-]{1,110}$/i.test(m.id)&&
-      typeof m.text==="string"&&m.text.trim()&&!history.some(v=>v.id===m.id)){
-      const avatar=typeof m.avatar==="string"&&m.avatar.length<=40000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(m.avatar)?m.avatar:null;
-      const msg={kind:"msg",from:m.from,name:String(m.name||"玩家").slice(0,12),text:m.text.slice(0,120),id:m.id,avatar,ts:now};
-      chatBudget--;history.push(msg);if(history.length>20)history.shift();
-      signed("text/all",JSON.stringify(msg));
-    }
+    if(m.kind==="historyReq")chatPage(m,now).catch(()=>console.error("chat read unavailable"));
+    if(m.kind==="msg")postChat(m,now).catch(()=>console.error("chat write unavailable"));
   }
   async function announce(full=false){
     const now=Date.now();
@@ -305,7 +330,8 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     photoBudget=Math.min(32,photoBudget+8);
     for(const [id,v] of photoUpdates)if(now-v.at>30000)photoUpdates.delete(id);
     for(const [id,t] of recent)if(now-t>10000)recent.delete(id);
-    while(history.length&&now-history[0].ts>3600000)history.shift();
+    historyBudget=Math.min(16,historyBudget+6);
+    for(const [id,t] of posted)if(now-t>3000)posted.delete(id);
     for(const c of links.values()){
       if(!c)continue;
       if(now-c.last>(c.room?90000:16000)){detach(c,true);continue}
