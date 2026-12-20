@@ -227,6 +227,8 @@ async function checkMultiplayer(a,c,wait){
   console.log('PASS multiplayer pauses roster requests and resumes on return')
 }
 async function run(){
+  // Reject capture code before launching either client, without asking for permission.
+  for(const source of [html,lib])assert(!/\b(?:webkit)?getUserMedia\b/i.test(source),'lobby must not request microphone access')
   checkDurations()
   const db=openVisits(visitFile),now=Date.now()-600000
   // Give one offline name a deterministic place on the second page.
@@ -254,7 +256,7 @@ async function run(){
         window.requestAnimationFrame=f=>f.name==='animate'?0:raf(f)
       })
       await p.goto('https://localhost/',{timeout:45000})
-      const chat=p.locator('nav [data-page="3"]:visible, #mpChatWrap:visible, #voicePanel:visible, #mpChatBody:visible, #mpChatInput:visible')
+      const chat=p.locator('nav [data-page="3"]:visible, #mpChatWrap:visible, #mpChatBody:visible, #mpChatLog:visible, #mpChatInput:visible, #mpChatSend:visible')
       const tab=i=>p.locator('nav [data-page="'+i+'"]').click()
       await tab(1)
       assert(await p.locator('.soloPanel').isVisible())
@@ -275,7 +277,8 @@ async function run(){
       assert.equal(await chat.count(),0,'map selection must hide the whole chat panel')
       await tab(0)
       await tab(3)
-      assert.equal(await chat.count(),5,'chat shortcut must restore text and voice')
+      assert.equal(await chat.count(),6,'chat shortcut must restore the text log, input and send button')
+      assert.equal(await p.locator('#voicePanel, #voiceJoin, #voiceMute, #voiceLeave').count(),0,'no voice controls in the lobby')
       return p
     }
     const [a,c]=await Promise.all([open(360),open(1024)])

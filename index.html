@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-284">
+<meta name="build-version" content="1219-285">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1107,7 +1107,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-284</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-285</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -1143,22 +1143,6 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
             <div id="visitPages" hidden><button type="button" id="visitPrev">上一頁</button><span id="visitPage"></span><button id="visitNext" type="button">下一頁</button></div>
             <div class="visitFoot"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>台灣時間</span><span>點一下展開完整紀錄</span></div>
           </section>
-          <div id="voicePanel" role="group" aria-label="公開語音">
-            <div class="voiceLine">
-              <svg class="voiceWave" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M2 10v4m5-8v12m5-15v18m5-14v10m5-7v4"/></svg>
-              <strong>公開語音</strong><span id="voiceCount">最多 8 人</span>
-              <button id="voiceJoin" type="button" aria-describedby="voiceStatus">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0m-7 7v5m-3 0h6"/></svg>加入語音
-              </button>
-            </div>
-            <div id="voiceStatus" role="status">全站共用，加入即開麥。開局自動退出。</div>
-            <div id="voiceMembers" aria-label="語音成員" hidden></div>
-            <div class="voiceButtons">
-              <button id="voiceResume" type="button" hidden>播放聲音</button>
-              <button id="voiceMute" type="button" hidden>靜音</button>
-              <button id="voiceLeave" type="button" hidden>離開語音</button>
-            </div>
-          </div>
           <div id="mpChatBody">
           <div id="mpChatLog" aria-live="polite"><p class="mpChatEmpty">還沒有訊息，打聲招呼吧！</p></div>
           <div id="mpEmojiPanel" hidden aria-label="表情"></div>
@@ -6172,7 +6156,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-284"></script>
+<script src="arena.js?v=1219-285"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -14159,10 +14143,7 @@ function lobbyMusicWanted(){
   return lobbyUnlocked&&!musicAway&&prefs?.lobbyMusic!==false&&G?.phase==="menu"&&!mpLobbyPaused;
 }
 function musicLevel(){
-  return bgmVolume()*(bgm.map==="lobby"?(lobbyVoice ? .17 : .84):1);
-}
-function balanceLobbyMusic(){
-  if(bgm.map==="lobby"&&bgm.gain)bgm.gain.gain.setTargetAtTime(musicLevel(),audioCtx.currentTime,.08);
+  return bgmVolume()*(bgm.map==="lobby" ? .84 : 1);
 }
 function changeMusicVolume(){
   updateLobbyMusicButton();
@@ -15369,7 +15350,7 @@ function inputVector(){
 function resetCommon(){
   stopCombatAudio();
   setEndButtons(false);
-  resetHideShots();lobbyVoiceLeave();
+  resetHideShots();
   $("killAward").hidden=true;
   $("killAward").replaceChildren();
   duelCleanup();
@@ -18928,7 +18909,6 @@ function mpDiscConnect(url,idx){
         if(!mpLobbyPaused){
           mpLobbySubscribe(ws,true);
           mpChatFlushPending();
-          voiceSubscribeReady(ws);
         }
         mpChatPublishPresence(ws);
         ws._keepAlive=setInterval(function(){ try{ if(ws.readyState===1)ws.send(new Uint8Array([0xC0,0])); }catch(e){} },15000);
@@ -18941,13 +18921,6 @@ function mpDiscConnect(url,idx){
         }
         // Drop in-flight lobby packets before decoding JSON or checking signatures.
         if(mpLobbyPaused||!ws._listening)continue;
-        if(topic.startsWith(VOICE_PATH)){
-          if(!lobbyVoice?.stream||pkt.length-off>20000)continue;
-          if(topic===VOICE_HERE||topic===VOICE_PATH+lobbyVoice.id){
-            try{lobbyVoiceReceive(JSON.parse(decoder.decode(pkt.subarray(off))),ws)}catch(e){}
-          }
-          continue;
-        }
         var payloadText=decoder.decode(pkt.subarray(off));
         var obj=null; try{ obj=JSON.parse(payloadText); }catch(e){}
         if(topic===mpLobbyTopic()&&window.Arena){pcListing(obj,ws);continue}
@@ -19360,423 +19333,6 @@ function mpChatPublish(obj,topic,via){
   });
   return sent;
 }
-// LOBBY VOICE BEGIN
-// 公開大廳共用 8 席。只有加入者才訂閱語音訊號，音訊由 WebRTC 傳送。
-const VOICE_MAX=8, VOICE_PATH=mpChatTopic()+"/voice/v1/", VOICE_HERE=VOICE_PATH+"presence";
-let lobbyVoice=null;
-function lobbyVoiceOnline(){ return mpChatAnyReady() }
-function lobbyVoiceSubscribe(ws,on){
-  if(!lobbyVoice||!ws._mpReady||ws.readyState!==1)return;
-  const inbox=VOICE_PATH+lobbyVoice.id;
-  // MQTT 3.1.1 封包識別碼 1 是原本的大廳訂閱。
-  const n=ws._subSeq=(ws._subSeq||1)%65535+1;
-  const body=[n>>8,n&255].concat(mqttStr(VOICE_HERE),on?[0]:[],mqttStr(inbox),on?[0]:[]);
-  try{ws.send(mqttPacket(on?0x82:0xa2,body))}catch(e){}
-}
-function lobbyVoiceSend(msg){
-  const topic=msg.to?VOICE_PATH+msg.to:VOICE_HERE;
-  // 初次協商使用已收到對方上線通知的通道。連線重試或通道失效時恢復多路傳送。
-  if(msg.to&&msg.rev===1&&["offer","answer","ice"].includes(msg.kind)){
-    const via=lobbyVoice?.members.get(msg.to)?.via;
-    if(via&&mpChatPublish(msg,topic,via))return 1;
-  }
-  return mpChatPublish(msg,topic);
-}
-function voiceName(v){
-  const name=mpName().slice(0,12);
-  return name==="玩家"?"玩家 "+v.id.slice(0,3).toUpperCase():name;
-}
-function voiceAnnounce(v,kind,to,extra){
-  if(lobbyVoice!==v||!v.stream)return;
-  const msg={kind,from:v.id,seq:++v.seq,...extra};
-  if(to)msg.to=to;
-  if(kind==="here")Object.assign(msg,{since:v.since,name:voiceName(v),muted:!v.track.enabled});
-  lobbyVoiceSend(msg);
-}
-function voiceSubscribeReady(ws){
-  const v=lobbyVoice;
-  if(!v?.stream)return;
-  lobbyVoiceSubscribe(ws,true);
-  voiceAnnounce(v,"hello");
-  if(v.joined)voiceAnnounce(v,"here");
-}
-function voiceConnected(c){
-  return !!c&&(c.pc.connectionState==="connected"||["connected","completed"].includes(c.pc.iceConnectionState));
-}
-// 使用接收端既有的音量資料，不額外開音訊分析器。只在大廳通話期間更新。
-function voiceSpeakers(v){
-  if(v!==lobbyVoice||!v.joined)return;
-  const now=performance.now(),wall=Date.now();
-  for(const [id,p] of v.members){
-    const c=v.peers.get(id);
-    if(!p.badge||!c?.receiver?.getSynchronizationSources)continue;
-    let loud=false;
-    if(!p.muted&&voiceConnected(c)){
-      try{
-        const sources=c.receiver.getSynchronizationSources();
-        // 部分瀏覽器用 Unix 毫秒，其他則用頁面啟動後的毫秒數。
-        loud=sources.some(s=>s.audioLevel>.018&&(s.timestamp>1e12?wall:now)-s.timestamp<450);
-      }catch(e){}
-    }
-    if(loud)c.loudUntil=now+400;
-    p.badge.classList.toggle("talking",!p.muted&&now<c.loudUntil);
-  }
-}
-function voiceRender(message){
-  const v=lobbyVoice,live=!!v?.joined,muted=live&&!v.track.enabled;
-  const participants=[],members=$("voiceMembers");
-  let ready=0,blocked=false;
-  if(live){
-    participants.push(["你 · "+voiceName(v),muted?"muted":""]);
-    for(const [id,p] of v.members){
-      const c=v.peers.get(id),up=voiceConnected(c);
-      if(up)ready++;
-      if(c?.blocked)blocked=true;
-      participants.push([p.name,!up?"waiting":p.muted?"muted":"",id]);
-    }
-  }
-  const state=!v?"全站共用，加入即開麥。開局自動退出。":
-    !v.stream?"請允許麥克風存取，或按取消。":
-    !live?"正在加入公開語音…":
-    (muted?"已靜音，仍可聽見其他人。":"麥克風已開啟。")+
-    (blocked?"請點「播放聲音」。":!v.members.size?"等其他人加入。":
-      ready<v.members.size?"正在連線 "+ready+" / "+v.members.size:"開始遊戲時自動退出。");
-  if(v){
-    const key=JSON.stringify([state,participants,blocked,live]);
-    if(v.ui===key)return;
-    v.ui=key;
-  }
-  $("voiceStatus").textContent=message||state;
-  $("voicePanel").classList.toggle("live",live);
-  $("voiceCount").textContent=live?participants.length+" / "+VOICE_MAX+" 人":"最多 "+VOICE_MAX+" 人";
-  $("voiceJoin").hidden=!!v;
-  $("voiceLeave").hidden=!v;
-  $("voiceLeave").textContent=live?"離開語音":"取消";
-  $("voiceResume").hidden=!blocked;
-  $("voiceMute").hidden=!live;
-  $("voiceMute").textContent=muted?"取消靜音":"靜音";
-  members.hidden=!live;
-  members.replaceChildren();
-  for(const [name,status,id] of participants){
-    const el=document.createElement("span");
-    el.className=status;
-    el.textContent=name+(status==="muted"?" · 靜音":status==="waiting"?" · 連線中":"");
-    if(id)v.members.get(id).badge=el;
-    members.appendChild(el);
-  }
-  const tab=document.querySelector('#menuWrap nav [data-page="3"]');
-  if(tab){
-    tab.classList.toggle("inVoice",live);
-    tab.lastChild.textContent=live?(muted?"已靜音":"通話中"):"聊天";
-  }
-}
-function voiceClose(v,id){
-  const c=v.peers.get(id);
-  if(!c)return;
-  v.peers.delete(id);
-  c.pc.onicecandidate=c.pc.onconnectionstatechange=c.pc.oniceconnectionstatechange=c.pc.ontrack=null;
-  c.pc.close();
-  if(c.audio){c.audio.pause();c.audio.srcObject=null;c.audio.remove()}
-  if(!v.peers.size){clearInterval(v.levelTimer);v.levelTimer=null}
-}
-function lobbyVoiceLeave(message){
-  const v=lobbyVoice;
-  if(!v)return;
-  clearTimeout(v.admit);clearInterval(v.timer);clearInterval(v.levelTimer);
-  if(v.stream){
-    for(const t of v.stream.getTracks()){t.onended=null;t.stop()}
-    voiceAnnounce(v,"bye");
-    for(const ws of Object.values(mpDiscSockets))lobbyVoiceSubscribe(ws,false);
-  }
-  lobbyVoice=null;
-  if(typeof balanceLobbyMusic==="function")balanceLobbyMusic();
-  for(const id of v.peers.keys())voiceClose(v,id);
-  voiceRender(message);
-}
-function lobbyVoiceMute(){
-  const v=lobbyVoice;
-  if(!v?.joined)return;
-  v.track.enabled=!v.track.enabled;
-  for(const c of v.peers.values())if(voiceConnected(c))voiceRate(v,c);
-  voiceAnnounce(v,"here");
-  voiceRender();
-}
-function voiceInLobby(){
-  return G.phase==="menu"&&!document.hidden&&!$("mpChatWrap").hidden;
-}
-async function lobbyVoiceJoin(){
-  if(lobbyVoice||!voiceInLobby())return;
-  if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==="undefined"){
-    voiceRender("這裡無法使用語音，請用 Safari 或 Chrome 開啟遊戲。");return;
-  }
-  if(!lobbyVoiceOnline()){voiceRender("大廳連線中，請稍後再加入。");return}
-  const v=lobbyVoice={
-    id:Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,"0")).join(""),
-    seq:0,joined:false,stream:null,peers:new Map(),members:new Map(),seen:new Set(),left:new Set()
-  };
-  if(typeof balanceLobbyMusic==="function")balanceLobbyMusic();
-  voiceRender();
-  try{
-    const mic=await navigator.mediaDevices.getUserMedia({
-      video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}
-    });
-    // 授權彈窗可能晚於開局、離開、切換頁面或再次加入才回來。
-    if(lobbyVoice!==v||!voiceInLobby()){
-      mic.getTracks().forEach(t=>t.stop());
-      if(lobbyVoice===v)lobbyVoiceLeave();
-      return;
-    }
-    v.stream=mic;v.track=mic.getAudioTracks()[0];
-    if(!v.track||v.track.readyState==="ended")throw Error("mic");
-    if("contentHint" in v.track)v.track.contentHint="speech";
-    v.track.onended=()=>{if(lobbyVoice===v)lobbyVoiceLeave("麥克風已中斷，請重新加入。")};
-    if(!lobbyVoiceOnline()){lobbyVoiceLeave("大廳連線中斷，請稍後再加入。");return}
-    v.since=Date.now();
-    for(const ws of Object.values(mpDiscSockets))lobbyVoiceSubscribe(ws,true);
-    voiceRender();
-    voiceAnnounce(v,"hello");
-    // 先等已入座的玩家回應，再建連線。多人同時加入時用時間和會話 ID 決定順序。
-    v.admit=setTimeout(()=>{
-      if(lobbyVoice!==v)return;
-      if(!voiceInLobby()){lobbyVoiceLeave();return}
-      if(v.members.size>=VOICE_MAX){lobbyVoiceLeave("語音已滿 8 人，請稍後再加入。");return}
-      v.joined=true;
-      voiceAnnounce(v,"here");
-      voiceMaintain(v);
-      v.timer=setInterval(()=>{
-        if(lobbyVoice!==v)return;
-        if(!voiceInLobby()){lobbyVoiceLeave();return}
-        if(!lobbyVoiceOnline()){
-          if(!v.offline)v.offline=Date.now();
-          if(Date.now()-v.offline>12000)lobbyVoiceLeave("大廳連線中斷，已退出語音。");
-          return;
-        }
-        v.offline=0;
-        voiceAnnounce(v,"here");voiceMaintain(v);
-        for(const c of v.peers.values())voiceCheck(v,c);
-      },4000);
-    },650);
-  }catch(e){
-    if(lobbyVoice===v)lobbyVoiceLeave(
-      ["NotAllowedError","SecurityError"].includes(e.name)?"請在瀏覽器允許麥克風權限，再按加入語音。":
-      e.name==="NotFoundError"?"找不到麥克風，請接上裝置後再試。":"無法開啟麥克風，請檢查裝置或改用外部瀏覽器。");
-  }
-}
-function voiceCurrent(v,c){
-  return lobbyVoice===v&&v.peers.get(c.id)===c;
-}
-async function voicePlay(v,c){
-  if(!c.audio||!voiceCurrent(v,c))return;
-  let blocked=false;
-  try{await c.audio.play()}catch(e){blocked=true}
-  if(voiceCurrent(v,c)&&c.blocked!==blocked){c.blocked=blocked;voiceRender()}
-}
-// 只讀取通話本身的統計，不另外傳測速封包。每個對象分開調整。
-function voiceSample(c,rtt,loss){
-  if(!Number.isFinite(rtt)&&!Number.isFinite(loss))return;
-  const poor=rtt>=.25||loss>=.05;
-  const clear=!(rtt>=.18||loss>=.02);
-  c.poor=poor?(c.poor||0)+1:0;
-  c.clear=clear?(c.clear||0)+1:0;
-  if(rtt>=.45||loss>=.15||c.poor>=2)c.reduced=true;
-  else if(c.clear>=3)c.reduced=false;
-}
-async function voiceCheck(v,c){
-  if(!v.track.enabled||!voiceConnected(c)||c.checking||!c.pc.getStats)return;
-  c.checking=true;
-  try{
-    const stats=await c.pc.getStats();
-    if(!voiceCurrent(v,c)||!v.track.enabled)return;
-    let remote,pair;
-    stats.forEach(s=>{
-      if(s.type==="remote-inbound-rtp"&&s.kind!=="video")remote=s;
-      if(s.type==="candidate-pair"&&s.nominated&&s.state==="succeeded")pair=s;
-    });
-    const was=c.reduced;
-    voiceSample(c,remote?.roundTripTime??pair?.currentRoundTripTime,remote?.fractionLost);
-    if(was!==c.reduced)voiceRate(v,c);
-  }catch(e){}finally{c.checking=false}
-}
-async function voiceRate(v,c){
-  if(!voiceCurrent(v,c))return;
-  if(c.settingRate){c.ratePending=true;return}
-  const n=v.members.size,active=v.track.enabled;
-  const rate=c.reduced?11000:n>=6?14000:n>=4?16000:n>=3?20000:24000;
-  if(c.rate===rate&&c.active===active)return;
-  c.settingRate=true;
-  try{
-    const p=c.sender.getParameters();
-    if(!p.encodings?.length)return;
-    p.encodings[0].maxBitrate=rate;
-    // 靜音時暫停編碼及送出。收音不受影響，麥克風軌也同步停用。
-    p.encodings[0].active=active;
-    await c.sender.setParameters(p);
-    c.rate=rate;c.active=active;
-  }catch(e){
-    // 不支援編碼參數時，仍由 track.enabled 控制靜音。
-  }finally{
-    c.settingRate=false;
-    if(c.ratePending){c.ratePending=false;voiceRate(v,c)}
-  }
-}
-function voiceRemote(pc,type,sdp){
-  // 40 ms 一包降低標頭開銷。保留對端明訂的間隔，協商失敗時沿用原設定。
-  const m=sdp.match(/^a=rtpmap:(\d+) opus\/48000/im);
-  if(m){
-    const fmt="a=fmtp:"+m[1]+" ";
-    let tuned=sdp.split("\r\n").map(l=>l.startsWith(fmt)&&!l.includes("usedtx=")?l+";usedtx=1":l).join("\r\n");
-    const max=sdp.match(/^a=maxptime:(\d+)/m);
-    if(!/^a=ptime:/m.test(sdp)&&(!max||Number(max[1])>=40)){
-      tuned=tuned.trimEnd()+"\r\na=ptime:40\r\n";
-    }
-    if(tuned!==sdp)return pc.setRemoteDescription({type,sdp:tuned}).catch(()=>pc.setRemoteDescription({type,sdp}));
-  }
-  return pc.setRemoteDescription({type,sdp});
-}
-function voicePeer(v,id,rev){
-  voiceClose(v,id);
-  const pc=new RTCPeerConnection(MP_ICE);
-  const c={id,rev,pc,created:Date.now(),blocked:false};
-  v.peers.set(id,c);
-  c.sender=pc.addTrack(v.track,v.stream);
-  pc.onicecandidate=e=>{
-    if(voiceCurrent(v,c)&&e.candidate)voiceAnnounce(v,"ice",id,{rev,candidate:e.candidate.toJSON()});
-  };
-  pc.ontrack=e=>{
-    if(!voiceCurrent(v,c)||e.track.kind!=="audio"||c.audio)return;
-    c.receiver=e.receiver;
-    if(!v.levelTimer&&c.receiver?.getSynchronizationSources)v.levelTimer=setInterval(()=>voiceSpeakers(v),250);
-    const a=c.audio=document.createElement("audio");
-    a.autoplay=true;a.playsInline=true;a.hidden=true;
-    document.body.appendChild(a);
-    a.srcObject=new MediaStream([e.track]);
-    voicePlay(v,c);
-  };
-  pc.onconnectionstatechange=pc.oniceconnectionstatechange=()=>{
-    if(!voiceCurrent(v,c))return;
-    if(voiceConnected(c)){c.lost=0;voiceRate(v,c)}
-    else if(!c.lost)c.lost=Date.now();
-    voiceRender();
-  };
-  return c;
-}
-async function voiceLocal(v,c,offer){
-  const pc=c.pc;
-  const desc=await (offer?pc.createOffer():pc.createAnswer());
-  if(!voiceCurrent(v,c))return;
-  await pc.setLocalDescription(desc);
-  if(!voiceCurrent(v,c))return;
-  voiceAnnounce(v,desc.type,c.id,{rev:c.rev,sdp:desc.sdp});
-  if(!offer)voiceRate(v,c);
-}
-function voiceMaintain(v){
-  const now=Date.now();
-  for(const [id,p] of v.members){
-    if(now-p.last>16000){voiceClose(v,id);v.members.delete(id);continue}
-    const c=v.peers.get(id);
-    if(voiceConnected(c)){voiceRate(v,c);continue}
-    if(c&&now-(c.lost||c.created)<12000)continue;
-    if(now-(p.retry||0)<8000)continue;
-    // 只有 ID 較小的一端發起，連線中斷時也由同一端重試，避免同時發出邀請。
-    if(v.id<id){
-      p.retry=now;
-      try{
-        const conn=voicePeer(v,id,++p.rev);
-        voiceLocal(v,conn,true).catch(()=>{if(voiceCurrent(v,conn))voiceClose(v,id)});
-      }catch(e){voiceClose(v,id)}
-    }else if(c){
-      p.retry=now;voiceClose(v,id);voiceAnnounce(v,"retry",id,{rev:p.rev});
-    }
-  }
-  voiceRender();
-}
-async function voiceSignal(v,p,msg){
-  const {from:id,rev,kind,sdp,candidate}=msg;
-  if(!Number.isSafeInteger(rev)||rev<1||rev<p.rev)return;
-  let c=v.peers.get(id);
-  if(kind==="retry"){
-    if(v.id<id&&p.rev===rev&&Date.now()-p.retry>8000){voiceClose(v,id);voiceMaintain(v)}
-    return;
-  }
-  if(kind==="ice"){
-    if(typeof candidate?.candidate!=="string"||candidate.candidate.length>1536)return;
-    if(c?.rev===rev&&c.remote)await c.pc.addIceCandidate(candidate);
-    else if(p.queue.length<40)p.queue.push({rev,candidate});
-    return;
-  }
-  if(typeof sdp!=="string"||sdp.length>16384||!/^m=audio /m.test(sdp)||/^m=(?!audio )/m.test(sdp))return;
-  try{
-    if(kind==="offer"){
-      if(id>v.id||rev<=p.rev||Date.now()-(p.offerAt||0)<2000)return;
-      p.rev=rev;p.offerAt=Date.now();
-      c=voicePeer(v,id,rev);
-    }else if(kind!=="answer"||id<v.id||!c||c.rev!==rev||c.pc.signalingState!=="have-local-offer"||c.answering)return;
-    else c.answering=true;
-    await voiceRemote(c.pc,kind,sdp);
-    if(!voiceCurrent(v,c))return;
-    c.remote=true;
-    for(const queued of p.queue.splice(0)){
-      if(queued.rev===rev)c.pc.addIceCandidate(queued.candidate).catch(()=>{});
-    }
-    if(kind==="offer")await voiceLocal(v,c,false);
-    else voiceRate(v,c);
-  }catch(e){if(c&&voiceCurrent(v,c))voiceClose(v,id)}
-}
-function lobbyVoiceReceive(msg,via){
-  const v=lobbyVoice;
-  if(!v?.stream||!msg||typeof msg!=="object")return;
-  const {from:id,kind,seq}=msg;
-  if(typeof id!=="string"||!/^[0-9a-f]{24}$/.test(id)||id===v.id||v.left.has(id)||!Number.isSafeInteger(seq))return;
-  if(msg.to&&msg.to!==v.id)return;
-  const key=id+"-"+seq;
-  if(v.seen.has(key))return;
-  v.seen.add(key);
-  if(v.seen.size>768)v.seen.delete(v.seen.values().next().value);
-  const p=v.members.get(id);
-  if(kind==="bye"){
-    v.left.add(id);
-    if(v.left.size>96)v.left.delete(v.left.values().next().value);
-    if(p){voiceClose(v,id);v.members.delete(id);voiceRender()}
-    return;
-  }
-  if(kind==="hello"){
-    if(v.joined)voiceAnnounce(v,"here",id);
-    return;
-  }
-  if(kind==="here"){
-    if(!Number.isSafeInteger(msg.since)||typeof msg.name!=="string"||seq<=(p?.seq||0))return;
-    const next=p||{rev:0,queue:[],since:msg.since};
-    const name=msg.name.slice(0,12)||"玩家",muted=!!msg.muted;
-    const changed=name!==next.name||muted!==next.muted;
-    Object.assign(next,{last:Date.now(),seq,name,muted,via});
-    v.members.set(id,next);
-    if(!v.joined){
-      if(v.members.size>=VOICE_MAX)lobbyVoiceLeave("語音已滿 8 人，請稍後再加入。");
-      return;
-    }
-    if(v.members.size>=VOICE_MAX){
-      const seats=[...v.members,[v.id,v]].sort(([a,x],[b,y])=>x.since-y.since||a.localeCompare(b));
-      const last=seats[seats.length-1][0];
-      if(last===v.id){lobbyVoiceLeave("語音已滿 8 人，請稍後再加入。");return}
-      voiceClose(v,last);v.members.delete(last);
-      if(last===id)return;
-    }
-    if(!p){voiceAnnounce(v,"here",id);voiceMaintain(v)}
-    else if(changed)voiceRender();
-    return;
-  }
-  if(v.joined&&p&&msg.to===v.id)voiceSignal(v,p,msg).catch(()=>{});
-}
-$("voiceJoin").addEventListener("click",lobbyVoiceJoin);
-$("voiceMute").addEventListener("click",lobbyVoiceMute);
-$("voiceLeave").addEventListener("click",()=>lobbyVoiceLeave());
-$("voiceResume").addEventListener("click",()=>{
-  const v=lobbyVoice;
-  if(v)for(const c of v.peers.values())if(c.audio?.paused||c.blocked)voicePlay(v,c);
-});
-document.addEventListener("visibilitychange",()=>{if(document.hidden)lobbyVoiceLeave()});
-window.addEventListener("pagehide",()=>lobbyVoiceLeave());
-// LOBBY VOICE END
 
 function mpChatFlushPending(){
   if(!mpChatPending.length) return;
@@ -20415,7 +19971,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-284）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-285）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -24668,7 +24224,6 @@ function mpHostStart(){
   mpStartGame(msg);
 }
 function mpStartGame(msg){
-  lobbyVoiceLeave();
   clearTimeout(mp.paintDue);mp.paintSent=null;mpPaintAcc=-Infinity;
   mp.nextRoster=0;mp.nextHiders=0;
   if(!Number.isSafeInteger(msg.wireAt)||!Array.isArray(msg.wireIds)||msg.wireIds.length>8||
@@ -26545,37 +26100,6 @@ window.gameReady=true;
   .soloSides button{gap:5px;font-size:15px;min-height:44px}
   .soloMatch+.soloSides{margin-top:9px}
 }
-#menuWrap #voicePanel{padding:11px 12px;margin:0 0 12px;color:#f7fbff;border:1px solid #395372;background:linear-gradient(110deg,#172b43,#131d36);border-radius:15px}
-#menuWrap #voicePanel [hidden]{display:none!important}
-#voicePanel .voiceLine,#voiceMembers,#voicePanel .voiceButtons{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-#voicePanel .voiceWave{color:#81efd0}
-#voicePanel strong{font-size:16px;white-space:nowrap}
-#voiceCount{color:#bfd3ef;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
-#voiceStatus{font:600 13px/1.5 system-ui,sans-serif;color:#c4d9f3;margin-top:5px;overflow-wrap:anywhere}
-#voicePanel button{font:800 14px/1.25 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:4px;min-height:40px;padding:7px 10px;border-radius:11px;cursor:pointer;border:0;background:#81efd0;color:#11263d;white-space:nowrap}
-#voicePanel #voiceJoin{margin-left:auto}
-#voicePanel .voiceButtons button{margin-top:10px;flex:1}
-#voicePanel #voiceLeave{color:#ffbcbf;background:#4f2e43}
-#voicePanel #voiceResume{background:#ffcf82}
-#menuWrap #voicePanel.live{border-color:#56d7bc}
-#voicePanel.live #voiceCount{margin-left:auto;color:#8dffda}
-#voiceMembers{margin-top:8px;gap:5px}
-#voiceMembers span{display:flex;align-items:center;gap:5px;max-width:100%;border-radius:10px;padding:5px 8px;font:700 12px/1.3 system-ui,sans-serif;overflow-wrap:anywhere;background:#243956}
-#voiceMembers span:before{content:"";width:7px;height:7px;border-radius:50%;background:#81efd0;flex:none}
-#voiceMembers .talking{background:#81efd0;color:#102d33}
-#voiceMembers .talking:before{border-radius:0;height:13px;background:linear-gradient(#102d33,#102d33) left center/1.5px 6px no-repeat,linear-gradient(#102d33,#102d33) center/1.5px 12px no-repeat,linear-gradient(#102d33,#102d33) right center/1.5px 8px no-repeat}
-#voiceMembers .waiting:before{background:#ffc76e}
-#voiceMembers .muted:before{background:#9eabc1}
-#voiceMembers .muted{color:#c6d5ed}
-#menuWrap nav button.inVoice{color:#80efd1;background:#193a45}
-@media(max-width:369px){
- #menuWrap #voicePanel{padding:9px}
- #voicePanel .voiceLine{gap:5px}
- #voicePanel strong{font-size:14px}
- #voicePanel .voiceWave{width:19px}
- #voicePanel button{font-size:13px;padding:7px}
- #voicePanel #voiceJoin svg{display:none}
-}
 #menuWrap #mpChatWrap{margin-top:14px!important}
 #menuWrap #mpChatLog{height:224px;touch-action:pan-y}
 #menuWrap #mpChatInput{font-size:16px}
@@ -26684,7 +26208,6 @@ function show(i){
  if(i===1)prepareGameAssets(true);
  if(i!==1)closeSoloMaps()
  if(!multiplayer){
-   if(typeof lobbyVoiceLeave==="function")lobbyVoiceLeave()
    document.getElementById("mpEmojiPanel").hidden=true
  }
  grid.dataset.view=i
@@ -26717,7 +26240,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-284";
+  var BUILD="1219-285";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

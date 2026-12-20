@@ -1,4 +1,4 @@
-// Run node tests/lobby-music.cjs. Local game only, no speakers, microphone or server.
+// Run node tests/lobby-music.cjs. Local game only, no audio output or server.
 const {chromium}=require('playwright-core')
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 
@@ -27,11 +27,6 @@ async function run(){
     await page.addInitScript(()=>{
       window.NoGpu=class{constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}setPixelRatio(){}setSize(){}render(){}}
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
-      // No permission dialog or recording. Use a silent stand-in for the voice session.
-      const track={enabled:true,readyState:'live',stop(){}}
-      Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>({
-        getTracks:()=>[track],getAudioTracks:()=>[track]
-      })}})
       const raf=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=f=>f.name==='animate'?0:raf(f)
     })
@@ -41,6 +36,7 @@ async function run(){
     const toggle=page.locator('#lobbyMusic')
     const setting=()=>page.evaluate(()=>[prefs.lobbyMusic,JSON.parse(localStorage.seekControls2).lobbyMusic])
     await page.goto('https://localhost/')
+    await page.locator('#bootCover').waitFor({state:'detached',timeout:6000})
     await page.evaluate(inspectButton)
     await page.setViewportSize({width:390,height:800})
     await page.evaluate(inspectButton)
@@ -55,19 +51,6 @@ async function run(){
     assert.equal(await page.evaluate(()=>currentBase),'office2')
     assert.equal(await page.evaluate(()=>bgm.timer),first,'tabs, map preview or leaving room restarted music')
     console.log('PASS mobile layout, tap to start and uninterrupted lobby music')
-
-    const gain=()=>page.evaluate(()=>bgm.gain.gain.value)
-    const full=await gain()
-    await page.evaluate(async()=>{
-      const online=lobbyVoiceOnline
-      lobbyVoiceOnline=()=>true
-      try{await lobbyVoiceJoin()}finally{lobbyVoiceOnline=online}
-    })
-    await page.waitForFunction(v=>lobbyVoice?.stream&&bgm.gain.gain.value<v*.3,full,{timeout:5000})
-    await page.evaluate(()=>lobbyVoiceLeave())
-    await page.waitForFunction(v=>bgm.gain.gain.value>v*.95,full,{timeout:5000})
-    assert.equal(await page.evaluate(()=>bgm.timer),first,'voice restarted playback')
-    console.log('PASS voice lowers and restores music on the same track')
 
     await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
     await silent('blur')
