@@ -35,6 +35,8 @@ function hooks({at}){
     spend:n=>{duel.throws.b=(duel.throws.b||0)+n},
     ammo:()=>{grenadeControls(true);return Number($('grenadeCount').textContent)},
     wound:n=>{duel.hp.b=n},
+    remaining:k=>buffLeft('b',k),
+    timers:()=>{drawBattlePowers();return Array.from($('powerStatus').children,tag=>tag.textContent)},
     at,
     state:()=>({
       hp:duel.hp.b,speed:speedBoost('b'),left:grenadeLeft('b'),immune:duelShieldMs('b'),
@@ -78,11 +80,17 @@ async function scenario({a,b,both,send,epoch,map,pages}){
     assert.deepEqual(host,guest)
     return host
   }
+  async function checkTimer(k,time,left){
+    await both('at',time)
+    assert.deepEqual(await both('remaining',k),[left,left])
+  }
   assert.equal((await pickup(0,1000)).immune,10000)
   for(const v of await both('draw'))assert(v.shield&&v.visible&&v.seconds===10&&v.climb==='爬',JSON.stringify(v))
   await snap('shield')
   assert(!(await a('hit',10)))
   assert.equal((await pickup(1,1100)).speed,1.5)
+  await checkTimer(1,1100,20000)
+  assert.deepEqual(await b('timers'),['閃電鞋 20 秒'])
   await pickup(2,1200,false)
   assert.equal((await a('state')).fire,false)
   await both('draw');await snap('double')
@@ -90,32 +98,45 @@ async function scenario({a,b,both,send,epoch,map,pages}){
   assert(!(await a('hit',1)))
   await both('at',11000)
   assert(await a('hit',1))
-  assert.equal((await a('state')).speed,1)
+  assert.equal((await a('state')).speed,1.5)
   assert((await pickup(2,11500)).fire)
+  await checkTimer(2,11500,15000)
+  assert.deepEqual(await b('timers'),['閃電鞋 10 秒','狂暴火焰 15 秒'])
   await a('fire');await send(a,b)
   assert.equal((await b('state')).other,18)
-  assert((await pickup(3,12000)).hidden)
+  await pickup(3,12000,false) // Both timed slots are occupied.
+  await checkTimer(1,21099,1)
+  await checkTimer(1,21100,0)
+  assert.equal((await a('state')).speed,1)
+  assert((await pickup(3,21100)).hidden)
+  await checkTimer(3,21100,10000)
+  assert.deepEqual(await b('timers'),['狂暴火焰 6 秒','隱形藥水 10 秒'])
   const [foe,self]=await both('draw')
   assert(!foe.visible&&!foe.gauge&&self.visible&&self.fade)
   await snap('cloak')
-  await both('at',18000)
+  await checkTimer(2,26499,1)
+  await checkTimer(2,26500,0)
+  await checkTimer(3,31099,1)
+  await checkTimer(3,31100,0)
+  assert.deepEqual(await b('timers'),[])
+  console.log('PASS host/guest and HUD: speed 20s, double damage 15s, cloak 10s, exact expiry and two-slot limit')
   const revealed=await a('draw')
   assert(revealed.visible&&!(await b('draw')).fade)
   assert.equal(revealed.enemies,foe.enemies+1)
-  await both('at',19500);await a('fire');await send(a,b)
+  await both('at',31500);await a('fire');await send(a,b)
   assert.equal((await b('state')).other,17)
-  await pickup(4,20000,false);await pickup(5,20100,false)
+  await pickup(4,32000,false);await pickup(5,32100,false)
   await both('wound',8)
-  assert.equal((await pickup(4,20200)).hp,18)
+  assert.equal((await pickup(4,32200)).hp,18)
   for(const spent of [3,2,1]){
     await both('spend',spent)
     assert.equal(await b('ammo'),3-spent)
-    assert.equal((await pickup(5,20600-spent*100)).left,3)
+    assert.equal((await pickup(5,32600-spent*100)).left,3)
     assert.equal(await b('ammo'),3)
   }
-  await pickup(5,20600,false)
+  await pickup(5,32600,false)
   console.log('PASS grenades refill from 0, 1, 2 to 3 on both clients, no pickup when full')
-  await pickup(1,31500)
+  await pickup(1,33500)
   await a('kill');await send(a,b)
   for(const v of await both('state'))assert(v.hp===0&&v.speed===1)
   const maps=await a('maps')
