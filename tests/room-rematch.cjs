@@ -126,9 +126,24 @@ function rememberRound(){
   }
 }
 
+async function checkRoomFooter(page){
+  assert.equal(await page.locator('#mpMapInfo, #mpSeekerRow, #mpStatus:visible').count(),0)
+  assert(await page.locator('#mpLeave').isVisible())
+  assert(await page.locator('#pcHealth').isVisible())
+  assert(await page.locator('#mpVersion').isVisible())
+  const gap=await page.evaluate(()=>$('pcHealth').getBoundingClientRect().top-$('mpRoomBox').getBoundingClientRect().bottom)
+  assert(gap>=0&&gap<=12,'Room hints should not leave a blank area')
+}
+
 async function test(host,a,b){
   await tap(a,'mpCreate')
   await wait(a,()=>mp.welcomed&&pcManager()&&mp.roomCode)
+  await checkRoomFooter(a)
+  await a.evaluate(()=>mpStatus('測試連線錯誤',true))
+  assert(await a.locator('#mpStatus.err').isVisible())
+  await a.evaluate(()=>mpStatus('測試一般提示'))
+  await checkRoomFooter(a)
+  await a.evaluate(()=>mpStatus(''))
   const code=await a.evaluate(()=>mp.roomCode)
   assert.match(code,/^\d{4}$/)
   const engine=host.frame({url:'https://duomaomao-'+code+'.test/'})
@@ -161,6 +176,7 @@ async function test(host,a,b){
       assert.equal(await page.locator('#mpRoomMapName').textContent(),name)
       assert.equal(await page.locator('#mpPlayers .mpBotTag').count(),2)
       assert.equal(await page.locator('#mpStart').isVisible(),i===0)
+      await checkRoomFooter(page)
       assert(await page.evaluate(()=>!frameErrorShown))
     }
   }

@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-299">
+<meta name="build-version" content="1219-300">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -238,8 +238,6 @@
   #mpAvatarRemove{position:absolute;right:-4px;top:-4px;width:20px;height:20px;border-radius:50%;border:none;background:#e11d2e;color:#fff;font-size:12px;font-weight:900;line-height:1;cursor:pointer;padding:0;display:none}
   .mpPlayer .mpAva{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:2px solid rgba(255,217,150,.7)}
   .mpPlayer .mpAvaDef{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.14);display:inline-flex;align-items:center;justify-content:center;font-size:16px;flex:0 0 auto}
-  #mpSeekerRow { display:none; align-items:center; gap:8px; margin-top:9px; font-size:13.5px; font-weight:800; color:#ffe9c4; }
-  #mpSeekerRow.show { display:flex; flex-wrap:wrap; }
   #mpSeekerSel {
     flex:1; font-family:inherit; font-size:15px; font-weight:700; color:#fff3da;
     background:rgba(255,247,234,.12); border:1.5px solid rgba(255,214,150,.55);
@@ -254,6 +252,7 @@
     to { filter:brightness(1.28); transform:scale(1.025); box-shadow:0 0 0 5px rgba(255,217,122,.75),0 0 30px rgba(255,196,64,.95); }
   }
   #mpStatus { font-size:13px; color:#bfe8d8; line-height:1.6; margin:10px 0 0; }
+  #mpStatus:empty, #mpRoomBox.show ~ #mpStatus:not(.err) { display:none; }
   #mpStatus.err { color:#ffb3a0; font-weight:800; }
   /* 朋友點連結自動加入：全螢幕等待畫面，不用點任何按鈕 */
   #autoJoinOverlay { position:fixed; inset:0; z-index:40; display:none; align-items:center; justify-content:center;
@@ -272,8 +271,6 @@
     font-weight:900; font-size:16px; border-radius:12px; padding:13px 26px; color:#07352a;
     background:linear-gradient(130deg,#8fd8c2,#57c785); }
   #autoJoinHome.show { display:block; }
-  #mpMapInfo { display:none; font-size:13px; font-weight:800; color:#ffd97a; line-height:1.55; margin:10px 0 0; }
-  #mpMapInfo.show { display:block; }
   /* 朋友點邀請連結進來：多人區亮起來，加入按鈕提醒他按這裡 */
   #mpSection.invite { border-color:#ffd97a; box-shadow:0 0 0 2px rgba(255,217,122,.35); }
   .soloHead { font-size:15px; font-weight:900; color:#ffd97a; margin:18px 0 2px; }
@@ -1130,13 +1127,9 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
           <button class="mpBtn ghost" id="mpLeave" type="button">離開房間</button>
         </div>
-        <p id="mpMapInfo"></p>
-        <div id="mpSeekerRow">
-          <span id="mpSeekerInfo">鬼（找的人）：房主</span>
-        </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-299</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-300</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6198,7 +6191,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-299"></script>
+<script src="arena.js?v=1219-300"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -17979,7 +17972,6 @@ function mpCurrentMapName(){
 function mpSyncMapInfo(){
   if(mpLobbyPaused)return;
   syncMapChips();
-  var el=$("mpMapInfo");
   /* 建立房間畫面：上方一行地圖名稱（無預覽圖）。房主看自己選的，加入者看房主同步來的地圖名 */
   var def=selectedUserMap();
   const roomName=pcSession?pcLobbyView().mapName:mp.mapName;
@@ -17996,11 +17988,6 @@ function mpSyncMapInfo(){
     btn.disabled=!pcManager();
     btn.setAttribute("aria-label",pcManager()?("目前地圖 "+def.name+"，點一下換地圖"):("房主選的地圖 "+def.name));
   }
-  if((!mp.peer&&mp.transport!=="relay"&&!pcSession)||!mp.roomCode){ el.classList.remove("show"); el.textContent=""; return; }
-  el.textContent=pcManager()
-    ? "你選的地圖："+(roomName||mpCurrentMapName())+"（朋友加入後會用同一張地圖，點上方「換地圖」可換）"
-    : "房主選的地圖："+(roomName||"開始時由房主決定");
-  el.classList.add("show");
 }
 /* 玩家名單去重：同 id 只留一人；同暱稱的舊連線（重複加入產生新 id）也只留最新一位 */
 function mpValidSlot(slot){ return Number.isInteger(slot)&&slot>=0&&slot<8; }
@@ -18289,7 +18276,6 @@ function mpCleanupPeer(){
   mpSetBusy(false);
   $("mpRoomBox").classList.remove("show");
   $("mpStart").classList.remove("show");
-  $("mpSeekerRow").classList.remove("show");
   mpSyncMapInfo();
   renderMpPlayers();
 }
@@ -18310,6 +18296,7 @@ function mpLeaveRoom(msg){
   return wasIn;
 }
 function mpShowRoomBox(){
+  mpStatus("");
   $("mpRoomBox").classList.add("show");
   $("mpRoomCode").textContent=mp.roomCode;
   $("mpSection").classList.remove("invite");
@@ -20082,7 +20069,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-299）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-300）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -20317,12 +20304,10 @@ function pcHandleRoomPacket(s,env){
     document.querySelector('#menuWrap [data-page="0"]').click();
     $("mpPlayers").lobbyKey=null;
     mpShowRoomBox();renderMpPlayers();mpSaveSession();
-    mpStatus(pcManager()?"已回到原房間，可以開始下一局。":"已回到原房間，等待房主開始下一局。");
     requestAnimationFrame(()=>{if(pcSession===s&&!G.multi&&mp.phase==="lobby")$("mpRoomBox").scrollIntoView({block:"center"})});
   }
   if((m.type==="lobby"||m.type==="welcome")&&mp.phase==="lobby"&&pcManager()&&!manager){
     mpAutoJoinHide();
-    mpStatus("你是房主，可以選模式、換地圖、設定隊伍，再開始遊戲。");
   }
 }
 function pcReadySocket(s){
@@ -21381,10 +21366,6 @@ function renderMpPlayers(){
     }
     grid.appendChild(empty);
   }
-  var seekerName=players.filter(p=>isGhost(p.id)).map(p=>p.name+(p.id===mp.myId?"（你）":"")).join("、")||"房主";
-  $("mpSeekerInfo").textContent="👻 鬼（找的人）："+seekerName+
-    (canEdit?"　・　點人員卡「設定鬼／設定人」切換，可多人當鬼（電腦也可以）；點空位加電腦、點電腦頭像移除":"");
-  $("mpSeekerRow").classList.toggle("show",mp.phase==="lobby"&&!!mp.roomCode);
   var startBtn=$("mpStart");
   drawLobbyRules(battle);
   startBtn.classList.toggle("show",canEdit);
@@ -21760,9 +21741,6 @@ function mpDispatch(msg,fromId){
     mp.mapName=msg.mapName||null; mpSaveSession();
     mpShowRoomBox();
     renderMpPlayers();
-    mpStatus((msg.phase==="hidePhase"||msg.phase==="seekPhase")
-      ? "重新加入成功！正在恢復你的角色與位置，馬上回到遊戲。"
-      : "加入房間成功！等房主開始遊戲，開始後會自動進入，不用點任何按鈕。");
     if(mp.autoJoin) mpAutoJoinShow("已加入房間！",
       "現在共 "+mp.players.length+" 人，等待房主開始……房主一開始，你就會自動進入遊戲，不用點任何按鈕。");
     sfxPop();
@@ -24885,7 +24863,6 @@ function mpRenderRoomMapPicker(){
     if(!pcManager()||mp.phase!=="lobby"||!mapAllowed(d.id,pcLobbyView().battle))return;
     box.hidden=true;
     selectMap(d.id);
-    mpStatus("已選擇地圖："+d.name+"。");
   });
 }
 $("mpRoomMap").addEventListener("click",function(){
@@ -26617,7 +26594,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-299";
+  var BUILD="1219-300";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
