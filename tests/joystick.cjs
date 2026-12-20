@@ -11,7 +11,7 @@ function controls(){
     state:()=>({
       id:joyId,v:inputVector(),base:rect('joy'),buttons:['btnJump','btnClimb','btnAction'].map(rect),
       camera:[camYaw,eyeTilt],zoom:G.hideDistTarget,look:Object.keys(lookPointers).length,
-      prop:!!(dragProp||propHold),shot:hideShots.next,fire:!!waterHeld(),jump:!G.grounded,
+      props:mapProps.map(p=>p.group.position.toArray()),shot:hideShots.next,fire:!!waterHeld(),jump:!G.grounded,
       canvas:renderer.domElement.hasPointerCapture(joyId||0)
     }),
     pause(){settings()},
@@ -43,14 +43,14 @@ async function scenario({a,b,both,send,pages,epoch}){
     for(const p of [left,pt(18,777),pt(before.base.x+8,before.base.y)]){
       await down(p)
       const s=await state()
-      origin(s,p);assert.equal(s.look,0);assert(!s.prop);assert.deepEqual(s.buttons,before.buttons)
+      origin(s,p);assert.equal(s.look,0);assert.deepEqual(s.props,before.props);assert.deepEqual(s.buttons,before.buttons)
       await move(pt(p.x,p.y-2));assert.equal((await state()).v.mag,0)
       await move(pt(p.x,p.y-s.base.w*.2))
       const half=await state()
       assert(half.v.y>0&&half.v.mag<1)
       await move(pt(310,p.y))
       const full=await state()
-      assert(full.v.x>.99);assert.deepEqual(full.camera,before.camera)
+      assert(full.v.x>.99);assert.deepEqual(full.camera,before.camera);assert.deepEqual(full.props,before.props)
       await end();await idle();assert.deepEqual((await state()).base,before.base)
     }
     await down(left);await end()

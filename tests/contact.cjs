@@ -30,6 +30,29 @@ function installContacts(){
     sizes(){
       return [player,seeker,...hiders].map(k=>k.group.scale.y)
     },
+    fixedProps(){
+      // Revisit each map after switching away. Its props keep one collider and a landing surface.
+      let count=0
+      for(const [map,world] of Object.entries(stationMaps)){
+        if(!world.props.length)continue
+        applyMap(map,null)
+        for(const prop of mapProps){
+          const {x,z}=prop.group.position
+          const solid=c=>c.mesh===prop.group
+          const top=s=>s.top===prop.h&&s.minX<=x&&s.maxX>=x&&s.minZ<=z&&s.maxZ>=z
+          if(colliders.filter(solid).length!==1||MESH_COLLIDERS.filter(solid).length!==1||!SURFACES.some(top)){
+            throw Error(map+' / '+prop.id+' has missing or duplicate collision geometry')
+          }
+          count++
+        }
+      }
+      applyMap('home',null)
+      const box=mapProps.find(p=>p.id==='books'),{x,z}=box.group.position
+      set(x,box.h+.25,z,0)
+      G.grounded=false
+      tick(60)
+      return {count,grounded:G.grounded,height:playerPos.y,top:box.h}
+    },
     castleFloor(){
       applyMap('infinity',null)
       set(0,0,-3,0)
@@ -189,6 +212,8 @@ function installContacts(){
   const platform=await run('platform');console.log('Platform',platform)
   const maps=await run('maps');console.table(maps)
   const full=await run('fullMap');console.table(full)
+  const props=await run('fixedProps');console.log('Fixed props',props)
+  assert(props.count>0&&props.grounded&&Math.abs(props.height-props.top)<.001)
   const walls=[await run('diagonal'),await run('diagonal',true)];console.log('Diagonal walls',walls)
   const floor=await run('castleFloor');console.log('Castle floor occlusion',floor)
   assert(floor.count>0&&floor.count<10&&floor.restored)

@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-296">
+<meta name="build-version" content="1219-297">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1136,7 +1136,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-296</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-297</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6198,7 +6198,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-296"></script>
+<script src="arena.js?v=1219-297"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -6902,7 +6902,7 @@ function buildVale(){
     }
     let rail=bx(g,-s*.62,1.02,0,.07,.07,4.4,GOLDL);rail.userData.noCollider=true;
   }
-  /* ---------- 可拖道具：精靈球風格球＋獎盃（id 沿用 valeSeed） ---------- */
+  /* ---------- 固定道具：精靈球風格球＋獎盃（id 沿用 valeSeed） ---------- */
   const PROP_POS=[[-2.6,7.6],[2.6,7.6],[-6.9,-.4],[6.9,-.4],[-2.7,-5.6],[2.7,-5.6]];
   PROP_POS.forEach((pp,i)=>{
     let g=W.prop("valeSeed"+i,pp[0],pp[1],.55,.55);
@@ -7572,7 +7572,7 @@ function buildOnePiece(){
     }
   }
 
-  /* ---------- 可拖道具：寶箱/木桶/肉骨頭/可樂/橘子籃/救生圈 ---------- */
+  /* ---------- 固定道具：寶箱/木桶/肉骨頭/可樂/橘子籃/救生圈 ---------- */
   const PROP_POS=[[-3.2,3.4],[3.2,3.4],[-4.6,-.6],[4.6,-.6],[-2.8,-5.9],[3.9,5.7]];
   PROP_POS.forEach((pp,i)=>{
     let g=W.prop("onepieceProp"+i,pp[0],pp[1],.6,.6);
@@ -8188,7 +8188,7 @@ function buildInfinityCastle(){
     lantern(2.9,1.9,6.9,0xffb84d,.9);
   }
 
-  /* ---------- 可拖道具：木箱/燈籠/琵琶/葫蘆/飯糰盤/藤花籃 ---------- */
+  /* ---------- 固定道具：木箱/燈籠/琵琶/葫蘆/飯糰盤/藤花籃 ---------- */
   const PROP_POS=[[-2.6,4.6],[2.7,4.4],[-6.2,.6],[6.4,.9],[-1.8,-3.4],[1.9,1.8]];
   PROP_POS.forEach((pp,i)=>{
     let g=W.prop("infinityProp"+i,pp[0],pp[1],.6,.6);
@@ -9478,9 +9478,8 @@ function setOfficeSize(wide){
   });
   oldFloorSigns.forEach(function(m){m.visible=!wide;});
   officeProps.forEach(function(p){
-    if(!p.original)p.original=[p.defX,p.defZ,p.defRot];
     var a=wide?supplyPositions[p.id]:p.original;
-    p.defX=a[0];p.defZ=a[1];p.defRot=a[2]||0;
+    p.group.position.set(a[0],0,a[1]);p.group.rotation.y=a[2]||0;
   });
   MAP_SPAWN.office=wide?[2.32,2.64]:[1.95,2.35];
   MAP_MINI.office=wide?[1.98,1.45]:[1.35,1.85];
@@ -9544,13 +9543,13 @@ function buildClueProps(){
     return g;
   });
 }
-var stationMaps={},activeStation=null,officeProps,officeMeshes;
+var stationMaps={},activeStation=null,officeProps;
 function createWorld(id,name,tag,spawn,entry){
   var root=new THREE.Group();
   root.name=id;root.visible=false;scene.add(root);
   MAP_SPOTS[id]=[];MAP_ITEMS[id]=[];MAP_COLLIDERS[id]=[];MAP_ZONES[id]=[];
   MAP_SPAWN[id]=spawn;MAP_MINI[id]=spawn;
-  var world=stationMaps[id]={id:id,name:name,tag:tag,root:root,entry:entry,props:[],meshes:[],motion:[]};
+  var world=stationMaps[id]={id:id,name:name,tag:tag,root:root,entry:entry,props:[],motion:[]};
   world.landmark=function(key,label,x,z,w,d,height,side,colors){
     if(typeof height!=="number"||!isFinite(height))height=.5;
     if(!Array.isArray(side)||side.length<2)side=[0,1];
@@ -9569,11 +9568,10 @@ function createWorld(id,name,tag,spawn,entry){
   };
   world.prop=function(key,x,z,w,h){
     var g=new THREE.Group();g.position.set(x,0,z);root.add(g);
-    world.props.push({id:key,group:g,defX:x,defZ:z,defRot:0,w:w,d:w,h:h,col:null,surf:null});
+    world.props.push({id:key,group:g,w:w,d:w,h:h});
     return g;
   };
   world.finish=function(){
-    world.props.forEach(function(p){p.group.traverse(function(m){if(m.isMesh){m.userData.movableId=p.id;world.meshes.push(m);}});});
     world.items=defaultItemState(id);
   };
   return world;
@@ -10996,7 +10994,7 @@ function buildMarvelHQ(){
     ["ant","marvel","falcon"],Math.PI,0x2c2a3a,0xf2b705);
   heroPlant(shell,-10.3,6.9,1.05);heroPlant(shell,10.3,6.9,1.05);
   heroPlant(shell,-10.3,-7.2,.95,1.6);heroPlant(shell,10.3,-7.2,.95,1.6);
-  /* 可拖裝備箱 */
+  /* 固定裝備箱 */
   [[-3.3,6.9],[3.3,6.9],[-10.1,3.9],[10.1,3.9]].forEach(function(p,i){
     var pg=W.prop("hqbox"+i,p[0],p[1],.55,.55);
     pg.add(rbox(.55,.42,.55,.04,0x2c3648,0,.21,0),
@@ -11306,7 +11304,7 @@ function buildMarvelCity(){
   gate.add(box(2.3,.34,.34,0x2c3648,0,2.72,0));
   gate.add(heroGlow(.14,0xf2b705,0,2.72,-.2));
   heroPlant(shell,-10.35,7.35,1.0);heroPlant(shell,10.35,7.35,1.0);
-  /* 可拖路障與木箱 */
+  /* 固定路障與木箱 */
   [[-2.75,-5.95],[2.75,7.35],[-6.2,-4.7],[6.2,-4.7]].forEach(function(p2,i){
     var pg=W.prop("citybox"+i,p2[0],p2[1],.55,.55);
     if(i%2===0){pg.add(box(.72,.5,.32,0xe07b2a,0,.25,0),box(.74,.14,.34,0xffffff,0,.35,0),
@@ -11633,7 +11631,7 @@ function buildMarvelSpace(){
   });
   heroPlant(shell,-10.35,7.3,1.0);heroPlant(shell,10.35,7.3,1.0);
   heroPlant(shell,-4.35,-7.25,.85);heroPlant(shell,4.35,-7.25,.85);
-  /* 可拖太空箱 */
+  /* 固定太空箱 */
   [[-3.6,7.25],[6.1,7.25],[-4.6,-3.65],[4.6,-3.65]].forEach(function(p2,i){
     var pg=W.prop("spbox"+i,p2[0],p2[1],.55,.55);
     pg.add(rbox(.55,.44,.55,.05,0x3a4a6e,0,.22,0),
@@ -12903,7 +12901,7 @@ function* park(items) {
 }
 
 function initStations(){
-  officeProps=movableProps;officeMeshes=movableMeshes;
+  officeProps=mapProps;
   buildHome();buildOffice2();buildVale();buildMarvelHQ();buildMarvelCity();buildYangmei();buildMarvelSpace();buildOnePiece();buildInfinityCastle();initBattleFields();MAP_BASES=captureBases();
 }
 function switchWorld(base){
@@ -12912,9 +12910,7 @@ function switchWorld(base){
   officeGroup.visible=!activeStation;
   officeProps.forEach(function(p){p.group.visible=!activeStation;});
   Object.values(stationMaps).forEach(function(w){w.root.visible=w===activeStation;});
-  movableProps=activeStation?activeStation.props:officeProps;
-  movableMeshes=activeStation?activeStation.meshes:officeMeshes;
-  dragProp=null;dragPointerId=null;resetMovableProps();
+  mapProps=activeStation?activeStation.props:officeProps;
   var sea=false;
   ceilLight.position.set(0,2.72,.2);lampLight.position.set(-2.6,1.7,1.8);
   if(activeStation?.battleOnly){
@@ -13155,7 +13151,7 @@ function applyMap(base, state){
   prepareView();
   if(typeof startMapBgm==="function") startMapBgm(base);
   buildClueProps();
-  if(typeof registerMovableSurfaces==="function") registerMovableSurfaces();
+  registerMapProps();
   resetOfficeVisuals();
   menuMini.group.position.set(MAP_MINI[base][0],0,MAP_MINI[base][1]);
 }
@@ -13223,11 +13219,9 @@ function updateParticles(dt){
 }
 
 
-/* ================= 可移動的箱子與小道具 =================
-   靠近後用手指/滑鼠拖曳把東西移開，檢查後面/下面有沒有躲人；
-   位置會保留，多人連線同步給其他玩家 */
-var movableProps=[], movableMeshes=[];
-function makeMovableProp(id,kind,x,z,w,h,d,rot){
+/* ================= 固定場景道具，保留碰撞與可站立的頂面 ================= */
+var mapProps=[];
+function makeMapProp(id,kind,x,z,w,h,d,rot){
   var g=new THREE.Group();
   if(kind==="crate"){
     g.add(box(w,h,d,0x4a7a8a,0,h/2,0));
@@ -13248,143 +13242,29 @@ function makeMovableProp(id,kind,x,z,w,h,d,rot){
   }
   g.position.set(x,0,z); g.rotation.y=rot;
   scene.add(g);
-  var prop={ id:id, group:g, defX:x, defZ:z, defRot:rot, w:w, d:d, h:h, col:null, surf:null };
-  g.traverse(function(obj){ if(obj.isMesh){ obj.userData.movableId=id; movableMeshes.push(obj); } });
-  movableProps.push(prop);
-  return prop;
+  mapProps.push({id:id,group:g,original:[x,z,rot],w:w,d:d,h:h});
 }
-makeMovableProp("box1","box",1.3,-0.3,0.46,0.44,0.46,0.3);
-makeMovableProp("box2","box",-2.2,1.95,0.4,0.38,0.4,-0.25);
-makeMovableProp("box3","box",2.7,1.75,0.52,0.42,0.46,0.15);
-makeMovableProp("crate1","crate",-3.05,-0.95,0.44,0.4,0.44,0.1);
-makeMovableProp("bin1","bin",0.6,2.5,0.4,0.52,0.4,0);
-makeMovableProp("case1","case",1.75,-2.05,0.56,0.34,0.4,-0.2);
-function movableById(id){
-  for(var i=0;i<movableProps.length;i++) if(movableProps[i].id===id) return movableProps[i];
-  return null;
-}
-function updateMovableBounds(prop){
-  var rot=prop.group.rotation.y;
-  var c=Math.abs(Math.cos(rot)), sn=Math.abs(Math.sin(rot));
-  var hw=(c*prop.w+sn*prop.d)/2, hd=(sn*prop.w+c*prop.d)/2;
-  var x=prop.group.position.x, z=prop.group.position.z;
-  if(prop.col){ prop.col.minX=x-hw; prop.col.maxX=x+hw; prop.col.minZ=z-hd; prop.col.maxZ=z+hd; prop.col.minY=0; prop.col.maxY=prop.h; }
-  if(prop.surf){ prop.surf.minX=x-hw; prop.surf.maxX=x+hw; prop.surf.minZ=z-hd; prop.surf.maxZ=z+hd; prop.surf.top=prop.h; }
-  if(ghostNavCache&&ghostNavCache.meshes===MESH_COLLIDERS)ghostNavCache.grids[0]=null;
-}
-function registerMovableSurfaces(){
-  movableProps.forEach(function(prop){
-    if(prop.col){
-      var idx=colliders.indexOf(prop.col);
-      if(idx>=0){ colliders.splice(idx,1); COLLIDER_TOPS.splice(idx,1); }
-      var midx=MESH_COLLIDERS.indexOf(prop.col);
-      if(midx>=0) MESH_COLLIDERS.splice(midx,1);
-    }
-    prop.col={ minX:0,maxX:0,minZ:0,maxZ:0,minY:0,maxY:prop.h,mesh:prop.group };
-    colliders.push(prop.col);
+makeMapProp("box1","box",1.3,-0.3,0.46,0.44,0.46,0.3);
+makeMapProp("box2","box",-2.2,1.95,0.4,0.38,0.4,-0.25);
+makeMapProp("box3","box",2.7,1.75,0.52,0.42,0.46,0.15);
+makeMapProp("crate1","crate",-3.05,-0.95,0.44,0.4,0.44,0.1);
+makeMapProp("bin1","bin",0.6,2.5,0.4,0.52,0.4,0);
+makeMapProp("case1","case",1.75,-2.05,0.56,0.34,0.4,-0.2);
+function registerMapProps(){
+  mapProps.forEach(function(prop){
+    const {position,rotation}=prop.group;
+    const c=Math.abs(Math.cos(rotation.y)), s=Math.abs(Math.sin(rotation.y));
+    const hw=(c*prop.w+s*prop.d)/2, hd=(s*prop.w+c*prop.d)/2;
+    const bounds={minX:position.x-hw,maxX:position.x+hw,minZ:position.z-hd,maxZ:position.z+hd};
+    // 各地圖會保留 colliders，重回同一張地圖時沿用原本的索引。
+    const index=prop.col?colliders.indexOf(prop.col):-1;
+    prop.col={...bounds,minY:0,maxY:prop.h,mesh:prop.group};
+    const slot=index<0?colliders.length:index;
+    colliders[slot]=prop.col;
+    COLLIDER_TOPS[slot]=[prop.h];
     MESH_COLLIDERS.push(prop.col);
-    COLLIDER_TOPS[colliders.length-1]=[prop.h];   /* 也可以跳上去站 */
-    prop.surf={ minX:0,maxX:0,minZ:0,maxZ:0,top:prop.h };
-    SURFACES.push(prop.surf);
-    updateMovableBounds(prop);
+    SURFACES.push({...bounds,top:prop.h});
   });
-}
-function resetMovableProps(){
-  movableProps.forEach(function(prop){
-    prop.group.position.set(prop.defX,0,prop.defZ);
-    prop.group.rotation.y=prop.defRot;
-    updateMovableBounds(prop);
-  });
-}
-function mpSendProp(prop){
-  if(!G.multi || typeof mp==="undefined" || (!mp.peer&&!pcSession)) return;
-  var msg={ type:"propMove", id:prop.id,
-    x:Math.round(prop.group.position.x*100)/100,
-    z:Math.round(prop.group.position.z*100)/100 };
-  if(mp.isHost) mpBroadcast(msg); else mpSend(msg);
-}
-function mpApplyPropMove(id,x,z){
-  var prop=movableById(id);
-  if(!prop) return;
-  prop.group.position.x=clamp(x,.3-ROOM.x,ROOM.x-.3);
-  prop.group.position.z=clamp(z,.25-ROOM.z,ROOM.z-.25);
-  updateMovableBounds(prop);
-}
-var dragProp=null, dragPointerId=null, dragOffset={x:0,z:0}, dragSyncAcc=0;
-var floorRaycaster=new THREE.Raycaster();
-function floorPointAt(x,y){
-  /* 3D：手指位置投射到地板平面，拖箱子/道具時用 */
-  var ndc=new THREE.Vector2((x/window.innerWidth)*2-1,-(y/window.innerHeight)*2+1);
-  floorRaycaster.setFromCamera(ndc,camera);
-  var o=floorRaycaster.ray.origin, d=floorRaycaster.ray.direction;
-  if(Math.abs(d.y)<0.0001) return null;
-  var t=-o.y/d.y;
-  if(t<0) return null;
-  return { x:o.x+d.x*t, z:o.z+d.z*t };
-}
-function propCollides(prop,x,z){
-  var rot=prop.group.rotation.y;
-  var c=Math.abs(Math.cos(rot)), sn=Math.abs(Math.sin(rot));
-  var hw=(c*prop.w+sn*prop.d)/2-0.02, hd=(sn*prop.w+c*prop.d)/2-0.02;
-  for(var i=0;i<colliders.length;i++){
-    var col=colliders[i];
-    if(col===prop.col) continue;
-    if(x+hw>col.minX && x-hw<col.maxX && z+hd>col.minZ && z-hd<col.maxZ) return true;
-  }
-  return false;
-}
-function tryStartPropDrag(e){
-  if(dragProp) return true;
-  if(G.phase==="menu"||G.phase==="end"||G.phase==="caught") return false;
-  /* 3D：點在箱子/小道具上就拖開檢查（射線判定，點附近也算） */
-  var prop=null, bestPd=1e9;
-  var ndc=new THREE.Vector2((e.clientX/window.innerWidth)*2-1,-(e.clientY/window.innerHeight)*2+1);
-  floorRaycaster.setFromCamera(ndc,camera);
-  (movableProps||[]).forEach(function(pr){
-    if(!pr.group || !pr.group.visible) return;
-    var hits=floorRaycaster.intersectObject(pr.group,true);
-    if(hits.length && hits[0].distance<bestPd){ bestPd=hits[0].distance; prop=pr; }
-  });
-  if(!prop){
-    /* 手指沒正中道具時，點在道具螢幕位置附近也拖得動 */
-    var bestPx=64;
-    (movableProps||[]).forEach(function(pr){
-      if(!pr.group || !pr.group.visible) return;
-      var pp=projectToScreen(new THREE.Vector3(pr.group.position.x,pr.h/2,pr.group.position.z));
-      var pd=Math.hypot(e.clientX-pp.x,e.clientY-pp.y);
-      if(pd<bestPx){ bestPx=pd; prop=pr; }
-    });
-  }
-  if(!prop) return false;
-  var dist=Math.hypot(prop.group.position.x-playerPos.x,prop.group.position.z-playerPos.z);
-  if(dist>1.75){ showToast("走近一點，才能用手把道具移開",1600); return false; }
-  var pt=floorPointAt(e.clientX,e.clientY);
-  if(!pt) return false;
-  dragProp=prop; dragPointerId=e.pointerId;
-  dragOffset={ x:prop.group.position.x-pt.x, z:prop.group.position.z-pt.z };
-  ensureAudio(); sfxPop();
-  e.preventDefault();
-  return true;
-}
-function propDragMove(e){
-  if(!dragProp || e.pointerId!==dragPointerId) return false;
-  var pt=floorPointAt(e.clientX,e.clientY);
-  if(pt){
-    var nx=clamp(pt.x+dragOffset.x,.3-ROOM.x,ROOM.x-.3);
-    var nz=clamp(pt.z+dragOffset.z,.25-ROOM.z,ROOM.z-.25);
-    if(!propCollides(dragProp,nx,dragProp.group.position.z)) dragProp.group.position.x=nx;
-    if(!propCollides(dragProp,dragProp.group.position.x,nz)) dragProp.group.position.z=nz;
-    updateMovableBounds(dragProp);
-    var now=performance.now();
-    if(now-dragSyncAcc>90){ dragSyncAcc=now; mpSendProp(dragProp); }
-  }
-  e.preventDefault();
-  return true;
-}
-function propDragEnd(e){
-  if(!dragProp || e.pointerId!==dragPointerId) return;
-  mpSendProp(dragProp);   /* 最終位置同步給其他玩家 */
-  dragProp=null; dragPointerId=null;
 }
 
 /* ================= 音效（Web Audio 合成） ================= */
@@ -15227,14 +15107,6 @@ function joyStart(e){
   // 觸點就是原點，靠邊按下時也不會自己走動。一次量出縮放，拖曳時不重讀版面。
   joyBase={touch,turnRate:0,x:touch?e.clientX:cx,y:touch?e.clientY:cy,scale:r.width/joyEl.offsetWidth,radius:Math.max(1,r.width/2-8)};
   joyId=e.pointerId;
-  if(touch&&!duel&&!paintMode){
-    // 先按住場景再推搖桿時，原本那一指仍可滑動看四周。
-    cancelPropHold();
-    if(dragProp&&dragPointerId===lookId){
-      lookLast=lookPointers[lookId]||lookLast;
-      propDragEnd({pointerId:lookId});lookStart=null;
-    }
-  }
   try{e.currentTarget.setPointerCapture(joyId)}catch{}
   if(touch)joyEl.style.translate=(e.clientX-cx)+"px "+(e.clientY-cy)+"px";
   joyEl.classList.add("held");
@@ -15276,11 +15148,7 @@ window.addEventListener("pointerup",joyEnd);
 window.addEventListener("pointercancel",joyEnd);
 
 var lookId=null, lookLast={x:0,y:0}, lookStart=null;
-var lookPointers={}, pinchDist=0, propHold=null;
-function cancelPropHold(){
-  if(propHold) clearTimeout(propHold.timer);
-  propHold=null;
-}
+var lookPointers={}, pinchDist=0;
 renderer.domElement.addEventListener("contextmenu",function(e){e.preventDefault();});
 function zoomBy(factor){
   /* 雙指捏合：張開拉近看人物、合起拉遠看周圍（鬼和躲的人都可以） */
@@ -15292,8 +15160,8 @@ function gamePointerDown(e){
   if(inThumbArea(e)&&(joyStart(e)||split))return;
   // 左拇指落在搖桿旁時，右手仍能轉向。保留上方與右側的雙指縮放。
   const nearPad=split&&e.clientX<innerWidth*.5&&e.clientY>=innerHeight*.45;
+  if(Object.keys(lookPointers).length>=2)return;
   if(split){
-    if(Object.keys(lookPointers).length>=2)return;
     if(nearPad&&(duel.trigger!==undefined||duel.throwAim))return;
     if(lookId!==null&&(nearPad||lookStart?.nearPad)){
       if(nearPad&&(!lookStart?.nearPad||e.clientX<=lookStart.x))return;
@@ -15307,18 +15175,6 @@ function gamePointerDown(e){
     lookPointers[bodyPaintId]=bodyPaintLast||{x:e.clientX,y:e.clientY};
     bodyPaintId=null; bodyPaintLast=null;
   }else if(!Object.keys(lookPointers).length && tryStartBodyPaint(e)) return;   /* 在小人身上按：直接上色，不轉視角 */
-  // 手機滑動優先調整視角。停下來長按才搬箱子，移動中不搶走右手手勢。
-  if(!duel&&(G.mode==="seek"||(G.mode==="hide"&&!paintMode&&e.pointerType==="touch"))){
-    cancelPropHold();
-    if(dragProp) propDragEnd({pointerId:dragPointerId});
-    if(Object.keys(lookPointers).length>=2) return;
-    if(!joyBase?.touch&&!Object.keys(lookPointers).length&&e.button===0){
-      propHold={x:e.clientX,y:e.clientY,timer:setTimeout(function(){
-        propHold=null;
-        if(lookId===e.pointerId&&!joyBase?.touch&&!paintMode&&activePlay())tryStartPropDrag(e);
-      },300)};
-    }
-  }else if(!duel && (!paintMode || !Object.keys(lookPointers).length) && tryStartPropDrag(e)) return;    /* 在箱子/道具上按：拖開檢查，不轉視角 */
   if(duel)duel.lookAtTime=e.timeStamp;
   else if(hideCanFire())hideShots.lookAtTime=e.timeStamp;
   lookPointers[e.pointerId]={x:e.clientX,y:e.clientY};
@@ -15336,9 +15192,6 @@ renderer.domElement.addEventListener("pointerdown",gamePointerDown);
 renderer.domElement.addEventListener("pointermove",function(e){
   if(e.pointerId===joyId){joyMove(e);return;}
   if(bodyPaintMove(e)) return;   /* 塗抹中：畫面不滑動 */
-  if(propHold && Math.hypot(e.clientX-propHold.x,e.clientY-propHold.y)>7) cancelPropHold();
-  if(dragProp && e.pointerId===dragPointerId) lookPointers[e.pointerId]={x:e.clientX,y:e.clientY};
-  if(propDragMove(e)) return;    /* 搬東西中：畫面不滑動 */
   if(lookPointers[e.pointerId]) lookPointers[e.pointerId]={x:e.clientX,y:e.clientY};
   var ids=Object.keys(lookPointers);
   if(ids.length===2){
@@ -15369,13 +15222,11 @@ renderer.domElement.addEventListener("pointermove",function(e){
 });
 function lookEnd(e){
   if(e.pointerId===joyId){joyEnd(e);return;}
-  if(e.type==="pointerup"&&e.button===0&&lookId===e.pointerId&&lookStart&&!dragProp&&
+  if(e.type==="pointerup"&&e.button===0&&lookId===e.pointerId&&lookStart&&
      performance.now()-lookStart.t<280&&Math.hypot(e.clientX-lookStart.x,e.clientY-lookStart.y)<6&&hideCanFire())pressAction();
   bodyPaintEnd(e);
-  propDragEnd(e);
   if(!lookPointers[e.pointerId]) return;
   lookStart=null;
-  cancelPropHold();
   delete lookPointers[e.pointerId];
   var remaining=Object.keys(lookPointers);
   if(remaining.length===1){
@@ -15443,7 +15294,6 @@ function resetCommon(){
   G.hideDist=1.5; G.hideDistTarget=1.5; camYawSm=camYaw; camPitchSm=camPitch; camDistSm=1.5; camTargetY=null;
   eyeTilt=eyeSm=0;   /* 新的一局回到平常視角，不沿用上局的仰角或俯角 */
   paintFrontZoom=false; paintFarZoom=false; paintZoomSaved=null; paintZoomActive=false; paintZoomManual=false;   /* 新的一局不帶上一局繪圖拉近與記住的原距離 */
-  if(typeof resetMovableProps==="function") resetMovableProps();
   $("btnAction").style.display="";
   hidePalette();
   playerPos.set(MAP_SPAWN[currentBase][0],0,MAP_SPAWN[currentBase][1]); playerFace=Math.PI;
@@ -20090,7 +19940,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-296）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-297）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -20849,7 +20699,7 @@ function mpPlayerLeft(id){
 }
 function mpRoundMsg(msg){
   /* 座標取小數三位，減少位置更新佔用的頻寬。 */
-  if(msg&&(msg.type==="state"||msg.type==="foundClaim"||msg.type==="propMove"||msg.type==="whistle")){
+  if(msg&&(msg.type==="state"||msg.type==="foundClaim"||msg.type==="whistle")){
     ["x","y","z","face"].forEach(function(k){
       if(isFinite(msg[k])) msg[k]=Math.round(msg[k]*1000)/1000;
     });
@@ -20934,7 +20784,7 @@ function mpSend(msg,priority=false){
     }
     /* 房主失聯超過 4 秒：位置/揮打/口哨/保護色/抓人判定改直接互傳，
        其他人畫面繼續動、接手的新房主也收得到，不用凍住等接手 */
-    var directTypes={ state:1, paint:1, swing:1, whistle:1, propMove:1, foundClaim:1 };
+    var directTypes={ state:1, paint:1, swing:1, whistle:1, foundClaim:1 };
     if(directTypes[msg.type]&&mp.welcomed&&mp.hostSeenAt&&Date.now()-mp.hostSeenAt>4000){
       if(!msg.from) msg.from=mp.myId;
       msg.direct=true;
@@ -21577,9 +21427,6 @@ function mpHostHandle(msg,fromId){
     if(!msg.direct) mpBroadcastMove({ type:"state", from:fromId, tick:msg.tick, x:msg.x, y:msg.y, z:msg.z, face:msg.face,
       hidden:msg.hidden, found:msg.found, pose:msg.pose, style:msg.style, climb:msg.climb, jump:msg.jump, run:msg.run,
       name:msg.name, role:msg.role, seekerId:mp.seekerId, seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length },fromId);
-  }else if(msg.type==="propMove"){
-    if(msg.from!==mp.myId) mpApplyPropMove(msg.id,msg.x,msg.z);
-    if(!msg.direct) mpBroadcast({ type:"propMove", id:msg.id, x:msg.x, z:msg.z },fromId);
   }else if(msg.type==="whistle"){
     /* 房主（鬼）聽到，音量依距離；再轉給其他躲的人聽，不提示方向/位置 */
     hearWhistle(fromId,msg.x,msg.z);
@@ -21796,8 +21643,6 @@ function mpDispatch(msg,fromId){
     if(msg.from&&msg.from!==mp.myId) mpApplyState(msg.from,msg);
   }else if(msg.type==="paint"){
     if(msg.from&&msg.from!==mp.myId) mpApplyRemotePaint(msg.from,msg.parts);
-  }else if(msg.type==="propMove"){
-    mpApplyPropMove(msg.id,msg.x,msg.z);
   }else if(msg.type==="whistle"){
     if(msg.from!==mp.myId) hearWhistle(msg.from,msg.x,msg.z);
   }else if(msg.type==="swing"){
@@ -23012,7 +22857,7 @@ function showHideRules(container,solo){
       <summary>躲藏與抓人技巧</summary>
       <dl>
         <dt>搖桿</dt><dd>左右推轉身，斜前推轉彎，往後拉倒退。爬牆或手動瞄準時，左右推可平移。</dd>
-        <dt>視角</dt><dd>走路時右手上滑抬頭、下滑低頭。停下來長按箱子就能拖動。</dd>
+        <dt>視角</dt><dd>走路時右手上滑抬頭、下滑低頭。</dd>
       </dl>
       <h4>怎麼躲</h4>
       <dl>
@@ -24968,7 +24813,7 @@ function resolvePlayerPoseCollision(){
 function steerWalk(dt){
   if(!joyBase?.touch)return null;
   const {x,y}=joyVec;
-  const aiming=lookId!==null||pinchDist>0||dragProp||
+  const aiming=lookId!==null||pinchDist>0||
     (duel?waterHeld()||duel.scope||duel.throwAim:hideShots.trigger!==null||(keys.e&&G.mode==="seek"));
   if(aiming||(!x&&!y)||G.climb||G.checking||G.jumpT>0||paintMode||peekGhostId||
      G.mpFound||G.endPending||paused||!activePlay()||!$("options").hidden||document.hidden||
@@ -25268,7 +25113,7 @@ function updateTimers(dt){
     if(G.timeLeft<=0 && !G.endPending){
       G.timeLeft=0;
       var left=hiders.filter(function(c){ return !c.found; }).map(function(c){ return c.name; }).join("、");
-      endGame(false,""+fmtTime(seekSecs())+"到了！","還有小小人物沒被找到："+left+"。他們可以躲在任何位置，只是保護色跟背景融在一起。下次仔細看物件旁邊、角落的小小身影，記得把小道具拖開檢查後面！");
+      endGame(false,""+fmtTime(seekSecs())+"到了！","還有小小人物沒被找到："+left+"。他們可以躲在任何位置，只是保護色跟背景融在一起。下次別忘了看看箱子後面和牆角！");
     }
   }else if(G.phase==="hidePhase"){
     if(G.timeLeft<=0){
@@ -25413,7 +25258,7 @@ function updatePrompt(){
       hideGunButton();
       btn.classList.remove("dim");
       text=G.phase==="hidePhase" ? "每按一次「換槍」就能換一款，倒數結束後開始找人"
-        : "滑動畫面瞄準，按住發射或 E 鍵連射。長按道具可拖開。";
+        : "滑動畫面瞄準，按住發射或 E 鍵連射。";
     }else if(G.mpFound){
       btn.style.display="none";
       text="你被水槍射中了，可以選擇觀戰視角";
@@ -25436,7 +25281,7 @@ function updatePrompt(){
     btn.style.display="";
     hideGunButton();
     btn.classList.remove("dim");
-    text="滑動畫面瞄準，按住發射或 E 鍵連射。長按道具可拖開。";
+    text="滑動畫面瞄準，按住發射或 E 鍵連射。";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && !G.hiddenSpot){
     btn.style.display="none";   /* 躲藏不用按按鈕，站好就好 */
     text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點下面「繪圖」上色";
@@ -25727,9 +25572,8 @@ function tickTasks(dt){
 function stopInput(){
   hideShots.trigger=null;waterRelease();if(duel)delete duel.mouseFire;
   moveVel.x=0;moveVel.z=0;
-  keys={};joyEnd();lookPointers={};lookId=lookStart=null;pinchDist=0;cancelPropHold();
+  keys={};joyEnd();lookPointers={};lookId=lookStart=null;pinchDist=0;
   if(duel)cancelGrenade();
-  if(dragProp)propDragEnd({pointerId:dragPointerId});
   if(bodyPaintId!==null)bodyPaintEnd({pointerId:bodyPaintId});
 }
 // 沿用連線探測的往返時間，只有打開設定才更新文字。
@@ -25886,7 +25730,7 @@ function prepareView(){
     if(child.userData.scenery)return;
     if((child.visible||overhead.includes(child)) && (child.isGroup || (child.isMesh && child.geometry.type!=="PlaneGeometry" && child.material.side!==THREE.BackSide)))occlusionTargets.push(child);
   });
-  if(!activeStation)movableProps.forEach(function(p){occlusionTargets.push(p.group);});
+  if(!activeStation)mapProps.forEach(function(p){occlusionTargets.push(p.group);});
 }
 function fadeBlockers(dt){
   if(!activePlay()){clearFade();return;}
@@ -26516,7 +26360,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-296";
+  var BUILD="1219-297";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

@@ -2,6 +2,7 @@
 const run=require('./grenade.cjs'),assert=require('node:assert/strict')
 
 function controls(){
+  const box=()=>mapProps.find(p=>p.id==='books')
   const state=()=>({
     y:camera.getWorldDirection(new THREE.Vector3()).y,
     z:playerPos.z,yaw:camYaw,zoom:G.hideDistTarget,
@@ -13,11 +14,15 @@ function controls(){
       if(mode==='hide')startHide()
       else startSeek()
       updatePrompt()
-      // A level lane keeps collisions and furniture dragging out of the test.
+      // Isolate the solo camera checks. Multiplayer uses the real map colliders.
       MESH_COLLIDERS=[];colliders=[];SURFACES=[];COLLIDER_TOPS=[]
     },
-    lane(){
-      playerPos.set(0,0,0);player.group.position.copy(playerPos)
+    lane(byBox){
+      if(byBox){
+        const p=box().group.position
+        playerPos.set(p.x-.42,0,p.z+.48)
+      }else playerPos.set(0,0,0)
+      player.group.position.copy(playerPos)
       moveVel.x=moveVel.z=camYaw=eyeTilt=eyeSm=0
       playerFace=Math.PI
       G.hideDist=G.hideDistTarget=1.5
@@ -25,17 +30,15 @@ function controls(){
       return state()
     },
     box(){
-      const prop=movableProps[0]
-      prop.group.visible=true
-      prop.group.position.set(.42,0,-.48)
-      prop.group.updateMatrixWorld(true)
+      const prop=box()
+      if(!prop.group.visible)throw Error('Expected visible storage box')
+      prop.group.updateWorldMatrix(true,true)
       camera.updateMatrixWorld()
-      const point=prop.group.position.clone()
-      point.y=prop.h/2
+      const point=new THREE.Box3().setFromObject(prop.group).getCenter(new THREE.Vector3())
       const pt=point.project(camera)
       return {x:(pt.x+1)*innerWidth/2,y:(1-pt.y)*innerHeight/2,id:2}
     },
-    dragging:()=>!!dragProp,
+    props:()=>mapProps.map(p=>({id:p.id,pos:p.group.position.toArray()})),
     step(frames){
       for(let i=0;i<frames;i++){updatePlayer(1/60);updateCamera(1/60)}
       return state()
@@ -98,22 +101,37 @@ async function scenario({a,b,send,epoch,pages}){
   await a('setup',{...config,host:true})
   await send(a,b);await send(b,a)
   assert(await page.evaluate(()=>G.multi&&G.mode==='hide'))
-  await a('lane')
+  const initial=await a('props'),guest=await b('props')
+  assert(initial.some(p=>p.id==='books')&&guest.some(p=>p.id==='books'))
+  const start=await a('lane',true)
   const box=await a('box'),pad={x:78,y:397,id:1}
   await touch('touchStart',pad)
   await touch('touchStart',pad,box)
   await page.waitForTimeout(375)
-  assert.equal(await a('dragging'),false,'Walking took hold of the box')
+  assert.deepEqual(await a('props'),initial,'Holding a box with the other thumb on the stick')
   await touch('touchMove',{...pad,y:315},{...box,y:box.y-175})
   const walking=await a('step',26)
-  assert(walking.y>.08&&walking.z<-.15,'Cannot look up while walking past a box')
+  assert(walking.y>.08&&walking.z<start.z-.15,'Cannot look up while walking past a box')
   await touch('touchEnd')
-  await a('lane')
+  assert.deepEqual(await a('props'),initial,'Walking moved the box')
+  const stopped=await a('lane',true)
   const stationary=await a('box')
   await touch('touchStart',stationary)
-  await page.waitForFunction(()=>!!dragProp,null,{timeout:2000})
+  await page.waitForTimeout(375)
+  await touch('touchMove',{...stationary,x:stationary.x-90,y:stationary.y-45})
+  const turned=await a('step',18)
+  assert(Math.abs(turned.yaw-stopped.yaw)>.1,'Holding a box blocked camera rotation')
+  assert.deepEqual(await a('props'),initial,'Dragging after a long press moved the box')
   await touch('touchEnd')
-  assert.equal(await a('dragging'),false)
-  console.log('PASS multiplayer hider camera over a box and stationary hold to drag')
+  assert.deepEqual(await a('props'),initial,'Releasing a long press moved the box')
+  assert(!(await a('drain')).some(m=>m.type==='propMove'),'Local drag broadcast a prop position')
+  // Exercise both receiver paths with the old client message format.
+  const legacy=initial.map(({id})=>({type:'propMove',id,x:.78,z:-2.4}))
+  await a('receive',legacy.map(m=>({...m,from:'b'})))
+  await b('receive',legacy.map(m=>({...m,from:'a'})))
+  assert.deepEqual(await a('props'),initial,'Host accepted a legacy prop move')
+  assert.deepEqual(await b('props'),guest,'Guest accepted a legacy prop move')
+  assert(!(await a('drain')).some(m=>m.type==='propMove'),'Host relayed a legacy prop move')
+  console.log('PASS multiplayer camera over fixed props, stationary long press, legacy packets ignored')
 }
 run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})

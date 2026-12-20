@@ -142,7 +142,7 @@ window.pcRoom=function(code,deliver,changed){
       }
       return;
     }
-    if(!G.multi||!["state","battleSwing","battleThrow","paint","swing","whistle","propMove","foundClaim"].includes(m.type))return;
+    if(!G.multi||!["state","battleSwing","battleThrow","paint","swing","whistle","foundClaim"].includes(m.type))return;
     if(m.type==="state"){
       if(![m.x,m.y,m.z,m.face].every(Number.isFinite)||Math.abs(m.x)>ROOM.x+.5||Math.abs(m.z)>ROOM.z+.5||m.y<-.5||m.y>ROOM.h+3)return;
       m.found=!!mp.foundIds[id];m.tick=Date.now();m.packed=true;
@@ -151,7 +151,7 @@ window.pcRoom=function(code,deliver,changed){
     if(m.type==="battleSwing"&&![m.face,m.pitch,m.seq].every(Number.isFinite))return;
     if(m.type==="battleThrow"&&![m.face,m.range,m.n].every(Number.isFinite))return;
     if(m.type==="foundClaim"&&!player(m.targetId))return;
-    if(m.type==="propMove"||m.type==="whistle"){
+    if(m.type==="whistle"){
       if(!Number.isFinite(m.x)||!Number.isFinite(m.z)||Math.abs(m.x)>ROOM.x+1||Math.abs(m.z)>ROOM.z+1)return;
     }
     if(m.type==="paint"){
