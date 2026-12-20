@@ -56,8 +56,8 @@ function install(extra){
     flat:()=>{
       // Isolate a level test lane and keep weapon drops out of the way.
       MESH_COLLIDERS.length=0;SURFACES.length=0
-      for(const d of duel.drops)d.until=duel.at+120000
-      for(const d of duel.supplies)d.until=duel.at+120000
+      for(const d of duel.drops)d.until=duel.at+180000
+      for(const d of duel.supplies)d.until=duel.at+180000
       prefs.autoFire=false;position()
       return [0,.5,1,1.5,1.99,2,2.5].map(grenadeDamage)
     },
@@ -164,7 +164,7 @@ async function run(extra,scenario){
     const start=(await send(a,b)).find(m=>m.type==='start')
     assert(start?.battle,'No battle start packet')
     assert.equal(start.fightAt-start.hostNow,3000)
-    assert.equal(start.endsAt-start.fightAt,120000)
+    assert.equal(start.endsAt-start.fightAt,180000)
     await send(b,a)
     const button=pages[1].locator('#btnGrenade')
     const step=async t=>{await both('tick',t);await send(a,b);await b('tick',t)}

@@ -107,7 +107,7 @@ function install(){
    advance(dt)
  }
  function read(){
-   return {used:ids.map(id=>duel.throws[id]||0),phase:G.phase,rev:duel.rev,hp:ids.map(id=>duel.hp[id]),kills:[...duel.kills],result:$("endTitle").textContent}
+   return {used:ids.map(id=>duel.throws[id]||0),phase:G.phase,overtime:!!duel.overtime,rev:duel.rev,hp:ids.map(id=>duel.hp[id]),kills:[...duel.kills],result:$("endTitle").textContent}
  }
  function attach(j,route){
    const id=ids[j],c={id,pong:-Infinity}
@@ -124,6 +124,7 @@ function install(){
  }
  window.eight={
    setup,attach,ping,direct,frame,read,findLanes,position,
+   ended:()=>G.phase==="end",
    toss:()=>tossGrenade(),
    presence:()=>mpRelayHostPresence(true),
    held:()=>mpUseRelay(),
@@ -137,13 +138,14 @@ function install(){
 
 // 同一個上傳佇列供每位玩家的 WebRTC 和中繼連線共用。
 // 直連單程 30 ± 5 ms，中繼單程 70 ± 20 ms，保留各通道的傳送順序。
-function run({duration=12,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false,bombs=false,map="yangmei"}){
+function run({duration=12,fullMatch=false,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false,bombs=false,map="yangmei"}){
  const ids=Array.from({length:8},(_,i)=>"u1234567890"+(10+i))
  const clients=Array.from(document.querySelectorAll("iframe"),f=>f.contentWindow.eight)
  const topics=[],decoder=new TextDecoder(),pending=[],queue=[],last=new Map()
  const busy=clients.map(()=>0),buffer=clients.map(()=>0),direct=[],held=[]
  let now=0,seed=521
- const end=3000+duration*1000
+ const regulationEnd=3000+(fullMatch?180:duration)*1000
+ let end=regulationEnd,tied=null
  const jitter=ms=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/2147483648-1)*ms
  function upload(i,len,dc){
    // 限速單位是每毫秒的 byte，10 代表每秒 10 KB 的遊戲資料。
@@ -211,7 +213,17 @@ function run({duration=12,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false,
      clients.forEach(c=>c.position(lanes))
    }
    if(bombs&&step===240)clients.forEach(c=>c.toss())
-   if(now<end||duration===120&&now===end)clients.forEach(c=>c.frame(now,1/60))
+   if(now<end||fullMatch&&now===end){
+     if(fullMatch&&now===regulationEnd){
+       const [a,b]=host.read().kills
+       tied=a===b
+       if(tied)end+=60000
+     }
+     host.frame(now,1/60)
+     // 結算後只送達在途封包，不再開火、送心跳或採樣已關閉的直連。
+     if(fullMatch&&host.ended()){end=now;continue}
+     for(let i=1;i<clients.length;i++)clients[i].frame(now,1/60)
+   }
  }
  const all=clients.map(c=>c.stats())
  const hit=new Map(all[0].states.map(([t,r])=>[r,t]))
@@ -223,7 +235,7 @@ function run({duration=12,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false,
  const guests=all.slice(1)
  const moves=guests.map(s=>p95(s.marks.filter(([t,i])=>!i&&t>=3500&&t<end).map(m=>m[2])))
  const states=guests.map(s=>p95(s.states.map(([t,r])=>t-hit.get(r)).filter(Number.isFinite)))
- return {held,direct,motion:Math.max(...moves),hp:Math.max(...states),pending:queue.length,
+ return {held,direct,tied,playedMs:end-3000,motion:Math.max(...moves),hp:Math.max(...states),pending:queue.length,
    played:all.every(s=>s.human&&s.seq>0),final:clients.map(c=>c.read())}
 }
 
@@ -233,7 +245,7 @@ async function main(){
    {name:"無限城限速再恢復",map:"infinity",cap:10,start:5250,stop:10000,duration:30},
    {name:"8 人同時投擲",bombs:true},
    {name:"8 人同時投擲並限速",cap:10,bombs:true},
-   {name:"正常網路",duration:120},
+   {name:"正常網路完整對戰",fullMatch:true},
    {name:"單一玩家延遲偏高",badPeer:7},
    {name:"房主上傳 10 KB/s",cap:10},
    {name:"看不到直連佇列",cap:10,blind:true},
@@ -251,7 +263,17 @@ async function main(){
      if(!options.cap){
        assert(v.held.every(n=>!n),"不能誤切整房")
        assert(v.direct.every(n=>n===(options.badPeer?6:7)))
-       if(options.duration===120)assert.equal(v.final[0].phase,"end")
+       if(options.fullMatch){
+         const state=v.final[0]
+         assert.equal(state.phase,"end")
+         assert.equal(state.overtime,v.tied,"正規賽結束時平手才延長一次")
+         if(!v.tied)assert.equal(v.playedMs,180000)
+         else{
+           assert(v.playedMs>=180000&&v.playedMs<=240000)
+           if(v.playedMs<240000)
+             assert(state.hp.slice(0,4).every(n=>n===0)||state.hp.slice(4).every(n=>n===0),"延長賽僅在一隊全滅時提前結束")
+         }
+       }
      }else{
        assert(v.held.includes(8),"所有人都應收到中繼通知")
        if(options.stop){

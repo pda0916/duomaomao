@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-288">
+<meta name="build-version" content="1219-289">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -537,7 +537,20 @@
 #battleTimer{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 2px 3px #08182e42);white-space:nowrap}
 #battleTimer .timeBox{display:grid;justify-items:center;min-width:82px;border-radius:13px;background:#10192df5;box-shadow:inset 0 0 0 1px #ffffff33;padding:5px 0;gap:2px;z-index:1}
 #battleClock{font:900 26px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.3px}
-#battleClock.urgent{color:#ff6868}
+#battleTimer.finalMinute .timeBox{position:relative;background:linear-gradient(180deg,#5b291c,#321622);box-shadow:inset 0 0 0 1.5px #ff9955,0 0 11px #fa652a55}
+#battleTimer.finalMinute #battleClock{color:#ffdc87}
+#battleTimer.finalMinute #battlePhase{color:#ffe7cb;letter-spacing:.5px;padding-left:0}
+#battleTimer.finalMinute .timeBox:after{content:"";position:absolute;bottom:1px;left:14%;width:72%;height:3px;transform:scaleX(var(--clockLeft));border-radius:3px;background:#ffbf56}
+#battleTimer.overtime .timeBox,#battleTimer.lastTen .timeBox{background:linear-gradient(180deg,#991e38,#510e27);box-shadow:inset 0 0 0 1.5px #ff8c94,0 0 13px #ff264b66}
+#battleTimer.overtime #battleClock,#battleTimer.lastTen #battleClock{color:#fff}
+#battleTimer.overtime #battlePhase{letter-spacing:2px;color:#ffe091}
+#battleTimer.overtime .timeBox:after,#battleTimer.lastTen .timeBox:after{background:#ff9b8d}
+@media(prefers-reduced-motion:no-preference){
+  #battleTimer.finalMinute .timeBox:after{transition:transform .4s linear}
+  #battleTimer.finalMinute .timeBox:before{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid #ff9f51;animation:clockPulse 1.25s ease-out infinite}
+  #battleTimer.overtime .timeBox:before,#battleTimer.lastTen .timeBox:before{border-color:#ff8493;animation-duration:.8s}
+}
+@keyframes clockPulse{from{opacity:.85;transform:scale(1)}to{opacity:0;transform:scale(1.11,1.18)}}
 #battlePhase{font-size:11px;letter-spacing:2px;padding-left:2px;color:#a4f8e3}
 .preparing #battleTimer .timeBox{background:#ffce55;color:#1b2037;box-shadow:inset 0 0 0 2px #fff1af}
 .preparing #battlePhase{color:inherit}
@@ -1101,7 +1114,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-288</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-289</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6165,7 +6178,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-288"></script>
+<script src="arena.js?v=1219-289"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -14024,7 +14037,7 @@ function bgmIntensity(){
     if(mpHostNow()<duel.at)return 0;
     left=duelTime()/1000;
   }
-  return left>0&&left<=20?3:duel?2:1;
+  return left>0&&left<=(duel?60:20)?3:duel?2:1;
 }
 // 主題、回答、變奏、副歌、間奏、再現。下一輪讓不同樂器接手旋律。
 const BGM_FORM=[0,1,0,2,3,1,2,3, 1,0,3,2,0,3,2,1];
@@ -14085,13 +14098,14 @@ function bgmStep(cfg,b,i,t,unit,intensity){
     bgmPlay(voice,m,t,unit*run(rhythm)*.92,accent*(arp?.017:.02),back);
   }
   // 不同場景的打擊樂、過門與收尾。躲藏時留空間給腳步、口哨。
-  // 對戰沿用各圖的主題和拍號，換上重拍、切分低音和軍鼓，最後 20 秒加密。
+  // 對戰沿用各圖的主題和拍號，換上重拍、切分低音和軍鼓，最後一分鐘加密，延長賽再加快。
   if(duel&&G.phase==="seekPhase"&&dueling){
     const beat=i%4,down=beat===0,fill=line===3&&i>=length-4;
     if(i%8===0||i===length-2||i===6||urgent&&down)bgmDrum("kick",t,.105,1.15);
     if(i%8===4||length===12&&i===10)bgmDrum("snap",t,.062,1.06);
     if(beat===2||urgent&&beat===3)bgmDrum("hat",t,beat===2 ? .027 : .015,1.02);
     if(fill&&(urgent||i%2))bgmDrum("tom",t,.054,1.4-(i-length+4)*.19);
+    if(urgent&&i%8===0)bgmDrum("kick",t+unit*1.18,.065,1.34);
     if((beat===2||urgent&&beat===3)&&!low){
       let m=pitch(root+(i===6?4:0))-24;
       if(m<34)m+=12;
@@ -14246,7 +14260,7 @@ function bgmSchedule(cfg,now,until,intensity){
   const battle=duel&&G.phase==="seekPhase"&&intensity>=2;
   const hide=bgm.hide;
   const tempo=hide ? hideTempo(hide,intensity) :
-    battle ? Math.max(122,cfg.bpm+10)+(intensity===3?8:0) : cfg.bpm;
+    battle ? Math.max(122,cfg.bpm+10)+(intensity===3?(duel.overtime?17:9)+(duelTime()<=10000?6:0):0) : cfg.bpm;
   const u=15/tempo,barLength=bgm.bar.length;
   if(bgm.next<now-u){
     const skip=Math.ceil((now+.02-bgm.next)/u);
@@ -17917,7 +17931,7 @@ function gRefreshTimeLeft(){
    開始扣——網路延遲與各裝置時鐘快慢都不會讓大家秒數不一致。 */
 function mpHostNow(){
   if(mp.soloBattle)return Date.now()-mp.soloPauseMs;
-  return Date.now()+(mp.isHost?0:(mp.clockOffsetMs||0));
+  return Date.now()+(mp.isHost?(duel?.hostClockOffset||0):(mp.clockOffsetMs||0));
 }
 function mpNoteHostClock(msg,fromId){
   if(mp.isHost||!msg||!isFinite(msg.hostNow)) return;
@@ -17953,7 +17967,7 @@ function mpStampTimerMsg(msg){
        (mp.phase==="hidePhase"||hideShots.picks.size||mp.timeLeft>seekSecs()-3)))){
       msg.round=mp.lastStart?.round;msg.gunPicks=hidePickList();
     }
-    msg.hostNow=Date.now();
+    msg.hostNow=mpHostNow();
     if(!isFinite(msg.endsAt)){
       if(mp.phaseEndsAt&&(msg.phase==="hidePhase"||msg.phase==="seekPhase"||msg.type==="timer"||msg.type==="phase"))
         msg.endsAt=mp.phaseEndsAt;
@@ -18558,7 +18572,8 @@ function mpEncodeFrame(env,m,ids,at){
     // 血量與重生時間永遠送全員。出生位置開局已送，裝備與個人戰績按原時機同步。
     v.setUint32(i,m.rev);i+=4;
     for(const n of m.kills){v.setUint16(i,n);i+=2}
-    bytes[i++]=ids.indexOf(m.by);bytes[i++]=ids.indexOf(m.victim);bytes[i++]=m.k||0;
+    // 槍號只用低 7 位，最高位同步延長賽，不增加封包長度。
+    bytes[i++]=ids.indexOf(m.by);bytes[i++]=ids.indexOf(m.victim);bytes[i++]=(m.k||0)|(m.overtime?128:0);
     bytes[i++]=m.playerKills?1:0;bytes[i++]=m.gear?1:0;
     for(const id of ids){
       bytes[i++]=m.hp[id];
@@ -18615,7 +18630,7 @@ function mpDecodeFrame(bytes){
     }
   }else if(kind===MP_HP&&size>=MP_HP_BASE){
     const rev=v.getUint32(i),kills=[v.getUint16(i+4),v.getUint16(i+6)];i+=8;
-    const by=ids[bytes[i++]],victim=ids[bytes[i++]],k=bytes[i++],scores=bytes[i++],full=bytes[i++];
+    const by=ids[bytes[i++]],victim=ids[bytes[i++]],flags=bytes[i++],k=flags&127,overtime=!!(flags&128),scores=bytes[i++],full=bytes[i++];
     if(scores>1||full>1||size!==mpHealthBytes(ids.length,scores,full,duel.drops.length))return;
     const hp=Object.create(null),revive=Object.create(null);
     const playerKills=scores?Object.create(null):undefined,gear=full?Object.create(null):undefined;
@@ -18626,7 +18641,7 @@ function mpDecodeFrame(bytes){
       if(full){const gun=bytes[i++];if(!duelWeapons[gun])return;gear[id]=gun}
     }
     const cooldowns=full?duel.drops.map(()=>{const t=v.getInt32(i);i+=4;return t?at+t:0}):undefined;
-    env.msg={type:"battleState",at,rev,hp,kills,revive,playerKills,gear,cooldowns,by,victim,k,impact:!!by};
+    env.msg={type:"battleState",at,rev,hp,kills,revive,playerKills,gear,cooldowns,by,victim,k,overtime,impact:!!by};
   }else return;
   return env;
 }
@@ -18645,7 +18660,7 @@ function mpPackPlay(env){
     return ["j",env.from,at,env.mid,m.by,j.k,...[j.x,j.y,j.z,j.face,j.pitch].map(n=>Math.round(n*10000))];
   }
   if(m.type==="battleState"){
-    return ["b",env.from,at,env.mid,m.rev,m.hp,m.kills,m.revive,m.playerKills,m.gear,m.drops?.map(d=>d.until),m.by,m.victim,m.k,m.starts];
+    return ["b",env.from,at,env.mid,m.rev,m.hp,m.kills,m.revive,m.playerKills,m.gear,m.drops?.map(d=>d.until),m.by,m.victim,m.k,m.starts,m.overtime];
   }
   return env;
 }
@@ -18664,9 +18679,9 @@ function mpUnpackPlay(data){
     return {from,mid,except:by,msg:{type:"battleJet",at,by,jet:{k,x:x/10000,y:y/10000,z:z/10000,face:face/10000,pitch:pitch/10000}}};
   }
   if(kind==="b"){
-    const [,,,,rev,hp,kills,revive,playerKills,gear,cooldowns,by,victim,k,starts]=data;
+    const [,,,,rev,hp,kills,revive,playerKills,gear,cooldowns,by,victim,k,starts,overtime]=data;
     if(!Number.isSafeInteger(rev)||!hp||!Array.isArray(kills))return;
-    return {from,mid,msg:{type:"battleState",at,rev,hp,kills,revive,playerKills,gear,cooldowns,by,victim,k,starts,impact:!!by}};
+    return {from,mid,msg:{type:"battleState",at,rev,hp,kills,revive,playerKills,gear,cooldowns,by,victim,k,starts,overtime,impact:!!by}};
   }
 }
 function mpRelayPublish(topic,obj){
@@ -19762,7 +19777,7 @@ function mpHostRelayMsg(topic,obj){
     if(obj.msg.type==="hello"){ mpHostHello(obj.from,obj.msg.name,obj.msg.resume,obj.msg.avatar,obj.msg.compact); return; }
     if(obj.msg.type==="ping"){
       if(isFinite(obj.msg.t0)) mpDirect(obj.from,{ type:"clockPong", t0:obj.msg.t0,
-        hostNow:Date.now(), hostId:mp.myId, hostEpoch:mp.hostEpoch||0 });
+        hostNow:mpHostNow(), hostId:mp.myId, hostEpoch:mp.hostEpoch||0 });
       return;
     }
     mpHostHandle(obj.msg,obj.from);
@@ -19808,6 +19823,7 @@ function mpTakeoverHost(){
   var oldHostId=mp.hostId;
   var takeoverLeft=(mp.phaseEndsAt&&(mp.phase==="hidePhase"||mp.phase==="seekPhase"))
     ? (mp.phaseEndsAt-mpHostNow())/1000 : null;
+  if(duel)duel.hostClockOffset=mp.clockOffsetMs||0;
   mp.clockOffsetMs=null; mp.clockRttMs=null; mp.clockHostId=null;
   mp.isHost=true; mp.hostReady=true;
   if(takeoverLeft!==null) mpSetTimeLeft(takeoverLeft);
@@ -19957,7 +19973,7 @@ function mpRelayHostMsg(env){
   if(env.msg.type==="hello"){ mpHostHello(env.from,env.msg.name,env.msg.resume,env.msg.avatar,env.msg.compact); return; }
   if(env.msg.type==="ping"){
     if(isFinite(env.msg.t0)) mpDirect(env.from,{ type:"clockPong", t0:env.msg.t0,
-      hostNow:Date.now(), hostId:mp.myId, hostEpoch:mp.hostEpoch||0 });
+      hostNow:mpHostNow(), hostId:mp.myId, hostEpoch:mp.hostEpoch||0 });
     return;
   }
   mpHostHandle(env.msg,env.from);
@@ -19987,7 +20003,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-288）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-289）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -20507,7 +20523,7 @@ function mpRejoinStartMsg(fromId,restorePos,wasFound,rejoin,paintOverride){
     spawns[fromId]=[rp.x,rp.z];
     states[fromId]={ x:rp.x, y:0, z:rp.z, face:Math.PI, pose:0, style:"U", hidden:false, found:false };
   }
-  return { type:"start", round:mp.lastStart?.round, wireAt:mp.lastStart?.wireAt, wireIds:mp.lastStart?.wireIds, battle:!!duel,supplies:duel?.supplies,buffs:duel?.buffs,powerRev:duel?.powerRev,drops:duel?.drops,gear:duel?.gear,throws:duel?.throws,fightAt:duel?.at,hp:duel?.hp,rev:duel?.rev,kills:duel?.kills,playerKills:duel?.playerKills,revive:duel?.revive,starts:duel?.starts, players:mp.players, seekerId:mp.seekerId,
+  return { type:"start", round:mp.lastStart?.round, wireAt:mp.lastStart?.wireAt, wireIds:mp.lastStart?.wireIds, battle:!!duel,overtime:duel?.overtime,supplies:duel?.supplies,buffs:duel?.buffs,powerRev:duel?.powerRev,drops:duel?.drops,gear:duel?.gear,throws:duel?.throws,fightAt:duel?.at,hp:duel?.hp,rev:duel?.rev,kills:duel?.kills,playerKills:duel?.playerKills,revive:duel?.revive,starts:duel?.starts, players:mp.players, seekerId:mp.seekerId,
     hideSeq:hideShots.senders.get(fromId)?.seq||0,
     gunPicks:duel?undefined:hidePickList(),
     seekerIds:(mp.seekerIds||[]).slice(), ghostCount:(mp.seekerIds||[]).length,
@@ -20591,7 +20607,8 @@ function mpHostHello(fromId,rawName,resume,rawAvatar,compact){
           duelTransferKills(away.id,fromId);
           duel.hp[fromId]=0;away.found=wasFound=true;
           duel.starts[fromId]=duel.starts[away.id]||MAP_SPAWN[currentBase];
-          duel.revive[fromId]=duel.revive[away.id]||mpHostNow()+DUEL_RESPAWN_MS;
+          if(duel.overtime)delete duel.revive[fromId];
+          else duel.revive[fromId]=duel.revive[away.id]||mpHostNow()+DUEL_RESPAWN_MS;
         }
         transferPaint=away.paint||null;
         mp.players.push({ id:fromId, name:name, host:false, slot:away.slot,
@@ -21466,7 +21483,7 @@ function mpHostHandle(msg,fromId){
   if(duel&&msg.type==="paint")return;
   if(msg.type==="ping"){
     if(isFinite(msg.t0)) mpDirect(fromId,{ type:"clockPong", t0:msg.t0,
-      hostNow:Date.now(), hostId:mp.myId, hostEpoch:mp.hostEpoch||0 });
+      hostNow:mpHostNow(), hostId:mp.myId, hostEpoch:mp.hostEpoch||0 });
   }else if(msg.type==="state"){
     if(mpApplyState(fromId,msg)===false)return;
     // 連續收到多筆移動時也要檢查中間那一步，不等下一輪模擬才撿槍。
@@ -21707,6 +21724,8 @@ function mpDispatch(msg,fromId){
     if(!duel)mpOnFound(msg.id,msg.name,msg.by);
   }else if(msg.type==="end"){
     if(msg.at!=null&&msg.at!==duel?.at)return;
+    if(duel&&!mp.isHost&&(!fromId||fromId===mp.hostId)&&msg.finalState?.hp&&msg.finalState.rev>duel.rev)
+      duelReceive(msg.finalState);
     mpOnEnd(msg.seekerWon,msg.title,msg.text,msg.leaders);
   }else if(msg.type==="left"){
     mpRemoveRemote(msg.id);
@@ -22445,9 +22464,9 @@ function duelCleanup(){
   equipDuelHand(playerHand,0);
   for(let r of Object.values(mp.remotes))equipDuelHand(r.kid?.hand,0);
 }
-const DUEL_PREP_MS=3000,DUEL_MS=120000,DUEL_HP=20,DUEL_RESPAWN_MS=10000,DUEL_SHIELD_MS=3000;
+const DUEL_PREP_MS=3000,DUEL_MS=180000,DUEL_OT_MS=60000,DUEL_HP=20,DUEL_RESPAWN_MS=10000,DUEL_SHIELD_MS=3000;
 
-function duelTime(){return duel.at+DUEL_MS-mpHostNow()}
+function duelTime(){return duel.at+DUEL_MS+(duel.overtime?DUEL_OT_MS:0)-mpHostNow()}
 function duelLeaders(){
   let kills=0;
   const winners=[];
@@ -22483,12 +22502,50 @@ function showKillAward(leaders){
   award.hidden=false;
   saveKillRound(record);
 }
-function duelScore(){
+function duelFinish(ghostWins,reason){
   const [g,h]=duel.kills;
-  mpEndGame(g===h?null:g>h,g===h?"平手！":g>h?"鬼隊獲勝！":"人隊獲勝！","時間到！擊殺數　鬼隊 "+g+"：人隊 "+h);
+  const title=ghostWins===null?"平手！":ghostWins?"鬼隊獲勝！":"人隊獲勝！";
+  mpEndGame(ghostWins,title,reason+"　鬼隊 "+g+"：人隊 "+h);
+}
+// 延長賽只改結束時間，保留本局的開戰時間、比分、道具與投擲序號。
+function duelSetOvertime(){
+  duel.overtime=true;
+  mpSetTimeLeft(DUEL_OT_MS/1000,duel.at+DUEL_MS+DUEL_OT_MS);
+}
+function duelScore(){
+  if(!mp.isHost||G.phase!=="seekPhase")return;
+  const [g,h]=duel.kills;
+  if(g!==h||duel.overtime){
+    duelFinish(g===h?null:g>h,duel.overtime?"延長賽時間到！":"時間到！");
+    return;
+  }
+  duelSetOvertime();
+  if(duelTime()<=0){duelFinish(null,"延長賽時間到！");return}
+  const hp={...duel.hp};
+  for(const {id} of mp.players){
+    // 只補回正規賽尚在等重生的玩家。中途加入的觀戰者維持觀戰。
+    if(!hp[id]&&duel.revive[id]){
+      hp[id]=DUEL_HP;duel.gear[id]=1;
+      duel.revive[id]=duel.at+DUEL_MS;
+    }
+  }
+  duelSendState(hp);
+  duel.sync=.5;
+  duelCheckWipe();
+}
+function duelCheckWipe(){
+  if(!mp.isHost||!duel.overtime||G.phase!=="seekPhase")return false;
+  let alive=0;
+  for(const {id} of mp.players){
+    if(duel.hp[id])alive|=mpIsSeekerId(id)?1:2;
+    if(alive===3)return false;
+  }
+  const [g,h]=duel.kills;
+  duelFinish(alive?alive===1:g===h?null:g>h,alive?"延長賽全隊淘汰！":"延長賽雙方全滅！");
+  return true;
 }
 // 共用原有的重生時間欄位。陣亡時記預定時間，存活時記實際重生時間，重連也沿用同一個倒數。
-function duelWait(id){return duel.hp[id]?0:clamp(Math.ceil(((duel.revive[id]||0)-mpHostNow())/1000),0,DUEL_RESPAWN_MS/1000)}
+function duelWait(id){return duel.overtime||duel.hp[id]?0:clamp(Math.ceil(((duel.revive[id]||0)-mpHostNow())/1000),0,DUEL_RESPAWN_MS/1000)}
 function duelShieldMs(id){
   const born=duel.revive[id];
   if(!duel.hp[id])return 0;
@@ -22527,6 +22584,7 @@ function duelRespawns(){
       if(now>=at+DUEL_SHIELD_MS)delete duel.revive[id];
       continue;
     }
+    if(duel.overtime){delete duel.revive[id];continue}
     if(now<at)continue;
     if(!hp)hp={...duel.hp};
     hp[id]=DUEL_HP;duel.revive[id]=now;duel.gear[id]=1;
@@ -22534,7 +22592,7 @@ function duelRespawns(){
   if(hp)duelSendState(hp);
 }
 function duelSendState(hp,extras={}){
-  const msg={type:"battleState",at:duel.at,rev:duel.rev+1,hp,kills:duel.kills,revive:duel.revive,...extras};
+  const msg={type:"battleState",at:duel.at,overtime:duel.overtime,rev:duel.rev+1,hp,kills:duel.kills,revive:duel.revive,...extras};
   // 個人戰績只在擊倒與完整同步時傳送，普通命中不增加封包大小。
   if(!extras.by||hp[extras.victim]===0)msg.playerKills=duel.playerKills;
   // 撿取、重生和定期同步才送完整配置。
@@ -22825,7 +22883,8 @@ function showBattleRules(container){
     <dl>
       <dt>水槍</dt><dd>按住「發射」連射</dd>
       <dt>手榴彈</dt><dd>按住瞄準，放開投擲</dd>
-      <dt>重生</dt><dd>${DUEL_RESPAWN_MS/1000} 秒後滿血，無敵 ${DUEL_SHIELD_MS/1000} 秒</dd>
+      <dt>重生</dt><dd>正規賽陣亡 ${DUEL_RESPAWN_MS/1000} 秒後滿血重生</dd>
+      <dt>延長賽</dt><dd>平手加賽 ${DUEL_OT_MS/60000} 分鐘，陣亡不再復活</dd>
     </dl>
     <details>
       <summary>道具與詳細規則</summary>
@@ -22834,8 +22893,9 @@ function showBattleRules(container){
         <dt>血量</dt><dd>每人 ${DUEL_HP} 滴血，水槍每發扣 1 滴。</dd>
         <dt>手榴彈</dt><dd>每條命有 ${GRENADE_STOCK} 顆，落地 ${GRENADE_FUSE/1000} 秒後爆炸。</dd>
         <dt>爆炸</dt><dd>中心扣 ${grenadeDamage(0)} 滴血，${GRENADE_RADIUS} 公尺內越遠傷害越低。不會炸傷自己或隊友。</dd>
-        <dt>重生</dt><dd>回到原本的出生點，恢復全部血量。</dd>
-        <dt>平手</dt><dd>兩隊擊殺數相同。</dd>
+        <dt>重生</dt><dd>回到出生點，滿血並無敵 ${DUEL_SHIELD_MS/1000} 秒。</dd>
+        <dt>加賽</dt><dd>等待重生的人立刻回場，存活者保留血量。每人只剩一條命。</dd>
+        <dt>勝負</dt><dd>延長賽全隊淘汰就落敗。時間到比總擊殺數，同分則平手。</dd>
       </dl>
       <h4>走過道具就能撿起</h4>
       <dl><dt>水槍</dt><dd>換成地上的水槍</dd>${powers}</dl>
@@ -23441,7 +23501,8 @@ function duelDamage(hp,id,victim,amount){
   if(hp[victim]===0){
     duel.kills[mpIsSeekerId(victim)?1:0]++;
     duel.playerKills[id]=(duel.playerKills[id]||0)+1;
-    duel.revive[victim]=mpHostNow()+DUEL_RESPAWN_MS;
+    if(duel.overtime)delete duel.revive[victim];
+    else duel.revive[victim]=mpHostNow()+DUEL_RESPAWN_MS;
   }
   return true;
 }
@@ -23700,6 +23761,9 @@ function updateAimGuide(){
 function duelBegin(msg){
   mp.battle=true;
   duel={kills:msg.kills||[0,0],revive:msg.revive||{},starts:msg.starts||msg.spawns,jets:[],at:msg.fightAt,hp:{...msg.hp},last:{},ai:{},sync:0,next:0,rev:msg.rev||0,seq:0,seen:{}};
+  duel.overtime=false;
+  if(msg.overtime===true)duelSetOvertime();
+  duel.started=!!msg.restore&&mpHostNow()>=duel.at;
   duel.playerKills=Object.assign(Object.create(null),msg.playerKills);
   duel.throws=Object.assign(Object.create(null),msg.throws);
   duel.supplies=msg.supplies||[];duel.powerRev=msg.powerRev||0;
@@ -24002,7 +24066,8 @@ function grenadeNotice(incoming){
 }
 function duelReceive(m){
   if(!duel||m.at!==duel.at||m.rev<duel.rev||G.phase!=="seekPhase")return;
-
+  if(duel.overtime&&!m.overtime)return;
+  if(!duel.overtime&&m.overtime===true)duelSetOvertime();
   duel.rev=m.rev;
   if(m.kills)duel.kills=m.kills;if(m.revive)duel.revive=m.revive;if(m.starts)duel.starts=m.starts;
   if(m.playerKills&&!mp.isHost)duel.playerKills=Object.assign(Object.create(null),m.playerKills);
@@ -24082,11 +24147,13 @@ function duelTick(dt){
   if(mp.isHost)duelRespawns();
   advanceWater(dt);
   advanceGrenades();
+  // 同一幀的水彈和爆炸全部結算後才檢查團滅，避免清掉還在處理的手榴彈。
+  if(duel.overtime&&duelCheckWipe())return;
 
   if(duelReady()&&!duel.started){
     document.body.classList.remove("preparing");duel.started=true;
     if(duelTime()>DUEL_MS-1000)combatSound("go",null,.36);
-    if(!G.mpFound)showToast("開戰！",800,true);
+    if(!G.mpFound&&!duel.overtime)showToast("開戰！",800,true);
   }
   if(G.phase==="seekPhase")duelGearTick();
   if(!mp.isHost)return;
@@ -24101,7 +24168,7 @@ function duelTick(dt){
   if(duel.sync<=0){
     duel.sync=.5;
     if(duel.powerRetry>0){duel.powerRetry--;sendPowers()}
-    mpBroadcast({type:"battleState",gear:duel.gear,drops:duel.drops,at:duel.at,rev:duel.rev,hp:duel.hp,kills:duel.kills,playerKills:duel.playerKills,revive:duel.revive,starts:duel.starts});
+    mpBroadcast({type:"battleState",gear:duel.gear,drops:duel.drops,at:duel.at,overtime:duel.overtime,rev:duel.rev,hp:duel.hp,kills:duel.kills,playerKills:duel.playerKills,revive:duel.revive,starts:duel.starts});
   }
   mpSyncBots(dt);duelFlushMoves(dt);
 }
@@ -24110,9 +24177,9 @@ function duelHud(){
   const ghost=mpIsSeekerId(mp.myId);
   const show=G.phase==="seekPhase";
   const remaining=Math.max(0,Math.ceil(duelTime()/1000));duelRoster();
-  const respawning=!hp&&!!duel.revive[mp.myId],wait=respawning?duelWait(mp.myId):null;
+  const respawning=!duel.overtime&&!hp&&!!duel.revive[mp.myId],wait=respawning?duelWait(mp.myId):null;
   const shield=Math.ceil(duelShieldMs(mp.myId)/1000);
-  const key=[wait,shield,ghost,...duel.kills,remaining,duelShownGun(),G.mpFound,hp,sec,show,G.climb,G.grounded].join("/");
+  const key=[duel.overtime,wait,shield,ghost,...duel.kills,remaining,duelShownGun(),G.mpFound,hp,sec,show,G.climb,G.grounded].join("/");
   if(duel.hudKey===key)return;duel.hudKey=key;
   $("btnClimb").textContent=G.climb?"放手":"爬";$("btnJump").textContent=G.grounded?"跳躍":"二段跳";
   $("battleHUD").hidden=!show;
@@ -24130,9 +24197,31 @@ function duelHud(){
     if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
       digit.animate([{transform:"scale(.85)"},{transform:"scale(1.06)"},{transform:"scale(1)"}],{duration:230,easing:"ease-out"});
   }
-  $("battleClock").classList.toggle("urgent",show&&sec===0&&remaining<=15);
-  $("battlePhase").textContent=sec?"備戰":shield?"無敵 "+shield+" 秒":"對戰";
-  $("battlePhase").classList.toggle("protected",shield>0);
+  const urgent=show&&!sec&&remaining>0&&remaining<=60;
+  const timer=$("battleTimer"),out=duel.overtime&&!hp;
+  timer.classList.toggle("finalMinute",urgent);
+  timer.classList.toggle("overtime",duel.overtime);
+  timer.classList.toggle("lastTen",urgent&&remaining<=10);
+  if(urgent)timer.style.setProperty("--clockLeft",String(remaining/60));
+  $("battleClock").classList.toggle("urgent",urgent);
+  $("battlePhase").classList.toggle("protected",shield>0&&!urgent);
+  $("battlePhase").textContent=sec?"備戰":duel.overtime?"延長賽":urgent?
+    (remaining<=10?"最後倒數":"最後一分鐘"):shield?"無敵 "+shield+" 秒":"對戰";
+  if(urgent&&shield)$("battleTeams").textContent=(ghost?"鬼隊":"人隊")+" · 無敵 "+shield+" 秒";
+  else if(duel.overtime)$("battleTeams").textContent=(ghost?"鬼隊":"人隊")+(out?" · 淘汰觀戰":" · 不復活");
+  if(urgent&&duel.clockSecond!==remaining+(duel.overtime?100:0)){
+    duel.clockSecond=remaining+(duel.overtime?100:0);
+    if(duel.overtime&&!duel.announcedOT){
+      duel.announcedOT=true;
+      if(hp)showToast("一人一命",1400);
+      combatSound("go",null,.4,1.16);
+    }else if(remaining===60)combatSound("ready",null,.25,.9);
+    if(remaining<=10){
+      combatSound("ready",null,remaining<=3 ? .24:.14,1.08+(10-remaining)*.038);
+      if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        $("battleClock").animate([{transform:"scale(1.1)"},{transform:"scale(1)"}],{duration:240,easing:"ease-out"});
+    }
+  }
   for(const side of ["myScore","otherScore"]){
     const box=$(side),isGhost=side==="myScore"?ghost:!ghost;
     box.classList.toggle("ghost",isGhost);
@@ -24526,7 +24615,12 @@ function mpEndGame(seekerWon,title,text){
   if(!mp.isHost||mp.phase==="end") return;
   mp.phase="end";
   var msg={ type:"end", seekerWon:seekerWon, title:title, text:text };
-  if(duel){msg.at=duel.at;msg.leaders=duelLeaders()}
+  if(duel){
+    msg.at=duel.at;msg.leaders=duelLeaders();
+    // 結算可能比最後的命中封包先到，附上最終狀態供客端補齊。
+    if(!mp.soloBattle)msg.finalState={at:duel.at,rev:duel.rev,overtime:duel.overtime,
+      hp:duel.hp,kills:duel.kills,playerKills:duel.playerKills,revive:duel.revive};
+  }
   mpBroadcast(msg);
   if(!mp.soloBattle)mp.endRetry=setTimeout(function(){ if(mp.isHost&&mp.phase==="end")mpBroadcast(msg); },800);
   mpOnEnd(seekerWon,title,text,msg.leaders);
@@ -26248,7 +26342,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-288";
+  var BUILD="1219-289";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
