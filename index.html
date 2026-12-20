@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-286">
+<meta name="build-version" content="1219-287">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1065,13 +1065,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
     <header class="homeHero">
 <svg width="62" height="62" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="mist" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#8fd6ff"/></linearGradient></defs><path fill="url(#mist)" d="M6 51C14 40 3 9 30 7Q54 5 53 35Q53 45 59 51Q55 61 45 53Q34 65 24 53Q10 61 6 51"/><g fill="#24234d"><ellipse cx="25" cy="29" rx="4" ry="7"/><ellipse cx="42" cy="29" rx="4" ry="7"/><ellipse cx="34" cy="39" rx="3" ry="4"/></g><path fill="#ffce73" d="M54 0l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>
 <div><h1>躲貓貓</h1><small>塗色躲藏・水槍對戰</small></div>
-<button type="button" id="lobbyMusic" aria-label="大廳音樂" aria-pressed="false" title="播放大廳音樂">
-  <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
-    <path d="M9 5.5 20 3v13h-2V7.7L11 9.3V18H9z"/>
-    <ellipse cx="7.4" cy="18" rx="3.6" ry="2.8"/><ellipse cx="16.4" cy="16" rx="3.6" ry="2.8"/>
-    <path class="musicOff" d="M3 3 21 21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
-  </svg>
-</button><span id="lobbyMusicHint" role="status" hidden></span></header>
+    </header>
 <div class="homeGrid"><div class="playColumn"><nav aria-label="遊戲大廳"><button type="button" data-page="0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2q0-5 8-5t8 5v2M17 5q6 3 0 6m2 4q4 1 3 6"/></svg>多人</button><button type="button" data-page="1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21v-2q0-5 8-5t8 5v2"/></svg>單人</button><button type="button" data-page="2"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>地圖</button><button type="button" data-page="3"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 5q0-2 3-2h12q3 0 3 3v10q0 2-3 2H9l-6 4zM8 9h8m-8 4h5"/></svg>聊天</button></nav>
 <button id="quickMap" type="button"><span>目前地圖</span><strong></strong>更換 ›</button>
       <section id="mpSection" class="homePanel" aria-label="多人遊玩">
@@ -1107,7 +1101,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-286</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-287</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6156,7 +6150,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-286"></script>
+<script src="arena.js?v=1219-287"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -13347,14 +13341,13 @@ function propDragEnd(e){
 
 /* ================= 音效（Web Audio 合成） ================= */
 var audioCtx=null, soundOn=true, audioRecreatePending=false;
-var lobbyUnlocked=false,musicAway=false;
 function ensureAudio(){
   if(!audioCtx){
     try{ var createdCtx=new (window.AudioContext||window.webkitAudioContext)(); audioCtx=createdCtx;
     createdCtx.addEventListener("statechange",function(){
       if(audioCtx!==createdCtx) return; /* 已重建的舊 context 不要再觸發恢復 */
       if(createdCtx.state!=="running" && createdCtx.state!=="closed" && soundOn && !document.hidden &&
-         (mapBgmInGame()||lobbyMusicWanted()))restoreGameAudio(createdCtx.state==="interrupted");
+         mapBgmInGame())restoreGameAudio(createdCtx.state==="interrupted");
     });
   }catch(e){}
   }
@@ -13661,18 +13654,6 @@ function combatSound(key,pos=null,level=1,rate=1){
    一格是十六分音符，1..9,a..f 為從主音起算的音階級數。- 延音，. 休止。
    樂句由四個和弦根音和四小節旋律組成。bass 用和弦根音、五度、八度，
    comp 用和弦內的第幾個音，* 代表合奏。鼓點分成低鼓、小鼓和鈸。 */
-// 大廳「集合囉！」。電鋼琴在拍子前後留白，尼龍弦吉他切分伴奏，鐘琴接唱。
-const LOBBY_BGM={
-  bpm:102,key:60,lead:"tines",reply:"chime",back:"nylon",swing:.19,
-  bass:"1--. ..5. 8--. .5..",comp:"..*- ..*. ..*- ..*.",pick:"1..3 .2.. 4.3. .2..",
-  kit:["0 6 10","4 12","2 6 8 10 14"],
-  phrases:[
-    ["1625","3--. 5.6- -..5 3-.. | .3.5 6--. 8-5. ..3. | 4--. 6.8- -..6 4-2. | 5--- .4.2 ---- ..12"],
-    ["4365","6-.. .5.6 8--. ..6. | 5--3 ..2. 3--- ..5. | 6.8- ..a. 9-8. .6.. | 7--. .5.2 ---- ..23"],
-    ["1425","8--. ..a. 9-8. ..5. | 6--. 8.9- -..8 6-.. | ..46 8--. 9-6. ..4. | 5-7. ..9. 7--- ..5."],
-    ["6251","..3. 5-6. 8--- ..6. | 4--2 ..4. 6--- .... | 2.4- ..5. 7-9- ..7. | 8--- .5.3 1--- ...."]
-  ]
-};
 const MAP_BGM={
   home:{ // 窗邊午茶，三拍子
     bpm:96,key:60,lead:"felt",reply:"chime",back:"nylon",swing:0,
@@ -14103,7 +14084,7 @@ function bgmStep(cfg,b,i,t,unit,intensity){
     }
     return;
   }
-  const map=bgm.map,soft=map==="lobby"||map==="home"||map==="office2"||map==="marvelspace";
+  const map=bgm.map,soft=map==="home"||map==="office2"||map==="marvelspace";
   const snare=soft?"brush":map==="yangmei"||map==="onepiece"||map==="infinity"?"wood":"snap";
   const groove=(dueling?1:active?.75:.38)*(rest?.45:1);
   if(drums[0].includes(i)&&(active||i===0))
@@ -14115,11 +14096,6 @@ function bgmStep(cfg,b,i,t,unit,intensity){
   if(dueling&&!drums[0].includes(i)&&(i===length/2||i===length-2))
     bgmDrum("kick",t,.032,1.13);
   if(urgent&&i%4===3)bgmDrum("hat",t,.01,1.2);
-  if(map==="lobby"){
-    // 四小節末的木魚回應，間奏讓吉他和旋律留白。
-    if(!rest&&line===3&&(i===12||i===14))bgmDrum("wood",t,.009,i===12?1.32:1);
-    return;
-  }
   if(active&&line===3&&i>=length-4&&((i%2===0)||urgent)){
     bgmDrum("tom",t,groove*.028,1.36-(4+i-length)*.18);
   }
@@ -14139,18 +14115,11 @@ function mapBgmInGame(){
   return typeof G!=="undefined"&&!!G&&["hidePhase","seekPhase","play","caught","end"].includes(G.phase);
 }
 function bgmVolume(){return Math.max(0,Math.min(1,Number(prefs?.music??75)/100))}
-function lobbyMusicWanted(){
-  return lobbyUnlocked&&!musicAway&&prefs?.lobbyMusic!==false&&G?.phase==="menu"&&!mpLobbyPaused;
-}
-function musicLevel(){
-  return bgmVolume()*(bgm.map==="lobby" ? .84 : 1);
-}
 function changeMusicVolume(){
-  updateLobbyMusicButton();
   if(!audioCtx)return;
   if(bgmVolume()===0){stopMapBgm();return;}
   if(!bgm.gain)startMapBgm(currentBase);
-  else bgm.gain.gain.setTargetAtTime(musicLevel(),audioCtx.currentTime,.025);
+  else bgm.gain.gain.setTargetAtTime(bgmVolume(),audioCtx.currentTime,.025);
 }
 // 只讀取躲藏者雷達已公開的鬼。鬼方與觀戰者的節奏只跟隨回合進度。
 function hideThreat(){
@@ -14285,80 +14254,79 @@ function bgmSchedule(cfg,now,until,intensity){
   }
 }
 function startMapBgm(base){
-  const lobby=lobbyMusicWanted();
-  if((!lobby&&!mapBgmInGame())||!soundOn||!audioCtx||document.hidden||!bgmVolume()){
+  if(!mapBgmInGame()||!soundOn||!audioCtx||document.hidden||!bgmVolume()){
     if(bgm.gain)stopMapBgm();
     return;
   }
-  if(lobby)base="lobby";
-  else if(!Object.prototype.hasOwnProperty.call(MAP_BGM,base))base="home";
-  const hide=!lobby&&!duel&&(G.mode==="hide"||G.mode==="seek")?HIDE_SCORES[base]||null:null;
+  if(!Object.prototype.hasOwnProperty.call(MAP_BGM,base))base="home";
+  const hide=!duel&&(G.mode==="hide"||G.mode==="seek")?HIDE_SCORES[base]||null:null;
   if(bgm.map===base&&bgm.hide===hide&&bgm.timer)return;
   stopMapBgm();
-  const cfg=lobby?LOBBY_BGM:MAP_BGM[base],ctx=audioCtx;
+  const cfg=MAP_BGM[base],ctx=audioCtx;
   bgm.map=base;bgm.hide=hide;bgm.near=bgm.rush=0;
   bgm.tempo=hide?hide.bpm*(G.phase==="hidePhase" ? .84:1):cfg.bpm;
   bgm.variation=(bgm.rounds[base]||0)%4;
   bgm.rounds[base]=bgm.variation+1;
   bgm.gain=ctx.createGain();
-  bgm.gain.gain.value=musicLevel();
+  bgm.gain.gain.value=bgmVolume();
   bgm.gain.connect(ctx.destination);
   bgm.bus=bgmChannels(ctx,bgm.gain,60/bgm.tempo);
   bgm.waves={};bgm.kit=bgmKit(ctx);
-  if(!lobby)bgmNoise(...cfg.noise);
+  bgmNoise(...cfg.noise);
   bgm.step=bgm.index=0;bgm.bar=hide?hideMusicBar(hide,0,bgm.variation):bgmBar(cfg,0,bgm.variation);
   bgm.next=ctx.currentTime+.035;
   function tick(){
     if(ctx!==audioCtx||base!==bgm.map)return;
-    if(!soundOn||document.hidden||(lobby?!lobbyMusicWanted():!mapBgmInGame())){stopMapBgm();return;}
+    if(!soundOn||document.hidden||!mapBgmInGame()){stopMapBgm();return;}
     const now=ctx.currentTime;
-    bgmSchedule(cfg,now,now+.32,lobby?1:bgmIntensity());
+    bgmSchedule(cfg,now,now+.32,bgmIntensity());
   }
   tick();bgm.timer=setInterval(tick,90);
 }
 
-/* 手機需先有操作才能播放。首次直接點音符也能開啟，之後只切換大廳。 */
-function updateLobbyMusicButton(){
-  const btn=$("lobbyMusic"),on=lobbyUnlocked&&prefs.lobbyMusic!==false&&soundOn&&bgmVolume()>0;
-  btn.setAttribute("aria-pressed",String(on));
-  btn.title=on?"關閉大廳音樂":"播放大廳音樂";
-  $("lobbyMusicHint").hidden=true;
+/* 首頁只在真正啟用控制項時回饋。略過捲動、程式換頁與轉交給檔案選取器的點擊。 */
+function playMenuTap(){
+  const ctx=audioRecreatePending?recreateAudioCtx():ensureAudio();
+  if(!ctx)return;
+  // 短促的水滴聲，按下後立即起音，與地圖配樂音量分開。
+  const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
+  o.frequency.setValueAtTime(560,t);
+  o.frequency.exponentialRampToValueAtTime(1050,t+.038);
+  o.frequency.exponentialRampToValueAtTime(900,t+.08);
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(.15,t+.003);
+  g.gain.exponentialRampToValueAtTime(.0001,t+.082);
+  o.connect(g);g.connect(ctx.destination);
+  o.start(t);o.stop(t+.085);
 }
-$("lobbyMusic").onclick=function(){
-  if(!soundOn||!bgmVolume()){
-    const hint=$("lobbyMusicHint");
-    hint.textContent=soundOn?"請在遊戲設定調高「背景音樂」音量":"請在遊戲設定開啟「聲音」";
-    clearTimeout(hint.timer);hint.hidden=false;
-    hint.timer=setTimeout(()=>{hint.hidden=true},3000);
-    return;
-  }
-  prefs.lobbyMusic=!(lobbyUnlocked&&prefs.lobbyMusic!==false);
-  lobbyUnlocked=true;musicAway=false;
-  updateLobbyMusicButton();saveControls();
-  if(prefs.lobbyMusic)ensureAudio();
-  else if(bgm.map==="lobby")stopMapBgm();
-};
-function unlockMusic(e){
-  if(!soundOn||e.target.closest?.("#lobbyMusic"))return;
-  musicAway=false;
-  if(!lobbyUnlocked){lobbyUnlocked=true;updateLobbyMusicButton()}
-  if(audioRecreatePending){recreateAudioCtx();restoreGameAudio(false)}
-  else ensureAudio();
+function menuFeedback(e){
+  if(!e.isTrusted||G.phase!=="menu")return;
+  const backdrop=e.target===$("perfectViewer");
+  const el=backdrop?e.target:e.target.closest('button,[role="button"],summary,select,input[type="text"],input[type="search"],.perfectItem img.shot');
+  if(!el||el.matches(':disabled,[aria-disabled="true"]'))return;
+  if(soundOn)try{playMenuTap()}catch(_){}
+  try{navigator.vibrate?.(14)}catch(_){}
+  if(backdrop||!el.animate)return;
+  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const frames=reduced||el.matches("input,select")?
+    [{filter:"brightness(1.3)"},{filter:"brightness(1)"}]:
+    [{scale:".96",filter:"brightness(1.26)"},{scale:"1",filter:"brightness(1)"}];
+  el.animate(frames,{duration:145,easing:"ease-out"});
 }
-document.addEventListener("pointerdown",unlockMusic,{passive:true});
-document.addEventListener("keydown",e=>{
-  if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&G.phase==="menu"&&(!lobbyUnlocked||audioCtx?.state!=="running"))unlockMusic(e);
-});
-document.addEventListener("touchend",e=>{
-  if(G.phase==="menu"&&(!lobbyUnlocked||audioCtx?.state!=="running"))unlockMusic(e);
-},{passive:true});
+const menuRoot=$("menuWrap");
+menuRoot.addEventListener("click",menuFeedback,true);
+menuRoot.addEventListener("keydown",e=>{
+  if(e.repeat||e.isComposing||e.keyCode===229||!e.target.matches("input"))return;
+  if(e.key==="Enter"||(e.key==="Escape"&&e.target.id==="visitSearch"))menuFeedback(e);
+},true);
+$("autoJoinHome").addEventListener("click",menuFeedback,true);
+$("perfectViewer").addEventListener("click",menuFeedback,true);
+
 function pausePageMusic(){
-  musicAway=true;stopCombatAudio();stopMapBgm();
+  stopCombatAudio();stopMapBgm();
 }
 function resumePageMusic(){
-  if(document.hidden)return;
-  musicAway=false;
-  if(soundOn&&audioCtx)ensureAudio();
+  if(!document.hidden&&mapBgmInGame()&&soundOn&&audioCtx)ensureAudio();
 }
 document.addEventListener("visibilitychange",()=>document.hidden?pausePageMusic():resumePageMusic());
 window.addEventListener("pagehide",pausePageMusic);
@@ -15179,9 +15147,14 @@ window.addEventListener("keydown",function(e){
   if(e.key.toLowerCase()==="q" && !e.repeat) cyclePose();
 });
 window.addEventListener("keyup",function(e){ keys[e.key.toLowerCase()]=false; });
-document.addEventListener("pointerdown",ensureAudio);
-document.addEventListener("touchend",ensureAudio);
-document.addEventListener("click",ensureAudio);
+function resumePlayAudio(){
+  if(!soundOn||!mapBgmInGame())return;
+  if(audioRecreatePending){recreateAudioCtx();restoreGameAudio(false)}
+  else if(audioCtx?.state!=="running"||!bgm.timer)ensureAudio();
+}
+document.addEventListener("pointerdown",resumePlayAudio,{passive:true});
+document.addEventListener("touchend",resumePlayAudio,{passive:true});
+document.addEventListener("click",resumePlayAudio);
 
 var joyEl=$("joy"), joyKnob=$("joyKnob"), joyId=null;
 var joyBase=null;
@@ -15504,7 +15477,7 @@ function startHide(){
   showToast("你和 2 個電腦同伴一起躲（共 3 人）！躲藏 "+fmtTime(hideSecs())+"：走到想躲的位置站好，點下面「繪圖」直接選顏色、在小人身上塗；同伴也會躲高處並上保護色",4600);
 }
 function goMenu(){
-  if(bgm.map!=="lobby")stopMapBgm();
+  stopMapBgm();
   resetCommon();
   paintMode=false; brushActive=false; syncPaintMode();
   $("togglePalette").hidden=true; hidePalette();
@@ -15513,8 +15486,6 @@ function goMenu(){
   $("hud").classList.add("hidden");
   $("endWrap").classList.add("hidden");
   mpSetMenuHidden(false);
-  updateLobbyMusicButton();
-  if(audioCtx)startMapBgm(currentBase);
   if(mpChatMsgs)mpChatRender();
   if(typeof mpRenderRoomList==="function") mpRenderRoomList();
   renderPerfectHides();
@@ -17041,7 +17012,6 @@ $("btnMenu").addEventListener("click",function(){
 $("btnSound").addEventListener("click",function(){
   soundOn=!soundOn;
   $("btnSound").textContent=soundOn?"聲音：開":"聲音：關";
-  updateLobbyMusicButton();
   if(soundOn){ ensureAudio(); sfxPop(); }
   else{stopCombatAudio();stopMapBgm();}
 });
@@ -17666,7 +17636,7 @@ function roomMapChoices(box,battle,picked,choose){
       if(w.battleOnly){
         const note=document.createElement("small");note.textContent=w.tag.split("・")[0];b.append(note);
       }
-      b.onclick=()=>{ensureAudio();sfxPop();choose(w)};
+      b.onclick=()=>choose(w);
       row.append(b);
     }
     box.append(row);
@@ -17817,7 +17787,6 @@ function syncMapChips(){
 function pickCatalogMap(id){
   const room=mp.roomCode||pcSession;
   if(room&&(mp.phase!=="lobby"||!pcManager()||!mapAllowed(id,pcLobbyView().battle)))return;
-  ensureAudio();sfxPop();
   if(!room&&battleOnly(id)){
     rememberSoloBattle(id);
     syncSoloMap();
@@ -18359,7 +18328,7 @@ function mpCleanupPeer(){
 }
 function mpLeaveRoom(msg){
   clearTimeout(mp.paintDue);mp.paintSent=null;mp.listingPhotos=null;
-  if(bgm.map!=="lobby")stopMapBgm();  /* 只離開等候室時，大廳音樂繼續播放。 */
+  stopMapBgm();
   if(mp.roomCode&&(mp.phase==="end"||mp.isHost)){
     if(mp.isHost){mp.phase="end";mpPublishRoomListing();}
     if(mpRooms[mp.roomCode])mpRooms[mp.roomCode].phase="end";
@@ -19971,7 +19940,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-286）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-287）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -20844,7 +20813,6 @@ function mpAddBot(slot){
   if(!mpValidSlot(slot)||mp.players.some(function(pl){ return pl.slot===slot; }))
     slot=mpFirstEmptySlot(mp.players);
   if(slot<0) return;
-  ensureAudio(); sfxPop();
   var bot=mpMakeLobbyBot(mp.players,slot,"bot-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8));
   mp.players.push(bot);
   mp.players=mpDedupePlayers(mp.players);
@@ -20859,7 +20827,6 @@ function mpRemoveBot(id){
   var bot=null;
   mp.players.forEach(function(pl){ if(pl.id===id&&pl.bot) bot=pl; });
   if(!bot) return;
-  ensureAudio(); sfxPop();
   mp.players=mp.players.filter(function(pl){ return pl.id!==id; });
   if(mpIsSeekerId(id)) mpSetSeekerIds((mp.seekerIds||[]).filter(function(x){ return x!==id; }));
   delete mp.botStates[id]; delete mp.botGhostAi[id]; delete mp.lastStates[id]; mpRemoveRemote(id);
@@ -21105,7 +21072,6 @@ function mpSetSeeker(id){
   var target=null;
   mp.players.forEach(function(pl){ if(pl.id===id) target=pl; });
   if(!target) return; /* 電腦也可以設定成鬼或人，跟真人一樣點卡切換 */
-  ensureAudio(); sfxPop();
   var cur=(mp.seekerIds||[]).slice();
   if(mpIsSeekerId(id)){
     mpSetSeekerIds(cur.filter(function(x){ return x!==id; }));
@@ -24578,7 +24544,6 @@ function mpRenderRoomMapPicker(){
 }
 $("mpRoomMap").addEventListener("click",function(){
   if(!pcManager()) return;
-  ensureAudio(); sfxPop();
   /* 房間裡直接展開地圖選單選圖，不再跳去地圖頁面（跳頁看起來像沒作用） */
   var box=$("mpRoomMapPicker"); if(!box) return;
   if(box.hidden){ mpRenderRoomMapPicker(); box.hidden=false; }
@@ -25422,7 +25387,7 @@ function animate(){
 }
 
 const aimDefaults={sensitivity:100,assist:true,autoFire:true,aimVersion:2};
-var prefs={joy:100,key:100,music:75,lobbyMusic:true,...aimDefaults,detail:renderer.lowPowerMode?"low":"medium"};
+var prefs={joy:100,key:100,music:75,...aimDefaults,detail:renderer.lowPowerMode?"low":"medium"};
 try{
   const saved=JSON.parse(localStorage.getItem("seekControls2")||"{}");
   // 舊版連未調整過的關閉值都會自動儲存。只在升級時套用新的自動開火預設。
@@ -25472,7 +25437,7 @@ $("musicVolume").oninput=function(){prefs.music=+this.value;changeMusicVolume();
 $("joySize").oninput=function(){prefs.joy=+this.value;saveControls();};
 $("keySize").oninput=function(){prefs.key=+this.value;saveControls();};
 $("detail").onchange=function(){prefs.detail=this.value;saveControls();quality();};
-$("resetPrefs").onclick=function(){prefs={joy:100,key:100,music:75,lobbyMusic:true,...aimDefaults,detail:"medium"};changeMusicVolume();saveControls();quality();};
+$("resetPrefs").onclick=function(){prefs={joy:100,key:100,music:75,...aimDefaults,detail:"medium"};changeMusicVolume();saveControls();quality();};
 window.addEventListener("resize",function(){joyEnd();saveControls()});
 function afterPlay(fn,ms){gameTasks.push({fn:fn,left:ms/1000});}
 function tickTasks(dt){
@@ -25994,13 +25959,7 @@ window.gameReady=true;
 <style>
 #menuWrap .card{background:radial-gradient(ellipse at top,#263664,transparent 70%),#10162e;color:#f4f7ff;touch-action:pan-y}
 #menuWrap .homeHero{position:relative;max-width:1020px;margin:auto;display:flex;align-items:center;justify-content:center;gap:10px;padding:clamp(12px,4vh,44px) 0 20px}
-#menuWrap #lobbyMusic{position:absolute;right:clamp(12px,4vw,20px);width:44px;height:44px;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid #9eb1e054;box-shadow:none;background:#172441;color:#c4cdea;cursor:pointer;touch-action:manipulation}
-#menuWrap #lobbyMusic svg{width:24px;height:24px}
-#menuWrap #lobbyMusic[aria-pressed=true]{color:#86f3d6;background:#163a44;border-color:#86f3d680}
-#menuWrap #lobbyMusic[aria-pressed=true] .musicOff{display:none}
-#menuWrap #lobbyMusicHint{position:absolute;z-index:5;top:88%;right:10px;background:#10172f;border:1px solid #56678b;color:white;box-shadow:0 6px 18px #0004;padding:9px 14px;border-radius:12px;max-width:calc(100% - 20px);font-size:14px;pointer-events:none}
-#menuWrap #lobbyMusic:focus-visible{outline:2px solid white;outline-offset:3px}
-@media(max-width:330px){#menuWrap .homeHero{gap:6px}#menuWrap .homeHero>svg{width:46px}#menuWrap #lobbyMusic{right:6px}}
+@media(max-width:330px){#menuWrap .homeHero{gap:6px}#menuWrap .homeHero>svg{width:46px}}
 #menuWrap h1{background:none;color:white;font-size:34px;margin:0;letter-spacing:4px;text-shadow:none}
 .homeHero small{color:#9ff5de;font:bold 13px system-ui;letter-spacing:.05em}
 #menuWrap .homeGrid{max-width:1020px;margin:auto;padding:0 20px 24px;display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
@@ -26240,7 +26199,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-286";
+  var BUILD="1219-287";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
