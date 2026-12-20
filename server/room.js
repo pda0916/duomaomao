@@ -33,6 +33,7 @@ window.pcRoom=function(code,deliver,changed){
   mpStatus=(message,error)=>{if(error&&leader())send({type:"pcError",message},leader().id)};
   mpOnEnd=()=>{mp.phase=G.phase="end";ended=Date.now();changed()};
   const modernMaps=new Set();
+  mp.deltaPeers=new Set();
   function compatibleMap(id){
     if(!mapAllowed(id,mp.battle))return false;
     if(!battleOnly(id)||mp.players.every(p=>p.bot||modernMaps.has(p.id)))return true;
@@ -47,7 +48,9 @@ window.pcRoom=function(code,deliver,changed){
     if(mp.players.some(p=>p.name===name.slice(0,12))||Object.values(mp.awayPlayers).some(p=>p.id!==id&&p.name===name.slice(0,12)))return "暱稱已使用，請換一個暱稱";
     return "";
   }
-  function join(id,name,avatar,map,supportsMaps){
+  function join(id,name,avatar,map,supportsMaps,supportsDelta){
+    // A returning player may be using another version of the page.
+    if(supportsDelta)mp.deltaPeers.add(id);else mp.deltaPeers.delete(id);
     if(supportsMaps)modernMaps.add(id);else modernMaps.delete(id);
     photoRev++;
     if(!mp.players.length&&mapAllowed(map,false))useHostMap(map);
@@ -56,7 +59,9 @@ window.pcRoom=function(code,deliver,changed){
     const captain=leader()?.id||id;
     mp.pcCaptain=captain;
     mpHostHello(id,p?.name||name.slice(0,12),false,avatar,2);
-    if(mp.phase==="lobby")send(mpLobbyMsg());
+    // A new arrival already receives welcome, and mpHostHello updates the others.
+    // On reconnect the other players still need any changed photo.
+    if(p&&mp.phase==="lobby")send(mpLobbyMsg(),null,id);
   }
   function sync(id){
     if(mp.phase==="lobby")send(mpLobbyMsg(),id);
@@ -74,7 +79,7 @@ window.pcRoom=function(code,deliver,changed){
   }
   function remove(id){
     if(!player(id)||ended)return;
-    photosSeen.delete(id);modernMaps.delete(id);
+    photosSeen.delete(id);modernMaps.delete(id);mp.deltaPeers.delete(id);
     const was=leader()?.id===id;
     if(was){
       const next=mp.players.find(p=>!p.bot&&p.id!==id);
@@ -129,6 +134,9 @@ window.pcRoom=function(code,deliver,changed){
     if(m.type==="pcCommand"){command(id,m);return}
     if(m.type==="ping"||m.type==="avatar"){
       mpHostHandle(m,id);
+      if(m.type==="ping"&&mp.phase==="lobby"&&Number.isInteger(m.photoRev)&&m.photoRev!==photoRev){
+        send(mpLobbyMsg(),id);
+      }
       if(m.type==="ping"&&G.multi){
         if(m.round!==mp.lastStart?.round)sync(id);
         else if(duel&&Number.isInteger(m.seats)&&m.seats!==pcSeatMask()&&Date.now()-(lastRestore.get(id)||0)>1500){

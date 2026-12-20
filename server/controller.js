@@ -122,17 +122,28 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     if(m.kind==="historyReq")chatPage(m,now).catch(()=>console.error("chat read unavailable"));
     if(m.kind==="msg")postChat(m,now).catch(()=>console.error("chat write unavailable"));
   }
-  async function announce(full=false){
+  async function announce(updated=false){
     const now=Date.now();
+    const full=now-lastFull>9000;
     if(full)lastFull=now;
     const list=[];
     for(const r of rooms.values()){
-      const entry=r.api?.listing(full);
-      if(entry)list.push(entry);
+      const entry=r.api?.listing(true);
+      if(!entry)continue;
+      // Map and team edits keep the same photos. Refresh on a change and
+      // periodically for new viewers, without resending other rooms' photos.
+      const prev=r.announced;
+      const photos=full||!prev||updated&&(prev.phase!==entry.phase||
+        prev.members.length!==entry.members.length||entry.members.some((m,i)=>{
+          const old=prev.members[i];
+          return old.slot!==m.slot||old.name!==m.name||old.avatar!==m.avatar;
+        }));
+      if(photos)r.announced=entry;
+      list.push(photos?entry:r.api.listing(false));
     }
     let content=JSON.stringify({ts:now,pub:key.pub,rooms:list,limit});
     if(enc.encode(content).length>45000){
-      for(const entry of list){entry.withAvatars=false;for(const m of entry.members)m.avatar=null}
+      for(let i=0;i<list.length;i++)list[i]=rooms.get(list[i].code).api.listing(false);
       content=JSON.stringify({ts:now,pub:key.pub,rooms:list,limit});
     }
     await signed("rooms",content);
@@ -224,7 +235,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     const prev=r.people.get(id);
     if(prev)detach(prev,false);
     c.room=r;c.player=id;r.people.set(id,c);r.tokens.set(token,id);
-    r.api.join(id,req.name,req.avatar,req.code?null:req.map,req.battleMaps===1);
+    r.api.join(id,req.name,req.avatar,req.code?null:req.map,req.battleMaps===1,req.delta===1);
     change();
     c.nextOffer=0;c.last=Date.now();
   }
@@ -343,6 +354,6 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     for(const r of rooms.values()){
       if(r.api?.done()||(!r.people.size&&now-r.emptySince>18000))destroy(r);
     }
-    if(++serial%2===0)announce(now-lastFull>9000);
+    if(++serial%2===0&&!scheduled)announce();
   },1000);
 };
