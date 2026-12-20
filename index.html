@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="鬼抓人" />
 <link rel="icon" href="data:," />
 <title>鬼抓人</title>
-<meta name="build-version" content="1219-268">
+<meta name="build-version" content="1219-269">
 <meta name="description" content="鬼抓人多人遊戲：鬼開房間，大家躲藏變保護色，點連結進來在房間列表加入一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="鬼抓人" />
@@ -142,9 +142,9 @@
   #togglePalette.brushOn{border-color:#fff;box-shadow:0 0 0 2px #ffdc9366}
   #togglePalette[hidden]{display:none !important} /* hidden 要真的隱藏：首頁/選單/結算不出現水彩筆 */
   #paintActionRow{
-    --ink:#dcbc52;position:fixed;z-index:13;left:calc(8px + env(safe-area-inset-left,0px));top:calc(101px + env(safe-area-inset-top,0px));
-    width:min(478px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
-    display:grid;grid-template-columns:1fr 1.16fr 1.16fr 1.93fr 1.8fr;gap:5px;
+    position:fixed;z-index:13;left:calc(8px + env(safe-area-inset-left,0px));top:calc(101px + env(safe-area-inset-top,0px));
+    width:min(388px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
+    display:grid;grid-template-columns:1fr 1.15fr 1.15fr 1.65fr;gap:6px;
   }
   #paintActionRow [hidden],#paintActionRow[hidden]{display:none!important}
   #paintActionRow button{
@@ -156,36 +156,14 @@
   #paintActionRow button:focus-visible{outline:2px solid white;outline-offset:1px}
   #paintActionRow svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   #paintActionRow #paintDoneBtn{background:#218368;border:2px solid #aff6d9;color:#fff;font-size:14px;gap:0}
-  #paintActionRow #paintLimbBtn{background:#33261b;border-color:#ffce75;color:#ffdc9b}
-  #paintLimbBtn::before,#paintPartTray [data-pair].filled::before{content:"";width:11px;height:11px;border:1.5px solid #fff;border-radius:50%;background:var(--ink);flex:none}
-  #paintLimbBtn::after{content:"";width:5px;height:5px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
-  #paintActionRow #paintLimbBtn[aria-expanded="true"]{background:#ffd58f;color:#392611}
-  #paintLimbBtn[aria-expanded="true"]::after{transform:translateY(1px) rotate(225deg)}
-  #paintPartTray{
-    position:absolute;right:0;top:calc(100% + 6px);width:clamp(242px,calc(100vw - 100px),280px);display:grid;grid-template-columns:repeat(5,1fr);
-    gap:3px;padding:4px;background:#211920f5;border:1px solid #ffe4ae85;border-radius:18px;box-shadow:0 5px 16px #130a0c55;
-  }
-  #paintPartTray button{border:0;border-radius:13px;background:#ffffff10;box-shadow:none;gap:3px}
-  #paintPartTray #undoLimbBtn{color:#ffd58f;background:transparent}
-  #paintPartTray #undoLimbBtn:disabled{opacity:.47;cursor:default}
   body.paint-mode #fpPlayers{top:calc(151px + env(safe-area-inset-top,0px))}
   body.paint-mode #fpIcons{display:none}
   body.paint-mode #fpTop{top:calc(3px + env(safe-area-inset-top,0px))}
   body.paint-mode #fpTime{font-size:22px}
-  @media(min-width:568px) and (max-height:575px){
-    #paintActionRow{width:min(410px,calc(100vw - 274px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}
-    #paintPartTray{left:calc(100% + 6px);right:auto;top:-5px;width:252px}
-  }
-  @media(max-width:374px),(min-width:568px) and (max-width:743px) and (max-height:575px){
-    #paintActionRow{grid-template-columns:repeat(3,1fr) 1.86fr 1.4fr;gap:4px}
+  @media(max-width:350px){
+    #paintActionRow{gap:4px}
     #paintActionRow button{font-size:12px;gap:3px}
-    #paintActionRow .paintZoomBtn svg,#paintDoneBtn span{display:none}
     #paintActionRow #paintDoneBtn{font-size:13px}
-  }
-  @media(max-width:345px){
-    #paintPartTray{width:228px;padding:3px 1px;gap:1px}
-    #paintPartTray button{border-radius:11px}
-    #paintLimbBtn::before{width:9px;height:9px}
   }
   /* 拉近特寫：只拉近鏡頭讓人物置中放大，按鈕不隱藏、也不換位置 */
   /* 畫畫模式搖桿/姿勢/跳躍照常可用：調色盤出來也能移動 */
@@ -1119,7 +1097,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-268</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-269</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -1339,15 +1317,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   <button id="resetPaintBtn" type="button" title="清除全身塗色，恢復角色原本的白色">還原</button>
   <button id="paintZoomInBtn" class="paintZoomBtn" type="button" aria-label="拉近人物，比較好畫畫"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>拉近</button>
   <button id="paintZoomResetBtn" class="paintZoomBtn" type="button" aria-label="拉遠，看整體人物"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/></svg>拉遠</button>
-  <button id="paintLimbBtn" type="button" aria-expanded="false" aria-controls="paintPartTray">手腳上色</button>
-  <div id="paintPartTray" role="group" aria-label="用選取的顏色塗滿左右兩側" hidden>
-    <button type="button" data-pair="hand" aria-label="塗滿兩隻手掌，包含手背">手掌</button>
-    <button type="button" data-pair="arm" aria-label="塗滿兩隻手臂">手臂</button>
-    <button type="button" data-pair="foot" aria-label="塗滿兩隻腳掌，包含腳底">腳掌</button>
-    <button type="button" data-pair="leg" aria-label="塗滿雙腿">雙腿</button>
-    <button type="button" id="undoLimbBtn" aria-label="撤銷上一次手腳上色" disabled>撤銷</button>
-  </div>
-  <button id="paintDoneBtn" type="button" aria-label="完成畫畫">✓ 完成<span>畫畫</span></button>
+  <button id="paintDoneBtn" type="button" aria-label="完成畫畫">✓ 完成畫畫</button>
 </div>
 <aside id="palette" class="hidden" aria-label="小調色盤">
   <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
@@ -6173,7 +6143,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-268"></script>
+<script src="arena.js?v=1219-269"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -8789,16 +8759,11 @@ function realTex(name,rx,ry){
 
 var overhead=officeGroup.children.filter(function(m){return m.position.y>2.85;}).concat([officeProjector,officeCctv]);
 /* ================= 角色 ================= */
-/* 全白素體的塗鴉貼圖：頭 / 身體 / 左右手臂 / 左右手掌 / 左右腿 / 左右腳掌
-   共 10 個部位，每個部位各自一張獨立貼圖（獨立 canvas/材質），不共用、
-   不分區：畫腳底只落在腳掌貼圖，絕不會出現在腿上；畫手掌只落在手掌。
-   每張貼圖內部上下左右前後也是各自的位置（UV 繞一圈、前後左右 u 不同、
-   上下 v 不同），畫哪一面就只有那一面有顏色。
-   玩家和每個躲起來的小小人物各有一套，保護色互不干擾。 */
+/* 頭、身體、左右手臂與左右腿共六張貼圖。每條手腳從根部到末端都能一筆畫完。 */
 var PAINT_SIZE=512;   /* 高解析塗鴉貼圖：畫哪裡顏色就落在哪裡，邊緣不糊 */
 function makePaintSet(size=PAINT_SIZE){
   var set={};
-  ["head","torso","armL","handL","armR","handR","legL","footL","legR","footR"].forEach(function(part){
+  ["head","torso","armL","armR","legL","legR"].forEach(function(part){
     var c=document.createElement("canvas"); c.width=size; c.height=size;
     var g=c.getContext("2d");
     if(size!==PAINT_SIZE)g.scale(size/PAINT_SIZE,size/PAINT_SIZE);
@@ -8827,7 +8792,7 @@ function refreshPaintTextures(set){
   set=set||paintParts;
   for(var k in set) set[k].tex.needsUpdate=true;
 }
-/* 純白與零法線是開局狀態。沿用純色封包，還原時不用傳十張白色貼圖。 */
+/* 純白與零法線是開局狀態。沿用純色封包，還原時不用傳整套白色貼圖。 */
 const ORIGINAL_PAINT="#ffffff@7f7f7f";
 function resetPaintSet(set){
   for(const p of Object.values(set)){
@@ -8890,43 +8855,39 @@ function makeKid(opts){
   headBall.scale.z=0.95;   /* 幾乎正圓球；全部空白無眼睛無嘴巴 */
   headBall.material = pm("head",opts.skin,0.65);
   head.add(headBall);
-  /* 手腳一體成形膠囊：肩膀到手尖、髖部到腳底都是同一根平滑圓柱，
-     沒有手掌球、沒有手肘/膝蓋關節、沒有接縫，整根都好畫保護色。
-     膠囊上端埋進身體裡面，肩膀/髖部看不到分界線；貼圖連續繞一圈。 */
-  function limb(x,y,len,r,color,part){
-    var pivot=new THREE.Group(); pivot.position.set(x,y,0);
-    var m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,20), mat(color,0.9));
-    m.position.y=-len/2-0.04;   /* 上端圓頭埋進身體，下端圓頭就是手尖/腳底 */
-    m.scale.z=0.92;
+  /* 每隻手和每條腿從根部到末端都是一個圓滑表面，長度包含末端圓弧。
+     換造型只更新幾何，保留關節、材質和已畫好的顏色。 */
+  const KID_STYLES={
+    U:{ headR:.23, headY:1.28, headZ:.95, torsoR:.22, torsoLen:.28, torsoY:.76, torsoZ:.73,
+        armX:.245, armY:.96, armEnd:.57, armR:.068, legX:.115, legY:.50, legEnd:.48, legR:.088 },
+    X:{ headR:.34, headY:1.17, headZ:.95, torsoR:.26, torsoLen:.22, torsoY:.56, torsoZ:.78,
+        armX:.27, armY:.82, armEnd:.39, armR:.085, legX:.13, legY:.34, legEnd:.34, legR:.105 }
+  };
+  var curStyle=KID_STYLES.U, styleName="U";
+  function shapeLimb(pivot,st){
+    const {side,isLeg,mesh:m}=pivot.userData;
+    const r=isLeg?st.legR:st.armR;
+    const end=isLeg?st.legEnd:st.armEnd;
+    const len=end-.04-r;
+    const geometry=new THREE.CapsuleGeometry(r,len,6,20);
+    if(m.geometry)m.geometry.dispose();
+    m.geometry=geometry;
+    m.position.y=-len/2-.04;
+    m.scale.z=isLeg?1.04:.92;
+    pivot.position.x=side*(isLeg?st.legX:st.armX);
+    pivot.position.y=isLeg?st.legY:st.armY;
+  }
+  function limb(side,isLeg,part){
+    const pivot=new THREE.Group();
+    const m=new THREE.Mesh(new THREE.BufferGeometry(),pm(part,isLeg?opts.pants:opts.body));
     m.castShadow=true; m.receiveShadow=true;
-    if(part){ m.material = pm(part,color); }   /* 手臂/腿膠囊用自己部位的完整貼圖 */
-    pivot.userData.mesh=m;
-    pivot.add(m); body.add(pivot); return pivot;
+    Object.assign(pivot.userData,{side,isLeg,mesh:m});
+    shapeLimb(pivot,curStyle);
+    pivot.add(m); body.add(pivot);
+    return pivot;
   }
-  var armL=limb(-0.245,0.96,0.36,0.068,opts.body,"armL");   /* U 版粗長手臂貼身垂下，肩膀埋進身體，手尖到大腿中段 */
-  var armR=limb( 0.245,0.96,0.36,0.068,opts.body,"armR");
-  /* U 版手掌略寬扁平（不是關節球），拇指側朝身體；手掌有自己的獨立貼圖，
-     畫手掌/掌心/手背只落在手掌，不會出現在手臂上 */
-  function handMesh(arm,side,part){
-    var h=ball(1,opts.body,side*-0.008,-0.465,0.004,0.9);
-    h.scale.set(0.072,0.105,0.042);
-    h.material=pm(part,opts.body);   /* 手掌獨立貼圖完整 UV */
-    arm.add(h); return h;
-  }
-  var handMeshL=handMesh(armL,-1,"handL"), handMeshR=handMesh(armR,1,"handR");
-  /* 手尖定位點 */
-  var handL=new THREE.Group(); handL.position.set(0,-0.50,0); armL.add(handL);
-  var handR=new THREE.Group(); handR.position.set(0,-0.50,0); armR.add(handR);
-  var legL=limb(-0.115,0.50,0.30,0.088,opts.pants,"legL");   /* U 版粗直雙腿靠攏，髖部埋進身體底部 */
-  var legR=limb( 0.115,0.50,0.30,0.088,opts.pants,"legR");
-  /* U 版圓頭腳掌往前伸，腳掌有自己的獨立貼圖，腳底約0.02與原本落點相同；
-     畫腳底/腳背/腳尖只落在腳掌，絕不會出現在小腿上 */
-  var footMeshes=[legL,legR].map(function(leg,idx){
-    var foot=ball(1,opts.pants,0,-0.43,0.035,0.9);
-    foot.scale.set(0.088,0.05,0.135);
-    foot.material=pm(idx===0?"footL":"footR",opts.pants);   /* 腳掌獨立貼圖完整 UV */
-    leg.add(foot); return foot;
-  });
+  var armL=limb(-1,false,"armL"), armR=limb(1,false,"armR");
+  var legL=limb(-1,true,"legL"), legR=limb(1,true,"legR");
   var tail = null, tailTip = null;
   if(opts.tail){
     var curve = new THREE.CatmullRomCurve3([
@@ -8972,10 +8933,10 @@ function makeKid(opts){
     glint.material=new THREE.MeshBasicMaterial({color:0xc9ffff});ghost.add(glint);
   });
   hollow(0,.89,.303,.061,.094,.022);
-  var mitts=[handL,handR].map(function(hand){
-    var mitt=ball(.091,0xb8eeff,0,-.417,0);mitt.scale.y=1.28;hand.parent.add(mitt);return mitt;
+  var mitts=[armL,armR].map(function(arm){
+    var mitt=ball(.091,0xb8eeff,0,-.417,0);mitt.scale.y=1.28;arm.add(mitt);return mitt;
   });
-  var normal=[head,torso,legL,legR,handL,handR,handMeshL,handMeshR,armL.userData.mesh,armR.userData.mesh,tail,tailTip].filter(Boolean);
+  var normal=[head,torso,legL,legR,armL.userData.mesh,armR.userData.mesh,tail,tailTip].filter(Boolean);
   /* 切換鬼形態時躲的人頭/身體/手腳一起隱藏，鬼幽靈維持原樣 */
   function setGhost(v){
     ghost.visible=!!v;normal.forEach(function(m){m.visible=!v;});
@@ -8997,21 +8958,7 @@ function makeKid(opts){
   };
   ghost.userData.float(0);
 
-  /* 人物造型 U版/X版：同一批部位物件只換幾何與尺寸，保護色貼圖（paintSet）與
-     畫筆清單都不換，切換造型已畫的保護色保留；總高度/頭頂/腳底不變。
-     U版：圓球頭約佔總高三成、寬圓長身體、粗長手臂貼身、粗直雙腿圓腳掌。
-     X版：大圓頭約佔總高四成半、膠囊身體、短粗手臂、短腿一體成型。 */
-  var KID_STYLES={
-    U:{ headR:0.23, headY:1.28, headZ:0.95,
-        torsoR:0.22, torsoLen:0.28, torsoY:0.76, torsoZ:0.73,
-        armX:0.245, armY:0.96, armLen:0.36, armR:0.068, handY:-0.465, handSX:0.072, handSY:0.105, handSZ:0.042, tipY:-0.50,
-        legX:0.115, legY:0.50, legLen:0.30, legR:0.088, footY:-0.43, footZ:0.035, footSX:0.088, footSY:0.05, footSZ:0.135 },
-    X:{ headR:0.34, headY:1.17, headZ:0.95,
-        torsoR:0.26, torsoLen:0.22, torsoY:0.56, torsoZ:0.78,
-        armX:0.27, armY:0.82, armLen:0.22, armR:0.085, handY:-0.30, handSX:0.08, handSY:0.09, handSZ:0.045, tipY:-0.34,
-        legX:0.13, legY:0.34, legLen:0.16, legR:0.105, footY:-0.285, footZ:0.03, footSX:0.105, footSY:0.055, footSZ:0.13 }
-  };
-  var curStyle=KID_STYLES.U, styleName="U";
+  /* U、X 造型共用相同的六個上色部位。 */
   function setStyle(v){
     styleName=(v==="X")?"X":"U";
     var st=curStyle=KID_STYLES[styleName];
@@ -9020,25 +8967,8 @@ function makeKid(opts){
     head.position.y=st.headY;
     headBall.geometry.dispose(); headBall.geometry=new THREE.SphereGeometry(st.headR,24,18);
     headBall.scale.set(1,1,st.headZ);
-    [armL,armR].forEach(function(arm,idx){
-      var m=arm.userData.mesh;
-      m.geometry.dispose(); m.geometry=new THREE.CapsuleGeometry(st.armR,st.armLen,6,20);
-      /* 換造型只換幾何，材質仍是手臂自己的獨立貼圖，已畫顏色保留、不與手掌共用 */
-      m.position.y=-st.armLen/2-0.04;
-      var h=idx===0?handMeshL:handMeshR;
-      h.position.set((idx===0?1:-1)*0.008,st.handY,0.004); h.scale.set(st.handSX,st.handSY,st.handSZ);
-    });
-    handL.position.y=st.tipY; handR.position.y=st.tipY;
-    [legL,legR].forEach(function(leg,idx){
-      leg.position.x=(idx===0?-1:1)*st.legX; leg.position.y=st.legY;
-      var m=leg.userData.mesh;
-      m.geometry.dispose(); m.geometry=new THREE.CapsuleGeometry(st.legR,st.legLen,6,20);
-      /* 換造型只換幾何，材質仍是腿自己的獨立貼圖，已畫顏色保留、不與腳掌共用 */
-      m.position.y=-st.legLen/2-0.04;
-      var f=footMeshes[idx];
-      f.position.set(0,st.footY,st.footZ); f.scale.set(st.footSX,st.footSY,st.footSZ);
-    });
-    if(!ghost.visible){ armL.position.x=-st.armX; armR.position.x=st.armX; armL.position.y=armR.position.y=st.armY; }
+    for(const pivot of [armL,armR,legL,legR])shapeLimb(pivot,st);
+    if(ghost.visible)setGhost(true);
     kidObj.style=styleName;
   }
   var kidObj={ group:g, body:body, head:head, armL:armL, armR:armR, legL:legL, legR:legR, tail:tail, ghost:ghost, setGhost:setGhost,
@@ -13710,7 +13640,6 @@ function zoomBy(factor){
   else camDist=clamp(camDist*factor,2.8,5.6);
 }
 renderer.domElement.addEventListener("pointerdown",function(e){
-  if(paintMode&&!$("paintPartTray").hidden)setPartTray(false);
   try{renderer.domElement.setPointerCapture(e.pointerId);}catch(ignore){}
   if(bodyPaintId!==null && e.pointerId!==bodyPaintId){
     /* 畫畫中第二隻手指下來：改成雙指縮放，不再上色 */
@@ -15535,7 +15464,6 @@ window.addEventListener("blur",function(){ if(paintMode) stopInput(); });
 function syncPaintMode(){
   if(paintMode!==document.body.classList.contains("paint-mode")) syncPaintGestures();
   document.body.classList.toggle("paint-mode",paintMode);
-  if(!paintMode){ setPartTray(false); rememberLimbFill(null); }
   var row=$("paintActionRow"); if(row) row.hidden=!paintMode;
   syncBrushButton();
 }
@@ -15574,7 +15502,6 @@ function exitPaintMode(){
 }
 function selectPaintColor(c, el, byUser){
   paintColor=c;
-  $("paintActionRow").style.setProperty("--ink",c);
   if(byUser){ brushActive=true; }   /* 選顏色不收起顏色列：點調色盤顏色不能突然消失，要收起再按一次水彩筆 */
   var cur=$("palCurrent"); if(cur) cur.style.background=c;
   var all=document.querySelectorAll(".swatch,.camoSwatch");
@@ -15598,7 +15525,6 @@ player.group.traverse(function(obj){
 var paintRaycaster=new THREE.Raycaster();
 
 function stampPartUV(part,uv){
-  if(lastLimbFill&&lastLimbFill.some(entry=>entry.part===part))rememberLimbFill(null);
   clearCamoFill(paintParts[part]);
   var g=paintParts[part].ctx;
   var tx=(((uv.x+(part==="head"?0.25:0))%1)+1)%1*PAINT_SIZE, ty=(1-uv.y)*PAINT_SIZE;
@@ -15615,17 +15541,10 @@ function stampPartUV(part,uv){
   }else if(part==="torso"){
     ry=26;   /* 身體正面約佔貼圖半圈，筆刷寬約身體寬 1/8，跟以前一樣好畫 */
     rx=17*Math.max(0.38,Math.sin(Math.PI*clamp(uv.y,0,1)));
-  }else if(part==="handL"||part==="handR"||part==="footL"||part==="footR"){
-    /* 手掌/腳掌是自己的獨立貼圖：筆刷縮小，畫腳底（v 近 0）只落在腳底、
-       不爬上腳背（v 近 1），畫腳背也不會落到腳底；前後左右 u 各自不同。
-       靠近腳底/掌心/腳背極點經線收攏，橫向依高度加寬補回寬度，
-       一筆蓋得住腳底寬度，但上下範圍仍只有約 12px，不跨到另一面。 */
-    ry=12;
-    rx=14+30*(1-Math.sin(Math.PI*clamp(uv.y,0,1)));
-  }else if(part==="legL"||part==="legR"){
-    ry=20; rx=16;   /* 腳膠囊較粗，筆刷比例跟手一致 */
   }else{
-    ry=20; rx=14;   /* 手膠囊：整根連續，畫到手尖也不斷 */
+    /* 圓弧末端經線收攏，略加寬筆觸，不用另外點選手腳。 */
+    const tip=1-clamp(uv.y/.16,0,1);
+    ry=22; rx=(part==="legL"||part==="legR"?16:14)+32*tip*tip;
   }
   /* 精細筆刷：實心上色、邊緣只微微柔化，手指畫到哪顏色就落在哪，
      不再一大團淡色暈開。全部部位貼圖都繞一圈，左右接縫重複上色不斷線。 */
@@ -15743,69 +15662,11 @@ function setCamoFill(p,code){
   const n=parseInt(code.slice(8),16);
   p.camoNormal.set((n>>16)-127,((n>>8)&255)-127,(n&255)-127).normalize();
 }
-// 僅在點選部位時填滿左右兩張貼圖，繼續使用既有純色同步格式。
-var lastLimbFill=null;
-function rememberLimbFill(entry){
-  lastLimbFill=entry;
-  $("undoLimbBtn").disabled=!entry;
-}
-function setPartTray(open){
-  $("paintLimbBtn").setAttribute("aria-expanded",String(open));
-  $("paintPartTray").hidden=!open;
-  if(open) refreshPartColors();
-}
-function refreshPartColors(){
-  for(const button of $("paintPartTray").querySelectorAll("[data-pair]")){
-    const name=button.dataset.pair;
-    const code=paintParts[name+"L"].solid;
-    const filled=!!code&&code!==ORIGINAL_PAINT&&code===paintParts[name+"R"].solid;
-    button.classList.toggle("filled",filled);
-    if(filled)button.style.setProperty("--ink",code.slice(0,7));
-  }
-}
-$("paintLimbBtn").onclick=function(){
-  if(paintMode&&brushShouldShow()) setPartTray($("paintPartTray").hidden);
-};
-function endPaintStroke(){
-  bodyPaintId=null; bodyPaintLast=null; lastPaintHit=null;
-}
-$("paintPartTray").addEventListener("click",function(e){
-  const button=e.target.closest("button");
-  if(!button||button.disabled||!paintMode||!brushShouldShow())return;
-  endPaintStroke();
-  if(button===$("undoLimbBtn")){
-    if(!lastLimbFill)return;
-    for(const {part,solid,pixels} of lastLimbFill){
-      const p=paintParts[part];
-      if(solid)setCamoFill(p,solid);
-      else{
-        clearCamoFill(p);
-        p.ctx.putImageData(pixels,0,0);
-        p.tex.needsUpdate=true;
-      }
-    }
-    rememberLimbFill(null);
-  }else{
-    const code=paintColor.toLowerCase()+"@7f7f7f";
-    if(!SOLID_CAMO.test(code))return;
-    const parts=["L","R"].map(side=>button.dataset.pair+side);
-    if(parts.every(part=>paintParts[part].solid===code&&!paintParts[part].pending))return;
-    // 僅暫存上次改動的部位，已有純色就不讀像素。
-    rememberLimbFill(parts.map(part=>{
-      const p=paintParts[part];
-      return {part,solid:p.solid,pixels:p.solid?null:p.ctx.getImageData(0,0,PAINT_SIZE,PAINT_SIZE)};
-    }));
-    for(const part of parts)setCamoFill(paintParts[part],code);
-  }
-  ensureAudio(); sfxPop();
-  refreshPartColors();
-  updateCamoMatch();
-});
 $("resetPaintBtn").addEventListener("click",function(){
   if(!paintMode||!brushShouldShow())return;
   ensureAudio(); sfxPop();
   // 中止另一根手指尚未結束的筆觸，保留顏色選擇、鏡頭和繪圖模式。
-  endPaintStroke(); rememberLimbFill(null); setPartTray(false);
+  bodyPaintId=null; bodyPaintLast=null; lastPaintHit=null;
   resetPaintSet(paintParts);
   if(G.multi&&G.mpRole==="hider"){
     // 立即覆蓋各部位，包括仍在解碼的舊筆觸。
@@ -15886,9 +15747,10 @@ function updateCamoMatch(){
     }
     for(var part in paintParts){
       const p=paintParts[part];
-      // 純色每個取樣點相同，維持原本各部位權重，略過整張貼圖的讀取。
+      // 手、腳合併後沿用原本手臂加手掌、腿加腳掌的總權重。
+      const weight=(part==="head"||part==="torso")?1:2;
       if(p.solid){
-        const samples=(PAINT_SIZE/32)**2;
+        const samples=(PAINT_SIZE/32)**2*weight;
         total+=samples;
         if(matches(...hexRGB(p.solid.slice(0,7))))hit+=samples;
         continue;
@@ -15899,8 +15761,8 @@ function updateCamoMatch(){
       for(var y=16;y<PAINT_SIZE;y+=32){
         for(var x=16;x<PAINT_SIZE;x+=32){
           var idx=(y*PAINT_SIZE+x)*4;
-          total++;
-          if(matches(data[idx],data[idx+1],data[idx+2]))hit++;
+          total+=weight;
+          if(matches(data[idx],data[idx+1],data[idx+2]))hit+=weight;
         }
       }
     }
@@ -18697,7 +18559,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-268）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-269）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -21403,7 +21265,6 @@ function showHideRules(container,solo){
       <dl>
         <dt>藏身</dt><dd>站穩約 1 秒自動躲好。鬼來了也能換位置。</dd>
         <dt>繪圖</dt><dd>點「繪圖」塗上周圍的顏色，點「還原」清除所有顏色。</dd>
-        <dt>手腳</dt><dd>選好顏色，點「手腳上色」再選部位，左右一起塗滿。按「撤銷」可退回上一次填色。</dd>
         <dt>觀戰</dt><dd>被抓後可切換視角看隊友。</dd>
       </dl>
       <h4>怎麼抓</h4>
@@ -24753,7 +24614,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-268";
+  var BUILD="1219-269";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

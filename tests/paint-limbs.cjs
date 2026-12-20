@@ -1,98 +1,89 @@
-// Run node tests/paint-limbs.cjs with Edge and playwright-core. No external rooms.
+// Run node tests/paint-limbs.cjs with Edge and playwright-core. Two offline pages.
 const run=require('./grenade.cjs'),assert=require('node:assert/strict')
 function controls(){
+  const names=['armL','armR','legL','legR']
   return {
-    prepare(solo){
-      if(solo){selectMap('home');startHide()}
-      applyMyStyle(solo?'X':'U')
-      hideHere();mobileHud()
+    startPainting(){
+      selectMap('home');startHide();hideHere();mobileHud()
       $('btnDrawMain').click()
-      selectPaintColor('#f35a42',null,true)
-      for(const part of ['torso','head','handL','footR'])stampPartUV(part,{x:.45,y:.55})
-      mpPaintAcc=-Infinity
-      updateCamoMatch()
+      return [...$('paintActionRow').querySelectorAll('button')].map(b=>b.id)
     },
-    // Compare original textures before multiplayer downscaling and JPEG conversion.
-    snapshots:()=>Object.fromEntries(Object.entries(paintParts).map(([k,p])=>[k,p.solid||p.canvas.toDataURL()])),
-    remoteReady:()=>Object.values(mp.remotes.a.paintSet).every(p=>!p.pending),
-    remote:()=>mpPaintSnapshot(mp.remotes.a.paintSet),
-    select(color){
-      selectPaintColor(color,null,true)
-      mpPaintAcc=-Infinity
-    },
-    draw(part){stampPartUV(part,{x:.4,y:.32})},
-    view:()=>[G.hideDistTarget,camYaw,eyeTilt,G.paletteFolded,paintMode,...playerPos.toArray()],
-    score(){
-      const palette=G.hiddenSpot.camo.map(hexRGB)
-      let hit=0,n=0
-      for(const p of Object.values(paintParts)){
-        const pixels=p.ctx.getImageData(0,0,PAINT_SIZE,PAINT_SIZE).data
-        for(let y=16;y<PAINT_SIZE;y+=32)for(let x=16;x<PAINT_SIZE;x+=32){
-          const i=(x+y*PAINT_SIZE)*4
-          n++
-          if(palette.some(([r,g,b])=>(r-pixels[i])**2+(g-pixels[i+1])**2+(b-pixels[i+2])**2<8100))hit++
+    model(style){
+      applyMyStyle(style)
+      player.setGhost(false)
+      const parts=Object.keys(paintParts).sort()
+      const targets=playerPaintMeshes.map(m=>m.userData.paintPart).sort()
+      const limbs=names.map(k=>{
+        const m=player[k].userData.mesh
+        m.geometry.computeBoundingBox()
+        const uv=m.geometry.attributes.uv
+        const vs=new Set()
+        for(let i=0;i<uv.count;i++)vs.add(uv.getY(i))
+        return {
+          part:m.userData.paintPart,
+          end:+(m.position.y+m.geometry.boundingBox.min.y).toFixed(3),
+          material:m.material===paintParts[k].material,
+          continuous:vs.size>6&&Math.min(...vs)===0&&Math.max(...vs)===1
+        }
+      })
+      for(const pose of [0,1,2,3,4]){
+        applyPoseInstant(player,pose)
+        for(const climb of [false,true]){
+          player.climbing=climb
+          animateKid(player,false,0,.016,0,pose)
+          const box=kidWorldBox(player,new THREE.Box3())
+          if(box.isEmpty()||!Number.isFinite(box.max.y)||!Number.isFinite(kidLocalFront(player)))throw Error('pose '+pose)
         }
       }
-      return G.camoMatch===hit/n
+      player.climbing=false
+      applyPoseInstant(player,0)
+      player.setGhost(true)
+      const hidden=names.every(k=>!player[k].visible||!player[k].userData.mesh.visible)
+      player.setGhost(false)
+      return {parts,targets,limbs,hidden}
     },
-    menu(){goMenu()}
+    stroke(name){
+      resetPaintSet(paintParts)
+      selectPaintColor('#fe2050',null,true)
+      const mesh=player[name].userData.mesh
+      lastPaintHit=null
+      for(let i=0;i<=12;i++)stampHit({object:mesh,uv:{x:.5,y:.38-i*.03}})
+      const p=paintParts[name]
+      const data=p.ctx.getImageData(256,324,1,178).data
+      for(let i=1;i<data.length;i+=4)if(data[i]>95)return false
+      return Object.keys(paintParts).every(k=>k===name?!paintParts[k].solid:paintParts[k].solid===ORIGINAL_PAINT)
+    },
+    pixels:()=>paintParts.legR.canvas.toDataURL(),
+    score(){
+      resetPaintSet(paintParts)
+      G.hiddenSpot.camo=['#000000']
+      setCamoFill(paintParts.armL,'#000000@7f7f7f')
+      const solid=updateCamoMatch()
+      clearCamoFill(paintParts.armL)
+      return [solid,updateCamoMatch()]
+    }
   }
 }
-async function scenario({a,b,pages,send,epoch}){
-  const p=pages[0]
-  const tap=selector=>p.locator(selector).tap({timeout:6000})
-  for(const solo of [true,false]){
-    if(!solo){
-      const config={epoch,map:'home',hide:true}
-      await b('setup',{...config,host:false})
-      await a('setup',{...config,host:true})
-      await send(a,b);await send(b,a)
+async function scenario({a,pages}){
+  assert.deepEqual(await a('startPainting'),['resetPaintBtn','paintZoomInBtn','paintZoomResetBtn','paintDoneBtn'])
+  const parts=['armL','armR','head','legL','legR','torso']
+  for(const style of ['U','X']){
+    const {targets,limbs,parts:keys,hidden}=await a('model',style)
+    assert.deepEqual(keys,parts)
+    assert.deepEqual(targets,parts)
+    assert(hidden)
+    assert.deepEqual(limbs.map(m=>m.end),style==='U'?[-.57,-.57,-.48,-.48]:[-.39,-.39,-.34,-.34])
+    for(const {part,material,continuous} of limbs){
+      assert(material&&continuous,part)
+      assert(await a('stroke',part),'stroke did not reach '+part)
     }
-    await a('prepare',solo)
-    const originals=await a('snapshots'),expected={...originals}
-    const view=await a('view')
-    if(!solo)await send(a,b)
-    await tap('#paintLimbBtn')
-    assert(await p.locator('#undoLimbBtn').isDisabled())
-    for(const [pair,color] of Object.entries({hand:'#eea737',arm:'#7439dd',foot:'#3f92cc',leg:'#e8e2d2'})){
-      const button='[data-pair='+pair+']'
-      await a('select',color)
-      await tap(button)
-      expected[pair+'L']=expected[pair+'R']=color+'@7f7f7f'
-      const snapshot=await a('snapshots')
-      for(const key of Object.keys(expected))assert(snapshot[key]===expected[key],'unexpected '+key+' after '+pair+' solo='+solo+' '+[snapshot[key].length,expected[key].length])
-      assert(await a('score'))
-      assert.deepEqual(await a('view'),view)
-      if(!solo){
-        const paint=(await send(a,b)).find(m=>m.type==='paint')
-        assert(paint&&paint.parts[pair+'L']===expected[pair+'L'])
-        assert.equal(paint.parts[pair+'R'],expected[pair+'R'])
-        await pages[1].waitForFunction(()=>window.testNet.remoteReady())
-        const remote=await b('remote')
-        assert.equal(remote[pair+'L'],expected[pair+'L'])
-        assert.equal(remote[pair+'R'],expected[pair+'R'])
-      }
-      if(pair==='hand'){
-        await tap('#undoLimbBtn')
-        const prior=await a('snapshots')
-        assert(Object.keys(originals).every(k=>prior[k]===originals[k]),'restore hand drawing')
-        assert(await p.locator('#undoLimbBtn').isDisabled())
-        await a('select',color)
-        await tap(button)
-        if(!solo)await send(a,b)
-      }
-    }
-    await a('draw','legL')
-    assert(await p.locator('#undoLimbBtn').isDisabled())
-    assert((await a('snapshots')).legL.startsWith('data:image/'))
-    await tap('#resetPaintBtn')
-    assert(Object.values(await a('snapshots')).every(x=>x==='#ffffff@7f7f7f'))
-    assert(await p.locator('#paintPartTray').isHidden())
-    await tap('#paintLimbBtn')
-    await tap('#paintDoneBtn')
-    assert(await p.locator('#paintPartTray').isHidden())
-    if(solo)await a('menu')
-    console.log('PASS',solo?'solo X':'multiplayer U','paired fill, undo, untouched textures, score, view, brush and reset')
+    const pixels=await a('pixels')
+    await a('model',style==='U'?'X':'U')
+    assert(pixels===await a('pixels'),'style change lost paint')
   }
+  assert.deepEqual(await a('score'),[.2,.2])
+  await pages[0].locator('#paintDoneBtn').tap()
+  assert(await pages[0].locator('#paintActionRow').isHidden())
+  console.log('PASS U/X limbs, continuous brush, poses, material reuse, ghost visibility and camouflage score')
 }
 run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})

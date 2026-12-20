@@ -58,7 +58,7 @@ function controls(){
     },
     repaint(){
       selectPaintColor('#0097af',null,true)
-      stampPartUV('footR',{x:.55,y:.5})
+      stampPartUV('legR',{x:.55,y:.09})
       mpPaintAcc=-Infinity
       updateCamoMatch()
       return state()
@@ -66,7 +66,7 @@ function controls(){
   }
 }
 async function scenario({a,b,send,pages,epoch}){
-  const white={white:10,clean:true},painted={white:0,clean:true}
+  const white={white:6,clean:true},painted={white:0,clean:true}
   const reset=pages[0].locator('#resetPaintBtn')
   assert.deepEqual(await a('solo'),white)
   const [open,label,score]=await a('open')
@@ -77,7 +77,7 @@ async function scenario({a,b,send,pages,epoch}){
   assert.deepEqual(await a('state'),white)
   assert.deepEqual(await a('view'),view)
   assert.equal(await a('match'),score)
-  assert.equal((await a('repaint')).white,9)
+  assert.equal((await a('repaint')).white,5)
   assert.deepEqual(await a('race'),[white,null,null,null])
   assert.deepEqual(await a('move'),white)
   await a('menu')
@@ -98,15 +98,15 @@ async function scenario({a,b,send,pages,epoch}){
   assert.deepEqual(await remote(),painted)
   await reset.tap({timeout:5000})
   const packet=(await send(a,b)).find(m=>m.type==='paint')
-  assert.equal(Object.keys(packet.parts).length,10)
+  assert.equal(Object.keys(packet.parts).length,6)
   assert(Buffer.byteLength(JSON.stringify(packet))<500)
   assert.deepEqual(await remote(),white)
   assert.deepEqual(await a('move'),white)
-  assert.deepEqual(await a('rejoin'),[10,true,white])
+  assert.deepEqual(await a('rejoin'),[6,true,white])
   assert.deepEqual(await a('move'),white)
-  assert.equal((await a('repaint')).white,9)
+  assert.equal((await a('repaint')).white,5)
   await send(a,b)
-  assert.equal((await remote()).white,9)
+  assert.equal((await remote()).white,5)
   console.log('PASS multiplayer reset, remote color, rejoin, repaint and compact packet')
 }
 run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})

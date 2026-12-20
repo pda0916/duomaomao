@@ -146,6 +146,8 @@ window.pcRoom=function(code,deliver,changed){
     if(m.type==="paint"){
       if(!m.parts||typeof m.parts!=="object")return;
       for(const [k,v] of Object.entries(m.parts)){
+        // 舊頁面仍會附上獨立的手掌與腳掌，略過這四張，保留同封包的六個部位。
+        if(/^(?:hand|foot)[LR]$/.test(k)){delete m.parts[k];continue}
         if(!Object.hasOwn(paintParts,k)||typeof v!=="string"||v.length>190000)return;
         if(!SOLID_CAMO.test(v)&&!/^data:image\/(?:png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(v))return;
       }
