@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-301">
+<meta name="build-version" content="1219-302">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -574,8 +574,8 @@
 .preparing #battlePhase{color:inherit}
 #readyCount{display:none}
 .fighting.preparing #crosshair{visibility:hidden}
-.fighting.preparing #hud:not(.battleOut) #readyCount{
-  display:grid;justify-items:center;position:fixed;left:50%;top:calc(50% - clamp(14px,3.5dvh,48px));
+.fighting.preparing #hud:not(.battleOut) #battleHUD:not([hidden]) + #readyCount,#hud.seekReady #readyCount{
+  display:grid;z-index:11;justify-items:center;position:fixed;left:50%;top:calc(50% - clamp(14px,3.5dvh,48px));
   transform:translateX(-50%);pointer-events:none;font:900 clamp(42px,8dvh,90px)/1 system-ui,sans-serif;
   color:#ffe17b;filter:drop-shadow(0 3px 4px #08132e70)
 }
@@ -585,6 +585,12 @@
   box-shadow:0 0 0 3px #111f37,inset 0 0 0 .045em #ffffff30;text-shadow:0 .045em #bb6514;
   font-weight:900;padding-bottom:.09em
 }
+#readyCount b.twoDigits{font-size:.75em;width:1.733em;height:1.733em;border-width:.073em;font-variant-numeric:tabular-nums}
+#hud.seekReady #fpPhase{background:#101c35dc;color:#fff0b3;padding:6px 12px;border-radius:18px;white-space:nowrap}
+#hud.seekReady #fpPlayers .fpRow{gap:4px}
+#hud.seekReady #fpPlayers .fpRow>:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis}
+#hud.seekReady #fpPlayers .fpTag{flex:none}
+#hud.seekReady :is(#topbar,#fpTime,#crosshair){display:none!important}
 #readyCount span{
   position:relative;margin-top:-.42em;background:linear-gradient(#ffed93,#ffb52d);color:#18223c;
   padding:.22em 1em .28em 1.13em;white-space:nowrap;font-size:max(14px,.31em);letter-spacing:.13em;
@@ -597,7 +603,15 @@
 #readyCount::before{right:calc(50% + .74em)}
 #readyCount::after{left:calc(50% + .74em);transform:scaleX(-1)}
 @media(max-height:540px){
-  .fighting.preparing #hud:not(.battleOut) #readyCount{top:calc(50% - 11px);font-size:36px}
+  .fighting.preparing #hud:not(.battleOut) #battleHUD:not([hidden]) + #readyCount,#hud.seekReady #readyCount{top:calc(50% - 11px);font-size:36px}
+}
+@media (orientation:portrait) and (max-width:640px){
+  /* LINE 的上下工具列和放大的換槍鍵都要留空間。 */
+  #hud.seekReady #readyCount{
+    font-size:clamp(36px,8dvh,min(14vw,68px));
+    top:min(32%,calc(100% - 110px - 96px * var(--buttonScale,1) - 1.9em - env(safe-area-inset-bottom,0px)))
+  }
+  #hud.seekReady #fpPlayers{max-width:min(34vw,calc(50vw - 14px - clamp(46px,10dvh,86px)))}
 }
 #aimGuide{display:none}
 /* 跟著備戰倒數顯示，預留中央準心與下方按鍵的位置。 */
@@ -670,7 +684,8 @@ body.fighting.preparing #hud:not(.battleOut) #aimGuide{
 @media(max-height:430px){#battleRoster{gap:1px;width:96px}.battleRow{padding-block:1px}}
 
 .fighting #hud #toast{top:calc(72px + env(safe-area-inset-top,0px));left:50%;max-width:min(43vw,460px);z-index:7}
-.fighting #hud #toast.battleStart{
+.fighting #hud #toast.battleStart,body.seeker-view #hud #toast.battleStart{
+  left:50%;z-index:7;white-space:nowrap;
   top:30%;padding:5px 20px 6px 28px;border:2px solid #e1fff3;background:#67ffcd;color:#10213b;
   font:900 clamp(21px,4dvh,36px)/1.1 system-ui,sans-serif;letter-spacing:.09em;
   box-shadow:0 3px 0 #087b70,0 5px 15px #07142f70
@@ -685,7 +700,6 @@ body.fighting.preparing #hud:not(.battleOut) #aimGuide{
     <div class="timeBox" role="timer"><b id="battleClock"></b><span id="battlePhase"></span></div>
     <div class="teamScore" id="otherScore"><span></span><b>0</b></div>
   </div>
-  <div id="readyCount" role="status" aria-atomic="true"><b id="readySeconds"></b><span>備戰倒數</span></div>
   <div id="aimGuide" role="note" aria-label="水槍準心說明">
     <div class="marks">
       <span><svg viewBox="0 0 36 36" aria-hidden="true"><use href="#aimReticle"/></svg>尚未瞄準</span>
@@ -698,6 +712,7 @@ body.fighting.preparing #hud:not(.battleOut) #aimGuide{
   <header><strong id="battleTeams"></strong></header>
   <aside id="battleRoster" aria-label="我方隊員、擊殺數與血量"></aside>
 </div>
+  <div id="readyCount" role="status" aria-atomic="true"><b id="readySeconds"></b><span id="readyLabel">備戰倒數</span></div>
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
   <div id="headHp" aria-hidden="true" hidden></div>
   <div id="grenadeNotice" aria-hidden="true"></div>
@@ -1129,7 +1144,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-301</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-302</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6191,7 +6206,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-301"></script>
+<script src="arena.js?v=1219-302"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -15847,8 +15862,9 @@ function nearestSpot(maxDist){
 }
 /* 躲貓貓水槍。發射時判定一次，水柱用本機動畫，不逐幀傳送。 */
 const HIDE_FIRE_MS=440;
-const hideShots={next:0,choice:0,pickLeft:0,picks:new Map(),seq:0,lookAtTime:0,senders:new Map(),jets:new Set(),pops:new Set(),focus:null,hitUntil:0,trigger:null};
+const hideShots={next:0,choice:0,pickLeft:0,readySecond:0,picks:new Map(),seq:0,lookAtTime:0,senders:new Map(),jets:new Set(),pops:new Set(),focus:null,hitUntil:0,trigger:null};
 function resetHideShots(){
+  clearSeekCountdown();
   for(const jet of hideShots.jets)scene.remove(jet);
   for(const mesh of hideShots.pops)releaseWaterPop(mesh);
   hideShots.focus=null;
@@ -15880,6 +15896,22 @@ function soloPickLeft(){
 }
 function hidePicking(){
   return !duel&&G.multi&&G.mpRole==="seeker"&&G.phase==="hidePhase"&&!G.mpFound;
+}
+function clearSeekCountdown(){
+  hideShots.readySecond=0;
+  $("hud").classList.remove("seekReady");
+}
+function updateSeekCountdown(){
+  if(!hidePicking()){
+    if(hideShots.readySecond)clearSeekCountdown();
+    return;
+  }
+  // 跟隨房間時鐘。校時、切回前景時不重播或補播已過的數字。
+  const sec=Math.min(hideShots.readySecond||hideSecs(),Math.ceil(G.timeLeft));
+  if(sec<=0||sec===hideShots.readySecond)return;
+  if(!hideShots.readySecond)$("hud").classList.add("seekReady");
+  hideShots.readySecond=sec;
+  showReadySecond(sec,"找人倒數");
 }
 function hideGunButton(){
   const b=$("btnAction"),k=hideGunKind(playerHand),pick=hidePicking();
@@ -20069,7 +20101,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-301）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-302）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -24318,6 +24350,15 @@ function duelTick(dt){
   }
   mpSyncBots(dt);duelFlushMoves(dt);
 }
+function showReadySecond(sec,label){
+  const digit=$("readySeconds");
+  if($("readyLabel").textContent!==label)$("readyLabel").textContent=label;
+  digit.classList.toggle("twoDigits",sec>=10);
+  digit.textContent=String(sec);
+  if(sec<=3)combatSound("ready",null,.19,1+(3-sec)*.08);
+  if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    digit.animate([{transform:"scale(.85)"},{transform:"scale(1.06)"},{transform:"scale(1)"}],{duration:230,easing:"ease-out"});
+}
 function duelHud(){
   const hp=shownBattleHp(mp.myId),sec=Math.max(0,Math.ceil((duel.at-mpHostNow())/1000));
   const ghost=mpIsSeekerId(mp.myId);
@@ -24335,13 +24376,9 @@ function duelHud(){
   $("battleTeams").textContent=ghost?"鬼隊·北":"人隊·南";
   $("battleTeams").classList.toggle("ghost",ghost);
   $("battleClock").textContent=fmtTime(sec||remaining);
-  if(sec>0&&duel.readySecond!==sec){
+  if(show&&sec>0&&duel.readySecond!==sec){
     duel.readySecond=sec;
-    if(show&&sec<=3)combatSound("ready",null,.19,1+(3-sec)*.08);
-    const digit=$("readySeconds");
-    digit.textContent=String(sec);
-    if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
-      digit.animate([{transform:"scale(.85)"},{transform:"scale(1.06)"},{transform:"scale(1)"}],{duration:230,easing:"ease-out"});
+    showReadySecond(sec,"備戰倒數");
   }
   const urgent=show&&!sec&&remaining>0&&remaining<=60;
   const timer=$("battleTimer"),out=duel.overtime&&!hp;
@@ -24558,7 +24595,6 @@ function mpStartGame(msg){
     mpPaintSolid(paintParts,"#f4f4f8");
     player.group.scale.setScalar(HIDDEN_SCALE);
     setHUD("倒數時按換槍","躲藏階段");
-    showToast("點一下換槍，倒數結束就能發射",3300);
   }else{
     player.group.scale.setScalar(HIDDEN_SCALE);
     setHUD("走到想躲的位置站好就好","不用按按鈕");
@@ -24596,6 +24632,7 @@ function mpStartGame(msg){
 }
 function mpSetPhase(phase,timeLeft,endsAt){
   if(duel)return;
+  const startingSearch=G.phase==="hidePhase"&&phase==="seekPhase";
   var incomingLeft=isFinite(endsAt)?(endsAt-mpHostNow())/1000:timeLeft;
   if(phase===mp.phase&&phase===G.phase&&(phase==="hidePhase"||phase==="seekPhase")&&isFinite(incomingLeft)&&mp.phaseEndsAt){
     mpRefreshTimeLeft();
@@ -24614,8 +24651,11 @@ function mpSetPhase(phase,timeLeft,endsAt){
       hideGunButton();
       if(typeof resumePlay==="function") resumePlay();
       setHUD("開始找人！"+fmtTime(Math.max(0,timeLeft))+"內找出所有人","找人階段");
-      showToast("瞄準後按「發射」，按住或按 E 連射。射中就找到！",3900);
-      sfxDoor();
+      clearSeekCountdown();
+      if(startingSearch&&timeLeft>seekSecs()-1){
+        combatSound("go",null,.36);
+        showToast("開始找人！",800,true);
+      }
     }else if(mp.rejoinAt&&Date.now()-mp.rejoinAt<3000){
       /* 剛點房間卡重新加入：保留恢復提示，不要被階段訊息蓋掉 */
       if(!G.hiddenSpot&&!G.mpFound&&G.grounded&&inputVector().mag<.08)hideHere();
@@ -24779,6 +24819,7 @@ function mpOnEnd(seekerWon,title,text,leaders){
   if(!pcKeepsRoom())mpClearSession();
   joyEnd();
   G.phase="end";
+  clearSeekCountdown();
   if(G.painting) closeCamo();
   if(duel){stopCombatAudio();resetWaterAim();clearGrenades();hideBattleRadar();$("battleHUD").hidden=true;$("reviveClock").hidden=true}
   const draw=duel&&seekerWon===null;
@@ -25463,6 +25504,7 @@ function updateFpHud(){
 function updatePrompt(){
   if(duel){duelHud();return;}
   mobileHud();
+  updateSeekCountdown();
   updateFpHud();
   var btn=$("btnAction");
   updateSoloPick();
@@ -26594,7 +26636,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-301";
+  var BUILD="1219-302";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
