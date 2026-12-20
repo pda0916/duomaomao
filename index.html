@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-279">
+<meta name="build-version" content="1219-280">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1100,7 +1100,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-279</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-280</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6164,7 +6164,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-279"></script>
+<script src="arena.js?v=1219-280"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -13745,8 +13745,99 @@ MAP_BGM.market={...MAP_BGM.yangmei,bpm:123,key:61,lead:"tines"};
 MAP_BGM.canyon={...MAP_BGM.vale,bpm:119,key:56,lead:"reed"};
 MAP_BGM.park={...MAP_BGM.home,bpm:110,key:62,lead:"chime",reply:"felt"};
 
+/* 躲貓貓原創配樂。每張圖四組旋律，1..f 是該調式的音階級數，- 延長，. 留白。
+   ost 是低音區的固定音型，roots 依小節移動低音，鼓點由低鼓 D、次鼓 t 與環境敲擊 x 組成。 */
+const HIDE_SCORES={
+  home:{ // 午夜發條：三拍子，玩具琴只回答鋼琴的尾音
+    key:59,bpm:101,length:12,scale:[0,1,3,5,7,8,10],lead:"felt",reply:"chime",low:"pizz",drum:"tick",
+    ost:"1.5. 2.5. 1.52",roots:"1165",beat:"D... x..x ..t.",
+    themes:[
+      "5--- ..6. 5-.. | .2-1 .... ..5. | 8--- .9-8 6-.. | 5-.. .... ..21",
+      "..8. .7.5 ..6. | 5--- --.. .2.. | 3--5 6-.. 8-.. | 9--- .... .8.5",
+      "3-.. 2--1 .... | 5..6 5--3 ..2. | 8-6- ..5. 3-.. | .2.1 .... ...5",
+      "8-.. .9.8 5--6 | .5.3 2--- .... | 6-.. .8-9 a--8 | 5--- --.. ..21"
+    ]},
+  office2:{ // 熄燈後：電鋼琴、悶音弦與偏離正拍的繼電器
+    key:56,bpm:111,length:16,scale:[0,2,3,5,6,8,10],lead:"tines",reply:"felt",low:"mute",drum:"tick",
+    ost:"1..5 .13. 1..5 .21.",roots:"1145",beat:"D..x ..t. ...x .x..",
+    themes:[
+      "..3. 2--. .... .5.. | 4-.. .3.. 2--- ..1. | .6.. .5.. 4-.. .3.. | ..2- --.. .... .12.",
+      "8-.. ..7. ..5. .4.. | .5.. 3-.. .2.. .... | ..6. 5--- .3.. .4.. | 2--- --.. ...1 2.3.",
+      "...3 ..2. 3..5 .4.. | ..3. .... 8-7- ..5. | 4--5 ..6. .8.. 7-.. | .5.4 3-.. .... ..2.",
+      "5.6- ..8. 7--- ..5. | ..3. .2.1 ..2. .... | 4-.. 5--6 ..8. .7.. | 5--- .... ..43 2-.."
+    ]},
+  onepiece:{ // 霧海追帆：六八拍，琴弓推進，簧管與銅管隔浪應答
+    key:57,bpm:139,length:12,scale:[0,2,3,5,7,8,11],lead:"fiddle",reply:"reed",low:"bow",drum:"deck",
+    ost:"1.5 831 4.1 521",roots:"1465",beat:"D.. x.t D.. x.t",
+    themes:[
+      "1-- 535 8-- .98 | 6-4 1-- ..4 568 | a-- 986 5-3 6-- | 7-- --- .25 7-5",
+      "8-5 3-1 .35 8-- | 9-- b8b 9-- 8-6 | a-8 6-3 4-6 8-9 | 7-5 2-- --- ..5",
+      "3.5 8-- 7-8 a98 | b-- 986 4-1 ..4 | 6-3 ..6 8-9 a-- | 9-7 5-7 2-- .75",
+      "8-- c-- a-8 535 | 6-8 b-- 986 4-- | ..3 68a 9-8 6-4 | 5-- 7-9 c-- ..7"
+    ]},
+  infinity:{ // 紙門殘響：陰音階、撥弦泛音、竹笛氣聲與太鼓
+    key:57,bpm:106,length:16,scale:[0,1,5,7,8],lead:"bamboo",reply:"koto",low:"koto",drum:"wood",
+    ost:"1..4 21.. 4.54 ..21",roots:"1534",beat:"D... ..x. D..t .t..",
+    themes:[
+      "4--- --.5 4-.. ..21 | .... 3-4- 6--- ..76 | 5--- .45. 3--- ..1. | 2-.. 1--- .... ...4",
+      "..46 7--- .64. ..54 | 3--- --.4 5-.. ..32 | 1-.. 45.6 8--7 6--- | .... 4-54 2--- ...1",
+      "6--- .... 764. 5--4 | .3.. 1--- .23. 4-.. | 5--6 8--- --7. .6.. | 4-.. ..54 2--- --..",
+      "1.21 4--- ..5. 6-7- | 8--- .76. ..45 3--- | .5.6 8--9 876. .54. | 4--- ---- 2-1- ...."
+    ]},
+  yangmei:{ // 燈影穿巷：夜市小鑼與錯拍的彈撥樂
+    key:60,bpm:117,length:16,scale:[0,3,5,7,10],lead:"koto",reply:"bamboo",low:"pizz",drum:"wood",
+    ost:"1.4. .21. 3..4 .2.1",roots:"1354",beat:"D..x .t.. x.t. ..x.",
+    themes:[
+      ".4.. 64.5 4--. ..21 | 3.2. .4.6 5--- ..43 | ..5. 76.5 4-.. .2.. | .3.4 2-.. .... .12.",
+      "1..2 4-.. .6.5 .4.. | .3-4 6--- ..76 .5.. | 5.67 8--6 .5.. .43. | ..4. 2--- .1.. ..23",
+      "6.54 .2.. ..4. 6-.. | 7-.. .6.5 43.. .21. | ..5- ..7. 8-76 .54. | 4--- --.. ...2 3.4.",
+      "..46 7-.. 9--8 .76. | .6.5 3-.. 4.56 ..54 | 2--4 5..6 .765 .4.. | .3.4 2-.. ..1. ...2"
+    ]},
+  vale:{ // 道館封鎖：短促的電子動機穿插低沉號角
+    key:62,bpm:126,length:16,scale:[0,2,3,5,7,8,11],lead:"arc",reply:"horn",low:"pluck",drum:"snap",
+    ost:"1.53 .815 1.42 .751",roots:"1645",beat:"D..t ..x. D... .tx.",
+    themes:[
+      "5.8- .75. ..3- .5.. | 6--. .8.6 ..3. 12.. | 4.6- .84. ..9- 86.. | 7--- .25. 7--- ....",
+      ".3.5 8-.. .c.a 8-.. | 6--- ..35 6.8- .9.. | b--8 6.4. 6-.. .5.. | .7.5 .2.7 ..5. .2..",
+      "..8. 7.8- ..5. .3.. | a.86 ..5. .3.. 6-.. | 4.68 b--a .8.. .6.4 | 2-57 9--- ..75 ..2.",
+      "1.35 .8.. 7.8a c--. | .a.8 .6.3 .68. a-.. | 8-9b ..a8 6-.. 4.6. | 7--- ..57 9--7 ...5"
+    ]},
+  marvelhq:{ // 警戒線：低音銅管與斷奏弦群
+    key:58,bpm:112,length:16,scale:[0,2,3,5,7,8,10],lead:"horn",reply:"strings",low:"bow",drum:"snap",
+    ost:"1.15 ..31 51.8 .15.",roots:"1164",beat:"D... .tt. D..x ..t.",
+    themes:[
+      "1--- ..5. 3--- ...2 | 1-.. .5.. 8--- ..75 | 6--- --.. ..3- 5-6- | 4--- .3.2 .... ..51",
+      "8--7 .5.3 .5.. ..1. | 2--- .3.5 7--8 .... | .6.8 a--- --98 6-.. | 4-.. ..65 2--- ....",
+      "5..5 1-.. .35. 8--- | 7--- ..5. .31. ..23 | 6--8 ..a. c-.. a--8 | b--- .... 4--- ..5.",
+      "3-5- .8.. a--8 .5.. | 9-8- 7--- .... .5.3 | 6--8 a--- ..c. a.86 | 4--- 2--1 .... ...5"
+    ]},
+  marvelcity:{ // 霓虹追緝：偏拍合成器與跳動低音
+    key:55,bpm:124,length:16,scale:[0,1,3,5,7,8,10],lead:"pulse",reply:"tines",low:"mute",drum:"hat",
+    ost:"1.8. .152 .81. 3.25",roots:"1721",beat:"D.x. .t.x ..D. .x..",
+    themes:[
+      "8..9 .8.. 5-.. .32. | ..7. 4-.. ..5. .7.. | 9-.. .8.6 .42. ..3. | .1.. .5.3 2-.. ..15",
+      ".5.6 8--. .9.8 ..5. | 7..5 .4.. 2.4- ..7. | 2-6- ..9. b-.9 8... | .5.. .2.1 .... ..13",
+      "1.28 ..3. .5.. .68. | 7-.. 4-.. .27. .5.. | ..9. 8.6. .4.. .21. | 3--- ..52 .1.. ..5.",
+      "c-.. .a.9 .8.. .5.. | 7.57 ..9. b--. ..74 | .2.6 9--8 .6.. .4.. | 1-.. .2.. ..3. .5.8"
+    ]},
+  marvelspace:{ // 失聯訊號：玻璃泛音與低沉脈衝
+    key:61,bpm:91,length:16,scale:[0,1,3,5,6,8,10],lead:"glass",reply:"air",low:"tines",drum:"tick",
+    ost:"1... 5..2 .1.8 ..2.",roots:"1152",beat:"D... ...x ..t. ..x.",
+    themes:[
+      "1--- ---- ..2- --.. | ...5 6--- --.. ..3. | .5.. 8--- ---- .9.. | 2--- ---- .... ..21",
+      "..8- --.. .5.. 3--- | 2--- ...3 5--- .... | 8--9 a--- ..8. .... | 6--- --.. .2.. ..1.",
+      "5--- .6.. ..8- ---- | ..9. 8--- .3.. .... | 5.65 .... 2--- --.. | ..1- --.. .... ..25",
+      "1.5. .8.. 9--- .8.. | .6.. ..5. 3--- --.. | 5--- 9-8- ..6. .5.. | 2--- ---- ---- ...1"
+    ]}
+};
+
 /* 每種音色共用波形。依次為泛音、起音秒數、保持比例、釋音秒數、音量、起音滑音（音分）。 */
 const BGM_VOICES={
+  fiddle:  [[1,.79,.54,.38,.45,.25,.18,.21,.09,.08],.034,.76,.13,.88,-23],
+  bow:     [[1,.69,.38,.33,.21,.16,.09],.015,.47,.073,1.07,-11],
+  pizz:    [[1,.7,.31,.15,.09,.08],.004,.12,.12,1.03,15],
+  mute:    [[1,.31,.36,.11,.04],.006,.22,.066,1.02,-6],
+  koto:    [[1,.61,.48,.37,.28,.17,.21,.12,.07],.003,.14,.23,1.03,69],
   felt:    [[1,.55,.24,.075,.045],       .006,.18,.29,1.04,0],
   chime:   [[1,.13,.03,.25,0,.07],       .005,.10,.37,.84,0],
   nylon:   [[1,.45,.15,.04,.09,.025],    .005,.19,.12,1.03,12],
@@ -13764,7 +13855,7 @@ const BGM_VOICES={
   silk:    [[1,.62,.2,.28,.17,.06,.12], .005,.13,.18,1.12,44],
   bass:    [[1,.43,.14,.065],            .012,.43,.09,1,9]
 };
-var bgm={map:null,timer:null,gain:null,nodes:[],rounds:Object.create(null)};
+var bgm={map:null,hide:null,timer:null,gain:null,nodes:[],rounds:Object.create(null)};
 
 function bgmChannels(ctx,out,beat){
   // 共用立體聲聲道。主音的附點回聲只反射兩次，避免在手機上堆積。
@@ -13788,6 +13879,7 @@ function bgmChannels(ctx,out,beat){
 // 主奏的附加共鳴，分別為頻率比、相對音量與最長衰減時間。
 // 簧片與弦樂用微小的音差，琴槌和玻璃用明亮的敲擊泛音。
 const BGM_RESONANCE={
+  fiddle:[.995,.62,.98],koto:[3.05,.28,.21],
   felt:[3.009,.26,.14],tines:[5.02,.29,.18],chime:[2.73,.22,.32],
   glass:[2.756,.39,1.2],nylon:[2.012,.19,.12],silk:[4.05,.31,.14],
   strings:[1.006,.42,1.1],reed:[.994,.32,.85],horn:[.501,.45,.84],
@@ -13808,7 +13900,7 @@ function bgmPlay(voice,midi,t,length,level,bus){
     osc.detune.linearRampToValueAtTime(0,t+Math.min(.075,length*.55));
   }
   // 長笛、簧片與弦樂在長音尾端加入微幅顫音。
-  if(length>.39 && ["bamboo","air","reed","strings","horn"].includes(voice)){
+  if(length>.39 && ["bamboo","air","reed","strings","horn","fiddle"].includes(voice)){
     for(let offset=.22,i=0;offset<length;offset+=.053,i++){
       osc.detune.linearRampToValueAtTime([0,8,0,-8][i%4],t+offset);
     }
@@ -13849,7 +13941,7 @@ function bgmKit(ctx){
     return buf;
   }
   const sine=f=>Math.sin(2*Math.PI*f);
-  return {
+  const kit={
     kick:sample(.31,t=>sine(57*t+2.7*(1-Math.exp(-42*t)))*Math.exp(-16*t)),
     snap:sample(.19,(t,n,h)=>(.62*n+.16*h)*Math.exp(-24*t)+.54*sine(185*t)*Math.exp(-39*t)),
     wood:sample(.115,t=>(sine(740*t)+.28*sine(1130*t))*Math.exp(-48*t)),
@@ -13858,6 +13950,17 @@ function bgmKit(ctx){
     brush:sample(.21,(t,n,h)=>n*.43*Math.min(1,t*50)*Math.exp(-17*t)),
     breath:sample(.16,(t,n,h)=>n*.48*Math.min(1,t*88)*Math.exp(-23*t))
   };
+  if(bgm.hide){
+    // 鼓皮的低音和中頻泛音可同時在耳機和手機喇叭上聽見。
+    Object.assign(kit,{
+      heart:sample(.21,t=>(sine(78*t+1.9*(1-Math.exp(-48*t)))+.44*sine(155*t)+.16*sine(228*t))*Math.min(1,t*105)*Math.exp(-24*t)),
+      big:sample(.55,(t,n)=>(sine(77*t+1.7*(1-Math.exp(-60*t)))+.42*sine(123*t)+.27*sine(184*t))*Math.exp(-9*t)+(.36*n+.43*sine(374*t))*Math.exp(-63*t)),
+      tick:sample(.07,(t,n)=>(n*.58+.6*sine(1480*t)+.35*sine(890*t))*Math.exp(-92*t)),
+      deck:sample(.19,(t,n)=>(.75*sine(378*t)+.47*sine(615*t)+.27*sine(852*t)+n*.61)*Math.exp(-31*t)),
+      swell:sample(.54,(t,n)=>(.5*n+.27*sine(382*t+83*t*t))*t*t*Math.min(1,(.54-t)*28)*3.1)
+    });
+  }
+  return kit;
 }
 function bgmDrum(key,t,level,rate=1){
   const src=audioCtx.createBufferSource(),amp=audioCtx.createGain();
@@ -13990,7 +14093,7 @@ function stopMapBgm(){
   bgm.nodes.forEach(n=>{n.stop();n.disconnect()});
   bgm.nodes=[];
   if(bgm.gain)bgm.gain.disconnect();
-  bgm.map=bgm.gain=bgm.bus=bgm.waves=bgm.kit=null;
+  bgm.hide=bgm.map=bgm.gain=bgm.bus=bgm.waves=bgm.kit=null;
 }
 function mapBgmInGame(){
   return typeof G!=="undefined"&&!!G&&["hidePhase","seekPhase","play","caught","end"].includes(G.phase);
@@ -14002,10 +14105,117 @@ function changeMusicVolume(){
   if(!bgm.gain)startMapBgm(currentBase);
   else bgm.gain.gain.setTargetAtTime(bgmVolume(),audioCtx.currentTime,.025);
 }
+// 只讀取躲藏者雷達已公開的鬼。鬼方與觀戰者的節奏只跟隨回合進度。
+function hideThreat(){
+  if(duel||paused||G.endPending||G.timeLeft<=0||!peekAvailable())return 0;
+  if(G.multi?mp.endPending:G.seekerEnterTimer>0)return 0;
+  const p=visibleHunter();
+  return p?clamp((6-playerPos.distanceTo(p))/5,0,1):0;
+}
+function hideMusicBar(score,bar,variation){
+  const line=bar%4,form=(Math.floor(bar/4)+variation*4)%BGM_FORM.length;
+  const plain=s=>s.replace(/ /g,""),{scale,key}=score;
+  const pitch=n=>key+scale[(n-1)%scale.length]+12*Math.floor((n-1)/scale.length);
+  const answer=[2,5,7,11,14].includes(form);
+  const notes=plain(score.themes[BGM_FORM[form]].split("|")[line]);
+  const root=pitch(Number(score.roots[line]));
+  return {pitch,root,notes,ost:plain(score.ost),beat:plain(score.beat),length:score.length,
+    line,form,answer,thin:form===4||form===10};
+}
+// 每次排程只取一次遊戲狀態。節拍沿用音訊時鐘，升溫快、平復慢，避免門口來回時抖動。
+function hideTempo(score,intensity){
+  const waiting=intensity===0,left=G.timeLeft,remaining=waiting?10:20;
+  const ending=left<=0||intensity<0||G.endPending||G.multi&&mp.endPending;
+  const risk=hideThreat();
+  bgm.near=(G.mpFound||paused||ending||waiting||G.mode!=="hide")?0:
+    bgm.near+(risk-bgm.near)*(risk>bgm.near ? .36:.13);
+  bgm.rush=ending||left>remaining?0:.26+.74*(1-left/remaining);
+  const target=score.bpm*(waiting ? .84:1)+Math.max(bgm.rush*35,bgm.near*25);
+  bgm.tempo+=(target-bgm.tempo)*.19;
+  return bgm.tempo;
+}
+// 低弦守在主音上，中高聲部緩慢靠近半音，讓旋律停頓時仍有懸念。
+function hideStrings(key,t,bar,line,heat){
+  const ctx=audioCtx;
+  if(!bgm.waves.bowPad){
+    const h=[0,.9,.67,.46,.32,.41,.25,.17,.22,.12,.1,.073,.09,.042,.045,.02];
+    bgm.waves.bowPad=ctx.createPeriodicWave(new Float32Array(h.length),new Float32Array(h));
+  }
+  function bow(offset,bend,level,delay,bus){
+    const o=ctx.createOscillator(),a=ctx.createGain(),at=t+bar*delay;
+    o.setPeriodicWave(bgm.waves.bowPad);
+    o.frequency.value=440*2**((key+offset-69)/12);
+    o.detune.setValueAtTime(bend,at);
+    o.detune.linearRampToValueAtTime(bend*.12,t+bar*.7);
+    o.detune.linearRampToValueAtTime(bend*.25,t+bar);
+    a.gain.setValueAtTime(0,at);
+    a.gain.linearRampToValueAtTime(level*.65,at+.14);
+    a.gain.linearRampToValueAtTime(level,t+bar*.81);
+    a.gain.exponentialRampToValueAtTime(.00001,t+bar+.23);
+    o.connect(a);a.connect(bus);o.start(at);o.stop(t+bar+.24);
+  }
+  bow(-24,-13,.057,0,bgm.bus.center);
+  bow(-5,16,.023+heat*.009,.065,bgm.bus.left);
+  if(line%2||heat>.33)bow(line===3?8:7,line===3?65:-46,.013+heat*.014,.29,bgm.bus.back);
+}
+function hideMusicStep(score,b,i,t,u,intensity){
+  if(paused||intensity<0||G.timeLeft<=0||G.endPending||G.multi&&mp.endPending)return;
+  const {pitch,root,notes,ost,beat,length,line,answer,thin}=b;
+  const {near,rush}=bgm,heat=Math.max(near,rush),waiting=intensity===0;
+  const {center,lead,left,back}=bgm.bus;
+  const sparse=(waiting||thin)&&heat<.42,sail=bgm.map==="onepiece",court=bgm.map==="infinity";
+  const accent=i===0||i===length/2;
+  // 藏身時留下低音與空隙。搜尋開始後，每小節低音與持續音逐漸分離。
+  if(i===0){
+    hideStrings(score.key,t,u*length,line,heat);
+    bgmPlay("bass",root-24,t,u*(sparse?6:3),.058,center);
+    if(!waiting&&line===3)bgmDrum("swell",t+u*(length-5),.022+heat*.025,.53/(u*5));
+  }
+  // 一問一答。密集時加八度重音，和風竹笛的長音從下方倚入。
+  const degree=parseInt(notes[i],16);
+  if(degree){
+    let len=1;
+    while(notes[i+len]==="-")len++;
+    const voice=answer?score.reply:score.lead,m=pitch(degree);
+    const vol=(sparse ? .035:.049)*(accent?1.09:1)*(1-near*.31);
+    if(court&&voice==="bamboo"&&len>=3)bgmDrum("breath",t,.039,.62);
+    const grace=voice==="bamboo"&&len>=3&&degree>1&&line%2===0;
+    if(grace)bgmPlay(voice,pitch(degree-1),t,.046,vol*.65,left);
+    bgmPlay(voice,m,t+(grace ? .043:0),u*len*.94,vol,lead);
+    if(sail&&len>=3&&!sparse)bgmPlay("horn",m-12,t+.012,u*len*.9,.031,back);
+    else if(heat>.5&&accent)bgmPlay(score.low,m-12,t,u*1.6,.034,back);
+  }
+  const part=Number(ost[i]);
+  if(part&&(!sparse||i%2===0)){
+    bgmPlay(score.low,pitch(part)-12,t,u*(sail?1.12:.86),
+      (sparse ? .023:.034+heat*.012)*(accent?1.16:1),left);
+  }
+  if(!sparse&&i===length/2)bgmPlay("bass",root-24,t,u*2.5,.055,center);
+  if(!sparse&&i%4===0)bgmPlay("bow",root-12,t,u*1.29,.045,back);
+  if(sail&&i%3===0)bgmDrum("brush",t,.027,1.32);
+  if(court&&line%2===1&&i===length-2)bgmDrum("big",t,.065,1.17);
+  if(heat>.32&&i%4===3)bgmPlay("bow",score.key-12,t,u*.75,.027*heat,back);
+  // 心跳只有在自己躲藏且鬼靠近時才出現；左右聲道相同，與偷看視角無關。
+  if(near>.045&&i%4===0){
+    const level=.151*near;
+    bgmDrum("heart",t,level,.91+.17*near);
+    bgmDrum("heart",t+Math.min(.17,u*1.28),level*.68,1.15+.08*near);
+  }
+  if(rush>.13&&i%4===0)bgmDrum("tick",t,.041*rush,1.08+.3*rush);
+  const drum=beat[i],depth=(sparse ? .49:1)+heat*.24;
+  if(drum==="D")bgmDrum("big",t,(court ? .115:sail ? .099:.071)*depth*(1-.32*near),court ? .87:sail?1.08:1);
+  if(drum==="t"&&(!sparse||line===3))bgmDrum("tom",t,.055*depth,accent ? .87:1.21);
+  if(drum==="x")bgmDrum(score.drum,t,(sail ? .052:.029)*depth,i%2 ? .9:1.08);
+  if(heat>.48&&i%4===2)bgmDrum(court?"wood":"tick",t,.023*heat,1.1);
+  if(rush>.58&&line%2&&i>=length-4)bgmDrum("tom",t,.048*rush,1.48-.18*(i+4-length));
+}
+
 // 以音訊時鐘排程，保留 320 ms 緩衝。畫面卡頓時跳過過期拍點，不補播一串音符。
 function bgmSchedule(cfg,now,until,intensity){
   const battle=duel&&G.phase==="seekPhase"&&intensity>=2;
-  const tempo=battle ? Math.max(122,cfg.bpm+10)+(intensity===3?8:0) : cfg.bpm;
+  const hide=bgm.hide;
+  const tempo=hide ? hideTempo(hide,intensity) :
+    battle ? Math.max(122,cfg.bpm+10)+(intensity===3?8:0) : cfg.bpm;
   const u=15/tempo,barLength=bgm.bar.length;
   if(bgm.next<now-u){
     const skip=Math.ceil((now+.02-bgm.next)/u);
@@ -14016,10 +14226,13 @@ function bgmSchedule(cfg,now,until,intensity){
     const i=bgm.step%barLength,n=Math.floor(bgm.step/barLength);
     if(bgm.index!==n){
       bgm.index=n;
-      bgm.bar=bgmBar(cfg,n,bgm.variation);
+      bgm.bar=hide?hideMusicBar(hide,n,bgm.variation):bgmBar(cfg,n,bgm.variation);
     }
-    const swing=(cfg.swing||0)*[0,.5,1,.5][i%4];
-    bgmStep(cfg,bgm.bar,i,Math.max(now,bgm.next+swing*u),u,intensity);
+    if(hide)hideMusicStep(hide,bgm.bar,i,Math.max(now,bgm.next),u,intensity);
+    else{
+      const swing=(cfg.swing||0)*[0,.5,1,.5][i%4];
+      bgmStep(cfg,bgm.bar,i,Math.max(now,bgm.next+swing*u),u,intensity);
+    }
     bgm.step++;
     bgm.next+=u;
   }
@@ -14030,19 +14243,21 @@ function startMapBgm(base){
     return;
   }
   if(!Object.prototype.hasOwnProperty.call(MAP_BGM,base))base="home";
-  if(bgm.map===base&&bgm.timer)return;
+  const hide=!duel&&(G.mode==="hide"||G.mode==="seek")?HIDE_SCORES[base]||null:null;
+  if(bgm.map===base&&bgm.hide===hide&&bgm.timer)return;
   stopMapBgm();
   const cfg=MAP_BGM[base],ctx=audioCtx;
-  bgm.map=base;
+  bgm.map=base;bgm.hide=hide;bgm.near=bgm.rush=0;
+  bgm.tempo=hide?hide.bpm*(G.phase==="hidePhase" ? .84:1):cfg.bpm;
   bgm.variation=(bgm.rounds[base]||0)%4;
   bgm.rounds[base]=bgm.variation+1;
   bgm.gain=ctx.createGain();
   bgm.gain.gain.value=bgmVolume();
   bgm.gain.connect(ctx.destination);
-  bgm.bus=bgmChannels(ctx,bgm.gain,60/cfg.bpm);
+  bgm.bus=bgmChannels(ctx,bgm.gain,60/bgm.tempo);
   bgm.waves={};bgm.kit=bgmKit(ctx);
   bgmNoise(...cfg.noise);
-  bgm.step=bgm.index=0;bgm.bar=bgmBar(cfg,0,bgm.variation);
+  bgm.step=bgm.index=0;bgm.bar=hide?hideMusicBar(hide,0,bgm.variation):bgmBar(cfg,0,bgm.variation);
   bgm.next=ctx.currentTime+.035;
   function tick(){
     if(ctx!==audioCtx||base!==bgm.map)return;
@@ -20030,7 +20245,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-279）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-280）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -26144,7 +26359,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-279";
+  var BUILD="1219-280";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
