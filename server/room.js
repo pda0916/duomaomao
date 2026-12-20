@@ -3,7 +3,7 @@
 window.pcRoom=function(code,deliver,changed){
   const host="~pc";
   Object.assign(mp,{transport:"central",myId:host,hostId:host,isHost:true,hostReady:true,phase:"lobby",roomCode:code,welcomed:true});
-  let ended=0,stepAt=performance.now(),maxDelay=0,lastMap=0;
+  let ending=null,cycle=0,stepAt=performance.now(),maxDelay=0,lastMap=0;
   let editSeq=0,photoRev=0;
   const photosSeen=new Map();
   const lastRestore=new Map();
@@ -11,9 +11,9 @@ window.pcRoom=function(code,deliver,changed){
   const leader=()=>mp.players.find(p=>p.host&&!p.bot);
   const status=()=>({phase:mp.phase,mode:mp.battle?"battle":"hide",people:mp.players.filter(p=>!p.bot).length,bots:mp.players.filter(p=>p.bot).length,maxDelay:Math.round(maxDelay),score:duel?.kills||Object.keys(mp.foundIds).length});
   function listing(full){
-    if(!leader()||mp.phase==="end")return null;
+    if(!leader())return null;
     const members=mp.players.map(p=>({name:p.name,slot:p.slot,seeker:mpIsSeekerId(p.id),bot:!!p.bot,avatar:full&&mp.phase==="lobby"?p.avatar:null}));
-    return {code,hostId:host,hostName:leader().name,phase:mp.phase,players:members.length,members,withAvatars:full,
+    return {code,hostId:host,hostName:leader().name,phase:ending?"lobby":mp.phase,players:members.length,members,withAvatars:full,
       battle:!!mp.battle,seekerName:mpSeekerNames().join("、"),ghostCount:mp.ghostCount,mapName:mpRoomMapName()};
   }
   function send(m,to,except){
@@ -22,7 +22,9 @@ window.pcRoom=function(code,deliver,changed){
     if(m.type==="clockPong"&&duel)m.throws=duel.throws;
     if(m.type==="lobby"||m.type==="welcome"||m.type==="start"||m.type==="end")changed();
     if(m.type==="timer"&&m.players)m={...m,players:m.players.map(({avatar,...rest})=>rest)};
-    const packet=mpEncodePlay(mpEnvelope(m,except));
+    const env=mpEnvelope(m,except);
+    env.cycle=cycle; // Compact binary frames already carry the round's unique wireAt.
+    const packet=mpEncodePlay(env);
     deliver(packet,to,except,m.type==="state"||m.type==="battleMoves");
   }
   mpDirect=(id,m)=>send(m,id);
@@ -31,7 +33,23 @@ window.pcRoom=function(code,deliver,changed){
   mpSaveSession=()=>{};
   mpPublishRoomListing=changed;
   mpStatus=(message,error)=>{if(error&&leader())send({type:"pcError",message},leader().id)};
-  mpOnEnd=()=>{mp.phase=G.phase="end";ended=Date.now();changed()};
+  mpOnEnd=()=>{
+    if(ending)return;
+    mp.phase=G.phase="end";
+    // Keep the result for the 800 ms retry and the controller's result snapshot.
+    // The room, connections, seats, captain and map all outlive this round.
+    ending=new Promise(resolve=>setTimeout(resolve,1200));
+    changed();
+    ending.then(()=>{
+      mpResetRoomRound();
+      resetCommon();mpClearRemotes();
+      G.mode=G.phase="menu";
+      lastRestore.clear();maxDelay=lastMap=0;
+      ending=null;cycle++;
+      if(!mp.seekerIds.length&&leader())mpSetSeekerIds([leader().id]);
+      send(mpLobbyMsg());
+    });
+  };
   const modernMaps=new Set();
   mp.deltaPeers=new Set();
   function compatibleMap(id){
@@ -40,15 +58,16 @@ window.pcRoom=function(code,deliver,changed){
     mpStatus("房內有人使用舊版，請先重新整理遊戲再選對戰專用地圖。",true);
     return false;
   }
-  function check(id,name,supportsMaps){
+  async function check(id,name,supportsMaps){
+    if(ending)await ending;
     if(battleOnly(currentBase)&&!supportsMaps)return "這間使用對戰專用地圖，請重新整理遊戲再加入。";
-    if(mp.phase==="end")return "本局已結束";
     if(player(id))return "";
     if(mp.players.length>=8&&!mpLobbyBotSeat())return "房間已滿（最多 8 人）";
     if(mp.players.some(p=>p.name===name.slice(0,12))||Object.values(mp.awayPlayers).some(p=>p.id!==id&&p.name===name.slice(0,12)))return "暱稱已使用，請換一個暱稱";
     return "";
   }
-  function join(id,name,avatar,map,supportsMaps,supportsDelta){
+  async function join(id,name,avatar,map,supportsMaps,supportsDelta){
+    if(ending)await ending;
     // A returning player may be using another version of the page.
     if(supportsDelta)mp.deltaPeers.add(id);else mp.deltaPeers.delete(id);
     if(supportsMaps)modernMaps.add(id);else modernMaps.delete(id);
@@ -73,18 +92,23 @@ window.pcRoom=function(code,deliver,changed){
     }
   }
   function repeat(id){
-    if(!player(id)||ended)return;
+    if(!player(id)||ending)return;
     send({...mpLobbyMsg(),type:"welcome",myId:id,roomCode:code},id);
     if(G.multi)sync(id);
   }
   function remove(id){
-    if(!player(id)||ended)return;
+    if(!player(id))return;
     photosSeen.delete(id);modernMaps.delete(id);mp.deltaPeers.delete(id);
     const was=leader()?.id===id;
     if(was){
       const next=mp.players.find(p=>!p.bot&&p.id!==id);
       if(next)next.host=true;
       mp.pcCaptain=next?.id;
+    }
+    if(ending){
+      mp.players=mp.players.filter(p=>p.id!==id);
+      mpSetSeekerIds(mp.seekerIds.filter(v=>v!==id));
+      delete mp.conns[id];changed();return;
     }
     mpPlayerLeft(id);
     if(duel&&mp.phase==="seekPhase")duelSendState({...duel.hp});
@@ -125,10 +149,15 @@ window.pcRoom=function(code,deliver,changed){
     if(m.op==="start"){mpHostStart();stepAt=performance.now()}
   }
   function packet(id,data){
-    if(!player(id)||ended)return;
+    if(!player(id)||ending)return;
     const env=typeof data==="string"?mpUnpackPlay(JSON.parse(data)):mpDecodeFrame(new Uint8Array(data));
     if(!env||env.from!==id||!env.msg)return;
     const m=env.msg;
+    if(env.cycle!==undefined&&env.cycle!==cycle){
+      // A missed lobby or start is repaired by the existing heartbeat.
+      if(m.type==="ping")sync(id);
+      return;
+    }
     if(m.type==="avatar")photoRev++;
     if(m.photoRev===photoRev&&mp.phase==="lobby")photosSeen.set(id,photoRev);
     if(m.type==="pcCommand"){command(id,m);return}
@@ -176,14 +205,14 @@ window.pcRoom=function(code,deliver,changed){
   }
   setInterval(()=>{
     const now=performance.now(),elapsed=now-stepAt;stepAt=now;
-    if(!G.multi||ended)return;
+    if(!G.multi||ending)return;
     const dt=Math.min(.09,elapsed/1000);
     maxDelay=Math.max(maxDelay,elapsed);
     tickTasks(dt);
     if(duel)duelTick(dt);else mpUpdateTimers(dt);
-    if(!ended){mpUpdateRemotes(dt);updateParticles(dt)}
+    if(!ending){mpUpdateRemotes(dt);updateParticles(dt)}
   },25);
-  return {join,check,packet,sync,repeat,remove,status,listing,done:()=>!!ended&&Date.now()-ended>7500};
+  return {join,check,packet,sync,repeat,remove,status,listing};
 };
 window.addEventListener("message",event=>{
   if(event.source!==parent||event.origin!=="https://localhost"||!event.ports.length)return;
@@ -192,17 +221,18 @@ window.addEventListener("message",event=>{
   const api=window.pcRoom(event.data.code,(packet,to,except,motion)=>{
     port.postMessage({type:"send",packet,to,except,motion});
   },()=>{dirty=true});
-  port.onmessage=({data:{type,args}})=>{
+  port.onmessage=async({data:{type,args}})=>{
     try{
-      if(type==="check")port.postMessage({type,value:api.check(...args)});
-      else if(["join","remove","sync","repeat","packet"].includes(type))api[type](...args);
+      if(type==="check")port.postMessage({type,value:await api.check(...args)});
+      else if(type==="join")await api.join(...args);
+      else if(["remove","sync","repeat","packet"].includes(type))api[type](...args);
     }catch(err){console.error("room operation",type,err.message)}
   };
   port.postMessage({type:"ready"});
   let next=0;
   setInterval(()=>{
     if(!dirty&&Date.now()<next)return;
-    port.postMessage({type:"snapshot",status:api.status(),done:api.done(),updated:dirty,listing:dirty?api.listing(true):null});
+    port.postMessage({type:"snapshot",status:api.status(),updated:dirty,listing:dirty?api.listing(true):null});
     next=Date.now()+1000;dirty=false;
   },100);
 });

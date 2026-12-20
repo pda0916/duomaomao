@@ -179,13 +179,13 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     const post=(type,...args)=>port.postMessage({type,args});
     room.ready=new Promise((ok,fail)=>{
       const timeout=setTimeout(()=>fail(Error("room startup timeout")),15000);
-      let status,listing,done,check;
+      let status,listing,check;
       port.onmessage=({data:m})=>{
         if(m.type==="ready"){
           clearTimeout(timeout);
           room.api={
             status:()=>status,listing:full=>full?listing:listing&&{...listing,withAvatars:false,members:listing.members.map(p=>({...p,avatar:null}))},
-            done:()=>done,remove:id=>post("remove",id),sync:id=>post("sync",id),repeat:id=>post("repeat",id),packet:(id,d)=>post("packet",id,d),
+            remove:id=>post("remove",id),sync:id=>post("sync",id),repeat:id=>post("repeat",id),packet:(id,d)=>post("packet",id,d),
             check:(...args)=>new Promise(resolve=>{
               const t=setTimeout(()=>resolve("伺服器忙碌中，請稍後再試"),7500);
               check=v=>{clearTimeout(t);resolve(v)};post("check",...args);
@@ -200,7 +200,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
             results.push({time:Date.now(),mode:m.status.mode,score:m.status.score});
             if(results.length>20)results.shift();
           }
-          status=m.status;done=m.done;if(m.updated){listing=m.listing;change()}return;
+          status=m.status;if(m.updated){listing=m.listing;change()}return;
         }
         if(m.type==="send")for(const [id,c] of room.people){
           if((!m.to||id===m.to)&&id!==m.except)c.send(m.packet,m.motion);
@@ -352,7 +352,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
       }
     }
     for(const r of rooms.values()){
-      if(r.api?.done()||(!r.people.size&&now-r.emptySince>18000))destroy(r);
+      if(!r.people.size&&now-r.emptySince>18000)destroy(r);
     }
     if(++serial%2===0&&!scheduled)announce();
   },1000);
