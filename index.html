@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-295">
+<meta name="build-version" content="1219-296">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1136,7 +1136,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-295</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-296</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6198,7 +6198,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-295"></script>
+<script src="arena.js?v=1219-296"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -15227,6 +15227,14 @@ function joyStart(e){
   // 觸點就是原點，靠邊按下時也不會自己走動。一次量出縮放，拖曳時不重讀版面。
   joyBase={touch,turnRate:0,x:touch?e.clientX:cx,y:touch?e.clientY:cy,scale:r.width/joyEl.offsetWidth,radius:Math.max(1,r.width/2-8)};
   joyId=e.pointerId;
+  if(touch&&!duel&&!paintMode){
+    // 先按住場景再推搖桿時，原本那一指仍可滑動看四周。
+    cancelPropHold();
+    if(dragProp&&dragPointerId===lookId){
+      lookLast=lookPointers[lookId]||lookLast;
+      propDragEnd({pointerId:lookId});lookStart=null;
+    }
+  }
   try{e.currentTarget.setPointerCapture(joyId)}catch{}
   if(touch)joyEl.style.translate=(e.clientX-cx)+"px "+(e.clientY-cy)+"px";
   joyEl.classList.add("held");
@@ -15299,14 +15307,15 @@ function gamePointerDown(e){
     lookPointers[bodyPaintId]=bodyPaintLast||{x:e.clientX,y:e.clientY};
     bodyPaintId=null; bodyPaintLast=null;
   }else if(!Object.keys(lookPointers).length && tryStartBodyPaint(e)) return;   /* 在小人身上按：直接上色，不轉視角 */
-  if(!duel&&G.mode==="seek"){
+  // 手機滑動優先調整視角。停下來長按才搬箱子，移動中不搶走右手手勢。
+  if(!duel&&(G.mode==="seek"||(G.mode==="hide"&&!paintMode&&e.pointerType==="touch"))){
     cancelPropHold();
     if(dragProp) propDragEnd({pointerId:dragPointerId});
     if(Object.keys(lookPointers).length>=2) return;
-    if(!Object.keys(lookPointers).length && e.button===0){
+    if(!joyBase?.touch&&!Object.keys(lookPointers).length&&e.button===0){
       propHold={x:e.clientX,y:e.clientY,timer:setTimeout(function(){
         propHold=null;
-        if(lookId===e.pointerId && G.mode==="seek") tryStartPropDrag(e);
+        if(lookId===e.pointerId&&!joyBase?.touch&&!paintMode&&activePlay())tryStartPropDrag(e);
       },300)};
     }
   }else if(!duel && (!paintMode || !Object.keys(lookPointers).length) && tryStartPropDrag(e)) return;    /* 在箱子/道具上按：拖開檢查，不轉視角 */
@@ -15350,7 +15359,11 @@ renderer.domElement.addEventListener("pointermove",function(e){
     hideLook(dx,dy,e);return
   }
   if(peekGhostId) peekYawOffset-=dx*0.0055; else camYaw-=dx*0.0055; /* 看鬼視角時滑動繞鬼看，不動自己視角/移動方向 */
-  if(!paintFrontZoom) eyeTilt=clamp(eyeTilt-dy*0.0045,-1.1,1.1);   /* 拉近時保持水平從人物中間看，上下滑不改變俯仰 */
+  if(!paintFrontZoom){
+    const walking=!duel&&G.mode==="hide"&&!paintMode&&!G.mpFound&&!peekGhostId;
+    const rate=walking&&e.pointerType==="touch"?clamp(3.6/innerHeight,.005,.007):.0045;
+    eyeTilt=clamp(eyeTilt-dy*rate,-1.1,walking?1.28:1.1);
+  }
   /* 滑動轉視角不離開拉近：轉到哪一面，就在那一面繼續拉近畫 */
   return;
 });
@@ -15428,7 +15441,7 @@ function resetCommon(){
   player.swingT=0; player.swingHitAt=0;
   seeker.flattenDone=false; seeker.body.scale.set(1,1,1);
   G.hideDist=1.5; G.hideDistTarget=1.5; camYawSm=camYaw; camPitchSm=camPitch; camDistSm=1.5; camTargetY=null;
-  if(paintZoomSaved) eyeTilt=paintZoomSaved.eyeTilt;   /* 上一局開著繪圖直接離開/重開：俯仰也恢復，不只距離 */
+  eyeTilt=eyeSm=0;   /* 新的一局回到平常視角，不沿用上局的仰角或俯角 */
   paintFrontZoom=false; paintFarZoom=false; paintZoomSaved=null; paintZoomActive=false; paintZoomManual=false;   /* 新的一局不帶上一局繪圖拉近與記住的原距離 */
   if(typeof resetMovableProps==="function") resetMovableProps();
   $("btnAction").style.display="";
@@ -20077,7 +20090,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-295）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-296）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -22997,7 +23010,10 @@ function showHideRules(container,solo){
     </dl>
     <details>
       <summary>躲藏與抓人技巧</summary>
-      <dl><dt>搖桿</dt><dd>左右推轉身，斜前推轉彎，往後拉倒退。爬牆或手動瞄準時，左右推可平移。</dd></dl>
+      <dl>
+        <dt>搖桿</dt><dd>左右推轉身，斜前推轉彎，往後拉倒退。爬牆或手動瞄準時，左右推可平移。</dd>
+        <dt>視角</dt><dd>走路時右手上滑抬頭、下滑低頭。停下來長按箱子就能拖動。</dd>
+      </dl>
       <h4>怎麼躲</h4>
       <dl>
         <dt>藏身</dt><dd>站穩約 1 秒自動躲好。鬼來了也能換位置。</dd>
@@ -26144,14 +26160,27 @@ function followView(dt){
   }
   /* 拉近鏡頭與看向同高，水平看目前那一面，不從上往下俯看 */
   var camH=frontZoom?frontLookY:(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
+  const freeLook=!duel&&G.mode==="hide"&&activePlay()&&!G.mpFound&&!paintMode&&!frontZoom&&!specCur&&!peekCur;
+  let back=dist,pitch=0;
+  if(freeLook){
+    // 以平常的構圖為起點，繞人物前方的注視點俯仰。向下看時相機升高，
+    // 抬頭時降低相機，但不鑽到腳下的地面或平台裡。
+    const span=dist+.38,rise=.52+dist*.30-.22*SIZE_RATIO;
+    const radius=Math.hypot(span,rise);
+    pitch=clamp(eyeSm-Math.atan2(rise,span),-1.44,.78);
+    back=Math.max(.10,radius*Math.cos(pitch)-.38);
+    // 仰視時稍微靠近，走下階梯不讓後方的台階擋住人物。
+    if(pitch>0)back=Math.max(.39,back*(1-.57*(pitch/.78)**2));
+    camH=.22*SIZE_RATIO-radius*Math.sin(pitch);
+  }
   if(peekCur){ /* 鏡頭在鬼身後、跟鬼面向同方向看（face+PI 換算 camYaw 慣例）；滑動可繞鬼看 */
     var viewYaw=(peekCur.face||0)+Math.PI+peekYawOffset;
     fx=-Math.sin(viewYaw); fz=-Math.cos(viewYaw);
   }
   var anchor=specCur?specCur.pos:(peekCur?peekCur.pos:playerPos);   /* 被抓後觀戰跟同伴/鬼；躲藏中看鬼跟鬼 */
-  pos=new THREE.Vector3(anchor.x-fx*dist,anchor.y+Math.max(0.16,camH),anchor.z-fz*dist);
+  pos=new THREE.Vector3(anchor.x-fx*back,anchor.y+Math.max(freeLook ? .10 : .16,camH),anchor.z-fz*back);
   /* 拉近看向人物正中間：鏡頭高度與看向高度相同，視線水平 */
-  var lookY=frontZoom?frontLookY:0.22*SIZE_RATIO+tilt*(paintMode?0.05:0.22);
+  var lookY=frontZoom?frontLookY:.22*SIZE_RATIO+(freeLook?0:tilt*(paintMode ? .05 : .22));
   look=new THREE.Vector3(anchor.x+fx*(frontZoom?0:(paintMode?0.02:0.38)),
     anchor.y+lookY,anchor.z+fz*(frontZoom?0:(paintMode?0.02:0.38)));
   player.group.visible=!player.flattenDone;   /* 被水槍擊中消失後鏡頭跟隨也不要把人物顯示回來 */
@@ -26167,7 +26196,7 @@ function followView(dt){
   }
   /* 攝影機平滑跟隨角色；距離太遠（換圖/重生）直接定位不拖影 */
   if(specSnap||camera.position.distanceTo(pos)>3){ camera.position.copy(pos); camLookTarget.copy(look); specSnap=false; }
-  else camera.position.lerp(pos,1-Math.exp(-dt*8));
+  else camera.position.lerp(pos,1-Math.exp(-dt*(8+Math.max(0,pitch)*22)));
   var targetFov=baseFov;
   if(Math.abs(camera.fov-targetFov)>0.01){
     camera.fov+=(targetFov-camera.fov)*(1-Math.exp(-dt*6));
@@ -26175,7 +26204,13 @@ function followView(dt){
   }
   if(camLookTarget.distanceTo(look)>3) camLookTarget.copy(look);
   else camLookTarget.lerp(look,1-Math.exp(-dt*10));
-  camera.lookAt(camLookTarget);
+  if(freeLook){
+    // 貼地、靠牆、遇到樓板或移動時，鏡頭位置會受限，仍依手指選的角度看。
+    const run=Math.hypot(camLookTarget.x-camera.position.x,camLookTarget.z-camera.position.z);
+    look.copy(camLookTarget);
+    look.y=camera.position.y+run*Math.tan(pitch);
+    camera.lookAt(look);
+  }else camera.lookAt(camLookTarget);
   fpHand.visible=false;
 }
 
@@ -26481,7 +26516,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-295";
+  var BUILD="1219-296";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
