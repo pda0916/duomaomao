@@ -1,0 +1,172 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b152a"><title>鬼抓人｜對戰大地圖</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0b152a;color:#f5f8ff;font:17px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;margin:0;font-weight:580;letter-spacing:.015em}
+header,footer,nav,.bar,.name,.tags,.key,.controls,.card .info{display:flex;align-items:center}
+button{font:inherit;color:inherit;cursor:pointer;border:none;background:none;padding:0;touch-action:manipulation}
+button:focus-visible{outline:3px solid #ffcb55;outline-offset:3px}
+button[hidden],[hidden]{display:none!important}
+header{gap:16px;padding:0 2px 21px;justify-content:space-between}
+.logo{width:55px;flex:none}
+h1,h2,p{margin:0}
+h1{font-size:37px;font-weight:920;letter-spacing:.02em}
+h1 small{font-size:inherit;color:#73ead5;margin-right:.34em}
+main{width:min(100%,1152px);padding:26px 32px 29px;margin:0 auto;background:radial-gradient(ellipse at 77% -30%,#1f3756,transparent 64%),#0b152a}
+.tags{color:#dce6fd;gap:14px;font-size:19px;font-weight:700}
+.tags i{height:18px;width:2px;border-radius:2px;background:#4d5e78}
+.name{gap:12px}
+#grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.card,.detail{overflow:hidden;border-radius:23px;box-shadow:0 0 0 1px #ffffff1f,0 8px 18px #050c1859;background:#192844;text-align:left}
+.card{transition:transform .17s ease;position:relative;display:block}
+.card img{display:block;width:100%;height:auto;aspect-ratio:1.36;object-fit:cover}
+@media(hover:hover){.card:hover{transform:translateY(-3px);box-shadow:0 0 0 2px var(--a)}button:not(.card):hover{color:white;background:#273857}}
+.card .info{gap:14px;padding:15px 18px 16px}
+h2,.title{font-size:28px;font-weight:880;line-height:1.25}
+.letter{font:900 29px/1 "Segoe UI Black","Arial Black",sans-serif;display:grid;place-items:center;width:44px;height:44px;background:var(--a);color:#0a1731;border-radius:13px;flex:none}
+.style{margin-left:auto;font-size:21px;letter-spacing:.04em;color:var(--a);white-space:nowrap}
+footer{justify-content:space-between;color:#b4c6e2;padding:21px 2px 0;font-size:16px;gap:12px}
+nav{gap:10px}
+nav button,.controls button{border-radius:12px;padding:10px 16px;color:#cedaf0;background:#192944;font-weight:740;box-shadow:inset 0 0 0 1px #ffffff15}
+nav button[aria-current=true],.controls button[aria-pressed=true]{color:#102441!important;background:var(--a,#82ebd2)!important;box-shadow:none}
+nav button:first-child{margin-right:auto}
+#focus{max-width:875px;margin:0 auto}
+.detail{margin:16px 0 0}
+.bar{justify-content:space-between;padding:19px 23px}
+.layer{position:relative;display:block;width:100%;aspect-ratio:1.36;line-height:0;overflow:hidden}
+.layer img,.layer svg{width:100%;position:absolute;inset:0;display:block}
+.layer svg{height:100%;pointer-events:none}
+.key{flex-wrap:wrap;justify-content:center;background:#111f35;padding:14px 12px;gap:10px 27px}
+.key span{display:inline-flex;align-items:center;font-size:16px;gap:7px}
+.key b{border-radius:50%;width:21px;height:21px;display:inline-grid;place-items:center;font-family:Arial;font-weight:900;line-height:1}
+.gold{background:#ffd459;color:#633020}.green{background:#007862;color:#fff}
+.route,.wing{height:0;border-top:4px solid white;width:27px}
+.wing{border-top:4px dashed #b99fff}
+.notes{padding:18px 24px 24px}
+.notes p{font-size:19px;font-weight:640;line-height:1.65}
+.notes small{display:block;font-size:15px;color:#bacbe4;margin-top:8px}
+.controls{gap:10px;justify-content:center;margin:16px auto 0}
+.controls button{padding:10px 15px}
+#footnote{color:#9db2cc;margin:15px 0 2px;font-size:14px;text-align:center}
+
+#gallery .hint{text-align:center;color:#c5d5ee;margin:17px 0}
+@media(max-width:950px){
+body:not(.print) main{padding:20px}
+h1{font-size:30px}.tags{font-size:16px;gap:9px}
+.card .info{padding:12px;gap:10px}.title{font-size:22px}.style{font-size:16px}.letter{width:36px;height:36px;border-radius:11px;font-size:23px}.logo{width:45px}
+}
+@media(max-width:730px){
+#grid{grid-template-columns:1fr;gap:18px}
+body:not(.print) main{padding:17px 12px 26px}
+h1{font-size:23px}.logo{width:34px}header{gap:6px;padding-bottom:16px;flex-wrap:wrap}.tags{font-size:13px;gap:6px} .tags i{height:12px}.name{gap:7px}
+.card,.detail{border-radius:16px} .card .info,.bar{padding:11px 12px;gap:9px}.style{font-size:16px}
+.title,h2{font-size:21px}
+nav{gap:6px}nav button{padding:7px 13px;font-size:17px}.controls{gap:6px;margin-top:12px}.controls button{font-size:15px;padding:9px 12px}
+.notes{padding:13px 15px 16px}.notes p{font-size:16px}.notes small{font-size:13px}
+.key{padding:11px 4px;gap:6px 14px}.key span{font-size:13px;gap:4px}.key b{height:16px;width:16px}
+.route,.wing{width:19px;border-top-width:3px}.letter{font-size:21px;width:33px;height:33px}
+#footnote,footer{font-size:13px}.fit{display:none}
+}
+@media(max-width:400px){h1{font-size:21px}.logo{width:28px}.tags{font-size:12px}nav button{padding:8px 11px}.controls button{padding:9px}.key{gap:6px 10px}#footnote{font-size:12px}}
+@media(max-width:355px){header .tags i,header .tags span:last-child{display:none}.controls button{font-size:14px;padding:9px 7px}nav button{padding:7px 8px}.key span{font-size:12px}.style{font-size:14px}}
+</style>
+<main id="board">
+<header><div class="name"><svg class="logo" viewBox="0 0 60 60"><path d="M4 49V27a25 25 0 0 1 50 0v21q0 11-9 5l-7-5-6 6q-3 3-6 0l-6-6-8 6Q4 59 4 49Z" fill="#74ebda"/><path d="M5 49V29a23 23 0 0 1 46 0v16l-11-4-10 8-8-8-10 7Q7 51 5 49" fill="#edfcff"/><g fill="#132039"><ellipse cx="21" cy="26" rx="4" ry="6"/><ellipse cx="38" cy="26" rx="4" ry="6"/><path d="M26 33q4 3 8 0-1 9-8 0"/></g><g fill="#ff8c92"><ellipse cx="14" cy="34" rx="4" ry="2"/><ellipse cx="45" cy="34" rx="4" ry="2"/></g></svg><h1><small>鬼抓人</small>對戰大地圖</h1></div>
+<div class="tags"><span>32 × 24 公尺</span><i></i><span>4 對 4</span></div></header>
+<section id="gallery"><div id="grid"></div><p class="hint">點一張地圖，看搶槍和包抄路線</p></section>
+<section id="focus" hidden>
+<nav aria-label="選擇地圖"></nav>
+<div class="controls" aria-label="預覽方式"><button id="top">俯視圖</button><button id="angle">立體圖</button><button id="routes">路線</button><button id="drops">補給</button></div>
+<article class="detail">
+<div class="bar"></div><div class="layer"><img id="photo" alt=""><svg id="marks" viewBox="0 0 680 500" role="img" aria-label="鬼隊在北，人隊在南，中場為快槍區"></svg></div>
+<div class="key"><span><b class="gold">★</b>快槍區</span><span id="skey"><b class="green">+</b>補給</span><span class="rkey"><i class="route"></i>搶槍</span><span class="rkey"><i class="wing"></i>包抄</span></div>
+<div class="notes"><p id="copy"></p><small>鬼隊從北側出發，人隊從南側出發。路線以人隊為例，補給位置隨局變動。</small></div>
+</article><p id="footnote">對戰模式設計稿　·　平地通行　·　每局 120 秒</p>
+</section>
+</main>
+<script>
+const maps=[
+{name:"彩虹貨櫃港",tag:"三路推進",color:"#ffbc42",copy:"兩人搶中間的快槍，隊友沿兩側貨櫃包抄。被壓制時，可以穿過橫巷換路。",short:"正面搶槍，兩翼包抄",items:[
+[0,-6.55,5.15,1.56,'cargo'],[-6.8,-9.22,4.8,1.68,'cargo'],[6.3,-9.42,2.15,2.1,'crate'],
+[8,-5.3,1.65,4.6,'cargo'],[-7.65,-4.65,4.6,1.56,'cargo'],[-12.75,-6.85,1.68,5.15,'cargo'],[12.8,-7.6,2.05,2.04,'crate'],
+[-4.15,-.4,1.62,4.36,'cargo'],[0,-3.1,1.52,1.46,'crate'],[-10.85,-.62,4.7,1.62,'cargo'],[14.4,-3.4,1.65,1.72,'crate']
+],sup:[[5.2,-6.7],[-11.1,-3.13],[6.63,-.67]],route:[[0,9.84],[-3.15,8],[-3.3,5.3],[-1.66,3.55],[-1.66,1.45],[0,0]],wing:[[0,9.84],[4.2,7],[7.1,6.5],[10.98,6.61],[10.98,3.53],[7,2],[6.5,-2.33],[3.2,-3.95]]},
+{name:"星光夜市",tag:"巷弄伏擊",color:"#ff85ce",copy:"攤位把長街分成一段段短巷。沿著攤位換邊，趁對手轉角時從另一側突襲。",short:"轉角設伏，穿巷突襲",items:[
+[0,-6.6,4,1.62,'stall'],[-5.3,-8.85,1.9,4,'stall'],[6.25,-9.2,4.4,1.8,'stall'],[-10.46,-9.4,3.86,1.72,'stall'],[12.65,-9.11,2.48,2.48,'tree'],
+[5.86,-5.48,3.7,1.8,'stall'],[-2.4,-3.49,3.6,1.64,'stall'],[-8.2,-5.77,1.7,3.86,'stall'],[-12.25,-4.6,3.6,1.74,'stall'],[10.44,-5.55,1.83,4.05,'stall'],
+[3.12,-2.68,1.7,3.5,'stall'],[-7.8,-1.61,3.48,1.64,'stall'],[12.65,-1.52,3.85,1.75,'stall'],[.15,-3.35,1.43,1.43,'tree']
+],sup:[[-4.01,-5.22],[7.18,-7.35],[-10.33,-.25]],route:[[0,9.84],[-2.93,8.35],[-2.93,5.18],[-1.69,4.55],[-1.69,.18],[0,0]],wing:[[0,9.84],[3,8.06],[3.1,5.17],[5.82,5.07],[5.1,3.21],[5.05,.1],[5.05,-3.4],[6.95,-3.41]]},
+{name:"紅岩峽谷",tag:"遠距交火",color:"#ffc27c",copy:"兩側礦道適合遠射，岩壁能擋住側面火力。也能貼著木箱前進，從岩縫切入中場。",short:"礦道遠射，岩縫切入",items:[
+[-1.65,-6.27,5.8,1.96,'rock'],[6.95,-8.46,2.48,2.37,'crate'],[-10.15,-8.63,4.93,2.31,'rock'],
+[-9.68,-2.1,3.6,6.4,'rock'],[7.72,-3.32,5.68,2.33,'rock'],[-4.27,-.72,2.36,2.29,'crate'],[.9,-3.3,1.75,1.75,'crate'],[14.8,-7.41,1.55,2.11,'crate']
+],sup:[[3.55,-6.24],[12,-4.34],[-6.46,-2.11]],route:[[0,9.84],[-2.3,8.47],[-2.72,5.61],[-2.52,1.65],[0,0]],wing:[[0,9.84],[4.6,9.83],[6.4,7.37],[7.66,6.21],[12.96,5.71],[13.12,-2.97],[11.88,-5.45],[6.5,-5.49]]},
+{name:"夏日水樂園",tag:"環形追逐",color:"#5ef2d1",copy:"繞著泳圈走位，隨時從四個缺口切進中場。外圈能繞到對方側面，也有空間閃手榴彈。",short:"繞圈追逐，隨時反攻",items:[
+[0,-6.69,4.46,1.68,'island'],[6.4,-8.95,2.84,2.84,'float'],[-6.4,-8.95,2.84,2.84,'float'],
+[11.95,-6.41,4.63,2.54,'island'],[-11.95,-6.41,4.63,2.54,'island'],[3.65,-2.94,2.86,2.86,'float'],[-3.65,-2.94,2.86,2.86,'float'],
+[8.72,-2.88,2.2,2.2,'float'],[-8.72,-2.88,2.2,2.2,'float'],[12.7,0,3.83,3.83,'float']
+],sup:[[4.65,-6.79],[-7.2,-.37],[12.15,-3.5]],route:[[0,9.84],[3.24,8.19],[3.31,5.1],[1,5.1],[0,2.8],[0,0]],wing:[[0,9.84],[-3.52,8],[-4.62,5.95],[-6.23,4.42],[-6.58,1.68],[-6.58,-1.68],[-6.23,-4.42],[-4.62,-5.95],[-2.97,-6.32]]}
+]
+for(const map of maps){
+ const flip=([x,z,...a])=>[-x,-z,...a]
+ map.items=map.items.concat(map.items.map(flip)).map(([x,z,w,d,type],i)=>({x,z,w,d,type,i}))
+ map.sup=map.sup.concat(map.sup.map(flip))
+}
+if(typeof module!=='undefined')module.exports=maps
+
+const imgs=[["0.jpg","0-iso.jpg"],["1.jpg","1-iso.jpg"],["2.jpg","2-iso.jpg"],["3.jpg","3-iso.jpg"]]
+const $=s=>document.querySelector(s),abc="ABCD",group=$("#gallery"),focusEl=$("#focus")
+let angle=false,routes=true,drops=true,index=0
+const name=(m,i)=>'<span class="letter">'+abc[i]+'</span><span class="title">'+m.name+'</span><span class="style">'+m.tag+'</span>'
+function btn(node,title,action,css){
+ let b=document.createElement('button');b.type='button';b.innerHTML=title;b.onclick=action;if(css)b.className=css;$(node).append(b);return b
+}
+function choose(i,reset=true){
+ group.hidden=i>=0;focusEl.hidden=i<0
+ if(i>=0){
+ index=i;let m=maps[i];focusEl.style.setProperty('--a',m.color)
+ document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-current',String(j===i+1)))
+ $('.bar').innerHTML='<div class="name">'+name(m,i).split('<span class="style">')[0]+'</div><span class="style">'+m.tag+'</span>'
+ $('#copy').textContent=m.copy
+ if(reset){angle=false;routes=drops=true}
+ draw()
+ }
+ if(reset)window.scrollTo(0,0)
+}
+btn('nav','‹ 全部',()=>choose(-1))
+maps.forEach((m,i)=>{
+ const b=btn('#grid','<img alt="" src="'+imgs[i][1]+'"><div class="info">'+name(m,i)+'</div>',()=>choose(i),'card')
+ b.style.setProperty('--a',m.color);b.setAttribute('aria-label',abc[i]+' '+m.name+' '+m.tag)
+ const n=btn('nav',abc[i],()=>choose(i,false));n.setAttribute('aria-label',m.name)
+})
+function overlay(){
+ const m=maps[index],v=angle?.89:1.055,r=angle?.16*Math.PI:0,s=angle?340/22:20
+ const at=([x,z])=>[340+s*(Math.cos(r)*x-Math.sin(r)*z),250+s*(.45*Math.cos(v)+Math.sin(v)*(Math.cos(r)*z+Math.sin(r)*x))]
+ let all=''
+ const place=(pt,html)=>{all+='<g transform="translate('+at(pt).join(' ')+')">'+html+'</g>'}
+ function line(pts,wing){
+ const p=pts.map(pt=>at(pt)),path=p.map(([x,y])=>x.toFixed(1)+','+y.toFixed(1)).join(' ')
+ let color=wing?'#c1a0ff':'#ffffff',dash=wing?'stroke-dasharray="8 9"':''
+ all+='<g stroke-linejoin="round" stroke-linecap="round" fill="none"><polyline points="'+path+'" stroke="#101532" stroke-opacity=".88" stroke-width="8"/><polyline points="'+path+'" stroke="'+color+'" stroke-width="4" '+dash+'/></g>'
+ const [x,y]=p.at(-1),[xx,yy]=p.at(-2)
+ if(wing)all+='<path transform="translate('+x+' '+y+') rotate('+Math.atan2(y-yy,x-xx)*180/Math.PI+')" d="M9 0-8-9-5 0-8 9Z" stroke="#141632" stroke-width="2.8" stroke-linejoin="round" fill="'+color+'"/>'
+ }
+ if(routes&&!angle){line(m.wing,true);line(m.route,false)}
+ if(drops)for(const xy of m.sup)place(xy,'<circle cy="2" r="11.5" fill="#131b42" opacity=".45"/><circle r="10" fill="#007968" stroke="white" stroke-width="2.5"/><path stroke="white" d="M-5 0H5 M0-5V5" stroke-width="3.5" stroke-linecap="round"/>')
+ place([0,0],'<circle r="18" cy="2" fill="#142340" opacity=".5"/><circle r="16" fill="#ffcd38" stroke="white" stroke-width="2.8"/><path fill="#5d2a12" d="M0-11 3-3.5 11-3 5 2 7 10 0 5-7 10-5 2-11-3-3-3.5Z"/>')
+ for(let team of [-1,1])place([0,team*9.84],'<rect x="-38" y="-16" width="76" height="36" rx="16" opacity=".32" fill="#142340"/><rect x="-37" y="-17" width="74" height="33" rx="15" fill="'+(team===-1?'#c62450':'#035fba')+'" stroke="#fff" stroke-width="2.5"/><text y="7" text-anchor="middle" font-size="21" font-weight="880" fill="white">'+(team===-1?'鬼隊':'人隊')+'</text>')
+ return all
+}
+function draw(){
+ const m=maps[index];$('#photo').src=imgs[index][+angle];$('#photo').alt=m.name+(angle?'立體圖':'俯視圖')
+ $('#marks').innerHTML=overlay()
+ for(const [name,on] of Object.entries({top:!angle,angle,routes:routes&&!angle,drops}))$('#'+name).setAttribute('aria-pressed',String(on))
+ document.querySelectorAll('.rkey').forEach(n=>n.hidden=!routes||angle);$('#skey').hidden=!drops
+}
+$('#top').onclick=()=>{angle=false;draw()};$('#angle').onclick=()=>{angle=true;draw()}
+$('#routes').onclick=()=>{routes=angle||!routes;angle=false;draw()}
+$('#drops').onclick=()=>{drops=!drops;draw()}
+document.addEventListener('keydown',e=>{if(focusEl.hidden)return
+ if(e.key==='Escape')choose(-1)
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft')choose((index+(e.key==='ArrowRight'?1:3))%4,false)
+})
+
+</script></html>
