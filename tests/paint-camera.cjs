@@ -44,6 +44,52 @@ function controls(){
         minY:$('paintActionRow').getBoundingClientRect().bottom,maxY:$('moves').getBoundingClientRect().top,
         minX:$('fpPlayers').getBoundingClientRect().right,maxX:$('ghostRadar').getBoundingClientRect().left}
     },
+    wallInk(style){
+      // Paint the outward side once in the zombie pose. Check the same side after every switch.
+      const remote=G.multi&&!mp.isHost?mp.remotes.a:null
+      const kid=remote?remote.kid:player,set=remote?remote.paintSet:paintParts
+      kid.setStyle(style)
+      kid.climbing=true
+      kid.group.rotation.y=-Math.PI/2
+      const surfaces=[]
+      kid.body.traverse(m=>{
+        if(m.isMesh&&(m.material===set.head.material||m.material===set.torso.material))surfaces.push(m)
+      })
+      const ray=new THREE.Raycaster(),out=new THREE.Vector3(1,0,0)
+      ray.ray.direction.set(-1,0,0)
+      const front=(m,dy=0)=>{
+        m.getWorldPosition(ray.ray.origin).add(out)
+        ray.ray.origin.y+=dy
+        return ray.intersectObject(m,false)[0]
+      }
+      animateKid(kid,false,0,2,0,1)
+      if(!remote){
+        resetPaintSet(set)
+        selectPaintTip($('paintBigBtn'))
+        selectPaintColor('#ef2030',null,true)
+        for(const m of surfaces)stampHit(front(m))
+        if(G.multi){mpPaintAcc=-Infinity;mpSendPaint()}
+      }
+      for(const pose of [1,0,2,0,3,0,4,0,1]){
+        for(let frame=0;frame<32;frame++){
+          animateKid(kid,false,0,1/30,0,pose)
+          if(Math.cos(kid.body.rotation.y)>-.999)throw Error('Flipped during pose '+pose)
+        }
+        for(const m of surfaces){
+          const tex=m.material.map
+          tex.updateMatrix()
+          // The head tilts between poses, so the mark moves vertically on screen.
+          const visible=[0,-.02,.02].some(dy=>{
+            const uv=tex.transformUv(front(m,dy).uv)
+            const pixel=tex.image.getContext('2d').getImageData(uv.x*tex.image.width,uv.y*tex.image.height,1,1).data
+            return pixel[0]-pixel[1]>90
+          })
+          if(!visible)throw Error('Lost red paint in pose '+pose+' '+style)
+        }
+      }
+      return surfaces.length
+    },
+    inkReady(){return Object.values(mp.remotes.a.paintSet).every(p=>!p.pending)},
     moving(speed){moveVel.x=speed;followView(2);return paintFrontZoom},
     exit(){goMenu()}
   }
@@ -88,6 +134,14 @@ async function scenario({a,b,send,pages,epoch}){
     const wall=await a('frame')
     check(wall)
     assert(wall.dx<-.95,JSON.stringify(wall))
+    for(const style of ['U','X']){
+      assert.equal(await a('wallInk',style),2)
+      if(!solo){
+        await send(a,b)
+        await pages[1].waitForFunction(()=>window.testNet.inkReady())
+        assert.equal(await b('wallInk',style),2)
+      }
+    }
     await a('pose',{n:2,style:'U'})
     const near=await a('frame')
     await tap('paintZoomResetBtn')

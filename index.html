@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-309">
+<meta name="build-version" content="1219-310">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1162,7 +1162,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-309</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-310</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6232,7 +6232,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-309"></script>
+<script src="arena.js?v=1219-310"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -14863,16 +14863,16 @@ var POSES=[
 var NEUTRAL_POSE={ bodyX:0, bodyY:0, bodyZ:0, bodyRotX:0, bodyRotY:0, bodyRotZ:0, armLx:0.06, armRx:-0.06, armLz:-0.14, armRz:0.14, legLx:0, legRx:0, legLz:-0.04, legRz:0.04, headX:0, headZ:0, headPosZ:0, limbZ:0 };
 /* 爬在牆/樹/柱子/家具側面時的牆上姿勢：不是把地板姿勢直接搬上去（那樣身體會往外懸空），
    而是整個人轉過來背面貼著牆面、正面朝外，像躺/坐在牆上一樣完整顯示。
-   bodyRotY=π 把正面轉向外側；手腳盡量攤在牆面平面上；headZ 把大頭往正面帶一點、
+   bodyRotY=π 把正面轉向外側；手腳盡量攤在牆面平面上；headPosZ 把大頭往正面帶一點、
    limbZ 把手腳往背面帶，讓頭/身體/手腳的背面在同一平面，貼牆位移才能整面貼住不懸空。
-   殭屍和其他姿勢一樣轉成背貼牆、雙手朝外伸直，整面貼住不懸空不穿牆。 */
+   站立和其他四種姿勢都保持同一面朝外，切換時保留看得見的保護色。 */
 var WALL_POSES=[
-  /* 站立牆上：面向牆爬、身體正面貼牆 */ { bodyX:0, bodyY:0, bodyZ:0, bodyRotX:0, bodyRotY:0, bodyRotZ:0, armLx:0.06, armRx:-0.06, armLz:-0.14, armRz:0.14, legLx:0, legRx:0, legLz:-0.04, legRz:0.04, headX:0, headZ:0, headPosZ:0, limbZ:0 },
-  /* 殭屍牆上：背貼牆、雙手朝外往前伸直 */ { bodyX:0, bodyY:0, bodyZ:0, bodyRotX:-0.06, bodyRotY:Math.PI, bodyRotZ:0, armLx:-1.57, armRx:-1.57, armLz:-0.06, armRz:0.06, legLx:0, legRx:0, legLz:-0.04, legRz:0.04, headX:0.12, headZ:0, headPosZ:0.058, limbZ:-0.08 },
-  /* 趴下牆上：整個人躺在牆面、背貼牆、手往頭上伸 */ { bodyX:0, bodyY:0.02, bodyZ:0, bodyRotX:0, bodyRotY:Math.PI, bodyRotZ:0, armLx:0, armRx:0, armLz:-2.75, armRz:2.75, legLx:0, legRx:0, legLz:-0.10, legRz:0.10, headX:0, headZ:0, headPosZ:0.058, limbZ:-0.08 },
-  /* 坐下牆上：背和屁股貼牆坐著、腳往外伸 */ { bodyX:0, bodyY:-0.38, bodyZ:0, bodyRotX:-0.08, bodyRotY:Math.PI, bodyRotZ:0, armLx:0.30,  armRx:0.30,  armLz:-0.30, armRz:0.30,  legLx:-1.25, legRx:-1.25, legLz:-0.12, legRz:0.12,  headX:-0.05, headZ:0, headPosZ:0.058, limbZ:-0.08 },
-  /* 舉手牆上：背貼牆、雙手在牆面舉高往兩側張開成 V 字 */ { bodyX:0, bodyY:0, bodyZ:0, bodyRotX:0, bodyRotY:Math.PI, bodyRotZ:0, armLx:0, armRx:0, armLz:-2.80, armRz:2.80, legLx:0, legRx:0, legLz:-0.08, legRz:0.08, headX:-0.08, headZ:0, headPosZ:0.058, limbZ:-0.08 }
-];
+  /* 站立沿用地面手腳角度，和其他牆上姿勢共用朝向與貼牆位置。 */ POSES[0],
+  /* 殭屍牆上：背貼牆、雙手朝外往前伸直 */ { bodyX:0, bodyY:0, bodyZ:0, bodyRotX:-0.06, bodyRotZ:0, armLx:-1.57, armRx:-1.57, armLz:-0.06, armRz:0.06, legLx:0, legRx:0, legLz:-0.04, legRz:0.04, headX:0.12, headZ:0 },
+  /* 趴下牆上：整個人躺在牆面、背貼牆、手往頭上伸 */ { bodyX:0, bodyY:0.02, bodyZ:0, bodyRotX:0, bodyRotZ:0, armLx:0, armRx:0, armLz:-2.75, armRz:2.75, legLx:0, legRx:0, legLz:-0.10, legRz:0.10, headX:0, headZ:0 },
+  /* 坐下牆上：背和屁股貼牆坐著、腳往外伸 */ { bodyX:0, bodyY:-0.38, bodyZ:0, bodyRotX:-0.08, bodyRotZ:0, armLx:0.30,  armRx:0.30,  armLz:-0.30, armRz:0.30,  legLx:-1.25, legRx:-1.25, legLz:-0.12, legRz:0.12,  headX:-0.05, headZ:0 },
+  /* 舉手牆上：背貼牆、雙手在牆面舉高往兩側張開成 V 字 */ { bodyX:0, bodyY:0, bodyZ:0, bodyRotX:0, bodyRotZ:0, armLx:0, armRx:0, armLz:-2.80, armRz:2.80, legLx:0, legRx:0, legLz:-0.08, legRz:0.08, headX:-0.08, headZ:0 }
+].map(p=>({...p, bodyRotY:Math.PI, headPosZ:0.058, limbZ:-0.08}));
 function poseExtras(kid,P,k){
   /* 頭前後位置、手腳前後位置、身體左右轉向的平滑插值；地面姿勢沒有這些欄位就回到 0 */
   kid.head.position.z=lerp(kid.head.position.z,P.headPosZ||0,k);
@@ -15023,7 +15023,7 @@ function animateKid(kid, moving, phase, dt, bend, pose){
     kid.body.rotation.z=lerp(kid.body.rotation.z,P.bodyRotZ||0,kPose);
     poseExtras(kid,P,kPose);   /* 牆上姿勢轉成背貼牆；地面姿勢回到正面 */
     if(kid.climbing&&!armed){
-      /* 貼牆完整人物：依這一幀姿勢的實際靠牆面（背貼牆時是背面、站立爬時是正面）
+      /* 貼牆完整人物：依這一幀姿勢的實際靠牆面（躲藏者背貼牆，鬼面向牆）
          調整身體前後，最靠牆的部位剛好碰到牆面（留 2mm），其餘部位都在牆外看得到；
          切換姿勢的每一幀都重算，過程全程不穿進牆/樹/家具，也不離牆懸空 */
       var front=kidLocalFront(kid);
@@ -20169,7 +20169,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-309）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-310）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -25148,7 +25148,7 @@ var frameErrorShown=false;
 var _poseWorldBox=new THREE.Box3(), _poseShift=new THREE.Vector3();
 function resolvePlayerPoseCollision(){
   var b=player.body;
-  var poseActive=G.pose!==0 || Math.abs(b.position.x)>0.04 || Math.abs(b.position.z)>0.04 ||
+  var poseActive=G.pose!==0 || (G.climb && !duel && !player.ghost.visible) || Math.abs(b.position.x)>0.04 || Math.abs(b.position.z)>0.04 ||
                  Math.abs(b.rotation.z)>0.04 || Math.abs(b.rotation.x)>0.25;
   if(!poseActive || !activePlay()) return;
   kidWorldBox(player,_poseWorldBox);
@@ -26751,7 +26751,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-309";
+  var BUILD="1219-310";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
