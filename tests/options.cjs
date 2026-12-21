@@ -14,6 +14,19 @@ function controls(){
         applyRenderBudget(true)
         if(currentBase!==world.id||$('detail').value!=='high'||!renderer.shadowMap.enabled||
             renderer.getPixelRatio()!==ratio)throw Error('Fine quality lost on '+world.id)
+        const shadow=moonLight.shadow
+        const resolution=world.battleOnly?3072:2048
+        if(shadow.mapSize.x!==Math.min(resolution,renderer.capabilities.maxTextureSize))
+          throw Error('Wrong shadow size on '+world.id)
+        if(!world.battleOnly){
+          moonLight.updateMatrixWorld()
+          moonLight.target.updateMatrixWorld()
+          shadow.updateMatrices(moonLight)
+          for(const x of [-ROOM.x,ROOM.x])for(const y of [0,ROOM.h])for(const z of [-ROOM.z,ROOM.z]){
+            const p=new THREE.Vector3(x,y,z).project(shadow.camera)
+            if(![p.x,p.y,p.z].every(v=>Math.abs(v)<=1))throw Error('Shadow coverage on '+world.id)
+          }
+        }
         applyRenderBudget(false)
         result.push(world.id)
       }

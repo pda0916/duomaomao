@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>躲貓貓｜九張地圖光影比較</title>
+<meta name="theme-color" content="#10192d">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#f4f8ff;background:#10192d;font:600 16px/1.4 system-ui,"Microsoft JhengHei",sans-serif}
+main{max-width:580px;margin:auto;padding:max(14px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom))}
+header,nav,footer{display:flex;align-items:center;gap:8px}
+header{justify-content:space-between;margin-bottom:13px}
+h1{margin:0;font-size:clamp(18px,5.4vw,23px)}
+a{font-size:14px;color:#84efd9;text-decoration:none}
+nav{margin:0 auto 12px}
+button,select{border:1px solid #425270;background:#223250;color:#fff;font:inherit;border-radius:13px;min-height:44px;text-align:center;cursor:pointer;touch-action:manipulation}
+button:active{background:#455b87}
+nav button{width:46px;font:600 23px/1 sans-serif}
+select{flex:1;min-width:0;padding:5px 6px;text-align-last:center}
+figure{position:relative;border-radius:17px;overflow:hidden;isolation:isolate;box-shadow:0 0 0 1px #ffffff28;margin:0 auto;aspect-ratio:4/5;width:100%;width:min(100%,max(236px,calc(80svh - 174px)));background:#1b2845;--cut:45%}
+img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none}
+#old{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#bar{position:absolute;left:var(--cut);top:0;bottom:0;width:2px;background:white;box-shadow:0 0 6px #10243990;pointer-events:none}
+#bar span{position:absolute;top:54%;left:1px;transform:translate(-50%,-50%);font:900 19px/39px system-ui;text-align:center;color:#112c41;background:#fff;border-radius:50%;width:39px;height:39px;box-shadow:0 2px 10px #162b4980}
+input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:ew-resize;touch-action:pan-y}
+input::-webkit-slider-thumb{width:36px;height:44px}
+figure:focus-within{outline:2px solid #71e8d1;outline-offset:3px}
+footer{margin-top:14px}
+footer button{flex:1;font-size:15px}
+button[aria-pressed=true]{background:#83edd6;color:#0e2435;border-color:#83edd6}
+p{font-size:13px;color:#c3d4ea;margin:10px 0 0;text-align:center}
+@media(max-height:580px){main{padding-top:8px}header{margin-bottom:6px}nav{margin-bottom:8px}footer{margin-top:9px}p{margin-top:6px}}
+</style></head>
+<body><main>
+<header><h1>躲貓貓 · 光影比較</h1><a href="../../?v=1219-317">進入遊戲 ↗</a></header>
+<nav aria-label="切換地圖"><button id="prev" aria-label="上一張">‹</button><select id="map" aria-label="地圖"></select><button id="next" aria-label="下一張">›</button></nav>
+<figure><img id="latest" alt=""><img id="old" alt=""><div id="bar"><span>‹ ›</span></div>
+<input id="cut" type="range" min="0" max="100" value="45" aria-label="調整原版與新版畫面比例"></figure>
+<footer><button data-cut="100">原版</button><button data-cut="45">滑動比較</button><button data-cut="0">新版</button></footer>
+<p id="hint" aria-live="polite">左右滑動分隔線，左邊是原版，右邊是新版</p>
+</main>
+<script>
+const $=selector=>document.querySelector(selector)
+const maps=[
+  ['home','我家'],['office2','辦公室'],['vale','寶可夢道館'],
+  ['marvelhq','漫威總部'],['marvelcity','漫威城市'],['yangmei','楊梅夜市'],
+  ['marvelspace','漫威太空站'],['onepiece','海賊王'],['infinity','鬼滅之刃・無限城']
+]
+const menu=$('#map'),slider=$('#cut'),hint=$('#hint'),buttons=document.querySelectorAll('[data-cut]')
+function split(v){
+  slider.value=v
+  $('figure').style.setProperty('--cut',v+'%')
+  $('#bar').hidden=v===0||v===100
+  for(const b of buttons)b.setAttribute('aria-pressed',String(+b.dataset.cut===(v===0||v===100?v:45)))
+  slider.setAttribute('aria-valuetext','原版 '+v+'%，新版 '+(100-v)+'%')
+}
+let change=0
+async function show(index){
+  const token=++change
+  menu.selectedIndex=(index+maps.length)%maps.length
+  const [id,name]=maps[menu.selectedIndex]
+  hint.textContent='正在載入'+name+'…'
+  try{
+    const pair=await Promise.all(['before','after'].map(async key=>{
+      const photo=new Image()
+      photo.src=id+'-'+key+'.jpg?v=1219-317'
+      await photo.decode()
+      return photo.src
+    }))
+    if(change!==token)return
+    $('#old').src=pair[0];$('#latest').src=pair[1]
+    $('#old').alt=name+'原版';$('#latest').alt=name+'新版'
+    hint.textContent='左右滑動分隔線，左邊是原版，右邊是新版'
+  }catch(e){if(change===token)hint.textContent='圖片載入失敗，請重新整理'}
+}
+maps.forEach(([id,name],i)=>menu.add(new Option(String(i+1).padStart(2,'0')+' · '+name,id)))
+menu.onchange=()=>show(menu.selectedIndex)
+$('#prev').onclick=()=>show(menu.selectedIndex-1)
+$('#next').onclick=()=>show(menu.selectedIndex+1)
+slider.oninput=()=>split(+slider.value)
+function drag(e){
+  const r=slider.getBoundingClientRect()
+  split(Math.min(100,Math.max(0,Math.round(100*(e.clientX-r.left)/r.width))))
+}
+slider.onpointerdown=e=>{
+  if(!e.isPrimary)return
+  e.preventDefault();slider.setPointerCapture(e.pointerId);drag(e)
+}
+slider.onpointermove=e=>{if(slider.hasPointerCapture(e.pointerId))drag(e)}
+for(const b of buttons)b.onclick=()=>split(+b.dataset.cut)
+split(+slider.value);show(0)
+</script></body></html>

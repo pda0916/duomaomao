@@ -126,7 +126,7 @@ function hooks({at}){
       chooseSolo(id)
       if(seek)startSeek()
       else startHide()
-      check($('detail').value===prefs.detail&&moonLight.shadow.mapSize.x===1024,'arena settings leaked')
+      check($('detail').value===prefs.detail&&moonLight.shadow.mapSize.x===2048,'arena settings leaked')
       const result={base:currentBase,mode:G.mode,battle:!!duel}
       goMenu()
       return result
