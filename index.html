@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-306">
+<meta name="build-version" content="1219-307">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1157,7 +1157,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-306</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-307</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6227,7 +6227,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-306"></script>
+<script src="arena.js?v=1219-307"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -15121,12 +15121,12 @@ document.addEventListener("click",resumePlayAudio);
 
 var joyEl=$("joy"), joyKnob=$("joyKnob"), joyId=null;
 var joyBase=null;
-function portraitBattleTouch(e){
-  return !!duel&&e.pointerType==="touch"&&innerHeight>=innerWidth;
+function splitThumbTouch(e){
+  return !paintMode&&e.pointerType==="touch"&&innerHeight>=innerWidth;
 }
 function inThumbArea(e){
-  // 直式對戰只接受從左下角起手的移動。指頭滑過邊界不會改變用途。
-  if(portraitBattleTouch(e))return e.clientX<innerWidth*.4&&e.clientY>=innerHeight*.6;
+  // 直式遊玩只接受從左下角起手的移動。指頭滑過邊界不會改變用途。
+  if(splitThumbTouch(e))return e.clientX<innerWidth*.4&&e.clientY>=innerHeight*.6;
   if(e.pointerType!=="touch"||e.clientX>=innerWidth*.5||e.clientY<innerHeight*.5)return false;
   // 繪圖時留出角色和雙指縮放區，左下仍可移動。
   if(paintMode&&(e.clientX>=innerWidth*.4||e.clientY<innerHeight*.7||raycastPlayer(e.clientX,e.clientY)?.uv))return false;
@@ -15139,7 +15139,7 @@ function joyStart(e){
   if(!r.width)return false;
   const cx=r.left+r.width/2,cy=r.top+r.height/2,touch=e.pointerType==="touch";
   // 觸點就是原點，靠邊按下時也不會自己走動。一次量出縮放，拖曳時不重讀版面。
-  joyBase={touch,turnRate:0,x:touch?e.clientX:cx,y:touch?e.clientY:cy,scale:r.width/joyEl.offsetWidth,radius:Math.max(1,r.width/2-8)};
+  joyBase={touch,x:touch?e.clientX:cx,y:touch?e.clientY:cy,scale:r.width/joyEl.offsetWidth,radius:Math.max(1,r.width/2-8)};
   joyId=e.pointerId;
   try{e.currentTarget.setPointerCapture(joyId)}catch{}
   if(touch)joyEl.style.translate=(e.clientX-cx)+"px "+(e.clientY-cy)+"px";
@@ -15166,7 +15166,7 @@ function joyMove(e){
 }
 joyEl.addEventListener("pointerdown",e=>{
   // 放大搖桿時，圖示邊緣也要遵守和遊戲畫面相同的觸控分區。
-  if(portraitBattleTouch(e))gamePointerDown(e);
+  if(splitThumbTouch(e))gamePointerDown(e);
   else joyStart(e);
 });
 joyEl.addEventListener("pointermove",joyMove);
@@ -15190,13 +15190,13 @@ function zoomBy(factor){
   else camDist=clamp(camDist*factor,2.8,5.6);
 }
 function gamePointerDown(e){
-  const split=portraitBattleTouch(e);
+  const split=splitThumbTouch(e);
   if(inThumbArea(e)&&(joyStart(e)||split))return;
   // 左拇指落在搖桿旁時，右手仍能轉向。保留上方與右側的雙指縮放。
   const nearPad=split&&e.clientX<innerWidth*.5&&e.clientY>=innerHeight*.45;
   if(Object.keys(lookPointers).length>=2)return;
   if(split){
-    if(nearPad&&(duel.trigger!==undefined||duel.throwAim))return;
+    if(nearPad&&(duel ? duel.trigger!==undefined||duel.throwAim : hideShots.trigger!==null))return;
     if(lookId!==null&&(nearPad||lookStart?.nearPad)){
       if(nearPad&&(!lookStart?.nearPad||e.clientX<=lookStart.x))return;
       delete lookPointers[lookId];
@@ -15278,8 +15278,9 @@ renderer.domElement.addEventListener("wheel",function(e){
 },{passive:true});
 
 
-// 鍵盤仍按原來的方向平移，只有觸控搖桿在行走時把左右推量改為轉向。
-function inputVector(x=joyVec.x,y=joyVec.y){
+// 搖桿和鍵盤都只提供移動量。右手開始或結束瞄準時不改變搖桿的用途。
+function inputVector(){
+  let {x,y}=joyVec;
   if(duel&&!duelReady())return {x:0,y:0,mag:0};
   if(keys["w"]||keys["arrowup"]) y+=1;
   if(keys["s"]||keys["arrowdown"]) y-=1;
@@ -20165,7 +20166,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-306）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-307）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -23124,8 +23125,8 @@ function showBattleRules(container){
       <span class="buffNote">限時效果最多 2 種，被擊倒後消失。</span>
       <h4>操作技巧</h4>
       <dl>
-        <dt>搖桿</dt><dd>左右推轉身，斜前推轉彎。右手瞄準或按住發射時，左右推可平移。</dd>
-        <dt>瞄準</dt><dd>滑動畫面瞄準。開啟自動開火後，準心變紅就會射擊。</dd>
+        <dt>移動</dt><dd>左手上推前進，下拉後退，左右推平移。</dd>
+        <dt>瞄準</dt><dd>右手左右滑動轉向，上滑抬頭、下滑低頭。開啟自動開火後，準心變紅就會射擊。</dd>
         <dt>投擲</dt><dd>點一下直接丟。按住拖曳可調整落點。</dd>
         <dt>爬牆</dt><dd>爬牆和跳躍時也能連射。按「放手」或「跳躍」離牆。</dd>
         <dt>電腦</dt><dd>按住滑鼠左鍵或 E 連射，右鍵切換瞄準，按 G 丟手榴彈。</dd>
@@ -23147,8 +23148,8 @@ function showHideRules(container,solo){
     <details>
       <summary>躲藏與抓人技巧</summary>
       <dl>
-        <dt>搖桿</dt><dd>左右推轉身，斜前推轉彎，往後拉倒退。爬牆或手動瞄準時，左右推可平移。</dd>
-        <dt>視角</dt><dd>走路時右手上滑抬頭、下滑低頭。</dd>
+        <dt>移動</dt><dd>左手上推前進，下拉後退，左右推平移。</dd>
+        <dt>視角</dt><dd>右手左右滑動轉向，上滑抬頭、下滑低頭。</dd>
       </dl>
       <h4>怎麼躲</h4>
       <dl>
@@ -25200,41 +25201,15 @@ function resolvePlayerPoseCollision(){
   }
   player.group.position.copy(playerPos);
 }
-// 每個模擬步驟只轉一次。右手瞄準或手動發射期間，留給左手側移閃避。
-function steerWalk(dt){
-  if(!joyBase?.touch)return null;
-  const {x,y}=joyVec;
-  const aiming=lookId!==null||pinchDist>0||
-    (duel?waterHeld()||duel.scope||duel.throwAim:hideShots.trigger!==null||(keys.e&&G.mode==="seek"));
-  if(aiming||(!x&&!y)||G.climb||G.checking||G.jumpT>0||paintMode||peekGhostId||
-     G.mpFound||G.endPending||paused||!activePlay()||!$("options").hidden||document.hidden||
-     (duel&&!duelReady())||(G.multi&&G.mpRole==="seeker"&&G.phase!=="seekPhase")){
-    joyBase.turnRate=0;
-    return null;
-  }
-  // 容許拇指直推時有一點歪斜，也讓純左右推能原地轉身。
-  const side=Math.max(0,Math.abs(x)-Math.abs(y)*.16);
-  const ahead=Math.max(0,Math.abs(y)-Math.abs(x)*.16);
-  if(side){
-    // 滿推每秒 135 度，輕推可微調。按經過時間平順加速，回中立即停止。
-    const target=Math.sign(x)*side*(.55+.45*side)*Math.PI*.75;
-    const prev=joyBase.turnRate*target>0?joyBase.turnRate:0;
-    joyBase.turnRate=lerp(prev,target,1-Math.exp(-dt*16));
-    camYaw-=target*dt+(prev-joyBase.turnRate)/16;
-  }else joyBase.turnRate=0;
-  return inputVector(0,Math.sign(y)*Math.min(Math.hypot(x,y),ahead*1.45));
-}
-
 function updatePlayer(dt){
-  const steering=steerWalk(dt);
+  const inp=inputVector();
   /* 躲藏不用按按鈕：白色小人走到想躲的位置、站穩約 1 秒就自動躲好，
      旁邊出現小調色盤；躲藏時間內想換位置直接走，站好再自動躲好 */
   var isHider=!duel&&G.mode==="hide" && !G.mpFound && (!G.multi || G.mpRole==="hider");
   if(isHider && (G.phase==="hidePhase"||G.phase==="seekPhase")){
-    var inp0=steering||inputVector();   /* 原地轉向不解除躲藏 */
     if(G.hiddenSpot){
-      if(inp0.mag>0.04) unhide();   /* 輕推搖桿就站起來換位置，不要卡在原地 */
-    }else if(inp0.mag>0.04 || !G.grounded){
+      if(inp.mag>0.04) unhide();   /* 輕推搖桿就站起來換位置，不要卡在原地 */
+    }else if(inp.mag>0.04 || !G.grounded){
       G.standTimer=0;
     }else{
       G.standTimer+=dt;
@@ -25267,7 +25242,7 @@ function updatePlayer(dt){
       playerPos.y=lerp(G.climbStartY,G.climbLiftY,1-Math.pow(1-liftP,2));
       moving=true;
     }
-    var inpC=G.climbStartT>0?{x:0,y:0,mag:0}:inputVector();
+    var inpC=G.climbStartT>0?{x:0,y:0,mag:0}:inp;
     if(inpC.mag>0.03){
       var climbSpeed=0.85*(duel?speedBoost(mp.myId):1);
       // 對戰時背靠牆，橫移方向跟著畫面。
@@ -25344,10 +25319,9 @@ function updatePlayer(dt){
     moveVel.x=0; moveVel.z=0;
   }
   else if(canMove && !G.checking){
-    var inp=steering||inputVector();
     /* 調色盤出來也能移動：開始走不收起調色盤，邊走邊選色/畫 */
     if(inp.mag>0.03){
-      /* 依這一幀轉完的方向行走，保留原本的速度和碰撞處理。 */
+      /* 依鏡頭方向走路。斜推同時前後及左右移動，總速不變。 */
       var fx=-Math.sin(camYaw), fz=-Math.cos(camYaw);   /* 鏡頭往前看的方向 */
       var rx=Math.cos(camYaw), rz=-Math.sin(camYaw);    /* 鏡頭右邊的方向 */
       var dx=fx*inp.y+rx*inp.x, dz=fz*inp.y+rz*inp.x;
@@ -25357,7 +25331,8 @@ function updatePlayer(dt){
       var ak=1-Math.exp(-dt*12);
       moveVel.x+=(dx*speed-moveVel.x)*ak;
       moveVel.z+=(dz*speed-moveVel.z)*ak;
-      playerFace=Math.atan2(dx,dz);
+      // 觸控側移與倒退時仍朝前。繪圖、觀察鬼和鍵盤保留原來的朝向。
+      playerFace=joyBase?.touch&&!paintMode&&!peekGhostId ? Math.atan2(fx,fz) : Math.atan2(dx,dz);
       movePlayerBy(moveVel.x*dt,moveVel.z*dt);   /* 分段碰撞，不穿越桌子/隔板 */
       speed=Math.hypot(moveVel.x,moveVel.z);
       moving=speed>0.12;
@@ -25403,7 +25378,7 @@ function updatePlayer(dt){
     }
   }
   player.group.position.copy(playerPos);
-  if((duelReady()||hideCanFire()||(steering&&!steering.x))&&!G.mpFound)
+  if((duelReady()||hideCanFire())&&!G.mpFound)
     playerFace=Math.atan2(-Math.sin(camYaw),-Math.cos(camYaw));
   faceTowards(player.group,playerFace,dt,duel?20:10,900);   /* 平滑轉向，上限 900 度/秒 */
   G.moving=moving;
@@ -25946,8 +25921,8 @@ let controlsWidth=innerWidth,controlsPortrait=innerHeight>=innerWidth;
 window.addEventListener("resize",function(){
   const portrait=innerHeight>=innerWidth;
   // LINE 的工具列收合只改變高度。保留兩指與原點，真正旋轉時再解除觸控。
-  const keep=duel&&portrait&&controlsPortrait&&controlsWidth===innerWidth;
-  if(!keep){if(duel)stopInput();else joyEnd()}
+  const keep=activePlay()&&portrait&&controlsPortrait&&controlsWidth===innerWidth;
+  if(!keep){if(duel||activePlay())stopInput();else joyEnd()}
   controlsWidth=innerWidth;controlsPortrait=portrait;
   saveControls();
   if(keep&&joyBase&&joyEl.style.translate){
@@ -26420,7 +26395,7 @@ function followView(dt){
     anchor.y+lookY,anchor.z+fz*(frontZoom?0:(paintMode?0.02:0.38)));
   player.group.visible=!player.flattenDone;   /* 被水槍擊中消失後鏡頭跟隨也不要把人物顯示回來 */
   if(player.setGhost) player.setGhost(seeker);
-  /* 人物面向由移動方向決定（updatePlayer 設定），站著畫圖時不跟鏡頭轉 */
+  /* 角色朝向由 updatePlayer 設定，站著畫圖時不跟鏡頭轉。 */
   pos.x=clamp(pos.x,-ROOM.x+0.06,ROOM.x-0.06);
   pos.z=clamp(pos.z,-ROOM.z+0.06,ROOM.z-0.06);
   pos.y=clamp(pos.y,0.07,ROOM.h-0.08);
@@ -26751,7 +26726,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-306";
+  var BUILD="1219-307";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

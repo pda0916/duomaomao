@@ -27,6 +27,11 @@ async function scenario({a,b,both,send,pages,epoch}){
   const end=()=>touch('touchEnd'),cancel=()=>touch('touchCancel')
   const state=()=>a('state'),pt=(x,y,id=1)=>({x,y,id})
   const close=(x,y)=>assert(Math.abs(x-y)<1,JSON.stringify([x,y]))
+  const resize=async(width,height)=>{
+    await page.setViewportSize({width,height})
+    await page.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h,[width,height])
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(true))))
+  }
   function origin(s,p){
     assert.notEqual(s.id,null,'no joystick')
     close(s.base.x,p.x);close(s.base.y,p.y);assert.equal(s.v.mag,0)
@@ -57,6 +62,14 @@ async function scenario({a,b,both,send,pages,epoch}){
     assert.equal((await state()).shot,before.shot,'left touch must not fire')
   }
   console.log('PASS floating origin, edges, old joystick area, scaling, dead zone, speed and no stray shot')
+  // The enlarged pad must not claim a right-hand swipe just left of centre.
+  const largeSolo=await state(),middleSolo=pt(161,largeSolo.base.y,2)
+  await down(middleSolo);await move(pt(102,middleSolo.y-64,2))
+  const soloLook=await state()
+  assert.equal(soloLook.id,null)
+  assert.equal(soloLook.look,1)
+  assert.notDeepEqual(soloLook.camera,largeSolo.camera)
+  await cancel();await idle()
   await a('size',100)
   for(const first of [left,right]){
     await down(first)
@@ -69,6 +82,23 @@ async function scenario({a,b,both,send,pages,epoch}){
     assert.equal(after.zoom,before.zoom);assert.equal(after.look,1)
     await cancel();await idle()
   }
+  // LINE can change the height during a two-thumb strafe in hide-and-seek.
+  await resize(320,544)
+  const walk=pt(78,398),side=pt(162,398),aimSolo=pt(240,245,2)
+  await down(aimSolo);await down(aimSolo,walk);await move(aimSolo,side)
+  const initialSolo=await state()
+  assert(initialSolo.v.x>.99&&initialSolo.look===1)
+  await resize(320,606)
+  await move(pt(186,190,2),side)
+  const resizedSolo=await state()
+  assert.equal(resizedSolo.id,initialSolo.id)
+  assert(resizedSolo.v.x>.99&&resizedSolo.look===1)
+  assert.notDeepEqual(resizedSolo.camera,initialSolo.camera)
+  assert.equal(resizedSolo.zoom,initialSolo.zoom)
+  close(resizedSolo.base.x,walk.x);close(resizedSolo.base.y,walk.y)
+  await cancel();await idle()
+  await resize(390,800)
+  console.log('PASS solo strafe, independent free look, large pad and LINE height change')
   for(const op of ['blur','pause','rotate']){
     await down(left);await move(pt(142,490))
     if(op==='rotate'){
@@ -130,11 +160,6 @@ async function scenario({a,b,both,send,pages,epoch}){
   await cancel();await idle()
   console.log('PASS central and crossing swipes, missed and extra left touches, blur and intentional pinch')
   // Reproduce LINE's changing browser chrome without rotating the phone.
-  const resize=async(width,height)=>{
-    await page.setViewportSize({width,height})
-    await page.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h,[width,height])
-    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(true))))
-  }
   for(const [w,h] of [[320,544],[390,668],[430,762]]){
     await resize(w,h)
     const pad=pt(Math.round(w*.23),Math.round(h*.73)),view=pt(Math.round(w*.57),Math.round(h*.46),2)
