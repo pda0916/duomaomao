@@ -191,7 +191,7 @@ function install(){
         const shots=()=>sent.filter(m=>m.type==='swing')
         keys.e=true
         try{
-          now+=HIDE_FIRE_MS-1
+          now+=duelWeapons[1].delay-1
           hideSight()
           requireTest(multi?shots().length===1:!human.found,'Fired during cooldown')
           now++
@@ -207,7 +207,7 @@ function install(){
         requireTest(mp.foundIds.front&&!mp.foundIds.hider,'Host failed depth ordering')
         mpReceiveHideShot('ghost',b)
         requireTest(!mp.foundIds.hider,'Host ignored cooldown')
-        now+=HIDE_FIRE_MS
+        now+=duelWeapons[1].delay
         mpReceiveHideShot('ghost',a)
         requireTest(!mp.foundIds.hider,'Duplicate shot counted twice')
         mpReceiveHideShot('ghost',b)
@@ -251,6 +251,74 @@ function install(){
         }catch(e){row.issues.push(e.message)}
         rows.push(row)
       }
+    }
+    // Fire down the same open 31 m lane without a victim. Keep the test hand
+    // outside the muzzle correction radius to measure only projectile speed.
+    const audio=[]
+    combatSound=(key,pos,level)=>audio.push([key,!!pos,level])
+    function weaponCase(k){
+      reset('seek','seekPhase',true)
+      const {delay,speed}=duelWeapons[k]
+      mp.players=[{id:'ghost',role:'seeker'}]
+      mpSetSeekerIds(['ghost'])
+      playerPos.set(-15.5,0,11.2)
+      player.group.position.copy(playerPos).y+=3
+      camera.position.copy(hidePoint(playerPos))
+      camera.lookAt(15.5,SHOT_Y,11.2)
+      camera.updateMatrixWorld()
+      hideShots.choice=k-1
+      hideGunButton()
+      const button=$('btnAction'),firing=()=>button.classList.contains('firing')&&button.querySelector('b').textContent==='連射中'
+      audio.length=0
+      touch(button,'pointerdown',290,640,8)
+      requireTest(firing()&&hideShots.fireTimer!=null,'Missing continuous trigger feedback')
+      requireTest(audio.length===1&&audio[0][0]==='shot'+k&&!audio[0][1]&&audio[0][2]===.49,'Wrong local sound')
+      const shots=()=>sent.filter(m=>m.type==='swing')
+      const mesh=[...hideShots.jets][0]
+      requireTest(shots().length===1&&mesh&&hideShots.jets.size===1,'Missing local shot')
+      requireTest(mesh.geometry===duelWeapons[k].jet.geometry,'Wrong water pattern')
+      const origin=mesh.position.clone()
+      updateTweens(.1)
+      requireTest(Math.abs(mesh.position.distanceTo(origin)-speed*.1)<.01,'Unexpected projectile speed')
+      now+=delay-1
+      hideSight()
+      requireTest(shots().length===1,'Fired before weapon cooldown')
+      now++
+      hideSight()
+      requireTest(shots().length===2,'Missed weapon cooldown boundary')
+      touch(button,k%2?'pointerup':'pointercancel',290,640,8)
+      requireTest(!firing()&&hideShots.fireTimer==null&&button.querySelector('b').textContent==='發射','Stuck trigger')
+      now+=delay
+      hideSight()
+      requireTest(shots().length===2,'Still firing on release')
+      hideShots.choice=k%7
+      updateTweens(4)
+      requireTest(!mesh.parent&&!hideShots.jets.size&&audio.filter(([key])=>key==='splash').length===2,'Water impact cleanup')
+
+      // Only the host's recorded selection may determine the gun and its cadence.
+      // A client claiming another gun must not affect the rebroadcast.
+      const [first,second]=shots().map(m=>({...m.jet,k:k===7?1:7}))
+      resetHideShots()
+      mp.isHost=true;mp.myId='host';G.mpRole=null
+      mp.lastStates.ghost={x:playerPos.x,y:0,z:playerPos.z}
+      hideShots.picks.set('ghost',k-1)
+      const relayed=()=>broadcast.filter(m=>m.type==='swing')
+      mpReceiveHideShot('ghost',first)
+      requireTest(relayed().length===1&&relayed()[0].jet.k===k,'Wrong authoritative gun')
+      const last=audio.at(-1)
+      requireTest(last[0]==='shot'+k&&last[1]&&last[2]===.35,'Wrong remote sound')
+      now+=delay-60 // Outside the host's allowance for network jitter.
+      mpReceiveHideShot('ghost',second)
+      requireTest(relayed().length===1,'Host accepted early shot')
+      now+=60
+      mpReceiveHideShot('ghost',second)
+      requireTest(relayed().length===2&&relayed()[1].jet.k===k,'Wrong host shot cadence')
+    }
+    applyMap('vale',null)
+    for(let k=1;k<duelWeapons.length;k++){
+      const row={map:'vale',name:duelWeapons[k].name,mode:'weapon profile',issues:[]}
+      try{weaponCase(k)}catch(e){row.issues.push(e.message)}
+      rows.push(row)
     }
     const phoneCases=[
       {name:'near',depth:2.3,zoom:.55},
