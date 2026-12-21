@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-308">
+<meta name="build-version" content="1219-309">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -167,7 +167,12 @@
   #paintTipOptions button{gap:9px;font-size:15px;background:transparent;border-color:transparent;box-shadow:none}
   #paintActionRow #paintTipBtn,#paintTipOptions [aria-pressed="true"]{background:#ffca68;color:#38240b;border-color:#fff1c2;box-shadow:inset 0 0 0 1px #fff1c2,0 3px 9px #160b073d}
   #paintActionRow #paintDoneBtn{background:#218368;border:2px solid #aff6d9;color:#fff;font-size:14px;gap:0}
-  body.paint-mode #fpPlayers{top:calc(151px + env(safe-area-inset-top,0px))}
+  /* 畫畫時讓兩邊的名單和看鬼按鈕留在人物之外。 */
+  body.paint-mode #fpPlayers{top:calc(151px + env(safe-area-inset-top,0px));max-width:clamp(62px,18vw,84px)}
+  body.paint-mode #fpPlayers .fpRow{gap:3px}
+  body.paint-mode #fpPlayers .fpRow>:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis}
+  body.paint-mode #fpPlayers .fpTag{flex:none;padding:1px 4px}
+  body.paint-mode #ghostRadar{right:calc(8px + env(safe-area-inset-right,0px));top:max(40%,calc(195px + env(safe-area-inset-top,0px)));width:clamp(62px,18vw,76px);font-size:12px}
   /* 開始繪圖就收起教學，其他短提示排在工具列下方。 */
   body.paint-mode #hud #toast.paintGuide{display:none}
   body.paint-mode #hud #toast{top:calc(151px + env(safe-area-inset-top,0px));right:8px;left:auto;transform:none;max-width:min(64vw,380px);font-size:12px;padding:5px 10px}
@@ -1157,7 +1162,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-308</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-309</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -1400,7 +1405,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
       <button id="paintSmallBtn" class="paintTip" type="button" data-scale="0.4" aria-label="小筆頭" aria-pressed="false">小</button>
     </div>
   </div>
-  <button id="paintZoomInBtn" class="paintZoomBtn" type="button" aria-label="拉近人物，比較好畫畫"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>拉近</button>
+  <button id="paintZoomInBtn" class="paintZoomBtn" type="button" aria-label="拉近並依姿勢俯視人物"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>拉近</button>
   <button id="paintZoomResetBtn" class="paintZoomBtn" type="button" aria-label="拉遠，看整體人物"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/></svg>拉遠</button>
   <button id="paintDoneBtn" type="button" aria-label="完成畫畫">✓ 完成畫畫</button>
 </div>
@@ -6227,7 +6232,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-308"></script>
+<script src="arena.js?v=1219-309"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -17102,17 +17107,16 @@ function enterPaintMode(){
   paintMode=true; brushActive=true; G.painting=true;   /* 進入畫畫模式：搖桿照常移動，邊走邊畫 */
   syncPaintMode();
 }
-/* 打開繪圖自動拉到最近：跟按「拉近」同一種特寫——看哪一面就拉到哪一面、
-   不轉角色、不轉鏡頭方向（camYaw 不動），水平從人物中間看，頭到腳整個身體
-   剛好放進上下按鈕之間（frontZoom 取景），這是看得到全身的最近距離。
-   拉近前先記住原本的距離與俯仰，關閉繪圖（完成／再按繪圖／收起調色盤）時恢復。 */
+/* 繪圖和「拉近」共用姿勢取景，記住原本距離與俯仰，離開時還原。 */
 function paintZoomClosest(){
   if(duel||G.mode!=="hide") return;
   if(!paintZoomActive) paintZoomSaved={dist:G.hideDistTarget||1.5,eyeTilt:eyeTilt||0};   /* 只在第一次接管時記原距離；走動後停下重新拉近不覆寫 */
   paintZoomActive=true; paintZoomManual=false;
   G.hideDistTarget=0.35;
   paintFrontZoom=true; paintFarZoom=false;
-  eyeTilt=0;   /* 水平從人物中間看；camYaw 不動，保留目前看的那一面 */
+  paintWallOffset=null;
+  eyeTilt=0;
+  if(poseTrayOpen)setPoseTray(false);
 }
 function paintZoomRestore(){
   paintFrontZoom=false; paintFarZoom=false;   /* 旗標永遠清掉，避免拉遠狀態殘留到一般遊玩把鏡頭鎖在最遠 */
@@ -17486,10 +17490,7 @@ function togglePaintPalette(){
 $("togglePalette").addEventListener("click",togglePaintPalette);
 $("foldPalette").addEventListener("click",function(){ sfxPop(); brushActive=true; foldPalette(); });   /* 縮小仍在畫畫模式，可繼續畫 */
 $("paintDoneBtn").addEventListener("click",function(){ ensureAudio(); sfxPop(); exitPaintMode(); });
-/* 拉近/拉遠不是正面背面問題：我看哪一面就拉到哪一面。
-   兩顆都只改鏡頭距離，不改 camYaw（目前看的那一面）、不轉角色；
-   拉近水平從人物中間看（eyeTilt 歸零），拉遠從同一面拉到最遠看整體。
-   拉近後滑動轉視角也不離開特寫，轉到哪一面就在那一面畫。 */
+/* 拉近時依姿勢構圖，不改人物朝向或走路方向。 */
 $("paintZoomInBtn").addEventListener("click",function(){
   ensureAudio(); sfxPop(); enterPaintMode();
   paintZoomClosest();   /* 跟打開繪圖自動拉近同一種特寫；已記住的原距離不覆寫 */
@@ -20168,7 +20169,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-308）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-309）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -26057,7 +26058,7 @@ function setMove(n){   /* 五種姿勢，由左到右一排：站立/殭屍/趴�
   if(n===0){G.pose=0;}
   else{G.pose=G.pose===n?0:n;}
 }
-[0,1,2,3,4].forEach(function(n){ var b=$("poseBtn"+n); if(b) b.onclick=function(){ ensureAudio(); sfxPop(); setMove(n); /* 選完姿勢不自動隱藏，再按一次「姿勢」才收起 */ }; });
+[0,1,2,3,4].forEach(function(n){ var b=$("poseBtn"+n); if(b) b.onclick=function(){ ensureAudio(); sfxPop(); setMove(n); if(paintMode&&paintFrontZoom)setPoseTray(false); }; });
 /* 姿勢列左邊 U版/X版：直接切換人物造型，保護色保留，多人靠狀態同步給朋友看 */
 ["U","X"].forEach(function(v){ var b=$("styleBtn"+v); if(b) b.onclick=function(){
   ensureAudio(); sfxPop(); applyMyStyle(v);
@@ -26316,6 +26317,50 @@ $("btnSpecMate").addEventListener("pointerdown",specTapMate);
 $("btnSpecMate").addEventListener("click",specTapMate);
 $("btnSpecGhost").addEventListener("pointerdown",specTapGhost);
 $("btnSpecGhost").addEventListener("click",specTapGhost);
+/* 繪圖拉近時只量六個上色部位。球和膠囊沿取景邊界法線的最遠點，
+   等於中心投影 + 半段直筒 + 圓端半徑，包含每個部位的縮放和轉動。 */
+function paintExtent(x,y,z){
+  let far=-Infinity;
+  for(const mesh of playerPaintMeshes){
+    const m=mesh.matrixWorld.elements,shape=mesh.geometry.parameters;
+    const a=x*m[0]+y*m[1]+z*m[2],b=x*m[4]+y*m[5]+z*m[6],c=x*m[8]+y*m[9]+z*m[10];
+    const center=x*m[12]+y*m[13]+z*m[14];
+    far=Math.max(far,center+Math.abs(b)*(shape.height||0)*.5+shape.radius*Math.sqrt(a*a+b*b+c*c));
+  }
+  return far;
+}
+const paintBack=new THREE.Vector3(),paintUp=new THREE.Vector3(),paintRight=new THREE.Vector3();
+let paintWallOffset=null;
+function framePaintPose(pos,look,fov){
+  const w=innerWidth,h=innerHeight;
+  const row=$("paintActionRow"),moves=$("moves");
+  const pad=clamp(h*.025,10,22);
+  const top=(row.hidden?h*.20:row.getBoundingClientRect().bottom)+pad;
+  const bottom=(w>h&&w>=568&&h<=575?h*.92:moves.getBoundingClientRect().top)-pad;
+  if(bottom<=top+36)return;
+  // 牆上從牆外看，地面趴下從上方看。左右滑空白處仍可繞著角色畫。
+  if(!G.climb)paintWallOffset=null;
+  else if(paintWallOffset===null)paintWallOffset=Math.atan2(G.climbNX,G.climbNZ)-camYaw;
+  const yaw=camYaw+(paintWallOffset||0);
+  const down=G.climb ? .09 : G.pose===2 ? 1.38 : G.pose===3 ? .67 : .49;
+  const sx=Math.sin(yaw),sz=Math.cos(yaw),s=Math.sin(down),c=Math.cos(down);
+  const back=paintBack.set(sx*c,s,sz*c),right=paintRight.set(sz,0,-sx),up=paintUp.set(-sx*s,c,-sz*s);
+  const tan=Math.tan(fov*Math.PI/360);
+  const margin=clamp(w*.18,62,84)+14;
+  const t=tan*(1-2*top/h),b=tan*(2*bottom/h-1);
+  const side=tan*camera.aspect*(w>h ? .66 : clamp(1-2*margin/w,.44,.7));
+  player.group.updateMatrixWorld(true);
+  // 在可用畫面四邊內求最短距離，依實際頭腳位置置中，保留旁邊的背景。
+  const T=paintExtent(up.x+t*back.x,up.y+t*back.y,up.z+t*back.z);
+  const B=paintExtent(-up.x+b*back.x,-up.y+b*back.y,-up.z+b*back.z);
+  const R=paintExtent(right.x+side*back.x,side*back.y,right.z+side*back.z);
+  const L=paintExtent(-right.x+side*back.x,side*back.y,-right.z+side*back.z);
+  const nearSide=paintExtent(back.x,back.y,back.z);
+  const center=(nearSide-paintExtent(-back.x,-back.y,-back.z))/2;
+  const depth=Math.max((T+B)/(t+b),(R+L)/(2*side),nearSide+camera.near+.03);
+  pos.copy(back).multiplyScalar(depth).addScaledVector(up,(T-B+(b-t)*depth)/2).addScaledVector(right,(R-L)/2);
+  look.copy(pos).addScaledVector(back,center-depth);
+}
 function followView(dt){
   dt=dt||0.016;
   if(!fpHand) fpHand=buildFpHand();
@@ -26348,30 +26393,9 @@ function followView(dt){
   /* 調色盤還開著、使用者沒主動拉遠/雙指縮放、走動停下後自動回到最近特寫繼續畫；
      看鬼/觀戰時不搶鏡頭，速度門檻比離開門檻低，避免慢走時特寫反覆開關 */
   if(paintMode && paintZoomActive && !paintZoomManual && !paintFrontZoom && !G.paletteFolded && speed<0.05 && !peekCur && !specCur) paintZoomClosest();
-  var frontZoom=paintMode && paintFrontZoom && !peekCur;
-  var frontLookY=BODY_CENTER;
-  if(frontZoom){
-    /* 拉近要看到整個身體：不分正面背面，看哪一面就拉到哪一面，角色不轉身。
-       以前人物佔畫面高約66%置中，頭會被上方顏色列/按鈕列擋住、腳被下方口哨姿勢繪圖擋住，
-       看不到整個身體不好畫。現在量出上方按鈕列下緣到下方按鈕列上緣的可用範圍，
-       整個人物（頭到腳，含舉手留一點邊）剛好放進這個範圍、盡量放大，中心對齊可用範圍中間。 */
-    var tanHalf=Math.tan(camera.fov*Math.PI/360);
-    var vh=window.innerHeight||800, aspect=(window.innerWidth||400)/vh;
-    var safeTop=vh*0.20, safeBottom=vh*0.78;
-    var actRow=$("paintActionRow"), palEl=$("palette"), movesEl=$("moves");
-    if(actRow && !actRow.hidden) safeTop=Math.max(safeTop,actRow.getBoundingClientRect().bottom+8);
-    if(palEl && !palEl.classList.contains("hidden")) safeTop=Math.max(safeTop,palEl.getBoundingClientRect().bottom+8);
-    // 橫放手機時下排按鍵在兩邊，保留中央空間，避開上方的上色工具。
-    if(aspect>1 && window.innerWidth>=568 && vh<=575) safeBottom=vh*.92;
-    else if(movesEl) safeBottom=Math.min(safeBottom,movesEl.getBoundingClientRect().top-8);
-    if(safeBottom-safeTop<vh*0.34){ safeTop=vh*0.20; safeBottom=vh*0.78; }   /* 量測異常時退回預設範圍 */
-    var fill=Math.min(0.58,(safeBottom-safeTop)/vh*0.97,aspect*1.25);
-    dist=(CHARACTER_CM/100+.06)/(2*tanHalf*fill);   /* 沿用繪圖模式的頭腳留邊 */
-    /* 人物中心對齊可用範圍中間：鏡頭與看向同高一起微調，視線仍水平、不俯看 */
-    frontLookY=BODY_CENTER+(((safeTop+safeBottom)/2)/vh-0.5)*(2*dist*tanHalf);
-  }
-  /* 拉近鏡頭與看向同高，水平看目前那一面，不從上往下俯看 */
-  var camH=frontZoom?frontLookY:(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
+  const frontZoom=paintMode && paintFrontZoom && !peekCur && !specCur;
+  const targetFov=frontZoom?Math.min(baseFov,68):baseFov;
+  var camH=(paintMode?0.34:0.52)+dist*0.30+tilt*0.28;
   const freeLook=!duel&&G.mode==="hide"&&activePlay()&&!G.mpFound&&!paintMode&&!frontZoom&&!specCur&&!peekCur;
   let back=dist,pitch=0;
   if(freeLook){
@@ -26391,10 +26415,10 @@ function followView(dt){
   }
   var anchor=specCur?specCur.pos:(peekCur?peekCur.pos:playerPos);   /* 被抓後觀戰跟同伴/鬼；躲藏中看鬼跟鬼 */
   pos=new THREE.Vector3(anchor.x-fx*back,anchor.y+Math.max(freeLook ? .10 : .16,camH),anchor.z-fz*back);
-  /* 拉近看向人物正中間：鏡頭高度與看向高度相同，視線水平 */
-  var lookY=frontZoom?frontLookY:.22*SIZE_RATIO+(freeLook?0:tilt*(paintMode ? .05 : .22));
-  look=new THREE.Vector3(anchor.x+fx*(frontZoom?0:(paintMode?0.02:0.38)),
-    anchor.y+lookY,anchor.z+fz*(frontZoom?0:(paintMode?0.02:0.38)));
+  var lookY=.22*SIZE_RATIO+(freeLook?0:tilt*(paintMode ? .05 : .22));
+  look=new THREE.Vector3(anchor.x+fx*(paintMode?0.02:0.38),
+    anchor.y+lookY,anchor.z+fz*(paintMode?0.02:0.38));
+  if(frontZoom)framePaintPose(pos,look,targetFov);
   player.group.visible=!player.flattenDone;   /* 被水槍擊中消失後鏡頭跟隨也不要把人物顯示回來 */
   if(player.setGhost) player.setGhost(seeker);
   /* 角色朝向由 updatePlayer 設定，站著畫圖時不跟鏡頭轉。 */
@@ -26409,7 +26433,6 @@ function followView(dt){
   /* 攝影機平滑跟隨角色；距離太遠（換圖/重生）直接定位不拖影 */
   if(specSnap||camera.position.distanceTo(pos)>3){ camera.position.copy(pos); camLookTarget.copy(look); specSnap=false; }
   else camera.position.lerp(pos,1-Math.exp(-dt*(8+Math.max(0,pitch)*22)));
-  var targetFov=baseFov;
   if(Math.abs(camera.fov-targetFov)>0.01){
     camera.fov+=(targetFov-camera.fov)*(1-Math.exp(-dt*6));
     camera.updateProjectionMatrix();
@@ -26728,7 +26751,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-308";
+  var BUILD="1219-309";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
