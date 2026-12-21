@@ -11,7 +11,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   const startup={prepared:0,warmHits:0,failures:0,retries:0,lastReadyMs:null,lastSeatMs:null};
   let budget=48,lastFull=0,scheduled,serial=0,chatBudget=16;
   const recent=new Map(),posted=new Map(),chatAuthors=new Set(),results=[];
-  let historyBudget=16;
+  let historyBudget=16,rankBudget=16;
   const photoUpdates=new Map();
   let photoBudget=32;
   const send=(ws,topic,bytes)=>A.publish(ws,root+topic,bytes);
@@ -100,6 +100,23 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     await signed("text/"+m.from,JSON.stringify({kind:"history",request,before,more:page.more,
       messages,avatars,to:m.from,ts:now}));
   }
+  async function ranks(m,now){
+    const {board,page,request}=m;
+    if(rankBudget<=0||!["hide","kill"].includes(board)||!Number.isSafeInteger(page)||page<0||page>1000000||
+       typeof request!=="string"||!/^[a-f0-9]{32}$/.test(request))return;
+    const token="rank:"+m.from+":"+request;
+    if(recent.has(token))return;
+    recent.set(token,now);rankBudget--;
+    const result=await window.scorePage(board,page);
+    if(result)await signed("text/"+m.from,JSON.stringify({kind:"rankPage",request,result}));
+  }
+  async function finishScores(code,m){
+    // Only the local simulation's private port may commit a round, never a client request.
+    if(!m.round||!m.rows?.length)return;
+    if(await window.recordScores(code+":"+m.round,m.rows)){
+      await signed("text/all",JSON.stringify({kind:"rankChanged",board:m.rows[0].hides?"hide":"kill",revision:A.random()}));
+    }
+  }
   async function postChat(m,now){
     if(chatBudget<=0||typeof m.id!=="string"||!/^[a-z0-9_-]{1,110}$/i.test(m.id)||
        typeof m.text!=="string"||!m.text.trim()||now-(posted.get(m.id)||0)<2500)return;
@@ -123,6 +140,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     if(!m||typeof m.from!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(m.from))return;
     const now=Date.now();
     if(m.kind==="rosterReq"){roster(m).catch(()=>{});return}
+    if(m.kind==="rankReq"){ranks(m,now).catch(()=>console.error("rank read unavailable"));return}
     if(m.kind==="portrait"){portrait(m,now);return}
     if(m.kind==="historyReq")chatPage(m,now).catch(()=>console.error("chat read unavailable"));
     if(m.kind==="msg")postChat(m,now).catch(()=>console.error("chat write unavailable"));
@@ -238,6 +256,10 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
           ok(true);return;
         }
         if(m.type==="check"){check?.(m.value);return}
+        if(m.type==="scores"){
+          if(rooms.get(code)===room)finishScores(code,m).catch(()=>console.error("rank write unavailable"));
+          return;
+        }
         if(m.type==="snapshot"){
           if(m.status.phase==="end"&&status?.phase!=="end"){
             results.push({time:Date.now(),mode:m.status.mode,score:m.status.score});
@@ -436,6 +458,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     for(const [id,v] of photoUpdates)if(now-v.at>30000)photoUpdates.delete(id);
     for(const [id,t] of recent)if(now-t>10000)recent.delete(id);
     historyBudget=Math.min(16,historyBudget+6);
+    rankBudget=Math.min(16,rankBudget+8);
     for(const [id,t] of posted)if(now-t>3000)posted.delete(id);
     for(const c of links.values()){
       if(!c)continue;

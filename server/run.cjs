@@ -15,6 +15,11 @@ function openVisits(file){
       seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
       sender TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS scored_rounds (id TEXT PRIMARY KEY) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS scores (
+      kind TEXT NOT NULL, name TEXT NOT NULL, points INTEGER NOT NULL, PRIMARY KEY(kind,name)
+    ) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS by_score ON scores(kind,points DESC,name);
     CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, salt BLOB NOT NULL);
     INSERT OR IGNORE INTO settings VALUES(1,randomblob(32));`)
   // Existing rows already carry the last session, so only store earlier sessions here.
@@ -48,7 +53,40 @@ function openVisits(file){
   const readChat=db.prepare('SELECT '+chatColumns+' FROM lobby_chat WHERE seq<? ORDER BY seq DESC LIMIT 21')
   const chatField=(s,max)=>typeof s==='string'&&s.length<=max&&s.trim().length>0&&s.isWellFormed()&&
     !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(s)
+  const markRound=db.prepare('INSERT INTO scored_rounds(id) VALUES(?) ON CONFLICT(id) DO NOTHING')
+  const addScore=db.prepare(`INSERT INTO scores(kind,name,points) VALUES(?,?,?)
+    ON CONFLICT(kind,name) DO UPDATE SET points=scores.points+excluded.points`)
+  const countScores=db.prepare('SELECT count(*) AS n FROM scores WHERE kind=?')
+  // Use by_score for paging and count only strictly higher scores for tied ranks.
+  const getScores=db.prepare(`SELECT name,points AS count,
+    1+(SELECT count(*) FROM scores b WHERE b.kind=a.kind AND b.points>a.points) AS rank
+    FROM scores a WHERE kind=? ORDER BY points DESC,name LIMIT 10 OFFSET ?`)
   return {
+    recordScores(round,rows){
+      if(!chatField(round,256)||!Array.isArray(rows)||!rows.length||rows.length>8)return false
+      for(const row of rows){
+        if(typeof row?.name!=='string'||!chatField(row.name.trim(),12)||
+           (row.hides!==0&&row.hides!==1)||!Number.isInteger(row.kills)||row.kills<0||
+           row.kills>10000||!(row.hides||row.kills))return false
+      }
+      // Commit the round ID and every player's increments together, even on retry.
+      db.exec('BEGIN')
+      try{
+        const inserted=markRound.run(round).changes===1
+        if(inserted)for(const {name,hides,kills} of rows){
+          if(hides)addScore.run('hide',name.trim(),hides)
+          if(kills)addScore.run('kill',name.trim(),kills)
+        }
+        db.exec('COMMIT')
+        return inserted
+      }catch(e){db.exec('ROLLBACK');throw e}
+    },
+    scorePage(kind,page=0){
+      if((kind!=='hide'&&kind!=='kill')||!Number.isSafeInteger(page)||page<0)return null
+      const total=countScores.get(kind).n
+      page=Math.min(page,Math.max(0,Math.ceil(total/10)-1))
+      return {kind,page,total,rows:getScores.all(kind,page*10).map(row=>({...row}))}
+    },
     saveChat(m){
       if(m?.kind!=='msg'||!valid(m.from)||typeof m.id!=='string'||!/^[a-zA-Z0-9_-]{1,110}$/.test(m.id)||
          !chatField(m.name,12)||!chatField(m.text,120)||!Number.isSafeInteger(m.ts)||m.ts<=0||m.ts>8640000000000000)return null
@@ -145,6 +183,12 @@ async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
     await page.goto('https://localhost/')
     const visits=openVisits(testKey?(visitFile||':memory:'):path.join(dir,'players.sqlite'))
     browser.once('disconnected',()=>visits.close())
+    await page.exposeBinding('recordScores',({frame},round,rows)=>{
+      if(frame===page.mainFrame())return visits.recordScores(round,rows)
+    })
+    await page.exposeBinding('scorePage',({frame},kind,n)=>{
+      if(frame===page.mainFrame())return visits.scorePage(kind,n)
+    })
     await page.exposeBinding('saveChat',({frame},message)=>{
       if(frame===page.mainFrame())return visits.saveChat(message)
     })

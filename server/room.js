@@ -1,6 +1,6 @@
 // Injected only in the local headless copy, in the same scope as the game rules.
 // The PC owns simulation time but has no player slot, hitbox, points or input.
-window.pcRoom=function(code,deliver,changed){
+window.pcRoom=function(code,deliver,changed,reportScores){
   const host="~pc";
   Object.assign(mp,{transport:"central",myId:host,hostId:host,isHost:true,hostReady:true,phase:"lobby",roomCode:code,welcomed:true});
   let ending=null,cycle=0,stepAt=performance.now(),maxDelay=0,lastMap=0;
@@ -44,7 +44,30 @@ window.pcRoom=function(code,deliver,changed){
   mpSaveSession=()=>{};
   mpPublishRoomListing=changed;
   mpStatus=(message,error)=>{if(error&&leader())send({type:"pcError",message},leader().id)};
-  mpOnEnd=()=>{
+  // Score the authoritative result once, never the end packet's retries.
+  function scoreRound(seekerWon){
+    const round=mp.lastStart?.round,rows=[];
+    if(!reportScores||!round||!G.multi||mp.soloBattle)return;
+    function add(p,hides,kills){
+      if(!p||p.bot||typeof p.name!=="string")return;
+      const name=p.name.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,"").trim()
+        .slice(0,12).toWellFormed().trimEnd();
+      if(name)rows.push({name,hides,kills});
+    }
+    if(duel){
+      // As with duelLeaders, a disconnection doesn't erase earned kills.
+      for(const [id,kills] of Object.entries(duel.playerKills)){
+        if(Number.isSafeInteger(kills)&&kills>0)add(player(id)||mp.awayPlayers[id],0,kills);
+      }
+    }else if(seekerWon===false&&mp.timeLeft===0&&mp.seekerIds.length){
+      // A seeker leaving can also end a round in the hiders' favour.
+      for(const p of mp.players){
+        if(!mpIsSeekerId(p.id)&&!mp.foundIds[p.id])add(p,1,0);
+      }
+    }
+    if(rows.length)reportScores(round,rows);
+  }
+  mpOnEnd=seekerWon=>{
     if(ending)return;
     mp.phase=G.phase="end";
     // Keep the result for the 800 ms retry and the controller's result snapshot.
@@ -60,6 +83,7 @@ window.pcRoom=function(code,deliver,changed){
       if(!mp.seekerIds.length&&leader())mpSetSeekerIds([leader().id]);
       send(mpLobbyMsg());
     });
+    scoreRound(seekerWon);
   };
   const modernMaps=new Set();
   mp.deltaPeers=new Set();
@@ -245,7 +269,7 @@ window.addEventListener("message",event=>{
   let dirty=true;
   const api=window.pcRoom(event.data.code,(packet,to,except,motion)=>{
     port.postMessage({type:"send",packet,to,except,motion});
-  },()=>{dirty=true});
+  },()=>{dirty=true},(round,rows)=>port.postMessage({type:"scores",round,rows}));
   port.onmessage=async({data:{type,args}})=>{
     try{
       if(type==="check")port.postMessage({type,value:await api.check(...args)});

@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-312">
+<meta name="build-version" content="1219-313">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1162,7 +1162,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-312</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-313</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -1264,13 +1264,21 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           </div>
         </section>
     </div>
-    <section id="perfectSection" class="homePanel" aria-label="遊戲榮譽紀錄">
-      <div id="perfectTabs" role="group" aria-label="選擇榮譽紀錄">
-        <button id="perfectTitle" type="button" aria-pressed="true" aria-controls="perfectList">🏆 完美躲藏<small id="perfectCount"></small></button>
-        <button id="killTitle" type="button" aria-pressed="false" aria-controls="killList">🎯 完美擊殺<small id="killCount"></small></button>
+    <section id="perfectSection" class="homePanel" aria-labelledby="rankTitle">
+      <div id="rankTop">
+        <h2 id="rankTitle">多人累計排行榜</h2>
+        <button type="button" id="rankRefresh" aria-label="更新排行榜"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>更新</button>
       </div>
-      <div id="killList" hidden></div>
-      <div id="perfectList"><p id="perfectEmpty">還沒有完美躲藏記錄。躲到時間結束沒被找到，照片就會留在這裡。</p></div>
+      <div id="perfectTabs" role="group" aria-label="選擇排行榜">
+        <button id="perfectTitle" type="button" aria-pressed="true" aria-controls="perfectList">🏆 完美躲藏</button>
+        <button id="killTitle" type="button" aria-pressed="false" aria-controls="killList">🎯 完美擊殺</button>
+      </div>
+      <div id="rankStatus" role="status">排行榜載入中…</div>
+      <div id="perfectList" class="rankList"></div>
+      <div id="killList" class="rankList" hidden></div>
+      <div id="rankPages" hidden>
+        <button type="button" id="rankPrev">上一頁</button><span id="rankPage"></span><button type="button" id="rankNext">下一頁</button>
+      </div>
     </section>
   </div>
 </div>
@@ -1471,21 +1479,41 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   #winnerSnap{position:absolute;left:50%;top:16%;transform:translateX(-50%) rotate(-6deg) scale(.5);font-size:clamp(26px,7vw,40px);font-weight:900;color:#fff;text-shadow:0 3px 12px #000;opacity:0}
   #winnerShotWrap.celebrate #winnerSnap{animation:winnerSnapPop 1.1s ease-out both}
   @keyframes winnerSnapPop{0%{opacity:0;transform:translateX(-50%) rotate(-6deg) scale(.5)}25%{opacity:1;transform:translateX(-50%) rotate(-6deg) scale(1.15)}45%{transform:translateX(-50%) rotate(-6deg) scale(1)}100%{opacity:0;transform:translateX(-50%) rotate(-6deg) scale(1)}}
-  #perfectSection{margin:16px 12px 30px}
+  #menuWrap #perfectSection{margin:0 auto 24px!important;max-width:550px;width:calc(100% - 24px);box-sizing:border-box}
+  #rankTop,#rankRefresh,#rankPages:not([hidden]){display:flex;align-items:center;justify-content:space-between}
+  #rankTop{margin:-5px 0 9px}
+  #menuWrap #rankTitle{font-size:19px;margin:0}
+  #rankRefresh,#rankPages button{font:700 14px system-ui,sans-serif;min-height:44px;background:none;color:#c5d4f3;border:0;cursor:pointer;padding:0 6px;gap:4px}
+  #rankRefresh:disabled,#rankPages button:disabled{opacity:.55;cursor:default}
+  #rankStatus:not(:empty){padding:22px 0 8px;color:#c4d2ef;font-size:14px;text-align:center}
+  .rankList{--accent:#81efd0;font-variant-numeric:tabular-nums}
+  #killList{--accent:#ffd37c}
+  .rankHead,.rankRow{display:grid;align-items:center;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;padding:0 9px}
+  .rankHead{margin:15px 0 6px;color:#b7c8ea;font:700 13px system-ui,sans-serif}
+  .rankHead span:first-child,.rankNumber{text-align:center}
+  .rankRow{min-height:50px;border-bottom:1px solid #ffffff18;font-weight:750;color:#f6f8ff}
+  .rankRow:last-child{border:0}
+  .rankNumber{justify-self:center;color:#bfceeb;font-size:14px;line-height:28px}
+  .rankRow[data-rank="1"]{background:#2d3b58;border-radius:12px;border:none}
+  .rankRow:is([data-rank="1"],[data-rank="2"],[data-rank="3"]) .rankNumber{width:28px;border-radius:50%;font-weight:900;color:#202741;background:#ffd37c}
+  .rankRow[data-rank="2"] .rankNumber{background:#cfdef4}
+  .rankRow[data-rank="3"] .rankNumber{background:#f2ae88}
+  .rankName{font-size:16px;line-height:1.3;overflow-wrap:anywhere;padding:6px 0}
+  .rankValue{font-size:20px;font-weight:900;color:var(--accent);white-space:nowrap}
+  .rankValue small{font-size:13px;margin-left:4px}
+  #rankPages{margin-top:8px;color:#c5d4f3;font-size:14px}
+  #rankPages button{border:1px solid #4b5d82;border-radius:12px;padding:0 12px}
+  @media(max-width:360px){.rankHead,.rankRow{padding:0 4px;gap:5px}.rankName{font-size:15px}.rankValue{font-size:18px}}
   #perfectTabs{display:flex;gap:4px;padding:4px;background:#10172f;border-radius:16px;max-width:510px}
   #perfectTabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:46px;border:0;border-radius:12px;color:#c4cdea;background:none;font:900 clamp(14px,4vw,17px)/1.2 system-ui,sans-serif;cursor:pointer}
   #perfectTabs [aria-pressed=true]{background:#81efd0;color:#122538}
   #perfectTabs #killTitle[aria-pressed=true]{background:#ffd37c;color:#302113}
-  #perfectTabs small{font-size:12px;opacity:.85}
   #perfectList[hidden],#killList[hidden],#killAward[hidden]{display:none}
-  #killList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(305px,100%),1fr));gap:12px;margin-top:14px;align-items:start}
-  #killList .perfectEmpty,#perfectList .perfectEmpty{grid-column:1/-1}
   .killCard{border-radius:16px;border:1px solid #ffffff21;background:linear-gradient(115deg,#263354,#111b34);padding:12px 14px;color:#fff;text-align:left}
   #killAward{margin:14px 0 4px;border-color:#ffd37c88;background:linear-gradient(125deg,#3b3040,#161d36)}
   .killHead,.killEntry,.killPlayer,.killFace{display:flex;align-items:center}
   .killHead{justify-content:space-between;gap:6px;font-size:13px;color:#c4d2f3;font-weight:700}
   .killHead strong{font-size:18px;color:#ffda88;letter-spacing:1px}
-  .killHead time{white-space:nowrap}
   .killEntry{gap:10px;padding-top:10px}
   .killEntry+.killEntry{border-top:1px solid #ffffff21;margin-top:10px}
   .killFace{flex:none;width:44px;height:44px;justify-content:center;border-radius:50%;background:#121b33;border:2px solid #ffd37c;object-fit:cover;font-size:24px}
@@ -1502,9 +1530,6 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
     #perfectTabs button{font-size:13px;gap:3px;padding:0 2px}
     .killCard{padding:10px}.killShot img{width:56px}.killEntry{gap:7px}.killScore b{font-size:23px}
   }
-  #perfectList{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:12px}
-  .perfectItem{margin:0;background:#121b33;border-radius:14px;overflow:hidden}
-  .perfectItem img.shot{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;cursor:zoom-in}
   #perfectViewer{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(3,5,12,.94);padding:16px;box-sizing:border-box}
   #perfectViewer[hidden]{display:none}
   .perfectViewerCard{width:min(920px,96vw);text-align:center;color:#fff}
@@ -1512,10 +1537,6 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   #perfectViewerCap{margin-top:10px;font-weight:900;font-size:20px;line-height:1.45}
   #perfectViewerCap small{display:block;color:#bccbea;font-size:14px}
   #perfectViewerClose{margin-top:12px;border:0;border-radius:999px;padding:12px 28px;background:#ffce73;color:#1a1400;font-size:17px;font-weight:900;cursor:pointer}
-  .perfectItem figcaption{padding:8px 10px;color:#fff;font-weight:900;line-height:1.45}
-  .perfectItem figcaption small{display:block;color:#bccbea;font-weight:700}
-  .perfectItem figcaption img{width:24px;height:24px;border-radius:50%;vertical-align:-6px;margin-right:5px;object-fit:cover}
-  #perfectEmpty,.perfectEmpty{color:#bccbea;margin:0;line-height:1.6}
 </style>
 <div id="winnerShotWrap" hidden role="dialog" aria-label="贏家躲藏照片">
   <div id="winnerFx" aria-hidden="true">
@@ -6232,7 +6253,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-312"></script>
+<script src="arena.js?v=1219-313"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -14265,7 +14286,7 @@ function playMenuTap(){
 function menuFeedback(e){
   if(!e.isTrusted||G.phase!=="menu")return;
   const backdrop=e.target===$("perfectViewer");
-  const el=backdrop?e.target:e.target.closest('button,[role="button"],summary,select,input[type="text"],input[type="search"],.perfectItem img.shot');
+  const el=backdrop?e.target:e.target.closest('button,[role="button"],summary,select,input[type="text"],input[type="search"]');
   if(!el||el.matches(':disabled,[aria-disabled="true"]'))return;
   if(soundOn)try{playMenuTap()}catch(_){}
   try{navigator.vibrate?.(14)}catch(_){}
@@ -15465,33 +15486,105 @@ function goMenu(){
   mpSetMenuHidden(false);
   if(mpChatMsgs)mpChatRender();
   if(typeof mpRenderRoomList==="function") mpRenderRoomList();
-  renderPerfectHides();
 }
 
-/* ===== 贏家截圖＋完美躲藏記錄 =====
-   結束時把鏡頭移到贏家前方截一張躲藏照片顯示3秒；
-   躲的人贏（沒被找到）就是完美躲藏，照片存首頁記錄並標示是誰。 */
-var PERFECT_KEY="duomaomaoPerfectHides.v1";
-function perfectLoad(){ try{ var a=JSON.parse(localStorage.getItem(PERFECT_KEY)||"[]"); return Array.isArray(a)?a.slice(0,6):[]; }catch(e){ return []; } } /* 只保留最近6張，正常尺寸直接顯示 */
-function perfectSave(list){ try{ localStorage.setItem(PERFECT_KEY,JSON.stringify(list.slice(0,6))); }catch(e){} }
-function updatePerfectCount(count){
-  var c=$("perfectCount"); if(c) c.textContent=count?count+" 張":"";
+// 只在多人首頁看得到榜單時查詢，開局後不輪詢，也不從手機提交分數。
+const AWARD_TAB_KEY="duomaomaoPerfectTab.v1";
+const ranks={board:"hide",page:0,visible:false,dirty:true,request:"",timer:0,revision:""};
+function pauseRanks(){
+  clearTimeout(ranks.timer);
+  ranks.request="";ranks.dirty=true;
+  $("rankRefresh").disabled=false;
 }
-function renderPerfectHides(){
-  var box=$("perfectList"); if(!box) return;
-  var list=perfectLoad(); box.innerHTML=""; updatePerfectCount(list.length);
-  if(!list.length){ box.innerHTML='<p class="perfectEmpty">還沒有完美躲藏記錄。躲到時間結束沒被找到，照片就會留在這裡。</p>'; return; }
-  list.forEach(function(r){
-    var fig=document.createElement("figure"); fig.className="perfectItem";
-    var img=document.createElement("img"); img.className="shot"; img.src=r.img; img.alt=r.name+" 完美躲藏照片"; img.title="點一下放大觀看";
-    img.addEventListener("click",function(){ openPerfectViewer(r); });
-    var cap=document.createElement("figcaption");
-    if(r.avatar){ var av=document.createElement("img"); av.src=r.avatar; av.alt=""; cap.appendChild(av); }
-    cap.appendChild(document.createTextNode("🏆 "+r.name+" 完美躲藏"));
-    var small=document.createElement("small"); small.textContent=(r.map||"")+(r.date?"・"+r.date:"");
-    cap.appendChild(small); fig.appendChild(img); fig.appendChild(cap); box.appendChild(fig);
-  });
+function requestRanks(){
+  if(!ranks.visible||!mpLobbyActive||!ranks.dirty||ranks.request)return;
+  if(!pcInbox||!mpChatAnyReady()){
+    $("rankStatus").textContent="連線後會自動更新";
+    return;
+  }
+  const request=ranks.request=Arena.random();
+  ranks.dirty=false;
+  $("rankRefresh").disabled=true;
+  if(!$(ranks.board==="kill"?"killList":"perfectList").childElementCount)$("rankStatus").textContent="排行榜載入中…";
+  mpChatPublish({kind:"rankReq",from:mpChatId,board:ranks.board,page:ranks.page,request},Arena.root+"post");
+  ranks.timer=setTimeout(()=>{
+    if(ranks.request!==request)return;
+    ranks.request="";$("rankRefresh").disabled=false;
+    $("rankStatus").textContent="暫時讀不到排行，請按更新";
+  },6000);
 }
+function reloadRanks(page){
+  pauseRanks();
+  ranks.page=page;
+  requestRanks();
+}
+function renderRanks({kind,page,total,rows}){
+  const kill=kind==="kill",box=$(kill?"killList":"perfectList");
+  const span=(text,cls)=>{
+    const el=document.createElement("span");
+    el.textContent=text;
+    if(cls)el.className=cls;
+    return el;
+  };
+  ranks.page=page;
+  $("rankStatus").textContent=total?"":kill?"還沒有人在多人對戰中取得擊殺":"還沒有人成功躲到時間結束";
+  box.replaceChildren();
+  if(total){
+    const head=document.createElement("div");
+    head.className="rankHead";
+    head.append(span("名次"),span("暱稱"),span(kill?"累計擊殺":"成功躲藏"));
+    box.append(head);
+  }
+  for(const {rank,name,count} of rows){
+    const row=document.createElement("div"),value=span(count,"rankValue"),unit=document.createElement("small");
+    unit.textContent=kill?"殺":"次";value.append(unit);
+    row.className="rankRow";row.dataset.rank=rank;
+    row.append(span(rank,"rankNumber"),span(name,"rankName"),value);
+    box.append(row);
+  }
+  const pages=Math.ceil(total/10);
+  $("rankPages").hidden=pages<=1;
+  $("rankPage").textContent=(page+1)+" / "+pages;
+  $("rankPrev").disabled=page===0;
+  $("rankNext").disabled=page+1>=pages;
+}
+function receiveRanks(m){
+  if(!mpLobbyActive)return;
+  if(m.kind==="rankChanged"){
+    if(m.board!==ranks.board||m.revision===ranks.revision)return;
+    ranks.revision=m.revision;
+    reloadRanks(ranks.page);
+    return;
+  }
+  const data=m.result;
+  if(!ranks.request||m.request!==ranks.request||data?.kind!==ranks.board||
+     !Array.isArray(data.rows)||data.rows.length>10)return;
+  clearTimeout(ranks.timer);
+  ranks.request="";$("rankRefresh").disabled=false;
+  renderRanks(data);
+}
+function showKillTab(on,remember=true){
+  ranks.board=on?"kill":"hide";
+  $("killList").hidden=!on;
+  $("perfectList").hidden=on;
+  $("killTitle").setAttribute("aria-pressed",String(on));
+  $("perfectTitle").setAttribute("aria-pressed",String(!on));
+  if(remember)try{localStorage.setItem(AWARD_TAB_KEY,on?"kills":"hides")}catch(_){}
+  $("rankPages").hidden=true;
+  $(on?"killList":"perfectList").replaceChildren();
+  $("rankStatus").textContent="排行榜載入中…";
+  reloadRanks(0);
+}
+$("perfectTitle").onclick=()=>showKillTab(false);
+$("killTitle").onclick=()=>showKillTab(true);
+$("rankRefresh").onclick=()=>reloadRanks(ranks.page);
+$("rankPrev").onclick=()=>reloadRanks(ranks.page-1);
+$("rankNext").onclick=()=>reloadRanks(ranks.page+1);
+try{showKillTab(localStorage.getItem(AWARD_TAB_KEY)==="kills",false)}catch(_){}
+new IntersectionObserver(([entry])=>{
+  ranks.visible=entry.isIntersecting;
+  if(ranks.visible)requestRanks();
+},{rootMargin:"120px 0px"}).observe($("perfectSection"));
 function openPerfectViewer(r){
   var v=$("perfectViewer"); if(!v) return;
   const award=r.kills?"🎯 "+r.name+" 完美擊殺 · "+r.kills+" 殺":"🏆 "+r.name+" 完美躲藏";
@@ -15503,38 +15596,17 @@ function openPerfectViewer(r){
 function closePerfectViewer(){ var v=$("perfectViewer"); if(v) v.hidden=true; }
 $("perfectViewer").addEventListener("click",function(e){ if(e.target===this) closePerfectViewer(); });
 $("perfectViewerClose").addEventListener("click",closePerfectViewer);
-renderPerfectHides();
-// 完美擊殺以場次保存。只在結算時傳名次，照片與大頭貼留在本機。
-const KILL_KEY="duomaomaoPerfectKills.v1";
-const AWARD_TAB_KEY="duomaomaoPerfectTab.v1";
-function showKillTab(on,remember=true){
-  $("killList").hidden=!on;
-  $("perfectList").hidden=on;
-  $("killTitle").setAttribute("aria-pressed",String(on));
-  $("perfectTitle").setAttribute("aria-pressed",String(!on));
-  if(remember)try{localStorage.setItem(AWARD_TAB_KEY,on?"kills":"hides")}catch(_){}
-}
 function validKillRecord(r){
   return r&&Number.isSafeInteger(r.kills)&&r.kills>0&&Array.isArray(r.winners)&&
     r.winners.length>0&&r.winners.every(p=>p&&typeof p.name==="string");
 }
-function loadKillRecords(){
-  try{return JSON.parse(localStorage.getItem(KILL_KEY)||"[]").filter(validKillRecord).slice(0,6)}
-  catch(_){return []}
-}
-function renderKillCard(card,r,final=false){
+function renderKillCard(card,r){
   card.replaceChildren();
   const head=document.createElement("div");
   head.className="killHead";
-  if(final){
-    const title=document.createElement("strong");
-    title.textContent="🎯 完美擊殺";
-    head.append(title,r.winners.length>1?"並列第一":"全場第一");
-  }else{
-    const date=document.createElement("time");
-    date.textContent=r.date;
-    head.append(r.map+" · "+(r.solo?"單人":"多人"),date);
-  }
+  const title=document.createElement("strong");
+  title.textContent="🎯 完美擊殺";
+  head.append(title,r.winners.length>1?"並列第一":"全場第一");
   card.append(head);
   for(const p of r.winners){
     const row=document.createElement("div");
@@ -15562,7 +15634,7 @@ function renderKillCard(card,r,final=false){
     name.append(p.name);
     const team=document.createElement("small");
     if(p.ghost)team.className="ghostTeam";
-    team.textContent=(p.ghost?"鬼隊":"人隊")+(!final&&r.winners.length>1?" · 並列第一":"");
+    team.textContent=p.ghost?"鬼隊":"人隊";
     who.append(name,team);
     const score=document.createElement("span"),num=document.createElement("b");
     score.className="killScore";num.textContent=r.kills;score.append(num,"殺");
@@ -15570,37 +15642,6 @@ function renderKillCard(card,r,final=false){
     card.append(row);
   }
 }
-function renderKillRecords(records){
-  const list=$("killList");
-  list.replaceChildren();
-  $("killCount").textContent=records.length?records.length+" 場":"";
-  if(!records.length){
-    const empty=document.createElement("p");
-    empty.className="perfectEmpty";
-    empty.textContent="對戰中擊殺數最高的玩家會登上這裡。並列第一也一起上榜！";
-    list.append(empty);
-  }
-  for(const r of records){
-    const card=document.createElement("article");
-    card.className="killCard";
-    renderKillCard(card,r);
-    list.append(card);
-  }
-}
-function saveKillRound(record){
-  const records=[record,...loadKillRecords().filter(r=>r.round!==record.round)].slice(0,6);
-  try{localStorage.setItem(KILL_KEY,JSON.stringify(records))}
-  catch(_){
-    // 空間不足時以純文字保留成績，不刪除完美躲藏或其他遊戲設定。
-    try{localStorage.setItem(KILL_KEY,JSON.stringify(records,(k,v)=>k==="img"||k==="avatar"?undefined:v))}catch(_){}
-  }
-  renderKillRecords(records);
-  showKillTab(true);
-}
-$("perfectTitle").onclick=()=>showKillTab(false);
-$("killTitle").onclick=()=>showKillTab(true);
-renderKillRecords(loadKillRecords());
-try{showKillTab(localStorage.getItem(AWARD_TAB_KEY)==="kills",false)}catch(_){}
 function winnerFxReset(wrap){ wrap.classList.remove("zooming","celebrate","flash"); }
 function winnerFxStart(){
   /* A版：每次揭曉重生彩帶，拉近時金色光束＋光圈＋取景框，定格時獎盃＋彩帶。
@@ -15765,7 +15806,7 @@ function captureWinnerShot(w){
     if(w.label)w.label.visible=wasLabel;
   }
 }
-/* winners:[{name,pos,face,group,label,avatar}]；perfect=true 存首頁記錄。回傳顯示毫秒 */
+/* 本局結束時揭曉贏家，照片只供本機預覽。 */
 function showWinnerShots(winners,perfect){
   try{ return showWinnerShotsInner(winners,perfect); }
   catch(e){ /* 揭曉出任何異常都不能卡住結算：收起照片層、回傳0讓結算面板照常出現 */
@@ -15789,13 +15830,6 @@ function showWinnerShotsInner(winners,perfect){
     startWinnerZoom(winners[0]);
     if(winnerZoom) winnerZoom.hasShots=false;
     return 3300; /* 拉近2.4秒＋閃光彩帶0.9秒 */
-  }
-  if(perfect){
-    var now=new Date(), date=(now.getMonth()+1)+"/"+now.getDate();
-    var recs=shots.map(function(s){ return {name:s.w.name,img:s.img,avatar:s.w.avatar||"",map:(typeof mpCurrentMapName==="function"?mpCurrentMapName():""),date:date}; });
-    perfectSave(recs.concat(perfectLoad()));
-    showKillTab(false);
-    renderPerfectHides();
   }
   $("winnerShotTitle").textContent=perfect?"🏆 完美躲藏！看看他躲在哪裡":"👻 鬼贏了！看看鬼在哪裡";
   var grid=$("winnerShotGrid"); grid.innerHTML="";
@@ -18995,6 +19029,7 @@ function mpSyncLobbyActivity(){
   if(active===mpLobbyActive)return;
   mpLobbyActive=active;
   if(!active){
+    pauseRanks();
     clearInterval(mpLobbyTimer);mpLobbyTimer=0;
     clearTimeout(visitTimer);visitTimer=0;visits.request=null;visits.asked=0;
     // Preserve filters, known photos and pending texts. Old requests cannot satisfy a future refresh.
@@ -19004,7 +19039,7 @@ function mpSyncLobbyActivity(){
   mpSyncLobbyFeeds();
   if(active){
     mpLobbyTimer=setInterval(mpLobbyRefresh,3000);
-    mpChatUpdateState();pcIndicator();
+    mpChatUpdateState();pcIndicator();requestRanks();
     if(mpChatDirty)mpChatRender();
   }
 }
@@ -19055,7 +19090,7 @@ function mpDiscConnect(url,idx){
         ws._mpReady=true;
         ws._discIndex=idx;ws._listening=false;
         if(pcInbox)ws.send(mqttPacket(0x82,[0,1].concat(mqttStr(pcInbox+"+"),[0])));
-        mpLobbySubscribe(ws);
+        mpLobbySubscribe(ws);requestRanks();
         if(mpLobbyActive&&Date.now()>=chatHistory.retryAt)mpChatFlushPending();
         mpChatPublishPresence(ws);
         ws._keepAlive=setInterval(function(){ try{ if(ws.readyState===1)ws.send(new Uint8Array([0xC0,0])); }catch(e){} },15000);
@@ -19079,6 +19114,7 @@ function mpDiscConnect(url,idx){
         if(pcInbox&&topic.startsWith(Arena.root+"text/")){
           if(obj)Arena.verify(obj).then(m=>{
             if(m?.kind==="roster")acceptVisits(m);
+            else if(m?.kind==="rankPage"||m?.kind==="rankChanged")receiveRanks(m);
             else if(m&&(m.kind==="msg"||m.kind==="history"||m.kind==="portrait"))mpChatReceive(m,ws);
           }).catch(()=>{});
           continue;
@@ -19100,7 +19136,7 @@ function mpDiscConnect(url,idx){
   };
   ws.onerror=function(){};
   ws.onclose=function(){ clearInterval(ws._keepAlive);clearTimeout(ws._history);ws._mpReady=false;
-    if(!mpChatAnyReady()){chatHistory.ready=false;chatHistory.request=""}
+    if(!mpChatAnyReady()){pauseRanks();chatHistory.ready=false;chatHistory.request=""}
     if(typeof mpChatUpdateState==="function") mpChatUpdateState(); if(!ws._refreshClose) setTimeout(function(){mpDiscConnect(url,idx);},4000); };
 }
 
@@ -20169,7 +20205,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-312）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-313）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -22785,9 +22821,8 @@ function showKillAward(leaders){
   const record={winners,kills:leaders.kills,round:mp.lastStart?.round||String(duel.at),
     map:mp.lastStart?.mapName||mpRoomMapName(),solo:!!mp.soloBattle,
     date:(date.getMonth()+1)+"/"+date.getDate()+" "+date.toTimeString().slice(0,5)};
-  renderKillCard(award,record,true);
+  renderKillCard(award,record);
   award.hidden=false;
-  saveKillRound(record);
 }
 function duelFinish(ghostWins,reason){
   const [g,h]=duel.kills;
@@ -25008,6 +25043,7 @@ function mpOnEnd(seekerWon,title,text,leaders){
   $("endWrap").classList.add("hidden"); /* 結算畫面等揭曉拉近＋拍照完才出現，不能先蓋住 */
   var _ww=$("winnerShotWrap"); _ww.hidden=true; if(typeof winnerFxReset==="function")winnerFxReset(_ww); winnerZoom=null;
   // 舊版房主未附名單時，取本機已收到的最後比分。明確傳 null 表示全場零擊殺。
+  if(pcSession&&!mp.soloBattle)showKillTab(!!duel);
   if(duel)showKillAward(leaders===undefined?duelLeaders():leaders);
   var _win=duel?null:mpWinners(seekerWon), _shotMs=duel?0:showWinnerShots(_win.list,_win.perfect);
   const delay=_shotMs?_shotMs+250:700;
@@ -26679,7 +26715,7 @@ window.gameReady=true;
 #menuWrap button:focus-visible{outline:3px solid #ffcd81;outline-offset:-3px}
 #menuWrap nav button[hidden],#menuWrap .homeGrid:not([data-view="0"]) :is(#mpChatWrap,nav [data-page="3"]){display:none!important}
 /* 手機選地圖時旋轉螢幕，維持地圖頁，不跳回多人。 */
-#menuWrap .homeGrid[data-view="2"] ~ #perfectSection{display:none}
+#menuWrap .homeGrid:not([data-view="0"]) ~ #perfectSection{display:none}
 @media(min-width:800px){
   #menuWrap .homeGrid[data-view="1"]{display:block}
   #menuWrap .homeGrid[data-view="1"] #mapSection{display:none}
@@ -26812,7 +26848,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-312";
+  var BUILD="1219-313";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
