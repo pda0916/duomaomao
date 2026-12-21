@@ -7,6 +7,7 @@ window.pcRoom=function(code,deliver,changed){
   let editSeq=0,photoRev=0;
   const photosSeen=new Map();
   const lastRestore=new Map();
+  const moveSeq=new Map();
   const player=id=>mp.players.find(p=>p.id===id);
   const leader=()=>mp.players.find(p=>p.host&&!p.bot);
   const status=()=>({phase:mp.phase,mode:mp.battle?"battle":"hide",people:mp.players.filter(p=>!p.bot).length,bots:mp.players.filter(p=>p.bot).length,maxDelay:Math.round(maxDelay),score:duel?.kills||Object.keys(mp.foundIds).length});
@@ -44,7 +45,7 @@ window.pcRoom=function(code,deliver,changed){
       mpResetRoomRound();
       resetCommon();mpClearRemotes();
       G.mode=G.phase="menu";
-      lastRestore.clear();maxDelay=lastMap=0;
+      lastRestore.clear();moveSeq.clear();maxDelay=lastMap=0;
       ending=null;cycle++;
       if(!mp.seekerIds.length&&leader())mpSetSeekerIds([leader().id]);
       send(mpLobbyMsg());
@@ -68,6 +69,7 @@ window.pcRoom=function(code,deliver,changed){
   }
   async function join(id,name,avatar,map,supportsMaps,supportsDelta){
     if(ending)await ending;
+    moveSeq.delete(id);
     // A returning player may be using another version of the page.
     if(supportsDelta)mp.deltaPeers.add(id);else mp.deltaPeers.delete(id);
     if(supportsMaps)modernMaps.add(id);else modernMaps.delete(id);
@@ -98,6 +100,7 @@ window.pcRoom=function(code,deliver,changed){
   }
   function remove(id){
     if(!player(id))return;
+    moveSeq.delete(id);
     photosSeen.delete(id);modernMaps.delete(id);mp.deltaPeers.delete(id);
     const was=leader()?.id===id;
     if(was){
@@ -182,6 +185,15 @@ window.pcRoom=function(code,deliver,changed){
     if(!G.multi||!["state","battleSwing","battleThrow","paint","swing","whistle","foundClaim"].includes(m.type))return;
     if(m.type==="state"){
       if(![m.x,m.y,m.z,m.face].every(Number.isFinite)||Math.abs(m.x)>ROOM.x+.5||Math.abs(m.z)>ROOM.z+.5||m.y<-.5||m.y>ROOM.h+3)return;
+      // Moves can arrive out of order across the two channels. Check only moves
+      // from the same player, before replacing their timestamp with server time.
+      if(duel&&typeof env.mid==="string"&&env.mid.startsWith(id+"-")){
+        const seq=Number(env.mid.slice(id.length+1));
+        if(Number.isInteger(seq)&&seq>0&&seq<=0xffffffff){
+          if(seq<=(moveSeq.get(id)||0))return;
+          moveSeq.set(id,seq);
+        }
+      }
       m.found=!!mp.foundIds[id];m.tick=Date.now();m.packed=true;
       delete m.name;delete m.role;delete m.seekerId;delete m.seekerIds;delete m.camo;
     }
