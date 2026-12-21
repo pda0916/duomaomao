@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-307">
+<meta name="build-version" content="1219-308">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -157,9 +157,9 @@
   #paintActionRow svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   #paintTipPicker{position:relative;display:flex;min-width:0}
   #paintActionRow .paintTip{width:100%}
-  #paintActionRow .paintTip::before{content:"";width:11px;height:11px;background:currentColor;border-radius:50%}
-  #paintActionRow .paintTip[data-scale="2"]::before{width:15px;height:15px}
-  #paintActionRow .paintTip[data-scale="1"]::before{width:7px;height:7px}
+  #paintActionRow .paintTip::before{content:"";width:10px;height:10px;background:currentColor;border-radius:50%}
+  #paintActionRow .paintTip[data-scale="2.4"]::before{width:20px;height:20px}
+  #paintActionRow .paintTip[data-scale="0.4"]::before{width:4px;height:4px}
   #paintTipBtn svg{width:13px;height:13px;stroke-width:3}
   #paintTipBtn[aria-expanded="true"] svg{transform:rotate(180deg)}
   #paintTipOptions{position:absolute;top:calc(100% + 5px);left:0;right:0;display:grid;gap:3px;padding:4px;
@@ -1157,7 +1157,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-307</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-308</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -1391,13 +1391,13 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 <button id="togglePalette" type="button" hidden aria-label="水彩筆，點開換顏色"><span id="brushColorDot"></span><span id="brushLabel">🖌️</span></button>
 <div id="paintActionRow" hidden>
   <div id="paintTipPicker">
-    <button id="paintTipBtn" class="paintTip" type="button" data-scale="1.5" aria-expanded="false" aria-controls="paintTipOptions">
+    <button id="paintTipBtn" class="paintTip" type="button" data-scale="1.2" aria-expanded="false" aria-controls="paintTipOptions">
       筆頭<span id="paintTipLabel">中</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
     </button>
     <div id="paintTipOptions" role="group" aria-label="筆頭大小" hidden>
-      <button id="paintBigBtn" class="paintTip" type="button" data-scale="2" aria-label="大筆頭" aria-pressed="false">大</button>
-      <button id="paintMediumBtn" class="paintTip" type="button" data-scale="1.5" aria-label="中筆頭" aria-pressed="true">中</button>
-      <button id="paintSmallBtn" class="paintTip" type="button" data-scale="1" aria-label="小筆頭" aria-pressed="false">小</button>
+      <button id="paintBigBtn" class="paintTip" type="button" data-scale="2.4" aria-label="大筆頭" aria-pressed="false">大</button>
+      <button id="paintMediumBtn" class="paintTip" type="button" data-scale="1.2" aria-label="中筆頭" aria-pressed="true">中</button>
+      <button id="paintSmallBtn" class="paintTip" type="button" data-scale="0.4" aria-label="小筆頭" aria-pressed="false">小</button>
     </div>
   </div>
   <button id="paintZoomInBtn" class="paintZoomBtn" type="button" aria-label="拉近人物，比較好畫畫"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>拉近</button>
@@ -6227,7 +6227,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-307"></script>
+<script src="arena.js?v=1219-308"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -17055,7 +17055,7 @@ $("btnSound").addEventListener("click",function(){
 });
 
 /* 小調色盤。筆頭大小只影響接下來的筆觸，多人沿用塗色貼圖同步。 */
-let paintBrushScale=1.5;
+let paintBrushScale=Number($("paintMediumBtn").dataset.scale);
 var paintColor="#dcbc52";
 var brushActive=false;   /* 調色盤收起後畫筆保持啟用，可直接繼續畫小人 */
 /* 水彩筆顯示條件只看角色與階段：躲的人在躲藏/找人階段全程顯示，
@@ -17207,7 +17207,9 @@ function stampHit(hit){
     var dist=Math.hypot(dx,dy);
     if(dist>0.09){ stampPartUV(part,uv); lastPaintHit={ part:part, uv:{x:uv.x,y:uv.y} }; return; }
     /* 一體平滑表面沒有面格子，手指滑到側面 UV 連續，補線不會暈到其他地方 */
-    var steps=Math.min(24,Math.max(1,Math.ceil(dist/0.006)));
+    // 小筆在頭頂和手腳轉角要密一點補線，避免快滑時出現斷點。
+    const spacing=paintBrushScale<1 ? .004 : .006;
+    var steps=Math.min(24,Math.max(1,Math.ceil(dist/spacing)));
     for(var i=1;i<=steps;i++)
       stampPartUV(part,{ x:lastPaintHit.uv.x+dx*i/steps, y:lastPaintHit.uv.y+dy*i/steps });
   }else stampPartUV(part,uv);
@@ -17227,13 +17229,13 @@ function playerScreenCenter(){
   return projectToScreen(new THREE.Vector3(playerPos.x,playerPos.y+0.15,playerPos.z));
 }
 function paintAtScreen(x,y){
-  /* 只畫手指真正碰到的人物表面；手指差一點點沒正中時，取 18px 內
-     最近的人物表面落點（畫在邊緣），絕不猜部位硬塗身體。 */
+  /* 小筆只吸附到指尖附近的表面，畫輪廓時避免塗到旁邊的部位。 */
+  const reach=Math.min(1,paintBrushScale);
   var hit=raycastPlayer(x,y);
   if(!hit || !hit.uv){
     var offs=[[0,-10],[0,10],[-10,0],[10,0],[-14,-14],[14,-14],[-14,14],[14,14],[0,-18],[0,18],[-18,0],[18,0]];
     for(var i=0;i<offs.length && !hit;i++){
-      var h=raycastPlayer(x+offs[i][0],y+offs[i][1]);
+      var h=raycastPlayer(x+offs[i][0]*reach,y+offs[i][1]*reach);
       if(h && h.uv) hit=h;
     }
   }
@@ -20166,7 +20168,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-307）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-308）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -26726,7 +26728,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-307";
+  var BUILD="1219-308";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

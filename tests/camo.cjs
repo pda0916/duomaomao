@@ -82,10 +82,10 @@ async function scenario({a,b,send,pages,epoch}){
     const pixels=await client('coverage')
     assert.equal(pixels.length,6)
     for(const [red,green,blue] of pixels){
-      assert(red>0)
-      // Radii 1, 1.5 and 2 give areas 1, 2.25 and 4, allowing for JPEG edges.
-      assert(last>=1?Math.abs(green/red-2.25)<.35:green===0,JSON.stringify(pixels))
-      assert(last>=2?Math.abs(blue/red-4)<.5:blue===0,JSON.stringify(pixels))
+      // Widths 1 : 3 : 6. Check actual ink coverage, including the peer's JPEG edges.
+      assert(red>50&&red<300,JSON.stringify(pixels))
+      assert(last>=1?Math.abs(green/red-9)<1.8:green===0,JSON.stringify(pixels))
+      assert(last>=2?Math.abs(blue/green-4)<.55:blue===0,JSON.stringify(pixels))
     }
   }
   async function exercise(multi){

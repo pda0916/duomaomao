@@ -53,6 +53,8 @@ async function scenario({a,b,send,pages,epoch}){
     assert.equal(await page.locator('#paintTipBtn').getAttribute('aria-expanded'),String(open))
     assert.equal(await page.locator('#paintTipOptions').isVisible(),open)
     assert.equal(await page.locator('#paintTipOptions [aria-pressed="true"]').textContent(),label)
+    const diameter=await page.locator('#paintTipBtn').evaluate(b=>getComputedStyle(b,'::before').width)
+    assert.equal(diameter,{'小':'4px','中':'10px','大':'20px'}[label])
   }
   for(const solo of [true,false]){
     if(!solo){
@@ -143,12 +145,15 @@ async function scenario({a,b,send,pages,epoch}){
       await tap('paintTipBtn')
       await checkTip('小',true)
       assert.deepEqual(await bar.boundingBox(),box)
+      // Check the resting targets after the press feedback, including the larger dot.
+      await page.locator('#paintTipOptions button:active').waitFor({state:'detached',timeout:2000})
       const choices=await page.locator('#paintTipOptions button').evaluateAll(buttons=>buttons.map(b=>{
         const r=b.getBoundingClientRect()
-        return r.width>=44&&r.height>=44&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&
-          b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        const fits=b.scrollWidth<=b.clientWidth&&r.width>=44&&r.height>=44&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth
+        const reachable=b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        return [b.textContent,getComputedStyle(b,'::before').width,fits,reachable]
       }))
-      assert.deepEqual(choices,[true,true,true])
+      assert.deepEqual(choices,[['大','20px',true,true],['中','10px',true,true],['小','4px',true,true]])
       await page.keyboard.press('Escape')
       await checkTip('小',false)
       assert(await page.locator('#options').isHidden())
