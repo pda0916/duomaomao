@@ -335,14 +335,16 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   async function seat(r,c,req,token){
     if(c.closed||rooms.get(r.code)!==r)return;
     const id=r.tokens.get(token)||"u"+A.random().slice(0,15);
-    const problem=await r.api.check(id,req.name,req.battleMaps===1);
+    // The saved map slots now refer to new terrain. Both sides need the same colliders.
+    const currentFields=req.battleMaps===2;
+    const problem=await r.api.check(id,req.name,currentFields);
     if(c.closed||rooms.get(r.code)!==r)return;
     if(problem===null)return r.opening?false:reject(c,"伺服器忙碌中，請稍後再試");
     if(problem)return reject(c,problem);
     const prev=r.people.get(id);
     if(prev)detach(prev,false);
     c.room=r;c.player=id;r.people.set(id,c);r.tokens.set(token,id);
-    r.api.join(id,req.name,req.avatar,req.code?null:req.map,req.battleMaps===1,req.delta===1);
+    r.api.join(id,req.name,req.avatar,req.code?null:req.map,currentFields,req.delta===1);
     change();
     c.last=Date.now();
     offerDirect(c,c.last);

@@ -163,7 +163,7 @@ async function test(host,a,b){
   let clients=[a,b],cycle=0
   const rounds=new Set()
   async function room(battle){
-    const name=battle?'星光夜市':'辦公室'
+    const name=battle?'鐘樓小鎮':'辦公室'
     await wait(engine,()=>mp.phase==='lobby'&&!G.multi)
     assert.deepEqual(await engine.evaluate(roster),seats)
     for(const [i,page] of clients.entries()){

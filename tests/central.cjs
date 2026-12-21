@@ -154,7 +154,7 @@ async function run(){
         choice.click()
         if(start)$('mpStart').click()
       },[id,start])
-      for(const [id,name] of [['harbor','彩虹貨櫃港'],['market','星光夜市'],['canyon','紅岩峽谷'],['park','夏日水樂園']]){
+      for(const [id,name] of [['harbor','鋼鐵倉庫'],['market','鐘樓小鎮'],['canyon','黃沙古城'],['park','雨林遺跡']]){
         await pick(id)
         for(const i of [0,1])await check(i,v=>v.mode&&v.map===name,name)
         await list[0].evaluate(()=>$('ruleHide').click())
@@ -164,12 +164,12 @@ async function run(){
       // Mode, map and Start are sent within a single browser task.
       await pick('market',true)
       for(const i of [0,1]){
-        await check(i,v=>v.duel&&v.map==='星光夜市','immediate battle start')
+        await check(i,v=>v.duel&&v.map==='鐘樓小鎮','immediate battle start')
         assert.deepEqual(await list[i].evaluate(()=>[currentBase,duel.drops.length,duel.supplies.length]),['market',9,6])
       }
       await list[1].reload({timeout:45000})
       await call(1,'join',['P1',a.room])
-      await check(1,v=>v.duel&&v.map==='星光夜市','battle rejoin')
+      await check(1,v=>v.duel&&v.map==='鐘樓小鎮','battle rejoin')
       assert.equal(await list[1].evaluate(()=>currentBase),'market')
       assert.deepEqual(errors,[])
       console.log('PASS rapid mode/map/start and guest rejoin')

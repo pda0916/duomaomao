@@ -63,7 +63,33 @@ function hooks({at}){
     }
     return goals.length
   }
+  function highRoutes(){
+    const before=playerPos.clone(),{grounded,climb,jumpT,vy}=G
+    try{
+      Object.assign(G,{grounded:true,climb:false,jumpT:0,vy:0})
+      duelDeckRoute({x:0,z:9.84,y:0},{x:0,z:0,y:1})
+      const routes=duel.deckStairs
+      check(routes.length===(currentBase==='park'?4:2),'stair count')
+      for(const {x,foot,top,bridge} of routes){
+        const goal={x:bridge?0:x,z:top.z,y:top.y+top.h}
+        const path=duelDeckRoute({x:bridge?Math.sign(x)*2:0,z:9.84*Math.sign(foot),y:0},goal)
+        check(path?.some(([u,v])=>u===x&&v===foot),'bot missed stair entrance')
+        playerPos.set(x,0,foot)
+        for(const [u,v] of [[x,top.z],[goal.x,goal.z]]){
+          const dx=u-playerPos.x,dz=v-playerPos.z,n=Math.ceil(Math.hypot(dx,dz)/.055)
+          for(let i=0;i<n;i++)movePlayerBy(dx/n,dz/n)
+        }
+        check(playerPos.distanceTo(new THREE.Vector3(goal.x,goal.y,goal.z))<.05,'blocked staircase '+[x,foot])
+        if(bridge){
+          check(supportHeight(0,0,.22)===0,'water lane blocked')
+          playerPos.set(0,0,1.6);movePlayerBy(0,-3.2)
+          check(Math.abs(playerPos.z+1.6)<.01&&playerPos.y===0,'could not walk under bridge')
+        }
+      }
+    }finally{playerPos.copy(before);Object.assign(G,{grounded,climb,jumpT,vy})}
+  }
   return {
+    highRoutes,
     solo:({id,ghost})=>{
       chooseSolo(id)
       $('soloSize').value='4'
@@ -160,6 +186,7 @@ async function scenario({a,b,both,send,epoch,pages}){
     if(i)await Promise.all(pages.map(p=>p.reload()))
     const solo=await a('solo',{id,ghost:!!(i%2)})
     validate(solo,id,8)
+    await a('highRoutes')
     names.add(solo.name)
     layouts.add(JSON.stringify(solo.cover))
     assert.equal(await a('routes'),35)
