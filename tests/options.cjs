@@ -5,6 +5,20 @@ function controls(){
   return {
     solo(){startHide();updatePrompt()},
     reset(){goMenu()},
+    fineMaps(){
+      mp.battle=true
+      const result=[]
+      for(const world of Object.values(stationMaps)){
+        applyMap(world.id,null)
+        const ratio=renderer.getPixelRatio()
+        applyRenderBudget(true)
+        if(currentBase!==world.id||$('detail').value!=='high'||!renderer.shadowMap.enabled||
+            renderer.getPixelRatio()!==ratio)throw Error('Fine quality lost on '+world.id)
+        applyRenderBudget(false)
+        result.push(world.id)
+      }
+      return result
+    },
     paused:()=>paused
   }
 }
@@ -30,6 +44,7 @@ async function scenario({a,b,both,send,pages,epoch}){
   async function open(solo){
     await page.locator('#configBtn').tap()
     assert(await opts.isVisible())
+    assert.equal(await page.locator('#detail').inputValue(),'high')
     assert.equal(await a('paused'),solo,'Only the solo game should pause')
     assert.equal(await help.evaluate(el=>el.open),false,'Rules should start collapsed')
     assert.equal(await note.count(),1)
@@ -77,5 +92,28 @@ async function scenario({a,b,both,send,pages,epoch}){
   await a('setup',{host:true,map:'home',epoch})
   await send(a,b);await send(b,a);await both('flat');await both('tick',4000)
   for(const [w,h] of [[390,668],[320,544]])await check(false,w,h)
+
+  // Old clients persisted medium even when nobody had touched the picker.
+  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.seekControls2))
+  await page.evaluate(()=>{localStorage.seekControls2=JSON.stringify({detail:'medium',music:42})})
+  await page.reload()
+  assert.equal((await saved()).music,42)
+  assert.equal(new Set(await a('fineMaps')).size,13)
+  await page.reload()
+  await a('solo')
+  await open(true)
+  await page.locator('#detail').selectOption('medium')
+  await page.reload()
+  assert.equal(await page.locator('#detail').inputValue(),'medium')
+  await a('solo')
+  await page.locator('#configBtn').tap()
+  await page.locator('#resetPrefs').tap()
+  assert.equal(await page.locator('#detail').inputValue(),'high')
+  assert.equal((await saved()).arenaDetail,'high')
+  await page.evaluate(()=>{localStorage.seekControls2=JSON.stringify({detail:'low',arenaDetail:'medium'})})
+  await page.reload()
+  assert.equal((await saved()).detail,'low')
+  assert.equal((await saved()).arenaDetail,'medium')
+  console.log('PASS fine defaults on 13 maps, full rooms, legacy settings, manual changes and reset')
 }
 run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})

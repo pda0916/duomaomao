@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-315">
+<meta name="build-version" content="1219-316">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -513,7 +513,7 @@
   <label id="autoFireOption">準心對敵自動開火<input id="aimFire" type="checkbox" checked></label>
 </div>
 <label>背景音樂<input id="musicVolume" type="range" min="0" max="100" step="5"><output id="musicPct"></output></label>
-<label>畫質<select id="detail"><option value="low">省電</option><option value="medium">標準</option><option value="high">精細</option></select></label>
+<label>畫質<select id="detail"><option value="low">省電</option><option value="medium">標準</option><option value="high" selected>精細</option></select></label>
 <div class="pair"><button id="fullBtn">全螢幕</button><button id="btnSound">聲音：開</button></div>
 <p id="fullHint" role="status" hidden>此瀏覽器未開放全螢幕，請改用系統瀏覽器或加到主畫面。</p>
 <div class="pair"><button id="menuBack">回主選單</button><button id="resetPrefs">恢復預設</button></div>
@@ -1162,7 +1162,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-315</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-316</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6253,7 +6253,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-315"></script>
+<script src="arena.js?v=1219-316"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -20653,7 +20653,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-315）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-316）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -26443,11 +26443,16 @@ function animate(){
 }
 
 const aimDefaults={sensitivity:100,assist:true,autoFire:true,aimVersion:2};
-var prefs={joy:100,key:100,music:75,...aimDefaults,arenaDetail:"high",detail:renderer.lowPowerMode?"low":"medium"};
+function defaultPrefs(){
+  return {joy:100,key:100,music:75,...aimDefaults,arenaDetail:"high",detail:"high",qualityVersion:1};
+}
+var prefs=defaultPrefs();
 try{
   const saved=JSON.parse(localStorage.getItem("seekControls2")||"{}");
   // 舊版連未調整過的關閉值都會自動儲存。只在升級時套用新的自動開火預設。
   if(saved.aimVersion==null)delete saved.autoFire;
+  // 舊版會自動儲存一般地圖的「標準」。只遷移一次，保留省電、大地圖偏好及以後的手動選擇。
+  if(saved.qualityVersion==null&&saved.detail==="medium")delete saved.detail;
   Object.assign(prefs,saved);
 }catch(ignore){}
 var paused=false,pausedAt=0,bgHiddenAt=0,firstPerson=true,eyeTilt=0,gameTasks=[]; /* 第一人稱眼睛高度往前看，寬視野 */
@@ -26477,14 +26482,14 @@ function saveControls(){
   $("joySize").value=prefs.joy;$("keySize").value=prefs.key;$("detail").value=prefs[detailKey()];
   try{localStorage.setItem("seekControls2",JSON.stringify(prefs));}catch(ignore){}
 }
-// 大地圖有獨立的畫質偏好。舊版自動寫入的一般地圖畫質不會蓋掉新版精細模式。
+// 一般地圖和對戰大地圖分開記住畫質。兩者的精細模式在滿房時也保留原本的解析度與陰影。
 function detailKey(){return activeStation?.battleOnly?"arenaDetail":"detail"}
 function quality(){applyRenderBudget(!!duel?.crowded)}
 function applyRenderBudget(crowded){
   const arena=!!activeStation?.battleOnly,detail=prefs[detailKey()],fine=detail==="high",full=arena&&fine;
   const ratio=full?2.5:({low:.85,medium:1.4,high:2}[detail]||1.4);
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,ratio,crowded&&!full?(fine?1.25:1):Infinity));
-  renderer.shadowMap.enabled=full||(!crowded&&detail!=="low");
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,ratio,crowded&&!fine?1:Infinity));
+  renderer.shadowMap.enabled=fine||(!crowded&&detail!=="low");
   renderer.shadowMap.type=THREE.PCFShadowMap;
   const light=moonLight.shadow,resolution=full?Math.min(3072,renderer.capabilities?.maxTextureSize||3072):1024;
   if(light.mapSize.x!==resolution){
@@ -26504,7 +26509,7 @@ $("musicVolume").oninput=function(){prefs.music=+this.value;changeMusicVolume();
 $("joySize").oninput=function(){prefs.joy=+this.value;saveControls();};
 $("keySize").oninput=function(){prefs.key=+this.value;saveControls();};
 $("detail").onchange=function(){prefs[detailKey()]=this.value;saveControls();quality();};
-$("resetPrefs").onclick=function(){prefs={joy:100,key:100,music:75,...aimDefaults,arenaDetail:"high",detail:"medium"};changeMusicVolume();saveControls();quality();};
+$("resetPrefs").onclick=function(){prefs=defaultPrefs();changeMusicVolume();saveControls();quality();};
 let controlsWidth=innerWidth,controlsPortrait=innerHeight>=innerWidth;
 window.addEventListener("resize",function(){
   const portrait=innerHeight>=innerWidth;
@@ -27336,7 +27341,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-315";
+  var BUILD="1219-316";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
