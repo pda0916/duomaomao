@@ -15,6 +15,8 @@ function hooks({at}){
   function inspect(){
     check(duel&&G.phase==='seekPhase'&&mp.battle,'battle failed to start')
     check(activeStation?.root.visible&&activeStation.id===currentBase,'wrong active station')
+    check($('detail').value==='high'&&renderer.shadowMap.enabled,'arena did not preserve fine shadows')
+    check(moonLight.shadow.mapSize.x>=2048,'shadow quality dropped')
     const points=Object.values(duel.starts)
     const used=[]
     function clear(x,z){
@@ -90,6 +92,15 @@ function hooks({at}){
   }
   return {
     highRoutes,
+    detailSettings:()=>{
+      check(duel.crowded&&mp.players.length===8,'expected a full arena')
+      const picker=$('detail'),regular=prefs.detail
+      picker.value='low';picker.onchange()
+      check(!renderer.shadowMap.enabled&&prefs.arenaDetail==='low','manual low setting ignored')
+      check(prefs.detail===regular,'changed normal map preference')
+      picker.value='high';picker.onchange()
+      check(renderer.shadowMap.enabled&&prefs.arenaDetail==='high','manual high setting ignored')
+    },
     solo:({id,ghost})=>{
       chooseSolo(id)
       $('soloSize').value='4'
@@ -115,6 +126,7 @@ function hooks({at}){
       chooseSolo(id)
       if(seek)startSeek()
       else startHide()
+      check($('detail').value===prefs.detail&&moonLight.shadow.mapSize.x===1024,'arena settings leaked')
       const result={base:currentBase,mode:G.mode,battle:!!duel}
       goMenu()
       return result
@@ -186,6 +198,7 @@ async function scenario({a,b,both,send,epoch,pages}){
     if(i)await Promise.all(pages.map(p=>p.reload()))
     const solo=await a('solo',{id,ghost:!!(i%2)})
     validate(solo,id,8)
+    await a('detailSettings')
     await a('highRoutes')
     names.add(solo.name)
     layouts.add(JSON.stringify(solo.cover))
