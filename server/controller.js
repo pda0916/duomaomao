@@ -322,8 +322,15 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     c.room=r;c.player=id;r.people.set(id,c);r.tokens.set(token,id);
     r.api.join(id,req.name,req.avatar,req.code?null:req.map,req.battleMaps===1,req.delta===1);
     change();
-    c.nextOffer=0;c.last=Date.now();
+    c.last=Date.now();
+    offerDirect(c,c.last);
     return true;
+  }
+  // Start negotiation as soon as this phone has a seat. The lobby and
+  // gameplay stay usable over the relay while a direct path is established.
+  function offerDirect(c,now){
+    c.nextOffer=now+((c.tries=(c.tries||0)+1)<4?8500:25000);
+    c.negotiate("start").catch(()=>{});
   }
   function handle(c,data){
     if(c.closed)return;
@@ -433,10 +440,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     for(const c of links.values()){
       if(!c)continue;
       if(now-c.last>(c.room?90000:16000)){detach(c,true);continue}
-      if(c.room&&!c.direct()&&now>=c.nextOffer&&now-c.last<8500){
-        c.nextOffer=now+((c.tries=(c.tries||0)+1)<4?8500:25000);
-        c.negotiate("start").catch(()=>{});
-      }
+      if(c.room&&!c.direct()&&now>=c.nextOffer&&now-c.last<8500)offerDirect(c,now);
     }
     discardStale();refill();
     for(const r of rooms.values()){

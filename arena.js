@@ -44,12 +44,26 @@ window.Arena = (()=>{
       if(this.closed)return;
       if(this.direct()&&(payload.byteLength||payload.length)<15000){
         const dc=motion&&this.motion?.readyState==="open"?this.motion:this.dc;
-        if(motion&&dc.bufferedAmount>4096)return;
+        if(motion&&dc.bufferedAmount>4096){
+          // Don't append stale positions to a blocked channel. If it stays
+          // blocked, let the relay carry fresh samples at most ten times/s.
+          const now=Date.now();
+          this.retryMotionAt??=now+150;
+          if(now>=this.retryMotionAt){
+            this.retryMotionAt=now+100;
+            this.relay(payload,true);
+          }
+          return;
+        }
+        if(motion)this.retryMotionAt=null;
         if(dc.bufferedAmount<64000)try{dc.send(payload);return}catch{}
       }
       this.relay(payload,motion);
     }
-    direct(){return this.dc?.readyState==="open"&&this.pc?.connectionState!=="failed"}
+    direct(){
+      const state=this.pc?.connectionState;
+      return this.dc?.readyState==="open"&&state!=="disconnected"&&state!=="failed"&&state!=="closed";
+    }
     relay(data,motion=false){
       if(this.closed||motion&&this.queued>4)return;
       const bytes=typeof data==="string"?enc.encode(data):new Uint8Array(data);
@@ -94,7 +108,9 @@ window.Arena = (()=>{
         }
         this.high=Math.max(this.high,seq);this.seen.add(seq);
         if(this.seen.size>160)for(const j of this.seen)if(j+128<this.high)this.seen.delete(j);
-        this.via=via;this.last=Date.now();
+        // Late packets from an old broker must not switch the return route back.
+        if(seq===this.high)this.via=via;
+        this.last=Date.now();
         this.accept(raw[6]?dec.decode(bytes):bytes);
       }).catch(()=>{});
     }
@@ -113,7 +129,7 @@ window.Arena = (()=>{
       this[motion?"motion":"dc"]=dc;dc.binaryType="arraybuffer";
       dc.onmessage=e=>{
         const d=typeof e.data==="string"?e.data:new Uint8Array(e.data);
-        if(d.length>16384||this.closed)return;
+        if(d.length>16384||this.closed||dc!==(motion?this.motion:this.dc))return;
         this.last=Date.now();
         try{this.accept(d)}catch{}
       };
@@ -146,6 +162,7 @@ window.Arena = (()=>{
     resetRTC(){
       const pc=this.pc;
       this.pc=this.dc=this.motion=null;
+      this.retryMotionAt=null;
       if(pc)pc.close();
     }
     close(){this.closed=true;this.resetRTC();this.waiting.clear()}

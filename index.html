@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-311">
+<meta name="build-version" content="1219-312">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1162,7 +1162,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-311</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-312</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6232,7 +6232,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-311"></script>
+<script src="arena.js?v=1219-312"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -20169,7 +20169,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-311）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-312）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -21581,11 +21581,35 @@ function mpClearRemotes(){
   for(var id in mp.remotes) mpRemoveRemote(id);
   mp.remotes={};
 }
-// 對戰：短暫缺包時先順著原方向走，再減速停住。長時間失聯才緩慢校正。
+// 對戰：短暫缺包時先順著原方向走，再減速停住。等新位置來了再校正，不自行倒退。
 function battleMotionLead(age){
   if(age<=.09)return age+.025;
   const t=Math.min(1,(age-.09)/.195);
-  return (.115+.065*(1-(1-t)**3))*clamp((.65-age)/.3,0,1);
+  return .115+.065*(1-(1-t)**3);
+}
+// 只在收到大圖的地面跑步位置時，算一次向前預估最多能走到哪裡。
+// 用角色半徑和掩體側面，避免畫面先跑進掩體再被下一筆位置拉回。
+function battleLeadLimit({x,y,z},{vx,vz}){
+  let limit=.18;
+  const r=.10*SIZE_RATIO;
+  for(const c of MESH_COLLIDERS){
+    if(c.maxY<=y+.22||c.minY>=y+.30*SIZE_RATIO-.02)continue;
+    if(vx){
+      const gap=vx>0?c.minX-r-x:x-c.maxX-r;
+      if(gap>=-.001&&gap<limit*Math.abs(vx)){
+        const t=Math.max(0,gap/Math.abs(vx)),at=z+t*vz;
+        if(at>=c.minZ&&at<=c.maxZ)limit=t;
+      }
+    }
+    if(vz){
+      const gap=vz>0?c.minZ-r-z:z-c.maxZ-r;
+      if(gap>=-.001&&gap<limit*Math.abs(vz)){
+        const t=Math.max(0,gap/Math.abs(vz)),at=x+t*vx;
+        if(at>=c.minX&&at<=c.maxX)limit=t;
+      }
+    }
+  }
+  return limit;
 }
 function mpUpdateRemotes(dt){
   if(mp.phase==="end")return;
@@ -21599,13 +21623,13 @@ function mpUpdateRemotes(dt){
     const age=sample?(performance.now()-sample.received)/1000:0;
     const smooth=duel&&sample&&!mp.soloBattle;
     const lead=sample&&age<.25?Math.min(.12,age+.036)*clamp((.25-age)/.12,0,1):0;
-    const ahead=smooth?battleMotionLead(age+(sample.late||0)):lead;
+    const ahead=smooth?Math.min(sample.limit??.18,battleMotionLead(age+(sample.late||0))):lead;
     var dx=r.x+(ahead?sample.vx*ahead:0)-g.position.x, dz=r.z+(ahead?sample.vz*ahead:0)-g.position.z;
     var dist=Math.hypot(dx,dz);
     // 只平滑畫面中的水平位移，補包時分幀追上。重生另由 duelRevive 直接定位。
     const blend=sample?1-Math.exp(-dt*31):1-Math.exp(-dt*10);
     const k=sample&&dist>1.4?1:blend;
-    const planar=smooth&&dist>0&&dist<3.5?Math.min(blend,dt*12/dist):k;
+    const planar=smooth&&dist>0?Math.min(blend,dt*Math.max(12/dist,3)):k;
     g.position.x+=dx*planar; g.position.z+=dz*planar;
     g.position.y+=((r.y||0)+(lead?sample.vy*Math.min(.055,lead):0)-g.position.y)*k;
     faceTowards(g,r.face,dt,10);
@@ -21774,6 +21798,8 @@ function mpMotionSample(r,m){
         if(span>=.012&&distance<=limit*span+.45){
           const scale=Math.min(1/span,limit/distance);
           next.vx=dx*scale;next.vz=dz*scale;
+          if(!m.climb&&!m.jump&&battleOnly(currentBase)&&!(mp.isHost&&mp.transport==="central"))
+            next.limit=battleLeadLimit(m,next);
           next.step=dt;next.dx=m.x-r.x;next.dz=m.z-r.z;
         }
       }
@@ -26786,7 +26812,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-311";
+  var BUILD="1219-312";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

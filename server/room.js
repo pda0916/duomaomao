@@ -8,6 +8,16 @@ window.pcRoom=function(code,deliver,changed){
   const photosSeen=new Map();
   const lastRestore=new Map();
   const moveSeq=new Map();
+  // Rebase a player's movement cadence onto the server clock. A relay can
+  // deliver several 75 ms steps in one burst. Never use the phone's clock
+  // for match timers, damage, or comparing different players.
+  function moveTime(prev,source,now){
+    if(!prev||!Number.isSafeInteger(source)||!Number.isSafeInteger(prev.source))return now;
+    const elapsed=source-prev.source;
+    const target=prev.tick+elapsed;
+    if(elapsed>0&&elapsed<=1200&&Math.abs(target-now)<=250)return target;
+    return Math.max(now,prev.tick);
+  }
   const player=id=>mp.players.find(p=>p.id===id);
   const leader=()=>mp.players.find(p=>p.host&&!p.bot);
   const status=()=>({phase:mp.phase,mode:mp.battle?"battle":"hide",people:mp.players.filter(p=>!p.bot).length,bots:mp.players.filter(p=>p.bot).length,maxDelay:Math.round(maxDelay),score:duel?.kills||Object.keys(mp.foundIds).length});
@@ -185,16 +195,19 @@ window.pcRoom=function(code,deliver,changed){
     if(!G.multi||!["state","battleSwing","battleThrow","paint","swing","whistle","foundClaim"].includes(m.type))return;
     if(m.type==="state"){
       if(![m.x,m.y,m.z,m.face].every(Number.isFinite)||Math.abs(m.x)>ROOM.x+.5||Math.abs(m.z)>ROOM.z+.5||m.y<-.5||m.y>ROOM.h+3)return;
-      // Moves can arrive out of order across the two channels. Check only moves
-      // from the same player, before replacing their timestamp with server time.
+      // Only compare sequence numbers within one player's connection.
+      const now=Date.now(),source=m.tick;
+      m.tick=now;
       if(duel&&typeof env.mid==="string"&&env.mid.startsWith(id+"-")){
         const seq=Number(env.mid.slice(id.length+1));
         if(Number.isInteger(seq)&&seq>0&&seq<=0xffffffff){
-          if(seq<=(moveSeq.get(id)||0))return;
-          moveSeq.set(id,seq);
+          const prev=moveSeq.get(id);
+          if(prev&&seq<=prev.seq)return;
+          m.tick=moveTime(prev,source,now);
+          moveSeq.set(id,{seq,source,tick:m.tick});
         }
       }
-      m.found=!!mp.foundIds[id];m.tick=Date.now();m.packed=true;
+      m.found=!!mp.foundIds[id];m.packed=true;
       delete m.name;delete m.role;delete m.seekerId;delete m.seekerIds;delete m.camo;
     }
     if(m.type==="battleSwing"&&![m.face,m.pitch,m.seq].every(Number.isFinite))return;
