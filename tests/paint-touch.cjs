@@ -101,11 +101,32 @@ async function scenario({a,b,send,pages,epoch}){
     assert.deepEqual(zoomed.view,init.view)
     await touch('touchEnd')
     assert((await a('state')).idle)
-    await tap('resetPaintBtn')
-    assert.equal(await a('pixels'),0)
+    const painted=await a('pixels'),unchanged=await a('state')
+    for(const id of ['paintBigBtn','paintSmallBtn']){
+      await tap(id)
+      assert.equal(await page.locator('#paintActionRow [aria-pressed="true"]').getAttribute('id'),id)
+      assert.equal(await a('pixels'),painted)
+      assert.deepEqual(await a('state'),unchanged)
+    }
     await tap('paintZoomResetBtn')
     await tap('paintZoomInBtn')
     assert.equal((await a('state')).zoom,init.zoom)
+    for(const [width,height] of [[320,480],[360,552],[390,800]]){
+      await page.setViewportSize({width,height})
+      const row=await page.locator('#paintActionRow button').evaluateAll(buttons=>buttons.map(b=>{
+        // Measure the layout box before the temporary :active tap animation.
+        const origin=b.offsetParent.getBoundingClientRect()
+        const x=origin.x+b.offsetLeft,y=origin.y+b.offsetTop,width=b.offsetWidth,height=b.offsetHeight
+        return {x,y,width,height,fits:b.scrollWidth<=b.clientWidth,
+          reachable:b.contains(document.elementFromPoint(x+width/2,y+height/2))}
+      }))
+      assert.equal(row.length,5)
+      for(const [i,r] of row.entries()){
+        assert(r.fits&&r.reachable&&r.width>=44&&r.height>=44,JSON.stringify({width,i,r}))
+        assert(r.y===row[0].y&&r.x>=0&&r.x+r.width<=width)
+        if(i)assert(r.x>=row[i-1].x+row[i-1].width)
+      }
+    }
     await tap('paintDoneBtn')
     assert(!(await a('state')).active)
     await a('events')
@@ -115,7 +136,7 @@ async function scenario({a,b,send,pages,epoch}){
     assert((await a('events')).some(e=>e.type==='touchstart'&&e.area==='game'&&!e.blocked))
     assert.notEqual((await a('state')).view[4],init.view[4])
     if(solo)await a('menu')
-    console.log('PASS',solo?'solo':'multiplayer','stroke, capture, viewport, palette, cancel, pinch, reset, exit and look')
+    console.log('PASS',solo?'solo':'multiplayer','stroke, capture, viewport, palette, cancel, pinch, brush sizes, portrait toolbar, exit and look')
   }
 }
 run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})

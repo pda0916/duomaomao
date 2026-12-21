@@ -65,7 +65,7 @@ function controls(){
   }
 }
 async function scenario({a,pages}){
-  assert.deepEqual(await a('startPainting'),['resetPaintBtn','paintZoomInBtn','paintZoomResetBtn','paintDoneBtn'])
+  assert.deepEqual(await a('startPainting'),['paintBigBtn','paintSmallBtn','paintZoomInBtn','paintZoomResetBtn','paintDoneBtn'])
   const parts=['armL','armR','head','legL','legR','torso']
   for(const style of ['U','X']){
     const {targets,limbs,parts:keys,hidden}=await a('model',style)
