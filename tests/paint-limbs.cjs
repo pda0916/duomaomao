@@ -6,7 +6,7 @@ function controls(){
     startPainting(){
       selectMap('home');startHide();hideHere();mobileHud()
       $('btnDrawMain').click()
-      return [...$('paintActionRow').querySelectorAll('button')].map(b=>b.id)
+      return [...$('paintActionRow').querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>b.id)
     },
     model(style){
       applyMyStyle(style)
@@ -65,7 +65,7 @@ function controls(){
   }
 }
 async function scenario({a,pages}){
-  assert.deepEqual(await a('startPainting'),['paintBigBtn','paintSmallBtn','paintZoomInBtn','paintZoomResetBtn','paintDoneBtn'])
+  assert.deepEqual(await a('startPainting'),['paintTipBtn','paintZoomInBtn','paintZoomResetBtn','paintDoneBtn'])
   const parts=['armL','armR','head','legL','legR','torso']
   for(const style of ['U','X']){
     const {targets,limbs,parts:keys,hidden}=await a('model',style)

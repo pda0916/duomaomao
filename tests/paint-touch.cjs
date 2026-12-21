@@ -48,6 +48,12 @@ async function scenario({a,b,send,pages,epoch}){
   const page=pages[0],cdp=await page.context().newCDPSession(page)
   const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
   const tap=id=>page.locator('#'+id).tap({timeout:5000})
+  const checkTip=async(label,open)=>{
+    assert.equal(await page.locator('#paintTipLabel').innerText(),label)
+    assert.equal(await page.locator('#paintTipBtn').getAttribute('aria-expanded'),String(open))
+    assert.equal(await page.locator('#paintTipOptions').isVisible(),open)
+    assert.equal(await page.locator('#paintTipOptions [aria-pressed="true"]').textContent(),label)
+  }
   for(const solo of [true,false]){
     if(!solo){
       const config={epoch,map:'home',hide:true}
@@ -57,6 +63,7 @@ async function scenario({a,b,send,pages,epoch}){
     }
     await a('prepare',solo)
     await tap('btnDrawMain')
+    await checkTip('中',false)
     const start=await a('aim'),init=await a('state')
     assert(init.active)
     await a('events')
@@ -102,31 +109,55 @@ async function scenario({a,b,send,pages,epoch}){
     await touch('touchEnd')
     assert((await a('state')).idle)
     const painted=await a('pixels'),unchanged=await a('state')
-    for(const id of ['paintBigBtn','paintSmallBtn']){
+    for(const [id,label] of [['paintBigBtn','大'],['paintMediumBtn','中'],['paintSmallBtn','小'],['paintSmallBtn','小']]){
+      await tap('paintTipBtn')
       await tap(id)
-      assert.equal(await page.locator('#paintActionRow [aria-pressed="true"]').getAttribute('id'),id)
+      await checkTip(label,false)
       assert.equal(await a('pixels'),painted)
       assert.deepEqual(await a('state'),unchanged)
     }
+    await tap('paintTipBtn')
+    await tap('paintTipBtn')
+    await checkTip('小',false)
+    await tap('paintTipBtn')
     await tap('paintZoomResetBtn')
+    await checkTip('小',false)
     await tap('paintZoomInBtn')
     assert.equal((await a('state')).zoom,init.zoom)
     for(const [width,height] of [[320,480],[360,552],[390,800]]){
       await page.setViewportSize({width,height})
-      const row=await page.locator('#paintActionRow button').evaluateAll(buttons=>buttons.map(b=>{
+      const row=await page.locator('#paintActionRow button:visible').evaluateAll(buttons=>buttons.map(b=>{
         // Measure the layout box before the temporary :active tap animation.
         const origin=b.offsetParent.getBoundingClientRect()
         const x=origin.x+b.offsetLeft,y=origin.y+b.offsetTop,width=b.offsetWidth,height=b.offsetHeight
         return {x,y,width,height,fits:b.scrollWidth<=b.clientWidth,
           reachable:b.contains(document.elementFromPoint(x+width/2,y+height/2))}
       }))
-      assert.equal(row.length,5)
+      assert.equal(row.length,4)
       for(const [i,r] of row.entries()){
         assert(r.fits&&r.reachable&&r.width>=44&&r.height>=44,JSON.stringify({width,i,r}))
         assert(r.y===row[0].y&&r.x>=0&&r.x+r.width<=width)
         if(i)assert(r.x>=row[i-1].x+row[i-1].width)
       }
+      const bar=page.locator('#paintActionRow'),box=await bar.boundingBox()
+      await tap('paintTipBtn')
+      await checkTip('小',true)
+      assert.deepEqual(await bar.boundingBox(),box)
+      const choices=await page.locator('#paintTipOptions button').evaluateAll(buttons=>buttons.map(b=>{
+        const r=b.getBoundingClientRect()
+        return r.width>=44&&r.height>=44&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&
+          b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      }))
+      assert.deepEqual(choices,[true,true,true])
+      await page.keyboard.press('Escape')
+      await checkTip('小',false)
+      assert(await page.locator('#options').isHidden())
     }
+    await tap('paintTipBtn')
+    await tap('paintDoneBtn')
+    await tap('btnDrawMain')
+    await checkTip('小',false)
+    assert.equal(await a('pixels'),painted)
     await tap('paintDoneBtn')
     assert(!(await a('state')).active)
     await a('events')

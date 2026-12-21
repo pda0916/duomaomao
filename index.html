@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-304">
+<meta name="build-version" content="1219-305">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -144,7 +144,7 @@
   #paintActionRow{
     position:fixed;z-index:13;left:calc(8px + env(safe-area-inset-left,0px));top:calc(101px + env(safe-area-inset-top,0px));
     width:min(388px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
-    display:grid;grid-template-columns:1fr 1fr 1.1fr 1.1fr 1.65fr;gap:6px;
+    display:grid;grid-template-columns:1.5fr 1fr 1fr 1.55fr;gap:6px;
   }
   #paintActionRow [hidden],#paintActionRow[hidden]{display:none!important}
   #paintActionRow button{
@@ -155,9 +155,17 @@
   #paintActionRow button:active:not(:disabled){transform:scale(.96)}
   #paintActionRow button:focus-visible{outline:2px solid white;outline-offset:1px}
   #paintActionRow svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-  #paintActionRow .paintTip::before{content:"";width:14px;height:14px;background:currentColor;border-radius:50%}
-  #paintActionRow #paintSmallBtn::before{width:7px;height:7px}
-  #paintActionRow .paintTip[aria-pressed="true"]{background:#ffca68;color:#38240b;border-color:#fff1c2;box-shadow:inset 0 0 0 1px #fff1c2,0 3px 9px #160b073d}
+  #paintTipPicker{position:relative;display:flex;min-width:0}
+  #paintActionRow .paintTip{width:100%}
+  #paintActionRow .paintTip::before{content:"";width:11px;height:11px;background:currentColor;border-radius:50%}
+  #paintActionRow .paintTip[data-scale="2"]::before{width:15px;height:15px}
+  #paintActionRow .paintTip[data-scale="1"]::before{width:7px;height:7px}
+  #paintTipBtn svg{width:13px;height:13px;stroke-width:3}
+  #paintTipBtn[aria-expanded="true"] svg{transform:rotate(180deg)}
+  #paintTipOptions{position:absolute;top:calc(100% + 5px);left:0;right:0;display:grid;gap:3px;padding:4px;
+    background:#261c16fa;border:1px solid #ffd696ad;border-radius:23px;box-shadow:0 5px 14px #160b075c}
+  #paintTipOptions button{gap:9px;font-size:15px;background:transparent;border-color:transparent;box-shadow:none}
+  #paintActionRow #paintTipBtn,#paintTipOptions [aria-pressed="true"]{background:#ffca68;color:#38240b;border-color:#fff1c2;box-shadow:inset 0 0 0 1px #fff1c2,0 3px 9px #160b073d}
   #paintActionRow #paintDoneBtn{background:#218368;border:2px solid #aff6d9;color:#fff;font-size:14px;gap:0}
   body.paint-mode #fpPlayers{top:calc(151px + env(safe-area-inset-top,0px))}
   /* 開始繪圖就收起教學，其他短提示排在工具列下方。 */
@@ -1149,7 +1157,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-304</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-305</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -1382,8 +1390,16 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 <!-- 小調色盤與繪圖工具 -->
 <button id="togglePalette" type="button" hidden aria-label="水彩筆，點開換顏色"><span id="brushColorDot"></span><span id="brushLabel">🖌️</span></button>
 <div id="paintActionRow" hidden>
-  <button id="paintBigBtn" class="paintTip" type="button" aria-label="大筆頭" aria-pressed="false">大筆</button>
-  <button id="paintSmallBtn" class="paintTip" type="button" aria-label="小筆頭" aria-pressed="true">小筆</button>
+  <div id="paintTipPicker">
+    <button id="paintTipBtn" class="paintTip" type="button" data-scale="1.5" aria-expanded="false" aria-controls="paintTipOptions">
+      筆頭<span id="paintTipLabel">中</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
+    </button>
+    <div id="paintTipOptions" role="group" aria-label="筆頭大小" hidden>
+      <button id="paintBigBtn" class="paintTip" type="button" data-scale="2" aria-label="大筆頭" aria-pressed="false">大</button>
+      <button id="paintMediumBtn" class="paintTip" type="button" data-scale="1.5" aria-label="中筆頭" aria-pressed="true">中</button>
+      <button id="paintSmallBtn" class="paintTip" type="button" data-scale="1" aria-label="小筆頭" aria-pressed="false">小</button>
+    </div>
+  </div>
   <button id="paintZoomInBtn" class="paintZoomBtn" type="button" aria-label="拉近人物，比較好畫畫"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>拉近</button>
   <button id="paintZoomResetBtn" class="paintZoomBtn" type="button" aria-label="拉遠，看整體人物"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/></svg>拉遠</button>
   <button id="paintDoneBtn" type="button" aria-label="完成畫畫">✓ 完成畫畫</button>
@@ -6211,7 +6227,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-304"></script>
+<script src="arena.js?v=1219-305"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -15060,7 +15076,11 @@ var paintMode=false; var paintFrontZoom=false; var paintFarZoom=false; var paint
 window.addEventListener("keydown",function(e){
   if(!$("options").hidden){if(e.key==="Escape")resumePlay();return;}
   if(activePlay()&&!e.repeat){
-    if(e.key==="Escape"){settings();return;}
+    if(e.key==="Escape"){
+      if(!$("paintTipOptions").hidden)setPaintTipsOpen(false);
+      else settings();
+      return;
+    }
     if(e.code==="KeyG"&&duel){ensureAudio();tossGrenade();return}
     if(e.code==="KeyV")switchView();
     if(e.code==="KeyC")setMove(1);
@@ -15301,6 +15321,7 @@ function resetCommon(){
   playerBend=0;
   /* 每局開始都是全白的，躲好之後才能上保護色 */
   resetPaintSet(paintParts);
+  selectPaintTip($("paintMediumBtn"));
   G.camoMatch=0; G.painting=false; G.standTimer=0; G.paletteSpotId=null; G.pose=0; G.vy=0; G.grounded=true; G.airJump=false; G.climb=false; G.climbStartT=0; G.jumpT=0; player.jumping=false; G.moving=false; G.shakeT=0; player.swingT=0; player.spankT=0; seeker.swingT=0;
   player.flattenDone=false; player.body.scale.set(1,1,1);
   player.swingT=0; player.swingHitAt=0;
@@ -17033,7 +17054,7 @@ $("btnSound").addEventListener("click",function(){
 });
 
 /* 小調色盤。筆頭大小只影響接下來的筆觸，多人沿用塗色貼圖同步。 */
-let paintBrushScale=1;
+let paintBrushScale=1.5;
 var paintColor="#dcbc52";
 var brushActive=false;   /* 調色盤收起後畫筆保持啟用，可直接繼續畫小人 */
 /* 水彩筆顯示條件只看角色與階段：躲的人在躲藏/找人階段全程顯示，
@@ -17072,6 +17093,7 @@ function syncPaintMode(){
   if(paintMode!==document.body.classList.contains("paint-mode")) syncPaintGestures();
   document.body.classList.toggle("paint-mode",paintMode);
   var row=$("paintActionRow"); if(row) row.hidden=!paintMode;
+  if(!paintMode)setPaintTipsOpen(false);
   syncBrushButton();
 }
 function enterPaintMode(){
@@ -17268,17 +17290,40 @@ function setCamoFill(p,code){
   const n=parseInt(code.slice(8),16);
   p.camoNormal.set((n>>16)-127,((n>>8)&255)-127,(n&255)-127).normalize();
 }
-function selectPaintTip(scale){
+// 選單浮在工具列下方，不改變相機用來取景的工具列高度。
+function dismissPaintTips(e){
+  if(!$("paintTipPicker").contains(e.target))setPaintTipsOpen(false);
+}
+function setPaintTipsOpen(open){
+  const list=$("paintTipOptions");
+  if(list.hidden===!open)return;
+  list.hidden=!open;
+  $("paintTipBtn").setAttribute("aria-expanded",open);
+  if(open)document.addEventListener("pointerdown",dismissPaintTips,true);
+  else document.removeEventListener("pointerdown",dismissPaintTips,true);
+}
+function selectPaintTip(tip){
+  const scale=Number(tip.dataset.scale);
+  if(scale!==paintBrushScale)lastPaintHit=null;
+  paintBrushScale=scale;
+  $("paintTipBtn").dataset.scale=tip.dataset.scale;
+  $("paintTipLabel").textContent=tip.textContent;
+  for(const option of $("paintTipOptions").children)option.setAttribute("aria-pressed",option===tip);
+  setPaintTipsOpen(false);
+}
+$("paintTipBtn").addEventListener("click",function(){
   if(!paintMode||!brushShouldShow())return;
   ensureAudio(); sfxPop();
-  if(scale===paintBrushScale)return;
-  paintBrushScale=scale;
-  lastPaintHit=null;
-  $("paintBigBtn").setAttribute("aria-pressed",scale===2);
-  $("paintSmallBtn").setAttribute("aria-pressed",scale===1);
+  setPaintTipsOpen($("paintTipOptions").hidden);
+});
+for(const tip of $("paintTipOptions").children){
+  tip.addEventListener("click",function(e){
+    if(!paintMode||!brushShouldShow())return;
+    ensureAudio(); sfxPop();
+    selectPaintTip(tip);
+    if(e.detail===0)$("paintTipBtn").focus({preventScroll:true});
+  });
 }
-$("paintBigBtn").addEventListener("click",()=>selectPaintTip(2));
-$("paintSmallBtn").addEventListener("click",()=>selectPaintTip(1));
 /* 調色盤左右拉動捲動選更多顏色：滑動距離大就捲動不選色，輕點才選色，避免誤觸 */
 function bindSwatchTap(b,c){
   var sx=0, sy=0, moved=false;
@@ -20120,7 +20165,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-304）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-305）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -23108,7 +23153,7 @@ function showHideRules(container,solo){
       <h4>怎麼躲</h4>
       <dl>
         <dt>藏身</dt><dd>站穩約 1 秒自動躲好。鬼來了也能換位置。</dd>
-        <dt>繪圖</dt><dd>選周圍的顏色，用大筆塗底色、小筆畫細節。</dd>
+        <dt>繪圖</dt><dd>選周圍的顏色，點「筆頭」可切換大、中、小。</dd>
         <dt>觀戰</dt><dd>被抓後可切換視角看隊友。</dd>
       </dl>
       <h4>怎麼抓</h4>
@@ -25582,7 +25627,7 @@ function updatePrompt(){
     }else if(G.hiddenSpot){
       btn.style.display="none";
       text=G.phase==="hidePhase"
-        ? (paintMode?"大筆塗底色，小筆畫細節，畫好按「完成畫畫」":"已躲好，點「繪圖」選顏色，搖桿可換位置，滑動可看周圍")
+        ? (paintMode?"點「筆頭」選大小，畫好按「完成畫畫」":"已躲好，點「繪圖」選顏色，搖桿可換位置，滑動可看周圍")
         : "找的人進來了！避開紅色視線，移動後停下就能重新躲好";
     }else{
       btn.style.display="none";
@@ -25601,7 +25646,7 @@ function updatePrompt(){
     text="這裡是"+roomZoneAt(playerPos.x,playerPos.z).name+"，站穩就躲好，點下面「繪圖」上色";
   }else if(G.mode==="hide" && G.phase==="hidePhase" && G.hiddenSpot){
     btn.style.display="none";
-    text=paintMode?"大筆塗底色，小筆畫細節，畫好按「完成畫畫」":"已躲好，點「繪圖」選顏色，搖桿可換位置，滑動可看周圍";
+    text=paintMode?"點「筆頭」選大小，畫好按「完成畫畫」":"已躲好，點「繪圖」選顏色，搖桿可換位置，滑動可看周圍";
   }else if(G.mode==="hide"){
     btn.style.display="none";
     if(G.mpFound)text="你被水槍射中了，可以選擇觀戰視角";
@@ -25884,6 +25929,7 @@ function tickTasks(dt){
   }
 }
 function stopInput(){
+  setPaintTipsOpen(false);
   hideShots.trigger=null;stopHideRepeat();waterRelease();if(duel)delete duel.mouseFire;
   moveVel.x=0;moveVel.z=0;
   keys={};joyEnd();lookPointers={};lookId=lookStart=null;pinchDist=0;
@@ -26671,7 +26717,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-304";
+  var BUILD="1219-305";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
