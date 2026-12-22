@@ -13,16 +13,28 @@ window.WifiLink=(()=>{
     url.hash="invite="+id+"."+expires+"."+secret;
     return {id,expires,secret,url:url.href};
   }
-  function take(){
-    const url=new URL(location.href);
-    if(url.searchParams.get("wifi")!=="1"||(!url.hash.startsWith("#invite=")&&!url.searchParams.has("join")))return;
+  // In-app scans consume only our own invitations. Never navigate to a scanned URL.
+  function parse(text){
+    const invalid=()=>{throw Error("邀請連結不完整，請房主重新邀請。")};
+    let url;
+    try{url=new URL(text)}catch{invalid()}
+    const gamePath=path=>path.replace(/\/index\.html$/,"/");
+    if(url.origin!==location.origin||url.username||url.password||
+       gamePath(url.pathname)!==gamePath(location.pathname)||url.searchParams.has("room")||
+       url.searchParams.get("wifi")!=="1"||url.searchParams.get("join")!=="1")invalid();
     const match=/^#invite=([a-f0-9]{20})\.(\d{13})\.([a-f0-9]{32})$/.exec(url.hash);
-    url.hash="";url.searchParams.delete("join");
-    try{history.replaceState(history.state,"",url.href)}catch{}
-    if(!match)throw Error("邀請連結不完整，請朋友重新分享。");
+    if(!match)invalid();
     const [,id,until,secret]=match,expires=Number(until);
     if(expires<Date.now()-5000)throw Error("邀請已過期，請房主重新邀請。");
     return {id,expires,secret};
+  }
+  function take(){
+    const url=new URL(location.href);
+    if(url.searchParams.get("wifi")!=="1"||(!url.hash.startsWith("#invite=")&&!url.searchParams.has("join")))return;
+    const original=url.href;
+    url.hash="";url.searchParams.delete("join");
+    try{history.replaceState(history.state,"",url.href)}catch{}
+    return parse(original);
   }
 
   function open(ticket,host,receive,fail,waiting){
@@ -108,9 +120,14 @@ window.WifiLink=(()=>{
     return {send,close(){
       closed=true;packet=null;clearTimeout(slow);clearInterval(keep);clearInterval(retry);
       document.removeEventListener("visibilitychange",resume);
-      for(const ws of sockets){ws.onopen=ws.onmessage=ws.onclose=null;ws.close()}
+      for(const ws of sockets){
+        ws.onopen=ws.onmessage=ws.onclose=null;
+        // End the broker session before closing the underlying WebSocket.
+        if(ws.readyState===1&&ws._mpReady)ws.send(new Uint8Array([0xe0,0]));
+        ws.close();
+      }
       sockets.clear();
     }};
   }
-  return {create,take,open};
+  return {create,parse,take,open};
 })();

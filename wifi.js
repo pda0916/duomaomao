@@ -1,4 +1,4 @@
-// Wi-Fi 房間可離線互掃，或短暫連網交換配對資料。遊戲只用區網 WebRTC 直連。
+// 掃描和分享使用同一份 Wi-Fi 邀請。外網只交換配對資料，遊戲全程在本地區網直連。
 (() => {
   "use strict";
   const el=id=>document.getElementById(id);
@@ -159,7 +159,7 @@
   function loadQR(){
     if(window.WifiQR&&window.WifiQRCodec)return Promise.resolve();
     if(!qrLoad)qrLoad=Promise.all(["vendor/qr.min.js","wifi-qr.js"].map(file=>new Promise((ok,fail)=>{
-      const script=document.createElement("script");script.src=file+"?v=1219-325";
+      const script=document.createElement("script");script.src=file+"?v=1219-326";
       script.onload=ok;script.onerror=()=>fail(Error("無法載入掃碼工具，請先連上網路儲存離線遊戲。"));
       document.head.append(script);
     }))).catch(e=>{qrLoad=null;throw e});
@@ -197,12 +197,13 @@
   function nextButton(label,act){
     const b=el("wifiNext");b.hidden=false;b.textContent=label;b.onclick=act;
   }
-  function start(host,ticket=null){
+  function start(host,ticket=null,offline=false){
     cancel();
     if(!supported()){(ticket?inviteError:note)("此瀏覽器不支援直連，請用 Safari 或 Chrome 開啟遊戲。");return}
-    const ctx=pair={host,code:mp.roomCode,id:ticket?.id||token(),ticket,expires:Date.now()+timeoutMs};
-    ctx.timer=setTimeout(()=>problem(ctx,Error(ticket?"邀請已失效或房主沒有回應，請房主重新分享。":"配對碼已過期，請重新配對。")),
-      ticket?Math.min(35000,Math.max(5000,ticket.expires-Date.now())):timeoutMs);
+    const ctx=pair={host,code:mp.roomCode,id:ticket?.id||token(),ticket,expires:Date.now()+timeoutMs,
+      offline:host&&(offline||navigator.onLine===false||!window.WifiLink)};
+    ctx.timer=setTimeout(()=>problem(ctx,Error(ticket?"邀請已失效或房主沒有回應，請房主重新邀請。":"配對碼已過期，請重新邀請。")),
+      ticket?Math.min(60000,Math.max(5000,ticket.expires-Date.now())):timeoutMs);
     try{
       ctx.pc=new RTCPeerConnection({iceServers:[],bundlePolicy:"max-bundle"});
       if(host){
@@ -213,8 +214,8 @@
       }else{
         ctx.pc.ondatachannel=e=>wire(ctx,e.channel);
         if(ticket){
-          step("正在加入 Wi-Fi 房間","請連上與房主相同的 Wi-Fi，並請房主回到遊戲畫面。");
-          listen(ctx);
+          step("正在加入 Wi-Fi 房間","請和房主連上同一個 Wi-Fi，保持遊戲開啟。");
+          if(!ctx.signal)listen(ctx);
         }else read(ctx);
       }
     }catch(e){problem(ctx,e)}
@@ -223,9 +224,17 @@
     if(pair!==ctx)return;
     if(ctx.host){
       ctx.offer=text;
-      step("邀請朋友","同一個 Wi-Fi，點連結就能加入。\n限 1 人，邀請在 2 分鐘內有效。",!!window.WifiLink);
-      feedback("分享需有網路，離線請互掃 QR Code。");
-      nextButton("掃朋友的回傳碼",()=>read(ctx));
+      if(ctx.offline){
+        step("離線邀請","請朋友用遊戲內的「掃碼加入」掃描，再由你掃回傳碼。");
+        nextButton("掃朋友的回傳碼",()=>read(ctx));
+      }else{
+        // Arm this exact offer before showing its QR. No share tap or return scan.
+        ctx.ticket=WifiLink.create(ctx.id,ctx.expires);
+        text=ctx.ticket.url;
+        step("請朋友掃碼加入","同一個 Wi-Fi，用手機相機或遊戲掃碼。",true);
+        feedback("每次邀請 1 人 · 2 分鐘內有效");
+        if(!ctx.signal)listen(ctx);
+      }
     }else step("請房主掃回傳碼","保持此畫面，請房主用遊戲內的相機掃碼。連線後會自動加入。");
     try{
       await loadQR();
@@ -233,28 +242,41 @@
       WifiQR.draw(el("wifiCode"),text);el("wifiCode").hidden=false;
     }catch{
       if(pair!==ctx||source)return;
-      if(ctx.host)feedback("無法產生 QR Code，請改用連結邀請。");
-      else problem(ctx,Error("無法產生回傳碼，請房主改傳邀請連結。"));
+      if(ctx.host&&!ctx.offline)feedback("無法產生 QR Code，請改用連結邀請。");
+      else problem(ctx,Error("無法產生配對碼，請先連網準備離線遊戲。"));
     }
   }
   async function read(ctx){
     if(pair!==ctx)return;
     ctx.signal?.close();ctx.signal=null;ctx.responded=false;
     source=ctx;
-    step(ctx.host?"2 / 2　掃朋友的回傳碼":"1 / 2　掃房主的邀請碼","將 QR Code 對準畫面，請勿使用手機內建掃碼。");
-
+    step(ctx.host?"離線互掃":"掃碼加入",ctx.host?"請掃朋友畫面上的回傳碼。":"連上同一個 Wi-Fi，對準房主的 QR Code。");
     const fail=()=>{if(pair===ctx&&source===ctx){
       stopCamera();
-      el("wifiHelp").textContent=ctx.host?"無法開啟相機，請改用邀請連結。":"請允許相機權限，或請房主分享邀請連結。";
-      if(ctx.host)nextButton("返回邀請",()=>{source=null;display(ctx,ctx.offer)});
-      else nextButton("重新開啟相機",()=>read(ctx));
+      el("wifiHelp").textContent=ctx.host?"請允許相機權限後再掃回傳碼。":"請允許相機權限，或用手機相機掃邀請碼。";
+      nextButton("重新開啟相機",()=>read(ctx));
     }};
     try{
       await loadQR();
       if(pair!==ctx||source!==ctx)return;
       const video=el("wifiVideo");video.hidden=false;
-      scanning=WifiQR.scan(video,text=>accept(ctx,text),fail);
+      scanning=WifiQR.scan(video,text=>scanned(ctx,text),fail);
     }catch{fail()}
+  }
+  function scanned(ctx,text){
+    if(pair!==ctx||source!==ctx||ctx.accepting)return;
+    stopCamera();
+    // Offline invitations and return codes contain the local WebRTC description.
+    if(ctx.host||text.startsWith("[")){accept(ctx,text);return}
+    try{
+      if(!window.WifiLink)throw Error("無法讀取邀請，請重新開啟遊戲。");
+      const ticket=WifiLink.parse(text);
+      if(navigator.onLine===false)throw Error("請先連上網路再掃一次，配對完成後只需 Wi-Fi。");
+      start(false,ticket);
+    }catch(e){
+      el("wifiHelp").textContent=e.message;
+      nextButton("重新掃描",()=>read(ctx));
+    }
   }
   function awaitConnection(ctx){
     clearTimeout(ctx.timer);
@@ -323,7 +345,7 @@
     const coords=layouts[people.length]||[[50,46],[15,19],[50,18],[85,19],[15,48],[85,48],[26,75],[74,75]];
     panel.classList.toggle("crowded",people.length>5);
     el("nearbyCount").textContent=people.length+" 人";
-    el("nearbyTip").textContent=people.length>1?"點頭像查看玩家 · 位置僅供示意":"同一個 Wi-Fi · 連結邀請或互掃";
+    el("nearbyTip").textContent=people.length>1?"點頭像查看玩家 · 位置僅供示意":"同一個 Wi-Fi · 掃碼加入";
     const buttons=new Map(Array.from(spots.children,b=>[b.dataset.id,b]));
     people.forEach((p,i)=>{
       const avatar=mpValidAvatar(p.avatar)?p.avatar:null;
@@ -382,7 +404,7 @@
       for(const ws of Object.values(mpDiscSockets)){ws._refreshClose=true;ws.close()}
       mpDiscSockets={};
       el("wifiRoomSlot").append(room);
-      note(supported()?"連上同一個 Wi-Fi，可分享連結或離線互掃。":"請用 Safari 或 Chrome 透過安全網址開啟此遊戲。");
+      note(supported()?"連上同一個 Wi-Fi，掃一次就能加入。":"請用 Safari 或 Chrome 透過安全網址開啟此遊戲。");
     }else note(isGame()?"已在 Wi-Fi 房間。":"要切換至 Wi-Fi，請先退出原本的多人房間。");
     render();
   }
@@ -392,7 +414,7 @@
   window.addEventListener("wifigameready",()=>{
     if(!selected)document.querySelector('nav [data-page="3"]').click();
     el("wifiRoomSlot").append(room);
-    note(mp.isHost?"按「邀請朋友」，分享連結或互掃 QR Code。":"已直連房主，等待開始遊戲。");
+    note(mp.isHost?"按「邀請朋友」，讓朋友掃碼或點連結加入。":"已直連房主，等待開始遊戲。");
     schedule();
   });
   window.addEventListener("wifigameleave",e=>{
@@ -409,11 +431,16 @@
   el("wifiCancel").onclick=cancel;
   modal.addEventListener("cancel",e=>{e.preventDefault();cancel()});
   const feedback=text=>{el("wifiFeedback").textContent=text};
+  function offlineOption(ctx,message){
+    if(pair!==ctx||ctx.responded||ctx.accepting)return;
+    feedback(message);
+    nextButton("改用離線互掃",()=>start(true,null,true));
+  }
   function linkError(ctx){
     if(pair!==ctx)return;
     ctx.signal?.close();ctx.signal=null;
-    if(ctx.host)feedback("目前無法用連結配對，請改用下方 QR Code。");
-    else problem(ctx,Error("無法連上房主。請確認兩支手機能上網，或改用掃碼加入。"));
+    if(ctx.host)offlineOption(ctx,"邀請連線失敗，請確認網路或改用離線互掃。");
+    else problem(ctx,Error("無法連上房主。請確認兩支手機能上網，再掃一次。"));
   }
   function listen(ctx){
     if(pair!==ctx||ctx.signal||source||ctx.accepting)return;
@@ -422,8 +449,13 @@
         if(pair!==ctx||ctx.accepting)return;
         if(ctx.host&&Date.now()>=ctx.expires){problem(ctx,Error("邀請已過期，請重新邀請。"));return}
         if(ctx.host&&text==="join"){
+          // Several brokers may deliver the same join. Answer once per retry.
+          const now=performance.now();
+          if(ctx.responded&&now-ctx.lastOffer<500)return;
+          ctx.lastOffer=now;
           if(!ctx.responded){
             ctx.responded=true;
+            el("wifiNext").hidden=true;
             feedback("朋友正在連線，請保持畫面開啟。");
           }
           ctx.signal.send(ctx.offer);
@@ -433,20 +465,19 @@
         accept(ctx,text,true);
       },()=>linkError(ctx),()=>{
         if(pair!==ctx)return;
-        if(ctx.host)feedback("網路連線較慢，也可以直接互掃 QR Code。");
-        else el("wifiHelp").textContent="仍在等房主連線。請確認雙方都能上網，並請房主保持遊戲開啟。";
+        if(ctx.host)offlineOption(ctx,"網路較慢，正在重試。");
+        else el("wifiHelp").textContent="正在等房主連線，網路較慢時請稍候，不用再掃。";
       });
       if(!ctx.host)ctx.signal.send("join");
     }catch{linkError(ctx)}
   }
   async function share(copy){
     const ctx=pair;
-    if(!ctx?.host||!ctx.offer||ctx.sharing||ctx.accepting)return;
-    if(navigator.onLine===false){feedback("分享需要網路，離線時請互掃 QR Code。");return}
+    if(!ctx?.host||!ctx.ticket||ctx.sharing||ctx.accepting)return;
+    if(navigator.onLine===false){offlineOption(ctx,"分享需要網路，請稍後重試。");return}
     if(Date.now()>=ctx.expires){problem(ctx,Error("邀請已過期，請重新邀請。"));return}
     ctx.sharing=true;
     try{
-      ctx.ticket??=WifiLink.create(ctx.id,ctx.expires);
       const url=ctx.ticket.url;
       el("wifiLink").hidden=true;
       if(!copy&&typeof navigator.share==="function"){
@@ -485,7 +516,7 @@
     let ticket;
     try{ticket=WifiLink.take()}catch(e){inviteError(e.message);return}
     if(!ticket)return;
-    if(navigator.onLine===false){inviteError("連結配對需要網路，離線時可改用掃碼加入。");return}
+    if(navigator.onLine===false){inviteError("請先連上網路再加入，配對完成後只需 Wi-Fi。");return}
     if(document.visibilityState==="hidden"){
       const resume=()=>{
         if(document.hidden)return;
@@ -506,8 +537,13 @@
   let preparing=false,saved=false;
   async function preload(){
     if(preparing||saved||G.multi||mpLobbyPaused||document.hidden)return;
-    preparing=true;
     const label=el("wifiCacheStatus"),retry=el("wifiPrepare");
+    // Avoid competing with the invitation on slow connections.
+    if(pair||isGame()){
+      label.textContent="離開房間後再準備離線遊戲";
+      return;
+    }
+    preparing=true;
     retry.hidden=true;label.textContent="正在準備離線遊戲…";
     const tools=loadQR().then(()=>true,()=>false);
     try{
@@ -521,6 +557,8 @@
   el("wifiPrepare").onclick=preload;
   window.addEventListener("online",preload);
   window.addEventListener("pagehide",cancel);
+  window.addEventListener("wifigameleave",()=>setTimeout(preload,500));
+  modal.addEventListener("close",()=>{if(!pair&&!isGame())preload()});
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!qrLoad)preload()});
   document.addEventListener("click",()=>{if(!qrLoad&&!mpLobbyPaused)preload()},{once:true});
   if(window.isSecureContext)setTimeout(preload,1100);

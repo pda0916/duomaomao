@@ -1,16 +1,18 @@
-// node tests/wifi.cjs. Set WIFI_SHARE=1 for link invitations instead of QR.
-// Both paths use the real WebRTC connections, room and game code.
+// node tests/wifi.cjs: one scan in the game. WIFI_SHARE=1 opens the decoded URL
+// in a new browser. WIFI_OFFLINE=1 exercises the two-code offline fallback.
+// All three use real WebRTC, roster, movement and game logic.
 const {chromium}=require("playwright-core")
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict")
 const root=path.join(__dirname,"..")
 const doc=fs.readFileSync(path.join(root,"index.html"),"utf8").replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
 const fileNames=["wifi.js","wifi-link.js","wifi-qr.js","wifi-game.js","wifi-offline.js","arena.js","wifi.css","vendor/qr.min.js"]
-const share=process.env.WIFI_SHARE==="1"
+const share=process.env.WIFI_SHARE==="1",offline=process.env.WIFI_OFFLINE==="1"
+assert(!(share&&offline),"Select one pairing method")
 
 // Playwright intercepts every socket before it leaves the browser. Forward
 // QoS 0 data only within the same simulated broker and exact subscribed topic.
 function broker(){
- const clients=new Map(),packets=[],publications=new Set()
+ const clients=new Map(),packets=[],publications=new Set(),dropped=new Set()
  let connections=0
  function route(ws){
    const topics=new Set()
@@ -38,14 +40,25 @@ function broker(){
        case 0x10:return ws.send(Buffer.from([0x20,2,0,0]))
        case 0x82:{
          const ack=[packet[i++],packet[i++]]
-         while(i<packet.length){topics.add(topic());assert.equal(packet[i++],0);ack.push(0)}
+         while(i<packet.length){
+           const dest=topic()
+           assert(!topics.has(dest),"Duplicate invitation subscription")
+           topics.add(dest);assert.equal(packet[i++],0);ack.push(0)
+         }
          return ws.send(Buffer.from([0x90,ack.length,...ack]))
        }
        case 0x30:{
          const dest=topic()
          publications.add(dest.split("/").pop())
+         // Drop the guest's first join on every route, then add latency. A single
+         // scan must still succeed without asking either user to try again.
+         if(!share&&dest.endsWith("/host")){
+           const key=ws.url()+dest
+           if(!dropped.has(key)){dropped.add(key);return}
+         }
          for(const [peer,subscriptions] of clients){
-           if(ws.url()===peer.url()&&subscriptions.has(dest))peer.send(packet)
+           if(ws.url()!==peer.url()||!subscriptions.has(dest))continue
+           setTimeout(()=>{if(clients.get(peer)?.has(dest))peer.send(packet)},share?0:180)
          }
          return
        }
@@ -55,10 +68,18 @@ function broker(){
      }
    })
  }
- return {route,count:()=>connections,async check(pages,secret){
+ return {route,count:()=>connections,async listening(id){
+   const topic="duomaomao/pda0916/wifi/"+id+"/host"
+   for(let n=0;n<100;n++){
+     if([...clients.values()].some(topics=>topics.has(topic)))return
+     await new Promise(resolve=>setTimeout(resolve,50))
+   }
+   assert.fail("Host did not listen for QR invites before the guest scanned")
+ },async check(pages,secret){
    for(let n=0;n<100&&clients.size;n++)await new Promise(resolve=>setTimeout(resolve,50))
    assert.equal(clients.size,0,"Signalling sockets stayed open after pairing")
    assert.deepEqual([...publications].sort(),["guest","host"])
+   if(!share)assert(dropped.size,"Simulated packet loss was not exercised")
    const traffic=Buffer.concat(packets)
    assert(!traffic.includes(secret)&&!traffic.includes(Buffer.from(secret,"hex")),"Invite secret on broker")
    assert(!/WIFI1|a=ice-|a=fingerprint:|candidate:|\.local\b/.test(traffic.toString("utf8")),"Plaintext WebRTC details on broker")
@@ -73,15 +94,20 @@ async function run(){
  const pages=[],errors=[],mqtt=broker()
  const snap=(p,name)=>process.env.WIFI_SHOTS?p.screenshot({path:path.join(process.env.WIFI_SHOTS,name+".png")}):null
  try{
-  async function open(name,url=share?"https://localhost/?wifi=1&privateProbe=old":"https://localhost/"){
+  async function open(name,url="https://localhost/?wifi=1&privateProbe=old",needsQR=true){
    const p=await browser.newPage({viewport:{width:390,height:800},isMobile:true,hasTouch:true,serviceWorkers:"block"})
    pages.push(p)
    p.on("pageerror",e=>{errors.push(e.message);console.error(e.stack?.slice(0,390))})
    p.on("console",m=>{if(m.type()==="warning"&&m.text().includes('Error'))console.log(m.text().slice(0,230))})
-   if(share)await p.routeWebSocket(/.*/,mqtt.route)
-   await p.addInitScript(({name,share})=>{
+   if(!offline)await p.routeWebSocket(/.*/,mqtt.route)
+   await p.addInitScript(({name,share,offline})=>{
     localStorage.setItem("hideSeekName",name)
     window.attempts=0
+    navigator.mediaDevices.getUserMedia=async()=>{attempts++;throw Error("Unexpected camera request")}
+    if(offline){
+      Object.defineProperty(navigator,"onLine",{value:false})
+      window.WebSocket=class{constructor(){this.readyState=3;attempts++} close(){}}
+    }
     if(share){
       const clipboard={writeText:async text=>{window.copied=text}}
       Object.defineProperties(navigator,{
@@ -91,8 +117,7 @@ async function run(){
         }},
         clipboard:{get:()=>window.noClipboard?undefined:clipboard}
       })
-      navigator.mediaDevices.getUserMedia=async()=>{attempts++;throw Error("Link requested camera")}
-    }else window.WebSocket=class{constructor(){this.readyState=3;attempts++} close(){}}
+    }
     window.NoGpu=class{constructor(){this.domElement=document.createElement("canvas");this.shadowMap={}} setPixelRatio(){} setSize(){} render(){}}
     const raf=requestAnimationFrame.bind(window)
     window.requestAnimationFrame=f=>f.name==="animate"?0:raf(f)
@@ -116,7 +141,7 @@ async function run(){
     window.RTCPeerConnection=class extends PC{
       constructor(opts){super(opts);if(opts.iceServers.length)throw Error("External ICE");window.connection=this}
     }
-   },{name,share})
+   },{name,share,offline})
    await p.route("**/*",r=>{
      const url=new URL(r.request().url()),file=url.pathname.slice(1)
      if(url.origin!=="https://localhost")return r.abort()
@@ -124,9 +149,7 @@ async function run(){
      return fileNames.includes(file)?r.fulfill({path:path.join(root,file)}):r.abort()
    })
    await p.goto(url,{timeout:80000})
-   if(!share)await p.tap('nav [data-page="3"]')
-   await p.waitForFunction(()=>window.WifiQR&&window.WifiQRCodec)
-   if(!share)await p.evaluate(()=>{attempts=0})
+   if(needsQR)await p.waitForFunction(()=>window.WifiQR&&window.WifiQRCodec)
    return p
   }
   if(share){
@@ -139,9 +162,27 @@ async function run(){
     await bad.waitForFunction(()=>$("wifiHelp").textContent.includes("過期"))
     assert(await bad.evaluate(()=>!mp.roomCode&&!pcSession&&!held.length))
     assert.equal(mqtt.count(),before,"Invalid invite opened a connection")
+    // The in-game scanner must not follow an arbitrary URL or revive an old ticket.
+    await bad.tap("#wifiCancel")
+    await bad.waitForFunction(()=>window.WifiQR&&window.WifiQRCodec)
+    const probe=bad.url()
+    const fresh=expired.replace(/\.\d+\./,"."+(Date.now()+90000)+".")
+    for(const value of ["https://example.invalid/?wifi=1&join=1#invite="+fresh,
+                        "https://localhost/?wifi=1&join=1#invite="+expired]){
+      await bad.evaluate(async value=>{
+        const frame=document.createElement("canvas")
+        WifiQR.draw(frame,value)
+        await showQR(frame.toDataURL())
+      },value)
+      await bad.tap("#wifiScan")
+      await bad.waitForFunction(()=>held.at(-1)?.readyState==="ended"&&!$("wifiNext").hidden)
+      assert.equal(bad.url(),probe)
+      assert.equal(mqtt.count(),before,"Invalid QR opened a connection")
+      await bad.tap("#wifiCancel")
+    }
     pages.pop()
     await bad.close()
-    console.log("PASS broken, mixed and expired links cannot auto-join another room")
+    console.log("PASS broken, external and expired invites cannot auto-join another room")
   }
   const host=await open("小白")
   if(share)await host.setViewportSize({width:320,height:548})
@@ -155,9 +196,27 @@ async function run(){
     await to.evaluate(src=>window.showQR(src),await from.evaluate(()=>$("wifiCode").toDataURL()))
     await to.tap(button)
   }
-  async function byLink(name){
+  async function invitation(){
     await host.tap("#wifiInvite")
     await host.waitForSelector("#wifiCode:visible",{timeout:11000})
+    const link=await host.evaluate(()=>{
+      const qr=$("wifiCode")
+      const pixels=qr.getContext("2d").getImageData(0,0,qr.width,qr.height)
+      return WifiQRCodec.read(pixels.data,qr.width,qr.height)?.data
+    })
+    const url=new URL(link)
+    assert.equal(url.origin,"https://localhost")
+    assert.equal(url.searchParams.get("wifi"),"1")
+    assert.equal(url.searchParams.get("join"),"1")
+    assert.equal(url.searchParams.get("v"),await host.locator('meta[name="build-version"]').getAttribute("content"))
+    assert(!url.searchParams.has("room")&&!url.searchParams.has("privateProbe"))
+    assert(/^#invite=[a-f0-9]{20}\.\d{13}\.[a-f0-9]{32}$/.test(url.hash),"Missing one-time invite")
+    assert(!/WIFI1|a=ice-|a=fingerprint:|candidate:|\.local\b/.test(decodeURIComponent(link)),"Plaintext pairing details in link")
+    await mqtt.listening(url.hash.slice("#invite=".length).split(".")[0])
+    return link
+  }
+  async function byLink(name){
+    const link=await invitation()
     assert(await host.evaluate(()=>["wifiShare","wifiCopy"].every(id=>{
       const button=$(id),r=button.getBoundingClientRect()
       return r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&
@@ -168,18 +227,10 @@ async function run(){
     await host.evaluate(()=>{window.cancelShare=true;window.shared=window.copied=null})
     await host.tap("#wifiShare")
     assert(await host.locator("#wifiPair").isVisible())
-    assert.equal(mqtt.count(),before,"Cancelling share opened a connection")
     await host.evaluate(()=>{window.cancelShare=false})
     await host.tap("#wifiShare")
     await host.waitForFunction(()=>!!window.shared)
-    const link=await host.evaluate(()=>window.shared)
-    const url=new URL(link)
-    assert.equal(url.origin,"https://localhost")
-    assert.equal(url.searchParams.get("wifi"),"1")
-    assert.equal(url.searchParams.get("v"),await host.locator('meta[name="build-version"]').getAttribute("content"))
-    assert(!url.searchParams.has("room")&&!url.searchParams.has("privateProbe"))
-    assert(/^#invite=[a-f0-9]{20}\.\d{13}\.[a-f0-9]{32}$/.test(url.hash),"Missing one-time invite")
-    assert(!/WIFI1|a=ice-|a=fingerprint:|candidate:|\.local\b/.test(decodeURIComponent(link)),"Plaintext pairing details in link")
+    assert(await host.evaluate(link=>window.shared===link,link),"Share and QR must use the same invite")
     await host.tap("#wifiCopy")
     await host.waitForFunction(()=>window.copied===window.shared)
     await host.evaluate(()=>{window.noClipboard=true})
@@ -187,22 +238,34 @@ async function run(){
     await host.waitForSelector("#wifiLink:visible")
     assert(await host.evaluate(()=>$("wifiLink").value===window.shared))
     await host.evaluate(()=>{window.noClipboard=false})
-    const p=await open(name,link)
+    assert.equal(mqtt.count(),before,"Share or copy opened duplicate signalling connections")
+    // A guest opening the URL can pair without the QR scanner or a cache download.
+    const p=await open(name,link,false)
     await p.waitForFunction(()=>mp.welcomed,null,{timeout:24000})
     const address=new URL(p.url())
     assert(!address.hash&&!address.searchParams.has("join"),"Invite remained in the address bar")
     assert(!(await p.locator("#wifiPair").isVisible()))
-    await mqtt.check(pages,url.hash.split(".").pop())
+    await mqtt.check(pages,link.split(".").pop())
     return p
   }
   for(const name of names.slice(1)){
     let p
     if(share)p=await byLink(name)
-    else{
+    else if(offline){
       p=await open(name)
       await host.tap("#wifiInvite")
       await scan(host,p,"#wifiScan")
       await scan(p,host,"#wifiNext")
+    }else{
+      p=await open(name)
+      const started=await p.evaluate(()=>performance.timeOrigin)
+      const link=await invitation()
+      await scan(host,p,"#wifiScan")
+      await p.waitForFunction(()=>mp.welcomed,null,{timeout:24000})
+      assert.equal(await p.evaluate(()=>performance.timeOrigin),started,"In-game scan navigated away")
+      assert(await p.evaluate(()=>!$("wifiPair").open&&$("wifiCode").hidden),"Guest was asked for a return code")
+      assert.equal(await p.evaluate(()=>mp.roomCode),await host.evaluate(()=>mp.roomCode))
+      await mqtt.check(pages,link.split(".").pop())
     }
     await p.waitForFunction(n=>mp.welcomed&&mp.players.length===n,pages.length,{timeout:24000})
     console.log("Paired",pages.length)
@@ -211,7 +274,9 @@ async function run(){
   for(const p of pages){
     await p.waitForFunction(n=>mp.welcomed&&mp.players.length===n&&$("nearbySpots").children.length===n,pages.length,{timeout:24000})
     assert.deepEqual(await p.evaluate(()=>mp.players.map(x=>x.name)),names)
-    assert(await p.evaluate(share=>(share?!held.length:held.length>0)&&held.every(t=>t.readyState==="ended")&&connection.connectionState==="connected",share))
+    const cameras=p===host?(offline?names.length-1:0):(share?0:1)
+    assert.equal(await p.evaluate(()=>held.length),cameras,"Unexpected number of scans")
+    assert(await p.evaluate(()=>held.every(t=>t.readyState==="ended")&&connection.connectionState==="connected"))
     assert.equal(await p.evaluate(()=>attempts),0)
     assert.equal(await p.evaluate(()=>mp.transport),"wifi")
   }
@@ -228,7 +293,15 @@ async function run(){
   await snap(host,"wifi-room-"+pages.length)
   const paired=mqtt.count()
   console.log(share?"PASS invite link, clipboard fallback, private signalling, socket cleanup and local WebRTC":
-    "PASS QR exchange, camera release, local WebRTC, same roster, no public connections")
+    offline?"PASS offline QR exchange, camera release and no public connections":
+    "PASS single scan, lost join recovery, camera release, local WebRTC and socket cleanup")
+  // Block Internet access after pairing. Keep the real LAN data channel alive.
+  for(const p of pages){
+    await p.route("**/*",r=>r.abort())
+    await p.evaluate(()=>{
+      window.WebSocket=class{constructor(){this.readyState=3;attempts++} close(){}}
+    })
+  }
   await host.tap("#ruleFight")
   await guest.waitForFunction(()=>mp.battle)
   await host.tap("#mpStart")
@@ -252,9 +325,6 @@ async function run(){
   console.log("PASS game results, same room replay and hide-and-seek")
   await host.evaluate(()=>WifiGame.leave())
   await guest.waitForFunction(()=>!WifiGame.active()&&!G.multi)
-  // Switching to the public lobby intentionally starts ordinary discovery.
-  // Keep it offline and out of the invitation-only broker.
-  if(share)await guest.evaluate(()=>{window.WebSocket=class{constructor(){this.readyState=3} close(){}}})
   await guest.tap('nav [data-page="0"]')
   assert(await guest.locator("#mpGoChat").isVisible())
   assert.deepEqual(errors,[])

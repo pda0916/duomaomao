@@ -64,16 +64,17 @@
 #wifiCode,#wifiVideo{width:100%;height:auto;max-width:51vh;max-width:51dvh;border-radius:12px;vertical-align:middle}
 #wifiVideo{aspect-ratio:1;object-fit:cover;background:#080f20}
 #nearbyPanel #wifiNext{width:100%;margin-top:12px}
+#wifiSend{margin-top:14px}
 .wifiLinkActions{display:grid;grid-template-columns:1.55fr 1fr;gap:8px}
 #nearbyPanel #wifiCopy{background:#2c4063;border:1px solid #5a799c;color:#ebf4ff}
 #wifiPair #wifiLink{width:100%;background:#0d172e;color:#fff;border:1px solid #597694;font-size:16px;
   border-radius:9px;padding:9px;margin-top:8px;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
-#wifiFeedback{font-size:14px;color:#bcd6ec;line-height:1.45;margin:12px 0}
-#wifiPair.inviting #wifiCode{max-width:min(100%,max(154px,calc(94vh - 278px)));max-width:min(100%,max(154px,calc(94dvh - 278px)))}
+#wifiFeedback{font-size:14px;color:#bcd6ec;line-height:1.45;margin:12px 0 0}
+#wifiPair.inviting #wifiCode{max-width:min(100%,max(154px,calc(94vh - 236px)));max-width:min(100%,max(154px,calc(94dvh - 236px)))}
 @media(max-width:370px),(max-height:620px){
   #wifiPair{padding:10px 12px 12px}
   #wifiHelp{font-size:14px;line-height:1.45;margin:6px 0 10px}
-  #wifiFeedback{font-size:13px;margin:8px 0}
+  #wifiFeedback{font-size:13px;margin:8px 0 0}
   #nearbyPanel #wifiPair :is(#wifiShare,#wifiCopy,#wifiNext){font-size:15px;min-height:46px}
 }
 @media(max-width:350px){

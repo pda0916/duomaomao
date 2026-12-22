@@ -19,9 +19,10 @@ async function main() {
       .replace(/<link [^>]*fonts\.googleapis\.com[^>]*>/g, "");
     files.set(prefix + name, body);
   }
-  let source = "snapshot";
+  let source = "snapshot", inviteRequests = 0;
   const server = http.createServer((req, res) => {
-    let {pathname} = new URL(req.url, "http://127.0.0.1");
+    let {pathname, searchParams} = new URL(req.url, "http://127.0.0.1");
+    if (searchParams.has("join")) inviteRequests++;
     if (pathname === prefix) pathname += "index.html";
     if (!files.has(pathname)) return res.writeHead(404).end();
     const type = pathname.endsWith(".html") ? "text/html" :
@@ -75,6 +76,19 @@ async function main() {
     const online = await page.goto(root + query, {timeout:90000});
     assert.equal(online.headers()["x-wifi-source"], "live");
     assert.equal(online.fromServiceWorker(), true);
+    // 檢查兩個入口，連同背景請求都不應重抓同版邀請的 HTML。
+    const getSource = url => page.evaluate(async href => {
+      const response = await fetch(href, {cache:"no-store"});
+      await response.body.cancel();
+      return response.headers.get("x-wifi-source");
+    }, url);
+    const invite = query + "&wifi=1&join=1";
+    assert.equal(await getSource(root + invite), "snapshot");
+    assert.equal(await getSource(root + "index.html" + invite), "snapshot");
+    assert.equal(inviteRequests, 0);
+    assert.equal(await getSource(root + "?wifi=1&join=1&v=other"), "live");
+    assert.equal(inviteRequests, 1);
+    assert.equal(await getSource(root + query + "&wifi=1"), "live");
     await context.setOffline(true);
     stopServer(); // 部分瀏覽器的背景 worker 不受分頁的模擬斷網影響。
     async function checkOffline(tab, response) {
@@ -111,7 +125,7 @@ async function main() {
       window.WifiQR?.draw, window.WifiQR?.scan, window.WifiQRCodec?.create, window.WifiQRCodec?.read
     ].every(fn => typeof fn === "function")), true);
     assert.deepEqual(errors, []);
-    console.log("Wi-Fi 離線快取通過", build, "首頁自動儲存、線上優先、離線重整、重新開啟與 QR 工具");
+    console.log("Wi-Fi 離線快取通過", build, "同版邀請免重載、一般首頁與不同版優先連網、離線重整、重新開啟與 QR 工具");
   } finally {
     stopServer();
     await browser?.close();

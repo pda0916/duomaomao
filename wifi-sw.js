@@ -1,7 +1,7 @@
 "use strict";
 
 // 首頁自動準備。不同部署目錄和版本各自保存完整遊戲。
-const BUILD = "1219-325";
+const BUILD = "1219-326";
 const scope = self.registration.scope;
 const prefix = "duomaomao-wifi:" + scope + ":";
 const cacheName = prefix + BUILD;
@@ -73,10 +73,9 @@ self.addEventListener("message", event => {
   event.waitUntil(result.then(ok => port.postMessage(ok), () => port.postMessage(false)));
 });
 
-async function serve(request, key, versioned) {
-  // 已指定同一版的程式和樣式可直接用，入口及未指定版本的資源優先取線上版。
+async function serve(request, key, cacheFirst) {
   const cached = () => caches.match(key, { cacheName });
-  if (key !== urls[0] && versioned) {
+  if (cacheFirst) {
     const local = await cached();
     if (local) return local;
   }
@@ -100,5 +99,7 @@ self.addEventListener("fetch", event => {
   const version = url.searchParams.get("v");
   // 新版頁面可立即讀取自己的檔案，不能把舊程式當作新版回傳。
   if (key !== urls[0] && version !== null && version !== BUILD) return;
-  event.respondWith(serve(request, key, version === BUILD));
+  // 同版邀請直接讀取已儲存的遊戲，慢網只需交換配對資料。一般首頁仍優先檢查線上版。
+  const invite = url.searchParams.get("wifi") === "1" && url.searchParams.get("join") === "1";
+  event.respondWith(serve(request, key, version === BUILD && (key !== urls[0] || invite)));
 });
