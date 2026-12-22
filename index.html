@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-319">
+<meta name="build-version" content="1219-320">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1162,7 +1162,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-319</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-320</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6253,7 +6253,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-319"></script>
+<script src="arena.js?v=1219-320"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -7522,7 +7522,11 @@ function buildOnePiece(){
   {
     let g=place("cabin","船尾船艙",0,6.9,6.4,1.9,1.9,[0,-1],["#fff3d6","#d93a30","#8a5a30","#57b8e8"]);
     bx(g,0,.85,0,6.2,1.7,1.8,CREAM);
-    bx(g,0,1.78,0,6.6,.18,2.15,RED).userData.ghostFloor=true;
+    /* 圓角立柱讓沿內側上樓的人順著船艙轉角滑過，不會頂到第六階上方的屋簷。 */
+    for(let s of[-1,1])cy(g,s*3.015,.85,-1,.115,.115,1.7,WOODD,16);
+    /* 屋簷在樓梯旁收齊船艙，走完第八階才接到兩側的紅色平台。 */
+    bx(g,0,1.78,0,6.2,.18,2.15,RED).userData.ghostFloor=true;
+    for(let s of[-1,1])bx(g,s*3.51,1.78,.5375,.82,.18,1.075,RED).userData.ghostFloor=true;
     bx(g,0,1.95,-.1,5.4,.2,1.5,0xf28c5e);
     cy(g,-2.4,2.3,-.2,.24,.3,.75,0x8a929a,14);         /* 煙囪 */
     glow(g,-2.4,2.85,-.2,.3,.24,.3,0xffffff,.55);
@@ -7530,7 +7534,7 @@ function buildOnePiece(){
     orb(g,.34,.72,-1.0,.07,.07,.07,GOLD);
     bx(g,0,1.52,-.94,.8,.3,.06,0x57b8e8);
     for(let s of[-1,1])for(let i=0;i<2;i++){
-      let wx=s*(1.55+i*1.35);
+      let wx=s*(1.55+i*1.10);
       cy(g,wx,1.05,-.92,.34,.34,.1,GOLD,20).rotation.x=H;   /* 圓窗金框 */
       cy(g,wx,1.05,-.96,.27,.27,.06,0x9fdcff,20).rotation.x=H;
       bx(g,wx,1.05,-1.0,.05,.5,.03,WHITE).userData.noCollider=true;
@@ -7544,7 +7548,7 @@ function buildOnePiece(){
     bx(g,0,2.12,.35,3.4,.1,1.1,WOODL);
     /* 兩側樓梯上屋頂 */
     for(let s of[-1,1])for(let i=0;i<8;i++)
-      bx(g,s*3.45,.11+i*.22,-1.9+i*.25,.85,.22,.5,WOODL);
+      bx(g,s*3.5,.11+i*.22,-1.9+i*.25,.8,.22,.5,WOODL);
     /* 船舵 */
     let wheel=new THREE.Group();wheel.position.set(2.55,.95,-1.35);g.add(wheel);
     hoop(wheel,.52,.06,WOODD,0,0,0,0);
@@ -9177,6 +9181,7 @@ const CHARACTER_CM=80, SIZE_RATIO=CHARACTER_CM/70;
 const PLAYER_SCALE=CHARACTER_CM*.0038, HIDDEN_SCALE=PLAYER_SCALE, HIDER_SCALE=PLAYER_SCALE, HUNTER_SCALE=PLAYER_SCALE;
 const BODY_HEIGHT=PLAYER_SCALE*1.51, BODY_CENTER=BODY_HEIGHT/2;
 const WALK_RADIUS=.078*SIZE_RATIO, CLING_GAP=.049*SIZE_RATIO, GHOST_GAP=.077*SIZE_RATIO;
+const WALK_STEP_HEIGHT=.22+1e-6; /* 容許模型頂面座標的浮點誤差，避免剛好 22 公分的階梯被判成牆。 */
 const SHOT_Y=.19*SIZE_RATIO, SHOT_RADIUS=.18*SIZE_RATIO;
 var player = makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:false, tail:false, scale:HIDDEN_SCALE, paintSet:paintParts });
 scene.add(player.group);
@@ -15719,7 +15724,7 @@ function collide(pos, r, feetY, ignore){
          頂面邊條/唇口（例如二層平台金邊高出平台 6.5 公分）站立面比它低一點也准跨過去，
          不然會被邊條擋在樓梯頂進不了二層；9 公分內的小唇口直接跨。 */
       if(pos===playerPos && !G.climb && G.jumpT<=0 && maxY>feetY+0.02 &&
-         ((G.grounded && maxY<=feetY+0.22) || (!G.grounded && maxY<=feetY+0.05)) &&
+         ((G.grounded && maxY<=feetY+WALK_STEP_HEIGHT) || (!G.grounded && maxY<=feetY+0.05)) &&
          (supportHeight(nx,nz,maxY+0.01,precise)>=maxY-0.09 || (side&&c.standable&&c.mesh.geometry.type==="CylinderGeometry") || maxY<=feetY+0.09)){
         var overhead=false;
         for(var j=0;j<list.length;j++){
@@ -15858,11 +15863,12 @@ function ghostNavigation(){
     nav.patrol.push(nav.stairs[0].steps.at(-1));
   }else if(currentBase==="onepiece"){
     deck(1.87,null,[0,6.4]);
-    for(const s of [-1,1])flight(0,s*3.45,5,.25,.22,8,.45,4.55,point(s*3.1,6.75,1.87));
+    for(const s of [-1,1])flight(0,s*3.5,5,.25,.22,8,.4,4.55,point(s*3.5,7.05,1.87));
     // 船艙與屋頂可在地圖編輯器一起移動、旋轉。
     nav.roof=function(x,z){
       const c=Math.cos(item.curRot),s=Math.sin(item.curRot),dx=x-item.curX,dz=z-item.curZ;
-      const u=clamp(dx*c-dz*s,-3.23,3.23),v=clamp(dx*s+dz*c,-1,1);
+      const v=clamp(dx*s+dz*c,-1,1),limit=v>=0?3.85:3.03;
+      const u=clamp(dx*c-dz*s,-limit,limit);
       const y=Math.abs(u)<=1.7&&Math.abs(v-.35)<=.55?2.17:Math.abs(u)<=2.7&&Math.abs(v+.1)<=.75?2.05:1.87;
       return point(u+item.defX,v+item.defZ,y);
     };
@@ -18197,7 +18203,7 @@ function pressClimb(){
       var sc=slist[si2];
       if(!sc.standable) continue;
       var sMinY=(sc.minY===undefined?0:sc.minY);
-      if(sc.maxY<=playerPos.y+0.02 || sc.maxY>playerPos.y+0.22 || sMinY>playerPos.y+0.05) continue;
+      if(sc.maxY<=playerPos.y+0.02 || sc.maxY>playerPos.y+WALK_STEP_HEIGHT || sMinY>playerPos.y+0.05) continue;
       var sqx=clamp(playerPos.x,sc.minX,sc.maxX), sqz=clamp(playerPos.z,sc.minZ,sc.maxZ);
       var sdx=playerPos.x-sqx, sdz=playerPos.z-sqz, sdist=Math.hypot(sdx,sdz);
       if(sdist>0.26)continue;
@@ -21432,7 +21438,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-319）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-320）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -28291,7 +28297,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-319";
+  var BUILD="1219-320";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
