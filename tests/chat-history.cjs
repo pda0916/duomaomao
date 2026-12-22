@@ -84,7 +84,7 @@ async function mobile(browser,broker,name,errors){
     window.requestAnimationFrame=f=>f.name==='animate'?0:raf(f)
   },{broker,name})
   await page.goto('https://localhost/')
-  await page.locator('nav [data-page="3"]').tap()
+  await page.locator('#mpGoChat').tap()
   return page
 }
 

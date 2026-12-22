@@ -1,0 +1,121 @@
+// node tests/wifi-cache.cjs • Edge 真實 Service Worker，本機模擬 GitHub Pages 路徑。
+// 只替換 WebGL 繪製、停用公開大廳和外部字型。快取、下載和離線啟動都使用遊戲原始程式。
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const http = require("node:http");
+const path = require("node:path");
+const {once} = require("node:events");
+const {chromium} = require("playwright-core");
+
+async function main() {
+  const prefix = "/duomaomao/";
+  const assets = ["arena.js", "wifi.js", "wifi-game.js", "wifi-offline.js", "wifi.css",
+    "vendor/qr.min.js", "wifi-qr.js"];
+  const files = new Map();
+  for (const name of ["index.html", "wifi-sw.js", ...assets]) {
+    let body = fs.readFileSync(path.join(__dirname, "..", name), "utf8");
+    if (name === "index.html") body = body
+      .replaceAll("new THREE.WebGLRenderer(", "new window.NoGpu(")
+      .replace(/<link [^>]*fonts\.googleapis\.com[^>]*>/g, "");
+    files.set(prefix + name, body);
+  }
+  let source = "snapshot";
+  const server = http.createServer((req, res) => {
+    let {pathname} = new URL(req.url, "http://127.0.0.1");
+    if (pathname === prefix) pathname += "index.html";
+    if (!files.has(pathname)) return res.writeHead(404).end();
+    const type = pathname.endsWith(".html") ? "text/html" :
+      pathname.endsWith(".css") ? "text/css" : "text/javascript";
+    res.writeHead(200, {"Content-Type": type + "; charset=utf-8", "Cache-Control": "no-store",
+      "X-Wifi-Source": source, "Content-Security-Policy": "connect-src 'self'; worker-src 'self'"});
+    res.end(files.get(pathname));
+  });
+  function stopServer() {
+    if (!server.listening) return;
+    server.close();
+    server.closeAllConnections();
+  }
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const root = "http://127.0.0.1:" + server.address().port + prefix;
+  let browser;
+  try {
+    browser = await chromium.launch({channel: process.env.CHANNEL || "msedge", args: [
+      "--disable-background-networking", "--mute-audio", "--no-proxy-server",
+      "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"
+    ]});
+    const context = await browser.newContext({serviceWorkers:"allow"});
+    const errors = [];
+    context.on("page", page => page.on("pageerror", error => errors.push(error.message)));
+    await context.addInitScript(() => {
+      window.WebSocket = class { constructor(){ this.readyState = 3; } send(){} close(){} };
+      window.NoGpu = class {
+        constructor(){ this.domElement = document.createElement("canvas"); this.shadowMap = {}; }
+        setPixelRatio(){} setSize(){} render(){}
+      };
+      const raf = requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = f => f.name === "animate" ? 0 : raf(f);
+    });
+
+    // 不點任何按鈕，也不呼叫 prepare()，以免測試代替首頁完成自動下載。
+    const page = await context.newPage();
+    assert.equal(context.serviceWorkers().length, 0);
+    const first = await page.goto(root, {timeout:90000});
+    assert.equal(first.fromServiceWorker(), false);
+    assert.deepEqual(errors, []);
+    const build = await page.locator('meta[name="build-version"]').getAttribute("content");
+    assert(build);
+    const query = "?v=" + encodeURIComponent(build);
+    await page.waitForFunction(async () => await window.WifiOffline?.ready(), null,
+      {timeout:50000, polling:300});
+    assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope), root);
+
+    // 已裝好仍應優先讀取線上頁面，同一個網址斷線重整才回到已儲存的完整版本。
+    source = "live";
+    const online = await page.goto(root + query, {timeout:90000});
+    assert.equal(online.headers()["x-wifi-source"], "live");
+    assert.equal(online.fromServiceWorker(), true);
+    await context.setOffline(true);
+    stopServer(); // 部分瀏覽器的背景 worker 不受分頁的模擬斷網影響。
+    async function checkOffline(tab, response) {
+      assert.equal(response.status(), 200);
+      assert.equal(response.fromServiceWorker(), true);
+      assert.equal(response.headers()["x-wifi-source"], "snapshot");
+      assert.equal(await tab.evaluate(() => navigator.onLine), false);
+      assert.deepEqual(errors, []);
+      assert.equal(await tab.evaluate(async () => !!(
+        document.querySelector("#game canvas") && document.querySelector('link[href^="wifi.css"]')?.sheet &&
+        window.Arena && window.WifiGame?.host && window.Wifi?.select && await window.WifiOffline?.ready()
+      )), true, "離線時遊戲或 Wi-Fi 功能沒有載入");
+    }
+    await checkOffline(page, await page.reload({timeout:90000}));
+    await page.close();
+    const fresh = await context.newPage();
+    await checkOffline(fresh, await fresh.goto(root + "index.html", {timeout:90000}));
+
+    // 確認含版號及不含版號的請求皆拿到原檔，並實際執行平時延後載入的 QR 工具。
+    for (const file of assets) {
+      for (const suffix of ["", query]) {
+        const text = await fresh.evaluate(async url => {
+          const response = await fetch(url, {cache:"no-store"});
+          if (!response.ok) throw Error(url + " " + response.status);
+          return response.text();
+        }, file + suffix);
+        assert.equal(text, files.get(prefix + file), file + suffix);
+      }
+    }
+    for (const name of ["vendor/qr.min.js", "wifi-qr.js"]) {
+      await fresh.addScriptTag({url:root + name + query});
+    }
+    assert.equal(await fresh.evaluate(() => [
+      window.WifiQR?.draw, window.WifiQR?.scan, window.WifiQRCodec?.create, window.WifiQRCodec?.read
+    ].every(fn => typeof fn === "function")), true);
+    assert.deepEqual(errors, []);
+    console.log("Wi-Fi 離線快取通過", build, "首頁自動儲存、線上優先、離線重整、重新開啟與 QR 工具");
+  } finally {
+    stopServer();
+    await browser?.close();
+  }
+}
+
+main().catch(error => { console.error(error.stack); process.exitCode = 1; });

@@ -1,0 +1,74 @@
+#nearbyPanel{--mint:#81efd0;text-align:left;padding:0 3px;line-height:1.4}
+#nearbyPanel button:not(:where(#mpRoomBox *)){display:inline-flex;align-items:center;justify-content:center;font:inherit;font-weight:800;min-height:44px;gap:6px;background:none;border:0;cursor:pointer;color:var(--mint);border-radius:13px;padding:0}
+#nearbyPanel button[hidden]{display:none!important}
+#nearbyPanel button:disabled{cursor:default}
+#nearbyPanel button:not(:disabled):active{filter:brightness(.88)}
+#nearbyPanel .nearTop,#nearbyTitle{display:flex;align-items:center}
+#nearbyPanel .nearTop{justify-content:space-between;padding:0 3px;margin:4px 0 8px}
+#nearbyTitle{font-size:21px;gap:10px;color:#fff;margin:0}
+#nearbyCount{font:700 14px/24px system-ui;background:#2a3b5e;border-radius:9px;padding:0 8px;color:var(--mint)}
+#nearbyPanel #nearbyRefresh{font-size:14px}
+#nearbyPanel .nearDial{position:relative;height:clamp(218px,58vw,272px);border-radius:21px;background:radial-gradient(circle at 50% 52%,#164854,#10263f 69%,#121e37);border:1px solid #41617a;overflow:hidden}
+#nearbyPanel .nearGrid,#nearbySpots{position:absolute;width:100%;height:100%;inset:0}
+#nearbyPanel .nearSweep{transform-origin:180px 115px}
+@media(prefers-reduced-motion:no-preference){
+  #nearbyPanel.searching .nearSweep{animation:nearSpin 1.5s ease-in-out}
+  @keyframes nearSpin{to{transform:rotate(360deg)}}
+}
+#nearbyTip{position:absolute;text-align:center;font-size:12px;font-weight:700;bottom:7px;left:0;right:0;color:#b4cde3;pointer-events:none}
+#nearbySpots button{position:absolute;width:24%;transform:translate(-50%,-50%);flex-direction:column;gap:3px;min-width:58px}
+#nearbySpots .nearFace{display:block;object-fit:cover;width:44px;height:44px;border-radius:50%;box-shadow:0 3px 5px #08112546}
+#nearbySpots span{background:#10182d;color:#f8fbff;font-size:12px;padding:2px 7px;white-space:nowrap;border-radius:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#nearbySpots button[aria-pressed=true] .nearFace{outline:2px solid var(--mint);outline-offset:2px;box-shadow:0 0 16px #66f8dba1}
+#nearbySpots button[aria-pressed=true] span{color:#082e35;background:var(--mint)}
+#nearbyCard{display:flex;align-items:center;min-height:78px;gap:11px;margin:10px 0 14px;padding:11px 13px;border:1px solid #57857f;border-radius:20px;background:linear-gradient(108deg,#263758,#1c2847)}
+#nearbyCard .nearMap{width:20%;height:62px;object-fit:cover;border-radius:12px;background:#35496c}
+#nearbyCard .nearInfo{min-width:0;flex:1}
+#nearbyCard strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:17px;font-weight:900;color:white}
+#nearbyCard small{font-weight:700;color:#bdcde6;font-size:13px;display:block;margin-top:5px}
+#nearbyCard b{flex:none;color:#99f5de;background:#17434d;font-size:12px;border-radius:7px;padding:3px 6px}
+#nearbyNote{font-size:13px;text-align:center;color:#bac9e4;margin:16px 0 0}
+@media(max-width:360px){
+  #nearbyCard{padding:10px;gap:7px}
+  #nearbyCard .nearMap{width:48px}
+  #nearbyCard strong{font-size:16px}
+}
+#nearbyPanel.crowded .nearDial{height:300px}
+#nearbyPanel.crowded .nearFace{width:37px;height:37px}
+#nearbyPanel #nearbyNote{line-height:1.65;margin:10px auto}
+#wifiActions{display:grid;grid-template-columns:1.25fr 1fr;gap:10px}
+#wifiActions.one{grid-template-columns:1fr}
+#nearbyPanel :is(#wifiActions button,#wifiNext,#wifiPaste){
+  border-radius:16px;min-height:52px;font-size:17px;background:#83efd4;
+  color:#0b3036;box-shadow:inset 0 -3px #43887e,inset 0 1px #fff9
+}
+#nearbyPanel #wifiActions :is(#nearbyCreate,#wifiInvite){
+  width:100%;
+  color:#39220f;font-size:17px;font-weight:900;background:linear-gradient(#ffce7c,#ffac46);
+  box-shadow:inset 0 1px #ffe6b1,inset 0 -3px #c77729;border-radius:16px
+}
+#nearbyPanel #wifiActions button:disabled{filter:grayscale(.85);opacity:.7}
+#wifiExtras{display:flex;gap:10px;justify-content:center;align-items:center;color:#a7dccf;font-size:12px;text-align:center;padding:12px 0;border-top:1px solid #ffffff17}
+#wifiRoomSlot{text-align:center}
+#wifiRoomSlot #mpRoomBox.show{margin:10px 0 14px;padding:12px}
+#wifiRoomSlot #mpRoomBox.show .mpCodeBox{display:none}
+#wifiRoomSlot #mpAlive{line-height:1.6}
+#wifiRoomSlot #mpStart.hasPlayers{animation:none}
+#wifiPair{width:min(92vw,410px);max-height:94vh;max-height:94dvh;background:#182443;border:1px solid #4e7291;
+  border-radius:24px;padding:16px 20px 20px;text-align:center;overflow:auto;color:#fff;box-shadow:0 20px 54px #02081566;
+  overscroll-behavior:contain;margin:auto;font-size:16px}
+#wifiPair::backdrop{background:#060d22cf}
+#wifiPair .wifiDialogTop{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:19px}
+#nearbyPanel #wifiCancel{font-size:26px;width:44px;color:#c4d9ec;border-radius:50%;background:#314262}
+#wifiHelp{font-size:15px;line-height:1.6;text-align:left;color:#d0e0f6;margin:10px 0 15px}
+#wifiCode,#wifiVideo{width:100%;height:auto;max-width:51vh;max-width:51dvh;border-radius:12px;vertical-align:middle}
+#wifiVideo{aspect-ratio:1;object-fit:cover;background:#080f20}
+#nearbyPanel #wifiNext,#nearbyPanel #wifiPaste{width:100%;margin-top:14px}
+#wifiPair details{font-size:14px;color:#b7cee6;margin:12px 0 0}
+#wifiPair summary{cursor:pointer;padding:8px}
+#wifiText{width:100%;background:#0d172e;resize:vertical;color:#e1ecfa;border:1px solid #597694;font-size:16px;border-radius:9px;padding:9px;word-break:break-all}
+@media(max-width:350px){
+  #nearbyPanel #wifiActions button{font-size:15px!important}
+  #wifiPair{padding:12px}
+  #wifiPair .wifiDialogTop{font-size:16px}
+}

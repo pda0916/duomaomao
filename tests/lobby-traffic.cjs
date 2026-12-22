@@ -59,6 +59,8 @@ async function run(){
       const check=(condition,msg)=>{if(!condition)throw Error(msg)}
       const button=i=>document.querySelector('nav [data-page="'+i+'"]')
       const tab=i=>button(i).click()
+      // The chat shortcut stays on the multiplayer page. Tab 3 opens Wi-Fi discovery.
+      const chatShortcut=()=>document.querySelector('#mpGoChat')
       const hide=value=>{
         Object.defineProperty(document,'hidden',{configurable:true,value})
         document.dispatchEvent(new Event('visibilitychange'))
@@ -100,7 +102,7 @@ async function run(){
       await new Promise(resolve=>setTimeout(resolve,750))
       const requests=sockets().flatMap(ws=>ws.history)
       check(requests.length===3&&new Set(requests).size===1,'duplicate request across brokers or initial sync')
-      check(!button(3).classList.contains('unread'),'initial load marked unread')
+      check(!chatShortcut().classList.contains('unread'),'initial load marked unread')
       $('mpChatState').click()
       check(visits.request,'open roster did not request')
       tab(1);silent();tab(2);silent()
@@ -118,11 +120,11 @@ async function run(){
       hide(false);topics(true)
       check(visits.request,'open roster was not refreshed')
       history(2)
-      check(button(3).classList.contains('unread'),'missed peer message')
-      tab(3);hide(true);silent();hide(false);topics(true);history(2)
-      check(!button(3).classList.contains('unread'),'unchanged history marked unread')
+      check(chatShortcut().classList.contains('unread'),'missed peer message')
+      chatShortcut().click();hide(true);silent();hide(false);topics(true);history(2)
+      check(!chatShortcut().classList.contains('unread'),'unchanged history marked unread')
       tab(2);silent();tab(0);topics(true);history(3,mpChatId)
-      check(!button(3).classList.contains('unread'),'own message marked unread')
+      check(!chatShortcut().classList.contains('unread'),'own message marked unread')
       chatLatest();history(25)
       $('mpChatEarlier').click()
       mpChatReceive({kind:'history',request:chatHistory.request,to:mpChatId,before:25,more:true,
@@ -147,6 +149,7 @@ async function run(){
       hide(false);topics(true)
       mpSetMenuHidden(true);silent();hide(true);hide(false);silent()
       mpSetMenuHidden(false);topics(true)
+
     },[1,2,3].map(listing))
     assert.deepEqual(errors,[])
     console.log('PASS offline lobby, tabs, background, heartbeat, reconnect, private game traffic, join directory and unread history')
