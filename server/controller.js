@@ -280,6 +280,17 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
           ok(true);return;
         }
         if(m.type==="check"){check?.(m.value);return}
+        if(m.type==="evict"){
+          const c=room.people.get(m.id);
+          if(!c)return;
+          // Stop all room traffic now. Leave time for the encrypted notice to flush.
+          room.people.delete(m.id);
+          if(!room.people.size)room.emptySince=Date.now();
+          c.room=null;
+          reject(c,m.reason);
+          change();
+          return;
+        }
         if(m.type==="scores"){
           if(rooms.get(code)===room)finishScores(code,m).catch(()=>console.error("rank write unavailable"));
           return;

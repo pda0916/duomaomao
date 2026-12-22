@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-330">
+<meta name="build-version" content="1219-331">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -289,7 +289,7 @@ if(!wifiEntry){
     border:1px solid rgba(255,214,150,.45); border-radius:20px; padding:28px 22px; color:#f3e6cf;
     box-shadow:0 22px 60px rgba(0,0,0,.6); }
   .autoJoinCard h2 { margin:0 0 10px; font-size:24px; color:#ffd97a; font-weight:900; }
-  .autoJoinCard p { margin:0; font-size:15px; line-height:1.7; color:#e8dcc4; }
+  .autoJoinCard p { overflow-wrap:anywhere; margin:0; font-size:15px; line-height:1.7; color:#e8dcc4; }
   .autoJoinSpin { width:46px; height:46px; margin:0 auto 16px; border-radius:50%;
     border:5px solid rgba(255,214,150,.25); border-top-color:#ffb340; animation:autoJoinSpin .9s linear infinite; }
   @keyframes autoJoinSpin { to{transform:rotate(360deg)} }
@@ -475,7 +475,7 @@ if(!wifiEntry){
     get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
   }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-330";
+  script.src="game-assets.js?v=1219-331";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1291,7 +1291,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-330</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-331</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6382,7 +6382,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-330"></script>
+<script src="arena.js?v=1219-331"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -21779,7 +21779,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-330）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-331）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -21915,7 +21915,7 @@ function pcSend(msg,priority=false){
   if(!pcSession?.link||!mp.welcomed)return;
   if(msg.type==="ping"&&pcSession.prep){
     const {key,count,loaded}=pcSession.prep;
-    Object.assign(msg,{key,count,loaded});
+    Object.assign(msg,{key,count,loaded,prepRev:pcSession.prep.rev});
   }
   if(mp.phase==="lobby"&&(msg.type==="ping"||msg.type==="pcCommand"))msg.photoRev=pcSession.photoRev;
   if(msg.type==="ping"){msg.phase=mp.phase;msg.round=G.multi?mp.lastStart?.round:null;if(G.multi&&duel)msg.seats=pcSeatMask()}
@@ -21962,8 +21962,11 @@ async function pcPrepare(s,m){
     $("autoJoinOverlay").classList.add("show");
   }
   const prep=s.prep;
-  prep.count=Math.max(prep.count,m.count);
-  $("autoJoinText").textContent="玩家就緒 "+prep.count+" / "+m.total+" 人";
+  if(m.rev&&m.rev<prep.rev)return;
+  prep.rev=m.rev||0;
+  prep.count=m.count;
+  const waiting=m.waiting?.length?"　尚未就緒："+m.waiting.join("、")+"。開局準備滿 20 秒將移除未就緒玩家。":"";
+  $("autoJoinText").textContent="玩家就緒 "+prep.count+" / "+m.total+" 人"+waiting;
   if(prep.started)return;
   prep.started=true;
   $("autoJoinTitle").textContent="正在載入地圖…";
@@ -21977,7 +21980,7 @@ async function pcPrepare(s,m){
   }catch(error){console.warn("載入地圖失敗",error)}
   if(!current())return;
   prep.loaded=loaded;
-  $("autoJoinTitle").textContent=loaded?"等待所有人就緒…":"載入失敗，正在回房…";
+  $("autoJoinTitle").textContent=loaded?"等待所有人就緒…":"載入失敗，請離開後重新加入";
   mpSend({type:"pcPrepared",key:prep.key,loaded});
 }
 function pcHandleRoomPacket(s,env){
@@ -22031,6 +22034,11 @@ function pcHandleRoomPacket(s,env){
     if(m.type==="start")s.start=env;
     return;
   }
+  if(m.type==="reject"&&mp.welcomed&&mp.phase==="lobby"){
+    pcFail(s,m.reason);
+    showToast(m.reason,4000);
+    return;
+  }
   if(m.type==="pcPrepare"){pcPrepare(s,m);return}
   if(m.type==="pcCancel"){
     if(mp.phase==="lobby"&&m.key>=s.preparedThrough&&(!s.prep||s.prep.key<=m.key)){
@@ -22076,7 +22084,7 @@ function pcHandleRoomPacket(s,env){
     mpShowRoomBox();renderMpPlayers();mpSaveSession();
     requestAnimationFrame(()=>{if(pcSession===s&&!G.multi&&mp.phase==="lobby")$("mpRoomBox").scrollIntoView({block:"center"})});
   }
-  if((m.type==="lobby"||m.type==="welcome")&&mp.phase==="lobby"&&pcManager()&&!manager){
+  if((m.type==="lobby"||m.type==="welcome")&&mp.phase==="lobby"&&pcManager()&&!manager&&!s.prep){
     mpAutoJoinHide();
   }
 }
@@ -28654,11 +28662,11 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<link rel="stylesheet" href="wifi.css?v=1219-330">
-<script src="wifi-game.js?v=1219-330"></script>
-<script src="wifi-offline.js?v=1219-330"></script>
-<script src="wifi-link.js?v=1219-330"></script>
-<script src="wifi.js?v=1219-330"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-331">
+<script src="wifi-game.js?v=1219-331"></script>
+<script src="wifi-offline.js?v=1219-331"></script>
+<script src="wifi-link.js?v=1219-331"></script>
+<script src="wifi.js?v=1219-331"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -28707,7 +28715,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-330";
+  var BUILD="1219-331";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

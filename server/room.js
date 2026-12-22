@@ -1,6 +1,6 @@
 // Injected only in the local headless copy, in the same scope as the game rules.
 // The PC owns simulation time but has no player slot, hitbox, points or input.
-window.pcRoom=function(code,deliver,changed,reportScores){
+window.pcRoom=function(code,deliver,changed,reportScores,evict){
   const host="~pc";
   Object.assign(mp,{transport:"central",myId:host,hostId:host,isHost:true,hostReady:true,phase:"lobby",roomCode:code,welcomed:true});
   let ending=null,cycle=0,stepAt=performance.now(),maxDelay=0,lastMap=0;
@@ -99,13 +99,16 @@ window.pcRoom=function(code,deliver,changed,reportScores){
     if(ending)await ending;
     if(battleOnly(currentBase)&&!supportsMaps)return "這間使用對戰專用地圖，請重新整理遊戲再加入。";
     if(player(id))return "";
+    if(preparing)return "房間正在準備開局，請稍後再加入。";
     if(mp.players.length>=8&&!mpLobbyBotSeat())return "房間已滿（最多 8 人）";
     if(mp.players.some(p=>p.name===name.slice(0,12))||Object.values(mp.awayPlayers).some(p=>p.id!==id&&p.name===name.slice(0,12)))return "暱稱已使用，請換一個暱稱";
     return "";
   }
   async function join(id,name,avatar,map,supportsMaps,supportsDelta,supportsWarm){
     if(ending)await ending;
-    cancelPreparation("房間成員已變更，請房主重新開始。");
+    // A check can finish just before the host presses Start.
+    if(preparing&&!preparing.humans.has(id)){evict(id,"房間正在準備開局，請稍後再加入。");return}
+    if(preparing)preparing.ready.delete(id);
     if(supportsWarm)warmPeers.add(id);else warmPeers.delete(id);
     moveSeq.delete(id);
     // A returning player may be using another version of the page.
@@ -121,6 +124,7 @@ window.pcRoom=function(code,deliver,changed,reportScores){
     // A new arrival already receives welcome, and mpHostHello updates the others.
     // On reconnect the other players still need any changed photo.
     if(p&&mp.phase==="lobby")send(mpLobbyMsg(),null,id);
+    if(preparing)progress();
   }
   function sync(id){
     if(mp.phase==="lobby")send(mpLobbyMsg(),id);
@@ -136,9 +140,10 @@ window.pcRoom=function(code,deliver,changed,reportScores){
     send({...mpLobbyMsg(),type:"welcome",myId:id,roomCode:code},id);
     if(G.multi)sync(id);
   }
-  function remove(id){
+  function remove(id,batch=false){
     if(!player(id))return;
-    cancelPreparation("有玩家離開，請房主重新開始。");
+    preparing?.humans.delete(id);
+    preparing?.ready.delete(id);
     warmPeers.delete(id);
     moveSeq.delete(id);
     photosSeen.delete(id);modernMaps.delete(id);mp.deltaPeers.delete(id);
@@ -157,14 +162,19 @@ window.pcRoom=function(code,deliver,changed,reportScores){
     if(duel&&mp.phase==="seekPhase")duelSendState({...duel.hp});
     if(mp.phase==="lobby"&&!mp.seekerIds.length&&leader()){mpSetSeekerIds([leader().id]);send(mpLobbyMsg())}
     changed();
+    if(preparing&&!batch)advance();
   }
   // Keep the simulation in the lobby. Only the final acknowledgement may
   // create a round and its authoritative hide / battle countdown.
   function progress(to){
-    const {key,map,battle,humans,ready}=preparing;
-    send({type:"pcPrepare",key,map,battle,total:humans.size,count:ready.size},to);
+    const p=preparing;
+    const {key,map,battle,humans,ready}=p;
+    const waiting=p.warned?[...humans].filter(id=>!ready.has(id)).map(id=>player(id).name):undefined;
+    if(!to)p.rev++;
+    send({type:"pcPrepare",key,map,battle,total:humans.size,count:ready.size,rev:p.rev,waiting},to);
   }
   function finishPreparation(){
+    clearTimeout(preparing.warning);
     clearTimeout(preparing.timer);
     preparedThrough=preparing.key;
     preparing=null;
@@ -185,20 +195,43 @@ window.pcRoom=function(code,deliver,changed,reportScores){
     if(!mp.seekerIds.length||!mp.players.some(p=>!mpIsSeekerId(p.id))||!mapAllowed(currentBase,mp.battle)){
       mpStatus("請確認地圖及雙方人員後再開始。",true);return;
     }
-    const timeout=()=>cancelPreparation("等待玩家載入逾時，請房主重新開始。");
-    preparing={key:preparedThrough+1,map:currentBase,battle:!!mp.battle,humans,ready:new Set(),
-      deadline:performance.now()+30000,timer:setTimeout(timeout,30000)};
+    const p=preparing={key:preparedThrough+1,map:currentBase,battle:!!mp.battle,humans,ready:new Set(),
+      rev:0,warned:false,deadline:performance.now()+20000};
+    p.warning=setTimeout(()=>{
+      if(preparing!==p)return;
+      p.warned=true;
+      progress();
+    },10000);
+    p.timer=setTimeout(()=>expire(p),20000);
     progress();
+  }
+  function expire(p){
+    if(preparing!==p)return;
+    // Remove everyone in one pass before checking roles or starting the simulation.
+    for(const id of [...p.humans]){
+      if(p.ready.has(id))continue;
+      evict(id,"準備超過 20 秒，已離開房間。");
+      remove(id,true);
+    }
+    advance();
+  }
+  function advance(){
+    const p=preparing;
+    if(!p.humans.size||mp.players.length<2||!mp.seekerIds.length||!mp.players.some(v=>!mpIsSeekerId(v.id))){
+      cancelPreparation("人數不足或隊伍不完整，請調整後再開始。");
+      return;
+    }
+    if(p.ready.size<p.humans.size){progress();return}
+    finishPreparation();
+    mpHostStart();stepAt=performance.now();
   }
   function prepared(id,m){
     const p=preparing;
     if(!p||m.key!==p.key||!p.humans.has(id)||p.ready.has(id))return;
-    if(m.loaded!==true){cancelPreparation("有玩家載入失敗，請房主重新開始。");return}
-    if(performance.now()>=p.deadline){cancelPreparation("等待玩家載入逾時，請房主重新開始。");return}
+    if(performance.now()>=p.deadline){expire(p);return}
+    if(m.loaded!==true)return;
     p.ready.add(id);
-    if(p.ready.size<p.humans.size){progress();return}
-    finishPreparation();
-    mpHostStart();stepAt=performance.now();
+    advance();
   }
   function command(id,m){
     if(leader()?.id!==id||mp.phase!=="lobby")return;
@@ -257,7 +290,7 @@ window.pcRoom=function(code,deliver,changed,reportScores){
       // Repair a lost preparation, reply or cancellation on the existing heartbeat.
       if(m.type==="ping"&&mp.phase==="lobby"){
         if(preparing){
-          if(m.key!==preparing.key||m.count!==preparing.ready.size)progress(id);
+          if(m.key!==preparing.key||m.count!==preparing.ready.size||preparing.warned&&m.prepRev!==preparing.rev)progress(id);
           if(typeof m.loaded==="boolean"){
             prepared(id,m);
             if(G.multi)return; // This ping started the round, it isn't a missed start.
@@ -335,7 +368,8 @@ window.addEventListener("message",event=>{
   let dirty=true;
   const api=window.pcRoom(event.data.code,(packet,to,except,motion)=>{
     port.postMessage({type:"send",packet,to,except,motion});
-  },()=>{dirty=true},(round,rows)=>port.postMessage({type:"scores",round,rows}));
+  },()=>{dirty=true},(round,rows)=>port.postMessage({type:"scores",round,rows}),
+    (id,reason)=>port.postMessage({type:"evict",id,reason}));
   port.onmessage=async({data:{type,args}})=>{
     try{
       if(type==="check")port.postMessage({type,value:await api.check(...args)});
