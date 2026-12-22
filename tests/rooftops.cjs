@@ -140,8 +140,8 @@ async function scenario({a,b,send,pages,epoch}){
   const maps=await b('maps')
   assert.deepEqual(Object.fromEntries(maps.map(([id,height])=>[id,height])),{
     home:5.82,office2:5,vale:5.6,marvelhq:5.6,marvelcity:6.8,yangmei:5,marvelspace:5.7,
-    onepiece:5.8,infinity:8.6,canyon:6.5,harbor:6.5,park:7.4,market:8.6
+    onepiece:5.8,infinity:8.6,budokai:9,sanctuary:10,canyon:6.5,harbor:6.5,park:7.4,market:8.6
   })
-  console.log('PASS 24 bell approaches, 4 fields, 13 high double jumps and ceilings',JSON.stringify(maps))
+  console.log('PASS 24 bell approaches, 4 fields, 15 high double jumps and ceilings',JSON.stringify(maps))
 }
 run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})
