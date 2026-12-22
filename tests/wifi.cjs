@@ -197,14 +197,33 @@ async function run(){
     await to.tap(button)
   }
   async function invitation(){
-    await host.tap("#wifiInvite")
-    await host.waitForSelector("#wifiCode:visible",{timeout:11000})
+    // Issue the invitation nine minutes in the past. Both real join paths must still work.
+    const issued=Date.now()-9*60000
+    await host.evaluate(t=>{window.originalNow=Date.now;Date.now=()=>t},issued)
+    try{
+      await host.tap("#wifiInvite")
+      await host.waitForSelector("#wifiCode:visible",{timeout:11000})
+    }finally{await host.evaluate(()=>{Date.now=window.originalNow;delete window.originalNow})}
+    assert.match(await host.locator("#wifiFeedback").textContent(),/10 分鐘內有效/)
     const link=await host.evaluate(()=>{
       const qr=$("wifiCode")
       const pixels=qr.getContext("2d").getImageData(0,0,qr.width,qr.height)
       return WifiQRCodec.read(pixels.data,qr.width,qr.height)?.data
     })
     const url=new URL(link)
+    const expires=Number(url.hash.split(".")[1])
+    assert.equal(expires-issued,10*60000)
+    const atBoundary=await host.evaluate(({link,expires})=>{
+      const now=Date.now
+      try{
+        Date.now=()=>expires-1
+        if(WifiLink.parse(link).expires!==expires)return false
+        Date.now=()=>expires
+        try{WifiLink.parse(link)}catch(e){return e.message.includes("過期")}
+        return false
+      }finally{Date.now=now}
+    },{link,expires})
+    assert(atBoundary,"Invite should expire at exactly ten minutes")
     assert.equal(url.origin,"https://localhost")
     assert.equal(url.searchParams.get("wifi"),"1")
     assert.equal(url.searchParams.get("join"),"1")

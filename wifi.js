@@ -6,7 +6,7 @@
   const note=text=>{el("nearbyNote").textContent=text};
   const isGame=()=>mp.transport==="wifi";
   const supported=()=>window.isSecureContext&&typeof RTCPeerConnection==="function"&&window.WifiGame;
-  const links=new Set(),timeoutMs=120000;
+  const links=new Set(),inviteMinutes=10,scanTimeoutMs=120000;
   let selected=false,current="",pair=null,source=null,scanning=null,qrLoad=null;
   const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),x=>x.toString(16).padStart(2,"0")).join("");
 
@@ -159,7 +159,7 @@
   function loadQR(){
     if(window.WifiQR&&window.WifiQRCodec)return Promise.resolve();
     if(!qrLoad)qrLoad=Promise.all(["vendor/qr.min.js","wifi-qr.js"].map(file=>new Promise((ok,fail)=>{
-      const script=document.createElement("script");script.src=file+"?v=1219-326";
+      const script=document.createElement("script");script.src=file+"?v=1219-327";
       script.onload=ok;script.onerror=()=>fail(Error("無法載入掃碼工具，請先連上網路儲存離線遊戲。"));
       document.head.append(script);
     }))).catch(e=>{qrLoad=null;throw e});
@@ -197,13 +197,22 @@
   function nextButton(label,act){
     const b=el("wifiNext");b.hidden=false;b.textContent=label;b.onclick=act;
   }
+  // A suspended tab may resume after the invitation timer was due.
+  function inviteExpired(ctx){
+    if(!ctx.host||Date.now()<ctx.expires)return false;
+    problem(ctx,Error("邀請已過期，請重新邀請。"));
+    return true;
+  }
   function start(host,ticket=null,offline=false){
     cancel();
     if(!supported()){(ticket?inviteError:note)("此瀏覽器不支援直連，請用 Safari 或 Chrome 開啟遊戲。");return}
-    const ctx=pair={host,code:mp.roomCode,id:ticket?.id||token(),ticket,expires:Date.now()+timeoutMs,
+    const now=Date.now();
+    const timeoutMs=host?inviteMinutes*60000:
+      ticket?Math.min(60000,Math.max(5000,ticket.expires-now)):scanTimeoutMs;
+    const ctx=pair={host,code:mp.roomCode,id:ticket?.id||token(),ticket,expires:now+timeoutMs,
       offline:host&&(offline||navigator.onLine===false||!window.WifiLink)};
     ctx.timer=setTimeout(()=>problem(ctx,Error(ticket?"邀請已失效或房主沒有回應，請房主重新邀請。":"配對碼已過期，請重新邀請。")),
-      ticket?Math.min(60000,Math.max(5000,ticket.expires-Date.now())):timeoutMs);
+      timeoutMs);
     try{
       ctx.pc=new RTCPeerConnection({iceServers:[],bundlePolicy:"max-bundle"});
       if(host){
@@ -232,7 +241,7 @@
         ctx.ticket=WifiLink.create(ctx.id,ctx.expires);
         text=ctx.ticket.url;
         step("請朋友掃碼加入","同一個 Wi-Fi，用手機相機或遊戲掃碼。",true);
-        feedback("每次邀請 1 人 · 2 分鐘內有效");
+        feedback("每次邀請 1 人 · "+inviteMinutes+" 分鐘內有效");
         if(!ctx.signal)listen(ctx);
       }
     }else step("請房主掃回傳碼","保持此畫面，請房主用遊戲內的相機掃碼。連線後會自動加入。");
@@ -285,6 +294,7 @@
   async function accept(ctx,text,viaLink=false){
     if(pair!==ctx||ctx.accepting)return;
     if(viaLink?!ctx.signal:source!==ctx)return;
+    if(inviteExpired(ctx))return;
     let remote;
     try{remote=decode(text,ctx.host?"answer":"offer",(ctx.host||viaLink)?ctx:null)}
     catch(e){
@@ -447,7 +457,7 @@
     try{
       ctx.signal=WifiLink.open(ctx.ticket,ctx.host,text=>{
         if(pair!==ctx||ctx.accepting)return;
-        if(ctx.host&&Date.now()>=ctx.expires){problem(ctx,Error("邀請已過期，請重新邀請。"));return}
+        if(inviteExpired(ctx))return;
         if(ctx.host&&text==="join"){
           // Several brokers may deliver the same join. Answer once per retry.
           const now=performance.now();
@@ -475,7 +485,7 @@
     const ctx=pair;
     if(!ctx?.host||!ctx.ticket||ctx.sharing||ctx.accepting)return;
     if(navigator.onLine===false){offlineOption(ctx,"分享需要網路，請稍後重試。");return}
-    if(Date.now()>=ctx.expires){problem(ctx,Error("邀請已過期，請重新邀請。"));return}
+    if(inviteExpired(ctx))return;
     ctx.sharing=true;
     try{
       const url=ctx.ticket.url;

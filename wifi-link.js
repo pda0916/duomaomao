@@ -25,7 +25,7 @@ window.WifiLink=(()=>{
     const match=/^#invite=([a-f0-9]{20})\.(\d{13})\.([a-f0-9]{32})$/.exec(url.hash);
     if(!match)invalid();
     const [,id,until,secret]=match,expires=Number(until);
-    if(expires<Date.now()-5000)throw Error("邀請已過期，請房主重新邀請。");
+    if(Date.now()>=expires)throw Error("邀請已過期，請房主重新邀請。");
     return {id,expires,secret};
   }
   function take(){
