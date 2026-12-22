@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-322">
+<meta name="build-version" content="1219-323">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1162,7 +1162,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-322</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-323</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6253,7 +6253,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-322"></script>
+<script src="arena.js?v=1219-323"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -21524,7 +21524,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-322）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-323）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -24322,11 +24322,18 @@ function duelCheckWipe(){
 }
 // 共用原有的重生時間欄位。陣亡時記預定時間，存活時記實際重生時間，重連也沿用同一個倒數。
 function duelWait(id){return duel.overtime||duel.hp[id]?0:clamp(Math.ceil(((duel.revive[id]||0)-mpHostNow())/1000),0,DUEL_RESPAWN_MS/1000)}
-function duelShieldMs(id){
+function duelSpawnShieldMs(id,now=mpHostNow()){
   const born=duel.revive[id];
+  return born?clamp(born+DUEL_SHIELD_MS-now,0,DUEL_SHIELD_MS):0;
+}
+function duelShieldMs(id){
   if(!duel.hp[id])return 0;
   const now=mpHostNow();
-  return Math.max(buffLeft(id,0,now),born?clamp(born+DUEL_SHIELD_MS-now,0,DUEL_SHIELD_MS):0);
+  return Math.max(buffLeft(id,0,now),duelSpawnShieldMs(id,now));
+}
+// 道具盾只在結算傷害時擋傷。瞄準和電腦仍可鎖定持盾者，重生保護期間則略過。
+function duelTargetable(id){
+  return duel.hp[id]>0&&!concealed(id)&&duelSpawnShieldMs(id)===0;
 }
 function duelRevive(id){
   const self=id===mp.myId,r=mp.remotes[id],bot=mp.botStates[id],kid=self?player:r?.kid;
@@ -24646,7 +24653,7 @@ function grenadeDamage(distance){
 function showBattleRules(container){
   if(container.firstElementChild?.dataset.rules==="battle")return;
   const powerText=[
-    "無敵 "+POWER_MS[0]/1000+" 秒",
+    POWER_MS[0]/1000+" 秒內不扣血，仍可攻擊",
     "加速 50%，持續 "+POWER_MS[1]/1000+" 秒",
     "水槍傷害加倍，持續 "+POWER_MS[2]/1000+" 秒",
     "隱形 "+POWER_MS[3]/1000+" 秒",
@@ -25451,11 +25458,11 @@ function duelBot(id,dt){
   ai.scan-=dt;ai.wait-=dt;ai.repath-=dt;ai.detour-=dt;ai.step-=dt;
   v.run=v.climb=0;
   // Stagger visibility tests across frames. Prefer a clear shot to a nearer enemy behind cover.
-  if(ai.scan<=0||!duel.hp[ai.target]||concealed(ai.target)||duelShieldMs(ai.target)>0){
+  if(ai.scan<=0||!duelTargetable(ai.target)){
     const team=mpIsSeekerId(id);
     let best=Infinity,target=null,visible=false;
     for(const p of mp.players){
-      if(!duel.hp[p.id]||mpIsSeekerId(p.id)===team||concealed(p.id)||duelShieldMs(p.id)>0)continue;
+      if(mpIsSeekerId(p.id)===team||!duelTargetable(p.id))continue;
       const t=duelPos(p.id);if(!t)continue;
       let score=Math.hypot(t.x-v.x,t.y-v.y,t.z-v.z)-(p.id===ai.target?.45:0);
       if(score>=best)continue;
@@ -25708,7 +25715,7 @@ function waterLock(){
   camera.updateMatrixWorld();
   let best=null,score=Infinity;
   for(const {id} of mp.players){
-    if(!duel.hp[id]||duelTeammate(id)||concealed(id)||duelShieldMs(id)>0)continue;
+    if(duelTeammate(id)||!duelTargetable(id))continue;
     const p=duelAimPos(id);
     if(!p||mp.remotes[id]?.hasState===false)continue;
     const target=new THREE.Vector3(p.x,p.y+SHOT_Y,p.z),delta=target.clone().sub(src);
@@ -25850,7 +25857,7 @@ function waterSight(firing){
   const grenade=firing==="grenade";
   let mark=null,score=Infinity,near=false;
   for(const {id} of mp.players){
-    if(!duel.hp[id]||duelTeammate(id)||concealed(id)||duelShieldMs(id)>0)continue;
+    if(duelTeammate(id)||!duelTargetable(id))continue;
     const p=duelAimPos(id);
     if(!p)continue;
     const target=new THREE.Vector3(p.x,p.y+SHOT_Y,p.z),along=target.clone().sub(src);
@@ -28394,7 +28401,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-322";
+  var BUILD="1219-323";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
