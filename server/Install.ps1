@@ -18,7 +18,8 @@ if (!(Test-Path -LiteralPath (Join-Path $lib 'package.json'))) {
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lib) | Out-Null
   Copy-Item -LiteralPath $dep -Destination $lib -Recurse
 }
-foreach ($f in 'index.html','arena.js','server\run.cjs','server\controller.js','server\room.js'){
+New-Item -ItemType Directory -Force -Path (Join-Path $destination 'assets') | Out-Null
+foreach ($f in 'index.html','arena.js','assets\navigation.json','server\run.cjs','server\controller.js','server\room.js'){
   Copy-Item -LiteralPath (Join-Path $source $f) -Destination (Join-Path $destination $f) -Force
 }
 $arguments = '"'+$runner+'"'

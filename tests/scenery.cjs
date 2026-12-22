@@ -84,13 +84,22 @@ async function inspect(id){
     p.on('pageerror',err=>errors.push(err.message))
     p.on('console',msg=>{if(msg.type()==='error'&&!msg.text().includes('resource'))console.warn(msg.text().slice(0,280))})
     await p.addInitScript(()=>{window.WebSocket=class{constructor(){this.readyState=3}close(){}}})
-    await p.route('**/*',r=>r.request().url()==='https://localhost/'?r.fulfill({contentType:'text/html',body:html}):r.abort())
+    const downloaded=process.argv.includes('--download')
+    await p.route('**/*',r=>{
+      const file=new URL(r.request().url()).pathname.slice(1)
+      if(!file)return r.fulfill({contentType:'text/html',body:html})
+      if(downloaded&&/^(game-assets\.js|assets\/[a-z]+\.(bin|json))$/.test(file))
+        return r.fulfill({path:path.join(__dirname,'..',file)})
+      return r.abort()
+    })
     await p.goto('https://localhost/')
+    if(downloaded)await p.waitForSelector('#bootCover',{state:'detached'})
     const ids=await p.evaluate(()=>Object.keys(stationMaps))
     assert.equal(ids.length,13)
     const all=[]
     for(const id of ids){
       const views=await p.evaluate(inspect,id)
+      if(downloaded)assert(await p.evaluate(()=>!activeStation.battleOnly||activeStation.prebuilt),id)
       console.log(id,JSON.stringify(views))
       all.push(...views)
     }

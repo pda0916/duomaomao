@@ -5,7 +5,7 @@ const {chromium}=require("playwright-core")
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict")
 const root=path.join(__dirname,"..")
 const doc=fs.readFileSync(path.join(root,"index.html"),"utf8").replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
-const fileNames=["wifi.js","wifi-link.js","wifi-qr.js","wifi-game.js","wifi-offline.js","arena.js","wifi.css","vendor/qr.min.js"]
+const fileNames=["wifi.js","wifi-link.js","wifi-qr.js","wifi-game.js","wifi-offline.js","arena.js","game-assets.js","wifi.css","vendor/qr.min.js"]
 const share=process.env.WIFI_SHARE==="1",offline=process.env.WIFI_OFFLINE==="1"
 assert(!(share&&offline),"Select one pairing method")
 
@@ -142,13 +142,26 @@ async function run(){
       constructor(opts){super(opts);if(opts.iceServers.length)throw Error("External ICE");window.connection=this}
     }
    },{name,share,offline})
+   let downloads=0
    await p.route("**/*",r=>{
      const url=new URL(r.request().url()),file=url.pathname.slice(1)
      if(url.origin!=="https://localhost")return r.abort()
      if(!file)return r.fulfill({contentType:"text/html; charset=utf-8",body:doc})
+     // The optional prebuilt data can be unavailable on an older offline device.
+     if(file.startsWith("assets/")){
+       downloads++
+       return r.fulfill({status:404,body:""})
+     }
      return fileNames.includes(file)?r.fulfill({path:path.join(root,file)}):r.abort()
    })
    await p.goto(url,{timeout:80000})
+   await p.waitForSelector("#bootCover",{state:"detached"})
+   assert(await p.evaluate(async()=>{
+     if(!window.GameAssets?.ready)return false
+     await window.GameAssets.ready
+     return true
+   }),"Missing game asset loader")
+   if(new URL(url).searchParams.get("join")==="1")assert.equal(downloads,0,"Invite downloaded map data")
    if(needsQR)await p.waitForFunction(()=>window.WifiQR&&window.WifiQRCodec)
    return p
   }

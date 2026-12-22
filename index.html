@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-327">
+<meta name="build-version" content="1219-328">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -390,31 +390,80 @@ if(!wifiEntry){
   #ghostMark:after {content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:#ffa4a7}
 </style>
 <style id="bootCoverStyle">
-#bootCover{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse at top,#263664,transparent 70%),#10162e;color:#f4f7ff;transition:opacity .3s ease;animation:bootCoverFailsafe .4s ease 6s forwards}
+#bootCover{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 35%,#283c72 0%,#131d3b 53%,#0c1227 100%);color:#f4f7ff;transition:opacity .25s ease}
 #bootCover.hide{opacity:0;pointer-events:none}
-#bootCover .bootBox{text-align:center}
-#bootCover .bootTitle{font-size:34px;font-weight:900;letter-spacing:4px}
-#bootCover .bootSub{margin-top:8px;color:#9ff5de;font:bold 13px system-ui;letter-spacing:.05em}
-#bootCover .bootLoading{margin-top:22px;color:#bccbea;font-size:14px;font-weight:700}
-@keyframes bootCoverFailsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
+#bootCover .bootBox{text-align:center;width:min(76vw,318px);font-variant-numeric:tabular-nums}
+#bootCover svg{width:clamp(58px,13vh,92px);height:auto;filter:drop-shadow(0 8px 18px #91cfff54)}
+#bootCover .bootTitle{font-size:clamp(30px,6vh,42px);font-weight:900;letter-spacing:.1em;padding-left:.1em;margin-top:6px}
+#bootCover .bootSub{margin-top:4px;color:#9ff5de;font:bold 14px system-ui;letter-spacing:.08em}
+#bootCover .bootLoading{margin-top:clamp(18px,6vh,44px);display:flex;justify-content:space-between;font-size:15px;font-weight:700}
+#bootPct{color:#ffd376}
+#bootCover .bootTrack{height:9px;border-radius:9px;background:#080f24;margin:12px 0 8px;overflow:hidden;box-shadow:0 0 0 1px #acc5ff2b}
+#bootFill{width:0;height:100%;background:linear-gradient(90deg,#54c9f2,#80f0d2);border-radius:9px}
+#bootSize{font-size:13px;color:#c4d1ed;min-height:20px}
+#bootSkip{margin-top:clamp(12px,4vh,30px);min-height:46px;border-radius:30px;background:#182649;color:#eef6ff;border:1px solid #9bb9e68c;padding:0 24px;font-size:15px;touch-action:manipulation}
+#bootSkip:disabled{visibility:hidden}
 </style>
 </head>
 <body>
-<div id="bootCover" role="status" aria-label="載入中"><div class="bootBox"><div class="bootTitle">躲貓貓</div><div class="bootSub">塗色躲藏・水槍對戰</div><div class="bootLoading">載入中…</div></div></div>
+<div id="bootCover"><div class="bootBox">
+<svg width="62" height="62" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bootMist" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#8fd6ff"/></linearGradient></defs><path fill="url(#bootMist)" d="M6 51C14 40 3 9 30 7Q54 5 53 35Q53 45 59 51Q55 61 45 53Q34 65 24 53Q10 61 6 51"/><g fill="#24234d"><ellipse cx="25" cy="29" rx="4" ry="7"/><ellipse cx="42" cy="29" rx="4" ry="7"/><ellipse cx="34" cy="39" rx="3" ry="4"/></g><path fill="#ffce73" d="M54 0l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>
+<div class="bootTitle">躲貓貓</div><div class="bootSub">塗色躲藏・水槍對戰</div>
+<div class="bootLoading"><span id="bootLabel" role="status">正在準備遊戲</span><span id="bootPct"></span></div>
+<div class="bootTrack"><div id="bootFill"></div></div>
+<div id="bootSize"></div>
+<button type="button" id="bootSkip" disabled>先進入遊戲</button>
+</div></div>
 <script>
-(function(){
-  var done=false;
-  function hide(){
-    if(done) return; done=true;
-    var el=document.getElementById("bootCover");
-    if(!el) return;
-    el.classList.add("hide");
-    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },400);
+(()=>{
+  const get=id=>document.getElementById(id),cover=get("bootCover"),skip=get("bootSkip");
+  const query=new URLSearchParams(location.search);
+  const invite=query.has("room")||new URLSearchParams(location.hash.slice(1)).has("room")||
+    query.get("wifi")==="1"&&query.get("join")==="1";
+  const controller=new AbortController();
+  let finished=false,parsed=false,timer;
+  function enter(){
+    if(!parsed||!finished||cover.classList.contains("hide"))return;
+    skip.disabled=true;
+    cover.classList.add("hide");
+    setTimeout(()=>cover.remove(),300);
   }
-  function ready(){ requestAnimationFrame(function(){ requestAnimationFrame(hide); }); }
-  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",ready);
-  else ready();
-  setTimeout(hide,4500);
+  function finish(){
+    finished=true;
+    clearTimeout(timer);
+    enter();
+  }
+  function stop(){controller.abort();finish()}
+  function watchdog(){clearTimeout(timer);timer=setTimeout(stop,12000)}
+  document.addEventListener("DOMContentLoaded",()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    parsed=true;enter();
+  })),{once:true});
+  skip.onclick=stop;
+  if(invite||window.GameAssets?.navigation)finish();
+  if(window.GameAssets?.navigation)return;
+  if(!invite){
+    // Loading the main document and compiling its scripts can occupy a slow phone.
+    document.addEventListener("DOMContentLoaded",()=>{
+      if(!finished&&!window.GameAssets?.ready)watchdog();
+    },{once:true});
+    setTimeout(()=>{if(!finished)skip.disabled=false},700);
+  }
+  let last=-1;
+  window.assetBoot={invite,signal:controller.signal,watchdog,idle:()=>clearTimeout(timer),progress(label,bytes,total){
+    if(finished)return;
+    const step=Math.floor(1000*bytes/total);
+    if(step===last&&get("bootLabel").textContent===label)return;
+    last=step;
+    get("bootLabel").textContent=label;
+    get("bootPct").textContent=Math.floor(step/10)+"%";
+    get("bootFill").style.width=step/10+"%";
+    get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
+  }};
+  const script=document.createElement("script");
+  script.src="game-assets.js?v=1219-328";
+  script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
+  script.onerror=finish;
+  document.head.append(script);
 })();
 </script>
 <script>
@@ -1225,7 +1274,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-327</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-328</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6316,7 +6365,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-327"></script>
+<script src="arena.js?v=1219-328"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -12494,13 +12543,13 @@ function* batchField(group,batchMaterial){
   group.add(m);
 }
 // Bake small paving details and directional shadows once, including for phones with dynamic shadows off.
-function battleFloor(world,contacts,grain){
+function battleFloor(world,contacts,grain,readyTex){
   const depot=world.id==="harbor",town=world.id==="market",ruins=world.id==="park";
   let seed=15003;
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
   const base=depot?['#9da3a5','#a9aaab','#999fa3']:town?['#cca897','#c29c8c','#c5afa6','#d1b290','#b99d91']:
     ruins?['#65837b','#576a68','#637978','#69786d']:['#e0b98a','#efc999','#ebbd85','#e1b681'];
-  const tex=canvasTex(2560,1920,(c,w,h)=>{
+  const tex=readyTex||canvasTex(2560,1920,(c,w,h)=>{
     c.fillStyle=ruins?'#344846':town?'#98796c':depot?'#727987':'#b8946d';
     c.fillRect(0,0,w,h);
     c.scale(2,2);w/=2;h/=2;
@@ -12568,11 +12617,11 @@ function battleFloor(world,contacts,grain){
 }
 
 const arenaSky={canyon:0x307ecb,harbor:0x6bace8,park:0x92d5de,market:0x7461a1};
-function battleBackdrop(world){
+function battleBackdrop(world,readyTex){
   const town=world.id==="market",ruins=world.id==="park",desert=world.id==="canyon";
   let seed=1092;
   const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
-  const tex=canvasTex(4096,1024,(c,w,h)=>{
+  const tex=readyTex||canvasTex(4096,1024,(c,w,h)=>{
     c.scale(1.6,1.6);w/=1.6;h/=1.6;
     const sky=c.createLinearGradient(0,0,0,544);
     sky.addColorStop(0,"#"+arenaSky[world.id].toString(16));
@@ -12625,21 +12674,106 @@ function battleBackdrop(world){
 }
 // 只暫存選定的場地。背景建立時不掛入場景、不修改碰撞資料，換圖可直接放棄。
 let plannedField=null;
-function planField(world){
+function planField(world,preload=true){
   const plan={id:world.id,cover:world.cover,root:new THREE.Group(),ready:false};
+  const loading=preload&&window.GameAssets?.prepare?.(world.id);
+  if(loading)plan.loading=loading.then(pack=>{
+    if(!plan.ready)plan.pack=pack;
+    plan.loading=null;
+  });
   plan.steps=fieldArtSteps(plan);
   return plan;
 }
 function buildFieldArt(world){
   if(world.artReady||(mp.isHost&&mp.transport==="central"))return;
-  const plan=plannedField?.id===world.id?plannedField:planField(world);
+  const plan=plannedField?.id===world.id?plannedField:planField(world,false);
   plannedField=null;
   // 若提早開局，同一個生成器只需完成剩餘部分，不等下一個閒置時段。
   while(!plan.ready)plan.steps.next();
   world.root.add(...plan.root.children.slice());
+  world.prebuilt=!!plan.prebuilt;
   world.artReady=true;
 }
+function addFieldStream(scene,tex){
+  const T=THREE;
+  const stream=new T.Mesh(new T.PlaneGeometry(5.6,14.2),new T.MeshPhongMaterial({
+    map:tex,bumpMap:tex,bumpScale:.019,specular:0x659c94,shininess:38,emissive:0x032726
+  }));
+  tex.anisotropy=8;stream.receiveShadow=true;
+  const waterTime={value:0};
+  stream.userData.animated=true;
+  stream.onBeforeRender=()=>{waterTime.value=performance.now()*.001};
+  stream.material.onBeforeCompile=shader=>{
+    shader.uniforms.waterTime=waterTime;
+    shader.fragmentShader="uniform float waterTime;\n"+shader.fragmentShader.replace("#include <map_fragment>",`
+      vec2 flow=vMapUv;
+      float ripple=sin(flow.y*152.0+waterTime*1.8+sin(flow.x*37.0+waterTime));
+      float wave=cos(flow.x*66.0+waterTime*1.5+cos(flow.y*89.0-waterTime*.87));
+      flow+=vec2(ripple*.003,wave*.0017);
+      diffuseColor*=texture2D(map,flow);
+      diffuseColor.rgb+=vec3(.36,.61,.49)*smoothstep(1.79,2.0,ripple+wave);
+    `);
+  };
+  stream.rotation.x=-Math.PI/2;stream.position.y=.012;scene.add(stream);
+}
+function fieldMaterial(world,grain){
+  const T=THREE,metal=world.id==="harbor";
+  return new T.MeshPhongMaterial({
+    map:grain,bumpMap:grain,bumpScale:metal?.009:world.id==="park"?.043:.028,
+    specular:metal?0x586370:0x24201e,shininess:metal?42:12,
+    vertexColors:true,side:T.DoubleSide
+  });
+}
+// Use the exact vertex buffers, cover groups and far indices from build-fields.
+function* installField(world,pack){
+  const T=THREE;
+  const texture=name=>{
+    const tex=new T.Texture(pack.images[name]);
+    if(name==="grain")tex.wrapS=tex.wrapT=T.RepeatWrapping;
+    else tex.colorSpace=T.SRGBColorSpace;
+    tex.anisotropy=name==="sky"?4:8;
+    tex.needsUpdate=true;
+    return tex;
+  };
+  const grain=texture("grain"),material=fieldMaterial(world,grain);
+  const vector=(data,i)=>new T.Vector3().fromArray(data,i);
+  const box=data=>new T.Box3(vector(data,0),vector(data,3));
+  for(const part of pack.groups){
+    const group=new T.Group();
+    group.name=part.name;
+    if(part.decor)group.userData.scenery=true;
+    if(!world.root.children.length&&pack.images.water)addFieldStream(group,texture("water"));
+    world.root.add(group);
+    if(!part.vertices)continue;
+    const geo=new T.BufferGeometry();
+    for(const [name,[array,width]] of Object.entries(part.attributes))geo.setAttribute(name,new T.BufferAttribute(array,width));
+    geo.setIndex(new T.BufferAttribute(part.index,1));
+    geo.boundingBox=box(part.bounds);
+    geo.boundingSphere=new T.Sphere(vector(part.bounds,6),part.bounds[9]);
+    const info={solids:part.solids.map(box)};
+    if(part.farIndex){
+      const far=new T.BufferGeometry();
+      for(const [key,attr] of Object.entries(geo.attributes))far.setAttribute(key,attr);
+      far.setIndex(new T.BufferAttribute(part.farIndex,1));
+      far.boundingSphere=geo.boundingSphere;far.boundingBox=geo.boundingBox;
+      info.lod={far,error:part.error};
+    }
+    fieldDetails.set(geo,info);
+    const mesh=new T.Mesh(geo,material);
+    mesh.castShadow=mesh.receiveShadow=true;
+    group.add(mesh);
+    yield;
+  }
+  battleFloor(world,null,grain,texture("floor"));
+  battleBackdrop(world,texture("sky"));
+  world.pack=null;
+  world.ready=world.prebuilt=true;
+}
 function* fieldArtSteps(world){
+  if(world.pack){
+    try{yield* installField(world,world.pack);return}
+    catch{world.root.clear();world.pack=null}
+  }
   const T=THREE,decor=new T.Group();
   decor.userData.scenery=true;
   world.root.add(decor);
@@ -13181,25 +13315,7 @@ function* ruins(items){
     c.fillStyle="#11565391";c.fill();c.lineWidth=2;c.strokeStyle="#a2ffdfcc";c.stroke();
   }
   const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;
-  const stream=new T.Mesh(new T.PlaneGeometry(5.6,14.2),new T.MeshPhongMaterial({
-    map:tex,bumpMap:tex,bumpScale:.019,specular:0x659c94,shininess:38,emissive:0x032726
-  }));
-  tex.anisotropy=8;stream.receiveShadow=true;
-  const waterTime={value:0};
-  stream.userData.animated=true;
-  stream.onBeforeRender=()=>{waterTime.value=performance.now()*.001};
-  stream.material.onBeforeCompile=shader=>{
-    shader.uniforms.waterTime=waterTime;
-    shader.fragmentShader="uniform float waterTime;\n"+shader.fragmentShader.replace("#include <map_fragment>",`
-      vec2 flow=vMapUv;
-      float ripple=sin(flow.y*152.0+waterTime*1.8+sin(flow.x*37.0+waterTime));
-      float wave=cos(flow.x*66.0+waterTime*1.5+cos(flow.y*89.0-waterTime*.87));
-      flow+=vec2(ripple*.003,wave*.0017);
-      diffuseColor*=texture2D(map,flow);
-      diffuseColor.rgb+=vec3(.36,.61,.49)*smoothstep(1.79,2.0,ripple+wave);
-    `);
-  };
-  stream.rotation.x=-Math.PI/2;stream.position.y=.012;scene.add(stream);
+  addFieldStream(scene,tex);
   for(let j=-6.5;j<=6.5;j++){
     const x=Math.sin(j*1.3)*1.12,z=j*46*14.2/768;
     const rock=cyl(x,.014,z,.415,.49,.056,stone(),7);
@@ -13764,12 +13880,7 @@ function* town(items){
     }
   }
 
-  const grain=yield* arenaRelief(world.id),metal=world.id==="harbor";
-  const batchMaterial=new T.MeshPhongMaterial({
-    map:grain,bumpMap:grain,bumpScale:metal?.009:world.id==="park"?.043:.028,
-    specular:metal?0x586370:0x24201e,shininess:metal?42:12,
-    vertexColors:true,side:T.DoubleSide
-  });
+  const grain=yield* arenaRelief(world.id),batchMaterial=fieldMaterial(world,grain);
   // 將散佈全場的裝飾分區，地圖另一端不必和近景一起繪製。可淡化的每件掩體仍各自獨立。
   const sectors=new Map();
   for(const o of decor.children.slice()){
@@ -13931,7 +14042,7 @@ function buildSceneryPass(root){
       box.union(g.boundingBox.clone().applyMatrix4(m.matrixWorld));
       scale=Math.max(scale,m.matrixWorld.getMaxScaleOnAxis());
     }
-    if(!lods.has(g))lods.set(g,sceneryLOD(g,fieldDetails.get(g)?.curves));
+    if(!lods.has(g))lods.set(g,fieldDetails.get(g)?.lod||sceneryLOD(g,fieldDetails.get(g)?.curves));
     const lod=lods.get(g);
     records.push({o,originals,box,near:g,far:lod?.far,error:(lod?.error||0)*scale});
   }
@@ -15882,8 +15993,7 @@ function segmentClear(ax,az,bx,bz){
   return true;
 }
 var LANE_POINTS=[[0,-0.2],[-2.85,-0.2],[2.25,-0.2],[0,-2.05],[2.25,-1.55],[-2.85,0.7],[2.3,1.55],[0,1.62],[-1.9,1.62],[1.95,2.35],[-2.85,-2.05],[2.45,0.55],[-0.55,-0.2],[1.6,-2.05],[-2.2,2.35]];
-function findPathInner(ax,az,bx,bz){
-  if(segmentClear(ax,az,bx,bz)) return [[bx,bz]];
+function navigationLanes(){
   var lanes=LANE_POINTS;
   if(currentBase==="home"){
     lanes=[[-1.46,-5.31],[-1.45,-3.12],[-.66,-2],[.76,-1.34],[.95,.43],[1,2.43],[.77,4.63],[.44,5.53],[-1.27,5.25],[1.84,5.73],[1.55,-2.18],[-2.43,3.78],[-1.2,.39]];
@@ -15901,6 +16011,16 @@ function findPathInner(ax,az,bx,bz){
       });
     });
   }
+  return lanes;
+}
+function findPathInner(ax,az,bx,bz){
+  if(segmentClear(ax,az,bx,bz)) return [[bx,bz]];
+  const nav=ghostNavigation();
+  if(!nav.lanes){
+    nav.lanes=navigationLanes();
+    nav.edges=unpackNavigation(nav.baked?.edges,nav.lanes.length**2);
+  }
+  const lanes=nav.lanes;
   var nodes=[[ax,az]].concat(lanes).concat([[bx,bz]]);
   var n=nodes.length, dist=[], prev=[], done=[];
   for(var i=0;i<n;i++){ dist.push(Infinity); prev.push(-1); done.push(false); }
@@ -15913,7 +16033,10 @@ function findPathInner(ax,az,bx,bz){
     if(u===n-1) break;
     for(var b=0;b<n;b++){
       if(done[b]||b===u) continue;
-      if(!segmentClear(nodes[u][0],nodes[u][1],nodes[b][0],nodes[b][1])) continue;
+      // Only connections between fixed waypoints are static. Both endpoints move.
+      const clear=nav.edges&&u>0&&b<n-1?nav.edges[(u-1)*lanes.length+b-1]:
+        segmentClear(nodes[u][0],nodes[u][1],nodes[b][0],nodes[b][1]);
+      if(!clear)continue;
       var d=dist[u]+Math.hypot(nodes[b][0]-nodes[u][0],nodes[b][1]-nodes[u][1]);
       if(d<dist[b]){ dist[b]=d; prev[b]=u; }
     }
@@ -15926,9 +16049,23 @@ function findPathInner(ax,az,bx,bz){
 /* 電腦鬼走的節點是 [x,z,腳底高度]。地圖換了才重建，單人與房主共用。
    樓梯由低到高排列，含入口與出口。樓板下方另有通道，不能只靠 x,z 猜樓層。 */
 var ghostNavCache;
+function unpackNavigation(data,n){
+  if(data?.n!==n||typeof data.bits!=="string")return null;
+  let bytes;
+  try{bytes=atob(data.bits)}catch{return null}
+  if(bytes.length!==Math.ceil(n/8))return null;
+  const flags=new Uint8Array(n);
+  for(let i=0;i<n;i++)flags[i]=(bytes.charCodeAt(i>>3)>>(i&7))&1;
+  return flags;
+}
 function ghostNavigation(){
-  if(ghostNavCache&&ghostNavCache.meshes===MESH_COLLIDERS)return ghostNavCache;
-  const nav={meshes:MESH_COLLIDERS,stairs:[],decks:[],patrol:[],grids:[]};
+  // applyMap replaces all collision boxes, including after a layout edit.
+  const asset=window.GameAssets?.navigation, count=MESH_COLLIDERS.length;
+  if(ghostNavCache?.meshes===MESH_COLLIDERS&&ghostNavCache.count===count&&ghostNavCache.asset===asset)return ghostNavCache;
+  const nav={meshes:MESH_COLLIDERS,count,asset,stairs:[],decks:[],patrol:[],grids:[]};
+  const baked=asset?.version===1&&asset.maps?.[currentBase];
+  if(baked&&baked.count===count&&baked.width===ROOM.x&&baked.depth===ROOM.z&&
+     MAP_ITEMS[currentBase].every(it=>it.curX===it.defX&&it.curZ===it.defZ&&it.curRot===0))nav.baked=baked;
   const item=currentBase==="home"?mapItemById("home","stairs2"):
              currentBase==="onepiece"?mapItemById("onepiece","cabin"):null;
   function point(x,z,y){
@@ -16014,8 +16151,9 @@ function ghostFloorPath(nav,level,a,b){
   const w=Math.ceil(ROOM.x*2/step),h=Math.ceil((ROOM.z+(deck?deck.edge:ROOM.z))/step);
   let grid=nav.grids[level];
   if(!grid){
-    const blocked=new Uint8Array(w*h);
-    for(const c of nav.meshes){
+    const saved=unpackNavigation(nav.baked?.floors?.[level],w*h);
+    const blocked=saved||new Uint8Array(w*h);
+    if(!saved)for(const c of nav.meshes){
       if(c.minY>=y+.38||c.maxY<=y+.08||(c.standable&&c.maxY<=y+.23))continue;
       const left=Math.max(0,Math.ceil((c.minX-.13+ROOM.x)/step));
       const right=Math.min(w-1,Math.floor((c.maxX+.13+ROOM.x)/step));
@@ -21595,7 +21733,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-327）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-328）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -23594,14 +23732,18 @@ function prepareGameAssets(battle,id=soloMapId||sharedMapId){
   if(G.phase!=="menu"||pcSession?.prep||mpLobbyPaused||mp.isHost&&mp.transport==="central")return;
   const target=battle&&battleOnly(id)&&!stationMaps[id].artReady?stationMaps[id]:null;
   const key=battle?(target?.id||"battle"):"classic";
-  if(assetJob?.key===key||target&&plannedField?.id===id&&plannedField.ready)return;
+  if(assetJob?.key===key||target&&plannedField?.id===id&&(plannedField.ready||plannedField.loading))return;
   cancelGameAssets();
   const plan=plannedField=target?planField(target):null;
   function* load(){
     yield* sharedAssetSteps(battle);
     if(plan)yield* plan.steps;
   }
-  queueGameAssets(key,load(),()=>G.phase==="menu"&&!mpLobbyPaused);
+  const schedule=()=>queueGameAssets(key,load(),()=>G.phase==="menu"&&!mpLobbyPaused);
+  if(plan?.loading)plan.loading.then(()=>{
+    if(plannedField===plan&&!plan.inRound&&G.phase==="menu"&&!pcSession?.prep&&!mpLobbyPaused)schedule();
+  });
+  else schedule();
 }
 // 伺服器只在每位真人都備妥後才排倒數。接續大廳的工作，不切換場景也不動碰撞資料。
 const stagedRound={};
@@ -23612,6 +23754,11 @@ async function warmRoundAssets(battle,id,isCurrent){
   cancelGameAssets();
   if(field)plannedField=plan||planField(world);
   const pending=plannedField,root=pending?.root||world.root;
+  if(pending?.loading){
+    pending.inRound=true;
+    await pending.loading;
+    if(!isCurrent())return;
+  }
   function* load(){
     yield* sharedAssetSteps(battle);
     if(pending&&!pending.ready)yield* pending.steps;
@@ -25451,16 +25598,18 @@ function duelDeckRoute(v,t){
 }
 function duelRoute(v,t){
   const step=.19,w=Math.ceil(ROOM.x*2/step),h=Math.ceil(ROOM.z*2/step);
-  let grid=duel.grid;
-  if(!grid||grid.expires<performance.now()){
-    let blocked=new Uint8Array(w*h);
-    for(let c of MESH_COLLIDERS){
+  const nav=ghostNavigation();
+  let grid=nav.battle;
+  if(!grid){
+    const saved=unpackNavigation(nav.baked?.battle,w*h);
+    const blocked=saved||new Uint8Array(w*h);
+    if(!saved)for(let c of MESH_COLLIDERS){
       if(c.minY>=.28||c.maxY<=.02||(c.standable&&c.maxY<=.21))continue;
       let x0=Math.max(0,Math.ceil((c.minX-.16+ROOM.x)/step)),x1=Math.min(w-1,Math.floor((c.maxX+.16+ROOM.x)/step));
       if(x1<x0)continue;
       for(let z=Math.max(0,Math.ceil((c.minZ-.16+ROOM.z)/step));z<h&&z*step<=c.maxZ+.16+ROOM.z;z++)blocked.fill(1,z*w+x0,z*w+x1+1);
     }
-    grid=duel.grid={blocked,expires:performance.now()+1000};
+    grid=nav.battle={blocked};
   }
   let start=clamp(Math.round((v.x+ROOM.x)/step),1,w-2)+w*clamp(Math.round((v.z+ROOM.z)/step),1,h-2);
   if(grid.blocked[start]){
@@ -25638,10 +25787,8 @@ for(const id of ["ruleHide","ruleFight"])$(id).onclick=()=>{
   if(!mp.isHost||mp.phase!=="lobby")return;
   duelChoice(id==="ruleFight");renderMpPlayers();mpBroadcast(mpLobbyMsg());mpPublishRoomListing();
 };
-function duelPrepare(msg){
+function duelSpawnCells(w,h,cell){
   // Use the largest connected floor area so both lines can reach the centre.
-  const pool=[],occupied=[],step=.32,w=Math.floor(ROOM.x*2/step),h=Math.floor(ROOM.z*2/step);
-  const cell=i=>[(i%w-(w-1)/2)*step,(Math.floor(i/w)-(h-1)/2)*step];
   const free=new Uint8Array(w*h);
   for(let i=0;i<free.length;i++){
     let [x,z]=cell(i);
@@ -25657,10 +25804,23 @@ function duelPrepare(msg){
     if(q.length>largest.length)largest=q;
   }
   const low=MESH_COLLIDERS.filter(c=>c.minY<.32&&c.maxY>.02&&c.maxY<=.21);
-  for(const i of largest){
-    const pt=cell(i),[x,z]=pt;
-    if(supportHeight(x,z,.22)<.025&&!low.some(c=>x>c.minX-.19&&x<c.maxX+.19&&z>c.minZ-.19&&z<c.maxZ+.19))pool.push(pt);
+  return largest.filter(i=>{
+    const [x,z]=cell(i);
+    return supportHeight(x,z,.22)<.025&&!low.some(c=>x>c.minX-.19&&x<c.maxX+.19&&z>c.minZ-.19&&z<c.maxZ+.19);
+  });
+}
+function duelSpawnPool(){
+  const step=.32,w=Math.floor(ROOM.x*2/step),h=Math.floor(ROOM.z*2/step);
+  const cell=i=>[(i%w-(w-1)/2)*step,(Math.floor(i/w)-(h-1)/2)*step];
+  const nav=ghostNavigation();
+  if(!nav.spawns){
+    const saved=nav.baked?.spawns;
+    nav.spawns=Array.isArray(saved)&&saved.length&&saved.every(i=>Number.isInteger(i)&&i>=0&&i<w*h)?saved:duelSpawnCells(w,h,cell);
   }
+  return nav.spawns.map(cell);
+}
+function duelPrepare(msg){
+  const pool=duelSpawnPool(),occupied=[];
 
   const mid=0,depth=ROOM.z*(currentBase==="office2"?.73:.82),anchors=[];
   msg.battle=true;msg.gear={};msg.hp={};msg.phase="seekPhase";msg.timeLeft=(DUEL_PREP_MS+DUEL_MS)/1000;msg.botStates={};
@@ -26218,8 +26378,17 @@ function soloLineup(){
 }
 $("soloSize").addEventListener("change",soloLineup);
 soloLineup();
-$("soloHuman").onclick=()=>startSoloBattle(false);
-$("soloGhost").onclick=()=>startSoloBattle(true);
+async function chooseSoloTeam(ghost){
+  const field=soloMapId||sharedMapId;
+  if(plannedField?.id===field&&plannedField.loading){
+    ensureAudio();
+    await plannedField.loading;
+    if(G.phase!=="menu"||plannedField?.id!==field||document.querySelector(".soloPanel").hidden)return;
+  }
+  startSoloBattle(ghost);
+}
+$("soloHuman").onclick=()=>chooseSoloTeam(false);
+$("soloGhost").onclick=()=>chooseSoloTeam(true);
 function startSoloBattle(ghost){
   ensureAudio();
   if(mp.roomCode||mp.transport||mp.peer||G.multi)mpLeaveRoom("");
@@ -28436,11 +28605,11 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<link rel="stylesheet" href="wifi.css?v=1219-327">
-<script src="wifi-game.js?v=1219-327"></script>
-<script src="wifi-offline.js?v=1219-327"></script>
-<script src="wifi-link.js?v=1219-327"></script>
-<script src="wifi.js?v=1219-327"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-328">
+<script src="wifi-game.js?v=1219-328"></script>
+<script src="wifi-offline.js?v=1219-328"></script>
+<script src="wifi-link.js?v=1219-328"></script>
+<script src="wifi.js?v=1219-328"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -28489,7 +28658,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-327";
+  var BUILD="1219-328";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

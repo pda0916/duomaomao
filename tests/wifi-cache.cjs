@@ -9,7 +9,7 @@ const {chromium} = require("playwright-core");
 
 async function main() {
   const prefix = "/duomaomao/";
-  const assets = ["arena.js", "wifi.js", "wifi-game.js", "wifi-link.js", "wifi-offline.js", "wifi.css",
+  const assets = ["arena.js", "game-assets.js", "wifi.js", "wifi-game.js", "wifi-link.js", "wifi-offline.js", "wifi.css",
     "vendor/qr.min.js", "wifi-qr.js"];
   const files = new Map();
   for (const name of ["index.html", "wifi-sw.js", ...assets]) {
@@ -96,9 +96,11 @@ async function main() {
       assert.equal(response.fromServiceWorker(), true);
       assert.equal(response.headers()["x-wifi-source"], "snapshot");
       assert.equal(await tab.evaluate(() => navigator.onLine), false);
+      await tab.waitForSelector("#bootCover", {state:"detached"});
       assert.deepEqual(errors, []);
       assert.equal(await tab.evaluate(async () => !!(
         document.querySelector("#game canvas") && document.querySelector('link[href^="wifi.css"]')?.sheet &&
+        window.GameAssets?.ready && typeof window.GameAssets.prepare === "function" &&
         window.Arena && window.WifiGame?.host && window.Wifi?.select && await window.WifiOffline?.ready()
       )), true, "離線時遊戲或 Wi-Fi 功能沒有載入");
     }

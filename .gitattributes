@@ -1,0 +1,3 @@
+# Download hashes include the exact bytes served by GitHub Pages.
+assets/*.bin binary
+assets/navigation.json text eol=lf

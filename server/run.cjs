@@ -174,9 +174,14 @@ async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
         contentType:'text/html; charset=utf-8',body:html,headers:{'Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'"}})
       return route.abort()
     })
-    await context.addInitScript(()=>{
+    // Share the local navigation tables with isolated rooms without enabling network requests.
+    let navigation=null
+    try{navigation=JSON.parse(read("assets/navigation.json"))}
+    catch{console.warn("Navigation asset unavailable, using live path calculations")}
+    await context.addInitScript(navigation=>{
+      if(navigation&&window.parent!==window)window.GameAssets={navigation}
       window.NoGpu=class{constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}setPixelRatio(){}setSize(){}render(){}}
-    })
+    },navigation)
     const page=await context.newPage()
     page.on('pageerror',e=>{if(errors.length<15){errors.push(e.message);console.error('engine',String(e.stack).slice(0,480))}})
     page.on('console',m=>{if(m.text().startsWith('room init'))console.error(m.text().slice(0,190))})
