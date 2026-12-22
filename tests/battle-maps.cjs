@@ -1,7 +1,7 @@
 // node tests/battle-maps.cjs [index.html] — two offline Edge clients, no server.
 const assert=require('node:assert/strict')
 const run=require('./grenade.cjs')
-const maps=['harbor','market','canyon','park']
+const maps=['harbor','market','canyon','park','bunker']
 
 function hooks({at}){
   const check=(ok,detail)=>{if(!ok)throw Error(currentBase+': '+detail)}
@@ -102,6 +102,7 @@ function hooks({at}){
       check(renderer.shadowMap.enabled&&prefs.arenaDetail==='high','manual high setting ignored')
     },
     solo:({id,ghost})=>{
+      $('mpName').value='Test a'
       chooseSolo(id)
       $('soloSize').value='4'
       $(ghost?'soloGhost':'soloHuman').click()
@@ -188,6 +189,10 @@ function validate(s,id,count){
   assert.deepEqual(s.guns.map(g=>g[0]),[2,3,4,4,3,2,5,7,6])
   assert(s.guns.slice(0,3).every(g=>g[2]>0)&&s.guns.slice(3,6).every(g=>g[2]<0))
   assert(s.guns.slice(6).every(g=>Math.abs(g[2])<3),'middle guns outside midfield')
+  if(id==='bunker'){
+    const xs=s.guns.slice(6).map(g=>g[1])
+    assert(Math.min(...xs)<-9&&Math.max(...xs)>9,'both outer lanes need a weapon')
+  }
   assert.equal(s.supplies.length,6)
 }
 

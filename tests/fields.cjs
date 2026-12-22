@@ -4,7 +4,7 @@ const {chromium}=require("playwright-core")
 const root=path.resolve(__dirname,"..")
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8")
   .replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
-const data=["navigation.json","harbor.bin","canyon.bin","market.bin","park.bin"]
+const data=["navigation.json","harbor.bin","canyon.bin","market.bin","park.bin","bunker.bin"]
 
 async function compare(id){
   const check=(ok,where)=>{if(!ok)throw Error(id+" "+where)}
@@ -102,7 +102,9 @@ async function run(){
     assert.deepEqual(requests,[])
     pause()
     await open()
-    await p.waitForFunction(()=>document.querySelector("#bootSkip:not(:disabled)")&&document.querySelector("#bootSize").textContent.includes("0.2 / 23.3"))
+    const mb=n=>(n/1e6).toFixed(1)
+    const bytes=data.map(name=>fs.statSync(path.join(root,"assets",name)).size)
+    await p.waitForFunction(size=>document.querySelector("#bootSkip:not(:disabled)")&&document.querySelector("#bootSize").textContent.includes(size),mb(bytes[0])+" / "+mb(bytes.reduce((a,b)=>a+b,0)))
     const box=await p.locator("#bootSkip").boundingBox()
     assert(box.y>0&&box.y+box.height<=530)
     if(process.env.BOOT_SCREENSHOT)await p.screenshot({path:process.env.BOOT_SCREENSHOT})
@@ -114,7 +116,7 @@ async function run(){
     await open()
     await finish()
     assert.deepEqual(requests,data.slice(1))
-    assert.equal(await p.evaluate(()=>Object.keys(GameAssets.navigation.maps).length),13)
+    assert.equal(await p.evaluate(()=>Object.keys(GameAssets.navigation.maps).length),16)
     for(const name of data.slice(1))console.log(await p.evaluate(compare,name.split(".")[0]))
     await open()
     await finish()
@@ -139,7 +141,7 @@ async function run(){
       if(!plannedField.ready||plannedField.prebuilt)throw Error("fallback")
     })
     assert.deepEqual(errors,[])
-    console.log("PASS invite, skip, partial cache, four full-detail fields, warm starts, fallback and private browsing")
+    console.log("PASS invite, skip, partial cache, five full-detail fields, warm starts, fallback and private browsing")
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

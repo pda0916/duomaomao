@@ -3,11 +3,12 @@
 (()=>{
   "use strict";
   const files=[
-    ["navigation.json",253335,"398902b40e736aa8d300eb175d2f0f734c2912da85f682a08e310bb04b2897c1"],
+    ["navigation.json",282211,"547383ac7e061ea92344f2aa2a15204a53bb765a02a70a345b219ec7a2de49b5"],
     ["harbor.bin",3788989,"b9a8e68bf1a59804aec33fcbb297c9a6c2a445724eee5d8ed4783f4b7a81f9d2"],
     ["canyon.bin",4983450,"36dc205d7ba8f0648d800fe7a4cc579b509a078d0fe61fc6d0b42aff7249904e"],
     ["market.bin",6393396,"840cc7b21db1da038d3867f5137e7c83b0c839c78a8df2260a7a8bf97db239a1"],
-    ["park.bin",7909928,"af18370a4f31b326200efff0b4980ab65922045c4ff41cef21b1c9a3c4dc2a53"]
+    ["park.bin",7909928,"af18370a4f31b326200efff0b4980ab65922045c4ff41cef21b1c9a3c4dc2a53"],
+    ["bunker.bin",4472128,"ddf3f925e8cebcdd64ce6cd69bd7b754df4a1b5a1c4fda868de323ccf474d258"]
   ];
   const total=files.reduce((n,f)=>n+f[1],0), bundles=new Map();
   const api=window.GameAssets ||= {};

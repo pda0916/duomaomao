@@ -154,7 +154,7 @@ async function run(){
         choice.click()
         if(start)$('mpStart').click()
       },[id,start])
-      for(const [id,name] of [['harbor','鋼鐵倉庫'],['market','鐘樓小鎮'],['canyon','黃沙古城'],['park','雨林遺跡']]){
+      for(const [id,name] of [['harbor','鋼鐵倉庫'],['market','鐘樓小鎮'],['canyon','黃沙古城'],['park','雨林遺跡'],['bunker','血戰迴廊']]){
         await pick(id)
         for(const i of [0,1])await check(i,v=>v.mode&&v.map===name,name)
         await list[0].evaluate(()=>$('ruleHide').click())

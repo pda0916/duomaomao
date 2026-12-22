@@ -78,7 +78,10 @@ async function main(){
     })
     await p.goto("https://localhost/",{timeout:90000})
     fs.mkdirSync(path.join(root,"assets"),{recursive:true})
-    for(const id of ["canyon","harbor","market","park"]){
+    const fields=["canyon","harbor","market","park","bunker"]
+    const requested=process.argv.slice(2)
+    for(const id of requested.length?requested:fields){
+      assert(fields.includes(id),"Unknown battle field "+id)
       blocks=[];textures={}
       const {groups,generated}=await p.evaluate(id=>window.extract(id),id)
       assert(textures.floor&&textures.sky&&textures.grain&&!!textures.water===(id==="park"))
