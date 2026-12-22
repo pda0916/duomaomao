@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-333">
+<meta name="build-version" content="1219-334">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -475,7 +475,7 @@ if(!wifiEntry){
     get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
   }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-333";
+  script.src="game-assets.js?v=1219-334";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1291,7 +1291,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-333</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-334</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6382,7 +6382,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-333"></script>
+<script src="arena.js?v=1219-334"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -6542,6 +6542,42 @@ function mapSpeedMul(){ if(currentBase==="vale"||battleOnly(currentBase))return 
 function mapPoster(art){
   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="540" height="300" viewBox="0 0 540 300">'+art+'</svg>';
   return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+}
+
+// 封面共用的光影、星芒和窗格，主景留在中間，適合直式卡片與房間的小圖。
+function scenePoster(top,bottom,art){
+  return mapPoster(`<defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient>
+  <linearGradient id="gold" x2=".25" y2="1"><stop stop-color="#fff6aa"/><stop offset=".45" stop-color="#ffbf2d"/><stop offset="1" stop-color="#f26a13"/></linearGradient>
+  <linearGradient id="aqua" x2=".2" y2="1"><stop stop-color="#dcffff"/><stop offset=".45" stop-color="#21dcfc"/><stop offset="1" stop-color="#1566da"/></linearGradient>
+  <path id="spark" d="M0-18Q2-2 15 0Q2 2 0 18Q-2 2-15 0Q-2-2 0-18" fill="#fff"/>
+  <pattern id="windows" width="28" height="34" patternUnits="userSpaceOnUse"><rect width="28" height="34" fill="#212354"/><path fill="#6ceafe" d="M4 3h7v10H4zM17 19h7v10h-7Z"/><path fill="#ffcc53" d="M17 3h7v10h-7z"/></pattern>
+  </defs><rect width="540" height="300" fill="url(#sky)"/>${art}`);
+}
+
+// 角色展示台只改模型比例。保留原來的局部座標，供落腳點與碰撞盒使用。
+const displayFrames=new WeakMap();
+function roundDisplay(group,shoulder,head){
+  group.userData.roundDisplay=true;
+  for(const mesh of group.children){
+    if(!mesh.isMesh||mesh.children.length)continue;
+    const p=mesh.position;
+    // 靠近頭部的五官、頭飾與頭一起放大，外伸的配件只做少量調整。
+    const mix=THREE.MathUtils.smoothstep(p.y,shoulder,head);
+    const center=1-THREE.MathUtils.smoothstep(Math.hypot(p.x,p.z),head*.35,head*.68);
+    const width=1.065+.17*mix*center;
+    mesh.updateMatrix();
+    displayFrames.set(mesh,mesh.matrix.clone());
+    p.x*=width;p.z*=width;
+    mesh.scale.x*=width;mesh.scale.z*=width;
+    if(mesh.material?.isMeshStandardMaterial&&!mesh.material.map){
+      mesh.material.roughness=Math.min(mesh.material.roughness,.51);
+    }
+  }
+}
+function contactFrame(mesh){
+  const frame=displayFrames.get(mesh);
+  return frame?new THREE.Matrix4().multiplyMatrices(mesh.parent.matrixWorld,frame):mesh.matrixWorld;
 }
 
 function buildVale(){
@@ -6946,6 +6982,7 @@ function buildVale(){
     if(i===7)tree(deco,-1.4,-.95,"green",.78);
     let turn=new THREE.Group();turn.position.y=.55;turn.rotation.y=Math.atan2(-p.x,-p.z);g.add(turn);
     BUILDERS[i](turn);
+    roundDisplay(turn,.56,1.28);
     /* 名牌：屬性＋名字，朝中央 */
     const plate=canvasTex(512,128,ctx=>{
       ctx.fillStyle="#1d2447";ctx.fillRect(0,0,512,128);
@@ -6992,6 +7029,7 @@ function buildVale(){
   let tube=orb(king,0,1.84,-.54,.14,.64,.14,PV);tube.rotation.x=.55;
   orb(king,0,2.22,-.36,.15,.15,.15,PV);orb(king,0,1.46,-.44,.16,.16,.16,PV);
   [[0,.55,-.47,.21],[0,.1,-.76,.26],[0,-.34,-.7,.28],[0,-.66,-.32,.26],[0,-.74,.2,.22],[0,-.6,.62,.16]].forEach(t=>orb(king,t[0],t[1],t[2],t[3],t[3]*1.25,t[3],PV));
+  roundDisplay(king,1.29,1.73);
   king.traverse(m=>{m.userData.noCollider=true});
   /* 紫色光環＋浮空水晶＋光柱 */
   let aura=new THREE.Group();aura.position.y=.45;R.add(aura);
@@ -7318,6 +7356,7 @@ function buildOnePiece(){
     pedestal(g,name,color);
     let ch=new THREE.Group();ch.position.y=.5;g.add(ch);
     build(ch);
+    roundDisplay(ch,1.15,1.45);
     /* 朝向中央（魯夫朝南迎客） */
     g.rotation.y=key==="luffy"?0:Math.atan2(-x,-z);
     return ch;
@@ -8232,6 +8271,7 @@ function buildInfinityCastle(){
     let top=pedestal(g,name,color,low);
     let ch=new THREE.Group();ch.position.y=top;ch.rotation.y=faceRy;ch.scale.setScalar(scale||1);
     g.add(ch);build(ch);
+    roundDisplay(ch,.84,1.06);
     /* 躲藏點高度跟著樓層（電腦鬼才會走樓梯上來查） */
     let spot=MAP_SPOTS["infinity"][MAP_SPOTS["infinity"].length-1];
     spot.peek[1]=floorY+top;spot.eye[1]=floorY+top+.55;
@@ -9214,6 +9254,41 @@ function paintCamouflage(set, palette){
 }
 /* 每個部位各自一張完整貼圖、各自完整 UV，不做圖集分格、也不做上下分區共用：
    任何一筆只寫進被碰到那個部位的貼圖，其他部位完全不受影響。 */
+// 只有這六張主題地圖使用圓潤造型。切換地圖時同步現有角色，後加入的人也沿用。
+const cartoonMaps=new Set(["vale","onepiece","infinity","marvelhq","marvelcity","marvelspace"]);
+let cartoonMode=false;
+function selectCharacterLook(id){
+  const next=cartoonMaps.has(id);
+  if(next===cartoonMode)return;
+  cartoonMode=next;
+  for(const kid of [player,seeker,menuMini,...hiders])kid.fitLook();
+  for(const r of Object.values(mp.remotes))r.kid?.fitLook();
+}
+
+// 共用一張表情貼圖，只在選單和對戰使用。躲藏時整個頭仍能塗上保護色。
+let smileMaterial;
+function cartoonSmile(){
+  if(smileMaterial)return smileMaterial;
+  const tex=canvasTex(1024,512,c=>{
+    c.fillStyle="#fff";c.fillRect(0,0,1024,512);
+    function oval(x,y,w,h,color){
+      c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);c.fill();
+    }
+    for(const side of [-1,1]){
+      const x=256+side*68;
+      oval(x,267,21,32,"#241b39");
+      oval(x,279,15,14,"#53336c");
+      oval(x-6,254,8,10,"#ffffff");
+      oval(x+7,279,4,4,"#ffc4e9");
+      oval(256+side*102,306,18,9,"#ff9d9b");
+    }
+    c.strokeStyle="#331832";c.lineWidth=8;c.lineCap="round";
+    c.beginPath();c.moveTo(231,298);c.bezierCurveTo(241,320,271,320,281,298);c.stroke();
+  });
+  smileMaterial=mat(0xffffff,.68,{map:tex});
+  return smileMaterial;
+}
+
 function makeKid(opts){
   /* opts: body, skin, scale（照 U 版示意圖：圓球頭約佔總高三成、寬圓長身體、
      粗長手臂貼身垂下、粗直雙腿圓腳掌，全部空白無五官無關節一體成型，
@@ -9309,16 +9384,46 @@ function makeKid(opts){
     var o=new THREE.Mesh(new THREE.SphereGeometry(1,18,12),ink);
     o.position.set(x,y,z);o.scale.set(w,h,d);ghost.add(o);return o;
   }
+  const eyes=[];
   [-1,1].forEach(function(side){
     var eye=hollow(side*.153,1.147,.268,.085,.147,.048);
     eye.rotation.y=side*.43;eye.rotation.z=side*-.135;
     var glint=ball(.022,0xc9ffff,side*.153-.012,1.18,.318);
     glint.material=new THREE.MeshBasicMaterial({color:0xc9ffff});ghost.add(glint);
+    eyes.push({eye,glint,side});
   });
-  hollow(0,.89,.303,.061,.094,.022);
+  const mouth=hollow(0,.89,.303,.061,.094,.022);
   var mitts=[armL,armR].map(function(arm){
     var mitt=ball(.091,0xb8eeff,0,-.417,0);mitt.scale.y=1.28;arm.add(mitt);return mitt;
   });
+  const paintHead=headBall.material;
+  function refreshFace(){
+    // 隱形期間沿用暫時的半透明材質，等效果結束再換回。
+    if(headBall.material!==paintHead&&headBall.material!==smileMaterial)return;
+    headBall.material=cartoonMode&&(opts.menu||duel)?cartoonSmile():paintHead;
+  }
+  function fitLook(){
+    const st=curStyle,round=cartoonMode;
+    // 保留兩款造型的頭頂高度、腳底和握槍支點，手腳仍只有一個上色面。
+    const radius=round?(styleName==="X"?.38:.282):st.headR;
+    const k=radius/st.headR;
+    head.position.y=st.headY+st.headR-radius;
+    headBall.scale.set(k,k,st.headZ*k);
+    torso.scale.set(round?1.08:1,round?.93:1,st.torsoZ*(round?1.14:1));
+    for(const pivot of [armL,armR,legL,legR]){
+      const {mesh,isLeg}=pivot.userData;
+      mesh.scale.x=round?1.13:1;
+      mesh.scale.z=(isLeg?1.04:.92)*mesh.scale.x;
+    }
+    ghost.scale.set(round?1.105:1,1,round?1.07:1);
+    for(const {eye,glint,side} of eyes){
+      eye.scale.set(round?.099:.085,round?.122:.147,.048);
+      eye.rotation.z=side*(round?-.05:-.135);
+      glint.scale.setScalar(round?1.45:1);
+    }
+    mouth.scale.set(round?.067:.061,round?.056:.094,.022);
+    refreshFace();
+  }
   var normal=[head,torso,legL,legR,armL.userData.mesh,armR.userData.mesh,tail,tailTip].filter(Boolean);
   /* 切換鬼形態時躲的人頭/身體/手腳一起隱藏，鬼幽靈維持原樣 */
   function setGhost(v){
@@ -9353,10 +9458,11 @@ function makeKid(opts){
     for(const pivot of [armL,armR,legL,legR])shapeLimb(pivot,st);
     if(ghost.visible)setGhost(true);
     kidObj.style=styleName;
+    fitLook();
   }
   var kidObj={ group:g, body:body, head:head, armL:armL, armR:armR, legL:legL, legR:legR, tail:tail, ghost:ghost, setGhost:setGhost,
-           style:"U", setStyle:setStyle };
-  if(opts.style==="X") setStyle("X");
+           style:"U", setStyle:setStyle, fitLook, refreshFace };
+  if(opts.style==="X") setStyle("X"); else if(cartoonMode) fitLook();
   setGhost(!!opts.ghost);
   g.scale.setScalar(s);
   return kidObj;
@@ -9430,7 +9536,7 @@ var hiders = hiderDefs.map(function(d){
   return c;
 });
 /* 選單裡站在地毯上的小小人物（全白，還沒躲、還沒上保護色） */
-var menuMini = makeKid({ body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:false, tail:false, scale:0.588*SIZE_RATIO, paintSet:paintParts });
+var menuMini = makeKid({ menu:true, body:0xffffff, pants:0xffffff, skin:0xffffff, hair:0xffffff, ears:false, tail:false, scale:0.588*SIZE_RATIO, paintSet:paintParts });
 menuMini.group.position.set(-0.85,0,1.15); menuMini.group.rotation.y=0.7;
 scene.add(menuMini.group);
 /* 我的造型選擇（U版/X版）：記在本機，下次開啟維持；姿勢列左邊兩顆按鈕直接切換 */
@@ -10738,6 +10844,7 @@ function galleryFinish(W,shell){
         if(q>0)bit.position.z=Math.max(z,r*dome.scale.z*Math.sqrt(q)+.003)
       }
     }
+    roundDisplay(g,.92,1.05);
     g.traverse(m=>{
       if(!m.isMesh||!m.material.isMeshStandardMaterial)return;
       m.material.roughness=Math.min(.41,m.material.roughness);
@@ -11172,20 +11279,24 @@ function buildMarvelHQ(){
   var navyC=["#2c3648","#f2b705","#b01e24","#e8ecf4"],redC=["#b01e24","#f2b705","#2c3648","#ffffff"],
       blueC=["#2456a6","#ffffff","#c1272d","#d8e4f4"],goldC=["#f2b705","#8a6a1a","#2c3648","#fff3cc"],
       greenC=["#18c37a","#0a5a3a","#f2b705","#d8ffe8"];
-  var thumbTex=canvasTex(512,288,function(c,w,h){
-    c.fillStyle="#16233f";c.fillRect(0,0,w,h);
-    c.fillStyle="#57b8d8";c.beginPath();c.arc(256,92,58,0,7);c.fill();
-    c.fillStyle="#57c785";c.beginPath();c.ellipse(232,76,30,17,.5,0,7);c.fill();
-    c.beginPath();c.ellipse(282,112,24,14,-.4,0,7);c.fill();
-    c.strokeStyle="#f2b705";c.lineWidth=7;c.beginPath();c.ellipse(256,96,92,26,-.3,0,7);c.stroke();
-    c.fillStyle="#2c3648";c.fillRect(20,150,472,44);
-    c.fillStyle="#f2b705";c.fillRect(20,144,472,7);
-    ["#b01e24","#2456a6","#8a94a6","#3fae4a","#c1272d","#22242a"].forEach(function(col,i){
-      c.fillStyle=col;c.beginPath();c.arc(66+i*76,196,21,0,7);c.fill();c.fillRect(48+i*76,214,36,32);});
-    c.fillStyle="#a01820";c.fillRect(216,238,80,50);
-    c.fillStyle="#f2b705";c.beginPath();c.arc(256,256,17,0,7);c.fill();
-  });
-  W.thumb=thumbTex.image.toDataURL("image/jpeg",.85);
+  W.thumb=scenePoster("#071437","#186bd4",`
+<defs><pattern id="grid" width="27" height="27" patternUnits="userSpaceOnUse"><path stroke="#60e8ff" opacity=".36" fill="none" d="M0 27V0H27"/></pattern></defs>
+<rect width="540" height="300" fill="url(#grid)"/>
+<path d="M0 0H124L68 80V196L150 300H0ZM540 0H416L472 80V196L390 300H540Z" fill="#111837"/>
+<path d="M97 0L40 80V199L118 300M445 0L502 80V199L427 300" stroke="#2ffbfc" stroke-width="9" fill="none"/>
+<ellipse cx="270" cy="279" rx="197" ry="40" fill="#122456" stroke="#69ebff" stroke-width="6"/>
+<ellipse cx="270" cy="272" rx="131" ry="17" fill="#4ceafa"/>
+<circle cx="270" cy="132" r="119" fill="#093a8c" stroke="#48fdff" stroke-width="7"/>
+<g fill="none" stroke="#14bbff" stroke-width="4" transform="rotate(18 270 133)"><ellipse cx="270" cy="132" rx="65" ry="117"/><ellipse cx="270" cy="132" rx="118" ry="52"/><path d="M270 13V249M151 132H389"/></g>
+<path fill="#21e7d4" d="M185 56L212 35 276 35 250 56 261 86 238 107 226 89 183 94ZM288 57L331 36 374 83 356 99 329 83 309 116 278 87ZM190 140L270 162 237 227 219 211Z"/>
+<g stroke="#151635" stroke-width="9" stroke-linejoin="round">
+ <path fill="url(#gold)" d="M245 138L43 72 78 131 115 146 87 148 122 189 237 216H306L422 189 455 148 428 146 463 131 497 72 295 138Z"/>
+ <path fill="#df2042" d="M270 60L363 114 337 206 270 266 203 206 177 114Z" stroke="#fff4ba"/>
+ <path fill="#981d44" stroke="none" d="M270 66L357 116 333 203 270 259Z"/>
+ <path fill="#fff9ce" d="M283 86L213 170H254L239 231 327 134H281Z" stroke-width="6"/>
+</g>
+<path d="M84 108L166 135M455 108L374 135" stroke="#fffad2" stroke-width="7"/>
+<use href="#spark" x="193" y="44"/><use href="#spark" x="358" y="206"/><use href="#spark" x="443" y="59"/>`);
   const floorTex=galleryPaint("gallery-marble",512,512,(c,w,h,r)=>{
     c.fillStyle="#8291a3";c.fillRect(0,0,w,h);
     for(let x=0;x<w;x+=128)for(let y=0;y<h;y+=128){
@@ -11447,21 +11558,27 @@ function buildMarvelCity(){
   var brickC=["#a85a44","#7a3f30","#e8d8c8","#5a6a7a"],glassC=["#57b8d8","#2c5a7a","#d8f0fa","#3a4a66"],
       taxiC=["#f2b705","#22242a","#57b8d8","#ffffff"],stoneC=["#c8c0b0","#9a9284","#e8e2d4","#6a6458"],
       policeC=["#2456a6","#ffffff","#c1272d","#22242a"],redCarC=["#c1272d","#22242a","#57b8d8","#f7f2e6"];
-  var thumbTex=canvasTex(512,288,function(c,w,h){
-    c.fillStyle="#8fd0f2";c.fillRect(0,0,w,h);
-    c.fillStyle="rgba(255,255,255,.95)";
-    [[80,42],[250,30],[420,48]].forEach(function(q){
-      for(var j=0;j<3;j++){c.beginPath();c.ellipse(q[0]+j*40-40,q[1],42,17,0,0,7);c.fill();}});
-    ["#a85a44","#57b8d8","#c8c0b0","#8a5a6a","#3a6a8a"].forEach(function(col,i){
-      var bh=150+(i%3)*34;c.fillStyle=col;c.fillRect(14+i*100,238-bh,86,bh);
-      c.fillStyle="#fff3cc";
-      for(var r=0;r<6;r++)for(var k=0;k<3;k++)c.fillRect(26+i*100+k*26,252-bh+r*28,16,19);});
-    c.fillStyle="#353a42";c.fillRect(0,238,w,50);
-    c.fillStyle="#ffffff";for(var j=0;j<7;j++)c.fillRect(24+j*72,258,42,8);
-    c.fillStyle="#f2b705";c.fillRect(196,244,104,30);
-    c.fillStyle="#c1272d";c.fillRect(356,246,92,28);
-  });
-  W.thumb=thumbTex.image.toDataURL("image/jpeg",.85);
+  W.thumb=scenePoster("#71145b","#ff5545",`
+<circle cx="261" cy="134" r="116" fill="url(#gold)"/>
+<path fill="#ffba47" d="M260 203L0 91V40ZM272 230L99 0H137ZM298 198L417 0H472ZM235 192L540 9V65Z"/>
+<path fill="#a93156" d="M0 99H164V64H209V139H312V91H344V63H392V174H540V300H0Z"/>
+<path fill="url(#windows)" d="M0 0H49L72 85H128L176 209H368L421 65H471L489 0H540V300H0Z"/>
+<path d="M0 214L257 171 540 200V300H0Z" fill="#222044"/>
+<path fill="#ffbd24" d="M0 278L173 221 0 246ZM516 300L398 227 540 266ZM13 300L174 249 100 300Z"/>
+<g transform="rotate(-8 270 180)" stroke="#241631" stroke-width="10" stroke-linejoin="round">
+ <path d="M223 102L235 66H298L314 102Z" fill="#fff7c6"/>
+ <path d="M116 218V270H177V212M370 214V270H430V214" fill="#130f26"/>
+ <path d="M95 234L104 176 154 154 185 92 350 92 383 154 431 167 446 234 281 246Z" fill="url(#gold)"/>
+ <path fill="#2c477d" d="M173 153L198 106H337L361 153Z" stroke-width="6"/>
+ <path fill="#79ebff" stroke="none" d="M208 110H287L231 149H181ZM300 110H321L265 149H242Z"/>
+ <path stroke-width="6" fill="#fffbd2" d="M109 178L193 192 185 215 116 208ZM429 178L346 191 355 214 430 203Z"/>
+ <path fill="#201730" d="M213 197H328L310 224H231Z"/>
+ <path d="M229 205H307M238 215H301" stroke="#7585b8" stroke-width="4"/>
+ <path fill="#fff9d2" d="M285 158H258L244 178H264L257 193 299 169H275Z" stroke-width="3"/>
+ <path d="M105 232H438" stroke="#dbedff" stroke-width="9"/>
+</g>
+<path fill="#fff" d="M52 16L178 98 113 29 95 48ZM382 100L475 13 461 55 501 49ZM0 147L132 219 44 184ZM540 126L410 176 540 145Z"/>
+<use href="#spark" x="126" y="210"/><use href="#spark" x="400" y="166"/>`);
   const walkTex=galleryPaint("street-tile",512,512,(c,w,h,r)=>{
     c.fillStyle="#7c8694";c.fillRect(0,0,w,h);
     for(let y=0;y<h;y+=64)for(let x=y%128?-64:0;x<w;x+=128){
@@ -11769,24 +11886,29 @@ function buildMarvelSpace(){
   var W=createWorld("marvelspace","漫威太空站","太空英雄基地・反應爐・飛船甲板",[0,7.45],[-9.8,7.45]),root=W.root;
   var techC=["#22304a","#57e8ff","#f2b705","#d8f4ff"],violetC=["#3a2a5e","#b48ce8","#57e8ff","#f0e8ff"],
       redC=["#5e1a24","#ff5a6a","#f2b705","#ffe8ec"],greenC=["#14382a","#18c37a","#f2b705","#d8ffe8"];
-  var thumbTex=canvasTex(512,288,function(c,w,h){
-    c.fillStyle="#0a1026";c.fillRect(0,0,w,h);
-    c.fillStyle="#ffffff";
-    for(var i=0;i<110;i++)c.fillRect(i*173%512,i*i*37%288,3,3);
-    c.fillStyle="#3d8fd9";c.beginPath();c.arc(448,52,44,0,7);c.fill();
-    c.fillStyle="#57c785";c.beginPath();c.ellipse(432,40,20,11,.5,0,7);c.fill();
-    var gr=c.createRadialGradient(256,132,10,256,132,92);
-    gr.addColorStop(0,"#ffffff");gr.addColorStop(.4,"#9df3ff");gr.addColorStop(1,"rgba(87,184,216,0)");
-    c.fillStyle=gr;c.beginPath();c.arc(256,132,92,0,7);c.fill();
-    c.strokeStyle="#57e8ff";c.lineWidth=8;c.strokeRect(206,52,100,160);
-    c.strokeStyle="#f2b705";c.lineWidth=6;
-    c.beginPath();c.ellipse(256,140,142,40,-.3,0,7);c.stroke();
-    c.fillStyle="#22304a";c.fillRect(0,238,w,50);
-    c.fillStyle="#57e8ff";c.fillRect(0,232,w,6);
-    ["#b01e24","#2456a6","#3fae4a","#f2b705"].forEach(function(col,i){
-      c.fillStyle=col;c.beginPath();c.arc(70+i*124,214,17,0,7);c.fill();});
-  });
-  W.thumb=thumbTex.image.toDataURL("image/jpeg",.85);
+  W.thumb=scenePoster("#150d45","#691d85",`
+<defs><pattern id="stars" width="123" height="84" patternUnits="userSpaceOnUse"><path d="M23 24h4v4h-4ZM86 52h7v7h-7ZM54 77h3v3h-3Z" fill="#fff"/></pattern></defs>
+<rect width="540" height="300" fill="url(#stars)"/>
+<path fill="#6233bb" d="M0 300L0 199 448 0 162 178 540 45 114 300Z"/>
+<circle cx="436" cy="150" r="84" fill="url(#gold)"/>
+<path d="M365 114L519 157 515 177 356 133ZM362 183L477 217Q391 262 362 183Z" fill="#fb5a37"/>
+<path d="M359 118Q238 63 361 112C417 135 563 174 554 198Q536 229 320 133" fill="none" stroke="#fff1b4" stroke-width="9"/>
+<path d="M0 200Q85 166 310 300H0Z" fill="url(#aqua)" stroke="#8cffff" stroke-width="7"/>
+<g transform="translate(270 133) rotate(57)">
+ <path d="M-26 80Q-52 141 0 282Q56 139 26 80Z" fill="#09eafa"/>
+ <path d="M-16 91L0 221 16 91Z" fill="#fff"/>
+ <g stroke="#171337" stroke-width="9" stroke-linejoin="round">
+  <path d="M-48 1Q-114 60-116 144L-42 95H42L116 144Q111 56 48 1Z" fill="#fa2351"/>
+  <path d="M-29 66H29L35 111H-35Z" fill="#855ed2"/>
+  <path d="M0-140C-66-87-84 11-44 92H44C84 11 66-87 0-140Z" fill="#fff4fa"/>
+  <path d="M0-140Q25-55 18 47L0 92H44Q93-34 0-140" fill="#aec8fc" stroke="none"/>
+  <path d="M-44-76Q-25-125 0-141Q27-122 45-76Z" fill="#ff385b"/>
+  <circle cy="-15" r="35" fill="url(#aqua)"/>
+  <path d="M-50 60H49M0 41V117"/>
+ </g>
+ <path d="M-20-9L1-33" stroke="white" stroke-width="9"/>
+</g>
+<use href="#spark" x="81" y="119"/><use href="#spark" x="413" y="56"/><use href="#spark" x="329" y="224"/>`);
   const floorTex=galleryPaint("station-deck",512,512,(c,w,h)=>{
     c.fillStyle="#091328";c.fillRect(0,0,w,h);
     for(let x=0;x<w;x+=128)for(let y=0;y<h;y+=128){
@@ -14603,13 +14725,14 @@ function addLandingFaces(group){
     if(!geo.boundingBox) geo.computeBoundingBox();
     var bounds=geo.boundingBox, size=bounds.getSize(new THREE.Vector3());
     if(size.x<0.15 || size.z<0.15) return;
-    var axis=new THREE.Vector3(0,1,0).transformDirection(m.matrixWorld);
+    const frame=contactFrame(m);
+    var axis=new THREE.Vector3(0,1,0).transformDirection(frame);
     if(axis.y<0.97) return;
     var center=bounds.getCenter(new THREE.Vector3());
     center.y=bounds.max.y;
-    center.applyMatrix4(m.matrixWorld);
+    center.applyMatrix4(frame);
     if(center.y<0.10 || center.y>stationLandingLimit()) return;   /* 12 公分低平台也要能站、能走上去 */
-    var right=new THREE.Vector3(1,0,0).transformDirection(m.matrixWorld);
+    var right=new THREE.Vector3(1,0,0).transformDirection(frame);
     SURFACES.push({shape:hideShape(m),top:center.y,x:center.x,z:center.z,ux:right.x,uz:right.z,hw:size.x/2,hd:size.z/2});
   });
 }
@@ -14622,7 +14745,11 @@ function addMeshColliders(group){
     if(!m.isMesh) return;
     if(m.userData && m.userData.noCollider) return;   /* 裝飾圓環等不生成碰撞 */
     if(m.material && m.material.transparent && m.material.opacity<0.6) return;
-    var bb=new THREE.Box3().setFromObject(m);
+    var bb;
+    if(displayFrames.has(m)){
+      if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();
+      bb=m.geometry.boundingBox.clone().applyMatrix4(contactFrame(m));
+    }else bb=new THREE.Box3().setFromObject(m);
     if(!isFinite(bb.min.x)) return;
     var sx=bb.max.x-bb.min.x, sy=bb.max.y-bb.min.y, sz=bb.max.z-bb.min.z;
     if(sy<0.04) return;                       /* 地板貼紙/膠帶/薄片不擋 */
@@ -14645,6 +14772,7 @@ function applyMap(base, state){
   if(!Object.prototype.hasOwnProperty.call(stationMaps,base))base="home";
   if(battleOnly(base)&&!mp.battle)base=sharedMapId;
   currentBase=base;
+  selectCharacterLook(base);
   setOfficeSize(base==="office"&&(!state||state.officePlan===2));
   if(MAP_BOUNDS[base]){ ROOM.x=MAP_BOUNDS[base][0]; ROOM.z=MAP_BOUNDS[base][1]; ROOM.h=MAP_BOUNDS[base][2]||3; }
   const wasArena=!!activeStation?.battleOnly;
@@ -16859,6 +16987,7 @@ function resetCommon(){
   $("killAward").replaceChildren();
   duelCleanup();
   duel=null;document.body.classList.remove("fighting");$("battleHUD").hidden=true;
+  player.refreshFace();
   if(typeof specClear==="function") specClear();
   resumePlay();stopInput();clearFade();gameTasks=[];exposure=0;firstPerson=true;
   shakingFurniture.forEach(function(angle,group){group.rotation.z=angle;});
@@ -21829,7 +21958,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-333）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-334）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -25979,9 +26108,11 @@ function duelBegin(msg){
   duel.moves=new Map();duel.packed=new Set();duel.flushIn=0;
   duel.gear={...msg.gear};duel.drops=msg.drops||[];duel.models=duel.drops.map(createDuelDrop);
   G.mpFound=duel.hp[mp.myId]===0;G.hiddenSpot=null;G.pose=0;
+  player.refreshFace();
   playerHand.visible=true;player.swingT=0;player.setGhost(mpIsSeekerId(mp.myId));
   for(const p of mp.players){
     let r=mp.remotes[p.id];if(!r)continue;
+    r.kid.refreshFace();
     if(!msg.restore)r.face=mpIsSeekerId(p.id)?0:Math.PI;
     r.hidden=false;r.found=!duel.hp[p.id];r.kid.flattenDone=r.found;r.kid.hand.visible=true;
     if(r.found)r.kid.group.visible=false;
@@ -28714,11 +28845,11 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<link rel="stylesheet" href="wifi.css?v=1219-333">
-<script src="wifi-game.js?v=1219-333"></script>
-<script src="wifi-offline.js?v=1219-333"></script>
-<script src="wifi-link.js?v=1219-333"></script>
-<script src="wifi.js?v=1219-333"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-334">
+<script src="wifi-game.js?v=1219-334"></script>
+<script src="wifi-offline.js?v=1219-334"></script>
+<script src="wifi-link.js?v=1219-334"></script>
+<script src="wifi.js?v=1219-334"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -28767,7 +28898,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-333";
+  var BUILD="1219-334";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

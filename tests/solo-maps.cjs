@@ -6,6 +6,7 @@ function hooks(){
     home:()=>goMenu(),
     state:()=>({
       view:document.querySelector('.homeGrid').dataset.view,
+      rounded:player.ghost.scale.x>1,paintable:player.head.children[0].material===paintParts.head.material,
       current:currentBase,mode:G.mode,classic:$('classicMapName').textContent,
       battle:$('soloMapName').textContent,room:mp.roomCode,roomMap:mp.mapName
     }),
@@ -62,7 +63,7 @@ async function scenario({pages,a,b,send,epoch,both}){
   assert.equal(await p.locator('#mapChips img').count(),13)
   // Each theme should have its own offline poster in both the catalog and picker.
   const posters=new Set()
-  for(const id of ['vale','onepiece','infinity']){
+  for(const id of ['vale','onepiece','infinity','marvelhq','marvelcity','marvelspace']){
     const img=p.locator(card(id)+' img')
     await img.evaluate(el=>el.decode())
     const src=await img.getAttribute('src')
@@ -70,7 +71,7 @@ async function scenario({pages,a,b,send,epoch,both}){
     assert.equal(src,await p.locator(choice('solo',id)+' img').getAttribute('src'))
     posters.add(src)
   }
-  assert.equal(posters.size,3)
+  assert.equal(posters.size,6)
   for(const [key,n] of [['general',9],['battle',4],['all',13],['battle',4]]){
     await tap(filter(key))
     assert.equal(await visible(),n)
@@ -89,6 +90,7 @@ async function scenario({pages,a,b,send,epoch,both}){
   for(const [btn,mode] of [['#btnHideMode','hide'],['#btnSeekMode','seek']]){
     await tap(btn)
     const state=await a('state')
+    assert(!state.rounded&&state.paintable)
     assert.equal(state.current,'office2');assert.equal(state.mode,mode)
     await a('home')
   }
@@ -121,7 +123,9 @@ async function scenario({pages,a,b,send,epoch,both}){
     for(const key of ['room','roomMap','current'])assert.equal(now[key],before[i][key],key)
     assert(!((await (i?b:a)('drain')).some(m=>m.type==='lobby'||m.type==='pcCommand')))
     await tap('#btnHideMode',page)
-    assert.equal((await (i?b:a)('state')).current,'vale')
+    const playing=await (i?b:a)('state')
+    assert.equal(playing.current,'vale')
+    assert(playing.rounded&&playing.paintable)
   }
   console.log('PASS host and guest change solo maps locally, selection applies after leaving room')
 }
