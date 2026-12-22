@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-321">
+<meta name="build-version" content="1219-322">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1162,7 +1162,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-321</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-322</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6253,7 +6253,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-321"></script>
+<script src="arena.js?v=1219-322"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -6397,9 +6397,14 @@ var MESH_COLLIDERS = [];   /* 依每個模型實際範圍生成的精準碰撞�
 
 /* 辦公室範圍（只保留辦公室地圖，房間地圖已移除） */
 var ROOM = { x:4, z:3, h:3 };
-/* 大型多房間地圖的邊界比單一房間大很多，套用地圖時依地圖調整 */
-/* 室內按模型天花板，露天場地另外給屋頂、瞭望台留出角色和鏡頭空間。 */
-var MAP_BOUNDS={ home:[3.2,7.2,3.82], office2:[7,5,3], vale:[16,12,3.6], marvelhq:[11,8,3.6], marvelcity:[11,8,4.8], yangmei:[8,10,3],marvelspace:[11,8,3.7], onepiece:[11,8,3.8], infinity:[11,8,6.6] };
+/* 所有場地在原有高度上保留二段跳（約 1.65 公尺）和頭頂餘裕。地面與各樓層不縮放。 */
+const MAP_HEADROOM=2;
+function mapBounds(x,z,height){return [x,z,height+MAP_HEADROOM]}
+var MAP_BOUNDS={
+  home:mapBounds(3.2,7.2,3.82), office2:mapBounds(7,5,3), vale:mapBounds(16,12,3.6),
+  marvelhq:mapBounds(11,8,3.6), marvelcity:mapBounds(11,8,4.8), yangmei:mapBounds(8,10,3),
+  marvelspace:mapBounds(11,8,3.7), onepiece:mapBounds(11,8,3.8), infinity:mapBounds(11,8,6.6)
+};
 function hideSecs(){ return 30; }    /* 躲藏 30 秒（所有地圖） */
 function seekSecs(){ return 180; }  /* 鬼找人 180 秒（所有地圖） */
 function mapSpeedMul(){ if(currentBase==="vale"||battleOnly(currentBase))return 1.7; if(currentBase==="onepiece"||currentBase==="infinity")return 1.45; if(currentBase==="yangmei")return 1.35; if(currentBase==="marvelhq"||currentBase==="marvelcity"||currentBase==="marvelspace")return 1.45; if(currentBase==="office2")return 1.25; return 1; }
@@ -7735,7 +7740,7 @@ function buildOnePiece(){
 function buildInfinityCastle(){
   /* ===== 鬼滅之刃・無限城（C版示意圖逐項對照） =====
      日式建築迷宮、多層樓梯走廊、倒置房間、紫色傳送門、燈籠、藤花、
-     琵琶與鳴女、眼睛牆；高度比其他地圖高（天花板 6.6 公尺、三層樓：
+     琵琶與鳴女、眼睛牆；高度比其他地圖高（三層樓：
      地面／二樓 1.9／三樓 3.8，樓梯連通）。人物分散擺放各樓層角落，
      不擠中央：炭治郎/禰豆子/善逸/伊之助（庭院）、義勇/忍/煉獄/宇髄/
      無一郎（一樓和室）、蜜璃/小芭內/實彌/悲鳴嶼（二樓迴廊）、
@@ -7856,9 +7861,11 @@ function buildInfinityCastle(){
     c.fillStyle="#4a2e1c";c.fillRect(0,0,1024,34);c.fillRect(0,446,1024,66);
     c.fillStyle="#d9a83c";for(let i=0;i<8;i++)c.fillRect(i*128+56,452,16,16);
   });
+  // 斜瓦與低簷原先只作背景，讓最低的一角也高於可活動範圍，四周牆面接到屋脊。
+  const roofY=MAP_BOUNDS.infinity[2]+1,wallHeight=roofY+.85;
   function wall(x,z,w,ry){
-    let m=add(coll,new THREE.Mesh(new THREE.PlaneGeometry(w,6.6),
-      new THREE.MeshStandardMaterial({map:shojiTex,roughness:.85,side:THREE.DoubleSide})),x,3.3,z);
+    let m=add(coll,new THREE.Mesh(new THREE.PlaneGeometry(w,wallHeight),
+      new THREE.MeshStandardMaterial({map:shojiTex,roughness:.85,side:THREE.DoubleSide})),x,wallHeight/2,z);
     m.rotation.y=ry;m.receiveShadow=true;m.userData.noCollider=true;return m;
   }
   wall(0,-8,22,0);wall(0,8,22,P);wall(-11,0,16,H);wall(11,0,16,-H);
@@ -7874,12 +7881,12 @@ function buildInfinityCastle(){
   }
   /* 屋頂：北側瓦屋頂＋南側倒置屋簷 */
   for(let s of[-1,1]){
-    let roof=bx(coll,0,6.05,-6.1+s*1.55,22.6,.16,3.6,0x2e3448);
+    let roof=bx(coll,0,roofY,-6.1+s*1.55,22.6,.16,3.6,0x2e3448);
     roof.rotation.x=s*.42;roof.userData.noCollider=true;
-    let ridge=cy(coll,0,6.72,-6.1,.17,.17,22.6,0x3d4666,10);
+    let ridge=cy(coll,0,roofY+.67,-6.1,.17,.17,22.6,0x3d4666,10);
     ridge.rotation.z=H;ridge.userData.noCollider=true;
   }
-  for(let i=0;i<12;i++){let t=bx(coll,-10.2+i*1.85,5.35,-4.35,.5,.1,1.1,0x39415e);
+  for(let i=0;i<12;i++){let t=bx(coll,-10.2+i*1.85,roofY-.7,-4.35,.5,.1,1.1,0x39415e);
     t.rotation.x=.42;t.userData.noCollider=true}
 
   /* ---------- 樓板：二樓（北半）＋三樓（北側）＋欄杆＋柱子 ---------- */
@@ -9857,14 +9864,14 @@ function buildHome(){
     face(R,sign*3.2,ceiling/2,0,14.4,ceiling,sign<0?0xdec3a4:cream,-sign*half);
     face(R,0,ceiling/2,sign*7.2,6.4,ceiling,cream,sign<0?0:pi);
     B(R,sign*3.17,.065,0,.05,.13,14.4,0xb39c81);
-    B(beams,sign*2.96,3.51,-3.55,.48,.22,7.3,cream);
-    B(R,sign*2.72,3.66,-3.55,.045,.11,7.3,lit);
+    B(beams,sign*2.96,3.51+MAP_HEADROOM,-3.55,.48,.22,7.3,cream);
+    B(R,sign*2.72,3.66+MAP_HEADROOM,-3.55,.045,.11,7.3,lit);
   }
-  B(beams,0,3.58,.18,6.4,.36,.5,cream);
-  B(beams,0,3.52,-6.94,6.4,.23,.5,cream);
-  B(R,0,3.66,-6.67,5.52,.1,.06,lit);
-  B(R,0,3.79,-3.6,.72,.04,.64,black);
-  for(let i of [-1,1])for(let j of [-1,1])C(R,i*.17,3.76,-3.6+j*.15,.117,.04,lit);
+  B(beams,0,3.58+MAP_HEADROOM,.18,6.4,.36,.5,cream);
+  B(beams,0,3.52+MAP_HEADROOM,-6.94,6.4,.23,.5,cream);
+  B(R,0,3.66+MAP_HEADROOM,-6.67,5.52,.1,.06,lit);
+  B(R,0,3.79+MAP_HEADROOM,-3.6,.72,.04,.64,black);
+  for(let i of [-1,1])for(let j of [-1,1])C(R,i*.17,3.76+MAP_HEADROOM,-3.6+j*.15,.117,.04,lit);
   const daylight=canvasTex(320,160,(c,w,h)=>{
     const g=c.createLinearGradient(0,0,0,h);
     g.addColorStop(0,"#8cb6d2");g.addColorStop(.46,"#d4e6ea");g.addColorStop(.67,"#fff4d6");g.addColorStop(1,"#617881");
@@ -9997,9 +10004,9 @@ function buildHome(){
     table(seat,.6,.594,.65,black,steel);cushion(seat,0,.604,0,.622,.093,.67,black,.046);cushion(seat,sign*.265,.986,0,.097,.864,.65,black,.047).rotation.z=-sign*.1;
     if(sign===-1&&k===-1)cushion(seat,.03,.959,0,.38,.692,.542,"bag");
   }
-  B(R,-1.16,3.756,2.33,1.64,.088,.223,steel);
+  B(R,-1.16,3.756+MAP_HEADROOM,2.33,1.64,.088,.223,steel);
   for(let i=-1;i<=1;i++){
-    C(R,-1.16+i*.632,3.201,2.33,.012,1.079,steel);
+    C(R,-1.16+i*.632,3.201+MAP_HEADROOM/2,2.33,.012,1.079+MAP_HEADROOM,steel);
     C(R,-1.16+i*.632,2.66,2.33,.096,.14,steel);
     C(R,-1.16+i*.632,2.423,2.33,.088,.335,lit);
   }
@@ -10169,7 +10176,7 @@ function buildHome(){
     let g=c.createLinearGradient(0,0,0,256);g.addColorStop(0,"#39291c38");g.addColorStop(.17,"#39291c00");g.addColorStop(.7,"#39291c00");g.addColorStop(1,"#39291c61");
     c.fillStyle=g;c.fillRect(0,0,256,256)
   });
-  for(let k of [-1,1])face(R,k*3.154,1.91,0,14.39,3.82,new THREE.MeshBasicMaterial({map:trim,transparent:true,depthWrite:false}),-k*half);
+  for(let k of [-1,1])face(R,k*3.154,ceiling/2,0,14.39,ceiling,new THREE.MeshBasicMaterial({map:trim,transparent:true,depthWrite:false}),-k*half);
   let reflected=canvasTex(256,128,c=>{
     let g=c.createLinearGradient(0,0,0,128);g.addColorStop(0,"#eeeeed00");g.addColorStop(.12,"#faf9f543");g.addColorStop(.89,"#9f887700");c.fillStyle=g;c.fillRect(0,0,256,128)
   });
@@ -10242,12 +10249,13 @@ function buildOffice2(){
       if(i%10===4&&j%8===4)for(let k=4;k<37;k+=3){c.strokeStyle="#858885";c.strokeRect(x+k,y+k,80-2*k,80-2*k)}
     }
   },1760,1280);
-  const grid=panel(H,0,3,0,14,10,ceiling,true);
+  const officeHeight=MAP_BOUNDS.office2[2];
+  const grid=panel(H,0,officeHeight,0,14,10,ceiling,true);
   grid.rotation.x=P/2;grid.material.toneMapped=false;
   for(let i=0;i<4;i++){
     let g=group(H,[0,-7,0,7][i],0,[-5,0,5,0][i],i*P/2),w=i%2?10:14;
-    b(g,0,1.5,-.08,w,3,.16,0xe6e4d9);b(g,0,.05,.012,w,.1,.024,0xbfbeb5);
-    for(let x=1-w/2;x<w/2;x+=1)b(g,x,1.5,.001,.006,3,.003,0xc4c3b9)
+    b(g,0,officeHeight/2,-.08,w,officeHeight,.16,0xe6e4d9);b(g,0,.05,.012,w,.1,.024,0xbfbeb5);
+    for(let x=1-w/2;x<w/2;x+=1)b(g,x,officeHeight/2,.001,.006,officeHeight,.003,0xc4c3b9)
   }
   const papers=tex("white",c=>{for(let i=0;i<11;i++){c.fillStyle=i?"#b0bcc2":"#45759b";c.fillRect(26,12+i*22,i?205+(i*173)%244:455,i?5:16)}});
   const grain=tex("#e7aa70",c=>{for(let i=0;i<1800;i++){c.fillStyle=i%2?"#a2542a14":"#fff3ce20";c.fillRect(Math.random()*512,Math.random()*256,Math.random()*90,1)}});
@@ -10301,7 +10309,7 @@ function buildOffice2(){
   }
   b(t,0,.791,1.14,.36,.03,.26,S);lcd(t,0,.92,1.01,.36,1,false);
   rod(t,.39,.86,1.22,.046,.17,0x2289aa);b(t,-.42,.827,-1.29,.28,.1,.39,F);page(t,-.42,.88,-1.29);
-  rod(H,4.35,2.8,-.91,.029,.4);b(H,4.35,2.55,-.91,.36,.14,.29,F);rod(H,4.43,2.55,-1.063,.048,.04).rotation.x=P/2;
+  rod(H,4.35,2.8+MAP_HEADROOM/2,-.91,.029,.4+MAP_HEADROOM);b(H,4.35,2.55,-.91,.36,.14,.29,F);rod(H,4.43,2.55,-1.063,.048,.04).rotation.x=P/2;
   let lens=rod(H,4.22,2.55,-.759,.044,.022);lens.rotation.x=P/2;
   for(let i=0;i<5;i++)b(H,4.38+i*.024,2.55,-.762,.011,.076,.008);
   b(H,4.35,1.54,-4.939,3.58,2.26,.05);panel(H,4.35,1.54,-4.907,3.5,2.18,tex("#f3f3f2",()=>{}),true);b(H,4.35,2.71,-4.94,3.76,.105,.115);
@@ -10376,8 +10384,8 @@ function buildOffice2(){
   rod(H,-1.65,2.12,-4.944,.218,.067).rotation.x=P/2;
   let face=new THREE.Mesh(new THREE.CircleGeometry(.195,48),new THREE.MeshBasicMaterial({map:clockFace}));face.position.set(-1.65,2.12,-4.906);H.add(face);
   for(let i=0;i<3;i++){b(H,-1.75+i*.47,.36,-4.61,.46,.72,.62,F);panel(H,-1.75+i*.47,.38,-4.295,.45,.67,drawerFace);b(H,-1.75+i*.47,.76,-4.61,.36,.08,.26,[0x8bc7b4,F,0x30477a][i])}
-  for(let x of [-4.49,-1.3,1.88,5.06])for(let z of [-3.15,3.11])rod(H,x,2.52,z,.004,.96,0x89867f);
-  let cam=group(H,-3.09,2.67,2.91,2.55);rod(cam,0,.18,0,.019,.3,S);rod(cam,0,0,0,.071,.195,F).rotation.x=P/2;rod(cam,0,0,.1,.058,.02).rotation.x=P/2;
+  for(let x of [-4.49,-1.3,1.88,5.06])for(let z of [-3.15,3.11])rod(H,x,2.52+MAP_HEADROOM/2,z,.004,.96+MAP_HEADROOM,0x89867f);
+  let cam=group(H,-3.09,officeHeight-.33,2.91,2.55);rod(cam,0,.18,0,.019,.3,S);rod(cam,0,0,0,.071,.195,F).rotation.x=P/2;rod(cam,0,0,.1,.058,.02).rotation.x=P/2;
   let lockers=group(spot("lockers","薄荷綠置物櫃",-6.65,-1.62,.64,4.33,1.52,[1,0]),0,0,0,P/2);
   b(lockers,0,.76,0,4.32,1.52,.56,F);
   for(let i=0;i<10;i++)for(let j=0;j<2;j++){
@@ -11082,20 +11090,21 @@ function buildMarvelHQ(){
   heroPoster(shell,["#1f4a2a","#0c2416","#3fae4a","#a8e8b0"],"eye",-5.4,2.0,7.94,1.5,1.85,Math.PI);
   heroPoster(shell,["#4a1a5e","#1c0a2e","#b48ce8","#ffd9f2"],"eye",5.4,2.0,7.94,1.5,1.85,Math.PI);
   /* 柱子＋天花板光環＋水晶吊燈 */
+  const hallHeight=MAP_BOUNDS.marvelhq[2];
   [[-3.7,-2.9],[3.7,-2.9],[-3.7,2.9],[3.7,2.9],[-3.7,6.4],[3.7,6.4]].forEach(function(p){
-    shell.add(cyl(.19,.23,3.6,0xd8dee8,p[0],1.8,p[1],18));
+    shell.add(cyl(.19,.23,hallHeight,0xd8dee8,p[0],hallHeight/2,p[1],18));
     shell.add(cyl(.27,.27,.16,0xf2b705,p[0],.08,p[1],18));
-    shell.add(cyl(.27,.27,.16,0x2c3648,p[0],3.42,p[1],18));
+    shell.add(cyl(.27,.27,.16,0x2c3648,p[0],hallHeight-.18,p[1],18));
     shell.add(cyl(.215,.215,.5,0xb01e24,p[0],2.5,p[1],18));
   });
   [[0,-1.2,1.5],[-5.5,2.2,1.05],[5.5,2.2,1.05],[0,5.6,1.2]].forEach(function(r){
-    var ring=hoop(shell,r[2],.05,0xfff3cc,r[0],3.42,r[1],Math.PI/2);
+    var ring=hoop(shell,r[2],.05,0xfff3cc,r[0],hallHeight-.18,r[1],Math.PI/2);
     ring.material=new THREE.MeshBasicMaterial({color:0xfff3cc});
-    shell.add(cyl(.02,.02,.2,0x8a94a6,r[0],3.55,r[1],8));
+    shell.add(cyl(.02,.02,.2,0x8a94a6,r[0],hallHeight-.05,r[1],8));
   });
-  var chand=heroGlow(.3,0x9df3ff,0,2.95,-1.2);
+  var chand=heroGlow(.3,0x9df3ff,0,hallHeight-.65,-1.2);
   chand.material.transparent=true;chand.material.opacity=.75;shell.add(chand);
-  shell.add(cyl(.025,.025,.5,0x8a94a6,0,3.35,-1.2,8));
+  shell.add(cyl(.025,.025,.5,0x8a94a6,0,hallHeight-.25,-1.2,8));
   /* 地毯兩側花圃 */
   [-2.35,2.35].forEach(function(dx){[4.9,6.6].forEach(function(dz){
     shell.add(rbox(1.15,.42,.8,.05,0x2c3648,dx,.21,dz));
@@ -11706,7 +11715,7 @@ function buildMarvelSpace(){
   heroBanner(shell,5.2,2.5,7.9,Math.PI,0x2456a6);
   /* 天花板光環 */
   [[0,-2.6,1.7],[-7.6,-5.6,1.1],[7.6,-5.6,1.1],[-7.2,5.2,1.0],[1.8,5.5,1.25]].forEach(function(r,i){
-    var ring=hoop(shell,r[2],.045,i%2?0xb48ce8:0x57e8ff,r[0],3.58,r[1],Math.PI/2);
+    var ring=hoop(shell,r[2],.045,i%2?0xb48ce8:0x57e8ff,r[0],MAP_BOUNDS.marvelspace[2]-.12,r[1],Math.PI/2);
     ring.material=new THREE.MeshBasicMaterial({color:i%2?0xb48ce8:0x57e8ff});
   });
   /* 入口氣密門（西南） */
@@ -12196,9 +12205,9 @@ function depotLayout(){
     add(-6.12,6.14,1.38,3.05,1.38,"truck");
     add(-1.77,2.22,1.32,1.32,.86,"drums");
     add(2.3,1.3,1.46,1.2,.69,"pallet");
-    add(8.72,7.9,.52,.52,4.5,"pillar");
-    add(8.72,0,.52,.52,4.5,"pillar");
-    add(8.72,-7.9,.52,.52,4.5,"pillar");
+    add(8.72,7.9,.52,.52,4.5+MAP_HEADROOM,"pillar");
+    add(8.72,0,.52,.52,4.5+MAP_HEADROOM,"pillar");
+    add(8.72,-7.9,.52,.52,4.5+MAP_HEADROOM,"pillar");
     add(12.76,8.14,3.82,1.88,1.82,"container");
     add(10.62,3.72,1.5,1.5,.85,"boxes");
     add(13.46,.18,1.8,3.62,1.82,"container");
@@ -12278,7 +12287,7 @@ function initBattleFields(){
     const w=createWorld(id,name,tag+"・32 × 24 公尺",[0,9.84],[0,-9.84]);
     w.battleOnly=true;w.thumb=thumbs[n];
     w.cover=layout().map(([x,z,w,d,h,type,y=0],i)=>({x,z,w,d,h,type,y,i}));
-    MAP_BOUNDS[id]=[16,12,height];
+    MAP_BOUNDS[id]=mapBounds(16,12,height);
     w.finish();
   });
 }
@@ -12785,6 +12794,10 @@ function* citadel(items){
 function* depot(items){
   const steel='#2d5783',edge='#55779a',deep='#1c3654',slate='#8793a5',yellow='#ffae1f',light='#ffdb78',glass='#375979',black='#263143';
   const signs=[-1,1],ivory='#fff4da',chrome='#abbac6',orange='#ef5625';
+  // 桁架、管線和吊車整組升高，保留地面標線、貨櫃、樓梯和辦公室的原始高度。
+  function liftOverhead(start){
+    for(let i=start;i<scene.children.length;i++)scene.children[i].position.y+=MAP_HEADROOM;
+  }
   // Raised enamel load rating. Orient its strokes towards either team.
   function capacity(s){
     const stroke=(x,y,w,h)=>box(x*s,4.1+y,.587*s,w,h,.015,ivory);
@@ -12813,6 +12826,7 @@ function* depot(items){
       for(let j=0;j<7;j++)box(s*(.42+j*.30),.008,k*7.36,.10,.008,.52,'#fff7da',s*k*.54);
     }
     for(let j=-11;j<=11;j++)box(s*12.74,.003,j,2.24,.005,.19,'#77695f');
+    const pipes=scene.children.length;
     box(s*8.7,4.45,0,.28,.22,24.6,deep);
     for(const y of [4.31,4.57])box(s*8.7,y,0,.43,.05,24.6,edge);
     // Twin service lines and their contrasting band clamps.
@@ -12823,6 +12837,7 @@ function* depot(items){
     }
     box(s*7.72,4.96,0,2.7,.11,24.7,slate).rotation.z=-s*.18;
     for(let j=0;j<3;j++)box(s*(3.8+j*1.36),5.66-j*.235,0,.09,.13,24.6,steel);
+    liftOverhead(pipes);
     box(s*16.12,.21,0,.22,.42,24.3,'#737e90');
     rail(s*16.1,-12,s*16.1,12,.42,18);
     for(let j=-4;j<5;j++){
@@ -12832,6 +12847,7 @@ function* depot(items){
     box(s*16.4,3.95,0,.26,.24,25.5,deep);
     yield;
   }
+  const trusses=scene.children.length;
   for(const z of [-11.95,-7.9,0,7.9,11.95]){
     box(0,4.52,z,17.84,.15,.24,steel);
     box(0,4.43,z,17.84,.041,.34,edge);
@@ -12849,10 +12865,11 @@ function* depot(items){
     }
     yield;
   }
+  liftOverhead(trusses);
   for(const s of signs){
     // Framed roller shutter beyond the spawn, open below the camera line.
     const z=13.5*s;
-    box(0,4.21,z,17.68,.88,.30,edge);
+    box(0,4.21+MAP_HEADROOM/2,z,17.68,.88+MAP_HEADROOM,.30,edge);
     box(0,3.56,z,8.32,1.10,.21,'#b23535');
     for(let j=0;j<=7;j++)box(0,3.02+j*.15,z-.125*s,8.32,.039,.06,'#852832');
     box(0,4.03,z-.26*s,8.62,.29,.36,'#ef4e39');
@@ -12880,6 +12897,7 @@ function* depot(items){
     yield;
   }
   // Traveling bridge crane with a suspended block and hook.
+  const crane=scene.children.length;
   for(const s of signs){
     box(0,4.1,.44*s,17.5,.48,.22,yellow);
     box(0,3.85,.44*s,17.5,.065,.28,'#c96b13');
@@ -12908,6 +12926,7 @@ function* depot(items){
     box(0,2.93+s*.395/2,0,.471,.047,.348,orange);
   }
   make(new T.TorusGeometry(.135,.038,8,24,Math.PI*1.65),0,2.61,0,black).rotation.z=1.23;
+  liftOverhead(crane);
   yield;
   let staircase=false;
   for(const {x,y,z,w,d,h,type,i} of items){
@@ -12972,7 +12991,7 @@ function* depot(items){
       box(x,.62,z,w*.94,.118,d*.98,yellow);
       for(const side of signs)box(x,.124,z+side*d*.496,w,.064,.031,edge);
       if(type==="pillar"){
-        box(x,4.21,z,w+.084,.24,d+.178,edge);
+        box(x,h-.29,z,w+.084,.24,d+.178,edge);
         box(x,1.31,z,w*.96,.482,d*.99,deep);
         for(let j=-1;j<=1;j++)box(x,1.31+j*.146,z,w,.069,d,yellow);
       }
@@ -14334,6 +14353,8 @@ function hideOnTop(shape,x,z,top){
 }
 
 // Cache horizontal furniture surfaces in world space, including rotated layouts.
+// 新增的高度留給跳躍和鏡頭。保留原本的落腳面，避免把高空特效和燈罩變成平台。
+function stationLandingLimit(){return playerMaxY()-MAP_HEADROOM}
 function addLandingFaces(group){
   group.updateWorldMatrix(true,true);
   group.traverseVisible(function(m){
@@ -14347,7 +14368,7 @@ function addLandingFaces(group){
     var center=bounds.getCenter(new THREE.Vector3());
     center.y=bounds.max.y;
     center.applyMatrix4(m.matrixWorld);
-    if(center.y<0.10 || center.y>playerMaxY()) return;   /* 12 公分低平台也要能站、能走上去 */
+    if(center.y<0.10 || center.y>stationLandingLimit()) return;   /* 12 公分低平台也要能站、能走上去 */
     var right=new THREE.Vector3(1,0,0).transformDirection(m.matrixWorld);
     SURFACES.push({shape:hideShape(m),top:center.y,x:center.x,z:center.z,ux:right.x,uz:right.z,hw:size.x/2,hd:size.z/2});
   });
@@ -14366,13 +14387,13 @@ function addMeshColliders(group){
     var sx=bb.max.x-bb.min.x, sy=bb.max.y-bb.min.y, sz=bb.max.z-bb.min.z;
     if(sy<0.04) return;                       /* 地板貼紙/膠帶/薄片不擋 */
     if(bb.max.y<=0.12 && sy<0.09) return;     /* 貼地薄裝飾/地毯邊/地板圓環不擋人；12 公分低平台是實體，靠走上小階輔助站上去 */
-    if(bb.min.y>=ROOM.h-0.45&&!group.userData.ceilingBeams) return;          /* 天花板設備（無限城天花板 6.6，三樓樓板也要生成碰撞） */
+    if(bb.min.y>=ROOM.h-0.45&&!group.userData.ceilingBeams) return;          /* 天花板設備（保留實體屋梁） */
     if(sx<0.035 && sz<0.035) return;          /* 細桿/小零件 */
     if(sx>ROOM.x*2.2 || sz>ROOM.z*2.2) return;
     /* 可站頂面：軸對齊（斜欄杆/斜面不算）、平面夠大、高度在可站範圍。
        樓梯階、二層平台、樓板、反應爐階梯靠這個被 supportHeight 認得。 */
     var standable=false;
-    if(sx>=0.15 && sz>=0.15 && bb.max.y>=0.10 && bb.max.y<=playerMaxY()){
+    if(sx>=0.15 && sz>=0.15 && bb.max.y>=0.10 && bb.max.y<=stationLandingLimit()){
       standable=new THREE.Vector3(0,1,0).transformDirection(m.matrixWorld).y>=0.97;
     }
     MESH_COLLIDERS.push({minX:bb.min.x,maxX:bb.max.x,minZ:bb.min.z,maxZ:bb.max.z,minY:bb.min.y,maxY:bb.max.y,mesh:m,shape:hideShape(m),standable:standable});
@@ -18195,7 +18216,7 @@ function pressJump(){
 }
 function playerMaxY(){return ROOM.h-BODY_HEIGHT}
 // 擴大露天場地上方的空間時，地圖邊界本身不會變成通往高空的牆。
-const outdoorWallHeights={vale:3,onepiece:3,marvelcity:3.8};
+const outdoorWallHeights={vale:3,onepiece:3,yangmei:3,marvelcity:3.8};
 function climbCeiling(){
   if(G.climbBox)return playerMaxY()-(G.climbBox.standable?0:.05);
   const h=activeStation?.battleOnly?4.5:outdoorWallHeights[currentBase]||ROOM.h;
@@ -21503,7 +21524,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-321）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-322）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -28373,7 +28394,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-321";
+  var BUILD="1219-322";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

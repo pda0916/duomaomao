@@ -16,9 +16,9 @@ function install(){
     const round=x=>Math.round(x*1000)/1000
     const xyz=p=>[p.x,p.y,p.z].map(round)
     const cases=[
-      {map:'home',name:'wall',start:[-2,0,0],wall:-.7,side:-1,limit:3.405,escape:true},
-      {map:'home',name:'sofa wall',start:[1.15,0,5.35],wall:-4.62,sofa:true,limit:3.4,escape:true},
-      {map:'home',name:'shrine wall',start:[1.15,0,5.35],wall:-3.45,sofa:true,limit:3.4},
+      {map:'home',name:'wall',start:[-2,0,0],wall:-.7,side:-1,limit:MAP_BOUNDS.home[2]-.415,escape:true},
+      {map:'home',name:'sofa wall',start:[1.15,0,5.35],wall:-4.62,sofa:true,limit:MAP_BOUNDS.home[2]-.42,escape:true},
+      {map:'home',name:'shrine wall',start:[1.15,0,5.35],wall:-3.45,sofa:true,limit:MAP_BOUNDS.home[2]-.42},
       {map:'office2',name:'locker',start:[-1,0,2],top:[-6.65,1.52,-1.62],escape:true},
       {map:'onepiece',name:'roof',start:[-3,0,1],top:[1,2.05,6.35]},
       {map:'marvelcity',name:'wide roof',start:[-2,0,1],top:[-4.38,2.115,-6.28]},
@@ -54,7 +54,7 @@ function install(){
         const controls=inputVector
         try{
           inputVector=()=>({mag:1,x:0,y:1})
-          for(let i=0;i<340;i++)updatePlayer(.025)
+          for(let i=0;i<Math.ceil((ROOM.h/.85+.5)/.025);i++)updatePlayer(.025)
         }finally{inputVector=controls}
         const gap=(test.limit||ROOM.h)-playerPos.y-BODY_HEIGHT
         if(!G.climb||G.climbBox||gap<0||gap>.06)

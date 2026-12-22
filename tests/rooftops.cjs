@@ -59,7 +59,7 @@ function controls({at}){
         result.push(up(60,true,5))
       }
       // No climbing through the warehouse roof or above the old outside boundary.
-      place(9.12,0,0,1,0);result.push(up(60,false,7))
+      place(9.12,0,0,1,0);result.push(up(60,false,8))
       applyMap('market',null);place(0,0,11.85,0,-1)
       result.push(up(60,false,7))
       return result
@@ -71,17 +71,29 @@ function controls({at}){
         const tops=MESH_COLLIDERS.filter(c=>c.standable).map(c=>c.maxY).concat(SURFACES.map(s=>s.top))
         const max=Math.max(...tops)
         if(!tops.length||!Number.isFinite(max)||max>playerMaxY()+.0001)throw Error(id+' invalid top '+max+' / '+playerMaxY())
+        // Every map has room for a full double jump over its original standing surfaces.
+        if(playerMaxY()-max<1.65)throw Error(id+' insufficient sky clearance')
         // Drop onto an exposed high surface using the normal gravity and support checks.
         let landed=false
         for(const c of MESH_COLLIDERS.filter(c=>c.standable).sort((a,b)=>b.maxY-a.maxY)){
           const x=(c.maxX+c.minX)/2,z=(c.maxZ+c.minZ)/2,y=c.maxY
-          if(y<max-.7||Math.abs(x)>ROOM.x-.12||Math.abs(z)>ROOM.z-.12||overheadCeiling(x,z,y)<y+.01)continue
+          if(y<max-.7||Math.abs(x)>ROOM.x-.12||Math.abs(z)>ROOM.z-.12||overheadCeiling(x,z,y)<y+1.65)continue
           const point={x,z}
           collide(point,.115,y)
           if(Math.hypot(point.x-x,point.z-z)>.01)continue
           place(x,Math.min(playerMaxY(),y+.04),z,0,1)
           G.grounded=false;walk([60,.25])
-          if(G.grounded&&Math.abs(playerPos.y-y)<.01){landed=true;break}
+          if(!G.grounded||Math.abs(playerPos.y-y)>.01)continue
+          pressJump()
+          let peak=y,second=false
+          for(let k=0;k<120&&!G.grounded;k++){
+            if(!second&&G.vy<=0){pressJump();second=true}
+            updatePlayer(1/60)
+            peak=Math.max(peak,playerPos.y)
+          }
+          if(!second||!G.grounded||peak-y<1.64||peak-y>1.66||peak>=playerMaxY()-.001)
+            throw Error(id+' jump clipped '+JSON.stringify({x,y,z,peak,ceiling:ROOM.h}))
+          landed=true;break
         }
         if(!landed)throw Error('No high landing in '+id)
         results.push([id,ROOM.h,+max.toFixed(3)])
@@ -124,9 +136,12 @@ async function scenario({a,b,send,pages,epoch}){
   assert(Math.abs(await b('other','a')-5.445)<.011,'host summit height')
   assert.equal(await b('bell'),24)
   const hang={height:3991,held:true,standing:true}
-  assert.deepEqual(await a('fields'),[on(4170),on(4170),on(3150),on(2650),on(3220),hang,hang])
+  assert.deepEqual(await a('fields'),[on(4170),on(4170),on(3150),on(2650),on(3220),{...hang,height:5991},hang])
   const maps=await b('maps')
-  assert.equal(maps.length,13)
-  console.log('PASS 24 bell approaches, 4 fields and ceilings',JSON.stringify(maps))
+  assert.deepEqual(Object.fromEntries(maps.map(([id,height])=>[id,height])),{
+    home:5.82,office2:5,vale:5.6,marvelhq:5.6,marvelcity:6.8,yangmei:5,marvelspace:5.7,
+    onepiece:5.8,infinity:8.6,canyon:6.5,harbor:6.5,park:7.4,market:8.6
+  })
+  console.log('PASS 24 bell approaches, 4 fields, 13 high double jumps and ceilings',JSON.stringify(maps))
 }
 run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})
