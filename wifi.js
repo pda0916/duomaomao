@@ -64,14 +64,50 @@
     lines.push("a=end-of-candidates","");
     return {code,id,description:{type,sdp:lines.join("\r\n")}};
   }
-  async function gather(ctx,description){
-    const pc=ctx.pc;
+  async function gatherLocal(pc,description){
     await pc.setLocalDescription(description);
     if(pc.iceGatheringState!=="complete")await new Promise(done=>{
       const finish=()=>{clearTimeout(timer);pc.onicegatheringstatechange=null;done()};
       const timer=setTimeout(finish,3500);
       pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==="complete")finish()};
     });
+  }
+  // Only the two peers and their current host see these LAN descriptions.
+  // Standby channels never open the invitation UI or a broker connection.
+  function standby(offer,send,connected,failed){
+    const pc=new RTCPeerConnection({iceServers:[],bundlePolicy:"max-bundle"});
+    const ctx={pc,backup:true,id:token(),code:mp.roomCode};
+    const timer=setTimeout(close,10000);
+    function close(){
+      if(ctx.done)return;
+      ctx.done=true;clearTimeout(timer);pc.close();failed();
+    }
+    ctx.connect=channel=>{
+      ctx.done=true;clearTimeout(timer);connected(channel);
+    };
+    async function negotiate(){
+      if(offer){
+        const remote=decode(offer,"offer");
+        if(remote.code!==ctx.code)throw Error("Wrong room");
+        ctx.id=remote.id;
+        pc.ondatachannel=e=>wire(ctx,e.channel);
+        await pc.setRemoteDescription(remote.description);
+        await gatherLocal(pc,await pc.createAnswer());
+      }else{
+        wire(ctx,pc.createDataChannel("wifi1"));
+        await gatherLocal(pc,await pc.createOffer());
+      }
+      if(!ctx.done)send(describe(pc,ctx.id,ctx.code));
+    }
+    Promise.resolve().then(negotiate).catch(close);
+    return {close,async answer(text){
+      if(ctx.done||offer)return;
+      try{await pc.setRemoteDescription(decode(text,"answer",ctx).description)}catch{close()}
+    }};
+  }
+  async function gather(ctx,description){
+    const pc=ctx.pc;
+    await gatherLocal(pc,description);
     if(!pending(ctx))return;
     if(ctx.radar){
       ctx.text=discoveryDescription(ctx);
@@ -143,7 +179,7 @@
       try{
         if(!ctx.host)WifiGame.join(ctx.code);
         const guest="wifi"+ctx.id;
-        if(!WifiGame.attach(ctx.host?guest:"wifiHost",channel,ctx.host,ctx.host?"wifiHost":guest))throw Error("無法加入房間");
+        if(!WifiGame.attach(ctx.host?guest:"wifiHost",channel,ctx.host,ctx.host?mp.myId:guest))throw Error("無法加入房間");
         if(ctx.host)dc.send("ready");
         note(ctx.host?"配對完成，往下選地圖、調整隊伍或開始遊戲。":"已直連房主，正在加入房間。");
       }catch(e){close();note("加入失敗，請重新配對。");console.warn(e)}
@@ -151,6 +187,12 @@
     }
     dc.bufferedAmountLowThreshold=32768;dc.onbufferedamountlow=drain;
     dc.onopen=()=>{
+      if(ctx.backup){
+        if(open)return;
+        if(!pending(ctx))return close();
+        open=true;links.add(channel);ctx.connect(channel);
+        return;
+      }
       if(!ctx.host)return;
       if(ctx.radar){
         clearTimeout(ctx.timer);
@@ -191,7 +233,7 @@
   function loadQR(){
     if(window.WifiQR&&window.WifiQRCodec)return Promise.resolve();
     if(!qrLoad)qrLoad=Promise.all(["vendor/qr.min.js","wifi-qr.js"].map(file=>new Promise((ok,fail)=>{
-      const script=document.createElement("script");script.src=file+"?v=1219-331";
+      const script=document.createElement("script");script.src=file+"?v=1219-332";
       script.onload=ok;script.onerror=()=>fail(Error("無法載入掃碼工具，請先連上網路儲存離線遊戲。"));
       document.head.append(script);
     }))).catch(e=>{qrLoad=null;throw e});
@@ -353,13 +395,13 @@
   let radar=null,joining=null,resumeAt=0,resumeTimer;
   const list=el("wifiRooms"),visible=el("wifiVisible");
   function hosting(){
-    return isGame()&&mp.isHost&&mp.phase==="lobby"&&visible.checked&&
+    return isGame()&&mp.isHost&&mp.phase==="lobby"&&!WifiGame.preparing()&&visible.checked&&
       mp.players.filter(p=>!p.bot).length<8;
   }
   function currentPeer(ctx){
     return !!radar&&radar===ctx.radar&&radar.peers.get(ctx.peer)===ctx;
   }
-  function pending(ctx){return ctx.radar?currentPeer(ctx):pair===ctx}
+  function pending(ctx){return ctx.backup?!ctx.done:ctx.radar?currentPeer(ctx):pair===ctx}
   function forget(ctx){
     clearTimeout(ctx.timer);
     if(currentPeer(ctx))radar.peers.delete(ctx.peer);
@@ -540,6 +582,7 @@
     },4000);
   }
   visible.onchange=()=>{
+    if(isGame()&&mp.isHost)mpBroadcast({type:"wifiPrivacy",visible:visible.checked});
     if(!visible.checked)stopRadar();
     if(isGame())note(visible.checked?"朋友可在 Wi-Fi 頁面直接加入。":"只允許掃碼或連結加入。");
     schedule();
@@ -623,7 +666,7 @@
     el("nearbyCreate").hidden=active;
     el("nearbyCreate").textContent=other?"返回多人房間":"＋ 建立房間";
     el("wifiInvite").hidden=!active||!mp.isHost;
-    el("wifiInvite").disabled=full;
+    el("wifiInvite").disabled=full||WifiGame.preparing();
     el("wifiInvite").textContent=full?"房間已滿":"＋ 邀請朋友";
     el("wifiScan").hidden=active||other;
     el("wifiActions").classList.toggle("one",active||other);
@@ -663,7 +706,7 @@
     }else note(isGame()?"已在 Wi-Fi 房間。":"要切換至 Wi-Fi，請先退出原本的多人房間。");
     render();
   }
-  window.Wifi={select,pauseRadar,quiet:()=>selected&&!pcSession&&(!mp.roomCode||isGame())};
+  window.Wifi={select,pauseRadar,standby,quiet:()=>selected&&!pcSession&&(!mp.roomCode||isGame())};
   new MutationObserver(schedule).observe(el("mpPlayers"),{childList:true,subtree:true,characterData:true});
   new MutationObserver(schedule).observe(el("mpRoomMapName"),{childList:true});
   window.addEventListener("wifigameready",()=>{
@@ -684,7 +727,7 @@
     stopRadar();
     WifiGame.host(mpGenCode());
   };
-  el("wifiInvite").onclick=()=>{if(isGame()&&mp.isHost&&mp.phase==="lobby")start(true)};
+  el("wifiInvite").onclick=()=>{if(isGame()&&mp.isHost&&mp.phase==="lobby"&&!WifiGame.preparing())start(true)};
   el("wifiScan").onclick=()=>{if(!mp.roomCode&&!pcSession)start(false)};
   el("wifiCancel").onclick=cancel;
   modal.addEventListener("cancel",e=>{e.preventDefault();cancel()});
