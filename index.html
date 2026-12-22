@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-329">
+<meta name="build-version" content="1219-330">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -389,6 +389,16 @@ if(!wifiEntry){
   #ghostMark {pointer-events:none;transform:translate(-50%,-100%);padding:2px 9px;border-radius:20px;background:#b32344;}
   #ghostMark:after {content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:#ffa4a7}
 </style>
+<style>
+#playName{width:min(330px,90vw);box-sizing:border-box;background:#192643;color:#fff;border:1px solid #537198;border-radius:22px;padding:20px;box-shadow:0 16px 50px #050a244d}
+#playName::backdrop{background:#050b21ba}
+#playName label{display:block;font-size:21px;font-weight:800}
+#playName input{display:block;width:100%;box-sizing:border-box;font-size:18px;margin:15px 0}
+#playName form div{display:flex;gap:10px}
+#playName button{flex:1;min-height:46px;border:0;border-radius:14px;background:#314262;color:white;font-size:16px;font-weight:800}
+#playName button[type=submit]{background:#81efd0;color:#102842;flex:1.5}
+#playName button:disabled{opacity:.5}
+</style>
 <style id="bootCoverStyle">
 #bootCover{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 35%,#283c72 0%,#131d3b 53%,#0c1227 100%);color:#f4f7ff;transition:opacity .25s ease}
 #bootCover.hide{opacity:0;pointer-events:none}
@@ -406,6 +416,11 @@ if(!wifiEntry){
 </style>
 </head>
 <body>
+<dialog id="playName" aria-labelledby="playNameTitle"><form>
+<label for="playNick" id="playNameTitle">請輸入暱稱</label>
+<input id="playNick" class="mpInput" maxlength="12" autocomplete="off" enterkeyhint="done" autofocus>
+<div><button type="button">取消</button><button type="submit" disabled>繼續</button></div>
+</form></dialog>
 <div id="bootCover"><div class="bootBox">
 <svg width="62" height="62" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bootMist" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#8fd6ff"/></linearGradient></defs><path fill="url(#bootMist)" d="M6 51C14 40 3 9 30 7Q54 5 53 35Q53 45 59 51Q55 61 45 53Q34 65 24 53Q10 61 6 51"/><g fill="#24234d"><ellipse cx="25" cy="29" rx="4" ry="7"/><ellipse cx="42" cy="29" rx="4" ry="7"/><ellipse cx="34" cy="39" rx="3" ry="4"/></g><path fill="#ffce73" d="M54 0l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>
 <div class="bootTitle">躲貓貓</div><div class="bootSub">塗色躲藏・水槍對戰</div>
@@ -460,7 +475,7 @@ if(!wifiEntry){
     get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
   }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-329";
+  script.src="game-assets.js?v=1219-330";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1276,7 +1291,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-329</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-330</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6367,7 +6382,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-329"></script>
+<script src="arena.js?v=1219-330"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -18583,8 +18598,8 @@ function beginClimbContact(t){
 }
 $("btnJump").addEventListener("pointerdown",function(e){ e.preventDefault(); pressJump(); });
 $("btnClimb").addEventListener("pointerdown",function(e){ e.preventDefault(); pressClimb(); });
-$("btnSeekMode").addEventListener("click",startSeek);
-$("btnHideMode").addEventListener("click",startHide);
+$("btnSeekMode").addEventListener("click",()=>{if(requirePlayName(startSeek))startSeek()});
+$("btnHideMode").addEventListener("click",()=>{if(requirePlayName(startHide))startHide()});
 // 多人結算保留原房，單人結算維持重玩與主選單。
 function setEndButtons(inRoom){
   $("btnAgain").hidden=inRoom;
@@ -19777,14 +19792,42 @@ function mpName(){
 /* 暱稱：用上次的，沒有就自動產生一個，朋友點連結不用輸入任何東西 */
 function mpEnsureName(){
   var n=($("mpName").value||"").trim();
-  if(!n){
-    try{ n=(localStorage.getItem("hideSeekName")||"").trim(); }catch(e){}
-  }
-  if(!n) n="玩家"+(10+Math.floor(Math.random()*90));
+
   $("mpName").value=n.slice(0,12);
   try{ localStorage.setItem("hideSeekName",$("mpName").value); }catch(e){}
   return $("mpName").value;
 }
+// Resume exactly the action the player picked, including a room invitation.
+let afterNickname=null;
+function requirePlayName(next){
+  if(mpEnsureName())return true;
+  const box=$("playName"),input=$("playNick");
+  if(!box.open){
+    afterNickname=next;
+    input.value="";
+    box.querySelector('[type=submit]').disabled=true;
+    box.showModal();
+  }
+  input.focus();
+  return false;
+}
+(()=>{
+  const box=$("playName"),input=$("playNick");
+  input.oninput=()=>box.querySelector('[type=submit]').disabled=!input.value.trim();
+  box.oncancel=()=>{afterNickname=null};
+  box.querySelector('[type=button]').onclick=()=>{afterNickname=null;box.close()};
+  box.querySelector("form").onsubmit=e=>{
+    e.preventDefault();
+    if(!input.value.trim()||!afterNickname)return;
+    const next=afterNickname;
+    afterNickname=null;
+    $("mpName").value=input.value.trim();
+    mpEnsureName();
+    box.close();
+    mpChatPublishPresence();
+    next();
+  };
+})();
 /* 大頭照：暱稱旁圓圈拍照/上傳，裁正方形壓成小圖存本機，
    顯示在首頁、遊戲上方圖示與名單，多人同步小圖給其他玩家 */
 var myAvatar="";
@@ -21736,7 +21779,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-329）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-330）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -22118,7 +22161,8 @@ mpSyncLobbyActivity();
 
 function mpCreateRoom(){
   if($("mpCreate").disabled)return;
-  ensureAudio();mpEnsureName();pcEnter();
+  if(!requirePlayName(mpCreateRoom))return;
+  ensureAudio();pcEnter();
 }
 function mpTryCreate(code){
   code=code||mpGenCode();
@@ -22206,6 +22250,7 @@ function mpErrText(err){
   return "連線發生問題（"+(t||"未知錯誤")+"）";
 }
 function mpJoinRoom(code,auto){
+  if(!requirePlayName(()=>mpJoinRoom(code,auto)))return;
   mp.joinTries=0;
   ensureAudio();
   mpEnsureName();
@@ -22223,7 +22268,7 @@ function mpJoinRoom(code,auto){
   var sess=mpLoadSession();
   if(sess&&sess.code===code&&!sess.isHost){
     mp.resumeId=sess.myId; /* 同房間重加入沿用同一身分，角色/位置/被抓狀態由房主恢復 */
-    if(sess.name) $("mpName").value=String(sess.name).slice(0,12);
+
   }
   if(auto) mpAutoJoinShow("正在加入房間 "+code+"…","不用點任何按鈕，連上後會自動進入遊戲。");
   pcEnter(code,auto);
@@ -26382,6 +26427,7 @@ function soloLineup(){
 $("soloSize").addEventListener("change",soloLineup);
 soloLineup();
 async function chooseSoloTeam(ghost){
+  if(!requirePlayName(()=>chooseSoloTeam(ghost)))return;
   const field=soloMapId||sharedMapId;
   if(plannedField?.id===field&&plannedField.loading){
     ensureAudio();
@@ -26958,7 +27004,7 @@ $("autoJoinHome").addEventListener("click",function(){
     var savedName="";
     try{ savedName=(localStorage.getItem("hideSeekName")||"").trim(); }catch(e){}
     if(savedName) $("mpName").value=savedName.slice(0,12);
-    else mpEnsureName();
+
     if(wifiEntry&&(location.hash.startsWith("#invite=")||new URLSearchParams(location.search).has("join")))return;
     var room=new URLSearchParams(window.location.search).get("room");
     if(!room&&window.location.hash){
@@ -28608,11 +28654,11 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<link rel="stylesheet" href="wifi.css?v=1219-329">
-<script src="wifi-game.js?v=1219-329"></script>
-<script src="wifi-offline.js?v=1219-329"></script>
-<script src="wifi-link.js?v=1219-329"></script>
-<script src="wifi.js?v=1219-329"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-330">
+<script src="wifi-game.js?v=1219-330"></script>
+<script src="wifi-offline.js?v=1219-330"></script>
+<script src="wifi-link.js?v=1219-330"></script>
+<script src="wifi.js?v=1219-330"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -28661,7 +28707,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-329";
+  var BUILD="1219-330";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

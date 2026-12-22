@@ -191,7 +191,7 @@
   function loadQR(){
     if(window.WifiQR&&window.WifiQRCodec)return Promise.resolve();
     if(!qrLoad)qrLoad=Promise.all(["vendor/qr.min.js","wifi-qr.js"].map(file=>new Promise((ok,fail)=>{
-      const script=document.createElement("script");script.src=file+"?v=1219-329";
+      const script=document.createElement("script");script.src=file+"?v=1219-330";
       script.onload=ok;script.onerror=()=>fail(Error("無法載入掃碼工具，請先連上網路儲存離線遊戲。"));
       document.head.append(script);
     }))).catch(e=>{qrLoad=null;throw e});
@@ -236,6 +236,7 @@
     return true;
   }
   function start(host,ticket=null,offline=false){
+    if(!host&&!requirePlayName(()=>start(false,ticket,offline)))return;
     stopRadar();
     cancel();
     if(!supported()){(ticket?inviteError:note)("此瀏覽器不支援直連，請用 Safari 或 Chrome 開啟遊戲。");return}
@@ -417,6 +418,7 @@
   function joinNearby(ctx){
     if(!currentPeer(ctx)||joining||!ctx.preview||mp.roomCode||pair||pcSession||G.multi)return;
     if(ctx.dc.readyState!=="open"||performance.now()-ctx.seen>14000)return drop(ctx);
+    if(!requirePlayName(()=>joinNearby(ctx)))return;
     ensureAudio();
     joining=ctx;
     note("正在加入 "+ctx.code+"…");
@@ -678,6 +680,7 @@
   el("nearbyCreate").onclick=()=>{
     if(pcSession||mp.roomCode){document.querySelector('nav [data-page="0"]').click();return}
     if(!supported()){note("請用 Safari 或 Chrome 重新開啟。");return}
+    if(!requirePlayName(()=>el("nearbyCreate").click()))return;
     stopRadar();
     WifiGame.host(mpGenCode());
   };
