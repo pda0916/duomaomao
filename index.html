@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-338">
+<meta name="build-version" content="1219-339">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -475,7 +475,7 @@ if(!wifiEntry){
     get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
   }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-338";
+  script.src="game-assets.js?v=1219-339";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1291,7 +1291,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-338</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-339</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6382,7 +6382,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-338"></script>
+<script src="arena.js?v=1219-339"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -18452,6 +18452,7 @@ function resetCommon(){
   playerBend=0;
   /* 每局開始都是全白的，躲好之後才能上保護色 */
   resetPaintSet(paintParts);
+  ghostLooks.delete(seeker.group.position);
   selectPaintTip($("paintMediumBtn"));
   G.camoMatch=0; G.painting=false; G.standTimer=0; G.paletteSpotId=null; G.pose=0; G.vy=0; G.grounded=true; G.airJump=false; G.climb=false; G.climbStartT=0; G.jumpT=0; player.jumping=false; G.moving=false; G.shakeT=0; player.swingT=0; player.spankT=0; seeker.swingT=0;
   player.flattenDone=false; player.body.scale.set(1,1,1);
@@ -19482,10 +19483,10 @@ function startSeekerPhase(carryLeft){
   /* 躲藏 30 秒到了還沒站好，就直接在站的地方躲好，不用按按鈕；
      小調色盤留著，鬼進來之後還能補色、滑動畫面看外面 */
   if(!G.hiddenSpot && G.grounded && inputVector().mag<.08) hideHere();
+  updateCamoMatch();
   G.seekerQueue=makeSearchQueue();
   G.seekerTotal=G.seekerQueue.length;
   setHUD("鬼進來了，不要出聲……","找人階段");
-  updateCamoMatch();
   showToast(G.camoMatch>=0.65
     ? "鬼來了！避開紅色視線再移動，停下就會重新躲好。"
     : "鬼來了！避開紅色視線，換位置後記得補色。",3400);
@@ -19521,6 +19522,35 @@ function seekerNextSpot(){
   var spot=G.seekerQueue.shift();
   seekerState={ mode:"go", path:findPath(seeker.group.position.x,seeker.group.position.z,spot.check[0],spot.check[1],seeker.group.position.y,spot.peek?spot.peek[1]:0,spot), spot:spot, wait:0 };
 }
+// 各自使用自己的視線判定。對同一人持續巡查時沿用同一門檻，
+// 即使遠看、走近、開槍都經過判定，也不會因為幀率高就反覆抽中。
+const ghostLooks=new WeakMap();
+function hiderPaintScore(id,pos){
+  const local=!G.multi||id===mp.myId;
+  const set=local?paintParts:mp.remotes[id]?.paintSet;
+  if(!set||!pos)return 0;
+  const colors=local&&G.hiddenSpot?G.hiddenSpot.camo:roomZoneAt(pos.x,pos.z).camo;
+  return paintScore(set,colors);
+}
+function botNotices(ghost,id,now=performance.now()){
+  if(G.multi?(!id||mp.botStates[id]):id!==player)return true;
+  const local=!G.multi||id===mp.myId;
+  const p=local?playerPos:mpHiderPos({id});
+  if(!p)return false;
+  const match=hiderPaintScore(id,p);
+  if(!match)return true;
+  let looks=ghostLooks.get(ghost);
+  if(!looks){looks=new Map();ghostLooks.set(ghost,looks)}
+  let look=looks.get(id);
+  if(!look||now-look.last>8000||Math.hypot(p.x-look.x,(p.y||0)-look.y,p.z-look.z)>1.2){
+    look={roll:Math.random(),x:p.x,y:p.y||0,z:p.z};
+    looks.set(id,look);
+  }
+  look.last=now;
+  // 補色、重塗與跑動會即時改變門檻。滿分靜止時仍有 8% 機會被認出。
+  const moving=local?G.moving:p.run;
+  return look.roll<1-match*(moving ? .46 : .92);
+}
 // 巡查只在輪到的藏身點附近看過去。水槍瞄的是當下看到的位置，玩家移開就能躲。
 function botSeeShot(ai,pos,face,dt){
   const s=ai.spot;
@@ -19537,6 +19567,7 @@ function botSeeShot(ai,pos,face,dt){
     s.companion?s.companion.group.position:playerPos;
   if(!target||Math.hypot(target.x-x,target.z-z,(target.y||0)-y)>.32)return false;
   if(hideCovered(hidePoint(pos),new THREE.Vector3(x,y+SHOT_Y,z)))return false;
+  if(!botNotices(pos,G.multi?s.mpTargetId:s.isPlayerPoint?player:null))return false;
   s.ranged=true;
   return true;
 }
@@ -19552,8 +19583,11 @@ function botShot(pos,ai,id){
     dir.x+=rand(-spread,spread);dir.y+=rand(-spread,spread);dir.z+=rand(-spread,spread);
   }
   dir.normalize();
-  if(id){mpFireHideShot(id,pos,dir);return}
-  const {victim,length}=hideTrace(pos,dir);
+  const trace=hideTrace(pos,dir);
+  const {victim,length}=trace;
+  // 巡查、聽聲音與近距離檢查也要認出人，不能因為瞄到座標就必定命中。
+  if(victim&&!botNotices(pos,victim))return;
+  if(id){mpFireHideShot(id,pos,dir,hideGunFor(id),trace);return}
   showHideWater(seeker,hidePoint(pos),dir,length,hideGunKind(seeker.hand),!!victim);
   if(victim===player){caughtBySeeker("你被鬼的水槍射中了");return}
   if(victim){seekerBend=0;companionCaught(victim)}
@@ -20383,10 +20417,12 @@ function stampPartUV(part,uv){
     var grad=(part==="head")
       ? g.createRadialGradient(0,0,ry*0.78,0,0,ry)
       : g.createRadialGradient(0,0,ry*0.55,0,0,ry);
-    grad.addColorStop(0,hexRGBA(paintColor,0.98));
-    grad.addColorStop(0.72,hexRGBA(paintColor,part==="head"?0.97:0.94));
-    grad.addColorStop(0.92,hexRGBA(paintColor,part==="head"?0.82:0.55));
-    grad.addColorStop(1,hexRGBA(paintColor,0));
+    // 刻意畫的白色留出極小色差，讓舊版 JPEG 封包也能與未上色素體區分。
+    const ink=paintColor.toLowerCase()==="#ffffff"?"#fafafa":paintColor;
+    grad.addColorStop(0,hexRGBA(ink,0.98));
+    grad.addColorStop(0.72,hexRGBA(ink,part==="head"?0.97:0.94));
+    grad.addColorStop(0.92,hexRGBA(ink,part==="head"?0.82:0.55));
+    grad.addColorStop(1,hexRGBA(ink,0));
     g.fillStyle=grad;
     g.beginPath(); g.arc(0,0,ry,0,7); g.fill();
     g.restore();
@@ -20578,42 +20614,63 @@ function hexRGB(hex){
   var n=parseInt(hex.slice(1),16);
   return [(n>>16)&255,(n>>8)&255,n&255];
 }
-function updateCamoMatch(){
-  var spot=G.hiddenSpot;
-  if(!spot || !spot.camo){ G.camoMatch=0; }
-  else{
-    var palette=spot.camo.map(hexRGB);
-    var hit=0, total=0;
-    function matches(r,g,b){
-      for(const color of palette){
-        const dr=r-color[0], dg=g-color[1], db=b-color[2];
-        if(dr*dr+dg*dg+db*db<90*90)return true;
-      }
-      return false;
+// 單人、Wi-Fi 房主與伺服器都從現有貼圖取樣，不接收玩家自報的分數。
+// 同一部位只在塗色變動時讀一次小圖，換位置只需重新比對色票。
+const camoSamples=new WeakMap();
+let camoReader;
+function paintScore(set,colors){
+  if(!set||!colors?.length)return 0;
+  const key=colors.join("|");
+  let palette;
+  function similarity(r,g,b){
+    // 保留原始白底，避免白色房間把沒塗的部分算進保護色。
+    if(Math.min(r,g,b)>=253)return 0;
+    if(!palette)palette=colors.map(hexRGB);
+    let best=Infinity;
+    for(const [cr,cg,cb] of palette){
+      best=Math.min(best,(r-cr)**2+(g-cg)**2+(b-cb)**2);
     }
-    for(var part in paintParts){
-      const p=paintParts[part];
-      // 手、腳合併後沿用原本手臂加手掌、腿加腳掌的總權重。
-      const weight=(part==="head"||part==="torso")?1:2;
-      if(p.solid){
-        const samples=(PAINT_SIZE/32)**2*weight;
-        total+=samples;
-        if(matches(...hexRGB(p.solid.slice(0,7))))hit+=samples;
-        continue;
-      }
-      var data;
-      try{ data=p.ctx.getImageData(0,0,PAINT_SIZE,PAINT_SIZE).data; }
-      catch(e){ continue; }
-      for(var y=16;y<PAINT_SIZE;y+=32){
-        for(var x=16;x<PAINT_SIZE;x+=32){
-          var idx=(y*PAINT_SIZE+x)*4;
-          total+=weight;
-          if(matches(data[idx],data[idx+1],data[idx+2]))hit+=weight;
-        }
-      }
-    }
-    G.camoMatch=total?hit/total:0;
+    // 留一點 JPEG 同步誤差，之後按色差連續遞減。
+    return clamp((168-Math.sqrt(best))/156,0,1);
   }
+  let score=0;
+  for(const part in set){
+    const p=set[part];
+    if(p.solid===ORIGINAL_PAINT)continue;
+    let entry=camoSamples.get(p);
+    if(!entry||entry.version!==p.tex.version){
+      entry={version:p.tex.version};
+      if(p.solid)entry.rgb=hexRGB(p.solid.slice(0,7));
+      else{
+        if(!camoReader){
+          const c=document.createElement("canvas");
+          c.width=c.height=32;
+          camoReader=c.getContext("2d",{willReadFrequently:true});
+          camoReader.imageSmoothingEnabled=false;
+        }
+        camoReader.clearRect(0,0,32,32);
+        camoReader.drawImage(p.canvas,0,0,32,32);
+        entry.pixels=camoReader.getImageData(0,0,32,32).data;
+      }
+      camoSamples.set(p,entry);
+    }
+    if(entry.key!==key){
+      if(entry.rgb)entry.match=similarity(...entry.rgb);
+      else{
+        const a=entry.pixels;
+        let sum=0;
+        for(let i=0;i<a.length;i+=4)if(a[i+3])sum+=similarity(a[i],a[i+1],a[i+2])*a[i+3]/255;
+        entry.match=sum/(a.length/4);
+      }
+      entry.key=key;
+    }
+    // 頭與軀幹各占三成，四肢各一成。
+    score+=entry.match*((part==="head"||part==="torso")?3:1);
+  }
+  return clamp(score/10,0,1);
+}
+function updateCamoMatch(){
+  G.camoMatch=paintScore(paintParts,G.hiddenSpot?.camo);
   var pct=Math.round(G.camoMatch*100);
   $("camoMeterFill").style.width=pct+"%";
   $("camoMeterLabel").textContent="保護色完成度 "+pct+"%"+
@@ -23400,7 +23457,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-338）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-339）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -24503,7 +24560,9 @@ function mpMakeGhostQueue(){
     var spot=makeFreeSpot(cx,cz,0);
     spot.peek=[p.x,p.y||0,p.z]; spot.hide=[p.x,p.z];
     spot.high=(p.y||0)>0.3; spot.name="躲藏點"; spot.mpTargetId=pl.id;
-    var at=4+Math.floor(Math.random()*7);
+    // 真人依當地配色排入巡查順序；電腦同伴保留原本順序。
+    var at=pl.bot?4+Math.floor(Math.random()*7):
+      1+Math.round(7*hiderPaintScore(pl.id,p))+Math.floor(Math.random()*3);
     q.splice(Math.min(at,q.length),0,spot);
   });
   return q;
@@ -24574,7 +24633,7 @@ function mpUpdateBotGhosts(dt){
         mpBotGhostHiders().forEach(function(hp){
           var p=mpHiderPos(hp); if(!p) return;
           if(Math.hypot(p.x-st.x,p.z-st.z)<0.62&&ghostHitVerticalOk(p.y||0,st.y||0)&&
-             !ghostSearchBlocked(st.x,st.y||0,st.z,p.x,p.y||0,p.z)) near=p;
+             !ghostSearchBlocked(st.x,st.y||0,st.z,p.x,p.y||0,p.z)&&botNotices(st,hp.id)) near=p;
         });
         if(near){
           ai.proxCd=2.5;
@@ -28373,9 +28432,9 @@ function mpReceiveHideShot(id,jet){
   hideShots.senders.set(id,{seq:jet.seq,next:Math.max(now,prev?.next||0)+delay});
   mpFireHideShot(id,pos,dir.normalize(),k);
 }
-function mpFireHideShot(id,pos,dir,k=hideGunFor(id)){
+function mpFireHideShot(id,pos,dir,k=hideGunFor(id),trace=null){
   if(duel||!mp.isHost||mp.phase!=="seekPhase"||!mpIsSeekerId(id)||mp.endPending)return;
-  const {victim,length}=hideTrace(pos,dir);
+  const {victim,length}=trace||hideTrace(pos,dir);
   const jet=hideShotPacket(pos,dir);jet.length=length;jet.k=k;
   if(victim)jet.hit=true;
   mpBroadcast({type:"swing",from:id,jet},id);
@@ -29025,7 +29084,7 @@ function updateSeeker(dt){
   /* 鬼巡查經過玩家躲的位置旁邊時也會注意到（保護色越好，要靠越近） */
   if(G.phase==="seekPhase" && !G.mpFound && G.hiddenSpot && seekerState && seekerState.mode==="go" &&
      G.seekerEnterTimer<=0){
-    if(canSpot() && seekerDistance()<detectionRadius()*.72&&
+    if(canSpot() && seekerDistance()<detectionRadius()*.72&&botNotices(seeker.group.position,player)&&
        (playerPos.y-seeker.group.position.y<=GHOST_HIT_UP+.88||ghostCanClimb(seeker.group.position,playerPos.y-seeker.group.position.y-GHOST_HIT_UP+.16))){
       seekerArriveCheck(makePlayerSearchPoint());
     }
@@ -29756,7 +29815,7 @@ function updateSight(dt){
   if(!G.mpFound&&!G.hiddenSpot&&exposed&&G.phase==="seekPhase"&&!G.endPending&&
      seekerState?.mode==="go"&&!ghostSearchBlocked(p.x,p.y,p.z,playerPos.x,playerPos.y,playerPos.z)){
     exposure+=dt;
-    if(exposure>.56){
+    if(exposure>.56&&botNotices(p,player)){
       exposure=0;
       if(seekerState.spot)G.seekerQueue.unshift(seekerState.spot);
       const point=makePlayerSearchPoint();point.ranged=true;seekerArriveCheck(point);
@@ -30301,11 +30360,11 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<link rel="stylesheet" href="wifi.css?v=1219-338">
-<script src="wifi-game.js?v=1219-338"></script>
-<script src="wifi-offline.js?v=1219-338"></script>
-<script src="wifi-link.js?v=1219-338"></script>
-<script src="wifi.js?v=1219-338"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-339">
+<script src="wifi-game.js?v=1219-339"></script>
+<script src="wifi-offline.js?v=1219-339"></script>
+<script src="wifi-link.js?v=1219-339"></script>
+<script src="wifi.js?v=1219-339"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -30354,7 +30413,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-338";
+  var BUILD="1219-339";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */
