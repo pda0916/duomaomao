@@ -1,11 +1,11 @@
 "use strict";
 
 // 首頁自動準備。不同部署目錄和版本各自保存完整遊戲。
-const BUILD = "1219-324";
+const BUILD = "1219-325";
 const scope = self.registration.scope;
 const prefix = "duomaomao-wifi:" + scope + ":";
 const cacheName = prefix + BUILD;
-const files = ["index.html", "arena.js", "wifi.js", "wifi-game.js", "wifi-qr.js",
+const files = ["index.html", "arena.js", "wifi.js", "wifi-game.js", "wifi-link.js", "wifi-qr.js",
   "vendor/qr.min.js", "wifi-offline.js", "wifi.css"];
 const urls = files.map(file => new URL(file + "?v=" + BUILD, scope).href);
 const paths = new Map(urls.map(url => [new URL(url).pathname, url]));

@@ -9,7 +9,7 @@ const {chromium} = require("playwright-core");
 
 async function main() {
   const prefix = "/duomaomao/";
-  const assets = ["arena.js", "wifi.js", "wifi-game.js", "wifi-offline.js", "wifi.css",
+  const assets = ["arena.js", "wifi.js", "wifi-game.js", "wifi-link.js", "wifi-offline.js", "wifi.css",
     "vendor/qr.min.js", "wifi-qr.js"];
   const files = new Map();
   for (const name of ["index.html", "wifi-sw.js", ...assets]) {

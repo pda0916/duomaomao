@@ -1,4 +1,4 @@
-// Wi-Fi 配對完全由手機交換 QR Code。房主的每位來賓都有獨立的 WebRTC 連線。
+// Wi-Fi 房間可離線互掃，或短暫連網交換配對資料。遊戲只用區網 WebRTC 直連。
 (() => {
   "use strict";
   const el=id=>document.getElementById(id);
@@ -45,7 +45,7 @@
     if(!Array.isArray(data))invalid();
     const [version,role,id,code,user,pwd,fp,setup,mid,sctp,ice]=data;
     if(version!=="WIFI1"||role!==type||![id,code,user,pwd,fp,setup,mid].every(s=>typeof s==="string")||
-       !/^[a-f0-9]{20}$/.test(id)||!/^\d{4}$/.test(code)||expected&&(expected.id!==id||expected.code!==code)||
+       !/^[a-f0-9]{20}$/.test(id)||!/^\d{4}$/.test(code)||expected&&(expected.id!==id||(expected.code&&expected.code!==code))||
        !/^[a-zA-Z0-9+/]{4,128}$/.test(user)||!/^[a-zA-Z0-9+/]{22,128}$/.test(pwd)||!/^([a-f0-9]{2}){32}$/i.test(fp)||
        !(type==="offer"?setup==="actpass":["active","passive"].includes(setup))||!/^[a-zA-Z0-9_-]{1,32}$/.test(mid)||
        !Number.isInteger(sctp)||sctp<1||sctp>65535||!Array.isArray(ice)||!ice.length||ice.length>6)invalid();
@@ -73,7 +73,11 @@
     });
     if(pair!==ctx)return;
     const text=describe(pc,ctx.id,ctx.code);
-    await display(ctx,text);
+    if(!ctx.host&&ctx.signal){
+      step("正在加入房間","正在和房主建立 Wi-Fi 直連…");
+      ctx.signal.send(text);
+      awaitConnection(ctx);
+    }else await display(ctx,text);
   }
 
   // Keep a reliable ordered stream for game events. Chunk large paintings and
@@ -118,7 +122,7 @@
       if(closed||open||pair!==ctx)return;
       if(ctx.host&&(!mp.isHost||!isGame()||mp.roomCode!==ctx.code||mp.phase!=="lobby")){close();return}
       open=true;links.add(channel);
-      clearTimeout(ctx.timer);pair=null;dismiss();
+      clearTimeout(ctx.timer);ctx.signal?.close();pair=null;dismiss();
       try{
         if(!ctx.host)WifiGame.join(ctx.code);
         const guest="wifi"+ctx.id;
@@ -155,7 +159,7 @@
   function loadQR(){
     if(window.WifiQR&&window.WifiQRCodec)return Promise.resolve();
     if(!qrLoad)qrLoad=Promise.all(["vendor/qr.min.js","wifi-qr.js"].map(file=>new Promise((ok,fail)=>{
-      const script=document.createElement("script");script.src=file+"?v=1219-324";
+      const script=document.createElement("script");script.src=file+"?v=1219-325";
       script.onload=ok;script.onerror=()=>fail(Error("無法載入掃碼工具，請先連上網路儲存離線遊戲。"));
       document.head.append(script);
     }))).catch(e=>{qrLoad=null;throw e});
@@ -168,36 +172,37 @@
   function dismiss(){
     stopCamera();source=null;
     if(modal.open)modal.close();
-    el("wifiText").value="";el("wifiCode").width=1;
+    el("wifiLink").value="";el("wifiCode").width=1;
   }
   function cancel(){
     const ctx=pair;pair=null;
-    if(ctx){clearTimeout(ctx.timer);ctx.pc?.close()}
+    if(ctx){clearTimeout(ctx.timer);ctx.signal?.close();ctx.pc?.close()}
     dismiss();
   }
   function problem(ctx,error){
     if(pair!==ctx)return;
     cancel();
-    note(error.name==="Error"?error.message:"連線失敗，請確認兩支手機已連上同一個 Wi-Fi，再重新配對。");
+    const message=error.name==="Error"?error.message:"連線失敗，請確認兩支手機已連上同一個 Wi-Fi，再重新配對。";
+    if(ctx.ticket&&!ctx.host)inviteError(message);else note(message);
   }
   function step(title,hint,outgoing=false){
     stopCamera();
     el("wifiStep").textContent=title;el("wifiHelp").textContent=hint;
     el("wifiCode").hidden=true;el("wifiNext").hidden=true;
-    el("wifiText").value="";el("wifiText").readOnly=outgoing;
-    el("wifiPaste").textContent=outgoing?"複製配對資料":"套用配對資料";
-    modal.querySelector("details").open=false;
-    modal.querySelector("details").hidden=true;
+    el("wifiSend").hidden=!outgoing;modal.classList.toggle("inviting",outgoing);
+    el("wifiLink").hidden=true;el("wifiLink").value="";
     if(!modal.open)modal.showModal();
+    modal.scrollTop=0;
   }
   function nextButton(label,act){
     const b=el("wifiNext");b.hidden=false;b.textContent=label;b.onclick=act;
   }
-  function start(host){
+  function start(host,ticket=null){
     cancel();
-    if(!supported()){note("此瀏覽器不支援直連，請用 Safari 或 Chrome 開啟遊戲。");return}
-    const ctx=pair={host,code:mp.roomCode,id:token()};
-    ctx.timer=setTimeout(()=>problem(ctx,Error("配對碼已過期，請重新配對。")),timeoutMs);
+    if(!supported()){(ticket?inviteError:note)("此瀏覽器不支援直連，請用 Safari 或 Chrome 開啟遊戲。");return}
+    const ctx=pair={host,code:mp.roomCode,id:ticket?.id||token(),ticket,expires:Date.now()+timeoutMs};
+    ctx.timer=setTimeout(()=>problem(ctx,Error(ticket?"邀請已失效或房主沒有回應，請房主重新分享。":"配對碼已過期，請重新配對。")),
+      ticket?Math.min(35000,Math.max(5000,ticket.expires-Date.now())):timeoutMs);
     try{
       ctx.pc=new RTCPeerConnection({iceServers:[],bundlePolicy:"max-bundle"});
       if(host){
@@ -207,29 +212,42 @@
         ctx.pc.createOffer().then(d=>gather(ctx,d)).catch(e=>problem(ctx,e));
       }else{
         ctx.pc.ondatachannel=e=>wire(ctx,e.channel);
-        read(ctx);
+        if(ticket){
+          step("正在加入 Wi-Fi 房間","請連上與房主相同的 Wi-Fi，並請房主回到遊戲畫面。");
+          listen(ctx);
+        }else read(ctx);
       }
     }catch(e){problem(ctx,e)}
   }
   async function display(ctx,text){
     if(pair!==ctx)return;
-    step(ctx.host?"1 / 2　朋友掃這個碼":"2 / 2　請房主掃回傳碼",
-      ctx.host?"一次邀請一人。朋友掃完後，點下方按鈕掃他的回傳碼。":"保持此畫面，請房主用遊戲內的相機掃碼。連線後會自動加入。",true);
-    el("wifiText").value=text;modal.querySelector("details").hidden=false;
-    if(ctx.host)nextButton("掃朋友的回傳碼",()=>read(ctx));
+    if(ctx.host){
+      ctx.offer=text;
+      step("邀請朋友","同一個 Wi-Fi，點連結就能加入。\n限 1 人，邀請在 2 分鐘內有效。",!!window.WifiLink);
+      feedback("分享需有網路，離線請互掃 QR Code。");
+      nextButton("掃朋友的回傳碼",()=>read(ctx));
+    }else step("請房主掃回傳碼","保持此畫面，請房主用遊戲內的相機掃碼。連線後會自動加入。");
     try{
       await loadQR();
-      if(pair!==ctx||source)return;
+      if(pair!==ctx||source||ctx.accepting&&ctx.host)return;
       WifiQR.draw(el("wifiCode"),text);el("wifiCode").hidden=false;
-    }catch{el("wifiHelp").textContent="無法產生 QR Code，可改用下方文字配對。"}
+    }catch{
+      if(pair!==ctx||source)return;
+      if(ctx.host)feedback("無法產生 QR Code，請改用連結邀請。");
+      else problem(ctx,Error("無法產生回傳碼，請房主改傳邀請連結。"));
+    }
   }
   async function read(ctx){
+    if(pair!==ctx)return;
+    ctx.signal?.close();ctx.signal=null;ctx.responded=false;
     source=ctx;
     step(ctx.host?"2 / 2　掃朋友的回傳碼":"1 / 2　掃房主的邀請碼","將 QR Code 對準畫面，請勿使用手機內建掃碼。");
-    modal.querySelector("details").hidden=false;
+
     const fail=()=>{if(pair===ctx&&source===ctx){
-      stopCamera();el("wifiHelp").textContent="無法開啟相機。請允許相機權限，或改用下方文字配對。";
-      nextButton("重新開啟相機",()=>read(ctx));
+      stopCamera();
+      el("wifiHelp").textContent=ctx.host?"無法開啟相機，請改用邀請連結。":"請允許相機權限，或請房主分享邀請連結。";
+      if(ctx.host)nextButton("返回邀請",()=>{source=null;display(ctx,ctx.offer)});
+      else nextButton("重新開啟相機",()=>read(ctx));
     }};
     try{
       await loadQR();
@@ -238,23 +256,29 @@
       scanning=WifiQR.scan(video,text=>accept(ctx,text),fail);
     }catch{fail()}
   }
-  async function accept(ctx,text){
-    if(pair!==ctx||source!==ctx)return;
-    stopCamera();
+  function awaitConnection(ctx){
+    clearTimeout(ctx.timer);
+    ctx.timer=setTimeout(()=>problem(ctx,Error("無法直連。請確認兩人連上同一個 Wi-Fi，並允許區域網路存取。")),20000);
+  }
+  async function accept(ctx,text,viaLink=false){
+    if(pair!==ctx||ctx.accepting)return;
+    if(viaLink?!ctx.signal:source!==ctx)return;
     let remote;
-    try{remote=decode(text,ctx.host?"answer":"offer",ctx.host?ctx:null)}
-    catch(e){el("wifiHelp").textContent=e.message;nextButton("重新掃描",()=>read(ctx));return}
-    source=null;
+    try{remote=decode(text,ctx.host?"answer":"offer",(ctx.host||viaLink)?ctx:null)}
+    catch(e){
+      if(!viaLink){stopCamera();el("wifiHelp").textContent=e.message;nextButton("重新掃描",()=>read(ctx))}
+      return;
+    }
+    ctx.accepting=true;
+    if(ctx.host)ctx.signal?.close();
+    stopCamera();source=null;
     ctx.id=remote.id;ctx.code=remote.code;
     step("正在配對","請保持兩台裝置在同一個 Wi-Fi。");
     try{
       await ctx.pc.setRemoteDescription(remote.description);
       if(pair!==ctx)return;
       if(!ctx.host)await gather(ctx,await ctx.pc.createAnswer());
-      else{
-        clearTimeout(ctx.timer);
-        ctx.timer=setTimeout(()=>problem(ctx,Error("無法直連。請確認區域網路權限，並檢查 Wi-Fi 是否限制裝置互連。")),20000);
-      }
+      else awaitConnection(ctx);
     }catch(e){problem(ctx,e)}
   }
 
@@ -299,7 +323,7 @@
     const coords=layouts[people.length]||[[50,46],[15,19],[50,18],[85,19],[15,48],[85,48],[26,75],[74,75]];
     panel.classList.toggle("crowded",people.length>5);
     el("nearbyCount").textContent=people.length+" 人";
-    el("nearbyTip").textContent=people.length>1?"點頭像查看玩家 · 位置僅供示意":"同一個 Wi-Fi · 互掃 QR Code 配對";
+    el("nearbyTip").textContent=people.length>1?"點頭像查看玩家 · 位置僅供示意":"同一個 Wi-Fi · 連結邀請或互掃";
     const buttons=new Map(Array.from(spots.children,b=>[b.dataset.id,b]));
     people.forEach((p,i)=>{
       const avatar=mpValidAvatar(p.avatar)?p.avatar:null;
@@ -341,7 +365,7 @@
       card.querySelector("small").textContent=(mp.battle?"對戰":"躲貓貓")+" · "+(world?.name||"選擇地圖");
       const mark=document.createElement("b");mark.textContent=people.length+" / 8 人";card.append(mark);
     }else{
-      card.querySelector("small").textContent=other?"請先離開多人房間，再使用 Wi-Fi 模式。":"建立房間給朋友掃碼，或掃房主的邀請碼。";
+      card.querySelector("small").textContent=other?"請先離開多人房間，再使用 Wi-Fi 模式。":"建立房間邀請朋友，或掃碼加入。";
     }
   }
   function select(on){
@@ -358,7 +382,7 @@
       for(const ws of Object.values(mpDiscSockets)){ws._refreshClose=true;ws.close()}
       mpDiscSockets={};
       el("wifiRoomSlot").append(room);
-      note(supported()?"不需外網。每位朋友都要和房主互掃一次。":"請用 Safari 或 Chrome 透過安全網址開啟此遊戲。");
+      note(supported()?"連上同一個 Wi-Fi，可分享連結或離線互掃。":"請用 Safari 或 Chrome 透過安全網址開啟此遊戲。");
     }else note(isGame()?"已在 Wi-Fi 房間。":"要切換至 Wi-Fi，請先退出原本的多人房間。");
     render();
   }
@@ -368,7 +392,7 @@
   window.addEventListener("wifigameready",()=>{
     if(!selected)document.querySelector('nav [data-page="3"]').click();
     el("wifiRoomSlot").append(room);
-    note(mp.isHost?"按「邀請朋友」，讓每位玩家依序互掃一次。":"已直連房主，等待開始遊戲。");
+    note(mp.isHost?"按「邀請朋友」，分享連結或互掃 QR Code。":"已直連房主，等待開始遊戲。");
     schedule();
   });
   window.addEventListener("wifigameleave",e=>{
@@ -384,12 +408,96 @@
   el("wifiScan").onclick=()=>{if(!mp.roomCode&&!pcSession)start(false)};
   el("wifiCancel").onclick=cancel;
   modal.addEventListener("cancel",e=>{e.preventDefault();cancel()});
-  el("wifiPaste").onclick=async()=>{
-    const text=el("wifiText");
-    if(!text.readOnly){if(source)accept(source,text.value.trim());return}
-    try{await navigator.clipboard.writeText(text.value);el("wifiPaste").textContent="已複製"}
-    catch{text.select();el("wifiPaste").textContent="請長按複製"}
-  };
+  const feedback=text=>{el("wifiFeedback").textContent=text};
+  function linkError(ctx){
+    if(pair!==ctx)return;
+    ctx.signal?.close();ctx.signal=null;
+    if(ctx.host)feedback("目前無法用連結配對，請改用下方 QR Code。");
+    else problem(ctx,Error("無法連上房主。請確認兩支手機能上網，或改用掃碼加入。"));
+  }
+  function listen(ctx){
+    if(pair!==ctx||ctx.signal||source||ctx.accepting)return;
+    try{
+      ctx.signal=WifiLink.open(ctx.ticket,ctx.host,text=>{
+        if(pair!==ctx||ctx.accepting)return;
+        if(ctx.host&&Date.now()>=ctx.expires){problem(ctx,Error("邀請已過期，請重新邀請。"));return}
+        if(ctx.host&&text==="join"){
+          if(!ctx.responded){
+            ctx.responded=true;
+            feedback("朋友正在連線，請保持畫面開啟。");
+          }
+          ctx.signal.send(ctx.offer);
+          return;
+        }
+        if(ctx.host&&!ctx.responded)return;
+        accept(ctx,text,true);
+      },()=>linkError(ctx),()=>{
+        if(pair!==ctx)return;
+        if(ctx.host)feedback("網路連線較慢，也可以直接互掃 QR Code。");
+        else el("wifiHelp").textContent="仍在等房主連線。請確認雙方都能上網，並請房主保持遊戲開啟。";
+      });
+      if(!ctx.host)ctx.signal.send("join");
+    }catch{linkError(ctx)}
+  }
+  async function share(copy){
+    const ctx=pair;
+    if(!ctx?.host||!ctx.offer||ctx.sharing||ctx.accepting)return;
+    if(navigator.onLine===false){feedback("分享需要網路，離線時請互掃 QR Code。");return}
+    if(Date.now()>=ctx.expires){problem(ctx,Error("邀請已過期，請重新邀請。"));return}
+    ctx.sharing=true;
+    try{
+      ctx.ticket??=WifiLink.create(ctx.id,ctx.expires);
+      const url=ctx.ticket.url;
+      el("wifiLink").hidden=true;
+      if(!copy&&typeof navigator.share==="function"){
+        try{
+          await navigator.share({title:"躲貓貓 · Wi-Fi 邀請",url});
+          if(pair!==ctx)return;
+          feedback("請留在此畫面，等朋友點連結加入。");
+          listen(ctx);
+          return;
+        }catch(e){
+          if(pair!==ctx||e.name==="AbortError")return;
+        }
+      }
+      try{
+        await navigator.clipboard.writeText(url);
+        if(pair!==ctx)return;
+        feedback("已複製連結，貼到 LINE 後請回到這裡。");
+      }catch{
+        if(pair!==ctx)return;
+        const field=el("wifiLink");
+        field.value=url;field.hidden=false;
+        field.focus();field.select();field.setSelectionRange(0,url.length);
+        feedback("請長按複製連結，傳給朋友後回到這裡。");
+      }
+      listen(ctx);
+    }catch{linkError(ctx)}
+    finally{ctx.sharing=false}
+  }
+  function inviteError(message){
+    note(message);
+    step("無法加入房間",message);
+    nextButton("回到 Wi-Fi 大廳",cancel);
+  }
+  function openInvite(){
+    if(!selected||mp.roomCode||pcSession||!window.WifiLink)return;
+    let ticket;
+    try{ticket=WifiLink.take()}catch(e){inviteError(e.message);return}
+    if(!ticket)return;
+    if(navigator.onLine===false){inviteError("連結配對需要網路，離線時可改用掃碼加入。");return}
+    if(document.visibilityState==="hidden"){
+      const resume=()=>{
+        if(document.hidden)return;
+        document.removeEventListener("visibilitychange",resume);
+        if(selected&&!pair&&!mp.roomCode&&!pcSession)start(false,ticket);
+      };
+      document.addEventListener("visibilitychange",resume);
+    }else start(false,ticket);
+  }
+  window.addEventListener("DOMContentLoaded",openInvite,{once:true});
+  el("wifiShare").onclick=()=>share(false);
+  el("wifiCopy").onclick=()=>share(true);
   el("nearbyRefresh").onclick=()=>{
     render();panel.classList.add("searching");setTimeout(()=>panel.classList.remove("searching"),1500);
     note(isGame()?"只顯示這間房已配對的真人玩家，名單會自動更新。":"請先建立房間或掃碼加入，才能看到同組玩家。");
