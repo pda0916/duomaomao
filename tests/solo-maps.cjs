@@ -43,6 +43,7 @@ async function scenario({pages,a,b,send,epoch,both}){
   assert.equal(chosen.classic,'辦公室')
   assert.equal(chosen.battle,'雨林遺跡')
   assert(await p.locator('#classicMapPicker').isHidden())
+  await p.evaluate(()=>localStorage.setItem('hideSeekName','Test a'))
   await p.reload()
   await tab(1)
   const saved=await a('state')
@@ -59,6 +60,17 @@ async function scenario({pages,a,b,send,epoch,both}){
   assert.equal(await visible(),13)
   assert.equal(new Set(await p.locator('#mapChips button').evaluateAll(nodes=>nodes.map(n=>n.dataset.map))).size,13)
   assert.equal(await p.locator('#mapChips img').count(),13)
+  // Each theme should have its own offline poster in both the catalog and picker.
+  const posters=new Set()
+  for(const id of ['vale','onepiece','infinity']){
+    const img=p.locator(card(id)+' img')
+    await img.evaluate(el=>el.decode())
+    const src=await img.getAttribute('src')
+    assert(src.startsWith('data:image/'))
+    assert.equal(src,await p.locator(choice('solo',id)+' img').getAttribute('src'))
+    posters.add(src)
+  }
+  assert.equal(posters.size,3)
   for(const [key,n] of [['general',9],['battle',4],['all',13],['battle',4]]){
     await tap(filter(key))
     assert.equal(await visible(),n)

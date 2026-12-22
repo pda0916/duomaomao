@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-332">
+<meta name="build-version" content="1219-333">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -475,7 +475,7 @@ if(!wifiEntry){
     get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
   }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-332";
+  script.src="game-assets.js?v=1219-333";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1291,7 +1291,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-332</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-333</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6382,7 +6382,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-332"></script>
+<script src="arena.js?v=1219-333"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -6537,6 +6537,12 @@ var MAP_BOUNDS={
 function hideSecs(){ return 30; }    /* 躲藏 30 秒（所有地圖） */
 function seekSecs(){ return 180; }  /* 鬼找人 180 秒（所有地圖） */
 function mapSpeedMul(){ if(currentBase==="vale"||battleOnly(currentBase))return 1.7; if(currentBase==="onepiece"||currentBase==="infinity")return 1.45; if(currentBase==="yangmei")return 1.35; if(currentBase==="marvelhq"||currentBase==="marvelcity"||currentBase==="marvelspace")return 1.45; if(currentBase==="office2")return 1.25; return 1; }
+
+// 地圖卡、單人選單和房間共用，主圖置中以便窄版裁切。離線時直接從頁面讀取。
+function mapPoster(art){
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="540" height="300" viewBox="0 0 540 300">'+art+'</svg>';
+  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+}
 
 function buildVale(){
   /* ===== 寶可夢道館競技場（C版示意圖逐項對照） =====
@@ -7141,25 +7147,42 @@ function buildVale(){
     anim.bolts.forEach((b,i)=>{b.visible=Math.sin(6*t+i*2.1)>-.25;b.rotation.z=.14*Math.sin(8*t+i)});
     anim.splashes.forEach((sp,i)=>{sp.position.y=.05*Math.sin(3.2*t+i);sp.rotation.y=.06*Math.sin(1.8*t+i)});
   });
-  /* ---------- 縮圖：俯視道館（白金場＋紫中心＋8色展示台＋水道） ---------- */
-  const thumbTex=canvasTex(512,384,c=>{
-    c.fillStyle="#0d1738";c.fillRect(0,0,512,384);
-    c.translate(256,192);c.scale(15.2,15.2);
-    c.fillStyle="#eef0f6";c.beginPath();c.ellipse(0,0,15.7,11.7,0,0,P*2);c.fill();
-    c.strokeStyle="#57b8e8";c.lineWidth=1;c.beginPath();c.ellipse(0,0,14.7,10.8,0,0,P*2);c.stroke();
-    c.strokeStyle="#d9a83c";c.lineWidth=.35;c.beginPath();c.ellipse(0,0,15.4,11.4,0,0,P*2);c.stroke();
-    for(let p of PEDS){
-      c.fillStyle="#"+p.c.toString(16).padStart(6,"0");c.beginPath();c.arc(p.x,p.z,2.05,0,P*2);c.fill();
-      c.strokeStyle="#d9a83c";c.lineWidth=.28;c.beginPath();c.arc(p.x,p.z,2.05,0,P*2);c.stroke();
-    }
-    let grd=c.createRadialGradient(0,0,.3,0,0,4.7);grd.addColorStop(0,"#e9defc");grd.addColorStop(1,"#7a4fd0");
-    c.fillStyle=grd;c.beginPath();c.arc(0,0,4.7,0,P*2);c.fill();
-    c.strokeStyle="#d9a83c";c.lineWidth=.3;c.beginPath();c.arc(0,0,4.7,0,P*2);c.stroke();
-    c.fillStyle="#f4f1e8";c.beginPath();c.ellipse(0,-.4,1.05,1.5,0,0,P*2);c.fill();
-    c.strokeStyle="#8a6fc9";c.lineWidth=.55;c.beginPath();c.moveTo(.7,.8);c.bezierCurveTo(2.2,2.4,.4,3.4,-.9,2.2);c.stroke();
-    c.fillStyle="#f7a8c4";for(let i=0;i<26;i++){let a=i*2.4;c.beginPath();c.arc(13.2*Math.sin(a),9.7*Math.cos(a),.42,0,P*2);c.fill()}
-  });
-  W.thumb=thumbTex.image.toDataURL("image/jpeg",.85);
+  W.thumb=mapPoster(`
+<defs>
+  <radialGradient id="sky"><stop stop-color="#fbffff"/><stop offset=".45" stop-color="#47edff"/><stop offset=".8" stop-color="#1264df"/><stop offset="1" stop-color="#18278b"/></radialGradient>
+  <radialGradient id="shell" cx=".32" cy=".18" r=".84"><stop stop-color="#ff9a75"/><stop offset=".36" stop-color="#ff3427"/><stop offset=".7" stop-color="#ef0b25"/><stop offset=".92" stop-color="#990030"/><stop offset="1" stop-color="#ff5867"/></radialGradient>
+  <linearGradient id="base" x2=".25" y2="1"><stop offset=".45" stop-color="#fff"/><stop offset=".8" stop-color="#dbf3ff"/><stop offset="1" stop-color="#85ace3"/></linearGradient>
+  <pattern id="light" width="18" height="15" patternUnits="userSpaceOnUse"><rect width="14" height="11" fill="#dfffff" rx="3"/></pattern>
+  <path id="shine" d="M0-24 Q3-3 19 0 Q2 3 0 24 Q-3 3-19 0 Q-2-3 0-24" fill="#fff"/>
+  <g id="bank" transform="rotate(13 15 90)"><rect x="-22" y="80" width="138" height="60" fill="#0b3cb4" rx="10"/><rect x="-18" y="85" width="126" height="47" fill="url(#light)"/></g>
+</defs>
+<rect width="540" height="300" fill="url(#sky)"/>
+<path fill="#6fe7ff" opacity=".65" d="M270 154 0 93V41ZM270 154 66 0H127ZM270 154 175 0H208ZM270 154 310 0H366ZM270 154 444 0H508ZM270 154 540 53V80ZM270 154 540 181V212ZM270 154 0 204V167Z"/>
+<use href="#bank"/><use href="#bank" transform="translate(540 0) scale(-1 1)"/>
+<path d="M-5 134 Q270 256 545 134V300H-5Z" fill="#122778" stroke="#5cfbff" stroke-width="9"/>
+<path d="M0 159 Q270 280 540 159" stroke="url(#light)" stroke-width="27" fill="none" opacity=".65"/>
+<path d="M-6 211 Q270 291 546 211V300H-6Z" fill="#1266ed" stroke="#3edcff" stroke-width="10"/>
+<ellipse cx="270" cy="278" rx="216" ry="34" stroke="#6ff" stroke-width="6" fill="#0c35aa"/>
+<ellipse cx="270" cy="277" rx="124" ry="16" fill="#07195d"/>
+<path d="M24-12 105 71 116 35 209 164 116 90 107 126Z M563 35 449 118 454 72 329 183 481 122 472 154Z M0 254 95 179 96 205 195 165 70 260 75 230Z M337 182 471 201 448 226 540 285 398 233 417 216Z" fill="#ffe528" stroke="#ff9800" stroke-width="9" paint-order="stroke"/>
+<path d="M24-12 109 92 118 61 194 147 117 76 109 105Z M540 56 444 127 455 92 354 168 463 105 457 131Z M0 254 88 198 85 220 177 174 78 238 82 214Z M351 187 451 206 433 226 540 285 415 232 432 212Z" fill="#fffbd3"/>
+<g transform="translate(266 147) rotate(-19)" stroke="#10152f">
+  <circle r="116" fill="#fff" stroke="#fff" stroke-width="8"/>
+  <circle r="112" fill="url(#base)" stroke-width="9"/>
+  <path d="M-112 0A112 112 0 0 1 112 0Q0 50-112 0" fill="url(#shell)" stroke-width="8"/>
+  <path d="M-111-7 Q0 39 111-7L111 10Q0 62-111 10Z" fill="#13182b" stroke-width="3"/>
+  <path d="M-102 25Q-56 96 56 83Q-44 147-102 25" fill="#97badf" stroke="none"/>
+  <g transform="translate(5 23)">
+    <circle r="43" fill="#151932" stroke-width="2"/><circle r="31" fill="#eafaff" stroke-width="2"/>
+    <circle r="21" fill="#fff" stroke="#8cb3d2" stroke-width="4"/>
+  </g>
+  <g fill="white" stroke="none">
+    <ellipse cx="-34" cy="-69" rx="32" ry="14" transform="rotate(-17 -34 -69)"/><circle cx="-73" cy="-42" r="7"/>
+    <path d="M27-97Q81-85 96-30Q70-76 27-97" opacity=".55"/>
+  </g>
+</g>
+<use href="#shine" x="169" y="64"/><use href="#shine" x="384" y="215"/><use href="#shine" x="395" y="48"/><use href="#shine" x="115" y="16"/>
+<path fill="#ffde23" d="m129 136 16-6-5 28-24 13zM396 269l23-22 9 31zM354 25l33-21-14 29zM80 281l59-46-16 34z"/>`);
   stationHorizon(W,true);stationFooting(W,floorTex);stationHalos(W,1.55);
   W.finish();
 }
@@ -7835,32 +7858,46 @@ function buildOnePiece(){
     });
   });
 
-  /* ---------- 縮圖：俯視千陽號（草皮甲板＋獅子船頭＋中央魯夫＋船員色點） ---------- */
-  const thumbTex=canvasTex(512,384,c=>{
-    c.fillStyle="#1a7fc4";c.fillRect(0,0,512,384);
-    c.strokeStyle="rgba(255,255,255,.55)";c.lineWidth=4;
-    for(let i=0;i<14;i++){c.beginPath();c.moveTo((i*73)%512,20+(i*47)%344);c.lineTo((i*73)%512+44,20+(i*47)%344);c.stroke()}
-    c.translate(256,192);c.scale(21,21);
-    c.fillStyle="#c98a4b";c.fillRect(-11,-8,22,16);
-    c.strokeStyle="#d93a30";c.lineWidth=.5;c.strokeRect(-10.8,-7.8,21.6,15.6);
-    c.fillStyle="#4cb944";c.beginPath();c.ellipse(0,0,6.4,4.7,0,0,P*2);c.fill();
-    c.strokeStyle="#ffffff";c.lineWidth=.16;c.beginPath();c.ellipse(0,0,6.05,4.38,0,0,P*2);c.stroke();
-    c.fillStyle="#fff3d6";c.fillRect(-3.2,5.9,6.4,1.9);
-    c.fillStyle="#d93a30";c.fillRect(-3.4,5.8,6.8,.4);
-    c.fillStyle="#f7c95e";c.beginPath();c.arc(0,-7.1,1.7,0,P*2);c.fill();
-    c.strokeStyle="#f28c28";c.lineWidth=.4;c.beginPath();c.arc(0,-7.1,1.7,0,P*2);c.stroke();
-    c.fillStyle="#ffffff";c.fillRect(-2.1,-4.3,4.2,2.2);
-    c.fillStyle="#f2b705";c.beginPath();c.arc(0,-3.2,.75,0,P*2);c.fill();
-    const dots=[[-7.9,-1.6,"#2e9e5b"],[-5.6,-4.4,"#f28c28"],[5.6,-4.4,"#8a6a3a"],[7.9,-1.6,"#24232a"],
-      [-7.9,2.3,"#f7a8c4"],[7.9,2.3,"#7a4fd0"],[-5.4,4.7,"#2e9fd8"],[5.4,4.7,"#3a2a5a"],[0,-5.7,"#2e7fc4"]];
-    for(let d of dots){c.fillStyle=d[2];c.beginPath();c.arc(d[0],d[1],.95,0,P*2);c.fill();
-      c.strokeStyle="#f2b705";c.lineWidth=.18;c.beginPath();c.arc(d[0],d[1],.95,0,P*2);c.stroke()}
-    c.fillStyle="#f2d488";c.beginPath();c.arc(0,0,1.55,0,P*2);c.fill();
-    c.strokeStyle="#d93a30";c.lineWidth=.3;c.beginPath();c.arc(0,0,1.55,0,P*2);c.stroke();
-    c.fillStyle="#d93a30";c.beginPath();c.arc(0,.35,.72,0,P*2);c.fill();
-    c.fillStyle="#ffcf9e";c.beginPath();c.arc(0,-.55,.55,0,P*2);c.fill();
-  });
-  W.thumb=thumbTex.image.toDataURL("image/jpeg",.85);
+  W.thumb=mapPoster(`
+<defs>
+  <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#067ee7"/><stop offset=".52" stop-color="#70e9ff"/><stop offset=".53" stop-color="#0ba7dd"/><stop offset="1" stop-color="#0343a8"/></linearGradient>
+  <linearGradient id="flag"><stop stop-color="#253454"/><stop offset=".42" stop-color="#101326"/><stop offset=".8" stop-color="#273660"/><stop offset="1" stop-color="#121633"/></linearGradient>
+  <linearGradient id="straw" x2=".36" y2="1"><stop stop-color="#fff8b4"/><stop offset=".5" stop-color="#ffd04e"/><stop offset="1" stop-color="#d68110"/></linearGradient>
+  <path id="bone" d="M-142-106C-162-104-164-136-139-132C-128-151-103-133-117-116L127 91C151 86 152 119 133 117C127 138 100 125 108 108Z"/>
+  <path id="gull" d="M0 0Q13-5 23 7Q29-7 47-8Q30 0 24 16Q16 6 0 0" fill="#163968"/>
+  <g id="spray"><path fill="#25ddeb" d="M0 188Q49 205 62 245Q103 226 174 276L290 300H0Z"/>
+    <path fill="#fffce9" d="M0 177Q56 198 60 231Q112 219 146 269C103 245 82 244 65 258Q23 219 0 220ZM0 246Q68 302 170 283Q110 322 0 283Z"/>
+    <circle cx="75" cy="207" r="9" fill="white"/><circle cx="96" cy="192" r="4" fill="white"/>
+  </g>
+</defs>
+<rect width="540" height="300" fill="url(#sea)"/>
+<path fill="#fffdf0" d="M0 53Q25 19 44 54Q72 52 71 73Q100 68 137 98H0ZM540 79Q501 45 483 80Q451 79 448 102Q410 91 380 124H540Z"/>
+<use href="#gull" x="13" y="52"/><use href="#gull" transform="translate(477 107) scale(.8)"/>
+<path d="M0 178h540M41 201H495M22 233H510" stroke="#8ffff1" stroke-width="6" stroke-dasharray="60 26 15 30"/>
+<g transform="rotate(-6 270 160)">
+  <path d="M81 332 106-25" stroke="#522721" stroke-width="25"/><path d="M78 332 103-25" stroke="#df8a3b" stroke-width="9"/>
+  <path fill="url(#flag)" d="M100 11C275-48 324 94 510 18L455 112L499 96L474 158L509 213C294 292 258 179 86 255Z"/>
+  <path fill="#405788" opacity=".55" d="M100 11Q174-11 253 25Q159 6 100 39ZM87 193Q152 155 201 192Q129 177 86 234ZM383 183Q450 183 476 158Q437 209 380 207Z"/>
+  <path stroke="#ffda74" stroke-width="9" d="M83 39h30M83 51h30M69 226h31M69 238h31"/>
+</g>
+<g transform="translate(269 158) rotate(-7)" stroke="#25182a" stroke-width="8" stroke-linejoin="round">
+  <g fill="#fff5d4" transform="scale(1 .85)"><use href="#bone"/><use href="#bone" transform="scale(-1 1)"/></g>
+  <path d="M-58 36L-51 89Q-5 131 52 89L58 33" fill="#ffefd0"/>
+  <path d="M-32 69V100M0 70V108M32 69V100" stroke-width="5"/>
+  <path d="M-81-19C-86 42-54 42-51 60Q1 91 51 60C54 42 86 46 81-19Z" fill="#fff9df"/>
+  <path d="M-76-10Q0 4 76-10L75 5Q0 19-76 4Z" fill="#e9bf7f" stroke="none"/>
+  <path d="M-53 37L40-11" stroke-width="10"/>
+  <path d="M-60 7H-8V28Q-31 72-60 29Z" fill="#17172b"/>
+  <path d="M-35 7l5 11 13 2-10 8 2 12-10-7-11 7 3-13-10-7 13-2Z" fill="#ffcc39" stroke="none"/>
+  <circle cx="34" cy="26" r="20" fill="#23182a" stroke="none"/>
+  <path d="M-8 57L0 43 9 57Z" fill="#25182a" stroke-width="4"/>
+  <ellipse cy="-26" rx="125" ry="24" fill="#ffca42"/>
+  <path d="M-79-30C-82-142 83-145 79-30Q0-9-79-30Z" fill="url(#straw)"/>
+  <path d="M-66-65Q-47-95-10-99M-118-26Q-66-12-4-13" stroke="#fff6af" stroke-width="6" fill="none"/>
+  <path d="M-77-54Q0-39 77-54L80-31Q0-14-80-31Z" fill="#ef2d29" stroke-width="5"/>
+  <path d="M-54-75l6 10M-45-80l5 9M37-81l-5 11M49-77l-5 12M-20-67l5 10M10-89l-4 10M95-34l-8 12M-98-33l5 8" stroke="#ac550c" stroke-width="4"/>
+</g>
+<use href="#spray"/><use href="#spray" transform="translate(540 0) scale(-1 1)"/>`);
   stationHorizon(W,false);stationFooting(W,deckTex);
   W.finish();
 }
@@ -8500,33 +8537,45 @@ function buildInfinityCastle(){
     anim.sway.forEach(s=>{s.g.position.y=s.base+Math.sin(t*1.1+s.ph)*s.amp});
   });
 
-  /* ---------- 縮圖：俯視無限城（三層樓板＋樓梯＋人物色點） ---------- */
-  const thumbTex=canvasTex(512,384,c=>{
-    c.fillStyle="#1c1430";c.fillRect(0,0,512,384);
-    c.translate(256,192);c.scale(21,21);
-    c.fillStyle="#4a4258";c.fillRect(-11,-8,22,16);
-    c.fillStyle="#6e4a2c";c.fillRect(-11,-8,22,7);
-    c.fillStyle="#8a5f38";c.fillRect(-11,-8,22,3.5);
-    c.strokeStyle="#d9a83c";c.lineWidth=.22;c.strokeRect(-10.8,-7.8,21.6,15.6);
-    c.strokeStyle="#f3e6c8";c.lineWidth=.14;
-    c.beginPath();c.moveTo(-11,-1);c.lineTo(11,-1);c.stroke();
-    c.beginPath();c.moveTo(-11,-4.5);c.lineTo(11,-4.5);c.stroke();
-    c.fillStyle="#c98a4b";
-    c.fillRect(-3.85,-1,1.7,3.5);c.fillRect(2.65,-4.5,1.7,3.2);
-    c.fillRect(9.2,-1,1.35,4.4);c.fillRect(-10.5,-4.5,1.35,3);
-    c.strokeStyle="#8a5cf6";c.lineWidth=.3;
-    c.beginPath();c.arc(0,3.4,1.7,0,P*2);c.stroke();
-    c.fillStyle="#b8322e";c.fillRect(-2.2,6.6,4.4,.55);
-    const dots=[[-6.5,3.8,"#2e7f6e"],[-4.1,5.9,"#f2a8b8"],[5.9,5.4,"#f2c83d"],[8.5,2.7,"#8a9ab8"],
-      [-8.7,-5.9,"#8a2e3a"],[-5.3,-3.1,"#7a4fd0"],[.4,-6.3,"#f28a2e"],[5.5,-3.3,"#3ab8c8"],
-      [8.7,-6.4,"#5ab8a8"],[-8.5,-2.8,"#f28ab0"],[-5.7,-3.5,"#3a3a44"],[.9,-2.7,"#e8e8f0"],
-      [7.7,-2.9,"#6e7a5a"],[-7.8,-6.4,"#8a5cf6"],[0,-6.6,"#d83a5a"],[7.8,-6.4,"#3a6ad8"]];
-    for(let d of dots){c.fillStyle=d[2];c.beginPath();c.arc(d[0],d[1],.82,0,P*2);c.fill();
-      c.strokeStyle="#f3e6c8";c.lineWidth=.15;c.stroke()}
-    c.fillStyle="#c9a8ff";
-    for(let i=0;i<14;i++){c.beginPath();c.arc(-10+i*1.55,-.55,.22,0,P*2);c.fill()}
-  });
-  W.thumb=thumbTex.image.toDataURL("image/jpeg",.85);
+  W.thumb=mapPoster(`
+<defs>
+  <linearGradient id="night" x2="1" y2=".4"><stop stop-color="#062343"/><stop offset=".42" stop-color="#100f26"/><stop offset="1" stop-color="#801725"/></linearGradient>
+  <linearGradient id="steel" x1="0" y1=".2" x2=".6" y2="1"><stop stop-color="#e6ffff"/><stop offset=".25" stop-color="#b2fcff"/><stop offset=".4" stop-color="#366ea2"/><stop offset=".55" stop-color="white"/><stop offset="1" stop-color="#45d3ff"/></linearGradient>
+  <linearGradient id="flame" x2="0" y2="1"><stop stop-color="#ff2742"/><stop offset=".5" stop-color="#fd350b"/><stop offset="1" stop-color="#ff9b13"/></linearGradient>
+  <pattern id="cloth" width="100" height="100" patternUnits="userSpaceOnUse" patternTransform="rotate(-16)"><path fill="#0abd91" d="M0 0h50v50H0zM50 50h50v50H50Z"/></pattern>
+  <pattern id="windows" width="33" height="42" patternUnits="userSpaceOnUse">
+    <rect width="33" height="42" fill="#1e0918"/><path fill="#fc922e" d="M3 6h25v32H3Z"/><path fill="#ffda66" d="M3 6h25v11H3Z"/>
+    <path d="M15 6v32M3 17h25M3 29h25" stroke="#701921" stroke-width="3"/>
+  </pattern>
+  <pattern id="weave" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M1 14 14 4 27 14 14 24Z" fill="#e53929"/></pattern>
+</defs>
+<rect width="540" height="300" fill="url(#night)"/>
+<path fill="url(#cloth)" d="M0 0H269Q146 45 212 106T100 300H0Z"/>
+<circle fill="#f54335" cx="361" cy="131" r="112"/>
+<path fill="#ff7943" d="M254 117Q375 98 463 116L297 137 354 143 261 157Z"/>
+<g transform="rotate(13 389 140)">
+  <path fill="url(#windows)" stroke="#24091a" stroke-width="9" d="M326 44H460V230H326ZM430 0H565V242H430ZM256 128H540V243H256Z"/>
+  <path fill="#24091a" stroke="#c94619" stroke-width="3" d="M284 62Q359 43 386 8Q435 45 476 42L448 59ZM188 160Q282 124 317 97Q418 124 570 73L569 97ZM350 173L554 131 554 158Z"/>
+</g>
+<path d="M-10 281C137 281 219 84 92 106C152 38 231 98 209 171C260 114 275 25 210 46C249-26 354 19 334 92Q376 70 360 40C409 65 385 114 357 144Q274 267 92 310Z" fill="#006ddc"/>
+<path d="M2 280C111 237 169 124 95 110C177 63 188 139 166 168Q256 95 230 47C328-21 342 98 281 143Q348 125 367 84Q350 212 80 300Z" fill="#08c9ed"/>
+<path d="M4 276Q162 179 115 122Q82 120 65 145C77 55 221 39 210 147Q254 67 219 57L183 64C208 10 265-9 306 15Q265 6 249 26C309 8 350 54 315 96C335 31 262 21 250 39C326 77 232 177 162 209Q230 125 161 100Q196 141 149 182Q167 78 93 103C184 99 130 230 4 276Z" fill="#e9ffff"/>
+<path fill="url(#flame)" d="M92 300Q168 255 211 189C274 124 366 132 369 80Q390 130 350 146C421 145 415 60 478 68Q449 88 453 118Q486 91 532 92C486 109 515 156 468 194Q531 184 540 138V300Z"/>
+<path fill="#ffc721" d="M118 300Q267 150 364 163Q325 188 324 205C418 177 425 105 478 101Q444 133 452 146L484 129C509 219 363 247 429 259Q501 254 533 203Q528 285 471 300H410Q323 271 409 207Q317 260 224 247L172 300Z"/>
+<path d="M168 299Q293 182 389 192Q314 233 231 251ZM364 234Q448 186 447 146Q468 192 364 234ZM478 252L517 229 490 269Z" fill="#fff9bf"/>
+<g transform="translate(210 186) rotate(-30)" stroke="#140f22" stroke-linejoin="round">
+  <path d="M-182-20H8V20H-182Z" fill="#24192c" stroke-width="8"/>
+  <path d="M-171-14H0V14H-171Z" fill="url(#weave)" stroke="none"/>
+  <path d="M-23-23H6V23H-23Z" fill="#ffb441" stroke-width="6"/>
+  <path d="M0-24Q156-12 290-35Q281-3 239 5Q132 25 0 21Z" fill="url(#steel)" stroke-width="9"/>
+  <path d="M2-20Q156-8 278-29Q258-8 225-6Q121 6 0 4Z" fill="#15152b" stroke="none"/>
+  <path d="M0 14Q217 23 275-14" stroke="#fff" fill="none" stroke-width="6"/>
+  <path d="M0-60Q13-57 26-29L20 0Q27 20 22 39L0 58Q-19 50-25 28L-18 0Q-31-41 0-60Z" fill="#f73718" stroke-width="7"/>
+  <ellipse rx="13" ry="43" fill="#371425" stroke="#ffbf27" stroke-width="7"/>
+  <path fill="white" stroke="none" d="M145 13 188 6 194-27 199 5 237 3 200 12 196 51 187 15Z"/>
+</g>
+<g fill="#fff"><circle cx="52" cy="184" r="8"/><circle cx="175" cy="35" r="7"/><circle cx="350" cy="38" r="6"/><circle cx="37" cy="208" r="4"/><circle cx="103" cy="149" r="9"/></g>
+<path fill="#ffbf36" d="M219 287l39-27-15 25zM352 268l-22 25 9-27zM294 251l33-19-12 22zM483 62l19-36-2 29z"/>`);
   stationFooting(W,floorTex);stationHalos(W,1.7);
   W.finish();
 }
@@ -21780,7 +21829,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-332）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-333）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -28665,11 +28714,11 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<link rel="stylesheet" href="wifi.css?v=1219-332">
-<script src="wifi-game.js?v=1219-332"></script>
-<script src="wifi-offline.js?v=1219-332"></script>
-<script src="wifi-link.js?v=1219-332"></script>
-<script src="wifi.js?v=1219-332"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-333">
+<script src="wifi-game.js?v=1219-333"></script>
+<script src="wifi-offline.js?v=1219-333"></script>
+<script src="wifi-link.js?v=1219-333"></script>
+<script src="wifi.js?v=1219-333"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -28718,7 +28767,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-332";
+  var BUILD="1219-333";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */
