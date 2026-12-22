@@ -1,23 +1,26 @@
 // node tests/wifi.cjs: one scan in the game. WIFI_SHARE=1 opens the decoded URL
 // in a new browser. WIFI_OFFLINE=1 exercises the two-code offline fallback.
-// All three use real WebRTC, roster, movement and game logic.
+// WIFI_RADAR=1 discovers a nearby room and joins it from the list. All four
+// paths use real WebRTC, roster, movement and game logic.
 const {chromium}=require("playwright-core")
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict")
 const root=path.join(__dirname,"..")
 const doc=fs.readFileSync(path.join(root,"index.html"),"utf8").replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
 const fileNames=["wifi.js","wifi-link.js","wifi-qr.js","wifi-game.js","wifi-offline.js","arena.js","game-assets.js","wifi.css","vendor/qr.min.js"]
 const share=process.env.WIFI_SHARE==="1",offline=process.env.WIFI_OFFLINE==="1"
-assert(!(share&&offline),"Select one pairing method")
+const radar=process.env.WIFI_RADAR==="1"
+assert([share,offline,radar].filter(Boolean).length<=1,"Select one pairing method")
 
 // Playwright intercepts every socket before it leaves the browser. Forward
 // QoS 0 data only within the same simulated broker and exact subscribed topic.
 function broker(){
  const clients=new Map(),packets=[],publications=new Set(),dropped=new Set()
- let connections=0
- function route(ws){
-   const topics=new Set()
-   clients.set(ws,topics)
-   connections++
+ const build=doc.match(/name="build-version" content="([^"]+)"/)[1]
+ const discovery="duomaomao/pda0916/radar/"+build+"/"
+ let invitations=0,asks=0,responses=0
+ function route(ws,page){
+   const client={page,topics:new Set()}
+   clients.set(ws,client)
    ws.onClose(()=>{clients.delete(ws);ws.close().catch(()=>{})})
    ws.onMessage(packet=>{
      assert(Buffer.isBuffer(packet))
@@ -33,7 +36,14 @@ function broker(){
        const n=packet.readUInt16BE(i)
        i+=n+2
        const value=packet.toString("utf8",i-n,i)
-       assert(/^duomaomao\/pda0916\/wifi\/[0-9a-f]{20}\/(host|guest)$/.test(value),"Unexpected subscription or publication")
+       const nearby=value.startsWith(discovery)
+       assert(nearby?/^(ask|[0-9a-f]{20})$/.test(value.slice(discovery.length)):
+         /^duomaomao\/pda0916\/wifi\/[0-9a-f]{20}\/(host|guest)$/.test(value),"Unexpected subscription or publication")
+       if(client.nearby===undefined){
+         client.nearby=nearby
+         if(!nearby)invitations++
+       }
+       assert.equal(client.nearby,nearby,"Mixed invitation and discovery traffic")
        return value
      }
      switch(packet[0]){
@@ -42,23 +52,37 @@ function broker(){
          const ack=[packet[i++],packet[i++]]
          while(i<packet.length){
            const dest=topic()
-           assert(!topics.has(dest),"Duplicate invitation subscription")
-           topics.add(dest);assert.equal(packet[i++],0);ack.push(0)
+           assert(!client.topics.has(dest),"Duplicate subscription")
+           client.topics.add(dest);assert.equal(packet[i++],0);ack.push(0)
          }
          return ws.send(Buffer.from([0x90,ack.length,...ack]))
        }
        case 0x30:{
          const dest=topic()
-         publications.add(dest.split("/").pop())
+         if(client.nearby){
+           // Keep unsolicited discovery probes out of QR/link tests. Their
+           // signalling and privacy assertions still inspect the entire wire.
+           if(!radar)return
+           const body=packet.subarray(i)
+           assert.match(body.toString("utf8",0,20),/^[0-9a-f]{20}$/)
+           assert.equal(body[20],4,"Missing uncompressed P-256 public key")
+           if(dest===discovery+"ask"){
+             assert.equal(body.length,20+65+12,"Discovery broadcast contains more than the ID, key and nonce")
+             asks++
+           }else{
+             assert(body.length>20+65+12+16,"Missing encrypted discovery response")
+             responses++
+           }
+         }else publications.add(dest.split("/").pop())
          // Drop the guest's first join on every route, then add latency. A single
          // scan must still succeed without asking either user to try again.
          if(!share&&dest.endsWith("/host")){
            const key=ws.url()+dest
            if(!dropped.has(key)){dropped.add(key);return}
          }
-         for(const [peer,subscriptions] of clients){
-           if(ws.url()!==peer.url()||!subscriptions.has(dest))continue
-           setTimeout(()=>{if(clients.get(peer)?.has(dest))peer.send(packet)},share?0:180)
+         for(const [peer,other] of clients){
+           if(ws.url()!==peer.url()||!other.topics.has(dest))continue
+           setTimeout(()=>{if(clients.get(peer)?.topics.has(dest))peer.send(packet)},client.nearby?25:share?0:180)
          }
          return
        }
@@ -68,24 +92,39 @@ function broker(){
      }
    })
  }
- return {route,count:()=>connections,async listening(id){
+ async function closed(page,invitesOnly=false){
+   const pending=()=>[...clients.values()].some(c=>(!page||c.page===page)&&(!invitesOnly||c.nearby===false))
+   for(let n=0;n<100&&pending();n++)await new Promise(resolve=>setTimeout(resolve,50))
+   assert(!pending(),"Signalling sockets stayed open")
+ }
+ return {route,count:()=>invitations,closed,async listening(id){
    const topic="duomaomao/pda0916/wifi/"+id+"/host"
    for(let n=0;n<100;n++){
-     if([...clients.values()].some(topics=>topics.has(topic)))return
+     if([...clients.values()].some(c=>c.topics.has(topic)))return
      await new Promise(resolve=>setTimeout(resolve,50))
    }
    assert.fail("Host did not listen for QR invites before the guest scanned")
  },async check(pages,secret){
-   for(let n=0;n<100&&clients.size;n++)await new Promise(resolve=>setTimeout(resolve,50))
-   assert.equal(clients.size,0,"Signalling sockets stayed open after pairing")
-   assert.deepEqual([...publications].sort(),["guest","host"])
-   if(!share)assert(dropped.size,"Simulated packet loss was not exercised")
+   await closed(null,true)
    const traffic=Buffer.concat(packets)
-   assert(!traffic.includes(secret)&&!traffic.includes(Buffer.from(secret,"hex")),"Invite secret on broker")
+   if(radar){
+     assert(asks>0&&responses>0,"Missing discovery handshake")
+     const room=await pages[0].evaluate(()=>mp.roomCode)
+     assert(!traffic.includes('"'+room+'"'),"Plaintext room number on broker")
+     for(const p of pages)assert(!traffic.includes(await p.evaluate(()=>mpName())),"Plaintext player name on broker")
+   }else{
+     assert.deepEqual([...publications].sort(),["guest","host"])
+     if(!share)assert(dropped.size,"Simulated packet loss was not exercised")
+     assert(!traffic.includes(secret)&&!traffic.includes(Buffer.from(secret,"hex")),"Invite secret on broker")
+   }
    assert(!/WIFI1|a=ice-|a=fingerprint:|candidate:|\.local\b/.test(traffic.toString("utf8")),"Plaintext WebRTC details on broker")
    for(const p of pages){
-     const pwd=await p.evaluate(()=>connection.localDescription.sdp.match(/^a=ice-pwd:(\S+)/m)[1])
-     assert(!traffic.includes(pwd),"Exposed ICE password")
+     const passwords=await p.evaluate(()=>connections.flatMap(pc=>{
+       const password=pc.localDescription?.sdp.match(/^a=ice-pwd:(\S+)/m)?.[1]
+       return password?[password]:[]
+     }))
+     assert(passwords.length,"Missing local WebRTC description")
+     for(const pwd of passwords)assert(!traffic.includes(pwd),"Exposed ICE password")
    }
  }}
 }
@@ -99,7 +138,7 @@ async function run(){
    pages.push(p)
    p.on("pageerror",e=>{errors.push(e.message);console.error(e.stack?.slice(0,390))})
    p.on("console",m=>{if(m.type()==="warning"&&m.text().includes('Error'))console.log(m.text().slice(0,230))})
-   if(!offline)await p.routeWebSocket(/.*/,mqtt.route)
+   if(!offline)await p.routeWebSocket(/.*/,ws=>mqtt.route(ws,p))
    await p.addInitScript(({name,share,offline})=>{
     localStorage.setItem("hideSeekName",name)
     window.attempts=0
@@ -138,8 +177,9 @@ async function run(){
       }
     }
     const PC=window.RTCPeerConnection
+    window.connections=[]
     window.RTCPeerConnection=class extends PC{
-      constructor(opts){super(opts);if(opts.iceServers.length)throw Error("External ICE");window.connection=this}
+      constructor(opts){super(opts);if(opts.iceServers.length)throw Error("External ICE");window.connection=this;connections.push(this)}
     }
    },{name,share,offline})
    let downloads=0
@@ -197,12 +237,64 @@ async function run(){
     await bad.close()
     console.log("PASS broken, external and expired invites cannot auto-join another room")
   }
-  const host=await open("小白")
+  const names=["小白","阿白","米白","小藍","小橘","豆豆","小紫","小青"].slice(0,Number(process.env.WIFI_PLAYERS||2))
+  const host=await open(names[0],undefined,!radar)
+  const rooms="#wifiRooms button[data-room]"
+  const waiting=radar?await open(names[1],undefined,false):null
+  if(waiting){
+    await waiting.setViewportSize({width:320,height:548})
+    assert.equal(await waiting.locator(rooms).count(),0)
+  }
   if(share)await host.setViewportSize({width:320,height:548})
   await snap(host,"wifi-home")
   await host.tap("#nearbyCreate")
   assert(await host.locator("#wifiRoomSlot #mpRoomBox").isVisible())
-  const names=["小白","阿白","米白","小藍","小橘","豆豆","小紫","小青"].slice(0,Number(process.env.WIFI_PLAYERS||2))
+  async function byRadar(name){
+    const p=name===names[1]?waiting:await open(name,undefined,false)
+    const code=await host.evaluate(()=>mp.roomCode)
+    const room=p.locator(rooms)
+    const discover=async()=>{
+      await room.first().waitFor({state:"visible",timeout:25000})
+      assert.equal(await room.count(),1,"Room was listed multiple times")
+      const text=await room.innerText()
+      assert(text.includes(names[0])&&text.includes(code),"Missing host or room code")
+      assert.equal(await host.evaluate(()=>mp.players.length),pages.length-1,"A probe took a seat")
+      assert(await p.evaluate(()=>!WifiGame.active()&&!mp.roomCode),"Guest joined without tapping")
+    }
+    assert(await host.locator("#wifiVisible").isChecked(),"Discovery should default to on")
+    await discover()
+    if(p===waiting){
+      await snap(p,"wifi-discover")
+      await host.evaluate(()=>$("wifiVisible").click())
+      await mqtt.closed(host)
+      await room.waitFor({state:"detached",timeout:20000})
+      await host.evaluate(()=>$("wifiVisible").click())
+      await discover()
+      // The standard lobby would contact unrelated public topics while away.
+      await p.evaluate(()=>{
+        window.savedSocket=window.WebSocket
+        window.WebSocket=class{constructor(){this.readyState=3} close(){}}
+      })
+      await p.tap('nav [data-page="1"]')
+      await mqtt.closed(p)
+      assert.equal(await room.count(),0,"Stale listing after leaving the Wi-Fi page")
+      await p.evaluate(()=>{window.WebSocket=window.savedSocket;delete window.savedSocket})
+      await p.tap('nav [data-page="3"]')
+      await discover()
+    }
+    const original=p.url(),time=await p.evaluate(()=>performance.timeOrigin)
+    // A quick second tap cannot create a duplicate seat or start a second join.
+    await room.evaluate(el=>el.addEventListener("click",()=>queueMicrotask(()=>el.click()),{once:true}))
+    await room.tap()
+    await p.waitForFunction(()=>mp.welcomed,null,{timeout:24000})
+    assert.equal(p.url(),original)
+    assert.equal(await p.evaluate(()=>performance.timeOrigin),time,"Room tap reloaded the game")
+    assert.equal(await p.evaluate(()=>mp.roomCode),code)
+    await mqtt.closed(p)
+    assert.equal(await room.count(),0,"Guest kept discovering after joining")
+    await mqtt.check(pages)
+    return p
+  }
   async function scan(from,to,button){
     await from.waitForSelector("#wifiCode:visible",{timeout:11000})
     await snap(from,button==="#wifiScan"?"wifi-invite":"wifi-response")
@@ -282,7 +374,8 @@ async function run(){
   }
   for(const name of names.slice(1)){
     let p
-    if(share)p=await byLink(name)
+    if(radar)p=await byRadar(name)
+    else if(share)p=await byLink(name)
     else if(offline){
       p=await open(name)
       await host.tap("#wifiInvite")
@@ -306,9 +399,9 @@ async function run(){
   for(const p of pages){
     await p.waitForFunction(n=>mp.welcomed&&mp.players.length===n&&$("nearbySpots").children.length===n,pages.length,{timeout:24000})
     assert.deepEqual(await p.evaluate(()=>mp.players.map(x=>x.name)),names)
-    const cameras=p===host?(offline?names.length-1:0):(share?0:1)
+    const cameras=p===host?(offline?names.length-1:0):(share||radar?0:1)
     assert.equal(await p.evaluate(()=>held.length),cameras,"Unexpected number of scans")
-    assert(await p.evaluate(()=>held.every(t=>t.readyState==="ended")&&connection.connectionState==="connected"))
+    assert(await p.evaluate(()=>held.every(t=>t.readyState==="ended")&&connections.some(pc=>pc.connectionState==="connected")))
     assert.equal(await p.evaluate(()=>attempts),0)
     assert.equal(await p.evaluate(()=>mp.transport),"wifi")
   }
@@ -324,20 +417,26 @@ async function run(){
   }
   await snap(host,"wifi-room-"+pages.length)
   const paired=mqtt.count()
-  console.log(share?"PASS invite link, clipboard fallback, private signalling, socket cleanup and local WebRTC":
+  console.log(radar?"PASS room discovery, visibility, private probes, no seats until tap, no camera or page reload":
+    share?"PASS invite link, clipboard fallback, private signalling, socket cleanup and local WebRTC":
     offline?"PASS offline QR exchange, camera release and no public connections":
     "PASS single scan, lost join recovery, camera release, local WebRTC and socket cleanup")
-  // Block Internet access after pairing. Keep the real LAN data channel alive.
-  for(const p of pages){
-    await p.route("**/*",r=>r.abort())
-    await p.evaluate(()=>{
-      window.WebSocket=class{constructor(){this.readyState=3;attempts++} close(){}}
-    })
-  }
   await host.tap("#ruleFight")
   await guest.waitForFunction(()=>mp.battle)
   await host.tap("#mpStart")
   for(const p of pages)await p.waitForFunction(()=>G.multi&&mp.battle&&duel)
+  await mqtt.closed()
+  // Block Internet access during play and for the next round. Keep LAN data alive.
+  for(const p of pages){
+    await p.route("**/*",r=>r.abort())
+    await p.evaluate(()=>{
+      window.WebSocket=class{constructor(){this.readyState=3;attempts++} close(){}}
+      if(navigator.onLine){
+        Object.defineProperty(navigator,"onLine",{value:false})
+        window.dispatchEvent(new Event("offline"))
+      }
+    })
+  }
   const gid=await guest.evaluate(()=>mp.myId)
   await guest.evaluate(()=>{playerPos.x=.314;sendPlayerMotion()})
   await host.waitForFunction(id=>Math.abs(mp.remotes[id]?.x-.314)<.02,gid,{timeout:7000})
@@ -357,6 +456,7 @@ async function run(){
   console.log("PASS game results, same room replay and hide-and-seek")
   await host.evaluate(()=>WifiGame.leave())
   await guest.waitForFunction(()=>!WifiGame.active()&&!G.multi)
+  if(radar)for(const p of pages)assert.equal(await p.locator(rooms).count(),0,"Stale listing after leaving")
   await guest.tap('nav [data-page="0"]')
   assert(await guest.locator("#mpGoChat").isVisible())
   assert.deepEqual(errors,[])

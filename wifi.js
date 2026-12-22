@@ -38,7 +38,7 @@
     decode(JSON.stringify(data),type);
     return JSON.stringify(data);
   }
-  function decode(text,type,expected){
+  function decode(text,type,expected,discovery=false){
     const invalid=()=>{throw Error(type==="offer"?"請掃房主畫面上的 Wi-Fi 邀請碼。":"回傳碼不符合本次邀請，請讓朋友重掃邀請碼。")};
     if(!text||text.length>1800)invalid();
     let data;try{data=JSON.parse(text)}catch{invalid()}
@@ -48,7 +48,7 @@
        !/^[a-f0-9]{20}$/.test(id)||!/^\d{4}$/.test(code)||expected&&(expected.id!==id||(expected.code&&expected.code!==code))||
        !/^[a-zA-Z0-9+/]{4,128}$/.test(user)||!/^[a-zA-Z0-9+/]{22,128}$/.test(pwd)||!/^([a-f0-9]{2}){32}$/i.test(fp)||
        !(type==="offer"?setup==="actpass":["active","passive"].includes(setup))||!/^[a-zA-Z0-9_-]{1,32}$/.test(mid)||
-       !Number.isInteger(sctp)||sctp<1||sctp>65535||!Array.isArray(ice)||!ice.length||ice.length>6)invalid();
+       !Number.isInteger(sctp)||sctp<1||sctp>65535||!Array.isArray(ice)||!discovery&&!ice.length||ice.length>6)invalid();
     const lines=["v=0","o=- 123456789 2 IN IP4 127.0.0.1","s=-","t=0 0","a=group:BUNDLE "+mid,
       "m=application 9 UDP/DTLS/SCTP webrtc-datachannel","c=IN IP4 0.0.0.0","a=mid:"+mid,
       "a=ice-ufrag:"+user,"a=ice-pwd:"+pwd,"a=ice-options:trickle",
@@ -56,6 +56,7 @@
     for(const row of ice){
       if(!Array.isArray(row))invalid();
       const [addr,port,priority]=row;
+      if(discovery&&(typeof addr!=="string"||!localAlias.test(addr)))invalid();
       if(!localAddress(addr)||!Number.isInteger(port)||port<1024||port>65535||
          !Number.isInteger(priority)||priority<=0||priority>2147483647)invalid();
       lines.push("a=candidate:"+lines.length+" 1 udp "+priority+" "+addr+" "+port+" typ host");
@@ -71,7 +72,12 @@
       const timer=setTimeout(finish,3500);
       pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==="complete")finish()};
     });
-    if(pair!==ctx)return;
+    if(!pending(ctx))return;
+    if(ctx.radar){
+      ctx.text=discoveryDescription(ctx);
+      ctx.radar.bus.send(ctx.peer,ctx.text);
+      return;
+    }
     const text=describe(pc,ctx.id,ctx.code);
     if(!ctx.host&&ctx.signal){
       step("正在加入房間","正在和房主建立 Wi-Fi 直連…");
@@ -83,7 +89,7 @@
   // Keep a reliable ordered stream for game events. Chunk large paintings and
   // portraits and drop stale movement updates when the sender is backed up.
   function wire(ctx,dc){
-    if(pair!==ctx||dc.label!=="wifi1"){dc.close();return}
+    if(!pending(ctx)||dc.label!=="wifi1"){dc.close();return}
     let open=false,closed=false,parts=[],size=0,queued=[],bytes=0,disconnectTimer;
     const pc=ctx.pc,limit=4*1024*1024;
     const channel={
@@ -102,6 +108,7 @@
         drain();
       },close
     };
+    if(ctx.radar){ctx.dc=dc;ctx.link=channel}
     function drain(){
       while(queued.length&&!closed&&dc.readyState==="open"&&dc.bufferedAmount<128*1024){
         const chunk=queued.shift();bytes-=chunk.length;
@@ -114,15 +121,25 @@
       queued=[];parts=[];
       dc.onclose=dc.onmessage=dc.onopen=pc.onconnectionstatechange=null;
       dc.close();pc.close();
+      if(currentPeer(ctx)){
+        if(joining===ctx)note("連線已中斷，請重新搜尋。");
+        forget(ctx);
+      }
       if(open)channel.onclose?.();
       if(pair===ctx)problem(ctx,Error("配對中斷。請確認兩支手機在同一個可互通的 Wi-Fi，再試一次。"));
       schedule();
     }
     function activate(){
-      if(closed||open||pair!==ctx)return;
+      if(closed||open||!pending(ctx))return;
       if(ctx.host&&(!mp.isHost||!isGame()||mp.roomCode!==ctx.code||mp.phase!=="lobby")){close();return}
+      if(ctx.radar){
+        if(ctx.host?!hosting():joining!==ctx){close();return}
+        forget(ctx);
+        if(!ctx.host)stopRadar();
+      }else{
+        clearTimeout(ctx.timer);ctx.signal?.close();pair=null;dismiss();
+      }
       open=true;links.add(channel);
-      clearTimeout(ctx.timer);ctx.signal?.close();pair=null;dismiss();
       try{
         if(!ctx.host)WifiGame.join(ctx.code);
         const guest="wifi"+ctx.id;
@@ -133,9 +150,24 @@
       schedule();
     }
     dc.bufferedAmountLowThreshold=32768;dc.onbufferedamountlow=drain;
-    dc.onopen=()=>{if(ctx.host)activate()};
+    dc.onopen=()=>{
+      if(!ctx.host)return;
+      if(ctx.radar){
+        clearTimeout(ctx.timer);
+        advertise(ctx,true);
+      }else activate();
+    };
     dc.onclose=dc.onerror=close;
     dc.onmessage=e=>{
+      if(!open&&ctx.radar){
+        if(!currentPeer(ctx)){close();return}
+        if(!joining||ctx!==joining)clearTimeout(ctx.timer);
+        if(ctx.host){
+          if(e.data==="join")activate();else close();
+        }else if(e.data==="ready"&&joining===ctx)activate();
+        else preview(ctx,e.data);
+        return;
+      }
       if(!open&&!ctx.host&&e.data==="ready"){activate();return}
       const msg=e.data;
       if(!open||typeof msg!=="string"||msg.length<2||msg.length>4001||!["+","="].includes(msg[0])){close();return}
@@ -159,7 +191,7 @@
   function loadQR(){
     if(window.WifiQR&&window.WifiQRCodec)return Promise.resolve();
     if(!qrLoad)qrLoad=Promise.all(["vendor/qr.min.js","wifi-qr.js"].map(file=>new Promise((ok,fail)=>{
-      const script=document.createElement("script");script.src=file+"?v=1219-328";
+      const script=document.createElement("script");script.src=file+"?v=1219-329";
       script.onload=ok;script.onerror=()=>fail(Error("無法載入掃碼工具，請先連上網路儲存離線遊戲。"));
       document.head.append(script);
     }))).catch(e=>{qrLoad=null;throw e});
@@ -204,6 +236,7 @@
     return true;
   }
   function start(host,ticket=null,offline=false){
+    stopRadar();
     cancel();
     if(!supported()){(ticket?inviteError:note)("此瀏覽器不支援直連，請用 Safari 或 Chrome 開啟遊戲。");return}
     const now=Date.now();
@@ -314,6 +347,208 @@
     }catch(e){problem(ctx,e)}
   }
 
+  // Only publish random discovery IDs. Room details travel *after* the browsers
+  // have opened a local WebRTC data channel. No global list of room names.
+  let radar=null,joining=null,resumeAt=0,resumeTimer;
+  const list=el("wifiRooms"),visible=el("wifiVisible");
+  function hosting(){
+    return isGame()&&mp.isHost&&mp.phase==="lobby"&&visible.checked&&
+      mp.players.filter(p=>!p.bot).length<8;
+  }
+  function currentPeer(ctx){
+    return !!radar&&radar===ctx.radar&&radar.peers.get(ctx.peer)===ctx;
+  }
+  function pending(ctx){return ctx.radar?currentPeer(ctx):pair===ctx}
+  function forget(ctx){
+    clearTimeout(ctx.timer);
+    if(currentPeer(ctx))radar.peers.delete(ctx.peer);
+    if(joining===ctx)joining=null;
+    ctx.radar=null;
+    ctx.preview=null;
+    schedule();
+  }
+  function drop(ctx){
+    const failed=joining===ctx;
+    forget(ctx);
+    if(ctx.link)ctx.link.close();else ctx.pc.close();
+    if(failed)note("房間已關閉或連線中斷，請重新搜尋。");
+  }
+  function stopRadar(){
+    clearTimeout(resumeTimer);
+    if(!radar)return;
+    const old=radar;
+    radar=null;joining=null;
+    clearInterval(old.timer);
+    old.bus?.close();
+    for(const ctx of old.peers.values())drop(ctx);
+    old.peers.clear();
+    list.replaceChildren();
+    panel.classList.remove("hasRooms");
+  }
+  function pauseRadar(){
+    // Returning to the lobby may lead immediately into another round.
+    resumeAt=performance.now()+2500;
+    stopRadar();
+  }
+  function advertise(ctx,force=false){
+    if(!currentPeer(ctx)||!hosting()||ctx.code!==mp.roomCode)return drop(ctx);
+    if(ctx.dc?.readyState!=="open")return;
+    const info=JSON.stringify(["room",ctx.code,mpName().slice(0,12),mp.players.filter(p=>!p.bot).length,
+      !!mp.battle,mpRoomMapName().slice(0,32)]);
+    if(!force&&info===ctx.last)return;
+    try{ctx.dc.send(info);ctx.last=info}catch{drop(ctx)}
+  }
+  function preview(ctx,msg){
+    if(!currentPeer(ctx)||ctx.host||typeof msg!=="string"||msg.length>350)return drop(ctx);
+    let row;
+    try{row=JSON.parse(msg)}catch{return drop(ctx)}
+    if(!Array.isArray(row))return drop(ctx);
+    const [kind,code,name,count,battle,map]=row;
+    if(kind!=="room"||typeof code!=="string"||!/^\d{4}$/.test(code)||ctx.code&&ctx.code!==code||
+       typeof name!=="string"||name.length>12||!Number.isInteger(count)||count<1||count>=8||
+       typeof battle!=="boolean"||typeof map!=="string"||map.length>32)return drop(ctx);
+    ctx.code=code;
+    ctx.seen=performance.now();
+    if(ctx.last===msg)return;
+    ctx.last=msg;
+    ctx.preview={name,count,battle,map};
+    schedule();
+  }
+  function joinNearby(ctx){
+    if(!currentPeer(ctx)||joining||!ctx.preview||mp.roomCode||pair||pcSession||G.multi)return;
+    if(ctx.dc.readyState!=="open"||performance.now()-ctx.seen>14000)return drop(ctx);
+    ensureAudio();
+    joining=ctx;
+    note("正在加入 "+ctx.code+"…");
+    showNearby();
+    ctx.timer=setTimeout(()=>{if(currentPeer(ctx))drop(ctx)},6000);
+    try{ctx.dc.send("join")}catch{drop(ctx)}
+  }
+  function showNearby(){
+    const found=radar&&!radar.host?[...radar.peers.values()].filter(p=>p.preview):[];
+    panel.classList.toggle("hasRooms",!!found.length);
+    el("nearbyCount").textContent=found.length+" 間";
+    const stale=new Map(Array.from(list.children,b=>[b.dataset.room,b]));
+    for(const ctx of found){
+      let b=stale.get(ctx.peer);
+      stale.delete(ctx.peer);
+      if(!b){
+        b=document.createElement("button");
+        b.type="button";b.dataset.room=ctx.peer;
+        b.innerHTML='<span class="nearInfo"><strong></strong><small></small></span><b></b>';
+        list.append(b);
+      }
+      b.onclick=()=>joinNearby(ctx);
+      const r=ctx.preview;
+      b.querySelector("strong").textContent=r.name+" · "+ctx.code;
+      b.querySelector("small").textContent=r.count+"/8 人 · "+(r.battle?"對戰":"躲貓貓")+" · "+r.map;
+      b.querySelector("b").textContent=joining===ctx?"加入中":"加入";
+      b.disabled=!!joining;
+    }
+    for(const b of stale.values())b.remove();
+    el("nearbyTip").textContent=navigator.onLine===false?"離線時請掃碼配對":!radar?"同一個 Wi-Fi · 掃碼加入":
+      !radar.online?"正在連接搜尋服務…":radar.waited?"持續搜尋中 · 也可以掃碼加入":"正在搜尋 Wi-Fi 房間…";
+  }
+
+  // Uninvited discovery accepts only browser-generated, randomized mDNS
+  // candidates. Never publish or dial raw LAN IPs supplied on the public bus.
+  const localAlias=/^(?:[a-f0-9]{32}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})\.local$/i;
+  function discoveryDescription(ctx){
+    const data=JSON.parse(describe(ctx.pc,ctx.id,"0000"));
+    data[10]=data[10].filter(([name])=>localAlias.test(name));
+    return JSON.stringify(data);
+  }
+  function createPeer(state,peer,id){
+    const pc=new RTCPeerConnection({iceServers:[],bundlePolicy:"max-bundle"});
+    const ctx={radar:state,host:state.host,id,peer,pc,code:state.code};
+    state.peers.set(peer,ctx);
+    ctx.timer=setTimeout(()=>{if(currentPeer(ctx))drop(ctx)},14000);
+    if(ctx.host)wire(ctx,pc.createDataChannel("wifi1"));
+    else pc.ondatachannel=e=>wire(ctx,e.channel);
+    return ctx;
+  }
+  async function offer(state,peer){
+    if(radar!==state||!hosting())return;
+    const known=state.peers.get(peer);
+    if(known){
+      if(known.text&&!known.accepting)state.bus.send(peer,known.text);
+      return;
+    }
+    if(state.peers.size>=10)return;
+    let ctx;
+    try{
+      ctx=createPeer(state,peer,token());
+      await gather(ctx,await ctx.pc.createOffer());
+    }catch{if(ctx&&currentPeer(ctx))drop(ctx)}
+  }
+  async function receive(state,peer,text){
+    if(radar!==state||joining||typeof text!=="string"||text.length>1800)return;
+    let ctx=state.peers.get(peer);
+    if(state.host&&(!ctx||ctx.accepting||!hosting()))return;
+    let remote;
+    try{
+      remote=decode(text,state.host?"answer":"offer",state.host?{id:ctx.id,code:"0000"}:null,true);
+      if(remote.code!=="0000")return;
+    }catch{return}
+    if(!state.host&&ctx){
+      if(ctx.id===remote.id){
+        if(ctx.text&&!ctx.preview)state.bus.send(peer,ctx.text);
+        return;
+      }
+      if(ctx.preview)return;
+      drop(ctx);
+    }
+    if(!state.host&&state.peers.size>=10)return;
+    try{
+      if(!state.host)ctx=createPeer(state,peer,remote.id);
+      ctx.accepting=true;
+      await ctx.pc.setRemoteDescription(remote.description);
+      if(currentPeer(ctx)&&!ctx.host)await gather(ctx,await ctx.pc.createAnswer());
+    }catch{if(ctx&&currentPeer(ctx))drop(ctx)}
+  }
+  function syncRadar(){
+    const host=hosting();
+    if(!selected||mpLobbyPaused||G.multi||pair||modal.open||pcSession||document.hidden||
+       !supported()||!window.WifiLink?.radar||navigator.onLine===false||
+       !host&&(mp.roomCode||isGame())||new URLSearchParams(location.search).has("join"))return stopRadar();
+    if(radar&&(radar.host!==host||radar.code!==(host?mp.roomCode:"")))stopRadar();
+    if(radar){
+      if(host)for(const ctx of radar.peers.values())advertise(ctx);
+      return;
+    }
+    clearTimeout(resumeTimer);
+    if(performance.now()<resumeAt){
+      resumeTimer=setTimeout(schedule,Math.ceil(resumeAt-performance.now())+5);
+      return;
+    }
+    const state=radar={host,code:host?mp.roomCode:"",peers:new Map(),online:false};
+    try{
+      state.bus=WifiLink.radar(host,{
+        onPeer:id=>offer(state,id),onData:(id,text)=>receive(state,id,text),
+        onStatus:online=>{if(radar===state&&online!==state.online){state.online=online;schedule()}}
+      });
+    }catch{stopRadar();return}
+    state.timer=setInterval(()=>{
+      if(radar!==state)return;
+      if(!state.waited){state.waited=true;schedule()}
+      for(const ctx of state.peers.values()){
+        if(host)advertise(ctx,true);
+        else if(ctx.preview&&performance.now()-ctx.seen>14000)drop(ctx);
+      }
+    },4000);
+  }
+  visible.onchange=()=>{
+    if(!visible.checked)stopRadar();
+    if(isGame())note(visible.checked?"朋友可在 Wi-Fi 頁面直接加入。":"只允許掃碼或連結加入。");
+    schedule();
+  };
+  window.addEventListener("offline",()=>{stopRadar();schedule()});
+  window.addEventListener("online",schedule);
+  window.addEventListener("pageshow",schedule);
+  window.addEventListener("pagehide",stopRadar);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)stopRadar();else schedule()});
+  modal.addEventListener("close",schedule);
+
   function nearAvatar(host,index){
     if(mpValidAvatar(host?.avatar)){
       const img=new Image();img.className="nearFace";img.alt="";img.src=host.avatar;
@@ -347,6 +582,12 @@
   function render(){
     if(!selected)return;
     const active=isGame(),other=!active&&!!(pcSession||mp.roomCode);
+    syncRadar();
+    const looking=!active&&!other;
+    panel.classList.toggle("looking",looking);
+    el("wifiPrivacy").hidden=other||active&&!mp.isHost;
+    el("wifiPrivacy").lastChild.textContent=active?"允許同一個 Wi-Fi 的玩家直接加入":"開房時允許同 Wi-Fi 玩家直接加入";
+    el("nearbyRefresh").querySelector("span").textContent=looking?"重新搜尋":"更新名單";
     const me=active?mp.myId:"self";
     const people=active?mp.players.filter(p=>!p.bot):[{id:me,name:mpName(),avatar:myAvatar}];
     const target=people.find(p=>p.id===current)||people.find(p=>p.id===me)||people[0];
@@ -355,7 +596,8 @@
     const coords=layouts[people.length]||[[50,46],[15,19],[50,18],[85,19],[15,48],[85,48],[26,75],[74,75]];
     panel.classList.toggle("crowded",people.length>5);
     el("nearbyCount").textContent=people.length+" 人";
-    el("nearbyTip").textContent=people.length>1?"點頭像查看玩家 · 位置僅供示意":"同一個 Wi-Fi · 掃碼加入";
+    if(looking)showNearby();
+    else el("nearbyTip").textContent=people.length>1?"點頭像查看玩家 · 位置僅供示意":"等朋友加入房間";
     const buttons=new Map(Array.from(spots.children,b=>[b.dataset.id,b]));
     people.forEach((p,i)=>{
       const avatar=mpValidAvatar(p.avatar)?p.avatar:null;
@@ -391,20 +633,21 @@
     card.innerHTML='<div class="nearInfo"><strong></strong><small></small></div>';
     card.querySelector("strong").textContent=title;
     if(active){
+      if(mp.isHost)card.querySelector("strong").textContent=title+" · "+mp.roomCode;
       if(world?.thumb){
         const img=new Image();img.className="nearMap";img.alt="";img.src=world.thumb;card.prepend(img);
       }
       card.querySelector("small").textContent=(mp.battle?"對戰":"躲貓貓")+" · "+(world?.name||"選擇地圖");
       const mark=document.createElement("b");mark.textContent=people.length+" / 8 人";card.append(mark);
     }else{
-      card.querySelector("small").textContent=other?"請先離開多人房間，再使用 Wi-Fi 模式。":"建立房間邀請朋友，或掃碼加入。";
+      card.querySelector("small").textContent=other?"請先離開多人房間，再使用 Wi-Fi 模式。":"找到房間後，點一下即可加入。";
     }
   }
   function select(on){
     if(selected===on)return;
     selected=on;
     if(!on){
-      cancel();current="";
+      stopRadar();cancel();current="";
       if(room.parentNode===el("wifiRoomSlot"))el("mpStatus").before(room);
       if(!Object.keys(mpDiscSockets).length)mpStartDiscovery();
       return;
@@ -414,26 +657,28 @@
       for(const ws of Object.values(mpDiscSockets)){ws._refreshClose=true;ws.close()}
       mpDiscSockets={};
       el("wifiRoomSlot").append(room);
-      note(supported()?"連上同一個 Wi-Fi，掃一次就能加入。":"請用 Safari 或 Chrome 透過安全網址開啟此遊戲。");
+      note(supported()?"找房需要網路，離線時請掃碼配對。":"請用 Safari 或 Chrome 透過安全網址開啟此遊戲。");
     }else note(isGame()?"已在 Wi-Fi 房間。":"要切換至 Wi-Fi，請先退出原本的多人房間。");
     render();
   }
-  window.Wifi={select,quiet:()=>selected&&!pcSession&&(!mp.roomCode||isGame())};
+  window.Wifi={select,pauseRadar,quiet:()=>selected&&!pcSession&&(!mp.roomCode||isGame())};
   new MutationObserver(schedule).observe(el("mpPlayers"),{childList:true,subtree:true,characterData:true});
   new MutationObserver(schedule).observe(el("mpRoomMapName"),{childList:true});
   window.addEventListener("wifigameready",()=>{
     if(!selected)document.querySelector('nav [data-page="3"]').click();
     el("wifiRoomSlot").append(room);
-    note(mp.isHost?"按「邀請朋友」，讓朋友掃碼或點連結加入。":"已直連房主，等待開始遊戲。");
+    note(mp.isHost?(visible.checked?"朋友打開 Wi-Fi 頁面就能找到這間房。":"只允許掃碼或連結加入。"):"已直連房主，等待開始遊戲。");
     schedule();
   });
   window.addEventListener("wifigameleave",e=>{
+    stopRadar();
     cancel();for(const link of [...links])link.close();
     note(e.detail?.reason||"已離開 Wi-Fi 房間。");queueMicrotask(schedule);
   });
   el("nearbyCreate").onclick=()=>{
     if(pcSession||mp.roomCode){document.querySelector('nav [data-page="0"]').click();return}
     if(!supported()){note("請用 Safari 或 Chrome 重新開啟。");return}
+    stopRadar();
     WifiGame.host(mpGenCode());
   };
   el("wifiInvite").onclick=()=>{if(isGame()&&mp.isHost&&mp.phase==="lobby")start(true)};
@@ -541,7 +786,11 @@
   el("wifiCopy").onclick=()=>share(true);
   el("nearbyRefresh").onclick=()=>{
     render();panel.classList.add("searching");setTimeout(()=>panel.classList.remove("searching"),1500);
-    note(isGame()?"只顯示這間房已配對的真人玩家，名單會自動更新。":"請先建立房間或掃碼加入，才能看到同組玩家。");
+    if(isGame()){note("名單已更新。");return}
+    if(!radar||navigator.onLine===false){note("無法自動搜尋時，請使用掃碼加入。");return}
+    radar.waited=false;
+    radar.bus.refresh();
+    note("搜尋需要網路，進入遊戲後使用 Wi-Fi 直連。");
   };
   // Keep QR tools available in this tab even in a web view without Service Workers.
   let preparing=false,saved=false;

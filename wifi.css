@@ -82,3 +82,29 @@
   #wifiPair{padding:12px}
   #wifiPair .wifiDialogTop{font-size:16px}
 }
+
+/* Keep a verified room in reach even when the LINE toolbar is visible. */
+#nearbyPanel.looking .nearDial{height:clamp(150px,30dvh,214px)}
+#nearbyPanel.looking #nearbyCard{display:none}
+#nearbyPanel.looking #nearbyCount{font-size:13px}
+#nearbyPanel.looking #nearbySpots button{margin-top:-4px}
+#nearbyPanel.looking.hasRooms .nearDial{display:none}
+#wifiRooms{display:grid;gap:8px;margin:6px 0 12px}
+#wifiRooms:empty{display:none}
+#nearbyPanel #wifiRooms button{
+  width:100%;text-align:left;gap:10px;border-radius:17px;min-height:78px;padding:12px;
+  background:linear-gradient(115deg,#284664,#192c47);border:1px solid #528d90;color:#f7fbff
+}
+#wifiRooms button:focus-visible{outline:2px solid var(--mint)}
+#wifiRooms .nearInfo{min-width:0;flex:1}
+#wifiRooms strong,#wifiRooms small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#wifiRooms strong{font-size:17px;line-height:1.5}
+#wifiRooms small{font-size:13px;line-height:1.6;color:#c6d8ee}
+#wifiRooms b{color:#123339;background:var(--mint);border-radius:13px;min-width:64px;text-align:center;font-size:16px;padding:11px 12px}
+#wifiRooms button:disabled b{opacity:.65}
+#nearbyPanel #wifiPrivacy{display:flex;gap:9px;justify-content:center;align-items:center;min-height:44px;
+  font-size:14px;font-weight:700;color:#deeafc;cursor:pointer;margin:4px 0}
+#nearbyPanel #wifiPrivacy[hidden]{display:none}
+#wifiVisible{width:20px;height:20px;accent-color:var(--mint);margin:0}
+#nearbyPanel.looking #wifiActions{margin-top:10px}
+#nearbyPanel #nearbyNote:empty{display:none}
