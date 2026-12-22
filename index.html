@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-318">
+<meta name="build-version" content="1219-319">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1162,7 +1162,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-318</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-319</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6253,7 +6253,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-318"></script>
+<script src="arena.js?v=1219-319"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -18266,12 +18266,13 @@ function beginClimbContact(t){
   if(!G.climbPole) collide(playerPos,climbBodyGap(),playerPos.y,t.col);
   snapClimbContact();
   if(duel){
-    // 抓牆的方向與開火的方向分開。貼牆時先轉身朝場內，已經朝外瞄準則保留準心。
-    if(-Math.sin(camYaw)*G.climbNX-Math.cos(camYaw)*G.climbNZ<=0){
-      camYaw=camYawSm=Math.atan2(-G.climbNX,-G.climbNZ);
-      eyeTilt=eyeSm=-.08;
-      duel.lockId=null;
+    // 抓牆時從角色背後看牆，右手仍可自由轉身瞄準。連射或預覽手榴彈時保留原來的方向。
+    scopeWater(false);duel.zoom=0;waterFov(0);
+    if(!waterHeld()&&!duel.throwAim){
+      camYaw=camYawSm=Math.atan2(G.climbNX,G.climbNZ);
+      eyeTilt=eyeSm=0;
     }
+    duel.wallSide=1;occlusionClock=0;
     playerFace=Math.atan2(-Math.sin(camYaw),-Math.cos(camYaw));
     player.group.rotation.y=playerFace;
     waterCamera(clamp(G.hideDist,.55,4.5));
@@ -21431,7 +21432,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-318）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-319）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -24588,7 +24589,7 @@ function showBattleRules(container){
         <dt>移動</dt><dd>左手上推前進，下拉後退，左右推平移。</dd>
         <dt>瞄準</dt><dd>右手左右滑動轉向，上滑抬頭、下滑低頭。開啟自動開火後，準心變紅就會射擊。</dd>
         <dt>投擲</dt><dd>點一下直接丟。按住拖曳可調整落點。</dd>
-        <dt>爬牆</dt><dd>爬牆和跳躍時也能連射。按「放手」或「跳躍」離牆。</dd>
+        <dt>爬牆</dt><dd>左手上下爬、左右橫移，右手滑動轉身瞄準。按「放手」或「跳躍」離牆。</dd>
         <dt>電腦</dt><dd>按住滑鼠左鍵或 E 連射，右鍵切換瞄準，按 G 丟手榴彈。</dd>
       </dl>
     </details>
@@ -25600,11 +25601,11 @@ function duelBlocked(from,to,sightOnly=false){
 function facesWall(dx,dz){
   return G.climb&&dx*G.climbNX+dz*G.climbNZ<0;
 }
-function limitWallAim(){
-  if(!G.climb)return;
-  const out=Math.atan2(-G.climbNX,-G.climbNZ);
-  const turn=camYaw-out;
-  camYaw=out+clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-Math.PI/2,Math.PI/2);
+function wallMoveSign(){
+  // 面向牆和向外看時，畫面左右相反。貼近側視角時保留上一次方向，避免反覆切換。
+  const dot=Math.sin(camYaw)*G.climbNX+Math.cos(camYaw)*G.climbNZ;
+  if(Math.abs(dot)>.02)duel.wallSide=dot<0?-1:1;
+  return duel.wallSide||1;
 }
 // 開鏡時先取畫面上最接近準心的敵人。保持同一個目標，直到失去視線、超出射程或被擊倒。
 function waterLock(){
@@ -25624,7 +25625,10 @@ function waterLock(){
     if(view.z< -1||view.z>1||Math.abs(view.x)>1||Math.abs(view.y)>1)continue;
     if(-delta.x*Math.sin(camYaw)-delta.z*Math.cos(camYaw)<=0)continue;
     const cost=id===duel.lockId?-1:Math.hypot(view.x*camera.aspect,view.y);
-    if(cost>=score||duelBlocked(src,target)||duelBlocked(eye,target))continue;
+    if(cost>=score||duelBlocked(src,target))continue;
+    // 從牆上回頭看時，角色背後已淡化的牆不擋鎖定。槍口到敵人的遮擋仍照常檢查。
+    const start=G.climb?hideViewLine.set(eye,target).closestPointToPoint(src,true,hideViewFoot):eye;
+    if(duelBlocked(start,target))continue;
     score=cost;best={id,target,delta};
     if(cost<0)break;
   }
@@ -25634,7 +25638,7 @@ function waterLock(){
 }
 const hideViewLine=new THREE.Line3(),hideViewFoot=new THREE.Vector3();
 function waterCamera(dist){
-  if(duel)limitWallAim();
+  const climbing=duel&&G.climb;
   const lock=duel?waterLock():null;
   if(lock){
     const d=lock.delta;
@@ -25649,9 +25653,12 @@ function waterCamera(dist){
   const center=playerPos.clone();center.y+=SHOT_Y;
   // 找人時越接近正上、正下方，鏡頭越靠近中線，讓近處也能對準。
   const shoulder=duel?1:Math.min(1,cp*1.18);
+  // 攀爬時繞胸口取景，保留角色上方的牆面。回頭瞄準時沿用前景淡化，不把相機推進人物身體。
+  if(climbing)dist=clamp(dist*.8,1,2.8);
   const pos=center.clone().addScaledVector(forward,-dist)
-    .addScaledVector(up,(.20+dist*.36)*shoulder).addScaledVector(right,dist*.19*shoulder);
-  if(G.climb){
+    .addScaledVector(up,climbing?dist*.24:(.20+dist*.36)*shoulder)
+    .addScaledVector(right,dist*.19*shoulder);
+  if(G.climb&&!duel){
     // 不讓第三人稱相機退到攀附面後面，保留肩上視角與向下瞄準的空間。
     const back=(pos.x-center.x)*G.climbNX+(pos.z-center.z)*G.climbNZ;
     if(back<-.035){
@@ -25659,13 +25666,26 @@ function waterCamera(dist){
       pos.z-=G.climbNZ*(back+.035);
     }
   }
-  pos.x=clamp(pos.x,-ROOM.x+.06,ROOM.x-.06);
-  pos.z=clamp(pos.z,-ROOM.z+.06,ROOM.z-.06);
-  pos.y=clamp(pos.y,.10,ROOM.h-.08);
+  if(!climbing){
+    pos.x=clamp(pos.x,-ROOM.x+.06,ROOM.x-.06);
+    pos.z=clamp(pos.z,-ROOM.z+.06,ROOM.z-.06);
+  }
+  const height=clamp(pos.y,.10,ROOM.h-.08);
+  if(climbing&&height!==pos.y){
+    // 觸及地板或天花板時，沿圓弧往後退，維持相機與人物的距離。
+    const back=Math.sqrt(Math.max(0,dist*dist*(1+.24*.24)-(height-center.y)**2));
+    const retreat=back-(cp+.24*sp)*dist;
+    pos.x+=Math.sin(camYaw)*retreat;
+    pos.z+=Math.cos(camYaw)*retreat;
+  }
+  pos.y=height;
   if(currentBase==="twofloor"&&pos.z<-.55)pos.y=playerPos.y<1.35?Math.min(pos.y,1.36):Math.max(pos.y,1.68);
   camera.position.copy(pos);
   if(lock)camLookTarget.copy(lock.target);
-  else camLookTarget.copy(center).addScaledVector(forward,5);
+  else if(climbing){
+    // 地板和天花板會限制鏡頭高度，縮短注視距離以免抬頭或低頭時整個人跑出畫面。
+    camLookTarget.copy(center).addScaledVector(forward,.34).addScaledVector(up,dist*.16).addScaledVector(right,dist*.19);
+  }else camLookTarget.copy(center).addScaledVector(forward,5);
   camera.lookAt(camLookTarget);
   specSnap=false;
   if(fpHand)fpHand.visible=false;
@@ -26740,8 +26760,7 @@ function updatePlayer(dt){
     var inpC=G.climbStartT>0?{x:0,y:0,mag:0}:inp;
     if(inpC.mag>0.03){
       var climbSpeed=0.85*(duel?speedBoost(mp.myId):1);
-      // 對戰時背靠牆，橫移方向跟著畫面。
-      var wallSide=duel?-1:1;
+      var wallSide=duel?wallMoveSign():1;
       var rightX=G.climbNZ*wallSide, rightZ=-G.climbNX*wallSide;
       if(Math.abs(inpC.x)>0.03){
         if(!duel&&G.climbBox?.shape){
@@ -26750,8 +26769,9 @@ function updatePlayer(dt){
         }else if(G.climbPole){
           /* 繞樹幹/柱子橫移：轉角度，不沿直線移出樹幹側邊懸空 */
           var poleR=Math.max(0.12,Math.hypot(playerPos.x-G.climbPole.x,playerPos.z-G.climbPole.z));
-          var poleA=Math.atan2(playerPos.z-G.climbPole.z,playerPos.x-G.climbPole.x)
-                    -wallSide*inpC.x*climbSpeed*dt/poleR;
+          var turn=wallSide*inpC.x*climbSpeed*dt/poleR;
+          var poleA=Math.atan2(playerPos.z-G.climbPole.z,playerPos.x-G.climbPole.x)-turn;
+          if(duel)camYaw+=turn;
           playerPos.x=G.climbPole.x+Math.cos(poleA)*poleR;
           playerPos.z=G.climbPole.z+Math.sin(poleA)*poleR;
         }else{
@@ -26809,7 +26829,7 @@ function updatePlayer(dt){
     }
     if(G.climb){
       snapClimbContact();
-      if(duel){G.vy=G.airVX=G.airVZ=0;limitWallAim()}
+      if(duel)G.vy=G.airVX=G.airVZ=0;
     }
     moveVel.x=0; moveVel.z=0;
   }
@@ -27630,12 +27650,22 @@ function fadeBlockers(dt){
       obj.traverseVisible(function(m){if(m.isMesh&&m.material&&!Array.isArray(m.material))next.add(m);});
     }
   });
+  // 大地圖的外圍矮牆屬於背景。攀爬回望時只淡化實際擋住自己的那一區，不變更碰撞或射線。
+  if(duel&&G.climb&&activeStation?.battleOnly){
+    for(const sector of activeStation.root.children){
+      if(!sector.visible||!sector.isGroup||!sector.userData.scenery)continue;
+      for(const m of sector.children){
+        if(m.visible&&m.isMesh&&fieldDetails.has(m.geometry)&&viewRay.intersectObject(m,false).length)next.add(m);
+      }
+    }
+  }
   faded.forEach(function(mat,m){if(!next.has(m)){m.material.dispose();m.material=mat;faded.delete(m);}});
   next.forEach(function(m){
-    if(faded.has(m))return;
+    const opacity=duel&&G.climb ? .065 : .2;
+    if(faded.has(m)){m.material.opacity=opacity;return;}
     var original=m.material;
     if(original.opacity<.22)return;
-    faded.set(m,original);m.material=original.clone();m.material.transparent=true;m.material.opacity=.2;m.material.depthWrite=false;
+    faded.set(m,original);m.material=original.clone();m.material.transparent=true;m.material.opacity=opacity;m.material.depthWrite=false;
   });
 }
 var visionSteps=48,visionAngle=.72,visionRange=2.65,exposure=0;
@@ -28261,7 +28291,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-318";
+  var BUILD="1219-319";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
