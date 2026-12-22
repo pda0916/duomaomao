@@ -116,7 +116,7 @@ async function run(){
     await open()
     await finish()
     assert.deepEqual(requests,data.slice(1))
-    assert.equal(await p.evaluate(()=>Object.keys(GameAssets.navigation.maps).length),16)
+    assert.equal(await p.evaluate(()=>Object.keys(GameAssets.navigation.maps).length),17)
     for(const name of data.slice(1))console.log(await p.evaluate(compare,name.split(".")[0]))
     await open()
     await finish()
