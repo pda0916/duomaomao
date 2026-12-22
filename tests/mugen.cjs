@@ -3,6 +3,39 @@ const assert=require('node:assert/strict'),run=require('./grenade.cjs')
 
 function controls({at}){
   return {
+    journey(side){
+      const W=activeStation,view=W.root.getObjectByName('trainJourney')
+      const count=W.motion.length,solids=MESH_COLLIDERS.length
+      if(!view?.userData.noCollider)throw Error('Missing visual layer')
+      const target=new THREE.WebGLRenderTarget(128,96)
+      const prev=renderer.getRenderTarget()
+      const eye=new THREE.PerspectiveCamera(36,128/96,.02,45)
+      const z=side>0?-.93:-6.67
+      eye.position.set(0,1.336,z)
+      eye.lookAt(side,1.336,z)
+      const snap=t=>{
+        W.motion.forEach(move=>move(t))
+        const rgba=new Uint8Array(128*96*4)
+        renderer.setRenderTarget(target)
+        renderer.render(scene,eye)
+        renderer.readRenderTargetPixels(target,0,0,128,96,rgba)
+        return rgba
+      }
+      const delta=(a,b)=>a.reduce((sum,x,i)=>sum+Math.abs(x-b[i]),0)/a.length
+      try{
+        const still=snap(8.5),moving=snap(9.5)
+        const seam=delta(snap(8.9999),snap(9.0001))
+        const motion=delta(still,moving)
+        if(motion<1||seam>=motion*.3)throw Error(JSON.stringify({side,motion,seam}))
+      }finally{
+        renderer.setRenderTarget(prev);target.dispose()
+      }
+      applyMap('home',null)
+      if(W.root.visible)throw Error('Train leaked into another map')
+      applyMap('mugen',null)
+      return count===W.motion.length&&W.root.getObjectByName('trainJourney')===view&&
+        W.root.children.filter(m=>m.name==='trainJourney').length===1&&MESH_COLLIDERS.length===solids
+    },
     traverse(){
       function leg(x,y,z,dx,dz){
         playerPos.set(x,y,z)
@@ -93,7 +126,8 @@ async function scenario({a,b,send,epoch,pages}){
     }
     const items=await f('traverse')
     for(const key of ['tanjiro','nezuko','rengoku','inosuke','zenitsu','akaza','enmu'])assert(items.includes(key))
-    console.log('PASS',width,height,role,'deck to roof and back, three staircases, car doors, bridge, roof, touch and keyboard')
+    assert(await f('journey',i?-1:1),'one moving backdrop after map switch')
+    console.log('PASS',width,height,role,'deck to roof and back, three staircases, car doors, bridge, roof, touch, keyboard, moving windows and wrap')
   }
 }
 

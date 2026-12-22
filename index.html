@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-337">
+<meta name="build-version" content="1219-338">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -475,7 +475,7 @@ if(!wifiEntry){
     get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
   }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-337";
+  script.src="game-assets.js?v=1219-338";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1291,7 +1291,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-337</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-338</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6382,7 +6382,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-337"></script>
+<script src="arena.js?v=1219-338"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -7110,6 +7110,160 @@ const trainDeck={
     return this.sections.some(([cx,cz,w,d])=>Math.abs(x-cx)<=w/2+margin&&Math.abs(z-cz)<=d/2+margin);
   }
 };
+// 車頭朝 +Z。內側玻璃與月台外圍共用三層夜景，座標沿列車連續。
+// 只在第一次選用列車時畫貼圖，遊戲中只更新捲動量，不改場景座標和碰撞。
+function addTrainJourney(W){
+  let seed=881;
+  const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+  function ribbon(paint){
+    const tex=canvasTex(2048,256,(c,w,h)=>{
+      // 把跨過接縫的樹、屋簷與燈暈也畫在另一端。
+      const tile=(x,draw)=>{
+        c.save();c.translate(x,0);draw();c.restore();
+      };
+      paint(c,w,h,(x,draw)=>{
+        const saved=seed;tile(x,draw);
+        if(x<150||x>w-150){seed=saved;tile(x<w/2?x+w:x-w,draw)}
+      });
+    });
+    tex.wrapS=THREE.RepeatWrapping;tex.anisotropy=1;
+    return tex;
+  }
+  function poly(c,color,points){
+    c.fillStyle=color;c.beginPath();c.moveTo(points[0],points[1]);
+    for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
+    c.closePath();c.fill();
+  }
+  const hills=ribbon((c,w,h)=>{
+    for(let j=0;j<3;j++){
+      const ridge=x=>{
+        const a=x/w*2*Math.PI;
+        return 86+j*25+21*Math.sin(a*5+j*2)+12*Math.cos(a*12+j)+3*Math.sin(a*41+j);
+      };
+      const tint=c.createLinearGradient(0,48+j*25,0,149+j*25);
+      tint.addColorStop(0,["#7f95db","#4a659f","#2c417a"][j]);
+      tint.addColorStop(1,["#c18cd4","#846eac","#364984"][j]);
+      c.beginPath();c.moveTo(0,h);
+      for(let x=0;x<=w;x+=4)c.lineTo(x,ridge(x));
+      c.lineTo(w,h);c.fillStyle=tint;c.fill();
+      if(j===0)for(let x=0;x<w;x+=4){
+        const y=ridge(x),n=ridge(x+4);
+        if(y<72)poly(c,"#b4caff",[x,y,x+4,n,x+4,n+(72-y)*rand()*.63,x,y+1]);
+      }
+    }
+  });
+  function cedar(c,x,y,h,tint){
+    c.fillStyle=tint;c.fillRect(x-h*.021,y-h,h*.042,h);
+    for(let i=0;i<5;i++){
+      const t=y-h+i*h*.14,r=h*(.091+.034*i);
+      poly(c,tint,[x,t,x-r,t+h*.274,x,t+h*.234,x+r,t+h*.274]);
+    }
+  }
+  function lamp(c,x,y,r){
+    const glow=c.createRadialGradient(x,y,0,x,y,r);
+    glow.addColorStop(0,"#ffea85");glow.addColorStop(.18,"#ffae50bf");glow.addColorStop(1,"#ff826100");
+    c.fillStyle=glow;c.fillRect(x-r,y-r,r*2,r*2);
+    c.fillStyle="#fff9cc";c.fillRect(x-1.9,y-3,3.8,6);
+  }
+  const village=ribbon((c,w,h,wrap)=>{
+    c.fillStyle="#1c2b55";c.fillRect(0,171,w,h-171);
+    for(let i=0;i<178;i++)wrap(rand()*w,()=>cedar(c,0,180,24+rand()*46,"#203867"));
+    for(let i=0;i<28;i++){
+      const x=i*w/28+rand()*28;
+      wrap(x,()=>{
+        const y=144+rand()*31,b=16+rand()*22;
+        c.fillStyle=i%2?"#312449":"#422945";c.fillRect(-b,y,2*b,49);
+        poly(c,"#151b3a",[-b-7,y+3,-b+6,y-13,b-6,y-13,b+7,y+3]);
+        poly(c,"#788ac5",[-b-7,y+3,-b+6,y-13,b-6,y-13,b-4,y-11,-b+6,y-11]);
+        for(let u=-b+4;u<b-5;u+=8){
+          if(rand()<.22)continue;
+          c.fillStyle=rand()<.45?"#ffad4e":"#ffe89c";
+          c.fillRect(u,y+7,5,6);c.fillRect(u,y+14,5,4);
+        }
+        lamp(c,b-1,y+6,15);
+      });
+    }
+    for(let i=0;i<42;i++)wrap(rand()*w,()=>cedar(c,0,220,53+rand()*80,"#152345"));
+  });
+  const verge=ribbon((c,w,h,wrap)=>{
+    c.fillStyle="#0b142d";c.fillRect(0,223,w,h-223);
+    for(let i=0;i<61;i++)wrap(rand()*w,()=>cedar(c,0,237,25+rand()*38,"#101e3c"));
+    for(const x of [45,106,362,687,749,1070,1392,1469,1795]){
+      wrap(x,()=>cedar(c,0,240,94+rand()*118,"#091831"));
+    }
+    for(let i=0;i<4;i++)wrap(190+i*w/4,()=>{
+      c.fillStyle="#151934";c.fillRect(-3,45,6,188);c.fillRect(-18,52,36,4);
+      c.fillRect(-15,56,12,17);lamp(c,-9,65,25);
+      c.fillStyle="#ffe7a0";c.fillRect(-12,60,6,10);
+    });
+    c.fillStyle="#242e4c";c.fillRect(0,211,w,4);
+    for(let i=0;i<w;i+=64)c.fillRect(i,207,6,21);
+  });
+  const offset=new THREE.Vector3();
+  const material=new THREE.ShaderMaterial({
+    uniforms:{hills:{value:hills},village:{value:village},verge:{value:verge},travel:{value:offset}},
+    vertexShader:`
+      attribute float pane;
+      varying vec2 st;
+      varying float along;
+      varying float glass;
+      void main(){
+        st=uv;
+        glass=pane;
+        along=position.z*(pane>0.5 ? 0.125 : 0.014)+step(0.0,position.x)*0.43;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+      }`,
+    fragmentShader:`
+      uniform sampler2D hills,village,verge;
+      uniform vec3 travel;
+      varying vec2 st;
+      varying float along;
+      varying float glass;
+      void main(){
+        vec4 farView=texture2D(hills,vec2(along+travel.x,st.y));
+        vec4 town=texture2D(village,vec2(along+travel.y,st.y));
+        vec4 trees=texture2D(verge,vec2(along+travel.z,st.y));
+        vec3 sky=mix(vec3(.43,.18,.46),vec3(.018,.03,.18),smoothstep(.45,1.,st.y));
+        vec3 col=mix(sky,farView.rgb,farView.a);
+        col=mix(col,town.rgb,town.a);
+        col=mix(col,trees.rgb,trees.a);
+        if(glass>0.5){
+          // 木窗框固定在車身，保留車廂內的暖色倒影。
+          vec2 edge=min(st,1.-st);
+          float bar=min(min(edge.x,edge.y),abs(st.y-.77));
+          float glint=abs(fract(st.x+st.y*.32)-.44);
+          col+=vec3(.105,.059,.029)*(1.-smoothstep(.0,.19,edge.y));
+          col+=vec3(.044,.042,.064)*(1.-smoothstep(.0,.074,glint));
+          col=mix(vec3(.61,.24,.061),col,smoothstep(.015,.022,bar));
+          col=mix(vec3(.109,.029,.014),col,smoothstep(.012,.016,bar));
+        }else if(max(farView.a,max(town.a,trees.a))<.68)discard;
+        gl_FragColor=vec4(col,1.);
+        #include <colorspace_fragment>
+      }`
+  });
+  const vertices=[],uv=[],pane=[];
+  function view(x,y,z,w,h,glass){
+    for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+      vertices.push(x,y+(v-.5)*h,z+(u-.5)*w*Math.sign(x));
+      uv.push(u,v);pane.push(glass);
+    }
+  }
+  for(const side of [-1,1]){
+    view(side*11.72,3.39,0,63,8.2,0);
+    for(const z of [-6.67,-.93])for(let k=-1;k<=1;k++)
+      view(side*1.435,1.336,z+1.4*k,1.18,.994,1);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+  geometry.setAttribute("pane",new THREE.Float32BufferAttribute(pane,1));
+  const viewMesh=new THREE.Mesh(geometry,material);
+  viewMesh.name="trainJourney";
+  viewMesh.userData.scenery=viewMesh.userData.noCollider=viewMesh.userData.animated=true;
+  W.root.add(viewMesh);
+  // 三層獨立循環，列車前進時沿 -Z 掠過。縮短取樣座標，避免長時間遊玩後抖動。
+  W.motion.push(t=>offset.set(t/96%1,t/27%1,t/9%1));
+}
 function buildNightTrain(){
   const W=createWorld("mugen","鬼滅之刃・無限列車","月台・列車內部・車頂天橋",[0,10.65],[0,-11.75]);
   const root=W.root,solid=W.colliderGroup=new THREE.Group();
@@ -7164,7 +7318,7 @@ function buildNightTrain(){
   const backdrop=new THREE.Group();backdrop.userData.scenery=true;root.add(backdrop);
   for(let i=0;i<56;i++){
     const a=i*2.4,r=16+2*Math.sin(i*.57),x=13*Math.cos(a),z=r*Math.sin(a);
-    if(Math.abs(x)<10.8&&Math.abs(z)<14)continue;
+    if(Math.abs(z)<14)continue;
     const h=3.1+Math.abs(Math.sin(i*3.3))*5.3;
     C(backdrop,x,h*.26,z,.03,2.44,h*1.42,i%2?0x163454:0x1b4559,7).castShadow=false;
     C(backdrop,x,h*.57,z,.03,1.79,h,i%2?0x234872:0x246568,7).castShadow=false;
@@ -7331,10 +7485,20 @@ function buildNightTrain(){
     c.fillStyle=a;c.fillRect(0,0,96,96);
   });
   const steam=new THREE.SpriteMaterial({map:smoke,transparent:true,depthWrite:false});
+  const plumes=[];
   for(let i=0;i<9;i++){
-    const m=new THREE.Sprite(steam);m.scale.setScalar(.57+i*.154);
-    m.position.set(.19*Math.sin(i*1.6)-i*.137,3.24+i*.237,6.9-i*.244);backdrop.add(m);
+    const m=new THREE.Sprite(i===0?steam:steam.clone());
+    plumes.push(m);backdrop.add(m);
   }
+  function drift(t){
+    for(let i=0;i<plumes.length;i++){
+      const m=plumes[i],age=(t*.43+i/plumes.length)%1;
+      m.position.set(.19*Math.sin(age*11),3.24+age*(3.6-1.54*age),6.9-age*(1.18+age*3.8));
+      m.scale.setScalar(.41+age*1.83);
+      m.material.opacity=Math.min(1,age*16)*(1-age*age);
+    }
+  }
+  drift(0);W.motion.push(drift);
   // 車站候車室與對面雨棚。
   function gable(x,z,w,d,y){
     for(const s of [-1,1]){
@@ -15839,6 +16003,9 @@ function switchWorld(base){
   resetScenery();
   if(activeStation?.battleOnly&&activeStation.id!==base)clearFieldArt(activeStation);
   activeStation=stationMaps[base]||null;
+  if(base==="mugen"&&!activeStation.journeyReady){
+    addTrainJourney(activeStation);activeStation.journeyReady=true;
+  }
   officeGroup.visible=!activeStation;
   officeProps.forEach(function(p){p.group.visible=!activeStation;});
   Object.values(stationMaps).forEach(function(w){w.root.visible=w===activeStation;});
@@ -23233,7 +23400,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-337）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-338）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -30134,11 +30301,11 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<link rel="stylesheet" href="wifi.css?v=1219-337">
-<script src="wifi-game.js?v=1219-337"></script>
-<script src="wifi-offline.js?v=1219-337"></script>
-<script src="wifi-link.js?v=1219-337"></script>
-<script src="wifi.js?v=1219-337"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-338">
+<script src="wifi-game.js?v=1219-338"></script>
+<script src="wifi-offline.js?v=1219-338"></script>
+<script src="wifi-link.js?v=1219-338"></script>
+<script src="wifi.js?v=1219-338"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -30187,7 +30354,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-337";
+  var BUILD="1219-338";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */
