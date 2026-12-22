@@ -5,6 +5,8 @@ window.pcRoom=function(code,deliver,changed,reportScores){
   Object.assign(mp,{transport:"central",myId:host,hostId:host,isHost:true,hostReady:true,phase:"lobby",roomCode:code,welcomed:true});
   let ending=null,cycle=0,stepAt=performance.now(),maxDelay=0,lastMap=0;
   let editSeq=0,photoRev=0;
+  let preparing=null,preparedThrough=0;
+  const warmPeers=new Set();
   const photosSeen=new Map();
   const lastRestore=new Map();
   const moveSeq=new Map();
@@ -29,7 +31,7 @@ window.pcRoom=function(code,deliver,changed,reportScores){
   }
   function send(m,to,except){
     mpStampTimerMsg(m);mpRoundMsg(m);
-    if(m.type==="lobby"||m.type==="welcome")m={...m,editSeq,photoRev};
+    if(m.type==="lobby"||m.type==="welcome")m={...m,editSeq,photoRev,preparedThrough};
     if(m.type==="clockPong"&&duel)m.throws=duel.throws;
     if(m.type==="lobby"||m.type==="welcome"||m.type==="start"||m.type==="end")changed();
     if(m.type==="timer"&&m.players)m={...m,players:m.players.map(({avatar,...rest})=>rest)};
@@ -101,8 +103,10 @@ window.pcRoom=function(code,deliver,changed,reportScores){
     if(mp.players.some(p=>p.name===name.slice(0,12))||Object.values(mp.awayPlayers).some(p=>p.id!==id&&p.name===name.slice(0,12)))return "暱稱已使用，請換一個暱稱";
     return "";
   }
-  async function join(id,name,avatar,map,supportsMaps,supportsDelta){
+  async function join(id,name,avatar,map,supportsMaps,supportsDelta,supportsWarm){
     if(ending)await ending;
+    cancelPreparation("房間成員已變更，請房主重新開始。");
+    if(supportsWarm)warmPeers.add(id);else warmPeers.delete(id);
     moveSeq.delete(id);
     // A returning player may be using another version of the page.
     if(supportsDelta)mp.deltaPeers.add(id);else mp.deltaPeers.delete(id);
@@ -134,6 +138,8 @@ window.pcRoom=function(code,deliver,changed,reportScores){
   }
   function remove(id){
     if(!player(id))return;
+    cancelPreparation("有玩家離開，請房主重新開始。");
+    warmPeers.delete(id);
     moveSeq.delete(id);
     photosSeen.delete(id);modernMaps.delete(id);mp.deltaPeers.delete(id);
     const was=leader()?.id===id;
@@ -152,8 +158,55 @@ window.pcRoom=function(code,deliver,changed,reportScores){
     if(mp.phase==="lobby"&&!mp.seekerIds.length&&leader()){mpSetSeekerIds([leader().id]);send(mpLobbyMsg())}
     changed();
   }
+  // Keep the simulation in the lobby. Only the final acknowledgement may
+  // create a round and its authoritative hide / battle countdown.
+  function progress(to){
+    const {key,map,battle,humans,ready}=preparing;
+    send({type:"pcPrepare",key,map,battle,total:humans.size,count:ready.size},to);
+  }
+  function finishPreparation(){
+    clearTimeout(preparing.timer);
+    preparedThrough=preparing.key;
+    preparing=null;
+  }
+  function cancelPreparation(message){
+    if(!preparing)return;
+    finishPreparation();
+    send({type:"pcCancel",key:preparedThrough,message});
+  }
+  function prepare(m){
+    const humans=new Set(mp.players.filter(p=>!p.bot).map(p=>p.id));
+    const outdated=[...humans].filter(id=>!warmPeers.has(id));
+    if(outdated.length){
+      const names=outdated.map(id=>player(id).name).join("、");
+      send({type:"pcError",message:names+" 使用舊版，請重新整理遊戲後再加入房間。"});return;
+    }
+    if(m.preparedThrough!==preparedThrough){send(mpLobbyMsg());return}
+    if(!mp.seekerIds.length||!mp.players.some(p=>!mpIsSeekerId(p.id))||!mapAllowed(currentBase,mp.battle)){
+      mpStatus("請確認地圖及雙方人員後再開始。",true);return;
+    }
+    const timeout=()=>cancelPreparation("等待玩家載入逾時，請房主重新開始。");
+    preparing={key:preparedThrough+1,map:currentBase,battle:!!mp.battle,humans,ready:new Set(),
+      deadline:performance.now()+30000,timer:setTimeout(timeout,30000)};
+    progress();
+  }
+  function prepared(id,m){
+    const p=preparing;
+    if(!p||m.key!==p.key||!p.humans.has(id)||p.ready.has(id))return;
+    if(m.loaded!==true){cancelPreparation("有玩家載入失敗，請房主重新開始。");return}
+    if(performance.now()>=p.deadline){cancelPreparation("等待玩家載入逾時，請房主重新開始。");return}
+    p.ready.add(id);
+    if(p.ready.size<p.humans.size){progress();return}
+    finishPreparation();
+    mpHostStart();stepAt=performance.now();
+  }
   function command(id,m){
     if(leader()?.id!==id||mp.phase!=="lobby")return;
+    if(preparing){
+      // A repeated Start or a retry of edits included in Start is a no-op.
+      if(m.op==="start"||m.op==="edit"&&Array.isArray(m.edits)&&m.edits.every(e=>e?.seq<=editSeq))return;
+      cancelPreparation("房間設定已變更，請房主重新開始。");
+    }
     if(m.op==="edit"||m.op==="start"&&m.edits){
       if(!Array.isArray(m.edits)||!m.edits.length||m.edits.length>32)return;
       // The newest request includes previous unacknowledged taps. Apply each only once.
@@ -183,7 +236,7 @@ window.pcRoom=function(code,deliver,changed,reportScores){
     if(m.op==="add"&&mpValidSlot(m.value))mpAddBot(m.value);
     if(m.op==="remove"&&player(m.value)?.bot)mpRemoveBot(m.value);
     if(m.op==="seeker"&&player(m.value))mpSetSeeker(m.value);
-    if(m.op==="start"){mpHostStart();stepAt=performance.now()}
+    if(m.op==="start")prepare(m);
   }
   function packet(id,data){
     if(!player(id)||ending)return;
@@ -198,8 +251,21 @@ window.pcRoom=function(code,deliver,changed,reportScores){
     if(m.type==="avatar")photoRev++;
     if(m.photoRev===photoRev&&mp.phase==="lobby")photosSeen.set(id,photoRev);
     if(m.type==="pcCommand"){command(id,m);return}
+    if(m.type==="pcPrepared"){prepared(id,m);return}
     if(m.type==="ping"||m.type==="avatar"){
       mpHostHandle(m,id);
+      // Repair a lost preparation, reply or cancellation on the existing heartbeat.
+      if(m.type==="ping"&&mp.phase==="lobby"){
+        if(preparing){
+          if(m.key!==preparing.key||m.count!==preparing.ready.size)progress(id);
+          if(typeof m.loaded==="boolean"){
+            prepared(id,m);
+            if(G.multi)return; // This ping started the round, it isn't a missed start.
+          }
+        }else if(m.key&&m.key<=preparedThrough){
+          send({type:"pcCancel",key:preparedThrough,message:"本次準備已取消，請房主重新開始。"},id);
+        }
+      }
       if(m.type==="ping"&&mp.phase==="lobby"&&Number.isInteger(m.photoRev)&&m.photoRev!==photoRev){
         send(mpLobbyMsg(),id);
       }

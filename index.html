@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-317">
+<meta name="build-version" content="1219-318">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -1162,7 +1162,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-317</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-318</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6253,7 +6253,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-317"></script>
+<script src="arena.js?v=1219-318"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -6921,6 +6921,7 @@ function buildVale(){
     let fall=add(wf,new THREE.Mesh(new THREE.PlaneGeometry(1.75,1.3),
       new THREE.MeshBasicMaterial({map:fallTex,transparent:true,opacity:.92,side:THREE.DoubleSide})),0,.68,.14);
     fall.userData.noCollider=true;
+    fall.userData.animated=true;
     cy(wf,0,.05,.62,1.35,1.45,.1,0x3fa7d6,28).userData.noCollider=true;
     hoop(wf,1.15,.035,0xffffff,0,.12,.62,H);
     for(let q=0;q<7;q++)glow(wf,-.85+q*.28,.18,.68,.13,.1,.13,0xdff6ff,.9);
@@ -6992,6 +6993,7 @@ function buildVale(){
     }
   });
   /* ---------- 動畫：超夢浮空、光環、水晶、火焰、閃電、水花、瀑布 ---------- */
+  for(const node of [king,aura,orbit,beam,...anim.flames,...anim.bolts,...anim.splashes])node.userData.animated=true;
   W.motion.push(t=>{
     king.position.y=1.05+.17*Math.sin(2*t);
     king.rotation.y=.42*Math.sin(t*.8);
@@ -7677,6 +7679,8 @@ function buildOnePiece(){
   });
 
   /* ---------- 動畫：魯夫彈跳、喬巴布魯克律動、旗幟帆、海浪海鷗、鞦韆 ---------- */
+  for(const {g} of anim.bob)g.userData.animated=true;
+  for(const node of [...anim.flags,...anim.waves,...anim.gulls])node.userData.animated=true;
   W.motion.push(t=>{
     anim.bob.forEach(b=>{
       if(b.swing){b.g.rotation.x=.32*Math.sin(t*b.sp+b.ph);return}
@@ -8339,6 +8343,8 @@ function buildInfinityCastle(){
   });
 
   /* ---------- 動畫：人物律動、燈籠搖、傳送門轉、眼睛眨、倒置房浮 ---------- */
+  for(const {g} of [...anim.bob,...anim.lanterns,...anim.sway])g.userData.animated=true;
+  for(const node of [...anim.portals,...anim.eyes])node.userData.animated=true;
   W.motion.push(t=>{
     anim.bob.forEach(b=>{
       b.g.position.y=b.base+Math.abs(Math.sin(t*b.sp+b.ph))*b.amp;
@@ -9700,11 +9706,14 @@ function createWorld(id,name,tag,spawn,entry){
   };
   world.prop=function(key,x,z,w,h){
     var g=new THREE.Group();g.position.set(x,0,z);root.add(g);
+    g.userData.animated=true;
     world.props.push({id:key,group:g,w:w,d:w,h:h});
     return g;
   };
   world.finish=function(){
     world.items=defaultItemState(id);
+    // 隱藏中的地標也先使用 applyMap 的初始角度，避免首局載入後再重建整張地圖。
+    for(const it of MAP_ITEMS[id])for(const {g,rot} of it.groupBase)if(!it.flat)g.rotation.y=rot;
   };
   return world;
 }
@@ -11108,6 +11117,7 @@ function buildMarvelHQ(){
     hero.position.set(i?1.42:-1.42,.42,.18);hero.rotation.y=i?-.35:.35;g.add(hero);
     g.add(cyl(.34,.38,.07,0xf2b705,i?1.42:-1.42,.4,.18,24));
   });
+  for(const node of [globe,globeRing,globeRing2])node.userData.animated=true;
   W.motion.push(function(t){
     globe.rotation.y=t*.35;globe.position.y=2.08+.045*Math.sin(t*1.6);
     globeRing.rotation.y=t*.8;globeRing.position.y=globe.position.y;
@@ -11166,6 +11176,7 @@ function buildMarvelHQ(){
   g.add(box(.24,.62,.24,0x2c3648,0,.62,-.82),box(.24,.62,.24,0x2c3648,0,.62,.82));
   var grootHero=heroFigure("groot",1.0);grootHero.position.set(-.05,.36,.78);
   grootHero.rotation.y=-Math.PI/2;g.add(grootHero);
+  for(const node of [portalDisc,portalRing])node.userData.animated=true;
   W.motion.push(function(t){
     portalDisc.material.opacity=.45+.18*Math.sin(t*3.2);
     portalRing.rotation.x=t*1.4;
@@ -11193,6 +11204,7 @@ function buildMarvelHQ(){
     chair2.rotation.y=ca;g.add(chair2);
     g.add(box(.44,.45,.44,0x2c3648,Math.sin(ca)*1.95,.22,Math.cos(ca)*1.95));
   }
+  for(const node of [holoPlanet,holoOrbit,tableRing])node.userData.animated=true;
   W.motion.push(function(t){
     holoPlanet.rotation.y=t*.7;holoPlanet.position.y=1.5+.05*Math.sin(t*1.8);
     holoOrbit.rotation.y=t*1.1;holoOrbit.position.y=holoPlanet.position.y;
@@ -11216,6 +11228,7 @@ function buildMarvelHQ(){
   g.add(rbox(4.6,.12,2.8,.04,0x2a3a5e,0,.06,0));
   var loungeHolo=heroSofaSet(g,0xb01e24,0x2456a6);spinCarry(loungeHolo);
   heroPlant(g,1.95,1.05,.75,.12);
+  loungeHolo.userData.animated=true;
   W.motion.push(function(t){loungeHolo.rotation.y=t*1.2;
     loungeHolo.position.y=.78+.04*Math.sin(t*2);});
   /* 南側魔法／新英雄展示台 */
@@ -11309,6 +11322,7 @@ function buildMarvelCity(){
     [[0xff5a5a,2.72],[0xf2b705,2.45],[0x57e88a,2.18]].forEach(function(q){
       let lamp=heroGlow(.085,q[0],0,q[1],.3);g.add(lamp);
       let signal=new THREE.Color(q[0]);
+      lamp.userData.animated=true;
       W.motion.push(function(t){
         let v=t%16,phase=Math.abs(Math.sin(ry))>.5?(v+8)%16:v;
         lamp.material.color.copy(signal).multiplyScalar((phase<7?2.18:phase<8?2.45:2.72)===q[1]?1.7:.065)
@@ -11718,6 +11732,7 @@ function buildMarvelSpace(){
   var solar=box(1.5,.05,1.0,0x1d4486,-1.9,.72,-1.05);solar.rotation.x=-.42;g.add(solar);
   g.add(box(.08,.5,.08,0x5a6068,-2.4,.5,-.85),box(.08,.5,.08,0x5a6068,-1.4,.5,-.85));
   heroPlant(g,2.25,1.25,.8,.36);
+  portalDisc.userData.animated=true;
   W.motion.push(function(t){portalDisc.material.opacity=.42+.18*Math.sin(t*3);});
   /* 東北裝甲艙 */
   g=W.landmark("sppods","英雄裝甲艙",7.6,-5.6,5.2,3.6,.42,[0,1],violetC);
@@ -11765,6 +11780,7 @@ function buildMarvelSpace(){
   let motes=[];
   for(let n=0;n<110;n++){let a=n*2.4,r=.7+(n%13)*.041;motes.push(Math.sin(a)*r,.76+(n*37%111)*.019,Math.cos(a)*r)}
   let cloud=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(motes,3)),new THREE.PointsMaterial({color:0xb6faff,size:.024,transparent:true,opacity:.86,depthWrite:false}));g.add(cloud);
+  for(const node of [cloud,flare,core])node.userData.animated=true;
   W.motion.push(function(t){cloud.rotation.y=t*.26;flare.material.opacity=.75+.17*Math.sin(t*2);core.rotation.y=t*.47});
   var coreInner=heroGlow(.32,0xffffff,0,1.85,0);g.add(coreInner);
   var coreCol=cyl(.16,.24,1.9,0x57b8d8,0,1.55,0,16);
@@ -11779,6 +11795,7 @@ function buildMarvelSpace(){
     var glow=box(.63,.42,.03,sd<0?0x57e8ff:0xff8ab5,sd*1.95,1.06,1.66);glow.rotation.x=-.3;
     glow.material=new THREE.MeshBasicMaterial({color:sd<0?0x57e8ff:0xff8ab5});g.add(glow);
   });
+  for(const node of [ringA,ringB,ringC,coreInner])node.userData.animated=true;
   W.motion.push(function(t){
     ringA.rotation.y=t*1.3;ringB.rotation.y=-t;ringC.rotation.y=t*.7;
     core.position.y=1.85+.06*Math.sin(t*2.2);coreInner.position.y=core.position.y;
@@ -11830,6 +11847,7 @@ function buildMarvelSpace(){
     hero.position.set(-1.75,.12,i?1.5:-1.5);hero.rotation.y=Math.PI/2;g.add(hero);
   });
   heroPlant(g,-1.8,.0,.8,.12);
+  dormHolo.userData.animated=true;
   W.motion.push(function(t){dormHolo.rotation.y=-t*1.1;
     dormHolo.position.y=.8+.04*Math.sin(t*1.8+1);});
   /* 西南全息星球桌 */
@@ -11848,6 +11866,7 @@ function buildMarvelSpace(){
     hero.position.set(1.75,.12,i?.72:-.72);hero.rotation.y=Math.PI;g.add(hero);
     g.add(cyl(.34,.38,.07,0xb48ce8,1.75,.15,i?.72:-.72,22));
   });
+  for(const node of [planet,pRing,moon])node.userData.animated=true;
   W.motion.push(function(t){
     planet.rotation.y=t*.6;planet.position.y=1.62+.05*Math.sin(t*1.6);
     pRing.rotation.y=t*.9;pRing.position.y=planet.position.y;
@@ -11887,6 +11906,7 @@ function buildMarvelSpace(){
     drone.add(heroGlow(.07,0x57e8ff,0,0,.15));
     [-1,1].forEach(function(sd){
       var dWing=box(.4,.03,.16,0x3a4a6e,sd*.3,.06,0);dWing.rotation.z=sd*.25;drone.add(dWing);});
+    drone.userData.animated=true;
     W.motion.push(function(t){
       var tt=t*.42+di*Math.PI;
       drone.position.set(Math.sin(tt)*4.6,2.45+.2*Math.sin(t*1.7+di*2),.4+Math.cos(tt)*2.6);
@@ -12106,6 +12126,7 @@ function buildYangmei(){
       if(i!==6&&i!==7)for(let j=0;j<3;j++){
         const puff=O(f,0,0,0,.053,0xffeed9);puff.userData.noCollider=true;
         puff.castShadow=false;puff.material.transparent=true;puff.material.depthWrite=false;
+        puff.userData.animated=true;
         W.motion.push(t=>{let v=(t*.58+j/3+i*.6)%1;puff.position.set(.39+Math.sin(v*6+i)*.077,.99+v*.47,.22);puff.material.opacity=.3*(1-v);puff.scale.setScalar(.56+v)})
       }
       C(f,-.8,1.03,-.33,.194,.43,0x929bad);C(f,-.8,1.262,-.33,.206,.043,iron)
@@ -12266,8 +12287,8 @@ function fieldColliders(world){
   }
 }
 function clearFieldArt(world){
-  if(!world?.artReady)return;
-  clearFade();
+  if(!world?.artReady&&!world?.uploaded)return;
+  if(world===activeStation)clearFade();
   const used=new Set();
   world.root.traverse(o=>{
     if(!o.isMesh)return;
@@ -12319,7 +12340,7 @@ function* arenaRelief(id){
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=8;
   return tex;
 }
-function* batchField(group,grain,id){
+function* batchField(group,batchMaterial){
   const T=THREE,src=group.children.slice(),parts=[],p=new T.Vector3(),norm=new T.Matrix3();
   let count=0,indices=0;
   for(const o of src){
@@ -12332,6 +12353,7 @@ function* batchField(group,grain,id){
   const xyz=new Float32Array(count*3),ns=new Float32Array(count*3),rgb=new Float32Array(count*3);
   const uv=new Float32Array(count*2);
   const ix=count<65535?new Uint16Array(indices):new Uint32Array(indices);
+  const curves=[],solids=[],distantCurves=[];
   let v=0,j=0;
   for(const o of parts){
     o.updateMatrix();norm.getNormalMatrix(o.matrix);
@@ -12357,6 +12379,13 @@ function* batchField(group,grain,id){
       const ao=(.64+.36*Math.min(1,Math.max(0,xyz[k+1])/.91))*1.11;
       rgb[k]*=ao;rgb[k+1]*=ao;rgb[k+2]*=.12+.88*ao;
     }
+    const solid=scenerySolid(g,o.matrix);
+    if(solid)solids.push(solid);
+    const curve=sceneryCurve(g);
+    if(curve){
+      const error=curve.error*o.matrix.getMaxScaleOnAxis();
+      if(error<=.016)(error<=.006?curves:distantCurves).push({from:j,to:j+g.index.count,offset:v,error,remap:curve.remap});
+    }
     if(g.index)for(const n of g.index.array)ix[j++]=v+n;
     else for(let n=0;n<position.count;n++)ix[j++]=v+n;
     v+=position.count;
@@ -12367,12 +12396,8 @@ function* batchField(group,grain,id){
   geo.setAttribute('color',new T.BufferAttribute(rgb,3));
   geo.setAttribute('uv',new T.BufferAttribute(uv,2));
   geo.setIndex(new T.BufferAttribute(ix,1));geo.computeBoundingSphere();
-  const metal=id==="harbor";
-  const m=new T.Mesh(geo,new T.MeshPhongMaterial({
-    map:grain,bumpMap:grain,bumpScale:metal?.009:id==="park"?.043:.028,
-    specular:metal?0x586370:0x24201e,shininess:metal?42:12,
-    vertexColors:true,side:T.DoubleSide
-  }));
+  fieldDetails.set(geo,{curves:curves.length?curves:distantCurves,solids});
+  const m=new T.Mesh(geo,batchMaterial);
   m.castShadow=m.receiveShadow=true;
   group.clear();
   for(const o of src)if(o.material.map||o.material.transparent)group.add(o);
@@ -13061,6 +13086,7 @@ function* ruins(items){
   }));
   tex.anisotropy=8;stream.receiveShadow=true;
   const waterTime={value:0};
+  stream.userData.animated=true;
   stream.onBeforeRender=()=>{waterTime.value=performance.now()*.001};
   stream.material.onBeforeCompile=shader=>{
     shader.uniforms.waterTime=waterTime;
@@ -13638,15 +13664,383 @@ function* town(items){
     }
   }
 
-  const grain=yield* arenaRelief(world.id);
+  const grain=yield* arenaRelief(world.id),metal=world.id==="harbor";
+  const batchMaterial=new T.MeshPhongMaterial({
+    map:grain,bumpMap:grain,bumpScale:metal?.009:world.id==="park"?.043:.028,
+    specular:metal?0x586370:0x24201e,shininess:metal?42:12,
+    vertexColors:true,side:T.DoubleSide
+  });
+  // 將散佈全場的裝飾分區，地圖另一端不必和近景一起繪製。可淡化的每件掩體仍各自獨立。
+  const sectors=new Map();
+  for(const o of decor.children.slice()){
+    if(!o.isMesh||o.material.map||o.material.transparent)continue;
+    const key=Math.floor(o.position.x/6)+","+Math.floor(o.position.z/6);
+    if(!sectors.has(key)){
+      const group=new T.Group();group.userData.scenery=true;
+      world.root.add(group);sectors.set(key,group);
+    }
+    sectors.get(key).add(o);
+  }
   for(const group of world.root.children){
     yield;
-    yield* batchField(group,grain,world.id);
+    yield* batchField(group,batchMaterial);
   }
   yield;
   battleFloor(world,contacts,grain);yield;
   battleBackdrop(world);
   world.ready=true;
+}
+
+// 只最佳化固定景物的繪製。碰撞、瞄準、淡化和陰影仍使用完整原件。
+const fieldDetails=new WeakMap();
+let sceneryPass=null,stagedScenery=null;
+function withFullScenery(fn){
+  const pass=sceneryPass;
+  if(!pass?.rendering)return fn();
+  pass.restore();
+  try{return fn()}finally{pass.draw()}
+}
+// 減少圓弧的取樣點，保留接縫、兩端、UV、頂點色與法線。量出每個省略點的實際弦高。
+function sceneryCurve(g){
+  const p=g.parameters,vertices=g.attributes.position;
+  if(!p||!g.index)return;
+  let cols,rows,capCount=0;
+  if(g.type==="SphereGeometry"){cols=p.widthSegments;rows=p.heightSegments+1}
+  else if(g.type==="TorusGeometry"){cols=p.tubularSegments;rows=p.radialSegments+1}
+  else if(g.type==="CylinderGeometry"){
+    cols=p.radialSegments;rows=p.heightSegments+1;
+    if(!p.openEnded)capCount=+(p.radiusTop>0)+(p.radiusBottom>0);
+  }else return;
+  if(cols<8||vertices.count!==(cols+1)*rows+(2*cols+1)*capCount)return;
+  const remap=new Uint32Array(vertices.count);
+  for(let i=0;i<remap.length;i++)remap[i]=i;
+  let error=0;
+  function row(start){
+    for(let j=start+1;j<start+cols;j+=2){
+      const a=j*3,v=vertices.array;
+      let d=0;
+      for(let k=a;k<a+3;k++)d+=(v[k]-(v[k-3]+v[k+3])*.5)**2;
+      error=Math.max(error,d);
+      remap[j]=j-1;
+    }
+  }
+  for(let i=0;i<rows;i++)row(i*(cols+1));
+  for(let i=0;i<capCount;i++)row(rows*(cols+1)+i*(2*cols+1)+cols);
+  return {remap,error:Math.sqrt(error)};
+}
+function sceneryLOD(geo,parts){
+  const curve=parts?null:sceneryCurve(geo);
+  if(!curve&&!parts?.length)return;
+  const indices=geo.index.array,out=new indices.constructor(indices.length);
+  let n=0,from=0,error=0;
+  for(const part of parts||[{from:0,to:indices.length,offset:0,...curve}]){
+    const {remap,offset}=part;
+    if(part.from>from){
+      out.set(indices.subarray(from,part.from),n);n+=part.from-from;
+    }
+    for(let i=part.from;i<part.to;i+=3){
+      const a=offset+remap[indices[i]-offset],b=offset+remap[indices[i+1]-offset],c=offset+remap[indices[i+2]-offset];
+      if(a!==b&&b!==c&&a!==c){out[n++]=a;out[n++]=b;out[n++]=c}
+    }
+    from=part.to;error=Math.max(error,part.error);
+  }
+  out.set(indices.subarray(from),n);n+=indices.length-from;
+  if(n>=indices.length)return;
+  const far=new THREE.BufferGeometry();
+  for(const [k,attr] of Object.entries(geo.attributes))far.setAttribute(k,attr);
+  far.setIndex(new THREE.BufferAttribute(out.slice(0,n),1));
+  far.boundingSphere=geo.boundingSphere;far.boundingBox=geo.boundingBox;
+  return {far,error};
+}
+// 只把確實由不透明長方體填滿的空間當成遮擋面。不可用樓梯、門洞等碰撞盒替代。
+function scenerySolid(g,matrix){
+  if(g.type!=="BoxGeometry"||g.attributes.position.count!==24)return;
+  const e=matrix.elements;
+  for(const j of [0,4,8])if(+(Math.abs(e[j])>1e-7)+(Math.abs(e[j+1])>1e-7)+(Math.abs(e[j+2])>1e-7)!==1)return;
+  if(!g.boundingBox)g.computeBoundingBox();
+  const box=g.boundingBox.clone().applyMatrix4(matrix),size=box.getSize(new THREE.Vector3());
+  if(Math.max(size.x*size.y,size.z*size.y,size.x*size.z)<.75)return;
+  return box;
+}
+// 對相機一側的實心面作透視投影。只有目標整個包圍盒都在同一片面後方才略過。
+function behindScenery(box,eye,plane){
+  const {axis:a,u,v,d,sign,u0,u1,v0,v1}=plane;
+  const near=(box.min[a]-eye[a])*sign,far=(box.max[a]-eye[a])*sign;
+  if(Math.min(near,far)<=d+.006)return false;
+  return box.min[u]-eye[u]>Math.max(u0*near,u0*far)&&box.max[u]-eye[u]<Math.min(u1*near,u1*far)&&
+         box.min[v]-eye[v]>Math.max(v0*near,v0*far)&&box.max[v]-eye[v]<Math.min(v1*near,v1*far);
+}
+const sceneryAxes=[["x","z","y"],["z","x","y"],["y","x","z"]];
+function sceneryPlanes(solids,cam,eye,frustum,planes){
+  planes.length=0;
+  const e=cam.matrixWorldInverse.elements;
+  for(const block of solids){
+    const {m,box}=block,lo=box.min,hi=box.max;
+    if(!m.visible||m.material.transparent||!m.material.visible||!frustum.intersectsBox(box))continue;
+    // 整個遮擋面必須在近裁切面前方，避免鏡頭穿牆時漏畫。
+    if(Math.max(e[2]*lo.x,e[2]*hi.x)+Math.max(e[6]*lo.y,e[6]*hi.y)+
+       Math.max(e[10]*lo.z,e[10]*hi.z)+e[14]>-cam.near-.01)continue;
+    for(const [axis,u,v] of sceneryAxes){
+      const delta=eye[axis]<lo[axis]?lo[axis]-eye[axis]:hi[axis]-eye[axis];
+      if(eye[axis]>=lo[axis]&&eye[axis]<=hi[axis])continue;
+      const d=Math.abs(delta),area=(hi[u]-lo[u])*(hi[v]-lo[v]);
+      if(d<.05||area<.65||area<.012*d*d)continue;
+      const face=block[axis]||(block[axis]={axis,u,v});
+      face.sign=Math.sign(delta);face.d=d;face.score=area/(1+box.distanceToPoint(eye)**2);
+      face.u0=(lo[u]+.012-eye[u])/d;face.u1=(hi[u]-.012-eye[u])/d;
+      face.v0=(lo[v]+.012-eye[v])/d;face.v1=(hi[v]-.012-eye[v])/d;
+      planes.push(face);
+    }
+  }
+  planes.sort((a,b)=>b.score-a.score);
+  if(planes.length>10)planes.length=10;
+}
+// 同一區域、形狀和表面參數相同的物件共用一批，以每件原有的顏色與變換繪製。
+function sceneryKey(o){
+  const g=o.geometry,m=o.material;
+  if(m.type!=="MeshStandardMaterial"||
+    m.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile&&m.customProgramCacheKey()!=="castle-soft-cel-v1"||
+    m.vertexColors||m.wireframe||m.flatShading||m.emissive.getHex()||m.polygonOffset||m.alphaTest||
+    m.map||m.emissiveMap||m.bumpMap||m.normalMap||m.alphaMap||m.envMap||m.roughnessMap||m.metalnessMap||
+    m.aoMap||m.lightMap||m.displacementMap||!g.parameters||o.renderOrder||o.matrixWorld.determinant()<=0)return;
+  const e=o.matrixWorld.elements;
+  return [Math.floor(e[12]/4),Math.floor(e[14]/4),o.receiveShadow,m.roughness,m.metalness,m.side,
+          m.fog,m.toneMapped,m.customProgramCacheKey(),g.type,JSON.stringify(g.parameters)].join("|");
+}
+function sameSceneryShape(a,b){
+  if(a===b)return true;
+  for(const k of ["position","normal"]){
+    const x=a.attributes[k]?.array,y=b.attributes[k]?.array;
+    if(!x||x.length!==y?.length)return false;
+    for(let j=0;j<x.length;j++)if(x[j]!==y[j])return false;
+  }
+  return true;
+}
+function buildSceneryPass(root){
+  const baked=new Set(sceneryPass?.staticCasters);
+  const T=THREE,holder=new T.Group(),staticCasters=[],buckets=new Map(),records=[],solids=[],lods=new Map();
+  const frustum=new T.Frustum(),matrix=new T.Matrix4(),eye=new T.Vector3(),planes=[],hidden=[],reduced=[];
+  holder.visible=false;
+  const stats={batches:0,instances:0,culled:0,blocked:0,far:0};
+  function add(o,originals){
+    const g=o.geometry;
+    if(!g.boundingBox)g.computeBoundingBox();
+    const box=new T.Box3();
+    let scale=0;
+    for(const m of originals){
+      box.union(g.boundingBox.clone().applyMatrix4(m.matrixWorld));
+      scale=Math.max(scale,m.matrixWorld.getMaxScaleOnAxis());
+    }
+    if(!lods.has(g))lods.set(g,sceneryLOD(g,fieldDetails.get(g)?.curves));
+    const lod=lods.get(g);
+    records.push({o,originals,box,near:g,far:lod?.far,error:(lod?.error||0)*scale});
+  }
+  function visit(o){
+    if(!o.visible||o.userData.animated||o.userData.spinCarry)return;
+    if(o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh){
+      const m=o.material,g=o.geometry;
+      if(!Array.isArray(m)&&m.visible&&!m.transparent&&m.opacity===1&&o.layers.mask===1){
+        if(o.castShadow||baked.has(o))staticCasters.push(o);
+        if(!m.alphaTest&&!m.alphaMap&&m.depthWrite&&m.side!==T.BackSide){
+          const b=scenerySolid(g,o.matrixWorld);
+          if(b)solids.push({box:b,m:o});
+          for(const box of fieldDetails.get(g)?.solids||[])solids.push({box,m:o});
+        }
+        if(!o.children.length){
+          const key=sceneryKey(o);
+          if(key){
+            let bucket=buckets.get(key);
+            if(!bucket)buckets.set(key,bucket=[]);
+            if(!bucket.length||sameSceneryShape(bucket[0].geometry,g))bucket.push(o);
+            else add(o,[o]);
+          }else add(o,[o]);
+        }
+      }
+    }
+    for(const child of o.children)visit(child);
+  }
+  root.updateMatrixWorld(true);
+  for(const child of root.children)visit(child);
+  for(const items of buckets.values()){
+    if(items.length<3){for(const m of items)add(m,[m]);continue}
+    const sample=items[0],mat=sample.material.clone();
+    mat.onBeforeCompile=sample.material.onBeforeCompile;
+    mat.customProgramCacheKey=sample.material.customProgramCacheKey;
+    mat.color.set(0xffffff);
+    const mesh=new T.InstancedMesh(sample.geometry,mat,items.length);
+    mesh.receiveShadow=sample.receiveShadow;mesh.frustumCulled=false;
+    items.forEach((o,i)=>{mesh.setMatrixAt(i,o.matrixWorld);mesh.setColorAt(i,o.material.color)});
+    holder.add(mesh);add(mesh,items);
+    stats.batches++;stats.instances+=items.length;
+  }
+  const pass={holder,staticCasters,stats,rendering:false,
+    dispose(){
+      pass.restore();holder.removeFromParent();
+      for(const m of holder.children){m.dispose();m.material.dispose()}
+      for(const lod of lods.values())lod?.far.dispose();
+    },
+    restore(){
+      pass.rendering=false;holder.visible=false;
+      for(const m of hidden)m.visible=true;
+      for(const r of reduced)r.o.geometry=r.near;
+    },
+    draw(){
+      pass.rendering=true;holder.visible=true;
+      for(const m of hidden)m.visible=false;
+      for(const r of reduced)r.o.geometry=r.far;
+    },
+    update(cam){
+      hidden.length=reduced.length=stats.culled=stats.blocked=stats.far=0;
+      eye.setFromMatrixPosition(cam.matrixWorld);
+      frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+      sceneryPlanes(solids,cam,eye,frustum,planes);
+      const e=cam.matrixWorldInverse.elements;
+      const focal=renderer.domElement.height*Math.abs(cam.projectionMatrix.elements[5])*.5;
+      for(const r of records){
+        const {o,originals,box}=r;
+        if(o.isInstancedMesh){
+          o.visible=false;
+          if(originals.some(m=>!m.visible||faded.has(m)))continue;
+        }else if(!o.visible||faded.has(o))continue;
+        let skip=!frustum.intersectsBox(box);
+        if(skip)stats.culled++;
+        else for(const plane of planes)if(behindScenery(box,eye,plane)){skip=true;stats.blocked++;break}
+        if(o.isInstancedMesh){
+          o.visible=!skip;
+          for(const m of originals)hidden.push(m);
+        }else if(skip)hidden.push(o);
+        if(skip||!r.far)continue;
+        // 以最近深度與實體像素計算，只有弧面誤差小於四分之一像素才使用遠景。
+        const lo=box.min,hi=box.max;
+        const depth=-Math.max(lo.x*e[2],hi.x*e[2])-Math.max(lo.y*e[6],hi.y*e[6])-Math.max(lo.z*e[10],hi.z*e[10])-e[14];
+        if(depth>5&&r.error*focal*1.7<depth*.25){reduced.push(r);stats.far++}
+      }
+      pass.draw();
+    }
+  };
+  return pass;
+}
+function resetScenery(){
+  prepareSceneryShadows(null,[]);
+  sceneryPass?.dispose();sceneryPass=null;
+}
+function attachScenery(pass){
+  sceneryPass=pass;
+  scene.add(pass.holder);
+  prepareSceneryShadows(activeStation,pass.staticCasters,withFullScenery);
+}
+scene.onBeforeRender=function(r,root,cam){
+  if(!activeStation?.root.visible||!cam.isPerspectiveCamera||!r.isWebGLRenderer)return;
+  if(!sceneryPass)attachScenery(buildSceneryPass(activeStation.root));
+  sceneryPass.update(cam);
+};
+scene.onAfterRender=function(){
+  if(sceneryPass?.rendering)sceneryPass.restore();
+};
+
+// 固定景物只在換圖、光源或陰影尺寸改變時繪製。沿用原本 PCF 相機、解析度和材質。
+// 只保留一張深度緩衝。每幀將它拷入陰影圖，再讓人物和動態物件做正常的深度測試。
+var sceneryShadowPass;
+function prepareSceneryShadows(world,staticCasters,fullScenery){
+  sceneryShadowPass?.dispose();
+  sceneryShadowPass=null;
+  const shadowMap=renderer.shadowMap,render=shadowMap?.render;
+  if(!world||typeof render!=="function")return;
+  const fixed=new Set(Array.from(staticCasters).filter(m=>m.castShadow));
+  const full=fullScenery||(typeof withFullScenery==="function"?withFullScenery:fn=>fn());
+  const gl=renderer.getContext?.(),light=moonLight.shadow;
+  let cache=null,failed=!fixed.size||!gl?.blitFramebuffer||!renderer.properties?.get;
+  function release(){
+    if(!cache)return;
+    for(const m of fixed)m.castShadow=true;
+    gl.deleteFramebuffer(cache.fb);
+    gl.deleteRenderbuffer(cache.depth);
+    cache=null;
+  }
+  function dispose(){
+    release();
+    shadowMap.render=render;
+    renderer.domElement?.removeEventListener?.("webglcontextrestored",restored);
+  }
+  function restored(){
+    // Three 會在恢復 WebGL 時建立新的 shadowMap。
+    dispose();
+    prepareSceneryShadows(world,fixed,full);
+  }
+  function copyDepth(w,h){
+    gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.DEPTH_BUFFER_BIT,gl.NEAREST);
+  }
+  function save(camera){
+    const map=light.map,source=map&&renderer.properties.get(map).__webglFramebuffer;
+    if(!source||map.samples||map.depthTexture?.type!==THREE.UnsignedIntType||
+       map.depthTexture.format!==THREE.DepthFormat)return;
+    const w=map.width,h=map.height;
+    const read=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING),draw=gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING);
+    const bound=gl.getParameter(gl.RENDERBUFFER_BINDING);
+    const fb=gl.createFramebuffer(),depth=gl.createRenderbuffer();
+    try{
+      if(!fb||!depth)return;
+      gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+      gl.drawBuffers([gl.NONE]);
+      gl.readBuffer(gl.NONE);
+      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)return;
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,source);
+      copyDepth(w,h);
+      if(gl.getError()!==gl.NO_ERROR)return;
+      cache={map,source,fb,depth,w,h,layers:camera.layers.mask,projection:light.camera.projectionMatrix.clone(),
+        sun:moonLight.matrixWorld.clone(),target:moonLight.target.matrixWorld.clone()};
+    }finally{
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,read);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,draw);
+      gl.bindRenderbuffer(gl.RENDERBUFFER,bound);
+      if(!cache){gl.deleteFramebuffer(fb);gl.deleteRenderbuffer(depth);}
+    }
+  }
+  function bake(lights,root,camera){
+    const dynamic=[];
+    root.traverseVisible(m=>{
+      if(m.castShadow&&!m.isLight&&!fixed.has(m)){dynamic.push(m);m.castShadow=false;}
+    });
+    try{
+      render.call(shadowMap,lights,root,camera);
+      save(camera);
+    }finally{
+      for(const m of dynamic)m.castShadow=true;
+    }
+    if(cache)for(const m of fixed)m.castShadow=false;
+    else failed=true;
+  }
+  // 僅在 Three 清除這盞光的陰影圖時替換深度，讀取端隨即復原，不讀回像素。
+  const clear=renderer.clear;
+  function seed(color=true,depth=true,stencil=true){
+    if(renderer.getRenderTarget()!==cache.map||!depth)return clear.call(renderer,color,depth,stencil);
+    clear.call(renderer,color,false,stencil);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,cache.fb);
+    copyDepth(cache.w,cache.h);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,cache.source);
+  }
+  shadowMap.render=function(lights,root,camera){
+    if(!shadowMap.enabled){release();return;}
+    if(root!==scene||!lights.length)return render.call(this,lights,root,camera);
+    if(cache&&(cache.map!==light.map||cache.w!==light.mapSize.x||cache.h!==light.mapSize.y||
+        cache.layers!==camera.layers.mask||!cache.projection.equals(light.camera.projectionMatrix)||
+        !cache.sun.equals(moonLight.matrixWorld)||!cache.target.equals(moonLight.target.matrixWorld)))release();
+    if(failed||lights.length!==1||lights[0]!==moonLight||shadowMap.type!==THREE.PCFShadowMap||
+        !shadowMap.autoUpdate||!light.autoUpdate){
+      release();
+      return full(()=>render.call(this,lights,root,camera));
+    }
+    if(!cache)full(()=>bake(lights,root,camera));
+    if(!cache)return full(()=>render.call(this,lights,root,camera));
+    renderer.clear=seed;
+    try{return render.call(this,lights,root,camera);}
+    finally{renderer.clear=clear;}
+  };
+  renderer.domElement?.addEventListener?.("webglcontextrestored",restored);
+  sceneryShadowPass={dispose};
 }
 
 function initStations(){
@@ -13801,6 +14195,7 @@ function lightStation(id){
   moonLight.shadow.camera.updateProjectionMatrix();
 }
 function switchWorld(base){
+  resetScenery();
   if(activeStation?.battleOnly&&activeStation.id!==base)clearFieldArt(activeStation);
   activeStation=stationMaps[base]||null;
   officeGroup.visible=!activeStation;
@@ -14034,6 +14429,12 @@ function applyMap(base, state){
   registerMapProps();
   resetOfficeVisuals();
   menuMini.group.position.set(MAP_MINI[base][0],0,MAP_MINI[base][1]);
+  if(stagedScenery){
+    const {id,pass,layout}=stagedScenery;
+    stagedScenery=null;
+    if(id===base&&layout.every(([o,matrix])=>o.matrixWorld.equals(matrix)))attachScenery(pass);
+    else pass.dispose();
+  }
 }
 function mapItemById(base,id){
   var found=null;
@@ -21030,7 +21431,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-317）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-318）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -21081,6 +21482,7 @@ function pcDrop(){
   const s=pcSession;pcSession=null;
   if(s&&!s.link&&!mpLobbyActive)mpSyncLobbyFeeds();
   if(!s)return;
+  pcClearPreparation(s);
   clearInterval(s.timer);
   clearTimeout(s.resultTimer);
   clearTimeout(s.editTimer);
@@ -21135,7 +21537,7 @@ function pcSendEdits(s,retries=0){
 function pcCommand(op,value){
   const s=pcSession;
   if(!s)return false;
-  if(!pcManager()||mp.phase!=="lobby")return true;
+  if(!pcManager()||mp.phase!=="lobby"||s.prep)return true;
   if(s.editSeq!==undefined&&["mode","map","add","remove","seeker"].includes(op)){
     const view=pcLobbyView();
     if(op==="mode"&&view.battle===value)return true;
@@ -21147,7 +21549,8 @@ function pcCommand(op,value){
     if(op==="map"||op==="mode")mpSyncMapInfo();
   }else{
     // 按下開始時，讓伺服器先套用最後一次點選，再驗證隊伍及開局。
-    mpSend({type:"pcCommand",op,value,edits:op==="start"&&s.edits?.length?s.edits:undefined});
+    mpSend({type:"pcCommand",op,value,edits:op==="start"&&s.edits?.length?s.edits:undefined,
+      preparedThrough:op==="start"?s.preparedThrough:undefined});
   }
   return true;
 }
@@ -21162,6 +21565,10 @@ function pcSeatMask(){
 }
 function pcSend(msg,priority=false){
   if(!pcSession?.link||!mp.welcomed)return;
+  if(msg.type==="ping"&&pcSession.prep){
+    const {key,count,loaded}=pcSession.prep;
+    Object.assign(msg,{key,count,loaded});
+  }
   if(mp.phase==="lobby"&&(msg.type==="ping"||msg.type==="pcCommand"))msg.photoRev=pcSession.photoRev;
   if(msg.type==="ping"){msg.phase=mp.phase;msg.round=G.multi?mp.lastStart?.round:null;if(G.multi&&duel)msg.seats=pcSeatMask()}
   const motion=msg.type==="state";
@@ -21175,13 +21582,55 @@ function pcReceive(s,data){
   if(pcSession!==s)return;
   const obj=typeof data==="string"?JSON.parse(data):null;
   if(obj?.challenge){
-    s.auth=JSON.stringify({join:obj.challenge,pass:s.pass,name:mpName(),code:s.code,avatar:myAvatar,map:sharedMapId,battleMaps:2,delta:1});
+    s.auth=JSON.stringify({join:obj.challenge,pass:s.pass,name:mpName(),code:s.code,avatar:myAvatar,map:sharedMapId,battleMaps:2,delta:1,warm:1});
     s.link.relay(s.auth);return;
   }
   pcHandleRoomPacket(s,obj?mpUnpackPlay(obj):mpDecodeFrame(data));
 }
 function pcKeepsRoom(){
   return Number.isSafeInteger(pcSession?.cycle);
+}
+function pcClearPreparation(s){
+  if(!s.prep)return;
+  s.preparedThrough=Math.max(s.preparedThrough,s.prep.key);
+  s.prep=null;
+  mpAutoJoinHide();
+  $("autoJoinHome").textContent="取消加入，回首頁";
+  $("autoJoinOverlay").setAttribute("aria-label","自動加入房間");
+}
+async function pcPrepare(s,m){
+  if(mp.phase!=="lobby"||G.multi||!Number.isSafeInteger(m.key)||m.key<=s.preparedThrough)return;
+  if(s.prep&&m.key<s.prep.key)return;
+  if(s.prep?.key!==m.key){
+    pcClearPreparation(s);
+    s.prep={key:m.key,count:0};
+    mp.autoJoin=false;
+    mpStatus("");
+    $("autoJoinHome").textContent="離開房間";
+    $("autoJoinHome").classList.add("show");
+    $("autoJoinExternal").style.display="none";
+    $("autoJoinSpin").style.display="block";
+    $("autoJoinOverlay").setAttribute("aria-label","準備遊戲");
+    $("autoJoinOverlay").classList.add("show");
+  }
+  const prep=s.prep;
+  prep.count=Math.max(prep.count,m.count);
+  $("autoJoinText").textContent="玩家就緒 "+prep.count+" / "+m.total+" 人";
+  if(prep.started)return;
+  prep.started=true;
+  $("autoJoinTitle").textContent="正在載入地圖…";
+  const current=()=>s===pcSession&&s.prep===prep;
+  let loaded=false;
+  try{
+    if(mapAllowed(m.map,m.battle)){
+      await warmRoundAssets(!!m.battle,m.map,current);
+      loaded=true;
+    }
+  }catch(error){console.warn("載入地圖失敗",error)}
+  if(!current())return;
+  prep.loaded=loaded;
+  $("autoJoinTitle").textContent=loaded?"等待所有人就緒…":"載入失敗，正在回房…";
+  mpSend({type:"pcPrepared",key:prep.key,loaded});
 }
 function pcHandleRoomPacket(s,env){
   if(!env||env.from!=="~pc"||!env.msg)return;
@@ -21192,6 +21641,7 @@ function pcHandleRoomPacket(s,env){
   if(Number.isSafeInteger(env.cycle)){
     if(env.cycle<s.cycle)return;
     if(m.type==="welcome"&&!mp.welcomed)s.cycle=env.cycle;
+    if(m.type==="pcPrepare"&&env.cycle>s.cycle&&mp.phase==="end")pcReturnToRoom(s);
     if(mp.welcomed&&env.cycle>s.cycle){
       if(!lobby&&m.type!=="start")return;
       if(lobby&&mp.phase==="end"&&!s.returnNow){
@@ -21233,6 +21683,15 @@ function pcHandleRoomPacket(s,env){
     if(m.type==="start")s.start=env;
     return;
   }
+  if(m.type==="pcPrepare"){pcPrepare(s,m);return}
+  if(m.type==="pcCancel"){
+    if(mp.phase==="lobby"&&m.key>=s.preparedThrough&&(!s.prep||s.prep.key<=m.key)){
+      s.preparedThrough=m.key;
+      pcClearPreparation(s);
+      mpStatus(m.message,true);showToast(m.message,3000);
+    }
+    return;
+  }
   if(m.type==="lobby"||m.type==="welcome"){
     if(m.phase==="lobby"&&(G.multi||mp.phase==="end"))return;
     const mid=Number(env.mid?.split("-").pop());
@@ -21243,6 +21702,7 @@ function pcHandleRoomPacket(s,env){
       for(const p of m.players)p.avatar=mp.players.find(old=>old.id===p.id)?.avatar||null;
     }
     s.photoRev=m.photoRev;
+    if(Number.isSafeInteger(m.preparedThrough))s.preparedThrough=Math.max(s.preparedThrough,m.preparedThrough);
     if(Number.isSafeInteger(m.editSeq)){
       s.editSeq=m.editSeq;
       const owner=m.players.some(p=>p.host&&p.id===(m.myId||mp.myId));
@@ -21250,6 +21710,7 @@ function pcHandleRoomPacket(s,env){
       if(!s.edits.length)clearTimeout(s.editTimer);
     }
   }else if(m.type==="start"){
+    pcClearPreparation(s);
     clearTimeout(s.editTimer);s.edits=[];
   }
   const manager=pcManager();
@@ -21317,7 +21778,7 @@ function pcEnter(code="",auto=false){
     const saved=JSON.parse(localStorage.getItem("pcRejoin"));
     if(code&&saved?.code===code&&Date.now()-saved.ts<3600000)pass=saved.pass;
   }catch{}
-  const s=pcSession={code,pass,since:Date.now()};
+  const s=pcSession={code,pass,since:Date.now(),preparedThrough:0};
   if(!mpLobbyActive)mpSyncLobbyFeeds();
   mpSetBusy(true);mpStatus(code?"正在連線至房間 "+code+"…":"伺服器正在建立房間…");
   if(auto)mpAutoJoinShow("正在加入房間 "+code+"…","連線成功後會自動進入遊戲。");
@@ -22555,17 +23016,34 @@ function sendPlayerMotion(priority=false){
 /* ---- 保護色同步 ---- */
 var mpPaintAcc=0, mpPaintCanvas=document.createElement("canvas");
 mpPaintCanvas.width=256; mpPaintCanvas.height=256;
+// Only defer the cosmetic snapshot. Input, shots and pickups keep their normal channels.
+// Test both paths because a large paint packet uses the relay even during direct play.
+function mpPaintDelay(now){
+  const link=pcSession?.link;
+  if(!link)return 0;
+  const direct=link.direct(),ws=pcReadySocket(pcSession);
+  // Don't mark the final brush stroke as sent while neither transport can take it.
+  if(!direct&&(!ws||ws.bufferedAmount>512000))return 250;
+  if(link.queued>=2||ws?.bufferedAmount>=8192||
+    direct&&(link.dc.bufferedAmount>=4096||link.motion?.bufferedAmount>=2048)){
+    mp.paintWaitAt??=now;
+    return Math.min(80,600-(now-mp.paintWaitAt));
+  }
+  return 0;
+}
 function mpSendPaint(){
   if(duel||mp.soloBattle)return;
   var now=performance.now();
-  // 限速時保留最後一筆筆觸，避免停筆時最後一塊沒送出去。
+  // 壅塞時只保留一次重試，在送出前才取最新畫布，避免多次編碼同一部位。
   clearTimeout(mp.paintDue);
-  if(now-mpPaintAcc<700){
+  const wait=now-mpPaintAcc<700?700-(now-mpPaintAcc):mpPaintDelay(now);
+  if(wait>0){
     mp.paintDue=setTimeout(()=>{
       if(G.multi&&!G.mpFound&&G.mpRole==="hider"&&(mp.phase==="hidePhase"||mp.phase==="seekPhase"))mpSendPaint();
-    },700-(now-mpPaintAcc));
+    },wait);
     return;
   }
+  mp.paintWaitAt=null;
   mpPaintAcc=now;
   const next=mpPaintSnapshot(paintParts),parts={};
   const full=!mp.paintSent||now-mp.paintFullAt>=5000;
@@ -22904,6 +23382,8 @@ function cancelGameAssets(){
     else clearTimeout(assetJob.handle);
     assetJob=null;
   }
+  stagedScenery?.pass.dispose();stagedScenery=null;
+  if(plannedField?.uploaded)clearFieldArt(plannedField);
   plannedField=null;
 }
 function queueGameAssets(key,steps,valid){
@@ -22947,7 +23427,7 @@ function* sharedAssetSteps(battle){
   }
 }
 function prepareGameAssets(battle,id=soloMapId||sharedMapId){
-  if(G.phase!=="menu"||mpLobbyPaused||mp.isHost&&mp.transport==="central")return;
+  if(G.phase!=="menu"||pcSession?.prep||mpLobbyPaused||mp.isHost&&mp.transport==="central")return;
   const target=battle&&battleOnly(id)&&!stationMaps[id].artReady?stationMaps[id]:null;
   const key=battle?(target?.id||"battle"):"classic";
   if(assetJob?.key===key||target&&plannedField?.id===id&&plannedField.ready)return;
@@ -22958,6 +23438,62 @@ function prepareGameAssets(battle,id=soloMapId||sharedMapId){
     if(plan)yield* plan.steps;
   }
   queueGameAssets(key,load(),()=>G.phase==="menu"&&!mpLobbyPaused);
+}
+// 伺服器只在每位真人都備妥後才排倒數。接續大廳的工作，不切換場景也不動碰撞資料。
+const stagedRound={};
+async function warmRoundAssets(battle,id,isCurrent){
+  const world=stationMaps[id],field=world.battleOnly&&!world.artReady;
+  const plan=field&&plannedField?.id===id?plannedField:null;
+  if(plan)plannedField=null;
+  cancelGameAssets();
+  if(field)plannedField=plan||planField(world);
+  const pending=plannedField,root=pending?.root||world.root;
+  function* load(){
+    yield* sharedAssetSteps(battle);
+    if(pending&&!pending.ready)yield* pending.steps;
+    if(battle)grenadeArt(stagedRound);
+    if(!renderer.initTexture)return;
+    const textures=new Set();
+    root.traverse(o=>{
+      const m=o.material;
+      if(m)for(const k of ["map","bumpMap","normalMap","emissiveMap","alphaMap","roughnessMap"])
+        if(m[k])textures.add(m[k]);
+    });
+    if(battle){
+      const a=stagedRound.bombArt;
+      for(const tex of [a.decal,a.rim,...a.pins.map(p=>p.map),...powerMaps.values()])textures.add(tex);
+    }
+    if(pending)pending.uploaded=true;
+    if(renderer.isWebGLRenderer){
+      // 在回覆準備完成前連分區與遠景索引一起準備。若開局位置不同就重建，避免沿用舊的佈局。
+      yield;
+      const pass=buildSceneryPass(root);
+      const layout=MAP_ITEMS[id].flatMap(it=>it.groupBase.map(({g})=>[g,g.matrixWorld.clone()]));
+      stagedScenery={id,pass,layout};
+      yield;
+    }
+    for(const tex of textures){
+      if(tex.image)renderer.initTexture(tex);
+      yield;
+    }
+  }
+  const tasks=load();
+  while(isCurrent()){
+    const end=performance.now()+6;
+    do{
+      if(tasks.next().done){
+        if(renderer.compileAsync){
+          for(const obj of [root,stagedScenery?.pass.holder,duelWeapons[1].jet,waterPopPool[0],battle&&stagedRound.bombArt.model]){
+            if(!isCurrent())return;
+            if(obj)await renderer.compileAsync(obj,camera,scene);
+          }
+        }
+        if(isCurrent()&&pending&&plannedField!==pending)throw Error("選擇的地圖已更換");
+        return;
+      }
+    }while(performance.now()<end);
+    await new Promise(resolve=>setTimeout(resolve,0));
+  }
 }
 function prepareRoundAssets(){
   cancelGameAssets();
@@ -24206,8 +24742,13 @@ function grenadeClock(art,tenth){
   }
   return art.clocks[tenth];
 }
-function grenadeArt(){
-  if(duel.bombArt)return duel.bombArt;
+function grenadeArt(round=duel){
+  if(round.bombArt)return round.bombArt;
+  if(round===duel&&stagedRound.bombArt){
+    round.bombArt=stagedRound.bombArt;
+    stagedRound.bombArt=null;
+    return round.bombArt;
+  }
   const model=new THREE.Group();
   function part(geo,color,y){
     const obj=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,toneMapped:false}));
@@ -24252,7 +24793,7 @@ function grenadeArt(){
   const pins=[grenadeMarker("#ffbe35",false),grenadeMarker("#46f5cf",false),grenadeMarker("#ff3546",true)];
   const dots=new THREE.SphereGeometry(.026,6,4);
   const glow=new THREE.MeshBasicMaterial({color:0xffe29b});
-  return duel.bombArt={model,ring,decal,dots,glow,wall,rim,pins,streak,flame,puff,pool:[],clocks:[],nextBeep:0};
+  return round.bombArt={model,ring,decal,dots,glow,wall,rim,pins,streak,flame,puff,pool:[],clocks:[],nextBeep:0};
 }
 function grenadeZone(path,preview){
   const art=grenadeArt();
@@ -25571,7 +26112,7 @@ function mpHostStart(){
   mpStartGame(msg);
 }
 function mpStartGame(msg){
-  clearTimeout(mp.paintDue);mp.paintSent=null;mpPaintAcc=-Infinity;
+  clearTimeout(mp.paintDue);mp.paintSent=null;mp.paintWaitAt=null;mpPaintAcc=-Infinity;
   mp.nextRoster=mp.timerAcc=mp.stateAcc=mp.botAcc=mp.botClock=0;
   mp.sentMotion=null;mp.motionCheck=false;mp.botMotion=new Map();
   if(!Number.isSafeInteger(msg.wireAt)||!Array.isArray(msg.wireIds)||msg.wireIds.length>8||
@@ -26866,6 +27407,7 @@ function applyRenderBudget(crowded){
   const arena=!!activeStation?.battleOnly,detail=prefs[detailKey()],fine=detail==="high",full=arena&&fine;
   const ratio=full?2.5:({low:.85,medium:1.4,high:2}[detail]||1.4);
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,ratio,crowded&&!fine?1:Infinity));
+  const hadShadows=renderer.shadowMap.enabled;
   renderer.shadowMap.enabled=fine||(!crowded&&detail!=="low");
   renderer.shadowMap.type=THREE.PCFShadowMap;
   const light=moonLight.shadow,resolution=fine?Math.min(arena?3072:2048,renderer.capabilities?.maxTextureSize||3072):1024;
@@ -26877,7 +27419,7 @@ function applyRenderBudget(crowded){
   light.bias=arena?-.00018:-.00009;light.normalBias=arena?.014:.009;
   light.camera.far=arena?78:64;light.camera.updateProjectionMatrix();
   $("detail").value=detail;
-  scene.traverse(function(m){if(m.material)m.material.needsUpdate=true;});
+  if(renderer.shadowMap.enabled!==hadShadows)scene.traverse(function(m){if(m.material)m.material.needsUpdate=true;});
   fitCamera();
 }
 $("aimSensitivity").oninput=function(){prefs.sensitivity=+this.value;saveControls()};
@@ -27719,7 +28261,7 @@ show(0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-317";
+  var BUILD="1219-318";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

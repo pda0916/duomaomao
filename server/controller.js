@@ -15,6 +15,30 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   const photoUpdates=new Map();
   let photoBudget=32;
   const send=(ws,topic,bytes)=>A.publish(ws,root+topic,bytes);
+  // Public lists, portraits and history share each broker socket with private game traffic.
+  // Pace only those public replies. Never put room commands, movement, damage or pickups here.
+  function sendLobby(ws,topic,data){
+    if(!ws?._mpReady||ws.readyState!==1)return;
+    if(!ws._lobbyQueue&&ws.bufferedAmount<4096)return send(ws,topic,data);
+    const q=ws._lobbyQueue??={items:[],bytes:0};
+    // Cap the pending list independently for each broker, like Arena.publish's socket limit.
+    if(q.bytes+data.length>512000)return;
+    q.items.push({topic,data,at:performance.now()});
+    q.bytes+=data.length;
+    if(q.items.length===1)setTimeout(()=>flushLobby(ws),32);
+  }
+  function flushLobby(ws){
+    const q=ws._lobbyQueue;
+    if(!ws._mpReady||ws.readyState!==1){ws._lobbyQueue=null;return}
+    const item=q.items[0];
+    // Give a busy route a head start below the 48 kB motion cutoff, but avoid starving the lobby.
+    const age=performance.now()-item.at;
+    if((age>=1200||ws.bufferedAmount<(age<300?4096:24000))&&send(ws,item.topic,item.data)){
+      q.bytes-=item.data.length;q.items.shift();
+    }
+    if(q.items.length)setTimeout(()=>flushLobby(ws),32);
+    else ws._lobbyQueue=null;
+  }
   function stats(){
     return {brokers:routes.filter(s=>s._mpReady).length,rooms:[...rooms.values()].map(r=>r.api?.status()||{phase:"loading"}),
       startup:{...startup,standby:!spare?"none":spare.api?"ready":"loading"},
@@ -24,7 +48,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   async function signed(topic,content){
     const sig=A.base(await crypto.subtle.sign(A.signature,sign,enc.encode(content)));
     const data=enc.encode(JSON.stringify({sig,content}));
-    for(const ws of routes)send(ws,topic,data);
+    for(const ws of routes)sendLobby(ws,topic,data);
   }
   // Three brokers may deliver the same heartbeat. Coalesce writes outside the room frames.
   const pendingVisits=new Map(),seenVisit=new Map(),requested=new Map();
@@ -344,7 +368,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     const prev=r.people.get(id);
     if(prev)detach(prev,false);
     c.room=r;c.player=id;r.people.set(id,c);r.tokens.set(token,id);
-    r.api.join(id,req.name,req.avatar,req.code?null:req.map,currentFields,req.delta===1);
+    r.api.join(id,req.name,req.avatar,req.code?null:req.map,currentFields,req.delta===1,req.warm===1);
     change();
     c.last=Date.now();
     offerDirect(c,c.last);

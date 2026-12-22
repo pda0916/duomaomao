@@ -263,6 +263,8 @@ async function test(host,a,b){
   await tap(b,'mpLeave')
   await wait(b,()=>!mp.roomCode&&!pcSession)
   await host.waitForFunction(()=>!pcStatus().rooms.length,null,{timeout:32000,polling:250})
+  // The browser can post the detach event after the host has reported zero rooms.
+  if(!engine.isDetached())await host.waitForEvent('framedetached',{predicate:frame=>frame===engine,timeout:5000})
   assert(engine.isDetached())
   console.log('PASS successor starts a fifth round, last human leaves and empty room is deleted')
 }
