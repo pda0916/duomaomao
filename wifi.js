@@ -233,7 +233,7 @@
   function loadQR(){
     if(window.WifiQR&&window.WifiQRCodec)return Promise.resolve();
     if(!qrLoad)qrLoad=Promise.all(["vendor/qr.min.js","wifi-qr.js"].map(file=>new Promise((ok,fail)=>{
-      const script=document.createElement("script");script.src=file+"?v=1219-353";
+      const script=document.createElement("script");script.src=file+"?v=1219-354";
       script.onload=ok;script.onerror=()=>fail(Error("無法載入掃碼工具，請先連上網路儲存離線遊戲。"));
       document.head.append(script);
     }))).catch(e=>{qrLoad=null;throw e});

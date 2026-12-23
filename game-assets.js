@@ -76,8 +76,21 @@
     }catch{}
     if(localOnly||signal.aborted||navigator.onLine===false)return null;
     progress?.(0);
-    const blob=await download(url,size,signal,progress);
-    if(signal.aborted||!await valid(blob,size,hash))return null;
+    // A transient failure or stale response may be specific to the hashed URL.
+    // Keep the same integrity check and cache key for the second request.
+    let blob;
+    const attempts=name.endsWith(".pack")?2:1;
+    for(let n=0;n<attempts;n++){
+      try{
+        const data=await download(n?new URL(name,base):url,size,signal,progress);
+        if(signal.aborted)return null;
+        if(await valid(data,size,hash)){blob=data;break}
+      }catch(error){
+        if(signal.aborted||n+1===attempts)throw error;
+      }
+      if(signal.aborted||navigator.onLine===false)return null;
+    }
+    if(!blob||signal.aborted)return null;
     if(cache){
       try{await cache.put(url,new Response(blob))}
       catch{return persist?null:blob} // Storage full: still play with the verified data.
@@ -141,14 +154,20 @@
     const ctl=new AbortController(),stop=()=>ctl.abort();
     active.add(ctl);
     signal?.addEventListener("abort",stop,{once:true});
-    const timer=setTimeout(stop,2600);
+    // Ordinary map textures can take several seconds on mobile. Bound both
+    // inactivity and total wait, leaving time for scene setup before kickoff.
+    const station=file[0].endsWith(".pack");
+    const timer=setTimeout(stop,station?8000:2600);
+    let idle;
+    const progress=station?()=>{clearTimeout(idle);idle=setTimeout(stop,4500)}:undefined;
     try{
       const aborted=new Promise(resolve=>ctl.signal.addEventListener("abort",()=>resolve(null),{once:true}));
-      const blob=await Promise.race([load(file,ctl.signal),aborted]);
+      const blob=await Promise.race([load(file,ctl.signal,{progress}),aborted]);
       return ctl.signal.aborted?null:blob;
     }catch{return null}
     finally{
       clearTimeout(timer);
+      clearTimeout(idle);
       active.delete(ctl);
       signal?.removeEventListener("abort",stop);
     }

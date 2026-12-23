@@ -9,6 +9,11 @@ async function inspect(){
   check(live().length===1&&currentBase==='home','startup')
   const ids=Object.values(stationMaps).filter(w=>w.build&&w!==activeStation).map(w=>w.id).concat('home')
   check(ids.length===12,'ordinary maps')
+  const sea=GameAssets.extraFiles.find(row=>row[0]==='onepiece.pack')
+  const cached=await GameAssets.pack(sea)
+  check(cached?.size===sea[1],'slow ship download')
+  const again=await GameAssets.pack(sea)
+  check(again?.size===sea[1],'ship cache')
   const surfaces=new Map(),original=stationSurface
   stationSurface=(key,fn)=>{
     const t=original(key,fn)
@@ -89,12 +94,17 @@ async function main(){
       const raf=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=f=>f.name==='animate'?0:raf(f)
     })
-    await p.route('**/*',r=>{
+    await p.route('**/*',async r=>{
       const file=new URL(r.request().url()).pathname.slice(1)
       if(!file)return r.fulfill({contentType:'text/html',body:html})
       if(file==='game-assets.js')return r.fulfill({contentType:'text/javascript',path:path.join(root,file)})
       if(/^assets\/[a-z0-9]+\.(pack|json|bin)$/.test(file)){
         requests.push(file)
+        if(file==='assets/onepiece.pack'){
+          const count=requests.filter(x=>x===file).length
+          if(count===1)return r.abort()
+          if(count===2)await new Promise(resolve=>setTimeout(resolve,3200))
+        }
         return r.fulfill({path:path.join(root,file)})
       }
       return r.abort()
@@ -104,7 +114,8 @@ async function main(){
     const results=await p.evaluate(inspect)
     assert(results.every(r=>r[2]<.25),'lighting delta')
     assert.deepEqual(errors,[])
-    assert.equal(requests.length,13)
+    assert.equal(requests.filter(x=>x==="assets/onepiece.pack").length,2)
+    assert.equal(requests.length,14)
     assert.equal(new Set(requests).size,13)
     console.log('PASS 12 ordinary maps, lighting, geometry, collision counts, navigation, switching and reuse',results)
   }finally{await browser.close()}
