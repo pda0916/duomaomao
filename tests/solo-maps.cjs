@@ -28,14 +28,17 @@ async function scenario({pages,a,b,send,epoch,both}){
   const classic='#classicMapChange',battle='#soloMapChange'
   await tab(1)
   await tap(classic)
-  assert.equal(await p.locator('#classicMapPicker button').count(),13)
+  await tap('#classicMapPicker .randomMap')
+  assert.match((await a('state')).classic,/隨機/)
+  await tap(classic)
+  assert.equal(await p.locator('#classicMapPicker button').count(),14)
   assert.equal(await p.locator('#classicMapPicker .bigFields').count(),0)
   assert.equal(await p.locator(classic).getAttribute('aria-expanded'),'true')
   assert.equal((await a('state')).view,'1')
   await tap(classic)
   assert(await p.locator('#classicMapPicker').isHidden())
   await tap(battle)
-  assert.equal(await p.locator('#soloMapPicker button').count(),19)
+  assert.equal(await p.locator('#soloMapPicker button').count(),20)
   await tap(choice('solo','park'))
   await tap(classic)
   await tap(choice('classic','office2'))
@@ -95,6 +98,28 @@ async function scenario({pages,a,b,send,epoch,both}){
     await a('home')
   }
   console.log('PASS inline pickers, saved selections, separate map page and both classic roles')
+  await tap(classic)
+  await tap('#classicMapPicker .randomMap')
+  let prev=(await a('state')).current
+  for(const btn of ['#btnSeekMode','#btnHideMode']){
+    await tap(btn)
+    const next=(await a('state')).current
+    assert.notEqual(next,prev)
+    assert(await p.evaluate(()=>!battleOnly(currentBase)))
+    prev=next
+    await a('home')
+  }
+  await tap(battle)
+  await tap('#soloMapPicker .randomMap')
+  for(const btn of ['#soloGhost','#soloHuman']){
+    await tap(btn)
+    await p.waitForFunction(()=>mp.soloBattle&&duel)
+    const next=(await a('state')).current
+    assert.notEqual(next,prev)
+    prev=next
+    await p.evaluate(()=>{leaveSoloBattle();goMenu()})
+  }
+  console.log('PASS random map picks, both solo modes and roles')
   await b('setup',{host:false,map:'home',epoch})
   await a('host',epoch)
   await send(a,b)
@@ -107,6 +132,10 @@ async function scenario({pages,a,b,send,epoch,both}){
   assert(await p.locator(card('market')).isDisabled())
   await a('switchMode',true)
   assert.equal(await p.locator('#mapChips button:visible:enabled').count(),19)
+  assert(await pages[1].locator('#catalogShuffle').isDisabled())
+  await tap('#catalogShuffle')
+  assert.match(await p.locator('#mpRoomMapName').textContent(),/隨機/)
+  await tab(2)
   await tap(card('canyon'))
   assert.equal((await a('state')).roomMap,'黃沙古城')
   await send(a,b)
