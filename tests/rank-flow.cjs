@@ -66,6 +66,8 @@ async function board(p,id,expected){
     el.querySelector('.rankName').textContent.trim(),parseInt(el.querySelector('.rankValue').textContent,10)
   ]))
   assert.deepEqual(scores,expected)
+  await rows.filter({hasText:'Max'}).locator('.visitIcon img').waitFor({state:'visible'})
+  assert.equal(await rows.locator('.visitIcon').count(),expected.length)
   assert(await rows.evaluateAll(list=>list.every(el=>el.scrollWidth<=el.clientWidth+1)))
 }
 
@@ -82,6 +84,10 @@ async function run(){
     browser=await chromium.launch({channel:'msedge',args})
     const phone=name=>mobile(browser,broker,name,{width:320,height:568},errors)
     const [owner,guest]=await Promise.all([mobile(browser,broker,'Ivy',{width:390,height:668},errors),phone('Max')])
+    await guest.evaluate(()=>{
+      const c=document.createElement('canvas');c.width=c.height=32
+      mpSetAvatar(c.toDataURL('image/jpeg'))
+    })
     await rounds(host.page,owner,guest)
     const hides=[['Max',2]],kills=[['Ivy',5],['Max',4]]
     await board(guest,'perfect',hides)

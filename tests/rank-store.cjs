@@ -27,6 +27,15 @@ try{
     {rank:1,name:'A',count:5},{rank:1,name:'B',count:5},{rank:3,name:'小白',count:1}
   ]}
   assert.deepEqual(db.scorePage('kill'),leaders)
+  const avatar='data:image/jpeg;base64,AAAA'
+  db.record([{id:'one',name:'小白'}])
+  db.portrait('one',avatar)
+  for(const kind of ['hide','kill'])assert.equal(db.scorePage(kind).rows.find(r=>r.name==='小白').avatar,avatar)
+  db.portrait('one',null)
+  assert.deepEqual(db.scorePage('kill'),leaders)
+  db.portrait('one',avatar)
+  db.record([{id:'two',name:'小白'}])
+  assert.deepEqual(db.scorePage('kill'),leaders)
   db.close()
   db=openVisits(file)
   assert.equal(db.recordScores('h2',[hide('小白')]),false)

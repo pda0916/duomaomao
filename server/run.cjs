@@ -10,6 +10,7 @@ function openVisits(file){
   const db=new DatabaseSync(file)
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
     CREATE TABLE IF NOT EXISTS visits (player TEXT PRIMARY KEY,name TEXT NOT NULL,login INTEGER NOT NULL,seen INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS by_visit_name ON visits(name);
     CREATE INDEX IF NOT EXISTS by_seen ON visits(seen DESC,player);
     CREATE TABLE IF NOT EXISTS lobby_chat (
       seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
@@ -56,6 +57,8 @@ function openVisits(file){
   const markRound=db.prepare('INSERT INTO scored_rounds(id) VALUES(?) ON CONFLICT(id) DO NOTHING')
   const addScore=db.prepare(`INSERT INTO scores(kind,name,points) VALUES(?,?,?)
     ON CONFLICT(kind,name) DO UPDATE SET points=scores.points+excluded.points`)
+  // Scores use nicknames. Never assign a shared nickname to a single portrait.
+  const rankPlayers=db.prepare('SELECT player FROM visits WHERE name=? LIMIT 2')
   const countScores=db.prepare('SELECT count(*) AS n FROM scores WHERE kind=?')
   // Use by_score for paging and count only strictly higher scores for tied ranks.
   const getScores=db.prepare(`SELECT name,points AS count,
@@ -85,7 +88,11 @@ function openVisits(file){
       if((kind!=='hide'&&kind!=='kill')||!Number.isSafeInteger(page)||page<0)return null
       const total=countScores.get(kind).n
       page=Math.min(page,Math.max(0,Math.ceil(total/10)-1))
-      return {kind,page,total,rows:getScores.all(kind,page*10).map(row=>({...row}))}
+      return {kind,page,total,rows:getScores.all(kind,page*10).map(row=>{
+        const matches=rankPlayers.all(row.name)
+        const avatar=matches.length===1&&portraits.get(matches[0].player)
+        return avatar?{...row,avatar}:{...row}
+      })}
     },
     saveChat(m){
       if(m?.kind!=='msg'||!valid(m.from)||typeof m.id!=='string'||!/^[a-zA-Z0-9_-]{1,110}$/.test(m.id)||
