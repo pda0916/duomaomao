@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-340">
+<meta name="build-version" content="1219-341">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -475,7 +475,7 @@ if(!wifiEntry){
     get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
   }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-340";
+  script.src="game-assets.js?v=1219-341";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1291,7 +1291,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-340</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-341</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6382,7 +6382,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-340"></script>
+<script src="arena.js?v=1219-341"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -8411,16 +8411,93 @@ function buildOnePiece(){
   function smile(g,y,z,w,c){let m=add(g,new THREE.Mesh(new THREE.TorusGeometry(w,w*.16,8,20,P),mat(c||0x7a3b2e,.6)),0,y,z);m.rotation.z=P;m.userData.noCollider=true;return m}
   function place(k,n,x,z,w,d,h,side,camo){return W.landmark(k,n,x,z,w,d,h,side,camo)}
   const coll=new THREE.Group();R.add(coll);W.colliderGroup=coll;
-  const anim={bob:[],flags:[],waves:[],gulls:[]};
-
-  /* ---------- 地面：海面＋千陽號甲板（木板＋中央草皮＋船舷） ---------- */
-  let sea=add(R,new THREE.Mesh(new THREE.PlaneGeometry(90,64),mat(0x1a7fc4,.32)),0,-.55,0);
-  sea.rotation.x=-H;sea.userData.noCollider=true;
-  for(let i=0;i<26;i++){
-    let a=i*2.399,r=15+(i%7)*2.2,x=r*Math.sin(a),z=r*Math.cos(a)*.68;
-    if(Math.abs(x)<12&&Math.abs(z)<9)continue;
-    let wv=glow(R,x,-.42,z,.9,.07,.22,0xbfeaff,.75);wv.rotation.y=-a;anim.waves.push(wv);
+  const anim={bob:[],flags:[]};
+  // 船頭在 -Z。只移動船外景物，行走、爬牆、瞄準及碰撞都沿用固定甲板座標。
+  const passage=new THREE.Group();
+  passage.name="passage";
+  passage.userData.scenery=passage.userData.noCollider=passage.userData.animated=true;
+  R.add(passage);
+  const voyageTime={value:0};
+  // Tileable ripples, sparkles and foam in one small, preloaded texture.
+  const ripple=canvasTex(256,256,(c,w,h)=>{
+    let seed=7751;
+    const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
+    c.fillStyle="#000";c.fillRect(0,0,w,h);
+    c.globalCompositeOperation="lighter";
+    for(let i=0;i<1640;i++){
+      const x=rnd()*w,y=rnd()*h,a=rnd(),r=1+a*a*17;
+      const color=i<620?"rgba(255,0,0,.16)":i<930?"rgba(0,255,0,.84)":"rgba(0,0,255,.33)";
+      const width=i<620?r*.32:i<930?.4+r*.038:r*.16;
+      c.fillStyle=color;
+      for(const dx of [0,x<128?w:-w])for(const dy of [0,y<128?h:-h]){
+        if(Math.abs(x+dx-w/2)>w/2+r||Math.abs(y+dy-h/2)>h/2+r)continue;
+        c.beginPath();c.ellipse(x+dx,y+dy,r,width,.16*Math.sin(x),0,2*P);c.fill();
+      }
+    }
+  });
+  ripple.colorSpace=THREE.NoColorSpace;
+  ripple.wrapS=ripple.wrapT=THREE.RepeatWrapping;ripple.anisotropy=2;
+  const water=new THREE.ShaderMaterial({
+    uniforms:{clockSec:voyageTime,squall:weather.amount,ripples:{value:ripple}},
+    vertexShader:`
+      uniform float clockSec,squall;
+      varying vec3 seaPos;
+      varying float ridge;
+      void main(){
+        vec3 p=position;
+        // Stretch the outer ring to a camera-centred horizon, even from the lookout.
+        float edge=max(abs(p.x),abs(p.z));
+        if(edge>26.)p.xz=mix(p.xz,normalize(p.xz)*51.+cameraPosition.xz,smoothstep(26.,42.,edge));
+        float along=p.z-clockSec*2.35;
+        float swell=sin(along*1.28+.48*sin(p.x*1.12))+.46*sin(p.x*1.6+along*1.9+clockSec*.83);
+        float distant=smoothstep(18.,32.,length(p.xz));
+        p.y+=swell*(.072+.097*squall)*(1.-distant)*mix(.48,1.,smoothstep(14.,18.,length(p.xz)));
+        ridge=swell;
+        seaPos=p;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`
+      uniform sampler2D ripples;
+      uniform float clockSec,squall;
+      varying vec3 seaPos;
+      varying float ridge;
+      void main(){
+        vec2 p=seaPos.xz;
+        vec2 flow=p-vec2(.16,2.55)*clockSec;
+        vec3 a=texture2D(ripples,flow*vec2(.076,.144)).rgb;
+        vec3 b=texture2D(ripples,(flow+vec2(.4*clockSec,clockSec*.51+ridge*.33))*vec2(.16,.224)).rgb;
+        float range=length(p-cameraPosition.xz);
+        float side=abs(p.x)-11.14;
+        float behind=max(0.,p.y-8.);
+        float bow=smoothstep(-9.5,-6.,p.y);
+        float crest=side-.046*(p.y+8.)-.19*behind+.17*ridge+.72*(a.r-b.r);
+        float wash=bow*(1.-smoothstep(.08,1.52+.053*behind,abs(crest)));
+        wash+=.86*smoothstep(8.,9.4,p.y)*(1.-smoothstep(5.,11.,abs(p.x)))*exp(-.075*behind);
+        float shore=1.-smoothstep(0.,5.,max(side,max(-8.-p.y,p.y-8.)));
+        float glint=smoothstep(.4,.84,a.g+b.g*.6+.12*ridge);
+        float flecks=smoothstep(.3,.86,a.b+b.b*.9);
+        vec3 c=mix(vec3(.02,.34,.64),vec3(.06,.76,.81),clamp(.35+.32*shore+ridge*.14+a.r*.65,0.,1.));
+        c=mix(c,vec3(.055,.235,.35)+vec3(.065,.15,.19)*(ridge*.37+a.r+.35),squall*.91);
+        c+=vec3(.24,.36,.34)*(.16*flecks+.13*b.r+wash*.52);
+        float foam=smoothstep(.35,.87,wash*(.52+flecks+.5*b.g+.58*a.r)+.25*flecks+.13*ridge);
+        c=mix(c,vec3(.91,1.,1.),clamp(foam+glint*(.62-.28*squall),0.,1.));
+        c=mix(c,mix(vec3(.41,.77,.89),vec3(.32,.49,.61),squall),smoothstep(13.,39.,range)*.92);
+        gl_FragColor=vec4(c,1.);
+      }`
+  });
+  water.map=ripple; // Include in the standard texture warm-up.
+  const waves=new THREE.PlaneGeometry(84,84,112,112).rotateX(-H);
+  // Leave an opening underneath the ship to avoid shading pixels hidden by the deck.
+  const triangles=[],coords=waves.attributes.position,indices=waves.index.array;
+  for(let i=0;i<indices.length;i+=3){
+    const j=indices[i];
+    if(Math.abs(coords.getX(j))<10.32&&Math.abs(coords.getZ(j))<7.24)continue;
+    triangles.push(j,indices[i+1],indices[i+2]);
   }
+  waves.setIndex(triangles);
+  const sea=add(passage,new THREE.Mesh(waves,water),0,-.55,0);
+  sea.name="ocean";
+
   const deckTex=canvasTex(2112,1536,c=>{
     c.scale(1.5,1.5);
     let seed=1218209,rand=()=>((seed=seed*16807%2147483647)/2147483647);
@@ -8478,25 +8555,77 @@ function buildOnePiece(){
     for(let i=-7;i<=7;i++){cy(coll,s*10.82,.32,i*1.05,.045,.045,.64,WOODD,8).userData.noCollider=true}
     for(let i=-10;i<=10;i+=2){cy(coll,i,.32,s*7.82,.045,.045,.64,WOODD,8).userData.noCollider=true}
   }
-  /* 遠景：雲、海鷗、遠島 */
-  for(let i=0;i<9;i++){
-    let a=i*2.4,r=27+(i%4)*4,x=r*Math.sin(a),z=r*Math.cos(a)*.7,y=6+(i%5)*1.3;
-    let cl=new THREE.Group();cl.position.set(x,y,z);R.add(cl);
-    glow(cl,0,0,0,1.9,.62,.8,0xffffff,.92);glow(cl,-1.2,-.12,.1,1.15,.48,.65,0xffffff,.9);glow(cl,1.25,-.1,-.1,1.25,.52,.7,0xf2f8ff,.9);
-    anim.waves.push(cl);
+  // Hinged wings with tapered dark tips. Each bird faces its flight path, banking into turns.
+  const gulls=[],islets=[];
+  const wingShape=new THREE.BufferGeometry();
+  const vertices=[],colors=[],faces=[];
+  for(const [x,y,z,chord,shade] of [
+    [0,0,0,.30,0xe4eff9],[.45,.15,.025,.43,0xffffff],[.86,.18,-.04,.34,0xf2f8ff],
+    [1.09,.13,-.12,.24,0x8293ac],[1.43,.035,-.31,.02,0x253650]
+  ]){
+    const col=new THREE.Color(shade),i=vertices.length/3;
+    vertices.push(x,y,z-chord*.58,x,y+.035,z+chord*.42);
+    colors.push(col.r,col.g,col.b,col.r,col.g,col.b);
+    if(i)faces.push(i-2,i-1,i,i,i-1,i+1);
   }
-  for(let i=0;i<6;i++){
-    let gu=new THREE.Group();gu.position.set(-14+i*5.4,4.6+(i%3)*.9,-13-(i%2)*3);R.add(gu);
-    orb(gu,0,0,0,.34,.2,.5,WHITE);orb(gu,0,.14,.48,.17,.15,.17,WHITE);cone(gu,0,.1,.78,.07,.34,0xf28c28).rotation.x=H;
-    for(let s of[-1,1]){let wg=bx(gu,s*.62,.16,-.05,1.05,.05,.42,0xeef4fa);wg.rotation.z=s*.38;wg.userData.noCollider=true}
-    gu.traverse(m=>{m.userData.noCollider=true});anim.gulls.push(gu);
+  wingShape.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
+  wingShape.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
+  wingShape.setIndex(faces);wingShape.computeVertexNormals();
+  const wingMat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide,vertexColors:true});
+  for(let i=0;i<8;i++){
+    const bird=add(passage,new THREE.Group()),wings=[];
+    bird.name="gull"+i;
+    bird.scale.setScalar(.64+(i%3)*.077);
+    orb(bird,0,0,0,.21,.18,.53,WHITE);
+    orb(bird,0,.14,.44,.17,.17,.2,WHITE);
+    cone(bird,0,.13,.71,.083,.27,0xf69c21).rotation.x=H;
+    for(const side of [-1,1]){
+      const wing=add(bird,new THREE.Mesh(wingShape,wingMat),side*.135,.08,0);
+      wing.scale.x=side;wings.push(wing);
+    }
+    gulls.push({bird,wings});
   }
-  for(let [x,z,s] of [[-24,-16,1.2],[25,-13,1],[20,15,.85]]){
-    let isl=new THREE.Group();isl.position.set(x,-.5,z);R.add(isl);
-    cy(isl,0,.3,0,3.4*s,4.4*s,.9,0xf2d488,24).userData.noCollider=true;
-    cone(isl,0,2.2*s,0,2.3*s,3.4*s,0x3f9e63).userData.noCollider=true;
-    cy(isl,1.6*s,1.6*s,.6*s,.14*s,.2*s,WOODD,8).userData.noCollider=true;
-    orb(isl,1.6*s,2.9*s,.6*s,1.05*s,.62*s,1.05*s,0x4cb944).userData.noCollider=true;
+  for(const [x,offset,s] of [[-22,9,1.2],[21,21,1],[25,53,.84],[-26,43,.9]]){
+    const isl=add(passage,new THREE.Group(),x,-.55,0);
+    isl.name="islet"+islets.length;
+    cy(isl,0,.06,0,3.5,4.5,1.12,0xf6d88d,24);
+    orb(isl,-.42,.42,0,3.2,.72,2.97,0x77b749);
+    cy(isl,-1.12,1.67,0,.74,1.84,2.77,0x2f8c6e,8);
+    orb(isl,-1.12,3,0,.8,.41,.79,0x55b353);
+    cy(isl,1.6,1.6,.6,.092,.18,2.9,WOODD,8).rotation.z=-.18;
+    for(let i=0;i<5;i++){
+      const a=i*P*.4;
+      const leaf=orb(isl,1.85+.61*Math.cos(a),2.97,.6+.61*Math.sin(a),.88,.16,.35,i%2?0x54bd54:0x29904e);
+      leaf.rotation.order="YXZ";leaf.rotation.y=-a;leaf.rotation.z=-.28;
+    }
+    islets.push({isl,offset,s});
+  }
+  passage.traverse(o=>{o.userData.noCollider=true;o.castShadow=o.receiveShadow=false});
+  function sailAt(t,rain){
+    voyageTime.value=t;
+    // The horizon moves around the ship. Never rotate a camera, player, collider or HUD.
+    const swell=1+.55*rain;
+    const roll=swell*(.0088*Math.sin(t*1.09)+.0023*Math.sin(t*1.87));
+    const pitch=swell*.0046*Math.sin(t*1.41);
+    passage.rotation.set(pitch,0,roll);
+    passage.position.y=.05*swell*Math.sin(t*1.68);
+    sky.rotation.set(pitch,t*.012,roll);
+    for(const {isl,offset,s} of islets){
+      const z=isl.position.z=(offset+t*1.24)%68-34;
+      const horizon=clamp((34-Math.abs(z))/9,0,1);
+      isl.visible=horizon>.01;
+      isl.scale.setScalar(s*horizon*horizon*(3-2*horizon));
+    }
+    for(let i=0;i<gulls.length;i++){
+      const {bird,wings}=gulls[i];
+      const a=t*(.32+.025*(i%3))+i*.7854,rx=17.6+i%3,rz=13.8+i%2;
+      const beat=t*(6.2+.21*i)+i*2.3;
+      const flap=clamp(1.3+1.75*Math.sin(.94*t+2*i),0,1);
+      const lift=.09+.06*Math.sin(t*2+i)+flap*.59*Math.sin(beat);
+      bird.position.set(rx*Math.sin(a),4.16+.77*(i%3)+.58*Math.sin(2*a+i)+.075*flap*Math.cos(beat)+rain*.82,rz*Math.cos(a));
+      bird.rotation.set(.09*Math.sin(a*2.3),Math.atan2(rx*Math.cos(a),-rz*Math.sin(a)),-.18+.12*Math.cos(2*a+i),"YXZ");
+      wings[0].rotation.z=-lift;wings[1].rotation.z=lift;
+    }
   }
 
   /* ---------- 角色共用：展示台＋名牌 ---------- */
@@ -9046,7 +9175,7 @@ function buildOnePiece(){
 
   /* ---------- 動畫：魯夫彈跳、喬巴布魯克律動、旗幟帆、海浪海鷗、鞦韆 ---------- */
   for(const {g} of anim.bob)g.userData.animated=true;
-  for(const node of [...anim.flags,...anim.waves,...anim.gulls])node.userData.animated=true;
+  for(const node of anim.flags)node.userData.animated=true;
   W.motion.push(t=>{
     anim.bob.forEach(b=>{
       if(b.swing){b.g.rotation.x=.32*Math.sin(t*b.sp+b.ph);return}
@@ -9054,12 +9183,6 @@ function buildOnePiece(){
       b.g.rotation.y=.14*Math.sin(t*b.sp*.5+b.ph);
     });
     anim.flags.forEach((f,i)=>{f.rotation.y=.16*Math.sin(2.2*t+i*1.3)});
-    anim.waves.forEach((w,i)=>{w.position.y+=Math.sin(t*1.4+i)*.0016});
-    anim.gulls.forEach((gu,i)=>{
-      gu.position.x+=Math.sin(t*.22+i)*.006;
-      gu.position.y=4.6+(i%3)*.9+.28*Math.sin(t*1.8+i*2);
-      gu.rotation.z=.18*Math.sin(t*2.4+i);
-    });
   });
 
   W.thumb=mapPoster(`
@@ -9102,7 +9225,9 @@ function buildOnePiece(){
   <path d="M-54-75l6 10M-45-80l5 9M37-81l-5 11M49-77l-5 12M-20-67l5 10M10-89l-4 10M95-34l-8 12M-98-33l5 8" stroke="#ac550c" stroke-width="4"/>
 </g>
 <use href="#spray"/><use href="#spray" transform="translate(540 0) scale(-1 1)"/>`);
-  stationHorizon(W,false);stationFooting(W,deckTex);
+  const sky=stationHorizon(W,false);
+  W.voyage=sailAt;sailAt(0,0);
+  stationFooting(W,deckTex);
   W.finish();
 }
 
@@ -15906,6 +16031,7 @@ function stationHorizon(W,night){
     new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:false}));
   weather.sky(sky);
   sky.renderOrder=-3;sky.userData.scenery=sky.userData.noCollider=true;W.root.add(sky);
+  return sky;
 }
 // Fold the soft fringe of all fixed lanterns into one depth-tested draw per map.
 function stationHalos(W,size){
@@ -16085,7 +16211,7 @@ const weather=(()=>{
           c.x+=snow?.21*sin(t*1.42):size.x*(fall-.5);
           c.z+=snow?.12*cos(t):0.;
           lean=snow?0.:-size.x/h;
-          size=(snow?vec2(.042):vec2(.014,.24))*(.72+s*.65);
+          size=(snow?vec2(.042):vec2(.014,.24))*(.72+s*.65)*(size.x>2.?2.3:size.x>1.?1.38:1.);
           rgb=snow?vec3(.97,.99,1.):vec3(.72,.87,1.);
           a=(snow?.86:.59)*smoothstep(0.,.06,fall)*(1.-smoothstep(.96,1.,fall));
         }else if(kind<2.5){
@@ -16188,7 +16314,7 @@ const weather=(()=>{
     }
     const snow=effect==="snow";
     if(snow||["storm","shower","squall","train","yard","rain"].includes(effect)){
-      const world=stationMaps[id],count=snow?740:effect==="yard"?880:1040;
+      const world=stationMaps[id],count=snow?740:effect==="yard"?880:effect==="squall"?1520:1040;
       const roof=world.cover||MAP_ITEMS[id];
       for(let i=0;i<count;i++){
         let x=(2*rnd()-1)*w,z=(2*rnd()-1)*d,y=0;
@@ -16209,6 +16335,13 @@ const weather=(()=>{
         }
         if(effect==="shower"&&Math.abs(x)>3.4)y=Math.max(y,2.7);
         add(snow?1:0,x,y,z,drift,Math.max(1,h+1-y));
+      }
+      // Continue the rain past the rails, so looking out to sea still shows the squall.
+      if(effect==="squall")for(let i=0;i<1360;i++){
+        const side=i%2?1:-1,r=1.6+rnd()*8;
+        const x=i%4<2?side*(w+r):(2*rnd()-1)*(w+6);
+        const z=i%4<2?(2*rnd()-1)*(d+4):side*(d+r);
+        add(0,x,-.44,z,2.8,10);
       }
     }
     // Keep the castle's fog below the balcony and out of the central sight line.
@@ -16267,7 +16400,13 @@ const weather=(()=>{
     if(ctx.currentTime<loop.next)return;
     loop.next=ctx.currentTime+.1;
     const wind=.84+.11*Math.sin(t*1.78)+.05*Math.sin(t*.78);
-    loop.out.gain.setTargetAtTime(k*(profile[4]*wind+thunder*.22),ctx.currentTime,.08);
+    let level=k*(profile[4]*wind+thunder*.22);
+    if(profile[0]==="squall"){
+      const swell=.5+.5*Math.sin(t*1.68-.45);
+      level+=.019+.046*swell*swell;
+      loop.filter.frequency.setTargetAtTime(510+650*swell+k*1770,ctx.currentTime,.15);
+    }
+    loop.out.gain.setTargetAtTime(level,ctx.currentTime,.08);
     if(profile[0]==="storm")loop.filter.frequency.setTargetAtTime(thunder>.03?210:profile[3],ctx.currentTime,.1);
   }
   let base=null;
@@ -16297,10 +16436,12 @@ const weather=(()=>{
     if(profile[0]==="snow")horizon.value.set(.39,.25,.08);
     if(id==="mugen")horizon.value.set(.09,.09,.04);
     if(id==="market")tint.value.setRGB(.18,.38,.64);
+    if(id==="onepiece"){horizon.value.set(.81,.03,.085);tint.value.setRGB(.37,.57,.71)}
     if(["storm","squall","yard","rain"].includes(profile[0]))tint.value.multiplyScalar(.67);
     base={id,mesh,profile,color,sun:moonLight.intensity,light:skyFill.intensity,
       key:moonLight.color.clone(),fill:skyFill.color.clone(),sky:scene.background.clone(),
       fog:scene.fog?.color.clone(),startWet:!!(seed&1),change:65+(seed>>>1)%36};
+    if(id==="onepiece")base.change=10+(seed%5);
     scene.add(mesh);
   }
   function elapsed(){
@@ -16318,10 +16459,22 @@ const weather=(()=>{
     if(!base)begin();
     const t=elapsed(),b=base;
     const phase=clamp((t-b.change)/10,0,1),fade=phase*phase*(3-2*phase);
-    const k=b.startWet?1-fade:fade;
+    let k=b.startWet?1-fade:fade;
     time.value=t;
-    if(!k&&!amount.value)return;
-    if(!k){restore();quiet();return}
+    const sailing=b.id==="onepiece";
+    if(sailing){
+      // Each 72 s passage starts clear. Roll in a squall, then reopen the sky.
+      const since=t%72-b.change;
+      const ramp=clamp(Math.min(since,40-since)/8,0,1);
+      k=ramp*ramp*(3-2*ramp);
+      activeStation.voyage(t,k);
+    }
+    if(!k){
+      if(amount.value)restore();
+      if(sailing)sound(b.profile,t,0,0);
+      else if(loop)quiet();
+      return;
+    }
     amount.value=k;
     b.mesh.visible=b.mesh.geometry.instanceCount>0;
     const storm=b.profile[0]==="storm",pulse=t%29;
@@ -23806,7 +23959,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-340）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-341）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -30717,11 +30870,11 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<link rel="stylesheet" href="wifi.css?v=1219-340">
-<script src="wifi-game.js?v=1219-340"></script>
-<script src="wifi-offline.js?v=1219-340"></script>
-<script src="wifi-link.js?v=1219-340"></script>
-<script src="wifi.js?v=1219-340"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-341">
+<script src="wifi-game.js?v=1219-341"></script>
+<script src="wifi-offline.js?v=1219-341"></script>
+<script src="wifi-link.js?v=1219-341"></script>
+<script src="wifi.js?v=1219-341"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -30770,7 +30923,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-340";
+  var BUILD="1219-341";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

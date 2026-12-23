@@ -32,18 +32,48 @@ async function inspect(id){
     weather.update()
     return weather.amount.value
   }
-  check(tick(30)===0&&light()===before,'clear phase')
+  const sea=id==='onepiece'
+  check(tick(sea?2:30)===0&&light()===before,'clear phase')
   const draw=()=>{
     renderer.render(scene,camera)
     check(renderer.getContext().getError()===0,'WebGL error')
     return renderer.info.render.calls
   }
   draw()
-  const count=draw()
-  let half=0
-  for(let s=60;s<115;s++)if(tick(s)>.01&&weather.amount.value<.99)half++
-  check(half>=8&&half<=10,'fade duration')
-  check(tick(118)===1&&light()!==before,'second phase')
+  let count=draw()
+  if(sea){
+    const ship=activeStation.root.getObjectByName('passage'),bird=ship.getObjectByName('gull0')
+    const island=ship.getObjectByName('islet0')
+    const pos=bird.position.clone(),wing=bird.children.at(-1).rotation.z,z=island.position.z
+    const cameraPose=camera.matrixWorld.clone(),deck=activeStation.colliderGroup.matrixWorld.clone()
+    check(ship.userData.scenery&&ship.userData.noCollider,'ship scenery')
+    tick(4)
+    check(bird.position.distanceTo(pos)>5&&island.position.z>z+2,'flight and sailing')
+    check(Math.abs(bird.children.at(-1).rotation.z-wing)>.1,'wing hinges')
+    let peak=0,changes=0,prev=0
+    for(let frame=0;frame<=1800;frame++){
+      const k=tick(frame*.1)
+      peak=Math.max(peak,Math.abs(ship.rotation.z))
+      check(Math.abs(k-prev)<.022,'gradual transition')
+      if(prev<1&&k===1)changes++
+      prev=k
+    }
+    check(peak>.01&&peak<.019&&changes===3,'bounded roll / recurring rain')
+    check(camera.matrixWorld.equals(cameraPose)&&activeStation.colliderGroup.matrixWorld.equals(deck),'aim and deck')
+    check(tick(24)===1&&tick(60)===0&&tick(96)===1,'early rain, sun, rain')
+  }else{
+    let half=0
+    for(let s=60;s<115;s++)if(tick(s)>.01&&weather.amount.value<.99)half++
+    check(half>=8&&half<=10,'fade duration')
+  }
+  check(tick(sea?40:118)===1&&light()!==before,'second phase')
+  if(sea){
+    // Gulls and islands move into/out of the frustum. Isolate rain at the same instant.
+    check(layer.visible,'missing squall')
+    layer.visible=false
+    count=draw()
+    layer.visible=true
+  }
   const wet=draw()
   check(wet-count===Number(id!=='office2'),'extra draws '+(wet-count))
   check(layer.visible===(id!=='office2'),'missing weather')
@@ -51,7 +81,7 @@ async function inspect(id){
   weather.clear()
   check(!layer.parent&&light()===before,'not restored')
   mp.lastStart={round:'a'}
-  check(tick(30)===1&&tick(118)===0&&light()===before,'reverse transition')
+  check(tick(30)===1&&tick(sea?60:118)===0&&light()===before,'reverse transition')
   check(n===MESH_COLLIDERS.length&&JSON.stringify(prefs)===settings,'changed gameplay or preferences')
   weather.clear();G.phase='menu';G.multi=false
   return {img,count,wet}

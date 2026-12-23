@@ -6,7 +6,12 @@ function controls({at}){
       const before=weather.prepare(currentBase)
       const sample=()=>{
         weather.update()
-        return [weather.amount.value,skyFill.color.getHex(),moonLight.intensity,weather.time.value]
+        const state=[weather.amount.value,skyFill.color.getHex(),moonLight.intensity,weather.time.value]
+        if(currentBase==='onepiece'){
+          const sea=activeStation.root.getObjectByName('passage')
+          state.push(sea.rotation.z,sea.position.y,sea.getObjectByName('gull1').position.x)
+        }
+        return state
       }
       const all=[]
       for(let ms=0;ms<=130000;ms+=500){
@@ -25,8 +30,8 @@ function controls({at}){
   }
 }
 async function scenario({a,b,both,send,epoch}){
-  for(const hide of [true,false]){
-    const config={epoch,map:hide?'mugen':'market',hide}
+  for(const [map,hide] of [['mugen',true],['market',false],['onepiece',true],['onepiece',false]]){
+    const config={epoch,map,hide}
     await b('setup',{...config,host:false})
     await a('setup',{...config,host:true})
     const start=(await send(a,b)).find(m=>m.type==='start')
@@ -37,11 +42,16 @@ async function scenario({a,b,both,send,epoch}){
     assert.equal(host.id,start.round)
     assert(host.same)
     assert.deepEqual(host.all.at(-1),host.resume)
-    assert.equal(host.all[0][0]+host.resume[0],1)
-    assert.equal(host.all.filter(f=>f[0]>0&&f[0]<1).length,19)
+    if(map==='onepiece'){
+      assert.deepEqual([0,25,40,60,100,130].map(s=>host.all[2*s][0]),[0,1,1,0,1,0])
+      assert.equal(host.all.filter(f=>f[0]>0&&f[0]<1).length,60)
+    }else{
+      assert.equal(host.all[0][0]+host.resume[0],1)
+      assert.equal(host.all.filter(f=>f[0]>0&&f[0]<1).length,19)
+    }
     for(const packet of await both('drain'))assert(!packet.some(m=>/weather/i.test(JSON.stringify(m))))
     for(const reset of await both('quit'))assert.deepEqual(reset,[0,false])
-    console.log('PASS shared clock, ten-second fade, resume, cleanup',config.map)
+    console.log('PASS shared clock, transitions, resume, cleanup',config.map,hide?'hide':'battle')
   }
 }
 run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})
