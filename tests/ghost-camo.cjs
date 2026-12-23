@@ -6,7 +6,7 @@ function controls(){
     for(const p of Object.values(set)){
       clearCamoFill(p)
       p.ctx.fillStyle=color
-      p.ctx.fillRect(0,0,PAINT_SIZE*fraction,PAINT_SIZE)
+      p.ctx.fillRect(0,0,PAINT_SIZE*fraction/2,PAINT_SIZE)
       p.tex.needsUpdate=true
     }
   }
@@ -64,7 +64,7 @@ function controls(){
       mpReconcilePlayers()
       mp.phase=G.phase='seekPhase';G.moving=false
       MESH_COLLIDERS.length=0;colliders.length=0
-      ZONES=[{id:'wood',x:0,z:0,camo:['#445566']},{id:'snow',x:3,z:0,camo:['#ffffff']}]
+      ZONES=[{id:'wood',name:'wood',x:0,z:0,camo:['#445566']},{id:'snow',name:'snow',x:3,z:0,camo:['#ffffff']}]
       mp.botStates.c={x:0,y:0,z:-3,face:0}
       mp.lastStates.b={x:0,y:0,z:0,run:0}
       mp.lastStates.d={x:-3,y:0,z:3,run:0}
@@ -85,13 +85,58 @@ function controls(){
       mp.lastStates.b.x=0
       return [atWood,atSnow]
     },
+    senses(){
+      const ghost={x:0,y:0,z:-2,face:0},p=mp.lastStates.b
+      const ai={queue:[],mode:'go',spot:makeFreeSpot(-1,0,0)}
+      const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+      check(!mpMakeGhostQueue('c').some(s=>s.mpTargetId||s.isPlayerPoint||s.seen),'queue leaked')
+      const nav=ghostNavigation,make=makeSearchQueue
+      try{
+        mp.players.push({id:'second',bot:true,role:'seeker'})
+        mpSetSeekerIds(['c','second'])
+        ghostNavigation=()=>({stairs:[],decks:[{y:2,edge:3}]})
+        makeSearchQueue=()=>[clueSpot(1,2,0,'up'),clueSpot(-1,0,0,'down')]
+        check(mpMakeGhostQueue('c')[0].name==='down'&&mpMakeGhostQueue('second')[0].name==='up','split')
+      }finally{mp.players.pop();mpSetSeekerIds(['c']);ghostNavigation=nav;makeSearchQueue=make}
+      check(!ghostVisible(ghost,Math.PI,p),'behind')
+      check(ghostVisible(ghost,0,p),'open')
+      MESH_COLLIDERS.push({minX:-1,maxX:1,minY:0,maxY:3,minZ:-1.2,maxZ:-.8})
+      try{check(!ghostVisible(ghost,0,p),'wall')}finally{MESH_COLLIDERS.pop()}
+      const m=searchMind(ghost),targets=[{id:'b',pos:p}]
+      check(!listenForSteps(m,ghost,targets),'silent')
+      p.run=1
+      const cue=listenForSteps(m,ghost,targets)
+      check(cue&&Math.hypot(...cue.hide)>1,'sound leaked')
+      p.run=0;p.jump=1;m.ears=0
+      check(listenForSteps(m,ghost,targets)?.name==='跳躍聲附近','jump')
+      p.jump=0
+      const old=G.timeLeft,random=Math.random
+      try{
+        Math.random=()=>.01
+        G.timeLeft=180
+        check(scanPatrol(ai,ghost,Math.PI,1)==='walk','behind aim')
+        const first=m.scan
+        G.timeLeft=10
+        check(scanPatrol(ai,ghost,0,1)==='aim'&&m.scan<first,'alert')
+        prepareBotStrike(ai,ghost)
+        p.x=2
+        check(!inspectGhostSpot(ai,ghost)&&ai.queue[0].peek[0]===0,'memory')
+        ai.spot=ai.queue.shift()
+        inspectGhostSpot(ai,ghost)
+        check(m.turn>0,'feint')
+        ai.mode='go'
+        check(scanPatrol(ai,ghost,Math.PI,1.3)==='wait'&&ghost.face===0,'look back')
+      }finally{Math.random=random;G.timeLeft=old;p.x=0}
+      return true
+    },
     fire(){
-      const ghost=mp.botStates.c
-      const ai={spot:{mpTargetId:'b',peek:[0,0,0]}}
+      const ghost=mp.botStates.c;ghost.z=-2
+      const ai={queue:[],mode:'go'}
       const random=Math.random
       try{
         Math.random=()=>.5
-        const seen=botSeeShot(ai,ghost,0,.3)
+        const seen=scanPatrol(ai,ghost,0,.3)==='aim'
+        if(seen)
         botShot(ghost,ai,'c')
         return [seen,!!mp.foundIds.b]
       }finally{Math.random=random}
@@ -120,6 +165,7 @@ async function scenario({a,b,both,send,epoch,pages}){
     await pages[0].waitForFunction(()=>window.testNet.ready())
     assert.deepEqual(await a('remoteChecks'),[fraction===1?8:54,100])
   }
+  assert(await a('senses'))
   assert.deepEqual(await a('fire'),[false,false])
   assert(await a('human'))
   console.log('PASS guest JPEG paint, changing zones, AI recognition, direct water hits')

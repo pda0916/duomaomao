@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-351">
+<meta name="build-version" content="1219-353">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -475,7 +475,7 @@ if(!wifiEntry){
     get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
   }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-351";
+  script.src="game-assets.js?v=1219-353";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1291,7 +1291,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-351</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-353</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6386,7 +6386,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-351"></script>
+<script src="arena.js?v=1219-353"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -10993,31 +10993,6 @@ function smartFreePos(existing){
   }
   return best||randomFreePos(existing);
 }
-/* 鬼要檢查玩家躲的位置時，站的接近點：從躲藏處往房間中間退一點 */
-function makePlayerSearchPoint(){
-  var spot=G.hiddenSpot;
-  var px=playerPos.x, pz=playerPos.z;
-  var dx=-px, dz=-pz, d=Math.hypot(dx,dz);
-  if(d<0.05){ dx=0; dz=1; d=1; }
-  dx/=d; dz/=d;
-  var tries=[[dx,dz],[-dz,dx],[dz,-dx],[-dx,-dz]];
-  var best=null, bestScore=-1;
-  for(var i=0;i<tries.length;i++){
-    var v=new THREE.Vector3(px+tries[i][0]*0.78,0,pz+tries[i][1]*0.78);
-    collide(v,0.12,playerPos.y);
-    var score=Math.hypot(v.x-px,v.z-pz);
-    if(score>bestScore){ bestScore=score; best=v; }
-    if(score>0.55) break;
-  }
-  var p=makeFreeSpot(px,pz,spot?spot.face:0);
-  p.peek=[px,playerPos.y,pz]; p.high=playerPos.y>0.3;
-  p.name=spot?spot.name:p.name;
-  p.baseId=spot?spot.baseId:p.baseId;
-  p.check=bestScore<=1?[best.x,best.z]:[px,pz];
-  p.isPlayerPoint=true;
-  return p;
-}
-
 /* 腳下提示圈：跟著玩家走，表示「站在這裡就能躲／就能找」，
    不再是固定位置的圈圈 */
 var freeRing=new THREE.Mesh(new THREE.RingGeometry(0.3,0.42,32),
@@ -18770,7 +18745,7 @@ function findPath(ax,az,bx,bz,ay=0,by=0,spot){
   const nav=ghostNavigation();
   if(!nav.stairs.length){
     // 在櫃子、樓頂找人時，先走到能攀爬的外緣，不能把檢查點放在建築內。
-    if(by>1&&spot?.peek&&(spot.isPlayerPoint||spot.mpTargetId||spot.isCompanionPoint))
+    if(by>1&&spot?.peek&&(spot.clue))
       return ghostFloorPath(nav,0,[ax,az],[spot.peek[0],spot.peek[2]]);
     return findPathInner(ax,az,bx,bz);
   }
@@ -18816,7 +18791,7 @@ function findPath(ax,az,bx,bz,ay=0,by=0,spot){
     f+=up?1:-1;
   }
   let last=ghostFloorPath(nav,f,pos,goal);
-  if(!to.stair&&peek&&(spot.isPlayerPoint||spot.mpTargetId)){
+  if(!to.stair&&peek&&(spot.clue)){
     const hiding=[peek[0],peek[2]];
     if(by-last.at(-1)[2]>GHOST_HIT_UP+.88||distance(last.at(-1),hiding)>GHOST_HIT_H)last=ghostFloorPath(nav,f,pos,hiding);
     // 有些高台夾在牆和樓梯之間，從地面碰不到時，改走到旁邊的踏階邊緣。
@@ -19346,6 +19321,7 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
+  searchMinds.delete(seeker.group.position);
   weather.clear();
   stopCombatAudio();
   setEndButtons(false);
@@ -20262,13 +20238,6 @@ function hideIn(spot){
      還沒點開時維持收起（開局預設），openCamo 依目前狀態顯示 */
   openCamo();
   if(G.phase==="seekPhase"){
-    if(!G.multi){
-      /* 鬼的巡查清單裡加入玩家躲的位置，排在前面幾個檢查 */
-      G.seekerQueue=G.seekerQueue.filter(function(s){return !s.isPlayerPoint;});
-      /* 保護色越差鬼越快注意到這一區，塗得越像排得越後面 */
-      G.seekerQueue.splice(Math.min(G.camoMatch<0.4?1:(G.camoMatch<0.7?3:5),G.seekerQueue.length),0,makePlayerSearchPoint());
-      G.seekerTotal=G.seekerChecks+G.seekerQueue.length+(seekerState&&seekerState.spot?1:0);
-    }
     setHUD("站好了，點下面「繪圖」補色！",spot.name);
     showToast("已重新躲好，點下面「繪圖」可補色",3400);
   }else{
@@ -20311,12 +20280,6 @@ function unhide(){
 }
 /* 鬼巡查整個房間：家具位置＋散布各處的自由位置（地墊、牆邊、空地板…），
    玩家躲的位置排在第 3~6 個檢查 */
-function makeCompanionSearchPoint(c){
-  var sp=c.spot;
-  return { id:"companion-"+c.name, baseId:sp.baseId||sp.id, free:true, high:(sp.peek[1]||0)>0.3,
-    name:sp.name, check:sp.check, hide:sp.hide, peek:sp.peek, checked:false, hasHider:true,
-    isPlayerPoint:false, isCompanionPoint:true, companion:c, zoneDist:0, aiPri:3 };
-}
 function makeSearchQueue(secondSweep){
   var candidates=[];
   SPOTS.forEach(function(s){
@@ -20324,7 +20287,7 @@ function makeSearchQueue(secondSweep){
       id:s.id, baseId:s.id, free:false, high:(s.peek[1]||0)>0.3, name:s.name,
       check:s.check, hide:s.hide, peek:s.peek,
       checked:false, hasHider:false,
-      isPlayerPoint:(G.hiddenSpot===s), zoneDist:0, aiPri:3
+      isPlayerPoint:false, zoneDist:0, aiPri:3
     });
   });
   /* 鬼也會檢查高處：桌上、櫃上、層架、棚頂、恐龍身上 */
@@ -20376,7 +20339,7 @@ function makeSearchQueue(secondSweep){
     ordered.push(pick); cx=pick.check[0]; cz=pick.check[1];
   }
   selected=ordered;
-  /* 即使這一輪沒抽到高處，鬼也會巡樓。保留玩家的保護色、延遲插隊及原巡查上限。 */
+  /* 即使這一輪沒抽到高處，鬼也會巡樓。維持巡查上限。 */
   const nav=ghostNavigation();
   nav.patrol.forEach(function(p,i){
     const visit=makeFreeSpot(p[0],p[1],0);
@@ -20384,26 +20347,6 @@ function makeSearchQueue(secondSweep){
     visit.high=true;
     selected.splice(Math.min(5+i,selected.length),0,visit);
     if(selected.length>cap)selected.pop();
-  });
-  if(G.hiddenSpot){
-    var playerPoint=null;
-    selected=selected.filter(function(c){
-      if(c.isPlayerPoint){ playerPoint=c; return false; }
-      return true;
-    });
-    if(!playerPoint) playerPoint=makePlayerSearchPoint();
-    /* 保護色塗得越像，鬼越晚才檢查到你這一區；塗太差很快就被盯上 */
-    var insertAt=secondSweep
-      ? 6+Math.floor(Math.random()*5)
-      : (G.camoMatch<0.35 ? 1+Math.floor(Math.random()*3)
-        : G.camoMatch<0.65 ? 3+Math.floor(Math.random()*3)
-        : 5+Math.floor(Math.random()*4));
-    selected.splice(Math.min(selected.length,insertAt),0,playerPoint);
-  }
-  /* 電腦同伴躲的位置也排進鬼的巡查清單，鬼會逐一去找他們 */
-  companionHiders().filter(function(c){ return !c.found; }).forEach(function(c){
-    var at=secondSweep?4+Math.floor(Math.random()*6):2+Math.floor(Math.random()*7);
-    selected.splice(Math.min(selected.length,at),0,makeCompanionSearchPoint(c));
   });
   return selected;
 }
@@ -20485,27 +20428,117 @@ function botNotices(ghost,id,now=performance.now()){
   const moving=local?G.moving:p.run;
   return look.roll<1-match*(moving ? .46 : .92);
 }
-// 巡查只在輪到的藏身點附近看過去。水槍瞄的是當下看到的位置，玩家移開就能躲。
-function botSeeShot(ai,pos,face,dt){
-  const s=ai.spot;
-  if(!s?.peek||!(s.isPlayerPoint||s.isCompanionPoint||s.mpTargetId))return false;
-  ai.scan=(ai.scan||0)-dt;
-  if(ai.scan>0)return false;
-  ai.scan=.24;
-  const [x,y,z]=s.peek,dx=x-pos.x,dz=z-pos.z,d=Math.hypot(dx,dz);
-  if(d<2||dx*Math.sin(face)+dz*Math.cos(face)<d*.78||
-     ghostSearchBlocked(pos.x,pos.y,pos.z,x,y,z))return false;
+// 各鬼只保留上次目擊的快照與模糊聲源，巡查清單不含玩家位置。
+const searchMinds=new WeakMap();
+function searchMind(pos){
+  if(!searchMinds.has(pos))searchMinds.set(pos,{scan:0,ears:0,jumps:new Set(),turn:0,watch:0});
+  return searchMinds.get(pos);
+}
+function alertLevel(){return clamp(1-G.timeLeft/seekSecs(),0,1)}
+function clueSpot(x,y,z,name){
+  const s=makeFreeSpot(x,z,0);
+  s.peek=[x,y,z];s.high=y>.3;s.name=name;s.clue=true;
+  return s;
+}
+function soundClue(p,name){
+  const a=rand(0,Math.PI*2),r=rand(1.2,2.2);
+  for(let i=0;i<8;i++){
+    const x=p.x+r*Math.cos(a+i*.7854),z=p.z+r*Math.sin(a+i*.7854);
+    if(Math.abs(x)>ROOM.x-.3||Math.abs(z)>ROOM.z-.3||insideCollider(x,z,.2))continue;
+    const y=ghostLevel(ghostNavigation(),p.x,p.z,p.y||0).level?(p.y||0):0;
+    return clueSpot(x,y,z,name);
+  }
+}
+function investigate(ai,pos,s){
+  if(!s)return;
+  const q=G.multi?ai.queue:G.seekerQueue;
+  for(let i=q.length-1;i>=0;i--)if(q[i].clue)q.splice(i,1);
+  if(ai.mode!=="go"||!ai.spot){q.unshift(s);return}
+  if(!ai.spot.clue)q.unshift(ai.spot);
+  ai.spot=s;ai.stuckT=0;ai.repathed=false;
+  ai.path=findPath(pos.x,pos.z,...s.check,pos.y||0,s.peek[1],s);
+}
+function ghostVisible(pos,face,p){
+  const x=p.x-pos.x,z=p.z-pos.z,d=Math.hypot(x,z),dy=(p.y||0)-(pos.y||0);
+  if(d>visionRange||Math.abs(dy)>ROOM.h||x*Math.sin(face)+z*Math.cos(face)<d*Math.cos(visionAngle))return false;
   const nav=ghostNavigation();
-  if(nav.stairs.length&&(ghostLevel(nav,pos.x,pos.z,pos.y||0).stair||ghostLevel(nav,x,z,y).stair))return false;
-  const target=s.mpTargetId?mpHiderPos({id:s.mpTargetId,bot:!!mp.botStates[s.mpTargetId]}):
-    s.companion?s.companion.group.position:playerPos;
-  if(!target||Math.hypot(target.x-x,target.z-z,(target.y||0)-y)>.32)return false;
-  if(hideCovered(hidePoint(pos),new THREE.Vector3(x,y+SHOT_Y,z)))return false;
-  if(!botNotices(pos,G.multi?s.mpTargetId:s.isPlayerPoint?player:null))return false;
-  s.ranged=true;
+  if(Math.abs(dy)>.22&&nav.stairs.length&&(ghostLevel(nav,pos.x,pos.z,pos.y||0).stair||ghostLevel(nav,p.x,p.z,p.y||0).stair))return false;
+  return !ghostSearchBlocked(pos.x,pos.y||0,pos.z,p.x,p.y||0,p.z)&&!hideCovered(hidePoint(pos),hidePoint(p));
+}
+function visibleClue(pos,face,targets){
+  for(const {id,pos:p} of targets){
+    if(!ghostVisible(pos,face,p)||!botNotices(pos,id))continue;
+    const s=clueSpot(p.x,p.y||0,p.z,"可疑身影");
+    s.ranged=true;s.seen=id;
+    return s;
+  }
+}
+function listenForSteps(m,pos,targets){
+  let cue;
+  for(const {id,pos:p} of targets){
+    const local=G.multi?id===mp.myId:id===player;
+    const up=local?G.jumpT>0||(!G.grounded&&!G.climb):!!p.jump;
+    const jump=up&&!m.jumps.has(id);
+    if(up)m.jumps.add(id);else m.jumps.delete(id);
+    if(m.ears>0||(!jump&&!(local?G.moving&&!up&&!G.climb:p.run&&!up)))continue;
+    if(Math.hypot(p.x-pos.x,p.z-pos.z,(p.y||0)-(pos.y||0))>(jump?5:3))continue;
+    cue=soundClue(p,jump?"跳躍聲附近":"腳步聲附近");
+    if(cue&&jump)break;
+  }
+  if(cue)m.ears=3.5;
+  return cue;
+}
+function scanPatrol(ai,pos,face,dt){
+  const m=searchMind(pos);
+  m.ears-=dt;m.scan-=dt;
+  if(m.turn>0&&(m.turn-=dt)<=0){m.watch=.55;m.scan=0}
+  const watching=m.watch>0;
+  if(watching){
+    m.watch-=dt;
+    face=Math.atan2(m.back[0]-pos.x,m.back[1]-pos.z);
+    if(G.multi)pos.face=face;else seeker.group.rotation.y=face;
+  }
+  if(m.scan>0)return watching?"wait":"walk";
+  m.scan=.32-.17*alertLevel();
+  const targets=hideTargets(),seen=visibleClue(pos,face,targets);
+  if(seen){
+    if(ai.spot&&!ai.spot.clue)(G.multi?ai.queue:G.seekerQueue).unshift(ai.spot);
+    ai.spot=seen;m.turn=m.watch=0;
+    return "aim";
+  }
+  if(!watching){
+    const cue=listenForSteps(m,pos,targets);
+    if(cue)investigate(ai,pos,cue);
+  }
+  return watching?"wait":"walk";
+}
+// 到達巡查點後再看一次，聲音和記憶本身不能觸發開槍。
+function inspectGhostSpot(ai,pos){
+  const m=searchMind(pos),s=ai.spot;
+  if(!s.ranged){
+    const seen=visibleClue(pos,G.multi?pos.face:seeker.group.rotation.y,hideTargets());
+    if(seen){
+      ai.spot=seen;
+      // 跳起探頭時只有短暫視野，先在巡查點觀察，再於最高點確認。
+      if(ai.jumpH)return true;
+      ai.checked=false;ai.impact=ai.elapsed+.62;
+      if(G.multi)pos.face=Math.atan2(seen.hide[0]-pos.x,seen.hide[1]-pos.z);
+    }else if(s.clue&&Math.random()<.45){
+      m.back=s.hide.slice();m.turn=1.2;
+    }
+    return false;
+  }
+  const target=hideTargets().find(t=>t.id===s.seen);
+  if(!target)return false;
+  const face=G.multi?pos.face:seeker.group.rotation.y;
+  if(!ghostVisible(pos,face,target.pos)||Math.hypot(target.pos.x-s.peek[0],target.pos.z-s.peek[2],(target.pos.y||0)-s.peek[1])>.32){
+    investigate(ai,pos,clueSpot(...s.peek,"最後目擊處"));
+    return false;
+  }
   return true;
 }
 function botShot(pos,ai,id){
+  if(!inspectGhostSpot(ai,pos))return;
   const p=ai.spot?.peek;
   if(!p)return;
   const dir=new THREE.Vector3(p[0]-pos.x,p[1]-(pos.y||0),p[2]-pos.z);
@@ -20520,7 +20553,7 @@ function botShot(pos,ai,id){
   const trace=hideTrace(pos,dir);
   const {victim,length}=trace;
   // 巡查、聽聲音與近距離檢查也要認出人，不能因為瞄到座標就必定命中。
-  if(victim&&!botNotices(pos,victim))return;
+  if(victim&&(victim!==ai.spot.seen||!botNotices(pos,victim)))return;
   if(id){mpFireHideShot(id,pos,dir,hideGunFor(id),trace);return}
   showHideWater(seeker,hidePoint(pos),dir,length,hideGunKind(seeker.hand),!!victim);
   if(victim===player){caughtBySeeker("你被鬼的水槍射中了");return}
@@ -20568,7 +20601,7 @@ function prepareBotStrike(ai,pos){
     }
     if(!ai.climbH){
       ai.jumpH=Math.min(space,.95,dy*.55+.35);
-      if(dy>1.5&&(ai.spot.isPlayerPoint||ai.spot.mpTargetId)){
+      if(dy>1.5&&(ai.spot.clue)){
         ai.approach=botJumpApproach(pos,aim,Math.min(space,1.15));
         if(ai.approach)ai.jumpH=Math.max(ai.jumpH,ai.approach.clear+.16);
       }
@@ -20631,7 +20664,6 @@ function ghostHitVerticalOk(targetY,ghostY){
   const dy=(targetY||0)-(ghostY||0);
   return dy<=GHOST_HIT_UP&&dy>=-GHOST_HIT_DOWN;
 }
-function detectionRadius(){return (.24+1.12*(1-G.camoMatch))*((G.pose===2)?.65:(G.pose===3)?.82:1)*(playerPos.y>0.8?0.78:1);}
 function companionCaught(c){
   if(c.found) return;
   c.found=true; fpHudCache="";
@@ -21594,9 +21626,16 @@ function paintScore(set,colors){
       if(entry.rgb)entry.match=similarity(...entry.rgb);
       else{
         const a=entry.pixels;
-        let sum=0;
-        for(let i=0;i<a.length;i+=4)if(a[i+3])sum+=similarity(a[i],a[i+1],a[i+2])*a[i+3]/255;
-        entry.match=sum/(a.length/4);
+        // 手機只能畫到朝向鏡頭的一面，取連續半圈，跨接縫也能計分。
+        const columns=new Float32Array(32);
+        for(let i=0;i<a.length;i+=4)if(a[i+3])columns[(i>>2)%32]+=similarity(a[i],a[i+1],a[i+2])*a[i+3]/255;
+        let sum=0,best=0;
+        for(let x=0;x<47;x++){
+          sum+=columns[x%32];
+          if(x>=16)sum-=columns[x-16];
+          if(x>=15)best=Math.max(best,sum);
+        }
+        entry.match=best/512;
       }
       entry.key=key;
     }
@@ -21813,24 +21852,7 @@ function blowWhistle(){
   if(G.multi){
     mpSend({ type:"whistle", x:playerPos.x, z:playerPos.z });
   }else if(seekerState && seeker.group.visible){
-    /* 單人：電腦鬼往口哨聲「附近」來找，落點隨機偏 1.2~2.2 公尺，
-       不直接知道正確位置；保護色好、躲得好，鬼查附近也可能錯過 */
-    var ang=Math.random()*Math.PI*2, off=1.2+Math.random()*1.0;
-    var wx=clamp(playerPos.x+Math.cos(ang)*off,0.45-ROOM.x,ROOM.x-0.45);
-    var wz=clamp(playerPos.z+Math.sin(ang)*off,0.45-ROOM.z,ROOM.z-0.45);
-    if(insideCollider(wx,wz,0.25)){ wx=playerPos.x; wz=playerPos.z; }
-    var spot=makeFreeSpot(wx,wz,0);
-    spot.peek=[playerPos.x,playerPos.y,playerPos.z]; spot.high=playerPos.y>0.3;
-    spot.name="口哨聲附近"; spot.isPlayerPoint=false; spot.isWhistleSpot=true;
-    /* 連續吹口哨只更新最新聲音位置，不在佇列堆一堆舊口哨點 */
-    G.seekerQueue=G.seekerQueue.filter(function(q){ return !q.isWhistleSpot; });
-    if(seekerState.mode==="go" && seekerState.spot){
-      G.seekerQueue.unshift(seekerState.spot);   /* 原本要查的點排回去，不丟掉 */
-      G.seekerQueue.unshift(spot);
-      seekerNextSpot();
-    }else{
-      G.seekerQueue.unshift(spot);
-    }
+    investigate(seekerState,seeker.group.position,soundClue(playerPos,"口哨聲附近"));
   }
 }
 function cyclePose(){
@@ -24388,7 +24410,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-351）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-353）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -25473,11 +25495,6 @@ function mpApplyBotStates(states){
    家具/高處/角落/自由點一區一區找、查高處跳起來揮、走樓梯上下樓；
    躲的人的位置只以「延後排進巡查清單的躲藏點」出現（跟單人同伴點一樣），
    不是一開始就直衝正確位置；人移動了檢查點就過期，保護色與換位置仍然有用。 */
-function mpBotGhostHiders(){
-  return mp.players.filter(function(pl){
-    return pl.role==="hider"&&!mp.foundIds[pl.id];
-  });
-}
 function mpHiderPos(pl){
   if(pl.id===mp.myId) return { x:playerPos.x, y:playerPos.y, z:playerPos.z };
   if(pl.bot) return mp.botStates[pl.id]||null;
@@ -25486,29 +25503,22 @@ function mpHiderPos(pl){
   var r=mp.remotes[pl.id];
   return (r&&r.hasState)?{ x:r.x, y:r.y||0, z:r.z }:null;
 }
-function mpMakeGhostQueue(){
-  var q=makeSearchQueue().filter(function(sp){ return !sp.isPlayerPoint&&!sp.isCompanionPoint; });
-  mpBotGhostHiders().forEach(function(pl){
-    var p=mpHiderPos(pl); if(!p) return;
-    /* 檢查點放在躲藏位置往房間中心偏 0.6 公尺處，揮打範圍 1.2 公尺內打得到，
-       但電腦鬼要走到那一區檢查才會發現，不是隔空抓人 */
-    var dx=-p.x, dz=-p.z, d=Math.hypot(dx,dz);
-    if(d<0.05){ dx=0; dz=1; d=1; }
-    var cx=clamp(p.x+dx/d*0.6,0.35-ROOM.x,ROOM.x-0.35);
-    var cz=clamp(p.z+dz/d*0.6,0.35-ROOM.z,ROOM.z-0.35);
-    if(insideCollider(cx,cz,0.22)){ cx=p.x; cz=p.z; }
-    var spot=makeFreeSpot(cx,cz,0);
-    spot.peek=[p.x,p.y||0,p.z]; spot.hide=[p.x,p.z];
-    spot.high=(p.y||0)>0.3; spot.name="躲藏點"; spot.mpTargetId=pl.id;
-    // 真人依當地配色排入巡查順序；電腦同伴保留原本順序。
-    var at=pl.bot?4+Math.floor(Math.random()*7):
-      1+Math.round(7*hiderPaintScore(pl.id,p))+Math.floor(Math.random()*3);
-    q.splice(Math.min(at,q.length),0,spot);
-  });
-  return q;
+function mpMakeGhostQueue(id){
+  const q=makeSearchQueue(),team=mp.players.filter(p=>p.bot&&mpIsSeekerId(p.id));
+  const rank=team.findIndex(p=>p.id===id);
+  if(team.length<2||rank<0)return q;
+  const nav=ghostNavigation();
+  const upper=s=>ghostLevel(nav,s.peek[0],s.peek[2],s.peek[1]).level>0;
+  const floors=q.some(upper)&&q.some(s=>!upper(s));
+  function priority(s){
+    const side=s.check[0]>=0?1:0;
+    if(!floors)return Number(side!==rank%2);
+    return 2*Number(upper(s)!==!!(rank%2))+(team.length>2?Number(side!==Math.floor(rank/2)%2):0);
+  }
+  return q.sort((a,b)=>priority(a)-priority(b));
 }
 function mpBotGhostNext(id,ai,st){
-  if(!ai.queue.length) ai.queue=mpMakeGhostQueue();
+  if(!ai.queue.length) ai.queue=mpMakeGhostQueue(id);
   var spot=ai.queue.shift()||null;
   ai.spot=spot; ai.mode="go"; ai.wait=0; ai.stuckT=0; ai.repathed=false;
   ai.lastX=st.x; ai.lastZ=st.z;
@@ -25536,16 +25546,7 @@ function mpBotGhostHearWhistle(fromId,x,z){
   Object.keys(mp.botGhostAi||{}).forEach(function(id){
     var ai=mp.botGhostAi[id], st=mp.botStates[id];
     if(!ai||!st) return;
-    var ang=Math.random()*Math.PI*2, off=1.2+Math.random()*1.0;
-    var wx=clamp(x+Math.cos(ang)*off,0.45-ROOM.x,ROOM.x-0.45);
-    var wz=clamp(z+Math.sin(ang)*off,0.45-ROOM.z,ROOM.z-0.45);
-    if(insideCollider(wx,wz,0.25)){ wx=x; wz=z; }
-    var spot=makeFreeSpot(wx,wz,0);
-    spot.peek=[x,wy,z]; spot.hide=[x,z]; spot.high=wy>0.3; spot.name="口哨聲附近";
-    if(ai.mode==="check"){ ai.queue.unshift(spot); return; }  /* 正在揮打檢查：口哨點排下一個，不丟掉 */
-    if(ai.spot) ai.queue.unshift(ai.spot);
-    ai.spot=spot; ai.mode="go"; ai.wait=0; ai.repathed=false;
-    ai.path=findPath(st.x,st.z,wx,wz,st.y||0,wy,spot);
+    investigate(ai,st,soundClue({x,y:wy,z},"口哨聲附近"));
   });
 }
 function mpUpdateBotGhosts(dt){
@@ -25557,33 +25558,19 @@ function mpUpdateBotGhosts(dt){
     var ai=mp.botGhostAi[id];
     if(!ai){
       ai=mp.botGhostAi[id]={ queue:[], spot:null, path:[], mode:"enterWait",
-        wait:0.6+gi*0.8, stuckT:0, repathed:false, proxCd:0, lastX:st.x, lastZ:st.z };
+        wait:0.6+gi*0.8, stuckT:0, repathed:false, lastX:st.x, lastZ:st.z };
     }
     if(mp.phase!=="seekPhase"){ st.run=0; return; }  /* 躲藏階段電腦鬼在門口等，跟真人鬼一樣不能移動 */
-    ai.proxCd=Math.max(0,(ai.proxCd||0)-dt);
+
     if(ai.mode==="enterWait"){
       ai.wait-=dt; st.run=0;
       if(ai.wait<=0) mpBotGhostNext(id,ai,st);
     }else if(ai.mode==="check"){
       mpAdvanceBotStrike(id,ai,st,dt);
     }else if(ai.mode==="go"){
-      if(botSeeShot(ai,st,st.face||0,dt))mpBotGhostCheck(id,ai,st);
-      if(ai.mode==="go"&&ai.proxCd<=0){
-        var near=null;
-        mpBotGhostHiders().forEach(function(hp){
-          var p=mpHiderPos(hp); if(!p) return;
-          if(Math.hypot(p.x-st.x,p.z-st.z)<0.62&&ghostHitVerticalOk(p.y||0,st.y||0)&&
-             !ghostSearchBlocked(st.x,st.y||0,st.z,p.x,p.y||0,p.z)&&botNotices(st,hp.id)) near=p;
-        });
-        if(near){
-          ai.proxCd=2.5;
-          if(ai.spot) ai.queue.unshift(ai.spot);
-          var ps=makeFreeSpot(st.x,st.z,0);
-          ps.peek=[near.x,near.y||0,near.z]; ps.hide=[near.x,near.z];
-          ps.high=(near.y||0)>0.3; ps.name="躲藏點";
-          ai.spot=ps; mpBotGhostCheck(id,ai,st);
-        }
-      }
+      const action=scanPatrol(ai,st,st.face||0,dt);
+      if(action==="wait"){st.run=0;return}
+      if(action==="aim")mpBotGhostCheck(id,ai,st);
       if(ai.mode==="go"){
         var path=ai.path||[];
         if(!path.length){ mpBotGhostCheck(id,ai,st); }
@@ -30033,11 +30020,14 @@ function updateSeeker(dt){
   if(!seeker.group.visible) return;
   var moving=false;seeker.climbing=false;
   if(seekerState && (seekerState.mode==="go"||seekerState.mode==="leave") && (G.phase!=="end"||seekerState.mode==="leave")){
+    const action=seekerState.mode==="go"&&G.phase==="seekPhase"&&G.seekerEnterTimer<=0?
+      scanPatrol(seekerState,seeker.group.position,seeker.group.rotation.y,dt):"walk";
     var path=seekerState.path;
-    if(seekerState.mode==="go"&&G.phase==="seekPhase"&&G.seekerEnterTimer<=0&&
-       botSeeShot(seekerState,seeker.group.position,seeker.group.rotation.y,dt)){
+    if(action==="wait"){moving=false}
+    else if(action==="aim"){
       seekerArriveCheck(seekerState.spot);
-    }else if(path.length>0){
+    }else if(!path.length&&seekerState.spot){seekerArriveCheck(seekerState.spot)}
+    else if(path.length>0){
       const face=advanceGhost(seeker.group.position,path,dt,seekerState.mode==="leave");
       if(face!==null){
         faceTowards(seeker.group,face,dt,9);
@@ -30084,14 +30074,6 @@ function updateSeeker(dt){
     var s=seekerState.spot;
     faceTowards(seeker.group,Math.atan2(s.hide[0]-seeker.group.position.x,s.hide[1]-seeker.group.position.z),dt,8);
     updateSeekerStrike(dt);
-  }
-  /* 鬼巡查經過玩家躲的位置旁邊時也會注意到（保護色越好，要靠越近） */
-  if(G.phase==="seekPhase" && !G.mpFound && G.hiddenSpot && seekerState && seekerState.mode==="go" &&
-     G.seekerEnterTimer<=0){
-    if(canSpot() && seekerDistance()<detectionRadius()*.72&&botNotices(seeker.group.position,player)&&
-       (playerPos.y-seeker.group.position.y<=GHOST_HIT_UP+.88||ghostCanClimb(seeker.group.position,playerPos.y-seeker.group.position.y-GHOST_HIT_UP+.16))){
-      seekerArriveCheck(makePlayerSearchPoint());
-    }
   }
   animateKid(seeker,moving,seekerWalkPhase,dt,seekerBend);
   seeker.head.rotation.z=0;
@@ -30820,21 +30802,6 @@ function updateSight(dt){
   fanPos.needsUpdate=true;
   var exposed=inSight(p,face);
   fan.material.opacity=exposed?.54:.31;
-  if(G.multi||G.seekerEnterTimer>0)return;
-  if(!G.mpFound&&!G.hiddenSpot&&exposed&&G.phase==="seekPhase"&&!G.endPending&&
-     seekerState?.mode==="go"&&!ghostSearchBlocked(p.x,p.y,p.z,playerPos.x,playerPos.y,playerPos.z)){
-    exposure+=dt;
-    if(exposure>.56&&botNotices(p,player)){
-      exposure=0;
-      if(seekerState.spot)G.seekerQueue.unshift(seekerState.spot);
-      const point=makePlayerSearchPoint();point.ranged=true;seekerArriveCheck(point);
-    }
-  }else exposure=Math.max(0,exposure-dt*2);
-}
-function canSpot(){
-  const p=seeker.group.position;
-  return G.hiddenSpot && seekerDistance()<detectionRadius() && inSight(p,seeker.group.rotation.y)
-    && !ghostSearchBlocked(p.x,p.y,p.z,playerPos.x,playerPos.y,playerPos.z);
 }
 /* ===== 跟隨鏡頭：像拿手機跟著小人物在房間裡走動找人 =====
    鏡頭在小人後上方、往前看房間，從頭到尾都看得到自己的小人物；
@@ -31369,11 +31336,11 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<link rel="stylesheet" href="wifi.css?v=1219-351">
-<script src="wifi-game.js?v=1219-351"></script>
-<script src="wifi-offline.js?v=1219-351"></script>
-<script src="wifi-link.js?v=1219-351"></script>
-<script src="wifi.js?v=1219-351"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-353">
+<script src="wifi-game.js?v=1219-353"></script>
+<script src="wifi-offline.js?v=1219-353"></script>
+<script src="wifi-link.js?v=1219-353"></script>
+<script src="wifi.js?v=1219-353"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -31422,7 +31389,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-351";
+  var BUILD="1219-353";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

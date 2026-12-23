@@ -78,16 +78,20 @@ function install(){
         mpSetSeekerIds(['bot'])
         mpUpdateBotGhosts(dt)
         ai=mp.botGhostAi.bot
-        spot=mpMakeGhostQueue().find(s=>s.mpTargetId==='human')
-        if(!spot)throw Error('no multiplayer search point')
+        // A scripted last sighting exercises routing without leaking a live target.
+        spot=clueSpot(target.x,target.y,target.z,'test')
+        const k=1-.6/Math.max(.6,Math.hypot(target.x,target.z))
+        spot.check=[target.x*k,target.z*k]
         ai.queue=[spot]
         mpBotGhostNext('bot',ai,st)
       }else{
         seeker.group.visible=true
         st=seeker.group.position
         st.set(...test.start)
-        spot=makeSearchQueue().find(s=>s.isPlayerPoint)
-        if(!spot)throw Error('no solo search point')
+        // A scripted last sighting exercises routing without leaking a live target.
+        spot=clueSpot(target.x,target.y,target.z,'test')
+        const k=1-.6/Math.max(.6,Math.hypot(target.x,target.z))
+        spot.check=[target.x*k,target.z*k]
         G.seekerQueue=[spot,makeFreeSpot(test.start[0],test.start[2],0)]
         seekerNextSpot()
       }
@@ -103,7 +107,7 @@ function install(){
           if(!caught()&&!G.seekerChecks){updateTweens(dt);updateSeeker(dt)}
         }
         if(!swing&&state().mode==='check'){
-          swing=frame
+          swing=frame;spot=state().spot
           base=xyz(st)
           distance=round(Math.hypot(target.x-st.x,target.z-st.z))
           // Move only after the bot has started aiming. Keep the original checkpoint
