@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-343">
+<meta name="build-version" content="1219-344">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -475,7 +475,7 @@ if(!wifiEntry){
     get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
   }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-343";
+  script.src="game-assets.js?v=1219-344";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1291,7 +1291,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-343</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-344</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6382,7 +6382,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-343"></script>
+<script src="arena.js?v=1219-344"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -7838,7 +7838,7 @@ function trainCamera(pos,anchor){
 
 function buildVale(){
   /* ===== 寶可夢道館競技場（C版示意圖逐項對照） =====
-     夜空深藍底、白金大理石競技場、中央紫色魔法環＋浮空超夢、
+     晴空與雪雲、白金大理石競技場、中央紫色魔法環＋浮空超夢、
      8座屬性展示台環繞（電氣鼠/噴火龍風火焰龍/暴鯉龍風水龍/沙奈朵風
      超能女神/路卡利歐風格鬥犬/伊布風棕毛狐/快龍風橘龍/卡比獸風瞌睡熊，
      皆原創造型＋經典配色配件，不複製官方圖案文字）、外圈水景步道與瀑布、
@@ -7936,12 +7936,7 @@ function buildVale(){
   floor.rotation.x=-H;floor.receiveShadow=true;floor.userData.noCollider=true;
   let sea=add(R,new THREE.Mesh(new THREE.PlaneGeometry(90,70),mat(0x10224e,.35)),0,-.32,0);
   sea.rotation.x=-H;sea.userData.noCollider=true;
-  /* 遠景：夜空星星、月亮、深色松林與神殿剪影（示意圖深藍夜空） */
-  for(let i=0;i<130;i++){
-    let a=i*2.399,r=26+(i%13),x=r*Math.sin(a),z=r*Math.cos(a)*.72,y=5.5+(i%23)*.42;
-    glow(R,x,y,z,.07,.07,.07,i%4?0xffffff:0xc9bfff,.95);
-  }
-  glow(R,-19,11.5,-17,1.15,1.15,.3,0xf7efda,1);glow(R,-18.55,11.85,-16.9,.95,.95,.3,0x0d1738,1);
+  /* 遠景松林，天空依回合時間變化。 */
   for(let i=0;i<24;i++){
     let a=i*P/12,x=21.5*Math.sin(a),z=16.5*Math.cos(a);
     if(z>11&&Math.abs(x)<5)continue;
@@ -8477,7 +8472,7 @@ function buildVale(){
 </g>
 <use href="#shine" x="169" y="64"/><use href="#shine" x="384" y="215"/><use href="#shine" x="395" y="48"/><use href="#shine" x="115" y="16"/>
 <path fill="#ffde23" d="m129 136 16-6-5 28-24 13zM396 269l23-22 9 31zM354 25l33-21-14 29zM80 281l59-46-16 34z"/>`);
-  stationHorizon(W,true);stationFooting(W,floorTex);stationHalos(W,1.55);
+  stationHorizon(W,false);stationFooting(W,floorTex);stationHalos(W,1.55);
   W.finish();
 }
 
@@ -16250,7 +16245,7 @@ const stationLighting={
     ceiling:[1.62,3.5,-1.12,0xe0efff,10.8],lamp:[-4.45,2.78,2.1,0xffeed2,5.2]
   },
   vale:{
-    sky:0x131c47,fog:[0x413e81,13,46],fill:[0xcdd8ff,0x9a84c8,1.18],key:[-7,11,-5,0xd6deff,2.12],
+    sky:0x78ceff,fog:[0xc9e4fb,13,46],fill:[0xd9ecff,0xb2a8cb,1.25],key:[-7,11,-5,0xfff3d8,2.36],
     ceiling:[0,5.92,0,0xcd91ff,30],lamp:[0,3.45,7.9,0xffdfaa,9]
   },
   marvelhq:{
@@ -16323,7 +16318,7 @@ const weather=(()=>{
     marvelspace:["aurora",0x68ffdf,.86, 225,.033],
     marvelcity: ["storm",  0x87a5cb,.63,3400,.041],
     yangmei:    ["fair",   0x182345,1,4800,.24],
-    vale:       ["snow",   0xb4d6ff,.85, 470,.025],
+    vale:       ["snow",   0x465875,.52, 650,.038],
     onepiece:   ["squall", 0x86acc9,.64,3100,.045],
     infinity:   ["mist",   0xbd75fe,.79, 335,.035],
     budokai:    ["leaves", 0xb3c8e6,.74, 540,.054],
@@ -16335,6 +16330,7 @@ const weather=(()=>{
     market:     ["snow",   0xa6c6ff,.79, 460,.038],
     bunker:     ["vent",   0x77dfff,.82, 810,.031]
   };
+  const flakes={value:-1};
   const time={value:0},amount={value:0},tint={value:new THREE.Color()};
   // Shade the existing horizon instead of layering translucent clouds over the phone screen.
   const horizon={value:new THREE.Vector3()};
@@ -16357,9 +16353,9 @@ const weather=(()=>{
   }
   const material=new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,side:THREE.DoubleSide,
-    uniforms:{time,amount,tint},
+    uniforms:{time,amount,tint,flakes},
     vertexShader:`
-      uniform float time,amount;
+      uniform float time,amount,flakes;
       uniform vec3 tint;
       attribute vec4 origin,params;
       varying vec2 p;
@@ -16432,6 +16428,7 @@ const weather=(()=>{
           a*=.12+.88*smoothstep(.075,.32,length(ndc));
         }
         shade=vec4(rgb,a*amount);
+        if(kind==1. && flakes>=0.)shade.a=a*smoothstep(r*.9,r*.9+.1,flakes);
       }`,
     fragmentShader:`
       uniform float time;
@@ -16489,7 +16486,7 @@ const weather=(()=>{
     }
     const snow=effect==="snow";
     if(snow||["storm","shower","squall","train","yard","rain"].includes(effect)){
-      const world=stationMaps[id],count=snow?740:effect==="yard"?880:effect==="squall"?1520:1040;
+      const world=stationMaps[id],count=id==="vale"?2300:snow?740:effect==="yard"?880:effect==="squall"?1520:1040;
       const roof=world.cover||MAP_ITEMS[id];
       for(let i=0;i<count;i++){
         let x=(2*rnd()-1)*w,z=(2*rnd()-1)*d,y=0;
@@ -16509,7 +16506,7 @@ const weather=(()=>{
              Math.abs(z-(it.z??it.defZ))<it.d*.5+.12)y=top;
         }
         if(effect==="shower"&&Math.abs(x)>3.4)y=Math.max(y,2.7);
-        add(snow?1:0,x,y,z,drift,Math.max(1,h+1-y));
+        add(snow?1:0,x,y,z,id==="vale"?1.12:drift,Math.max(1,(id==="vale"?7:h+1)-y));
       }
       // Continue the rain past the rails, so looking out to sea still shows the squall.
       if(effect==="squall")for(let i=0;i<1360;i++){
@@ -16628,6 +16625,8 @@ const weather=(()=>{
     if(profile[0]==="sand")horizon.value.set(.38,.5,.11);
     if(profile[0]==="clouds")horizon.value.set(.39,.46,.1);
     if(profile[0]==="snow")horizon.value.set(.39,.25,.08);
+    flakes.value=id==="vale"?0:-1;
+    if(id==="vale")horizon.value.set(.76,.08,.15);
     if(id==="mugen")horizon.value.set(.09,.09,.04);
     if(id==="market")tint.value.setRGB(.18,.38,.64);
     if(id==="onepiece"){horizon.value.set(.81,.03,.085);tint.value.setRGB(.37,.57,.71)}
@@ -16656,6 +16655,16 @@ const weather=(()=>{
     const phase=clamp((t-b.change)/10,0,1),fade=phase*phase*(3-2*phase);
     let k=b.startWet?1-fade:fade;
     time.value=t;
+    if(b.id==="vale"){
+      // Retain the shared 65–100 s onset. Clear by 166 s even in a short battle.
+      const age=t-b.change;
+      function ease(seconds){
+        const x=clamp(seconds/10,0,1);
+        return x*x*(3-2*x);
+      }
+      k=fade*(1-ease(age-56));
+      flakes.value=(.28*ease(age-10)+.72*ease(age-28))*(1-ease(age-46));
+    }
     const sailing=b.id==="onepiece";
     if(sailing){
       // Each 72 s passage starts clear. Roll in a squall, then reopen the sky.
@@ -16671,7 +16680,7 @@ const weather=(()=>{
       return;
     }
     amount.value=k;
-    b.mesh.visible=b.mesh.geometry.instanceCount>0;
+    b.mesh.visible=b.mesh.geometry.instanceCount>0&&flakes.value!==0;
     const storm=b.profile[0]==="storm",pulse=t%29;
     // A subdued distant flash and a delayed roll. No screen overlay or camera shake.
     const flash=storm?Math.max(0,1-Math.abs(pulse-13)*2):0;
@@ -24159,7 +24168,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-343）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-344）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -31074,11 +31083,11 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<link rel="stylesheet" href="wifi.css?v=1219-343">
-<script src="wifi-game.js?v=1219-343"></script>
-<script src="wifi-offline.js?v=1219-343"></script>
-<script src="wifi-link.js?v=1219-343"></script>
-<script src="wifi.js?v=1219-343"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-344">
+<script src="wifi-game.js?v=1219-344"></script>
+<script src="wifi-offline.js?v=1219-344"></script>
+<script src="wifi-link.js?v=1219-344"></script>
+<script src="wifi.js?v=1219-344"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -31127,7 +31136,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-343";
+  var BUILD="1219-344";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */
