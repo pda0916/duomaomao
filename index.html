@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-339">
+<meta name="build-version" content="1219-340">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -475,7 +475,7 @@ if(!wifiEntry){
     get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
   }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-339";
+  script.src="game-assets.js?v=1219-340";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1291,7 +1291,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-339</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-340</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6382,7 +6382,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-339"></script>
+<script src="arena.js?v=1219-340"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -7011,6 +7011,7 @@ function buildSanctuary(){
     }
   });
   const sphere=new THREE.Mesh(new THREE.SphereGeometry(45,48,24),new THREE.MeshBasicMaterial({map:sky,side:THREE.BackSide,depthWrite:false,toneMapped:false,fog:false}));
+  weather.sky(sphere);
   sphere.renderOrder=-3;sphere.userData.scenery=true;root.add(sphere);
   // 圓形外緣包住整個可行走矩形，四角也有石材承托。
   C(root,0,-.26,0,13.55,13.5,.51,pearl,80);
@@ -7201,7 +7202,7 @@ function addTrainJourney(W){
   });
   const offset=new THREE.Vector3();
   const material=new THREE.ShaderMaterial({
-    uniforms:{hills:{value:hills},village:{value:village},verge:{value:verge},travel:{value:offset}},
+    uniforms:{rain:weather.amount,rainTime:weather.time,hills:{value:hills},village:{value:village},verge:{value:verge},travel:{value:offset}},
     vertexShader:`
       attribute float pane;
       varying vec2 st;
@@ -7215,6 +7216,7 @@ function addTrainJourney(W){
       }`,
     fragmentShader:`
       uniform sampler2D hills,village,verge;
+      uniform float rain,rainTime;
       uniform vec3 travel;
       varying vec2 st;
       varying float along;
@@ -7228,6 +7230,13 @@ function addTrainJourney(W){
         col=mix(col,town.rgb,town.a);
         col=mix(col,trees.rgb,trees.a);
         if(glass>0.5){
+          if(rain>0.){
+            vec2 q=vec2(32.*st.x-12.*st.y,st.y*4.);
+            float lane=floor(q.x);
+            q.y+=rainTime*(2.4+fract(lane*.71)*2.)+lane*.173;
+            float trail=1.-smoothstep(.04,.42,length((fract(q)-.5)*vec2(3.,1.)));
+            col=mix(col,col*vec3(.58,.76,.98)+vec3(.20,.33,.48)*trail,rain);
+          }
           // 木窗框固定在車身，保留車廂內的暖色倒影。
           vec2 edge=min(st,1.-st);
           float bar=min(min(edge.x,edge.y),abs(st.y-.77));
@@ -12051,6 +12060,7 @@ function galleryFinish(W,shell){
     let ring=new THREE.Mesh(new THREE.CylinderGeometry(26,26,24,96,1,true),new THREE.MeshBasicMaterial({map:galleryPaint("skyline",3072,768,horizonPaint),side:THREE.BackSide,fog:false,toneMapped:false}));
     ring.position.y=6;W.root.add(ring);
     const cap=new THREE.Mesh(new THREE.CircleGeometry(26.01,96),new THREE.MeshBasicMaterial({color:0x3971bc,toneMapped:false}));
+    weather.sky(ring);weather.sky(cap);
     cap.position.y=18;cap.rotation.x=Math.PI/2;W.root.add(cap);
     const far=galleryPaint("avenue",1536,256,(c,w,h,r)=>{
       c.clearRect(0,0,w,h);
@@ -14128,6 +14138,7 @@ function battleBackdrop(world,readyTex){
   });
   const sky=new THREE.Mesh(new THREE.CylinderGeometry(27,27,37,80,1,true),
     new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,fog:false,toneMapped:false,depthWrite:false}));
+  weather.sky(sky);
   sky.position.y=12.95;sky.renderOrder=-2;sky.userData.scenery=true;world.root.add(sky);
 }
 // 只暫存選定的場地。背景建立時不掛入場景、不修改碰撞資料，換圖可直接放棄。
@@ -15893,6 +15904,7 @@ function stationHorizon(W,night){
   });
   const sky=new THREE.Mesh(new THREE.SphereGeometry(42,48,24),
     new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:false}));
+  weather.sky(sky);
   sky.renderOrder=-3;sky.userData.scenery=sky.userData.noCollider=true;W.root.add(sky);
 }
 // Fold the soft fringe of all fixed lanterns into one depth-tested draw per map.
@@ -15999,7 +16011,342 @@ function lightStation(id){
   Object.assign(moonLight.shadow.camera,{left:-x,right:x,top:y,bottom:-y});
   moonLight.shadow.camera.updateProjectionMatrix();
 }
+// 天氣隨首頁一起快取。以共用回合編號及既有計時器推算，同房、重連和接任房主均不另發封包。
+// 每圖只保存固定種子和落點，風向、雨線和雲帶由同一個 GPU 批次處理。
+const weather=(()=>{
+  // effect, sky/fog tint, sunlight, noise cutoff Hz, gain
+  const profiles={
+    home:       ["pane",   0xaac7ee,.67,1250,.035],
+    office2:    ["cloudy", 0xb1cced,.62, 710,.032],
+    marvelhq:   ["vista",  0x9ebada,.68, 940,.039],
+    marvelspace:["aurora",0x68ffdf,.86, 225,.033],
+    marvelcity: ["storm",  0x87a5cb,.63,3400,.041],
+    yangmei:    ["shower", 0x8295d9,.79,2800,.042],
+    vale:       ["snow",   0xb4d6ff,.85, 470,.025],
+    onepiece:   ["squall", 0x86acc9,.64,3100,.045],
+    infinity:   ["mist",   0xbd75fe,.79, 335,.035],
+    budokai:    ["leaves", 0xb3c8e6,.74, 540,.054],
+    sanctuary:  ["clouds", 0xc0e2ff,.77, 415,.044],
+    mugen:      ["train",  0x849be3,.81,1800,.041],
+    canyon:     ["sand",   0xffbc68,.78, 715,.049],
+    harbor:     ["yard",   0x91acc7,.73,2100,.032],
+    park:       ["rain",   0x86c3c4,.69,3600,.044],
+    market:     ["snow",   0xa6c6ff,.79, 460,.038],
+    bunker:     ["vent",   0x77dfff,.82, 810,.031]
+  };
+  const time={value:0},amount={value:0},tint={value:new THREE.Color()};
+  // Shade the existing horizon instead of layering translucent clouds over the phone screen.
+  const horizon={value:new THREE.Vector3()};
+  function sky(mesh){
+    mesh.material.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,{front:amount,windTime:time,cloudTone:tint,bank:horizon});
+      shader.vertexShader="varying float bankMix;uniform float windTime;uniform vec3 bank;\n"+
+        shader.vertexShader.replace("#include <worldpos_vertex>",`
+          #include <worldpos_vertex>
+          vec3 v=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;
+          float band=sin(v.x*.43+windTime*.26)+.6*cos(v.z*.63-windTime*.34);
+          bankMix=bank.x+bank.y*(1.-smoothstep(.06,.65,normalize(v).y+band*.084))+bank.z*band;
+        `);
+      shader.fragmentShader="varying float bankMix;uniform float front;uniform vec3 cloudTone;\n"+
+        shader.fragmentShader.replace("#include <colorspace_fragment>",`
+          #include <colorspace_fragment>
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,cloudTone,clamp(front*bankMix,0.,.92));
+        `);
+    };
+  }
+  const material=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    uniforms:{time,amount,tint},
+    vertexShader:`
+      uniform float time,amount;
+      uniform vec3 tint;
+      attribute vec4 origin,params;
+      varying vec2 p;
+      varying vec4 shade;
+      varying float kind;
+      void main(){
+        p=position.xy*2.;
+        kind=origin.w;
+        vec3 c=origin.xyz;
+        float r=params.x,s=params.y;
+        vec2 size=params.zw;
+        float t=time+r*31.;
+        vec3 rgb=tint;
+        float a=.35;
+        bool fixedPlane=false;
+        bool flatPlane=false;
+        float lean=0.;
+        if(kind<1.5){
+          // Rain and snow stop at the roof height stored in origin.y.
+          bool snow=kind>.5;
+          float h=size.y;
+          float fall=fract(r+time*(snow?.68:7.5)*(.8+s*.4)/h);
+          c.y+=(1.-fall)*h;
+          c.x+=snow?.21*sin(t*1.42):size.x*(fall-.5);
+          c.z+=snow?.12*cos(t):0.;
+          lean=snow?0.:-size.x/h;
+          size=(snow?vec2(.042):vec2(.014,.24))*(.72+s*.65);
+          rgb=snow?vec3(.97,.99,1.):vec3(.72,.87,1.);
+          a=(snow?.86:.59)*smoothstep(0.,.06,fall)*(1.-smoothstep(.96,1.,fall));
+        }else if(kind<2.5){
+          float cycle=fract(r+time*(.12+.07*s));
+          c.x=(cycle-.5)*23.;
+          c.y+=.55*sin(t*2.2);
+          c.z+=.42*cos(t);
+          size.x*=.4+.6*abs(sin(4.*t));
+          lean=sin(t*4.);
+          rgb=mix(vec3(.24,.67,.18),vec3(1.,.78,.21),s);
+          a=.89*sin(cycle*3.14159);
+        }else if(kind<3.5){
+          c.x+=sin(t*.29)*1.65;
+          c.y+=cos(t*.37)*.31;
+          a=(.43+.08*sin(t*.61))*smoothstep(1.6,4.,-((modelViewMatrix*vec4(c,1.)).z));
+        }else if(kind<4.5){
+          // A soft plume starts at an exhaust louvre and dissipates along the ceiling.
+          float age=fract(.36*time+r);
+          c.z+=sign(s-.5)*age*1.54;
+          c.x+=.26*sin(t*2.)*age;
+          c.y+=age*.39;
+          size*=.24+age;
+          a=.22*sin(3.14159*age);
+          rgb=vec3(.74,.93,1.);
+        }else if(kind<5.5){
+          flatPlane=true;
+          a=.34+.08*sin(t*3.);
+          rgb=mix(vec3(1.,.33,.1),vec3(1.,.82,.39),s);
+        }else{
+          fixedPlane=true;
+          a=.82;
+        }
+        vec2 d=.5*size*p;
+        d.x+=d.y*lean;
+        vec4 eye=modelViewMatrix*vec4(c,1.);
+        if(flatPlane) eye=modelViewMatrix*vec4(c+vec3(d.x,0.,d.y),1.);
+        else if(fixedPlane)eye=modelViewMatrix*vec4(c+vec3(d,0.),1.);
+        else eye.xy+=d;
+        gl_Position=projectionMatrix*eye;
+        if(kind<3.){
+          a*=smoothstep(.8,2.1,-eye.z);
+          vec2 ndc=gl_Position.xy/max(.01,gl_Position.w);
+          a*=.12+.88*smoothstep(.075,.32,length(ndc));
+        }
+        shade=vec4(rgb,a*amount);
+      }`,
+    fragmentShader:`
+      uniform float time;
+      varying vec2 p;
+      varying vec4 shade;
+      varying float kind;
+      void main(){
+        vec4 col=shade;
+        float f=max(0.,1.-dot(p,p));
+        if(kind<2.5){
+          col.a*=smoothstep(0.,.56,f);
+        }else if(kind<5.5){
+          col.a*=f*f;
+          if(kind>4.5)col.a*=.7+.3*sin(p.y*59.+sin(15.*p.x+time*2.)+time);
+        }else if(kind<6.5){
+          float h=.22*sin(5.*p.x+time*.45)+.13*sin(11.*p.x-time*.62);
+          float wave=p.y-h+.11;
+          col.rgb=mix(vec3(.19,1.,.76),vec3(.63,.38,1.),smoothstep(-.23,.61,wave));
+          col.a*=smoothstep(-.28,.0,wave)*(1.-smoothstep(.0,.84,wave))
+            *(.78+.22*sin(94.*p.x+time+3.*sin(p.x*24.+time)))*(1.-smoothstep(.7,1.,abs(p.y)));
+        }else{
+          vec2 q=vec2(p.x*43.+p.y*.7,p.y*3.);
+          q.y+=time*(1.2+fract(floor(q.x)*.618)*2.3)+fract(floor(q.x)*.38)*7.;
+          float drop=1.-smoothstep(.02,.39,length((fract(q)-.5)*vec2(3.,1.)));
+          col.rgb=mix(vec3(.20,.33,.47),vec3(.85,.94,1.),drop);
+          col.a*=.51+.47*drop;
+        }
+        gl_FragColor=col;
+      }`
+  });
+  material.forceSinglePass=true;
+  const quad=new THREE.PlaneGeometry(1,1),layers=new Map();
+  function layer(id){
+    if(layers.has(id))return layers.get(id);
+    const [effect]=profiles[id],[w,d,h]=MAP_BOUNDS[id];
+    const origins=[],params=[];
+    let seed=421;
+    const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
+    function add(k,x,y,z,a,b){
+      origins.push(x,y,z,k);params.push(rnd(),rnd(),a,b);
+    }
+    // Limit the weather to the actual glass, open courtyards and exposed loading bays.
+    if(effect==="pane")add(7,0,1.57,-7.068,5.86,3.09);
+    if(effect==="vista")for(const s of [-1,1])add(7,s*6.2,2.72,-7.922,4.58,1.33);
+    if(effect==="aurora")add(6,0,2.2,-7.921,16.96,2.43);
+    if(effect==="vent"){
+      for(const v of stationMaps[id].cover)if(v.type==="vent")
+        for(let i=0;i<24;i++)add(4,v.x+(rnd()-.5)*.7,v.y+v.h*.5,v.z,.97,.52);
+    }
+    if(effect==="shower"){
+      for(const z of [-7,-3,1,5])for(let x=-6;x<=6;x+=3)add(5,x,.006,z,.82,3.1);
+    }
+    if(effect==="leaves"){
+      for(let i=0;i<170;i++)add(2,0,.8+5*rnd(),(rnd()-.5)*20,.09,.145);
+    }
+    const snow=effect==="snow";
+    if(snow||["storm","shower","squall","train","yard","rain"].includes(effect)){
+      const world=stationMaps[id],count=snow?740:effect==="yard"?880:1040;
+      const roof=world.cover||MAP_ITEMS[id];
+      for(let i=0;i<count;i++){
+        let x=(2*rnd()-1)*w,z=(2*rnd()-1)*d,y=0;
+        const drift=effect==="squall"?1.58:.56;
+        if(effect==="yard"){
+          if(i%4<2)x=(i%2?1:-1)*(9.55+rnd()*6.6);
+          else y=7.8;
+        }
+        if(effect==="train"){
+          if(trainDeck.contains(x,z,.46))y=trainDeck.y;
+          if(Math.abs(x)<1.95&&z>2.5&&z<9.9)y=2.7;
+          if(x<-7.3||Math.abs(z+6.9)<1.45)y=5;
+        }
+        for(const it of roof){
+          const top=world.cover?it.y+it.h:it.tops[0];
+          if(top>y&&Math.abs(x-(it.x??it.defX))<it.w*.5+drift*.5&&
+             Math.abs(z-(it.z??it.defZ))<it.d*.5+.12)y=top;
+        }
+        if(effect==="shower"&&Math.abs(x)>3.4)y=Math.max(y,2.7);
+        add(snow?1:0,x,y,z,drift,Math.max(1,h+1-y));
+      }
+    }
+    // Keep the castle's fog below the balcony and out of the central sight line.
+    if(effect==="mist"){
+      for(const s of [-1,1])for(let i=-2;i<=2;i++){
+        add(3,i*4,.45+rnd()*.4,s*6.85,5,1.86);
+        add(3,s*8.7,2.32+rnd()*.55,i*3,4,1.69);
+      }
+    }
+    if(effect==="sand"||effect==="clouds"){
+      for(let i=0;i<28;i++){
+        const a=i*2.4,rad=Math.hypot(w,d)+1+rnd()*1.7;
+        add(3,Math.sin(a)*rad,(effect==="sand"?3:0)+rnd()*5,Math.cos(a)*rad,10+rnd()*6,7);
+      }
+    }
+    const geo=new THREE.InstancedBufferGeometry();
+    geo.index=quad.index;
+    geo.setAttribute("position",quad.attributes.position);
+    geo.setAttribute("origin",new THREE.InstancedBufferAttribute(new Float32Array(origins),4));
+    geo.setAttribute("params",new THREE.InstancedBufferAttribute(new Float32Array(params),4));
+    geo.instanceCount=origins.length/4;
+    const mesh=new THREE.Mesh(geo,material);
+    mesh.name="weather-"+id;
+    mesh.frustumCulled=false;mesh.visible=false;
+    mesh.userData.noCollider=true;
+    mesh.raycast=()=>{};
+    layers.set(id,mesh);
+    return mesh;
+  }
+  // Generate the loop once during preload. No sound file, timer or network request per drop.
+  let samples,loop=null;
+  function prepareNoise(){
+    if(samples)return;
+    samples=new Float32Array(32000);
+    let n=739;
+    for(let i=0;i<samples.length;i++)samples[i]=(n=n*16807%2147483647)/1073741824-1;
+  }
+  function quiet(){
+    if(!loop)return;
+    loop.source.stop();loop.out.disconnect();loop=null;
+  }
+  function sound(profile,t,k,thunder){
+    const ctx=audioCtx;
+    if(!soundOn||!ctx||document.hidden||paused||ctx.state!=="running"||!activePlay())return quiet();
+    if(loop?.ctx!==ctx){
+      quiet();
+      prepareNoise();
+      const b=ctx.createBuffer(1,samples.length,16000);
+      b.getChannelData(0).set(samples);
+      const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),out=ctx.createGain();
+      source.loop=true;source.buffer=b;
+      filter.frequency.value=profile[3];filter.Q.value=-4;out.gain.value=0;
+      source.connect(filter);filter.connect(out);out.connect(ctx.destination);source.start();
+      loop={ctx,source,out,filter,next:0};
+    }
+    if(ctx.currentTime<loop.next)return;
+    loop.next=ctx.currentTime+.1;
+    const wind=.84+.11*Math.sin(t*1.78)+.05*Math.sin(t*.78);
+    loop.out.gain.setTargetAtTime(k*(profile[4]*wind+thunder*.22),ctx.currentTime,.08);
+    if(profile[0]==="storm")loop.filter.frequency.setTargetAtTime(thunder>.03?210:profile[3],ctx.currentTime,.1);
+  }
+  let base=null;
+  function restore(){
+    if(!base)return;
+    moonLight.intensity=base.sun;skyFill.intensity=base.light;
+    moonLight.color.copy(base.key);skyFill.color.copy(base.fill);
+    scene.background.copy(base.sky);
+    if(base.fog&&scene.fog)scene.fog.color.copy(base.fog);
+    base.mesh.visible=false;amount.value=0;
+  }
+  function clear(){
+    quiet();
+    if(!base)return;
+    restore();scene.remove(base.mesh);base=null;
+  }
+  function begin(){
+    const id=currentBase,mesh=layer(id);
+    let seed=0;
+    const key=String(G.multi?mp.lastStart?.round:G.startTime);
+    for(let i=0;i<key.length;i++)seed=(Math.imul(seed,31)+key.charCodeAt(i))>>>0;
+    const profile=profiles[id],color=new THREE.Color(profile[1]);
+    tint.value.copy(color).convertLinearToSRGB();
+    horizon.value.set(.54,.18,.09);
+    if(profile[0]==="sand")horizon.value.set(.38,.5,.11);
+    if(profile[0]==="clouds")horizon.value.set(.39,.46,.1);
+    if(profile[0]==="snow")horizon.value.set(.39,.25,.08);
+    if(id==="mugen")horizon.value.set(.09,.09,.04);
+    if(id==="market")tint.value.setRGB(.18,.38,.64);
+    if(["storm","squall","yard","rain"].includes(profile[0]))tint.value.multiplyScalar(.67);
+    base={id,mesh,profile,color,sun:moonLight.intensity,light:skyFill.intensity,
+      key:moonLight.color.clone(),fill:skyFill.color.clone(),sky:scene.background.clone(),
+      fog:scene.fog?.color.clone(),startWet:!!(seed&1),change:65+(seed>>>1)%36};
+    scene.add(mesh);
+  }
+  function elapsed(){
+    if(duel)return Math.max(0,(mpHostNow()-duel.at)*.001);
+    if(!G.multi)return Math.max(0,(performance.now()-G.startTime)*.001);
+    const duration=hideSecs()+(G.phase==="hidePhase"?0:seekSecs());
+    return Math.max(0,duration-(mp.phaseEndsAt-mpHostNow())*.001);
+  }
+  function update(){
+    if(!renderer.isWebGLRenderer||!activePlay()||document.hidden){
+      if(base&&G.phase==="menu")clear();
+      else if(loop)quiet();
+      return;
+    }
+    if(!base)begin();
+    const t=elapsed(),b=base;
+    const phase=clamp((t-b.change)/10,0,1),fade=phase*phase*(3-2*phase);
+    const k=b.startWet?1-fade:fade;
+    time.value=t;
+    if(!k&&!amount.value)return;
+    if(!k){restore();quiet();return}
+    amount.value=k;
+    b.mesh.visible=b.mesh.geometry.instanceCount>0;
+    const storm=b.profile[0]==="storm",pulse=t%29;
+    // A subdued distant flash and a delayed roll. No screen overlay or camera shake.
+    const flash=storm?Math.max(0,1-Math.abs(pulse-13)*2):0;
+    const thunder=storm?Math.max(0,1-Math.abs(pulse-15)*.74):0;
+    const drift=.94+.06*Math.cos(.46*t);
+    moonLight.intensity=b.sun*(1+k*((b.profile[2]-1)*drift+.26*flash));
+    skyFill.intensity=b.light*(1+k*(.14*drift+.12*flash));
+    skyFill.color.copy(b.fill).lerp(b.color,.44*k);
+    moonLight.color.copy(b.key).lerp(b.color,.42*k);
+    scene.background.copy(b.sky).lerp(b.color,.79*k);
+    if(b.fog)scene.fog.color.copy(b.fog).lerp(b.color,.77*k);
+    sound(b.profile,t,k,thunder);
+  }
+  function prepare(id){
+    if(!renderer.isWebGLRenderer||!profiles[id])return;
+    prepareNoise();
+    return layer(id);
+  }
+  return {prepare,update,clear,quiet,time,amount,sky};
+})();
+
 function switchWorld(base){
+  weather.clear();
   resetScenery();
   if(activeStation?.battleOnly&&activeStation.id!==base)clearFieldArt(activeStation);
   activeStation=stationMaps[base]||null;
@@ -16609,6 +16956,7 @@ const combatRooms={
 };
 let combatBank=null,combatMix=null;
 function stopCombatAudio(){
+  weather.quiet();
   if(!combatMix)return;
   clearTimeout(combatMix.warm);
   combatMix.out.disconnect();
@@ -18422,6 +18770,7 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
+  weather.clear();
   stopCombatAudio();
   setEndButtons(false);
   resetHideShots();
@@ -23457,7 +23806,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-339）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-340）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -25474,6 +25823,11 @@ function prepareGameAssets(battle,id=soloMapId||sharedMapId){
   const plan=plannedField=target?planField(target):null;
   function* load(){
     yield* sharedAssetSteps(battle);
+    const sky=weather.prepare(id);
+    if(sky&&renderer.compileAsync){
+      renderer.compileAsync(sky,camera,scene).catch(()=>{});
+      yield;
+    }
     if(plan)yield* plan.steps;
   }
   const schedule=()=>queueGameAssets(key,load(),()=>G.phase==="menu"&&!mpLobbyPaused);
@@ -25498,6 +25852,7 @@ async function warmRoundAssets(battle,id,isCurrent){
   }
   function* load(){
     yield* sharedAssetSteps(battle);
+    weather.prepare(id);
     if(pending&&!pending.ready)yield* pending.steps;
     if(battle)grenadeArt(stagedRound);
     if(!renderer.initTexture)return;
@@ -25531,7 +25886,7 @@ async function warmRoundAssets(battle,id,isCurrent){
     do{
       if(tasks.next().done){
         if(renderer.compileAsync){
-          for(const obj of [root,stagedScenery?.pass.holder,duelWeapons[1].jet,waterPopPool[0],battle&&stagedRound.bombArt.model]){
+          for(const obj of [weather.prepare(id),root,stagedScenery?.pass.holder,duelWeapons[1].jet,waterPopPool[0],battle&&stagedRound.bombArt.model]){
             if(!isCurrent())return;
             if(obj)await renderer.compileAsync(obj,camera,scene);
           }
@@ -25546,6 +25901,7 @@ async function warmRoundAssets(battle,id,isCurrent){
 function prepareRoundAssets(){
   cancelGameAssets();
   if(mp.isHost&&mp.transport==="central")return;
+  weather.prepare(currentBase);
   const round=duel;
   const valid=()=>mpLobbyPaused&&duel===round&&!G.endPending&&(round?
     G.phase==="seekPhase"&&round.at-mpHostNow()>250:
@@ -29476,6 +29832,7 @@ function animate(){
     if(G.phase==="menu") player.group.visible=true;   /* 躲的人全程看得到人物；鬼第一人稱由 followView 隱藏身體 */
     const view=duel?battleView():camera;
     if(duel){drawBattlePowers();duelHeadHealth(view);updateBattleRadar(now)}
+    weather.update();
     renderer.render(scene,view);
   }catch(err){
     if(!frameErrorShown){
@@ -30360,11 +30717,11 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<link rel="stylesheet" href="wifi.css?v=1219-339">
-<script src="wifi-game.js?v=1219-339"></script>
-<script src="wifi-offline.js?v=1219-339"></script>
-<script src="wifi-link.js?v=1219-339"></script>
-<script src="wifi.js?v=1219-339"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-340">
+<script src="wifi-game.js?v=1219-340"></script>
+<script src="wifi-offline.js?v=1219-340"></script>
+<script src="wifi-link.js?v=1219-340"></script>
+<script src="wifi.js?v=1219-340"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -30413,7 +30770,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-339";
+  var BUILD="1219-340";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

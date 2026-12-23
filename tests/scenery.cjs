@@ -95,7 +95,7 @@ async function inspect(id){
     await p.goto('https://localhost/')
     if(downloaded)await p.waitForSelector('#bootCover',{state:'detached'})
     const ids=await p.evaluate(()=>Object.keys(stationMaps))
-    assert.equal(ids.length,13)
+    assert.equal(ids.length,17)
     const all=[]
     for(const id of ids){
       const views=await p.evaluate(inspect,id)
@@ -107,6 +107,6 @@ async function inspect(id){
     for(const key of ['instances','culled','blocked','far'])assert(all.some(t=>t[key]>0),key+' not exercised')
     for(const t of all)assert(t.bad<320*540*.002&&t.mean<.2,JSON.stringify(t))
     assert(all.reduce((n,t)=>n+t.after-t.before,0)<0)
-    console.log('PASS all 13 maps, two portrait views each, full shadows, prepared art reuse, fade and collision isolation')
+    console.log('PASS all 17 maps, two portrait views each, full shadows, prepared art reuse, fade and collision isolation')
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
