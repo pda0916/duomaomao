@@ -8,7 +8,7 @@ async function inspect(){
   const live=()=>Object.values(stationMaps).filter(w=>w.build&&w.root)
   check(live().length===1&&currentBase==='home','startup')
   const ids=Object.values(stationMaps).filter(w=>w.build&&w!==activeStation).map(w=>w.id).concat('home')
-  check(ids.length===12,'ordinary maps')
+  check(ids.length===13,'ordinary maps')
   const sea=GameAssets.extraFiles.find(row=>row[0]==='onepiece.pack')
   const cached=await GameAssets.pack(sea)
   check(cached?.size===sea[1],'slow ship download')
@@ -115,9 +115,9 @@ async function main(){
     assert(results.every(r=>r[2]<.25),'lighting delta')
     assert.deepEqual(errors,[])
     assert.equal(requests.filter(x=>x==="assets/onepiece.pack").length,2)
-    assert.equal(requests.length,14)
-    assert.equal(new Set(requests).size,13)
-    console.log('PASS 12 ordinary maps, lighting, geometry, collision counts, navigation, switching and reuse',results)
+    assert.equal(requests.length,15)
+    assert.equal(new Set(requests).size,14)
+    console.log('PASS 13 ordinary maps, lighting, geometry, collision counts, navigation, switching and reuse',results)
   }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

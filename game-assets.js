@@ -3,7 +3,7 @@
 (()=>{
   "use strict";
   const files=[
-    ["navigation.json",305232,"31882865c7b83564a1f16d59f140678251b2aab2d8649392b3858c8f44cdf88c"],
+    ["navigation.json",320579,"7791a8e52def833aa2308aa0b2ad006d83fa456d6616b0f89f7886711f73ef98"],
     ["harbor.bin",3788989,"b9a8e68bf1a59804aec33fcbb297c9a6c2a445724eee5d8ed4783f4b7a81f9d2"],
     ["canyon.bin",4983450,"36dc205d7ba8f0648d800fe7a4cc579b509a078d0fe61fc6d0b42aff7249904e"],
     ["market.bin",6393396,"840cc7b21db1da038d3867f5137e7c83b0c839c78a8df2260a7a8bf97db239a1"],
@@ -20,6 +20,7 @@
   api.extraFiles=[
     ["budokai.pack",160321,"60b5c0e8772a7b66a3f207501211cc4580ee19020f09add2d40bade1fb25dd24"],
     ["home.pack",813276,"90eab38222f751b3d3c2eba3870e6520a35e0f9b82fde8691dd5732fdfda892c"],
+    ["hunter.pack",180955,"85d5a8f44fdad3ee5ed02f58a94a6e0c5a4edc36951cf6ce2e23ae14fff665ac"],
     ["infinity.pack",509894,"47ebedf606ea1894bafd8370cf1b78febae20eea73fc68510009311dce50e8a1"],
     ["marvelcity.pack",235861,"cc4099a39d8e08500ca3572c8f1a2563ca1be8d30919adab28cae4a16079d099"],
     ["marvelhq.pack",195423,"7ec31e54f8da8c1c4ea10a39ad1473403d47bee1119f901f697889f1ba080034"],

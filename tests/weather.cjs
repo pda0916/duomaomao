@@ -15,7 +15,7 @@ async function inspect(id){
   check(layer&&layer.parent===null,'not staged off scene')
   check(layer.geometry.attributes.origin.array.every(Number.isFinite),'particle coordinates')
   const pools=Array.from(layer.geometry.attributes.origin.array).filter((k,i)=>i%4===3&&k===8).length
-  const rainy=['marvelcity','onepiece','mugen','harbor','park'].includes(id)
+  const rainy=['hunter','marvelcity','onepiece','mugen','harbor','park'].includes(id)
   check(rainy?pools>=5:pools===0,'ground water '+pools)
   const n=MESH_COLLIDERS.length,settings=JSON.stringify(prefs)
   const light=()=>[moonLight.intensity,skyFill.intensity,moonLight.color.getHex(),skyFill.color.getHex(),
@@ -28,6 +28,7 @@ async function inspect(id){
   const [x,z]=MAP_SPAWN[id]
   camera.position.set(x,1.52,z)
   camera.lookAt(0,1,0)
+  if(id==='hunter'){camera.position.set(0,4.2,-3.5);camera.lookAt(0,3.5,-9)}
   if(id==='home'){camera.position.set(0,1.5,-3.6);camera.lookAt(0,1.7,-7)}
   if(id==='marvelspace'||id==='marvelhq'){camera.position.set(id==='marvelhq'?6:0,2.42,-2);camera.lookAt(camera.position.x,2,-8)}
   if(id==='mugen'){camera.position.set(.15,1.19,-.29);camera.lookAt(1.49,1.25,-1.07)}
@@ -129,7 +130,7 @@ async function inspect(id){
     await p.waitForSelector('#bootCover',{state:'detached',timeout:90000})
     assert.deepEqual(errors,[])
     const ids=await p.evaluate(()=>Object.keys(stationMaps))
-    assert.equal(ids.length,17)
+    assert.equal(ids.length,18)
     for(const id of ids){
       await p.evaluate(prepare,id)
       const loaded=requests.length
@@ -140,6 +141,6 @@ async function inspect(id){
       assert.deepEqual(errors,[])
     }
     assert(requests.includes('assets/mugen.pack')&&requests.includes('assets/canyon.bin'),'missing preloaded maps')
-    console.log('PASS 17 portrait maps, weather cycles, no downloads after each warmup, 0-1 additional draw, lights and settings restored')
+    console.log('PASS 18 portrait maps, weather cycles, no downloads after each warmup, 0-1 additional draw, lights and settings restored')
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

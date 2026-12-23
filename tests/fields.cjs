@@ -123,7 +123,7 @@ async function run(){
     await open()
     await finish()
     assert.deepEqual(requests,["navigation.json"])
-    assert.equal(await p.evaluate(()=>Object.keys(GameAssets.navigation.maps).length),17)
+    assert.equal(await p.evaluate(()=>Object.keys(GameAssets.navigation.maps).length),18)
     assert(await p.evaluate(async()=>!!await GameAssets.prepare("harbor")))
     assert.deepEqual(requests,["navigation.json"])
     const pending=pause("canyon.bin")

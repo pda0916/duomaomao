@@ -30,7 +30,7 @@ function controls({at}){
   }
 }
 async function scenario({a,b,both,send,epoch}){
-  for(const [map,hide] of [['mugen',true],['market',false],['onepiece',true],['onepiece',false]]){
+  for(const [map,hide] of [['hunter',true],['hunter',false],['mugen',true],['market',false],['onepiece',true],['onepiece',false]]){
     const config={epoch,map,hide}
     await b('setup',{...config,host:false})
     await a('setup',{...config,host:true})

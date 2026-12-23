@@ -34,6 +34,11 @@ function install(){
         pairs:[[0,1],[1,0]],
         stairs:[[[-5,-2.6,-5.72,.9],[5,-2.6,-5.72,.9],[2.5,6.05,2.93,.9]]]
       },
+      hunter:{
+        points:[[-5,0,5.2],[0,2.52,-5]],
+        pairs:[[0,1],[1,0]],
+        stairs:[[[-5,1.05,-2.85,1.22],[5,1.05,-2.85,1.22]]]
+      },
       sanctuary:{
         points:[[-4.9,0,6.3],[0,1.6,-6.02]],
         pairs:[[0,1],[1,0]],
@@ -147,6 +152,17 @@ function install(){
     for(const map of maps.length?maps:Object.keys(cases)){
       applyMap(map,null)
       if(currentBase!==map||!cases[map]) throw Error("Map unavailable: "+map)
+      if(map==='hunter'){
+        const original=inputVector
+        for(const x of [-5,5])for(const mode of ['hide','seek']){
+          Object.assign(G,{multi:false,mode,phase:'seekPhase',grounded:true,jumpT:0,hiddenSpot:null,mpFound:false,climb:false,vy:0})
+          playerPos.set(x,0,2);moveVel.x=moveVel.z=camYaw=0
+          inputVector=()=>({mag:1,x:0,y:1})
+          for(let frame=0;frame<180&&playerPos.z>-4;frame++)updatePlayer(.025)
+          if(playerPos.y<2.49||playerPos.z>-4)throw Error(mode+' stairs '+pos(playerPos))
+        }
+        inputVector=original
+      }
       const {points,pairs,stairs}=cases[map]
       const floors=points.map(([x,y,z])=>{
         Object.assign(G,{grounded:true,jumpT:0})
