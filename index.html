@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-355">
+<meta name="build-version" content="1219-356">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -475,7 +475,7 @@ if(!wifiEntry){
     get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
   }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-355";
+  script.src="game-assets.js?v=1219-356";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1291,7 +1291,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-355</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-356</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6386,7 +6386,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-355"></script>
+<script src="arena.js?v=1219-356"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -16544,7 +16544,15 @@ const weather=(()=>{
         bool fixedPlane=false;
         bool flatPlane=false;
         float lean=0.;
-        if(kind<1.5){
+        if(kind>7.5){
+          // Ground water uses the same instanced pass as the falling drops.
+          flatPlane=true;
+          float wet=rain>=0.?rain:amount;
+          size*=sqrt(wet)*(.84+.16*s);
+          float glint=1.-clamp(abs(cameraPosition.y-c.y)/max(.01,distance(cameraPosition,c)),0.,1.);
+          rgb=vec3(r,s,glint);
+          a=wet;
+        }else if(kind<1.5){
           // Rain and snow stop at the roof height stored in origin.y.
           bool snow=kind>.5;
           float h=size.y;
@@ -16598,7 +16606,7 @@ const weather=(()=>{
           vec2 ndc=gl_Position.xy/max(.01,gl_Position.w);
           a*=.12+.88*smoothstep(.075,.32,length(ndc));
         }
-        shade=vec4(rgb,a*amount);
+        shade=vec4(rgb,kind>7.5?a:a*amount);
         if(kind==0. && rain>=0.)shade.a=a*smoothstep(r*.9,r*.9+.1,rain);
         if(kind==1. && flakes>=0.)shade.a=a*smoothstep(r*.9,r*.9+.1,flakes);
       }`,
@@ -16610,7 +16618,25 @@ const weather=(()=>{
       void main(){
         vec4 col=shade;
         float f=max(0.,1.-dot(p,p));
-        if(kind<2.5){
+        if(kind>7.5){
+          float seed=shade.x*31.;
+          vec2 q=p;
+          q.x+=.13*sin(p.y*5.+seed)+.05*sin(p.y*13.-seed);
+          q.y+=.11*sin(p.x*6.-seed)+.06*sin(p.x*12.+seed);
+          float edge=dot(q,q)+.055*sin(18.*q.x+seed)*cos(14.*q.y);
+          float film=1.-smoothstep(.64,.84,edge);
+          float rim=smoothstep(.53,.72,edge)*film;
+          float wave=sin(q.y*23.+time*1.6+seed+sin(q.x*7.+time));
+          float sky=.19+.55*shade.z+.11*wave;
+          vec3 surface=mix(vec3(.045,.135,.21),vec3(.60,.78,.94),sky);
+          float clock=time*(1.05+shade.y*.68)+seed;
+          float age=fract(clock);
+          vec2 center=.35*sin(vec2(3.7,5.2)*floor(clock)+seed);
+          float radius=length((p-center)*vec2(1.45,1.));
+          float ring=(1.-smoothstep(.009,.041,abs(radius-age*.47)))*(1.-age);
+          col.rgb=surface+vec3(.54,.66,.75)*(ring+.47*rim+.16*smoothstep(.87,1.,wave));
+          col.a=shade.a*(film*(.54+.24*ring)+.13*rim);
+        }else if(kind<2.5){
           col.a*=smoothstep(0.,.56,f);
         }else if(kind<5.5){
           col.a*=f*f;
@@ -16691,6 +16717,24 @@ const weather=(()=>{
         const x=i%4<2?side*(w+r):(2*rnd()-1)*(w+6);
         const z=i%4<2?(2*rnd()-1)*(d+4):side*(d+r);
         add(0,x,-.44,z,2.8,10);
+      }
+    }
+    // Use only exposed ground samples from the rain pass. A spatial grid
+    // keeps pools apart without extra raycasts or new random numbers per frame.
+    if(["storm","squall","train","yard","rain"].includes(effect)){
+      const occupied=new Set(),end=origins.length;
+      for(let i=0;i<end;i+=4){
+        const x=origins[i],z=origins[i+2];
+        if(origins[i+1]!==0||Math.abs(x)>w-1.25||Math.abs(z)>d-.85)continue;
+        if(effect==="yard"&&Math.abs(x)<10.55)continue;
+        if(effect==="rain"&&Math.abs(x)<3.85&&Math.abs(z)<7.8)continue;
+        if(effect==="train"&&(Math.abs(x)<2.85||x<-6.4||Math.abs(z+6.9)<2.1))continue;
+        const ix=Math.floor((x+w)/2.35),iz=Math.floor((z+d)/1.95);
+        const key=ix+iz*64;
+        if(occupied.has(key)||Math.abs((x+w)/2.35-ix-.5)>.29||Math.abs((z+d)/1.95-iz-.5)>.32)continue;
+        occupied.add(key);
+        const scale=.63+rnd()*.57;
+        add(8,x,effect==="storm"?.038:.019,z,2.08*scale,(1.04+rnd()*.58)*scale);
       }
     }
     // Keep the castle's fog below the balcony and out of the central sight line.
@@ -24426,7 +24470,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-355）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-356）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -31349,11 +31393,11 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<link rel="stylesheet" href="wifi.css?v=1219-355">
-<script src="wifi-game.js?v=1219-355"></script>
-<script src="wifi-offline.js?v=1219-355"></script>
-<script src="wifi-link.js?v=1219-355"></script>
-<script src="wifi.js?v=1219-355"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-356">
+<script src="wifi-game.js?v=1219-356"></script>
+<script src="wifi-offline.js?v=1219-356"></script>
+<script src="wifi-link.js?v=1219-356"></script>
+<script src="wifi.js?v=1219-356"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -31402,7 +31446,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-355";
+  var BUILD="1219-356";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

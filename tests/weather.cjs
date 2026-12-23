@@ -14,6 +14,9 @@ async function inspect(id){
   const layer=weather.prepare(id)
   check(layer&&layer.parent===null,'not staged off scene')
   check(layer.geometry.attributes.origin.array.every(Number.isFinite),'particle coordinates')
+  const pools=Array.from(layer.geometry.attributes.origin.array).filter((k,i)=>i%4===3&&k===8).length
+  const rainy=['marvelcity','onepiece','mugen','harbor','park'].includes(id)
+  check(rainy?pools>=5:pools===0,'ground water '+pools)
   const n=MESH_COLLIDERS.length,settings=JSON.stringify(prefs)
   const light=()=>[moonLight.intensity,skyFill.intensity,moonLight.color.getHex(),skyFill.color.getHex(),
     scene.background.getHex(),scene.fog?.color.getHex()].join('/')
@@ -101,7 +104,7 @@ async function inspect(id){
   }else check(tick(30)===1&&tick(sea?60:118)===0&&light()===before,'reverse transition')
   check(n===MESH_COLLIDERS.length&&JSON.stringify(prefs)===settings,'changed gameplay or preferences')
   weather.clear();G.phase='menu';G.multi=false
-  return {img,count,wet}
+  return {img,count,wet,pools}
 }
 ;(async()=>{
   const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8')
@@ -130,10 +133,10 @@ async function inspect(id){
     for(const id of ids){
       await p.evaluate(prepare,id)
       const loaded=requests.length
-      const {img,count,wet}=await p.evaluate(inspect,id)
+      const {img,count,wet,pools}=await p.evaluate(inspect,id)
       assert.deepEqual(requests.slice(loaded),[],id+' requested more files during play')
       if(process.env.WEATHER_SHOTS)fs.writeFileSync(path.join(process.env.WEATHER_SHOTS,'rain-'+id+'.jpg'),Buffer.from(img,'base64'))
-      console.log(id,count,wet)
+      console.log(id,count,wet,pools)
       assert.deepEqual(errors,[])
     }
     assert(requests.includes('assets/mugen.pack')&&requests.includes('assets/canyon.bin'),'missing preloaded maps')
