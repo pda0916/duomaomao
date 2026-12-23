@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-341">
+<meta name="build-version" content="1219-342">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -475,7 +475,7 @@ if(!wifiEntry){
     get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
   }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-341";
+  script.src="game-assets.js?v=1219-342";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1291,7 +1291,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-341</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-342</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6382,7 +6382,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-341"></script>
+<script src="arena.js?v=1219-342"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -7111,6 +7111,90 @@ const trainDeck={
     return this.sections.some(([cx,cz,w,d])=>Math.abs(x-cx)<=w/2+margin&&Math.abs(z-cz)<=d/2+margin);
   }
 };
+// 同一個節拍推動軌道聲、車窗外的起伏和乘車視角。軌枕接縫的兩聲相隔 135 ms。
+const trainRide=(()=>{
+  const beat=.8,axle=.135,rate=16000;
+  const sway=new THREE.Vector2();
+  let samples,buffer,view,roll=0,clock=0;
+  // 在預載階段合成八拍。固定亂數不會干擾遊戲，整段循環只用一個音源。
+  function prepare(){
+    if(samples)return;
+    const stride=Math.round(rate*beat);
+    samples=new Float32Array(stride*8);
+    let seed=5031,low=0,mid=0,steam=0;
+    const random=()=>2*(seed=seed*16807%2147483647)/2147483647-1;
+    const tau=Math.PI*2;
+    for(let i=0;i<samples.length;i++){
+      const n=random(),phase=(i%stride)/stride;
+      low+=.041*(n-low);mid+=.18*(n-mid);steam+=.54*(n-steam);
+      const chuff=phase*2%1;
+      // 低頻滾動和蒸汽脈衝。呼吸聲略錯開輪組撞擊，留出腳步和口哨的空間。
+      const exhaust=chuff<.62?chuff*(.62-chuff)*(.62-chuff)*2:0;
+      const seam=Math.min(1,i/96,(samples.length-1-i)/96);
+      samples[i]=seam*(.39*low+.12*mid+(.014+exhaust)*(steam-mid)+
+        .037*Math.sin(tau*i*560/samples.length)+.024*Math.sin(tau*i*891/samples.length));
+    }
+    // 前後輪對的金屬短響與車廂共鳴，跨越循環接縫的尾音接回開頭。
+    for(let beatIndex=0;beatIndex<8;beatIndex++){
+      for(const [delay,gain] of [[0,1],[axle,.81],[.405,.34],[.405+axle,.25]]){
+        const first=stride*beatIndex+Math.round(rate*delay);
+        const level=gain*(1+random()*.09),pitch=1+random()*.025;
+        let body=1,ring=1,hit=1;
+        for(let j=0;j<rate*.32;j++){
+          const a=tau*j/rate*pitch;
+          const value=body*(.29*Math.sin(a*116)+.145*Math.sin(a*228))+
+            ring*(.17*Math.sin(a*517)+.079*Math.sin(a*1273))+hit*.43*random();
+          samples[(first+j)%samples.length]+=level*Math.min(1,j/18)*value;
+          body*=.99882;ring*=.9971;hit*=.992;
+        }
+      }
+    }
+  }
+  function track(ctx){
+    prepare();
+    if(!buffer){
+      buffer=ctx.createBuffer(1,samples.length,rate);
+      buffer.getChannelData(0).set(samples);
+    }
+    const src=ctx.createBufferSource(),out=ctx.createGain(),filter=ctx.createBiquadFilter();
+    src.buffer=buffer;src.loop=true;
+    filter.Q.value=-4;filter.frequency.value=1800;out.gain.value=0;
+    src.connect(filter);filter.connect(out);out.connect(ctx.destination);
+    src.start(0,clock%buffer.duration);
+    return {
+      update(){
+        const {x,y,z}=playerPos;
+        const distance=Math.hypot(Math.max(0,Math.abs(x)-1.56),Math.max(0,z-8.44,-10.39-z));
+        const inside=distance===0&&y<trainDeck.y-.06&&z<2.8;
+        out.gain.setTargetAtTime(.255/(1+.22*distance),ctx.currentTime,.14);
+        filter.frequency.setTargetAtTime(inside?1560:3100,ctx.currentTime,.16);
+      },
+      stop(){src.stop();out.disconnect()}
+    };
+  }
+  function bump(u){return u<.115?Math.sin(u*Math.PI/.115)**2:0}
+  function move(t){
+    clock=t;
+    if(reduceBlastMotion?.matches){sway.set(0,0);roll=0;return}
+    const angle=t*Math.PI*2/beat;
+    const phase=t%beat;
+    const joint=bump(phase)+.72*bump((phase+beat-axle)%beat);
+    roll=.0056*Math.sin(angle/4)+.0015*Math.sin(angle/2+.47)+.00063*joint;
+    sway.set(.008*Math.sin(angle/4),.009*Math.sin(angle/2)+.0036*Math.sin(angle)+.0042*joint);
+  }
+  function frame(source){
+    if(!activePlay()||!roll||G.climb||paintMode||G.painting||G.mpFound||duel?.scope)return source;
+    const {x,z}=playerPos;
+    // 走過車門時漸入。只繞畫面中心轉動顯示用相機，射線、人物及碰撞座標不變。
+    const weight=clamp(Math.min(1.62-Math.abs(x),z+10.4,8.35-z)/.48,0,1);
+    if(weight<=0)return source;
+    view??=new THREE.PerspectiveCamera();
+    view.copy(source,false);
+    view.rotateZ(roll*weight*(waterHeld() ? .36 : 1));
+    return view;
+  }
+  return {prepare,track,move,frame,sway};
+})();
 // 車頭朝 +Z。內側玻璃與月台外圍共用三層夜景，座標沿列車連續。
 // 只在第一次選用列車時畫貼圖，遊戲中只更新捲動量，不改場景座標和碰撞。
 function addTrainJourney(W){
@@ -7202,15 +7286,18 @@ function addTrainJourney(W){
   });
   const offset=new THREE.Vector3();
   const material=new THREE.ShaderMaterial({
-    uniforms:{rain:weather.amount,rainTime:weather.time,hills:{value:hills},village:{value:village},verge:{value:verge},travel:{value:offset}},
+    uniforms:{sway:{value:trainRide.sway},rain:weather.amount,rainTime:weather.time,hills:{value:hills},village:{value:village},verge:{value:verge},travel:{value:offset}},
     vertexShader:`
       attribute float pane;
+      uniform vec2 sway;
+      varying float bounce;
       varying vec2 st;
       varying float along;
       varying float glass;
       void main(){
         st=uv;
         glass=pane;
+        bounce=(sway.y+sign(position.x)*sway.x)*(pane>.5?1.:.31);
         along=position.z*(pane>0.5 ? 0.125 : 0.014)+step(0.0,position.x)*0.43;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
       }`,
@@ -7218,13 +7305,14 @@ function addTrainJourney(W){
       uniform sampler2D hills,village,verge;
       uniform float rain,rainTime;
       uniform vec3 travel;
+      varying float bounce;
       varying vec2 st;
       varying float along;
       varying float glass;
       void main(){
-        vec4 farView=texture2D(hills,vec2(along+travel.x,st.y));
-        vec4 town=texture2D(village,vec2(along+travel.y,st.y));
-        vec4 trees=texture2D(verge,vec2(along+travel.z,st.y));
+        vec4 farView=texture2D(hills,vec2(along+travel.x,st.y+bounce*.65));
+        vec4 town=texture2D(village,vec2(along+travel.y,st.y+bounce));
+        vec4 trees=texture2D(verge,vec2(along+travel.z,st.y+bounce*1.18));
         vec3 sky=mix(vec3(.43,.18,.46),vec3(.018,.03,.18),smoothstep(.45,1.,st.y));
         vec3 col=mix(sky,farView.rgb,farView.a);
         col=mix(col,town.rgb,town.a);
@@ -7271,7 +7359,10 @@ function addTrainJourney(W){
   viewMesh.userData.scenery=viewMesh.userData.noCollider=viewMesh.userData.animated=true;
   W.root.add(viewMesh);
   // 三層獨立循環，列車前進時沿 -Z 掠過。縮短取樣座標，避免長時間遊玩後抖動。
-  W.motion.push(t=>offset.set(t/96%1,t/27%1,t/9%1));
+  W.motion.push(t=>{
+    offset.set(t/96%1,t/27%1,t/9%1);
+    trainRide.move(t);
+  });
 }
 function buildNightTrain(){
   const W=createWorld("mugen","鬼滅之刃・無限列車","月台・列車內部・車頂天橋",[0,10.65],[0,-11.75]);
@@ -16381,6 +16472,7 @@ const weather=(()=>{
   }
   function quiet(){
     if(!loop)return;
+    loop.rail?.stop();
     loop.source.stop();loop.out.disconnect();loop=null;
   }
   function sound(profile,t,k,thunder){
@@ -16396,9 +16488,11 @@ const weather=(()=>{
       filter.frequency.value=profile[3];filter.Q.value=-4;out.gain.value=0;
       source.connect(filter);filter.connect(out);out.connect(ctx.destination);source.start();
       loop={ctx,source,out,filter,next:0};
+      if(profile[0]==="train")loop.rail=trainRide.track(ctx);
     }
     if(ctx.currentTime<loop.next)return;
     loop.next=ctx.currentTime+.1;
+    loop.rail?.update();
     const wind=.84+.11*Math.sin(t*1.78)+.05*Math.sin(t*.78);
     let level=k*(profile[4]*wind+thunder*.22);
     if(profile[0]==="squall"){
@@ -16471,7 +16565,7 @@ const weather=(()=>{
     }
     if(!k){
       if(amount.value)restore();
-      if(sailing)sound(b.profile,t,0,0);
+      if(sailing||b.id==="mugen")sound(b.profile,t,0,0);
       else if(loop)quiet();
       return;
     }
@@ -16493,9 +16587,13 @@ const weather=(()=>{
   function prepare(id){
     if(!renderer.isWebGLRenderer||!profiles[id])return;
     prepareNoise();
+    if(id==="mugen")trainRide.prepare();
     return layer(id);
   }
-  return {prepare,update,clear,quiet,time,amount,sky};
+  function trainTime(){
+    return duel?Math.max(0,(mpHostNow()-duel.at+DUEL_PREP_MS)*.001):elapsed();
+  }
+  return {prepare,update,clear,quiet,time,amount,sky,trainTime};
 })();
 
 function switchWorld(base){
@@ -23959,7 +24057,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-341）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-342）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -29934,7 +30032,10 @@ function animate(){
   try{
     tickTasks(dt);
     if(G.multi&&!mp.soloBattle)mpTrackFrames(now);
-    if(activeStation) activeStation.motion.forEach(function(move){move(now*.001);});
+    if(activeStation){
+      const t=currentBase==="mugen"&&activePlay()?weather.trainTime():now*.001;
+      activeStation.motion.forEach(function(move){move(t);});
+    }
     updateSpinCarry();   /* 爬/站在旋轉裝飾上：跟著地球儀/星球/核心一起轉 */
     updateTweens(dt);
     updatePlayer(dt);
@@ -29983,7 +30084,8 @@ function animate(){
       menuMini.group.position.y=Math.abs(Math.sin(now*0.0024))*0.02;
     }
     if(G.phase==="menu") player.group.visible=true;   /* 躲的人全程看得到人物；鬼第一人稱由 followView 隱藏身體 */
-    const view=duel?battleView():camera;
+    let view=duel?battleView():camera;
+    if(currentBase==="mugen")view=trainRide.frame(view);
     if(duel){drawBattlePowers();duelHeadHealth(view);updateBattleRadar(now)}
     weather.update();
     renderer.render(scene,view);
@@ -30870,11 +30972,11 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<link rel="stylesheet" href="wifi.css?v=1219-341">
-<script src="wifi-game.js?v=1219-341"></script>
-<script src="wifi-offline.js?v=1219-341"></script>
-<script src="wifi-link.js?v=1219-341"></script>
-<script src="wifi.js?v=1219-341"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-342">
+<script src="wifi-game.js?v=1219-342"></script>
+<script src="wifi-offline.js?v=1219-342"></script>
+<script src="wifi-link.js?v=1219-342"></script>
+<script src="wifi.js?v=1219-342"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -30923,7 +31025,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-341";
+  var BUILD="1219-342";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */
