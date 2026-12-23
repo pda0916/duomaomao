@@ -9,7 +9,7 @@
     ["market.bin",6393396,"840cc7b21db1da038d3867f5137e7c83b0c839c78a8df2260a7a8bf97db239a1"],
     ["park.bin",7909928,"af18370a4f31b326200efff0b4980ab65922045c4ff41cef21b1c9a3c4dc2a53"],
     ["bunker.bin",4472128,"ddf3f925e8cebcdd64ce6cd69bd7b754df4a1b5a1c4fda868de323ccf474d258"],
-    ["taipei.bin",3241183,"cf451b15ead7b49e4d39aa054a61aaaf0f2be200afed0d82ba7cd7209a5b7daf"]
+    ["taipei.bin",3240389,"cbf193521ff47b73ce6858874461e6e09bf7d32f9610fe08f69119e45dfd2fab"]
   ];
   const api=window.GameAssets ||= {};
   const screen=window.assetBoot;
