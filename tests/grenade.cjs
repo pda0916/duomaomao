@@ -38,8 +38,8 @@ function install(extra){
     if(host){selectMap(map);duelChoice(!hide);mpHostStart()}
   }
 
-  function position(){
-    const points={a:[0,0],b:[0,3],c:[1,0],d:[-.5,0]}
+  function position(offset=1,ax=0){
+    const points={a:[ax,0],b:[0,3],c:[offset,0],d:[-.5,0]}
     for(const [id,[x,z]] of Object.entries(points)){
       if(id===mp.myId)playerPos.set(x,0,z)
       else Object.assign(mp.remotes[id],{x,y:0,z,hasState:true})
@@ -52,13 +52,13 @@ function install(extra){
     at(time);duelTick(.02);duelHud();duelAim()
   }
   window.testNet={
-    setup,tick,position,
+    setup,tick,position,flank:()=>position(1,-1),
     flat:()=>{
       // Isolate a level test lane and keep weapon drops out of the way.
       MESH_COLLIDERS.length=0;SURFACES.length=0
       for(const d of duel.drops)d.until=duel.at+180000
       for(const d of duel.supplies)d.until=duel.at+180000
-      prefs.autoFire=false;position()
+      prefs.autoFire=false;position(1.6)
       return [0,.5,1,1.5,1.99,2,2.5].map(grenadeDamage)
     },
     wall:()=>{
@@ -168,7 +168,7 @@ async function run(extra,scenario){
     await send(b,a)
     const button=pages[1].locator('#btnGrenade')
     const step=async t=>{await both('tick',t);await send(a,b);await b('tick',t)}
-    assert.deepEqual((await both('flat'))[0],[10,8,5,3,1,0,0])
+    assert.deepEqual((await both('flat'))[0],[20,16,10,6,2,0,0])
     assert((await a('wall'))>=1.4)
     await step(-500)
     for(const page of pages){
@@ -230,8 +230,8 @@ async function run(extra,scenario){
       const [s,g]=await both('status')
       console.log('throw',i+1,s.hp,s.kills,g.shown)
       assert.deepEqual(s.hp,g.hp)
-      assert.equal(s.hp.a,Math.max(0,20-(i+1)*10))
-      assert.equal(s.hp.c,20-(i+1)*5)
+      assert.equal(s.hp.a,0)
+      assert.equal(s.hp.c,20-(i+1)*4)
       assert.equal(s.hp.b,20);assert.equal(s.hp.d,20)
       assert.equal(s.bombs,0);assert.equal(g.shown,String(2-i))
     }
@@ -253,6 +253,7 @@ async function run(extra,scenario){
     await a('receive',[first])
     assert.equal((await a('status')).bombs,0)
     assert.equal((await b('status')).shown,'3')
+    await both('flank')
     await both('cover')
     await button.tap({timeout:3000})
     await send(b,a);await send(a,b)
@@ -262,7 +263,7 @@ async function run(extra,scenario){
     await step(23000)
     for(const s of await both('shield'))assert.deepEqual(s,{ms:0,phase:'對戰',protected:false})
     const [h,g]=await both('status')
-    assert.equal(h.hp.a,10);assert.equal(h.hp.c,5)
+    assert.equal(h.hp.a,10);assert.equal(h.hp.c,8)
     assert.equal(g.shown,'2');assert.deepEqual(g.hp,h.hp)
     await both('uncover')
     await button.tap({timeout:3000})
