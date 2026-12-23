@@ -3,12 +3,13 @@
 (()=>{
   "use strict";
   const files=[
-    ["navigation.json",320579,"7791a8e52def833aa2308aa0b2ad006d83fa456d6616b0f89f7886711f73ef98"],
+    ["navigation.json",345629,"99c1d31e35697ca8877b757a6d45572b476c717a0602acfb3bfe16978f177919"],
     ["harbor.bin",3788989,"b9a8e68bf1a59804aec33fcbb297c9a6c2a445724eee5d8ed4783f4b7a81f9d2"],
     ["canyon.bin",4983450,"36dc205d7ba8f0648d800fe7a4cc579b509a078d0fe61fc6d0b42aff7249904e"],
     ["market.bin",6393396,"840cc7b21db1da038d3867f5137e7c83b0c839c78a8df2260a7a8bf97db239a1"],
     ["park.bin",7909928,"af18370a4f31b326200efff0b4980ab65922045c4ff41cef21b1c9a3c4dc2a53"],
-    ["bunker.bin",4472128,"ddf3f925e8cebcdd64ce6cd69bd7b754df4a1b5a1c4fda868de323ccf474d258"]
+    ["bunker.bin",4472128,"ddf3f925e8cebcdd64ce6cd69bd7b754df4a1b5a1c4fda868de323ccf474d258"],
+    ["taipei.bin",3258097,"afb5cc941553378f36be7619c5d42673413cd1a920948540c73eda08c0dd2883"]
   ];
   const api=window.GameAssets ||= {};
   const screen=window.assetBoot;

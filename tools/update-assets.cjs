@@ -17,7 +17,7 @@ function entries(files){
   })
   return rows.length?"[\n"+rows.join(",\n")+"\n  ]":"[]"
 }
-const fields=["navigation.json","harbor.bin","canyon.bin","market.bin","park.bin","bunker.bin"]
+const fields=["navigation.json","harbor.bin","canyon.bin","market.bin","park.bin","bunker.bin","taipei.bin"]
 const ordinary=fs.readdirSync(path.join(root,"assets")).filter(f=>f.endsWith(".pack")).sort()
 const source=text("game-assets.js")
 const pattern=/  const files=\[[\s\S]*?\];/,extra=/  api\.extraFiles=\[[\s\S]*?\];/

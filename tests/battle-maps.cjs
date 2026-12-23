@@ -1,7 +1,7 @@
 // node tests/battle-maps.cjs [index.html] — two offline Edge clients, no server.
 const assert=require('node:assert/strict')
 const run=require('./grenade.cjs')
-const maps=['harbor','market','canyon','park','bunker']
+const maps=['harbor','market','canyon','park','bunker','taipei']
 
 function hooks({at}){
   const check=(ok,detail)=>{if(!ok)throw Error(currentBase+': '+detail)}
@@ -71,9 +71,10 @@ function hooks({at}){
       Object.assign(G,{grounded:true,climb:false,jumpT:0,vy:0})
       duelDeckRoute({x:0,z:9.84,y:0},{x:0,z:0,y:1})
       const routes=duel.deckStairs
-      check(routes.length===(currentBase==='park'?4:2),'stair count')
+      check(routes.length===(['park','taipei'].includes(currentBase)?4:2),'stair count')
       for(const {x,foot,top,bridge} of routes){
-        const goal={x:bridge?0:x,z:top.z,y:top.y+top.h}
+        const city=currentBase==='taipei'
+        const goal={x:city?x:bridge?0:x,z:city&&bridge?0:top.z,y:top.y+top.h}
         const path=duelDeckRoute({x:bridge?Math.sign(x)*2:0,z:9.84*Math.sign(foot),y:0},goal)
         check(path?.some(([u,v])=>u===x&&v===foot),'bot missed stair entrance')
         playerPos.set(x,0,foot)
@@ -82,7 +83,12 @@ function hooks({at}){
           for(let i=0;i<n;i++)movePlayerBy(dx/n,dz/n)
         }
         check(playerPos.distanceTo(new THREE.Vector3(goal.x,goal.y,goal.z))<.05,'blocked staircase '+[x,foot])
-        if(bridge){
+        if(city){
+          const center=bridge||top
+          playerPos.set(center.x-2.4,0,0)
+          for(let j=0;j<96;j++)movePlayerBy(.05,0)
+          check(Math.abs(playerPos.x-center.x-2.4)<.01&&playerPos.y===0,'underpass blocked')
+        }else if(bridge){
           check(supportHeight(0,0,.22)===0,'water lane blocked')
           playerPos.set(0,0,1.6);movePlayerBy(0,-3.2)
           check(Math.abs(playerPos.z+1.6)<.01&&playerPos.y===0,'could not walk under bridge')

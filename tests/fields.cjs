@@ -4,7 +4,7 @@ const {chromium}=require("playwright-core")
 const root=path.resolve(__dirname,"..")
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8")
   .replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
-const data=["navigation.json","harbor.bin","canyon.bin","market.bin","park.bin","bunker.bin"]
+const data=["navigation.json","harbor.bin","canyon.bin","market.bin","park.bin","bunker.bin","taipei.bin"]
 
 async function compare(id){
   const check=(ok,where)=>{if(!ok)throw Error(id+" "+where)}
@@ -123,7 +123,7 @@ async function run(){
     await open()
     await finish()
     assert.deepEqual(requests,["navigation.json"])
-    assert.equal(await p.evaluate(()=>Object.keys(GameAssets.navigation.maps).length),18)
+    assert.equal(await p.evaluate(()=>Object.keys(GameAssets.navigation.maps).length),19)
     assert(await p.evaluate(async()=>!!await GameAssets.prepare("harbor")))
     assert.deepEqual(requests,["navigation.json"])
     const pending=pause("canyon.bin")
@@ -171,7 +171,7 @@ async function run(){
       if(!plannedField.ready||plannedField.prebuilt)throw Error("fallback")
     })
     assert.deepEqual(errors,[])
-    console.log("PASS invite, skip, on-demand loads, cancel, opt-in full cache, five full-detail fields, warm starts, fallback and private browsing")
+    console.log("PASS invite, skip, on-demand loads, cancel, opt-in full cache, six full-detail fields, warm starts, fallback and private browsing")
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

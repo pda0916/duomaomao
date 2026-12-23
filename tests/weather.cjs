@@ -15,7 +15,7 @@ async function inspect(id){
   check(layer&&layer.parent===null,'not staged off scene')
   check(layer.geometry.attributes.origin.array.every(Number.isFinite),'particle coordinates')
   const pools=Array.from(layer.geometry.attributes.origin.array).filter((k,i)=>i%4===3&&k===8).length
-  const rainy=['hunter','marvelcity','onepiece','mugen','harbor','park'].includes(id)
+  const rainy=['taipei','hunter','marvelcity','onepiece','mugen','harbor','park'].includes(id)
   check(rainy?pools>=5:pools===0,'ground water '+pools)
   const n=MESH_COLLIDERS.length,settings=JSON.stringify(prefs)
   const light=()=>[moonLight.intensity,skyFill.intensity,moonLight.color.getHex(),skyFill.color.getHex(),
@@ -72,6 +72,9 @@ async function inspect(id){
     check(tick(24)===1&&tick(60)===0&&tick(96)===1,'early rain, sun, rain')
   }else if(fair){
     for(let t=0;t<=210;t++)check(tick(t)===0&&!layer.visible&&light()===before,'rain in the night market')
+  }else if(id==='taipei'){
+    check(tick(57)>0&&!layer.visible,'dusk')
+    check(tick(90)===1&&layer.visible,'rain at night')
   }else{
     let half=0
     for(let s=60;s<115;s++)if(tick(s)>.01&&weather.amount.value<.99)half++
@@ -93,7 +96,19 @@ async function inspect(id){
   weather.clear()
   check(!layer.parent&&light()===before,'not restored')
   mp.lastStart={round:'a'}
-  if(cycle){
+  if(id==='taipei'){
+    tick(119)
+    const stars=scene.getObjectByName('taipei-fireworks')
+    check(!stars.visible&&layer.visible,'61 seconds remaining')
+    tick(120)
+    check(stars.visible&&!layer.visible,'firework start')
+    tick(179)
+    check(stars.visible&&draw()===count+1,'fireworks draw')
+    tick(180)
+    check(!stars.visible,'overtime')
+    weather.clear()
+    check(!scene.getObjectByName('taipei-night'),'leftover scenery')
+  }else if(cycle){
     const density=layer.material.uniforms[id==='vale'?'flakes':'rain']
     // Seed "a" starts the ten-second cloud transition at 77 seconds.
     check(tick(30)===0&&tick(86)>.96&&!layer.visible,'cloud front')
@@ -130,7 +145,7 @@ async function inspect(id){
     await p.waitForSelector('#bootCover',{state:'detached',timeout:90000})
     assert.deepEqual(errors,[])
     const ids=await p.evaluate(()=>Object.keys(stationMaps))
-    assert.equal(ids.length,18)
+    assert.equal(ids.length,19)
     for(const id of ids){
       await p.evaluate(prepare,id)
       const loaded=requests.length
@@ -141,6 +156,6 @@ async function inspect(id){
       assert.deepEqual(errors,[])
     }
     assert(requests.includes('assets/mugen.pack')&&requests.includes('assets/canyon.bin'),'missing preloaded maps')
-    console.log('PASS 18 portrait maps, weather cycles, no downloads after each warmup, 0-1 additional draw, lights and settings restored')
+    console.log('PASS 19 portrait maps, weather cycles, no downloads after each warmup, 0-1 additional draw, lights and settings restored')
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

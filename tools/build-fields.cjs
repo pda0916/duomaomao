@@ -78,7 +78,7 @@ async function main(){
     })
     await p.goto("https://localhost/",{timeout:90000})
     fs.mkdirSync(path.join(root,"assets"),{recursive:true})
-    const fields=["canyon","harbor","market","park","bunker"]
+    const fields=["canyon","harbor","market","park","bunker","taipei"]
     const requested=process.argv.slice(2)
     for(const id of requested.length?requested:fields){
       assert(fields.includes(id),"Unknown battle field "+id)

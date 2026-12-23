@@ -11,6 +11,7 @@ function controls({at}){
           const sea=activeStation.root.getObjectByName('passage')
           state.push(sea.rotation.z,sea.position.y,sea.getObjectByName('gull1').position.x)
         }
+        if(currentBase==='taipei')state.push(scene.getObjectByName('taipei-fireworks').visible)
         return state
       }
       const all=[]
@@ -30,7 +31,7 @@ function controls({at}){
   }
 }
 async function scenario({a,b,both,send,epoch}){
-  for(const [map,hide] of [['hunter',true],['hunter',false],['mugen',true],['market',false],['onepiece',true],['onepiece',false]]){
+  for(const [map,hide] of [['hunter',true],['hunter',false],['mugen',true],['market',false],['taipei',false],['onepiece',true],['onepiece',false]]){
     const config={epoch,map,hide}
     await b('setup',{...config,host:false})
     await a('setup',{...config,host:true})
@@ -45,6 +46,11 @@ async function scenario({a,b,both,send,epoch}){
     if(map==='onepiece'){
       assert.deepEqual([0,25,40,60,100,130].map(s=>host.all[2*s][0]),[0,1,1,0,1,0])
       assert.equal(host.all.filter(f=>f[0]>0&&f[0]<1).length,60)
+    }else if(map==='taipei'){
+      assert.equal(host.all[0][0],0)
+      assert.equal(host.resume[0],1)
+      assert.equal(host.all[238][4],false)
+      assert.equal(host.all[240][4],true)
     }else{
       assert.equal(host.all[0][0]+host.resume[0],1)
       assert.equal(host.all.filter(f=>f[0]>0&&f[0]<1).length,19)
