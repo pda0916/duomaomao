@@ -48,7 +48,9 @@
   box-shadow:inset 0 1px #ffe6b1,inset 0 -3px #c77729;border-radius:16px
 }
 #nearbyPanel #wifiActions button:disabled{filter:grayscale(.85);opacity:.7}
-#wifiExtras{display:flex;gap:10px;justify-content:center;align-items:center;color:#a7dccf;font-size:12px;text-align:center;padding:12px 0;border-top:1px solid #ffffff17}
+#wifiExtras{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:center;align-items:center;color:#a7dccf;font-size:12px;text-align:center;padding:12px 0;border-top:1px solid #ffffff17}
+#nearbyPanel:not(.looking) #wifiStoreMaps{display:none}
+#nearbyPanel #wifiStoreMaps{padding:0 12px;background:#233e53;font-size:13px}
 #wifiRoomSlot{text-align:center}
 #wifiRoomSlot #mpRoomBox.show{margin:10px 0 14px;padding:12px}
 #wifiRoomSlot #mpRoomBox.show .mpCodeBox{display:none}

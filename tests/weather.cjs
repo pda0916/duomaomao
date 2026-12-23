@@ -1,11 +1,16 @@
 // node tests/weather.cjs — isolated portrait WebGL, downloaded map package, no public rooms.
 const {chromium}=require('playwright-core')
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
-async function inspect(id){
-  const check=(ok,msg)=>{if(!ok)throw Error(id+' '+msg)}
+async function prepare(id){
   mp.battle=!!stationMaps[id].battleOnly
   await warmRoundAssets(mp.battle,id,()=>true)
+}
+async function inspect(id){
+  const check=(ok,msg)=>{if(!ok)throw Error(id+' '+msg)}
+  const old=activeStation,root=old.root
   applyMap(id,null)
+  check(activeStation.id===id&&activeStation.root.visible,'wrong map')
+  if(old!==activeStation&&!old.battleOnly)check(!old.root&&!root.parent,'old map not released')
   const layer=weather.prepare(id)
   check(layer&&layer.parent===null,'not staged off scene')
   check(layer.geometry.attributes.origin.array.every(Number.isFinite),'particle coordinates')
@@ -32,7 +37,7 @@ async function inspect(id){
     weather.update()
     return weather.amount.value
   }
-  const sea=id==='onepiece'
+  const sea=id==='onepiece',fair=id==='yangmei',cycle=id==='vale'||id==='marvelcity'
   check(tick(sea?2:30)===0&&light()===before,'clear phase')
   const draw=()=>{
     renderer.render(scene,camera)
@@ -61,12 +66,14 @@ async function inspect(id){
     check(peak>.01&&peak<.019&&changes===3,'bounded roll / recurring rain')
     check(camera.matrixWorld.equals(cameraPose)&&activeStation.colliderGroup.matrixWorld.equals(deck),'aim and deck')
     check(tick(24)===1&&tick(60)===0&&tick(96)===1,'early rain, sun, rain')
+  }else if(fair){
+    for(let t=0;t<=210;t++)check(tick(t)===0&&!layer.visible&&light()===before,'rain in the night market')
   }else{
     let half=0
     for(let s=60;s<115;s++)if(tick(s)>.01&&weather.amount.value<.99)half++
     check(half>=8&&half<=10,'fade duration')
   }
-  check(tick(sea?40:118)===1&&light()!==before,'second phase')
+  check(tick(sea?40:118)===Number(!fair)&&(light()!==before)===!fair,'second phase')
   if(sea){
     // Gulls and islands move into/out of the frustum. Isolate rain at the same instant.
     check(layer.visible,'missing squall')
@@ -75,13 +82,23 @@ async function inspect(id){
     layer.visible=true
   }
   const wet=draw()
-  check(wet-count===Number(id!=='office2'),'extra draws '+(wet-count))
-  check(layer.visible===(id!=='office2'),'missing weather')
+  const particles=!fair&&id!=='office2'
+  check(wet-count===Number(particles),'extra draws '+(wet-count))
+  check(layer.visible===particles,'missing weather')
   const img=renderer.domElement.toDataURL('image/jpeg',.88).split(',')[1]
   weather.clear()
   check(!layer.parent&&light()===before,'not restored')
   mp.lastStart={round:'a'}
-  check(tick(30)===1&&tick(sea?60:118)===0&&light()===before,'reverse transition')
+  if(cycle){
+    const density=layer.material.uniforms[id==='vale'?'flakes':'rain']
+    // Seed "a" starts the ten-second cloud transition at 77 seconds.
+    check(tick(30)===0&&tick(86)>.96&&!layer.visible,'cloud front')
+    check(tick(99)===1&&density.value===.28&&layer.visible,'light precipitation')
+    check(tick(117)===1&&density.value===1&&layer.visible,'heavy precipitation')
+    check(tick(145)===0&&!layer.visible&&light()===before,'clear after storm')
+  }else if(fair){
+    check(tick(30)===0&&tick(118)===0&&!layer.visible&&light()===before,'permanent clear night')
+  }else check(tick(30)===1&&tick(sea?60:118)===0&&light()===before,'reverse transition')
   check(n===MESH_COLLIDERS.length&&JSON.stringify(prefs)===settings,'changed gameplay or preferences')
   weather.clear();G.phase='menu';G.multi=false
   return {img,count,wet}
@@ -99,8 +116,8 @@ async function inspect(id){
     await p.route('**/*',r=>{
       const file=new URL(r.request().url()).pathname.slice(1)
       if(!file)return r.fulfill({contentType:'text/html',body:html})
-      if(/^(game-assets\.js|arena\.js|assets\/[a-z]+\.(bin|json))$/.test(file)){
-        requests.push(file)
+      requests.push(file)
+      if(/^(game-assets\.js|arena\.js|assets\/[a-z0-9]+\.(bin|pack|json))$/.test(file)){
         return r.fulfill({path:path.join(__dirname,'..',file)})
       }
       return r.abort()
@@ -110,14 +127,16 @@ async function inspect(id){
     assert.deepEqual(errors,[])
     const ids=await p.evaluate(()=>Object.keys(stationMaps))
     assert.equal(ids.length,17)
-    const loaded=requests.length
     for(const id of ids){
+      await p.evaluate(prepare,id)
+      const loaded=requests.length
       const {img,count,wet}=await p.evaluate(inspect,id)
+      assert.deepEqual(requests.slice(loaded),[],id+' requested more files during play')
       if(process.env.WEATHER_SHOTS)fs.writeFileSync(path.join(process.env.WEATHER_SHOTS,'rain-'+id+'.jpg'),Buffer.from(img,'base64'))
       console.log(id,count,wet)
       assert.deepEqual(errors,[])
     }
-    assert.equal(requests.length,loaded)
-    console.log('PASS 17 portrait maps, both transitions, no extra downloads, 0-1 additional draw, lights and settings restored')
+    assert(requests.includes('assets/mugen.pack')&&requests.includes('assets/canyon.bin'),'missing preloaded maps')
+    console.log('PASS 17 portrait maps, weather cycles, no downloads after each warmup, 0-1 additional draw, lights and settings restored')
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

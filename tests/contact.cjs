@@ -34,8 +34,11 @@ function installContacts(){
       // Revisit each map after switching away. Its props keep one collider and a landing surface.
       let count=0
       for(const [map,world] of Object.entries(stationMaps)){
-        if(!world.props.length)continue
+        if(world.battleOnly)continue
+        const old=activeStation,previous=old.root
         applyMap(map,null)
+        if(activeStation!==world||!world.root)throw Error(map+' not activated')
+        if(old!==world&&!old.battleOnly&&(old.root||previous.parent))throw Error(old.id+' not released')
         for(const prop of mapProps){
           const {x,z}=prop.group.position
           const solid=c=>c.mesh===prop.group

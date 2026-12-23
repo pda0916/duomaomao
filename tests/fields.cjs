@@ -68,8 +68,12 @@ async function run(){
   try{
     const p=await browser.newPage({viewport:{width:320,height:530},isMobile:true,hasTouch:true,serviceWorkers:"block"})
     const errors=[],requests=[]
-    let mode="normal",release,wait
-    const pause=()=>{mode="pause";wait=new Promise(r=>release=r)}
+    let mode="normal",release,wait,arrived
+    const pause=name=>{
+      mode=name
+      wait=new Promise(r=>release=r)
+      return new Promise(r=>arrived=r)
+    }
     p.on("pageerror",e=>errors.push(e.message))
     await p.addInitScript(()=>{
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
@@ -82,9 +86,10 @@ async function run(){
       const file=new URL(r.request().url()).pathname.slice(1)
       if(!file)return r.fulfill({contentType:"text/html",body:html})
       if(file==="game-assets.js")return r.fulfill({contentType:"text/javascript",path:path.join(root,file)})
+      if(/^assets\/[a-z0-9]+\.pack$/.test(file))return r.fulfill({path:path.join(root,file)})
       if(file.startsWith("assets/")&&data.includes(file.slice(7))){
         requests.push(file.slice(7))
-        if(mode==="pause"&&file.endsWith("harbor.bin"))await wait
+        if(file==="assets/"+mode){arrived();await wait}
         if(mode==="corrupt"&&file.endsWith("park.bin"))return r.fulfill({body:Buffer.alloc(fs.statSync(path.join(root,file)).size)})
         return r.fulfill({path:path.join(root,file)})
       }
@@ -100,11 +105,13 @@ async function run(){
     await open("?wifi=1&join=1")
     await finish()
     assert.deepEqual(requests,[])
-    pause()
+    assert(await p.evaluate(async()=>!!await GameAssets.prepare("harbor")))
+    assert.deepEqual(requests,["harbor.bin"])
+    pause("navigation.json")
     await open()
     const mb=n=>(n/1e6).toFixed(1)
     const bytes=data.map(name=>fs.statSync(path.join(root,"assets",name)).size)
-    await p.waitForFunction(size=>document.querySelector("#bootSkip:not(:disabled)")&&document.querySelector("#bootSize").textContent.includes(size),mb(bytes[0])+" / "+mb(bytes.reduce((a,b)=>a+b,0)))
+    await p.waitForFunction(size=>document.querySelector("#bootSkip:not(:disabled)")&&document.querySelector("#bootSize").textContent.includes(size),"0.0 / "+mb(bytes[0]))
     const box=await p.locator("#bootSkip").boundingBox()
     assert(box.y>0&&box.y+box.height<=530)
     if(process.env.BOOT_SCREENSHOT)await p.screenshot({path:process.env.BOOT_SCREENSHOT})
@@ -115,9 +122,31 @@ async function run(){
     mode="normal"
     await open()
     await finish()
-    assert.deepEqual(requests,data.slice(1))
+    assert.deepEqual(requests,["navigation.json"])
     assert.equal(await p.evaluate(()=>Object.keys(GameAssets.navigation.maps).length),17)
+    assert(await p.evaluate(async()=>!!await GameAssets.prepare("harbor")))
+    assert.deepEqual(requests,["navigation.json"])
+    const pending=pause("canyon.bin")
+    await p.evaluate(()=>{window.checkCancel=GameAssets.prepare("canyon")})
+    await pending
+    assert.equal(requests.at(-1),"canyon.bin")
+    assert(await p.evaluate(async()=>{GameAssets.cancel();return await checkCancel===null}))
+    release()
+    mode="normal"
+    requests.length=0
+    const saved=await p.evaluate(async()=>{
+      let last=0
+      const ok=await GameAssets.downloadAll((done,total)=>{
+        if(done<last||done>total)throw Error("Non-monotonic progress")
+        last=done
+      })
+      return ok&&last===GameAssets.bytes
+    })
+    assert(saved)
+    assert.deepEqual(requests,data.slice(2))
+    requests.length=0
     for(const name of data.slice(1))console.log(await p.evaluate(compare,name.split(".")[0]))
+    assert.deepEqual(requests,[])
     await open()
     await finish()
     assert.deepEqual(requests,[])
@@ -134,14 +163,15 @@ async function run(){
     mode="corrupt"
     await open("?quota")
     await finish()
-    assert.deepEqual(requests,data)
-    assert(await p.evaluate(async()=>!GameAssets.prepare("park")&&!!await GameAssets.prepare("harbor")))
+    assert.deepEqual(requests,["navigation.json"])
+    assert(await p.evaluate(async()=>!await GameAssets.prepare("park")&&!!await GameAssets.prepare("harbor")))
+    assert.equal(await p.evaluate(()=>GameAssets.downloadAll()),false)
     await p.evaluate(async()=>{
       await warmRoundAssets(true,"park",()=>true)
       if(!plannedField.ready||plannedField.prebuilt)throw Error("fallback")
     })
     assert.deepEqual(errors,[])
-    console.log("PASS invite, skip, partial cache, five full-detail fields, warm starts, fallback and private browsing")
+    console.log("PASS invite, skip, on-demand loads, cancel, opt-in full cache, five full-detail fields, warm starts, fallback and private browsing")
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

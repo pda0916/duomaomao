@@ -12,6 +12,7 @@ async function main() {
   const assets = ["arena.js", "game-assets.js", "wifi.js", "wifi-game.js", "wifi-link.js", "wifi-offline.js", "wifi.css",
     "vendor/qr.min.js", "wifi-qr.js"];
   const files = new Map();
+  const nav=fs.readFileSync(path.join(__dirname,"../assets/navigation.json"));
   for (const name of ["index.html", "wifi-sw.js", ...assets]) {
     let body = fs.readFileSync(path.join(__dirname, "..", name), "utf8");
     if (name === "index.html") body = body
@@ -20,9 +21,18 @@ async function main() {
     files.set(prefix + name, body);
   }
   let source = "snapshot", inviteRequests = 0;
+  let downloading;
+  const firstField = new Promise(resolve => downloading=resolve);
   const server = http.createServer((req, res) => {
     let {pathname, searchParams} = new URL(req.url, "http://127.0.0.1");
     if (searchParams.has("join")) inviteRequests++;
+    if (pathname === prefix+"seed") return res.writeHead(200, {"Content-Type":"text/html"}).end("<!doctype html>");
+    if (pathname === prefix+"assets/navigation.json")
+      return res.writeHead(200,{"Content-Type":"application/json"}).end(nav);
+    if (pathname === prefix+"assets/harbor.bin"){
+      downloading();
+      return; // Keep this request pending for the cancellation test.
+    }
     if (pathname === prefix) pathname += "index.html";
     if (!files.has(pathname)) return res.writeHead(404).end();
     const type = pathname.endsWith(".html") ? "text/html" :
@@ -45,7 +55,7 @@ async function main() {
       "--disable-background-networking", "--mute-audio", "--no-proxy-server",
       "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"
     ]});
-    const context = await browser.newContext({serviceWorkers:"allow"});
+    const context = await browser.newContext({serviceWorkers:"allow",viewport:{width:320,height:530},isMobile:true,hasTouch:true});
     const errors = [];
     context.on("page", page => page.on("pageerror", error => errors.push(error.message)));
     await context.addInitScript(() => {
@@ -61,6 +71,14 @@ async function main() {
     // 不點任何按鈕，也不呼叫 prepare()，以免測試代替首頁完成自動下載。
     const page = await context.newPage();
     assert.equal(context.serviceWorkers().length, 0);
+    // Emulate an earlier release. Migrate the same CSS but never the stale script.
+    await page.goto(root+"seed");
+    await page.evaluate(async css => {
+      const dir = new URL("./", location.href).href;
+      const cache = await caches.open("duomaomao-wifi:"+dir+":before");
+      await cache.put(dir+"wifi.css?v=before",new Response(css,{headers:{"content-type":"text/css","x-wifi-source":"carried"}}));
+      await cache.put(dir+"arena.js?v=before",new Response("throw Error('old build')",{headers:{"content-type":"text/javascript","x-wifi-source":"stale"}}));
+    },files.get(prefix+"wifi.css"));
     const first = await page.goto(root, {timeout:90000});
     assert.equal(first.fromServiceWorker(), false);
     assert.deepEqual(errors, []);
@@ -70,9 +88,25 @@ async function main() {
     await page.waitForFunction(async () => await window.WifiOffline?.ready(), null,
       {timeout:50000, polling:300});
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope), root);
+    const cachedHeaders=await page.evaluate(async query=>Promise.all(["wifi.css","arena.js"].map(async file=>
+      (await caches.match(new URL(file+query, location.href))).headers.get("x-wifi-source")
+    )), query);
+    assert.deepEqual(cachedHeaders,["carried","snapshot"]);
+    await page.tap('nav [data-page="3"]');
+    const button=page.locator("#wifiStoreMaps");
+    await button.tap();
+    await Promise.race([firstField,new Promise((_,fail)=>setTimeout(()=>fail(Error("No field request")),10000).unref())]);
+    const box=await button.boundingBox();
+    assert(box.x>=0&&box.x+box.width<=320&&await button.evaluate(el=>el.offsetHeight>=44));
+    assert.match(await button.textContent(),/暫停下載/);
+    await button.tap();
+    await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").textContent.includes("繼續"));
 
-    // 已裝好仍應優先讀取線上頁面，同一個網址斷線重整才回到已儲存的完整版本。
+    // Same home uses the cached shell, explicit version URLs still reach the server.
     source = "live";
+    const same = await page.goto(root, {timeout:90000});
+    assert.equal(same.headers()["x-wifi-source"], "snapshot");
+    assert.equal(same.fromServiceWorker(), true);
     const online = await page.goto(root + query, {timeout:90000});
     assert.equal(online.headers()["x-wifi-source"], "live");
     assert.equal(online.fromServiceWorker(), true);
@@ -127,7 +161,7 @@ async function main() {
       window.WifiQR?.draw, window.WifiQR?.scan, window.WifiQRCodec?.create, window.WifiQRCodec?.read
     ].every(fn => typeof fn === "function")), true);
     assert.deepEqual(errors, []);
-    console.log("Wi-Fi 離線快取通過", build, "同版邀請免重載、一般首頁與不同版優先連網、離線重整、重新開啟與 QR 工具");
+    console.log("Wi-Fi 離線快取通過", build, "增量升級、首頁和同版邀請免重載、指定版本優先連網、離線重整、重新開啟與 QR 工具");
   } finally {
     stopServer();
     await browser?.close();

@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),run=require('./grenade.cjs')
 function controls({at}){
   return {
     journey(side){
-      const W=activeStation,view=W.root.getObjectByName('trainJourney')
+      const W=activeStation,root=W.root,view=root.getObjectByName('trainJourney')
       const count=W.motion.length,solids=MESH_COLLIDERS.length
       if(!view?.userData.noCollider)throw Error('Missing visual layer')
       const target=new THREE.WebGLRenderTarget(128,96)
@@ -22,19 +22,27 @@ function controls({at}){
         return rgba
       }
       const delta=(a,b)=>a.reduce((sum,x,i)=>sum+Math.abs(x-b[i]),0)/a.length
-      try{
+      const checkMotion=()=>{
         const still=snap(8.5),moving=snap(9.5)
         const seam=delta(snap(8.9999),snap(9.0001))
         const motion=delta(still,moving)
         if(motion<1||seam>=motion*.3)throw Error(JSON.stringify({side,motion,seam}))
+      }
+      try{
+        checkMotion()
+        applyMap('home',null)
+        if(root.parent||W.root||W.motion)throw Error('Train leaked into another map')
+        const home=activeStation.root
+        applyMap('mugen',null)
+        if(home.parent||W!==activeStation||W.root===root)throw Error('Train did not rebuild')
+        const rebuilt=W.root.getObjectByName('trainJourney')
+        if(!rebuilt?.userData.noCollider||rebuilt===view)throw Error('Missing replacement backdrop')
+        checkMotion()
+        return count===W.motion.length&&W.root.children.filter(m=>m.name==='trainJourney').length===1&&
+          MESH_COLLIDERS.length===solids
       }finally{
         renderer.setRenderTarget(prev);target.dispose()
       }
-      applyMap('home',null)
-      if(W.root.visible)throw Error('Train leaked into another map')
-      applyMap('mugen',null)
-      return count===W.motion.length&&W.root.getObjectByName('trainJourney')===view&&
-        W.root.children.filter(m=>m.name==='trainJourney').length===1&&MESH_COLLIDERS.length===solids
     },
     traverse(){
       function leg(x,y,z,dx,dz){

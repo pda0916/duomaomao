@@ -8,11 +8,17 @@ const recover=process.argv.includes('--recover')
 
 // Skipping server artwork must not change the layout used for simulation.
 function layout(){
-  return Object.fromEntries(Object.keys(stationMaps).map(id=>[id,{
-    bounds:MAP_BOUNDS[id],spawn:MAP_SPAWN[id],base:MAP_BASES[id],
-    items:MAP_ITEMS[id].map(o=>[o.id,o.defX,o.defZ,o.cw,o.cd,o.collider,o.tops]),
-    props:stationMaps[id].props.map(o=>[o.id,o.group.position.x,o.group.position.z,o.w,o.d,o.h])
-  }]))
+  const result={}
+  for(const id of Object.keys(stationMaps)){
+    const world=ensureStation(id)
+    result[id]={
+      bounds:MAP_BOUNDS[id],spawn:MAP_SPAWN[id],base:MAP_BASES[id],
+      items:MAP_ITEMS[id].map(o=>[o.id,o.defX,o.defZ,o.cw,o.cd,o.collider,o.tops]),
+      props:world.props.map(o=>[o.id,o.group.position.x,o.group.position.z,o.w,o.d,o.h])
+    }
+    if(world!==activeStation&&!world.battleOnly)releaseStation(id)
+  }
+  return result
 }
 
 async function test(host,phone){

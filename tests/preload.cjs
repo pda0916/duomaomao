@@ -25,7 +25,7 @@ function isolatedPage(){
   }
 }
 
-function inspect(){
+async function inspect(){
   const check=(ok,label)=>{if(!ok)throw Error(label)}
   const drain=()=>{
     let n=0
@@ -115,6 +115,36 @@ function inspect(){
     drain()
     check(!third.bombArt&&!duelReady(),'ran preload too close to the start')
     leave(third,'harbor')
+
+    // Simulate GPU work without sending frames to the driver. The readiness
+    // barrier should wait for existing shader jobs and consume a staged map once.
+    const uploads=new Map(),compiled=[],pending=[]
+    renderer.isWebGLRenderer=true
+    renderer.initTexture=t=>uploads.set(t,(uploads.get(t)||0)+1)
+    renderer.compileAsync=obj=>new Promise(resolve=>{compiled.push(obj);pending.push(resolve)})
+    prepareGameAssets(true,'market')
+    drain()
+    const pass=stagedScenery?.pass,plan=plannedField
+    check(!!pass&&uploads.size>10&&[...uploads.values()].every(n=>n===1),'missing/duplicate lobby texture upload')
+    check(compiled.includes(plan.root)&&compiled.includes(stagedRound.bombArt.pool[0]),'no early scene and burst compile')
+    const jobs=compiled.length
+    let complete=false
+    const readyBarrier=warmRoundAssets(true,'market',()=>true).then(()=>{complete=true})
+    await new Promise(done=>setTimeout(done,5))
+    check(!complete&&compiled.length===jobs&&stagedScenery.pass===pass,'lost in-flight shader work')
+    pending.splice(0).forEach(done=>done())
+    await readyBarrier
+    check(plannedField===plan&&stagedScenery.pass===pass&&[...uploads.values()].every(n=>n===1),'duplicated lobby work')
+    prepareGameAssets(false,shared)
+    drain()
+    check(plan.root.children.length===0&&stagedScenery?.id===shared,'did not release replaced field')
+    pending.splice(0).forEach(done=>done())
+    await warmRoundAssets(false,shared,()=>true)
+    const stage=stagedScenery.pass
+    applyMap(shared,null)
+    check(stage===sceneryPass&&stagedScenery===null,'ordinary map did not adopt the staged pass')
+    cancelGameAssets()
+    check(sceneryPass===stage&&stage.holder.parent===scene,'cancel removed the live scene')
   }finally{Date.now=clock}
 }
 
@@ -132,7 +162,7 @@ async function run(){
     await page.goto('https://localhost/')
     await page.evaluate(inspect)
     assert.deepEqual(errors,[])
-    console.log('PASS idle preparation, detached fields, guns and powers, countdown, rapid map changes, immediate start and cleanup')
+    console.log('PASS idle preparation, detached fields, guns and powers, countdown, rapid map changes, immediate start, GPU staging, readiness and cleanup')
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})
