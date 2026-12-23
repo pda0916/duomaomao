@@ -64,6 +64,13 @@ function controls({at}){
       result.push(up(60,false,7))
       return result
     },
+    tower(){
+      applyMap('taipei',null)
+      return [[1,0],[-1,0],[0,1],[0,-1]].map(([nx,nz])=>{
+        place(nx*2,0,nz*2,nx,nz)
+        return up(60,true,24)
+      })
+    },
     maps(){
       const results=[]
       for(const id of Object.keys(stationMaps)){
@@ -137,10 +144,11 @@ async function scenario({a,b,send,pages,epoch}){
   assert.equal(await b('bell'),24)
   const hang={height:3991,held:true,standing:true}
   assert.deepEqual(await a('fields'),[on(4170),on(4170),on(3150),on(2650),on(3220),{...hang,height:5991},hang])
+  assert.deepEqual(await a('tower'),Array(4).fill(on(10400)))
   const maps=await b('maps')
   assert.deepEqual(Object.fromEntries(maps.map(([id,height])=>[id,height])),{
     home:5.82,office2:5,vale:5.6,marvelhq:5.6,marvelcity:6.8,yangmei:5,marvelspace:5.7,
-    onepiece:5.8,infinity:8.6,budokai:9,sanctuary:10,mugen:7.6,hunter:10,canyon:6.5,harbor:6.5,park:7.4,market:8.6,bunker:5.15,taipei:8.8
+    onepiece:5.8,infinity:8.6,budokai:9,sanctuary:10,mugen:7.6,hunter:10,canyon:6.5,harbor:6.5,park:7.4,market:8.6,bunker:5.15,taipei:14
   })
   console.log('PASS 24 bell approaches, 6 fields, 19 high double jumps and ceilings',JSON.stringify(maps))
 }
