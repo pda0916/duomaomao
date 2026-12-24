@@ -66,10 +66,54 @@ function openVisits(file){
     FROM scores a WHERE kind=? ORDER BY points DESC,name LIMIT 10 OFFSET ?`)
   db.exec('CREATE TABLE IF NOT EXISTS campaigns (id TEXT PRIMARY KEY, data TEXT NOT NULL)')
   const loadHero=db.prepare('SELECT data FROM campaigns WHERE id=?'),saveHero=db.prepare('INSERT OR REPLACE INTO campaigns VALUES(?,?)')
+  // Separate namespace: nickname lookup can never return a private campaign, device ID or visit.
+  const migrate=!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='chapter_profiles'").get()
+  if(migrate)db.exec('BEGIN IMMEDIATE')
+  db.exec('CREATE TABLE IF NOT EXISTS chapter_profiles (name TEXT PRIMARY KEY, data TEXT NOT NULL)')
+  const getChapter=db.prepare('SELECT data FROM chapter_profiles WHERE name=?')
+  const putChapter=db.prepare('INSERT OR REPLACE INTO chapter_profiles VALUES(?,?)')
+  function chapter(name,update){
+    if(typeof name!=='string')return null
+    name=name.trim().normalize('NFC')
+    if(!chatField(name,12))return null
+    const old=JSON.parse(getChapter.get(name)?.data||'null')
+    if(!update)return old
+    // Never replace another device's newer painting on an ordinary progress save.
+    if(!old&&!update.art)return null
+    const repaint=!!update.art&&(!old||update.artVersion===old.artVersion)
+    const clears=update.clears.map((n,i)=>Math.max(n,old?.clears[i]||0))
+    const artVersion=(old?.artVersion||0)+(repaint?1:0)
+    const art=repaint?Object.fromEntries(['head','torso','armL','armR','legL','legR'].map(p=>[p,update.art[p]])):old.art
+    const data={name,clears,art,artVersion}
+    putChapter.run(name,JSON.stringify(data))
+    return data
+  }
+  if(migrate){
+    try{
+      // Merge duplicate legacy names by per-stage maximum, not sum. Choose the
+      // most advanced painting (newest row on a tie). Leave the originals intact.
+      const best=new Map()
+      for(const {data} of db.prepare("SELECT data FROM campaigns WHERE json_extract(data,'$.type')='color1' ORDER BY rowid").iterate()){
+        const v=JSON.parse(data),name=v.name.trim().normalize('NFC')
+        const xp=v.clears.reduce((s,n,i)=>s+(n?[120,160,210][i]+40*(n-1):0),0)
+        if(xp>=(best.get(name)??0)){
+          v.artVersion=chapter(name)?.artVersion||0
+          best.set(name,xp)
+        }
+        chapter(name,v)
+      }
+      db.exec('COMMIT')
+    }catch(e){db.exec('ROLLBACK');throw e}
+  }
   return {
+    chapter,
     campaign(id,data){
       if(typeof id!=='string'||!(/^[a-f0-9]{32}$/).test(id))return
-      if(data)saveHero.run(id,JSON.stringify(data))
+      if(data){
+        saveHero.run(id,JSON.stringify(data))
+        // Old cached clients still write to their own device slot.
+        if(data.type==='color1')chapter(data.name,{art:data.art,clears:data.clears})
+      }
       else return JSON.parse(loadHero.get(id)?.data||'null')
     },
     recordScores(round,rows){
@@ -226,6 +270,9 @@ async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
     await page.addScriptTag({content:testKey?lib.replace(/const signingKey=.*?;/,'const signingKey='+JSON.stringify({kty:identity.kty,x:identity.x,y:identity.y,crv:identity.crv})+';').replace('duomaomao/pda0916/pc1/',namespace):lib})
     await page.exposeBinding('campaignDB',({frame},id,data)=>{
       if(frame===page.mainFrame())return visits.campaign(id,data)
+    })
+    await page.exposeBinding('chapterDB',({frame},name,data)=>{
+      if(frame===page.mainFrame())return visits.chapter(name,data)
     })
     for(const f of ['siege-world.js','server/siege.js','server/adventure.js','server/controller.js'])await page.addScriptTag({content:read(f)})
     await page.evaluate(args=>window.startDesk(...args),[identity,relay,roomsMax,testKey?namespace+'chat':'duomaomao/pda0916/chat'])
