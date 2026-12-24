@@ -50,6 +50,39 @@ window.Capital=(()=>{
     add(x+Math.cos(a)*b,h*(.98-.13*(j%3))+rand()*.23,z+Math.sin(a)*b,.9,.82,.92,(pink?[0xf97999,0xffb2cf,0xffdae2]:[0x489939,0x76bf36,0x247644])[j%3],1)
    }
   }
+  if(window.Capital.army){
+
+   for(const s of [-1,1]){
+    for(let i=0;i<24;i++){
+     const z=47-4*i
+     add(s*3.52,.009,z,.16,.024,3.98,0xe9bd82)
+     add(s*3.72,.009,z,.2,.027,3.98,0x59453a)
+     if(i%3!==0)continue
+     const x=s*4.15
+     add(x,1.92,z,.086,3.84,.086,wood)
+     add(x,3.52,z,1.14,.08,.08,gold)
+     add(x,2.58,z,.88,1.88,.062,red)
+     for(const r of [-1,1])add(x+r*.37,2.59,z,.04,1.83,.08,gold)
+     add(x,2.73,z,.55,.55,.08,gold,0,.785)
+     add(x,2.73,z,.36,.36,.094,red,0,.785)
+     add(x,3.93,z,.17,.27,.17,gold,1)
+     add(x,.19,z,.52,.38,.52,tile)
+    }
+    for(const z of [35,22,7,-10,-27]){
+     const x=5.7*s
+     tree(x,z,2.45,z===35||z===7)
+     for(let j=0;j<6;j++){
+      const u=x+s*(j%3)*.71,v=z+1.5+Math.floor(j/3)*.72
+      add(u,.36,v,.69,.72,.69,0xa36536)
+      for(const t of [-1,1]){
+       add(u+t*.25,.36,v,.055,.76,.72,0x593723)
+       add(u,.36,v+t*.25,.72,.76,.055,0x593723)
+      }
+     }
+    }
+   }
+   for(const s of [-1,1]){for(let i=0;i<18;i++){flag(s*5.4,0,44-i*5);tree(s*(44+rand()*5),46-i*5,2+rand()*2,i%6===0)}for(let i=0;i<30;i++)add(s*(53+rand()*6),4,i*4-60,13,8+rand()*13,12,0x54746a,2)}
+  }else{
   add(0,-.06,0,58,.12,50,0x79b650)
   add(0,.007,8.8,3.4,.012,22,0xe9ba80)
   add(0,.008,-9.5,35,.014,14,0xd3b48e)
@@ -60,7 +93,9 @@ window.Capital=(()=>{
    const x=rand()*50-25
    if(Math.abs(x)>1.2)add(x,.08,4.4+s*(1.86+rand()*.21),.38+rand()*.36,.29,.45,0x839080,1)
   }
-  for(const [x,z,w,d,h,k,y] of cover){
+  }
+  for(const [x,z,w,d,h,k,y=0] of cover){
+   if(k==='cargo')continue
    if(k==='tree'){tree(x,z,h,rand()<.48);continue}
    if(k==='bridge'){for(let i=0;i<23;i++)add(0,.106,2.49+i*.174,2.13,.09,.167,i%2?0xae6536:0xc7824e);continue}
    if(k==='rail'){for(let i=0;i<7;i++)add(x,.36,z-1.8+i*.6,.1,.55,.1,wood)
@@ -82,6 +117,27 @@ window.Capital=(()=>{
     continue
    }
    const top=y+h
+   if(window.Capital.army){
+    for(const r of [-1,1]){
+     const side=x+r*(w/2+.05)
+     for(let j=-2;j<=2;j++){
+      const v=z+j*d*.18
+      add(side,top-.86,v,.12,1.1,d*.164,wood)
+      add(side+r*.07,top-.86,v,.06,.89,d*.14,0xffb545)
+      for(const t of [-1,1])add(side+r*.115,top-.86,v+t*.1,.05,.92,.043,wood)
+      add(side+r*.115,top-.86,v,.05,.06,d*.154,wood)
+     }
+     for(let j=0;j<3;j++)add(side+r*.16,top-1.54+j*.09,z,.93-j*.22,.12,d+.48,tile)
+     for(const t of [-1,1]){
+      add(side+r*.45,top-1.88,z+t*d*.38,.35,.53,.35,0xff3d16,1)
+      add(side+r*.45,top-2.18,z+t*d*.38,.09,.24,.09,gold)
+     }
+     if(k==='house'){
+      add(side,.22,z,.2,.44,d+.1,0x594641)
+      for(let j=-1;j<=1;j++)add(side,top*.5,z+j*d*.44,.22,top,.17,wood)
+     }
+    }
+   }
    add(x,y+h/2,z,w,h,d,k==='house'?0xf4cb8d:0xa82f1b)
    for(const s of [-1,1]){
     for(let i=-2;i<=2;i++){
@@ -110,6 +166,7 @@ window.Capital=(()=>{
     flag(x-.23,top+.4,z)
    }
   }
+  if(!window.Capital.army){
   for(let j=0;j<72;j++){
    const a=j*Math.PI/36,h=3+rand()*9
    add(32*Math.cos(a),h*.45,29*Math.sin(a),6+rand()*7,h,8,j%2?0x6c9980:0x729ba3,2)
@@ -139,15 +196,16 @@ window.Capital=(()=>{
     add(x,2.8,-18,2,5.6,2,red)
    }
   }
+  }else window.Capital.army.build(root,T)
   const dummy=new T.Object3D()
   for(const [i,rows] of items.entries()){
-   const mesh=new T.InstancedMesh(geo[i],new T.MeshLambertMaterial(),rows.length)
+   const mesh=new T.InstancedMesh(geo[i],window.Capital.grain?new T.MeshPhongMaterial({map:window.Capital.grain,bumpMap:window.Capital.grain,bumpScale:.03,shininess:12,specular:0x24201e}):new T.MeshLambertMaterial(),rows.length)
    rows.forEach(([x,y,z,w,h,d,c,r],j)=>{dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.z=r;dummy.updateMatrix();mesh.setMatrixAt(j,dummy.matrix);mesh.setColorAt(j,new T.Color(c))})
    mesh.castShadow=mesh.receiveShadow=true;root.add(mesh)
   }
   const c=document.createElement('canvas');c.width=512;c.height=144
-  const ctx=c.getContext('2d');ctx.fillStyle='#24223b';ctx.fillRect(0,0,512,144);ctx.fillStyle=ctx.strokeStyle='#ffdb77';ctx.lineWidth=9;ctx.strokeRect(7,7,498,130);ctx.font='bold 108px serif';ctx.textAlign='center';ctx.fillText('長 安',256,110)
+  const ctx=c.getContext('2d');ctx.fillStyle='#24223b';ctx.fillRect(0,0,512,144);ctx.fillStyle=ctx.strokeStyle='#ffdb77';ctx.lineWidth=9;ctx.strokeRect(7,7,498,130);ctx.font='bold 108px serif';ctx.textAlign='center';ctx.fillText(window.Capital.army?'虎牢關':'長 安',256,110)
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
-  const sign=new T.Mesh(new T.PlaneGeometry(2.5,.72),new T.MeshBasicMaterial({map:tex}));sign.position.set(0,2.39,-1.09);root.add(sign)
+  const sign=new T.Mesh(new T.PlaneGeometry(2.5,.72),new T.MeshBasicMaterial({map:tex}));sign.position.set(0,window.Capital.army?3.6:2.39,-1.09);root.add(sign)
  }}
 })()

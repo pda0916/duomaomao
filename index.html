@@ -14158,7 +14158,7 @@ function initBattleFields(){
     const w=createWorld(id,name,tag+"・32 × 24 公尺",[0,9.84],[0,-9.84]);
     w.battleOnly=true;w.thumb=id==="taipei"?taipeiPoster():id==="bunker"?bunkerPoster():thumbs[n];
     w.cover=layout().map(([x,z,w,d,h,type,y=0],i)=>({x,z,w,d,h,type,y,i}));
-    MAP_BOUNDS[id]=id==="taipei"&&capitalTrial()?mapBounds(24,20,height):mapBounds(16,12,height);
+    MAP_BOUNDS[id]=id==="taipei"&&capitalTrial()?(capitalTrial().army?mapBounds(50,50,height):mapBounds(24,20,height)):mapBounds(16,12,height);
     w.finish();
   });
 }
@@ -14520,7 +14520,7 @@ function battleBackdrop(world,readyTex){
   const sky=new THREE.Mesh(new THREE.CylinderGeometry(27,27,world.id==="taipei"?62:37,80,1,true),
     new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,fog:false,toneMapped:false,depthWrite:false}));
   weather.sky(sky);
-  if(capitalTrial())sky.scale.set(1.45,2.5,1.45);
+  if(capitalTrial()?.army){camera.far=210;camera.updateProjectionMatrix();sky.scale.set(3.3,9,3.3)}else if(capitalTrial())sky.scale.set(1.45,2.5,1.45);
   sky.position.y=capitalTrial()?32:world.id==="taipei"?17:12.95;sky.renderOrder=-2;sky.userData.scenery=true;world.root.add(sky);
 }
 // 只暫存選定的場地。背景建立時不掛入場景、不修改碰撞資料，換圖可直接放棄。
@@ -14622,7 +14622,15 @@ function* installField(world,pack){
 }
 function* fieldArtSteps(world){
   if(world.id==="taipei"&&capitalTrial()){
-   capitalTrial().art(world,THREE);battleBackdrop({...world,id:"park"});world.ready=true;return
+   if(capitalTrial().army){
+     const grain=yield* arenaRelief("market"),ground=new THREE.Group()
+     battleFloor({root:ground,cover:[],id:"market"},[],grain)
+     const road=ground.children[0],tex=road.material.map
+     tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(3.6,4.8)
+     road.scale.set(3.6,4.8,1);road.position.y=-.005;world.root.add(road)
+     capitalTrial().grain=grain
+   }
+   capitalTrial().art(world,THREE);battleBackdrop({...world,id:capitalTrial().army?"market":"park"});world.ready=true;return
   }
   if(world.pack){
     try{yield* installField(world,world.pack);return}
@@ -17555,6 +17563,13 @@ function switchWorld(base){
     skyFill.groundColor.setHex(town?0xb98086:forest?0x62877a:indoor?0x928e99:0xc49e84);
     skyFill.intensity=indoor?1.58:forest?1.41:1.24;
     ceilLight.position.set(0,7,0);ceilLight.color.setHex(forest?0xbaffdf:indoor?0xd7eeff:0xffeedf);ceilLight.intensity=indoor?33:17;
+    if(capitalTrial()?.army){
+      scene.fog=new THREE.Fog(0xffcda5,30,108)
+      moonLight.position.set(-55,78,42)
+      Object.assign(moonLight.shadow.camera,{left:-68,right:68,top:67,bottom:-67,far:200})
+      moonLight.shadow.camera.updateProjectionMatrix()
+      moonLight.shadow.normalBias=.036
+    }
     lampLight.position.set(0,4,6);lampLight.color.setHex(town?0xffa970:0xc3f6ff);lampLight.intensity=8;
     return;
   }
@@ -27320,7 +27335,9 @@ function drawWaterGun(k,icon){
   barrel(k===7?tank:trim,77,2.7,7.8);
   barrel(ink,79.7,.3,4);
   // 每款有不同的水箱輪廓和雙側大圖案，遠看也能區分。
-  if(k===1){
+  if(k===1&&capitalTrial()?.army){
+    casing(ink,9,21,62,20,7,1);casing(0x647389,9,20,65,10,7.5,1);casing(trim,61,17,5,4,3,0);
+  }else if(k===1){
     casing(trim,7,13,12,16,8,3);
     casing(tank,13,7,40,16,8,5);
     casing(white,18,9,23,3,6,1);
@@ -28041,6 +28058,7 @@ function hideBattleRadar(){
   radarZoom(false);
 }
 function updateBattleRadar(now){
+  if(capitalTrial()?.army){radarButton.hidden=true;return}
   if(G.phase!=="seekPhase"||G.mpFound||!duel.hp[mp.myId]){
     if(!radarButton.hidden)hideBattleRadar();
     return;
@@ -28100,7 +28118,7 @@ function gaugeInSight(point,checkCover,view){
 // 固定螢幕像素寬度，遠處的血量及敵友標示也能看清楚。
 function duelHeadHealth(view=camera){
   const layer=$("headHp"),viewer=G.mpFound?mp.remotes[specId]?.kid.group.position:playerPos;
-  const hidden=!viewer||G.phase!=="seekPhase"||paintMode;
+  const hidden=!!capitalTrial()?.army||!viewer||G.phase!=="seekPhase"||paintMode;
   if(layer.hidden!==hidden)layer.hidden=hidden;
   if(hidden)return;
   const W=innerWidth,H=innerHeight,active=[],bars=duel.headBars;
@@ -28798,6 +28816,7 @@ function grenadeAvailable(){
     mpHostNow()>=(duel.nextBomb[mp.myId]||0)&&mpHostNow()>=(duel.pendingBomb||0);
 }
 function grenadeControls(show){
+  if(capitalTrial()?.army)show=false;
   if(grenadeButton.hidden===show)grenadeButton.hidden=!show;
   if(!show){cancelGrenade();return}
   const left=grenadeLeft(mp.myId);
@@ -29253,7 +29272,7 @@ function duelSpawnPool(){
 function duelPrepare(msg){
  if(capitalTrial()&&currentBase==='taipei'){
   msg.battle=true;msg.gear={solo:1};msg.hp={solo:DUEL_HP};msg.phase='seekPhase';msg.timeLeft=180;msg.botStates={}
-  msg.spawns.solo=[0,parent.returning ? .55 : 10.4];msg.drops=[];msg.supplies=[]
+  msg.spawns.solo=capitalTrial().army?[0,43]:[0,parent.returning ? .55 : 10.4];msg.drops=[];msg.supplies=[]
   msg.hostNow=Date.now();msg.fightAt=msg.hostNow;msg.endsAt=msg.fightAt+DUEL_MS;return
  }
   const pool=duelSpawnPool(),occupied=[];
@@ -29523,6 +29542,7 @@ function waterFov(dt){
 }
 // 依畫面上的位置挑選最靠近準心的可見對手，瞄準輔助不改變視角。
 function waterSight(firing){
+  if(capitalTrial()?.army&&firing!=="grenade")return capitalTrial().army.aim(playerPos,camera,duelBlocked,prefs.assist,firing);
   const src=playerPos.clone();src.y+=SHOT_Y;
   const dir=camera.getWorldDirection(new THREE.Vector3());
   const eye=camera.position,reach=duelWeapons[duel.gear[mp.myId]||1].range;
@@ -29694,6 +29714,7 @@ function duelStrike(id,request){
 }
 function duelPress(){
   if(!duelReady()||!canWaterAim()||!duel.hp[mp.myId]||Date.now()<duel.next)return;
+  if(capitalTrial()?.army){duel.next=Date.now()+210;if(waterSight(true))duel.hitUntil=performance.now()+130;return}
   const gun=duelWeapons[duel.gear[mp.myId]||1],{face,pitch}=waterSight(true);
   duel.next=Date.now()+gun.delay;
   const msg={type:"battleSwing",face,pitch,at:duel.at,seq:++duel.seq};
@@ -29711,7 +29732,7 @@ function duelPress(){
 
 function duelTick(dt){
  if(capitalTrial()&&currentBase==='taipei'){
-  parent.reportGate(playerPos.x,playerPos.z,playerPos.y)
+  if(capitalTrial().army)capitalTrial().army.tick(dt,playerPos);else parent.reportGate(playerPos.x,playerPos.z,playerPos.y)
   duelGearTick()
   if(!duel.started){duel.started=true;document.body.classList.remove('preparing')}
   advanceWater(dt);advanceGrenades();return
@@ -29843,7 +29864,7 @@ async function chooseSoloTeam(ghost){
 }
 $("soloHuman").onclick=()=>chooseSoloTeam(false);
 $("soloGhost").onclick=()=>chooseSoloTeam(true);
-if(capitalTrial())window.enterCity=()=>{document.querySelector('#menuWrap [data-page="1"]').click();shuffleMaps.solo=false;soloMapId='taipei';prepareGameAssets(true,soloMapId);chooseSoloTeam(false)}
+if(capitalTrial())window.enterCity=()=>{if(capitalTrial().army){Object.assign(duelWeapons[1],{name:"手槍",body:0x27344a,trim:0xe7a842,delay:210});$("mpName").value=$("mpName").value.trim()||"先鋒"}document.querySelector('#menuWrap [data-page="1"]').click();shuffleMaps.solo=false;soloMapId='taipei';prepareGameAssets(true,soloMapId);chooseSoloTeam(false)}
 if(location.search==='?changan'&&window.parent!==window){window.enterShip=()=>{document.querySelector('#menuWrap [data-page="1"]').click();shuffleMaps.solo=false;soloMapId="onepiece";prepareGameAssets(true,soloMapId);chooseSoloTeam(false)};}
 function startSoloBattle(ghost,field=shuffleMaps.solo?drawMap(true,previousSoloField||currentBase):soloMapId||sharedMapId){
   ensureAudio();
@@ -31281,7 +31302,7 @@ function applyRenderBudget(crowded){
   }
   light.radius=full?2.4:fine?2.1:1.25;
   light.bias=arena?-.00018:-.00009;light.normalBias=arena?.014:.009;
-  light.camera.far=arena?78:64;light.camera.updateProjectionMatrix();
+  light.camera.far=capitalTrial()?.army?200:arena?78:64;light.camera.updateProjectionMatrix();
   $("detail").value=detail;
   if(renderer.shadowMap.enabled!==hadShadows)scene.traverse(function(m){if(m.material)m.material.needsUpdate=true;});
   fitCamera();
@@ -32120,7 +32141,7 @@ function show(i){
   siege.dataset.loading='1'
   siege.textContent='三國突圍載入中…'
   const script=document.createElement('script')
-  script.src='siege-home.js?v=1219-364'
+  script.src='siege-home.js?v=hulao1'
   script.onerror=()=>{delete siege.dataset.loading;siege.textContent='無法載入，請再點一次三國'}
   document.head.append(script)
  }
