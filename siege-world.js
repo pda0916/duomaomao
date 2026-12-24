@@ -2,8 +2,33 @@
 window.Marches=(()=>{
  const names='桃園村 汜水關 虎牢關 洛陽 官渡 長坂坡 赤壁 荊州 五丈原 長安 成都 漢中 襄陽 許昌 建業 北平 下邳 合肥 陳倉 鄴城'.split(' ')
  const generals='張角 華雄 呂布 董卓 袁紹 張遼 曹操 關羽 司馬懿 曹丕 劉備 魏延 徐晃 典韋 孫權 公孫瓚 張飛 甘寧 夏侯淵 張郃'.split(' ')
- const towns=names.map((name,i)=>({name,i,boss:generals[i],lv:1+i*5,x:((Math.floor(i/5)%2?4-i%5:i%5)-2)*120,z:180-Math.floor(i/5)*120}))
- const nearest=(x,z)=>towns.reduce((a,b)=>Math.hypot(a.x-x,a.z-z)<Math.hypot(b.x-x,b.z-z)?a:b)
+ // Coordinates are shared by the field, overview, radar and authoritative room.
+ const X=920,Z=1140
+ const sites=[[624,-632],[260,-234],[-110,-289],[-501,-168],[218,-716],[0,278],[527,695],[-140,734],[-710,-626],[-514,-978],[-708,853],[-738,347],[-365,155],[735,-146],[706,978],[574,-995],[726,309],[365,136],[-132,-940],[-148,-558]]
+ const towns=names.map((name,i)=>({name,i,boss:generals[i],lv:1+i*5,x:sites[i][0],z:sites[i][1]}))
+ const nearest=(x,z)=>{
+  let best=Infinity,result
+  for(const t of towns){const d=(x-t.x)**2+(z-t.z)**2;if(d<best){result=t;best=d}}
+  return result
+ }
+ const roads=[]
+ for(const route of [[0,1,2,3,12,5,6,7,10,11,8,9,18,15,0],[0,4,19,8,3,2],[15,4,1,13,16,14,6],[19,2,12,11,3],[18,19],[9,19],[1,17,16],[13,17,5,7],[17,6],[11,7]]){
+  for(let i=1;i<route.length;i++){
+   const a=towns[route[i-1]],b=towns[route[i]]
+   if(!roads.some(r=>(r.a===b&&r.b===a)||(r.a===a&&r.b===b)))roads.push({a,b})
+  }
+ }
+ const river=x=>514+54*Math.sin(x*.01)+24*Math.sin(x*.021)
+ const smooth=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n)}
+ function elevation(x,z,t=nearest(x,z)){
+  const d=Math.sqrt((x-t.x)**2+(z-t.z)**2)
+  if(d<68)return 0
+  const hill=1+Math.sin(x*.025+z*.016)*Math.cos(z*.022)+.48*Math.sin(x*.051)*Math.sin(z*.059)
+  return (2+hill*hill*(3.2+2.8*smooth((-x-250)/260)))*smooth((d-68)/103)*smooth((Math.abs(z-river(x))-24)/85)
+ }
+ const inside=(x,z)=>Math.abs(x)<X&&Math.abs(z)<Z
+
+
  function blocks(t){
   const list=[],add=(x,z,w,d,h,k)=>list.push({x:x+t.x,z:z+t.z,w,d,h,k})
   for(const s of [-1,1]){
@@ -21,13 +46,26 @@ window.Marches=(()=>{
   }
   if(t.i%3===1)for(let n=0;n<5;n++)add((t.i%2?1:-1)*(13+n*2),17,2,7,n+1,'step')
   if(t.i%3===2)for(const s of [-1,1])add(22*s,36,6,7,7,'tower')
+  for(const side of [-1,1]){
+   const avenue=side===1?1:t.i%3
+   for(let n=0;n<3;n++){
+    const ax=side*(30+avenue*4),az=32-n*16
+    add(ax,az,8+avenue,8,4+n+avenue,'house')
+   }
+   add(side*10,36,6,3,2.9,'stall')
+   add(side*11,23,6,3,2.9,'stall')
+   add(side*44,-25,6,7,9,'tower')
+   add(side*43,0,5,20,3,'terrace')
+  }
   add(0,-39,21,7,7,'hall')
   return list
  }
  for(const t of towns)t.blocks=blocks(t)
  function floor(x,z,r=.32){
-  let h=0
-  for(const b of nearest(x,z).blocks)if(Math.abs(x-b.x)<b.w/2+r&&Math.abs(z-b.z)<b.d/2+r)h=Math.max(h,b.h)
+  const t=nearest(x,z)
+  let h=elevation(x,z,t)
+  if(Math.abs(x-t.x)>55||Math.abs(z-t.z)>55)return h
+  for(const b of t.blocks)if(Math.abs(x-b.x)<b.w/2+r&&Math.abs(z-b.z)<b.d/2+r)h=Math.max(h,b.h)
   return h
  }
  const level=xp=>Math.min(100,1+Math.floor(xp/100))
@@ -96,5 +134,5 @@ window.Marches=(()=>{
    }
   }
  }
- return {towns,nearest,floor,level,tick}
+ return {X,Z,inside,roads,elevation,river,towns,nearest,floor,level,tick}
 })()

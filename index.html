@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-363">
+<meta name="build-version" content="1219-364">
 <meta name="description" content="玩 3D 躲貓貓，塗上保護色躲起來，或拿起水槍分隊對戰！可以單人挑戰電腦，也能開房邀朋友一起玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="躲貓貓" />
@@ -475,7 +475,7 @@ if(!wifiEntry){
     get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
   }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-363";
+  script.src="game-assets.js?v=1219-364";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1292,7 +1292,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-363</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-364</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6388,7 +6388,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-363"></script>
+<script src="arena.js?v=1219-364"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -25093,7 +25093,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-363）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-364）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -25402,6 +25402,26 @@ function pcHandleRoomPacket(s,env){
   if((m.type==="lobby"||m.type==="welcome")&&mp.phase==="lobby"&&pcManager()&&!manager&&!s.prep){
     mpAutoJoinHide();
   }
+}
+window.campaignCast={
+  make(armed){
+    const kid=makeKid({body:0xffffff,pants:0xffffff,skin:0xffffff,hair:0xffffff,scale:1.2})
+    if(armed){
+      const grip=makeGunGrip(kid.armL)
+      equipDuelHand(grip,1);grip.visible=true;kid.campaignGrip=grip
+    }
+    return kid
+  },
+  step(kid,moving,phase,dt,pitch,firing){
+    animateKid(kid,moving,phase,dt,false,null)
+    if(kid.campaignGrip){
+      const recoil=firing?Math.max(0,1-performance.now()%190/100):0
+      kid.armL.rotation.x=-1.04-.45*pitch-.085*recoil
+      kid.campaignGrip.gear.rotation.x=-kid.armL.rotation.x-pitch-recoil*.12
+      kid.campaignGrip.gear.position.z=-.06*recoil
+    }
+  },
+  badge:()=>gunBadge(1)
 }
 window.campaignTransport={directory:()=>pcDirectory,inbox:()=>pcInbox,socket:s=>pcReadySocket(s),sync:mpSyncLobbyFeeds}
 function pcReadySocket(s){
@@ -32047,11 +32067,11 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<link rel="stylesheet" href="wifi.css?v=1219-363">
-<script src="wifi-game.js?v=1219-363"></script>
-<script src="wifi-offline.js?v=1219-363"></script>
-<script src="wifi-link.js?v=1219-363"></script>
-<script src="wifi.js?v=1219-363"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-364">
+<script src="wifi-game.js?v=1219-364"></script>
+<script src="wifi-offline.js?v=1219-364"></script>
+<script src="wifi-link.js?v=1219-364"></script>
+<script src="wifi.js?v=1219-364"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -32076,7 +32096,7 @@ function show(i){
   siege.dataset.loading='1'
   siege.textContent='三國突圍載入中…'
   const script=document.createElement('script')
-  script.src='siege-home.js?v=1219-363'
+  script.src='siege-home.js?v=1219-364'
   script.onerror=()=>{delete siege.dataset.loading;siege.textContent='無法載入，請再點一次三國'}
   document.head.append(script)
  }
@@ -32110,7 +32130,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-363";
+  var BUILD="1219-364";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

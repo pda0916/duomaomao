@@ -15,6 +15,7 @@ window.siegeDesk=(()=>{
   if(m.op==='list')return send({rooms:[...rooms.values()].filter(r=>r.open&&r.players.size<4).map(r=>[r.id,[...r.players][0].name,r.players.size])})
   if(m.op==='leave'){c.departed=true;return leave(c)}
   if(c.departed)return
+  if(m.op==='start'&&m.world!==364)return send({error:'三國地圖已更新，請重新整理網頁'})
   if(m.op==='start'&&!c.hero&&!c.busy){
    if(!/^[a-f0-9]{32}$/.test(String(m.key))||typeof m.key!=='string'||typeof m.name!=='string'||!m.name.trim()||typeof m.art!=='string'||!/^([0-9ab]){256}$/.test(m.art))return
    c.busy=true
@@ -40,7 +41,7 @@ window.siegeDesk=(()=>{
   if(!p||m.op!=='move'||![m.x,m.y,m.z,m.yaw,m.pitch].every(Number.isFinite))return
   p.seen=Date.now()
   if(m.reset!==p.reset||p.hp<=0)return
-  if(Math.abs(m.x)<=300&&Math.abs(m.z)<=240&&m.y>=0&&m.y<20&&Math.hypot(p.x-m.x,p.z-m.z)<12){
+  if(M.inside(m.x,m.z)&&m.y>=0&&m.y<65&&Math.hypot(p.x-m.x,p.z-m.z)<12){
    Object.assign(p,{x:m.x,y:m.y,z:m.z,yaw:m.yaw,pitch:m.pitch,fire:!!m.fire,throw:p.throw||!!m.bomb})
   }
  }

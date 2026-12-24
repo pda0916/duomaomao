@@ -10,14 +10,14 @@ function openMarches({hero,colors,get,progress,join}){
  const send=m=>link?.relay(JSON.stringify({siege:challenge,...m}),m.op==='move')
  function close(){
   if(done)return
-  done=true;clearInterval(timer);clearInterval(watch)
+  done=true;current=null;clearInterval(timer);clearInterval(watch)
   if(challenge)send({op:'leave'})
   if(link)setTimeout(()=>link.close(),400)
   window.siegeRoute=null;window.siegeConnecting=false;net.sync()
-  info.onclose=null;game?.destroy();progress()
+  info.onclose=null;list.replaceChildren();game?.destroy();progress()
  }
  current=close
- info.onclose=()=>{if(!game)close()}
+ info.onclose=()=>{list.replaceChildren();if(!game)close()}
  function button(text,fn){
   const b=document.createElement('button');b.textContent=text;b.style.cssText='display:block;width:100%;margin:6px 0;min-height:44px'
   b.onclick=fn;list.append(b)
@@ -47,7 +47,7 @@ function openMarches({hero,colors,get,progress,join}){
  async function connect(req){
   if(started)return
   started=req.op==='start'
-  pending=started?{...req,key,name:hero.name,art:hero.art,open:hero.open}:req
+  pending=started?{...req,world:364,key,name:hero.name,art:hero.art,open:hero.open}:req
   list.replaceChildren();note.textContent='連線中…';last=Date.now()
   clearInterval(watch)
   watch=setInterval(()=>{if(Date.now()-last>10000)fail('戰場連線中斷，請重新進入')},500)
@@ -79,7 +79,21 @@ function openMarches({hero,colors,get,progress,join}){
  info.showModal()
  if(join)return connect({op:'list'})
  const wins=Number(localStorage.getItem('marchWins'))
- for(const t of M.towns)button((wins&(1<<t.i)?'★ ':'')+t.name+' · '+t.boss+'　建議 Lv.'+t.lv,()=>connect({op:'start',town:t.i}))
+ get('Heading').textContent='天下輿圖 · 點選出發地'
+ const map=document.createElement('section')
+ list.append(map)
+ let chosen=M.towns[0]
+ function select(t){
+  chosen=t
+  note.textContent=t.name+' · 守將 '+t.boss+' · 建議 Lv.'+t.lv
+  action.textContent='出征 · '+t.name
+  for(const b of map.querySelectorAll('button'))b.style.background=+b.dataset.index===t.i?'#ab3723':'#142035ea'
+ }
+ MarchLand.atlas(map,select,i=>wins&(1<<i))
+ button('出征',()=>connect({op:'start',town:chosen.i}))
+ const action=list.lastChild
+ action.id='marchStart';action.style.background='linear-gradient(#ffe298,#f5a229)';action.style.color='#472410'
+ select(chosen)
 }
 window.openMarches=openMarches
 
@@ -107,7 +121,7 @@ function play(hero,colors,initial,send,close){
  <div class="pad"><button style="right:0;bottom:0;background:#28b89b">跳躍</button><button style="right:72px;bottom:0;background:#d58a31">爬</button>
  <button style="right:12px;bottom:75px;width:88px;height:88px;background:#1285d9">發射</button>
  <button style="right:0;bottom:170px;width:54px;height:54px;font-size:13px">手榴彈</button></div>`
- const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(63,1,.08,185)
+ const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.12,320)
  const canvas=renderer.domElement
  root.prepend(canvas)
  const $=s=>root.querySelector(s),[exit,jumpBtn,climbBtn,shoot,gren]=root.querySelectorAll('button')
@@ -115,31 +129,22 @@ function play(hero,colors,initial,send,close){
  let waypoint=null
  const world=document.createElement('section')
  world.hidden=true
- world.style.cssText='position:absolute;inset:26% 3% auto;background:#0e263cf2;border-radius:18px;padding:10px;text-align:center;color:#ffdd99'
- world.innerHTML='<div>天下輿圖 · 點城池導航</div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin:8px 0"></div><small>★ 本場攻克　·　點雷達收起</small>'
+ world.style.cssText='position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(94%,420px);background:#0e263cf2;border-radius:18px;padding:10px;text-align:center;color:#ffdd99'
+ world.innerHTML='<div>天下輿圖 · 點城池導航</div><article></article><small>藍點是你 · ★ 本場攻克</small><button style="position:static;display:block;margin:5px auto 0">收起</button>'
  root.append(world)
- for(const t of M.towns.slice().sort((a,b)=>a.z-b.z||a.x-b.x)){
-  const b=document.createElement('button')
-  b.style.cssText='position:static;font-size:12px;border-radius:9px;min-width:0;padding:4px 0;white-space:pre-line'
-  b.dataset.index=t.i
-  b.onclick=()=>{waypoint=t;world.hidden=true}
-  world.children[1].append(b)
- }
+ world.querySelector('button').onclick=()=>world.hidden=true
  $('.radar').style.pointerEvents='auto'
  $('.radar').onclick=()=>{
   world.hidden=!world.hidden
-  for(const b of world.querySelectorAll('button')){
-   const t=M.towns[b.dataset.index]
-   b.textContent=t.name+'\n'+(state.cleared.includes(t.i)?'★':'Lv.'+t.lv)
-   b.style.background=M.nearest(x,z)===t?'#0c836e':'#253f59'
-  }
+  if(!world.hidden)MarchLand.atlas(world.querySelector('article'),t=>{waypoint=t;world.hidden=true},i=>state.cleared.includes(i),{x,z})
  }
  const radar=$('.radar').getContext('2d')
  const sky=0x94d7ff
- scene.background=new T.Color(sky);scene.fog=new T.Fog(sky,56,145)
- scene.add(new T.HemisphereLight(0xfffaff,0xffdeba,1.75))
+ scene.background=new T.Color(sky);scene.fog=new T.Fog(0xdceaf4,72,214)
+ scene.add(new T.HemisphereLight(0xfffaff,0xffdeba,1.48))
  const sun=new T.DirectionalLight(0xffefc0,2);sun.position.set(20,40,18);scene.add(sun)
- const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(.5,12,9),mats=new Map()
+ const land=MarchLand.build(scene,sun,renderer)
+ const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(.5,9,7),mats=new Map()
  function mat(color){
   if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}))
   return mats.get(color)
@@ -148,21 +153,71 @@ function play(hero,colors,initial,send,close){
   const m=new T.Mesh(round?sphere:cube,mat(c));m.position.set(x,y,z);m.scale.set(w,h,d);g.add(m);return m
  }
  // Batch static buildings and scenery by shape with per-instance colour.
- const batches=[[],[]],dummy=new T.Object3D()
+ let batches=[[],[]],dummy=new T.Object3D()
  function add(c,x,y,z,w,h,d,round=false){batches[+round].push([c,x,y,z,w,h,d])}
- add(0x83b95a,0,-.2,0,602,.4,482)
+
  for(const t of M.towns){
   const {x,z,i}=t,roof=[0x315776,0x853e31,0x2a5260,0x46506d][i%4]
-  add([0x92bc62,0xd9bd83,0x99ae69,0xbcccb5][Math.floor(i/5)],x,-.02,z,119.99,.052,119.99)
-  add(0xd9b87f,x,.01,z,12,.02,120)
-  add(0xe3c58e,x,.025,z,120,.02,8)
+  add(0xd9b87f,x,.01,z,12,.02,92)
+  add(0xe3c58e,x,.025,z,92,.02,8)
   add(0xd4bb91,x,.04,z-23,47,.02,22)
   for(let j=-5;j<=5;j++){
    for(const side of [-1,1])add(0xb3865d,x+side*5.85,.038,z+j*10,.22,.026,9.6)
    add(0xcfa872,x,.029,z+6+j*4,11,.009,.08)
   }
+  // Gate, tiled eaves, banners, stall canopies and roadside peach trees.
+  const stripe=[0xa02325,0x096375,0x3c468c,0x822359][i%4]
+  add(0x973428,x,5.45,z-12,10,1.5,3)
+  add(roof,x,6.65,z-12,12,.55,5)
+  const courses=1+(i%3)
+  for(let n=0;n<courses;n++){
+   const y=6.9+n*2.45,w=9-n*1.4
+   add(0x9e3123,x,y+.69,z-12,w,1.38,3.2)
+   for(let j=-3;j<=3;j++){
+    add(0x472e2c,x+j*w/7,y+.67,z-10.36,w/9,1.1,.12)
+    add(0xffc763,x+j*w/7,y+.7,z-10.28,w/11,.73,.12)
+    add(0x693315,x+j*w/7,y+.7,z-10.19,.08,.77,.1)
+   }
+   for(let j=0;j<5;j++){
+    add(roof,x,y+1.44+j*.2,z-12,w+2.8-j*.86,.24,5-j*.93)
+   }
+   for(const dir of [-1,1]){
+    for(const r of [-1,1])add(roof,x+dir*(w/2+1.22),y+1.7,z-12+r*2.15,.72,.55,.77)
+    add(0xf1b64c,x+dir*w*.31,y+2.5,z-12,.34,.52,.34,true)
+   }
+  }
+  for(const side of [-1,1]){
+   add(stripe,x+side*4.35,3.5,z-9.25,.96,3.8,.09)
+   add(0xffc454,x+side*4.35,2,z-9.18,.98,.19,.1)
+   for(const n of [0,1,2,3]){
+    if(i!==0&&i%4===1)continue
+    const u=x+side*(7.7+(n%2)*2.3),v=z+30-n*12
+    add(0x653727,u,2.2,v,.48,4.4,.48)
+    if(i===0||i===3)for(let q=0;q<28;q++){
+     const a=q*2.4
+     add(q%3?0xffb4cf:0xffe8ee,u+2.8*Math.cos(a),4.45+Math.sin(q*7)*1.25,v+1.48*Math.sin(a),.65,.64,.66,true)
+    }
+    for(let k=-1;k<=1;k++)add(i===0||i===3?[0xf996b5,0xffbdd3,0xe77599][k+1]:[0x619745,0x9bbd4e,0x438753][k+1],u+k*1.35,4.9-Math.abs(k)*.8,v+k*.6,3.2,3.3,3.5,true)
+   }
+   for(const n of [0,1,2,3,4]){
+    const u=x+side*6.25,v=z+39-n*12
+    add(0x72362a,u,1.55,v,.14,3.1,.14)
+    add(0x563126,u-side*.34,3.1,v,1.12,.14,.15)
+    add(0xf63d21,u-side*.74,2.55,v,.61,.88,.61,true)
+    add(0xffcb5b,u-side*.74,2.06,v,.16,.34,.16)
+   }
+  }
   for(const b of t.blocks){
    const {x,z,w,h,d,k}=b
+   if(k==='stall'){
+    for(const s of [-1,1])for(const r of [-1,1])add(0x6b3526,x+s*2.75,1.34,z+r*1.25,.16,2.68,.16)
+    for(let n=0;n<10;n++){
+     add(n%2?stripe:0xffda87,x-2.79+n*.62,2.73,z,.62,.36,3.45)
+     add(n%2?0xe45024:0xfaaa23,x-2.7+n*.6,1.27,z+.3,.52,.52,.52,true)
+    }
+    add(0x9e5730,x,.5,z,5.75,1,2.75)
+    continue
+   }
    if(k==='crate'||k==='rock'){
     add(k==='crate'?0xaa6031:0x86908c,x,h/2,z,w,h,d)
     if(k==='crate')for(const s of [-1,1])add(0x623c26,x+s*.72,h/2,z,.13,h+.05,d+.05)
@@ -171,7 +226,21 @@ function play(hero,colors,initial,send,close){
    const house=['house','tower','hall'].includes(k)
    add(house?0xffe3ba:0x8b929e,x,h/2,z,w,h,d)
    if(k==='wall')for(let j=0;j<Math.max(w,d);j+=2)add(0x697181,x+(w>d?j-w/2:0),h+.2,z+(d>w?j-d/2:0),1,.4,1)
-   if(!house)continue
+   if(!house){
+    if(k==='wall')for(let j=1;j<h;j++)add(0x59657a,x,j,z,w+.04,.062,d+.04)
+    continue
+   }
+   for(const s of [-1,1]){
+    add(0xe4aa52,x,h-.73,z+s*.5*d,w+.42,.16,.43)
+    for(const r of [-1,1]){
+     add(roof,x+s*w/2,h-.1,z+r*d/2,1.25,.49,1.2)
+     add(0xffbd50,x+s*w/2,h+.24,z+r*d/2,.28,.38,.28,true)
+    }
+   }
+   if(k==='hall'||k==='tower'){
+    add(0xa73021,x,h*.66,z,w+.8,.35,d+.8)
+    add(roof,x,h*.66+.28,z,w+1.45,.3,d+1.45)
+   }
    add(0x594339,x,h-.9,z,w+.2,.18,d+.21)
    for(const side of [-1,1])for(let j=-1;j<=1;j++){
     add(0x543532,x+side*(w/2+.02),h*.46,z+j*d*.31,.18,h*.88,.15)
@@ -195,50 +264,69 @@ function play(hero,colors,initial,send,close){
    add(0x805230,u,1.6,v,.5,3.2,.5)
    add([0x338f51,0x68ab42,0xf499a4,0xe89835][(j+i)%4],u,3.6,v,3.5,4,3.5,true)
   }
+  flush()
  }
- for(let i=0;i<100;i++)add(0x679880,(i%25-12)*(i<50?28:0)+(i>=50?(i<75?-330:330):0),-3,i<50?(i<25?-275:275):(i%25-12)*24,70,45+i%7*9,70,true)
+ for(let i=0;i<16;i++)for(let j=0;j<19;j++){
+  for(let n=0;n<26;n++){
+   const u=-M.X+i*115+((n*73+j*13)%115),v=-M.Z+j*120+((n*n*23+i*29)%120),t=M.nearest(u,v)
+   if(Math.hypot(u-t.x,v-t.z)<65||Math.abs(v-M.river(u))<26)continue
+   const h=M.elevation(u,v,t)
+   if(h>15){add(v<-780?0xc0d8db:0x657570,u,h-3,v,14,14,14,true);continue}
+   add(0x67412a,u,h+2,v,.61,4,.61)
+   add(n%2?0x367e56:0x77992a,u,h+5,v,4,6,4,true)
+  }
+  if(j%2===1||j===18)flush()
+ }
+ function flush(){
  for(const [i,items] of batches.entries()){
+  if(!items.length)continue
   const mesh=new T.InstancedMesh(i?sphere:cube,mat(0xffffff),items.length)
   items.forEach(([c,x,y,z,w,h,d],n)=>{dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.updateMatrix();mesh.setMatrixAt(n,dummy.matrix);mesh.setColorAt(n,new T.Color(c))})
+  mesh.castShadow=mesh.receiveShadow=true
   scene.add(mesh)
  }
+ batches=[[],[]]
+ }
  function doll(enemy,boss,own){
-  const g=new T.Group(),white=0xfffaf2
+  const g=new T.Group()
   scene.add(g)
-  part(g,0x997648,0,.068,0,1.05,.038,.65,true)
-  const body=own?colors[parseInt(hero.art[136],16)]:enemy?0xc34b30:0x17afa5
-  part(g,white,0,1.52,0,.73,.74,.73,true)
-  part(g,body,0,.9,0,.65,.84,.52,true)
-  for(const s of [-1,1]){
-   part(g,white,s*.17,.34,0,.27,.67,.31,true)
-   part(g,white,s*.36,.94,-.08,.22,.61,.26,true)
-   part(g,0x292637,s*.135,1.51,-.338,.065,.11,.05,true)
-  }
+  const kid=campaignCast.make(!enemy)
+  kid.group.rotation.y=Math.PI
+  kid.group.traverse(o=>{if(o.isMesh)o.castShadow=true})
+  g.add(kid.group);g.userData.kid=kid
   if(enemy){
    part(g,boss?0xd69424:0x353a51,0,1.81,0,.87,.4,.87,true)
    part(g,0xe43b24,0,2.07,0,.18,.36,.22,true)
    part(g,0xd5e7ed,.48,1.25,-.3,.12,boss?2.7:1,.12)
    part(g,0xa97533,-.4,1,-.27,.46,.58,.16,true)
    if(boss)g.scale.setScalar(1.45)
-  }else{
-   part(g,0x1293ec,.43,1.1,-.4,.28,.29,.97)
-   part(g,0xffb426,.43,1.1,-.9,.26,.25,.13)
+   part(g,boss?0x973222:0x28344d,0,.94,0,.59,.76,.47,true)
+   part(g,0xd39d43,0,.82,0,.61,.095,.49,true)
+   part(g,boss?0x8f1c22:0xffc542,0,1.22,0,.58,.2,.54,true)
+   part(g,0x783415,-.4,1,-.32,.35,.46,.15,true)
   }
   return g
  }
  function mount(g){
-  for(const m of g.children.slice(1))m.position.y+=.72
+  for(const m of g.children)m.position.y+=.72
   part(g,0x994327,0,.85,0,.96,.94,1.9,true)
   part(g,0xb44924,0,1.42,-.92,.64,.9,.76,true)
   for(const s of [-1,1])for(const r of [-1,1])part(g,0x5d291f,s*.28,.4,r*.63,.21,.8,.2)
  }
  const me=doll(false,false,true),actors=new Map()
- const texture=new T.CanvasTexture(document.getElementById('sgIcon'));texture.magFilter=T.NearestFilter
- const patch=new T.Mesh(new T.PlaneGeometry(.51,.55),new T.MeshBasicMaterial({map:texture,transparent:true}))
- patch.position.set(0,.91,.269);me.add(patch)
+ // The player's artwork is the portrait. Keep the original white silhouette in play.
+ shoot.innerHTML=campaignCast.badge()+'<strong>發射</strong><small>泡泡水槍</small>'
+ shoot.querySelector('svg').style.cssText='width:48px;height:35px;display:block;margin:auto'
+ shoot.querySelector('small').style.cssText='display:block;font-size:11px'
+ shoot.style.cssText='right:16px;bottom:74px;width:94px;height:94px;border:3px solid #d8fbff;background:linear-gradient(#52eaff,#0260c7);box-shadow:0 4px 13px #1236'
+ const portrait=document.createElement('canvas')
+ portrait.width=portrait.height=16;portrait.getContext('2d').drawImage(document.getElementById('sgIcon'),0,0)
+ portrait.style.cssText='position:absolute;top:max(18px,calc(env(safe-area-inset-top) + 10px));left:16px;width:34px;height:34px;image-rendering:pixelated;pointer-events:none'
+ root.append(portrait)
+ $('output').style.cssText='padding-left:44px;max-width:calc(100% - 96px);overflow:hidden;text-overflow:ellipsis;white-space:pre'
  const jet=part(scene,0x43ceff,0,0,0,.056,.056,1)
  jet.visible=false
- let {x,y,z,reset}=initial,yaw=0,pitch=-.09,vy=0,jumps=0,climb=false,fire=false,bomb=false,stick=null,look=null,dx=0,dz=0,state,seq=0,keys={},prev=performance.now(),sync=0,raf,stopped=false
+ let {x,y,z,reset}=initial,yaw=0,pitch=-.055,vy=0,jumps=0,climb=false,fire=false,bomb=false,stick=null,look=null,dx=0,dz=0,state,seq=0,keys={},prev=performance.now(),sync=0,raf,stopped=false
  function update(m){
   if(m.seq<=seq)return
   seq=m.seq;state=m
@@ -267,7 +355,7 @@ function play(hero,colors,initial,send,close){
    radar.beginPath();radar.arc((u-x)*1.55,(w-z)*1.55,4,0,7);radar.fill()
   }
   radar.restore();radar.fillStyle='white';radar.font='bold 21px sans-serif';radar.fillText('▲',70,86)
-  if(waypoint===t)waypoint=null
+  if(waypoint===t&&Math.hypot(x-t.x,z-t.z)<60)waypoint=null
   const dest=waypoint||(m.cleared.includes(t.i)?M.towns[(t.i+1)%20]:t)
   const bearing=Math.atan2(dest.x-x,z-dest.z+26)-yaw
   if(m.hp>0&&(!boss||dest!==t))$('aside').textContent=(dest!==t?(waypoint?'前往 ':'★ 下一城 '):'')+dest.name+' '+'↑↗→↘↓↙←↖'[(Math.round(bearing*4/Math.PI)%8+8)%8]+' '+Math.round(Math.hypot(x-dest.x,z-dest.z+26))+'m'
@@ -320,16 +408,17 @@ function play(hero,colors,initial,send,close){
    return d<19&&a*Math.sin(yaw)-b*Math.cos(yaw)>0&&Math.abs(a*Math.cos(yaw)+b*Math.sin(yaw))<.62+d*.035&&Math.abs(v-y-d*Math.tan(pitch))<1.4+d*.105
   })
   $('b').style.color=auto?'#ff4141':'white'
-  const manual=fire||keys.KeyF||false,firing=manual||auto
+  const manual=fire||keys.KeyF||keys.KeyE||false,firing=manual||auto
   let side=dx+(keys.KeyD?1:0)-(keys.KeyA?1:0),fwd=dz+(keys.KeyW?1:0)-(keys.KeyS?1:0)
   if(!look&&!manual&&!climb){yaw+=side*dt*2.45;side=0}
-  const s=Math.sin(yaw),c=Math.cos(yaw),k=dt*6/Math.max(1,Math.hypot(side,fwd))
+  const town=M.nearest(x,z)
+  const s=Math.sin(yaw),c=Math.cos(yaw),k=dt*(Math.hypot(x-town.x,z-town.z)>70?10:6)/Math.max(1,Math.hypot(side,fwd))
   if(state.hp>0){
    let blocked=false
    const u=x+(s*fwd+c*side)*k,v=z+(s*side-c*fwd)*k
-   if(Math.abs(u)<299&&M.floor(u,z)<=y+1.01)x=u;else blocked=true
-   if(Math.abs(v)<239&&M.floor(x,v)<=y+1.01)z=v;else blocked=true
-   if(climb&&blocked&&fwd>0&&y<9)vy=4
+   if(M.inside(u,z)&&M.floor(u,z)<=y+1.01)x=u;else blocked=true
+   if(M.inside(x,v)&&M.floor(x,v)<=y+1.01)z=v;else blocked=true
+   if(climb&&blocked&&fwd>0&&y<12)vy=4
    else vy-=18*dt
    y+=vy*dt
    const h=M.floor(x,z)
@@ -337,10 +426,21 @@ function play(hero,colors,initial,send,close){
   }
   climbBtn.textContent=climb?'放手':'爬'
   me.position.set(x,y,z);me.rotation.y=-yaw
-  for(const a of actors.values())a.position.lerp(a.userData.goal,Math.min(1,dt*14))
+  land.move(x,y,z)
+  const kid=me.userData.kid
+  kid.climbing=climb;kid.jumping=jumps>0
+  campaignCast.step(kid,Math.abs(side)+Math.abs(fwd)>.08,now*.013,dt,pitch,firing)
+  for(const a of actors.values()){
+   const moving=a.position.distanceToSquared(a.userData.goal)>.006
+   a.position.lerp(a.userData.goal,Math.min(1,dt*14))
+   campaignCast.step(a.userData.kid,moving,now*.011,dt,0,false)
+  }
   const aim=new T.Vector3(s*Math.cos(pitch),Math.sin(pitch),-c*Math.cos(pitch))
   const eye=new T.Vector3(x,y+1.22,z)
-  const back=new T.Vector3(-s*8+c*.88,3.8-pitch*6,c*8+s*.88)
+  const distance=climb?7.8:10.8
+  const back=aim.clone().multiplyScalar(-distance)
+    .addScaledVector(new T.Vector3(c,0,s),distance*.16)
+    .addScaledVector(new T.Vector3(-s*Math.sin(pitch),Math.cos(pitch),c*Math.sin(pitch)),distance*(climb?.24:.34))
   cam.position.copy(eye)
   for(let j=.05;j<=1.001;j+=.05){
    const p=eye.clone().addScaledVector(back,j)
@@ -362,7 +462,7 @@ function play(hero,colors,initial,send,close){
   root.close();root.remove()
   scene.traverse(a=>{if(a.isInstancedMesh)a.dispose()})
   for(const m of mats.values())m.dispose()
-  patch.geometry.dispose();patch.material.dispose();texture.dispose();cube.dispose();sphere.dispose();renderer.dispose();renderer.forceContextLoss()
+  land.dispose();cube.dispose();sphere.dispose();renderer.dispose();renderer.forceContextLoss()
  }}
 }
 })()

@@ -58,21 +58,21 @@
  #sgColors{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:6px}
  #siegeHome #sgColors button{min-height:34px;border:2px solid #fff3}
  #siegeHome #sgColors button[aria-pressed=true]{border-color:white;box-shadow:0 0 0 2px #ffb236}
- #sgList div{display:flex;justify-content:space-between;padding:8px 2px;font-size:15px;border-bottom:1px solid #ffffff20}
+ #sgList>div{display:flex;justify-content:space-between;padding:8px 2px;font-size:15px;border-bottom:1px solid #ffffff20}
  #sgList span{color:#ffd68a}
  @media(max-height:620px){#siegeHome .sgProfile{margin-bottom:4px;padding:5px 9px}#siegeHome .sgGold{margin-top:4px;min-height:44px;font-size:19px}#siegeHome .sgTitle{font-size:17px}#siegeHome #sgAllow{min-height:39px}}
  </style>
  <div class="sgPic"><img src="assets/siege-cover.webp?v=1" alt="三國突圍"><span class="sgTag">開放征戰</span></div>
  <div class="sgProfile"><div class="sgRow"><canvas id="sgIcon" width="16" height="16"></canvas><b id="sgName"></b><button id="sgEdit">🖌 編輯角色</button></div>
  <div class="sgRow sgLevel">Lv.1<div class="sgXp"></div>0 / 100</div></div>
- <div class="sgTitle">自由征戰 · 二十城</div>
- <button class="sgGold" id="sgChapters">⚔ 選擇出征地點  ›</button>
+ <div class="sgTitle"><button id="sgGuide">遊戲解說</button></div>
+ <button class="sgGold" id="sgChapters">⚔ 開啟天下輿圖  ›</button>
  <button id="sgAllow" role="switch">允許好友中途加入 <i></i></button>
  <button id="sgJoin">♟ 加入好友戰場</button>
  <dialog id="sgEditor"><h3>編輯角色</h3><input maxlength="12" id="sgInput" placeholder="請輸入角色名稱" aria-label="角色名稱">
  <canvas width="16" height="16" id="sgArt"></canvas><div id="sgColors"></div>
  <div class="sgRow"><button id="sgReset">還原</button><button id="sgUndo">上一步</button><button data-close>取消</button></div>
- <p>選色後滑動上色。出征時同步存檔，請使用同一瀏覽器。</p><button class="sgGold" id="sgSave">儲存角色</button></dialog>
+ <p>彩繪會顯示在戰場頭像。出征時同步存檔。</p><button class="sgGold" id="sgSave">儲存角色</button></dialog>
  <dialog id="sgInfo"><h3 id="sgHeading"></h3><div id="sgList"></div><p id="sgNote"></p><button data-close>返回</button></dialog>
  <div id="sgStatus" role="status"></div>`
  const save=()=>{try{localStorage.setItem(key,JSON.stringify(hero));get('Status').textContent=''}catch{get('Status').textContent='瀏覽器無法儲存，設定僅本次有效'}}
@@ -123,13 +123,28 @@
   panel.querySelector('.sgXp').style.background='linear-gradient(90deg,#ffc35c '+(v>=9900?100:v%100)+'%,#08112a 0)'
  }
  progress()
+ const guide=get('Guide')
+ function brief(){
+  const info=get('Info')
+  info.onclose=null
+  get('Heading').textContent='序章 · 桃園烽火'
+  get('List').innerHTML='<p style="color:#ffe2a5">黃巾軍佔領桃園村。你帶著一把泡泡水槍，從村口出發，穿過市集，擊敗內城的張角。</p><div>左手移動、轉身　右手滑動瞄準</div><div>紅準心自動射擊，也能按住發射</div><div>爬牆繞進城，連按跳躍可二段跳</div><div>點雷達看全圖，選下一座城導航</div>'
+  get('Note').textContent='可以單人出征，也可讓好友途中加入。各城只標建議等級，沒有等級限制。'
+  const b=info.querySelector('[data-close]')
+  b.textContent=hero.name?'看天下輿圖':'取名並彩繪'
+  b.onclick=()=>{info.close();info.onclose=null;b.textContent='返回';b.onclick=()=>info.close();if(hero.name)enter(false);else get('Edit').click()}
+  info.onclose=()=>{b.textContent='返回';b.onclick=()=>info.close();info.onclose=null}
+  info.showModal()
+ }
+ guide.onclick=brief
+ if(!localStorage.getItem('sgGuide364')&&!panel.hidden){brief();localStorage.setItem('sgGuide364','1')}
  let loading
  async function enter(join){
   if(!hero.name)return get('Edit').click()
   try{
    get('Status').textContent='載入戰場…'
-   loading??=(async()=>{for(const src of ['siege-world.js','siege-play.js'])await new Promise((ok,no)=>{
-    const el=document.createElement('script');el.src=src+'?v=363';el.onload=ok;el.onerror=no;document.head.append(el)
+   loading??=(async()=>{for(const src of ['siege-world.js','siege-land.js','siege-play.js'])await new Promise((ok,no)=>{
+    const el=document.createElement('script');el.src=src+'?v=364';el.onload=ok;el.onerror=no;document.head.append(el)
    })})()
    await loading
    get('Status').textContent=''
