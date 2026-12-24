@@ -14110,7 +14110,9 @@ function bunkerPoster(){
   `);
 }
 
+function capitalTrial(){return location.search==='?capital'&&window.parent!==window&&parent.Capital}
 function taipeiLayout(){
+  if(capitalTrial())return capitalTrial().cover;
   // The concourse runs at grade beneath a raised west street. Leave side exits across midfield.
   const rows=[[0,0,3.72,3.72,10.4,"tower"],[0,0,.46,.46,1.18,"spire",10.4],[-8,0,4,12,.2,"deck",1.6],[8,0,2.45,6,.18,"bridge",1.98]];
   for(const s of [-1,1]){
@@ -14156,7 +14158,7 @@ function initBattleFields(){
     const w=createWorld(id,name,tag+"・32 × 24 公尺",[0,9.84],[0,-9.84]);
     w.battleOnly=true;w.thumb=id==="taipei"?taipeiPoster():id==="bunker"?bunkerPoster():thumbs[n];
     w.cover=layout().map(([x,z,w,d,h,type,y=0],i)=>({x,z,w,d,h,type,y,i}));
-    MAP_BOUNDS[id]=mapBounds(16,12,height);
+    MAP_BOUNDS[id]=id==="taipei"&&capitalTrial()?mapBounds(24,20,height):mapBounds(16,12,height);
     w.finish();
   });
 }
@@ -14518,13 +14520,14 @@ function battleBackdrop(world,readyTex){
   const sky=new THREE.Mesh(new THREE.CylinderGeometry(27,27,world.id==="taipei"?62:37,80,1,true),
     new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,fog:false,toneMapped:false,depthWrite:false}));
   weather.sky(sky);
-  sky.position.y=world.id==="taipei"?17:12.95;sky.renderOrder=-2;sky.userData.scenery=true;world.root.add(sky);
+  if(capitalTrial())sky.scale.set(1.45,2.5,1.45);
+  sky.position.y=capitalTrial()?32:world.id==="taipei"?17:12.95;sky.renderOrder=-2;sky.userData.scenery=true;world.root.add(sky);
 }
 // 只暫存選定的場地。背景建立時不掛入場景、不修改碰撞資料，換圖可直接放棄。
 let plannedField=null;
 function planField(world,preload=true){
   const plan={id:world.id,cover:world.cover,root:new THREE.Group(),ready:false};
-  const loading=preload&&window.GameAssets?.prepare?.(world.id);
+  const loading=preload&&!(capitalTrial()&&world.id==="taipei")&&window.GameAssets?.prepare?.(world.id);
   if(loading)plan.loading=loading.then(pack=>{
     if(!plan.ready)plan.pack=pack;
     plan.loading=null;
@@ -14618,6 +14621,9 @@ function* installField(world,pack){
   world.ready=world.prebuilt=true;
 }
 function* fieldArtSteps(world){
+  if(world.id==="taipei"&&capitalTrial()){
+   capitalTrial().art(world,THREE);battleBackdrop({...world,id:"park"});world.ready=true;return
+  }
   if(world.pack){
     try{yield* installField(world,world.pack);return}
     catch{world.root.clear();world.pack=null}
@@ -17431,7 +17437,7 @@ const weather=(()=>{
       key:moonLight.color.clone(),fill:skyFill.color.clone(),sky:scene.background.clone(),
       fog:scene.fog?.color.clone(),startWet:!!(seed&1),change:65+(seed>>>1)%36};
     if(id==="taipei"){
-      taipeiFX??=makeTaipeiFX();scene.add(taipeiFX.group);
+      taipeiFX??=makeTaipeiFX();if(!capitalTrial())scene.add(taipeiFX.group);
       base.change=52;horizon.value.set(.87,.035,.035);
     }
     if(id==="onepiece")base.change=10+(seed%5);
@@ -27879,7 +27885,7 @@ function duelCleanup(){
 }
 const DUEL_PREP_MS=3000,DUEL_MS=180000,DUEL_OT_MS=60000,DUEL_HP=20,DUEL_RESPAWN_MS=10000,DUEL_SHIELD_MS=3000;
 
-function duelTime(){return duel.at+DUEL_MS+(duel.overtime?DUEL_OT_MS:0)-mpHostNow()}
+function duelTime(){if(capitalTrial()&&currentBase==="taipei")return DUEL_MS;return duel.at+DUEL_MS+(duel.overtime?DUEL_OT_MS:0)-mpHostNow()}
 function duelLeaders(){
   let kills=0;
   const winners=[];
@@ -29245,6 +29251,11 @@ function duelSpawnPool(){
   return nav.spawns.map(cell);
 }
 function duelPrepare(msg){
+ if(capitalTrial()&&currentBase==='taipei'){
+  msg.battle=true;msg.gear={solo:1};msg.hp={solo:DUEL_HP};msg.phase='seekPhase';msg.timeLeft=180;msg.botStates={}
+  msg.spawns.solo=[0,parent.returning ? .55 : 10.4];msg.drops=[];msg.supplies=[]
+  msg.hostNow=Date.now();msg.fightAt=msg.hostNow;msg.endsAt=msg.fightAt+DUEL_MS;return
+ }
   const pool=duelSpawnPool(),occupied=[];
 
   const mid=0,depth=ROOM.z*(currentBase==="office2"?.73:.82),anchors=[];
@@ -29699,6 +29710,12 @@ function duelPress(){
 }
 
 function duelTick(dt){
+ if(capitalTrial()&&currentBase==='taipei'){
+  parent.reportGate(playerPos.x,playerPos.z,playerPos.y)
+  duelGearTick()
+  if(!duel.started){duel.started=true;document.body.classList.remove('preparing')}
+  advanceWater(dt);advanceGrenades();return
+ }
   if(G.phase!=="seekPhase")return;
   if(duelTime()<=0){if(mp.isHost)duelScore();return}
   if(mp.isHost)duelRespawns();
@@ -29743,6 +29760,9 @@ function showReadySecond(sec,label){
     digit.animate([{transform:"scale(.85)"},{transform:"scale(1.06)"},{transform:"scale(1)"}],{duration:230,easing:"ease-out"});
 }
 function duelHud(){
+ if(capitalTrial()&&currentBase==='taipei'){
+  $('battleHUD').hidden=true;$('btnClimb').textContent=G.climb?'放手':'爬';$('btnJump').textContent=G.grounded?'跳躍':'二段跳';return
+ }
   const hp=shownBattleHp(mp.myId),sec=Math.max(0,Math.ceil((duel.at-mpHostNow())/1000));
   const ghost=mpIsSeekerId(mp.myId);
   const show=G.phase==="seekPhase";
@@ -29823,6 +29843,7 @@ async function chooseSoloTeam(ghost){
 }
 $("soloHuman").onclick=()=>chooseSoloTeam(false);
 $("soloGhost").onclick=()=>chooseSoloTeam(true);
+if(capitalTrial())window.enterCity=()=>{document.querySelector('#menuWrap [data-page="1"]').click();shuffleMaps.solo=false;soloMapId='taipei';prepareGameAssets(true,soloMapId);chooseSoloTeam(false)}
 if(location.search==='?changan'&&window.parent!==window){window.enterShip=()=>{document.querySelector('#menuWrap [data-page="1"]').click();shuffleMaps.solo=false;soloMapId="onepiece";prepareGameAssets(true,soloMapId);chooseSoloTeam(false)};}
 function startSoloBattle(ghost,field=shuffleMaps.solo?drawMap(true,previousSoloField||currentBase):soloMapId||sharedMapId){
   ensureAudio();
@@ -29842,6 +29863,7 @@ function startSoloBattle(ghost,field=shuffleMaps.solo?drawMap(true,previousSoloF
   mpHostStart();
 }
 function leaveSoloBattle(){
+  if(location.search==='?changan'&&parent!==window&&parent.Capital){parent.document.getElementById('back').click();return}
   mpLeaveRoom("");
 
   goMenu();
@@ -29908,6 +29930,7 @@ function mpHostStart(){
   mpStartGame(msg);
 }
 function mpStartGame(msg){
+  if(capitalTrial()&&msg.battle)mp.players=mp.players.filter(p=>!p.bot);
   clearTimeout(mp.paintDue);mp.paintSent=null;mp.paintWaitAt=null;mpPaintAcc=-Infinity;
   mp.rosterKey=null;mp.rosterRev=mp.nextPickSync=mp.timerAcc=mp.stateAcc=mp.botAcc=mp.botClock=0;
   mp.sentMotion=null;mp.motionCheck=false;mp.botMotion=new Map();

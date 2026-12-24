@@ -1,93 +1,34 @@
-<!doctype html><html lang="zh-Hant"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>三國突圍 · 長安試玩</title>
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>三國突圍 · 長安城</title>
 <style>
-*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}
-body{margin:0;background:#172c27;overflow:hidden;color:white;font:bold 15px system-ui}
-main,iframe{position:fixed;inset:0;width:100%;height:100%;border:0;overflow:hidden}
-#land{position:absolute;transform-origin:0 0;width:941px;height:1672px;background:url(changan.webp) center/cover}
-#hero{position:absolute;width:110px;height:150px;transform-origin:50% 100%;filter:drop-shadow(0 5px 3px #55331266)}
-#hero:before{content:"";position:absolute;bottom:0;left:14px;width:76px;height:18px;background:#49322566;border-radius:100%}
-#hero i{position:absolute;background:radial-gradient(ellipse at 33% 22%,white 12%,#eceaf2 50%,#a9a5b0 86%);border-radius:45%}
-#hero .head{width:63px;height:63px;left:23px;top:4px;border-radius:50%}
-#hero .body{width:48px;height:66px;top:52px;left:31px}
-.limb{width:18px;height:48px;top:64px;left:15px;transform-origin:top center}
-.limb+ .limb{left:77px}.leg{width:20px;height:42px;left:33px;top:104px;transform-origin:top center}.leg+.leg{left:57px}
-button,output,#title{font:inherit;color:#fff3bf;border:1px solid #ffce69;background:#201605da;box-shadow:0 4px 13px #20100055;border-radius:24px;padding:11px 16px;position:absolute}
-#title{top:414px;left:409px;font-size:36px;padding:5px 36px;letter-spacing:10px}
-output{left:12px;top:max(env(safe-area-inset-top),14px);font-size:14px}
-#stick{position:absolute;bottom:11%;left:6%;border-radius:100%;width:116px;height:116px;border:2px solid #fff9;background:#13201d60}
-#knob{margin:30px;width:52px;height:52px;border-radius:100%;background:#ffca60de;box-shadow:0 3px 12px #36200470}
-#run{right:7%;bottom:13%;width:80px;height:80px;border:3px solid #ffdc80;border-radius:50%;font-size:18px}
-#run:active{background:#985c0e}
-#enter{bottom:29%;left:50%;transform:translateX(-50%);white-space:nowrap;background:linear-gradient(#ffe197,#ffa73a);color:#321907;font-size:18px}
-#back{left:8px;top:max(8px,env(safe-area-inset-top));font-size:12px}
-</style>
-<main id="screen"><div id="land"><span id="title">長安</span><div id="hero"><i class="leg"></i><i class="leg"></i><i class="limb"></i><i class="limb"></i><i class="body"></i><i class="head"></i></div></div>
-<output id="hint"></output><div id="stick"><div id="knob"></div></div><button id="run">快跑</button><button id="enter" hidden>進入海賊王 ›</button></main>
-<script>
-const $=id=>document.getElementById(id),road=[[182,1600],[235,1510],[407,1350],[436,1270],[385,1150],[470,1050],[550,895],[574,839],[384,770],[491,691]],branches=[[[385,1150],[120,1040],[180,1008]],[[384,770],[211,688],[141,638]]]
-let x=410,y=1335,move=0,side=0,fast=false,last=0,time=0,pointer,keys={},game
-const segments=[]
-for(const path of [road,...branches])for(let i=1;i<path.length;i++)segments.push([...path[i-1],...path[i]])
-function nearest(u,v){
- let best=Infinity,point
- for(const [a,b,c,d] of segments){
-  const dx=c-a,dy=d-b,t=Math.min(1,Math.max(0,((u-a)*dx+(v-b)*dy)/(dx*dx+dy*dy)))
-  const px=a+t*dx,py=b+t*dy,dist=Math.hypot(px-u,py-v)
-  if(dist<best){best=dist;point={px,py,dist}}
- }
- return point
+body{margin:0;background:#15213b;color:white;font:bold 15px system-ui;text-align:center}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+button,output{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;background:#142039e8;color:#ffe5a8;border:1px solid #efc277;border-radius:22px;padding:10px;font:bold 14px system-ui}
+#hint{pointer-events:none}#gate{top:12%;left:50%;transform:translateX(-50%);background:linear-gradient(#ffdf84,#f59a27);color:#422200;font-size:17px;padding:13px 19px;white-space:nowrap}
+</style><body><p>準備戰場中…</p><iframe title="三國突圍"></iframe><output id="hint" hidden></output><button id="gate" hidden>進入海賊王 ›</button><button id="back" hidden>回長安</button>
+<script src="capital.js"></script><script>
+const frame=document.querySelector('iframe'),hint=document.querySelector('#hint'),gate=document.querySelector('#gate'),back=document.querySelector('#back')
+let sea=false
+window.returning=false
+window.reportGate=(x,z,y)=>{
+ if(sea)return
+ hint.hidden=false
+ const d=Math.hypot(x,z+1)
+ gate.hidden=d>2.35||y>1
+ hint.textContent='長安城 · '+(gate.hidden?('城門 '+d.toFixed(1)+' m'):'抵達城門')
 }
-function frame(now){
- const dt=Math.min(.05,(now-last)/1000);last=now;requestAnimationFrame(frame)
- if(game)return
- const f=move+(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0),s=side+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)
- const k=dt*(fast||keys.ShiftLeft?265:142)/Math.max(1,Math.hypot(f,s))
- let u=x+s*k,v=y+f*k
- if(Math.abs(s)<.2&&f){
-  for(let j=1;j<road.length;j++){
-   const [a,b]=road[j-1],[c,d]=road[j]
-   if(v<=b&&v>=d&&Math.abs(x-(a+(y-b)*(c-a)/(d-b)))<82){u+=(a+(v-b)*(c-a)/(d-b)-x)*Math.min(1,dt*20);break}
-  }
- }
- const {px,py,dist}=nearest(u,v),r=v<1080?32:65
- if(dist>r){u=px+(u-px)*r/dist;v=py+(v-py)*r/dist}
- const walk=Math.hypot(u-x,v-y);time+=walk*.088;x=u;y=v
- const zoom=Math.max(innerWidth/941,innerHeight/1672)*1.17
- const ax=Math.min(0,Math.max(innerWidth-941*zoom,innerWidth*.5-x*zoom)),ay=Math.min(0,Math.max(innerHeight-1672*zoom,innerHeight*.69-y*zoom))
- $('land').style.transform='translate('+ax+'px,'+ay+'px) scale('+zoom+')'
- $('hero').style.transform='translate('+(x-55)+'px,'+(y-150)+'px) scale('+(.53+(y-680)*.00059)+')'
- const swing=walk>.01?Math.sin(time):0
- document.querySelectorAll('#hero i').forEach((e,i)=>{if(i<4)e.style.transform='rotate('+((i%2?1:-1)*(i<2?3:14)+swing*(i%2?1:-1)*9)+'deg) scaleY('+(1+(.17*swing*(i%2?1:-1)))+')'})
- const near=Math.hypot(x-491,y-691)<69
- $('enter').hidden=!near
- $('hint').textContent=near?'長安城門 · 單人水槍戰':y>1080?'往上推搖桿 · 過橋進城':y>880?'穿越木橋':'沿小路前往長安'
+function load(ship){
+ sea=ship;gate.hidden=hint.hidden=true;back.hidden=!ship
+ frame.src='index.html?'+(ship?'changan':'capital')
 }
-requestAnimationFrame(frame)
-function drag(e){if(e.pointerId!==pointer)return;const b=$('stick').getBoundingClientRect(),a=e.clientX-b.left-58,c=e.clientY-b.top-58,m=Math.max(40,Math.hypot(a,c));side=a/m;move=c/m;$('knob').style.transform='translate('+side*32+'px,'+move*32+'px)'}
-$('stick').onpointerdown=e=>{pointer=e.pointerId;e.currentTarget.setPointerCapture(pointer);drag(e)}
-$('stick').onpointermove=drag
-$('stick').onlostpointercapture=()=>{side=move=0;pointer=null;$('knob').style.transform=''}
-$('run').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);fast=true}
-$('run').onlostpointercapture=()=>fast=false
-onkeydown=e=>keys[e.code]=true;onkeyup=e=>keys[e.code]=false;onblur=()=>{keys={};fast=false}
-$('enter').onclick=async()=>{
- if(game)return
- $('enter').textContent='載入千陽號…'
- try{
- game=document.createElement('iframe')
- game.src='index.html?changan'
- document.body.append(game)
- const back=document.createElement('button');back.id='back';back.textContent='回長安'
- back.onclick=()=>{game?.remove();game=null;back.remove();$('enter').textContent='進入海賊王 ›'}
- document.body.append(back)
- const ref=game
- let tries=0
- const timer=setInterval(()=>{
- if(ref!==game){clearInterval(timer);return}
- if(ref.contentWindow.enterShip&&!ref.contentDocument.getElementById('bootCover')){
- clearInterval(timer);ref.contentWindow.enterShip()
- }else if(++tries>800){clearInterval(timer);back.click();$('enter').textContent='重新載入'}
+frame.onload=()=>{
+ const win=frame.contentWindow,enter=sea?win.enterShip:win.enterCity
+ if(!enter)return
+ const id=setInterval(()=>{
+ if(win.document.getElementById('bootCover'))return
+ clearInterval(id);win.focus();enter()
  },100)
- }catch{$('enter').textContent='重新載入'}
 }
-</script></html>
+gate.onclick=()=>load(true)
+back.onclick=()=>{window.returning=true;load(false)}
+load(false)
+</script></body></html>
