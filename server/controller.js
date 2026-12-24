@@ -400,6 +400,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     if(!c.room){
       if(typeof data!=="string"||data.length>43000)return;
       const req=JSON.parse(data);
+      if(req.color===c.challenge&&c.challenge){window.colorDesk.handle(c,req);return}
       if(req.siege===c.challenge){window.siegeDesk.handle(c,req).catch(console.error);return}
       if(req.join===c.challenge)register(c,req).catch(e=>{console.error("join",String(e));detach(c,true)});
       return;

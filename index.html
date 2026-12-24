@@ -1211,8 +1211,8 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 <svg width="62" height="62" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="mist" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#8fd6ff"/></linearGradient></defs><path fill="url(#mist)" d="M6 51C14 40 3 9 30 7Q54 5 53 35Q53 45 59 51Q55 61 45 53Q34 65 24 53Q10 61 6 51"/><g fill="#24234d"><ellipse cx="25" cy="29" rx="4" ry="7"/><ellipse cx="42" cy="29" rx="4" ry="7"/><ellipse cx="34" cy="39" rx="3" ry="4"/></g><path fill="#ffce73" d="M54 0l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>
 <div><h1>躲貓貓</h1><small>塗色躲藏・水槍對戰</small></div>
     </header>
-<div class="homeGrid"><div class="playColumn"><nav aria-label="遊戲大廳"><button type="button" data-page="0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2q0-5 8-5t8 5v2M17 5q6 3 0 6m2 4q4 1 3 6"/></svg>多人</button><button type="button" data-page="1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21v-2q0-5 8-5t8 5v2"/></svg>單人</button><button type="button" data-page="2"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>地圖</button><button type="button" data-page="3" aria-controls="nearbyPanel"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/></svg>Wi-Fi</button><button type="button" data-page="4" aria-controls="siegeHome"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 1h2v2c7-5 10 5 17 0v12c-7 5-10-5-17 0v8H3Z"/></svg>三國</button></nav>
-<section id="siegeHome" hidden aria-label="三國突圍"></section>
+<div class="homeGrid"><div class="playColumn"><nav aria-label="遊戲大廳"><button type="button" data-page="0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2q0-5 8-5t8 5v2M17 5q6 3 0 6m2 4q4 1 3 6"/></svg>多人</button><button type="button" data-page="1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21v-2q0-5 8-5t8 5v2"/></svg>單人</button><button type="button" data-page="2"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>地圖</button><button type="button" data-page="3" aria-controls="nearbyPanel"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/></svg>Wi-Fi</button><button type="button" data-page="4" aria-controls="siegeHome"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 1h2v2c7-5 10 5 17 0v12c-7 5-10-5-17 0v8H3Z"/></svg>闖關</button></nav>
+<section id="siegeHome" hidden aria-label="彩境大冒險"></section>
 <button id="quickMap" type="button"><span>目前地圖</span><strong></strong>更換 ›</button>
       <section id="nearbyPanel" aria-labelledby="nearbyTitle" hidden>
         <div class="nearTop">
@@ -6549,8 +6549,8 @@ var MAP_BOUNDS={
   marvelspace:mapBounds(11,8,3.7), onepiece:mapBounds(11,8,3.8), infinity:mapBounds(11,8,6.6),
   budokai:mapBounds(10,10,7), sanctuary:mapBounds(9,10,8), hunter:mapBounds(10,12,8), mugen:mapBounds(10,13,5.6)
 };
-function hideSecs(){ return 30; }    /* 躲藏 30 秒（所有地圖） */
-function seekSecs(){ return 180; }  /* 鬼找人 180 秒（所有地圖） */
+function hideSecs(){ return window.Chapter?.home?window.Chapter.prep:30; }    /* 躲藏 30 秒（所有地圖） */
+function seekSecs(){ return window.Chapter?.home?45:180; }  /* 鬼找人 180 秒（所有地圖） */
 function mapSpeedMul(){ if(currentBase==="vale"||battleOnly(currentBase))return 1.7; if(currentBase==="onepiece"||currentBase==="infinity"||currentBase==="budokai"||currentBase==="sanctuary"||currentBase==="hunter"||currentBase==="mugen")return 1.45; if(currentBase==="yangmei")return 1.35; if(currentBase==="marvelhq"||currentBase==="marvelcity"||currentBase==="marvelspace")return 1.45; if(currentBase==="office2")return 1.25; return 1; }
 
 // 地圖卡、單人選單和房間共用，主圖置中以便窄版裁切。離線時直接從頁面讀取。
@@ -20126,16 +20126,17 @@ function startHide(){
   G.mode="hide"; G.phase="hidePhase"; gSetTimeLeft(hideSecs());   /* 躲藏＋上保護色共 30 秒 */ G.startTime=performance.now();
   if(typeof startMapBgm==="function") startMapBgm(currentBase);
   combatBus();
-  placeAiHiders(2);   /* 2 個電腦同伴一起躲、自己上保護色，加玩家共 3 個躲的人 */
+  if(!window.Chapter?.active)placeAiHiders(2);   /* 2 個電腦同伴一起躲、自己上保護色，加玩家共 3 個躲的人 */
   syncBrushVisibility();   /* 一進遊戲水彩筆就在，不用等站好躲藏 */
   menuMini.group.visible=false;
   mpSetMenuHidden(true);
   $("endWrap").classList.add("hidden");
   $("hud").classList.remove("hidden");saveControls();
   setHUD("走到想躲的位置站好就好","不用按按鈕");
-  showToast("你和 2 個電腦同伴一起躲（共 3 人）！躲藏 "+fmtTime(hideSecs())+"：走到想躲的位置站好，點下面「繪圖」直接選顏色、在小人身上塗；同伴也會躲高處並上保護色",4600);
+  if(!window.Chapter?.active)showToast("你和 2 個電腦同伴一起躲（共 3 人）！躲藏 "+fmtTime(hideSecs())+"：走到想躲的位置站好，點下面「繪圖」直接選顏色、在小人身上塗；同伴也會躲高處並上保護色",4600);
 }
 function goMenu(){
+  if(window.Chapter?.active)window.Chapter.exit();
   stopMapBgm();
   resetCommon();
   paintMode=false; brushActive=false; syncPaintMode();
@@ -20558,6 +20559,7 @@ function mpWinners(seekerWon){
   return {perfect:!seekerWon,list:list};
 }
 function endGame(won, title, text){
+  if(window.Chapter?.active)return window.Chapter.end(won&&!G.mpFound);
   if(G.phase==="end") return;   /* 結算只跑一次，不重複存完美躲藏記錄 */
   G.endPending=false;
   resumePlay();
@@ -20862,6 +20864,7 @@ function hideLook(dx,dy,e){
   waterCamera(clamp(G.hideDist,.55,4.5));
 }
 function hideSoloFound(hider){
+  if(window.Chapter?.active)return window.Chapter.end(true);
   if(hider.found||G.endPending)return;
   hider.found=true;
 
@@ -21974,10 +21977,12 @@ function paintZoomRestore(){
   paintZoomActive=false; paintZoomManual=false;
 }
 function exitPaintMode(){
+  const saveAdventure=window.Chapter?.active&&paintMode;
   paintMode=false; brushActive=false;
   brushDoneHidden=true;   /* 繪圖完成：上方水彩按鈕隱藏，要再畫按下面「繪圖」 */
   foldPalette();   /* 收起調色盤並恢復打開繪圖前的鏡頭距離（paintZoomRestore） */
   syncPaintMode();
+  if(saveAdventure)return window.Chapter.painted();
   showToast("畫好了！用搖桿走路、滑螢幕轉視角",2200);
 }
 function selectPaintColor(c, el, byUser){
@@ -22324,7 +22329,8 @@ function openCamo(){
     /* 顏色準備好；人物全程在畫面上，直接畫在人物身上 */
     var box=$("camoColors");
     box.innerHTML="";
-    spot.camo.forEach(function(c){
+    const colors=window.Chapter?.editing?window.Chapter.colors:spot.camo;
+    colors.forEach(function(c){
       var b=document.createElement("button");
       b.type="button"; b.className="camoSwatch";
       b.style.background=c;
@@ -22333,7 +22339,7 @@ function openCamo(){
       box.appendChild(b);
     });
     /* 預設就選周圍的第一個顏色，馬上能用水彩筆畫 */
-    selectPaintColor(spot.camo[0], box.children[0]);
+    selectPaintColor(colors[0], box.children[0]);
   }
   if(!G.paletteFolded){
     $("palette").classList.remove("hidden");
@@ -22540,6 +22546,7 @@ function drawMap(battle,last){
   return choices[Math.floor(Math.random()*choices.length)]||last;
 }
 function classicField(){
+  if(window.Chapter?.active)return;
   if(shuffleMaps.classic)applyMap(drawMap(false,currentBase),null);
   else if(currentBase!==selectedMapId||deferredSelection===selectedMapId||battleOnly(currentBase))restoreSharedMap();
 }
@@ -30855,6 +30862,7 @@ function updateSeeker(dt){
 }
 
 function updateTimers(dt){
+  if(window.Chapter?.active&&window.Chapter.tick(dt))return;
   if(duel){duelTick(dt);return;}
   if(G.multi){ mpUpdateTimers(dt); return; }
   gRefreshTimeLeft(); /* 單人跳出/背景時間也照實際時間走（手動暫停除外，見 resumePlay） */
@@ -30990,7 +30998,7 @@ function updatePrompt(){
   if(climbBtn.textContent!==climbCaption) climbBtn.textContent=climbCaption;
   climbBtn.classList.toggle("on",!!G.climb);
   playerHand.visible=(isSeekerRole()&&G.phase!=="menu"&&G.phase!=="end");
-  if(player.setGhost) player.setGhost(isSeekerRole()&&G.phase!=="menu");
+  if(player.setGhost) player.setGhost(!window.Chapter?.active&&isSeekerRole()&&G.phase!=="menu");
   var text="";
   var canPaint=brushShouldShow();   /* 躲的人遊戲中全程可上色，不必先站好躲藏 */
   $("togglePalette").hidden=!canPaint; /* 遊戲中水彩筆一直顯示，調色盤展開也不消失 */
@@ -31818,7 +31826,7 @@ function followView(dt){
     anchor.y+lookY,anchor.z+fz*(paintMode?0.02:0.38));
   if(frontZoom)framePaintPose(pos,look,targetFov);
   player.group.visible=!player.flattenDone;   /* 被水槍擊中消失後鏡頭跟隨也不要把人物顯示回來 */
-  if(player.setGhost) player.setGhost(seeker);
+  if(player.setGhost) player.setGhost(seeker&&!window.Chapter?.active);
   /* 角色朝向由 updatePlayer 設定，站著畫圖時不跟鏡頭轉。 */
   pos.x=clamp(pos.x,-ROOM.x+0.06,ROOM.x-0.06);
   pos.z=clamp(pos.z,-ROOM.z+0.06,ROOM.z-0.06);
@@ -31917,8 +31925,8 @@ window.gameReady=true;
 .playColumn{min-width:0}
 #menuWrap .homeGrid[data-view="4"]{display:block;max-width:530px;margin:auto}
 #menuWrap .homeGrid[data-view="4"] :is(#quickMap,#mapSection),#siegeHome[hidden]{display:none!important}
-#menuWrap .homeGrid nav button[data-page="4"]{display:none!important}
-#menuWrap .homeGrid nav button[data-page="4"][aria-pressed=true]{background:linear-gradient(#ffec89,#ffb621);color:#42250c}
+#menuWrap .homeGrid nav button[data-page="4"]{color:#c4cdea}
+#menuWrap .homeGrid nav button[data-page="4"][aria-pressed=true]{background:#87efd5;color:#10213b}
 @media(max-width:550px){#menuWrap .homeGrid nav button[data-page]{min-width:0;font-size:13px;flex-direction:column;gap:3px;padding:4px 0}#menuWrap .homeGrid[data-view="4"] nav{margin-bottom:6px}}
 @media(max-height:620px){#menuWrap:has([data-view="4"]) .homeHero{padding:4px 0}#menuWrap:has([data-view="4"]) .homeHero svg{height:40px}}
 #menuWrap nav{display:flex;background:#10172f;border-radius:18px;padding:5px;gap:4px;margin-bottom:14px}
@@ -32147,12 +32155,13 @@ function show(i){
  siege.hidden=i!==4
  if(i===4&&!siege.dataset.loading){
   siege.dataset.loading='1'
-  siege.textContent='三國突圍載入中…'
+  siege.textContent='準備彩境大陸…'
   const script=document.createElement('script')
-  script.src='siege-home.js?v=hulao1'
-  script.onerror=()=>{delete siege.dataset.loading;siege.textContent='無法載入，請再點一次三國'}
+  script.src='adventure.js?v=c1'
+  script.onerror=()=>{delete siege.dataset.loading;siege.textContent='無法載入，請再點一次闖關'}
   document.head.append(script)
  }
+ window.Chapter?.select(i===4)
  window.Wifi?.select(i===3)
  document.getElementById('mpChatWrap').hidden=!multiplayer
  mpSyncLobbyActivity()
@@ -32174,7 +32183,7 @@ new IntersectionObserver(([entry])=>{
 log.addEventListener('chatincoming',()=>{if(!chatVisible)chatButton.classList.add('unread')})
 const room=document.getElementById('mpRoomBox')
 new MutationObserver(()=>{if(room.classList.contains('show')&&mp.transport!=='wifi'){show(0);requestAnimationFrame(()=>room.scrollIntoView({block:'center',behavior:'smooth'}))}}).observe(room,{attributes:true,attributeFilter:['class']})
-show(wifiEntry&&window.Wifi&&!pcSession?3:0)
+show(wifiEntry&&window.Wifi&&!pcSession?3:new URLSearchParams(location.search).get('chapter')==='1'&&!pcSession?4:0)
 })()
 </script>
 
