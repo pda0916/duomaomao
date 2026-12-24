@@ -29823,6 +29823,7 @@ async function chooseSoloTeam(ghost){
 }
 $("soloHuman").onclick=()=>chooseSoloTeam(false);
 $("soloGhost").onclick=()=>chooseSoloTeam(true);
+if(location.search==='?changan'&&window.parent!==window){window.enterShip=()=>{document.querySelector('#menuWrap [data-page="1"]').click();shuffleMaps.solo=false;soloMapId="onepiece";prepareGameAssets(true,soloMapId);chooseSoloTeam(false)};}
 function startSoloBattle(ghost,field=shuffleMaps.solo?drawMap(true,previousSoloField||currentBase):soloMapId||sharedMapId){
   ensureAudio();
   if(mp.roomCode||mp.transport||mp.peer||G.multi)mpLeaveRoom("");
