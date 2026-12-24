@@ -26,7 +26,6 @@
   const d=JSON.parse(localStorage.getItem(key))
   if(d&&typeof d.name==='string'&&/^[0-9ab]{256}$/.test(d.art))hero=d
  }catch{}
- const chapters=['黃巾之亂','汜水關之戰','虎牢關・挑戰呂布','洛陽之戰','官渡之戰','長坂坡之戰','赤壁之戰','荊州爭奪戰','五丈原之戰','天下統一']
  panel.innerHTML=`<style>
  #siegeHome{max-width:505px;margin:auto;color:white;text-align:center;font-weight:800;padding-bottom:env(safe-area-inset-bottom)}
  #siegeHome *{box-sizing:border-box}
@@ -63,17 +62,17 @@
  #sgList span{color:#ffd68a}
  @media(max-height:620px){#siegeHome .sgProfile{margin-bottom:4px;padding:5px 9px}#siegeHome .sgGold{margin-top:4px;min-height:44px;font-size:19px}#siegeHome .sgTitle{font-size:17px}#siegeHome #sgAllow{min-height:39px}}
  </style>
- <div class="sgPic"><img src="assets/siege-cover.webp?v=1" alt="三國突圍"><span class="sgTag">搶先預覽</span></div>
+ <div class="sgPic"><img src="assets/siege-cover.webp?v=1" alt="三國突圍"><span class="sgTag">開放征戰</span></div>
  <div class="sgProfile"><div class="sgRow"><canvas id="sgIcon" width="16" height="16"></canvas><b id="sgName"></b><button id="sgEdit">🖌 編輯角色</button></div>
  <div class="sgRow sgLevel">Lv.1<div class="sgXp"></div>0 / 100</div></div>
- <div class="sgTitle">第一章・黃巾之亂</div>
- <button class="sgGold" id="sgChapters">⚔ 征戰篇章  ›</button>
+ <div class="sgTitle">自由征戰 · 二十城</div>
+ <button class="sgGold" id="sgChapters">⚔ 選擇出征地點  ›</button>
  <button id="sgAllow" role="switch">允許好友中途加入 <i></i></button>
- <button id="sgJoin">♟ 加入好友戰場 · 敬請期待</button>
+ <button id="sgJoin">♟ 加入好友戰場</button>
  <dialog id="sgEditor"><h3>編輯角色</h3><input maxlength="12" id="sgInput" placeholder="請輸入角色名稱" aria-label="角色名稱">
  <canvas width="16" height="16" id="sgArt"></canvas><div id="sgColors"></div>
  <div class="sgRow"><button id="sgReset">還原</button><button id="sgUndo">上一步</button><button data-close>取消</button></div>
- <p>選色後滑動上色。預覽角色僅存於此瀏覽器。</p><button class="sgGold" id="sgSave">儲存角色</button></dialog>
+ <p>選色後滑動上色。出征時同步存檔，請使用同一瀏覽器。</p><button class="sgGold" id="sgSave">儲存角色</button></dialog>
  <dialog id="sgInfo"><h3 id="sgHeading"></h3><div id="sgList"></div><p id="sgNote"></p><button data-close>返回</button></dialog>
  <div id="sgStatus" role="status"></div>`
  const save=()=>{try{localStorage.setItem(key,JSON.stringify(hero));get('Status').textContent=''}catch{get('Status').textContent='瀏覽器無法儲存，設定僅本次有效'}}
@@ -117,12 +116,26 @@
   hero.name=name;hero.art=art.join('');refresh();save();get('Editor').close()
  }
  panel.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close())
- function info(story){
-  get('Heading').textContent=story?'征戰篇章 · 預覽':'好友戰場'
-  get('List').innerHTML=story?chapters.map((n,i)=>'<div><span>Lv.'+(10*i+1)+' – '+(10*i+10)+'</span>'+n+'</div>').join(''):''
-  get('Note').textContent=story?'戰場尚未開放，搶先設計你的武將吧！':'戰場開放後，好友可以在征戰途中加入。現在可先設定加入偏好。'
-  get('Info').showModal()
+ const xp=()=>Number(localStorage.getItem('marchXP'))||0
+ function progress(){
+  const v=xp()
+  panel.querySelector('.sgLevel').innerHTML='Lv.'+Math.min(100,1+Math.floor(v/100))+'<div class="sgXp"></div>'+(v>=9900?'滿級':v%100+' / 100')
+  panel.querySelector('.sgXp').style.background='linear-gradient(90deg,#ffc35c '+(v>=9900?100:v%100)+'%,#08112a 0)'
  }
- get('Join').onclick=()=>info(false)
- get('Chapters').onclick=()=>info(true)
+ progress()
+ let loading
+ async function enter(join){
+  if(!hero.name)return get('Edit').click()
+  try{
+   get('Status').textContent='載入戰場…'
+   loading??=(async()=>{for(const src of ['siege-world.js','siege-play.js'])await new Promise((ok,no)=>{
+    const el=document.createElement('script');el.src=src+'?v=363';el.onload=ok;el.onerror=no;document.head.append(el)
+   })})()
+   await loading
+   get('Status').textContent=''
+   window.openMarches({hero,colors,get,progress,join})
+  }catch{loading=null;get('Status').textContent='戰場載入失敗，請重試'}
+ }
+ get('Join').onclick=()=>enter(true)
+ get('Chapters').onclick=()=>enter(false)
 })()

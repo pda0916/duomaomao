@@ -42,7 +42,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   function stats(){
     return {brokers:routes.filter(s=>s._mpReady).length,rooms:[...rooms.values()].map(r=>r.api?.status()||{phase:"loading"}),
       startup:{...startup,standby:!spare?"none":spare.api?"ready":"loading"},
-      direct:[...links.values()].filter(c=>c?.direct()).length,online:[...links.values()].filter(c=>c?.room).length,results};
+      direct:[...links.values()].filter(c=>c?.direct()).length,online:[...links.values()].filter(c=>c?.room||c?.hero).length,results};
   }
   window.pcStatus=stats;
   async function signed(topic,content){
@@ -198,7 +198,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   const change=()=>{if(!scheduled)scheduled=setTimeout(()=>{scheduled=null;announce(true)},220)};
   function detach(c,leave){
     if(links.get(c.id)!==c)return;
-    links.delete(c.id);
+    links.delete(c.id);window.siegeDesk.leave(c);
     if(c.room&&c.room.people.get(c.player)===c){
       const r=c.room;r.people.delete(c.player);
       if(leave)r.api.remove(c.player);
@@ -400,6 +400,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     if(!c.room){
       if(typeof data!=="string"||data.length>43000)return;
       const req=JSON.parse(data);
+      if(req.siege===c.challenge){window.siegeDesk.handle(c,req).catch(console.error);return}
       if(req.join===c.challenge)register(c,req).catch(e=>{console.error("join",String(e));detach(c,true)});
       return;
     }

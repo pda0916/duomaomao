@@ -64,7 +64,14 @@ function openVisits(file){
   const getScores=db.prepare(`SELECT name,points AS count,
     1+(SELECT count(*) FROM scores b WHERE b.kind=a.kind AND b.points>a.points) AS rank
     FROM scores a WHERE kind=? ORDER BY points DESC,name LIMIT 10 OFFSET ?`)
+  db.exec('CREATE TABLE IF NOT EXISTS campaigns (id TEXT PRIMARY KEY, data TEXT NOT NULL)')
+  const loadHero=db.prepare('SELECT data FROM campaigns WHERE id=?'),saveHero=db.prepare('INSERT OR REPLACE INTO campaigns VALUES(?,?)')
   return {
+    campaign(id,data){
+      if(typeof id!=='string'||!(/^[a-f0-9]{32}$/).test(id))return
+      if(data)saveHero.run(id,JSON.stringify(data))
+      else return JSON.parse(loadHero.get(id)?.data||'null')
+    },
     recordScores(round,rows){
       if(!chatField(round,256)||!Array.isArray(rows)||!rows.length||rows.length>8)return false
       for(const row of rows){
@@ -217,7 +224,10 @@ async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
       if(frame===page.mainFrame())return visits.page(id,n,Date.now(),filter,search,knownPhotos)
     })
     await page.addScriptTag({content:testKey?lib.replace(/const signingKey=.*?;/,'const signingKey='+JSON.stringify({kty:identity.kty,x:identity.x,y:identity.y,crv:identity.crv})+';').replace('duomaomao/pda0916/pc1/',namespace):lib})
-    await page.addScriptTag({content:read('server/controller.js')})
+    await page.exposeBinding('campaignDB',({frame},id,data)=>{
+      if(frame===page.mainFrame())return visits.campaign(id,data)
+    })
+    for(const f of ['siege-world.js','server/siege.js','server/controller.js'])await page.addScriptTag({content:read(f)})
     await page.evaluate(args=>window.startDesk(...args),[identity,relay,roomsMax,testKey?namespace+'chat':'duomaomao/pda0916/chat'])
     return {browser,page,errors}
   }catch(err){await browser.close();throw err}

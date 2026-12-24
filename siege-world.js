@@ -1,0 +1,100 @@
+// Shared terrain and combat rules. Coordinates in metres, north is -Z.
+window.Marches=(()=>{
+ const names='桃園村 汜水關 虎牢關 洛陽 官渡 長坂坡 赤壁 荊州 五丈原 長安 成都 漢中 襄陽 許昌 建業 北平 下邳 合肥 陳倉 鄴城'.split(' ')
+ const generals='張角 華雄 呂布 董卓 袁紹 張遼 曹操 關羽 司馬懿 曹丕 劉備 魏延 徐晃 典韋 孫權 公孫瓚 張飛 甘寧 夏侯淵 張郃'.split(' ')
+ const towns=names.map((name,i)=>({name,i,boss:generals[i],lv:1+i*5,x:((Math.floor(i/5)%2?4-i%5:i%5)-2)*120,z:180-Math.floor(i/5)*120}))
+ const nearest=(x,z)=>towns.reduce((a,b)=>Math.hypot(a.x-x,a.z-z)<Math.hypot(b.x-x,b.z-z)?a:b)
+ function blocks(t){
+  const list=[],add=(x,z,w,d,h,k)=>list.push({x:x+t.x,z:z+t.z,w,d,h,k})
+  for(const s of [-1,1]){
+   add(s*16,-12,22,3,5,'wall');add(s*26,-23,3,22,5,'wall')
+   add(s*6,-12,4,5,8,'tower')
+   for(let j=0;j<5;j++)add(s*19,-8+j*2,4,2,5-j,'step')
+   for(let j=0;j<3;j++){
+    if(j===1&&s===(t.i%2?1:-1)&&t.i%3===1)continue
+    add(s*(12+(j%2)*6+t.i%4),4+j*13,9,8,4+(t.i+j+(s+1)/2)%3,'house')
+    add(s*(5+j),8+j*10,2,2,1.4,'crate')
+   }
+   add(s*(14+t.i%4),-28,8,6,4,'house')
+   add(s*34,12,5,4,2,'rock')
+   add(s*39,-28,6,5,3,'rock')
+  }
+  if(t.i%3===1)for(let n=0;n<5;n++)add((t.i%2?1:-1)*(13+n*2),17,2,7,n+1,'step')
+  if(t.i%3===2)for(const s of [-1,1])add(22*s,36,6,7,7,'tower')
+  add(0,-39,21,7,7,'hall')
+  return list
+ }
+ for(const t of towns)t.blocks=blocks(t)
+ function floor(x,z,r=.32){
+  let h=0
+  for(const b of nearest(x,z).blocks)if(Math.abs(x-b.x)<b.w/2+r&&Math.abs(z-b.z)<b.d/2+r)h=Math.max(h,b.h)
+  return h
+ }
+ const level=xp=>Math.min(100,1+Math.floor(xp/100))
+ function army(t){
+  return Array.from({length:13},(_,i)=>{
+   const boss=i===12,x=t.x+(boss?0:(i%3-1)*2.7),z=t.z+(boss?-26:23-Math.floor(i/3)*12),hp=(boss?110:22)+t.lv*(boss?8:2)
+   return {id:t.i*13+i,x,z,y:0,hp,max:hp,boss,cool:0}
+  })
+ }
+ function tick(room,dt){
+  for(const p of room.players){
+   const t=nearest(p.x,p.z)
+   if(!room.armies.has(t.i))room.armies.set(t.i,army(t))
+   p.cool=Math.max(0,p.cool-dt);p.bomb=Math.max(0,p.bomb-dt)
+   if(p.hp<=0){if((p.dead-=dt)<=0){p.hp=100;p.x=t.x;p.z=t.z+37;p.y=0;p.reset++}continue}
+   if((p.fire&&!p.cool)||(p.throw&&!p.bomb)){
+    const bomb=p.throw&&!p.bomb
+    if(bomb)p.bomb=5;else p.cool=.19
+    p.throw=false
+    let hit,range=46
+    for(const a of room.armies.values())for(const e of a){
+     if(e.hp<=0)continue
+     const x=e.x-p.x,z=e.z-p.z,y=e.y-p.y+(e.boss?.7:0),d=Math.hypot(x,z)
+     if(d>=range||Math.abs(x*Math.cos(p.yaw)+z*Math.sin(p.yaw))>1+d*.08||x*Math.sin(p.yaw)-z*Math.cos(p.yaw)<0||Math.abs(y-d*Math.tan(p.pitch))>2.3+d*.17)continue
+     let clear=true
+     for(let j=1;j<d;j+=.9)if(floor(p.x+x*j/d,p.z+z*j/d,0)>p.y+1.2+y*j/d){clear=false;break}
+     if(clear){hit=e;range=d}
+    }
+    if(!hit)continue
+    for(const e of room.armies.get(Math.floor(hit.id/13))){
+     if(e.hp<=0||(bomb?Math.hypot(e.x-hit.x,e.z-hit.z)>6:e!==hit))continue
+     e.hp-= (bomb?42:9)+level(p.xp)*(bomb?4:1)
+     if(e.hp<=0)for(const f of room.players)if(Math.hypot(f.x-e.x,f.z-e.z)<60){
+      f.xp=Math.min(9900,f.xp+(e.boss?200:26))
+      if(e.boss)f.wins|=1<<Math.floor(e.id/13)
+     }
+    }
+   }
+  }
+  for(const [i,a] of room.armies)for(const e of a){
+   if(e.hp<=0)continue
+   let target,d= e.boss?24:13
+   for(const p of room.players){
+    const l=Math.hypot(p.x-e.x,p.z-e.z)
+    if(p.hp>0&&l<d){d=l;target=p}
+   }
+   if(!target)continue
+   for(const other of a){
+    if(e===other||other.hp<=0)continue
+    const dx=e.x-other.x,dz=e.z-other.z,len=Math.hypot(dx,dz)
+    if(len>0&&len<1.16){
+     const push=(1.16-len)*.48/len,u=e.x+dx*push,v=e.z+dz*push
+     if(floor(u,v)===e.y){e.x=u;e.z=v}
+    }
+   }
+   e.cool-=dt
+   if(d<1.6&&Math.abs(target.y-e.y)<2){
+    if(e.cool<=0){target.hp-=Math.ceil((8+towns[i].lv*.9)*(e.boss?2:1)/(1+level(target.xp)*.07));e.cool=1.1;if(target.hp<=0)target.dead=3}
+   }else if(d>.1){
+    const k=Math.min(1,dt*(e.boss?4:2.5)/d)
+    for(const axis of ['x','z']){
+     const old=e[axis];e[axis]+=(target[axis]-old)*k
+     const h=floor(e.x,e.z)
+     if(h>e.y+1)e[axis]=old;else e.y=h
+    }
+   }
+  }
+ }
+ return {towns,nearest,floor,level,tick}
+})()
