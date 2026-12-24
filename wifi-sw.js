@@ -11,7 +11,7 @@ const files = ["index.html", "arena.js", "game-assets.js", "wifi.js", "wifi-game
 const hashes = {
   "arena.js": "82e346760b856b6134cddcdbd21a8ab9e1fd90e13a21147a3bb4d50aaa477c8f",
   "game-assets.js": "11f4195e07fe96e2dc1d5885a98ebcd5c8cfb5dc9661cf66f1dde70d12aa14fb",
-  "wifi.js": "556527d618d6e13723ffbf89cca208e130c27363389c4f8b758b482515620fa2",
+  "wifi.js": "5817a0ac67584d7b264f6b2e9a88d89a6667635ff45d1cfef0c007def51f76db",
   "wifi-game.js": "bdc182437958488d0cd132dd0927867a0b1e8deb422063425dcb48d00494a7fd",
   "wifi-link.js": "8732ae7d4e58ad487c54cd7fbfe77b666570e62f7ef767d5a8adf9b6cb815655",
   "wifi-qr.js": "38f8558f97a9e74c3a1089e00fbe5cefbbd2b30168294078d29481f1dd246451",
