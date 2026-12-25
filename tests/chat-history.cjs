@@ -129,6 +129,17 @@ async function run(){
         const first=name==='Test A'
         await checkHistory(page,first?seed:[...seed,sent])
         if(first){
+          // Two independent browser profiles. The viewer has the same nickname but no photo.
+          const viewer=await mobile(browser,broker,name,errors)
+          await viewer.waitForFunction(()=>chatHistory.ready)
+          const photo=color=>page.evaluate(color=>{
+            const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+            canvas.width=canvas.height=96
+            ctx.fillStyle=color;ctx.fillRect(0,0,96,96)
+            mpSetAvatar(canvas.toDataURL('image/jpeg',.8))
+          },color)
+          await photo('#ff0000')
+          await page.waitForFunction(()=>!!lobbyPortrait?.avatar)
           await page.locator('#mpChatInput').fill(sent)
           await page.locator('#mpChatSend').tap()
           // Wait for the actual database write, not the sender's immediate local echo.
@@ -136,10 +147,30 @@ async function run(){
             sent,{timeout:15000,polling:150})
           await page.waitForFunction(()=>!mpChatPending.length&&chatHistory.ready)
           assert.equal(await page.locator('.mpChatText').filter({hasText:sent}).count(),1)
+          const image='#mpChatLog .mpChatMsg:last-child img.mpChatAva'
+          const check=async()=>viewer.waitForFunction(({image,src})=>{
+            const img=document.querySelector(image)
+            return img?.naturalWidth>0&&img.src===src
+          },{image,src:await page.evaluate(()=>lobbyPortrait.avatar)})
+          await check()
+          const old=await page.evaluate(()=>lobbyPortrait.avatar)
+          await photo('#0000ff')
+          await page.waitForFunction(old=>lobbyPortrait?.avatar&&lobbyPortrait.avatar!==old,old)
+          await check()
+          await page.evaluate(()=>mpSetAvatar(''))
+          await viewer.waitForFunction(()=>document.querySelector('#mpChatLog .mpChatMsg:last-child span.mpChatAva'))
+          await photo('#00ff00')
+          await page.waitForFunction(()=>!!lobbyPortrait?.avatar)
+          await check()
+          await viewer.context().close()
+          console.log('PASS two same-name phones see live photo, replacement, removal and restoration')
         }else{
           await page.locator('#mpChatLatest').tap()
           await page.waitForFunction(()=>chatHistory.ready&&!chatHistory.request&&mpChatMsgs.length===20)
           assert.deepEqual(await page.locator('.mpChatText').allTextContents(),[...seed,sent].slice(-20))
+          await page.waitForFunction(()=>document.querySelector('#mpChatLog .mpChatMsg:last-child img.mpChatAva')?.naturalWidth>0)
+          assert.equal(await page.locator('#mpChatLog img.mpChatAva').count(),1)
+          console.log('PASS new browser sees the offline sender photo after a server restart')
         }
       }finally{
         if(page)await page.context().close()

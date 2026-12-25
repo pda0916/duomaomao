@@ -273,7 +273,7 @@ async function run(){
       await tab(1)
       await tab(2)
       assert(await p.locator('#mapSection').isVisible())
-      assert.equal(await p.locator('#mapChips .mapPick:visible').count(),13)
+      assert.equal(await p.locator('#mapChips .mapPick:visible').count(),19)
       assert.equal(await chat.count(),0,'map selection must hide the whole chat panel')
       await tab(0)
       await p.locator('#mpGoChat').click()

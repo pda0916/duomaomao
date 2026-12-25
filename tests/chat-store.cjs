@@ -28,7 +28,7 @@ try{
   const saved=db.saveChat({...first,avatar:photo,seq:1234})
   assert(saved.inserted)
   assert(Number.isSafeInteger(saved.message.seq)&&saved.message.seq>0)
-  assert.deepEqual(saved.message,{...first,seq:1})
+  assert.deepEqual(saved.message,{...first,seq:1,avatar:photo})
   const replay={...first,from:'user_b',name:'改名',text:'覆蓋',ts:ts+1}
   assert.deepEqual(db.saveChat(replay),{inserted:false,message:saved.message})
   assert.deepEqual(db.chatPage(),{messages:[saved.message],more:false})
@@ -42,9 +42,17 @@ try{
   assert.deepEqual(db.saveChat(replay),{inserted:false,message:saved.message})
   assert.deepEqual(db.chatPage(),{messages:[saved.message],more:false})
   assert.deepEqual(db.page('user_a',0,ts),visits)
-  console.log('PASS validation, exact text, deduplication across restart, memory-only portraits and unchanged visits')
+  assert.equal(db.portrait('user_a','https://invalid.invalid/'),false)
+  assert.equal(db.portrait('user_a','data:image/jpeg;base64,'+'A'.repeat(1800)),false)
+  assert.equal(db.chatPage().messages[0].avatar,photo)
+  db.portrait('user_a',null)
+  db.close()
+  db=openVisits(filename)
+  assert(!('avatar' in db.chatPage().messages[0]))
+  assert(!('avatar' in db.saveChat({...first,avatar:photo}).message),'retry must not restore removed photo')
+  console.log('PASS exact text, deduplication, author thumbnail across restart, removal and unchanged visits')
 
-  const expected=[saved.message]
+  const expected=[{...first,seq:1}]
   for(let i=2;i<=46;i++){
     const input=msg(i)
     const {inserted,message}=db.saveChat(input)
@@ -65,7 +73,16 @@ try{
   assert.deepEqual(oldest,{messages:expected.slice(0,6),more:false})
   assert.deepEqual(db.chatPage(oldest.messages[0].seq),empty)
   assert.deepEqual([...oldest.messages,...middle.messages,...latest.messages],expected)
-  console.log('PASS same timestamp, 20-row cursor pages, live insert, restart mid-pagination and no gaps')
+  db.portrait('user_b',photo)
+  assert.equal(db.saveChat({...msg(48),from:'user_b'}).message.avatar,photo)
+  const replacement='data:image/jpeg;base64,AAAA'
+  db.portrait('user_a',replacement)
+  db.close()
+  db=openVisits(filename)
+  assert.equal(db.chatPage().messages.at(-1).avatar,photo)
+  assert.equal(db.chatPage().messages.at(-2).avatar,replacement)
+  assert.equal(db.chatPage(4).messages[0].avatar,replacement)
+  console.log('PASS paging, same-name isolation, automatic backfill and replacement across restart')
 }finally{
   db?.close()
   for(const suffix of ['','-wal','-shm'])fs.rmSync(filename+suffix,{force:true})

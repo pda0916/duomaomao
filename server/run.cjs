@@ -16,6 +16,10 @@ function openVisits(file){
       seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
       sender TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL
     );
+    CREATE INDEX IF NOT EXISTS by_chat_sender ON lobby_chat(sender);
+    CREATE TABLE IF NOT EXISTS chat_portraits (
+      sender TEXT PRIMARY KEY, avatar TEXT NOT NULL
+    ) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS scored_rounds (id TEXT PRIMARY KEY) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS scores (
       kind TEXT NOT NULL, name TEXT NOT NULL, points INTEGER NOT NULL, PRIMARY KEY(kind,name)
@@ -30,7 +34,13 @@ function openVisits(file){
   const salt=db.prepare('SELECT salt FROM settings WHERE id=1').get().salt
   const key=id=>crypto.createHmac('sha256',salt).update(id).digest('hex')
   const valid=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(id)
-  // Lobby thumbnails live in this process only, separate from the visit database.
+  // Visits stay memory-only for photos. Preserve one public thumbnail per chat sender,
+  // never by nickname, never a full-size image or a copy for every message.
+  const validPhoto=a=>typeof a==='string'&&a.length<=1800&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(a)
+  const hasChat=db.prepare('SELECT 1 FROM lobby_chat WHERE sender=? LIMIT 1')
+  const putPhoto=db.prepare(`INSERT INTO chat_portraits(sender,avatar) VALUES(?,?)
+    ON CONFLICT(sender) DO UPDATE SET avatar=excluded.avatar WHERE avatar<>excluded.avatar`)
+  const removePhoto=db.prepare('DELETE FROM chat_portraits WHERE sender=?')
   const portraits=new Map()
   const gap=15000
   const save=db.prepare(`INSERT INTO visits(player,name,login,seen) VALUES(?,?,?,?)
@@ -48,7 +58,12 @@ function openVisits(file){
   const count=db.prepare('SELECT count(*) AS n FROM visits WHERE seen>=?')
   const total=db.prepare('SELECT count(*) AS n FROM visits')
   // Server insertion order provides a stable cursor even for equal or out-of-order timestamps.
-  const chatColumns='seq,id,sender AS "from",name,text,ts'
+  const chatColumns=`seq,id,sender AS "from",name,text,ts,
+    (SELECT avatar FROM chat_portraits WHERE sender=lobby_chat.sender) AS avatar`
+  function chatRecord(row){
+    if(!row.avatar)delete row.avatar
+    return {kind:'msg',...row}
+  }
   const writeChat=db.prepare('INSERT INTO lobby_chat(id,sender,name,text,ts) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING')
   const getChat=db.prepare('SELECT '+chatColumns+' FROM lobby_chat WHERE id=?')
   const readChat=db.prepare('SELECT '+chatColumns+' FROM lobby_chat WHERE seq<? ORDER BY seq DESC LIMIT 21')
@@ -149,15 +164,18 @@ function openVisits(file){
       if(m?.kind!=='msg'||!valid(m.from)||typeof m.id!=='string'||!/^[a-zA-Z0-9_-]{1,110}$/.test(m.id)||
          !chatField(m.name,12)||!chatField(m.text,120)||!Number.isSafeInteger(m.ts)||m.ts<=0||m.ts>8640000000000000)return null
       const {changes}=writeChat.run(m.id,m.from,m.name,m.text,m.ts)
-      return {inserted:changes===1,message:{kind:'msg',...getChat.get(m.id)}}
+      if(changes){
+        // A thumbnail may arrive before the first post, or attached to the post itself.
+        const p=key(m.from)
+        const avatar=portraits.has(p)?portraits.get(p):m.avatar
+        if(validPhoto(avatar))putPhoto.run(m.from,avatar)
+      }
+      return {inserted:changes===1,message:chatRecord(getChat.get(m.id))}
     },
     chatPage(before=0){
       if(!Number.isSafeInteger(before)||before<0)return null
       const rows=readChat.all(before||Number.MAX_SAFE_INTEGER)
-      const messages=rows.slice(0,20).reverse().map(row=>{
-        const avatar=portraits.get(key(row.from))
-        return avatar?{kind:'msg',...row,avatar}:{kind:'msg',...row}
-      })
+      const messages=rows.slice(0,20).reverse().map(chatRecord)
       return {messages,more:rows.length>20}
     },
     record(batch,now=Date.now()){
@@ -173,12 +191,15 @@ function openVisits(file){
       }catch(e){db.exec('ROLLBACK');throw e}
     },
     portrait(id,avatar){
-      if(!valid(id)||!(avatar===null||typeof avatar==='string'&&avatar.length<=1800&&
-        /^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(avatar)))return
+      if(!valid(id)||!(avatar===null||validPhoto(avatar)))return false
       const player=key(id)
       portraits.delete(player)
-      if(avatar)portraits.set(player,avatar)
+      portraits.set(player,avatar)
       if(portraits.size>512)portraits.delete(portraits.keys().next().value)
+      if(!hasChat.get(id))return false
+      if(avatar)putPhoto.run(id,avatar)
+      else removePhoto.run(id)
+      return true
     },
     page(id,page,now=Date.now(),filter='all',search='',knownPhotos=[]){
       if(!valid(id)||!Number.isSafeInteger(page)||page<0||page>1000000||
@@ -262,7 +283,7 @@ async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
       if(frame===page.mainFrame())visits.record(batch)
     })
     await page.exposeBinding('visitPortrait',({frame},id,avatar)=>{
-      if(frame===page.mainFrame())visits.portrait(id,avatar)
+      if(frame===page.mainFrame())return visits.portrait(id,avatar)
     })
     await page.exposeBinding('visitPage',({frame},id,n,filter,search,knownPhotos)=>{
       if(frame===page.mainFrame())return visits.page(id,n,Date.now(),filter,search,knownPhotos)

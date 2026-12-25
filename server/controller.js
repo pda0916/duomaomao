@@ -10,7 +10,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   let spare=null,refillTimer;
   const startup={prepared:0,warmHits:0,failures:0,retries:0,lastReadyMs:null,lastSeatMs:null};
   let budget=48,lastFull=0,scheduled,serial=0,chatBudget=16;
-  const recent=new Map(),posted=new Map(),chatAuthors=new Set(),results=[];
+  const recent=new Map(),posted=new Map(),results=[];
   let historyBudget=16,rankBudget=16;
   const photoUpdates=new Map();
   let photoBudget=32;
@@ -91,13 +91,10 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     if(avatar!==null&&!(typeof avatar==="string"&&avatar.length<=1800&&
       /^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(avatar)))return;
     photoBudget--;photoUpdates.set(m.from,{ts:m.ts,at:now});
-    window.visitPortrait(m.from,avatar).catch(()=>{});
-    if(chatAuthors.has(m.from))signed("text/all",JSON.stringify({kind:"portrait",from:m.from,avatar,ts:now}));
-  }
-  // Photos remain in memory. Only public text is persisted, outside the game frames.
-  function rememberAuthor(id){
-    chatAuthors.delete(id);chatAuthors.add(id);
-    if(chatAuthors.size>512)chatAuthors.delete(chatAuthors.values().next().value);
+    window.visitPortrait(m.from,avatar).then(author=>{
+      if(author&&photoUpdates.get(m.from)?.ts===m.ts)
+        return signed("text/all",JSON.stringify({kind:"portrait",from:m.from,avatar,ts:now}));
+    }).catch(()=>console.error("chat portrait unavailable"));
   }
   async function chatPage(m,now){
     const {before=0,request=""}=m;
@@ -112,7 +109,6 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     const known=new Set(!request&&Array.isArray(m.known)?m.known.slice(-20):[]);
     const avatars=[];
     const messages=page.messages.filter(h=>!known.has(h.id)).map(({avatar,...msg})=>{
-      rememberAuthor(msg.from);
       if(avatar){
         let index=avatars.indexOf(avatar);
         if(index<0)index=avatars.push(avatar)-1;
@@ -149,12 +145,10 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     if(!text)return;
     chatBudget--;posted.set(m.id,now);
     const name=typeof m.name==="string"&&clean(m.name,12)||"玩家";
-    const result=await window.saveChat({kind:"msg",from:m.from,id:m.id,name,text,ts:now});
+    const avatar=typeof m.avatar==="string"&&m.avatar.length<=1800?m.avatar:null;
+    const result=await window.saveChat({kind:"msg",from:m.from,id:m.id,name,text,ts:now,avatar});
     if(!result||result.message.from!==m.from)return;
     const msg=result.message;
-    rememberAuthor(m.from);
-    if(typeof m.avatar==="string"&&m.avatar.length<=1800&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(m.avatar))
-      msg.avatar=m.avatar;
     // Retry acknowledgements go only to the original sender, not the whole lobby.
     await signed(result.inserted?"text/all":"text/"+m.from,JSON.stringify(msg));
   }
