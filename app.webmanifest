@@ -1,0 +1,33 @@
+{
+  "id": "./",
+  "name": "躲貓貓",
+  "short_name": "躲貓貓",
+  "description": "塗色躲藏、水槍對戰，和朋友一起玩 3D 躲貓貓。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#10162e",
+  "background_color": "#10162e",
+  "icons": [
+    {
+      "src": "assets/ghost-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/ghost-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/ghost-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

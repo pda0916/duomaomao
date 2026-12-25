@@ -21,10 +21,32 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
-<link rel="icon" href="data:," />
-<script id="arenaLoader" async src="arena.js?v=1219-375"></script>
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ghost-apple.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ghost-192.png">
+<script id="install-events">
+// Catch the browser's one-use invitation even while the game is loading.
+const phoneInstall=(()=>{
+  const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  const mobile=ios||/Android|Mobile/i.test(ua)||!!navigator.userAgentData?.mobile;
+  const inApp=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Instagram|\bLine\/|; wv\)/i.test(ua);
+  const mode=matchMedia("(display-mode: standalone)");
+  const app={mobile,ios,inApp,prompt:null,installed:false,active:()=>app.installed||mode.matches||navigator.standalone===true};
+  window.addEventListener("beforeinstallprompt",event=>{
+    if(!mobile||ios||inApp||app.active())return;
+    event.preventDefault();app.prompt=event;app.refresh?.();
+  });
+  window.addEventListener("appinstalled",()=>{
+    app.installed=true;app.prompt=null;app.refresh?.();
+  });
+  mode.addEventListener?.("change",()=>app.refresh?.());
+  window.addEventListener("pageshow",()=>app.refresh?.());
+  return app;
+})();
+</script>
+<script id="arenaLoader" async src="arena.js?v=1219-376"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-375">
+<meta name="build-version" content="1219-376">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -558,7 +580,7 @@ if(!wifiEntry){
     skipTimer=setTimeout(()=>{allowSkip=true;enter()},700);
   }
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-375";
+  script.src="game-assets.js?v=1219-376";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -569,7 +591,7 @@ if(!wifiEntry){
 (function(){
   document.addEventListener("touchmove", function(e){
     if(e.defaultPrevented || !e.cancelable || e.target.matches("input[type=range]")) return;
-    const panel = e.target.closest("#mpChatLog, #mpRoomList, .card, #optionScroll");
+    const panel = e.target.closest("#mpChatLog, #mpRoomList, .card, #optionScroll, #installBody");
     const canScroll = panel && (panel.scrollHeight > panel.clientHeight || panel.scrollWidth > panel.clientWidth);
     if(!canScroll || e.target.closest("canvas")){
       e.preventDefault();
@@ -656,6 +678,25 @@ if(!wifiEntry){
 @media(max-width:370px){#hud #tools .tool{padding:5px 7px;font-size:12px}#hud #topbar{max-width:calc(100vw - 158px)}}
 @media(max-height:480px){#moves{bottom:calc(16px + env(safe-area-inset-bottom));right:calc(50% - 72px)}#ghostRadar{top:37%;right:6px}#hud #prompt{bottom:80px;max-width:36vw;font-size:11px}}
 </style>
+<dialog id="installGuide" aria-labelledby="installHeading" aria-describedby="installIntro">
+  <header>
+    <span id="installMark" aria-hidden="true"></span>
+    <div><h2 id="installHeading">安裝到手機</h2><p id="installIntro">從主畫面直接開啟躲貓貓</p></div>
+    <button type="button" id="installClose" aria-label="關閉安裝說明" autofocus>
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M4 16 16 4"/></svg>
+    </button>
+  </header>
+  <div id="installBody">
+    <ol id="installSteps"></ol>
+    <p id="installNote">換瀏覽器或從桌面開啟時，原本的暱稱、戰績和彩繪可能不會跟著轉移。</p>
+    <p id="installStatus" role="status" hidden></p>
+    <input id="installURL" type="text" aria-label="遊戲首頁網址" readonly hidden>
+  </div>
+  <footer>
+    <button type="button" id="installNow" hidden>安裝躲貓貓</button>
+    <button type="button" id="installCopy">複製遊戲網址</button>
+  </footer>
+</dialog>
 <div id="options" hidden><section aria-labelledby="optionTitle">
 <div id="optionScroll">
 <h2 id="optionTitle">已暫停</h2>
@@ -1285,6 +1326,10 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
     <header class="homeHero">
 <svg width="62" height="62" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="mist" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#8fd6ff"/></linearGradient></defs><path fill="url(#mist)" d="M6 51C14 40 3 9 30 7Q54 5 53 35Q53 45 59 51Q55 61 45 53Q34 65 24 53Q10 61 6 51"/><g fill="#24234d"><ellipse cx="25" cy="29" rx="4" ry="7"/><ellipse cx="42" cy="29" rx="4" ry="7"/><ellipse cx="34" cy="39" rx="3" ry="4"/></g><path fill="#ffce73" d="M54 0l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>
 <div><h1>躲貓貓</h1><small>塗色躲藏・水槍對戰</small></div>
+<button type="button" id="installHome" hidden>
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>
+  安裝到手機
+</button>
     </header>
 <div class="homeGrid"><div class="playColumn"><nav aria-label="遊戲大廳"><button type="button" data-page="0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2q0-5 8-5t8 5v2M17 5q6 3 0 6m2 4q4 1 3 6"/></svg>多人</button><button type="button" data-page="1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21v-2q0-5 8-5t8 5v2"/></svg>單人</button><button type="button" data-page="2"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>地圖</button><button type="button" data-page="3" aria-controls="nearbyPanel"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/></svg>Wi-Fi</button><button type="button" data-page="4" aria-controls="siegeHome"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 1h2v2c7-5 10 5 17 0v12c-7 5-10-5-17 0v8H3Z"/></svg>闖關</button></nav>
 <section id="siegeHome" hidden aria-label="彩境大冒險"></section>
@@ -1377,7 +1422,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-375</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-376</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -20059,6 +20104,7 @@ function faceTowards(obj, targetAngle, dt, speed, maxDegPerSec){
 var keys={}, joyVec={x:0,y:0};
 var paintMode=false; var paintFrontZoom=false; var paintFarZoom=false; var paintZoomSaved=null; var paintZoomActive=false; var paintZoomManual=false;   /* 自動拉近狀態：saved=打開前距離/俯仰，active=目前由自動拉近接管，manual=使用者已用拉遠/雙指改過距離 */   /* 拉近/拉遠只改距離：看哪一面就拉到哪一面，不轉鏡頭到正面或背面 */ var brushDoneHidden=false;   /* 繪圖完成後上方水彩按鈕隱藏，再按繪圖才回來 */   /* 畫畫模式：點水彩筆進入，調色盤出來也能搖桿移動、邊走邊畫，點完成結束 */
 window.addEventListener("keydown",function(e){
+  if($("installGuide").open)return;
   if(!$("options").hidden){if(e.key==="Escape")resumePlay();return;}
   if(activePlay()&&!e.repeat){
     if(e.key==="Escape"){
@@ -25453,7 +25499,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-375）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-376）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -32005,7 +32051,10 @@ document.addEventListener("visibilitychange",function(){
     bgHiddenAt=0;
   }
 });
-function fullLabel(){$("fullBtn").textContent=document.fullscreenElement||document.webkitFullscreenElement?"退出全螢幕":"全螢幕";}
+function fullLabel(){
+  $("fullBtn").textContent=phoneInstall.mobile?"安裝到手機":
+    (document.fullscreenElement||document.webkitFullscreenElement?"退出全螢幕":"全螢幕");
+}
 document.addEventListener("fullscreenchange",fullLabel);document.addEventListener("webkitfullscreenchange",fullLabel);
 $("fullBtn").onclick=async function(){
   $("fullHint").hidden=true;
@@ -32016,6 +32065,83 @@ $("fullBtn").onclick=async function(){
     fullLabel();
   }catch(e){$("fullHint").hidden=false}
 };
+// Mobile uses the home screen launcher. Desktop retains the fullscreen control.
+(function(app){
+  const home=$("installHome"),settingsButton=$("fullBtn"),guide=$("installGuide");
+  if(!app.mobile)return;
+  const copy=$("installCopy"),status=$("installStatus"),url=$("installURL"),now=$("installNow");
+  const steps=$("installSteps");
+  const browser=app.ios?"Safari":"Chrome";
+  // Never put a room number, tracking parameters or a Wi-Fi invitation in the launcher.
+  url.value=new URL("./",location.href).href;
+  const badge=document.querySelector(".homeHero>svg").cloneNode(true);
+  badge.querySelector("linearGradient").id="appMist";
+  badge.querySelector("path").setAttribute("fill","url(#appMist)");
+  $("installMark").append(badge);
+  function close(){
+    if(!guide.open)return;
+    if(guide.close)guide.close();else guide.removeAttribute("open");
+  }
+  function instructions(){
+    const list=[];
+    if(app.inApp)list.push("點右上角「⋯」，用 "+browser+" 開啟。找不到選項時，複製下方網址再貼到 "+browser+"。");
+    if(app.ios){
+      list.push("在 Safari 點「分享」。若沒看到，先打開頁面選單。","往下滑，點「加入主畫面」。","若有「打開為網頁 App」，請開啟，再點「加入」。");
+    }else{
+      list.push("在 Chrome 點網址列旁的「⋮」。","選「安裝並建立捷徑」或「加到主畫面」，再點「安裝」。");
+    }
+    steps.replaceChildren(...list.map(text=>{
+      const item=document.createElement("li");item.textContent=text;return item;
+    }));
+    status.hidden=url.hidden=true;
+    copy.textContent="複製遊戲網址";
+    if(!guide.open){
+      if(guide.showModal)guide.showModal();else guide.setAttribute("open","");
+    }
+    $("installBody").scrollTop=0;
+  }
+  app.refresh=()=>{
+    const hidden=app.active();
+    home.hidden=settingsButton.hidden=hidden;
+    home.parentElement.classList.toggle("hasInstall",!hidden);
+    now.hidden=!app.prompt;
+    if(hidden)close();
+  };
+  let asking=false;
+  async function install(){
+    if(asking||app.active())return;
+    const event=app.prompt;
+    if(!event){instructions();return}
+    // A prompt can only be used once and must run inside this tap.
+    asking=true;app.prompt=null;now.hidden=true;
+    try{
+      const answer=await event.prompt();
+      const choice=answer?.outcome?answer:await event.userChoice;
+      if(choice?.outcome==="accepted")close();
+    }catch{if(!app.active())instructions()}
+    finally{asking=false;app.refresh()}
+  }
+  home.onclick=settingsButton.onclick=now.onclick=install;
+  $("installClose").onclick=close;
+  guide.addEventListener("click",e=>{
+    if(e.target!==guide)return;
+    const r=guide.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();
+  });
+  guide.addEventListener("click",menuFeedback,true);
+  copy.onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(url.value);
+      copy.textContent="✓ 已複製遊戲網址";
+    }catch{
+      status.textContent="請長按下方網址來複製。";
+      status.hidden=url.hidden=false;
+      url.focus();url.select();url.setSelectionRange(0,url.value.length);
+      url.scrollIntoView({block:"nearest"});
+    }
+  };
+  fullLabel();app.refresh();
+})(phoneInstall);
 function switchView(){ firstPerson=true; } /* 第一人稱真人視野往前看 */
 function setMove(n){   /* 五種姿勢，由左到右一排：站立/殭屍/趴下/坐下/舉手；鬼固定站立、無姿勢按鈕 */
   if(isSeekerRole()){G.pose=0;return;}
@@ -32428,7 +32554,7 @@ function followView(dt){
   async function goPortrait(){
     try{
       var root=document.documentElement;
-      var fs=root.requestFullscreen||root.webkitRequestFullscreen;
+      var fs=!phoneInstall.mobile&&(root.requestFullscreen||root.webkitRequestFullscreen);
       if(!document.fullscreenElement&&!document.webkitFullscreenElement&&fs){
         try{await fs.call(root,{navigationUI:"hide"});}
         catch(e){try{await fs.call(root);}catch(e2){}}
@@ -32437,7 +32563,7 @@ function followView(dt){
     lockPortrait();updateRotate();
     setTimeout(function(){updateRotate();if(typeof saveControls==="function")saveControls();if(typeof fitCamera==="function")fitCamera();},120);
   }
-  /* 開始遊戲時（觸控裝置）自動進全螢幕直式 */
+  /* 手機從主畫面以獨立視窗開啟，遊戲內只同步直式與可用空間。 */
   ["btnSeekMode","btnHideMode","soloHuman","soloGhost","mpStart","btnAgain"].forEach(function(id){
     var el=$(id);if(el)el.addEventListener("click",function(){if(isTouch())goPortrait();});
   });
@@ -32680,6 +32806,58 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpStart:disabled{opacity:.55;box-shadow:none}
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
+/* 安裝入口不擠壓原本的分頁和對戰控制。 */
+#menuWrap .homeHero.hasInstall{max-width:550px;padding-inline:14px;justify-content:flex-start;gap:8px}
+#menuWrap .hasInstall #installHome{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin-left:auto;padding:0 13px;
+  color:#97f4db;border:1px solid #71ddc681;border-radius:16px;background:#16334b;
+  font:800 14px system-ui;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+#menuWrap #installHome[hidden],#options #fullBtn[hidden],#installGuide [hidden],#installGuide:not([open]){display:none!important}
+#menuWrap #installHome svg{width:18px;height:18px}
+#menuWrap #installHome:active{background:#28506a}
+@media(max-width:385px){
+  #menuWrap .homeHero.hasInstall{padding-inline:12px;gap:5px}
+  #menuWrap .homeHero.hasInstall>svg{width:46px;height:48px}
+  #menuWrap .homeHero.hasInstall h1{font-size:27px}
+  #menuWrap .homeHero.hasInstall small{font-size:11px;letter-spacing:0;white-space:nowrap}
+  #menuWrap .hasInstall #installHome{font-size:13px;padding:0 10px;gap:4px}
+}
+@media(max-width:300px){#menuWrap .homeHero.hasInstall>svg{display:none}}
+#installGuide{
+  --edge:18px;color:#f6f9ff;position:fixed;inset:0;margin:auto;z-index:10050;text-align:left;
+  width:min(374px,calc(100vw - 24px));max-width:none;height:fit-content;max-height:90vh;
+  max-height:calc(100dvh - 28px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  border:1px solid #435979;border-radius:24px;background:linear-gradient(155deg,#23375c,#101c36 72%);
+  box-shadow:0 22px 64px #020a2199;padding:0;overflow:hidden;
+}
+#installGuide[open]{display:flex;flex-direction:column}
+#installGuide::backdrop{background:#030918bd}
+#installGuide header{display:flex;align-items:center;gap:11px;padding:var(--edge) 12px var(--edge) var(--edge);border-bottom:1px solid #b3c4ea24}
+#installMark{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:13px;background:radial-gradient(#355597,#101932);box-shadow:0 4px 14px #030c205c}
+#installMark svg{width:41px;height:41px}
+#installGuide h2{font-size:20px;line-height:1.35;margin:0;color:white}
+#installGuide p{margin:0;line-height:1.5;font-size:13px;color:#c3d1ee}
+#installGuide #installIntro{margin-top:2px;color:#93edd6}
+#installGuide button{touch-action:manipulation;cursor:pointer;border:0;min-height:44px;padding:0;border-radius:14px;font:bold 16px system-ui}
+#installGuide #installClose{flex:none;width:44px;margin-left:auto;display:grid;place-items:center;color:#e3edff;background:#ffffff12;border-radius:50%}
+#installBody{padding:0 var(--edge);overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y}
+#installSteps{list-style:none;counter-reset:step;padding:0;margin:var(--edge) 0;display:grid;gap:15px}
+#installSteps li{display:grid;align-items:start;grid-template-columns:28px auto;gap:12px;font-size:15px;line-height:1.6}
+#installSteps li::before{counter-increment:step;content:counter(step);border-radius:50%;color:#82f8da;background:#77eaca21;text-align:center;font:800 15px/28px system-ui}
+#installGuide #installStatus{color:#97f4db;margin-top:8px}
+#installURL{margin-top:6px;padding:8px;width:100%;background:#0b152a;font-size:16px;color:white;border:1px solid #80e9cc;border-radius:10px;user-select:text;-webkit-user-select:text}
+#installGuide footer{display:flex;flex-direction:column;gap:8px;padding:var(--edge)}
+#installGuide footer button{width:100%;background:#85efd2;color:#0e2838}
+#installGuide #installNow:not([hidden])+#installCopy{color:#c2d4ed;background:transparent}
+#installGuide button:active{filter:brightness(.87)}
+@media(max-height:570px),(max-width:350px){
+  #installGuide{--edge:13px}
+  #installGuide header{gap:7px}
+  #installGuide h2{font-size:18px}
+  #installGuide #installIntro{font-size:12px}
+  #installSteps{gap:10px}
+  #installSteps li{font-size:14px;gap:9px}
+}
 </style>
 <script>
 (()=>{
@@ -32757,21 +32935,21 @@ document.addEventListener("DOMContentLoaded",()=>{
 window.assetBoot?.menuReady()
 })()
 </script>
-<script src="water-bank.js?v=1219-375" async></script>
-<script src="scene-audio.js?v=1219-375" async></script>
-<script src="scene-bank.js?v=1219-375" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-375" media="print" onload="this.media='all'">
-<script src="wifi-game.js?v=1219-375" defer></script>
-<script src="wifi-offline.js?v=1219-375" defer></script>
-<script src="wifi-link.js?v=1219-375" defer></script>
-<script src="wifi.js?v=1219-375" defer></script>
+<script src="water-bank.js?v=1219-376" async></script>
+<script src="scene-audio.js?v=1219-376" async></script>
+<script src="scene-bank.js?v=1219-376" async fetchpriority="low"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-376" media="print" onload="this.media='all'">
+<script src="wifi-game.js?v=1219-376" defer></script>
+<script src="wifi-offline.js?v=1219-376" defer></script>
+<script src="wifi-link.js?v=1219-376" defer></script>
+<script src="wifi.js?v=1219-376" defer></script>
 
 
 
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-375";
+  var BUILD="1219-376";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

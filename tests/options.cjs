@@ -111,7 +111,7 @@ async function scenario({a,b,both,send,pages,epoch}){
   await page.evaluate(()=>{localStorage.seekControls2=JSON.stringify({detail:'medium',music:42})})
   await page.reload()
   assert.equal((await saved()).music,42)
-  assert.equal(new Set(await a('fineMaps')).size,13)
+  assert.equal(new Set(await a('fineMaps')).size,19)
   await page.reload()
   await a('solo')
   await open(true)
@@ -127,6 +127,6 @@ async function scenario({a,b,both,send,pages,epoch}){
   await page.reload()
   assert.equal((await saved()).detail,'low')
   assert.equal((await saved()).arenaDetail,'medium')
-  console.log('PASS fine defaults on 13 maps, full rooms, legacy settings, manual changes and reset')
+  console.log('PASS fine defaults on 19 maps, full rooms, legacy settings, manual changes and reset')
 }
 run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})
