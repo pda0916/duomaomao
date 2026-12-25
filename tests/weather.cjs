@@ -5,6 +5,57 @@ async function prepare(id){
   mp.battle=!!stationMaps[id].battleOnly
   await warmRoundAssets(mp.battle,id,()=>true)
 }
+async function soundCheck(id) {
+  // Use the real Web Audio decoder and mixer. Advance only the test's audio clock.
+  const original=audioCtx,enabled=soundOn
+  const ctx=new OfflineAudioContext(2,24000*8,24000)
+  let now=0,starts=0,slots=0,decodes=0
+  const finished=new Set()
+  const create=ctx.createBufferSource.bind(ctx),decode=ctx.decodeAudioData.bind(ctx)
+  Object.defineProperties(ctx,{state:{value:'running'},currentTime:{get:()=>now}})
+  ctx.decodeAudioData=(...args)=>{decodes++;return decode(...args)}
+  ctx.createBufferSource=()=>{
+    const source=create(),start=source.start.bind(source),stop=source.stop.bind(source)
+    source.start=(...args)=>{
+      if(args[2]===4.98) {
+        starts++
+        const b=source.buffer
+        slots=Math.round(b.duration/5)
+        if(Math.abs(b.duration-slots*5)>.2||slots<2)throw Error(id+' bad duration '+b.duration)
+        for(let n=0;n<slots;n++){
+          const data=b.getChannelData(0).subarray(5*n*b.sampleRate,5*(n+1)*b.sampleRate)
+          if(!data.some(v=>Math.abs(v)>.025)||!data.every(Number.isFinite))throw Error(id+' invalid cue '+n)
+        }
+        source.addEventListener('ended',()=>finished.add(source))
+        source.stop=()=>{finished.add(source);stop()}
+      }
+      start(...args)
+    }
+    return source
+  }
+  try{
+    if(!window.SceneBank[id]||!window.SceneAudio)throw Error(id+' missing bank')
+    G.phase='seekPhase';G.multi=true;mp.lastStart={round:'b'}
+    mp.phaseEndsAt=mpHostNow()+1000*(hideSecs()+seekSecs()-4)
+    playerPos.set(0,0,0)
+    audioCtx=ctx;soundOn=true
+    weather.prepare(id)
+    const prepared=decodes
+    for(let i=0;i<130&&!starts;i++){
+      weather.update()
+      if(!starts){await new Promise(done=>setTimeout(done,15));now+=.125}
+    }
+    if(!starts||!prepared||decodes!==prepared)throw Error(id+' play or predecode failed '+[starts,prepared,decodes])
+    const out=await ctx.startRendering()
+    if(!out.getChannelData(0).some(v=>Math.abs(v)>.001))throw Error(id+' muted')
+    soundOn=false;weather.update()
+    if(finished.size!==starts)throw Error(id+' leaked voices')
+    return slots
+  }finally{
+    weather.clear();G.phase='menu';G.multi=false
+    audioCtx=original;soundOn=enabled
+  }
+}
 async function inspect(id){
   const check=(ok,msg)=>{if(!ok)throw Error(id+' '+msg)}
   const old=activeStation,root=old.root
@@ -136,7 +187,7 @@ async function inspect(id){
       const file=new URL(r.request().url()).pathname.slice(1)
       if(!file)return r.fulfill({contentType:'text/html',body:html})
       requests.push(file)
-      if(/^(game-assets\.js|arena\.js|assets\/[a-z0-9]+\.(bin|pack|json))$/.test(file)){
+      if(/^(scene-(audio|bank)\.js|game-assets\.js|arena\.js|assets\/[a-z0-9]+\.(bin|pack|json))$/.test(file)){
         return r.fulfill({path:path.join(__dirname,'..',file)})
       }
       return r.abort()
@@ -146,15 +197,19 @@ async function inspect(id){
     assert.deepEqual(errors,[])
     const ids=await p.evaluate(()=>Object.keys(stationMaps))
     assert.equal(ids.length,19)
+    let cues=0
     for(const id of ids){
       await p.evaluate(prepare,id)
       const loaded=requests.length
       const {img,count,wet,pools}=await p.evaluate(inspect,id)
+      cues+=await p.evaluate(soundCheck,id)
       assert.deepEqual(requests.slice(loaded),[],id+' requested more files during play')
       if(process.env.WEATHER_SHOTS)fs.writeFileSync(path.join(process.env.WEATHER_SHOTS,'rain-'+id+'.jpg'),Buffer.from(img,'base64'))
       console.log(id,count,wet,pools)
       assert.deepEqual(errors,[])
     }
+    assert.equal(cues,61)
+    console.log('PASS',cues,'audio clips predecoded per map, playback and mute')
     assert(requests.includes('assets/mugen.pack')&&requests.includes('assets/canyon.bin'),'missing preloaded maps')
     console.log('PASS 19 portrait maps, weather cycles, no downloads after each warmup, 0-1 additional draw, lights and settings restored')
   }finally{await b.close()}
