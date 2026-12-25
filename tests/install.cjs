@@ -1,4 +1,4 @@
-// Standalone app metadata and portrait installation paths. No production accounts or lobby.
+// Standalone app metadata, phone and desktop installation paths. No production accounts or lobby.
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs')
 const {chromium}=require('playwright-core')
 const root=path.join(__dirname,'..'),origin='https://localhost/duomaomao/'
@@ -17,8 +17,9 @@ async function run(){
  const browser=await chromium.launch({channel:'msedge',args:['--mute-audio','--disable-background-networking']})
  const errors=[]
  try{
-  for(const kind of ['facebook','ios','line','android','installed','desktop']){
-    const ios=['facebook','ios','installed'].includes(kind),mobile=kind!=='desktop'
+  for(const kind of ['facebook','ios','line','android','installed','desktop','desktop-installed']){
+    const ios=['facebook','ios','installed'].includes(kind),mobile=!kind.startsWith('desktop')
+    const installed=kind==='installed'||kind==='desktop-installed'
     const base=ios?'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148':'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/138.0 Mobile'
     const ua=base+(kind==='facebook'?' [FBAN/FBIOS;FBAV/501.0]':kind==='line'?' Line/14.0.0':' Safari/604.1')
     const p=await browser.newPage({userAgent:mobile?ua:undefined,isMobile:mobile,hasTouch:mobile,serviceWorkers:'block',
@@ -29,6 +30,10 @@ async function run(){
       window.NoGpu=class{constructor(){this.shadowMap={};this.domElement=document.createElement('canvas')}render(){}setSize(){}setPixelRatio(){}}
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
       Object.defineProperty(navigator,'standalone',{value:kind==='installed'})
+      if(kind==='desktop-installed'){
+        const media=window.matchMedia.bind(window)
+        window.matchMedia=query=>query==='(display-mode: standalone)'?media('all'):media(query)
+      }
       Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{
         if(kind==='line')throw Error('clipboard unavailable')
         window.copied=text
@@ -52,19 +57,21 @@ async function run(){
     await p.goto(origin+'?fbclid=abc#invite=test',{timeout:65000})
     if(kind==='line')await p.waitForURL(url=>url.pathname.endsWith('/index.html')&&url.searchParams.get('openExternalBrowser')==='1')
     await p.waitForSelector('#bootCover',{state:'detached',timeout:16000})
-    const home=p.locator('#installHome'),dialog=p.locator('#installGuide'),tap=id=>p.locator('#'+id).tap()
-    if(kind==='desktop'||kind==='installed'){
+    const home=p.locator('#installHome'),dialog=p.locator('#installGuide')
+    const tap=id=>mobile?p.locator('#'+id).tap():p.locator('#'+id).click()
+    if(installed){
       assert(!await home.isVisible())
-      assert.equal(await p.locator('#fullBtn').evaluate(el=>el.hidden),kind==='installed')
-      if(kind==='desktop')assert.equal(await p.locator('#fullBtn').textContent(),'全螢幕')
+      assert.equal(await p.locator('#fullBtn').evaluate(el=>el.hidden),mobile)
+      assert(!await p.evaluate(()=>inviteInstall()))
     }else{
       assert(await home.isVisible())
+      assert.equal((await home.innerText()).trim(),mobile?'安裝到手機':'安裝到電腦')
       assert(await home.evaluate(el=>{
         const r=el.getBoundingClientRect(),h=document.querySelector('.homeHero small').getBoundingClientRect()
         return r.height>=44&&r.left>=h.right&&r.right<=innerWidth&&el.scrollWidth<=el.clientWidth
       }))
-      if(process.env.INSTALL_SHOTS&&['facebook','ios'].includes(kind))await p.screenshot({path:path.join(root,'../376-'+kind+'.png')})
-      if(kind==='android'){
+      if(process.env.INSTALL_SHOTS&&['facebook','ios','desktop'].includes(kind))await p.screenshot({path:path.join(root,'../383-'+kind+'.png')})
+      if(kind==='android'||!mobile){
         assert(await p.evaluate(()=>inviteInstall()))
         await tap('installHome')
         assert.equal(await p.evaluate(()=>prompts),1)
@@ -74,12 +81,17 @@ async function run(){
       await dialog.waitFor()
       const text=await dialog.innerText()
       assert(text.includes(ios?'Safari':'Chrome'))
-      assert.equal(text.includes('右上角'),kind==='facebook'||kind==='line')
+      if(mobile)assert.equal(text.includes('右上角'),kind==='facebook'||kind==='line')
+      else{
+        assert.equal(await p.innerText('#installHeading'),'安裝到電腦')
+        assert(text.includes('Edge'))
+        assert.equal(await p.evaluate(()=>prompts),1,'consumed prompt must not be reused')
+      }
       assert(await dialog.evaluate(el=>{
         const r=el.getBoundingClientRect()
         return r.top>=0&&r.bottom<=innerHeight&&el.scrollWidth<=el.clientWidth
       }))
-      if(process.env.INSTALL_SHOTS)await p.screenshot({path:path.join(root,'../376-'+kind+'-guide.png')})
+      if(process.env.INSTALL_SHOTS)await p.screenshot({path:path.join(root,'../383-'+kind+'-guide.png')})
       await tap('installCopy')
       if(kind==='line'){
         assert(await p.locator('#installURL').isVisible())
@@ -96,11 +108,20 @@ async function run(){
         await tap('resumeGame')
         assert(await p.locator('#options').isHidden())
       }
-      if(kind==='android'){
+      if(kind==='android'||!mobile){
         await p.evaluate(()=>window.dispatchEvent(new Event('appinstalled')))
         assert(!await home.isVisible())
         assert.equal(await p.evaluate(()=>prompts),1)
       }
+    }
+    if(!mobile){
+      assert.equal(await p.textContent('#fullBtn'),'全螢幕')
+      assert(await p.evaluate(async()=>{
+        let called=false
+        document.documentElement.requestFullscreen=async()=>{called=true}
+        document.getElementById('fullBtn').click()
+        return called&&!document.getElementById('installGuide').open
+      }),'desktop settings keep fullscreen even after install')
     }
     await p.close()
     assert.deepEqual(errors,[])

@@ -22,6 +22,7 @@ async function main() {
   }
   let source = "snapshot", inviteRequests = 0;
   let downloading,resuming,fieldRequests=0,otherMaps=0;
+  const offsets=[];
   const secondField = new Promise(resolve=>resuming=resolve);
   const firstField = new Promise(resolve => downloading=resolve);
   const server = http.createServer((req, res) => {
@@ -33,7 +34,21 @@ async function main() {
     if (pathname === prefix+"assets/harbor.bin"){
       downloading();
       if(++fieldRequests===2)resuming();
-      if(fieldRequests<=2)return; // Exercise pause and tab cancellation first.
+      const data=fs.readFileSync(path.join(__dirname,"../assets/harbor.bin"));
+      const start=Number(/^bytes=(\d+)-$/.exec(req.headers.range||"")?.[1]||0);
+      offsets.push(start);
+      if(start){
+        res.statusCode=206;
+        res.setHeader("Content-Range","bytes "+start+"-"+(data.length-1)+"/"+data.length);
+      }
+      res.setHeader("Content-Length",data.length-start);
+      if(fieldRequests<=3){
+        // Leave a partial map in flight for manual pause, tab switch, then offline.
+        res.write(data.subarray(start,fieldRequests*1024*1024));
+        return;
+      }
+      otherMaps++;
+      return res.end(data.subarray(start));
     }
     if(/^assets\/[a-z0-9]+\.(bin|pack)$/.test(pathname.slice(prefix.length))){
       otherMaps++;
@@ -103,20 +118,33 @@ async function main() {
     await page.tap('nav [data-page="3"]');
     const button=page.locator("#wifiStoreMaps");
     await Promise.race([firstField,new Promise((_,fail)=>setTimeout(()=>fail(Error("No field request")),10000).unref())]);
+    const progress=percent=>page.waitForFunction(n=>document.getElementById("wifiStoreMaps").textContent.includes(n+"%"),percent,{timeout:18000});
+    await progress(3);
     const box=await button.boundingBox();
     assert(box.x>=0&&box.x+box.width<=320&&await button.evaluate(el=>el.offsetHeight>=44));
     assert.match(await button.textContent(),/暫停下載/);
     await button.tap();
     await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").textContent.includes("繼續"));
+    assert.match(await button.textContent(),/3%/);
     await page.tap('#nearbyRefresh');
     assert.equal(fieldRequests,1,"manual pause should survive radar refresh");
     await button.tap();
     await Promise.race([secondField,new Promise((_,fail)=>setTimeout(()=>fail(Error("No resumed request")),10000).unref())]);
+    await progress(6);
     await page.tap('nav [data-page="0"]');
     await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").textContent.includes("繼續"));
+    assert.match(await button.textContent(),/6%/);
     await page.tap('nav [data-page="3"]');
+    await progress(8);
+    await page.context().setOffline(true);
+    await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").textContent.includes("連網後繼續"));
+    assert.match(await button.textContent(),/8%/);
+    await page.context().setOffline(false);
     await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").disabled,null,{timeout:60000});
-    assert.equal(fieldRequests,3);
+    assert.equal(fieldRequests,4);
+    assert.equal(offsets[0],0);
+    assert(offsets.slice(1).every((start,i)=>start>offsets[i]),JSON.stringify(offsets));
+    console.log("PASS Wi-Fi pause, tab and network resume at",offsets);
     assert.equal(otherMaps,19);
     assert.match(await button.textContent(),/地圖已預存/);
 

@@ -233,7 +233,7 @@
   function loadQR(){
     if(window.WifiQR&&window.WifiQRCodec)return Promise.resolve();
     if(!qrLoad)qrLoad=Promise.all(["vendor/qr.min.js","wifi-qr.js"].map(file=>new Promise((ok,fail)=>{
-      const script=document.createElement("script");script.src=file+"?v=1219-382";
+      const script=document.createElement("script");script.src=file+"?v=1219-383";
       script.onload=ok;script.onerror=()=>fail(Error("無法載入掃碼工具，請先連上網路儲存離線遊戲。"));
       document.head.append(script);
     }))).catch(e=>{qrLoad=null;throw e});
@@ -855,33 +855,42 @@
   const storeMaps=document.createElement("button");
   storeMaps.type="button";storeMaps.id="wifiStoreMaps";storeMaps.hidden=true;
   el("wifiExtras").append(storeMaps);
-  let savingMaps=false,interrupted=false,mapsPaused=false;
+  let savingMaps=false,interrupted=false,mapsPaused=false,pageAway=false;
+  // Retain the last readout while the on-device cache is being scanned again.
+  let mapPercent="";
+  function mapProgress(label){
+    const text=mapPercent?label+" · "+mapPercent:label;
+    if(storeMaps.textContent!==text)storeMaps.textContent=text;
+  }
   function pauseMaps(){
-    if(!savingMaps)return;
+    if(!savingMaps||interrupted)return;
     interrupted=true;
     window.GameAssets?.cancelDownload?.();
   }
   function mapLobby(){
-    return selected&&!document.hidden&&!pair&&!joining&&!modal.open&&!isGame()&&!pcSession&&!mp.roomCode&&
+    return selected&&!pageAway&&!document.hidden&&!pair&&!joining&&!modal.open&&!isGame()&&!pcSession&&!mp.roomCode&&
       !G.multi&&!mpLobbyPaused&&G.phase==="menu";
   }
   async function offerMaps(){
     if(!saved||!window.GameAssets?.downloadAll||typeof DecompressionStream!=="function"||
-       storeMaps.disabled||mapsPaused||savingMaps||!mapLobby())return;
+       storeMaps.disabled||mapsPaused||savingMaps||!mapLobby()||interrupted&&navigator.onLine===false)return;
     savingMaps=true;interrupted=false;
     storeMaps.hidden=false;
     const size=(GameAssets.bytes/1e6).toFixed(1)+" MB";
-    storeMaps.textContent="正在檢查地圖 · "+size;
+    mapProgress(mapPercent?"暫停下載":"正在檢查地圖 · "+size);
     let ok=false;
     try{
       await GameAssets.ready;
       if(!interrupted&&mapLobby())ok=await GameAssets.downloadAll((bytes,total)=>{
-        const text="暫停下載 · "+Math.min(99,Math.floor(100*bytes/total))+"%（共 "+size+"）";
-        if(storeMaps.textContent!==text)storeMaps.textContent=text;
+        if(interrupted)return;
+        const percent=Math.min(99,Math.floor(100*bytes/total));
+        mapPercent=(percent||"<1")+"%（共 "+size+"）";
+        mapProgress("暫停下載");
       });
     }finally{savingMaps=false}
-    storeMaps.textContent=ok?"✓ 地圖已預存":interrupted?"繼續預存地圖":navigator.onLine===false?"連網後繼續預存":"重試預存地圖";
     storeMaps.disabled=ok;
+    if(ok)storeMaps.textContent="✓ 地圖已預存";
+    else mapProgress(mapsPaused?"繼續預存地圖":navigator.onLine===false?"連網後繼續預存":interrupted?"繼續預存地圖":"重試預存地圖");
     if(interrupted&&mapLobby()&&!mapsPaused)offerMaps();
   }
   storeMaps.onclick=()=>{
@@ -889,9 +898,10 @@
     if(savingMaps)pauseMaps();else offerMaps();
   };
   window.addEventListener("load",offerMaps,{once:true});
-  window.addEventListener("pagehide",pauseMaps);
+  window.addEventListener("offline",pauseMaps);
+  window.addEventListener("pagehide",()=>{pageAway=true;pauseMaps()});
   document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseMaps();else if(selected)preload()});
-  window.addEventListener("pageshow",()=>{if(selected)preload()});
+  window.addEventListener("pageshow",()=>{pageAway=false;if(selected)preload()});
   async function preload(){
     if(saved)return offerMaps();
     if(preparing||G.multi||mpLobbyPaused||document.hidden)return;

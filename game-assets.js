@@ -43,27 +43,76 @@
     const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",await blob.arrayBuffer()));
     return Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("")===hash;
   }
-  async function download(url,size,signal,progress,priority){
-    const r=await fetch(url,{signal,cache:"no-store",priority});
+  // The offline preloader alone saves unfinished data. A fragment is never
+  // addressed by the normal map URL, even after a crash or an asset update.
+  const checkpoint=256*1024;
+  const fileURL=([name,,hash])=>new URL(name+"?id="+hash,base);
+  const partKey=(url,start)=>url.href+"&part="+start;
+  async function prefixFromCache(cache,url,size,signal){
+    const parts=[];
+    let offset=0;
+    while(!signal.aborted&&offset<size){
+      const found=await cache.match(partKey(url,offset));
+      if(!found)break;
+      const part=await found.blob();
+      if(!part.size||offset+part.size>=size)break;
+      parts.push(part);
+      offset+=part.size;
+    }
+    return new Blob(parts);
+  }
+  async function clearParts(cache,url){
+    for(const key of await cache.keys()){
+      if(key.url.startsWith(url.href+"&part="))await cache.delete(key);
+    }
+  }
+  async function download(url,size,signal,progress,priority,resume){
+    const offset=resume?.prefix.size||0;
+    const options={signal,cache:"no-store",priority};
+    if(offset)options.headers={Range:"bytes="+offset+"-"};
+    const r=await fetch(url,options);
+    const ranged=r.status===206;
+    if((r.status===416&&offset)||(ranged&&(!offset||
+        r.headers.get("Content-Range")!=="bytes "+offset+"-"+(size-1)+"/"+size))){
+      r.body?.cancel().catch(()=>{});
+      return null; // Bad range: discard the prefix and retry a clean download.
+    }
     if(!r.ok)throw Error("Missing game data");
-    if(!r.body?.getReader)return r.blob();
-    const reader=r.body.getReader(),parts=[];
-    let bytes=0;
+    // A host ignoring Range sends the entire file. Never append that to the prefix.
+    const parts=ranged?[resume.prefix]:[];
+    if(!r.body?.getReader)return new Blob([...parts,await r.blob()]);
+    const reader=r.body.getReader(),tail=[];
+    let bytes=ranged?offset:0,saved=bytes;
+    const save=async()=>{
+      if(!resume||bytes<=saved||bytes>=size||(!ranged&&offset))return;
+      const part=new Blob(tail);
+      await resume.cache.put(partKey(resume.url,saved),new Response(part));
+      saved=bytes;
+      parts.push(part);
+      tail.length=0;
+    };
     try{
       for(;;){
         const {value,done}=await reader.read();
         if(done)break;
         bytes+=value.byteLength;
         if(bytes>size)throw Error("Unexpected data size");
-        parts.push(value);
+        tail.push(value);
+        if(resume&&bytes-saved>=checkpoint)await save();
         progress?.(bytes);
       }
-      return new Blob(parts);
-    }catch(e){reader.cancel().catch(()=>{});throw e}
+      if(bytes<size)throw Error("Incomplete game data");
+      return new Blob(parts.concat(tail));
+    }catch(e){
+      reader.cancel().catch(()=>{});
+      // Also retain the tail on a normal pause or an interrupted connection.
+      if(resume)await save().catch(()=>{});
+      throw e;
+    }
   }
   // Read and verify only the requested file. Never pin the blobs of other maps.
-  async function load([name,size,hash],signal,{progress,localOnly,persist,priority="auto"}={}){
-    const url=new URL(name+"?id="+hash,base);
+  async function load(file,signal,{progress,localOnly,persist,prefix,priority="auto"}={}){
+    const [name,size,hash]=file,url=fileURL(file);
     const cache=await cacheReady;
     if(signal.aborted||persist&&!cache)return null;
     try{
@@ -80,21 +129,30 @@
     // A transient failure or stale response may be specific to the hashed URL.
     // Keep the same integrity check and cache key for the second request.
     let blob;
-    const attempts=name.endsWith(".pack")?2:1;
+    const attempts=name.endsWith(".pack")||prefix?.size?2:1;
     for(let n=0;n<attempts;n++){
       try{
-        const data=await download(n?new URL(name,base):url,size,signal,progress,priority);
+        const resume=persist?{cache,url,prefix}:null;
+        const data=await download(n?new URL(name,base):url,size,signal,progress,priority,resume);
         if(signal.aborted)return null;
-        if(await valid(data,size,hash)){blob=data;break}
+        if(data&&await valid(data,size,hash)){blob=data;break}
+        // Only publish a complete file after the original integrity check passes.
+        if(persist){await clearParts(cache,url);prefix=new Blob()}
       }catch(error){
         if(signal.aborted||n+1===attempts)throw error;
+        if(persist)prefix=await prefixFromCache(cache,url,size,signal);
       }
       if(signal.aborted||navigator.onLine===false)return null;
     }
     if(!blob||signal.aborted)return null;
     if(cache){
       try{await cache.put(url,new Response(blob))}
-      catch{return persist?null:blob} // Storage full: still play with the verified data.
+      catch{
+        if(!persist)return blob; // Still play with the verified data if storage is full.
+        // A nearly full phone may only have room for one copy of this map.
+        await clearParts(cache,url);
+        try{await cache.put(url,new Response(blob))}catch{return null}
+      }
       // Only retire older versions of this particular map.
       try{
         for(const key of await cache.keys()){
@@ -125,24 +183,41 @@
     current?.ctl.abort();
     for(const request of active)request.abort();
   };
-  // Optional menu-only action. Read one file at a time; do not decode any scene.
+  // Only the Wi-Fi screen requests all maps. Count verified files and saved
+  // prefixes first, including maps cached out of order during regular play.
   api.downloadAll=async progress=>{
     if(!compressed||bulk)return false;
-    const ctl=bulk=new AbortController();
-    let done=0,timer;
-    const touch=bytes=>{
-      clearTimeout(timer);
-      timer=setTimeout(()=>ctl.abort(),12000);
-      progress?.(done+bytes,api.bytes);
+    const ctl=bulk=new AbortController(),{signal}=ctl;
+    let done=0,reported=0,timer;
+    const touch=()=>{clearTimeout(timer);timer=setTimeout(()=>ctl.abort(),12000)};
+    const report=bytes=>{
+      touch();
+      reported=Math.max(reported,bytes);
+      progress?.(reported,api.bytes);
     };
     try{
+      const cache=await cacheReady;
+      if(!cache)return false;
+      const missing=[];
       for(const file of all){
-        touch(0);
-        if(!await load(file,ctl.signal,{progress:touch,persist:true})||ctl.signal.aborted)return false;
-        done+=file[1];
+        touch();
+        if(await load(file,signal,{localOnly:true}))done+=file[1];
+        else{
+          const prefix=await prefixFromCache(cache,fileURL(file),file[1],signal);
+          done+=prefix.size;
+          missing.push({file,prefix});
+        }
+        if(signal.aborted)return false;
       }
-      progress?.(done,api.bytes);
-      return true;
+      report(done);
+      for(const {file,prefix} of missing){
+        const before=done-prefix.size;
+        const progress=bytes=>report(before+bytes);
+        if(!await load(file,signal,{progress,persist:true,prefix,priority:"low"})||signal.aborted)return false;
+        done=before+file[1];
+        report(done);
+      }
+      return !signal.aborted;
     }catch{return false}
     finally{clearTimeout(timer);bulk=null}
   };
