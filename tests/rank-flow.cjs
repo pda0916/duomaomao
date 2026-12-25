@@ -1,4 +1,4 @@
-// node tests/rank-flow.cjs - isolated room, local broker and two portrait phones.
+// node tests/rank-flow.cjs - isolated room, local broker and independent portrait browsers.
 const assert=require('node:assert/strict')
 const {once}=require('node:events')
 const {chromium}=require('playwright-core')
@@ -84,6 +84,54 @@ async function board(p,id,expected){
   assert(await rows.evaluateAll(list=>list.every(el=>el.scrollWidth<=el.clientWidth+1)))
 }
 
+async function transfer(source,target,phone){
+  const token=p=>p.evaluate(()=>localStorage.getItem('dm.profile.1'))
+  const savedArt=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('dm.outfits.1'))?.[0]?.art)
+  const enter=async(p,code)=>{
+    await tap(p,'importBook')
+    await p.fill('#bookInput',code)
+    await tap(p,'claimBook')
+  }
+  await wait(source,()=>!mp.roomCode&&!pcSession&&mpLobbyActive&&pcDirectory)
+  await source.locator('#myBook summary').tap()
+  await wait(source,()=>$('myStats').querySelectorAll('div').length===4)
+  const before=await token(source),art=await savedArt(source)
+  assert(before&&art?.head)
+  assert(!await savedArt(target))
+  await tap(source,'issueBook')
+  await wait(source,()=>/^[A-Z2-9]{4}(-[A-Z2-9]{4}){2}$/.test($('bookCode').textContent.trim()))
+  const code=(await source.textContent('#bookCode')).trim()
+  await enter(target,code)
+  await wait(target,()=>$('bookStatus').textContent.includes('已帶入'))
+  await wait(target,()=>$('myStats').querySelectorAll('div').length===4)
+  assert.equal(await target.inputValue('#mpName'),'Max')
+  assert.equal(await target.evaluate(()=>localStorage.getItem('hideSeekName')),'Max')
+  assert.equal(await target.innerText('#myStats'),await source.innerText('#myStats'))
+  assert.deepEqual(await savedArt(target),art)
+  const linked=await token(target)
+  assert(linked&&linked!==before,'Transfer must not expose the source credential')
+  // Make a new private request on the original browser after the claim.
+  await source.locator('#myBook summary').tap()
+  await source.evaluate(()=>$('myStats').replaceChildren())
+  await source.locator('#myBook summary').tap()
+  await wait(source,()=>$('myStats').querySelectorAll('div').length===4)
+  assert(await token(source)===before)
+  await source.close()
+  console.log('PASS one-use transfer of private history, nickname and paint with independent credentials')
+
+  const other=await phone('Max')
+  await other.locator('#myBook summary').tap()
+  await wait(other,()=>$('myStats').textContent.includes('還沒有戰績'))
+  const original=await token(other)
+  assert(original&&original!==linked&&original!==before)
+  await enter(other,code)
+  await wait(other,()=>$('bookStatus').textContent.includes('失效'))
+  assert(await token(other)===original)
+  assert(!await savedArt(other))
+  assert((await other.innerText('#myStats')).includes('還沒有戰績'))
+  console.log('PASS same nickname and replayed code cannot access another profile')
+}
+
 async function run(){
   const errors=[],server=relay(errors)
   let host,browser
@@ -136,12 +184,13 @@ async function run(){
     const hides=[['Max',2]],kills=[['Ivy',5],['Max',4]]
     await board(guest,'perfect',hides)
     await board(guest,'kill',kills)
-    await guest.close()
+    await owner.close()
     const fresh=await phone('Lee')
     await fresh.locator('#myBook summary').tap()
     await wait(fresh,()=>$('myStats').textContent.includes('還沒有戰績'))
     await board(fresh,'kill',kills)
     await board(fresh,'perfect',hides)
+    await transfer(guest,fresh,phone)
     assert.deepEqual(errors,[])
     console.log('PASS cumulative rankings, no bots or double credit, same totals in fresh browser storage')
   }finally{

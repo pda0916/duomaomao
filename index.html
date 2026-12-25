@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" async src="arena.js?v=1219-378"></script>
+<script id="arenaLoader" async src="arena.js?v=1219-379"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-378">
+<meta name="build-version" content="1219-379">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -192,6 +192,21 @@ if(!wifiEntry){
   #brushColorDot{width:16px;height:16px;border-radius:50%;background:#dcbc52;border:2px solid #fff8;box-shadow:0 0 0 1px #0006;flex:none}
   #togglePalette.brushOn{border-color:#fff;box-shadow:0 0 0 2px #ffdc9366}
   #togglePalette[hidden]{display:none !important} /* hidden 要真的隱藏：首頁/選單/結算不出現水彩筆 */
+  #menuWrap .visitNote:has(#bookShortcut){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px;margin:0 0 4px}
+  #menuWrap #bookShortcut{min-height:44px;padding:0 3px;background:none;border:none;color:#88efd1;font:800 14px system-ui;cursor:pointer}
+  #menuWrap #bookAuto{display:block;line-height:1.5;color:#93efd7;margin:4px 0 12px}
+  #menuWrap #bookAuto[hidden],#bookTransfer [hidden]{display:none!important}
+  #bookTransfer{margin:9px 0 15px}
+  #bookTransfer :is(.bookActions,#bookImport,#bookExport){display:flex;align-items:center;gap:7px;margin-bottom:9px}
+  #bookTransfer button{font:700 14px system-ui;min-height:44px;padding:7px 10px;border:1px solid #53738c;border-radius:13px;color:#def5ff;background:#253958;cursor:pointer}
+  #bookTransfer .bookActions button{flex:1}
+  #bookTransfer button:disabled{opacity:.6}
+  #bookTransfer #claimBook,#bookTransfer #copyBook{flex:none;background:#86efd4;color:#102235}
+  #bookTransfer :is(input,output){flex:1;min-width:0;width:100%;padding:10px 5px;text-align:center;font:700 16px monospace;background:#0e1830;color:#fff;border:1px solid #6683a8;border-radius:11px;user-select:text;-webkit-user-select:text}
+  #bookTransfer output{letter-spacing:.5px;color:#9cf9dc}
+  #bookStatus{display:block;font-size:13px;color:#cad8ed;line-height:1.6}
+  #bookSaved button{margin:8px 4px 0 0}
+  #installGuide #installNote{color:#b1f5df}
   #myBook{margin-top:14px;border-top:1px solid #ffffff24;color:#eaf4ff}
   #myBook summary{cursor:pointer;min-height:44px;padding-top:12px;color:#87ecd5;font-weight:800}
   #myStats{font-size:14px;line-height:1.6;padding-top:5px}
@@ -580,7 +595,7 @@ if(!wifiEntry){
     skipTimer=setTimeout(()=>{allowSkip=true;enter()},700);
   }
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-378";
+  script.src="game-assets.js?v=1219-379";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -696,7 +711,7 @@ if(!wifiEntry){
   </header>
   <div id="installBody">
     <ol id="installSteps"></ol>
-    <p id="installNote">換瀏覽器或從桌面開啟時，原本的暱稱、戰績和彩繪可能不會跟著轉移。</p>
+    <p id="installNote">請在多人首頁點「轉移紀錄」，即可接續戰績和彩繪。</p>
     <p id="installStatus" role="status" hidden></p>
     <input id="installURL" type="text" aria-label="遊戲首頁網址" readonly hidden>
   </div>
@@ -1406,7 +1421,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <span class="mpAvaWrap"><button id="mpAvatarBtn" type="button" title="拍大頭照或上傳照片" aria-label="拍大頭照或上傳照片">📷</button><button id="mpAvatarRemove" type="button" title="移除大頭照" aria-label="移除大頭照">×</button></span>
           <input type="file" id="mpAvatarFile" accept="image/*" hidden>
           <input class="mpInput" id="mpName" type="text" maxlength="12" aria-label="你的暱稱" placeholder="輸入暱稱" autocomplete="off">
-          </div><p class="visitNote">可修改暱稱、設定大頭照</p><button class="mpBtn" id="mpCreate" type="button">建立房間</button>
+          </div><p class="visitNote">可修改暱稱和大頭照<button id="bookShortcut" type="button">轉移紀錄 ›</button></p><small id="bookAuto" role="status" hidden></small><button class="mpBtn" id="mpCreate" type="button">建立房間</button>
         <div id="mpRoomListWrap">
           <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px">
             <span class="mpLabel" style="font-weight:900;color:#8fd8c2">加入房間</span>
@@ -1430,7 +1445,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-378</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-379</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -1550,6 +1565,22 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
       </div>
       <details id="myBook">
         <summary>我的戰績與彩繪</summary>
+        <div id="bookTransfer">
+          <div class="bookActions">
+            <button type="button" id="issueBook">取得轉移碼</button>
+            <button type="button" id="importBook">輸入轉移碼</button>
+          </div>
+          <div id="bookExport" hidden>
+            <output id="bookCode"></output>
+            <button type="button" id="copyBook">複製</button>
+          </div>
+          <form id="bookImport" hidden autocomplete="off">
+            <input id="bookInput" aria-label="一次性轉移碼" placeholder="輸入 12 碼" type="text" maxlength="24" spellcheck="false" autocapitalize="characters" autocorrect="off" autocomplete="off">
+            <button id="claimBook" type="submit">帶入紀錄</button>
+          </form>
+          <small id="bookStatus" role="status">舊裝置取得轉移碼，換到新裝置輸入即可。</small>
+          <div id="bookSaved"></div>
+        </div>
         <div id="myStats" role="status"></div>
         <button type="button" id="recoverPaint">同步我的彩繪</button>
         <small id="paintNote">躲貓貓繪圖時，點「我的彩繪」可儲存 3 套造型。</small>
@@ -24345,6 +24376,7 @@ function mpSyncLobbyActivity(){
   }
   mpSyncLobbyFeeds();
   if(active){
+    playerBook.onLobby();
     mpLobbyTimer=setInterval(mpLobbyRefresh,3000);
     mpChatUpdateState();pcIndicator();requestRanks();
     if(mpChatDirty)mpChatRender();
@@ -25526,7 +25558,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-378）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-379）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -25550,15 +25582,16 @@ const playerBook=(()=>{
     return secret;
   }
   const active=()=>mpLobbyActive&&!G.multi&&!pcSession?.prep&&!window.Wifi?.quiet()&&pcDirectory&&Date.now()-pcDirectory.at<11000;
-  async function request(op,slot,art){
-    if(!active()||!token())throw Error("offline");
+  async function request(op,slot,art,credential=token()){
+    if(!active()||!credential)throw Error("offline");
+    const version=revision;
     const info=pcDirectory,local=await Arena.keys(),key=await Arena.derive(local,info.pub);
     if(!active())throw Error("paused");
     const id=pcInbox.slice(-33,-1)+"/"+Arena.random(),topic=Arena.root+"out/"+id;
     return new Promise((resolve,reject)=>{
       const finish=result=>{
         clearTimeout(timeout);requests.delete(topic);link.close();
-        if(result)resolve(result);else reject(Error("unavailable"));
+        if(result&&version===revision)resolve(result);else reject(Error("unavailable"));
       };
       let sent=false;
       const link=new Arena.Link(false,id,key,bytes=>{
@@ -25568,7 +25601,7 @@ const playerBook=(()=>{
         const m=JSON.parse(data);
         if(m.challenge&&!sent){
           sent=true;
-          link.relay(JSON.stringify({profileRequest:m.challenge,token:token(),op,slot,art}));
+          link.relay(JSON.stringify({profileRequest:m.challenge,token:credential,op,slot,art}));
         }else if("profileResult" in m)finish(m.profileResult);
       });
       const timeout=setTimeout(()=>finish(null),10000);
@@ -25578,7 +25611,7 @@ const playerBook=(()=>{
   }
   const roleName={battle:"對戰",seek:"找人",hide:"躲藏"};
   async function stats(){
-    const box=$("myStats");
+    const box=$("myStats"),version=revision;
     box.textContent="讀取中…";
     try{
       const {totals:t,history}=await request("stats");
@@ -25587,7 +25620,7 @@ const playerBook=(()=>{
       if(!t.games){line("p","還沒有戰績，完成一場多人遊戲後就會顯示。");return}
       line("strong",t.games+" 場　"+t.wins+" 勝 · "+t.draws+" 平 · "+(t.games-t.wins-t.draws)+" 敗　勝率 "+Math.round(100*t.wins/t.games)+"%");
       line("p","擊殺 "+t.kills+"　陣亡 "+t.deaths+"　完美躲藏 "+t.hides);
-      line("small","最近 "+history.length+" 場 · 本瀏覽器的連線對局");
+      line("small","最近 "+history.length+" 場 · 伺服器多人對局");
       for(const r of history){
         const time=new Date(r.at).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
         const row=document.createElement("div"),name=document.createElement("span"),score=document.createElement("b");
@@ -25596,21 +25629,232 @@ const playerBook=(()=>{
         row.append(name,score);box.append(row);
         const date=document.createElement("small");date.textContent=time;name.append(date);
       }
-    }catch{box.textContent="暫時讀不到戰績，請連線後收合再展開。"}
+    }catch{if(revision===version)box.textContent="暫時讀不到戰績，請連線後收合再展開。"}
   }
-  $("myBook").ontoggle=()=>{if($("myBook").open)stats()};
+  const linkedKey="dm.linked.1",savedKey="dm.previous.1";
+  const cookie="dmMove",scope=new URL("./",location.href).pathname;
+  const validCode=/^[A-Z2-9]{12}$/;
+  const canMove=()=>active()&&!mp.roomCode&&!mp.transport&&!pcSession;
+  const status=$("bookStatus"),codeBox=$("bookCode"),input=$("bookInput");
+  const help="舊裝置取得轉移碼，換到新裝置輸入即可。";
+  let transfer=false,refresh=false,confirmCode="",expireTimer,autoCode="",prepareInstall=false;
+  let installUntil=0,revision=0;
+  // Only a one-time, short-lived ticket can cross into a newly installed app.
+  // Never put a player credential in a cookie, invite, manifest or public URL.
+  function ticket(value){
+    document.cookie=cookie+"="+value+"; Path="+scope+"; Secure; SameSite=Strict; Max-Age="+(value?600:0);
+  }
+  function getTicket(){
+    return document.cookie.split(/;\s*/).find(c=>c.startsWith(cookie+"="))?.slice(cookie.length+1)||"";
+  }
+  try{
+    refresh=localStorage.getItem(linkedKey)!==null;
+    if(phoneInstall.active()&&!localStorage.getItem(tokenKey)&&!localStorage.getItem(localKey)){
+      const code=getTicket();
+      if(validCode.test(code)){
+        autoCode=code;
+        showAuto("正在接續伺服器紀錄…");
+      }
+    }
+  }catch{}
+  function showAuto(text){
+    $("bookAuto").textContent=text;
+    $("bookAuto").hidden=!text;
+  }
+  const pending=()=>Object.values(readSlots()).some(item=>item.pending);
+  function cacheRemote(slots,merge){
+    if(!Array.isArray(slots))throw Error("Missing outfits");
+    const cache=merge?readSlots():{};
+    for(let i=0;i<3;i++){
+      if(cache[i]?.pending)continue;
+      const remote=slots.find(s=>s.slot===i);
+      if(remote)cache[i]={art:remote.art};else delete cache[i];
+    }
+    storeSlots(cache);
+  }
+  function onLobby(){
+    try{refresh=localStorage.getItem(linkedKey)!==null}catch{}
+  }
+  // Keep heavy transfers off gameplay. Compare stamps once per lobby visit.
+  async function sync(){
+    if(busy||transfer||!active())return;
+    if(autoCode&&canMove())return claim(autoCode,true);
+    if(prepareInstall&&canMove()&&$("installGuide").open)return issue(true);
+    if(Date.now()<retryAt)return;
+    if(dirty)await flush();
+    if(!refresh||busy||transfer||dirty||!canMove())return;
+    busy=true;
+    try{
+      const update=await request("changes",localStorage.getItem(linkedKey)||"");
+      if(!canMove()||pending())return;
+      if(update.slots)cacheRemote(update.slots,true);
+      localStorage.setItem(linkedKey,update.stamp);
+      refresh=false;
+    }catch{retryAt=Date.now()+30000}finally{busy=false}
+  }
+  function resetExport(){
+    clearTimeout(expireTimer);
+    codeBox.textContent="";$("bookExport").hidden=true;
+    $("copyBook").textContent="複製";
+  }
+  function resetConfirm(){
+    confirmCode="";
+    $("claimBook").textContent="帶入紀錄";
+  }
+  function resetForm(){
+    resetConfirm();resetExport();
+    input.value="";$("bookImport").hidden=true;
+    status.textContent=help;
+  }
+  function lockMove(on){
+    transfer=on;
+    for(const id of ["issueBook","importBook","claimBook","bookInput","recoverPaint"])$(id).disabled=on;
+  }
+  const waitMessage="請先回到多人首頁，等伺服器連線後再試。";
+  async function issue(install=false){
+    const note=install?$("installNote"):status;
+    if(transfer||busy||!canMove()){
+      note.textContent=busy||transfer?"正在同步，請稍候再試。":waitMessage;return;
+    }
+    prepareInstall=false;
+    resetForm();
+    lockMove(true);
+    note.textContent="正在準備伺服器紀錄…";
+    try{
+      if(pending())await flush();
+      if(!canMove()||pending())throw Error("Not yet saved");
+      const {code}=await request("issue",mpName());
+      if(!validCode.test(code))throw Error("Unavailable");
+      localStorage.setItem(linkedKey,"");
+      refresh=true;
+      installUntil=0;
+      if(install){
+        ticket(code);
+        if(getTicket()!==code)throw Error("No cookies");
+        installUntil=Date.now()+600000;
+        note.textContent="紀錄已準備好。請在 10 分鐘內從主畫面開啟。未接續時請用「轉移紀錄」。";
+      }else{
+        codeBox.textContent=code.match(/.{4}/g).join("-");
+        $("bookExport").hidden=false;
+        note.textContent="10 分鐘內限用一次，請勿分享給別人。";
+        expireTimer=setTimeout(()=>{resetExport();status.textContent="轉移碼已失效，請重新取得。"},600000);
+      }
+    }catch{note.textContent=install?"請回多人首頁使用「轉移紀錄」。":"尚未完成同步，請確認連線後重新取得。"}
+    finally{lockMove(false)}
+  }
+  function installGuide(){
+    const note=$("installNote");
+    prepareInstall=false;
+    if(!phoneInstall.ios||phoneInstall.inApp||G.multi||mp.roomCode||!mpLobbyActive){
+      note.textContent="換瀏覽器時，請在多人首頁點「轉移紀錄」，取得轉移碼後到新裝置輸入。";
+      return;
+    }
+    if(installUntil>Date.now()+60000){
+      note.textContent="已準備接續紀錄，請盡快從主畫面開啟。";return;
+    }
+    note.textContent="連線後將準備接續紀錄。也可用多人首頁的「轉移紀錄」。";
+    prepareInstall=true;
+    if(canMove()&&!busy)issue(true);
+  }
+  function previous(){
+    try{return JSON.parse(localStorage.getItem(savedKey)||"[]").filter(p=>/^[a-f0-9]{32}$/.test(p.token))}catch{return []}
+  }
+  function listSaved(){
+    const box=$("bookSaved");box.replaceChildren();
+    for(const p of previous()){
+      const b=document.createElement("button");
+      b.type="button";b.textContent="切回「"+p.name+"」的紀錄";
+      b.onclick=()=>claim("",false,p);
+      box.append(b);
+    }
+  }
+  function switchBook(data,keep){
+    if(!canMove()||pending()||!data.name||!/^[a-f0-9]{32}$/.test(data.token))throw Error("Cannot switch");
+    const current=token(),others=previous().filter(p=>p.token!==data.token&&p.token!==current);
+    if(keep&&current!==data.token)others.unshift({name:mpName(),token:current});
+    // Retain local pending work on storage errors. Private keys stay on this device.
+    const before=[savedKey,linkedKey,tokenKey,localKey].map(k=>[k,localStorage.getItem(k)]);
+    if(localStorage.getItem(tokenKey)!==current)throw Error("Profile changed");
+    try{
+      localStorage.setItem(savedKey,JSON.stringify(others));
+      localStorage.setItem(linkedKey,data.stamp||"");
+      localStorage.setItem(tokenKey,data.token);
+      cacheRemote(data.slots,false);
+    }catch(err){
+      for(const [k,v] of before.reverse())if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);
+      throw err;
+    }
+    revision++;secret=data.token;dirty=false;refresh=false;retryAt=0;installUntil=0;
+    $("mpName").value=data.name;mpEnsureName();
+    mpChatPublishPresence();
+    resetForm();listSaved();
+    $("paintNote").textContent="已同步 "+data.slots.length+" 套彩繪。";
+    if($("myBook").open)stats();
+  }
+  async function claim(code,automatic=false,saved=null){
+    const tell=automatic?showAuto:t=>{status.textContent=t};
+    if(transfer||busy){tell("正在同步，請稍候再試。");return}
+    if(!canMove()){tell(waitMessage);return}
+    if(!saved&&!validCode.test(code)){tell("請輸入完整的 12 碼轉移碼。");return}
+    const keep=!!saved||(!automatic&&code===confirmCode);
+    lockMove(true);tell("正在接續伺服器紀錄…");
+    try{
+      if(pending())await flush();
+      if(!canMove()||pending())throw Error("Pending changes");
+      const data=saved?{...saved,...await request("changes","",undefined,saved.token)}:await request("claim",code,keep);
+      if(data.error==="occupied"){
+        if(automatic){tell("本機已有紀錄。請用「轉移紀錄」確認切換。");return}
+        confirmCode=code;
+        $("claimBook").textContent="確定切換";
+        tell("本機已有紀錄。切換後仍可切回，兩份戰績會分開保留。");return;
+      }
+      if(data.error){resetConfirm();tell("轉移碼已失效或輸入錯誤，請到原裝置重新取得。");return}
+      switchBook(data,keep);
+      if(!automatic)showAuto("");
+      tell("已帶入「"+data.name+"」的戰績和 "+data.slots.length+" 套彩繪。");
+      if(automatic)setTimeout(()=>showAuto(""),8000);
+    }catch{tell("無法接續，原紀錄仍保留。請確認連線後使用「轉移紀錄」。")}
+    finally{
+      if(automatic){autoCode="";try{ticket("")}catch{}}
+      lockMove(false);
+    }
+  }
+  $("bookShortcut").onclick=()=>{
+    const book=$("myBook");book.open=true;
+    book.scrollIntoView({block:"start"});
+  };
+  $("issueBook").onclick=()=>issue();
+  $("copyBook").onclick=async()=>{
+    try{await navigator.clipboard.writeText(codeBox.textContent);$("copyBook").textContent="已複製"}
+    catch{status.textContent="請長按複製轉移碼，10 分鐘內限用一次。"}
+  };
+  $("importBook").onclick=()=>{
+    resetForm();$("bookImport").hidden=false;
+    status.textContent="請輸入自己在原裝置取得的轉移碼。";input.focus();
+  };
+  input.oninput=resetConfirm;
+  $("bookImport").onsubmit=e=>{
+    e.preventDefault();
+    claim(input.value.toUpperCase().replace(/[\s-]/g,""));
+  };
+  $("myBook").ontoggle=()=>{
+    if($("myBook").open){listSaved();stats()}
+    else if(!transfer)resetForm();
+  };
   function readSlots(){
     try{return JSON.parse(localStorage.getItem(localKey)||"{}")||{}}catch{return {}}
   }
   function storeSlots(slots){localStorage.setItem(localKey,JSON.stringify(slots))}
   try{dirty=!!localStorage.getItem(localKey)}catch{}
-  async function sync(){
-    if(!dirty||busy||Date.now()<retryAt||!active())return;
+  async function flush(){
+    if(busy||!active())return;
     busy=true;
     try{
       for(const [i,item] of Object.entries(readSlots())){
         if(!item.pending)continue;
+        if(secret&&localStorage.getItem(tokenKey)!==secret)throw Error("Profile changed");
         await request(item.art?"save":"delete",Number(i),item.art);
+        if(localStorage.getItem(linkedKey)!==null)localStorage.setItem(linkedKey,"");
         const slots=readSlots();
         if(slots[i]?.pending!==item.pending)continue;
         if(item.art)delete slots[i].pending;else delete slots[i];
@@ -25624,13 +25868,8 @@ const playerBook=(()=>{
     const note=$("paintNote");
     note.textContent="正在讀取…";
     try{
-      const {slots}=await request("list"),cache=readSlots();
-      for(let i=0;i<3;i++){
-        if(cache[i]?.pending)continue;
-        const remote=slots.find(s=>s.slot===i);
-        if(remote)cache[i]={art:remote.art};else delete cache[i];
-      }
-      storeSlots(cache);
+      const {slots}=await request("list");
+      cacheRemote(slots,true);
       note.textContent="已同步 "+slots.length+" 套彩繪，繪圖時可套用。";
       sync();
     }catch{note.textContent="同步失敗，手機上的彩繪仍保留。"}
@@ -25691,7 +25930,15 @@ const playerBook=(()=>{
     }catch{showToast("手機儲存空間不足，請稍後再試",2200)}
   }
   $("myPaintBtn").onclick=()=>toggle($("myPaintMenu").hidden);
-  return {token,sync,toggle,receive:(topic,data,ws)=>requests.get(topic)?.receive(data,ws)};
+  // Invalidate replies in other tabs before they can touch the new profile's cache.
+  window.addEventListener("storage",e=>{
+    if(e.key!==tokenKey||e.newValue===secret)return;
+    revision++;secret="";installUntil=0;retryAt=0;
+    resetForm();$("myStats").replaceChildren();$("myBook").open=false;
+    if(!G.multi&&!mp.roomCode)restoreNickname();
+    onLobby();
+  });
+  return {token,sync,toggle,installGuide,onLobby,receive:(topic,data,ws)=>requests.get(topic)?.receive(data,ws)};
 })();
 
 var pcDirectory=null,pcSession=null,pcInbox=window.Arena?Arena.root+"out/"+Arena.random()+"/":"";
@@ -32126,6 +32373,7 @@ $("fullBtn").onclick=async function(){
     if(!guide.open){
       if(guide.showModal)guide.showModal();else guide.setAttribute("open","");
     }
+    playerBook.installGuide();
     $("installBody").scrollTop=0;
   }
   app.refresh=()=>{
@@ -32998,21 +33246,21 @@ document.addEventListener("DOMContentLoaded",()=>{
 window.assetBoot?.menuReady()
 })()
 </script>
-<script src="water-bank.js?v=1219-378" async></script>
-<script src="scene-audio.js?v=1219-378" async></script>
-<script src="scene-bank.js?v=1219-378" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-378" media="print" onload="this.media='all'">
-<script src="wifi-game.js?v=1219-378" defer></script>
-<script src="wifi-offline.js?v=1219-378" defer></script>
-<script src="wifi-link.js?v=1219-378" defer></script>
-<script src="wifi.js?v=1219-378" defer></script>
+<script src="water-bank.js?v=1219-379" async></script>
+<script src="scene-audio.js?v=1219-379" async></script>
+<script src="scene-bank.js?v=1219-379" async fetchpriority="low"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-379" media="print" onload="this.media='all'">
+<script src="wifi-game.js?v=1219-379" defer></script>
+<script src="wifi-offline.js?v=1219-379" defer></script>
+<script src="wifi-link.js?v=1219-379" defer></script>
+<script src="wifi.js?v=1219-379" defer></script>
 
 
 
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-378";
+  var BUILD="1219-379";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */
