@@ -56,6 +56,63 @@ async function soundCheck(id) {
     audioCtx=original;soundOn=enabled
   }
 }
+async function weaponCheck(id){
+  const check=(ok,msg)=>{if(!ok)throw Error(id+" "+msg)}
+  const ctx=new OfflineAudioContext(2,24000*11,24000)
+  const original=audioCtx,enabled=soundOn
+  let now=0
+  Object.defineProperties(ctx,{state:{value:"running"},currentTime:{get:()=>now}})
+  const starts=[],create=ctx.createBufferSource.bind(ctx)
+  ctx.createBufferSource=()=>{
+    const src=create(),start=src.start.bind(src)
+    src.start=(...args)=>{starts.push(src.buffer);start(...args)}
+    return src
+  }
+  try{
+    G.phase="seekPhase";audioCtx=ctx;soundOn=true
+    const mix=combatBus()
+    check(mix.map===id&&combatRooms[id],"room mix missing")
+    check(Object.values(window.WaterBank).flat().length===31,"missing gun assets")
+    // Confirm every burst cycles its own three pre-mixed variations at real weapon intervals.
+    for(let k=1;k<=7;k++){
+      const n=starts.length
+      for(let j=0;j<3;j++){
+        combatSound("shot"+k)
+        now+=duelWeapons[k].delay/1000
+      }
+      const group=starts.slice(n)
+      check(group.length===3&&new Set(group).size===3,"shot variants "+k)
+      check(group.every(b=>b.duration*1000<duelWeapons[k].delay&&b.getChannelData(0).some(x=>Math.abs(x)>.2)),"shot length or level "+k)
+    }
+    const contact={},start=new THREE.Vector3(0,1,0),dir=new THREE.Vector3(1,0,0)
+    const box={minX:1,maxX:1.3,minY:0,maxY:2,minZ:-1,maxZ:1}
+    for(const [tag,key] of [["crate","wood"],["tank","metal"],["glass","glass"],["tile","stone"]]){
+      const first={...box,coverType:tag},last={...box,minX:2,maxX:3,coverType:"truck"}
+      for(const obstacles of [[first,last],[last,first]]){
+        check(waterRange(start,dir,3,obstacles,false,contact)===1&&contact.surface===key,"surface "+tag)
+      }
+      combatSound("splash",start,.30,1,contact);now+=.19
+    }
+    combatSound("pass",camera.position,.28,1,{dir});now+=.3
+    for(const key of ["shield","hit","kill","pop","splash"]){combatSound(key);now+=.24}
+    check(starts.length===31&&new Set(starts).size===31,"shared or dropped clips")
+    for(let j=0;j<25;j++)combatSound("shot7",camera.position)
+    const n=starts.length
+    combatSound("shot7");combatSound("hit")
+    check(starts.length===n+2&&mix.until.length<=18,"priority and voice budget")
+    soundOn=false;combatSound("shot1")
+    check(starts.length===n+2,"mute failed")
+    const out=await ctx.startRendering()
+    for(let i=0;i<2;i++){
+      const ch=out.getChannelData(i)
+      check(ch.every(x=>Number.isFinite(x)&&Math.abs(x)<1)&&ch.some(x=>Math.abs(x)>.04),"bad output")
+    }
+    check(out.getChannelData(0).some((v,i)=>Math.abs(v-out.getChannelData(1)[i])>.002),"missing stereo")
+    return [...new Set(MESH_COLLIDERS.map(waterSurface))]
+  }finally{
+    stopCombatAudio();combatBank=null;audioCtx=original;soundOn=enabled;G.phase="menu"
+  }
+}
 async function inspect(id){
   const check=(ok,msg)=>{if(!ok)throw Error(id+' '+msg)}
   const old=activeStation,root=old.root
@@ -187,7 +244,7 @@ async function inspect(id){
       const file=new URL(r.request().url()).pathname.slice(1)
       if(!file)return r.fulfill({contentType:'text/html',body:html})
       requests.push(file)
-      if(/^(scene-(audio|bank)\.js|game-assets\.js|arena\.js|assets\/[a-z0-9]+\.(bin|pack|json))$/.test(file)){
+      if(/^(water-bank\.js|scene-(audio|bank)\.js|game-assets\.js|arena\.js|assets\/[a-z0-9]+\.(bin|pack|json))$/.test(file)){
         return r.fulfill({path:path.join(__dirname,'..',file)})
       }
       return r.abort()
@@ -203,12 +260,14 @@ async function inspect(id){
       const loaded=requests.length
       const {img,count,wet,pools}=await p.evaluate(inspect,id)
       cues+=await p.evaluate(soundCheck,id)
+      const materials=await p.evaluate(weaponCheck,id)
       assert.deepEqual(requests.slice(loaded),[],id+' requested more files during play')
       if(process.env.WEATHER_SHOTS)fs.writeFileSync(path.join(process.env.WEATHER_SHOTS,'rain-'+id+'.jpg'),Buffer.from(img,'base64'))
-      console.log(id,count,wet,pools)
+      console.log(id,count,wet,pools,materials.join(","))
       assert.deepEqual(errors,[])
     }
     assert.equal(cues,61)
+    console.log("PASS 7 water guns × 19 maps, 31 distinct buffers, room reflections, surface hits, saturation, mute")
     console.log('PASS',cues,'audio clips predecoded per map, playback and mute')
     assert(requests.includes('assets/mugen.pack')&&requests.includes('assets/canyon.bin'),'missing preloaded maps')
     console.log('PASS 19 portrait maps, weather cycles, no downloads after each warmup, 0-1 additional draw, lights and settings restored')

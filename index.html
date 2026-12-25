@@ -23,7 +23,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-371">
+<meta name="build-version" content="1219-372">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -495,7 +495,7 @@ if(!wifiEntry){
     get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
   }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-371";
+  script.src="game-assets.js?v=1219-372";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1312,7 +1312,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-371</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-372</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6408,7 +6408,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-371"></script>
+<script src="arena.js?v=1219-372"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -14293,7 +14293,7 @@ function mapAllowed(id,battle){
 // The server and phone use the same unscaled steps, openings, platforms and overhead cover.
 function fieldColliders(world){
   for(const {x,z,w,d,h,y,type} of world.cover){
-    const piece={minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY:y,maxY:y+h,standable:y+h<=playerMaxY()};
+    const piece={minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY:y,maxY:y+h,standable:y+h<=playerMaxY(),coverType:type};
     MESH_COLLIDERS.push(piece);
     if(type==="bell"){
       // 紅瓦從屋簷再升高 65 公分。四層逐漸收窄的踏面讓兩邊的鐘樓都能走到屋脊。
@@ -17889,7 +17889,7 @@ function addLandingFaces(group){
 
 /* 依模型實際世界範圍生成碰撞盒：看得到的實體才擋人、空地不擋，
    高度也記錄，桌下/椅下可走、站在家具上不會穿越旁邊的櫃子。 */
-function addMeshColliders(group){
+function addMeshColliders(group,impactLabel=""){
   group.updateWorldMatrix(true,true);
   group.traverseVisible(function(m){
     if(!m.isMesh) return;
@@ -17913,7 +17913,7 @@ function addMeshColliders(group){
     if(sx>=0.15 && sz>=0.15 && bb.max.y>=0.10 && bb.max.y<=stationLandingLimit()){
       standable=new THREE.Vector3(0,1,0).transformDirection(m.matrixWorld).y>=0.97;
     }
-    MESH_COLLIDERS.push({minX:bb.min.x,maxX:bb.max.x,minZ:bb.min.z,maxZ:bb.max.z,minY:bb.min.y,maxY:bb.max.y,mesh:m,shape:hideShape(m),standable:standable});
+    MESH_COLLIDERS.push({minX:bb.min.x,maxX:bb.max.x,minZ:bb.min.z,maxZ:bb.max.z,minY:bb.min.y,maxY:bb.max.y,mesh:m,shape:hideShape(m),standable:standable,impactLabel});
   });
 }
 function applyMap(base, state, deferScenery=false){
@@ -17977,7 +17977,7 @@ function applyMap(base, state, deferScenery=false){
   MAP_ITEMS[base].forEach(function(it){
     if(it.tops.length && it.id!=="tape") it.groups.forEach(addLandingFaces);
     if(it.collider>=0) COLLIDER_TOPS[it.collider]=it.tops||[];
-    it.groups.forEach(addMeshColliders);
+    it.groups.forEach(g=>addMeshColliders(g,it.label));
   });
   if(activeStation&&activeStation.wallGroup) addMeshColliders(activeStation.wallGroup);
   if(activeStation&&activeStation.colliderGroup) addMeshColliders(activeStation.colliderGroup);
@@ -18216,14 +18216,34 @@ function spatialTone(f0,f1,dur,type,vol,delay,pan){
 }
 
 
-/* 水槍聲由短促的氣壓、槍機、噴水和低頻衝擊合成。只在首次備戰時產生樣本，
-   不下載音檔，也不動用地圖或電腦玩家的亂數。 */
+/* 水槍預混短音效使用首頁離線包，沿用備戰分批暖機。缺檔時使用既有的音效。 */
 function makeCombatKit(ctx){
   const rate=24000,kit=Object.create(null),recipes=Object.create(null);
   function sample(name,length,build){
     recipes[name]={length,build,seed:1709+Object.keys(recipes).length*397};
   }
-  function get(name){
+  const clips=Object.create(null), sequence=Object.create(null);
+  const fallback={wood:"splash",stone:"splash",glass:"splash",metal:"splash",shield:"pass"};
+  function get(name,warming=false){
+    const variants=window.WaterBank?.[name];
+    if(variants?.length){
+      // Each variation is already mixed, including the latch and the jet. One source per shot.
+      if(!clips[name]){
+        clips[name]=variants.map(encoded=>{
+          const pcm=atob(encoded),b=ctx.createBuffer(1,pcm.length/2,rate),out=b.getChannelData(0);
+          for(let i=0;i<out.length;i++){
+            const u=pcm.charCodeAt(i*2)|(pcm.charCodeAt(i*2+1)<<8);
+            out[i]=(u>=32768?u-65536:u)/32768;
+          }
+          return b;
+        });
+        sequence[name]=0;
+      }
+      const pool=clips[name],n=sequence[name];
+      if(!warming)sequence[name]=(n+1)%pool.length;
+      return pool[n];
+    }
+    name=fallback[name]||name;
     if(kit[name])return kit[name];
     let {length,build,seed}=recipes[name];
     const buf=ctx.createBuffer(1,Math.ceil(rate*length),rate),data=buf.getChannelData(0);
@@ -18329,7 +18349,7 @@ function makeCombatKit(ctx){
     air(0,.032,.0006,1.6,6900,790);ring(0,.082,.003,1,198,66,.021);
   });
   // 倒數期間分批預熱。提早開火時只合成需要的一個樣本。
-  const queue=Object.keys(recipes);
+  const queue=Object.keys(recipes).concat(Object.keys(fallback));
   return {ctx,get,queue};
 }
 
@@ -18369,29 +18389,38 @@ function combatBus(){
   for(const scale of [1,1.69]){
     const echo=ctx.createDelay(.3),amp=ctx.createGain();
     echo.delayTime.value=ms*.001*scale;amp.gain.value=wet/scale;
-    room.connect(echo);echo.connect(amp);amp.connect(out);
+    room.connect(echo);echo.connect(amp);
+    // Spread the two early reflections across the room, once per map, not per projectile.
+    if(ctx.createStereoPanner){
+      const pan=ctx.createStereoPanner();
+      pan.pan.value=(scale===1?-.55:.55)*Math.min(1,wet*4);
+      amp.connect(pan);pan.connect(out);
+    }else amp.connect(out);
   }
   const mix=combatMix={ctx,bank,map:currentBase,dry,far,out,until:[],next:{},serial:0};
   function warm(){
     if(combatMix!==mix||!bank.queue.length)return;
-    bank.get(bank.queue.shift());
+    bank.get(bank.queue.shift(),true);
     if(bank.queue.length)mix.warm=setTimeout(warm,24);
   }
   if(bank.queue.length)mix.warm=setTimeout(warm,30);
   return mix;
 }
-function combatSound(key,pos=null,level=1,rate=1){
+function combatSound(key,pos=null,level=1,rate=1,jet=null){
   if(!soundOn||!audioCtx||audioCtx.state!=="running"||document.hidden||paused||!mapBgmInGame()||G.phase==="end")return;
   const mix=combatBus();
   if(!mix)return;
   const {ctx,until,next}=mix,now=ctx.currentTime;
   const shot=key.startsWith("shot");
+  const surface=key==="splash";
+  const priority=!pos&&(shot||key==="hurt"||key==="hit"||key==="kill"||key==="shield");
   // 槍聲保留每個射手的節奏；同時的爆炸、水花及擦身音合併，保留本人的回饋。
   if(now<(next[key]||0))return;
   let n=0;
   for(const end of until)if(end>now)until[n++]=end;
   until.length=n;
-  if(n>=18||n>=13&&pos&&(shot||key==="splash"||key==="pass"))return;
+  // Keep three of the existing eighteen voices available for the player's own feedback.
+  if(n>=18||(!priority&&n>=15)||n>=13&&pos&&(shot||surface||key==="pass"))return;
   let pan=0,distance=0;
   if(pos){
     const eye=camera.position,dx=pos.x-eye.x,dy=pos.y-eye.y,dz=pos.z-eye.z;
@@ -18401,21 +18430,32 @@ function combatSound(key,pos=null,level=1,rate=1){
     pan=clamp((dx*right[0]+dy*right[1]+dz*right[2])/Math.max(.65,distance),-.85,.85);
     level/=1+.105*distance+.008*distance*distance;
     // 保住準心回饋和近身警示的清晰度，密集交火時只收低其他槍聲與水花。
-    if(n>4&&(shot||key==="splash"))level/=1+.095*(n-4);
+    if(n>4&&(shot||surface))level/=1+.095*(n-4);
   }
   if(level<.018)return;
   if((shot||key==="boom"||key==="hurt"||key==="pass")&&level>.055)window.SceneAudio?.combat(ctx);
   if(key==="boom")next[key]=now+.085;
   if(key==="pass"||key==="pop"||key==="hurt")next[key]=now+.075;
-  if(key==="splash")next[key]=now+.038;
-  if(shot||key==="splash"||key==="boom")rate*=1+((++mix.serial*7)%13-6)*.006;
-  const buffer=mix.bank.get(key),src=ctx.createBufferSource(),gain=ctx.createGain();
+  if(surface)next.splash=now+.038;
+  if(key==="shield")next[key]=now+.07;
+  if(shot||surface||key==="boom"||key==="pass")rate*=1+((++mix.serial*7)%13-6)*.006;
+  // Resolve material only after mute, distance, deduplication and concurrency checks.
+  const clip=surface&&jet?impactAt(jet):key;
+  const buffer=mix.bank.get(clip),src=ctx.createBufferSource(),gain=ctx.createGain();
   src.buffer=buffer;src.playbackRate.value=rate;
   gain.gain.value=level;
   src.connect(gain);
   const bus=distance>6?mix.far:mix.dry;
   if(pos&&ctx.createStereoPanner){
-    const p=ctx.createStereoPanner();p.pan.value=pan;gain.connect(p);p.connect(bus);
+    const p=ctx.createStereoPanner();p.pan.value=pan;
+    if(key==="pass"&&jet){
+      // A close fly-by keeps its side, sweeping in the direction of travel.
+      const right=camera.matrixWorld.elements,dir=jet.dir;
+      const sweep=clamp(right[0]*dir.x+right[1]*dir.y+right[2]*dir.z,-1,1)*.72;
+      p.pan.setValueAtTime(clamp(pan-sweep,-1,1),now);
+      p.pan.linearRampToValueAtTime(clamp(pan+sweep,-1,1),now+buffer.duration/rate);
+    }
+    gain.connect(p);p.connect(bus);
   }else gain.connect(bus);
   until.push(now+buffer.duration/rate);
   src.start(now);
@@ -20914,8 +20954,8 @@ function hideTargets(){
   if(hiding&&!G.mpFound)targets.push({id:player,pos:playerPos});
   return targets;
 }
-function hideRayLimit(o,dir){
-  return waterRange(o,dir,Math.hypot(ROOM.x*2,ROOM.z*2,ROOM.h),MESH_COLLIDERS,true);
+function hideRayLimit(o,dir,contact){
+  return waterRange(o,dir,Math.hypot(ROOM.x*2,ROOM.z*2,ROOM.h),MESH_COLLIDERS,true,contact);
 }
 function hideCovered(from,to){
   const dir=to.clone().sub(from),d=dir.length();
@@ -20962,7 +21002,8 @@ function hideAim(){
 }
 // 只取得第一個被射中的人，射線長度由地圖邊界與實體障礙決定。
 function hideTrace(pos,dir){
-  const origin=hidePoint(pos),limit=hideRayLimit(origin,dir);
+  const contact={};
+  const origin=hidePoint(pos),limit=hideRayLimit(origin,dir,contact);
   let victim=null,length=limit;
   for(const t of hideTargets()){
     const offset=hidePoint(t.pos).sub(origin),depth=offset.dot(dir);
@@ -20973,12 +21014,13 @@ function hideTrace(pos,dir){
     if(entry>=length)continue;
     victim=t.id;length=entry;
   }
-  return {victim,length};
+  return {victim,length,surface:contact.surface};
 }
-function showHideWater(kid,origin,dir,length,k,hit){
+function showHideWater(kid,origin,dir,length,k,hit,surface){
   if(mp.isHost&&mp.transport==="central")return;
   if(kid)hideGunRecoil(kid,Math.asin(clamp(dir.y,-1,1)));
   const j=makeWaterJet(k,origin,dir,length,kid?.hand?.hideGun,kid===player);
+  j.surface=surface;
   hideShots.jets.add(j.mesh);
   // 躲貓貓在開槍時就抓到人，命中水柱要在角色炸開時到達。
   const travel=length/duelWeapons[k].speed;
@@ -21002,15 +21044,15 @@ function hideFire(){
     jet.seq=++hideShots.seq;
     if(mp.isHost)mpReceiveHideShot(mp.myId,jet);
     else{
-      const {victim,length}=hideTrace(playerPos,dir);
-      showHideWater(player,hidePoint(playerPos),dir,length,k,!!victim);
+      const {victim,length,surface}=hideTrace(playerPos,dir);
+      showHideWater(player,hidePoint(playerPos),dir,length,k,!!victim,surface);
       // 水彈和出手位置走同一條可靠通道，跑動、跳躍中也能從當下的位置射出。
       sendPlayerMotion(true);mp.stateAcc=0;
       mpSend({type:"swing",jet});
     }
   }else{
-    const {victim,length}=hideTrace(playerPos,dir);
-    showHideWater(player,hidePoint(playerPos),dir,length,k,!!victim);
+    const {victim,length,surface}=hideTrace(playerPos,dir);
+    showHideWater(player,hidePoint(playerPos),dir,length,k,!!victim,surface);
     if(victim){hideShots.hitUntil=performance.now()+230;hideSoloFound(victim)}
   }
 }
@@ -21058,6 +21100,7 @@ function hideSoloFound(hider){
 
   G.found++;
   if(hider.clueIndex!==undefined)clueProps[hider.clueIndex].visible=false;
+  combatSound("hit",null,.30);
   waterPop(hider,hider.group.position);
   sfxFound();
   if(G.found>=3){
@@ -21401,7 +21444,7 @@ function botShot(pos,ai,id){
   // 巡查、聽聲音與近距離檢查也要認出人，不能因為瞄到座標就必定命中。
   if(victim&&(victim!==ai.spot.seen||!botNotices(pos,victim)))return;
   if(id){mpFireHideShot(id,pos,dir,hideGunFor(id),trace);return}
-  showHideWater(seeker,hidePoint(pos),dir,length,hideGunKind(seeker.hand),!!victim);
+  showHideWater(seeker,hidePoint(pos),dir,length,hideGunKind(seeker.hand),!!victim,trace.surface);
   if(victim===player){caughtBySeeker("你被鬼的水槍射中了");return}
   if(victim){seekerBend=0;companionCaught(victim)}
 }
@@ -25317,7 +25360,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-371）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-372）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -29094,8 +29137,44 @@ grenadeButton.addEventListener("contextmenu",e=>e.preventDefault());
 grenadeButton.addEventListener("click",e=>{if(!e.detail)tossGrenade()});
 window.addEventListener("blur",cancelGrenade);
 
-function waterRange(origin,dir,limit,obstacles=MESH_COLLIDERS,precise=false){
-  let shapeRay;
+// Audio metadata is local. Reuse the nearest blocking collider from the gameplay ray.
+// The six large maps use named cover types. Interior furniture also has material and landmark labels.
+function waterSurface(c){
+  const type=c?.coverType;
+  if(type){
+    if(type==="glass"||type==="tower")return "glass";
+    if(type==="tile"||type==="masonry"||type==="block")return "stone";
+    if(/^(?:container|truck|drums|ac|tank|bus|cab|bike|spire|vent)$/.test(type))return "metal";
+    if(/^(?:pallet|crate|boxes|casks|bridge|kiosk)$/.test(type))return "wood";
+    if(currentBase==="harbor"||currentBase==="bunker"&&type==="deck")return "metal";
+    return "stone";
+  }
+  const m=c?.mesh?.material,label=c?.impactLabel||"";
+  if(m?.transmission>0||m?.transparent&&m.opacity<.88||/玻璃|落地窗|櫥窗/.test(label))return "glass";
+  if(m?.metalness>=.24||/鋼|鐵|金屬|機車|水塔|火車頭|車廂|大砲|貨櫃|印表機|電腦|冰箱/.test(label))return "metal";
+  if(/木|桌|櫃|椅|門|棧板|酒桶|寶箱|攤位|樓梯|甲板|樹幹/.test(label))return "wood";
+  if(/磚|石|水泥|岩|城牆|廣場/.test(label))return "stone";
+  // Unlabelled geometry uses the primary construction material of the map.
+  if(currentBase==="onepiece"||currentBase==="infinity"||currentBase==="yangmei")return "wood";
+  if(currentBase==="marvelspace"||currentBase==="harbor"||currentBase==="marvelhq")return "metal";
+  return "stone";
+}
+function impactAt(j){
+  if(j.surface)return j.surface;
+  const {x,y,z}=j.mesh.position;
+  // Only incoming hide-mode jets arrive with an endpoint but no local trace.
+  // Match the endpoint against bounds once, without a second mesh raycast.
+  if(j.surface===undefined){
+    for(const c of MESH_COLLIDERS){
+      if(x<c.minX-.009||x>c.maxX+.009||z<c.minZ-.009||z>c.maxZ+.009||
+         y<c.minY-.009||y>c.maxY+.009)continue;
+      return waterSurface(c);
+    }
+  }
+  return y>.04?"splash":waterSurface(null);
+}
+function waterRange(origin,dir,limit,obstacles=MESH_COLLIDERS,precise=false,contact=null){
+  let shapeRay,nearest;
   const ray=new THREE.Ray(origin,dir),box=new THREE.Box3(),hit=new THREE.Vector3();
   box.min.set(-ROOM.x,0,-ROOM.z);box.max.set(ROOM.x,ROOM.h,ROOM.z);
   if(ray.intersectBox(box,hit))limit=Math.min(limit,origin.distanceTo(hit));
@@ -29107,12 +29186,14 @@ function waterRange(origin,dir,limit,obstacles=MESH_COLLIDERS,precise=false){
       shapeRay??=new THREE.Raycaster(origin,dir);
       shapeRay.far=limit;
       const first=shapeRay.intersectObject(c.mesh,false)[0];
-      if(first)limit=first.distance;
+      if(first){limit=first.distance;nearest=c}
     }else{
-      if(box.containsPoint(origin))return 0;
-      limit=Math.min(limit,origin.distanceTo(hit));
+      if(box.containsPoint(origin)){nearest=c;limit=0;break}
+      const distance=origin.distanceTo(hit);
+      if(distance<limit){nearest=c;limit=distance}
     }
   }
+  if(contact)contact.surface=nearest?waterSurface(nearest):null;
   return limit;
 }
 // 兩種模式共用槍口、軌跡與聲音。每發記住射出時的款式，飛行中換槍也不變色。
@@ -29131,7 +29212,7 @@ function moveWaterJet(j,end,hit){
     const eye=camera.position,x=eye.x-j.origin.x,y=eye.y-j.origin.y,z=eye.z-j.origin.z;
     const along=x*j.dir.x+y*j.dir.y+z*j.dir.z;
     if(along>Math.max(1,j.dist)&&along<=end&&x*x+y*y+z*z-along*along<.8)
-      combatSound("pass",j.origin.clone().addScaledVector(j.dir,along),.21);
+      combatSound("pass",j.origin.clone().addScaledVector(j.dir,along),.32,1,j);
   }
   j.dist=end;
   j.mesh.position.copy(j.origin).addScaledVector(j.dir,end)
@@ -29141,7 +29222,7 @@ function moveWaterJet(j,end,hit){
 function splashWaterJet(j,hit){
   burst(j.mesh.position.clone(),duelWeapons[j.k].splash,7,.56);
   particles[particles.length-1].max=.25;
-  if(!hit)combatSound("splash",j.mesh.position,.23);
+  if(!hit)combatSound("splash",j.mesh.position,.30,1,j);
 }
 function waterShot(m){
   const {x,y,z,face,pitch=0}=m.jet;
@@ -29153,11 +29234,12 @@ function waterShot(m){
   if(!Number.isInteger(k)||!duelWeapons[k])return;
   // 客戶端即時畫自己的水彈，房主只轉給其他人。每發水彈在這裡播一次。
   const local=m.by===mp.myId;
-  const limit=waterRange(origin,dir,duelWeapons[k].range);
+  const contact={};
+  const limit=waterRange(origin,dir,duelWeapons[k].range,MESH_COLLIDERS,false,contact);
   const hand=local?playerHand:mp.remotes[m.by]?.kid.hand;
   if(hand){hand.kick=performance.now();hand.pitch=pitch}
   const j=makeWaterJet(k,origin,dir,limit,hand?.gear,local);
-  j.by=m.by;duel.jets.push(j);
+  j.by=m.by;j.surface=contact.surface;duel.jets.push(j);
 }
 function removeJet(j){scene.remove(j.mesh)}
 function advanceWater(dt){
@@ -29179,6 +29261,11 @@ function advanceWater(dt){
     moveWaterJet(j,end,!!victim);
     if(!victim&&end<j.limit)continue;
     if(victim||j.limit<duelWeapons[j.k].range)splashWaterJet(j,!!victim);
+    if(victim&&soundOn&&duelShieldMs(victim)>0){
+      // The shield blocks damage, not firing. Use the existing local projectile without sending packets.
+      const personal=j.local||victim===mp.myId;
+      combatSound("shield",personal?null:j.mesh.position,personal ? .39 : .25);
+    }
     removeJet(j);duel.jets.splice(i,1);
     if(victim&&duel.fx.has(victim))duel.fx.get(victim).hit=performance.now();
     if(mp.isHost&&victim&&duelReady())duelPublish(j.by,victim,j.k);
@@ -29884,7 +29971,7 @@ function duelReceive(m){
     const blast=m.k===0&&m.by&&m.victim;
     // 只以房主確認的血量下降播放命中回饋，盾牌擋下、重送或預測都不計分。
     if(self)combatSound("hurt",null,hp ? .32 : .39);
-    else if(m.by===mp.myId&&id===m.victim)combatSound(hp?"hit":"kill",null,hp ? .22 : .34);
+    else if(m.by===mp.myId&&id===m.victim)combatSound(hp?"hit":"kill",null,hp ? .32 : .39);
     else if(!blast&&hp&&kid)combatSound("splash",kid.group.position,.19);
     if(blast){
       if(self)grenadeNotice(true);
@@ -30380,11 +30467,11 @@ function mpReceiveHideShot(id,jet){
 }
 function mpFireHideShot(id,pos,dir,k=hideGunFor(id),trace=null){
   if(duel||!mp.isHost||mp.phase!=="seekPhase"||!mpIsSeekerId(id)||mp.endPending)return;
-  const {victim,length}=trace||hideTrace(pos,dir);
+  const {victim,length,surface}=trace||hideTrace(pos,dir);
   const jet=hideShotPacket(pos,dir);jet.length=length;jet.k=k;
   if(victim)jet.hit=true;
   mpBroadcast({type:"swing",from:id,jet},id);
-  showHideWater(id===mp.myId?player:mp.remotes[id]?.kid,hidePoint(pos),dir,length,k,!!victim);
+  showHideWater(id===mp.myId?player:mp.remotes[id]?.kid,hidePoint(pos),dir,length,k,!!victim,surface);
   if(victim)mpConfirmHideHit(id,victim);
 }
 function mpPlayHideJet(id,jet){
@@ -30436,6 +30523,7 @@ function mpOnFound(id,name,by){
     return;   /* 重送的 found 不重播水槍擊中動畫/提示 */
   }
   if(r){r.found=true;r.hidden=false;r.foundShown=true}
+  if(by===mp.myId)combatSound("hit",null,.30);
   if(id===mp.myId){
     joyEnd();
     G.mpFound=true;
@@ -32301,13 +32389,14 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<script src="scene-audio.js?v=1219-371" defer></script>
-<script src="scene-bank.js?v=1219-371" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-371">
-<script src="wifi-game.js?v=1219-371"></script>
-<script src="wifi-offline.js?v=1219-371"></script>
-<script src="wifi-link.js?v=1219-371"></script>
-<script src="wifi.js?v=1219-371"></script>
+<script src="water-bank.js?v=1219-372" defer></script>
+<script src="scene-audio.js?v=1219-372" defer></script>
+<script src="scene-bank.js?v=1219-372" async fetchpriority="low"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-372">
+<script src="wifi-game.js?v=1219-372"></script>
+<script src="wifi-offline.js?v=1219-372"></script>
+<script src="wifi-link.js?v=1219-372"></script>
+<script src="wifi.js?v=1219-372"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -32368,7 +32457,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-371";
+  var BUILD="1219-372";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

@@ -3,8 +3,15 @@ const assert=require('node:assert/strict')
 const run=require('./grenade.cjs')
 
 function hooks({at}){
+  const events=[]
+  combatSound=key=>events.push(key)
   return {
     at,
+    feedback:()=>events.splice(0).filter(k=>['hit','hurt','kill','shield'].includes(k)),
+    hostX(x){
+      const p=mp.isHost?playerPos:mp.remotes.a
+      p.x=x
+    },
     lane(){
       const host=mp.isHost
       camYaw=host?Math.PI:0
@@ -62,15 +69,21 @@ async function scenario({a,b,both,send,epoch,map,pages}){
   assert((await send(b,a)).some(m=>m.type==='battleSwing'))
   await resolve()
   await check(19,20,0,10000)
+  assert.deepEqual(await both('feedback'),[['hurt'],['hit']])
   // The host can return fire, and a direct grenade hit also leaves the guest unharmed.
   assert(await a('auto'))
   assert((await send(a,b)).some(m=>m.type==='battleJet'))
   await a('blast');await resolve()
   await check(19,20,0,10000)
+  assert.deepEqual(await both('feedback'),[['shield'],['shield']])
   await pages[1].locator('#btnGrenade').tap({timeout:3000})
   assert((await send(b,a)).some(m=>m.type==='battleThrow'))
   assert((await send(a,b)).some(m=>m.type==='battleGrenade'))
+  // At the current 20 HP center damage a direct hit ends this scenario.
+  // Step one meter from the blast for 10 damage, then return to the firing lane.
+  await both('hostX',-1)
   await both('tick',4000);await send(a,b)
+  await both('hostX',0);await both('feedback')
   await check(9,20,0,7000)
   // Both shielded: auto fire and scoped lock still work in both directions.
   await a('pickup','a');await send(a,b)
@@ -79,12 +92,14 @@ async function scenario({a,b,both,send,epoch,map,pages}){
   assert((await send(a,b)).some(m=>m.type==='battleJet'))
   await resolve()
   await check(9,20,10000,7000)
+  assert.deepEqual(await both('feedback'),[['shield','shield'],['shield','shield']])
   assert.deepEqual(await both('lock'),['b','a'])
   await both('lane')
   // The guest's shield expires first. The shielded host still does damage.
   await both('at',11000)
   assert(await a('auto'));await send(a,b);await resolve()
   await check(9,19,3000,0)
+  assert.deepEqual(await both('feedback'),[['hit'],['hurt']])
   await a('pickup','b')
   assert.equal(await a('bot'),'b')
   console.log('PASS shield: portrait manual fire, grenade, mutual auto fire, lock, damage, expiry and AI')
