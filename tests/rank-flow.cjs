@@ -81,6 +81,13 @@ async function board(p,id,expected){
   assert.deepEqual(scores,expected)
   await rows.filter({hasText:'Max'}).locator('.visitIcon img').waitFor({state:'visible'})
   assert.equal(await rows.locator('.visitIcon').count(),expected.length)
+  assert(await rows.evaluateAll(list=>list.every(row=>{
+    const medal=row.querySelector('.rankNumber'),avatar=row.querySelector('.visitIcon')
+    const podium=Number(row.dataset.rank)<=3
+    return medal.textContent===row.dataset.rank &&
+      (getComputedStyle(medal,'::before').content!=='none')===podium &&
+      (getComputedStyle(avatar).boxShadow!=='none')===podium
+  })))
   assert(await rows.evaluateAll(list=>list.every(el=>el.scrollWidth<=el.clientWidth+1)))
 }
 

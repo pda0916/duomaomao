@@ -18,7 +18,7 @@ async function run(){
   const browser=await chromium.launch({channel:'msedge',args:['--mute-audio','--disable-background-networking']})
   try{
     const errors=[]
-    const page=await browser.newPage({viewport:{width:390,height:720},isMobile:true,hasTouch:true,serviceWorkers:'block'})
+    const page=await browser.newPage({viewport:{width:390,height:540},isMobile:true,hasTouch:true,serviceWorkers:'block'})
     page.on('pageerror',e=>errors.push(e.message))
     await page.addInitScript(()=>{
       window.WebSocket=class{
@@ -119,12 +119,32 @@ async function run(){
       visitLastSent=0
       hide(false);topics(true)
       check(visits.request,'open roster was not refreshed')
+      const visibleChat=()=>{
+        const r=$('mpChatLog').getBoundingClientRect()
+        return Math.min(r.bottom,innerHeight)-Math.max(0,r.top)>=r.height/2
+      }
+      // A tall viewport can now display the chat directly below the compact room list.
+      check(!visibleChat(),'unread test needs chat below the fold')
       history(2)
-      check(chatShortcut().classList.contains('unread'),'missed peer message')
+      const count=()=>chatShortcut().dataset.unread
+      check(chatShortcut().classList.contains('unread')&&count()==='1','missed peer message')
       chatShortcut().click();hide(true);silent();hide(false);topics(true);history(2)
-      check(!chatShortcut().classList.contains('unread'),'unchanged history marked unread')
+      check(!chatShortcut().classList.contains('unread')&&!count(),'unchanged history marked unread')
       tab(2);silent();tab(0);topics(true);history(3,mpChatId)
       check(!chatShortcut().classList.contains('unread'),'own message marked unread')
+      const msg=(seq,from='peer')=>({kind:'msg',id:'test-'+seq,seq,from,name:'T',text:'Hi',ts:Date.now()})
+      tab(1);tab(0);mpChatSync()
+      mpChatReceive(msg(7));mpChatReceive(msg(7))
+      check(count()==='1','live duplicate counted')
+      mpChatReceive({kind:'history',request:chatHistory.request,to:mpChatId,before:0,
+        messages:[msg(3,mpChatId),msg(4),msg(5,mpChatId),msg(6),msg(7)]})
+      check(count()==='3'&&chatShortcut().getAttribute('aria-label').includes('3 則未讀'),'overlapping history or own message counted')
+      chatShortcut().click()
+      check(!count()&&!chatShortcut().hasAttribute('aria-label'),'chat click did not clear badge')
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+      check(visibleChat(),'chat button did not reveal messages')
+      mpChatReceive(msg(8))
+      check(!count(),'visible live message marked unread')
       chatLatest();history(25)
       $('mpChatEarlier').click()
       mpChatReceive({kind:'history',request:chatHistory.request,to:mpChatId,before:25,more:true,

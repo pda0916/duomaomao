@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" async src="arena.js?v=1219-381"></script>
+<script id="arenaLoader" async src="arena.js?v=1219-382"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-381">
+<meta name="build-version" content="1219-382">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -192,7 +192,9 @@ if(!wifiEntry){
   #brushColorDot{width:16px;height:16px;border-radius:50%;background:#dcbc52;border:2px solid #fff8;box-shadow:0 0 0 1px #0006;flex:none}
   #togglePalette.brushOn{border-color:#fff;box-shadow:0 0 0 2px #ffdc9366}
   #togglePalette[hidden]{display:none !important} /* hidden 要真的隱藏：首頁/選單/結算不出現水彩筆 */
-  #menuWrap .visitNote:has(#bookShortcut){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px;margin:0 0 4px}
+  #menuWrap .lobbyMeta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px}
+  #menuWrap .lobbyMeta #pcHealth{margin:0!important;font-weight:700}
+  #menuWrap .lobbyMeta #bookShortcut{color:#b5c8e8}
   #menuWrap #bookShortcut{min-height:44px;padding:0 3px;background:none;border:none;color:#88efd1;font:800 14px system-ui;cursor:pointer}
   #menuWrap #bookAuto{display:block;line-height:1.5;color:#93efd7;margin:4px 0 12px}
   #menuWrap #bookAuto[hidden],#bookTransfer [hidden]{display:none!important}
@@ -536,7 +538,7 @@ if(!wifiEntry){
     const script=document.createElement("script");
     script.async=true;
     script.fetchPriority="low";
-    script.src="game-assets.js?v=1219-381";
+    script.src="game-assets.js?v=1219-382";
     document.head.append(script);
   }
   window.assetBoot={invite,menuReady,failed:()=>problem(true)};
@@ -1298,7 +1300,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 <div class="homeGrid" data-view="0" aria-busy="true"><div class="playColumn"><nav aria-label="遊戲大廳"><button type="button" data-page="0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2q0-5 8-5t8 5v2M17 5q6 3 0 6m2 4q4 1 3 6"/></svg>多人</button><button type="button" data-page="1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21v-2q0-5 8-5t8 5v2"/></svg>單人</button><button type="button" data-page="2"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>地圖</button><button type="button" data-page="3" aria-controls="nearbyPanel"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/></svg>Wi-Fi</button><button type="button" data-page="4" aria-controls="siegeHome"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 1h2v2c7-5 10 5 17 0v12c-7 5-10-5-17 0v8H3Z"/></svg>闖關</button></nav>
 <div id="homeWait" role="status">正在啟動遊戲…</div>
 <section id="siegeHome" hidden aria-label="彩境大冒險"></section>
-<button id="quickMap" type="button"><span>目前地圖</span><strong></strong>更換 ›</button>
+<button id="quickMap" type="button"><img alt="" width="56" height="36" hidden><strong></strong>換地圖 ›</button>
       <div id="wifiWait" role="status" hidden>正在準備 Wi-Fi 連線…<button type="button" hidden>重新載入</button></div>
       <section id="nearbyPanel" aria-labelledby="nearbyTitle" hidden>
         <div class="nearTop">
@@ -1358,18 +1360,22 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </dialog>
       </section>
       <section id="mpSection" class="homePanel" aria-label="多人遊玩">
-        <div id="mpHeading"><h2>多人遊玩</h2><button type="button" id="mpGoChat" aria-controls="mpChatWrap"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 5q0-2 3-2h12q3 0 3 3v10q0 2-3 2H9l-6 4zM8 9h8m-8 4h5"/></svg>聊天</button></div>
         <div class="mpAvaRow">
           <span class="mpAvaWrap"><button id="mpAvatarBtn" type="button" title="拍大頭照或上傳照片" aria-label="拍大頭照或上傳照片">📷</button><button id="mpAvatarRemove" type="button" title="移除大頭照" aria-label="移除大頭照">×</button></span>
           <input type="file" id="mpAvatarFile" accept="image/*" hidden>
           <input class="mpInput" id="mpName" type="text" maxlength="12" aria-label="你的暱稱" placeholder="輸入暱稱" autocomplete="off">
-          </div><p class="visitNote">可修改暱稱和大頭照<button id="bookShortcut" type="button">轉移紀錄 ›</button></p><small id="bookAuto" role="status" hidden></small><button class="mpBtn" id="mpCreate" type="button">建立房間</button>
+          <button type="button" id="mpGoChat" aria-controls="mpChatWrap"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 5q0-2 3-2h12q3 0 3 3v10q0 2-3 2H9l-6 4zM8 9h8m-8 4h5"/></svg>聊天</button>
+        </div>
+        <div class="lobbyMeta"><p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p><button id="bookShortcut" type="button">轉移紀錄 ›</button></div>
+        <small id="bookAuto" role="status" hidden></small><button class="mpBtn" id="mpCreate" type="button">建立房間</button>
         <div id="mpRoomListWrap">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px">
-            <span class="mpLabel" style="font-weight:900;color:#8fd8c2">加入房間</span>
-            <button class="mpBtn alt" id="mpRefreshRooms" type="button" style="min-height:40px;padding:6px 14px;font-size:14px">重新整理</button>
+          <div class="roomHeading">
+            <span>加入房間 <b id="mpRoomCount"></b></span>
+            <button id="mpRefreshRooms" type="button" aria-label="重新整理房間列表">
+              <svg viewBox="0 0 24 24" aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5v6h-6M21 11a9 9 0 1 0-2 7"/></svg>更新
+            </button>
           </div>
-          <div id="mpRoomList"><p class="mpHint" style="margin:0">正在尋找房間……朋友建立房間後會自動出現在這裡，點一下就加入。</p></div>
+          <div id="mpRoomList"><p class="mpHint">正在尋找房間…</p></div>
         </div>
         <div id="mpRoomBox">
           <button id="mpRoomMap" type="button" aria-label="目前地圖，點一下換地圖">
@@ -1386,8 +1392,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-381</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-382</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -1746,10 +1751,22 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   .rankRow{min-height:50px;border-bottom:1px solid #ffffff18;font-weight:750;color:#f6f8ff}
   .rankRow:last-child{border:0}
   .rankNumber{justify-self:center;color:#bfceeb;font-size:14px;line-height:28px}
-  .rankRow[data-rank="1"]{background:#2d3b58;border-radius:12px;border:none}
-  .rankRow:is([data-rank="1"],[data-rank="2"],[data-rank="3"]) .rankNumber{width:28px;border-radius:50%;font-weight:900;color:#202741;background:#ffd37c}
-  .rankRow[data-rank="2"] .rankNumber{background:#cfdef4}
-  .rankRow[data-rank="3"] .rankNumber{background:#f2ae88}
+  .rankRow[data-rank="1"]{--metal:#ffce58;--shine:#fff5bf;--rim:#b56a1b;background:linear-gradient(110deg,#443b36,#2d3b58 60%);border-radius:12px;border:none}
+  .rankRow[data-rank="2"]{--metal:#c4d6eb;--shine:#f8fcff;--rim:#7288a8}
+  .rankRow[data-rank="3"]{--metal:#f2a16c;--shine:#ffdec1;--rim:#9f542f}
+  .rankRow:is([data-rank="1"],[data-rank="2"],[data-rank="3"]) .rankNumber{
+    position:relative;margin-top:7px;width:27px;line-height:27px;border-radius:50%;font-weight:900;color:#202741;
+    background:linear-gradient(135deg,var(--shine),var(--metal) 65%);
+    box-shadow:0 2px 0 var(--rim),inset 0 0 0 1px var(--shine),inset 0 0 0 3px var(--metal),inset 0 0 0 4px #61330c33
+  }
+  .rankRow:is([data-rank="1"],[data-rank="2"],[data-rank="3"]) .rankNumber::before{
+    content:"";position:absolute;top:-8px;left:0;width:100%;height:10px;
+    background:linear-gradient(90deg,#ff657f 50%,#669bff 50%);
+    clip-path:polygon(0 0,35% 0,50% 57%,65% 0,100% 0,78% 100%,50% 80%,22% 100%)
+  }
+  .rankRow:is([data-rank="1"],[data-rank="2"],[data-rank="3"]) .visitIcon{
+    box-shadow:0 0 0 1.5px #15233f,0 0 0 3px var(--metal),0 -1px 0 3px var(--shine),0 1px 0 3px var(--rim)
+  }
   .rankPlayer{display:flex;align-items:center;gap:8px;min-width:0}
   .rankPlayer .visitIcon{flex:0 0 34px;height:34px;border-radius:50%;overflow:hidden;background:var(--fill);display:grid;place-items:center}
   .rankPlayer .visitIcon img{width:100%;height:100%;object-fit:cover}
@@ -1844,19 +1861,22 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 #menuWrap nav{display:flex;background:#10172f;border-radius:18px;padding:5px;gap:4px;margin-bottom:14px}
 #menuWrap nav button,#quickMap{display:flex;align-items:center;justify-content:center;gap:8px;background:none;color:#c4cdea;font-family:inherit;font-weight:800;font-size:16px;border:none;min-height:50px;flex:1;border-radius:14px;cursor:pointer;position:relative}
 #menuWrap nav [aria-pressed=true],#menuWrap #mpCreate,#menuWrap #mpChatSend{background:#81efd0;color:#122538;box-shadow:none}
-#mpHeading{display:flex;align-items:center;justify-content:space-between;margin:-5px 0 10px}
-#menuWrap #mpHeading h2{margin:0}
-#mpGoChat{position:relative;display:flex;gap:6px;align-items:center;justify-content:center;min-height:44px;border:0;border-radius:13px;background:#2a395c;color:#b4f7ea;font:800 14px "Noto Sans TC",system-ui,sans-serif;padding:0 13px;cursor:pointer}
-#mpGoChat.unread:after{content:"";position:absolute;right:2px;top:2px;background:#ffaf67;width:9px;height:9px;border-radius:50%}
+#mpGoChat{position:relative;display:flex;flex:none;gap:4px;align-items:center;justify-content:center;min-height:48px;border:0;border-radius:13px;background:#2a395c;color:#b4f7ea;font:800 14px "Noto Sans TC",system-ui,sans-serif;padding:0 10px;cursor:pointer}
+#mpGoChat.unread:after{content:attr(data-unread);position:absolute;right:-5px;top:-5px;background:#ffaf67;color:#28182b;min-width:20px;height:20px;box-sizing:border-box;padding:0 5px;border-radius:12px;box-shadow:0 0 0 2px #1d2945;font:900 12px/20px system-ui;text-align:center;pointer-events:none}
 #menuWrap .homePanel{border:1px solid #ffffff22;border-radius:22px;background:#1d2847;padding:20px;text-align:left;margin:0!important;min-width:0}
 #menuWrap .homePanel h2,#menuWrap .mpChatHead{font-size:21px;margin:0 0 14px;color:#fff}
-#menuWrap .mpAvaRow{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+#menuWrap #mpSection{padding:12px}
+#menuWrap .mpAvaRow{display:flex;align-items:center;gap:9px;margin:0}
+#menuWrap #mpSection #mpName,#menuWrap #mpSection #mpCreate{min-height:48px;padding:9px 12px}
+#menuWrap #mpAvatarBtn{width:48px;height:48px}
 #menuWrap #mpName{min-width:0;flex:1;font-size:16px;border:1px solid #465679;background:#131d36}
 #menuWrap #mpAvatarBtn{border-color:#95a7cd}
 #menuWrap #mpCreate{width:100%;border:none}
 #menuWrap #mpCreate:disabled{opacity:1;background:#293b53;color:#bfcedf}
 #menuWrap #mpCreate[aria-busy="true"]{background:#24574f;color:#b8ffea;cursor:progress}
-#mpRoomListWrap{border-top:1px solid #ffffff22;margin-top:20px;padding-top:6px}
+#mpRoomListWrap{border-top:1px solid #ffffff22;margin-top:12px;padding-top:2px}
+#mpRoomListWrap .roomHeading{display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:900}
+#mpRoomCount{font-size:15px;color:#8ce6d1}
 #mpRoomMap{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:12px 14px;border:none;border-radius:16px;background:#121b33;color:#fff;font-family:inherit;text-align:left;cursor:pointer;margin-bottom:12px}
 #mpRoomMapInfo{flex:1;min-width:0;display:block}
 #mpRoomMapInfo strong{display:block;font-size:20px;line-height:1.2}
@@ -1868,28 +1888,28 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 #menuWrap .mpPlayer{padding:9px 11px;border-radius:13px;background:rgba(255,255,255,.08)}
 #menuWrap .mpPlayer .mpAva,#menuWrap .mpPlayer .mpAvaDef{width:44px;height:44px;font-size:22px}
 #menuWrap .mpPlayer .mpWait{color:#bccbea;font-weight:800;font-size:14px;padding:10px 2px 2px}
-#menuWrap #mpRefreshRooms{background:#334366;color:#e0eaff;border:none;flex:none}
+#menuWrap #mpRefreshRooms{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 3px 0 12px;border:0;background:none;color:#b6c7e8;font:700 14px system-ui;cursor:pointer}
 #menuWrap #mpRoomList{max-height:360px;overflow:auto;touch-action:pan-y}
-#menuWrap .mpRoomCard{display:flex;flex-wrap:wrap;gap:8px 12px;width:100%;text-align:left;margin:0 0 10px;padding:10px;border-radius:16px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:#fff;font-family:inherit;cursor:pointer;box-sizing:border-box}
-#menuWrap .mpRoomCard:active{transform:scale(.985)}
-#menuWrap .mpRoomCard:disabled{opacity:.75;cursor:default}
-#menuWrap .mpRoomCardImg{width:104px;height:104px;flex:none;border-radius:12px;object-fit:cover;background:#121b33}
-#menuWrap .mpRoomCardPh{display:flex;align-items:center;justify-content:center;font-size:44px}
-#menuWrap .mpRoomCardInfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
-#menuWrap .mpRoomCardTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#menuWrap .mpRoomCardTop strong{font-size:19px;letter-spacing:.04em;white-space:nowrap}
-#menuWrap .mpRoomCardTag{flex:none;font-size:12px;font-weight:900;border-radius:999px;padding:4px 9px;color:#06283f;background:#81efd0}
-#menuWrap .mpRoomCardTag.play{background:#ffcd81}
-#menuWrap .mpRoomCardSub{display:flex;flex-direction:column;gap:2px;font-size:13.5px;font-weight:800;color:#cfe3ff;min-width:0}
-#menuWrap .mpRoomCardSubLine{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#menuWrap .mpRoomCardSubLine.ghost{color:#ffb3ba}
-#menuWrap .mpRoomCardMembers{display:grid;gap:6px;flex:1 0 100%;width:100%;margin-top:2px}
-#menuWrap .mpRoomCardMember{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
-#menuWrap .mpRoomCardAva{width:min(36px,100%);height:auto;aspect-ratio:1;box-sizing:border-box;border-radius:50%;object-fit:cover;border:2.5px solid #1d9e4b;background:rgba(255,255,255,.14)}
-#menuWrap .mpRoomCardAva.seeker{border-color:#ff5566}
-#menuWrap .mpRoomCardAva.def{display:flex;align-items:center;justify-content:center;font-size:clamp(13px,5vw,19px)}
-#menuWrap .mpRoomCardMember small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:800;color:#e6efff}
-@media(max-width:430px){#menuWrap .mpRoomCardImg{width:86px;height:96px}#menuWrap .mpRoomCardTop strong{font-size:17px}#menuWrap .mpRoomCardTag{font-size:11px;padding:3px 7px}}
+#menuWrap #mpRoomList .mpHint{margin:0 0 6px;color:#bacbe6;font-size:14px}
+#menuWrap .mpRoomCard{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:0;padding:9px;border-radius:15px;border:1px solid #394e72;background:#121e39;color:white;font-family:inherit;cursor:pointer}
+#menuWrap .mpRoomCard+.mpRoomCard{margin-top:8px}
+#menuWrap .mpRoomCard:active:not(:disabled){transform:scale(.985)}
+#menuWrap .mpRoomCard:disabled{cursor:default}
+#menuWrap .mpRoomCardImg{flex:none;width:23%;max-width:86px;height:53px;border-radius:9px;object-fit:cover;background:#233657}
+#menuWrap .mpRoomCardInfo{flex:1;min-width:0;display:grid;gap:3px}
+#menuWrap .mpRoomCardTop{display:flex;align-items:baseline;gap:6px}
+#menuWrap .mpRoomCardTop strong,#menuWrap .mpRoomCardSub .mapName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#menuWrap .mpRoomCardTop strong{font-size:17px;line-height:1.4}
+#menuWrap .mpRoomCardTop small,#menuWrap .mpRoomCardTag small{font:700 12px system-ui;color:#bbcae6}
+#menuWrap .mpRoomCardSub{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:#c7d4ee;white-space:nowrap}
+#menuWrap .mpRoomCardTag{flex:none;display:grid;gap:2px;text-align:center;color:#86f3d0;font-size:16px;font-weight:900}
+#menuWrap .mpRoomCardTag[data-state="watch"]{color:#ffcd81}
+#menuWrap .mpRoomCard:disabled .mpRoomCardTag{color:#bac8e0}
+@media(max-width:345px){
+  #menuWrap .mpRoomCard{gap:7px;padding:8px}
+  #menuWrap .mpRoomCardImg{width:20%;height:48px}
+  #menuWrap .mpRoomCardTop strong{font-size:16px}
+}
 #menuWrap #mpVersion{text-align:right;color:#b7c3e2}
 #menuWrap #mapSection h2,#menuWrap #mapChips h3{display:flex;gap:7px;align-items:center}
 #menuWrap #mapSection small{margin-left:auto;color:#bdcce9;font-size:12px;font-weight:600;letter-spacing:0}
@@ -1965,8 +1985,9 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 #menuWrap .homeGrid{display:block;padding:0 12px 30px;max-width:550px}
 #menuWrap .homeHero{padding:14px 0}
 #menuWrap nav button,#menuWrap nav [data-page="2"]{display:flex;flex-direction:column;gap:3px;font-size:14px;padding:6px 0}
-#menuWrap #quickMap{display:flex;width:100%;background:#2b395f;margin-bottom:12px;padding:0 14px;color:#96efd6;font-size:14px}
-#quickMap strong{flex:1;text-align:left;color:white}
+#menuWrap #quickMap{display:flex;width:100%;background:#2b395f;margin-bottom:10px;padding:0 12px 0 8px;gap:12px;color:#96efd6;font-size:14px}
+#quickMap img{border-radius:9px;object-fit:cover}
+#quickMap strong{flex:1;text-align:left;color:white;font-size:16px;line-height:1.25}
 #menuWrap .homePanel{padding:15px}
 #menuWrap .homeGrid:not([data-view="2"]) #mapSection,#menuWrap .homeGrid[data-view="2"] #quickMap{display:none}
 
@@ -23427,7 +23448,11 @@ function pickCatalogMap(id){
 }
 function renderMapChips(){
   syncSoloMap();
-  $("quickMap").querySelector("strong").textContent=shuffleMaps.room?"🎲 隨機地圖":stationMaps[sharedMapId].name;
+  const preview=$("quickMap"),thumb=preview.querySelector("img");
+  const picked=shuffleMaps.room?{name:"隨機地圖",thumb:shufflePoster}:stationMaps[sharedMapId];
+  preview.querySelector("strong").textContent=picked.name;
+  if(thumb.getAttribute("src")!==picked.thumb)thumb.src=picked.thumb;
+  thumb.hidden=false;
   const box=$("mapChips");
   if(!box.dataset.ready){
     const defs=Object.values(stationMaps);
@@ -24009,6 +24034,7 @@ function mpCleanupPeer(){
   mpClearRemotes();
   mpSetBusy(false);
   $("mpRoomBox").classList.remove("show");
+  $("bookShortcut").before($("pcHealth"));
   $("mpStart").classList.remove("show");
   mpSyncMapInfo();
   renderMpPlayers();
@@ -24032,6 +24058,7 @@ function mpLeaveRoom(msg){
 function mpShowRoomBox(){
   mpStatus("");
   $("mpRoomBox").classList.add("show");
+  $("mpStatus").after($("pcHealth"));
   $("mpRoomCode").textContent=mp.roomCode;
   $("mpSection").classList.remove("invite");
   mpSyncMapInfo();
@@ -24500,92 +24527,85 @@ function mpPublishRoomListing(){
       avatar:(full&&mpValidAvatar(pl.avatar))?pl.avatar:null, seeker:mpIsSeekerId(pl.id), bot:!!pl.bot, slot:pl.slot }; }),
     phase:mp.phase, withAvatars:full, ts:now });
 }
+function pcSavedRoom(){
+  try{
+    const saved=JSON.parse(localStorage.getItem("pcRejoin"));
+    if(saved?.pass&&Date.now()-saved.ts<3600000)return saved;
+  }catch{}
+  return null;
+}
 function mpRenderRoomList(){
-  var box=$("mpRoomList"); if(!box) return;
-  var _mw=$("menuWrap");
-  if(_mw&&_mw.classList.contains("hidden")) return; /* 遊戲中不用重建首頁房間列表 DOM */
-  var now=Date.now();
-  Object.keys(mpRooms).forEach(function(c){ if(now-mpRooms[c].ts>12000) delete mpRooms[c]; });
-  var codes=Object.keys(mpRooms).filter(function(c){return mpRooms[c].phase!=="end";}).sort();
-  if(!codes.length){
-    box.innerHTML='<p class="mpHint" style="margin:0">目前沒有可加入的房間。朋友建立房間後會自動出現在這裡，點一下就加入；你也可以自己建立房間，點人員卡設定鬼或設定人。</p>';
+  const box=$("mpRoomList");
+  if(!box||$("menuWrap").classList.contains("hidden"))return;
+  const now=Date.now(),rooms=[];
+  for(const code of Object.keys(mpRooms)){
+    const r=mpRooms[code];
+    if(now-r.ts>12000){delete mpRooms[code];continue}
+    if(r.phase!=="end")rooms.push({code,r});
+  }
+  const saved=rooms.length?pcSavedRoom():null;
+  let playable=0;
+  for(const item of rooms){
+    const {code,r}=item;
+    const mine=mp.roomCode===code&&(mp.isHost||mp.welcomed);
+    const lobby=r.phase==="lobby";
+    const members=Array.isArray(r.members)?r.members:[];
+    const rejoin=saved?.code===code&&(!lobby||members.some(m=>!m.bot&&m.name===mpName()));
+    const botSeat=lobby&&r.players===8&&members.some(m=>m.bot);
+    const full=r.players>=8&&!botSeat;
+    const state=mine?"mine":rejoin?"resume":full?"full":botSeat?"bot":lobby?"join":r.battle?"watch":"hide";
+    item.state=state;
+    item.disabled=state==="full"||state==="mine";
+    item.order=item.disabled?3:state==="watch"?2:state==="resume"?0:1;
+    if(item.order<2)playable++;
+  }
+  $("mpRoomCount").textContent="（"+playable+"）";
+  if(!rooms.length){
+    if(!box.querySelector(".emptyRooms")){
+      const hint=document.createElement("p");
+      hint.className="mpHint emptyRooms";
+      hint.textContent="還沒有房間，朋友開房後會自動顯示。";
+      box.replaceChildren(hint);
+    }
     return;
   }
-  box.innerHTML="";
-  codes.forEach(function(c){
-    var r=mpRooms[c], mine=(mp.roomCode===c&&(mp.isHost||mp.welcomed));
-    var sess=mpLoadSession();
-    var canRejoin=r.phase!=="lobby"&&((sess&&sess.code===c&&!sess.isHost)||
-      (Array.isArray(r.members)&&r.members.some(function(m){ return m.name===mpName(); })));
-    var botSeat=r.phase==="lobby"&&r.players===8&&Array.isArray(r.members)&&r.members.some(m=>m.bot);
-    var btn=document.createElement("button");
-    btn.type="button"; btn.className="mpRoomCard"; btn.disabled=mine;
-    btn.setAttribute("aria-label",(mine?"你的房間 ":(canRejoin?"重新加入遊戲 ":"加入房間 "))+c+"，"+(r.battle?"對戰模式":"躲貓貓")+"，"+(r.mapName||"")+"，"+(r.seekerName||r.hostName||"房主")+" 當鬼，"+r.players+" 人");
-    /* 左：地圖圖案（依房主同步的地圖名稱找預覽圖） */
-    var def=Object.values(stationMaps).filter(function(d){ return d.name===r.mapName; })[0];
-    if(def&&def.thumb){
-      var img=document.createElement("img"); img.className="mpRoomCardImg"; img.src=def.thumb; img.alt=r.mapName||"地圖";
-      btn.appendChild(img);
-    }else{
-      var ph=document.createElement("span"); ph.className="mpRoomCardImg mpRoomCardPh"; ph.textContent="🏠";
-      btn.appendChild(ph);
+  rooms.sort((a,b)=>a.order-b.order||a.code.localeCompare(b.code));
+  // Keep existing buttons under the player's finger when only the roster or timestamp changes.
+  const summary=JSON.stringify(rooms.map(({code,r,state})=>[code,r.hostName,r.mapName,r.battle,r.players,state]));
+  if(box.firstElementChild?.classList.contains("mpRoomCard")&&box.dataset.rooms===summary)return;
+  const actions={mine:"已加入",resume:"重連",full:"已滿",bot:"加入",join:"加入",watch:"觀戰",hide:"躲藏"};
+  const fragment=document.createDocumentFragment();
+  for(const {code,r,state,disabled} of rooms){
+    const action=actions[state],host=r.hostName||"房主",mode=r.battle?"對戰":"躲貓貓";
+    const map=r.mapName||"隨機地圖";
+    const btn=document.createElement("button");
+    btn.type="button";btn.className="mpRoomCard";btn.disabled=disabled;
+    const seats=r.players+" / 8";
+    btn.setAttribute("aria-label",action+"房間 "+code+"，房主 "+host+"，"+map+"，"+mode+"，"+r.players+" / 8 人"+(state==="bot"?"，電腦讓位":""));
+    const img=document.createElement("img");
+    img.className="mpRoomCardImg";img.alt="";img.decoding="async";
+    img.src=Object.values(stationMaps).find(d=>d.name===map)?.thumb||shufflePoster;
+    const info=document.createElement("span");
+    info.className="mpRoomCardInfo";
+    const top=document.createElement("span");
+    top.className="mpRoomCardTop";
+    const name=document.createElement("strong"),number=document.createElement("small");
+    name.textContent=host;number.textContent="#"+code;top.append(name,number);
+    const sub=document.createElement("span"),place=document.createElement("span");
+    sub.className="mpRoomCardSub";place.className="mapName";
+    place.textContent=map;sub.append(place,"· "+mode);info.append(top,sub);
+    const tag=document.createElement("span"),count=document.createElement("small");
+    tag.className="mpRoomCardTag";tag.dataset.state=state;
+    count.textContent=seats;tag.append(action+(disabled?"":" ›"),count);
+    if(state==="bot"){
+      const note=document.createElement("small");note.textContent="電腦讓位";tag.append(note);
     }
-    /* 右：房號、地圖名稱、人員大頭照、鬼名字、等待標籤 */
-    var info=document.createElement("span"); info.className="mpRoomCardInfo";
-    var top=document.createElement("span"); top.className="mpRoomCardTop";
-    var code=document.createElement("strong"); code.textContent=(mine?"🏠 你的房間 ":"🏠 房間 ")+c;
-    var tag=document.createElement("span");
-    tag.className="mpRoomCardTag"+(r.phase==="lobby"?" wait":" play");
-    tag.textContent=mine?"已建立":(r.phase==="lobby"?"🟢 等待中・點我加入":(canRejoin?"🔴 遊玩中・點我重新加入":(r.battle?"🔴 對戰中・點我觀戰":"🔴 遊玩中・點我加入躲藏")));
-    if(botSeat&&!mine){
-      tag.textContent="🟢 可加入・電腦讓位";
-      btn.setAttribute("aria-label",btn.getAttribute("aria-label")+"，可加入，電腦會自動讓位");
-    }
-    top.appendChild(code); top.appendChild(tag); info.appendChild(top);
-    /* 地圖名＋人數第一行、誰當鬼第二行：鬼名接在地圖名後面太長會被截掉 */
-    var sub=document.createElement("span"); sub.className="mpRoomCardSub";
-    var subLine1=document.createElement("span"); subLine1.className="mpRoomCardSubLine";
-    subLine1.textContent="🗺️ "+(r.mapName||"地圖")+"　・　"+r.players+" / 8 人";
-    var subLine2=document.createElement("span"); subLine2.className="mpRoomCardSubLine ghost";
-    subLine2.style.color=r.battle?"#ffce75":"#79f6d6";
-    subLine2.textContent=(r.battle?"⚔ 對戰模式":"躲貓貓")+"　👻 "+(r.seekerName||r.hostName||"房主")+" 當鬼";
-    sub.appendChild(subLine1); sub.appendChild(subLine2);
-    info.appendChild(sub);
-    var members=(Array.isArray(r.members)&&r.members.length)?r.members.slice(0,8)
-      :[{name:r.seekerName||r.hostName||"房主",avatar:null,seeker:true,slot:0}];
-    var row=document.createElement("span"); row.className="mpRoomCardMembers";
-    /* 有空格（例如電腦加在第 5 格）時照 8 格排，位置跟房間裡一致；沒空格維持原本緊湊排法 */
-    var _hasGap=members.some(function(m,i){ return mpValidSlot(m.slot)&&m.slot!==i; });
-    row.style.gridTemplateColumns="repeat("+(_hasGap?8:members.length)+",minmax(0,1fr))";
-    if(_hasGap){
-      var _usedSlots={};
-      members.forEach(function(m){ if(mpValidSlot(m.slot)) _usedSlots[m.slot]=true; });
-      for(var _si=0;_si<8;_si++){
-        if(_usedSlots[_si]) continue;
-        var _emptyCell=document.createElement("span");
-        _emptyCell.className="mpRoomCardMember"; _emptyCell.style.order=_si+1;
-        _emptyCell.setAttribute("aria-hidden","true");
-        row.appendChild(_emptyCell);
-      }
-    }
-    members.forEach(function(m){
-      var cell=document.createElement("span"); cell.className="mpRoomCardMember"; cell.title=String(m.name||"玩家");
-      if(_hasGap&&mpValidSlot(m.slot)) cell.style.order=m.slot+1;
-      if(mpValidAvatar(m.avatar)){
-        var av=document.createElement("img"); av.className="mpRoomCardAva"+(m.seeker?" seeker":""); av.src=m.avatar; av.alt="";
-        cell.appendChild(av);
-      }else{
-        var avd=document.createElement("span"); avd.className="mpRoomCardAva def"+(m.seeker?" seeker":"");
-        avd.textContent=m.bot?"🤖":(m.seeker?"👻":"🙂"); cell.appendChild(avd);
-      }
-      var nm=document.createElement("small"); nm.textContent=String(m.name||"玩家").slice(0,12);
-      cell.appendChild(nm); row.appendChild(cell);
-    });
-    btn.appendChild(info);
-    btn.appendChild(row);
-    btn.onclick=function(){ mpJoinRoom(c,false); };
-    box.appendChild(btn);
-  });
+    btn.append(img,info,tag);
+    btn.onclick=()=>mpJoinRoom(code,false);
+    fragment.append(btn);
+  }
+  box.dataset.rooms=summary;
+  box.replaceChildren(fragment);
 }
 // The private game inbox stays subscribed even if a broker reconnects mid-round.
 var mpLobbyPaused=false,mpLobbyTimer=0,mpPlayingName="";
@@ -24753,7 +24773,8 @@ function mpDiscConnect(url,idx){
 function mpRefreshRoomList(){
   mpRooms={};
   var box=$("mpRoomList");
-  if(box) box.innerHTML='<p class="mpHint" style="margin:0">🔄 正在重新整理房間列表……最新房間馬上出現，點一下直接加入。</p>';
+  $("mpRoomCount").textContent="";
+  if(box)box.innerHTML='<p class="mpHint">正在更新房間…</p>';
   Object.keys(mpDiscSockets).forEach(function(k){ try{ mpDiscSockets[k]._refreshClose=true; mpDiscSockets[k].close(); }catch(e){} });
   mpDiscSockets={};
   setTimeout(mpStartDiscovery,150);
@@ -24783,6 +24804,7 @@ function chatSequence(m){return m.seq||Number.MAX_SAFE_INTEGER}
 function mpChatRequestHistory(before=0){
   const h=chatHistory;
   if(h.request||!pcInbox||!mpLobbyActive||!mpChatAnyReady())return;
+  if(!before)h.afterPause??=h.latestSeq;
   h.request=Arena.random();h.started=Date.now();h.before=before;h.failed=false;
   h.photos=new Map();
   mpChatPublish({kind:"historyReq",from:mpChatId,ts:h.started,request:h.request,before});
@@ -25198,6 +25220,20 @@ function mpChatFlushPending(){
   chatHistory.retryAt=Date.now()+4000;
   for(const m of mpChatPending)mpChatPublish(m);
 }
+// A notification can arrive live, via a second broker and in a history page.
+const recentChatNotices=new Set();
+function notifyIncomingChat(messages,since=0){
+  let count=0;
+  for(const m of messages){
+    if(!m.id||!m.text||m.from===mpChatId||m.seq<=since||recentChatNotices.has(m.id))continue;
+    recentChatNotices.add(m.id);
+    if(recentChatNotices.size>80)recentChatNotices.delete(recentChatNotices.values().next().value);
+    count++;
+  }
+  if(!count)return;
+  if(chatHistory.reading&&!chatHistory.unread){chatHistory.unread=true;chatControls()}
+  $("mpChatLog").dispatchEvent(new CustomEvent("chatincoming",{detail:count}));
+}
 function acceptChatHistory(obj){
   const h=chatHistory;
   if(obj.to!==mpChatId||!h.request||obj.request!==h.request||obj.before!==h.before||
@@ -25210,10 +25246,7 @@ function acceptChatHistory(obj){
     const last=page.at(-1)?.seq||0;
     // A first load is not unread. On resume, only mark newer messages from other players.
     const since=h.afterPause??h.latestSeq;
-    if(since!==null&&page.some(m=>m.seq>since&&m.from!==mpChatId)){
-      $("mpChatLog").dispatchEvent(new Event("chatincoming"));
-      if(h.reading)h.unread=true;
-    }
+    if(since!==null)notifyIncomingChat(page,since);
     h.afterPause=null;h.latestSeq=Math.max(h.latestSeq||0,last);
     // A refresh must not replace an older page or scroll it. Only chatLatest() leaves reading mode.
     if(h.reading){chatControls();return}
@@ -25252,12 +25285,10 @@ function mpChatReceive(obj){
   if(obj.kind==="msg"){
     if(Number.isSafeInteger(obj.seq))chatHistory.latestSeq=Math.max(chatHistory.latestSeq||0,obj.seq);
     if(chatHistory.reading&&obj.seq&&!mpChatPending.some(v=>v.id===obj.id)){
-      if(obj.seq>(mpChatMsgs.at(-1)?.seq||0)&&!chatHistory.unread){
-        chatHistory.unread=true;chatControls();
-      }
+      if(obj.seq>(mpChatMsgs.at(-1)?.seq||0))notifyIncomingChat([obj]);
       return;
     }
-    if(mpChatAdd(obj)&&obj.from!==mpChatId)$("mpChatLog").dispatchEvent(new Event("chatincoming"));
+    if(mpChatAdd(obj))notifyIncomingChat([obj]);
   }
 }
 function mpChatSend(){
@@ -25821,7 +25852,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-381）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-382）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -26594,11 +26625,8 @@ function pcEnter(code="",auto=false){
   }
   mpCleanupPeer();mp.welcomed=false;mp.autoJoin=auto;mp.lastStart=null;
   mp.seenMids={};mp.seenOrder=[];mp.transport="central";
-  let pass=window.Arena?.random();
-  try{
-    const saved=JSON.parse(localStorage.getItem("pcRejoin"));
-    if(code&&saved?.code===code&&Date.now()-saved.ts<3600000)pass=saved.pass;
-  }catch{}
+  const saved=pcSavedRoom();
+  const pass=code&&saved?.code===code?saved.pass:window.Arena?.random();
   const s=pcSession={code,pass,since:Date.now(),preparedThrough:0};
   if(!mpLobbyActive)mpSyncLobbyFeeds();
   mpSetBusy(true);mpStatus(code?"正在連線至房間 "+code+"…":"伺服器正在建立房間…");
@@ -26743,7 +26771,7 @@ function mpJoinRoom(code,auto){
   mp.autoJoin=!!auto;
   code=String(code||"").trim().replace(/\D/g,"").slice(0,4);
   if(code.length!==4){
-    mpStatus("請按「重新整理」，在下方房間列表點房間直接加入。",true);
+    mpStatus("請按「更新」，再點房間加入。",true);
     mpAutoJoinFail("這個連結的房間碼不完整，請請朋友重新傳一次加入連結。");
     return;
   }
@@ -33200,17 +33228,34 @@ function show(i){
 }
 buttons.forEach((b,k)=>b.onclick=()=>show(k))
 document.getElementById('quickMap').onclick=()=>show(2)
+let unreadCount=0
+function clearChatBadge(){
+ if(!unreadCount)return
+ unreadCount=0
+ chatButton.classList.remove("unread")
+ delete chatButton.dataset.unread
+ chatButton.removeAttribute("aria-label")
+}
 chatButton.onclick=()=>{
- document.getElementById('mpChatWrap').scrollIntoView({block:'end'})
- chatButton.classList.remove('unread')
+ document.getElementById("mpChatWrap").scrollIntoView({block:"end"})
+ clearChatBadge()
  log.scrollTop=log.scrollHeight
 }
-let chatVisible=false
-if(window.IntersectionObserver)new IntersectionObserver(([entry])=>{
- chatVisible=entry.intersectionRatio>=0.5
- if(chatVisible)chatButton.classList.remove('unread')
+// An incoming message may arrive before the observer catches up with a tab change.
+function chatInView(){
+ const r=log.getBoundingClientRect(),card=grid.closest('.card').getBoundingClientRect()
+ return r.height>0&&Math.min(innerHeight,card.bottom,r.bottom)-Math.max(0,card.top,r.top)>=r.height/2
+}
+if(window.IntersectionObserver)new IntersectionObserver(entries=>{
+ if(unreadCount&&entries.at(-1).intersectionRatio>=0.5&&chatInView())clearChatBadge()
 },{threshold:0.5}).observe(log)
-log.addEventListener('chatincoming',()=>{if(!chatVisible)chatButton.classList.add('unread')})
+log.addEventListener("chatincoming",({detail})=>{
+ if(chatInView()){clearChatBadge();return}
+ unreadCount+=detail
+ chatButton.dataset.unread=unreadCount>99?"99+":String(unreadCount)
+ chatButton.setAttribute("aria-label","聊天，"+unreadCount+" 則未讀訊息")
+ chatButton.classList.add("unread")
+})
 const room=document.getElementById('mpRoomBox')
 new MutationObserver(()=>{if(room.classList.contains('show')&&mp.transport!=='wifi'){show(0);requestAnimationFrame(()=>room.scrollIntoView({block:'center',behavior:'smooth'}))}}).observe(room,{attributes:true,attributeFilter:['class']})
 show(pcSession||assetBoot.invite?(wifiEntry&&!pcSession?3:0):Number(grid.dataset.view))
@@ -33230,21 +33275,21 @@ document.addEventListener("DOMContentLoaded",()=>{
 window.assetBoot?.menuReady()
 })()
 </script>
-<script src="water-bank.js?v=1219-381" async></script>
-<script src="scene-audio.js?v=1219-381" async></script>
-<script src="scene-bank.js?v=1219-381" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-381" media="print" onload="this.media='all'">
-<script src="wifi-game.js?v=1219-381" defer></script>
-<script src="wifi-offline.js?v=1219-381" defer></script>
-<script src="wifi-link.js?v=1219-381" defer></script>
-<script src="wifi.js?v=1219-381" defer></script>
+<script src="water-bank.js?v=1219-382" async></script>
+<script src="scene-audio.js?v=1219-382" async></script>
+<script src="scene-bank.js?v=1219-382" async fetchpriority="low"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-382" media="print" onload="this.media='all'">
+<script src="wifi-game.js?v=1219-382" defer></script>
+<script src="wifi-offline.js?v=1219-382" defer></script>
+<script src="wifi-link.js?v=1219-382" defer></script>
+<script src="wifi.js?v=1219-382" defer></script>
 
 
 
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-381";
+  var BUILD="1219-382";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */
