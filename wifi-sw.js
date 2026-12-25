@@ -1,7 +1,7 @@
 "use strict";
 
 // 首頁自動準備。不同部署目錄和版本各自保存完整遊戲。
-const BUILD = "1219-369";
+const BUILD = "1219-370";
 const scope = self.registration.scope;
 const prefix = "duomaomao-wifi:" + scope + ":";
 const cacheName = prefix + BUILD;
@@ -11,7 +11,7 @@ const files = ["index.html", "arena.js", "game-assets.js", "wifi.js", "wifi-game
 const hashes = {
   "arena.js": "82e346760b856b6134cddcdbd21a8ab9e1fd90e13a21147a3bb4d50aaa477c8f",
   "game-assets.js": "11f4195e07fe96e2dc1d5885a98ebcd5c8cfb5dc9661cf66f1dde70d12aa14fb",
-  "wifi.js": "bb52b93f39ad34610de3384b5b1e90741c519f23e297afc02b5023291227b504",
+  "wifi.js": "df2e7e1e2970d4047d6f0934ca86f16e803700831e51d43f3095c83017868de9",
   "wifi-game.js": "bdc182437958488d0cd132dd0927867a0b1e8deb422063425dcb48d00494a7fd",
   "wifi-link.js": "8732ae7d4e58ad487c54cd7fbfe77b666570e62f7ef767d5a8adf9b6cb815655",
   "wifi-qr.js": "38f8558f97a9e74c3a1089e00fbe5cefbbd2b30168294078d29481f1dd246451",

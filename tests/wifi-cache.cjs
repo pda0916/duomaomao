@@ -21,7 +21,8 @@ async function main() {
     files.set(prefix + name, body);
   }
   let source = "snapshot", inviteRequests = 0;
-  let downloading;
+  let downloading,resuming,fieldRequests=0,otherMaps=0;
+  const secondField = new Promise(resolve=>resuming=resolve);
   const firstField = new Promise(resolve => downloading=resolve);
   const server = http.createServer((req, res) => {
     let {pathname, searchParams} = new URL(req.url, "http://127.0.0.1");
@@ -31,7 +32,13 @@ async function main() {
       return res.writeHead(200,{"Content-Type":"application/json"}).end(nav);
     if (pathname === prefix+"assets/harbor.bin"){
       downloading();
-      return; // Keep this request pending for the cancellation test.
+      if(++fieldRequests===2)resuming();
+      if(fieldRequests<=2)return; // Exercise pause and tab cancellation first.
+    }
+    if(/^assets\/[a-z0-9]+\.(bin|pack)$/.test(pathname.slice(prefix.length))){
+      otherMaps++;
+      return res.writeHead(200,{"Content-Type":"application/octet-stream","Cache-Control":"no-store"})
+        .end(fs.readFileSync(path.join(__dirname,"..",pathname.slice(prefix.length))));
     }
     if (pathname === prefix) pathname += "index.html";
     if (!files.has(pathname)) return res.writeHead(404).end();
@@ -92,21 +99,35 @@ async function main() {
       (await caches.match(new URL(file+query, location.href))).headers.get("x-wifi-source")
     )), query);
     assert.deepEqual(cachedHeaders,["carried","snapshot"]);
+    assert.equal(fieldRequests,0,"home must not start bulk downloads");
     await page.tap('nav [data-page="3"]');
     const button=page.locator("#wifiStoreMaps");
-    await button.tap();
     await Promise.race([firstField,new Promise((_,fail)=>setTimeout(()=>fail(Error("No field request")),10000).unref())]);
     const box=await button.boundingBox();
     assert(box.x>=0&&box.x+box.width<=320&&await button.evaluate(el=>el.offsetHeight>=44));
     assert.match(await button.textContent(),/暫停下載/);
     await button.tap();
     await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").textContent.includes("繼續"));
+    await page.tap('#nearbyRefresh');
+    assert.equal(fieldRequests,1,"manual pause should survive radar refresh");
+    await button.tap();
+    await Promise.race([secondField,new Promise((_,fail)=>setTimeout(()=>fail(Error("No resumed request")),10000).unref())]);
+    await page.tap('nav [data-page="0"]');
+    await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").textContent.includes("繼續"));
+    await page.tap('nav [data-page="3"]');
+    await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").disabled,null,{timeout:60000});
+    assert.equal(fieldRequests,3);
+    assert.equal(otherMaps,19);
+    assert.match(await button.textContent(),/地圖已預存/);
 
     // Same home uses the cached shell, explicit version URLs still reach the server.
     source = "live";
     const same = await page.goto(root, {timeout:90000});
     assert.equal(same.headers()["x-wifi-source"], "snapshot");
     assert.equal(same.fromServiceWorker(), true);
+    await page.tap('nav [data-page="3"]');
+    await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").disabled,null,{timeout:60000});
+    assert.equal(otherMaps,19,"reopening Wi-Fi must reuse saved maps");
     const online = await page.goto(root + query, {timeout:90000});
     assert.equal(online.headers()["x-wifi-source"], "live");
     assert.equal(online.fromServiceWorker(), true);

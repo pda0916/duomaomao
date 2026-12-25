@@ -233,7 +233,7 @@
   function loadQR(){
     if(window.WifiQR&&window.WifiQRCodec)return Promise.resolve();
     if(!qrLoad)qrLoad=Promise.all(["vendor/qr.min.js","wifi-qr.js"].map(file=>new Promise((ok,fail)=>{
-      const script=document.createElement("script");script.src=file+"?v=1219-369";
+      const script=document.createElement("script");script.src=file+"?v=1219-370";
       script.onload=ok;script.onerror=()=>fail(Error("無法載入掃碼工具，請先連上網路儲存離線遊戲。"));
       document.head.append(script);
     }))).catch(e=>{qrLoad=null;throw e});
@@ -462,6 +462,7 @@
     if(!currentPeer(ctx)||joining||!ctx.preview||mp.roomCode||pair||pcSession||G.multi)return;
     if(ctx.dc.readyState!=="open"||performance.now()-ctx.seen>14000)return drop(ctx);
     if(!requirePlayName(()=>joinNearby(ctx)))return;
+    pauseMaps();
     ensureAudio();
     joining=ctx;
     note("正在加入 "+ctx.code+"…");
@@ -631,6 +632,7 @@
     syncRadar();
     const looking=!active&&!other;
     if(!looking)pauseMaps();
+    else if(interrupted&&!savingMaps)offerMaps();
     panel.classList.toggle("looking",looking);
     el("wifiPrivacy").hidden=other||active&&!mp.isHost;
     el("wifiPrivacy").lastChild.textContent=active?"允許同一個 Wi-Fi 的玩家直接加入":"開房時允許同 Wi-Fi 玩家直接加入";
@@ -701,6 +703,8 @@
       return;
     }
     mpEnsureName();
+    mapsPaused=false;
+    if(document.readyState!=="loading")preload();
     if(!pcSession&&!mp.roomCode){
       for(const ws of Object.values(mpDiscSockets)){ws._refreshClose=true;ws.close()}
       mpDiscSockets={};
@@ -831,7 +835,10 @@
       document.addEventListener("visibilitychange",resume);
     }else start(false,ticket);
   }
-  window.addEventListener("DOMContentLoaded",openInvite,{once:true});
+  window.addEventListener("DOMContentLoaded",()=>{
+    openInvite();
+    if(selected)preload();
+  },{once:true});
   el("wifiShare").onclick=()=>share(false);
   el("wifiCopy").onclick=()=>share(true);
   el("nearbyRefresh").onclick=()=>{
@@ -844,38 +851,50 @@
   };
   // Keep QR tools available in this tab even in a web view without Service Workers.
   let preparing=false,saved=false;
-  // Full map download is opt-in and only available outside rooms in the Wi-Fi tab.
+  // Cache the map files one at a time, only while browsing the Wi-Fi lobby.
   const storeMaps=document.createElement("button");
   storeMaps.type="button";storeMaps.id="wifiStoreMaps";storeMaps.hidden=true;
   el("wifiExtras").append(storeMaps);
-  let savingMaps=false,interrupted=false;
+  let savingMaps=false,interrupted=false,mapsPaused=false;
   function pauseMaps(){
     if(!savingMaps)return;
     interrupted=true;
     window.GameAssets?.cancelDownload?.();
   }
-  function offerMaps(){
-    if(!saved||!window.GameAssets?.downloadAll||typeof DecompressionStream!=="function"||!storeMaps.hidden)return;
-    storeMaps.textContent="預存地圖 · "+(GameAssets.bytes/1e6).toFixed(1)+" MB";
-    storeMaps.hidden=false;
+  function mapLobby(){
+    return selected&&!document.hidden&&!pair&&!joining&&!modal.open&&!isGame()&&!pcSession&&!mp.roomCode&&
+      !G.multi&&!mpLobbyPaused&&G.phase==="menu";
   }
-  storeMaps.onclick=async()=>{
-    if(savingMaps){pauseMaps();return}
-    if(!selected||pair||pcSession||mp.roomCode||mpLobbyPaused)return;
+  async function offerMaps(){
+    if(!saved||!window.GameAssets?.downloadAll||typeof DecompressionStream!=="function"||
+       storeMaps.disabled||mapsPaused||savingMaps||!mapLobby())return;
     savingMaps=true;interrupted=false;
-    const ok=await GameAssets.downloadAll((bytes,total)=>{
-      const text="暫停下載 · "+Math.min(99,Math.floor(100*bytes/total))+"%";
-      if(storeMaps.textContent!==text)storeMaps.textContent=text;
-    });
-    savingMaps=false;
-    storeMaps.textContent=ok?"✓ 地圖已預存":interrupted?"繼續預存地圖":"重試預存地圖";
+    storeMaps.hidden=false;
+    const size=(GameAssets.bytes/1e6).toFixed(1)+" MB";
+    storeMaps.textContent="正在檢查地圖 · "+size;
+    let ok=false;
+    try{
+      await GameAssets.ready;
+      if(!interrupted&&mapLobby())ok=await GameAssets.downloadAll((bytes,total)=>{
+        const text="暫停下載 · "+Math.min(99,Math.floor(100*bytes/total))+"%（共 "+size+"）";
+        if(storeMaps.textContent!==text)storeMaps.textContent=text;
+      });
+    }finally{savingMaps=false}
+    storeMaps.textContent=ok?"✓ 地圖已預存":interrupted?"繼續預存地圖":navigator.onLine===false?"連網後繼續預存":"重試預存地圖";
     storeMaps.disabled=ok;
+    if(interrupted&&mapLobby()&&!mapsPaused)offerMaps();
+  }
+  storeMaps.onclick=()=>{
+    mapsPaused=savingMaps;
+    if(savingMaps)pauseMaps();else offerMaps();
   };
   window.addEventListener("load",offerMaps,{once:true});
   window.addEventListener("pagehide",pauseMaps);
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseMaps()});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseMaps();else if(selected)preload()});
+  window.addEventListener("pageshow",()=>{if(selected)preload()});
   async function preload(){
-    if(preparing||saved||G.multi||mpLobbyPaused||document.hidden)return;
+    if(saved)return offerMaps();
+    if(preparing||G.multi||mpLobbyPaused||document.hidden)return;
     const label=el("wifiCacheStatus"),retry=el("wifiPrepare");
     // Avoid competing with the invitation on slow connections.
     if(pair||isGame()){
