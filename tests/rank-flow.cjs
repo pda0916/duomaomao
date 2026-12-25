@@ -157,16 +157,21 @@ async function run(){
     })
     await guest.reload()
     await wait(guest,()=>window.gameReady&&pcDirectory&&!JSON.parse(localStorage.getItem('dm.outfits.1'))[0].pending)
+    await guest.locator('#myBook summary').tap()
+    assert(await guest.isVisible('#paintNote'))
+    assert(!await guest.isVisible('#recoverPaint'))
+    await guest.locator('#myBook summary').tap()
+    await guest.tap('nav [data-page="1"]')
     await guest.evaluate(()=>{
+      // A linked browser returning to the lobby with no cached outfits or revision.
+      localStorage.setItem('dm.linked.1','')
       localStorage.removeItem('dm.outfits.1')
       const c=document.createElement('canvas');c.width=c.height=32
       mpSetAvatar(c.toDataURL('image/jpeg'))
     })
-    await guest.locator('#myBook summary').tap()
-    await tap(guest,'recoverPaint')
+    await guest.tap('nav [data-page="0"]')
     await wait(guest,()=>!!JSON.parse(localStorage.getItem('dm.outfits.1'))?.[0]?.art.head)
-    await guest.locator('#myBook summary').tap()
-    console.log('PASS private outfit upload and restore through encrypted lobby link')
+    console.log('PASS hidden manual control, automatic private outfit upload and linked lobby restore')
     await rounds(host.page,owner,guest)
     for(const [p,expected] of [[owner,5],[guest,4]]){
       await p.locator('#myBook summary').tap()
