@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" async src="arena.js?v=1219-377"></script>
+<script id="arenaLoader" async src="arena.js?v=1219-378"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-377">
+<meta name="build-version" content="1219-378">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -580,7 +580,7 @@ if(!wifiEntry){
     skipTimer=setTimeout(()=>{allowSkip=true;enter()},700);
   }
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-377";
+  script.src="game-assets.js?v=1219-378";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -678,6 +678,14 @@ if(!wifiEntry){
 @media(max-width:370px){#hud #tools .tool{padding:5px 7px;font-size:12px}#hud #topbar{max-width:calc(100vw - 158px)}}
 @media(max-height:480px){#moves{bottom:calc(16px + env(safe-area-inset-bottom));right:calc(50% - 72px)}#ghostRadar{top:37%;right:6px}#hud #prompt{bottom:80px;max-width:36vw;font-size:11px}}
 </style>
+<dialog id="wifiSwitch" aria-labelledby="wifiSwitchTitle" aria-describedby="wifiSwitchHint">
+  <h2 id="wifiSwitchTitle"></h2>
+  <p id="wifiSwitchHint">請先離開目前的 Wi-Fi 房間。</p>
+  <div>
+    <button type="button" id="wifiStay" autofocus>留在房間</button>
+    <button type="button" id="wifiLeaveSwitch">離開並切換</button>
+  </div>
+</dialog>
 <dialog id="installGuide" aria-labelledby="installHeading" aria-describedby="installIntro">
   <header>
     <span id="installMark" aria-hidden="true"></span>
@@ -1422,7 +1430,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-377</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-378</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -25518,7 +25526,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-377）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-378）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -25873,6 +25881,7 @@ async function pcPrepare(s,m,notify){
   if(mp.phase!=="lobby"||G.multi||!Number.isSafeInteger(m.key)||m.key<=s.preparedThrough)return;
   if(s.prep&&m.key<s.prep.key)return;
   if(s.prep?.key!==m.key){
+    if(notify)$("wifiSwitch")?.close?.();
     pcClearPreparation(s);
     s.prep={key:m.key,count:0};
     mp.autoJoin=false;
@@ -32825,6 +32834,20 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpStart:disabled{opacity:.55;box-shadow:none}
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
+#wifiSwitch{
+  position:fixed;inset:0;margin:auto;width:min(356px,calc(100vw - 28px));max-width:none;
+  max-height:86vh;max-height:calc(100dvh - 28px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  padding:23px 18px 18px;background:linear-gradient(155deg,#23375c,#121f3a 80%);color:#fff;
+  border:1px solid #52698b;border-radius:22px;box-shadow:0 16px 46px #02091999;text-align:center}
+#wifiSwitch:not([open]){display:none}
+#wifiSwitch::backdrop{background:#030918bf}
+#wifiSwitch h2{margin:0;font-size:21px;line-height:1.4;color:#fff}
+#wifiSwitch p{margin:9px 0 21px;font-size:15px;line-height:1.5;color:#d3def3}
+#wifiSwitch div{display:grid;grid-template-columns:1fr 1.15fr;gap:10px}
+#wifiSwitch button{font:800 16px system-ui;min-height:48px;padding:6px 4px;border-radius:14px;border:1px solid #566b8e;
+  color:#e5edff;background:#233555;cursor:pointer;touch-action:manipulation}
+#wifiSwitch #wifiLeaveSwitch{background:#81efd0;border-color:transparent;color:#10233a}
+#wifiSwitch button:active{filter:brightness(.86)}
 /* 安裝入口不擠壓原本的分頁和對戰控制。 */
 #menuWrap .homeHero.hasInstall{max-width:550px;padding-inline:14px;justify-content:flex-start;gap:8px}
 #menuWrap .hasInstall #installHome{
@@ -32891,9 +32914,30 @@ function syncWifiTab(selected){
   panels[3].hidden=!selected||!window.Wifi
   window.Wifi?.select(selected)
 }
+// 遊戲 HUD 在大廳會隱藏，切換提示需直接顯示在大廳上方。
+const switchBox=document.getElementById("wifiSwitch")
+switchBox.addEventListener("click",menuFeedback,true)
+const stay=()=>{if(switchBox.open)switchBox.close()}
+document.getElementById("wifiStay").onclick=stay
+window.addEventListener("wifigameleave",stay)
+let switchTarget
+document.getElementById("wifiLeaveSwitch").onclick=()=>{
+ if(!switchBox.open)return
+ stay()
+ if(mp.transport!=="wifi"||G.multi||mp.peer?.prep)return
+ WifiGame.leave()
+ show(switchTarget)
+}
+function askWifiSwitch(i){
+ switchTarget=i
+ const title=["切換到多人模式？","切換到單人模式？","切換到地圖？"][i]
+ document.getElementById("wifiSwitchTitle").textContent=title
+ if(!switchBox.showModal){alert(title+" 請先離開目前的 Wi-Fi 房間。");return}
+ if(!switchBox.open)switchBox.showModal()
+}
 function show(i){
  if(i===4)return
- if(i!==3&&mp.transport==="wifi"){showToast("離開 Wi-Fi 房間後就能切換。",2000);return}
+ if(i!==3&&mp.transport==="wifi"){askWifiSwitch(i);return}
  const multiplayer=i===0
  if(i===1)prepareGameAssets(true);
  if(i!==1)closeSoloMaps()
@@ -32954,21 +32998,21 @@ document.addEventListener("DOMContentLoaded",()=>{
 window.assetBoot?.menuReady()
 })()
 </script>
-<script src="water-bank.js?v=1219-377" async></script>
-<script src="scene-audio.js?v=1219-377" async></script>
-<script src="scene-bank.js?v=1219-377" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-377" media="print" onload="this.media='all'">
-<script src="wifi-game.js?v=1219-377" defer></script>
-<script src="wifi-offline.js?v=1219-377" defer></script>
-<script src="wifi-link.js?v=1219-377" defer></script>
-<script src="wifi.js?v=1219-377" defer></script>
+<script src="water-bank.js?v=1219-378" async></script>
+<script src="scene-audio.js?v=1219-378" async></script>
+<script src="scene-bank.js?v=1219-378" async fetchpriority="low"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-378" media="print" onload="this.media='all'">
+<script src="wifi-game.js?v=1219-378" defer></script>
+<script src="wifi-offline.js?v=1219-378" defer></script>
+<script src="wifi-link.js?v=1219-378" defer></script>
+<script src="wifi.js?v=1219-378" defer></script>
 
 
 
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-377";
+  var BUILD="1219-378";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

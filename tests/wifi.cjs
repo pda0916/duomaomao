@@ -252,6 +252,25 @@ async function run(){
   await snap(host,"wifi-home")
   await host.tap("#nearbyCreate")
   assert(await host.locator("#wifiRoomSlot #mpRoomBox").isVisible())
+  async function switchPrompt(p,tab,label){
+    const room=await p.evaluate(()=>mp.roomCode)
+    await p.tap('nav [data-page="'+tab+'"]')
+    const prompt=p.locator('#wifiSwitch')
+    await prompt.waitFor({state:'visible'})
+    assert((await prompt.innerText()).includes(label))
+    assert((await prompt.innerText()).includes('請先離開目前的 Wi-Fi 房間'))
+    assert(await prompt.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&
+        document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).closest('dialog')===el
+    }))
+    assert.equal(await p.locator('.homeGrid').getAttribute('data-view'),'3')
+    assert.equal(await p.evaluate(()=>mp.roomCode),room)
+  }
+  await switchPrompt(host,0,'多人')
+  await snap(host,'wifi-switch-host')
+  await host.tap('#wifiStay')
+  assert(await host.evaluate(()=>WifiGame.active()&&mp.isHost))
   async function byRadar(name){
     const p=name===names[1]?waiting:await open(name,undefined,false)
     const code=await host.evaluate(()=>mp.roomCode)
@@ -399,6 +418,13 @@ async function run(){
     console.log("Paired",pages.length)
   }
   const guest=pages[1]
+  await switchPrompt(guest,1,'單人')
+  await snap(guest,'wifi-switch-guest')
+  await guest.tap('#wifiStay')
+  await switchPrompt(guest,2,'地圖')
+  await guest.keyboard.press('Escape')
+  assert(!await guest.locator('#wifiSwitch').isVisible())
+  console.log('PASS host and guest Wi-Fi switch prompt, stay and Escape')
   for(const p of pages){
     await p.waitForFunction(n=>mp.welcomed&&mp.players.length===n&&$("nearbySpots").children.length===n,pages.length,{timeout:24000})
     assert.deepEqual(await p.evaluate(()=>mp.players.map(x=>x.name)),names)
@@ -524,8 +550,10 @@ async function run(){
   }
   await host.tap("#ruleFight")
   await guest.waitForFunction(()=>mp.battle)
+  await switchPrompt(guest,1,'單人')
   await host.tap("#mpStart")
   for(const p of pages)await p.waitForFunction(()=>G.multi&&mp.battle&&duel)
+  assert(!await guest.locator('#wifiSwitch').isVisible(),'Switch prompt covered gameplay')
   await mqtt.closed()
   await blockInternet()
   const gid=await guest.evaluate(()=>mp.myId)
@@ -553,6 +581,18 @@ async function run(){
   if(radar)for(const p of pages)assert.equal(await p.locator(rooms).count(),0,"Stale listing after leaving")
   await guest.tap('nav [data-page="0"]')
   assert(await guest.locator("#mpGoChat").isVisible())
+  await guest.setViewportSize({width:320,height:493})
+  for(const [tab,label,target] of [[1,'單人','#btnHideMode'],[0,'多人','#mpCreate']]){
+    await guest.tap('nav [data-page="3"]')
+    await guest.tap('#nearbyCreate')
+    await switchPrompt(guest,tab,label)
+    await guest.tap('#wifiLeaveSwitch')
+    assert(!await guest.evaluate(()=>WifiGame.active()||mp.roomCode||mp.transport==='wifi'))
+    assert.equal(await guest.locator('.homeGrid').getAttribute('data-view'),String(tab))
+    assert(await guest.locator(target).isVisible())
+    assert(!await guest.locator('#wifiSwitch').isVisible())
+  }
+  console.log('PASS explicit leave switches directly to solo or multiplayer on a short screen')
   assert.deepEqual(errors,[])
   console.log("PASS host disconnect cleanup, return to public lobby")
  }catch(e){
