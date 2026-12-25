@@ -22,8 +22,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
+<script id="arenaLoader" async src="arena.js?v=1219-375"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-374">
+<meta name="build-version" content="1219-375">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -450,6 +451,14 @@ if(!wifiEntry){
 #bootSize{font-size:13px;color:#c4d1ed;min-height:20px}
 #bootSkip{margin-top:clamp(12px,4vh,30px);min-height:46px;border-radius:30px;background:#182649;color:#eef6ff;border:1px solid #9bb9e68c;padding:0 24px;font-size:15px;touch-action:manipulation}
 #bootSkip:disabled{visibility:hidden}
+#bootCover:has(#bootRetry:not([hidden])) #bootSkip{display:none}
+#bootRetry,#wifiWait button,#arenaWait button{min-height:44px;padding:8px 18px;background:#84efd3;color:#10213d;border:0;border-radius:22px;font:800 15px system-ui;touch-action:manipulation}
+#bootRetry{margin:12px auto 0}
+#bootHint{color:#dbedff;font-size:14px;line-height:1.6;margin:12px 0 0}
+#bootCover .bootLoading{gap:8px}
+#wifiWait,#arenaWait{text-align:center;color:#e0f2ff;font-size:14px;padding:10px;line-height:1.65}
+#wifiWait button,#arenaWait button{margin:8px}
+#wifiWait[hidden],#arenaWait[hidden],#nearbyPanel[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -465,6 +474,8 @@ if(!wifiEntry){
 <div class="bootTrack"><div id="bootFill"></div></div>
 <div id="bootSize"></div>
 <button type="button" id="bootSkip" disabled>先進入遊戲</button>
+<button type="button" id="bootRetry" hidden>重新載入</button>
+<p id="bootHint" hidden>若仍無法開啟，請點 Facebook 右上角「⋯」，選擇用外部瀏覽器開啟。</p>
 </div></div>
 <script>
 (()=>{
@@ -472,13 +483,48 @@ if(!wifiEntry){
   const query=new URLSearchParams(location.search);
   const invite=query.has("room")||new URLSearchParams(location.hash.slice(1)).has("room")||
     query.get("wifi")==="1"&&query.get("join")==="1";
-  const controller=new AbortController();
-  let finished=false,parsed=false,timer;
+  // Navigation data is optional. The home menu is usable as soon as its
+  // handlers are attached, regardless of deferred resources or paused frames.
+  const controller=new AbortController(),retry=get("bootRetry"),hint=get("bootHint");
+  let finished=false,menu=false,allowSkip=false,ended=false,failed=false,timer,skipTimer;
+  const coreTimer=setTimeout(()=>problem(false),15000);
+  function problem(fatal){
+    if(ended||menu)return;
+    failed=true;
+    clearTimeout(coreTimer);
+    skip.disabled=true;
+    get("bootLabel").textContent=fatal?"遊戲啟動失敗":"遊戲啟動時間較長";
+    get("bootSize").textContent=fatal?"請重新載入遊戲":"可以繼續等待，或重新載入";
+    get("bootPct").textContent="";
+    retry.hidden=false;
+    hint.hidden=!/FBAN|FBAV|FB_IAB|FBIOS|FB4A/i.test(navigator.userAgent);
+  }
+  retry.onclick=()=>location.reload();
   function enter(){
-    if(!parsed||!finished||cover.classList.contains("hide"))return;
+    if(ended)return;
+    if(!menu){
+      if(finished&&!failed){
+        get("bootLabel").textContent="正在啟動遊戲";
+        get("bootPct").textContent="";
+        get("bootSize").textContent="";
+      }
+      return;
+    }
+    if(!finished){skip.disabled=!allowSkip;return}
+    ended=true;
+    window.removeEventListener("pageshow",enter);
+    document.removeEventListener("visibilitychange",enter);
+    clearTimeout(skipTimer);clearTimeout(timer);clearTimeout(coreTimer);
     skip.disabled=true;
     cover.classList.add("hide");
     setTimeout(()=>cover.remove(),300);
+  }
+  function menuReady(){
+    if(ended||menu)return;
+    menu=true;clearTimeout(coreTimer);
+    retry.hidden=hint.hidden=true;
+    if(failed&&!finished)stop();
+    else enter();
   }
   function finish(){
     finished=true;
@@ -486,33 +532,33 @@ if(!wifiEntry){
     enter();
   }
   function stop(){controller.abort();finish()}
-  function watchdog(){clearTimeout(timer);timer=setTimeout(stop,12000)}
-  document.addEventListener("DOMContentLoaded",()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    parsed=true;enter();
-  })),{once:true});
+  function watchdog(){
+    if(finished)return;
+    clearTimeout(timer);timer=setTimeout(stop,12000);
+  }
   skip.onclick=stop;
+  window.addEventListener("pageshow",enter);
+  document.addEventListener("visibilitychange",enter);
+  let last=-1;
+  window.assetBoot={invite,signal:controller.signal,menuReady,failed:()=>problem(true),
+    watchdog,idle:()=>clearTimeout(timer),progress(label,bytes,total){
+      if(finished||failed)return;
+      const step=Math.min(990,Math.floor(1000*bytes/total));
+      if(step===last&&get("bootLabel").textContent===label)return;
+      last=step;
+      get("bootLabel").textContent=label;
+      get("bootPct").textContent=Math.floor(step/10)+"%";
+      get("bootFill").style.width=step/10+"%";
+      get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
+    }};
   if(invite||window.GameAssets?.navigation)finish();
   if(window.GameAssets?.navigation)return;
   if(!invite){
-    // Loading the main document and compiling its scripts can occupy a slow phone.
-    document.addEventListener("DOMContentLoaded",()=>{
-      if(!finished&&!window.GameAssets?.ready)watchdog();
-    },{once:true});
-    setTimeout(()=>{if(!finished)skip.disabled=false},700);
+    watchdog();
+    skipTimer=setTimeout(()=>{allowSkip=true;enter()},700);
   }
-  let last=-1;
-  window.assetBoot={invite,signal:controller.signal,watchdog,idle:()=>clearTimeout(timer),progress(label,bytes,total){
-    if(finished)return;
-    const step=Math.floor(1000*bytes/total);
-    if(step===last&&get("bootLabel").textContent===label)return;
-    last=step;
-    get("bootLabel").textContent=label;
-    get("bootPct").textContent=Math.floor(step/10)+"%";
-    get("bootFill").style.width=step/10+"%";
-    get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
-  }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-374";
+  script.src="game-assets.js?v=1219-375";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1243,6 +1289,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 <div class="homeGrid"><div class="playColumn"><nav aria-label="遊戲大廳"><button type="button" data-page="0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2q0-5 8-5t8 5v2M17 5q6 3 0 6m2 4q4 1 3 6"/></svg>多人</button><button type="button" data-page="1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21v-2q0-5 8-5t8 5v2"/></svg>單人</button><button type="button" data-page="2"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>地圖</button><button type="button" data-page="3" aria-controls="nearbyPanel"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/></svg>Wi-Fi</button><button type="button" data-page="4" aria-controls="siegeHome"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 1h2v2c7-5 10 5 17 0v12c-7 5-10-5-17 0v8H3Z"/></svg>闖關</button></nav>
 <section id="siegeHome" hidden aria-label="彩境大冒險"></section>
 <button id="quickMap" type="button"><span>目前地圖</span><strong></strong>更換 ›</button>
+      <div id="wifiWait" role="status" hidden>正在準備 Wi-Fi 連線…<button type="button" hidden>重新載入</button></div>
       <section id="nearbyPanel" aria-labelledby="nearbyTitle" hidden>
         <div class="nearTop">
           <h2 id="nearbyTitle">Wi-Fi 雷達 <span id="nearbyCount">1 人</span></h2>
@@ -1327,9 +1374,10 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
           <button class="mpBtn ghost" id="mpLeave" type="button">離開房間</button>
         </div>
+        <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-374</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-375</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -6435,7 +6483,6 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-374"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -20507,10 +20554,11 @@ $("rankRefresh").onclick=()=>reloadRanks(ranks.page);
 $("rankPrev").onclick=()=>reloadRanks(ranks.page-1);
 $("rankNext").onclick=()=>reloadRanks(ranks.page+1);
 try{showKillTab(localStorage.getItem(AWARD_TAB_KEY)==="kills",false)}catch(_){}
-new IntersectionObserver(([entry])=>{
+if(window.IntersectionObserver)new IntersectionObserver(([entry])=>{
   ranks.visible=entry.isIntersecting;
   if(ranks.visible)requestRanks();
 },{rootMargin:"120px 0px"}).observe($("perfectSection"));
+else ranks.visible=true;
 function openPerfectViewer(r){
   var v=$("perfectViewer"); if(!v) return;
   const award=r.kills?"🎯 "+r.name+" 完美擊殺 · "+r.kills+" 殺":"🏆 "+r.name+" 完美躲藏";
@@ -24251,7 +24299,9 @@ function mpSetMenuHidden(hidden){
     else syncMapChips();
   }
 }
+var discoveryWaiting=false;
 function mpStartDiscovery(){
+  if(!pcInbox){discoveryWaiting=true;return}
   MP_BROKERS.forEach(function(url,idx){ mpDiscConnect(url,idx); });
 }
 function mpDiscConnect(url,idx){
@@ -25403,7 +25453,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-374）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-375）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -25572,6 +25622,19 @@ const playerBook=(()=>{
 })();
 
 var pcDirectory=null,pcSession=null,pcInbox=window.Arena?Arena.root+"out/"+Arena.random()+"/":"";
+// The solo menu can start before the multiplayer transport. Never subscribe
+// to legacy topics while waiting for the signed directory.
+if(!pcInbox){
+  const wait=$("arenaWait");
+  wait.querySelector("button").onclick=()=>location.reload();
+  const warn=setTimeout(()=>{if(!pcInbox)wait.hidden=false},9000);
+  $("arenaLoader")?.addEventListener("load",()=>{
+    if(!window.Arena)return;
+    pcInbox=Arena.root+"out/"+Arena.random()+"/";
+    clearTimeout(warn);wait.hidden=true;
+    if(discoveryWaiting)mpStartDiscovery();
+  },{once:true});
+}
 function pcManager(){
   return mp.isHost||!!(pcSession&&mp.welcomed&&mp.players.some(p=>p.id===mp.myId&&p.host));
 }
@@ -25915,6 +25978,7 @@ async function pcBegin(s){
   try{
     const info=s.resuming?{pub:s.pub,ws:pcReadySocket(s)}:pcDirectory,local=await Arena.keys(),key=await Arena.derive(local,info.pub);
     if(pcSession!==s)return;
+    s.pass??=Arena.random();
     const id=pcInbox.slice(-33,-1)+"/"+Arena.random();
     s.topic=Arena.root+"out/"+id;
     const route=(bytes,motion)=>{
@@ -25937,7 +26001,7 @@ function pcFail(s,msg){
 function pcEnter(code="",auto=false){
   // 等待房號時保留原連線和重送計時器，不能因再次送出而產生另一間房。
   if(!code&&pcSession?.code===""&&!mp.welcomed)return;
-  if(!window.Arena||!window.crypto?.subtle){
+  if(!window.crypto?.subtle){
     const msg="無法載入伺服器連線，請重新整理遊戲。";
     mpStatus(msg,true);mpAutoJoinFail(msg);return;
   }
@@ -25946,7 +26010,7 @@ function pcEnter(code="",auto=false){
   }
   mpCleanupPeer();mp.welcomed=false;mp.autoJoin=auto;mp.lastStart=null;
   mp.seenMids={};mp.seenOrder=[];mp.transport="central";
-  let pass=Arena.random();
+  let pass=window.Arena?.random();
   try{
     const saved=JSON.parse(localStorage.getItem("pcRejoin"));
     if(code&&saved?.code===code&&Date.now()-saved.ts<3600000)pass=saved.pass;
@@ -32617,18 +32681,19 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<script src="water-bank.js?v=1219-374" defer></script>
-<script src="scene-audio.js?v=1219-374" defer></script>
-<script src="scene-bank.js?v=1219-374" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-374">
-<script src="wifi-game.js?v=1219-374"></script>
-<script src="wifi-offline.js?v=1219-374"></script>
-<script src="wifi-link.js?v=1219-374"></script>
-<script src="wifi.js?v=1219-374"></script>
 <script>
 (()=>{
+if(!window.gameReady){window.assetBoot?.failed();return}
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
 const chatButton=document.getElementById('mpGoChat')
+const wifiWait=document.getElementById("wifiWait")
+const reload=wifiWait.querySelector("button")
+reload.onclick=()=>location.reload()
+function syncWifiTab(selected){
+  wifiWait.hidden=!selected||!!window.Wifi
+  panels[3].hidden=!selected||!window.Wifi
+  window.Wifi?.select(selected)
+}
 function show(i){
  if(i===4)return
  if(i!==3&&mp.transport==="wifi"){showToast("離開 Wi-Fi 房間後就能切換。",2000);return}
@@ -32643,7 +32708,6 @@ function show(i){
  buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))
  panels[0].hidden=!multiplayer
  panels[1].hidden=i!==1
- panels[3].hidden=i!==3
  const siege=document.getElementById("siegeHome")
  siege.hidden=i!==4
  if(i===4&&!siege.dataset.loading){
@@ -32655,7 +32719,7 @@ function show(i){
   document.head.append(script)
  }
  window.Chapter?.select(i===4)
- window.Wifi?.select(i===3)
+ syncWifiTab(i===3)
  document.getElementById('mpChatWrap').hidden=!multiplayer
  mpSyncLobbyActivity()
  if(multiplayer)mpRenderRoomList()
@@ -32669,23 +32733,45 @@ chatButton.onclick=()=>{
  log.scrollTop=log.scrollHeight
 }
 let chatVisible=false
-new IntersectionObserver(([entry])=>{
+if(window.IntersectionObserver)new IntersectionObserver(([entry])=>{
  chatVisible=entry.intersectionRatio>=0.5
  if(chatVisible)chatButton.classList.remove('unread')
 },{threshold:0.5}).observe(log)
 log.addEventListener('chatincoming',()=>{if(!chatVisible)chatButton.classList.add('unread')})
 const room=document.getElementById('mpRoomBox')
 new MutationObserver(()=>{if(room.classList.contains('show')&&mp.transport!=='wifi'){show(0);requestAnimationFrame(()=>room.scrollIntoView({block:'center',behavior:'smooth'}))}}).observe(room,{attributes:true,attributeFilter:['class']})
-show(wifiEntry&&window.Wifi&&!pcSession?3:0)
+show(wifiEntry&&!pcSession?3:0)
+const wifiTimer=setTimeout(()=>{
+ if(!window.Wifi){
+   wifiWait.firstChild.textContent="Wi-Fi 元件尚未就緒，可切換其他模式。"
+   reload.hidden=false
+ }
+},10000)
+document.addEventListener("DOMContentLoaded",()=>{
+ if(window.Wifi){
+   clearTimeout(wifiTimer)
+   syncWifiTab(grid.dataset.view==="3")
+   if(wifiEntry&&grid.dataset.view!=="3"&&!pcSession)mpStartDiscovery()
+ }
+},{once:true})
+window.assetBoot?.menuReady()
 })()
 </script>
+<script src="water-bank.js?v=1219-375" async></script>
+<script src="scene-audio.js?v=1219-375" async></script>
+<script src="scene-bank.js?v=1219-375" async fetchpriority="low"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-375" media="print" onload="this.media='all'">
+<script src="wifi-game.js?v=1219-375" defer></script>
+<script src="wifi-offline.js?v=1219-375" defer></script>
+<script src="wifi-link.js?v=1219-375" defer></script>
+<script src="wifi.js?v=1219-375" defer></script>
 
 
 
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-374";
+  var BUILD="1219-375";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

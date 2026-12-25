@@ -22,6 +22,7 @@ async function run(){
       return r.abort()
     })
     await page.goto('https://localhost/')
+    await page.locator('#mpName').fill('房主測試')
     const button=page.locator('#mpCreate')
     await page.evaluate(()=>{
       const key=props=>$('mpName').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true,...props}))
