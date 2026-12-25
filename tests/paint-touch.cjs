@@ -128,7 +128,7 @@ async function scenario({a,b,send,pages,epoch}){
     assert.equal((await a('state')).zoom,init.zoom)
     for(const [width,height] of [[320,480],[360,552],[390,800]]){
       await page.setViewportSize({width,height})
-      const row=await page.locator('#paintActionRow button:visible').evaluateAll(buttons=>buttons.map(b=>{
+      const row=await page.locator('#paintActionRow > button:visible,#paintTipPicker button:visible').evaluateAll(buttons=>buttons.map(b=>{
         // Measure the layout box before the temporary :active tap animation.
         const origin=b.offsetParent.getBoundingClientRect()
         const x=origin.x+b.offsetLeft,y=origin.y+b.offsetTop,width=b.offsetWidth,height=b.offsetHeight
@@ -141,6 +141,14 @@ async function scenario({a,b,send,pages,epoch}){
         assert(r.y===row[0].y&&r.x>=0&&r.x+r.width<=width)
         if(i)assert(r.x>=row[i-1].x+row[i-1].width)
       }
+      await tap('myPaintBtn')
+      const menu=page.locator('#myPaintMenu')
+      assert.equal(await menu.locator('button').count(),9)
+      assert(await menu.locator('button').evaluateAll(bs=>bs.every(b=>{
+        const r=b.getBoundingClientRect()
+        return r.width>=44&&r.height>=44&&r.bottom<=innerHeight&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      })))
+      await tap('myPaintBtn')
       const bar=page.locator('#paintActionRow'),box=await bar.boundingBox()
       await tap('paintTipBtn')
       await checkTip('小',true)
@@ -163,6 +171,20 @@ async function scenario({a,b,send,pages,epoch}){
     await tap('btnDrawMain')
     await checkTip('小',false)
     assert.equal(await a('pixels'),painted)
+    await tap('myPaintBtn')
+    const preset=page.locator('#myPaintMenu div').first()
+    await preset.locator('button').nth(0).tap()
+    if(await preset.isVisible())await preset.locator('button').nth(0).tap()
+    assert(await page.evaluate(()=>!!JSON.parse(localStorage.getItem('dm.outfits.1'))[0].art.head))
+    await tap('myPaintBtn')
+    await preset.locator('button').nth(1).tap()
+    await page.waitForFunction(()=>document.getElementById('myPaintMenu').hidden)
+    await page.waitForTimeout(250)
+    assert((await a('pixels'))>0)
+    await tap('myPaintBtn')
+    await preset.locator('button').nth(2).tap()
+    await preset.locator('button').nth(2).tap()
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('dm.outfits.1'))[0].art),null)
     await tap('paintDoneBtn')
     assert(!(await a('state')).active)
     await a('events')

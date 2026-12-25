@@ -1,0 +1,66 @@
+// node tests/records.cjs — disposable SQLite fixtures, no production files.
+const assert=require('node:assert/strict')
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
+const {DatabaseSync}=require('node:sqlite')
+const {openVisits}=require('../server/run.cjs')
+const {dailyBackup}=require('../server/records.cjs')
+const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'records-'))
+const file=path.join(dir,'game.sqlite'),a=crypto.randomBytes(16).toString('hex'),b=crypto.randomBytes(16).toString('hex')
+async function run(){
+  const old=new DatabaseSync(file)
+  old.exec("CREATE TABLE chat_portraits(sender TEXT PRIMARY KEY,avatar TEXT NOT NULL)")
+  const jpeg='data:image/jpeg;base64,/9j/AAAA'
+  old.prepare('INSERT INTO chat_portraits VALUES(?,?)').run('ivy',jpeg)
+  old.close()
+  let db=openVisits(file)
+  db.record([{id:'ivy',name:'Ivy'}])
+  db.saveChat({kind:'msg',id:'hello',from:'ivy',name:'Ivy',text:'Hello',ts:Date.now()})
+  const detail={map:'我家',players:[{token:a,role:'battle',result:1,kills:3,deaths:2,hides:0},
+    {token:b,role:'battle',result:-1,kills:0,deaths:3,hides:0}],
+    network:{relay:{samples:2,ms:240,peak:160,slow:1,reconnects:1}}}
+  const rows=[{name:'Ivy',hides:0,kills:3}]
+  assert(db.recordScores('one',rows,detail))
+  assert(!db.recordScores('one',rows,detail))
+  assert(db.recordScores('two',[],{...detail,players:[{...detail.players[1],result:0}]}))
+  const art=Object.fromEntries(['head','torso','armL','armR','legL','legR'].map(k=>[k,jpeg]))
+  for(let i=0;i<3;i++)assert(db.profile(a,'save',i,art).ok)
+  assert(!db.profile(a,'save',3,art))
+  assert(!db.profile(a,'save',1,{...art,head:'bad'}))
+  assert(!db.profile('Ivy','stats'))
+  assert.equal(db.profile(b,'list').slots.length,0)
+  assert.equal(db.profile(b,'stats').totals.draws,1)
+  db.close()
+  db=openVisits(file)
+  const photo=()=>[db.page('guest',0).rows[0].avatar,db.chatPage().messages[0].avatar,db.scorePage('kill').rows[0].avatar]
+  assert.deepEqual(photo(),[jpeg,jpeg,jpeg])
+  db.portrait('ivy',null)
+  assert.deepEqual(photo(),[undefined,undefined,undefined])
+  assert.equal(db.profile(a,'list').slots.length,3)
+  db.profile(a,'delete',0)
+  assert.equal(db.profile(a,'list').slots.length,2)
+  const stat=db.profile(a,'stats')
+  assert.deepEqual({...stat.totals},{games:1,wins:1,draws:0,kills:3,deaths:2,hides:0})
+  assert.equal(stat.history[0].map,'我家')
+  console.log('PASS migration, private slots, removal, shared thumbnails, draws and idempotent stats')
+  const folder=path.join(dir,'daily-backups')
+  let dest
+  for(let i=0;i<9;i++){
+    const now=Date.UTC(2026,11,i+1,16)
+    dest=await dailyBackup(file,now)
+    assert.equal(await dailyBackup(file,now),undefined)
+  }
+  assert.equal(dest,'players-2026-12-10.sqlite')
+  assert.equal(fs.readdirSync(folder).length,7)
+  db.close()
+  const copy=new DatabaseSync(path.join(folder,dest),{readOnly:true})
+  assert.equal(copy.prepare('SELECT count(*) n FROM matches').get().n,3)
+  assert.equal(copy.prepare('SELECT count(*) n FROM outfits').get().n,2)
+  assert.equal(copy.prepare('SELECT total_ms FROM latency').get().total_ms,480)
+  copy.close()
+  console.log('PASS WAL backup, restore, daily deduplication and seven-day rotation')
+  for(const name of fs.readdirSync(folder))fs.unlinkSync(path.join(folder,name))
+  fs.rmdirSync(folder)
+  for(const suffix of ['','-shm','-wal'])fs.rmSync(file+suffix,{force:true})
+  fs.rmdirSync(dir)
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

@@ -47,6 +47,8 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
   mpPublishRoomListing=changed;
   mpStatus=(message,error)=>{if(error&&leader())send({type:"pcError",message},leader().id)};
   // Score the authoritative result once, never the end packet's retries.
+  const emptyNet=()=>({samples:0,ms:0,peak:0,slow:0,reconnects:0});
+  let network={direct:emptyNet(),relay:emptyNet()};
   function scoreRound(seekerWon){
     const round=mp.lastStart?.round,rows=[];
     if(!reportScores||!round||!G.multi||mp.soloBattle)return;
@@ -67,7 +69,15 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
         if(!mpIsSeekerId(p.id)&&!mp.foundIds[p.id])add(p,1,0);
       }
     }
-    if(rows.length)reportScores(round,rows);
+    const players=mp.players.filter(p=>!p.bot).map(({id})=>{
+      const ghost=mpIsSeekerId(id);
+      return {id,role:duel?"battle":ghost?"seek":"hide",
+        result:seekerWon==null?0:ghost===seekerWon?1:-1,
+        kills:duel?.playerKills[id]||0,deaths:duel?.playerDeaths?.[id]||0,
+        hides:Number(!duel&&!ghost&&seekerWon===false&&mp.timeLeft===0&&!mp.foundIds[id])};
+    });
+    reportScores(round,rows,{players,map:mpRoomMapName(),network});
+    network={direct:emptyNet(),relay:emptyNet()};
   }
   mpOnEnd=seekerWon=>{
     if(ending)return;
@@ -271,7 +281,7 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     if(m.op==="seeker"&&player(m.value))mpSetSeeker(m.value);
     if(m.op==="start")prepare(m);
   }
-  function packet(id,data){
+  function packet(id,data,direct=false){
     if(!player(id)||ending)return;
     const env=typeof data==="string"?mpUnpackPlay(JSON.parse(data)):mpDecodeFrame(new Uint8Array(data));
     if(!env||env.from!==id||!env.msg)return;
@@ -286,6 +296,11 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     if(m.type==="pcCommand"){command(id,m);return}
     if(m.type==="pcPrepared"){prepared(id,m);return}
     if(m.type==="ping"||m.type==="avatar"){
+      if(m.type==="ping"&&G.multi&&m.round===mp.lastStart?.round&&Number.isInteger(m.net)&&m.net>=0&&m.net<=10000){
+        const n=network[direct?"direct":"relay"];
+        n.samples++;n.ms+=m.net;n.peak=Math.max(n.peak,m.net);
+        if(m.net>=150)n.slow++;
+      }
       mpHostHandle(m,id);
       // Repair a lost preparation, reply or cancellation on the existing heartbeat.
       if(m.type==="ping"&&mp.phase==="lobby"){
@@ -360,7 +375,11 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     if(duel)duelTick(dt);else mpUpdateTimers(dt);
     if(!ending){mpUpdateRemotes(dt);updateParticles(dt)}
   },25);
-  return {join,check,packet,sync,repeat,remove,status,listing};
+  return {join,check,packet,sync,repeat,remove,status,listing,resume(id){
+    if(!player(id)||ending)return;
+    if(G.multi)network.relay.reconnects++;
+    lastRestore.delete(id);sync(id);
+  }};
 };
 window.addEventListener("message",event=>{
   if(!window.gameReady||event.source!==parent||event.origin!=="https://localhost"||!event.ports.length)return;
@@ -368,13 +387,13 @@ window.addEventListener("message",event=>{
   let dirty=true;
   const api=window.pcRoom(event.data.code,(packet,to,except,motion)=>{
     port.postMessage({type:"send",packet,to,except,motion});
-  },()=>{dirty=true},(round,rows)=>port.postMessage({type:"scores",round,rows}),
+  },()=>{dirty=true},(round,rows,detail)=>port.postMessage({type:"scores",round,rows,detail}),
     (id,reason)=>port.postMessage({type:"evict",id,reason}));
   port.onmessage=async({data:{type,args}})=>{
     try{
       if(type==="check")port.postMessage({type,value:await api.check(...args)});
       else if(type==="join")await api.join(...args);
-      else if(["remove","sync","repeat","packet"].includes(type))api[type](...args);
+      else if(["remove","sync","repeat","packet","resume"].includes(type))api[type](...args);
     }catch(err){console.error("room operation",type,err.message)}
   };
   port.postMessage({type:"ready"});

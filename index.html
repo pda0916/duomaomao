@@ -23,7 +23,7 @@
 <meta name="apple-mobile-web-app-title" content="躲貓貓" />
 <link rel="icon" href="data:," />
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-373">
+<meta name="build-version" content="1219-374">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -169,6 +169,23 @@ if(!wifiEntry){
   #brushColorDot{width:16px;height:16px;border-radius:50%;background:#dcbc52;border:2px solid #fff8;box-shadow:0 0 0 1px #0006;flex:none}
   #togglePalette.brushOn{border-color:#fff;box-shadow:0 0 0 2px #ffdc9366}
   #togglePalette[hidden]{display:none !important} /* hidden 要真的隱藏：首頁/選單/結算不出現水彩筆 */
+  #myBook{margin-top:14px;border-top:1px solid #ffffff24;color:#eaf4ff}
+  #myBook summary{cursor:pointer;min-height:44px;padding-top:12px;color:#87ecd5;font-weight:800}
+  #myStats{font-size:14px;line-height:1.6;padding-top:5px}
+  #myStats strong{color:#ffdb87}
+  #myStats p{margin:4px 0 10px}
+  #myStats div{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid #ffffff16;padding:8px 0}
+  #myStats b{color:#8bf2dd;white-space:nowrap}
+  #myStats small,#paintNote{display:block;color:#b6c7e0}
+  #recoverPaint{min-height:44px;padding:8px 14px;border-radius:14px;background:#293e61;border:1px solid #547195;color:#fff;font-size:14px;margin:10px 0}
+  #myPaintTools{position:absolute;right:0;top:calc(100% + 5px)}
+  #paintActionRow #myPaintBtn{min-height:44px;padding:0 13px;background:#172641ed;color:#95f8df;border-color:#80dfc8}
+  #myPaintMenu{position:absolute;right:0;top:calc(100% + 4px);width:min(284px,90vw);padding:8px;box-sizing:border-box;background:#102038f7;color:white;border:1px solid #81ccb6;border-radius:16px;max-height:calc(100dvh - 218px - env(safe-area-inset-top,0px));overflow:auto}
+  #myPaintMenu div{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;align-items:center;gap:4px;padding:2px 0;font-size:13px}
+  #paintActionRow #myPaintMenu button{background:#294563;border-color:#567797;border-radius:11px;color:white}
+  #paintActionRow #myPaintMenu button:nth-child(3){color:#98f7da}
+  #paintActionRow #myPaintMenu button:disabled{opacity:.45}
+  #myPaintMenu small{font-size:12px;color:#bad3e3}
   #paintActionRow{
     position:fixed;z-index:13;left:calc(8px + env(safe-area-inset-left,0px));top:calc(101px + env(safe-area-inset-top,0px));
     width:min(388px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
@@ -495,7 +512,7 @@ if(!wifiEntry){
     get("bootSize").textContent=(bytes/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
   }};
   const script=document.createElement("script");
-  script.src="game-assets.js?v=1219-373";
+  script.src="game-assets.js?v=1219-374";
   script.onload=()=>Promise.resolve(window.GameAssets?.ready).then(finish,finish);
   script.onerror=finish;
   document.head.append(script);
@@ -1312,7 +1329,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <p id="mpStatus"></p>
         <p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-373</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-374</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -1430,6 +1447,12 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
       <div id="rankPages" hidden>
         <button type="button" id="rankPrev">上一頁</button><span id="rankPage"></span><button type="button" id="rankNext">下一頁</button>
       </div>
+      <details id="myBook">
+        <summary>我的戰績與彩繪</summary>
+        <div id="myStats" role="status"></div>
+        <button type="button" id="recoverPaint">同步我的彩繪</button>
+        <small id="paintNote">躲貓貓繪圖時，點「我的彩繪」可儲存 3 套造型。</small>
+      </details>
     </section>
   </div>
 </div>
@@ -1566,6 +1589,10 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   </div>
   <button id="paintZoomInBtn" class="paintZoomBtn" type="button" aria-label="拉近並依姿勢俯視人物"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>拉近</button>
   <button id="paintZoomResetBtn" class="paintZoomBtn" type="button" aria-label="拉遠，看整體人物"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/></svg>拉遠</button>
+  <div id="myPaintTools">
+    <button type="button" id="myPaintBtn" aria-expanded="false" aria-controls="myPaintMenu">我的彩繪</button>
+    <div id="myPaintMenu" hidden></div>
+  </div>
   <button id="paintDoneBtn" type="button" aria-label="完成畫畫">✓ 完成畫畫</button>
 </div>
 <aside id="palette" class="hidden" aria-label="小調色盤">
@@ -6408,7 +6435,7 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="arena.js?v=1219-373"></script>
+<script src="arena.js?v=1219-374"></script>
 <script>
 "use strict";
 window.addEventListener("error", function(e){
@@ -22179,7 +22206,8 @@ function syncPaintMode(){
   if(paintMode!==document.body.classList.contains("paint-mode")) syncPaintGestures();
   document.body.classList.toggle("paint-mode",paintMode);
   var row=$("paintActionRow"); if(row) row.hidden=!paintMode;
-  if(!paintMode)setPaintTipsOpen(false);
+  if(!paintMode){setPaintTipsOpen(false);playerBook.toggle(false)}
+  $("myPaintTools").hidden=!!window.Chapter?.active;
   syncBrushButton();
 }
 function enterPaintMode(){
@@ -22407,6 +22435,7 @@ function selectPaintTip(tip){
 $("paintTipBtn").addEventListener("click",function(){
   if(!paintMode||!brushShouldShow())return;
   ensureAudio(); sfxPop();
+  playerBook.toggle(false);
   setPaintTipsOpen($("paintTipOptions").hidden);
 });
 for(const tip of $("paintTipOptions").children){
@@ -24258,6 +24287,7 @@ function mpDiscConnect(url,idx){
         var tlen=(pkt[0]<<8)|pkt[1], off=2+tlen;
         var topic=decoder.decode(pkt.subarray(2,off));
         if(pcInbox&&topic.startsWith(pcInbox)){
+          if(topic!==pcSession?.topic)playerBook.receive(topic,pkt.subarray(off),ws);
           if(topic===window.siegeRoute?.topic)window.siegeRoute.link.receive(pkt.subarray(off),ws);
           if(topic===pcSession?.topic)pcSession.link?.receive(pkt.subarray(off),ws);
           continue;
@@ -25373,7 +25403,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-373）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-374）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -25382,6 +25412,165 @@ function mpRelayJoin(code){
 }
 
 // Windows 伺服器是唯一判定端。「房主」僅代表等候室設定權，並非主機。
+// Profile credentials never enter public presence, chat, roster or room snapshots.
+const playerBook=(()=>{
+  const localKey="dm.outfits.1",tokenKey="dm.profile.1";
+  let secret="",busy=false,retryAt=0,dirty=false;
+  const requests=new Map();
+  function token(){
+    if(!secret)try{
+      secret=localStorage.getItem(tokenKey)||"";
+      if(!/^[a-f0-9]{32}$/.test(secret)){
+        const id=Arena.random();localStorage.setItem(tokenKey,id);secret=id;
+      }
+    }catch{return ""}
+    return secret;
+  }
+  const active=()=>mpLobbyActive&&!G.multi&&!pcSession?.prep&&!window.Wifi?.quiet()&&pcDirectory&&Date.now()-pcDirectory.at<11000;
+  async function request(op,slot,art){
+    if(!active()||!token())throw Error("offline");
+    const info=pcDirectory,local=await Arena.keys(),key=await Arena.derive(local,info.pub);
+    if(!active())throw Error("paused");
+    const id=pcInbox.slice(-33,-1)+"/"+Arena.random(),topic=Arena.root+"out/"+id;
+    return new Promise((resolve,reject)=>{
+      const finish=result=>{
+        clearTimeout(timeout);requests.delete(topic);link.close();
+        if(result)resolve(result);else reject(Error("unavailable"));
+      };
+      let sent=false;
+      const link=new Arena.Link(false,id,key,bytes=>{
+        const ws=pcReadySocket({link});
+        if(active()&&ws)Arena.publish(ws,Arena.root+"in/"+id,bytes);
+      },data=>{
+        const m=JSON.parse(data);
+        if(m.challenge&&!sent){
+          sent=true;
+          link.relay(JSON.stringify({profileRequest:m.challenge,token:token(),op,slot,art}));
+        }else if("profileResult" in m)finish(m.profileResult);
+      });
+      const timeout=setTimeout(()=>finish(null),10000);
+      requests.set(topic,link);
+      link.route(new Uint8Array([254,...Arena.enc.encode(local.pub)]));
+    });
+  }
+  const roleName={battle:"對戰",seek:"找人",hide:"躲藏"};
+  async function stats(){
+    const box=$("myStats");
+    box.textContent="讀取中…";
+    try{
+      const {totals:t,history}=await request("stats");
+      box.replaceChildren();
+      const line=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;box.append(el)};
+      if(!t.games){line("p","還沒有戰績，完成一場多人遊戲後就會顯示。");return}
+      line("strong",t.games+" 場　"+t.wins+" 勝 · "+t.draws+" 平 · "+(t.games-t.wins-t.draws)+" 敗　勝率 "+Math.round(100*t.wins/t.games)+"%");
+      line("p","擊殺 "+t.kills+"　陣亡 "+t.deaths+"　完美躲藏 "+t.hides);
+      line("small","最近 "+history.length+" 場 · 本瀏覽器的連線對局");
+      for(const r of history){
+        const time=new Date(r.at).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
+        const row=document.createElement("div"),name=document.createElement("span"),score=document.createElement("b");
+        name.textContent=r.map+" · "+roleName[r.role];
+        score.textContent=["敗","平","勝"][r.result+1]+(r.role==="battle"?"　"+r.kills+" 殺 "+r.deaths+" 亡":r.hides?"　完美躲藏":"");
+        row.append(name,score);box.append(row);
+        const date=document.createElement("small");date.textContent=time;name.append(date);
+      }
+    }catch{box.textContent="暫時讀不到戰績，請連線後收合再展開。"}
+  }
+  $("myBook").ontoggle=()=>{if($("myBook").open)stats()};
+  function readSlots(){
+    try{return JSON.parse(localStorage.getItem(localKey)||"{}")||{}}catch{return {}}
+  }
+  function storeSlots(slots){localStorage.setItem(localKey,JSON.stringify(slots))}
+  try{dirty=!!localStorage.getItem(localKey)}catch{}
+  async function sync(){
+    if(!dirty||busy||Date.now()<retryAt||!active())return;
+    busy=true;
+    try{
+      for(const [i,item] of Object.entries(readSlots())){
+        if(!item.pending)continue;
+        await request(item.art?"save":"delete",Number(i),item.art);
+        const slots=readSlots();
+        if(slots[i]?.pending!==item.pending)continue;
+        if(item.art)delete slots[i].pending;else delete slots[i];
+        storeSlots(slots);
+      }
+      dirty=Object.values(readSlots()).some(s=>s.pending);
+      if(!$("myPaintMenu").hidden)render();
+    }catch{retryAt=Date.now()+30000}finally{busy=false}
+  }
+  $("recoverPaint").onclick=async()=>{
+    const note=$("paintNote");
+    note.textContent="正在讀取…";
+    try{
+      const {slots}=await request("list"),cache=readSlots();
+      for(let i=0;i<3;i++){
+        if(cache[i]?.pending)continue;
+        const remote=slots.find(s=>s.slot===i);
+        if(remote)cache[i]={art:remote.art};else delete cache[i];
+      }
+      storeSlots(cache);
+      note.textContent="已同步 "+slots.length+" 套彩繪，繪圖時可套用。";
+      sync();
+    }catch{note.textContent="同步失敗，手機上的彩繪仍保留。"}
+  };
+  let confirmation="",applying=false;
+  function render(){
+    const box=$("myPaintMenu"),slots=readSlots();
+    box.replaceChildren();
+    for(let i=0;i<3;i++){
+      const item=slots[i],row=document.createElement("div"),label=document.createElement("span");
+      label.textContent="造型 "+(i+1)+(item?.pending?" *":"");
+      row.append(label);
+      for(const [op,title] of [["save","儲存"],["use","套用"],["remove","刪除"]]){
+        const b=document.createElement("button"),id=op+i;
+        b.type="button";b.disabled=op!=="save"&&!item?.art;
+        b.textContent=confirmation===id?"確定":op==="save"&&item?.art?"覆蓋":title;
+        b.onclick=()=>change(i,op,item);
+        row.append(b);
+      }
+      box.append(row);
+    }
+    const help=document.createElement("small");help.textContent="＊ 回多人首頁後同步";box.append(help);
+  }
+  function toggle(on){
+    confirmation="";
+    $("myPaintMenu").hidden=!on;
+    $("myPaintBtn").setAttribute("aria-expanded",String(on));
+    if(on){setPaintTipsOpen(false);render()}
+  }
+  async function change(i,op,item){
+    if(!paintMode||applying||duel||window.Chapter?.active)return;
+    if(item?.art&&op!=="use"&&confirmation!==op+i){confirmation=op+i;render();return}
+    if(op==="use"){
+      toggle(false);applying=true;
+      const before=Object.entries(paintParts).map(([k,p])=>[k,p,p.tex.version]);
+      try{
+        const images=await Promise.all(before.map(async([k])=>{
+          const v=item.art[k];if(SOLID_CAMO.test(v))return v;
+          if(!v.startsWith("data:image/jpeg;base64,"))throw Error();
+          const img=new Image();img.src=v;await img.decode();return img;
+        }));
+        if(!paintMode||before.some(([k,p,v])=>paintParts[k]!==p||p.tex.version!==v))return;
+        before.forEach(([,p],j)=>{
+          const v=images[j];
+          if(typeof v==="string")setCamoFill(p,v);
+          else{clearCamoFill(p);p.ctx.drawImage(v,0,0,PAINT_SIZE,PAINT_SIZE);p.tex.needsUpdate=true;
+            p.encodedPaint={version:p.tex.version,url:item.art[before[j][0]]}}
+        });
+        updateCamoMatch();showToast("已套用造型 "+(i+1),1500);
+      }catch{showToast("這套彩繪讀取失敗",1800)}finally{applying=false}
+      return;
+    }
+    try{
+      const slots=readSlots(),art=op==="save"?mpPaintSnapshot(paintParts):null;
+      slots[i]={pending:Date.now(),art};storeSlots(slots);dirty=true;
+      showToast(art?"已儲存，回多人首頁後同步":"已刪除，回多人首頁後同步",1800);
+      toggle(false);
+    }catch{showToast("手機儲存空間不足，請稍後再試",2200)}
+  }
+  $("myPaintBtn").onclick=()=>toggle($("myPaintMenu").hidden);
+  return {token,sync,toggle,receive:(topic,data,ws)=>requests.get(topic)?.receive(data,ws)};
+})();
+
 var pcDirectory=null,pcSession=null,pcInbox=window.Arena?Arena.root+"out/"+Arena.random()+"/":"";
 function pcManager(){
   return mp.isHost||!!(pcSession&&mp.welcomed&&mp.players.some(p=>p.id===mp.myId&&p.host));
@@ -25408,6 +25597,7 @@ async function pcListing(obj,ws){
     if(restart&&!chatHistory.request)chatHistory.ready=chatHistory.failed=false;
     if(!chatHistory.ready&&!chatHistory.request&&!chatHistory.failed)mpChatRequestHistory();
     syncLobbyPortrait();
+    playerBook.sync();
     const rooms={};
     for(const entry of info.rooms){
       const prev=mpRooms[entry.code];
@@ -25506,7 +25696,10 @@ function pcSeatMask(){
   return mask;
 }
 function pcSend(msg,priority=false){
-  if(!pcSession?.link||!mp.welcomed)return;
+  if(!pcSession?.link||!mp.welcomed||pcSession.resuming)return;
+  if(msg.type==="ping"&&G.multi&&mp.relaySample&&mp.relaySample.at!==pcSession.lastSample&&performance.now()-mp.relaySample.at<5000){
+    msg.net=mp.relaySample.ms;pcSession.lastSample=mp.relaySample.at;
+  }
   if(msg.type==="ping"&&pcSession.prep){
     const {key,count,loaded}=pcSession.prep;
     Object.assign(msg,{key,count,loaded,prepRev:pcSession.prep.rev});
@@ -25524,8 +25717,16 @@ function pcReceive(s,data){
   if(pcSession!==s)return;
   const obj=typeof data==="string"?JSON.parse(data):null;
   if(obj?.challenge){
-    s.auth=JSON.stringify({join:obj.challenge,pass:s.pass,name:mpName(),code:s.code,avatar:myAvatar,map:sharedMapId,battleMaps:2,delta:1,warm:1});
+    s.auth=JSON.stringify(s.resuming?{resume:obj.challenge,code:mp.roomCode,player:mp.myId,pass:s.pass}:
+      {join:obj.challenge,pass:s.pass,name:mpName(),code:s.code,avatar:myAvatar,map:sharedMapId,battleMaps:2,delta:1,warm:1,profile:playerBook.token()});
     s.link.relay(s.auth);return;
+  }
+  if(typeof obj?.resumed==="boolean"){
+    if(!s.resuming)return;
+    if(!obj.resumed){pcFail(s,"原房間或座位已失效，請重新加入。");return}
+    s.resuming=0;s.auth=null;mp.sentMotion=null;
+    mpAliveSet("已重新連線",true);showToast("已重新連線",1400);
+    mpSend({type:"ping",t0:Date.now()});return;
   }
   pcHandleRoomPacket(s,obj?mpUnpackPlay(obj):mpDecodeFrame(data));
 }
@@ -25709,10 +25910,10 @@ function pcReadySocket(s){
   return candidates.find(ws=>ws?._mpReady&&ws.readyState===1);
 }
 async function pcBegin(s){
-  if(s.keying||s.link||!pcDirectory||Date.now()-pcDirectory.at>10000)return;
+  if(s.keying||s.link||!pcDirectory||(!s.resuming&&Date.now()-pcDirectory.at>10000))return;
   s.keying=true;
   try{
-    const info=pcDirectory,local=await Arena.keys(),key=await Arena.derive(local,info.pub);
+    const info=s.resuming?{pub:s.pub,ws:pcReadySocket(s)}:pcDirectory,local=await Arena.keys(),key=await Arena.derive(local,info.pub);
     if(pcSession!==s)return;
     const id=pcInbox.slice(-33,-1)+"/"+Arena.random();
     s.topic=Arena.root+"out/"+id;
@@ -25769,13 +25970,26 @@ function pcEnter(code="",auto=false){
       }
       return;
     }
+    // After the existing direct/relay fallback fails, create a fresh encrypted
+    // transport for the same seat. Keep all controls and the room cycle intact.
+    if(!s.resuming&&c&&now-c.last>9000&&mp.roomCode&&s.pass&&s.pub&&!document.hidden){
+      s.resuming=now;s.auth=null;s.keying=false;c.close();s.link=null;
+      showToast("連線中斷，正在回到原房間…",2200);pcBegin(s);return;
+    }
+    if(s.resuming){
+      if(now-s.resuming>45000){pcFail(s,"暫時無法恢復連線，請從房間列表重新加入。");return}
+      if(!c)pcBegin(s);
+      else if(s.auth)c.relay(s.auth);
+      else c.route(s.intro);
+      return;
+    }
     const silence=now-c.last;
     if(silence>4500){
       if(c.direct())c.resetRTC();
       const paths=Object.values(mpDiscSockets).filter(w=>w?._mpReady&&w.readyState===1);
       if(paths.length)c.via=paths[(paths.indexOf(c.via)+1)%paths.length];
     }
-    if(silence>23000){pcFail(s,"伺服器連線中斷，請從房間列表重新加入。");return}
+    if(silence>23000&&!document.hidden){pcFail(s,"伺服器連線中斷，請從房間列表重新加入。");return}
     if(silence>5000)c.relay("resync");
     mpSend({type:"ping",t0:now});
     if(!mpLobbyPaused)mpAliveSet(silence>5000?"正在恢復伺服器連線…":c.direct()?"伺服器 · 直連":"伺服器 · 中繼",silence<=5000);
@@ -29300,6 +29514,7 @@ function duelDamage(hp,id,victim,amount){
   if(hp[victim]===0){
     duel.kills[mpIsSeekerId(victim)?1:0]++;
     duel.playerKills[id]=(duel.playerKills[id]||0)+1;
+    if(mp.isHost){duel.playerDeaths??={};duel.playerDeaths[victim]=(duel.playerDeaths[victim]||0)+1}
     if(duel.overtime)delete duel.revive[victim];
     else duel.revive[victim]=mpHostNow()+DUEL_RESPAWN_MS;
   }
@@ -32402,14 +32617,14 @@ window.gameReady=true;
 #menuWrap #mpRoomBox.show #mpLeave{display:block;width:100%;margin-top:10px;background:linear-gradient(180deg,#a52a35,#7c1d27);color:#fff;font-size:16px;font-weight:900;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.25)}
 @media(max-width:430px){#menuWrap .mpPlayerGrid{gap:7px}#menuWrap .mpPlayerGrid .mpAva,#menuWrap .mpPlayerGrid .mpAvaDef,#menuWrap .mpEmptyPlus{width:48px;height:48px;font-size:24px}#menuWrap #mpRoomBox.show #mpRoomCode{font-size:34px}#menuWrap #mpRoomBox.show #mpStart{font-size:19px}}
 </style>
-<script src="water-bank.js?v=1219-373" defer></script>
-<script src="scene-audio.js?v=1219-373" defer></script>
-<script src="scene-bank.js?v=1219-373" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-373">
-<script src="wifi-game.js?v=1219-373"></script>
-<script src="wifi-offline.js?v=1219-373"></script>
-<script src="wifi-link.js?v=1219-373"></script>
-<script src="wifi.js?v=1219-373"></script>
+<script src="water-bank.js?v=1219-374" defer></script>
+<script src="scene-audio.js?v=1219-374" defer></script>
+<script src="scene-bank.js?v=1219-374" async fetchpriority="low"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-374">
+<script src="wifi-game.js?v=1219-374"></script>
+<script src="wifi-offline.js?v=1219-374"></script>
+<script src="wifi-link.js?v=1219-374"></script>
+<script src="wifi.js?v=1219-374"></script>
 <script>
 (()=>{
 const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#nearbyPanel'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
@@ -32470,7 +32685,7 @@ show(wifiEntry&&window.Wifi&&!pcSession?3:0)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-373";
+  var BUILD="1219-374";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

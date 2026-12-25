@@ -21,6 +21,19 @@ async function rounds(host,owner,guest){
     await tap(owner,'mpStart')
     await Promise.all([engine,owner,guest].map(p=>wait(p,battle=>
       G.multi&&mp.phase===(battle?'seekPhase':'hidePhase')&&!!duel===battle,!!kills)))
+    if(!cycle){
+      const before=await guest.evaluate(()=>{
+        const old=pcSession.link;
+        // Drop all incoming traffic until the app replaces this connection.
+        old.receive=()=>{};old.last=Date.now()-11000;
+        return [mp.myId,mp.roomCode,mp.lastStart.round,old.id]
+      })
+      await wait(guest,old=>pcSession?.link&&pcSession.link.id!==old&&!pcSession.resuming,before[3])
+      assert.deepEqual(await guest.evaluate(()=>[mp.myId,mp.roomCode,mp.lastStart.round]),before.slice(0,3))
+      await wait(guest,()=>pcSession.lastSample!=null)
+      assert.equal(await engine.evaluate(()=>mp.players.length),3)
+      console.log('PASS automatic transport recovery, same seat and round, no duplicate player')
+    }
     // Set up the result only in the authoritative frame. Its regular end retry
     // and both client result screens must still credit each round just once.
     await engine.evaluate(scores=>{
@@ -74,10 +87,12 @@ async function board(p,id,expected){
 async function run(){
   const errors=[],server=relay(errors)
   let host,browser
+  const fs=require('node:fs'),path=require('node:path'),dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'profile-'))
+  const visitFile=path.join(dir,'players.sqlite')
   try{
     await once(server,'listening')
     const broker='ws://127.0.0.1:'+server.address().port+'/mqtt'
-    host=await boot({testKey,namespace,brokers:[broker],errors})
+    host=await boot({testKey,namespace,brokers:[broker],errors,visitFile})
     await host.page.evaluate(()=>{window.RTCPeerConnection=undefined})
     await host.page.context().grantPermissions(['local-network-access'],{origin:'https://localhost'})
     await wait(host.page,()=>pcStatus().brokers===1)
@@ -88,12 +103,43 @@ async function run(){
       const c=document.createElement('canvas');c.width=c.height=32
       mpSetAvatar(c.toDataURL('image/jpeg'))
     })
+    await guest.evaluate(()=>{
+      const art=mpPaintSnapshot(paintParts)
+      localStorage.setItem('dm.outfits.1',JSON.stringify({0:{art,pending:1}}))
+    })
+    await guest.reload()
+    await wait(guest,()=>window.gameReady&&pcDirectory&&!JSON.parse(localStorage.getItem('dm.outfits.1'))[0].pending)
+    await guest.evaluate(()=>{
+      localStorage.removeItem('dm.outfits.1')
+      const c=document.createElement('canvas');c.width=c.height=32
+      mpSetAvatar(c.toDataURL('image/jpeg'))
+    })
+    await guest.locator('#myBook summary').tap()
+    await tap(guest,'recoverPaint')
+    await wait(guest,()=>!!JSON.parse(localStorage.getItem('dm.outfits.1'))?.[0]?.art.head)
+    await guest.locator('#myBook summary').tap()
+    console.log('PASS private outfit upload and restore through encrypted lobby link')
     await rounds(host.page,owner,guest)
+    for(const [p,expected] of [[owner,5],[guest,4]]){
+      await p.locator('#myBook summary').tap()
+      await wait(p,()=>$('myStats').querySelectorAll('div').length===4)
+      const stats=await p.locator('#myStats').innerText()
+      assert(stats.includes('擊殺 '+expected),stats)
+      assert(stats.includes('完美躲藏 '+(p===guest?2:0)),stats)
+      await p.locator('#myBook summary').tap()
+    }
+    const db=new (require('node:sqlite').DatabaseSync)(visitFile,{readOnly:true})
+    const net=db.prepare('SELECT sum(samples) n,sum(reconnects) r FROM latency').get()
+    db.close()
+    assert(net.n>0&&net.r===1,JSON.stringify(net))
+    console.log('PASS private history, network samples and recovery totals')
     const hides=[['Max',2]],kills=[['Ivy',5],['Max',4]]
     await board(guest,'perfect',hides)
     await board(guest,'kill',kills)
     await guest.close()
     const fresh=await phone('Lee')
+    await fresh.locator('#myBook summary').tap()
+    await wait(fresh,()=>$('myStats').textContent.includes('還沒有戰績'))
     await board(fresh,'kill',kills)
     await board(fresh,'perfect',hides)
     assert.deepEqual(errors,[])
@@ -103,6 +149,8 @@ async function run(){
     if(host)await host.browser.close()
     for(const peer of server.clients)peer.terminate()
     server.close()
+    for(const suffix of ['','-shm','-wal'])fs.rmSync(visitFile+suffix,{force:true})
+    fs.rmdirSync(dir)
   }
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

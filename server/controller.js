@@ -132,8 +132,10 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   }
   async function finishScores(code,m){
     // Only the local simulation's private port may commit a round, never a client request.
-    if(!m.round||!m.rows?.length)return;
-    if(await window.recordScores(code+":"+m.round,m.rows)){
+    if(!m.round||!m.rows)return;
+    const room=rooms.get(code);
+    if(m.detail)for(const p of m.detail.players)p.token=room.people.get(p.id)?.profile;
+    if(await window.recordScores(code+":"+m.round,m.rows,m.detail)&&m.rows.length){
       await signed("text/all",JSON.stringify({kind:"rankChanged",board:m.rows[0].hides?"hide":"kill",revision:A.random()}));
     }
   }
@@ -264,7 +266,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
           startup.prepared++;startup.lastReadyMs=Math.round(performance.now()-started);
           room.api={
             status:()=>status,listing:full=>full?listing:listing&&{...listing,withAvatars:false,members:listing.members.map(p=>({...p,avatar:null}))},
-            remove:id=>post("remove",id),sync:id=>post("sync",id),repeat:id=>post("repeat",id),packet:(id,d)=>post("packet",id,d),
+            remove:id=>post("remove",id),sync:id=>post("sync",id),repeat:id=>post("repeat",id),packet:(id,d,direct)=>post("packet",id,d,direct),resume:id=>post("resume",id),
             check:(...args)=>new Promise(resolve=>{
               const t=setTimeout(()=>resolve(null),room.opening?1500:7500);
               check=v=>{clearTimeout(t);resolve(v)};post("check",...args);
@@ -356,6 +358,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     c.registering=true;
     const token=req.pass;
     if(!/^[a-f0-9]{32}$/.test(token)||typeof req.name!=="string")return reject(c,"連線資料錯誤");
+    if(typeof req.profile==="string"&&/^[a-f0-9]{32}$/.test(req.profile))c.profile=req.profile;
     if(!req.code)return create(c,req,token);
     const r=rooms.get(req.code);
     if(!r||r.opening)return reject(c,"房間已結束或房號錯誤");
@@ -385,6 +388,28 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     c.nextOffer=now+((c.tries=(c.tries||0)+1)<4?8500:25000);
     c.negotiate("start").catch(()=>{});
   }
+  // Rebind only an existing seat with its secret. No public nickname lookup,
+  // no leave/join, no role or preparation reset, no creation on timeout.
+  function resume(c,req){
+    const room=rooms.get(req.code),id=room?.tokens.get(req.pass),old=room?.people.get(id);
+    if(!old||old.closed||old.player!==req.player||!id){
+      c.relay(JSON.stringify({resumed:false}));return;
+    }
+    c.profile=old.profile;
+    detach(old,false);
+    c.player=id;c.room=room;room.people.set(id,c);
+    c.relay(JSON.stringify({resumed:true}));
+    room.api.resume(id);offerDirect(c,Date.now());
+  }
+  let profileBudget=12;
+  async function profileRequest(c,req){
+    if(c.profileUsed||profileBudget<=0)return;
+    c.profileUsed=true;profileBudget--;
+    try{
+      const result=await window.privateProfile(req.token,req.op,req.slot,req.art);
+      if(!c.closed)c.relay(JSON.stringify({profileResult:result}));
+    }finally{setTimeout(()=>{if(!c.room)detach(c,false)},2500)}
+  }
   function handle(c,data){
     if(c.closed)return;
     const now=Date.now();
@@ -392,8 +417,13 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     c.count++;c.bytes+=data.length;
     if(c.count>110||c.bytes>650000)return;
     if(!c.room){
-      if(typeof data!=="string"||data.length>43000)return;
+      if(typeof data!=="string"||data.length>361000)return;
       const req=JSON.parse(data);
+      if(c.challenge&&req.profileRequest===c.challenge){
+        profileRequest(c,req).catch(()=>console.error("private profile unavailable"));return;
+      }
+      if(data.length>43000||c.profileUsed)return;
+      if(c.challenge&&req.resume===c.challenge){resume(c,req);return}
       if(req.color===c.challenge&&c.challenge){window.colorDesk.handle(c,req);return}
       if(req.siege===c.challenge){window.siegeDesk.handle(c,req).catch(console.error);return}
       if(req.join===c.challenge)register(c,req).catch(e=>{console.error("join",String(e));detach(c,true)});
@@ -405,9 +435,12 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
       }
       return;
     }
+    if(typeof data==="string"&&data.startsWith('{"resume":')&&JSON.parse(data).resume===c.challenge){
+      c.relay(JSON.stringify({resumed:true}));return;
+    }
     if(data==="leave"){detach(c,true);return}
     if(data==="resync"){if(now-(c.resynced||0)>1500){c.resynced=now;c.room.api.sync(c.player)}return}
-    if(c.room.people.get(c.player)===c)c.room.api.packet(c.player,data);
+    if(c.room.people.get(c.player)===c)c.room.api.packet(c.player,data,c.direct());
   }
   async function inbound(ws,id,bytes){
     if(!/^[a-f0-9]{32}\/[a-f0-9]{32}$/.test(id))return;
@@ -491,7 +524,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     for(const [id,v] of photoUpdates)if(now-v.at>30000)photoUpdates.delete(id);
     for(const [id,t] of recent)if(now-t>10000)recent.delete(id);
     historyBudget=Math.min(16,historyBudget+6);
-    rankBudget=Math.min(16,rankBudget+8);
+    rankBudget=Math.min(16,rankBudget+8);profileBudget=Math.min(12,profileBudget+4);
     for(const [id,t] of posted)if(now-t>3000)posted.delete(id);
     for(const c of links.values()){
       if(!c)continue;

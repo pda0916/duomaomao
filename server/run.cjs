@@ -34,14 +34,22 @@ function openVisits(file){
   const salt=db.prepare('SELECT salt FROM settings WHERE id=1').get().salt
   const key=id=>crypto.createHmac('sha256',salt).update(id).digest('hex')
   const valid=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(id)
-  // Visits stay memory-only for photos. Preserve one public thumbnail per chat sender,
-  // never by nickname, never a full-size image or a copy for every message.
+  const records=require('./records.cjs').records(db,key)
   const validPhoto=a=>typeof a==='string'&&a.length<=1800&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(a)
   const hasChat=db.prepare('SELECT 1 FROM lobby_chat WHERE sender=? LIMIT 1')
-  const putPhoto=db.prepare(`INSERT INTO chat_portraits(sender,avatar) VALUES(?,?)
-    ON CONFLICT(sender) DO UPDATE SET avatar=excluded.avatar WHERE avatar<>excluded.avatar`)
-  const removePhoto=db.prepare('DELETE FROM chat_portraits WHERE sender=?')
-  const portraits=new Map()
+  const putPhoto=db.prepare(`INSERT INTO portraits(player,avatar) VALUES(?,?)
+    ON CONFLICT(player) DO UPDATE SET avatar=excluded.avatar WHERE avatar<>excluded.avatar`)
+  const removePhoto=db.prepare('DELETE FROM portraits WHERE player=?')
+  const getPhoto=db.prepare('SELECT avatar FROM portraits WHERE player=?')
+  const photo=player=>getPhoto.get(player)?.avatar
+  // Migrate legacy chat thumbnails once, using the same salted key as visits.
+  db.exec('BEGIN')
+  try{
+    for(const row of db.prepare('SELECT sender,avatar FROM chat_portraits').iterate())
+      if(validPhoto(row.avatar))putPhoto.run(key(row.sender),row.avatar)
+    db.exec('DELETE FROM chat_portraits;COMMIT')
+  }catch(e){db.exec('ROLLBACK');throw e}
+  const removed=new Set()
   const gap=15000
   const save=db.prepare(`INSERT INTO visits(player,name,login,seen) VALUES(?,?,?,?)
     ON CONFLICT(player) DO UPDATE SET name=excluded.name,
@@ -58,10 +66,10 @@ function openVisits(file){
   const count=db.prepare('SELECT count(*) AS n FROM visits WHERE seen>=?')
   const total=db.prepare('SELECT count(*) AS n FROM visits')
   // Server insertion order provides a stable cursor even for equal or out-of-order timestamps.
-  const chatColumns=`seq,id,sender AS "from",name,text,ts,
-    (SELECT avatar FROM chat_portraits WHERE sender=lobby_chat.sender) AS avatar`
+  const chatColumns='seq,id,sender AS "from",name,text,ts'
   function chatRecord(row){
-    if(!row.avatar)delete row.avatar
+    const avatar=photo(key(row.from))
+    if(avatar)row.avatar=avatar
     return {kind:'msg',...row}
   }
   const writeChat=db.prepare('INSERT INTO lobby_chat(id,sender,name,text,ts) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING')
@@ -131,8 +139,9 @@ function openVisits(file){
       }
       else return JSON.parse(loadHero.get(id)?.data||'null')
     },
-    recordScores(round,rows){
-      if(!chatField(round,256)||!Array.isArray(rows)||!rows.length||rows.length>8)return false
+    profile:records.request,
+    recordScores(round,rows,detail){
+      if(!chatField(round,256)||!Array.isArray(rows)||(!rows.length&&!detail)||rows.length>8)return false
       for(const row of rows){
         if(typeof row?.name!=='string'||!chatField(row.name.trim(),12)||
            (row.hides!==0&&row.hides!==1)||!Number.isInteger(row.kills)||row.kills<0||
@@ -142,6 +151,7 @@ function openVisits(file){
       db.exec('BEGIN')
       try{
         const inserted=markRound.run(round).changes===1
+        if(inserted&&detail)records.finish(round,detail)
         if(inserted)for(const {name,hides,kills} of rows){
           if(hides)addScore.run('hide',name.trim(),hides)
           if(kills)addScore.run('kill',name.trim(),kills)
@@ -156,7 +166,7 @@ function openVisits(file){
       page=Math.min(page,Math.max(0,Math.ceil(total/10)-1))
       return {kind,page,total,rows:getScores.all(kind,page*10).map(row=>{
         const matches=rankPlayers.all(row.name)
-        const avatar=matches.length===1&&portraits.get(matches[0].player)
+        const avatar=matches.length===1&&photo(matches[0].player)
         return avatar?{...row,avatar}:{...row}
       })}
     },
@@ -167,8 +177,7 @@ function openVisits(file){
       if(changes){
         // A thumbnail may arrive before the first post, or attached to the post itself.
         const p=key(m.from)
-        const avatar=portraits.has(p)?portraits.get(p):m.avatar
-        if(validPhoto(avatar))putPhoto.run(m.from,avatar)
+        if(!removed.has(p)&&!photo(p)&&validPhoto(m.avatar))putPhoto.run(p,m.avatar)
       }
       return {inserted:changes===1,message:chatRecord(getChat.get(m.id))}
     },
@@ -193,13 +202,14 @@ function openVisits(file){
     portrait(id,avatar){
       if(!valid(id)||!(avatar===null||validPhoto(avatar)))return false
       const player=key(id)
-      portraits.delete(player)
-      portraits.set(player,avatar)
-      if(portraits.size>512)portraits.delete(portraits.keys().next().value)
-      if(!hasChat.get(id))return false
-      if(avatar)putPhoto.run(id,avatar)
-      else removePhoto.run(id)
-      return true
+      removed.delete(player)
+      if(avatar){if(photo(player)!==avatar)putPhoto.run(player,avatar)}
+      else{
+        if(photo(player))removePhoto.run(player)
+        removed.add(player)
+        if(removed.size>512)removed.delete(removed.keys().next().value)
+      }
+      return !!hasChat.get(id)
     },
     page(id,page,now=Date.now(),filter='all',search='',knownPhotos=[]){
       if(!valid(id)||!Number.isSafeInteger(page)||page<0||page>1000000||
@@ -210,7 +220,7 @@ function openVisits(file){
         rows:rows.slice(0,20).map(({player,...row})=>{
           row.me=Number(player===viewer)
           row.tag=crypto.createHmac('sha256',salt).update('roster:'+viewer+':'+player).digest('hex').slice(0,20)
-          const avatar=!row.me&&portraits.get(player)
+          const avatar=!row.me&&photo(player)
           if(avatar){
             // Keep the revision viewer-specific, like the anonymous row tag.
             row.avatarRev=crypto.createHmac('sha256',salt).update(row.tag+avatar).digest('hex').slice(0,20)
@@ -267,8 +277,11 @@ async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
     await page.goto('https://localhost/')
     const visits=openVisits(testKey?(visitFile||':memory:'):path.join(dir,'players.sqlite'))
     browser.once('disconnected',()=>visits.close())
-    await page.exposeBinding('recordScores',({frame},round,rows)=>{
-      if(frame===page.mainFrame())return visits.recordScores(round,rows)
+    await page.exposeBinding('privateProfile',({frame},token,op,slot,art)=>{
+      if(frame===page.mainFrame())return visits.profile(token,op,slot,art)
+    })
+    await page.exposeBinding('recordScores',({frame},round,rows,detail)=>{
+      if(frame===page.mainFrame())return visits.recordScores(round,rows,detail)
     })
     await page.exposeBinding('scorePage',({frame},kind,n)=>{
       if(frame===page.mainFrame())return visits.scorePage(kind,n)
@@ -308,7 +321,7 @@ if(require.main===module){
     const status=path.join(dir,'status.json')
     const log=(s)=>fs.writeFileSync(status,JSON.stringify({time:new Date().toISOString(),pid:process.pid,...s},null,2))
     const wait=ms=>new Promise(ok=>setTimeout(ok,ms))
-    let current,stop=false
+    let current,stop=false,backupRunning=false,backupAt=0,backupState='pending'
     for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{stop=true;current?.close().catch(()=>{})})
     while(!stop){
       try{
@@ -320,7 +333,14 @@ if(require.main===module){
             const timer=setTimeout(()=>no(Error('watchdog timeout')),30000)
             page.evaluate(()=>window.pcStatus()).then(ok,no).finally(()=>clearTimeout(timer))
           })
-          log({state:data.brokers?'ready':'connecting',...data,errors:errors.length})
+          if(!backupRunning&&Date.now()>=backupAt&&!data.rooms.length){
+            backupRunning=true
+            require('./records.cjs').dailyBackup(path.join(dir,'players.sqlite'))
+              .then(()=>{backupState='ok';backupAt=Date.now()+15*60000})
+              .catch(()=>{backupState='failed';backupAt=Date.now()+60000})
+              .finally(()=>{backupRunning=false})
+          }
+          log({state:data.brokers?'ready':'connecting',...data,backup:backupState,errors:errors.length})
           await wait(3000)
         }
       }catch(err){log({state:'retrying',message:String(err.message).slice(0,130)})}
