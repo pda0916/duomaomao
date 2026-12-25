@@ -14,8 +14,7 @@
   const api=window.GameAssets ||= {};
   const screen=window.assetBoot;
   if(!screen||api.navigation)return;
-  screen.idle();
-  const {signal,invite}=screen;
+  const {invite}=screen;
   const base=new URL("assets/",location.href);
   const cacheReady=Promise.resolve().then(()=>caches.open("duomaomao-assets:"+base.href)).catch(()=>null);
   api.extraFiles=[
@@ -44,8 +43,8 @@
     const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",await blob.arrayBuffer()));
     return Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("")===hash;
   }
-  async function download(url,size,signal,progress){
-    const r=await fetch(url,{signal,cache:"no-store"});
+  async function download(url,size,signal,progress,priority){
+    const r=await fetch(url,{signal,cache:"no-store",priority});
     if(!r.ok)throw Error("Missing game data");
     if(!r.body?.getReader)return r.blob();
     const reader=r.body.getReader(),parts=[];
@@ -63,7 +62,7 @@
     }catch(e){reader.cancel().catch(()=>{});throw e}
   }
   // Read and verify only the requested file. Never pin the blobs of other maps.
-  async function load([name,size,hash],signal,{progress,localOnly,persist}={}){
+  async function load([name,size,hash],signal,{progress,localOnly,persist,priority="auto"}={}){
     const url=new URL(name+"?id="+hash,base);
     const cache=await cacheReady;
     if(signal.aborted||persist&&!cache)return null;
@@ -84,7 +83,7 @@
     const attempts=name.endsWith(".pack")?2:1;
     for(let n=0;n<attempts;n++){
       try{
-        const data=await download(n?new URL(name,base):url,size,signal,progress);
+        const data=await download(n?new URL(name,base):url,size,signal,progress,priority);
         if(signal.aborted)return null;
         if(await valid(data,size,hash)){blob=data;break}
       }catch(error){
@@ -106,18 +105,18 @@
     return blob;
   }
   async function start(){
-    const nav=files[0];
-    screen.progress("正在檢查地圖",0,nav[1]);
-    if(!invite)screen.watchdog();
-    // A direct invitation must not wait for the maps or navigation download.
-    const blob=await load(nav,signal,{localOnly:invite,progress:bytes=>{
-      screen.watchdog();
-      screen.progress("正在下載導航資料",bytes,nav[1]);
-    }});
-    if(blob&&!signal.aborted){
-      api.navigation=JSON.parse(await blob.text());
-      screen.progress("正在準備地圖",nav[1],nav[1]);
-    }
+    // Navigation is optional. Do not hold the lobby or other downloads on it.
+    const ctl=new AbortController();
+    let timer;
+    const touch=()=>{
+      clearTimeout(timer);
+      timer=setTimeout(()=>ctl.abort(),12000);
+    };
+    touch();
+    try{
+      const blob=await load(files[0],ctl.signal,{localOnly:invite,progress:touch,priority:"low"});
+      if(blob&&!ctl.signal.aborted)api.navigation=JSON.parse(await blob.text());
+    }finally{clearTimeout(timer)}
   }
   const active=new Set();
   let bulk=null;

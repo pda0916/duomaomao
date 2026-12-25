@@ -8,9 +8,10 @@ const ua="Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605
 async function run(){
  const browser=await chromium.launch({channel:"msedge",args:["--mute-audio","--disable-background-networking"]})
  try{
-  for(const mode of ["audio","wifi","frames","arena","navigation","broken"]){
+  for(const mode of ["audio","wifi","frames","arena","assets","navigation","broken"]){
    const errors=[],held=[]
-   let release
+   let release,arrive
+   const arrived=new Promise(r=>arrive=r)
    const gate=new Promise(r=>release=r)
    const p=await browser.newPage({userAgent:ua,isMobile:true,hasTouch:true,viewport:{width:320,height:493},serviceWorkers:"block"})
    const wait=fn=>p.waitForFunction(fn,null,{polling:100,timeout:23000})
@@ -28,8 +29,9 @@ async function run(){
      if(!name)return r.fulfill({contentType:"text/html; charset=utf-8",body:html})
      if(!files.has(name))return r.abort()
      if((mode==="audio"&&name==="water-bank.js")||(mode==="wifi"&&["wifi.css","wifi-offline.js"].includes(name))||
-        (mode==="arena"&&name==="arena.js")||(mode==="navigation"&&name==="assets/navigation.json")){
-       held.push(name);await gate
+        (mode==="arena"&&name==="arena.js")||(mode==="assets"&&name==="game-assets.js")||
+        (mode==="navigation"&&name==="assets/navigation.json")){
+       held.push(name);arrive();await gate
      }
      if(!p.isClosed())await r.fulfill({path:path.join(root,name)}).catch(()=>{})
    })
@@ -42,14 +44,17 @@ async function run(){
        console.log("PASS visible retry on game initialization failure")
        continue
      }
-     if(mode==="navigation"){
-       await wait(()=>document.querySelector("#bootSkip:not(:disabled)")&&window.gameReady)
-       await p.locator("#bootSkip").tap()
-       assert(await p.evaluate(()=>assetBoot.signal.aborted))
+     if(mode==="navigation"||mode==="assets"){
+       let timer
+       try{await Promise.race([arrived,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error("missing "+mode)),15000))])}
+       finally{clearTimeout(timer)}
      }else await wait(()=>window.GameAssets?.navigation)
      await wait(()=>window.gameReady)
      await wait(()=>!document.querySelector("#bootCover"))
-     if(!["frames","broken"].includes(mode))assert(held.length,"no stalled download in "+mode)
+     if(mode==="navigation"||mode==="assets"){
+       assert(!await p.evaluate(()=>!!window.GameAssets?.navigation))
+     }
+     if(mode!=="frames")assert(held.length,"no stalled download in "+mode)
      if(mode==="wifi")assert(!await p.evaluate(()=>window.domFinished))
      if(mode==="arena")assert(!await p.evaluate(()=>!!window.Arena))
      for(const n of [1,2,0]){
@@ -62,13 +67,13 @@ async function run(){
        assert(await p.locator("#wifiWait").isVisible())
      }
      release()
-     await wait(()=>window.domFinished&&window.Arena&&window.Wifi)
+     await wait(()=>window.domFinished&&window.Arena&&window.Wifi&&window.GameAssets?.navigation)
      if(mode==="wifi")await wait(()=>Wifi.quiet()&&document.getElementById("wifiWait").hidden)
      if(mode==="arena")assert(await p.evaluate(()=>pcInbox.startsWith(Arena.root+"out/")))
      assert.deepEqual(errors,[])
      console.log("PASS",mode,"menu interactive on 320 x 493")
    }catch(e){
-     console.error(mode,await p.evaluate(()=>[window.gameReady,window.domFinished,document.getElementById("bootLabel")?.textContent,document.getElementById("bootPct")?.textContent,document.querySelector(".homeGrid")?.dataset.view]),errors.slice(0,2),held)
+     console.error(mode,await p.evaluate(()=>[window.gameReady,window.domFinished,document.getElementById("bootLabel")?.textContent,document.querySelector(".homeGrid")?.dataset.view]),errors.slice(0,2),held)
      throw e
    }finally{release();await p.close()}
   }

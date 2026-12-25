@@ -107,21 +107,16 @@ async function run(){
     assert.deepEqual(requests,[])
     assert(await p.evaluate(async()=>!!await GameAssets.prepare("harbor")))
     assert.deepEqual(requests,["harbor.bin"])
-    pause("navigation.json")
+    const navPending=pause("navigation.json")
     await open()
-    const mb=n=>(n/1e6).toFixed(1)
-    const bytes=data.map(name=>fs.statSync(path.join(root,"assets",name)).size)
-    await p.waitForFunction(size=>document.querySelector("#bootSkip:not(:disabled)")&&document.querySelector("#bootSize").textContent.includes(size),"0.0 / "+mb(bytes[0]))
-    const box=await p.locator("#bootSkip").boundingBox()
-    assert(box.y>0&&box.y+box.height<=530)
-    if(process.env.BOOT_SCREENSHOT)await p.screenshot({path:process.env.BOOT_SCREENSHOT})
-    await p.tap("#bootSkip")
+    await navPending
     await finish()
-    assert(await p.evaluate(()=>assetBoot.signal.aborted))
+    assert(await p.isVisible("#mpName"))
+    assert(!await p.evaluate(()=>!!GameAssets.navigation))
+    if(process.env.BOOT_SCREENSHOT)await p.screenshot({path:process.env.BOOT_SCREENSHOT})
     release()
     mode="normal"
-    await open()
-    await finish()
+    await p.evaluate(()=>GameAssets.ready)
     assert.deepEqual(requests,["navigation.json"])
     assert.equal(await p.evaluate(()=>Object.keys(GameAssets.navigation.maps).length),19)
     assert(await p.evaluate(async()=>!!await GameAssets.prepare("harbor")))
@@ -149,6 +144,7 @@ async function run(){
     assert.deepEqual(requests,[])
     await open()
     await finish()
+    await p.evaluate(()=>GameAssets.ready)
     assert.deepEqual(requests,[])
     await p.evaluate(async()=>{
       rememberSoloBattle("park")
@@ -163,6 +159,7 @@ async function run(){
     mode="corrupt"
     await open("?quota")
     await finish()
+    await p.evaluate(()=>GameAssets.ready)
     assert.deepEqual(requests,["navigation.json"])
     assert(await p.evaluate(async()=>!await GameAssets.prepare("park")&&!!await GameAssets.prepare("harbor")))
     assert.equal(await p.evaluate(()=>GameAssets.downloadAll()),false)
@@ -171,7 +168,7 @@ async function run(){
       if(!plannedField.ready||plannedField.prebuilt)throw Error("fallback")
     })
     assert.deepEqual(errors,[])
-    console.log("PASS invite, skip, on-demand loads, cancel, opt-in full cache, six full-detail fields, warm starts, fallback and private browsing")
+    console.log("PASS invite, background navigation, on-demand loads, cancel, opt-in full cache, six full-detail fields, warm starts, fallback and private browsing")
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})
