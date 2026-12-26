@@ -112,6 +112,15 @@ function controls(){
       p.jump=0
       const old=G.timeLeft,random=Math.random
       try{
+        // A full coat still hides a stationary guest, but not one running right past the ghost.
+        Math.random=()=>.99
+        const close={x:0,y:0,z:-1.4,face:0}
+        check(!visibleClue(close,0,targets),'stationary paint')
+        p.run=1
+        check(visibleClue(close,0,targets)?.seen==='b','visible runner')
+        check(!visibleClue(close,Math.PI,targets),'runner behind')
+        p.run=0
+        check(!visibleClue(close,0,targets),'stopped paint')
         Math.random=()=>.01
         G.timeLeft=180
         check(scanPatrol(ai,ghost,Math.PI,1)==='walk','behind aim')
