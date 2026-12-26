@@ -27,7 +27,7 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     if(!leader())return null;
     const members=mp.players.map(p=>({name:p.name,slot:p.slot,seeker:mpIsSeekerId(p.id),bot:!!p.bot,avatar:full&&mp.phase==="lobby"?p.avatar:null}));
     return {code,hostId:host,hostName:leader().name,phase:ending?"lobby":mp.phase,players:members.length,members,withAvatars:full,
-      battle:!!mp.battle,seekerName:mpSeekerNames().join("、"),ghostCount:mp.ghostCount,mapName:mpRoomMapName()};
+      battle:!!mp.battle,seekerName:mpSeekerNames().join("、"),ghostCount:mp.ghostCount,mapName:mpListingMapName()};
   }
   function send(m,to,except){
     mpStampTimerMsg(m);mpRoundMsg(m);
@@ -114,7 +114,7 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     if(mp.players.some(p=>p.name===name.slice(0,12))||Object.values(mp.awayPlayers).some(p=>p.id!==id&&p.name===name.slice(0,12)))return "暱稱已使用，請換一個暱稱";
     return "";
   }
-  async function join(id,name,avatar,map,supportsMaps,supportsDelta,supportsWarm){
+  async function join(id,name,avatar,map,supportsMaps,supportsDelta,supportsWarm,shuffleMap=false){
     if(ending)await ending;
     // A check can finish just before the host presses Start.
     if(preparing&&!preparing.humans.has(id)){evict(id,"房間正在準備開局，請稍後再加入。");return}
@@ -125,7 +125,10 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     if(supportsDelta)mp.deltaPeers.add(id);else mp.deltaPeers.delete(id);
     if(supportsMaps)modernMaps.add(id);else modernMaps.delete(id);
     photoRev++;
-    if(!mp.players.length&&mapAllowed(map,false))useHostMap(map);
+    if(!mp.players.length&&mapAllowed(map,false)){
+      useHostMap(map);
+      mp.shuffleMap=shuffleMap;
+    }
     if(!mp.players.length)mpSetSeekerIds([id]);
     const p=player(id);
     const captain=leader()?.id||id;
@@ -314,7 +317,8 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
           send({type:"pcCancel",key:preparedThrough,message:"本次準備已取消，請房主重新開始。"},id);
         }
       }
-      if(m.type==="ping"&&mp.phase==="lobby"&&Number.isInteger(m.photoRev)&&m.photoRev!==photoRev){
+      if(m.type==="ping"&&mp.phase==="lobby"&&
+         ((Number.isInteger(m.photoRev)&&m.photoRev!==photoRev)||(Number.isInteger(m.editSeq)&&m.editSeq<editSeq))){
         send(mpLobbyMsg(),id);
       }
       if(m.type==="ping"&&G.multi){

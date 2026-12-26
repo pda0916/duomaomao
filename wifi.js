@@ -233,7 +233,7 @@
   function loadQR(){
     if(window.WifiQR&&window.WifiQRCodec)return Promise.resolve();
     if(!qrLoad)qrLoad=Promise.all(["vendor/qr.min.js","wifi-qr.js"].map(file=>new Promise((ok,fail)=>{
-      const script=document.createElement("script");script.src=file+"?v=1219-384";
+      const script=document.createElement("script");script.src=file+"?v=1219-385";
       script.onload=ok;script.onerror=()=>fail(Error("無法載入掃碼工具，請先連上網路儲存離線遊戲。"));
       document.head.append(script);
     }))).catch(e=>{qrLoad=null;throw e});
@@ -438,7 +438,7 @@
     if(!currentPeer(ctx)||!hosting()||ctx.code!==mp.roomCode)return drop(ctx);
     if(ctx.dc?.readyState!=="open")return;
     const info=JSON.stringify(["room",ctx.code,mpName().slice(0,12),mp.players.filter(p=>!p.bot).length,
-      !!mp.battle,mpRoomMapName().slice(0,32)]);
+      !!mp.battle,mpListingMapName().slice(0,32)]);
     if(!force&&info===ctx.last)return;
     try{ctx.dc.send(info);ctx.last=info}catch{drop(ctx)}
   }
@@ -674,7 +674,8 @@
     el("wifiInvite").textContent=full?"房間已滿":"＋ 邀請朋友";
     el("wifiScan").hidden=active||other;
     el("wifiActions").classList.toggle("one",active||other);
-    const world=active?fieldByName(mpRoomMapName()):selectedUserMap();
+    const world=active?(mp.phase==="lobby"&&mp.shuffleMap?
+      {name:"隨機地圖",thumb:shufflePoster}:fieldByName(mpRoomMapName())):selectedUserMap();
     const title=other?"已有多人房間":active?(target?.name||"連線中")+(target?.host?" · 房主":target?" · 玩家":""):mpName();
     const key=JSON.stringify([title,active,other,world?.name,mp.battle,mp.roomCode,people.length,me]);
     if(card.dataset.key===key)return;

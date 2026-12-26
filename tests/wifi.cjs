@@ -250,6 +250,7 @@ async function run(){
   }
   if(share)await host.setViewportSize({width:320,height:548})
   await snap(host,"wifi-home")
+  if(radar)await host.evaluate(()=>{shuffleMaps.room=true})
   await host.tap("#nearbyCreate")
   assert(await host.locator("#wifiRoomSlot #mpRoomBox").isVisible())
   async function switchPrompt(p,tab,label){
@@ -280,6 +281,7 @@ async function run(){
       assert.equal(await room.count(),1,"Room was listed multiple times")
       const text=await room.innerText()
       assert(text.includes(names[0])&&text.includes(code),"Missing host or room code")
+      assert(text.includes("隨機地圖"),"Radar exposed the last fixed selection")
       assert.equal(await host.evaluate(()=>mp.players.length),pages.length-1,"A probe took a seat")
       assert(await p.evaluate(()=>!WifiGame.active()&&!mp.roomCode),"Guest joined without tapping")
     }
@@ -418,6 +420,18 @@ async function run(){
     console.log("Paired",pages.length)
   }
   const guest=pages[1]
+  if(radar){
+    const checkMap=name=>Promise.all(pages.map(p=>p.waitForFunction(name=>
+      $("mpRoomMapName").textContent.includes(name)&&$("nearbyCard").textContent.includes(name),name,{timeout:6000})))
+    await checkMap("隨機地圖")
+    await host.tap("#mpRoomMap")
+    await host.tap("#mpRoomMapPicker [data-map=office2]")
+    await checkMap("辦公室")
+    await host.tap("#mpRoomMap")
+    await host.tap("#mpRoomMapPicker .randomMap")
+    await checkMap("隨機地圖")
+    console.log("PASS Wi-Fi radar, late guest, fixed and random room cards")
+  }
   await switchPrompt(guest,1,'單人')
   await snap(guest,'wifi-switch-guest')
   await guest.tap('#wifiStay')
@@ -553,6 +567,11 @@ async function run(){
   await switchPrompt(guest,1,'單人')
   await host.tap("#mpStart")
   for(const p of pages)await p.waitForFunction(()=>G.multi&&mp.battle&&duel)
+  if(radar){
+    const map=await host.evaluate(()=>currentBase)
+    assert.notEqual(map,"office2")
+    for(const p of pages)assert.equal(await p.evaluate(()=>currentBase),map)
+  }
   assert(!await guest.locator('#wifiSwitch').isVisible(),'Switch prompt covered gameplay')
   await mqtt.closed()
   await blockInternet()
@@ -568,6 +587,7 @@ async function run(){
   for(const p of pages)await p.waitForFunction(()=>mp.phase==="lobby"&&!G.multi&&mp.welcomed)
   await host.tap("#ruleHide")
   await guest.waitForFunction(()=>!mp.battle)
+  if(radar)for(const p of pages)assert.match(await p.locator("#mpRoomMapName").textContent(),/隨機地圖/)
   await host.tap("#mpStart")
   for(const p of pages)await p.waitForFunction(()=>G.multi&&mp.phase==="hidePhase")
   for(const p of pages)assert.equal(await p.evaluate(()=>attempts),0)

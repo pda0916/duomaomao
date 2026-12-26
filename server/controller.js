@@ -376,7 +376,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     const prev=r.people.get(id);
     if(prev)detach(prev,false);
     c.room=r;c.player=id;r.people.set(id,c);r.tokens.set(token,id);
-    r.api.join(id,req.name,req.avatar,req.code?null:req.map,currentFields,req.delta===1,req.warm===1);
+    r.api.join(id,req.name,req.avatar,req.code?null:req.map,currentFields,req.delta===1,req.warm===1,!req.code&&req.shuffleMap===true);
     change();
     c.last=Date.now();
     offerDirect(c,c.last);

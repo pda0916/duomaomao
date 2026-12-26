@@ -41,6 +41,7 @@
       hostReady: isHost, welcomed: isHost, resumeId: null
     });
     if (isHost) {
+      mp.shuffleMap=shuffleMaps.room;
       useHostMap(selectedMapId);
       mp.players = [{id: HOST, name: mpName(), slot: 0, host: true, avatar: myAvatar || null}];
       mpSetSeekerIds([HOST]);
