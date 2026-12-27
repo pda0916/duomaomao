@@ -6,7 +6,8 @@
   const sheet=$("runMode"),panel=$("runOnline"),info=$("runTeamInfo"),key="homeRun.team.highest";
   let link,room,course,friends,carry,entry,previous,transition=false,seq=0,lastPose=null;
   let timer,lastCommand=0,nextPose=0,repeatPose=0,started=0,settled=0,clock=0,followId;
-  const received=new Map(),pendingKills=new Set();
+  const received=new Map(),pendingKills=new Set(),pendingTakes=new Map();
+  const rules=2;
   function status(value){$("runStatus").textContent=value}
   function owner(){return room&&room.me===room.host}
   function message(op,extra={},motion=false){
@@ -105,7 +106,7 @@
       try{packet(m)}catch(e){console.error("Adventure room",e);leave("載入合作關卡失敗，請重新加入。")}
     },reason=>{if(session===link)leave(reason)});
     link=session;
-    link.send(host?{op:"create",name,level,listed:true}:{op:"join",name,code,invite:target?.invite});
+    link.send(host?{op:"create",name,level,listed:true,rules}:{op:"join",name,code,invite:target?.invite,rules});
     timer=setInterval(recover,1250);
   }
   function roomInvite(){
@@ -183,6 +184,9 @@
       else if(course.pole)message("win",{points:course.flagScore});
       message("sync");
     }
+    if(pendingTakes.size&&!course.waiting){
+      for(const request of pendingTakes.values())message("take",request);
+    }
     if(pendingKills.size&&!course.waiting){
       for(const index of pendingKills)message("kill",{index});
       message("sync");
@@ -208,19 +212,27 @@
       burst(f.obj.position.clone(),[0x54ebff,0xffe7a2],10,.75);
     }
   }
+  function resolveTake({kind,index,id}){
+    pendingTakes.delete(kind+":"+index);
+    HomeRun.resolvePickup(kind,index,id===room.me);
+  }
   function packet(m){
     if(m.type==="error"){
       if(m.fatal)return leave(m.message);
       if(sheet.open)status(m.message);else showToast(m.message,1800);
       return;
     }
-    if(m.type==="room"){snapshot(m);return}
+    if(m.type==="room"){
+      if(m.rules!==rules)return leave("合作房間版本不同，請重新整理後再加入。");
+      snapshot(m);return;
+    }
     if(!room||m.round!==room.round||room.phase!=="play"||!friends)return;
     if(m.type==="move"){
       if(room.out.includes(m.id)||m.seq<=(received.get(m.id)??-1))return;
       received.set(m.id,m.seq);
       friends.move(m.id,m.pose);
     }else if(m.type==="shot")friends.shoot(m.id,m.from,m.dir);
+    else if(m.type==="take")resolveTake(m);
     else if(m.type==="kill")hideFoe(m.index);
     else if(m.type==="out")gone(m.id);
   }
@@ -265,6 +277,7 @@
     }
     if(!course||old?.round!==m.round)prepare(m);
     if(changed)friends.roster(m.people);
+    for(const claim of m.taken)resolveTake(claim);
     for(const index of m.killed){pendingKills.delete(index);hideFoe(index)}
     for(const id of m.out)gone(id);
     if(m.phase==="loading")return;
@@ -305,7 +318,7 @@
     course=r;
     friends=RunFriends.create({root:r.root,people:room.people,me:room.me,coverLimit});
     clock=seq=nextPose=repeatPose=0;lastPose=followId=null;
-    received.clear();pendingKills.clear();
+    received.clear();pendingKills.clear();pendingTakes.clear();
     document.body.classList.add("runTogether");
     $("menuBack").textContent="離開房間";
   }
@@ -321,9 +334,10 @@
     if(room?.phase!=="play"||!course)return;
     const now=performance.now();
     clock=Math.max(0,(now-started)/1000);
-    friends.tick(dt);
+    const push=friends.separate(dt,room.people,course);
+    friends.tick(dt,course);
     if(now<nextPose||course.fallen)return;
-    const flags=(G.moving?1:0)|(!G.grounded?2:0)|(G.climb?4:0)|(course.loss?8:0);
+    const flags=push|(G.moving?1:0)|(!G.grounded?2:0)|(G.climb?4:0)|(course.loss?8:0);
     const pose=[q(playerPos.x),q(playerPos.y),q(playerPos.z),q(playerFace),flags,course.lives];
     nextPose=now+(link.direct()?50:80);
     if(now<repeatPose&&lastPose&&pose.every((v,i)=>v===lastPose[i]))return;
@@ -371,6 +385,12 @@
   }
   const api=window.RunCrew={
     open,refreshRooms,bind,command,frame,watch,release,finish,leave,
+    place(r){RunFriends.place(r,room,friends)},
+    take(kind,index){
+      const request={kind,index};
+      pendingTakes.set(kind+":"+index,request);
+      message("take",request);
+    },
     kill(index){pendingKills.add(index);message("kill",{index})},
     shoot(from,dir){message("shot",{from:from.toArray(),dir:dir.toArray()})},
     onMenu(){if(!transition&&link)shutdown()},

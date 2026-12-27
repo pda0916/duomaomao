@@ -47,7 +47,8 @@ async function test(){
       send(data,motion){this.log.push({...JSON.parse(data),motion:!!motion})},
       request(op,params={}){
         this.last=now
-        handle(this,JSON.stringify({run:this.challenge,name,op,...params}))
+        const rules=op==='create'||op==='join'?2:undefined
+        handle(this,JSON.stringify({run:this.challenge,name,op,rules,...params}))
       },
       latest(type='room'){return this.log.findLast(m=>m.type===type)}
     }
@@ -64,6 +65,14 @@ async function test(){
   assert.equal(a.log.length,0)
   a.request('create',{level:19})
   const {code,me:aid}=a.latest()
+  assert.equal(a.latest().rules,2)
+  for(const op of ['create','join']){
+    const old=connect('舊版')
+    old.request(op,{rules:undefined,level:1,code})
+    expectError(old,true)
+    assert.match(old.latest('error').message,/重新整理/)
+    assert.equal(old.runner,undefined)
+  }
   assert.match(code,/^[1-9][0-9]{3}$/)
   assert.notEqual(code,'1000') // reserved normal room frame
   assert.equal(a.offers,1)
@@ -99,6 +108,9 @@ async function test(){
   a.request('start')
   const round=a.latest().round
   assert.equal(a.latest().phase,'loading')
+  const star={round,kind:'star',index:0},ammo={round,kind:'ammo',index:0}
+  a.request('take',star)
+  assert.equal(a.latest('take'),undefined)
   a.request('ready',{round});a.request('ready',{round})
   b.request('ready',{round:round+1})
   d.request('ready',{round});e.request('ready',{round})
@@ -107,6 +119,30 @@ async function test(){
   assert.equal(a.latest().phase,'play')
   assert.equal(a.latest().elapsed,0)
   assert.equal(a.latest().action,'start')
+  assert.deepEqual(a.latest().taken,[])
+  const rev=a.latest().rev
+  for(const invalid of [{kind:'treasure'},{index:'0'},{index:-1},{index:.5},{index:10},
+    {kind:'ammo',index:5},{round:round-1},{round:round+1}])a.request('take',{...star,...invalid})
+  assert.equal(a.latest('take'),undefined)
+  // Same instant, opposite pickup orders. Ignore a claimed ID in the packet.
+  a.request('take',{...star,id:bid})
+  const gotStar={type:'take',...star,id:aid,motion:false}
+  for(const c of [a,b,d,e])assert.deepEqual(c.latest('take'),gotStar)
+  b.request('take',star)
+  assert.deepEqual(b.latest('take'),gotStar)
+  b.request('take',ammo)
+  const gotAmmo={type:'take',...ammo,id:bid,motion:false}
+  for(const c of [a,b,d,e])assert.deepEqual(c.latest('take'),gotAmmo)
+  a.request('take',ammo)
+  assert.deepEqual(a.latest('take'),gotAmmo)
+  // The winner can request a missing response; immediate repeats stay local.
+  for(let i=0;i<5;i++)a.request('take',star)
+  assert.deepEqual(a.latest('take'),gotStar)
+  assert.deepEqual([a,b,d,e].map(c=>c.log.filter(m=>m.type==='take').length),[4,3,2,2])
+  e.request('sync')
+  assert.equal(e.latest().rev,rev+2)
+  const taken=[{kind:'star',index:0,id:aid},{kind:'ammo',index:0,id:bid}]
+  assert.deepEqual(e.latest().taken,taken)
   const late=connect('遲到')
   late.request('join',{code});expectError(late,true)
   const pose=[10.5,12.22,-1,.35,2,3]
@@ -132,42 +168,60 @@ async function test(){
   d.request('sync');assert.deepEqual(d.latest().killed,[13])
   d.request('out',{round})
   assert.equal(b.latest('out').id,d.latest().me)
+  d.request('take',{...star,index:1})
+  assert.deepEqual(d.latest('take'),gotAmmo)
   d.request('win',{round,points:5000})
   b.request('win',{round,points:5001})
   assert.equal(b.latest().phase,'play')
   b.request('win',{round,points:4600})
   a.request('win',{round,points:5000})
+  a.request('take',{...ammo,index:2})
+  assert.deepEqual(a.latest('take'),gotStar)
   for(const c of [a,b,d,e]){
     const result=c.latest()
+    assert.deepEqual(result.taken,taken)
     assert.deepEqual([result.phase,result.won,result.winner,result.points],['result',true,bid,4600])
   }
   a.request('retry',{round})
   assert.equal(a.latest().action,'retry')
   assert.equal(a.latest().level,19)
   assert.deepEqual(a.latest().killed,[])
+  assert.deepEqual(a.latest().taken,[])
   assert.deepEqual(a.latest().out,[])
   ready(a,b,d,e)
+  b.request('take',star)
+  assert.deepEqual(b.latest('take'),gotAmmo)
+  b.request('take',{...star,round:round+1})
+  assert.deepEqual(a.latest('take'),{...gotStar,id:bid,round:round+1})
   b.request('win',{round,points:4600})
   assert.equal(a.latest().phase,'play')
   b.request('win',{round:round+1,points:3000})
   a.request('next')
   assert.equal(a.latest().level,1)
   assert.equal(a.latest().action,'next')
+  assert.deepEqual(a.latest().taken,[])
   ready(a,b,d,e)
+  a.request('take',{...ammo,round:round+2})
   a.request('leave')
   assert.equal(d.latest().host,bid)
+  assert.deepEqual(d.latest().taken,[{kind:'ammo',index:0,id:aid}])
+  b.request('take',{...ammo,round:round+2})
+  assert.deepEqual(b.latest('take'),{...gotAmmo,round:round+2,id:aid})
   for(const c of [b,d,e])c.request('out',{round:round+2})
   assert.equal(b.latest().won,false)
   b.request('retry')
   assert.equal(b.latest().phase,'result')
   b.request('next')
   assert.equal(b.latest().action,'reset')
+  assert.deepEqual(b.latest().taken,[])
   ready(b,d,e)
+  b.request('take',{...star,round:round+3})
   b.request('out',{round:round+3})
   d.request('leave');detach(e,true)
   assert.equal(b.latest().won,false)
   b.request('lobby')
   assert.equal(b.latest().phase,'lobby')
+  assert.deepEqual(b.latest().taken,[])
   const newcomer=connect('新夥伴')
   newcomer.request('join',{code})
   b.request('start')
@@ -203,6 +257,24 @@ async function test(){
   tick(2000);assert.equal(links.size,0)
   assert.equal(published.length,0,'Legacy rooms must not trigger announcements')
   console.log('PASS adventure desk, private room limits, ready barrier, ordered motion, shared kills, team win/loss, replay, migration and timeouts')
+
+  for(let level=1;level<=19;level++){
+    const host=connect('甲'),other=connect('乙')
+    host.request('create',{level})
+    other.request('join',{code:host.latest().code})
+    host.request('start');ready(host,other)
+    const n=level<=5?3:level<=9?4:level===18?6:5
+    for(const [kind,count] of [['star',10],['ammo',n]]){
+      for(let index=0;index<=count;index++)host.request('take',{round:1,kind,index})
+      const claims=other.log.filter(m=>m.type==='take'&&m.kind===kind)
+      assert.deepEqual(claims.map(m=>m.index),Array.from({length:count},(_,i)=>i))
+    }
+    other.request('sync')
+    assert.equal(other.latest().taken.length,10+n)
+    host.request('leave');other.request('leave')
+  }
+  assert.equal(runs.status().length,0)
+  console.log('PASS exclusive pickup races, retries, migration, round resets, 19 level bounds and old-client warning')
 
   // Periodic broadcasts are disabled by the harness. Exercise the actual
   // coalesced, signed directory event rather than just the room's local state.

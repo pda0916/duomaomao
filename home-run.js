@@ -64,7 +64,7 @@
     if(art)for(const key of Object.keys(paintParts))applyPaintData(paintParts[key],art[key]);
   }
   function help(box){
-    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。<br>每罐加 '+refillSeconds+' 秒，剩餘時間帶到下一關。點畫面瞄準，點按單發，按住發射鍵或 E 連發。拖曳發射鍵可邊射邊瞄準。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>終點只能跳一次，朝旗桿助跑再跳會更高。跳到最高點自動計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
+    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。'+(level.team?'<br>隊友會互相推擠。星星和子彈先撿先得。':'')+'<br>每罐加 '+refillSeconds+' 秒，剩餘時間帶到下一關。點畫面瞄準，點按單發，按住發射鍵或 E 連發。拖曳發射鍵可邊射邊瞄準。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>終點只能跳一次，朝旗桿助跑再跳會更高。跳到最高點自動計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
     const balance=document.createElement("b");
     balance.textContent="累計 "+level.score+" 分　★ "+(level.credit+level.stars)%starsPerLife+" / "+starsPerLife;
     box.firstElementChild.append(document.createElement("br"),balance);
@@ -1114,6 +1114,7 @@
     moveVel.x=moveVel.z=0;
     const [x,y,z]=r.checkpoint;
     playerPos.set(x,y,z);
+    r.team?.place(r);
     player.group.position.copy(playerPos);
     // Restoring a fall quaternion can leave X and Z at π. Reset all axes
     // so turning the avatar always points its local +Z in the chosen direction.
@@ -1125,7 +1126,7 @@
     r.prevY=r.floor=y;r.edge=0;r.poleStop=null;
     r.manual=false;r.firedAt=-1;
     r.follow={dx:0,dz:-.45,angle:.54,y:y+.22,d:clamp(5.1/clamp(camera.aspect,.46,.78),7.1,10.3)};
-    r.ring.visible=false;r.shadow.position.set(x,y+.026,z);
+    r.ring.visible=false;r.shadow.position.copy(playerPos);r.shadow.position.y+=.026;
     r.immunity=1.7;
     if(r.native){r.follow.angle=.69;r.follow.d=6.2}
     r.onPad=false;
@@ -1802,22 +1803,43 @@
     tone(1080,190,.105,"triangle",.075);
     return true;
   }
+  // Touch feedback is local. In a team, only the desk can award the item.
+  function pickup(r,kind,index){
+    if(!r.team)return resolvePickup(kind,index,true);
+    (kind==="star"?r.items:r.pickups)[index].obj.visible=false;
+    r.team.take(kind,index);
+  }
+  function resolvePickup(kind,index,mine){
+    const r=level;
+    const item=kind==="star"?r.items[index]:r.pickups[index];
+    if(!item||item.taken)return;
+    item.taken=true;
+    item.obj.visible=false;
+    if(!mine)return;
+    if(kind==="star"){
+      burst(item.obj.position.clone(),gold,11,.74);
+      collect(r);
+    }else{
+      r.ammo+=refillSeconds;
+      showAmmo(r);
+      burst(item.obj.position.clone(),aqua,10,.8);
+      tone(360,680,.07,"triangle",.16);
+      tone(710,1330,.12,"sine",.14,.065);
+      if(r.tip<1||r.number<=2)tip("連發 +"+refillSeconds+" 秒，按住可連射",1.8);
+    }
+  }
   function updateAmmo(r,p,dt){
     // Only live play consumes the bonus. A fresh pickup contributes its full
     // duration after this frame, even if the previous charge just expired.
     if(r.ammo)r.ammo=r.ammo>dt+1e-8?r.ammo-dt:0;
-    for(const {obj,y,hover} of r.pickups){
+    for(const [index,{obj,y,hover}] of r.pickups.entries()){
       if(!obj.visible)continue;
       obj.position.y=hover+(r.reduced?0:.041*Math.sin(r.time*3));
       obj.quaternion.copy(camera.quaternion);
       obj.rotateX(.29);
       if(!r.reduced)obj.rotateY(.35*Math.sin(r.time*2));
       if(Math.hypot(p.x-obj.position.x,p.z-obj.position.z)>.51||Math.abs(p.y+.4-y)>.98)continue;
-      obj.visible=false;r.ammo+=refillSeconds;
-      burst(obj.position.clone(),aqua,10,.8);
-      tone(360,680,.07,"triangle",.16);
-      tone(710,1330,.12,"sine",.14,.065);
-      if(r.tip<1||r.number<=2)tip("連發 +"+refillSeconds+" 秒，按住可連射",1.8);
+      pickup(r,"ammo",index);
     }
     showAmmo(r);
     const shot=r.shots[0];
@@ -2061,7 +2083,7 @@
       m.scale.setScalar(1.91);
       if(Math.hypot(p.x-m.position.x,p.z-m.position.z)<.52&&
         p.y<=m.position.y+.65&&p.y+BODY_HEIGHT*1.55>=m.position.y-.35){
-        m.visible=false;burst(m.position.clone(),gold,11,.74);collect(r);
+        pickup(r,"star",i);
       }
     }
     const chest=r.chest.position;
@@ -2215,7 +2237,7 @@
     else changeTo(1,null);
   }
   window.HomeRun={start,open,fire,aimAt,beginAim,cancelAim,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
-    teamResult,courseNames:()=>courses.slice(1).map(c=>c[1]),
+    teamResult,resolvePickup,courseNames:()=>courses.slice(1).map(c=>c[1]),
     courseThumb:n=>stationMaps[courses[n][0]].thumb,
     get waiting(){return !!level?.waiting},
     get nearPole(){return atFinish(level)&&!G.climb&&G.grounded},

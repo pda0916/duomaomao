@@ -1,11 +1,13 @@
 // Cooperative HomeRun uses the same private Arena links as the other games.
-// Phones run movement and local pickups. The desk owns membership, starts,
-// shared patrol removals and the first valid finish for each round.
+// Phones run movement and detect contact. The desk owns membership, starts,
+// pickup ownership, shared patrol removals and the first finish each round.
 window.createRunDesk=function(options){
   "use strict";
   const {limit,busy,offer,drop,change}=options;
-  const rooms=new Map(),maxPlayers=4;
+  const rooms=new Map(),maxPlayers=4,rules=2;
   const patrols=[0,3,4,5,6,7,8,9,10,11,12,13,11,11,11,12,12,12,13,14];
+  // Match the zero-based r.items and r.pickups arrays for each course.
+  const stars=10,ammo=[0,3,3,3,3,3,4,4,4,4,5,5,5,5,5,5,5,5,6,5];
   const int=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
   const coord=v=>Number.isFinite(v)&&Math.abs(v)<=256;
   const vector=v=>Array.isArray(v)&&v.length===3&&v.every(coord);
@@ -24,10 +26,10 @@ window.createRunDesk=function(options){
   }
   function snapshot(r,only){
     const state={
-      type:"room",code:r.code,invite:r.invite,rev:r.rev,level:r.level,host:r.host,
+      type:"room",rules,code:r.code,invite:r.invite,rev:r.rev,level:r.level,host:r.host,
       phase:r.phase,round:r.round,action:r.action,
       people:Array.from(r.people.values(),({id,name})=>({id,name})),
-      killed:[...r.killed],out:[...r.out]
+      taken:[...r.taken.values()],killed:[...r.killed],out:[...r.out]
     };
     if(r.phase==="play")state.elapsed=Math.max(0,Date.now()-r.started)/1000;
     if(r.phase==="result")Object.assign(state,r.result);
@@ -79,11 +81,13 @@ window.createRunDesk=function(options){
     if(action==="reset")r.level=1;
     if(action==="next")r.level=r.level%19+1;
     r.phase="loading";r.action=action;r.round++;r.result=null;r.deadline=Date.now()+20000;
-    r.out.clear();r.killed.clear();
-    for(const p of r.people.values()){p.ready=false;p.seq=-1}
+    r.taken.clear();r.out.clear();r.killed.clear();
+    for(const p of r.people.values()){p.ready=false;p.seq=-1;p.takeReplies.clear()}
     changed(r);
   }
   function open(c,m){
+    // Earlier builds grant every pickup locally, so the rules cannot mix.
+    if(m.rules!==rules)return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
     const name=typeof m.name==="string"?m.name.trim().normalize("NFC"):"";
     if(!name||name.length>12||!name.isWellFormed()||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name))
       return error(c,"請輸入有效暱稱",true);
@@ -93,7 +97,7 @@ window.createRunDesk=function(options){
       if(rooms.size>=limit)return error(c,"冒險房間已滿，請稍後再試",true);
       let code;
       do{code=String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000)}while(rooms.has(code)||busy(code));
-      r={code,people:new Map(),serial:0,rev:0,level:m.level,phase:"lobby",round:0,action:"start",out:new Set(),killed:new Set()};
+      r={code,people:new Map(),serial:0,rev:0,level:m.level,phase:"lobby",round:0,action:"start",out:new Set(),killed:new Set(),taken:new Map()};
       // The public identifier belongs to this room's lifetime, not its
       // current host. A four-digit code can be reused after everyone leaves.
       if(m.listed===true)r.invite=window.Arena.random().slice(0,16);
@@ -106,7 +110,7 @@ window.createRunDesk=function(options){
       if(r.people.size>=maxPlayers)return error(c,"冒險房間已滿 4 人",true);
     }
     const id="p"+(++r.serial);
-    const p=c.runner={id,name,room:r,link:c,ready:false,seq:-1};
+    const p=c.runner={id,name,room:r,link:c,ready:false,seq:-1,takeReplies:new Map()};
     r.people.set(id,p);
     if(!r.host)r.host=id;
     changed(r);
@@ -141,7 +145,7 @@ window.createRunDesk=function(options){
       }
       if(r.phase!=="result")return;
       if(m.op==="lobby"){
-        r.phase="lobby";r.result=null;r.killed.clear();r.out.clear();changed(r);
+        r.phase="lobby";r.result=null;r.taken.clear();r.killed.clear();r.out.clear();changed(r);
       }else if(m.op==="next")begin(r,r.result.won?"next":"reset");
       else if(r.result.won)begin(r,"retry");
       return;
@@ -154,6 +158,22 @@ window.createRunDesk=function(options){
     }
     if(r.phase!=="play"||r.out.has(p.id))return;
     const id=p.id,round=r.round;
+    if(m.op==="take"){
+      const {kind,index}=m;
+      const count=kind==="star"?stars:kind==="ammo"?ammo[r.level]:0;
+      if(!int(index,0,count-1))return;
+      const key=kind+":"+index,prior=r.taken.get(key);
+      if(prior){
+        // A lost acknowledgement or a simultaneous touch only needs a
+        // reply to this phone. Throttle retries independently per item.
+        if(now<(p.takeReplies.get(key)||0))return;
+        p.takeReplies.set(key,now+200);
+        return send(c,{type:"take",round,...prior});
+      }
+      const claim={kind,index,id};
+      r.taken.set(key,claim);r.rev++;
+      return broadcast(r,{type:"take",round,...claim});
+    }
     if(m.op==="move"){
       const {seq,pose}=m;
       if(!Number.isSafeInteger(seq)||seq<=p.seq||!Array.isArray(pose)||pose.length!==6||

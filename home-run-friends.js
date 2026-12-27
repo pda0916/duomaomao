@@ -1,9 +1,42 @@
-// Teammates are visual replicas only. They never enter the collision, pickup
-// or aiming lists, so waiting on a narrow platform cannot block another runner.
+// Only live teammates collide. Keep them out of the static stage geometry
+// and the blaster raycast so the same routes and shots work solo and online.
 (()=>{
   "use strict";
   const colors=["#5df4cc","#ffce65","#bfa5ff","#72d7ff"];
-  const MOVING=1,AIR=2,CLIMB=4,DOWN=8,OUT=16;
+  const MOVING=1,AIR=2,CLIMB=4,DOWN=8,OUT=16,PUSH=32;
+  const diameter=.46,spacing=.47;
+  // A vertical capsule lets a jump clear a teammate's head.
+  function clearance(dy){
+    const cap=Math.max(0,Math.abs(dy)-(BODY_HEIGHT*1.55-diameter));
+    return cap>=diameter?0:Math.sqrt(diameter*diameter-cap*cap);
+  }
+  // Use the same seat order on each device, including when four friends
+  // launch together before we have received the first motion packet.
+  const sites=[[0,0],[-1,0],[1,0],[0,1],[0,-1],[-1,1],[1,1],[-1,-1],[1,-1],
+    [-2,0],[2,0],[0,2],[0,-2],[-2,-1],[2,-1],[-2,1],[2,1],[-1,2],[1,2],[-1,-2],[1,-2]];
+  function place(r,room,friends){
+    const [x,y,z]=r.checkpoint;
+    const seat=room.people.findIndex(p=>p.id===room.me);
+    const spots=[];
+    // Run the game's precise wall test on the real player, restoring the
+    // step-up state between probes. This runs only at start and respawn.
+    const {grounded,vy}=G;
+    for(const [dx,dz] of sites){
+      const a=x+dx*spacing,b=z+dz*spacing;
+      if(Math.abs(supportHeight(a,b,y+.025,true)-y)>.025||overheadCeiling(a,b,y)<y)continue;
+      playerPos.set(a,y,b);
+      collide(playerPos,WALK_RADIUS,y);
+      G.grounded=grounded;G.vy=vy;
+      if(Math.hypot(a-playerPos.x,y-playerPos.y,b-playerPos.z)>.001)continue;
+      const onItem=r.ammoSpots.some(([u,v,w])=>Math.abs(y-v)<=1&&Math.hypot(a-u,b-w)<=.52)
+        ||r.markers.some(([u,v,w])=>Math.abs(y+.4-v)<=1&&Math.hypot(a-u,b-w)<=.52);
+      spots.push({a,b,onItem});
+    }
+    spots.sort((a,b)=>a.onItem-b.onItem);
+    const available=s=>s&&(!friends||friends.free(s.a,y,s.b));
+    const pick=available(spots[seat])?spots[seat]:spots.find(available)||spots[seat]||spots[0];
+    playerPos.set(pick?.a??x,y,pick?.b??z);
+  }
 
   function makeTag(color){
     const canvas=document.createElement("canvas");
@@ -148,10 +181,106 @@
         gun.quaternion.copy(k.armL.quaternion).invert().multiply(rotation.setFromEuler(pitch));
       }
     }
-    function tick(dt){
+    const previous=playerPos.clone();
+    function active(p){
+      return p.seen&&!(p.flags&(DOWN|OUT))&&time-p.at<2.4;
+    }
+    function free(x,y,z){
+      for(const p of peers.values()){
+        if(!active(p))continue;
+        const q=p.target;
+        if(Math.hypot(x-q.x,z-q.z)<clearance(y-q.y))return false;
+      }
+      return true;
+    }
+    // Resolve against the last real pose, not the smoothed mesh (which
+    // trails a moving player). Bits 5–7 of the existing movement flags
+    // signal sustained pressure and the other player's roster seat.
+    function separate(dt,people,r){
+      const pos=playerPos;
+      if(r.waiting||r.fallen||r.loss||r.pole){
+        previous.copy(pos);return 0;
+      }
+      const vx=pos.x-previous.x,vz=pos.z-previous.z;
+      let flags=0,best=0;
+      for(let pass=0;pass<3;pass++){
+        let moved=false;
+        for(const [id,p] of peers){
+          if(!active(p))continue;
+          const q=p.target,dx=pos.x-q.x,dz=pos.z-q.z;
+          if(Math.abs(dx)>.56||Math.abs(dz)>.56)continue;
+          const gap=clearance(pos.y-q.y);
+          if(!gap)continue;
+          const distance=Math.hypot(dx,dz);
+          const nx=distance>.0001?dx/distance:(me<id?-1:1),nz=distance>.0001?dz/distance:0;
+          const into=-(vx*nx+vz*nz);
+          const pressing=into>.0001&&into<.22&&distance<gap+.002;
+          if(pressing&&into>best){
+            const seat=people.findIndex(person=>person.id===id);
+            if(seat>=0){flags=PUSH|(seat<<6);best=into}
+          }
+          // Remote players can push an idle runner. Bound the response to
+          // a few cm and expire it quickly when a phone stops reporting.
+          const pushed=!pressing&&(p.flags&PUSH)&&people[p.flags>>6]?.id===me&&time-p.at<.24;
+          const overlap=gap+(pushed ? .065 : 0)-distance;
+          if(overlap<.0001)continue;
+          let ax=nx,az=nz;
+          if(G.climb){
+            // Slide along the wall, never through it or away from it.
+            const dot=nx*G.climbNX+nz*G.climbNZ;
+            ax-=dot*G.climbNX;az-=dot*G.climbNZ;
+            if(ax*ax+az*az<.001){
+              ax=(me<id?-1:1)*G.climbNZ;az=(me<id?1:-1)*G.climbNX;
+            }
+          }
+          const x=pos.x,z=pos.z;
+          const shift=Math.min(overlap,.105+dt*2);
+          movePlayerBy(ax*shift,az*shift,G.climb?G.climbBox:null);
+          if(G.climb)snapClimbContact();
+          if(Math.abs(x-pos.x)+Math.abs(z-pos.z)>.00001)moved=true;
+        }
+        if(!moved||peers.size===1)break;
+      }
+      previous.copy(pos);
+      player.group.position.copy(pos);
+      return flags;
+    }
+    // Interpolated positions can cross even when both phones solved their
+    // own contacts. Separate the three replicas too, including in spectator
+    // view. This never writes back into a received pose or player physics.
+    const visible=[];
+    function apart(a,b,split){
+      const dx=a.x-b.x,dz=a.z-b.z;
+      if(Math.abs(dx)>=diameter||Math.abs(dz)>=diameter)return false;
+      const d=Math.hypot(dx,dz),gap=clearance(a.y-b.y);
+      if(gap-d<.0001)return false;
+      const step=(gap-d)*(split ? .5 : 1);
+      const x=(d>.0001?dx/d:1)*step,z=(d>.0001?dz/d:0)*step;
+      a.x+=x;a.z+=z;
+      if(split){b.x-=x;b.z-=z}
+      return true;
+    }
+    function interpolate(blend,r){
+      visible.length=0;
+      for(const p of peers.values()){
+        if(!p.seen||(p.flags&(DOWN|OUT)))continue;
+        visible.push(p.kid.group.position.lerp(p.target,blend));
+      }
+      for(let pass=0;pass<6;pass++){
+        let touched=false;
+        for(let i=0;i<visible.length;i++){
+          for(let j=0;j<i;j++)if(apart(visible[i],visible[j],true))touched=true;
+        }
+        if(!r.fallen&&!r.loss&&!r.pole){
+          for(const v of visible)if(apart(v,playerPos,false))touched=true;
+        }
+        if(!touched||visible.length<2)break;
+      }
+    }
+    function tick(dt,r){
       if(disposed)return;
       time+=dt;
-      const blend=1-Math.exp(-dt*22);
+      interpolate(1-Math.exp(-dt*22),r);
       const labelPx=Math.max(18,Math.min(21,innerWidth*.053));
       const labelSize=2*Math.tan(camera.fov*Math.PI/360)*labelPx/innerHeight;
       axis.subVectors(camera.position,playerPos);axis.y-=.35;
@@ -170,7 +299,6 @@
           g.visible=label.visible=p.ring.visible=false;
           continue;
         }
-        g.position.lerp(p.target,blend);
         if(time-p.fired<HomeRunArt.fireHold)g.rotation.y=p.fireYaw;
         else faceTowards(g,p.face,dt,16);
         // Fade only a runner in the local player's space or line of sight.
@@ -179,8 +307,7 @@
         offset.addScaledVector(axis,-Math.min(1,Math.max(0,offset.dot(axis)/length2)));
         const alpha=player.group.visible?Math.min(1,Math.max(0,(offset.length()-.13)/.48)):1;
         g.visible=alpha>.02;
-        // At a shared start/checkpoint, arrange tags beside the local player
-        // even when the overlapping models have faded all the way out.
+        // Keep names legible during close contact and respawns.
         label.visible=near||(alpha>.55&&camera.position.distanceToSquared(g.position)<22*22);
         label.position.copy(near?playerPos:g.position);label.position.y+=.84;
         if(near)label.center.set(index%2?-.22:1.22,index<2?.55:1.63);
@@ -207,7 +334,7 @@
       for(const [id,p] of peers)remove(id,p);
     }
     roster(people);
-    return {move,shoot,roster,position,tick,dispose};
+    return {move,shoot,roster,position,free,separate,tick,dispose};
   }
-  window.RunFriends={create};
+  window.RunFriends={create,place};
 })();
