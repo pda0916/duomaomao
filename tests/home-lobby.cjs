@@ -42,7 +42,7 @@ const game=async id=>{
   await p.tap('#gameShelf [data-game='+id+']')
 }
 assert(await p.locator('#adventureEntry').isEnabled())
-assert.match(await p.locator('#adventureEntry').innerText(),/小白人大冒險\s*1-1\s*我家/)
+assert.match(await p.locator('#adventureEntry').innerText(),/小白大冒險\s*1-1\s*我家/)
 assert.equal(await p.getAttribute('#gameShelf [data-game=hide]','aria-pressed'),'true')
 assert(await p.isVisible('#perfectTitle')&&!await p.isVisible('#killTitle'))
 for(const [width,height,visible] of [[320,510,1],[360,580,2],[390,675,2]]){

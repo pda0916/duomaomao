@@ -1,4 +1,4 @@
-// 小白人大冒險 1-1 to 1-7. Share the scenes, player, input and camera with hide-and-seek.
+// 小白大冒險 1-1 to 1-7. Share the scenes, player, input and camera with hide-and-seek.
 // Only props and collision boxes owned by this level live for the duration of a run.
 (()=>{
   "use strict";
