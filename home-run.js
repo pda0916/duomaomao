@@ -1,32 +1,32 @@
-// 小白人大冒險 1-1. Share the home scene, player, input and camera with hide-and-seek.
+// 小白人大冒險 1-1 / 1-2. Share the scenes, player, input and camera with hide-and-seek.
 // Only props and collision boxes owned by this level live for the duration of a run.
 (()=>{
   "use strict";
   if(window.HomeRun)return;
-  const KEY="homeRun.course.1",total=10,startingLives=3,starsPerLife=5;
+  const KEY="homeRun.course.",total=10,startingLives=3,starsPerLife=5;
   const gold=[0xffb425,0xffef83,0xffffff],aqua=[0x64ecd5,0xd9faff,0xffffff];
   let level=null;
-  function read(){
+  function read(number=1){
     try{
-      const data=JSON.parse(localStorage.getItem(KEY));
+      const data=JSON.parse(localStorage.getItem(KEY+number));
       // Preserve the previous room's record separately, including its choice of outfit.
       return data||{slot:JSON.parse(localStorage.getItem("homeRun.1"))?.slot};
     }catch{return {}}
   }
-  function save(change){
-    try{localStorage.setItem(KEY,JSON.stringify({...read(),...change}));return true}catch{return false}
+  function save(change,number=1){
+    try{localStorage.setItem(KEY+number,JSON.stringify({...read(number),...change}));return true}catch{return false}
   }
   function tip(message,seconds=2){
     $("runTip").textContent=message;
     level.tip=seconds;
   }
   function bonusLabel(){
-    const {stars,bonusFor}=level;
+    const {stars,credit,bonusFor}=level;
     const label=$("runBonus");
     label.classList.toggle("gained",bonusFor>0);
     if(bonusFor>0)label.textContent=stars===total?"滿星！+1 命":"星星獎勵 +1 命";
     else if(stars===total)label.textContent="已集滿 ★";
-    else label.textContent="再 "+(starsPerLife-stars%starsPerLife)+" 星 +1 命";
+    else label.textContent="再 "+(starsPerLife-(stars+credit)%starsPerLife)+" 星 +1 命";
   }
   function hud(){
     const {lives,stars}=level;
@@ -41,7 +41,7 @@
     if(art)for(const key of Object.keys(paintParts))applyPaintData(paintParts[key],art[key]);
   }
   function help(box){
-    box.innerHTML='<div class="gameBrief"><b>1-1　我家</b>　跟著箭頭跑到窗邊的星星拱門。<br>搖桿左右跑、往上推前進。連按兩次跳躍可二段跳，貼近高牆按「爬」後往上推。<br>開局 '+startingLives+' 條命。掉落或被小鬼撞到會失去 1 命，從最近的小旗繼續。命用完就從第一關重來。<br>每 '+starsPerLife+' 顆星獎勵 1 命，可以超過 '+startingLives+' 命。命數不足 '+startingLives+' 時，隱藏寶箱可補 1 命。</div>';
+    box.innerHTML='<div class="gameBrief"><b>'+(level.office?'1-2　辦公室':'1-1　我家')+'</b>　沿箭頭跑到星星拱門。<br>左手移動，右手滑動環看、雙指縮放。點右上角的箭頭回正。連按兩次跳躍可二段跳，貼近高牆按「爬」後往上推。<br>開局 '+startingLives+' 條命，接關保留剩餘命數和未湊滿的星星。掉落或被小鬼撞到會失去 1 命，從最近的小旗繼續。命用完就從第一關重來。<br>每 '+starsPerLife+' 顆星獎勵 1 命，可以超過 '+startingLives+' 命。命數不足 '+startingLives+' 時，隱藏寶箱可補 1 命。</div>';
     const slots=playerBook.readSlots();
     const options=[0,1,2].filter(i=>slots[i]?.art);
     if(!options.length)return;
@@ -79,26 +79,40 @@
     r.world={home,pos:home.position.clone(),scale:home.scale.clone(),fog:scene.fog,
       surfaces:SURFACES,original:MESH_COLLIDERS,room:ROOM,view:occlusionTargets,
       fill:skyFill.intensity,light:moonLight.intensity,ceil:ceilLight.intensity,lamp:lampLight.intensity};
-    r.world.seats=[];
-    for(const item of MAP_ITEMS.home){
-      if(!item.id.startsWith("chair")&&item.id!=="dining2")continue;
-      for(const mesh of item.groups){
-        r.world.seats.push([mesh,mesh.visible]);mesh.visible=false;
+    r.world.hidden=[];
+    const hide=mesh=>{r.world.hidden.push([mesh,mesh.visible]);mesh.visible=false};
+    if(r.office){
+      home.scale.set(3.65,4.2,5);
+      home.position.set(.6,-5.65,-10);
+    }else{
+      // Clear the air above the counter and the two alternate paths.
+      for(const {id,groups} of MAP_ITEMS.home)for(const group of groups){
+        if(id.startsWith("chair1_"))hide(group);
+        if(id==="kitchen2"||id==="counter2"||id==="stairs2"){
+          for(const mesh of group.children){
+            const {x,y}=mesh.position;
+            if(id==="stairs2"?Math.abs(x)>.55:y>(id==="counter2"?1.55:2))hide(mesh);
+          }
+        }
       }
+      for(const mesh of home.children){
+        const {x,y,z}=mesh.position;
+        if((z===2.33&&y>2)||(x===2.513&&z>3.9))hide(mesh);
+      }
+      home.scale.set(4.5,4.1,4.5);
+      home.position.set(0,-1.72,-.6);
     }
-    home.scale.set(4.5,4.1,4.5);
-    home.position.set(0,-1.72,-.6);
     home.updateMatrixWorld(true);
     ROOM={x:15,z:34,h:11};
     MESH_COLLIDERS=[];SURFACES=[];occlusionTargets=[];
     skyFill.intensity=1.99;moonLight.intensity=1.93;
     ceilLight.intensity=lampLight.intensity=0;
-    scene.fog=new THREE.Fog(0xffefd9,13,38);
+    scene.fog=new THREE.Fog(r.office?0xe5f2ff:0xffefd9,15,42);
   }
   function restoreStage(r){
     const w=r.world;
     clearFade();resetScenery();
-    for(const [mesh,visible] of w.seats)mesh.visible=visible;
+    for(const [mesh,visible] of w.hidden)mesh.visible=visible;
     w.home.position.copy(w.pos);w.home.scale.copy(w.scale);w.home.updateMatrixWorld(true);
     ROOM=w.room;MESH_COLLIDERS=w.original;SURFACES=w.surfaces;occlusionTargets=w.view;
     skyFill.intensity=w.fill;moonLight.intensity=w.light;
@@ -106,8 +120,19 @@
     camera.fov=baseFov;camera.updateProjectionMatrix();
   }
 
-  function decorate(){
-    const art=HomeRunArt,r=level;
+  function slab(shape,x,z,y,w,d,h,color,label){
+    const obj=add(shape(w,h,d,color,label),x,y-h,z);
+    return {obj,box:solid(obj,w,h,d)};
+  }
+  function sign(x,y,z,dir){
+    const obj=add(HomeRunArt.sign(dir,dir===0?0x009f8c:0x146cc9),x,y,z);
+    obj.scale.setScalar(1.38);obj.rotation.x=-.27;
+  }
+  function slide({obj,box},axis,amp,rate,item){
+    level.slides.push({obj,box,axis,amp,rate,item,origin:obj.position[axis]});
+  }
+  function homeLayout(r){
+    const art=HomeRunArt;
     const mint=0x22c4aa,orange=0xff8243,blue=0x3784ea,purple=0x8868e5,
           red=0xf74e5b,yellow=0xffbd25;
     // The mat belongs to this course only. One small texture, no extra downloads.
@@ -138,16 +163,71 @@
     const rug=add(new THREE.Mesh(new THREE.PlaneGeometry(17.8,13.35),
         new THREE.MeshBasicMaterial({map:mat})),0,-1.67,-3.52);
     rug.rotation.x=-Math.PI/2;
-    const slab=(shape,x,z,y,w,d,h,color)=>{
-      const obj=add(shape(w,h,d,color),x,y-h,z);
-      return {obj,box:solid(obj,w,h,d)};
-    };
-    function sign(x,y,z,dir){
-      const obj=add(art.sign(dir,dir===0?0x009f8c:0x146cc9),x,y,z);
-      obj.scale.setScalar(1.38);obj.rotation.x=-.27;
-    }
-    // First jumps run across the screen. The diving board then launches
-    // the player into the screen, followed by a left turn over a bridge.
+    // Match the enlarged furniture tops. The player can land directly on the
+    // countertop, island, dining table and all the usable steps.
+    const top=(x,z,y,w,d,base=-1.72)=>MESH_COLLIDERS.push({
+      minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY:base,maxY:y,standable:true
+    });
+    top(4.34,29.55,3.17,18.94,4.44);
+    top(.09,29.10,3.33,4.76,2.42,3.17);
+    for(let i=0;i<4;i++)top(4.98+i*.846,30.11,4.04+i*.168,.69,.69,3.17);
+    top(10.24,29.41,3.33,5.94,3.19,3.17);
+    for(const x of [8.84,11.63])top(x,29.37,3.97,2.28,2.28,3.33);
+    // A second way out of the kitchen, from the pans to the top stair.
+    slab(art.book,10.28,26.53,4.29,2.91,2.34,.49,blue);
+    sign(11.31,4.29,25.9,0);
+    slab(art.block,10.28,23.56,4.81,2.33,2.27,.72,yellow);
+    slab(art.book,10.28,20.76,5.38,2.43,2.22,.44,red);
+    slab(art.block,10.28,18.09,5.9,2.52,2.22,.82,mint);
+    top(-7.76,19.58,4.61,13.2,3.22);
+    top(-5.22,9.885,2.69,7.16,11.745);
+    top(-6.75,12.045,3.59,1.98,1.26,2.69);
+    for(let i=0;i<5;i++)top(-7.55+i*.9225,7.05+(i%2)*1.485,2.69+(.27+.076*(i%3))*4.1,.69,.69,2.69);
+    slab(art.book,-3,26.1,3.42,3.25,3.35,.27,orange);
+    sign(-1.94,3.42,25.44,0);
+    slab(art.block,-3,22.82,4.01,2.64,2.33,.9,mint);
+    sign(-4.08,4.61,18.64,0);
+    slab(art.book,-3,16.91,3.92,2.56,2.15,.44,red);
+    slab(art.book,-3,14.90,3.32,2.43,1.92,.62,blue);
+    sign(-3.92,2.69,5.15,0);
+    slab(art.book,-3,2.64,1.85,2.64,2.76,.58,orange);
+    slab(art.block,-3,0,1.2,2.8,2.6,.72,blue);
+    sign(-3.9,1.2,-.77,1);
+    // Left fork through the entryway rejoins the direct route at the rug.
+    slab(art.book,-9.58,3.30,3.02,2.16,2.34,.39,red);
+    slab(art.book,-11.83,1.44,3.75,2.97,3.2,.38,yellow);
+    sign(-12.72,3.75,.48,1);
+    slab(art.block,-9.24,0,3.06,2.15,2.24,.61,purple);
+    slab(art.book,-6.36,0,2.16,2.68,2.53,.44,red);
+    // Right fork over the aisle to the real stairway.
+    slab(art.book,-.33,10.24,3.04,2.28,2.38,.39,purple);
+    slab(art.block,2.71,10.24,3.46,2.35,2.4,.92,yellow);
+    slab(art.book,5.76,10.24,3.82,2.46,2.4,.49,red);
+    slab(art.bridge,7.69,10.24,4.3,1.38,2.31,.31,blue);
+    for(let i=2;i<10;i++)top(11.295,-1.293+1.9215*i,.8036*(i+1)-1.65,6.08,1.922);
+    sign(10.01,3.98,9.62,0);
+    sign(11.74,.76,2.03,-1);
+    slab(art.book,7.35,2.70,1.12,2.1,2.11,.48,blue);
+    // The lower living-room route crosses the actual coffee table and couch.
+    // It rejoins the upper path at the window, beside the finish arch.
+    slab(art.book,-3.35,-17.88,2.07,2.49,2.55,.41,blue);
+    sign(-4.08,2.07,-18.64,1);
+    slab(art.block,-.88,-18.23,1.46,2.30,2.38,.47,mint);
+    top(3.285,-17.565,.91,6.03,10.64);
+    top(3.285,-15.81,2.18,3.195,2.61,.91);
+    top(3.285,-15.765,2.82,2.75,1.85,2.18);
+    top(3.285,-19.95,1.54,2.19,2.84,.91);
+    sign(1.38,.91,-19.97,0);
+    slab(art.book,2.99,-24.12,1.29,2.44,2.38,.38,purple);
+    top(2.07,-26.706,1.02,13.81,3.4);
+    top(2.07,-29.34,4.24,12.9,1.28);
+    for(const x of [-2.25,6.39])top(x,-27.93,3.43,2.92,1.32,1.02);
+    for(const x of [-4.57,8.71])top(x,-27.87,1.99,.96,5.14);
+    sign(2.16,1.02,-26.79,1);
+    slab(art.book,6.39,-26.21,1.81,2.93,2.28,.79,red);
+    slab(art.book,6.39,-27.93,3.43,2.92,1.32,.32,orange);
+    sign(7.39,4.24,-29.64,-1);
+    // An upper path crosses the rug and the back of the living room.
     slab(art.block,0,0,1,3.2,3.2,.72,mint);
     sign(.85,1,-.95,1);
     slab(art.book,3.15,0,1.26,2.03,2.35,.43,red);
@@ -163,7 +243,7 @@
     slab(art.bridge,-.275,-5.96,2.39,3.15,1.9,.29,mint);
     slab(art.block,-3.35,-5.96,2.39,3,3,.75,mint);
     sign(-2.39,2.39,-7.03,0);
-    // A bonus jump to the TV side. The course continues past both flags
+    // A bonus jump to the TV side. The course continues past the flags
     // even if the player skips every star and the chest.
     slab(art.book,-6.50,-5.96,2.57,2.10,2.20,.41,purple);
     r.chest=add(art.chest(),-6.5,2.57,-6.05);
@@ -190,23 +270,112 @@
     slab(art.bridge,.55,-25.67,5.18,1.90,2.3,.31,mint);
     slab(art.block,.55,-28.32,5.18,3.45,3.0,.73,mint);
     r.arch=add(art.goal(),.55,5.18,-28.55);
+    slide(r.ferry,"x",1.03,1.76,5);
+    r.checks=[[-3,2.69,9.9],[-3.35,2.39,-5.96],[-3.35,2.80,-14.99],[6.55,4.66,-17.69]];
+    r.hints=["直走到客廳，右轉到樓梯","左邊有寶箱，直走到跳台","右轉過橋，直走到茶几","第 4 面旗！沿木橋往前"];
+    r.markers=[
+      [3.15,1.70,0],[5.95,3.15,-4.79],[1.26,2.89,-5.96],[-6.5,3.43,-6.05],
+      [-3.35,2.98,-9.17],[-3.35,3.08,-11.98],[-3,4.53,22.82],
+      [-3,5.05,19.58],[-11.83,4.22,1.44],[10.7,4.45,10.24]
+    ];
+    r.patrols=[[2.33,2.39,-5.96,"x",.89],[.19,2.8,-14.99,"z",.78],[6.55,4.66,-21.06,"z",.84]];
+  }
+
+  // Key caps lead across the office. The two sheet trays slide past
+  // each other above the cubicles before the return row of arrow keys.
+  function officeLayout(r){
+    const art=HomeRunArt;
+    const cyan=0x009aca,teal=0x13bfa2,blue=0x326ce3,orange=0xff7b36,pink=0xe45075,violet=0x7959d6;
+    const key=(x,z,y,w,d,color,glyph)=>slab(art.key,x,z,y,w,d,.57,color,glyph);
+    const file=(x,z,y,w,d,color,h=.57)=>slab(art.folder,x,z,y,w,d,h,color);
+    const ruler=(x,z,y,w,d)=>slab(art.ruler,x,z,y,w,d,.25);
+    file(0,0,1,3.22,2.90,blue);
+    sign(.99,1,-.84,0);
+    key(0,-3.2,1.26,2.42,2.16,teal,"1");
+    const key2=key(0,-6.07,1.57,2.39,2.20,orange,"2");
+    slide(key2,"x",.68,1.72,1);
+    key(0,-9.30,1.81,3.15,2.90,blue,"3");
+    sign(.87,1.81,-10.27,-1);
+    file(3.46,-9.30,2.02,2.23,2.3,violet);
+    r.chest=add(art.chest(),3.46,2.02,-9.30);
+    r.chest.scale.setScalar(1.60);
+    ruler(-3.60,-9.30,1.81,4.05,1.93);
+    slab(art.copier,-7,-9.3,1.81,2.75,2.80,1.19,cyan);
+    sign(-7.98,1.81,-10.19,0);
+    const pad=add(art.pad(.74),-7,1.81,-9.94);
+    solid(pad,1.29,.21,1.29);
+    r.pads=[{x:-7,z:-9.94,y:2.02,r:.54}];
+    file(-7,-12.70,2.84,2.84,2.86,teal);
+    file(-7,-15.58,4.12,2.75,2.90,orange,1.28);
+    const up=add(art.arrow(),-7,3.27,-14.08);up.scale.setScalar(2.32);
+    sign(-6.14,4.12,-16.52,1);
+    slide(file(-3.72,-15.58,4.27,2.2,2.46,blue,.37),"z",.84,1.51,4);
+    slide(file(-.74,-15.58,4.39,2.28,2.48,pink,.37),"z",-.84,1.51);
+    key(2.46,-15.58,4.50,2.80,2.8,teal,"↑");
+    sign(3.38,4.50,-16.34,0);
+    ruler(2.46,-19.02,4.50,1.95,4.08);
+    file(2.46,-22.50,4.50,2.8,2.88,blue);
+    sign(3.41,4.50,-23.34,-1);
+    key(-.75,-22.50,4.72,2.22,2.28,orange,"←");
+    key(-3.65,-22.50,4.93,2.2,2.28,violet,"←");
+    key(-6.74,-22.50,5.13,2.61,2.7,teal,"↑");
+    sign(-7.56,5.13,-23.31,0);
+    ruler(-6.74,-25.77,5.13,1.98,3.84);
+    key(-6.74,-29,5.13,2.61,2.62,blue,"→");
+    sign(-7.55,5.13,-29.85,1);
+    key(-3.72,-29,5.32,2.18,2.28,orange,"→");
+    key(-.64,-29,5.49,2.76,2.72,teal,"↑");
+    slab(art.copier,-.64,-31.76,5.49,3.5,2.8,1.34,blue);
+    r.arch=add(art.goal(),-.64,5.49,-31.83);
+    r.checks=[[0,1.81,-9.3],[-7,4.12,-15.58],[2.46,4.5,-22.5]];
+    r.hints=["左邊過尺橋，右邊拿寶箱","第 2 面旗！跳上右邊的滑動資料夾","第 3 面旗！往左跳上方向鍵"];
+    r.markers=[[0,1.76,-3.2],[0,2.09,-6.07],[3.46,2.9,-9.30],
+      [-7,3.57,-11.80],[-3.72,4.76,-15.58],[2.46,5,-18.75],
+      [-.75,5.23,-22.50],[-6.74,5.65,-22.50],[-6.74,5.62,-25.7],[-3.72,5.8,-29]];
+    r.patrols=[[-3.65,1.81,-9.30,"x",.92],[2.46,4.50,-19.72,"x",.70],[-6.74,5.13,-26.20,"z",.88]];
+  }
+  function officeHint(p){
+    if(p.z< -7.95&&p.z> -10.79&&p.x< -5.6)return "踩影印機跳床，往前彈到資料夾";
+    if(p.z< -11.25&&p.z> -14.14&&p.x< -5.6)return "靠近資料夾正面，按「爬」往上推";
+    if(p.z< -14.12&&p.z> -17&&p.x>1)return "往前過尺橋，跳過巡邏的小鬼";
+    if(p.z< -21&&p.z> -23.84&&p.x< -5.3)return "往前跑，從尺橋跳過小鬼";
+    if(p.z< -27.56&&p.x< -5.33)return "往右跳，穿過影印機上的拱門";
+    return "";
+  }
+  function officeLead(p){
+    if(p.z> -7.95)return 0;
+    if(p.z> -11)return p.x> -5.65?-1:0;
+    if(p.z> -14.13)return 0;
+    if(p.z> -17)return p.x<1.04?1:0;
+    if(p.z> -21.05)return 0;
+    if(p.z> -23.86)return p.x> -5.38?-1:0;
+    return p.z< -27.67&&p.x< -2.03?1:0;
+  }
+
+  function decorate(){
+    const r=level,art=HomeRunArt;
+    if(r.office)officeLayout(r);else homeLayout(r);
+    // Fade only the parts actually between the camera and the player.
+    // The regular view system handles ray tests and restores their materials.
+    r.root.updateMatrixWorld(true);
+    function blocker(mesh){
+      if(mesh.isMesh&&!Array.isArray(mesh.material)&&mesh.material.opacity>=.22)
+        occlusionTargets.push(mesh);
+    }
+    r.world.home.traverseVisible(blocker);
+    r.root.traverseVisible(blocker);
     r.arch.scale.setScalar(1.88);
     r.arch.userData.light.visible=true;
-    r.checks=[[-3.35,2.39,-5.96],[-3.35,2.80,-14.99],[6.55,4.66,-17.69]];
     for(const [i,[x,y,z]] of r.checks.entries()){
-      const flag=add(art.flag(i===2?yellow:red),x-1.05,y,z-.62);
+      const flag=add(art.flag(i===r.checks.length-1?0xffbd25:0xf74e5b),x-1.05,y,z-.62);
       flag.scale.setScalar(1.12);
     }
-    const markers=[
-      [3.15,1.70,0],[5.95,3.15,-4.79],[1.26,2.89,-5.96],[-6.5,3.43,-6.05],
-      [-3.35,2.98,-9.17],[-3.35,3.08,-11.98],[3.62,3.48,-14.99],
-      [6.55,5.14,-17.69],[3.58,5.35,-23.1],[.55,5.63,-26.1]
-    ];
     const star=art.star();
-    r.items=markers.map(([x,y,z],i)=>({obj:add(i?star.clone():star,x,y,z),y}));
-    for(const [x,y,z,axis,range] of [[2.33,2.39,-5.96,"x",.89],[.19,2.8,-14.99,"z",.78],[6.55,4.66,-21.06,"z",.84]]){
+    r.items=r.markers.map(([x,y,z],i)=>({obj:add(i?star.clone():star,x,y,z),y}));
+    for(const [x,y,z,axis,range] of r.patrols){
       const model=seeker.ghost.clone();
       model.scale.setScalar(.425);model.visible=true;
+      model.traverseVisible(blocker);
       r.foes.push({obj:add(model,x,y,z),x,y,z,axis,range});
     }
     // A dark contact spot and a turquoise ring show exactly where a jump will land.
@@ -238,27 +407,50 @@
     camTargetY=null;
     specSnap=true;
     r.prevY=r.floor=y;r.edge=0;
-    r.follow={dx:r.at?0:.85,dz:-.45,angle:.60,y:y+.22,d:clamp(5.42/clamp(camera.aspect,.46,.78),7.25,10.85)};
+    r.manual=false;
+    r.follow={dx:0,dz:-.45,angle:.54,y:y+.22,d:clamp(5.1/clamp(camera.aspect,.46,.78),7.1,10.3)};
     r.ring.visible=false;r.shadow.position.set(x,y+.026,z);
     r.immunity=1.7;
     r.onPad=false;
   }
-  function start(){
+  function continuation(){
+    const best=read();
+    // Existing 1-1 clears from before 1-2 was introduced have no carry data.
+    if(!best.won||best.officeEntry===null)return null;
+    return best.officeEntry??{lives:startingLives,credit:0};
+  }
+  function open(){
+    const carry=continuation();
+    if(!carry){start();return}
+    const office=read(2);
+    $("runHomeRecord").textContent="過關 ★ "+read().stars+"/10　重新挑戰";
+    $("runOfficeRecord").textContent=(office.won?"過關 ★ "+office.stars+"/10　":"接續冒險　")+carry.lives+" 命";
+    $("runPicker").showModal();
+  }
+  $("runCancel").onclick=()=>$("runPicker").close();
+  $("runHome").onclick=()=>{$("runPicker").close();start()};
+  $("runOffice").onclick=()=>{
+    $("runPicker").close();
+    const carry=continuation();
+    if(carry)start(2,carry);else start();
+  };
+  function start(number=1,carry=null,previous=currentBase){
     if(level||G.phase!=="menu"||mp.roomCode||pcSession)return;
     ensureAudio();
     cancelGameAssets();
-    const previous=currentBase;
-    if(currentBase!=="home")applyMap("home",null);
+    const office=number===2,base=office?"office2":"home";
+    if(currentBase!==base)applyMap(base,null);
     G.multi=false;G.mpRole=null;
     resetCommon();
     const root=new THREE.Group();
-    root.name="home-run-1";
-    level={root,previous,items:[],foes:[],time:0,stars:0,lives:startingLives,bonusFor:0,stomps:0,
-      treasure:false,checkpoint:[0,1,0],at:0,shown:new Set(),slot:read().slot,tip:0};
+    root.name="home-run-"+number;
+    level={root,previous,office,number,carry,items:[],foes:[],slides:[],time:0,stars:0,
+      lives:carry?.lives??startingLives,credit:carry?.credit??0,bonusFor:0,stomps:0,
+      treasure:false,checkpoint:office?[0,1,0]:[-3,3.42,26.1],at:0,shown:new Set(),slot:read().slot,tip:0};
     setStage(level);
     scene.add(root);
     decorate();
-    G.mode="adventure";G.phase="play";G.startTime=performance.now();
+    G.mode="adventure";G.phase="play";G.won=false;G.startTime=performance.now();
     G.hideDist=G.hideDistTarget=1.5;
     player.setGhost(false);playerHand.visible=false;
     if(level.slot!==undefined&&level.slot!=="")outfit(level.slot);
@@ -273,8 +465,9 @@
     $("moves").hidden=true;
     $("togglePalette").hidden=true;
     saveControls();updatePrompt();updateCamera(.016);
-    startMapBgm("home");
-    hud();tip("往右跑，跳上紅色書本 →",3.4);
+    document.querySelector(".runLevel").innerHTML=office?"<b>1-2</b> 辦公室":"<b>1-1</b> 我家";
+    startMapBgm(base);
+    hud();tip(office?"跳上數字鍵，小心 2 號鍵":"前跳上吧台，滑動畫面環看",3.4);
     lastT=performance.now();
   }
   function finish(won){
@@ -282,21 +475,28 @@
     const current=Math.floor(r.time*10)/10;
     let text="★ "+r.stars+" / "+total+"　·　踩倒 "+r.stomps+" 隻小鬼"+(r.treasure?"　·　寶箱已開":"");
     if(won){
-      const old=read();
+      const old=read(r.number);
       const best=Math.max(old.stars||0,r.stars);
-      const saved=save({won:true,stars:best,treasure:!!old.treasure||r.treasure,seconds:Math.min(old.seconds||Infinity,current)});
+      const record={won:true,stars:best,treasure:!!old.treasure||r.treasure,seconds:Math.min(old.seconds||Infinity,current)};
+      if(!r.office)record.officeEntry={lives:r.lives,credit:r.stars%starsPerLife};
+      const saved=save(record,r.number);
       text+="\n"+current.toFixed(1)+" 秒　·　"+(saved?"最高 ★ "+best+"/10":"本次未能儲存");
       updateRunBadge();
-    }else text+="\n從第一關起點重新挑戰，恢復 "+startingLives+" 條命。";
+    }else{
+      save({officeEntry:null});
+      text+="\n從第一關起點重新挑戰，恢復 "+startingLives+" 條命。";
+    }
+    $("runNext").hidden=!won||r.office;
+    $("runNext").textContent="下一關　辦公室　›　"+r.lives+" 命";
     $("btnAgain").textContent=won?"再玩一次":"從第一關重來";
     stopInput();
     $("runHUD").hidden=true;
-    endGame(won,won?(r.stars===total?"滿星過關！":"我家過關！"):"生命用完了",text);
+    endGame(won,won?(r.stars===total?"滿星過關！":r.office?"辦公室過關！":"我家過關！"):"生命用完了",text);
   }
   function collect(r){
     // Pickups stay hidden through respawns. Award each threshold once, even at full starting lives.
     r.stars++;
-    if(r.stars%starsPerLife===0){
+    if((r.stars+r.credit)%starsPerLife===0){
       r.lives++;
       r.bonusFor=2;
       burst(playerPos.clone(),aqua,16,1.1);
@@ -316,14 +516,17 @@
   function beforeMove(dt){
     const r=level;
     if(!r||G.phase!=="play")return;
-    const {obj,box}=r.ferry;
-    const x=-3.35+1.03*Math.sin((r.time+dt)*1.76);
-    const carry=G.grounded&&!G.climb&&Math.abs(playerPos.y-box.maxY)<.015&&
-      Math.abs(playerPos.x-obj.position.x)<=1.19&&Math.abs(playerPos.z-obj.position.z)<=1.11;
-    const dx=x-obj.position.x;
-    obj.position.x=x;box.minX=x-1.18;box.maxX=x+1.18;
-    r.items[5].obj.position.x=x;
-    if(carry)movePlayerBy(dx,0,box);
+    for(const {obj,box,axis,amp,rate,item,origin} of r.slides){
+      const next=origin+amp*Math.sin((r.time+dt)*rate);
+      const carry=G.grounded&&!G.climb&&Math.abs(playerPos.y-box.maxY)<.015&&
+        playerPos.x>=box.minX-.01&&playerPos.x<=box.maxX+.01&&playerPos.z>=box.minZ-.01&&playerPos.z<=box.maxZ+.01;
+      const delta=next-obj.position[axis];
+      const dx=axis==="x"?delta:0,dz=axis==="z"?delta:0;
+      obj.position[axis]=next;
+      box.minX+=dx;box.maxX+=dx;box.minZ+=dz;box.maxZ+=dz;
+      if(item!==undefined)r.items[item].obj.position[axis]=next;
+      if(carry)movePlayerBy(dx,dz,box);
+    }
     // A brief grace window makes a jump at the last few pixels of an edge reliable.
     if(G.grounded&&!G.climb)r.edge=.105;
     else r.edge=Math.max(0,r.edge-dt);
@@ -360,10 +563,20 @@
   }
   function guide(r,p){
     let msg="";
-    if(p.z>-1.8&&p.x>4.8)msg="往上推，踩跳床彈到藍色積木";
+    if(r.office)msg=officeHint(p);
+    else if(p.z>17.4&&p.x>5)msg="從平底鍋跳上藍書，抄近路上樓梯";
+    else if(p.z>17.97&&p.z<21.14)msg="順著書本到餐桌找小旗";
+    else if(p.z>4&&p.z<7&&p.x< -2)msg="左邊玄關有星星，直走再右轉到客廳";
+    else if(p.x>8&&p.z>2)msg="沿樓梯下樓，再跳上藍書";
+    else if(p.z<1.4&&p.z> -1.4&&p.x< -2)msg="往右過地毯，跳上紅色書本";
+    else if(p.z>-1.8&&p.z<1.5&&p.x>4.8)msg="往上推，踩跳床彈到藍色積木";
     else if(p.z< -4.45&&p.z>-7.42&&p.x>4.6)msg="往左過橋，跳過或踩到小鬼";
     else if(p.z< -7.6&&p.z> -10.35)msg="等移動平台靠近，再跳上去";
     else if(p.z< -13.6&&p.z> -16.4&&p.x>5.12)msg="靠近高牆，按「爬」再向上推";
+    else if(p.z< -16.75&&p.z> -19.4&&p.x< -2.1)msg="往右跳到茶几，穿過書堆到沙發";
+    else if(p.z< -18&&p.z> -23.1&&p.y<2&&p.x>0)msg="沿著茶几，跳上沙發前的紫色書";
+    else if(p.z< -25&&p.y<2.7)msg="往右上紅書，貼著靠墊按「爬」";
+    else if(p.z< -28.55&&p.y<4.9)msg="沿著沙發椅背向左跳到拱門";
     else if(p.z< -21.75&&p.x>4.95)msg="往左跳過書本，再往窗邊跑";
     else if(p.z< -21.75&&p.x<2.1)msg="穿過星星拱門就過關！";
     if(msg&&!r.shown.has(msg)){r.shown.add(msg);tip(msg,2.4)}
@@ -389,7 +602,8 @@
         m.visible=false;burst(m.position.clone(),gold,11,.74);collect(r);
       }
     }
-    if(!r.treasure&&Math.hypot(p.x+6.5,p.z+6.05)<.64&&p.y>2.46&&p.y<3.48){
+    const chest=r.chest.position;
+    if(!r.treasure&&Math.hypot(p.x-chest.x,p.z-chest.z)<.64&&p.y>chest.y-.11&&p.y<chest.y+.91){
       r.treasure=true;
       const heal=r.lives<startingLives;
       if(heal)r.lives++;
@@ -404,14 +618,15 @@
         if(Math.abs(p.x-x)<1.32&&Math.abs(p.z-z)<1.27&&Math.abs(p.y-y)<.04){
           r.checkpoint=r.checks[i];r.at=i+1;
           burst(p.clone(),aqua,16,1.15);tone(578,966,.25,"sine",.13);
-          tip(["第 1 面旗！前進或往左找寶箱","第 2 面旗！往右過橋","第 3 面旗！沿木橋往前"][i],2.1);
+          tip(r.hints[i],2.1);
           break;
         }
       }
     }
     enemies(r,dt);
     if(G.phase!=="play")return;
-    if(Math.abs(p.x-.55)<.91&&Math.abs(p.z+28.55)<.48&&p.y>=5.11&&p.y<6.58){finish(true);return}
+    const goal=r.arch.position;
+    if(Math.abs(p.x-goal.x)<.91&&Math.abs(p.z-goal.z)<.48&&p.y>=goal.y-.07&&p.y<goal.y+1.4){finish(true);return}
     const floor=supportHeight(p.x,p.z,p.y+.05,true);
     r.shadow.visible=!G.climb&&floor>0;
     r.shadow.position.set(p.x,floor+.026,p.z);
@@ -430,37 +645,55 @@
     if((p.z>-4.5&&(p.x>4.8||p.z<-1.8))||
        (p.z< -4.5&&p.z> -13.5&&p.x< -2.1&&p.x> -4.7)||
        (p.z< -13&&p.z> -22&&p.x>5.2)||(p.z< -21&&p.x<1.9))lead=0;
-    const zoom=clamp(G.hideDistTarget/1.5,.85,1.24);
+    if(p.z>1.4)lead=p.x>6&&p.z<4?-1:0;
+    if(!r.office&&p.z< -16.7&&p.y<4.5)lead=p.z< -28.55?-1:p.z< -25&&p.x<5?1:p.z> -19.5&&p.x<1?1:0;
+    if(r.office)lead=officeLead(p);
+    const zoom=clamp(G.hideDistTarget/1.5,.52,1.4);
     const vf=53,wide=clamp(camera.aspect,.46,.78);
-    const d=clamp(5.42/wide,7.25,10.85)*zoom;
+    const d=clamp(5.1/wide,7.1,10.3)*zoom;
     const dir=Math.abs(moveVel.x)>.72?Math.sign(moveVel.x):lead;
-    // Drag briefly to peek; release to return to the route automatically.
-    if(lookId==null){
-      const ease=Math.exp(-dt*3.5);camYaw*=ease;eyeTilt*=ease;
-    }
-    camYaw=clamp(camYaw,-.60,.60);eyeTilt=clamp(eyeTilt,-.65,.65);
-    const k=1-Math.exp(-dt*6);
-    a.dx+=((dir*.74-camYaw*2.3)-a.dx)*k;
-    a.dz+=((lead===0?-1.24:-.38)-eyeTilt*1.82-a.dz)*k;
-    a.angle+=((lead===0?.72:.58)-eyeTilt*.25-a.angle)*k;
+    // A swipe takes ownership of the camera until recenter or respawn.
+    if(camYaw!==0||eyeTilt!==0)r.manual=true;
+    const k=1-Math.exp(-dt*7);
+    a.dx+=((r.manual?0:dir*.74)-a.dx)*k;
+    a.dz+=((r.manual?0:lead===0?-1.24:-.38)-a.dz)*k;
+    const pitch=r.manual?clamp(.68-eyeTilt,-.48,1.48):lead===0?.54:.50;
+    a.angle+=(pitch-a.angle)*k;
     a.d+=(d-a.d)*k;
     const floor=r.floor+clamp(p.y-r.floor,-.42,1.7)*.32;
     a.y+=(floor+.22-a.y)*(1-Math.exp(-dt*8));
     if(Math.abs(camera.fov-vf)>.001){camera.fov=vf;camera.updateProjectionMatrix()}
     const x=p.x+a.dx,z=p.z+a.dz;
-    camera.position.set(x,a.y+Math.sin(a.angle)*a.d,z+Math.cos(a.angle)*a.d);
+    // Keep the orbit inside the current room, even when looking back from the goal.
+    const vx=Math.sin(camYaw)*Math.cos(a.angle),vy=Math.sin(a.angle),vz=Math.cos(camYaw)*Math.cos(a.angle);
+    const width=r.office?24.8:14.02,back=r.office?14.6:31.38,front=r.office?-34.6:-32.5;
+    const low=r.office?-5:-1.4,high=r.office?14.85:20;
+    let dist=a.d;
+    if(Math.abs(vx)>.001)dist=Math.min(dist,((vx>0?width:-width)-x)/vx);
+    if(Math.abs(vz)>.001)dist=Math.min(dist,((vz>0?back:front)-z)/vz);
+    if(Math.abs(vy)>.001)dist=Math.min(dist,((vy>0?high:low)-a.y)/vy);
+    dist=Math.max(1.1,dist);
+    camera.position.set(x+vx*dist,a.y+vy*dist,z+vz*dist);
     camera.lookAt(x,a.y,z);
     player.group.visible=true;
     player.group.scale.setScalar(HIDDEN_SCALE*1.55);
     if(fpHand)fpHand.visible=false;
   }
-  function exit(){
+  $("runRecenter").onclick=()=>{
+    if(!level||G.phase!=="play")return;
+    camYaw=camYawSm=eyeTilt=eyeSm=0;
+    level.manual=false;
+    G.hideDistTarget=1.5;
+  };
+  function exit(restoreMap=true){
     const r=level;
     if(!r)return;
     level=null;
+    $("runNext").hidden=true;
     $("btnAgain").textContent="再玩一次";
     $("runHUD").hidden=true;document.body.classList.remove("homeRun");
     $("runTip").textContent="";
+    clearFade();
     scene.remove(r.root);
     // The enemy clones reuse the hide-and-seek ghost's live geometry.
     for(const f of r.foes)r.root.remove(f.obj);
@@ -474,11 +707,22 @@
     });
     for(const res of resources)res.dispose();
     restoreStage(r);G.climbBox=null;G.climbPole=null;
-    if(r.previous!==currentBase)applyMap(r.previous,null);
+    if(restoreMap&&r.previous!==currentBase)applyMap(r.previous,null);
   }
+  function changeTo(number,carry){
+    const previous=level.previous;
+    exit(false);
+    stopMapBgm();
+    G.phase=G.mode="menu";
+    start(number,carry,previous);
+  }
+  $("runNext").onclick=()=>{
+    if(level&&!level.office&&G.phase==="end"&&G.won)
+      changeTo(2,{lives:level.lives,credit:level.stars%starsPerLife});
+  };
   function restart(){
-    goMenu();
-    start();
+    if(level.office&&G.won)changeTo(2,level.carry);
+    else changeTo(1,null);
   }
-  window.HomeRun={start,exit,restart,help,tick,view,beforeMove,lateJump,get active(){return !!level}};
+  window.HomeRun={start,open,exit,restart,help,tick,view,beforeMove,lateJump,get active(){return !!level}};
 })();

@@ -58,7 +58,7 @@ async function run(){
           throw Error('Adventure player off screen '+JSON.stringify(hero))
       }
       return {mode:G.mode,map:currentBase,phase:G.phase,x:playerPos.x,y:playerPos.y,z:playerPos.z,air:G.airJump,
-        camera:camera.position.toArray(),
+        camera:camera.position.toArray(),view:camera.getWorldDirection(new THREE.Vector3()).toArray(),
         grounded:G.grounded,climb:G.climb,pad:joyId,look:lookId,tilt:eyeTilt,yaw:camYaw,
         playing:!!window.HomeRun?.active,visible:player.group.visible,paused}
     },count)
@@ -76,9 +76,10 @@ async function run(){
       assert(await p.isVisible('#gameShelf'))
       assert.equal(await p.inputValue('#mpName'),'測試小白')
     }
-    // Use the front of a real platform to test touch and keyboard climbing.
-    const faceLedge=()=>p.evaluate(()=>{
-      playerPos.set(6.55,3.36,-16.22)
+    // Reuse the original Home green block and climbing wall even when a
+    // longer route starts elsewhere. Look input always starts due north here.
+    const homePosition=([x,y,z])=>p.evaluate(([x,y,z])=>{
+      playerPos.set(x,y,z)
       player.group.position.copy(playerPos)
       playerFace=Math.PI
       camYaw=camYawSm=0
@@ -86,14 +87,67 @@ async function run(){
       eyeTilt=eyeSm=moveVel.x=moveVel.z=G.vy=G.airVX=G.airVZ=G.jumpT=0
       G.grounded=true;G.airJump=G.climb=false
       return playerPos.y
-    })
+    },[x,y,z])
+    const faceLedge=()=>homePosition([6.55,3.36,-16.22])
+    const north=async()=>{
+      await homePosition([0,1,0])
+      return step(36)
+    }
+    const delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
+    const heading=s=>Math.atan2(-s.view[0],-s.view[2])
+    const vertical=s=>Math.asin(s.view[1])
+    const checkOrbit=async()=>{
+      const {width,height}=p.viewportSize()
+      const drag=async(dx,dy)=>{
+        const start={id:2,x:width*.56,y:height*.48}
+        await touch('touchStart',start)
+        await touch('touchMove',{...start,x:start.x+dx,y:start.y+dy})
+        const moved=await step(3)
+        assert(moved.look!==null&&moved.pad===null)
+        await touch('touchEnd')
+        return step(36)
+      }
+      await target('runRecenter')
+      await tap('runRecenter')
+      const front=await step(45)
+      let swept=0,last=front
+      // Compare the actual rendered camera direction across the wrap boundary,
+      // not just an angle in the input handler.
+      for(let n=0;n<18&&swept<Math.PI*2+1.05;n++){
+        const turned=await drag(width*.34,0)
+        const angle=delta(heading(last),heading(turned))
+        assert(angle>.06,'Swipe stopped turning '+JSON.stringify({angle,swept}))
+        swept+=angle;last=turned
+      }
+      assert(swept>=Math.PI*2+1.05,'Turned only '+swept+' radians')
+      const up=await drag(0,-height*.13)
+      assert(vertical(up)>vertical(last)+.04,'Vertical swipe did not look up')
+      const down=await drag(0,height*.2)
+      assert(vertical(down)<vertical(up)-.08,'Vertical swipe did not look down')
+      const held=await step(65)
+      assert(Math.abs(delta(heading(held),heading(down)))<.045&&Math.abs(vertical(held)-vertical(down))<.045,
+        'Camera snapped back on release '+JSON.stringify({down,held}))
+      const stick={...await target('joy'),id:1}
+      await touch('touchStart',stick)
+      await touch('touchMove',{...stick,y:stick.y-62})
+      const forward=await step(14)
+      await touch('touchEnd')
+      const dx=forward.x-held.x,dz=forward.z-held.z
+      assert(Math.hypot(dx,dz)>.16&&Math.abs(delta(Math.atan2(-dx,-dz),heading(held)))<.12,
+        'Forward input ignored camera '+JSON.stringify({dx,dz,held}))
+      await tap('runRecenter')
+      const reset=await step(45)
+      assert(Math.abs(delta(heading(reset),heading(front)))<.10&&Math.abs(vertical(reset)-vertical(front))<.11,
+        'Recenter did not restore the route view '+JSON.stringify({front,reset}))
+    }
     const original=()=>p.evaluate(()=>[homeBattle(),homeMapId(),currentBase,MESH_COLLIDERS.length,ROOM.x,ROOM.h,ROOM.z])
+    const checkSpawn=(s,x,y,z)=>assert(s.grounded&&Math.hypot(s.x-x,s.y-y,s.z-z)<.01,JSON.stringify(s))
     const checkHUD=async lives=>{
       assert.equal(await p.getAttribute('#runHearts','aria-label'),'剩餘 '+lives+' 條命')
       assert.equal(await p.innerText('#runLives'),lives+' 命')
       assert((await p.innerText('#runBonus')).trim())
       const size=await p.evaluate(()=>{
-        const ids=['.runLevel','#runStars','#runHearts','#configBtn','#runBonus']
+        const ids=['.runLevel','#runStars','#runHearts','#configBtn','#runBonus','#runRecenter']
         if($('runTip').textContent)ids.push('#runTip')
         const rects=ids.map(id=>document.querySelector(id).getBoundingClientRect())
         for(const [i,r] of rects.entries()){
@@ -118,8 +172,13 @@ async function run(){
       await p.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h,[width,height])
       await game('adventure')
       await p.waitForFunction(()=>window.HomeRun?.active&&G.phase==='play')
-      const start=await step(2)
-      assert(start.playing&&start.map==='home'&&start.mode==='adventure'&&start.visible,JSON.stringify(start))
+      const spawn=await step(2)
+      assert(spawn.playing&&spawn.map==='home'&&spawn.mode==='adventure'&&spawn.visible,JSON.stringify(spawn))
+      checkSpawn(spawn,-3,3.42,26.1)
+      assert.match(await p.textContent('.runLevel'),/1-1\s*我家/)
+      await north()
+      await checkOrbit()
+      const start=await north()
       assert(start.grounded&&start.camera[1]>start.y+.8&&start.camera[2]>start.z+1.5,JSON.stringify(start))
       assert(await p.isVisible('#runHUD')&&await p.isHidden('#btnAction')&&await p.isHidden('#battleHUD'))
       assert.equal(await p.textContent('#starCount'),'0 / 10')
@@ -148,7 +207,7 @@ async function run(){
       await touch('touchMove',forward,{...view,x:view.x+44,y:view.y-70})
       const moving=await step(10)
       assert(moving.pad!==null&&moving.pad!==moving.look)
-      assert(moving.z<before.z-.08&&Math.abs(moving.x-before.x)<.04,JSON.stringify(moving))
+      assert(moving.z<before.z-.08&&moving.tilt>before.tilt&&moving.yaw<before.yaw,JSON.stringify(moving))
       await touch('touchEnd')
       await step(16)
       await touch('touchStart',stick)
@@ -175,7 +234,9 @@ async function run(){
       // Exercise each nonzero count and check it also fits with the respawn tip.
       for(const lives of [2,1]){
         await p.evaluate(()=>{playerPos.set(-8,.05,3);G.grounded=false;G.vy=-1})
-        assert.equal((await step(2)).phase,'play')
+        const respawn=await step(2)
+        assert.equal(respawn.phase,'play')
+        checkSpawn(respawn,-3,3.42,26.1)
         await checkHUD(lives)
       }
       await tap('configBtn')
@@ -193,7 +254,7 @@ async function run(){
       assert.deepEqual(await original(),prior)
       await game('adventure')
       await p.waitForFunction(()=>window.HomeRun?.active&&G.phase==='play')
-      const fresh=await step(2)
+      const fresh=await north()
       assert.equal(await p.textContent('#starCount'),'0 / 10')
       await checkHUD(3)
       await p.keyboard.down('ArrowRight')
@@ -214,11 +275,57 @@ async function run(){
       await p.keyboard.press('Escape')
       await quit()
       assert.deepEqual(await original(),prior)
-      console.log('PASS',width,height,'portrait, lives',lifeSize.join('×'),'HUD, 4-way course movement, two-thumb double jump, climb/release, pause, keyboard and room restore')
+      console.log('PASS',width,height,'Home spawn, lives',lifeSize.join('×'),'HUD, four directions, 360° look, two-thumb jump, climb, pause, keyboard, lobby restore')
     }
     assert.deepEqual(scripts.sort(),['home-run-art.js','home-run.js'],'Load once, even after replay')
-    // Only the course uses auto-follow. Original modes keep independent look
-    // gestures and keyboard jump after returning from the course.
+    // Reload as a returning player. Check Office both over an existing office
+    // scene and over a different lobby map, without completing the route here.
+    await p.evaluate(()=>localStorage.setItem('homeRun.course.1',JSON.stringify({won:true,stars:6})))
+    scripts.length=0
+    await p.reload({timeout:45000})
+    await p.waitForFunction(()=>window.gameReady)
+    for(const [width,height,map] of [[320,510,'office2'],[390,675,'home']]){
+      await p.setViewportSize({width,height})
+      await p.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h,[width,height])
+      if(map==='home')await p.evaluate(()=>selectMap('home'))
+      const lobby=await original()
+      assert.equal(lobby[2],map)
+      await game('adventure')
+      await p.waitForSelector('#runPicker',{state:'visible'})
+      for(const id of ['runHome','runOffice','runCancel'])await target(id)
+      await tap('runCancel')
+      assert(await p.isHidden('#runPicker')&&await p.isVisible('#gameShelf'))
+      assert.deepEqual(await original(),lobby)
+      await game('adventure')
+      await tap('runOffice')
+      await p.waitForFunction(()=>window.HomeRun?.active&&G.phase==='play')
+      const office=await step(2)
+      assert(office.playing&&office.map==='office2'&&office.mode==='adventure'&&office.visible,JSON.stringify(office))
+      checkSpawn(office,0,1,0)
+      assert(office.grounded&&office.camera[1]>office.y+.8&&office.camera[2]>office.z+1.5,JSON.stringify(office))
+      assert(await p.isHidden('#runPicker')&&await p.isVisible('#runHUD')&&await p.isHidden('#battleHUD'))
+      assert.match(await p.textContent('.runLevel'),/1-2\s*辦公室/)
+      assert.equal(await p.textContent('#starCount'),'0 / 10')
+      await checkHUD(3)
+      await checkOrbit()
+      const takeoff=await step()
+      const stick={...await target('joy'),id:1},right={...stick,x:stick.x+56}
+      const jump=await target('btnJump'),climb=await target('btnClimb')
+      assert(stick.x<width*.4&&climb.x<jump.x&&jump.y>height*.6)
+      await touch('touchStart',stick)
+      await touch('touchMove',right)
+      await touch('touchStart',right,jump)
+      const up=await step(10)
+      assert(up.pad!==null&&up.air&&up.x>takeoff.x+.08&&up.y>takeoff.y+.1,JSON.stringify(up))
+      await touch('touchEnd')
+      await quit()
+      assert.deepEqual(await original(),lobby)
+      console.log('PASS',width,height,'Office picker, 1-2 HUD, 360° aim, two-thumb movement and restore to',map)
+    }
+    assert.deepEqual(scripts.sort(),['home-run-art.js','home-run.js'],'Load once on Office selection')
+    await p.evaluate(()=>selectMap('office2'))
+    assert.deepEqual(await original(),prior)
+    // Original modes keep independent look gestures and keyboard jump.
     const checkOriginalInput=async()=>{
       const {width,height}=p.viewportSize()
       const stick={...await target('joy'),id:1},forward={...stick,y:stick.y-68}

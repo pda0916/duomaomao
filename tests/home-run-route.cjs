@@ -1,4 +1,4 @@
-// node tests/home-run-route.cjs — offline game simulation and 1-1 playthrough.
+// node tests/home-run-route.cjs — play both adventure courses with the normal game controls.
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
 const {chromium}=require('playwright-core')
@@ -55,16 +55,17 @@ async function run(){
     })
     const tap=id=>p.tap('#'+id)
     // Use actual movement, jump and climb input. Never move the player or unlock the gate from this test.
-    const traverse=async fps=>p.evaluate(fps=>{
+    const traverse=async (fps,branch='direct')=>p.evaluate(({fps,branch})=>{
       const r=runState(),p=playerPos
+      const initialLives=r.lives
       const info=()=>[...p.toArray().map(n=>n.toFixed(2)),r.stars,r.lives,r.at,G.phase,$("runTip").textContent].join(" ")
-      const advance=(n=1)=>{frames1(n,1/fps);if(r.lives!==3+Math.floor(r.stars/5))throw Error("Unexpected hit "+info())}
+      const advance=(n=1)=>{frames1(n,1/fps);if(r.lives!==initialLives+Math.floor((r.credit+r.stars)/5))throw Error("Unexpected hit "+info())}
       const go=(key,goal,action)=>{
         const axis=key==='w'||key==='s'?'z':'x',dir=key==='a'||key==='w'?-1:1
         keys[key]=true
         if(action==='jump')pressJump()
         if(action==='climb')pressClimb()
-        let left=5*fps
+        let left=Math.ceil((2+Math.abs(goal-p[axis]))*fps)
         while((goal-p[axis])*dir>.012&&G.phase!=='end'){
           if(!left--)throw Error("Stopped short of "+key+" "+goal+" "+info())
           advance()
@@ -72,29 +73,130 @@ async function run(){
         keys[key]=false
       }
       const rest=()=>advance(Math.ceil(.30*fps))
-      go('d',1.00);go('d',3.62,'jump');go('d',5.80,'jump');rest()
-      go('w',-5.34);rest()
-      go('a',-3.27);rest()
-      if(r.at!==1)throw Error("First flag "+info())
-      go('w',-6.85);go('w',-9.64,'jump');go('w',-12.49,'jump');go('w',-14.87,'jump');rest()
-      if(r.at!==2)throw Error("Second flag "+info())
-      go('d',-.88);go('d',1.45,'jump');go('d',4.12,'jump');go('d',6.39,'jump');rest()
-      go('w',-16.20);go('w',-17.65,'climb');rest()
-      if(r.at!==3)throw Error("Climb "+info())
-      go('a',6.00);rest()
-      go('w',-22.99);rest()
-      go('a',5.79);go('a',3.03,'jump');go('a',.69,'jump');rest()
-      go('w',-28.68)
+      const flag=n=>{if(r.at!==n)throw Error("Missed flag "+n+" "+info())}
+      if(r.number===1){
+        if(branch==='pans'){
+          go('s',27.67);rest()
+          go('d',8.92);rest()
+          go('s',28.07);go('s',28.87,'jump');rest()
+          go('w',28.39);go('w',26.24,'jump');rest()
+          go('d',10.44);rest()
+          go('w',25.85);go('w',23.19,'jump');go('w',20.4,'jump');go('w',17.78,'jump');go('w',10.3,'jump');rest()
+          if(r.items[9].obj.visible||!G.grounded||Math.abs(p.y-3.98)>.03)throw Error("Pan shortcut "+info())
+          return info()
+        }
+        // Cross the kitchen bar and dining table before turning toward the living room.
+        go('w',25);go('w',22.40,'jump');go('w',19.60,'jump');go('w',10.34);rest()
+        flag(1)
+        if(branch==='stairs'){
+          go('d',-2.10);go('d',.12,'jump');go('d',3.20,'jump');go('d',6.20,'jump');go('d',10.60,'jump');rest()
+          go('w',2.80);rest();go('a',8.90);go('a',6.72,'jump');rest();go('w',.10,'jump');rest()
+        }else{
+          if(branch==='entry'){
+            go('w',4.36);rest();go('a',-7.95);go('a',-9.55,'jump');rest()
+            go('w',2.65);rest();go('a',-11.74,'jump');rest();go('w',.26);rest()
+          }else{
+            go('w',.10);rest()
+          }
+          go('d',1.00);go('d',3.62,'jump');go('d',5.80,'jump');rest()
+        }
+        if(branch==='entry'||branch==='stairs'){
+          if(r.items[branch==='stairs'?9:8].obj.visible||!G.grounded||Math.abs(p.y-1.48)>.01)
+            throw Error('Missed '+branch+' pickup or living room landing '+info())
+          return info()
+        }
+        go('w',-5.34);rest()
+        go('a',-3.27);rest()
+        flag(2)
+        go('w',-6.85);go('w',-9.64,'jump');go('w',-12.49,'jump');go('w',-14.87,'jump');rest()
+        flag(3)
+        if(branch==='sofa'){
+          go('w',-18.06);rest()
+          go('d',1.32);rest()
+          go('w',-21.86);rest()
+          go('d',2.89);rest();go('w',-22.58);go('w',-26.02,'jump');rest()
+          go('d',4.54);go('d',6.24,'jump');rest()
+          go('w',-27.04);go('w',-27.86,'climb');rest()
+          go('w',-29.28,'jump');rest()
+          go('a',2.83);go('a',.73,'jump');rest()
+          go('s',-28.4)
+        }else{
+          go('d',-.88);go('d',1.45,'jump');go('d',4.12,'jump');go('d',6.39,'jump');rest()
+          go('w',-16.20);go('w',-17.65,'climb');rest()
+          flag(4)
+          go('a',6.00);rest()
+          go('w',-22.99);rest()
+          go('a',5.79);go('a',3.03,'jump');go('a',.69,'jump');rest()
+          go('w',-28.68)
+        }
+      }else{
+        // Number keys, ruler, copier trampoline, filing wall and moving trays.
+        go('w',-.95);go('w',-3.60,'jump');go('w',-6.50,'jump');go('w',-8.60,'jump');rest()
+        flag(1)
+        go('a',-6.90);rest()
+        go('w',-14);go('w',-15.45,'climb');rest()
+        flag(2)
+        go('d',-6.15);go('d',-3.17,'jump');go('d',-.23,'jump');go('d',2.34,'jump');rest()
+        go('w',-18.62);go('w',-22.38,'jump');rest()
+        flag(3)
+        go('a',1.54);go('a',-1.24,'jump');go('a',-4.18,'jump');go('a',-6.10,'jump');rest()
+        go('w',-28.87);rest()
+        go('d',-5.98);go('d',-3.22,'jump');go('d',-.78,'jump');rest()
+        go('w',-31.9)
+      }
       advance(fps)
-      return {won:G.won,stars:r.stars,lives:r.lives,stage:r.at,seconds:r.time,details:info()}
-    },fps)
+      return {won:G.won,stars:r.stars,lives:r.lives,stage:r.number,seconds:r.time,details:info()}
+    },{fps,branch})
+    const entry=()=>p.evaluate(()=>{
+      const r=runState()
+      return [r.number,r.lives,r.stars,r.credit,G.phase]
+    })
     for(const fps of [60,30]){
       const goal=await traverse(fps)
-      console.log('Reached',goal)
-      assert(goal.won&&goal.lives===3+Math.floor(goal.stars/5)&&goal.stars>=5,goal.details)
-      assert(await p.isVisible('#btnAgain'))
+      console.log(fps,'fps home',goal)
+      assert(goal.stage===1&&goal.won&&goal.lives===3+Math.floor(goal.stars/5)&&goal.stars>=5,goal.details)
+      assert(await p.isVisible('#runNext'))
+      await tap('runNext')
+      const officeStart=[2,goal.lives,0,goal.stars%5,'play']
+      assert.deepEqual(await entry(),officeStart)
+      const office=await traverse(fps)
+      console.log(fps,'fps office',office)
+      assert(office.stage===2&&office.won&&office.lives===3+Math.floor((goal.stars+office.stars)/5)&&office.stars>=5,office.details)
+      assert(!(await p.isVisible('#runNext')))
+      if(fps===60)await tap('btnAgain')
+      else{
+        await tap('btnEndMenu')
+        await tap('adventureEntry')
+        await tap('runOffice')
+      }
+      assert.deepEqual(await entry(),officeStart)
+      // Walk off the office starting platform until no lives remain.
+      await p.evaluate(()=>{
+        const r=runState()
+        for(let n=r.lives;n>0;n--){
+          keys.d=true
+          frames1(115)
+          keys.d=false
+          if(r.lives!==n-1)throw Error("Missed office fall at "+playerPos.toArray())
+        }
+        frames1(60)
+      })
+      assert.equal(await p.textContent('#btnAgain'),'從第一關重來')
+      assert.deepEqual(await entry(),[2,0,0,goal.stars%5,'end'])
       await tap('btnAgain')
+      assert.deepEqual(await entry(),[1,3,0,0,'play'])
     }
+    for(const branch of ['pans','entry','stairs']){
+      console.log('PASS home branch',branch,await traverse(60,branch))
+      await tap('configBtn')
+      await tap('menuBack')
+      await tap('adventureEntry')
+      await p.waitForFunction(()=>window.HomeRun?.active)
+    }
+    const sofa=await traverse(60,'sofa')
+    assert(sofa.won,sofa.details)
+    console.log('PASS through coffee table, couch and window ledge',sofa.details)
+    await tap('btnAgain')
     // Contact tests use fixed fixtures in the real scene, separate from the above traversal.
     const frames=n=>p.evaluate(n=>frames1(n),n)
     const state=()=>p.evaluate(()=>{
@@ -152,7 +254,7 @@ async function run(){
     console.log('PASS missed jumps, respawn at flag, chest, moving platform, stomp, game over and prior record')
     await tap('btnAgain')
     const reset=await state()
-    assert.deepEqual([reset.lives,reset.stars,reset.at,reset.p,reset.phase],[3,0,0,[0,1,0],'play'])
+    assert.deepEqual([reset.lives,reset.stars,reset.at,reset.p,reset.phase],[3,0,0,[-3,3.42,26.1],'play'])
     assert.equal(await p.textContent('#btnAgain'),'再玩一次')
     assert.equal(await p.textContent('#runBonus'),'再 5 星 +1 命')
     const take=i=>p.evaluate(i=>{
@@ -192,6 +294,7 @@ async function run(){
     assert.equal((await state()).save.stars,10)
     await tap('btnEndMenu')
     await tap('adventureEntry')
+    await tap('runHome')
     await p.waitForFunction(()=>window.HomeRun?.active)
     await p.evaluate(()=>{put(.55,5.18,-28.55);frames1(53)})
     assert((await state()).won&&(await state()).stars===0)
@@ -199,13 +302,16 @@ async function run(){
     assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.1')).seconds),4.5)
     await p.reload()
     await p.waitForFunction(()=>window.gameReady)
-    assert.match(await p.textContent('#runBest'),/過關.*10\/10/)
+    const officeBest=await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.course.2')))
+    assert(officeBest.won&&officeBest.stars>=5)
+    assert.equal(await p.textContent('#runBest'),'全過關 ★ '+(10+officeBest.stars)+'/20')
     console.log('PASS all stars, optional collectibles, return to menu and progress after reload')
     await p.evaluate(()=>{
       const art=Object.fromEntries(Object.keys(paintParts).map(k=>[k,'#12ab9e@7f7fff']))
       localStorage.setItem('dm.outfits.1',JSON.stringify({0:{art}}))
     })
     await tap('adventureEntry')
+    await tap('runHome')
     await p.waitForFunction(()=>window.HomeRun?.active)
     await tap('configBtn')
     await p.tap('#optionHelp summary')
@@ -214,6 +320,7 @@ async function run(){
     assert(await color())
     await tap('menuBack')
     await tap('adventureEntry')
+    await tap('runHome')
     await p.waitForFunction(()=>window.HomeRun?.active)
     assert(await color())
     console.log('PASS choose and restore a locally painted character')

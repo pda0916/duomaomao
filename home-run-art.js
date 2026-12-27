@@ -1,4 +1,4 @@
-// 「我家」專用物件。合併固定配件，每件物件的幾何與材質由關卡自行釋放。
+// 小白人大冒險的專用物件。合併固定配件，每件物件的幾何與材質由關卡自行釋放。
 (() => {
   "use strict";
   const T = window.THREE, pi = Math.PI;
@@ -324,5 +324,167 @@
     return k.finish(new T.Group());
   }
 
-  window.HomeRunArt = {star, goal, book, chest, arrow, pad, platform, bridge, block, sign, flag};
+  // Office stationery. The printed faces use the same vertex colours as the
+  // solids, so each platform is one mesh with no image or font dependencies.
+  function print(k,color,x,y,z,w,d) {
+    k.add(new T.PlaneGeometry(w,d).rotateX(-pi/2),color,x,y,z);
+  }
+  function dot(k,color,x,y,z,r) {
+    k.add(new T.CircleGeometry(r,16).rotateX(-pi/2),color,x,y,z);
+  }
+  function digit(k,color,x,y,z,size,n) {
+    if(n===1){
+      print(k,color,x,y,z,size*.78,size*4.68);
+      print(k,color,x-size*.73,y,z-size*1.67,.68*size,.74*size);
+      print(k,color,x,y,z+2*size,2.56*size,.68*size);
+      return;
+    }
+    const mask=[63,6,91,79,102,109,125,7,127,111][n];
+    const bars=[[0,-2],[1,-1],[1,1],[0,2],[-1,1],[-1,-1],[0,0]];
+    for(const [i,[u,v]] of bars.entries()){
+      if(!(mask&(1<<i)))continue;
+      if(!u)print(k,color,x,y,z+v*size,2.68*size,.68*size);
+      else{
+        const edge=(mask&(v<0?1:8))?1.66:2.34;
+        const mid=(mask&64)?.34:0;
+        print(k,color,x+u*size,y,z+v*(mid+edge)*size/2,.68*size,(edge-mid)*size);
+      }
+    }
+  }
+
+  function folder(w,h,d,color=0x407de5) {
+    const k=kit(), edge=new T.Color(color).multiplyScalar(.55), s=Math.min(w,d);
+    const gap=Math.min(.005,h*.018), t=Math.min(h*.12,s*.026), r=Math.min(t*.42,s*.016);
+    // Spine at left, stamped label and four projecting section dividers.
+    k.box(edge,0,t/2,0,w,t,d,r);
+    k.box(0xfff3d8,-.012*w,h*.5,0,w*.89,h-1.65*t,d*.95);
+    for(let i=0;i<4;i++){
+      const y=(.24+i*.16)*h;
+      k.box(0xd6b58d,.01*w,y,.475*d,w*.84,h*.022,.003*d);
+      k.box([0xec486b,honey,mint,0x885ce9][i],.46*w,y,(i-1.5)*d*.213,w*.08,t*.75,d*.186,r*.5);
+    }
+    k.box(edge,-w*.455,h/2,0,.09*w,h-t,d*.987,r);
+    k.box(color,-w*.032,(h-t/2)-gap*3,0,w*.936,t,d,r);
+    for(const z of [-.32,0,.32]){
+      const x=-w*.366;
+      dot(k,0xe0edfa,x,h-gap*2,z*d,.033*s);
+      dot(k,0x20365b,x,h-gap,z*d,.016*s);
+      print(k,0xdceeff,-w*.438,h,z*d,.124*w,.012*s);
+    }
+    print(k,0xfffcf4,.043*w,h-gap*2,-d*.15,.5*w,d*.336);
+    print(k,edge,.043*w,h-gap,-d*.27,.5*w,d*.052);
+    for(const i of [0,1,2])print(k,0x8293ab,(.03-i*.03)*w,h,-d*(.18-i*.06),w*(.39-i*.06),d*.019);
+    print(k,honey,w*.325,h-gap,0,w*.034,d*.995);
+    return k.finish(new T.Group());
+  }
+
+  function key(w,h,d,color=0x338bfa,label="↑") {
+    const k=kit(),s=Math.min(w,d),gap=Math.min(.009,h*.022);
+    const ink=new T.Color(color),rim=ink.clone().multiplyScalar(.49);
+    const glyph=ink.g>.54&&ink.r>.72?0x20335c:0xfffdf1;
+    const r=Math.min(h*.115,s*.065);
+    k.box(0x233051,0,h*.117,0,w,h*.234,d,r);
+    k.box(rim,0,h*.26,0,.964*w,h*.149,d*.964,r*.65);
+    // The key shoulders taper away from the flat top, as on a mechanical keyboard.
+    const capH=h*.71-gap*2;
+    const cap=new T.RoundedBoxGeometry(.958*w,capH,.958*d,1,r);
+    const pos=cap.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const taper=1-.13*(.5+pos.getY(i)/capH);
+      pos.setXYZ(i,pos.getX(i)*taper,pos.getY(i),pos.getZ(i)*taper);
+    }
+    cap.computeVertexNormals();
+    k.add(cap,ink,0,h*.29+capH*.5,0);
+    if(/^\d$/.test(label)){
+      digit(k,glyph,0,h,0,s*.099,Number(label));
+    }else{
+      const glyphShape=new T.Shape();
+      const path=label==="↵"
+        ? [[-.29,-.08],[-.08,.126],[-.08,-.008],[.105,-.008],[.105,.245],[.252,.245],[.252,-.147],[-.08,-.147],[-.08,-.283]]
+        : [[0,.28],[.273,.01],[.175,-.087],[.069,.019],[.069,-.26],[-.069,-.26],[-.069,.019],[-.175,-.087],[-.273,.01]];
+      for(const [i,[x,y]] of path.entries()){
+        if(!i)glyphShape.moveTo(x*s,y*s);
+        else glyphShape.lineTo(x*s,y*s);
+      }
+      glyphShape.closePath();
+      const angle={"←":pi/2,"→":-pi/2,"↓":pi}[label]||0;
+      const stamp=new T.ShapeGeometry(glyphShape).rotateZ(angle).rotateX(-pi/2);
+      k.add(stamp.clone(),rim,0,h-gap,.017*s);
+      k.add(stamp,glyph,0,h,0);
+    }
+    return k.finish(new T.Group());
+  }
+
+  function ruler(w,h,d,color=0x04a899) {
+    const k=kit(),horizontal=w>=d,L=Math.max(w,d),B=Math.min(w,d);
+    const gap=Math.min(.004,h*.014),r=Math.min(B*.027,h*.125);
+    const ink=0x693912;
+    k.box(0x995028,0,h*.32,0,w,h*.64,d,r);
+    k.box(color,0,h*.54,0,w*.992,h*.23,d*.992,r*.4);
+    k.box(0xffce66,0,h*.81-gap,0,w,h*.38-gap*2,d,r);
+    function line(tint,x,z,width,length){
+      if(horizontal)print(k,tint,x,h-gap,z,width,length);
+      else print(k,tint,z,h-gap,-x,length,width);
+    }
+    line(color,0,.376*B,L*.978,B*.106);
+    line(ivory,0,.28*B,L*.955,.018*B);
+    const n=T.MathUtils.clamp(Math.round(L/B*2),3,9);
+    const unit=L*.72/n, size=Math.min(B*.055,unit*.107);
+    for(let i=0;i<=n*10;i++){
+      const major=i%10===0,mid=i%5===0;
+      const u=(i/10-n/2)*unit;
+      const length=B*(major?.295:mid?.185:.11);
+      line(ink,u,length/2-.465*B,unit*(major?.046:.021),length);
+      if(major)digit(k,ink,horizontal?u:B*.045,h,horizontal?B*.045:-u,size,i/10);
+    }
+    const x=horizontal?-L*.45:0,z=horizontal?0:L*.45;
+    dot(k,ivory,x,h-gap,z,Math.min(.031*L,.136*B));
+    dot(k,ink,x,h,z,Math.min(.023*L,.095*B));
+    return k.finish(new T.Group());
+  }
+
+  function copier(w,h,d,color=0x1a92de) {
+    const k=kit(),s=Math.min(w,d),r=Math.min(.044*s,h*.053),gap=Math.min(.004,.012*h);
+    const shell=0xe6edf5,navy=0x223554,shadow=0x627b9b;
+    k.box(navy,0,h*.074,-.032*d,w*.918,h*.148,d*.834,r);
+    k.box(shell,0,h*.282,-.037*d,w*.963,h*.39,d*.88,r);
+    k.box(shadow,0,h*.287,d*.406,w*.78,h*.233,d*.027,r*.34);
+    k.box(0xf8fbff,0,h*.287,d*.425,w*.755,h*.208,d*.02,r*.22);
+    k.box(navy,0,h*.324,d*.437,w*.27,h*.061,d*.022,r*.35);
+    // Visible spring rails underneath the output tray and a sheet coming out.
+    k.box(navy,0,h*.61,-.12*d,w*.926,h*.31,d*.66,r);
+    for(const sign of [-1,1]){
+      k.box(shell,sign*.421*w,h*.60,-.037*d,.127*w,h*.34,.88*d,r);
+      for(let i=0;i<3;i++)k.box(shadow,sign*.42*w,h*(.54+.061*i),.407*d,.071*w,h*.026,.012*d);
+      k.cylinder(shadow,sign*.249*w,h*.467,d*.452,r*.43,h*.107);
+      for(const i of [0,1,2])k.cylinder(navy,sign*.249*w,h*(.43+.031*i),d*.452,r*.77,.013*h,8);
+    }
+    k.box(color,0,h*.53,.347*d,w*.674,.067*h,d*.306,r*.34);
+    k.box(0xffffff,0,h*.572,.337*d,w*.531,.028*h,d*.302);
+    k.box(shell,0,h*.767,0,w,h*.142,d,r);
+    k.box(navy,0,h*.858,0,w*.975,h*.076,d*.977,r*.45);
+    k.box(color,0,h*.927-gap*1.5,0,w*.973,h*.146-3*gap,d*.971,r);
+    // Scanner lid, page icon, LCD and three buttons face the overhead camera.
+    print(k,navy,0,h-gap*2.5,-d*.075,w*.853,d*.628);
+    print(k,0x9ff7ed,0,h-gap*2,-d*.075,w*.804,d*.586);
+    print(k,0xf8ffff,0,h-gap*1.5,-d*.075,w*.466,d*.49);
+    const icon=new T.Shape();
+    icon.moveTo(-.125,0);icon.absarc(0,0,.125,pi,0,true);
+    icon.lineTo(.15,-.162);
+    for(let i=0;i<3;i++)icon.quadraticCurveTo(.1-i*.1,-.12,.05-i*.1,-.162);
+    icon.closePath();
+    k.add(new T.ShapeGeometry(icon,6).scale(s,s,1).rotateX(-pi/2),color,0,h-gap,-d*.10);
+    for(const sign of [-1,1])dot(k,navy,.052*s*sign,h,-d*.10,.022*s);
+    dot(k,navy,0,h,-d*.10+.049*s,.014*s);
+    print(k,navy,-w*.15,h-gap*2,d*.335,.516*w,d*.114);
+    print(k,0x59ffdc,-w*.27,h-gap,d*.335,.224*w,d*.05);
+    for(const [i,tint] of [0xff5a64,ivory,0x54ffb4].entries()){
+      const x=(.17+i*.103)*w;
+      dot(k,navy,x,h-gap*2,d*.335,s*.048);
+      dot(k,tint,x,h,d*.335,s*.035);
+    }
+    return k.finish(new T.Group());
+  }
+
+  window.HomeRunArt = {star, goal, book, chest, arrow, pad, platform, bridge, block, sign, flag, folder, key, ruler, copier};
 })();
