@@ -27,14 +27,48 @@
     if(!sheet.open)sheet.showModal();
     sheet.scrollTop=0;status("");
   }
-  function open(){
+  function refreshRooms(){
+    if(link||panel.hidden||!sheet.open)return;
+    const box=$("runRoomList");
+    if(!box)return;
+    const dir=campaignTransport.directory();
+    const live=dir&&Date.now()-dir.at<10500;
+    const list=live&&Array.isArray(dir.runs)?dir.runs:[];
+    const signature=live?JSON.stringify(list):"waiting";
+    if(box.dataset.list===signature)return;
+    box.dataset.list=signature;
+    const names=HomeRun.courseNames();
+    const valid=list.filter(r=>r&&/^[1-9]\d{3}$/.test(r.code)&&/^[a-f0-9]{16}$/.test(r.invite)&&
+      Number.isInteger(r.level)&&names[r.level-1]&&Number.isInteger(r.players)&&r.players>0&&r.players<=4);
+    valid.sort((a,b)=>(a.players===4)-(b.players===4)||a.code.localeCompare(b.code));
+    $("runRoomCount").textContent=live?"（"+valid.filter(r=>r.players<4).length+"）":"";
+    const rows=document.createDocumentFragment();
+    for(const item of valid){
+      const full=item.players===4;
+      const card=mpRoomCard({code:item.code,host:item.hostName||"房主",map:names[item.level-1],
+        mode:"1-"+item.level,players:item.players,capacity:4,thumbnail:HomeRun.courseThumb(item.level),
+        action:full?"已滿":"加入",state:full?"full":"join",disabled:full});
+      card.onclick=()=>connect(false,item);
+      rows.append(card);
+    }
+    if(!valid.length){
+      const hint=document.createElement("div");
+      hint.className="runEmpty";
+      hint.textContent=live?"還沒有房間，朋友開房後會自動顯示。":"正在連線，等候房間列表…";
+      rows.append(hint);
+    }
+    box.replaceChildren(rows);
+  }
+  function open(target){
     if(link)return;
     panel.innerHTML='<div class="runLine"><label for="runName">暱稱</label><input id="runName" maxlength="12" autocomplete="off" placeholder="輸入暱稱"></div>'+
       '<div class="runLine"><label for="runStage">起點</label><select id="runStage"></select></div>'+
       '<button class="runWide runPrimary" id="runCreate">建立合作房間</button>'+
-      '<div class="runLine runJoin"><input id="runJoinCode" aria-label="四位房號" placeholder="四位房號" inputmode="numeric" maxlength="4" autocomplete="off">'+
-      '<button id="runJoin">加入房間</button></div>'+
-      '<div class="runHelp">每人 3 條命，各自撿星星和閃電罐。每罐連發 +30 秒，可帶到下一關。任何一人跳上旗桿就全隊過關！</div>'+
+      '<section class="runFind"><h3>加入房間<span id="runRoomCount"></span></h3>'+
+      '<div id="runRoomList" aria-live="polite"></div>'+
+      '<details><summary>用房號加入</summary><div class="runLine runJoin">'+
+      '<input id="runJoinCode" aria-label="四位房號" placeholder="四位房號" inputmode="numeric" maxlength="4" autocomplete="off">'+
+      '<button id="runJoin">加入房間</button></div></details></section>'+
       '<button class="runBack" id="runModesBack">‹　返回模式選擇</button>';
     $("runName").value=$("mpName").value.trim();
     const max=highest();
@@ -52,27 +86,63 @@
       $("runModeTitle").textContent="小白大冒險";
     };
     show("多人合作");
+    refreshRooms();
+    if(target?.invite)connect(false,target);
+    else if(target)status("邀請連結不完整，請從列表加入。");
   }
-  function connect(host){
+  function connect(host,target){
     if(link||mp.roomCode||pcSession||G.phase!=="menu")return;
-    const name=$("runName").value.trim(),code=$("runJoinCode").value.trim();
+    const name=$("runName").value.trim(),code=target?.code||$("runJoinCode").value.trim();
     if(!name){status("請先輸入暱稱");$("runName").focus();return}
     if(!host&&!/^\d{4}$/.test(code)){status("請輸入朋友的四位房號");$("runJoinCode").focus();return}
     ensureAudio();
     $("mpName").value=name;mpEnsureName();
     const level=Number($("runStage").value);
-    for(const el of panel.querySelectorAll("button,input,select"))el.disabled=true;
-    status(host?"正在建立房間…":"正在加入房間…");
+    panel.hidden=true;
+    status(host?"正在建立房間…":"正在加入房間 "+code+"…");
     const session=RunLink.connect(m=>{
       if(session!==link)return;
       try{packet(m)}catch(e){console.error("Adventure room",e);leave("載入合作關卡失敗，請重新加入。")}
     },reason=>{if(session===link)leave(reason)});
     link=session;
-    link.send(host?{op:"create",name,level}:{op:"join",name,code});
+    link.send(host?{op:"create",name,level,listed:true}:{op:"join",name,code,invite:target?.invite});
     timer=setInterval(recover,1250);
   }
+  function roomInvite(){
+    if(!room.invite)return "";
+    // Only the public room reference belongs in a shared URL. Never reuse
+    // parameters from a previous invitation or the host's browser.
+    const url=new URL(location.pathname,location.origin);
+    url.searchParams.set("run",room.code+"."+room.invite);
+    url.searchParams.set("openExternalBrowser","1");
+    url.searchParams.set("v",MP_VERSION);
+    return url.href;
+  }
+  function setupSharing(){
+    const url=roomInvite(),value=url||room.code;
+    const copy=$("runCopy"),share=$("runShare"),field=$("runLinkText");
+    copy.textContent=url?"複製連結":"複製房號";
+    share.hidden=!url||typeof navigator.share!=="function";
+    field.value=value;
+    field.onclick=()=>field.select();
+    copy.onclick=async()=>{
+      try{
+        await navigator.clipboard.writeText(value);
+        copy.textContent="已複製";
+      }catch{
+        if(!copy.isConnected)return;
+        field.hidden=false;field.focus();field.select();
+        status("請長按選取的文字複製。");
+      }
+    };
+    share.onclick=async()=>{
+      try{await navigator.share({title:"小白大冒險",text:"一起闖關！點連結加入我的合作房間。",url})}
+      catch(error){if(error.name!=="AbortError"&&copy.isConnected)copy.click()}
+    };
+  }
   function lobby(){
-    panel.innerHTML='<div class="runLine runCode"><div><span>合作房號</span><b id="runRoomCode"></b></div><button id="runCopy">複製房號</button></div>'+
+    panel.innerHTML='<div class="runLine runCode"><div><span>合作房號</span><b id="runRoomCode"></b></div><button id="runCopy">複製連結</button><button id="runShare" hidden>分享</button></div>'+
+      '<input id="runLinkText" readonly hidden aria-label="合作房邀請">'+
       '<div class="runRoomTitle" id="runStageName"></div><div id="runPlayers"></div>'+
       '<button class="runWide runPrimary" id="runStart">開始闖關</button><button class="runWide" id="runLeave">離開房間</button>';
     $("runRoomCode").textContent=room.code;
@@ -90,11 +160,7 @@
     if(start.disabled)start.textContent=owner()?"等待朋友加入…":"等待房主開始…";
     start.onclick=()=>{start.disabled=true;start.textContent="準備中…";command("start")};
     $("runLeave").onclick=()=>leave();
-    $("runCopy").onclick=async e=>{
-      const b=e.currentTarget;
-      try{await navigator.clipboard.writeText(room.code);b.textContent="已複製"}
-      catch{if(room)status("請把房號 "+room.code+" 告訴朋友")}
-    };
+    setupSharing();
     show("合作等待室");
   }
   function command(op){
@@ -304,7 +370,7 @@
     if(reason){open();status(reason)}
   }
   const api=window.RunCrew={
-    open,bind,command,frame,watch,release,finish,leave,
+    open,refreshRooms,bind,command,frame,watch,release,finish,leave,
     kill(index){pendingKills.add(index);message("kill",{index})},
     shoot(from,dir){message("shot",{from:from.toArray(),dir:dir.toArray()})},
     onMenu(){if(!transition&&link)shutdown()},

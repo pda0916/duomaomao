@@ -2216,6 +2216,7 @@
   }
   window.HomeRun={start,open,fire,aimAt,beginAim,cancelAim,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
     teamResult,courseNames:()=>courses.slice(1).map(c=>c[1]),
+    courseThumb:n=>stationMaps[courses[n][0]].thumb,
     get waiting(){return !!level?.waiting},
     get nearPole(){return atFinish(level)&&!G.climb&&G.grounded},
     get onPole(){return !!level?.pole},get dying(){return !!(level?.loss||level?.waiting)},

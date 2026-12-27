@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" async src="arena.js?v=1219-403"></script>
+<script id="arenaLoader" async src="arena.js?v=1219-404"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-403">
+<meta name="build-version" content="1219-404">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -505,7 +505,7 @@ if(!wifiEntry){
 (()=>{
   const get=id=>document.getElementById(id),cover=get("bootCover");
   const query=new URLSearchParams(location.search);
-  const invite=query.has("room")||new URLSearchParams(location.hash.slice(1)).has("room")||
+  const invite=query.has("room")||query.has("run")||new URLSearchParams(location.hash.slice(1)).has("room")||
     query.get("wifi")==="1"&&(query.has("join")||location.hash.startsWith("#invite="));
   let ready=false;
   const coreTimer=setTimeout(()=>problem(false),15000);
@@ -538,7 +538,7 @@ if(!wifiEntry){
     const script=document.createElement("script");
     script.async=true;
     script.fetchPriority="low";
-    script.src="game-assets.js?v=1219-403";
+    script.src="game-assets.js?v=1219-404";
     document.head.append(script);
   }
   window.assetBoot={invite,menuReady,failed:()=>problem(true)};
@@ -1480,7 +1480,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-403</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-404</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -1930,7 +1930,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
     </button>
     <button type="button" id="runTeam" class="runOption">
       <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="12" cy="9" r="5"/><path d="M3 27v-3a9 9 0 0 1 18 0v3m0-23a5 5 0 0 1 0 10m2 3q6 1 6 8v2"/></svg>
-      <span>多人合作<small>2～4 人・開房或輸入房號</small></span><i>›</i>
+      <span>多人合作<small>2～4 人・開房或點房間加入</small></span><i>›</i>
     </button>
   </div>
   <div id="runOnline" hidden></div>
@@ -2019,24 +2019,24 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 #menuWrap #mpRefreshRooms{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 3px 0 12px;border:0;background:none;color:#b6c7e8;font:700 14px system-ui;cursor:pointer}
 #menuWrap #mpRoomList{max-height:360px;overflow:auto;touch-action:pan-y}
 #menuWrap #mpRoomList .mpHint{margin:0 0 6px;color:#bacbe6;font-size:14px}
-#menuWrap .mpRoomCard{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:0;padding:9px;border-radius:15px;border:1px solid #394e72;background:#121e39;color:white;font-family:inherit;cursor:pointer}
-#menuWrap .mpRoomCard+.mpRoomCard{margin-top:8px}
-#menuWrap .mpRoomCard:active:not(:disabled){transform:scale(.985)}
-#menuWrap .mpRoomCard:disabled{cursor:default}
-#menuWrap .mpRoomCardImg{flex:none;width:23%;max-width:86px;height:53px;border-radius:9px;object-fit:cover;background:#233657}
-#menuWrap .mpRoomCardInfo{flex:1;min-width:0;display:grid;gap:3px}
-#menuWrap .mpRoomCardTop{display:flex;align-items:baseline;gap:6px}
-#menuWrap .mpRoomCardTop strong,#menuWrap .mpRoomCardSub .mapName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#menuWrap .mpRoomCardTop strong{font-size:17px;line-height:1.4}
-#menuWrap .mpRoomCardTop small,#menuWrap .mpRoomCardTag small{font:700 12px system-ui;color:#bbcae6}
-#menuWrap .mpRoomCardSub{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:#c7d4ee;white-space:nowrap}
-#menuWrap .mpRoomCardTag{flex:none;display:grid;gap:2px;text-align:center;color:#86f3d0;font-size:16px;font-weight:900}
-#menuWrap .mpRoomCardTag[data-state="watch"]{color:#ffcd81}
-#menuWrap .mpRoomCard:disabled .mpRoomCardTag{color:#bac8e0}
+:is(#menuWrap,#runRoomList) .mpRoomCard{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:0;padding:9px;border-radius:15px;border:1px solid #394e72;background:#121e39;color:white;font-family:inherit;cursor:pointer}
+:is(#menuWrap,#runRoomList) .mpRoomCard+.mpRoomCard{margin-top:8px}
+:is(#menuWrap,#runRoomList) .mpRoomCard:active:not(:disabled){transform:scale(.985)}
+:is(#menuWrap,#runRoomList) .mpRoomCard:disabled{cursor:default}
+:is(#menuWrap,#runRoomList) .mpRoomCardImg{flex:none;width:23%;max-width:86px;height:53px;border-radius:9px;object-fit:cover;background:#233657}
+:is(#menuWrap,#runRoomList) .mpRoomCardInfo{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
+:is(#menuWrap,#runRoomList) .mpRoomCardTop{display:flex;align-items:baseline;gap:6px}
+:is(#menuWrap,#runRoomList) .mpRoomCardTop strong,:is(#menuWrap,#runRoomList) .mpRoomCardSub .mapName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#menuWrap,#runRoomList) .mpRoomCardTop strong{font-size:17px;line-height:1.4}
+:is(#menuWrap,#runRoomList) .mpRoomCardTop small,:is(#menuWrap,#runRoomList) .mpRoomCardTag small{flex:none;white-space:nowrap;font:700 12px system-ui;color:#bbcae6}
+:is(#menuWrap,#runRoomList) .mpRoomCardSub{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:#c7d4ee;white-space:nowrap}
+:is(#menuWrap,#runRoomList) .mpRoomCardTag{flex:none;display:grid;gap:2px;text-align:center;color:#86f3d0;font-size:16px;font-weight:900}
+:is(#menuWrap,#runRoomList) .mpRoomCardTag[data-state="watch"]{color:#ffcd81}
+:is(#menuWrap,#runRoomList) .mpRoomCard:disabled .mpRoomCardTag{color:#bac8e0}
 @media(max-width:345px){
-  #menuWrap .mpRoomCard{gap:7px;padding:8px}
-  #menuWrap .mpRoomCardImg{width:20%;height:48px}
-  #menuWrap .mpRoomCardTop strong{font-size:16px}
+  :is(#menuWrap,#runRoomList) .mpRoomCard{gap:7px;padding:8px}
+  :is(#menuWrap,#runRoomList) .mpRoomCardImg{width:20%;height:48px}
+  :is(#menuWrap,#runRoomList) .mpRoomCardTop strong{font-size:16px}
 }
 #menuWrap #mpVersion{text-align:right;color:#b7c3e2}
 #menuWrap #mapSection h2,#menuWrap #mapChips h3{display:flex;gap:7px;align-items:center}
@@ -2359,7 +2359,24 @@ body.homeRun #hud #btnClimb.reachable{box-shadow:0 0 0 3px #ffdf80,0 0 14px #ffb
 #runMode .runPlayer i{font:850 14px/26px system-ui;border-radius:9px;text-align:center;color:#131a38;width:26px;background:#8fefdf}
 #runMode .runPlayer b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #runMode .runPlayer span{font-size:13px;font-weight:800;color:#ffda91}
-#runMode .runJoin{border-top:1px solid #ccd5ff33;margin-top:18px;padding-top:14px}
+#runMode .runFind{border-top:1px solid #ccd5ff33;margin-top:16px;padding-top:14px}
+#runMode .runFind h3{margin:0 0 9px;font:900 17px/1.4 system-ui;color:#a1f5df}
+#runMode .runFind summary{cursor:pointer;color:#c2d8ff;font-size:15px;font-weight:750;padding:12px 0;touch-action:manipulation}
+#runMode .runFind .runJoin{margin:0 0 8px}
+#runMode #runRoomList small{margin:0;opacity:1}
+#runMode .runEmpty{color:#c1cde5;font-size:14px;line-height:1.55}
+#runMode .runCode{gap:6px}
+#runMode .runCode div{margin-right:auto}
+#runMode .runCode button{font-size:15px;padding:9px 10px;white-space:nowrap}
+#runMode .runCode #runShare{background:#84efd3;color:#112f40;border:0}
+#runMode #runLinkText{width:100%;box-sizing:border-box}
+@media(max-width:365px){
+  #runMode .runCode{padding:8px}
+  #runMode .runCode b{font-size:27px}
+  #runMode .runCode button{font-size:14px;padding:8px}
+  #runRoomList .mpRoomCardTop{gap:4px}
+  #runRoomList .mpRoomCardSub{font-size:12px}
+}
 #runMode #runJoinCode{text-align:center;letter-spacing:.1em}
 #runMode #runJoin{color:#a7ffea;border:1px solid #76e3c4;background:#12354a}
 #runMode .runBack{border:none;background:transparent;color:#b8c6ed;padding:6px 8px 0;min-height:40px}
@@ -21217,15 +21234,36 @@ $("gameShelf").addEventListener("click",event=>{
     prepareGameAssets(homeBattle(),homeMapId());
 });
 // Keep the adventure mode picker independent of the two original room modes.
-$("runSolo").onclick=()=>openAdventure(false);
+$("runSolo").onclick=()=>{consumeRunInvite();openAdventure(false)};
 $("runTeam").onclick=()=>{
-  // Wi-Fi discovery suspends the server sockets. Return to the online tab
-  // before requesting a server room without changing the other game cards.
-  if(document.querySelector(".homeGrid").dataset.view==="3")
+  // Only the multiplayer tab listens for the server's room directory.
+  if(document.querySelector(".homeGrid").dataset.view!=="0")
     document.querySelector('#menuWrap [data-page="0"]').click();
   openAdventure(true);
 };
+// A share opens the same co-op picker as a tap, after nickname and lobby setup.
+let pendingRunInvite=null;
+function consumeRunInvite(){
+  if(!pendingRunInvite)return;
+  pendingRunInvite=null;
+  const url=new URL(location.href);
+  url.searchParams.delete("run");
+  try{history.replaceState(history.state,"",url.href)}catch{}
+}
+function enterRunInvite(){
+  const query=new URLSearchParams(location.search);
+  if(!query.has("run")||query.has("room")||query.has("wifi")||mp.roomCode||pcSession)return;
+  if(document.hidden){
+    document.addEventListener("visibilitychange",enterRunInvite,{once:true});
+    return;
+  }
+  const match=/^([1-9]\d{3})\.([0-9a-f]{16})$/.exec(query.get("run"));
+  pendingRunInvite=match?{code:match[1],invite:match[2]}:{};
+  $("adventureEntry").click();
+  $("runTeam").click();
+}
 function closeRunModes(){
+  consumeRunInvite();
   if(window.RunCrew?.connected){RunCrew.leave();return}
   openingLevel++;
   $("runMode").close();
@@ -21257,7 +21295,7 @@ async function openAdventure(team=false){
       const load=(name,ready)=>new Promise((ok,fail)=>{
         if(ready)return ok();
         const script=document.createElement("script");
-        script.src=name+".js?v=1219-403";
+        script.src=name+".js?v=1219-404";
         const timer=setTimeout(()=>{script.remove();fail(Error(name))},15000);
         script.onload=()=>{clearTimeout(timer);ok()};
         script.onerror=()=>{clearTimeout(timer);script.remove();fail(Error(name))};
@@ -21267,9 +21305,15 @@ async function openAdventure(team=false){
       if(team)scripts.push(load("home-run-link",window.RunLink),load("home-run-friends",window.RunFriends),load("home-run-coop",window.RunCrew));
       await Promise.all(scripts);
     }
-    if(seq!==openingLevel||G.phase!=="menu"||mp.roomCode||pcSession||document.hidden)return;
+    if(seq!==openingLevel||G.phase!=="menu"||mp.roomCode||pcSession)return;
+    if(document.hidden){
+      if(team&&pendingRunInvite)document.addEventListener("visibilitychange",()=>{
+        if(seq===openingLevel&&pendingRunInvite)$("runTeam").click();
+      },{once:true});
+      return;
+    }
     $("runStatus").textContent="";
-    if(team)RunCrew.open();
+    if(team){RunCrew.open(pendingRunInvite);consumeRunInvite()}
     else{$("runMode").close();HomeRun.open()}
   }catch(error){
     console.error("Adventure",error);
@@ -25058,7 +25102,34 @@ function pcSavedRoom(){
   }catch{}
   return null;
 }
+function mpRoomCard({code,host,map,mode,action,state,disabled,players,capacity,thumbnail}){
+  const btn=document.createElement("button");
+  btn.type="button";btn.className="mpRoomCard";btn.disabled=disabled;
+  const seats=players+" / "+capacity;
+  btn.setAttribute("aria-label",action+"房間 "+code+"，房主 "+host+"，"+map+"，"+mode+"，"+seats+" 人"+(state==="bot"?"，電腦讓位":""));
+  const img=document.createElement("img");
+  img.className="mpRoomCardImg";img.alt="";img.decoding="async";
+  img.src=thumbnail||Object.values(stationMaps).find(d=>d.name===map)?.thumb||shufflePoster;
+  const info=document.createElement("span");
+  info.className="mpRoomCardInfo";
+  const top=document.createElement("span");
+  top.className="mpRoomCardTop";
+  const name=document.createElement("strong"),number=document.createElement("small");
+  name.textContent=host;number.textContent="#"+code;top.append(name,number);
+  const sub=document.createElement("span"),place=document.createElement("span");
+  sub.className="mpRoomCardSub";place.className="mapName";
+  place.textContent=map;sub.append(place,"· "+mode);info.append(top,sub);
+  const tag=document.createElement("span"),count=document.createElement("small");
+  tag.className="mpRoomCardTag";tag.dataset.state=state;
+  count.textContent=seats;tag.append(action+(disabled?"":" ›"),count);
+  if(state==="bot"){
+    const note=document.createElement("small");note.textContent="電腦讓位";tag.append(note);
+  }
+  btn.append(img,info,tag);
+  return btn;
+}
 function mpRenderRoomList(){
+  if($("runMode").open)window.RunCrew?.refreshRooms();
   const box=$("mpRoomList");
   if(!box||$("menuWrap").classList.contains("hidden"))return;
   const now=Date.now(),rooms=[],battle=homeBattle();
@@ -25102,29 +25173,7 @@ function mpRenderRoomList(){
   for(const {code,r,state,disabled} of rooms){
     const action=actions[state],host=r.hostName||"房主",mode=r.battle?"對戰":"躲貓貓";
     const map=r.mapName||"隨機地圖";
-    const btn=document.createElement("button");
-    btn.type="button";btn.className="mpRoomCard";btn.disabled=disabled;
-    const seats=r.players+" / 8";
-    btn.setAttribute("aria-label",action+"房間 "+code+"，房主 "+host+"，"+map+"，"+mode+"，"+r.players+" / 8 人"+(state==="bot"?"，電腦讓位":""));
-    const img=document.createElement("img");
-    img.className="mpRoomCardImg";img.alt="";img.decoding="async";
-    img.src=Object.values(stationMaps).find(d=>d.name===map)?.thumb||shufflePoster;
-    const info=document.createElement("span");
-    info.className="mpRoomCardInfo";
-    const top=document.createElement("span");
-    top.className="mpRoomCardTop";
-    const name=document.createElement("strong"),number=document.createElement("small");
-    name.textContent=host;number.textContent="#"+code;top.append(name,number);
-    const sub=document.createElement("span"),place=document.createElement("span");
-    sub.className="mpRoomCardSub";place.className="mapName";
-    place.textContent=map;sub.append(place,"· "+mode);info.append(top,sub);
-    const tag=document.createElement("span"),count=document.createElement("small");
-    tag.className="mpRoomCardTag";tag.dataset.state=state;
-    count.textContent=seats;tag.append(action+(disabled?"":" ›"),count);
-    if(state==="bot"){
-      const note=document.createElement("small");note.textContent="電腦讓位";tag.append(note);
-    }
-    btn.append(img,info,tag);
+    const btn=mpRoomCard({code,host,map,mode,action,state,disabled,players:r.players,capacity:8});
     btn.onclick=()=>mpJoinRoom(code,false);
     fragment.append(btn);
   }
@@ -26377,7 +26426,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-403）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-404）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -33817,23 +33866,24 @@ document.addEventListener("DOMContentLoaded",()=>{
  }
 },{once:true})
 window.assetBoot?.menuReady()
+enterRunInvite()
 })()
 </script>
-<script src="water-bank.js?v=1219-403" async></script>
-<script src="scene-audio.js?v=1219-403" async></script>
-<script src="scene-bank.js?v=1219-403" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-403" media="print" onload="this.media='all'">
-<script src="wifi-game.js?v=1219-403" defer></script>
-<script src="wifi-offline.js?v=1219-403" defer></script>
-<script src="wifi-link.js?v=1219-403" defer></script>
-<script src="wifi.js?v=1219-403" defer></script>
+<script src="water-bank.js?v=1219-404" async></script>
+<script src="scene-audio.js?v=1219-404" async></script>
+<script src="scene-bank.js?v=1219-404" async fetchpriority="low"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-404" media="print" onload="this.media='all'">
+<script src="wifi-game.js?v=1219-404" defer></script>
+<script src="wifi-offline.js?v=1219-404" defer></script>
+<script src="wifi-link.js?v=1219-404" defer></script>
+<script src="wifi.js?v=1219-404" defer></script>
 
 
 
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-403";
+  var BUILD="1219-404";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

@@ -6,30 +6,39 @@ const read=file=>fs.readFileSync(require.resolve('../server/'+file),'utf8')
 
 async function test(){
   let now=100000,random=0,id=0
-  const timers=[],intervals=[]
+  const timers=[],intervals=[],published=[]
   const tick=ms=>{
     now+=ms
     for(const t of timers)if(t.at<=now&&!t.done){t.done=true;t.fn()}
     intervals[0]()
   }
   const window={
-    Arena:{keys:async()=>({}),random:()=>String(++id),enc:new TextEncoder(),dec:new TextDecoder()},
+    Arena:{keys:async()=>({pub:'test'}),random:()=>(++id).toString(16).padStart(16,'0')+'0'.repeat(16),
+      enc:new TextEncoder(),dec:new TextDecoder(),root:'test/',base:()=>'test-signature',
+      publish(ws,topic,bytes){
+        assert.equal(topic,'test/rooms')
+        const packet=JSON.parse(new TextDecoder().decode(bytes))
+        assert.equal(packet.sig,'test-signature')
+        published.push(JSON.parse(packet.content))
+        return true
+      }},
     siegeDesk:{leave(){}},colorDesk:{handle(){throw Error('run link reused for another mode')}}
   }
   const context=vm.createContext({
     window,console,performance,Date:{now:()=>now},
     crypto:{subtle:{importKey:async()=>({}),sign:async()=>new ArrayBuffer(0)},getRandomValues(a){a[0]=random++;return a}},
-    setTimeout(fn,delay){timers.push({fn,at:now+delay})},setInterval(fn){intervals.push(fn)}
+    setTimeout(fn,delay){return timers.push({fn,at:now+delay})},setInterval(fn){intervals.push(fn)}
   })
   vm.runInContext(read('home-run.js'),context)
   const controller=read('controller.js')
-    .replace('  brokers.forEach((_,i)=>mqtt(i));','  window.harness={links,handle,detach,runs};')
+    .replace('  brokers.forEach((_,i)=>mqtt(i));','  window.harness={links,handle,detach,runs,routes,rooms};')
     .replace('  refill(0);','  spare={code:"1000",api:{},pulse:Date.now()};')
     .replace('    discardStale();refill();','')
     .replace('    if(++serial%2===0&&!scheduled)announce();','')
   vm.runInContext(controller,context)
   await window.startDesk(null,[],2,null)
-  const {links,handle,detach,runs}=window.harness
+  const {links,handle,detach,runs,routes,rooms}=window.harness
+  routes.push({_mpReady:true,readyState:1,bufferedAmount:0})
   function connect(name){
     const c={
       id:'test'+(++id),challenge:'ticket'+id,since:now,count:0,bytes:0,last:now,
@@ -192,6 +201,77 @@ async function test(){
   expectError(empty,true)
   assert.equal(runs.status().length,0)
   tick(2000);assert.equal(links.size,0)
+  assert.equal(published.length,0,'Legacy rooms must not trigger announcements')
   console.log('PASS adventure desk, private room limits, ready barrier, ordered motion, shared kills, team win/loss, replay, migration and timeouts')
+
+  // Periodic broadcasts are disabled by the harness. Exercise the actual
+  // coalesced, signed directory event rather than just the room's local state.
+  const regular={code:'3010',hostName:'躲貓貓',phase:'lobby',members:[]}
+  const listed=async(expected,updates=1)=>{
+    const count=published.length
+    tick(220)
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(published.length,count+updates,'Unexpected directory traffic')
+    const latest=published.at(-1)
+    assert.deepEqual(latest.rooms,[regular])
+    assert.deepEqual(latest.runs,expected)
+    assert.equal(latest.limit,2)
+  }
+  // The controller strips oversized legacy photos, preserving both lists.
+  rooms.set(regular.code,{people:new Map([['player',{}]]),api:{
+    listing:photos=>photos?{...regular,photo:'x'.repeat(46000)}:regular
+  }})
+  const legacy=connect('原本的房主'),owner=connect('合作房主')
+  legacy.request('create',{level:2})
+  assert(!('invite' in legacy.latest()))
+  const reuse=random
+  owner.request('create',{level:6,listed:true})
+  const target={code:owner.latest().code,invite:owner.latest().invite}
+  assert.match(target.invite,/^[a-f0-9]{16}$/)
+  const item={...target,level:6,hostName:'合作房主',players:1}
+  await listed([item])
+  owner.request('create',{level:1,listed:true})
+  owner.request('sync')
+  const bad=connect('過期邀請')
+  bad.request('join',{...target,invite:'bad'});expectError(bad,true)
+  assert.equal(owner.latest().people.length,1)
+  await listed([item],0)
+  const friend=connect('接任'),guest=connect('朋友'),fourth=connect('手動輸入')
+  friend.request('join',target)
+  guest.request('join',target)
+  fourth.request('join',{code:target.code})
+  assert.equal(fourth.latest().invite,target.invite)
+  const fifth=connect('候補')
+  fifth.request('join',target);expectError(fifth,true)
+  await listed([{...item,players:4}])
+  owner.request('leave')
+  assert.equal(friend.latest().host,friend.latest().me)
+  const successor={...item,players:3,hostName:'接任'}
+  await listed([successor])
+  friend.request('start')
+  await listed([])
+  ready(friend,guest,fourth)
+  friend.request('move',{round:1,seq:1,pose})
+  friend.request('win',{round:1,points:5000})
+  await listed([],0)
+  friend.request('lobby')
+  await listed([successor])
+  for(const peer of [friend,guest,fourth])peer.request('leave')
+  await listed([])
+  const stale=connect('舊網址')
+  stale.request('join',target);expectError(stale,true)
+  random=reuse
+  const next=connect('新房主')
+  next.request('create',{level:8,listed:true})
+  assert.equal(next.latest().code,target.code)
+  assert.notEqual(next.latest().invite,target.invite)
+  const staleAgain=connect('相同房號的舊網址')
+  staleAgain.request('join',target);expectError(staleAgain,true)
+  assert.equal(next.latest().people.length,1)
+  await listed([{code:target.code,hostName:'新房主',level:8,players:1,invite:next.latest().invite}])
+  tick(16001)
+  await listed([])
+  assert.equal(runs.status().length,0)
+  console.log('PASS signed adventure list, coalescing, full room, host transfer, start, return, timeout, manual code and stale invite rejection')
 }
 test().catch(err=>{console.error(err);process.exitCode=1})

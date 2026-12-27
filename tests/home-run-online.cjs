@@ -112,6 +112,25 @@ async function frozenAmmo(p){
   })
 }
 
+async function copyInvite(p,code,invite){
+  // Keep the actual copied URL in this browser, never the OS clipboard.
+  await p.evaluate(()=>{
+    Object.defineProperty(navigator,'clipboard',{
+      configurable:true,value:{writeText:async text=>{window.copiedInvite=text}}
+    })
+  })
+  await tap(p,'runCopy')
+  await wait(p,()=>!!window.copiedInvite)
+  const url=new URL(await p.evaluate(()=>window.copiedInvite))
+  assert.match(invite,/^[a-f0-9]{16}$/)
+  assert.equal(url.searchParams.get('run'),code+'.'+invite)
+  assert.equal(url.searchParams.get('openExternalBrowser'),'1')
+  assert(!url.searchParams.has('room'),'An adventure invite must not join a regular room')
+  // Only the query travels into the test game. Its isolated origin, broker
+  // and the mock routes set by mobile() must also apply after navigation.
+  return 'https://localhost/'+url.search
+}
+
 async function test(desk,a,b){
   const both=fn=>Promise.all([fn(a),fn(b)])
   const solo=await both(readSolo)
@@ -119,13 +138,21 @@ async function test(desk,a,b){
   assert.equal(await a.locator('#runStage option:enabled').count(),1)
   await tap(a,'runCreate')
   await wait(a,()=>RunCrew.room?.phase==='lobby')
-  const {code,me}=await a.evaluate(()=>RunCrew.room)
+  const {code,me,invite}=await a.evaluate(()=>RunCrew.room)
   assert.match(code,/^[1-9][0-9]{3}$/)
   assert((await a.innerText('#runRoomCode')).includes(code))
   assert(await a.isDisabled('#runStart'))
+  const link=await copyInvite(a,code,invite)
+  const card=b.locator('#runRoomList .mpRoomCard')
+  await card.waitFor({state:'visible'})
+  const details=await card.innerText()
+  assert(details.includes(code)&&details.includes('Host')&&details.includes('我家'),details)
+  assert.match(details,/1\s*\/\s*4/)
+  assert(!(await b.locator('#mpRoomList').textContent()).includes(code))
+  assert.equal(await b.evaluate(code=>!!mpRooms[code],code),false)
+  assert.equal(await b.inputValue('#runJoinCode'),'')
   await gateOfficeReady(b)
-  await b.locator('#runJoinCode').fill(code)
-  await tap(b,'runJoin')
+  await card.tap()
   await both(p=>wait(p,()=>RunCrew.room?.people.length===2))
   const others=await b.evaluate(()=>RunCrew.room)
   assert.equal(others.host,me)
@@ -135,7 +162,7 @@ async function test(desk,a,b){
   await tap(a,'runStart')
   await both(p=>playing(p,1))
   assert.deepEqual(await both(p=>p.evaluate(()=>runState().lives)),[3,3])
-  console.log('PASS private room, 390×675 and 320×510 portrait touch, two ready players')
+  console.log('PASS automatic adventure listing and tap to join, 390×675 and 320×510 portrait touch, two ready players')
 
   // Inspect the other phone's rendered replica, not only the sent position.
   await wait(b,id=>!!scene.getObjectByName('run-friend-'+id),me)
@@ -231,6 +258,19 @@ async function test(desk,a,b){
   await tap(a,'runLeave')
   await wait(b,()=>RunCrew.room?.people.length===1&&RunCrew.room.host===RunCrew.room.me)
   assert(await b.isDisabled('#runStart'))
+  // The room is still the same instance even though its host and stage
+  // have changed. Opening the original link must not require another tap.
+  await a.goto(link,{timeout:45000})
+  await both(p=>wait(p,()=>window.RunCrew?.room?.phase==='lobby'&&RunCrew.room.people.length===2))
+  const joined=await a.evaluate(()=>RunCrew.room)
+  assert.deepEqual([joined.code,joined.invite,joined.level,joined.host],[code,invite,2,others.me])
+  assert(!new URL(a.url()).searchParams.has('run'),'Reload should not reopen a consumed invitation')
+  assert(await a.isDisabled('#runStart'))
+  assert(await b.isEnabled('#runStart'))
+  assert.equal(await a.evaluate(()=>!!pcSession||!!mp.roomCode),false)
+  await tap(a,'runLeave')
+  await wait(b,()=>RunCrew.room?.people.length===1)
+  console.log('PASS original shared link opens the same room after host handover and next stage')
   await tap(b,'runLeave')
   await wait(desk,()=>pcStatus().online===0&&pcStatus().rooms.length===0)
   await both(p=>wait(p,()=>!RunCrew.connected&&G.phase==='menu'&&!HomeRun.active&&!document.body.classList.contains('runTogether')))

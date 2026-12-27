@@ -8,10 +8,11 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   // A single pristine engine can wait outside the room directory. Never recycle
   // a used frame: it could still contain a previous game's identity or timers.
   let spare=null,refillTimer;
-  // Adventure rooms have no heavyweight simulation frames. Bound them
-  // separately and keep their private codes out of the public room list.
+  // Coalesce changes from both room lists into the existing signed feed.
+  const change=()=>{if(!scheduled)scheduled=setTimeout(()=>{scheduled=null;announce(true)},220)};
+  // Adventure rooms have a separate capacity and no simulation frames.
   const runs=window.createRunDesk({limit,busy:code=>rooms.has(code)||spare?.code===code,
-    offer:offerDirect,drop:c=>detach(c,true)});
+    offer:offerDirect,drop:c=>detach(c,true),change});
   const startup={prepared:0,warmHits:0,failures:0,retries:0,lastReadyMs:null,lastSeatMs:null};
   let budget=48,lastFull=0,scheduled,serial=0,chatBudget=16;
   const recent=new Map(),posted=new Map(),results=[];
@@ -188,14 +189,14 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
       if(photos)r.announced=entry;
       list.push(photos?entry:r.api.listing(false));
     }
-    let content=JSON.stringify({ts:now,pub:key.pub,rooms:list,limit});
+    const directory={ts:now,pub:key.pub,rooms:list,limit,runs:runs.listing()};
+    let content=JSON.stringify(directory);
     if(enc.encode(content).length>45000){
       for(let i=0;i<list.length;i++)list[i]=rooms.get(list[i].code).api.listing(false);
-      content=JSON.stringify({ts:now,pub:key.pub,rooms:list,limit});
+      content=JSON.stringify(directory);
     }
     await signed("rooms",content);
   }
-  const change=()=>{if(!scheduled)scheduled=setTimeout(()=>{scheduled=null;announce(true)},220)};
   function detach(c,leave){
     if(links.get(c.id)!==c)return;
     links.delete(c.id);window.siegeDesk.leave(c);runs.leave(c);

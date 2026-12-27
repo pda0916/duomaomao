@@ -3,7 +3,7 @@
 // shared patrol removals and the first valid finish for each round.
 window.createRunDesk=function(options){
   "use strict";
-  const {limit,busy,offer,drop}=options;
+  const {limit,busy,offer,drop,change}=options;
   const rooms=new Map(),maxPlayers=4;
   const patrols=[0,3,4,5,6,7,8,9,10,11,12,13,11,11,11,12,12,12,13,14];
   const int=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
@@ -24,7 +24,7 @@ window.createRunDesk=function(options){
   }
   function snapshot(r,only){
     const state={
-      type:"room",code:r.code,rev:r.rev,level:r.level,host:r.host,
+      type:"room",code:r.code,invite:r.invite,rev:r.rev,level:r.level,host:r.host,
       phase:r.phase,round:r.round,action:r.action,
       people:Array.from(r.people.values(),({id,name})=>({id,name})),
       killed:[...r.killed],out:[...r.out]
@@ -33,7 +33,17 @@ window.createRunDesk=function(options){
     if(r.phase==="result")Object.assign(state,r.result);
     for(const p of r.people.values())if(!only||p===only)send(p.link,{...state,me:p.id});
   }
-  function changed(r){r.rev++;snapshot(r)}
+  // Only opt-in waiting rooms appear in the directory. Never include the
+  // roster, play state, connection handles or per-player identifiers.
+  function listing(){
+    const list=[];
+    for(const r of rooms.values())if(r.invite&&r.phase==="lobby"){
+      list.push({code:r.code,hostName:r.people.get(r.host).name,level:r.level,players:r.people.size,invite:r.invite});
+    }
+    return list;
+  }
+  function lobbyChange(r){if(r.invite&&r.phase==="lobby")change()}
+  function changed(r){r.rev++;snapshot(r);lobbyChange(r)}
   function play(r){
     r.phase="play";r.started=Date.now();changed(r);
   }
@@ -41,7 +51,7 @@ window.createRunDesk=function(options){
     r.phase="result";r.result={won:winner!==null,winner,points};changed(r);
   }
   function afterChange(r){
-    if(!r.people.size){rooms.delete(r.code);return}
+    if(!r.people.size){rooms.delete(r.code);lobbyChange(r);return}
     if(!r.people.has(r.host))r.host=r.people.keys().next().value;
     if(r.phase==="loading"&&[...r.people.values()].every(p=>p.ready))return play(r);
     if(r.phase==="play"&&r.people.size===r.out.size)return finish(r);
@@ -65,6 +75,7 @@ window.createRunDesk=function(options){
     afterChange(r);
   }
   function begin(r,action){
+    lobbyChange(r);
     if(action==="reset")r.level=1;
     if(action==="next")r.level=r.level%19+1;
     r.phase="loading";r.action=action;r.round++;r.result=null;r.deadline=Date.now()+20000;
@@ -83,9 +94,13 @@ window.createRunDesk=function(options){
       let code;
       do{code=String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000)}while(rooms.has(code)||busy(code));
       r={code,people:new Map(),serial:0,rev:0,level:m.level,phase:"lobby",round:0,action:"start",out:new Set(),killed:new Set()};
+      // The public identifier belongs to this room's lifetime, not its
+      // current host. A four-digit code can be reused after everyone leaves.
+      if(m.listed===true)r.invite=window.Arena.random().slice(0,16);
       rooms.set(code,r);
     }else{
       r=rooms.get(m.code);
+      if(m.invite!==undefined&&m.invite!==r?.invite)return error(c,"邀請連結已失效，請重新選擇房間",true);
       if(!r)return error(c,"找不到冒險房間，請確認房號",true);
       if(r.phase!=="lobby")return error(c,"已在闖關中，請等房主回到等待室",true);
       if(r.people.size>=maxPlayers)return error(c,"冒險房間已滿 4 人",true);
@@ -166,7 +181,7 @@ window.createRunDesk=function(options){
     if(m.op==="win"&&int(m.points,0,5000))finish(r,id,m.points);
   }
   return {
-    handle,leave,has:code=>rooms.has(code),
+    handle,leave,listing,has:code=>rooms.has(code),
     tick(now){for(const r of rooms.values())expire(r,now)},
     status(){return Array.from(rooms.values(),r=>({
       mode:"adventure",phase:r.phase,level:r.level,people:r.people.size,bots:0,score:r.result?.points||0
