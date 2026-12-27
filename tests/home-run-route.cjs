@@ -57,15 +57,23 @@ async function run(){
         G.grounded=true;G.climb=false;G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
         runState().prevY=y
       }
-      window.climbFinish=(fps=60)=>{
-        const r=runState(),base=r.arch.position.y
-        if(!r.pole||G.phase!=='play')throw Error('Missed finish pole '+playerPos.toArray())
+      window.jumpFinish=(fps=60)=>{
+        const r=runState(),base=r.arch.position
+        if(r.pole||G.phase!=='play'||!G.grounded||Math.abs(playerPos.y-base.y)>.01||-moveVel.z<1.55)
+          throw Error('Invalid run-up '+[playerPos.toArray(),moveVel.z,G.grounded])
+        // One jump and immediately release all movement. No grab, climb or release input.
         keys.w=true
-        try{
-          for(let n=0;n<4*fps&&G.phase==='play';n++)frames1(1,1/fps)
-        }finally{keys.w=false}
-        if(!G.won||G.phase!=='end'||r.flagScore!==5000||playerPos.y<base+3.55)
-          throw Error('Failed to reach top '+[G.phase,r.flagScore,playerPos.y-base])
+        pressJump()
+        keys.w=false
+        if(!r.pole||G.phase!=='play')throw Error('Missed finish jump '+playerPos.toArray())
+        let peak=0
+        for(let n=0;n<1.2*fps&&G.phase==='play';n++){
+          frames1(1,1/fps)
+          if(G.climb)throw Error('Flag jump unexpectedly started climbing')
+          peak=Math.max(peak,playerPos.y-base.y)
+        }
+        if(!G.won||G.phase!=='end'||r.flagScore!==5000||peak<3.55)
+          throw Error('Failed to auto-score at the peak '+[G.phase,r.flagScore,peak])
       }
       // Observe both effects frame by frame, including the last life.
       window.checkLoss=(kind,fps=60)=>{
@@ -120,13 +128,13 @@ async function run(){
         if(r.lives!==initialLives+extra)throw Error("Unexpected hit or bonus "+info())
       }
       const go=(key,goal,action)=>{
-        if(r.pole)return
+        if(r.pole)throw Error('Pole activated before jumping '+info())
         const axis=key==='w'||key==='s'?'z':'x',dir=key==='a'||key==='w'?-1:1
         keys[key]=true
         if(action==='jump')pressJump()
         if(action==='climb')pressClimb()
         let left=Math.ceil((2+Math.abs(goal-p[axis]))*fps)
-        while((goal-p[axis])*dir>.012&&G.phase!=='end'&&!r.pole){
+        while((goal-p[axis])*dir>.012&&G.phase!=='end'){
           if(!left--)throw Error("Stopped short of "+key+" "+goal+" "+info())
           advance()
         }
@@ -202,8 +210,9 @@ async function run(){
           go('d',4.54);go('d',6.24,'jump');rest()
           go('w',-27.04);go('w',-27.86,'climb');rest()
           go('w',-29.28,'jump');rest()
-          go('a',2.83);go('a',.73,'jump');rest()
-          go('s',-28.4)
+          // Land beside the pole, walk around it, and run up from the front of the platform.
+          go('a',2.83);go('a',1.40,'jump');rest()
+          go('s',-27.01);rest();go('a',.65);rest()
         }else{
           go('d',-.88);go('d',1.45,'jump');go('d',4.12,'jump');go('d',6.39,'jump');rest()
           go('w',-16.20);go('w',-17.65,'climb');rest()
@@ -211,8 +220,8 @@ async function run(){
           go('a',6.00);rest()
           go('w',-22.99);rest()
           go('a',5.79);go('a',3.03,'jump');go('a',.69,'jump');rest()
-          go('w',-27.26);go('w',-28.68,'jump')
         }
+        go('w',-27.26)
       }else if(r.number===2){
         // Number keys, ruler, copier trampoline, filing wall and moving trays.
         go('w',-.95);go('w',-3.60,'jump');go('w',-6.50,'jump');go('w',-8.60,'jump');rest()
@@ -226,13 +235,10 @@ async function run(){
         go('a',1.54);go('a',-1.24,'jump');go('a',-4.18,'jump');go('a',-6.10,'jump');rest()
         go('w',-28.87);rest()
         go('d',-5.98);go('d',-3.22,'jump');go('d',-.78,'jump');rest()
-        go('w',-30.54);go('w',-31.9,'jump')
+        go('w',-30.54)
       }else throw Error('Add a playable route for course '+r.number)
-      if(branch==='direct'){
-        if(landed.size!==r.slides.length)throw Error('Missed moving platform '+info())
-        if(p.y<=r.arch.position.y+.10)throw Error('Jump missed pole '+info())
-      }
-      climbFinish(fps)
+      if(branch==='direct'&&landed.size!==r.slides.length)throw Error('Missed moving platform '+info())
+      jumpFinish(fps)
       advance(fps)
       return {won:G.won,stars:r.stars,lives:r.lives,score:r.score,stage:r.number,seconds:r.time,details:info()}
     },{fps,branch})
@@ -383,13 +389,16 @@ async function run(){
         if($('runLives').textContent!==r.lives+' 命')throw Error('Wrong life count')
       }
     })
-    const finishFromBase=()=>p.evaluate(()=>{
-      const r=runState()
-      put(...r.arch.position.toArray());frames1(2);climbFinish()
+    const finishWithRunUp=()=>p.evaluate(()=>{
+      const {x,y,z}=runState().arch.position
+      put(x,y,z+2.25);frames1(2)
+      keys.w=true
+      for(let i=0;i<90&&playerPos.z>z+1.29;i++)frames1(1)
+      jumpFinish()
       frames1(53)
     })
     await fullStars()
-    await finishFromBase()
+    await finishWithRunUp()
     assert.equal((await state()).lives,3)
     assert.equal(await p.textContent('#btnAgain'),'再玩一次')
     assert.equal((await state()).save.stars,10)
@@ -398,18 +407,18 @@ async function run(){
     await fullStars()
     await take(9)
     assert.deepEqual(await entry(),[2,4,10,10,5000,'play'])
-    await finishFromBase()
+    await finishWithRunUp()
     assert.deepEqual(await entry(),[2,5,10,10,10000,'end'])
     await tap('runNext')
     assert.deepEqual(await entry(),[1,5,0,0,10000,'play'])
-    await finishFromBase()
+    await finishWithRunUp()
     assert.deepEqual(await entry(),[1,5,0,0,15000,'end'])
     console.log('PASS 20 stars and 10000 pole points give one life each, both carried into next loop')
     await tap('btnEndMenu')
     await tap('adventureEntry')
     await tap('runHome')
     await p.waitForFunction(()=>window.HomeRun?.active)
-    await finishFromBase()
+    await finishWithRunUp()
     assert((await state()).won&&(await state()).stars===0)
     await tap('btnEndMenu')
     assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.1')).seconds),4.5)

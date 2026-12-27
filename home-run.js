@@ -24,7 +24,7 @@
   function bonusLabel(){
     const {stars,credit,bonusFor}=level;
     const label=$("runBonus");
-    label.classList.remove("climbing");
+    label.classList.remove("jumping");
     label.classList.toggle("gained",bonusFor>0);
     if(bonusFor>0)label.textContent=stars===total?"滿星！+1 命":"星星獎勵 +1 命";
     else label.textContent="再 "+(starsPerLife-(stars+credit)%starsPerLife)+" 星 +1 命";
@@ -42,7 +42,7 @@
     if(art)for(const key of Object.keys(paintParts))applyPaintData(paintParts[key],art[key]);
   }
   function help(box){
-    box.innerHTML='<div class="gameBrief"><b>'+(level.office?'1-2　辦公室':'1-1　我家')+'</b>　勾勾是重生點。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>跳向終點旗桿會自動抓住。往上爬得越高，分數越高。爬頂得 '+maxFlagScore+' 分，放手可提前過關。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
+    box.innerHTML='<div class="gameBrief"><b>'+(level.office?'1-2　辦公室':'1-1　我家')+'</b>　勾勾是重生點。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>終點只能跳一次，朝旗桿助跑再跳會更高。跳到最高點自動計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
     const balance=document.createElement("b");
     balance.textContent="累計 "+level.score+" 分　★ "+(level.credit+level.stars)%starsPerLife+" / "+starsPerLife;
     box.firstElementChild.append(document.createElement("br"),balance);
@@ -489,7 +489,7 @@
     eyeTilt=eyeSm=0;
     camTargetY=null;
     specSnap=true;
-    r.prevY=r.floor=y;r.edge=0;
+    r.prevY=r.floor=y;r.edge=0;r.poleStop=null;
     r.manual=false;
     r.follow={dx:0,dz:-.45,angle:.54,y:y+.22,d:clamp(5.1/clamp(camera.aspect,.46,.78),7.1,10.3)};
     r.ring.visible=false;r.shadow.position.set(x,y+.026,z);
@@ -864,7 +864,7 @@
   }
   function guide(r,p){
     let msg="";
-    if(r.office)msg=p.z< -27.5&&p.x> -2.1?"跳向旗桿，往上爬拿高分！":officeHint(p);
+    if(r.office)msg=p.z< -27.5&&p.x> -2.1?"朝旗桿助跑，按一次跳躍":officeHint(p);
     else if(p.z>17.4&&p.x>5)msg="從平底鍋跳上藍書，抄近路上樓梯";
     else if(p.z>17.97&&p.z<21.14)msg="順著書本到餐桌存檔";
     else if(p.z>4&&p.z<7&&p.x< -2)msg="左邊玄關有星星，直走再右轉到客廳";
@@ -880,96 +880,108 @@
     else if(p.z< -25&&p.y<2.7)msg="往右上紅書，貼著靠墊按「爬」";
     else if(p.z< -28.55&&p.y<4.9)msg="沿著沙發椅背向左跳到旗桿";
     else if(p.z< -21.75&&p.x>4.95)msg="往左跳過書本，再往窗邊跑";
-    else if(p.z< -21.75&&p.x<2.1)msg="跳向旗桿，往上爬拿高分！";
+    else if(p.z< -21.75&&p.x<2.1)msg="朝旗桿助跑，按一次跳躍";
     if(msg&&!r.shown.has(msg)){r.shown.add(msg);tip(msg,2.4)}
   }
-  // The last platform is level with the base. Only the finish pole has
-  // a grip zone, so checkpoint markers can never interrupt a jump.
-  const foot=.14; // Raised base of the pole.
-  function catchPole(r,reach){
+  // A single launch off the finish platform. Only approach speed at takeoff
+  // matters; stick changes, climbing and repeated taps cannot change the arc.
+  const takeoffRadius=2.5,standOff=.45,gravity=9.8;
+  function atFinish(r){
+    if(!r||r.pole||r.loss||G.phase!=="play")return false;
     const g=r.arch.position,p=playerPos;
-    if(r.loss||r.pole||p.y<g.y-.08||p.y>g.y+poleHeight||
-       Math.hypot(p.x-g.x,p.z-g.z)>reach)return false;
-    const height=Math.max(foot,p.y-g.y);
-    r.pole={height,peak:height,elapsed:0};
-    r.shadow.visible=r.ring.visible=r.shield.visible=r.pulse.visible=false;
-    Object.assign(G,{climb:true,climbStartT:0,climbBox:null,climbPole:null,grounded:false,
-      vy:0,airVX:0,airVZ:0,jumpT:0,airJump:false,pose:0});
-    moveVel.x=moveVel.z=0;
-    r.bonusFor=0;
-    $("runBonus").classList.remove("gained");
-    $("runBonus").classList.add("climbing");
-    tip("↑ 往上爬　放手結算",Infinity);
-    tone(570,890,.13,"sine",.15);
-    climbPole(r,0);
-    return true;
+    return p.y>=g.y-.06&&Math.hypot(g.x-p.x,g.z-p.z)<=takeoffRadius;
   }
-  function settle(r){
-    if(G.phase!=="play")return;
-    G.climb=G.moving=false;
-    player.jumping=player.climbing=false;
-    burst(playerPos.clone(),gold,30,1.9);
-    finish(true);
-    if(r.flagScore===maxFlagScore){
-      // Stand on the finial for the victory pose once the climb is complete.
-      player.group.position.copy(r.arch.position);
-      player.group.position.y+=poleHeight+.42;
-      player.group.rotation.y=0;
-      player.armL.rotation.z=-2.55;
-      player.armR.rotation.z=2.55;
-    }else{
-      player.armL.rotation.x=player.armR.rotation.x=-1.95;
+  function approachPole(r){
+    if(!atFinish(r)||!G.grounded||G.climb){r.poleStop=null;return}
+    const g=r.arch.position,p=playerPos;
+    const dx=p.x-g.x,dz=p.z-g.z,d=Math.hypot(dx,dz);
+    // Keep the first point of contact while pushing against the pole.
+    // Reprojecting every frame would slide an off-centre runner off the back.
+    if(d<standOff){
+      if(!r.poleStop)r.poleStop=d>0?{x:dx*standOff/d,z:dz*standOff/d}:{x:0,z:standOff};
+      p.x=g.x+r.poleStop.x;
+      p.z=g.z+r.poleStop.z;
+      player.group.position.copy(p);
+    }else r.poleStop=null;
+    if(!r.shown.has("takeoff")){
+      r.shown.add("takeoff");
+      tip("跳一次，最高點自動計分",3.2);
     }
   }
   function poleAction(grab){
     const r=level;
-    if(!r||r.loss||G.phase!=="play")return false;
-    if(!r.pole)return grab&&catchPole(r,1.02);
-    // Swallow a buffered second jump just as the player catches the pole.
-    if(r.pole.elapsed>=.30)settle(r);
+    if(r?.pole)return true;
+    if(!atFinish(r)||G.climb)return false;
+    // Don't let an early jump from the approach turn into a second launch.
+    // Keep the normal jump available when climbing up from the lower sofa.
+    if(!G.grounded)return r.floor>=r.arch.position.y-.06;
+    if(grab)return true;
+    const g=r.arch.position,p=playerPos;
+    const dx=g.x-p.x,dz=g.z-p.z,d=Math.hypot(dx,dz);
+    const speed=d>0?(moveVel.x*dx+moveVel.z*dz)/d:0;
+    const height=lerp(2.4,poleHeight,clamp(speed/1.55,0,1));
+    const vy=Math.sqrt(2*gravity*height);
+    r.pole={start:p.clone(),elapsed:0,peak:0,vy,duration:vy/gravity};
+    r.shadow.visible=r.ring.visible=r.shield.visible=r.pulse.visible=false;
+    Object.assign(G,{climb:false,climbStartT:0,climbBox:null,climbPole:null,grounded:false,
+      vy,airVX:0,airVZ:0,jumpT:0,airJump:false,pose:0});
+    moveVel.x=moveVel.z=0;
+    r.bonusFor=0;
+    $("runBonus").classList.remove("gained");
+    $("runBonus").classList.add("jumping");
+    tip("",0);
+    burst(p.clone(),gold,10,.74);
+    sfxWhoosh();
+    jumpToPole(r,0);
     return true;
   }
-  function climbPole(r,dt){
-    const grip=r.pole,base=r.arch.position;
-    grip.elapsed+=dt;
-    const up=inputVector().y;
-    const old=grip.height;
-    grip.height=clamp(old+(Math.abs(up)>.10?up:0)*2*dt,foot,poleHeight);
-    grip.peak=Math.max(grip.peak,grip.height);
-    const top=grip.peak>=poleHeight-.0001;
-    const rise=(grip.peak-foot)/(poleHeight-foot);
-    const score=top?maxFlagScore:500+100*Math.floor((maxFlagScore-500)*rise/100);
-    if(score!==r.flagScore){
-      if(r.flagScore&&Math.floor(score/1000)>Math.floor(r.flagScore/1000))
-        tone(620+score*.06,960+score*.10,.10,"sine",.11);
+  function jumpToPole(r,dt){
+    const jump=r.pole,g=r.arch.position,p=playerPos;
+    // Sample the apex itself even if a frame would overshoot it.
+    jump.elapsed=Math.min(jump.duration,jump.elapsed+dt);
+    const t=jump.elapsed;
+    const u=t/jump.duration;
+    G.vy=jump.vy-gravity*t;
+    p.set(lerp(jump.start.x,g.x-.20,u),jump.start.y+jump.vy*t-.5*gravity*t*t,
+          lerp(jump.start.z,g.z+.15,u));
+    jump.peak=Math.max(jump.peak,p.y-g.y);
+    player.group.position.copy(p);
+    playerFace=player.group.rotation.y=Math.atan2(g.x-p.x,g.z-p.z);
+    player.jumping=true;
+    player.climbing=false;
+    player.body.position.set(0,0,0);player.body.rotation.set(0,0,0);
+    player.head.rotation.x=-.15;
+    player.armL.rotation.set(-1.8-.54*(1-u),0,-.38*(1-u));
+    player.armR.rotation.set(-1.8-.26*u,0,.38*(1-u));
+    player.legL.rotation.set(-.35-.65*Math.sin(u*Math.PI),0,-.06);
+    player.legR.rotation.set(.6-.95*u,0,.06);
+    const rise=clamp(jump.peak/poleHeight,0,1);
+    const top=rise>=1-1e-6;
+    const score=top?maxFlagScore:500+100*Math.floor((maxFlagScore-500)*rise/100+1e-6);
+    if(!t||score!==r.flagScore){
       r.flagScore=score;
       const label=$("runBonus");
       label.textContent="旗桿 "+score+" / "+maxFlagScore;
       label.style.setProperty("--rise",(100*score/maxFlagScore)+"%");
     }
-    const p=playerPos;
-    p.set(base.x-.20,base.y+grip.height,base.z+.15);
-    player.group.position.copy(p);
-    playerFace=player.group.rotation.y=Math.atan2(.20,-.15);
-    G.moving=old!==grip.height;
-    player.jumping=player.climbing=true;
-    // Alternate the gripping arms, with opposite knees raised. Pausing the
-    // stick freezes the stride and the highest mark stays banked.
-    const swing=Math.sin(grip.height*8.2);
-    player.armL.rotation.set(-1.92-.43*swing,0,.11);
-    player.armR.rotation.set(-1.92+.43*swing,0,-.11);
-    player.legL.rotation.set(-.48+.47*swing,0,-.06);
-    player.legR.rotation.set(-.48-.47*swing,0,.06);
-    player.body.position.set(0,0,0);player.body.rotation.set(0,0,0);
-    player.head.rotation.x=-.15;
-    if(top)settle(r);
+    if(t<jump.duration)return;
+    // Lock the winning pose at the measured peak, with no extra lift.
+    G.moving=player.jumping=false;
+    G.vy=0;
+    burst(p.clone(),gold,30,1.9);
+    finish(true);
+    if(top){
+      player.group.rotation.y=0;
+      player.armL.rotation.z=-2.55;
+      player.armR.rotation.z=2.55;
+    }else player.armL.rotation.x=player.armR.rotation.x=-1.95;
   }
   function tick(dt){
     const r=level;
     if(!r||G.phase!=="play")return;
     if(r.loss){advanceLoss(r,dt);return}
     r.time+=dt;
-    if(r.pole){climbPole(r,dt);return}
+    if(r.pole){jumpToPole(r,dt);return}
     if(r.bonusFor>0&&(r.bonusFor-=dt)<=0)bonusLabel();
     if(r.tip>0&&(r.tip-=dt)<=0)$("runTip").textContent="";
     const p=playerPos;
@@ -1017,7 +1029,7 @@
     enemies(r,dt);
     if(r.loss||G.phase!=="play")return;
     updateEffects(r);
-    if(catchPole(r,.65))return;
+    approachPole(r);
     const floor=supportHeight(p.x,p.z,p.y+.05,true);
     r.shadow.visible=!G.climb&&floor>0;
     r.shadow.position.set(p.x,floor+.026,p.z);
@@ -1124,6 +1136,8 @@
     if(G.won)changeTo(level.number,level.carry);
     else changeTo(1,null);
   }
-  window.HomeRun={start,open,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,get onPole(){return !!level?.pole},get dying(){return !!level?.loss},
+  window.HomeRun={start,open,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
+    get nearPole(){return atFinish(level)&&!G.climb&&G.grounded},
+    get onPole(){return !!level?.pole},get dying(){return !!level?.loss},
     get falling(){return level?.loss?.hit===false},get hit(){return !!level?.loss?.hit},get active(){return !!level}};
 })();

@@ -51,35 +51,41 @@ async function test(browser,width,height){
       return {x,y,id:id==='joy'?1:2}
     },id)
   }
-  const step=(n=1,until='')=>p.evaluate(({n,until})=>{
+  const step=(n=1,untilEnd=false)=>p.evaluate(({n,untilEnd})=>{
     const r=runState()
+    let previous=playerPos.y
     for(let i=0;i<n;i++){
       lastT=performance.now()-1000/60
       animate()
       if(frameErrorShown)throw Error($('err').textContent)
       if(r.pole&&G.phase==='play'){
+        if(G.airJump||G.climb||playerPos.y<previous-.001)
+          throw Error('Finish must be one upward jump '+[G.airJump,G.climb,previous,playerPos.y])
         camera.updateMatrixWorld(true)
         const hero=playerPos.clone()
         hero.y+=BODY_HEIGHT/2
         hero.project(camera)
         if(Math.max(Math.abs(hero.x),Math.abs(hero.y),Math.abs(hero.z))>=1)
-          throw Error('Climber off screen '+JSON.stringify(hero))
+          throw Error('Finishing jump off screen '+JSON.stringify(hero))
       }
-      if((until==='pole'&&r.pole)||(until==='end'&&G.phase==='end'))break
+      previous=playerPos.y
+      if(untilEnd&&G.phase==='end')break
     }
     return {phase:G.phase,won:G.won,number:r.number,height:playerPos.y-r.arch.position.y,
       onPole:!!r.pole,score:r.score,flag:r.flagScore,lives:r.lives,climb:G.climb,
-      grounded:G.grounded,jump:G.airJump,paused}
-  },{n,until})
-  async function approach(){
-    await p.evaluate(()=>{
+      grounded:G.grounded,jump:G.airJump,paused,dz:playerPos.z-r.arch.position.z}
+  },{n,untilEnd})
+  async function approach(offset){
+    await p.evaluate(offset=>{
       const r=runState()
       playerPos.copy(r.arch.position)
       playerPos.z+=1.36
+      playerPos.x+=offset
       player.group.position.copy(playerPos)
       r.prevY=r.floor=playerPos.y
-    })
+    },offset)
     const s=await step(40)
+    assert(await p.isHidden('#btnClimb'),'Climb must be hidden near the finish')
     assert(s.phase==='play'&&!s.onPole&&s.grounded,JSON.stringify(s))
   }
   async function forward(jump=false){
@@ -87,23 +93,33 @@ async function test(browser,width,height){
     await touch('touchStart',stick)
     await touch('touchMove',up)
     if(jump)await touch('touchStart',up,await target('btnJump'))
+    return up
   }
-  async function attach(jump){
-    await approach()
-    await forward(jump)
-    if(jump)assert((await step(3)).jump,'The second thumb should jump while moving')
-    const s=await step(65,'pole')
+  async function launch(running=false,offset=0){
+    await approach(offset)
+    const jump=await target('btnJump')
+    if(running){
+      const up=await forward()
+      const run=await step(12)
+      assert(run.grounded&&!run.onPole&&run.dz<1.2,JSON.stringify(run))
+      await touch('touchStart',up,jump)
+    }else{
+      // Walking all the way to the pole is safe and does not finish the level.
+      await forward()
+      const base=await step(95)
+      await touch('touchEnd')
+      assert(base.grounded&&!base.onPole&&base.dz>.25&&base.dz<.65,JSON.stringify(base))
+      const waiting=await step(30)
+      assert(waiting.phase==='play'&&!waiting.onPole&&waiting.grounded,JSON.stringify(waiting))
+      await touch('touchStart',jump)
+    }
+    const s=await step(5)
     await touch('touchEnd')
-    assert(s.onPole&&s.phase==='play',JSON.stringify(s))
-    if(jump)assert(s.height>.25,'A running jump should catch higher '+JSON.stringify(s))
-    // An accidental second tap while jumping must not end the climb.
-    await tap('btnJump')
-    const held=await step(45)
-    assert(held.onPole&&held.phase==='play'&&Math.abs(held.height-s.height)<.05,JSON.stringify({s,held}))
-    return held
+    assert(s.phase==='play'&&s.onPole&&!s.jump&&!s.climb,JSON.stringify(s))
+    return jump
   }
   async function end(){
-    const s=await step(180,'end')
+    const s=await step(90,true)
     assert(s.won&&s.phase==='end',JSON.stringify(s))
     const stable=await step(65)
     assert.deepEqual([stable.score,stable.flag,stable.lives],[s.score,s.flag,s.lives])
@@ -111,49 +127,47 @@ async function test(browser,width,height){
     return s
   }
   async function summit(score,lives){
-    await forward()
+    await launch(true)
     const s=await end()
-    await touch('touchEnd')
     assert.deepEqual([s.flag,s.score,s.lives],[5000,score,lives],JSON.stringify(s))
+    return s
   }
   await tap('adventureEntry')
   await p.waitForFunction(()=>window.HomeRun?.active)
-  const low=await attach(false)
-  await tap('btnClimb')
-  const early=await end()
-  assert(early.flag>0&&early.flag<5000&&early.score===early.flag&&early.lives===3,JSON.stringify(early))
+  const climb=await target('btnClimb')
+  // An off-center approach must not send the player sliding past the pole.
+  await launch(false,.18)
+  const low=await end()
+  assert(low.flag===3500&&low.score===low.flag&&low.lives===3&&Math.abs(low.height-2.4)<.01,JSON.stringify(low))
   await tap('btnAgain')
-  const jump=await attach(true)
-  assert(jump.height>low.height+.15,JSON.stringify({jump,low}))
-  const stick=await target('joy')
-  await touch('touchStart',stick)
-  await touch('touchMove',{...stick,y:stick.y+44})
-  const lowered=await step(15)
-  await touch('touchEnd')
-  assert(lowered.height<jump.height-.1&&lowered.flag===jump.flag,JSON.stringify({lowered,jump}))
-  await tap('btnJump')
-  const middle=await end()
-  assert(middle.flag>early.flag&&middle.flag<5000&&middle.score===middle.flag,JSON.stringify({early,middle}))
+  // Repeat a standing jump while pushing up and spamming both button locations.
+  // Inputs after takeoff must not change the trajectory or start a second jump.
+  const jump=await launch()
+  for(const button of [jump,climb,jump,climb]){
+    const up=await forward()
+    await touch('touchStart',up,button)
+    const s=await step(4)
+    await touch('touchEnd')
+    assert(s.onPole&&s.phase==='play'&&!s.jump&&!s.climb,JSON.stringify(s))
+  }
+  const repeated=await end()
+  assert.equal(repeated.flag,low.flag)
+  assert.equal(repeated.score,low.score)
+  assert(Math.abs(repeated.height-low.height)<.01,JSON.stringify({low,repeated}))
   await tap('btnAgain')
-  await attach(true)
-  await summit(5000,3)
+  const high=await summit(5000,3)
+  assert(Math.abs(high.height-3.6)<.01,JSON.stringify(high))
   await tap('runNext')
   // Replaying the last course must restart with its original entry total.
   for(let i=0;i<2;i++){
     const before=await step()
     assert.deepEqual([before.number,before.score,before.lives],[2,5000,3])
-    await attach(i===0)
     await summit(10000,4)
     await tap(i===0?'btnAgain':'runNext')
   }
   const next=await step()
   assert.deepEqual([next.number,next.score,next.lives],[1,10000,4])
-  // At the base the existing climb button can latch even before walking up.
-  await approach()
-  await p.evaluate(()=>{playerPos.z=runState().arch.position.z+.92})
-  assert(!(await step(3)).onPole)
-  await tap('btnClimb')
-  assert((await step(30)).onPole)
+  await launch(true)
   await tap('configBtn')
   const frozen=await step()
   assert(frozen.paused)
@@ -180,7 +194,7 @@ async function test(browser,width,height){
   assert(moving.jump&&!moving.onPole&&!moving.climb,JSON.stringify(moving))
   assert.deepEqual(errors,[])
   await p.close()
-  console.log('PASS',width,height,'ground, jump, hold, early finish',early.flag,middle.flag,'summit, replay, exit and fresh controls')
+  console.log('PASS',width,height,'single jump, repeat taps, standing/run-up',low.flag,high.flag,'replay, exit and fresh controls')
 }
 
 ;(async()=>{
