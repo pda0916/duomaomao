@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" async src="arena.js?v=1219-396"></script>
+<script id="arenaLoader" async src="arena.js?v=1219-397"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-396">
+<meta name="build-version" content="1219-397">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -538,7 +538,7 @@ if(!wifiEntry){
     const script=document.createElement("script");
     script.async=true;
     script.fetchPriority="low";
-    script.src="game-assets.js?v=1219-396";
+    script.src="game-assets.js?v=1219-397";
     document.head.append(script);
   }
   window.assetBoot={invite,menuReady,failed:()=>problem(true)};
@@ -1474,7 +1474,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-396</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-397</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -2284,7 +2284,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 #runRecenter{position:absolute;pointer-events:auto;touch-action:none;right:10px;top:calc(var(--runTop) + 46px);
   width:44px;height:44px;border-radius:50%;border:1px solid #fff7;background:#1b2038dc;color:#fff;padding:7px;box-shadow:0 2px 6px #0003}
 #runRecenter:active{background:#0c766e}
-#runTip{max-width:calc(100vw - 114px);white-space:normal;text-align:center;line-height:1.4;text-wrap:balance}
+#runTip{width:max-content;max-width:calc(100vw - 114px);white-space:normal;text-align:center;line-height:1.4;text-wrap:balance}
 @media(max-width:360px){#runHUD .runLevel{font-size:14px}#runStars{left:55%}}
 #runPicker{width:min(355px,92vw);max-height:85dvh;overflow:auto;touch-action:pan-y;box-sizing:border-box;
   padding:16px;border-radius:24px;color:#fff;border:1px solid #becbff65;background:linear-gradient(140deg,#2b3462,#121832);box-shadow:0 24px 72px #0008}
@@ -2306,15 +2306,30 @@ body.homeRun #endText:first-line{font-weight:900;color:#ffe195}
 #runPicker .runChoice b{font-size:14px;color:#ffdc83;margin-right:3px}
 #runPicker .runChoice small{display:block;font-size:13px;line-height:1.5;color:#d4e1ff;margin-top:2px}
 #runPicker .runChoice i{font:800 28px/1 system-ui;color:#b6cdf8}
-#runPicker #runOffice{margin-top:10px;border:2px solid #76eacd;background:linear-gradient(110deg,#183550,#135353);padding:9px}
+#runPicker #runOffice{margin-top:10px}
 #runPicker #runOffice svg{background:linear-gradient(130deg,#5ff1d3,#3483eb)}
-#runPicker #runOffice i,#runPicker #runOffice small{color:#a1ffe9}
+#runPicker .current i,#runPicker .current small{color:#a1ffe9}
 #runNext{display:none}
 body.homeRun #runNext:not([hidden]){display:block;width:100%;margin:12px 0 2px;background:linear-gradient(150deg,#a2f9da,#5ce1cc);color:#102d39}
 body.homeRun #runNext:not([hidden]) ~ .bigBtn{width:48%;padding:12px 4px;margin:9px 0 0;background:#ffffff0d;border:1px solid #ffe7b866;color:#ffedd6;box-shadow:none;font-size:15px}
 body.homeRun #runNext:not([hidden]) ~ #btnEndMenu{float:right}
 body.homeRun #endText{white-space:pre-line}
-body.homeRun #hud :is(#moves,#topbar,#fpTop,#fpPlayers,#fpPoseHint,#btnAction,#soloPick,#crosshair,#togglePalette,#hunterMark,#prompt){display:none!important}
+body.homeRun #hud :is(#moves,#topbar,#fpTop,#fpPlayers,#fpPoseHint,#soloPick,#crosshair,#togglePalette,#hunterMark,#prompt){display:none!important}
+#runPicker .runChoice[data-course]{margin-top:9px;touch-action:pan-y}
+#runPicker .runChoice[data-course] img{display:block;width:100%;height:56px;object-fit:cover;border-radius:12px}
+#runPicker .runChoice:disabled{opacity:.62;cursor:default}
+#runPicker .runChoice.current{background:linear-gradient(110deg,#183550,#135353);border-color:#76eacd}
+#runPicker header{position:sticky;z-index:2;top:-16px;padding:10px 0;margin:-10px 0 0;background:#29335e}
+body.homeRun #hud #btnAction.lockedOn:not(.empty){border-color:#ffdc5c;box-shadow:0 0 0 3px #de8c0c,0 0 18px #ffca44aa,0 5px 16px #00193388}
+body.homeRun #hud #btnAction{display:flex!important;align-items:center;justify-content:center;flex-direction:column;gap:3px;line-height:1.1;
+ right:calc(44px + env(safe-area-inset-right,0px));width:clamp(75px,22vw,94px);height:clamp(75px,22vw,94px);font-size:clamp(18px,5vw,23px);
+ border:3px solid #d1fdff;color:white;background:radial-gradient(circle at 37% 15%,#31d7ff,#1479d6 65%,#194590);
+ box-shadow:0 4px 14px #021b4a66,inset 0 -5px 0 #0b305230;text-shadow:0 2px 3px #0c3159;touch-action:none}
+body.homeRun #hud #btnAction.empty{border-color:#cad9e8aa;background:#14213fbb;color:#e3ebf5}
+body.homeRun #hud #btnAction small{font-size:14px;font-weight:900;pointer-events:none;color:#ffdf82}
+body.homeRun #hud #btnAction b{pointer-events:none}
+@media(max-height:580px){body.homeRun #hud #btnAction{width:72px;height:72px;right:calc(42px + env(safe-area-inset-right,0px))}}
+@media(max-width:425px){#runHUD .runLevel{font-size:clamp(12px,3.7vw,15px);padding:8px;left:7px}#runHUD .runLevel b{margin-right:1px}}
 #optionNote .runPaint{display:flex;align-items:center;justify-content:space-between;color:white;margin-top:10px}
 #optionNote .runPaint select{color:white;background:#283557;border-radius:12px;padding:8px;font:inherit}
 @media(max-width:350px){#runHUD .runLevel,#runStars{padding:8px 10px}#runTip{font-size:12px}}
@@ -18606,11 +18621,11 @@ function addMeshColliders(group,impactLabel=""){
     MESH_COLLIDERS.push({minX:bb.min.x,maxX:bb.max.x,minZ:bb.min.z,maxZ:bb.max.z,minY:bb.min.y,maxY:bb.max.y,mesh:m,shape:hideShape(m),standable:standable,impactLabel});
   });
 }
-function applyMap(base, state, deferScenery=false){
+function applyMap(base, state, deferScenery=false, forAdventure=false){
   base=state&&stationMaps[state.theme]&&!state.deskA?state.theme:base;
   if(base==="office")base="office2"; /* 真實辦公室已移除，舊房間/舊存檔改用辦公室 */
   if(!Object.prototype.hasOwnProperty.call(stationMaps,base))base="home";
-  if(battleOnly(base)&&!mp.battle)base=sharedMapId;
+  if(battleOnly(base)&&!mp.battle&&!forAdventure)base=sharedMapId;
   window.GameAssets?.cancel?.();
   if(base===deferredSelection)deferredSelection=null;
   currentBase=base;
@@ -21102,13 +21117,15 @@ $("gameShelf").addEventListener("click",event=>{
 });
 // Only the third card starts the solo course. The current lobby and both map choices stay intact.
 function updateRunBadge(){
-  let best;
-  try{best=JSON.parse(localStorage.getItem("homeRun.course.1"))}catch{}
-  const cleared=!!best?.won;
-  let office;
-  try{office=JSON.parse(localStorage.getItem("homeRun.course.2"))}catch{}
-  $("adventureEntry").classList.toggle("complete",cleared);
-  $("runBest").textContent=office?.won?"全過關 ★ "+((best?.stars||0)+office.stars)+"/20":cleared?"過關 ★ "+best.stars+"/10":"1-1　我家";
+  let clears=0,stars=0;
+  for(let n=1;n<=7;n++){
+    try{
+      const best=JSON.parse(localStorage.getItem("homeRun.course."+n));
+      if(best?.won){clears++;stars+=best.stars||0}
+    }catch{}
+  }
+  $("adventureEntry").classList.toggle("complete",clears>0);
+  $("runBest").textContent=clears===7?"全過關 ★ "+stars+"/70":clears?clears+"/7 關 ★ "+stars:"1-1　我家";
 }
 let openingLevel=0;
 async function openAdventure(){
@@ -21122,7 +21139,7 @@ async function openAdventure(){
       const load=(name,ready)=>new Promise((ok,fail)=>{
         if(ready)return ok();
         const script=document.createElement("script");
-        script.src=name+".js?v=1219-396";
+        script.src=name+".js?v=1219-397";
         const timer=setTimeout(()=>{script.remove();fail(Error(name))},15000);
         script.onload=()=>{clearTimeout(timer);ok()};
         script.onerror=()=>{clearTimeout(timer);script.remove();fail(Error(name))};
@@ -22407,6 +22424,7 @@ function caughtBySeeker(reason){
 /* ================= 主按鈕 ================= */
 function pressAction(){
   ensureAudio();
+  if(G.mode==='adventure'){HomeRun.fire();return}
   if(duel){if(waterHeld())repeatWater();else duelPress();return;}
   if(hidePicking())cycleHideGun();else if(hideHeld())repeatHideWater();else hideFire();
 }
@@ -26233,7 +26251,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-396）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-397）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -33674,21 +33692,21 @@ document.addEventListener("DOMContentLoaded",()=>{
 window.assetBoot?.menuReady()
 })()
 </script>
-<script src="water-bank.js?v=1219-396" async></script>
-<script src="scene-audio.js?v=1219-396" async></script>
-<script src="scene-bank.js?v=1219-396" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-396" media="print" onload="this.media='all'">
-<script src="wifi-game.js?v=1219-396" defer></script>
-<script src="wifi-offline.js?v=1219-396" defer></script>
-<script src="wifi-link.js?v=1219-396" defer></script>
-<script src="wifi.js?v=1219-396" defer></script>
+<script src="water-bank.js?v=1219-397" async></script>
+<script src="scene-audio.js?v=1219-397" async></script>
+<script src="scene-bank.js?v=1219-397" async fetchpriority="low"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-397" media="print" onload="this.media='all'">
+<script src="wifi-game.js?v=1219-397" defer></script>
+<script src="wifi-offline.js?v=1219-397" defer></script>
+<script src="wifi-link.js?v=1219-397" defer></script>
+<script src="wifi.js?v=1219-397" defer></script>
 
 
 
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-396";
+  var BUILD="1219-397";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

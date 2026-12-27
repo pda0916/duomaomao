@@ -1,4 +1,4 @@
-// 小白人大冒險 1-1 / 1-2. Share the scenes, player, input and camera with hide-and-seek.
+// 小白人大冒險 1-1 to 1-7. Share the scenes, player, input and camera with hide-and-seek.
 // Only props and collision boxes owned by this level live for the duration of a run.
 (()=>{
   "use strict";
@@ -6,6 +6,16 @@
   const KEY="homeRun.course.",total=10,startingLives=3,starsPerLife=20;
   const poleHeight=3.6,maxFlagScore=5000,scorePerLife=10000;
   const gold=[0xffb425,0xffef83,0xffffff],aqua=[0x64ecd5,0xd9faff,0xffffff];
+  const courses=[
+    null,["home","我家","前跳上吧台，滑動畫面環看"],
+    ["office2","辦公室","跳上數字鍵，小心 2 號鍵"],
+    ["park","雨林遺跡","登石門，右轉過吊橋"],
+    ["canyon","黃沙古城","沿著箭頭攻上古城拱廊"],
+    ["yangmei","楊梅夜市","跳過攤棚，繞夜市一圈"],
+    ["market","鐘樓小鎮","跟著箭頭，跳上街屋"],
+    ["taipei","台北 101","穿過空橋，爬上 101"]
+  ];
+  const last=courses.length-1;
   let level=null;
   function read(number=1){
     try{
@@ -42,7 +52,7 @@
     if(art)for(const key of Object.keys(paintParts))applyPaintData(paintParts[key],art[key]);
   }
   function help(box){
-    box.innerHTML='<div class="gameBrief"><b>'+(level.office?'1-2　辦公室':'1-1　我家')+'</b>　勾勾是重生點。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>終點只能跳一次，朝旗桿助跑再跳會更高。跳到最高點自動計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
+    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。<br>撿彈藥盒補 6 發。點「發射」或按 E，自動瞄準附近的小鬼。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>終點只能跳一次，朝旗桿助跑再跳會更高。跳到最高點自動計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
     const balance=document.createElement("b");
     balance.textContent="累計 "+level.score+" 分　★ "+(level.credit+level.stars)%starsPerLife+" / "+starsPerLife;
     box.firstElementChild.append(document.createElement("br"),balance);
@@ -85,6 +95,13 @@
       fill:skyFill.intensity,light:moonLight.intensity,ceil:ceilLight.intensity,lamp:lampLight.intensity};
     r.world.hidden=[];
     const hide=mesh=>{r.world.hidden.push([mesh,mesh.visible]);mesh.visible=false};
+    if(r.native){
+      // Keep outdoor geometry and walkable faces at their original scale.
+      ROOM={...ROOM,h:Math.max(ROOM.h,17)};
+      MESH_COLLIDERS=r.number===5?[]:MESH_COLLIDERS.slice();
+      SURFACES=[];occlusionTargets=[];
+      return;
+    }
     if(r.office){
       home.scale.set(3.65,4.2,5);
       home.position.set(.6,-5.65,-10);
@@ -115,6 +132,7 @@
   }
   function restoreStage(r){
     const w=r.world;
+    for(const [obj,y] of r.raisedLamps||[])obj.position.y=y;
     clearFade();resetScenery();
     for(const [mesh,visible] of w.hidden)mesh.visible=visible;
     w.home.position.copy(w.pos);w.home.scale.copy(w.scale);w.home.updateMatrixWorld(true);
@@ -137,7 +155,7 @@
   }
   // One mesh for the route markers. The arrows lie flat so they still
   // point toward the landing if the player turns the camera around.
-  function stairTrail(x,y,z,w,depth){
+  function trail(arrows){
     const texture=canvasTex(128,128,c=>{
       c.lineJoin=c.lineCap="round";
       c.beginPath();c.arc(64,64,60,0,Math.PI*2);
@@ -149,10 +167,14 @@
       }
     });
     const marks=[];
-    function mark(px,py,pz,turn=0){
+    for(const [px,py,pz,dir] of arrows){
       const g=new THREE.PlaneGeometry(.82,.82);
-      marks.push(g.rotateX(-Math.PI/2).rotateY(turn).translate(px,py+.024,pz));
+      marks.push(g.rotateX(-Math.PI/2).rotateY(-dir*Math.PI/2).translate(px,py+.024,pz));
     }
+    const geom=THREE.BufferGeometryUtils.mergeGeometries(marks);
+    add(new THREE.Mesh(geom,new THREE.MeshBasicMaterial({map:texture,alphaTest:.5})),0,0,0);
+  }
+  function stairTrail(x,y,z,w,depth){
     // A contrasting lip makes each cream tread readable from above.
     const edges=[];
     for(let i=2;i<10;i++){
@@ -161,14 +183,8 @@
     }
     add(new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(edges),
       new THREE.MeshBasicMaterial({color:0xc5b098})),0,0,0);
-    for(const i of [8,6,4])mark(x,y(i),z(i));
-    mark(x,y(2),z(2),Math.PI/2);
-    mark(x,y(2),.02,Math.PI/2);
-    mark(8.7,1.12,z(2),Math.PI/2);
-    mark(8.7,1.12,.02,Math.PI/2);
-    mark(5.95,1.48,z(2));
-    const geom=THREE.BufferGeometryUtils.mergeGeometries(marks);
-    add(new THREE.Mesh(geom,new THREE.MeshBasicMaterial({map:texture,alphaTest:.5})),0,0,0);
+    trail([...[8,6,4].map(i=>[x,y(i),z(i),0]),[x,y(2),z(2),-1],[x,y(2),.02,-1],
+      [8.7,1.12,z(2),-1],[8.7,1.12,.02,-1],[5.95,1.48,z(2),0]]);
   }
   function homeLayout(r){
     const art=HomeRunArt;
@@ -335,6 +351,7 @@
       [-3.35,2.98,-9.17],[-3.35,3.08,-11.98],[-3,4.53,22.82],
       [-3,5.05,19.58],[-11.83,4.22,1.44],[10.7,4.45,10.24]
     ];
+    r.ammoSpots=[[-3,3.42,25.2],[-3.35,2.39,-5.96],[-3.35,2.80,-14.99]];
     r.patrols=[[2.33,2.39,-5.96,"x",.89],[.19,2.8,-14.99,"z",.78],[6.55,4.66,-21.06,"z",.84]];
   }
 
@@ -343,8 +360,19 @@
   function officeLayout(r){
     const art=HomeRunArt;
     const cyan=0x009aca,teal=0x13bfa2,blue=0x326ce3,orange=0xff7b36,pink=0xe45075,violet=0x7959d6;
-    const key=(x,z,y,w,d,color,glyph)=>slab(art.key,x,z,y,w,d,.57,color,glyph);
-    const file=(x,z,y,w,d,color,h=.57)=>slab(art.folder,x,z,y,w,d,h,color);
+    // Fixed keys, folders and copiers sit on filing cabinets. Rulers still span
+    // the gaps, and moving trays keep their independent tracks.
+    const stack=(shape,x,z,y,w,d,h,color,glyph)=>{
+      const item=slab(shape,x,z,y,w,d,h,color,glyph);
+      if(glyph!=="2"&&h!==.37){
+        const floor=-5.65;
+        add(art.cabinet(w,y-h-floor,d),x,floor,z);
+        item.box.minY=floor;
+      }
+      return item;
+    };
+    const key=(x,z,y,w,d,color,glyph)=>stack(art.key,x,z,y,w,d,.57,color,glyph);
+    const file=(x,z,y,w,d,color,h=.57)=>stack(art.folder,x,z,y,w,d,h,color);
     const ruler=(x,z,y,w,d)=>slab(art.ruler,x,z,y,w,d,.25);
     file(0,0,1,3.22,2.90,blue);
     sign(.99,1,-.84,0);
@@ -357,7 +385,7 @@
     r.chest=add(art.chest(),3.46,2.02,-9.30);
     r.chest.scale.setScalar(1.60);
     ruler(-3.60,-9.30,1.81,4.05,1.93);
-    slab(art.copier,-7,-9.3,1.81,2.75,2.80,1.19,cyan);
+    stack(art.copier,-7,-9.3,1.81,2.75,2.80,1.19,cyan);
     sign(-7.98,1.81,-10.19,0);
     const pad=add(art.pad(.74),-7,1.81,-9.94);
     solid(pad,1.29,.21,1.29);
@@ -382,14 +410,15 @@
     sign(-7.55,5.13,-29.85,1);
     key(-3.72,-29,5.32,2.18,2.28,orange,"→");
     key(-.64,-29,5.49,2.76,2.72,teal,"↑");
-    slab(art.copier,-.64,-31.76,5.49,3.5,2.8,1.34,blue);
+    stack(art.copier,-.64,-31.76,5.49,3.5,2.8,1.34,blue);
     r.arch=add(art.goal(poleHeight),-.64,5.49,-31.83);
     r.checks=[[0,1.81,-9.3],[-7,4.12,-15.58],[2.46,4.5,-22.5]];
     r.hints=["左邊過尺橋，右邊拿寶箱","已存檔，跳上右邊的滑動資料夾","已存檔，往左跳上方向鍵"];
     r.markers=[[0,1.76,-3.2],[0,2.09,-6.07],[3.46,2.9,-9.30],
       [-7,3.57,-11.80],[-3.72,4.76,-15.58],[2.46,5,-18.75],
       [-.75,5.23,-22.50],[-6.74,5.65,-22.50],[-6.74,5.62,-25.7],[-3.72,5.8,-29]];
-    r.patrols=[[-3.65,1.81,-9.30,"x",.92],[2.46,4.50,-19.72,"x",.70],[-6.74,5.13,-26.20,"z",.88]];
+    r.ammoSpots=[[0,1,-.8],[0,1.81,-9.3],[2.46,4.5,-16.4]];
+    r.patrols=[[-3.65,1.81,-9.30,"x",.92],[3.46,2.02,-9.90,"x",.68],[2.46,4.50,-19.72,"x",.70],[-6.74,5.13,-26.20,"z",.88]];
   }
   function officeHint(p){
     if(p.z< -7.95&&p.z> -10.79&&p.x< -5.6)return "踩影印機跳床，往前彈到資料夾";
@@ -409,9 +438,167 @@
     return p.z< -27.67&&p.x< -2.03?1:0;
   }
 
+  function plinth(x,z,y,w,d,color,kind,base=0){
+    return slab(HomeRunArt.plinth,x,z,y,w,d,y-base,color,kind);
+  }
+  function setupCourse(r,{start,goal,chest,checks,hints,stars,ammo,foes,arrows}){
+    r.checkpoint=start;
+    r.arch=add(HomeRunArt.goal(poleHeight),...goal);
+    r.chest=add(HomeRunArt.chest(),...chest);
+    r.chest.scale.setScalar(1.6);
+    r.checks=checks;
+    if(hints.length>checks.length)r.intro=hints.shift();
+    r.hints=hints;
+    r.markers=stars.map(([x,y,z])=>[x,y+.40,z]);
+    r.ammoSpots=ammo;
+    r.patrols=foes;
+    r.pads=[];
+    trail(arrows);
+  }
+  // The jungle trail climbs the west lintel, crosses the original rope
+  // bridge and descends the east staircase to the far gallery.
+  function parkCourse(r){
+    plinth(-13.4,3.31,1.53,1.76,1.52,0x859979,"stone");
+    plinth(-13.4,1.67,2.09,1.65,1.43,0xa8a678,"stone");
+    plinth(10.78,-4.82,1.16,2.06,1.80,0x839f7c,"stone");
+    plinth(11.77,-8.93,1.08,4.60,1.65,0x8b9876,"stone");
+    setupCourse(r,{
+      start:[-13.45,.94,7.10],goal:[6.27,.84,-9.10],chest:[7.91,1.92,1.08],
+      checks:[[-12.85,2.67,0],[-8.07,1.92,0],[7.89,1.92,0],[13.31,.94,-5.78]],
+      hints:["右轉，從石門跳到吊橋入口","瞄準橋上的小鬼，向右過橋","前方下石階，右轉跳上石墩","跳過轉角的長石台，向左衝刺"],
+      stars:[[-13.45,.94,5.35],[-13.4,1.53,3.31],[-11.63,2.67,0],[-5.76,1.92,0],
+        [0,1.92,0],[5.75,1.92,0],[7.8,1.44,-2.95],[10.78,1.16,-4.82],
+        [13.36,.94,-6.83],[11.06,1.08,-8.93]],
+      ammo:[[-13.45,.94,6.22],[-8.10,1.92,0],[7.84,1.92,-.92]],
+      foes:[[-10.88,2.67,0,"z",.44],[-4.32,1.92,0,"z",.50],[.33,1.92,0,"x",.76],
+        [4.48,1.92,0,"z",.45],[10.79,1.16,-4.80,"x",.49]],
+      arrows:[[-13.45,.94,4.95,0],[-13.40,2.09,1.65,0],[-13.35,2.67,0,1],
+        [-10.72,2.67,0,1],[-7.65,1.92,0,1],[-2.77,1.92,0,1],[2.8,1.92,0,1],
+        [7.82,1.92,0,0],[7.8,.80,-4.60,1],[10.78,1.16,-4.82,1],
+        [13.3,.94,-4.89,0],[13.3,.94,-7.22,0],[13.25,1.08,-8.88,-1],[10.1,1.08,-8.93,-1]]
+    });
+  }
+
+  // Start and finish on the opposite gatehouses. Cross the battlements,
+  // both flights of stairs and the three spans of the central arcade.
+  function canyonCourse(r){
+    plinth(7.83,3.55,1.08,1.45,1.68,0xb87942,"wood");
+    plinth(5.04,.99,1.97,.81,.79,0xd49746,"wood",1.44);
+    plinth(-7.83,-3.57,1.16,1.45,1.52,0xb87942,"wood");
+    plinth(-11.12,-6.22,2.10,1.34,1.73,0xe7b370,"stone");
+    setupCourse(r,{
+      start:[13.24,3.15,8.77],goal:[-13.23,3.15,-9.02],chest:[6.96,1.44,.82],
+      checks:[[9.57,1.44,5.85],[6.03,1.44,.64],[-6,1.44,-.48],[-9.57,1.44,-4.41]],
+      hints:["沿城牆往前，向左跳上木箱","左前方踩箱登拱廊，右側有寶箱","往前下石階，左轉跳木箱","左跳上石柱，二段跳登終點屋頂"],
+      stars:[[13.21,3.15,6.31],[9.57,1.44,4.91],[7.83,1.08,3.55],[6,.96,2.80],
+        [3.25,2.94,0],[0,2.94,0],[-3.32,2.94,0],[-6,.96,-2.80],
+        [-7.83,1.16,-3.57],[-11.12,2.10,-6.22]],
+      ammo:[[13.20,3.15,7.61],[5.96,1.44,1.13],[-6,1.44,-1.18]],
+      foes:[[9.57,1.44,3.86,"z",.72],[6.1,1.44,.37,"z",.55],[3.54,2.94,0,"x",.53],
+        [-2.82,2.94,0,"x",.48],[-7.80,1.16,-3.54,"z",.52],[-9.61,1.44,-5.44,"z",.55]],
+      arrows:[[13.19,3.15,6.44,-1],[12.26,3.15,6.44,-1],[9.58,1.44,6.11,0],
+        [9.57,1.44,3.55,-1],[7.83,1.08,3.55,-1],[6.02,.64,3.60,0],[6.01,1.44,.93,-1],
+        [5.05,1.97,.99,0],[5.06,2.46,0,-1],[3.15,2.94,0,-1],[0,2.94,0,-1],
+        [-3.33,2.94,0,-1],[-6,1.44,0,0],[-6,.64,-3.60,-1],[-7.83,1.16,-3.57,-1],
+        [-9.58,1.44,-3.57,0],[-9.58,1.44,-6.15,-1],[-11.12,2.10,-6.22,-1],[-13.23,3.15,-6.37,0]]
+    });
+  }
+
+  // A full circuit on the actual stall awnings. Two stacks at the rear
+  // corners are the only added footholds between the twelve market roofs.
+  function nightCourse(r){
+    // Keep the four strings, their animated lanterns and tassels together
+    // above jump height. Restore the original market when leaving this run.
+    r.raisedLamps=[];
+    const strings=new Set([-7,-3,1,5]);
+    for(const obj of activeStation.root.children){
+      const {x,y,z}=obj.position;
+      if(strings.has(z)&&Math.abs(x)<=7&&y>=2.69&&y<=3.19){
+        r.raisedLamps.push([obj,y]);
+        obj.position.y+=2.30;
+      }
+    }
+    const roof=2.06;
+    const top=(x,z,w,d)=>MESH_COLLIDERS.push({minX:x-w/2,maxX:x+w/2,
+      minZ:z-d/2,maxZ:z+d/2,minY:0,maxY:roof,standable:true});
+    for(const side of [-1,1]){
+      top(side*2.61,4,2.50,1.49);
+      top(side*2,-7.88,2.50,1.49);
+      for(let j=0;j<4;j++)top(side*5.65,5.84-j*3.62,1.49,2.50);
+      plinth(side*4.99,-7.88,1.76,2.14,1.84,0xb66d34,"wood");
+    }
+    setupCourse(r,{
+      start:[5.65,roof,6.61],goal:[-5.65,roof,6.60],chest:[4.28,1.76,-8.44],
+      checks:[[5.65,roof,-1.40],[5.45,1.76,-7.88],[-5.36,1.76,-7.88],[-5.65,roof,-1.40]],
+      hints:["連跳到鹽酥雞，再跳木箱","向左越過胡椒餅和蚵仔煎","往回跳到大腸包小腸，沿攤頂前進","跳過臭豆腐，到香腸攤衝刺跳旗"],
+      stars:[[5.65,roof,2.22],[5.65,roof,-1.4],[5.65,roof,-5.02],[4.54,1.76,-7.88],
+        [2,roof,-7.88],[-2,roof,-7.88],[-4.54,1.76,-7.88],[-5.65,roof,-5.02],
+        [-5.65,roof,-1.40],[-5.65,roof,2.22]],
+      ammo:[[5.65,roof,5.92],[5.58,1.76,-7.88],[-5.65,roof,-5.80]],
+      foes:[[5.65,roof,2.19,"z",.57],[5.65,roof,-1.4,"x",.43],[5.65,roof,-5.15,"z",.48],
+        [1.96,roof,-7.88,"x",.54],[-2.05,roof,-7.88,"z",.41],
+        [-5.65,roof,-1.28,"z",.54],[-5.65,roof,2.22,"x",.42]],
+      arrows:[[5.65,roof,5.02,0],[5.65,roof,1.43,0],[5.65,roof,-2.16,0],[5.65,roof,-5.80,0],
+        [4.35,1.76,-7.88,-1],[1.18,roof,-7.88,-1],[-2.83,roof,-7.88,-1],[-5.60,1.76,-7.52,2],
+        [-5.65,roof,-4.27,2],[-5.65,roof,-.61,2],[-5.65,roof,3.01,2],[-5.65,roof,5.01,2]]
+    });
+  }
+
+  function townCourse(r){
+    // Leave the courtyard steps, bell arcade and terracotta roofs at their map heights.
+    plinth(-9.40, 6.05,2.24,1.84,1.65,0xb57f42,'wood');
+    plinth(-8.90,-3.72, .95,1.83,2.40,0xb57f42,'wood');
+    plinth(-10.54,-4.10,1.75,1.26,2.20,0xd2a272,'stone');
+    plinth(-12.10,-8.34,2.62,2.60,1.76,0xd68658,'tile');
+    plinth(-4.74,-6.49,2.78,2.55,1.80,0xd68658,'tile');
+    plinth( .36,-3.72,2.05,1.84,1.66,0xb57f42,'wood');
+    plinth(8.90,-6.21,1.93,1.98,1.84,0xb57f42,'wood');
+    setupCourse(r,{
+      start:[-9.4,3.09,9.65],goal:[9.12,3.09,-9.54],chest:[4.54,4.8475,-4.69],
+      checks:[[-8.90,1.12,1.88],[-6.36,2.81,-8.34],[3.10,2.76,-3.45],[8.90,1.12,-3.72]],
+      hints:['從屋頂跳下木箱，沿庭院石階往下走','跳過街市貨箱，爬上左邊的紅瓦屋','沿屋頂右轉，踩木箱跳到鐘樓前','從拱門跳下庭院，再往北跳上屋頂','朝旗桿助跑，跳一次挑戰滿分'],
+      stars:[[-9.40,2.24,6.05],[-8.9,1.12,1.9],[-8.9,.95,-3.7],[-12.26,3.27,-5.48],
+        [-11.9,2.62,-8.34],[-6.35,2.81,-8.34],[-4.25,2.98,-4.12],[.36,2.05,-3.63],
+        [6.60,2.8,-3.48],[8.90,1.93,-6.20]],
+      ammo:[[-9.40,3.09,8.68],[-10.54,1.75,-4.10],[-5.50,2.81,-8.34],[3.32,2.76,-3.47]],
+      foes:[[-9.10,1.12,3.2,'x',.86],[-8.90,.95,-3.47,'x',.53],[-12.66,3.27,-4.4,'z',.95],
+        [-12.05,2.62,-8.45,'x',.69],[-7.15,2.81,-8.67,'x',.56],[-2.58,2.98,-4.42,'z',.83],
+        [4.15,2.76,-3.45,'x',.67],[8.90,1.12,-2.20,'z',.66]],
+      arrows:[[-9.4,3.09,8,0],[-9.4,2.24,5.74,0],[-8.9,1.12,1.35,0],[-8.9,.95,-4.10,-1],
+        [-10.54,1.75,-4.10,-1],[-12.28,3.27,-5.79,0],[-11.5,2.62,-8.34,1],[-5.48,2.81,-8.28,2],
+        [-4.31,2.78,-6.49,2],[-3.30,2.98,-3.67,1],[.36,2.05,-3.64,1],[4.6,2.76,-3.47,1],
+        [6.32,2.80,-3.48,1],[8.90,1.12,-4.05,0],[8.90,1.93,-6.54,0]]
+    });
+  }
+
+  function towerCourse(r){
+    // The station skywalk crosses the east block. Return along the bus lane,
+    // then climb the actual south wall of 101, west of its antenna.
+    plinth(12.32,3.22,3.83,1.86,1.38,0x7497a8,'tile');
+    plinth(4.59,5.18,1.98,1.51,1.79,0x658daa,'stone');
+    plinth(-3.27,5.58,1.18,1.96,2.02,0xbc864b,'wood');
+    plinth(-1.36,2.80,1.42,1.70,1.88,0x668e98,'stone');
+    setupCourse(r,{
+      start:[12.2,3.48,9],goal:[-1.05,10.40,-1.1],chest:[14.52,5.54,0],
+      checks:[[12.30,3.48,-5.43],[8,2.16,4.59],[2.70,1.45,5.25],[-8,1.80,2],[-1.25,1.42,2.8]],
+      hints:['沿右側屋頂向前，二段跳越過巷口','左跳上捷運站，沿玻璃天橋折返','跨過站牌跳到公車頂，往左走','跳過花圃和木箱，繞到西側平台','往右跳到計程車，再上塔前石階','貼著塔面按爬，登頂後助跑跳旗桿'],
+      stars:[[12.32,3.83,3.22],[12.3,4.3,0],[12.3,3.48,-5.43],[8,2.16,-4.3],
+        [8,2.16,0],[4.59,1.98,5.18],[2.7,1.45,6.11],[-.5,.69,6.11],
+        [-8,1.8,2],[-1.05,10.4,1.41]],
+      ammo:[[12.20,3.48,8.06],[12.3,3.48,-4.63],[8,2.16,4.52],[-3.27,1.18,5.58]],
+      foes:[[12.22,3.48,5.42,'x',.59],[12.35,4.30,-.3,'z',.78],[12.80,3.48,-5.96,'x',.66],
+        [8,2.16,-4.68,'z',.97],[8,2.16,.36,'z',1.58],[7.9,2.16,4.98,'x',1.15],
+        [2.7,1.45,6.32,'z',.50],[-3.27,1.18,5.58,'z',.62],[-7.91,1.80,3.80,'z',1.03]],
+      arrows:[[12.2,3.48,5.1,0],[12.32,3.83,3.22,0],[12.30,4.30,-1.35,0],[12.30,3.48,-5.43,-1],
+        [8,2.16,-5.43,2],[8,2.16,-1.18,2],[8,2.16,5.18,-1],[4.59,1.98,5.18,-1],
+        [2.7,1.45,6.11,-1],[-.5,.69,6.11,-1],[-3.27,1.18,5.58,-1],[-8,1.8,5.14,0],
+        [-8,1.80,2,1],[-3.85,.8,2.56,1],[-1.05,1.42,2.7,0],[-1.05,10.4,1.24,0]]
+    });
+  }
   function decorate(){
     const r=level,art=HomeRunArt;
-    if(r.office)officeLayout(r);else homeLayout(r);
+    const layout=[null,homeLayout,officeLayout,parkCourse,canyonCourse,nightCourse,townCourse,towerCourse];
+    layout[r.number](r);
     // Fade only the parts actually between the camera and the player.
     // The regular view system handles ray tests and restores their materials.
     r.root.updateMatrixWorld(true);
@@ -421,7 +608,8 @@
     }
     r.world.home.traverseVisible(blocker);
     r.root.traverseVisible(blocker);
-    for(const [x,y,z] of r.checks)add(art.checkpoint(),x-1.05,y,z-.62);
+    for(const [x,y,z] of r.checks)add(art.checkpoint(),x-(r.native ? .32:1.05),y,z-(r.native ? .24:.62));
+    supplies(r);
     const star=art.star();
     r.items=r.markers.map(([x,y,z],i)=>({obj:add(i?star.clone():star,x,y,z),y}));
     for(const [x,y,z,axis,range] of r.patrols){
@@ -494,13 +682,15 @@
     r.follow={dx:0,dz:-.45,angle:.54,y:y+.22,d:clamp(5.1/clamp(camera.aspect,.46,.78),7.1,10.3)};
     r.ring.visible=false;r.shadow.position.set(x,y+.026,z);
     r.immunity=1.7;
+    if(r.native){r.follow.angle=.69;r.follow.d=6.2}
     r.onPad=false;
   }
-  function continuation(){
-    const best=read();
-    // Existing 1-1 clears from before 1-2 was introduced have no carry data.
+  function continuation(n=2,best=read()){
     if(!best.won||best.officeEntry===null)return null;
-    return best.officeEntry??{lives:startingLives,credit:0,score:0};
+    if(n===2)return best.officeEntry??{lives:startingLives,credit:0,score:0};
+    // A completed two-course save continues directly at the first new map.
+    if(n===3&&!best.entries)return best.nextRound;
+    return best.entries?.[n];
   }
   function nextEntry(r){
     return {lives:r.lives,credit:(r.credit+r.stars)%starsPerLife,score:r.score};
@@ -511,10 +701,36 @@
     const office=read(2);
     $("runHomeRecord").textContent="過關 ★ "+read().stars+"/10　重玩";
     $("runOfficeRecord").textContent=(office.won?"過關 ★ "+office.stars+"/10　":"接續冒險　")+carry.lives+" 命";
-    const loop=read().nextRound;
+    const best=read();
+    let newest=$("runOffice");
+    for(let n=3;n<=last;n++){
+      const [map,name]=courses[n],entry=continuation(n,best),record=read(n);
+      let button=$("runCourse"+n);
+      if(!button){
+        button=document.createElement("button");
+        button.type="button";button.className="runChoice";button.id="runCourse"+n;button.dataset.course=n;
+        button.innerHTML='<img alt=""><span><strong><b>1-'+n+'</b> '+name+'</strong><small></small></span><i aria-hidden="true">›</i>';
+        button.querySelector("img").src=stationMaps[map].thumb;
+        button.onclick=()=>{
+          const carry=continuation(n);
+          if(carry){$("runPicker").close();start(n,carry)}
+        };
+        $("runPicker").append(button);
+      }
+      button.disabled=!entry;
+      button.querySelector("small").textContent=entry?
+        (record.won?"過關 ★ "+record.stars+"/10　":"接續冒險　")+entry.lives+" 命":"通過 1-"+(n-1)+" 解鎖";
+      button.classList.remove("current");
+      if(entry)newest=button;
+    }
+    $("runOffice").classList.remove("current");
+    newest.classList.add("current");
+    const loop=best.entries&&best.nextRound;
     $("runLoop").hidden=!loop;
     if(loop)$("runLoop").textContent="接續下一輪　›　"+loop.lives+" 命・"+loop.score+" 分";
     $("runPicker").showModal();
+    const picker=$("runPicker");
+    picker.scrollTop=loop?0:Math.max(0,newest.offsetTop+newest.offsetHeight-picker.clientHeight+22);
   }
   $("runCancel").onclick=()=>$("runPicker").close();
   $("runLoop").onclick=()=>{
@@ -531,13 +747,14 @@
     if(level||G.phase!=="menu"||mp.roomCode||pcSession)return;
     ensureAudio();
     cancelGameAssets();
-    const office=number===2,base=office?"office2":"home";
-    if(currentBase!==base)applyMap(base,null);
+    const office=number===2,[base,name,intro]=courses[number];
+    if(currentBase!==base)applyMap(base,null,false,true);
     G.multi=false;G.mpRole=null;
     resetCommon();
     const root=new THREE.Group();
     root.name="home-run-"+number;
-    level={root,previous,office,number,carry,items:[],foes:[],slides:[],time:0,stars:0,
+    level={root,previous,office,number,carry,name,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
+      ammo:0,shots:[],shotKills:0,fireAt:0,warningAt:0,airTime:0,
       lives:carry?.lives??startingLives,credit:carry?.credit??0,score:carry?.score??0,flagScore:0,pole:null,bonusFor:0,stomps:0,
       treasure:false,checkpoint:office?[0,1,0]:[-3,3.42,26.1],at:0,shown:new Set(),slot:read().slot,tip:0};
     setStage(level);
@@ -554,20 +771,20 @@
     $("hud").classList.remove("hidden");$("runHUD").hidden=false;
     $("endWrap").classList.add("hidden");
     $("toast").classList.remove("show");
-    $("btnAction").style.display="none";
+    equip(level);
     $("moves").hidden=true;
     $("togglePalette").hidden=true;
     saveControls();updatePrompt();updateCamera(.016);
-    document.querySelector(".runLevel").innerHTML=office?"<b>1-2</b> 辦公室":"<b>1-1</b> 我家";
+    document.querySelector(".runLevel").innerHTML="<b>1-"+number+"</b> "+name;
     startMapBgm(base);
-    hud();tip(office?"跳上數字鍵，小心 2 號鍵":"前跳上吧台，滑動畫面環看",3.4);
+    hud();tip(level.intro||intro,3.4);
     lastT=performance.now();
   }
   function finish(won){
     const r=level;
     if(G.phase!=="play")return;
     const current=Math.floor(r.time*10)/10;
-    let text="★ "+r.stars+" / "+total+"　·　踩倒 "+r.stomps+" 隻小鬼"+(r.treasure?"　·　寶箱已開":"");
+    let text="★ "+r.stars+" / "+total+"　·　踩倒 "+r.stomps+" 隻小鬼"+(r.shotKills?"　·　射中 "+r.shotKills+" 隻":"")+(r.treasure?"　·　寶箱已開":"");
     if(won){
       const old=read(r.number);
       const best=Math.max(old.stars||0,r.stars);
@@ -579,24 +796,28 @@
       record.bestFlag=Math.max(old.bestFlag||0,r.flagScore);
       const carry=nextEntry(r);
       // Replaying a course uses its entry snapshot, never its previous payout.
-      if(!r.office)Object.assign(record,{officeEntry:carry,nextRound:null});
-      const saved=save(record,r.number)&&(!r.office||save({nextRound:carry}));
+      const progress=read(),entries={};
+      for(let i=3;i<=r.number;i++)entries[i]=continuation(i,progress);
+      if(r.number<last)entries[r.number+1]=carry;
+      const state={entries,nextRound:r.number===last?carry:null};
+      if(r.number===1)Object.assign(record,state,{officeEntry:carry});
+      const saved=save(record,r.number)&&(r.number===1||save(state));
       const bonus=earned+(r.stars+r.credit>=starsPerLife?1:0);
       text=(r.flagScore===maxFlagScore?"登頂":"旗桿")+" +"+r.flagScore+" 分　·　累計 "+r.score+" 分\n"+text;
       text+="\n"+current.toFixed(1)+" 秒　·　"+(saved?"最高 ★ "+best+"/10":"本次未能儲存");
       text+="\n"+(bonus?"獎勵 +"+bonus+" 命　":"")+"再 "+(scorePerLife-r.score%scorePerLife)+" 分或 "+(starsPerLife-carry.credit)+" 星 +1 命";
       updateRunBadge();
     }else{
-      save({officeEntry:null,nextRound:null});
+      save({officeEntry:null,entries:{},nextRound:null});
       text="累計 "+r.score+" 分　·　"+text+"\n從第一關起點重新挑戰，恢復 "+startingLives+" 條命。";
     }
     r.shield.visible=r.pulse.visible=false;
     $("runNext").hidden=!won;
-    $("runNext").textContent=(r.office?"下一輪　我家":"下一關　辦公室")+"　›　"+r.lives+" 命";
+    $("runNext").textContent=(r.number===last?"下一輪　我家":"下一關　"+courses[r.number+1][1])+"　›　"+r.lives+" 命";
     $("btnAgain").textContent=won?"再玩一次":"從第一關重來";
     stopInput();
     $("runHUD").hidden=true;
-    endGame(won,won?(r.stars===total?"滿星過關！":r.office?"辦公室過關！":"我家過關！"):"生命用完了",text);
+    endGame(won,won?(r.stars===total?"滿星過關！":r.name+"過關！"):"生命用完了",text);
   }
   function collect(r){
     // Pickups stay hidden through respawns. Award each threshold once, even at full starting lives.
@@ -607,6 +828,7 @@
       pulse(r,playerPos,0xffcd39);
       burst(playerPos.clone(),aqua,16,1.1);
       tone(800,1480,.24,"sine",.22);
+      combatSound("shield",null,.27,1.32);
     }else tone(720+r.stars*40,1150+r.stars*40,.14,"sine",.15);
     hud();
   }
@@ -644,6 +866,7 @@
   // The two loss animations share the game clock, input lock and respawn.
   // Only project the attacker once, before the camera is held still.
   function lose(r,ghost=null){
+    r.shots.length=0;r.bolt.visible=false;r.airTime=0;
     r.lives--;r.bonusFor=0;hud();
     stopInput();
     r.edge=0;
@@ -840,16 +1063,121 @@
     updateEffects(r);
     tip(r.at?"從存檔點繼續":"回到起點",1.2);
   }
+  const shotRange=4.8;
+  function equip(r){
+    const b=$("btnAction");
+    r.oldButton={nodes:[...b.childNodes],className:b.className,display:b.style.display};
+    b.style.display="flex";
+    b.className="";
+    b.innerHTML="<b>發射</b><small></small>";
+    r.counter=b.lastElementChild;
+    showAmmo(r);
+  }
+  function showAmmo(r){
+    r.counter.textContent="彈藥 "+r.ammo;
+    $("btnAction").classList.toggle("empty",!r.ammo);
+  }
+  function supplies(r){
+    const box=HomeRunArt.ammo();box.scale.setScalar(.81);
+    r.pickups=r.ammoSpots.map(([x,y,z],i)=>({obj:add(i?box.clone():box,x,y+.40,z),y:y+.40}));
+    // A single glowing bolt, reused. Its flight is shorter than the shot interval.
+    const bolt=new THREE.Mesh(new THREE.SphereGeometry(.108,10,8),new THREE.MeshBasicMaterial({color:0xfff7ba}));
+    const tail=new THREE.Mesh(new THREE.CylinderGeometry(.086,.016,.48,8),new THREE.MeshBasicMaterial({color:0xffad19}));
+    tail.rotation.x=Math.PI/2;tail.position.z=-.24;bolt.add(tail);
+    r.bolt=add(bolt,0,0,0);r.bolt.visible=false;
+  }
+  function fire(){
+    const r=level;
+    if(!r||G.phase!=="play"||paused||r.pole||r.loss||r.time<r.fireAt)return false;
+    if(!r.ammo){
+      tip("找金色彈藥盒，一盒補 6 發",1.4);
+      r.fireAt=r.time+.20;
+      tone(220,82,.05,"triangle",.12);
+      return false;
+    }
+    const p=playerPos;
+    let target=null,dist=shotRange;
+    for(const f of r.foes){
+      if(!f.obj.visible)continue;
+      const d=f.obj.position.distanceTo(p);
+      if(d<=dist){target=f;dist=d}
+    }
+    const from=p.clone();from.y+=.43;
+    const to=target?target.obj.position.clone():from.clone().add(new THREE.Vector3(
+      Math.sin(playerFace)*shotRange,0,Math.cos(playerFace)*shotRange));
+    if(target)to.y+=.34;
+    r.ammo--;showAmmo(r);
+    r.fireAt=r.time+.18;
+    r.bolt.position.copy(from);r.bolt.visible=true;
+    r.shots.push({from,to,target,start:r.time,duration:clamp(dist*.026,.06,.125)});
+    combatSound("shot1",null,.40,1.12);
+    tone(1080,190,.105,"triangle",.075);
+    return true;
+  }
+  function updateAmmo(r,p){
+    for(const {obj,y} of r.pickups){
+      if(!obj.visible)continue;
+      obj.position.y=y+.06*Math.sin(r.time*3);
+      obj.rotation.y=.54*Math.sin(r.time*2);
+      if(Math.hypot(p.x-obj.position.x,p.z-obj.position.z)>.51||Math.abs(p.y+.4-y)>.98)continue;
+      obj.visible=false;r.ammo+=6;showAmmo(r);
+      burst(obj.position.clone(),gold,10,.8);
+      tone(360,680,.07,"triangle",.16);
+      tone(710,1330,.12,"sine",.14,.065);
+      if(r.tip<1||r.number<=2)tip("彈藥 +6　亮圈時發射",1.8);
+    }
+    const ready=r.ammo>0&&r.foes.some(f=>f.obj.visible&&f.obj.position.distanceToSquared(p)<=shotRange*shotRange);
+    if(ready!==r.ready){
+      r.ready=ready;
+      $("btnAction").classList.toggle("lockedOn",ready);
+    }
+    const shot=r.shots[0];
+    if(!shot)return;
+    const {from,to,target,start,duration}=shot;
+    const t=Math.min(1,(r.time-start)/duration);
+    if(target){to.copy(target.obj.position);to.y+=.34}
+    r.bolt.lookAt(to);
+    r.bolt.position.lerpVectors(from,to,t);
+    // The guided round arcs over the edges of the next step.
+    r.bolt.position.y+=4*t*(1-t)*.46;
+    if(t<1)return;
+    r.bolt.visible=false;r.shots.pop();
+    if(!target?.obj.visible)return;
+    target.obj.visible=false;r.shotKills++;
+    pulse(r,target.obj.position,0xffca48);
+    burst(to,aqua,18,1.3);burst(to,gold,8,.8);
+    combatSound("pop",to,.50,1.15);
+    tone(740,185,.12,"sine",.11);
+  }
+  function landing(r,dt){
+    if(!G.grounded&&!G.climb){
+      r.airTime+=dt;
+      return;
+    }
+    if(r.airTime>.20&&!G.climb){
+      const weight=Math.min(.12,.046+r.airTime*.06);
+      const hz=[0,155,230,126,88,190,110,260][r.number];
+      tone(hz,hz*.44,.093,"triangle",weight);
+      tone(hz*2.18,hz*.71,.044,"sine",weight*.46,.021);
+    }
+    r.airTime=0;
+  }
   function enemies(r,dt){
     const p=playerPos;
     r.immunity=Math.max(0,r.immunity-dt);
     for(const f of r.foes){
       if(!f.obj.visible)continue;
       const pos=f.obj.position;
-      pos[f.axis]=f[f.axis]+Math.sin(r.time*1.9)*f.range;
+      const pace=1.9+.12*Math.max(0,r.number-2);
+      pos[f.axis]=f[f.axis]+Math.sin(r.time*pace)*f.range;
       pos.y=f.y+.02*Math.sin(r.time*3);
       f.obj.rotation.y=.40*Math.cos(r.time*1.9);
-      if(Math.hypot(p.x-pos.x,p.z-pos.z)>.305||p.y+BODY_HEIGHT<pos.y+.04)continue;
+      const distance=Math.hypot(p.x-pos.x,p.z-pos.z);
+      if(distance<1.45&&Math.abs(p.y-pos.y)<.52&&r.time>=r.warningAt&&!r.immunity){
+        r.warningAt=r.time+2.8;
+        tone(365,570,.11,"sine",.085);tone(540,285,.13,"sine",.065,.09);
+      }
+      if(distance>.305||p.y+BODY_HEIGHT<pos.y+.04)continue;
       const top=pos.y+.59;
       if(p.y>top)continue;
       if(!G.climb&&G.vy<=0&&r.prevY>=top-.16){
@@ -864,6 +1192,7 @@
   }
   function guide(r,p){
     let msg="";
+    if(r.native)return;
     if(r.office)msg=p.z< -27.5&&p.x> -2.1?"朝旗桿助跑，按一次跳躍":officeHint(p);
     else if(p.z>17.4&&p.x>5)msg="從平底鍋跳上藍書，抄近路上樓梯";
     else if(p.z>17.97&&p.z<21.14)msg="順著書本到餐桌存檔";
@@ -926,6 +1255,7 @@
     Object.assign(G,{climb:false,climbStartT:0,climbBox:null,climbPole:null,grounded:false,
       vy,airVX:0,airVZ:0,jumpT:0,airJump:false,pose:0});
     moveVel.x=moveVel.z=0;
+    r.shots.length=0;r.bolt.visible=false;
     r.bonusFor=0;
     $("runBonus").classList.remove("gained");
     $("runBonus").classList.add("jumping");
@@ -969,6 +1299,7 @@
     G.moving=player.jumping=false;
     G.vy=0;
     burst(p.clone(),gold,30,1.9);
+    combatSound("go",null,.28,top?1.24:1);
     finish(true);
     if(top){
       player.group.rotation.y=0;
@@ -988,10 +1319,11 @@
     if(G.climb||G.grounded)r.floor=p.y;
     // A running jump can clear multiple stair risers. Let the normal
     // landing physics catch the player while a real step is underfoot.
-    if(p.y<.34||(p.y<r.floor-1.44&&!r.stairLandings?.some(b=>
+    if(r.native?p.y<.10:p.y<.34||(p.y<r.floor-1.44&&!r.stairLandings?.some(b=>
       p.y>=b.maxY&&p.x>=b.minX-.01&&p.x<=b.maxX+.01&&p.z>=b.minZ-.01&&p.z<=b.maxZ+.01))){
       lose(r);return;
     }
+    landing(r,dt);updateAmmo(r,p);
     spring(r);
     for(const [i,s] of r.items.entries()){
       const m=s.obj;
@@ -1021,6 +1353,7 @@
           r.checkpoint=r.checks[i];r.at=i+1;
           pulse(r,p,0x79ffa2);
           burst(p.clone(),aqua,16,1.15);tone(578,966,.25,"sine",.13);
+          combatSound("shield",null,.16,1.18);
           tip(r.hints[i],2.1);
           break;
         }
@@ -1051,21 +1384,22 @@
        (p.z< -13&&p.z> -22&&p.x>5.2)||(p.z< -21&&p.x<1.9))lead=0;
     if(p.z>1.4)lead=p.x>6&&p.z<4?-1:0;
     if(!r.office&&p.z< -16.7&&p.y<4.5)lead=p.z< -28.55?-1:p.z< -25&&p.x<5?1:p.z> -19.5&&p.x<1?1:0;
-    const onStairs=!r.office&&p.x>7.2&&p.z>=-2.3&&p.z<17.1;
+    const onStairs=!r.office&&!r.native&&p.x>7.2&&p.z>=-2.3&&p.z<17.1;
     const stairTurn=onStairs&&p.z<5.2;
     if(stairTurn)lead=-1;
     if(r.office)lead=officeLead(p);
+    if(r.native)lead=0;
     const zoom=clamp(G.hideDistTarget/1.5,.52,1.4);
     const vf=53,wide=clamp(camera.aspect,.46,.78);
-    const d=clamp(5.1/wide,7.1,10.3)*zoom;
+    const d=(r.native?clamp(3.55/wide,5.5,7.05):clamp(5.1/wide,7.1,10.3))*zoom;
     const dir=Math.abs(moveVel.x)>.72?Math.sign(moveVel.x):lead;
     // A swipe takes ownership of the camera until recenter or respawn.
     if(camYaw!==0||eyeTilt!==0)r.manual=true;
     const k=1-Math.exp(-dt*7);
     const nearFlag=Math.hypot(p.x-r.arch.position.x,p.z-r.arch.position.z)<3.5&&p.y>=r.arch.position.y-.20;
     a.dx+=((r.manual?0:nearFlag ? .36 : stairTurn ? -1.35 : dir*.74)-a.dx)*k;
-    a.dz+=((r.manual||nearFlag ? 0 : lead===0 ? -1.24 : -.38)-a.dz)*k;
-    const autoPitch=nearFlag ? .28 : onStairs ? .81 : lead===0 ? .54 : .50;
+    a.dz+=((r.manual||nearFlag ? 0 : r.native ? clamp(moveVel.z*.38,-.83,.83) : lead===0 ? -1.24 : -.38)-a.dz)*k;
+    const autoPitch=nearFlag ? .28 : r.native ? .69 : onStairs ? .81 : lead===0 ? .54 : .50;
     const pitch=r.manual?clamp(.68-eyeTilt,-.48,1.48):autoPitch;
     a.angle+=(pitch-a.angle)*k;
     const aimFlag=nearFlag&&!r.manual;
@@ -1077,8 +1411,8 @@
     const x=p.x+a.dx,z=p.z+a.dz;
     // Keep the orbit inside the current room, even when looking back from the goal.
     const vx=Math.sin(camYaw)*Math.cos(a.angle),vy=Math.sin(a.angle),vz=Math.cos(camYaw)*Math.cos(a.angle);
-    const width=r.office?24.8:14.02,back=r.office?14.6:31.38,front=r.office?-34.6:-32.5;
-    const low=r.office?-5:-1.4,high=r.office?14.85:20;
+    const width=r.native?ROOM.x+8:r.office?24.8:14.02,back=r.native?ROOM.z+8:r.office?14.6:31.38,front=r.native?-back:r.office?-34.6:-32.5;
+    const low=r.native ? .16 : r.office?-5:-1.4,high=r.office?14.85:20;
     let dist=a.d;
     if(Math.abs(vx)>.001)dist=Math.min(dist,((vx>0?width:-width)-x)/vx);
     if(Math.abs(vz)>.001)dist=Math.min(dist,((vz>0?back:front)-z)/vz);
@@ -1100,6 +1434,10 @@
     const r=level;
     if(!r)return;
     clearLoss(r);
+    const button=$("btnAction");
+    button.replaceChildren(...r.oldButton.nodes);
+    button.className=r.oldButton.className;
+    button.style.display=r.oldButton.display;
     level=null;
     $("runNext").hidden=true;
     $("btnAgain").textContent="再玩一次";
@@ -1119,7 +1457,7 @@
     });
     for(const res of resources)res.dispose();
     restoreStage(r);G.climb=false;G.climbBox=null;G.climbPole=null;
-    if(restoreMap&&r.previous!==currentBase)applyMap(r.previous,null);
+    if(restoreMap&&r.previous!==currentBase)applyMap(r.previous,null,false,true);
   }
   function changeTo(number,carry){
     const previous=level.previous;
@@ -1130,13 +1468,13 @@
   }
   $("runNext").onclick=()=>{
     if(level&&G.phase==="end"&&G.won)
-      changeTo(level.office?1:2,nextEntry(level));
+      changeTo(level.number===last?1:level.number+1,nextEntry(level));
   };
   function restart(){
     if(G.won)changeTo(level.number,level.carry);
     else changeTo(1,null);
   }
-  window.HomeRun={start,open,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
+  window.HomeRun={start,open,fire,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
     get nearPole(){return atFinish(level)&&!G.climb&&G.grounded},
     get onPole(){return !!level?.pole},get dying(){return !!level?.loss},
     get falling(){return level?.loss?.hit===false},get hit(){return !!level?.loss?.hit},get active(){return !!level}};

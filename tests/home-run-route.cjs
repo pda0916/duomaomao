@@ -1,4 +1,4 @@
-// node tests/home-run-route.cjs — play both adventure courses with the normal game controls.
+// node tests/home-run-route.cjs — play all seven adventure courses with the normal game controls.
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
 const {chromium}=require('playwright-core')
@@ -59,12 +59,10 @@ async function run(){
       }
       window.jumpFinish=(fps=60)=>{
         const r=runState(),base=r.arch.position
-        if(r.pole||G.phase!=='play'||!G.grounded||Math.abs(playerPos.y-base.y)>.01||-moveVel.z<1.55)
+        if(r.pole||G.phase!=='play'||!G.grounded||Math.abs(playerPos.y-base.y)>.01||Math.hypot(moveVel.x,moveVel.z)<1.55)
           throw Error('Invalid run-up '+[playerPos.toArray(),moveVel.z,G.grounded])
         // One jump and immediately release all movement. No grab, climb or release input.
-        keys.w=true
         pressJump()
-        keys.w=false
         if(!r.pole||G.phase!=='play')throw Error('Missed finish jump '+playerPos.toArray())
         let peak=0
         for(let n=0;n<1.2*fps&&G.phase==='play';n++){
@@ -141,6 +139,12 @@ async function run(){
         keys[key]=false
       }
       const rest=()=>advance(Math.ceil(.30*fps))
+      const fire=()=>{
+        const before=r.shotKills
+        if(!HomeRun.fire())throw Error('Could not shoot '+info())
+        advance(Math.ceil(fps*.35))
+        if(r.shotKills!==before+1)throw Error('Missed shot '+info()+' '+JSON.stringify(r.foes.filter(f=>f.obj.visible).map(f=>f.obj.position.toArray())))
+      }
       const checkpoint=n=>{if(r.at!==n)throw Error("Missed checkpoint "+n+" "+info())}
       if(r.number===1){
         if(branch==='pans'){
@@ -236,7 +240,95 @@ async function run(){
         go('w',-28.87);rest()
         go('d',-5.98);go('d',-3.22,'jump');go('d',-.78,'jump');rest()
         go('w',-30.54)
+      }else if(r.number===3){
+        go('w',4.95);go('w',3.23,'jump');rest()
+        go('w',1.55,'jump');rest();go('w',.11,'jump');rest()
+        checkpoint(1);fire()
+        go('d',-10.61);go('d',-8.26,'jump');rest();checkpoint(2);fire()
+        go('d',-2.54);rest();fire();go('d',1.72);rest();fire()
+        go('d',7.76);rest();checkpoint(3)
+        go('w',-4.60);rest();fire()
+        go('d',8.42);go('d',10.71,'jump');rest()
+        go('d',11.44);go('d',13.22,'jump');rest()
+        go('w',-7.24);go('w',-8.95,'jump');rest();checkpoint(4)
+        go('a',9.82);go('a',8.18,'jump');rest();go('a',7.54)
+      }else if(r.number===4){
+        go('w',6.31);rest()
+        go('a',12.16);go('a',9.77,'jump');rest();checkpoint(1);fire()
+        go('w',3.66);rest();go('a',9.18);go('a',7.92,'jump');rest()
+        go('a',7.47);go('a',6.11,'jump');rest()
+        go('w',2.69);rest();fire();go('w',1.10);rest();checkpoint(2)
+        go('a',5.16,'jump');rest();go('w',.1,'jump');rest();fire()
+        go('a',3.15,'jump');rest();go('a',2.55);go('a',.29,'jump');rest();fire()
+        go('a',-1.01);go('a',-3.26,'jump');rest()
+        go('a',-4.13);go('a',-5.88,'jump');rest();rest();checkpoint(3)
+        go('w',-3.47);rest();fire();go('a',-6.55);go('a',-7.70,'jump');rest();fire()
+        go('a',-8.20);go('a',-9.49,'jump');rest();rest();checkpoint(4)
+        go('w',-6.08);rest();go('a',-10.92,'jump');rest()
+        go('a',-11.62,'jump');go('a',-13.10,'jump');rest();rest();go('w',-7.81)
+      }else if(r.number===5){
+        // Across both rows of vendor roofs, turning twice at the rear stalls.
+        go('w',5.61);fire()
+        go('w',4.90);go('w',2.26,'jump');rest();fire()
+        go('w',1.28);go('w',-1.37,'jump');rest();checkpoint(1);fire()
+        go('w',-2.34);go('w',-5.02,'jump');rest()
+        go('w',-5.91);go('w',-7.82,'jump');rest();rest();checkpoint(2);fire()
+        go('a',4.26);go('a',1.93,'jump');rest();fire()
+        go('a',1.08);go('a',-2.02,'jump');rest()
+        go('a',-2.95);go('a',-5.56,'jump');rest();checkpoint(3)
+        go('s',-7.29);go('s',-5.02,'jump');rest();fire()
+        go('s',-4.13);go('s',-1.41,'jump');rest();checkpoint(4);fire()
+        go('s',-.51);go('s',2.24,'jump');rest()
+        go('s',3.11);go('s',5.42,'jump')
+      }else if(r.number===6){
+        // Courtyard stairs, west wall, terracotta roofs and the bell arcade.
+        go('w',8.1);go('w',6.25,'jump');rest();fire()
+        go('w',5.72);go('w',3.33,'jump');rest()
+        go('d',-9.02);rest();go('w',-.73);rest();checkpoint(1);fire()
+        go('w',-1.04);go('w',-2.01,'jump');go('w',-3.88,'jump');rest();fire()
+        go('a',-9.43);go('a',-10.7,'jump');rest()
+        go('a',-10.99);rest()
+        pressClimb();keys.w=true
+        for(let i=0;i<fps*4&&G.climb;i++)advance()
+        keys.w=false;rest()
+        go('a',-12.18);rest();go('w',-5.82);fire()
+        go('w',-6.12);go('w',-8.18,'jump');rest()
+        go('d',-11.22);fire();go('d',-11);go('d',-10.1,'jump');go('d',-7.8,'jump');rest()
+        go('d',-5.59);rest();checkpoint(2)
+        go('s',-6.55);rest();fire()
+        go('d',-4.29);rest();go('s',-5.97);go('s',-3.76,'jump');rest()
+        go('d',-1.7);go('d',.19,'jump');rest();fire()
+        go('d',.74);go('d',1.77,'jump');go('d',3.34,'jump');rest()
+        go('d',6.12);rest();checkpoint(3);fire()
+        go('d',6.62);go('d',8.73,'jump');advance(Math.ceil(fps*.72));checkpoint(4)
+        go('w',-4.25);go('w',-6.05,'jump');rest()
+        go('w',-6.38);go('w',-7.30,'jump');go('w',-8.05,'jump');advance(Math.ceil(fps*.96))
+        go('w',-8.62)
+      }else if(r.number===7){
+        // Shop roofs, station, bus lane, west deck, taxi and a real 101 wall climb.
+        go('w',7.84);fire();go('w',5.07);go('w',3.38,'jump');rest();fire()
+        go('w',2.83);go('w',1.65,'jump');go('w',.13,'jump');rest()
+        go('w',-1.54);fire();go('w',-1.64);go('w',-2.67,'jump');go('w',-5.30,'jump');rest()
+        checkpoint(1);fire();go('a',11.62);go('a',8.18,'jump');rest()
+        go('s',-2.31);fire();go('s',2.05);fire();go('s',5.06);rest();checkpoint(2)
+        go('a',6.23);go('a',4.79,'jump');rest();fire()
+        go('a',4.26);go('a',2.89,'jump');rest()
+        go('s',5.97);rest();checkpoint(3)
+        go('a',2.23);go('a',-.37,'jump');rest();fire()
+        go('a',-1.06);go('a',-3.11,'jump');rest()
+        go('w',5.69);rest()
+        go('a',-4.00);go('a',-5.1,'jump');go('a',-7.62,'jump');rest();fire()
+        go('w',2.14);rest();checkpoint(4)
+        go('d',-6.32);go('d',-4.04,'jump');rest()
+        go('s',2.64);rest();go('d',-3.57);go('d',-2.54,'jump');go('d',-1.23,'jump');rest()
+        go('w',2.05);rest();checkpoint(5)
+        pressClimb();keys.w=true
+        for(let i=0;i<fps*16&&G.climb;i++)advance()
+        keys.w=false;rest()
+        go('w',.24)
       }else throw Error('Add a playable route for course '+r.number)
+      if(r.number>=3&&(r.stars!==10||r.at!==r.checks.length||r.foes.length!==r.number+2||r.shotKills!==r.foes.length))
+        throw Error('Incomplete new course '+info()+' kills '+r.shotKills)
       if(branch==='direct'&&landed.size!==r.slides.length)throw Error('Missed moving platform '+info())
       jumpFinish(fps)
       advance(fps)
@@ -258,19 +350,25 @@ async function run(){
       console.log(fps,'fps office',office)
       assert(office.stage===2&&office.won&&office.score===10000&&office.lives===4+Math.floor((goal.stars+office.stars)/20)&&office.stars>=5,office.details)
       const covered=new Set([goal.stage,office.stage])
-      assert.equal(covered.size,await p.locator('#runPicker .runChoice').count(),'A selectable course lacks an input-only route at '+fps+' fps')
-      assert(await p.isVisible('#runNext'))
-      if(fps===60)await tap('btnAgain')
-      else{
-        await tap('btnEndMenu')
-        await tap('adventureEntry')
-        await tap('runLoop')
-        assert.deepEqual(await entry(),[1,office.lives,0,(goal.stars+office.stars)%20,office.score,'play'])
-        await tap('configBtn')
-        await tap('menuBack')
-        await tap('adventureEntry')
-        await tap('runOffice')
+      let previous=office
+      for(let n=3;n<=7;n++){
+        await tap('runNext')
+        assert.deepEqual(await entry(),[n,previous.lives,0,(goal.stars+office.stars+(n-3)*10)%20,previous.score,'play'])
+        const result=await traverse(fps)
+        console.log(fps,'fps course',n,result)
+        assert(result.stage===n&&result.won&&result.score===n*5000,result.details)
+        covered.add(result.stage)
+        previous=result
       }
+      await tap('btnEndMenu')
+      await tap('adventureEntry')
+      assert.equal(covered.size,await p.locator('#runPicker .runChoice').count(),'A selectable course lacks an input-only route at '+fps+' fps')
+      await tap('runLoop')
+      assert.deepEqual(await entry(),[1,previous.lives,0,(goal.stars+office.stars+50)%20,previous.score,'play'])
+      await tap('configBtn')
+      await tap('menuBack')
+      await tap('adventureEntry')
+      await tap('runOffice')
       assert.deepEqual(await entry(),officeStart)
       // Take one hit on the ruler, then walk off the starting platform.
       await p.evaluate(fps=>{
@@ -410,10 +508,10 @@ async function run(){
     await finishWithRunUp()
     assert.deepEqual(await entry(),[2,5,10,10,10000,'end'])
     await tap('runNext')
-    assert.deepEqual(await entry(),[1,5,0,0,10000,'play'])
-    await finishWithRunUp()
-    assert.deepEqual(await entry(),[1,5,0,0,15000,'end'])
-    console.log('PASS 20 stars and 10000 pole points give one life each, both carried into next loop')
+    assert.deepEqual(await entry(),[3,5,0,0,10000,'play'])
+    await traverse(60)
+    assert.deepEqual(await entry(),[3,5,10,0,15000,'end'])
+    console.log('PASS 20 stars and 10000 pole points give one life each, both carried into the jungle')
     await tap('btnEndMenu')
     await tap('adventureEntry')
     await tap('runHome')
@@ -426,7 +524,7 @@ async function run(){
     await p.waitForFunction(()=>window.gameReady)
     const officeBest=await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.course.2')))
     assert(officeBest.won&&officeBest.stars>=5)
-    assert.equal(await p.textContent('#runBest'),'全過關 ★ '+(10+officeBest.stars)+'/20')
+    assert.equal(await p.textContent('#runBest'),'全過關 ★ '+(60+officeBest.stars)+'/70')
     console.log('PASS all stars, optional collectibles, return to menu and progress after reload')
     await p.evaluate(()=>{
       const art=Object.fromEntries(Object.keys(paintParts).map(k=>[k,'#12ab9e@7f7fff']))

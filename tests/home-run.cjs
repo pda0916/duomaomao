@@ -5,6 +5,8 @@ const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8')
   .replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
+const adventure=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
+  .replace('window.HomeRun={','window.runState=()=>level;window.HomeRun={')
 
 async function run(){
   const browser=await chromium.launch({channel:'msedge',args:['--mute-audio','--disable-background-networking']})
@@ -21,7 +23,8 @@ async function run(){
       const file=url.pathname.split('/').pop()
       if(file==='index.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:html})
       if(file.startsWith('home-run'))scripts.push(file)
-      if(['home-run.js','home-run-art.js','wifi.css'].includes(file))return r.fulfill({path:path.join(root,file)})
+      if(file==='home-run.js')return r.fulfill({contentType:'text/javascript',body:adventure})
+      if(['home-run-art.js','wifi.css'].includes(file))return r.fulfill({path:path.join(root,file)})
       return r.abort()
     })
     await p.addInitScript(()=>{
@@ -149,11 +152,13 @@ async function run(){
       assert.equal(await p.innerText('#runLives'),lives+' 命')
       assert((await p.innerText('#runBonus')).trim())
       const size=await p.evaluate(()=>{
-        const ids=['.runLevel','#runStars','#runHearts','#configBtn','#runBonus','#runRecenter']
+        const ids=['.runLevel','#runStars','#runHearts','#configBtn','#runBonus','#runRecenter',
+          '#joy','#btnJump','#btnClimb','#btnAction']
         if($('runTip').textContent)ids.push('#runTip')
         const rects=ids.map(id=>document.querySelector(id).getBoundingClientRect())
         for(const [i,r] of rects.entries()){
-          if(r.width<16||r.height<16||r.left<0||r.top<0||r.right>innerWidth||r.bottom>innerHeight)
+          const min=ids[i].startsWith('#btn')?40:16
+          if(r.width<min||r.height<min||r.left<0||r.top<0||r.right>innerWidth||r.bottom>innerHeight)
             throw Error(ids[i]+' is too small or clipped '+JSON.stringify(r))
           for(let j=0;j<i;j++){
             const a=rects[j]
@@ -165,6 +170,58 @@ async function run(){
       })
       assert(size[0]>=24&&size[1]>=18,'Life counter size '+size.join('×'))
       return size
+    }
+    const checkFiring=async()=>{
+      const weapons=()=>p.evaluate(()=>{
+        const r=runState()
+        return {ammo:r.ammo,kills:r.shotKills,shots:r.shots.length,
+          first:r.foes[0].obj.visible,second:r.foes[1].obj.visible}
+      })
+      const empty=await weapons()
+      assert.deepEqual(empty,{ammo:0,kills:0,shots:0,first:true,second:true})
+      const action=await target('btnAction')
+      await touch('touchStart',action)
+      await touch('touchEnd')
+      await step(3)
+      assert.deepEqual(await weapons(),empty,'Firing while empty should not create a shot')
+      // Use the real pickup collision and let the avatar stay on it. A box
+      // must give exactly six rounds, only once, even across many frames.
+      const box=await p.evaluate(()=>{
+        const {x,y,z}=runState().pickups[0].obj.position
+        return [x,supportHeight(x,z,y+.1,true),z]
+      })
+      await homePosition(box)
+      await step(45)
+      const loaded=await weapons()
+      assert.equal(loaded.ammo,6,JSON.stringify({loaded,box}))
+      assert.match(await p.innerText('#btnAction'),/6/)
+      await p.keyboard.press('Escape')
+      assert((await step()).paused)
+      await p.keyboard.press('e')
+      await step(18)
+      assert.deepEqual(await weapons(),loaded,'Cannot shoot through the pause menu')
+      await p.keyboard.press('Escape')
+      // Move left on the first bridge while the other thumb shoots.
+      await homePosition([4.62,2.39,-5.96])
+      const before=await step(35)
+      const stick={...await target('joy'),id:1},left={...stick,x:Math.max(1,stick.x-58)}
+      await touch('touchStart',stick)
+      await touch('touchMove',left)
+      await touch('touchStart',left,await target('btnAction'))
+      const moving=await step(6)
+      await touch('touchEnd')
+      assert(moving.pad!==null&&moving.look===null&&moving.x<before.x-.03,JSON.stringify({moving,before}))
+      await step(42)
+      assert.deepEqual(await weapons(),{ammo:5,kills:1,shots:0,first:false,second:true})
+      assert.match(await p.innerText('#btnAction'),/5/)
+      // Use E against the second patrol. Neither shot may count as a stomp.
+      await homePosition([-1.4,2.8,-14.99])
+      await step(35)
+      await p.keyboard.press('e')
+      await step(45)
+      assert.deepEqual(await weapons(),{ammo:4,kills:2,shots:0,first:false,second:false})
+      assert.equal(await p.evaluate(()=>runState().stomps),0)
+      assert.match(await p.innerText('#btnAction'),/4/)
     }
     const prior=await original()
     assert.equal(prior[2],'office2')
@@ -182,7 +239,7 @@ async function run(){
       await checkOrbit()
       const start=await north()
       assert(start.grounded&&start.camera[1]>start.y+.8&&start.camera[2]>start.z+1.5,JSON.stringify(start))
-      assert(await p.isVisible('#runHUD')&&await p.isHidden('#btnAction')&&await p.isHidden('#battleHUD'))
+      assert(await p.isVisible('#runHUD')&&await p.isVisible('#btnAction')&&await p.isHidden('#battleHUD'))
       assert.equal(await p.textContent('#starCount'),'0 / 10')
       const lifeSize=await checkHUD(3)
       const stick={...await target('joy'),id:1},forward={...stick,y:stick.y-78}
@@ -309,9 +366,12 @@ async function run(){
       await p.keyboard.press('Escape')
       assert((await step()).paused)
       await p.keyboard.press('Escape')
+      await p.keyboard.press('r')
+      assert(!(await step()).climb)
+      await checkFiring()
       await quit()
       assert.deepEqual(await original(),prior)
-      console.log('PASS',width,height,'Home spawn, lives',lifeSize.join('×'),'HUD, hit and fall notices, input lock, four directions, 360° look, two-thumb jump, climb, pause, keyboard, lobby restore')
+      console.log('PASS',width,height,'Home spawn, lives',lifeSize.join('×'),'HUD, hit and fall notices, input lock, four directions, 360° look, two-thumb jump and firing, ammo pickup, climb, pause, keyboard, lobby restore')
     }
     assert.deepEqual(scripts.sort(),['home-run-art.js','home-run.js'],'Load once, even after replay')
     // Reload as a returning player. Check Office both over an existing office

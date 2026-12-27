@@ -486,5 +486,66 @@
     return k.finish(new T.Group());
   }
 
-  window.HomeRunArt = {star, goal, book, chest, arrow, pad, platform, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  // Each connector is one solid prop resting on the street or a real roof.
+  function plinth(w,h,d,tint,kind) {
+    const k=kit(),wood=kind==="wood",tile=kind==="tile";
+    const trim=wood?0xf6bc69:tile?0x497391:0xd5c9aa,edge=wood?0x713c23:tile?0x203859:0x595444;
+    const rim=Math.min(.09,h*.12);
+    k.box(tint,0,h/2,0,w,h,d);
+    for(const y of [rim*.55,h-rim*.55])k.box(trim,0,y,0,w+.02,rim,d+.02);
+    if(wood){
+      for(const s of [-1,1]){
+        for(const t of [-1,1])k.box(edge,s*(w/2-.055),h/2,t*(d/2-.055),.13,h-.01,.13);
+        const dh=h-2*rim;
+        k.add(new T.BoxGeometry(Math.hypot(w-.2,dh),.09,.024).rotateZ(s*Math.atan2(dh,w-.2)),trim,0,h/2,s*d/2);
+        k.add(new T.BoxGeometry(.024,.09,Math.hypot(d-.2,dh)).rotateX(s*Math.atan2(dh,d-.2)),trim,s*w/2,h/2,0);
+      }
+      for(let i=-2;i<=2;i++)k.box(i%2?tint:0xcb8747,w*i/5,h+.005,0,w/5-.016,.012,d-.04);
+    }else{
+      const rows=Math.max(1,Math.floor(h/(tile?1:.46)));
+      for(let i=1;i<rows;i++)k.box(edge,0,h*i/rows,0,w+.012,.028,d+.012);
+      if(tile){
+        for(let i=0;i<rows;i++)k.box(0x25445e,0,h*(i+.5)/rows,0,w+.008,.42*h/rows,d+.008);
+        for(const s of [-1,1])for(const t of [-1,1])k.box(trim,s*(w/2-.05),h/2,t*(d/2-.05),.128,h,.128);
+      }
+      for(const s of [-1,1]){
+        k.box(trim,0,h,s*(d/2-.08),w-.06,.017,.09);
+        k.box(trim,s*(w/2-.08),h,0,.09,.017,d-.06);
+      }
+    }
+    return k.finish(new T.Group());
+  }
+
+  function cabinet(w,h,d) {
+    const k=kit(),count=Math.max(1,Math.round(h/1.48)),rise=h/count;
+    k.box(0x425372,0,h/2,0,w-.12,h,d-.14);
+    for(let i=0;i<count;i++){
+      const y=rise*(i+.5);
+      k.box(i%2?0xadbfd3:0xc7d6e0,0,y,0,w-.09,rise-.046,d-.11);
+      for(const side of [-1,1]){
+        k.box(0x394c64,0,y+.12,side*(d/2-.05),w*.38,.11,.065);
+        k.box(0xf6fbff,0,y-.16,side*(d/2-.05),w*.24,.18,.028);
+        k.box(0x61768b,side*(w/2-.04),y,0,.032,.115,d*.26);
+      }
+    }
+    k.box(0x61768b,0,h-.044,0,w-.04,.088,d-.04);
+    return k.finish(new T.Group());
+  }
+
+  function ammo() {
+    const k=kit();
+    for(const x of [-.15,0,.15]){
+      const y=x?0:.055;
+      k.cylinder(gold,x,y+.095,0,.063,.26);
+      k.add(new T.SphereGeometry(.065,10,8).scale(1,1.4,1),0xff642c,x,y+.215,0);
+      k.cylinder(ivory,x,y+.15,0,.065,.029);
+    }
+    k.box(0x0c2854,0,-.07,0,.56,.235,.245,.04);
+    k.box(mint,0,-.14,0,.568,.035,.25);
+    for(const s of [-1,1])for(const x of [-.1,0,.1])
+      k.add(new T.BoxGeometry(.052,.105,.014).rotateZ(-.38),ivory,x,-.046,s*.125);
+    return k.finish(new T.Group(),false);
+  }
+
+  window.HomeRunArt = {plinth, cabinet, ammo, star, goal, book, chest, arrow, pad, platform, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();
