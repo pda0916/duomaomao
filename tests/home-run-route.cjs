@@ -52,29 +52,41 @@ async function run(){
           if(frameErrorShown)throw Error($('err').textContent)
         }
       }
-      // Observe each frame from the fall threshold until respawn or game over.
-      // This also checks the final life, when the end panel must wait for the effect.
-      window.checkFall=(fps=60)=>{
+      window.put=(x,y,z)=>{
+        playerPos.set(x,y,z);player.group.position.copy(playerPos)
+        G.grounded=true;G.climb=false;G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
+        runState().prevY=y
+      }
+      // Observe both effects frame by frame, including the last life.
+      window.checkLoss=(kind,fps=60)=>{
         const r=runState(),lives=r.lives-1,stars=r.stars,body=player.group
-        const frame=()=>frames1(1,1/fps)
-        for(let i=0;i<2*fps&&!HomeRun.falling;i++)frame()
+        const hit=kind==='hit',notice=$('runFall'),frame=()=>frames1(1,1/fps)
+        if(hit){
+          const foe=r.foes.find(f=>f.obj.visible)
+          r.immunity=0
+          put(foe.obj.position.x,foe.y,foe.obj.position.z)
+          frame()
+        }else{
+          for(let i=0;i<2*fps&&!HomeRun.falling;i++)frame()
+        }
         keys.d=false
-        if(!HomeRun.falling)throw Error("Never entered fall state at "+playerPos.toArray())
+        if(!HomeRun[kind])throw Error("Never entered "+kind+" state at "+playerPos.toArray())
         const y=body.position.y,scale=body.scale.y
-        let count=0,sank=false,vanished=false,notice=false
-        while(HomeRun.falling&&count<fps*2){
-          if(G.phase!=='play'||r.lives!==lives||r.stars!==stars||!$('endWrap').classList.contains('hidden'))
-            throw Error("Competing state during fall "+[G.phase,r.lives,r.stars])
+        let count=0,moved=false,vanished=false,shown=false
+        while(HomeRun[kind]&&count<fps*2){
+          if(G.phase!=='play'||r.lives!==lives||r.stars!==stars||!$('endWrap').classList.contains('hidden')||
+              HomeRun[hit?'falling':'hit']||notice.classList.contains('hit')!==hit)
+            throw Error("Competing state during "+kind+" "+[G.phase,r.lives,r.stars,notice.className])
           if(!body.visible||body.scale.y<scale*.8)vanished=true
-          if(body.visible&&body.position.y<y-.1)sank=true
-          if(!$('runFall').hidden&&/−1\s*命/.test($('runFall').textContent))notice=true
+          if(body.visible&&(hit?body.position.y>y+.05:body.position.y<y-.1))moved=true
+          if(!notice.hidden&&/−1\s*命/.test(notice.textContent))shown=true
           frame()
           count++
         }
-        if(count<fps*.36||HomeRun.falling||!notice||!sank||!vanished)
-          throw Error("Missing death effect "+JSON.stringify({count,fps,notice,sank,vanished}))
-        if(r.lives!==lives||r.stars!==stars||G.phase!==(lives?'play':'end')||!$('runFall').hidden)
-          throw Error("Bad fall result "+[G.phase,r.lives,r.stars])
+        if(count<fps*.36||HomeRun.hit||HomeRun.falling||!shown||!moved||!vanished)
+          throw Error("Missing death effect "+JSON.stringify({kind,count,fps,shown,moved,vanished}))
+        if(r.lives!==lives||r.stars!==stars||G.phase!==(lives?'play':'end')||!notice.hidden)
+          throw Error("Bad "+kind+" result "+[G.phase,r.lives,r.stars])
         if(lives&&(!body.visible||!G.grounded||Math.hypot(...r.checkpoint.map((v,i)=>v-playerPos.getComponent(i)))>.01))
           throw Error("Missed checkpoint respawn "+playerPos.toArray())
       }
@@ -196,12 +208,17 @@ async function run(){
         await tap('runOffice')
       }
       assert.deepEqual(await entry(),officeStart)
-      // Walk off the office starting platform until no lives remain.
+      // Take one hit on the ruler, then walk off the starting platform.
       await p.evaluate(fps=>{
         const r=runState()
+        const enemy=r.foes[0],lives=r.lives
+        put(enemy.x,enemy.y,enemy.z)
+        frames1(2,1/fps)
+        if(HomeRun.hit||HomeRun.falling||r.lives!==lives)throw Error('Spawn immunity lost')
+        checkLoss('hit',fps)
         for(let n=r.lives;n>0;n--){
           keys.d=true
-          checkFall(fps)
+          checkLoss('falling',fps)
         }
         frames1(60)
       },fps)
@@ -209,8 +226,8 @@ async function run(){
       assert.deepEqual(await entry(),[2,0,0,goal.stars%5,'end'])
       await tap('btnAgain')
       assert.deepEqual(await entry(),[1,3,0,0,'play'])
-      assert(await p.evaluate(()=>!HomeRun.falling&&$('runFall').hidden&&player.group.visible))
-      console.log('PASS',fps,'fps office fall, single deduction, delayed game over and clean restart')
+      assert(await p.evaluate(()=>!HomeRun.hit&&!HomeRun.falling&&$('runFall').hidden&&player.group.visible))
+      console.log('PASS',fps,'fps office immunity, hit, fall, single deduction, delayed game over and clean restart')
     }
     for(const branch of ['pans','entry','stairs']){
       console.log('PASS home branch',branch,await traverse(60,branch))
@@ -230,15 +247,10 @@ async function run(){
       return {p:playerPos.toArray(),stars:r.stars,lives:r.lives,phase:G.phase,won:G.won,at:r.at,save:JSON.parse(localStorage.getItem('homeRun.course.1'))}
     })
     await p.evaluate(()=>{
-      window.put=(x,y,z)=>{
-        playerPos.set(x,y,z);player.group.position.copy(playerPos)
-        G.grounded=true;G.climb=false;G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
-        runState().prevY=y
-      }
       put(-3.35,2.39,-5.96);frames1(2)
     })
     const fall=()=>p.evaluate(()=>{
-      put(-1.81,2.38,-9.17);checkFall()
+      put(-1.81,2.38,-9.17);checkLoss('falling')
     })
     await fall()
     const recovered=await state()
@@ -257,19 +269,17 @@ async function run(){
     const stomp=await p.evaluate(()=>{
       const r=runState(),enemy=r.foes[0]
       put(enemy.obj.position.x,3.02,enemy.z)
+      r.immunity=0
       G.vy=-2;G.grounded=false
       frames1(4)
+      if(HomeRun.hit||HomeRun.falling)throw Error('Stomp counted as a hit')
       return [r.stomps,enemy.obj.visible,G.vy,r.lives]
     })
     assert(stomp[0]===1&&!stomp[1]&&stomp[2]>0&&stomp[3]===3,JSON.stringify(stomp))
     for(const expected of [2,1,0]){
       const lives=await p.evaluate(()=>{
-        const r=runState(),enemy=r.foes[1]
-        r.immunity=0
-        put(enemy.x,2.80,enemy.obj.position.z)
-        frames1(1)
-        if(HomeRun.falling||!$('runFall').hidden)throw Error("Enemy contact triggered falling")
-        return r.lives
+        checkLoss('hit')
+        return runState().lives
       })
       assert.equal(lives,expected)
     }

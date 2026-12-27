@@ -48,7 +48,7 @@ async function run(){
     const step=(count=1)=>p.evaluate(count=>{
       for(let i=0;i<count;i++){lastT=performance.now()-1000/60;animate()}
       if(frameErrorShown)throw Error($('err').textContent)
-      if(G.mode==='adventure'&&G.phase==='play'&&!HomeRun.falling){
+      if(G.mode==='adventure'&&G.phase==='play'&&!HomeRun.falling&&!HomeRun.hit){
         // The renderer is stubbed here, so update projection inputs manually.
         camera.updateMatrixWorld(true)
         const hero=playerPos.clone()
@@ -60,7 +60,8 @@ async function run(){
       return {mode:G.mode,map:currentBase,phase:G.phase,x:playerPos.x,y:playerPos.y,z:playerPos.z,air:G.airJump,
         camera:camera.position.toArray(),view:camera.getWorldDirection(new THREE.Vector3()).toArray(),
         grounded:G.grounded,climb:G.climb,pad:joyId,look:lookId,tilt:eyeTilt,yaw:camYaw,
-        playing:!!window.HomeRun?.active,falling:!!window.HomeRun?.falling,visible:player.group.visible,paused}
+        playing:!!window.HomeRun?.active,falling:!!window.HomeRun?.falling,hit:!!window.HomeRun?.hit,
+        visible:player.group.visible,paused}
     },count)
     const target=id=>p.evaluate(id=>{
       const el=$(id),r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2
@@ -232,11 +233,24 @@ async function run(){
       await touch('touchEnd')
       await tap('btnClimb')
       assert(!(await step()).climb)
-      // Exercise each nonzero count and check it also fits with the respawn tip.
-      for(const lives of [2,1]){
-        await p.evaluate(()=>{playerPos.set(-8,.05,3);G.grounded=false;G.vy=-1})
-        const drop=await step(2)
-        assert(drop.falling&&drop.phase==='play')
+      // Walk into the bridge patrol, then fall after respawning. Each effect
+      // must fit a short phone screen and ignore competing touch gestures.
+      for(const [kind,lives] of [['hit',2],['falling',1]]){
+        let startLoss
+        if(kind==='hit'){
+          await homePosition([4.62,2.39,-5.96])
+          await step(110)
+          await p.keyboard.down('a')
+          for(let i=0;i<24;i++){
+            startLoss=await step(5)
+            if(startLoss.hit||startLoss.falling)break
+          }
+          await p.keyboard.up('a')
+        }else{
+          await p.evaluate(()=>{playerPos.set(-8,.05,3);G.grounded=false;G.vy=-1})
+          startLoss=await step(2)
+        }
+        assert(startLoss[kind]&&startLoss.phase==='play',JSON.stringify(startLoss))
         // Keep both thumbs active during the loss. Inputs must not rescue the
         // avatar, trigger a climb, or carry through to the next life.
         await touch('touchStart',stick)
@@ -247,7 +261,8 @@ async function run(){
         await touch('touchStart',climb)
         const middle=await step(10)
         await touch('touchEnd')
-        assert(middle.falling&&!middle.climb&&Math.hypot(middle.x-drop.x,middle.z-drop.z)<.01,JSON.stringify(middle))
+        assert(middle[kind]&&!middle.climb&&Math.hypot(middle.x-startLoss.x,middle.z-startLoss.z)<.01,JSON.stringify(middle))
+        assert.equal(await p.locator('#runFall.hit').count(),kind==='hit'?1:0)
         const notice=p.locator('#runFall [role="status"]')
         assert(await notice.isVisible())
         assert.match(await notice.textContent(),/−1\s*命/)
@@ -255,7 +270,7 @@ async function run(){
         assert(box.width>0&&box.height>0&&box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height,JSON.stringify(box))
         assert.equal(await p.innerText('#runLives'),lives+' 命')
         const respawn=await step(60)
-        assert(!respawn.falling&&respawn.phase==='play'&&respawn.visible&&!respawn.climb)
+        assert(!respawn.hit&&!respawn.falling&&respawn.phase==='play'&&respawn.visible&&!respawn.climb)
         assert(await p.isHidden('#runFall'))
         checkSpawn(respawn,-3,3.42,26.1)
         await checkHUD(lives)
@@ -296,7 +311,7 @@ async function run(){
       await p.keyboard.press('Escape')
       await quit()
       assert.deepEqual(await original(),prior)
-      console.log('PASS',width,height,'Home spawn, lives',lifeSize.join('×'),'HUD, fall notice and input lock, four directions, 360° look, two-thumb jump, climb, pause, keyboard, lobby restore')
+      console.log('PASS',width,height,'Home spawn, lives',lifeSize.join('×'),'HUD, hit and fall notices, input lock, four directions, 360° look, two-thumb jump, climb, pause, keyboard, lobby restore')
     }
     assert.deepEqual(scripts.sort(),['home-run-art.js','home-run.js'],'Load once, even after replay')
     // Reload as a returning player. Check Office both over an existing office

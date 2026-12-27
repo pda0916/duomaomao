@@ -391,6 +391,37 @@
     r.ring=add(new THREE.Mesh(new THREE.RingGeometry(.227,.264,30),
       new THREE.MeshBasicMaterial({color:0x86fff7,depthWrite:false})),0,0,0);
     r.ring.rotation.x=-Math.PI/2;
+    r.reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Shared short-lived feedback. No new meshes are allocated on contact.
+    for(const key of ["pulse","shield"]){
+      const mesh=add(new THREE.Mesh(new THREE.RingGeometry(.85,1,40),
+        new THREE.MeshBasicMaterial({color:0x63fff0,transparent:true,depthWrite:false,side:THREE.DoubleSide})),0,0,0);
+      mesh.rotation.x=-Math.PI/2;
+      mesh.visible=false;
+      r[key]=mesh;
+    }
+  }
+  function pulse(r,pos,color){
+    r.pulse.position.copy(pos);
+    r.pulse.position.y+=.05;
+    r.pulse.material.color.setHex(color);
+    r.pulseStart=r.time;
+    r.pulse.visible=true;
+  }
+  function updateEffects(r){
+    if(r.pulse.visible){
+      const t=(r.time-r.pulseStart)/.38;
+      r.pulse.visible=t<1;
+      r.pulse.material.opacity=Math.max(0,1-t);
+      r.pulse.scale.setScalar(r.reduced ? .38:.16+.65*t);
+    }
+    if(r.shield.visible){
+      r.shield.visible=r.immunity>0;
+      r.shield.position.copy(playerPos);
+      r.shield.position.y+=.065;
+      r.shield.scale.setScalar(.32+(r.reduced?0:.028*Math.sin(r.immunity*10)));
+      r.shield.material.opacity=Math.min(.9,r.immunity*2.7);
+    }
   }
   function spawn(){
     const r=level;
@@ -486,6 +517,7 @@
       save({officeEntry:null});
       text+="\n從第一關起點重新挑戰，恢復 "+startingLives+" 條命。";
     }
+    r.shield.visible=r.pulse.visible=false;
     $("runNext").hidden=!won||r.office;
     $("runNext").textContent="下一關　辦公室　›　"+r.lives+" 命";
     $("btnAgain").textContent=won?"再玩一次":"從第一關重來";
@@ -499,6 +531,7 @@
     if((r.stars+r.credit)%starsPerLife===0){
       r.lives++;
       r.bonusFor=2;
+      pulse(r,playerPos,0xffcd39);
       burst(playerPos.clone(),aqua,16,1.1);
       tone(800,1480,.24,"sine",.22);
     }else tone(720+r.stars*40,1150+r.stars*40,.14,"sine",.15);
@@ -515,7 +548,7 @@
   }
   function beforeMove(dt){
     const r=level;
-    if(!r||r.fall||G.phase!=="play")return;
+    if(!r||r.loss||G.phase!=="play")return;
     for(const {obj,box,axis,amp,rate,item,origin} of r.slides){
       const next=origin+amp*Math.sin((r.time+dt)*rate);
       const carry=G.grounded&&!G.climb&&Math.abs(playerPos.y-box.maxY)<.015&&
@@ -535,44 +568,61 @@
     if(!level?.edge||G.climb||G.grounded||G.airJump||G.vy>0||G.phase!=="play")return;
     G.grounded=true;level.edge=0;
   }
-  // Once the normal fall threshold is crossed the run pauses, but the
-  // effect still advances on the game clock (including pause / resume).
-  const dropTime=.54,lossTime=.86;
-  function beginFall(r){
+  // The two loss animations share the game clock, input lock and respawn.
+  // Only project the attacker once, before the camera is held still.
+  function lose(r,ghost=null){
+    r.lives--;r.bonusFor=0;hud();
     stopInput();
     r.edge=0;
-    r.shadow.visible=r.ring.visible=false;
+    r.shadow.visible=r.ring.visible=r.pulse.visible=r.shield.visible=false;
     tip("",0);
     camera.updateMatrixWorld(true);
     const screen=playerPos.clone();screen.y+=.3;screen.project(camera);
-    const node=$("runFall");
+    const hit=!!ghost,node=$("runFall"),canvas=node.querySelector("canvas");
+    node.classList.toggle("hit",hit);
     node.hidden=false;
-    const canvas=node.querySelector("canvas");
-    const fall=r.fall={
-      elapsed:0,node,canvas,ctx:canvas.getContext("2d"),badge:node.querySelector("span"),
-      x:clamp(.5+screen.x*.5,.24,.76),y:clamp(.5-screen.y*.5,.47,.59),
+    const f=r.loss={
+      hit,elapsed:0,popAt:hit ? .57:.54,duration:hit ? .94:.86,
+      node,canvas,ctx:canvas.getContext("2d"),badge:node.querySelector("span"),
+      x:clamp(.5+screen.x*.5,.24,.76),y:clamp(.5-screen.y*.5,hit ? .52:.47,.59),
       facing:player.group.quaternion.clone(),axis:new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,2),
-      offset:new THREE.Vector3(),reduced:matchMedia("(prefers-reduced-motion: reduce)").matches
+      offset:new THREE.Vector3(),reduced:r.reduced
     };
-    canvas.style.left=fall.x*100+"%";
     applyPoseInstant(player,4);
-    tone(830,105,dropTime,"sine",.15);
-    drawFall(fall);
+    if(hit){
+      const attacker=ghost.clone();attacker.y+=.3;attacker.project(camera);
+      const dx=screen.x-attacker.x;
+      f.dir=Math.abs(dx)>.01?Math.sign(dx):(f.x>.5?-1:1);
+      tone(255,57,.14,"triangle",.24);
+      tone(290,850,.25,"sine",.13,.035);
+    }else tone(830,105,f.popAt,"sine",.15);
+    drawLoss(f);
   }
-  function drawFall(f){
-    const t=Math.min(1,f.elapsed/dropTime),p=Math.max(0,(f.elapsed-dropTime)/(lossTime-dropTime));
+  function drawLoss(f){
+    const t=Math.min(1,f.elapsed/f.popAt),p=Math.max(0,(f.elapsed-f.popAt)/(f.duration-f.popAt));
     const wave=Math.sin(t*Math.PI*6),turn=f.reduced?0:1;
-    const y=f.y+(f.reduced?.065*t:.38*t*t-.21*t);
     const body=player.group;
+    let x=f.x,y=f.y,roll,size;
+    if(f.hit){
+      // Recoil away from the ghost, then disappear at the end of the arc.
+      const arc=4*t*(1-t);
+      x=clamp(x+turn*f.dir*.165*(2*t-t*t),.19,.81);
+      y+=.027*t-turn*.105*arc;
+      roll=-turn*f.dir*(.7*Math.sin(Math.PI*t)+.17*wave);
+      size=(1+.24*arc)*(1-.95*Math.pow(t,6));
+    }else{
+      y+=f.reduced ? .065*t:.38*t*t-.21*t;
+      roll=turn*(.14*wave-4.8*t*t);
+      size=1+.20*Math.sin(Math.PI*t)-.86*t*t;
+    }
     body.visible=t<1;
     if(body.visible){
-      // Keep the painted 3D character in view in front of the scenery.
-      // The arc is relative to the camera, including when looking straight down.
+      // Keep the painted model in front of the scenery, even when looking down.
       const depth=1.6,span=2*depth*Math.tan(camera.fov*Math.PI/360);
-      const scale=span*.135*(1+.20*Math.sin(Math.PI*t)-.86*t*t);
-      body.quaternion.setFromAxisAngle(f.axis,turn*(.14*wave-4.8*t*t)).multiply(f.facing);
+      const scale=span*.135*size;
+      body.quaternion.setFromAxisAngle(f.axis,roll).multiply(f.facing);
       body.scale.setScalar(HIDDEN_SCALE*1.55*scale);
-      body.position.set((f.x-.5)*span*camera.aspect,(.5-y)*span,-depth).applyMatrix4(camera.matrixWorld);
+      body.position.set((x-.5)*span*camera.aspect,(.5-y)*span,-depth).applyMatrix4(camera.matrixWorld);
       f.offset.set(0,-.30*scale,0).applyQuaternion(body.quaternion);
       body.position.add(f.offset);
       player.armL.rotation.z=-2.22+.55*wave;
@@ -583,14 +633,73 @@
     f.node.style.opacity=String(Math.min(1,(1-p)*2.8));
     const bounce=1+turn*.18*Math.sin(Math.min(1,t*2.9)*Math.PI);
     f.badge.style.transform="translate(-50%,-50%) scale("+bounce+")";
+    f.canvas.style.left=(100*x)+"%";
     f.canvas.style.top=(100*y)+"%";
     const c=f.ctx;
     if(!c)return;
     c.setTransform(2,0,0,2,180,180);
     c.clearRect(-90,-90,180,180);
+    c.globalAlpha=1;
     c.lineCap="round";
+    if(f.hit)drawHit(c,t,p,f.reduced);
+    else drawFall(c,t,p,f.reduced);
+  }
+  const bubbleColors=["#53dfff","#f285d0","#a78bff","#73edb8","#ffc35b"];
+  function drawHit(c,t,p,reduced){
     if(t<1){
-      if(f.reduced)return;
+      // Leave the centre open so the impact never covers the player's outfit.
+      if(t<.36&&!reduced){
+        const k=t/.36;
+        c.globalAlpha=1-k*k;
+        for(let i=0;i<10;i++){
+          const a=i*Math.PI/5+.25;
+          c.save();c.rotate(a);c.translate(29+20*k,0);
+          c.beginPath();c.moveTo(0,-3.8);c.lineTo(i%2?13:25,0);c.lineTo(0,3.8);
+          c.closePath();c.strokeStyle="#a13064";c.lineWidth=3;c.stroke();
+          c.fillStyle=i%2?"#fff":"#ffdd4e";c.fill();c.restore();
+        }
+      }
+      c.globalAlpha=Math.min(1,t*8,(1-t)*9);
+      c.lineWidth=2;c.strokeStyle="#ffef99";
+      c.beginPath();c.ellipse(0,-42,36,10,-.14,0,Math.PI*2);c.stroke();
+      for(let i=0;i<3;i++){
+        const a=(i/3+(reduced?0:t))*Math.PI*2;
+        c.save();
+        c.translate(36*Math.cos(a),-42+10*Math.sin(a)-5*Math.cos(a));
+        c.rotate(a+.16);
+        c.beginPath();
+        for(let j=0;j<10;j++){
+          const rad=j%2?5:11;
+          c.lineTo(Math.sin(j*Math.PI/5)*rad,-Math.cos(j*Math.PI/5)*rad);
+        }
+        c.closePath();c.lineJoin="round";c.strokeStyle="#954219";c.lineWidth=3;c.stroke();
+        c.fillStyle="#ffdd33";c.fill();c.lineWidth=1;c.strokeStyle="#fff4ad";c.stroke();
+        c.restore();
+      }
+      return;
+    }
+    const spread=1-(1-p)**3;
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6+.25;
+      const d=5+spread*(reduced?26:35+(i*17)%34);
+      const x=Math.cos(a)*d,y=Math.sin(a)*d*.85-13*p;
+      const radius=(i%2?8:12)*(1-.45*p);
+      const pop=.48+(i*7%11)*.042;
+      c.globalAlpha=1-p*p;
+      if(p<pop){
+        c.beginPath();c.arc(x,y,radius,0,Math.PI*2);
+        c.fillStyle=bubbleColors[i%5]+"cc";c.fill();
+        c.lineWidth=1.6;c.strokeStyle="#ffffff";c.stroke();
+        c.beginPath();c.arc(x,y,radius*.62,3.55,4.6);c.lineWidth=2.4;c.stroke();
+      }else{
+        c.strokeStyle=bubbleColors[i%5];c.lineWidth=2;
+        c.beginPath();c.arc(x,y,radius*(1+2*(p-pop)),0,Math.PI*2);c.stroke();
+      }
+    }
+  }
+  function drawFall(c,t,p,reduced){
+    if(t<1){
+      if(reduced)return;
       // Short white streaks stream past on either side as the fall accelerates.
       for(let i=0;i<8;i++){
         const x=(i%2?-1:1)*(23+(i*7)%19),z=((i*.37+t*1.9)%1);
@@ -622,38 +731,41 @@
       c.fillStyle="#ffda4d";c.fill();c.restore();
     }
   }
-  function clearFall(r){
-    const f=r.fall;
+  function clearLoss(r){
+    const f=r.loss;
     if(!f)return;
     f.node.hidden=true;
-    r.fall=null;
+    f.node.classList.remove("hit");
+    r.loss=null;
     player.group.quaternion.copy(f.facing);
     player.group.position.copy(playerPos);
     player.group.scale.setScalar(HIDDEN_SCALE*1.55);
     player.group.visible=true;
     applyPoseInstant(player,0);
   }
-  function advanceFall(r,dt){
-    const f=r.fall;
-    if(f.elapsed<dropTime&&f.elapsed+dt>=dropTime)tone(210,56,.16,"triangle",.23);
+  function advanceLoss(r,dt){
+    const f=r.loss;
+    if(f.elapsed<f.popAt&&f.elapsed+dt>=f.popAt){
+      if(f.hit){
+        tone(630,1280,.1,"sine",.16);
+        tone(420,960,.12,"sine",.14,.08);
+        tone(860,1660,.09,"sine",.12,.16);
+      }else tone(210,56,.16,"triangle",.23);
+    }
     f.elapsed+=dt;
-    if(f.elapsed<lossTime){drawFall(f);return}
+    if(f.elapsed<f.duration){drawLoss(f);return}
     if(!r.lives)finish(false);
-    clearFall(r);
+    clearLoss(r);
     if(!r.lives){
       r.fallen=true;
       player.group.visible=false;
       return;
     }
     spawn();
+    r.shield.visible=true;
+    pulse(r,playerPos,0xb6fff5);
+    updateEffects(r);
     tip(r.at?"從小旗繼續":"回到起點",1.2);
-  }
-  function lose(r,fell){
-    r.lives--;r.bonusFor=0;hud();
-    if(fell){beginFall(r);return}
-    sfxWrong();
-    if(!r.lives){finish(false);return}
-    spawn();tip("撞到小鬼 −1 命，"+(r.at?"從小旗繼續":"回到起點"),1.6);
   }
   function enemies(r,dt){
     const p=playerPos;
@@ -670,9 +782,10 @@
       if(!G.climb&&G.vy<=0&&r.prevY>=top-.16){
         f.obj.visible=false;r.stomps++;
         G.vy=3.18;G.airJump=true;G.grounded=false;
+        pulse(r,pos,0x66faff);
         burst(pos.clone(),aqua,16,1);sfxPop();tip("踩到小鬼！",1.1);
       }else if(!r.immunity){
-        lose(r,false);return;
+        lose(r,pos);return;
       }
     }
   }
@@ -699,13 +812,13 @@
   function tick(dt){
     const r=level;
     if(!r||G.phase!=="play")return;
-    if(r.fall){advanceFall(r,dt);return}
+    if(r.loss){advanceLoss(r,dt);return}
     r.time+=dt;
     if(r.bonusFor>0&&(r.bonusFor-=dt)<=0)bonusLabel();
     if(r.tip>0&&(r.tip-=dt)<=0)$("runTip").textContent="";
     const p=playerPos;
     if(G.climb||G.grounded)r.floor=p.y;
-    if(p.y<.34||p.y<r.floor-1.44){lose(r,true);return}
+    if(p.y<.34||p.y<r.floor-1.44){lose(r);return}
     spring(r);
     for(const [i,s] of r.items.entries()){
       const m=s.obj;
@@ -733,6 +846,7 @@
         const [x,y,z]=r.checks[i];
         if(Math.abs(p.x-x)<1.32&&Math.abs(p.z-z)<1.27&&Math.abs(p.y-y)<.04){
           r.checkpoint=r.checks[i];r.at=i+1;
+          pulse(r,p,0x79ffa2);
           burst(p.clone(),aqua,16,1.15);tone(578,966,.25,"sine",.13);
           tip(r.hints[i],2.1);
           break;
@@ -740,7 +854,8 @@
       }
     }
     enemies(r,dt);
-    if(G.phase!=="play")return;
+    if(r.loss||G.phase!=="play")return;
+    updateEffects(r);
     const goal=r.arch.position;
     if(Math.abs(p.x-goal.x)<.91&&Math.abs(p.z-goal.z)<.48&&p.y>=goal.y-.07&&p.y<goal.y+1.4){finish(true);return}
     const floor=supportHeight(p.x,p.z,p.y+.05,true);
@@ -756,7 +871,7 @@
   function view(dt){
     const r=level,p=playerPos;
     if(!r)return;
-    if(r.fall||r.fallen)return;
+    if(r.loss||r.fallen)return;
     const a=r.follow;
     let lead=p.z>-2?1:p.z>-8?-1:p.z>-12?0:p.z>-17?1:-1;
     if((p.z>-4.5&&(p.x>4.8||p.z<-1.8))||
@@ -774,7 +889,7 @@
     const k=1-Math.exp(-dt*7);
     a.dx+=((r.manual?0:dir*.74)-a.dx)*k;
     a.dz+=((r.manual?0:lead===0?-1.24:-.38)-a.dz)*k;
-    const pitch=r.manual?clamp(.68-eyeTilt,-.48,1.48):lead===0?.54:.50;
+    const pitch=r.manual?clamp(.68-eyeTilt,-.48,1.48):lead===0 ? .54:.50;
     a.angle+=(pitch-a.angle)*k;
     a.d+=(d-a.d)*k;
     const floor=r.floor+clamp(p.y-r.floor,-.42,1.7)*.32;
@@ -797,7 +912,7 @@
     if(fpHand)fpHand.visible=false;
   }
   $("runRecenter").onclick=()=>{
-    if(!level||level.fall||G.phase!=="play")return;
+    if(!level||level.loss||G.phase!=="play")return;
     camYaw=camYawSm=eyeTilt=eyeSm=0;
     level.manual=false;
     G.hideDistTarget=1.5;
@@ -805,7 +920,7 @@
   function exit(restoreMap=true){
     const r=level;
     if(!r)return;
-    clearFall(r);
+    clearLoss(r);
     level=null;
     $("runNext").hidden=true;
     $("btnAgain").textContent="再玩一次";
@@ -842,5 +957,6 @@
     if(level.office&&G.won)changeTo(2,level.carry);
     else changeTo(1,null);
   }
-  window.HomeRun={start,open,exit,restart,help,tick,view,beforeMove,lateJump,get falling(){return !!level?.fall},get active(){return !!level}};
+  window.HomeRun={start,open,exit,restart,help,tick,view,beforeMove,lateJump,get dying(){return !!level?.loss},
+    get falling(){return level?.loss?.hit===false},get hit(){return !!level?.loss?.hit},get active(){return !!level}};
 })();
