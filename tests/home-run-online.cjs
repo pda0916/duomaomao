@@ -117,8 +117,26 @@ async function test(desk,a,b){
   },[me,z])
   assert.equal(await b.evaluate(()=>runState().ammo),0)
   await wait(a,()=>runState().ammo===6)
+  // Record the outgoing path in the same event as firing, before the game
+  // loop removes a fast projectile. Both phones should show that heading.
+  const {width,height}=a.viewportSize()
+  const before=await a.evaluate(()=>{
+    $('btnAction').addEventListener('pointerup',()=>{
+      const d=runState().shots[0]?.dir
+      if(d)window.shotHeading=Math.atan2(d.x,d.z)
+    },{once:true})
+    return player.group.rotation.y
+  })
+  await a.touchscreen.tap(width*.91,height*.29)
   await tap(a,'btnAction')
   await wait(a,()=>runState().ammo===5)
+  const heading=await a.evaluate(()=>window.shotHeading)
+  assert(Number.isFinite(heading)&&Math.cos(before-heading)<Math.cos(.25),'Expected a sideways shot')
+  await both(p=>p.waitForFunction(([id,heading])=>{
+    const g=id===RunCrew.room.me?player.group:scene.getObjectByName('run-friend-'+id)
+    return g?.visible&&Math.cos(g.rotation.y-heading)>Math.cos(.14)
+  },[me,heading],{timeout:2500,polling:30}))
+  console.log('PASS touch shot turns both local and remote avatars towards the projectile')
   await a.evaluate(()=>{const r=runState();r.foes[0].obj.visible=false;r.team.kill(0)})
   await wait(b,()=>!runState().foes[0].obj.visible)
   assert.equal(await b.evaluate(()=>runState().shotKills),0)

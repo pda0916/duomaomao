@@ -198,7 +198,17 @@ async function run(){
         if(!bolt.visible||!(bolt.position.distanceTo(tip)<.001))throw Error('Visible projectile missing at barrel')
         if(shots.length!==1||!(shots[0].from.distanceTo(tip)<.001))
           throw Error('Round did not leave the barrel '+JSON.stringify([shots[0]?.from,tip]))
+        const axis=muzzle.getWorldDirection(new THREE.Vector3())
+        if(!(axis.dot(shots[0].dir)>.9999))throw Error('Muzzle and projectile diverged at launch')
+        return Math.atan2(shots[0].dir.x,shots[0].dir.z)
       })
+      // Use the projectile's world direction, including the offset from the
+      // camera to the hand. A turn must be visible on the actual avatar.
+      const checkFacing=async heading=>{
+        await step(12)
+        const face=await p.evaluate(()=>player.group.rotation.y)
+        assert(Math.abs(delta(face,heading))<.14,'Shooter facing away from shot '+JSON.stringify({face,heading}))
+      }
       const weapons=()=>p.evaluate(()=>{
         const r=runState()
         return {ammo:r.ammo,kills:r.shotKills,shots:r.shots.length,
@@ -243,9 +253,14 @@ async function run(){
         return pt
       }
       // An off-target tap must not select the nearest enemy.
-      await p.evaluate(()=>HomeRun.aimAt(innerWidth*.91,innerHeight*.26))
+      const {width,height}=p.viewportSize()
+      const initial=await p.evaluate(()=>player.group.rotation.y)
+      await p.touchscreen.tap(width*.91,height*.26)
       await p.keyboard.press('e')
-      await step(22)
+      const heading=await checkLaunch()
+      assert(Math.abs(delta(initial,heading))>.25,'Expected a sideways shot')
+      await checkFacing(heading)
+      await step(10)
       assert.deepEqual(await weapons(),{...loaded,ammo:5})
       const first=await aim(0)
       assert(await p.locator('#runSight.onTarget').count(),'Tap should align sights '+JSON.stringify(first))
@@ -272,9 +287,10 @@ async function run(){
       await touch('touchMove',left,{...button,x:button.x+diff[0],y:button.y+diff[1]})
       assert.equal((await weapons()).shots,0)
       await touch('touchEnd')
-      await checkLaunch()
+      const movingShot=await checkLaunch()
       assert(moving.pad!==null&&moving.look===null&&moving.x<before.x-.03,JSON.stringify({moving,before}))
-      await step(42)
+      await checkFacing(movingShot)
+      await step(30)
       assert.deepEqual(await weapons(),{ammo:3,kills:1,shots:0,first:false,second:true})
       assert.match(await p.innerText('#btnAction'),/3/)
       // Use E against the second patrol. Neither shot may count as a stomp.
@@ -283,8 +299,8 @@ async function run(){
       const second=await aim(1)
       assert(await p.locator('#runSight.onTarget').count(),'Second target '+JSON.stringify(second))
       await p.keyboard.press('e')
-      await checkLaunch()
-      await step(45)
+      await checkFacing(await checkLaunch())
+      await step(33)
       await checkBlaster()
       assert.deepEqual(await weapons(),{ammo:2,kills:2,shots:0,first:false,second:false})
       assert.equal(await p.evaluate(()=>runState().bolt.visible),false)
@@ -445,7 +461,7 @@ async function run(){
       await checkFiring()
       await quit()
       assert.deepEqual(await original(),prior)
-      console.log('PASS',width,height,'Home spawn, lives',lifeSize.join('×'),'HUD, hit and fall notices, input lock, four directions, 360° look, two-thumb jump and firing, ammo pickup, blaster grip, barrel launch, climb, pause, keyboard, lobby restore')
+      console.log('PASS',width,height,'Home spawn, lives',lifeSize.join('×'),'HUD, hit and fall notices, input lock, four directions, 360° look, two-thumb jump and firing, ammo pickup, blaster grip, barrel launch, shot facing, climb, pause, keyboard, lobby restore')
     }
     assert.deepEqual(scripts.sort(),['home-run-art.js','home-run.js'],'Load once, even after replay')
     // Reload as a returning player. Check Office both over an existing office

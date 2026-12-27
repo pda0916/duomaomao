@@ -114,6 +114,9 @@
       p.direction.fromArray(dir).normalize();
       const b=p.bolt;
       b.position.fromArray(from);b.lookAt(aim.copy(b.position).add(p.direction));
+      // The shot can arrive before the next movement snapshot.
+      p.fireYaw=Math.atan2(p.direction.x,p.direction.z);
+      p.firePitch=-Math.asin(Math.max(-1,Math.min(1,p.direction.y)));
       p.remaining=coverLimit?coverLimit(b.position,p.direction,8):8;
       b.visible=p.remaining>.001;p.fired=time;
     }
@@ -122,22 +125,26 @@
       const k=p.kid,g=k.group,gun=p.gun;
       const moving=!!(p.flags&MOVING)&&time-p.at<.4;
       if(moving)p.walk+=dt*11;
+      const elapsed=time-p.fired,firing=elapsed<HomeRunArt.fireHold;
       k.climbing=!!(p.flags&CLIMB);
       k.jumping=k.climbing||!!(p.flags&AIR);
       // Store the gun on the back before the game measures a climbing pose.
-      if(k.climbing&&gun.parent!==g)g.add(gun);
+      if(k.climbing&&!firing&&gun.parent!==g)g.add(gun);
       k.armL.quaternion.copy(p.arm);
       animateKid(k,moving&&!k.climbing,p.walk,dt,0,null);
       p.arm.copy(k.armL.quaternion);
-      if(k.climbing){
+      if(firing){
+        if(gun.parent!==k.armL)k.armL.add(gun);
+        const kick=Math.max(0,1-elapsed/.155)**2*Math.min(1,elapsed/.035);
+        HomeRunArt.firePose(k,gun,p.firePitch,kick);
+      }else if(k.climbing){
         gun.position.set(.17,.58,k.body.position.z-.32);
         gun.rotation.set(0,-Math.PI/2,-.75,"ZXY");
       }else{
         if(gun.parent!==k.armL)k.armL.add(gun);
-        const kick=Math.max(0,1-(time-p.fired)/.155)**2;
-        k.armL.rotation.set(-1.11-kick*.17,0,-.47);
+        k.armL.rotation.set(-1.11,0,-.47);
         gun.position.set(0,-.49,0);
-        pitch.set(-.08-kick*.23,-.28,0,"YXZ");
+        pitch.set(-.08,-.28,0,"YXZ");
         gun.quaternion.copy(k.armL.quaternion).invert().multiply(rotation.setFromEuler(pitch));
       }
     }
@@ -164,7 +171,8 @@
           continue;
         }
         g.position.lerp(p.target,blend);
-        faceTowards(g,p.face,dt,16);
+        if(time-p.fired<HomeRunArt.fireHold)g.rotation.y=p.fireYaw;
+        else faceTowards(g,p.face,dt,16);
         // Fade only a runner in the local player's space or line of sight.
         offset.subVectors(g.position,playerPos);
         const near=player.group.visible&&offset.lengthSq()<.62*.62;

@@ -1115,13 +1115,15 @@
     const [x,y,z]=r.checkpoint;
     playerPos.set(x,y,z);
     player.group.position.copy(playerPos);
-    playerFace=player.group.rotation.y=Math.PI;
+    // Restoring a fall quaternion can leave X and Z at π. Reset all axes
+    // so turning the avatar always points its local +Z in the chosen direction.
+    playerFace=Math.PI;player.group.rotation.set(0,playerFace,0);
     camYaw=camYawSm=0;
     eyeTilt=eyeSm=0;
     camTargetY=null;
     specSnap=true;
     r.prevY=r.floor=y;r.edge=0;r.poleStop=null;
-    r.manual=false;
+    r.manual=false;r.firedAt=-1;
     r.follow={dx:0,dz:-.45,angle:.54,y:y+.22,d:clamp(5.1/clamp(camera.aspect,.46,.78),7.1,10.3)};
     r.ring.visible=false;r.shadow.position.set(x,y+.026,z);
     r.immunity=1.7;
@@ -1540,7 +1542,8 @@
   }
   const shotRange=8;
   const aimVector=new THREE.Vector3(),rayVector=new THREE.Vector3(),aimPoint=new THREE.Vector3();
-  const barrel=new THREE.Vector3(),shoulder=new THREE.Vector3(),stem=new THREE.Vector3();
+  const projected={origin:new THREE.Vector3(),yaw:0,pitch:0};
+  const shoulder=new THREE.Vector3(),stem=new THREE.Vector3();
   function blockedMuzzle(from){
     shoulder.copy(playerPos);shoulder.y+=.37;
     const length=stem.subVectors(from,shoulder).length();
@@ -1626,7 +1629,7 @@
   }
   // A pixel selects a ray, never a monster. Retain the exact point under
   // that pixel, including its lateral offset, so a moving enemy can dodge.
-  function sightRay(r){
+  function sightRay(r,launch=false){
     camera.updateMatrixWorld();
     const o=camera.position;
     const d=rayVector.set(r.sightX*2-1,1-r.sightY*2,.5).unproject(camera).sub(o).normalize();
@@ -1650,8 +1653,9 @@
       focus=Math.max(depth,center.sub(o).dot(d));
     }
     aimPoint.copy(o).addScaledVector(d,focus);
-    if(limit<depth||!hit)return false;
-    r.muzzle.getWorldPosition(barrel);
+    if(!launch&&(limit<depth||!hit))return false;
+    const barrel=HomeRunArt.sightPose(player,r.muzzle,aimPoint,projected);
+    if(launch)return;
     const length=aimVector.subVectors(aimPoint,barrel).length();
     return length<=shotRange&&!blockedMuzzle(barrel)&&coverLimit(barrel,aimVector.normalize(),length)>=length-.001;
   }
@@ -1685,7 +1689,8 @@
     const kick=r.reduced?0:Math.max(0,1-elapsed/.155)**2;
     r.flash.visible=elapsed<.08&&!r.reduced;
     if(r.flash.visible)r.flash.scale.setScalar(.62+elapsed*10);
-    if(G.climb&&elapsed>.18){
+    const firing=elapsed<HomeRunArt.fireHold;
+    if(G.climb&&!firing){
       // Sling it diagonally across the back while both hands are on the wall.
       if(gun.parent!==player.group)player.group.add(gun);
       gun.position.set(.17,.58,player.body.position.z-.32);
@@ -1695,6 +1700,10 @@
     if(gun.parent!==arm)arm.add(gun);
     if(!r.holding)r.freeArm.copy(arm.quaternion);
     r.holding=true;
+    if(firing){
+      HomeRunArt.firePose(player,gun,r.firePitch,kick*Math.min(1,elapsed/.035));
+      return;
+    }
     const sway=G.moving&&G.grounded?Math.sin(walkPhase)*.078:0;
     arm.rotation.set(-1.11+sway-kick*.17,0,-.47);
     const style=player.style==="X";
@@ -1737,6 +1746,10 @@
     r.bolt=add(HomeRunArt.waterBolt(),0,0,0);r.bolt.visible=false;
     r.ready=null;
   }
+  function faceShot(r){
+    playerFace=r.fireYaw;
+    player.group.rotation.set(0,playerFace,0);
+  }
   function fire(){
     const r=level;
     if(!canAim()||r.time<r.fireAt)return false;
@@ -1746,16 +1759,23 @@
       tone(220,82,.05,"triangle",.12);
       return false;
     }
-    sightRay(r);
+    // Freeze the pixel first. Turn the model before sampling its nozzle,
+    // including when the gun was slung on the back during a climb.
+    sightRay(r,true);
+    r.firedAt=r.time;
+    r.firePitch=projected.pitch;
+    r.fireYaw=projected.yaw;
+    faceShot(r);
+    holdBlaster(r);
     const from=r.muzzle.getWorldPosition(new THREE.Vector3());
-    const dir=aimPoint.clone().sub(from).normalize();
+    // A wall closer than the muzzle must never reverse the projectile.
+    const dir=r.muzzle.getWorldDirection(new THREE.Vector3());
     // Also test the short segment from the shoulder. A muzzle sticking
     // through a wall must not start the shot on the far side.
     const blocked=blockedMuzzle(from);
-    r.firedAt=r.time;
     r.ammo--;showAmmo(r);
     r.fireAt=r.time+.18;
-    r.bolt.position.copy(from);r.bolt.lookAt(aimPoint);r.bolt.visible=true;
+    r.bolt.position.copy(from);r.bolt.lookAt(aimVector.copy(from).add(dir));r.bolt.visible=true;
     r.shots.push({from,dir,blocked,start:r.time,travel:0});
     if(!blocked)r.team?.shoot(from,dir);
     combatSound("shot1",null,.40,1.12);
@@ -1974,6 +1994,10 @@
   function tick(dt){
     const r=level;
     if(!r||G.phase!=="play")return;
+    // Walking stays screen-relative. Hold only the facing through recoil,
+    // before the co-op frame samples the runner's orientation.
+    if(!r.pole&&!r.loss&&r.time-r.firedAt<HomeRunArt.fireHold)
+      faceShot(r);
     if(r.team){
       r.team.frame(dt);
       if(r.waiting){if(r.fallen)enemies(r,dt);return}

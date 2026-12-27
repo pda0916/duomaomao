@@ -534,6 +534,38 @@
 
   // Keep the small silhouettes readable against bright and dark stages.
   const navy=0x0b2b63, blue=0x146cf0, cyan=0x00d5ff, ice=0xeaffff, orange=0xff6815;
+  // The grip, arm and barrel pivot together at the shoulder. Work in the
+  // runner's local frame to predict the muzzle without moving the visible
+  // character when the player is only moving the reticle.
+  const fireHold=.34,grip=new T.Quaternion().setFromEuler(new T.Euler(-1.21,0,-.26));
+  const upAxis=new T.Vector3(0,1,0),sideAxis=new T.Vector3(1,0,0);
+  const shoulder=new T.Vector3(),reach=new T.Vector3(),tilt=new T.Quaternion();
+  function handY(kid){return kid.style==="X"?-.32:-.49}
+  function sightPose(kid,nozzle,target,pose){
+    const root=kid.group,s=root.scale.x;
+    shoulder.copy(kid.armL.position).applyQuaternion(kid.body.quaternion).add(kid.body.position);
+    reach.set(0,handY(kid),0).applyQuaternion(grip).add(nozzle.position);
+    const dx=(target.x-root.position.x)/s,dz=(target.z-root.position.z)/s;
+    const distance=Math.hypot(dx,dz);
+    // Allow for the off-centre hand. The target stays on the exact tapped ray.
+    const side=shoulder.x+reach.x;
+    const offset=Math.asin(Math.max(-1,Math.min(1,side/Math.max(.001,distance))));
+    pose.yaw=distance>.001?Math.atan2(dx,dz)-offset:root.rotation.y;
+    const forward=distance*Math.cos(offset)-shoulder.z;
+    const height=(target.y-root.position.y)/s-shoulder.y;
+    const lift=Math.asin(Math.max(-1,Math.min(1,reach.y/Math.max(.001,Math.hypot(forward,height)))));
+    pose.pitch=Math.max(-1.56,Math.min(1.56,lift-Math.atan2(height,Math.max(.001,forward))));
+    return pose.origin.copy(reach).applyAxisAngle(sideAxis,pose.pitch).add(shoulder)
+      .applyAxisAngle(upAxis,pose.yaw).multiplyScalar(s).add(root.position);
+  }
+  function firePose(kid,gun,pitch,kick){
+    const arm=kid.armL;
+    tilt.setFromAxisAngle(sideAxis,pitch-kick*.11);
+    arm.quaternion.copy(kid.body.quaternion).invert().multiply(tilt).multiply(grip);
+    gun.position.set(0,handY(kid),0);
+    gun.quaternion.copy(grip).invert();
+  }
+
   function blaster(){
     const k=kit(),g=new T.Group();
     g.name="adventure-blaster";
@@ -628,5 +660,5 @@
     return g;
   }
 
-  window.HomeRunArt = {plinth, cabinet, ammo, blaster, waterBolt, star, goal, book, chest, arrow, pad, platform, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  window.HomeRunArt = {plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, platform, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();
