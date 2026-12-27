@@ -126,9 +126,21 @@ async function run(){
         // Cross the kitchen bar and dining table before turning toward the living room.
         go('w',25);go('w',22.40,'jump');go('w',19.60,'jump');go('w',10.34);rest()
         flag(1)
-        if(branch==='stairs'){
+        if(branch.startsWith('stairs')){
           go('d',-2.10);go('d',.12,'jump');go('d',3.20,'jump');go('d',6.20,'jump');go('d',10.60,'jump');rest()
-          go('w',2.80);rest();go('a',8.90);go('a',6.72,'jump');rest();go('w',.10,'jump');rest()
+          if(branch==='stairsJump'){
+            // A double jump skips a tread. Previously we lost a life just above the arrow.
+            go('w',5.55);go('w',4.82,'jump');go('w',2.12,'jump');rest()
+            if(!G.grounded||Math.abs(p.y-.76)>.03)throw Error('Missed arrow step '+info())
+            go('a',6.05);rest();go('w',.10);rest()
+          }else if(branch==='stairsWalk'){
+            // Walk past the arrow to the lower landing and turn left without jumping.
+            go('w',.12);rest()
+            if(!G.grounded)throw Error('Missed lower landing '+info())
+            go('a',6.05);rest()
+          }else{
+            go('w',2.80);rest();go('a',8.90);go('a',6.72,'jump');rest();go('w',.10,'jump');rest()
+          }
         }else{
           if(branch==='entry'){
             go('w',4.36);rest();go('a',-7.95);go('a',-9.55,'jump');rest()
@@ -138,9 +150,21 @@ async function run(){
           }
           go('d',1.00);go('d',3.62,'jump');go('d',5.80,'jump');rest()
         }
-        if(branch==='entry'||branch==='stairs'){
-          if(r.items[branch==='stairs'?9:8].obj.visible||!G.grounded||Math.abs(p.y-1.48)>.01)
+        if(branch==='entry'||branch.startsWith('stairs')){
+          if(r.items[branch==='entry'?8:9].obj.visible||!G.grounded||Math.abs(p.y-1.48)>.01)
             throw Error('Missed '+branch+' pickup or living room landing '+info())
+          if(branch==='stairsWalk'){
+            // Both bottom treads must be safe, but stepping off the far edge still costs one life.
+            go('d',11.20);rest();go('w',-1.50);rest()
+            if(!G.grounded||p.z>=-1.4)throw Error('Missed bottom tread '+info())
+            // Turning at the very end should also connect to the pad bridge.
+            go('w',-1.95);rest();go('a',6.05);rest()
+            if(!G.grounded||Math.abs(p.y-1.48)>.01)throw Error('Gap at late turn '+info())
+            go('d',11.20);rest()
+            keys.w=true
+            checkLoss('falling',fps)
+            keys.w=false
+          }
           return info()
         }
         go('w',-5.34);rest()
@@ -229,8 +253,9 @@ async function run(){
       assert(await p.evaluate(()=>!HomeRun.hit&&!HomeRun.falling&&$('runFall').hidden&&player.group.visible))
       console.log('PASS',fps,'fps office immunity, hit, fall, single deduction, delayed game over and clean restart')
     }
-    for(const branch of ['pans','entry','stairs']){
-      console.log('PASS home branch',branch,await traverse(60,branch))
+    for(const [branch,fps] of [['pans',60],['entry',60],['stairs',60],
+      ['stairsJump',60],['stairsJump',30],['stairsWalk',60],['stairsWalk',30]]){
+      console.log('PASS home branch',branch,fps,await traverse(fps,branch))
       await tap('configBtn')
       await tap('menuBack')
       await tap('adventureEntry')

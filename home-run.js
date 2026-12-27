@@ -131,6 +131,41 @@
   function slide({obj,box},axis,amp,rate,item){
     level.slides.push({obj,box,axis,amp,rate,item,origin:obj.position[axis]});
   }
+  // One mesh for the route markers. The arrows lie flat so they still
+  // point toward the landing if the player turns the camera around.
+  function stairTrail(x,y,z,w,depth){
+    const texture=canvasTex(128,128,c=>{
+      c.lineJoin=c.lineCap="round";
+      c.beginPath();c.arc(64,64,60,0,Math.PI*2);
+      c.fillStyle="#126175";c.fill();
+      c.lineWidth=5;c.strokeStyle="#a2fff1";c.stroke();
+      for(const mid of [41,71]){
+        c.beginPath();c.moveTo(35,mid+18);c.lineTo(64,mid);c.lineTo(93,mid+18);
+        c.lineWidth=13;c.strokeStyle="#fff9ce";c.stroke();
+      }
+    });
+    const marks=[];
+    function mark(px,py,pz,turn=0){
+      const g=new THREE.PlaneGeometry(.82,.82);
+      marks.push(g.rotateX(-Math.PI/2).rotateY(turn).translate(px,py+.024,pz));
+    }
+    // A contrasting lip makes each cream tread readable from above.
+    const edges=[];
+    for(let i=2;i<10;i++){
+      const g=new THREE.PlaneGeometry(w-.08,.07);
+      edges.push(g.rotateX(-Math.PI/2).translate(x,y(i)+.014,z(i)-depth/2+.08));
+    }
+    add(new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(edges),
+      new THREE.MeshBasicMaterial({color:0xc5b098})),0,0,0);
+    for(const i of [8,6,4])mark(x,y(i),z(i));
+    mark(x,y(2),z(2),Math.PI/2);
+    mark(x,y(2),.02,Math.PI/2);
+    mark(8.7,1.12,z(2),Math.PI/2);
+    mark(8.7,1.12,.02,Math.PI/2);
+    mark(5.95,1.48,z(2));
+    const geom=THREE.BufferGeometryUtils.mergeGeometries(marks);
+    add(new THREE.Mesh(geom,new THREE.MeshBasicMaterial({map:texture,alphaTest:.5})),0,0,0);
+  }
   function homeLayout(r){
     const art=HomeRunArt;
     const mint=0x22c4aa,orange=0xff8243,blue=0x3784ea,purple=0x8868e5,
@@ -203,11 +238,27 @@
     slab(art.book,-.33,10.24,3.04,2.28,2.38,.39,purple);
     slab(art.block,2.71,10.24,3.46,2.35,2.4,.92,yellow);
     slab(art.book,5.76,10.24,3.82,2.46,2.4,.49,red);
+    const stairStart=MESH_COLLIDERS.length;
     slab(art.bridge,7.69,10.24,4.3,1.38,2.31,.31,blue);
-    for(let i=2;i<10;i++)top(11.295,-1.293+1.9215*i,.8036*(i+1)-1.65,6.08,1.922);
-    sign(10.01,3.98,9.62,0);
-    sign(11.74,.76,2.03,-1);
-    slab(art.book,7.35,2.70,1.12,2.1,2.11,.48,blue);
+    // Match the enlarged stair caps, including the slightly overhanging edges.
+    const stepY=i=>(.196*(i+1)+.017)*4.1-1.72;
+    const stepZ=i=>(1.776-1.93+.427*i)*4.5-.6;
+    const stepX=2.51*4.5,stepWidth=1.359*4.5,depth=.436*4.5;
+    for(let i=2;i<10;i++)top(stepX,stepZ(i),stepY(i),stepWidth,depth);
+    sign(10.01,stepY(6),9.62,0);
+    sign(11.74,stepY(2),2.03,-1);
+
+    // The two lowest treads are below the course floor. Cover them with
+    // a broad cushion, then climb four small rises to the yellow block.
+    const bottom=stepZ(0)-depth/2,join=stepZ(2)-depth/2,back=stepZ(3)-depth/2;
+    slab(art.block,stepX,(bottom+join)/2,stepY(2),stepWidth,join-bottom,.89,mint);
+    const books=[0xfc7553,0xffb92f,blue];
+    for(let i=0;i<books.length;i++){
+      slab(art.book,9.70-i,(bottom+back)/2,.94+.18*i,1,back-bottom,.58+.18*i,books[i]);
+    }
+    slab(art.book,5.95,(1.45+back)/2,1.48,2.5,back-1.45,.53,blue);
+    r.stairLandings=MESH_COLLIDERS.slice(stairStart);
+    stairTrail(stepX,stepY,stepZ,stepWidth,depth);
     // The lower living-room route crosses the actual coffee table and couch.
     // It rejoins the upper path at the window, beside the finish arch.
     slab(art.book,-3.35,-17.88,2.07,2.49,2.55,.41,blue);
@@ -231,9 +282,11 @@
     slab(art.block,0,0,1,3.2,3.2,.72,mint);
     sign(.85,1,-.95,1);
     slab(art.book,3.15,0,1.26,2.03,2.35,.43,red);
-    slab(art.block,5.95,0,1.48,2.5,2.90,.83,yellow);
+    const landing=slab(art.block,5.95,0,1.48,2.5,2.90,.83,yellow);
+    r.stairLandings.push(landing.box);
     sign(6.87,1.48,-.98,0);
-    slab(art.bridge,5.95,-2.7,1.48,1.60,2.50,.27,blue);
+    const approach=slab(art.bridge,5.95,-2.7,1.48,2.50,2.50,.27,blue);
+    r.stairLandings.push(approach.box);
     const pad=add(art.pad(.75),5.95,1.48,-3.24);
     solid(pad,1.30,.21,1.30);
     r.pads=[{x:5.95,z:-3.24,y:1.69,r:.54}];
@@ -795,7 +848,8 @@
     else if(p.z>17.4&&p.x>5)msg="從平底鍋跳上藍書，抄近路上樓梯";
     else if(p.z>17.97&&p.z<21.14)msg="順著書本到餐桌找小旗";
     else if(p.z>4&&p.z<7&&p.x< -2)msg="左邊玄關有星星，直走再右轉到客廳";
-    else if(p.x>8&&p.z>2)msg="沿樓梯下樓，再跳上藍書";
+    else if(p.x>7.2&&p.z> -2.3&&p.z<4.5)msg="跟著左箭頭，走過彩色書本";
+    else if(p.x>8&&p.z>=4.5)msg="沿箭頭下樓，走到綠色平台";
     else if(p.z<1.4&&p.z> -1.4&&p.x< -2)msg="往右過地毯，跳上紅色書本";
     else if(p.z>-1.8&&p.z<1.5&&p.x>4.8)msg="往上推，踩跳床彈到藍色積木";
     else if(p.z< -4.45&&p.z>-7.42&&p.x>4.6)msg="往左過橋，跳過或踩到小鬼";
@@ -818,7 +872,12 @@
     if(r.tip>0&&(r.tip-=dt)<=0)$("runTip").textContent="";
     const p=playerPos;
     if(G.climb||G.grounded)r.floor=p.y;
-    if(p.y<.34||p.y<r.floor-1.44){lose(r);return}
+    // A running jump can clear multiple stair risers. Let the normal
+    // landing physics catch the player while a real step is underfoot.
+    if(p.y<.34||(p.y<r.floor-1.44&&!r.stairLandings?.some(b=>
+      p.y>=b.maxY&&p.x>=b.minX-.01&&p.x<=b.maxX+.01&&p.z>=b.minZ-.01&&p.z<=b.maxZ+.01))){
+      lose(r);return;
+    }
     spring(r);
     for(const [i,s] of r.items.entries()){
       const m=s.obj;
@@ -879,6 +938,9 @@
        (p.z< -13&&p.z> -22&&p.x>5.2)||(p.z< -21&&p.x<1.9))lead=0;
     if(p.z>1.4)lead=p.x>6&&p.z<4?-1:0;
     if(!r.office&&p.z< -16.7&&p.y<4.5)lead=p.z< -28.55?-1:p.z< -25&&p.x<5?1:p.z> -19.5&&p.x<1?1:0;
+    const onStairs=!r.office&&p.x>7.2&&p.z>=-2.3&&p.z<17.1;
+    const stairTurn=onStairs&&p.z<5.2;
+    if(stairTurn)lead=-1;
     if(r.office)lead=officeLead(p);
     const zoom=clamp(G.hideDistTarget/1.5,.52,1.4);
     const vf=53,wide=clamp(camera.aspect,.46,.78);
@@ -887,9 +949,10 @@
     // A swipe takes ownership of the camera until recenter or respawn.
     if(camYaw!==0||eyeTilt!==0)r.manual=true;
     const k=1-Math.exp(-dt*7);
-    a.dx+=((r.manual?0:dir*.74)-a.dx)*k;
+    a.dx+=((r.manual?0:stairTurn?-1.35:dir*.74)-a.dx)*k;
     a.dz+=((r.manual?0:lead===0?-1.24:-.38)-a.dz)*k;
-    const pitch=r.manual?clamp(.68-eyeTilt,-.48,1.48):lead===0 ? .54:.50;
+    const autoPitch=onStairs ? .81 : lead===0 ? .54 : .50;
+    const pitch=r.manual?clamp(.68-eyeTilt,-.48,1.48):autoPitch;
     a.angle+=(pitch-a.angle)*k;
     a.d+=(d-a.d)*k;
     const floor=r.floor+clamp(p.y-r.floor,-.42,1.7)*.32;
