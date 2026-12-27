@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" async src="arena.js?v=1219-394"></script>
+<script id="arenaLoader" async src="arena.js?v=1219-395"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-394">
+<meta name="build-version" content="1219-395">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -538,7 +538,7 @@ if(!wifiEntry){
     const script=document.createElement("script");
     script.async=true;
     script.fetchPriority="low";
-    script.src="game-assets.js?v=1219-394";
+    script.src="game-assets.js?v=1219-395";
     document.head.append(script);
   }
   window.assetBoot={invite,menuReady,failed:()=>problem(true)};
@@ -1474,7 +1474,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-394</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-395</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -1914,6 +1914,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 </div>
 <dialog id="runPicker" aria-labelledby="runPickerTitle">
   <header><h2 id="runPickerTitle">小白人大冒險</h2><button type="button" id="runCancel" aria-label="關閉">×</button></header>
+  <button type="button" id="runLoop" hidden></button>
   <button type="button" class="runChoice" id="runHome">
     <svg viewBox="0 0 80 76" aria-hidden="true">
       <path fill="#813433" d="M17 37L41 11 64 36V65H17Z"/><path fill="#fff3b9" d="M18 34L40 15 62 34V60H18Z"/>
@@ -2295,6 +2296,11 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 #runPicker .runChoice{display:grid;grid-template-columns:62px minmax(0,1fr) 18px;align-items:center;width:100%;gap:10px;background:#141c3a;
   border:1px solid #829ad263;border-radius:17px;text-align:left;padding:10px}
 #runPicker .runChoice:active{transform:scale(.98)}
+#runPicker #runLoop{width:100%;padding:14px 4px;border:0;border-radius:16px;margin-bottom:10px;background:#ffcd64;color:#372118;font-size:15px;font-weight:900}
+#runBonus.climbing{color:#fff5bd;background:linear-gradient(to right,#067568 var(--rise),#141e3b var(--rise));border-color:#73f7dd;
+  font-variant-numeric:tabular-nums;min-width:129px;justify-content:center}
+body.homeRun #endWrap #endText{font-size:clamp(14px,3.95vw,18px);line-height:1.65;margin:10px 0}
+body.homeRun #endText:first-line{font-weight:900;color:#ffe195}
 #runPicker .runChoice svg{width:100%;border-radius:12px;background:linear-gradient(155deg,#9feaff,#3984ea)}
 #runPicker .runChoice strong{font-size:18px;line-height:1.45}
 #runPicker .runChoice b{font-size:14px;color:#ffdc83;margin-right:3px}
@@ -21116,7 +21122,7 @@ async function openAdventure(){
       const load=(name,ready)=>new Promise((ok,fail)=>{
         if(ready)return ok();
         const script=document.createElement("script");
-        script.src=name+".js?v=1219-394";
+        script.src=name+".js?v=1219-395";
         const timer=setTimeout(()=>{script.remove();fail(Error(name))},15000);
         script.onload=()=>{clearTimeout(timer);ok()};
         script.onerror=()=>{clearTimeout(timer);script.remove();fail(Error(name))};
@@ -22717,7 +22723,10 @@ function pressJump(){
   if(!activePlay()||paused||G.mpFound) return;
   if(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker") return;
   if(G.checking || G.jumpT>0) return;
-  if(G.mode==="adventure")HomeRun.lateJump();
+  if(G.mode==="adventure"){
+    if(HomeRun.poleAction(false))return;
+    HomeRun.lateJump();
+  }
   if(G.hiddenSpot) unhide();   /* 躲著按跳就站起來跳 */
   /* 原本的二段跳：第一段跳蠻高（約 90 公分），空中再按一次第二段（再往上約 75 公分），
      可以跳上桌子、箱子等高處；爬牆/爬樹/爬柱子改用「爬」按鈕。 */
@@ -22795,6 +22804,7 @@ function pressClimb(){
   if(!activePlay()||paused||G.mpFound) return;
   if(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker") return;
   if(G.checking || G.jumpT>0) return;
+  if(G.mode==="adventure"&&HomeRun.poleAction(true))return;
   if(G.climb){
     G.climb=false; G.climbStartT=0; G.grounded=false; G.vy=0; G.airJump=true;   /* 放手掉下來，還能二段跳 */
     G.airVX=G.climbNX*0.7; G.airVZ=G.climbNZ*0.7;
@@ -26223,7 +26233,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-394）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-395）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -32119,7 +32129,7 @@ function resolvePlayerPoseCollision(){
   player.group.position.copy(playerPos);
 }
 function updatePlayer(dt){
-  if(G.mode==="adventure"&&HomeRun.dying)return;
+  if(G.mode==="adventure"&&(HomeRun.dying||HomeRun.onPole))return;
   const inp=inputVector();
   /* 躲藏不用按按鈕：白色小人走到想躲的位置、站穩約 1 秒就自動躲好，
      旁邊出現小調色盤；躲藏時間內想換位置直接走，站好再自動躲好 */
@@ -32528,10 +32538,11 @@ function updatePrompt(){
   var showMoveBtns=!G.mpFound && (G.phase==="play"||G.phase==="hidePhase"||G.phase==="seekPhase") && !(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker");
   $("btnJump").style.display=showMoveBtns?"block":"none";
   $("btnClimb").style.display=showMoveBtns?"block":"none";   /* 鬼也可以爬 */
-  var jump=$("btnJump"), caption=G.grounded?"跳躍":G.airJump?"二段跳":"空中";
+  const onPole=G.mode==="adventure"&&HomeRun.onPole;
+  var jump=$("btnJump"), caption=onPole?"結算":G.grounded?"跳躍":G.airJump?"二段跳":"空中";
   if(jump.textContent!==caption) jump.textContent=caption;
   jump.classList.toggle("air",!!(!G.grounded&&G.airJump));
-  jump.classList.toggle("spent",!G.grounded&&!G.airJump);
+  jump.classList.toggle("spent",!onPole&&!G.grounded&&!G.airJump);
   var climbBtn=$("btnClimb"), climbCaption=G.climb?"放手":"爬";
   if(climbBtn.textContent!==climbCaption) climbBtn.textContent=climbCaption;
   climbBtn.classList.toggle("on",!!G.climb);
@@ -33662,21 +33673,21 @@ document.addEventListener("DOMContentLoaded",()=>{
 window.assetBoot?.menuReady()
 })()
 </script>
-<script src="water-bank.js?v=1219-394" async></script>
-<script src="scene-audio.js?v=1219-394" async></script>
-<script src="scene-bank.js?v=1219-394" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-394" media="print" onload="this.media='all'">
-<script src="wifi-game.js?v=1219-394" defer></script>
-<script src="wifi-offline.js?v=1219-394" defer></script>
-<script src="wifi-link.js?v=1219-394" defer></script>
-<script src="wifi.js?v=1219-394" defer></script>
+<script src="water-bank.js?v=1219-395" async></script>
+<script src="scene-audio.js?v=1219-395" async></script>
+<script src="scene-bank.js?v=1219-395" async fetchpriority="low"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-395" media="print" onload="this.media='all'">
+<script src="wifi-game.js?v=1219-395" defer></script>
+<script src="wifi-offline.js?v=1219-395" defer></script>
+<script src="wifi-link.js?v=1219-395" defer></script>
+<script src="wifi.js?v=1219-395" defer></script>
 
 
 
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-394";
+  var BUILD="1219-395";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

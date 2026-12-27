@@ -3,7 +3,8 @@
 (()=>{
   "use strict";
   if(window.HomeRun)return;
-  const KEY="homeRun.course.",total=10,startingLives=3,starsPerLife=5;
+  const KEY="homeRun.course.",total=10,startingLives=3,starsPerLife=20;
+  const poleHeight=3.6,maxFlagScore=5000,scorePerLife=10000;
   const gold=[0xffb425,0xffef83,0xffffff],aqua=[0x64ecd5,0xd9faff,0xffffff];
   let level=null;
   function read(number=1){
@@ -23,9 +24,9 @@
   function bonusLabel(){
     const {stars,credit,bonusFor}=level;
     const label=$("runBonus");
+    label.classList.remove("climbing");
     label.classList.toggle("gained",bonusFor>0);
     if(bonusFor>0)label.textContent=stars===total?"滿星！+1 命":"星星獎勵 +1 命";
-    else if(stars===total)label.textContent="已集滿 ★";
     else label.textContent="再 "+(starsPerLife-(stars+credit)%starsPerLife)+" 星 +1 命";
   }
   function hud(){
@@ -41,7 +42,10 @@
     if(art)for(const key of Object.keys(paintParts))applyPaintData(paintParts[key],art[key]);
   }
   function help(box){
-    box.innerHTML='<div class="gameBrief"><b>'+(level.office?'1-2　辦公室':'1-1　我家')+'</b>　沿箭頭跑到星星拱門。<br>左手移動，右手滑動環看、雙指縮放。點右上角的箭頭回正。連按兩次跳躍可二段跳，貼近高牆按「爬」後往上推。<br>開局 '+startingLives+' 條命，接關保留剩餘命數和未湊滿的星星。掉落或被小鬼撞到會失去 1 命，從最近的小旗繼續。命用完就從第一關重來。<br>每 '+starsPerLife+' 顆星獎勵 1 命，可以超過 '+startingLives+' 命。命數不足 '+startingLives+' 時，隱藏寶箱可補 1 命。</div>';
+    box.innerHTML='<div class="gameBrief"><b>'+(level.office?'1-2　辦公室':'1-1　我家')+'</b>　勾勾是重生點。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>跳向終點旗桿會自動抓住。往上爬得越高，分數越高。爬頂得 '+maxFlagScore+' 分，放手可提前過關。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
+    const balance=document.createElement("b");
+    balance.textContent="累計 "+level.score+" 分　★ "+(level.credit+level.stars)%starsPerLife+" / "+starsPerLife;
+    box.firstElementChild.append(document.createElement("br"),balance);
     const slots=playerBook.readSlots();
     const options=[0,1,2].filter(i=>slots[i]?.art);
     if(!options.length)return;
@@ -260,7 +264,7 @@
     r.stairLandings=MESH_COLLIDERS.slice(stairStart);
     stairTrail(stepX,stepY,stepZ,stepWidth,depth);
     // The lower living-room route crosses the actual coffee table and couch.
-    // It rejoins the upper path at the window, beside the finish arch.
+    // It rejoins the upper path at the window, beside the finish pole.
     slab(art.book,-3.35,-17.88,2.07,2.49,2.55,.41,blue);
     sign(-4.08,2.07,-18.64,1);
     slab(art.block,-.88,-18.23,1.46,2.30,2.38,.47,mint);
@@ -296,7 +300,7 @@
     slab(art.bridge,-.275,-5.96,2.39,3.15,1.9,.29,mint);
     slab(art.block,-3.35,-5.96,2.39,3,3,.75,mint);
     sign(-2.39,2.39,-7.03,0);
-    // A bonus jump to the TV side. The course continues past the flags
+    // A bonus jump to the TV side. The course continues past the checkpoints
     // even if the player skips every star and the chest.
     slab(art.book,-6.50,-5.96,2.57,2.10,2.20,.41,purple);
     r.chest=add(art.chest(),-6.5,2.57,-6.05);
@@ -322,10 +326,10 @@
     sign(-.30,5.18,-23.84,0);
     slab(art.bridge,.55,-25.67,5.18,1.90,2.3,.31,mint);
     slab(art.block,.55,-28.32,5.18,3.45,3.0,.73,mint);
-    r.arch=add(art.goal(),.55,5.18,-28.55);
+    r.arch=add(art.goal(poleHeight),.55,5.18,-28.55);
     slide(r.ferry,"x",1.03,1.76,5);
     r.checks=[[-3,2.69,9.9],[-3.35,2.39,-5.96],[-3.35,2.80,-14.99],[6.55,4.66,-17.69]];
-    r.hints=["直走到客廳，右轉到樓梯","左邊有寶箱，直走到跳台","右轉過橋，直走到茶几","第 4 面旗！沿木橋往前"];
+    r.hints=["直走到客廳，右轉到樓梯","左邊有寶箱，直走到跳台","右轉過橋，直走到茶几","已存檔，沿木橋往前"];
     r.markers=[
       [3.15,1.70,0],[5.95,3.15,-4.79],[1.26,2.89,-5.96],[-6.5,3.43,-6.05],
       [-3.35,2.98,-9.17],[-3.35,3.08,-11.98],[-3,4.53,22.82],
@@ -379,9 +383,9 @@
     key(-3.72,-29,5.32,2.18,2.28,orange,"→");
     key(-.64,-29,5.49,2.76,2.72,teal,"↑");
     slab(art.copier,-.64,-31.76,5.49,3.5,2.8,1.34,blue);
-    r.arch=add(art.goal(),-.64,5.49,-31.83);
+    r.arch=add(art.goal(poleHeight),-.64,5.49,-31.83);
     r.checks=[[0,1.81,-9.3],[-7,4.12,-15.58],[2.46,4.5,-22.5]];
-    r.hints=["左邊過尺橋，右邊拿寶箱","第 2 面旗！跳上右邊的滑動資料夾","第 3 面旗！往左跳上方向鍵"];
+    r.hints=["左邊過尺橋，右邊拿寶箱","已存檔，跳上右邊的滑動資料夾","已存檔，往左跳上方向鍵"];
     r.markers=[[0,1.76,-3.2],[0,2.09,-6.07],[3.46,2.9,-9.30],
       [-7,3.57,-11.80],[-3.72,4.76,-15.58],[2.46,5,-18.75],
       [-.75,5.23,-22.50],[-6.74,5.65,-22.50],[-6.74,5.62,-25.7],[-3.72,5.8,-29]];
@@ -392,7 +396,7 @@
     if(p.z< -11.25&&p.z> -14.14&&p.x< -5.6)return "靠近資料夾正面，按「爬」往上推";
     if(p.z< -14.12&&p.z> -17&&p.x>1)return "往前過尺橋，跳過巡邏的小鬼";
     if(p.z< -21&&p.z> -23.84&&p.x< -5.3)return "往前跑，從尺橋跳過小鬼";
-    if(p.z< -27.56&&p.x< -5.33)return "往右跳，穿過影印機上的拱門";
+    if(p.z< -27.56&&p.x< -5.33)return "往右跳，終點旗桿在影印機上";
     return "";
   }
   function officeLead(p){
@@ -417,12 +421,7 @@
     }
     r.world.home.traverseVisible(blocker);
     r.root.traverseVisible(blocker);
-    r.arch.scale.setScalar(1.88);
-    r.arch.userData.light.visible=true;
-    for(const [i,[x,y,z]] of r.checks.entries()){
-      const flag=add(art.flag(i===r.checks.length-1?0xffbd25:0xf74e5b),x-1.05,y,z-.62);
-      flag.scale.setScalar(1.12);
-    }
+    for(const [x,y,z] of r.checks)add(art.checkpoint(),x-1.05,y,z-.62);
     const star=art.star();
     r.items=r.markers.map(([x,y,z],i)=>({obj:add(i?star.clone():star,x,y,z),y}));
     for(const [x,y,z,axis,range] of r.patrols){
@@ -501,17 +500,27 @@
     const best=read();
     // Existing 1-1 clears from before 1-2 was introduced have no carry data.
     if(!best.won||best.officeEntry===null)return null;
-    return best.officeEntry??{lives:startingLives,credit:0};
+    return best.officeEntry??{lives:startingLives,credit:0,score:0};
+  }
+  function nextEntry(r){
+    return {lives:r.lives,credit:(r.credit+r.stars)%starsPerLife,score:r.score};
   }
   function open(){
     const carry=continuation();
     if(!carry){start();return}
     const office=read(2);
-    $("runHomeRecord").textContent="過關 ★ "+read().stars+"/10　重新挑戰";
+    $("runHomeRecord").textContent="過關 ★ "+read().stars+"/10　重玩";
     $("runOfficeRecord").textContent=(office.won?"過關 ★ "+office.stars+"/10　":"接續冒險　")+carry.lives+" 命";
+    const loop=read().nextRound;
+    $("runLoop").hidden=!loop;
+    if(loop)$("runLoop").textContent="接續下一輪　›　"+loop.lives+" 命・"+loop.score+" 分";
     $("runPicker").showModal();
   }
   $("runCancel").onclick=()=>$("runPicker").close();
+  $("runLoop").onclick=()=>{
+    $("runPicker").close();
+    start(1,read().nextRound);
+  };
   $("runHome").onclick=()=>{$("runPicker").close();start()};
   $("runOffice").onclick=()=>{
     $("runPicker").close();
@@ -529,7 +538,7 @@
     const root=new THREE.Group();
     root.name="home-run-"+number;
     level={root,previous,office,number,carry,items:[],foes:[],slides:[],time:0,stars:0,
-      lives:carry?.lives??startingLives,credit:carry?.credit??0,bonusFor:0,stomps:0,
+      lives:carry?.lives??startingLives,credit:carry?.credit??0,score:carry?.score??0,flagScore:0,pole:null,bonusFor:0,stomps:0,
       treasure:false,checkpoint:office?[0,1,0]:[-3,3.42,26.1],at:0,shown:new Set(),slot:read().slot,tip:0};
     setStage(level);
     scene.add(root);
@@ -556,23 +565,34 @@
   }
   function finish(won){
     const r=level;
+    if(G.phase!=="play")return;
     const current=Math.floor(r.time*10)/10;
     let text="★ "+r.stars+" / "+total+"　·　踩倒 "+r.stomps+" 隻小鬼"+(r.treasure?"　·　寶箱已開":"");
     if(won){
       const old=read(r.number);
       const best=Math.max(old.stars||0,r.stars);
       const record={won:true,stars:best,treasure:!!old.treasure||r.treasure,seconds:Math.min(old.seconds||Infinity,current)};
-      if(!r.office)record.officeEntry={lives:r.lives,credit:r.stars%starsPerLife};
-      const saved=save(record,r.number);
+      const earned=Math.floor((r.score+r.flagScore)/scorePerLife)-Math.floor(r.score/scorePerLife);
+      r.score+=r.flagScore;
+      r.lives+=earned;
+      hud();
+      record.bestFlag=Math.max(old.bestFlag||0,r.flagScore);
+      const carry=nextEntry(r);
+      // Replaying a course uses its entry snapshot, never its previous payout.
+      if(!r.office)Object.assign(record,{officeEntry:carry,nextRound:null});
+      const saved=save(record,r.number)&&(!r.office||save({nextRound:carry}));
+      const bonus=earned+(r.stars+r.credit>=starsPerLife?1:0);
+      text=(r.flagScore===maxFlagScore?"登頂":"旗桿")+" +"+r.flagScore+" 分　·　累計 "+r.score+" 分\n"+text;
       text+="\n"+current.toFixed(1)+" 秒　·　"+(saved?"最高 ★ "+best+"/10":"本次未能儲存");
+      text+="\n"+(bonus?"獎勵 +"+bonus+" 命　":"")+"再 "+(scorePerLife-r.score%scorePerLife)+" 分或 "+(starsPerLife-carry.credit)+" 星 +1 命";
       updateRunBadge();
     }else{
-      save({officeEntry:null});
-      text+="\n從第一關起點重新挑戰，恢復 "+startingLives+" 條命。";
+      save({officeEntry:null,nextRound:null});
+      text="累計 "+r.score+" 分　·　"+text+"\n從第一關起點重新挑戰，恢復 "+startingLives+" 條命。";
     }
     r.shield.visible=r.pulse.visible=false;
-    $("runNext").hidden=!won||r.office;
-    $("runNext").textContent="下一關　辦公室　›　"+r.lives+" 命";
+    $("runNext").hidden=!won;
+    $("runNext").textContent=(r.office?"下一輪　我家":"下一關　辦公室")+"　›　"+r.lives+" 命";
     $("btnAgain").textContent=won?"再玩一次":"從第一關重來";
     stopInput();
     $("runHUD").hidden=true;
@@ -818,7 +838,7 @@
     r.shield.visible=true;
     pulse(r,playerPos,0xb6fff5);
     updateEffects(r);
-    tip(r.at?"從小旗繼續":"回到起點",1.2);
+    tip(r.at?"從存檔點繼續":"回到起點",1.2);
   }
   function enemies(r,dt){
     const p=playerPos;
@@ -844,9 +864,9 @@
   }
   function guide(r,p){
     let msg="";
-    if(r.office)msg=officeHint(p);
+    if(r.office)msg=p.z< -27.5&&p.x> -2.1?"跳向旗桿，往上爬拿高分！":officeHint(p);
     else if(p.z>17.4&&p.x>5)msg="從平底鍋跳上藍書，抄近路上樓梯";
-    else if(p.z>17.97&&p.z<21.14)msg="順著書本到餐桌找小旗";
+    else if(p.z>17.97&&p.z<21.14)msg="順著書本到餐桌存檔";
     else if(p.z>4&&p.z<7&&p.x< -2)msg="左邊玄關有星星，直走再右轉到客廳";
     else if(p.x>7.2&&p.z> -2.3&&p.z<4.5)msg="跟著左箭頭，走過彩色書本";
     else if(p.x>8&&p.z>=4.5)msg="沿箭頭下樓，走到綠色平台";
@@ -858,16 +878,98 @@
     else if(p.z< -16.75&&p.z> -19.4&&p.x< -2.1)msg="往右跳到茶几，穿過書堆到沙發";
     else if(p.z< -18&&p.z> -23.1&&p.y<2&&p.x>0)msg="沿著茶几，跳上沙發前的紫色書";
     else if(p.z< -25&&p.y<2.7)msg="往右上紅書，貼著靠墊按「爬」";
-    else if(p.z< -28.55&&p.y<4.9)msg="沿著沙發椅背向左跳到拱門";
+    else if(p.z< -28.55&&p.y<4.9)msg="沿著沙發椅背向左跳到旗桿";
     else if(p.z< -21.75&&p.x>4.95)msg="往左跳過書本，再往窗邊跑";
-    else if(p.z< -21.75&&p.x<2.1)msg="穿過星星拱門就過關！";
+    else if(p.z< -21.75&&p.x<2.1)msg="跳向旗桿，往上爬拿高分！";
     if(msg&&!r.shown.has(msg)){r.shown.add(msg);tip(msg,2.4)}
+  }
+  // The last platform is level with the base. Only the finish pole has
+  // a grip zone, so checkpoint markers can never interrupt a jump.
+  const foot=.14; // Raised base of the pole.
+  function catchPole(r,reach){
+    const g=r.arch.position,p=playerPos;
+    if(r.loss||r.pole||p.y<g.y-.08||p.y>g.y+poleHeight||
+       Math.hypot(p.x-g.x,p.z-g.z)>reach)return false;
+    const height=Math.max(foot,p.y-g.y);
+    r.pole={height,peak:height,elapsed:0};
+    r.shadow.visible=r.ring.visible=r.shield.visible=r.pulse.visible=false;
+    Object.assign(G,{climb:true,climbStartT:0,climbBox:null,climbPole:null,grounded:false,
+      vy:0,airVX:0,airVZ:0,jumpT:0,airJump:false,pose:0});
+    moveVel.x=moveVel.z=0;
+    r.bonusFor=0;
+    $("runBonus").classList.remove("gained");
+    $("runBonus").classList.add("climbing");
+    tip("↑ 往上爬　放手結算",Infinity);
+    tone(570,890,.13,"sine",.15);
+    climbPole(r,0);
+    return true;
+  }
+  function settle(r){
+    if(G.phase!=="play")return;
+    G.climb=G.moving=false;
+    player.jumping=player.climbing=false;
+    burst(playerPos.clone(),gold,30,1.9);
+    finish(true);
+    if(r.flagScore===maxFlagScore){
+      // Stand on the finial for the victory pose once the climb is complete.
+      player.group.position.copy(r.arch.position);
+      player.group.position.y+=poleHeight+.42;
+      player.group.rotation.y=0;
+      player.armL.rotation.z=-2.55;
+      player.armR.rotation.z=2.55;
+    }else{
+      player.armL.rotation.x=player.armR.rotation.x=-1.95;
+    }
+  }
+  function poleAction(grab){
+    const r=level;
+    if(!r||r.loss||G.phase!=="play")return false;
+    if(!r.pole)return grab&&catchPole(r,1.02);
+    // Swallow a buffered second jump just as the player catches the pole.
+    if(r.pole.elapsed>=.30)settle(r);
+    return true;
+  }
+  function climbPole(r,dt){
+    const grip=r.pole,base=r.arch.position;
+    grip.elapsed+=dt;
+    const up=inputVector().y;
+    const old=grip.height;
+    grip.height=clamp(old+(Math.abs(up)>.10?up:0)*2*dt,foot,poleHeight);
+    grip.peak=Math.max(grip.peak,grip.height);
+    const top=grip.peak>=poleHeight-.0001;
+    const rise=(grip.peak-foot)/(poleHeight-foot);
+    const score=top?maxFlagScore:500+100*Math.floor((maxFlagScore-500)*rise/100);
+    if(score!==r.flagScore){
+      if(r.flagScore&&Math.floor(score/1000)>Math.floor(r.flagScore/1000))
+        tone(620+score*.06,960+score*.10,.10,"sine",.11);
+      r.flagScore=score;
+      const label=$("runBonus");
+      label.textContent="旗桿 "+score+" / "+maxFlagScore;
+      label.style.setProperty("--rise",(100*score/maxFlagScore)+"%");
+    }
+    const p=playerPos;
+    p.set(base.x-.20,base.y+grip.height,base.z+.15);
+    player.group.position.copy(p);
+    playerFace=player.group.rotation.y=Math.atan2(.20,-.15);
+    G.moving=old!==grip.height;
+    player.jumping=player.climbing=true;
+    // Alternate the gripping arms, with opposite knees raised. Pausing the
+    // stick freezes the stride and the highest mark stays banked.
+    const swing=Math.sin(grip.height*8.2);
+    player.armL.rotation.set(-1.92-.43*swing,0,.11);
+    player.armR.rotation.set(-1.92+.43*swing,0,-.11);
+    player.legL.rotation.set(-.48+.47*swing,0,-.06);
+    player.legR.rotation.set(-.48-.47*swing,0,.06);
+    player.body.position.set(0,0,0);player.body.rotation.set(0,0,0);
+    player.head.rotation.x=-.15;
+    if(top)settle(r);
   }
   function tick(dt){
     const r=level;
     if(!r||G.phase!=="play")return;
     if(r.loss){advanceLoss(r,dt);return}
     r.time+=dt;
+    if(r.pole){climbPole(r,dt);return}
     if(r.bonusFor>0&&(r.bonusFor-=dt)<=0)bonusLabel();
     if(r.tip>0&&(r.tip-=dt)<=0)$("runTip").textContent="";
     const p=playerPos;
@@ -915,8 +1017,7 @@
     enemies(r,dt);
     if(r.loss||G.phase!=="play")return;
     updateEffects(r);
-    const goal=r.arch.position;
-    if(Math.abs(p.x-goal.x)<.91&&Math.abs(p.z-goal.z)<.48&&p.y>=goal.y-.07&&p.y<goal.y+1.4){finish(true);return}
+    if(catchPole(r,.65))return;
     const floor=supportHeight(p.x,p.z,p.y+.05,true);
     r.shadow.visible=!G.climb&&floor>0;
     r.shadow.position.set(p.x,floor+.026,p.z);
@@ -949,14 +1050,17 @@
     // A swipe takes ownership of the camera until recenter or respawn.
     if(camYaw!==0||eyeTilt!==0)r.manual=true;
     const k=1-Math.exp(-dt*7);
-    a.dx+=((r.manual?0:stairTurn?-1.35:dir*.74)-a.dx)*k;
-    a.dz+=((r.manual?0:lead===0?-1.24:-.38)-a.dz)*k;
-    const autoPitch=onStairs ? .81 : lead===0 ? .54 : .50;
+    const nearFlag=Math.hypot(p.x-r.arch.position.x,p.z-r.arch.position.z)<3.5&&p.y>=r.arch.position.y-.20;
+    a.dx+=((r.manual?0:nearFlag ? .36 : stairTurn ? -1.35 : dir*.74)-a.dx)*k;
+    a.dz+=((r.manual||nearFlag ? 0 : lead===0 ? -1.24 : -.38)-a.dz)*k;
+    const autoPitch=nearFlag ? .28 : onStairs ? .81 : lead===0 ? .54 : .50;
     const pitch=r.manual?clamp(.68-eyeTilt,-.48,1.48):autoPitch;
     a.angle+=(pitch-a.angle)*k;
-    a.d+=(d-a.d)*k;
+    const aimFlag=nearFlag&&!r.manual;
+    a.d+=((aimFlag?7.65*zoom:d)-a.d)*k;
     const floor=r.floor+clamp(p.y-r.floor,-.42,1.7)*.32;
-    a.y+=(floor+.22-a.y)*(1-Math.exp(-dt*8));
+    const targetY=aimFlag?r.arch.position.y+2.25:r.pole?p.y+.3:floor+.22;
+    a.y+=(targetY-a.y)*(1-Math.exp(-dt*8));
     if(Math.abs(camera.fov-vf)>.001){camera.fov=vf;camera.updateProjectionMatrix()}
     const x=p.x+a.dx,z=p.z+a.dz;
     // Keep the orbit inside the current room, even when looking back from the goal.
@@ -1002,7 +1106,7 @@
       }
     });
     for(const res of resources)res.dispose();
-    restoreStage(r);G.climbBox=null;G.climbPole=null;
+    restoreStage(r);G.climb=false;G.climbBox=null;G.climbPole=null;
     if(restoreMap&&r.previous!==currentBase)applyMap(r.previous,null);
   }
   function changeTo(number,carry){
@@ -1013,13 +1117,13 @@
     start(number,carry,previous);
   }
   $("runNext").onclick=()=>{
-    if(level&&!level.office&&G.phase==="end"&&G.won)
-      changeTo(2,{lives:level.lives,credit:level.stars%starsPerLife});
+    if(level&&G.phase==="end"&&G.won)
+      changeTo(level.office?1:2,nextEntry(level));
   };
   function restart(){
-    if(level.office&&G.won)changeTo(2,level.carry);
+    if(G.won)changeTo(level.number,level.carry);
     else changeTo(1,null);
   }
-  window.HomeRun={start,open,exit,restart,help,tick,view,beforeMove,lateJump,get dying(){return !!level?.loss},
+  window.HomeRun={start,open,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,get onPole(){return !!level?.pole},get dying(){return !!level?.loss},
     get falling(){return level?.loss?.hit===false},get hit(){return !!level?.loss?.hit},get active(){return !!level}};
 })();

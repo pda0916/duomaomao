@@ -36,7 +36,7 @@
     return {add, box, cylinder, finish};
   }
 
-  // A soft, texture-free falloff for gold pickups and the finish gate.
+  // A soft, texture-free falloff for gold pickups.
   function halo(group, x, y, z, radius, opacity) {
     const g = new T.CircleGeometry(radius, 16);
     const colors = new Float32Array(g.attributes.position.count * 4);
@@ -98,51 +98,56 @@
     return group;
   }
 
-  function goal() {
-    const group = new T.Group(), frame = kit(), lights = kit();
-    const arch = new T.Shape();
-    arch.moveTo(-.486,.042);
-    arch.absarc(0,.355,.486,pi,0,true);
-    arch.lineTo(.486,.042);
-    arch.lineTo(.39,.042);
-    arch.absarc(0,.355,.39,0,pi,false);
-    arch.lineTo(-.39,.042);
-    arch.closePath();
-    const rim = new T.ExtrudeGeometry(arch,{
-      curveSegments:16,depth:.092,bevelSize:.012,bevelThickness:.012,bevelSegments:2
-    });
-    frame.add(rim, honey, 0,0,-.046);
-    for (const s of [-1,1]) {
-      frame.cylinder(gold,s*.438,.035,0,.103,.07,16);
-      frame.cylinder(honey,s*.438,.081,0,.084,.022,16);
-      for (const y of [.135,.31]) {
-        lights.add(new T.SphereGeometry(.023,8,6),ivory,s*.438,y,.061);
-      }
-      for (const [x,y,r] of [[.52,.59,.035],[.31,.88,.027],[.44,.76,.016],[.21,.97,.014]]) {
-        const sparkle = new T.OctahedronGeometry(1).scale(r*.54,r,r*.54);
-        lights.add(sparkle,ivory,s*x,y,.055);
-      }
-      for (const r of [.493,.387]) {
-        lights.add(new T.TorusGeometry(r,.009,5,30,pi), gold,0,.355,s*.052);
-      }
-      for (const x of [-.493,-.387,.387,.493]) {
-        lights.cylinder(gold,x,.215,s*.052,.008,.28,6);
-      }
+  // World units match the climbing range. The brass bands mark each quarter,
+  // with the cloth and finial kept clear of the climber on the left.
+  function goal(height = 3.6) {
+    const group = new T.Group(), pole = kit(), trim = kit();
+    const navy = 0x142c4d, red = 0xef3046;
+    pole.cylinder(navy,0,.036,0,.39,.072,24);
+    trim.cylinder(gold,0,.077,0,.38,.034,24);
+    pole.cylinder(0x146798,0,.110,0,.32,.04,24);
+    trim.cylinder(ivory,0,.136,0,.235,.02,24);
+    pole.cylinder(0x106c85,0,height/2+.14,0,.094,height+.08,16);
+    for(let i=0;i<=4;i++){
+      const y=i===0 ? .20 : height*i/4;
+      pole.cylinder(navy,0,y,0,.114,.123,16);
+      trim.cylinder(i===4?ivory:gold,0,y,0,.12,.071,16);
+      if(i<4)trim.cylinder(mint,0,(i+.5)*height/4,0,.096,.025,16);
     }
-    for (let i = 1; i < 10; i++) {
-      const a = i*pi/10;
-      lights.add(new T.SphereGeometry(.024,8,6),ivory,.438*Math.cos(a),.355+.438*Math.sin(a),.062);
+    pole.cylinder(honey,0,height+.132,0,.122,.055,16);
+    pole.add(new T.SphereGeometry(.154,16,10),gold,0,height+.276,0);
+    trim.add(new T.SphereGeometry(.039,8,6),ivory,-.07,height+.35,.108);
+
+    // Double-faced pennant with a curled swallowtail and a raised gold star.
+    const mid = height-.393;
+    function banner(inset,color,depth){
+      const s = new T.Shape(), h=.436-inset;
+      s.moveTo(.06,h);
+      s.bezierCurveTo(.60,h+.12,.95,h-.16,1.42-inset*1.7,h-.015);
+      s.lineTo(1.19-inset,0);
+      s.lineTo(1.42-inset*1.7,-h-.015);
+      s.bezierCurveTo(.95,-h-.16,.60,-h+.12,.06,-h);
+      s.closePath();
+      trim.add(new T.ExtrudeGeometry(s,{depth,curveSegments:10,bevelEnabled:false}),color,0,mid,-depth/2);
     }
-    frame.finish(group);
-    lights.finish(group,false);
-    const crest = star();
-    crest.scale.setScalar(1.68);
-    crest.position.set(0,.92,.081);
-    group.add(crest);
-    halo(group,0,.32,0,.665,.34);
-    group.userData.light=group.children[group.children.length-1];
-    group.userData.light.visible=false;
-    return group;
+    banner(0,gold,.042);
+    banner(.048,red,.056);
+    for(let row=0;row<6;row++)for(let col=0;col<2;col++){
+      trim.box((row+col)%2 ? ivory:navy,.20+col*.12,mid+.33-row*.12,0,.12,.12,.07);
+    }
+    const badge=new T.Shape();
+    for(let i=0;i<10;i++){
+      const angle=i*pi/5, r=i%2 ? .48 : 1;
+      const x=-Math.sin(angle)*r,y=Math.cos(angle)*r;
+      if(i)badge.lineTo(x,y);else badge.moveTo(x,y);
+    }
+    badge.closePath();
+    for(const [r,depth,color] of [[.349,.079,0xb81b3a],[.311,.09,ivory],[.241,.1,gold]]){
+      const g=new T.ExtrudeGeometry(badge,{depth,bevelEnabled:false}).scale(r,r,1);
+      trim.add(g,color,.78,mid-.026,-depth/2);
+    }
+    pole.finish(group);
+    return trim.finish(group,false);
   }
 
   function book(w,h,d,color) {
@@ -235,33 +240,28 @@
     return k.finish(new T.Group(),false);
   }
 
-  function flag(color = 0x28d1b3) {
-    const k = kit(), banner = new T.Shape(), ghost = new T.Shape();
-    k.cylinder(0x223655,0,.023,0,.155,.046,16);
-    k.cylinder(color,0,.06,0,.13,.036,16);
-    k.cylinder(0xe39133,0,.605,0,.029,1.09);
-    k.cylinder(0xfff3bb,0,.128,0,.053,.11);
-    k.add(new T.SphereGeometry(.057,12,8),gold,0,1.143,0);
-    banner.moveTo(0,0);banner.lineTo(.51,.026);banner.lineTo(.432,.181);
-    banner.lineTo(.51,.346);banner.lineTo(0,.365);banner.closePath();
-    k.add(new T.ExtrudeGeometry(banner,{depth:.018,bevelEnabled:false}),color,0,.715,-.009);
-    for (const y of [.738,1.058])k.cylinder(ivory,0,y,0,.043,.048);
-    ghost.moveTo(-.10,0);
-    ghost.bezierCurveTo(-.10,.156,.10,.156,.10,0);
-    ghost.quadraticCurveTo(.1,-.05,.128,-.092);
-    ghost.quadraticCurveTo(.087,-.133,.05,-.098);
-    ghost.quadraticCurveTo(0,-.145,-.05,-.098);
-    ghost.quadraticCurveTo(-.087,-.133,-.128,-.092);
-    ghost.closePath();
-    for (const side of [-1,1]) {
-      const face = g=>side<0?g.rotateY(pi):g;
-      k.add(face(new T.ShapeGeometry(ghost,7)),0xffffff,.229,.906,.012*side);
-      for (const s of [-1,1]) {
-        k.add(face(new T.CircleGeometry(.019,10).scale(.8,1.33,1)),0x202652,.229+s*.042,.917,.016*side);
+  // A low floating save badge keeps the finish mast unique.
+  function checkpoint() {
+    const k = kit(), navy=0x123753;
+    k.cylinder(navy,0,.022,0,.208,.044,20);
+    k.cylinder(mint,0,.052,0,.183,.022,20);
+    k.cylinder(0x008b83,0,.07,0,.128,.022,20);
+    k.add(new T.OctahedronGeometry(.062),mint,0,.17,0);
+    const check=new T.Shape();
+    check.moveTo(-.17,.006);
+    for(const [x,y] of [[-.114,.065],[-.041,-.008],[.119,.147],[.172,.09],[-.041,-.123]])check.lineTo(x,y);
+    check.closePath();
+    for(const side of [-1,1]){
+      const face = g=>g.rotateY(side<0?pi:0).rotateX(-.42);
+      function layer(g,tint,z){
+        k.add(face(g),tint,0,.531+side*z*Math.sin(.42),side*z*Math.cos(.42));
       }
-      k.add(face(new T.CircleGeometry(.011,8)),0x202652,.229,.885,.016*side);
+      layer(new T.CircleGeometry(.27,24),mint,.04);
+      layer(new T.CircleGeometry(.229,24),0x007b78,.046);
+      layer(new T.ShapeGeometry(check),0xffffff,.052);
     }
-    return k.finish(new T.Group());
+    k.add(new T.CylinderGeometry(.294,.294,.073,24).rotateX(pi/2-.42),navy,0,.531,0);
+    return k.finish(new T.Group(),false);
   }
 
   function chest() {
@@ -486,5 +486,5 @@
     return k.finish(new T.Group());
   }
 
-  window.HomeRunArt = {star, goal, book, chest, arrow, pad, platform, bridge, block, sign, flag, folder, key, ruler, copier};
+  window.HomeRunArt = {star, goal, book, chest, arrow, pad, platform, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

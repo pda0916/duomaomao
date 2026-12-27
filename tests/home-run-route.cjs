@@ -57,6 +57,16 @@ async function run(){
         G.grounded=true;G.climb=false;G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
         runState().prevY=y
       }
+      window.climbFinish=(fps=60)=>{
+        const r=runState(),base=r.arch.position.y
+        if(!r.pole||G.phase!=='play')throw Error('Missed finish pole '+playerPos.toArray())
+        keys.w=true
+        try{
+          for(let n=0;n<4*fps&&G.phase==='play';n++)frames1(1,1/fps)
+        }finally{keys.w=false}
+        if(!G.won||G.phase!=='end'||r.flagScore!==5000||playerPos.y<base+3.55)
+          throw Error('Failed to reach top '+[G.phase,r.flagScore,playerPos.y-base])
+      }
       // Observe both effects frame by frame, including the last life.
       window.checkLoss=(kind,fps=60)=>{
         const r=runState(),lives=r.lives-1,stars=r.stars,body=player.group
@@ -92,26 +102,38 @@ async function run(){
       }
     })
     const tap=id=>p.tap('#'+id)
-    // Use actual movement, jump and climb input. Never move the player or unlock the gate from this test.
+    // Every selectable course must have an input-only route to the top at both frame rates.
+    // Keep fixed-position contact checks separate from these full playthroughs.
     const traverse=async (fps,branch='direct')=>p.evaluate(({fps,branch})=>{
       const r=runState(),p=playerPos
-      const initialLives=r.lives
+      const initialLives=r.lives,initialScore=r.score
+      const landed=new Set()
       const info=()=>[...p.toArray().map(n=>n.toFixed(2)),r.stars,r.lives,r.at,G.phase,$("runTip").textContent].join(" ")
-      const advance=(n=1)=>{frames1(n,1/fps);if(r.lives!==initialLives+Math.floor((r.credit+r.stars)/5))throw Error("Unexpected hit "+info())}
+      const advance=(n=1)=>{
+        frames1(n,1/fps)
+        // Finishing by double-jumping over a broken moving platform is not a landing test.
+        if(G.grounded)for(const {box} of r.slides){
+          if(Math.abs(p.y-box.maxY)<.01&&p.x>=box.minX&&p.x<=box.maxX&&p.z>=box.minZ&&p.z<=box.maxZ)
+            landed.add(box)
+        }
+        const extra=Math.floor((r.credit+r.stars)/20)+Math.floor(r.score/10000)-Math.floor(initialScore/10000)
+        if(r.lives!==initialLives+extra)throw Error("Unexpected hit or bonus "+info())
+      }
       const go=(key,goal,action)=>{
+        if(r.pole)return
         const axis=key==='w'||key==='s'?'z':'x',dir=key==='a'||key==='w'?-1:1
         keys[key]=true
         if(action==='jump')pressJump()
         if(action==='climb')pressClimb()
         let left=Math.ceil((2+Math.abs(goal-p[axis]))*fps)
-        while((goal-p[axis])*dir>.012&&G.phase!=='end'){
+        while((goal-p[axis])*dir>.012&&G.phase!=='end'&&!r.pole){
           if(!left--)throw Error("Stopped short of "+key+" "+goal+" "+info())
           advance()
         }
         keys[key]=false
       }
       const rest=()=>advance(Math.ceil(.30*fps))
-      const flag=n=>{if(r.at!==n)throw Error("Missed flag "+n+" "+info())}
+      const checkpoint=n=>{if(r.at!==n)throw Error("Missed checkpoint "+n+" "+info())}
       if(r.number===1){
         if(branch==='pans'){
           go('s',27.67);rest()
@@ -125,7 +147,7 @@ async function run(){
         }
         // Cross the kitchen bar and dining table before turning toward the living room.
         go('w',25);go('w',22.40,'jump');go('w',19.60,'jump');go('w',10.34);rest()
-        flag(1)
+        checkpoint(1)
         if(branch.startsWith('stairs')){
           go('d',-2.10);go('d',.12,'jump');go('d',3.20,'jump');go('d',6.20,'jump');go('d',10.60,'jump');rest()
           if(branch==='stairsJump'){
@@ -169,9 +191,9 @@ async function run(){
         }
         go('w',-5.34);rest()
         go('a',-3.27);rest()
-        flag(2)
+        checkpoint(2)
         go('w',-6.85);go('w',-9.64,'jump');go('w',-12.49,'jump');go('w',-14.87,'jump');rest()
-        flag(3)
+        checkpoint(3)
         if(branch==='sofa'){
           go('w',-18.06);rest()
           go('d',1.32);rest()
@@ -185,49 +207,61 @@ async function run(){
         }else{
           go('d',-.88);go('d',1.45,'jump');go('d',4.12,'jump');go('d',6.39,'jump');rest()
           go('w',-16.20);go('w',-17.65,'climb');rest()
-          flag(4)
+          checkpoint(4)
           go('a',6.00);rest()
           go('w',-22.99);rest()
           go('a',5.79);go('a',3.03,'jump');go('a',.69,'jump');rest()
-          go('w',-28.68)
+          go('w',-27.26);go('w',-28.68,'jump')
         }
-      }else{
+      }else if(r.number===2){
         // Number keys, ruler, copier trampoline, filing wall and moving trays.
         go('w',-.95);go('w',-3.60,'jump');go('w',-6.50,'jump');go('w',-8.60,'jump');rest()
-        flag(1)
+        checkpoint(1)
         go('a',-6.90);rest()
-        go('w',-14);go('w',-15.45,'climb');rest()
-        flag(2)
+        go('w',-14);go('w',-15.29,'climb');rest()
+        checkpoint(2)
         go('d',-6.15);go('d',-3.17,'jump');go('d',-.23,'jump');go('d',2.34,'jump');rest()
         go('w',-18.62);go('w',-22.38,'jump');rest()
-        flag(3)
+        checkpoint(3)
         go('a',1.54);go('a',-1.24,'jump');go('a',-4.18,'jump');go('a',-6.10,'jump');rest()
         go('w',-28.87);rest()
         go('d',-5.98);go('d',-3.22,'jump');go('d',-.78,'jump');rest()
-        go('w',-31.9)
+        go('w',-30.54);go('w',-31.9,'jump')
+      }else throw Error('Add a playable route for course '+r.number)
+      if(branch==='direct'){
+        if(landed.size!==r.slides.length)throw Error('Missed moving platform '+info())
+        if(p.y<=r.arch.position.y+.10)throw Error('Jump missed pole '+info())
       }
+      climbFinish(fps)
       advance(fps)
-      return {won:G.won,stars:r.stars,lives:r.lives,stage:r.number,seconds:r.time,details:info()}
+      return {won:G.won,stars:r.stars,lives:r.lives,score:r.score,stage:r.number,seconds:r.time,details:info()}
     },{fps,branch})
     const entry=()=>p.evaluate(()=>{
       const r=runState()
-      return [r.number,r.lives,r.stars,r.credit,G.phase]
+      return [r.number,r.lives,r.stars,r.credit,r.score,G.phase]
     })
     for(const fps of [60,30]){
       const goal=await traverse(fps)
       console.log(fps,'fps home',goal)
-      assert(goal.stage===1&&goal.won&&goal.lives===3+Math.floor(goal.stars/5)&&goal.stars>=5,goal.details)
+      assert(goal.stage===1&&goal.won&&goal.score===5000&&goal.lives===3&&goal.stars>=5,goal.details)
       assert(await p.isVisible('#runNext'))
       await tap('runNext')
-      const officeStart=[2,goal.lives,0,goal.stars%5,'play']
+      const officeStart=[2,goal.lives,0,goal.stars,goal.score,'play']
       assert.deepEqual(await entry(),officeStart)
       const office=await traverse(fps)
       console.log(fps,'fps office',office)
-      assert(office.stage===2&&office.won&&office.lives===3+Math.floor((goal.stars+office.stars)/5)&&office.stars>=5,office.details)
-      assert(!(await p.isVisible('#runNext')))
+      assert(office.stage===2&&office.won&&office.score===10000&&office.lives===4+Math.floor((goal.stars+office.stars)/20)&&office.stars>=5,office.details)
+      const covered=new Set([goal.stage,office.stage])
+      assert.equal(covered.size,await p.locator('#runPicker .runChoice').count(),'A selectable course lacks an input-only route at '+fps+' fps')
+      assert(await p.isVisible('#runNext'))
       if(fps===60)await tap('btnAgain')
       else{
         await tap('btnEndMenu')
+        await tap('adventureEntry')
+        await tap('runLoop')
+        assert.deepEqual(await entry(),[1,office.lives,0,(goal.stars+office.stars)%20,office.score,'play'])
+        await tap('configBtn')
+        await tap('menuBack')
         await tap('adventureEntry')
         await tap('runOffice')
       }
@@ -247,9 +281,9 @@ async function run(){
         frames1(60)
       },fps)
       assert.equal(await p.textContent('#btnAgain'),'從第一關重來')
-      assert.deepEqual(await entry(),[2,0,0,goal.stars%5,'end'])
+      assert.deepEqual(await entry(),[2,0,0,goal.stars,goal.score,'end'])
       await tap('btnAgain')
-      assert.deepEqual(await entry(),[1,3,0,0,'play'])
+      assert.deepEqual(await entry(),[1,3,0,0,0,'play'])
       assert(await p.evaluate(()=>!HomeRun.hit&&!HomeRun.falling&&$('runFall').hidden&&player.group.visible))
       console.log('PASS',fps,'fps office immunity, hit, fall, single deduction, delayed game over and clean restart')
     }
@@ -313,52 +347,69 @@ async function run(){
     assert.equal(await p.textContent('#btnAgain'),'從第一關重來')
     const lost=await state()
     assert(!lost.won&&lost.phase==='end'&&lost.save.stars>=4,JSON.stringify(lost))
-    console.log('PASS missed jumps, respawn at flag, chest, moving platform, stomp, game over and prior record')
+    console.log('PASS missed jumps, respawn at checkpoint, chest, moving platform, stomp, game over and prior record')
     await tap('btnAgain')
     const reset=await state()
     assert.deepEqual([reset.lives,reset.stars,reset.at,reset.p,reset.phase],[3,0,0,[-3,3.42,26.1],'play'])
     assert.equal(await p.textContent('#btnAgain'),'再玩一次')
-    assert.equal(await p.textContent('#runBonus'),'再 5 星 +1 命')
+    assert.match(await p.textContent('#runBonus'),/20/)
     const take=i=>p.evaluate(i=>{
       const {x,y,z}=runState().items[i].obj.position
       put(x,y-.32,z);frames1(2)
     },i)
     for(let i=0;i<5;i++)await take(i)
-    assert.equal((await state()).lives,4)
-    assert.match(await p.textContent('#runBonus'),/獎勵 \+1 命/)
+    assert.equal((await state()).lives,3)
     await fall()
     const afterLoss=await state()
-    assert.deepEqual([afterLoss.stars,afterLoss.lives],[5,3])
+    assert.deepEqual([afterLoss.stars,afterLoss.lives],[5,2])
     await take(4)
-    assert.equal((await state()).lives,3)
+    assert.equal((await state()).lives,2)
     assert.equal((await state()).stars,5)
-    await fall();await fall();await fall()
+    await fall();await fall()
     await frames(60)
     assert.equal((await state()).lives,0)
     assert.equal(await p.textContent('#btnAgain'),'從第一關重來')
     await tap('btnAgain')
-    console.log('PASS 5 stars give an extra life, no duplicate rewards after respawn, zero lives resets to 1-1')
-    const missed=await p.evaluate(()=>{
-      const r=runState(),missed=[]
+    console.log('PASS no early or duplicate star rewards after respawn, zero lives resets to 1-1')
+    const fullStars=()=>p.evaluate(()=>{
+      const r=runState(),initialLives=r.lives
       for(const [i,s] of r.items.entries()){
         const {x,y,z}=s.obj.position
         put(x,y-.32,z);frames1(2)
-        if(s.obj.visible||r.lives!==3+Math.floor((i+1)/5))missed.push(i)
-        if(i===9&&$('runBonus').textContent!=='滿星！+1 命')throw Error('Missing final award')
+        const expected=initialLives+Math.floor((r.credit+i+1)/20)
+        if(s.obj.visible||r.stars!==i+1||r.lives!==expected)
+          throw Error('Missed star or wrong award '+[r.number,i+1,r.credit,r.stars,r.lives,expected])
+        if(expected>initialLives&&!$('runBonus').textContent.includes('+1 命'))throw Error('Missing star bonus')
         if($('runLives').textContent!==r.lives+' 命')throw Error('Wrong life count')
       }
-      put(.55,5.18,-28.55);frames1(53)
-      return missed
     })
-    assert.deepEqual(missed,[])
-    assert.equal((await state()).lives,5)
+    const finishFromBase=()=>p.evaluate(()=>{
+      const r=runState()
+      put(...r.arch.position.toArray());frames1(2);climbFinish()
+      frames1(53)
+    })
+    await fullStars()
+    await finishFromBase()
+    assert.equal((await state()).lives,3)
     assert.equal(await p.textContent('#btnAgain'),'再玩一次')
     assert.equal((await state()).save.stars,10)
+    await tap('runNext')
+    assert.deepEqual(await entry(),[2,3,0,10,5000,'play'])
+    await fullStars()
+    await take(9)
+    assert.deepEqual(await entry(),[2,4,10,10,5000,'play'])
+    await finishFromBase()
+    assert.deepEqual(await entry(),[2,5,10,10,10000,'end'])
+    await tap('runNext')
+    assert.deepEqual(await entry(),[1,5,0,0,10000,'play'])
+    await finishFromBase()
+    assert.deepEqual(await entry(),[1,5,0,0,15000,'end'])
+    console.log('PASS 20 stars and 10000 pole points give one life each, both carried into next loop')
     await tap('btnEndMenu')
     await tap('adventureEntry')
     await tap('runHome')
     await p.waitForFunction(()=>window.HomeRun?.active)
-    await p.evaluate(()=>{put(.55,5.18,-28.55);frames1(53)})
+    await finishFromBase()
     assert((await state()).won&&(await state()).stars===0)
     await tap('btnEndMenu')
     assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.1')).seconds),4.5)
