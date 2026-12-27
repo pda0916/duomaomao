@@ -27,7 +27,7 @@
     ["mugen","無限列車","爬上站房，跳上車頂"],
     ["infinity","無限城","穿越三層迴廊，挑戰最後的旗桿"]
   ];
-  const last=courses.length-1;
+  const last=courses.length-1,refillSeconds=30;
   let level=null;
   function read(number=1){
     try{
@@ -64,7 +64,7 @@
     if(art)for(const key of Object.keys(paintParts))applyPaintData(paintParts[key],art[key]);
   }
   function help(box){
-    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。<br>閃電罐補 6 發。點畫面瞄準，按「發射」或 E 射擊。也可拖曳發射鍵，放開射擊。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>終點只能跳一次，朝旗桿助跑再跳會更高。跳到最高點自動計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
+    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。<br>每罐加 '+refillSeconds+' 秒，剩餘時間帶到下一關。點畫面瞄準，點按單發，按住發射鍵或 E 連發。拖曳發射鍵可邊射邊瞄準。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>終點只能跳一次，朝旗桿助跑再跳會更高。跳到最高點自動計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
     const balance=document.createElement("b");
     balance.textContent="累計 "+level.score+" 分　★ "+(level.credit+level.stars)%starsPerLife+" / "+starsPerLife;
     box.firstElementChild.append(document.createElement("br"),balance);
@@ -987,7 +987,7 @@
     setupCourse(r,{
       start:[8.43,.86,7.53],goal:[-.72,deck,3.66],chest:[-4.79,deck,-6.95],
       checks:[[8.43,roof,4.01],[8.43,roof,-3.4],[5,deck,-6.92],[-.73,deck,-6.9]],
-      hints:["跳上貨箱，貼著車站按爬","沿屋脊射擊，走到箭頭左轉","二段跳到樓梯，再往上走","沿天橋左轉，補滿彈藥","沿車頂往車頭跑，跳過排風口"],
+      hints:["跳上貨箱，貼著車站按爬","沿屋脊射擊，走到箭頭左轉","二段跳到樓梯，再往上走","沿天橋左轉，補充連發時間","沿車頂往車頭跑，跳過排風口"],
       stars:[[8.43,1.49,5.56],[8.43,roof,3.3],[8.43,roof,.13],[8.43,roof,-3.38],[5,.72,-3.38],
         [5,deck,-6.9],[2.51,deck,-6.9],[-.73,deck,-4.18],[-.73,2.86,-1.53],[-.73,deck,.95]],
       ammo:[[8.43,.86,7.21],[8.43,roof,3.28],[8.43,roof,-2.57],[5,deck,-6.9],[-.73,deck,-6.9],[-.73,2.86,-1.53]],
@@ -1142,7 +1142,7 @@
     return best.entries?.[n];
   }
   function nextEntry(r){
-    return {lives:r.lives,credit:(r.credit+r.stars)%starsPerLife,score:r.score};
+    return {lives:r.lives,credit:(r.credit+r.stars)%starsPerLife,score:r.score,ammo:r.ammo};
   }
   function open(){
     const carry=continuation();
@@ -1203,7 +1203,8 @@
     const root=new THREE.Group();
     root.name="home-run-"+number;
     level={root,previous,office,number,carry,name,team,waiting:!!team,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
-      ammo:0,shots:[],shotKills:0,fireAt:0,warningAt:0,airTime:0,
+      ammo:Number.isFinite(carry?.ammo)?Math.max(0,carry.ammo):0,
+      shots:[],shotKills:0,fireAt:0,warningAt:0,airTime:0,
       lives:carry?.lives??startingLives,credit:carry?.credit??0,score:carry?.score??0,flagScore:0,pole:null,bonusFor:0,stomps:0,
       treasure:false,checkpoint:office?[0,1,0]:[-3,3.42,26.1],at:0,shown:new Set(),slot:read().slot,tip:0};
     setStage(level);
@@ -1261,6 +1262,7 @@
       text=(r.flagScore===maxFlagScore?"登頂":"旗桿")+" +"+r.flagScore+" 分　·　累計 "+r.score+" 分\n"+text;
       text+="\n"+current.toFixed(1)+" 秒　·　"+(saved?"最高 ★ "+best+"/10":"本次未能儲存");
       text+="\n"+(bonus?"獎勵 +"+bonus+" 命　":"")+"再 "+(scorePerLife-r.score%scorePerLife)+" 分或 "+(starsPerLife-carry.credit)+" 星 +1 命";
+      if(r.ammo)text+="　·　連發 "+Math.ceil(r.ammo)+" 秒";
       updateRunBadge();
     }else{
       save({officeEntry:null,entries:{},nextRound:null});
@@ -1290,7 +1292,7 @@
     }
     endGame(won,won?r.name+"・全隊過關！":"全隊生命用完了",
       (won?who+" 跳上旗桿　+"+points+" 分":"從第一關重新挑戰，每人 3 條命。")+"\n"+note+
-      (won?"\n累計 "+r.score+" 分　·　下一關 "+r.lives+" 命":""));
+      (won?"\n累計 "+r.score+" 分　·　下一關 "+r.lives+" 命"+(r.ammo?"　·　連發 "+Math.ceil(r.ammo)+" 秒":""):""));
     return nextEntry(r);
   }
   function collect(r){
@@ -1569,7 +1571,9 @@
   function beginAim(e){
     if(e.button!==0||!canAim()||level.drag)return;
     ensureAudio();
-    level.drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:level.sightX*innerWidth,sy:level.sightY*innerHeight};
+    // Leave a short window for the original drag-and-release single shot.
+    level.drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:level.sightX*innerWidth,sy:level.sightY*innerHeight,
+      repeatAt:level.time+.15,repeating:false};
     try{$("btnAction").setPointerCapture(e.pointerId)}catch{}
     sight.classList.add("adjusting");
   }
@@ -1589,10 +1593,22 @@
   $("btnAction").addEventListener("pointermove",dragAim);
   $("btnAction").addEventListener("pointerup",e=>{
     if(e.pointerId!==level?.drag?.id)return;
-    dragAim(e);cancelAim();fire();
+    const single=!level.drag.repeating;
+    dragAim(e);cancelAim();
+    if(single)fire();
   });
   for(const event of ["pointercancel","lostpointercapture"])
     $("btnAction").addEventListener(event,e=>{if(e.pointerId===level?.drag?.id)cancelAim()});
+
+  window.addEventListener("blur",cancelAim);
+  function heldFire(r){
+    const drag=r.drag;
+    if(drag&&r.time>=drag.repeatAt){
+      const first=!drag.repeating;
+      drag.repeating=true;
+      if(first||r.ammo)fire();
+    }else if(keys.e&&r.ammo)fire();
+  }
 
   // Slab intersection returns the entry distance, or Infinity on a miss.
   // The same solid faces used for landing stop both the sight and the shot.
@@ -1723,8 +1739,14 @@
     showAmmo(r);
   }
   function showAmmo(r){
-    r.counter.textContent="彈藥 "+r.ammo;
-    $("btnAction").classList.toggle("empty",!r.ammo);
+    const seconds=Math.ceil(r.ammo);
+    if(seconds===r.shownSeconds)return;
+    r.shownSeconds=seconds;
+    r.counter.textContent=seconds+" 秒";
+    r.counter.previousElementSibling.textContent=seconds?"連發":"發射";
+    const button=$("btnAction");
+    button.classList.toggle("empty",!seconds);
+    button.classList.toggle("runLow",seconds>0&&seconds<=5);
   }
   function supplies(r){
     const box=HomeRunArt.ammo();box.scale.setScalar(.78);
@@ -1754,8 +1776,7 @@
     const r=level;
     if(!canAim()||r.time<r.fireAt)return false;
     if(!r.ammo){
-      tip("找藍色閃電罐，補 6 發",1.4);
-      r.fireAt=r.time+.20;
+      tip("撿藍色閃電罐，連發 +"+refillSeconds+" 秒",1.4);
       tone(220,82,.05,"triangle",.12);
       return false;
     }
@@ -1773,7 +1794,6 @@
     // Also test the short segment from the shoulder. A muzzle sticking
     // through a wall must not start the shot on the far side.
     const blocked=blockedMuzzle(from);
-    r.ammo--;showAmmo(r);
     r.fireAt=r.time+.18;
     r.bolt.position.copy(from);r.bolt.lookAt(aimVector.copy(from).add(dir));r.bolt.visible=true;
     r.shots.push({from,dir,blocked,start:r.time,travel:0});
@@ -1782,7 +1802,10 @@
     tone(1080,190,.105,"triangle",.075);
     return true;
   }
-  function updateAmmo(r,p){
+  function updateAmmo(r,p,dt){
+    // Only live play consumes the bonus. A fresh pickup contributes its full
+    // duration after this frame, even if the previous charge just expired.
+    if(r.ammo)r.ammo=r.ammo>dt+1e-8?r.ammo-dt:0;
     for(const {obj,y,hover} of r.pickups){
       if(!obj.visible)continue;
       obj.position.y=hover+(r.reduced?0:.041*Math.sin(r.time*3));
@@ -1790,12 +1813,13 @@
       obj.rotateX(.29);
       if(!r.reduced)obj.rotateY(.35*Math.sin(r.time*2));
       if(Math.hypot(p.x-obj.position.x,p.z-obj.position.z)>.51||Math.abs(p.y+.4-y)>.98)continue;
-      obj.visible=false;r.ammo+=6;showAmmo(r);
+      obj.visible=false;r.ammo+=refillSeconds;
       burst(obj.position.clone(),aqua,10,.8);
       tone(360,680,.07,"triangle",.16);
       tone(710,1330,.12,"sine",.14,.065);
-      if(r.tip<1||r.number<=2)tip("點畫面瞄準，再按發射",1.8);
+      if(r.tip<1||r.number<=2)tip("連發 +"+refillSeconds+" 秒，按住可連射",1.8);
     }
+    showAmmo(r);
     const shot=r.shots[0];
     if(!shot)return;
     // Sweep the whole segment travelled since the last frame. Direction
@@ -2027,7 +2051,7 @@
       p.y>=b.maxY&&p.x>=b.minX-.01&&p.x<=b.maxX+.01&&p.z>=b.minZ-.01&&p.z<=b.maxZ+.01))){
       lose(r);return;
     }
-    landing(r,dt);updateAmmo(r,p);
+    landing(r,dt);updateAmmo(r,p,dt);
     spring(r);
     for(const [i,s] of r.items.entries()){
       const m=s.obj;
@@ -2066,6 +2090,7 @@
     enemies(r,dt);
     if(r.loss||G.phase!=="play")return;
     holdBlaster(r);
+    heldFire(r);
     updateEffects(r);
     approachPole(r);
     const floor=supportHeight(p.x,p.z,p.y+.05,true);

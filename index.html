@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" async src="arena.js?v=1219-402"></script>
+<script id="arenaLoader" async src="arena.js?v=1219-403"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-402">
+<meta name="build-version" content="1219-403">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -538,7 +538,7 @@ if(!wifiEntry){
     const script=document.createElement("script");
     script.async=true;
     script.fetchPriority="low";
-    script.src="game-assets.js?v=1219-402";
+    script.src="game-assets.js?v=1219-403";
     document.head.append(script);
   }
   window.assetBoot={invite,menuReady,failed:()=>problem(true)};
@@ -1480,7 +1480,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-402</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-403</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -2411,7 +2411,8 @@ body.homeRun #hud #btnAction{display:flex!important;align-items:center;justify-c
  border:3px solid #d1fdff;color:white;background:radial-gradient(circle at 37% 15%,#31d7ff,#1479d6 65%,#194590);
  box-shadow:0 4px 14px #021b4a66,inset 0 -5px 0 #0b305230;text-shadow:0 2px 3px #0c3159;touch-action:none}
 body.homeRun #hud #btnAction.empty{border-color:#cad9e8aa;background:#14213fbb;color:#e3ebf5}
-body.homeRun #hud #btnAction small{font-size:14px;font-weight:900;pointer-events:none;color:#ffdf82}
+body.homeRun #hud #btnAction small{font-size:14px;font-weight:900;pointer-events:none;color:#ffdf82;font-variant-numeric:tabular-nums;white-space:nowrap}
+body.homeRun #hud #btnAction.runLow small{color:#fff;background:#a23035;border-radius:8px;padding:0 6px}
 body.homeRun #hud #btnAction b{pointer-events:none}
 body.homeRun #hud #btnAction svg{width:59%;height:29%;pointer-events:none;filter:drop-shadow(0 1px 1px #00235488)}
 @media(max-height:580px){body.homeRun #hud #btnAction{width:72px;height:72px;right:calc(42px + env(safe-area-inset-right,0px))}}
@@ -20802,7 +20803,7 @@ window.addEventListener("keydown",function(e){
     if(!e.repeat)cycleHideGun();
     return;
   }
-  if(!duel&&G.multi&&G.mpRole==="seeker"&&e.key.toLowerCase()==="e"&&e.repeat&&!keys.e)return;
+  if((G.mode==="adventure"||(!duel&&G.multi&&G.mpRole==="seeker"))&&e.key.toLowerCase()==="e"&&e.repeat&&!keys.e)return;
   keys[e.key.toLowerCase()]=true;
   if(e.key===" " && !e.repeat){
     ensureAudio();
@@ -21256,7 +21257,7 @@ async function openAdventure(team=false){
       const load=(name,ready)=>new Promise((ok,fail)=>{
         if(ready)return ok();
         const script=document.createElement("script");
-        script.src=name+".js?v=1219-402";
+        script.src=name+".js?v=1219-403";
         const timer=setTimeout(()=>{script.remove();fail(Error(name))},15000);
         script.onload=()=>{clearTimeout(timer);ok()};
         script.onerror=()=>{clearTimeout(timer);script.remove();fail(Error(name))};
@@ -26376,7 +26377,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-402）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-403）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -33142,7 +33143,7 @@ $("resumeGame").addEventListener("touchend",function(e){
 $("menuBack").onclick=function(){resumePlay();$("btnMenu").click();};
 document.addEventListener("visibilitychange",function(){
   if(document.hidden){
-    bgHiddenAt=Date.now();if(duel||paintMode||joyId!==null)stopInput();
+    bgHiddenAt=Date.now();if(duel||paintMode||joyId!==null||G.mode==="adventure")stopInput();
     if((!G.multi||mp.soloBattle)&&activePlay()) settings();
   }else if(bgHiddenAt){
     /* 背景經過的時間不算暫停：把暫停起點往後推，恢復時只扣前景暫停 */
@@ -33818,21 +33819,21 @@ document.addEventListener("DOMContentLoaded",()=>{
 window.assetBoot?.menuReady()
 })()
 </script>
-<script src="water-bank.js?v=1219-402" async></script>
-<script src="scene-audio.js?v=1219-402" async></script>
-<script src="scene-bank.js?v=1219-402" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-402" media="print" onload="this.media='all'">
-<script src="wifi-game.js?v=1219-402" defer></script>
-<script src="wifi-offline.js?v=1219-402" defer></script>
-<script src="wifi-link.js?v=1219-402" defer></script>
-<script src="wifi.js?v=1219-402" defer></script>
+<script src="water-bank.js?v=1219-403" async></script>
+<script src="scene-audio.js?v=1219-403" async></script>
+<script src="scene-bank.js?v=1219-403" async fetchpriority="low"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-403" media="print" onload="this.media='all'">
+<script src="wifi-game.js?v=1219-403" defer></script>
+<script src="wifi-offline.js?v=1219-403" defer></script>
+<script src="wifi-link.js?v=1219-403" defer></script>
+<script src="wifi.js?v=1219-403" defer></script>
 
 
 
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-402";
+  var BUILD="1219-403";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

@@ -84,6 +84,34 @@ async function jumpToFlag(p){
   await tap(p,'btnJump')
 }
 
+// Hold only the guest's second-stage acknowledgement. Keep the real desk,
+// loading screen and game loop running until both clients have been checked.
+async function gateOfficeReady(p){
+  await p.evaluate(()=>{
+    const connect=RunLink.connect
+    RunLink.connect=(...args)=>{
+      const link=connect(...args),send=link.send
+      link.send=(msg,motion)=>{
+        if(msg.op==='ready'&&RunCrew.room?.level===2){
+          window.releaseOffice=()=>{link.send=send;send(msg,motion)}
+          return true
+        }
+        return send(msg,motion)
+      }
+      return link
+    }
+  })
+}
+
+async function frozenAmmo(p){
+  return p.evaluate(async()=>{
+    const r=runState(),ammo=r.ammo
+    for(let i=0;i<4;i++)await new Promise(requestAnimationFrame)
+    if(!r.waiting||r!==runState()||r.ammo!==ammo)throw Error('Timer changed while waiting')
+    return ammo
+  })
+}
+
 async function test(desk,a,b){
   const both=fn=>Promise.all([fn(a),fn(b)])
   const solo=await both(readSolo)
@@ -95,6 +123,7 @@ async function test(desk,a,b){
   assert.match(code,/^[1-9][0-9]{3}$/)
   assert((await a.innerText('#runRoomCode')).includes(code))
   assert(await a.isDisabled('#runStart'))
+  await gateOfficeReady(b)
   await b.locator('#runJoinCode').fill(code)
   await tap(b,'runJoin')
   await both(p=>wait(p,()=>RunCrew.room?.people.length===2))
@@ -116,7 +145,7 @@ async function test(desk,a,b){
     return g?.visible&&g.position.z>z-2&&g.position.z<z-.40
   },[me,z])
   assert.equal(await b.evaluate(()=>runState().ammo),0)
-  await wait(a,()=>runState().ammo===6)
+  await wait(a,()=>runState().ammo>0)
   // Record the outgoing path in the same event as firing, before the game
   // loop removes a fast projectile. Both phones should show that heading.
   const {width,height}=a.viewportSize()
@@ -125,13 +154,16 @@ async function test(desk,a,b){
       const d=runState().shots[0]?.dir
       if(d)window.shotHeading=Math.atan2(d.x,d.z)
     },{once:true})
-    return player.group.rotation.y
+    const r=runState()
+    return {face:player.group.rotation.y,expiry:r.time+r.ammo}
   })
   await a.touchscreen.tap(width*.91,height*.29)
   await tap(a,'btnAction')
-  await wait(a,()=>runState().ammo===5)
+  await wait(a,()=>Number.isFinite(window.shotHeading))
   const heading=await a.evaluate(()=>window.shotHeading)
-  assert(Number.isFinite(heading)&&Math.cos(before-heading)<Math.cos(.25),'Expected a sideways shot')
+  assert(Math.cos(before.face-heading)<Math.cos(.25),'Expected a sideways shot')
+  const expiry=await a.evaluate(()=>runState().time+runState().ammo)
+  assert(Math.abs(expiry-before.expiry)<.05,'Firing must not deduct a round from the timer')
   await both(p=>p.waitForFunction(([id,heading])=>{
     const g=id===RunCrew.room.me?player.group:scene.getObjectByName('run-friend-'+id)
     return g?.visible&&Math.cos(g.rotation.y-heading)>Math.cos(.14)
@@ -140,10 +172,27 @@ async function test(desk,a,b){
   await a.evaluate(()=>{const r=runState();r.foes[0].obj.visible=false;r.team.kill(0)})
   await wait(b,()=>!runState().foes[0].obj.visible)
   assert.equal(await b.evaluate(()=>runState().shotKills),0)
+  // The guest can still collect the first can. Stage the host at a second
+  // pickup to give the two players distinct balances for the next round.
+  await forward(b)
+  await wait(b,()=>runState().ammo>0)
+  await a.evaluate(()=>{
+    const r=runState()
+    playerPos.set(...r.ammoSpots[1])
+    player.group.position.copy(playerPos)
+    r.floor=r.prevY=playerPos.y
+    G.grounded=true;G.climb=G.airJump=false
+    moveVel.x=moveVel.z=G.vy=0
+  })
+  await wait(a,()=>!runState().pickups[1].obj.visible)
+  const extended=await a.evaluate(()=>runState().time+runState().ammo)
+  assert(Math.abs(extended-expiry-30)<.05,'Second can must extend the host timer by 30 seconds')
   console.log('PASS replicated movement, independent pickups and shared patrol removal')
 
   for(const lives of [2,1,0])await fall(b,lives)
   await wait(b,()=>document.body.classList.contains('runWatching'))
+  const spectator=await frozenAmmo(b)
+  assert(spectator>0&&spectator<=30,'Spectator keeps only their own pickup')
   assert.deepEqual(await a.evaluate(()=>[G.phase,runState().lives,HomeRun.waiting]),['play',3,false])
   await jumpToFlag(a)
   await both(p=>wait(p,()=>RunCrew.room?.phase==='result'&&G.phase==='end'&&G.won))
@@ -152,18 +201,28 @@ async function test(desk,a,b){
   assert(result.points>0&&result.points<=5000)
   assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[result.points,result.points])
   assert.deepEqual(await both(readSolo),solo)
+  const carried=await both(frozenAmmo)
+  assert.equal(carried[1],spectator)
+  assert(carried[0]>carried[1]&&carried[0]<=60)
   console.log('PASS three falls to spectator, teammate finishing jump, identical scores, no solo writes')
 
   assert(await b.isDisabled('#runNext'))
   assert(await b.isHidden('#runBackRoom'))
   await tap(a,'runNext')
+  await both(p=>wait(p,()=>RunCrew.room?.phase==='loading'&&runState()?.number===2&&runState().prepared))
+  assert.deepEqual(await both(frozenAmmo),carried,'Each timer must survive settlement and loading')
+  await b.evaluate(()=>window.releaseOffice())
   await both(p=>playing(p,2))
-  for(const p of [a,b]){
-    const next=await p.evaluate(()=>[currentBase,runState().score,runState().lives,runState().foes[0].obj.visible])
+  for(const [i,p] of [a,b].entries()){
+    await wait(p,()=>runState().time>.1)
+    const next=await p.evaluate(()=>[currentBase,runState().score,runState().lives,runState().foes[0].obj.visible,
+      runState().time+runState().ammo])
     assert.equal(next[0],'office2')
     assert.equal(next[1],result.points)
     assert(next[2]>0&&next[3])
+    assert(Math.abs(next[4]-carried[i])<.05,'Countdown resumes only after both players are ready')
   }
+  console.log('PASS individual rapid-fire timers, spectator and loading freeze, next-stage carry')
   await jumpToFlag(b)
   await both(p=>wait(p,()=>G.phase==='end'&&RunCrew.room?.phase==='result'&&G.won))
   assert.equal(await a.evaluate(()=>RunCrew.room.winner),others.me)

@@ -134,7 +134,7 @@ async function test(browser,width,height){
     const s=await step(90,true)
     assert(s.won&&s.phase==='end',JSON.stringify(s))
     const stable=await step(65)
-    assert.deepEqual([stable.score,stable.flag,stable.lives],[s.score,s.flag,s.lives])
+    assert.deepEqual([stable.score,stable.flag,stable.lives,stable.ammo],[s.score,s.flag,s.lives,s.ammo])
     assert(await p.isVisible('#endWrap'))
     return s
   }
@@ -167,14 +167,28 @@ async function test(browser,width,height){
   assert.equal(repeated.score,low.score)
   assert(Math.abs(repeated.height-low.height)<.01,JSON.stringify({low,repeated}))
   await tap('btnAgain')
+  // Walk through a real can, finish the stage, and carry its exact remainder
+  // into Office. Neither the results screen nor replays can mint extra time.
+  await forward()
+  const pickup=await step(31)
+  await touch('touchEnd')
+  assert(pickup.ammo>29&&pickup.ammo<=30,JSON.stringify(pickup))
+  await step(12)
   const high=await summit(5000,3)
+  assert(high.ammo>25&&high.ammo<pickup.ammo)
+  const stock=new Map([[2,high.ammo]])
+  const verifyStock=(number,seconds,firstCan=false)=>{
+    const expected=stock.get(number)+(firstCan?30:0)
+    assert(seconds<=expected&&seconds>expected-.15,JSON.stringify({number,seconds,expected}))
+  }
   assert(Math.abs(high.height-3.6)<.01,JSON.stringify(high))
   await tap('runNext')
   // Replaying a course must restart with its original entry total.
   for(let i=0;i<2;i++){
     const before=await step()
     assert.deepEqual([before.number,before.score,before.lives],[2,5000,3])
-    await summit(10000,4)
+    verifyStock(2,before.ammo)
+    stock.set(3,(await summit(10000,4)).ammo)
     await tap(i===0?'btnAgain':'runNext')
   }
   const maps=['park','canyon','yangmei','market','taipei',
@@ -183,7 +197,8 @@ async function test(browser,width,height){
   for(const [index,map] of maps.entries()){
     const n=index+3
     const s=await step(3)
-    assert.deepEqual([s.number,s.map,s.phase,s.ammo,s.stars],[n,map,'play',[14,15,18,19].includes(n)?6:0,10])
+    assert.deepEqual([s.number,s.map,s.phase,s.stars],[n,map,'play',10])
+    verifyStock(n,s.ammo,[14,15,18,19].includes(n))
     assert.deepEqual([s.score,s.lives],[(n-1)*5000,3+Math.floor((n-1)/2)])
     assert(s.boxes>0&&(n<=11?s.foes>previousFoes:s.foes>=11),JSON.stringify(s))
     previousFoes=s.foes
@@ -194,11 +209,12 @@ async function test(browser,width,height){
     assert.deepEqual(await step(12),paused)
     await tap('resumeGame')
     assert(!(await step()).paused)
-    await summit(n*5000,3+Math.floor(n/2))
+    stock.set(n===19?1:n+1,(await summit(n*5000,3+Math.floor(n/2))).ammo)
     await tap('runNext')
   }
   const next=await step()
   assert.deepEqual([next.number,next.score,next.lives],[1,95000,12])
+  verifyStock(1,next.ammo)
   await launch(true)
   await tap('configBtn')
   const frozen=await step()
@@ -215,6 +231,7 @@ async function test(browser,width,height){
     await tap(choice)
     const saved=await step(4)
     assert.deepEqual([saved.number,saved.score,saved.lives,saved.onPole],[number,score,lives,false])
+    verifyStock(number,saved.ammo,number===19)
     await tap('configBtn')
     await tap('menuBack')
   }
@@ -234,19 +251,20 @@ async function test(browser,width,height){
   const resumed=await step()
   assert.deepEqual([resumed.number,resumed.map,resumed.score,resumed.lives],[8,'harbor',35000,6])
   assert.equal(await p.evaluate(()=>runState().credit),7)
+  assert.equal(resumed.ammo,0,'Legacy saves without a timer load empty')
   await tap('configBtn')
   await tap('menuBack')
   await tap('adventureEntry')
   await tap('runHome')
   const fresh=await step(4)
-  assert.deepEqual([fresh.score,fresh.lives,fresh.onPole,fresh.climb],[0,3,false,false])
+  assert.deepEqual([fresh.score,fresh.lives,fresh.onPole,fresh.climb,fresh.ammo],[0,3,false,false,0])
   await forward(true)
   const moving=await step(6)
   await touch('touchEnd')
   assert(moving.jump&&!moving.onPole&&!moving.climb,JSON.stringify(moving))
   assert.deepEqual(errors,[])
   await p.close()
-  console.log('PASS',width,height,'single jump, repeat taps, standing/run-up',low.flag,high.flag,'19 levels, 95000 points, 12 lives, replay, pause, exit and fresh controls')
+  console.log('PASS',width,height,'single jump, repeat taps, standing/run-up',low.flag,high.flag,'19 levels, 95000 points, 12 lives, ammo carry, replay, pause, exit and fresh controls')
 }
 
 ;(async()=>{

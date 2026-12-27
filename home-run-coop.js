@@ -34,7 +34,7 @@
       '<button class="runWide runPrimary" id="runCreate">建立合作房間</button>'+
       '<div class="runLine runJoin"><input id="runJoinCode" aria-label="四位房號" placeholder="四位房號" inputmode="numeric" maxlength="4" autocomplete="off">'+
       '<button id="runJoin">加入房間</button></div>'+
-      '<div class="runHelp">每人 3 條命，星星和彈藥各自收集。一起打小鬼，任何一人跳上旗桿就全隊過關！</div>'+
+      '<div class="runHelp">每人 3 條命，各自撿星星和閃電罐。每罐連發 +30 秒，可帶到下一關。任何一人跳上旗桿就全隊過關！</div>'+
       '<button class="runBack" id="runModesBack">‹　返回模式選擇</button>';
     $("runName").value=$("mpName").value.trim();
     const max=highest();
