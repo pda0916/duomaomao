@@ -515,7 +515,7 @@
   }
   function beforeMove(dt){
     const r=level;
-    if(!r||G.phase!=="play")return;
+    if(!r||r.fall||G.phase!=="play")return;
     for(const {obj,box,axis,amp,rate,item,origin} of r.slides){
       const next=origin+amp*Math.sin((r.time+dt)*rate);
       const carry=G.grounded&&!G.climb&&Math.abs(playerPos.y-box.maxY)<.015&&
@@ -535,10 +535,125 @@
     if(!level?.edge||G.climb||G.grounded||G.airJump||G.vy>0||G.phase!=="play")return;
     G.grounded=true;level.edge=0;
   }
+  // Once the normal fall threshold is crossed the run pauses, but the
+  // effect still advances on the game clock (including pause / resume).
+  const dropTime=.54,lossTime=.86;
+  function beginFall(r){
+    stopInput();
+    r.edge=0;
+    r.shadow.visible=r.ring.visible=false;
+    tip("",0);
+    camera.updateMatrixWorld(true);
+    const screen=playerPos.clone();screen.y+=.3;screen.project(camera);
+    const node=$("runFall");
+    node.hidden=false;
+    const canvas=node.querySelector("canvas");
+    const fall=r.fall={
+      elapsed:0,node,canvas,ctx:canvas.getContext("2d"),badge:node.querySelector("span"),
+      x:clamp(.5+screen.x*.5,.24,.76),y:clamp(.5-screen.y*.5,.47,.59),
+      facing:player.group.quaternion.clone(),axis:new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,2),
+      offset:new THREE.Vector3(),reduced:matchMedia("(prefers-reduced-motion: reduce)").matches
+    };
+    canvas.style.left=fall.x*100+"%";
+    applyPoseInstant(player,4);
+    tone(830,105,dropTime,"sine",.15);
+    drawFall(fall);
+  }
+  function drawFall(f){
+    const t=Math.min(1,f.elapsed/dropTime),p=Math.max(0,(f.elapsed-dropTime)/(lossTime-dropTime));
+    const wave=Math.sin(t*Math.PI*6),turn=f.reduced?0:1;
+    const y=f.y+(f.reduced?.065*t:.38*t*t-.21*t);
+    const body=player.group;
+    body.visible=t<1;
+    if(body.visible){
+      // Keep the painted 3D character in view in front of the scenery.
+      // The arc is relative to the camera, including when looking straight down.
+      const depth=1.6,span=2*depth*Math.tan(camera.fov*Math.PI/360);
+      const scale=span*.135*(1+.20*Math.sin(Math.PI*t)-.86*t*t);
+      body.quaternion.setFromAxisAngle(f.axis,turn*(.14*wave-4.8*t*t)).multiply(f.facing);
+      body.scale.setScalar(HIDDEN_SCALE*1.55*scale);
+      body.position.set((f.x-.5)*span*camera.aspect,(.5-y)*span,-depth).applyMatrix4(camera.matrixWorld);
+      f.offset.set(0,-.30*scale,0).applyQuaternion(body.quaternion);
+      body.position.add(f.offset);
+      player.armL.rotation.z=-2.22+.55*wave;
+      player.armR.rotation.z=2.22+.55*wave;
+      player.legL.rotation.x=.7*wave;
+      player.legR.rotation.x=-.7*wave;
+    }
+    f.node.style.opacity=String(Math.min(1,(1-p)*2.8));
+    const bounce=1+turn*.18*Math.sin(Math.min(1,t*2.9)*Math.PI);
+    f.badge.style.transform="translate(-50%,-50%) scale("+bounce+")";
+    f.canvas.style.top=(100*y)+"%";
+    const c=f.ctx;
+    if(!c)return;
+    c.setTransform(2,0,0,2,180,180);
+    c.clearRect(-90,-90,180,180);
+    c.lineCap="round";
+    if(t<1){
+      if(f.reduced)return;
+      // Short white streaks stream past on either side as the fall accelerates.
+      for(let i=0;i<8;i++){
+        const x=(i%2?-1:1)*(23+(i*7)%19),z=((i*.37+t*1.9)%1);
+        c.globalAlpha=Math.sin(z*Math.PI)*.93;
+        c.beginPath();c.moveTo(x,22-z*76);c.lineTo(x,15-z*76-t*t*20);
+        c.lineWidth=2.7;c.strokeStyle="#61305888";c.stroke();
+        c.lineWidth=1.7;c.strokeStyle="#fff";c.stroke();
+      }
+      return;
+    }
+    const spread=1-(1-p)*(1-p);
+    c.globalAlpha=1-p;
+    c.lineWidth=4*(1-p);c.strokeStyle="#ffdd88";
+    c.beginPath();c.arc(0,0,10+spread*46,0,Math.PI*2);c.stroke();
+    for(let i=0;i<9;i++){
+      const a=i*Math.PI*2/9,d=8+spread*(24+5*(i%3));
+      c.beginPath();c.arc(Math.cos(a)*d,Math.sin(a)*d*.76-7*p,(1-p)*(i%2?12:16),0,Math.PI*2);
+      c.fillStyle=i%2?"#ffe9c8":"#fff";c.fill();
+    }
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI/3+.21,d=19+spread*(i%2?56:48);
+      c.save();c.translate(Math.cos(a)*d,Math.sin(a)*d-6*p);c.rotate(a+2*p);
+      c.beginPath();
+      for(let k=0;k<8;k++){
+        const radius=(k%2?3.8:11)*(1-p*.6);
+        c.lineTo(Math.sin(k*Math.PI/4)*radius,Math.cos(k*Math.PI/4)*radius);
+      }
+      c.closePath();c.strokeStyle="#aa491a";c.lineWidth=2;c.stroke();
+      c.fillStyle="#ffda4d";c.fill();c.restore();
+    }
+  }
+  function clearFall(r){
+    const f=r.fall;
+    if(!f)return;
+    f.node.hidden=true;
+    r.fall=null;
+    player.group.quaternion.copy(f.facing);
+    player.group.position.copy(playerPos);
+    player.group.scale.setScalar(HIDDEN_SCALE*1.55);
+    player.group.visible=true;
+    applyPoseInstant(player,0);
+  }
+  function advanceFall(r,dt){
+    const f=r.fall;
+    if(f.elapsed<dropTime&&f.elapsed+dt>=dropTime)tone(210,56,.16,"triangle",.23);
+    f.elapsed+=dt;
+    if(f.elapsed<lossTime){drawFall(f);return}
+    if(!r.lives)finish(false);
+    clearFall(r);
+    if(!r.lives){
+      r.fallen=true;
+      player.group.visible=false;
+      return;
+    }
+    spawn();
+    tip(r.at?"從小旗繼續":"回到起點",1.2);
+  }
   function lose(r,fell){
-    r.lives--;r.bonusFor=0;hud();sfxWrong();
+    r.lives--;r.bonusFor=0;hud();
+    if(fell){beginFall(r);return}
+    sfxWrong();
     if(!r.lives){finish(false);return}
-    spawn();tip((fell?"掉落":"撞到小鬼")+" −1 命，"+(r.at?"從小旗繼續":"回到起點"),1.6);
+    spawn();tip("撞到小鬼 −1 命，"+(r.at?"從小旗繼續":"回到起點"),1.6);
   }
   function enemies(r,dt){
     const p=playerPos;
@@ -584,6 +699,7 @@
   function tick(dt){
     const r=level;
     if(!r||G.phase!=="play")return;
+    if(r.fall){advanceFall(r,dt);return}
     r.time+=dt;
     if(r.bonusFor>0&&(r.bonusFor-=dt)<=0)bonusLabel();
     if(r.tip>0&&(r.tip-=dt)<=0)$("runTip").textContent="";
@@ -640,6 +756,7 @@
   function view(dt){
     const r=level,p=playerPos;
     if(!r)return;
+    if(r.fall||r.fallen)return;
     const a=r.follow;
     let lead=p.z>-2?1:p.z>-8?-1:p.z>-12?0:p.z>-17?1:-1;
     if((p.z>-4.5&&(p.x>4.8||p.z<-1.8))||
@@ -680,7 +797,7 @@
     if(fpHand)fpHand.visible=false;
   }
   $("runRecenter").onclick=()=>{
-    if(!level||G.phase!=="play")return;
+    if(!level||level.fall||G.phase!=="play")return;
     camYaw=camYawSm=eyeTilt=eyeSm=0;
     level.manual=false;
     G.hideDistTarget=1.5;
@@ -688,6 +805,7 @@
   function exit(restoreMap=true){
     const r=level;
     if(!r)return;
+    clearFall(r);
     level=null;
     $("runNext").hidden=true;
     $("btnAgain").textContent="再玩一次";
@@ -724,5 +842,5 @@
     if(level.office&&G.won)changeTo(2,level.carry);
     else changeTo(1,null);
   }
-  window.HomeRun={start,open,exit,restart,help,tick,view,beforeMove,lateJump,get active(){return !!level}};
+  window.HomeRun={start,open,exit,restart,help,tick,view,beforeMove,lateJump,get falling(){return !!level?.fall},get active(){return !!level}};
 })();

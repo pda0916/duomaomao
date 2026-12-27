@@ -52,6 +52,32 @@ async function run(){
           if(frameErrorShown)throw Error($('err').textContent)
         }
       }
+      // Observe each frame from the fall threshold until respawn or game over.
+      // This also checks the final life, when the end panel must wait for the effect.
+      window.checkFall=(fps=60)=>{
+        const r=runState(),lives=r.lives-1,stars=r.stars,body=player.group
+        const frame=()=>frames1(1,1/fps)
+        for(let i=0;i<2*fps&&!HomeRun.falling;i++)frame()
+        keys.d=false
+        if(!HomeRun.falling)throw Error("Never entered fall state at "+playerPos.toArray())
+        const y=body.position.y,scale=body.scale.y
+        let count=0,sank=false,vanished=false,notice=false
+        while(HomeRun.falling&&count<fps*2){
+          if(G.phase!=='play'||r.lives!==lives||r.stars!==stars||!$('endWrap').classList.contains('hidden'))
+            throw Error("Competing state during fall "+[G.phase,r.lives,r.stars])
+          if(!body.visible||body.scale.y<scale*.8)vanished=true
+          if(body.visible&&body.position.y<y-.1)sank=true
+          if(!$('runFall').hidden&&/−1\s*命/.test($('runFall').textContent))notice=true
+          frame()
+          count++
+        }
+        if(count<fps*.36||HomeRun.falling||!notice||!sank||!vanished)
+          throw Error("Missing death effect "+JSON.stringify({count,fps,notice,sank,vanished}))
+        if(r.lives!==lives||r.stars!==stars||G.phase!==(lives?'play':'end')||!$('runFall').hidden)
+          throw Error("Bad fall result "+[G.phase,r.lives,r.stars])
+        if(lives&&(!body.visible||!G.grounded||Math.hypot(...r.checkpoint.map((v,i)=>v-playerPos.getComponent(i)))>.01))
+          throw Error("Missed checkpoint respawn "+playerPos.toArray())
+      }
     })
     const tap=id=>p.tap('#'+id)
     // Use actual movement, jump and climb input. Never move the player or unlock the gate from this test.
@@ -171,20 +197,20 @@ async function run(){
       }
       assert.deepEqual(await entry(),officeStart)
       // Walk off the office starting platform until no lives remain.
-      await p.evaluate(()=>{
+      await p.evaluate(fps=>{
         const r=runState()
         for(let n=r.lives;n>0;n--){
           keys.d=true
-          frames1(115)
-          keys.d=false
-          if(r.lives!==n-1)throw Error("Missed office fall at "+playerPos.toArray())
+          checkFall(fps)
         }
         frames1(60)
-      })
+      },fps)
       assert.equal(await p.textContent('#btnAgain'),'從第一關重來')
       assert.deepEqual(await entry(),[2,0,0,goal.stars%5,'end'])
       await tap('btnAgain')
       assert.deepEqual(await entry(),[1,3,0,0,'play'])
+      assert(await p.evaluate(()=>!HomeRun.falling&&$('runFall').hidden&&player.group.visible))
+      console.log('PASS',fps,'fps office fall, single deduction, delayed game over and clean restart')
     }
     for(const branch of ['pans','entry','stairs']){
       console.log('PASS home branch',branch,await traverse(60,branch))
@@ -212,7 +238,7 @@ async function run(){
       put(-3.35,2.39,-5.96);frames1(2)
     })
     const fall=()=>p.evaluate(()=>{
-      put(-1.81,2.38,-9.17);frames1(40)
+      put(-1.81,2.38,-9.17);checkFall()
     })
     await fall()
     const recovered=await state()
@@ -242,6 +268,7 @@ async function run(){
         r.immunity=0
         put(enemy.x,2.80,enemy.obj.position.z)
         frames1(1)
+        if(HomeRun.falling||!$('runFall').hidden)throw Error("Enemy contact triggered falling")
         return r.lives
       })
       assert.equal(lives,expected)

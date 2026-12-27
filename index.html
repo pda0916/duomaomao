@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" async src="arena.js?v=1219-391"></script>
+<script id="arenaLoader" async src="arena.js?v=1219-392"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-391">
+<meta name="build-version" content="1219-392">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -538,7 +538,7 @@ if(!wifiEntry){
     const script=document.createElement("script");
     script.async=true;
     script.fetchPriority="low";
-    script.src="game-assets.js?v=1219-391";
+    script.src="game-assets.js?v=1219-392";
     document.head.append(script);
   }
   window.assetBoot={invite,menuReady,failed:()=>problem(true)};
@@ -899,6 +899,16 @@ body.fighting.preparing #hud:not(.battleOut) #aimGuide{
       <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M24 6a12 12 0 1 0 4 10M24 2v7h-7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 9 22 23 16 20 10 23Z" fill="#ffdb72"/></svg>
     </button>
     <div id="runTip" role="status"></div>
+    <div id="runFall" hidden>
+      <canvas width="360" height="360" aria-hidden="true"></canvas>
+      <span role="status">
+        <svg viewBox="0 0 40 36" aria-hidden="true">
+          <path d="M17 6C7-5-5 9 5 20L16 31 14 22 20 16 14 12Z" fill="#ff5672"/>
+          <path d="M23 6C36-4 43 11 35 20L21 33 20 23 26 16 20 11Z" fill="#ff7891"/>
+          <path d="M6 13Q6 7 11 7M27 7Q31 5 34 10" fill="none" stroke="white" stroke-linecap="round" stroke-width="2.5"/>
+        </svg>−1 命
+      </span>
+    </div>
   </div>
   <div id="topbar"><span id="objective">準備開始</span><span id="timer">--</span><span id="counter"></span></div>
   <div id="headHp" aria-hidden="true" hidden></div>
@@ -1464,7 +1474,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-391</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-392</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -2256,6 +2266,14 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 #runStars span{font-size:1.4em;line-height:.72;color:#ffd34a;-webkit-text-stroke:.7px #fff498}
 #runTip{left:50%;top:calc(var(--runTop) + 78px);transform:translateX(-50%);font-size:clamp(13px,3.8vw,16px);white-space:nowrap;border-radius:12px;color:#fff4d9}
 #runTip:empty{display:none}
+#runFall{position:absolute;inset:0;overflow:hidden;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 43%,#b80f3426 76%,#ae183c61)}
+#runFall canvas{position:absolute;display:block;width:clamp(136px,26vh,210px);height:auto;transform:translate(-50%,-50%)}
+#runFall span{position:absolute;left:50%;top:34%;display:flex;align-items:center;gap:7px;
+  font:1000 clamp(24px,6.6vw,34px)/1.1 system-ui;color:#fff;padding:7px 17px 8px 12px;
+  border-radius:40px;border:2px solid #ffacaa;background:linear-gradient(#972344,#630f32);
+  box-shadow:0 4px 0 #490d2c,0 6px 18px #41111c55;text-shadow:0 2px 1px #57112a;white-space:nowrap}
+#runFall svg{width:1.22em;fill:none;stroke:#ffead9;stroke-width:1.6;stroke-linejoin:round}
 #runRecenter{position:absolute;pointer-events:auto;touch-action:none;right:10px;top:calc(var(--runTop) + 46px);
   width:44px;height:44px;border-radius:50%;border:1px solid #fff7;background:#1b2038dc;color:#fff;padding:7px;box-shadow:0 2px 6px #0003}
 #runRecenter:active{background:#0c766e}
@@ -20705,6 +20723,7 @@ function inThumbArea(e){
   return true;
 }
 function joyStart(e){
+  if(G.mode==="adventure"&&HomeRun.falling)return false;
   if(joyId!==null||e.button!==0||!activePlay()||paused||G.mpFound||G.endPending||
      !$("options").hidden||document.hidden||(G.multi&&G.mpRole==="seeker"&&G.phase==="hidePhase"))return false;
   const r=joyEl.getBoundingClientRect();
@@ -20762,6 +20781,7 @@ function zoomBy(factor){
   else camDist=clamp(camDist*factor,2.8,5.6);
 }
 function gamePointerDown(e){
+  if(G.mode==="adventure"&&HomeRun.falling)return;
   const split=splitThumbTouch(e);
   if(inThumbArea(e)&&(joyStart(e)||split))return;
   // 左拇指落在搖桿旁時，右手仍能轉向。保留上方與右側的雙指縮放。
@@ -21090,7 +21110,7 @@ async function openAdventure(){
       const load=(name,ready)=>new Promise((ok,fail)=>{
         if(ready)return ok();
         const script=document.createElement("script");
-        script.src=name+".js?v=1219-391";
+        script.src=name+".js?v=1219-392";
         const timer=setTimeout(()=>{script.remove();fail(Error(name))},15000);
         script.onload=()=>{clearTimeout(timer);ok()};
         script.onerror=()=>{clearTimeout(timer);script.remove();fail(Error(name))};
@@ -21536,7 +21556,8 @@ function endGame(won, title, text){
   $("endText").textContent=text;
   const winners=G.mode==="adventure"?null:singleWinners(won);
   const _shotMs=winners?showWinnerShots(winners.list,winners.perfect):0;
-  afterPlay(function(){ if(G.phase==="end")$("endWrap").classList.remove("hidden"); }, _shotMs?(_shotMs+250):(won?700:900));
+  const endDelay=G.mode==="adventure"&&HomeRun.falling?100:_shotMs?_shotMs+250:won?700:900;
+  afterPlay(function(){ if(G.phase==="end")$("endWrap").classList.remove("hidden"); },endDelay);
   if(won){
     sfxWin();
     var p=player.group.visible?playerPos.clone():new THREE.Vector3(0,1,0);
@@ -22683,6 +22704,7 @@ function updateSpinCarry(){
   }
 }
 function pressJump(){
+  if(G.mode==="adventure"&&HomeRun.falling)return;
   if(duel&&!duelReady())return;
 
   ensureAudio();
@@ -22761,6 +22783,7 @@ function mantleDuelTop(input){
 /* 爬：靠近牆壁/樹/柱子/家具按「爬」抓住表面，搖桿上下左右移動位置，
    爬到頂自動站上頂面；再按一次「放手」掉下來。躲的人和鬼都可以爬。 */
 function pressClimb(){
+  if(G.mode==="adventure"&&HomeRun.falling)return;
   if(duel&&!duelReady())return;
   ensureAudio();
   if(!activePlay()||paused||G.mpFound) return;
@@ -26194,7 +26217,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-391）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-392）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -32090,6 +32113,7 @@ function resolvePlayerPoseCollision(){
   player.group.position.copy(playerPos);
 }
 function updatePlayer(dt){
+  if(G.mode==="adventure"&&HomeRun.falling)return;
   const inp=inputVector();
   /* 躲藏不用按按鈕：白色小人走到想躲的位置、站穩約 1 秒就自動躲好，
      旁邊出現小調色盤；躲藏時間內想換位置直接走，站好再自動躲好 */
@@ -33632,21 +33656,21 @@ document.addEventListener("DOMContentLoaded",()=>{
 window.assetBoot?.menuReady()
 })()
 </script>
-<script src="water-bank.js?v=1219-391" async></script>
-<script src="scene-audio.js?v=1219-391" async></script>
-<script src="scene-bank.js?v=1219-391" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-391" media="print" onload="this.media='all'">
-<script src="wifi-game.js?v=1219-391" defer></script>
-<script src="wifi-offline.js?v=1219-391" defer></script>
-<script src="wifi-link.js?v=1219-391" defer></script>
-<script src="wifi.js?v=1219-391" defer></script>
+<script src="water-bank.js?v=1219-392" async></script>
+<script src="scene-audio.js?v=1219-392" async></script>
+<script src="scene-bank.js?v=1219-392" async fetchpriority="low"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-392" media="print" onload="this.media='all'">
+<script src="wifi-game.js?v=1219-392" defer></script>
+<script src="wifi-offline.js?v=1219-392" defer></script>
+<script src="wifi-link.js?v=1219-392" defer></script>
+<script src="wifi.js?v=1219-392" defer></script>
 
 
 
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-391";
+  var BUILD="1219-392";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */
