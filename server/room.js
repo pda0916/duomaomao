@@ -6,6 +6,7 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
   let ending=null,cycle=0,stepAt=performance.now(),maxDelay=0,lastMap=0;
   let editSeq=0,photoRev=0;
   let preparing=null,preparedThrough=0;
+  let gameLocked=false;
   const warmPeers=new Set();
   const photosSeen=new Map();
   const lastRestore=new Map();
@@ -114,7 +115,7 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     if(mp.players.some(p=>p.name===name.slice(0,12))||Object.values(mp.awayPlayers).some(p=>p.id!==id&&p.name===name.slice(0,12)))return "暱稱已使用，請換一個暱稱";
     return "";
   }
-  async function join(id,name,avatar,map,supportsMaps,supportsDelta,supportsWarm,shuffleMap=false){
+  async function join(id,name,avatar,map,supportsMaps,supportsDelta,supportsWarm,opening){
     if(ending)await ending;
     // A check can finish just before the host presses Start.
     if(preparing&&!preparing.humans.has(id)){evict(id,"房間正在準備開局，請稍後再加入。");return}
@@ -125,11 +126,15 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     if(supportsDelta)mp.deltaPeers.add(id);else mp.deltaPeers.delete(id);
     if(supportsMaps)modernMaps.add(id);else modernMaps.delete(id);
     photoRev++;
-    if(!mp.players.length&&mapAllowed(map,false)){
-      useHostMap(map);
-      mp.shuffleMap=shuffleMap;
+    if(!mp.players.length){
+      if(opening){
+        gameLocked=opening.locked;
+        mp.battle=opening.battle;
+        mp.shuffleMap=opening.shuffleMap;
+      }
+      if(mapAllowed(map,mp.battle)&&(supportsMaps||!battleOnly(map)))useHostMap(map);
+      mpSetSeekerIds([id]);
     }
-    if(!mp.players.length)mpSetSeekerIds([id]);
     const p=player(id);
     const captain=leader()?.id||id;
     mp.pcCaptain=captain;
@@ -248,6 +253,7 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
   }
   function command(id,m){
     if(leader()?.id!==id||mp.phase!=="lobby")return;
+    if(gameLocked&&m.op==="mode"){send(mpLobbyMsg(),id);return}
     if(preparing){
       // A repeated Start or a retry of edits included in Start is a no-op.
       if(m.op==="start"||m.op==="edit"&&Array.isArray(m.edits)&&m.edits.every(e=>e?.seq<=editSeq))return;
@@ -260,7 +266,9 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
       for(const e of m.edits){
         if(!Number.isSafeInteger(e?.seq)||e.seq<=editSeq)continue;
         if(e.seq!==editSeq+1)break;
-        if(e.op!=="map"||compatibleMap(e.value))lobbyEdit(mp,e);
+        // Acknowledge stale mode edits too, so an older captain can still
+        // change maps, assign teams and start after inheriting a locked room.
+        if(e.op==="mode"?!gameLocked:e.op!=="map"||compatibleMap(e.value))lobbyEdit(mp,e);
         editSeq=e.seq;
       }
       // Only build the final choice, including when the last edit came with Start.

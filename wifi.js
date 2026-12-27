@@ -233,7 +233,7 @@
   function loadQR(){
     if(window.WifiQR&&window.WifiQRCodec)return Promise.resolve();
     if(!qrLoad)qrLoad=Promise.all(["vendor/qr.min.js","wifi-qr.js"].map(file=>new Promise((ok,fail)=>{
-      const script=document.createElement("script");script.src=file+"?v=1219-386";
+      const script=document.createElement("script");script.src=file+"?v=1219-387";
       script.onload=ok;script.onerror=()=>fail(Error("無法載入掃碼工具，請先連上網路儲存離線遊戲。"));
       document.head.append(script);
     }))).catch(e=>{qrLoad=null;throw e});
@@ -459,7 +459,7 @@
     schedule();
   }
   function joinNearby(ctx){
-    if(!currentPeer(ctx)||joining||!ctx.preview||mp.roomCode||pair||pcSession||G.multi)return;
+    if(!currentPeer(ctx)||joining||ctx.preview?.battle!==homeBattle()||mp.roomCode||pair||pcSession||G.multi)return;
     if(ctx.dc.readyState!=="open"||performance.now()-ctx.seen>14000)return drop(ctx);
     if(!requirePlayName(()=>joinNearby(ctx)))return;
     pauseMaps();
@@ -471,7 +471,8 @@
     try{ctx.dc.send("join")}catch{drop(ctx)}
   }
   function showNearby(){
-    const found=radar&&!radar.host?[...radar.peers.values()].filter(p=>p.preview):[];
+    const battle=homeBattle();
+    const found=radar&&!radar.host?[...radar.peers.values()].filter(p=>p.preview?.battle===battle):[];
     panel.classList.toggle("hasRooms",!!found.length);
     el("nearbyCount").textContent=found.length+" 間";
     const stale=new Map(Array.from(list.children,b=>[b.dataset.room,b]));
@@ -487,7 +488,7 @@
       b.onclick=()=>joinNearby(ctx);
       const r=ctx.preview;
       b.querySelector("strong").textContent=r.name+" · "+ctx.code;
-      b.querySelector("small").textContent=r.count+"/8 人 · "+(r.battle?"對戰":"躲貓貓")+" · "+r.map;
+      b.querySelector("small").textContent=r.count+"/8 人 · "+(r.battle?"水槍對戰":"躲貓貓")+" · "+r.map;
       b.querySelector("b").textContent=joining===ctx?"加入中":"加入";
       b.disabled=!!joining;
     }
@@ -592,6 +593,14 @@
   window.addEventListener("offline",()=>{stopRadar();schedule()});
   window.addEventListener("online",schedule);
   window.addEventListener("pageshow",schedule);
+  // Keep existing private discovery channels alive when changing games.
+  document.addEventListener("homegamechange",()=>{
+    if(joining&&joining.preview?.battle!==homeBattle()){
+      joining.link.close();
+      note("已切換遊戲，請重新選擇房間。");
+    }
+    schedule();
+  });
   window.addEventListener("pagehide",stopRadar);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)stopRadar();else schedule()});
   modal.addEventListener("close",schedule);
@@ -687,7 +696,7 @@
       if(world?.thumb){
         const img=new Image();img.className="nearMap";img.alt="";img.src=world.thumb;card.prepend(img);
       }
-      card.querySelector("small").textContent=(mp.battle?"對戰":"躲貓貓")+" · "+(world?.name||"選擇地圖");
+      card.querySelector("small").textContent=(mp.battle?"水槍對戰":"躲貓貓")+" · "+(world?.name||"選擇地圖");
       const mark=document.createElement("b");mark.textContent=people.length+" / 8 人";card.append(mark);
     }else{
       card.querySelector("small").textContent=other?"請先離開多人房間，再使用 Wi-Fi 模式。":"找到房間後，點一下即可加入。";

@@ -158,13 +158,15 @@ function hooks({at}){
       check(mp.battle&&mp.phase==='lobby','expected the battle lobby')
     },
     select:id=>{
-      if(!mp.battle)$('ruleFight').click()
+      if(!mp.battle)duelChoice(true)
       selectMap(id)
       check(selectedMapId===id&&currentBase===id,'host could not select '+id)
       return stationMaps[id].name
     },
     hideRoom:()=>{
-      $('ruleHide').click()
+      // Simulate a legacy room switching back to hide-and-seek.
+      duelChoice(false)
+      mpBroadcast(mpLobbyMsg())
       mpRenderRoomMapPicker()
       return {base:currentBase,selected:selectedMapId,battle:mp.battle,
         names:[...$('mpRoomMapPicker').querySelectorAll('button')].map(b=>b.textContent.trim())}

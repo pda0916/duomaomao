@@ -13,6 +13,9 @@
     if (room) return mp.isHost === isHost && mp.roomCode === code;
     ensureAudio();
     mpEnsureName();
+    // Leaving an old session can restore a shared map, so capture the
+    // selected game's map (including battle-only maps) before cleanup.
+    const choice = isHost && {battle: homeBattle(), shuffle: homeShuffle(), map: homeMapId()};
     mpLeaveRoom("");
 
     // mpCleanupPeer() calls destroy() for every way out, including the
@@ -41,8 +44,9 @@
       hostReady: isHost, welcomed: isHost, resumeId: null
     });
     if (isHost) {
-      mp.shuffleMap=shuffleMaps.room;
-      useHostMap(selectedMapId);
+      mp.battle = choice.battle;
+      mp.shuffleMap = choice.shuffle;
+      useHostMap(choice.map);
       mp.players = [{id: HOST, name: mpName(), slot: 0, host: true, avatar: myAvatar || null}];
       mpSetSeekerIds([HOST]);
       showRoom();

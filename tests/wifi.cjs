@@ -2,6 +2,8 @@
 // in a new browser. WIFI_OFFLINE=1 exercises the two-code offline fallback.
 // WIFI_RADAR=1 discovers a nearby room and joins it from the list. All four
 // paths use real WebRTC, roster, movement and game logic.
+// WIFI_GAME=hide or battle selects the game for both rounds. A room keeps
+// its game across rematches and host changes.
 // With WIFI_PLAYERS=3 set WIFI_HANDOVER to lobby, battle, guest (slow
 // guest + host disconnect during preparation), or host (slow host).
 const {chromium}=require("playwright-core")
@@ -11,6 +13,11 @@ const doc=fs.readFileSync(path.join(root,"index.html"),"utf8").replaceAll("new T
 const fileNames=["wifi.js","wifi-link.js","wifi-qr.js","wifi-game.js","wifi-offline.js","arena.js","game-assets.js","wifi.css","vendor/qr.min.js"]
 const share=process.env.WIFI_SHARE==="1",offline=process.env.WIFI_OFFLINE==="1"
 const radar=process.env.WIFI_RADAR==="1"
+const handover=process.env.WIFI_HANDOVER
+const game=process.env.WIFI_GAME||((handover==="lobby"||offline&&!handover)?"hide":"battle")
+const battle=game==="battle",title=battle?"水槍對戰":"躲貓貓"
+assert(battle||game==="hide")
+assert(battle||handover!=="battle","The battle score takeover check needs WIFI_GAME=battle")
 assert([share,offline,radar].filter(Boolean).length<=1,"Select one pairing method")
 
 // Playwright intercepts every socket before it leaves the browser. Forward
@@ -244,14 +251,29 @@ async function run(){
   const host=await open(names[0],undefined,!radar)
   const rooms="#wifiRooms button[data-room]"
   const waiting=radar?await open(names[1],undefined,false):null
+  async function chooseGame(p,fight){
+    if(await p.evaluate(()=>homeBattle())!==fight)
+      await p.tap('#gameShelf button[data-game='+(fight?"battle":"hide")+']')
+    assert.equal(await p.evaluate(()=>homeBattle()),fight)
+    assert.equal(await p.locator('.homeGrid').getAttribute('data-view'),'3')
+  }
+  const playing=p=>p.waitForFunction(fight=>G.multi&&mp.battle===fight&&
+    (fight?!!duel:mp.phase==="hidePhase"),battle)
+  await chooseGame(host,battle)
   if(waiting){
     await waiting.setViewportSize({width:320,height:548})
     assert.equal(await waiting.locator(rooms).count(),0)
   }
   if(share)await host.setViewportSize({width:320,height:548})
   await snap(host,"wifi-home")
-  if(radar)await host.evaluate(()=>{shuffleMaps.room=true})
+  // Use the catalog handlers without leaving the private discovery test.
+  if(radar)await host.evaluate(()=>$("catalogShuffle").click())
+  if(share&&battle)await host.evaluate(()=>pickCatalogMap("market"))
+  const expected=await host.evaluate(()=>[homeMapId(),homeShuffle()])
+  if(radar)assert(expected[1])
+  if(share&&battle)assert.equal(expected[0],"market")
   await host.tap("#nearbyCreate")
+  assert.deepEqual(await host.evaluate(()=>[currentBase,mp.shuffleMap]),expected)
   assert(await host.locator("#wifiRoomSlot #mpRoomBox").isVisible())
   async function switchPrompt(p,tab,label){
     const room=await p.evaluate(()=>mp.roomCode)
@@ -281,13 +303,22 @@ async function run(){
       assert.equal(await room.count(),1,"Room was listed multiple times")
       const text=await room.innerText()
       assert(text.includes(names[0])&&text.includes(code),"Missing host or room code")
+      assert(text.includes(title),"Missing game name")
       assert(text.includes("隨機地圖"),"Radar exposed the last fixed selection")
       assert.equal(await host.evaluate(()=>mp.players.length),pages.length-1,"A probe took a seat")
       assert(await p.evaluate(()=>!WifiGame.active()&&!mp.roomCode),"Guest joined without tapping")
     }
     assert(await host.locator("#wifiVisible").isChecked(),"Discovery should default to on")
+    await chooseGame(p,battle)
     await discover()
     if(p===waiting){
+      // With a known live listing, switching to the other game must remove
+      // it and clear the count, without needing a second network handshake.
+      await chooseGame(p,!battle)
+      await room.waitFor({state:"detached"})
+      assert.equal(await p.locator("#nearbyCount").textContent(),"0 間")
+      await chooseGame(p,battle)
+      await discover()
       await snap(p,"wifi-discover")
       await host.evaluate(()=>$("wifiVisible").click())
       await mqtt.closed(host)
@@ -402,11 +433,13 @@ async function run(){
     else if(share)p=await byLink(name)
     else if(offline){
       p=await open(name)
+      await chooseGame(p,!battle)
       await host.tap("#wifiInvite")
       await scan(host,p,"#wifiScan")
       await scan(p,host,"#wifiNext")
     }else{
       p=await open(name)
+      await chooseGame(p,!battle)
       const started=await p.evaluate(()=>performance.timeOrigin)
       const link=await invitation()
       await scan(host,p,"#wifiScan")
@@ -420,6 +453,12 @@ async function run(){
     console.log("Paired",pages.length)
   }
   const guest=pages[1]
+  for(const p of pages){
+    assert.deepEqual(await p.evaluate(()=>[homeBattle(),mp.battle]),[battle,battle])
+    assert.equal((await p.locator("#roomGameTitle").innerText()).trim(),title)
+    assert.equal(await p.locator("#ruleFight:visible, #ruleHide:visible").count(),0)
+  }
+  console.log("PASS matching game on all devices and fixed room game:",title)
   if(radar){
     const checkMap=name=>Promise.all(pages.map(p=>p.waitForFunction(name=>
       $("mpRoomMapName").textContent.includes(name)&&$("nearbyCard").textContent.includes(name),name,{timeout:6000})))
@@ -477,8 +516,8 @@ async function run(){
       })
     }
   }
-  if(process.env.WIFI_HANDOVER){
-    const mode=process.env.WIFI_HANDOVER
+  if(handover){
+    const mode=handover
     assert.equal(pages.length,3)
     const third=pages[2]
     const code=await host.evaluate(()=>mp.roomCode)
@@ -490,8 +529,7 @@ async function run(){
       mpSetSeekerIds([mp.players.find(p=>p.bot).id])
       mpBroadcast(mpLobbyMsg())
     })
-    await host.tap("#ruleFight")
-    await third.waitForFunction(()=>mp.battle&&mp.players.length===4)
+    await third.waitForFunction(fight=>mp.battle===fight&&mp.players.length===4,battle)
     await blockInternet()
     await mqtt.closed()
     if(mode==="host")await stall(host)
@@ -515,12 +553,13 @@ async function run(){
       assert(warn>=9900&&warn<14500,"10s alert "+warn)
       if(mode==="guest")await guest.waitForFunction(()=>mp.isHost)
       await (mode==="guest"?third:host).waitForFunction(()=>!WifiGame.active()&&!G.multi)
-      await guest.waitForFunction(()=>mp.isHost&&G.multi&&duel)
+      await guest.waitForFunction(()=>mp.isHost)
+      await playing(guest)
       const elapsed=Date.now()-start
       assert(elapsed>=19900&&elapsed<24500,"20s removal "+elapsed)
       console.log("PASS",mode,"warning after",warn,"ms, started after",elapsed,"ms")
     }else{
-      for(const p of pages)if(!p.isClosed())await p.waitForFunction(()=>G.multi&&duel)
+      for(const p of pages)if(!p.isClosed())await playing(p)
       assert(Date.now()-start<10000)
     }
     if(mode==="battle"){
@@ -543,30 +582,27 @@ async function run(){
       const id=await third.evaluate(()=>mp.myId)
       await third.evaluate(()=>{playerPos.x=.314;sendPlayerMotion()})
       await guest.waitForFunction(id=>Math.abs(mp.remotes[id]?.x-.314)<.02,id)
-      await guest.evaluate(()=>{playerPos.x=-.628;sendPlayerMotion();duelFlushMoves(.1)})
+      await guest.evaluate(()=>{playerPos.x=-.628;sendPlayerMotion();if(duel)duelFlushMoves(.1)})
       await third.waitForFunction(()=>Math.abs(mp.remotes[mp.hostId]?.x+.628)<.02)
       await guest.evaluate(()=>mpEndGame(true,"測試","回到房間"))
       await third.waitForFunction(()=>mp.phase==="end")
       for(const p of [guest,third])await p.evaluate(()=>WifiGame.back())
-      await guest.tap("#ruleHide")
-      await third.waitForFunction(()=>!mp.battle)
+      await third.waitForFunction(fight=>mp.phase==="lobby"&&mp.battle===fight,battle)
       await guest.tap("#mpStart")
-      await third.waitForFunction(()=>G.multi&&mp.phase==="hidePhase")
+      await playing(third)
       await guest.close()
       await third.waitForFunction(()=>mp.isHost&&mp.hostEpoch===2&&G.multi)
       assert.equal(await third.evaluate(()=>mp.roomCode),code)
-      console.log("PASS offline movement, replay, second takeover in hide-and-seek")
+      console.log("PASS offline movement, replay, second takeover in",title)
     }
     assert.deepEqual(errors,[])
     assert.equal(mqtt.count(),paired)
     console.log("PASS Wi-Fi takeover",mode)
     return
   }
-  await host.tap("#ruleFight")
-  await guest.waitForFunction(()=>mp.battle)
   await switchPrompt(guest,1,'單人')
   await host.tap("#mpStart")
-  for(const p of pages)await p.waitForFunction(()=>G.multi&&mp.battle&&duel)
+  for(const p of pages)await playing(p)
   if(radar){
     const map=await host.evaluate(()=>currentBase)
     assert.notEqual(map,"office2")
@@ -578,21 +614,20 @@ async function run(){
   const gid=await guest.evaluate(()=>mp.myId)
   await guest.evaluate(()=>{playerPos.x=.314;sendPlayerMotion()})
   await host.waitForFunction(id=>Math.abs(mp.remotes[id]?.x-.314)<.02,gid,{timeout:7000})
-  await host.evaluate(()=>{playerPos.x=-.628;sendPlayerMotion();duelFlushMoves(.1)})
+  await host.evaluate(()=>{playerPos.x=-.628;sendPlayerMotion();if(duel)duelFlushMoves(.1)})
   for(const p of pages.slice(1))await p.waitForFunction(()=>Math.abs(mp.remotes[mp.hostId]?.x+.628)<.02,null,{timeout:7000})
   console.log("PASS Wi-Fi game start, mode sync and two-way movement")
   await host.evaluate(()=>mpEndGame(true,"測試","回到房間"))
   await Promise.all(pages.map(p=>p.waitForFunction(()=>mp.phase==="end")))
   await Promise.all(pages.map(p=>p.evaluate(()=>WifiGame.back())))
   for(const p of pages)await p.waitForFunction(()=>mp.phase==="lobby"&&!G.multi&&mp.welcomed)
-  await host.tap("#ruleHide")
-  await guest.waitForFunction(()=>!mp.battle)
+  for(const p of pages)assert.equal(await p.evaluate(()=>mp.battle),battle)
   if(radar)for(const p of pages)assert.match(await p.locator("#mpRoomMapName").textContent(),/隨機地圖/)
   await host.tap("#mpStart")
-  for(const p of pages)await p.waitForFunction(()=>G.multi&&mp.phase==="hidePhase")
+  for(const p of pages)await playing(p)
   for(const p of pages)assert.equal(await p.evaluate(()=>attempts),0)
   assert.equal(mqtt.count(),paired,"Gameplay reopened signalling")
-  console.log("PASS game results, same room replay and hide-and-seek")
+  console.log("PASS game results and same room replay in",title)
   await host.evaluate(()=>WifiGame.leave())
   await guest.waitForFunction(()=>mp.isHost&&mp.players.every(p=>p.id!=="wifiHost"))
   for(const p of pages.slice(2))await p.waitForFunction(()=>mp.hostId!=="wifiHost"&&!mp.isHost)
@@ -602,7 +637,7 @@ async function run(){
   await guest.tap('nav [data-page="0"]')
   assert(await guest.locator("#mpGoChat").isVisible())
   await guest.setViewportSize({width:320,height:493})
-  for(const [tab,label,target] of [[1,'單人','#btnHideMode'],[0,'多人','#mpCreate']]){
+  for(const [tab,label,target] of [[1,'單人',battle?'#soloHuman':'#btnHideMode'],[0,'多人','#mpCreate']]){
     await guest.tap('nav [data-page="3"]')
     await guest.tap('#nearbyCreate')
     await switchPrompt(guest,tab,label)

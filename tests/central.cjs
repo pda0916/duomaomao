@@ -21,7 +21,8 @@ function install(){
   duelReceive=m=>{states.push(m.rev);return receive(m)}
   window.api={
     view:()=>({status:$("mpStatus").textContent,health:$("pcHealth").textContent,mode:mp.battle,players:mp.players.map(p=>[p.name,p.role,p.host]),phase:mp.phase,room:mp.roomCode,connected:mp.welcomed,active:!!pcSession?.link,ready:pcSession?.link?.direct(),server:mp.hostId,manager:pcManager(),ping:mp.relaySample?.ms,rooms:Object.keys(mpRooms),map:mp.mapName,err:mp.isHost,duel:!!duel,kills:duel?.kills,hp:duel?.hp,rev:duel?.rev,id:mp.myId,used:duel?.throws,received:moves.length,count:states.length}),
-    create:name=>{
+    create:([name,game])=>{
+      $('gameShelf').querySelector('button[data-game="'+game+'"]').click()
       if(name==='P0')myAvatar=document.createElement('canvas').toDataURL('image/jpeg')
       $("mpName").value=name;$("mpCreate").click()
     },
@@ -51,8 +52,8 @@ function install(){
         times.push(+(performance.now()-t).toFixed(2))
         if(!check())throw Error('No synchronous feedback at tap '+times.length)
       }
-      tap($('ruleFight'),()=>$('ruleFight').getAttribute('aria-pressed')==='true')
-      tap($('ruleHide'),()=>$('ruleHide').getAttribute('aria-pressed')==='true')
+      tap(slot(7),()=>slot(7).querySelector('.mpBotAvatar'))
+      tap(slot(7).querySelector('.mpBotAvatar'),()=>slot(7).classList.contains('mpEmpty'))
       tap(slot(8),()=>slot(8).querySelector('.mpBotAvatar'))
       tap(slot(4),()=>slot(4).querySelector('.mpBotAvatar'))
       tap(slot(8).querySelector('.mpSetSeeker'),()=>slot(8).querySelector('.seeker'))
@@ -64,9 +65,9 @@ function install(){
       photos:document.querySelectorAll('#mpPlayers img.mpAva').length,pending:pcSession.edits?.length,compact}),
     clearBot:()=>document.querySelector('#mpPlayers .mpBotAvatar').click(),
     join:([name,code])=>{$("mpName").value=name;mpJoinRoom(code,false)},
-    mode:()=>$("ruleFight").click(),start:()=>$("mpStart").click(),map:()=>selectMap("yangmei"),
+    start:()=>$("mpStart").click(),map:()=>selectMap("yangmei"),
     add:n=>mpAddBot(n),seeker:i=>mpSetSeeker(mp.players[i].id),
-    fake:()=>mpSend({type:'pcCommand',op:'mode',value:true}),
+    fake:()=>mpSend({type:'pcCommand',op:'mode',value:false}),
     leave:()=>mpLeaveRoom(""),fire:()=>{
       const canThrow=grenadeAvailable()
       duelPress();tossGrenade()
@@ -139,15 +140,20 @@ async function run(){
   try{
     await Promise.all([add(0),add(1),add(2)])
     console.log('Service',await status())
-    await call(0,'create','P0')
-    const a=await check(0,v=>v.connected&&v.manager,'create')
+    await call(0,'create',['P0','battle'])
+    const a=await check(0,v=>v.connected&&v.manager&&v.mode,'create battle')
     console.log('Lobby',a.room,a.server,a.players.length,a.err)
+    // A room created through the new game shelf stays in that game, even
+    // if its captain sends an old client's change-mode command.
+    await list[0].locator('#gameShelf button[data-game=hide]').tap()
+    assert(await list[0].evaluate(()=>homeBattle()&&$('roomGameTitle').textContent==='水槍對戰'))
+    await call(0,'fake')
     if(process.argv.includes('--maps')){
       await call(1,'join',['P1',a.room])
-      await check(1,v=>v.connected,'second player')
+      await check(1,v=>v.connected&&v.mode,'second player')
+      assert(await list[1].evaluate(()=>homeBattle()),'Direct join did not adopt the host game')
       await check(0,v=>v.players.length===2,'roster')
       const pick=(id,start=false)=>list[0].evaluate(([id,start])=>{
-        $('ruleFight').click()
         $('mpRoomMap').click()
         const choice=$('mpRoomMapPicker').querySelector('button[data-map="'+id+'"]')
         if(!choice)throw Error('Missing '+id)
@@ -157,11 +163,11 @@ async function run(){
       for(const [id,name] of [['harbor','鋼鐵倉庫'],['market','鐘樓小鎮'],['canyon','黃沙古城'],['park','雨林遺跡'],['bunker','血戰迴廊']]){
         await pick(id)
         for(const i of [0,1])await check(i,v=>v.mode&&v.map===name,name)
-        await list[0].evaluate(()=>$('ruleHide').click())
-        for(const i of [0,1])await check(i,v=>!v.mode&&v.map==='我家','restore home')
+        await pick('home')
+        for(const i of [0,1])await check(i,v=>v.mode&&v.map==='我家','restore home')
         console.log('PASS both clients confirmed',name,'and restored home')
       }
-      // Mode, map and Start are sent within a single browser task.
+      // Map and Start are sent within a single browser task.
       await pick('market',true)
       for(const i of [0,1]){
         await check(i,v=>v.duel&&v.map==='鐘樓小鎮','immediate battle start')
@@ -172,13 +178,16 @@ async function run(){
       await check(1,v=>v.duel&&v.map==='鐘樓小鎮','battle rejoin')
       assert.equal(await list[1].evaluate(()=>currentBase),'market')
       assert.deepEqual(errors,[])
-      console.log('PASS rapid mode/map/start and guest rejoin')
+      console.log('PASS fixed game, rapid map/start and guest rejoin')
       return
     }
     assert.equal(a.server,'~pc');assert.equal(a.err,false)
     await check(1,v=>v.rooms.includes(a.room),'list')
+    const card=list[1].locator('.mpRoomCard').filter({hasText:a.room})
+    assert.equal(await card.count(),0,'A battle room appeared in hide-and-seek')
+    await list[1].locator('#gameShelf button[data-game=battle]').tap()
+    await card.waitFor({state:'visible'})
     if(process.argv.includes('--bot-seats')){
-      await call(0,'mode')
       await check(0,v=>v.mode,'battle')
       for(let i=1;i<=7;i++)await call(0,'add',i)
       await check(0,v=>v.players.length===8,'fill')
@@ -210,7 +219,7 @@ async function run(){
     await list[0].evaluate(()=>{document.getElementById('mpChatInput').value='isolated test';document.getElementById('mpChatSend').click()})
     await list[1].waitForFunction(()=>document.body.textContent.includes('isolated test')&&document.querySelector('.mpChatMsg')?.textContent.includes('isolated test'),null,{timeout:10000})
     await call(1,'join',['P1',a.room]);await check(1,v=>v.connected,'join')
-    await call(1,'fake');await wait(950);assert.equal((await view(0)).mode,false)
+    await call(1,'fake');await wait(950);assert.equal((await view(0)).mode,true)
     await check(0,v=>v.players.length===2,'roster')
     const times=await call(0,'quickEdits')
     await wait(500)
@@ -218,17 +227,17 @@ async function run(){
     assert.equal((await view(1)).players.length,2)
     assert.equal(await call(0,'flush'),6)
     for(const i of [0,1]){
-      await check(i,v=>v.players.length===3&&!v.mode&&v.players[2][1]==='seeker','fast lobby edits')
+      await check(i,v=>v.players.length===3&&v.mode&&v.players[2][1]==='seeker','fast lobby edits')
       const ui=await call(i,'lobbyView')
       assert.deepEqual(ui.bots,[8]);assert.equal(ui.photos,1);assert.equal(ui.pending,0)
     }
     console.log('Lobby taps to DOM (ms), held 500ms, reversed and duplicated',times,await call(0,'lobbyView'))
     await call(0,'clearBot')
     await check(1,v=>v.players.length===2,'remove')
-    await call(0,'map');await call(0,'mode')
-    await check(1,v=>v.mode&&v.map.includes("楊梅"),'mode & map')
-    await call(2,'create','P2')
-    const other=await check(2,v=>v.connected&&v.manager,'room 2')
+    await call(0,'map')
+    await check(1,v=>v.mode&&v.map.includes("楊梅"),'battle & map')
+    await call(2,'create',['P2','hide'])
+    const other=await check(2,v=>v.connected&&v.manager&&!v.mode,'room 2')
     assert.notEqual(other.room,a.room)
     await list[2].evaluate(()=>{api.add(1);document.getElementById('mpStart').click()})
     await check(2,v=>v.phase==='hidePhase','hide')

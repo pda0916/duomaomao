@@ -67,7 +67,7 @@ async function run(){
       assert(await home.isVisible())
       assert.equal((await home.innerText()).trim(),mobile?'安裝到手機':'安裝到電腦')
       assert(await home.evaluate(el=>{
-        const r=el.getBoundingClientRect(),h=document.querySelector('.homeHero small').getBoundingClientRect()
+        const r=el.getBoundingClientRect(),h=document.querySelector('.homeHero h1').getBoundingClientRect()
         return r.height>=44&&r.left>=h.right&&r.right<=innerWidth&&el.scrollWidth<=el.clientWidth
       }))
       if(process.env.INSTALL_SHOTS&&['facebook','ios','desktop'].includes(kind))await p.screenshot({path:path.join(root,'../383-'+kind+'.png')})

@@ -135,7 +135,17 @@ async function checkRoomFooter(page){
   assert(gap>=0&&gap<=12,'Room hints should not leave a blank area')
 }
 
-async function test(host,a,b){
+async function test(host,a,b,battle,rounds){
+  const game=(p,fight)=>p.locator('#gameShelf button[data-game='+(fight?'battle':'hide')+']').tap()
+  await game(a,battle)
+  await game(b,!battle)
+  if(battle){
+    // Choose a battle-only map before creating the second room.
+    await tap(a,'quickMap')
+    await a.locator('#mapChips [data-map=market]').tap()
+    await a.locator('nav [data-page="0"]').tap()
+    assert.match(await a.locator('#quickMap strong').innerText(),/鐘樓小鎮/)
+  }
   await tap(a,'mpCreate')
   await wait(a,()=>mp.welcomed&&pcManager()&&mp.roomCode)
   await checkRoomFooter(a)
@@ -148,23 +158,31 @@ async function test(host,a,b){
   assert.match(code,/^\d{4}$/)
   const engine=host.frame({url:'https://duomaomao-'+code+'.test/'})
   assert(engine,'missing local room frame')
-  await b.locator('.mpRoomCard').filter({hasText:code}).tap()
+  // Wait for the signed listing so a slow update cannot make the negative check pass.
+  await wait(b,code=>pcDirectory?.rooms.some(r=>r.code===code),code)
+  assert.equal(await b.evaluate(code=>!!pcDirectory.rooms.find(r=>r.code===code).battle,code),battle)
+  const card=b.locator('.mpRoomCard').filter({hasText:code})
+  assert.equal(await card.count(),0,'room leaked into the other game')
+  await game(b,battle)
+  await card.tap()
+  console.log('PASS distinct room lists for',battle?'battle':'hide')
   await Promise.all([a,b].map(p=>wait(p,code=>mp.roomCode===code&&mp.welcomed&&mp.players.length===2,code)))
   const slot=n=>a.locator('#mpPlayers .mpPlayer[style*="order: '+n+';"]')
   await slot(3).tap()
   await slot(8).tap()
   await slot(8).locator('.mpSetSeeker').tap()
-  await tap(a,'mpRoomMap')
-  await a.locator('#mpRoomMapPicker [data-map=office2]').tap()
-  await wait(b,()=>mp.mapName==='辦公室'&&mp.players.length===4&&mp.seekerIds.length===2)
+  if(!battle){
+    await tap(a,'mpRoomMap')
+    await a.locator('#mpRoomMapPicker [data-map=office2]').tap()
+  }
+  const name=battle?'鐘樓小鎮':'辦公室'
+  await wait(b,name=>mp.mapName===name&&mp.players.length===4&&mp.seekerIds.length===2,name)
   let seats=await engine.evaluate(roster)
   assert.deepEqual(seats.filter(p=>p.bot).map(p=>p.slot),[2,7])
   assert.deepEqual(seats.filter(p=>p.seeker).map(p=>p.slot),[0,7])
   let clients=[a,b],cycle=0
-  const rounds=new Set()
-  async function room(battle){
-    const name=battle?'鐘樓小鎮':'辦公室'
-    await wait(engine,()=>mp.phase==='lobby'&&!G.multi)
+  async function room(){
+    await wait(engine,battle=>mp.phase==='lobby'&&!G.multi&&mp.battle===battle,battle)
     assert.deepEqual(await engine.evaluate(roster),seats)
     for(const [i,page] of clients.entries()){
       await wait(page,({code,cycle,name,battle})=>mp.welcomed&&mp.roomCode===code&&mp.phase==='lobby'&&
@@ -176,11 +194,13 @@ async function test(host,a,b){
       assert.equal(await page.locator('#mpRoomMapName').textContent(),name)
       assert.equal(await page.locator('#mpPlayers .mpBotTag').count(),2)
       assert.equal(await page.locator('#mpStart').isVisible(),i===0)
+      assert.equal(await page.locator('#roomGameTitle').innerText(),battle?'水槍對戰':'躲貓貓')
+      assert.equal(await page.locator('#ruleHide, #ruleFight').count(),0)
       await checkRoomFooter(page)
       assert(await page.evaluate(()=>!frameErrorShown))
     }
   }
-  async function start(battle){
+  async function start(){
     await tap(clients[0],'mpStart')
     const base=battle?'market':'office2'
     const phase=battle?'seekPhase':'hidePhase'
@@ -217,56 +237,54 @@ async function test(host,a,b){
     await wait(engine,()=>mp.phase==='lobby')
     await tap(clients[0],'btnEndMenu')
   }
-  await room(false)
-  await a.evaluate(rememberRound)
-  await start(false)
-  await finish()
-  // The guest makes no choice. Both clients should be back in this same room.
-  await room(false)
-  console.log('PASS automatic guest return, early host return, same room, map and teams')
-  const mid=await a.evaluate(()=>retryPrevious())
-  await wait(a,mid=>pcSession.lobbyMid>mid,mid)
-  await room(false)
-  console.log('PASS stale start, end and host Start command ignored')
-  await start(false)
-  await finish()
-  await tap(b,'btnEndMenu')
-  await room(false)
-  console.log('PASS second hide round')
-
-  await tap(a,'ruleFight')
-  await tap(a,'mpRoomMap')
-  await a.locator('#mpRoomMapPicker [data-map=market]').tap()
-  await room(true)
-  await start(true)
-  await finish()
-  await a.locator('#mpStart').waitFor({state:'visible'})
-  assert(await b.locator('#endWrap').isVisible(),'guest should still be viewing the scoreboard')
-  const round=await start(true)
-  // The old result timeout must not pull the guest out of the next game.
-  await b.waitForTimeout(5400)
-  assert.deepEqual(await b.evaluate(()=>[mp.lastStart.round,mp.phase,G.multi]),[round,'seekPhase',true])
-  await finish()
-  await tap(b,'btnEndMenu')
-  await room(true)
-  console.log('PASS immediate battle rematch while guest views results, fresh score and timer')
+  await room()
+  if(!battle){
+    await a.evaluate(rememberRound)
+    await start()
+    await finish()
+    // The guest makes no choice. Both clients should be back in this same room.
+    await room()
+    console.log('PASS automatic guest return, early host return, same room, map and teams')
+    const mid=await a.evaluate(()=>retryPrevious())
+    await wait(a,mid=>pcSession.lobbyMid>mid,mid)
+    await room()
+    console.log('PASS stale start, end and host Start command ignored')
+    await start()
+    await finish()
+    await tap(b,'btnEndMenu')
+    await room()
+    console.log('PASS second hide round')
+  }else{
+    await start()
+    await finish()
+    await a.locator('#mpStart').waitFor({state:'visible'})
+    assert(await b.locator('#endWrap').isVisible(),'guest should still be viewing the scoreboard')
+    const round=await start()
+    // The old result timeout must not pull the guest out of the next game.
+    await b.waitForTimeout(5400)
+    assert.deepEqual(await b.evaluate(()=>[mp.lastStart.round,mp.phase,G.multi]),[round,'seekPhase',true])
+    await finish()
+    await tap(b,'btnEndMenu')
+    await room()
+    console.log('PASS immediate battle rematch while guest views results, fresh score and timer')
+  }
 
   await tap(a,'mpLeave')
   await wait(a,()=>!mp.roomCode&&!pcSession)
   await wait(b,()=>pcManager()&&mp.players.length===3)
   clients=[b]
   seats=seats.slice(1).map(p=>({...p,host:!p.bot}))
-  await room(true)
-  await start(true)
+  await room()
+  await start()
   await finish()
-  await room(true)
+  await room()
   await tap(b,'mpLeave')
   await wait(b,()=>!mp.roomCode&&!pcSession)
   await host.waitForFunction(()=>!pcStatus().rooms.length,null,{timeout:32000,polling:250})
   // The browser can post the detach event after the host has reported zero rooms.
   if(!engine.isDetached())await host.waitForEvent('framedetached',{predicate:frame=>frame===engine,timeout:5000})
   assert(engine.isDetached())
-  console.log('PASS successor starts a fifth round, last human leaves and empty room is deleted')
+  console.log('PASS successor starts a new round, last human leaves and empty room is deleted')
 }
 
 async function run(){
@@ -284,7 +302,9 @@ async function run(){
       mobile(browser,broker,'Host',{width:390,height:700},errors),
       mobile(browser,broker,'Guest',{width:320,height:568},errors)
     ])
-    await test(host.page,...clients)
+    const rounds=new Set()
+    await test(host.page,...clients,false,rounds)
+    await test(host.page,...clients,true,rounds)
     assert.deepEqual(errors,[])
   }finally{
     if(browser)await browser.close()

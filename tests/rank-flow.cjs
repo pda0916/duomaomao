@@ -7,7 +7,9 @@ const {testKey,namespace,relay,mobile}=require('./room-rematch.cjs')
 const tap=(p,id)=>p.locator('#'+id).tap()
 const wait=(p,fn,v)=>p.waitForFunction(fn,v,{timeout:22000,polling:100})
 
-async function rounds(host,owner,guest){
+const select=(p,battle)=>p.locator('#gameShelf [data-game='+(battle?'battle':'hide')+']').tap()
+async function rounds(host,owner,guest,battle){
+  await Promise.all([owner,guest].map(p=>select(p,battle)))
   await tap(owner,'mpCreate')
   await wait(owner,()=>mp.welcomed&&pcManager()&&mp.roomCode)
   const code=await owner.evaluate(()=>mp.roomCode)
@@ -21,7 +23,7 @@ async function rounds(host,owner,guest){
     await tap(owner,'mpStart')
     await Promise.all([engine,owner,guest].map(p=>wait(p,battle=>
       G.multi&&mp.phase===(battle?'seekPhase':'hidePhase')&&!!duel===battle,!!kills)))
-    if(!cycle){
+    if(!cycle&&!battle){
       const before=await guest.evaluate(()=>{
         const old=pcSession.link;
         // Drop all incoming traffic until the app replaces this connection.
@@ -58,21 +60,24 @@ async function rounds(host,owner,guest){
       await wait(p,n=>mp.phase==='lobby'&&!G.multi&&pcSession.cycle===n,cycle)
     }))
   }
-  await play()
-  await play()
-  await tap(owner,'ruleFight')
-  await wait(guest,()=>mp.battle)
-  await play([3,4,5])
-  await play([2,0,4])
+  if(battle){
+    await play([3,4,5])
+    await play([2,0,4])
+  }else{
+    await play()
+    await play()
+  }
   for(const p of [guest,owner]){
     await tap(p,'mpLeave')
     await wait(p,()=>!mp.roomCode&&!pcSession)
   }
-  console.log('PASS two hide timeouts and two battles with a leading bot')
+  console.log(battle?'PASS two battles with a leading bot':'PASS two hide timeouts')
 }
 
 async function board(p,id,expected){
-  await tap(p,id+'Title')
+  await select(p,id==='kill')
+  await p.locator('#'+id+'Title').scrollIntoViewIfNeeded()
+  assert(await p.isVisible('#'+id+'Title'))
   const rows=p.locator('#'+id+'List .rankRow')
   await rows.first().waitFor({state:'visible'})
   const scores=await rows.evaluateAll(list=>list.map(el=>[
@@ -179,7 +184,7 @@ async function run(){
     await guest.tap('nav [data-page="0"]')
     await wait(guest,()=>!!JSON.parse(localStorage.getItem('dm.outfits.1'))?.[0]?.art.head)
     console.log('PASS hidden manual control, automatic private outfit upload and linked lobby restore')
-    await rounds(host.page,owner,guest)
+    for(const battle of [false,true])await rounds(host.page,owner,guest,battle)
     for(const [p,expected] of [[owner,5],[guest,4]]){
       await p.locator('#myBook summary').tap()
       await wait(p,()=>$('myStats').querySelectorAll('div').length===4)

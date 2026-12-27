@@ -8,9 +8,10 @@ function hooks(){
       view:document.querySelector('.homeGrid').dataset.view,
       rounded:player.ghost.scale.x>1,paintable:player.head.children[0].material===paintParts.head.material,
       current:currentBase,mode:G.mode,classic:$('classicMapName').textContent,
-      battle:$('soloMapName').textContent,room:mp.roomCode,roomMap:mp.mapName
+      battle:$('soloMapName').textContent,room:mp.roomCode,roomMap:mp.mapName,roomBattle:!!mp.battle
     }),
-    switchMode:on=>duelChoice(on),
+    // Set up a different kind of room without exposing a game switch in its lobby.
+    switchMode:on=>{duelChoice(on);adoptHomeGame(on);renderMpPlayers();mpBroadcast(mpLobbyMsg())},
     host:epoch=>{
       const start=mpHostStart
       try{
@@ -26,7 +27,17 @@ async function scenario({pages,a,b,send,epoch,both}){
   const tab=(i,page=p)=>tap('nav [data-page="'+i+'"]',page)
   const choice=(mode,id)=>'#'+mode+'MapPicker button[data-map="'+id+'"]'
   const classic='#classicMapChange',battle='#soloMapChange'
+  const game=async key=>{
+    const before=(await a('state')).view
+    await tap('#gameShelf button[data-game="'+key+'"]')
+    assert.equal((await a('state')).view,before,'selecting a game must keep the active tab')
+    if(before==='1'){
+      assert.equal(await p.locator(classic).isVisible(),key==='hide')
+      assert.equal(await p.locator(battle).isVisible(),key==='battle')
+    }
+  }
   await tab(1)
+  await game('hide')
   await tap(classic)
   await tap('#classicMapPicker .randomMap')
   assert.match((await a('state')).classic,/隨機/)
@@ -37,9 +48,11 @@ async function scenario({pages,a,b,send,epoch,both}){
   assert.equal((await a('state')).view,'1')
   await tap(classic)
   assert(await p.locator('#classicMapPicker').isHidden())
+  await game('battle')
   await tap(battle)
   assert.equal(await p.locator('#soloMapPicker button').count(),20)
   await tap(choice('solo','park'))
+  await game('hide')
   await tap(classic)
   await tap(choice('classic','office2'))
   const chosen=await a('state')
@@ -54,6 +67,7 @@ async function scenario({pages,a,b,send,epoch,both}){
   assert.equal(saved.classic,chosen.classic);assert.equal(saved.battle,chosen.battle)
   await tap(classic)
   assert.equal(await p.locator(choice('classic','office2')).getAttribute('aria-pressed'),'true')
+  await game('battle')
   await tap(battle)
   assert(await p.locator('#classicMapPicker').isHidden())
   await tab(2)
@@ -61,6 +75,11 @@ async function scenario({pages,a,b,send,epoch,both}){
   const filter=key=>'#mapFilters [data-filter="'+key+'"]'
   const card=id=>'#mapChips [data-map="'+id+'"]'
   const visible=()=>p.locator('#mapChips button:visible').count()
+  assert.equal(await visible(),19)
+  await game('hide')
+  assert.equal(await visible(),13)
+  assert(await p.locator(card('market')).isHidden())
+  await game('battle')
   assert.equal(await visible(),19)
   assert.equal(new Set(await p.locator('#mapChips button').evaluateAll(nodes=>nodes.map(n=>n.dataset.map))).size,19)
   assert.equal(await p.locator('#mapChips img').count(),19)
@@ -90,6 +109,7 @@ async function scenario({pages,a,b,send,epoch,both}){
   console.log('PASS 19 maps, filters, separate battle choice, default view on return')
   await tab(1)
   assert(await p.locator('#soloMapPicker').isHidden())
+  await game('hide')
   for(const [btn,mode] of [['#btnHideMode','hide'],['#btnSeekMode','seek']]){
     await tap(btn)
     const state=await a('state')
@@ -109,6 +129,7 @@ async function scenario({pages,a,b,send,epoch,both}){
     prev=next
     await a('home')
   }
+  await game('battle')
   await tap(battle)
   await tap('#soloMapPicker .randomMap')
   for(const btn of ['#soloGhost','#soloHuman']){
@@ -127,10 +148,12 @@ async function scenario({pages,a,b,send,epoch,both}){
   await tab(2,pages[1])
   assert.equal(await pages[1].locator('#mapChips button:visible:disabled').count(),19)
   await a('switchMode',false)
+  await send(a,b)
   await tab(2)
   assert.equal(await p.locator('#mapChips button:visible:enabled').count(),13)
   assert(await p.locator(card('market')).isDisabled())
   await a('switchMode',true)
+  await send(a,b)
   assert.equal(await p.locator('#mapChips button:visible:enabled').count(),19)
   assert(await pages[1].locator('#catalogShuffle').isDisabled())
   await tap('#catalogShuffle')
@@ -147,7 +170,11 @@ async function scenario({pages,a,b,send,epoch,both}){
   assert.equal(await pages[1].locator('#catalogShuffle').getAttribute('aria-pressed'),'false')
   await both('drain')
   console.log('PASS guest read-only, host mode limits, host selection synced')
+  await a('switchMode',false)
+  await send(a,b)
+  await both('drain')
   const before=await both('state')
+  assert(before.every(s=>!s.roomBattle&&s.roomMap===before[0].roomMap))
   for(const [i,page] of pages.entries()){
     await tab(1,page)
     await tap(classic,page)
