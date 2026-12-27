@@ -72,10 +72,26 @@ async function run(){
          !el.contains(document.elementFromPoint(x,y)))throw Error('Inaccessible '+id+' '+JSON.stringify(r))
       return {x,y,id:2}
     },id)
+    const checkBlaster=(where='hand')=>p.evaluate(where=>{
+      const guns=[]
+      player.group.traverse(o=>{if(o.name==='adventure-blaster')guns.push(o)})
+      if(player.hand!==playerHand||playerHand.parent!==player.armL)throw Error('Original water gun grip replaced')
+      if(where==='removed'){
+        if(guns.length||scene.getObjectByName('adventure-blaster'))throw Error('Adventure blaster leaked into another mode')
+        return
+      }
+      const {blaster,muzzle}=runState()
+      if(guns.length!==1||guns[0]!==blaster||playerHand.visible)throw Error('Expected one dedicated adventure blaster')
+      if(blaster.parent!==(where==='hand'?player.armL:player.group))throw Error('Blaster not carried on '+where)
+      let modeled=false
+      blaster.traverseVisible(o=>{if(o.isMesh&&o.geometry.attributes.position.count>0)modeled=true})
+      if(!modeled||muzzle?.parent!==blaster)throw Error('Missing blaster model or muzzle')
+    },where)
     const quit=async()=>{
       await tap('configBtn')
       await tap('menuBack')
       await p.waitForFunction(()=>G.phase==='menu'&&!paused&&!window.HomeRun?.active)
+      await checkBlaster('removed')
       assert(await p.isHidden('#runHUD'))
       assert(await p.isHidden('#runFall'))
       assert(await p.isVisible('#gameShelf'))
@@ -172,6 +188,14 @@ async function run(){
       return size
     }
     const checkFiring=async()=>{
+      const checkLaunch=()=>p.evaluate(()=>{
+        // The event dispatches fire synchronously. Check before the next frame moves the hand.
+        const {muzzle,shots,bolt}=runState()
+        const tip=muzzle.getWorldPosition(new THREE.Vector3())
+        if(!bolt.visible||!(bolt.position.distanceTo(tip)<.001))throw Error('Visible projectile missing at barrel')
+        if(shots.length!==1||!(shots[0].from.distanceTo(tip)<.001))
+          throw Error('Round did not leave the barrel '+JSON.stringify([shots[0]?.from,tip]))
+      })
       const weapons=()=>p.evaluate(()=>{
         const r=runState()
         return {ammo:r.ammo,kills:r.shotKills,shots:r.shots.length,
@@ -208,6 +232,7 @@ async function run(){
       await touch('touchStart',stick)
       await touch('touchMove',left)
       await touch('touchStart',left,await target('btnAction'))
+      await checkLaunch()
       const moving=await step(6)
       await touch('touchEnd')
       assert(moving.pad!==null&&moving.look===null&&moving.x<before.x-.03,JSON.stringify({moving,before}))
@@ -218,8 +243,11 @@ async function run(){
       await homePosition([-1.4,2.8,-14.99])
       await step(35)
       await p.keyboard.press('e')
+      await checkLaunch()
       await step(45)
+      await checkBlaster()
       assert.deepEqual(await weapons(),{ammo:4,kills:2,shots:0,first:false,second:false})
+      assert.equal(await p.evaluate(()=>runState().bolt.visible),false)
       assert.equal(await p.evaluate(()=>runState().stomps),0)
       assert.match(await p.innerText('#btnAction'),/4/)
     }
@@ -234,6 +262,7 @@ async function run(){
       const spawn=await step(2)
       assert(spawn.playing&&spawn.map==='home'&&spawn.mode==='adventure'&&spawn.visible,JSON.stringify(spawn))
       checkSpawn(spawn,-3,3.42,26.1)
+      await checkBlaster()
       assert.match(await p.textContent('.runLevel'),/1-1\s*我家/)
       await north()
       await checkOrbit()
@@ -274,6 +303,7 @@ async function run(){
       await touch('touchStart',forward,jump)
       const up=await step(5)
       assert(up.pad!==null&&!up.grounded&&up.air&&up.y>start.y+.1&&up.z<moving.z,JSON.stringify(up))
+      await checkBlaster()
       await touch('touchEnd')
       await tap('btnJump')
       const higher=await step(6)
@@ -287,9 +317,11 @@ async function run(){
       await touch('touchMove',forward)
       const raised=await step(32)
       assert(raised.climb&&raised.y>gripAt+.2&&raised.visible,JSON.stringify(raised))
+      await checkBlaster('back')
       await touch('touchEnd')
       await tap('btnClimb')
       assert(!(await step()).climb)
+      await checkBlaster()
       // Walk into the bridge patrol, then fall after respawning. Each effect
       // must fit a short phone screen and ignore competing touch gestures.
       for(const [kind,lives] of [['hit',2],['falling',1]]){
@@ -330,6 +362,7 @@ async function run(){
         assert(!respawn.hit&&!respawn.falling&&respawn.phase==='play'&&respawn.visible&&!respawn.climb)
         assert(await p.isHidden('#runFall'))
         checkSpawn(respawn,-3,3.42,26.1)
+        await checkBlaster()
         await checkHUD(lives)
       }
       await tap('configBtn')
@@ -348,6 +381,7 @@ async function run(){
       await game('adventure')
       await p.waitForFunction(()=>window.HomeRun?.active&&G.phase==='play')
       const fresh=await north()
+      await checkBlaster()
       assert.equal(await p.textContent('#starCount'),'0 / 10')
       await checkHUD(3)
       await p.keyboard.down('ArrowRight')
@@ -371,7 +405,7 @@ async function run(){
       await checkFiring()
       await quit()
       assert.deepEqual(await original(),prior)
-      console.log('PASS',width,height,'Home spawn, lives',lifeSize.join('×'),'HUD, hit and fall notices, input lock, four directions, 360° look, two-thumb jump and firing, ammo pickup, climb, pause, keyboard, lobby restore')
+      console.log('PASS',width,height,'Home spawn, lives',lifeSize.join('×'),'HUD, hit and fall notices, input lock, four directions, 360° look, two-thumb jump and firing, ammo pickup, blaster grip, barrel launch, climb, pause, keyboard, lobby restore')
     }
     assert.deepEqual(scripts.sort(),['home-run-art.js','home-run.js'],'Load once, even after replay')
     // Reload as a returning player. Check Office both over an existing office
@@ -398,6 +432,7 @@ async function run(){
       const office=await step(2)
       assert(office.playing&&office.map==='office2'&&office.mode==='adventure'&&office.visible,JSON.stringify(office))
       checkSpawn(office,0,1,0)
+      await checkBlaster()
       assert(office.grounded&&office.camera[1]>office.y+.8&&office.camera[2]>office.z+1.5,JSON.stringify(office))
       assert(await p.isHidden('#runPicker')&&await p.isVisible('#runHUD')&&await p.isHidden('#battleHUD'))
       assert.match(await p.textContent('.runLevel'),/1-2\s*辦公室/)
@@ -423,6 +458,7 @@ async function run(){
     assert.deepEqual(await original(),prior)
     // Original modes keep independent look gestures and keyboard jump.
     const checkOriginalInput=async()=>{
+      await checkBlaster('removed')
       const {width,height}=p.viewportSize()
       const stick={...await target('joy'),id:1},forward={...stick,y:stick.y-68}
       const view={id:2,x:width*.62,y:height*.49}

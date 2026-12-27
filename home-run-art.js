@@ -532,20 +532,101 @@
     return k.finish(new T.Group());
   }
 
-  function ammo() {
-    const k=kit();
-    for(const x of [-.15,0,.15]){
-      const y=x?0:.055;
-      k.cylinder(gold,x,y+.095,0,.063,.26);
-      k.add(new T.SphereGeometry(.065,10,8).scale(1,1.4,1),0xff642c,x,y+.215,0);
-      k.cylinder(ivory,x,y+.15,0,.065,.029);
+  // Keep the small silhouettes readable against bright and dark stages.
+  const navy=0x0b2b63, blue=0x146cf0, cyan=0x00d5ff, ice=0xeaffff, orange=0xff6815;
+  function blaster(){
+    const k=kit(),g=new T.Group();
+    g.name="adventure-blaster";
+    const barrel=(color,r,z,len,y=.19)=>k.add(
+      new T.CylinderGeometry(r,r,len,20).rotateX(pi/2),color,0,y,z);
+    // Grip centred on the tip of the arm. Forward is the character's +Z.
+    k.add(new T.RoundedBoxGeometry(.155,.345,.164,1,.034).rotateX(.21),navy,0,-.013,0);
+    k.box(blue,0,-.158,-.031,.172,.07,.18,.024);
+    k.box(orange,0,.012,.141,.065,.13,.05,.022);
+    k.box(navy,0,.086,.157,.258,.109,.55,.042);
+    k.box(ice,0,.181,.135,.293,.213,.64,.068);
+    k.box(blue,0,.237,.055,.31,.143,.515,.065);
+    // Rounded top reservoir and a small catch at its rear.
+    barrel(navy,.131,.029,.433,.331);
+    barrel(cyan,.14,.038,.37,.335);
+    for(const z of [-.127,.20])barrel(ice,.146,z,.049,.335);
+    barrel(orange,.103,-.21,.075,.335);
+    barrel(gold,.077,-.254,.025,.335);
+    k.box(ice,-.055,.466,.035,.043,.018,.247,.008);
+    barrel(blue,.149,.419,.204);
+    barrel(navy,.17,.501,.085);
+    barrel(orange,.181,.58,.122);
+    barrel(gold,.183,.629,.045);
+    barrel(navy,.127,.657,.017);
+    barrel(cyan,.089,.669,.018);
+    for(const side of [-1,1]){
+      k.box(blue,side*.148,.168,.112,.022,.137,.296,.01);
+      for(let i=0;i<2;i++)k.add(new T.BoxGeometry(.024,.088,.041).rotateX(.49),
+        gold,side*.155,.168,.073+i*.092);
     }
-    k.box(0x0c2854,0,-.07,0,.56,.235,.245,.04);
-    k.box(mint,0,-.14,0,.568,.035,.25);
-    for(const s of [-1,1])for(const x of [-.1,0,.1])
-      k.add(new T.BoxGeometry(.052,.105,.014).rotateZ(-.38),ivory,x,-.046,s*.125);
-    return k.finish(new T.Group(),false);
+    k.finish(g);
+    // Give the coloured casing a little fill light in the night market.
+    g.children[0].material.roughness=.32;
+    g.children[0].material.emissive.setHex(0x041729);
+    const muzzle=new T.Object3D();
+    muzzle.name="nozzle";muzzle.position.set(0,.19,.682);g.add(muzzle);
+    return g;
   }
 
-  window.HomeRunArt = {plinth, cabinet, ammo, star, goal, book, chest, arrow, pad, platform, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  // A refill is a miniature of the blaster's blue reservoir, not loose rounds.
+  // The curved label wraps all the way around for free camera rotation.
+  function ammo(){
+    const g=new T.Group(),k=kit();
+    for(const side of [-1,1]){
+      k.cylinder(navy,0,side*.163,0,.183,.054,28);
+      k.cylinder(orange,0,side*.198,0,.195,.049,28);
+      k.cylinder(gold,0,side*.217,0,.188,.022,28);
+      k.cylinder(ice,0,side*.146,0,.181,.019,28);
+    }
+    k.cylinder(navy,0,.235,0,.131,.029,20);
+    k.cylinder(cyan,0,.254,0,.093,.015,20);
+    k.finish(g,false);
+    const label=canvasTex(512,160,(c,w,h)=>{
+      const sky=c.createLinearGradient(0,0,0,h);
+      sky.addColorStop(0,"#0647c2");sky.addColorStop(.18,"#0ddfff");
+      sky.addColorStop(.68,"#0779fc");sky.addColorStop(1,"#0a2694");
+      c.fillStyle=sky;c.fillRect(0,0,w,h);
+      for(const x of [0,256,512]){
+        const gloss=c.createLinearGradient(x-100,0,x+100,0);
+        gloss.addColorStop(0,"#00216299");gloss.addColorStop(.20,"#ffffffa0");
+        gloss.addColorStop(.28,"#ffffff00");gloss.addColorStop(.74,"#00137400");gloss.addColorStop(1,"#001259aa");
+        c.fillStyle=gloss;c.fillRect(x-128,0,256,h);
+        c.beginPath();c.arc(x,80,66,0,pi*2);
+        c.fillStyle="#073998";c.fill();c.strokeStyle="#a8ffff";c.lineWidth=6;c.stroke();
+        c.beginPath();c.moveTo(x+2,22);c.lineTo(x+35,22);c.lineTo(x+9,67);
+        c.lineTo(x+43,67);c.lineTo(x-24,140);c.lineTo(x-9,92);
+        c.lineTo(x-42,92);c.closePath();c.lineJoin="round";
+        c.strokeStyle="#ff8b09";c.lineWidth=5;c.stroke();c.fillStyle="#fff873";c.fill();
+      }
+    });
+    g.add(new T.Mesh(new T.CylinderGeometry(.175,.175,.293,32,1,true),
+      new T.MeshBasicMaterial({map:label,toneMapped:false})));
+    return g;
+  }
+
+  function waterBolt(){
+    const k=kit();
+    // A rounded droplet with a bright leading glint and progressively smaller beads.
+    const drop=(x,y,z,r,depth)=>{
+      k.add(new T.SphereGeometry(r,14,10).scale(1,1,depth),cyan,x,y,z);
+      k.add(new T.SphereGeometry(r*.62,10,7).scale(1,1,depth),0x80ffff,x,y+r*.29,z+r*.41);
+      k.add(new T.SphereGeometry(r*.27,8,6),0xffffff,x-r*.39,y+r*.76,z+r*.27);
+    };
+    drop(0,0,0,.105,1.24);
+    k.add(new T.ConeGeometry(.082,.30,12).rotateX(-pi/2),0x299eff,0,0,-.193);
+    drop(.049,.018,-.225,.043,1.44);
+    drop(-.054,.031,-.321,.034,1.2);
+    drop(.018,-.013,-.423,.026,1.14);
+    const g=k.finish(new T.Group(),false);
+    g.add(new T.Mesh(new T.TorusGeometry(.116,.011,5,18),
+      new T.MeshBasicMaterial({color:ice,toneMapped:false})));
+    return g;
+  }
+
+  window.HomeRunArt = {plinth, cabinet, ammo, blaster, waterBolt, star, goal, book, chest, arrow, pad, platform, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

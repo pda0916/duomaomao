@@ -52,7 +52,7 @@
     if(art)for(const key of Object.keys(paintParts))applyPaintData(paintParts[key],art[key]);
   }
   function help(box){
-    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。<br>撿彈藥盒補 6 發。點「發射」或按 E，自動瞄準附近的小鬼。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>終點只能跳一次，朝旗桿助跑再跳會更高。跳到最高點自動計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
+    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。<br>撿藍色閃電罐補 6 發。點「發射」或按 E，自動瞄準附近的小鬼。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>終點只能跳一次，朝旗桿助跑再跳會更高。跳到最高點自動計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
     const balance=document.createElement("b");
     balance.textContent="累計 "+level.score+" 分　★ "+(level.credit+level.stars)%starsPerLife+" / "+starsPerLife;
     box.firstElementChild.append(document.createElement("br"),balance);
@@ -684,6 +684,7 @@
     r.immunity=1.7;
     if(r.native){r.follow.angle=.69;r.follow.d=6.2}
     r.onPad=false;
+    holdBlaster(r);
   }
   function continuation(n=2,best=read()){
     if(!best.won||best.officeEntry===null)return null;
@@ -844,6 +845,7 @@
   function beforeMove(dt){
     const r=level;
     if(!r||r.loss||G.phase!=="play")return;
+    releaseArm(r);
     for(const {obj,box,axis,amp,rate,item,origin} of r.slides){
       const next=origin+amp*Math.sin((r.time+dt)*rate);
       const carry=G.grounded&&!G.climb&&Math.abs(playerPos.y-box.maxY)<.015&&
@@ -866,6 +868,7 @@
   // The two loss animations share the game clock, input lock and respawn.
   // Only project the attacker once, before the camera is held still.
   function lose(r,ghost=null){
+    releaseArm(r);
     r.shots.length=0;r.bolt.visible=false;r.airTime=0;
     r.lives--;r.bonusFor=0;hud();
     stopInput();
@@ -1064,12 +1067,47 @@
     tip(r.at?"從存檔點繼續":"回到起點",1.2);
   }
   const shotRange=4.8;
+  // The weapon is cosmetic. Restore the underlying pose before movement so
+  // the long nozzle never enlarges the body box used to test walls or ledges.
+  function releaseArm(r){
+    if(r.holding){
+      player.armL.quaternion.copy(r.freeArm);
+      r.holding=false;
+    }
+    r.blaster.visible=false;
+  }
+  function holdBlaster(r){
+    const gun=r.blaster,arm=player.armL;
+    gun.visible=true;
+    const elapsed=r.time-r.firedAt;
+    const kick=r.reduced?0:Math.max(0,1-elapsed/.155)**2;
+    r.flash.visible=elapsed<.08&&!r.reduced;
+    if(r.flash.visible)r.flash.scale.setScalar(.62+elapsed*10);
+    if(G.climb){
+      // Sling it diagonally across the back while both hands are on the wall.
+      if(gun.parent!==player.group)player.group.add(gun);
+      gun.position.set(.17,.58,player.body.position.z-.32);
+      gun.rotation.set(0,-Math.PI/2,-.75,"ZXY");
+      return;
+    }
+    if(gun.parent!==arm)arm.add(gun);
+    if(!r.holding)r.freeArm.copy(arm.quaternion);
+    r.holding=true;
+    const sway=G.moving&&G.grounded?Math.sin(walkPhase)*.078:0;
+    arm.rotation.set(-1.11+sway-kick*.17,0,-.47);
+    const style=player.style==="X";
+    gun.position.set(0,style?-.32:-.49,0);
+    // The grip follows the hand, while the barrel stays level through a stride.
+    gun.quaternion.copy(arm.quaternion).invert();
+    r.gunAngles.set(-.08+sway*.35-kick*.23,-.28,0,"YXZ");
+    gun.quaternion.multiply(r.gunRotation.setFromEuler(r.gunAngles));
+  }
   function equip(r){
     const b=$("btnAction");
     r.oldButton={nodes:[...b.childNodes],className:b.className,display:b.style.display};
     b.style.display="flex";
     b.className="";
-    b.innerHTML="<b>發射</b><small></small>";
+    b.innerHTML='<svg aria-hidden="true" viewBox="0 0 82 44"><path fill="#152955" d="M14 16h50v13H33l-4 12H13l5-15Z"/><path fill="#46dfff" d="M20 26h10l-3 12H17Z"/><rect x="5" y="9" width="56" height="17" rx="6" fill="#fff"/><rect x="8" y="2" width="34" height="12" rx="6" fill="#33e5ff" stroke="#fcffd9" stroke-width="2"/><rect x="3" y="5" width="7" height="9" rx="2" fill="#ff8624"/><path fill="#1473e7" d="M11 14h44v8H11zM56 9h14v17H56z"/><path stroke="#ffd960" stroke-width="4" d="M24 15l-4 6m12-6-4 6"/><rect x="64" y="7" width="12" height="21" rx="3" fill="#ff861d"/><path stroke="#ffdc61" stroke-width="4" d="M74 9v17"/></svg><b>發射</b><small></small>';
     r.counter=b.lastElementChild;
     showAmmo(r);
   }
@@ -1078,19 +1116,30 @@
     $("btnAction").classList.toggle("empty",!r.ammo);
   }
   function supplies(r){
-    const box=HomeRunArt.ammo();box.scale.setScalar(.81);
-    r.pickups=r.ammoSpots.map(([x,y,z],i)=>({obj:add(i?box.clone():box,x,y+.40,z),y:y+.40}));
-    // A single glowing bolt, reused. Its flight is shorter than the shot interval.
-    const bolt=new THREE.Mesh(new THREE.SphereGeometry(.108,10,8),new THREE.MeshBasicMaterial({color:0xfff7ba}));
-    const tail=new THREE.Mesh(new THREE.CylinderGeometry(.086,.016,.48,8),new THREE.MeshBasicMaterial({color:0xffad19}));
-    tail.rotation.x=Math.PI/2;tail.position.z=-.24;bolt.add(tail);
-    r.bolt=add(bolt,0,0,0);r.bolt.visible=false;
+    const box=HomeRunArt.ammo();box.scale.setScalar(.78);
+    // Float the first refill clear of the avatar's head without moving its trigger.
+    r.pickups=r.ammoSpots.map(([x,y,z],i)=>{
+      const hover=y+(i===0 ? .62 : .46);
+      return {obj:add(i?box.clone():box,x,hover,z),y:y+.40,hover};
+    });
+    r.blaster=HomeRunArt.blaster();
+    r.muzzle=r.blaster.getObjectByName("nozzle");
+    r.freeArm=new THREE.Quaternion();
+    r.gunRotation=new THREE.Quaternion();
+    r.gunAngles=new THREE.Euler();
+    r.firedAt=-1;
+    r.flash=new THREE.Mesh(new THREE.TorusGeometry(.175,.028,6,18),
+      new THREE.MeshBasicMaterial({color:0xa3ffff,toneMapped:false}));
+    r.flash.visible=false;r.muzzle.add(r.flash);
+    // The shot interval exceeds the flight time, so all shots reuse one mesh.
+    r.bolt=add(HomeRunArt.waterBolt(),0,0,0);r.bolt.visible=false;
+    r.tangent=new THREE.Vector3();
   }
   function fire(){
     const r=level;
     if(!r||G.phase!=="play"||paused||r.pole||r.loss||r.time<r.fireAt)return false;
     if(!r.ammo){
-      tip("找金色彈藥盒，一盒補 6 發",1.4);
+      tip("找藍色閃電罐，補 6 發",1.4);
       r.fireAt=r.time+.20;
       tone(220,82,.05,"triangle",.12);
       return false;
@@ -1102,26 +1151,29 @@
       const d=f.obj.position.distanceTo(p);
       if(d<=dist){target=f;dist=d}
     }
-    const from=p.clone();from.y+=.43;
+    const from=r.muzzle.getWorldPosition(new THREE.Vector3());
+    r.firedAt=r.time;
     const to=target?target.obj.position.clone():from.clone().add(new THREE.Vector3(
       Math.sin(playerFace)*shotRange,0,Math.cos(playerFace)*shotRange));
     if(target)to.y+=.34;
     r.ammo--;showAmmo(r);
     r.fireAt=r.time+.18;
-    r.bolt.position.copy(from);r.bolt.visible=true;
+    r.bolt.position.copy(from);r.bolt.lookAt(to);r.bolt.visible=true;
     r.shots.push({from,to,target,start:r.time,duration:clamp(dist*.026,.06,.125)});
     combatSound("shot1",null,.40,1.12);
     tone(1080,190,.105,"triangle",.075);
     return true;
   }
   function updateAmmo(r,p){
-    for(const {obj,y} of r.pickups){
+    for(const {obj,y,hover} of r.pickups){
       if(!obj.visible)continue;
-      obj.position.y=y+.06*Math.sin(r.time*3);
-      obj.rotation.y=.54*Math.sin(r.time*2);
+      obj.position.y=hover+(r.reduced?0:.041*Math.sin(r.time*3));
+      obj.quaternion.copy(camera.quaternion);
+      obj.rotateX(.29);
+      if(!r.reduced)obj.rotateY(.35*Math.sin(r.time*2));
       if(Math.hypot(p.x-obj.position.x,p.z-obj.position.z)>.51||Math.abs(p.y+.4-y)>.98)continue;
       obj.visible=false;r.ammo+=6;showAmmo(r);
-      burst(obj.position.clone(),gold,10,.8);
+      burst(obj.position.clone(),aqua,10,.8);
       tone(360,680,.07,"triangle",.16);
       tone(710,1330,.12,"sine",.14,.065);
       if(r.tip<1||r.number<=2)tip("彈藥 +6　亮圈時發射",1.8);
@@ -1136,8 +1188,10 @@
     const {from,to,target,start,duration}=shot;
     const t=Math.min(1,(r.time-start)/duration);
     if(target){to.copy(target.obj.position);to.y+=.34}
-    r.bolt.lookAt(to);
     r.bolt.position.lerpVectors(from,to,t);
+    r.tangent.subVectors(to,from);
+    r.tangent.y+=4*(1-2*t)*.46;
+    r.bolt.lookAt(r.tangent.add(r.bolt.position));
     // The guided round arcs over the edges of the next step.
     r.bolt.position.y+=4*t*(1-t)*.46;
     if(t<1)return;
@@ -1255,6 +1309,7 @@
     Object.assign(G,{climb:false,climbStartT:0,climbBox:null,climbPole:null,grounded:false,
       vy,airVX:0,airVZ:0,jumpT:0,airJump:false,pose:0});
     moveVel.x=moveVel.z=0;
+    releaseArm(r);
     r.shots.length=0;r.bolt.visible=false;
     r.bonusFor=0;
     $("runBonus").classList.remove("gained");
@@ -1361,6 +1416,7 @@
     }
     enemies(r,dt);
     if(r.loss||G.phase!=="play")return;
+    holdBlaster(r);
     updateEffects(r);
     approachPole(r);
     const floor=supportHeight(p.x,p.z,p.y+.05,true);
@@ -1433,6 +1489,8 @@
   function exit(restoreMap=true){
     const r=level;
     if(!r)return;
+    releaseArm(r);
+    r.root.add(r.blaster); // Dispose the gun with its own level, never with the shared player.
     clearLoss(r);
     const button=$("btnAction");
     button.replaceChildren(...r.oldButton.nodes);
@@ -1456,6 +1514,7 @@
       }
     });
     for(const res of resources)res.dispose();
+    r.root.remove(r.blaster);
     restoreStage(r);G.climb=false;G.climbBox=null;G.climbPole=null;
     if(restoreMap&&r.previous!==currentBase)applyMap(r.previous,null,false,true);
   }
