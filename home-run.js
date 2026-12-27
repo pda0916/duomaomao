@@ -3,7 +3,7 @@
 (()=>{
   "use strict";
   if(window.HomeRun)return;
-  const KEY="homeRun.course.1",total=10;
+  const KEY="homeRun.course.1",total=10,startingLives=3,starsPerLife=5;
   const gold=[0xffb425,0xffef83,0xffffff],aqua=[0x64ecd5,0xd9faff,0xffffff];
   let level=null;
   function read(){
@@ -20,11 +20,20 @@
     $("runTip").textContent=message;
     level.tip=seconds;
   }
+  function bonusLabel(){
+    const {stars,bonusFor}=level;
+    const label=$("runBonus");
+    label.classList.toggle("gained",bonusFor>0);
+    if(bonusFor>0)label.textContent=stars===total?"滿星！+1 命":"星星獎勵 +1 命";
+    else if(stars===total)label.textContent="已集滿 ★";
+    else label.textContent="再 "+(starsPerLife-stars%starsPerLife)+" 星 +1 命";
+  }
   function hud(){
-    const {hearts,stars}=level;
-    $("runHearts").innerHTML="♥".repeat(hearts)+"<span>"+"♥".repeat(3-hearts)+"</span>";
-    $("runHearts").setAttribute("aria-label",hearts+" 顆心");
+    const {lives,stars}=level;
+    $("runLives").textContent=lives+" 命";
+    $("runHearts").setAttribute("aria-label","剩餘 "+lives+" 條命");
     $("starCount").textContent=stars+" / "+total;
+    bonusLabel();
   }
   function outfit(slot){
     const art=playerBook.readSlots()[slot]?.art;
@@ -32,7 +41,7 @@
     if(art)for(const key of Object.keys(paintParts))applyPaintData(paintParts[key],art[key]);
   }
   function help(box){
-    box.innerHTML='<div class="gameBrief"><b>1-1　我家</b>　跟著箭頭跑到窗邊的星星拱門。<br>搖桿左右跑、往上推前進。連按兩次跳躍可二段跳，貼近高牆按「爬」後往上推。<br>踩小鬼可彈起。摔落或被撞會少一顆心，從最近小旗繼續。10 顆星和隱藏寶箱是額外挑戰。</div>';
+    box.innerHTML='<div class="gameBrief"><b>1-1　我家</b>　跟著箭頭跑到窗邊的星星拱門。<br>搖桿左右跑、往上推前進。連按兩次跳躍可二段跳，貼近高牆按「爬」後往上推。<br>開局 '+startingLives+' 條命。掉落或被小鬼撞到會失去 1 命，從最近的小旗繼續。命用完就從第一關重來。<br>每 '+starsPerLife+' 顆星獎勵 1 命，可以超過 '+startingLives+' 命。命數不足 '+startingLives+' 時，隱藏寶箱可補 1 命。</div>';
     const slots=playerBook.readSlots();
     const options=[0,1,2].filter(i=>slots[i]?.art);
     if(!options.length)return;
@@ -244,7 +253,7 @@
     resetCommon();
     const root=new THREE.Group();
     root.name="home-run-1";
-    level={root,previous,items:[],foes:[],time:0,stars:0,hearts:3,stomps:0,
+    level={root,previous,items:[],foes:[],time:0,stars:0,lives:startingLives,bonusFor:0,stomps:0,
       treasure:false,checkpoint:[0,1,0],at:0,shown:new Set(),slot:read().slot,tip:0};
     setStage(level);
     scene.add(root);
@@ -278,16 +287,22 @@
       const saved=save({won:true,stars:best,treasure:!!old.treasure||r.treasure,seconds:Math.min(old.seconds||Infinity,current)});
       text+="\n"+current.toFixed(1)+" 秒　·　"+(saved?"最高 ★ "+best+"/10":"本次未能儲存");
       updateRunBadge();
-    }else text+="\n看準落點，空中還能再跳一次！";
+    }else text+="\n從第一關起點重新挑戰，恢復 "+startingLives+" 條命。";
+    $("btnAgain").textContent=won?"再玩一次":"從第一關重來";
     stopInput();
     $("runHUD").hidden=true;
-    endGame(won,won?(r.stars===total?"滿星過關！":"我家過關！"):"再試一次！",text);
+    endGame(won,won?(r.stars===total?"滿星過關！":"我家過關！"):"生命用完了",text);
   }
   function collect(r){
+    // Pickups stay hidden through respawns. Award each threshold once, even at full starting lives.
     r.stars++;
+    if(r.stars%starsPerLife===0){
+      r.lives++;
+      r.bonusFor=2;
+      burst(playerPos.clone(),aqua,16,1.1);
+      tone(800,1480,.24,"sine",.22);
+    }else tone(720+r.stars*40,1150+r.stars*40,.14,"sine",.15);
     hud();
-    tone(720+r.stars*40,1150+r.stars*40,.14,"sine",.15);
-    if(r.stars===total)tip("10 顆星全部找到！");
   }
   function spring(r){
     const p=playerPos;
@@ -318,9 +333,9 @@
     G.grounded=true;level.edge=0;
   }
   function lose(r,fell){
-    r.hearts--;hud();sfxWrong();
-    if(!r.hearts){finish(false);return}
-    spawn();tip((fell?"掉下去了！":"碰到小鬼！")+(r.at?"從小旗再出發":"再試一次"),1.5);
+    r.lives--;r.bonusFor=0;hud();sfxWrong();
+    if(!r.lives){finish(false);return}
+    spawn();tip((fell?"掉落":"撞到小鬼")+" −1 命，"+(r.at?"從小旗繼續":"回到起點"),1.6);
   }
   function enemies(r,dt){
     const p=playerPos;
@@ -357,6 +372,7 @@
     const r=level;
     if(!r||G.phase!=="play")return;
     r.time+=dt;
+    if(r.bonusFor>0&&(r.bonusFor-=dt)<=0)bonusLabel();
     if(r.tip>0&&(r.tip-=dt)<=0)$("runTip").textContent="";
     const p=playerPos;
     if(G.climb||G.grounded)r.floor=p.y;
@@ -375,10 +391,10 @@
     }
     if(!r.treasure&&Math.hypot(p.x+6.5,p.z+6.05)<.64&&p.y>2.46&&p.y<3.48){
       r.treasure=true;
-      const heal=r.hearts<3;
-      if(heal)r.hearts++;
+      const heal=r.lives<startingLives;
+      if(heal)r.lives++;
       burst(r.chest.position.clone(),gold,20,1.3);hud();sfxFound();
-      tip(heal?"找到隱藏寶箱！回復一顆心":"找到隱藏寶箱！");
+      tip(heal?"找到隱藏寶箱！+1 命":"找到隱藏寶箱！");
     }
     if(r.treasure)r.chest.userData.lid.rotation.x=Math.max(-1.3,r.chest.userData.lid.rotation.x-dt*5);
     guide(r,p);
@@ -442,6 +458,7 @@
     const r=level;
     if(!r)return;
     level=null;
+    $("btnAgain").textContent="再玩一次";
     $("runHUD").hidden=true;document.body.classList.remove("homeRun");
     $("runTip").textContent="";
     scene.remove(r.root);

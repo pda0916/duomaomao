@@ -57,8 +57,8 @@ async function run(){
     // Use actual movement, jump and climb input. Never move the player or unlock the gate from this test.
     const traverse=async fps=>p.evaluate(fps=>{
       const r=runState(),p=playerPos
-      const info=()=>[...p.toArray().map(n=>n.toFixed(2)),r.stars,r.hearts,r.at,G.phase,$("runTip").textContent].join(" ")
-      const advance=(n=1)=>{frames1(n,1/fps);if(r.hearts!==3)throw Error("Unexpected hit "+info())}
+      const info=()=>[...p.toArray().map(n=>n.toFixed(2)),r.stars,r.lives,r.at,G.phase,$("runTip").textContent].join(" ")
+      const advance=(n=1)=>{frames1(n,1/fps);if(r.lives!==3+Math.floor(r.stars/5))throw Error("Unexpected hit "+info())}
       const go=(key,goal,action)=>{
         const axis=key==='w'||key==='s'?'z':'x',dir=key==='a'||key==='w'?-1:1
         keys[key]=true
@@ -86,12 +86,12 @@ async function run(){
       go('a',5.79);go('a',3.03,'jump');go('a',.69,'jump');rest()
       go('w',-28.68)
       advance(fps)
-      return {won:G.won,stars:r.stars,hearts:r.hearts,stage:r.at,seconds:r.time,details:info()}
+      return {won:G.won,stars:r.stars,lives:r.lives,stage:r.at,seconds:r.time,details:info()}
     },fps)
     for(const fps of [60,30]){
       const goal=await traverse(fps)
       console.log('Reached',goal)
-      assert(goal.won&&goal.hearts===3&&goal.stars>=4,goal.details)
+      assert(goal.won&&goal.lives===3+Math.floor(goal.stars/5)&&goal.stars>=5,goal.details)
       assert(await p.isVisible('#btnAgain'))
       await tap('btnAgain')
     }
@@ -99,7 +99,7 @@ async function run(){
     const frames=n=>p.evaluate(n=>frames1(n),n)
     const state=()=>p.evaluate(()=>{
       const r=runState()
-      return {p:playerPos.toArray(),stars:r.stars,hearts:r.hearts,phase:G.phase,won:G.won,at:r.at,save:JSON.parse(localStorage.getItem('homeRun.course.1'))}
+      return {p:playerPos.toArray(),stars:r.stars,lives:r.lives,phase:G.phase,won:G.won,at:r.at,save:JSON.parse(localStorage.getItem('homeRun.course.1'))}
     })
     await p.evaluate(()=>{
       window.put=(x,y,z)=>{
@@ -114,7 +114,7 @@ async function run(){
     })
     await fall()
     const recovered=await state()
-    assert.equal(recovered.hearts,2)
+    assert.equal(recovered.lives,2)
     assert.deepEqual(recovered.p,[-3.35,2.39,-5.96])
     const loot=await p.evaluate(()=>{
       const r=runState()
@@ -123,7 +123,7 @@ async function run(){
       put(obj.position.x,box.maxY,obj.position.z)
       const x=playerPos.x
       frames1(22)
-      return [r.treasure,r.chest.userData.lid.rotation.x,r.hearts,Math.abs(obj.position.x-playerPos.x),Math.abs(x-playerPos.x),r.stars]
+      return [r.treasure,r.chest.userData.lid.rotation.x,r.lives,Math.abs(obj.position.x-playerPos.x),Math.abs(x-playerPos.x),r.stars]
     })
     assert(loot[0]&&loot[1]<-1&&loot[2]===3&&loot[3]<.01&&loot[4]>.01&&loot[5]===2,JSON.stringify(loot))
     const stomp=await p.evaluate(()=>{
@@ -131,35 +131,64 @@ async function run(){
       put(enemy.obj.position.x,3.02,enemy.z)
       G.vy=-2;G.grounded=false
       frames1(4)
-      return [r.stomps,enemy.obj.visible,G.vy,r.hearts]
+      return [r.stomps,enemy.obj.visible,G.vy,r.lives]
     })
     assert(stomp[0]===1&&!stomp[1]&&stomp[2]>0&&stomp[3]===3,JSON.stringify(stomp))
     for(const expected of [2,1,0]){
-      const hearts=await p.evaluate(()=>{
+      const lives=await p.evaluate(()=>{
         const r=runState(),enemy=r.foes[1]
         r.immunity=0
         put(enemy.x,2.80,enemy.obj.position.z)
         frames1(1)
-        return r.hearts
+        return r.lives
       })
-      assert.equal(hearts,expected)
+      assert.equal(lives,expected)
     }
     await frames(66)
+    assert.equal(await p.textContent('#endTitle'),'生命用完了')
+    assert.equal(await p.textContent('#btnAgain'),'從第一關重來')
     const lost=await state()
     assert(!lost.won&&lost.phase==='end'&&lost.save.stars>=4,JSON.stringify(lost))
     console.log('PASS missed jumps, respawn at flag, chest, moving platform, stomp, game over and prior record')
     await tap('btnAgain')
+    const reset=await state()
+    assert.deepEqual([reset.lives,reset.stars,reset.at,reset.p,reset.phase],[3,0,0,[0,1,0],'play'])
+    assert.equal(await p.textContent('#btnAgain'),'再玩一次')
+    assert.equal(await p.textContent('#runBonus'),'再 5 星 +1 命')
+    const take=i=>p.evaluate(i=>{
+      const {x,y,z}=runState().items[i].obj.position
+      put(x,y-.32,z);frames1(2)
+    },i)
+    for(let i=0;i<5;i++)await take(i)
+    assert.equal((await state()).lives,4)
+    assert.match(await p.textContent('#runBonus'),/獎勵 \+1 命/)
+    await fall()
+    const afterLoss=await state()
+    assert.deepEqual([afterLoss.stars,afterLoss.lives],[5,3])
+    await take(4)
+    assert.equal((await state()).lives,3)
+    assert.equal((await state()).stars,5)
+    await fall();await fall();await fall()
+    await frames(60)
+    assert.equal((await state()).lives,0)
+    assert.equal(await p.textContent('#btnAgain'),'從第一關重來')
+    await tap('btnAgain')
+    console.log('PASS 5 stars give an extra life, no duplicate rewards after respawn, zero lives resets to 1-1')
     const missed=await p.evaluate(()=>{
       const r=runState(),missed=[]
       for(const [i,s] of r.items.entries()){
         const {x,y,z}=s.obj.position
         put(x,y-.32,z);frames1(2)
-        if(s.obj.visible)missed.push(i)
+        if(s.obj.visible||r.lives!==3+Math.floor((i+1)/5))missed.push(i)
+        if(i===9&&$('runBonus').textContent!=='滿星！+1 命')throw Error('Missing final award')
+        if($('runLives').textContent!==r.lives+' 命')throw Error('Wrong life count')
       }
       put(.55,5.18,-28.55);frames1(53)
       return missed
     })
     assert.deepEqual(missed,[])
+    assert.equal((await state()).lives,5)
+    assert.equal(await p.textContent('#btnAgain'),'再玩一次')
     assert.equal((await state()).save.stars,10)
     await tap('btnEndMenu')
     await tap('adventureEntry')

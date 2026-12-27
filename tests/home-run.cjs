@@ -88,6 +88,28 @@ async function run(){
       return playerPos.y
     })
     const original=()=>p.evaluate(()=>[homeBattle(),homeMapId(),currentBase,MESH_COLLIDERS.length,ROOM.x,ROOM.h,ROOM.z])
+    const checkHUD=async lives=>{
+      assert.equal(await p.getAttribute('#runHearts','aria-label'),'剩餘 '+lives+' 條命')
+      assert.equal(await p.innerText('#runLives'),lives+' 命')
+      assert((await p.innerText('#runBonus')).trim())
+      const size=await p.evaluate(()=>{
+        const ids=['.runLevel','#runStars','#runHearts','#configBtn','#runBonus']
+        if($('runTip').textContent)ids.push('#runTip')
+        const rects=ids.map(id=>document.querySelector(id).getBoundingClientRect())
+        for(const [i,r] of rects.entries()){
+          if(r.width<16||r.height<16||r.left<0||r.top<0||r.right>innerWidth||r.bottom>innerHeight)
+            throw Error(ids[i]+' is too small or clipped '+JSON.stringify(r))
+          for(let j=0;j<i;j++){
+            const a=rects[j]
+            if(a.left<r.right&&a.right>r.left&&a.top<r.bottom&&a.bottom>r.top)
+              throw Error(ids[i]+' overlaps '+ids[j]+' '+JSON.stringify([r,a]))
+          }
+        }
+        return [rects[2].width,rects[2].height].map(Math.round)
+      })
+      assert(size[0]>=24&&size[1]>=18,'Life counter size '+size.join('×'))
+      return size
+    }
     const prior=await original()
     assert.equal(prior[2],'office2')
     assert.deepEqual(scripts,[],'Loaded adventure before touching the card')
@@ -101,11 +123,7 @@ async function run(){
       assert(start.grounded&&start.camera[1]>start.y+.8&&start.camera[2]>start.z+1.5,JSON.stringify(start))
       assert(await p.isVisible('#runHUD')&&await p.isHidden('#btnAction')&&await p.isHidden('#battleHUD'))
       assert.equal(await p.textContent('#starCount'),'0 / 10')
-      assert.equal(await p.getAttribute('#runHearts','aria-label'),'3 顆心')
-      assert(await p.evaluate(()=>{
-        const [level,stars,settings]=['.runLevel','#runStars','#configBtn'].map(s=>document.querySelector(s).getBoundingClientRect())
-        return level.left>=0&&level.right<stars.left&&stars.right<settings.left&&settings.right<=innerWidth
-      }),'Level name, star counter and settings must fit side by side')
+      const lifeSize=await checkHUD(3)
       const stick={...await target('joy'),id:1},forward={...stick,y:stick.y-78}
       const jump=await target('btnJump'),climb=await target('btnClimb')
       assert(stick.x<width*.4&&stick.y>height*.6&&climb.x<jump.x&&jump.y>height*.6)
@@ -154,7 +172,15 @@ async function run(){
       await touch('touchEnd')
       await tap('btnClimb')
       assert(!(await step()).climb)
+      // Exercise each nonzero count and check it also fits with the respawn tip.
+      for(const lives of [2,1]){
+        await p.evaluate(()=>{playerPos.set(-8,.05,3);G.grounded=false;G.vy=-1})
+        assert.equal((await step(2)).phase,'play')
+        await checkHUD(lives)
+      }
       await tap('configBtn')
+      await p.tap('#optionHelp summary')
+      assert(await p.isVisible('#optionHelp[open] #optionNote'))
       assert.match(await p.textContent('#optionNote'),/星星|顆星|平台/)
       const frozen=await step()
       assert(frozen.paused)
@@ -169,6 +195,7 @@ async function run(){
       await p.waitForFunction(()=>window.HomeRun?.active&&G.phase==='play')
       const fresh=await step(2)
       assert.equal(await p.textContent('#starCount'),'0 / 10')
+      await checkHUD(3)
       await p.keyboard.down('ArrowRight')
       const right=await step(12)
       assert(right.x>fresh.x+.12&&Math.abs(right.z-fresh.z)<.02,JSON.stringify(right))
@@ -187,7 +214,7 @@ async function run(){
       await p.keyboard.press('Escape')
       await quit()
       assert.deepEqual(await original(),prior)
-      console.log('PASS',width,height,'portrait, 4-way course movement, two-thumb double jump, climb/release, pause, keyboard and room restore')
+      console.log('PASS',width,height,'portrait, lives',lifeSize.join('×'),'HUD, 4-way course movement, two-thumb double jump, climb/release, pause, keyboard and room restore')
     }
     assert.deepEqual(scripts.sort(),['home-run-art.js','home-run.js'],'Load once, even after replay')
     // Only the course uses auto-follow. Original modes keep independent look
