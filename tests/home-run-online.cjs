@@ -1,0 +1,198 @@
+// node tests/home-run-online.cjs
+// Two isolated portrait touch browsers, a disposable desk and the local relay
+// from room-rematch. Never enter the public room directory or use a live key.
+const assert=require('node:assert/strict')
+const {once}=require('node:events')
+const {chromium}=require('playwright-core')
+const {boot,read,args}=require('../server/run.cjs')
+const {testKey,namespace,relay,mobile}=require('./room-rematch.cjs')
+
+const tap=(p,id)=>p.locator('#'+id).tap()
+const wait=(p,fn,arg)=>p.waitForFunction(fn,arg,{timeout:23000,polling:65})
+const readSolo=p=>p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('homeRun.course.'))
+  .sort().map(k=>[k,localStorage.getItem(k)]))
+
+async function phone(browser,broker,name,viewport,errors){
+  const p=await mobile(browser,broker,name,viewport,errors)
+  const scripts=['home-run.js','home-run-art.js','home-run-link.js','home-run-coop.js','home-run-friends.js']
+  await p.route('**/home-run*.js*',r=>{
+    const u=new URL(r.request().url()),file=u.pathname.slice(1)
+    if(u.origin!=='https://localhost'||!scripts.includes(file))return r.abort()
+    let body=read(file)
+    if(file==='home-run.js')body=body.replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')
+    return r.fulfill({contentType:'text/javascript',body})
+  })
+  // An existing solo record must not be consumed or replaced by co-op.
+  await p.evaluate(()=>localStorage.setItem('homeRun.course.1',JSON.stringify({won:false,stars:2})))
+  await tap(p,'adventureEntry')
+  await tap(p,'runTeam')
+  await p.waitForSelector('#runCreate')
+  return p
+}
+
+async function playing(p,level){
+  await wait(p,level=>RunCrew.room?.phase==='play'&&G.phase==='play'&&runState()?.team&&
+    !HomeRun.waiting&&runState().number===level,level)
+  assert(await p.isVisible('#runSight'))
+  assert(await p.isVisible('#btnAction'))
+  assert(await p.isVisible('#btnClimb'))
+}
+
+async function forward(p){
+  const stick=await p.evaluate(()=>{
+    const r=$('joy').getBoundingClientRect()
+    return {x:r.left+r.width/2,y:r.top+r.height/2,id:1}
+  })
+  const session=await p.context().newCDPSession(p)
+  const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
+  const z=await p.evaluate(()=>playerPos.z)
+  try{
+    await touch('touchStart',stick)
+    await touch('touchMove',{...stick,y:stick.y-65})
+    await wait(p,z=>playerPos.z<z-.66,z)
+  }finally{
+    await touch('touchEnd')
+    await session.detach()
+  }
+  return z
+}
+
+async function fall(p,remaining){
+  // Drop off the current platform. Use the game's own fall, deduction,
+  // invulnerability reset, respawn and final spectator transition.
+  await p.evaluate(()=>{
+    playerPos.y=-.1
+    G.grounded=G.climb=false
+    G.vy=-1
+  })
+  await wait(p,n=>runState()?.lives===n&&!runState().loss&&
+    (n?G.grounded:runState().fallen&&HomeRun.waiting),remaining)
+}
+
+async function jumpToFlag(p){
+  // Full-course routes are in home-run-route.cjs. Only stage the approach;
+  // a real tap must trigger the jump and settle both team scoreboards.
+  await p.evaluate(()=>{
+    const r=runState(),goal=r.arch.position
+    playerPos.copy(goal);playerPos.z+=.87
+    r.floor=r.prevY=playerPos.y
+    player.group.position.copy(playerPos)
+    G.grounded=true;G.climb=G.airJump=false
+    moveVel.x=moveVel.z=G.vy=0
+  })
+  await wait(p,()=>HomeRun.nearPole)
+  await tap(p,'btnJump')
+}
+
+async function test(desk,a,b){
+  const both=fn=>Promise.all([fn(a),fn(b)])
+  const solo=await both(readSolo)
+  assert.equal(await a.locator('#runStage option').count(),19)
+  assert.equal(await a.locator('#runStage option:enabled').count(),1)
+  await tap(a,'runCreate')
+  await wait(a,()=>RunCrew.room?.phase==='lobby')
+  const {code,me}=await a.evaluate(()=>RunCrew.room)
+  assert.match(code,/^[1-9][0-9]{3}$/)
+  assert((await a.innerText('#runRoomCode')).includes(code))
+  assert(await a.isDisabled('#runStart'))
+  await b.locator('#runJoinCode').fill(code)
+  await tap(b,'runJoin')
+  await both(p=>wait(p,()=>RunCrew.room?.people.length===2))
+  const others=await b.evaluate(()=>RunCrew.room)
+  assert.equal(others.host,me)
+  assert.notEqual(others.me,me)
+  assert.deepEqual(others.people.map(e=>e.name),['Host','Guest'])
+  await wait(desk,()=>pcStatus().rooms.some(r=>r.mode==='adventure'&&r.people===2))
+  await tap(a,'runStart')
+  await both(p=>playing(p,1))
+  assert.deepEqual(await both(p=>p.evaluate(()=>runState().lives)),[3,3])
+  console.log('PASS private room, 390×675 and 320×510 portrait touch, two ready players')
+
+  // Inspect the other phone's rendered replica, not only the sent position.
+  await wait(b,id=>!!scene.getObjectByName('run-friend-'+id),me)
+  const z=await forward(a)
+  await wait(b,([id,z])=>{
+    const g=scene.getObjectByName('run-friend-'+id)
+    return g?.visible&&g.position.z>z-2&&g.position.z<z-.40
+  },[me,z])
+  assert.equal(await b.evaluate(()=>runState().ammo),0)
+  await wait(a,()=>runState().ammo===6)
+  await tap(a,'btnAction')
+  await wait(a,()=>runState().ammo===5)
+  await a.evaluate(()=>{const r=runState();r.foes[0].obj.visible=false;r.team.kill(0)})
+  await wait(b,()=>!runState().foes[0].obj.visible)
+  assert.equal(await b.evaluate(()=>runState().shotKills),0)
+  console.log('PASS replicated movement, independent pickups and shared patrol removal')
+
+  for(const lives of [2,1,0])await fall(b,lives)
+  await wait(b,()=>document.body.classList.contains('runWatching'))
+  assert.deepEqual(await a.evaluate(()=>[G.phase,runState().lives,HomeRun.waiting]),['play',3,false])
+  await jumpToFlag(a)
+  await both(p=>wait(p,()=>RunCrew.room?.phase==='result'&&G.phase==='end'&&G.won))
+  const result=await a.evaluate(()=>RunCrew.room)
+  assert.equal(result.winner,me)
+  assert(result.points>0&&result.points<=5000)
+  assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[result.points,result.points])
+  assert.deepEqual(await both(readSolo),solo)
+  console.log('PASS three falls to spectator, teammate finishing jump, identical scores, no solo writes')
+
+  assert(await b.isDisabled('#runNext'))
+  assert(await b.isHidden('#runBackRoom'))
+  await tap(a,'runNext')
+  await both(p=>playing(p,2))
+  for(const p of [a,b]){
+    const next=await p.evaluate(()=>[currentBase,runState().score,runState().lives,runState().foes[0].obj.visible])
+    assert.equal(next[0],'office2')
+    assert.equal(next[1],result.points)
+    assert(next[2]>0&&next[3])
+  }
+  await jumpToFlag(b)
+  await both(p=>wait(p,()=>G.phase==='end'&&RunCrew.room?.phase==='result'&&G.won))
+  assert.equal(await a.evaluate(()=>RunCrew.room.winner),others.me)
+  await tap(a,'runBackRoom')
+  await both(p=>wait(p,()=>RunCrew.room?.phase==='lobby'&&!HomeRun.active))
+  await tap(a,'runLeave')
+  await wait(b,()=>RunCrew.room?.people.length===1&&RunCrew.room.host===RunCrew.room.me)
+  assert(await b.isDisabled('#runStart'))
+  await tap(b,'runLeave')
+  await wait(desk,()=>pcStatus().online===0&&pcStatus().rooms.length===0)
+  await both(p=>wait(p,()=>!RunCrew.connected&&G.phase==='menu'&&!HomeRun.active&&!document.body.classList.contains('runTogether')))
+  assert.deepEqual(await both(readSolo),solo)
+  await both(async p=>{
+    await tap(p,'adventureEntry')
+    await tap(p,'runTeam')
+    assert.equal(await p.locator('#runStage option:enabled').count(),3)
+    assert.equal(await p.inputValue('#runStage'),'3')
+    await tap(p,'runClose')
+  })
+  console.log('PASS next stage, revived teammate wins, return to waiting room, host succession, cleanup and saved co-op unlocks')
+}
+
+async function run(){
+  const errors=[],server=relay(errors)
+  let host,browser
+  try{
+    await once(server,'listening')
+    const broker='ws://127.0.0.1:'+server.address().port+'/mqtt'
+    host=await boot({testKey,namespace,brokers:[broker],errors})
+    await host.page.evaluate(()=>{window.RTCPeerConnection=undefined})
+    await host.page.context().grantPermissions(['local-network-access'],{origin:'https://localhost'})
+    await wait(host.page,()=>pcStatus().brokers===1)
+    browser=await chromium.launch({channel:'msedge',args})
+    const [a,b]=await Promise.all([
+      phone(browser,broker,'Host',{width:390,height:675},errors),
+      phone(browser,broker,'Guest',{width:320,height:510},errors)
+    ])
+    await test(host.page,a,b)
+    assert.deepEqual(errors,[])
+  }catch(e){
+    if(errors.length)console.error(errors)
+    throw e
+  }finally{
+    if(browser)await browser.close()
+    if(host)await host.browser.close()
+    for(const peer of server.clients)peer.terminate()
+    server.close()
+  }
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

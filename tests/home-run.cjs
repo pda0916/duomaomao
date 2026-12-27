@@ -47,7 +47,10 @@ async function run(){
     const session=await p.context().newCDPSession(p)
     const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
     const tap=id=>p.locator('#'+id).tap()
-    const game=name=>p.locator('#gameShelf button[data-game='+name+']').tap()
+    const game=async name=>{
+      await p.locator('#gameShelf button[data-game='+name+']').tap()
+      if(name==='adventure')await tap('runSolo')
+    }
     const step=(count=1)=>p.evaluate(count=>{
       for(let i=0;i<count;i++){lastT=performance.now()-1000/60;animate()}
       if(frameErrorShown)throw Error($('err').textContent)

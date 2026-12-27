@@ -1,0 +1,315 @@
+// Online co-op is loaded only after choosing 多人合作. The room coordinates
+// teammates, shared enemies and finish order. Each phone runs its own physics.
+(()=>{
+  "use strict";
+  if(window.RunCrew)return;
+  const sheet=$("runMode"),panel=$("runOnline"),info=$("runTeamInfo"),key="homeRun.team.highest";
+  let link,room,course,friends,carry,entry,previous,transition=false,seq=0,lastPose=null;
+  let timer,lastCommand=0,nextPose=0,repeatPose=0,started=0,settled=0,clock=0,followId;
+  const received=new Map(),pendingKills=new Set();
+  function status(value){$("runStatus").textContent=value}
+  function owner(){return room&&room.me===room.host}
+  function message(op,extra={},motion=false){
+    link?.send({op,round:room?.round,...extra},motion);
+  }
+  function highest(){
+    let n=1;
+    try{
+      const saved=Number(localStorage.getItem(key));
+      if(Number.isInteger(saved)&&saved>0&&saved<=19)n=saved;
+      for(let i=1;i<19;i++)if(JSON.parse(localStorage.getItem("homeRun.course."+i))?.won)n=Math.max(n,i+1);
+    }catch{}
+    return n;
+  }
+  function show(title){
+    $("runModeTitle").textContent=title;
+    $("runModes").hidden=true;panel.hidden=false;
+    if(!sheet.open)sheet.showModal();
+    sheet.scrollTop=0;status("");
+  }
+  function open(){
+    if(link)return;
+    panel.innerHTML='<div class="runLine"><label for="runName">暱稱</label><input id="runName" maxlength="12" autocomplete="off" placeholder="輸入暱稱"></div>'+
+      '<div class="runLine"><label for="runStage">起點</label><select id="runStage"></select></div>'+
+      '<button class="runWide runPrimary" id="runCreate">建立合作房間</button>'+
+      '<div class="runLine runJoin"><input id="runJoinCode" aria-label="四位房號" placeholder="四位房號" inputmode="numeric" maxlength="4" autocomplete="off">'+
+      '<button id="runJoin">加入房間</button></div>'+
+      '<div class="runHelp">每人 3 條命，星星和彈藥各自收集。一起打小鬼，任何一人跳上旗桿就全隊過關！</div>'+
+      '<button class="runBack" id="runModesBack">‹　返回模式選擇</button>';
+    $("runName").value=$("mpName").value.trim();
+    const max=highest();
+    HomeRun.courseNames().forEach((name,i)=>{
+      const option=new Option("1-"+(i+1)+"　"+name+(i>=max?"　未解鎖":""),i+1);
+      option.disabled=i>=max;$("runStage").add(option);
+    });
+    $("runStage").value=String(max);
+    $("runCreate").onclick=()=>connect(true);
+    $("runJoin").onclick=()=>connect(false);
+    $("runJoinCode").oninput=e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,4)};
+    $("runJoinCode").onkeydown=e=>{if(e.key==="Enter")connect(false)};
+    $("runModesBack").onclick=()=>{
+      status("");panel.hidden=true;$("runModes").hidden=false;
+      $("runModeTitle").textContent="小白大冒險";
+    };
+    show("多人合作");
+  }
+  function connect(host){
+    if(link||mp.roomCode||pcSession||G.phase!=="menu")return;
+    const name=$("runName").value.trim(),code=$("runJoinCode").value.trim();
+    if(!name){status("請先輸入暱稱");$("runName").focus();return}
+    if(!host&&!/^\d{4}$/.test(code)){status("請輸入朋友的四位房號");$("runJoinCode").focus();return}
+    ensureAudio();
+    $("mpName").value=name;mpEnsureName();
+    const level=Number($("runStage").value);
+    for(const el of panel.querySelectorAll("button,input,select"))el.disabled=true;
+    status(host?"正在建立房間…":"正在加入房間…");
+    const session=RunLink.connect(m=>{
+      if(session!==link)return;
+      try{packet(m)}catch(e){console.error("Adventure room",e);leave("載入合作關卡失敗，請重新加入。")}
+    },reason=>{if(session===link)leave(reason)});
+    link=session;
+    link.send(host?{op:"create",name,level}:{op:"join",name,code});
+    timer=setInterval(recover,1250);
+  }
+  function lobby(){
+    panel.innerHTML='<div class="runLine runCode"><div><span>合作房號</span><b id="runRoomCode"></b></div><button id="runCopy">複製房號</button></div>'+
+      '<div class="runRoomTitle" id="runStageName"></div><div id="runPlayers"></div>'+
+      '<button class="runWide runPrimary" id="runStart">開始闖關</button><button class="runWide" id="runLeave">離開房間</button>';
+    $("runRoomCode").textContent=room.code;
+    $("runStageName").textContent="1-"+room.level+"　"+HomeRun.courseNames()[room.level-1]+"　·　"+room.people.length+" / 4 人";
+    for(const {id,name} of room.people){
+      const row=document.createElement("div");row.className="runPlayer";
+      row.innerHTML="<i></i><b></b><span></span>";
+      row.children[0].textContent=$("runPlayers").childElementCount+1;
+      row.children[1].textContent=name+(id===room.me?"（你）":"");
+      row.children[2].textContent=id===room.host?"房主":"";
+      $("runPlayers").append(row);
+    }
+    const start=$("runStart");
+    start.disabled=!owner()||room.people.length<2;
+    if(start.disabled)start.textContent=owner()?"等待朋友加入…":"等待房主開始…";
+    start.onclick=()=>{start.disabled=true;start.textContent="準備中…";command("start")};
+    $("runLeave").onclick=()=>leave();
+    $("runCopy").onclick=async e=>{
+      const b=e.currentTarget;
+      try{await navigator.clipboard.writeText(room.code);b.textContent="已複製"}
+      catch{if(room)status("請把房號 "+room.code+" 告訴朋友")}
+    };
+    show("合作等待室");
+  }
+  function command(op){
+    if(!owner())return;
+    if((op==="start"?room.phase!=="lobby":room.phase!=="result"))return;
+    if(lastCommand&&performance.now()-lastCommand<650)return;
+    lastCommand=performance.now();
+    message(op);
+  }
+  function recover(){
+    if(!room)return;
+    if(room.phase==="loading"&&course&&course.prepared)message("ready");
+    if(lastCommand&&performance.now()-lastCommand>1800){
+      lastCommand=0;message("sync");
+      if(room.phase==="lobby")lobby();
+    }
+    if(room.phase!=="play"||!course)return;
+    if(course.waiting&&!room.out.includes(room.me)){
+      if(course.fallen)message("out");
+      else if(course.pole)message("win",{points:course.flagScore});
+      message("sync");
+    }
+    if(pendingKills.size&&!course.waiting){
+      for(const index of pendingKills)message("kill",{index});
+      message("sync");
+    }
+  }
+  function infoLine(){
+    if(!room||!course)return;
+    info.hidden=false;
+    if(!course.fallen){
+      const alive=room.people.length-room.out.length;
+      info.textContent="合作 "+alive+"/"+room.people.length+"　·　"+room.code;
+    }
+  }
+  function gone(id){
+    if(!room.out.includes(id))room.out.push(id);
+    if(id!==room.me)friends?.move(id,[0,0,0,0,16,0]);
+    infoLine();
+  }
+  function hideFoe(index){
+    const f=course?.foes[index];
+    if(f?.obj.visible){
+      f.obj.visible=false;
+      burst(f.obj.position.clone(),[0x54ebff,0xffe7a2],10,.75);
+    }
+  }
+  function packet(m){
+    if(m.type==="error"){
+      if(m.fatal)return leave(m.message);
+      if(sheet.open)status(m.message);else showToast(m.message,1800);
+      return;
+    }
+    if(m.type==="room"){snapshot(m);return}
+    if(!room||m.round!==room.round||room.phase!=="play"||!friends)return;
+    if(m.type==="move"){
+      if(room.out.includes(m.id)||m.seq<=(received.get(m.id)??-1))return;
+      received.set(m.id,m.seq);
+      friends.move(m.id,m.pose);
+    }else if(m.type==="shot")friends.shoot(m.id,m.from,m.dir);
+    else if(m.type==="kill")hideFoe(m.index);
+    else if(m.type==="out")gone(m.id);
+  }
+  function prepare(m){
+    settled=0;
+    panel.innerHTML='<div class="runRoomTitle" id="runLoadingName"></div><div class="runHelp">大家準備好就一起出發，最多等 20 秒。</div>';
+    $("runLoadingName").textContent="1-"+m.level+"　"+HomeRun.courseNames()[m.level-1];
+    show("正在準備關卡");
+    document.body.classList.add("runWaiting");
+    previous=course?.previous??currentBase;
+    if(course){
+      resumePlay();HomeRun.exit(false);stopMapBgm();
+      G.phase=G.mode="menu";
+    }
+    if(m.action==="next")entry=carry;
+    else if(m.action!=="retry")entry=null;
+    carry=null;
+    HomeRun.start(m.level,entry,previous,api);
+    if(!course)throw Error("Failed to load adventure");
+    // Let the scene render once before confirming readiness to the desk.
+    const active=course;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(course===active&&room?.phase==="loading"){
+        active.prepared=true;
+        message("ready");
+      }
+    }));
+  }
+  function snapshot(m){
+    const old=room;
+    if(old&&(old.code!==m.code||old.rev>m.rev))return;
+    const changed=old?.rev!==m.rev;
+    room=m;
+    if(changed)lastCommand=0;
+    if(m.phase==="lobby"){
+      if(course){
+        transition=true;
+        try{goMenu()}finally{transition=false}
+      }
+      if(changed)lobby();
+      return;
+    }
+    if(!course||old?.round!==m.round)prepare(m);
+    if(changed)friends.roster(m.people);
+    for(const index of m.killed){pendingKills.delete(index);hideFoe(index)}
+    for(const id of m.out)gone(id);
+    if(m.phase==="loading")return;
+    document.body.classList.remove("runWaiting");
+    if(sheet.open)sheet.close();
+    if(m.phase==="play"){
+      if(old?.phase!=="play"||old.round!==m.round){
+        started=performance.now()-1000*m.elapsed;
+        course.waiting=false;
+        lastT=performance.now();
+      }
+      // Periodic snapshots keep later patrols in step after backgrounding.
+      const drift=performance.now()-started-m.elapsed*1000;
+      if(Math.abs(drift)>350)started+=drift;
+      if(changed)infoLine();
+      if(old?.host!==m.host&&owner()&&old?.phase==="play")showToast("你已接任房主",1800);
+    }else if(m.phase==="result"){
+      if(settled!==m.round){
+        settled=m.round;
+        const name=m.people.find(p=>p.id===m.winner)?.name||"隊友";
+        carry=HomeRun.teamResult(m.won,m.points,name);
+        if(m.won)try{localStorage.setItem(key,String(Math.max(highest(),Math.min(19,m.level+1))))}catch{}
+      }
+      if(changed)resultButtons();
+    }
+  }
+  function resultButtons(){
+    const next=$("runNext");
+    next.hidden=false;next.disabled=!owner();
+    next.textContent=owner()?(room.won?(room.level===19?"下一輪　我家":"下一關　"+HomeRun.courseNames()[room.level]):"從第一關重來"):"等房主選擇下一步…";
+    $("btnAgain").hidden=!owner()||!room.won;
+    $("btnAgain").textContent="再玩本關";
+    $("btnEndMenu").textContent="離開房間";
+    $("runBackRoom").hidden=!owner();
+    $("runBackRoom").onclick=()=>command("lobby");
+  }
+  function bind(r,coverLimit){
+    course=r;
+    friends=RunFriends.create({root:r.root,people:room.people,me:room.me,coverLimit});
+    clock=seq=nextPose=repeatPose=0;lastPose=followId=null;
+    received.clear();pendingKills.clear();
+    document.body.classList.add("runTogether");
+    $("menuBack").textContent="離開房間";
+  }
+  function release(){
+    friends?.dispose();friends=course=null;
+    document.body.classList.remove("runTogether","runWatching");
+    info.hidden=true;info.textContent="";
+    $("runBackRoom").hidden=true;$("runNext").disabled=false;
+    $("menuBack").textContent="回主選單";setEndButtons(false);
+  }
+  const q=n=>Math.round(n*1000)/1000;
+  function frame(dt){
+    if(room?.phase!=="play"||!course)return;
+    const now=performance.now();
+    clock=Math.max(0,(now-started)/1000);
+    friends.tick(dt);
+    if(now<nextPose||course.fallen)return;
+    const flags=(G.moving?1:0)|(!G.grounded?2:0)|(G.climb?4:0)|(course.loss?8:0);
+    const pose=[q(playerPos.x),q(playerPos.y),q(playerPos.z),q(playerFace),flags,course.lives];
+    nextPose=now+(link.direct()?50:80);
+    if(now<repeatPose&&lastPose&&pose.every((v,i)=>v===lastPose[i]))return;
+    lastPose=pose;repeatPose=now+750;
+    message("move",{seq:++seq,pose},true);
+  }
+  function finish(won,points){
+    if(won){
+      message("win",{points});
+      info.textContent="正在結算…";
+    }else{
+      document.body.classList.add("runWatching");
+      info.textContent="生命用完，跟著隊友觀戰";
+      message("out");
+    }
+  }
+  function watch(dt){
+    if(!friends||!room)return;
+    player.group.visible=false;
+    let p=friends.position(followId);
+    if(!p){
+      followId=room.people.find(v=>v.id!==room.me&&!room.out.includes(v.id)&&friends.position(v.id))?.id;
+      p=friends.position(followId);
+      if(!p)return;
+      info.textContent="觀戰中　"+room.people.find(v=>v.id===followId).name;
+    }
+    const target=course.watchTarget??=p.clone();
+    target.lerp(p,1-Math.exp(-dt*10));
+    const d=course.native?4.8:6.2;
+    camera.position.set(target.x+Math.sin(camYaw)*d,target.y+d*.86,target.z+Math.cos(camYaw)*d);
+    camera.lookAt(target.x,target.y+.3,target.z);
+  }
+  function shutdown(){
+    clearInterval(timer);
+    const old=link;
+    link=room=entry=carry=null;lastCommand=0;
+    old?.close();
+    document.body.classList.remove("runWaiting");
+    if(sheet.open)sheet.close();
+  }
+  function leave(reason){
+    shutdown();
+    if(course){resumePlay();goMenu()}
+    if(reason){open();status(reason)}
+  }
+  const api=window.RunCrew={
+    open,bind,command,frame,watch,release,finish,leave,
+    kill(index){pendingKills.add(index);message("kill",{index})},
+    shoot(from,dir){message("shot",{from:from.toArray(),dir:dir.toArray()})},
+    onMenu(){if(!transition&&link)shutdown()},
+    get clock(){return clock},get room(){return room},
+    get connected(){return !!link},get playing(){return !!course}
+  };
+  window.addEventListener("pagehide",()=>{if(link)leave()});
+})();

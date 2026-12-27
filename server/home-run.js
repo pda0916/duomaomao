@@ -1,0 +1,175 @@
+// Cooperative HomeRun uses the same private Arena links as the other games.
+// Phones run movement and local pickups. The desk owns membership, starts,
+// shared patrol removals and the first valid finish for each round.
+window.createRunDesk=function(options){
+  "use strict";
+  const {limit,busy,offer,drop}=options;
+  const rooms=new Map(),maxPlayers=4;
+  const patrols=[0,3,4,5,6,7,8,9,10,11,12,13,11,11,11,12,12,12,13,14];
+  const int=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
+  const coord=v=>Number.isFinite(v)&&Math.abs(v)<=256;
+  const vector=v=>Array.isArray(v)&&v.length===3&&v.every(coord);
+  const send=(c,msg)=>{if(!c.closed)c.send(JSON.stringify(msg))};
+  function broadcast(r,msg,except,motion=false){
+    const data=JSON.stringify(msg);
+    for(const p of r.people.values())if(p!==except&&!p.link.closed)p.link.send(data,motion);
+  }
+  function error(c,message,fatal=false){
+    send(c,{type:"error",message,fatal});
+    if(fatal){
+      c.runRejected=true;
+      // Allow the encrypted relay to flush before detaching the link.
+      setTimeout(()=>drop(c),2000);
+    }
+  }
+  function snapshot(r,only){
+    const state={
+      type:"room",code:r.code,rev:r.rev,level:r.level,host:r.host,
+      phase:r.phase,round:r.round,action:r.action,
+      people:Array.from(r.people.values(),({id,name})=>({id,name})),
+      killed:[...r.killed],out:[...r.out]
+    };
+    if(r.phase==="play")state.elapsed=Math.max(0,Date.now()-r.started)/1000;
+    if(r.phase==="result")Object.assign(state,r.result);
+    for(const p of r.people.values())if(!only||p===only)send(p.link,{...state,me:p.id});
+  }
+  function changed(r){r.rev++;snapshot(r)}
+  function play(r){
+    r.phase="play";r.started=Date.now();changed(r);
+  }
+  function finish(r,winner=null,points=0){
+    r.phase="result";r.result={won:winner!==null,winner,points};changed(r);
+  }
+  function afterChange(r){
+    if(!r.people.size){rooms.delete(r.code);return}
+    if(!r.people.has(r.host))r.host=r.people.keys().next().value;
+    if(r.phase==="loading"&&[...r.people.values()].every(p=>p.ready))return play(r);
+    if(r.phase==="play"&&r.people.size===r.out.size)return finish(r);
+    changed(r);
+  }
+  function remove(p){
+    p.link.runner=null;
+    p.room.people.delete(p.id);p.room.out.delete(p.id);
+  }
+  function leave(c){
+    const p=c.runner;
+    if(!p)return;
+    remove(p);afterChange(p.room);
+  }
+  function expire(r,now){
+    if(r.phase!=="loading"||now<r.deadline)return;
+    // Remove all lagging phones before announcing the new owner or start.
+    for(const p of r.people.values())if(!p.ready){
+      remove(p);error(p.link,"準備超過 20 秒，已離開房間",true);
+    }
+    afterChange(r);
+  }
+  function begin(r,action){
+    if(action==="reset")r.level=1;
+    if(action==="next")r.level=r.level%19+1;
+    r.phase="loading";r.action=action;r.round++;r.result=null;r.deadline=Date.now()+20000;
+    r.out.clear();r.killed.clear();
+    for(const p of r.people.values()){p.ready=false;p.seq=-1}
+    changed(r);
+  }
+  function open(c,m){
+    const name=typeof m.name==="string"?m.name.trim().normalize("NFC"):"";
+    if(!name||name.length>12||!name.isWellFormed()||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name))
+      return error(c,"請輸入有效暱稱",true);
+    let r;
+    if(m.op==="create"){
+      if(!int(m.level,1,19))return error(c,"請選擇關卡",true);
+      if(rooms.size>=limit)return error(c,"冒險房間已滿，請稍後再試",true);
+      let code;
+      do{code=String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000)}while(rooms.has(code)||busy(code));
+      r={code,people:new Map(),serial:0,rev:0,level:m.level,phase:"lobby",round:0,action:"start",out:new Set(),killed:new Set()};
+      rooms.set(code,r);
+    }else{
+      r=rooms.get(m.code);
+      if(!r)return error(c,"找不到冒險房間，請確認房號",true);
+      if(r.phase!=="lobby")return error(c,"已在闖關中，請等房主回到等待室",true);
+      if(r.people.size>=maxPlayers)return error(c,"冒險房間已滿 4 人",true);
+    }
+    const id="p"+(++r.serial);
+    const p=c.runner={id,name,room:r,link:c,ready:false,seq:-1};
+    r.people.set(id,p);
+    if(!r.host)r.host=id;
+    changed(r);
+    offer(c,Date.now());
+  }
+  function handle(c,m){
+    if(c.closed||c.runRejected)return;
+    if(m.op==="leave")return drop(c);
+    const now=Date.now();
+    if(c.runner)expire(c.runner.room,now);
+    if(c.runRejected)return;
+    if(m.op==="ping")return send(c,{type:"pong"});
+    const p=c.runner;
+    if(!p){
+      if(m.op==="create"||m.op==="join")open(c,m);
+      return;
+    }
+    const r=p.room;
+    if(m.op==="create"||m.op==="join"||m.op==="sync"){
+      // Repeated initial packets acknowledge the same seat, even if the
+      // owner has already started loading. Never allocate a second room.
+      if(!p.syncAt||now>=p.syncAt){p.syncAt=now+250;snapshot(r,p)}
+      return;
+    }
+    if(m.op==="start"||m.op==="next"||m.op==="retry"||m.op==="lobby"){
+      if(m.round!==undefined&&m.round!==r.round)return;
+      if(p.id!==r.host)return error(c,"請等房主操作");
+      if(m.op==="start"){
+        if(r.phase!=="lobby")return;
+        if(r.people.size<2)return error(c,"請等至少一位朋友加入");
+        return begin(r,"start");
+      }
+      if(r.phase!=="result")return;
+      if(m.op==="lobby"){
+        r.phase="lobby";r.result=null;r.killed.clear();r.out.clear();changed(r);
+      }else if(m.op==="next")begin(r,r.result.won?"next":"reset");
+      else if(r.result.won)begin(r,"retry");
+      return;
+    }
+    if(m.round!==r.round)return;
+    if(m.op==="ready"&&r.phase==="loading"){
+      p.ready=true;
+      if([...r.people.values()].every(q=>q.ready))play(r);
+      return;
+    }
+    if(r.phase!=="play"||r.out.has(p.id))return;
+    const id=p.id,round=r.round;
+    if(m.op==="move"){
+      const {seq,pose}=m;
+      if(!Number.isSafeInteger(seq)||seq<=p.seq||!Array.isArray(pose)||pose.length!==6||
+        !coord(pose[0])||!coord(pose[1])||!coord(pose[2])||!Number.isFinite(pose[3])||Math.abs(pose[3])>100000||
+        !int(pose[4],0,255)||!int(pose[5],0,999))return;
+      p.seq=seq;
+      return broadcast(r,{type:"move",id,round,seq,pose},p,true);
+    }
+    if(m.op==="shot"){
+      if(!vector(m.from)||!vector(m.dir)||Math.abs(Math.hypot(...m.dir)-1)>.05||now<(p.shotAt||0))return;
+      p.shotAt=now+95;
+      return broadcast(r,{type:"shot",id,round,from:m.from,dir:m.dir},p);
+    }
+    if(m.op==="kill"){
+      if(!int(m.index,0,patrols[r.level]-1)||r.killed.has(m.index))return;
+      r.killed.add(m.index);r.rev++;
+      return broadcast(r,{type:"kill",id,round,index:m.index},p);
+    }
+    if(m.op==="out"){
+      r.out.add(id);r.rev++;
+      broadcast(r,{type:"out",id,round},p);
+      if(r.out.size===r.people.size)finish(r);
+      return;
+    }
+    if(m.op==="win"&&int(m.points,0,5000))finish(r,id,m.points);
+  }
+  return {
+    handle,leave,has:code=>rooms.has(code),
+    tick(now){for(const r of rooms.values())expire(r,now)},
+    status(){return Array.from(rooms.values(),r=>({
+      mode:"adventure",phase:r.phase,level:r.level,people:r.people.size,bots:0,score:r.result?.points||0
+    }))}
+  };
+};

@@ -8,6 +8,10 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   // A single pristine engine can wait outside the room directory. Never recycle
   // a used frame: it could still contain a previous game's identity or timers.
   let spare=null,refillTimer;
+  // Adventure rooms have no heavyweight simulation frames. Bound them
+  // separately and keep their private codes out of the public room list.
+  const runs=window.createRunDesk({limit,busy:code=>rooms.has(code)||spare?.code===code,
+    offer:offerDirect,drop:c=>detach(c,true)});
   const startup={prepared:0,warmHits:0,failures:0,retries:0,lastReadyMs:null,lastSeatMs:null};
   let budget=48,lastFull=0,scheduled,serial=0,chatBudget=16;
   const recent=new Map(),posted=new Map(),results=[];
@@ -40,9 +44,9 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     else ws._lobbyQueue=null;
   }
   function stats(){
-    return {brokers:routes.filter(s=>s._mpReady).length,rooms:[...rooms.values()].map(r=>r.api?.status()||{phase:"loading"}),
+    return {brokers:routes.filter(s=>s._mpReady).length,rooms:[...rooms.values()].map(r=>r.api?.status()||{phase:"loading"}).concat(runs.status()),
       startup:{...startup,standby:!spare?"none":spare.api?"ready":"loading"},
-      direct:[...links.values()].filter(c=>c?.direct()).length,online:[...links.values()].filter(c=>c?.room||c?.hero).length,results};
+      direct:[...links.values()].filter(c=>c?.direct()).length,online:[...links.values()].filter(c=>c?.room||c?.hero||c?.runner).length,results};
   }
   window.pcStatus=stats;
   async function signed(topic,content){
@@ -194,7 +198,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   const change=()=>{if(!scheduled)scheduled=setTimeout(()=>{scheduled=null;announce(true)},220)};
   function detach(c,leave){
     if(links.get(c.id)!==c)return;
-    links.delete(c.id);window.siegeDesk.leave(c);
+    links.delete(c.id);window.siegeDesk.leave(c);runs.leave(c);
     if(c.room&&c.room.people.get(c.player)===c){
       const r=c.room;r.people.delete(c.player);
       if(leave)r.api.remove(c.player);
@@ -235,7 +239,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   function prepareRoom(){
     const started=performance.now();
     let code;
-    do{code=String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000)}while(rooms.has(code));
+    do{code=String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000)}while(rooms.has(code)||runs.has(code));
     const frame=document.createElement("iframe");
     const room={code,frame,people:new Map(),tokens:new Map(),emptySince:Date.now(),serial:Promise.resolve()};
     // Each engine has a separate renderer process. Heavy map setup in one room
@@ -423,6 +427,16 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     if(!c.room){
       if(typeof data!=="string"||data.length>361000)return;
       const req=JSON.parse(data);
+      if(!req||typeof req!=="object")return;
+      // A private run claims its own link. Do not let a later packet reuse
+      // the same challenge to sit in a normal room or request profile data.
+      if(c.runOnly||c.challenge&&req.run===c.challenge){
+        if(!c.challenge||req.run!==c.challenge||data.length>1024||
+          c.profileUsed||c.hero||c.busy||c.colorBusy||c.registering)return;
+        c.runOnly=true;
+        runs.handle(c,req);
+        return;
+      }
       if(c.challenge&&req.profileRequest===c.challenge){
         profileRequest(c,req).catch(()=>console.error("private profile unavailable"));return;
       }
@@ -530,10 +544,12 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     historyBudget=Math.min(16,historyBudget+6);
     rankBudget=Math.min(16,rankBudget+8);profileBudget=Math.min(12,profileBudget+4);
     for(const [id,t] of posted)if(now-t>3000)posted.delete(id);
+    runs.tick(now);
     for(const c of links.values()){
       if(!c)continue;
-      if(now-c.last>(c.room?90000:16000)){detach(c,true);continue}
-      if(c.room&&!c.direct()&&now>=c.nextOffer&&now-c.last<8500)offerDirect(c,now);
+      const timeout=c.room?90000:c.runner?.room.phase==="loading"?25000:16000;
+      if(now-c.last>timeout){detach(c,true);continue}
+      if((c.room||c.runner)&&!c.direct()&&now>=c.nextOffer&&now-c.last<8500)offerDirect(c,now);
     }
     discardStale();refill();
     for(const r of rooms.values()){

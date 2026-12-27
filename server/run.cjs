@@ -308,7 +308,7 @@ async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
     await page.exposeBinding('chapterDB',({frame},name,data)=>{
       if(frame===page.mainFrame())return visits.chapter(name,data)
     })
-    for(const f of ['siege-world.js','server/siege.js','server/adventure.js','server/controller.js'])await page.addScriptTag({content:read(f)})
+    for(const f of ['siege-world.js','server/siege.js','server/adventure.js','server/home-run.js','server/controller.js'])await page.addScriptTag({content:read(f)})
     await page.evaluate(args=>window.startDesk(...args),[identity,relay,roomsMax,testKey?namespace+'chat':'duomaomao/pda0916/chat'])
     return {browser,page,errors}
   }catch(err){await browser.close();throw err}

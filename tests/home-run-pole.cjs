@@ -42,7 +42,7 @@ async function test(browser,width,height){
   await p.waitForFunction(()=>window.gameReady)
   const session=await p.context().newCDPSession(p)
   const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
-  const tap=id=>p.tap('#'+id)
+  const tap=async id=>{await p.tap('#'+id);if(id==='adventureEntry')await p.tap('#runSolo')}
   async function target(id){
     return p.evaluate(id=>{
       const el=$(id),r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2

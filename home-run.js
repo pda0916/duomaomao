@@ -1190,7 +1190,7 @@
     const carry=continuation();
     if(carry)start(2,carry);else start();
   };
-  function start(number=1,carry=null,previous=currentBase){
+  function start(number=1,carry=null,previous=currentBase,team=null){
     if(level||G.phase!=="menu"||mp.roomCode||pcSession)return;
     ensureAudio();
     cancelGameAssets();
@@ -1200,7 +1200,7 @@
     resetCommon();
     const root=new THREE.Group();
     root.name="home-run-"+number;
-    level={root,previous,office,number,carry,name,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
+    level={root,previous,office,number,carry,name,team,waiting:!!team,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
       ammo:0,shots:[],shotKills:0,fireAt:0,warningAt:0,airTime:0,
       lives:carry?.lives??startingLives,credit:carry?.credit??0,score:carry?.score??0,flagScore:0,pole:null,bonusFor:0,stomps:0,
       treasure:false,checkpoint:office?[0,1,0]:[-3,3.42,26.1],at:0,shown:new Set(),slot:read().slot,tip:0};
@@ -1219,6 +1219,7 @@
     $("endWrap").classList.add("hidden");
     $("toast").classList.remove("show");
     equip(level);
+    team?.bind(level,coverLimit);
     $("moves").hidden=true;
     $("togglePalette").hidden=true;
     saveControls();updatePrompt();updateCamera(.016);
@@ -1230,6 +1231,11 @@
   function finish(won){
     const r=level;
     if(G.phase!=="play")return;
+    if(r.team){
+      r.waiting=true;stopInput();sight.hidden=true;
+      r.team.finish(won,r.flagScore);
+      return;
+    }
     const current=Math.floor(r.time*10)/10;
     let text="★ "+r.stars+" / "+total+"　·　踩倒 "+r.stomps+" 隻小鬼"+(r.shotKills?"　·　射中 "+r.shotKills+" 隻":"")+(r.treasure?"　·　寶箱已開":"");
     if(won){
@@ -1266,6 +1272,25 @@
     $("runHUD").hidden=true;
     endGame(won,won?(r.stars===total?"滿星過關！":r.name+"過關！"):"生命用完了",text);
   }
+  // Team results are settled once by the room. Never write them to solo saves.
+  function teamResult(won,points,who){
+    const r=level;
+    if(!r?.team||G.phase!=="play")return;
+    stopInput();clearLoss(r);sight.hidden=true;r.waiting=true;
+    $("runHUD").hidden=true;r.shield.visible=r.pulse.visible=false;
+    r.bolt.visible=false;r.shots.length=0;
+    const note="★ "+r.stars+"/10　·　射中 "+r.shotKills+"　·　踩倒 "+r.stomps;
+    if(won){
+      r.lives+=Math.floor((r.score+points)/scorePerLife)-Math.floor(r.score/scorePerLife);
+      r.score+=points;
+      // Bring spectators back for the next leg, keeping each runner's own rewards.
+      r.lives=Math.max(1,r.lives);
+    }
+    endGame(won,won?r.name+"・全隊過關！":"全隊生命用完了",
+      (won?who+" 跳上旗桿　+"+points+" 分":"從第一關重新挑戰，每人 3 條命。")+"\n"+note+
+      (won?"\n累計 "+r.score+" 分　·　下一關 "+r.lives+" 命":""));
+    return nextEntry(r);
+  }
   function collect(r){
     // Pickups stay hidden through respawns. Award each threshold once, even at full starting lives.
     r.stars++;
@@ -1290,7 +1315,7 @@
   }
   function beforeMove(dt){
     const r=level;
-    if(!r||r.loss||G.phase!=="play")return;
+    if(!r||r.loss||r.waiting||G.phase!=="play")return;
     releaseArm(r);
     for(const {obj,box,axis,amp,rate,item,origin} of r.slides){
       const next=origin+amp*Math.sin((r.time+dt)*rate);
@@ -1523,7 +1548,7 @@
   }
   const sight=$("runSight");
   function canAim(){
-    return level&&G.phase==="play"&&!paused&&!level.pole&&!level.loss;
+    return level&&G.phase==="play"&&!paused&&!level.pole&&!level.loss&&!level.waiting;
   }
   function aimAt(x,y){
     if(!canAim())return;
@@ -1714,7 +1739,7 @@
   }
   function fire(){
     const r=level;
-    if(!r||G.phase!=="play"||paused||r.pole||r.loss||r.time<r.fireAt)return false;
+    if(!canAim()||r.time<r.fireAt)return false;
     if(!r.ammo){
       tip("找藍色閃電罐，補 6 發",1.4);
       r.fireAt=r.time+.20;
@@ -1732,6 +1757,7 @@
     r.fireAt=r.time+.18;
     r.bolt.position.copy(from);r.bolt.lookAt(aimPoint);r.bolt.visible=true;
     r.shots.push({from,dir,blocked,start:r.time,travel:0});
+    if(!blocked)r.team?.shoot(from,dir);
     combatSound("shot1",null,.40,1.12);
     tone(1080,190,.105,"triangle",.075);
     return true;
@@ -1775,6 +1801,7 @@
       return;
     }
     victim.obj.visible=false;r.shotKills++;
+    r.team?.kill(r.foes.indexOf(victim));
     r.hitUntil=r.time+.15;
     pulse(r,victim.obj.position,0xffca48);
     burst(hit,aqua,18,1.3);burst(hit,gold,8,.8);
@@ -1801,9 +1828,11 @@
       if(!f.obj.visible)continue;
       const pos=f.obj.position;
       const pace=1.9+.12*Math.max(0,r.number-2);
-      pos[f.axis]=f[f.axis]+Math.sin(r.time*pace)*f.range;
-      pos.y=f.y+.02*Math.sin(r.time*3);
-      f.obj.rotation.y=.40*Math.cos(r.time*1.9);
+      const time=r.team?r.team.clock:r.time;
+      pos[f.axis]=f[f.axis]+Math.sin(time*pace)*f.range;
+      pos.y=f.y+.02*Math.sin(time*3);
+      f.obj.rotation.y=.40*Math.cos(time*1.9);
+      if(r.waiting)continue;
       const distance=Math.hypot(p.x-pos.x,p.z-pos.z);
       if(distance<1.45&&Math.abs(p.y-pos.y)<.52&&r.time>=r.warningAt&&!r.immunity){
         r.warningAt=r.time+2.8;
@@ -1814,6 +1843,7 @@
       if(p.y>top)continue;
       if(!G.climb&&G.vy<=0&&r.prevY>=top-.16){
         f.obj.visible=false;r.stomps++;
+        r.team?.kill(r.foes.indexOf(f));
         G.vy=3.18;G.airJump=true;G.grounded=false;
         pulse(r,pos,0x66faff);
         burst(pos.clone(),aqua,16,1);sfxPop();tip("踩到小鬼！",1.1);
@@ -1944,6 +1974,10 @@
   function tick(dt){
     const r=level;
     if(!r||G.phase!=="play")return;
+    if(r.team){
+      r.team.frame(dt);
+      if(r.waiting){if(r.fallen)enemies(r,dt);return}
+    }
     if(r.loss){advanceLoss(r,dt);return}
     r.time+=dt;
     // Use the same reach and facing test as the climb button. Throttle the
@@ -2023,6 +2057,7 @@
   function view(dt){
     const r=level,p=playerPos;
     if(!r)return;
+    if(r.fallen&&r.team){r.team.watch(dt);return}
     if(r.loss||r.fallen)return;
     const a=r.follow;
     let lead=p.z>-2?1:p.z>-8?-1:p.z>-12?0:p.z>-17?1:-1;
@@ -2070,7 +2105,7 @@
     player.group.visible=true;
     player.group.scale.setScalar(HIDDEN_SCALE*1.55);
     if(fpHand)fpHand.visible=false;
-    refreshSight(r);
+    if(!r.waiting)refreshSight(r);
   }
   $("runRecenter").onclick=()=>{
     if(!level||level.loss||G.phase!=="play")return;
@@ -2081,6 +2116,7 @@
   function exit(restoreMap=true){
     const r=level;
     if(!r)return;
+    r.team?.release();
     cancelAim();sight.hidden=true;
     $("btnClimb").classList.remove("reachable");
     releaseArm(r);
@@ -2120,15 +2156,19 @@
     start(number,carry,previous);
   }
   $("runNext").onclick=()=>{
+    if(level?.team)return level.team.command("next");
     if(level&&G.phase==="end"&&G.won)
       changeTo(level.number===last?1:level.number+1,nextEntry(level));
   };
   function restart(){
+    if(level?.team)return level.team.command("retry");
     if(G.won)changeTo(level.number,level.carry);
     else changeTo(1,null);
   }
   window.HomeRun={start,open,fire,aimAt,beginAim,cancelAim,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
+    teamResult,courseNames:()=>courses.slice(1).map(c=>c[1]),
+    get waiting(){return !!level?.waiting},
     get nearPole(){return atFinish(level)&&!G.climb&&G.grounded},
-    get onPole(){return !!level?.pole},get dying(){return !!level?.loss},
+    get onPole(){return !!level?.pole},get dying(){return !!(level?.loss||level?.waiting)},
     get falling(){return level?.loss?.hit===false},get hit(){return !!level?.loss?.hit},get active(){return !!level}};
 })();

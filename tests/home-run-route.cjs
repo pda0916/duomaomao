@@ -44,6 +44,7 @@ async function run(){
     await p.waitForFunction(()=>window.gameReady)
     assert.doesNotMatch(await p.textContent('#runBest'),/過關/)
     await p.tap('#adventureEntry')
+    await p.tap('#runSolo')
     await p.waitForFunction(()=>window.HomeRun?.active)
     await p.evaluate(()=>{
       window.frames1=(count,dt=1/60)=>{
@@ -107,7 +108,7 @@ async function run(){
           throw Error("Missed checkpoint respawn "+playerPos.toArray())
       }
     })
-    const tap=id=>p.tap('#'+id)
+    const tap=async id=>{await p.tap('#'+id);if(id==='adventureEntry')await p.tap('#runSolo')}
     // Every selectable course must have an input-only route to the top at both frame rates.
     // Keep fixed-position contact checks separate from these full playthroughs.
     const traverse=async (fps,branch='direct')=>p.evaluate(({fps,branch})=>{
