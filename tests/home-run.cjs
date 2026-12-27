@@ -227,29 +227,66 @@ async function run(){
       await p.keyboard.press('Escape')
       // Move left on the first bridge while the other thumb shoots.
       await homePosition([4.62,2.39,-5.96])
-      const before=await step(35)
+      await step(35)
+      const aim=async index=>{
+        const pt=await p.evaluate(index=>{
+          const v=runState().foes[index].obj.position.clone()
+          v.y+=.30;v.project(camera)
+          return {x:(1+v.x)*innerWidth/2,y:(1-v.y)*innerHeight/2,id:2}
+        },index)
+        await touch('touchStart',pt)
+        await touch('touchEnd')
+        await step(1)
+        return pt
+      }
+      // An off-target tap must not select the nearest enemy.
+      await p.evaluate(()=>HomeRun.aimAt(innerWidth*.91,innerHeight*.26))
+      await p.keyboard.press('e')
+      await step(22)
+      assert.deepEqual(await weapons(),{...loaded,ammo:5})
+      const first=await aim(0)
+      assert(await p.locator('#runSight.onTarget').count(),'Tap should align sights '+JSON.stringify(first))
+      // A solid barrier between the player and the patrol stops the round.
+      await p.evaluate(()=>MESH_COLLIDERS.push({minX:3.77,maxX:3.86,minY:0,maxY:12,minZ:-7,maxZ:-5}))
+      await step()
+      assert.equal(await p.locator('#runSight.onTarget').count(),0)
+      await p.keyboard.press('e')
+      await step(22)
+      await p.evaluate(()=>{MESH_COLLIDERS.pop()})
+      assert.deepEqual(await weapons(),{...loaded,ammo:4})
+      const before=await step()
       const stick={...await target('joy'),id:1},left={...stick,x:Math.max(1,stick.x-58)}
+      const button=await target('btnAction')
       await touch('touchStart',stick)
       await touch('touchMove',left)
-      await touch('touchStart',left,await target('btnAction'))
-      await checkLaunch()
+      await touch('touchStart',left,button)
       const moving=await step(6)
+      const diff=await p.evaluate(()=>{
+        const r=runState(),v=r.foes[0].obj.position.clone()
+        v.y+=.30;v.project(camera)
+        return [( (1+v.x)/2-r.sightX)*innerWidth,((1-v.y)/2-r.sightY)*innerHeight]
+      })
+      await touch('touchMove',left,{...button,x:button.x+diff[0],y:button.y+diff[1]})
+      assert.equal((await weapons()).shots,0)
       await touch('touchEnd')
+      await checkLaunch()
       assert(moving.pad!==null&&moving.look===null&&moving.x<before.x-.03,JSON.stringify({moving,before}))
       await step(42)
-      assert.deepEqual(await weapons(),{ammo:5,kills:1,shots:0,first:false,second:true})
-      assert.match(await p.innerText('#btnAction'),/5/)
+      assert.deepEqual(await weapons(),{ammo:3,kills:1,shots:0,first:false,second:true})
+      assert.match(await p.innerText('#btnAction'),/3/)
       // Use E against the second patrol. Neither shot may count as a stomp.
       await homePosition([-1.4,2.8,-14.99])
       await step(35)
+      const second=await aim(1)
+      assert(await p.locator('#runSight.onTarget').count(),'Second target '+JSON.stringify(second))
       await p.keyboard.press('e')
       await checkLaunch()
       await step(45)
       await checkBlaster()
-      assert.deepEqual(await weapons(),{ammo:4,kills:2,shots:0,first:false,second:false})
+      assert.deepEqual(await weapons(),{ammo:2,kills:2,shots:0,first:false,second:false})
       assert.equal(await p.evaluate(()=>runState().bolt.visible),false)
       assert.equal(await p.evaluate(()=>runState().stomps),0)
-      assert.match(await p.innerText('#btnAction'),/4/)
+      assert.match(await p.innerText('#btnAction'),/2/)
     }
     const prior=await original()
     assert.equal(prior[2],'office2')
