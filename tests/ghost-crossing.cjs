@@ -7,7 +7,7 @@ function controls(){
     for(const c of companionHiders())c.spot=null
     mpBroadcast=mpDirect=mpOnFound=mpCheckAllFound=()=>{}
     const results=[]
-    for(const fps of [20,30,60])for(const test of ['patrol','waiting','near','reverse','behind','wall','escape','warp']){
+    for(const fps of [20,30,60])for(const test of ['patrol','waiting','near','reverse','behind','wall','escape','lateCover','warp']){
       const dt=1/fps,z=test==='behind'?-1.4:test==='near'?.55:1.4
       const x0=test==='near'?-.55:test==='reverse'?.74:-.74
       const wall={minX:-2,maxX:2,minY:0,maxY:3,minZ:.4,maxZ:.6}
@@ -39,6 +39,7 @@ function controls(){
         if(test==='reverse'){
           if(!multi||i%(fps/10)===0)p.x=x0-2*i*dt
         }else p.x=x0+2.9*i*dt
+        if(test==='lateCover'&&aim!==null&&i-aim===fps/5)MESH_COLLIDERS.push(wall)
         if(aim!==null&&test==='warp')p.x=1.05
         if(multi)mpUpdateBotGhosts(dt)
         else updateSeeker(dt)
@@ -57,9 +58,9 @@ function controls(){
 run(controls,async({a,b})=>{
   const all=[...await a('crossings',false),...await b('crossings',true)]
   const intended=all.filter(v=>['patrol','near','waiting','reverse'].includes(v.test))
-  const errors=all.filter(v=>intended.includes(v)?v.ms===null||v.ms<145||v.ms>250:
+  const errors=all.filter(v=>intended.includes(v)?v.aim===null||v.ms!==300:
     v.hit!==null||(['wall','behind'].includes(v.test)?v.aim!==null:v.aim===null))
-  console.log('shots:',intended.filter(v=>v.hit!==null).length,'/',intended.length,'guard cases:',all.length-intended.length)
+  console.log('aim ms:',[...new Set(intended.map(v=>v.ms))],'shots:',intended.filter(v=>v.hit!==null).length,'/',intended.length,'guard cases:',all.length-intended.length)
   assert.deepEqual(errors,[])
   console.log('PASS solo + multiplayer 20/30/60 FPS, run, idle, close, back, cover, escape, discontinuity')
 }).catch(e=>{console.error(e);process.exitCode=1})
