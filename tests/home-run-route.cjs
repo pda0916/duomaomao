@@ -26,6 +26,7 @@ async function run(){
     })
     await p.addInitScript(()=>{
       localStorage.setItem('hideSeekName','測試小白')
+      localStorage.setItem('homeRun.1',JSON.stringify({won:true,stars:5,seconds:4.5}))
       localStorage.setItem('hideSeekMaps.v2',JSON.stringify({selected:'office2'}))
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
       window.NoGpu=class{
@@ -41,6 +42,7 @@ async function run(){
     })
     await p.goto(base+'index.html?openExternalBrowser=1',{timeout:45000})
     await p.waitForFunction(()=>window.gameReady)
+    assert.doesNotMatch(await p.textContent('#runBest'),/過關/)
     await p.tap('#adventureEntry')
     await p.waitForFunction(()=>window.HomeRun?.active)
     await p.evaluate(()=>{
@@ -51,96 +53,125 @@ async function run(){
         }
       }
     })
-    // Play from the real spawn to the gate with movement, jump and climb inputs only.
     const tap=id=>p.tap('#'+id)
-    const frames=(n,dt)=>p.evaluate(([n,dt])=>frames1(n,dt),[n,dt])
+    // Use actual movement, jump and climb input. Never move the player or unlock the gate from this test.
+    const traverse=async fps=>p.evaluate(fps=>{
+      const r=runState(),p=playerPos
+      const info=()=>[...p.toArray().map(n=>n.toFixed(2)),r.stars,r.hearts,r.at,G.phase,$("runTip").textContent].join(" ")
+      const advance=(n=1)=>{frames1(n,1/fps);if(r.hearts!==3)throw Error("Unexpected hit "+info())}
+      const go=(key,goal,action)=>{
+        const axis=key==='w'||key==='s'?'z':'x',dir=key==='a'||key==='w'?-1:1
+        keys[key]=true
+        if(action==='jump')pressJump()
+        if(action==='climb')pressClimb()
+        let left=5*fps
+        while((goal-p[axis])*dir>.012&&G.phase!=='end'){
+          if(!left--)throw Error("Stopped short of "+key+" "+goal+" "+info())
+          advance()
+        }
+        keys[key]=false
+      }
+      const rest=()=>advance(Math.ceil(.30*fps))
+      go('d',1.00);go('d',3.62,'jump');go('d',5.80,'jump');rest()
+      go('w',-5.34);rest()
+      go('a',-3.27);rest()
+      if(r.at!==1)throw Error("First flag "+info())
+      go('w',-6.85);go('w',-9.64,'jump');go('w',-12.49,'jump');go('w',-14.87,'jump');rest()
+      if(r.at!==2)throw Error("Second flag "+info())
+      go('d',-.88);go('d',1.45,'jump');go('d',4.12,'jump');go('d',6.39,'jump');rest()
+      go('w',-16.20);go('w',-17.65,'climb');rest()
+      if(r.at!==3)throw Error("Climb "+info())
+      go('a',6.00);rest()
+      go('w',-22.99);rest()
+      go('a',5.79);go('a',3.03,'jump');go('a',.69,'jump');rest()
+      go('w',-28.68)
+      advance(fps)
+      return {won:G.won,stars:r.stars,hearts:r.hearts,stage:r.at,seconds:r.time,details:info()}
+    },fps)
+    for(const fps of [60,30]){
+      const goal=await traverse(fps)
+      console.log('Reached',goal)
+      assert(goal.won&&goal.hearts===3&&goal.stars>=4,goal.details)
+      assert(await p.isVisible('#btnAgain'))
+      await tap('btnAgain')
+    }
+    // Contact tests use fixed fixtures in the real scene, separate from the above traversal.
+    const frames=n=>p.evaluate(n=>frames1(n),n)
     const state=()=>p.evaluate(()=>{
       const r=runState()
-      return {p:playerPos.toArray(),stars:r.stars,hearts:r.hearts,phase:G.phase,won:G.won,climb:G.climb,
-        tip:$('runTip').textContent,save:JSON.parse(localStorage.getItem('homeRun.1'))}
+      return {p:playerPos.toArray(),stars:r.stars,hearts:r.hearts,phase:G.phase,won:G.won,at:r.at,save:JSON.parse(localStorage.getItem('homeRun.course.1'))}
     })
-    for(const fps of [60,30]){
-      await p.keyboard.down('w')
-      await frames(110*fps/60,1/fps)
-      const desk=await state()
-      assert(desk.p[1]>1&&desk.stars===3,JSON.stringify(desk))
-      await tap('btnJump')
-      await frames(98*fps/60,1/fps)
-      const seat=await state()
-      assert(seat.stars===5&&seat.p[2]<-6,JSON.stringify(seat))
-      await tap('btnClimb')
-      await frames(2*fps,1/fps)
-      await p.keyboard.up('w')
-      const goal=await state()
-      assert(goal.won&&goal.phase==='end'&&goal.hearts===3&&goal.save.stars===5,JSON.stringify(goal))
-      assert(await p.isVisible('#btnAgain'))
-      assert.match(await p.textContent('#runBest'),/過關.*5\/10/)
-      console.log('PASS '+fps+' fps: trampoline, book jump, sofa, climbing, 5 stars and saved win')
-      await tap('btnAgain')
-      const fresh=await state()
-      assert(fresh.phase==='play'&&fresh.stars===0&&fresh.hearts===3,JSON.stringify(fresh))
-    }
-
-    // Isolate out-of-order pickups, enemy contacts and alternative routes in the same live scene.
     await p.evaluate(()=>{
       window.put=(x,y,z)=>{
         playerPos.set(x,y,z);player.group.position.copy(playerPos)
         G.grounded=true;G.climb=false;G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
         runState().prevY=y
       }
-      put(.46,1.45,-6.39);frames1(2)
+      put(-3.35,2.39,-5.96);frames1(2)
     })
-    const locked=await state()
-    assert(locked.phase==='play'&&locked.tip.includes('還差 5'),JSON.stringify(locked))
-    const hit=()=>p.evaluate(()=>{
-      const r=runState(),enemy=r.foes[1]
-      r.immunity=0
-      put(enemy.x+enemy.range*Math.sin(r.time*2.25),0,enemy.z)
-      frames1(1)
-      return [r.hearts,playerPos.z]
+    const fall=()=>p.evaluate(()=>{
+      put(-1.81,2.38,-9.17);frames1(40)
     })
-    assert.deepEqual(await hit(),[2,.47])
+    await fall()
+    const recovered=await state()
+    assert.equal(recovered.hearts,2)
+    assert.deepEqual(recovered.p,[-3.35,2.39,-5.96])
     const loot=await p.evaluate(()=>{
       const r=runState()
-      put(-2.83,.59,-3.06);frames1(26)
+      put(-6.50,2.57,-6.05);frames1(26)
       const {obj,box}=r.ferry
       put(obj.position.x,box.maxY,obj.position.z)
       const x=playerPos.x
-      frames1(24)
+      frames1(22)
       return [r.treasure,r.chest.userData.lid.rotation.x,r.hearts,Math.abs(obj.position.x-playerPos.x),Math.abs(x-playerPos.x),r.stars]
     })
     assert(loot[0]&&loot[1]<-1&&loot[2]===3&&loot[3]<.01&&loot[4]>.01&&loot[5]===2,JSON.stringify(loot))
     const stomp=await p.evaluate(()=>{
       const r=runState(),enemy=r.foes[0]
-      put(enemy.obj.position.x,1.62,enemy.z)
+      put(enemy.obj.position.x,3.02,enemy.z)
       G.vy=-2;G.grounded=false
       frames1(4)
       return [r.stomps,enemy.obj.visible,G.vy,r.hearts]
     })
     assert(stomp[0]===1&&!stomp[1]&&stomp[2]>0&&stomp[3]===3,JSON.stringify(stomp))
-    for(const expected of [2,1,0])assert.equal((await hit())[0],expected)
-    await frames(62)
+    for(const expected of [2,1,0]){
+      const hearts=await p.evaluate(()=>{
+        const r=runState(),enemy=r.foes[1]
+        r.immunity=0
+        put(enemy.x,2.80,enemy.obj.position.z)
+        frames1(1)
+        return r.hearts
+      })
+      assert.equal(hearts,expected)
+    }
+    await frames(66)
     const lost=await state()
-    assert(!lost.won&&lost.phase==='end'&&lost.save.stars===5,JSON.stringify(lost))
-    console.log('PASS locked gate, hits, respawn, chest, moving platform, stomp, game over and prior record')
+    assert(!lost.won&&lost.phase==='end'&&lost.save.stars>=4,JSON.stringify(lost))
+    console.log('PASS missed jumps, respawn at flag, chest, moving platform, stomp, game over and prior record')
     await tap('btnAgain')
     const missed=await p.evaluate(()=>{
       const r=runState(),missed=[]
       for(const [i,s] of r.items.entries()){
         const {x,y,z}=s.obj.position
-        put(x,Math.max(0,y-.28),z);frames1(2)
+        put(x,y-.32,z);frames1(2)
         if(s.obj.visible)missed.push(i)
       }
-      put(.46,1.45,-6.39);frames1(51)
+      put(.55,5.18,-28.55);frames1(53)
       return missed
     })
     assert.deepEqual(missed,[])
     assert.equal((await state()).save.stars,10)
     await tap('btnEndMenu')
+    await tap('adventureEntry')
+    await p.waitForFunction(()=>window.HomeRun?.active)
+    await p.evaluate(()=>{put(.55,5.18,-28.55);frames1(53)})
+    assert((await state()).won&&(await state()).stars===0)
+    await tap('btnEndMenu')
+    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.1')).seconds),4.5)
     await p.reload()
     await p.waitForFunction(()=>window.gameReady)
     assert.match(await p.textContent('#runBest'),/過關.*10\/10/)
-    console.log('PASS all stars, return to menu and progress after reload')
+    console.log('PASS all stars, optional collectibles, return to menu and progress after reload')
     await p.evaluate(()=>{
       const art=Object.fromEntries(Object.keys(paintParts).map(k=>[k,'#12ab9e@7f7fff']))
       localStorage.setItem('dm.outfits.1',JSON.stringify({0:{art}}))

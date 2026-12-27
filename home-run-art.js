@@ -146,22 +146,120 @@
   }
 
   function book(w,h,d,color) {
-    const k = kit(), t = Math.min(.016,h*.116), spine = Math.min(d*.16,h*.42);
-    const depth = d-spine-.014, center = (.014-spine)/2;
-    k.box(0xffedca,0,h/2,center,w*.952,h-1.8*t,depth,.006);
+    const k = kit(), t = Math.min(.02,h*.116), spine = Math.min(w*.16,h*.44);
+    const pages = w*.978-spine, center = (spine-w*.022)/2;
+    k.box(0xffefcc,center,h/2,0,pages,h-1.8*t,d*.956,.005);
     for (const s of [-1,1]) {
       k.box(color,0,h/2+s*(h-t)/2,0,w,t,d,t*.38);
-      for (const row of [.31,.45,.72]) {
-        k.box(0xdeb890,s*w*.476,h*row,center,.0015,h*.022,depth*.93);
+      for (const row of [.28,.48,.74]) {
+        k.box(0xd7b38b,center,h*row,s*d*.478,pages*.985,h*.029,.002);
+      }
+      k.box(0xd7b38b,w*.478,h*(.5+s*.19),0,.002,h*.029,d*.93);
+    }
+    k.box(new T.Color(color).multiplyScalar(.72),(spine-w)/2,h/2,0,spine,h-t,d*.992,spine*.4);
+    // Bookmark tucked under the cover with a little swallowtail.
+    const ribbon = new T.Shape(), a = Math.min(.054,w*.053);
+    ribbon.moveTo(-a,0);ribbon.lineTo(a,0);ribbon.lineTo(a,-.56*h);
+    ribbon.lineTo(0,-.41*h);ribbon.lineTo(-a,-.56*h);ribbon.closePath();
+    k.add(new T.ShapeGeometry(ribbon),0xdc335d,.24*w,h-t,.486*d);
+    return k.finish(new T.Group());
+  }
+
+  // Planks run across the shorter axis, leaving the landing surface clear.
+  function bridge(w,h,d,color = 0x18caba) {
+    const k = kit(), width = Math.min(w,d), length = Math.max(w,d);
+    const count = T.MathUtils.clamp(Math.round(length/.28),4,12), stride = length/count;
+    const radius = Math.min(.024,width*.038,h*.11,stride*.12);
+    const shades = [0xffcd83,0xe9aa65,0xffbd69,0xf5b875];
+    for (const s of [-1,1]) {
+      k.box(0x79402e,width*s*.38,h*.25,0,width*.15,h*.5,length*.96,.012);
+    }
+    for (let i=0; i<count; ++i) {
+      const end = !i || i === count-1;
+      const z = (i+.5)*stride-length/2;
+      k.box(end?color:shades[i%4],0,h*.732-.001,z,width,h*.536-.002,end?stride:stride*.973,radius);
+      for (const s of [-1,1]) {
+        const x = width*s*.38;
+        k.add(new T.CircleGeometry(radius*1.34,8).rotateX(-pi/2),0x874628,x,h-.001,z);
+        k.add(new T.CircleGeometry(radius,8).rotateX(-pi/2),end?ivory:gold,x,h,z);
       }
     }
-    k.box(color,0,h/2,(d-spine)/2,w,h,spine,spine*.45);
-    const band = new T.Color(color).multiplyScalar(.58);
-    for (const s of [-1,1]) {
-      for (const pos of [.377,.409]) {
-        k.box(gold,w*s*pos,h/2,(d-spine)*.5,w*.015,h+.001,spine+.002,spine*.4);
+    const group = k.finish(new T.Group());
+    if (w>d)group.rotation.y=pi/2;
+    return group;
+  }
+
+  // Padded building block with a pale piping seam and rows of stitches.
+  function block(w,h,d,color = 0xff8654) {
+    const k = kit(), shade = new T.Color(color).multiplyScalar(.65);
+    const light = new T.Color(color).lerp(new T.Color(0xffffff),.21);
+    const radius = Math.min(w*.1,h*.17,d*.1,.09), gap = .002;
+    k.box(shade,0,h*.32,0,w-2*gap,h*.64,d-2*gap,radius);
+    k.box(light,0,h*.57,0,w-radius*.44,h*.16,d-radius*.44,h*.065);
+    k.box(color,0,h*.81,0,w,h*.38,d,radius);
+    // Stitched border and matching fabric buttons, baked into the block.
+    for(const s of [-1,1]){
+      for(let i=-6;i<=6;i++){
+        k.box(light,w*i*.061,h+.003,s*(d*.5-.16),w*.036,.006,.017);
+        k.box(light,s*(w*.5-.16),h+.003,d*i*.061,.017,.006,d*.036);
       }
-      k.box(band,w*s*.393,h/2,d*.5,w*.013,h*.8,.0018);
+      for(const j of [-1,1]){
+        const x=s*(w*.5-.16),z=j*(d*.5-.16);
+        k.cylinder(shade,x,h+.004,z,.073,.008,10);
+        k.cylinder(ivory,x,h+.012,z,.056,.012,10);
+      }
+    }
+    for (const s of [-1,1]) {
+      for (let i=-2;i<=2;++i) {
+        k.box(ivory,w*i*.178,h*.32,s*(d/2-gap),w*.084,radius*.24,gap*2);
+        k.box(ivory,s*(w/2-gap),h*.32,d*i*.178,gap*2,radius*.24,d*.084);
+      }
+    }
+    return k.finish(new T.Group());
+  }
+
+  // White arrows remain readable from above, even in shadow under a shelf.
+  function sign(dir,color = 0x137ac9) {
+    const k = kit(), shape = new T.Shape();
+    k.cylinder(0x703923,0,.018,0,.115,.036);
+    k.cylinder(honey,0,.043,0,.092,.017);
+    k.cylinder(0xe99f60,0,.185,0,.032,.33);
+    k.box(0x203653,0,.425,0,.50,.45,.096,.044);
+    k.box(ivory,0,.43,.025,.48,.43,.078,.038);
+    k.box(color,0,.43,.036,.445,.395,.065,.032);
+    shape.moveTo(-.15,-.046);
+    for (const [x,y] of [[.008,-.046],[.008,-.129],[.167,0],[.008,.129],[.008,.046],[-.15,.046]])shape.lineTo(x,y);
+    shape.closePath();
+    const arrow = new T.ShapeGeometry(shape).rotateZ(dir<0?pi:dir===0?pi/2:0);
+    k.add(arrow,0xffffff,0,.43,.072);
+    return k.finish(new T.Group(),false);
+  }
+
+  function flag(color = 0x28d1b3) {
+    const k = kit(), banner = new T.Shape(), ghost = new T.Shape();
+    k.cylinder(0x223655,0,.023,0,.155,.046,16);
+    k.cylinder(color,0,.06,0,.13,.036,16);
+    k.cylinder(0xe39133,0,.605,0,.029,1.09);
+    k.cylinder(0xfff3bb,0,.128,0,.053,.11);
+    k.add(new T.SphereGeometry(.057,12,8),gold,0,1.143,0);
+    banner.moveTo(0,0);banner.lineTo(.51,.026);banner.lineTo(.432,.181);
+    banner.lineTo(.51,.346);banner.lineTo(0,.365);banner.closePath();
+    k.add(new T.ExtrudeGeometry(banner,{depth:.018,bevelEnabled:false}),color,0,.715,-.009);
+    for (const y of [.738,1.058])k.cylinder(ivory,0,y,0,.043,.048);
+    ghost.moveTo(-.10,0);
+    ghost.bezierCurveTo(-.10,.156,.10,.156,.10,0);
+    ghost.quadraticCurveTo(.1,-.05,.128,-.092);
+    ghost.quadraticCurveTo(.087,-.133,.05,-.098);
+    ghost.quadraticCurveTo(0,-.145,-.05,-.098);
+    ghost.quadraticCurveTo(-.087,-.133,-.128,-.092);
+    ghost.closePath();
+    for (const side of [-1,1]) {
+      const face = g=>side<0?g.rotateY(pi):g;
+      k.add(face(new T.ShapeGeometry(ghost,7)),0xffffff,.229,.906,.012*side);
+      for (const s of [-1,1]) {
+        k.add(face(new T.CircleGeometry(.019,10).scale(.8,1.33,1)),0x202652,.229+s*.042,.917,.016*side);
+      }
+      k.add(face(new T.CircleGeometry(.011,8)),0x202652,.229,.885,.016*side);
     }
     return k.finish(new T.Group());
   }
@@ -226,5 +324,5 @@
     return k.finish(new T.Group());
   }
 
-  window.HomeRunArt = {star, goal, book, chest, arrow, pad, platform};
+  window.HomeRunArt = {star, goal, book, chest, arrow, pad, platform, bridge, block, sign, flag};
 })();

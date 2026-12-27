@@ -48,7 +48,17 @@ async function run(){
     const step=(count=1)=>p.evaluate(count=>{
       for(let i=0;i<count;i++){lastT=performance.now()-1000/60;animate()}
       if(frameErrorShown)throw Error($('err').textContent)
-      return {mode:G.mode,map:currentBase,phase:G.phase,y:playerPos.y,z:playerPos.z,air:G.airJump,
+      if(G.mode==='adventure'&&G.phase==='play'){
+        // The renderer is stubbed here, so update projection inputs manually.
+        camera.updateMatrixWorld(true)
+        const hero=playerPos.clone()
+        hero.y+=BODY_HEIGHT/2
+        hero.project(camera)
+        if(!(Math.abs(hero.x)<1&&Math.abs(hero.y)<1&&Math.abs(hero.z)<1))
+          throw Error('Adventure player off screen '+JSON.stringify(hero))
+      }
+      return {mode:G.mode,map:currentBase,phase:G.phase,x:playerPos.x,y:playerPos.y,z:playerPos.z,air:G.airJump,
+        camera:camera.position.toArray(),
         grounded:G.grounded,climb:G.climb,pad:joyId,look:lookId,tilt:eyeTilt,yaw:camYaw,
         playing:!!window.HomeRun?.active,visible:player.group.visible,paused}
     },count)
@@ -66,16 +76,18 @@ async function run(){
       assert(await p.isVisible('#gameShelf'))
       assert.equal(await p.inputValue('#mpName'),'測試小白')
     }
-    // Use a clear aisle and the fridge face as reproducible fixtures. Keep the level colliders.
-    const position=fridge=>p.evaluate(fridge=>{
-      playerPos.set(fridge?-2.275:.85,0,fridge?5.43:5.3)
+    // Use the front of a real platform to test touch and keyboard climbing.
+    const faceLedge=()=>p.evaluate(()=>{
+      playerPos.set(6.55,3.36,-16.22)
       player.group.position.copy(playerPos)
-      playerFace=fridge?0:Math.PI
-      camYaw=camYawSm=fridge?Math.PI:0
+      playerFace=Math.PI
+      camYaw=camYawSm=0
+      specSnap=true
       eyeTilt=eyeSm=moveVel.x=moveVel.z=G.vy=G.airVX=G.airVZ=G.jumpT=0
       G.grounded=true;G.airJump=G.climb=false
-    },fridge)
-    const original=()=>p.evaluate(()=>[homeBattle(),homeMapId(),currentBase,MESH_COLLIDERS.length])
+      return playerPos.y
+    })
+    const original=()=>p.evaluate(()=>[homeBattle(),homeMapId(),currentBase,MESH_COLLIDERS.length,ROOM.x,ROOM.h,ROOM.z])
     const prior=await original()
     assert.equal(prior[2],'office2')
     assert.deepEqual(scripts,[],'Loaded adventure before touching the card')
@@ -86,6 +98,7 @@ async function run(){
       await p.waitForFunction(()=>window.HomeRun?.active&&G.phase==='play')
       const start=await step(2)
       assert(start.playing&&start.map==='home'&&start.mode==='adventure'&&start.visible,JSON.stringify(start))
+      assert(start.grounded&&start.camera[1]>start.y+.8&&start.camera[2]>start.z+1.5,JSON.stringify(start))
       assert(await p.isVisible('#runHUD')&&await p.isHidden('#btnAction')&&await p.isHidden('#battleHUD'))
       assert.equal(await p.textContent('#starCount'),'0 / 10')
       assert.equal(await p.getAttribute('#runHearts','aria-label'),'3 顆心')
@@ -97,54 +110,76 @@ async function run(){
       const jump=await target('btnJump'),climb=await target('btnClimb')
       assert(stick.x<width*.4&&stick.y>height*.6&&climb.x<jump.x&&jump.y>height*.6)
       await target('configBtn')
-      await position(false)
+      // Move on the starting platform with no manual camera steering. Pushing
+      // left or right should move across the course without spinning the view.
+      for(const [dx,dz] of [[1,0],[-1,0],[0,-1],[0,1]]){
+        const before=await step()
+        await touch('touchStart',stick)
+        await touch('touchMove',{...stick,x:stick.x+55*dx,y:stick.y+55*dz})
+        const moved=await step(13)
+        assert(moved.pad!==null&&moved.grounded&&Math.abs(moved.yaw-start.yaw)<.05,JSON.stringify(moved))
+        const x=moved.x-before.x,z=moved.z-before.z
+        assert(x*dx+z*dz>.14&&Math.abs(x*dz-z*dx)<.035,JSON.stringify({dx,dz,x,z}))
+        await touch('touchEnd')
+        await step(16)
+      }
       const before=await step()
       const view={id:2,x:width*.62,y:height*.49}
       await touch('touchStart',stick)
       await touch('touchStart',stick,view)
       await touch('touchMove',forward,{...view,x:view.x+44,y:view.y-70})
       const moving=await step(10)
-      assert(moving.pad!==null&&moving.look!==null&&moving.pad!==moving.look)
-      assert(moving.tilt>before.tilt+.1&&moving.yaw<before.yaw-.1&&moving.z<before.z-.08,JSON.stringify(moving))
-      await touch('touchMove',forward,{...view,y:view.y+68})
-      assert((await step()).tilt<before.tilt-.1)
+      assert(moving.pad!==null&&moving.pad!==moving.look)
+      assert(moving.z<before.z-.08&&Math.abs(moving.x-before.x)<.04,JSON.stringify(moving))
       await touch('touchEnd')
+      await step(16)
       await touch('touchStart',stick)
       await touch('touchMove',forward)
       await touch('touchStart',forward,jump)
       const up=await step(5)
-      assert(up.pad!==null&&!up.grounded&&up.air&&up.y>.1,JSON.stringify(up))
+      assert(up.pad!==null&&!up.grounded&&up.air&&up.y>start.y+.1&&up.z<moving.z,JSON.stringify(up))
       await touch('touchEnd')
       await tap('btnJump')
       const higher=await step(6)
       assert(!higher.air&&!higher.grounded&&higher.y>up.y+.1)
       assert.equal(higher.pad,null)
       assert.equal(higher.look,null)
-      await position(true)
+      const gripAt=await faceLedge()
       await tap('btnClimb')
       assert((await step()).climb)
       await touch('touchStart',stick)
       await touch('touchMove',forward)
       const raised=await step(32)
-      assert(raised.climb&&raised.y>.2&&raised.visible,JSON.stringify(raised))
+      assert(raised.climb&&raised.y>gripAt+.2&&raised.visible,JSON.stringify(raised))
       await touch('touchEnd')
       await tap('btnClimb')
       assert(!(await step()).climb)
       await tap('configBtn')
-      assert.match(await p.textContent('#optionNote'),/顆星/)
+      assert.match(await p.textContent('#optionNote'),/星星|顆星|平台/)
       const frozen=await step()
       assert(frozen.paused)
       assert.deepEqual(await step(10),frozen)
       await target('resumeGame')
       await tap('resumeGame')
       assert(!(await step()).paused)
-      await position(false)
+      // Use a fresh run to check keyboard controls independently of the fall.
+      await quit()
+      assert.deepEqual(await original(),prior)
+      await game('adventure')
+      await p.waitForFunction(()=>window.HomeRun?.active&&G.phase==='play')
+      const fresh=await step(2)
+      assert.equal(await p.textContent('#starCount'),'0 / 10')
+      await p.keyboard.down('ArrowRight')
+      const right=await step(12)
+      assert(right.x>fresh.x+.12&&Math.abs(right.z-fresh.z)<.02,JSON.stringify(right))
+      await p.keyboard.up('ArrowRight')
+      await step(16)
       await p.keyboard.down('w')
-      assert((await step(12)).z<5.15)
+      assert((await step(12)).z<fresh.z-.12)
       await p.keyboard.up('w')
       await p.keyboard.press('Space')
       assert((await step(3)).air)
-      await position(true)
+      await faceLedge()
       await p.keyboard.press('r')
       assert((await step()).climb)
       await p.keyboard.press('Escape')
@@ -152,15 +187,35 @@ async function run(){
       await p.keyboard.press('Escape')
       await quit()
       assert.deepEqual(await original(),prior)
-      console.log('PASS',width,height,'portrait, two-thumb movement and camera, double jump, climb/release, pause, keyboard, return')
+      console.log('PASS',width,height,'portrait, 4-way course movement, two-thumb double jump, climb/release, pause, keyboard and room restore')
     }
     assert.deepEqual(scripts.sort(),['home-run-art.js','home-run.js'],'Load once, even after replay')
+    // Only the course uses auto-follow. Original modes keep independent look
+    // gestures and keyboard jump after returning from the course.
+    const checkOriginalInput=async()=>{
+      const {width,height}=p.viewportSize()
+      const stick={...await target('joy'),id:1},forward={...stick,y:stick.y-68}
+      const view={id:2,x:width*.62,y:height*.49}
+      const before=await step()
+      await touch('touchStart',stick)
+      await touch('touchStart',stick,view)
+      await touch('touchMove',forward,{...view,x:view.x+44,y:view.y-70})
+      const moving=await step(6)
+      assert(moving.pad!==null&&moving.look!==null&&moving.pad!==moving.look)
+      assert(moving.tilt>before.tilt+.1&&moving.yaw<before.yaw-.1,JSON.stringify({before,moving}))
+      await touch('touchMove',forward,{...view,y:view.y+68})
+      assert((await step()).tilt<before.tilt-.1)
+      await touch('touchEnd')
+      await p.keyboard.press('Space')
+      assert((await step(3)).air)
+    }
     await game('hide')
     await p.tap('nav [data-page="1"]')
     await tap('btnHideMode')
     const hide=await step()
     assert(!hide.playing&&hide.mode==='hide'&&hide.phase==='hidePhase'&&hide.map==='office2')
     assert(await p.isHidden('#runHUD')&&await p.isVisible('#btnDrawMain'))
+    await checkOriginalInput()
     await quit()
     await game('battle')
     await p.tap('nav [data-page="1"]')
@@ -168,6 +223,8 @@ async function run(){
     await p.waitForFunction(()=>mp.soloBattle&&!!duel)
     assert(!(await step()).playing)
     assert(await p.isHidden('#runHUD')&&await p.isVisible('#battleHUD'))
+    await p.evaluate(()=>{duel.at=mpHostNow()-200})
+    await checkOriginalInput()
     await quit()
     assert.deepEqual(errors,[])
     console.log('PASS original solo hide-and-seek and water battle still launch with their own HUDs')
