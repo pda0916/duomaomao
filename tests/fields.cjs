@@ -61,6 +61,23 @@ async function compare(id){
   }
   visit(original.root,loaded.root)
   check(vertices>10000&&materials.size===(id==="park"?4:3),"missing field")
+  if(id==="canyon"){
+    // Both flights share the adventure route. Probe off the triangle seam
+    // so a second hit at tread height means two competing top surfaces.
+    const steps=source.cover.filter(c=>c.type==="step")
+    check(steps.length===18,"expected two nine-step flights")
+    loaded.root.updateMatrixWorld(true)
+    const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0),0,.02)
+    for(const {x,z,w,d,h,y} of steps){
+      const n=Math.round((4.8-Math.abs(z))/.4)+1
+      check(w===1.68&&d===.4&&Math.abs(y+h-n*.16)<1e-6,"stair dimensions "+[x,z])
+      for(const dx of [-.4,.4]){
+        ray.ray.origin.set(x+dx*w,y+h+.01,z)
+        const hits=ray.intersectObject(loaded.root,true)
+        check(hits.length===1&&Math.abs(hits[0].distance-.01)<1e-5,"stair top "+[x,z,dx]+" hits "+hits.length)
+      }
+    }
+  }
   return {id,vertices,generated:Math.round(generated),unpack:Math.round(unpack)}
 }
 async function run(){
