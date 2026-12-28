@@ -244,7 +244,7 @@
     info.hidden=false;
     if(!course.fallen){
       const alive=room.people.length-room.out.length;
-      info.textContent="合作 "+alive+"/"+room.people.length+"　·　"+room.code;
+      info.textContent=course.limited?"等隊友靠近":"合作 "+alive+"/"+room.people.length+"　·　"+room.code;
     }
   }
   function gone(id){
@@ -411,6 +411,8 @@
     clock=Math.max(0,(now-started)/1000);
     const push=friends.separate(dt,room.people,course);
     friends.tick(dt,course);
+    const limited=course.waitForTeam>course.time&&!course.loss&&!course.waiting;
+    if(course.limited!==limited){course.limited=limited;infoLine()}
     if(now<nextPose||course.fallen)return;
     const flags=push|(G.moving?1:0)|(!G.grounded?2:0)|(G.climb?4:0)|(course.loss?8:0);
     const pose=[q(playerPos.x),q(playerPos.y),q(playerPos.z),q(playerFace),flags,course.lives];
@@ -444,6 +446,7 @@
     const d=course.native?4.8:6.2;
     camera.position.set(target.x+Math.sin(camYaw)*d,target.y+d*.86,target.z+Math.cos(camYaw)*d);
     camera.lookAt(target.x,target.y+.3,target.z);
+    friends.frameView(dt,true,course.native ? .16 : course.office ? -5 : -1.4,course.office ? 14.85 : 20);
   }
   function shutdown(){
     clearInterval(timer);
@@ -462,6 +465,8 @@
   const api=window.RunCrew={
     open,refreshRooms,bind,command,frame,watch,release,finish,leave,
     place(r){RunFriends.place(r,room,friends)},
+    step(dx,dz,ignore){return friends.step(course,dx,dz,ignore)},
+    frameView(dt,watching,low,high){friends.frameView(dt,watching,low,high)},
     take(kind,index){
       const request={kind,index};
       pendingTakes.set(kind+":"+index,request);

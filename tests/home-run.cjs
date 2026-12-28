@@ -24,7 +24,7 @@ async function run(){
       if(file==='index.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:html})
       if(file.startsWith('home-run'))scripts.push(file)
       if(file==='home-run.js')return r.fulfill({contentType:'text/javascript',body:adventure})
-      if(['home-run-art.js','wifi.css'].includes(file))return r.fulfill({path:path.join(root,file)})
+      if(['home-run-art.js','home-run-friends.js','wifi.css'].includes(file))return r.fulfill({path:path.join(root,file)})
       return r.abort()
     })
     await p.addInitScript(()=>{
@@ -765,6 +765,50 @@ async function run(){
       assert(await p.evaluate(()=>!runState().foes[6].obj.visible&&runState().shotKills===1))
       await quit()
       console.log('PASS',width,height,'Warehouse edge tap, camera, drag limit, idle recenter and aimed hit')
+    }
+    // Exercise the real projection with a full team on a tall climb.
+    // The two-phone suites cover transport, stick movement and pushback.
+    await p.addScriptTag({url:base+'home-run-friends.js'})
+    for(const [width,height] of [[320,510],[390,844]]){
+      await p.setViewportSize({width,height})
+      await p.evaluate(()=>HomeRun.start(7,{lives:3,ammo:0}))
+      await homePosition([0,.55,1])
+      await p.evaluate(()=>{
+        const r=runState(),people=['a','b','c','d'].map(id=>({id,name:id}))
+        const team=RunFriends.create({root:r.root,people,me:'a'})
+        r.team=team;r.floor=playerPos.y
+        const peers=people.slice(1).map(({id})=>scene.getObjectByName('run-friend-'+id))
+        try{
+          for(const fps of [30,60])for(const rise of [0,8.94])for(const tilt of [1.2,-.82,0]){
+            for(let i=0;i<fps;i++){
+              team.move('b',[4.2,.55,1,0,0,3])
+              team.move('c',[1,.55+rise,-1.3,0,4,3])
+              team.move('d',[2.8,.55+rise/2,2,0,2,3])
+              team.tick(1/fps,r)
+              camYaw=camYawSm=i*2*Math.PI/fps;eyeTilt=eyeSm=tilt
+              HomeRun.view(1/fps);camera.updateMatrixWorld(true)
+              for(const g of [player.group,...peers]){
+                if(!g.visible)throw Error('Missing runner '+g.name)
+                for(const height of [0,.74]){
+                  const v=g.position.clone();v.y+=height;v.project(camera)
+                  if(!(Math.abs(v.x)<.95&&Math.abs(v.y)<.80&&Math.abs(v.z)<1))
+                    throw Error('Clipped '+[fps,tilt,i,g.name,v.toArray()])
+                }
+              }
+              if(camera.position.y<.159)throw Error('Camera beneath floor '+camera.position.y)
+            }
+          }
+          // The far runner matters even if two people are closer.
+          if(team.step(r,-.04,0)!==0)throw Error('Ignored farthest teammate')
+          team.move('b',[4.2,.55,1,0,8,2])
+          team.tick(1/30,r)
+          if(peers[0].visible||!r.freeFlight)throw Error('Dying runner blocks group')
+          team.tick(2.5,r)
+          if(peers.some(g=>g.visible)||team.position('c'))throw Error('Stale runners block view')
+        }finally{r.team=null;team.dispose()}
+      })
+      await quit()
+      console.log('PASS',width,height,'four runners, full camera orbit, high climb, knocked out and stale players')
     }
     // Original modes keep independent look gestures and keyboard jump.
     const checkOriginalInput=async()=>{

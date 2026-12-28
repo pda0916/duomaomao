@@ -45,7 +45,7 @@
       box.innerHTML='<div class="gameBrief"><b>1-1　我家 · 橫向試玩</b><br>向右跑，上下推搖桿可走進前後兩條路。按跳躍再按一次就能二段跳。從上方踩小鬼，或繞到牠背後。<br>走進藍色風道會滑到客廳。沿途收集十顆星，到沙發上的金色跳床往右跳，碰到旗桿就過關。<br>這次試玩不會改變正式進度。</div>';
       return;
     }
-    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。'+(level.team?'<br>隊友會互相推擠。星星和子彈先撿先得。':'')+'<br>每罐加 '+refillSeconds+' 秒，剩餘時間帶到下一關。輕點瞄準，滑動視角或閒置 2 秒回正。點按單發，按住發射鍵或 E 連發，拖曳發射鍵微調。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>踩彈簧床金色中心按跳，推搖桿跳向旗桿。空中不能連跳，第一次碰桿就計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
+    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。'+(level.team?'<br>全隊同畫面，跑太遠會等隊友。隊友會互相推擠，星星和子彈先撿先得。':'')+'<br>每罐加 '+refillSeconds+' 秒，剩餘時間帶到下一關。輕點瞄準，滑動視角或閒置 2 秒回正。點按單發，按住發射鍵或 E 連發，拖曳發射鍵微調。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>踩彈簧床金色中心按跳，推搖桿跳向旗桿。空中不能連跳，第一次碰桿就計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
     const balance=document.createElement("b");
     balance.textContent="累計 "+level.score+" 分　★ "+(level.credit+level.stars)%starsPerLife+" / "+starsPerLife;
     box.firstElementChild.append(document.createElement("br"),balance);
@@ -1574,9 +1574,9 @@
     Object.assign(G,{grounded:true,airJump:false,vy:0,airVX:0,airVZ:0,jumpT:0,climb:false,climbBox:null,climbPole:null,
       climbStartT:0,pose:0,moving:false,shakeT:0});
     moveVel.x=moveVel.z=0;
-    const [x,y,z]=r.checkpoint;
-    playerPos.set(x,y,z);
+    playerPos.fromArray(r.checkpoint);
     r.team?.place(r);
+    const {x,y,z}=playerPos;
     player.group.position.copy(playerPos);
     // Restoring a fall quaternion can leave X and Z at π. Reset all axes
     // so turning the avatar always points its local +Z in the chosen direction.
@@ -2089,7 +2089,7 @@
     r.shield.visible=true;
     pulse(r,playerPos,0xb6fff5);
     updateEffects(r);
-    tip(r.at?"從存檔點繼續":"回到起點",1.2);
+    tip(r.regrouped?"回到隊友身邊":r.at?"從存檔點繼續":"回到起點",1.2);
   }
   const shotRange=8;
   const aimVector=new THREE.Vector3(),rayVector=new THREE.Vector3(),aimPoint=new THREE.Vector3();
@@ -2803,6 +2803,8 @@
     if(!r.pole&&!r.loss&&r.time-r.firedAt<HomeRunArt.fireHold)
       faceShot(r);
     if(r.team){
+      // A runner must be able to jump off a crumbling deck, even at the team limit.
+      r.onTimer=G.grounded&&!!r.decks?.some(s=>!s.amp&&s.obj.visible&&onDeck(s,playerPos.x,playerPos.y,playerPos.z));
       r.team.frame(dt);
       if(r.waiting){if(r.fallen)enemies(r,dt);return}
     }
@@ -2980,6 +2982,7 @@
     dist=Math.max(1.1,dist);
     camera.position.set(x+vx*dist,a.y+vy*dist,z+vz*dist);
     camera.lookAt(x,a.y,z);
+    if(r.team&&!r.waiting)r.team.frameView(dt,false,low,high);
     player.group.visible=true;
     player.group.scale.setScalar(HIDDEN_SCALE*1.55);
     if(fpHand)fpHand.visible=false;

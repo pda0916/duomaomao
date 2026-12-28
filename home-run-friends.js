@@ -4,7 +4,13 @@
   "use strict";
   const colors=["#5df4cc","#ffce65","#bfa5ff","#72d7ff"];
   const MOVING=1,AIR=2,CLIMB=4,DOWN=8,OUT=16,PUSH=32;
-  const diameter=.46,spacing=.47;
+  const diameter=.46,spacing=.47,reach=4.2;
+  const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+  function movingDeck(r,x,y,z){
+    const on=s=>Math.abs(y-s.box.maxY)<.08&&x>=s.box.minX-.18&&x<=s.box.maxX+.18&&
+      z>=s.box.minZ-.18&&z<=s.box.maxZ+.18;
+    return r.slides.some(on)||r.decks?.some(on);
+  }
   // A vertical capsule lets a jump clear a teammate's head.
   function clearance(dy){
     const cap=Math.max(0,Math.abs(dy)-(BODY_HEIGHT*1.55-diameter));
@@ -15,7 +21,8 @@
   const sites=[[0,0],[-1,0],[1,0],[0,1],[0,-1],[-1,1],[1,1],[-1,-1],[1,-1],
     [-2,0],[2,0],[0,2],[0,-2],[-2,-1],[2,-1],[-2,1],[2,1],[-1,2],[1,2],[-1,-2],[1,-2]];
   function place(r,room,friends){
-    const [x,y,z]=r.checkpoint;
+    const anchor=friends?.rejoin(r);
+    const [x,y,z]=anchor||r.checkpoint;
     const seat=room.people.findIndex(p=>p.id===room.me);
     const spots=[];
     // Run the game's precise wall test on the real player, restoring the
@@ -23,7 +30,8 @@
     const {grounded,vy}=G;
     for(const [dx,dz] of sites){
       const a=x+dx*spacing,b=z+dz*spacing;
-      if(Math.abs(supportHeight(a,b,y+.025,true)-y)>.025||overheadCeiling(a,b,y)<y)continue;
+      if(Math.abs(supportHeight(a,b,y+.025,true)-y)>.025||overheadCeiling(a,b,y)<y||
+        (anchor&&movingDeck(r,a,y,b)))continue;
       playerPos.set(a,y,b);
       collide(playerPos,WALK_RADIUS,y);
       G.grounded=grounded;G.vy=vy;
@@ -36,6 +44,9 @@
     const available=s=>s&&(!friends||friends.free(s.a,y,s.b));
     const pick=available(spots[seat])?spots[seat]:spots.find(available)||spots[seat]||spots[0];
     playerPos.set(pick?.a??x,y,pick?.b??z);
+    r.regrouped=!!anchor;
+    r.waitForTeam=0;
+    r.freeFlight=true;
   }
 
   function makeTag(color){
@@ -45,8 +56,9 @@
     map.colorSpace=THREE.SRGBColorSpace;
     map.generateMipmaps=false;map.minFilter=THREE.LinearFilter;
     const sprite=new THREE.Sprite(new THREE.SpriteMaterial({
-      map,transparent:true,depthWrite:false,sizeAttenuation:false,toneMapped:false
+      map,transparent:true,depthWrite:false,depthTest:false,sizeAttenuation:false,toneMapped:false
     }));
+    sprite.renderOrder=12;
     sprite.center.y=0;
     function draw(name,lives){
       const letters=Array.from(name);
@@ -128,6 +140,7 @@
       const [x,y,z,face,flags,lives]=pose;
       const group=p.kid.group;
       p.target.set(x,y,z);
+      if(!(flags&(AIR|CLIMB|DOWN|OUT)))(p.ground??=new THREE.Vector3()).copy(p.target);
       p.face=face%(Math.PI*2);
       // A respawn must not look like sliding through the whole course.
       if(!p.seen||(p.flags&(DOWN|OUT))||p.target.distanceToSquared(group.position)>6.25){
@@ -138,7 +151,7 @@
     }
     function position(id){
       const p=peers.get(id);
-      return p?.seen&&!(p.flags&(DOWN|OUT))?p.kid.group.position:null;
+      return p&&active(p)?p.kid.group.position:null;
     }
     function shoot(id,from,dir){
       const p=peers.get(id);
@@ -184,6 +197,55 @@
     const previous=playerPos.clone();
     function active(p){
       return p.seen&&!(p.flags&(DOWN|OUT))&&time-p.at<2.4;
+    }
+    // Only limit voluntary steps that increase the separation. Do not
+    // move either runner to a network position or cancel vertical physics.
+    function step(r,dx,dz,ignore){
+      if(r.flagFlight||r.onTimer||(!G.grounded&&!G.climb&&r.freeFlight)){
+        movePlayerBy(dx,dz,ignore);return 1;
+      }
+      let fraction=1;
+      for(const p of peers.values()){
+        if(!active(p))continue;
+        const x=playerPos.x-p.target.x,z=playerPos.z-p.target.z;
+        const old=Math.hypot(x,z),next=Math.hypot(x+dx,z+dz);
+        if(next<=old||next<=reach)continue;
+        // A sideways step along the limit is an arc. Follow it instead
+        // of locking the stick when a runner turns at a platform corner.
+        if(old>=reach-.01&&next-old<Math.hypot(dx,dz)*.12&&!G.climb){
+          const scale=old/next;
+          dx=(x+dx)*scale-x;dz=(z+dz)*scale-z;
+          continue;
+        }
+        // A fraction of a collision-tested step, never a pull off a ledge.
+        fraction=Math.min(fraction,Math.max(0,(reach-old)/(next-old)));
+      }
+      if(fraction<1)r.waitForTeam=r.time+.4;
+      if(fraction>0)movePlayerBy(dx*fraction,dz*fraction,ignore);
+      return fraction;
+    }
+    const lastGround=playerPos.clone();
+    function rejoin(r){
+      // Checkpoints can be many platforms apart. Only a respawning player
+      // may relocate, and only to a real, stationary landing.
+      const checkpoint=offset.fromArray(r.checkpoint);
+      let best=null,score=Infinity,span=0;
+      for(const p of peers.values()){
+        if(!active(p))continue;
+        span=Math.max(span,gap(checkpoint,p.target));
+        if(p.ground)consider(p.ground);
+      }
+      if(span<=reach)return null;
+      consider(lastGround);
+      function consider(pos){
+        const {x,y,z}=pos;
+        if(y<(r.native ? .1 : .34)||movingDeck(r,x,y,z)||
+          Math.abs(supportHeight(x,z,y+.025,true)-y)>.025||overheadCeiling(x,z,y)<y)return;
+        let far=0;
+        for(const p of peers.values())if(active(p))far=Math.max(far,gap(pos,p.target));
+        if(far<score){score=far;best=pos}
+      }
+      return best&&score<span?best.toArray():null;
     }
     function free(x,y,z){
       for(const p of peers.values()){
@@ -263,7 +325,7 @@
     function interpolate(blend,r){
       visible.length=0;
       for(const p of peers.values()){
-        if(!p.seen||(p.flags&(DOWN|OUT)))continue;
+        if(!active(p))continue;
         visible.push(p.kid.group.position.lerp(p.target,blend));
       }
       for(let pass=0;pass<6;pass++){
@@ -280,6 +342,13 @@
     function tick(dt,r){
       if(disposed)return;
       time+=dt;
+      if((G.grounded||G.climb)&&!r.loss&&!r.fallen&&!r.waiting){
+        // A jump begun together always gets its complete flight. Jumping
+        // again while held at the boundary cannot bypass the limit.
+        r.freeFlight=true;
+        if(!r.onTimer)for(const p of peers.values())if(active(p)&&gap(playerPos,p.target)>=reach-.05)r.freeFlight=false;
+        if(!G.climb&&!movingDeck(r,playerPos.x,playerPos.y,playerPos.z))lastGround.copy(playerPos);
+      }
       interpolate(1-Math.exp(-dt*22),r);
       const labelPx=Math.max(18,Math.min(21,innerWidth*.053));
       const labelSize=2*Math.tan(camera.fov*Math.PI/360)*labelPx/innerHeight;
@@ -295,7 +364,7 @@
           p.remaining-=step;
           if(p.remaining<=0)p.bolt.visible=false;
         }
-        if(!p.seen||(p.flags&(DOWN|OUT))){
+        if(!active(p)){
           g.visible=label.visible=p.ring.visible=false;
           continue;
         }
@@ -305,16 +374,15 @@
         offset.subVectors(g.position,playerPos);
         const near=player.group.visible&&offset.lengthSq()<.62*.62;
         offset.addScaledVector(axis,-Math.min(1,Math.max(0,offset.dot(axis)/length2)));
-        const alpha=player.group.visible?Math.min(1,Math.max(0,(offset.length()-.13)/.48)):1;
-        g.visible=alpha>.02;
+        const alpha=player.group.visible?Math.min(1,Math.max(.32,(offset.length()-.13)/.48)):1;
+        g.visible=true;
         // Keep names legible during close contact and respawns.
-        label.visible=near||(alpha>.55&&camera.position.distanceToSquared(g.position)<22*22);
+        label.visible=true;
         label.position.copy(near?playerPos:g.position);label.position.y+=.84;
         if(near)label.center.set(index%2?-.22:1.22,index<2?.55:1.63);
         else label.center.set(.5,0);
         label.scale.set(labelSize*5,labelSize,1);
         p.ring.visible=g.visible&&!(p.flags&(AIR|CLIMB));
-        if(!g.visible)continue;
         if(alpha!==p.opacity){
           for(const mat of p.materials){
             if((alpha<1)!==mat.transparent){
@@ -329,12 +397,69 @@
         p.ring.material.opacity=.85*alpha;
       }
     }
+    // Fit the runner capsules to the phone's actual perspective, after
+    // the normal look/zoom and room bounds. Keep each player's own yaw.
+    const points=Array.from({length:4},()=>new THREE.Vector3());
+    const inverse=new THREE.Quaternion(),back=new THREE.Vector3();
+    let pan=0,lift=0,pull=0;
+    function frameView(dt,watching=false,low=.16,high=20){
+      let count=0;
+      if(!watching)points[count++].copy(playerPos);
+      for(const p of peers.values())if(active(p))points[count++].copy(p.kid.group.position);
+      if(count<2){pan=lift=pull=0;return}
+      inverse.copy(camera.quaternion).invert();
+      let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity,depth=0;
+      for(let i=0;i<count;i++){
+        const v=points[i];v.y+=.37;
+        v.sub(camera.position).applyQuaternion(inverse);
+        depth-=v.z/count;
+        left=Math.min(left,v.x);right=Math.max(right,v.x);
+        bottom=Math.min(bottom,v.y);top=Math.max(top,v.y);
+      }
+      const ease=1-Math.exp(-10*dt);
+      pan+=((left+right)*.5-pan)*ease;
+      lift+=((bottom+top)*.5-lift)*ease;
+      // Reserve the timer, two thumbs and some room above the name tags.
+      // Calculate the distance for each depth, not just the midpoint.
+      const tan=Math.tan(camera.fov*Math.PI/360);
+      const w=tan*camera.aspect*.84,h=tan*.48;
+      let need=0;
+      for(let i=0;i<count;i++){
+        const v=points[i];
+        need=Math.max(need,v.z+.38+Math.max((Math.abs(v.x-pan)+.30)/w,(Math.abs(v.y-lift)+.53)/h));
+      }
+      // Zoom out immediately at the edge, ease back as the team regroups.
+      pull=Math.max(need,pull+(need-pull)*(1-Math.exp(-5*dt)));
+      camera.translateX(pan);camera.translateY(lift);camera.translateZ(pull);
+      // Looking upward while zooming out can place the lens under the
+      // stage. Pivot about the team and refit at the nearest legal height.
+      const limit=Math.min(high,Math.max(low,camera.position.y));
+      if(limit===camera.position.y)return;
+      let distance=Math.max(1,depth+pull);
+      const angle=Math.asin(back.set(0,0,1).applyQuaternion(camera.quaternion).y);
+      camera.translateZ(-distance);
+      const rise=limit-camera.position.y;
+      distance=Math.max(distance,Math.abs(rise)+.01);
+      let turn;
+      for(let n=0;n<4;n++){
+        turn=angle-Math.asin(rise/distance);
+        const c=Math.cos(turn),s=Math.sin(turn);
+        let fit=distance;
+        for(let i=0;i<count;i++){
+          const v=points[i],y=v.y-lift,z=v.z+depth;
+          fit=Math.max(fit,z*c-y*s+.38+Math.max((Math.abs(v.x-pan)+.30)/w,(Math.abs(y*c+z*s)+.53)/h));
+        }
+        if(fit===distance||n===3)break;
+        distance=fit+.05;
+      }
+      camera.rotateX(turn);camera.translateZ(distance);
+    }
     function dispose(){
       disposed=true;
       for(const [id,p] of peers)remove(id,p);
     }
     roster(people);
-    return {move,shoot,roster,position,free,separate,tick,dispose};
+    return {move,shoot,roster,position,free,separate,tick,dispose,step,rejoin,frameView};
   }
   window.RunFriends={create,place};
 })();

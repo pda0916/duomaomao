@@ -4,6 +4,7 @@ const assert=require('node:assert/strict')
 const path=require('node:path')
 const {chromium}=require('playwright-core')
 const {broker,doc,fileNames}=require('./wifi.cjs')
+const {together}=require('./home-run-online.cjs')
 const base='https://localhost/'
 const files=new Set([...fileNames,'home-run.js','home-run-coop.js','home-run-link.js',
   'home-run-art.js','home-run-friends.js','home-run-wifi.js','server/home-run.js'])
@@ -138,6 +139,7 @@ async function run(){
     await host.tap('#runStart')
     await both(p=>p.waitForFunction(()=>RunCrew.room?.phase==='play'&&!HomeRun.waiting&&G.phase==='play'))
     await both(async p=>{
+      await p.waitForSelector('#runSight',{state:'visible'})
       const box=await p.locator('#runSight').boundingBox(),{width,height}=p.viewportSize()
       assert(box&&Math.abs(box.x+box.width/2-width*.5)<1&&Math.abs(box.y+box.height/2-height*.36)<1,
         'Wi-Fi must show the initial sight above the runner on both phones')
@@ -172,6 +174,7 @@ async function run(){
       return g?.visible&&g.position.z<z-.4&&g.position.z>z-2
     },start)
     console.log('PASS Wi-Fi share link, local launch, closed discovery and direct movement after offline event')
+    await together(guest,host)
     await host.tap('#configBtn')
     await host.tap('#menuBack')
     await both(p=>p.waitForFunction(()=>G.phase==='menu'&&!RunCrew.connected&&!HomeRun.active&&

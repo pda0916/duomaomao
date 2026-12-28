@@ -108,13 +108,99 @@ async function forward(p){
 // award processing still run through the regular game loop on both phones.
 async function stand(p,x,y,z){
   await p.evaluate(pos=>{
-    const r=runState()
+    const r=window.runState?.()
     playerPos.set(...pos)
     player.group.position.copy(playerPos)
-    r.floor=r.prevY=playerPos.y
+    if(r)r.floor=r.prevY=playerPos.y
     G.grounded=true;G.climb=G.airJump=false
     moveVel.x=moveVel.z=G.vy=0
   },[x,y,z])
+}
+
+async function standPair(a,b,ax,bx,y,z){
+  await Promise.all([stand(a,ax,y,z),stand(b,bx,y,z)])
+  await Promise.all([a,b].map((p,i)=>wait(p,([x,y,z])=>{
+    const id=RunCrew.room.people.find(v=>v.id!==RunCrew.room.me).id
+    const peer=scene.getObjectByName('run-friend-'+id)
+    return peer?.visible&&Math.hypot(peer.position.x-x,peer.position.y-y,peer.position.z-z)<.05
+  },[i?ax:bx,y,z])))
+}
+
+// The same touch sequence runs through the relay and the Wi-Fi direct link.
+// This 13 m countertop has a clear lane: there is no wall to stop the leader.
+async function together(leader,follower){
+  const phones=[leader,follower],both=fn=>Promise.all(phones.map(fn))
+  await standPair(leader,follower,-3.25,-2.35,4.61,20.52)
+  const sessions=await both(p=>p.context().newCDPSession(p))
+  const touch=(i,type,...touchPoints)=>sessions[i].send('Input.dispatchTouchEvent',{type,touchPoints})
+  const left=async i=>{
+    const stick=await phones[i].evaluate(()=>{
+      const b=$('joy').getBoundingClientRect()
+      return {id:1,x:b.left+b.width/2,y:b.top+b.height/2}
+    })
+    await touch(i,'touchStart',stick)
+    const held={...stick,x:Math.max(1,stick.x-64)}
+    await touch(i,'touchMove',held)
+    return held
+  }
+  const positions=()=>both(p=>p.evaluate(()=>playerPos.x))
+  const inFrame=()=>both(p=>p.evaluate(async()=>{
+    // Stubbed rendering doesn't update the camera matrix, so use the last
+    // game view and project the real teammate mesh on each phone.
+    for(let i=0;i<3;i++)await new Promise(requestAnimationFrame)
+    camera.updateMatrixWorld(true)
+    const id=RunCrew.room.people.find(v=>v.id!==RunCrew.room.me).id
+    const peer=scene.getObjectByName('run-friend-'+id)
+    for(const body of [player.group,peer]){
+      if(!body?.visible)throw Error('Invisible runner')
+      for(const y of [.02,.70]){
+        const v=body.position.clone()
+        v.y+=y;v.project(camera)
+        if(!v.toArray().every(n=>Math.abs(n)<1))
+          throw Error('Runner outside '+innerWidth+'x'+innerHeight+' '+body.name+' '+v.toArray())
+      }
+    }
+  }))
+  try{
+    const stick=await left(0)
+    await wait(leader,()=>playerPos.x< -6.4)
+    await leader.waitForTimeout(350)
+    const [front,back]=await positions()
+    assert(Math.abs(back+2.35)<.05,'Idle teammate dragged away')
+    assert(back-front>3.5&&back-front<4.6,'Unexpected team separation '+(back-front))
+    assert.match(await leader.innerText('#runTeamInfo'),/等隊友靠近/)
+    await inFrame()
+    // Keep the stick held as the second thumb jumps at the boundary.
+    const jump=await leader.locator('#btnJump').boundingBox()
+    await touch(0,'touchStart',stick,{id:2,x:jump.x+jump.width/2,y:jump.y+jump.height/2})
+    await wait(leader,()=>!G.grounded&&playerPos.y>4.8)
+    await inFrame()
+    await wait(leader,()=>G.grounded)
+    assert(Math.abs((await positions())[0]-front)<.08,'Jumping let the leader bypass the limit')
+    await left(1)
+    await wait(follower,()=>playerPos.x< -3.65)
+    await touch(1,'touchEnd')
+    await wait(leader,x=>playerPos.x<x-.7,front)
+    await touch(0,'touchEnd')
+    await leader.waitForTimeout(260)
+    await inFrame()
+    // Each player turns independently. Neither should orbit the other offscreen.
+    await both(async(p,i)=>{
+      const {width,height}=p.viewportSize()
+      const view={id:2,x:width*.6,y:height*.44}
+      await touch(i,'touchStart',view)
+      await touch(i,'touchMove',{...view,x:view.x+(i?-1:1)*width*.34})
+      await touch(i,'touchEnd')
+      assert(Math.abs(await p.evaluate(()=>camYaw))>.25)
+    })
+    await leader.waitForTimeout(330)
+    await inFrame()
+    await wait(leader,()=>$('runTeamInfo').textContent.includes('合作'))
+    await both(p=>tap(p,'runRecenter'))
+    console.log('PASS both phones keep runners in view, stop at '+(back-front).toFixed(2)+' m, jump, catch up and orbit')
+  }finally{
+    await Promise.all(sessions.map(s=>s.detach()))
+  }
 }
 
 function separated(p,id){
@@ -334,10 +420,11 @@ async function test(desk,a,b){
   const [front,back]=await both(p=>p.evaluate(()=>playerPos.z))
   assert(back-front>.37,'Guest must push the host ahead, not pass through')
   console.log('PASS separate spawns, touch push and two distinct player positions')
+  await together(a,b)
 
   // Both are within reach, on opposite sides of the same star. Only the
   // guest gets credit, including after the delayed host request arrives.
-  await stand(a,-3.33,4.01,22.82)
+  await Promise.all([stand(a,-3.33,4.01,22.82),stand(b,-2.03,4.01,22.82)])
   await wait(a,()=>!!window.releaseClaim)
   await stand(b,-2.67,4.01,22.82)
   await wait(b,()=>runState().stars===1)
@@ -346,7 +433,7 @@ async function test(desk,a,b){
   assert.deepEqual(await both(p=>p.evaluate(()=>runState().stars)),[0,1])
 
   // Reverse the order for can #2. The host gains 30 seconds exactly once.
-  await stand(b,-3.68,2.39,-5.96)
+  await Promise.all([stand(b,-3.68,2.39,-5.96),stand(a,-2.35,2.39,-5.96)])
   await wait(b,()=>!!window.releaseClaim)
   await stand(a,-3.02,2.39,-5.96)
   await wait(a,expiry=>runState().time+runState().ammo>expiry+29,expiry)
@@ -355,12 +442,25 @@ async function test(desk,a,b){
   assert.equal(await b.evaluate(()=>runState().ammo),0)
   const extended=await a.evaluate(()=>runState().time+runState().ammo)
   assert(Math.abs(extended-expiry-30)<.05,'Second can must extend the host timer by 30 seconds')
-  await stand(b,-3.35,2.8,-14.99)
+  await standPair(a,b,-2.35,-3.35,2.8,-14.99)
   await wait(b,()=>runState().ammo>0)
   await both(p=>wait(p,()=>runState().pickups.every(s=>!s.obj.visible)))
   console.log('PASS contested star and can, exclusive rewards, shared patrol removal')
 
-  for(const lives of [2,1,0])await fall(b,lives)
+  // Backtrack to the cleared bridge, far from the latest checkpoint.
+  // Respawning must not strand a runner on the wrong side of the team limit.
+  await standPair(a,b,3.25,2.45,2.39,-5.96)
+  assert(await b.evaluate(()=>{
+    const [x,,z]=runState().checkpoint
+    return Math.hypot(playerPos.x-x,playerPos.z-z)>10
+  }))
+  await fall(b,2)
+  const [host,guest]=await both(p=>p.evaluate(()=>playerPos.toArray()))
+  const gap=Math.hypot(guest[0]-host[0],guest[2]-host[2])
+  assert(gap>.39&&gap<4.6&&Math.abs(guest[1]-2.39)<.05,'Unsafe respawn '+guest)
+  console.log('PASS distant checkpoint respawns beside a teammate on solid ground without overlap')
+  await standPair(a,b,-2.35,-3.35,2.8,-14.99)
+  for(const lives of [1,0])await fall(b,lives)
   await wait(b,()=>document.body.classList.contains('runWatching'))
   await wait(a,id=>RunCrew.room.out.includes(id)&&!scene.getObjectByName('run-friend-'+id)?.visible,others.me)
   await stand(a,-3.35,2.8,-14.99)
@@ -402,7 +502,10 @@ async function test(desk,a,b){
     assert(Math.abs(next[4]-carried[i])<.05,'Countdown resumes only after both players are ready')
   }
   console.log('PASS individual rapid-fire timers, spectator and loading freeze, next-stage carry')
-  const secondContact=await jumpToFlag(b)
+  const officeGoal=await a.evaluate(()=>runState().arch.position.toArray())
+  const [,secondContact]=await Promise.all([
+    stand(a,officeGoal[0]+.94,officeGoal[1],officeGoal[2]+.88),jumpToFlag(b)
+  ])
   await both(p=>wait(p,()=>G.phase==='end'&&RunCrew.room?.phase==='result'&&G.won))
   assert.equal(await a.evaluate(()=>RunCrew.room.winner),others.me)
   assert.deepEqual(await both(p=>p.evaluate(()=>[RunCrew.room.points,runState().score])),
@@ -511,4 +614,5 @@ async function run(){
     server.close()
   }
 }
-run().catch(e=>{console.error(e);process.exitCode=1})
+module.exports={together}
+if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1})
