@@ -810,7 +810,13 @@
       // details in front of the visor without moving the original display.
       if(o.userData.maskDepth)transform.elements[14]=o.userData.maskDepth;
       const g=o.geometry.clone().applyMatrix4(transform);
-      if(m.map){
+      if(o.userData.runAura){
+        // Keep the castle figurine's translucent glow out of the opaque body batch.
+        const aura=new T.Mesh(g,m.clone());
+        aura.material.depthWrite=false;
+        aura.userData.runAura=true;
+        model.add(aura);
+      }else if(m.map){
         // The stage owns the face texture. Only the material flashes on a hit.
         const surface=m.clone();
         surface.userData.stationTexture=true;
@@ -825,7 +831,7 @@
     const scale=1.56/(bounds.max.y-bounds.min.y);
     for(const mesh of model.children){
       mesh.geometry.translate(0,-bounds.min.y,0).scale(scale,scale,scale);
-      mesh.castShadow=mesh.receiveShadow=true;
+      mesh.castShadow=mesh.receiveShadow=!mesh.userData.runAura;
     }
     // A small floating crown leaves the hair, face and weapons unobstructed.
     const crown=kit();

@@ -88,7 +88,7 @@ async function run(){
           keys[button]=false
           step(Math.ceil(.26*fps))
         }
-        const guardians=['iron','hulk','thor','totem1','franky','goku','piccolo','chrollo','akaza','akaza']
+        const guardians=['iron','hulk','thor','totem1','franky','goku','piccolo','chrollo','akaza','muzan']
         if(!!r.boss!==(r.number>=5))throw Error('Incorrect boss course '+info())
         if(r.boss){
           const b=r.boss
@@ -100,6 +100,12 @@ async function run(){
             const id=guardians[r.number-10]
             if(r.number===18&&(r.name!=='無限列車'||b.name!=='猗窩座'))
               throw Error('Wrong train boss '+b.name+' '+info())
+            if(r.number===19){
+              if(r.name!=='無限城'||b.name!=='無慘')throw Error('Wrong castle boss '+b.name+' '+info())
+              const aura=b.obj.children.find(m=>m.userData.runAura)
+              if(!aura?.material.transparent||aura.material.opacity!==.3||aura.material.depthWrite||aura.castShadow)
+                throw Error('Castle boss aura lost transparency '+info())
+            }
             if(b.obj.userData.runFigure!==id||b.max!==[20,22,24,26,28,30,34,38,44,50][r.number-10])
               throw Error('Wrong character or HP '+id+' '+info())
             const local=new THREE.Box3().setFromObject(b.obj,true)
