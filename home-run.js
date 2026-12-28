@@ -1653,19 +1653,20 @@
     courseList.addEventListener("pointercancel",e=>{if(ownsDrag(e))stopScroll()});
     picker.addEventListener("close",stopScroll);
   }
+  // A clear permanently opens that course and its immediate successor.
+  // Earlier saves can also have a valid run without individual star records.
+  function canSelect(n,progress,record=read(n),previous){
+    return n<=progress.cleared+1||!!record.won||!!(previous??read(n-1)).won;
+  }
   function open(){
-    const best=read(),{n:current,loop,entry:carry}=soloProgress(best);
-    function status(n,entry){
-      const record=n===1?best:read(n);
-      const note=!loop&&current===n?"目前進度":record.won?"過關 ★ "+record.stars+"/"+total:"未過關";
-      return note+"　"+(entry?.lives??startingLives)+" 命";
-    }
-    $("runHomeRecord").textContent=status(1);
-    $("runOfficeRecord").textContent=status(2,continuation(2,best));
-    for(let n=3;n<=last;n++){
-      const [map,name]=courses[n],entry=continuation(n,best);
-      let button=$("runCourse"+n);
+    const best=read(),progress=soloProgress(best);
+    const {n:current,loop,entry:carry}=progress;
+    let prior;
+    for(let n=1;n<=last;n++){
+      const record=n===1?best:read(n),entry=n===1?null:continuation(n,best);
+      let button=$(n===1?"runHome":n===2?"runOffice":"runCourse"+n);
       if(!button){
+        const [map,name]=courses[n];
         button=document.createElement("button");
         button.type="button";button.className="runChoice";button.id="runCourse"+n;button.dataset.course=n;
         button.innerHTML='<img alt=""><span><strong><b>1-'+n+'</b> '+name+'</strong><small></small></span><i aria-hidden="true">›</i>';
@@ -1673,7 +1674,12 @@
         button.onclick=()=>selectCourse(n);
         courseList.append(button);
       }
-      button.querySelector("small").textContent=status(n,entry);
+      button.disabled=!canSelect(n,progress,record,prior);
+      const note=record.won?"已過關 ★ "+(record.stars??0)+"/"+total:
+        n<=progress.cleared?"已過關":n===current?"目前進度":"可挑戰";
+      button.querySelector("small").textContent=button.disabled?"通過 1-"+(n-1)+" 解鎖":
+        note+"　"+(entry?.lives??startingLives)+" 命";
+      prior=record;
     }
     const previous=picker.querySelector('[aria-current="step"]');
     previous?.classList.remove("current");
@@ -1693,6 +1699,7 @@
   };
   function selectCourse(n){
     const best=read(),progress=soloProgress(best);
+    if(!canSelect(n,progress))return;
     const entry=n===1?null:continuation(n,best);
     picker.close();
     start(n,entry,currentBase,null,false,progress.loop||n!==progress.n);
@@ -1793,7 +1800,7 @@
     r.shield.visible=r.pulse.visible=false;
     $("runNext").hidden=!won||r.trial;
     $("runNext").textContent=(r.number===last?"下一輪　我家":"下一關　"+courses[r.number+1][1])+"　›　"+r.lives+" 命";
-    $("btnAgain").textContent=won?"再玩一次":"從第一關重來";
+    $("btnAgain").textContent=won?(r.trial?"再玩一次":"重玩本關"):"從第一關重來";
     stopInput();
     $("runHUD").hidden=true;
     endGame(won,won?(r.stars===total?"滿星過關！":r.name+"過關！"):"生命用完了",text);

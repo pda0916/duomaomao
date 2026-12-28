@@ -767,7 +767,7 @@ async function run(){
     await fullStars()
     await finishWithRunUp()
     assert.equal((await state()).lives,3)
-    assert.equal(await p.textContent('#btnAgain'),'再玩一次')
+    assert.equal(await p.textContent('#btnAgain'),'重玩本關')
     assert.equal((await state()).save.stars,10)
     await tap('runNext')
     assert.deepEqual(await entry(),[2,3,0,10,5000,'play'])

@@ -382,25 +382,45 @@ async function run(){
     const prior=await original()
     assert.equal(prior[2],'office2')
     assert.deepEqual(scripts,[],'Loaded adventure before touching the card')
-    const allSelectable=async()=>{
+    const checkUnlocks=async expected=>{
       await p.waitForSelector('#runPicker[open]')
-      assert.equal(await p.locator('#runCourseList .runChoice:enabled').count(),19)
-      assert.doesNotMatch(await p.textContent('#runCourseList'),/解鎖/)
+      const rows=p.locator('#runCourseList .runChoice')
+      assert.equal(await rows.count(),19)
+      assert.deepEqual(await rows.evaluateAll(cards=>cards.flatMap((card,i)=>card.disabled?[]:[i+1])),expected)
     }
-    // No seeded saves. Exercise both the static second row and the last
-    // dynamically created row, including the first visit's free-choice button.
-    for(const [id,number,map] of [['runOffice',2,'office2'],['runCourse19',19,'infinity']]){
-      await game('adventure','runFirstMap')
-      await allSelectable()
-      assert.equal(await p.getAttribute('#runHome','aria-current'),'step')
-      assert.equal(await p.textContent('#runCleared'),'本輪已過 0/19 關')
-      assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 0 / 190')
-      assert.equal(await p.textContent('#runContinue'),'自由選關')
-      if(number===19){
-        await tap('runCancel')
-        await tap('runContinue')
-        await allSelectable()
-      }
+    await game('adventure','runFirstMap')
+    await checkUnlocks([1])
+    assert.equal(await p.getAttribute('#runHome','aria-current'),'step')
+    assert.equal(await p.textContent('#runCleared'),'本輪已過 0/19 關')
+    assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 0 / 190')
+    assert.equal(await p.textContent('#runContinue'),'查看關卡')
+    for(const [id,previous] of [['runOffice',1],['runCourse19',18]]){
+      const choice=p.locator('#'+id)
+      assert.match(await choice.textContent(),new RegExp('通過 1-'+previous+' 解鎖'))
+      await choice.scrollIntoViewIfNeeded()
+      const box=await choice.boundingBox()
+      await p.touchscreen.tap(box.x+box.width/2,box.y+box.height/2)
+      assert(await p.evaluate(()=>$('runPicker').open&&!HomeRun.active),'Locked course started')
+    }
+    await tap('runCancel')
+    await tap('runContinue')
+    await checkUnlocks([1])
+    await tap('runHome')
+    await p.waitForFunction(()=>HomeRun.active&&G.phase==='play')
+    assert.equal(await p.evaluate(()=>runState().number),1)
+    await quit()
+    // A previous free-choice win survives a lost run. It opens its own
+    // successor without granting any intervening wins or entry rewards.
+    await p.evaluate(()=>{
+      localStorage.setItem('homeRun.course.1',JSON.stringify({won:true,stars:5,officeEntry:null,entries:{}}))
+      localStorage.setItem('homeRun.course.9',JSON.stringify({won:true,stars:8}))
+    })
+    for(const [id,number,map] of [['runOffice',2,'office2'],['runCourse9',9,'bunker'],['runCourse10',10,'marvelhq']]){
+      await game('adventure','runContinue')
+      await checkUnlocks([1,2,9,10])
+      assert.equal(await p.textContent('#runContinue'),'查看關卡')
+      assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 13 / 190')
+      assert.match(await p.textContent('#runCourse9'),/已過關.*8\/10/)
       await tap(id)
       await p.waitForFunction(()=>HomeRun.active&&G.phase==='play')
       assert.deepEqual(await p.evaluate(()=>{
@@ -410,11 +430,15 @@ async function run(){
       await quit()
       assert.deepEqual(await p.evaluate(()=>{
         const {n,cleared}=runSoloData.progress()
-        return [n,cleared,runSoloData.courses.slice(1).some((_,i)=>runSoloData.read(i+1).won)]
-      }),[1,0,false],'Free selection must not award clears or move the saved run')
+        return [n,cleared,runSoloData.courses.slice(1).flatMap((_,i)=>runSoloData.read(i+1).won?[i+1]:[])]
+      }),[1,0,[1,9]],'Replaying an unlocked map must not grant skipped wins')
       assert.deepEqual(await original(),prior)
     }
-    console.log('PASS all 19 courses open on first visit, direct Office and Infinity starts with 3 lives')
+    await p.evaluate(()=>{
+      localStorage.removeItem('homeRun.course.1')
+      localStorage.removeItem('homeRun.course.9')
+    })
+    console.log('PASS first visit, locked taps, permanent replay, successor and isolated older wins')
     for(const [width,height] of [[320,510],[390,675]]){
       await p.setViewportSize({width,height})
       await p.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h,[width,height])
@@ -588,7 +612,7 @@ async function run(){
       assert(await p.evaluate(()=>$('runFirstPhoto').src===stationMaps.taipei.thumb&&
         $('runFirstMap').scrollWidth<=$('runFirstMap').clientWidth&&$('runContinue').getBoundingClientRect().bottom<=innerHeight))
       await tap('runFirstMap')
-      await allSelectable()
+      await checkUnlocks([1,2,3,4,5,6,7])
       assert.equal(await p.locator('#runPicker [aria-current=step]').getAttribute('id'),'runCourse7')
       assert.equal(await p.textContent('#runContinue'),'繼續進度')
       assert(await p.isHidden('#runCatalog'))
@@ -596,7 +620,7 @@ async function run(){
         // Exercise a standalone viewport where the browser never pans the list.
         await p.evaluate(()=>$('runCourseList').addEventListener('touchmove',e=>e.preventDefault(),{passive:false}))
       }
-      // Swipe actual thumbnails and labels, including unplayed courses. A wheel
+      // Swipe actual thumbnails and labels, including locked courses. A wheel
       // event or assigning scrollTop would bypass the document touch guard.
       const background=()=>p.evaluate(()=>[scrollY,document.querySelector('#menuWrap .card').scrollTop,
         $('runPicker').scrollTop,$('runCancel').getBoundingClientRect().top])
@@ -606,10 +630,10 @@ async function run(){
           const el=$('runCourseList')
           return d>0?el.scrollHeight-el.clientHeight-el.scrollTop:el.scrollTop
         },direction)
-        let distance=await remaining(),touchedUnplayed=false
+        let distance=await remaining(),locked=false
         assert(distance>1)
         for(let swipe=0;swipe<12&&distance>1;swipe++){
-          const {x,y,end,unplayed}=await p.evaluate(d=>{
+          const {x,y,end,disabled}=await p.evaluate(d=>{
             const picker=$('runCourseList'),top=picker.getBoundingClientRect().top+6
             const bottom=picker.getBoundingClientRect().bottom-12
             const cards=[...picker.querySelectorAll(d>0?'.runChoice img':'.runChoice small')]
@@ -617,30 +641,30 @@ async function run(){
             for(const el of cards){
               const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2
               const card=el.closest('button'),hit=document.elementFromPoint(x,y)
-              if(y>top&&y<bottom&&!card.disabled&&card.contains(hit))
-                return {x,y,end:d>0?top:bottom,unplayed:Number(card.dataset.course)>7}
+              if(y>top&&y<bottom&&(card.contains(hit)||(card.disabled&&hit===picker)))
+                return {x,y,end:d>0?top:bottom,disabled:card.disabled}
             }
             throw Error('No swipe target visible in the solo picker')
           },direction)
-          touchedUnplayed||=unplayed
+          locked||=disabled
           await touch('touchStart',{id:1,x,y})
           for(let i=1;i<=6;i++)await touch('touchMove',{id:1,x,y:y+(end-y)*i/6})
           await p.waitForTimeout(100) // Hold before lifting to avoid a momentum fling.
           await touch('touchEnd')
           const next=await remaining()
-          assert(next<distance,'Solo picker failed to scroll from an active course button')
+          assert(next<distance,'Solo picker failed to scroll from '+(disabled?'locked':'playable')+' course')
           distance=next
           assert(await p.evaluate(()=>$('runPicker').open&&!HomeRun.active),'Swipe selected a course')
           assert.deepEqual(await background(),behind,'Swipe scrolled the lobby')
         }
-        assert(touchedUnplayed&&distance<=1,'Could not scroll past unplayed courses to the end of the list')
+        assert(locked&&distance<=1,'Could not scroll past locked courses to the end of the list')
         const edge=await p.locator(direction>0?'#runCourse19':'#runHome').boundingBox()
         const header=await p.locator('#runPicker header').boundingBox()
         assert(edge.y>=header.y+header.height&&edge.y+edge.height<=height,'Edge course is clipped')
         await target('runCancel')
       }
       await tap('runCancel')
-      console.log('PASS',width,height,'Solo picker thumb and text swipes, all courses active, both ends and fixed lobby')
+      console.log('PASS',width,height,'Solo picker thumb and text swipes, locked courses, both ends and fixed lobby')
     }
     await p.setViewportSize({width:393,height:852})
     await p.evaluate(()=>{
@@ -678,11 +702,11 @@ async function run(){
       assert.equal(await p.textContent('#runFirstName'),name)
       assert.equal(await p.textContent('#runCleared'),'本輪已過 '+(office?1:0)+'/19 關')
       assert(await p.isVisible('#runContinue'))
-      assert.equal(await p.textContent('#runContinue'),office?'繼續進度':'自由選關')
+      assert.equal(await p.textContent('#runContinue'),office?'繼續進度':'查看關卡')
       assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 58 / 190')
       await tap('runFirstMap')
       assert.equal(await p.locator('#runPicker [aria-current=step]').getAttribute('id'),stage)
-      assert(await p.isEnabled('#runOffice'))
+      await checkUnlocks([1,2,3,4,5,6,7])
       await tap('runCancel')
     }
     await p.evaluate(()=>{for(let i=2;i<=6;i++)localStorage.removeItem('homeRun.course.'+i)})

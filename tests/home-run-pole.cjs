@@ -266,7 +266,7 @@ async function test(browser,width,height){
     await tap('menuBack')
   }
   // An older save finished course 7 and offered a new loop. The same
-  // entry now belongs to 8, with later stages open for a fresh start.
+  // entry now belongs to 8. Replay 7 without overwriting that entry.
   await p.evaluate(()=>{
     const save=JSON.parse(localStorage.getItem('homeRun.course.1'))
     for(let n=8;n<=19;n++)delete save.entries[n]
@@ -281,28 +281,38 @@ async function test(browser,width,height){
   assert.equal(await p.textContent('#runCleared'),'本輪已過 7/19 關')
   assert.equal(await p.textContent('#runFirstName'),'1-8 鋼鐵倉庫')
   assert.equal(await p.getAttribute('#runCourse8','aria-current'),'step')
-  assert.equal(await p.locator('#runPicker .runChoice:enabled').count(),19)
-  assert.match(await p.textContent('#runCourse9'),/未過關.*3 命/)
+  assert.equal(await p.locator('#runPicker .runChoice:enabled').count(),8)
+  assert.match(await p.textContent('#runCourse7'),/已過關 ★/)
+  assert.match(await p.textContent('#runCourse9'),/通過 1-8 解鎖/)
+  assert(await p.isDisabled('#runCourse9'))
+  // Even a stale, enabled card can't bypass the saved-state check.
+  await p.evaluate(()=>{$('runCourse9').disabled=false;$('runCourse9').click()})
+  assert(await p.evaluate(()=>$('runPicker').open&&!HomeRun.active))
   const originalRun=await p.evaluate(()=>localStorage.getItem('homeRun.course.1'))
-  await tap('runCourse9')
+  await tap('runCourse7')
   for(let attempt=0;attempt<2;attempt++){
     const start=await step()
-    assert.deepEqual([start.number,start.lives,start.score,start.ammo],[9,3,0,0])
-    await summit(5000,3)
+    assert.deepEqual([start.number,start.lives,start.score],[7,6,30000])
+    await summit(35000,6)
+    assert.equal(await p.textContent('#btnAgain'),'重玩本關')
+    assert.match(await p.textContent('#runNext'),/下一關.*鋼鐵倉庫/)
     await tap(attempt?'runNext':'btnAgain')
   }
   const following=await step()
-  assert.deepEqual([following.number,following.lives,following.score],[10,3,5000])
-  await summit(10000,4)
+  assert.deepEqual([following.number,following.lives,following.score],[8,6,35000])
+  await summit(40000,7)
   assert.equal(await p.evaluate(()=>localStorage.getItem('homeRun.course.1')),originalRun)
-  assert.deepEqual(await p.evaluate(()=>[8,9,10,11].map(n=>!!runSoloData.read(n).won)),[false,true,true,false])
+  assert.deepEqual(await p.evaluate(()=>[7,8,9,10].map(n=>!!runSoloData.read(n).won)),[true,true,false,false])
   await tap('btnEndMenu')
   await tap('adventureEntry')
   await tap('runContinue')
   await p.waitForSelector('#runPicker[open]')
   assert.equal(await p.getAttribute('#runCourse8','aria-current'),'step')
-  assert.match(await p.textContent('#runCourse9'),/過關 ★/)
-  console.log('PASS direct 9, retry and 10 record only played stages and preserve the existing run')
+  assert.equal(await p.locator('#runPicker .runChoice:enabled').count(),9)
+  assert.match(await p.textContent('#runCourse8'),/已過關 ★/)
+  assert(await p.isEnabled('#runCourse9'))
+  assert(await p.isDisabled('#runCourse10'))
+  console.log('PASS replay and retry 7, clear 8, open 9 only and preserve the existing run')
   await tap('runCourse8')
   const resumed=await step()
   assert.deepEqual([resumed.number,resumed.map,resumed.score,resumed.lives],[8,'harbor',35000,6])
