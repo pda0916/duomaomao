@@ -697,21 +697,33 @@
     for(const z of [-.127,.20])barrel(ice,.146,z,.049,.335);
     barrel(orange,.103,-.21,.075,.335);
     barrel(gold,.077,-.254,.025,.335);
+    // A small, inset pressure dial faces the player just behind the tank.
+    barrel(navy,.067,-.268,.012,.335);
+    for(let i=-2;i<=2;i++){
+      const a=i*.56;
+      k.add(new T.BoxGeometry(.009,.015,.004).rotateZ(a),i===-2?orange:ice,
+        -.048*Math.sin(a),.335+.048*Math.cos(a),-.276);
+    }
+    k.add(new T.BoxGeometry(.014,.054,.005).rotateZ(-.69),gold,.012,.347,-.278);
+    barrel(cyan,.014,-.282,.006,.335);
     k.box(ice,-.055,.466,.035,.043,.018,.247,.008);
     barrel(blue,.149,.419,.204);
     barrel(navy,.17,.501,.085);
     barrel(orange,.181,.58,.122);
+    barrel(navy,.184,.552,.013);
+    barrel(ice,.185,.569,.016);
     barrel(gold,.183,.629,.045);
     barrel(navy,.127,.657,.017);
     barrel(cyan,.089,.669,.018);
     for(const side of [-1,1]){
       k.box(blue,side*.148,.168,.112,.022,.137,.296,.01);
+      for(const z of [-.072,.016,.104])k.box(ice,side*.138,.335,z,.011,.059,.023);
       for(let i=0;i<2;i++)k.add(new T.BoxGeometry(.024,.088,.041).rotateX(.49),
         gold,side*.155,.168,.073+i*.092);
     }
     k.finish(g);
     // Give the coloured casing a little fill light in the night market.
-    g.children[0].material.roughness=.32;
+    finishWaterCasing(g.children[0]);
     g.children[0].material.emissive.setHex(0x041729);
     const muzzle=new T.Object3D();
     muzzle.name="nozzle";muzzle.position.set(0,.19,.682);g.add(muzzle);

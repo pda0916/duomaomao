@@ -145,7 +145,8 @@ async function main() {
     assert.equal(fieldRequests,3);
     assert.equal(offsets[0],0);
     assert(offsets.slice(1).every((start,i)=>start>offsets[i]),JSON.stringify(offsets));
-    assert.equal(otherMaps,19);
+    assert.equal(otherMaps,20);
+    assert.equal(await page.evaluate(()=>GameAssets.finishes.ids.length),19);
     console.log("PASS automatic startup, reload and network resume at",offsets);
     await eventually(()=>page.evaluate(()=>window.WifiOffline?.ready()),50000,"Offline game unavailable");
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope), root);
@@ -166,7 +167,7 @@ async function main() {
     await complete(page);
     await page.tap('nav [data-page="3"]');
     await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").disabled,null,{timeout:60000});
-    assert.equal(otherMaps,19,"reopening Wi-Fi must reuse saved maps");
+    assert.equal(otherMaps,20,"reopening Wi-Fi must reuse saved maps and surfaces");
     const online = await page.goto(root + query, {timeout:90000});
     assert.equal(online.headers()["x-wifi-source"], "live");
     assert.equal(online.fromServiceWorker(), true);

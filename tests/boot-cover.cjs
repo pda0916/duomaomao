@@ -97,7 +97,12 @@ async function scenario(browser,mode){
    assert(await p.evaluate(()=>!!(window.gameReady&&window.GameAssets?.navigation&&window.Arena&&window.Wifi)))
    const percents=await p.evaluate(()=>percentages)
    assert(percents.includes(100)&&percents.some(n=>n>0&&n<100),JSON.stringify(percents))
-   assert.equal(new Set(requests.filter(f=>f.startsWith("assets/"))).size,20)
+   assert.equal(new Set(requests.filter(f=>f.startsWith("assets/"))).size,21)
+   assert.equal(requests.filter(f=>f==="assets/finishes.pack").length,1)
+   assert.deepEqual(await p.evaluate(()=>{
+     const {ids,light,material}=GameAssets.finishes
+     return [new Set(ids).size,light.width,light.height,material.width,material.height]
+   }),[19,1920,1536,1024,1024])
    for(const file of ["detail-audio.js","scene-bank.js","water-bank.js","wifi.css","wifi-qr.js","vendor/qr.min.js","server/home-run.js"])
      assert(requests.includes(file),"missing "+file)
    if(invite){
@@ -113,7 +118,7 @@ async function scenario(browser,mode){
      }
    }
    assert.deepEqual(errors,[])
-   console.log("PASS",mode,"320 x 510,",percents.length,"progress updates; all 20 data files and game scripts available before entry")
+   console.log("PASS",mode,"320 x 510,",percents.length,"progress updates; all 21 data files and game scripts available before entry")
  }catch(e){
    console.error(mode,await p.evaluate(()=>[window.gameReady,window.assetBoot?.ready,document.getElementById("bootLabel")?.textContent,document.getElementById("bootSize")?.textContent,window.percentages.slice(-6)]),errors.slice(0,2),requests.slice(-8))
    throw e

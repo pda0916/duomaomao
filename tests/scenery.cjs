@@ -75,7 +75,8 @@ async function inspect(id){
   return counts
 }
 ;(async()=>{
-  const html=require('./partial-lobby.cjs')()
+  const downloaded=process.argv.includes('--download')
+  const html=(downloaded?fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8'):require('./partial-lobby.cjs')())
     .replace('setTimeout(mpStartDiscovery,600);','').replace('function animate(){','function animate(){return;')
   const b=await chromium.launch({channel:'msedge',args:['--enable-gpu','--disable-background-networking','--mute-audio']})
   try{
@@ -84,18 +85,17 @@ async function inspect(id){
     p.on('pageerror',err=>errors.push(err.message))
     p.on('console',msg=>{if(msg.type()==='error'&&!msg.text().includes('resource'))console.warn(msg.text().slice(0,280))})
     await p.addInitScript(()=>{window.WebSocket=class{constructor(){this.readyState=3}close(){}}})
-    const downloaded=process.argv.includes('--download')
     await p.route('**/*',r=>{
       const file=new URL(r.request().url()).pathname.slice(1)
       if(!file)return r.fulfill({contentType:'text/html',body:html})
-      if(downloaded&&/^(game-assets\.js|assets\/[a-z]+\.(bin|json))$/.test(file))
+      if(downloaded&&/^(?:vendor\/qr\.min\.js|server\/home-run\.js|[a-z-]+\.(?:js|css)|assets\/[a-z0-9]+\.(bin|json|pack))$/.test(file))
         return r.fulfill({path:path.join(__dirname,'..',file)})
       return r.abort()
     })
     await p.goto('https://localhost/')
     if(downloaded)await p.waitForSelector('#bootCover',{state:'detached'})
     const ids=await p.evaluate(()=>Object.keys(stationMaps))
-    assert.equal(ids.length,17)
+    assert.equal(ids.length,19)
     const all=[]
     for(const id of ids){
       const views=await p.evaluate(inspect,id)
@@ -107,6 +107,6 @@ async function inspect(id){
     for(const key of ['instances','culled','blocked','far'])assert(all.some(t=>t[key]>0),key+' not exercised')
     for(const t of all)assert(t.bad<320*540*.002&&t.mean<.2,JSON.stringify(t))
     assert(all.reduce((n,t)=>n+t.after-t.before,0)<0)
-    console.log('PASS all 17 maps, two portrait views each, full shadows, prepared art reuse, fade and collision isolation')
+    console.log('PASS all 19 maps, two portrait views each, full shadows, prepared art reuse, fade and collision isolation')
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

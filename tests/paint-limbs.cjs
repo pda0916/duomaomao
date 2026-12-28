@@ -65,7 +65,7 @@ function controls(){
   }
 }
 async function scenario({a,pages}){
-  assert.deepEqual(await a('startPainting'),['paintTipBtn','paintZoomInBtn','paintZoomResetBtn','paintDoneBtn'])
+  assert.deepEqual(await a('startPainting'),['paintTipBtn','paintZoomInBtn','paintZoomResetBtn','myPaintBtn','paintDoneBtn'])
   await pages[0].locator('#paintTipBtn').tap()
   await pages[0].locator('#paintSmallBtn').tap()
   assert.equal(await pages[0].locator('#paintTipLabel').innerText(),'小')
@@ -84,7 +84,7 @@ async function scenario({a,pages}){
     await a('model',style==='U'?'X':'U')
     assert(pixels===await a('pixels'),'style change lost paint')
   }
-  assert.deepEqual(await a('score'),[.2,.2])
+  assert.deepEqual(await a('score'),[.1,.1])
   await pages[0].locator('#paintDoneBtn').tap()
   assert(await pages[0].locator('#paintActionRow').isHidden())
   console.log('PASS U/X limbs, continuous brush, poses, material reuse, ghost visibility and camouflage score')

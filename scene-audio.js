@@ -200,13 +200,12 @@
   let bank=null, live=null, combatUntil=-1;
   function stop() {
     if(!live)return;
-    const {voices,bus,echo,wet,bed}=live;
+    const {voices,bus,reflections,bed}=live;
     live=null;
     for(const v of voices) v.source.stop();
     bed?.source.stop();
     bus.disconnect();
-    echo?.disconnect();
-    wet?.disconnect();
+    reflections?.close();
     combatUntil=-1;
   }
   function prepare(id,ctx) {
@@ -225,6 +224,28 @@
       },()=>{});
     } catch { /* Gameplay and the original weather bed remain available. */ }
   }
+  // The two returns share a single filter across all environmental events.
+  // No feedback loop, convolution, extra audio voices or per-frame node creation.
+  // Send through the original volume bus to respect ducking and mute immediately.
+  function reflect(ctx,profile,bus){
+    if(!profile||!ctx.createDelay||!ctx.createBiquadFilter)return null;
+    const input=ctx.createBiquadFilter(),nodes=[input];
+    input.type="lowpass";
+    input.frequency.value=profile.hz;
+    input.Q.value=-3;
+    for(const side of [-1,1]){
+      const delay=ctx.createDelay(.25),level=ctx.createGain();
+      delay.delayTime.value=side<0?profile.left:profile.right;
+      level.gain.value=profile.level*(side<0?1:.68);
+      input.connect(delay);delay.connect(level);nodes.push(delay,level);
+      const pan=ctx.createStereoPanner?.();
+      if(pan){
+        pan.pan.value=side*.66;
+        level.connect(pan);pan.connect(bus);nodes.push(pan);
+      }else level.connect(bus);
+    }
+    return {input,close(){for(const node of nodes)node.disconnect()}};
+  }
   function open(id,ctx,now) {
     // Adventure enlarges home and office. Include the root transform so the
     // refrigerator, printer and other cues stay attached to their landmarks.
@@ -238,16 +259,8 @@
     const bus=ctx.createGain();
     const target=window.DetailAudio?.output?.(ctx,"ambient")??ctx.destination;
     bus.connect(target);
-    // One short reflection in enclosed spaces, without an impulse-response download.
-    let echo=null,wet=null;
-    if((id==="infinity"||id==="bunker") && ctx.createDelay) {
-      echo=ctx.createDelay(.3);
-      echo.delayTime.value=id==="bunker"?.14:.21;
-      wet=ctx.createGain();
-      wet.gain.value=.22;
-      bus.connect(echo);echo.connect(wet);wet.connect(target);
-    }
-    const s={id,ctx,bus,echo,wet,next:0,due:now+.7+Math.random()*.8,voices:new Set(),
+    const profile=window.DetailAudio?.space?.(id),reflections=reflect(ctx,profile,bus);
+    const s={id,ctx,bus,profile,reflections,next:0,due:now+.7+Math.random()*.8,voices:new Set(),
       cues:Object.entries(maps[id]).map(([name,def],slot)=>({name,def:locate(def),slot,last:-Infinity})),
       speech:0,reply:false,bell:now+1,burst:0};
     if(bank.texture){
@@ -284,11 +297,16 @@
       filter.type="lowpass";filter.frequency.value=16000;filter.Q.value=-4;
       source.connect(filter);filter.connect(gain);
     }else source.connect(gain);
+    if(!bed&&s.reflections){
+      v.send=ctx.createGain();
+      v.send.gain.value=0;
+      gain.connect(v.send);v.send.connect(s.reflections.input);
+    }
     if(pan){gain.connect(pan);pan.connect(bus)}
     else gain.connect(bus);
     source.onended=()=>{
       voices.delete(v);
-      source.disconnect();gain.disconnect();pan?.disconnect();
+      source.disconnect();gain.disconnect();pan?.disconnect();v.send?.disconnect();
       if(filter)filter.disconnect();
     };
     if(!bed)voices.add(v);
@@ -367,6 +385,20 @@
       const dx=x-p.x;
       const d=distance(def,p,dx);
       const falloff=clamp(1-d/def.radius);
+      if(s.profile){
+        const dz=def.z-p.z,range=1-falloff;
+        const behind=clamp((right[0]*dz-right[2]*dx)/Math.max(.6,d));
+        // Preserve the existing wall filter. Detune applies smooth air loss
+        // and head shadow on top of it. Protect the clarity of spoken prompts.
+        const dull=range*range*s.profile.air+behind*1350+weather*range*420;
+        v.filter?.detune?.setTargetAtTime(-dull*(def.speech?.42:1),now,.09);
+        v.send?.gain.setTargetAtTime((.35+.65*range)*(def.speech?.48:1),now,.1);
+        // Only travel cues (sirens, gulls, wind and trains) have radial motion.
+        if(def.travel&&now<v.start+v.span){
+          const radial=dx*def.travel/(v.span*Math.max(d,.6));
+          v.source.detune?.setTargetAtTime(-5*radial,now,.16);
+        }
+      }
       if(v.filter&&falloff>0&&now>=v.nextWall){
         v.nextWall=now+.4;
         v.wall=clamp(window.DetailAudio.occlusion(x,def.y,def.z)||0);

@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-423" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-424" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-423">
+<meta name="build-version" content="1219-424">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -592,7 +592,7 @@ if(!wifiEntry){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-423","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-424","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -606,7 +606,7 @@ if(!wifiEntry){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-423").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-424").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1608,7 +1608,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-423</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-424</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -9800,8 +9800,18 @@ function buildOnePiece(){
         float shore=1.-smoothstep(0.,5.,max(side,max(-8.-p.y,p.y-8.)));
         float glint=smoothstep(.4,.84,a.g+b.g*.6+.12*ridge);
         float flecks=smoothstep(.3,.86,a.b+b.b*.9);
+        // The two existing scrolling wave samples double as a perturbed
+        // reflection direction. No screen copy or planar reflection pass.
+        vec3 view=normalize(cameraPosition-seaPos);
+        vec3 normal=normalize(vec3((a.r-b.r)*.57,1.,(b.b-a.b)*.47+ridge*.14));
+        float rim=1.-clamp(dot(view,normal),0.,1.);
+        rim*=rim;
+        float sun=max(0.,dot(reflect(-view,normal),vec3(-.49,.52,.7)));
+        sun*=sun;sun*=sun;sun*=sun;sun*=sun;sun*=sun;
         vec3 c=mix(vec3(.02,.34,.64),vec3(.06,.76,.81),clamp(.35+.32*shore+ridge*.14+a.r*.65,0.,1.));
         c=mix(c,vec3(.055,.235,.35)+vec3(.065,.15,.19)*(ridge*.37+a.r+.35),squall*.91);
+        c=mix(c,mix(vec3(.66,.89,1.),vec3(.42,.54,.65),squall),.48*rim);
+        c+=sun*vec3(.65,.55,.36)*(.44+.56*glint)*(1.-.92*squall);
         c+=vec3(.24,.36,.34)*(.16*flecks+.13*b.r+wash*.52);
         float foam=smoothstep(.35,.87,wash*(.52+flecks+.5*b.g+.58*a.r)+.25*flecks+.13*ridge);
         c=mix(c,vec3(.91,1.,1.),clamp(foam+glint*(.62-.28*squall),0.,1.));
@@ -11721,6 +11731,20 @@ var overhead=officeGroup.children.filter(function(m){return m.position.y>2.85;})
 /* ================= 角色 ================= */
 /* 頭、身體、左右手臂與左右腿共六張貼圖。每條手腳從根部到末端都能一筆畫完。 */
 var PAINT_SIZE=512;   /* 高解析塗鴉貼圖：畫哪裡顏色就落在哪裡，邊緣不糊 */
+// 柔光直接使用標準材質已有的法線和視線，不增加透明外殼或繪製次數。
+// 保護色由原本的貼圖及接觸面法線控制，彩色筆觸不套上白瓷邊光。
+function kidSatin(shader){
+  shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+    float edge = 1.0 - saturate(dot(normal, geometryViewDir));
+    float satin = smoothstep(.79, .93, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
+    #ifdef KID_PAINT
+      satin *= 1.0 - step(.5, dot(camoNormal, camoNormal));
+    #endif
+    outgoingLight *= 1.0 - vec3(.16,.12,.035) * satin * saturate(-normal.y);
+    outgoingLight += vec3(.19,.26,.34) * satin * edge * edge * (.7 + .3 * normal.y);
+    #include <opaque_fragment>
+  `);
+}
 function makePaintSet(size=PAINT_SIZE){
   var set={};
   ["head","torso","armL","armR","legL","legR"].forEach(function(part){
@@ -11739,10 +11763,11 @@ function makePaintSet(size=PAINT_SIZE){
     // 取用接觸面的世界法線，讓找人者換角度看也保有一致的明暗。保留微弱立體感。
     set[part].material.onBeforeCompile=shader=>{
       shader.uniforms.camoNormal={value:set[part].camoNormal};
-      shader.fragmentShader="uniform vec3 camoNormal;\n"+shader.fragmentShader.replace(
+      shader.fragmentShader="#define KID_PAINT\nuniform vec3 camoNormal;\n"+shader.fragmentShader.replace(
         "#include <normal_fragment_maps>",
         "#include <normal_fragment_maps>\nif(dot(camoNormal,camoNormal)>.5) normal=normalize(mix(normal,mat3(viewMatrix)*camoNormal,.88));"
       );
+      kidSatin(shader);
     };
   });
   return set;
@@ -11823,6 +11848,7 @@ function cartoonSmile(){
     c.beginPath();c.moveTo(231,298);c.bezierCurveTo(241,320,271,320,281,298);c.stroke();
   });
   smileMaterial=mat(0xffffff,.68,{map:tex});
+  smileMaterial.onBeforeCompile=kidSatin;
   return smileMaterial;
 }
 
@@ -11834,21 +11860,23 @@ function makeKid(opts){
   var s = opts.scale||1;
   var paintSet = opts.paintSet || null;
   function pm(part, color, rough){
-    return paintSet ? paintSet[part].material : mat(color, rough===undefined?0.9:rough);
+    if(paintSet)return paintSet[part].material;
+    const m=mat(color,rough??.77);
+    m.onBeforeCompile=kidSatin;
+    return m;
   }
   var body = new THREE.Group(); g.add(body);
   /* U 版身體：寬圓長膠囊，肩膀圓滑銜接、兩側平直、底部圓臀，
      無方塊面邊界、無關節接縫，貼圖連續繞身體一圈好畫保護色 */
-  var torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22,0.28,8,28), mat(opts.body,0.9));
+  var torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22,0.28,8,28),pm("torso",opts.body));
   torso.position.set(0,0.76,0);
   torso.scale.set(1,1,0.73);   /* 寬0.44、高0.72、深0.32，頂部1.12與圓頭重疊、底部0.40包住髖部 */
   torso.castShadow=true; torso.receiveShadow=true;
-  torso.material = pm("torso",opts.body);
   body.add(torso);
   var head = new THREE.Group(); head.position.y=1.28; body.add(head);
-  var headBall = ball(0.23,opts.skin,0,0,0,0.65);   /* U 版圓球頭：直徑0.46約佔總高30%，頭頂1.51與原本相同 */
+  var headBall = new THREE.Mesh(new THREE.SphereGeometry(.23,32,22),pm("head",opts.skin,.57));
+  headBall.castShadow=headBall.receiveShadow=true;
   headBall.scale.z=0.95;   /* 幾乎正圓球；全部空白無眼睛無嘴巴 */
-  headBall.material = pm("head",opts.skin,0.65);
   head.add(headBall);
   /* 每隻手和每條腿從根部到末端都是一個圓滑表面，長度包含末端圓弧。
      換造型只更新幾何，保留關節、材質和已畫好的顏色。 */
@@ -11900,33 +11928,47 @@ function makeKid(opts){
   // Keep the original arm pivots for the held item and swing animation.
   var ghost=new THREE.Group(); body.add(ghost);
   ghost.name="月光幽靈";
-  var profile=[[.43,.29],[.402,.45],[.366,.66],[.349,.94],[.351,1.12],[.33,1.25],[.285,1.35],[.22,1.425],[.13,1.474],[.045,1.494],[0,1.496]];
+  var profile=[[.43,.29],[.413,.36],[.402,.45],[.366,.66],[.349,.94],[.351,1.12],[.33,1.25],[.285,1.35],[.22,1.425],[.13,1.474],[.045,1.494],[0,1.496]];
   var geom=new THREE.LatheGeometry(profile.map(function(p){return new THREE.Vector2(p[0],p[1]);}),48);
   var positions=geom.attributes.position,colors=[],waves=[];
+  const iris=new THREE.Color(0x895ce5),ice=new THREE.Color(0x6ce4ff),moon=new THREE.Color(0xf4faff);
+  const hem=new THREE.Color(0xdabaff),tone=new THREE.Color();
   for(var i=0;i<positions.count;i++){
     var y=positions.getY(i),a=Math.atan2(positions.getX(i),positions.getZ(i));
     var weight=Math.max(0,1-(y-.29)/.52);
-    var tone=new THREE.Color(0x9278ed).lerp(new THREE.Color(0x8eeaff),Math.min(1,(y-.29)*3.3));
-    tone.lerp(new THREE.Color(0xf4faff),Math.min(1,Math.max(0,(y-.56)*2.4)));
+    tone.copy(iris).lerp(ice,Math.min(1,Math.max(0,(y-.36)*3.4)));
+    tone.lerp(moon,Math.min(1,Math.max(0,(y-.59)*2.15)));
+    if(y<.31)tone.lerp(hem,.73);
+    tone.multiplyScalar(1-weight*.11*(1+Math.cos(7*a)));
     colors.push(tone.r,tone.g,tone.b);
     positions.setZ(i,positions.getZ(i)*.88-weight*.115);
-    if(weight>0)waves.push({i:i,y:y,a:a,w:weight});
+    if(weight>0)waves.push({i,y,w:weight,c7:Math.cos(7*a),s7:Math.sin(7*a),c3:Math.cos(3*a),s3:Math.sin(3*a)});
   }
   geom.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
-  var robe=new THREE.Mesh(geom,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.76,side:THREE.DoubleSide,emissive:0x152143}));
+  var robe=new THREE.Mesh(geom,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.58,side:THREE.DoubleSide,emissive:0x152143}));
+  robe.material.onBeforeCompile=kidSatin;
   ghost.add(robe);
   if(paintSet){robe.userData.paintPart="torso";ghost.userData.paintSurface=robe;}
-  var ink=new THREE.MeshBasicMaterial({color:0x15112e});
+  // 眼睛和嘴巴共用一顆球，將靛色反光直接烘在頂點；維持原本的表情比例。
+  const faceShape=new THREE.SphereGeometry(1,18,12),points=faceShape.attributes.position;
+  const shine=[],dark=new THREE.Color(0x13122f),violet=new THREE.Color(0x684bb7);
+  for(let i=0;i<points.count;i++){
+    tone.copy(dark).lerp(violet,Math.max(0,-points.getY(i))**2);
+    tone.toArray(shine,3*i);
+  }
+  faceShape.setAttribute("color",new THREE.Float32BufferAttribute(shine,3));
+  var ink=new THREE.MeshBasicMaterial({vertexColors:true});
   function hollow(x,y,z,w,h,d){
-    var o=new THREE.Mesh(new THREE.SphereGeometry(1,18,12),ink);
+    var o=new THREE.Mesh(faceShape,ink);
     o.position.set(x,y,z);o.scale.set(w,h,d);ghost.add(o);return o;
   }
-  const eyes=[];
+  const eyes=[],spark=new THREE.MeshBasicMaterial({color:0xeeffff});
+  const sparkShape=new THREE.SphereGeometry(.025,10,8);
   [-1,1].forEach(function(side){
     var eye=hollow(side*.153,1.147,.268,.085,.147,.048);
     eye.rotation.y=side*.43;eye.rotation.z=side*-.135;
-    var glint=ball(.022,0xc9ffff,side*.153-.012,1.18,.318);
-    glint.material=new THREE.MeshBasicMaterial({color:0xc9ffff});ghost.add(glint);
+    var glint=new THREE.Mesh(sparkShape,spark);
+    glint.position.set(side*.153-.012,1.18,.318);ghost.add(glint);
     eyes.push({eye,glint,side});
   });
   const mouth=hollow(0,.89,.303,.061,.094,.022);
@@ -11969,17 +12011,29 @@ function makeKid(opts){
     armL.position.x=v?-.424:-curStyle.armX;armR.position.x=v?.424:curStyle.armX;
     armL.position.y=armR.position.y=v?0.94:curStyle.armY;   /* 鬼抬手持槍，躲的人手臂貼在身體兩側 */
   }
+  // 只更新裙襬的動態法線，封合左右接縫，頭部保留原本平滑的車削法線。
+  const normals=geom.attributes.normal,stride=profile.length;
+  const tangent=new THREE.Vector3(),slope=new THREE.Vector3(),scratch=new THREE.Vector3();
   let lastWave=-1,lastNormal=-1;
   ghost.userData.float=function(t){
     ghost.position.y=.045*Math.sin(t*2.8);
     ghost.rotation.z=.034*Math.sin(t*2.1);
     if(duel?.crowded&&t-lastWave<.05)return;
     lastWave=t;
-    waves.forEach(function(q){
-      positions.setY(q.i,q.y+q.w*(.086*Math.cos(7*q.a+t*2.6)+.031*Math.sin(3*q.a-t*3)));
-    });
+    const c7=.086*Math.cos(t*2.6),s7=.086*Math.sin(t*2.6),c3=.031*Math.cos(t*3),s3=.031*Math.sin(t*3);
+    for(const q of waves)positions.setY(q.i,q.y+q.w*(q.c7*c7-q.s7*s7+q.s3*c3-q.c3*s3));
     positions.needsUpdate=true;
-    if(!duel?.crowded||t-lastNormal>=.16){geom.computeVertexNormals();lastNormal=t}
+    if(!duel?.crowded||t-lastNormal>=.16){
+      for(const {i} of waves){
+        const prev=i<stride?i+47*stride:i-stride,next=i>=48*stride?i-47*stride:i+stride;
+        tangent.fromBufferAttribute(positions,next).sub(scratch.fromBufferAttribute(positions,prev));
+        slope.fromBufferAttribute(positions,i+1).sub(scratch.fromBufferAttribute(positions,i%stride?i-1:i));
+        tangent.cross(slope).normalize();
+        normals.setXYZ(i,tangent.x,tangent.y,tangent.z);
+      }
+      normals.needsUpdate=true;
+      lastNormal=t;
+    }
   };
   ghost.userData.float(0);
 
@@ -11990,7 +12044,7 @@ function makeKid(opts){
     torso.geometry.dispose(); torso.geometry=new THREE.CapsuleGeometry(st.torsoR,st.torsoLen,8,28);
     torso.position.set(0,st.torsoY,0); torso.scale.set(1,1,st.torsoZ);
     head.position.y=st.headY;
-    headBall.geometry.dispose(); headBall.geometry=new THREE.SphereGeometry(st.headR,24,18);
+    headBall.geometry.dispose(); headBall.geometry=new THREE.SphereGeometry(st.headR,32,22);
     headBall.scale.set(1,1,st.headZ);
     for(const pivot of [armL,armR,legL,legR])shapeLimb(pivot,st);
     if(ghost.visible)setGhost(true);
@@ -13053,6 +13107,18 @@ function buildOffice2(){
   const officeHeight=MAP_BOUNDS.office2[2];
   const grid=panel(H,0,officeHeight,0,14,10,ceiling,true);
   grid.rotation.x=P/2;grid.material.toneMapped=false;
+  grid.material.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{front:weather.amount,windTime:weather.time,cloudMap:weather.pattern});
+    shader.fragmentShader="uniform float front,windTime;uniform sampler2D cloudMap;\n"+
+      shader.fragmentShader.replace("#include <map_fragment>",`
+        #include <map_fragment>
+        if(front>0.){
+          float bank=texture2D(cloudMap,vMapUv*.79+vec2(.021,.012)*windTime).r;
+          float tile=1.-smoothstep(.68,.94,diffuseColor.g);
+          diffuseColor.rgb*=1.-front*tile*(.12+.34*bank)*vec3(1.,.72,.27);
+        }
+      `);
+  };
   for(let i=0;i<4;i++){
     let g=group(H,[0,-7,0,7][i],0,[-5,0,5,0][i],i*P/2),w=i%2?10:14;
     b(g,0,officeHeight/2,-.08,w,officeHeight,.16,0xe6e4d9);b(g,0,.05,.012,w,.1,.024,0xbfbeb5);
@@ -15513,6 +15579,7 @@ function battleFloor(world,contacts,grain,readyTex){
     c.restore();
   });
   tex.anisotropy=8;
+  tex.userData.groundSurface=true;
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(32,24),new THREE.MeshPhongMaterial({map:tex,bumpMap:tex,bumpScale:depot?.015:.035,specular:depot?0x464344:0x221d19,shininess:depot?36:12}));
   floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.userData.scenery=true;
   world.root.add(floor);
@@ -15691,14 +15758,17 @@ function addFieldStream(scene,tex){
   stream.userData.animated=true;
   stream.onBeforeRender=()=>{waterTime.value=performance.now()*.001};
   stream.material.onBeforeCompile=shader=>{
-    shader.uniforms.waterTime=waterTime;
-    shader.fragmentShader="uniform float waterTime;\n"+shader.fragmentShader.replace("#include <map_fragment>",`
+    Object.assign(shader.uniforms,{waterTime,waterDetail:weather.pattern,shower:weather.amount});
+    shader.fragmentShader="uniform float waterTime,shower;uniform sampler2D waterDetail;\n"+shader.fragmentShader.replace("#include <map_fragment>",`
       vec2 flow=vMapUv;
-      float ripple=sin(flow.y*152.0+waterTime*1.8+sin(flow.x*37.0+waterTime));
-      float wave=cos(flow.x*66.0+waterTime*1.5+cos(flow.y*89.0-waterTime*.87));
-      flow+=vec2(ripple*.003,wave*.0017);
+      vec2 current=flow*vec2(1.36,3.5);
+      vec3 swell=texture2D(waterDetail,current+vec2(.008,.081)*waterTime).rgb;
+      vec3 crossWave=texture2D(waterDetail,current.yx*1.55+vec2(-.034,.026)*waterTime).rgb;
+      flow+=(swell.rg-crossWave.rg)*vec2(.007,.003)*(.9+.74*shower);
       diffuseColor*=texture2D(map,flow);
-      diffuseColor.rgb+=vec3(.36,.61,.49)*smoothstep(1.79,2.0,ripple+wave);
+      float caustic=swell.b*crossWave.b+.14*(swell.b+crossWave.b);
+      diffuseColor.rgb+=vec3(.16,.44,.38)*caustic*(1.-.68*shower);
+      diffuseColor.rgb+=vec3(.19,.31,.38)*smoothstep(.71,.94,swell.g)*shower;
     `);
   };
   stream.rotation.x=-Math.PI/2;stream.position.y=.012;scene.add(stream);
@@ -17264,20 +17334,131 @@ function sceneryPlanes(solids,cam,eye,frustum,planes){
   planes.sort((a,b)=>b.score-a.score);
   if(planes.length>10)planes.length=10;
 }
+// The two shared textures are decoded by the download gate. Keep both out of
+// individual map disposal and add the surface finish in the existing opaque pass.
+const mapFinish=(()=>{
+  const seen=new WeakSet(),textures=[];
+  const vert=`
+    mat4 finishModel=modelMatrix;
+    #ifdef USE_INSTANCING
+      finishModel=finishModel*instanceMatrix;
+    #endif
+    vec3 fp=(finishModel*vec4(transformed,1.)).xyz;
+    vec3 fn=abs(normalize(mat3(finishModel)*normal));
+    bool topFace=fn.y>max(fn.x,fn.z);
+    vSurface=vec4((topFace?fp.xz:fn.x>fn.z?fp.zy:fp.xy)*.42,fp.y,fn.y);
+    vGround=fp.xz*groundRect.zw+groundRect.xy;
+    #ifdef PANEL_EDGES
+      vec3 span=2.*abs(position)*vec3(length(finishModel[0].xyz),length(finishModel[1].xyz),length(finishModel[2].xyz));
+      vec3 face=abs(normal);
+      vPanel=vec4(uv,face.y>.5?span.xz:face.x>.5?span.zy:span.xy);
+    #endif
+  `;
+  const frag=`
+    vec3 detail=texture2D(grainSheet,vSurface.xy).rgb-.5;
+    vec3 albedo=diffuseColor.rgb;
+    float wood=smoothstep(.045,.29,albedo.r-albedo.b)*grainMix.x;
+    float metal=(1.-wood)*grainMix.y;
+    float relief=mix(mix(detail.r,detail.g,wood),detail.b,metal);
+    float gain=1.+relief*.83;
+    float heightAbove=vSurface.z;
+    float wall=1.-smoothstep(.15,.5,vSurface.w);
+    // Toe moulding at the base and a soft highlight along the upper lip.
+    float px=max(fwidth(heightAbove),.002);
+    float baseLine=1.-smoothstep(.006,.012+px,abs(heightAbove-.098));
+    gain+=wall*(.13*baseLine-.12*(1.-smoothstep(.07,.098,heightAbove)))*(1.-smoothstep(.018,.09,px));
+    #ifdef PANEL_EDGES
+      vec2 edgeDist=min(vPanel.xy,1.-vPanel.xy)*vPanel.zw;
+      float edge=min(edgeDist.x,edgeDist.y);
+      float width=max(fwidth(edge),.001);
+      float bevel=1.-smoothstep(.002,.012+width,edge);
+      float inset=1.-smoothstep(.001,.004+width,abs(edge-.026));
+      gain+=(.20*bevel-.14*inset*smoothstep(.20,.36,min(vPanel.z,vPanel.w)))*(1.-smoothstep(.008,.034,width));
+    #endif
+    vec2 tileUV=clamp(vGround,groundRect.xy-vec2(.0996,.1245),groundRect.xy+vec2(.0996,.1245));
+    vec3 indirect=texture2D(lightSheet,tileUV).rgb*1.328125;
+    diffuseColor.rgb*=gain*mix(vec3(1.),indirect,.80*(1.-smoothstep(.015,1.18,heightAbove)));
+  `;
+  function apply(root,id){
+    const data=window.GameAssets?.finishes,index=data?.ids.indexOf(id)??-1;
+    if(index<0||!root||!renderer.isWebGLRenderer)return;
+    const T=THREE;
+    if(!textures.length){
+      const light=new T.Texture(data.light),grain=new T.Texture(data.material);
+      light.flipY=false;light.generateMipmaps=false;light.minFilter=T.LinearFilter;
+      grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.anisotropy=2;
+      light.needsUpdate=grain.needsUpdate=true;
+      textures.push(light,grain);
+    }
+    const [rx,rz]=MAP_BOUNDS[id];
+    const rect=new T.Vector4((index%5+.5)/5,(Math.floor(index/5)+.5)/4,.1/rx,.125/rz);
+    const profile=new T.Vector2(["canyon","park","market","taipei","budokai","sanctuary"].includes(id)?.16:1,
+      ["harbor","bunker","marvelhq","marvelspace","office2"].includes(id)?.74:.10);
+    root.traverse(o=>{
+      const m=o.material,g=o.geometry;
+      if(!o.isMesh||!m||seen.has(m)||m.transparent||m.alphaTest||m.wireframe||
+         !(m.isMeshStandardMaterial||m.isMeshPhongMaterial||m.isMeshLambertMaterial)||
+         m.onBeforeCompile!==T.Material.prototype.onBeforeCompile&&m.customProgramCacheKey()!=="castle-soft-cel-v1")return;
+      const panel=g.type==="BoxGeometry",surface=m.map?.userData.groundSurface;
+      if(!surface&&!fieldDetails.has(g)&&(!panel||m.map||m.emissive.getHex()))return;
+      const before=m.onBeforeCompile,key=m.customProgramCacheKey();
+      const declarations=(panel?"#define PANEL_EDGES\nvarying vec4 vPanel;\n":"")+
+        "uniform vec4 groundRect; varying vec4 vSurface; varying vec2 vGround;\n";
+      m.onBeforeCompile=function(shader,r){
+        before.call(this,shader,r);
+        Object.assign(shader.uniforms,{groundRect:{value:rect},grainMix:{value:profile},
+          lightSheet:{value:textures[0]},grainSheet:{value:textures[1]}});
+        shader.vertexShader=declarations+shader.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\n"+vert);
+        shader.fragmentShader=declarations+"uniform vec2 grainMix; uniform sampler2D lightSheet,grainSheet;\n"+
+          shader.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n"+frag);
+      };
+      m.customProgramCacheKey=()=>key+(panel?":panel":":surface");
+      m.needsUpdate=true;
+      seen.add(m);
+    });
+  }
+  return {textures,apply,has:m=>seen.has(m)};
+})();
+
+// Reuse one unit box for rectangular panels of different dimensions. Exclude
+// geometry with edited vertices, UVs, normals or indices (e.g. sloping roofs).
+const panelUnit=new THREE.BoxGeometry(1,1,1),panelSizes=new WeakMap();
+function panelScale(g){
+  if(g.type!=="BoxGeometry")return null;
+  if(panelSizes.has(g))return panelSizes.get(g);
+  const {width:w,height:h,depth:d}=g.parameters;
+  const scale=[w,h,d];
+  function matches(){
+    // Keep large walls and overlapping beams in their own original depth order.
+    if(!scale.every(v=>v>0&&v<=4)||!g.index||g.drawRange.start||g.drawRange.count!==Infinity)return false;
+    for(const k of ["position","normal","uv","index"]){
+      const src=k==="index"?g.index.array:g.attributes[k]?.array;
+      const ref=k==="index"?panelUnit.index.array:panelUnit.attributes[k].array;
+      if(src?.length!==ref.length)return false;
+      for(let i=0;i<ref.length;i++)
+        if(src[i]!== (k==="position"?Math.fround(ref[i]*scale[i%3]):ref[i]))return false;
+    }
+    return true;
+  }
+  const size=matches()?new THREE.Vector3(w,h,d):null;
+  panelSizes.set(g,size);
+  return size;
+}
 // 同一區域、形狀和表面參數相同的物件共用一批，以每件原有的顏色與變換繪製。
 function sceneryKey(o){
   const g=o.geometry,m=o.material;
   if(m.type!=="MeshStandardMaterial"||
-    m.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile&&m.customProgramCacheKey()!=="castle-soft-cel-v1"||
+    m.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile&&!mapFinish.has(m)&&m.customProgramCacheKey()!=="castle-soft-cel-v1"||
     m.vertexColors||m.wireframe||m.flatShading||m.emissive.getHex()||m.polygonOffset||m.alphaTest||
     m.map||m.emissiveMap||m.bumpMap||m.normalMap||m.alphaMap||m.envMap||m.roughnessMap||m.metalnessMap||
     m.aoMap||m.lightMap||m.displacementMap||!g.parameters||o.renderOrder||o.matrixWorld.determinant()<=0)return;
   const e=o.matrixWorld.elements;
   return [Math.floor(e[12]/4),Math.floor(e[14]/4),o.receiveShadow,m.roughness,m.metalness,m.side,
-          m.fog,m.toneMapped,m.customProgramCacheKey(),g.type,JSON.stringify(g.parameters)].join("|");
+          m.fog,m.toneMapped,m.customProgramCacheKey(),g.type,panelScale(g)?"unit":JSON.stringify(g.parameters)].join("|");
 }
 function sameSceneryShape(a,b){
   if(a===b)return true;
+  if(panelScale(a)&&panelScale(b))return true;
   for(const k of ["position","normal"]){
     const x=a.attributes[k]?.array,y=b.attributes[k]?.array;
     if(!x||x.length!==y?.length)return false;
@@ -17303,7 +17484,8 @@ function* sceneryPassSteps(root){
     const box=new T.Box3();
     let scale=0;
     for(const m of originals){
-      box.union(g.boundingBox.clone().applyMatrix4(m.matrixWorld));
+      if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();
+      box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld));
       scale=Math.max(scale,m.matrixWorld.getMaxScaleOnAxis());
     }
     if(!lods.has(g))lods.set(g,fieldDetails.get(g)?.lod||sceneryLOD(g,fieldDetails.get(g)?.curves));
@@ -17348,9 +17530,13 @@ function* sceneryPassSteps(root){
     mat.onBeforeCompile=sample.material.onBeforeCompile;
     mat.customProgramCacheKey=sample.material.customProgramCacheKey;
     mat.color.set(0xffffff);
-    const mesh=new T.InstancedMesh(sample.geometry,mat,items.length);
+    const unit=panelScale(sample.geometry),matrix=new T.Matrix4();
+    const mesh=new T.InstancedMesh(unit?panelUnit:sample.geometry,mat,items.length);
     mesh.receiveShadow=sample.receiveShadow;mesh.frustumCulled=false;
-    items.forEach((o,i)=>{mesh.setMatrixAt(i,o.matrixWorld);mesh.setColorAt(i,o.material.color)});
+    items.forEach((o,i)=>{
+      mesh.setMatrixAt(i,unit?matrix.copy(o.matrixWorld).scale(panelScale(o.geometry)):o.matrixWorld);
+      mesh.setColorAt(i,o.material.color);
+    });
     holder.add(mesh);add(mesh,items);
     stats.batches++;stats.instances+=items.length;
   }
@@ -17680,8 +17866,9 @@ function stationShape(type,...args){
 }
 function stationSurface(key,draw){
   const image=stationBuild?.images?.get(key);
-  if(!image)return draw();
-  const texture=new THREE.CanvasTexture(image);
+  const texture=image?new THREE.CanvasTexture(image):draw();
+  if(key==="floor")texture.userData.groundSurface=true;
+  if(!image)return texture;
   texture.colorSpace=THREE.SRGBColorSpace;
   texture.anisotropy=4;
   texture.userData.packedSurface=true;
@@ -17996,6 +18183,16 @@ function stationHalos(W,size){
     map:haze,size,vertexColors:true,transparent:true,opacity:.48,
     depthWrite:false,toneMapped:false,blending:THREE.AdditiveBlending
   }));
+  // Keep Yangmei dry. The lantern bloom swells slightly with the passing
+  // breeze, all in the existing vertex pass, with no per-lamp CPU updates.
+  if(W.id==="yangmei")lights.material.onBeforeCompile=shader=>{
+    shader.uniforms.breeze=weather.time;
+    shader.vertexShader="uniform float breeze;\n"+shader.vertexShader.replace("gl_PointSize = size;",`
+      float flame=sin(position.x*.9+position.z*.67+breeze*1.67);
+      vColor.rgb*=vec3(1.06,.98,.95)+.12*flame;
+      gl_PointSize=size*(1.05+.075*flame);
+    `);
+  };
   lights.userData.scenery=lights.userData.noCollider=true;W.root.add(lights);
 }
 // Key direction, skylight, bounce from the ground and practical lights are local to each map.
@@ -18220,28 +18417,74 @@ const weather=(()=>{
   };
   const rain={value:-1},flakes={value:-1};
   const time={value:0},amount={value:0},tint={value:new THREE.Color()};
+  // One small, seamless texture shared by all 19 maps. Bake the wide cloud
+  // banks, fine turbulence, water caustics and six-point crystal mask once,
+  // before the round. Filtering removes distant detail without sparkling.
+  const pattern={value:null};
+  function preparePattern(){
+    if(pattern.value)return;
+    const n=128,data=new Uint8Array(n*n*4),octaves=[];
+    let seed=5471;
+    for(const cells of [4,8,16,32,64]){
+      const values=new Float32Array(cells*cells);
+      for(let i=0;i<values.length;i++)values[i]=(seed=seed*16807%2147483647)/2147483647;
+      const out=new Float32Array(n*n),mask=cells-1;
+      for(let y=0;y<n;y++){
+        const j=y*cells/n,b=j|0,t=j-b,v=t*t*(3-2*t);
+        const row=b*cells,next=((b+1)&mask)*cells;
+        for(let x=0;x<n;x++){
+          const i=x*cells/n,a=i|0,s=i-a,u=s*s*(3-2*s),right=(a+1)&mask;
+          const first=values[row+a]+u*(values[row+right]-values[row+a]);
+          const last=values[next+a]+u*(values[next+right]-values[next+a]);
+          out[y*n+x]=first+v*(last-first);
+        }
+      }
+      octaves.push(out);
+    }
+    const [a,b,c,d,e]=octaves;
+    for(let i=0;i<n*n;i++){
+      const x=Math.abs((i%n+.5)/n*2-1),y=Math.abs((Math.floor(i/n)+.5)/n*2-1);
+      const axis=Math.min(y,Math.abs(x*.8660254-y*.5));
+      const arm=1-Math.min(1,axis*9),radius=x*x+y*y;
+      data[4*i]=255*(.56*a[i]+.28*b[i]+.16*c[i]);
+      data[4*i+1]=255*(.44*c[i]+.34*d[i]+.22*e[i]);
+      data[4*i+2]=255*Math.max(0,1-Math.abs(.5-(.63*b[i]+.3*c[i]+.07*d[i]))*15);
+      data[4*i+3]=255*Math.min(1,Math.max(arm,.94-radius*2.6)*Math.max(0,1-radius)*4);
+    }
+    const tex=pattern.value=new THREE.DataTexture(data,n,n);
+    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+    tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;
+    tex.generateMipmaps=true;tex.needsUpdate=true;
+    renderer.initTexture?.(tex);
+  }
   // Shade the existing horizon instead of layering translucent clouds over the phone screen.
   const horizon={value:new THREE.Vector3()};
   function sky(mesh){
     mesh.material.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,{front:amount,windTime:time,cloudTone:tint,bank:horizon});
-      shader.vertexShader="varying float bankMix;uniform float windTime;uniform vec3 bank;\n"+
+      Object.assign(shader.uniforms,{front:amount,windTime:time,cloudTone:tint,bank:horizon,cloudMap:pattern});
+      shader.vertexShader="varying float bankMix;varying vec2 skyUV;uniform float windTime;uniform vec3 bank;\n"+
         shader.vertexShader.replace("#include <worldpos_vertex>",`
           #include <worldpos_vertex>
           vec3 v=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;
+          vec3 dir=normalize(v);
+          skyUV=dir.xz/(.37+max(0.,dir.y))*.37+vec2(.013,-.007)*windTime;
           float band=sin(v.x*.43+windTime*.26)+.6*cos(v.z*.63-windTime*.34);
-          bankMix=bank.x+bank.y*(1.-smoothstep(.06,.65,normalize(v).y+band*.084))+bank.z*band;
+          bankMix=bank.x+bank.y*(1.-smoothstep(.06,.65,dir.y+band*.084))+bank.z*band;
         `);
-      shader.fragmentShader="varying float bankMix;uniform float front;uniform vec3 cloudTone;\n"+
+      shader.fragmentShader="varying float bankMix;varying vec2 skyUV;uniform float front;uniform vec3 cloudTone;uniform sampler2D cloudMap;\n"+
         shader.fragmentShader.replace("#include <colorspace_fragment>",`
           #include <colorspace_fragment>
-          gl_FragColor.rgb=mix(gl_FragColor.rgb,cloudTone,clamp(front*bankMix,0.,.92));
+          if(front>0.){
+            vec2 cloud=texture2D(cloudMap,skyUV).rg;
+            float bankDetail=(cloud.x-.5)*.58+(cloud.y-.5)*.19;
+            gl_FragColor.rgb=mix(gl_FragColor.rgb,cloudTone*(1.-.36*bankDetail),clamp(front*bankMix*(1.+bankDetail),0.,.93));
+          }
         `);
     };
   }
   const material=new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,side:THREE.DoubleSide,
-    uniforms:{time,amount,tint,flakes,rain},
+    uniforms:{time,amount,tint,flakes,rain,pattern},
     vertexShader:`
       uniform float time,amount,flakes,rain;
       uniform vec3 tint;
@@ -18272,6 +18515,12 @@ const weather=(()=>{
         }else if(kind<1.5){
           // Rain and snow stop at the roof height stored in origin.y.
           bool snow=kind>.5;
+          float density=snow?flakes:rain;
+          if(density>=0.&&density<=r*.9){
+            gl_Position=vec4(2.,2.,2.,1.);
+            shade=vec4(0.);
+            return;
+          }
           float h=size.y;
           float fall=fract(r+time*(snow?.68:7.5)*(.8+s*.4)/h);
           c.y+=(1.-fall)*h;
@@ -18279,7 +18528,7 @@ const weather=(()=>{
           c.z+=snow?.12*cos(t):0.;
           lean=snow?0.:-size.x/h;
           size=(snow?vec2(.042):vec2(.014,.24))*(.72+s*.65)*(size.x>2.?2.3:size.x>1.?1.38:1.);
-          rgb=snow?vec3(.97,.99,1.):vec3(.72,.87,1.);
+          rgb=snow?mix(vec3(.82,.91,1.),vec3(1.),s):vec3(.72,.87,1.);
           a=(snow?.86:.59)*smoothstep(0.,.06,fall)*(1.-smoothstep(.96,1.,fall));
         }else if(kind<2.5){
           float cycle=fract(r+time*(.12+.07*s));
@@ -18312,6 +18561,10 @@ const weather=(()=>{
           a=.82;
         }
         vec2 d=.5*size*p;
+        if(kind==1.){
+          float angle=t*(.45+s),sn=sin(angle),cs=cos(angle);
+          d=mat2(cs,sn,-sn,cs)*d;
+        }
         d.x+=d.y*lean;
         vec4 eye=modelViewMatrix*vec4(c,1.);
         if(flatPlane) eye=modelViewMatrix*vec4(c+vec3(d.x,0.,d.y),1.);
@@ -18329,6 +18582,8 @@ const weather=(()=>{
       }`,
     fragmentShader:`
       uniform float time;
+      uniform sampler2D pattern;
+      uniform vec3 tint;
       varying vec2 p;
       varying vec4 shade;
       varying float kind;
@@ -18336,40 +18591,54 @@ const weather=(()=>{
         vec4 col=shade;
         float f=max(0.,1.-dot(p,p));
         if(kind>7.5){
-          float seed=shade.x*31.;
-          vec2 q=p;
-          q.x+=.13*sin(p.y*5.+seed)+.05*sin(p.y*13.-seed);
-          q.y+=.11*sin(p.x*6.-seed)+.06*sin(p.x*12.+seed);
-          float edge=dot(q,q)+.055*sin(18.*q.x+seed)*cos(14.*q.y);
+          vec2 seed=shade.xy;
+          vec2 q=p+(texture2D(pattern,p*.32+seed).rg-.5)*.45;
+          float edge=dot(q,q);
           float film=1.-smoothstep(.64,.84,edge);
           float rim=smoothstep(.53,.72,edge)*film;
-          float wave=sin(q.y*23.+time*1.6+seed+sin(q.x*7.+time));
-          float sky=.19+.55*shade.z+.11*wave;
-          vec3 surface=mix(vec3(.045,.135,.21),vec3(.60,.78,.94),sky);
-          float clock=time*(1.05+shade.y*.68)+seed;
+          vec3 wave=texture2D(pattern,q*vec2(.24,.78)+seed+time*vec2(.025,.073)).rgb;
+          float sky=clamp(.23+.52*shade.z+(wave.r-.5)*.55,0.,1.);
+          vec3 surface=mix(vec3(.045,.135,.21),vec3(.56,.73,.86)+.18*tint,sky);
+          float clock=time*(1.05+shade.y*.68)+seed.x*31.;
           float age=fract(clock);
-          vec2 center=.35*sin(vec2(3.7,5.2)*floor(clock)+seed);
-          float radius=length((p-center)*vec2(1.45,1.));
-          float ring=(1.-smoothstep(.009,.041,abs(radius-age*.47)))*(1.-age);
-          col.rgb=surface+vec3(.54,.66,.75)*(ring+.47*rim+.16*smoothstep(.87,1.,wave));
-          col.a=shade.a*(film*(.54+.24*ring)+.13*rim);
+          vec2 center=(fract(seed+vec2(.38,.71)*floor(clock))-.5)*.68;
+          float radius=length((p-center)*vec2(1.46,1.));
+          float gap=radius-age*.52;
+          float ring=(1.-smoothstep(.005,.035,abs(gap))+.42*(1.-smoothstep(.007,.03,abs(gap+.105))))*(1.-age);
+          col.rgb=surface+vec3(.54,.66,.75)*(ring+.48*rim+.18*wave.b+.16*smoothstep(.68,.88,wave.g));
+          col.a=shade.a*(film*(.56+.21*ring)+.13*rim);
+        }else if(kind<.5){
+          col.a*=smoothstep(0.,.52,f)*(.83-.42*p.y);
+        }else if(kind<1.5){
+          float ice=texture2D(pattern,p*.49+.5).a;
+          col.a*=mix(smoothstep(0.,.56,f),ice,.56);
         }else if(kind<2.5){
+          float vein=1.-smoothstep(.02,.115,abs(p.x-.15*p.y));
+          col.rgb*=.95+.28*vein-.19*p.x;
           col.a*=smoothstep(0.,.56,f);
         }else if(kind<5.5){
-          col.a*=f*f;
+          vec2 vapor=texture2D(pattern,p*.4+time*vec2(.036,.012)).rg;
+          col.a*=f*f*(.36+vapor.x+.38*vapor.y);
+          col.rgb*=.8+.37*vapor.x;
           if(kind>4.5)col.a*=.7+.3*sin(p.y*59.+sin(15.*p.x+time*2.)+time);
         }else if(kind<6.5){
+          vec2 rays=texture2D(pattern,p*vec2(.92,.085)+time*vec2(.017,.035)).rg;
           float h=.22*sin(5.*p.x+time*.45)+.13*sin(11.*p.x-time*.62);
-          float wave=p.y-h+.11;
+          float wave=p.y-h+.11+.19*(rays.r-.5);
           col.rgb=mix(vec3(.19,1.,.76),vec3(.63,.38,1.),smoothstep(-.23,.61,wave));
+          col.rgb+=vec3(.41,.52,.57)*smoothstep(.52,.85,rays.y);
           col.a*=smoothstep(-.28,.0,wave)*(1.-smoothstep(.0,.84,wave))
-            *(.78+.22*sin(94.*p.x+time+3.*sin(p.x*24.+time)))*(1.-smoothstep(.7,1.,abs(p.y)));
+            *(.48+.78*rays.y)*(1.-smoothstep(.7,1.,abs(p.y)));
         }else{
           vec2 q=vec2(p.x*43.+p.y*.7,p.y*3.);
           q.y+=time*(1.2+fract(floor(q.x)*.618)*2.3)+fract(floor(q.x)*.38)*7.;
-          float drop=1.-smoothstep(.02,.39,length((fract(q)-.5)*vec2(3.,1.)));
-          col.rgb=mix(vec3(.20,.33,.47),vec3(.85,.94,1.),drop);
-          col.a*=.51+.47*drop;
+          vec2 cell=fract(q)-.5;
+          vec2 bead=cell*vec2(3.,1.);
+          float drop=1.-smoothstep(.001,.089,dot(bead,bead));
+          float trail=(1.-smoothstep(.0,.06,abs(cell.x)))*smoothstep(.0,.18,cell.y)*(1.-smoothstep(.25,.5,cell.y));
+          float fog=texture2D(pattern,p*vec2(.73,.43)+vec2(0.,time*.013)).r;
+          col.rgb=mix(vec3(.17,.26,.41)+fog*.21,vec3(.86,.96,1.),drop+.34*trail);
+          col.a*=.25+.35*fog+.42*drop+.23*trail;
         }
         gl_FragColor=col;
       }`
@@ -18633,6 +18902,7 @@ const weather=(()=>{
     restore();scene.remove(base.mesh);base=null;
   }
   function begin(){
+    preparePattern();
     const id=currentBase,mesh=layer(id);
     let seed=0;
     const key=String(G.multi?mp.lastStart?.round:G.startTime);
@@ -18675,10 +18945,10 @@ const weather=(()=>{
     }
     if(!base)begin();
     const t=elapsed(),b=base;
+    time.value=t;
     if(b.id==="yangmei"){sound(b.profile,t,1,0);return}
     const phase=clamp((t-b.change)/10,0,1),fade=phase*phase*(3-2*phase);
     let k=b.startWet?1-fade:fade;
-    time.value=t;
     if(b.id==="taipei"){
       k=THREE.MathUtils.smoothstep(t,32,85);
       rain.value=THREE.MathUtils.smoothstep(t,58,78)*(1-THREE.MathUtils.smoothstep(t,103,DUEL_MS/1000-60));
@@ -18714,7 +18984,9 @@ const weather=(()=>{
     // A subdued distant flash and a delayed roll. No screen overlay or camera shake.
     const flash=storm?Math.max(0,1-Math.abs(pulse-13)*2):0;
     const thunder=storm?Math.max(0,1-Math.abs(pulse-15)*.74):0;
-    const drift=.94+.06*Math.cos(.46*t);
+    // Cloud cover cools the office while the ceiling lights stay on. Use
+    // the existing lights so desks, walls and the floor shade consistently.
+    const drift=b.id==="office2"?.91+.17*Math.cos(.25*t)+.08*Math.sin(.47*t):.94+.06*Math.cos(.46*t);
     moonLight.intensity=b.sun*(1+k*((b.profile[2]-1)*drift+.26*flash));
     skyFill.intensity=b.light*(1+k*(.14*drift+.12*flash));
     skyFill.color.copy(b.fill).lerp(b.color,.44*k);
@@ -18725,6 +18997,7 @@ const weather=(()=>{
   }
   function prepare(id){
     if(!renderer.isWebGLRenderer||!profiles[id])return;
+    preparePattern();
     prepareNoise();
     if(soundOn)window.SceneAudio?.prepare(id,audioCtx);
     if(id==="yangmei")prepareCrowd(audioCtx);
@@ -18735,7 +19008,7 @@ const weather=(()=>{
   function trainTime(){
     return duel?Math.max(0,(mpHostNow()-duel.at+DUEL_PREP_MS)*.001):elapsed();
   }
-  return {prepare,update,clear,quiet,time,amount,sky,trainTime};
+  return {prepare,update,clear,quiet,time,amount,sky,trainTime,pattern};
 })();
 
 function switchWorld(base){
@@ -18754,6 +19027,7 @@ function switchWorld(base){
     Object.assign(moonLight.shadow.camera,{left:-22,right:22,top:21,bottom:-21});
     moonLight.shadow.camera.updateProjectionMatrix();
     buildFieldArt(activeStation);
+    mapFinish.apply(activeStation.root,base);
     if(base==="bunker"){
       scene.background.setHex(arenaSky[base]);scene.fog=new THREE.Fog(0x263648,9,37);
       moonLight.position.set(-11,23,7);moonLight.target.position.set(0,0,0);
@@ -18783,6 +19057,7 @@ function switchWorld(base){
     lampLight.position.set(0,4,6);lampLight.color.setHex(town?0xffa970:0xc3f6ff);lampLight.intensity=8;
     return;
   }
+  mapFinish.apply(activeStation.root,base);
   lightStation(base);
 }
 // 躲貓貓的近身碰撞。先用原有方盒排除遠處物件，只在接觸時才切出
@@ -21588,7 +21863,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-423";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-424";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -26802,7 +27077,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-423）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-424）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -29256,7 +29531,8 @@ function* mapAssetSteps(stage){
   const sky=weather.prepare(id);
   if(plan&&!plan.ready)yield* plan.steps;
   if(!renderer.initTexture)return;
-  const textures=new Set();
+  mapFinish.apply(root,id);
+  const textures=new Set(mapFinish.textures);
   let art;
   if(battle){
     art=grenadeArt(stagedRound);
@@ -29387,6 +29663,24 @@ function weaponModel(k){
   if(!w.model)w.model=drawWaterGun(k,false);
   return w.model.clone();
 }
+// 一次烘入圓角的冷色反光與底部陰影，仍使用單一網格。每個頂點的
+// 線性色彩以 3 bytes 存放，水槍掉落物和手上模型沿用同一份資料。
+function finishWaterCasing(mesh){
+  const {normal,color}=mesh.geometry.attributes;
+  const rgb=new Uint8Array(3*normal.count);
+  for(let i=0;i<normal.count;i++){
+    const x=normal.getX(i),y=normal.getY(i),z=normal.getZ(i);
+    const fill=.95+.17*Math.min(0,y)+.05*Math.max(0,y);
+    const roll=Math.max(0,.76*y+.61*Math.abs(x)-.21*z);
+    const rim=.19*roll**8;
+    rgb[i*3]=255*Math.min(1,color.getX(i)*fill+rim*.74);
+    rgb[i*3+1]=255*Math.min(1,color.getY(i)*fill+rim*.91);
+    rgb[i*3+2]=255*Math.min(1,color.getZ(i)*fill+rim);
+  }
+  mesh.geometry.setAttribute("color",new THREE.BufferAttribute(rgb,3,true));
+  mesh.material.roughness=.34;
+  return mesh;
+}
 // 側面圖的 (26,54) 為握把中心，(80,31) 為槍口。合併為單一網格，共用幾何與材質。
 function drawWaterGun(k,icon){
   const {body,trim,tank}=duelWeapons[k],white=0xfff8ec,ink=0x151831;
@@ -29426,9 +29720,9 @@ function drawWaterGun(k,icon){
       plate(c,Array.from({length:12},(_,i)=>[x+rx*Math.cos(i*Math.PI/6),y+ry*Math.sin(i*Math.PI/6)]),d);
     }else add(new THREE.SphereGeometry(1,12,8).scale(d,ry,rx).translate(0,54-y,x-26),c);
   }
-  function barrel(c,x,len,r){
-    if(icon){casing(c,x,31-r,len,r*2,r,1);return}
-    add(new THREE.CylinderGeometry(r,r,len,14).rotateX(Math.PI/2).translate(0,23,x+len/2-26),c);
+  function barrel(c,x,len,r,y=31){
+    if(icon){casing(c,x,y-r,len,r*2,r,1);return}
+    add(new THREE.CylinderGeometry(r,r,len,16).rotateX(Math.PI/2).translate(0,54-y,x+len/2-26),c);
   }
   // 扳機護圈、傾斜握把與防滑握紋。
   plate(trim,[[30,53],[43,53],[49,46],[49,39],[45,39],[45,45],[41,49],[30,49]],3);
@@ -29441,6 +29735,14 @@ function drawWaterGun(k,icon){
   barrel(k===2||k===5?trim:body,70,8,10);
   barrel(k===7?tank:trim,77,2.7,7.8);
   barrel(ink,79.7,.3,4);
+  if(!icon){
+    // 雙色槍口、軟墊防滑環與準星。槍口的最前端仍在 x=80。
+    barrel(white,79.72,.1,6.25);
+    barrel(tank,79.85,.08,5);
+    for(const z of [71.4,76.4])barrel(z<75?ink:white,z,1.2,10.35);
+    add(new THREE.BoxGeometry(5,4,3.7).translate(0,34,48.4),ink);
+    add(new THREE.BoxGeometry(2.6,2.2,4).translate(0,35.3,48.4),0x57f3ff);
+  }
   // 每款有不同的水箱輪廓和雙側大圖案，遠看也能區分。
   if(k===1&&capitalTrial()?.army){
     casing(ink,9,21,62,20,7,1);casing(0x647389,9,20,65,10,7.5,1);casing(trim,61,17,5,4,3,0);
@@ -29452,6 +29754,7 @@ function drawWaterGun(k,icon){
     for(const [x,y,r] of [[23,33,5],[37,30,8],[50,34,3.5]]){
       oval(white,x,y,r,r,-10.1);
       oval(tank,x,y,r*.67,r*.67,-10.25);
+      oval(white,x-.21*r,y-.27*r,.18*r,.14*r,-10.4);
     }
   }else if(k===2){
     casing(trim,10,14,51,30,10,6);
@@ -29459,6 +29762,7 @@ function drawWaterGun(k,icon){
     plate(white,[[13,18],[58,18],[58,29],[51,38],[23,38],[13,30]],-10.55);
     plate(body,[[14,18],[57,18],[57,28],[49,35],[24,35],[14,28]],-10.7);
     for(const [x,y] of [[23,23],[36,26],[49,23]])oval(ink,x,y,2.1,3.1,-10.9);
+    plate(white,[[18,19],[30,19],[26,20.6],[17,20.6]],-10.92);
     casing(body,7,11,57,8,11,3);
     casing(trim,14,7,17,6,7,2);
   }else if(k===3){
@@ -29477,6 +29781,7 @@ function drawWaterGun(k,icon){
       oval(body,x,16,10,11,9);
       oval(white,x,15,7,7,-9.2);
       oval(ink,x+1,15,3.6,4.5,-9.35);
+      oval(white,x,13.4,1.5,1.45,-9.5);
     }
     plate(white,[[18,33],[29,35],[42,35],[54,33],[51,41],[21,41]],-11.15);
     plate(trim,[[25,28],[31,31],[40,31],[46,28],[44,32],[39,34],[32,34],[27,32]],-11.3);
@@ -29490,6 +29795,7 @@ function drawWaterGun(k,icon){
     oval(tank,9,34,7,7,7);
     casing(body,12,18,50,26,11,8);
     plate(white,[[34,27],[29,23],[24,24],[22,29],[23,32],[34,41],[45,32],[46,29],[44,24],[39,23]],-11.2);
+    oval(0xffacce,28,28,2.1,1.5,-11.35);
     for(const x of [17.5,53])oval(trim,x,30,2,3.3,-11.3);
   }else if(k===6){
     plate(trim,[[7,37],[3,18],[19,24],[19,37]],6,1);
@@ -29511,14 +29817,24 @@ function drawWaterGun(k,icon){
     for(const x of [39,46,53])plate(white,[[x,31],[x+7,30.5],[x+4,37]],-11.5);
     plate(white,[[39,22],[50,23],[48,28],[43,27]],-11.2);
     oval(ink,46.5,25,1.9,2.3,-11.4);
+    oval(white,46,24.3,.75,.75,-11.55);
     casing(tank,27,40,29,5,7,2);
   }
   if(icon)return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 82 70" aria-hidden="true">'+svg.join("")+'</svg>';
+  // 從角色身後可以看到小型水壓錶。保留動物造型尾部的輪廓。
+  if(k===1||k===2||k===4){
+    const x=k===4?2:6,y=k===1?21:30;
+    barrel(ink,x,5,6.3,y);
+    barrel(white,x-.6,1,5.4,y);
+    barrel(0x10528c,x-1,.6,4.4,y);
+    add(new THREE.BoxGeometry(1.35,4,.45).rotateZ(-.66).translate(1,55-y,x-27.2),0x77ffff);
+    barrel(0xffbe39,x-1.68,.59,1.25,y);
+  }
   const geometry=THREE.BufferGeometryUtils.mergeGeometries(parts);
   geometry.scale(.01,.01,.01);
   const g=new THREE.Group();
-  const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.47}));
-  g.add(mesh);
+  const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true}));
+  g.add(finishWaterCasing(mesh));
   return g;
 }
 
@@ -34297,15 +34613,15 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-423" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-423" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-423" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-423" data-global="DetailAudio"></script>
-<link data-boot-src="wifi.css?v=1219-423">
-<script type="text/plain" data-boot-src="wifi-game.js?v=1219-423" data-global="WifiGame"></script>
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-423" data-global="WifiOffline"></script>
-<script type="text/plain" data-boot-src="wifi-link.js?v=1219-423" data-global="WifiLink"></script>
-<script type="text/plain" data-boot-src="wifi.js?v=1219-423" data-global="Wifi"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-424" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-424" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-424" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-424" data-global="DetailAudio"></script>
+<link data-boot-src="wifi.css?v=1219-424">
+<script type="text/plain" data-boot-src="wifi-game.js?v=1219-424" data-global="WifiGame"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-424" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-link.js?v=1219-424" data-global="WifiLink"></script>
+<script type="text/plain" data-boot-src="wifi.js?v=1219-424" data-global="Wifi"></script>
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
 
@@ -34313,7 +34629,7 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-423";
+  var BUILD="1219-424";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

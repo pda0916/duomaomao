@@ -10,6 +10,35 @@
     marvelspace:"metal",vale:"tile",onepiece:"wood",budokai:"stone",sanctuary:"tile",
     hunter:"tile",mugen:"wood",infinity:"wood"
   };
+  // First reflection (ms), level, surface absorption (Hz), HF rolloff at
+  // the edge of a cue (cents) and the colour of the pump's mechanical layer.
+  // Calculated once at load. The main water sprite already has its own echoes.
+  const room=(ms,level,hz,air,pump)=>({
+    left:ms*.001,right:(ms*1.57+3)*.001,level,hz,air,pump,
+    shotCut:Math.min(12500,hz*2.5)
+  });
+  const spaces={
+    home:        room(18,.105,2850,1600,.96),
+    office2:     room(24,.123,3980,1470,1.03),
+    park:        room(88,.052,1850,2680,.91),
+    canyon:      room(114,.149,3030,2100,.94),
+    yangmei:     room(39,.079,2160,1840,.97),
+    market:      room(65,.121,3240,1830,1.01),
+    taipei:      room(58,.132,4130,2020,1.04),
+    harbor:      room(45,.158,4810,1550,1.07),
+    bunker:      room(87,.195,3050,1580,.95),
+    marvelhq:    room(49,.148,4460,1470,1.05),
+    marvelcity:  room(76,.112,3620,1930,1.02),
+    marvelspace: room(35,.168,5260,1280,1.09),
+    vale:        room(72,.136,3700,1730,1.03),
+    onepiece:    room(62,.052,2010,2310,.93),
+    budokai:     room(61,.106,3180,1980,.99),
+    sanctuary:   room(98,.087,3810,2220,1.02),
+    hunter:      room(84,.154,2620,1680,.95),
+    mugen:       room(23,.127,2710,2030,.96),
+    infinity:    room(123,.193,2540,1710,.93)
+  };
+  const space=id=>spaces[id]||spaces.home;
   // Inspect existing collision data at the instant of contact, never raycast the scene.
   function surface(p=playerPos){
     const base=floor[currentBase]||"tile";
@@ -70,7 +99,7 @@
       bus[id]=ctx.createGain();bus[id].connect(master);
     }
     const state=mix={ctx,bus,master,bass,clarity,buffer:null,voices:new Set(),sequence:{},walls:new Map(),
-      windowEnd:0,queries:0,nextTick:0,duckTo:1,duckEnd:0,nextShot:0,kills:0,lastKill:-20,
+      windowEnd:0,queries:0,nextTick:0,duckTo:1,duckEnd:0,nextShot:0,nextRemote:0,kills:0,lastKill:-20,
       danger:0,beat:0,steps:0,stride:0,head:null,ot:false};
     apply();
     try{
@@ -90,10 +119,17 @@
     const phone=prefs.listen!=="phones";
     bass.frequency.setTargetAtTime(phone?96:34,t,.018);
     clarity.gain.setTargetAtTime(phone?2.5:.3,t,.018);
-    master.gain.setTargetAtTime(soundOn?(phone?.94:.84):0,t,.012);
+    function volume(gain,value,ramp){
+      if(value>0){gain.setTargetAtTime(value,t,ramp);return}
+      // An idle channel can stop rendering when its last source disconnects.
+      // Commit mute immediately so the next sound cannot begin at the old level.
+      gain.cancelScheduledValues(t);
+      gain.value=0;
+    }
+    volume(master.gain,soundOn?(phone?.94:.84):0,.012);
     for(const id of ["ambient","motion","battle"]){
       const value=Number(prefs[id+"Volume"]??100);
-      bus[id].gain.setTargetAtTime(clamp(Number.isFinite(value)?value/100:1),t,.016);
+      volume(bus[id].gain,clamp(Number.isFinite(value)?value/100:1),.016);
     }
   }
   function output(ctx,id){return init(ctx)?.bus[id]||ctx.destination}
@@ -109,7 +145,7 @@
     if(!mix)return;
     for(const src of mix.voices)try{src.stop()}catch{}
     mix.voices.clear();mix.walls.clear();
-    Object.assign(mix,{nextShot:0,duckTo:1,duckEnd:0,beat:0,danger:0,kills:0,lastKill:-20,steps:0,nextTick:0,ot:false,head:null});
+    Object.assign(mix,{nextShot:0,nextRemote:0,duckTo:1,duckEnd:0,beat:0,danger:0,kills:0,lastKill:-20,steps:0,nextTick:0,ot:false,head:null});
     mix.bus.music.gain.setTargetAtTime(1,mix.ctx.currentTime,.055);
   }
   function panFor(p){
@@ -119,7 +155,7 @@
   // Short, local voices are bounded even when the server delivers a burst of events.
   function link(src,bus,level,pan,at,tail=0,cut=0){
     const s=mix,{ctx,voices}=s,g=ctx.createGain();
-    let node=src;
+    let node=src,panner;
     if(cut){
       const f=ctx.createBiquadFilter();f.frequency.value=cut;f.Q.value=.45;
       src.connect(f);node=f;
@@ -132,12 +168,15 @@
       g.gain.exponentialRampToValueAtTime(.0001,at+tail);
     }
     if(pan&&ctx.createStereoPanner){
-      const p=ctx.createStereoPanner();
+      const p=panner=ctx.createStereoPanner();
       p.pan.value=clamp(pan,-1,1)*(prefs.listen==="phones"?.9:.58);
       g.connect(p);p.connect(s.bus[bus]);
     }else g.connect(s.bus[bus]);
     voices.add(src);
-    src.onended=()=>{voices.delete(src);src.disconnect();g.disconnect()};
+    src.onended=()=>{
+      voices.delete(src);src.disconnect();g.disconnect();panner?.disconnect();
+      if(node!==src)node.disconnect();
+    };
   }
   function sample(name,level,rate=1,delay=0,pan=0,bus="motion",cut=0){
     const s=mix;
@@ -208,13 +247,26 @@
   function combat(key,pos,level,rate,wall){
     if(!ready("battle"))return;
     const s=mix,now=s.ctx.currentTime;
-    if(key.startsWith("shot")&&!pos&&now>=s.nextShot){
+    if(key.startsWith("shot")){
+      // Keep the local attack instantaneous. A single shared cooldown for
+      // distant pumps leaves five of the twelve sample slots for local cues.
+      if(pos?(now<s.nextRemote||s.voices.size>=7||level<.046):now<s.nextShot)return;
       const id=Number(key.slice(4))||0;
-      sample("pump",.17*level,(.88+.055*id)*rate,.017,0,"battle");
-      s.nextShot=now+.115;
-      duck(.83,.15);
+      const r=space(currentBase),pitch=(.88+.055*id)*rate*r.pump;
+      if(pos){
+        const d=Math.hypot(pos.x-playerPos.x,pos.z-playerPos.z);
+        const cut=wall?1050:r.shotCut/(1+.15*d);
+        if(sample("pump",.21*level,pitch,.012+Math.min(.055,d/343),panFor(pos),"battle",cut))
+          s.nextRemote=now+.156;
+      }else{
+        sample("pump",.19*level,pitch,.017,0,"battle",r.shotCut);
+        s.nextShot=now+.115;
+        duck(.83,.15);
+      }
     }else if(key==="boom"){
-      sample("blast",level*.66,rate,0,pos?panFor(pos):0,"battle",wall?900:0);
+      const d=pos?Math.hypot(pos.x-playerPos.x,pos.z-playerPos.z):0,r=space(currentBase);
+      const cut=wall?900:r.shotCut/(1+.12*d);
+      sample("blast",level*.66,rate,Math.min(.09,d/343),pos?panFor(pos):0,"battle",cut);
       if(level>.19){
         chirp(128,43,.42,.17*level,0,"battle");
         duck(.54,.35);
@@ -275,7 +327,7 @@
       }
     }
   }
-  window.DetailAudio={cue,occlusion,output,surface,reset,apply,tick,combat,trace,confirm,
+  window.DetailAudio={cue,occlusion,output,surface,space,reset,apply,tick,combat,trace,confirm,
     tempo:()=>Math.round(8*(mix?.danger||0))};
 
   const clips={"wood":[[0.04,0.26],[0.34,0.26],[0.64,0.26],[0.94,0.26]],"tile":[[1.24,0.2],[1.48,0.2],[1.72,0.2],[1.96,0.2]],"sand":[[2.2,0.29],[2.53,0.29],[2.86,0.29],[3.19,0.29]],"grass":[[3.52,0.29],[3.85,0.29],[4.18,0.29],[4.51,0.29]],"metal":[[4.84,0.32],[5.2,0.32],[5.56,0.32]],"pump":[[5.92,0.18],[6.14,0.18],[6.36,0.18],[6.58,0.18]],"spring":[[6.8,0.86]],"cheer":[[7.7,2.6]],"rustle":[[10.34,0.148],[10.528,0.148],[10.716,0.148]],"swish":[[10.904,0.5]],"clack":[[11.444,0.34]],"coins":[[11.824,0.87]],"blast":[[12.734,1.35]]},duration=14.124;
