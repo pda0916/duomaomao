@@ -41,6 +41,10 @@
     if(art)for(const key of Object.keys(paintParts))applyPaintData(paintParts[key],art[key]);
   }
   function help(box){
+    if(level.trial){
+      box.innerHTML='<div class="gameBrief"><b>1-1　我家 · 橫向試玩</b><br>向右跑，上下推搖桿可走進前後兩條路。按跳躍再按一次就能二段跳。從上方踩小鬼，或繞到牠背後。<br>走進藍色風道會滑到客廳。沿途收集十顆星，到沙發上的金色跳床往右跳，碰到旗桿就過關。<br>這次試玩不會改變正式進度。</div>';
+      return;
+    }
     box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。'+(level.team?'<br>隊友會互相推擠。星星和子彈先撿先得。':'')+'<br>每罐加 '+refillSeconds+' 秒，剩餘時間帶到下一關。點畫面瞄準，點按單發，按住發射鍵或 E 連發。拖曳發射鍵可邊射邊瞄準。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>踩彈簧床金色中心按跳，推搖桿跳向旗桿。空中不能連跳，第一次碰桿就計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
     const balance=document.createElement("b");
     balance.textContent="累計 "+level.score+" 分　★ "+(level.credit+level.stars)%starsPerLife+" / "+starsPerLife;
@@ -97,6 +101,7 @@
     }else{
       // Clear the air above the counter and the two alternate paths.
       for(const {id,groups} of MAP_ITEMS.home)for(const group of groups){
+        if(r.trial&&["stairs2","shrine","homeShelf","longseat"].includes(id)){hide(group);continue}
         if(id.startsWith("chair1_"))hide(group);
         if(id==="kitchen2"||id==="counter2"||id==="stairs2"){
           for(const mesh of group.children){
@@ -253,6 +258,106 @@
     trail([...[8,6,4].map(i=>[x,y(i),z(i),0]),[x,y(2),z(2),-1],[x,y(2),.02,-1],
       [8.7,1.12,z(2),-1],[8.7,1.12,.02,-1],[5.95,1.48,z(2),0]]);
   }
+  // Trial axes are fixed throughout the course. Right goes toward the window
+  // (-Z), up toward the TV wall (-X). Reuse the real counter and table tops.
+  function trialLayout(r){
+    const {book,block,bridge,pad}=HomeRunArt;
+    const teal=0x11c5b3,blue=0x358aef,red=0xff565f,sun=0xffb825,plum=0x9261ec;
+    const top=(x,z,y,w,d,base=-1.72)=>MESH_COLLIDERS.push({
+      minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY:base,maxY:y,standable:true
+    });
+    // A forgiving first straight. A missed jump lands on the runner below.
+    slab(block,-3.5,24.2,4.61,4.9,6.05,.82,teal);
+    top(-7.76,19.58,4.61,13.2,3.22);
+    slab(block,-3.5,21.67,5.27,1.56,1.34,.66,sun);
+    slab(book,-3.5,16.85,3.73,4.1,2.25,.48,red);
+    top(-5.22,9.885,2.69,7.16,11.745);
+    top(-6.75,12.045,3.59,1.98,1.26,2.69);
+    for(let i=0;i<5;i++)top(-7.55+i*.9225,7.05+(i%2)*1.485,2.69+(.27+.076*(i%3))*4.1,.69,.69,2.69);
+    slab(block,-5,10.83,3.34,1.49,1.75,.65,plum);
+    // Two ways across the rug. The rear wind tunnel carries the runner
+    // over the gap, the near lane has a spring and an extra star.
+    slab(bridge,-3.45,2.48,2.69,3.24,3.15,.38,teal);
+    slab(block,-3.45,-.45,2.69,3.4,2.7,.91,blue);
+    const springPad=add(pad(.83),-3.45,2.69,-.81);
+    solid(springPad,1.41,.21,1.41).footing="soft";
+    slab(block,-4.67,-5.23,3.44,6.15,4.55,1.06,teal);
+    slab(book,-8.68,-5.2,3.94,1.95,2.51,.42,red);
+    slab(book,-3.45,-8.77,3.44,3.25,2.53,.42,sun);
+    shuttle(-3.45,-11.74,3.52,2.96,2.22,"x",.86,1.58,6);
+    // Cross toward the front of the room to reach the books above the sofa.
+    slab(block,-3.45,-15.62,3.64,3.55,3.95,.94,blue);
+    slab(bridge,-.35,-15.62,3.64,2.68,2.4,.34,teal);
+    slab(block,2.4,-15.62,3.64,2.92,3.82,.94,sun);
+    slab(book,2.4,-19.31,4.17,3.32,2.44,.42,red);
+    slab(book,2.4,-22.42,4.75,3.52,2.38,.56,plum);
+    slab(block,2.4,-26.84,4.75,4.55,5.26,.92,teal);
+    setupCourse(r,{
+      start:[-3.5,4.61,25.64],goal:[2.4,4.75,-28.33],chest:[-8.68,3.94,-5.2],
+      checks:[[-3.5,2.69,13.55],[-3.45,3.44,-6.15],[-3.45,3.64,-15.62],[2.4,3.64,-15.62]],
+      hints:["往右跑，連按兩下可二段跳","踩小鬼！上下移動選路","等藍色滑板靠近再跳","往下推，過木橋","往右跳上書本，再跳向旗桿"],
+      stars:[[-3.5,5.27,21.67],[-3.5,4.61,18.8],[-5,3.34,10.83],[-3.45,2.69,5.8],
+        [-3.45,3.44,-4.4],[-6.58,3.44,-5.12],[-3.45,3.52,-11.74],[-.4,3.64,-15.62],
+        [2.4,4.17,-19.31],[2.4,4.75,-22.42]],
+      ammo:[],foes:[[-3.5,2.69,9.81,"x",1.17],[-4.91,3.44,-6.33,"z",.64],[.35,3.64,-15.62,"z",.78]],
+      arrows:[[-3.5,4.61,23.65,0],[-3.5,3.73,16.88,0],[-3.48,2.69,11.8,0],[-6.58,2.69,5.84,0],
+        [-3.45,2.69,1.6,0],[-3.45,3.44,-8.9,0],[-3.45,3.64,-15.62,1],[2.4,3.64,-16.22,0],[2.4,4.75,-24.94,0]]
+    });
+    r.pads.push({x:-3.45,y:2.90,z:-.81,r:.64});
+    const path=new THREE.CatmullRomCurve3([[3.08,4.49],[3.08,3],[4.8,1.4],[5.18,-.15],[4.75,-1.72],[3.83,-3.04],[3.83,-4.06]]
+      .map(([y,z])=>new THREE.Vector3(-6.58,y,z)));
+    const glass=new THREE.MeshPhongMaterial({color:0x55f4ff,transparent:true,opacity:.23,depthWrite:false,side:THREE.DoubleSide});
+    add(new THREE.Mesh(new THREE.TubeGeometry(path,48,.57,16,false),glass),0,0,0);
+    const hoop=new THREE.TorusGeometry(.57,.048,8,32);
+    const rim=new THREE.MeshStandardMaterial({color:0x17bad1,metalness:.38,roughness:.23});
+    const shine=new THREE.MeshBasicMaterial({color:0xc4ffff});
+    for(const t of [0,.025,.22,.42,.62,.82,.975,1]){
+      const ring=add(new THREE.Mesh(hoop,t===0||t===1?rim:shine),...path.getPointAt(t).toArray());
+      ring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),path.getTangentAt(t));
+      if(t===0||t===1)ring.scale.z=2;
+    }
+    r.tunnel=path;
+    // Small, reusable dust puffs and a wind scarf make direction legible
+    // even on the dark glass and the cream-coloured kitchen counter.
+    const ball=new THREE.SphereGeometry(1,12,8);
+    const cloth=new THREE.MeshStandardMaterial({color:0xf43449,roughness:.8});
+    r.scarf=new THREE.Group();
+    player.head.add(r.scarf);
+    const collar=new THREE.Mesh(ball,cloth);
+    collar.scale.set(.294,.095,.252);
+    r.scarf.add(collar);
+    r.tail=new THREE.Mesh(ball,cloth);
+    r.tail.scale.set(.102,.048,.32);
+    r.tail.position.set(.02,.01,-.43);
+    r.scarf.add(r.tail);
+    const eye=new THREE.MeshBasicMaterial({color:0x142340});
+    for(const s of [-1,1]){
+      const dot=new THREE.Mesh(ball,eye);
+      dot.scale.set(.035,.059,.032);dot.position.set(.117*s,.199,.19);
+      r.scarf.add(dot);
+    }
+    r.dust=Array.from({length:6},()=>{
+      const puff=add(new THREE.Mesh(ball,new THREE.MeshBasicMaterial({color:0xfff4cd,transparent:true,depthWrite:false})),0,0,0);
+      puff.visible=false;return puff;
+    });
+    r.puffIndex=0;r.nextPuff=0;
+  }
+  function rideTunnel(r,dt){
+    const p=playerPos;
+    if(!r.ride){
+      if(!G.grounded||Math.abs(p.x+6.58)>.51||Math.abs(p.z-4.55)>.32||moveVel.z>-.35)return;
+      r.ride={time:0,from:p.clone()};
+      G.airVX=G.airVZ=G.vy=moveVel.x=moveVel.z=0;
+      sfxWhoosh();
+    }
+    const ride=r.ride,t=Math.min(1,(ride.time+=dt)/1.68);
+    r.tunnel.getPointAt(t,p);p.y-=.39;
+    if(t<.09)p.lerp(ride.from,1-t/.09);
+    playerFace=player.group.rotation.y=Math.PI;player.group.position.copy(p);
+    r.floor=p.y;
+    if(t>=1){r.ride=null;burst(p.clone(),aqua,12,.83)}
+  }
+
   function homeLayout(r){
     const art=HomeRunArt;
     const mint=0x22c4aa,orange=0xff8243,blue=0x3784ea,purple=0x8868e5,
@@ -1375,7 +1480,8 @@
     const r=level,art=HomeRunArt;
     const layout=[null,homeLayout,officeLayout,parkCourse,canyonCourse,nightCourse,townCourse,towerCourse,
       level8,level9,level10,level11,level12,level13,level14,level15,level16,level17,level18,level19];
-    layout[r.number](r);
+    if(r.trial)trialLayout(r);
+    else layout[r.number](r);
     if(!r.finishPad)buildFinishPad(r);
     addSecret(r);
     guardFlag(r);
@@ -1388,7 +1494,10 @@
     }
     r.world.home.traverseVisible(blocker);
     r.root.traverseVisible(blocker);
-    for(const [x,y,z] of r.checks)add(art.checkpoint(),x-(r.native ? .32:1.05),y,z-(r.native ? .24:.62));
+    for(const [x,y,z] of r.checks){
+      const marker=add(art.checkpoint(),x-(r.native ? .32:1.05),y,z-(r.native ? .24:.62));
+      if(r.trial)marker.rotation.y=Math.PI/2;
+    }
     supplies(r);
     const star=art.star();
     r.items=r.markers.map(([x,y,z],i)=>({obj:add(i?star.clone():star,x,y,z),y}));
@@ -1479,6 +1588,11 @@
     r.prevY=r.floor=y;r.edge=0;r.poleStop=null;r.flagFlight=null;
     r.manual=false;r.firedAt=-1;
     r.follow={dx:0,dz:-.45,angle:.54,y:y+.22,d:clamp(5.1/clamp(camera.aspect,.46,.78),7.1,10.3)};
+    if(r.trial){
+      r.ride=null;r.buffer=0;
+      camYaw=camYawSm=Math.PI/2;
+      Object.assign(r.follow,{x,y:y+.5,z:z-1.2,angle:.52});
+    }
     r.ring.visible=false;r.shadow.position.copy(playerPos);r.shadow.position.y+=.026;
     r.immunity=1.7;
     if(r.native){r.follow.angle=.69;r.follow.d=6.2}
@@ -1541,7 +1655,7 @@
     const carry=continuation();
     if(carry)start(2,carry);else start();
   };
-  function start(number=1,carry=null,previous=currentBase,team=null){
+  function start(number=1,carry=null,previous=currentBase,team=null,trial=false){
     if(level||G.phase!=="menu"||mp.roomCode||pcSession)return;
     ensureAudio();
     cancelGameAssets();
@@ -1556,6 +1670,7 @@
       shots:[],shotKills:0,fireAt:0,warningAt:0,airTime:0,
       lives:carry?.lives??startingLives,credit:carry?.credit??0,score:carry?.score??0,flagScore:0,pole:null,bonusFor:0,stomps:0,
       treasure:false,checkpoint:office?[0,1,0]:[-3,3.42,26.1],at:0,shown:new Set(),slot:read().slot,tip:0};
+    level.trial=trial&&number===1&&!team;
     setStage(level);
     scene.add(root);
     decorate();
@@ -1567,6 +1682,7 @@
     menuMini.group.visible=false;
     mpSetMenuHidden(true);
     document.body.classList.add("homeRun");
+    document.body.classList.toggle("homeTrial",level.trial);
     $("hud").classList.remove("hidden");$("runHUD").hidden=false;
     $("endWrap").classList.add("hidden");
     $("toast").classList.remove("show");
@@ -1594,7 +1710,10 @@
     }
     const current=Math.floor(r.time*10)/10;
     let text="★ "+r.stars+" / "+total+"　·　踩倒 "+r.stomps+" 隻小鬼"+(r.shotKills?"　·　射中 "+r.shotKills+" 隻":"")+(r.treasure?"　·　寶箱已開":"");
-    if(won){
+    if(r.trial){
+      if(won)flagSound(r.flagScore,0);
+      text+=(won?"\n旗桿 +"+r.flagScore+" 分　·　"+current.toFixed(1)+" 秒":"")+"\n試玩不影響正式進度";
+    }else if(won){
       const old=read(r.number);
       const best=Math.max(old.stars||0,r.stars);
       const record={won:true,stars:best,treasure:!!old.treasure||r.treasure,seconds:Math.min(old.seconds||Infinity,current)};
@@ -1623,7 +1742,7 @@
     }
     updateRunBadge();
     r.shield.visible=r.pulse.visible=false;
-    $("runNext").hidden=!won;
+    $("runNext").hidden=!won||r.trial;
     $("runNext").textContent=(r.number===last?"下一輪　我家":"下一關　"+courses[r.number+1][1])+"　›　"+r.lives+" 命";
     $("btnAgain").textContent=won?"再玩一次":"從第一關重來";
     stopInput();
@@ -1671,7 +1790,7 @@
     if(!pad){r.onPad=false;return}
     if(!G.grounded||G.climb||r.onPad||Math.abs(p.y-pad.y)>.11)return;
     r.onPad=true;G.grounded=false;G.airJump=true;
-    G.vy=5.34;G.airVX=moveVel.x*.35;G.airVZ=moveVel.z*.35;
+    G.vy=r.trial?7.14:5.34;G.airVX=moveVel.x*.35;G.airVZ=moveVel.z*.35;
     burst(p.clone(),aqua,12,.78);
     if(!window.DetailAudio?.cue?.("spring",.4))sfxWhoosh();
   }
@@ -1699,6 +1818,14 @@
       if(carry)movePlayerBy(dx,dz,box);
     }
     if(!playing)return;
+    if(r.trial){
+      camYaw=camYawSm=Math.PI/2;
+      rideTunnel(r,dt);
+      if(r.buffer>0){
+        if(G.grounded){r.buffer=0;pressJump()}
+        else r.buffer-=dt;
+      }
+    }
     // A brief grace window makes a jump at the last few pixels of an edge reliable.
     if(G.grounded&&!G.climb)r.edge=.105;
     else r.edge=Math.max(0,r.edge-dt);
@@ -1926,7 +2053,7 @@
   }
   const sight=$("runSight");
   function canAim(){
-    return level&&G.phase==="play"&&!paused&&!level.pole&&!level.flagFlight&&!level.loss&&!level.waiting;
+    return level&&!level.trial&&G.phase==="play"&&!paused&&!level.pole&&!level.flagFlight&&!level.loss&&!level.waiting;
   }
   function aimAt(x,y){
     if(!canAim())return;
@@ -1935,6 +2062,7 @@
     sight.style.left=r.sightX*100+"%";sight.style.top=r.sightY*100+"%";
   }
   function resetSight(){
+    if(level?.trial){sight.hidden=true;return}
     aimAt(innerWidth*.5,innerHeight*.36);
     sight.classList.remove("onTarget","impact");
     sight.hidden=false;
@@ -2080,6 +2208,7 @@
     r.blaster.visible=false;
   }
   function holdBlaster(r){
+    if(r.trial){r.blaster.visible=false;return}
     const gun=r.blaster,arm=player.armL;
     gun.visible=true;
     const elapsed=r.time-r.firedAt;
@@ -2444,6 +2573,12 @@
     }
   }
   function guide(r,p){
+    if(r.trial){
+      if(p.z<9&&p.z>5&&!r.shown.has("tube")){
+        r.shown.add("tube");tip("上方走風道，下方踩跳床",2.2);
+      }
+      return;
+    }
     let msg="";
     if(r.native)return;
     if(r.office)msg=p.z< -27.5&&p.x> -2.1?"踩彈簧床按跳，朝旗桿推":officeHint(p);
@@ -2607,7 +2742,7 @@
     r.time+=dt;
     // Use the same reach and facing test as the climb button. Throttle the
     // hint so checking a dense map does not add another scan on each frame.
-    if(r.time>=(r.nextClimbHint||0)){
+    if(!r.trial&&r.time>=(r.nextClimbHint||0)){
       r.nextClimbHint=r.time+.12;
       const wall=!G.climb&&!r.loss&&!r.pole&&!r.flagFlight&&!atFinish(r)&&findClimbTarget();
       const reachable=!!wall&&wall.top>playerPos.y+.65;
@@ -2623,11 +2758,16 @@
     }
     if(r.bonusFor>0&&(r.bonusFor-=dt)<=0)bonusLabel();
     if(r.tip>0&&(r.tip-=dt)<=0)$("runTip").textContent="";
+    if(r.ride){
+      r.ring.visible=r.shadow.visible=false;
+      updateEffects(r);
+      return;
+    }
     const p=playerPos;
     if(G.climb||G.grounded)r.floor=p.y;
     // A running jump can clear multiple stair risers. Let the normal
     // landing physics catch the player while a real step is underfoot.
-    if(r.native?p.y<.10:p.y<.34||(p.y<r.floor-1.44&&!r.stairLandings?.some(b=>
+    if(r.native?p.y<.10:p.y<.34||(p.y<r.floor-(r.trial?2.25:1.44)&&!r.stairLandings?.some(b=>
       p.y>=b.maxY&&p.x>=b.minX-.01&&p.x<=b.maxX+.01&&p.z>=b.minZ-.01&&p.z<=b.maxZ+.01))){
       lose(r);return;
     }
@@ -2638,7 +2778,8 @@
       const m=s.obj;
       if(!m.visible)continue;
       m.position.y=s.y+.055*Math.sin(r.time*3+i);
-      m.rotation.set(-.42,.6*Math.sin(r.time*2+i),0);
+      if(r.trial)m.rotation.set(0,Math.PI/2+.52*Math.sin(r.time*2+i),.08,"YXZ");
+      else m.rotation.set(-.42,.6*Math.sin(r.time*2+i),0);
       m.scale.setScalar(1.91);
       if(Math.hypot(p.x-m.position.x,p.z-m.position.z)<.52&&
         p.y<=m.position.y+.65&&p.y+BODY_HEIGHT*1.55>=m.position.y-.35){
@@ -2683,6 +2824,42 @@
     r.prevY=p.y;
   }
 
+  function trialView(r,p,dt){
+    const a=r.follow,ratio=camera.aspect;
+    const k=(1.51-player.head.position.y)/.23;
+    r.scarf.position.y=-.21*k;r.scarf.scale.setScalar(k);
+    r.tail.rotation.x=G.moving ? .24+.16*Math.sin(r.time*19) : -.6;
+    if(!r.reduced&&G.moving&&G.grounded&&!r.ride&&!r.pole&&r.time>=r.nextPuff){
+      const puff=r.dust[r.puffIndex++%r.dust.length];
+      puff.visible=true;puff.position.copy(p);puff.userData.floor=p.y;puff.userData.at=r.time;r.nextPuff=r.time+.085;
+    }
+    for(const puff of r.dust)if(puff.visible){
+      const t=(r.time-puff.userData.at)/.4;
+      puff.visible=t<1;
+      puff.position.y=puff.userData.floor+.07+.14*t;
+      puff.scale.setScalar(.046+.064*Math.sin(t*Math.PI));
+      puff.material.opacity=.81*(1-t);
+    }
+    // Frame a consistent stretch of the course in both phone orientations.
+    // Look ahead along the course, without yawing when a player doubles back.
+    const flag=p.z<-23.55&&p.x>.06;
+    const vertical=Math.max(6.45,Math.min(14,6.9/ratio));
+    const d=clamp(vertical*1.12,8,10.5),fov=Math.atan(vertical/(2*d))*360/Math.PI;
+    const follow=1-Math.exp(-dt*10),ease=1-Math.exp(-dt*5);
+    const lead=clamp(vertical*ratio*.145,.95,2.15);
+    const cross=p.z<-12.6&&p.z>-18.7;
+    a.dz+=((cross||flag?0:moveVel.z>.4?lead*.68:-lead)-a.dz)*ease;
+    a.z+=(p.z+a.dz-a.z)*follow;
+    a.x+=(p.x+(cross?clamp((1-p.x)*.48,-.5,1.5):0)-a.x)*follow;
+    a.angle+=((flag ? .32 : cross ? .78 : r.ride ? .36 : .53)-a.angle)*ease;
+    const y=flag?r.arch.position.y+1.66:r.floor+.52+clamp(p.y-r.floor,-.75,1.6)*.28;
+    a.y+=(y-a.y)*(1-Math.exp(-dt*7));
+    if(Math.abs(camera.fov-fov)>.001){camera.fov=fov;camera.updateProjectionMatrix()}
+    camera.position.set(a.x+Math.cos(a.angle)*d,a.y+Math.sin(a.angle)*d,a.z);
+    camera.lookAt(a.x,a.y,a.z);
+    player.group.visible=true;player.group.scale.setScalar(HIDDEN_SCALE*1.55);
+    if(fpHand)fpHand.visible=false;
+  }
   // Lead turns while leaving the joystick screen-relative. Track the ground
   // more strongly than jump height, so takeoff and landing stay visible together.
   function view(dt){
@@ -2690,6 +2867,7 @@
     if(!r)return;
     if(r.fallen&&r.team){r.team.watch(dt);return}
     if(r.loss||r.fallen)return;
+    if(r.trial)return trialView(r,p,dt);
     const a=r.follow;
     let lead=p.z>-2?1:p.z>-8?-1:p.z>-12?0:p.z>-17?1:-1;
     if((p.z>-4.5&&(p.x>4.8||p.z<-1.8))||
@@ -2758,6 +2936,7 @@
     $("btnClimb").classList.remove("reachable");
     releaseArm(r);
     r.root.add(r.blaster); // Dispose the gun with its own level, never with the shared player.
+    if(r.scarf)r.root.add(r.scarf);
     clearLoss(r);
     const button=$("btnAction");
     button.replaceChildren(...r.oldButton.nodes);
@@ -2767,6 +2946,7 @@
     $("runNext").hidden=true;
     $("btnAgain").textContent="再玩一次";
     $("runHUD").hidden=true;document.body.classList.remove("homeRun");
+    if(r.trial){document.body.classList.remove("homeTrial");camYaw=camYawSm=0}
     $("runTip").textContent="";
     clearFade();
     scene.remove(r.root);
@@ -2787,11 +2967,11 @@
     if(restoreMap&&r.previous!==currentBase)applyMap(r.previous,null,false,true);
   }
   function changeTo(number,carry){
-    const previous=level.previous;
+    const previous=level.previous,trial=level.trial;
     exit(false);
     stopMapBgm();
     G.phase=G.mode="menu";
-    start(number,carry,previous);
+    start(number,carry,previous,null,trial);
   }
   $("runNext").onclick=()=>{
     if(level?.team)return level.team.command("next");
@@ -2810,7 +2990,10 @@
     get nearPole(){return atFinish(level)&&!G.climb&&G.grounded},
     get springReady(){return !!level&&!level.boss?.hp&&padOffset(level)<=level.finishPad.r},
     get flagFlight(){return !!level?.flagFlight},
-    get flightSpeed(){return level?.flagFlight?.speed??1},
+    get trial(){return !!level?.trial},
+    get riding(){return !!level?.ride},
+    bufferJump(){if(level?.trial&&G.vy<0)level.buffer=.12},
+    get flightSpeed(){return level?.flagFlight?.speed??(level?.trial?1.82:1)},
     get onPole(){return !!level?.pole},get dying(){return !!(level?.loss||level?.waiting)},
     get falling(){return level?.loss?.hit===false},get hit(){return !!level?.loss?.hit},get active(){return !!level}};
 })();
