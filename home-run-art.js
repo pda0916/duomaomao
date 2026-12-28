@@ -840,10 +840,19 @@
     return model;
   }
 
-  function monarch(source){
-    if(source)return champion(source);
-    const k=kit(),ink=0x221738,face=0xfff7de;
-    const color=0xfc673f;
+  // The first four designs come from the original ghost battles. Choose
+  // them by appearance, independent of the course number and difficulty.
+  const kingColors={glutton:0xfc673f,mech:0x197fe8,martial:0xe33155,overlord:0x9343de};
+  function monarch(id,home){
+    if(!kingColors[id]){
+      let source;
+      home.traverse(o=>{
+        if(!source&&o.userData.runFigure===id)source=o;
+      });
+      if(source)return champion(source);
+      id="glutton";
+    }
+    const k=kit(),ink=0x221738,face=0xfff7de,color=kingColors[id];
     const orb=(t,x,y,z,a,b=a,c=a)=>k.add(new T.SphereGeometry(1,20,14).scale(a,b,c),t,x,y,z);
     orb(color,0,.73,0,.62,.66,.53);
     orb(ink,0,.33,-.04,.61,.30,.49);
@@ -860,18 +869,32 @@
       k.add(new T.ConeGeometry(.059,.121,8).rotateZ(pi),face,s*.113,.626,.518);
       orb(color,s*.66,.5,.21,.172,.197,.18);
       k.cylinder(gold,s*.66,.42,.21,.183,.064);
-      // Dumpling buns with toasted sesame dots and a striped headband.
-      orb(0xffe6aa,s*.45,1.25,-.01,.218,.201,.206);
-      for(let j=0;j<3;j++)orb(honey,s*(.38+j*.05),1.41,.085,.026,.042,.022);
+      if(id==="glutton"){
+        // Dumpling buns with toasted sesame dots and a striped headband.
+        orb(0xffe6aa,s*.45,1.25,-.01,.218,.201,.206);
+        for(let j=0;j<3;j++)orb(honey,s*(.38+j*.05),1.41,.085,.026,.042,.022);
+      }else if(id==="mech"){
+        k.box(ink,s*.581,.874,0,.18,.46,.35,.055);
+        for(let j=0;j<3;j++)k.box(0x55f7ff,s*.595,.765+j*.106,.181,.142,.049,.03);
+        k.add(new T.CylinderGeometry(.024,.047,.46,8).rotateZ(-s*.27),ink,s*.53,1.203,0);
+        orb(0x55f7ff,s*.599,1.427,0,.067);
+      }else{
+        k.add(new T.ConeGeometry(.146,.59,10).rotateZ(-s*.65),id==="overlord"?gold:ink,s*.48,1.29,0);
+        if(id==="overlord")for(let j=0;j<3;j++){
+          k.add(new T.ConeGeometry(.16,.64-j*.075,6).rotateZ(-s*(.88+j*.43)),ink,s*.67,1.03-j*.179,-.16);
+        }
+      }
     }
-    k.cylinder(gold,0,1.202,0,.467,.107,24);
+    k.cylinder(id==="martial"?face:gold,0,1.202,0,.467,.107,24);
     for(let i=0;i<8;i++){
       const a=i*pi/4;
       k.add(new T.ConeGeometry(.124,i%2?.22:.348,5),gold,.333*Math.sin(a),1.392,.333*Math.cos(a));
     }
-    k.add(new T.OctahedronGeometry(.117).scale(1,1.32,.48),0xef2960,0,1.224,.47);
+    k.add(new T.OctahedronGeometry(.117).scale(1,1.32,.48),id==="mech"?0x4affff:0xef2960,0,1.224,.47);
     k.add(new T.OctahedronGeometry(.108),gold,0,.389,.574);
-    return k.finish(new T.Group());
+    const obj=k.finish(new T.Group());
+    obj.userData.runFigure=id;
+    return obj;
   }
   window.HomeRunArt = {monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

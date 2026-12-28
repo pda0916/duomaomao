@@ -280,16 +280,18 @@ async function test(){
   assert.equal(runs.status().length,0)
   console.log('PASS exclusive pickup races, retries, migration, round resets, 19 level bounds and old-client warning')
 
-  // Both generations of cached courses still work in separate rooms.
+  // Earlier generations of cached courses still work in separate rooms.
   // Check even the stages without a boss so nobody gets an invisible gate.
   const hpByLevel={4:{5:10,10:20,15:30,19:50},
-    5:{5:10,10:20,11:22,12:24,13:26,14:28,15:30,16:34,17:38,18:44,19:50}}
-  for(const rules of [4,5])for(let level=1;level<=19;level++){
+    5:{5:10,10:20,11:22,12:24,13:26,14:28,15:30,16:34,17:38,18:44,19:50},
+    6:{5:10,6:12,7:14,8:16,9:18,10:20,11:22,12:24,13:26,14:28,15:30,16:34,17:38,18:44,19:50}}
+  for(const rules of [4,5,6])for(let level=1;level<=19;level++){
     const hp=hpByLevel[rules][level]||0
     const host=connect('紅'),guest=connect('白')
     host.request('create',{level,rules})
     const code=host.latest().code
-    for(const other of [3,rules===4?5:4]){
+    for(const other of [3,4,5,6]){
+      if(other===rules)continue
       const incompatible=connect('其他版本')
       incompatible.request('join',{code,rules:other})
       expectError(incompatible,true)
@@ -361,35 +363,36 @@ async function test(){
     tick(2100)
   }
   assert.equal(runs.status().length,0)
-  console.log('PASS all 19 levels, 11 current and 4 legacy boss gates, bonus, shared armor, retries, handover, reset and rules isolation')
+  console.log('PASS all 19 levels, 15 current and 11/4 legacy boss gates, bonus, shared armor, retries, handover, reset and rules isolation')
 
-  // Cross the original gate at 10 into a newly guarded course without
-  // leaving the room. The new host must inherit fresh HP, not late hits.
-  {
+  // Cross two consecutive gates without leaving the room. The new host
+  // must inherit fresh HP, not late hits from the previous course.
+  for(const [rules,level] of [[5,9],[6,4]]){
+    const hp=hpByLevel[rules][level+1],nextHP=hpByLevel[rules][level+2]
     const host=connect('紅'),guest=connect('白')
-    host.request('create',{level:9,rules:5})
-    guest.request('join',{code:host.latest().code,rules:5})
+    host.request('create',{level,rules})
+    guest.request('join',{code:host.latest().code,rules})
     host.request('start');ready(host,guest)
     guest.request('win',{round:1,points:1000})
     host.request('next',{round:1});ready(host,guest)
-    assert.equal(host.latest().bossHP,20)
-    for(let n=1;n<=20;n++)host.request('hit',{round:2,index:-1,n})
+    assert.equal(host.latest().bossHP,hp)
+    for(let n=1;n<=hp;n++)host.request('hit',{round:2,index:-1,n})
     guest.request('win',{round:2,points:1000})
     host.request('next',{round:2})
     guest.request('ready',{round:3})
     host.request('leave')
     assert.equal(guest.latest().phase,'play')
     assert.equal(guest.latest().host,guest.latest().me)
-    assert.equal(guest.latest().level,11)
-    assert.equal(guest.latest().bossHP,22)
+    assert.equal(guest.latest().level,level+2)
+    assert.equal(guest.latest().bossHP,nextHP)
     guest.request('hit',{round:2,index:-1,n:1})
     guest.request('win',{round:3,points:1000})
     guest.request('hit',{round:3,index:-1,n:1})
-    assert.equal(guest.latest('hit').hp,21)
+    assert.equal(guest.latest('hit').hp,nextHP-1)
     guest.request('leave')
   }
   assert.equal(runs.status().length,0)
-  console.log('PASS 9→10→11, new boss after previous clear, host transfer during loading and stale hit rejection')
+  console.log('PASS 4→5→6 and legacy 9→10→11, fresh HP, host transfer during loading and stale hit rejection')
 
   // Periodic broadcasts are disabled by the harness. Exercise the actual
   // coalesced, signed directory event rather than just the room's local state.
@@ -465,8 +468,8 @@ async function test(){
   console.log('PASS signed adventure list, coalescing, full room, host transfer, start, return, timeout, manual code and stale invite rejection')
 
   const leader=connect('隊長'),teammate=connect('隊員')
-  leader.request('create',{level:1,listed:true,rules:5})
-  const invite={code:leader.latest().code,invite:leader.latest().invite,rules:5}
+  leader.request('create',{level:1,listed:true,rules:6})
+  const invite={code:leader.latest().code,invite:leader.latest().invite,rules:6}
   teammate.request('join',invite)
   const first={...invite,hostName:'隊長',level:1,players:2}
   await listed([first])

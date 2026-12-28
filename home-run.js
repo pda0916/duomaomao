@@ -712,7 +712,7 @@
     setupCourse(r,{
       start:[5.65,roof,6.61],goal:[-5.65,roof,6.60],chest:[4.28,4.08,-8.44],
       checks:[[5.65,roof,-1.40],[5.45,4.08,-7.88],[-5.36,1.76,-7.88],[-5.65,roof,-1.40]],
-      hints:["跳到鹽酥雞，貼木箱按爬往上推","向左下到胡椒餅，二段跳到蚵仔煎","往回跳到大腸包小腸，沿攤頂前進","跳過臭豆腐，到香腸攤衝刺跳旗"],
+      hints:["跳到鹽酥雞，貼木箱按爬往上推","向左下到胡椒餅，二段跳到蚵仔煎","往回跳到大腸包小腸，沿攤頂前進","跳過臭豆腐，在香腸攤擊敗夜市貪吃鬼"],
       stars:[[5.65,roof,2.22],[5.65,roof,-1.4],[5.65,roof,-5.02],[4.54,4.08,-7.88],
         [2,roof,-7.88],[-2,roof,-7.88],[-4.54,1.76,-7.88],[-5.65,roof,-5.02],
         [-5.65,roof,-1.40],[-5.65,roof,2.22]],
@@ -738,7 +738,7 @@
     setupCourse(r,{
       start:[-9.4,3.09,9.65],goal:[9.12,3.09,-9.54],chest:[4.54,4.8475,-4.69],
       checks:[[-8.90,1.12,1.88],[-6.36,2.81,-8.34],[3.10,2.76,-3.45],[8.90,1.12,-3.72]],
-      hints:['從屋頂跳下木箱，沿庭院石階往下走','跳過街市貨箱，爬上左邊的紅瓦屋','沿屋頂右轉，踩木箱跳到鐘樓前','從拱門跳下庭院，再往北跳上屋頂','踩金心按跳，朝旗桿推'],
+      hints:['從屋頂跳下木箱，沿庭院石階往下走','跳過街市貨箱，爬上左邊的紅瓦屋','沿屋頂右轉，踩木箱跳到鐘樓前','從拱門跳下庭院，再往北跳上屋頂','擊敗機械鬼王，再跳上彈跳床'],
       stars:[[-9.40,2.24,6.05],[-8.9,1.12,1.9],[-8.9,.95,-3.7],[-12.26,3.27,-5.48],
         [-11.9,2.62,-8.34],[-6.35,2.81,-8.34],[-4.25,2.98,-4.12],[.36,2.05,-3.63],
         [6.60,2.8,-3.48],[8.90,1.93,-6.20]],
@@ -763,7 +763,7 @@
     setupCourse(r,{
       start:[12.2,3.48,9],goal:[-1.05,10.40,-1.1],chest:[14.52,5.54,0],
       checks:[[12.30,3.48,-5.43],[8,2.16,4.59],[2.70,1.45,5.25],[-8,1.80,2],[-1.25,1.42,2.8]],
-      hints:['沿右側屋頂向前，二段跳越過巷口','左跳上捷運站，沿玻璃天橋折返','跨過站牌跳到公車頂，往左走','跳過花圃和木箱，繞到西側平台','往右跳到計程車，再上塔前石階','爬上塔頂，跳落金圈再彈向旗桿'],
+      hints:['沿右側屋頂向前，二段跳越過巷口','左跳上捷運站，沿玻璃天橋折返','跨過站牌跳到公車頂，往左走','跳過花圃和木箱，繞到西側平台','往右跳到計程車，再上塔前石階','爬上塔頂，擊敗武道鬼王再跳旗'],
       stars:[[12.32,3.83,3.22],[12.3,4.3,0],[12.3,3.48,-5.43],[8,2.16,-4.3],
         [8,2.16,0],[4.59,1.98,5.18],[2.7,1.45,6.11],[-.5,.69,6.11],
         [-8,1.8,2],[-1.05,10.4,1.41]],
@@ -798,7 +798,7 @@
     setupCourse(r,{
       start:[13.35,1.82,8.74],goal:[-14.05,1.82,-8.08],chest:[7.05,3.22,2.04],
       checks:[[13.35,1.82,.33],[6.35,1.6,-1.54],[6.33,3.22,.85],[-4.8,1.6,1.34],[-10.32,1.39,-6.25]],
-      hints:["二段跳過貨櫃，靠左轉入倉庫","向左跳上綠色升降板，等它升高再跳","貼著玻璃瞭望室按爬，往上推","往左跳到棧板，再沿貨箱過倉庫","往前下鐵梯，左跳兩座木箱","向前跳上紅貨櫃，左跑跳旗"],
+      hints:["二段跳過貨櫃，靠左轉入倉庫","向左跳上綠色升降板，等它升高再跳","貼著玻璃瞭望室按爬，往上推","往左跳到棧板，再沿貨箱過倉庫","往前下鐵梯，左跳兩座木箱","跳上紅貨櫃，朝左擊敗機械鬼王"],
       stars:[[13.35,1.39,4.6],[13.35,1.82,.1],[10.12,1.54,-1.38],[6.35,3.22,.41],
         [2.3,.69,1.3],[.06,1.05,1.35],[-2.29,1.38,1.35],[-4.8,1.6,-2.15],
         [-7.21,1.06,-6.22],[-12.24,1.82,-8.08]],
@@ -1388,11 +1388,7 @@
     const spec=window.runBosses[r.number];
     if(!spec)return;
     const [name,max,figure]=spec,g=r.arch.position;
-    let source;
-    if(figure)r.world.home.traverse(o=>{
-      if(!source&&o.userData.runFigure===figure)source=o;
-    });
-    const obj=add(HomeRunArt.monarch(source),g.x,g.y+.19,g.z);
+    const obj=add(HomeRunArt.monarch(figure,r.world.home),g.x,g.y+.19,g.z);
     const glow=obj.children.map(m=>m.material.emissive).filter(Boolean);
     const marker=add(new THREE.Group(),0,0,0);
     function ring(inner,outer,color,opacity){
@@ -3073,9 +3069,13 @@
     const pitch=r.manual?clamp(.68-eyeTilt,-.48,1.48):autoPitch;
     a.angle+=(pitch-a.angle)*k;
     const aimFlag=nearFlag&&!r.manual;
-    a.d+=((aimFlag?7.65*zoom:d)-a.d)*k;
+    // The warehouse column immediately behind the last container blocks
+    // the normal orbit when aiming west. Stay on the player's side of it.
+    const warehouseFight=r.number===8&&r.boss?.active;
+    const distance=warehouseFight?Math.min(d,3.05):aimFlag?7.65*zoom:d;
+    a.d+=(distance-a.d)*k;
     const floor=r.floor+clamp(p.y-r.floor,-.42,1.7)*.32;
-    const targetY=aimFlag?r.arch.position.y+2.25:r.pole?p.y+.3:floor+.22;
+    const targetY=aimFlag?r.arch.position.y+2.25:r.pole?p.y+.3:floor+(warehouseFight?1.14:.22);
     a.y+=(targetY-a.y)*(1-Math.exp(-dt*8));
     if(Math.abs(camera.fov-vf)>.001){camera.fov=vf;camera.updateProjectionMatrix()}
     const x=p.x+a.dx,z=p.z+a.dz;

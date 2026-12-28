@@ -89,10 +89,14 @@ async function run(){
           step(Math.ceil(.26*fps))
         }
         const guardians=['iron','hulk','thor','totem1','franky','goku','piccolo','chrollo','enmu','akaza']
-        if(!!r.boss!==(r.number===5||r.number>=10))throw Error('Incorrect boss course '+info())
+        if(!!r.boss!==(r.number>=5))throw Error('Incorrect boss course '+info())
         if(r.boss){
           const b=r.boss
-          if(r.number>=10){
+          if(r.number<10){
+            const id=['glutton','mech','martial','mech','overlord'][r.number-5]
+            if(b.obj.userData.runFigure!==id||b.max!==r.number*2||!b.obj.visible||!b.glow.length)
+              throw Error('Wrong classic boss or HP '+id+' '+info())
+          }else{
             const id=guardians[r.number-10]
             if(b.obj.userData.runFigure!==id||b.max!==[20,22,24,26,28,30,34,38,44,50][r.number-10])
               throw Error('Wrong character or HP '+id+' '+info())
@@ -444,8 +448,8 @@ async function run(){
         go('d',6.12);rest();checkpoint(3);fire(7,-.38)
         go('d',6.62);go('d',8.73,'jump');advance(Math.ceil(fps*.72));checkpoint(4)
         go('w',-4.25);go('w',-6.05,'jump');rest()
-        go('w',-6.38);go('w',-7.30,'jump');go('w',-8.05,'jump');advance(Math.ceil(fps*.96))
-        go('w',-8.62)
+        // Hold the firing line on landing so we can dodge the opening strike.
+        go('w',-6.38);go('w',-7.30,'jump');go('w',-8.05,'jump');rest();rest()
       }else if(r.number===7){
         // Shop roofs, station, bus lane, west deck, taxi and a real 101 wall climb.
         go('w',6.56);fire();go('w',5.07);go('w',3.38,'jump');rest();fire()

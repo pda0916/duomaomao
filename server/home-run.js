@@ -5,9 +5,10 @@ window.createRunDesk=function(options){
   "use strict";
   const {limit,busy,offer,drop,change}=options;
   const rooms=new Map(),maxPlayers=4;
-  // Keep the previous four gates for phones with a cached rules-4 course.
-  const classicBosses={5:10,10:20,15:30,19:50};
-  const bosses={...classicBosses,11:22,12:24,13:26,14:28,16:34,17:38,18:44};
+  // Only require the bosses included with each generation of cached courses.
+  const bosses={3:{},4:{5:10,10:20,15:30,19:50}};
+  bosses[5]={...bosses[4],11:22,12:24,13:26,14:28,16:34,17:38,18:44};
+  bosses[6]={...bosses[5],6:12,7:14,8:16,9:18};
   const armor={16:[5],17:[2,10],18:[1,7,12],19:[2,7,9,18]};
   // Match the zero-based r.items and r.pickups arrays for each course.
   const stars=10,ammo=[0,3,3,3,3,3,4,4,4,4,5,5,5,5,5,5,5,5,6,5];
@@ -92,7 +93,7 @@ window.createRunDesk=function(options){
     if(action==="next")r.level=r.level%19+1;
     r.phase="loading";r.action=action;r.round++;r.result=null;r.deadline=Date.now()+20000;
     r.taken.clear();r.out.clear();r.killed.clear();
-    r.bossMax=r.rules===3?0:(r.rules===4?classicBosses:bosses)[r.level]||0;
+    r.bossMax=bosses[r.rules][r.level]||0;
     r.bossHP=r.bossMax;
     r.cracked=new Map();
     for(const p of r.people.values()){p.ready=false;p.seq=-1;p.takeReplies.clear();p.hits=new Set()}
@@ -101,7 +102,7 @@ window.createRunDesk=function(options){
   function open(c,m){
     // Existing installations can finish the classic courses in their own
     // rooms. A classic client cannot participate in a boss-gated round.
-    if(!int(m.rules,3,5))return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
+    if(!int(m.rules,3,6))return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
     const name=typeof m.name==="string"?m.name.trim().normalize("NFC"):"";
     if(!name||name.length>12||!name.isWellFormed()||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name))
       return error(c,"請輸入有效暱稱",true);
