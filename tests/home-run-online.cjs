@@ -9,12 +9,48 @@ const {testKey,namespace,relay,mobile}=require('./room-rematch.cjs')
 
 const tap=(p,id)=>p.locator('#'+id).tap()
 const pageTab=(p,n)=>p.locator('nav [data-page="'+n+'"]')
+async function roomControls(p,joined=false){
+  const ids=['mpAvatarBtn','mpName','mpGoChat','bookShortcut','runCreate','runRefresh','runRoomList']
+  // The short viewport scrolls vertically. Controls must stay within the
+  // horizontal bounds, including the player name between avatar and chat.
+  const invalid=await p.evaluate(ids=>ids.filter(id=>{
+    const elements=document.querySelectorAll('#'+id)
+    if(elements.length!==1)return true
+    const el=elements[0],r=el.getBoundingClientRect()
+    return !r.width||!r.height||r.left<-.5||r.right>innerWidth+.5||getComputedStyle(el).visibility==='hidden'
+  }),ids)
+  assert.deepEqual(invalid,[],'Missing, duplicated or off-screen adventure lobby controls')
+  assert(await p.evaluate(()=>{
+    const [avatar,name,chat]=['mpAvatarBtn','mpName','mpGoChat'].map(id=>$(id).getBoundingClientRect())
+    return avatar.right<=name.left&&name.right<=chat.left&&name.top<chat.bottom&&avatar.top<name.bottom
+  }),'The shared nickname row overlaps or wraps')
+  assert.equal(await p.isDisabled('#runCreate'),joined)
+  if(!joined)assert(await p.isEditable('#mpName'))
+}
+async function joinedCard(p,code,host,map,count){
+  await roomControls(p,true)
+  assert.equal((await p.innerText('#runCreate')).trim(),'已在房間 '+code)
+  assert.match(await p.innerText('#runRoomCount'),/^\s*[（(]0[）)]\s*$/)
+  const card=p.locator('#runRoomList .mpRoomCard')
+  assert.equal(await card.count(),1,'The public listing must not duplicate our room')
+  assert(await card.isDisabled())
+  const tag=card.locator('.mpRoomCardTag[data-state="mine"]')
+  assert.match(await tag.innerText(),/已加入/)
+  assert.equal((await tag.locator('small').innerText()).replace(/\s/g,''),count+'/4')
+  assert.equal(await card.locator('.mpRoomCardTop strong').textContent(),host)
+  assert.equal(await card.locator('.mpRoomCardTop small').textContent(),'#'+code)
+  assert.equal(await card.locator('.mapName').textContent(),map)
+  assert((await p.innerText('#runRoomCode')).includes(code))
+  assert((await p.innerText('#runStageName')).includes(map))
+  assert(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Joined card overflows on a narrow phone')
+}
 async function coOp(p){
   await tap(p,'adventureEntry')
   await p.waitForSelector('#runSolo')
   assert.equal(await pageTab(p,1).getAttribute('aria-pressed'),'true')
   await pageTab(p,0).tap()
   await p.waitForSelector('#runCreate')
+  await roomControls(p)
   assert.equal(await pageTab(p,0).getAttribute('aria-pressed'),'true')
   assert.equal(await p.locator('#runOnline select').count(),0)
   assert.equal(await p.locator('button#runStage').getAttribute('aria-controls'),'runStagePicker')
@@ -24,7 +60,7 @@ async function coOp(p){
   assert.doesNotMatch(await p.textContent('#runOnline'),/用房號加入|四位房號/)
 }
 async function chooseStage(p,from,to){
-  const name=await p.inputValue('#runName')
+  const name=await p.inputValue('#mpName')
   const trigger=p.locator('#runStage'),picker=p.locator('#runStagePicker')
   assert.equal(await trigger.evaluate(b=>b.value),String(from))
   await trigger.tap()
@@ -49,7 +85,7 @@ async function chooseStage(p,from,to){
     document.getElementById('runStageName').textContent.includes(HomeRun.courseNames()[n-1])&&
     document.getElementById('runEnemies').textContent.includes(String(n+2)),to))
   assert.equal(await pageTab(p,0).getAttribute('aria-pressed'),'true')
-  assert.equal(await p.inputValue('#runName'),name)
+  assert.equal(await p.inputValue('#mpName'),name)
 }
 const wait=(p,fn,arg)=>p.waitForFunction(fn,arg,{timeout:23000,polling:65})
 const readSolo=p=>p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('homeRun.course.'))
@@ -332,10 +368,10 @@ async function copyInvite(p,code,invite){
 async function test(desk,a,b){
   const both=fn=>Promise.all([fn(a),fn(b)])
   const solo=await both(readSolo)
-  await a.fill('#runName','選關中的玩家')
+  await a.fill('#mpName','選關中的玩家')
   await chooseStage(a,1,19)
   await chooseStage(a,19,1)
-  await a.fill('#runName','Host')
+  await a.fill('#mpName','Host')
   console.log('PASS inline course picker, 19 thumbnails, selection, patrol counts and preserved nickname')
   await holdClaim(a,'star',6)
   await holdClaim(b,'ammo',1)
@@ -345,6 +381,7 @@ async function test(desk,a,b){
   assert.match(code,/^[1-9][0-9]{3}$/)
   assert((await a.innerText('#runRoomCode')).includes(code))
   assert(await a.isDisabled('#runStart'))
+  await joinedCard(a,code,'Host','我家',1)
   const link=await copyInvite(a,code,invite)
   const card=b.locator('#runRoomList a.mpRoomCard[href]')
   await card.waitFor({state:'visible'})
@@ -365,6 +402,20 @@ async function test(desk,a,b){
   assert.notEqual(others.me,me)
   assert.deepEqual(others.people.map(e=>e.name),['Host','Guest'])
   await wait(desk,()=>pcStatus().rooms.some(r=>r.mode==='adventure'&&r.people===2))
+  await both(p=>joinedCard(p,code,'Host','我家',2))
+  assert.equal(await b.inputValue('#mpName'),'Guest')
+  // Switching courses must update the existing room for both phones. No new
+  // invite, player rejoin or game restart should be required.
+  for(const [level,map] of [[12,'漫威太空站'],[1,'我家']]){
+    assert(await a.isEnabled('#runStage'))
+    assert(await b.isDisabled('#runStage'))
+    await tap(a,'runStage')
+    await a.tap('#runStagePicker button[data-course="'+level+'"]')
+    await both(p=>wait(p,n=>RunCrew.room?.phase==='lobby'&&RunCrew.room.level===n,level))
+    await both(p=>joinedCard(p,code,'Host',map,2))
+    await both(async p=>assert.equal(await p.evaluate(()=>RunCrew.room.invite),invite))
+  }
+  console.log('PASS shared portrait lobby, joined count and host-only course changes on both phones')
   await tap(a,'runStart')
   await both(p=>playing(p,1))
   assert.deepEqual(await both(p=>p.evaluate(()=>runState().lives)),[3,3])
@@ -515,6 +566,9 @@ async function test(desk,a,b){
   await tap(a,'runLeave')
   await wait(b,()=>RunCrew.room?.people.length===1&&RunCrew.room.host===RunCrew.room.me)
   assert(await b.isDisabled('#runStart'))
+  await roomControls(a)
+  assert.equal(await a.inputValue('#mpName'),'Host')
+  await joinedCard(b,code,'Guest','辦公室',1)
   // The room is still the same instance even though its host and stage
   // have changed. Opening the original link must not require another tap.
   await a.goto(link,{timeout:45000})
@@ -525,12 +579,19 @@ async function test(desk,a,b){
   assert(await a.isDisabled('#runStart'))
   assert(await b.isEnabled('#runStart'))
   assert.equal(await a.evaluate(()=>!!pcSession||!!mp.roomCode),false)
+  await both(p=>joinedCard(p,code,'Guest','辦公室',2))
   await tap(a,'runLeave')
   await wait(b,()=>RunCrew.room?.people.length===1)
   console.log('PASS original shared link opens the same room after host handover and next stage')
   await tap(b,'runLeave')
   await wait(desk,()=>pcStatus().online===0&&pcStatus().rooms.length===0)
   await both(p=>wait(p,()=>!RunCrew.connected&&G.phase==='menu'&&!HomeRun.active&&!document.body.classList.contains('runTogether')))
+  await both(p=>roomControls(p))
+  await b.tap('#gameShelf button[data-game="battle"]')
+  await b.waitForSelector('#mpCreate')
+  assert(await b.isVisible('#mpAvatarBtn')&&await b.isVisible('#mpGoChat'))
+  assert.equal(await b.inputValue('#mpName'),'Guest')
+  assert(await b.isHidden('#runCreate'))
   assert.deepEqual(await both(readSolo),solo)
   console.log('PASS next stage, revived teammate wins, return to waiting room, host succession and cleanup')
 

@@ -32,6 +32,7 @@ window.createRunDesk=function(options){
       people:Array.from(r.people.values(),({id,name})=>({id,name})),
       taken:[...r.taken.values()],killed:[...r.killed],out:[...r.out]
     };
+    if(r.rules===4&&r.phase==="lobby")state.canChangeLevel=true;
     if(r.rules===4&&r.phase!=="lobby"){
       if(bosses[r.level])state.bossHP=r.bossHP;
       if(r.cracked.size)state.cracked=[...r.cracked];
@@ -162,6 +163,13 @@ window.createRunDesk=function(options){
       return;
     }
     if(m.round!==r.round)return;
+    if(m.op==="level"){
+      if(r.rules!==4||r.phase!=="lobby")return;
+      if(p.id!==r.host)return error(c,"請等房主操作");
+      if(!int(m.level,1,19)||m.level===r.level)return;
+      r.level=m.level;
+      return changed(r);
+    }
     if(m.op==="ready"&&r.phase==="loading"){
       p.ready=true;
       if([...r.people.values()].every(q=>q.ready))play(r);

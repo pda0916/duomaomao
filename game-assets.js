@@ -47,7 +47,7 @@
   // Bootstrap HTML and game-assets.js are already running at this point.
   const modules=[
     ["arena.js",8571,"82e346760b856b6134cddcdbd21a8ab9e1fd90e13a21147a3bb4d50aaa477c8f"],
-    ["wifi.js",43973,"60c4f35faa11256b3193e5e997563ffb6e06f64a56f6be656a29a6828060b6f2"],
+    ["wifi.js",43973,"d216afb64eb8926f2791780f5925b5580c4e037f008cf4ea0c4a046755be634a"],
     ["wifi-game.js",19128,"8077ad382bdde0c6cd08ccb03371d892978460aae59275b55cd614c137028857"],
     ["wifi-link.js",11583,"050aed664591af97d0712c1cc7ee6badbc9769546f6e9af7ccdb97b033467777"],
     ["wifi-qr.js",4312,"38f8558f97a9e74c3a1089e00fbe5cefbbd2b30168294078d29481f1dd246451"],
@@ -62,9 +62,9 @@
     ["home-run.js",149230,"ed0167c156b59c46f09d91251f2ad817f9e461ff75e44c62005c49dd25855bab"],
     ["home-run-link.js",5234,"55e2bd27194ee33b29f0a64fb0f364c35690ffa7ab917c7e5b8bc5627d056e7a"],
     ["home-run-friends.js",20521,"cfa1d712c6369b6ea65773349813441210f8831c33e3958b98d978e6f133092a"],
-    ["home-run-coop.js",20770,"92cccb2d889f5c37c47a309790a875a636fd6ffae13de92f75753886d04d1807"],
+    ["home-run-coop.js",24451,"4004ff123d4e19e8865ffee77a728db4a3f2eaacb36d316cabfaa8009f2da345"],
     ["home-run-wifi.js",9854,"ec7033ae7db6b11e2b096dfb4a62c2fe9ba89b396d337c5e25f92e134c3e08da"],
-    ["server/home-run.js",10619,"5374cb44648e33d2cd426e40d809f02ceb7d532d846e48f33e674ee63f006b17"]
+    ["server/home-run.js",10926,"106565fd82b918e00c7d8ac591eb129236027c122fd245600b67527610e77a1c"]
   ];
   const scriptURLs=new Map(),temporary=new Map();
   const shellBytes=modules.reduce((n,row)=>n+row[1],0);
