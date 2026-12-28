@@ -114,6 +114,16 @@ async function examine(){
     MESH_COLLIDERS.length=0;
   }
   d.reset();events.length=0;currentBase="onepiece";
+  for(const footing of ["stone","metal"]){
+    MESH_COLLIDERS.push({minX:-1,maxX:1,minZ:-1,maxZ:1,maxY:0,footing,softLanding:true});
+    check(d.surface()===footing,"platform changed walking material");
+    d.cue("land",.81);now+=.03;d.cue("step");
+    check(events.length===1&&events[0].key==="wood"&&osc.at(-1).type==="sine","hard or repeated board landing");
+    now+=.2;d.cue("step");
+    check(events.length===2&&events[1].key===(footing==="stone"?"tile":"metal"),"missing normal step");
+    MESH_COLLIDERS.length=0;
+    d.reset();events.length=0;
+  }
   d.cue("land",1);
   check(events.length===2&&events.every(e=>e.key==="wood"),"wood landing lost its second contact");
   d.reset();currentBase="home";

@@ -143,6 +143,10 @@
     box.footing=shape===art.plinth?(label==="wood"||label==="tile"?label:"stone"):
       shape===art.book||shape===art.folder?"soft":shape===art.key||shape===art.ruler?"tile":
       shape===art.platform||shape===art.shuttle||shape===art.copier?"metal":"wood";
+    // Only jump impacts use the padded sound. Keep footsteps, visuals and
+    // collision geometry unchanged, including on the ship's tan platforms.
+    box.softLanding=shape===art.platform||shape===art.shuttle||shape===art.challengeDeck||
+      (shape===art.plinth&&currentBase==="onepiece");
     return {obj,box};
   }
   function sign(x,y,z,dir){
@@ -1845,10 +1849,21 @@
       (won?"\n累計 "+r.score+" 分　·　下一關 "+r.lives+" 命"+(r.ammo?"　·　連發 "+Math.ceil(r.ammo)+" 秒":""):""));
     return nextEntry(r);
   }
+  // Co-located stars, refills and checkpoints can all be reached in one jump.
+  // Combine their sounds without batching or delaying the actual rewards.
+  function recentPickupCue(r,seconds){
+    return r.pickupCueAt!=null&&r.time-r.pickupCueAt<=seconds&&
+      Math.hypot(playerPos.x-r.pickupCueX,playerPos.z-r.pickupCueZ)<1.1;
+  }
+  function pickupCue(r){
+    const play=!recentPickupCue(r,.22);
+    r.pickupCueAt=r.time;r.pickupCueX=playerPos.x;r.pickupCueZ=playerPos.z;
+    return play;
+  }
   function collect(r){
     // Pickups stay hidden through respawns. Award each threshold once, even at full starting lives.
     r.stars++;
-    window.DetailAudio?.cue?.("star",r.stars/total);
+    const play=pickupCue(r);
     if((r.stars+r.credit)%starsPerLife===0){
       r.lives++;
       r.bonusFor=2;
@@ -1856,7 +1871,9 @@
       burst(playerPos.clone(),aqua,16,1.1);
       tone(800,1480,.24,"sine",.22);
       if(!window.DetailAudio?.cue?.("life",1))combatSound("shield",null,.27,1.32);
-    }else tone(720+r.stars*40,1150+r.stars*40,.14,"sine",.15);
+    }else if(play&&!window.DetailAudio?.cue?.("star",r.stars/total)){
+      tone(720+r.stars*40,1150+r.stars*40,.14,"sine",.15);
+    }
     hud();
   }
   function spring(r){
@@ -2454,8 +2471,10 @@
       r.ammo+=refillSeconds;
       showAmmo(r);
       burst(item.obj.position.clone(),aqua,10,.8);
-      tone(360,680,.07,"triangle",.16);
-      tone(710,1330,.12,"sine",.14,.065);
+      if(pickupCue(r)){
+        tone(360,680,.07,"triangle",.16);
+        tone(710,1330,.12,"sine",.14,.065);
+      }
       if(r.tip<1||r.number<=2)tip("連發 +"+refillSeconds+" 秒，按住可連射",1.8);
     }
   }
@@ -2921,8 +2940,11 @@
         if(Math.abs(p.x-x)<1.32&&Math.abs(p.z-z)<1.27&&Math.abs(p.y-y)<.04){
           r.checkpoint=r.checks[i];r.at=i+1;
           pulse(r,p,0x79ffa2);
-          burst(p.clone(),aqua,16,1.15);tone(578,966,.25,"sine",.13);
-          combatSound("shield",null,.16,1.18);
+          burst(p.clone(),aqua,16,1.15);
+          if(!recentPickupCue(r,.55)){
+            tone(578,966,.25,"sine",.13);
+            combatSound("shield",null,.16,1.18);
+          }
           tip(r.hints[i],2.1);
           break;
         }
