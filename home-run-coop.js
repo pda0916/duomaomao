@@ -74,23 +74,45 @@
     if(link)return;
     wifi=local;
     panel.innerHTML='<div class="runLine"><label for="runName">暱稱</label><input id="runName" maxlength="12" autocomplete="off" placeholder="輸入暱稱"></div>'+
-      '<label class="soloMapChange runStageCard"><img alt="" id="runStagePhoto"><span><b id="runStageName"></b><small id="runEnemies"></small></span>'+
-      '<select id="runStage" aria-label="選擇起點關卡"></select><span>換關卡</span></label>'+
+      '<button type="button" id="runStage" class="soloMapChange" aria-expanded="false" aria-controls="runStagePicker">'+
+      '<img alt="" id="runStagePhoto"><span><b id="runStageName"></b><small id="runEnemies"></small></span><span>換關卡</span></button>'+
+      '<div id="runStagePicker" hidden role="group" aria-label="選擇起點關卡"></div>'+
       '<p class="runNote">'+(wifi?"2～4 人 · 同一個 Wi-Fi，連網搜尋房間":"2～4 人 · 房主可任選 19 關")+'</p>'+
       '<button class="runWide runPrimary" id="runCreate">建立合作房間</button>'+
       '<section class="runFind"><h3>加入房間<span id="runRoomCount"></span></h3>'+
       '<div id="runRoomList" aria-live="polite"></div></section>';
     $("runName").value=$("mpName").value.trim();
-    const names=HomeRun.courseNames(),stage=$("runStage");
-    names.forEach((name,i)=>stage.add(new Option("1-"+(i+1)+"　"+name+" · "+(i+3)+" 隻小鬼",i+1)));
-    stage.value=String(runLobby.level);
-    stage.onchange=()=>{
-      const n=runLobby.level=Number(stage.value);
+    const names=HomeRun.courseNames(),stage=$("runStage"),picker=$("runStagePicker");
+    function showStage(n){
+      stage.value=String(n);
       $("runStageName").textContent="1-"+n+"　"+names[n-1];
       $("runStagePhoto").src=HomeRun.courseThumb(n);
       $("runEnemies").textContent=(n+2)+" 隻小鬼";
+    }
+    function collapse(){
+      stage.setAttribute("aria-expanded","false");
+      picker.hidden=true;
+      stage.focus({preventScroll:true});
+      sheet.scrollIntoView({block:"start"});
+    }
+    showStage(runLobby.level);
+    stage.onclick=()=>{
+      if(!picker.hidden)return collapse();
+      const choices=names.map((name,i)=>({
+        id:i+1,name,thumb:HomeRun.courseThumb(i+1),badge:"1-"+(i+1),note:(i+3)+" 隻小鬼"
+      }));
+      picker.replaceChildren(mapChoiceGrid(choices,runLobby.level,item=>{
+        runLobby.level=item.id;
+        showStage(item.id);
+        collapse();
+      },"course"));
+      picker.hidden=false;
+      stage.setAttribute("aria-expanded","true");
+      stage.scrollIntoView({block:"start"});
     };
-    stage.onchange();
+    picker.onkeydown=e=>{
+      if(e.key==="Escape"&&!picker.hidden){e.preventDefault();collapse()}
+    };
     $("runCreate").onclick=()=>connect(true);
     $("runRefresh").onclick=()=>{
       if(wifi)RunWifi.refresh();else campaignTransport.sync();
@@ -107,7 +129,7 @@
     if(!name){status("請先輸入暱稱");$("runName").focus();return}
     ensureAudio();
     $("mpName").value=name;mpEnsureName();
-    const level=Number($("runStage").value);
+    const level=runLobby.level;
     panel.hidden=true;$("runRefresh").hidden=true;
     status(host?"正在建立房間…":"正在加入合作房間…");
     const session=(wifi?RunWifi:RunLink).connect(m=>{

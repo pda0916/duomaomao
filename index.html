@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" async src="arena.js?v=1219-407"></script>
+<script id="arenaLoader" async src="arena.js?v=1219-408"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-407">
+<meta name="build-version" content="1219-408">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -538,7 +538,7 @@ if(!wifiEntry){
     const script=document.createElement("script");
     script.async=true;
     script.fetchPriority="low";
-    script.src="game-assets.js?v=1219-407";
+    script.src="game-assets.js?v=1219-408";
     document.head.append(script);
   }
   window.assetBoot={invite,menuReady,failed:()=>problem(true)};
@@ -1511,7 +1511,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-407</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-408</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -2353,7 +2353,7 @@ body.homeRun #hud #btnClimb.reachable{box-shadow:0 0 0 3px #ffdf80,0 0 14px #ffb
 #runReady::backdrop{background:#040826bd}
 #runReady h2{font-size:21px;color:#90f9d9;margin:12px 0}
 #runReady p{font-size:14px;color:#dbe6ff}
-#runOnline :is(button:not(.mpRoomCard),input),#runRetry,#runClose,#runRefresh{color:inherit;font:800 16px/1.3 system-ui;outline-offset:2px;border-radius:15px;border:1px solid #69759c96;background:#111b38;min-width:0;min-height:46px;padding:10px 12px;touch-action:manipulation;box-sizing:border-box}
+#runOnline :is(.runWide,.runInvite button,input),#runRetry,#runClose,#runRefresh{color:inherit;font:800 16px/1.3 system-ui;outline-offset:2px;border-radius:15px;border:1px solid #69759c96;background:#111b38;min-width:0;min-height:46px;padding:10px 12px;touch-action:manipulation;box-sizing:border-box}
 #runRefresh{font-size:14px;border:none;color:#a2efd9;background:#2a3a5a;padding:7px 12px;min-height:42px}
 #runModes .gameBrief{margin-top:14px}
 #runSolo:has(+ [hidden]){grid-column:1/-1}
@@ -2362,15 +2362,25 @@ body.homeRun #hud #btnClimb.reachable{box-shadow:0 0 0 3px #ffdf80,0 0 14px #ffb
 #runMapList .mapPick>span{font-size:14px;text-align:left}
 #runMapList .mapPick b{font-size:13px;color:#93f6d5;margin-right:6px}
 #runMapList .mapTag{font-size:12px;margin-top:3px}
-#runMode .runStageCard{position:relative;box-sizing:border-box}
-#runMode .runStageCard b{overflow-wrap:anywhere}
-#runMode .runStageCard:focus-within{outline:2px solid #ffda87}
-#runStage{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
+#runStage{scroll-margin-top:10px;box-sizing:border-box}
+#runStage b{word-break:keep-all;overflow-wrap:anywhere}
+#runStagePhoto{flex:none}
+#runStagePicker button{position:relative;touch-action:pan-y}
+#runStagePicker button b{position:absolute;top:4px;left:4px;padding:2px 6px;border-radius:8px;background:#0b1534e6;color:white;font:800 12px/1.3 system-ui}
+#runStagePicker .sel b{background:#ffca61;color:#2b1b00}
+#runStagePicker button span{padding:7px 1px 8px}
+#runStagePicker img{height:auto;aspect-ratio:1.55}
+@media(max-width:369px){
+  #runStagePicker .fieldChoices{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #runStagePhoto{width:48px;height:42px}
+  #runStage b{font-size:14px;line-height:1.25}
+  #menuWrap #runStage{gap:7px}
+}
 #runMode #runOnline .runPrimary{border:0;background:#81efd0;color:#0b342f}
 #runMode .runNote{font-size:14px;line-height:1.4;margin:7px 0;color:#c3d4ee}
 @media(max-width:360px){#runMode .soloMapChange img{width:48px;height:42px}#runMode .soloMapChange{gap:6px}#runMode .soloMapChange b{font-size:14px}#runMode .soloMatch span{font-size:12px}#runMode .soloSides button{font-size:14px}}
 #runMode .runLine{gap:8px;margin:9px 0}
-#runMode .runLine input,#runMode .runLine select{flex:1;width:100%}
+#runMode .runLine input{flex:1;width:100%}
 #runMode .runLine label{font-weight:750;font-size:15px;color:#bbcaf2}
 #runMode .runWide{display:block;width:100%;margin-top:12px}
 #runMode .runRoomTitle{margin:14px 0 7px;color:#97fbe1;font-size:16px;font-weight:800}
@@ -21313,7 +21323,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=name+".js?v=1219-407";
+    script.src=name+".js?v=1219-408";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -23861,6 +23871,31 @@ function syncSoloMap(){
     $(prefix+"MapPhoto").src=w.thumb;
   }
 }
+// The same thumbnail grid serves the room, solo and adventure pickers.
+function mapChoiceGrid(items,picked,choose,key="map"){
+  const row=document.createElement("div");
+  row.className="fieldChoices"+(items[0]?.battleOnly?" bigFields":"");
+  for(const item of items){
+    const b=document.createElement("button"),title=document.createElement("span");
+    b.type="button";b.dataset[key]=item.id;
+    b.classList.toggle("sel",picked===item.id);
+    b.setAttribute("aria-pressed",String(picked===item.id));
+    if(item.thumb){
+      const img=document.createElement("img");img.src=item.thumb;img.alt="";b.append(img);
+    }
+    if(item.badge){
+      const badge=document.createElement("b");badge.textContent=item.badge;b.append(badge);
+    }
+    title.textContent=item.name;b.append(title);
+    const detail=item.battleOnly?item.tag.split("・")[0]:item.note;
+    if(detail){
+      const note=document.createElement("small");note.textContent=detail;b.append(note);
+    }
+    b.onclick=()=>choose(item);
+    row.append(b);
+  }
+  return row;
+}
 function roomMapChoices(box,battle,picked,choose){
   const key=box.id==="mpRoomMapPicker"?"room":battle?"solo":"classic";
   const random=key==="room"?pcLobbyView().shuffleMap:shuffleMaps[key];
@@ -23875,22 +23910,7 @@ function roomMapChoices(box,battle,picked,choose){
     if(battle){
       const title=document.createElement("strong");title.textContent=label;box.append(title);
     }
-    const row=document.createElement("div");row.className="fieldChoices"+(worlds[0]?.battleOnly?" bigFields":"");
-    for(const w of worlds){
-      const b=document.createElement("button"),title=document.createElement("span");
-      b.type="button";b.dataset.map=w.id;b.className=picked===w.id?"sel":"";
-      b.setAttribute("aria-pressed",String(picked===w.id));
-      if(w.thumb){
-        const img=document.createElement("img");img.src=w.thumb;img.alt="";b.append(img);
-      }
-      title.textContent=w.name;b.append(title);
-      if(w.battleOnly){
-        const note=document.createElement("small");note.textContent=w.tag.split("・")[0];b.append(note);
-      }
-      b.onclick=()=>choose(w);
-      row.append(b);
-    }
-    box.append(row);
+    box.append(mapChoiceGrid(worlds,picked,choose));
   };
   const all=Object.values(stationMaps);
   if(battle)add("對戰專用　32 × 24 公尺",all.filter(w=>w.battleOnly));
@@ -26503,7 +26523,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-407）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-408）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -33955,21 +33975,21 @@ window.assetBoot?.menuReady()
 enterRunInvite()
 })()
 </script>
-<script src="water-bank.js?v=1219-407" async></script>
-<script src="scene-audio.js?v=1219-407" async></script>
-<script src="scene-bank.js?v=1219-407" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-407" media="print" onload="this.media='all'">
-<script src="wifi-game.js?v=1219-407" defer></script>
-<script src="wifi-offline.js?v=1219-407" defer></script>
-<script src="wifi-link.js?v=1219-407" defer></script>
-<script src="wifi.js?v=1219-407" defer></script>
+<script src="water-bank.js?v=1219-408" async></script>
+<script src="scene-audio.js?v=1219-408" async></script>
+<script src="scene-bank.js?v=1219-408" async fetchpriority="low"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-408" media="print" onload="this.media='all'">
+<script src="wifi-game.js?v=1219-408" defer></script>
+<script src="wifi-offline.js?v=1219-408" defer></script>
+<script src="wifi-link.js?v=1219-408" defer></script>
+<script src="wifi.js?v=1219-408" defer></script>
 
 
 
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-407";
+  var BUILD="1219-408";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

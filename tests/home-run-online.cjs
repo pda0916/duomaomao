@@ -16,9 +16,38 @@ async function coOp(p){
   await pageTab(p,0).tap()
   await p.waitForSelector('#runCreate')
   assert.equal(await pageTab(p,0).getAttribute('aria-pressed'),'true')
-  assert.equal(await p.locator('#runStage option:enabled').count(),19)
+  assert.equal(await p.locator('#runOnline select').count(),0)
+  assert.equal(await p.locator('button#runStage').getAttribute('aria-controls'),'runStagePicker')
+  assert.equal(await p.getAttribute('#runStage','aria-expanded'),'false')
+  assert(await p.isHidden('#runStagePicker'))
   assert.equal(await p.locator('#runOnline :is(#runJoinCode,#runJoin,input[inputmode="numeric"])').count(),0)
   assert.doesNotMatch(await p.textContent('#runOnline'),/用房號加入|四位房號/)
+}
+async function chooseStage(p,from,to){
+  const name=await p.inputValue('#runName')
+  const trigger=p.locator('#runStage'),picker=p.locator('#runStagePicker')
+  assert.equal(await trigger.evaluate(b=>b.value),String(from))
+  await trigger.tap()
+  await picker.waitFor({state:'visible'})
+  assert.equal(await trigger.getAttribute('aria-expanded'),'true')
+  const cards=picker.locator('.fieldChoices button[data-course]:enabled')
+  assert.equal(await cards.count(),19)
+  assert.deepEqual(await cards.evaluateAll(buttons=>buttons.map(b=>{
+    const n=Number(b.dataset.course),label=b.textContent.replace(/\s/g,'')
+    return [n,b.classList.contains('sel'),b.getAttribute('aria-pressed'),
+      b.querySelector('img')?.getAttribute('src')===HomeRun.courseThumb(n),
+      label.includes(HomeRun.courseNames()[n-1].replace(/\s/g,'')),
+      label.includes(String(n)),label.includes((n+2)+'隻小鬼')]
+  })),Array.from({length:19},(_,i)=>[i+1,i+1===from,String(i+1===from),true,true,true,true]))
+  await picker.locator('button[data-course="'+to+'"]').tap()
+  await picker.waitFor({state:'hidden'})
+  assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+  assert.equal(await trigger.evaluate(b=>b.value),String(to))
+  assert(await p.evaluate(n=>document.getElementById('runStagePhoto').getAttribute('src')===HomeRun.courseThumb(n)&&
+    document.getElementById('runStageName').textContent.includes(HomeRun.courseNames()[n-1])&&
+    document.getElementById('runEnemies').textContent.includes(String(n+2)),to))
+  assert.equal(await pageTab(p,0).getAttribute('aria-pressed'),'true')
+  assert.equal(await p.inputValue('#runName'),name)
 }
 const wait=(p,fn,arg)=>p.waitForFunction(fn,arg,{timeout:23000,polling:65})
 const readSolo=p=>p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('homeRun.course.'))
@@ -194,10 +223,11 @@ async function copyInvite(p,code,invite){
 async function test(desk,a,b){
   const both=fn=>Promise.all([fn(a),fn(b)])
   const solo=await both(readSolo)
-  assert.equal(await a.inputValue('#runStage'),'1')
-  await a.selectOption('#runStage','19')
-  assert.equal(await a.inputValue('#runStage'),'19')
-  await a.selectOption('#runStage','1')
+  await a.fill('#runName','選關中的玩家')
+  await chooseStage(a,1,19)
+  await chooseStage(a,19,1)
+  await a.fill('#runName','Host')
+  console.log('PASS inline course picker, 19 thumbnails, selection, patrol counts and preserved nickname')
   await holdClaim(a,'star',6)
   await holdClaim(b,'ammo',1)
   await tap(a,'runCreate')
@@ -379,14 +409,17 @@ async function test(desk,a,b){
   // Skipping straight to the final map must not require solo clears, nor
   // unlock anything in the solo save for either the host or their guest.
   await both(coOp)
+  await chooseStage(a,1,2)
   await pageTab(a,2).tap()
   const maps=a.locator('#runMapList [data-course]')
   await maps.first().waitFor({state:'visible'})
   assert.equal(await maps.count(),19)
+  assert.equal(await a.locator('#runMapList .mapChip.sel [data-course]').getAttribute('data-course'),'2')
   await a.tap('#runMapList [data-course="19"]')
   await a.waitForSelector('#runCreate')
   assert.equal(await pageTab(a,0).getAttribute('aria-pressed'),'true')
-  assert.equal(await a.inputValue('#runStage'),'19')
+  assert.equal(await a.locator('#runStage').evaluate(b=>b.value),'19')
+  assert.match(await a.innerText('#runStageName'),/無限城/)
   await tap(a,'runCreate')
   await wait(a,()=>RunCrew.room?.phase==='lobby'&&RunCrew.room.level===19)
   const finaleRoom=b.locator('#runRoomList .mpRoomCard').filter({hasText:await a.innerText('#runRoomCode')})
