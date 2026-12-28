@@ -1656,15 +1656,12 @@
   function open(){
     const best=read(),{n:current,loop,entry:carry}=soloProgress(best);
     function status(n,entry){
-      if(!entry)return "通過 1-"+(n-1)+" 解鎖";
       const record=n===1?best:read(n);
-      const note=!loop&&current===n?"目前進度":record.won?"過關 ★ "+record.stars+"/"+total:"接續冒險";
-      return note+"　"+(entry.lives??startingLives)+" 命";
+      const note=!loop&&current===n?"目前進度":record.won?"過關 ★ "+record.stars+"/"+total:"未過關";
+      return note+"　"+(entry?.lives??startingLives)+" 命";
     }
-    $("runHomeRecord").textContent=status(1,{lives:startingLives});
-    const office=continuation(2,best);
-    $("runOffice").disabled=!office;
-    $("runOfficeRecord").textContent=status(2,office);
+    $("runHomeRecord").textContent=status(1);
+    $("runOfficeRecord").textContent=status(2,continuation(2,best));
     for(let n=3;n<=last;n++){
       const [map,name]=courses[n],entry=continuation(n,best);
       let button=$("runCourse"+n);
@@ -1673,13 +1670,9 @@
         button.type="button";button.className="runChoice";button.id="runCourse"+n;button.dataset.course=n;
         button.innerHTML='<img alt=""><span><strong><b>1-'+n+'</b> '+name+'</strong><small></small></span><i aria-hidden="true">›</i>';
         button.querySelector("img").src=stationMaps[map].thumb;
-        button.onclick=()=>{
-          const carry=continuation(n);
-          if(carry){$("runPicker").close();start(n,carry)}
-        };
+        button.onclick=()=>selectCourse(n);
         courseList.append(button);
       }
-      button.disabled=!entry;
       button.querySelector("small").textContent=status(n,entry);
     }
     const previous=picker.querySelector('[aria-current="step"]');
@@ -1698,13 +1691,15 @@
     $("runPicker").close();
     start(1,read().nextRound);
   };
-  $("runHome").onclick=()=>{$("runPicker").close();start()};
-  $("runOffice").onclick=()=>{
-    $("runPicker").close();
-    const carry=continuation();
-    if(carry)start(2,carry);else start();
-  };
-  function start(number=1,carry=null,previous=currentBase,team=null,trial=false){
+  function selectCourse(n){
+    const best=read(),progress=soloProgress(best);
+    const entry=n===1?null:continuation(n,best);
+    picker.close();
+    start(n,entry,currentBase,null,false,progress.loop||n!==progress.n);
+  }
+  $("runHome").onclick=()=>selectCourse(1);
+  $("runOffice").onclick=()=>selectCourse(2);
+  function start(number=1,carry=null,previous=currentBase,team=null,trial=false,freePick=false){
     if(level||G.phase!=="menu"||mp.roomCode||pcSession)return;
     ensureAudio();
     cancelGameAssets();
@@ -1714,7 +1709,7 @@
     resetCommon();
     const root=new THREE.Group();
     root.name="home-run-"+number;
-    level={root,previous,office,number,carry,name,team,waiting:!!team,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
+    level={root,previous,office,number,carry,name,team,freePick,waiting:!!team,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
       ammo:Number.isFinite(carry?.ammo)?Math.max(0,carry.ammo):0,
       shots:[],shotKills:0,fireAt:0,warningAt:0,airTime:0,
       lives:carry?.lives??startingLives,credit:carry?.credit??0,score:carry?.score??0,flagScore:0,pole:null,bonusFor:0,stomps:0,
@@ -1773,20 +1768,25 @@
       hud();
       record.bestFlag=Math.max(old.bestFlag||0,r.flagScore);
       const carry=nextEntry(r);
-      // Replaying a course uses its entry snapshot, never its previous payout.
-      const progress=read(),entries={};
-      for(let i=3;i<=r.number;i++)entries[i]=continuation(i,progress);
-      if(r.number<last)entries[r.number+1]=carry;
-      const state={entries,nextRound:r.number===last?carry:null};
-      if(r.number===1)Object.assign(record,state,{officeEntry:carry});
-      const saved=save(record,r.number)&&(r.number===1||save(state));
+      // Free picks earn real course records without skipping or rolling back the main run.
+      let saved;
+      if(r.freePick){
+        saved=save(record,r.number);
+      }else{
+        const progress=read(),entries={};
+        for(let i=3;i<=r.number;i++)entries[i]=continuation(i,progress);
+        if(r.number<last)entries[r.number+1]=carry;
+        const state={entries,nextRound:r.number===last?carry:null};
+        if(r.number===1)Object.assign(record,state,{officeEntry:carry});
+        saved=save(record,r.number)&&(r.number===1||save(state));
+      }
       const bonus=earned+Math.floor((r.stars+r.credit)/starsPerLife)+(r.bonus.taken&&r.bonus.kind==="life"?1:0);
       text=(r.flagScore===maxFlagScore?"登頂":"旗桿")+" +"+r.flagScore+" 分　·　累計 "+r.score+" 分\n"+text;
       text+="\n"+current.toFixed(1)+" 秒　·　"+(saved?"最高 ★ "+best+"/10":"本次未能儲存");
       text+="\n"+(bonus?"獎勵 +"+bonus+" 命　":"")+"再 "+(scorePerLife-r.score%scorePerLife)+" 分或 "+(starsPerLife-carry.credit)+" 星 +1 命";
       if(r.ammo)text+="　·　連發 "+Math.ceil(r.ammo)+" 秒";
     }else{
-      save({officeEntry:null,entries:{},nextRound:null});
+      if(!r.freePick)save({officeEntry:null,entries:{},nextRound:null});
       text="累計 "+r.score+" 分　·　"+text+"\n從第一關起點重新挑戰，恢復 "+startingLives+" 條命。";
     }
     updateRunBadge();
@@ -3038,12 +3038,12 @@
     restoreStage(r);G.climb=false;G.climbBox=null;G.climbPole=null;
     if(restoreMap&&r.previous!==currentBase)applyMap(r.previous,null,false,true);
   }
-  function changeTo(number,carry){
-    const previous=level.previous,trial=level.trial;
+  function changeTo(number,carry,freePick=level.freePick){
+    const {previous,trial}=level;
     exit(false);
     stopMapBgm();
     G.phase=G.mode="menu";
-    start(number,carry,previous,null,trial);
+    start(number,carry,previous,null,trial,freePick);
   }
   $("runNext").onclick=()=>{
     if(level?.team)return level.team.command("next");
@@ -3053,7 +3053,7 @@
   function restart(){
     if(level?.team)return level.team.command("retry");
     if(G.won)changeTo(level.number,level.carry);
-    else changeTo(1,null);
+    else changeTo(1,null,false);
   }
   window.HomeRun={start,open,fire,aimAt,centerAim,beginAim,cancelAim,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
     teamResult,resolvePickup,resolveBoss,courseNames:()=>courses.slice(1).map(c=>c[1]),

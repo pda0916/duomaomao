@@ -266,12 +266,13 @@ async function test(browser,width,height){
     await tap('menuBack')
   }
   // An older save finished course 7 and offered a new loop. The same
-  // entry now belongs to 8, with later stages still locked.
+  // entry now belongs to 8, with later stages open for a fresh start.
   await p.evaluate(()=>{
     const save=JSON.parse(localStorage.getItem('homeRun.course.1'))
     for(let n=8;n<=19;n++)delete save.entries[n]
     save.nextRound={score:35000,lives:6,credit:7}
     localStorage.setItem('homeRun.course.1',JSON.stringify(save))
+    for(let n=8;n<=19;n++)localStorage.removeItem('homeRun.course.'+n)
   })
   await tap('adventureEntry')
   await tap('runContinue')
@@ -280,8 +281,28 @@ async function test(browser,width,height){
   assert.equal(await p.textContent('#runCleared'),'本輪已過 7/19 關')
   assert.equal(await p.textContent('#runFirstName'),'1-8 鋼鐵倉庫')
   assert.equal(await p.getAttribute('#runCourse8','aria-current'),'step')
-  assert(await p.isDisabled('#runCourse9'))
-  assert.equal(await p.locator('#runPicker .runChoice').count(),19)
+  assert.equal(await p.locator('#runPicker .runChoice:enabled').count(),19)
+  assert.match(await p.textContent('#runCourse9'),/未過關.*3 命/)
+  const originalRun=await p.evaluate(()=>localStorage.getItem('homeRun.course.1'))
+  await tap('runCourse9')
+  for(let attempt=0;attempt<2;attempt++){
+    const start=await step()
+    assert.deepEqual([start.number,start.lives,start.score,start.ammo],[9,3,0,0])
+    await summit(5000,3)
+    await tap(attempt?'runNext':'btnAgain')
+  }
+  const following=await step()
+  assert.deepEqual([following.number,following.lives,following.score],[10,3,5000])
+  await summit(10000,4)
+  assert.equal(await p.evaluate(()=>localStorage.getItem('homeRun.course.1')),originalRun)
+  assert.deepEqual(await p.evaluate(()=>[8,9,10,11].map(n=>!!runSoloData.read(n).won)),[false,true,true,false])
+  await tap('btnEndMenu')
+  await tap('adventureEntry')
+  await tap('runContinue')
+  await p.waitForSelector('#runPicker[open]')
+  assert.equal(await p.getAttribute('#runCourse8','aria-current'),'step')
+  assert.match(await p.textContent('#runCourse9'),/過關 ★/)
+  console.log('PASS direct 9, retry and 10 record only played stages and preserve the existing run')
   await tap('runCourse8')
   const resumed=await step()
   assert.deepEqual([resumed.number,resumed.map,resumed.score,resumed.lives],[8,'harbor',35000,6])
