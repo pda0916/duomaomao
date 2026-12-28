@@ -536,6 +536,48 @@ async function run(){
       console.log('PASS',width,height,'Home spawn, lives',lifeSize.join('×'),'HUD, hit and fall notices, input lock, four directions, 360° look, two-thumb jump and firing, stacked 30 s pickups, hold, release, pause, respawn and expiry, blaster grip, barrel launch, shot facing, climb, keyboard, lobby restore')
     }
     assert.deepEqual(scripts.sort(),['home-run-art.js','home-run.js'],'Load once, even after replay')
+    // The shelf counts historical records. Only the active run determines the
+    // highlighted chapter, starting lives and score, even after a replay.
+    await p.evaluate(()=>{
+      const entry=n=>({lives:3+Math.floor(n/2),score:3600*(n-1),credit:0,ammo:0})
+      localStorage.setItem('homeRun.course.1',JSON.stringify({won:true,stars:8,officeEntry:entry(2),
+        entries:{3:entry(3),4:entry(4),5:entry(5),6:entry(6),7:entry(7)}}))
+      for(let i=2;i<=6;i++)localStorage.setItem('homeRun.course.'+i,JSON.stringify({won:true,stars:10}))
+    })
+    for(const [width,height] of [[320,510],[390,675]]){
+      await p.setViewportSize({width,height})
+      await tap('adventureEntry')
+      assert.equal(await p.textContent('#runBest'),'單人 6/19 ★58')
+      assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 58 / 190')
+      assert.equal(await p.textContent('#runCleared'),'本輪已過 6/19 關')
+      assert.equal(await p.textContent('#runFirstName'),'1-7 台北 101')
+      assert.equal(await p.textContent('#runFirstStats'),'6 命 · 9 隻小鬼 · 21,600 分')
+      assert(await p.evaluate(()=>$('runFirstPhoto').src===stationMaps.taipei.thumb&&
+        $('runFirstMap').scrollWidth<=$('runFirstMap').clientWidth&&$('runContinue').getBoundingClientRect().bottom<=innerHeight))
+      await tap('runFirstMap')
+      await p.waitForSelector('#runPicker[open]')
+      assert.equal(await p.locator('#runPicker [aria-current=step]').getAttribute('id'),'runCourse7')
+      assert(await p.isDisabled('#runCourse8'))
+      assert(await p.isHidden('#runCatalog'))
+      await tap('runCancel')
+    }
+    for(const [office,name,stage] of [[{lives:4,score:5000},'1-2 辦公室','runOffice'],[null,'1-1 我家','runHome']]){
+      await p.evaluate(officeEntry=>{
+        const key='homeRun.course.1'
+        localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)),officeEntry,entries:{}}))
+      },office)
+      await tap('adventureEntry')
+      assert.equal(await p.textContent('#runFirstName'),name)
+      assert.equal(await p.textContent('#runCleared'),'本輪已過 '+(office?1:0)+'/19 關')
+      assert.equal(await p.isVisible('#runContinue'),!!office)
+      assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 58 / 190')
+      await tap('runFirstMap')
+      assert.equal(await p.locator('#runPicker [aria-current=step]').getAttribute('id'),stage)
+      assert.equal(await p.isDisabled('#runOffice'),!office)
+      await tap('runCancel')
+    }
+    await p.evaluate(()=>{for(let i=2;i<=6;i++)localStorage.removeItem('homeRun.course.'+i)})
+    console.log('PASS solo saves, picker, historical stars, replay, lost lives and small portrait')
     // Reload as a returning player. Check Office both over an existing office
     // scene and over a different lobby map, without completing the route here.
     await p.evaluate(()=>localStorage.setItem('homeRun.course.1',JSON.stringify({won:true,stars:6})))
@@ -556,6 +598,8 @@ async function run(){
       await quit()
       await game('adventure','runContinue')
       await p.waitForSelector('#runPicker',{state:'visible'})
+      assert.equal(await p.textContent('#runFirstName'),'1-2 辦公室')
+      assert.equal(await p.getAttribute('#runOffice','aria-current'),'step')
       for(const id of ['runHome','runOffice','runCancel'])await target(id)
       await tap('runCancel')
       assert(await p.isHidden('#runPicker')&&await p.isVisible('#gameShelf'))

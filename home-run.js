@@ -3,42 +3,11 @@
 (()=>{
   "use strict";
   if(window.HomeRun)return;
-  const KEY="homeRun.course.",total=10,startingLives=3,starsPerLife=20;
+  const {courses,last,total,startingLives,read,save,continuation,progress:soloProgress}=runSoloData;
+  const starsPerLife=20,refillSeconds=30;
   const poleHeight=3.6,maxFlagScore=5000,scorePerLife=10000;
   const gold=[0xffb425,0xffef83,0xffffff],aqua=[0x64ecd5,0xd9faff,0xffffff];
-  const courses=[
-    null,["home","我家","前跳上吧台，滑動畫面環看"],
-    ["office2","辦公室","跳上數字鍵，小心 2 號鍵"],
-    ["park","雨林遺跡","跳到石台，貼石門按爬再往上推"],
-    ["canyon","黃沙古城","沿著箭頭攻上古城拱廊"],
-    ["yangmei","楊梅夜市","跳過攤棚，繞夜市一圈"],
-    ["market","鐘樓小鎮","跟著箭頭，跳上街屋"],
-    ["taipei","台北 101","穿過空橋，爬上 101"],
-    ["harbor","鋼鐵倉庫","穿梭貨櫃，爬上高台"],
-    ["bunker","血戰迴廊","沿磚牆前進，留意轉角的小鬼"],
-    ["marvelhq","漫威總部","穿越大廳，攻上二樓"],
-    ["marvelcity","漫威城市","越過街道，爬上大樓"],
-    ["marvelspace","漫威太空站","沿甲板躍上太空站"],
-    ["vale","寶可夢道館","繞行道館，爬上展台"],
-    ["onepiece","海賊王","登上甲板，找出航道"],
-    ["budokai","天下一武道會","跨過擂台，爬上高牆"],
-    ["sanctuary","天神殿","穿過神殿，避開巡邏的小鬼"],
-    ["hunter","友克鑫市","越過市街，留意高處的小鬼"],
-    ["mugen","無限列車","爬上站房，跳上車頂"],
-    ["infinity","無限城","穿越三層迴廊，挑戰最後的旗桿"]
-  ];
-  const last=courses.length-1,refillSeconds=30;
   let level=null;
-  function read(number=1){
-    try{
-      const data=JSON.parse(localStorage.getItem(KEY+number));
-      // Preserve the previous room's record separately, including its choice of outfit.
-      return data||{slot:JSON.parse(localStorage.getItem("homeRun.1"))?.slot};
-    }catch{return {}}
-  }
-  function save(change,number=1){
-    try{localStorage.setItem(KEY+number,JSON.stringify({...read(number),...change}));return true}catch{return false}
-  }
   function tip(message,seconds=2){
     $("runTip").textContent=message;
     level.tip=seconds;
@@ -1152,28 +1121,23 @@
     holdBlaster(r);
     r.ready=null;resetSight();
   }
-  function continuation(n=2,best=read()){
-    if(!best.won||best.officeEntry===null)return null;
-    if(n===2)return best.officeEntry??{lives:startingLives,credit:0,score:0};
-    // A completed two-course save continues directly at the first new map.
-    if(n===3&&!best.entries)return best.nextRound;
-    // The former finale unlocked a new round. Carry that win into chapter 8.
-    if(n===8&&best.entries&&!best.entries[8])return best.nextRound;
-    return best.entries?.[n];
-  }
   function nextEntry(r){
     return {lives:r.lives,credit:(r.credit+r.stars)%starsPerLife,score:r.score,ammo:r.ammo};
   }
   function open(){
-    const carry=continuation();
-    if(!carry){start();return}
-    const office=read(2);
-    $("runHomeRecord").textContent="過關 ★ "+read().stars+"/10　重玩";
-    $("runOfficeRecord").textContent=(office.won?"過關 ★ "+office.stars+"/10　":"接續冒險　")+carry.lives+" 命";
-    const best=read();
-    let newest=$("runOffice");
+    const best=read(),{n:current,loop,entry:carry}=soloProgress(best);
+    function status(n,entry){
+      if(!entry)return "通過 1-"+(n-1)+" 解鎖";
+      const record=n===1?best:read(n);
+      const note=!loop&&current===n?"目前進度":record.won?"過關 ★ "+record.stars+"/"+total:"接續冒險";
+      return note+"　"+(entry.lives??startingLives)+" 命";
+    }
+    $("runHomeRecord").textContent=status(1,{lives:startingLives});
+    const office=continuation(2,best);
+    $("runOffice").disabled=!office;
+    $("runOfficeRecord").textContent=status(2,office);
     for(let n=3;n<=last;n++){
-      const [map,name]=courses[n],entry=continuation(n,best),record=read(n);
+      const [map,name]=courses[n],entry=continuation(n,best);
       let button=$("runCourse"+n);
       if(!button){
         button=document.createElement("button");
@@ -1187,18 +1151,18 @@
         $("runPicker").append(button);
       }
       button.disabled=!entry;
-      button.querySelector("small").textContent=entry?
-        (record.won?"過關 ★ "+record.stars+"/10　":"接續冒險　")+entry.lives+" 命":"通過 1-"+(n-1)+" 解鎖";
-      button.classList.remove("current");
-      if(entry)newest=button;
+      button.querySelector("small").textContent=status(n,entry);
     }
-    $("runOffice").classList.remove("current");
-    newest.classList.add("current");
-    const loop=best.entries?.[last]&&best.nextRound;
-    $("runLoop").hidden=!loop;
-    if(loop)$("runLoop").textContent="接續下一輪　›　"+loop.lives+" 命・"+loop.score+" 分";
-    $("runPicker").showModal();
     const picker=$("runPicker");
+    const previous=picker.querySelector('[aria-current="step"]');
+    previous?.classList.remove("current");
+    previous?.removeAttribute("aria-current");
+    const newest=loop?$("runLoop"):current===1?$("runHome"):current===2?$("runOffice"):$("runCourse"+current);
+    newest.setAttribute("aria-current","step");
+    if(!loop)newest.classList.add("current");
+    $("runLoop").hidden=!loop;
+    if(loop)$("runLoop").textContent="接續下一輪　›　"+carry.lives+" 命・"+carry.score+" 分";
+    picker.showModal();
     picker.scrollTop=loop?0:Math.max(0,newest.offsetTop+newest.offsetHeight-picker.clientHeight+22);
   }
   $("runCancel").onclick=()=>$("runPicker").close();
@@ -1283,11 +1247,11 @@
       text+="\n"+current.toFixed(1)+" 秒　·　"+(saved?"最高 ★ "+best+"/10":"本次未能儲存");
       text+="\n"+(bonus?"獎勵 +"+bonus+" 命　":"")+"再 "+(scorePerLife-r.score%scorePerLife)+" 分或 "+(starsPerLife-carry.credit)+" 星 +1 命";
       if(r.ammo)text+="　·　連發 "+Math.ceil(r.ammo)+" 秒";
-      updateRunBadge();
     }else{
       save({officeEntry:null,entries:{},nextRound:null});
       text="累計 "+r.score+" 分　·　"+text+"\n從第一關起點重新挑戰，恢復 "+startingLives+" 條命。";
     }
+    updateRunBadge();
     r.shield.visible=r.pulse.visible=false;
     $("runNext").hidden=!won;
     $("runNext").textContent=(r.number===last?"下一輪　我家":"下一關　"+courses[r.number+1][1])+"　›　"+r.lives+" 命";
