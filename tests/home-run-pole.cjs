@@ -79,6 +79,14 @@ async function test(browser,width,height){
     const from=await p.evaluate(offset=>{
       const r=runState(),g=r.arch.position,pad=r.finishPad
       if(!pad)throw Error('Missing trampoline on course '+r.number)
+      // Full runs defeat the boss with the blaster in home-run-route.cjs.
+      // For the touch-only pole test, deliver a confirmed co-op win twice.
+      if(r.boss?.hp){
+        if(pad.obj.visible||r.arch.visible||HomeRun.nearPole)throw Error('Flag was open before boss defeat')
+        const ammo=r.ammo
+        HomeRun.resolveBoss(0);HomeRun.resolveBoss(0)
+        if(!pad.obj.visible||!r.arch.visible||r.ammo!==ammo+30)throw Error('Boss unlock / reward')
+      }
       const d=Math.hypot(pad.x-g.x,pad.z-g.z)
       const x=(pad.x-g.x)/d,z=(pad.z-g.z)/d
       // Offsets are relative to the pad centre. A negative offset moves

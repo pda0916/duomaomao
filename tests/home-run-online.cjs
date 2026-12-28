@@ -32,6 +32,8 @@ async function chooseStage(p,from,to){
   assert.equal(await trigger.getAttribute('aria-expanded'),'true')
   const cards=picker.locator('.fieldChoices button[data-course]:enabled')
   assert.equal(await cards.count(),19)
+  assert.deepEqual(await cards.evaluateAll(list=>list.filter(b=>b.textContent.includes("魔王"))
+    .map(b=>Number(b.dataset.course))),[5,10,15,19])
   assert.deepEqual(await cards.evaluateAll(buttons=>buttons.map(b=>{
     const n=Number(b.dataset.course),label=b.textContent.replace(/\s/g,'')
     return [n,b.classList.contains('sel'),b.getAttribute('aria-pressed'),
@@ -451,6 +453,29 @@ async function test(desk,a,b){
   await tap(a,'runStart')
   await both(p=>playing(p,19))
   assert.deepEqual(await both(p=>p.evaluate(()=>currentBase)),['infinity','infinity'])
+  // Land on opposite edges of the same hidden platform. Only one phone
+  // should receive its extra life, even when the contacts overlap.
+  const parcel=await a.evaluate(()=>{
+    const {obj,y,kind}=runState().bonus
+    if(kind!=='life')throw Error('Expected an extra life here')
+    return {x:obj.position.x,y,z:obj.position.z}
+  })
+  await both(p=>stand(p,parcel.x+(p===a ? .26 : -.26),parcel.y,parcel.z))
+  await both(p=>wait(p,()=>runState().bonus.taken&&!runState().bonus.obj.visible))
+  assert.deepEqual((await both(p=>p.evaluate(()=>runState().lives))).sort(),[3,4])
+  await both(p=>p.evaluate(()=>{
+    const r=runState()
+    if(r.boss.hp!==50||r.arch.visible||!r.foes[2].armored)throw Error('Incorrect finale')
+    r.team.crack(2,1) // retransmission must not instantly kill this ghost
+    r.team.crack(2,1)
+    r.team.bossHit()
+  }))
+  await both(p=>wait(p,()=>runState().foes[2].cracked===2&&runState().foes[2].obj.visible&&runState().boss.hp===48))
+  await a.evaluate(()=>{runState().foes[2].obj.visible=false;RunCrew.kill(2)})
+  await wait(b,()=>!runState().foes[2].obj.visible)
+  await both(p=>p.evaluate(()=>{for(let i=0;i<24;i++)RunCrew.bossHit()}))
+  await both(p=>wait(p,()=>runState().boss.hp===0&&runState().arch.visible))
+  console.log('PASS shared armor, exclusive hidden reward and 50 HP boss unlocking the flag on both phones')
   await both(async p=>{await tap(p,'configBtn');await tap(p,'menuBack')})
   await wait(desk,()=>pcStatus().online===0&&pcStatus().rooms.length===0)
   assert.deepEqual(await both(readSolo),solo)

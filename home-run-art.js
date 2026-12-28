@@ -396,6 +396,47 @@
     return group;
   }
 
+  // A pair of vertical arrows and an hourglass distinguish these decks
+  // even for players who cannot distinguish the teal and amber paint.
+  function challengeDeck(w,h,d,timed) {
+    const k=kit(),dark=0x162140,rim=timed?0xf85b25:0x068d83,light=timed?0xffda69:0x6effdb;
+    const unit=Math.min(w,d);
+    k.box(dark,0,h*.27,0,w*.89,h*.54,d*.89,h*.1);
+    k.box(light,0,h*.39,0,w*.96,h*.12,d*.96,.012);
+    k.box(rim,0,h*.69,0,w,h*.48,d,h*.09);
+    k.box(dark,0,h*.93,0,w*.83,h*.10,d*.74,.014);
+    for(const s of [-1,1]){
+      k.box(light,s*w*.454,h*.70,0,w*.044,h*.54,d*.64,.013);
+      for(const side of [-1,1]){
+        k.box(dark,s*w*.429,h*.686,side*d*.42,w*.12,h*.584,d*.132,.014);
+        print(k,light,s*w*.429,h,side*d*.42,w*.056,d*.062);
+      }
+      const symbol=new T.Shape();
+      if(timed){
+        symbol.moveTo(-.172,.184);symbol.lineTo(-.172,.131);
+        symbol.lineTo(-.04,.021);symbol.lineTo(.04,.021);
+        symbol.lineTo(.172,.131);symbol.lineTo(.172,.184);
+        print(k,light,0,h,s*.241*unit,.423*unit,.054*unit);
+      }else{
+        symbol.moveTo(-.12,.144);symbol.lineTo(0,.307);symbol.lineTo(.12,.144);
+        symbol.lineTo(.052,.144);symbol.lineTo(.052,-.208);
+        symbol.lineTo(-.052,-.208);symbol.lineTo(-.052,.144);
+      }
+      symbol.closePath();
+      k.add(new T.ShapeGeometry(symbol).scale(unit,unit,1).rotateZ(s<0?pi:0).rotateX(-pi/2),
+        s<0?light:0xffffff,timed?0:-s*.158*unit,h,0);
+    }
+    const group=k.finish(new T.Group());
+    if(timed){
+      const meter=kit();
+      for(const s of [-1,1])meter.box(ivory,0,h,s*d*.43,.646*w,.013,.037*d);
+      const bars=meter.finish(new T.Group(),false);
+      group.userData.meter=bars;
+      group.add(bars);
+    }
+    return group;
+  }
+
   // Office stationery. The printed faces use the same vertex colours as the
   // solids, so each platform is one mesh with no image or font dependencies.
   function print(k,color,x,y,z,w,d) {
@@ -732,5 +773,77 @@
     return g;
   }
 
-  window.HomeRunArt = {plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  // Floating treasure pavilion and a ribbon-wrapped gift. The gold inlay on
+  // the landing and the marker at the fork use the same four-point star.
+  function secretDeck(w){
+    const g=new T.Group(),k=kit(),indigo=0x292348;
+    k.box(indigo,0,.095,0,w-.08,.19,w-.08,.07);
+    k.box(honey,0,.176,0,w,.052,w,.024);
+    k.box(0x774592,0,.215,0,w-.06,.05,w-.06,.023);
+    for(let i=0;i<4;i++){
+      const a=i*pi/2;
+      k.add(new T.BoxGeometry(w*.6,.014,.036).rotateY(a),gold,Math.sin(a)*w*.39,.242,Math.cos(a)*w*.39);
+      k.add(new T.OctahedronGeometry(.074),ivory,Math.sin(a+pi/4)*w*.51,.24,Math.cos(a+pi/4)*w*.51);
+    }
+    return k.finish(g);
+  }
+  function parcel(kind){
+    const k=kit(),tint=kind==="life"?0xf23760:kind==="ammo"?0x168beb:0xab55e7;
+    k.box(tint,0,0,0,.39,.32,.39,.04);
+    k.box(0xffd065,0,.082,0,.421,.04,.421,.018);
+    k.box(tint,0,.136,0,.423,.076,.423,.026);
+    for(let i=0;i<2;i++)k.box(gold,0,.01,0,i?.437:.083,.35,i?.083:.437,.014);
+    for(const s of [-1,1])k.add(new T.TorusGeometry(.08,.029,6,14).scale(1,.67,1).rotateZ(s*.52),ivory,s*.079,.24,0);
+    k.add(new T.OctahedronGeometry(.066),gold,0,.212,.02);
+    const g=k.finish(new T.Group());
+    halo(g,0,.02,0,.62,.56);
+    return g;
+  }
+
+  // Four distinct silhouettes share one small merged mesh per boss.
+  function monarch(n){
+    const k=kit(),ink=0x221738,face=0xfff7de;
+    const color=({5:0xfc673f,10:0x197fe8,15:0xe33155,19:0x9343de})[n];
+    const orb=(t,x,y,z,a,b=a,c=a)=>k.add(new T.SphereGeometry(1,20,14).scale(a,b,c),t,x,y,z);
+    orb(color,0,.73,0,.62,.66,.53);
+    orb(ink,0,.33,-.04,.61,.30,.49);
+    for(let i=0;i<8;i++){
+      const a=i*pi/4;
+      orb(color,.42*Math.sin(a),.26,.34*Math.cos(a),.211,.195,.183);
+    }
+    k.cylinder(honey,0,.4,0,.568,.072,24);
+    orb(ink,0,.826,.354,.51,.314,.198);
+    for(const s of [-1,1]){
+      orb(0xffd253,s*.198,.837,.525,.079,.115,.029);
+      orb(face,s*.18,.86,.549,.024,.043,.015);
+      k.add(new T.BoxGeometry(.268,.058,.064).rotateZ(.38*s),ink,s*.207,.953,.526);
+      k.add(new T.ConeGeometry(.059,.121,8).rotateZ(pi),face,s*.113,.626,.518);
+      orb(color,s*.66,.5,.21,.172,.197,.18);
+      k.cylinder(gold,s*.66,.42,.21,.183,.064);
+      if(n===5){
+        // Dumpling buns with toasted sesame dots and a striped headband.
+        orb(0xffe6aa,s*.45,1.25,-.01,.218,.201,.206);
+        for(let j=0;j<3;j++)orb(honey,s*(.38+j*.05),1.41,.085,.026,.042,.022);
+      }else if(n===10){
+        k.box(ink,s*.581,.874,0,.18,.46,.35,.055);
+        for(let j=0;j<3;j++)k.box(0x55f7ff,s*.595,.765+j*.106,.181,.142,.049,.03);
+        k.add(new T.CylinderGeometry(.024,.047,.46,8).rotateZ(-s*.27),ink,s*.53,1.203,0);
+        orb(0x55f7ff,s*.599,1.427,0,.067);
+      }else{
+        k.add(new T.ConeGeometry(.146,.59,10).rotateZ(-s*.65),n===19?gold:ink,s*.48,1.29,0);
+        if(n===19)for(let j=0;j<3;j++){
+          k.add(new T.ConeGeometry(.16,.64-j*.075,6).rotateZ(-s*(.88+j*.43)),ink,s*.67,1.03-j*.179,-.16);
+        }
+      }
+    }
+    k.cylinder(n===15?face:gold,0,1.202,0,.467,.107,24);
+    for(let i=0;i<8;i++){
+      const a=i*pi/4;
+      k.add(new T.ConeGeometry(.124,i%2?.22:.348,5),gold,.333*Math.sin(a),1.392,.333*Math.cos(a));
+    }
+    k.add(new T.OctahedronGeometry(.117).scale(1,1.32,.48),n===10?0x4affff:0xef2960,0,1.224,.47);
+    k.add(new T.OctahedronGeometry(.108),gold,0,.389,.574);
+    return k.finish(new T.Group());
+  }
+  window.HomeRunArt = {monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

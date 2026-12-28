@@ -4,7 +4,9 @@
 window.createRunDesk=function(options){
   "use strict";
   const {limit,busy,offer,drop,change}=options;
-  const rooms=new Map(),maxPlayers=4,rules=3;
+  const rooms=new Map(),maxPlayers=4;
+  const bosses={5:10,10:20,15:30,19:50};
+  const armor={16:[5],17:[2,10],18:[1,7,12],19:[2,7,9,18]};
   // Match the zero-based r.items and r.pickups arrays for each course.
   const stars=10,ammo=[0,3,3,3,3,3,4,4,4,4,5,5,5,5,5,5,5,5,6,5];
   const int=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
@@ -25,11 +27,15 @@ window.createRunDesk=function(options){
   }
   function snapshot(r,only){
     const state={
-      type:"room",rules,code:r.code,invite:r.invite,rev:r.rev,level:r.level,host:r.host,
+      type:"room",rules:r.rules,code:r.code,invite:r.invite,rev:r.rev,level:r.level,host:r.host,
       phase:r.phase,round:r.round,action:r.action,
       people:Array.from(r.people.values(),({id,name})=>({id,name})),
       taken:[...r.taken.values()],killed:[...r.killed],out:[...r.out]
     };
+    if(r.rules===4&&r.phase!=="lobby"){
+      if(bosses[r.level])state.bossHP=r.bossHP;
+      if(r.cracked.size)state.cracked=[...r.cracked];
+    }
     if(r.phase==="play")state.elapsed=Math.max(0,Date.now()-r.started)/1000;
     if(r.phase==="result")Object.assign(state,r.result);
     for(const p of r.people.values())if(!only||p===only)send(p.link,{...state,me:p.id});
@@ -39,7 +45,9 @@ window.createRunDesk=function(options){
   function listing(){
     const list=[];
     for(const r of rooms.values())if(r.invite&&r.phase==="lobby"){
-      list.push({code:r.code,hostName:r.people.get(r.host).name,level:r.level,players:r.people.size,invite:r.invite});
+      const card={code:r.code,hostName:r.people.get(r.host).name,level:r.level,players:r.people.size,invite:r.invite};
+      if(r.rules===4)card.rules=r.rules;
+      list.push(card);
     }
     return list;
   }
@@ -81,12 +89,15 @@ window.createRunDesk=function(options){
     if(action==="next")r.level=r.level%19+1;
     r.phase="loading";r.action=action;r.round++;r.result=null;r.deadline=Date.now()+20000;
     r.taken.clear();r.out.clear();r.killed.clear();
-    for(const p of r.people.values()){p.ready=false;p.seq=-1;p.takeReplies.clear()}
+    r.bossHP=r.rules===4?(bosses[r.level]||0):0;
+    r.cracked=new Map();
+    for(const p of r.people.values()){p.ready=false;p.seq=-1;p.takeReplies.clear();p.hits=new Set()}
     changed(r);
   }
   function open(c,m){
-    // Earlier builds grant every pickup locally, so the rules cannot mix.
-    if(m.rules!==rules)return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
+    // Existing installations can finish the classic courses in their own
+    // rooms. A classic client cannot participate in a boss-gated round.
+    if(m.rules!==3&&m.rules!==4)return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
     const name=typeof m.name==="string"?m.name.trim().normalize("NFC"):"";
     if(!name||name.length>12||!name.isWellFormed()||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name))
       return error(c,"請輸入有效暱稱",true);
@@ -96,7 +107,7 @@ window.createRunDesk=function(options){
       if(rooms.size>=limit)return error(c,"冒險房間已滿，請稍後再試",true);
       let code;
       do{code=String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000)}while(rooms.has(code)||busy(code));
-      r={code,people:new Map(),serial:0,rev:0,level:m.level,phase:"lobby",round:0,action:"start",out:new Set(),killed:new Set(),taken:new Map()};
+      r={code,rules:m.rules,people:new Map(),serial:0,rev:0,level:m.level,phase:"lobby",round:0,action:"start",out:new Set(),killed:new Set(),taken:new Map()};
       // The public identifier belongs to this room's lifetime, not its
       // current host. A four-digit code can be reused after everyone leaves.
       if(m.listed===true)r.invite=window.Arena.random().slice(0,16);
@@ -105,6 +116,7 @@ window.createRunDesk=function(options){
       r=rooms.get(m.code);
       if(m.invite!==undefined&&m.invite!==r?.invite)return error(c,"邀請連結已失效，請重新選擇房間",true);
       if(!r)return error(c,"找不到冒險房間，請確認房號",true);
+      if(r.rules!==m.rules)return error(c,"合作房間版本不同，請重新整理網頁再加入。",true);
       if(r.phase!=="lobby")return error(c,"已在闖關中，請等房主回到等待室",true);
       if(r.people.size>=maxPlayers)return error(c,"冒險房間已滿 4 人",true);
     }
@@ -159,7 +171,7 @@ window.createRunDesk=function(options){
     const id=p.id,round=r.round;
     if(m.op==="take"){
       const {kind,index}=m;
-      const count=kind==="star"?stars:kind==="ammo"?ammo[r.level]:0;
+      const count=kind==="star"?stars:kind==="ammo"?ammo[r.level]:kind==="bonus"&&r.rules===4?1:0;
       if(!int(index,0,count-1))return;
       const key=kind+":"+index,prior=r.taken.get(key);
       if(prior){
@@ -186,6 +198,23 @@ window.createRunDesk=function(options){
       p.shotAt=now+95;
       return broadcast(r,{type:"shot",id,round,from:m.from,dir:m.dir},p);
     }
+    if(m.op==="hit"&&r.rules===4){
+      // A serial belongs to one shooter and one target this round. A relay
+      // retry or a late packet must never subtract health a second time.
+      const {index,n}=m,boss=index===-1;
+      const cap=boss?bosses[r.level]:armor[r.level]?.includes(index)?2:0;
+      if(!int(n,1,cap))return;
+      const key=index+":"+n;
+      const hp=boss?r.bossHP:r.killed.has(index)?0:3-(r.cracked.get(index)||0);
+      const reply={type:"hit",id,round,index,n,hp};
+      if(p.hits.has(key)||!hp)return send(c,reply);
+      p.hits.add(key);
+      reply.hp--;r.rev++;
+      if(boss)r.bossHP=reply.hp;
+      else if(reply.hp)r.cracked.set(index,3-reply.hp);
+      else r.killed.add(index); // simultaneous hits from different shooters
+      return broadcast(r,reply);
+    }
     if(m.op==="kill"){
       // Each course has two more patrols than its level, indexed from zero.
       if(!int(m.index,0,r.level+1)||r.killed.has(m.index))return;
@@ -198,7 +227,7 @@ window.createRunDesk=function(options){
       if(r.out.size===r.people.size)finish(r);
       return;
     }
-    if(m.op==="win"&&int(m.points,0,5000))finish(r,id,m.points);
+    if(m.op==="win"&&!r.bossHP&&int(m.points,0,5000))finish(r,id,m.points);
   }
   return {
     handle,leave,listing,has:code=>rooms.has(code),

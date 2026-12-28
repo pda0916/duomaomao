@@ -86,7 +86,7 @@
       !Number.isInteger(r.players)||r.players<1||r.players>4)return closePeer(p);
     clearTimeout(p.timeout);
     p.seen=Date.now();
-    p.card={code:r.code,invite:r.invite,hostName:r.hostName,level:r.level,players:r.players};
+    p.card={code:r.code,invite:r.invite,hostName:r.hostName,level:r.level,players:r.players,rules:r.rules};
     if(session?.join)tryJoin(session);
     else roomsChanged();
   }
@@ -105,6 +105,7 @@
     if(!matches.length)return;
     if(matches.length>1)return s.close("有同號的房間，請點選房主的卡片加入。");
     const p=matches[0];
+    if(p.card.rules!==req.rules)return s.close("合作房間版本不同，請與房主一起更新網頁。");
     activate(p,s);
     send(p,JSON.stringify({...req,invite:p.card.invite}));
   }

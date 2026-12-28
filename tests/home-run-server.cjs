@@ -280,6 +280,75 @@ async function test(){
   assert.equal(runs.status().length,0)
   console.log('PASS exclusive pickup races, retries, migration, round resets, 19 level bounds and old-client warning')
 
+  // A cached classic game remains playable, but cannot bypass a new boss.
+  for(const [level,hp] of [[1,0],[5,10],[10,20],[15,30],[19,50]]){
+    const host=connect('紅'),guest=connect('白'),classic=connect('舊版')
+    host.request('create',{level,rules:4})
+    const code=host.latest().code
+    classic.request('join',{code});expectError(classic,true)
+    guest.request('join',{code,rules:4})
+    assert.equal(guest.latest().rules,4)
+    host.request('start');ready(host,guest)
+    const hit={round:1,index:-1,n:1}
+    const bonus={round:1,kind:'bonus',index:0}
+    host.request('take',{...bonus,index:1})
+    assert.equal(host.latest('take'),undefined)
+    guest.request('take',bonus)
+    host.request('take',bonus)
+    assert.equal(host.latest('take').id,guest.latest().me)
+    host.request('hit',{...hit,n:hp+1})
+    host.request('hit',{...hit,round:2})
+    host.request('hit',{...hit,index:0})
+    assert(!guest.latest('hit'))
+    assert.equal(host.latest().bossHP,hp||undefined)
+    if(hp){
+      host.request('win',{round:1,points:5000})
+      assert.equal(host.latest().phase,'play')
+      // Different phones may send the same serial and packets can arrive
+      // out of order. A duplicate reply must carry current HP to that phone.
+      host.request('hit',{...hit,n:2})
+      host.request('hit',hit);guest.request('hit',hit)
+      host.request('hit',hit)
+      assert.equal(guest.log.filter(e=>e.type==='hit').length,3)
+      assert.equal(host.latest('hit').hp,hp-3)
+      if(level===19){
+        // Two players hit the same armored ghost simultaneously.
+        host.request('hit',{...hit,index:2})
+        guest.request('hit',{...hit,index:2})
+        guest.request('hit',{...hit,index:2})
+        assert.equal(guest.latest('hit').hp,1)
+        host.request('sync')
+        assert.deepEqual(host.latest().cracked,[[2,2]])
+        host.request('hit',{...hit,index:2,n:2})
+        assert.equal(guest.latest('hit').hp,0)
+      }
+      host.request('leave')
+      assert.equal(guest.latest().bossHP,hp-3)
+      assert.equal(guest.latest().taken.length,1)
+      if(level===19)assert.deepEqual(guest.latest().killed,[2])
+      for(let n=2;n<=hp-2;n++)guest.request('hit',{...hit,n})
+      assert.equal(guest.latest('hit').hp,0)
+    }
+    guest.request('win',{round:1,points:5000})
+    assert.equal(guest.latest().phase,'result')
+    if(hp){
+      guest.request('retry')
+      assert.equal(guest.latest().bossHP,hp)
+      assert.deepEqual(guest.latest().taken,[])
+      assert.deepEqual(guest.latest().killed,[])
+      assert.equal(guest.latest().cracked,undefined)
+      ready(guest)
+      guest.request('hit',hit)
+      assert.equal(guest.latest('hit').round,1)
+      guest.request('hit',{...hit,round:2})
+      assert.equal(guest.latest('hit').hp,hp-1)
+    }else host.request('leave')
+    guest.request('leave')
+    tick(2100)
+  }
+  assert.equal(runs.status().length,0)
+  console.log('PASS exclusive bonus, shared armor, four boss gates, per-player retries, handover, round reset and rules isolation')
+
   // Periodic broadcasts are disabled by the harness. Exercise the actual
   // coalesced, signed directory event rather than just the room's local state.
   const regular={code:'3010',hostName:'躲貓貓',phase:'lobby',members:[]}

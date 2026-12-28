@@ -47,7 +47,7 @@
   // Bootstrap HTML and game-assets.js are already running at this point.
   const modules=[
     ["arena.js",8571,"82e346760b856b6134cddcdbd21a8ab9e1fd90e13a21147a3bb4d50aaa477c8f"],
-    ["wifi.js",43973,"6f5b77e2c1093318ccba1d2214d19cb0d8baaf9101d183c76d9d9d55b3ebadd4"],
+    ["wifi.js",43973,"78c03cb2650310c82193f2f320e411f98f04db4d22cacd4d1374a2e9c7f7e038"],
     ["wifi-game.js",19128,"8077ad382bdde0c6cd08ccb03371d892978460aae59275b55cd614c137028857"],
     ["wifi-link.js",11583,"050aed664591af97d0712c1cc7ee6badbc9769546f6e9af7ccdb97b033467777"],
     ["wifi-qr.js",4312,"38f8558f97a9e74c3a1089e00fbe5cefbbd2b30168294078d29481f1dd246451"],
@@ -58,13 +58,13 @@
     ["scene-bank.js",2041936,"7fb3f3b215a1e356d3eda83f985fdbe639337240b181a73a5dcf88f31d58f8af"],
     ["water-bank.js",514030,"730a837b5129216969a992812fcbda8f9cac77a3b9ca32045d5eab4ec77e45b1"],
     ["detail-audio.js",239776,"a3eeffd1af280b13cc23f2a3dfafb8598459500f9671717fbcd3ffc38137be00"],
-    ["home-run-art.js",33026,"48dd44ba9383d813410d687756c68d648ad299ffe5e9507c0336042243853703"],
-    ["home-run.js",114822,"d66bf46472b1f312e3e273cda0d2e6dcee91c5b9e6cc47f22371258127140952"],
+    ["home-run-art.js",38216,"eb815b0f0fd4bb022a7dae4294392020e633d0712fcf2c4438da9eaf5be66f65"],
+    ["home-run.js",135124,"bae0beda81bbfdb53e7057496d5f11b2b30fc803738b78c285af872c3603ae04"],
     ["home-run-link.js",5234,"55e2bd27194ee33b29f0a64fb0f364c35690ffa7ab917c7e5b8bc5627d056e7a"],
     ["home-run-friends.js",14739,"499a3f5c2bf99d20b83ea7550609ef0b51748008ee5992e823a13288f78f17ce"],
-    ["home-run-coop.js",19041,"6d119d1f868d9c73dd88439e2f7d29e25b013cce5d6501f25d3cd19fe8a87d51"],
-    ["home-run-wifi.js",9728,"53de52d0e18c6cc8ad8896ed2a837dfd5f24030d9637df321cbbdee3493f609a"],
-    ["server/home-run.js",9169,"614ba86a9dd5b79d9259532a249837b1baf187eb3cffc06f659a2f798d56e212"]
+    ["home-run-coop.js",20337,"6c5509b0a3dfb2eef0f26b8dc8a0618b602b7c2429f9a4549116e8b1d3dffa1b"],
+    ["home-run-wifi.js",9854,"ec7033ae7db6b11e2b096dfb4a62c2fe9ba89b396d337c5e25f92e134c3e08da"],
+    ["server/home-run.js",10619,"5374cb44648e33d2cd426e40d809f02ceb7d532d846e48f33e674ee63f006b17"]
   ];
   const scriptURLs=new Map(),temporary=new Map();
   const shellBytes=modules.reduce((n,row)=>n+row[1],0);

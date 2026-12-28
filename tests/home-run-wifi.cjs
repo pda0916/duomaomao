@@ -176,6 +176,31 @@ async function run(){
     assert.match(await guest.innerText('#runStatus'),/房主|中斷/)
     assert.deepEqual(errors,[])
     console.log('PASS host quit, guest notified on Wi-Fi tab and all local channels closed')
+
+    // Discovery needs a broker again. Once the boss course is running,
+    // disconnect both phones from discovery and sync over WebRTC alone.
+    await both(p=>p.evaluate(()=>{
+      delete navigator.onLine
+      window.dispatchEvent(new Event('online'))
+    }))
+    await host.tap('#runStage')
+    await host.tap('#runStagePicker [data-course="19"]')
+    await host.tap('#runCreate')
+    await guest.locator('#runRoomList .mpRoomCard').filter({hasText:'無限城'}).tap()
+    await both(ready)
+    await host.tap('#runStart')
+    await both(p=>p.waitForFunction(()=>RunCrew.room?.phase==='play'&&!HomeRun.waiting&&RunCrew.room.bossHP===50))
+    await mqtt.closed()
+    await both(p=>p.evaluate(()=>{
+      Object.defineProperty(navigator,'onLine',{configurable:true,value:false})
+      window.dispatchEvent(new Event('offline'))
+      RunCrew.bossHit()
+    }))
+    await both(p=>p.waitForFunction(()=>RunCrew.room.bossHP===48))
+    await guest.evaluate(()=>RunCrew.bossHit())
+    await both(p=>p.waitForFunction(()=>RunCrew.room.bossHP===47))
+    assert.deepEqual(errors,[])
+    console.log('PASS both phones contribute to shared boss HP via direct Wi-Fi after discovery disconnects')
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

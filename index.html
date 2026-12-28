@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-413" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-414" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-413">
+<meta name="build-version" content="1219-414">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -592,7 +592,7 @@ if(!wifiEntry){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-413","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-414","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -606,7 +606,7 @@ if(!wifiEntry){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-413").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-414").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1491,7 +1491,10 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
       <dt>射擊</dt><dd>撿子彈可連發 30 秒，時間能累加</dd>
       <dt>加命</dt><dd>每 20 顆星或 1 萬分加 1 命</dd></dl>
       <details><summary>闖關技巧</summary><dl>
-      <dt>小鬼</dt><dd>從上方踩倒，或瞄準後射擊。每過一關多 1 隻。</dd>
+      <dt>小鬼</dt><dd>綠鬼會跳、藍鬼會飛、黃鬼衝刺、紅鬼發射火球。紫鬼要打 3 下。</dd>
+      <dt>浮板</dt><dd>綠板上下移動，橙板踩上 2 秒後消失。雙箭頭指示移動方向。</dd>
+      <dt>尋寶</dt><dd>找勾勾旁的金星小路。禮盒可加 1 命、5 顆加命星或 30 秒連發。</dd>
+      <dt>魔王</dt><dd>第 5、10、15、19 關先擊敗鬼王再跳旗。紅圈縮小時跳開，打贏再送 30 秒連發。</dd>
       <dt>重生</dt><dd>經過勾勾存檔，命用完就從第一關重來。</dd>
       <dt>旗桿</dt><dd>踩彈簧床中心按跳，推向旗桿。第一次碰得越高，分數越高。</dd>
       </dl></details>
@@ -1599,7 +1602,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-413</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-414</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -2394,6 +2397,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 #runHearts span{color:#ff5268;font-size:1.3em;-webkit-text-stroke:.6px #ffedeb}
 #runBonus{left:52%;transform:translateX(-50%);font-size:clamp(12px,3.25vw,15px);color:#ffe4a1}
 #runBonus.gained{background:#006e5e;color:white;border-color:#8affd5}
+#runBonus.bossMeter{background:linear-gradient(90deg,#ad253c var(--hp),#301e34 var(--hp));border-color:#ffb487;color:white;font-variant-numeric:tabular-nums;font-size:clamp(11px,3.3vw,15px);padding:0 8px}
 #runStars{left:52%;transform:translateX(-50%);display:flex;gap:7px;align-items:center;white-space:nowrap}
 #runStars span{font-size:1.4em;line-height:.72;color:#ffd34a;-webkit-text-stroke:.7px #fff498}
 #runTip{left:50%;top:calc(var(--runTop) + 78px);transform:translateX(-50%);font-size:clamp(13px,3.8vw,16px);white-space:nowrap;border-radius:12px;color:#fff4d9}
@@ -21418,6 +21422,9 @@ $("runClose").onclick=closeRunModes;
 $("runReady").oncancel=e=>{e.preventDefault();closeRunModes()};
 // The solo lobby and the level picker share the same saved entries. Personal
 // bests survive a restart, but they never unlock levels for the current run.
+function runPatrolLabel(n){
+  return (n+2)+" 隻小鬼"+([5,10,15,19].includes(n)?"＋魔王":"");
+}
 const runSoloData=(()=>{
   const KEY="homeRun.course.",total=10,startingLives=3;
   const courses=[
@@ -21495,7 +21502,7 @@ function updateRunBadge(){
   $("runFirstPhoto").src=stationMaps[map].thumb;
   $("runCheckpoint").textContent=loop?"下一輪":entry?"接續":clears?"重新開始":"起點";
   $("runFirstName").textContent="1-"+n+" "+name;
-  $("runFirstStats").textContent=(entry?.lives??startingLives)+" 命 · "+(n+2)+" 隻小鬼"+
+  $("runFirstStats").textContent=(entry?.lives??startingLives)+" 命 · "+runPatrolLabel(n)+
     (entry?" · "+(entry.score||0).toLocaleString("zh-TW")+" 分":"");
 }
 let openingLevel=0;
@@ -21504,7 +21511,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-413";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-414";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -21520,7 +21527,7 @@ function runCatalog(){
     const n=i+1,card=document.createElement("div"),pick=document.createElement("button");
     card.className="mapChip"+(n===runLobby.level?" sel":"");
     pick.type="button";pick.className="mapPick";pick.dataset.course=n;
-    pick.innerHTML='<img loading="lazy" alt=""><span><b>1-'+n+'</b>'+name+'<small class="mapTag">'+(n+2)+' 隻小鬼</small></span>';
+    pick.innerHTML='<img loading="lazy" alt=""><span><b>1-'+n+'</b>'+name+'<small class="mapTag">'+runPatrolLabel(n)+'</small></span>';
     pick.querySelector("img").src=HomeRun.courseThumb(n);
     pick.onclick=()=>{runLobby.level=n;runTab(runLobby.page)};
     card.append(pick);list.append(card);
@@ -26706,7 +26713,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-413）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-414）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -34165,15 +34172,15 @@ assetBoot.whenReady(()=>{
 assetBoot.whenReady(enterRunInvite)
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-413" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-413" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-413" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-413" data-global="DetailAudio"></script>
-<link data-boot-src="wifi.css?v=1219-413">
-<script type="text/plain" data-boot-src="wifi-game.js?v=1219-413" data-global="WifiGame"></script>
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-413" data-global="WifiOffline"></script>
-<script type="text/plain" data-boot-src="wifi-link.js?v=1219-413" data-global="WifiLink"></script>
-<script type="text/plain" data-boot-src="wifi.js?v=1219-413" data-global="Wifi"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-414" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-414" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-414" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-414" data-global="DetailAudio"></script>
+<link data-boot-src="wifi.css?v=1219-414">
+<script type="text/plain" data-boot-src="wifi-game.js?v=1219-414" data-global="WifiGame"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-414" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-link.js?v=1219-414" data-global="WifiLink"></script>
+<script type="text/plain" data-boot-src="wifi.js?v=1219-414" data-global="Wifi"></script>
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
 
@@ -34181,7 +34188,7 @@ assetBoot.whenReady(enterRunInvite)
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-413";
+  var BUILD="1219-414";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

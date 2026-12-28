@@ -78,6 +78,32 @@ async function run(){
           keys[button]=false
           step(Math.ceil(.26*fps))
         }
+        if(r.boss){
+          const b=r.boss
+          if(r.arch.visible||pad.obj.visible||HomeRun.nearPole||!b.active||b.hp!==b.max)
+            throw Error('Boss gate missing '+info())
+          let count=0
+          for(let i=0;i<fps*35&&b.hp;i++){
+            if(b.impact&&b.impact-r.time<.38&&G.grounded)pressJump()
+            if(G.grounded&&r.time>=r.fireAt){
+              const aim=b.obj.position.clone()
+              aim.y+=.72
+              camYaw=Math.atan2(p.x-aim.x,p.z-aim.z)
+              eyeTilt=.23
+              HomeRun.view(2);camera.updateMatrixWorld(true)
+              const pixel=aim.project(camera)
+              if(Math.abs(pixel.x)>.97||Math.abs(pixel.y)>.97)throw Error('Boss offscreen '+info())
+              HomeRun.aimAt((pixel.x+1)*innerWidth/2,(1-pixel.y)*innerHeight/2)
+              if(HomeRun.fire())count++
+            }
+            step()
+            if(r.loss||r.pole||G.phase!=='play')throw Error('Boss contact '+info())
+          }
+          if(b.hp||count<b.max||!r.arch.visible||!pad.obj.visible)throw Error('Boss not defeated '+info()+' hp='+b.hp+' shots='+count)
+          $('runRecenter').click()
+          for(let j=0;j<fps&&!G.grounded;j++)step()
+          step(Math.ceil(.27*fps))
+        }
         if(!HomeRun.springReady||!G.grounded||Math.hypot(p.x-pad.x,p.z-pad.z)>.21)
           throw Error('Missed pad '+info())
         const button=key(axis,base[axis]-pad[axis])
@@ -167,6 +193,7 @@ async function run(){
         const f=index===undefined?r.foes.filter(f=>f.obj.visible).sort((a,b)=>
           a.obj.position.distanceToSquared(p)-b.obj.position.distanceToSquared(p))[0]:r.foes[index]
         if(!f?.obj.visible)throw Error("No foe "+index+" "+info())
+        const layers=f.cracked
         const aim=f.obj.position.clone(),d=aim.distanceTo(p)
         const pace=1.9+.12*Math.max(0,r.number-2)
         aim[f.axis]+=Math.cos(r.time*pace)*pace*f.range*Math.max(0,d/48-1/fps)
@@ -187,6 +214,10 @@ async function run(){
         const shot=r.shots[0]
         $('runRecenter').click()
         advance(Math.ceil(fps*.35))
+        if(f.armored&&layers<2){
+          if(!f.obj.visible||f.cracked!==layers+1||r.shotKills!==before)throw Error('Armor hit '+info()+' index '+index)
+          return fire(index,tilt)
+        }
         if(r.shotKills!==before+1)throw Error('Missed shot '+info()+' '+JSON.stringify({index:r.foes.indexOf(f),aim,from:shot.from,dir:shot.dir,travel:shot.travel,blocked:shot.blocked}))
       }
       // Watch a full crossing if necessary. Time a jump for the marked lane,
@@ -521,7 +552,7 @@ async function run(){
         go('s',-6.73);go('s',-6.05,'jump');advance(Math.ceil(fps*1.1))
         fire(4);fire(5);go('d',-.66);rest();fire(6);fire(7);fire(8)
         go('d',4.82);rest();checkpoint(3)
-        go('s',-3.74);rest();fire(9);go('s',-3.30);go('s',-2.46,'jump');rest();rest()
+        go('s',-3.74);rest();fire(9);go('s',-3.54);go('s',-3.18,'jump');go('s',-2.46,'jump');rest();rest();rest();rest()
         approach(1,.59);go('d',6.43,'jump');rest();ride(1,-2.02);fire(10);fire(11);ride(1);go('d',8.00,'jump');rest()
         checkpoint(4);go('s',1.29)
       }else if(r.number===17){
@@ -549,7 +580,10 @@ async function run(){
         approach(0,1.41);go('a',-1.48,'jump');go('a',-2.87,'jump');rest();rest();rest();fire(0);fire(1);ride(0)
         go('w',4.16,'jump');go('w',2.28,'jump');rest();rest();rest()
         go('w',-.13);rest();fire(2);go('w',-1.58);rest();checkpoint(1);fire(3);fire(14)
-        approach(1,.68);go('d',-1.22,'jump');rest();rest();fire(4);ride(1);go('d',1.92);rest();checkpoint(2)
+        approach(1,.68);go('d',-1.22,'jump');rest();rest();fire(4);ride(1)
+        // The armoured guard changes the time we board. Line up with the
+        // second checkpoint after stepping off, in either travel direction.
+        go('d',.24);rest();go(p.z< -1.72?'s':'w',-1.72);rest();go('d',1.92);rest();checkpoint(2)
         go('w',-2.36);rest();climbUp();go('w',-3.39);rest();checkpoint(3);go('w',-4.13);rest();fire(6,.85);fire(7,.85)
         go('w',-5.44,'jump');rest();rest();fire(8);fire(9);fire(10)
         go('a',-.64);go('a',-1.75,'jump');go('a',-3.32,'jump');rest();rest();rest()
@@ -782,6 +816,46 @@ async function run(){
     await p.waitForFunction(()=>window.HomeRun?.active)
     assert(await color())
     console.log('PASS choose and restore a locally painted character')
+    for(const fps of [60,30])await p.evaluate(fps=>{
+      // Each fork starts at a legitimate checkpoint. Isolate the side trip
+      // after the route has cleared its guards and regular collectibles.
+      for(let n=1;n<=19;n++){
+        HomeRun.exit(false);stopMapBgm();G.phase=G.mode='menu'
+        HomeRun.start(n,{ammo:60,credit:16,lives:3})
+        const r=runState(),s=r.bonus
+        for(const f of [...r.foes,...r.items,...r.pickups])f.obj.visible=false
+        playerPos.set(...s.origin);player.group.position.copy(playerPos)
+        r.floor=r.prevY=playerPos.y
+        const step=()=>{
+          lastT=performance.now()-1000/fps;animate()
+          if(frameErrorShown)throw Error($('err').textContent)
+        }
+        const check=(result,why)=>{
+          if(!result)throw Error('Fork '+n+' '+fps+' '+why+' '+JSON.stringify([s.origin,s.key,playerPos.toArray(),r.loss?.elapsed,r.lives,r.credit,r.ammo]))
+        }
+        const cross=(key,goal)=>{
+          const a=key==='w'||key==='s'?'z':'x',dir=key==='a'||key==='w'?-1:1
+          keys[key]=true
+          for(let j=0;j<fps*.1;j++)step()
+          pressJump()
+          for(let i=0;i<fps&&(goal-playerPos[a])*dir>.08;i++)step()
+          keys[key]=false
+          for(let j=0;j<fps*.62;j++)step()
+          check(G.grounded&&!r.loss&&Math.abs(playerPos[a]-goal)<.5,'landing')
+        }
+        step()
+        check(s.obj.visible&&!s.taken,'reveal')
+        const axis=s.key==='w'||s.key==='s'?'z':'x'
+        cross(s.key,s.obj.position[axis])
+        check(s.taken&&!s.obj.visible&&!s.beacon.visible&&Math.abs(playerPos.y-s.y)<.01,'claim')
+        HomeRun.resolvePickup('bonus',0,true)
+        check(r.lives===(s.kind==='ammo'?3:4)&&r.credit===(s.kind==='stars'?21:16)&&r.stars===0,'one award')
+        check(Math.abs(r.ammo+r.time-(s.kind==='ammo'?90:60))<.05,'ammo')
+        cross(({a:'d',d:'a',w:'s',s:'w'})[s.key],s.origin[axis==='x'?0:2])
+        check(Math.abs(playerPos.y-s.origin[1])<.04,'return to checkpoint')
+      }
+    },fps) // side trips
+    console.log('PASS 19 checkpoint detours, both ways, 30/60 fps and one bonus per stage')
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 }

@@ -8,7 +8,8 @@
   let link,room,course,friends,carry,entry,previous,transition=false,seq=0,lastPose=null;
   let timer,lastCommand=0,nextPose=0,repeatPose=0,started=0,settled=0,clock=0,followId;
   const received=new Map(),pendingKills=new Set(),pendingTakes=new Map();
-  const rules=3;
+  const rules=4,pendingHits=new Map();
+  let bossHits=0,bossHP=Infinity;
   function status(value){$("runStatus").textContent=value}
   function owner(){return room&&room.me===room.host}
   function message(op,extra={},motion=false){
@@ -44,7 +45,7 @@
     if(box.dataset.list===signature)return;
     box.dataset.list=signature;
     const names=HomeRun.courseNames();
-    const valid=list.filter(r=>hasInvite(r)&&
+    const valid=list.filter(r=>hasInvite(r)&&r.rules===rules&&
       Number.isInteger(r.level)&&names[r.level-1]&&Number.isInteger(r.players)&&r.players>0&&r.players<=4);
     valid.sort((a,b)=>(a.players===4)-(b.players===4)||a.code.localeCompare(b.code));
     $("runRoomCount").textContent=live?"（"+valid.filter(r=>r.players<4).length+"）":"";
@@ -87,7 +88,7 @@
       stage.value=String(n);
       $("runStageName").textContent="1-"+n+"　"+names[n-1];
       $("runStagePhoto").src=HomeRun.courseThumb(n);
-      $("runEnemies").textContent=(n+2)+" 隻小鬼";
+      $("runEnemies").textContent=runPatrolLabel(n);
     }
     function collapse(){
       stage.setAttribute("aria-expanded","false");
@@ -99,7 +100,7 @@
     stage.onclick=()=>{
       if(!picker.hidden)return collapse();
       const choices=names.map((name,i)=>({
-        id:i+1,name,thumb:HomeRun.courseThumb(i+1),badge:"1-"+(i+1),note:(i+3)+" 隻小鬼"
+        id:i+1,name,thumb:HomeRun.courseThumb(i+1),badge:"1-"+(i+1),note:runPatrolLabel(i+1)
       }));
       picker.replaceChildren(mapChoiceGrid(choices,runLobby.level,item=>{
         runLobby.level=item.id;
@@ -232,6 +233,7 @@
     if(pendingTakes.size&&!course.waiting){
       for(const request of pendingTakes.values())message("take",request);
     }
+    if(!course.waiting)for(const hit of pendingHits.values())message("hit",hit);
     if(pendingKills.size&&!course.waiting){
       for(const index of pendingKills)message("kill",{index});
       message("sync");
@@ -251,10 +253,32 @@
     infoLine();
   }
   function hideFoe(index){
+    pendingHits.delete(index+":1");pendingHits.delete(index+":2");
     const f=course?.foes[index];
     if(f?.obj.visible){
       f.obj.visible=false;
       burst(f.obj.position.clone(),[0x54ebff,0xffe7a2],10,.75);
+    }
+  }
+  function hit(index,n){
+    const event={index,n};
+    pendingHits.set(index+":"+n,event);
+    message("hit",event);
+  }
+  function damage(index,hp){
+    if(!Number.isInteger(hp)||hp<0)return;
+    if(index===-1){
+      // A delayed packet or an older snapshot cannot heal a defeated boss.
+      room.bossHP=Math.min(bossHP,hp);
+      if(hp>=bossHP)return;
+      bossHP=hp;
+      if(!hp)for(const [key,event] of pendingHits)if(event.index===-1)pendingHits.delete(key);
+      HomeRun.resolveBoss(hp);
+    }else{
+      const f=course.foes[index];
+      if(!f?.armored)return;
+      if(!hp)hideFoe(index);
+      else f.cracked=Math.max(f.cracked||0,3-hp);
     }
   }
   function resolveTake({kind,index,id}){
@@ -278,6 +302,10 @@
       friends.move(m.id,m.pose);
     }else if(m.type==="shot")friends.shoot(m.id,m.from,m.dir);
     else if(m.type==="take")resolveTake(m);
+    else if(m.type==="hit"){
+      if(m.id===room.me)pendingHits.delete(m.index+":"+m.n);
+      damage(m.index,m.hp);
+    }
     else if(m.type==="kill")hideFoe(m.index);
     else if(m.type==="out")gone(m.id);
   }
@@ -322,6 +350,8 @@
     if(!course||old?.round!==m.round)prepare(m);
     if(changed)friends.roster(m.people);
     for(const claim of m.taken)resolveTake(claim);
+    if(m.bossHP!==undefined)damage(-1,m.bossHP);
+    for(const [index,count] of m.cracked||[])damage(index,3-count);
     for(const index of m.killed){pendingKills.delete(index);hideFoe(index)}
     for(const id of m.out)gone(id);
     if(m.phase==="loading")return;
@@ -363,6 +393,7 @@
     friends=RunFriends.create({root:r.root,people:room.people,me:room.me,coverLimit});
     clock=seq=nextPose=repeatPose=0;lastPose=followId=null;
     received.clear();pendingKills.clear();pendingTakes.clear();
+    bossHits=0;bossHP=Infinity;pendingHits.clear();
     document.body.classList.add("runTogether");
     $("menuBack").textContent="離開房間";
   }
@@ -437,6 +468,8 @@
       message("take",request);
     },
     kill(index){pendingKills.add(index);message("kill",{index})},
+    crack(index,amount){hit(index,amount)},
+    bossHit(){if(bossHits<course?.boss?.max&&bossHP>0)hit(-1,++bossHits)},
     shoot(from,dir){message("shot",{from:from.toArray(),dir:dir.toArray()})},
     onMenu(){if(!transition&&link){shutdown();open()}},
     get slideTime(){return room?.phase==="play"?Math.max(0,(performance.now()-started)/1000):0},
