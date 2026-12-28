@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" async src="arena.js?v=1219-408"></script>
+<script id="arenaLoader" async src="arena.js?v=1219-409"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-408">
+<meta name="build-version" content="1219-409">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -538,7 +538,7 @@ if(!wifiEntry){
     const script=document.createElement("script");
     script.async=true;
     script.fetchPriority="low";
-    script.src="game-assets.js?v=1219-408";
+    script.src="game-assets.js?v=1219-409";
     document.head.append(script);
   }
   window.assetBoot={invite,menuReady,failed:()=>problem(true)};
@@ -1405,7 +1405,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
       <details><summary>闖關技巧</summary><dl>
       <dt>小鬼</dt><dd>從上方踩倒，或瞄準後射擊。每過一關多 1 隻。</dd>
       <dt>重生</dt><dd>經過勾勾存檔，命用完就從第一關重來。</dd>
-      <dt>旗桿</dt><dd>只能起跳一次，助跑跳得越高，得分越多。</dd>
+      <dt>旗桿</dt><dd>踩彈簧床中心按跳，推向旗桿。第一次碰得越高，分數越高。</dd>
       </dl></details>
     </article>
   </div>
@@ -1511,7 +1511,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-408</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-409</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -21323,7 +21323,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=name+".js?v=1219-408";
+    script.src=name+".js?v=1219-409";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -26523,7 +26523,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-408）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-409）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -32556,7 +32556,7 @@ function updatePlayer(dt){
       var rx=Math.cos(yaw), rz=-Math.sin(yaw);    /* 鏡頭右邊的方向 */
       var dx=fx*inp.y+rx*inp.x, dz=fz*inp.y+rz*inp.x;
       var d=Math.hypot(dx,dz); dx/=d; dz/=d;
-      var speed=2.0*(G.mode==="adventure"?1:mapSpeedMul())*inp.mag*(duel?speedBoost(mp.myId):1);   /* 速度隨搖桿推動幅度變化 */
+      var speed=2.0*(G.mode==="adventure"?HomeRun.flightSpeed:mapSpeedMul())*inp.mag*(duel?speedBoost(mp.myId):1);   /* 速度隨搖桿推動幅度變化 */
       /* 平滑加速到目標速度，避免瞬間起步；方向改變也平順 */
       var ak=1-Math.exp(-dt*12);
       moveVel.x+=(dx*speed-moveVel.x)*ak;
@@ -32827,10 +32827,10 @@ function updatePrompt(){
   var btn=$("btnAction");
   var showMoveBtns=!G.mpFound && (G.phase==="play"||G.phase==="hidePhase"||G.phase==="seekPhase") && !(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker");
   $("btnJump").style.display=showMoveBtns?"block":"none";
-  const onPole=G.mode==="adventure"&&HomeRun.onPole;
+  const onPole=G.mode==="adventure"&&(HomeRun.onPole||HomeRun.flagFlight);
   const nearPole=G.mode==="adventure"&&HomeRun.nearPole;
   $("btnClimb").style.display=showMoveBtns&&!onPole&&!nearPole?"block":"none";
-  var jump=$("btnJump"), caption=onPole?"空中":nearPole?"起跳":G.grounded?"跳躍":G.airJump?"二段跳":"空中";
+  var jump=$("btnJump"), caption=onPole?"空中":nearPole?(HomeRun.springReady?"彈跳":"起跳"):G.grounded?"跳躍":G.airJump?"二段跳":"空中";
   if(jump.textContent!==caption) jump.textContent=caption;
   jump.classList.toggle("air",!!(!G.grounded&&G.airJump));
   jump.classList.toggle("spent",!G.grounded&&!G.airJump);
@@ -33975,21 +33975,21 @@ window.assetBoot?.menuReady()
 enterRunInvite()
 })()
 </script>
-<script src="water-bank.js?v=1219-408" async></script>
-<script src="scene-audio.js?v=1219-408" async></script>
-<script src="scene-bank.js?v=1219-408" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-408" media="print" onload="this.media='all'">
-<script src="wifi-game.js?v=1219-408" defer></script>
-<script src="wifi-offline.js?v=1219-408" defer></script>
-<script src="wifi-link.js?v=1219-408" defer></script>
-<script src="wifi.js?v=1219-408" defer></script>
+<script src="water-bank.js?v=1219-409" async></script>
+<script src="scene-audio.js?v=1219-409" async></script>
+<script src="scene-bank.js?v=1219-409" async fetchpriority="low"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-409" media="print" onload="this.media='all'">
+<script src="wifi-game.js?v=1219-409" defer></script>
+<script src="wifi-offline.js?v=1219-409" defer></script>
+<script src="wifi-link.js?v=1219-409" defer></script>
+<script src="wifi.js?v=1219-409" defer></script>
 
 
 
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-408";
+  var BUILD="1219-409";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

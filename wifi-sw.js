@@ -1,7 +1,7 @@
 "use strict";
 
 // 首頁自動準備。不同部署目錄和版本各自保存完整遊戲。
-const BUILD = "1219-408";
+const BUILD = "1219-409";
 const scope = self.registration.scope;
 const prefix = "duomaomao-wifi:" + scope + ":";
 const cacheName = prefix + BUILD;
@@ -12,7 +12,7 @@ const files = ["index.html", "arena.js", "game-assets.js", "wifi.js", "wifi-game
 const hashes = {
   "arena.js": "82e346760b856b6134cddcdbd21a8ab9e1fd90e13a21147a3bb4d50aaa477c8f",
   "game-assets.js": "157459be06c14120ce250f0527b2591a68b8e860946cc03bfca8a8835a8c36e0",
-  "wifi.js": "441361108c85e8a5c9e6bd399ae64adef0c6137082e0c6f04bdb1335f0dd07d8",
+  "wifi.js": "7e06db0e18f68a47d243f0abf63eb2a1f9b285b931bdfb2022b8c7209a50f39f",
   "wifi-game.js": "8077ad382bdde0c6cd08ccb03371d892978460aae59275b55cd614c137028857",
   "wifi-link.js": "050aed664591af97d0712c1cc7ee6badbc9769546f6e9af7ccdb97b033467777",
   "wifi-qr.js": "38f8558f97a9e74c3a1089e00fbe5cefbbd2b30168294078d29481f1dd246451",
@@ -22,8 +22,8 @@ const hashes = {
   "scene-audio.js": "cbd3b4f568ba9f58c8f2275f51f7c5875c74e2e8ec6ece3b99b4e25a5919354f",
   "scene-bank.js": "7fb3f3b215a1e356d3eda83f985fdbe639337240b181a73a5dcf88f31d58f8af",
   "water-bank.js": "730a837b5129216969a992812fcbda8f9cac77a3b9ca32045d5eab4ec77e45b1",
-  "home-run-art.js": "868e12b82f73f05df315c6b2892c27211f02d87b8a2d4c02b8364c60bf3b806c",
-  "home-run.js": "94f728c522c4c5ac42bd7a4330848c1e2e5c639e9c4ce47072c4b6c86c342da4",
+  "home-run-art.js": "f5964c6a90046f1881e56229724b700f06e3e7abbef126ebc3ac884a0135eb24",
+  "home-run.js": "cb6d27475d0fc88818809af59cb7589582366c8dcf8bee5a65e616353e1c8bb4",
   "home-run-link.js": "55e2bd27194ee33b29f0a64fb0f364c35690ffa7ab917c7e5b8bc5627d056e7a",
   "home-run-friends.js": "499a3f5c2bf99d20b83ea7550609ef0b51748008ee5992e823a13288f78f17ce",
   "home-run-coop.js": "6771c48b369e7bc19ca8793698ca44533835d057a9f38d76efb2e5c2e44b71db",

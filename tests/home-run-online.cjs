@@ -154,18 +154,37 @@ async function fall(p,remaining){
 }
 
 async function jumpToFlag(p){
-  // Full-course routes are in home-run-route.cjs. Only stage the approach;
-  // a real tap must trigger the jump and settle both team scoreboards.
+  // On Home and Office, jump from ordinary ground, heading north to the pole.
+  // A regular contact must be worth less than a well-timed trampoline jump.
   await p.evaluate(()=>{
     const r=runState(),goal=r.arch.position
-    playerPos.copy(goal);playerPos.z+=.87
+    playerPos.copy(goal);playerPos.z+=.88
+    camYaw=camYawSm=0
     r.floor=r.prevY=playerPos.y
     player.group.position.copy(playerPos)
     G.grounded=true;G.climb=G.airJump=false
-    moveVel.x=moveVel.z=G.vy=0
+    moveVel.x=moveVel.z=G.airVX=G.airVZ=G.vy=0
   })
   await wait(p,()=>HomeRun.nearPole)
-  await tap(p,'btnJump')
+  const [stick,jump]=await p.evaluate(()=>['joy','btnJump'].map((id,i)=>{
+    const rect=$(id).getBoundingClientRect()
+    return {x:rect.left+rect.width/2,y:rect.top+rect.height/2,id:i+1}
+  }))
+  const up={...stick,y:stick.y-65}
+  const session=await p.context().newCDPSession(p)
+  const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
+  try{
+    await touch('touchStart',stick)
+    await touch('touchMove',up)
+    await touch('touchStart',up,jump)
+    await wait(p,()=>runState().flagScore>0)
+  }finally{
+    await touch('touchEnd')
+    await session.detach()
+  }
+  const score=await p.evaluate(()=>runState().flagScore)
+  assert(score>0&&score<5000,'Regular jump must score at contact: '+score)
+  return score
 }
 
 // Hold only the guest's second-stage acknowledgement. Keep the real desk,
@@ -347,11 +366,11 @@ async function test(desk,a,b){
     'A spectator must not displace the active player on the checkpoint')
   assert.deepEqual(await both(p=>p.evaluate(()=>[runState().stars,runState().items[6].obj.visible])),[[0,false],[1,false]])
   assert.deepEqual(await a.evaluate(()=>[G.phase,runState().lives,HomeRun.waiting]),['play',3,false])
-  await jumpToFlag(a)
+  const firstContact=await jumpToFlag(a)
   await both(p=>wait(p,()=>RunCrew.room?.phase==='result'&&G.phase==='end'&&G.won))
   const result=await a.evaluate(()=>RunCrew.room)
   assert.equal(result.winner,me)
-  assert(result.points>0&&result.points<=5000)
+  assert.equal(result.points,firstContact)
   assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[result.points,result.points])
   assert.deepEqual(await both(readSolo),solo)
   const carried=await both(frozenAmmo)
@@ -379,9 +398,11 @@ async function test(desk,a,b){
     assert(Math.abs(next[4]-carried[i])<.05,'Countdown resumes only after both players are ready')
   }
   console.log('PASS individual rapid-fire timers, spectator and loading freeze, next-stage carry')
-  await jumpToFlag(b)
+  const secondContact=await jumpToFlag(b)
   await both(p=>wait(p,()=>G.phase==='end'&&RunCrew.room?.phase==='result'&&G.won))
   assert.equal(await a.evaluate(()=>RunCrew.room.winner),others.me)
+  assert.deepEqual(await both(p=>p.evaluate(()=>[RunCrew.room.points,runState().score])),
+    Array.from({length:2},()=>[secondContact,firstContact+secondContact]))
   await tap(a,'runBackRoom')
   await both(p=>wait(p,()=>RunCrew.room?.phase==='lobby'&&!HomeRun.active))
   await tap(a,'runLeave')

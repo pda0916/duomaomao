@@ -64,7 +64,7 @@
     if(art)for(const key of Object.keys(paintParts))applyPaintData(paintParts[key],art[key]);
   }
   function help(box){
-    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。'+(level.team?'<br>隊友會互相推擠。星星和子彈先撿先得。':'')+'<br>每罐加 '+refillSeconds+' 秒，剩餘時間帶到下一關。點畫面瞄準，點按單發，按住發射鍵或 E 連發。拖曳發射鍵可邊射邊瞄準。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>終點只能跳一次，朝旗桿助跑再跳會更高。跳到最高點自動計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
+    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。'+(level.team?'<br>隊友會互相推擠。星星和子彈先撿先得。':'')+'<br>每罐加 '+refillSeconds+' 秒，剩餘時間帶到下一關。點畫面瞄準，點按單發，按住發射鍵或 E 連發。拖曳發射鍵可邊射邊瞄準。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>踩彈簧床金色中心按跳，推搖桿跳向旗桿。空中不能連跳，第一次碰桿就計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
     const balance=document.createElement("b");
     balance.textContent="累計 "+level.score+" 分　★ "+(level.credit+level.stars)%starsPerLife+" / "+starsPerLife;
     box.firstElementChild.append(document.createElement("br"),balance);
@@ -465,7 +465,9 @@
     r.ammoSpots=ammo;
     r.patrols=foes;
     r.pads=[];
-    trail(arrows);
+    buildFinishPad(r);
+    const pad=r.finishPad;
+    trail(arrows.filter(([x,y,z])=>Math.abs(y-pad.y)>.1||Math.hypot(x-pad.x,z-pad.z)>.89));
   }
   // The jungle trail climbs the west lintel, crosses the original rope
   // bridge and descends the east staircase to the far gallery.
@@ -568,7 +570,7 @@
     setupCourse(r,{
       start:[-9.4,3.09,9.65],goal:[9.12,3.09,-9.54],chest:[4.54,4.8475,-4.69],
       checks:[[-8.90,1.12,1.88],[-6.36,2.81,-8.34],[3.10,2.76,-3.45],[8.90,1.12,-3.72]],
-      hints:['從屋頂跳下木箱，沿庭院石階往下走','跳過街市貨箱，爬上左邊的紅瓦屋','沿屋頂右轉，踩木箱跳到鐘樓前','從拱門跳下庭院，再往北跳上屋頂','朝旗桿助跑，跳一次挑戰滿分'],
+      hints:['從屋頂跳下木箱，沿庭院石階往下走','跳過街市貨箱，爬上左邊的紅瓦屋','沿屋頂右轉，踩木箱跳到鐘樓前','從拱門跳下庭院，再往北跳上屋頂','踩金心按跳，朝旗桿推'],
       stars:[[-9.40,2.24,6.05],[-8.9,1.12,1.9],[-8.9,.95,-3.7],[-12.26,3.27,-5.48],
         [-11.9,2.62,-8.34],[-6.35,2.81,-8.34],[-4.25,2.98,-4.12],[.36,2.05,-3.63],
         [6.60,2.8,-3.48],[8.90,1.93,-6.20]],
@@ -593,7 +595,7 @@
     setupCourse(r,{
       start:[12.2,3.48,9],goal:[-1.05,10.40,-1.1],chest:[14.52,5.54,0],
       checks:[[12.30,3.48,-5.43],[8,2.16,4.59],[2.70,1.45,5.25],[-8,1.80,2],[-1.25,1.42,2.8]],
-      hints:['沿右側屋頂向前，二段跳越過巷口','左跳上捷運站，沿玻璃天橋折返','跨過站牌跳到公車頂，往左走','跳過花圃和木箱，繞到西側平台','往右跳到計程車，再上塔前石階','貼著塔面按爬，登頂後助跑跳旗桿'],
+      hints:['沿右側屋頂向前，二段跳越過巷口','左跳上捷運站，沿玻璃天橋折返','跨過站牌跳到公車頂，往左走','跳過花圃和木箱，繞到西側平台','往右跳到計程車，再上塔前石階','爬上塔頂，踩彈簧床跳向旗桿'],
       stars:[[12.32,3.83,3.22],[12.3,4.3,0],[12.3,3.48,-5.43],[8,2.16,-4.3],
         [8,2.16,0],[4.59,1.98,5.18],[2.7,1.45,6.11],[-.5,.69,6.11],
         [-8,1.8,2],[-1.05,10.4,1.41]],
@@ -729,7 +731,7 @@
     setupCourse(r,{
       start:[-8.41,2.055,5.76],goal:[9.74,2.205,3.66],chest:[.84,4.31,-6.95],
       checks:[[-5.9,2.255,-1.64],[-7,2.455,-5.97],[-.53,4.31,-6.28],[7.05,2.455,-6.01],[5.7,2.405,-1.62],[5.7,2.205,3.65]],
-      hints:["沿屋頂右轉，跳上紅車再二段跳上樓","向左前方，二段跳到北側磚樓","沿屋頂右走，爬上藍色高塔","往右跳下高塔，橫越兩座大樓","面向街道，往回二段跳到東側屋頂","往下跳上藍車，二段跳回對面屋頂","先擊退守衛，再向右衝刺跳旗桿"],
+      hints:["沿屋頂右轉，跳上紅車再二段跳上樓","向左前方，二段跳到北側磚樓","沿屋頂右走，爬上藍色高塔","往右跳下高塔，橫越兩座大樓","面向街道，往回二段跳到東側屋頂","往下跳上藍車，二段跳回對面屋頂","先擊退守衛，再向右彈跳碰旗桿"],
       stars:[[-5.9,2.055,3.54],[-5.9,1.23,.8],[-7,2.255,-3.4],[-7,2.455,-5.91],
         [-3.75,2.155,-5.95],[0,4.31,-6.25],[4,2.305,-6.09],[7.05,2.455,-6.13],
         [5.7,1.23,.8],[6.45,2.205,3.66]],
@@ -845,12 +847,13 @@
     plinth(3.55,.40,1.54,1.54,1.75,0xc97b3e);
     plinth(7.82,.40,.93,1.65,1.50,0xd69a52);
     plinth(9.92,2.88,1.24,1.52,1.47,0xc97b3e);
+    plinth(9.90,4.20,1.56,1.14,1.16,0xc97b3e);
     setupCourse(r,{
       start:[-3.50,1.87,7.58],goal:[9.90,1.56,5.96],chest:[-2.06,2.05,6.37],
       checks:[[-3.50,.22,4.08],[-3.50,1.22,-1.67],[0,.71,-1.67],
         [3.55,2.1,-2.54],[7.82,.93,.40],[9.92,1.24,2.88]],
       hints:["沿船艙階梯下來，瞄準木箱上的小鬼","單跳上木箱，再往前二段跳","向右二段跳到繩梯下","靠近桅杆按爬，登頂後往右二段跳",
-        "往船尾跳，向右二段跳穿過甲板","跳到炮台，往船尾連跳","跳到水族箱上，再助跑跳旗"],
+        "往船尾跳，向右二段跳穿過甲板","跳到炮台，往船尾連跳","跳到水族箱上，踩金心跳向旗桿"],
       stars:[[-3.50,.22,4.04],[-3.50,.89,1.66],[-3.50,1.22,-1.67],[0,.71,-1.69],
         [0,2.66,-2.60],[3.55,2.1,-2.54],[3.55,1.54,.40],[7.82,.93,.40],[9.96,1.18,.40],[9.92,1.24,2.88]],
       ammo:[[-3.5,1.87,7.28],[-3.5,.22,4.04],[0,.71,-1.63],[3.55,1.54,.40],[9.92,1.24,2.88]],
@@ -877,6 +880,7 @@
       topSurface(0,-8.32,5.04+.76*(i+1)/9,5.25-.228*i,2.18-.2155*i);
     }
     topSurface(0,-8.32,5.80,3.98,.60);
+    slab(HomeRunArt.bridge,.78,-8.31,5.808,1.14,1.14,.14,0x96472b);
     for(let i=0;i<6;i++)topSurface(0,-6.63,2.31+.413*(i+1)/6,3.42-.186*i,1.41-.139*i);
     plinth(-8.58,7.36,1.68,1.56,1.44,0xb76742,"stone");
     plinth(-8.73,5.22,.95,1.26,3.60,0xf8b153,"stone");
@@ -920,9 +924,9 @@
     plinth(4.9,-2.34,1.02,1.68,1.33,0xd49d78,"stone");
     plinth(6.53,-2.41,1.80,1.18,1.51,0xcd8875,"stone");
     setupCourse(r,{
-      start:[-8.09,roof,2.24],goal:[8.1,roof,2.28],chest:[2.96,1.6,-8.83],
+      start:[-8.09,roof,2.24],goal:[8.32,roof,2.28],chest:[2.96,1.6,-8.83],
       checks:[[-4.9,1.6,-5.84],[-4.9,3.8,-7.51],[4.9,1.6,-5.88],[8.06,roof,-2.4]],
-      hints:["沿金色迴廊，向右二段跳上石台","貼著石柱按爬，往上推到底","跳回殿前，沿金邊往右走","沿右梯下樓，跳上兩座石台","沿金頂往回跑，助跑跳旗桿"],
+      hints:["沿金色迴廊，向右二段跳上石台","貼著石柱按爬，往上推到底","跳回殿前，沿金邊往右走","沿右梯下樓，跳上兩座石台","沿金頂往回跑，踩金心跳向旗桿"],
       stars:[[-8.09,roof,.58],[-8.09,roof,-2.31],[-4.9,.65,-2.31],[-4.9,.96,-4.44],
         [-4.9,3.8,-7.51],[-2.09,1.6,-5.94],[2.69,1.6,-5.94],[4.9,1.28,-4.96],[6.53,1.8,-2.41],[8.1,roof,-1.34]],
       ammo:[[-8.09,roof,1.34],[-4.9,.65,-2.32],[-4.9,1.6,-5.89],[2.03,1.6,-5.94],[4.9,1.02,-2.34]],
@@ -1036,7 +1040,7 @@
     setupCourse(r,{
       start:[-.36,.73,5.5],goal:[-9.95,top,-5.39],chest:[5.83,top,-6.6],
       checks:[[-3,mid,-1.68],[1.98,mid,-1.72],[2.02,4.81,-3.45],[-3.43,4.35,-5.69]],
-      hints:["向左二段跳，再跳上木梯","右跳過木箱，沿欄杆走","爬紫色高箱，越過三樓欄杆","跳上三樓，向左跳上舞台","跳上最後的木箱，助跑跳向金旗"],
+      hints:["向左二段跳，再跳上木梯","右跳過木箱，沿欄杆走","爬紫色高箱，越過三樓欄杆","跳上三樓，向左跳上舞台","跳上最後的木箱，踩金心跳向金旗"],
       stars:[[-3,1.29,5.5],[-3,.19,2.32],[-3,1.33,.1],[-1.13,2.52,-1.78],[1.95,mid,-1.72],
         [2.02,4.81,-3.45],[.08,top,-5.57],[-3.43,4.35,-5.69],[-5.68,4.98,-5.29],[-7.44,top,-5.36]],
       ammo:[[-.6,.73,5.4],[-3,.57,1.58],[-3,mid,-1.67],[2.02,4.81,-3.45],[-3.43,4.35,-5.69]],
@@ -1056,6 +1060,7 @@
     const layout=[null,homeLayout,officeLayout,parkCourse,canyonCourse,nightCourse,townCourse,towerCourse,
       level8,level9,level10,level11,level12,level13,level14,level15,level16,level17,level18,level19];
     layout[r.number](r);
+    if(!r.finishPad)buildFinishPad(r);
     // Fade only the parts actually between the camera and the player.
     // The regular view system handles ray tests and restores their materials.
     r.root.updateMatrixWorld(true);
@@ -1137,7 +1142,7 @@
     eyeTilt=eyeSm=0;
     camTargetY=null;
     specSnap=true;
-    r.prevY=r.floor=y;r.edge=0;r.poleStop=null;
+    r.prevY=r.floor=y;r.edge=0;r.poleStop=null;r.flagFlight=null;
     r.manual=false;r.firedAt=-1;
     r.follow={dx:0,dz:-.45,angle:.54,y:y+.22,d:clamp(5.1/clamp(camera.aspect,.46,.78),7.1,10.3)};
     r.ring.visible=false;r.shadow.position.copy(playerPos);r.shadow.position.y+=.026;
@@ -1371,6 +1376,7 @@
     const hit=!!ghost,node=$("runFall"),canvas=node.querySelector("canvas");
     node.classList.toggle("hit",hit);
     node.hidden=false;
+    if(r.flagFlight){r.flagFlight=null;r.finishPad.obj.scale.y=1;bonusLabel()}
     const f=r.loss={
       hit,elapsed:0,popAt:hit ? .57:.54,duration:hit ? .94:.86,
       node,canvas,ctx:canvas.getContext("2d"),badge:node.querySelector("span"),
@@ -1568,7 +1574,7 @@
   }
   const sight=$("runSight");
   function canAim(){
-    return level&&G.phase==="play"&&!paused&&!level.pole&&!level.loss&&!level.waiting;
+    return level&&G.phase==="play"&&!paused&&!level.pole&&!level.flagFlight&&!level.loss&&!level.waiting;
   }
   function aimAt(x,y){
     if(!canAim())return;
@@ -1691,7 +1697,7 @@
     return length<=shotRange&&!blockedMuzzle(barrel)&&coverLimit(barrel,aimVector.normalize(),length)>=length-.001;
   }
   function refreshSight(r){
-    if(r.loss||r.pole){
+    if(r.loss||r.pole||r.flagFlight){
       sight.hidden=true;
       return;
     }
@@ -1936,7 +1942,7 @@
   function guide(r,p){
     let msg="";
     if(r.native)return;
-    if(r.office)msg=p.z< -27.5&&p.x> -2.1?"朝旗桿助跑，按一次跳躍":officeHint(p);
+    if(r.office)msg=p.z< -27.5&&p.x> -2.1?"踩彈簧床按跳，朝旗桿推":officeHint(p);
     else if(p.z>17.4&&p.x>5)msg="從平底鍋跳上藍書，抄近路上樓梯";
     else if(p.z>17.97&&p.z<21.14)msg="順著書本到餐桌存檔";
     else if(p.z>4&&p.z<7&&p.x< -2)msg="左邊玄關有星星，直走再右轉到客廳";
@@ -1952,105 +1958,133 @@
     else if(p.z< -25&&p.y<2.7)msg="往右上紅書，貼著靠墊按「爬」";
     else if(p.z< -28.55&&p.y<4.9)msg="沿著沙發椅背向左跳到旗桿";
     else if(p.z< -21.75&&p.x>4.95)msg="往左跳過書本，再往窗邊跑";
-    else if(p.z< -21.75&&p.x<2.1)msg="朝旗桿助跑，按一次跳躍";
+    else if(p.z< -21.75&&p.x<2.1)msg="踩彈簧床按跳，朝旗桿推";
     if(msg&&!r.shown.has(msg)){r.shown.add(msg);tip(msg,2.4)}
   }
-  // A single launch off the finish platform. Only approach speed at takeoff
-  // matters; stick changes, climbing and repeated taps cannot change the arc.
-  const takeoffRadius=2.5,standOff=.45,gravity=9.8;
+  // The player controls horizontal travel throughout the last jump. Only the
+  // takeoff point sets the spring impulse. A miss never awards a score.
+  const takeoffRadius=2.55,standOff=.45,poleReach=.34,gravity=9.8;
+  function buildFinishPad(r){
+    // Direction of travel on the last platform, and available runway. Keep
+    // short pads completely on their roof, with the arrows facing the pole.
+    const lanes=[null,[0,-1],[0,-1],[-1,0],[0,-1],[0,1,1.47],[0,-1,1.37],
+      [0,-1],[-1,0],[-1,0,1.37],[0,1],[1,0],[1,0,1.62],[0,-1,1.30],
+      [0,1,1.76],[-1,0],[0,1],[1,0],[0,1],[-1,0]];
+    const [dx,dz,distance=2.02]=lanes[r.number];
+    const g=r.arch.position,x=g.x-distance*dx,z=g.z-distance*dz;
+    const obj=add(HomeRunArt.finishPad(),x,g.y+.004,z);
+    obj.rotation.y=Math.atan2(-dx,-dz);
+    r.finishPad={x,y:g.y,z,obj,r:.48,distance};
+  }
   function atFinish(r){
-    if(!r||r.pole||r.loss||G.phase!=="play")return false;
+    if(!r||r.pole||r.loss||r.waiting||G.phase!=="play")return false;
     const g=r.arch.position,p=playerPos;
-    return p.y>=g.y-.06&&Math.hypot(g.x-p.x,g.z-p.z)<=takeoffRadius;
+    return Math.abs(p.y-g.y)<.11&&Math.hypot(g.x-p.x,g.z-p.z)<=takeoffRadius;
+  }
+  function padOffset(r){
+    const pad=r.finishPad;
+    return Math.hypot(playerPos.x-pad.x,playerPos.z-pad.z);
   }
   function approachPole(r){
-    if(!atFinish(r)||!G.grounded||G.climb){r.poleStop=null;return}
+    const pad=r.finishPad;
+    if(!atFinish(r)||!G.grounded||G.climb){
+      r.poleStop=null;pad.obj.scale.y=1;return;
+    }
     const g=r.arch.position,p=playerPos;
     const dx=p.x-g.x,dz=p.z-g.z,d=Math.hypot(dx,dz);
-    // Keep the first point of contact while pushing against the pole.
-    // Reprojecting every frame would slide an off-centre runner off the back.
+    // Don't walk through the mast or score by pushing against it.
     if(d<standOff){
       if(!r.poleStop)r.poleStop=d>0?{x:dx*standOff/d,z:dz*standOff/d}:{x:0,z:standOff};
       p.x=g.x+r.poleStop.x;
       p.z=g.z+r.poleStop.z;
       player.group.position.copy(p);
     }else r.poleStop=null;
+    pad.obj.scale.y=padOffset(r)<=pad.r ? .54:1;
     if(!r.shown.has("takeoff")){
       r.shown.add("takeoff");
-      tip("跳一次，最高點自動計分",3.2);
+      tip("踩金色中心，朝旗桿跳！",3.2);
     }
   }
   function poleAction(grab){
     const r=level;
-    if(r?.pole)return true;
-    if(!atFinish(r)||G.climb)return false;
-    // Don't let an early jump from the approach turn into a second launch.
-    // Keep the normal jump available when climbing up from the lower sofa.
-    if(!G.grounded)return r.floor>=r.arch.position.y-.06;
+    if(r?.pole||r?.flagFlight)return true;
+    if(!atFinish(r)||G.climb||!G.grounded)return false;
     if(grab)return true;
-    const g=r.arch.position,p=playerPos;
-    const dx=g.x-p.x,dz=g.z-p.z,d=Math.hypot(dx,dz);
-    const speed=d>0?(moveVel.x*dx+moveVel.z*dz)/d:0;
-    const height=lerp(2.4,poleHeight,clamp(speed/1.55,0,1));
-    const vy=Math.sqrt(2*gravity*height);
+    const pad=r.finishPad,d=padOffset(r),spring=d<=pad.r;
+    const height=spring?lerp(3.70,1.95,clamp((d-.21)/(pad.r-.21),0,1)):1.35;
+    // On a short runway, soften horizontal stick movement during the
+    // bounce. No steering or velocity is ever injected toward the pole.
+    const speed=spring?(pad.distance-poleReach)/(2.02-poleReach):1;
+    r.flagFlight={previous:playerPos.clone(),speed,spring,elapsed:0};
+    r.poleStop=null;
     sight.hidden=true;
-    r.pole={start:p.clone(),elapsed:0,peak:0,vy,duration:vy/gravity};
-    r.shadow.visible=r.ring.visible=r.shield.visible=r.pulse.visible=false;
-    Object.assign(G,{climb:false,climbStartT:0,climbBox:null,climbPole:null,grounded:false,
-      vy,airVX:0,airVZ:0,jumpT:0,airJump:false,pose:0});
-    moveVel.x=moveVel.z=0;
+    r.ring.visible=r.shield.visible=r.pulse.visible=false;
+    Object.assign(G,{grounded:false,vy:Math.sqrt(2*gravity*height),airVX:0,airVZ:0,jumpT:0,airJump:false,pose:0});
     releaseArm(r);
     r.shots.length=0;r.bolt.visible=false;
     r.bonusFor=0;
     $("runBonus").classList.remove("gained");
     $("runBonus").classList.add("jumping");
     tip("",0);
-    burst(p.clone(),gold,10,.74);
+    burst(playerPos.clone(),spring?gold:aqua,spring?18:7,.75);
+    if(spring){pulse(r,playerPos,0xffcf55);tone(240,d<=.21?1140:770,.23,"sine",.14)}
     sfxWhoosh();
-    jumpToPole(r,0);
     return true;
   }
-  function jumpToPole(r,dt){
-    const jump=r.pole,g=r.arch.position,p=playerPos;
-    // Sample the apex itself even if a frame would overshoot it.
-    jump.elapsed=Math.min(jump.duration,jump.elapsed+dt);
-    const t=jump.elapsed;
-    const u=t/jump.duration;
-    G.vy=jump.vy-gravity*t;
-    p.set(lerp(jump.start.x,g.x-.20,u),jump.start.y+jump.vy*t-.5*gravity*t*t,
-          lerp(jump.start.z,g.z+.15,u));
-    jump.peak=Math.max(jump.peak,p.y-g.y);
-    player.group.position.copy(p);
-    playerFace=player.group.rotation.y=Math.atan2(g.x-p.x,g.z-p.z);
-    player.jumping=true;
-    player.climbing=false;
-    player.body.position.set(0,0,0);player.body.rotation.set(0,0,0);
-    player.head.rotation.x=-.15;
-    player.armL.rotation.set(-1.8-.54*(1-u),0,-.38*(1-u));
-    player.armR.rotation.set(-1.8-.26*u,0,.38*(1-u));
-    player.legL.rotation.set(-.35-.65*Math.sin(u*Math.PI),0,-.06);
-    player.legR.rotation.set(.6-.95*u,0,.06);
-    const rise=clamp(jump.peak/poleHeight,0,1);
-    const top=rise>=1-1e-6;
-    const score=top?maxFlagScore:500+100*Math.floor((maxFlagScore-500)*rise/100+1e-6);
-    if(!t||score!==r.flagScore){
-      r.flagScore=score;
-      const label=$("runBonus");
-      label.textContent="旗桿 "+score+" / "+maxFlagScore;
-      label.style.setProperty("--rise",(100*score/maxFlagScore)+"%");
+  function flagPoints(height){
+    return 500+100*Math.floor(45*clamp(height/poleHeight,0,1)+1e-6);
+  }
+  function checkFlag(r,dt){
+    const jump=r.flagFlight,g=r.arch.position,p=playerPos,a=jump.previous;
+    jump.elapsed+=dt;
+    if(jump.spring){
+      const t=Math.min(1,jump.elapsed/.32);
+      r.finishPad.obj.scale.y=1-.55*Math.cos(t*3*Math.PI)*(1-t);
     }
-    if(t<jump.duration)return;
-    // Lock the winning pose at the measured peak, with no extra lift.
-    G.moving=player.jumping=false;
-    G.vy=0;
-    burst(p.clone(),gold,30,1.9);
-    combatSound("go",null,.28,top?1.24:1);
-    finish(true);
-    if(top){
-      player.group.rotation.y=0;
-      player.armL.rotation.z=-2.55;
-      player.armR.rotation.z=2.55;
-    }else player.armL.rotation.x=player.armR.rotation.x=-1.95;
+    // Sweep the actual movement segment against the shaft. The first
+    // intersection wins even on the way down or during a slow frame.
+    const x=a.x-g.x,z=a.z-g.z,dx=p.x-a.x,dz=p.z-a.z;
+    const aa=dx*dx+dz*dz,b=x*dx+z*dz,c=x*x+z*z-poleReach*poleReach;
+    const disc=b*b-aa*c;
+    const hit=c<=0?0:aa>0&&disc>=0?(-b-Math.sqrt(disc))/aa:Infinity;
+    const y=hit>=0&&hit<=1?lerp(a.y,p.y,hit)-g.y:-1;
+    if(y>=0&&y<=poleHeight+.25){
+      p.lerpVectors(a,p,hit);
+      r.flagFlight=null;
+      r.finishPad.obj.scale.y=1;
+      r.pole={height:y};
+      r.flagScore=flagPoints(y);
+      player.group.position.copy(p);
+      playerFace=player.group.rotation.y=Math.atan2(g.x-p.x,g.z-p.z);
+      G.moving=G.airJump=G.grounded=player.jumping=false;
+      moveVel.x=moveVel.z=G.airVX=G.airVZ=G.vy=0;
+      r.shadow.visible=r.ring.visible=r.pulse.visible=false;
+      player.armL.rotation.x=player.armR.rotation.x=-1.95;
+      burst(p.clone(),gold,30,1.9);
+      combatSound("go",null,.28,r.flagScore===maxFlagScore?1.24:1);
+      finish(true);
+      return;
+    }
+    if(G.grounded){
+      r.flagFlight=null;
+      r.finishPad.obj.scale.y=1;
+      bonusLabel();
+      tip("沒碰到旗桿，落地再試一次",1.6);
+      return;
+    }
+    // Let the arms reach up on the bounce without changing the hit position.
+    const lift=clamp(jump.elapsed*6,0,1)*clamp((p.y-g.y)*3,0,1);
+    player.armL.rotation.set(-2.5*lift,0,-.32*lift);
+    player.armR.rotation.set(-2.1*lift,0,.32*lift);
+    player.legL.rotation.x=-.56*lift;
+    player.legR.rotation.x=.46*lift;
+    a.copy(p);
+    const label=$("runBonus"),points=flagPoints(p.y-g.y);
+    if(jump.preview!==points){
+      jump.preview=points;
+      label.textContent="碰桿可得 "+points+" 分";
+      label.style.setProperty("--rise",(100*points/maxFlagScore)+"%");
+    }
   }
   function tick(dt){
     const r=level;
@@ -2069,7 +2103,7 @@
     // hint so checking a dense map does not add another scan on each frame.
     if(r.time>=(r.nextClimbHint||0)){
       r.nextClimbHint=r.time+.12;
-      const wall=!G.climb&&!r.loss&&!r.pole&&!atFinish(r)&&findClimbTarget();
+      const wall=!G.climb&&!r.loss&&!r.pole&&!r.flagFlight&&!atFinish(r)&&findClimbTarget();
       const reachable=!!wall&&wall.top>playerPos.y+.65;
       $("btnClimb").classList.toggle("reachable",reachable);
       if(reachable&&!r.climbHint&&!(r.tip>0)){
@@ -2077,7 +2111,10 @@
         r.climbHint=true;
       }
     }
-    if(r.pole){jumpToPole(r,dt);return}
+    if(r.flagFlight){
+      checkFlag(r,dt);
+      if(r.pole)return;
+    }
     if(r.bonusFor>0&&(r.bonusFor-=dt)<=0)bonusLabel();
     if(r.tip>0&&(r.tip-=dt)<=0)$("runTip").textContent="";
     const p=playerPos;
@@ -2126,8 +2163,7 @@
     }
     enemies(r,dt);
     if(r.loss||G.phase!=="play")return;
-    holdBlaster(r);
-    heldFire(r);
+    if(!r.flagFlight){holdBlaster(r);heldFire(r)}
     updateEffects(r);
     approachPole(r);
     const floor=supportHeight(p.x,p.z,p.y+.05,true);
@@ -2256,6 +2292,9 @@
     courseThumb:n=>stationMaps[courses[n][0]].thumb,
     get waiting(){return !!level?.waiting},
     get nearPole(){return atFinish(level)&&!G.climb&&G.grounded},
+    get springReady(){return !!level&&padOffset(level)<=level.finishPad.r},
+    get flagFlight(){return !!level?.flagFlight},
+    get flightSpeed(){return level?.flagFlight?.speed??1},
     get onPole(){return !!level?.pole},get dying(){return !!(level?.loss||level?.waiting)},
     get falling(){return level?.loss?.hit===false},get hit(){return !!level?.loss?.hit},get active(){return !!level}};
 })();

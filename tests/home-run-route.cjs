@@ -59,20 +59,40 @@ async function run(){
         runState().prevY=y
       }
       window.jumpFinish=(fps=60)=>{
-        const r=runState(),base=r.arch.position
-        if(r.pole||G.phase!=='play'||!G.grounded||Math.abs(playerPos.y-base.y)>.01||Math.hypot(moveVel.x,moveVel.z)<1.55)
-          throw Error('Invalid run-up '+[playerPos.toArray(),moveVel.z,G.grounded])
-        // One jump and immediately release all movement. No grab, climb or release input.
-        pressJump()
-        if(!r.pole||G.phase!=='play')throw Error('Missed finish jump '+playerPos.toArray())
-        let peak=0
-        for(let n=0;n<1.2*fps&&G.phase==='play';n++){
-          frames1(1,1/fps)
-          if(G.climb)throw Error('Flag jump unexpectedly started climbing')
-          peak=Math.max(peak,playerPos.y-base.y)
+        const r=runState(),base=r.arch.position,pad=r.finishPad,p=playerPos
+        const info=()=>[r.number,fps,p.toArray(),pad.x,pad.y,pad.z,G.phase,r.flagScore,r.lives].join(' ')
+        if(r.pole||G.phase!=='play'||!G.grounded||Math.abs(p.y-base.y)>.03)
+          throw Error('Invalid approach '+info())
+        // On short roofs, land on the runway first and walk back to the
+        // sweet spot. Only real movement is used to line up the last jump.
+        const axis=Math.abs(pad.x-base.x)>.5?'x':'z'
+        const key=(axis,delta)=>axis==='x'?delta>0?'d':'a':delta>0?'s':'w'
+        const step=(n=1)=>frames1(n,1/fps)
+        keys.w=keys.s=keys.a=keys.d=false
+        step(Math.ceil(.26*fps))
+        for(const a of [axis==='x'?'z':'x',axis]){
+          const delta=pad[a]-p[a],button=key(a,delta)
+          if(Math.abs(delta)<.09)continue
+          keys[button]=true
+          for(let i=0;i<2*fps&&(pad[a]-p[a])*Math.sign(delta)>.09;i++)step()
+          keys[button]=false
+          step(Math.ceil(.26*fps))
         }
-        if(!G.won||G.phase!=='end'||r.flagScore!==5000||peak<3.55)
-          throw Error('Failed to auto-score at the peak '+[G.phase,r.flagScore,peak])
+        if(!HomeRun.springReady||!G.grounded||Math.hypot(p.x-pad.x,p.z-pad.z)>.21)
+          throw Error('Missed pad '+info())
+        const button=key(axis,base[axis]-pad[axis])
+        keys[button]=true
+        pressJump()
+        if(!r.flagFlight?.spring||r.pole||r.flagScore||G.phase!=='play')
+          throw Error('Invalid takeoff '+info())
+        for(let n=0;n<1.5*fps&&G.phase==='play';n++){
+          step()
+          if(G.climb||G.airJump)throw Error('Flag jump unexpectedly rearmed '+info())
+        }
+        keys[button]=false
+        if(!G.won||G.phase!=='end'||r.flagScore!==5000||p.y-base.y<3.60||
+          Math.abs(Math.hypot(p.x-base.x,p.z-base.z)-.34)>.002)
+          throw Error('Did not touch the top of the flag '+info())
       }
       // Observe both effects frame by frame, including the last life.
       window.checkLoss=(kind,fps=60)=>{
@@ -678,10 +698,8 @@ async function run(){
       }
     })
     const finishWithRunUp=()=>p.evaluate(()=>{
-      const {x,y,z}=runState().arch.position
-      put(x,y,z+2.25);frames1(2)
-      keys.w=true
-      for(let i=0;i<90&&playerPos.z>z+1.29;i++)frames1(1)
+      const pad=runState().finishPad
+      put(pad.x,pad.y,pad.z);frames1(2)
       jumpFinish()
       frames1(53)
     })

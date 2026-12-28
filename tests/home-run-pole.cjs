@@ -53,14 +53,13 @@ async function test(browser,width,height){
   }
   const step=(n=1,untilEnd=false)=>p.evaluate(({n,untilEnd})=>{
     const r=runState()
-    let previous=playerPos.y
     for(let i=0;i<n;i++){
       lastT=performance.now()-1000/60
       animate()
       if(frameErrorShown)throw Error($('err').textContent)
-      if(r.pole&&G.phase==='play'){
-        if(G.airJump||G.climb||playerPos.y<previous-.001)
-          throw Error('Finish must be one upward jump '+[G.airJump,G.climb,previous,playerPos.y])
+      if(r.flagFlight&&!r.pole&&G.phase==='play'){
+        if(G.airJump||G.climb||r.flagScore!==0)
+          throw Error('Extra jump, climbing or scoring before contact '+[G.airJump,G.climb,r.flagScore])
         camera.updateMatrixWorld(true)
         const hero=playerPos.clone()
         hero.y+=BODY_HEIGHT/2
@@ -68,36 +67,33 @@ async function test(browser,width,height){
         if(Math.max(Math.abs(hero.x),Math.abs(hero.y),Math.abs(hero.z))>=1)
           throw Error('Finishing jump off screen '+JSON.stringify(hero))
       }
-      previous=playerPos.y
       if(untilEnd&&G.phase==='end')break
     }
     return {phase:G.phase,won:G.won,number:r.number,map:currentBase,height:playerPos.y-r.arch.position.y,
-      onPole:!!r.pole,score:r.score,flag:r.flagScore,lives:r.lives,climb:G.climb,
+      flying:!!r.flagFlight,onPole:!!r.pole,score:r.score,flag:r.flagScore,lives:r.lives,climb:G.climb,
       ammo:r.ammo,foes:r.foes.length,boxes:r.pickups.length,stars:r.items.length,
       grounded:G.grounded,jump:G.airJump,paused,dz:playerPos.z-r.arch.position.z,
       distance:Math.hypot(playerPos.x-r.arch.position.x,playerPos.z-r.arch.position.z)}
   },{n,untilEnd})
-  async function approach(offset){
+  async function approach(offset=0){
     const from=await p.evaluate(offset=>{
-      const r=runState(),g=r.arch.position
-      // New maps use real roofs and ledges. Find a supported run-up at the
-      // same height as the pole instead of assuming even ground to the south.
-      const dirs=[[0,1],[1,0],[-1,0],[0,-1]]
-      for(const length of [1.36,1.1,.95]){
-        const dir=dirs.find(([x,z])=>[0,.12,.24,.36,.48].every(d=>
-          Math.abs(supportHeight(g.x+x*(length-d)+offset,g.z+z*(length-d),g.y+.1,true)-g.y)<.035))
-        if(!dir)continue
-        const [x,z]=dir
-        playerPos.set(g.x+x*length+offset,g.y,g.z+z*length)
-        player.group.position.copy(playerPos)
-        r.prevY=r.floor=playerPos.y
-        return {x,z,length}
-      }
-      throw Error('No approach on course '+r.number+' '+JSON.stringify(g))
+      const r=runState(),g=r.arch.position,pad=r.finishPad
+      if(!pad)throw Error('Missing trampoline on course '+r.number)
+      const d=Math.hypot(pad.x-g.x,pad.z-g.z)
+      const x=(pad.x-g.x)/d,z=(pad.z-g.z)/d
+      // Offsets are relative to the pad centre. A negative offset moves
+      // towards the pole and a positive offset steps back along the approach.
+      playerPos.set(pad.x+offset*x,pad.y,pad.z+offset*z)
+      player.group.position.copy(playerPos)
+      r.prevY=r.floor=playerPos.y
+      G.grounded=true;G.climb=G.airJump=false
+      moveVel.x=moveVel.z=G.airVX=G.airVZ=G.vy=0
+      return {x,z,length:d+offset}
     },offset)
     const s=await step(40)
     assert(await p.isHidden('#btnClimb'),'Climb must be hidden near the finish')
-    assert(s.phase==='play'&&!s.onPole&&s.grounded,JSON.stringify(s))
+    assert(s.phase==='play'&&!s.onPole&&!s.flying&&s.grounded&&
+      Math.abs(s.distance-from.length)<.05,JSON.stringify({from,s}))
     return from
   }
   async function forward(jump=false,from={x:0,z:1}){
@@ -107,40 +103,34 @@ async function test(browser,width,height){
     if(jump)await touch('touchStart',up,await target('btnJump'))
     return up
   }
-  async function launch(running=false,offset=0){
+  async function launch(offset=0){
     const from=await approach(offset)
     const jump=await target('btnJump')
-    if(running){
-      const up=await forward(false,from)
-      const run=await step(12)
-      assert(run.grounded&&!run.onPole&&run.distance<from.length-.16,JSON.stringify({from,run}))
-      await touch('touchStart',up,jump)
-    }else{
-      // Walking all the way to the pole is safe and does not finish the level.
-      await forward()
-      const base=await step(95)
-      await touch('touchEnd')
-      assert(base.grounded&&!base.onPole&&base.dz>.25&&base.dz<.65,JSON.stringify(base))
-      const waiting=await step(30)
-      assert(waiting.phase==='play'&&!waiting.onPole&&waiting.grounded,JSON.stringify(waiting))
-      await touch('touchStart',jump)
-    }
+    const up=await forward(false,from)
+    const run=await step(3)
+    assert(run.grounded&&!run.onPole&&run.distance<from.length-.01,JSON.stringify({from,run}))
+    await touch('touchStart',up,jump)
     const s=await step(5)
-    await touch('touchEnd')
-    assert(s.phase==='play'&&s.onPole&&!s.jump&&!s.climb,JSON.stringify(s))
+    assert(s.phase==='play'&&s.flying&&!s.onPole&&!s.jump&&!s.climb&&s.height>0,JSON.stringify(s))
     return jump
   }
   async function end(){
-    const s=await step(90,true)
-    assert(s.won&&s.phase==='end',JSON.stringify(s))
+    const s=await step(130,true)
+    await touch('touchEnd')
+    assert(s.won&&s.phase==='end'&&s.onPole,JSON.stringify(s))
+    assert(Math.abs(s.distance-.34)<.04,'Expected first physical contact: '+JSON.stringify(s))
+    // Independently calculate points from the feet at contact, not the apex.
+    const points=500+100*Math.floor(45*Math.min(1,Math.max(0,s.height/3.6))+1e-6)
+    assert.equal(s.flag,points,JSON.stringify(s))
     const stable=await step(65)
     assert.deepEqual([stable.score,stable.flag,stable.lives,stable.ammo],[s.score,s.flag,s.lives,s.ammo])
     assert(await p.isVisible('#endWrap'))
     return s
   }
   async function summit(score,lives){
-    await launch(true)
+    await launch()
     const s=await end()
+    assert(s.height>=3.6&&s.height<=3.71,JSON.stringify(s))
     assert.deepEqual([s.flag,s.score,s.lives],[5000,score,lives],JSON.stringify(s))
     return s
   }
@@ -149,25 +139,49 @@ async function test(browser,width,height){
   await p.waitForFunction(()=>window.HomeRun?.active)
   assert.equal(await p.evaluate(()=>runState().foes.length),3)
   const climb=await target('btnClimb')
-  // An off-center approach must not send the player sliding past the pole.
-  await launch(false,.18)
+  // A jump straight up from the centre can reach the top without touching
+  // the pole. It must come back down in place and leave the score alone.
+  const centre=await approach()
+  await tap('btnJump')
+  const peak=await step(52)
+  assert(peak.height>=3.59&&peak.flag===0&&peak.flying&&
+    Math.abs(peak.distance-centre.length)<.02,JSON.stringify(peak))
+  const miss=await step(84)
+  assert(miss.grounded&&!miss.onPole&&!miss.flying&&miss.phase==='play'&&
+    !miss.score&&!miss.flag&&Math.abs(miss.distance-centre.length)<.02,JSON.stringify(miss))
+  // Running into the base does not score, either.
+  await forward()
+  const walked=await step(95)
+  await touch('touchEnd')
+  assert(walked.grounded&&!walked.onPole&&walked.dz>.25&&walked.dz<.65&&!walked.flag,JSON.stringify(walked))
+  // A normal ground jump near the pole should score low.
+  await launch(-1.14)
   const low=await end()
-  assert(low.flag===3500&&low.score===low.flag&&low.lives===3&&Math.abs(low.height-2.4)<.01,JSON.stringify(low))
+  assert(low.flag>0&&low.flag<5000&&low.score===low.flag&&low.lives===3,JSON.stringify(low))
   await tap('btnAgain')
-  // Repeat a standing jump while pushing up and spamming both button locations.
-  // Inputs after takeoff must not change the trajectory or start a second jump.
-  const jump=await launch()
+  // Jump on the far and near rims. Both should score below the centre.
+  await launch(.39)
+  const early=await end()
+  assert(early.flag>low.flag&&early.flag<5000,JSON.stringify({early,low}))
+  await tap('btnAgain')
+  await launch(-.35)
+  const late=await end()
+  assert(late.flag>low.flag&&late.flag<5000,JSON.stringify({late,low}))
+  await tap('btnAgain')
+  // Repeat the late jump while spamming both button locations. Trying
+  // to jump or climb in mid-air must not gain height or start a second jump.
+  const jump=await launch(-.35)
   for(const button of [jump,climb,jump,climb]){
+    await touch('touchEnd')
     const up=await forward()
     await touch('touchStart',up,button)
     const s=await step(4)
-    await touch('touchEnd')
-    assert(s.onPole&&s.phase==='play'&&!s.jump&&!s.climb,JSON.stringify(s))
+    assert(s.flying&&!s.onPole&&s.phase==='play'&&!s.jump&&!s.climb,JSON.stringify(s))
   }
   const repeated=await end()
-  assert.equal(repeated.flag,low.flag)
-  assert.equal(repeated.score,low.score)
-  assert(Math.abs(repeated.height-low.height)<.01,JSON.stringify({low,repeated}))
+  assert.equal(repeated.score,repeated.flag)
+  assert(Math.abs(repeated.flag-late.flag)<=100&&Math.abs(repeated.height-late.height)<.04,
+    JSON.stringify({late,repeated}))
   await tap('btnAgain')
   // Walk through a real can, finish the stage, and carry its exact remainder
   // into Office. Neither the results screen nor replays can mint extra time.
@@ -183,7 +197,6 @@ async function test(browser,width,height){
     const expected=stock.get(number)+(firstCan?30:0)
     assert(seconds<=expected&&seconds>expected-.15,JSON.stringify({number,seconds,expected}))
   }
-  assert(Math.abs(high.height-3.6)<.01,JSON.stringify(high))
   await tap('runNext')
   // Replaying a course must restart with its original entry total.
   for(let i=0;i<2;i++){
@@ -216,7 +229,8 @@ async function test(browser,width,height){
   const next=await step()
   assert.deepEqual([next.number,next.score,next.lives],[1,95000,12])
   verifyStock(1,next.ammo)
-  await launch(true)
+  await launch()
+  await touch('touchEnd')
   await tap('configBtn')
   const frozen=await step()
   assert(frozen.paused)
@@ -272,7 +286,8 @@ async function test(browser,width,height){
   assert(moving.jump&&!moving.onPole&&!moving.climb,JSON.stringify(moving))
   assert.deepEqual(errors,[])
   await p.close()
-  console.log('PASS',width,height,'single jump, repeat taps, standing/run-up',low.flag,high.flag,'19 levels, 95000 points, 12 lives, ammo carry, replay, pause, exit and fresh controls')
+  console.log('PASS',width,height,'contact scoring, miss, repeat taps, ground/edges/centre',
+    low.flag,early.flag,late.flag,high.flag,'19 levels, 95000 points, 12 lives, ammo carry, replay, pause, exit and fresh controls')
 }
 
 ;(async()=>{

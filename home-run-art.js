@@ -311,6 +311,45 @@
     return k.finish(new T.Group());
   }
 
+  // At the finish the gold centre marks the strongest takeoff. The arrows
+  // point along local -Z, so the whole pad can be aimed at the flag.
+  function finishPad() {
+    const group = new T.Group(), frame = kit(), bed = kit(), navy = 0x142c4d;
+    const ring = (radius,tube) => new T.TorusGeometry(radius,tube,8,32).rotateX(-pi/2);
+    frame.add(ring(.439,.04),0x10cab6,0,.079,0);
+    frame.cylinder(navy,0,.067,0,.41,.018,32);
+    for (let i=0;i<8;i++) {
+      const a = pi*i/4, x = Math.sin(a), z = Math.cos(a);
+      frame.cylinder(navy,x*.435,.012,z*.435,.035,.024,8);
+      frame.cylinder(honey,x*.435,.035,z*.435,.023,.034,8);
+      const strap = new T.TorusGeometry(.438,.042,8,2,.106);
+      frame.add(strap.rotateZ(a-.053).rotateX(-pi/2),0x12689a,0,.078,0);
+      // Short radial tension springs between the safety rim and the mat.
+      for (const s of [-1,1]) {
+        const bar = new T.BoxGeometry(.015,.012,.060).rotateY(a);
+        bed.add(bar,ivory,.372*x+s*.016*z,.083,.372*z-s*.016*x);
+      }
+    }
+    // Adjacent rings avoid overlapping discs at a distance.
+    const stripe = (inside,outside,color) => bed.add(new T.RingGeometry(inside,outside,32).rotateX(-pi/2),color,0,.086,0);
+    stripe(.323,.348,mint);
+    stripe(.238,.323,navy);
+    stripe(.217,.238,ivory);
+    stripe(.19,.217,honey);
+    bed.add(new T.CircleGeometry(.19,32).rotateX(-pi/2),gold,0,.086,0);
+    const chevron = new T.Shape();
+    chevron.moveTo(0,.061);
+    chevron.lineTo(.129,-.012);chevron.lineTo(.129,-.072);
+    chevron.lineTo(0,.001);
+    chevron.lineTo(-.129,-.072);chevron.lineTo(-.129,-.012);
+    chevron.closePath();
+    for (const z of [-.064,.043]) {
+      bed.add(new T.ShapeGeometry(chevron).rotateX(-pi/2),navy,0,.096,z);
+    }
+    frame.finish(group);
+    return bed.finish(group,false);
+  }
+
   function platform(w,h,d) {
     const k = kit();
     k.box(0x0f9299,0,h*.42,0,w*.98,h*.78,d*.98,h*.13);
@@ -660,5 +699,5 @@
     return g;
   }
 
-  window.HomeRunArt = {plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, platform, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  window.HomeRunArt = {plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();
