@@ -26,6 +26,26 @@ function controls(){
       throw Error('No visible character surface')
     },
     events:()=>touches.splice(0),
+    background({time,tint,shift=0}){
+      // A known backdrop just behind the character. Don't rely on room lighting or weather.
+      camera.position.x+=shift
+      const torso=playerPaintMeshes.find(m=>m.userData.paintPart==='torso')
+      const wall=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
+        new THREE.MeshBasicMaterial({color:tint,toneMapped:false,fog:false,side:THREE.DoubleSide}))
+      wall.position.copy(torso.getWorldPosition(new THREE.Vector3()))
+      wall.lookAt(camera.position);wall.translateZ(-.09)
+      scene.add(wall)
+      const before=renderer.getViewport(new THREE.Vector4())
+      try{
+        updatePaintBackground(camera,time)
+        const btn=$('autoPaintColor')
+        return {selected:btn.classList.contains('sel'),sample:btn.dataset.color,brush:paintColor,ink:calibratedInk,
+          first:btn.getBoundingClientRect().right<=$('camoColors').getBoundingClientRect().left,
+          clean:player.group.visible&&!renderer.getScissorTest()&&before.equals(renderer.getViewport(new THREE.Vector4()))}
+      }finally{
+        scene.remove(wall);wall.geometry.dispose();wall.material.dispose()
+      }
+    },
     state:()=>({
       active:paintMode,held:bodyPaintId!==null&&canvas.hasPointerCapture(bodyPaintId),
       idle:bodyPaintId===null&&lookId===null&&!Object.keys(lookPointers).length,
@@ -66,7 +86,23 @@ async function scenario({a,b,send,pages,epoch}){
     await a('prepare',solo)
     await tap('btnDrawMain')
     await checkTip('中',false)
-    const start=await a('aim'),init=await a('state')
+    const start=await a('aim')
+    const sample=(time,tint,shift)=>a('background',{time,tint,shift})
+    const {ink,...firstColor}=await sample(100,'#ac6874')
+    assert.match(ink,/^#[0-9a-f]{6}$/)
+    assert.deepEqual(firstColor,{selected:true,sample:'#ac6874',brush:'#ac6874',first:true,clean:true})
+    assert.equal((await sample(600,'#336699')).brush,firstColor.brush,'no continuous sampling')
+    assert.equal((await sample(610,'#336699',.12)).brush,firstColor.brush,'wait until settled')
+    assert.equal((await sample(900,'#336699')).brush,'#336699')
+    await page.locator('#paintColors button').first().tap()
+    await sample(1000,'#ac6874',-.12)
+    const manual=await sample(1200,'#ac6874')
+    assert.equal(manual.sample,firstColor.brush)
+    assert.equal(manual.ink,null,'manual colors use the original brush')
+    assert.equal(manual.brush,'#ff5252','manual selection survives changing the background')
+    await tap('autoPaintColor')
+    assert.equal((await sample(1220,'#ac6874')).brush,firstColor.brush)
+    const init=await a('state')
     assert(init.active)
     await a('events')
     const swatch={id:1,x:260,y:72}
@@ -81,6 +117,9 @@ async function scenario({a,b,send,pages,epoch}){
     assert.equal(await a('pixels'),0)
     await touch('touchStart',start)
     assert((await a('state')).held)
+    await sample(1300,'#338855',.12)
+    assert.equal((await sample(1500,'#338855')).sample,firstColor.sample,'no resampling during a stroke')
+    await sample(1600,'#338855',-.12)
     const first=await a('pixels')
     assert(first>0)
     for(const y of [start.y+48,560,670,360,115,55,start.y]){
@@ -169,6 +208,8 @@ async function scenario({a,b,send,pages,epoch}){
     await tap('paintTipBtn')
     await tap('paintDoneBtn')
     await tap('btnDrawMain')
+    assert.equal((await a('state')).scroll,0)
+    assert.equal(await page.locator('#autoPaintColor.sel').count(),1)
     await checkTip('小',false)
     assert.equal(await a('pixels'),painted)
     await tap('myPaintBtn')
@@ -194,7 +235,7 @@ async function scenario({a,b,send,pages,epoch}){
     assert((await a('events')).some(e=>e.type==='touchstart'&&e.area==='game'&&!e.blocked))
     assert.notEqual((await a('state')).view[4],init.view[4])
     if(solo)await a('menu')
-    console.log('PASS',solo?'solo':'multiplayer','stroke, capture, viewport, palette, cancel, pinch, brush sizes, portrait toolbar, exit and look')
+    console.log('PASS',solo?'solo':'multiplayer','background color, stroke, capture, viewport, palette, cancel, pinch, brush sizes, portrait toolbar, exit and look')
   }
 }
 run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})

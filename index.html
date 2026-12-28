@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-436" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-437" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-436">
+<meta name="build-version" content="1219-437">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -421,6 +421,8 @@ if(navigator.onLine!==false){
   }
   .camoSwatch:active { transform:scale(.92); }
   .camoSwatch.sel { border-color:#fff; outline:2.5px solid #ffb340; outline-offset:1px; }
+  #autoPaintColor { order:1; color:#fff; }
+  #autoPaintColor svg { display:block; margin:auto; filter:drop-shadow(0 1px 1.5px #10162c); pointer-events:none; }
   #paintColors { display:flex; flex-wrap:nowrap; gap:5px; order:5; flex:none; padding-right:4px; }
   .swatch {
     flex:none; width:30px; height:30px; border-radius:50%; border:2.5px solid rgba(255,255,255,.65);
@@ -589,7 +591,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-436","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-437","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -603,7 +605,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-436").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-437").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1634,7 +1636,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-436</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-437</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -1835,6 +1837,11 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   <div class="palHead"><span id="palSpot"></span><button id="foldPalette" type="button">收起 ↑</button></div>
   <div id="palCurrentRow"><span id="palCurrent"></span><span>目前的顏色</span></div>
   <div class="palLabel">周圍的顏色</div>
+  <button id="autoPaintColor" class="camoSwatch" type="button" hidden aria-label="自動取角色身後的背景色" title="背景色，點一下重新取色">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M14 6l4-4a2.8 2.8 0 0 1 4 4l-4 4M11 5l8 8M13 7 3 17l-1 5 5-1 10-10"/>
+    </svg>
+  </button>
   <div id="camoColors"></div>
   <div class="palLabel">其他顏色</div>
   <div id="paintColors"></div>
@@ -23071,7 +23078,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-436";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-437";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -25019,6 +25026,7 @@ $("btnSound").addEventListener("click",function(){
 /* 小調色盤。筆頭大小只影響接下來的筆觸，多人沿用塗色貼圖同步。 */
 let paintBrushScale=Number($("paintMediumBtn").dataset.scale);
 var paintColor="#dcbc52";
+let calibratedInk=null;
 var brushActive=false;   /* 調色盤收起後畫筆保持啟用，可直接繼續畫小人 */
 /* 水彩筆顯示條件只看角色與階段：躲的人在躲藏/找人階段全程顯示，
    不綁「已站好躲藏」——開局還沒站好、移動換位置、選色收起調色盤都不消失；
@@ -25096,6 +25104,7 @@ function exitPaintMode(){
 }
 function selectPaintColor(c, el, byUser){
   paintColor=c;
+  calibratedInk=el===autoPaintButton?el.dataset.ink:null;
   if(byUser){ brushActive=true; }   /* 選顏色不收起顏色列：點調色盤顏色不能突然消失，要收起再按一次水彩筆 */
   var cur=$("palCurrent"); if(cur) cur.style.background=c;
   var all=document.querySelectorAll(".swatch,.camoSwatch");
@@ -25153,7 +25162,8 @@ function stampPartUV(part,uv){
       ? g.createRadialGradient(0,0,ry*0.78,0,0,ry)
       : g.createRadialGradient(0,0,ry*0.55,0,0,ry);
     // 刻意畫的白色留出極小色差，讓舊版 JPEG 封包也能與未上色素體區分。
-    const ink=paintColor.toLowerCase()==="#ffffff"?"#fafafa":paintColor;
+    const color=calibratedInk||paintColor;
+    const ink=color.toLowerCase()==="#ffffff"?"#fafafa":color;
     grad.addColorStop(0,hexRGBA(ink,0.98));
     grad.addColorStop(0.72,hexRGBA(ink,part==="head"?0.97:0.94));
     grad.addColorStop(0.92,hexRGBA(ink,part==="head"?0.82:0.55));
@@ -25299,13 +25309,122 @@ for(const tip of $("paintTipOptions").children){
 /* 調色盤左右拉動捲動選更多顏色：滑動距離大就捲動不選色，輕點才選色，避免誤觸 */
 function bindSwatchTap(b,c){
   var sx=0, sy=0, moved=false;
+  function choose(){
+    ensureAudio(); sfxPop();
+    if(b===autoPaintButton) pickPaintBackground();
+    else selectPaintColor(c,b,true);
+  }
   b.addEventListener("pointerdown",function(e){ sx=e.clientX; sy=e.clientY; moved=false; });
   b.addEventListener("pointermove",function(e){ if(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10) moved=true; });
   b.addEventListener("pointerup",function(e){
     if(moved) return;
-    e.preventDefault(); ensureAudio(); sfxPop(); selectPaintColor(c,b,true);
+    e.preventDefault(); choose();
   });
-  b.addEventListener("click",function(e){ e.preventDefault(); });
+  b.addEventListener("click",function(e){ e.preventDefault(); if(e.detail===0)choose(); });
+}
+const autoPaintButton=$("autoPaintColor");
+bindSwatchTap(autoPaintButton);
+let paintProbe,paintStrip,paintSamplePending=false,paintSampleAfter=0;
+const paintSamplePos=new THREE.Vector3(),paintSampleEye=new THREE.Vector3();
+function pickPaintBackground(){
+  paintSamplePending=true;
+  selectPaintColor(autoPaintButton.dataset.color,autoPaintButton,true);
+}
+// 在取樣底列同時畫九階灰卡，量出人物材質在這裡的實際明暗。
+// 用同一次讀取反推筆觸用色，避免把已受光的牆色再次塗暗。
+function makePaintStrip(){
+  const ramp=new Uint8Array(9*4);
+  for(let i=0;i<9;i++){
+    ramp.fill(Math.round(255*i/8),4*i,4*i+3);
+    ramp[4*i+3]=255;
+  }
+  const map=new THREE.DataTexture(ramp,9,1);
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.needsUpdate=true;
+  const strip=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
+    new THREE.MeshStandardMaterial({map,roughness:.88,depthTest:false,depthWrite:false}));
+  strip.receiveShadow=true;strip.renderOrder=9999;
+  return strip;
+}
+function backgroundInk(pixels){
+  const hex=channels=>"#"+channels.map(n=>n.toString(16).padStart(2,"0")).join("");
+  // 中間七列的中位數可排除牆面細縫、雨滴或亮點。
+  const color=[0,1,2].map(k=>{
+    const samples=pixels.subarray(36,36*8).filter((_,i)=>i%4===k).sort();
+    return samples[samples.length>>1];
+  });
+  // 角色在陰影中時，亮牆可能比最亮的白漆還亮。等比例壓低亮度以保留色調。
+  const white=color.map((_,k)=>pixels[32+k]);
+  if(white.some((v,k)=>v-pixels[k]<24))return {color:hex(color),ink:hex(color)};
+  const scale=Math.min(1,...white.map((v,k)=>v/Math.max(1,color[k])));
+  const ink=color.map((c,k)=>{
+    const value=c*scale;
+    const level=i=>pixels[i*4+k];
+    let i=1;
+    while(i<8&&level(i)<value)i++;
+    const ratio=clamp((value-level(i-1))/Math.max(1,level(i)-level(i-1)),0,1);
+    return Math.round(255*(i-1+ratio)/8);
+  });
+  return {color:hex(color),ink:hex(ink)};
+}
+// 沿鏡頭到軀幹的方向只畫一小塊背景，保留貼圖、燈光、天氣和色調。
+// 取樣緊接著會被正常畫面覆蓋，不截整張螢幕，也不需要保留 WebGL 畫布。
+function readPaintBackground(view){
+  const torso=playerPaintMeshes.find(m=>m.userData.paintPart==="torso");
+  if(!torso||!renderer.isWebGLRenderer)return;
+  const center=torso.getWorldPosition(new THREE.Vector3());
+  const probe=paintProbe??=new THREE.PerspectiveCamera(1.2,1);
+  view.getWorldPosition(probe.position);
+  probe.near=Math.max(.01,probe.position.distanceTo(center)-.02);
+  probe.far=view.far;
+  probe.lookAt(center);
+  probe.updateProjectionMatrix();
+  const gl=renderer.getContext(),side=9,size=side/renderer.getPixelRatio();
+  const strip=paintStrip??=makePaintStrip();
+  const depth=probe.near+.001,width=2*depth*Math.tan(probe.fov*Math.PI/360);
+  strip.position.copy(probe.position);
+  strip.quaternion.copy(probe.quaternion);
+  strip.translateZ(-depth).translateY(-width*4/side);
+  strip.scale.set(width,width/side,1);
+  const viewport=renderer.getViewport(new THREE.Vector4()),scissor=renderer.getScissor(new THREE.Vector4());
+  const clipped=renderer.getScissorTest();
+  const actors=scene.children.filter(o=>o.visible&&o.userData.isKid);
+  const pixels=new Uint8Array(side*side*4);
+  try{
+    for(const actor of actors)actor.visible=false;
+    scene.add(strip);
+    renderer.setViewport(0,0,size,size);
+    renderer.setScissor(0,0,size,size);
+    renderer.setScissorTest(true);
+    renderer.render(scene,probe);
+    gl.readPixels(0,0,side,side,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+  }finally{
+    scene.remove(strip);
+    for(const actor of actors)actor.visible=true;
+    renderer.setViewport(viewport);
+    renderer.setScissor(scissor);
+    renderer.setScissorTest(clipped);
+  }
+  if(pixels[3])return backgroundInk(pixels);
+}
+function updatePaintBackground(view,now){
+  if(G.paletteFolded||autoPaintButton.hidden||G.mode!=="hide"||duel||G.mpFound||
+     !player.group.visible||peekGhostId||bodyPaintId!==null)return;
+  // 開啟或點色票時立即取樣。移動、轉視角和拉近時等畫面穩定才再取一次。
+  if(paintSamplePending||playerPos.distanceToSquared(paintSamplePos)>.0004||
+     view.position.distanceToSquared(paintSampleEye)>.0016){
+    paintSamplePos.copy(playerPos);paintSampleEye.copy(view.position);
+    paintSampleAfter=now+160;
+    if(!paintSamplePending)return;
+  }
+  if(!paintSamplePending&&(!paintSampleAfter||now<paintSampleAfter))return;
+  paintSamplePending=false;paintSampleAfter=0;
+  let sample;
+  try{sample=readPaintBackground(view)}catch(e){return} // 無法取樣時仍可用原有色票繪畫
+  if(!sample)return;
+  autoPaintButton.style.background=autoPaintButton.dataset.color=sample.color;
+  autoPaintButton.dataset.ink=sample.ink;
+  if(autoPaintButton.classList.contains("sel"))selectPaintColor(sample.color,autoPaintButton);
 }
 /* 色盤用指標位移控制 scrollLeft，垂直拖動不捲頁，輕點才選色 */
 (function(){
@@ -25448,8 +25567,11 @@ function openCamo(){
       bindSwatchTap(b,c);
       box.appendChild(b);
     });
-    /* 預設就選周圍的第一個顏色，馬上能用水彩筆畫 */
-    selectPaintColor(colors[0], box.children[0]);
+    // 走到新位置時保留手選的筆色，更新區域色票即可。
+    if(window.Chapter?.editing||!paintMode)selectPaintColor(colors[0],box.children[0]);
+    else if(!autoPaintButton.classList.contains("sel")&&!$("paintColors").querySelector(".sel")){
+      box.children[colors.indexOf(paintColor)]?.classList.add("sel");
+    }
   }
   if(!G.paletteFolded){
     $("palette").classList.remove("hidden");
@@ -25478,6 +25600,14 @@ function togglePaintPalette(){
   $("palette").classList.remove("hidden");
   document.body.classList.add("painting");
   openCamo();
+  autoPaintButton.hidden=!!window.Chapter?.editing;
+  if(!autoPaintButton.hidden){
+    const fallback=G.hiddenSpot?.camo?.[0]||roomZoneAt(playerPos.x,playerPos.z)?.camo?.[0]||PAINT_COLORS[0];
+    autoPaintButton.style.background=autoPaintButton.dataset.color=fallback;
+    delete autoPaintButton.dataset.ink;
+    pickPaintBackground();
+    $("palette").scrollLeft=0;
+  }
   paintZoomClosest();   /* 打開繪圖就自動將角色拉到最近，不用再按拉近 */
   syncPaintMode();
 }
@@ -28317,7 +28447,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-436）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-437）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -34968,6 +35098,7 @@ function animate(){
     if(duel){drawBattlePowers();duelHeadHealth(view);updateBattleRadar(now)}
     if(G.mode!=="adventure")weather.update();
     else weather.adventure(now);
+    if(paintMode)updatePaintBackground(view,now);
     renderer.render(scene,view);
   }catch(err){
     if(!frameErrorShown){
@@ -35834,16 +35965,16 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-436" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-436" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-436" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-436" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-436">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-436" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-436" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-436" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-437" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-437" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-437" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-437" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-437">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-437" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-437" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-437" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-436" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-437" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -35852,7 +35983,7 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-436";
+  var BUILD="1219-437";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
