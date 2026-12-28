@@ -363,6 +363,39 @@
     return k.finish(new T.Group());
   }
 
+  // Keep the paired arrows parallel to the actual track, independent of
+  // the camera. The entire tread, bumpers and hover engine share one mesh.
+  function shuttle(w,h,d,color=0x139ad4,axis="x") {
+    const k=kit(), along=axis==="z"?d:w, across=axis==="z"?w:d;
+    const rubber=0x102444, tread=0x143960, strip=0x65fff1;
+    k.box(rubber,0,.19*h,0,along*.82,.38*h,across*.82,.12*h);
+    k.box(strip,0,.30*h,0,along*.91,.14*h,across*.91,.053*h);
+    k.box(tread,0,.51*h,0,along*.97,.32*h,across*.97,.092*h);
+    k.box(color,0,.79*h,0,along*.982,.34*h,across*.982,.11*h);
+    k.box(rubber,0,.93*h,0,along*.845,.11*h,across*.70,.045*h);
+    for(const s of [-1,1]){
+      // A continuous light strip in the gap between the corner guards.
+      k.box(strip,0,.52*h,s*.486*across,along*.55,.11*h,.013*across);
+      k.box(strip,s*.486*along,.52*h,0,.013*along,.11*h,.45*across);
+      for(const j of [-1,1]){
+        const x=s*.415*along,z=j*.43*across;
+        k.box(honey,x,.664*h,z,.17*along,.642*h,.14*across,.063*h);
+        print(k,rubber,x,h,z,.045*along,.091*across);
+      }
+      print(k,strip,0,h,s*.43*across,along*.57,across*.035);
+      for(const i of [0,1]){
+        const a=new T.Shape();
+        a.moveTo(-.096,.274);a.lineTo(.014,.274);a.lineTo(.14,0);
+        a.lineTo(.014,-.274);a.lineTo(-.096,-.274);a.lineTo(.03,0);a.closePath();
+        const g=new T.ShapeGeometry(a).scale(along,across,1).rotateZ(s<0?pi:0).rotateX(-pi/2);
+        k.add(g,i?0xffffff:strip,s*(.104+i*.154)*along,h,0);
+      }
+    }
+    const group=k.finish(new T.Group());
+    if(axis==="z")group.rotation.y=pi/2;
+    return group;
+  }
+
   // Office stationery. The printed faces use the same vertex colours as the
   // solids, so each platform is one mesh with no image or font dependencies.
   function print(k,color,x,y,z,w,d) {
@@ -699,5 +732,5 @@
     return g;
   }
 
-  window.HomeRunArt = {plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  window.HomeRunArt = {plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

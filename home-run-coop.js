@@ -439,6 +439,7 @@
     kill(index){pendingKills.add(index);message("kill",{index})},
     shoot(from,dir){message("shot",{from:from.toArray(),dir:dir.toArray()})},
     onMenu(){if(!transition&&link){shutdown();open()}},
+    get slideTime(){return room?.phase==="play"?Math.max(0,(performance.now()-started)/1000):0},
     get clock(){return clock},get room(){return room},
     get connected(){return !!link},get playing(){return !!course}
   };

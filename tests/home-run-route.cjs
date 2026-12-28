@@ -170,6 +170,11 @@ async function run(){
         const aim=f.obj.position.clone(),d=aim.distanceTo(p)
         const pace=1.9+.12*Math.max(0,r.number-2)
         aim[f.axis]+=Math.cos(r.time*pace)*pace*f.range*Math.max(0,d/48-1/fps)
+        const board=r.slides.find(s=>s.riders.includes(f))
+        if(board){
+          const flight=Math.max(0,(d-.55)/48)
+          aim[board.axis]+=board.amp*(Math.sin((r.time+flight)*board.rate)-Math.sin(r.time*board.rate))
+        }
         aim.y+=.32
         camYaw=Math.atan2(p.x-aim.x,p.z-aim.z)
         eyeTilt=tilt
@@ -183,6 +188,28 @@ async function run(){
         $('runRecenter').click()
         advance(Math.ceil(fps*.35))
         if(r.shotKills!==before+1)throw Error('Missed shot '+info()+' '+JSON.stringify({index:r.foes.indexOf(f),aim,from:shot.from,dir:shot.dir,travel:shot.travel,blocked:shot.blocked}))
+      }
+      // Watch a full crossing if necessary. Time a jump for the marked lane,
+      // ride until lined up with the next landing, and never warp the player.
+      const approach=(i,ahead)=>{
+        const s=r.slides[i]
+        let left=Math.ceil(fps*2*Math.PI/s.rate)
+        while(Math.abs(s.amp*Math.sin((r.time+ahead)*s.rate))>.044){
+          if(!--left)throw Error('Board did not approach '+info())
+          advance()
+        }
+      }
+      const ride=(i,target)=>{
+        const s=r.slides[i]
+        let left=3*fps
+        while(!G.grounded&&left--)advance()
+        advance()
+        if(!landed.has(s.box)||r.items[s.item].obj.visible)
+          throw Error('Did not land and collect on board '+i+' '+info()+' centre '+s.obj.position[s.axis])
+        while(Math.abs(p[s.axis]-(target??s.origin))>.05){
+          if(--left<=0||!G.grounded)throw Error('Missed departure '+i+' '+info())
+          advance()
+        }
       }
       const climbUp=()=>{
         pressClimb()
@@ -459,7 +486,7 @@ async function run(){
         go('w',7.46);fire(1);go('w',7.27);go('w',5.92,'jump');go('w',2.66,'jump');rest();checkpoint(1)
         fire(2);fire(3);go('a',-2.60);rest()
         go('a',-3.12);go('a',-4.91,'jump');rest();fire(4);go('a',-5.57);go('a',-7.70,'jump');rest();checkpoint(2)
-        fire(5);go('w',1.77);go('w',-.19,'jump');rest();fire(6)
+        fire(5);approach(0,1.14);go('w',1.77);go('w',-.19,'jump');rest();fire(6);ride(0)
         go('w',-.66);go('w',-2.86,'jump');rest()
         go('d',-6.81);rest();checkpoint(3);go('w',-3.52);rest();climbUp();fire(7,-.08);fire(8,-.08);go('w',-5.07);rest();checkpoint(4);fire(9)
         go('d',-5.94);go('d',-3.79,'jump');rest()
@@ -467,7 +494,7 @@ async function run(){
         go('w',-5.98);go('w',-7.51,'jump');go('w',-9.56,'jump');rest();rest();rest();go('w',-10.33)
       }else if(r.number===14){
         go('w',5.53);rest();fire(0,-.08);fire(14,-.08);go('w',4.20);rest();rest();checkpoint(1);fire(1,-.08)
-        go('w',3.48);go('w',1.79,'jump');rest();fire(2);go('w',1.12);go('w',-.08,'jump');go('w',-1.57,'jump');rest();rest();checkpoint(2);fire(3)
+        approach(0,1.03);go('w',3.48);go('w',1.79,'jump');rest();fire(2);ride(0);go('w',1.12);go('w',-.08,'jump');go('w',-1.57,'jump');rest();rest();checkpoint(2);fire(3)
         go('d',-2.87);go('d',-1.66,'jump');go('d',-.10,'jump');rest();rest();checkpoint(3)
         go('w',-2.10);rest();climbUp();fire(4,-.08);fire(5)
         go('d',.56);go('d',1.81,'jump');go('d',3.45,'jump');rest();rest();checkpoint(4);fire(6)
@@ -477,7 +504,7 @@ async function run(){
         go('s',.66);go('s',2.76,'jump');rest();checkpoint(6);go('s',3.33);go('s',4.99,'jump');rest();rest();go('s',5.50)
       }else if(r.number===15){
         go('a',-3.67);rest();fire(1,-.08);go('a',-8.35);rest();checkpoint(1);fire(2)
-        go('w',9.49);go('w',7.48,'jump');rest();fire(3,-.08);go('w',6.92);go('w',4.74,'jump');rest();rest()
+        approach(0,.88);go('w',9.49);go('w',7.48,'jump');rest();fire(3,-.08);ride(0,-8.53);go('w',6.92);go('w',4.74,'jump');rest();rest()
         go('w',3.64);rest();checkpoint(2)
         climbUp();fire(4);fire(5);go('d',-7.65);rest();go('w',.16);rest();checkpoint(3);go('d',-7.03);fire(6,-.08)
         go('d',-6.61);go('d',-5.54,'jump');go('d',-3.28,'jump');rest();rest();rest();checkpoint(4);fire(7);fire(8);fire(14);fire(9)
@@ -488,17 +515,17 @@ async function run(){
 
       }else if(r.number===16){
         go('w',1.31);fire(0);fire(1);go('w',-2.37);rest()
-        go('d',-7.93);go('d',-6.71,'jump');go('d',-5.05,'jump');rest();rest();rest();fire(12)
+        approach(0,1.78);go('d',-7.93);go('d',-6.71,'jump');go('d',-5.05,'jump');rest();rest();rest();fire(12);ride(0)
         go('w',-5.03);rest();fire(3);go('w',-6.39);rest();checkpoint(1)
         climbUp();go('w',-7.44);rest();checkpoint(2)
         go('s',-6.73);go('s',-6.05,'jump');advance(Math.ceil(fps*1.1))
         fire(4);fire(5);go('d',-.66);rest();fire(6);fire(7);fire(8)
         go('d',4.82);rest();checkpoint(3)
         go('s',-3.74);rest();fire(9);go('s',-3.30);go('s',-2.46,'jump');rest();rest()
-        go('d',6.43,'jump');rest();fire(10);fire(11);go('d',8.00,'jump');rest()
+        approach(1,.59);go('d',6.43,'jump');rest();ride(1,-2.02);fire(10);fire(11);ride(1);go('d',8.00,'jump');rest()
         checkpoint(4);go('s',1.29)
       }else if(r.number===17){
-        go('w',6.34,'jump');go('w',5.25,'jump');rest();rest();rest();fire(0)
+        approach(0,1.38);go('w',6.34,'jump');go('w',5.25,'jump');rest();rest();rest();fire(0);ride(0)
         go('w',4.65);go('w',3.14,'jump');rest();rest();fire(12,-.08)
         go('w',.85,'jump');rest();rest();fire(2)
         go('w',-2.29);rest();fire(3);go('w',-4.54);rest();checkpoint(1)
@@ -507,27 +534,27 @@ async function run(){
         go('d',-.13,'jump');rest();rest()
         go('w',-7.12,'jump');go('w',-7.85,'jump');rest();rest();rest();checkpoint(3);fire(8)
         go('d',2.60,'jump');rest();rest();go('s',-7.08,'jump');go('s',-6.32,'jump');rest();rest();rest();checkpoint(4);go('w',-6.43);rest();fire(9,.71)
-        go('w',-7.38,'jump');go('w',-8.78,'jump');rest();rest();rest();fire(10);fire(11)
+        approach(1,1.54);go('w',-7.38,'jump');go('w',-8.78,'jump');rest();rest();rest();fire(10);fire(11);ride(1)
         go('w',-10.93,'jump');rest();rest();go('d',5.88)
       }else if(r.number===18){
-        rest();fire(0);go('w',6.99);go('w',5.52,'jump');rest();rest();go('w',4.87);rest()
+        rest();fire(0);approach(0,.66);go('w',5.90,'jump');rest();ride(0);go('w',4.87);rest();go(p.x<8.43?'d':'a',8.43);rest()
         climbUp();go('w',4.09);rest();checkpoint(1);fire(1);fire(2);fire(3)
         go('w',-3.27);rest();checkpoint(2);go('a',8.12);rest()
         go('a',6.81,'jump');go('a',5.11,'jump');rest();rest();rest()
         go('w',-5.1);rest();fire(6);go('w',-6.8);rest();checkpoint(3);fire(7);fire(8)
-        go('a',-.60);rest();checkpoint(4);fire(9);fire(10);fire(11);fire(16)
-        go('s',-2.88);go('s',-1.61,'jump');rest();rest();fire(12)
-        go('s',2.36)
+        go('a',-.60);rest();checkpoint(4);fire(9);fire(10);approach(1,Math.PI/(2*r.slides[1].rate));fire(11);fire(16)
+        go('s',-3.58);rest();approach(1,1.15);go('s',-2.92,'jump');go('s',-1.61,'jump');rest();rest();fire(12);ride(1)
+        go('s',.98,'jump');rest();go('s',2.36)
       }else if(r.number===19){
-        go('a',-1.48,'jump');go('a',-2.87,'jump');rest();rest();rest();fire(0);fire(1)
+        approach(0,1.41);go('a',-1.48,'jump');go('a',-2.87,'jump');rest();rest();rest();fire(0);fire(1);ride(0)
         go('w',4.16,'jump');go('w',2.28,'jump');rest();rest();rest()
         go('w',-.13);rest();fire(2);go('w',-1.58);rest();checkpoint(1);fire(3);fire(14)
-        go('d',-1.22,'jump');rest();rest();fire(4);go('d',1.92);rest();checkpoint(2)
+        approach(1,.68);go('d',-1.22,'jump');rest();rest();fire(4);ride(1);go('d',1.92);rest();checkpoint(2)
         go('w',-2.36);rest();climbUp();go('w',-3.39);rest();checkpoint(3);go('w',-4.13);rest();fire(6,.85);fire(7,.85)
         go('w',-5.44,'jump');rest();rest();fire(8);fire(9);fire(10)
         go('a',-.64);go('a',-1.75,'jump');go('a',-3.32,'jump');rest();rest();rest()
-        checkpoint(4);fire(11);go('a',-4.46,'jump');go('a',-5.52,'jump');rest();rest();rest()
-        go('a',-6.18);rest();fire(12,.90);fire(13,.90);go('a',-8.8)
+        checkpoint(4);fire(11);approach(2,1.28);go('a',-4.46,'jump');go('a',-5.52,'jump');rest();rest();rest();ride(2,-5.46)
+        go('a',-6.18);rest();fire(12,.90);fire(13,.90);ride(2,-5.34);go('a',-8.8)
 
       }else throw Error('Add a playable route for course '+r.number)
       // Some patrols guard optional side paths. Check exactly how many

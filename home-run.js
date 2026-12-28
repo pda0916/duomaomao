@@ -114,6 +114,7 @@
   function restoreStage(r){
     const w=r.world;
     for(const [obj,y] of r.raisedLamps||[])obj.position.y=y;
+    for(const [obj,x] of r.displays||[])obj.position.x=x;
     clearFade();resetScenery();
     for(const [mesh,visible] of w.hidden)mesh.visible=visible;
     w.home.position.copy(w.pos);w.home.scale.copy(w.scale);w.home.updateMatrixWorld(true);
@@ -128,7 +129,7 @@
     const box=solid(obj,w,h,d),art=HomeRunArt;
     box.footing=shape===art.plinth?(label==="wood"||label==="tile"?label:"stone"):
       shape===art.book||shape===art.folder?"soft":shape===art.key||shape===art.ruler?"tile":
-      shape===art.platform||shape===art.copier?"metal":"wood";
+      shape===art.platform||shape===art.shuttle||shape===art.copier?"metal":"wood";
     return {obj,box};
   }
   function sign(x,y,z,dir){
@@ -137,6 +138,16 @@
   }
   function slide({obj,box},axis,amp,rate,item){
     level.slides.push({obj,box,axis,amp,rate,item,origin:obj.position[axis]});
+  }
+  // The marked axis runs across the approach. Keep the star and the locals
+  // on this deck in the same coordinate system as the moving collider.
+  function shuttle(x,z,y,w,d,axis,amp,rate,item){
+    const color=level.number<16?0x118db9:level.number<19?0x6353be:0xd05429;
+    const deck=slab(HomeRunArt.shuttle,x,z,y,w,d,.30,color,axis);
+    slide(deck,axis,amp,rate,item);
+  }
+  function onDeck({box:b},x,y,z){
+    return Math.abs(y-b.maxY)<.015&&x>=b.minX-.01&&x<=b.maxX+.01&&z>=b.minZ-.01&&z<=b.maxZ+.01;
   }
   // One mesh for the route markers. The arrows lie flat so they still
   // point toward the landing if the player turns the camera around.
@@ -440,7 +451,8 @@
     r.pads=[];
     buildFinishPad(r);
     const pad=r.finishPad;
-    trail(arrows.filter(([x,y,z])=>Math.abs(y-pad.y)>.1||Math.hypot(x-pad.x,z-pad.z)>.89));
+    trail(arrows.filter(([x,y,z])=>(Math.abs(y-pad.y)>.1||Math.hypot(x-pad.x,z-pad.z)>.89)&&
+      !r.slides.some(s=>onDeck(s,x,y,z))));
   }
   // The jungle trail climbs the west lintel, crosses the original rope
   // bridge and descends the east staircase to the far gallery.
@@ -775,7 +787,7 @@
     topSurface(0,-9.60,.24,4.4,.9);
     topSurface(0,-10.85,.265,1.5,2.6);
     plinth(-4.96,2.55,.88,1.68,1.82,0xc0a6e8,"stone");
-    plinth(-7.75,-.27,1.14,1.58,1.52,0x9072d5,"stone");
+    shuttle(-7.75,-.27,1.14,1.88,1.54,"x",.92,1.10,5);
     plinth(-6.69,-2.97,.56,1.35,1.47,0xa8a1db,"stone");
     plinth(-6.69,-5.16,3.10,1.98,2.91,0xbac7ec,"stone");
     plinth(-3.69,-5.19,2.61,1.78,1.62,0xa898d9,"stone");
@@ -783,7 +795,7 @@
     setupCourse(r,{
       start:[0,.12,9.72],goal:[0,.265,-11.38],chest:[-1.47,.47,7.76],
       checks:[[0,.36,2.56],[-7.80,.55,2.64],[-6.69,.56,-2.96],[-6.69,3.10,-5.16],[0,1.85,-5.18]],
-      hints:["沿階梯往前，從金圈二段跳進場","往左跳上石柱，再跳到展示台邊","穿過兩座展示台，往紫石柱跳","貼近前方高柱按爬，向上推","向右連跳兩根石柱","往前二段跳落到拱門石階，衝刺跳旗"],
+      hints:["沿階梯往前，從金圈二段跳進場","往左跳上石柱，再跳到展示台邊","等浮板移到正前方，跳過兩座展示台","貼近前方高柱按爬，向上推","向右連跳兩根石柱","往前二段跳落到拱門石階，衝刺跳旗"],
       stars:[[0,.47,7.75],[0,.36,2.56],[-2.49,.36,2.55],[-4.96,.88,2.55],
         [-7.8,.55,2.60],[-7.75,1.14,-.27],[-6.69,3.10,-5.16],[-3.69,2.61,-5.19],
         [0,1.85,-5.18],[0,.24,-9.61]],
@@ -813,7 +825,7 @@
     topSurface(10.24,.40,1.18,1.26,.82);
     topSurface(9.55,5.50,1.56,1.84,1.44);
     plinth(-3.50,4.04,.22,1.48,1.42,0xd69a52);
-    plinth(-3.50,1.66,.89,1.61,1.60,0xc97b3e);
+    shuttle(-3.50,1.66,.89,1.76,1.60,"x",1.02,1.18,1);
     plinth(-3.50,-1.67,1.22,1.74,1.65,0xd69a52);
     plinth(0,-1.69,.71,1.55,1.18,0xc97b3e);
     plinth(3.55,-2.54,2.10,1.78,1.76,0xd69a52);
@@ -825,7 +837,7 @@
       start:[-3.50,1.87,7.58],goal:[9.90,1.56,5.96],chest:[-2.06,2.05,6.37],
       checks:[[-3.50,.22,4.08],[-3.50,1.22,-1.67],[0,.71,-1.67],
         [3.55,2.1,-2.54],[7.82,.93,.40],[9.92,1.24,2.88]],
-      hints:["沿船艙階梯下來，瞄準木箱上的小鬼","單跳上木箱，再往前二段跳","向右二段跳到繩梯下","靠近桅杆按爬，登頂後往右二段跳",
+      hints:["沿船艙階梯下來，瞄準浮板上的小鬼","跳上移動浮板，對準前方再二段跳","向右二段跳到繩梯下","靠近桅杆按爬，登頂後往右二段跳",
         "往船尾跳，向右二段跳穿過甲板","跳到炮台，往船尾連跳","跳到水族箱上，踩金心跳向旗桿"],
       stars:[[-3.50,.22,4.04],[-3.50,.89,1.66],[-3.50,1.22,-1.67],[0,.71,-1.69],
         [0,2.66,-2.60],[3.55,2.1,-2.54],[3.55,1.54,.40],[7.82,.93,.40],[9.96,1.18,.40],[9.92,1.24,2.88]],
@@ -855,13 +867,13 @@
     topSurface(0,-8.32,5.80,3.98,.60);
     slab(HomeRunArt.bridge,.78,-8.31,5.808,1.14,1.14,.14,0x96472b);
     for(let i=0;i<6;i++)topSurface(0,-6.63,2.31+.413*(i+1)/6,3.42-.186*i,1.41-.139*i);
-    plinth(-8.58,7.36,1.68,1.56,1.44,0xb76742,"stone");
+    shuttle(-8.58,7.36,1.68,1.66,1.44,"x",1.07,1.29,2);
     plinth(-8.73,5.22,.95,1.26,3.60,0xf8b153,"stone");
     plinth(1.95,-5.18,.87,1.53,2.30,0xca6246,"stone");
     setupCourse(r,{
       start:[0,3.011,9.60],goal:[-1.24,5.80,-8.31],chest:[2.64,.34,2.53],
       checks:[[-8.55,1.265,9.62],[-8.45,.95,4.17],[-7.62,3.164,.06],[-3.34,.34,.06],[1.95,.87,-5.20]],
-      hints:["往左沿門樓與外牆前進，清掉守衛","向前連跳兩座石台","靠近看台屋簷，按爬往上推",
+      hints:["往左沿門樓與外牆前進，清掉守衛","跳上浮板，等它對準石台再起跳","靠近看台屋簷，按爬往上推",
         "往右二段跳下擂台","向右跑過擂台，左轉跳上紅石台","爬上屋簷，繞右邊再爬上屋脊"],
       stars:[[-3.26,1.265,9.66],[-8.51,1.265,9.66],[-8.58,1.68,7.36],[-8.45,.95,4.29],
         [-7.54,3.164,1.54],[-3.2,.34,.06],[1.95,.34,.06],[1.95,.87,-5.18],[1.95,3.50,-6.84],[.96,5.80,-8.31]],
@@ -892,14 +904,14 @@
       topSurface(side*6.96,-8.55,5.72,1.84,1.84,1.6);
     }
     topSurface(0,-8.36,6.32,3.64,3.64,1.6);
-    plinth(-4.9,-2.31,.65,1.75,1.40,0xd49d78,"stone");
+    shuttle(-4.9,-2.31,.65,1.63,1.40,"x",1.04,1.38,2);
     plinth(-4.9,-7.51,3.80,1.97,1.93,0xd7906a,"stone",1.6);
     plinth(4.9,-2.34,1.02,1.68,1.33,0xd49d78,"stone");
-    plinth(6.53,-2.41,1.80,1.18,1.51,0xcd8875,"stone");
+    shuttle(6.53,-2.41,1.80,1.18,1.54,"z",-1.05,1.46,8);
     setupCourse(r,{
       start:[-8.09,roof,2.24],goal:[8.32,roof,2.28],chest:[2.96,1.6,-8.83],
       checks:[[-4.9,1.6,-5.84],[-4.9,3.8,-7.51],[4.9,1.6,-5.88],[8.06,roof,-2.4]],
-      hints:["沿金色迴廊，向右二段跳上石台","貼著石柱按爬，往上推到底","跳回殿前，沿金邊往右走","沿右梯下樓，跳上兩座石台","沿金頂往回跑，踩金心跳向旗桿"],
+      hints:["沿金色迴廊，向右二段跳上浮板","貼著石柱按爬，往上推到底","跳回殿前，沿金邊往右走","右梯下樓，從石台跳上第二塊浮板","沿金頂往回跑，踩金心跳向旗桿"],
       stars:[[-8.09,roof,.58],[-8.09,roof,-2.31],[-4.9,.65,-2.31],[-4.9,.96,-4.44],
         [-4.9,3.8,-7.51],[-2.09,1.6,-5.94],[2.69,1.6,-5.94],[4.9,1.28,-4.96],[6.53,1.8,-2.41],[8.1,roof,-1.34]],
       ammo:[[-8.09,roof,1.34],[-4.9,.65,-2.32],[-4.9,1.6,-5.89],[2.03,1.6,-5.94],[4.9,1.02,-2.34]],
@@ -914,7 +926,15 @@
         [4.9,1.02,-2.37,1],[6.53,1.8,-2.41,1],[8.08,roof,-2.34,2],[8.31,roof,.23,2]]
     });
   }
+  // Leave the whole shuttle lane clear. Restore displays for other modes.
+  function shiftDisplay(r,name,x){
+    const obj=activeStation.root.getObjectByName(name);
+    if(!obj)return;
+    (r.displays??=[]).push([obj,obj.position.x]);
+    obj.position.x=x;
+  }
   function level17(r){
+    shiftDisplay(r,"kurapika",-2.05);
     // Work across the library, then race over both ventilation units and the skylight.
     MESH_COLLIDERS=[];
     const roof=2.52,vent=3.58;
@@ -931,13 +951,13 @@
     // The nave ceiling and roof trusses would obscure the launch and stair landings.
     for(const o of activeStation.root.children)
       if(o.isMesh&&o.position.y>5.75&&o.position.z>-2&&Math.abs(o.position.x)<6)hideScenery(r,o);
-    plinth(-4.86,5.18,2.21,1.72,1.48,0x945035,"wood");
+    shuttle(-4.86,5.18,2.21,1.58,1.48,"x",1.06,1.54,0);
     plinth(-5,-5.9,4.82,2.14,2.41,0x3d5f92,"tile",roof);
-    plinth(2.75,-8.92,3.2,1.72,1.49,0x65649a,"stone",roof);
+    shuttle(2.75,-8.92,3.2,1.50,1.49,"x",-1.11,1.58,8);
     setupCourse(r,{
       start:[-4.86,1.76,7.35],goal:[6.98,roof,-11.04],chest:[-6.64,vent,-9.6],
       checks:[[-4.93,roof,-3.76],[-5,4.82,-6.2],[0,3.34,-8],[2.75,vent,-6.2]],
-      hints:["跳過書櫃，在紅毯落地","貼藍牆向上爬，上面有近路","右跳到風箱，往圓頂天窗前進","沿天窗右緣跳上另一座風箱","跨過貨箱跑到後牆，再右轉"],
+      hints:["抓準浮板靠近的時機，跳過書櫃","貼藍牆向上爬，上面有近路","右跳到風箱，往圓頂天窗前進","沿天窗右緣跳上另一座風箱","跳上浮板，往後牆前進再右轉"],
       stars:[[-4.86,2.21,5.18],[-4.86,1.76,3],[-4.92,.9,-.15],[-4.92,roof,-3.6],[-5,4.82,-6.2],
         [-2.75,vent,-6.2],[0,3.34,-8],[2.75,vent,-6.2],[2.75,3.2,-8.92],[4.15,roof,-11.04]],
       ammo:[[-4.86,2.21,5.18],[-4.9,.9,-.15],[-5,4.82,-6.2],[0,3.34,-8],[2.75,3.2,-8.92]],
@@ -970,26 +990,30 @@
     topSurface(0,3.54,deck,2.98,1.48,2.16);
     for(const [x,z] of [[.76,-4.52],[-.73,-1.53],[-.80,-9.17]])topSurface(x,z,2.86,.86,.93,deck);
     plinth(8.43,7.5,.86,1.75,1.9,0x9e5238,"wood");
-    plinth(8.43,5.56,1.49,1.90,1.62,0xb56b42,"wood");
+    // A fixed landing at the eave lets the runner stop and grab the wall.
+    plinth(8.43,5.005,1.49,1.92,.56,0xb56b42,"wood");
+    shuttle(8.43,5.92,1.49,1.55,1.27,"x",1.14,1.63,0);
+    shuttle(-.73,-1.53,3.24,1.48,1.38,"x",-1.16,1.73,8);
     setupCourse(r,{
       start:[8.43,.86,7.53],goal:[-.72,deck,3.66],chest:[-4.79,deck,-6.95],
       checks:[[8.43,roof,4.01],[8.43,roof,-3.4],[5,deck,-6.92],[-.73,deck,-6.9]],
-      hints:["跳上貨箱，貼著車站按爬","沿屋脊射擊，走到箭頭左轉","二段跳到樓梯，再往上走","沿天橋左轉，補充連發時間","沿車頂往車頭跑，跳過排風口"],
-      stars:[[8.43,1.49,5.56],[8.43,roof,3.3],[8.43,roof,.13],[8.43,roof,-3.38],[5,.72,-3.38],
-        [5,deck,-6.9],[2.51,deck,-6.9],[-.73,deck,-4.18],[-.73,2.86,-1.53],[-.73,deck,.95]],
-      ammo:[[8.43,.86,7.21],[8.43,roof,3.28],[8.43,roof,-2.57],[5,deck,-6.9],[-.73,deck,-6.9],[-.73,2.86,-1.53]],
+      hints:["跳上浮板，走到木箱再按爬","沿屋脊射擊，走到箭頭左轉","二段跳到樓梯，再往上走","沿天橋左轉，補充連發時間","二段跳上排風口的浮板，再往車頭跑"],
+      stars:[[8.43,1.49,5.92],[8.43,roof,3.3],[8.43,roof,.13],[8.43,roof,-3.38],[5,.72,-3.38],
+        [5,deck,-6.9],[2.51,deck,-6.9],[-.73,deck,-4.18],[-.73,3.24,-1.53],[-.73,deck,.95]],
+      ammo:[[8.43,.86,7.21],[8.43,roof,3.28],[8.43,roof,-2.57],[5,deck,-6.9],[-.73,deck,-6.9],[-.73,3.24,-1.53]],
       foes:[[8.43,1.49,6.04,"x",.52],[8.43,roof,1.67,"x",.35],[8.4,roof,-.03,"x",.41],[8.43,roof,-2.52,"z",.53],
         [5.76,.72,-3.38,"x",.08],[4.31,1.8,-4.94,"x",.13],[5,deck,-6.72,"x",.6],[2.79,deck,-6.91,"z",.52],
         [.85,deck,-6.88,"z",.43],[-.73,deck,-4.85,"x",.58],[-.73,deck,-3.26,"x",.5],
-        [-.73,2.86,-1.53,"z",.26],[-.73,deck,.85,"x",.58],
+        [-.73,3.24,-1.53,"z",.26],[-.73,deck,.85,"x",.58],
         [-4.28,deck,-6.87,"z",.71],[-2.61,deck,-6.75,"x",.71],[-.8,2.86,-9.17,"z",.25],
         [.76,2.86,-4.52,"z",.27],[.83,deck,-2.63,"z",.69],[.71,deck,-.6,"x",.71],[.76,deck,1.74,"x",.63]],
-      arrows:[[8.43,.86,7.5,0],[8.43,1.49,5.56,0],[8.43,roof,3.43,0],[8.43,roof,-.55,0],
+      arrows:[[8.43,.86,7.5,0],[8.43,1.49,5.92,0],[8.43,roof,3.43,0],[8.43,roof,-.55,0],
         [8.43,roof,-3.4,-1],[5,.72,-3.38,0],[5,deck,-6.9,-1],[2.65,deck,-6.9,-1],[-.73,deck,-6.9,2],
-        [-.73,deck,-3.16,2],[-.73,2.86,-1.53,2],[-.73,deck,.6,2]]
+        [-.73,deck,-3.16,2],[-.73,3.24,-1.53,2],[-.73,deck,.6,2]]
     });
   }
   function level19(r){
+    shiftDisplay(r,"nezuko",-5.36);
     // Cross all three floors. The last climb clears the upper gallery railing.
     MESH_COLLIDERS=[];
     const mid=1.90,top=3.80;
@@ -1006,14 +1030,14 @@
       topSurface(-9.85,-1.72-i*.30,mid+.19*(i+1),1.35,.30,mid);
     }
     plinth(-.36,5.5,.73,1.88,1.74,0x95433e,"wood");
-    plinth(-3,5.5,1.29,1.37,1.68,0xb76844,"wood");
-    plinth(-1.13,-1.78,2.52,1.19,1.35,0xb06542,"wood",mid);
+    shuttle(-3,5.5,1.29,1.37,1.52,"z",1.21,1.74,0);
+    shuttle(-1.13,-1.78,2.52,1.23,1.40,"z",-1.23,1.82,3);
     plinth(2.02,-3.45,4.81,1.16,1.91,0x96566d,"wood",mid);
-    plinth(-5.68,-5.29,4.98,1.53,1.34,0x87455b,"wood",top);
+    shuttle(-5.68,-5.29,4.98,1.51,1.36,"z",1.27,1.90,8);
     setupCourse(r,{
       start:[-.36,.73,5.5],goal:[-9.95,top,-5.39],chest:[5.83,top,-6.6],
       checks:[[-3,mid,-1.68],[1.98,mid,-1.72],[2.02,4.81,-3.45],[-3.43,4.35,-5.69]],
-      hints:["向左二段跳，再跳上木梯","右跳過木箱，沿欄杆走","爬紫色高箱，越過三樓欄杆","跳上三樓，向左跳上舞台","跳上最後的木箱，踩金心跳向金旗"],
+      hints:["向左二段跳上浮板，再跳向木梯","向右跳上浮板，對準欄杆再跳","爬紫色高箱，越過三樓欄杆","跳上三樓，向左跳上舞台","跳上最後的浮板，踩金心跳向金旗"],
       stars:[[-3,1.29,5.5],[-3,.19,2.32],[-3,1.33,.1],[-1.13,2.52,-1.78],[1.95,mid,-1.72],
         [2.02,4.81,-3.45],[.08,top,-5.57],[-3.43,4.35,-5.69],[-5.68,4.98,-5.29],[-7.44,top,-5.36]],
       ammo:[[-.6,.73,5.4],[-3,.57,1.58],[-3,mid,-1.67],[2.02,4.81,-3.45],[-3.43,4.35,-5.69]],
@@ -1052,6 +1076,20 @@
       model.scale.setScalar(.425);model.visible=true;
       model.traverseVisible(blocker);
       r.foes.push({obj:add(model,x,y,z),x,y,z,axis,range});
+    }
+    for(const s of r.slides){
+      s.riders=[];
+      if(s.item!==undefined)s.riders.push(r.items[s.item].obj.position);
+      if(r.native){
+        for(const f of r.foes){
+          if(!onDeck(s,f.x,f.y,f.z))continue;
+          // Move the patrol centre too, so its own small sweep stays on deck.
+          s.riders.push(f,f.obj.position);
+        }
+        r.ammoSpots.forEach(([x,y,z],i)=>{
+          if(onDeck(s,x,y,z))s.riders.push(r.pickups[i].obj.position);
+        });
+      }
     }
     // A dark contact spot and a turquoise ring show exactly where a jump will land.
     const shade=canvasTex(96,96,c=>{
@@ -1316,19 +1354,24 @@
   }
   function beforeMove(dt){
     const r=level;
-    if(!r||r.loss||r.waiting||G.phase!=="play")return;
-    releaseArm(r);
-    for(const {obj,box,axis,amp,rate,item,origin} of r.slides){
-      const next=origin+amp*Math.sin((r.time+dt)*rate);
-      const carry=G.grounded&&!G.climb&&Math.abs(playerPos.y-box.maxY)<.015&&
-        playerPos.x>=box.minX-.01&&playerPos.x<=box.maxX+.01&&playerPos.z>=box.minZ-.01&&playerPos.z<=box.maxZ+.01;
+    if(!r||G.phase!=="play")return;
+    const playing=!r.loss&&!r.waiting&&!r.fallen;
+    if(!playing&&!r.team)return;
+    if(playing)releaseArm(r);
+    // Death and spectating stop a runner's local timer, not the room clock.
+    const t=r.team?(r.team.slideTime??r.team.clock):r.time+dt;
+    for(const s of r.slides){
+      const {obj,box,axis,amp,rate,origin}=s;
+      const next=origin+amp*Math.sin(t*rate);
+      const carry=playing&&G.grounded&&!G.climb&&!r.flagFlight&&onDeck(s,playerPos.x,playerPos.y,playerPos.z);
       const delta=next-obj.position[axis];
       const dx=axis==="x"?delta:0,dz=axis==="z"?delta:0;
       obj.position[axis]=next;
       box.minX+=dx;box.maxX+=dx;box.minZ+=dz;box.maxZ+=dz;
-      if(item!==undefined)r.items[item].obj.position[axis]=next;
+      for(const p of s.riders)p[axis]+=delta;
       if(carry)movePlayerBy(dx,dz,box);
     }
+    if(!playing)return;
     // A brief grace window makes a jump at the last few pixels of an edge reliable.
     if(G.grounded&&!G.climb)r.edge=.105;
     else r.edge=Math.max(0,r.edge-dt);
