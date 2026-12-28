@@ -201,7 +201,10 @@ async function test(browser,width,height){
   assert(direct.flying&&!direct.spring&&!direct.jump&&direct.height>0,JSON.stringify(direct))
   const low=await end()
   assert(low.flag>0&&low.flag<5000&&low.score===low.flag&&low.lives===3,JSON.stringify(low))
+  assert(await p.isVisible('#runCelebration canvas'))
+  await target('btnAgain')
   await tap('btnAgain')
+  assert.equal(await p.locator('#runCelebration').count(),0)
   // Jump on the far and near rims. Both should score below the centre.
   await launch(.39)
   const early=await end()
@@ -267,6 +270,19 @@ async function test(browser,width,height){
     await tap('resumeGame')
     assert(!(await step()).paused)
     stock.set(n===19?1:n+1,(await summit(n*5000,3+Math.floor(n/2))).ammo)
+    if(n===19){
+      await target('runFinaleSkip')
+      assert.equal(await p.locator('#runFinale canvas').count(),1)
+      assert(await p.isHidden('#runNext'))
+      assert.match(await p.getAttribute('#runFinaleSkip','aria-label'),/破關.*95,000/)
+      const before=await p.evaluate(()=>localStorage.getItem('homeRun.course.1'))
+      assert.equal(JSON.parse(before).nextRound.score,95000)
+      if(width===320)await tap('runFinaleSkip')
+      await p.waitForSelector('#runFinale',{state:'detached',timeout:6500})
+      assert.equal(await p.evaluate(()=>localStorage.getItem('homeRun.course.1')),before)
+      assert(await p.isVisible('#runNext'))
+      console.log('PASS finale, saved once before',width===320?'touch skip':'automatic reveal')
+    }else assert.equal(await p.locator('#runFinale').count(),0)
     await tap('runNext')
   }
   const next=await step()
@@ -297,6 +313,14 @@ async function test(browser,width,height){
     const saved=await step(4)
     assert.deepEqual([saved.number,saved.score,saved.lives,saved.onPole],[number,score,lives,false])
     verifyStock(number,saved.ammo,number===19)
+    if(number===19){
+      await p.emulateMedia({reducedMotion:'reduce'})
+      await summit(95000,12)
+      assert.equal(await p.locator('#runFinale,#runCelebration').count(),0)
+      await tap('btnEndMenu')
+      await p.emulateMedia({reducedMotion:'no-preference'})
+      continue
+    }
     await tap('configBtn')
     await tap('menuBack')
   }

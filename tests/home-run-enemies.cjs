@@ -21,6 +21,12 @@ function checkRoster(){
     const r=testPatrols.current(),kinds=new Set(r.foes.map(f=>f.kind))
     for(const [kind,first] of Object.entries(unlock))ensure(kinds.has(kind)===(n>=first),"Wrong "+kind+" on "+n)
     ensure(r.foes.length===n+2,"Wrong patrol count on "+n)
+    const shooters=r.foes.filter(f=>f.kind==="fire")
+    ensure(shooters.length===([1,1,2,2,3,4,5][n-13]??0),"Wrong red ghost count on "+n)
+    for(const f of shooters){
+      const robe=f.obj.children.find(o=>o.material?.vertexColors)
+      ensure(robe.material.color.getHex()===0xff473a,"Shooter missing red tint on "+n)
+    }
     ensure(shared.color.getHex()===original,"Shared ghost tint changed")
     if(n>=16){
       const slots=r.foes.map((f,i)=>f.armored?i:-1).filter(i=>i!==-1)
@@ -98,11 +104,17 @@ function checkShot(fps){
   ensure(!s.owner,"Shooter fired during boss fight")
   r.boss.active=false;step()
   ensure(s.mark.visible,"Shooter did not resume after boss fight")
+  const backup=r.foes.filter(f=>f.kind==="fire").at(-1)
+  backup.obj.position.set(.5,y,0)
+  backup.obj.visible=true
+  step(Math.ceil(.25*fps))
+  ensure(s.owner===shooter,"Second shooter interrupted the first warning")
   shooter.obj.visible=false;step()
   ensure(!s.owner&&!s.mark.visible&&!s.ball.visible,"Ghost death left an attack active")
-  shooter.obj.visible=true
-  step(fps)
-  ensure(s.mark.visible,"No replacement warning")
+  step(Math.floor(.5*fps))
+  ensure(!s.owner&&!s.mark.visible&&!s.ball.visible,"Overlapping attack during recovery")
+  step(Math.ceil(.5*fps))
+  ensure(s.owner===backup&&s.mark.visible,"No replacement warning")
   const destination=s.target.clone()
   playerPos.x=1.6
   step(fps)

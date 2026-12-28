@@ -896,5 +896,263 @@
     obj.userData.runFigure=id;
     return obj;
   }
-  window.HomeRunArt = {monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  // The entire celebration is local. It uses one short-lived compositing
+  // layer after scoring, independent of the room clock and the 3D camera.
+  function celebration(wrap,finale,team,score){
+    const layer=document.createElement("div"),canvas=document.createElement("canvas");
+    const c=canvas.getContext("2d");
+    if(!c)return;
+    layer.id=finale?"runFinale":"runCelebration";
+    canvas.setAttribute("aria-hidden","true");
+    layer.append(canvas);
+    const title=team?"全隊破關！":"恭喜破關！";
+    const tally="累計 "+score.toLocaleString("zh-TW")+" 分";
+    const duration=finale?3800:1320;
+    let frame,timer,closed=false;
+    function close(){
+      if(closed)return;
+      closed=true;
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      document.removeEventListener("keydown",skipKey);
+      layer.remove();
+      canvas.width=canvas.height=0;
+    }
+    function skipKey(e){if(e.key==="Escape")close()}
+    if(finale){
+      const skip=document.createElement("button");
+      skip.id="runFinaleSkip";
+      skip.type="button";
+      skip.innerHTML="<span>點一下跳過　»</span>";
+      skip.setAttribute("aria-label",title+tally+"，跳過動畫");
+      skip.onclick=close;
+      layer.append(skip);
+      document.addEventListener("keydown",skipKey);
+    }
+    // Always reveal the settled result, even if an embedded browser suspends drawing.
+    timer=setTimeout(close,duration+100);
+    wrap.prepend(layer);
+    const tau=pi*2,colors=["#ffe47d","#5dfbde","#ff8aaa","#afabff","#fff6d8"];
+    const clamp=v=>Math.min(1,Math.max(0,v));
+    const ease=v=>1-(1-clamp(v))**3;
+    function gradient(g,...colors){
+      colors.forEach((col,i)=>g.addColorStop(i/(colors.length-1),col));
+      return g;
+    }
+    function wash(y,h,...colors){return gradient(c.createLinearGradient(0,y,0,y+h),...colors)}
+    function ellipse(x,y,w,h,color){
+      c.beginPath();c.ellipse(x,y,w,h,0,0,tau);c.fillStyle=color;c.fill();
+    }
+    function path(color,...pts){
+      c.beginPath();c.moveTo(pts[0],pts[1]);
+      for(let i=2;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);
+      c.closePath();c.fillStyle=color;c.fill();
+    }
+    function shine(x,y,r,color){
+      path(color,x,y-r,x+r*.2,y-r*.2,x+r*.76,y,x+r*.2,y+r*.2,x,y+r,x-r*.2,y+r*.2,x-r*.76,y,x-r*.2,y-r*.2);
+    }
+    function halo(x,y,r,color){
+      ellipse(x,y,r,r,gradient(c.createRadialGradient(x,y,0,x,y,r),color,color.slice(0,7)+"00"));
+    }
+    function firework(x,y,t,r,color){
+      if(t<0||t>=1)return;
+      c.save();c.translate(x,y);
+      c.globalAlpha=1-t*t;
+      c.lineCap="round";
+      const d=r*ease(t*.88),trail=Math.max(0,d-r*(1-t)*.32);
+      for(let i=0;i<30;i++){
+        const a=tau*i/30,dx=Math.sin(a)*(i%2?.72:1),dy=Math.cos(a)*(i%2?.72:1);
+        c.strokeStyle=i%3?color:"#fff4c6";c.lineWidth=1.9-t*1.3;
+        c.beginPath();c.moveTo(dx*trail,dy*trail+t*t*18);c.lineTo(dx*d,dy*d+t*t*26);c.stroke();
+        if(i%2&&t>.2)ellipse(dx*d,dy*d+t*t*26,1.5,1.5,"#fff8ef");
+      }
+      c.restore();
+    }
+    function confetti(t,left,top){
+      c.save();
+      for(let i=0;i<54;i++){
+        const u=t-(i%13)*.047;
+        if(u<0)continue;
+        const fall=u*(145+i%8*15)+42*u*u;
+        const x=left*(2*(i*83%101)/101-1)+15*Math.sin(4*u+i);
+        const y=-top+fall;
+        if(y>top||finale&&Math.abs(x)<113&&Math.abs(y)<230)continue;
+        c.save();c.translate(x,y);c.rotate(4*u+i);c.fillStyle=colors[i%5];
+        c.fillRect(-2,-4,4*Math.cos(7*u+i),8);c.restore();
+      }
+      c.restore();
+    }
+    // An amber, bevelled star. The runner meets it at the top of the leap.
+    const tips=Array.from({length:10},(_,i)=>{
+      const a=i*pi/5,r=i%2?29:53;
+      return [Math.sin(a)*r,-Math.cos(a)*r];
+    });
+    function star(y,t){
+      c.save();c.translate(0,y);
+      const turn=clamp(t/.79);
+      c.rotate((1-ease(turn))*2.8+Math.sin(t*4)*.045);
+      const size=.65+.35*turn+.18*Math.max(0,1-Math.abs(t-.78)*6);
+      c.scale(size*(.18+.82*Math.abs(Math.cos(turn*tau))),size);
+      c.lineJoin="round";
+      path("#ffb318",...tips.flat());
+      c.lineWidth=8;c.strokeStyle="#b95815";c.stroke();
+      c.lineWidth=5;c.strokeStyle="#fff4ac";c.stroke();
+      const facets=["#ffef80","#ffe663","#ffbf21","#f49016","#ffbd19","#eb7619","#ffb720","#ffdb3f","#ffed79","#fffed1"];
+      tips.forEach(([x,y],i)=>path(facets[i],-5,-6,x,y,...tips[(i+1)%10]));
+      shine(-10,-15,8,"#fffde1");
+      c.restore();
+    }
+    function pearl(x,y,w,h){
+      const color=gradient(c.createRadialGradient(x-w*.19,y-h*.6,0,x,y,Math.max(w,h)*1.1),
+        "#fffde7","#ffffff","#e1edff","#8392ce");
+      ellipse(x,y,w,h,color);
+    }
+    function runner(t,jump){
+      c.save();c.translate(0,-jump);
+      const lift=ease((t-.2)/.43),wave=5*Math.sin(7*t);
+      // The scarf streams behind the shoulders; feet extend and tuck independently.
+      c.beginPath();c.moveTo(9,48);c.bezierCurveTo(-56,24,-70,71+wave,-108,43+wave);
+      c.lineTo(-91,67+wave);c.lineTo(-107,77+wave);c.bezierCurveTo(-61,84+wave,-42,51,6,62);
+      c.fillStyle=wash(42,38,"#ff7061","#ef2038","#98174e");c.fill();
+      for(const s of [-1,1]){
+        c.save();c.translate(s*13,91);c.rotate(-s*(.16+jump*.011));
+        pearl(0,15,11,23);c.restore();
+        c.save();c.translate(s*19,60);
+        c.rotate(-s*(.38+2.61*lift));
+        const arm=gradient(c.createLinearGradient(-10,0,10,0),"#7b8cca","#f8ffff","#fff7d9");
+        c.strokeStyle=arm;c.lineWidth=18;c.lineCap="round";c.beginPath();c.moveTo(0,0);
+        c.quadraticCurveTo(s*12,34,s*24*(1-lift),39+62*lift);c.stroke();
+        c.restore();
+      }
+      pearl(0,74,25,31);
+      ellipse(0,49,28,10,wash(39,21,"#811639","#ff5357","#d4163c"));
+      c.save();c.translate(0,10);c.rotate(-.12+.065*Math.sin(t*5));
+      pearl(0,0,40,39);
+      for(const side of [-1,1]){
+        const x=side*14,y=7-7*lift,blink=Math.abs(t-1.09)<.055;
+        ellipse(x,y,4.5,blink?1:7,"#1a2144");
+        if(!blink)ellipse(x-1,y-3,1.3,1.7,"white");
+        ellipse(x*1.54,y+10,5.4,2.7,"#ffafad");
+      }
+      c.restore();c.restore();
+    }
+    function sky(w,h,t){
+      c.fillStyle=wash(-h,h*2,"#0a0e31","#344eaa","#6e55bb","#f87f8d","#161341");
+      c.fillRect(-w,-h,w*2,h*2);
+      for(let i=0;i<82;i++){
+        const x=w*(2*(i*31%83)/83-1),y=-h+(h+160)*(i*13%79)/79;
+        const a=1+Math.sin(t*3+i*4);
+        if(i%8)ellipse(x,y,.85,.85,"#ffffffa6");else shine(x,y,1+2*a,"#fff6d9");
+      }
+      halo(0,32,254,"#32e9ff90");
+      c.save();c.translate(0,0);c.rotate(.16*t);
+      for(let i=0;i<16;i++){
+        c.rotate(tau/16);
+        path("#9fffff10",0,0,-15,-275,15,-275);
+      }
+      c.restore();
+      // A miniature skyline, with the stepped tower and lit castle roofs.
+      for(let i=-Math.ceil(w/21);i<=w/21;i++){
+        const x=21*i,y=139+24*Math.sin(i*3.8);
+        c.fillStyle="#302e78";c.fillRect(x,y,22,h);
+        for(let j=0;j<3;j++){c.fillStyle="#ffdf8e9e";c.fillRect(x+6,y+6+j*8,6,3)}
+      }
+      c.fillStyle="#182359";c.fillRect(-151,83,26,h);c.fillRect(-139,11,2,42);
+      for(let i=0;i<7;i++){
+        const y=38+i*11;
+        path("#19255c",-154,y,-122,y,-126,y+12,-150,y+12);
+        c.fillStyle="#71efe4";c.fillRect(-152,y+1,28,1.4);
+      }
+      for(let i=0;i<4;i++){
+        const y=77+i*20,b=15+i*3,x=147;
+        c.fillStyle="#1d2257";c.fillRect(x-b,y,2*b,h);
+        for(let j=-1;j<=1;j++){c.fillStyle="#ffcd81";c.fillRect(x+j*10-2,y+5,4,7)}
+        path("#101947",x-b-12,y-5,x-b,y-4,x,y-20,x+b,y-4,x+b+12,y-5,x+b+4,y+3,x-b-4,y+3);
+      }
+      c.fillStyle=wash(116,150,"#111c5000","#161b56","#101436");c.fillRect(-w,116,2*w,h);
+    }
+    function podium(jump){
+      const gold=wash(116,40,"#fff5b7","#ffb83c","#f98609");
+      ellipse(0,157,106,22,"#0d163f");
+      ellipse(0,150,104,23,gold);
+      ellipse(0,146,106,22,"#172666");
+      ellipse(0,137,106,23,gold);
+      ellipse(0,136,99,19,"#101e51");
+      ellipse(0,135,94,17,wash(118,34,"#05bdcb","#9affff"));
+      ellipse(0,135,85,14,"#1c4b89");
+      ellipse(0,130,42-jump*.35,8,"#051746b0");
+      for(let i=-2;i<=2;i++)shine(34*i,162-2*i*i,5,"#fff5b0");
+    }
+    function lettering(t){
+      const f=ease((t-1.05)/.43);
+      if(f<=0)return;
+      c.save();
+      c.globalAlpha=f;c.translate(0,12*(1-f)-12);
+      c.textAlign="center";c.textBaseline="middle";c.lineJoin="round";
+      c.fillStyle="#fff3be";c.font="900 19px system-ui";
+      c.fillText("小 白 大 冒 險",0,-221);
+      for(const s of [-1,1]){
+        path("#ffcb4c",s*72,-222,s*121,-220,s*72,-218);
+        shine(135*s,-220,8,"#fff1a3");
+      }
+      c.font="1000 53px system-ui";c.strokeStyle="#24114d";c.lineWidth=11;c.strokeText(title,5,-163);
+      c.lineWidth=5;c.strokeStyle="#cc5a0c";c.strokeText(title,5,-166);
+      c.fillStyle=wash(-191,51,"#fffced","#ffed84","#ffb73c");c.fillText(title,5,-169);
+      c.translate(0,12);
+      const g=ease((t-1.43)/.43);
+      c.globalAlpha=g;
+      c.font="900 23px system-ui";c.fillStyle="#fff6cc";c.fillText(tally,0,210+10*(1-g));
+      const x=c.measureText(tally).width/2+19;
+      for(const s of [-1,1])shine(x*s,210,8,"#ffdc67");
+      c.restore();
+    }
+    function draw(t,w,h){
+      if(!finale){
+        c.clearRect(-w,-h,2*w,2*h);
+        firework(-.53*w,-.48*h,t,85,colors[0]);
+        firework(.58*w,-.67*h,t-.14,68,colors[1]);
+        firework(.12*w,-.34*h,t-.29,73,colors[2]);
+        c.globalAlpha=clamp((1.32-t)*3);confetti(t,w,h);c.globalAlpha=1;
+        return;
+      }
+      sky(w,h,t);
+      const a=clamp((t-.19)/.89),jump=4*a*(1-a)*47;
+      const y=-81-jump-198*(1-ease(t/.75));
+      firework(-.67*w,-.44*h,(t-.57)/1.14,90,colors[1]);
+      firework(.68*w,-.64*h,(t-.85)/1.08,86,colors[2]);
+      firework(.64*w,.01*h,(t-1.71)/1.2,77,colors[0]);
+      firework(-.56*w,-.69*h,(t-2.1)/1.26,88,colors[0]);
+      firework(.61*w,-.41*h,(t-2.64)/1.16,69,colors[1]);
+      podium(jump);
+      halo(0,y,96+56*Math.max(0,1-4*Math.abs(t-.78)),"#ffdf54bd");
+      runner(t,jump);star(y,t);
+      for(let i=0;i<10;i++){
+        const a=t*.29+i*2.4;
+        shine(Math.cos(a)*72,y+Math.sin(a)*54,3+3*Math.sin(i+t*4),"#fff9ab");
+      }
+      confetti(t-.68,w,h);lettering(t);
+      if(t>3.5)layer.style.opacity=String(clamp((3.8-t)/.30));
+    }
+    const start=performance.now();
+    let last=-Infinity;
+    function step(now){
+      if(closed)return;
+      if(now-start>=duration||!layer.isConnected)return close();
+      if(now-last>=1000/30-1){
+        last=now;
+        const width=layer.clientWidth,height=layer.clientHeight;
+        if(width&&height){
+          const ratio=Math.min(window.devicePixelRatio||1,2,1080/Math.max(width,height));
+          const w=Math.ceil(width*ratio),h=Math.ceil(height*ratio),s=Math.min(w/390,h/612);
+          if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+          c.setTransform(s,0,0,s,w/2,h/2);
+          draw((now-start)/1000,w/(2*s),h/(2*s));
+        }
+      }
+      frame=requestAnimationFrame(step);
+    }
+    step(start);
+    return close;
+  }
+  window.HomeRunArt = {celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

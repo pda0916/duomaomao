@@ -1272,9 +1272,9 @@
     14:{hop:[0,5,9],fly:[3,6,12],dash:[7,10,13],fire:[8]},
     15:{hop:[1,4,12],fly:[3,5,13],dash:[6,10,15],fire:[8,14]},
     16:{hop:[1,9,14],fly:[3,10,15],dash:[0,6,16],fire:[7,13],armor:[5]},
-    17:{hop:[3,5,12],fly:[0,4,8,15],dash:[1,7,14,16],fire:[11,13],armor:[2,10]},
-    18:{hop:[2,5,14],fly:[4,6,9,13],dash:[15,16,17,18],fire:[3,8,10],armor:[1,7,12]},
-    19:{hop:[0,5,15],fly:[6,10,16,19],dash:[12,13,17,20],fire:[1,4,8],armor:[2,7,9,18]}
+    17:{hop:[3,5,12],fly:[0,4,8,15],dash:[1,7,14,16],fire:[6,11,13],armor:[2,10]},
+    18:{hop:[2,5,14],fly:[4,6,9,13],dash:[15,16,17,18],fire:[3,8,10,19],armor:[1,7,12]},
+    19:{hop:[0,5,15],fly:[6,10,16,19],dash:[12,13,17,20],fire:[1,4,8,11,14],armor:[2,7,9,18]}
   };
   const patrolColors={hop:0x48ec78,fly:0x349bff,dash:0xffcf24,fire:0xff473a,armor:0xba70ff};
   function dressPatrol(r,f,index){
@@ -1789,6 +1789,11 @@
     if(!window.DetailAudio?.cue?.("flag",points))combatSound("go",null,.28,points===maxFlagScore?1.24:1);
     if(earned)window.DetailAudio?.cue?.("life",1);
   }
+  function celebrate(){
+    const r=level;
+    if(!r||r.trial||r.stopCelebration||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    r.stopCelebration=HomeRunArt.celebration($("endWrap"),r.number===last,!!r.team,r.score);
+  }
   function finish(won){
     const r=level;
     if(G.phase!=="play")return;
@@ -1840,7 +1845,8 @@
     $("btnAgain").textContent=r.trial?"再玩一次":"重玩本關";
     stopInput();
     $("runHUD").hidden=true;
-    endGame(won,won?(r.stars===total?"滿星過關！":r.name+"過關！"):"生命用完了",text);
+    const title=r.number===last?"恭喜破關！":r.stars===total?"滿星過關！":r.name+"過關！";
+    endGame(won,won?title:"生命用完了",text);
   }
   // Team results are settled once by the room. Never write them to solo saves.
   function teamResult(won,points,who){
@@ -1858,9 +1864,10 @@
       // Bring spectators back for the next leg, keeping each runner's own rewards.
       r.lives=Math.max(1,r.lives);
     }
-    endGame(won,won?r.name+"・全隊過關！":"全隊生命用完了",
+    const title=r.number===last?"全隊破關！":r.name+"・全隊過關！";
+    endGame(won,won?title:"全隊生命用完了",
       (won?who+" 跳上旗桿　+"+points+" 分":"從第一關重新挑戰，每人 3 條命。")+"\n"+note+
-      (won?"\n累計 "+r.score+" 分　·　下一關 "+r.lives+" 命"+(r.ammo?"　·　連發 "+Math.ceil(r.ammo)+" 秒":""):""));
+      (won?"\n累計 "+r.score+" 分　·　"+(r.number===last?"下一輪 ":"下一關 ")+r.lives+" 命"+(r.ammo?"　·　連發 "+Math.ceil(r.ammo)+" 秒":""):""));
     return nextEntry(r);
   }
   // Co-located stars, refills and checkpoints can all be reached in one jump.
@@ -3111,6 +3118,7 @@
   function exit(restoreMap=true){
     const r=level;
     if(!r)return;
+    r.stopCelebration?.();
     window.MapIntro?.stop();
     r.team?.release();
     cancelAim();sight.hidden=true;
@@ -3165,7 +3173,7 @@
     changeTo(level.number,G.won?level.carry:{...level.carry,lives:startingLives});
   }
   window.HomeRun={start,open,fire,aimAt,centerAim,beginAim,cancelAim,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
-    teamResult,resolvePickup,resolveBoss,courseNames:()=>courses.slice(1).map(c=>c[1]),
+    celebrate,teamResult,resolvePickup,resolveBoss,courseNames:()=>courses.slice(1).map(c=>c[1]),
     courseThumb:n=>stationMaps[courses[n][0]].thumb,
     get waiting(){return !!level?.waiting},
     get nearPole(){return atFinish(level)&&!G.climb&&G.grounded},

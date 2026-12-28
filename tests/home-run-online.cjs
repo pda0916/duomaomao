@@ -94,6 +94,7 @@ const readSolo=p=>p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWit
 
 async function phone(browser,broker,name,viewport,errors){
   const p=await mobile(browser,broker,name,viewport,errors)
+  await p.emulateMedia({reducedMotion:'no-preference'})
   await p.evaluate(()=>{
     Object.defineProperty(navigator,'share',{value:async data=>{window.sharedInvite=data.url}})
     Object.defineProperty(navigator,'canShare',{value:data=>!!data?.url})
@@ -280,29 +281,32 @@ async function fall(p,remaining){
 }
 
 async function jumpToFlag(p){
-  // On Home and Office, jump from ordinary ground, heading north to the pole.
+  // Jump from ordinary ground on the approach side of the pole. The first
+  // two stages head north, the final one heads west along the upper gallery.
   // A regular contact must be worth less than a well-timed trampoline jump.
-  await p.evaluate(()=>{
-    const r=runState(),goal=r.arch.position
-    playerPos.copy(goal);playerPos.z+=.88
+  const direction=await p.evaluate(()=>{
+    const r=runState(),goal=r.arch.position,pad=r.finishPad
+    const x=(goal.x-pad.x)/pad.distance,z=(goal.z-pad.z)/pad.distance
+    playerPos.copy(goal);playerPos.x-=.88*x;playerPos.z-=.88*z
     camYaw=camYawSm=0
     r.floor=r.prevY=playerPos.y
     player.group.position.copy(playerPos)
     G.grounded=true;G.climb=G.airJump=false
     moveVel.x=moveVel.z=G.airVX=G.airVZ=G.vy=0
+    return {x,z}
   })
   await wait(p,()=>HomeRun.nearPole)
   const [stick,jump]=await p.evaluate(()=>['joy','btnJump'].map((id,i)=>{
     const rect=$(id).getBoundingClientRect()
     return {x:rect.left+rect.width/2,y:rect.top+rect.height/2,id:i+1}
   }))
-  const up={...stick,y:stick.y-65}
+  const toward={...stick,x:Math.max(1,stick.x+65*direction.x),y:stick.y+65*direction.z}
   const session=await p.context().newCDPSession(p)
   const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
   try{
     await touch('touchStart',stick)
-    await touch('touchMove',up)
-    await touch('touchStart',up,jump)
+    await touch('touchMove',toward)
+    await touch('touchStart',toward,jump)
     await wait(p,()=>runState().flagScore>0)
   }finally{
     await touch('touchEnd')
@@ -650,6 +654,26 @@ async function test(desk,a,b){
   await both(p=>p.evaluate(()=>{for(let i=0;i<24;i++)RunCrew.bossHit()}))
   await both(p=>wait(p,()=>runState().boss.hp===0&&runState().arch.visible))
   console.log('PASS shared armor, exclusive hidden reward and 50 HP boss unlocking the flag on both phones')
+  const [gx,gy,gz]=await a.evaluate(()=>runState().arch.position.toArray())
+  const [,lastContact]=await Promise.all([stand(b,gx+.27,gy,gz-.98),jumpToFlag(a)])
+  await both(async p=>{
+    await p.waitForSelector('#runFinale',{state:'visible',timeout:10000})
+    assert.deepEqual(await p.evaluate(()=>[G.phase,G.won,RunCrew.room.phase,RunCrew.room.points,runState().score]),
+      ['end',true,'result',lastContact,lastContact])
+    await tap(p,'runFinaleSkip')
+    await p.waitForSelector('#runFinale',{state:'detached'})
+    assert(await p.isVisible('#runNext'))
+  })
+  assert(await b.isDisabled('#runNext'))
+  assert(await b.isHidden('#runBackRoom'))
+  assert(await a.isEnabled('#runNext'))
+  assert.match(await a.innerText('#runNext'),/下一輪.*我家/)
+  assert.deepEqual(await both(readSolo),solo)
+  await tap(a,'runNext')
+  await both(p=>playing(p,1))
+  assert.deepEqual(await both(p=>p.evaluate(()=>[runState().score,!!$('runFinale')])),
+    [[lastContact,false],[lastContact,false]])
+  console.log('PASS co-op finale, independent skips, host-only next round, scores carried and solo saves untouched')
   await both(async p=>{await tap(p,'configBtn');await tap(p,'menuBack')})
   await wait(desk,()=>pcStatus().online===0&&pcStatus().rooms.length===0)
   assert.deepEqual(await both(readSolo),solo)

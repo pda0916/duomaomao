@@ -604,7 +604,8 @@ async function run(){
         go('w',-2.29);rest();fire(3);go('w',-4.54);rest();checkpoint(1)
         climbUp();go('w',-6.10);rest();checkpoint(2)
         go('d',-2.85,'jump');rest();rest()
-        go('d',-.13,'jump');rest();rest()
+        // Shoot the skylight guard in mid-air, before the roof edge blocks the shot.
+        go('d',-.13,'jump');fire(6);rest();rest()
         go('w',-7.12,'jump');go('w',-7.85,'jump');rest();rest();rest();checkpoint(3);fire(8)
         go('d',2.60,'jump');rest();rest();go('s',-7.08,'jump');go('s',-6.32,'jump');rest();rest();rest();checkpoint(4);go('w',-6.43);rest();fire(9,.71)
         approach(1,1.54);go('w',-7.38,'jump');go('w',-8.78,'jump');rest();rest();rest();fire(10);fire(11);ride(1)
@@ -635,7 +636,7 @@ async function run(){
       }else throw Error('Add a playable route for course '+r.number)
       // Some patrols guard optional side paths. Check exactly how many
       // enemies were encountered and hit on the chosen route.
-      const hits=[0,1,1,5,6,7,8,9,10,11,12,13,12,12,12,12,12,8,12,14]
+      const hits=[0,1,1,5,6,7,8,9,10,11,12,13,12,12,12,12,12,9,12,14]
       if(r.number>=3&&(r.stars!==10||r.at!==r.checks.length)||
          r.foes.length!==r.number+2||r.shotKills!==hits[r.number])
         throw Error('Incomplete course '+info()+' patrols '+r.foes.length+' kills '+r.shotKills)
