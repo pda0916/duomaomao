@@ -17,6 +17,8 @@ async function coOp(p){
   await p.waitForSelector('#runCreate')
   assert.equal(await pageTab(p,0).getAttribute('aria-pressed'),'true')
   assert.equal(await p.locator('#runStage option:enabled').count(),19)
+  assert.equal(await p.locator('#runOnline :is(#runJoinCode,#runJoin,input[inputmode="numeric"])').count(),0)
+  assert.doesNotMatch(await p.textContent('#runOnline'),/用房號加入|四位房號/)
 }
 const wait=(p,fn,arg)=>p.waitForFunction(fn,arg,{timeout:23000,polling:65})
 const readSolo=p=>p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('homeRun.course.'))
@@ -24,6 +26,10 @@ const readSolo=p=>p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWit
 
 async function phone(browser,broker,name,viewport,errors){
   const p=await mobile(browser,broker,name,viewport,errors)
+  await p.evaluate(()=>{
+    Object.defineProperty(navigator,'share',{value:async data=>{window.sharedInvite=data.url}})
+    Object.defineProperty(navigator,'canShare',{value:data=>!!data?.url})
+  })
   const scripts=['home-run.js','home-run-art.js','home-run-link.js','home-run-coop.js','home-run-friends.js']
   await p.route('**/home-run*.js*',r=>{
     const u=new URL(r.request().url()),file=u.pathname.slice(1)
@@ -163,6 +169,7 @@ async function frozenAmmo(p){
 
 async function copyInvite(p,code,invite){
   // Keep the actual copied URL in this browser, never the OS clipboard.
+  assert.doesNotMatch(await p.textContent('#runOnline'),/複製房號/)
   await p.evaluate(()=>{
     Object.defineProperty(navigator,'clipboard',{
       configurable:true,value:{writeText:async text=>{window.copiedInvite=text}}
@@ -174,7 +181,11 @@ async function copyInvite(p,code,invite){
   assert.match(invite,/^[a-f0-9]{16}$/)
   assert.equal(url.searchParams.get('run'),code+'.'+invite)
   assert.equal(url.searchParams.get('openExternalBrowser'),'1')
+  assert(!url.searchParams.has('runWifi'))
   assert(!url.searchParams.has('room'),'An adventure invite must not join a regular room')
+  await tap(p,'runShare')
+  await wait(p,()=>!!window.sharedInvite)
+  assert.equal(await p.evaluate(()=>window.sharedInvite),url.href)
   // Only the query travels into the test game. Its isolated origin, broker
   // and the mock routes set by mobile() must also apply after navigation.
   return 'https://localhost/'+url.search
@@ -196,14 +207,17 @@ async function test(desk,a,b){
   assert((await a.innerText('#runRoomCode')).includes(code))
   assert(await a.isDisabled('#runStart'))
   const link=await copyInvite(a,code,invite)
-  const card=b.locator('#runRoomList .mpRoomCard')
+  const card=b.locator('#runRoomList a.mpRoomCard[href]')
   await card.waitFor({state:'visible'})
+  const href=new URL(await card.evaluate(el=>el.href)),shared=new URL(link)
+  for(const key of ['run','runWifi','openExternalBrowser','v']){
+    assert.equal(href.searchParams.get(key),shared.searchParams.get(key))
+  }
   const details=await card.innerText()
   assert(details.includes(code)&&details.includes('Host')&&details.includes('我家'),details)
   assert.match(details,/1\s*\/\s*4/)
   assert(!(await b.locator('#mpRoomList').textContent()).includes(code))
   assert.equal(await b.evaluate(code=>!!mpRooms[code],code),false)
-  assert.equal(await b.inputValue('#runJoinCode'),'')
   await gateOfficeReady(b)
   await card.tap()
   await both(p=>wait(p,()=>RunCrew.room?.people.length===2))

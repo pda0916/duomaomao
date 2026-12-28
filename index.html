@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" async src="arena.js?v=1219-406"></script>
+<script id="arenaLoader" async src="arena.js?v=1219-407"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-406">
+<meta name="build-version" content="1219-407">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -538,7 +538,7 @@ if(!wifiEntry){
     const script=document.createElement("script");
     script.async=true;
     script.fetchPriority="low";
-    script.src="game-assets.js?v=1219-406";
+    script.src="game-assets.js?v=1219-407";
     document.head.append(script);
   }
   window.assetBoot={invite,menuReady,failed:()=>problem(true)};
@@ -1511,7 +1511,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-406</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-407</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -2376,33 +2376,25 @@ body.homeRun #hud #btnClimb.reachable{box-shadow:0 0 0 3px #ffdf80,0 0 14px #ffb
 #runMode .runRoomTitle{margin:14px 0 7px;color:#97fbe1;font-size:16px;font-weight:800}
 #runMode .runHelp,#runMode #runStatus{font-size:14px;line-height:1.6;margin-top:12px;color:#ced8fb}
 #runMode #runStatus{color:#ffda91;font-weight:800;text-align:center}
-#runMode .runCode{background:#101930;border:1px solid #676a98;border-radius:18px;justify-content:space-between;padding:10px}
-#runMode .runCode b{font:900 34px/1.1 system-ui;letter-spacing:.12em;color:#ffdf81}
-#runMode .runCode span{display:block;font-size:13px;color:#c8d2f4;margin-bottom:5px}
+#runMode .runInvite button{flex:1;white-space:nowrap;padding-inline:6px}
+#runMode .runRoomTitle{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#runMode #runRoomCode{color:#becde8;font:700 13px system-ui}
+#runMode #runRoomCode::before{content:"#"}
 #runMode .runPlayer{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid #b9c5fa22}
 #runMode .runPlayer i{font:850 14px/26px system-ui;border-radius:9px;text-align:center;color:#131a38;width:26px;background:#8fefdf}
 #runMode .runPlayer b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #runMode .runPlayer span{font-size:13px;font-weight:800;color:#ffda91}
 #runMode .runFind{border-top:1px solid #ccd5ff33;margin-top:16px;padding-top:14px}
 #runMode .runFind h3{margin:0 0 9px;font:900 17px/1.4 system-ui;color:#a1f5df}
-#runMode .runFind summary{cursor:pointer;color:#c2d8ff;font-size:15px;font-weight:750;padding:12px 0;touch-action:manipulation}
-#runMode .runFind .runJoin{margin:0 0 8px}
+#runRoomList a.mpRoomCard{box-sizing:border-box;text-decoration:none;touch-action:manipulation;-webkit-touch-callout:default}
 #runMode #runRoomList small{margin:0;opacity:1}
 #runMode .runEmpty{color:#c1cde5;font-size:14px;line-height:1.55}
-#runMode .runCode{gap:6px}
-#runMode .runCode div{margin-right:auto}
-#runMode .runCode button{font-size:15px;padding:9px 10px;white-space:nowrap}
-#runMode .runCode #runShare{background:#84efd3;color:#112f40;border:0}
-#runMode #runLinkText{width:100%;box-sizing:border-box}
+#runMode #runLinkText{width:100%;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
 @media(max-width:365px){
-  #runMode .runCode{padding:8px}
-  #runMode .runCode b{font-size:27px}
-  #runMode .runCode button{font-size:14px;padding:8px}
+  #runMode .runInvite button{font-size:14px}
   #runRoomList .mpRoomCardTop{gap:4px}
   #runRoomList .mpRoomCardSub{font-size:12px}
 }
-#runMode #runJoinCode{text-align:center;letter-spacing:.1em}
-#runMode #runJoin{color:#a7ffea;border:1px solid #76e3c4;background:#12354a}
 #runMode #runLeave{background:#7d2339;border-color:#b2525c}
 #runTeamInfo{position:absolute;bottom:calc(9px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:5px 9px;border-radius:14px;font-size:12px;font-weight:800;background:#142447e0;color:#aaffeb;white-space:nowrap;pointer-events:none}
 @media(max-height:600px){body.runTogether:not(.runWatching) #runTeamInfo{left:11px;bottom:calc(6px + env(safe-area-inset-bottom));transform:none;padding:3px 8px}}
@@ -19959,7 +19951,7 @@ function playMenuTap(){
 function menuFeedback(e){
   if(!e.isTrusted||G.phase!=="menu")return;
   const backdrop=e.target===$("perfectViewer");
-  const el=backdrop?e.target:e.target.closest('button,[role="button"],summary,select,input[type="text"],input[type="search"]');
+  const el=backdrop?e.target:e.target.closest('button,a.mpRoomCard,[role="button"],summary,select,input[type="text"],input[type="search"]');
   if(!el||el.matches(':disabled,[aria-disabled="true"]'))return;
   if(soundOn)try{playMenuTap()}catch(_){}
   try{navigator.vibrate?.(14)}catch(_){}
@@ -21321,7 +21313,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=name+".js?v=1219-406";
+    script.src=name+".js?v=1219-407";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -25185,9 +25177,11 @@ function pcSavedRoom(){
   }catch{}
   return null;
 }
-function mpRoomCard({code,host,map,mode,action,state,disabled,players,capacity,thumbnail}){
-  const btn=document.createElement("button");
-  btn.type="button";btn.className="mpRoomCard";btn.disabled=disabled;
+function mpRoomCard({code,host,map,mode,action,state,disabled,players,capacity,thumbnail,href}){
+  const btn=document.createElement(href?"a":"button");
+  if(href)btn.href=href;
+  else{btn.type="button";btn.disabled=disabled}
+  btn.className="mpRoomCard";
   const seats=players+" / "+capacity;
   btn.setAttribute("aria-label",action+"房間 "+code+"，房主 "+host+"，"+map+"，"+mode+"，"+seats+" 人"+(state==="bot"?"，電腦讓位":""));
   const img=document.createElement("img");
@@ -26509,7 +26503,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-406）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-407）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -33961,21 +33955,21 @@ window.assetBoot?.menuReady()
 enterRunInvite()
 })()
 </script>
-<script src="water-bank.js?v=1219-406" async></script>
-<script src="scene-audio.js?v=1219-406" async></script>
-<script src="scene-bank.js?v=1219-406" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-406" media="print" onload="this.media='all'">
-<script src="wifi-game.js?v=1219-406" defer></script>
-<script src="wifi-offline.js?v=1219-406" defer></script>
-<script src="wifi-link.js?v=1219-406" defer></script>
-<script src="wifi.js?v=1219-406" defer></script>
+<script src="water-bank.js?v=1219-407" async></script>
+<script src="scene-audio.js?v=1219-407" async></script>
+<script src="scene-bank.js?v=1219-407" async fetchpriority="low"></script>
+<link rel="stylesheet" href="wifi.css?v=1219-407" media="print" onload="this.media='all'">
+<script src="wifi-game.js?v=1219-407" defer></script>
+<script src="wifi-offline.js?v=1219-407" defer></script>
+<script src="wifi-link.js?v=1219-407" defer></script>
+<script src="wifi.js?v=1219-407" defer></script>
 
 
 
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-406";
+  var BUILD="1219-407";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

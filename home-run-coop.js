@@ -30,6 +30,9 @@
     $("runRefresh").hidden=!!link;
     status("");
   }
+  function hasInvite(target){
+    return !!target&&/^[1-9]\d{3}$/.test(target.code)&&/^[a-f0-9]{16}$/.test(target.invite);
+  }
   function refreshRooms(){
     if(link||panel.hidden||sheet.hidden)return;
     const box=$("runRoomList");
@@ -41,7 +44,7 @@
     if(box.dataset.list===signature)return;
     box.dataset.list=signature;
     const names=HomeRun.courseNames();
-    const valid=list.filter(r=>r&&/^[1-9]\d{3}$/.test(r.code)&&/^[a-f0-9]{16}$/.test(r.invite)&&
+    const valid=list.filter(r=>hasInvite(r)&&
       Number.isInteger(r.level)&&names[r.level-1]&&Number.isInteger(r.players)&&r.players>0&&r.players<=4);
     valid.sort((a,b)=>(a.players===4)-(b.players===4)||a.code.localeCompare(b.code));
     $("runRoomCount").textContent=live?"（"+valid.filter(r=>r.players<4).length+"）":"";
@@ -50,8 +53,13 @@
       const full=item.players===4;
       const card=mpRoomCard({code:item.code,host:item.hostName||"房主",map:names[item.level-1],
         mode:"1-"+item.level,players:item.players,capacity:4,thumbnail:HomeRun.courseThumb(item.level),
-        action:full?"已滿":"加入",state:full?"full":"join",disabled:full});
-      card.onclick=()=>connect(false,item);
+        action:full?"已滿":"加入",state:full?"full":"join",disabled:full,href:full?"":roomInvite(item)});
+      // Keep a real link for sharing and new tabs. Ordinary taps use the live connection.
+      if(!full)card.onclick=e=>{
+        if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+        e.preventDefault();
+        connect(false,item);
+      };
       rows.append(card);
     }
     if(!valid.length){
@@ -71,10 +79,7 @@
       '<p class="runNote">'+(wifi?"2～4 人 · 同一個 Wi-Fi，連網搜尋房間":"2～4 人 · 房主可任選 19 關")+'</p>'+
       '<button class="runWide runPrimary" id="runCreate">建立合作房間</button>'+
       '<section class="runFind"><h3>加入房間<span id="runRoomCount"></span></h3>'+
-      '<div id="runRoomList" aria-live="polite"></div>'+
-      '<details><summary>用房號加入</summary><div class="runLine runJoin">'+
-      '<input id="runJoinCode" aria-label="四位房號" placeholder="四位房號" inputmode="numeric" maxlength="4" autocomplete="off">'+
-      '<button id="runJoin">加入房間</button></div></details></section>';
+      '<div id="runRoomList" aria-live="polite"></div></section>';
     $("runName").value=$("mpName").value.trim();
     const names=HomeRun.courseNames(),stage=$("runStage");
     names.forEach((name,i)=>stage.add(new Option("1-"+(i+1)+"　"+name+" · "+(i+3)+" 隻小鬼",i+1)));
@@ -87,73 +92,77 @@
     };
     stage.onchange();
     $("runCreate").onclick=()=>connect(true);
-    $("runJoin").onclick=()=>connect(false);
-    $("runJoinCode").oninput=e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,4)};
-    $("runJoinCode").onkeydown=e=>{if(e.key==="Enter")connect(false)};
     $("runRefresh").onclick=()=>{
       if(wifi)RunWifi.refresh();else campaignTransport.sync();
       refreshRooms();
     };
     show(wifi?"Wi-Fi 合作":"多人合作");
     refreshRooms();
-    if(target?.invite)connect(false,target);
+    if(hasInvite(target))connect(false,target);
     else if(target)status("邀請連結不完整，請從列表加入。");
   }
   function connect(host,target){
     if(link||mp.roomCode||pcSession||G.phase!=="menu")return;
-    const name=$("runName").value.trim(),code=target?.code||$("runJoinCode").value.trim();
+    const name=$("runName").value.trim();
     if(!name){status("請先輸入暱稱");$("runName").focus();return}
-    if(!host&&!/^\d{4}$/.test(code)){status("請輸入朋友的四位房號");$("runJoinCode").focus();return}
     ensureAudio();
     $("mpName").value=name;mpEnsureName();
     const level=Number($("runStage").value);
     panel.hidden=true;$("runRefresh").hidden=true;
-    status(host?"正在建立房間…":"正在加入房間 "+code+"…");
+    status(host?"正在建立房間…":"正在加入合作房間…");
     const session=(wifi?RunWifi:RunLink).connect(m=>{
       if(session!==link)return;
       try{packet(m)}catch(e){console.error("Adventure room",e);leave("載入合作關卡失敗，請重新加入。")}
     },reason=>{if(session===link)leave(reason)});
     link=session;
-    link.send(host?{op:"create",name,level,listed:true,rules}:{op:"join",name,code,invite:target?.invite,rules});
+    link.send(host?{op:"create",name,level,listed:true,rules}:{op:"join",name,code:target.code,invite:target.invite,rules});
     timer=setInterval(recover,1250);
   }
-  function roomInvite(){
-    if(!room.invite)return "";
+  function roomInvite(target){
+    if(!hasInvite(target))return "";
     // Only the public room reference belongs in a shared URL. Never reuse
     // parameters from a previous invitation or the host's browser.
     const url=new URL(location.pathname,location.origin);
-    url.searchParams.set("run",room.code+"."+room.invite);
+    url.searchParams.set("run",target.code+"."+target.invite);
     if(wifi)url.searchParams.set("runWifi","1");
     url.searchParams.set("openExternalBrowser","1");
     url.searchParams.set("v",MP_VERSION);
     return url.href;
   }
   function setupSharing(){
-    const url=roomInvite(),value=url||room.code;
+    const url=roomInvite(room);
     const copy=$("runCopy"),share=$("runShare"),field=$("runLinkText");
-    copy.textContent=url?"複製連結":"複製房號";
-    share.hidden=!url||typeof navigator.share!=="function";
-    field.value=value;
+    if(!url){copy.hidden=share.hidden=true;return}
+    const canShare=typeof navigator.share==="function";
+    share.hidden=!canShare;
+    const label=canShare?"複製連結":"複製邀請連結";
+    copy.textContent=label;
+    if(!canShare)copy.classList.add("runPrimary");
+    field.value=url;
     field.onclick=()=>field.select();
     copy.onclick=async()=>{
       try{
-        await navigator.clipboard.writeText(value);
+        await navigator.clipboard.writeText(url);
+        if(!copy.isConnected)return;
+        field.hidden=true;
+        status("");
         copy.textContent="已複製";
+        setTimeout(()=>{copy.textContent=label},1800);
       }catch{
         if(!copy.isConnected)return;
         field.hidden=false;field.focus();field.select();
-        status("請長按選取的文字複製。");
+        status("長按上方連結即可複製。");
       }
     };
     share.onclick=async()=>{
-      try{await navigator.share({title:"小白大冒險",text:"一起闖關！點連結加入我的合作房間。",url})}
+      try{await navigator.share({title:"小白大冒險",text:wifi?"連上同一個 Wi-Fi，點連結一起闖關！":"點連結加入我的合作房間，一起闖關！",url})}
       catch(error){if(error.name!=="AbortError"&&copy.isConnected)copy.click()}
     };
   }
   function lobby(){
-    panel.innerHTML='<div class="runLine runCode"><div><span>合作房號</span><b id="runRoomCode"></b></div><button id="runCopy">複製連結</button><button id="runShare" hidden>分享</button></div>'+
-      '<input id="runLinkText" readonly hidden aria-label="合作房邀請">'+
-      '<div class="runRoomTitle" id="runStageName"></div><div id="runPlayers"></div>'+
+    panel.innerHTML='<div class="runLine runInvite"><button class="runPrimary" id="runShare" hidden>分享邀請連結</button><button id="runCopy">複製連結</button></div>'+
+      '<input id="runLinkText" readonly hidden aria-label="合作房邀請連結">'+
+      '<div class="runRoomTitle"><span id="runStageName"></span><small id="runRoomCode"></small></div><div id="runPlayers"></div>'+
       '<button class="runWide runPrimary" id="runStart">開始闖關</button><button class="runWide" id="runLeave">離開房間</button>';
     $("runRoomCode").textContent=room.code;
     $("runStageName").textContent="1-"+room.level+"　"+HomeRun.courseNames()[room.level-1]+"　·　"+room.people.length+" / 4 人";

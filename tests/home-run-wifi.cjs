@@ -25,7 +25,11 @@ async function open(browser,mqtt,name,viewport,errors){
   })
   await p.addInitScript(name=>{
     localStorage.setItem('hideSeekName',name)
-    Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>window.invite=value}})
+    Object.defineProperty(navigator,'share',{value:undefined})
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>{
+      if(window.denyCopy)throw new DOMException('Clipboard blocked','NotAllowedError')
+      window.invite=value
+    }}})
     window.NoGpu=class{
       constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}
       setPixelRatio(){} setSize(){} render(){}
@@ -46,6 +50,8 @@ async function open(browser,mqtt,name,viewport,errors){
   await p.waitForSelector('#runSolo')
   await tab(p,3).tap()
   await p.waitForSelector('#runCreate')
+  assert.equal(await p.locator('#runOnline :is(#runJoinCode,#runJoin,input[inputmode="numeric"])').count(),0)
+  assert.doesNotMatch(await p.textContent('#runOnline'),/用房號加入|四位房號/)
   assert.equal(await p.locator('#runStage option:enabled').count(),19)
   assert.equal(await tab(p,3).getAttribute('aria-pressed'),'true')
   assert(await p.isHidden('#nearbyCreate'))
@@ -71,8 +77,9 @@ async function run(){
     await host.tap('#runCreate')
     await host.waitForFunction(()=>RunCrew.room?.phase==='lobby')
     const {code,invite}=await host.evaluate(()=>RunCrew.room)
-    const card=guest.locator('#runRoomList .mpRoomCard').filter({hasText:code})
+    const card=guest.locator('#runRoomList a.mpRoomCard[href]').filter({hasText:code})
     await card.waitFor({state:'visible'})
+    const href=new URL(await card.evaluate(el=>el.href))
     assert.match(await card.innerText(),/測試阿勇/)
     assert.match(await card.innerText(),/我家/)
     assert.equal(await host.evaluate(()=>RunCrew.room.people.length),1,'Discovery took a seat')
@@ -85,11 +92,22 @@ async function run(){
     assert.equal(await guest.evaluate(()=>RunCrew.room.code),code)
     console.log('PASS Wi-Fi map return, 19 selectable courses, radar restart and tap-to-join')
 
+    assert.doesNotMatch(await host.textContent('#runOnline'),/複製房號/)
     await host.tap('#runCopy')
+    await host.waitForFunction(()=>!!window.invite)
     const url=new URL(await host.evaluate(()=>window.invite))
     assert.equal(url.origin,'https://localhost')
     assert.equal(url.searchParams.get('run'),code+'.'+invite)
     assert.equal(url.searchParams.get('runWifi'),'1')
+    assert.equal(url.searchParams.get('openExternalBrowser'),'1')
+    for(const key of ['run','runWifi','openExternalBrowser','v']){
+      assert.equal(href.searchParams.get(key),url.searchParams.get(key))
+    }
+    // A webview refusing clipboard writes must still offer a usable URL.
+    await host.evaluate(()=>{window.denyCopy=true})
+    await host.tap('#runCopy')
+    await host.waitForSelector('#runLinkText')
+    assert.equal(await host.inputValue('#runLinkText'),url.href)
     await guest.tap('#runLeave')
     await host.waitForFunction(()=>RunCrew.room.people.length===1)
     await guest.goto(url.href,{timeout:65000})

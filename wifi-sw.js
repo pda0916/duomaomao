@@ -1,7 +1,7 @@
 "use strict";
 
 // 首頁自動準備。不同部署目錄和版本各自保存完整遊戲。
-const BUILD = "1219-406";
+const BUILD = "1219-407";
 const scope = self.registration.scope;
 const prefix = "duomaomao-wifi:" + scope + ":";
 const cacheName = prefix + BUILD;
@@ -12,7 +12,7 @@ const files = ["index.html", "arena.js", "game-assets.js", "wifi.js", "wifi-game
 const hashes = {
   "arena.js": "82e346760b856b6134cddcdbd21a8ab9e1fd90e13a21147a3bb4d50aaa477c8f",
   "game-assets.js": "157459be06c14120ce250f0527b2591a68b8e860946cc03bfca8a8835a8c36e0",
-  "wifi.js": "b05ef602db9580b3b4876b1d96d384e7ba1af155418f4754342b91cef944ebc9",
+  "wifi.js": "166f68fc9a4bc251b0e3c10fcbe2e0d8e705852d4f99eaceaa66c0a51e4e9ccd",
   "wifi-game.js": "8077ad382bdde0c6cd08ccb03371d892978460aae59275b55cd614c137028857",
   "wifi-link.js": "050aed664591af97d0712c1cc7ee6badbc9769546f6e9af7ccdb97b033467777",
   "wifi-qr.js": "38f8558f97a9e74c3a1089e00fbe5cefbbd2b30168294078d29481f1dd246451",
@@ -26,7 +26,7 @@ const hashes = {
   "home-run.js": "94f728c522c4c5ac42bd7a4330848c1e2e5c639e9c4ce47072c4b6c86c342da4",
   "home-run-link.js": "55e2bd27194ee33b29f0a64fb0f364c35690ffa7ab917c7e5b8bc5627d056e7a",
   "home-run-friends.js": "499a3f5c2bf99d20b83ea7550609ef0b51748008ee5992e823a13288f78f17ce",
-  "home-run-coop.js": "f53c01f99374508903b9a447deef913642bd67ffb916fbed033bb0ac94e79749",
+  "home-run-coop.js": "22934dfa444c3b0741fa80938a8616adaeecc440ef7c1d16d2316fe176062a8b",
   "home-run-wifi.js": "53de52d0e18c6cc8ad8896ed2a837dfd5f24030d9637df321cbbdee3493f609a",
   "server/home-run.js": "614ba86a9dd5b79d9259532a249837b1baf187eb3cffc06f659a2f798d56e212"
 };
