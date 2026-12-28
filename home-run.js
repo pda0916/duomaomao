@@ -1764,6 +1764,7 @@
     startMapBgm(base);
     hud();tip(level.intro||intro,3.4);
     lastT=performance.now();
+    if(!team&&!level.trial)window.MapIntro?.solo("C",base,number);
   }
   function flagSound(points,earned){
     if(!window.DetailAudio?.cue?.("flag",points))combatSound("go",null,.28,points===maxFlagScore?1.24:1);
@@ -3028,6 +3029,7 @@
   function exit(restoreMap=true){
     const r=level;
     if(!r)return;
+    window.MapIntro?.stop();
     r.team?.release();
     cancelAim();sight.hidden=true;
     $("btnClimb").classList.remove("reachable");

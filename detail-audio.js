@@ -569,6 +569,9 @@
     }
   }
   window.DetailAudio={cue,occlusion,output,surface,space,reset,apply,tick,combat,trace,confirm,atmosphere,quiet,footsteps,
+    intro(name,rate){
+      if(ready("motion"))sample(name,name==="splash"?.3:.23,rate);
+    },
     get hdReady(){return !!mix?.hd},
     tempo:()=>Math.round(8*(mix?.danger||0))};
 

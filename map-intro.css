@@ -1,0 +1,85 @@
+/* Portrait opening HUD. Everything except the real game canvas is temporary. */
+body.introShowing :is(#hud,#menuWrap,#toast,#headHp,#rotateHint){visibility:hidden!important}
+body.introShowing #runReady[open]{
+  position:fixed;inset:0;width:100%;max-width:none;height:100%;max-height:none;
+  margin:0;border:0;border-radius:0;padding:0;background:transparent;box-shadow:none
+}
+body.introShowing #runReady::backdrop{background:transparent}
+body.introShowing #runReady>:not(#mapIntro){display:none}
+#mapIntro[hidden],#mapIntro [hidden]{display:none!important}
+#mapIntro{
+  position:fixed;inset:0;z-index:55;touch-action:none;user-select:none;cursor:pointer;
+  font-family:system-ui,"Noto Sans TC",sans-serif;text-align:left;overflow:hidden;
+  color:#fff;line-height:1.2;pointer-events:auto;isolation:isolate
+}
+#mapIntro>*:not(button){pointer-events:none}
+#introSkip{
+  position:absolute;z-index:5;bottom:calc(18px + env(safe-area-inset-bottom,0px));right:calc(15px + env(safe-area-inset-right,0px));
+  display:flex;align-items:center;justify-content:center;gap:5px;width:auto;min-width:84px;min-height:44px;
+  color:#fff;background:#09152ccf;border:1px solid #ffffff85;box-shadow:0 3px 10px #0002;
+  border-radius:30px;font-size:15px;font-weight:800;padding:8px 15px;touch-action:none
+}
+#mapIntro .miPoster{position:absolute;inset:0;background:#0e1931 center/cover no-repeat}
+.miFilm,.miHero,.miRadar,.miCut{display:none;position:absolute;inset:0}
+.miCut{display:block;background:#fff6df}
+[data-kind=A]>.miFilm{
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;
+  padding:0 7% max(19vh,calc(83px + env(safe-area-inset-bottom,0px)));
+  background:linear-gradient(#16122930,transparent 23%,transparent 45%,#110f28c9 85%,#10122dd1);
+  text-shadow:0 3px 13px #100b25b0;animation:miFilm 2.76s both
+}
+.miFilm small{font-size:clamp(13px,3.6vw,20px);color:#ffe2a6;font-weight:800;letter-spacing:.16em}
+.miFilm strong{display:block;max-width:100%;font-size:clamp(29px,10vw,68px);font-weight:950;line-height:1.22;
+  color:#fff8de;text-wrap:balance;margin:.2em 0 .3em}
+[data-long=true] .miFilm strong{font-size:clamp(24px,7.8vw,48px)}
+.miFilm span{font-size:clamp(13px,3.85vw,22px);line-height:1.6;font-weight:700;letter-spacing:.06em;max-width:100%}
+.miFilm span:before{content:"";display:block;width:52vw;max-width:274px;height:2px;margin-bottom:.6em;
+  transform-origin:left;background:linear-gradient(90deg,#ffe8a5,#febd64 94%,transparent);animation:miLine .8s ease-out}
+@keyframes miFilm{0%{opacity:0;transform:translateY(4%)}26%,78%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-3%)}}
+@keyframes miLine{from{transform:scaleX(0)}}
+[data-kind=B]>.miCut{background:#9dfaf3}
+[data-kind=B]>.miRadar{display:block;background:linear-gradient(#041729eb,#032b446e 28%,#00263f77,#021c3699);
+  animation:miRadar 2.4s both}
+.miRadar b{position:absolute;left:7%;top:calc(8% + env(safe-area-inset-top,0px));font-size:clamp(19px,5.7vw,36px);font-weight:950;
+  max-width:87%;padding-left:12px;border-left:4px solid #74ffe4;text-shadow:0 2px 10px #03152b}
+.miRadar b:before{display:block;content:'水槍對戰';color:#9ffff4;font-size:13px;letter-spacing:.16em;margin-bottom:4px}
+.miGrid{position:absolute;inset:0;background-size:34px 34px;background-image:linear-gradient(90deg,#96efff19 1px,transparent 1px),linear-gradient(#96efff19 1px,transparent 1px)}
+.miCircle{position:absolute;top:50%;left:50%;width:min(68vw,39vh);aspect-ratio:1;transform:translate(-50%,-50%);
+  background:repeating-radial-gradient(circle,#afffff83 0 1px,transparent 1px 16%);border:1px solid #90ffe4;border-radius:50%}
+.miCircle:before,.miCircle i{content:"";position:absolute;inset:0;border-radius:50%}
+.miCircle:before{inset:-6px;border:3px dotted #96fff09c}
+.miCircle i{background:conic-gradient(transparent 73%,#51ffce51 98%,#9dfffe);animation:miTurn 1.69s linear infinite}
+.miCircle:after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;background:#085562;border:3px solid #8ffff2;transform:translate(-50%,-50%) rotate(45deg)}
+.miMark{display:flex;align-items:center;gap:.6em;position:absolute;top:27%;left:50%;margin-top:-1em;
+  padding:.42em .72em;background:#111b34ed;border-radius:6px;font-weight:850;font-size:clamp(12px,3.7vw,18px);color:#ff859b}
+.miNorth{margin-left:6vw}
+.miSouth{top:73%;margin-left:-6vw;transform:translateX(-100%)}
+.miMark.ours{color:#78ffe2}
+.miMark:before{content:"";width:1.7em;height:1.7em;position:absolute;right:calc(100% + 6vw);transform:translateX(50%);
+  background:radial-gradient(circle,currentColor 0 33%,#091534 35% 61%,currentColor 63%);border:1px solid currentColor;border-radius:50%}
+.miSouth:before{right:-6vw}
+@keyframes miRadar{0%,100%{opacity:0}10%,77%{opacity:1}}
+@keyframes miTurn{to{transform:rotate(360deg)}}
+[data-kind=C]>.miHero{display:flex;align-items:center;flex-direction:column;justify-content:flex-start;
+  padding-top:calc(12vh + env(safe-area-inset-top,0px));animation:miPop 1.92s both;
+  background:linear-gradient(#15184677,transparent 44%)}
+.miPop{font-size:clamp(28px,min(13vw,8.8vh),64px);font-weight:1000;transform:rotate(-6deg) skew(-4deg);
+  letter-spacing:-.04em;text-shadow:0 .095em #111d4e;paint-order:stroke fill;-webkit-text-stroke:.15em #111d4e}
+.miPop i,.miPop em{font-style:normal}
+.miPop em{color:#ffe74d}
+.miPop:before,.miPop:after{content:"";position:absolute;inset:-.54em -.52em;z-index:-1;background:#13285d;
+  clip-path:polygon(0 68%,12% 47%,3% 14%,29% 25%,26% 0,47% 18%,64% 3%,64% 22%,95% 5%,89% 28%,100% 31%,91% 56%,97% 82%,69% 73%,78% 92%,55% 78%,30% 100%,30% 82%,4% 98%,15% 71%)}
+.miPop:after{background:#28bfff;transform:scale(.91)}
+.miHero span{font-size:clamp(13px,4.1vw,21px);font-weight:850;background:#121d49;
+  padding:7px 16px;border-radius:30px;color:#c2fffc;transform:rotate(-6deg);margin-top:9px}
+@keyframes miPop{0%{opacity:0;transform:scale(.32)}17%{opacity:1;transform:scale(1.07)}27%,73%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-11%)}}
+/* The room can still be left while the map is loading. */
+body.introShowing #autoJoinOverlay.show{inset:auto auto calc(18px + env(safe-area-inset-bottom,0px)) 12px;max-width:calc(100vw - 124px);
+  background:none;backdrop-filter:none;padding:0;z-index:56}
+body.introShowing #autoJoinOverlay .autoJoinCard{display:flex;align-items:center;gap:5px;text-align:left;
+  padding:0;border:0;box-shadow:none;background:transparent}
+body.introShowing #autoJoinSpin,body.introShowing #autoJoinTitle{display:none!important}
+body.introShowing #autoJoinText{font-size:12px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
+  color:white;background:#08152bd9;border-radius:18px;padding:6px 8px}
+body.introShowing #autoJoinHome{order:-1;flex:none;margin:0;min-height:44px;font-size:12px;
+  background:#0a162fcc;border:1px solid #ffffff65;border-radius:24px;padding:7px 10px;color:white}

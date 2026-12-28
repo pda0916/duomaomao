@@ -395,6 +395,7 @@
     if(!course)throw Error("Failed to load adventure");
     // Let the scene render once before confirming readiness to the desk.
     const active=course;
+    if(m.phase==="loading")window.MapIntro?.wait(active,currentBase,"C",m.level);
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
       if(course===active&&room?.phase==="loading"){
         active.prepared=true;
@@ -428,6 +429,7 @@
     for(const index of m.killed){pendingKills.delete(index);hideFoe(index)}
     for(const id of m.out)gone(id);
     if(m.phase==="loading")return;
+    window.MapIntro?.stop(course);
     document.body.classList.remove("runWaiting");
     if($("runReady").open)$("runReady").close();
     if(m.phase==="play"){
@@ -522,6 +524,7 @@
     friends.frameView(dt,true,course.native ? .16 : course.office ? -5 : -1.4,course.office ? 14.85 : 20);
   }
   function shutdown(){
+    if(course)window.MapIntro?.stop(course);
     clearInterval(timer);
     clearTimeout(levelTimer);
     const old=link;

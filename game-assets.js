@@ -68,7 +68,7 @@
   // Bootstrap HTML and game-assets.js are already running at this point.
   const modules=[
     ["arena.js",8571,"82e346760b856b6134cddcdbd21a8ab9e1fd90e13a21147a3bb4d50aaa477c8f"],
-    ["wifi.js",43973,"0715a07371cc9ef0a47aa3dd67a94d54bd2c24b1d8bae1f6343a917fdd59ecec"],
+    ["wifi.js",43973,"1ce5a458a02a1bd4f9d028107d0b35c2a621e7019bea6cca17369234417ee37d"],
     ["wifi-game.js",19128,"8077ad382bdde0c6cd08ccb03371d892978460aae59275b55cd614c137028857"],
     ["wifi-link.js",11583,"050aed664591af97d0712c1cc7ee6badbc9769546f6e9af7ccdb97b033467777"],
     ["wifi-qr.js",4312,"38f8558f97a9e74c3a1089e00fbe5cefbbd2b30168294078d29481f1dd246451"],
@@ -78,14 +78,18 @@
     ["scene-audio.js",18385,"e7523e3754ca6f6521ce741c5d7e23c6780f5fa8726edf2e3118b75eec92a999"],
     ["scene-bank.js",2041936,"7fb3f3b215a1e356d3eda83f985fdbe639337240b181a73a5dcf88f31d58f8af"],
     ["water-bank.js",514030,"730a837b5129216969a992812fcbda8f9cac77a3b9ca32045d5eab4ec77e45b1"],
-    ["detail-audio.js",252964,"fc0a4f3318eb0002ef09ac34f356491e47895146e7bb0198d3a1bdd5f75c8a2c"],
+    ["detail-audio.js",253060,"35b1665c22d21ea55c160f41aefd63b5066360ccb40913780dc5830d4654d7f4"],
     ["home-run-art.js",38781,"5f70ab8b9ef5bcc1cbc137a5f64fc7d6bbaec8283d86636e88db3627288194da"],
-    ["home-run.js",149230,"ed0167c156b59c46f09d91251f2ad817f9e461ff75e44c62005c49dd25855bab"],
+    ["home-run.js",149326,"7b43cd471d6ea2ac7fe943194b1bc3e97a81f796b3b7785cab1a0204be92b0b4"],
     ["home-run-link.js",5234,"55e2bd27194ee33b29f0a64fb0f364c35690ffa7ab917c7e5b8bc5627d056e7a"],
     ["home-run-friends.js",20654,"3cbf72b9cef8c9fc1cfc16d8d408182a6b984f241aaa84261998f09653b32dcb"],
-    ["home-run-coop.js",24451,"4004ff123d4e19e8865ffee77a728db4a3f2eaacb36d316cabfaa8009f2da345"],
+    ["home-run-coop.js",24613,"c0f605760be486bd3c6e3583da6152af49d685480365f88c6c0d298e55c0df28"],
     ["home-run-wifi.js",9854,"ec7033ae7db6b11e2b096dfb4a62c2fe9ba89b396d337c5e25f92e134c3e08da"],
-    ["server/home-run.js",10926,"106565fd82b918e00c7d8ac591eb129236027c122fd245600b67527610e77a1c"]
+    ["server/home-run.js",10926,"106565fd82b918e00c7d8ac591eb129236027c122fd245600b67527610e77a1c"],
+    ["intro-views.js",3200,"389a762fefe159a5f5cadd9989b71348fc72564ba59358dfad04e29f0706bcc3"],
+    ["intro-hero.js",2445,"c8befe68e6b5b77410a186e30d26c7b6820df59c40137c0e384da59b303185d5"],
+    ["map-intro.js",7973,"e02626b5138148c7d4fa5cc980be88ee87e15baffdd93f285c244976d33a98de"],
+    ["map-intro.css",6886,"55ea6c6b615d4406400a8b93dba2901bc8ae4f7e158ae81bf96be4fc41592871"]
   ];
   const scriptURLs=new Map(),temporary=new Map();
   const shellBytes=modules.reduce((n,row)=>n+row[1],0);
