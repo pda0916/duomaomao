@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-432" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-433" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-432">
+<meta name="build-version" content="1219-433">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -592,7 +592,7 @@ if(!wifiEntry){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-432","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-433","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -606,7 +606,7 @@ if(!wifiEntry){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-432").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-433").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1497,7 +1497,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
       <dt>小鬼</dt><dd>綠鬼會跳、藍鬼會飛、黃鬼衝刺、紅鬼發射火球。紫鬼要打 3 下。</dd>
       <dt>浮板</dt><dd>綠板上下移動，橙板踩上 2 秒後消失。雙箭頭指示移動方向。</dd>
       <dt>尋寶</dt><dd>找勾勾旁的金星小路。禮盒可加 1 命、5 顆加命星或 30 秒連發。</dd>
-      <dt>魔王</dt><dd>第 5、10、15、19 關先擊敗鬼王再跳旗。紅圈縮小時跳開，打贏再送 30 秒連發。</dd>
+      <dt>魔王</dt><dd>第 5 關及第 10～19 關都有魔王。紅圈縮小時跳開，擊敗魔王可獲得 30 秒連發並解鎖旗桿。</dd>
       <dt>重生</dt><dd>還有命就從勾勾復活，命用完可從本關起點重玩，恢復 3 條命。</dd>
       <dt>旗桿</dt><dd>跳起來落在金圈，彈起後推向旗桿。第一次碰得越高，分數越高。</dd>
       </dl></details>
@@ -1608,7 +1608,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-432</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-433</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -7716,6 +7716,7 @@ function martialCourt(W,skyTemple){
     C(g,0,y+.09,0,.65,.68,.18,0x302953,16);C(g,0,y+.19,0,.68,.65,.06,gold,16);
     C(g,0,y+.24,0,.62,.65,.04,coat,16);
     const model=new THREE.Group();model.position.y=y+.26;model.rotation.y=yaw;model.scale.setScalar(size);g.add(model);
+    model.userData.runFigure=id;
     const e=(...args)=>E(model,...args),b=(...args)=>B(model,...args),c=(...args)=>C(model,...args);
     // 從髮根向髮尖逐圈收窄，保留不對稱的瀏海與外輪廓。
     function spike(x,y,z,dx,dy,dz,r,colour=hair,bend=0){
@@ -8410,11 +8411,12 @@ function hunterDoll(W,kit,id,name,x,z,y,yaw,coat,hair,trim){
     const spot=MAP_SPOTS.hunter.at(-1);
     spot.peek[1]=y;spot.eye[1]=y+.4;
   }
-  const body=new THREE.Group();body.position.y=y;body.rotation.y=yaw;g.add(body);
+  const stand=new THREE.Group();stand.position.y=y;stand.rotation.y=yaw;g.add(stand);
+  C(stand,0,.11,0,.66,.72,.22,ink,32);
+  for(const h of [.04,.21])C(stand,0,h,0,.71,.71,.034,gold,32);
+  C(stand,0,.24,0,.6,.64,.04,coat,32);
+  const body=new THREE.Group();body.userData.runFigure=id;stand.add(body);
   const b=(...args)=>B(body,...args),c=(...args)=>C(body,...args),e=(...args)=>E(body,...args);
-  c(0,.11,0,.66,.72,.22,ink,32);
-  for(const h of [.04,.21])c(0,h,0,.71,.71,.034,gold,32);
-  c(0,.24,0,.6,.64,.04,coat,32);
   for(const sign of [-1,1]){
     const u=sign*.166;
     c(u,.56,0,.118,.09,.46,kid?skin:ice?0x6052a0:doc?coat:ink);
@@ -8951,6 +8953,7 @@ function buildNightTrain(){
     for(const y of [.05,.223])C(g,0,y,0,.723,.723,.037,gold,24);
     C(g,0,.258,0,.648,.656,.052,coat,24);
     const ch=new THREE.Group();ch.position.y=.283;ch.rotation.y=yaw;ch.scale.setScalar(size);g.add(ch);
+    ch.userData.runFigure=id;
     const e=(...a)=>E(ch,...a),b=(...a)=>B(ch,...a),c=(...a)=>C(ch,...a);
     const darkSuit=0x302439,pink=0xf398ad;
     const face=canvasTex(512,256,(p,w,h)=>{
@@ -9505,6 +9508,7 @@ function buildVale(){
     if(i===7)tree(deco,-1.4,-.95,"green",.78);
     let turn=new THREE.Group();turn.position.y=.55;turn.rotation.y=Math.atan2(-p.x,-p.z);g.add(turn);
     BUILDERS[i](turn);
+    turn.userData.runFigure=p.key;
     roundDisplay(turn,.56,1.28);
     /* 名牌：屬性＋名字，朝中央 */
     const plate=canvasTex(512,128,ctx=>{
@@ -9982,6 +9986,7 @@ function buildOnePiece(){
     let g=place(key,name,x,z,2.1,2.1,.5,side,camo);
     pedestal(g,name,color);
     let ch=new THREE.Group();ch.position.y=.5;g.add(ch);
+    ch.userData.runFigure=key;
     build(ch);
     roundDisplay(ch,1.15,1.45);
     /* 朝向中央（魯夫朝南迎客） */
@@ -10854,6 +10859,7 @@ function buildInfinityCastle(){
     g.position.y=floorY;
     let top=pedestal(g,name,color,low);
     let ch=new THREE.Group();ch.position.y=top;ch.rotation.y=faceRy;ch.scale.setScalar(scale||1);
+    ch.userData.runFigure=key;
     g.add(ch);build(ch);
     roundDisplay(ch,.84,1.06);
     /* 躲藏點高度跟著樓層（電腦鬼才會走樓梯上來查） */
@@ -13563,6 +13569,7 @@ function heroPosterTex(colors,kind){
          ant marvel falcon soldier loki groot rocket */
 function heroFigure(kind,scale){
   var g=new THREE.Group();var s=scale||1;g.scale.setScalar(s);g.userData.displayModel=true;
+  g.userData.runFigure=kind;
   var skin=0xf2c79b;
   var P={
     iron:{suit:0xb01e24,trim:0xf2b705,legs:0x8f161c,boots:0xf2b705,head:0xf2b705,face:0xf7c948},
@@ -13664,9 +13671,10 @@ function heroFigure(kind,scale){
   /* 頭 */
   var head=ball(.24*big,P.head,0,1.2,0);head.scale.set(.94,1.02,.96);g.add(head);
   if(kind==="iron"){
-    var facePlate=rbox(.3,.36,.1,.05,0xf7c948,0,1.17,.13);g.add(facePlate);
-    g.add(box(.09,.035,.02,0xbdf3ff,-.08,1.24,.19),box(.09,.035,.02,0xbdf3ff,.08,1.24,.19));
-    g.add(box(.12,.03,.02,0x8a6a1a,0,1.05,.19));
+    var facePlate=rbox(.3,.36,.1,.05,0xf7c948,0,1.17,.13);
+    var mask=[facePlate,box(.09,.035,.02,0xbdf3ff,-.08,1.24,.19),box(.09,.035,.02,0xbdf3ff,.08,1.24,.19),
+      box(.12,.03,.02,0x8a6a1a,0,1.05,.19)];
+    mask.forEach((m,i)=>{m.userData.maskDepth=i ? .317 : .25;g.add(m)});
   }else if(kind==="spidey"){
     [-1,1].forEach(function(sd){
       var eye=ball(.055,0xffffff,sd*.085,1.22,.17);eye.scale.set(1,1.5,.45);
@@ -14308,8 +14316,10 @@ function buildMarvelCity(){
     }
     if(opts.garden){
       [[-w/2+.75,d/2-.6],[w/2-.75,-d/2+.6]].forEach(function(q){
-        g.add(rbox(1.05,.34,.72,.04,0x7a5a3a,q[0],hgt+.32,q[1]));
-        heroPlant(g,q[0],q[1],.72,hgt+.48);
+        const base=rbox(1.05,.34,.72,.04,0x7a5a3a,q[0],hgt+.32,q[1]);
+        g.add(base);
+        const plant=heroPlant(g,q[0],q[1],.72,hgt+.48);
+        if(g.name==="cityse"&&q[0]>0)base.userData.finishPlanter=plant.userData.finishPlanter=true;
       });
     }
     heroes.forEach(function(kind,i){
@@ -23008,10 +23018,16 @@ function closeRunModes(){
 }
 $("runClose").onclick=closeRunModes;
 $("runReady").oncancel=e=>{e.preventDefault();closeRunModes()};
-// The solo lobby and the level picker share the same saved entries. Personal
-// bests survive a restart, but they never unlock levels for the current run.
+// 顯示名稱、合作模式共用的血量、該地圖公仔的識別碼。夜市保留專屬造型。
+window.runBosses={
+  5:["夜市貪吃鬼",10],
+  10:["鋼鐵人",20,"iron"],11:["浩克",22,"hulk"],12:["索爾",24,"thor"],
+  13:["火焰龍",26,"totem1"],14:["佛朗基",28,"franky"],
+  15:["孫悟空",30,"goku"],16:["比克",34,"piccolo"],17:["庫洛洛",38,"chrollo"],
+  18:["魘夢",44,"enmu"],19:["猗窩座",50,"akaza"]
+};
 function runPatrolLabel(n){
-  return (n+2)+" 隻小鬼"+([5,10,15,19].includes(n)?"＋魔王":"");
+  return (n+2)+" 隻小鬼"+(window.runBosses[n]?"＋魔王":"");
 }
 const runSoloData=(()=>{
   const KEY="homeRun.course.",total=10,startingLives=3;
@@ -23099,7 +23115,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-432";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-433";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -28352,7 +28368,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-432）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-433）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -35900,19 +35916,19 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-432" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-432" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-432" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-432" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-432">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-432" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-432" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-432" data-global="MapIntro"></script>
-<link data-boot-src="wifi.css?v=1219-432">
-<script type="text/plain" data-boot-src="wifi-game.js?v=1219-432" data-global="WifiGame"></script>
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-432" data-global="WifiOffline"></script>
-<script type="text/plain" data-boot-src="wifi-link.js?v=1219-432" data-global="WifiLink"></script>
-<script type="text/plain" data-boot-src="wifi.js?v=1219-432" data-global="Wifi"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-433" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-433" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-433" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-433" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-433">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-433" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-433" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-433" data-global="MapIntro"></script>
+<link data-boot-src="wifi.css?v=1219-433">
+<script type="text/plain" data-boot-src="wifi-game.js?v=1219-433" data-global="WifiGame"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-433" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-link.js?v=1219-433" data-global="WifiLink"></script>
+<script type="text/plain" data-boot-src="wifi.js?v=1219-433" data-global="Wifi"></script>
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
 
@@ -35920,7 +35936,7 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-432";
+  var BUILD="1219-433";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

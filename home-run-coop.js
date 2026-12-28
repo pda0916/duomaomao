@@ -14,7 +14,7 @@
   let link,room,course,friends,carry,entry,previous,transition=false,seq=0,lastPose=null;
   let timer,lastCommand=0,nextPose=0,repeatPose=0,started=0,settled=0,clock=0,followId;
   const received=new Map(),pendingKills=new Set(),pendingTakes=new Map();
-  const rules=4,pendingHits=new Map();
+  const rules=5,pendingHits=new Map();
   let bossHits=0,bossHP=Infinity;
   function status(value){$("runStatus").textContent=value}
   function owner(){return room&&room.me===room.host}
@@ -421,7 +421,13 @@
       if(changed)lobby();
       return;
     }
-    if(!course||old?.round!==m.round)prepare(m);
+    if(!course||old?.round!==m.round){
+      prepare(m);
+      // A partially refreshed phone might still be running an older course.
+      // Leave before acknowledging readiness if its finish gate disagrees.
+      if(m.phase==="loading"&&(m.bossHP??0)!==(course.boss?.max??0))
+        return leave("關卡資料版本不同，請重新整理網頁再加入。");
+    }
     if(changed)friends.roster(m.people);
     for(const claim of m.taken)resolveTake(claim);
     if(m.bossHP!==undefined)damage(-1,m.bossHP);

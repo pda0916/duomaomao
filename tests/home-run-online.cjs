@@ -69,7 +69,7 @@ async function chooseStage(p,from,to){
   const cards=picker.locator('.fieldChoices button[data-course]:enabled')
   assert.equal(await cards.count(),19)
   assert.deepEqual(await cards.evaluateAll(list=>list.filter(b=>b.textContent.includes("魔王"))
-    .map(b=>Number(b.dataset.course))),[5,10,15,19])
+    .map(b=>Number(b.dataset.course))),[5,10,11,12,13,14,15,16,17,18,19])
   assert.deepEqual(await cards.evaluateAll(buttons=>buttons.map(b=>{
     const n=Number(b.dataset.course),label=b.textContent.replace(/\s/g,'')
     return [n,b.classList.contains('sel'),b.getAttribute('aria-pressed'),

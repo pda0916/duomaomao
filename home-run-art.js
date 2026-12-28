@@ -794,10 +794,56 @@
     return g;
   }
 
-  // Four distinct silhouettes share one small merged mesh per boss.
-  function monarch(n){
+  // Bake just the selected figurine, in its own coordinates. The display's
+  // turntable, platform, nameplate and contact shadow stay in the scenery.
+  function champion(source){
+    const model=new T.Group(),parts=kit();
+    model.userData.runFigure=source.userData.runFigure;
+    source.updateWorldMatrix(true,true);
+    const local=source.matrixWorld.clone().invert(),transform=new T.Matrix4();
+    source.traverse(o=>{
+      if(!o.isMesh||Array.isArray(o.material))return;
+      const m=o.material;
+      if(m.transparent&&!m.depthWrite&&o.geometry.type==="PlaneGeometry")return;
+      transform.multiplyMatrices(local,o.matrixWorld);
+      // At boss scale the curved helmet can cover the eyes. Keep the face
+      // details in front of the visor without moving the original display.
+      if(o.userData.maskDepth)transform.elements[14]=o.userData.maskDepth;
+      const g=o.geometry.clone().applyMatrix4(transform);
+      if(m.map){
+        // The stage owns the face texture. Only the material flashes on a hit.
+        const surface=m.clone();
+        surface.userData.stationTexture=true;
+        model.add(new T.Mesh(g,surface));
+      }else{
+        if(!g.attributes.normal)g.computeVertexNormals();
+        parts.add(g,m.color,0,0,0);
+      }
+    });
+    parts.finish(model);
+    const bounds=new T.Box3().setFromObject(model,true);
+    const scale=1.56/(bounds.max.y-bounds.min.y);
+    for(const mesh of model.children){
+      mesh.geometry.translate(0,-bounds.min.y,0).scale(scale,scale,scale);
+      mesh.castShadow=mesh.receiveShadow=true;
+    }
+    // A small floating crown leaves the hair, face and weapons unobstructed.
+    const crown=kit();
+    crown.cylinder(0xb35816,0,1.755,0,.192,.082,16);
+    crown.cylinder(gold,0,1.72,0,.206,.034,16);
+    for(let i=0;i<8;i++){
+      const a=i*pi/4,h=i%2?.13:.21;
+      crown.add(new T.ConeGeometry(.093,h,5),gold,.156*Math.sin(a),1.78+h/2,.156*Math.cos(a));
+    }
+    crown.add(new T.OctahedronGeometry(.065).scale(1,1.3,.6),0xff2452,0,1.778,.205);
+    crown.finish(model,false);
+    return model;
+  }
+
+  function monarch(source){
+    if(source)return champion(source);
     const k=kit(),ink=0x221738,face=0xfff7de;
-    const color=({5:0xfc673f,10:0x197fe8,15:0xe33155,19:0x9343de})[n];
+    const color=0xfc673f;
     const orb=(t,x,y,z,a,b=a,c=a)=>k.add(new T.SphereGeometry(1,20,14).scale(a,b,c),t,x,y,z);
     orb(color,0,.73,0,.62,.66,.53);
     orb(ink,0,.33,-.04,.61,.30,.49);
@@ -814,28 +860,16 @@
       k.add(new T.ConeGeometry(.059,.121,8).rotateZ(pi),face,s*.113,.626,.518);
       orb(color,s*.66,.5,.21,.172,.197,.18);
       k.cylinder(gold,s*.66,.42,.21,.183,.064);
-      if(n===5){
-        // Dumpling buns with toasted sesame dots and a striped headband.
-        orb(0xffe6aa,s*.45,1.25,-.01,.218,.201,.206);
-        for(let j=0;j<3;j++)orb(honey,s*(.38+j*.05),1.41,.085,.026,.042,.022);
-      }else if(n===10){
-        k.box(ink,s*.581,.874,0,.18,.46,.35,.055);
-        for(let j=0;j<3;j++)k.box(0x55f7ff,s*.595,.765+j*.106,.181,.142,.049,.03);
-        k.add(new T.CylinderGeometry(.024,.047,.46,8).rotateZ(-s*.27),ink,s*.53,1.203,0);
-        orb(0x55f7ff,s*.599,1.427,0,.067);
-      }else{
-        k.add(new T.ConeGeometry(.146,.59,10).rotateZ(-s*.65),n===19?gold:ink,s*.48,1.29,0);
-        if(n===19)for(let j=0;j<3;j++){
-          k.add(new T.ConeGeometry(.16,.64-j*.075,6).rotateZ(-s*(.88+j*.43)),ink,s*.67,1.03-j*.179,-.16);
-        }
-      }
+      // Dumpling buns with toasted sesame dots and a striped headband.
+      orb(0xffe6aa,s*.45,1.25,-.01,.218,.201,.206);
+      for(let j=0;j<3;j++)orb(honey,s*(.38+j*.05),1.41,.085,.026,.042,.022);
     }
-    k.cylinder(n===15?face:gold,0,1.202,0,.467,.107,24);
+    k.cylinder(gold,0,1.202,0,.467,.107,24);
     for(let i=0;i<8;i++){
       const a=i*pi/4;
       k.add(new T.ConeGeometry(.124,i%2?.22:.348,5),gold,.333*Math.sin(a),1.392,.333*Math.cos(a));
     }
-    k.add(new T.OctahedronGeometry(.117).scale(1,1.32,.48),n===10?0x4affff:0xef2960,0,1.224,.47);
+    k.add(new T.OctahedronGeometry(.117).scale(1,1.32,.48),0xef2960,0,1.224,.47);
     k.add(new T.OctahedronGeometry(.108),gold,0,.389,.574);
     return k.finish(new T.Group());
   }

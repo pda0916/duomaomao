@@ -885,6 +885,10 @@
     for(const o of cafe?.children||[]){
       if(o.isGroup&&Math.abs(o.position.x+2.15)<.01&&Math.abs(o.position.z-.75)<.01)hideScenery(r,o);
     }
+    // The east planter otherwise sits between the sight and the boss.
+    for(const o of activeStation.root.getObjectByName("cityse").children){
+      if(o.userData.finishPlanter)hideScenery(r,o);
+    }
     // South and north roof edges stay clear of rooftop displays.
     MESH_COLLIDERS=[];
     for(const side of [-1,1]){
@@ -1013,15 +1017,18 @@
     plinth(0,-1.69,.71,1.55,1.18,0xc97b3e);
     plinth(3.55,-2.54,2.10,1.78,1.76,0xd69a52);
     challengeDeck(3.55,.40,1.54,1.54,1.75,.36);
+    // Put the timed crossing in the mid-deck gap. The firing line and
+    // trampoline must be supported for the entire fight, including co-op.
+    challengeDeck(5.70,.40,1.20,1.14,1.45);
     plinth(7.82,.40,.93,1.65,1.50,0xd69a52);
     plinth(9.92,2.88,1.24,1.52,1.47,0xc97b3e);
-    challengeDeck(9.90,4.20,1.56,1.14,1.16);
+    plinth(9.90,4.20,1.56,1.52,1.16,0xc97b3e,"wood");
     setupCourse(r,{
       start:[-3.50,1.87,7.58],goal:[9.90,1.56,5.96],chest:[-2.06,2.05,6.37],
       checks:[[-3.50,.22,4.08],[-3.50,1.22,-1.67],[0,.71,-1.67],
         [3.55,2.1,-2.54],[7.82,.93,.40],[9.92,1.24,2.88]],
       hints:["沿船艙階梯下來，瞄準浮板上的小鬼","跳上移動浮板，對準前方再二段跳","向右二段跳到繩梯下","靠近桅杆按爬，登頂後往右二段跳",
-        "往船尾跳，向右二段跳穿過甲板","跳到炮台，往船尾連跳","跳到水族箱上，踩金心跳向旗桿"],
+        "往船尾跳，向右二段跳穿過甲板","跳到炮台，往船尾連跳","守住木箱，擊敗佛朗基再跳旗"],
       stars:[[-3.50,.22,4.04],[-3.50,.89,1.66],[-3.50,1.22,-1.67],[0,.71,-1.69],
         [0,2.66,-2.60],[3.55,2.1,-2.54],[3.55,1.54,.40],[7.82,.93,.40],[9.96,1.18,.40],[9.92,1.24,2.88]],
       ammo:[[-3.5,1.87,7.28],[-3.5,.22,4.04],[0,.71,-1.63],[3.55,1.54,.40],[9.92,1.24,2.88]],
@@ -1377,12 +1384,16 @@
     if(!window.DetailAudio?.cue?.("chest",1))sfxFound();
   }
 
-  const monarchs={5:["夜市貪吃鬼",10],10:["機械鬼王",20],15:["武道鬼王",30],19:["無限城大魔王",50]};
   function guardFlag(r){
-    const spec=monarchs[r.number];
+    const spec=window.runBosses[r.number];
     if(!spec)return;
-    const [name,max]=spec,g=r.arch.position;
-    const obj=add(HomeRunArt.monarch(r.number),g.x,g.y+.19,g.z);
+    const [name,max,figure]=spec,g=r.arch.position;
+    let source;
+    if(figure)r.world.home.traverse(o=>{
+      if(!source&&o.userData.runFigure===figure)source=o;
+    });
+    const obj=add(HomeRunArt.monarch(source),g.x,g.y+.19,g.z);
+    const glow=obj.children.map(m=>m.material.emissive).filter(Boolean);
     const marker=add(new THREE.Group(),0,0,0);
     function ring(inner,outer,color,opacity){
       const mesh=new THREE.Mesh(new THREE.RingGeometry(inner,outer,48),
@@ -1394,7 +1405,7 @@
     const meter=ring(.83,.96,0xffef87,1);
     marker.visible=false;
     r.arch.visible=r.finishPad.obj.visible=false;
-    r.boss={name,hp:max,max,obj,marker,meter,active:false,next:0,impact:0,flash:0};
+    r.boss={name,hp:max,max,obj,glow,marker,meter,active:false,next:0,impact:0,flash:0};
   }
   function resolveBoss(hp){
     const r=level,b=r?.boss;
@@ -1419,14 +1430,20 @@
     const b=r.boss;
     if(!b?.hp)return;
     const g=r.arch.position,t=r.team?.clock??r.time;
-    const rage=b.max===50&&b.hp<=25,rank=rage?4:b.max===50?3:b.max/10-1;
+    const rage=r.number===last&&b.hp<=b.max/2;
+    const rank=rage?4:r.number<=15?(r.number-5)/5:2+(r.number-15)/4;
     const q=b.obj.position;
     const offset=(.18+.053*rank)*Math.sin(t*(1.37+rank*.23));
-    q.x=g.x+(r.number===15||r.number===19?0:offset);
-    q.z=g.z+(r.number===15||r.number===19?offset:0);
+    const alongX=r.finishPad.x!==g.x;
+    q.x=g.x+(alongX?0:offset);
+    q.z=g.z+(alongX?offset:0);
     q.y=g.y+.19+.07*Math.sin(t*2.4);
     b.obj.rotation.y=Math.atan2(p.x-q.x,p.z-q.z);
-    b.obj.children[0].material.emissive.setHex(r.time<b.flash?0x94351c:rage?0x3c071c:0);
+    const tint=r.time<b.flash?0x94351c:rage?0x3c071c:0;
+    if(tint!==b.tint){
+      b.tint=tint;
+      for(const glow of b.glow)glow.setHex(tint);
+    }
     // Wait until the landing is reached. In particular the last elevator
     // and the roof climb should not be part of the boss's attack zone.
     const distance=Math.hypot(p.x-g.x,p.z-g.z);
@@ -1443,7 +1460,7 @@
       b.impact=0;b.marker.visible=false;
       bonusLabel();showAmmo(r);
       b.stillAt=0;
-      if(nearby)tip("右上箭頭看鬼王，紅圈縮小就跳！",2.3);
+      if(nearby)tip("點右上箭頭看魔王，紅圈縮小就跳！",2.3);
     }
     if(!nearby)return;
     // Some finish lines face back towards the camera. Frame the arena
@@ -3122,7 +3139,7 @@
       if(o.geometry)resources.add(o.geometry);
       if(o.material){
         resources.add(o.material);
-        if(o.material.map)resources.add(o.material.map);
+        if(o.material.map&&!o.material.userData.stationTexture)resources.add(o.material.map);
       }
     });
     for(const res of resources)res.dispose();

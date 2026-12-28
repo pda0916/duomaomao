@@ -88,8 +88,19 @@ async function run(){
           keys[button]=false
           step(Math.ceil(.26*fps))
         }
+        const guardians=['iron','hulk','thor','totem1','franky','goku','piccolo','chrollo','enmu','akaza']
+        if(!!r.boss!==(r.number===5||r.number>=10))throw Error('Incorrect boss course '+info())
         if(r.boss){
           const b=r.boss
+          if(r.number>=10){
+            const id=guardians[r.number-10]
+            if(b.obj.userData.runFigure!==id||b.max!==[20,22,24,26,28,30,34,38,44,50][r.number-10])
+              throw Error('Wrong character or HP '+id+' '+info())
+            const local=new THREE.Box3().setFromObject(b.obj,true)
+            const size=local.getSize(new THREE.Vector3())
+            if(!(size.y>1.8&&size.y<2.1&&size.x>.4&&size.z>.2&&b.obj.visible&&b.glow.length))
+              throw Error('Incomplete model '+id+' '+size.toArray())
+          }
           if(r.arch.visible||pad.obj.visible||HomeRun.nearPole||!b.active||b.hp!==b.max)
             throw Error('Boss gate missing '+info())
           let count=0
@@ -109,7 +120,7 @@ async function run(){
             step()
             if(r.loss||r.pole||G.phase!=='play')throw Error('Boss contact '+info())
           }
-          if(b.hp||count<b.max||!r.arch.visible||!pad.obj.visible)throw Error('Boss not defeated '+info()+' hp='+b.hp+' shots='+count)
+          if(b.hp||count<b.max||b.obj.visible||b.marker.visible||!r.arch.visible||!pad.obj.visible)throw Error('Boss not defeated '+info()+' hp='+b.hp+' shots='+count)
           $('runRecenter').click()
           for(let j=0;j<fps&&!G.grounded;j++)step()
           step(Math.ceil(.27*fps))

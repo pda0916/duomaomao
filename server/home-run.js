@@ -5,7 +5,9 @@ window.createRunDesk=function(options){
   "use strict";
   const {limit,busy,offer,drop,change}=options;
   const rooms=new Map(),maxPlayers=4;
-  const bosses={5:10,10:20,15:30,19:50};
+  // Keep the previous four gates for phones with a cached rules-4 course.
+  const classicBosses={5:10,10:20,15:30,19:50};
+  const bosses={...classicBosses,11:22,12:24,13:26,14:28,16:34,17:38,18:44};
   const armor={16:[5],17:[2,10],18:[1,7,12],19:[2,7,9,18]};
   // Match the zero-based r.items and r.pickups arrays for each course.
   const stars=10,ammo=[0,3,3,3,3,3,4,4,4,4,5,5,5,5,5,5,5,5,6,5];
@@ -32,9 +34,9 @@ window.createRunDesk=function(options){
       people:Array.from(r.people.values(),({id,name})=>({id,name})),
       taken:[...r.taken.values()],killed:[...r.killed],out:[...r.out]
     };
-    if(r.rules===4&&r.phase==="lobby")state.canChangeLevel=true;
-    if(r.rules===4&&r.phase!=="lobby"){
-      if(bosses[r.level])state.bossHP=r.bossHP;
+    if(r.rules>=4&&r.phase==="lobby")state.canChangeLevel=true;
+    if(r.rules>=4&&r.phase!=="lobby"){
+      if(r.bossMax)state.bossHP=r.bossHP;
       if(r.cracked.size)state.cracked=[...r.cracked];
     }
     if(r.phase==="play")state.elapsed=Math.max(0,Date.now()-r.started)/1000;
@@ -47,7 +49,7 @@ window.createRunDesk=function(options){
     const list=[];
     for(const r of rooms.values())if(r.invite&&r.phase==="lobby"){
       const card={code:r.code,hostName:r.people.get(r.host).name,level:r.level,players:r.people.size,invite:r.invite};
-      if(r.rules===4)card.rules=r.rules;
+      if(r.rules>=4)card.rules=r.rules;
       list.push(card);
     }
     return list;
@@ -90,7 +92,8 @@ window.createRunDesk=function(options){
     if(action==="next")r.level=r.level%19+1;
     r.phase="loading";r.action=action;r.round++;r.result=null;r.deadline=Date.now()+20000;
     r.taken.clear();r.out.clear();r.killed.clear();
-    r.bossHP=r.rules===4?(bosses[r.level]||0):0;
+    r.bossMax=r.rules===3?0:(r.rules===4?classicBosses:bosses)[r.level]||0;
+    r.bossHP=r.bossMax;
     r.cracked=new Map();
     for(const p of r.people.values()){p.ready=false;p.seq=-1;p.takeReplies.clear();p.hits=new Set()}
     changed(r);
@@ -98,7 +101,7 @@ window.createRunDesk=function(options){
   function open(c,m){
     // Existing installations can finish the classic courses in their own
     // rooms. A classic client cannot participate in a boss-gated round.
-    if(m.rules!==3&&m.rules!==4)return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
+    if(!int(m.rules,3,5))return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
     const name=typeof m.name==="string"?m.name.trim().normalize("NFC"):"";
     if(!name||name.length>12||!name.isWellFormed()||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name))
       return error(c,"請輸入有效暱稱",true);
@@ -164,7 +167,7 @@ window.createRunDesk=function(options){
     }
     if(m.round!==r.round)return;
     if(m.op==="level"){
-      if(r.rules!==4||r.phase!=="lobby")return;
+      if(r.rules<4||r.phase!=="lobby")return;
       if(p.id!==r.host)return error(c,"請等房主操作");
       if(!int(m.level,1,19)||m.level===r.level)return;
       r.level=m.level;
@@ -179,7 +182,7 @@ window.createRunDesk=function(options){
     const id=p.id,round=r.round;
     if(m.op==="take"){
       const {kind,index}=m;
-      const count=kind==="star"?stars:kind==="ammo"?ammo[r.level]:kind==="bonus"&&r.rules===4?1:0;
+      const count=kind==="star"?stars:kind==="ammo"?ammo[r.level]:kind==="bonus"&&r.rules>=4?1:0;
       if(!int(index,0,count-1))return;
       const key=kind+":"+index,prior=r.taken.get(key);
       if(prior){
@@ -206,11 +209,11 @@ window.createRunDesk=function(options){
       p.shotAt=now+95;
       return broadcast(r,{type:"shot",id,round,from:m.from,dir:m.dir},p);
     }
-    if(m.op==="hit"&&r.rules===4){
+    if(m.op==="hit"&&r.rules>=4){
       // A serial belongs to one shooter and one target this round. A relay
       // retry or a late packet must never subtract health a second time.
       const {index,n}=m,boss=index===-1;
-      const cap=boss?bosses[r.level]:armor[r.level]?.includes(index)?2:0;
+      const cap=boss?r.bossMax:armor[r.level]?.includes(index)?2:0;
       if(!int(n,1,cap))return;
       const key=index+":"+n;
       const hp=boss?r.bossHP:r.killed.has(index)?0:3-(r.cracked.get(index)||0);

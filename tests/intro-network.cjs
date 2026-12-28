@@ -79,7 +79,7 @@ async function adventure(p){
       return {send:m=>desk.handle(c,m),close:()=>desk.leave(c)}
     }
     const friend={send(){}}
-    window.addFriend=()=>desk.handle(friend,{op:"join",name:"Guest",rules:4,code:RunCrew.room.code,invite:RunCrew.room.invite})
+    window.addFriend=()=>desk.handle(friend,{op:"join",name:"Guest",rules:5,code:RunCrew.room.code,invite:RunCrew.room.invite})
     window.friendReady=()=>desk.handle(friend,{op:"ready",round:RunCrew.room.round})
   })
   await p.tap("#runCreate")
