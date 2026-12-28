@@ -61,14 +61,24 @@ async function run(){
       window.jumpFinish=(fps=60)=>{
         const r=runState(),base=r.arch.position,pad=r.finishPad,p=playerPos
         const info=()=>[r.number,fps,p.toArray(),pad.x,pad.y,pad.z,G.phase,r.flagScore,r.lives].join(' ')
-        if(r.pole||G.phase!=='play'||!G.grounded||Math.abs(p.y-base.y)>.03)
-          throw Error('Invalid approach '+info())
         // On short roofs, land on the runway first and walk back to the
         // sweet spot. Only real movement is used to line up the last jump.
         const axis=Math.abs(pad.x-base.x)>.5?'x':'z'
         const key=(axis,delta)=>axis==='x'?delta>0?'d':'a':delta>0?'s':'w'
         const step=(n=1)=>frames1(n,1/fps)
         keys.w=keys.s=keys.a=keys.d=false
+        // A drop from the last ledge can already have hit the mat. Steer
+        // clear of it, land on the runway, then line up for full points.
+        if(r.flagFlight?.spring){
+          const dir=Math.sign(base[axis]-pad[axis]),toward=key(axis,dir)
+          for(let i=0;i<fps*2&&!G.grounded;i++){
+            keys[toward]=(p[axis]-pad[axis])*dir<.63
+            step()
+          }
+          keys[toward]=false
+        }
+        if(r.pole||G.phase!=='play'||!G.grounded||Math.abs(p.y-base.y)>.03)
+          throw Error('Invalid approach '+info())
         step(Math.ceil(.26*fps))
         for(const a of [axis==='x'?'z':'x',axis]){
           const delta=pad[a]-p[a],button=key(a,delta)
@@ -107,10 +117,12 @@ async function run(){
         if(!HomeRun.springReady||!G.grounded||Math.hypot(p.x-pad.x,p.z-pad.z)>.21)
           throw Error('Missed pad '+info())
         const button=key(axis,base[axis]-pad[axis])
-        keys[button]=true
         pressJump()
+        if(r.flagFlight?.spring||G.vy>4.3||G.grounded)throw Error('Spring on button press '+info())
+        for(let i=0;i<fps&&!r.flagFlight?.spring;i++)step()
         if(!r.flagFlight?.spring||r.pole||r.flagScore||G.phase!=='play')
-          throw Error('Invalid takeoff '+info())
+          throw Error('No rebound on landing '+info())
+        keys[button]=true
         for(let n=0;n<1.5*fps&&G.phase==='play';n++){
           step()
           if(G.climb||G.airJump)throw Error('Flag jump unexpectedly rearmed '+info())
@@ -186,6 +198,17 @@ async function run(){
         keys[key]=false
       }
       const rest=()=>advance(Math.ceil(.30*fps))
+      const bounce=()=>{
+        if(!G.grounded)throw Error('Walk triggered trampoline '+info())
+        pressJump()
+        if(G.vy<=0||G.vy>4.3)throw Error('Expected ordinary jump '+info())
+        for(let n=0;n<fps;n++){
+          const vy=G.vy
+          advance()
+          if(vy<0&&G.vy>5)return
+        }
+        throw Error('Missing trampoline impact '+info())
+      }
       // Aim via the same screen point as a tap. Only this test player knows
       // the route and enemy positions. No shot is given a target by the game.
       const fire=(index,tilt=.30)=>{
@@ -305,6 +328,8 @@ async function run(){
           }
           return info()
         }
+        go('w',-3.15);rest()
+        bounce()
         go('w',-5.34);rest()
         go('a',-3.27);rest()
         checkpoint(2)
@@ -337,6 +362,8 @@ async function run(){
         go('w',-.95);go('w',-3.60,'jump');go('w',-6.50,'jump');go('w',-8.60,'jump');rest()
         checkpoint(1)
         go('a',-6.90);rest()
+        go('w',-9.84);rest()
+        bounce()
         go('w',-14);go('w',-15.29,'climb');rest()
         checkpoint(2)
         go('d',-6.15);go('d',-3.17,'jump');go('d',-.23,'jump');go('d',2.34,'jump');rest()
@@ -820,6 +847,37 @@ async function run(){
     await p.waitForFunction(()=>window.HomeRun?.active)
     assert(await color())
     console.log('PASS choose and restore a locally painted character')
+    // A player may release the stick to line up the next platform. Every
+    // landing on the same trampoline must launch again, including the rim.
+    for(const fps of [60,30])await p.evaluate(fps=>{
+      for(const [n,x,y,z,dest] of [[1,5.95,1.69,-3.24,2.39],[2,-7,2.02,-9.94,2.84]]){
+        HomeRun.exit(false);stopMapBgm();G.phase=G.mode='menu'
+        HomeRun.start(n)
+        const r=runState()
+        for(const dx of [0,.69]){
+          playerPos.set(x+dx,y+.65,z)
+          r.floor=r.prevY=playerPos.y
+          G.grounded=G.climb=false
+          G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
+          let hits=0,first=0
+          for(let i=0;i<3*fps;i++){
+            const prev=G.vy
+            lastT=performance.now()-1000/fps;animate()
+            if(frameErrorShown)throw Error($('err').textContent)
+            if(prev<=0&&G.vy>4){
+              if(++hits===1)first=i
+              else if(i-first<fps||Math.abs(playerPos.y-y)>.01)throw Error('Invalid rebound '+n)
+              if(hits===2)keys.w=true
+            }
+            if(G.grounded&&Math.abs(playerPos.y-dest)<.01)break
+          }
+          keys.w=false
+          if(hits!==2||!G.grounded||Math.abs(playerPos.y-dest)>.01||r.loss)
+            throw Error('Trampoline '+[n,fps,dx,hits,playerPos.toArray()])
+        }
+      }
+    },fps)
+    console.log('PASS home and copier trampolines, repeated centre/rim landings and forward exit at 30/60 fps')
     for(const fps of [60,30])await p.evaluate(fps=>{
       // Each fork starts at a legitimate checkpoint. Isolate the side trip
       // after the route has cleared its guards and regular collectibles.

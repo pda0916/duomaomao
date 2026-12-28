@@ -51,9 +51,10 @@ async function test(browser,width,height){
       return {x,y,id:id==='joy'?1:2}
     },id)
   }
-  const step=(n=1,untilEnd=false)=>p.evaluate(({n,untilEnd})=>{
+  const step=(n=1,until='')=>p.evaluate(({n,until})=>{
     const r=runState()
     for(let i=0;i<n;i++){
+      const vy=G.vy
       lastT=performance.now()-1000/60
       animate()
       if(frameErrorShown)throw Error($('err').textContent)
@@ -67,14 +68,15 @@ async function test(browser,width,height){
         if(Math.max(Math.abs(hero.x),Math.abs(hero.y),Math.abs(hero.z))>=1)
           throw Error('Finishing jump off screen '+JSON.stringify(hero))
       }
-      if(untilEnd&&G.phase==='end')break
+      if(until==='bounce'&&vy<0&&G.vy>0&&r.flagFlight?.spring)break
+      if(until==='end'&&G.phase==='end')break
     }
     return {phase:G.phase,won:G.won,number:r.number,map:currentBase,height:playerPos.y-r.arch.position.y,
-      flying:!!r.flagFlight,onPole:!!r.pole,score:r.score,flag:r.flagScore,lives:r.lives,climb:G.climb,
+      flying:!!r.flagFlight,spring:!!r.flagFlight?.spring,onPole:!!r.pole,score:r.score,flag:r.flagScore,lives:r.lives,climb:G.climb,
       ammo:r.ammo,foes:r.foes.length,boxes:r.pickups.length,stars:r.items.length,
       grounded:G.grounded,jump:G.airJump,paused,dz:playerPos.z-r.arch.position.z,
       distance:Math.hypot(playerPos.x-r.arch.position.x,playerPos.z-r.arch.position.z)}
-  },{n,untilEnd})
+  },{n,until})
   async function approach(offset=0){
     const from=await p.evaluate(offset=>{
       const r=runState(),g=r.arch.position,pad=r.finishPad
@@ -111,19 +113,30 @@ async function test(browser,width,height){
     if(jump)await touch('touchStart',up,await target('btnJump'))
     return up
   }
+  async function rebound(){
+    // Stop on the frame where a falling runner hits the mat. The spring
+    // impulse must come from contact, with no second press of the jump button.
+    const s=await step(90,'bounce')
+    assert(s.spring&&!s.grounded&&!s.jump&&!s.climb&&!s.onPole&&!s.flag&&
+      s.phase==='play'&&Math.abs(s.height)<.03,JSON.stringify(s))
+    return s
+  }
   async function launch(offset=0){
     const from=await approach(offset)
     const jump=await target('btnJump')
-    const up=await forward(false,from)
-    const run=await step(3)
-    assert(run.grounded&&!run.onPole&&run.distance<from.length-.01,JSON.stringify({from,run}))
-    await touch('touchStart',up,jump)
+    await tap('btnJump')
+    const first=await step(26)
+    assert(first.flying&&!first.spring&&!first.jump&&Math.abs(first.height-.90)<.02,
+      'Standing on the mat should only allow a normal jump '+JSON.stringify(first))
+    const contact=await rebound()
+    assert(Math.abs(contact.distance-from.length)<.02,JSON.stringify({contact,from}))
+    await forward(false,from)
     const s=await step(5)
-    assert(s.phase==='play'&&s.flying&&!s.onPole&&!s.jump&&!s.climb&&s.height>0,JSON.stringify(s))
+    assert(s.phase==='play'&&s.spring&&!s.onPole&&!s.jump&&!s.climb&&s.height>0,JSON.stringify(s))
     return jump
   }
   async function end(){
-    const s=await step(130,true)
+    const s=await step(130,'end')
     await touch('touchEnd')
     assert(s.won&&s.phase==='end'&&s.onPole,JSON.stringify(s))
     assert(Math.abs(s.distance-.34)<.04,'Expected first physical contact: '+JSON.stringify(s))
@@ -147,23 +160,45 @@ async function test(browser,width,height){
   await p.waitForFunction(()=>window.HomeRun?.active)
   assert.equal(await p.evaluate(()=>runState().foes.length),3)
   const climb=await target('btnClimb')
-  // A jump straight up from the centre can reach the top without touching
-  // the pole. It must come back down in place and leave the score alone.
+  // Standing on the mat and running across it must not launch the player.
   const centre=await approach()
-  await tap('btnJump')
-  const peak=await step(52)
-  assert(peak.height>=3.59&&peak.flag===0&&peak.flying&&
-    Math.abs(peak.distance-centre.length)<.02,JSON.stringify(peak))
-  const miss=await step(84)
-  assert(miss.grounded&&!miss.onPole&&!miss.flying&&miss.phase==='play'&&
-    !miss.score&&!miss.flag&&Math.abs(miss.distance-centre.length)<.02,JSON.stringify(miss))
-  // Running into the base does not score, either.
   await forward()
   const walked=await step(95)
   await touch('touchEnd')
   assert(walked.grounded&&!walked.onPole&&walked.dz>.25&&walked.dz<.65&&!walked.flag,JSON.stringify(walked))
+  // Jump onto the mat from the pole side, then release the joystick.
+  // The first leap is ordinary even if jump is tapped again in the air.
+  await approach(-.82)
+  await forward(true,{x:0,z:-1})
+  const hop=await step(29)
+  await touch('touchEnd')
+  assert(hop.flying&&!hop.spring&&!hop.jump&&Math.abs(hop.height-.90)<.04,JSON.stringify(hop))
+  const vy=await p.evaluate(()=>G.vy)
+  await tap('btnJump')
+  assert.equal(await p.evaluate(()=>G.vy),vy,'Extra tap before landing changed the jump')
+  const firstBounce=await rebound()
+  assert(Math.abs(firstBounce.distance-centre.length)<.2,JSON.stringify({firstBounce,centre}))
+  const peak=await step(52)
+  assert(peak.height>=3.59&&peak.flag===0&&peak.spring&&
+    Math.abs(peak.distance-firstBounce.distance)<.02,JSON.stringify(peak))
+  // Landing back on the mat rebounds again without scoring. Steer off
+  // before the next landing to stop bouncing, still without touching the pole.
+  const again=await rebound()
+  assert(Math.abs(again.distance-firstBounce.distance)<.02,JSON.stringify(again))
+  await forward()
+  await step(29)
+  await touch('touchEnd')
+  const miss=await step(84)
+  assert(miss.grounded&&!miss.onPole&&!miss.flying&&miss.phase==='play'&&
+    !miss.score&&!miss.flag&&miss.distance<centre.length-.55,JSON.stringify(miss))
   // A normal ground jump near the pole should score low.
-  await launch(-1.14)
+  const from=await approach(-1.14)
+  const up=await forward(false,from)
+  const run=await step(3)
+  assert(run.grounded&&!run.onPole&&run.distance<from.length-.01,JSON.stringify({from,run}))
+  await touch('touchStart',up,await target('btnJump'))
+  const direct=await step(5)
+  assert(direct.flying&&!direct.spring&&!direct.jump&&direct.height>0,JSON.stringify(direct))
   const low=await end()
   assert(low.flag>0&&low.flag<5000&&low.score===low.flag&&low.lives===3,JSON.stringify(low))
   await tap('btnAgain')

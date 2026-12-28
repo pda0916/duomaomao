@@ -95,6 +95,16 @@ async function run(){
             log.push(pos().join(','))
           }
           const right=(z,j)=>reach('z',z,j)
+          const bounce=()=>{
+            check(G.grounded,'walking must not trigger a spring')
+            pressJump()
+            for(let i=0;i<fps;i++){
+              const vy=G.vy
+              step()
+              if(vy<0&&G.vy>6)return
+            }
+            check(false,'no landing bounce')
+          }
           right(23.25);right(21.55,true);right(13.45)
           right(11.12);right(8.25,true)
           right(5.5)
@@ -106,13 +116,15 @@ async function run(){
             for(let i=0;i<fps*2&&r.ride;i++)step()
             check(!r.ride&&hero.z<-4,'exit tube')
             reach('x',-3.45)
-          }else right(-4.4)
+          }else{
+            right(-.81);bounce();right(-4.4)
+          }
           right(-9.12)
           right(-11.7,true);right(-15.53,true)
           reach('x',-1.1);reach('x',1.8,true);reach('x',2.4)
           right(-16.79);right(-19.41,true);right(-22.6,true);right(-25.5,true);right(-26.31)
           check(HomeRun.springReady,'last spring')
-          right(-28.33,true)
+          bounce();right(-28.33)
           check(G.phase==='end'&&G.won&&r.flagScore>0&&$('runNext').hidden,'flag')
           check(saved()===sentinel,'overwrote solo save')
           HomeRun.restart()
