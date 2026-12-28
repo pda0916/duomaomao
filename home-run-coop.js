@@ -1,5 +1,5 @@
-// Shared by server rooms and direct Wi-Fi rooms. The desk coordinates
-// teammates, shared enemies and finish order. Each phone runs its own physics.
+// The server coordinates teammates, shared enemies and finish order.
+// Each phone runs its own physics.
 (()=>{
   "use strict";
   if(window.RunCrew)return;
@@ -10,7 +10,7 @@
     '<div id="runStagePicker" hidden role="group" aria-label="選擇起點關卡"></div>';
   const roomList='<section class="runFind"><div class="roomHeading"><span>加入房間 <b id="runRoomCount"></b></span></div>'+
     '<div id="runRoomList" aria-live="polite"></div></section>';
-  let wifi=false,changingLevel=0,levelTimer;
+  let changingLevel=0,levelTimer;
   let link,room,course,friends,carry,entry,previous,transition=false,seq=0,lastPose=null;
   let timer,lastCommand=0,nextPose=0,repeatPose=0,started=0,settled=0,clock=0,followId;
   const received=new Map(),pendingKills=new Set(),pendingTakes=new Map();
@@ -30,31 +30,25 @@
     }catch{}
     return n;
   }
-  function show(title){
-    $("runModeTitle").textContent=title;
+  function show(){
     $("runModes").hidden=true;panel.hidden=false;
-    $("runHeader").hidden=!wifi;
-    refresh.hidden=wifi&&!!link;
-    if(wifi){
-      $("runHeader").append(refresh);
-      refresh.textContent="更新房間";
-    }else{
-      panel.querySelector(".roomHeading").append(refresh);
-      refresh.innerHTML=$("mpRefreshRooms").innerHTML;
-    }
+    panel.querySelector(".roomHeading").append(refresh);
+    refresh.innerHTML=$("mpRefreshRooms").innerHTML;
+    refresh.hidden=false;
     status("");
+    refreshRooms();
   }
   function hasInvite(target){
     return !!target&&/^[1-9]\d{3}$/.test(target.code)&&/^[a-f0-9]{16}$/.test(target.invite);
   }
   function refreshRooms(){
-    if(panel.hidden||sheet.hidden||G.phase!=="menu"||(link&&(wifi||room?.phase!=="lobby")))return;
+    if(panel.hidden||sheet.hidden||G.phase!=="menu"||(link&&room?.phase!=="lobby"))return;
     const box=$("runRoomList");
     if(!box)return;
-    const dir=wifi?RunWifi.directory():campaignTransport.directory();
+    const dir=campaignTransport.directory();
     const live=dir&&Date.now()-dir.at<10500;
     const list=live&&Array.isArray(dir.runs)?dir.runs:[];
-    const signature=(live?JSON.stringify(list)+(wifi?RunWifi.hint():""):"waiting")+(room?.rev??"");
+    const signature=(live?JSON.stringify(list):"waiting")+(room?.rev??"");
     if(box.dataset.list===signature)return;
     box.dataset.list=signature;
     const names=HomeRun.courseNames();
@@ -88,32 +82,23 @@
     if(!valid.length&&!room){
       const hint=document.createElement("div");
       hint.className="runEmpty";
-      hint.textContent=wifi?RunWifi.hint():live?"還沒有房間，朋友開房後會自動顯示。":"正在連線，等候房間列表…";
+      hint.textContent=live?"還沒有房間，朋友開房後會自動顯示。":"正在連線，等候房間列表…";
       rows.append(hint);
     }
     box.replaceChildren(rows);
   }
-  function open(target,local=wifi){
+  function open(target){
     if(link)return;
-    wifi=local;
-    if(wifi){
-      panel.innerHTML='<div class="runLine"><label for="runName">暱稱</label><input id="runName" maxlength="12" autocomplete="off" placeholder="輸入暱稱"></div>'+
-        stagePicker+'<p class="runNote">2～4 人 · 同一個 Wi-Fi，連網搜尋房間</p>'+
-        '<button class="runWide runPrimary" id="runCreate">建立合作房間</button>'+roomList;
-      $("runName").value=$("mpName").value.trim();
-    }else{
-      panel.innerHTML='<button type="button" class="mpBtn" id="runCreate">建立房間</button>'+roomList+
-        '<div class="runSetup">'+stagePicker+'</div>';
-    }
+    panel.innerHTML='<button type="button" class="mpBtn" id="runCreate">建立房間</button>'+roomList+
+      '<div class="runSetup">'+stagePicker+'</div>';
     setupStage();
     $("runCreate").onclick=()=>connect(true);
     refresh.onclick=()=>{
-      if(wifi)RunWifi.refresh();else campaignTransport.sync();
+      campaignTransport.sync();
       if(room)message("sync");
       refreshRooms();
     };
-    show(wifi?"Wi-Fi 合作":"多人合作");
-    refreshRooms();
+    show();
     if(hasInvite(target))connect(false,target);
     else if(target)status("邀請連結不完整，請從列表加入。");
   }
@@ -123,7 +108,7 @@
       stage.value=String(n);
       $("runStageName").textContent="1-"+n+"　"+names[n-1];
       $("runStagePhoto").src=HomeRun.courseThumb(n);
-      $("runEnemies").textContent=(!wifi&&!room?"開房關卡 · ":"")+runPatrolLabel(n);
+      $("runEnemies").textContent=(!room?"開房關卡 · ":"")+runPatrolLabel(n);
     }
     function collapse(){
       stage.setAttribute("aria-expanded","false");
@@ -174,16 +159,16 @@
   }
   function connect(host,target){
     if(link||mp.roomCode||pcSession||G.phase!=="menu")return;
-    const input=$(wifi?"runName":"mpName"),name=input.value.trim();
+    const input=$("mpName"),name=input.value.trim();
     if(!name){status("請先輸入暱稱");input.focus();return}
     ensureAudio();
     input.blur();
-    $("mpName").value=name;mpEnsureName();
+    input.value=name;mpEnsureName();
     const level=runLobby.level;
-    if(!wifi)input.readOnly=true;
+    input.readOnly=true;
     panel.hidden=true;refresh.hidden=true;
     status(host?"正在建立房間…":"正在加入合作房間…");
-    const session=(wifi?RunWifi:RunLink).connect(m=>{
+    const session=RunLink.connect(m=>{
       if(session!==link)return;
       try{packet(m)}catch(e){console.error("Adventure room",e);leave("載入合作關卡失敗，請重新加入。")}
     },reason=>{if(session===link)leave(reason)});
@@ -197,7 +182,6 @@
     // parameters from a previous invitation or the host's browser.
     const url=new URL(location.pathname,location.origin);
     url.searchParams.set("run",target.code+"."+target.invite);
-    if(wifi)url.searchParams.set("runWifi","1");
     url.searchParams.set("openExternalBrowser","1");
     url.searchParams.set("v",MP_VERSION);
     return url.href;
@@ -228,7 +212,7 @@
       }
     };
     share.onclick=async()=>{
-      try{await navigator.share({title:"小白大冒險",text:wifi?"連上同一個 Wi-Fi，點連結一起闖關！":"點連結加入我的合作房間，一起闖關！",url})}
+      try{await navigator.share({title:"小白大冒險",text:"點連結加入我的合作房間，一起闖關！",url})}
       catch(error){if(error.name!=="AbortError"&&copy.isConnected)copy.click()}
     };
   }
@@ -236,25 +220,20 @@
     const invite='<div class="runLine runInvite"><button class="runPrimary" id="runShare" hidden>分享邀請連結</button><button id="runCopy">複製連結</button></div>'+
       '<input id="runLinkText" readonly hidden aria-label="合作房邀請連結">';
     const controls='<button class="runWide runPrimary" id="runStart">開始闖關</button><button class="runWide" id="runLeave">離開房間</button>';
-    if(wifi){
-      panel.innerHTML=invite+'<div class="runRoomTitle"><span id="runStageName"></span><small id="runRoomCode"></small></div><div id="runPlayers"></div>'+controls;
-      $("runStageName").textContent="1-"+room.level+"　"+HomeRun.courseNames()[room.level-1]+"　·　"+room.people.length+" / 4 人";
-    }else{
-      // Keep the picker and share controls under the same finger when a teammate joins.
-      if(!$("runWaitingRoom")){
-        panel.innerHTML='<button type="button" class="mpBtn" id="runCreate" disabled>已在房間 <span id="runRoomCode"></span></button>'+roomList+
-          '<section id="runWaitingRoom">'+stagePicker+
-          '<article class="gameBrief"><strong>小白大冒險</strong><div class="gameGoal"><b>2～4 人合作</b><span>跳上終點旗桿過關</span></div></article>'+
-          '<div class="mpPlayersHead"><span>隊員 <b id="runSeats"></b></span></div><div id="runPlayers"></div>'+invite+controls+'</section>';
-      }
-      if(owner())runLobby.level=room.level;
-      $("runSeats").textContent=room.people.length+" / 4";
-      $("runPlayers").replaceChildren();
-      setupStage();
-      if(changingLevel){
-        $("runStage").disabled=true;
-        $("runStageAction").textContent="切換中…";
-      }
+    // Keep the picker and share controls under the same finger when a teammate joins.
+    if(!$("runWaitingRoom")){
+      panel.innerHTML='<button type="button" class="mpBtn" id="runCreate" disabled>已在房間 <span id="runRoomCode"></span></button>'+roomList+
+        '<section id="runWaitingRoom">'+stagePicker+
+        '<article class="gameBrief"><strong>小白大冒險</strong><div class="gameGoal"><b>2～4 人合作</b><span>跳上終點旗桿過關</span></div></article>'+
+        '<div class="mpPlayersHead"><span>隊員 <b id="runSeats"></b></span></div><div id="runPlayers"></div>'+invite+controls+'</section>';
+    }
+    if(owner())runLobby.level=room.level;
+    $("runSeats").textContent=room.people.length+" / 4";
+    $("runPlayers").replaceChildren();
+    setupStage();
+    if(changingLevel){
+      $("runStage").disabled=true;
+      $("runStageAction").textContent="切換中…";
     }
     $("runRoomCode").textContent=room.code;
     for(const {id,name} of room.people){
@@ -271,13 +250,7 @@
     start.onclick=()=>{start.disabled=true;start.textContent="準備中…";command("start")};
     $("runLeave").onclick=()=>leave();
     setupSharing();
-    if(wifi){
-      const note=document.createElement("p");
-      note.className="runNote";note.textContent="Wi-Fi 直連 · 房主離開後房間會關閉。";
-      $("runPlayers").after(note);
-    }
-    show(wifi?"Wi-Fi 等待室":"合作等待室");
-    if(!wifi)refreshRooms();
+    show();
   }
   function command(op){
     if(!owner())return;
@@ -535,7 +508,7 @@
     clearTimeout(levelTimer);
     const old=link;
     link=room=entry=carry=null;lastCommand=changingLevel=0;
-    if(!wifi)$("mpName").readOnly=false;
+    $("mpName").readOnly=false;
     old?.close();
     document.body.classList.remove("runWaiting");
     if($("runReady").open)$("runReady").close();

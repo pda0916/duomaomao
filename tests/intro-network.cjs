@@ -1,5 +1,5 @@
 // Exercise the multiplayer barriers without downloading packs or requiring GPU
-// throughput. Use the real room handlers, Wi-Fi channel adapter and co-op desk.
+// throughput. Use the real room handlers and co-op desk.
 const assert=require('node:assert/strict')
 const path=require('node:path')
 const {chromium}=require('playwright-core')
@@ -39,30 +39,6 @@ async function central(p){
     return result
   }),[true,false,null,[[1,true],[2,true]]],"cancelled or delayed preparations must not leave an intro behind")
   console.log("PASS hide lobby, ready before skip, no duplicate on progress, cancellation and stale packet")
-}
-
-async function wifi(p){
-  await p.evaluate(()=>{
-    WifiGame.host("4258")
-    mp.battle=true
-    useHostMap("taipei")
-    const packets=[]
-    const channel=window.guestChannel={packets,send(m){packets.push(m)},close(){}}
-    if(!WifiGame.attach("guest",channel,true))throw Error("local Wi-Fi channel not attached")
-    channel.onmessage({type:"hello",name:"Guest"})
-    mpHostStart()
-  })
-  await p.waitForFunction(()=>mp.peer?.prep?.loaded&&mp.peer.gate?.ready.has(mp.myId))
-  const state=await p.evaluate(()=>{
-    const g=mp.peer.gate
-    const during=[MapIntro.active,$("mapIntro").dataset.kind,g.map,g.ready.size,mp.players.length,G.multi]
-    guestChannel.onmessage({type:"wifiReady",key:g.key})
-    return [during,[G.multi,!!duel,MapIntro.active,WifiGame.preparing(),guestChannel.packets.filter(m=>m.type==="start").length]]
-  })
-  assert.deepEqual(state,[[true,"B","taipei",1,2,false],[true,true,false,false,1]],"Wi-Fi start must replace the intro synchronously")
-  await p.evaluate(()=>WifiGame.leave())
-  await p.waitForFunction(()=>G.phase==="menu"&&!mp.roomCode&&!MapIntro.active)
-  console.log("PASS Wi-Fi battle, host ready, guest ready interrupts intro on the same turn")
 }
 
 async function adventure(p){
@@ -123,7 +99,6 @@ async function run(){
     await p.goto("https://localhost/",{waitUntil:"commit"})
     await p.waitForFunction(()=>window.assetBoot?.ready&&window.MapIntro,null,{timeout:95000})
     await central(p)
-    await wifi(p)
     await adventure(p)
     assert.deepEqual(errors,[])
   }finally{await b.close()}

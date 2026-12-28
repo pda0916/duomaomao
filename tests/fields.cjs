@@ -119,7 +119,7 @@ async function run(){
     }
     const finish=async()=>{await p.waitForSelector("#bootCover",{state:"detached",timeout:20000})}
     const clear=()=>p.evaluate(async()=>{for(const key of await caches.keys())await caches.delete(key)})
-    await open("?wifi=1&join=1")
+    await open("?room=1234")
     await finish()
     assert.deepEqual(requests,[])
     assert(await p.evaluate(async()=>!!await GameAssets.prepare("harbor")))

@@ -132,6 +132,7 @@ async function transfer(source,target,phone){
   console.log('PASS one-use transfer of private history, nickname and paint with independent credentials')
 
   const other=await phone('Max')
+  await tap(other,'mpGoChat')
   await other.locator('#myBook summary').tap()
   await wait(other,()=>$('myStats').textContent.includes('還沒有戰績'))
   const original=await token(other)
@@ -169,6 +170,7 @@ async function run(){
     })
     await guest.reload()
     await wait(guest,()=>window.gameReady&&pcDirectory&&!JSON.parse(localStorage.getItem('dm.outfits.1'))[0].pending)
+    await tap(guest,'mpGoChat')
     await guest.locator('#myBook summary').tap()
     assert(await guest.isVisible('#paintNote'))
     assert(!await guest.isVisible('#recoverPaint'))
@@ -186,6 +188,7 @@ async function run(){
     console.log('PASS hidden manual control, automatic private outfit upload and linked lobby restore')
     for(const battle of [false,true])await rounds(host.page,owner,guest,battle)
     for(const [p,expected] of [[owner,5],[guest,4]]){
+      await tap(p,'mpGoChat')
       await p.locator('#myBook summary').tap()
       await wait(p,()=>$('myStats').querySelectorAll('div').length===4)
       const stats=await p.locator('#myStats').innerText()
@@ -203,6 +206,7 @@ async function run(){
     await board(guest,'kill',kills)
     await owner.close()
     const fresh=await phone('Lee')
+    await tap(fresh,'mpGoChat')
     await fresh.locator('#myBook summary').tap()
     await wait(fresh,()=>$('myStats').textContent.includes('還沒有戰績'))
     await board(fresh,'kill',kills)

@@ -201,6 +201,7 @@ async function checkPhotos(a,c){
 async function checkMultiplayer(a,c,wait){
   // Both clients use the disposable host. Count attempted roster requests
   // across an entire refresh interval, including requests sent and cleared.
+  await Promise.all([a,c].map(p=>p.locator('nav [data-page="0"]').click()))
   await a.evaluate(()=>{
     const publish=mpChatPublish
     window.pausedRosters=0
@@ -220,7 +221,7 @@ async function checkMultiplayer(a,c,wait){
     !visits.request&&!window.pausedRosters))
   await a.evaluate(()=>{
     mpBackToLobbyLocal()
-    document.querySelector('#mpGoChat').click()
+    document.querySelector('nav [data-page="3"]').click()
     if($('onlineRoster').hidden)$('mpChatState').click()
   })
   await wait(()=>!mpLobbyPaused&&mpLobbyTimer&&visits.data?.page===0&&visits.data.total===25)
@@ -256,7 +257,7 @@ async function run(){
         window.requestAnimationFrame=f=>f.name==='animate'?0:raf(f)
       })
       await p.goto('https://localhost/',{timeout:45000})
-      const chat=p.locator('#mpGoChat:visible, #mpChatWrap:visible, #mpChatBody:visible, #mpChatLog:visible, #mpChatInput:visible, #mpChatSend:visible')
+      const chat=p.locator('#mpChatWrap:visible, #mpChatBody:visible, #mpChatLog:visible, #mpChatInput:visible, #mpChatSend:visible')
       const tab=i=>p.locator('nav [data-page="'+i+'"]').click()
       await tab(1)
       assert(await p.locator('.soloPanel').isVisible())
@@ -273,11 +274,13 @@ async function run(){
       await tab(1)
       await tab(2)
       assert(await p.locator('#mapSection').isVisible())
-      assert.equal(await p.locator('#mapChips .mapPick:visible').count(),19)
+      assert.equal(await p.locator('#mapChips .mapPick:visible').count(),13,'only hide-and-seek maps are listed by default')
       assert.equal(await chat.count(),0,'map selection must hide the whole chat panel')
       await tab(0)
-      await p.locator('#mpGoChat').click()
-      assert.equal(await chat.count(),6,'chat shortcut must restore the text log, input and send button')
+      assert.equal(await chat.count(),0,'room list must not duplicate the chat panel')
+      await tab(3)
+      assert(await p.locator('#lobbyHub #perfectSection').isVisible())
+      assert.equal(await chat.count(),5,'records and chat must include the text log, input and send button')
       assert.equal(await p.locator('#voicePanel, #voiceJoin, #voiceMute, #voiceLeave').count(),0,'no voice controls in the lobby')
       return p
     }
@@ -310,7 +313,7 @@ async function run(){
     await wait(()=>mpLobbyPaused&&duel&&duelReady())
     await a.waitForTimeout(6500)
     assert(await a.evaluate(()=>!visits.asked&&!mpLobbyTimer))
-    await a.evaluate(()=>{leaveSoloBattle();document.querySelector('nav [data-page="0"]').click();document.querySelector('#mpGoChat').click()})
+    await a.evaluate(()=>{leaveSoloBattle();document.querySelector('nav [data-page="3"]').click()})
     await wait(()=>visits.data?.online===1)
     assert.deepEqual(host.errors,[])
     console.log('PASS persistence, same names, rename, live/offline, paging, pause and return')

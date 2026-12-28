@@ -9,9 +9,10 @@ const {chromium} = require("playwright-core");
 
 async function main() {
   const prefix = "/duomaomao/";
-  const assets = ["arena.js", "game-assets.js", "wifi.js", "wifi-game.js", "wifi-link.js", "wifi-offline.js", "wifi.css",
-    "vendor/qr.min.js", "wifi-qr.js", "scene-audio.js", "detail-audio.js", "scene-bank.js", "water-bank.js", "home-run-art.js", "home-run.js",
-    "home-run-link.js", "home-run-friends.js", "home-run-coop.js", "home-run-wifi.js", "server/home-run.js"];
+  const worker = fs.readFileSync(path.join(__dirname, "../wifi-sw.js"), "utf8");
+  const assets = JSON.parse(worker.match(/const files = (\[[\s\S]*?\]);/)[1]).filter(f => f !== "index.html");
+  const retired = ["wifi.js","wifi-game.js","wifi-link.js","wifi.css","wifi-qr.js","vendor/qr.min.js","home-run-wifi.js","server/home-run.js"];
+  for (const name of retired) assert(!assets.includes(name), "unexpected client download: " + name);
   const files = new Map();
   const nav=fs.readFileSync(path.join(__dirname,"../assets/navigation.json"));
   for (const name of ["index.html", "wifi-sw.js", ...assets]) {
@@ -96,9 +97,10 @@ async function main() {
     await page.evaluate(async css => {
       const dir = new URL("./", location.href).href;
       const cache = await caches.open("duomaomao-wifi:"+dir+":before");
-      await cache.put(dir+"wifi.css?v=before",new Response(css,{headers:{"content-type":"text/css","x-wifi-source":"carried"}}));
+      await cache.put(dir+"map-intro.css?v=before",new Response(css,{headers:{"content-type":"text/css","x-wifi-source":"carried"}}));
+      await cache.put(dir+"wifi.js?v=before",new Response("throw Error('retired room module')"));
       await cache.put(dir+"arena.js?v=before",new Response("throw Error('old build')",{headers:{"content-type":"text/javascript","x-wifi-source":"stale"}}));
-    },files.get(prefix+"wifi.css"));
+    },files.get(prefix+"map-intro.css"));
     const first = await page.goto(root, {timeout:90000});
     assert.equal(first.fromServiceWorker(), false);
     assert.deepEqual(errors, []);
@@ -150,14 +152,12 @@ async function main() {
     console.log("PASS automatic startup, reload and network resume at",offsets);
     await eventually(()=>page.evaluate(()=>window.WifiOffline?.ready()),50000,"Offline game unavailable");
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope), root);
-    const cachedHeaders=await page.evaluate(async query=>Promise.all(["wifi.css","arena.js"].map(async file=>
+    const cachedHeaders=await page.evaluate(async query=>Promise.all(["map-intro.css","arena.js"].map(async file=>
       (await caches.match(new URL(file+query, location.href))).headers.get("x-wifi-source")
     )), query);
     assert.deepEqual(cachedHeaders,["carried","snapshot"]);
-    await page.tap('nav [data-page="3"]');
-    const button=page.locator("#wifiStoreMaps");
-    await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").disabled,null,{timeout:20000});
-    assert.match(await button.textContent(),/地圖已預存/);
+    assert(await page.evaluate(async () => !(await caches.match(new URL("wifi.js?v=before", location.href)))));
+    assert(await page.evaluate(() => !document.querySelector("#wifiStoreMaps, #wifiPrepare")));
 
     // Same home uses the cached shell, explicit version URLs still reach the server.
     source = "live";
@@ -165,25 +165,23 @@ async function main() {
     assert.equal(same.headers()["x-wifi-source"], "snapshot");
     assert.equal(same.fromServiceWorker(), true);
     await complete(page);
-    await page.tap('nav [data-page="3"]');
-    await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").disabled,null,{timeout:60000});
-    assert.equal(otherMaps,40,"reopening Wi-Fi must reuse maps, probes, audio and surfaces");
+    assert.equal(otherMaps,40,"reopening the lobby must reuse maps, probes, audio and surfaces");
     const online = await page.goto(root + query, {timeout:90000});
     assert.equal(online.headers()["x-wifi-source"], "live");
     assert.equal(online.fromServiceWorker(), true);
     await complete(page);
-    // 檢查兩個入口，連同背景請求都不應重抓同版邀請的 HTML。
+    // 退役的舊邀請連結也要讀取新版首頁。
     const getSource = url => page.evaluate(async href => {
       const response = await fetch(href, {cache:"no-store"});
       await response.body.cancel();
       return response.headers.get("x-wifi-source");
     }, url);
     const invite = query + "&wifi=1&join=1";
-    assert.equal(await getSource(root + invite), "snapshot");
-    assert.equal(await getSource(root + "index.html" + invite), "snapshot");
-    assert.equal(inviteRequests, 0);
+    assert.equal(await getSource(root + invite), "live");
+    assert.equal(await getSource(root + "index.html" + invite), "live");
+    assert.equal(inviteRequests, 2);
     assert.equal(await getSource(root + "?wifi=1&join=1&v=other"), "live");
-    assert.equal(inviteRequests, 1);
+    assert.equal(inviteRequests, 3);
     assert.equal(await getSource(root + query + "&wifi=1"), "live");
     await context.setOffline(true);
     stopServer(); // 部分瀏覽器的背景 worker 不受分頁的模擬斷網影響。
@@ -195,17 +193,17 @@ async function main() {
       await complete(tab);
       assert.deepEqual(errors, []);
       assert.equal(await tab.evaluate(async () => !!(
-        document.querySelector("#game canvas") && document.querySelector('link[data-loaded="wifi.css"]')?.sheet &&
+        document.querySelector("#game canvas") && document.querySelector('link[data-loaded="map-intro.css"]')?.sheet &&
         window.GameAssets?.navigation && typeof window.GameAssets.prepare === "function" &&
-        window.Arena && window.WifiGame?.host && window.Wifi?.select && await window.WifiOffline?.ready()
-      )), true, "離線時遊戲或 Wi-Fi 功能沒有載入");
+        window.Arena && window.MapIntro && !window.WifiGame && !window.Wifi && await window.WifiOffline?.ready()
+      )), true, "離線啟動或快取檢查失敗");
     }
     await checkOffline(page, await page.reload({timeout:90000}));
     await page.close();
     const fresh = await context.newPage();
     await checkOffline(fresh, await fresh.goto(root + "index.html", {timeout:90000}));
 
-    // 確認含版號及不含版號的請求皆拿到原檔，並實際執行平時延後載入的 QR 工具。
+    // 確認含版號及不含版號的請求皆拿到原檔。
     for (const file of assets) {
       for (const suffix of ["", query]) {
         const text = await fresh.evaluate(async url => {
@@ -216,14 +214,8 @@ async function main() {
         assert.equal(text, files.get(prefix + file), file + suffix);
       }
     }
-    for (const name of ["vendor/qr.min.js", "wifi-qr.js"]) {
-      await fresh.addScriptTag({url:root + name + query});
-    }
-    assert.equal(await fresh.evaluate(() => [
-      window.WifiQR?.draw, window.WifiQR?.scan, window.WifiQRCodec?.create, window.WifiQRCodec?.read
-    ].every(fn => typeof fn === "function")), true);
     assert.deepEqual(errors, []);
-    console.log("Wi-Fi 離線快取通過", build, "增量升級、首頁和同版邀請免重載、指定版本優先連網、離線重整、重新開啟與 QR 工具");
+    console.log("遊戲離線快取通過", build, "增量升級、舊邀請回到首頁、指定版本優先連網、離線重整、重新開啟");
   } finally {
     stopServer();
     await browser?.close();

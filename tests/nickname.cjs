@@ -7,7 +7,7 @@ p.setDefaultTimeout(8500)
 const errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 const html=require('./partial-lobby.cjs')().replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
-await p.route('**/*',r=>{const file=new URL(r.request().url()).pathname.slice(1);return !file?r.fulfill({body:html,contentType:'text/html'}):/^(arena|wifi[-a-z]*)\.(js|css)$/.test(file)?r.fulfill({path:file}):r.abort()})
+await p.route('**/*',r=>{const file=new URL(r.request().url()).pathname.slice(1);return !file?r.fulfill({body:html,contentType:'text/html'}):file==='arena.js'?r.fulfill({path:file}):r.abort()})
 await p.addInitScript(()=>{
 window.NoGpu=class{constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}setPixelRatio(){}setSize(){}render(){}}
 window.WebSocket=class{constructor(){this.readyState=3}close(){}}
@@ -75,11 +75,9 @@ assert.equal(await p.inputValue('#mpName'),'阿白')
 await p.fill('#mpName','')
 await p.tap('nav [data-page="3"]')
 assert(!await p.isVisible('#playName'))
-await p.tap('#nearbyCreate')
-await p.fill('#playNick','米白')
-await p.tap('#playName [type=submit]')
-await p.waitForFunction(()=>mp.isHost&&mp.players[0]?.name==='米白',null,{timeout:5000})
+assert(await p.isVisible('#lobbyHub #mpChatWrap')&&await p.isVisible('#lobbyHub #perfectSection'))
+assert(!await p.evaluate(()=>mp.roomCode||mp.isHost))
 assert.deepEqual(errors,[])
-console.log('PASS random cartoon, persistence, migration, manual name, blank, cancel, invite, create, solo, enter, saved and Wi-Fi host')
+console.log('PASS random cartoon, persistence, migration, manual name, blank, cancel, invite, create, solo, enter, saved and browsing records/chat')
 }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

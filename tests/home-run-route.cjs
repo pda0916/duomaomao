@@ -21,7 +21,7 @@ async function run(){
       const file=url.pathname.split('/').pop()
       if(file==='index.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:html})
       if(file==='home-run.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,file),'utf8').replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')})
-      if(['home-run.js','home-run-art.js','wifi.css'].includes(file))return r.fulfill({path:path.join(root,file)})
+      if(['home-run.js','home-run-art.js'].includes(file))return r.fulfill({path:path.join(root,file)})
       return r.abort()
     })
     await p.addInitScript(()=>{

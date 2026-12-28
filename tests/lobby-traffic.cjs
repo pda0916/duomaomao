@@ -59,8 +59,7 @@ async function run(){
       const check=(condition,msg)=>{if(!condition)throw Error(msg)}
       const button=i=>document.querySelector('nav [data-page="'+i+'"]')
       const tab=i=>button(i).click()
-      // The chat shortcut stays on the multiplayer page. Tab 3 opens Wi-Fi discovery.
-      const chatShortcut=()=>document.querySelector('#mpGoChat')
+      const chatTab=button(3)
       const hide=value=>{
         Object.defineProperty(document,'hidden',{configurable:true,value})
         document.dispatchEvent(new Event('visibilitychange'))
@@ -102,11 +101,13 @@ async function run(){
       await new Promise(resolve=>setTimeout(resolve,750))
       const requests=sockets().flatMap(ws=>ws.history)
       check(requests.length===3&&new Set(requests).size===1,'duplicate request across brokers or initial sync')
-      check(!chatShortcut().classList.contains('unread'),'initial load marked unread')
+      check(!chatTab.classList.contains('unread'),'initial load marked unread')
+      tab(3);topics(true)
+      check(sockets().flatMap(ws=>ws.history).length===requests.length,'opening chat repeated the history request')
       $('mpChatState').click()
       check(visits.request,'open roster did not request')
       tab(1);silent();tab(2);silent()
-      hide(true);tab(0);silent()
+      hide(true);tab(3);silent()
       const old=mpDiscSockets[1]
       old._refreshClose=true;old.close()
       mpDiscConnect(MP_BROKERS[1],1);mpDiscSockets[1].connect()
@@ -119,30 +120,31 @@ async function run(){
       visitLastSent=0
       hide(false);topics(true)
       check(visits.request,'open roster was not refreshed')
+      $('mpChatState').click()
       const visibleChat=()=>{
         const r=$('mpChatLog').getBoundingClientRect()
-        return Math.min(r.bottom,innerHeight)-Math.max(0,r.top)>=r.height/2
+        return r.height>0&&Math.min(r.bottom,innerHeight)-Math.max(0,r.top)>=r.height/2
       }
-      // A tall viewport can now display the chat directly below the compact room list.
-      check(!visibleChat(),'unread test needs chat below the fold')
+      tab(0);topics(true)
+      check(!visibleChat(),'multiplayer page should hide the chat log')
       history(2)
-      const count=()=>chatShortcut().dataset.unread
-      check(chatShortcut().classList.contains('unread')&&count()==='1','missed peer message')
-      chatShortcut().click();hide(true);silent();hide(false);topics(true);history(2)
-      check(!chatShortcut().classList.contains('unread')&&!count(),'unchanged history marked unread')
+      const count=()=>chatTab.dataset.unread
+      check(chatTab.classList.contains('unread')&&count()==='1','missed peer message')
+      tab(3);hide(true);silent();hide(false);topics(true);history(2)
+      check(!chatTab.classList.contains('unread')&&!count(),'unchanged history marked unread')
       tab(2);silent();tab(0);topics(true);history(3,mpChatId)
-      check(!chatShortcut().classList.contains('unread'),'own message marked unread')
+      check(!chatTab.classList.contains('unread'),'own message marked unread')
       const msg=(seq,from='peer')=>({kind:'msg',id:'test-'+seq,seq,from,name:'T',text:'Hi',ts:Date.now()})
       tab(1);tab(0);mpChatSync()
       mpChatReceive(msg(7));mpChatReceive(msg(7))
       check(count()==='1','live duplicate counted')
       mpChatReceive({kind:'history',request:chatHistory.request,to:mpChatId,before:0,
         messages:[msg(3,mpChatId),msg(4),msg(5,mpChatId),msg(6),msg(7)]})
-      check(count()==='3'&&chatShortcut().getAttribute('aria-label').includes('3 則未讀'),'overlapping history or own message counted')
-      chatShortcut().click()
-      check(!count()&&!chatShortcut().hasAttribute('aria-label'),'chat click did not clear badge')
+      check(count()==='3'&&chatTab.getAttribute('aria-label').includes('3 則未讀'),'overlapping history or own message counted')
+      tab(3)
+      check(!count()&&!chatTab.getAttribute('aria-label')?.includes('未讀'),'chat click did not clear badge')
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
-      check(visibleChat(),'chat button did not reveal messages')
+      check(visibleChat(),'chat tab did not reveal messages')
       mpChatReceive(msg(8))
       check(!count(),'visible live message marked unread')
       chatLatest();history(25)
@@ -153,7 +155,7 @@ async function run(){
       log.scrollTop=110
       const top=log.scrollTop,first=log.firstChild
       check(chatHistory.reading&&top>0,'expected older messages')
-      tab(1);silent();tab(0);topics(true)
+      tab(1);silent();tab(3);topics(true)
       await announce(listings[2])
       check(chatHistory.request,'missing history after reading earlier page')
       mpChatReceive({kind:'history',request:chatHistory.request,to:mpChatId,before:0,
@@ -162,6 +164,7 @@ async function run(){
         log.firstChild===first&&log.scrollTop===top,'older page or scroll position lost')
       $('mpChatLatest').click();history(26)
       check(!chatHistory.reading&&!chatHistory.unread,'manual return to latest failed')
+      tab(0);topics(true)
       pcDirectory=null
       pcEnter('1234')
       hide(true);topics(false,true)

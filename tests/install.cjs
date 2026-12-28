@@ -51,7 +51,7 @@ async function run(){
       if(!u.href.startsWith(origin))return r.abort()
       if(!file||file==='index.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:html})
       if(file==='app.webmanifest')return r.fulfill({contentType:'application/manifest+json',body:JSON.stringify(manifest)})
-      if(file==='arena.js'||file==='wifi.css'||file.startsWith('assets/ghost-'))return r.fulfill({path:path.join(root,file)})
+      if(file==='arena.js'||file.startsWith('assets/ghost-'))return r.fulfill({path:path.join(root,file)})
       return r.abort()
     })
     await p.goto(origin+'?fbclid=abc#invite=test',{timeout:65000})

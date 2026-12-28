@@ -49,7 +49,12 @@ async function run(){
     assert.deepEqual(await read(app),['彩色貓',red])
     assert(!await app.evaluate(()=>document.cookie.includes('dmMove=')))
     console.log('PASS iOS-style cookie copy, new standalone storage and automatic private restore')
-    await app.tap('#bookShortcut')
+    async function openBook(page){
+      await page.tap('#mpGoChat')
+      if(!await page.locator('#myBook').evaluate(el=>el.open))await page.tap('#myBook summary')
+      await page.locator('#bookTransfer').waitFor({state:'visible'})
+    }
+    await openBook(app)
     await wait(app,()=>$('myStats').textContent.includes('還沒有戰績'))
     assert(await app.locator('#bookTransfer').evaluate(el=>el.scrollWidth<=el.clientWidth))
     await app.tap('#issueBook')
@@ -57,7 +62,7 @@ async function run(){
     const code=await app.textContent('#bookCode')
     const other=await phone('藍色貓')
     await save(other,blue)
-    await other.tap('#bookShortcut')
+    await openBook(other)
     await other.tap('#importBook')
     await other.fill('#bookInput',code.toLowerCase())
     await other.tap('#claimBook')

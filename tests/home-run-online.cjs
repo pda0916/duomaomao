@@ -12,7 +12,7 @@ const pageTab=(p,n)=>p.locator('nav [data-page="'+n+'"]')
 async function roomControls(p,joined=false){
   const ids=['mpAvatarBtn','mpName','mpGoChat','bookShortcut','runCreate','runRefresh','runRoomList']
   // The short viewport scrolls vertically. Controls must stay within the
-  // horizontal bounds, including the player name between avatar and chat.
+  // horizontal bounds, including the player name beside the avatar.
   const invalid=await p.evaluate(ids=>ids.filter(id=>{
     const elements=document.querySelectorAll('#'+id)
     if(elements.length!==1)return true
@@ -20,9 +20,10 @@ async function roomControls(p,joined=false){
     return !r.width||!r.height||r.left<-.5||r.right>innerWidth+.5||getComputedStyle(el).visibility==='hidden'
   }),ids)
   assert.deepEqual(invalid,[],'Missing, duplicated or off-screen adventure lobby controls')
+  assert.equal(await pageTab(p,3).getAttribute('id'),'mpGoChat')
   assert(await p.evaluate(()=>{
-    const [avatar,name,chat]=['mpAvatarBtn','mpName','mpGoChat'].map(id=>$(id).getBoundingClientRect())
-    return avatar.right<=name.left&&name.right<=chat.left&&name.top<chat.bottom&&avatar.top<name.bottom
+    const [avatar,name]=['mpAvatarBtn','mpName'].map(id=>$(id).getBoundingClientRect())
+    return avatar.right<=name.left&&name.top<avatar.bottom&&avatar.top<name.bottom
   }),'The shared nickname row overlaps or wraps')
   assert.equal(await p.isDisabled('#runCreate'),joined)
   if(!joined)assert(await p.isEditable('#mpName'))
@@ -162,7 +163,6 @@ async function standPair(a,b,ax,bx,y,z){
   },[i?ax:bx,y,z])))
 }
 
-// The same touch sequence runs through the relay and the Wi-Fi direct link.
 // This 13 m countertop has a clear lane: there is no wall to stop the leader.
 async function together(leader,follower){
   const phones=[leader,follower],both=fn=>Promise.all(phones.map(fn))
@@ -355,8 +355,7 @@ async function copyInvite(p,code,invite){
   assert.match(invite,/^[a-f0-9]{16}$/)
   assert.equal(url.searchParams.get('run'),code+'.'+invite)
   assert.equal(url.searchParams.get('openExternalBrowser'),'1')
-  assert(!url.searchParams.has('runWifi'))
-  assert(!url.searchParams.has('room'),'An adventure invite must not join a regular room')
+  assert.deepEqual([...url.searchParams.keys()].sort(),['openExternalBrowser','run','v'])
   await tap(p,'runShare')
   await wait(p,()=>!!window.sharedInvite)
   assert.equal(await p.evaluate(()=>window.sharedInvite),url.href)
@@ -386,9 +385,7 @@ async function test(desk,a,b){
   const card=b.locator('#runRoomList a.mpRoomCard[href]')
   await card.waitFor({state:'visible'})
   const href=new URL(await card.evaluate(el=>el.href)),shared=new URL(link)
-  for(const key of ['run','runWifi','openExternalBrowser','v']){
-    assert.equal(href.searchParams.get(key),shared.searchParams.get(key))
-  }
+  assert.deepEqual([...href.searchParams],[...shared.searchParams])
   const details=await card.innerText()
   assert(details.includes(code)&&details.includes('Host')&&details.includes('我家'),details)
   assert.match(details,/1\s*\/\s*4/)
@@ -587,9 +584,20 @@ async function test(desk,a,b){
   await wait(desk,()=>pcStatus().online===0&&pcStatus().rooms.length===0)
   await both(p=>wait(p,()=>!RunCrew.connected&&G.phase==='menu'&&!HomeRun.active&&!document.body.classList.contains('runTogether')))
   await both(p=>roomControls(p))
+  assert(await b.isHidden('#lobbyHub'))
+  await pageTab(b,3).tap()
+  assert.equal(await pageTab(b,3).getAttribute('aria-pressed'),'true')
+  await b.waitForSelector('#lobbyHub #perfectSection')
+  await b.waitForSelector('#lobbyHub #mpChatWrap')
+  assert(await b.isHidden('#runOnline'))
+  assert.equal(await b.evaluate(()=>RunCrew.connected),false)
+  await pageTab(b,0).tap()
+  await b.waitForSelector('#runCreate')
+  assert(await b.isHidden('#lobbyHub'))
+  await roomControls(b)
   await b.tap('#gameShelf button[data-game="battle"]')
   await b.waitForSelector('#mpCreate')
-  assert(await b.isVisible('#mpAvatarBtn')&&await b.isVisible('#mpGoChat'))
+  assert(await b.isVisible('#mpAvatarBtn')&&await pageTab(b,3).isVisible())
   assert.equal(await b.inputValue('#mpName'),'Guest')
   assert(await b.isHidden('#runCreate'))
   assert.deepEqual(await both(readSolo),solo)
@@ -675,5 +683,4 @@ async function run(){
     server.close()
   }
 }
-module.exports={together}
 if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1})

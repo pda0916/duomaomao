@@ -36,6 +36,15 @@ await p.evaluate(()=>{
   $('mpChatLog').dispatchEvent(new CustomEvent('chatincoming',{detail:3}))
 })
 const cards=p.locator('.mpRoomCard')
+const hub=p.locator('nav [data-page="3"]')
+const checkHub=async battle=>{
+  await hub.tap()
+  for(const id of ['perfectSection','myBook','mpChatWrap','rankPanel'])assert(await p.isVisible('#lobbyHub #'+id))
+  assert.equal(await p.isVisible('#killTitle'),battle)
+  assert.equal(await p.isVisible('#perfectTitle'),!battle)
+  assert(!await p.isVisible('#mpSection'))
+  await shot(battle?'hub-battle':'hub-hide')
+}
 const game=async id=>{
   // The real directory renews active rooms while the user is deciding.
   await p.evaluate(()=>{for(const room of Object.values(mpRooms))room.ts=Date.now()})
@@ -44,7 +53,11 @@ const game=async id=>{
 assert(await p.locator('#adventureEntry').isEnabled())
 assert.match(await p.locator('#adventureEntry').innerText(),/小白大冒險\s*1-1\s*我家/)
 assert.equal(await p.getAttribute('#gameShelf [data-game=hide]','aria-pressed'),'true')
-assert(await p.isVisible('#perfectTitle')&&!await p.isVisible('#killTitle'))
+assert.equal(await hub.getAttribute('aria-controls'),'lobbyHub')
+assert.match(await hub.textContent(),/紀錄.*聊天/)
+assert.equal(await hub.getAttribute('data-unread'),'3')
+assert(!await p.isVisible('#lobbyHub'))
+assert.equal(await p.locator('#nearbyPanel,#wifiWait,#wifiSwitch').count(),0)
 for(const [width,height,visible] of [[320,510,1],[360,580,2],[390,675,2]]){
   await p.setViewportSize({width,height})
   await p.waitForTimeout(180)
@@ -56,7 +69,8 @@ for(const [width,height,visible] of [[320,510,1],[360,580,2],[390,675,2]]){
   assert(await p.evaluate(()=>{
     const panel=$('mpSection')
     const {left,right}=panel.getBoundingClientRect()
-    return panel.scrollWidth<=panel.clientWidth+1&&[...document.querySelectorAll('.mpRoomCard,.mpAvaRow,#mpGoChat,#quickMap')].every(el=>{
+    const nav=document.querySelector('.homeGrid nav')
+    return nav.scrollWidth<=nav.clientWidth+1&&panel.scrollWidth<=panel.clientWidth+1&&[...document.querySelectorAll('.mpRoomCard,.mpAvaRow,#quickMap')].every(el=>{
       const r=el.getBoundingClientRect()
       return r.left>=left&&r.right<=right&&(!el.classList.contains('mpRoomCard')||el.scrollWidth<=el.clientWidth+1)
     })
@@ -65,7 +79,7 @@ for(const [width,height,visible] of [[320,510,1],[360,580,2],[390,675,2]]){
   assert((await p.locator('#pcHealth').boundingBox()).y<(await p.locator('#mpCreate').boundingBox()).y)
 }
 await game('battle')
-assert(await p.isVisible('#killTitle')&&!await p.isVisible('#perfectTitle'))
+assert(!await p.isVisible('#lobbyHub'))
 assert.equal(await p.textContent('#mpRoomCount'),'（1）')
 assert.equal(await cards.count(),1)
 assert.match(await cards.first().innerText(),/小林/)
@@ -116,17 +130,17 @@ assert.equal(await p.locator('#mapChips .mapPick:visible').count(),19)
 assert.equal(await p.getAttribute('#catalogShuffle','aria-pressed'),'false')
 await game('hide')
 assert.equal(await p.getAttribute('#catalogShuffle','aria-pressed'),'true')
-await p.tap('nav [data-page="0"]')
+await checkHub(false)
 await p.evaluate(()=>{
   renderRanks({kind:'hide',page:0,total:4,rows:['小白','湯圓','小傑','阿明'].map((name,i)=>({name,rank:i+1,count:30-i*6}))})
-  $('perfectSection').scrollIntoView({block:'start'})
+  $('rankPanel').scrollIntoView({block:'start'})
 })
 await shot('ranks')
 await game('battle')
 await p.reload()
 await p.waitForSelector('#bootCover',{state:'detached',timeout:12000})
 assert.equal(await p.getAttribute('#gameShelf [data-game=battle]','aria-pressed'),'true')
-assert(await p.isVisible('#killTitle'))
+await checkHub(true)
 assert.deepEqual(errors,[])
 console.log('PASS compact lobby, map thumbnail, room counts, join, rejoin, bot seats, spectate, full, expiry, random map')
 }finally{await b.close()}

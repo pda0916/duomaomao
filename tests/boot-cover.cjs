@@ -12,7 +12,7 @@ async function scenario(browser,mode){
  const gate=new Promise(r=>release=r),arrived=new Promise(r=>arrive=r)
  const server=createServer(async(req,res)=>{
    const file=new URL(req.url,"http://localhost").pathname.slice(1)||"index.html"
-   if(!/^(index\.html|(?:vendor\/qr\.min|server\/home-run|[a-z-]+)\.(?:js|css)|assets\/[a-z0-9]+\.(?:pack|bin|json))$/.test(file))
+   if(!/^(index\.html|[a-z-]+\.(?:js|css)|assets\/[a-z0-9]+\.(?:pack|bin|json))$/.test(file))
      return res.writeHead(404).end()
    const src=path.join(root,file)
    if(!fs.existsSync(src))return res.writeHead(404).end()
@@ -70,7 +70,6 @@ async function scenario(browser,mode){
    assert(await p.isVisible("#bootCover"))
    assert.match(await p.innerText("#bootPercent"),/^\d{1,2}%$/)
    assert(!await p.evaluate(()=>!!window.assetBoot.ready))
-   if(invite)assert(new URL(p.url()).hash.startsWith("#invite="))
    const visible=selector=>p.locator(selector).evaluate(el=>{
      const r=el.getBoundingClientRect()
      return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&r.height>0
@@ -94,7 +93,8 @@ async function scenario(browser,mode){
      if(mode==="pack")assert.equal(requests.filter(f=>f==="assets/harbor.bin").length,done,"retry re-fetched a completed field")
    }
    await wait(()=>window.assetBoot.ready&&!document.querySelector("#bootCover"))
-   assert(await p.evaluate(()=>!!(window.gameReady&&window.GameAssets?.navigation&&window.Arena&&window.Wifi)))
+   assert(await p.evaluate(()=>!!(window.gameReady&&window.GameAssets?.navigation&&window.Arena&&window.WifiOffline)))
+   assert(await p.evaluate(()=>!window.Wifi&&!window.WifiGame&&!window.WifiLink&&!window.WifiQR&&!window.HomeRunWifi))
    const percents=await p.evaluate(()=>percentages)
    assert(percents.includes(100)&&percents.some(n=>n>0&&n<100),JSON.stringify(percents))
    assert.equal(new Set(requests.filter(f=>f.startsWith("assets/"))).size,41)
@@ -105,11 +105,11 @@ async function scenario(browser,mode){
      const {ids,light,material}=GameAssets.finishes
      return [new Set(ids).size,light.width,light.height,material.width,material.height]
    }),[19,1920,1536,1024,1024])
-   for(const file of ["detail-audio.js","scene-bank.js","water-bank.js","wifi.css","wifi-qr.js","vendor/qr.min.js","server/home-run.js"])
+   for(const file of ["detail-audio.js","scene-bank.js","water-bank.js","map-intro.css","wifi-offline.js","home-run-coop.js"])
      assert(requests.includes(file),"missing "+file)
    if(invite){
-     await wait(()=>!location.hash&&document.querySelector(".homeGrid").dataset.view==="3")
-     assert(!new URL(p.url()).searchParams.has("join"))
+     // Bookmarked links for the retired mode must still open the regular lobby.
+     assert.equal(await p.locator(".homeGrid").getAttribute("data-view"),"0")
      const count=requests.length
      assert(await p.evaluate(async()=>!!(await GameAssets.pack(GameAssets.extraFiles[0]))))
      assert.equal(requests.slice(count).filter(f=>f.endsWith(".pack")).length,0,"lost session-only pack")

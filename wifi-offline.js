@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  // Keep the installed app's worker URL and cache protocol across upgrades.
   const build = document.querySelector('meta[name="build-version"]').content;
   const scope = new URL("./", location.href).href;
   const script = new URL("wifi-sw.js?v=" + encodeURIComponent(build), scope);
@@ -68,10 +69,25 @@
     throw Error(failed);
   }
 
-  // 自動準備及手動重試共用同一個安裝工作。
+  // 首頁啟動、回到前景及恢復連線時共用同一個安裝工作。
   async function prepare() {
     if (!pending) pending = install().finally(() => { pending = null; });
     return pending;
   }
   window.WifiOffline = { prepare, ready };
+  if (!window.isSecureContext || !("serviceWorker" in navigator)) return;
+  window.assetBoot.whenReady(() => {
+    // The startup download has already verified the scripts, maps and audio.
+    // Complete the offline shell without blocking the lobby or starting a second map download.
+    let saved = false;
+    async function saveShell() {
+      if (saved || pending || document.hidden || navigator.onLine === false || window.mpLobbyPaused) return;
+      try { saved = await prepare(); }
+      catch { /* Storage can be unavailable in an embedded browser. Retry on return. */ }
+    }
+    window.addEventListener("online", saveShell);
+    window.addEventListener("pageshow", saveShell);
+    document.addEventListener("visibilitychange", saveShell);
+    setTimeout(saveShell, 0);
+  });
 })();
