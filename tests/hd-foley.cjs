@@ -101,6 +101,22 @@ async function examine(){
   d.reset();
   for(let i=0;i<4;i++){now+=.4;d.cue("star",.1*i)}
   check(osc.length===4,"star combo");
+  // A running jump can trigger another local step on the very next frame.
+  // Treat both contacts as one, including a metal deck on a non-metal map.
+  for(const id of ["harbor","marvelspace","home"]){
+    d.reset();currentBase=id;now+=.5;events.length=0;
+    if(id==="home")MESH_COLLIDERS.push({minX:-1,maxX:1,minZ:-1,maxZ:1,maxY:0,footing:"metal"});
+    check(d.cue("land",1)&&events.length===1&&events[0].key==="metal"&&events[0].rate<.8,id+" metal strike");
+    now+=.033;
+    check(d.cue("step")&&events.length===1,id+" doubled up footfall");
+    now+=.16;
+    check(d.cue("step")&&events.length===2&&events[1].rate>.95,id+" normal stride");
+    MESH_COLLIDERS.length=0;
+  }
+  d.reset();events.length=0;currentBase="onepiece";
+  d.cue("land",1);
+  check(events.length===2&&events.every(e=>e.key==="wood"),"wood landing lost its second contact");
+  d.reset();currentBase="home";
   prefs.motionVolume=0;d.apply();
   check(!d.cue("step"),"mute failed");
   prefs.motionVolume=100;d.apply();

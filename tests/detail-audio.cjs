@@ -35,6 +35,12 @@ async function run(){
         d.cue("step");d.cue("step")
         check(events.at(-1)[0]!==events.at(-2)[0],base+" repeated")
       }
+      d.reset();currentBase="marvelhq"
+      const beforeLand=events.length
+      check(d.cue("land",1)&&d.cue("step")&&events.length===beforeLand+1,"fallback metal landing")
+      d.reset()
+      check(d.cue("step")&&events.length===beforeLand+2,"metal cooldown after reset")
+      currentBase="park"
       MESH_COLLIDERS.push({minX:1,maxX:1.5,minY:0,maxY:2,minZ:-2,maxZ:2})
       check(d.occlusion(3,.38,0)>.5&&!d.occlusion(-3,.38,0),"occlusion")
       d.reset()

@@ -164,7 +164,7 @@
     const state=mix={ctx,bus,master,bass,body,clarity,air,buffer:null,voices:new Set(),airVoices:new Set(),sequence:{},walls:new Map(),
       windowEnd:0,queries:0,nextTick:0,duckTo:1,duckEnd:0,nextShot:0,nextRemote:0,kills:0,lastKill:-20,
       danger:0,beat:0,steps:0,stride:0,head:null,ot:false,tracks:new WeakMap(),
-      footAt:0,impactAt:0,flyAt:0,airAt:0,starAt:-20,stars:0};
+      footAt:0,metalStepAt:0,impactAt:0,flyAt:0,airAt:0,starAt:-20,stars:0};
     apply();
     prepareHD(state);
     try{
@@ -215,7 +215,7 @@
     mix.voices.clear();mix.airVoices.clear();mix.walls.clear();
     mix.air.frequency.cancelScheduledValues(mix.ctx.currentTime);
     mix.air.frequency.value=Math.min(20000,(mix.ctx.sampleRate||44100)*.47);
-    Object.assign(mix,{tracks:new WeakMap(),footAt:0,airAt:0,impactAt:0,flyAt:0,
+    Object.assign(mix,{tracks:new WeakMap(),footAt:0,metalStepAt:0,airAt:0,impactAt:0,flyAt:0,
       starAt:-20,stars:0,wet:null,near:false,pressureEnd:0});
     Object.assign(mix,{nextShot:0,nextRemote:0,duckTo:1,duckEnd:0,beat:0,danger:0,kills:0,lastKill:-20,steps:0,nextTick:0,ot:false,head:null});
     mix.bus.music.gain.setTargetAtTime(1,mix.ctx.currentTime,.055);
@@ -255,6 +255,7 @@
       voices.delete(src);src.disconnect();g.disconnect();panner?.disconnect();
       if(node!==src)node.disconnect();
     };
+    return g.gain;
   }
   function sample(name,level,rate=1,delay=0,pan=0,bus="motion",cut=0,alternate=name){
     const s=mix;
@@ -267,9 +268,9 @@
     const source=s.ctx.createBufferSource(),at=s.ctx.currentTime+delay;
     source.buffer=bank.buffer;
     source.playbackRate.value=rate*(1+((n*7)%11-5)*.007);
-    link(source,bus,level,pan,at,0,cut);
+    const gain=link(source,bus,level,pan,at,0,cut);
     source.start(at,start+bank.pad,length);
-    return true;
+    return gain;
   }
   function chirp(hz,to,length,level,delay=0,bus="motion",pan=0){
     const {ctx,voices}=mix;
@@ -383,12 +384,23 @@
     switch(name){
       case "land":case "step":{
         const mat=surface(),land=name==="land",weight=clamp(v);
+        // The stride timer can expire in the air. Count touchdown as that footfall.
+        if(!land&&mat==="metal"&&s.ctx.currentTime<s.metalStepAt)break;
         const volume=land?.28+.5*weight:.28,pan=land?0:(++s.stride%2?.12:-.12);
         const clip=stepClip(mat);
-        sample(clip,volume,(land?.86:1)*(mat==="stone"?.82:1),0,pan);
+        const plate=land&&mat==="metal";
+        if(plate){
+          // One muted strike, filtered before the room reflections on both banks.
+          const gain=sample(clip,volume*.62,.72,0,0,"motion",1650);
+          if(gain){
+            const now=s.ctx.currentTime;
+            gain.setTargetAtTime(0,now+.065,.10);
+            s.metalStepAt=now+.12;
+          }
+        }else sample(clip,volume,(land?.86:1)*(mat==="stone"?.82:1),0,pan);
         if(pool(playerPos))sample("splash",land?.37:.21,land?.91:1.17,.013,pan);
         if(land&&weight>.23)chirp(203,65,.14,.11*weight);
-        if(land&&weight>.65)sample(clip,volume*.32,1.04,.072,-.14);
+        if(land&&!plate&&weight>.65)sample(clip,volume*.32,1.04,.072,-.14);
         break;
       }
       case "jump":case "double":

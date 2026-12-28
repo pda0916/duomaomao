@@ -68,7 +68,7 @@
   // Bootstrap HTML and game-assets.js are already running at this point.
   const modules=[
     ["arena.js",8571,"82e346760b856b6134cddcdbd21a8ab9e1fd90e13a21147a3bb4d50aaa477c8f"],
-    ["wifi.js",43973,"1ce5a458a02a1bd4f9d028107d0b35c2a621e7019bea6cca17369234417ee37d"],
+    ["wifi.js",43973,"f5f244ad6cd624f9d6d42ca4a2e41c3c767c51b2ccf2f33ca34bd79f973bfe76"],
     ["wifi-game.js",19128,"8077ad382bdde0c6cd08ccb03371d892978460aae59275b55cd614c137028857"],
     ["wifi-link.js",11583,"050aed664591af97d0712c1cc7ee6badbc9769546f6e9af7ccdb97b033467777"],
     ["wifi-qr.js",4312,"38f8558f97a9e74c3a1089e00fbe5cefbbd2b30168294078d29481f1dd246451"],
@@ -78,7 +78,7 @@
     ["scene-audio.js",18385,"e7523e3754ca6f6521ce741c5d7e23c6780f5fa8726edf2e3118b75eec92a999"],
     ["scene-bank.js",2041936,"7fb3f3b215a1e356d3eda83f985fdbe639337240b181a73a5dcf88f31d58f8af"],
     ["water-bank.js",514030,"730a837b5129216969a992812fcbda8f9cac77a3b9ca32045d5eab4ec77e45b1"],
-    ["detail-audio.js",253060,"35b1665c22d21ea55c160f41aefd63b5066360ccb40913780dc5830d4654d7f4"],
+    ["detail-audio.js",253658,"bf6dd518417db3af0bd0ba92419b3e9d0b1e1c394002a3c392e3ab1befd1d415"],
     ["home-run-art.js",38781,"5f70ab8b9ef5bcc1cbc137a5f64fc7d6bbaec8283d86636e88db3627288194da"],
     ["home-run.js",149326,"7b43cd471d6ea2ac7fe943194b1bc3e97a81f796b3b7785cab1a0204be92b0b4"],
     ["home-run-link.js",5234,"55e2bd27194ee33b29f0a64fb0f364c35690ffa7ab917c7e5b8bc5627d056e7a"],
