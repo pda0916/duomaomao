@@ -47,7 +47,7 @@ async function test(){
       send(data,motion){this.log.push({...JSON.parse(data),motion:!!motion})},
       request(op,params={}){
         this.last=now
-        const rules=op==='create'||op==='join'?2:undefined
+        const rules=op==='create'||op==='join'?3:undefined
         handle(this,JSON.stringify({run:this.challenge,name,op,rules,...params}))
       },
       latest(type='room'){return this.log.findLast(m=>m.type===type)}
@@ -65,7 +65,7 @@ async function test(){
   assert.equal(a.log.length,0)
   a.request('create',{level:19})
   const {code,me:aid}=a.latest()
-  assert.equal(a.latest().rules,2)
+  assert.equal(a.latest().rules,3)
   for(const op of ['create','join']){
     const old=connect('舊版')
     old.request(op,{rules:undefined,level:1,code})
@@ -160,12 +160,12 @@ async function test(){
   assert(!a.latest('shot'))
   d.request('shot',shot)
   assert.deepEqual(a.latest('shot'),{...shot,id:d.latest().me,type:'shot',motion:false})
-  b.request('kill',{round,index:14})
-  b.request('kill',{round,index:13})
-  a.request('kill',{round,index:13})
+  b.request('kill',{round,index:21})
+  b.request('kill',{round,index:20})
+  a.request('kill',{round,index:20})
   assert.equal(d.log.filter(m=>m.type==='kill').length,1)
   assert.equal(d.latest('kill').id,bid)
-  d.request('sync');assert.deepEqual(d.latest().killed,[13])
+  d.request('sync');assert.deepEqual(d.latest().killed,[20])
   d.request('out',{round})
   assert.equal(b.latest('out').id,d.latest().me)
   d.request('take',{...star,index:1})
@@ -269,8 +269,12 @@ async function test(){
       const claims=other.log.filter(m=>m.type==='take'&&m.kind===kind)
       assert.deepEqual(claims.map(m=>m.index),Array.from({length:count},(_,i)=>i))
     }
+    for(let index=0;index<=level+2;index++)host.request('kill',{round:1,index})
+    const kills=other.log.filter(m=>m.type==='kill')
+    assert.deepEqual(kills.map(m=>m.index),Array.from({length:level+2},(_,i)=>i))
     other.request('sync')
     assert.equal(other.latest().taken.length,10+n)
+    assert.equal(other.latest().killed.length,level+2)
     host.request('leave');other.request('leave')
   }
   assert.equal(runs.status().length,0)

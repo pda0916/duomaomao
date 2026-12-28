@@ -47,9 +47,19 @@ async function run(){
     const session=await p.context().newCDPSession(p)
     const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
     const tap=id=>p.locator('#'+id).tap()
-    const game=async name=>{
+    const game=async (name,action='runSolo')=>{
       await p.locator('#gameShelf button[data-game='+name+']').tap()
-      if(name==='adventure')await tap('runSolo')
+      if(name!=='adventure')return
+      await p.waitForSelector('#runSolo')
+      assert.equal(await p.getAttribute('#adventureEntry','aria-pressed'),'true')
+      for(const n of [0,1,2,3]){
+        const button=p.locator('nav [data-page="'+n+'"]')
+        assert(await button.isVisible())
+        assert.equal(await button.getAttribute('aria-pressed'),String(n===1))
+      }
+      assert(await p.isHidden('#runPicker')&&await p.isHidden('#soloBattle'))
+      assert(await p.isHidden('#btnHideMode')&&await p.isHidden('#mpSection'))
+      await tap(action)
     }
     const step=(count=1)=>p.evaluate(count=>{
       for(let i=0;i<count;i++){lastT=performance.now()-1000/60;animate()}
@@ -538,13 +548,19 @@ async function run(){
       if(map==='home')await p.evaluate(()=>selectMap('home'))
       const lobby=await original()
       assert.equal(lobby[2],map)
+      // Saved progress is opt-in. The main button still opens 1-1 without a picker.
       await game('adventure')
+      await p.waitForFunction(()=>window.HomeRun?.active&&G.phase==='play')
+      assert.equal(await p.evaluate(()=>runState().number),1)
+      assert(await p.isHidden('#runPicker'))
+      await quit()
+      await game('adventure','runContinue')
       await p.waitForSelector('#runPicker',{state:'visible'})
       for(const id of ['runHome','runOffice','runCancel'])await target(id)
       await tap('runCancel')
       assert(await p.isHidden('#runPicker')&&await p.isVisible('#gameShelf'))
       assert.deepEqual(await original(),lobby)
-      await game('adventure')
+      await game('adventure','runContinue')
       await tap('runOffice')
       await p.waitForFunction(()=>window.HomeRun?.active&&G.phase==='play')
       const office=await step(2)

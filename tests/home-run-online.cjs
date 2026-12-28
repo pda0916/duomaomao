@@ -8,6 +8,16 @@ const {boot,read,args}=require('../server/run.cjs')
 const {testKey,namespace,relay,mobile}=require('./room-rematch.cjs')
 
 const tap=(p,id)=>p.locator('#'+id).tap()
+const pageTab=(p,n)=>p.locator('nav [data-page="'+n+'"]')
+async function coOp(p){
+  await tap(p,'adventureEntry')
+  await p.waitForSelector('#runSolo')
+  assert.equal(await pageTab(p,1).getAttribute('aria-pressed'),'true')
+  await pageTab(p,0).tap()
+  await p.waitForSelector('#runCreate')
+  assert.equal(await pageTab(p,0).getAttribute('aria-pressed'),'true')
+  assert.equal(await p.locator('#runStage option:enabled').count(),19)
+}
 const wait=(p,fn,arg)=>p.waitForFunction(fn,arg,{timeout:23000,polling:65})
 const readSolo=p=>p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('homeRun.course.'))
   .sort().map(k=>[k,localStorage.getItem(k)]))
@@ -24,9 +34,7 @@ async function phone(browser,broker,name,viewport,errors){
   })
   // An existing solo record must not be consumed or replaced by co-op.
   await p.evaluate(()=>localStorage.setItem('homeRun.course.1',JSON.stringify({won:false,stars:2})))
-  await tap(p,'adventureEntry')
-  await tap(p,'runTeam')
-  await p.waitForSelector('#runCreate')
+  await coOp(p)
   return p
 }
 
@@ -175,8 +183,10 @@ async function copyInvite(p,code,invite){
 async function test(desk,a,b){
   const both=fn=>Promise.all([fn(a),fn(b)])
   const solo=await both(readSolo)
-  assert.equal(await a.locator('#runStage option').count(),19)
-  assert.equal(await a.locator('#runStage option:enabled').count(),1)
+  assert.equal(await a.inputValue('#runStage'),'1')
+  await a.selectOption('#runStage','19')
+  assert.equal(await a.inputValue('#runStage'),'19')
+  await a.selectOption('#runStage','1')
   await holdClaim(a,'star',6)
   await holdClaim(b,'ammo',1)
   await tap(a,'runCreate')
@@ -350,14 +360,33 @@ async function test(desk,a,b){
   await wait(desk,()=>pcStatus().online===0&&pcStatus().rooms.length===0)
   await both(p=>wait(p,()=>!RunCrew.connected&&G.phase==='menu'&&!HomeRun.active&&!document.body.classList.contains('runTogether')))
   assert.deepEqual(await both(readSolo),solo)
-  await both(async p=>{
-    await tap(p,'adventureEntry')
-    await tap(p,'runTeam')
-    assert.equal(await p.locator('#runStage option:enabled').count(),3)
-    assert.equal(await p.inputValue('#runStage'),'3')
-    await tap(p,'runClose')
-  })
-  console.log('PASS next stage, revived teammate wins, return to waiting room, host succession, cleanup and saved co-op unlocks')
+  console.log('PASS next stage, revived teammate wins, return to waiting room, host succession and cleanup')
+
+  // Skipping straight to the final map must not require solo clears, nor
+  // unlock anything in the solo save for either the host or their guest.
+  await both(coOp)
+  await pageTab(a,2).tap()
+  const maps=a.locator('#runMapList [data-course]')
+  await maps.first().waitFor({state:'visible'})
+  assert.equal(await maps.count(),19)
+  await a.tap('#runMapList [data-course="19"]')
+  await a.waitForSelector('#runCreate')
+  assert.equal(await pageTab(a,0).getAttribute('aria-pressed'),'true')
+  assert.equal(await a.inputValue('#runStage'),'19')
+  await tap(a,'runCreate')
+  await wait(a,()=>RunCrew.room?.phase==='lobby'&&RunCrew.room.level===19)
+  const finaleRoom=b.locator('#runRoomList .mpRoomCard').filter({hasText:await a.innerText('#runRoomCode')})
+  await finaleRoom.waitFor({state:'visible'})
+  assert.match(await finaleRoom.innerText(),/無限城/)
+  await finaleRoom.tap()
+  await both(p=>wait(p,()=>RunCrew.room?.people.length===2&&RunCrew.room.level===19))
+  await tap(a,'runStart')
+  await both(p=>playing(p,19))
+  assert.deepEqual(await both(p=>p.evaluate(()=>currentBase)),['infinity','infinity'])
+  await both(async p=>{await tap(p,'configBtn');await tap(p,'menuBack')})
+  await wait(desk,()=>pcStatus().online===0&&pcStatus().rooms.length===0)
+  assert.deepEqual(await both(readSolo),solo)
+  console.log('PASS direct selection of all 19 stages, final map launch on two phones, no solo progress required')
 }
 
 async function run(){

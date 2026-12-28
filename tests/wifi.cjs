@@ -22,10 +22,10 @@ assert([share,offline,radar].filter(Boolean).length<=1,"Select one pairing metho
 
 // Playwright intercepts every socket before it leaves the browser. Forward
 // QoS 0 data only within the same simulated broker and exact subscribed topic.
-function broker(){
+function broker({adventure=false}={}){
  const clients=new Map(),packets=[],publications=new Set(),dropped=new Set()
  const build=doc.match(/name="build-version" content="([^"]+)"/)[1]
- const discovery="duomaomao/pda0916/radar/"+build+"/"
+ const discovery="duomaomao/pda0916/radar/"+build+(adventure?"/adventure/":"/")
  let invitations=0,asks=0,responses=0
  function route(ws,page){
    const client={page,topics:new Set()}
@@ -33,6 +33,12 @@ function broker(){
    ws.onClose(()=>{clients.delete(ws);ws.close().catch(()=>{})})
    ws.onMessage(packet=>{
      assert(Buffer.isBuffer(packet))
+     // The adventure test opens the normal front page before switching to
+     // Wi-Fi. Reject online lobby sockets: no central game server is present.
+     if(adventure&&packet[0]===0x10&&packet.includes("duomaomao-disc-")){
+       clients.delete(ws)
+       return ws.close().catch(()=>{})
+     }
      packets.push(packet)
      let i=1,size=0
      for(let mul=1;;mul*=128){
@@ -71,7 +77,7 @@ function broker(){
          if(client.nearby){
            // Keep unsolicited discovery probes out of QR/link tests. Their
            // signalling and privacy assertions still inspect the entire wire.
-           if(!radar)return
+           if(!radar&&!adventure)return
            const body=packet.subarray(i)
            assert.match(body.toString("utf8",0,20),/^[0-9a-f]{20}$/)
            assert.equal(body[20],4,"Missing uncompressed P-256 public key")
@@ -116,9 +122,9 @@ function broker(){
  },async check(pages,secret){
    await closed(null,true)
    const traffic=Buffer.concat(packets)
-   if(radar){
+   if(radar||adventure){
      assert(asks>0&&responses>0,"Missing discovery handshake")
-     const room=await pages[0].evaluate(()=>mp.roomCode)
+     const room=await pages[0].evaluate(adventure=>adventure?RunCrew.room.code:mp.roomCode,adventure)
      assert(!traffic.includes('"'+room+'"'),"Plaintext room number on broker")
      for(const p of pages)assert(!traffic.includes(await p.evaluate(()=>mpName())),"Plaintext player name on broker")
    }else{
@@ -662,4 +668,5 @@ async function run(){
   throw e
  }finally{await browser.close()}
 }
-run().catch(e=>{console.error(e.stack?.slice(0,750));process.exitCode=1})
+module.exports={broker,doc,fileNames}
+if(require.main===module)run().catch(e=>{console.error(e.stack?.slice(0,750));process.exitCode=1})

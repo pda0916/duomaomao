@@ -4,8 +4,7 @@
 window.createRunDesk=function(options){
   "use strict";
   const {limit,busy,offer,drop,change}=options;
-  const rooms=new Map(),maxPlayers=4,rules=2;
-  const patrols=[0,3,4,5,6,7,8,9,10,11,12,13,11,11,11,12,12,12,13,14];
+  const rooms=new Map(),maxPlayers=4,rules=3;
   // Match the zero-based r.items and r.pickups arrays for each course.
   const stars=10,ammo=[0,3,3,3,3,3,4,4,4,4,5,5,5,5,5,5,5,5,6,5];
   const int=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
@@ -188,7 +187,8 @@ window.createRunDesk=function(options){
       return broadcast(r,{type:"shot",id,round,from:m.from,dir:m.dir},p);
     }
     if(m.op==="kill"){
-      if(!int(m.index,0,patrols[r.level]-1)||r.killed.has(m.index))return;
+      // Each course has two more patrols than its level, indexed from zero.
+      if(!int(m.index,0,r.level+1)||r.killed.has(m.index))return;
       r.killed.add(m.index);r.rev++;
       return broadcast(r,{type:"kill",id,round,index:m.index},p);
     }

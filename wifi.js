@@ -233,7 +233,7 @@
   function loadQR(){
     if(window.WifiQR&&window.WifiQRCodec)return Promise.resolve();
     if(!qrLoad)qrLoad=Promise.all(["vendor/qr.min.js","wifi-qr.js"].map(file=>new Promise((ok,fail)=>{
-      const script=document.createElement("script");script.src=file+"?v=1219-405";
+      const script=document.createElement("script");script.src=file+"?v=1219-406";
       script.onload=ok;script.onerror=()=>fail(Error("無法載入掃碼工具，請先連上網路儲存離線遊戲。"));
       document.head.append(script);
     }))).catch(e=>{qrLoad=null;throw e});
@@ -723,7 +723,8 @@
     }else note(isGame()?"已在 Wi-Fi 房間。":"要切換至 Wi-Fi，請先退出原本的多人房間。");
     render();
   }
-  window.Wifi={select,pauseRadar,standby,quiet:()=>selected&&!pcSession&&(!mp.roomCode||isGame())};
+  window.Wifi={select,pauseRadar,standby,quiet:()=>selected&&!pcSession&&(!mp.roomCode||isGame()),
+    discovery:{describe:discoveryDescription,decode,gather:gatherLocal}};
   new MutationObserver(schedule).observe(el("mpPlayers"),{childList:true,subtree:true,characterData:true});
   new MutationObserver(schedule).observe(el("mpRoomMapName"),{childList:true});
   window.addEventListener("wifigameready",()=>{

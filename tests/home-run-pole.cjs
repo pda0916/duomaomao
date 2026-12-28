@@ -42,7 +42,7 @@ async function test(browser,width,height){
   await p.waitForFunction(()=>window.gameReady)
   const session=await p.context().newCDPSession(p)
   const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
-  const tap=async id=>{await p.tap('#'+id);if(id==='adventureEntry')await p.tap('#runSolo')}
+  const tap=id=>p.tap('#'+id)
   async function target(id){
     return p.evaluate(id=>{
       const el=$(id),r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2
@@ -145,7 +145,9 @@ async function test(browser,width,height){
     return s
   }
   await tap('adventureEntry')
+  await tap('runSolo')
   await p.waitForFunction(()=>window.HomeRun?.active)
+  assert.equal(await p.evaluate(()=>runState().foes.length),3)
   const climb=await target('btnClimb')
   // An off-center approach must not send the player sliding past the pole.
   await launch(false,.18)
@@ -187,21 +189,20 @@ async function test(browser,width,height){
   for(let i=0;i<2;i++){
     const before=await step()
     assert.deepEqual([before.number,before.score,before.lives],[2,5000,3])
+    assert.equal(before.foes,4)
     verifyStock(2,before.ammo)
     stock.set(3,(await summit(10000,4)).ammo)
     await tap(i===0?'btnAgain':'runNext')
   }
   const maps=['park','canyon','yangmei','market','taipei',
     'harbor','bunker','marvelhq','marvelcity','marvelspace','vale','onepiece','budokai','sanctuary','hunter','mugen','infinity']
-  let previousFoes=0
   for(const [index,map] of maps.entries()){
     const n=index+3
     const s=await step(3)
     assert.deepEqual([s.number,s.map,s.phase,s.stars],[n,map,'play',10])
     verifyStock(n,s.ammo,[14,15,18,19].includes(n))
     assert.deepEqual([s.score,s.lives],[(n-1)*5000,3+Math.floor((n-1)/2)])
-    assert(s.boxes>0&&(n<=11?s.foes>previousFoes:s.foes>=11),JSON.stringify(s))
-    previousFoes=s.foes
+    assert(s.boxes>0&&s.foes===n+2,JSON.stringify(s))
     for(const id of ['btnAction','btnJump','btnClimb'])await target(id)
     await tap('configBtn')
     const paused=await step()
@@ -225,6 +226,8 @@ async function test(browser,width,height){
   assert(await p.isHidden('#runHUD'))
   for(const [choice,number,score,lives] of [['runOffice',2,5000,3],['runCourse7',7,30000,6],['runCourse19',19,90000,12],['runLoop',1,95000,12]]){
     await tap('adventureEntry')
+    await tap('runContinue')
+    await p.waitForSelector('#runPicker[open]')
     for(let n=3;n<=19;n++)assert(await p.isVisible('#runCourse'+n))
     await p.locator('#'+choice).scrollIntoViewIfNeeded()
     await target(choice)
@@ -244,6 +247,8 @@ async function test(browser,width,height){
     localStorage.setItem('homeRun.course.1',JSON.stringify(save))
   })
   await tap('adventureEntry')
+  await tap('runContinue')
+  await p.waitForSelector('#runPicker[open]')
   assert(await p.isHidden('#runLoop'))
   assert(await p.isDisabled('#runCourse9'))
   assert.equal(await p.locator('#runPicker .runChoice').count(),19)
@@ -255,8 +260,11 @@ async function test(browser,width,height){
   await tap('configBtn')
   await tap('menuBack')
   await tap('adventureEntry')
-  await tap('runHome')
+  await tap('runSolo')
+  await p.waitForFunction(()=>window.HomeRun?.active)
   const fresh=await step(4)
+  assert.equal(fresh.number,1)
+  assert(await p.isHidden('#runPicker'))
   assert.deepEqual([fresh.score,fresh.lives,fresh.onPole,fresh.climb,fresh.ammo],[0,3,false,false,0])
   await forward(true)
   const moving=await step(6)

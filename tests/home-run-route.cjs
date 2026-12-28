@@ -108,7 +108,7 @@ async function run(){
           throw Error("Missed checkpoint respawn "+playerPos.toArray())
       }
     })
-    const tap=async id=>{await p.tap('#'+id);if(id==='adventureEntry')await p.tap('#runSolo')}
+    const tap=async id=>p.tap('#'+id)
     // Every selectable course must have an input-only route to the top at both frame rates.
     // Keep fixed-position contact checks separate from these full playthroughs.
     const traverse=async (fps,branch='direct')=>p.evaluate(({fps,branch})=>{
@@ -429,13 +429,13 @@ async function run(){
         go('w',3.34,'jump');rest();go('a',-7.25);rest();fire(2)
         go('w',2.87);go('w',.79,'jump');rest();checkpoint(1);fire(3);fire(4)
         go('w',-.53);go('w',-1.68,'jump');go('w',-4.14,'jump');rest();checkpoint(2);fire(5)
-        go('d',-5.31);go('d',-3.42,'jump');rest();go('s',-2.69);rest();checkpoint(3)
+        go('d',-5.31);fire(13);go('d',-3.42,'jump');rest();go('s',-2.69);rest();checkpoint(3)
         go('d',-1.67);rest();climbUp();fire(6);fire(7)
         go('d',-.06,'jump');rest();go('d',1.16);go('d',3.39,'jump');rest();checkpoint(4);fire(8)
         go('w',-3.25);go('w',-4.33,'jump');go('w',-5.84,'jump');rest();rest();fire(9);fire(10)
         go('d',4.15);go('d',5.92,'jump');rest();go('d',6.33);go('d',7.52,'jump');rest();go('d',7.96)
       }else if(r.number===13){
-        go('w',9.14);fire(0)
+        go('w',9.14);fire(0);fire(11)
         go('w',7.46);fire(1);go('w',7.27);go('w',5.92,'jump');go('w',2.66,'jump');rest();checkpoint(1)
         fire(2);fire(3);go('a',-2.60);rest()
         go('a',-3.12);go('a',-4.91,'jump');rest();fire(4);go('a',-5.57);go('a',-7.70,'jump');rest();checkpoint(2)
@@ -446,7 +446,7 @@ async function run(){
         go('d',-3.08);go('d',-1.93,'jump');go('d',-.1,'jump');rest();rest();checkpoint(5);go('w',-5.60);fire(10,-.08)
         go('w',-5.98);go('w',-7.51,'jump');go('w',-9.56,'jump');rest();rest();rest();go('w',-10.33)
       }else if(r.number===14){
-        go('w',5.53);rest();fire(0,-.08);go('w',4.20);rest();rest();checkpoint(1);fire(1,-.08)
+        go('w',5.53);rest();fire(0,-.08);fire(14,-.08);go('w',4.20);rest();rest();checkpoint(1);fire(1,-.08)
         go('w',3.48);go('w',1.79,'jump');rest();fire(2);go('w',1.12);go('w',-.08,'jump');go('w',-1.57,'jump');rest();rest();checkpoint(2);fire(3)
         go('d',-2.87);go('d',-1.66,'jump');go('d',-.10,'jump');rest();rest();checkpoint(3)
         go('w',-2.10);rest();climbUp();fire(4,-.08);fire(5)
@@ -460,7 +460,7 @@ async function run(){
         go('w',9.49);go('w',7.48,'jump');rest();fire(3,-.08);go('w',6.92);go('w',4.74,'jump');rest();rest()
         go('w',3.64);rest();checkpoint(2)
         climbUp();fire(4);fire(5);go('d',-7.65);rest();go('w',.16);rest();checkpoint(3);go('d',-7.03);fire(6,-.08)
-        go('d',-6.61);go('d',-5.54,'jump');go('d',-3.28,'jump');rest();rest();rest();checkpoint(4);fire(7);fire(8);fire(9)
+        go('d',-6.61);go('d',-5.54,'jump');go('d',-3.28,'jump');rest();rest();rest();checkpoint(4);fire(7);fire(8);fire(14);fire(9)
         go('d',1.85);rest();fire(10);go('w',-3.49);go('w',-5.14,'jump');rest();rest();checkpoint(5)
         go('w',-6.10);rest();climbUp();go('w',-6.82);rest();go('d',3.09);rest();go('w',-8.21);rest()
         go('a',2.86);rest();climbUp();go('a',2.22);rest();fire(11);go('a',1.52,'jump');rest();rest();rest()
@@ -468,7 +468,7 @@ async function run(){
 
       }else if(r.number===16){
         go('w',1.31);fire(0);fire(1);go('w',-2.37);rest()
-        go('d',-7.93);go('d',-6.71,'jump');go('d',-5.05,'jump');rest();rest();rest()
+        go('d',-7.93);go('d',-6.71,'jump');go('d',-5.05,'jump');rest();rest();rest();fire(12)
         go('w',-5.03);rest();fire(3);go('w',-6.39);rest();checkpoint(1)
         climbUp();go('w',-7.44);rest();checkpoint(2)
         go('s',-6.73);go('s',-6.05,'jump');advance(Math.ceil(fps*1.1))
@@ -479,7 +479,7 @@ async function run(){
         checkpoint(4);go('s',1.29)
       }else if(r.number===17){
         go('w',6.34,'jump');go('w',5.25,'jump');rest();rest();rest();fire(0)
-        go('w',4.65);go('w',3.14,'jump');rest();rest()
+        go('w',4.65);go('w',3.14,'jump');rest();rest();fire(12,-.08)
         go('w',.85,'jump');rest();rest();fire(2)
         go('w',-2.29);rest();fire(3);go('w',-4.54);rest();checkpoint(1)
         climbUp();go('w',-6.10);rest();checkpoint(2)
@@ -495,13 +495,13 @@ async function run(){
         go('w',-3.27);rest();checkpoint(2);go('a',8.12);rest()
         go('a',6.81,'jump');go('a',5.11,'jump');rest();rest();rest()
         go('w',-5.1);rest();fire(6);go('w',-6.8);rest();checkpoint(3);fire(7);fire(8)
-        go('a',-.60);rest();checkpoint(4);fire(9);fire(10);fire(11)
+        go('a',-.60);rest();checkpoint(4);fire(9);fire(10);fire(11);fire(16)
         go('s',-2.88);go('s',-1.61,'jump');rest();rest();fire(12)
         go('s',2.36)
       }else if(r.number===19){
         go('a',-1.48,'jump');go('a',-2.87,'jump');rest();rest();rest();fire(0);fire(1)
         go('w',4.16,'jump');go('w',2.28,'jump');rest();rest();rest()
-        go('w',-.13);rest();fire(2);go('w',-1.58);rest();checkpoint(1);fire(3)
+        go('w',-.13);rest();fire(2);go('w',-1.58);rest();checkpoint(1);fire(3);fire(14)
         go('d',-1.22,'jump');rest();rest();fire(4);go('d',1.92);rest();checkpoint(2)
         go('w',-2.36);rest();climbUp();go('w',-3.39);rest();checkpoint(3);go('w',-4.13);rest();fire(6,.85);fire(7,.85)
         go('w',-5.44,'jump');rest();rest();fire(8);fire(9);fire(10)
@@ -512,10 +512,9 @@ async function run(){
       }else throw Error('Add a playable route for course '+r.number)
       // Some patrols guard optional side paths. Check exactly how many
       // enemies were encountered and hit on the chosen route.
-      const patrols=[0,3,4,5,6,7,8,9,10,11,12,13,11,11,11,12,12,12,13,14]
-      const hits=[0,1,1,5,6,7,8,9,10,11,12,13,11,11,11,11,11,7,11,13]
+      const hits=[0,1,1,5,6,7,8,9,10,11,12,13,12,12,12,12,12,8,12,14]
       if(r.number>=3&&(r.stars!==10||r.at!==r.checks.length)||
-         r.foes.length!==patrols[r.number]||r.shotKills!==hits[r.number])
+         r.foes.length!==r.number+2||r.shotKills!==hits[r.number])
         throw Error('Incomplete course '+info()+' patrols '+r.foes.length+' kills '+r.shotKills)
       if(branch==='direct'&&landed.size!==r.slides.length)throw Error('Missed moving platform '+info())
       jumpFinish(fps)
@@ -550,12 +549,14 @@ async function run(){
       }
       await tap('btnEndMenu')
       await tap('adventureEntry')
+      await tap('runContinue')
       assert.equal(covered.size,await p.locator('#runPicker .runChoice').count(),'A selectable course lacks an input-only route at '+fps+' fps')
       await tap('runLoop')
       assert.deepEqual(await entry(),[1,previous.lives,0,(goal.stars+office.stars+170)%20,previous.score,'play'])
       await tap('configBtn')
       await tap('menuBack')
       await tap('adventureEntry')
+      await tap('runContinue')
       await tap('runOffice')
       assert.deepEqual(await entry(),officeStart)
       // Take one hit on the ruler, then walk off the starting platform.
@@ -585,6 +586,7 @@ async function run(){
       await tap('configBtn')
       await tap('menuBack')
       await tap('adventureEntry')
+      await tap('runSolo')
       await p.waitForFunction(()=>window.HomeRun?.active)
     }
     const sofa=await traverse(60,'sofa')
@@ -702,6 +704,7 @@ async function run(){
     console.log('PASS 20 stars and 10000 pole points give one life each, both carried into the jungle')
     await tap('btnEndMenu')
     await tap('adventureEntry')
+    await tap('runContinue')
     await tap('runHome')
     await p.waitForFunction(()=>window.HomeRun?.active)
     await finishWithRunUp()
@@ -719,6 +722,7 @@ async function run(){
       localStorage.setItem('dm.outfits.1',JSON.stringify({0:{art}}))
     })
     await tap('adventureEntry')
+    await tap('runContinue')
     await tap('runHome')
     await p.waitForFunction(()=>window.HomeRun?.active)
     await tap('configBtn')
@@ -728,6 +732,7 @@ async function run(){
     assert(await color())
     await tap('menuBack')
     await tap('adventureEntry')
+    await tap('runContinue')
     await tap('runHome')
     await p.waitForFunction(()=>window.HomeRun?.active)
     assert(await color())

@@ -166,8 +166,8 @@ window.WifiLink=(()=>{
   // the same sender header, a fresh IV and an authenticated encrypted message.
   // Discovery is not proof of LAN membership. Verify the direct WebRTC link
   // before exchanging any player details.
-  function radar(host,{onPeer,onData,onStatus}){
-    const root="duomaomao/pda0916/radar/"+MP_VERSION+"/",ask=root+"ask";
+  function radar(host,{onPeer,onData,onStatus,adventure=false}){
+    const root="duomaomao/pda0916/radar/"+MP_VERSION+(adventure?"/adventure/":"/"),ask=root+"ask";
     const id=Arena.random().slice(0,20),inbox=root+id;
     const peers=new Map(),maxPeers=24,maxBytes=2048,headerSize=20+65;
     let closed=false,channel,local,header,query,timer;

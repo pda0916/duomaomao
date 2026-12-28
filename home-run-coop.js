@@ -1,13 +1,14 @@
-// Online co-op is loaded only after choosing 多人合作. The room coordinates
+// Shared by server rooms and direct Wi-Fi rooms. The desk coordinates
 // teammates, shared enemies and finish order. Each phone runs its own physics.
 (()=>{
   "use strict";
   if(window.RunCrew)return;
   const sheet=$("runMode"),panel=$("runOnline"),info=$("runTeamInfo"),key="homeRun.team.highest";
+  let wifi=false;
   let link,room,course,friends,carry,entry,previous,transition=false,seq=0,lastPose=null;
   let timer,lastCommand=0,nextPose=0,repeatPose=0,started=0,settled=0,clock=0,followId;
   const received=new Map(),pendingKills=new Set(),pendingTakes=new Map();
-  const rules=2;
+  const rules=3;
   function status(value){$("runStatus").textContent=value}
   function owner(){return room&&room.me===room.host}
   function message(op,extra={},motion=false){
@@ -25,17 +26,18 @@
   function show(title){
     $("runModeTitle").textContent=title;
     $("runModes").hidden=true;panel.hidden=false;
-    if(!sheet.open)sheet.showModal();
-    sheet.scrollTop=0;status("");
+    $("runHeader").hidden=false;
+    $("runRefresh").hidden=!!link;
+    status("");
   }
   function refreshRooms(){
-    if(link||panel.hidden||!sheet.open)return;
+    if(link||panel.hidden||sheet.hidden)return;
     const box=$("runRoomList");
     if(!box)return;
-    const dir=campaignTransport.directory();
+    const dir=wifi?RunWifi.directory():campaignTransport.directory();
     const live=dir&&Date.now()-dir.at<10500;
     const list=live&&Array.isArray(dir.runs)?dir.runs:[];
-    const signature=live?JSON.stringify(list):"waiting";
+    const signature=live?JSON.stringify(list)+(wifi?RunWifi.hint():""):"waiting";
     if(box.dataset.list===signature)return;
     box.dataset.list=signature;
     const names=HomeRun.courseNames();
@@ -55,38 +57,44 @@
     if(!valid.length){
       const hint=document.createElement("div");
       hint.className="runEmpty";
-      hint.textContent=live?"還沒有房間，朋友開房後會自動顯示。":"正在連線，等候房間列表…";
+      hint.textContent=wifi?RunWifi.hint():live?"還沒有房間，朋友開房後會自動顯示。":"正在連線，等候房間列表…";
       rows.append(hint);
     }
     box.replaceChildren(rows);
   }
-  function open(target){
+  function open(target,local=wifi){
     if(link)return;
+    wifi=local;
     panel.innerHTML='<div class="runLine"><label for="runName">暱稱</label><input id="runName" maxlength="12" autocomplete="off" placeholder="輸入暱稱"></div>'+
-      '<div class="runLine"><label for="runStage">起點</label><select id="runStage"></select></div>'+
+      '<label class="soloMapChange runStageCard"><img alt="" id="runStagePhoto"><span><b id="runStageName"></b><small id="runEnemies"></small></span>'+
+      '<select id="runStage" aria-label="選擇起點關卡"></select><span>換關卡</span></label>'+
+      '<p class="runNote">'+(wifi?"2～4 人 · 同一個 Wi-Fi，連網搜尋房間":"2～4 人 · 房主可任選 19 關")+'</p>'+
       '<button class="runWide runPrimary" id="runCreate">建立合作房間</button>'+
       '<section class="runFind"><h3>加入房間<span id="runRoomCount"></span></h3>'+
       '<div id="runRoomList" aria-live="polite"></div>'+
       '<details><summary>用房號加入</summary><div class="runLine runJoin">'+
       '<input id="runJoinCode" aria-label="四位房號" placeholder="四位房號" inputmode="numeric" maxlength="4" autocomplete="off">'+
-      '<button id="runJoin">加入房間</button></div></details></section>'+
-      '<button class="runBack" id="runModesBack">‹　返回模式選擇</button>';
+      '<button id="runJoin">加入房間</button></div></details></section>';
     $("runName").value=$("mpName").value.trim();
-    const max=highest();
-    HomeRun.courseNames().forEach((name,i)=>{
-      const option=new Option("1-"+(i+1)+"　"+name+(i>=max?"　未解鎖":""),i+1);
-      option.disabled=i>=max;$("runStage").add(option);
-    });
-    $("runStage").value=String(max);
+    const names=HomeRun.courseNames(),stage=$("runStage");
+    names.forEach((name,i)=>stage.add(new Option("1-"+(i+1)+"　"+name+" · "+(i+3)+" 隻小鬼",i+1)));
+    stage.value=String(runLobby.level);
+    stage.onchange=()=>{
+      const n=runLobby.level=Number(stage.value);
+      $("runStageName").textContent="1-"+n+"　"+names[n-1];
+      $("runStagePhoto").src=HomeRun.courseThumb(n);
+      $("runEnemies").textContent=(n+2)+" 隻小鬼";
+    };
+    stage.onchange();
     $("runCreate").onclick=()=>connect(true);
     $("runJoin").onclick=()=>connect(false);
     $("runJoinCode").oninput=e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,4)};
     $("runJoinCode").onkeydown=e=>{if(e.key==="Enter")connect(false)};
-    $("runModesBack").onclick=()=>{
-      status("");panel.hidden=true;$("runModes").hidden=false;
-      $("runModeTitle").textContent="小白大冒險";
+    $("runRefresh").onclick=()=>{
+      if(wifi)RunWifi.refresh();else campaignTransport.sync();
+      refreshRooms();
     };
-    show("多人合作");
+    show(wifi?"Wi-Fi 合作":"多人合作");
     refreshRooms();
     if(target?.invite)connect(false,target);
     else if(target)status("邀請連結不完整，請從列表加入。");
@@ -99,9 +107,9 @@
     ensureAudio();
     $("mpName").value=name;mpEnsureName();
     const level=Number($("runStage").value);
-    panel.hidden=true;
+    panel.hidden=true;$("runRefresh").hidden=true;
     status(host?"正在建立房間…":"正在加入房間 "+code+"…");
-    const session=RunLink.connect(m=>{
+    const session=(wifi?RunWifi:RunLink).connect(m=>{
       if(session!==link)return;
       try{packet(m)}catch(e){console.error("Adventure room",e);leave("載入合作關卡失敗，請重新加入。")}
     },reason=>{if(session===link)leave(reason)});
@@ -115,6 +123,7 @@
     // parameters from a previous invitation or the host's browser.
     const url=new URL(location.pathname,location.origin);
     url.searchParams.set("run",room.code+"."+room.invite);
+    if(wifi)url.searchParams.set("runWifi","1");
     url.searchParams.set("openExternalBrowser","1");
     url.searchParams.set("v",MP_VERSION);
     return url.href;
@@ -162,7 +171,12 @@
     start.onclick=()=>{start.disabled=true;start.textContent="準備中…";command("start")};
     $("runLeave").onclick=()=>leave();
     setupSharing();
-    show("合作等待室");
+    if(wifi){
+      const note=document.createElement("p");
+      note.className="runNote";note.textContent="Wi-Fi 直連 · 房主離開後房間會關閉。";
+      $("runPlayers").after(note);
+    }
+    show(wifi?"Wi-Fi 等待室":"合作等待室");
   }
   function command(op){
     if(!owner())return;
@@ -219,7 +233,7 @@
   function packet(m){
     if(m.type==="error"){
       if(m.fatal)return leave(m.message);
-      if(sheet.open)status(m.message);else showToast(m.message,1800);
+      if(G.phase==="menu")status(m.message);else showToast(m.message,1800);
       return;
     }
     if(m.type==="room"){
@@ -238,9 +252,8 @@
   }
   function prepare(m){
     settled=0;
-    panel.innerHTML='<div class="runRoomTitle" id="runLoadingName"></div><div class="runHelp">大家準備好就一起出發，最多等 20 秒。</div>';
     $("runLoadingName").textContent="1-"+m.level+"　"+HomeRun.courseNames()[m.level-1];
-    show("正在準備關卡");
+    if(!$("runReady").open)$("runReady").showModal();
     document.body.classList.add("runWaiting");
     previous=course?.previous??currentBase;
     if(course){
@@ -282,7 +295,7 @@
     for(const id of m.out)gone(id);
     if(m.phase==="loading")return;
     document.body.classList.remove("runWaiting");
-    if(sheet.open)sheet.close();
+    if($("runReady").open)$("runReady").close();
     if(m.phase==="play"){
       if(old?.phase!=="play"||old.round!==m.round){
         started=performance.now()-1000*m.elapsed;
@@ -376,12 +389,13 @@
     link=room=entry=carry=null;lastCommand=0;
     old?.close();
     document.body.classList.remove("runWaiting");
-    if(sheet.open)sheet.close();
+    if($("runReady").open)$("runReady").close();
   }
   function leave(reason){
     shutdown();
     if(course){resumePlay();goMenu()}
-    if(reason){open();status(reason)}
+    open();
+    if(reason)status(reason);
   }
   const api=window.RunCrew={
     open,refreshRooms,bind,command,frame,watch,release,finish,leave,
@@ -393,7 +407,7 @@
     },
     kill(index){pendingKills.add(index);message("kill",{index})},
     shoot(from,dir){message("shot",{from:from.toArray(),dir:dir.toArray()})},
-    onMenu(){if(!transition&&link)shutdown()},
+    onMenu(){if(!transition&&link){shutdown();open()}},
     get clock(){return clock},get room(){return room},
     get connected(){return !!link},get playing(){return !!course}
   };
