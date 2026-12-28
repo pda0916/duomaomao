@@ -681,12 +681,19 @@ async function run(){
         }
         frames1(60)
       },fps)
-      assert.equal(await p.textContent('#btnAgain'),'從第一關重來')
+      assert.equal(await p.textContent('#btnAgain'),'重玩本關')
+      assert.match(await p.textContent('#endText'),/1-2 辦公室.*恢復 3 條命/)
       assert.deepEqual(await entry(),[2,0,0,goal.stars,goal.score,'end'])
       await tap('btnAgain')
-      assert.deepEqual(await entry(),[1,3,0,0,0,'play'])
+      assert.deepEqual(await entry(),officeStart)
+      assert(await p.evaluate(()=>runState().freePick&&runSoloData.progress().loop))
       assert(await p.evaluate(()=>!HomeRun.hit&&!HomeRun.falling&&$('runFall').hidden&&player.group.visible))
-      console.log('PASS',fps,'fps office immunity, hit, fall, single deduction, delayed game over and clean restart')
+      console.log('PASS',fps,'fps office immunity, hit, fall, single deduction and retry without changing the main run')
+      await tap('configBtn')
+      await tap('menuBack')
+      await tap('adventureEntry')
+      await tap('runSolo')
+      await p.waitForFunction(()=>window.HomeRun?.active)
     }
     for(const [branch,fps] of [['pans',60],['entry',60],['stairs',60],
       ['stairsJump',60],['stairsJump',30],['stairsWalk',60],['stairsWalk',30]]){
@@ -746,9 +753,9 @@ async function run(){
     }
     await frames(66)
     assert.equal(await p.textContent('#endTitle'),'生命用完了')
-    assert.equal(await p.textContent('#btnAgain'),'從第一關重來')
+    assert.equal(await p.textContent('#btnAgain'),'重玩本關')
     await p.locator('#btnAgain').waitFor({state:'visible'})
-    assert.deepEqual(await p.locator('#endWrap button:visible').allTextContents(),['從第一關重來','回主選單'])
+    assert.deepEqual(await p.locator('#endWrap button:visible').allTextContents(),['重玩本關','回主選單'])
     const lost=await state()
     assert(!lost.won&&lost.phase==='end'&&lost.save.stars>=4,JSON.stringify(lost))
     console.log('PASS missed jumps, respawn at checkpoint, chest, moving platform, stomp, game over and prior record')
@@ -772,9 +779,10 @@ async function run(){
     await fall();await fall()
     await frames(60)
     assert.equal((await state()).lives,0)
-    assert.equal(await p.textContent('#btnAgain'),'從第一關重來')
+    assert.equal(await p.textContent('#btnAgain'),'重玩本關')
     await tap('btnAgain')
-    console.log('PASS no early or duplicate star rewards after respawn, zero lives resets to 1-1')
+    assert.deepEqual(await entry(),[1,3,0,0,0,'play'])
+    console.log('PASS no early or duplicate star rewards after respawn and retry')
     const fullStars=()=>p.evaluate(()=>{
       const r=runState(),initialLives=r.lives
       for(const [i,s] of r.items.entries()){
@@ -812,7 +820,32 @@ async function run(){
     await traverse(60)
     assert.deepEqual(await entry(),[3,5,10,0,15000,'end'])
     console.log('PASS 20 stars and 10000 pole points give one life each, both carried into the jungle')
-    await tap('btnEndMenu')
+    await tap('runNext')
+    const start4=await state()
+    const ammo4=await p.evaluate(()=>runState().ammo)
+    assert.deepEqual(await entry(),[4,5,0,10,15000,'play'])
+    await take(0)
+    await p.evaluate(()=>{
+      const r=runState()
+      if(r.freePick||r.stars!==1)throw Error('Expected one collected star in a campaign stage')
+      r.ammo+=30
+      for(let i=r.lives;i>0;i--){
+        put(playerPos.x,0,playerPos.z)
+        checkLoss('falling')
+      }
+      frames1(60)
+    })
+    assert.equal((await state()).lives,0)
+    assert.deepEqual((await state()).save,start4.save)
+    assert.equal(await p.evaluate(()=>runSoloData.progress().n),4)
+    await tap('btnAgain')
+    assert.deepEqual(await entry(),[4,3,0,10,15000,'play'])
+    assert.equal(await p.evaluate(()=>runState().ammo),ammo4)
+    assert.deepEqual((await state()).p,start4.p)
+    assert(await p.evaluate(()=>!runState().freePick&&runState().at===0&&runState().items[0].obj.visible))
+    console.log('PASS campaign retry on current map with 3 lives, entry rewards, fresh pickups and unchanged saves')
+    await tap('configBtn')
+    await tap('menuBack')
     await tap('adventureEntry')
     await tap('runContinue')
     await tap('runHome')
