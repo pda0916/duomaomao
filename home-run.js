@@ -2159,13 +2159,17 @@
   }
   // Tap the scene to set a point, or drag on the fire key to adjust the
   // reticle without moving the camera or stealing the movement pointer.
+  const fireButton=$("btnAction");
   function beginAim(e){
     if(e.button!==0||!canAim()||level.drag)return;
     ensureAudio();
     // Leave a short window for the original drag-and-release single shot.
-    level.drag={id:e.pointerId,x:e.clientX,y:e.clientY,
+    const drag=level.drag={id:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType==="touch",
       repeatAt:level.time+.15,repeating:false};
-    try{$("btnAction").setPointerCapture(e.pointerId)}catch{}
+    try{
+      fireButton.setPointerCapture(e.pointerId);
+      drag.captured=fireButton.hasPointerCapture(e.pointerId);
+    }catch{}
     sight.classList.add("adjusting");
   }
   function cancelAim(){
@@ -2184,19 +2188,36 @@
       a.x=e.clientX;a.y=e.clientY;
     }
   }
-  $("btnAction").addEventListener("pointermove",dragAim);
-  $("btnAction").addEventListener("pointerup",e=>{
-    if(e.pointerId!==level?.drag?.id)return;
+  fireButton.addEventListener("pointermove",dragAim);
+  // Capture is best effort in mobile webviews. Listen before the release
+  // target can consume the event, but only for the finger that began aiming.
+  window.addEventListener("pointerup",e=>{
+    if(!level?.drag||e.pointerId!==level.drag.id)return;
     const single=!level.drag.repeating;
     dragAim(e);cancelAim();
     if(single)fire();
-  });
+  },true);
   for(const event of ["pointercancel","lostpointercapture"])
-    $("btnAction").addEventListener(event,e=>{if(e.pointerId===level?.drag?.id)cancelAim()});
-
+    window.addEventListener(event,e=>{if(e.pointerId===level?.drag?.id)cancelAim()},true);
+  // Touch targets stay at the point of origin, even when dragging off the
+  // button. A remaining joystick finger must not keep the gun firing.
+  function checkFireTouches(e){
+    const drag=level?.drag;
+    if(!drag?.touch)return;
+    for(let i=0;i<e.touches.length;i++)if(fireButton.contains(e.touches[i].target))return;
+    if(e.type==="touchcancel"||drag.repeating)cancelAim();
+    else drag.ended=true; // Allow a normal tap's pointerup before the next tick.
+  }
+  for(const event of ["touchend","touchcancel"])
+    window.addEventListener(event,checkFireTouches,{capture:true,passive:true});
   window.addEventListener("blur",cancelAim);
+  window.addEventListener("pagehide",cancelAim);
   function heldFire(r){
     const drag=r.drag;
+    if(drag&&(drag.ended||drag.captured&&!fireButton.hasPointerCapture(drag.id))){
+      cancelAim();
+      return;
+    }
     if(drag&&r.time>=drag.repeatAt){
       const first=!drag.repeating;
       drag.repeating=true;

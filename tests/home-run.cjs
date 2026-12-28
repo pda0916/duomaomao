@@ -792,6 +792,84 @@ async function run(){
     assert.deepEqual(scripts.sort(),['home-run-art.js','home-run.js'],'Load once on Office selection')
     await p.evaluate(()=>selectMap('office2'))
     assert.deepEqual(await original(),prior)
+    // 1-14 starts on a refill. Neither the timer nor the sight owns the trigger.
+    for(const [width,height] of [[320,510],[393,852]]){
+      await p.setViewportSize({width,height})
+      await p.evaluate(()=>HomeRun.start(14,{lives:3,ammo:109}))
+      const trigger=()=>p.evaluate(()=>{
+        const r=runState()
+        return {at:r.firedAt,held:!!r.drag,seconds:Math.ceil(r.ammo),active:r.bolt.visible}
+      })
+      await step(30)
+      assert.deepEqual(await trigger(),{at:-1,held:false,seconds:139,active:false})
+      await p.touchscreen.tap(width*.69,height*.36)
+      await step(24)
+      assert.equal((await trigger()).at,-1,'Tapping the scene fired the gun')
+
+      // A synthetic pointer has no OS capture. Release over a different element
+      // while the joystick remains held, even if the target stops propagation.
+      const point=(id,type,target='btnAction')=>p.evaluate(({id,type,target})=>{
+        const node=$(target)
+        node.addEventListener(type,e=>e.stopPropagation(),{once:true})
+        node.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:id,pointerType:'touch',
+          buttons:type==='pointerdown'?1:0,button:0,clientX:210,clientY:380}))
+      },{id,type,target})
+      const stopCheck=async(at,why)=>{
+        await step(45)
+        const state=await trigger()
+        assert(!state.held&&!state.active&&state.at===at,why+' '+JSON.stringify(state))
+      }
+      for(const type of ['pointerup','pointercancel']){
+        const stick={...await target('joy'),id:1}
+        await touch('touchStart',stick)
+        await point(461,'pointerdown')
+        await step(20)
+        const first=await trigger()
+        assert(first.held&&first.at>0)
+        await point(462,type,'hud')
+        await step(18)
+        const next=await trigger()
+        assert(next.held&&next.at>first.at,'Another finger interrupted fire')
+        await point(461,type,'hud')
+        await stopCheck(next.at,'Still firing after off-button '+type)
+        assert.notEqual(await p.evaluate(()=>joyId),null)
+        await touch('touchEnd')
+      }
+      // Some mobile interruptions deliver only touchend. Leave a second,
+      // unrelated touch on screen and omit pointerup and lostpointercapture.
+      await point(463,'pointerdown')
+      await step(20)
+      const last=(await trigger()).at
+      await p.evaluate(()=>{
+        const t=new Touch({identifier:7,target:$('joy')})
+        window.dispatchEvent(new TouchEvent('touchend',{touches:[t]}))
+      })
+      await stopCheck(last,'Stale touch kept repeating')
+      await tap('btnAction')
+      const single=await trigger()
+      assert(single.at>last,'Tap did not fire after recovery')
+      await stopCheck(single.at,'Tap repeated')
+      // Real browser capture: drag off the button while holding, then lift.
+      const button=await target('btnAction')
+      await touch('touchStart',button)
+      await touch('touchMove',{...button,x:width*.69,y:height*.36})
+      await step(24)
+      const held=await trigger()
+      assert(held.held&&held.at>single.at,'Drag stopped a valid hold')
+      await step(18)
+      const burst=await trigger()
+      assert(burst.at>held.at,'Hold did not repeat')
+      await touch('touchEnd')
+      await stopCheck(burst.at,'Burst continued after lift')
+      await p.keyboard.down('e')
+      await step(24)
+      const key=await trigger()
+      assert(key.at>burst.at,'Keyboard did not fire')
+      await p.keyboard.up('e')
+      await stopCheck(key.at,'E continued firing after keyup')
+      await quit()
+      console.log('PASS',width,height,'1-14 pickup, aim, two thumbs, outside release, cancellation and tap recovery')
+    }
     // Warehouse, looking down the row of crates from the pallet after the lookout.
     for(const [width,height] of [[320,510],[390,844]]){
       await p.setViewportSize({width,height})
