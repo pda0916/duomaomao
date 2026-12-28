@@ -8,6 +8,31 @@ function controls(){
   return {
     solo(){startSeek();updatePrompt()},
     size(n){prefs.joy=n;saveControls()},
+    pace({map,shoes}){
+      // Use a clear lane. Measure actual ground displacement once the
+      // acceleration has settled, using the map's normal speed multiplier.
+      const lane=[currentBase,MESH_COLLIDERS,colliders,SURFACES],start=playerPos.clone()
+      const buff=duel?.buffs[mp.myId]
+      try{
+        currentBase=map
+        MESH_COLLIDERS=[];colliders=[];SURFACES=[]
+        if(shoes)duel.buffs[mp.myId]=[0,mpHostNow()+20000,0,0]
+        playerPos.set(0,0,0)
+        moveVel.x=moveVel.z=0
+        for(let i=0;i<40;i++)updatePlayer(1/60)
+        const {x,z}=playerPos
+        for(let i=0;i<6;i++)updatePlayer(1/60)
+        return Math.hypot(playerPos.x-x,playerPos.z-z)*10
+      }finally{
+        [currentBase,MESH_COLLIDERS,colliders,SURFACES]=lane
+        playerPos.copy(start);player.group.position.copy(start)
+        moveVel.x=moveVel.z=0
+        if(shoes){
+          if(buff)duel.buffs[mp.myId]=buff
+          else delete duel.buffs[mp.myId]
+        }
+      }
+    },
     state:()=>({
       id:joyId,v:inputVector(),base:rect('joy'),buttons:['btnJump','btnClimb','btnAction'].map(rect),
       camera:[camYaw,eyeTilt],zoom:G.hideDistTarget,look:Object.keys(lookPointers).length,
@@ -42,6 +67,35 @@ async function scenario({a,b,both,send,pages,epoch}){
   }
   await a('solo')
   const left=pt(142,550),right=pt(274,412,2)
+  async function checkPace(battle){
+    await down(left)
+    const radius=(await state()).base.w/2-8
+    async function expectSpeed(map,target,shoes=false){
+      const actual=await a('pace',{map,shoes})
+      assert(Math.abs(actual-target)<.055,JSON.stringify({map,target,actual,shoes,battle}))
+    }
+    await move(pt(left.x,left.y-radius*.5))
+    await move(pt(left.x,left.y-radius*.115))
+    assert.equal((await state()).v.mag,0)
+    await move(pt(left.x,left.y-radius*.135))
+    assert((await state()).v.mag>0)
+    for(const [push,speed] of [[.25,.6],[.50,1.4],[.75,2],[1,2.8]]){
+      await move(pt(left.x,left.y-radius*push))
+      await expectSpeed('home',speed)
+    }
+    await move(pt(left.x+radius,left.y-radius))
+    await expectSpeed('home',2.8)
+    await expectSpeed('office2',2.8)
+    await expectSpeed('onepiece',2.9)
+    if(battle){
+      await expectSpeed('canyon',3.4)
+      await expectSpeed('canyon',5.1,true)
+      await expectSpeed('home',4.2,true)
+    }
+    await end();await idle()
+    console.log('PASS',battle?'water battle':'hide-and-seek','touch pace, diagonal cap, map top speeds')
+  }
+  await checkPace(false)
   for(const size of [70,100,135]){
     await a('size',size)
     const before=await state()
@@ -117,6 +171,7 @@ async function scenario({a,b,both,send,pages,epoch}){
   await b('setup',{host:false,map:'home',epoch})
   await a('setup',{host:true,map:'home',epoch})
   await send(a,b);await send(b,a);await both('flat');await both('tick',4000)
+  await checkPace(true)
   // Right-hand swipes can start just left of the centre line, and pass
   // through the whole pad. Their job must not depend on the other thumb.
   const middle=pt(179,534,2),cross=pt(48,607,2)

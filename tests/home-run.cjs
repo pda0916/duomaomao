@@ -766,6 +766,51 @@ async function run(){
       await quit()
       console.log('PASS',width,height,'Warehouse edge tap, camera, drag limit, idle recenter and aimed hit')
     }
+    // Compare thumb travel, stopping distance and the original jump impulse
+    // on the long countertop. No changes to the map or collision tests.
+    for(const [width,height,fps] of [[320,510,30],[390,844,60]]){
+      await p.setViewportSize({width,height})
+      await p.evaluate(()=>HomeRun.start(1))
+      const pad=await p.evaluate(()=>{
+        const b=$('joy').getBoundingClientRect()
+        return {x:b.left+b.width/2,y:b.top+b.height/2,radius:b.width/2-8}
+      })
+      const stick={id:1,x:pad.x,y:pad.y}
+      for(const [push,want] of [[.25,.6],[.50,1.4],[.75,2],[1,2.8]]){
+        await homePosition([-3.25,4.61,20.52])
+        await p.evaluate(()=>{camYaw=camYawSm=Math.PI/2})
+        await touch('touchStart',stick)
+        await touch('touchMove',{...stick,y:pad.y-pad.radius*push})
+        const speed=await p.evaluate(fps=>{
+          for(let i=0;i<fps*.7;i++)updatePlayer(1/fps)
+          const start=playerPos.x
+          for(let i=0;i<fps*.2;i++)updatePlayer(1/fps)
+          if(!G.grounded||Math.abs(playerPos.z-20.52)>.01)throw Error('Left countertop')
+          return (start-playerPos.x)*5
+        },fps)
+        assert(Math.abs(speed-want)<.06,JSON.stringify({push,want,speed}))
+        if(push===1){
+          const launch=await p.evaluate(()=>{pressJump();return -G.airVX})
+          assert(Math.abs(launch-1.7)<.01,'Ground boost changed jump impulse '+launch)
+          const airborne=await p.evaluate(fps=>{
+            for(let i=0;i<fps/2;i++)updatePlayer(1/fps)
+            return !G.grounded&&Math.abs(moveVel.x+2)<.01
+          },fps)
+          assert(airborne,'Changed airborne steering')
+        }
+        await touch('touchEnd')
+        if(push===.75){
+          const drift=await p.evaluate(fps=>{
+            const x=playerPos.x
+            for(let i=0;i<fps/2;i++)updatePlayer(1/fps)
+            return x-playerPos.x
+          },fps)
+          assert(drift>=0&&drift<.11,'Drifted after release '+drift)
+        }
+      }
+      await quit()
+      console.log('PASS adventure touch speed, braking and jump impulse at',fps,'FPS')
+    }
     // Exercise the real projection with a full team on a tall climb.
     // The two-phone suites cover transport, stick movement and pushback.
     await p.addScriptTag({url:base+'home-run-friends.js'})
