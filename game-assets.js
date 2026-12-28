@@ -68,7 +68,7 @@
   // Bootstrap HTML and game-assets.js are already running at this point.
   const modules=[
     ["arena.js",8571,"82e346760b856b6134cddcdbd21a8ab9e1fd90e13a21147a3bb4d50aaa477c8f"],
-    ["wifi.js",43973,"f6de581fb83553f96aba2643c3dcc29d7f187461919213132c147ca52c68ec78"],
+    ["wifi.js",43973,"2df235cf169b39e122ecca0f1e6cd961fedccaf606a889c942ffed662f76a274"],
     ["wifi-game.js",19128,"8077ad382bdde0c6cd08ccb03371d892978460aae59275b55cd614c137028857"],
     ["wifi-link.js",11583,"050aed664591af97d0712c1cc7ee6badbc9769546f6e9af7ccdb97b033467777"],
     ["wifi-qr.js",4312,"38f8558f97a9e74c3a1089e00fbe5cefbbd2b30168294078d29481f1dd246451"],
