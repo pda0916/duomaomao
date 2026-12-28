@@ -559,26 +559,31 @@ async function run(){
       assert.equal(await p.locator('#runPicker [aria-current=step]').getAttribute('id'),'runCourse7')
       assert(await p.isDisabled('#runCourse8'))
       assert(await p.isHidden('#runCatalog'))
+      if(width===390){
+        // Exercise a standalone viewport where the browser never pans the list.
+        await p.evaluate(()=>$('runCourseList').addEventListener('touchmove',e=>e.preventDefault(),{passive:false}))
+      }
       // Swipe actual thumbnails and labels, including locked courses. A wheel
       // event or assigning scrollTop would bypass the document touch guard.
-      const background=()=>p.evaluate(()=>[scrollY,document.querySelector('#menuWrap .card').scrollTop])
+      const background=()=>p.evaluate(()=>[scrollY,document.querySelector('#menuWrap .card').scrollTop,
+        $('runPicker').scrollTop,$('runCancel').getBoundingClientRect().top])
       const behind=await background()
       for(const direction of [1,-1]){
         const remaining=()=>p.evaluate(d=>{
-          const el=$('runPicker')
+          const el=$('runCourseList')
           return d>0?el.scrollHeight-el.clientHeight-el.scrollTop:el.scrollTop
         },direction)
         let distance=await remaining(),locked=false
         assert(distance>1)
         for(let swipe=0;swipe<12&&distance>1;swipe++){
           const {x,y,end,disabled}=await p.evaluate(d=>{
-            const picker=$('runPicker'),top=picker.querySelector('header').getBoundingClientRect().bottom+6
+            const picker=$('runCourseList'),top=picker.getBoundingClientRect().top+6
             const bottom=picker.getBoundingClientRect().bottom-12
             const cards=[...picker.querySelectorAll(d>0?'.runChoice img':'.runChoice small')]
             if(d>0)cards.reverse()
             for(const el of cards){
               const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2
-              // Disabled rows allow touches to fall through to the dialog.
+              // Disabled rows allow touches to fall through to the list.
               const card=el.closest('button'),hit=document.elementFromPoint(x,y)
               if(y>top&&y<bottom&&(card.contains(hit)||(card.disabled&&hit===picker)))
                 return {x,y,end:d>0?top:bottom,disabled:card.disabled}
@@ -605,6 +610,32 @@ async function run(){
       await tap('runCancel')
       console.log('PASS',width,height,'Solo picker thumb and text swipes, locked courses, both ends and fixed lobby')
     }
+    await p.setViewportSize({width:393,height:852})
+    await p.evaluate(()=>{
+      const save=JSON.parse(localStorage.getItem('homeRun.course.1'))
+      for(const n of [8,9])save.entries[n]={lives:3,score:4000*(n-1),credit:0,ammo:0}
+      localStorage.setItem('homeRun.course.1',JSON.stringify(save))
+    })
+    await tap('runContinue')
+    const list=p.locator('#runCourseList')
+    const mid=await list.boundingBox()
+    const ninth=await p.locator('#runCourse9[aria-current=step]').boundingBox()
+    assert(Math.abs(ninth.y+ninth.height/2-mid.y-mid.height/2)<2,'Current course must open in the middle')
+    const y=ninth.y+ninth.height/2,x=ninth.x+40
+    const startTop=await list.evaluate(el=>el.scrollTop)
+    await touch('touchStart',{id:1,x,y})
+    await touch('touchMove',{id:1,x,y:y-90})
+    await touch('touchMove',{id:1,x,y:y-150})
+    assert(Math.abs(await list.evaluate(el=>el.scrollTop)-startTop-150)<2,'List must follow finger exactly once')
+    await touch('touchMove',{id:1,x,y:y-80})
+    await p.waitForTimeout(110)
+    await touch('touchEnd')
+    assert(Math.abs(await list.evaluate(el=>el.scrollTop)-startTop-80)<2,'Reversing direction should respond immediately')
+    assert(await p.evaluate(()=>$('runPicker').open&&!HomeRun.active))
+    await tap('runCourse9')
+    assert.equal(await p.evaluate(()=>runState().number),9,'A normal tap after a drag must still select the course')
+    await quit()
+    console.log('PASS 393 852 course 9 centered, native pan blocked, drag, reverse, tap')
     for(const [office,name,stage] of [[{lives:4,score:5000},'1-2 辦公室','runOffice'],[null,'1-1 我家','runHome']]){
       await p.evaluate(officeEntry=>{
         const key='homeRun.course.1'

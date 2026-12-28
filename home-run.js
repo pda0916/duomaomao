@@ -1603,6 +1603,56 @@
   function nextEntry(r){
     return {lives:r.lives,credit:(r.credit+r.stars)%starsPerLife,score:r.score,ammo:r.ammo};
   }
+  const picker=$("runPicker"),courseList=$("runCourseList");
+  // The installed phone app can swallow native dialog scrolling. Handle
+  // one finger locally, leaving wheel, keyboard and short taps native.
+  if(window.PointerEvent){
+    courseList.style.touchAction="none";
+    let drag=null,frame=0,blockTap=false;
+    function stopScroll(){
+      if(frame)cancelAnimationFrame(frame);
+      frame=0;drag=null;
+    }
+    courseList.addEventListener("pointerdown",e=>{
+      if(!e.isPrimary||e.button!==0)return;
+      blockTap=!!frame&&e.pointerType!=="mouse";
+      stopScroll();
+      if(e.pointerType==="mouse")return;
+      drag={id:e.pointerId,type:e.pointerType,y:e.clientY,time:e.timeStamp,speed:0,moved:false};
+    });
+    const ownsDrag=e=>drag&&e.pointerId===drag.id&&e.pointerType===drag.type;
+    courseList.addEventListener("pointermove",e=>{
+      if(!ownsDrag(e))return;
+      const dy=drag.y-e.clientY;
+      if(!drag.moved){
+        if(Math.abs(dy)<6)return;
+        drag.moved=blockTap=true;
+        try{courseList.setPointerCapture(e.pointerId)}catch{}
+      }
+      courseList.scrollTop+=dy;
+      drag.speed=dy/Math.max(8,e.timeStamp-drag.time);
+      drag.y=e.clientY;drag.time=e.timeStamp;
+    });
+    courseList.addEventListener("pointerup",e=>{
+      if(!ownsDrag(e))return;
+      const last=drag;drag=null;
+      if(!last.moved||e.timeStamp-last.time>80||Math.abs(last.speed)<.12||
+        matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+      let speed=clamp(last.speed,-2.4,2.4),time=performance.now();
+      function glide(now){
+        const dt=clamp(now-time,1,32),top=courseList.scrollTop;
+        time=now;courseList.scrollTop+=speed*dt;
+        speed*=Math.exp(-dt/155);
+        frame=courseList.scrollTop!==top&&Math.abs(speed)>.05?requestAnimationFrame(glide):0;
+      }
+      frame=requestAnimationFrame(glide);
+    });
+    courseList.addEventListener("click",e=>{
+      if(blockTap&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
+    },true);
+    courseList.addEventListener("pointercancel",e=>{if(ownsDrag(e))stopScroll()});
+    picker.addEventListener("close",stopScroll);
+  }
   function open(){
     const best=read(),{n:current,loop,entry:carry}=soloProgress(best);
     function status(n,entry){
@@ -1627,12 +1677,11 @@
           const carry=continuation(n);
           if(carry){$("runPicker").close();start(n,carry)}
         };
-        $("runPicker").append(button);
+        courseList.append(button);
       }
       button.disabled=!entry;
       button.querySelector("small").textContent=status(n,entry);
     }
-    const picker=$("runPicker");
     const previous=picker.querySelector('[aria-current="step"]');
     previous?.classList.remove("current");
     previous?.removeAttribute("aria-current");
@@ -1642,7 +1691,7 @@
     $("runLoop").hidden=!loop;
     if(loop)$("runLoop").textContent="接續下一輪　›　"+carry.lives+" 命・"+carry.score+" 分";
     picker.showModal();
-    picker.scrollTop=loop?0:Math.max(0,newest.offsetTop+newest.offsetHeight-picker.clientHeight+22);
+    courseList.scrollTop=loop?0:Math.max(0,newest.offsetTop-(courseList.clientHeight-newest.offsetHeight)/2);
   }
   $("runCancel").onclick=()=>$("runPicker").close();
   $("runLoop").onclick=()=>{
