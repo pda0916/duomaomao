@@ -1661,7 +1661,7 @@
   function open(){
     const best=read(),progress=soloProgress(best);
     const {n:current,loop,entry:carry}=progress;
-    let prior;
+    let prior,clearCount=0;
     for(let n=1;n<=last;n++){
       const record=n===1?best:read(n),entry=n===1?null:continuation(n,best);
       let button=$(n===1?"runHome":n===2?"runOffice":"runCourse"+n);
@@ -1675,12 +1675,30 @@
         courseList.append(button);
       }
       button.disabled=!canSelect(n,progress,record,prior);
-      const note=record.won?"已過關 ★ "+(record.stars??0)+"/"+total:
-        n<=progress.cleared?"已過關":n===current?"目前進度":"可挑戰";
-      button.querySelector("small").textContent=button.disabled?"通過 1-"+(n-1)+" 解鎖":
-        note+"　"+(entry?.lives??startingLives)+" 命";
+      const cleared=record.won||n<=progress.cleared;
+      if(cleared)clearCount++;
+      button.dataset.state=button.disabled?"locked":cleared?"cleared":"available";
+      const line=button.querySelector("small");
+      const badge=document.createElement("span");
+      badge.className="runStatus";
+      badge.textContent=button.disabled?"未解鎖":cleared?"已過關":"未過關";
+      line.replaceChildren(badge);
+      if(button.disabled){
+        line.append(" 通過 1-"+(n-1)+" 解鎖");
+      }else{
+        if(record.won){
+          const stars=document.createElement("span");
+          stars.className="runStars";
+          stars.textContent="★ "+(record.stars??0)+"/"+total;
+          line.append(" ",stars);
+        }else if(!cleared)line.append(n===current&&carry?" 目前進度":" 可挑戰");
+        const lives=document.createElement("span");
+        lives.textContent=(entry?.lives??startingLives)+" 命";
+        line.append(" ",lives);
+      }
       prior=record;
     }
+    $("runClearCount").textContent="已過 "+clearCount+" / "+last+" 關";
     const previous=picker.querySelector('[aria-current="step"]');
     previous?.classList.remove("current");
     previous?.removeAttribute("aria-current");

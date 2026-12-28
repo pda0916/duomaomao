@@ -382,11 +382,33 @@ async function run(){
     const prior=await original()
     assert.equal(prior[2],'office2')
     assert.deepEqual(scripts,[],'Loaded adventure before touching the card')
-    const checkUnlocks=async expected=>{
+    const checkUnlocks=async (expected,cleared=[],current=1)=>{
       await p.waitForSelector('#runPicker[open]')
       const rows=p.locator('#runCourseList .runChoice')
       assert.equal(await rows.count(),19)
+      assert.equal(await p.textContent('#runClearCount'),'已過 '+cleared.length+' / 19 關')
       assert.deepEqual(await rows.evaluateAll(cards=>cards.flatMap((card,i)=>card.disabled?[]:[i+1])),expected)
+      const choices=await rows.evaluateAll(cards=>cards.map(card=>{
+        const note=card.querySelector('small'),badge=note.querySelector('.runStatus')
+        const bounds=card.getBoundingClientRect()
+        const fits=[card,card.querySelector('strong'),note,badge].every(el=>{
+          if(!el)return false
+          const r=el.getBoundingClientRect()
+          return r.width>0&&r.height>0&&r.left>=bounds.left-1&&r.right<=bounds.right+1&&
+            r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1&&el.scrollWidth<=el.clientWidth+1
+        })
+        return {state:card.dataset.state,label:badge?.textContent.trim(),note:note.textContent,
+          current:card.getAttribute('aria-current'),fits}
+      }))
+      const labels={cleared:'已過關',available:'未過關',locked:'未解鎖'}
+      for(const [i,choice] of choices.entries()){
+        const n=i+1,state=cleared.includes(n)?'cleared':expected.includes(n)?'available':'locked'
+        assert.equal(choice.state,state,'Solo picker state for 1-'+n)
+        assert.equal(choice.label,labels[state],'Solo picker badge for 1-'+n)
+        assert.equal(choice.current,n===current?'step':null,'Solo picker current step for 1-'+n)
+        if(state==='locked')assert(choice.note.includes('通過 1-'+i+' 解鎖'),'Missing unlock condition for 1-'+n)
+        assert(choice.fits,'Solo picker label is missing or clipped for 1-'+n)
+      }
     }
     await game('adventure','runFirstMap')
     await checkUnlocks([1])
@@ -417,7 +439,7 @@ async function run(){
     })
     for(const [id,number,map] of [['runOffice',2,'office2'],['runCourse9',9,'bunker'],['runCourse10',10,'marvelhq']]){
       await game('adventure','runContinue')
-      await checkUnlocks([1,2,9,10])
+      await checkUnlocks([1,2,9,10],[1,9])
       assert.equal(await p.textContent('#runContinue'),'查看關卡')
       assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 13 / 190')
       assert.match(await p.textContent('#runCourse9'),/已過關.*8\/10/)
@@ -612,7 +634,7 @@ async function run(){
       assert(await p.evaluate(()=>$('runFirstPhoto').src===stationMaps.taipei.thumb&&
         $('runFirstMap').scrollWidth<=$('runFirstMap').clientWidth&&$('runContinue').getBoundingClientRect().bottom<=innerHeight))
       await tap('runFirstMap')
-      await checkUnlocks([1,2,3,4,5,6,7])
+      await checkUnlocks([1,2,3,4,5,6,7],[1,2,3,4,5,6],7)
       assert.equal(await p.locator('#runPicker [aria-current=step]').getAttribute('id'),'runCourse7')
       assert.equal(await p.textContent('#runContinue'),'繼續進度')
       assert(await p.isHidden('#runCatalog'))
@@ -636,7 +658,8 @@ async function run(){
           const {x,y,end,disabled}=await p.evaluate(d=>{
             const picker=$('runCourseList'),top=picker.getBoundingClientRect().top+6
             const bottom=picker.getBoundingClientRect().bottom-12
-            const cards=[...picker.querySelectorAll(d>0?'.runChoice img':'.runChoice small')]
+            const textTarget=innerWidth===320?'.runChoice small .runStatus':'.runChoice small'
+            const cards=[...picker.querySelectorAll(d>0?'.runChoice img':textTarget)]
             if(d>0)cards.reverse()
             for(const el of cards){
               const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2
@@ -673,6 +696,8 @@ async function run(){
       localStorage.setItem('homeRun.course.1',JSON.stringify(save))
     })
     await tap('runContinue')
+    // The carry data proves courses 7 and 8 were cleared even without star records.
+    await checkUnlocks([1,2,3,4,5,6,7,8,9],[1,2,3,4,5,6,7,8],9)
     const list=p.locator('#runCourseList')
     const mid=await list.boundingBox()
     const ninth=await p.locator('#runCourse9[aria-current=step]').boundingBox()
@@ -706,7 +731,7 @@ async function run(){
       assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 58 / 190')
       await tap('runFirstMap')
       assert.equal(await p.locator('#runPicker [aria-current=step]').getAttribute('id'),stage)
-      await checkUnlocks([1,2,3,4,5,6,7])
+      await checkUnlocks([1,2,3,4,5,6,7],[1,2,3,4,5,6],office?2:1)
       await tap('runCancel')
     }
     await p.evaluate(()=>{for(let i=2;i<=6;i++)localStorage.removeItem('homeRun.course.'+i)})
