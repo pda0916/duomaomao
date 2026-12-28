@@ -6,7 +6,7 @@ const testKey=crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'}).private
 const {kty,x,y,crv}=testKey,namespace='duomaomao/qa/'+crypto.randomUUID()+'/'
 const lib=read('arena.js').replace(/const signingKey=.*?;/,'const signingKey='+JSON.stringify({kty,x,y,crv})+';').replace('duomaomao/pda0916/pc1/',namespace)
 // Roster tests exercise the actual lobby and transports without drawing two 3D scenes.
-const html=read('index.html').replaceAll('new THREE.WebGLRenderer(', 'new window.NoGpu(').replaceAll('duomaomao/pda0916/',namespace)
+const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(', 'new window.NoGpu(').replaceAll('duomaomao/pda0916/',namespace)
 const visitFile=path.join(os.tmpdir(),'qa-'+crypto.randomUUID()+'.sqlite')
 function checkDurations(){
   // Upgrade a v252 database without changing its key or losing the existing login.

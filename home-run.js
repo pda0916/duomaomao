@@ -125,7 +125,11 @@
 
   function slab(shape,x,z,y,w,d,h,color,label){
     const obj=add(shape(w,h,d,color,label),x,y-h,z);
-    return {obj,box:solid(obj,w,h,d)};
+    const box=solid(obj,w,h,d),art=HomeRunArt;
+    box.footing=shape===art.plinth?(label==="wood"||label==="tile"?label:"stone"):
+      shape===art.book||shape===art.folder?"soft":shape===art.key||shape===art.ruler?"tile":
+      shape===art.platform||shape===art.copier?"metal":"wood";
+    return {obj,box};
   }
   function sign(x,y,z,dir){
     const obj=add(HomeRunArt.sign(dir,dir===0?0x009f8c:0x146cc9),x,y,z);
@@ -289,7 +293,7 @@
     const approach=slab(art.bridge,5.95,-2.7,1.48,2.50,2.50,.27,blue);
     r.stairLandings.push(approach.box);
     const pad=add(art.pad(.75),5.95,1.48,-3.24);
-    solid(pad,1.30,.21,1.30);
+    solid(pad,1.30,.21,1.30).footing="soft";
     r.pads=[{x:5.95,z:-3.24,y:1.69,r:.54}];
     slab(art.block,5.95,-5.96,2.39,3.0,3.04,.83,blue);
     sign(5.18,2.39,-6.91,-1);
@@ -369,7 +373,7 @@
     stack(art.copier,-7,-9.3,1.81,2.75,2.80,1.19,cyan);
     sign(-7.98,1.81,-10.19,0);
     const pad=add(art.pad(.74),-7,1.81,-9.94);
-    solid(pad,1.29,.21,1.29);
+    solid(pad,1.29,.21,1.29).footing="soft";
     r.pads=[{x:-7,z:-9.94,y:2.02,r:.54}];
     file(-7,-12.70,2.84,2.84,2.86,teal);
     file(-7,-15.58,4.12,2.75,2.90,orange,1.28);
@@ -1215,6 +1219,10 @@
     hud();tip(level.intro||intro,3.4);
     lastT=performance.now();
   }
+  function flagSound(points,earned){
+    if(!window.DetailAudio?.cue?.("flag",points))combatSound("go",null,.28,points===maxFlagScore?1.24:1);
+    if(earned)window.DetailAudio?.cue?.("life",1);
+  }
   function finish(won){
     const r=level;
     if(G.phase!=="play")return;
@@ -1232,6 +1240,7 @@
       const earned=Math.floor((r.score+r.flagScore)/scorePerLife)-Math.floor(r.score/scorePerLife);
       r.score+=r.flagScore;
       r.lives+=earned;
+      flagSound(r.flagScore,earned);
       hud();
       record.bestFlag=Math.max(old.bestFlag||0,r.flagScore);
       const carry=nextEntry(r);
@@ -1269,8 +1278,10 @@
     r.bolt.visible=false;r.shots.length=0;
     const note="★ "+r.stars+"/10　·　射中 "+r.shotKills+"　·　踩倒 "+r.stomps;
     if(won){
-      r.lives+=Math.floor((r.score+points)/scorePerLife)-Math.floor(r.score/scorePerLife);
+      const earned=Math.floor((r.score+points)/scorePerLife)-Math.floor(r.score/scorePerLife);
+      r.lives+=earned;
       r.score+=points;
+      flagSound(points,earned);
       // Bring spectators back for the next leg, keeping each runner's own rewards.
       r.lives=Math.max(1,r.lives);
     }
@@ -1282,13 +1293,14 @@
   function collect(r){
     // Pickups stay hidden through respawns. Award each threshold once, even at full starting lives.
     r.stars++;
+    window.DetailAudio?.cue?.("star",r.stars/total);
     if((r.stars+r.credit)%starsPerLife===0){
       r.lives++;
       r.bonusFor=2;
       pulse(r,playerPos,0xffcd39);
       burst(playerPos.clone(),aqua,16,1.1);
       tone(800,1480,.24,"sine",.22);
-      combatSound("shield",null,.27,1.32);
+      if(!window.DetailAudio?.cue?.("life",1))combatSound("shield",null,.27,1.32);
     }else tone(720+r.stars*40,1150+r.stars*40,.14,"sine",.15);
     hud();
   }
@@ -1299,7 +1311,8 @@
     if(!G.grounded||G.climb||r.onPad||Math.abs(p.y-pad.y)>.11)return;
     r.onPad=true;G.grounded=false;G.airJump=true;
     G.vy=5.34;G.airVX=moveVel.x*.35;G.airVZ=moveVel.z*.35;
-    burst(p.clone(),aqua,12,.78);sfxWhoosh();
+    burst(p.clone(),aqua,12,.78);
+    if(!window.DetailAudio?.cue?.("spring",.4))sfxWhoosh();
   }
   function beforeMove(dt){
     const r=level;
@@ -1865,9 +1878,11 @@
     }
     if(r.airTime>.20&&!G.climb){
       const weight=Math.min(.12,.046+r.airTime*.06);
-      const hz=[0,155,230,126,88,190,110,260,210,95,240,165,272,194,142,120,172,214,152,133][r.number];
-      tone(hz,hz*.44,.093,"triangle",weight);
-      tone(hz*2.18,hz*.71,.044,"sine",weight*.46,.021);
+      if(!window.DetailAudio?.cue?.("land",weight/.12)){
+        const hz=[0,155,230,126,88,190,110,260,210,95,240,165,272,194,142,120,172,214,152,133][r.number];
+        tone(hz,hz*.44,.093,"triangle",weight);
+        tone(hz*2.18,hz*.71,.044,"sine",weight*.46,.021);
+      }
     }
     r.airTime=0;
   }
@@ -1877,6 +1892,7 @@
     const pace=1.9+.12*Math.max(0,r.number-2);
     const time=r.team?r.team.clock:r.time;
     const sweep=Math.sin(time*pace),float=.02*Math.sin(time*3),turn=.40*Math.cos(time*1.9);
+    let nearest=null,range=2.8;
     for(const f of r.foes){
       if(!f.obj.visible)continue;
       const pos=f.obj.position;
@@ -1885,9 +1901,8 @@
       f.obj.rotation.y=turn;
       if(r.waiting)continue;
       const distance=Math.hypot(p.x-pos.x,p.z-pos.z);
-      if(distance<1.45&&Math.abs(p.y-pos.y)<.52&&r.time>=r.warningAt&&!r.immunity){
-        r.warningAt=r.time+2.8;
-        tone(365,570,.11,"sine",.085);tone(540,285,.13,"sine",.065,.09);
+      if(distance<range&&Math.abs(p.y-pos.y)<.52&&r.time>=r.warningAt&&!r.immunity){
+        nearest=pos;range=distance;
       }
       if(distance>.305||p.y+BODY_HEIGHT<pos.y+.04)continue;
       const top=pos.y+.59;
@@ -1897,9 +1912,18 @@
         r.team?.kill(r.foes.indexOf(f));
         G.vy=3.18;G.airJump=true;G.grounded=false;
         pulse(r,pos,0x66faff);
-        burst(pos.clone(),aqua,16,1);sfxPop();tip("踩到小鬼！",1.1);
+        burst(pos.clone(),aqua,16,1);
+        nearest=null;range=0;
+        if(!window.DetailAudio?.cue?.("stomp",1))sfxPop();
+        tip("踩到小鬼！",1.1);
       }else if(!r.immunity){
         lose(r,pos);return;
+      }
+    }
+    if(nearest){
+      r.warningAt=r.time+2.8;
+      if(!window.DetailAudio?.cue?.("danger",1-range/2.8,nearest)){
+        tone(365,570,.11,"sine",.085);tone(540,285,.13,"sine",.065,.09);
       }
     }
   }
@@ -1991,8 +2015,11 @@
     $("runBonus").classList.add("jumping");
     tip("",0);
     burst(playerPos.clone(),spring?gold:aqua,spring?18:7,.75);
-    if(spring){pulse(r,playerPos,0xffcf55);tone(240,d<=.21?1140:770,.23,"sine",.14)}
-    sfxWhoosh();
+    if(spring)pulse(r,playerPos,0xffcf55);
+    if(!spring||!window.DetailAudio?.cue?.("spring",height/3.70)){
+      if(spring)tone(240,d<=.21?1140:770,.23,"sine",.14);
+      sfxWhoosh();
+    }
     return true;
   }
   function flagPoints(height){
@@ -2025,7 +2052,6 @@
       r.shadow.visible=r.ring.visible=r.pulse.visible=false;
       player.armL.rotation.x=player.armR.rotation.x=-1.95;
       burst(p.clone(),gold,30,1.9);
-      combatSound("go",null,.28,r.flagScore===maxFlagScore?1.24:1);
       finish(true);
       return;
     }
@@ -2107,7 +2133,8 @@
       r.treasure=true;
       const heal=r.lives<startingLives;
       if(heal)r.lives++;
-      burst(r.chest.position.clone(),gold,20,1.3);hud();sfxFound();
+      burst(r.chest.position.clone(),gold,20,1.3);hud();
+      if(!window.DetailAudio?.cue?.("chest",1))sfxFound();
       tip(heal?"找到隱藏寶箱！+1 命":"找到隱藏寶箱！");
     }
     if(r.treasure)r.chest.userData.lid.rotation.x=Math.max(-1.3,r.chest.userData.lid.rotation.x-dt*5);

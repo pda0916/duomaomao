@@ -3,7 +3,7 @@ const {chromium}=require('playwright-core')
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 async function run(){
   const dir=path.join(__dirname,'..')
-  const html=fs.readFileSync(process.argv[2]||path.join(dir,'index.html'),'utf8')
+  const html=require('./partial-lobby.cjs')(process.argv[2])
     .replaceAll('new THREE.WebGLRenderer(', 'new window.NoGpu(')
     .replace('setTimeout(mpStartDiscovery,600);','')
     .replace('function animate(){','function animate(){return;')

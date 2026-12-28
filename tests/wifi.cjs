@@ -9,7 +9,7 @@
 const {chromium}=require("playwright-core")
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict")
 const root=path.join(__dirname,"..")
-const doc=fs.readFileSync(path.join(root,"index.html"),"utf8").replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
+const doc=require('./partial-lobby.cjs')().replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
 const fileNames=["wifi.js","wifi-link.js","wifi-qr.js","wifi-game.js","wifi-offline.js","arena.js","game-assets.js","wifi.css","vendor/qr.min.js"]
 const share=process.env.WIFI_SHARE==="1",offline=process.env.WIFI_OFFLINE==="1"
 const radar=process.env.WIFI_RADAR==="1"

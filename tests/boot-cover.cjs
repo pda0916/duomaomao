@@ -1,82 +1,128 @@
-// Simulate a portrait Facebook webview without requiring a real account or public lobby.
+// Real game HTML on a loopback origin. No public lobby, service worker or external assets.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path")
+const {createServer}=require("node:http")
 const {chromium}=require("playwright-core")
 const root=path.resolve(__dirname,"..")
-const html=fs.readFileSync(path.join(root,"index.html"),"utf8").replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
-const files=new Set(["game-assets.js","assets/navigation.json","wifi.css","arena.js","wifi-offline.js","wifi.js","wifi-game.js","wifi-link.js","water-bank.js","scene-bank.js","scene-audio.js"])
 const ua="Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 [FBAN/FBIOS;FBAV/501.0]"
-async function run(){
- const browser=await chromium.launch({channel:"msedge",args:["--mute-audio","--disable-background-networking"]})
- try{
-  for(const mode of ["audio","wifi","frames","arena","assets","navigation","broken"]){
-   const errors=[],held=[]
-   let release,arrive
-   const arrived=new Promise(r=>arrive=r)
-   const gate=new Promise(r=>release=r)
-   const p=await browser.newPage({userAgent:ua,isMobile:true,hasTouch:true,viewport:{width:320,height:493},serviceWorkers:"block"})
-   const wait=fn=>p.waitForFunction(fn,null,{polling:100,timeout:23000})
-   p.on("pageerror",e=>errors.push(e.message))
-   await p.addInitScript(mode=>{
-     window.NoGpu=class{constructor(){if(mode==="broken")throw Error("WebGL context unavailable");this.shadowMap={};this.domElement=document.createElement("canvas")}render(){}setSize(){}setPixelRatio(){}}
-     const raf=requestAnimationFrame.bind(window)
-     window.requestAnimationFrame=f=>mode==="frames"||f.name==="animate"?0:raf(f)
-     window.WebSocket=class{constructor(){this.readyState=3}close(){}}
-     window.addEventListener("DOMContentLoaded",()=>window.domFinished=true)
-   },mode)
-   await p.route("**/*",async r=>{
-     const url=new URL(r.request().url()),name=url.pathname.slice(1)
-     if(url.origin!=="https://localhost")return r.abort()
-     if(!name)return r.fulfill({contentType:"text/html; charset=utf-8",body:html})
-     if(!files.has(name))return r.abort()
-     if((mode==="audio"&&name==="water-bank.js")||(mode==="wifi"&&["wifi.css","wifi-offline.js"].includes(name))||
-        (mode==="arena"&&name==="arena.js")||(mode==="assets"&&name==="game-assets.js")||
-        (mode==="navigation"&&name==="assets/navigation.json")){
-       held.push(name);arrive();await gate
+const mime={html:"text/html",js:"text/javascript",css:"text/css",json:"application/json"}
+async function scenario(browser,mode){
+ const invite=mode==="invite",errors=[],requests=[]
+ const target=invite?"assets/navigation.json":mode==="audio"?"detail-audio.js":"assets/yangmei.pack"
+ let release,arrive,valid=invite||mode==="broken"
+ const gate=new Promise(r=>release=r),arrived=new Promise(r=>arrive=r)
+ const server=createServer(async(req,res)=>{
+   const file=new URL(req.url,"http://localhost").pathname.slice(1)||"index.html"
+   if(!/^(index\.html|(?:vendor\/qr\.min|server\/home-run|[a-z-]+)\.(?:js|css)|assets\/[a-z0-9]+\.(?:pack|bin|json))$/.test(file))
+     return res.writeHead(404).end()
+   const src=path.join(root,file)
+   if(!fs.existsSync(src))return res.writeHead(404).end()
+   requests.push(file)
+   const body=fs.readFileSync(src)
+   if(file===target&&mode!=="broken"){
+     arrive();await gate
+     // Fail both the hashed URL and any alternate URL. Keep the length unchanged
+     // on the corrupt pack to ensure the real content check is what fails.
+     if(!valid&&mode==="audio")return res.writeHead(503).end()
+     if(!valid)body[0]^=1
+   }
+   const type=mime[file.split(".").pop()]||"application/octet-stream"
+   res.writeHead(200,{"Content-Type":type,"Cache-Control":"no-store"}).end(body)
+ })
+ const p=await browser.newPage({userAgent:ua,isMobile:true,hasTouch:true,viewport:{width:320,height:510},serviceWorkers:"block"})
+ const wait=fn=>p.waitForFunction(fn,null,{polling:100,timeout:60000})
+ p.on("pageerror",e=>errors.push(e.message))
+ await p.addInitScript(mode=>{
+   if(mode==="broken"){
+     const get=HTMLCanvasElement.prototype.getContext
+     HTMLCanvasElement.prototype.getContext=function(type,...args){
+       return type.startsWith("webgl")?null:get.call(this,type,...args)
      }
-     if(!p.isClosed())await r.fulfill({path:path.join(root,name)}).catch(()=>{})
+   }
+   // In-app browsers can lack persistent storage or pause animation frames.
+   if(mode==="invite")Object.defineProperty(window,"caches",{get(){throw Error("no cache")}})
+   const raf=requestAnimationFrame.bind(window)
+   window.requestAnimationFrame=f=>mode==="invite"||f.name==="animate"?0:raf(f)
+   window.WebSocket=class{constructor(){this.readyState=3}close(){}}
+   window.percentages=[]
+   const observer=new MutationObserver(records=>{
+     for(const r of records)if(r.target.id==="bootPercent"){
+       const value=parseInt(r.target.textContent,10)
+       if(Number.isFinite(value)&&value!==percentages.at(-1))percentages.push(value)
+     }
+     if(window.assetBoot?.ready)observer.disconnect()
    })
-   try{
-     await p.goto("https://localhost/?fbclid=test",{waitUntil:"commit"})
-     if(mode==="broken"){
-       await wait(()=>document.querySelector("#bootRetry:not([hidden])"))
-       assert.equal(await p.evaluate(()=>!!window.gameReady),false)
-       assert(await p.locator("#bootHint").isVisible())
-       console.log("PASS visible retry on game initialization failure")
-       continue
-     }
-     if(mode==="navigation"||mode==="assets"){
-       let timer
-       try{await Promise.race([arrived,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error("missing "+mode)),15000))])}
-       finally{clearTimeout(timer)}
-     }else await wait(()=>window.GameAssets?.navigation)
-     await wait(()=>window.gameReady)
-     await wait(()=>!document.querySelector("#bootCover"))
-     if(mode==="navigation"||mode==="assets"){
-       assert(!await p.evaluate(()=>!!window.GameAssets?.navigation))
-     }
-     if(mode!=="frames")assert(held.length,"no stalled download in "+mode)
-     if(mode==="wifi")assert(!await p.evaluate(()=>window.domFinished))
-     if(mode==="arena")assert(!await p.evaluate(()=>!!window.Arena))
+   observer.observe(document,{subtree:true,childList:true})
+ },mode)
+ try{
+   await new Promise(r=>server.listen(0,"127.0.0.1",r))
+   const url="http://127.0.0.1:"+server.address().port+"/"
+   const suffix=invite?"?wifi=1&join=1#invite=0123456789abcdef0123."+(Date.now()+600000)+".0123456789abcdef0123456789abcdef":"?fbclid=test"
+   await p.goto(url+suffix,{waitUntil:"commit"})
+   if(mode==="broken"){
+     await wait(()=>document.querySelector("#bootRetry:not([hidden])"))
+     assert.equal(await p.evaluate(()=>!!window.gameReady||!!window.assetBoot.ready),false)
+     assert(await p.locator("#bootHint").isVisible())
+     console.log("PASS visible retry on game initialization failure")
+     return
+   }
+   await Promise.race([arrived,new Promise((_,reject)=>setTimeout(()=>reject(Error("No "+target)),50000).unref())])
+   await wait(()=>document.querySelector("#bootPercent"))
+   assert(await p.isVisible("#bootCover"))
+   assert.match(await p.innerText("#bootPercent"),/^\d{1,2}%$/)
+   assert(!await p.evaluate(()=>!!window.assetBoot.ready))
+   if(invite)assert(new URL(p.url()).hash.startsWith("#invite="))
+   const visible=selector=>p.locator(selector).evaluate(el=>{
+     const r=el.getBoundingClientRect()
+     return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&r.height>0
+   })
+   assert(await visible("#bootPercent"))
+   if(mode==="pack"){
+     await wait(()=>parseInt(document.getElementById("bootPercent").textContent,10)>0)
+     if(process.env.BOOT_SCREENSHOT)await p.screenshot({path:process.env.BOOT_SCREENSHOT})
+   }
+   release()
+   if(!invite){
+     await wait(()=>document.querySelector("#bootRetry:not([hidden])"))
+     assert(await visible("#bootRetry"))
+     assert(!await p.evaluate(()=>!!window.assetBoot.ready))
+     assert(!await p.evaluate(()=>percentages.includes(100)))
+     assert.notEqual(await p.innerText("#bootPercent"),"100%")
+     const done=requests.filter(f=>f==="assets/harbor.bin").length
+     valid=true
+     await p.tap("#bootRetry")
+     await wait(()=>window.assetBoot.ready)
+     if(mode==="pack")assert.equal(requests.filter(f=>f==="assets/harbor.bin").length,done,"retry re-fetched a completed field")
+   }
+   await wait(()=>window.assetBoot.ready&&!document.querySelector("#bootCover"))
+   assert(await p.evaluate(()=>!!(window.gameReady&&window.GameAssets?.navigation&&window.Arena&&window.Wifi)))
+   const percents=await p.evaluate(()=>percentages)
+   assert(percents.includes(100)&&percents.some(n=>n>0&&n<100),JSON.stringify(percents))
+   assert.equal(new Set(requests.filter(f=>f.startsWith("assets/"))).size,20)
+   for(const file of ["detail-audio.js","scene-bank.js","water-bank.js","wifi.css","wifi-qr.js","vendor/qr.min.js","server/home-run.js"])
+     assert(requests.includes(file),"missing "+file)
+   if(invite){
+     await wait(()=>!location.hash&&document.querySelector(".homeGrid").dataset.view==="3")
+     assert(!new URL(p.url()).searchParams.has("join"))
+     const count=requests.length
+     assert(await p.evaluate(async()=>!!(await GameAssets.pack(GameAssets.extraFiles[0]))))
+     assert.equal(requests.slice(count).filter(f=>f.endsWith(".pack")).length,0,"lost session-only pack")
+   }else{
      for(const n of [1,2,0]){
-       const point=await p.locator('nav button[data-page="'+n+'"]').boundingBox()
-       await p.touchscreen.tap(point.x+point.width/2,point.y+point.height/2)
+       await p.tap('nav button[data-page="'+n+'"]')
        assert.equal(await p.locator(".homeGrid").getAttribute("data-view"),String(n))
      }
-     if(mode==="wifi"){
-       await p.locator('nav [data-page="3"]').tap()
-       assert(await p.locator("#wifiWait").isVisible())
-     }
-     release()
-     await wait(()=>window.domFinished&&window.Arena&&window.Wifi&&window.GameAssets?.navigation)
-     if(mode==="wifi")await wait(()=>Wifi.quiet()&&document.getElementById("wifiWait").hidden)
-     if(mode==="arena")assert(await p.evaluate(()=>pcInbox.startsWith(Arena.root+"out/")))
-     assert.deepEqual(errors,[])
-     console.log("PASS",mode,"menu interactive on 320 x 493")
-   }catch(e){
-     console.error(mode,await p.evaluate(()=>[window.gameReady,window.domFinished,document.getElementById("bootLabel")?.textContent,document.querySelector(".homeGrid")?.dataset.view]),errors.slice(0,2),held)
-     throw e
-   }finally{release();await p.close()}
-  }
+   }
+   assert.deepEqual(errors,[])
+   console.log("PASS",mode,"320 x 510,",percents.length,"progress updates; all 20 data files and game scripts available before entry")
+ }catch(e){
+   console.error(mode,await p.evaluate(()=>[window.gameReady,window.assetBoot?.ready,document.getElementById("bootLabel")?.textContent,document.getElementById("bootSize")?.textContent,window.percentages.slice(-6)]),errors.slice(0,2),requests.slice(-8))
+   throw e
+ }finally{release();await p.close();server.close();server.closeAllConnections()}
+}
+async function run(){
+ const browser=await chromium.launch({channel:"msedge",args:["--enable-unsafe-swiftshader","--mute-audio","--disable-background-networking","--no-proxy-server","--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"]})
+ try{
+   for(const mode of ["audio","pack","invite","broken"])await scenario(browser,mode)
  }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

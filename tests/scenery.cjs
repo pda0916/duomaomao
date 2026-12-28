@@ -75,7 +75,7 @@ async function inspect(id){
   return counts
 }
 ;(async()=>{
-  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8')
+  const html=require('./partial-lobby.cjs')()
     .replace('setTimeout(mpStartDiscovery,600);','').replace('function animate(){','function animate(){return;')
   const b=await chromium.launch({channel:'msedge',args:['--enable-gpu','--disable-background-networking','--mute-audio']})
   try{

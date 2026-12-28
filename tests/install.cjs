@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs')
 const {chromium}=require('playwright-core')
 const root=path.join(__dirname,'..'),origin='https://localhost/duomaomao/'
-const html=fs.readFileSync(path.join(root,'index.html'),'utf8')
+const html=require('./partial-lobby.cjs')()
   .replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
   .replace('function animate(){','function animate(){return;')
 const manifest=JSON.parse(fs.readFileSync(path.join(root,'app.webmanifest')))

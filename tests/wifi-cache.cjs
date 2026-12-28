@@ -10,7 +10,7 @@ const {chromium} = require("playwright-core");
 async function main() {
   const prefix = "/duomaomao/";
   const assets = ["arena.js", "game-assets.js", "wifi.js", "wifi-game.js", "wifi-link.js", "wifi-offline.js", "wifi.css",
-    "vendor/qr.min.js", "wifi-qr.js", "scene-audio.js", "scene-bank.js", "water-bank.js", "home-run-art.js", "home-run.js",
+    "vendor/qr.min.js", "wifi-qr.js", "scene-audio.js", "detail-audio.js", "scene-bank.js", "water-bank.js", "home-run-art.js", "home-run.js",
     "home-run-link.js", "home-run-friends.js", "home-run-coop.js", "home-run-wifi.js", "server/home-run.js"];
   const files = new Map();
   const nav=fs.readFileSync(path.join(__dirname,"../assets/navigation.json"));
@@ -22,10 +22,8 @@ async function main() {
     files.set(prefix + name, body);
   }
   let source = "snapshot", inviteRequests = 0;
-  let downloading,resuming,fieldRequests=0,otherMaps=0;
+  let fieldRequests=0,otherMaps=0;
   const offsets=[];
-  const secondField = new Promise(resolve=>resuming=resolve);
-  const firstField = new Promise(resolve => downloading=resolve);
   const server = http.createServer((req, res) => {
     let {pathname, searchParams} = new URL(req.url, "http://127.0.0.1");
     if (searchParams.has("join")) inviteRequests++;
@@ -33,8 +31,7 @@ async function main() {
     if (pathname === prefix+"assets/navigation.json")
       return res.writeHead(200,{"Content-Type":"application/json"}).end(nav);
     if (pathname === prefix+"assets/harbor.bin"){
-      downloading();
-      if(++fieldRequests===2)resuming();
+      fieldRequests++;
       const data=fs.readFileSync(path.join(__dirname,"../assets/harbor.bin"));
       const start=Number(/^bytes=(\d+)-$/.exec(req.headers.range||"")?.[1]||0);
       offsets.push(start);
@@ -43,8 +40,8 @@ async function main() {
         res.setHeader("Content-Range","bytes "+start+"-"+(data.length-1)+"/"+data.length);
       }
       res.setHeader("Content-Length",data.length-start);
-      if(fieldRequests<=3){
-        // Leave a partial map in flight for manual pause, tab switch, then offline.
+      if(fieldRequests<=2){
+        // Leave a partial map in flight for refresh, then loss of connectivity.
         res.write(data.subarray(start,fieldRequests*1024*1024));
         return;
       }
@@ -78,7 +75,7 @@ async function main() {
       "--disable-background-networking", "--mute-audio", "--no-proxy-server",
       "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"
     ]});
-    const context = await browser.newContext({serviceWorkers:"allow",viewport:{width:320,height:530},isMobile:true,hasTouch:true});
+    const context = await browser.newContext({serviceWorkers:"allow",viewport:{width:320,height:510},isMobile:true,hasTouch:true});
     const errors = [];
     context.on("page", page => page.on("pageerror", error => errors.push(error.message)));
     await context.addInitScript(() => {
@@ -108,45 +105,57 @@ async function main() {
     const build = await page.locator('meta[name="build-version"]').getAttribute("content");
     assert(build);
     const query = "?v=" + encodeURIComponent(build);
-    await page.waitForFunction(async () => await window.WifiOffline?.ready(), null,
-      {timeout:50000, polling:300});
+    const complete=tab=>tab.waitForFunction(()=>window.assetBoot?.ready&&!document.getElementById("bootCover"),
+      null,{timeout:90000,polling:200}).catch(async error=>{
+        console.error("startup",offsets,otherMaps,errors.slice(0,2),await tab.locator("#bootCover").allTextContents());
+        throw error;
+      });
+    // waitForFunction treats returned Promise objects as a truthy predicate in
+    // some Playwright builds. Poll the resolved value of each Cache API read.
+    async function eventually(probe,timeout,message){
+      const until=Date.now()+timeout;
+      while(!await probe()){
+        if(Date.now()>until)throw Error(message+" "+offsets);
+        await new Promise(r=>setTimeout(r,150));
+      }
+    }
+    const savedPrefix=async bytes=>{
+      await eventually(()=>page.evaluate(async bytes=>{
+        const base=new URL("./assets/",location.href).href;
+        const cache=await caches.open("duomaomao-assets:"+base);
+        let size=0;
+        for (const key of await cache.keys()){
+          if(key.url.includes("harbor.bin")&&key.url.includes("&part="))size+=(await (await cache.match(key)).blob()).size;
+        }
+        return size>=bytes;
+      },bytes),35000,"Missing saved prefix "+bytes);
+      assert(await page.isVisible("#bootCover"));
+      assert.match(await page.innerText("#bootPercent"),/^[0-9]{1,2}%$/);
+    };
+    await savedPrefix(512*1024);
+    assert.equal(fieldRequests,1);
+    await page.reload({timeout:90000});
+    await savedPrefix(1536*1024);
+    assert.equal(fieldRequests,2);
+    await context.setOffline(true);
+    await page.waitForSelector("#bootRetry",{state:"visible",timeout:25000});
+    assert(!await page.evaluate(()=>!!window.assetBoot.ready));
+    await context.setOffline(false);
+    await complete(page);
+    assert.equal(fieldRequests,3);
+    assert.equal(offsets[0],0);
+    assert(offsets.slice(1).every((start,i)=>start>offsets[i]),JSON.stringify(offsets));
+    assert.equal(otherMaps,19);
+    console.log("PASS automatic startup, reload and network resume at",offsets);
+    await eventually(()=>page.evaluate(()=>window.WifiOffline?.ready()),50000,"Offline game unavailable");
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope), root);
     const cachedHeaders=await page.evaluate(async query=>Promise.all(["wifi.css","arena.js"].map(async file=>
       (await caches.match(new URL(file+query, location.href))).headers.get("x-wifi-source")
     )), query);
     assert.deepEqual(cachedHeaders,["carried","snapshot"]);
-    assert.equal(fieldRequests,0,"home must not start bulk downloads");
     await page.tap('nav [data-page="3"]');
     const button=page.locator("#wifiStoreMaps");
-    await Promise.race([firstField,new Promise((_,fail)=>setTimeout(()=>fail(Error("No field request")),10000).unref())]);
-    const progress=percent=>page.waitForFunction(n=>document.getElementById("wifiStoreMaps").textContent.includes(n+"%"),percent,{timeout:18000});
-    await progress(3);
-    const box=await button.boundingBox();
-    assert(box.x>=0&&box.x+box.width<=320&&await button.evaluate(el=>el.offsetHeight>=44));
-    assert.match(await button.textContent(),/暫停下載/);
-    await button.tap();
-    await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").textContent.includes("繼續"));
-    assert.match(await button.textContent(),/3%/);
-    await page.tap('#nearbyRefresh');
-    assert.equal(fieldRequests,1,"manual pause should survive radar refresh");
-    await button.tap();
-    await Promise.race([secondField,new Promise((_,fail)=>setTimeout(()=>fail(Error("No resumed request")),10000).unref())]);
-    await progress(6);
-    await page.tap('nav [data-page="0"]');
-    await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").textContent.includes("繼續"));
-    assert.match(await button.textContent(),/6%/);
-    await page.tap('nav [data-page="3"]');
-    await progress(8);
-    await page.context().setOffline(true);
-    await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").textContent.includes("連網後繼續"));
-    assert.match(await button.textContent(),/8%/);
-    await page.context().setOffline(false);
-    await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").disabled,null,{timeout:60000});
-    assert.equal(fieldRequests,4);
-    assert.equal(offsets[0],0);
-    assert(offsets.slice(1).every((start,i)=>start>offsets[i]),JSON.stringify(offsets));
-    console.log("PASS Wi-Fi pause, tab and network resume at",offsets);
-    assert.equal(otherMaps,19);
+    await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").disabled,null,{timeout:20000});
     assert.match(await button.textContent(),/地圖已預存/);
 
     // Same home uses the cached shell, explicit version URLs still reach the server.
@@ -154,12 +163,14 @@ async function main() {
     const same = await page.goto(root, {timeout:90000});
     assert.equal(same.headers()["x-wifi-source"], "snapshot");
     assert.equal(same.fromServiceWorker(), true);
+    await complete(page);
     await page.tap('nav [data-page="3"]');
     await page.waitForFunction(()=>document.getElementById("wifiStoreMaps").disabled,null,{timeout:60000});
     assert.equal(otherMaps,19,"reopening Wi-Fi must reuse saved maps");
     const online = await page.goto(root + query, {timeout:90000});
     assert.equal(online.headers()["x-wifi-source"], "live");
     assert.equal(online.fromServiceWorker(), true);
+    await complete(page);
     // 檢查兩個入口，連同背景請求都不應重抓同版邀請的 HTML。
     const getSource = url => page.evaluate(async href => {
       const response = await fetch(href, {cache:"no-store"});
@@ -180,11 +191,11 @@ async function main() {
       assert.equal(response.fromServiceWorker(), true);
       assert.equal(response.headers()["x-wifi-source"], "snapshot");
       assert.equal(await tab.evaluate(() => navigator.onLine), false);
-      await tab.waitForSelector("#bootCover", {state:"detached"});
+      await complete(tab);
       assert.deepEqual(errors, []);
       assert.equal(await tab.evaluate(async () => !!(
-        document.querySelector("#game canvas") && document.querySelector('link[href^="wifi.css"]')?.sheet &&
-        window.GameAssets?.ready && typeof window.GameAssets.prepare === "function" &&
+        document.querySelector("#game canvas") && document.querySelector('link[data-loaded="wifi.css"]')?.sheet &&
+        window.GameAssets?.navigation && typeof window.GameAssets.prepare === "function" &&
         window.Arena && window.WifiGame?.host && window.Wifi?.select && await window.WifiOffline?.ready()
       )), true, "離線時遊戲或 Wi-Fi 功能沒有載入");
     }

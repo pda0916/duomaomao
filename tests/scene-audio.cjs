@@ -91,3 +91,75 @@ for(id of Object.keys(mixer.maps)){
 assert.equal(count,61);
 assert.equal(decodes,22);
 console.log("PASS 19 simulated three-minute rounds, all 61 cues, at most two new sources at once");
+
+// Exercise the full Web Audio path separately, including the compact local
+// buffers, central ambience bus, low-pass filters and moving sound sources.
+const output={},events=[],samples=[];
+let obstruction=0,probes=0;
+w.DetailAudio={
+  output(context,name){assert.equal(context,ctx);assert.equal(name,"ambient");return output},
+  occlusion(x,y,z){
+    assert([x,y,z].every(Number.isFinite));probes++;
+    return obstruction;
+  }
+};
+ctx.createStereoPanner=()=>({...node(),pan:param()});
+ctx.createBiquadFilter=()=>({...node(),frequency:param(),Q:{}});
+ctx.createBuffer=(channels,n,hz)=>{
+  assert.equal(channels,1);
+  const data=new Float32Array(n);
+  samples.push(data);
+  return {duration:n/hz,getChannelData(){return data}};
+};
+ctx.createBufferSource=()=>({...node(),playbackRate:{value:1},
+  start(now,offset,length){
+    this.end=this.loop?Infinity:now+(length||this.buffer.duration/this.playbackRate.value);
+    this.kind=this.loop?"bed":length?"clip":"accent";
+    this.slot=offset/5;
+    events.push(this);
+    let dest=this;
+    while(dest.next)dest=dest.next;
+    assert.equal(dest,output,"scene audio bypassed ambience bus");
+  },
+  stop(){assert(!this.done);this.done=true;this.onended()}
+});
+let accents=0,beds=0;
+for(id of Object.keys(mixer.maps)){
+  events.length=samples.length=probes=0;
+  tick(0);
+  pending.shift()(id);
+  const buffers=samples.length;
+  const hasBed=!["yangmei","mugen","onepiece"].includes(id);
+  assert.equal(buffers,hasBed?2:1,id+" duplicated a base loop");
+  for(const data of samples){
+    assert(data.every(v=>Number.isFinite(v)&&Math.abs(v)<1),id+" clipping");
+    assert(data.some(v=>Math.abs(v)>.1),id+" silence");
+  }
+  for(let i=1;i<1800;i++){
+    const t=i/10;
+    for(const v of events)if(!v.done&&v.end<=t)v.stop();
+    obstruction=i%25<13?0:1;
+    tick(t,0,0,Math.cos(t),Math.sin(t/12)**2,t-120);
+    assert.equal(samples.length,buffers,"unexpected mid-game synthesis");
+    const playing=events.filter(v=>!v.done);
+    assert(playing.filter(v=>!v.loop).length<=2,id+" event voice budget");
+    for(const v of playing){
+      if(v.loop)continue;
+      assert([16000,1200].includes(v.next.frequency.value),id+" wall filter");
+      if(id==="taipei"&&t<120)assert.notEqual(v.slot,4);
+    }
+  }
+  const foley=events.filter(v=>v.kind==="accent");
+  assert(foley.length>=2,id+" accent starvation");
+  assert(new Set(foley.map(v=>v.playbackRate.value)).size>1,id+" variation");
+  assert(probes>0&&probes<1000,id+" occlusion sampling rate");
+  assert.equal(events.filter(v=>v.kind==="bed").length,+hasBed);
+  assert.equal(new Set(events.filter(v=>v.kind==="clip").map(v=>v.slot)).size,
+    Object.keys(mixer.maps[id]).length,id+" details masked existing cues");
+  accents+=foley.length;
+  beds+=+hasBed;
+  mixer.stop();
+  assert(events.every(v=>v.done&&!v.next),id+" leaked voice");
+}
+assert.equal(beds,16);
+console.log("PASS",beds,"local beds,",accents,"incidents, preserved speech and finale, wall filters, variation and cleanup");

@@ -11,7 +11,7 @@ async function run(){
     const content=JSON.stringify({ts,pub:'test',rooms:[]})
     return {content,sig:crypto.sign('sha256',Buffer.from(content),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64')}
   }
-  const html=fs.readFileSync(process.argv[2]||path.join(root,'index.html'),'utf8')
+  const html=require('./partial-lobby.cjs')(process.argv[2])
     .replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
     .replace('setTimeout(mpStartDiscovery,600);','')
     .replace('function animate(){','function animate(){return;')

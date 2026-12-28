@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" async src="arena.js?v=1219-411"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-412" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-411">
+<meta name="build-version" content="1219-412">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -477,10 +477,18 @@ if(!wifiEntry){
 #playName button:disabled{opacity:.5}
 </style>
 <style id="bootCoverStyle">
-#bootCover:not([hidden]){position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#10162e;color:#f4f7ff}
+#bootCover:not([hidden]){position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 0 calc(14px + env(safe-area-inset-bottom,0px));background:radial-gradient(ellipse at 50% 34%,#253d70 0%,#141f40 48%,#0b1126 92%);color:#f4f7ff;touch-action:pan-y}
 #bootCover[hidden]{display:none}
-#bootCover .bootBox{text-align:center;width:min(82vw,340px)}
-#bootSize{font-size:14px;color:#c4d1ed}
+#bootCover .bootBox{text-align:center;width:min(84vw,356px);font-variant-numeric:tabular-nums}
+#bootCover svg{display:block;margin:auto;width:clamp(64px,15vh,120px);filter:drop-shadow(0 5px 24px #8cdfff4a)}
+#bootCover h1{margin:12px auto 2px;font-size:clamp(29px,5.6vh,44px);line-height:1.2;font-weight:900;letter-spacing:.04em}
+#bootCover .bootGames{font-size:14px;font-weight:800;color:#89ecd6;letter-spacing:.06em}
+#bootCover .bootRow{display:flex;align-items:center;justify-content:space-between;text-align:left;margin:clamp(20px,7vh,52px) auto 11px;gap:10px;font-size:16px;font-weight:800}
+#bootPercent{color:#ffcc6a;font-size:22px;line-height:1}
+#bootTrack{background:#080f23;box-shadow:0 0 0 1px #83a1cc42;border-radius:12px;overflow:hidden}
+#bootFill{height:11px;background:linear-gradient(90deg,#5cc7ff,#80f2cc);width:0;border-radius:12px}
+#bootSize{font-size:14px;color:#c4d1ed;line-height:1.5;margin:10px 0 0}
+#menuWrap[inert]{visibility:hidden!important;pointer-events:none!important}
 #bootRetry,#homeWait button,#wifiWait button,#arenaWait button{min-height:44px;padding:8px 18px;background:#84efd3;color:#10213d;border:0;border-radius:22px;font:800 15px system-ui;touch-action:manipulation}
 #bootRetry{margin:12px auto 0}
 #bootHint{color:#dbedff;font-size:14px;line-height:1.6;margin:12px 0 0}
@@ -495,9 +503,18 @@ if(!wifiEntry){
 <input id="playNick" class="mpInput" maxlength="12" autocomplete="off" enterkeyhint="done" autofocus>
 <div><button type="button">取消</button><button type="submit" disabled>繼續</button></div>
 </form></dialog>
-<div id="bootCover" hidden role="alert"><div class="bootBox">
-<h2 id="bootLabel"></h2>
-<p id="bootSize"></p>
+<div id="bootCover"><div class="bootBox">
+<svg viewBox="0 0 100 94" aria-hidden="true" focusable="false">
+  <defs><linearGradient id="bootGhost" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#89d7ff"/></linearGradient></defs>
+  <path fill="url(#bootGhost)" d="M5 78C14 66 9 42 14 29C25-1 72-1 80 31C83 47 79 65 92 79Q83 92 67 82Q52 99 36 82Q15 94 5 78"/>
+  <g fill="#21254b"><ellipse cx="37" cy="42" rx="5" ry="10"/><ellipse cx="58" cy="42" rx="5" ry="10"/><ellipse cx="47" cy="56" rx="4" ry="6"/></g>
+  <path fill="#ffd177" d="M83 0L87 10 98 14 87 18 83 29 79 18 68 14 79 10Z"/>
+</svg>
+<h1>遊戲大廳</h1>
+<div class="bootGames">躲貓貓 ・ 水槍對戰 ・ 小白大冒險</div>
+<div class="bootRow"><span id="bootLabel" role="status">正在準備遊戲檔案</span><strong id="bootPercent">0%</strong></div>
+<div id="bootTrack" role="progressbar" aria-labelledby="bootLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="bootFill"></div></div>
+<p id="bootSize">已儲存的檔案會直接使用</p>
 <button type="button" id="bootRetry" hidden>重新載入</button>
 <p id="bootHint" hidden>若仍無法開啟，請點 Facebook 右上角「⋯」，選擇用外部瀏覽器開啟。</p>
 </div></div>
@@ -507,41 +524,98 @@ if(!wifiEntry){
   const query=new URLSearchParams(location.search);
   const invite=query.has("room")||query.has("run")||new URLSearchParams(location.hash.slice(1)).has("room")||
     query.get("wifi")==="1"&&(query.has("join")||location.hash.startsWith("#invite="));
-  let ready=false;
-  const coreTimer=setTimeout(()=>problem(false),15000);
-  function problem(fatal){
-    if(ready)return;
-    clearTimeout(coreTimer);
-    const wait=get("homeWait");
-    if(!fatal&&wait){
-      const retry=document.createElement("button");
-      retry.type="button";
-      retry.textContent="重新載入";
-      retry.onclick=()=>location.reload();
-      wait.textContent="下載較慢，可繼續等待或 ";
-      wait.append(retry);
+  const requireDownloads=true;
+  const label=get("bootLabel"),size=get("bootSize"),retry=get("bootRetry"),hint=get("bootHint");
+  const callbacks=[];
+  let started=false,loading=false,timer,lastPercent=-1;
+  function problem(fatal,slow=false){
+    if(assetBoot.ready)return;
+    clearTimeout(timer);
+    label.textContent=slow?"下載時間較長":fatal?"遊戲啟動失敗":navigator.onLine===false?"網路已中斷":"遊戲檔案下載失敗";
+    size.textContent=slow?"可繼續等待，或重新載入":fatal?"請檢查網路後重新載入":"請確認網路，再從已儲存的進度繼續";
+    retry.textContent=fatal?"重新載入":"繼續下載";
+    retry.onclick=fatal?()=>location.reload():prepare;
+    retry.hidden=false;
+    hint.hidden=!/FBAN|FBAV|FB_IAB|FBIOS|FB4A/i.test(navigator.userAgent);
+  }
+  function watch(){
+    clearTimeout(timer);
+    timer=setTimeout(()=>problem(true,true),20000);
+  }
+  function progress(done,total,phase){
+    watch();
+    retry.hidden=hint.hidden=true;
+    const percent=phase==="complete"?100:Math.min(99,Math.floor(done*100/total));
+    if(percent!==lastPercent){
+      lastPercent=percent;
+      get("bootPercent").textContent=get("bootFill").style.width=percent+"%";
+      get("bootTrack").setAttribute("aria-valuenow",String(percent));
+    }
+    const text=phase==="complete"?"下載完成":phase==="check"?"正在檢查已儲存的檔案":phase==="start"?"正在啟動遊戲":"正在下載遊戲檔案";
+    if(label.textContent!==text)label.textContent=text;
+    const mb=(done/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
+    if(size.textContent!==mb)size.textContent=mb;
+  }
+  function release(){
+    clearTimeout(timer);
+    assetBoot.ready=true;
+    get("menuWrap").removeAttribute("inert");
+    cover.remove();
+    for(const fn of callbacks.splice(0))fn();
+  }
+  function attach(file,url,global){
+    return new Promise((resolve,reject)=>{
+      const style=file.endsWith(".css"),node=document.createElement(style?"link":"script");
+      const fail=()=>reject(Error("Unable to start "+file));
+      node.dataset.loaded=file;
+      node.onload=()=>{
+        if(global&&!window[global])return fail();
+        if(file==="arena.js")get("arenaLoader").dispatchEvent(new Event("load"));
+        resolve();
+      };
+      node.onerror=fail;
+      if(style){node.rel="stylesheet";node.href=url}
+      else{node.async=false;node.src=url}
+      document.head.append(node);
+    });
+  }
+  function modules(){
+    return [...document.querySelectorAll("[data-boot-src]")].map(tag=>{
+      const url=tag.dataset.bootSrc,file=url.split("?")[0];
+      return attach(file,requireDownloads?GameAssets.scriptURL(file):url,tag.dataset.global);
+    });
+  }
+  async function prepare(){
+    if(loading||assetBoot.ready)return;
+    loading=true;
+    retry.hidden=hint.hidden=true;
+    label.textContent="正在檢查遊戲檔案";
+    watch();
+    try{
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-412","GameAssets");
+      if(!await GameAssets.prepareAll(progress)){problem(false);return}
+      progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
+      await Promise.all(modules());
+      progress(GameAssets.totalBytes,GameAssets.totalBytes,"complete");
+      // Give the final readout a paint opportunity even in embedded browsers.
+      setTimeout(release,180);
+    }catch{problem(true)}
+    finally{loading=false}
+  }
+  function menuReady(){
+    if(started)return;
+    started=true;
+    if(!requireDownloads){
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-412").catch(()=>{});
+      Promise.allSettled(modules()).then(release);
       return;
     }
-    get("bootLabel").textContent=fatal?"遊戲啟動失敗":"遊戲啟動時間較長";
-    get("bootSize").textContent=fatal?"請重新載入遊戲":"可以繼續等待，或重新載入";
-    get("bootRetry").hidden=false;
-    get("bootHint").hidden=!/FBAN|FBAV|FB_IAB|FBIOS|FB4A/i.test(navigator.userAgent);
-    cover.hidden=false;
+    prepare();
   }
-  get("bootRetry").onclick=()=>location.reload();
-  // The lobby never depends on optional downloads, browser load events or animation frames.
-  function menuReady(){
-    if(ready)return;
-    ready=true;clearTimeout(coreTimer);
-    cover.remove();
-    if(window.GameAssets?.navigation)return;
-    const script=document.createElement("script");
-    script.async=true;
-    script.fetchPriority="low";
-    script.src="game-assets.js?v=1219-411";
-    document.head.append(script);
-  }
-  window.assetBoot={invite,menuReady,failed:()=>problem(true)};
+  window.assetBoot={invite,requireDownloads,ready:false,menuReady,failed:()=>problem(true),
+    whenReady(fn){if(this.ready)fn();else callbacks.push(fn)}};
+  window.addEventListener("online",()=>{if(!retry.hidden&&retry.onclick===prepare)prepare()});
+  watch();
 })();
 </script>
 <script>
@@ -614,6 +688,10 @@ if(!wifiEntry){
 #options section{--pad:18px;width:min(385px,100%);max-height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #ffdb9780;border-radius:24px;background:#272134;box-shadow:0 12px 50px #0007}
 #optionScroll{position:relative;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:var(--pad) var(--pad) 0}
 #options h2{font-size:clamp(17px,5vw,20px);margin:0 0 14px;color:#ffda8e}
+#soundMix{border-block:1px solid #ffffff24}
+#soundMix summary{cursor:pointer;padding:11px 0;color:#9defdc;font-weight:700;font-size:14px}
+#soundMix label input{min-width:36px;flex:1;max-width:46%}
+#soundMix output{min-width:3rem;text-align:right}
 #options label,#options .pair{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;font-size:14px}
 #options input{width:45%;accent-color:#ffbd6e;touch-action:none}
 #options .pair button{flex:1;position:static}
@@ -675,6 +753,13 @@ if(!wifiEntry){
   <label id="autoFireOption">準心對敵自動開火<input id="aimFire" type="checkbox" checked></label>
 </div>
 <label>背景音樂<input id="musicVolume" type="range" min="0" max="100" step="5"><output id="musicPct"></output></label>
+<details id="soundMix">
+  <summary>音效與輸出</summary>
+  <label>聲音輸出<select id="listen"><option value="phone">手機喇叭</option><option value="phones">耳機</option></select></label>
+  <label>動作與提示<input id="motionVolume" type="range" min="0" max="100" step="5"><output id="motionPct"></output></label>
+  <label>槍聲與戰鬥<input id="battleVolume" type="range" min="0" max="100" step="5"><output id="battlePct"></output></label>
+  <label>環境與天氣<input id="ambientVolume" type="range" min="0" max="100" step="5"><output id="ambientPct"></output></label>
+</details>
 <label>畫質<select id="detail"><option value="low">省電</option><option value="medium">標準</option><option value="high" selected>精細</option></select></label>
 <div class="pair"><button id="fullBtn">全螢幕</button><button id="btnSound">聲音：開</button></div>
 <p id="fullHint" role="status" hidden>此瀏覽器未開放全螢幕，請改用系統瀏覽器或加到主畫面。</p>
@@ -1310,7 +1395,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
     <button id="autoJoinHome" type="button">取消加入，回首頁</button>
   </div>
 </div>
-<div class="cardWrap" id="menuWrap">
+<div class="cardWrap" id="menuWrap" inert>
   <div class="card">
     <header class="homeHero">
 <svg width="62" height="62" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="mist" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#8fd6ff"/></linearGradient></defs><path fill="url(#mist)" d="M6 51C14 40 3 9 30 7Q54 5 53 35Q53 45 59 51Q55 61 45 53Q34 65 24 53Q10 61 6 51"/><g fill="#24234d"><ellipse cx="25" cy="29" rx="4" ry="7"/><ellipse cx="42" cy="29" rx="4" ry="7"/><ellipse cx="34" cy="39" rx="3" ry="4"/></g><path fill="#ffce73" d="M54 0l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>
@@ -1514,7 +1599,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-411</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-412</p>
         </section><section class="homePanel" id="mpChatWrap" aria-label="聊天室">
           <div class="mpChatHead"><span>💬 大廳聊天</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
           <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
@@ -8041,7 +8126,7 @@ const trainRide=(()=>{
     const src=ctx.createBufferSource(),out=ctx.createGain(),filter=ctx.createBiquadFilter();
     src.buffer=buffer;src.loop=true;
     filter.Q.value=-4;filter.frequency.value=1800;out.gain.value=0;
-    src.connect(filter);filter.connect(out);out.connect(ctx.destination);
+    src.connect(filter);filter.connect(out);out.connect(soundOutput(ctx,"ambient"));
     src.start(0,clock%buffer.duration);
     return {
       update(mix=1){
@@ -18381,8 +18466,8 @@ const weather=(()=>{
       source.buffer=callBuffer;
       gain.gain.value=0;
       source.connect(gain);
-      if(pan){gain.connect(pan);pan.connect(ctx.destination)}
-      else gain.connect(ctx.destination);
+      if(pan){gain.connect(pan);pan.connect(soundOutput(ctx,"ambient"))}
+      else gain.connect(soundOutput(ctx,"ambient"));
       const call=state.call={source,gain,pan,stall:closest};
       source.onended=()=>{
         source.disconnect();gain.disconnect();pan?.disconnect();
@@ -18430,7 +18515,7 @@ const weather=(()=>{
       const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),out=ctx.createGain();
       source.loop=true;source.buffer=b;
       filter.frequency.value=profile[3];filter.Q.value=-4;out.gain.value=0;
-      source.connect(filter);filter.connect(out);out.connect(ctx.destination);source.start();
+      source.connect(filter);filter.connect(out);out.connect(soundOutput(ctx,"ambient"));source.start();
       loop={ctx,source,out,filter,next:0};
       if(profile[0]==="fair"){
         loop.nextCall=ctx.currentTime+2.5;
@@ -18968,6 +19053,7 @@ function registerMapProps(){
 
 /* ================= 音效（Web Audio 合成） ================= */
 var audioCtx=null, soundOn=true, audioRecreatePending=false;
+function soundOutput(ctx,id){return window.DetailAudio?.output(ctx,id)||ctx.destination}
 function ensureAudio(){
   if(!audioCtx){
     try{ var createdCtx=new (window.AudioContext||window.webkitAudioContext)(); audioCtx=createdCtx;
@@ -18981,6 +19067,7 @@ function ensureAudio(){
   if(audioCtx && audioCtx.state!=="running"){
     try{ var pr=audioCtx.resume(); if(pr&&pr.catch) pr.catch(function(){}); }catch(e){}
   }
+  if(audioCtx)soundOutput(audioCtx,"motion");
   if(audioCtx && typeof startMapBgm==="function" && typeof currentBase!=="undefined") startMapBgm(currentBase);
   return audioCtx;
 }
@@ -19030,7 +19117,7 @@ function tone(f0,f1,dur,type,vol,delay){
   g.gain.setValueAtTime(0,t);
   g.gain.linearRampToValueAtTime(vol||0.16,t+0.02);
   g.gain.exponentialRampToValueAtTime(0.001,t+dur);
-  o.connect(g); g.connect(audioCtx.destination);
+  o.connect(g); g.connect(soundOutput(audioCtx,"motion"));
   o.start(t); o.stop(t+dur+0.05);
 }
 function sfxGiggle(){ tone(880,990,0.1,"triangle",0.16); tone(990,880,0.1,"triangle",0.16,0.11); tone(1046,1174,0.13,"triangle",0.15,0.22); }
@@ -19045,12 +19132,12 @@ function whistleVolume(dist){
   return Math.max(0.02,0.28/(1+Math.max(0,dist)*0.35));
 }
 function sfxWhoosh(){ tone(500,1500,0.16,"sine",0.09); }
-function sfxFound(){ [523,659,784,1046].forEach(function(f,i){ tone(f,f,0.22,"triangle",0.18,i*0.09); }); sfxGiggle(); }
+function sfxFound(){ window.DetailAudio?.cue("found"); [523,659,784,1046].forEach(function(f,i){ tone(f,f,0.22,"triangle",0.18,i*0.09); }); sfxGiggle(); }
 function sfxWrong(){ tone(220,160,0.25,"triangle",0.12); }
-function sfxStep(){ tone(140,90,0.07,"sine",0.045); }
+function sfxStep(){ if(!window.DetailAudio?.cue("step"))tone(140,90,0.07,"sine",0.045); }
 function sfxDoor(){ tone(180,90,0.7,"sawtooth",0.05); tone(90,60,0.7,"triangle",0.08); }
 
-function sfxWin(){ [523,659,784,1046,784,1046,1318].forEach(function(f,i){ tone(f,f,0.3,"triangle",0.18,i*0.13); }); }
+function sfxWin(){ window.DetailAudio?.cue("win"); [523,659,784,1046,784,1046,1318].forEach(function(f,i){ tone(f,f,0.3,"triangle",0.18,i*0.13); }); }
 function sfxLose(){ [392,330,262,196].forEach(function(f,i){ tone(f,f*0.94,0.34,"triangle",0.16,i*0.18); }); }
 /* 有方向的聲音：pan -1 左邊、1 右邊，vol 依距離大小 */
 function spatialTone(f0,f1,dur,type,vol,delay,pan){
@@ -19067,9 +19154,9 @@ function spatialTone(f0,f1,dur,type,vol,delay,pan){
   if(audioCtx.createStereoPanner){
     var p=audioCtx.createStereoPanner();
     p.pan.value=clamp(pan||0,-1,1);
-    g.connect(p); p.connect(audioCtx.destination);
+    g.connect(p); p.connect(soundOutput(audioCtx,"motion"));
   }else{
-    g.connect(audioCtx.destination);
+    g.connect(soundOutput(audioCtx,"motion"));
   }
   o.start(t); o.stop(t+dur+0.05);
 }
@@ -19241,8 +19328,10 @@ function combatBus(){
   for(let i=0;i<curve.length;i++)curve[i]=.76*Math.tanh((i-1024)/330);
   out.curve=curve;
   dry.gain.value=.4;
-  dry.connect(out);out.connect(ctx.destination);
+  dry.connect(out);out.connect(soundOutput(ctx,"battle"));
   far.frequency.value=2450;far.Q.value=.35;far.connect(dry);
+  const muffled=ctx.createBiquadFilter();muffled.frequency.value=940;
+  muffled.Q.value=.48;muffled.connect(far);
   const room=ctx.createBiquadFilter();
   room.frequency.value=cut;room.Q.value=.45;dry.connect(room);
   for(const scale of [1,1.69]){
@@ -19256,7 +19345,7 @@ function combatBus(){
       amp.connect(pan);pan.connect(out);
     }else amp.connect(out);
   }
-  const mix=combatMix={ctx,bank,map:currentBase,dry,far,out,until:[],next:{},serial:0};
+  const mix=combatMix={ctx,bank,map:currentBase,dry,far,muffled,out,until:[],next:{},serial:0};
   function warm(){
     if(combatMix!==mix||!bank.queue.length)return;
     bank.get(bank.queue.shift(),true);
@@ -19292,6 +19381,10 @@ function combatSound(key,pos=null,level=1,rate=1,jet=null){
     if(n>4&&(shot||surface))level/=1+.095*(n-4);
   }
   if(level<.018)return;
+  const wall=pos&&distance>1.1 ? window.DetailAudio?.occlusion(pos.x,pos.y,pos.z)||0:0;
+  level*=1-.48*wall;
+  if(level<.018)return;
+  window.DetailAudio?.combat(key,pos,level,rate,wall);
   if((shot||key==="boom"||key==="hurt"||key==="pass")&&level>.055)window.SceneAudio?.combat(ctx);
   if(key==="boom")next[key]=now+.085;
   if(key==="pass"||key==="pop"||key==="hurt")next[key]=now+.075;
@@ -19304,7 +19397,7 @@ function combatSound(key,pos=null,level=1,rate=1,jet=null){
   src.buffer=buffer;src.playbackRate.value=rate;
   gain.gain.value=level;
   src.connect(gain);
-  const bus=distance>6?mix.far:mix.dry;
+  const bus=wall?mix.muffled:distance>6?mix.far:mix.dry;
   if(pos&&ctx.createStereoPanner){
     const p=ctx.createStereoPanner();p.pan.value=pan;
     if(key==="pass"&&jet){
@@ -19690,7 +19783,7 @@ function bgmIntensity(){
     if(mpHostNow()<duel.at)return 0;
     left=duelTime()/1000;
   }
-  return left>0&&left<=(duel?60:20)?3:duel?2:1;
+  return left>0&&left<=(duel?60:30)?3:duel?2:1;
 }
 // 主題、回答、變奏、副歌、間奏、再現。下一輪讓不同樂器接手旋律。
 const BGM_FORM=[0,1,0,2,3,1,2,3, 1,0,3,2,0,3,2,1];
@@ -19822,7 +19915,7 @@ function hideMusicBar(score,bar,variation){
 }
 // 每次排程只取一次遊戲狀態。節拍沿用音訊時鐘，升溫快、平復慢，避免門口來回時抖動。
 function hideTempo(score,intensity){
-  const waiting=intensity===0,left=G.timeLeft,remaining=waiting?10:20;
+  const waiting=intensity===0,left=G.timeLeft,remaining=waiting?10:30;
   const ending=left<=0||intensity<0||G.endPending||G.multi&&mp.endPending;
   const risk=hideThreat();
   bgm.near=(G.mpFound||paused||ending||waiting||G.mode!=="hide")?0:
@@ -19912,8 +20005,8 @@ function hideMusicStep(score,b,i,t,u,intensity){
 function bgmSchedule(cfg,now,until,intensity){
   const battle=duel&&G.phase==="seekPhase"&&intensity>=2;
   const hide=bgm.hide;
-  const tempo=hide ? hideTempo(hide,intensity) :
-    battle ? Math.max(122,cfg.bpm+10)+(intensity===3?(duel.overtime?17:9)+(duelTime()<=10000?6:0):0) : cfg.bpm;
+  const tempo=hide ? hideTempo(hide,intensity) : (window.DetailAudio?.tempo()||0)+(
+    battle ? Math.max(122,cfg.bpm+10)+(intensity===3?(duel.overtime?17:9)+(duelTime()<=10000?6:0):0) : cfg.bpm);
   const u=15/tempo,barLength=bgm.bar.length;
   if(bgm.next<now-u){
     const skip=Math.ceil((now+.02-bgm.next)/u);
@@ -19951,7 +20044,7 @@ function startMapBgm(base){
   bgm.rounds[base]=bgm.variation+1;
   bgm.gain=ctx.createGain();
   bgm.gain.gain.value=bgmVolume();
-  bgm.gain.connect(ctx.destination);
+  bgm.gain.connect(soundOutput(ctx,"music"));
   bgm.bus=bgmChannels(ctx,bgm.gain,60/bgm.tempo);
   bgm.waves={};bgm.kit=bgmKit(ctx);
   bgmNoise(...cfg.noise);
@@ -19978,7 +20071,7 @@ function playMenuTap(){
   g.gain.setValueAtTime(0,t);
   g.gain.linearRampToValueAtTime(.15,t+.003);
   g.gain.exponentialRampToValueAtTime(.0001,t+.082);
-  o.connect(g);g.connect(ctx.destination);
+  o.connect(g);g.connect(soundOutput(ctx,"motion"));
   o.start(t);o.stop(t+.085);
 }
 function menuFeedback(e){
@@ -21070,6 +21163,7 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
+  window.DetailAudio?.reset();
   searchMinds.delete(seeker.group.position);
   weather.clear();
   stopCombatAudio();
@@ -21410,7 +21504,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=name+".js?v=1219-411";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-412";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -23101,7 +23195,7 @@ function pressJump(){
     G.airVX=moveVel.x*0.85; G.airVZ=moveVel.z*0.85;
     burst(new THREE.Vector3(playerPos.x,playerPos.y+0.03,playerPos.z),[0xbceeff,0xffffff],10,0.8);
   }else return;   /* 二段都跳完了，落地才能再跳 */
-  sfxStep();
+  if(!window.DetailAudio?.cue(G.airJump?"jump":"double"))sfxStep();
   burst(new THREE.Vector3(playerPos.x,playerPos.y+0.04,playerPos.z),[0xffffff,0xffd97a],6,0.55);
 }
 function playerMaxY(){return ROOM.h-BODY_HEIGHT}
@@ -23267,7 +23361,7 @@ function beginClimbContact(t){
   var liftCap=Math.min(climbCeiling(),overheadCeiling(playerPos.x,playerPos.z,playerPos.y),
     t.col?Math.max(playerPos.y,G.climbTop-0.02):climbCeiling());
   G.climbLiftY=Math.min(playerPos.y+0.10,liftCap);
-  sfxStep();
+  if(!window.DetailAudio?.cue("climb"))sfxStep();
   burst(new THREE.Vector3(playerPos.x,playerPos.y+0.04,playerPos.z),[0xffffff,0xa8e6c8],6,0.55);
 }
 $("btnJump").addEventListener("pointerdown",function(e){ e.preventDefault(); pressJump(); });
@@ -23300,6 +23394,8 @@ $("btnMenu").addEventListener("click",function(){
 });
 $("btnSound").addEventListener("click",function(){
   soundOn=!soundOn;
+  if(!soundOn)window.DetailAudio?.reset();
+  window.DetailAudio?.apply();
   $("btnSound").textContent=soundOn?"聲音：開":"聲音：關";
   if(soundOn){ ensureAudio(); sfxPop(); }
   else{stopCombatAudio();stopMapBgm();}
@@ -25402,7 +25498,7 @@ function mpLobbySubscribe(ws){
   }
 }
 function mpSyncLobbyActivity(){
-  const active=!mpLobbyPaused&&!document.hidden&&!$("mpChatWrap").hidden;
+  const active=assetBoot.ready&&!mpLobbyPaused&&!document.hidden&&!$("mpChatWrap").hidden;
   if(active===mpLobbyActive)return;
   mpLobbyActive=active;
   if(!active){
@@ -25445,6 +25541,7 @@ function mpSetMenuHidden(hidden){
 }
 var discoveryWaiting=false;
 function mpStartDiscovery(){
+  if(!assetBoot.ready)return;
   if(!pcInbox){discoveryWaiting=true;return}
   MP_BROKERS.forEach(function(url,idx){ mpDiscConnect(url,idx); });
 }
@@ -25537,7 +25634,7 @@ function mpRefreshRoomList(){
   setTimeout(mpStartDiscovery,150);
   setTimeout(mpRenderRoomList,2600);
 }
-setTimeout(mpStartDiscovery,600);
+assetBoot.whenReady(()=>{setTimeout(mpStartDiscovery,600);});
 
 /* ===== 首頁聊天室：走房間列表同樣的 MQTT 發現通道，全部 broker 同步、mid 去重 ===== */
 var mpChatId="";
@@ -26609,7 +26706,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-411）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-412）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -30936,6 +31033,10 @@ function advanceWater(dt){
     }
     removeJet(j);duel.jets.splice(i,1);
     if(victim&&duel.fx.has(victim))duel.fx.get(victim).hit=performance.now();
+    if(j.local&&victim&&soundOn&&!duelShieldMs(victim)){
+      const t=duelPos(victim);
+      window.DetailAudio?.trace(victim,t&&j.origin.y+j.dir.y*end>t.y+SHOT_Y+.32*SHOT_RADIUS);
+    }
     if(mp.isHost&&victim&&duelReady())duelPublish(j.by,victim,j.k);
   }
 }
@@ -31630,7 +31731,10 @@ function duelReceive(m){
     const blast=m.k===0&&m.by&&m.victim;
     // 只以房主確認的血量下降播放命中回饋，盾牌擋下、重送或預測都不計分。
     if(self)combatSound("hurt",null,hp ? .32 : .39);
-    else if(m.by===mp.myId&&id===m.victim)combatSound(hp?"hit":"kill",null,hp ? .32 : .39);
+    else if(m.by===mp.myId&&id===m.victim){
+      if(!blast)window.DetailAudio?.confirm(id);
+      combatSound(hp?"hit":"kill",null,hp ? .32 : .39);
+    }
     else if(!blast&&hp&&kid)combatSound("splash",kid.group.position,.19);
     if(blast){
       if(self)grenadeNotice(true);
@@ -32424,7 +32528,7 @@ $("autoJoinHome").addEventListener("click",function(){
     }
     room=(room||"").replace(/\D/g,"").slice(0,4);
     if(room.length===4){
-      mpJoinRoom(room,true);
+      assetBoot.whenReady(()=>mpJoinRoom(room,true));
     }else{
       /* 不自動接回舊房間：每次開啟首頁都是乾淨狀態，
          不跳「正在找房間/自動接回」卡住建立房間按鈕。
@@ -32654,7 +32758,7 @@ function updatePlayer(dt){
       moving=speed>0.12;
       walkPhase+=dt*11*Math.min(1.4,speed/2.0);   /* 正常跑步動畫 */
       stepTimer-=dt;
-      if(moving && stepTimer<=0){ stepTimer=0.34; sfxStep(); }
+      if(moving && G.grounded && stepTimer<=0){ stepTimer=0.34; sfxStep(); }
     }else{
       /* 放開搖桿快速停止（約 0.15 秒內停下），避免過度滑行 */
       var dk=Math.exp(-dt*18);
@@ -32686,8 +32790,9 @@ function updatePlayer(dt){
         if(playerPos.y>ceilY && ceilY>=prevY-0.02){ playerPos.y=ceilY; G.vy=0; } }   /* 樓板下跳不穿樓板 */
       var landTop=supportHeight(playerPos.x,playerPos.z,prevY+0.035,!duel);
       if(G.vy<=0 && playerPos.y<=landTop){
+        const force=-G.vy/6;
         playerPos.y=landTop; G.vy=0; G.grounded=true; G.airJump=false; G.standTimer=0;
-        sfxStep();
+        if(!window.HomeRun?.active&&!window.DetailAudio?.cue("land",force))sfxStep();
         burst(new THREE.Vector3(playerPos.x,playerPos.y+0.04,playerPos.z),[0xffffff,0xffd97a],7,0.6);
       }
       if(playerPos.y<0){ playerPos.y=0; G.vy=0; G.grounded=true; }
@@ -33132,6 +33237,7 @@ function animate(){
     updatePlayer(dt);
     if(G.multi) mpUpdateRemotes(dt);
     updateSeeker(dt);
+    window.DetailAudio?.tick();
     updateTimers(dt);
     updatePrompt();
     updateCamera(dt);
@@ -33192,7 +33298,7 @@ function animate(){
 
 const aimDefaults={sensitivity:100,assist:true,autoFire:true,aimVersion:2};
 function defaultPrefs(){
-  return {joy:100,key:100,music:75,...aimDefaults,arenaDetail:"high",detail:"high",qualityVersion:1};
+  return {joy:100,key:100,music:75,listen:"phone",motionVolume:100,battleVolume:100,ambientVolume:100,...aimDefaults,arenaDetail:"high",detail:"high",qualityVersion:1};
 }
 var prefs=defaultPrefs();
 try{
@@ -33223,6 +33329,11 @@ function saveControls(){
   }
   style.setProperty("--joyScale",joy*factor);style.setProperty("--buttonScale",key*factor);
   $("prompt").style.bottom=narrow?"80px":"calc(var(--moveY) + 60px + env(safe-area-inset-bottom,0px))";
+  $("listen").value=prefs.listen;
+  for(const id of ["motion","battle","ambient"]){
+    $(id+"Volume").value=prefs[id+"Volume"];$(id+"Pct").textContent=prefs[id+"Volume"]+"%";
+  }
+  window.DetailAudio?.apply();
   $("musicVolume").value=prefs.music;$("musicPct").textContent=prefs.music+"%";
   $("joyPct").textContent=prefs.joy+"%";$("keyPct").textContent=prefs.key+"%";
   $("aimSensitivity").value=prefs.sensitivity;$("aimPct").textContent=prefs.sensitivity+"%";
@@ -33255,6 +33366,10 @@ function applyRenderBudget(crowded){
 $("aimSensitivity").oninput=function(){prefs.sensitivity=+this.value;saveControls()};
 $("aimAssist").onchange=function(){prefs.assist=this.checked;saveControls();if(duel)updateAimGuide()};
 $("aimFire").onchange=function(){prefs.autoFire=this.checked;saveControls();if(duel)updateAimGuide()};
+$("listen").onchange=function(){prefs.listen=this.value;saveControls()};
+for(const id of ["motionVolume","battleVolume","ambientVolume"]){
+  $(id).oninput=function(){prefs[id]=+this.value;saveControls()};
+}
 $("musicVolume").oninput=function(){prefs.music=+this.value;changeMusicVolume();saveControls()};
 $("joySize").oninput=function(){prefs.joy=+this.value;saveControls();};
 $("keySize").oninput=function(){prefs.key=+this.value;saveControls();};
@@ -34043,39 +34158,30 @@ log.addEventListener("chatincoming",({detail})=>{
 })
 const room=document.getElementById('mpRoomBox')
 new MutationObserver(()=>{if(room.classList.contains('show')&&mp.transport!=='wifi'){show(0);requestAnimationFrame(()=>room.scrollIntoView({block:'center',behavior:'smooth'}))}}).observe(room,{attributes:true,attributeFilter:['class']})
-show(pcSession||assetBoot.invite?(wifiEntry&&!pcSession?3:0):Number(grid.dataset.view))
-const wifiTimer=setTimeout(()=>{
- if(!window.Wifi){
-   wifiWait.firstChild.textContent="Wi-Fi 元件尚未就緒，可切換其他模式。"
-   reload.hidden=false
- }
-},10000)
-document.addEventListener("DOMContentLoaded",()=>{
- if(window.Wifi){
-   clearTimeout(wifiTimer)
-   syncWifiTab(grid.dataset.view==="3")
-   if(wifiEntry&&grid.dataset.view!=="3"&&!pcSession)mpStartDiscovery()
- }
-},{once:true})
-window.assetBoot?.menuReady()
-enterRunInvite()
+assetBoot.whenReady(()=>{
+ show(pcSession||assetBoot.invite?(wifiEntry&&!pcSession?3:0):Number(grid.dataset.view))
+ if(wifiEntry&&grid.dataset.view!=="3"&&!pcSession)mpStartDiscovery()
+})
+assetBoot.whenReady(enterRunInvite)
 })()
 </script>
-<script src="water-bank.js?v=1219-411" async></script>
-<script src="scene-audio.js?v=1219-411" async></script>
-<script src="scene-bank.js?v=1219-411" async fetchpriority="low"></script>
-<link rel="stylesheet" href="wifi.css?v=1219-411" media="print" onload="this.media='all'">
-<script src="wifi-game.js?v=1219-411" defer></script>
-<script src="wifi-offline.js?v=1219-411" defer></script>
-<script src="wifi-link.js?v=1219-411" defer></script>
-<script src="wifi.js?v=1219-411" defer></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-412" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-412" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-412" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-412" data-global="DetailAudio"></script>
+<link data-boot-src="wifi.css?v=1219-412">
+<script type="text/plain" data-boot-src="wifi-game.js?v=1219-412" data-global="WifiGame"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-412" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-link.js?v=1219-412" data-global="WifiLink"></script>
+<script type="text/plain" data-boot-src="wifi.js?v=1219-412" data-global="Wifi"></script>
+<script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
 
 
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-411";
+  var BUILD="1219-412";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected||window.Wifi?.quiet()) return; /* 遊戲中不強制重載打斷 */

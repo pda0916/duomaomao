@@ -2,7 +2,7 @@
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict")
 const {chromium}=require("playwright-core")
 const root=path.resolve(__dirname,"..")
-const html=fs.readFileSync(path.join(root,"index.html"),"utf8")
+const html=require('./partial-lobby.cjs')()
   .replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
 const data=["navigation.json","harbor.bin","canyon.bin","market.bin","park.bin","bunker.bin","taipei.bin"]
 

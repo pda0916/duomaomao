@@ -3,7 +3,7 @@ const {chromium}=require('playwright-core')
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 
 async function run(){
-  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8')
+  const html=require('./partial-lobby.cjs')()
     .replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
   const browser=await chromium.launch({channel:'msedge',args:['--mute-audio','--disable-background-networking']})
   try{

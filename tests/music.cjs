@@ -94,7 +94,7 @@ function medley(file,chunks){
   fs.writeFileSync(file,Buffer.concat([header,pcm]))
 }
 async function run(){
-  const html=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8")
+  const html=require('./partial-lobby.cjs')()
     .replaceAll('new THREE.WebGLRenderer(', 'new window.NoGpu(')
     .replace('function updateCamera(dt){',()=>';('+install.toString()+')();\nfunction updateCamera(dt){')
   const browser=await chromium.launch({channel:'msedge',args:['--disable-background-networking']})

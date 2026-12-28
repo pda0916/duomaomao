@@ -56,7 +56,7 @@ function localRelay(errors){
 }
 
 async function mobile(browser,broker,name,errors){
-  const html=read('index.html').replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
+  const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
     .replaceAll('duomaomao/pda0916/',namespace)
     .replace(/var MP_BROKERS=\[.*?\];/,'var MP_BROKERS='+JSON.stringify([broker])+';')
   assert(html.includes(broker)&&lib.includes(namespace))

@@ -126,7 +126,7 @@ function install(extra){
   if(extra)Object.assign(window.testNet,extra({at,advance:ms=>{now+=ms;tickTasks(ms/1000)}}))
 }
 async function run(extra,scenario){
-  const raw=fs.readFileSync(file,'utf8')
+  const raw=require('./partial-lobby.cjs')(file)
   const marker='function updateCamera(dt){'
   assert(raw.includes(marker))
   const html=raw.replace(marker,()=>';('+install.toString()+')('+(extra?.toString()||'')+');\n'+marker)

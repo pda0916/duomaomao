@@ -43,6 +43,115 @@
     const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",await blob.arrayBuffer()));
     return Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("")===hash;
   }
+  // Generated from the offline worker manifest by tools/update-assets.cjs.
+  // Bootstrap HTML and game-assets.js are already running at this point.
+  const modules=[
+    ["arena.js",8571,"82e346760b856b6134cddcdbd21a8ab9e1fd90e13a21147a3bb4d50aaa477c8f"],
+    ["wifi.js",43973,"c83ff4b9b5e0d1ad15931882fd4f635a42e2ad412071210e90fe78242fa30aba"],
+    ["wifi-game.js",19128,"8077ad382bdde0c6cd08ccb03371d892978460aae59275b55cd614c137028857"],
+    ["wifi-link.js",11583,"050aed664591af97d0712c1cc7ee6badbc9769546f6e9af7ccdb97b033467777"],
+    ["wifi-qr.js",4312,"38f8558f97a9e74c3a1089e00fbe5cefbbd2b30168294078d29481f1dd246451"],
+    ["vendor/qr.min.js",152367,"c65715fb622d5cb669c3cc5d7db03b2f83ae134e3a483c9505d0f990f0ad5833"],
+    ["wifi-offline.js",2857,"45669e27ae0408660cb052fbd347bcac8e18a1806230b61d828148b6517975cb"],
+    ["wifi.css",7875,"dab07f5411b066ff6ba14a07d7cc023916976b9177381d03c44aa8d7409e6e18"],
+    ["scene-audio.js",16672,"e98e142d686367954e16b870b943e598689dc5d040f84818e2032ca5d2861635"],
+    ["scene-bank.js",2041936,"7fb3f3b215a1e356d3eda83f985fdbe639337240b181a73a5dcf88f31d58f8af"],
+    ["water-bank.js",514030,"730a837b5129216969a992812fcbda8f9cac77a3b9ca32045d5eab4ec77e45b1"],
+    ["detail-audio.js",239776,"a3eeffd1af280b13cc23f2a3dfafb8598459500f9671717fbcd3ffc38137be00"],
+    ["home-run-art.js",31392,"f5964c6a90046f1881e56229724b700f06e3e7abbef126ebc3ac884a0135eb24"],
+    ["home-run.js",112939,"5e283af93e267b3a2b732fefd9ef3e7a8cde7b11bc26fb909e53858f7456cf07"],
+    ["home-run-link.js",5234,"55e2bd27194ee33b29f0a64fb0f364c35690ffa7ab917c7e5b8bc5627d056e7a"],
+    ["home-run-friends.js",14739,"499a3f5c2bf99d20b83ea7550609ef0b51748008ee5992e823a13288f78f17ce"],
+    ["home-run-coop.js",18944,"6771c48b369e7bc19ca8793698ca44533835d057a9f38d76efb2e5c2e44b71db"],
+    ["home-run-wifi.js",9728,"53de52d0e18c6cc8ad8896ed2a837dfd5f24030d9637df321cbbdee3493f609a"],
+    ["server/home-run.js",9169,"614ba86a9dd5b79d9259532a249837b1baf187eb3cffc06f659a2f798d56e212"]
+  ];
+  const scriptURLs=new Map(),temporary=new Map();
+  const shellBytes=modules.reduce((n,row)=>n+row[1],0);
+  api.totalBytes=api.bytes+shellBytes;
+  api.scriptURL=file=>scriptURLs.get(file);
+  async function shell(progress){
+    const scope=new URL("./",location.href);
+    const build=document.querySelector('meta[name="build-version"]').content;
+    const prefix="duomaomao-wifi:"+scope.href+":",key=prefix+build;
+    let current,prior,done=0;
+    try{
+      current=await caches.open(key);
+      const old=(await caches.keys()).filter(name=>name!==key&&name.startsWith(prefix)).pop();
+      if(old)prior=await caches.open(old);
+    }catch{}
+    const pending=new Map();
+    const report=()=>progress(done+[...pending.values()].reduce((sum,n)=>sum+n,0),api.totalBytes,"download");
+    async function verify(response,file,size,hash,touch){
+      if(!response?.ok)return null;
+      const type=file.endsWith(".css")?"text/css":"text/javascript";
+      const copy=response.clone();
+      let text="";
+      if(touch&&copy.body?.getReader){
+        const reader=copy.body.getReader(),decoder=new TextDecoder();
+        let bytes=0;
+        for(;;){
+          const part=await reader.read();
+          if(part.done)break;
+          touch();
+          bytes+=part.value.byteLength;
+          pending.set(file,Math.min(size,bytes));
+          report();
+          text+=decoder.decode(part.value,{stream:true});
+        }
+        text+=decoder.decode();
+      }else text=await copy.text();
+      const blob=new Blob([text.replace(/\r\n/g,"\n")],{type});
+      return await valid(blob,size,hash)?blob:null;
+    }
+    // Reuse the worker's exact URL keys. Blob URLs allow WebViews without
+    // service workers to start the verified bytes without a second download.
+    const queue=modules.slice();
+    async function next(){
+      while(queue.length){
+        const [file,size,hash]=queue.shift(),url=new URL(file+"?v="+build,scope);
+        if(!scriptURLs.has(file)){
+          let blob,saved=false,response;
+          for(const cache of [current,prior]){
+            if(!cache)continue;
+            try{
+              response=await cache.match(url,{ignoreSearch:cache===prior});
+              blob=await verify(response,file,size,hash);
+              if(blob){saved=cache===current;break}
+              if(response&&cache===current)await current.delete(url);
+            }catch{}
+          }
+          if(!blob){
+            const ctl=new AbortController();
+            let timer;
+            const touch=()=>{clearTimeout(timer);timer=setTimeout(()=>ctl.abort(),18000)};
+            touch();
+            try{
+              response=await fetch(url,{signal:ctl.signal,cache:"no-store"});
+              touch();
+              blob=await verify(response,file,size,hash,touch);
+              if(!blob)throw Error("Unexpected release file: "+file);
+            }finally{clearTimeout(timer)}
+          }
+          if(current&&!saved){try{await current.put(url,response)}catch{}}
+          scriptURLs.set(file,URL.createObjectURL(blob));
+        }
+        pending.delete(file);
+        done+=size;
+        report();
+      }
+    }
+    const results=await Promise.allSettled([next(),next(),next()]);
+    return results.every(item=>item.status==="fulfilled");
+  }
+  api.prepareAll=async progress=>{
+    try{
+      progress(0,api.totalBytes,"check");
+      if(!await shell(progress))return false;
+      const report=(bytes,total,phase)=>progress(shellBytes+bytes,api.totalBytes,phase);
+      return await api.downloadAll(report,true);
+    }catch{return false}
+  };
   // The offline preloader alone saves unfinished data. A fragment is never
   // addressed by the normal map URL, even after a crash or an asset update.
   const checkpoint=256*1024;
@@ -86,7 +195,10 @@
     const save=async()=>{
       if(!resume||bytes<=saved||bytes>=size||(!ranged&&offset))return;
       const part=new Blob(tail);
-      await resume.cache.put(partKey(resume.url,saved),new Response(part));
+      if(!resume.storageFull){
+        try{await resume.cache.put(partKey(resume.url,saved),new Response(part))}
+        catch(error){if(!resume.boot)throw error;resume.storageFull=true}
+      }
       saved=bytes;
       parts.push(part);
       tail.length=0;
@@ -111,10 +223,11 @@
     }
   }
   // Read and verify only the requested file. Never pin the blobs of other maps.
-  async function load(file,signal,{progress,localOnly,persist,prefix,priority="auto"}={}){
+  async function load(file,signal,{progress,localOnly,persist,prefix,priority="auto",boot=false}={}){
     const [name,size,hash]=file,url=fileURL(file);
     const cache=await cacheReady;
     if(signal.aborted||persist&&!cache)return null;
+    if(temporary.has(name))return temporary.get(name);
     try{
       const cached=await cache?.match(url);
       if(cached){
@@ -132,7 +245,7 @@
     const attempts=name.endsWith(".pack")||prefix?.size?2:1;
     for(let n=0;n<attempts;n++){
       try{
-        const resume=persist?{cache,url,prefix}:null;
+        const resume=persist?{cache,url,prefix,boot}:null;
         const data=await download(n?new URL(name,base):url,size,signal,progress,priority,resume);
         if(signal.aborted)return null;
         if(data&&await valid(data,size,hash)){blob=data;break}
@@ -145,13 +258,19 @@
       if(signal.aborted||navigator.onLine===false)return null;
     }
     if(!blob||signal.aborted)return null;
+    if(boot&&!cache)temporary.set(name,blob);
     if(cache){
       try{await cache.put(url,new Response(blob))}
       catch{
         if(!persist)return blob; // Still play with the verified data if storage is full.
         // A nearly full phone may only have room for one copy of this map.
-        await clearParts(cache,url);
-        try{await cache.put(url,new Response(blob))}catch{return null}
+        await clearParts(cache,url).catch(()=>{});
+        try{await cache.put(url,new Response(blob))}
+        catch{
+          if(!boot)return null;
+          temporary.set(name,blob);
+          return blob;
+        }
       }
       // Only retire older versions of this particular map.
       try{
@@ -183,43 +302,58 @@
     current?.ctl.abort();
     for(const request of active)request.abort();
   };
-  // Only the Wi-Fi screen requests all maps. Count verified files and saved
-  // prefixes first, including maps cached out of order during regular play.
-  api.downloadAll=async progress=>{
-    if(!compressed||bulk)return false;
+  // Count validated entries and resumable prefixes first. In a private
+  // WebView, keep only compressed fallbacks for files that cannot be saved.
+  api.downloadAll=async(progress,boot=false)=>{
+    if(!compressed&&!boot||bulk)return false;
     const ctl=bulk=new AbortController(),{signal}=ctl;
     let done=0,reported=0,timer;
     const touch=()=>{clearTimeout(timer);timer=setTimeout(()=>ctl.abort(),12000)};
-    const report=bytes=>{
+    const report=(bytes,phase)=>{
       touch();
       reported=Math.max(reported,bytes);
-      progress?.(reported,api.bytes);
+      progress?.(reported,api.bytes,phase);
     };
+    async function navigation(file,blob){
+      if(boot&&file===files[0])api.navigation=JSON.parse(await blob.text());
+    }
+    const stop=()=>ctl.abort();
     try{
       const cache=await cacheReady;
-      if(!cache)return false;
+      if(!cache&&!boot)return false;
       const missing=[];
       for(const file of all){
         touch();
-        if(await load(file,signal,{localOnly:true}))done+=file[1];
-        else{
-          const prefix=await prefixFromCache(cache,fileURL(file),file[1],signal);
+        const local=await load(file,signal,{localOnly:true});
+        if(local){
+          await navigation(file,local);
+          done+=file[1];
+        }else{
+          const prefix=cache?await prefixFromCache(cache,fileURL(file),file[1],signal).catch(()=>new Blob()):new Blob();
           done+=prefix.size;
           missing.push({file,prefix});
         }
         if(signal.aborted)return false;
+        if(boot)report(done,"check");
       }
-      report(done);
+      report(done,"check");
+      if(boot)window.addEventListener("offline",stop);
       for(const {file,prefix} of missing){
         const before=done-prefix.size;
-        const progress=bytes=>report(before+bytes);
-        if(!await load(file,signal,{progress,persist:true,prefix,priority:"low"})||signal.aborted)return false;
+        const progress=bytes=>report(before+bytes,"download");
+        const blob=await load(file,signal,{progress,persist:!!cache,prefix,priority:boot?"high":"low",boot});
+        if(!blob||signal.aborted)return false;
+        await navigation(file,blob);
         done=before+file[1];
-        report(done);
+        report(done,"download");
       }
+      api.complete=!signal.aborted&&!!cache&&!temporary.size;
       return !signal.aborted;
     }catch{return false}
-    finally{clearTimeout(timer);bulk=null}
+    finally{
+      if(boot)window.removeEventListener("offline",stop);
+      clearTimeout(timer);bulk=null;
+    }
   };
   api.cancelDownload=()=>bulk?.abort();
   // Limit time spent on optional downloads within the multiplayer ready window.
@@ -320,5 +454,5 @@
     });
     return request.promise;
   };
-  api.ready=start().catch(()=>{});
+  api.ready=screen.requireDownloads?Promise.resolve():start().catch(()=>{});
 })();

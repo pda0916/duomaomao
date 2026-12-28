@@ -6,7 +6,7 @@ const p=await b.newPage({viewport:{width:320,height:548},isMobile:true,hasTouch:
 p.setDefaultTimeout(8500)
 const errors=[]
 p.on('pageerror',e=>errors.push(e.message))
-const html=fs.readFileSync("index.html","utf8").replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
+const html=require('./partial-lobby.cjs')().replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
 await p.route('**/*',r=>{const file=new URL(r.request().url()).pathname.slice(1);return !file?r.fulfill({body:html,contentType:'text/html'}):/^(arena|wifi[-a-z]*)\.(js|css)$/.test(file)?r.fulfill({path:file}):r.abort()})
 await p.addInitScript(()=>{
 window.NoGpu=class{constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}setPixelRatio(){}setSize(){}render(){}}

@@ -80,7 +80,7 @@ function inspect(){
 
 async function run(){
   const marker='function updateCamera(dt){'
-  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8')
+  const html=require('./partial-lobby.cjs')()
     .replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
     .replace(marker,()=>';window.inspectMusic='+inspect.toString()+';\n'+marker)
   const browser=await chromium.launch({channel:'msedge',args:['--mute-audio','--disable-background-networking']})

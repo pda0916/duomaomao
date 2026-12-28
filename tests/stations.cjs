@@ -87,7 +87,7 @@ async function main(){
     const p=await browser.newPage({viewport:{width:360,height:596},isMobile:true,hasTouch:true,serviceWorkers:'block'})
     const errors=[],requests=[]
     p.on('pageerror',e=>errors.push(e.message))
-    const html=fs.readFileSync(path.join(root,'index.html'),'utf8').replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
+    const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
     await p.addInitScript(()=>{
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
       window.NoGpu=class{constructor(){this.shadowMap={};this.domElement=document.createElement('canvas')}render(){}setSize(){}setPixelRatio(){}}

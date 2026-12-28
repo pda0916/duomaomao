@@ -5,7 +5,7 @@ const {chromium}=require('playwright-core'),fs=require('node:fs')
 const b=await chromium.launch({channel:'msedge',args:['--mute-audio','--disable-background-networking']})
 try{
 const p=await b.newPage({viewport:{width:360,height:580},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:"block",userAgent:"Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1"})
-const html=fs.readFileSync('index.html','utf8').replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
+const html=require('./partial-lobby.cjs')().replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
 await p.route('**/*',r=>r.request().url()==="https://localhost/"?r.fulfill({body:html,contentType:'text/html;charset=utf-8'}):r.abort())
 await p.addInitScript(()=>{
  window.NoGpu=class{constructor(){this.shadowMap={};this.domElement=document.createElement("canvas")}render(){}setSize(){}setPixelRatio(){}}

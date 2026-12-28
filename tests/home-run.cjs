@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
 const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
-const html=fs.readFileSync(path.join(root,'index.html'),'utf8')
+const html=require('./partial-lobby.cjs')()
   .replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
 const adventure=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
   .replace('window.HomeRun={','window.runState=()=>level;window.HomeRun={')

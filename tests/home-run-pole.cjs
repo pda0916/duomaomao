@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path')
 const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
 const read=file=>fs.readFileSync(path.join(root,file),'utf8')
-const html=read('index.html').replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
+const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
 const game=read('home-run.js').replace('window.HomeRun={','window.runState=()=>level;window.HomeRun={')
 
 async function test(browser,width,height){

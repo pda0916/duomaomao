@@ -1,4 +1,4 @@
-// Deliver the lobby, holding back the inline 3D engine like a slow first visit.
+// Stream just the HTML lobby first. The player should see only the download screen.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path")
 const {createServer}=require("node:http")
 const {chromium}=require("playwright-core")
@@ -26,11 +26,6 @@ async function run(){
    p.on("pageerror",e=>errors.push(e.message))
    await p.addInitScript(()=>{
      window.NoGpu=class{constructor(){this.shadowMap={};this.domElement=document.createElement("canvas")}render(){}setSize(){}setPixelRatio(){}}
-     const timer=window.setTimeout
-     window.setTimeout=(fn,ms,...args)=>{
-       if(ms===15000&&!window.assetBoot){window.slowConnection=fn;return 0}
-       return timer(fn,ms,...args)
-     }
      const raf=requestAnimationFrame.bind(window)
      window.requestAnimationFrame=f=>f.name==="animate"?0:raf(f)
      window.WebSocket=class{constructor(){this.readyState=3}close(){}}
@@ -38,34 +33,24 @@ async function run(){
    await p.route("**/*",r=>r.request().url()===url?r.continue():r.abort())
    await p.goto(url,{waitUntil:"commit"})
    await p.waitForFunction(()=>!!window.assetBoot?.activate,null,{timeout:8000})
-   assert(!await p.isVisible("#bootCover"))
-   assert(await p.isVisible("#mpName"))
-   assert(await p.isDisabled("#mpCreate"))
-   await p.fill("#mpName","小白測試")
+   assert(await p.isVisible("#bootCover"))
+   assert.match(await p.innerText("#bootPercent"),/^\d{1,2}%$/)
+   assert(!await p.evaluate(()=>!!window.gameReady||!!window.assetBoot.ready))
    if(process.env.EARLY_SCREENSHOT)await p.screenshot({path:process.env.EARLY_SCREENSHOT})
-   await p.evaluate(()=>window.slowConnection())
-   assert(!await p.isVisible("#bootCover"))
-   assert(await p.isVisible("#homeWait button"))
-   for(const i of [1,2,3,0,1]){
-     await p.tap('nav [data-page="'+i+'"]')
-     assert.equal(await p.getAttribute(".homeGrid","data-view"),String(i))
-   }
-   await p.tap('#gameShelf [data-game="battle"]')
-   assert(await p.isVisible('#soloBattle')&&!await p.isVisible('#btnHideMode'))
-   assert(await p.isDisabled('#soloHuman'))
-   assert(!await p.evaluate(()=>!!window.gameReady))
+   const before=await p.getAttribute(".homeGrid","data-view")
+   await p.touchscreen.tap(120,218)
+   await p.keyboard.press("Tab")
+   assert(!await p.evaluate(()=>!!document.activeElement.closest(".homeGrid,#mpName,nav,#gameShelf")))
+   assert.equal(await p.getAttribute(".homeGrid","data-view"),before)
+   // Finish parsing, still withholding every external dependency. Core readiness
+   // alone must not unlock the game, even when JavaScript itself succeeded.
    release()
-   await p.waitForSelector("#bootCover",{state:"detached",timeout:20000})
-   assert.equal(await p.getAttribute(".homeGrid","data-view"),"1")
-   assert(await p.isVisible(".soloPanel"))
-   assert(await p.isVisible('#soloBattle')&&await p.isEnabled('#soloHuman'))
-   assert.equal(await p.evaluate(()=>homeBattle()),true)
-   await p.tap('nav [data-page="0"]')
-   assert.equal(await p.inputValue("#mpName"),"小白測試")
-   assert.equal(await p.evaluate(()=>localStorage.getItem("hideSeekName")),"小白測試")
-   assert(await p.isEnabled("#mpCreate"))
+   await p.waitForSelector("#bootRetry",{state:"visible",timeout:35000})
+   assert(await p.isVisible("#bootCover"))
+   assert(!await p.evaluate(()=>!!window.assetBoot.ready))
+   assert.notEqual(await p.innerText("#bootPercent"),"100%")
    assert.deepEqual(errors,[])
-   console.log("PASS early lobby at",Buffer.byteLength(html.slice(0,cut)),"bytes, preserved nickname and tab after core loaded without optional scripts")
+   console.log("PASS only download screen at",Buffer.byteLength(html.slice(0,cut)),"bytes; missing assets keep the lobby locked")
  }finally{release();await browser.close();server.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

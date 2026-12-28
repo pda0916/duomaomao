@@ -19,15 +19,22 @@ function entries(files){
 }
 const fields=["navigation.json","harbor.bin","canyon.bin","market.bin","park.bin","bunker.bin","taipei.bin"]
 const ordinary=fs.readdirSync(path.join(root,"assets")).filter(f=>f.endsWith(".pack")).sort()
+const worker=text("wifi-sw.js")
+const files=JSON.parse(worker.match(/const files = (\[[\s\S]*?\]);/)[1])
+const scripts=files.filter(file=>!["game-assets.js","index.html"].includes(file))
+const modules=scripts.map(file=>{
+  const data=text(file)
+  return "    "+JSON.stringify([file,Buffer.byteLength(data),sha(data)])
+})
 const source=text("game-assets.js")
+if(!/  const modules=\[[\s\S]*?\];/.test(source))throw Error("Missing startup manifest")
 const pattern=/  const files=\[[\s\S]*?\];/,extra=/  api\.extraFiles=\[[\s\S]*?\];/
 if(!pattern.test(source)||!extra.test(source))throw Error("Missing manifest")
 update("game-assets.js",source,source.replace(pattern,"  const files="+entries(fields)+";")
-  .replace(extra,"  api.extraFiles="+entries(ordinary)+";"))
+  .replace(extra,"  api.extraFiles="+entries(ordinary)+";")
+  .replace(/  const modules=\[[\s\S]*?\];/,"  const modules=[\n"+modules.join(",\n")+"\n  ];"))
 
 // The worker can then migrate scripts and styles by their actual content.
-const worker=text("wifi-sw.js")
-const files=JSON.parse(worker.match(/const files = (\[[\s\S]*?\]);/)[1])
 const hashes=Object.fromEntries(files.filter(f=>f!=="index.html").map(f=>[f,sha(text(f))]))
 const match=/const hashes = \{[\s\S]*?\};/
 if(!match.test(worker))throw Error("Missing offline manifest")

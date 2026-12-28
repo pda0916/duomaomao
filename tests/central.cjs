@@ -107,7 +107,7 @@ async function run(){
   const host=await boot({testKey,namespace})
   const client=await chromium.launch({channel:'msedge',args})
   const list=[],errors=host.errors
-  const html=read('index.html').replaceAll('new THREE.WebGLRenderer(', 'new window.NoGpu(')
+  const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(', 'new window.NoGpu(')
     .replace('function updateCamera(dt){',()=>';('+install.toString()+')();\nfunction updateCamera(dt){')
     .replace('function mpChatPublishPresence(via){','function mpChatPublishPresence(via){return;')
     .replace('function mpChatRequestHistory(idx){','function mpChatRequestHistory(idx){return;')

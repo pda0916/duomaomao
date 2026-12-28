@@ -233,7 +233,7 @@
   function loadQR(){
     if(window.WifiQR&&window.WifiQRCodec)return Promise.resolve();
     if(!qrLoad)qrLoad=Promise.all(["vendor/qr.min.js","wifi-qr.js"].map(file=>new Promise((ok,fail)=>{
-      const script=document.createElement("script");script.src=file+"?v=1219-411";
+      const script=document.createElement("script");script.src=window.GameAssets?.scriptURL?.(file)||file+"?v=1219-412";
       script.onload=ok;script.onerror=()=>fail(Error("無法載入掃碼工具，請先連上網路儲存離線遊戲。"));
       document.head.append(script);
     }))).catch(e=>{qrLoad=null;throw e});
@@ -846,10 +846,11 @@
       document.addEventListener("visibilitychange",resume);
     }else start(false,ticket);
   }
-  window.addEventListener("DOMContentLoaded",()=>{
+  // Downloaded startup modules can execute after DOMContentLoaded.
+  window.assetBoot.whenReady(()=>{
     openInvite();
     if(selected)preload();
-  },{once:true});
+  });
   el("wifiShare").onclick=()=>share(false);
   el("wifiCopy").onclick=()=>share(true);
   el("nearbyRefresh").onclick=()=>{
@@ -885,6 +886,11 @@
   async function offerMaps(){
     if(!saved||!window.GameAssets?.downloadAll||typeof DecompressionStream!=="function"||
        storeMaps.disabled||mapsPaused||savingMaps||!mapLobby()||interrupted&&navigator.onLine===false)return;
+    if(GameAssets.complete){
+      storeMaps.disabled=true;storeMaps.hidden=false;
+      storeMaps.textContent="✓ 地圖已預存";
+      return;
+    }
     savingMaps=true;interrupted=false;
     storeMaps.hidden=false;
     const size=(GameAssets.bytes/1e6).toFixed(1)+" MB";
@@ -914,6 +920,7 @@
   document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseMaps();else if(selected)preload()});
   window.addEventListener("pageshow",()=>{pageAway=false;if(selected)preload()});
   async function preload(){
+    if(!window.assetBoot?.ready)return;
     if(saved)return offerMaps();
     if(preparing||G.multi||mpLobbyPaused||document.hidden)return;
     const label=el("wifiCacheStatus"),retry=el("wifiPrepare");
