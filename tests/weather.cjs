@@ -151,6 +151,15 @@ async function inspect(id){
   }
   const sea=id==='onepiece',fair=id==='yangmei',cycle=id==='vale'||id==='marvelcity'
   check(tick(sea?2:30)===0&&light()===before,'clear phase')
+  const air=weather.atmosphere(id)
+  check(air.parent===scene&&air.userData.noCollider&&!air.material.depthWrite,'visual-only air')
+  check(air.geometry.instanceCount>0&&air.geometry.instanceCount<350,'air budget')
+  for(const key of ['origin','params','ink']){
+    const attr=air.geometry.attributes[key]
+    check(attr.count===air.geometry.instanceCount&&attr.array.every(Number.isFinite),'invalid '+key)
+  }
+  const visibleAir=()=>scene.children.filter(item=>item.name.startsWith('ambience-'))
+  check(visibleAir().length===1&&air.material.uniforms.airSheet.value.image.width===768,'air atlas')
   const draw=()=>{
     renderer.render(scene,camera)
     check(renderer.getContext().getError()===0,'WebGL error')
@@ -202,7 +211,13 @@ async function inspect(id){
   check(layer.visible===particles,'missing weather')
   const img=renderer.domElement.toDataURL('image/jpeg',.88).split(',')[1]
   weather.clear()
-  check(!layer.parent&&light()===before,'not restored')
+  check(!layer.parent&&!air.parent&&light()===before,'not restored')
+  weather.adventure(42500)
+  check(air.parent===scene&&!layer.parent&&weather.time.value===42.5&&weather.amount.value===0,'adventure ambience')
+  weather.adventure(43000)
+  check(visibleAir().length===1&&weather.time.value===43&&light()===before,'adventure clock')
+  weather.clear()
+  check(visibleAir().length===0,'leaked atmosphere')
   mp.lastStart={round:'a'}
   if(id==='taipei'){
     tick(119)

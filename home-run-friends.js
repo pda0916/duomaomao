@@ -174,6 +174,8 @@
       const elapsed=time-p.fired,firing=elapsed<HomeRunArt.fireHold;
       k.climbing=!!(p.flags&CLIMB);
       k.jumping=k.climbing||!!(p.flags&AIR);
+      if(moving&&!G.mpFound&&G.phase==="play"&&player.group.visible)
+        window.DetailAudio?.footsteps?.(g.position,!k.jumping);
       // Store the gun on the back before the game measures a climbing pose.
       if(k.climbing&&!firing&&gun.parent!==g)g.add(gun);
       k.armL.quaternion.copy(p.arm);

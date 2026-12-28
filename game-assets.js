@@ -20,6 +20,7 @@
   api.extraFiles=[
     ["budokai.pack",160321,"60b5c0e8772a7b66a3f207501211cc4580ee19020f09add2d40bade1fb25dd24"],
     ["finishes.pack",2292423,"ba1003d7ac3d85d8eb136d39bc6a2a96d55be69b105a150eb6902849ae2c1b57"],
+    ["foley.pack",1645851,"5510f0c82eb8fb65422ea403d194830009d39823c44afaf87ed4fc4e0830e515"],
     ["home.pack",813276,"90eab38222f751b3d3c2eba3870e6520a35e0f9b82fde8691dd5732fdfda892c"],
     ["hunter.pack",180955,"85d5a8f44fdad3ee5ed02f58a94a6e0c5a4edc36951cf6ce2e23ae14fff665ac"],
     ["infinity.pack",509894,"47ebedf606ea1894bafd8370cf1b78febae20eea73fc68510009311dce50e8a1"],
@@ -31,6 +32,25 @@
     ["onepiece.pack",1267284,"4bbe4aca2f40618120c63a33ffb0dcd564a64b45a63c54b504ba620ed6ce11ca"],
     ["sanctuary.pack",320861,"2f00e84e84b57741746444d63d041de849df40e6310d06589b6f1f5d6bf60753"],
     ["vale.pack",1313234,"23fa7031c947742a0eed4ecbb944d45f046b77698d264bb2966646a032caf42a"],
+    ["vistabudokai.pack",2633871,"53b7b264e35e6872c2a940e5364f0e76a0437b694f1877fe2b364f685488e8b5"],
+    ["vistabunker.pack",3699672,"8fec707e6a638c203c3942815775cc82067d389a660712d61dabf26e6153ff6e"],
+    ["vistacanyon.pack",3743219,"b121cffb258badfb6c5ecc5001dcfdb14ee4126bea851c6e47ae01b1e8a9f1ff"],
+    ["vistaharbor.pack",2019459,"eb89e5db28bcd14772139dff23f5fed9e9cd688c38c2a0678e28985618ad4bb8"],
+    ["vistahome.pack",382211,"6951cb53498341ef99451b9adf6c28a9cc6420d4bd3bb6fdbf2f04599ca73c3d"],
+    ["vistahunter.pack",599636,"0fdc1541a12182988d76e40202c177830871fda0f0809f4d6933745e778d1a28"],
+    ["vistainfinity.pack",1594737,"c1764f456be0dfaaa448e6a4ccf595bfb05bda2bf681d03feaa124b8aedffb0b"],
+    ["vistamarket.pack",3778178,"4f55413618cd35a9c46577e1ffaf8c60004941701411fc53873143da6379b718"],
+    ["vistamarvelcity.pack",2569795,"bb8e385f81b9e0b46bada0751fe91b4546cdff71a2da5eb03f21f8db91d6d671"],
+    ["vistamarvelhq.pack",543829,"a60c4f86c94cb51980ccf62e1027815a2d4d019de5caf6bf1b51baa39e2b47e2"],
+    ["vistamarvelspace.pack",1241904,"c9e7978de5a439c112970a10790aef6700e705b87c0def66f8f6a4b10c33236c"],
+    ["vistamugen.pack",3015637,"f27281fa2ac846b9e5e93fd4fd33d233651e2fa030da0c5fce1a99e49cf67c3d"],
+    ["vistaoffice2.pack",420420,"ce5afb7fd8b70e9523a6caef8e55892d960f659c301df4614eacb57167f4fcd5"],
+    ["vistaonepiece.pack",1532542,"f223577455a3fa6b0b7286e96914a663bdd8474ebf427a57035d3bd59baa71de"],
+    ["vistapark.pack",3716433,"7e106cf374712de6b20f4d7e34a60a8b13956b68330684b57af38f463c94a744"],
+    ["vistasanctuary.pack",525960,"5dd44a81f6ced78e32c8c6c7b815d1dce0bfd1a486a449a7d54431c0490ea768"],
+    ["vistataipei.pack",3626525,"ded2a1e90761278b64052ff71a791fc4941b1ede53e21762ddaccc2947d110a8"],
+    ["vistavale.pack",710432,"1cf6c5e1e3a1675ed5cc282ca7f541677d7ff5a97510e046fac700af2ecae387"],
+    ["vistayangmei.pack",2525747,"86cff22f2f2d63bce673c4d895020f2560b789d34129f2a7e92d38e4e8982caf"],
     ["yangmei.pack",1291460,"96718ab4b033355195399e140c9dd88a5ac077cdb0e97fa5eeb0c666eb0703db"]
   ];
   const all=[...files,...api.extraFiles];
@@ -48,7 +68,7 @@
   // Bootstrap HTML and game-assets.js are already running at this point.
   const modules=[
     ["arena.js",8571,"82e346760b856b6134cddcdbd21a8ab9e1fd90e13a21147a3bb4d50aaa477c8f"],
-    ["wifi.js",43973,"bd59b6605c92ae181afda4878c28235e60547617340a6da5745a329f5f34c8c6"],
+    ["wifi.js",43973,"0715a07371cc9ef0a47aa3dd67a94d54bd2c24b1d8bae1f6343a917fdd59ecec"],
     ["wifi-game.js",19128,"8077ad382bdde0c6cd08ccb03371d892978460aae59275b55cd614c137028857"],
     ["wifi-link.js",11583,"050aed664591af97d0712c1cc7ee6badbc9769546f6e9af7ccdb97b033467777"],
     ["wifi-qr.js",4312,"38f8558f97a9e74c3a1089e00fbe5cefbbd2b30168294078d29481f1dd246451"],
@@ -58,11 +78,11 @@
     ["scene-audio.js",18385,"e7523e3754ca6f6521ce741c5d7e23c6780f5fa8726edf2e3118b75eec92a999"],
     ["scene-bank.js",2041936,"7fb3f3b215a1e356d3eda83f985fdbe639337240b181a73a5dcf88f31d58f8af"],
     ["water-bank.js",514030,"730a837b5129216969a992812fcbda8f9cac77a3b9ca32045d5eab4ec77e45b1"],
-    ["detail-audio.js",242224,"57e67a479b3becf89cb61cf6f6b0ce2645a753848d54e68d60165df1602edda4"],
+    ["detail-audio.js",252964,"fc0a4f3318eb0002ef09ac34f356491e47895146e7bb0198d3a1bdd5f75c8a2c"],
     ["home-run-art.js",38781,"5f70ab8b9ef5bcc1cbc137a5f64fc7d6bbaec8283d86636e88db3627288194da"],
     ["home-run.js",149230,"ed0167c156b59c46f09d91251f2ad817f9e461ff75e44c62005c49dd25855bab"],
     ["home-run-link.js",5234,"55e2bd27194ee33b29f0a64fb0f364c35690ffa7ab917c7e5b8bc5627d056e7a"],
-    ["home-run-friends.js",20521,"cfa1d712c6369b6ea65773349813441210f8831c33e3958b98d978e6f133092a"],
+    ["home-run-friends.js",20654,"3cbf72b9cef8c9fc1cfc16d8d408182a6b984f241aaa84261998f09653b32dcb"],
     ["home-run-coop.js",24451,"4004ff123d4e19e8865ffee77a728db4a3f2eaacb36d316cabfaa8009f2da345"],
     ["home-run-wifi.js",9854,"ec7033ae7db6b11e2b096dfb4a62c2fe9ba89b396d337c5e25f92e134c3e08da"],
     ["server/home-run.js",10926,"106565fd82b918e00c7d8ac591eb129236027c122fd245600b67527610e77a1c"]
@@ -317,6 +337,13 @@
     };
     async function prepareShared(file,blob){
       if(boot&&file===files[0])api.navigation=JSON.parse(await blob.text());
+      if(boot&&file[0]==="foley.pack"&&!api.effectsHD){
+        const size=new DataView(await blob.slice(0,4).arrayBuffer()).getUint32(0,true);
+        const meta=JSON.parse(await blob.slice(4,4+size).text());
+        if(meta.format!==1||!meta.clips||meta.duration<=0)throw Error("Invalid Foley metadata");
+        api.effectsHD={audio:blob.slice(4+size,blob.size,"audio/wav"),clips:meta.clips,duration:meta.duration};
+        return;
+      }
       if(!boot||file[0]!=="finishes.pack"||api.finishes)return;
       const view=new DataView(await blob.slice(0,1024).arrayBuffer());
       const start=4+view.getUint32(0,true);
@@ -371,6 +398,27 @@
     }
   };
   api.cancelDownload=()=>bulk?.abort();
+  // The boot gate verified and saved every vista. Decode only the current
+  // scene and (when needed) the next scene. No fetch during a round.
+  api.studio=async(id,signal)=>{
+    const entry=api.extraFiles.find(f=>f[0]==="vista"+id+".pack");
+    if(!entry||signal.aborted)return;
+    const blob=await load(entry,signal,{localOnly:true});
+    if(!blob||signal.aborted)return;
+    let at=4+new DataView(await blob.slice(0,4).arrayBuffer()).getUint32(0,true);
+    const meta=JSON.parse(await blob.slice(4,at).text());
+    if(meta.format!==1||meta.id!==id||meta.faces?.length!==6)throw Error("Unexpected vista");
+    const images=await Promise.all([meta.surface,...meta.faces].map(bytes=>{
+      const from=at;
+      at+=bytes;
+      return image(blob.slice(from,at,"image/webp"));
+    }));
+    if(signal.aborted)return;
+    const [surface,...faces]=images;
+    if(at!==blob.size||surface.width!==meta.w||surface.height!==meta.h||
+       faces.some(f=>f.width!==512||f.height!==512))throw Error("Incomplete vista");
+    return {surface,faces};
+  };
   // Limit time spent on optional downloads within the multiplayer ready window.
   // A failed or slow request falls back to generating the same map on device.
   api.pack=async(file,signal)=>{

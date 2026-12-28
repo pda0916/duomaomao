@@ -162,4 +162,5 @@ async function main(){
   else fs.writeFileSync(file,bytes)
   console.log('PASS lighting and surface pack',bytes.length,'bytes',light.length,material.length)
 }
-main().catch(e=>{console.error(e);process.exitCode=1})
+module.exports={layout,tile}
+if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1})

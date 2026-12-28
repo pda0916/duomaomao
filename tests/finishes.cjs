@@ -8,13 +8,29 @@ async function view({id,capture}){
   const old=stagedScenery?.pass
   applyMap(id,null)
   const shots=[]
+  const [relief,cube]=mapFinish.detail(id)
+  if(!relief||relief.image.width<1536||relief.image.height<1536||!cube?.isCubeTexture||
+    cube.image.length!==6||cube.image.some(f=>f.width!==512||f.height!==512))throw Error(id+' missing HD maps')
+  if(Object.keys(stationMaps).some(k=>k!==id&&mapFinish.detail(k).length))throw Error(id+' stale textures')
+  const details=()=>world.root.children.filter(o=>o.userData.fineSet===id)
+  if(details().length!==1)throw Error(id+' missing or repeated scenery pass')
+  addFineProps(world.root,id)
+  if(details().length!==1)throw Error(id+' repeated scenery on reuse')
+  let accents=0,extraTriangles=0
   let count=0,floors=0
   world.root.traverse(o=>{
+    if(o.name==='fine-'+id){
+      accents++
+      extraTriangles+=o.geometry.index.count/3
+      if(!o.userData.noCollider||MESH_COLLIDERS.some(c=>c.mesh===o))throw Error(id+' solid ornament')
+      if(!o.geometry.attributes.position.array.every(Number.isFinite))throw Error(id+' invalid ornament geometry')
+    }
     if(o.material&&mapFinish.has(o.material)){
       count++
       if(o.material.map?.userData.groundSurface)floors++
     }
   })
+  if(!accents||extraTriangles>11000)throw Error(id+' unexpected ornament triangle count '+extraTriangles)
   const cam=new THREE.PerspectiveCamera(70,w/h,.055,90),[x,z]=MAP_SPAWN[id]
   renderer.setPixelRatio(1)
   renderer.setSize(w,h,false)
@@ -63,6 +79,7 @@ async function main(){
     console.log('Boot',state.size,state.maps,data.length)
     assert.deepEqual(state.ids,state.tiles)
     assert.equal(state.ids.length,19)
+    assert.equal(data.filter(n=>n.startsWith('assets/vista')).length,19)
     const total=data.length
     for(const id of state.ids){
       const {shots,...result}=await p.evaluate(view,{id,capture:!!process.env.FINISH_SHOT})

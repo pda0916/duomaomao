@@ -39,6 +39,65 @@
     infinity:    room(123,.193,2540,1710,.93)
   };
   const space=id=>spaces[id]||spaces.home;
+  // The loader validates and stores the HD bank along with the other game files.
+  // Reuse decoded PCM after iOS recreates its audio context. The original sprite
+  // remains available throughout loading, on codec failure and in partial lobbies.
+  const banks=new WeakMap();
+  async function prepareHD(state){
+    const asset=window.GameAssets?.effectsHD;
+    if(!asset?.audio||!asset.clips)return;
+    try{
+      let pending=banks.get(asset.audio);
+      if(!pending){
+        pending=asset.audio.arrayBuffer().then(raw=>new Promise((resolve,reject)=>{
+          state.ctx.decodeAudioData(raw,resolve,reject);
+        }));
+        banks.set(asset.audio,pending);
+      }
+      const buffer=await pending;
+      if(mix!==state)return;
+      const pad=asset.duration?clamp(buffer.duration-asset.duration,0,.046):0;
+      const takes=Object.create(null);
+      for(const [key,rows] of Object.entries(asset.clips)){
+        const valid=rows.filter(([at,len])=>at>=0&&len>.015&&at+len+pad<=buffer.duration+.003);
+        if(valid.length)takes[key]=valid;
+      }
+      state.hd={buffer,takes,pad};
+    }catch{
+      banks.delete(asset.audio);
+    }
+  }
+  // Two shared early reflections give steps and climbing a different size in
+  // each room. No feedback, convolution or per-footstep delay allocations.
+  function foleySpace(s){
+    const {ctx}=s;
+    if(!ctx.createDelay)return;
+    if(!s.room){
+      const send=ctx.createBiquadFilter();
+      send.type="lowpass";send.Q.value=.4;
+      const taps=[-1,1].map(side=>{
+        const delay=ctx.createDelay(.25),level=ctx.createGain();
+        send.connect(delay);delay.connect(level);
+        if(ctx.createStereoPanner){
+          const pan=ctx.createStereoPanner();
+          pan.pan.value=side*.54;level.connect(pan);pan.connect(s.bus.motion);
+        }else level.connect(s.bus.motion);
+        return {delay,level};
+      });
+      s.room={send,taps};
+    }
+    const r=s.room;
+    if(r.id!==currentBase){
+      r.id=currentBase;
+      const profile=space(currentBase);
+      r.send.frequency.value=profile.hz;
+      r.taps.forEach(({delay,level},i)=>{
+        delay.delayTime.value=i?profile.right:profile.left;
+        level.gain.value=profile.level*(i?.56:.9);
+      });
+    }
+    return r.send;
+  }
   // Inspect existing collision data at the instant of contact, never raycast the scene.
   function surface(p=playerPos){
     const base=floor[currentBase]||"tile";
@@ -90,18 +149,24 @@
     const master=ctx.createGain(),bass=ctx.createBiquadFilter(),clarity=ctx.createBiquadFilter();
     bass.type="highpass";bass.Q.value=.68;
     clarity.type="peaking";clarity.frequency.value=2250;clarity.Q.value=.8;
+    const body=ctx.createBiquadFilter();
+    body.type="peaking";body.frequency.value=270;body.Q.value=.74;
     const control=ctx.createDynamicsCompressor();
     control.threshold.value=-10;control.knee.value=8;control.ratio.value=5;
     control.attack.value=.004;control.release.value=.16;
-    master.connect(bass);bass.connect(clarity);clarity.connect(control);control.connect(ctx.destination);
-    const bus={};
+    master.connect(bass);bass.connect(body);body.connect(clarity);clarity.connect(control);control.connect(ctx.destination);
+    const bus={},air=ctx.createBiquadFilter();
+    air.type="lowpass";air.frequency.value=Math.min(20000,(ctx.sampleRate||44100)*.47);air.Q.value=.38;
+    air.connect(master);
     for(const id of ["ambient","motion","battle","music"]){
-      bus[id]=ctx.createGain();bus[id].connect(master);
+      bus[id]=ctx.createGain();bus[id].connect(id==="ambient"||id==="music"?air:master);
     }
-    const state=mix={ctx,bus,master,bass,clarity,buffer:null,voices:new Set(),sequence:{},walls:new Map(),
+    const state=mix={ctx,bus,master,bass,body,clarity,air,buffer:null,voices:new Set(),airVoices:new Set(),sequence:{},walls:new Map(),
       windowEnd:0,queries:0,nextTick:0,duckTo:1,duckEnd:0,nextShot:0,nextRemote:0,kills:0,lastKill:-20,
-      danger:0,beat:0,steps:0,stride:0,head:null,ot:false};
+      danger:0,beat:0,steps:0,stride:0,head:null,ot:false,tracks:new WeakMap(),
+      footAt:0,impactAt:0,flyAt:0,airAt:0,starAt:-20,stars:0};
     apply();
+    prepareHD(state);
     try{
       const raw=atob(encoded),bytes=new Uint8Array(raw.length);
       for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
@@ -118,7 +183,10 @@
     const {ctx,bus,master,bass,clarity}=mix,t=ctx.currentTime;
     const phone=prefs.listen!=="phones";
     bass.frequency.setTargetAtTime(phone?96:34,t,.018);
-    clarity.gain.setTargetAtTime(phone?2.5:.3,t,.018);
+    // Give the attack body in the audible range of small speakers. Keep
+    // headphone transients flatter and preserve the existing peak compressor.
+    mix.body.gain.setTargetAtTime(phone?1.8:.2,t,.018);
+    clarity.gain.setTargetAtTime(phone?2.1:.3,t,.018);
     function volume(gain,value,ramp){
       if(value>0){gain.setTargetAtTime(value,t,ramp);return}
       // An idle channel can stop rendering when its last source disconnects.
@@ -144,7 +212,11 @@
   function reset(){
     if(!mix)return;
     for(const src of mix.voices)try{src.stop()}catch{}
-    mix.voices.clear();mix.walls.clear();
+    mix.voices.clear();mix.airVoices.clear();mix.walls.clear();
+    mix.air.frequency.cancelScheduledValues(mix.ctx.currentTime);
+    mix.air.frequency.value=Math.min(20000,(mix.ctx.sampleRate||44100)*.47);
+    Object.assign(mix,{tracks:new WeakMap(),footAt:0,airAt:0,impactAt:0,flyAt:0,
+      starAt:-20,stars:0,wet:null,near:false,pressureEnd:0});
     Object.assign(mix,{nextShot:0,nextRemote:0,duckTo:1,duckEnd:0,beat:0,danger:0,kills:0,lastKill:-20,steps:0,nextTick:0,ot:false,head:null});
     mix.bus.music.gain.setTargetAtTime(1,mix.ctx.currentTime,.055);
   }
@@ -172,22 +244,31 @@
       p.pan.value=clamp(pan,-1,1)*(prefs.listen==="phones"?.9:.58);
       g.connect(p);p.connect(s.bus[bus]);
     }else g.connect(s.bus[bus]);
+    if(bus==="motion"&&src.buffer){
+      const send=foleySpace(s);
+      if(send)g.connect(send);
+    }
     voices.add(src);
+    if(bus==="ambient")s.airVoices.add(src);
     src.onended=()=>{
+      s.airVoices.delete(src);
       voices.delete(src);src.disconnect();g.disconnect();panner?.disconnect();
       if(node!==src)node.disconnect();
     };
   }
-  function sample(name,level,rate=1,delay=0,pan=0,bus="motion",cut=0){
+  function sample(name,level,rate=1,delay=0,pan=0,bus="motion",cut=0,alternate=name){
     const s=mix;
-    if(!s.buffer||s.voices.size>=12)return false;
-    const list=clips[name],n=s.sequence[name]=(s.sequence[name]||0)+1;
+    if(s.voices.size>=12)return false;
+    const bank=s.hd?.takes[alternate]?s.hd:s;
+    const list=bank===s?clips[name]:bank.takes[alternate];
+    if(!bank.buffer||!list)return false;
+    const n=s.sequence[name]=(s.sequence[name]||0)+1;
     const [start,length]=list[(n-1)%list.length];
     const source=s.ctx.createBufferSource(),at=s.ctx.currentTime+delay;
-    source.buffer=s.buffer;
+    source.buffer=bank.buffer;
     source.playbackRate.value=rate*(1+((n*7)%11-5)*.007);
     link(source,bus,level,pan,at,0,cut);
-    source.start(at,start+s.pad,length);
+    source.start(at,start+bank.pad,length);
     return true;
   }
   function chirp(hz,to,length,level,delay=0,bus="motion",pan=0){
@@ -204,6 +285,98 @@
     return soundOn&&!paused&&!document.hidden&&audioCtx?.state==="running"&&
       prefs[bus+"Volume"]!==0&&!!init(audioCtx);
   }
+  // Reuse the existing weather pass. Rain begins at different times and only
+  // the exposed part of a map gets a splash (never under a roof or on shelves).
+  function quiet(){
+    if(!mix)return;
+    for(const source of mix.airVoices)try{source.stop()}catch{}
+    mix.airVoices.clear();
+    mix.wet=null;
+  }
+  function atmosphere(id,kind,amount,mesh,thunder){
+    const s=mix;
+    if(!s||s.ctx!==audioCtx)return;
+    const now=s.ctx.currentTime;
+    if(!amount||s.weather!==id)s.wet=null;
+    if(s.weather!==id){
+      s.weather=id;s.airAt=now+.42;s.rumble=0;
+    }
+    if(amount>0&&mesh?.visible){
+      if(!s.wet)s.wet={geometry:mesh.geometry};
+      s.wet.level=amount;
+    }
+    if(!s.hd||amount<.08||s.voices.size>=5||s.airVoices.size>=2||!ready("ambient"))return;
+    if(thunder>.54&&now>=s.rumble){
+      s.rumble=now+6;
+      sample("boom",.112*amount,.51,0,-.36,"ambient",455);
+    }
+    if(now<s.airAt||kind==="fair"||kind==="aurora"||kind==="cloudy"||kind==="vent")return;
+    const pan=.76*Math.sin(now*2.89);
+    const glass=kind==="pane"||kind==="vista"||kind==="train"&&Math.abs(playerPos.x)<2.85;
+    const drops=glass||kind==="storm"||kind==="squall"||kind==="train"||kind==="rain"||kind==="yard";
+    if(drops){
+      const roof=kind==="yard"&&Math.abs(playerPos.x)<10.55;
+      const key=glass?"splat":roof?"rain":pan>.25?"rain":"drip";
+      const rate=glass?.9:roof?1.1:1.18;
+      const level=glass?.038+.055*clamp(1-(playerPos.z+7)/8):roof?.091:.065;
+      sample(key,level*amount,rate+.23*pan,0,pan,"ambient",glass?2850:8300);
+      s.airAt=now+1.98-amount*1.26+.35*pan;
+    }else{
+      sample("wind",.065*amount,.9+pan*.16,0,pan,"ambient",kind==="snow"?1270:2670);
+      s.airAt=now+4.85+pan*1.7;
+    }
+  }
+  function pool(p){
+    const w=mix.wet;
+    if(!w||mix.weather!==currentBase||w.level<.1)return false;
+    const attrs=w.geometry?.attributes,a=attrs?.origin?.array,b=attrs?.params?.array;
+    if(!a||!b)return false;
+    // Pools are the final instances of the rain geometry. Mirror the shader's
+    // shrinking ellipse and ignore the feathered, nearly transparent rim.
+    for(let i=a.length-4;i>=0&&a[i+3]===8;i-=4){
+      if(Math.abs(p.y-a[i+1])>.066)continue;
+      const x=(p.x-a[i])/b[i+2],z=(p.z-a[i+2])/b[i+3];
+      if(x*x+z*z<.178*w.level*(.84+.16*b[i+1])**2)return true;
+    }
+    return false;
+  }
+  function stepClip(mat){return mat==="soft"?"rustle":mat==="stone"?"tile":mat}
+  // Travel, not packet arrival, advances the gait. Ignore respawns and stale
+  // interpolation. Only one nearby footstep takes a slot in any 90 ms window.
+  function footsteps(p,grounded=true){
+    const s=mix;
+    if(!s||!s.buffer||!soundOn||paused||document.hidden||prefs.motionVolume===0||
+       s.ctx.state!=="running"||!p)return;
+    const now=s.ctx.currentTime;
+    let last=s.tracks.get(p);
+    if(!last){
+      s.tracks.set(p,{x:p.x,y:p.y,z:p.z,at:now,stride:.32});
+      return;
+    }
+    const span=now-last.at;
+    if(span<.07)return;
+    const travel=Math.hypot(p.x-last.x,p.z-last.z),rise=Math.abs(p.y-last.y);
+    last.x=p.x;last.y=p.y;last.z=p.z;last.at=now;
+    if(!grounded||span>.34||travel>span*5+.11||rise>.16){last.stride=0;return}
+    if(travel<.035)return;
+    last.stride+=travel;
+    if(last.stride<.71)return;
+    last.stride%=.71;
+    if(s.voices.size>=7||now<s.footAt)return;
+    const dy=p.y-playerPos.y,d=Math.hypot(p.x-playerPos.x,dy,p.z-playerPos.z);
+    if(d>5.8)return;
+    const wall=occlusion(p.x,p.y+.16,p.z),pan=panFor(p);
+    const high=dy>.62,low=dy<-.62;
+    const vol=(.11+.13*clamp(travel/span/2.8))*(1-d/6)**1.2*(1-wall*.77);
+    if(vol<.015)return;
+    // Overhead footfalls are dull, deeper knocks. Below the player the
+    // upper edge of the sole is audible. Reflections use the map's room size.
+    const mat=surface(p),wet=pool(p);
+    const cut=(high?1230:low?3400:8500)/(1+wall*4);
+    const rate=(high?.72:low?1.17:1)*(mat==="stone"?.86:1);
+    if(sample(wet&&s.hd?.takes.splash?"splash":stepClip(mat),vol,rate,.006+d/343,pan,"motion",cut))
+      s.footAt=now+.09;
+  }
   function cue(name,v=0,p=null){
     if(!ready("motion")||!mix.buffer)return false;
     const s=mix;
@@ -211,8 +384,9 @@
       case "land":case "step":{
         const mat=surface(),land=name==="land",weight=clamp(v);
         const volume=land?.28+.5*weight:.28,pan=land?0:(++s.stride%2?.12:-.12);
-        const clip=mat==="soft"?"rustle":mat==="stone"?"tile":mat;
+        const clip=stepClip(mat);
         sample(clip,volume,(land?.86:1)*(mat==="stone"?.82:1),0,pan);
+        if(pool(playerPos))sample("splash",land?.37:.21,land?.91:1.17,.013,pan);
         if(land&&weight>.23)chirp(203,65,.14,.11*weight);
         if(land&&weight>.65)sample(clip,volume*.32,1.04,.072,-.14);
         break;
@@ -225,14 +399,25 @@
       case "spring":sample("spring",.54);duck(.73,.23);break;
       case "chest":sample("clack",.6);sample("coins",.5,1,.14);duck(.65,.45);break;
       case "stomp":sample("pump",.42,.73);chirp(480,110,.13,.11);break;
-      case "star":chirp(1675,2217,.18,.05,.085);break;
+      case "star":{
+        const now=s.ctx.currentTime;
+        s.stars=now-s.starAt<2.45?Math.min(5,s.stars+1):0;
+        s.starAt=now;
+        const step=1+.087*s.stars;
+        chirp(1360*step,1960*step,.185,.075,.054);
+        if(s.stars>=2||v>=1)sample("coins",v>=1?.19:.11,step,.076);
+        break;
+      }
       case "life":sample("coins",.55,1.14);duck(.55,.6);break;
       case "flag":
         chirp(340,610+clamp(v/5000)*920,.26,.12);
         if(v>=5000)sample("cheer",.48,1,.12);
         duck(.5,.75);break;
       case "win":sample("cheer",.37,1.04,.1);duck(.57,.65);break;
-      case "found":sample("swish",.53,.94);duck(.6,.37);break;
+      case "found":
+        sample("swish",.44,.94);
+        chirp(184,58,.23,.128,.027);
+        duck(.6,.37);break;
       case "danger":{
         const pan=panFor(p),strength=clamp(v);
         const vol=(.045+.05*strength)*(1-.55*occlusion(p.x,p.y+.2,p.z));
@@ -244,7 +429,14 @@
     }
     return true;
   }
-  function combat(key,pos,level,rate,wall){
+  // Pump tuning, jet speed, jet onset, release level and valve cutoff come
+  // from each weapon's firing interval. Leave the main impact samples intact.
+  const valves=[null,
+    [.98,.94,.030,.38,5370], [.89,.78,.038,.40,3980], [1.27,1.43,.011,.29,9900],
+    [.80,1.06,.028,.35,3370], [1.17,1.22,.010,.31,7470], [1.32,1.56,.014,.29,9650],
+    [1.04,1.27,.007,.39,6950]
+  ];
+  function combat(key,pos,level,rate,wall,material){
     if(!ready("battle"))return;
     const s=mix,now=s.ctx.currentTime;
     if(key.startsWith("shot")){
@@ -252,25 +444,51 @@
       // distant pumps leaves five of the twelve sample slots for local cues.
       if(pos?(now<s.nextRemote||s.voices.size>=7||level<.046):now<s.nextShot)return;
       const id=Number(key.slice(4))||0;
-      const r=space(currentBase),pitch=(.88+.055*id)*rate*r.pump;
+      const r=space(currentBase),[tune,speed,lag,release,filter]=valves[id]||valves[1];
+      const pitch=tune*rate*r.pump;
       if(pos){
         const d=Math.hypot(pos.x-playerPos.x,pos.z-playerPos.z);
         const cut=wall?1050:r.shotCut/(1+.15*d);
         if(sample("pump",.21*level,pitch,.012+Math.min(.055,d/343),panFor(pos),"battle",cut))
           s.nextRemote=now+.156;
       }else{
-        sample("pump",.19*level,pitch,.017,0,"battle",r.shotCut);
+        sample("pump",.31*level,pitch,.004,0,"battle",r.shotCut);
+        sample("water",release*level,speed*rate,lag,0,"battle",filter);
         s.nextShot=now+.115;
+        s.danger=Math.max(s.danger,.39);
         duck(.83,.15);
       }
     }else if(key==="boom"){
       const d=pos?Math.hypot(pos.x-playerPos.x,pos.z-playerPos.z):0,r=space(currentBase);
       const cut=wall?900:r.shotCut/(1+.12*d);
-      sample("blast",level*.66,rate,Math.min(.09,d/343),pos?panFor(pos):0,"battle",cut);
+      const pan=pos?panFor(pos):0,arrival=Math.min(.09,d/343);
+      sample("blast",level*.66,rate,arrival,pan,"battle",cut,"boom");
+      if(level>.1&&s.voices.size<8)
+        sample("debris",.42*level,r.pump,arrival+.117,-.66*pan,"battle",cut);
       if(level>.19){
         chirp(128,43,.42,.17*level,0,"battle");
+        s.danger=Math.max(s.danger,.78);
         duck(.54,.35);
+        if(!wall&&d<3.8&&now>=(s.pressureEnd||0)){
+          // Briefly soften only music and scenery. Preserve shot, jump and
+          // hit feedback even in a crowd. No ringing on distant explosions.
+          s.pressureEnd=now+.85;
+          const f=s.air.frequency;
+          f.cancelScheduledValues(now);
+          f.setTargetAtTime(1540+350*d,now,.016);
+          f.setTargetAtTime(Math.min(20000,(s.ctx.sampleRate||44100)*.47),now+.125,.076);
+          chirp(1270,1060,.33,.020*level,.072,"battle");
+        }
       }
+    }else if(key==="pass"&&pos&&now>=s.flyAt&&s.voices.size<8){
+      sample("swish",.43*level,1.69*rate,.01,panFor(pos),"battle",wall?1000:9600);
+      s.flyAt=now+.14;
+      s.danger=Math.max(s.danger,.52);
+    }else if(key==="splash"&&now>=s.impactAt&&s.voices.size<7&&level>.046){
+      const pan=pos?panFor(pos):0;
+      const key=material==="glass"?"splat":material==="metal"?"drip":"splash";
+      sample(key,.53*level,material==="wood"?.82:1.24,.013,pan,"battle",wall?1170:6950);
+      s.impactAt=now+.114;
     }else if(!pos&&key==="hurt"){
       s.danger=1;duck(.62,.3);
     }else if(!pos&&key==="kill"){
@@ -279,7 +497,11 @@
       chirp(620+100*s.kills,1060+200*s.kills,.19,.13,.04,"battle");
       if(s.kills>1)sample("cheer",.14,1.12,.08,0,"battle");
       duck(.6,.4);
-    }else if(!pos&&key==="hit")duck(.75,.15);
+    }else if(!pos&&key==="hit"){
+      s.danger=Math.max(s.danger,.59);
+      sample("splat",.31*level,1.22,.009,0,"battle",8250);
+      duck(.75,.15);
+    }
   }
   // Only colour a confirmed hit. Never change damage or send an extra packet.
   function trace(id,upper){
@@ -303,6 +525,13 @@
     s.danger=Math.max(0,s.danger-.047);
     if(G.phase!=="seekPhase"||G.mpFound||G.endPending)return;
     if(duel){
+      // Only positions already allowed by the radar and displayed locally.
+      // Other hiders, unseen enemies and the eliminated never produce a cue.
+      if(prefs.motionVolume!==0&&mp.players)for(const {id} of mp.players){
+        if(id===mp.myId||!duel.hp?.[id]||concealed(id))continue;
+        const r=mp.remotes[id],g=r?.kid?.group;
+        if(r?.hasState&&!r.found&&g?.visible)footsteps(g.position,!r.jump&&!r.climb);
+      }
       if(prefs.battleVolume===0)return;
       if(duel.overtime&&!s.ot){
         s.ot=true;duck(.46,.65);sample("blast",.21,.85,0,0,"battle",1100);
@@ -316,18 +545,31 @@
           chirp(142,80,.125,.098,.155,"battle");
         }
       }
-    }else if(now>=s.steps&&prefs.motionVolume!==0){
+    }else if(prefs.motionVolume!==0){
       const risk=hideThreat();
+      if(risk>.22&&now>=s.beat){
+        s.beat=now+1.01-risk*.57;
+        chirp(166,82,.16,.116*risk,0);
+        chirp(139,71,.125,.076*risk,.135);
+      }
+      if(now<s.steps)return;
       s.steps=now+.58-.28*risk;
+      if(risk<.67)s.near=false;
       if(risk>0){
         const p=visibleHunter();
         if(!p)return;
         const wall=occlusion(p.x,p.y+.32,p.z);
+        if(!s.near&&risk>.83){
+          s.near=true;
+          sample("swish",.29*(1-.6*wall),.95,0,panFor(p),"motion",wall?930:6500);
+          duck(.58,.28);
+        }
         sample("rustle",(.08+.34*risk)*(1-.58*wall),.78+.35*risk,0,panFor(p),"motion",wall?1100:0);
       }
     }
   }
-  window.DetailAudio={cue,occlusion,output,surface,space,reset,apply,tick,combat,trace,confirm,
+  window.DetailAudio={cue,occlusion,output,surface,space,reset,apply,tick,combat,trace,confirm,atmosphere,quiet,footsteps,
+    get hdReady(){return !!mix?.hd},
     tempo:()=>Math.round(8*(mix?.danger||0))};
 
   const clips={"wood":[[0.04,0.26],[0.34,0.26],[0.64,0.26],[0.94,0.26]],"tile":[[1.24,0.2],[1.48,0.2],[1.72,0.2],[1.96,0.2]],"sand":[[2.2,0.29],[2.53,0.29],[2.86,0.29],[3.19,0.29]],"grass":[[3.52,0.29],[3.85,0.29],[4.18,0.29],[4.51,0.29]],"metal":[[4.84,0.32],[5.2,0.32],[5.56,0.32]],"pump":[[5.92,0.18],[6.14,0.18],[6.36,0.18],[6.58,0.18]],"spring":[[6.8,0.86]],"cheer":[[7.7,2.6]],"rustle":[[10.34,0.148],[10.528,0.148],[10.716,0.148]],"swish":[[10.904,0.5]],"clack":[[11.444,0.34]],"coins":[[11.824,0.87]],"blast":[[12.734,1.35]]},duration=14.124;

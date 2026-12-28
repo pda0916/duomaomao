@@ -97,7 +97,9 @@ async function scenario(browser,mode){
    assert(await p.evaluate(()=>!!(window.gameReady&&window.GameAssets?.navigation&&window.Arena&&window.Wifi)))
    const percents=await p.evaluate(()=>percentages)
    assert(percents.includes(100)&&percents.some(n=>n>0&&n<100),JSON.stringify(percents))
-   assert.equal(new Set(requests.filter(f=>f.startsWith("assets/"))).size,21)
+   assert.equal(new Set(requests.filter(f=>f.startsWith("assets/"))).size,41)
+   assert.equal(new Set(requests.filter(f=>f.startsWith("assets/vista"))).size,19)
+   assert.equal(await p.evaluate(()=>Object.values(GameAssets.effectsHD.clips).flat().length),34)
    assert.equal(requests.filter(f=>f==="assets/finishes.pack").length,1)
    assert.deepEqual(await p.evaluate(()=>{
      const {ids,light,material}=GameAssets.finishes
@@ -118,7 +120,7 @@ async function scenario(browser,mode){
      }
    }
    assert.deepEqual(errors,[])
-   console.log("PASS",mode,"320 x 510,",percents.length,"progress updates; all 21 data files and game scripts available before entry")
+   console.log("PASS",mode,"320 x 510,",percents.length,"progress updates; all 41 data files and game scripts available before entry")
  }catch(e){
    console.error(mode,await p.evaluate(()=>[window.gameReady,window.assetBoot?.ready,document.getElementById("bootLabel")?.textContent,document.getElementById("bootSize")?.textContent,window.percentages.slice(-6)]),errors.slice(0,2),requests.slice(-8))
    throw e
