@@ -45,7 +45,7 @@
       box.innerHTML='<div class="gameBrief"><b>1-1　我家 · 橫向試玩</b><br>向右跑，上下推搖桿可走進前後兩條路。按跳躍再按一次就能二段跳。從上方踩小鬼，或繞到牠背後。<br>走進藍色風道會滑到客廳。沿途收集十顆星，到沙發上的金色跳床往右跳，碰到旗桿就過關。<br>這次試玩不會改變正式進度。</div>';
       return;
     }
-    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。'+(level.team?'<br>隊友會互相推擠。星星和子彈先撿先得。':'')+'<br>每罐加 '+refillSeconds+' 秒，剩餘時間帶到下一關。點畫面瞄準，點按單發，按住發射鍵或 E 連發。拖曳發射鍵可邊射邊瞄準。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>踩彈簧床金色中心按跳，推搖桿跳向旗桿。空中不能連跳，第一次碰桿就計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
+    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。'+(level.team?'<br>隊友會互相推擠。星星和子彈先撿先得。':'')+'<br>每罐加 '+refillSeconds+' 秒，剩餘時間帶到下一關。輕點瞄準，滑動視角或閒置 2 秒回正。點按單發，按住發射鍵或 E 連發，拖曳發射鍵微調。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>踩彈簧床金色中心按跳，推搖桿跳向旗桿。空中不能連跳，第一次碰桿就計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，命用完從第一關重來。</div>';
     const balance=document.createElement("b");
     balance.textContent="累計 "+level.score+" 分　★ "+(level.credit+level.stars)%starsPerLife+" / "+starsPerLife;
     box.firstElementChild.append(document.createElement("br"),balance);
@@ -2055,17 +2055,32 @@
   function canAim(){
     return level&&!level.trial&&G.phase==="play"&&!paused&&!level.pole&&!level.flagFlight&&!level.loss&&!level.waiting;
   }
+  // Keep the rendered sight and the firing ray on the same pixel. Team
+  // spawn happens before input is enabled, but still needs a valid ray.
+  const sightRestX=.5,sightRestY=.36,aimHoldSeconds=2;
+  function setSight(x=sightRestX,y=sightRestY){
+    level.sightX=x;level.sightY=y;
+    level.aimUntil=x===sightRestX&&y===sightRestY?0:level.time+aimHoldSeconds;
+    sight.style.left=x*100+"%";sight.style.top=y*100+"%";
+  }
+  function centerAim(){
+    if(level?.aimUntil&&!level.drag)setSight();
+  }
   function aimAt(x,y){
-    if(!canAim())return;
-    const r=level;
-    r.sightX=clamp(x/innerWidth,.02,.98);r.sightY=clamp(y/innerHeight,.02,.98);
-    sight.style.left=r.sightX*100+"%";sight.style.top=r.sightY*100+"%";
+    if(!canAim()||level.drag)return;
+    const u=x/innerWidth,v=y/innerHeight;
+    // Ignore stray edge taps but preserve exact taps on a visible enemy
+    // high on a platform. Never snap to a neighbouring target.
+    if(u<.08||u>.92||v<.21||v>.66){
+      if(u<.02||u>.98||v<.02||v>.98||!sightRay(level,false,u,v)){centerAim();return}
+    }
+    setSight(u,v);
   }
   function resetSight(){
     if(level?.trial){sight.hidden=true;return}
-    aimAt(innerWidth*.5,innerHeight*.36);
+    setSight();
     sight.classList.remove("onTarget","impact");
-    sight.hidden=false;
+    sight.hidden=level.waiting;
   }
   // Tap the scene to set a point, or drag on the fire key to adjust the
   // reticle without moving the camera or stealing the movement pointer.
@@ -2073,7 +2088,7 @@
     if(e.button!==0||!canAim()||level.drag)return;
     ensureAudio();
     // Leave a short window for the original drag-and-release single shot.
-    level.drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:level.sightX*innerWidth,sy:level.sightY*innerHeight,
+    level.drag={id:e.pointerId,x:e.clientX,y:e.clientY,
       repeatAt:level.time+.15,repeating:false};
     try{$("btnAction").setPointerCapture(e.pointerId)}catch{}
     sight.classList.add("adjusting");
@@ -2088,7 +2103,10 @@
     const dx=e.clientX-a.x,dy=e.clientY-a.y;
     if(dx*dx+dy*dy>16||a.moved){
       a.moved=true;
-      aimAt(a.sx+dx,a.sy+dy);
+      // Consume even the clamped part of a drag so reversing direction
+      // immediately moves the sight back, without a dead zone.
+      setSight(clamp(level.sightX+dx/innerWidth,.14,.86),clamp(level.sightY+dy/innerHeight,.22,.64));
+      a.x=e.clientX;a.y=e.clientY;
     }
   }
   $("btnAction").addEventListener("pointermove",dragAim);
@@ -2150,10 +2168,10 @@
   }
   // A pixel selects a ray, never a monster. Retain the exact point under
   // that pixel, including its lateral offset, so a moving enemy can dodge.
-  function sightRay(r,launch=false){
+  function sightRay(r,launch=false,u=r.sightX,v=r.sightY){
     camera.updateMatrixWorld();
     const o=camera.position;
-    const d=rayVector.set(r.sightX*2-1,1-r.sightY*2,.5).unproject(camera).sub(o).normalize();
+    const d=rayVector.set(u*2-1,1-v*2,.5).unproject(camera).sub(o).normalize();
     let depth=o.distanceTo(playerPos)+shotRange,hit=null;
     if(r.boss?.active){
       const t=bossDistance(o,d,r.boss);
@@ -2296,6 +2314,7 @@
     // including when the gun was slung on the back during a climb.
     sightRay(r,true);
     r.firedAt=r.time;
+    if(r.aimUntil)r.aimUntil=r.time+aimHoldSeconds;
     r.firePitch=projected.pitch;
     r.fireYaw=projected.yaw;
     faceShot(r);
@@ -2740,6 +2759,7 @@
     }
     if(r.loss){advanceLoss(r,dt);return}
     r.time+=dt;
+    if(r.aimUntil&&r.time>=r.aimUntil)centerAim();
     // Use the same reach and facing test as the climb button. Throttle the
     // hint so checking a dense map does not add another scan on each frame.
     if(!r.trial&&r.time>=(r.nextClimbHint||0)){
@@ -2983,7 +3003,7 @@
     if(G.won)changeTo(level.number,level.carry);
     else changeTo(1,null);
   }
-  window.HomeRun={start,open,fire,aimAt,beginAim,cancelAim,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
+  window.HomeRun={start,open,fire,aimAt,centerAim,beginAim,cancelAim,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
     teamResult,resolvePickup,resolveBoss,courseNames:()=>courses.slice(1).map(c=>c[1]),
     courseThumb:n=>stationMaps[courses[n][0]].thumb,
     get waiting(){return !!level?.waiting},

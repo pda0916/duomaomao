@@ -559,7 +559,51 @@ async function run(){
       assert.equal(await p.locator('#runPicker [aria-current=step]').getAttribute('id'),'runCourse7')
       assert(await p.isDisabled('#runCourse8'))
       assert(await p.isHidden('#runCatalog'))
+      // Swipe actual thumbnails and labels, including locked courses. A wheel
+      // event or assigning scrollTop would bypass the document touch guard.
+      const background=()=>p.evaluate(()=>[scrollY,document.querySelector('#menuWrap .card').scrollTop])
+      const behind=await background()
+      for(const direction of [1,-1]){
+        const remaining=()=>p.evaluate(d=>{
+          const el=$('runPicker')
+          return d>0?el.scrollHeight-el.clientHeight-el.scrollTop:el.scrollTop
+        },direction)
+        let distance=await remaining(),locked=false
+        assert(distance>1)
+        for(let swipe=0;swipe<12&&distance>1;swipe++){
+          const {x,y,end,disabled}=await p.evaluate(d=>{
+            const picker=$('runPicker'),top=picker.querySelector('header').getBoundingClientRect().bottom+6
+            const bottom=picker.getBoundingClientRect().bottom-12
+            const cards=[...picker.querySelectorAll(d>0?'.runChoice img':'.runChoice small')]
+            if(d>0)cards.reverse()
+            for(const el of cards){
+              const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2
+              // Disabled rows allow touches to fall through to the dialog.
+              const card=el.closest('button'),hit=document.elementFromPoint(x,y)
+              if(y>top&&y<bottom&&(card.contains(hit)||(card.disabled&&hit===picker)))
+                return {x,y,end:d>0?top:bottom,disabled:card.disabled}
+            }
+            throw Error('No swipe target visible in the solo picker')
+          },direction)
+          locked||=disabled
+          await touch('touchStart',{id:1,x,y})
+          for(let i=1;i<=6;i++)await touch('touchMove',{id:1,x,y:y+(end-y)*i/6})
+          await p.waitForTimeout(100) // Hold before lifting to avoid a momentum fling.
+          await touch('touchEnd')
+          const next=await remaining()
+          assert(next<distance,'Solo picker failed to scroll from '+(disabled?'locked':'playable')+' course')
+          distance=next
+          assert(await p.evaluate(()=>$('runPicker').open&&!HomeRun.active),'Swipe selected a course')
+          assert.deepEqual(await background(),behind,'Swipe scrolled the lobby')
+        }
+        assert(locked&&distance<=1,'Could not scroll past locked courses to the end of the list')
+        const edge=await p.locator(direction>0?'#runCourse19':'#runHome').boundingBox()
+        const header=await p.locator('#runPicker header').boundingBox()
+        assert(edge.y>=header.y+header.height&&edge.y+edge.height<=height,'Edge course is clipped')
+        await target('runCancel')
+      }
       await tap('runCancel')
+      console.log('PASS',width,height,'Solo picker thumb and text swipes, locked courses, both ends and fixed lobby')
     }
     for(const [office,name,stage] of [[{lives:4,score:5000},'1-2 辦公室','runOffice'],[null,'1-1 我家','runHome']]){
       await p.evaluate(officeEntry=>{
@@ -634,6 +678,63 @@ async function run(){
     assert.deepEqual(scripts.sort(),['home-run-art.js','home-run.js'],'Load once on Office selection')
     await p.evaluate(()=>selectMap('office2'))
     assert.deepEqual(await original(),prior)
+    // Warehouse, looking down the row of crates from the pallet after the lookout.
+    for(const [width,height] of [[320,510],[390,844]]){
+      await p.setViewportSize({width,height})
+      await p.evaluate(()=>HomeRun.start(8,{lives:3,ammo:262}))
+      await homePosition([2.34,.69,1.24])
+      await p.evaluate(()=>{
+        const r=runState()
+        for(const f of r.foes.slice(0,6))f.obj.visible=false
+        camYaw=camYawSm=Math.PI/2;eyeTilt=eyeSm=-.26
+        r.floor=playerPos.y
+        HomeRun.view(2)
+      })
+      await step(3)
+      const sight=()=>p.evaluate(()=>{
+        const r=runState(),b=$('runSight').getBoundingClientRect()
+        if(Math.abs(b.left+b.width/2-r.sightX*innerWidth)>1||Math.abs(b.top+b.height/2-r.sightY*innerHeight)>1)
+          throw Error('Displayed reticle and firing ray disagree')
+        return [r.sightX,r.sightY]
+      })
+      const rest=[.5,.36]
+      assert.deepEqual(await sight(),rest)
+      await p.touchscreen.tap(width*.04,height*.19)
+      assert.deepEqual(await sight(),rest,'Stray tap near left edge moved the sight')
+      await p.touchscreen.tap(width*.72,height*.4)
+      assert.notDeepEqual(await sight(),rest)
+      const view={id:2,x:width*.76,y:height*.47}
+      await touch('touchStart',view)
+      await touch('touchMove',{...view,x:view.x-44,y:view.y+20})
+      await touch('touchEnd')
+      assert.deepEqual(await sight(),rest,'Turning must release previous tap aim')
+      const fire=await target('btnAction')
+      await touch('touchStart',fire)
+      await touch('touchMove',{...fire,x:4,y:6})
+      const [x,y]=await sight()
+      assert(x>=.14&&x<.5&&y>=.22&&y<.36,'Firing drag escaped the play area')
+      await touch('touchMove',{...fire,x:24,y:26})
+      const [x2,y2]=await sight()
+      assert(x2>x&&y2>y,'Reversing at the drag boundary must respond immediately')
+      await touch('touchEnd')
+      await step(130)
+      assert.deepEqual(await sight(),rest,'Idle aim stuck after firing')
+      const pt=await p.evaluate(()=>{
+        const v=runState().foes[6].obj.position.clone()
+        camYaw=camYawSm=Math.atan2(playerPos.x-v.x,playerPos.z-v.z);eyeTilt=eyeSm=-.26
+        HomeRun.view(2);camera.updateMatrixWorld(true)
+        v.y+=.3;v.project(camera)
+        return [(1+v.x)*innerWidth/2,(1-v.y)*innerHeight/2]
+      })
+      await p.touchscreen.tap(...pt)
+      await step()
+      assert(await p.isVisible('#runSight.onTarget'),'Warehouse target '+pt)
+      await tap('btnAction')
+      await step(15)
+      assert(await p.evaluate(()=>!runState().foes[6].obj.visible&&runState().shotKills===1))
+      await quit()
+      console.log('PASS',width,height,'Warehouse edge tap, camera, drag limit, idle recenter and aimed hit')
+    }
     // Original modes keep independent look gestures and keyboard jump.
     const checkOriginalInput=async()=>{
       await checkBlaster('removed')

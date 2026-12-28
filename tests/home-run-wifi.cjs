@@ -137,6 +137,11 @@ async function run(){
     assert.equal(await guest.evaluate(()=>RunCrew.room.code),code)
     await host.tap('#runStart')
     await both(p=>p.waitForFunction(()=>RunCrew.room?.phase==='play'&&!HomeRun.waiting&&G.phase==='play'))
+    await both(async p=>{
+      const box=await p.locator('#runSight').boundingBox(),{width,height}=p.viewportSize()
+      assert(box&&Math.abs(box.x+box.width/2-width*.5)<1&&Math.abs(box.y+box.height/2-height*.36)<1,
+        'Wi-Fi must show the initial sight above the runner on both phones')
+    })
     await mqtt.closed()
     await mqtt.check(pages)
     await both(async p=>{

@@ -78,7 +78,9 @@ async function phone(browser,broker,name,viewport,errors){
 async function playing(p,level){
   await wait(p,level=>RunCrew.room?.phase==='play'&&G.phase==='play'&&runState()?.team&&
     !HomeRun.waiting&&runState().number===level,level)
-  assert(await p.isVisible('#runSight'))
+  await p.waitForSelector('#runSight',{state:'visible'})
+  assert.deepEqual(await p.evaluate(()=>[runState().sightX,runState().sightY]),[.5,.36],
+    'A co-op spawn must initialize the shot ray before the first tap')
   assert(await p.isVisible('#btnAction'))
   assert(await p.isVisible('#btnClimb'))
 }
