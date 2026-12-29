@@ -171,6 +171,228 @@
     return accessory(k,root,kid.head);
   }
 
+  // 「我家」的道具跟隨人物，但不掛在 body 下。爬牆與碰撞會走訪 body
+  // 所有可見網格，翅膀、磁鐵、飛鞋的尺寸不該影響玩家能不能穿過門。
+  function runnerFX(r,kid){
+    const rig=new T.Group(),coat=new T.Group();
+    rig.name="runPowerGear";rig.userData.noCollider=true;
+    kid.group.add(rig);rig.add(coat);
+    const ice=0x59dcff,snow=0xfffdf5,ink=0x233665,red=0xff4148;
+    const add=(k,parent,name)=>{
+      const g=accessory(k,new T.Group(),parent);
+      g.name=name;g.visible=false;
+      return g;
+    };
+    function sidePair(k,name){
+      const left=add(k,coat,name),right=left.clone();
+      right.children[0].raycast=left.children[0].raycast;
+      coat.add(right);
+      return [left,right];
+    }
+    // Swept, overlapping feathers with a dark leading edge and a gold pin.
+    const feather=new T.Shape();
+    feather.moveTo(0,0);
+    feather.bezierCurveTo(.025,.16,.27,.075,.62,.28);
+    feather.bezierCurveTo(.545,.027,.325,-.085,.09,-.072);
+    feather.quadraticCurveTo(.015,-.07,0,0);
+    const quill=new T.ExtrudeGeometry(feather,{depth:.048,curveSegments:6,bevelEnabled:false});
+    const wing=kit();
+    for(let i=0;i<3;i++){
+      const len=1-.19*i,angle=.27-i*.41;
+      wing.add(quill.clone().scale(len,1,1).rotateZ(angle),[0x539aff,0x89d8ef,0x72b2ef][i],0,0,-i*.051);
+      wing.add(quill.clone().scale(len*.86,.74,1.28).rotateZ(angle),i===2?ice:snow,.034,0,-i*.051-.007);
+    }
+    wing.add(new T.SphereGeometry(.116,10,6).scale(1,1,1.33),gold,0,0,-.018);
+    wing.add(new T.OctahedronGeometry(.081),0x3a98fc,0,0,-.137);
+    const wings=sidePair(wing,"runFlightWing");
+
+    const boot=kit();
+    boot.box(0xe2401d,0,.095,.029,.208,.183,.306,.051);
+    boot.box(ivory,0,.036,.024,.216,.067,.33,.028);
+    boot.cylinder(honey,0,.185,0,.119,.065);
+    boot.box(0x914036,0,.106,-.13,.14,.088,.056,.019);
+    boot.box(0xffe54a,0,.106,-.166,.092,.056,.021,.01);
+    for(const x of [-.105,.105]){
+      boot.add(new T.BoxGeometry(.016,.055,.18).rotateX(.47),gold,x,.129,-.022);
+    }
+    const boots=sidePair(boot,"runSpeedBoot");
+    const legs=[kid.legL,kid.legR];
+    for(let i=0;i<2;i++){
+      const leg=legs[i],m=leg.userData.mesh;
+      // Rotate the sole around the hip with the same stride as the leg.
+      const heel=m.position.y-m.geometry.parameters.height/2-m.geometry.parameters.radius;
+      boots[i].children[0].position.y=heel;
+    }
+
+    const magnet=kit();
+    magnet.add(new T.TorusGeometry(.117,.052,8,18,pi),red,0,.022,0);
+    for(const s of [-1,1]){
+      magnet.cylinder(red,s*.117,-.027,0,.052,.102);
+      magnet.cylinder(snow,s*.117,-.077,0,.054,.023);
+      magnet.cylinder(ice,s*.117,-.117,0,.052,.066);
+      magnet.box(gold,s*.225,.022,0,.034,.105,.034,.012);
+      magnet.box(gold,s*.225,.022,0,.096,.033,.034,.012);
+    }
+    const horseshoe=add(magnet,coat,"runMagnet");
+    const watch=kit();
+    watch.cylinder(gold,0,.198,0,.05,.069);
+    watch.add(new T.CylinderGeometry(.188,.188,.065,24).rotateX(pi/2),honey,0,0,0);
+    watch.add(new T.CylinderGeometry(.158,.158,.073,24).rotateX(pi/2),ice,0,0,0);
+    watch.add(new T.CylinderGeometry(.129,.129,.083,24).rotateX(pi/2),snow,0,0,0);
+    watch.box(ink,0,.044,0,.028,.115,.095);
+    watch.box(ink,.035,0,0,.093,.029,.095);
+    watch.add(new T.SphereGeometry(.035,8,6).scale(1,1,1.7),red,0,0,0);
+    const clock=add(watch,coat,"runFreezeClock");
+    // A transparent rim leaves the face, clothing and aim line unobstructed.
+    const shield=new T.Mesh(new T.SphereGeometry(.947,24,14),new T.ShaderMaterial({
+      transparent:true,depthWrite:false,
+      vertexShader:`varying float edge;
+        void main(){
+          vec4 eye=modelViewMatrix*vec4(position,1.);
+          edge=1.-max(0.,dot(normalize(normalMatrix*normal),normalize(-eye.xyz)));
+          gl_Position=projectionMatrix*eye;
+        }`,
+      fragmentShader:`varying float edge;
+        void main(){
+          gl_FragColor=vec4(.4,.95,1.,.04+.72*edge*edge);
+        }`
+    }));
+    shield.name="runShieldBubble";shield.position.y=.78;shield.visible=false;
+    shield.raycast=()=>{};shield.userData.noCollider=true;rig.add(shield);
+
+    // A single world-space pool for footfalls, liftoff, heel slides and landing.
+    const dust=new T.InstancedMesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({
+      color:ivory,transparent:true,opacity:.67,depthWrite:false,toneMapped:false
+    }),16);
+    dust.name="runFootfalls";dust.frustumCulled=false;dust.raycast=()=>{};
+    dust.userData.noCollider=true;dust.count=0;dust.visible=false;r.root.add(dust);
+    const pool=Array.from({length:16},()=>({age:1})),stamp=new T.Matrix4();
+    const last=kid.group.position.clone();
+    let cursor=0,stride=0,grounded=G.grounded,air=0,land=0,brake=0,run=0;
+    function puff(n,x,y,z,vx,vz,size){
+      if(r.reduced)return;
+      for(let i=0;i<n;i++){
+        const a=2*pi*i/n+cursor*2.39,d=pool[cursor];
+        cursor=(cursor+1)%pool.length;
+        d.age=0;d.size=size*(.81+.19*Math.sin(a));
+        d.x=x;d.y=y+.02;d.z=z;d.vx=.173*Math.cos(a)+vx;d.vz=.173*Math.sin(a)+vz;
+      }
+    }
+    function drift(dt){
+      let count=0;
+      for(const d of pool){
+        if(d.age>=1)continue;
+        const age=d.age=Math.min(1,d.age+dt/.29),s=d.size*(1-age*age);
+        const t=age*(2-age);
+        stamp.makeScale(s,s*.79,s);
+        stamp.setPosition(d.x+d.vx*t,d.y+.092*age,d.z+d.vz*t);
+        dust.setMatrixAt(count++,stamp);
+      }
+      dust.visible=count>0;
+      dust.count=count;
+      if(count)dust.instanceMatrix.needsUpdate=true;
+    }
+    // Only add a pose between physics and the rendered frame. The firing
+    // shoulder and body transform remain untouched throughout.
+    const parts=[kid.legL,kid.legR,kid.armR,kid.torso,kid.head,kid.armL];
+    const saved=parts.map(()=>({rotation:new T.Quaternion(),offset:new T.Vector3()}));
+    let posed=0;
+    function beforeMove(){
+      while(posed){
+        const i=--posed;
+        parts[i].quaternion.copy(saved[i].rotation);
+        parts[i].position.copy(saved[i].offset);
+      }
+      rig.visible=dust.visible=false;
+    }
+    function pose(){
+      if(r.reduced||G.climb)return;
+      posed=r.unarmed?parts.length:parts.length-1;
+      for(let i=0;i<posed;i++){
+        saved[i].rotation.copy(parts[i].quaternion);
+        saved[i].offset.copy(parts[i].position);
+      }
+      const bend=Math.sin(pi*land),lean=run*.18-.22*brake+.14*bend;
+      kid.torso.rotation.x+=lean;
+      kid.torso.position.y-=.087*bend;kid.torso.position.z+=lean*.26;
+      kid.head.position.y-=.111*bend;kid.head.position.z+=lean*.61;
+      kid.head.rotation.x-=lean*.29;
+      kid.armR.rotation.z+=.33*(bend+brake);
+      kid.legL.rotation.z-=.38*bend;kid.legR.rotation.z+=.38*bend;
+      if(!G.grounded){
+        const lift=Math.min(1,air*11),rise=Math.min(1,Math.max(0,G.vy*.33+.4));
+        kid.armR.rotation.x-=lift*(.62+rise);
+        kid.armR.rotation.z+=lift*(.95-.41*rise);
+        if(r.unarmed)kid.armL.rotation.z-=lift*(1.07-.53*rise);
+        kid.legL.rotation.x-=lift*(.23+rise*.73);
+        kid.legR.rotation.x+=lift*.61;
+      }
+    }
+    function update(dt){
+      if(posed)beforeMove();
+      const p=kid.group.position,t=r.time;
+      const dx=p.x-last.x,dz=p.z-last.z,d=Math.hypot(dx,dz);
+      const speed=d/Math.max(.001,dt);
+      if(d>.65||Math.abs(p.y-last.y)>.8){
+        run=brake=land=air=stride=0;
+        for(const part of pool)part.age=1;
+      }else if(!G.climb){
+        if(grounded&&!G.grounded&&G.vy>0)puff(4,p.x,last.y,p.z,0,0,.042);
+        if(!grounded&&G.grounded&&air>.13){
+          land=1;
+          puff(8,p.x,p.y,p.z,0,0,.06);
+        }
+        if(G.grounded&&speed>1.53&&(stride+=d)>.31){
+          stride%=.31;
+          puff(2,p.x,p.y,p.z,-dx/d*.105,-dz/d*.105,.041);
+        }
+        if(grounded&&G.grounded&&run>.64&&speed<1.06&&brake<=0){
+          brake=1;
+          puff(5,p.x,p.y,p.z,0,0,.045);
+        }
+      }
+      last.copy(p);
+      air=G.grounded||G.climb?0:air+dt;
+      grounded=G.grounded&&!G.climb;
+      run+=((grounded?Math.min(1,Math.max(0,(speed-1.25)/1.5)):0)-run)*(1-Math.exp(-12*dt));
+      land=Math.max(0,land-dt/.23);brake=Math.max(0,brake-dt/.21);
+      drift(dt);pose();
+      rig.visible=true;
+      coat.quaternion.copy(kid.body.quaternion);coat.position.copy(kid.body.position);
+      const wave=r.reduced?0:Math.sin(4*t),flying=t<r.wingsUntil;
+      const beat=r.reduced?0:Math.sin(t*(grounded?7:16));
+      const y=kid.torso.position.y;
+      for(let i=0;i<2;i++){
+        const s=i*2-1,wing=wings[i],shoe=boots[i];
+        wing.visible=flying;
+        if(flying){
+          wing.position.set(.165*s,y+.133,-.189);
+          wing.scale.x=s;
+          wing.rotation.set(.13,s*(.32+beat*.32),s*(.08+beat*.36));
+        }
+        shoe.visible=t<r.speedUntil;
+        if(shoe.visible){
+          shoe.position.copy(legs[i].position);shoe.quaternion.copy(legs[i].quaternion);
+        }
+      }
+      horseshoe.visible=t<r.magnetUntil;
+      horseshoe.position.set(0,y-.087+.018*wave,-.288);
+      horseshoe.rotation.set(.2,0,.12*wave);
+      clock.visible=(r.team?.clock??t)<r.freezeUntil;
+      clock.position.set(.49,kid.head.position.y+.1+.05*wave,-.235);
+      clock.rotation.set(.29,0,-.22+.12*wave);
+      shield.visible=t<r.shieldUntil&&r.immunity>0;
+      shield.scale.setScalar(1+.018*wave);
+    }
+    function dispose(){
+      beforeMove();kid.group.remove(rig);r.root.remove(dust);
+      const owned=new Set([dust.geometry,dust.material,dust]);
+      rig.traverse(o=>{if(o.isMesh){owned.add(o.geometry);owned.add(o.material)}});
+      for(const item of owned)item.dispose();
+    }
+    return {update,beforeMove,dispose};
+  }
+
   // A soft, texture-free falloff for gold pickups.
   function halo(group, x, y, z, radius, opacity) {
     const g = new T.CircleGeometry(radius, 16);
@@ -2083,5 +2305,5 @@
     };
     return root;
   }
-  window.HomeRunArt = {kit, guardian, heroGear, heroSuit, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  window.HomeRunArt = {kit, guardian, heroGear, heroSuit, runnerFX, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

@@ -6,6 +6,60 @@ const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
 const html=require('./partial-lobby.cjs')()
   .replaceAll('new THREE.WebGLRenderer(',process.env.GPU?'new THREE.WebGLRenderer(':'new window.NoGpu(')
 
+async function checkHouse(p){
+  await p.evaluate(()=>{
+    const r=runState(),house=r.house
+    const check=(ok,msg)=>{if(!ok)throw Error('Home: '+msg+' '+playerPos.toArray())}
+    const gear=name=>player.group.getObjectByName(name)
+    function stand(x,y,z){
+      playerPos.set(x,y,z);G.grounded=true;G.vy=G.airVX=G.airVZ=0;G.airJump=G.climb=false
+      r.prevY=y;r.airTime=0;r.immunity=60;framesFor(5)
+    }
+    check(house&&house.count===0&&HomeRun.homeCamera===r&&r.follow.chase,'missing home session')
+    check(r.foes.some(f=>f.scout?.warning),'no patrol warnings')
+    stand(.5,0,1.8)
+    check(HomeRun.flightSpeed>1,'rug speed')
+    stand(-1.13,0,5.19)
+    pressJump();framesFor(2)
+    check(!G.grounded&&G.vy>5.5,'updraft')
+    framesFor(15)
+    check(r.follow.chase.range>1.06,'air framing')
+    for(const [x,y,z] of [[-2.24,.396,-1.659],[.46,.669,-5.8]]){
+      stand(x,y,z)
+      check(G.grounded,'standing on pad should not spring')
+      G.jumpT=0;pressJump();framesFor(1)
+      check(G.vy>3&&G.vy<4.3,'normal takeoff')
+      let bounce=0
+      for(let i=0;i<80;i++){
+        const vy=G.vy;framesFor(1)
+        if(vy<0&&G.vy>4.7)bounce++
+      }
+      check(bounce===1&&G.grounded,'wanted one rebound, got '+bounce)
+    }
+    stand(-2.02,0,-4.69);framesFor(26)
+    check(!house.rewarded&&playerPos.y<.1,'locked portal')
+    stand(-2.1,0,-3.92);stand(-2.1,0,5.1)
+    check(house.count===3&&!house.keys.some(k=>k.obj.visible),'keys')
+    stand(...house.gates[0]);framesFor(25)
+    check(house.rewarded&&Math.abs(playerPos.y-2.65)<.01&&gear('runMagnet').visible,'secret deck')
+    const until=r.magnetUntil
+    framesFor(25)
+    check(playerPos.y>2.6&&until===r.magnetUntil,'repeated reward or portal bounce')
+    stand(-1.86,2.65,6.47);stand(...house.gates[1]);framesFor(25)
+    check(playerPos.distanceTo(new THREE.Vector3(...house.gates[0]))<.1,'return through screen')
+    const shapes=['runFlightWing','runSpeedBoot','runMagnet','runFreezeClock','runShieldBubble']
+    for(const power of ['wings','speed','magnet','freeze','shield'])r[power+'Until']=r.time+.15
+    framesFor(1)
+    check(shapes.every(name=>gear(name)?.visible),'active power gear')
+    framesFor(7)
+    check(shapes.every(name=>!gear(name).visible),'expired gear')
+    HomeRun.restart();framesFor(2)
+    check(runState().house.count===0&&!runState().house.rewarded&&!r.root.parent,'fresh replay')
+    check(player.group.getObjectsByProperty('name','runPowerGear').length===1,'duplicate gear')
+  })
+  console.log('PASS Home rug, updraft, jump and spring, camera, keys, round trip, local power gear and cleanup')
+}
+
 async function run(){
   const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader','--mute-audio','--disable-background-networking']})
   try{
@@ -40,13 +94,12 @@ async function run(){
       const frame=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=fn=>fn.name==='animate'?0:frame(fn)
     })
-    await p.goto(base+'index.html?roam=1',{timeout:45000})
+    await p.goto(base+'index.html?homeStar=1',{timeout:45000})
     await p.waitForFunction(()=>window.gameReady)
     const shot=async name=>{if(process.env.GPU)await p.screenshot({path:'../../outputs/explore-'+name+'.png',timeout:30000})}
-    await p.waitForSelector('#runSolo',{state:'visible'})
-    assert(await p.isHidden('#runTrial'))
+    await p.waitForSelector('#runTrial',{state:'visible'})
     await shot('start')
-    await p.tap('#runSolo')
+    await p.tap('#runTrial')
     await p.waitForFunction(()=>window.HomeRun?.exploring)
     await p.evaluate(()=>{
       window.framesFor=(n=1)=>{
@@ -60,12 +113,18 @@ async function run(){
       framesFor()
     })
     const shots=process.env.GPU
+    await checkHouse(p)
+    await p.evaluate(()=>goMenu())
+    await p.tap('#runSolo')
+    await p.waitForFunction(()=>window.HomeRun?.exploring&&!runState().preview)
+    await p.evaluate(()=>framesFor())
     for(let n=1;n<=20;n++){
       const data=await p.evaluate(n=>{
         const r=runState()
         function check(ok,s){if(!ok)throw Error(n+' '+s)}
         check(r.explore&&!r.trial&&!r.preview&&!r.arch&&!HomeRun.nearPole,'mode')
         check(r.number===n&&currentBase===runSoloData.courses[n][0],'wrong level')
+        check(!r.house&&!HomeRun.homeCamera&&!player.group.getObjectByName('runPowerGear')&&!r.foes.some(f=>f.scout),'Home effects leaked')
         check(r.items.length===20&&r.stars===0&&$('starCount').textContent==='0 / 20','initial stars '+r.stars)
         for(const [i,[name,x,y,z]] of r.spots.entries()){
           if(i<10)continue

@@ -6,6 +6,72 @@ const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
 const html=require('./partial-lobby.cjs')()
   .replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
 
+async function freeHome(p){
+  // Reuse the same input harness for the single player trial. Pin only the
+  // pickup seed so the run visits the upstairs, fridge and sink stars.
+  await p.goto(base+'index.html?openExternalBrowser=1&homeStar=1',{timeout:45000})
+  await p.waitForFunction(()=>window.gameReady)
+  await p.waitForSelector('#runTrial',{state:'visible'})
+  assert.match(await p.textContent('#runTrial'),/單人試玩/)
+  await p.tap('#runHeroes button[data-hero="3"]')
+  await p.evaluate(()=>{window.routeSeed=12})
+  const saved=await p.evaluate(()=>runSoloData.read(1))
+  await p.tap('#runTrial')
+  await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
+  for(const fps of [30,60]){
+    const result=await p.evaluate(fps=>{
+      if(fps===60)HomeRun.restart()
+      const r=runState(),p=playerPos,log=[]
+      if(r.seed!==12||!r.house||!r.preview||r.team||r.heroIndex!==3||r.stars)throw Error('wrong home start')
+      const frame=()=>{
+        const clock=performance.now,now=clock.call(performance)
+        performance.now=()=>now
+        try{lastT=now-1000/fps;animate()}finally{performance.now=clock}
+        if(frameErrorShown)throw Error($('err').textContent)
+      }
+      let climbed=false
+      function drive(x,z,jump=0){
+        if(G.phase!=='play')return
+        camYaw=camYawSm=Math.atan2(p.x-x,p.z-z)
+        if(jump===3)pressClimb()
+        else if(jump)pressJump()
+        keys.w=true
+        for(let i=0;i<3*fps&&G.phase==='play';i++){
+          if(keys.w)camYaw=camYawSm=G.climb?Math.atan2(G.climbNX,G.climbNZ):Math.atan2(p.x-x,p.z-z)
+          if(jump===2&&i===Math.round(.3*fps))pressJump()
+          if(G.climb)climbed=true
+          if(!G.climb&&Math.hypot(p.x-x,p.z-z)<.115)keys.w=false
+          if(!keys.w&&G.grounded)break
+          frame()
+        }
+        keys.w=false
+        for(let i=0;i<Math.round(fps*.23)&&G.phase==='play';i++)frame()
+        log.push([x,z,...p.toArray().map(n=>+n.toFixed(2)),r.stars])
+      }
+      frame()
+      // Entrance, stairs and kitchen, including a real climb up the counter.
+      drive(1.7,.3);drive(1.42,-1.84);drive(1.57,-.80);drive(2.51,-.76)
+      drive(2.51,3.65);drive(2.51,-.77);drive(.85,-.71)
+      drive(1.55,3.5);drive(.85,4.12);drive(.85,5.25);drive(2.27,5.99)
+      drive(.85,5.25);drive(-1.12,5.22);drive(.73,5.51);drive(.73,6.12)
+      drive(.73,6.44,3);drive(.73,6.44,2);drive(-.96,6.45);drive(.73,6.44);drive(.84,5.2)
+      // Dining table, chairs, trampoline and TV stand.
+      drive(.84,.3);drive(-1.1,.35);drive(-1.1,1.35,2)
+      drive(-.69,2.29);drive(-.69,3.47);drive(-1.1,3.48);drive(-2.84,3.1,1)
+      drive(-2.7,1.07,1);drive(-1.1,.19);drive(-1.8,.25);drive(-2.24,-1.66,1)
+      drive(-.5,-2.3);drive(-1.66,-2.94);drive(-1.66,-4.6);drive(-1.51,-5.21)
+      drive(-2.87,-5.88,1);drive(-1.51,-5.21);drive(.46,-5.21)
+      // Both sofas. Finish on the coffee table.
+      drive(.46,-5.8,1);drive(1.35,-5.82);drive(2.69,-6.1,2);drive(.46,-5.8,1);drive(.3,-3.9,1)
+      return {fps,climbed,missing:r.spots.filter((_,i)=>!r.items[i].taken),log,
+        ok:G.phase==='end'&&G.won&&r.stars===20&&$('runNext').hidden}
+    },fps)
+    assert(result.ok&&result.climbed&&!result.missing.length,JSON.stringify(result))
+    assert.deepEqual(await p.evaluate(()=>runSoloData.read(1)),saved)
+    console.log('PASS Home solo preview, all 20 stars, walking, jumps, stairs and climbing, no save at',fps,'FPS')
+  }
+}
+
 async function run(){
   const browser=await chromium.launch({channel:'msedge',args:['--mute-audio','--disable-background-networking']})
   try{
@@ -20,7 +86,9 @@ async function run(){
       if(!url.href.startsWith(base))return r.abort()
       const file=url.pathname.split('/').pop()
       if(file==='index.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:html})
-      if(file==='home-run.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,file),'utf8').replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')})
+      if(file==='home-run.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,file),'utf8')
+        .replace('r.seed=r.team?.seed??','r.seed=r.team?.seed??window.routeSeed??')
+        .replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')})
       if(['home-run.js','home-run-art.js'].includes(file))return r.fulfill({path:path.join(root,file)})
       return r.abort()
     })
@@ -40,6 +108,11 @@ async function run(){
       const frame=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=fn=>fn.name==='animate'?0:frame(fn)
     })
+    if(process.env.HOME_ONLY==='1'){
+      await freeHome(p)
+      assert.deepEqual(errors,[])
+      return
+    }
     await p.goto(base+'index.html?openExternalBrowser=1&classicRun=1',{timeout:45000})
     await p.waitForFunction(()=>window.gameReady)
     assert.doesNotMatch(await p.textContent('#runBest'),/過關/)
@@ -703,6 +776,9 @@ async function run(){
         covered.add(result.stage)
         previous=result
       }
+      // The 60-second film now covers the menu. Exercise the normal skip
+      // action here; home-run-pole also waits for the full ending.
+      await tap('runFinaleSkip')
       await tap('btnEndMenu')
       await tap('adventureEntry')
       await tap('runContinue')
@@ -907,7 +983,7 @@ async function run(){
     await p.tap('nav [data-page="1"]')
     const officeBest=await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.course.2')))
     assert(officeBest.won&&officeBest.stars>=5)
-    assert.equal(await p.textContent('#runBest'),'全過關 ★ '+(190+officeBest.stars)+'/200')
+    assert.equal(await p.textContent('#runBest'),'全過關 ★ '+(190+officeBest.stars)+'/400')
     console.log('PASS all stars, optional collectibles, return to menu and progress after reload')
     await p.evaluate(()=>{
       const art=Object.fromEntries(Object.keys(paintParts).map(k=>[k,'#12ab9e@7f7fff']))
@@ -1000,6 +1076,7 @@ async function run(){
       }
     },fps) // side trips
     console.log('PASS 20 checkpoint detours, both ways, 30/60 fps and one bonus per stage')
+    await freeHome(p)
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 }

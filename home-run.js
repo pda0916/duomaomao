@@ -82,6 +82,7 @@
     showHeroProfile();
     if(level.explore){
       box.innerHTML='<div class="gameBrief"><b>'+level.name+' · 自由尋星</b><br>不限時，找齊 '+level.goal+' 顆星就過關。點上方按鈕可以開關路線。滑動轉身，連跳或貼牆按「爬」。'+
+        (level.house?'<br>落在跳床或沙發的綠圈會彈起，在風扇上跳得更高，地毯可加速。<br>隱藏任務　'+(level.house.rewarded?'已發現星光基地！':'鑰匙 '+level.house.count+'/3　到電視櫃、沙發和冰箱找鑰匙，再站到電視前的星星光圈。'):'')+
         (level.team?'<br>全隊分頭找星，收集進度共用。水槍和道具先撿先得。':'')+
         '<br>遇到幽靈可以繞開、踩掉或射擊。'+(level.heroIndex===3?'星寶被撞不扣命。':'被撞會少一條命，重生保留星星。')+
         (level.preview?'試玩不影響正式進度。':'<br>每把水槍補 '+waterRefill+' 發，剩彈可帶到下一關。撿到翅膀後連按跳躍飛行，拿到時鐘可暫停幽靈。')+
@@ -2147,6 +2148,8 @@
     function dress(r,f,index){
       f.kind=kindAt(r,index);
       f.index=index;f.anchor=f.obj.position.clone();
+      // Leave alternate lanes (especially the entrance) as gentle walkers.
+      if(r.houseTrial&&index%2===0&&f.range>=.5)houseScout(r,f);
       if(f.kind!=="walk")tint(r,f,f.kind);
       if(f.kind==="fire"&&!r.enemyShot){
         const s=r.enemyShot=makeEnemyShot();
@@ -2171,6 +2174,72 @@
       obj.rotation.y=Math.atan2(dx,dz);
       p.set(x,y,z);
       return true;
+    }
+    // Attach warnings to the ghost so shooting or stomping hides both.
+    function houseScout(r,f){
+      const cache=r.patrolArt??=new Map();
+      if(!cache.has("alert")){
+        const map=canvasTex(96,96,c=>{
+          c.fillStyle="#75223b";c.beginPath();c.arc(48,48,46,0,2*Math.PI);c.fill();
+          c.fillStyle="#ffb634";c.beginPath();c.arc(48,48,40,0,2*Math.PI);c.fill();
+          c.fillStyle="#571835";c.beginPath();c.roundRect(41,19,14,38,7);c.fill();
+          c.beginPath();c.arc(48,69,8,0,2*Math.PI);c.fill();
+        });
+        cache.set("alertMap",map);
+        cache.set("alert",new THREE.SpriteMaterial({map,toneMapped:false,depthWrite:false}));
+        const path=new THREE.Shape();
+        path.moveTo(-.13,.03);path.lineTo(.13,.03);path.lineTo(.13,.62);
+        path.lineTo(.25,.62);path.lineTo(0,1);path.lineTo(-.25,.62);path.lineTo(-.13,.62);
+        cache.set("charge",new THREE.ShapeGeometry(path).rotateX(Math.PI/2));
+        cache.set("chargeInk",new THREE.MeshBasicMaterial({color:0xff6625,side:THREE.DoubleSide,
+          transparent:true,opacity:.8,toneMapped:false,depthWrite:false}));
+      }
+      const warning=new THREE.Group(),alert=new THREE.Sprite(cache.get("alert"));
+      const arrow=new THREE.Mesh(cache.get("charge"),cache.get("chargeInk"));
+      warning.visible=false;warning.add(alert,arrow);f.obj.add(warning);
+      f.scout={warning,alert,arrow,scale:f.obj.scale.x,ready:2.5,at:-Infinity,offset:0};
+    }
+    // Stop, telegraph a fixed direction, dash at most 1.16 m and then rest.
+    // The same movement drives both the visible mesh and all hit tests.
+    function scoutPatrol(r,f,t){
+      const {scout:s,axis,range,obj}=f,p=obj.position,mid=f[axis];
+      const wind=.92,run=.56,rest=.72,end=wind+run+rest;
+      const phase=t*1.05/range+f.z+f.index+s.offset;
+      let age=t-s.at,dir;
+      if(age>=end){
+        p[axis]=mid+range*Math.sin(phase);
+        dir=Math.cos(phase)<0?-1:1;
+        // A solo scout notices motion on its own lane, never through a
+        // table, upstairs, at point-blank range or during another charge.
+        const delta=playerPos[axis]-p[axis],across=axis==="x"?"z":"x";
+        if(t>=s.ready&&t>=(r.nextScout??0)&&!r.waiting&&!r.boss.active&&
+            Math.abs(delta)>.62&&Math.abs(delta)<1.85&&Math.abs(playerPos.y-f.y)<.42&&
+            Math.abs(playerPos[across]-p[across])<.55&&exposed(p,playerPos)){
+          dir=Math.sign(delta);
+          const travel=Math.min(1.16,Math.abs(delta)+.08,range+dir*(mid-p[axis]));
+          if(travel>=.54){
+            s.at=t;s.from=p[axis];s.distance=dir*travel;age=0;
+            s.ready=t+6.6;r.nextScout=t+3.2;
+            // Resume at the stop point, heading back along the same lane.
+            const a=Math.asin(clamp((s.from+s.distance-mid)/range,-1,1));
+            s.offset=(dir>0?Math.PI-a:a)-(t+end)*1.05/range-f.z-f.index;
+          }
+        }
+      }
+      s.warning.visible=age<wind;
+      if(age<end){
+        dir=Math.sign(s.distance);
+        p[axis]=s.from+s.distance*clamp((age-wind)/run,0,1);
+      }
+      p.y=f.y+(r.reduced?0:.017*Math.sin(t*3+f.index));
+      obj.rotation.y=axis==="x"?dir*Math.PI/2:dir===1?0:Math.PI;
+      const tense=!r.reduced&&age<wind?Math.sin(Math.PI*age/wind):0;
+      obj.scale.set(s.scale*(1+.12*tense),s.scale*(1-.16*tense),s.scale);
+      if(s.warning.visible){
+        s.alert.position.y=1.92;s.alert.scale.setScalar(.78+.14*tense);
+        s.arrow.scale.set(1/s.scale,1,Math.abs(s.distance)/s.scale);
+        s.arrow.position.y=(f.y+.046-p.y)/obj.scale.y;
+      }
     }
     function patrol(f,t,dt,players){
       const obj=f.obj,p=obj.position,guard=f.kind==="guard";
@@ -2499,7 +2568,10 @@
       const players=r.team?.roamPlayers?.()??[playerPos];
       for(const f of r.foes){
         if(!f.obj.visible)continue;
-        if(!frozen)patrol(f,t,dt,players);
+        if(!frozen){
+          if(f.scout)scoutPatrol(r,f,t);
+          else patrol(f,t,dt,players);
+        }
         const p=f.obj.position;
         if(r.waiting||f.faded||flat(playerPos,p)>.305||playerPos.y+BODY_HEIGHT<p.y+.04||
             playerPos.y>p.y+.59||!exposed(p,playerPos))continue;
@@ -2739,7 +2811,7 @@
       ["冰箱前",-1.12,0,5.22],["流理台",.73,1.193,6.44]
     ];
     r.patrols=[[-1.55,0,-4.16,"z",1.16],[0,0,-.42,"x",1.5],[1,0,2.89,"z",2.41]];
-    if(r.preview){
+    if(r.preview&&!r.houseTrial){
       r.spots.push(...extraStars[1]);
       r.lifeRewards=0;
       RoamGhosts.setup(r);
@@ -2937,9 +3009,305 @@
     r.nextRoute=r.time+.36;
     r.routedAt=p.clone();
   }
+  // Optional, per-runner scavenger hunt. No new shared pickups or changes
+  // to the 20-star win condition. Every effect belongs to the stage root.
+  function houseAdventure(r){
+    const T=THREE, art=HomeRunArt, tau=Math.PI*2;
+    const room=add(new T.Group(),0,0,0);
+    room.name="homeStarClub";
+    const paint=(w,h,draw)=>canvasTex(w,h,draw);
+    function plane(texture,x,y,z,w,h,wall=false){
+      const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({
+        map:texture,toneMapped:false,transparent:true,depthWrite:false
+      }));
+      mesh.position.set(x,y,z);
+      if(wall)mesh.rotation.y=Math.PI/2;
+      else mesh.rotation.x=-Math.PI/2;
+      room.add(mesh);return mesh;
+    }
+    function group(x,y,z,parent=room){
+      const g=new T.Group();parent.add(g);g.position.set(x,y,z);return g;
+    }
+    function star(c,x,y,radius,tint){
+      c.fillStyle=tint;c.beginPath();
+      for(let i=0;i<10;i++){
+        const d=radius*(i%2?.51:1),a=tau*i/10;
+        c.lineTo(x+Math.sin(a)*d,y-Math.cos(a)*d);
+      }
+      c.closePath();c.fill();
+    }
+    const rug=paint(240,512,c=>{
+      c.lineJoin="round";
+      for(const [d,color] of [[1,"#523364"],[5,"#ffcd74"],[10,"#1c7488"],[19,"#4bbfb3"],[22,"#12637a"]]){
+        c.fillStyle=color;c.beginPath();c.roundRect(d,d,240-d*2,512-d*2,25);c.fill();
+      }
+      c.lineWidth=2;c.strokeStyle="#93ebe1";c.setLineDash([5,8]);c.stroke();
+      c.setLineDash([]);
+      for(const side of [0,1]){
+        c.save();c.translate(120,256);c.rotate(Math.PI*side);
+        for(const offset of [72,122,172]){
+          c.beginPath();c.moveTo(-60,offset);c.lineTo(0,offset+32);c.lineTo(60,offset);
+          c.lineWidth=15;c.lineCap="round";c.strokeStyle="#6ae4d9";c.stroke();
+        }
+        for(const y of [90,140,190])star(c,78,y,6,"#ffdf81");
+        c.restore();
+      }
+      star(c,120,256,64,"#092f5b");star(c,120,256,56,"#ffce50");star(c,120,252,40,"#fff3a1");
+      for(let y=4;y<508;y+=3){c.fillStyle="rgba(255,255,235,.085)";c.fillRect(14,y,212,1)}
+    });
+    plane(rug,.48,.009,1.93,1.22,2.84);
+    // Feathered sunlight stripes through the three window panes. Project them
+    // only on the tiled floor, so they never wash out the avatar or the UI.
+    const sun=paint(512,512,c=>{
+      c.save();c.transform(1,0,-.24,1,52,0);
+      for(let i=0;i<3;i++){
+        const g=c.createLinearGradient(0,4,0,502);
+        g.addColorStop(0,"#ffde9420");g.addColorStop(.5,"#ffd47657");g.addColorStop(1,"#ffcc6000");
+        c.fillStyle=g;c.shadowColor="#ffdc84";c.shadowBlur=12;c.fillRect(124+i*99,10,91,472);
+      }
+      c.restore();
+    });
+    plane(sun,.15,.006,-3.64,5.7,5.95);
+    const dustGeo=new T.BufferGeometry(),points=[];
+    for(let i=0;i<52;i++)points.push(Math.cos(i*2.37)*1.63,.18+(i*13%53)*.046,-5.9+(i*7%31)*.126);
+    dustGeo.setAttribute("position",new T.Float32BufferAttribute(points,3));
+    const dust=new T.Points(dustGeo,new T.PointsMaterial({size:.015,color:0xffefaf,transparent:true,depthWrite:false,opacity:.7}));
+    dust.frustumCulled=false;room.add(dust);
+    const decor=art.kit(),lights=art.kit();
+    // Dipped bunting, brass lantern sockets and small warm bulbs over the sofa.
+    for(let i=0;i<=20;i++){
+      const x=(i-10)*.29,y=2.65+.54*(x/2.9)**2;
+      decor.add(new T.BoxGeometry(.3,.013,.013).rotateZ(x*.126),0x764530,x,y,-6.49);
+      if(i%2){
+        decor.cylinder(0x835032,x,y-.047,-6.49,.034,.093);
+        lights.add(new T.SphereGeometry(.06,10,7),0xffdc81,x,y-.133,-6.49);
+      }else{
+        decor.add(new T.CylinderGeometry(.128,.001,.29,3).rotateY(Math.PI/2),[0x42d2c6,0xf66064,0xffb13e][i%3],x,y-.15,-6.49);
+      }
+    }
+    // A painted night sky on the actual TV. Repaint only on key changes.
+    function drawScreen(c,count,found=[]){
+      const g=c.createLinearGradient(0,0,0,300);
+      g.addColorStop(0,"#10123e");g.addColorStop(.6,count===3?"#1389b3":"#5d47aa");g.addColorStop(1,"#fca576");
+      c.fillStyle=g;c.fillRect(0,0,512,300);
+      for(let i=0;i<41;i++)star(c,(i*179)%512,(i*41)%230,2+i%4,"#fcf6c3");
+      for(let i=0;i<2;i++){
+        c.fillStyle=i?"#161e49":"#433584";c.beginPath();c.moveTo(0,302);
+        for(let x=0;x<=540;x+=48)c.lineTo(x,240+i*24-27*Math.sin(x*.042+i*2));
+        c.lineTo(540,302);c.fill();
+      }
+      c.textAlign="center";c.font="bold 44px sans-serif";c.fillStyle="#fff6c7";
+      c.fillText(count===3?"星光密道開啟":"星光密道",256,82);
+      for(let i=0;i<3;i++){
+        const x=148+108*i;
+        c.beginPath();c.arc(x,157,41,0,tau);
+        c.fillStyle="#161944";c.fill();c.strokeStyle=found[i]?"#ffdb5f":"#ac9ae0";c.lineWidth=4;c.stroke();
+        c.save();c.translate(x,157);c.rotate(.69);
+        c.strokeStyle=found[i]?"#ffdf62":"#9385bd";c.lineWidth=7;c.lineCap="round";
+        c.beginPath();c.arc(0,-13,10,0,tau);c.moveTo(0,-2);c.lineTo(0,24);
+        c.lineTo(8,24);c.moveTo(0,13);c.lineTo(7,13);c.stroke();c.restore();
+      }
+      c.fillStyle="white";c.font="bold 26px sans-serif";
+      c.fillText(count===3?"站上光圈，出發！":"抽屜　沙發　冰箱",256,243);
+    }
+    const screen=paint(512,300,c=>drawScreen(c,0));
+    plane(screen,-2.989,1.47,-4.70,2.16,1.25,true);
+    const drawer=group(-2.535,.28,-3.92),wood=art.kit();
+    wood.box(0x995330,-.122,0,0,.245,.23,.62,.015);
+    wood.box(0xeeb279,0,0,0,.045,.29,.65,.018);
+    wood.box(0x803829,.03,0,0,.041,.075,.21,.019);
+    wood.box(0xffcc53,.064,0,0,.045,.051,.235,.012);
+    wood.finish(drawer);
+    const fridge=group(-2.275,1.57,5.56),ice=art.kit();
+    ice.box(0x183962,0,0,0,.77,.303,.047,.018);
+    ice.box(0x75efff,0,0,-.031,.719,.258,.027,.012);
+    for(let i=-3;i<=3;i++)ice.box(0x226381,i*.09,0,-.05,.036,.206,.023);
+    ice.finish(fridge);
+    const fan=group(-1.13,.018,5.19);
+    decor.cylinder(0x125466,-1.13,.012,5.19,.44,.017,28);
+    for(const radius of [.4,.425])lights.add(new T.TorusGeometry(radius,.009,6,36).rotateX(Math.PI/2),0x79fff5,-1.13,.027,5.19);
+    const blades=art.kit();
+    for(let i=0;i<5;i++){
+      blades.add(new T.SphereGeometry(1,12,6).scale(.068,.009,.152).translate(0,.015,.207).rotateY(i*tau/5),0x4dd9e8,0,0,0);
+    }
+    blades.cylinder(0xffcc59,0,.024,0,.087,.027);
+    blades.finish(fan);
+    const wind=[];
+    for(let i=0;i<3;i++){
+      const layer=group(-1.13,0,5.19);
+      const m=new T.Mesh(new T.TorusGeometry(.32,.012,6,24,Math.PI*1.45),
+        new T.MeshBasicMaterial({color:0xc6ffff,transparent:true,depthWrite:false}));
+      m.rotation.x=Math.PI/2;layer.add(m);wind.push(layer);
+    }
+    // Only respond to genuine airborne landings.
+    const mats=[[-2.24,.396,-1.659,.59],[.46,.669,-5.80,.38]];
+    // The decorative torus has a solid bounding box that pushes a jumper
+    // off the mat. Keep the real cylinder as the only landing surface.
+    MESH_COLLIDERS=MESH_COLLIDERS.filter(b=>!(b.mesh?.geometry?.type==="TorusGeometry"&&
+      Math.abs((b.minX+b.maxX)/2-mats[0][0])<.04&&Math.abs((b.minZ+b.maxZ)/2-mats[0][2])<.04&&
+      Math.abs(b.maxY-.476)<.02));
+    for(const [x,y,z,size] of mats){
+      lights.add(new T.TorusGeometry(size*.83,.012,6,32).rotateX(Math.PI/2),0x7effd9,x,y+.012,z);
+      for(const v of [-1,1])for(const d of [-.12,.12])
+        lights.add(new T.PlaneGeometry(size*.48,.038).rotateZ(-v*.55).rotateX(-Math.PI/2),0x98ffdc,x+v*size*.18,y+.013,z+d*size);
+    }
+    decor.finish(room);lights.finish(room,false);
+    const keyArt=art.kit();
+    keyArt.add(new T.TorusGeometry(.081,.028,8,22),0xffa61a,0,.112,0);
+    keyArt.add(new T.OctahedronGeometry(.05),0x79fff2,0,.112,0);
+    keyArt.box(0xffcb36,0,-.071,0,.045,.218,.046,.009);
+    keyArt.box(0xffbb26,.045,-.157,0,.095,.043,.046);
+    keyArt.box(0xffbb26,.038,-.097,0,.069,.037,.046);
+    const firstKey=keyArt.finish(group(0,0,0),false);
+    const keys=[[-2.26,.61,-3.92,"電視櫃"],[.46,1.26,-5.80,"沙發"],[-2.105,.77,5.11,"冰箱"]].map(([x,y,z,name],i)=>{
+      const obj=i?firstKey.clone():firstKey;
+      obj.position.set(x,y,z);
+      if(i)room.add(obj);
+      return {x,y,z,name,obj};
+    });
+    const gates=[[-2.02,0,-4.69],[-2.26,2.65,6.20]];
+    const portal=group(...gates[0]),loft=group(...gates[1]);
+    // The two sides of the pop-up observatory fold around the fridge top.
+    const backdrop=paint(512,512,c=>{
+      c.beginPath();c.roundRect(8,8,496,496,44);c.clip();
+      const glow=c.createRadialGradient(160,461,20,256,256,330);
+      for(const [t,ink] of [[0,"#48ded7"],[.4,"#416ec7"],[.77,"#302778"],[1,"#131235"]])glow.addColorStop(t,ink);
+      c.fillStyle=glow;c.fillRect(0,0,512,512);
+      for(let i=0;i<92;i++)star(c,(49*i+81)%511,(124*i+27)%507,2+i%4,"#fffee6");
+      c.strokeStyle="#88dcff";c.lineWidth=2;c.beginPath();
+      for(const [x,y] of [[65,208],[96,134],[197,203],[237,98],[317,157],[438,95]]){
+        c.lineTo(x,y);
+      }
+      c.stroke();
+      for(const [x,y] of [[65,208],[96,134],[197,203],[237,98],[317,157],[438,95]])star(c,x,y,13,"#fff4ab");
+      c.beginPath();c.moveTo(4,416);c.lineTo(103,351);c.lineTo(191,413);
+      c.lineTo(354,304);c.lineTo(422,355);c.lineTo(512,313);c.lineTo(512,512);c.lineTo(4,512);
+      c.fillStyle="#1e1b57";c.fill();
+      c.fillStyle="#ffec99";c.textAlign="center";c.font="bold 54px sans-serif";c.fillText("星光基地",256,291);
+      c.strokeStyle="#ffda72";c.lineWidth=6;c.beginPath();c.roundRect(14,14,484,484,40);c.stroke();
+    });
+    const mapPanel=plane(backdrop,-.865,.85,.01,1.72,1.75,true);
+    loft.add(mapPanel);
+    const sigil=paint(256,256,c=>{
+      const g=c.createRadialGradient(128,128,3,128,128,127);
+      g.addColorStop(0,"#1342ae");g.addColorStop(.65,"#793bc9");g.addColorStop(.86,"#23dfdc");g.addColorStop(1,"#8eaeff00");
+      c.fillStyle=g;c.fillRect(0,0,256,256);
+      c.strokeStyle="#fff7be";c.lineWidth=3;
+      for(const radius of [83,112]){c.beginPath();c.arc(128,128,radius,0,tau);c.stroke()}
+      star(c,128,128,65,"#ffda57");
+      for(let i=0;i<12;i++)star(c,128+97*Math.cos(i*tau/12),128+97*Math.sin(i*tau/12),8,"#fafbf6");
+    });
+    const discs=[portal,loft].map(g=>{
+      const disc=plane(sigil,0,.021,0,1,1);
+      g.add(disc);g.visible=false;
+      return disc;
+    });
+    const rail=art.kit();
+    for(let i=0;i<13;i++){
+      const a=i/12*Math.PI*1.4-Math.PI*.7,x=Math.sin(a)*.55,z=Math.cos(a)*.58;
+      const y=.23+.16*Math.cos(4*a);
+      rail.cylinder(0x55388f,x,y/2,z,.03,y);
+      rail.add(new T.OctahedronGeometry(.052),i%2?0x80ebff:0xffcc41,x,y,z);
+    }
+    rail.finish(loft);
+    const reward=art.chest();reward.position.set(0,.018,.38);reward.rotation.y=Math.PI;loft.add(reward);
+    const orbit=group(0,.93,.5,loft),planet=art.kit();
+    planet.add(new T.SphereGeometry(.153,20,12),0x69d7ff,0,0,0);
+    planet.add(new T.TorusGeometry(.25,.022,8,32).rotateX(1.16),0xffc44a,0,0,0);
+    planet.add(new T.SphereGeometry(.054,10,8),0xff7391,.32,.01,0);
+    planet.finish(orbit,false);
+    const state={count:0,boost:1,keys,gates,rewarded:false,update};
+    let inside=null,enterAt=0,bounceReady=true,inWind=false,fanLift=false,drawerSlide=0;
+    const near=(x,z,radius)=>Math.hypot(playerPos.x-x,playerPos.z-z)<radius;
+    function unlock(key){
+      key.obj.visible=false;
+      drawScreen(screen.image.getContext("2d"),++state.count,keys.map(k=>!k.obj.visible));
+      screen.needsUpdate=true;
+      burst(key.obj.position.clone(),gold,11,.61);
+      if(!window.DetailAudio?.cue?.("chest",1))tone(530,940,.13,"sine",.11);
+      if(state.count===3){
+        portal.visible=loft.visible=true;
+        tip("鑰匙集齊！站上電視前的星星光圈",3);
+      }else{
+        const next=keys.find(k=>k.obj.visible);
+        tip("拿到鑰匙 "+state.count+" / 3　再找找"+next.name,2.3);
+      }
+    }
+    function travel(p,t){
+      const gate=gates.findIndex(([x,y,z])=>near(x,z,.395)&&Math.abs(y-p.y)<.09);
+      if(gate<0||G.climb||!G.grounded){inside=null;return}
+      if(gate!==inside){
+        inside=gate;enterAt=t;
+        if(r.tip<=0)tip(gate?"停留可返回客廳":"停留可穿越電視",1);
+        return;
+      }
+      if(t-enterAt<.65)return;
+      inside=1-gate;enterAt=Infinity;
+      p.fromArray(gates[inside]);player.group.position.copy(p);
+      r.prevY=r.floor=p.y;r.nextRoute=0;r.airTime=0;
+      G.airVX=G.airVZ=moveVel.x=moveVel.z=0;
+      r.immunity=Math.max(1.8,r.immunity);r.shield.visible=true;
+      camTargetY=null;specSnap=true;
+      burst(p.clone(),aqua,14,.82);
+      if(inside&&!state.rewarded){
+        state.rewarded=true;
+        grantPower(r,"magnet",true);
+        tip("發現冰箱頂的星光基地！磁鐵 15 秒",2.3);
+      }else tip(inside?"星光基地":"回到客廳",1.25);
+    }
+    function update(p,dt){
+      const t=r.time,visual=r.reduced?0:t;
+      dust.position.set(.13*Math.sin(visual*.76),.09*Math.sin(visual*1.4),.09*Math.cos(visual));
+      dust.material.opacity=.57+.22*Math.sin(visual*1.5);
+      fan.rotation.y=-visual*4.6;
+      for(const [i,g] of wind.entries()){
+        const u=(visual*.76+i/3)%1;
+        g.position.y=.08+u*1.16;g.rotation.y=i*2+visual;g.scale.setScalar(.63+.59*u);
+        g.children[0].material.opacity=.57*(1-u);
+      }
+      const drawerNear=near(-2.23,-3.92,.95)&&p.y<.86;
+      drawerSlide+=((drawerNear?.23:0)-drawerSlide)*(1-Math.exp(-dt*9));
+      drawer.position.x=-2.535+drawerSlide;
+      for(const [i,key] of keys.entries()){
+        if(!key.obj.visible)continue;
+        key.obj.position.y=key.y+.06*Math.sin(3*visual+i);
+        key.obj.rotation.set(0,r.reduced?Math.PI/4:t*2+i,-.5);
+        if(i===0)key.obj.position.x=key.x+drawerSlide*.64;
+        if(i===0?drawerNear&&drawerSlide>.08:i===1?near(key.x,key.z,.56)&&p.y>.51&&p.y<1.55:
+          near(key.x,key.z,.75)&&p.y<1.1)unlock(key);
+      }
+      const onVent=near(-1.13,5.19,.47);
+      if(onVent&&!inWind&&p.y<.2&&r.tip<=0)tip("在風扇上按跳躍，乘風升高",1.6);
+      inWind=onVent;
+      if(G.grounded)fanLift=false;
+      if(onVent&&!G.grounded&&!G.climb&&G.vy>0&&p.y<.24&&!fanLift){
+        G.vy=Math.max(6.35,G.vy);fanLift=true;
+        burst(p.clone(),aqua,9,.54);sfxWhoosh();
+      }
+      const carpet=G.grounded&&p.y<.08&&Math.abs(p.x-.48)<.58&&Math.abs(p.z-1.93)<1.39;
+      state.boost=carpet?1.18:1;
+      const pad=mats.find(([x,y,z,d])=>near(x,z,d)&&Math.abs(y-p.y)<.045);
+      if(G.grounded&&(!pad||r.airTime===0))bounceReady=true;
+      if(pad&&bounceReady&&G.grounded&&!G.climb&&r.airTime>.12&&r.prevY>p.y){
+        bounceReady=false;
+        G.grounded=false;G.airJump=true;G.vy=pad===mats[0]?5.7:5.1;
+        G.airVX=moveVel.x*.42;G.airVZ=moveVel.z*.42;
+        burst(p.clone(),aqua,10,.6);
+        if(!window.DetailAudio?.cue?.("spring",.4))sfxWhoosh();
+      }
+      if(state.count!==3)return;
+      travel(p,t);
+      discs[0].rotation.z=discs[1].rotation.z=.54*visual;
+      orbit.rotation.y=visual;orbit.position.y=.93+.077*Math.sin(2.2*visual);
+      if(state.rewarded)reward.userData.lid.rotation.x+=(-1.5-reward.userData.lid.rotation.x)*(1-Math.exp(-7*dt));
+    }
+    return state;
+  }
+
   function exploreTick(r,p,dt){
+    r.house?.update(p,dt);
     landing(r,dt);
-    if(!r.preview)tickPowers(r,p);
+    if(!r.preview||r.houseTrial)tickPowers(r,p);
     updateAmmo(r,p);
     for(const [i,s] of r.items.entries()){
       if(s.taken||!s.obj.visible)continue;
@@ -2947,7 +3315,7 @@
       m.position.y=s.y+.038*Math.sin(r.time*3+i);
       m.quaternion.copy(camera.quaternion);
       m.rotateY(.5*Math.sin(r.time*2+i));
-      m.scale.setScalar(1.74);
+      m.scale.setScalar(1.74*(r.house?clamp(m.position.distanceTo(camera.position)/1.85,.12,1):1));
       const magnet=r.time<r.magnetUntil;
       if(Math.hypot(p.x-m.position.x,p.z-m.position.z)>(magnet?2.6:r.heroIndex===0 ? .9 : .4)||
          Math.abs(p.y+BODY_CENTER-s.y)>(magnet?1.1:.39))continue;
@@ -2976,6 +3344,7 @@
       $("starGuide").querySelector("svg").style.transform="rotate("+(Math.atan2(x-p.x,p.z-z)+camYaw)+"rad)";
     }
     updateEffects(r);
+    r.runnerFX?.update(dt);
     landingSpot(r,p);
   }
   function decorate(){
@@ -3245,7 +3614,7 @@
     ensureAudio();
     cancelGameAssets();
     const office=number===2,[base,name,intro]=courses[number];
-    const preview=trial==="explore"&&number===1&&!team;
+    const preview=(trial==="explore"||trial==="star")&&number===1&&!team;
     const explore=preview||(!trial&&(team||new URLSearchParams(location.search).get("classicRun")!=="1"));
     const station=base==="chronocat"&&!explore?"home":base;
     if(currentBase!==station||explore)applyMap(station,null,false,true);
@@ -3267,6 +3636,7 @@
     level.trial=trial===true&&number===1&&!team;
     level.explore=!!explore;
     level.preview=preview;
+    level.houseTrial=preview&&trial==="star";
     level.goal=explore?total:10;
     level.unarmed=!!explore&&!level.ammo;
     setStage(level);
@@ -3279,6 +3649,11 @@
     outfit(slot);
     $("runHeroFace").innerHTML=runHeroes.portrait(heroIndex,"hud");
     level.gear=HomeRunArt.heroGear(player,heroIndex);
+    if(level.houseTrial){
+      level.house=houseAdventure(level);
+      level.runnerFX=HomeRunArt.runnerFX(level,player);
+      level.intro="找齊 20 顆星！另有 3 把鑰匙能開啟電視密道";
+    }
     spawn();
     menuMini.group.visible=false;
     mpSetMenuHidden(true);
@@ -3297,7 +3672,7 @@
     $("moves").hidden=true;
     $("togglePalette").hidden=true;
     saveControls();updatePrompt();updateCamera(.016);
-    document.querySelector(".runLevel").innerHTML=preview?"<b>我家</b> 尋星":"<b>1-"+number+"</b> "+name;
+    document.querySelector(".runLevel").innerHTML=level.houseTrial?"<b>我家</b> 試玩":preview?"<b>我家</b> 尋星":"<b>1-"+number+"</b> "+name;
     startMapBgm(base);
     hud();tip(level.intro||intro,3.4);
     lastT=performance.now();
@@ -3456,6 +3831,7 @@
   function beforeMove(dt){
     const r=level;
     if(!r||G.phase!=="play")return;
+    r.runnerFX?.beforeMove();
     const playing=!r.loss&&!r.waiting&&!r.fallen;
     if(!playing&&!r.team)return;
     if(playing)releaseArm(r);
@@ -4084,6 +4460,7 @@
     for(const [index,{obj,y,hover}] of r.pickups.entries()){
       if(!obj.visible)continue;
       obj.position.y=hover+(r.reduced?0:.041*Math.sin(r.time*3));
+      if(r.house)obj.scale.setScalar(clamp(obj.position.distanceTo(camera.position)/1.85,.12,1));
       obj.quaternion.copy(camera.quaternion);
       obj.rotateX(.29);
       if(!r.reduced)obj.rotateY(.35*Math.sin(r.time*2));
@@ -4699,6 +5076,7 @@
     const r=level;
     if(!r)return;
     r.stopCelebration?.();
+    r.runnerFX?.dispose();
     window.MapIntro?.stop();
     r.team?.release();
     cancelAim();sight.hidden=true;
@@ -4749,11 +5127,11 @@
     if(restoreMap&&r.previous!==currentBase)applyMap(r.previous,null,false,true);
   }
   function changeTo(number,carry,freePick=level.freePick){
-    const {previous,trial,preview}=level;
+    const {previous,trial,preview,houseTrial}=level;
     exit(false);
     stopMapBgm();
     G.phase=G.mode="menu";
-    start(number,carry,previous,null,preview?"explore":trial,freePick);
+    start(number,carry,previous,null,houseTrial?"star":preview?"explore":trial,freePick);
   }
   $("runNext").onclick=()=>{
     if(level?.team)return level.team.command("next");
@@ -4778,11 +5156,12 @@
     get flagFlight(){return !!level?.flagFlight},
     get trial(){return !!level?.trial},
     get exploring(){return !!level?.explore},
+    get homeCamera(){return level?.house&&!level.waiting&&!level.loss&&!level.fallen&&!paused&&G.phase==="play"?level:null},
     get riding(){return !!level?.ride},
     bufferJump(){if(level?.trial&&G.vy<0)level.buffer=.12},
     get canFly(){return !!level&&level.time<level.wingsUntil},
     get gravity(){return this.canFly?5.1:level?.explore&&level.number===13?6.35:9.8},
-    get flightSpeed(){return level?.flagFlight?.speed??(level?.trial?1.82:level?.explore?level.pace*(level.time<level.speedUntil?1.5:1):1)},
+    get flightSpeed(){return level?.flagFlight?.speed??(level?.trial?1.82:level?.explore?level.pace*(level.time<level.speedUntil?1.5:level.house?.boost??1):1)},
     get onPole(){return !!level?.pole},get dying(){return !!(level?.loss||level?.waiting)},
     get falling(){return level?.loss?.hit===false},get hit(){return !!level?.loss?.hit},get active(){return !!level}};
 })();
