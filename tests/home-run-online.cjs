@@ -635,7 +635,7 @@ async function test(desk,a,b){
   assert.match(await finaleRoom.innerText(),/無限城/)
   await finaleRoom.tap()
   await both(p=>wait(p,()=>RunCrew.room?.people.length===2&&RunCrew.room.level===20))
-  // The inserted course and the former tenth both have 20 HP. Check the
+  // The inserted course and the former tenth both have 40 HP. Check the
   // actual scenes as well as the shared battle state on both devices.
   await tap(a,'runStage')
   await a.tap('#runStagePicker button[data-course="10"]')
@@ -646,8 +646,10 @@ async function test(desk,a,b){
     assert.deepEqual(await p.evaluate(()=>{
       const r=runState()
       return [currentBase,r.name,r.boss.name,r.boss.hp,r.arch.visible,r.foes.length,r.items.length,r.pickups.length]
-    }),['chronocat','小叮噹','小叮噹',20,false,12,10,5])
+    }),['chronocat','小叮噹','小叮噹',40,false,12,10,5])
   })
+  await both(p=>p.evaluate(()=>{for(let i=0;i<10;i++)RunCrew.bossHit()}))
+  await both(p=>wait(p,()=>runState().boss.hp===20&&!runState().arch.visible))
   await both(p=>p.evaluate(()=>{for(let i=0;i<10;i++)RunCrew.bossHit()}))
   await both(p=>wait(p,()=>runState().boss.hp===0&&runState().arch.visible))
   const [cx,cy,cz]=await a.evaluate(()=>runState().arch.position.toArray())
@@ -659,7 +661,7 @@ async function test(desk,a,b){
   await tap(a,'runStage')
   await a.tap('#runStagePicker button[data-course="20"]')
   await both(p=>wait(p,()=>RunCrew.room?.level===20))
-  console.log('PASS 小叮噹 on two phones, shared 20 HP boss, flag unlock and next stage 漫威總部')
+  console.log('PASS 小叮噹 on two phones, shared 40 HP boss, flag unlock and next stage 漫威總部')
   await tap(a,'runStart')
   await both(p=>playing(p,20))
   assert.deepEqual(await both(p=>p.evaluate(()=>currentBase)),['infinity','infinity'])
@@ -675,17 +677,19 @@ async function test(desk,a,b){
   assert.deepEqual((await both(p=>p.evaluate(()=>runState().lives))).sort(),[3,4])
   await both(p=>p.evaluate(()=>{
     const r=runState()
-    if(r.boss.hp!==50||r.arch.visible||!r.foes[2].armored)throw Error('Incorrect finale')
+    if(r.boss.hp!==100||r.arch.visible||!r.foes[2].armored)throw Error('Incorrect finale')
     r.team.crack(2,1) // retransmission must not instantly kill this ghost
     r.team.crack(2,1)
     r.team.bossHit()
   }))
-  await both(p=>wait(p,()=>runState().foes[2].cracked===2&&runState().foes[2].obj.visible&&runState().boss.hp===48))
+  await both(p=>wait(p,()=>runState().foes[2].cracked===2&&runState().foes[2].obj.visible&&runState().boss.hp===98))
   await a.evaluate(()=>{runState().foes[2].obj.visible=false;RunCrew.kill(2)})
   await wait(b,()=>!runState().foes[2].obj.visible)
   await both(p=>p.evaluate(()=>{for(let i=0;i<24;i++)RunCrew.bossHit()}))
+  await both(p=>wait(p,()=>runState().boss.hp===50&&!runState().arch.visible))
+  await both(p=>p.evaluate(()=>{for(let i=0;i<25;i++)RunCrew.bossHit()}))
   await both(p=>wait(p,()=>runState().boss.hp===0&&runState().arch.visible))
-  console.log('PASS shared armor, exclusive hidden reward and 50 HP boss unlocking the flag on both phones')
+  console.log('PASS shared armor, exclusive hidden reward and 100 HP boss unlocking the flag on both phones')
   const [gx,gy,gz]=await a.evaluate(()=>runState().arch.position.toArray())
   const [,lastContact]=await Promise.all([stand(b,gx+.27,gy,gz-.98),jumpToFlag(a)])
   await both(async p=>{

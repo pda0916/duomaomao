@@ -258,8 +258,8 @@ async function test(){
   assert.equal(published.length,0,'Legacy rooms must not trigger announcements')
   console.log('PASS adventure desk, private room limits, ready barrier, ordered motion, shared kills, team win/loss, replay, migration and timeouts')
 
-  for(const rules of [3,7])for(let level=1;level<=(rules===7?20:19);level++){
-    const original=rules===7&&level>10?level-1:level
+  for(const rules of [3,7,8])for(let level=1;level<=(rules>=7?20:19);level++){
+    const original=rules>=7&&level>10?level-1:level
     const host=connect('甲'),other=connect('乙')
     host.request('create',{level,rules})
     other.request('join',{code:host.latest().code,rules})
@@ -270,7 +270,7 @@ async function test(){
       const claims=other.log.filter(m=>m.type==='take'&&m.kind===kind)
       assert.deepEqual(claims.map(m=>m.index),Array.from({length:count},(_,i)=>i))
     }
-    if(rules===7){
+    if(rules>=7){
       const armor={17:[5],18:[2,10],19:[1,7,12],20:[2,7,9,18]}
       for(let index=0;index<=original+2;index++)host.request('hit',{round:1,index,n:1})
       assert.deepEqual(other.log.filter(m=>m.type==='hit').map(m=>m.index),armor[level]||[])
@@ -292,12 +292,13 @@ async function test(){
     5:{5:10,10:20,11:22,12:24,13:26,14:28,15:30,16:34,17:38,18:44,19:50},
     6:{5:10,6:12,7:14,8:16,9:18,10:20,11:22,12:24,13:26,14:28,15:30,16:34,17:38,18:44,19:50},
     7:{5:10,6:12,7:14,8:16,9:18,10:20,11:20,12:22,13:24,14:26,15:28,16:30,17:34,18:38,19:44,20:50}}
-  for(const rules of [4,5,6,7])for(let level=1;level<=(rules===7?20:19);level++){
+  hpByLevel[8]=Object.fromEntries(Object.entries(hpByLevel[7]).map(([level,hp])=>[level,2*hp]))
+  for(const rules of [4,5,6,7,8])for(let level=1;level<=(rules>=7?20:19);level++){
     const hp=hpByLevel[rules][level]||0
     const host=connect('紅'),guest=connect('白')
     host.request('create',{level,rules})
     const code=host.latest().code
-    for(const other of [3,4,5,6,7]){
+    for(const other of [3,4,5,6,7,8]){
       if(other===rules)continue
       const incompatible=connect('其他版本')
       incompatible.request('join',{code,rules:other})
@@ -329,7 +330,7 @@ async function test(){
       host.request('hit',hit)
       assert.equal(guest.log.filter(e=>e.type==='hit').length,3)
       assert.equal(host.latest('hit').hp,hp-3)
-      if(level===(rules===7?20:19)){
+      if(level===(rules>=7?20:19)){
         // Two players hit the same armored ghost simultaneously.
         host.request('hit',{...hit,index:2})
         guest.request('hit',{...hit,index:2})
@@ -344,7 +345,7 @@ async function test(){
       assert.equal(guest.latest().host,guest.latest().me)
       assert.equal(guest.latest().bossHP,hp-3)
       assert.equal(guest.latest().taken.length,1)
-      if(level===(rules===7?20:19))assert.deepEqual(guest.latest().killed,[2])
+      if(level===(rules>=7?20:19))assert.deepEqual(guest.latest().killed,[2])
       for(let n=2;n<hp-2;n++)guest.request('hit',{...hit,n})
       assert.equal(guest.latest('hit').hp,1)
       guest.request('win',{round:1,points:5000})
@@ -370,11 +371,11 @@ async function test(){
     tick(2100)
   }
   assert.equal(runs.status().length,0)
-  console.log('PASS all 20 levels, 16 current and 15/11/4 legacy boss gates, bonus, shared armor, retries, handover, reset and rules isolation')
+  console.log('PASS all 20 levels, 16 double-HP and 16/15/11/4 legacy boss gates, bonus, shared armor, retries, handover, reset and rules isolation')
 
   // Cross two consecutive gates without leaving the room. The new host
   // must inherit fresh HP, not late hits from the previous course.
-  for(const [rules,level] of [[5,9],[6,4],[7,9],[7,18]]){
+  for(const [rules,level] of [[5,9],[6,4],[7,9],[7,18],[8,4],[8,9],[8,18]]){
     const hp=hpByLevel[rules][level+1],nextHP=hpByLevel[rules][level+2]
     const host=connect('紅'),guest=connect('白')
     host.request('create',{level,rules})
@@ -382,6 +383,7 @@ async function test(){
     host.request('start');ready(host,guest)
     for(let n=1;n<=(hpByLevel[rules][level]||0);n++)host.request('hit',{round:1,index:-1,n})
     guest.request('win',{round:1,points:1000})
+    tick(1000) // Simulate the level transition so two full fights don't share one rate-limit window.
     host.request('next',{round:1});ready(host,guest)
     assert.equal(host.latest().bossHP,hp)
     for(let n=1;n<=hp;n++)host.request('hit',{round:2,index:-1,n})
@@ -401,14 +403,14 @@ async function test(){
   }
   assert.equal(runs.status().length,0)
   console.log('PASS 4→5→6, 9→10→11 and 18→19→20, fresh HP, host transfer during loading and stale hit rejection')
-  for(const [rules,last] of [[6,19],[7,20]]){
+  for(const [rules,last] of [[6,19],[7,20],[8,20]]){
     const bad=connect('錯誤關卡'),host=connect('紅'),guest=connect('白')
     bad.request('create',{level:last+1,rules})
     expectError(bad,true)
     host.request('create',{level:last,rules})
     guest.request('join',{code:host.latest().code,rules})
     host.request('start');ready(host,guest)
-    for(let n=1;n<=50;n++)host.request('hit',{round:1,index:-1,n})
+    for(let n=1;n<=hpByLevel[rules][last];n++)host.request('hit',{round:1,index:-1,n})
     guest.request('win',{round:1,points:1000})
     host.request('next',{round:1});ready(host,guest)
     assert.equal(guest.latest().level,1)
@@ -491,8 +493,8 @@ async function test(){
   console.log('PASS signed adventure list, coalescing, full room, host transfer, start, return, timeout, manual code and stale invite rejection')
 
   const leader=connect('隊長'),teammate=connect('隊員')
-  leader.request('create',{level:1,listed:true,rules:7})
-  const invite={code:leader.latest().code,invite:leader.latest().invite,rules:7}
+  leader.request('create',{level:1,listed:true,rules:8})
+  const invite={code:leader.latest().code,invite:leader.latest().invite,rules:8}
   teammate.request('join',invite)
   const first={...invite,hostName:'隊長',level:1,players:2}
   await listed([first])
@@ -517,7 +519,7 @@ async function test(){
   ready(leader,teammate)
   leader.request('level',{round:1,level:1})
   assert.equal(teammate.latest().level,20)
-  assert.equal(teammate.latest().bossHP,50)
+  assert.equal(teammate.latest().bossHP,100)
   await listed([])
   for(const phone of [leader,teammate])phone.request('out',{round:1})
   assert.equal(leader.latest().phase,'result')

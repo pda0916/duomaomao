@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-443" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-444" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-443">
+<meta name="build-version" content="1219-444">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -578,7 +578,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-443","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-444","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -592,7 +592,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-443").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-444").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1609,7 +1609,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-443</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-444</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -24313,13 +24313,13 @@ $("runClose").onclick=closeRunModes;
 $("runReady").oncancel=e=>{e.preventDefault();closeRunModes()};
 // 名稱、合作模式共用血量、經典鬼王造型或地圖公仔的識別碼。
 window.runBosses={
-  5:["夜市貪吃鬼",10,"glutton"],6:["機械鬼王",12,"mech"],
-  7:["武道鬼王",14,"martial"],8:["機械鬼王",16,"mech"],9:["無限城大魔王",18,"overlord"],
-  10:["小叮噹",20,"tickcat"],
-  11:["鋼鐵人",20,"iron"],12:["浩克",22,"hulk"],13:["索爾",24,"thor"],
-  14:["火焰龍",26,"totem1"],15:["佛朗基",28,"franky"],
-  16:["孫悟空",30,"goku"],17:["比克",34,"piccolo"],18:["庫洛洛",38,"chrollo"],
-  19:["猗窩座",44,"akaza"],20:["無慘",50,"muzan"]
+  5:["夜市貪吃鬼",20,"glutton"],6:["機械鬼王",24,"mech"],
+  7:["武道鬼王",28,"martial"],8:["機械鬼王",32,"mech"],9:["無限城大魔王",36,"overlord"],
+  10:["小叮噹",40,"tickcat"],
+  11:["鋼鐵人",40,"iron"],12:["浩克",44,"hulk"],13:["索爾",48,"thor"],
+  14:["火焰龍",52,"totem1"],15:["佛朗基",56,"franky"],
+  16:["孫悟空",60,"goku"],17:["比克",68,"piccolo"],18:["庫洛洛",76,"chrollo"],
+  19:["猗窩座",88,"akaza"],20:["無慘",100,"muzan"]
 };
 function runPatrolLabel(n){
   return ((n>10?n-1:n)+2)+" 隻小鬼"+(window.runBosses[n]?"＋魔王":"");
@@ -24516,7 +24516,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-443";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-444";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -29897,7 +29897,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-443）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-444）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -37303,16 +37303,16 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-443" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-443" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-443" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-443" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-443">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-443" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-443" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-443" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-444" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-444" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-444" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-444" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-444">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-444" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-444" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-444" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-443" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-444" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -37321,7 +37321,7 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-443";
+  var BUILD="1219-444";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

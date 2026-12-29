@@ -103,7 +103,7 @@ async function run(){
           const initial=limbs.map(m=>m.quaternion.clone()),moved=new Set()
           if(r.number<10){
             const id=['glutton','mech','martial','mech','overlord'][r.number-5]
-            if(b.obj.userData.runFigure!==id||b.max!==r.number*2||!b.obj.visible||!b.glow.length)
+            if(b.obj.userData.runFigure!==id||b.max!==r.number*4||!b.obj.visible||!b.glow.length)
               throw Error('Wrong classic boss or HP '+id+' '+info())
           }else{
             const id=guardians[r.number-10]
@@ -115,7 +115,7 @@ async function run(){
               if(!aura?.material.transparent||aura.material.opacity!==.3||aura.material.depthWrite||aura.castShadow)
                 throw Error('Castle boss aura lost transparency '+info())
             }
-            if(b.obj.userData.runFigure!==id||b.max!==[20,20,22,24,26,28,30,34,38,44,50][r.number-10])
+            if(b.obj.userData.runFigure!==id||b.max!==[40,40,44,48,52,56,60,68,76,88,100][r.number-10])
               throw Error('Wrong character or HP '+id+' '+info())
             const local=new THREE.Box3().setFromObject(b.obj,true)
             const size=local.getSize(new THREE.Vector3())
@@ -125,7 +125,7 @@ async function run(){
           if(r.arch.visible||pad.obj.visible||HomeRun.nearPole||!b.active||b.hp!==b.max)
             throw Error('Boss gate missing '+info())
           let count=0
-          for(let i=0;i<fps*35&&b.hp;i++){
+          for(let i=0;i<fps*70&&b.hp;i++){
             if(b.impact&&b.impact-r.time<.38&&G.grounded)pressJump()
             if(G.grounded&&r.time>=r.fireAt){
               const aim=b.obj.position.clone()

@@ -16,9 +16,12 @@ window.createRunDesk=function(options){
   // numbers, including the per-map armor and pickup indices.
   const lastLevel=rules=>rules>=7?20:19;
   function courseLimits(rules,level){
-    if(rules>=7&&level===10)return {bossHP:20,patrols:12,ammo:5};
+    // Rules 8 double only boss health. Older cached clients keep their own rooms.
+    const multiplier=rules>=8?2:1;
+    if(rules>=7&&level===10)return {bossHP:20*multiplier,patrols:12,ammo:5};
     const slot=rules>=7&&level>10?level-1:level;
-    return {bossHP:bosses[Math.min(rules,6)][slot]||0,patrols:slot+2,ammo:ammo[slot],armor:armor[slot]};
+    const bossHP=(bosses[Math.min(rules,6)][slot]||0)*multiplier;
+    return {bossHP,patrols:slot+2,ammo:ammo[slot],armor:armor[slot]};
   }
   const int=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
   const coord=v=>Number.isFinite(v)&&Math.abs(v)<=256;
@@ -111,7 +114,7 @@ window.createRunDesk=function(options){
   function open(c,m){
     // Existing installations can finish the classic courses in their own
     // rooms. A classic client cannot participate in a boss-gated round.
-    if(!int(m.rules,3,7))return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
+    if(!int(m.rules,3,8))return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
     const name=typeof m.name==="string"?m.name.trim().normalize("NFC"):"";
     if(!name||name.length>12||!name.isWellFormed()||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name))
       return error(c,"請輸入有效暱稱",true);
