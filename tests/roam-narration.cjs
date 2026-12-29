@@ -5,7 +5,7 @@ const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
 const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
 const game=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
-  .replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')
+  .replace('window.HomeRun={start','window.runState=()=>level;window.testLoss=lose;window.HomeRun={start')
 
 function exercise({n,route}){
   goMenu()
@@ -143,6 +143,22 @@ async function run(){
     for(let n=1;n<=20;n++)await page.evaluate(exercise,{n,route:'starsFirst'})
     console.log('PASS 20 solo findKeys prompts, locked gates, alternate exits and interrupted holds')
     for(const n of [1,2])await page.evaluate(exercise,{n,route:'keysOnly'})
+    const warnings=await page.evaluate(()=>{
+      const voice=window.HomeRunNarration,say=voice.say
+      try{
+        return [[0,3,true],[0,3,false],[3,3,true],[0,1,true]].map(([hero,lives,hit])=>{
+          goMenu()
+          HomeRun.start(1)
+          const r=runState(),events=[]
+          r.heroIndex=hero;r.lives=lives
+          voice.say=id=>events.push(id)
+          testLoss(r,hit?playerPos.clone():null)
+          return [r.lives,events]
+        })
+      }finally{voice.say=say}
+    })
+    assert.deepEqual(warnings,[[2,['bump']],[2,[]],[3,[]],[0,[]]])
+    console.log('PASS hit warning only for a damaging hit with lives left, never falls or invincible heroes')
     assert.deepEqual(errors,[])
     console.log('PASS home and office gate victories without stars, duplicate pickups and portrait touch')
   }finally{await browser.close()}

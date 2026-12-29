@@ -55,6 +55,8 @@
       const result=id==="win"||id==="retry";
       if(id==="win")id=!r.branch?"finish":r.number===last?"final":"win";
       if(!window.GameAssets?.narration?.clips[id])return;
+      // A warning only makes sense on impact. Never queue it after instructions.
+      if(id==="bump"&&current)return;
       // Never play a delayed request for missing relics after the portal opens.
       if(id==="portal"&&(current?.id==="findKeys"||pending?.id==="findKeys")){
         if(current?.id==="findKeys")stop();
@@ -69,7 +71,7 @@
         if(now-(history.get(id)??-Infinity)<18000)return;
         history.set(id,now);
       }
-      const cue={id,level:r,priority,until:now+4500};
+      const cue={id,level:r,priority,until:now+(id==="bump"?900:4500)};
       if(current){
         if(priority>=4||priority>current.priority&&priority>=3)stop();
         else{
@@ -4512,6 +4514,7 @@
     };
     applyPoseInstant(player,4);
     if(hit){
+      if(r.lives>0)voice.say("bump");
       const attacker=ghost.clone();attacker.y+=.3;attacker.project(camera);
       const dx=screen.x-attacker.x;
       f.dir=Math.abs(dx)>.01?Math.sign(dx):(f.x>.5?-1:1);

@@ -229,10 +229,11 @@ async function main() {
       }finally{await ctx.close()}
       return decoded;
     });
-    assert.equal(narration.length,41,"expected all 41 offline narration clips");
+    assert.equal(narration.length,42,"expected all 42 offline narration clips");
+    assert(narration.includes("bump"),"missing hit warning");
     for(const id of ["ten","guideGate","findKeys"])assert(narration.includes(id),"missing portal narration "+id);
     for(let i=1;i<=20;i++)assert(narration.includes("map"+i),"missing narration for map "+i);
-    console.log("PASS fresh offline tab decoded all 41 narration clips including maps 1–20");
+    console.log("PASS fresh offline tab decoded all 42 narration clips including maps 1–20");
 
     // Exercise the same user gesture, lazy scripts and audio graph as a phone.
     await fresh.evaluate(()=>localStorage.setItem("hideSeekName","旁白測試"));
