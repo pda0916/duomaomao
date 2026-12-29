@@ -7,7 +7,7 @@ const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(
 const game=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
   .replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')
 
-function exercise({n,gate}){
+function exercise({n,route}){
   goMenu()
   const log=[],voice=window.HomeRunNarration,say=voice.say
   voice.say=function(id,...args){
@@ -18,9 +18,12 @@ function exercise({n,gate}){
     HomeRun.start(n)
     const r=runState()
     function check(ok,label){
-      if(!ok)throw Error('Stage '+n+' '+label+' '+JSON.stringify({t:r?.time,stars:r?.stars,log}))
+      if(!ok)throw Error('Stage '+n+' '+route+' '+label+' '+JSON.stringify({t:r?.time,stars:r?.stars,keys:r?.journey?.count,log}))
     }
     function count(id){return log.filter(v=>v===id).length}
+    function stillPlaying(label){
+      check(!r.gateClear&&!G.won&&!count('win')&&G.phase==='play',label)
+    }
     function frames(amount){
       for(let i=0;i<amount;i++){lastT=performance.now()-1000/30;animate()}
       check(!frameErrorShown,'script error')
@@ -46,28 +49,52 @@ function exercise({n,gate}){
       HomeRun.resolvePickup('ammo',i,true)
       check(count(kind)===1,'single '+kind)
     }
-    const s=r.journey
-    for(let i=0;i<3;i++){
+    const s=r.journey,missingKey=route==='starsFirst'
+    const gate=s.gates[missingKey?1:0]
+    function collectKey(i){
       const {x,y,z}=s.keys[i]
       stand(n===1?[[-2.1,0,-3.92],[.46,.669,-5.8],[-2.1,0,5.1]][i]:[x,y,z])
       check(s.count===i+1&&count('key1')===1&&count('portal')===Number(i===2),'key '+(i+1))
+      stillPlaying('picking up a key should not complete a stage')
     }
-    check(!count('win'),'opening a portal should not complete a stage')
-    if(gate){
-      stand(s.gates[0],28)
-      check(r.gateClear&&r.stars<20&&!count('boss'),'secret clear')
+    collectKey(0)
+    collectKey(1)
+    if(!missingKey)collectKey(2)
+    if(route==='keysOnly'){
+      check(r.stars===0&&!count('boss')&&!count('ten'),'unexpected star progress')
     }else{
       stand(r.checkpoint)
       for(let i=0;i<20;i++){
         HomeRun.resolvePickup('star',i,true)
         HomeRun.resolvePickup('star',i,true)
         frames(2)
-        check(count('half')===Number(i>=9),'halfway')
+        check(r.stars===i+1,'duplicate star')
+        check(!count('half')&&count('ten')===Number(i>=9),'solo halfway')
         check(count('boss')===Number(i>=15),'guardian')
         if(i===15)check(r.boss.active,'guardian not present')
-        if(i<19)check(!count('win'),'early victory')
+        check(count('guideGate')===Number(!missingKey&&i===19),'guide to gate')
+        check(count('findKeys')===Number(missingKey&&i===19),'find missing relics')
+        stillPlaying('stars alone should not complete a stage')
+      }
+      if(missingKey){
+        stand(gate,26)
+        stillPlaying('gate must stay locked with only two relics')
+        collectKey(2)
       }
     }
+    // A short visit must not count toward the next attempt. Use the live
+    // game clock so a delayed browser frame cannot shorten the hold check.
+    stand(gate,13)
+    stillPlaying('short visit')
+    stand(r.checkpoint,2)
+    stand(gate,1)
+    stillPlaying('gate entry')
+    const entered=r.time
+    for(let i=0;i<24&&!G.won;i++){
+      frames(1)
+      if(r.time-entered<.65)stillPlaying('gate cleared before 0.65 seconds')
+    }
+    check(r.gateClear&&r.time-entered>=.65&&r.time-entered<=.71,'gate hold duration')
     frames(5)
     check(G.won&&count('win')===1,'victory')
     check(count('map'+n)===1,'repeated opening')
@@ -110,12 +137,14 @@ async function run(){
     await page.tap('#runSolo')
     await page.waitForFunction(()=>window.HomeRun?.exploring)
     assert(await page.evaluate(()=>typeof window.HomeRunNarration?.say==='function'),'missing narration module')
-    for(let n=1;n<=20;n++)await page.evaluate(exercise,{n,gate:false})
-    console.log('PASS all 20 solo openings, water gun, wings, keys, portal, halfway, guardian and victory')
+    for(let n=1;n<=20;n++)await page.evaluate(exercise,{n,route:'keysFirst'})
+    console.log('PASS 20 solo openings, water gun, wings, keys, portal, ten stars, guardian, guideGate and timed gate victory')
     await page.setViewportSize({width:390,height:675})
-    for(const n of [1,2])await page.evaluate(exercise,{n,gate:true})
+    for(let n=1;n<=20;n++)await page.evaluate(exercise,{n,route:'starsFirst'})
+    console.log('PASS 20 solo findKeys prompts, locked gates, alternate exits and interrupted holds')
+    for(const n of [1,2])await page.evaluate(exercise,{n,route:'keysOnly'})
     assert.deepEqual(errors,[])
-    console.log('PASS victory by secret passage in home and office, duplicate pickups and portrait touch')
+    console.log('PASS home and office gate victories without stars, duplicate pickups and portrait touch')
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e.stack.slice(0,1200));process.exitCode=1})

@@ -168,6 +168,9 @@ async function checkBranches(p,shot){
   await p.tap(node(1))
   await p.waitForFunction(()=>window.HomeRun?.exploring)
   await p.evaluate(()=>framesFor(2))
+  assert(await p.evaluate(()=>runState().seekingKeys&&runState().trail.visible))
+  await p.tap('#gateGuide')
+  assert(await p.evaluate(()=>!runState().seekingKeys&&runState().target>=0))
   await p.tap('#gateGuide')
   await p.evaluate(()=>{framesFor(2);if(window.show)window.show(scene,camera)})
   await shot('guide')
@@ -182,8 +185,11 @@ async function checkBranches(p,shot){
     }
     window.standOn=v=>set(v)
     set([-2.1,0,-3.92]);HomeRun.resolvePickup('star',6,true)
-    // Isolate the fatal contact from the randomly placed magnet and shield.
-    // A star at the ghost's feet can still be picked up on the contact frame.
+    // Don't let a supply at the ghost's feet grant a life, prevent contact,
+    // or start a magnet that collects new stars at the respawn point.
+    // Stars themselves remain active on the contact frame.
+    r.chest.visible=false
+    for(const supply of r.pickups)supply.obj.visible=false
     const old=r.stars
     r.lives=1;r.immunity=r.shieldUntil=r.magnetUntil=r.freezeUntil=0
     for(let i=0;i<30&&!r.loss;i++){
@@ -267,15 +273,49 @@ async function checkBranches(p,shot){
   await p.tap(node(1))
   await p.waitForFunction(()=>window.HomeRun?.active)
   assert.equal(await p.evaluate(()=>runState().number),1)
-  // Earn the other exit on replay. Then repeat the exact same star mission
-  // from a fresh profile to prove the previous office unlock was cumulative.
-  const starsOnly=()=>{
-    const r=runState()
-    if(r.journey.count!==0)throw Error('unexpected key on entry')
+  // The gate is mandatory in either order, regardless of prior office clears.
+  const fullMission=keysFirst=>{
+    const r=runState(),s=r.journey
+    const check=(ok,msg)=>{if(!ok)throw Error((keysFirst?'keys':'stars')+' first: '+msg)}
+    const stand=(pos,count=5)=>{
+      playerPos.fromArray(pos);player.group.position.copy(playerPos)
+      G.grounded=true;G.airJump=G.climb=false;G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
+      r.prevY=r.floor=pos[1];r.airTime=0;r.immunity=60
+      framesFor(count)
+    }
+    const unfinished=()=>{
+      check(G.phase==='play'&&!G.won&&!r.gateClear&&!r.junction,'early finish')
+      check((runSoloData.records()[1]?.homeRoutes??0)===(keysFirst?1:0),'early unlock')
+    }
+    const keys=()=>{
+      stand([-2.1,0,-3.92]);stand([.46,.669,-5.8])
+      stand(s.gates[0],30)
+      check(s.count===2,'locked gate')
+      unfinished()
+      stand([-2.1,0,5.1])
+      check(s.count===3,'missing keys')
+      unfinished()
+    }
+    check(s.count===0,'unexpected key on entry')
+    if(keysFirst)keys()
+    if(r.seekingKeys)$('gateGuide').click()
+    check(!r.seekingKeys,'star guide')
     for(let i=0;i<20;i++)HomeRun.resolvePickup('star',i,true)
+    framesFor(3)
+    check(r.stars===20&&r.seekingKeys&&r.trail.visible,'full-star guide')
+    unfinished()
+    if(!keysFirst){
+      check(s.keys[r.keyTarget]?.obj.visible,'no guide to a missing key')
+      keys()
+    }
+    check($('starGuide').querySelector('b').textContent.startsWith('密道'),'missing portal guide')
+    stand(s.gates[0],18)
+    unfinished()
+    framesFor(6)
+    check(r.gateClear&&G.won&&r.junction,'missing clear after gate dwell')
     return [runSoloData.records()[1].homeRoutes,r.junction.pads.map(b=>b.n)]
   }
-  assert.deepEqual(await p.evaluate(starsOnly),[3,[2,3]])
+  assert.deepEqual(await p.evaluate(fullMission,true),[3,[2,3]])
   await p.evaluate(()=>{
     goMenu()
     for(const k of Object.keys(localStorage))if(k.startsWith('homeRun.tree1.'))localStorage.removeItem(k)
@@ -283,9 +323,9 @@ async function checkBranches(p,shot){
   })
   await p.tap('#runSolo')
   await p.waitForFunction(()=>window.HomeRun?.exploring)
-  assert.deepEqual(await p.evaluate(starsOnly),[2,[3]])
+  assert.deepEqual(await p.evaluate(fullMission,false),[3,[2,3]])
   await p.evaluate(()=>goMenu())
-  assert.equal(await p.getAttribute(node(2),'data-state'),'locked')
+  assert.equal(await p.getAttribute(node(2),'data-state'),'available')
   assert.equal(await p.getAttribute(node(3),'data-state'),'available')
   await p.setViewportSize({width:390,height:844})
   console.log('PASS 320×510 touch, hidden legacy data, tree, key guide, zero-life continue, office and rainforest missions, reward, picker and replay')
@@ -373,6 +413,9 @@ async function run(){
           check(r.spots.every(([,a,b,c],k)=>i===k||Math.hypot(x-a,y-b,z-c)>.9),'duplicate position '+name)
         }
         check(r.trail.visible&&$('starGuide').getAttribute('aria-pressed')==='true'&&r.pickups.length===6,'default guide / item count')
+        check(r.seekingKeys&&r.journey.keys[r.keyTarget]?.obj.visible,'default relic guide')
+        $('gateGuide').click()
+        check(!r.seekingKeys&&r.target>=0,'switch to star guide')
         for(const {obj,kind} of r.pickups){
           const extent=new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3())
           check(obj.name==='runPickup-'+kind&&obj.children.every(m=>m.isMesh&&m.userData.noCollider)&&
@@ -429,12 +472,12 @@ async function run(){
       await p.evaluate(n=>{
         const r=runState()
         function check(ok,s){if(!ok)throw Error(n+' '+s)}
-        function stand(x,y,z){playerPos.set(x,y,z);G.grounded=true;G.vy=0;G.climb=false;G.airJump=false;r.immunity=20;r.nextRoute=0;framesFor(2)}
-        if(n===1){
-          // This route visits both branches. Get all three keys, but keep
-          // exploring instead of standing in the TV portal to end the stage.
-          stand(-2.1,0,-3.92);stand(.46,.669,-5.8);stand(-2.1,0,5.1)
-          check(r.journey.count===3&&!G.won,'key mission before full stars')
+        function stand(x,y,z){
+          playerPos.set(x,y,z);player.group.position.copy(playerPos)
+          G.grounded=true;G.climb=G.airJump=false
+          G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
+          r.prevY=r.floor=y;r.airTime=0;r.immunity=20;r.nextRoute=0
+          framesFor(2)
         }
         if(r.doors){
           stand(...r.doors[0]);framesFor(22)
@@ -459,11 +502,21 @@ async function run(){
         stand(...r.chest.position.toArray());check(r.treasure,'missing chest')
         // End any timed pickup before testing each star's own contact area.
         r.time+=46;framesFor(2)
+        if(n===1){
+          // Random supplies may be near the keys. Test their full duration
+          // before visiting the key positions and finishing the star hunt.
+          stand(-2.1,0,-3.92);stand(.46,.669,-5.8);stand(-2.1,0,5.1)
+          check(r.journey.count===3&&!G.won&&r.seekingKeys,'key mission before full stars')
+          $('gateGuide').click()
+        }
         for(const i of [6,1,9,3,8,7,0,5,4,2,19,13,16,14,10,18,17,15,11,12]){
           const [name,x,y,z]=r.spots[i]
           if(!r.items[i].taken)stand(x,y,z)
           check(r.items[i].taken,'missed '+name)
           if(r.stars<20){
+            // A third incidental relic pickup points to the exit. Keep
+            // collecting the remaining stars for this optional objective.
+            if(r.seekingKeys)$('gateGuide').click()
             check(G.phase==='play'&&r.target>=0&&!r.items[r.target].taken&&r.turn.every(Number.isFinite),'wrong next star '+name)
             check($('starCount').textContent===r.stars+' / 20','count display')
           }
@@ -483,13 +536,33 @@ async function run(){
             }
           }
         }
-        check(r.stars===20&&G.won&&(n===20?G.phase==='end'&&!$('runNext').hidden:G.phase==='play'&&!!r.junction),'completion')
+        check(r.stars===20&&!G.won&&!r.junction&&G.phase==='play','stars must not finish the stage')
+        check(r.trail.visible&&r.seekingKeys,'missing relic route after full stars')
+        $('starGuide').click()
+        $('gateGuide').click()
+        check(r.trail.visible&&r.seekingKeys,'full stars must guide to remaining relics or the gate')
+        const s=r.journey
+        for(const key of s.keys)if(key.obj.visible)stand(key.x,key.y,key.z)
+        check(s.count===3&&!G.won&&!r.junction,'need three relics and a separate gate crossing')
+        check($('starGuide').querySelector('b').textContent.startsWith('密道'),'missing portal route')
+        stand(...s.gates[0]);framesFor(25)
+        check(r.stars===20&&r.gateClear&&G.won&&(n===20?G.phase==='end'&&!$('runNext').hidden:G.phase==='play'&&!!r.junction),
+          'completion '+JSON.stringify([s.gates[0],playerPos.toArray(),G.phase,G.grounded,r.stars,r.gateClear,s.count]))
         const record=runSoloData.read(n)
         check(record.stars===20&&record.roam20Best>0&&record.won,'record')
         if(n===1)check(record.homeRoutes===3&&r.routes.join(',')==='2,3','both missions in one run')
         if(n===20)goMenu()
       },n)
-      if(n<20){await p.evaluate(jumpExit,[0,30]);await p.evaluate(()=>framesFor(2))}
+      if(n<20){
+        await p.evaluate(jumpExit,[0,30])
+        await p.evaluate(()=>{
+          // jumpExit has verified the carried bonus. Expire it before the
+          // first frame so magnets can't grab stars during the spawn checks.
+          const r=runState()
+          if(r.carry?.gift)r.time+=46
+          framesFor(2)
+        })
+      }
     }
     assert.deepEqual(errors,[])
     console.log('PASS formal 20-level campaign, route, items, bosses, shared controls, record and progression')

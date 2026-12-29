@@ -78,10 +78,17 @@ async function followHome(p,fps,preview){
       drive(-2.7,1.07,1);drive(-1.1,.19);drive(-1.8,.25);drive(-2.24,-1.66,1)
       drive(-.5,-2.3);drive(-1.66,-2.94);drive(-1.66,-4.6);drive(-1.51,-5.21)
       drive(-2.87,-5.88,1);drive(-1.51,-5.21);drive(.46,-5.21)
-      // Both sofas. Finish on the coffee table.
+      // Both sofas and the final star on the coffee table.
       drive(.46,-5.8,1);drive(1.35,-5.82);drive(2.69,-6.1,2);drive(.46,-5.8,1);drive(.3,-3.9,1)
+      if(!preview){
+        if(r.stars!==20||r.house.count!==3||G.won||r.junction||runSoloData.read(1).won)
+          throw Error('20 stars and 3 keys must still require the TV circle '+JSON.stringify(log))
+        const [x,,z]=r.house.gates[0]
+        drive(x,z)
+        for(let i=0;i<fps*.8&&!r.junction;i++)frame()
+      }
       return {fps,climbed,keys:r.house.count,missing:r.spots.filter((_,i)=>!r.items[i].taken),log,
-        ok:G.won&&r.stars===20&&(preview?G.phase==='end'&&$('runNext').hidden:G.phase==='play'&&!!r.junction)}
+        ok:G.won&&r.stars===20&&(preview?G.phase==='end'&&$('runNext').hidden:G.phase==='play'&&!!r.junction&&!!r.gateClear)}
     },[fps,preview])
     assert(result.ok&&result.climbed&&!result.missing.length,JSON.stringify(result))
     if(!preview)assert.equal(result.keys,3,'all Home keys on the continuous route @'+fps)
@@ -139,8 +146,8 @@ function jumpExit(index,fps){
   }finally{release()}
 }
 
-// Both ways to clear a stage use the same four forks. When one side ends,
-// the next jump must lead to the unfinished side before the merge can open.
+// The first fork needs all 20 Home stars to offer a choice. Later forks
+// open after the previous routes rejoin.
 const leftFirst=[1,2,4,3,5,6,7,9,8,10,11,12,14,13,15,16,17,18,19,20]
 const rightFirst=[1,3,5,2,4,6,8,10,7,9,11,13,15,12,14,16,18,17,19,20]
 const forks={1:[2,3],6:[7,8],11:[12,13],16:[17,18]}
@@ -159,7 +166,7 @@ async function takeExit(p,order,i,fps,targets=forks[order[i]]||[order[i+1]]){
 }
 
 // ROAM_ONLY=1 runs just the formal campaign. Exercise the actual 20-star
-// completion path twice, independently of the classic flag-pole routes.
+// and portal route twice, independently of the classic flag-pole routes.
 async function formalRoutes(p){
   for(const fps of [30,60]){
     await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
@@ -237,32 +244,34 @@ async function formalRoutes(p){
           }
           check(taken(),'approach '+name)
         }
-        check(walks>0&&r.items.every(s=>s.taken)&&r.stars===20&&G.won,'completion')
-        const best=runSoloData.read(n)
-        check(best.won&&best.stars===20&&best.roam20Best>0,'record')
-        if(n===20){
-          check(G.phase==='end'&&!r.junction&&!$('runNext').hidden,'finale')
-          goMenu()
-        }
+        check(walks>0&&r.items.every(s=>s.taken)&&r.stars===20,'star route')
+        check(!G.won&&!r.junction&&G.phase==='play'&&!runSoloData.read(n).won,'stars alone cannot finish')
         return [r.name,walks,drops]
       },[n,fps])
+      await p.evaluate(secretStage,[n,fps,leftFirst.slice(0,i+1),false,true])
       if(n<20)await takeExit(p,leftFirst,i,fps)
+      else await p.evaluate(()=>{
+        if($('runNext').hidden)throw Error('missing finale')
+        goMenu()
+      })
       console.log('PASS formal',n,fps,'FPS; map, walking approaches, isolated landings:',...result)
     }
   }
 }
 
-// On the formal map the three keepsakes are a separate win condition. Walk
-// into the ground-level entrance on every course, not just the high exit.
-function secretStage([n,fps,cleared,high]){
+// The campaign needs all three keepsakes and a physical landing in a gate.
+// Full-star runs can already have picked up a subset while exploring.
+function secretStage([n,fps,cleared,high,starsCollected=false]){
   const r=runState(),s=r.journey,p=playerPos,dt=1/fps
   const prior=runSoloData.read(n),returning=n===1&&cleared.length>1
+  const fullHome=n===1&&(high||returning)
+  const full=starsCollected||fullHome
   const check=(ok,msg)=>{if(!ok)throw Error('Secret '+n+' @'+fps+' '+msg+' '+JSON.stringify({
     pos:p.toArray(),keys:s?.count,phase:G.phase,stars:r.stars,time:r.time
   }))}
-  check(r.number===n&&r.enhanced&&r.explore&&!r.team&&!r.preview&&s?.count===0&&
-    s.keys.length===3&&r.stars===0&&!!prior.won===returning,'fresh stage')
-  if(returning)check(prior.homeRoutes===2&&prior.stars===20&&prior.roam20Best>0,'return from Rainforest')
+  check(r.number===n&&r.enhanced&&r.explore&&!r.team&&!r.preview&&
+    s?.keys.length===3&&!!prior.won===returning,'stage')
+  if(returning)check(prior.homeRoutes===1&&prior.stars<20&&!prior.roam20Best,'return from Office')
   function tick(){
     HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt);updateCamera(dt)
     check(!frameErrorShown&&!r.loss,'frame')
@@ -293,12 +302,27 @@ function secretStage([n,fps,cleared,high]){
     }
     return false
   }
-  tick()
-  pressJump()
-  for(let i=0;i<fps*1.6;i++){
+  if(!starsCollected){
+    check(s.count===0&&r.stars===0,'fresh stage')
     tick()
-    if(i===2)check(!G.grounded,'spawn jump')
-    if(i>2&&G.grounded)break
+    pressJump()
+    for(let i=0;i<fps*1.6;i++){
+      tick()
+      if(i===2)check(!G.grounded,'spawn jump')
+      if(i>2&&G.grounded)break
+    }
+  }
+  function pending(){
+    check(!G.won&&G.phase==='play'&&!r.junction&&!r.gateClear&&
+      !!runSoloData.read(n).won===returning&&runSoloData.read(n).homeRoutes===prior.homeRoutes,'premature unlock')
+    if(full)check(r.stars===20,'stars lost before the gate')
+  }
+  if(fullHome){
+    // The continuous route above tests 20 actual pickups with all keys.
+    // Here fill the counter first, then walk through key counts 0, 1, 2, 3.
+    check(s.count===0,'zero keys before last star')
+    for(let i=0;i<20;i++)if(!r.items[i].taken)HomeRun.resolvePickup('star',i,true)
+    pending()
   }
   const [x,y,z]=s.gates[high?1:0]
   const inside=()=>G.grounded&&!G.climb&&Math.abs(p.y-y)<.09&&Math.hypot(p.x-x,p.z-z)<.395
@@ -306,18 +330,22 @@ function secretStage([n,fps,cleared,high]){
   check(s.gates[0][1]<=s.gates[1][1]&&Math.abs(supportHeight(x,z,y+.06,true)-y)<.065,'entrance surface')
   for(const [i,k] of s.keys.entries()){
     const taken=()=>!k.obj.visible
+    if(starsCollected&&taken())continue
+    const before=s.count
     // At home key positions are display heights above a drawer, sofa and fridge.
     const floor=n===1?[0,.669,0][i]:k.y
     check(!taken()&&approach(k.x,floor,k.z,taken,n===1?[1.14,1.02]:[.94,.68]),'approach '+k.name)
-    check(s.count===i+1&&G.phase==='play','collect '+k.name)
+    check(s.count===before+1,'collect '+k.name)
+    pending()
     if(s.count===2){
       check(enter(),'walk to locked gate')
       for(let j=0;j<fps*.8;j++)tick()
-      check(G.phase==='play'&&inside()&&s.count===2,'locked gate')
+      check(inside()&&s.count===2,'locked gate')
+      pending()
     }
   }
-  check(s.count===3&&!inside()&&G.phase==='play'&&!r.junction&&
-    !!runSoloData.read(n).won===returning&&runSoloData.read(n).homeRoutes===prior.homeRoutes,'not won on pickup')
+  check(s.count===3&&!inside(),'approach after three keepsakes')
+  pending()
   check(enter(),'walk into open entrance')
   const entered=r.time
   for(let i=0;i<fps*.8&&G.phase==='play'&&!r.junction;i++){
@@ -326,34 +354,16 @@ function secretStage([n,fps,cleared,high]){
   }
   const held=r.time-entered
   check(held>=.65-.001&&held<=.65+dt+.001,'hold '+held)
-  check(G.won&&r.stars<20&&r.gateClear===(s.reward||'magnet'),'secret win')
+  check(G.won&&(full?r.stars===20:r.stars<20)&&r.gateClear===(s.reward||'magnet'),'secret win')
   check(n===20?G.phase==='end'&&!r.junction:G.phase==='play'&&!!r.junction,'junction or finale')
   const record=runSoloData.read(n),all=runSoloData.records()
   const best=Math.max(prior.stars||0,r.stars)
-  check(record.won&&record.stars===best&&record.roam20Best===prior.roam20Best&&all[n]?.won&&
-    all[n].stars===best&&all[n].roam20Best===prior.roam20Best,'secret preserves best stars and full-clear time')
+  check(record.won&&record.stars===best&&all[n]?.won&&all[n].stars===best,'secret saves best stars')
+  check((full?record.roam20Best>0:!record.roam20Best)&&all[n].roam20Best===record.roam20Best,'full-clear time')
   check(Object.keys(all).length===cleared.length&&cleared.every(i=>all[i]?.won),'phantom or missing clears '+Object.keys(all))
   for(const [merge,a,b] of [[6,4,5],[11,9,10],[16,14,15],[19,17,18]]){
     check(runSoloData.canPlay(merge)===!!(all[a]?.won&&all[b]?.won),'join prerequisites '+merge)
   }
-}
-
-// The continuous run above tests real star contact. Here use the game's
-// pickup resolver to isolate 20 stars without accidentally crossing a key.
-function starsWithoutKeys(fps){
-  const r=runState()
-  if(r.number!==1||r.journey.count||r.stars||r.junction)throw Error('fresh Home star mission')
-  // Record a real, nonzero 20-star time. Ignore any stars taken at spawn.
-  for(let i=0;i<fps*.25;i++){
-    const dt=1/fps
-    HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt);updateCamera(dt)
-  }
-  for(let i=0;i<20;i++){
-    if(r.items[i].taken)continue
-    if(r.junction)throw Error('premature star unlock at '+i)
-    HomeRun.resolvePickup('star',i,true)
-  }
-  if(!G.won||!r.junction||r.gateClear||r.stars!==20||r.journey.count)throw Error('star-only clear')
 }
 
 async function checkHomeMissions(p,mask,cleared){
@@ -377,21 +387,19 @@ async function secretRoutes(p){
     await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
     for(const [i,n] of order.entries()){
       const cleared=order.slice(0,i+1)
-      if(i===0&&alternate)await p.evaluate(starsWithoutKeys,fps)
-      else await p.evaluate(secretStage,[n,fps,cleared,false])
+      await p.evaluate(secretStage,[n,fps,cleared,i===0&&alternate])
       if(n===20)break
       if(i===0){
-        await checkHomeMissions(p,alternate?2:1,cleared)
-        await takeExit(p,order,i,fps,[order[1]])
-      }else if(i===2){
-        // Completing 2 → 4 or 3 → 5 cannot skip the other Home mission.
+        await checkHomeMissions(p,alternate?3:1,cleared)
+        await takeExit(p,order,i,fps,alternate?[2,3]:[2])
+      }else if(i===2&&!alternate){
+        // Completing 2 → 4 cannot skip the other Home mission.
         await takeExit(p,[n,1],0,fps)
-        await checkHomeMissions(p,alternate?2:1,cleared)
-        if(alternate)await p.evaluate(secretStage,[1,fps,cleared,true])
-        else await p.evaluate(starsWithoutKeys,fps)
+        await checkHomeMissions(p,1,cleared)
+        await p.evaluate(secretStage,[1,fps,cleared,false])
         await checkHomeMissions(p,3,cleared)
         await takeExit(p,[1,order[3]],0,fps,[order[3]])
-        console.log('PASS Home mission, jump back and unlock the missing branch',alternate?'stars first':'keys first',fps,'FPS')
+        console.log('PASS Home mission, jump back and unlock the missing branch',fps,'FPS')
       }else await takeExit(p,order,i,fps)
     }
     console.log('PASS secret',alternate?'high home gate and all right-hand jumps':'all 20 low entrances, locks, dwell, records, left-hand jumps and rewards',fps,'FPS')
