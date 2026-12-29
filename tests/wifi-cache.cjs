@@ -229,8 +229,13 @@ async function main() {
       }finally{await ctx.close()}
       return decoded;
     });
-    assert.equal(narration.length,176,"expected all offline narration clips");
-    assert.equal(narration.filter(id=>id.startsWith("menu")).length,41);
+    const maps=await fresh.evaluate(()=>Object.keys(stationMaps).sort());
+    assert.equal(maps.length,20);
+    assert.deepEqual(narration.filter(id=>id.startsWith("menuMap_")).sort(),maps.map(id=>"menuMap_"+id));
+    // The former generic pick prompt may be kept for older screens.
+    const required=narration.filter(id=>id!=="menuMapPick");
+    assert.equal(required.length,175+maps.length,"expected all offline narration clips");
+    assert.equal(required.filter(id=>id.startsWith("menu")).length,40+maps.length);
     for(const id of ["hide","wait","seek","incoming","found","caught","battle","kill","down","revive",
         "minute","overtime","shield","speed","fireUp","invisible","heal","grenades","throw","victory","loss","draw"])
       assert(narration.includes(id),"missing match narration "+id);
@@ -283,16 +288,46 @@ async function main() {
     const expectVoice=async(selector,id)=>{
       const n=await fresh.evaluate(()=>voiceLog.started.length);
       await fresh.tap(selector,{timeout:6000});
-      await fresh.waitForFunction(n=>voiceLog.started.length>n,n,{timeout:4000});
+      try{
+        await fresh.waitForFunction(n=>voiceLog.started.length>n,n,{timeout:4000});
+      }catch(e){
+        console.error("Missing voice",selector,id,errors,await fresh.evaluate(()=>({
+          game:$("menuWrap").dataset.homeGame,tab:document.querySelector(".homeGrid").dataset.view,
+          audio:audioCtx?.state,previous:voiceLog.started.slice(-3),visible:!document.hidden
+        })));
+        throw e;
+      }
       assert.deepEqual(await fresh.evaluate(n=>voiceLog.started.slice(n),n),[id],selector);
     };
     const game=name=>'#gameShelf [data-game="'+name+'"]';
     const tab=n=>'#menuWrap nav [data-page="'+n+'"]';
     await expectVoice(game("battle")+" svg","menuBattleFun");
+    // Browsing categories should only announce the menu. The battle catalogue
+    // offers every map, so check each actual selection against its audio offset.
+    await expectVoice(tab(2),"menuMapsFun");
+    await expectVoice("#catalogShuffle","menuRoll");
+    await expectVoice('#mapFilters [data-filter="all"]',"menuMaps");
+    for(const id of maps){
+      const pick='#mapChips [data-map="'+id+'"]';
+      await expectVoice(pick,"menuMap_"+id);
+      assert.equal(await fresh.getAttribute(pick,"aria-pressed"),"true",pick);
+    }
+    // Same-frame changes cancel superseded map names before they can speak.
+    const beforeMap=await fresh.evaluate(()=>{
+      const n=voiceLog.started.length;
+      for(const id of ["home","office2","taipei"]){
+        const pick=$("mapChips").querySelector('[data-map="'+id+'"]');
+        MenuNarration.explain(pick);
+        pick.click();
+      }
+      return n;
+    });
+    await fresh.waitForFunction(n=>voiceLog.started.length>n,beforeMap,{timeout:4000});
+    assert.deepEqual(await fresh.evaluate(n=>voiceLog.started.slice(n),beforeMap),["menuMap_taipei"]);
     await expectVoice(game("hide"),"menuHideFun");
     await expectVoice(tab(1),"menuSoloFun");
     await expectVoice("#classicMapChange","menuMapsFun");
-    await expectVoice('#classicMapPicker [data-map="office2"]',"menuMapPick");
+    await expectVoice('#classicMapPicker [data-map="office2"]',"menuMap_office2");
     // First “小白大冒險，全力衝刺吧！”, then “小白，跳起來收集星星！”.
     const adventure=game("adventure"),beforeRun=await fresh.evaluate(()=>voiceLog.started.length);
     await expectVoice(adventure,"menuRunFun");
@@ -305,6 +340,13 @@ async function main() {
     await expectVoice('#runHeroCards [data-hero="3"]',"menuStar");
     await expectVoice('#runHeroCards [data-hero="0"]',"menuWhite");
     await expectVoice(tab(2),"menuMaps");
+    // Adventure uses numbered courses rather than station IDs. Selecting a
+    // course also changes the visible tab; its name must still be heard once.
+    await expectVoice('#runMapList [data-course="19"]',"menuMap_mugen");
+    await expectVoice("#runStage","menuMapsFun");
+    await expectVoice('#runStagePicker [data-course="7"]',"menuMap_taipei");
+    assert.equal(await fresh.getAttribute("#runStage","value"),"7");
+    console.log("PASS 20 offline map names, browsing, shuffle, rapid picks and adventure courses");
     await expectVoice(tab(3),"menuRecordsFun");
     await expectVoice("#mpEmojiBtn","menuEmoji");
     await expectVoice(tab(0),"menuMultiFun");
