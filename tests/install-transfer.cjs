@@ -71,7 +71,12 @@ async function run(){
     assert.match(rows[1],/1-3\s+雨林遺跡/)
     assert.match(rows[2],/1-5\s+楊梅夜市/)
     assert.match(rows[2],/20 星最快 95\.0 秒/)
-    assert.deepEqual(await app.evaluate(()=>[runSoloData.progress().n,...[2,3,4,5,6].map(n=>runSoloData.canPlay(n))]),[2,true,true,false,true,false])
+    // On a second phone, resume on the last cleared island and jump to the
+    // unfinished branch. Never drop the player into a new map from the menu.
+    assert.deepEqual(await app.evaluate(()=>{
+      const {n,junction}=runSoloData.progress()
+      return [n,junction?.from,runSoloData.exits(n),...[2,3,4,5,6].map(i=>runSoloData.canPlay(i))]
+    }),[5,5,[2],true,true,false,true,false])
     assert(await app.evaluate(()=>!runSoloData.read().slot&&!runSoloData.continuation(2)&&!playerBook.readSlots()[0]))
     assert.notEqual(await source.evaluate(()=>playerBook.token()),await app.evaluate(()=>playerBook.token()))
     assert(await app.locator('#lobbyHub').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.lastElementChild.id==='mpChatWrap'))
