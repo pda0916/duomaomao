@@ -343,7 +343,7 @@ async function frozenAmmo(p){
   return p.evaluate(async()=>{
     const r=runState(),ammo=r.ammo
     for(let i=0;i<4;i++)await new Promise(requestAnimationFrame)
-    if(!r.waiting||r!==runState()||r.ammo!==ammo)throw Error('Timer changed while waiting')
+    if(!r.waiting||r!==runState()||r.ammo!==ammo)throw Error('Ammo changed while waiting')
     return ammo
   })
 }
@@ -446,15 +446,17 @@ async function test(desk,a,b){
       if(d)window.shotHeading=Math.atan2(d.x,d.z)
     },{once:true})
     const r=runState()
-    return {face:player.group.rotation.y,expiry:r.time+r.ammo}
+    return {face:player.group.rotation.y,ammo:r.ammo,label:r.counter.textContent}
   })
+  assert.equal(before.ammo,30)
+  assert.match(before.label,/^30\s*發$/)
   await a.touchscreen.tap(width*.91,height*.29)
   await tap(a,'btnAction')
   await wait(a,()=>Number.isFinite(window.shotHeading))
   const heading=await a.evaluate(()=>window.shotHeading)
   assert(Math.cos(before.face-heading)<Math.cos(.25),'Expected a sideways shot')
-  const expiry=await a.evaluate(()=>runState().time+runState().ammo)
-  assert(Math.abs(expiry-before.expiry)<.05,'Firing must not deduct a round from the timer')
+  assert.equal(await a.evaluate(()=>runState().ammo),29,'One shot must spend exactly one round')
+  assert.match(await a.evaluate(()=>runState().counter.textContent),/^29\s*發$/)
   await both(p=>p.waitForFunction(([id,heading])=>{
     const g=id===RunCrew.room.me?player.group:scene.getObjectByName('run-friend-'+id)
     return g?.visible&&Math.cos(g.rotation.y-heading)>Math.cos(.14)
@@ -489,18 +491,17 @@ async function test(desk,a,b){
   await both(p=>wait(p,()=>!runState().items[6].obj.visible))
   assert.deepEqual(await both(p=>p.evaluate(()=>runState().stars)),[0,1])
 
-  // Reverse the order for can #2. The host gains 30 seconds exactly once.
+  // Running and jumping cost nothing. The host wins can #2 exactly once.
+  assert.equal(await a.evaluate(()=>runState().ammo),29)
   await Promise.all([stand(b,-3.68,2.39,-5.96),stand(a,-2.35,2.39,-5.96)])
   await wait(b,()=>!!window.releaseClaim)
   await stand(a,-3.02,2.39,-5.96)
-  await wait(a,expiry=>runState().time+runState().ammo>expiry+29,expiry)
+  await wait(a,()=>runState().ammo===59)
   await b.evaluate(()=>window.releaseClaim())
   await both(p=>wait(p,()=>!runState().pickups[1].obj.visible))
-  assert.equal(await b.evaluate(()=>runState().ammo),0)
-  const extended=await a.evaluate(()=>runState().time+runState().ammo)
-  assert(Math.abs(extended-expiry-30)<.05,'Second can must extend the host timer by 30 seconds')
+  assert.deepEqual(await both(p=>p.evaluate(()=>runState().ammo)),[59,0])
   await standPair(a,b,-2.35,-3.35,2.8,-14.99)
-  await wait(b,()=>runState().ammo>0)
+  await wait(b,()=>runState().ammo===30)
   await both(p=>wait(p,()=>runState().pickups.every(s=>!s.obj.visible)))
   console.log('PASS contested star and can, exclusive rewards, shared patrol removal')
 
@@ -522,7 +523,7 @@ async function test(desk,a,b){
   await wait(a,id=>RunCrew.room.out.includes(id)&&!scene.getObjectByName('run-friend-'+id)?.visible,others.me)
   await stand(a,-3.35,2.8,-14.99)
   const spectator=await frozenAmmo(b)
-  assert(spectator>0&&spectator<=30,'Spectator keeps only their own pickup')
+  assert.equal(spectator,30,'Spectator keeps only their own pickup')
   assert(await a.evaluate(()=>Math.hypot(playerPos.x+3.35,playerPos.z+14.99)<.02),
     'A spectator must not displace the active player on the checkpoint')
   assert.deepEqual(await both(p=>p.evaluate(()=>[runState().stars,runState().items[6].obj.visible])),[[0,false],[1,false]])
@@ -535,15 +536,14 @@ async function test(desk,a,b){
   assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[result.points,result.points])
   assert.deepEqual(await both(readSolo),solo)
   const carried=await both(frozenAmmo)
-  assert.equal(carried[1],spectator)
-  assert(carried[0]>carried[1]&&carried[0]<=60)
+  assert.deepEqual(carried,[59,spectator])
   console.log('PASS three falls to spectator, teammate finishing jump, identical scores, no solo writes')
 
   assert(await b.isDisabled('#runNext'))
   assert(await b.isHidden('#runBackRoom'))
   await tap(a,'runNext')
   await both(p=>wait(p,()=>RunCrew.room?.phase==='loading'&&runState()?.number===2&&runState().prepared))
-  assert.deepEqual(await both(frozenAmmo),carried,'Each timer must survive settlement and loading')
+  assert.deepEqual(await both(frozenAmmo),carried,'Each ammo count must survive settlement and loading')
   await b.evaluate(()=>window.releaseOffice())
   await both(p=>playing(p,2))
   await Promise.all([separated(a,others.me),separated(b,me)])
@@ -552,13 +552,13 @@ async function test(desk,a,b){
   for(const [i,p] of [a,b].entries()){
     await wait(p,()=>runState().time>.1)
     const next=await p.evaluate(()=>[currentBase,runState().score,runState().lives,runState().foes[0].obj.visible,
-      runState().time+runState().ammo])
+      runState().ammo])
     assert.equal(next[0],'office2')
     assert.equal(next[1],result.points)
     assert(next[2]>0&&next[3])
-    assert(Math.abs(next[4]-carried[i])<.05,'Countdown resumes only after both players are ready')
+    assert.equal(next[4],carried[i],'Next stage keeps each player’s exact remaining rounds')
   }
-  console.log('PASS individual rapid-fire timers, spectator and loading freeze, next-stage carry')
+  console.log('PASS individual 30-round pickups, shot cost, spectator and loading freeze, next-stage carry')
   const officeGoal=await a.evaluate(()=>runState().arch.position.toArray())
   const [,secondContact]=await Promise.all([
     stand(a,officeGoal[0]+.94,officeGoal[1],officeGoal[2]+.88),jumpToFlag(b)

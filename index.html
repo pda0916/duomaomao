@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-444" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-445" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-444">
+<meta name="build-version" content="1219-445">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -578,7 +578,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-444","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-445","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -592,7 +592,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-444").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-445").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1470,13 +1470,13 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
     <article class="gameBrief">
       <div class="gameGoal"><b>★ 收集星星</b><span>跳上終點旗桿過關</span></div>
       <dl><dt>跳躍</dt><dd>連按兩下二段跳，貼牆按爬</dd>
-      <dt>射擊</dt><dd>撿子彈可連發 30 秒，時間能累加</dd>
+      <dt>射擊</dt><dd>每罐 30 發，按住連射，剩彈可跨關</dd>
       <dt>加命</dt><dd>每 20 顆星或 1 萬分加 1 命</dd></dl>
       <details><summary>闖關技巧</summary><dl>
       <dt>小鬼</dt><dd>綠鬼會跳、藍鬼會飛、黃鬼衝刺、紅鬼發射火球。紫鬼要打 3 下。</dd>
       <dt>浮板</dt><dd>綠板上下移動，橙板踩上 2 秒後消失。雙箭頭指示移動方向。</dd>
-      <dt>尋寶</dt><dd>找勾勾旁的金星小路。禮盒可加 1 命、5 顆加命星或 30 秒連發。</dd>
-      <dt>魔王</dt><dd>第 5 關起每關都有魔王，第 10 關挑戰小叮噹。紅圈縮小時跳開，擊敗魔王可獲得 30 秒連發並解鎖旗桿。</dd>
+      <dt>尋寶</dt><dd>找勾勾旁的金星小路。禮盒可加 1 命、5 顆加命星或 30 發子彈。</dd>
+      <dt>魔王</dt><dd>第 5 關起每關都有魔王，第 10 關挑戰小叮噹。紅圈縮小時跳開，沒子彈也能慢速射擊。擊敗魔王可補 30 發並解鎖旗桿。</dd>
       <dt>重生</dt><dd>還有命就從勾勾復活，命用完可從本關起點重玩，恢復 3 條命。</dd>
       <dt>旗桿</dt><dd>跳起來落在金圈，彈起後推向旗桿。第一次碰得越高，分數越高。</dd>
       </dl></details>
@@ -1609,7 +1609,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-444</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-445</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -24516,7 +24516,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-444";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-445";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -29897,7 +29897,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-444）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-445）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -37303,16 +37303,16 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-444" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-444" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-444" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-444" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-444">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-444" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-444" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-444" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-445" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-445" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-445" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-445" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-445">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-445" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-445" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-445" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-444" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-445" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -37321,7 +37321,7 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-444";
+  var BUILD="1219-445";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

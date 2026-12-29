@@ -4,7 +4,8 @@
   "use strict";
   if(window.HomeRun)return;
   const {courses,last,total,startingLives,read,save,continuation,progress:soloProgress}=runSoloData;
-  const starsPerLife=20,refillSeconds=30;
+  const starsPerLife=20,roundsPerRefill=30;
+  const ammoReward="子彈 +"+roundsPerRefill+" 發";
   const poleHeight=3.6,maxFlagScore=5000,scorePerLife=10000;
   const gold=[0xffb425,0xffef83,0xffffff],aqua=[0x64ecd5,0xd9faff,0xffffff];
   let level=null;
@@ -45,7 +46,7 @@
       box.innerHTML='<div class="gameBrief"><b>1-1　我家 · 橫向試玩</b><br>向右跑，上下推搖桿可走進前後兩條路。按跳躍再按一次就能二段跳。從上方踩小鬼，或繞到牠背後。<br>走進藍色風道會滑到客廳。沿途收集十顆星，跳落沙發上的金圈，彈起後往右推，碰到旗桿就過關。<br>這次試玩不會改變正式進度。</div>';
       return;
     }
-    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。'+(level.team?'<br>全隊同畫面，跑太遠會等隊友。隊友會互相推擠，星星和子彈先撿先得。':'')+'<br>每罐加 '+refillSeconds+' 秒，剩餘時間帶到下一關。輕點瞄準，滑動視角或閒置 2 秒回正。點按單發，按住發射鍵或 E 連發，拖曳發射鍵微調。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>跳起來落在床面才會彈，落在金圈彈得最高。彈起後推向旗桿。空中不能連跳，第一次碰桿就計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，'+(level.team?'全隊命用完從第一關重來。':'命用完可從本關起點重玩，恢復 '+startingLives+' 條命。')+'</div>';
+    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。'+(level.team?'<br>全隊同畫面，跑太遠會等隊友。隊友會互相推擠，星星和子彈先撿先得。':'')+'<br>每罐補 '+roundsPerRefill+' 發，剩餘子彈可累加並帶到下一關。輕點瞄準，滑動視角或閒置 2 秒回正。點按單發，按住發射鍵或 E 連發，拖曳發射鍵微調。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>跳起來落在床面才會彈，落在金圈彈得最高。彈起後推向旗桿。空中不能連跳，第一次碰桿就計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，'+(level.team?'全隊命用完從第一關重來。':'命用完可從本關起點重玩，恢復 '+startingLives+' 條命。')+'</div>';
     const balance=document.createElement("b");
     balance.textContent="累計 "+level.score+" 分　★ "+(level.credit+level.stars)%starsPerLife+" / "+starsPerLife;
     box.firstElementChild.append(document.createElement("br"),balance);
@@ -1301,7 +1302,7 @@
     setupCourse(r,{
       start:[8.43,.86,7.53],goal:[-.72,deck,3.66],chest:[-4.79,deck,-6.95],
       checks:[[8.43,roof,4.01],[8.43,roof,-3.4],[5,deck,-6.92],[-.73,deck,-6.9]],
-      hints:["跳上浮板，走到木箱再按爬","沿屋脊射擊，走到箭頭左轉","二段跳到樓梯，再往上走","沿天橋左轉，補充連發時間","二段跳上排風口的浮板，再往車頭跑"],
+      hints:["跳上浮板，走到木箱再按爬","沿屋脊射擊，走到箭頭左轉","二段跳到樓梯，再往上走","沿天橋左轉，補充子彈","二段跳上排風口的浮板，再往車頭跑"],
       stars:[[8.43,1.49,5.92],[8.43,roof,3.3],[8.43,roof,.13],[8.43,roof,-3.38],[5,.72,-3.38],
         [5,deck,-6.9],[2.51,deck,-6.9],[-.73,deck,-4.18],[-.73,3.24,-1.53],[-.73,deck,.95]],
       ammo:[[8.43,.86,7.21],[8.43,roof,3.28],[8.43,roof,-2.57],[5,deck,-6.9],[-.73,deck,-6.9],[-.73,3.24,-1.53]],
@@ -1483,7 +1484,7 @@
       if(earned)r.lives++;
       label="加命星 +5"+(earned?"，+1 命":"");
     }else{
-      r.ammo+=refillSeconds;showAmmo(r);label="連發 +30 秒";
+      refillAmmo(r);label=ammoReward;
     }
     hud();tip("隱藏禮盒！"+label,2.1);
     burst(item.obj.position.clone(),gold,19,1.2);
@@ -1518,12 +1519,11 @@
     if(!hp){
       b.obj.visible=b.marker.visible=b.active=false;
       r.arch.visible=r.finishPad.obj.visible=true;
-      r.ammo+=refillSeconds;
-      showAmmo(r);
+      refillAmmo(r);
       burst(b.obj.position.clone(),gold,32,1.65);
       pulse(r,b.obj.position,0xffd43e);
       if(!window.DetailAudio?.cue?.("chest",1))sfxFound();
-      tip("擊敗"+b.name+"！連發 +30 秒，跳向旗桿",2.6);
+      tip("擊敗"+b.name+"！"+ammoReward+"，跳向旗桿",2.6);
     }
     bonusLabel();
   }
@@ -1914,7 +1914,8 @@
     root.name="home-run-"+number;
     // Keep patrols, side paths and moving platforms on their original timing.
     level={root,previous,office,number,difficulty:number>10?number-1:number,carry,name,team,freePick,waiting:!!team,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
-      ammo:Number.isFinite(carry?.ammo)?Math.max(0,carry.ammo):0,
+      // Old saves stored fractional seconds. Carry over the number players saw.
+      ammo:Number.isFinite(carry?.ammo)?Math.max(0,Math.ceil(carry.ammo)):0,
       shots:[],shotKills:0,fireAt:0,warningAt:0,airTime:0,
       lives:carry?.lives??startingLives,credit:carry?.credit??0,score:carry?.score??0,flagScore:0,pole:null,bonusFor:0,stomps:0,
       treasure:false,checkpoint:office?[0,1,0]:[-3,3.42,26.1],at:0,shown:new Set(),slot:read().slot,tip:0};
@@ -1994,7 +1995,7 @@
       text=(r.flagScore===maxFlagScore?"登頂":"旗桿")+" +"+r.flagScore+" 分　·　累計 "+r.score+" 分\n"+text;
       text+="\n"+current.toFixed(1)+" 秒　·　"+(saved?"最高 ★ "+best+"/10":"本次未能儲存");
       text+="\n"+(bonus?"獎勵 +"+bonus+" 命　":"")+"再 "+(scorePerLife-r.score%scorePerLife)+" 分或 "+(starsPerLife-carry.credit)+" 星 +1 命";
-      if(r.ammo)text+="　·　連發 "+Math.ceil(r.ammo)+" 秒";
+      if(r.ammo)text+="　·　剩 "+r.ammo+" 發";
     }else{
       text="累計 "+r.score+" 分　·　"+text+"\n從 1-"+r.number+" "+r.name+" 的起點重玩，恢復 "+startingLives+" 條命。";
     }
@@ -2027,7 +2028,7 @@
     const title=r.number===last?"全隊破關！":r.name+"・全隊過關！";
     endGame(won,won?title:"全隊生命用完了",
       (won?who+" 跳上旗桿　+"+points+" 分":"從第一關重新挑戰，每人 3 條命。")+"\n"+note+
-      (won?"\n累計 "+r.score+" 分　·　"+(r.number===last?"下一輪 ":"下一關 ")+r.lives+" 命"+(r.ammo?"　·　連發 "+Math.ceil(r.ammo)+" 秒":""):""));
+      (won?"\n累計 "+r.score+" 分　·　"+(r.number===last?"下一輪 ":"下一關 ")+r.lives+" 命"+(r.ammo?"　·　剩 "+r.ammo+" 發":""):""));
     return nextEntry(r);
   }
   // Co-located stars, refills and checkpoints can all be reached in one jump.
@@ -2572,17 +2573,19 @@
     r.counter=b.lastElementChild;
     showAmmo(r);
   }
+  function refillAmmo(r){
+    r.ammo+=roundsPerRefill;
+    showAmmo(r);
+  }
   function showAmmo(r){
     // Anyone reaching the arena can keep fighting even after the last
     // can is gone or when a teammate took every refill.
-    const seconds=Math.ceil(r.ammo)||(r.boss?.active?-1:0);
-    if(seconds===r.shownSeconds)return;
-    r.shownSeconds=seconds;
-    r.counter.textContent=seconds<0?"魔王戰":seconds+" 秒";
-    r.counter.previousElementSibling.textContent=seconds>0?"連發":"發射";
+    const freeShot=!r.ammo&&r.boss?.active;
+    r.counter.textContent=freeShot?"魔王戰":r.ammo+" 發";
+    r.counter.previousElementSibling.textContent=r.ammo?"連發":"發射";
     const button=$("btnAction");
-    button.classList.toggle("empty",!seconds);
-    button.classList.toggle("runLow",seconds>0&&seconds<=5);
+    button.classList.toggle("empty",!r.ammo&&!freeShot);
+    button.classList.toggle("runLow",r.ammo>0&&r.ammo<=5);
   }
   function supplies(r){
     const box=HomeRunArt.ammo();box.scale.setScalar(.78);
@@ -2612,7 +2615,7 @@
     const r=level;
     if(!canAim()||r.time<r.fireAt)return false;
     if(!r.ammo&&!r.boss?.active){
-      tip("撿藍色閃電罐，連發 +"+refillSeconds+" 秒",1.4);
+      tip("撿藍色閃電罐，"+ammoReward,1.4);
       tone(220,82,.05,"triangle",.12);
       return false;
     }
@@ -2634,6 +2637,11 @@
     r.fireAt=r.time+(r.ammo ? .18 : .34);
     r.bolt.position.copy(from);r.bolt.lookAt(aimVector.copy(from).add(dir));r.bolt.visible=true;
     r.shots.push({from,dir,blocked,start:r.time,travel:0});
+    // Charge the shooter once at launch, even if the shot misses or hits a wall.
+    if(r.ammo>0){
+      r.ammo--;
+      showAmmo(r);
+    }
     if(!blocked)r.team?.shoot(from,dir);
     combatSound("shot1",null,.40,1.12);
     tone(1080,190,.105,"triangle",.075);
@@ -2661,20 +2669,16 @@
       burst(item.obj.position.clone(),gold,11,.74);
       collect(r);
     }else{
-      r.ammo+=refillSeconds;
-      showAmmo(r);
+      refillAmmo(r);
       burst(item.obj.position.clone(),aqua,10,.8);
       if(pickupCue(r)){
         tone(360,680,.07,"triangle",.16);
         tone(710,1330,.12,"sine",.14,.065);
       }
-      if(r.tip<1||r.number<=2)tip("連發 +"+refillSeconds+" 秒，按住可連射",1.8);
+      if(r.tip<1||r.number<=2)tip(ammoReward+"，按住可連射",1.8);
     }
   }
-  function updateAmmo(r,p,dt){
-    // Only live play consumes the bonus. A fresh pickup contributes its full
-    // duration after this frame, even if the previous charge just expired.
-    if(r.ammo)r.ammo=r.ammo>dt+1e-8?r.ammo-dt:0;
+  function updateAmmo(r,p){
     for(const [index,{obj,y,hover}] of r.pickups.entries()){
       if(!obj.visible)continue;
       obj.position.y=hover+(r.reduced?0:.041*Math.sin(r.time*3));
@@ -2684,7 +2688,6 @@
       if(Math.hypot(p.x-obj.position.x,p.z-obj.position.z)>.51||Math.abs(p.y+.4-y)>.98)continue;
       pickup(r,"ammo",index);
     }
-    showAmmo(r);
     const shot=r.shots[0];
     if(!shot)return;
     // Sweep the whole segment travelled since the last frame. Direction
@@ -3112,7 +3115,7 @@
       p.y>=b.maxY&&p.x>=b.minX-.01&&p.x<=b.maxX+.01&&p.z>=b.minZ-.01&&p.z<=b.maxZ+.01))){
       lose(r);return;
     }
-    landing(r,dt);updateAmmo(r,p,dt);
+    landing(r,dt);updateAmmo(r,p);
     secretTick(r,p);
     for(const [i,s] of r.items.entries()){
       const m=s.obj;

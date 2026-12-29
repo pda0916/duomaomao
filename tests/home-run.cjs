@@ -229,11 +229,10 @@ async function run(){
         const {ammo,time,firedAt}=runState()
         return {ammo,time,firedAt,label:$('btnAction').innerText}
       })
-      const checkTimer=async (before,added=0)=>{
+      const checkRounds=async expected=>{
         const now=await meter()
-        const remaining=before.ammo+added-(now.time-before.time)
-        assert(Math.abs(now.ammo-remaining)<.05,'Expected seconds, not rounds '+JSON.stringify({before,now,added}))
-        assert.match(now.label,new RegExp('\\b'+Math.ceil(now.ammo)+'\\s*(秒|s)','i'))
+        assert.equal(now.ammo,expected,'Unexpected ammunition '+JSON.stringify(now))
+        assert.match(now.label,new RegExp('\\b'+expected+'\\s*發'))
         return now
       }
       const empty=await weapons()
@@ -244,26 +243,25 @@ async function run(){
       await touch('touchEnd')
       await step(3)
       assert.deepEqual(await weapons(),empty,'Firing while empty should not create a shot')
-      // Use both real pickup collisions. Staying on a can must only grant its 30 s once.
+      // Use both real pickup collisions. Staying on a can grants 30 rounds only once.
       const pickup=index=>p.evaluate(index=>{
         const {x,y,z}=runState().pickups[index].obj.position
         return [x,supportHeight(x,z,y+.1,true),z]
       },index)
-      const initialMeter=await meter()
       await homePosition(await pickup(0))
       await step(45)
-      const loaded=await checkTimer(initialMeter,30)
-      assert(loaded.ammo>29&&loaded.ammo<30)
+      const loaded=await checkRounds(30)
       await p.keyboard.press('Escape')
       assert((await step()).paused)
       await p.keyboard.press('e')
       await step(18)
       assert.deepEqual(await weapons(),empty,'Cannot shoot through the pause menu')
-      assert.deepEqual(await meter(),loaded,'Pause must freeze the firing timer')
+      assert.deepEqual(await meter(),loaded,'Pause must preserve ammunition')
       await p.keyboard.press('Escape')
       // Move left on the first bridge while the other thumb shoots.
       await homePosition([4.62,2.39,-5.96])
       await step(35)
+      await checkRounds(30)
       const aim=async index=>{
         const pt=await p.evaluate(index=>{
           const v=runState().foes[index].obj.position.clone()
@@ -281,6 +279,9 @@ async function run(){
       await p.touchscreen.tap(width*.91,height*.26)
       await p.keyboard.press('e')
       const heading=await checkLaunch()
+      await checkRounds(29) // A miss still uses one round.
+      await p.keyboard.press('e')
+      await checkRounds(29) // Cooldown rejected the second press.
       assert(Math.abs(delta(initial,heading))>.25,'Expected a sideways shot')
       await checkFacing(heading)
       await step(10)
@@ -295,7 +296,7 @@ async function run(){
       await step(22)
       await p.evaluate(()=>{MESH_COLLIDERS.pop()})
       assert.deepEqual(await weapons(),empty)
-      await checkTimer(loaded)
+      await checkRounds(28)
       const before=await step()
       const stick={...await target('joy'),id:1},left={...stick,x:Math.max(1,stick.x-58)}
       const button=await target('btnAction')
@@ -316,7 +317,7 @@ async function run(){
       await checkFacing(movingShot)
       await step(30)
       assert.deepEqual(await weapons(),{kills:1,shots:0,first:false,second:true})
-      await checkTimer(loaded)
+      await checkRounds(27)
       // Use E against the second patrol. Neither shot may count as a stomp.
       await homePosition([-1.4,2.8,-14.99])
       await step(35)
@@ -329,11 +330,10 @@ async function run(){
       assert.deepEqual(await weapons(),{kills:2,shots:0,first:false,second:false})
       assert.equal(await p.evaluate(()=>runState().bolt.visible),false)
       assert.equal(await p.evaluate(()=>runState().stomps),0)
-      const afterHits=await checkTimer(loaded)
+      await checkRounds(26)
       await homePosition(await pickup(1))
       await step(30)
-      const stacked=await checkTimer(afterHits,30)
-      assert(stacked.ammo>50&&stacked.ammo<60)
+      await checkRounds(56)
 
       // Each hold has only one physical press. Three successive launches must
       // occur without key-repeat, and releasing must not fire a final round.
@@ -341,17 +341,22 @@ async function run(){
         const before=await meter()
         if(input==='touch')await touch('touchStart',button)
         else await p.keyboard.down('e')
-        let last=before.firedAt
+        let last=await meter()
         for(let i=0;i<3;i++){
-          await step(18)
-          const {firedAt}=await checkTimer(before)
-          assert(firedAt>last,'Expected sustained fire with '+input)
-          last=firedAt
+          const start=last.firedAt
+          // Each sample is shorter than a shot cooldown, so it can see at most one launch.
+          for(let j=0;j<3;j++){
+            await step(6)
+            const fired=(await meter()).firedAt>last.firedAt
+            last=await checkRounds(last.ammo-Number(fired))
+          }
+          assert(last.firedAt>start,'Expected sustained fire with '+input)
         }
+        assert(last.ammo<=before.ammo-3)
         if(input==='touch')await touch('touchEnd')
         else await p.keyboard.up('e')
         await step(24)
-        assert.equal((await checkTimer(before)).firedAt,last,'Release must stop firing immediately')
+        assert.equal((await checkRounds(last.ammo)).firedAt,last.firedAt,'Release must stop firing immediately')
         assert.equal((await weapons()).shots,0)
       }
       // Falling onto this checkpoint again cannot refill the spent can.
@@ -360,24 +365,27 @@ async function run(){
       assert((await step(2)).falling)
       const back=await step(75)
       checkSpawn(back,-3.35,2.39,-5.96)
-      const revived=await meter()
-      assert(revived.ammo>saved.ammo-2&&revived.ammo<=saved.ammo,'Lost or duplicated time at respawn')
+      await checkRounds(saved.ammo)
 
-      // Skip the long idle interval but let the actual countdown expire mid-hold.
-      await p.evaluate(()=>{runState().ammo=.5})
+      // Drain the real stack while holding the button, including the very last round.
       await touch('touchStart',button)
-      await step(18)
-      const almost=await meter()
-      assert(almost.ammo>0&&almost.ammo<.3&&almost.firedAt>revived.firedAt)
-      await step(24)
-      const expired=await meter()
-      assert.equal(expired.ammo,0)
-      assert.match(expired.label,/\b0\s*秒/)
+      const launches=await p.evaluate(()=>{
+        const r=runState()
+        let count=0
+        for(let i=0;i<60*16&&r.ammo>0;i++){
+          const before=r.firedAt
+          lastT=performance.now()-1000/60;animate()
+          if(r.firedAt!==before)count++
+        }
+        return count
+      })
+      assert.equal(launches,saved.ammo)
+      const spent=await checkRounds(0)
       await step(24)
       await touch('touchEnd')
       await p.keyboard.press('e')
       await step(18)
-      assert.equal((await meter()).firedAt,expired.firedAt,'No more shots after expiry')
+      assert.equal((await checkRounds(0)).firedAt,spent.firedAt,'No more shots after the last round')
       assert.equal((await weapons()).shots,0)
     }
     const prior=await original()
@@ -664,7 +672,7 @@ async function run(){
       await checkFiring()
       await quit()
       assert.deepEqual(await original(),prior)
-      console.log('PASS',width,height,'Home spawn, lives',lifeSize.join('×'),'HUD, hit and fall notices, input lock, four directions, 360° look, two-thumb jump and firing, stacked 30 s pickups, hold, release, pause, respawn and expiry, blaster grip, barrel launch, shot facing, climb, keyboard, lobby restore')
+      console.log('PASS',width,height,'Home spawn, lives',lifeSize.join('×'),'HUD, hit and fall notices, input lock, four directions, 360° look, two-thumb jump and firing, stacked 30-round pickups, cooldown, hold, release, pause, respawn and last shot, blaster grip, barrel launch, shot facing, climb, keyboard, lobby restore')
     }
     assert.deepEqual(scripts.sort(),['home-run-art.js','home-run.js'],'Load once, even after replay')
     // The shelf counts historical records. Only the active run determines the
@@ -844,16 +852,16 @@ async function run(){
     assert.deepEqual(scripts.sort(),['home-run-art.js','home-run.js'],'Load once on Office selection')
     await p.evaluate(()=>selectMap('office2'))
     assert.deepEqual(await original(),prior)
-    // 1-15 starts on a refill. Neither the timer nor the sight owns the trigger.
+    // 1-15 starts on a refill. Neither the pickup nor the sight owns the trigger.
     for(const [width,height] of [[320,510],[393,852]]){
       await p.setViewportSize({width,height})
       await p.evaluate(()=>HomeRun.start(15,{lives:3,ammo:109}))
       const trigger=()=>p.evaluate(()=>{
         const r=runState()
-        return {at:r.firedAt,held:!!r.drag,seconds:Math.ceil(r.ammo),active:r.bolt.visible}
+        return {at:r.firedAt,held:!!r.drag,rounds:r.ammo,active:r.bolt.visible}
       })
       await step(30)
-      assert.deepEqual(await trigger(),{at:-1,held:false,seconds:139,active:false})
+      assert.deepEqual(await trigger(),{at:-1,held:false,rounds:139,active:false})
       await p.touchscreen.tap(width*.69,height*.36)
       await step(24)
       assert.equal((await trigger()).at,-1,'Tapping the scene fired the gun')

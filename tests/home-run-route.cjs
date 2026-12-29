@@ -994,7 +994,7 @@ async function run(){
         check(s.taken&&!s.obj.visible&&!s.beacon.visible&&Math.abs(playerPos.y-s.y)<.01,'claim')
         HomeRun.resolvePickup('bonus',0,true)
         check(r.lives===(s.kind==='ammo'?3:4)&&r.credit===(s.kind==='stars'?21:16)&&r.stars===0,'one award')
-        check(Math.abs(r.ammo+r.time-(s.kind==='ammo'?90:60))<.05,'ammo')
+        check(r.ammo===(s.kind==='ammo'?90:60),'ammo')
         cross(({a:'d',d:'a',w:'s',s:'w'})[s.key],s.origin[axis==='x'?0:2])
         check(Math.abs(playerPos.y-s.origin[1])<.04,'return to checkpoint')
       }

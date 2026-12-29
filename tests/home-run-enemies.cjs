@@ -153,11 +153,12 @@ function checkBoss(fps){
   HomeRun.aimAt((pixel.x+1)*innerWidth/2,(1-pixel.y)*innerHeight/2)
   check(HomeRun.fire(),"Out of ammunition softlock")
   for(let i=0;i<fps*.6;i++)step()
-  check(b.hp===49&&b.marker.visible&&b.impact>r.time,"First hit or warning")
+  check(b.hp===b.max-1&&b.marker.visible&&b.impact>r.time,"First hit or warning")
+  check(r.ammo===0&&r.counter.textContent==="魔王戰","Empty boss shot must not spend a round")
   for(let i=0;i<fps*2&&!r.loss;i++)step()
   check(r.loss?.hit&&r.lives===2&&!b.marker.visible,"Standing still must cost exactly one life")
   for(let i=0;i<fps*1.4;i++)step()
-  check(!r.loss&&b.hp===49&&!r.arch.visible&&r.lives===2,"Boss progress after respawn")
+  check(!r.loss&&b.hp===b.max-1&&!r.arch.visible&&r.lives===2,"Boss progress after respawn")
 }
 
 async function run(){

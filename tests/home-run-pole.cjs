@@ -231,18 +231,18 @@ async function test(browser,width,height){
     JSON.stringify({late,repeated}))
   await tap('btnAgain')
   // Walk through a real can, finish the stage, and carry its exact remainder
-  // into Office. Neither the results screen nor replays can mint extra time.
+  // into Office. Neither the results screen nor replays can mint extra rounds.
   await forward()
   const pickup=await step(31)
   await touch('touchEnd')
-  assert(pickup.ammo>29&&pickup.ammo<=30,JSON.stringify(pickup))
+  assert.equal(pickup.ammo,30)
   await step(12)
   const high=await summit(5000,3)
-  assert(high.ammo>25&&high.ammo<pickup.ammo)
+  assert.equal(high.ammo,pickup.ammo)
   const stock=new Map([[2,high.ammo]])
-  const verifyStock=(number,seconds,firstCan=false)=>{
+  const verifyStock=(number,rounds,firstCan=false)=>{
     const expected=stock.get(number)+(firstCan?30:0)
-    assert(seconds<=expected&&seconds>expected-.15,JSON.stringify({number,seconds,expected}))
+    assert.equal(rounds,expected,'Carried rounds at level '+number)
   }
   await tap('runNext')
   // Replaying a course must restart with its original entry total.
@@ -330,6 +330,7 @@ async function test(browser,width,height){
   await p.evaluate(()=>{
     const save=JSON.parse(localStorage.getItem('homeRun.course.1'))
     for(let n=8;n<=20;n++)delete save.entries[n]
+    save.entries[7].ammo=12.35 // An older countdown was displayed as 13 seconds.
     save.nextRound={score:35000,lives:6,credit:7}
     localStorage.setItem('homeRun.course.1',JSON.stringify(save))
     for(let n=8;n<=20;n++)localStorage.removeItem('homeRun.course.'+n)
@@ -353,6 +354,7 @@ async function test(browser,width,height){
   for(let attempt=0;attempt<2;attempt++){
     const start=await step()
     assert.deepEqual([start.number,start.lives,start.score],[7,6,30000])
+    assert.equal(start.ammo,13,'Legacy countdown converts to whole rounds on load and retry')
     await summit(35000,6)
     assert.equal(await p.textContent('#btnAgain'),'重玩本關')
     assert.match(await p.textContent('#runNext'),/下一關.*鋼鐵倉庫/)
@@ -360,6 +362,7 @@ async function test(browser,width,height){
   }
   const following=await step()
   assert.deepEqual([following.number,following.lives,following.score],[8,6,35000])
+  assert.equal(following.ammo,43,'Converted rounds plus one 30-round boss reward')
   await summit(40000,7)
   assert.equal(await p.evaluate(()=>localStorage.getItem('homeRun.course.1')),originalRun)
   assert.deepEqual(await p.evaluate(()=>[7,8,9,10].map(n=>!!runSoloData.read(n).won)),[true,true,false,false])
@@ -377,7 +380,7 @@ async function test(browser,width,height){
   const resumed=await step()
   assert.deepEqual([resumed.number,resumed.map,resumed.score,resumed.lives],[8,'harbor',35000,6])
   assert.equal(await p.evaluate(()=>runState().credit),7)
-  assert.equal(resumed.ammo,0,'Legacy saves without a timer load empty')
+  assert.equal(resumed.ammo,0,'Legacy saves without ammo load empty')
   await tap('configBtn')
   await tap('menuBack')
   await tap('adventureEntry')
