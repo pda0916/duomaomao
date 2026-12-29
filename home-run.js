@@ -2391,6 +2391,8 @@
     r.patrols=[[-1.55,0,-4.16,"z",1.16],[0,0,-.42,"x",1.5],[1,0,2.89,"z",2.41]];
     if(!r.preview)prepareSearch(r);
     r.markers=r.spots.map(([,x,y,z])=>[x,y+.30,z]);
+    r.walkways=walkways();
+    r.destinations=r.spots.map(([,x,y,z])=>walkwayAt(r,x,z,y));
     // One draw call for the whole trail. The floor stays visible between arrows.
     const map=canvasTex(96,96,c=>{
       c.lineJoin=c.lineCap="round";
@@ -2413,6 +2415,7 @@
     r.remindAt=enabled?Infinity:r.time+15;
     btn.setAttribute("aria-pressed",String(enabled));
     btn.querySelector("small").textContent=enabled?"關閉提示":"顯示路線";
+    btn.setAttribute("aria-label",enabled?"關閉星星路線":"顯示星星路線");
     r.trail.visible=enabled;
     r.nextRoute=0;
     if(enabled)routeToStar(r,playerPos);
@@ -2420,33 +2423,127 @@
   $("starGuide").onclick=()=>{
     if(level?.explore&&G.phase==="play"&&!level.loss)setGuide(level,!level.trail.visible);
   };
+  // Some maps have several *separate* raised walks, even at equal heights.
+  // Build a small navigation layer for each connected deck, using the same
+  // steps, landings and bridge spans as the scene. Keep the ground grid
+  // intact so a star under a bridge still has a normal ground path.
+  function walkways(){
+    const cover=activeStation.battleOnly&&activeStation.cover;
+    if(!cover)return [];
+    const steps=cover.filter(c=>["step","steps","stairs"].includes(c.type));
+    const spans=cover.filter(c=>["deck","terrace","patio","landing","bridge"].includes(c.type));
+    const on=(c,x,z,pad=0)=>Math.abs(x-c.x)<=c.w/2+pad&&Math.abs(z-c.z)<=c.d/2+pad;
+    const walks=[];
+    for(const first of steps.filter(c=>c.h<=.22)){
+      const run=steps.find(c=>c.x===first.x&&c.h>first.h&&Math.abs(Math.abs(c.z-first.z)-first.d)<.01);
+      if(!run)continue;
+      const dz=run.z-first.z,flight=[first];
+      for(let last=first;;){
+        const next=steps.find(c=>c.x===first.x&&c.h>last.h&&Math.abs(c.z-last.z-dz)<.01);
+        if(!next)break;
+        flight.push(next);last=next;
+      }
+      const last=flight.at(-1),sign=Math.sign(dz),edge=last.z+dz/2;
+      const top=spans.find(c=>on(c,last.x,edge+sign*.1)&&Math.abs(c.h+c.y-last.h)<=.22);
+      if(!top)continue;
+      const y=top.h+top.y;
+      let walk=walks.find(w=>w.parts.includes(top));
+      if(!walk){
+        const parts=[top];
+        for(const part of parts)for(const c of spans){
+          if(!parts.includes(c)&&Math.abs(c.h+c.y-y)<.01&&
+             Math.abs(c.x-part.x)<=(part.w+c.w)/2+.01&&Math.abs(c.z-part.z)<=(part.d+c.d)/2+.01)parts.push(c);
+        }
+        // Do not inset the boundary where a landing touches the bridge.
+        const area={contains:(x,z,pad=parts.length>1?0:-.07)=>parts.some(c=>on(c,x,z,pad))};
+        walk={parts,meshes:MESH_COLLIDERS,
+          stairs:[],decks:[{y,area,edge:ROOM.z}],grids:[]};
+        walks.push(walk);
+      }
+      const entry=[first.x,first.z-dz/2-sign*.28,0];
+      // Separate the two exits even when they share a landing. A common
+      // centre point would steer someone walking down back onto the bridge.
+      const exit=[last.x,edge+sign*.35,y];
+      walk.stairs.push({level:0,width:first.w/2,
+        steps:[entry,...flight.map(s=>[s.x,s.z,s.h]),exit]});
+    }
+    return walks;
+  }
+  function walkwayAt(r,x,z,y){
+    if(y>.01)for(const walk of r.walkways){
+      const at=ghostLevel(walk,x,z,y);
+      if(at.level)return {...at,walk};
+    }
+    return null;
+  }
+  const distance3=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+  function routeLength(start,points){
+    let d=0;
+    for(const point of points){d+=distance3(start,point);start=point}
+    return d;
+  }
+  // Find the landing via actual walkable ground, not the nearest point below
+  // the goal. An explorer already on a flight continues from the current step.
+  function walkwayPath(nav,start,from,goal,to){
+    const upper=(walk,a,b)=>ghostFloorPath(walk,1,a,b);
+    if(from&&from.walk===to?.walk){
+      const first=from.stair?.steps.slice(from.i+1)||[];
+      return {path:first.concat(upper(to.walk,first.at(-1)||start,goal)),
+        hint:from.stair?"沿階梯往上":""};
+    }
+    // Destinations are stationary for the run. The player's 'from' record
+    // is shared only while comparing the remaining stars in this update.
+    function exits(at,point){
+      if(!at)return [[point]];
+      if(at.stair)return [at.stair.steps.slice(0,Math.max(1,at.i)).reverse()];
+      return at.exits??=at.walk.stairs.map(({steps})=>upper(at.walk,point,steps.at(-1)).concat(steps.slice().reverse()));
+    }
+    const ends=exits(to,goal);
+    let path,cost=Infinity;
+    for(const left of exits(from,start))for(const right of ends){
+      const a=left.at(-1),b=right.at(-1);
+      const fixed=routeLength(start,left)+routeLength(goal,right);
+      if(fixed+distance3(a,b)>=cost)continue;
+      const ground=ghostFloorPath(nav,0,a,b),gap=distance3(ground.at(-1),b);
+      if(to&&gap>.32)continue;
+      const d=fixed+routeLength(a,ground)+gap;
+      if(d<cost){
+        cost=d;
+        path=(from?left:[]).concat(ground,to?right.slice().reverse():[]);
+      }
+    }
+    if(path)return {path,hint:from?"先下樓梯":"先上樓梯"};
+  }
   function routeToStar(r,p){
     // Keep the current star on close calls. Compare walkable distances so a
     // star behind the staircase wall won't outrank others in the kitchen.
-    let best=Infinity,index=-1,path;
+    const nav=ghostNavigation(),start=[p.x,p.z,r.floor],from=walkwayAt(r,p.x,p.z,r.floor);
+    let best=Infinity,index=-1,path,hint;
+    const candidates=[];
     for(const [i,[,x,y,z,entry]] of r.spots.entries()){
       if(r.items[i].taken)continue;
       const bias=i===r.target ? .45 : 0;
-      if(Math.hypot(x-p.x,z-p.z,y-p.y)-bias>=best)continue;
+      candidates.push({i,x,y,z,entry,bias,min:Math.hypot(x-p.x,z-p.z,y-p.y)-bias});
+    }
+    // With guidance on by default, avoid a grid search for every distant star.
+    candidates.sort((a,b)=>a.min-b.min);
+    for(const {i,x,y,z,entry,bias,min} of candidates){
+      if(min>=best)break;
       const approach=Array.isArray(entry)&&p.y<y-.4;
-      const nav=ghostNavigation();
+      const to=r.destinations[i];
+      const via=(from||to)&&walkwayPath(nav,start,from,[x,z,y],to);
       // A floor plan can't see a roof or tabletop as walkable. On the same
       // raised surface a clear segment is more useful than a detour below it.
       let across=false;
-      if(p.y>.2&&Math.abs(y-p.y)<.22&&Math.hypot(x-p.x,z-p.z)<3.6){
+      if(!via&&p.y>.2&&Math.abs(y-p.y)<.22&&Math.hypot(x-p.x,z-p.z)<3.6){
         const eye=p.clone();eye.y+=BODY_CENTER;
         const v=new THREE.Vector3(x-p.x,y-p.y,z-p.z),length=v.length();
         across=length<.1||coverLimit(eye,v.normalize(),length)>=length-.05;
       }
-      const route=across?[[x,z,y]]:approach?findPath(p.x,p.z,...entry,p.y,0):
+      const route=via?via.path:across?[[x,z,y]]:approach?findPath(p.x,p.z,...entry,p.y,0):
         nav.stairs.length?findPath(p.x,p.z,x,z,p.y,y):ghostFloorPath(nav,0,[p.x,p.z],[x,z]);
-      let lastX=p.x,lastZ=p.z,lastY=p.y,d=-bias;
-      for(const [tx,tz,ty] of route){
-        d+=Math.hypot(tx-lastX,tz-lastZ,ty-lastY);
-        lastX=tx;lastZ=tz;lastY=ty;
-      }
-      d+=Math.hypot(x-lastX,z-lastZ,y-lastY);
-      if(d<best){best=d;index=i;path=route}
+      const d=routeLength(start,route)+distance3(route.at(-1)||start,[x,z,y])-bias;
+      if(d<best){best=d;index=i;path=route;hint=via?.hint}
     }
     if(index<0)return;
     r.target=index;
@@ -2455,14 +2552,16 @@
     // separately, never suggesting a walk through the face of the cabinet.
     const climb=y-p.y>.26&&entry!=="stairs";
     const underTable=Array.isArray(entry)&&p.y<y-.4&&p.z>.92&&p.x>-2.04&&p.x<-.28;
-    const near=dist<1.18&&!underTable&&entry!=="stairs";
+    const near=!hint&&dist<1.18&&!underTable&&entry!=="stairs";
     const btn=$("starGuide");
     const byWall=path.length&&Math.hypot(path.at(-1)[0]-p.x,path.at(-1)[1]-p.z)<.55;
-    const direction=underTable?"先到桌邊":(near||byWall)&&climb?
+    const direction=hint|| (underTable?"先到桌邊":(near||byWall)&&climb?
       (y-p.y>1.5?"貼牆爬":y-p.y>.85?"二段跳":"往上跳"):
-      near&&p.y-y>.6?"往下找":Math.hypot(dist,y-p.y).toFixed(1)+" m";
+      near&&p.y-y>.6?"往下找":Math.hypot(dist,y-p.y).toFixed(1)+" m");
     btn.querySelector("b").textContent=name+" · "+direction;
-    r.turn=!near&&path.find(([tx,tz])=>Math.hypot(tx-p.x,tz-p.z)>.36)||(underTable?entry:[x,z]);
+    r.bends=path;
+    r.bend=near?-1:path.findIndex(([tx,tz])=>Math.hypot(tx-p.x,tz-p.z)>.36);
+    r.turn=r.bend>=0?path[r.bend]:underTable?entry:[x,z];
     let ax=p.x,az=p.z,ay=r.floor,count=0,step=.31;
     const stamp=r.stamp;
     for(const [bx,bz,by] of path){
@@ -2470,7 +2569,10 @@
       stamp.rotation.y=Math.atan2(-dx,-dz);
       for(;step<=length&&count<40;step+=.32){
         const t=step/length;
-        stamp.position.set(ax+t*dx,Math.max(ay,by)+.035,az+t*dz);
+        const sx=ax+t*dx,sz=az+t*dz,top=Math.max(ay,by);
+        // Place arrows on the actual treads, also when descending.
+        const h=ay===by?top:supportHeight(sx,sz,top+.025,true);
+        stamp.position.set(sx,(h>=Math.min(ay,by)-.025?h:top)+.035,sz);
         stamp.updateMatrix();
         r.trail.setMatrixAt(count++,stamp.matrix);
       }
@@ -2513,6 +2615,9 @@
     }
     if(r.trail.visible&&r.stars<total){
       if(!r.nextRoute||(r.time>=r.nextRoute&&p.distanceToSquared(r.routedAt)>.01))routeToStar(r,p);
+      // Advance past short turns without waiting for the next path search.
+      while(r.bend>=0&&r.bend+1<r.bends.length&&Math.hypot(r.turn[0]-p.x,r.turn[1]-p.z)<.23)
+        r.turn=r.bends[++r.bend];
       const [x,z]=r.turn;
       $("starGuide").querySelector("svg").style.transform="rotate("+(Math.atan2(x-p.x,p.z-z)+camYaw)+"rad)";
     }
@@ -2827,7 +2932,7 @@
     if(explore){
       document.body.classList.add("homeExplore");
       if(level.unarmed)document.body.classList.add("unarmed");
-      setGuide(level,preview);
+      setGuide(level,true);
     }
     $("hud").classList.remove("hidden");$("runHUD").hidden=false;
     $("endWrap").classList.add("hidden");

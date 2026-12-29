@@ -67,7 +67,7 @@ async function run(){
         check(r.explore&&!r.trial&&!r.preview&&!r.arch&&!HomeRun.nearPole,'mode')
         check(r.number===n&&currentBase===runSoloData.courses[n][0],'wrong level')
         check(r.items.length===10&&r.stars===0,'initial stars '+r.stars)
-        check(!r.trail.visible&&r.pickups.length===6,'guide / item count')
+        check(r.trail.visible&&$('starGuide').getAttribute('aria-pressed')==='true'&&r.pickups.length===6,'default guide / item count')
         check(r.foes.length===[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10][n],'patrol count '+r.foes.length)
         check((!!r.boss)===(n%5===0),'boss')
         const issue=[]
@@ -77,6 +77,8 @@ async function run(){
         }
         for(const [name,x,y,z] of r.spots)at(x,y,z,name)
         for(const [x,y,z] of [r.checkpoint,...r.ammoSpots,r.chest.position.toArray()])at(x,y,z,'supply')
+        $('starGuide').click()
+        check(!r.trail.visible,'hide guide')
         if(n===1){
           r.time+=15;framesFor()
           check($('starGuide').classList.contains('guideReady')&&!r.trail.visible,'hint after 15s')
