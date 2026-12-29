@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-439" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-440" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-439">
+<meta name="build-version" content="1219-440">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -591,7 +591,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-439","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-440","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -605,7 +605,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-439").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-440").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1636,7 +1636,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-439</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-440</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -22982,13 +22982,14 @@ $("runReady").oncancel=e=>{e.preventDefault();closeRunModes()};
 window.runBosses={
   5:["夜市貪吃鬼",10,"glutton"],6:["機械鬼王",12,"mech"],
   7:["武道鬼王",14,"martial"],8:["機械鬼王",16,"mech"],9:["無限城大魔王",18,"overlord"],
-  10:["鋼鐵人",20,"iron"],11:["浩克",22,"hulk"],12:["索爾",24,"thor"],
-  13:["火焰龍",26,"totem1"],14:["佛朗基",28,"franky"],
-  15:["孫悟空",30,"goku"],16:["比克",34,"piccolo"],17:["庫洛洛",38,"chrollo"],
-  18:["猗窩座",44,"akaza"],19:["無慘",50,"muzan"]
+  10:["時光機器貓",20,"tickcat"],
+  11:["鋼鐵人",20,"iron"],12:["浩克",22,"hulk"],13:["索爾",24,"thor"],
+  14:["火焰龍",26,"totem1"],15:["佛朗基",28,"franky"],
+  16:["孫悟空",30,"goku"],17:["比克",34,"piccolo"],18:["庫洛洛",38,"chrollo"],
+  19:["猗窩座",44,"akaza"],20:["無慘",50,"muzan"]
 };
 function runPatrolLabel(n){
-  return (n+2)+" 隻小鬼"+(window.runBosses[n]?"＋魔王":"");
+  return ((n>10?n-1:n)+2)+" 隻小鬼"+(window.runBosses[n]?"＋魔王":"");
 }
 const runSoloData=(()=>{
   const KEY="homeRun.course.",total=10,startingLives=3;
@@ -23002,6 +23003,7 @@ const runSoloData=(()=>{
     ["taipei","台北 101","穿過空橋，爬上 101"],
     ["harbor","鋼鐵倉庫","穿梭貨櫃，爬上高台"],
     ["bunker","血戰迴廊","沿磚牆前進，留意轉角的小鬼"],
+    ["chronocat","時光奇旅","跳上書桌、穿越水管，登上時鐘"],
     ["marvelhq","漫威總部","穿越大廳，攻上二樓"],
     ["marvelcity","漫威城市","越過街道，爬上大樓"],
     ["marvelspace","漫威太空站","沿甲板躍上太空站"],
@@ -23013,16 +23015,35 @@ const runSoloData=(()=>{
     ["mugen","無限列車","爬上站房，跳上車頂"],
     ["infinity","無限城","穿越三層迴廊，挑戰最後的旗桿"]
   ];
-  const last=courses.length-1;
+  const last=courses.length-1,clock=10;
+  // Keep every map's original storage slot. A new slot avoids overwriting a
+  // high score if the update is interrupted or a second tab still has the old UI.
+  function key(n){return KEY+(n===clock?20:n>clock&&n<=20?n-1:n)}
   function read(number=1){
     try{
-      const data=JSON.parse(localStorage.getItem(KEY+number));
+      const data=JSON.parse(localStorage.getItem(key(number)));
+      // The campaign holds *entry* rewards. Preserve the old station's entry
+      // for 1-11 and offer the same starting stock when visiting the new 1-10.
+      if(number===1&&data?.entries&&!data.clockCourse){
+        const old=data.entries;
+        data.entries={...old};
+        for(let n=clock+1;n<=20;n++){
+          if(old[n-1])data.entries[n]=old[n-1];
+          else delete data.entries[n];
+        }
+        data.clockCourse=true;
+      }
       // Preserve the previous room's record separately, including its choice of outfit.
       return data||(number===1?{slot:JSON.parse(localStorage.getItem("homeRun.1"))?.slot}:{});
     }catch{return {}}
   }
   function save(change,number=1){
-    try{localStorage.setItem(KEY+number,JSON.stringify({...read(number),...change}));return true}catch{return false}
+    try{
+      const data={...read(number),...change};
+      if(number===1)data.clockCourse=true;
+      localStorage.setItem(key(number),JSON.stringify(data));
+      return true;
+    }catch{return false}
   }
   function continuation(n=2,best=read()){
     if(!best.won||best.officeEntry===null)return null;
@@ -23036,15 +23057,54 @@ const runSoloData=(()=>{
   function progress(best=read()){
     const office=continuation(2,best);
     if(!office)return {n:1,cleared:0,entry:null};
-    if(best.entries?.[last]&&best.nextRound)
+    // An existing run can have a gap at the new map. Keep later maps
+    // playable without awarding a free clear or losing the saved next round.
+    const missing=best.entries?.[clock+1]&&!read(clock).won?clock:0;
+    if(best.entries?.[last]&&best.nextRound){
+      if(missing)return {n:clock,cleared:last-1,entry:continuation(clock,best),missing,replay:true};
       return {n:1,cleared:last,entry:best.nextRound,loop:true};
+    }
     for(let n=last;n>=3;n--){
       const entry=continuation(n,best);
-      if(entry)return {n,cleared:n-1,entry};
+      if(entry)return {n,cleared:n-1-(missing?1:0),entry,missing};
     }
     return {n:2,cleared:1,entry:office};
   }
-  return {courses,last,total,startingLives,read,save,continuation,progress};
+  let clockCover;
+  function thumb(n){
+    const map=courses[n][0];
+    if(map!=="chronocat")return stationMaps[map].thumb;
+    return clockCover??="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" width="160" height="100" viewBox="0 0 160 100">
+        <defs>
+          <radialGradient id="sky"><stop stop-color="#849fff"/><stop offset="1" stop-color="#21154f"/></radialGradient>
+          <linearGradient id="cat" x2="0" y2="1"><stop stop-color="#baffec"/><stop offset=".38" stop-color="#31ddce"/><stop offset="1" stop-color="#087894"/></linearGradient>
+          <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#425485"/><stop offset=".6" stop-color="#141438"/></linearGradient>
+          <path id="spark" d="M0-9 2-2 8 0 2 2 0 9-2 2-8 0-2-2Z"/>
+        </defs>
+        <rect width="160" height="100" fill="url(#sky)"/>
+        <g fill="none" transform="translate(80 53) rotate(-22)">
+          <ellipse rx="95" ry="36" stroke="#7b6cff" stroke-width="9"/>
+          <ellipse rx="90" ry="35" stroke="#69dfff" stroke-width="2"/>
+          <circle r="50" stroke="#fa9847" stroke-width="6"/>
+          <circle r="49" stroke="#ffef96" stroke-width="3"/>
+          <circle r="43" stroke="#ffdc6d" stroke-width="7" stroke-dasharray="2 9.257"/>
+        </g>
+        <g fill="#fff5ab"><use href="#spark" x="18" y="45"/><use href="#spark" x="140" y="27"/><use href="#spark" x="134" y="72"/></g>
+        <g stroke="#102344" stroke-width="2.5" stroke-linejoin="round">
+          <path d="M56 100 60 77H100L104 100" fill="url(#cat)"/>
+          <path d="M54 73 60 84Q84 87 102 80L124 91 119 78 130 71 98 73Z" fill="#ff7232"/>
+          <path d="M47 44 51 16Q52 11 57 15L69 27Q80 24 91 27L103 15Q108 11 109 16L113 44Q127 81 80 79Q33 81 47 44Z" fill="url(#cat)"/>
+          <path d="M52 56Q52 35 80 35T108 56Q108 71 80 71T52 56Z" fill="url(#glass)"/>
+          <circle cx="80" cy="97" r="15" fill="#ffad30"/>
+          <circle cx="80" cy="97" r="11" fill="#fff4c9"/><path d="M75 92 80 97 86 91" fill="none"/>
+        </g>
+        <path fill="#ff9775" d="M54 34 56 20 65 28ZM106 34 104 20 95 28Z"/>
+        <path fill="none" stroke="#9effee" stroke-width="4" stroke-linecap="round" d="M62 54q5-10 10 0M88 54q5-10 10 0M76 60q4 5 8 0"/>
+        <path fill="#ffd24c" stroke="#74392d" stroke-width="1.5" d="M71 19 67 7 76 12 80 3 84 12 93 7 89 19Z"/>
+      </svg>`);
+  }
+  return {courses,last,total,startingLives,read,save,continuation,progress,thumb};
 })();
 function updateRunBadge(){
   const {courses,last,total,startingLives,read,progress}=runSoloData;
@@ -23065,8 +23125,8 @@ function updateRunBadge(){
   const track=$("runTrack");
   track.style.setProperty("--levels",last);
   track.firstElementChild.style.width=100*cleared/last+"%";
-  const [map,name]=courses[n];
-  $("runFirstPhoto").src=stationMaps[map].thumb;
+  const [,name]=courses[n];
+  $("runFirstPhoto").src=runSoloData.thumb(n);
   $("runCheckpoint").textContent=loop?"下一輪":entry?"接續":clears?"重新開始":"起點";
   $("runFirstName").textContent="1-"+n+" "+name;
   $("runFirstStats").textContent=(entry?.lives??startingLives)+" 命 · "+runPatrolLabel(n)+
@@ -23078,7 +23138,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-439";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-440";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -28447,7 +28507,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-439）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-440）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -35965,16 +36025,16 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-439" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-439" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-439" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-439" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-439">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-439" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-439" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-439" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-440" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-440" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-440" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-440" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-440">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-440" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-440" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-440" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-439" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-440" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -35983,7 +36043,7 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-439";
+  var BUILD="1219-440";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

@@ -1,4 +1,4 @@
-// node tests/home-run-route.cjs — play all 19 adventure courses with the normal game controls.
+// node tests/home-run-route.cjs — play all 20 adventure courses with the normal game controls.
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
 const {chromium}=require('playwright-core')
@@ -88,7 +88,7 @@ async function run(){
           keys[button]=false
           step(Math.ceil(.26*fps))
         }
-        const guardians=['iron','hulk','thor','totem1','franky','goku','piccolo','chrollo','akaza','muzan']
+        const guardians=['tickcat','iron','hulk','thor','totem1','franky','goku','piccolo','chrollo','akaza','muzan']
         if(!!r.boss!==(r.number>=5))throw Error('Incorrect boss course '+info())
         if(r.boss){
           const b=r.boss
@@ -98,15 +98,15 @@ async function run(){
               throw Error('Wrong classic boss or HP '+id+' '+info())
           }else{
             const id=guardians[r.number-10]
-            if(r.number===18&&(r.name!=='無限列車'||b.name!=='猗窩座'))
+            if(r.number===19&&(r.name!=='無限列車'||b.name!=='猗窩座'))
               throw Error('Wrong train boss '+b.name+' '+info())
-            if(r.number===19){
+            if(r.number===20){
               if(r.name!=='無限城'||b.name!=='無慘')throw Error('Wrong castle boss '+b.name+' '+info())
               const aura=b.obj.children.find(m=>m.userData.runAura)
               if(!aura?.material.transparent||aura.material.opacity!==.3||aura.material.depthWrite||aura.castShadow)
                 throw Error('Castle boss aura lost transparency '+info())
             }
-            if(b.obj.userData.runFigure!==id||b.max!==[20,22,24,26,28,30,34,38,44,50][r.number-10])
+            if(b.obj.userData.runFigure!==id||b.max!==[20,20,22,24,26,28,30,34,38,44,50][r.number-10])
               throw Error('Wrong character or HP '+id+' '+info())
             const local=new THREE.Box3().setFromObject(b.obj,true)
             const size=local.getSize(new THREE.Vector3())
@@ -241,7 +241,7 @@ async function run(){
         if(!f?.obj.visible)throw Error("No foe "+index+" "+info())
         const layers=f.cracked
         const aim=f.obj.position.clone(),d=aim.distanceTo(p)
-        const pace=1.9+.12*Math.max(0,r.number-2)
+        const pace=1.9+.12*Math.max(0,r.difficulty-2)
         aim[f.axis]+=Math.cos(r.time*pace)*pace*f.range*Math.max(0,d/48-1/fps)
         const board=r.slides.find(s=>s.riders.includes(f))
         if(board){
@@ -516,6 +516,19 @@ async function run(){
         go('a',-8.76);go('a',-10.20,'jump');rest();rest()
         go('a',-10.94);go('a',-12.56,'jump');rest();rest();go('a',-13.25)
       }else if(r.number===10){
+        go('w',21.19);rest();fire(0);go('w',19.18,'jump');rest();fire(1)
+        go('w',18.48);go('w',16.65,'jump');rest();fire(2)
+        go('w',15.93);go('w',14.18,'jump');rest();checkpoint(1);fire(3)
+        go('w',11.49);go('w',9.3,'jump');rest();fire(4)
+        go('w',8.73);go('w',6.81,'jump');rest();checkpoint(2);fire(5);go('w',3.17);rest();fire(6)
+        go('w',.04);rest();checkpoint(3);go('w',-.65);rest();climbUp()
+        go('w',-3.07);rest();checkpoint(4);fire(7)
+        go('w',-5.47);rest();fire(8);go('w',-6.28);go('w',-8.26,'jump');rest()
+        go('w',-8.88);go('w',-10.97,'jump');rest();checkpoint(5);fire(9)
+        approach(0,1.06);go('w',-11.68);go('w',-13.67,'jump');rest();ride(0)
+        fire(10);go('w',-14.18);go('w',-16.27,'jump');rest()
+        go('w',-16.80);go('w',-19.02,'jump');rest();fire(11);go('w',-22.31)
+      }else if(r.number===11){
         go('w',3.62);rest();fire(0);fire(1)
         go('w',2.29,'jump');rest();rest()
         go('w',.76,'jump');rest();rest();fire(2)
@@ -535,7 +548,7 @@ async function run(){
         go('s',-.08);go('s',1.18,'jump');go('s',2.08,'jump');rest();rest();rest()
         go('s',2.61);go('s',3.67,'jump');go('s',4.72,'jump');rest();rest();rest()
         go('s',5.78)
-      }else if(r.number===11){
+      }else if(r.number===12){
         go('w',3.70);rest();fire(0)
         go('d',-6);rest();fire(1)
         go('w',3.32);go('w',2.06,'jump');go('w',.92,'jump');rest();rest();rest();fire(2)
@@ -552,7 +565,7 @@ async function run(){
         go('s',1.16);go('s',2.41,'jump');go('s',3.56,'jump');rest();rest();checkpoint(6)
         go('d',8.56)
 
-      }else if(r.number===12){
+      }else if(r.number===13){
         go('w',5.12);fire(0);fire(1)
         go('w',3.34,'jump');rest();go('a',-7.25);rest();fire(2)
         go('w',2.87);go('w',.79,'jump');rest();checkpoint(1);fire(3);fire(4)
@@ -562,7 +575,7 @@ async function run(){
         go('d',-.06,'jump');rest();go('d',1.16);go('d',3.39,'jump');rest();checkpoint(4);fire(8)
         go('w',-3.25);go('w',-4.33,'jump');go('w',-5.84,'jump');rest();rest();fire(9);fire(10)
         go('d',4.15);go('d',5.92,'jump');rest();go('d',6.33);go('d',7.52,'jump');rest();go('d',7.96)
-      }else if(r.number===13){
+      }else if(r.number===14){
         go('w',9.14);fire(0);fire(11)
         go('w',7.46);fire(1);go('w',7.27);go('w',5.92,'jump');go('w',2.66,'jump');rest();checkpoint(1)
         fire(2);fire(3);go('a',-2.60);rest()
@@ -573,7 +586,7 @@ async function run(){
         go('d',-5.94);go('d',-3.79,'jump');rest()
         go('d',-3.08);go('d',-1.93,'jump');go('d',-.1,'jump');rest();rest();checkpoint(5);go('w',-5.60);fire(10,-.08)
         go('w',-5.98);go('w',-7.51,'jump');go('w',-9.56,'jump');rest();rest();rest();go('w',-10.33)
-      }else if(r.number===14){
+      }else if(r.number===15){
         go('w',5.53);rest();fire(0,-.08);fire(14,-.08);go('w',4.20);rest();rest();checkpoint(1);fire(1,-.08)
         approach(0,1.03);go('w',3.48);go('w',1.79,'jump');rest();fire(2);ride(0);go('w',1.12);go('w',-.08,'jump');go('w',-1.57,'jump');rest();rest();checkpoint(2);fire(3)
         go('d',-2.87);go('d',-1.66,'jump');go('d',-.10,'jump');rest();rest();checkpoint(3)
@@ -583,7 +596,7 @@ async function run(){
         go('d',4.12);go('d',5.65,'jump');go('d',7.72,'jump');rest();rest();checkpoint(5);fire(8)
         go('d',8.34);go('d',9.85,'jump');rest();rest();fire(9);fire(10)
         go('s',.66);go('s',2.76,'jump');rest();checkpoint(6);go('s',3.33);go('s',4.99,'jump');rest();rest();go('s',5.50)
-      }else if(r.number===15){
+      }else if(r.number===16){
         go('a',-3.67);rest();fire(1,-.08);go('a',-8.35);rest();checkpoint(1);fire(2)
         approach(0,.88);go('w',9.49);go('w',7.48,'jump');rest();fire(3,-.08);ride(0,-8.53);go('w',6.92);go('w',4.74,'jump');rest();rest()
         go('w',3.64);rest();checkpoint(2)
@@ -594,7 +607,7 @@ async function run(){
         go('a',2.86);rest();climbUp();go('a',2.22);rest();fire(11);go('a',1.52,'jump');rest();rest();rest()
         go('a',.56)
 
-      }else if(r.number===16){
+      }else if(r.number===17){
         go('w',1.31);fire(0);fire(1);go('w',-2.37);rest()
         approach(0,1.78);go('d',-7.93);go('d',-6.71,'jump');go('d',-5.05,'jump');rest();rest();rest();fire(12);ride(0)
         go('w',-5.03);rest();fire(3);go('w',-6.39);rest();checkpoint(1)
@@ -605,7 +618,7 @@ async function run(){
         go('s',-3.74);rest();fire(9);go('s',-3.54);go('s',-3.18,'jump');go('s',-2.46,'jump');rest();rest();rest();rest()
         approach(1,.59);go('d',6.43,'jump');rest();ride(1,-2.02);fire(10);fire(11);ride(1);go('d',8.00,'jump');rest()
         checkpoint(4);go('s',1.29)
-      }else if(r.number===17){
+      }else if(r.number===18){
         approach(0,1.38);go('w',6.34,'jump');go('w',5.25,'jump');rest();rest();rest();fire(0);ride(0)
         go('w',4.65);go('w',3.14,'jump');rest();rest();fire(12,-.08)
         go('w',.85,'jump');rest();rest();fire(2)
@@ -618,7 +631,7 @@ async function run(){
         go('d',2.60,'jump');rest();rest();go('s',-7.08,'jump');go('s',-6.32,'jump');rest();rest();rest();checkpoint(4);go('w',-6.43);rest();fire(9,.71)
         approach(1,1.54);go('w',-7.38,'jump');go('w',-8.78,'jump');rest();rest();rest();fire(10);fire(11);ride(1)
         go('w',-10.93,'jump');rest();rest();go('d',5.88)
-      }else if(r.number===18){
+      }else if(r.number===19){
         rest();fire(0);approach(0,.66);go('w',5.90,'jump');rest();ride(0);go('w',4.87);rest();go(p.x<8.43?'d':'a',8.43);rest()
         climbUp();go('w',4.09);rest();checkpoint(1);fire(1);fire(2);fire(3)
         go('w',-3.27);rest();checkpoint(2);go('a',8.12);rest()
@@ -627,7 +640,7 @@ async function run(){
         go('a',-.60);rest();checkpoint(4);fire(9);fire(10);approach(1,Math.PI/(2*r.slides[1].rate));fire(11);fire(16)
         go('s',-3.58);rest();approach(1,1.15);go('s',-2.92,'jump');go('s',-1.61,'jump');rest();rest();fire(12);ride(1)
         go('s',.98,'jump');rest();go('s',2.36)
-      }else if(r.number===19){
+      }else if(r.number===20){
         approach(0,1.41);go('a',-1.48,'jump');go('a',-2.87,'jump');rest();rest();rest();fire(0);fire(1);ride(0)
         go('w',4.16,'jump');go('w',2.28,'jump');rest();rest();rest()
         go('w',-.13);rest();fire(2);go('w',-1.58);rest();checkpoint(1);fire(3);fire(14)
@@ -644,9 +657,9 @@ async function run(){
       }else throw Error('Add a playable route for course '+r.number)
       // Some patrols guard optional side paths. Check exactly how many
       // enemies were encountered and hit on the chosen route.
-      const hits=[0,1,1,5,6,7,8,9,10,11,12,13,12,12,12,12,12,9,12,14]
+      const hits=[0,1,1,5,6,7,8,9,10,11,12,12,13,12,12,12,12,12,9,12,14]
       if(r.number>=3&&(r.stars!==10||r.at!==r.checks.length)||
-         r.foes.length!==r.number+2||r.shotKills!==hits[r.number])
+         r.foes.length!==r.difficulty+2||r.shotKills!==hits[r.number])
         throw Error('Incomplete course '+info()+' patrols '+r.foes.length+' kills '+r.shotKills)
       if(branch==='direct'&&landed.size!==r.slides.length)throw Error('Missed moving platform '+info())
       jumpFinish(fps)
@@ -670,7 +683,7 @@ async function run(){
       assert(office.stage===2&&office.won&&office.score===10000&&office.lives===4+Math.floor((goal.stars+office.stars)/20)&&office.stars>=5,office.details)
       const covered=new Set([goal.stage,office.stage])
       let previous=office
-      for(let n=3;n<=19;n++){
+      for(let n=3;n<=20;n++){
         await tap('runNext')
         assert.deepEqual(await entry(),[n,previous.lives,0,(goal.stars+office.stars+(n-3)*10)%20,previous.score,'play'])
         const result=await traverse(fps)
@@ -684,7 +697,7 @@ async function run(){
       await tap('runContinue')
       assert.equal(covered.size,await p.locator('#runPicker .runChoice').count(),'A selectable course lacks an input-only route at '+fps+' fps')
       await tap('runLoop')
-      assert.deepEqual(await entry(),[1,previous.lives,0,(goal.stars+office.stars+170)%20,previous.score,'play'])
+      assert.deepEqual(await entry(),[1,previous.lives,0,(goal.stars+office.stars+180)%20,previous.score,'play'])
       await tap('configBtn')
       await tap('menuBack')
       await tap('adventureEntry')
@@ -882,7 +895,7 @@ async function run(){
     await p.waitForFunction(()=>window.gameReady)
     const officeBest=await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.course.2')))
     assert(officeBest.won&&officeBest.stars>=5)
-    assert.equal(await p.textContent('#runBest'),'全過關 ★ '+(180+officeBest.stars)+'/190')
+    assert.equal(await p.textContent('#runBest'),'全過關 ★ '+(190+officeBest.stars)+'/200')
     console.log('PASS all stars, optional collectibles, return to menu and progress after reload')
     await p.evaluate(()=>{
       const art=Object.fromEntries(Object.keys(paintParts).map(k=>[k,'#12ab9e@7f7fff']))
@@ -938,7 +951,7 @@ async function run(){
     for(const fps of [60,30])await p.evaluate(fps=>{
       // Each fork starts at a legitimate checkpoint. Isolate the side trip
       // after the route has cleared its guards and regular collectibles.
-      for(let n=1;n<=19;n++){
+      for(let n=1;n<=20;n++){
         HomeRun.exit(false);stopMapBgm();G.phase=G.mode='menu'
         HomeRun.start(n,{ammo:60,credit:16,lives:3})
         const r=runState(),s=r.bonus
@@ -974,7 +987,7 @@ async function run(){
         check(Math.abs(playerPos.y-s.origin[1])<.04,'return to checkpoint')
       }
     },fps) // side trips
-    console.log('PASS 19 checkpoint detours, both ways, 30/60 fps and one bonus per stage')
+    console.log('PASS 20 checkpoint detours, both ways, 30/60 fps and one bonus per stage')
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 }

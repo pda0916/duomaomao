@@ -254,14 +254,14 @@ async function test(browser,width,height){
     await tap(i===0?'btnAgain':'runNext')
   }
   const maps=['park','canyon','yangmei','market','taipei',
-    'harbor','bunker','marvelhq','marvelcity','marvelspace','vale','onepiece','budokai','sanctuary','hunter','mugen','infinity']
+    'harbor','bunker','chronocat','marvelhq','marvelcity','marvelspace','vale','onepiece','budokai','sanctuary','hunter','mugen','infinity']
   for(const [index,map] of maps.entries()){
     const n=index+3
     const s=await step(3)
     assert.deepEqual([s.number,s.map,s.phase,s.stars],[n,map,'play',10])
-    verifyStock(n,s.ammo,[14,15,18,19].includes(n))
+    verifyStock(n,s.ammo,[15,16,19,20].includes(n))
     assert.deepEqual([s.score,s.lives],[(n-1)*5000,3+Math.floor((n-1)/2)])
-    assert(s.boxes>0&&s.foes===n+2,JSON.stringify(s))
+    assert(s.boxes>0&&s.foes===(n>10?n-1:n)+2,JSON.stringify(s))
     for(const id of ['btnAction','btnJump','btnClimb'])await target(id)
     await tap('configBtn')
     const paused=await step()
@@ -269,14 +269,14 @@ async function test(browser,width,height){
     assert.deepEqual(await step(12),paused)
     await tap('resumeGame')
     assert(!(await step()).paused)
-    stock.set(n===19?1:n+1,(await summit(n*5000,3+Math.floor(n/2))).ammo)
-    if(n===19){
+    stock.set(n===20?1:n+1,(await summit(n*5000,3+Math.floor(n/2))).ammo)
+    if(n===20){
       await target('runFinaleSkip')
       assert.equal(await p.locator('#runFinale canvas').count(),1)
       assert(await p.isHidden('#runNext'))
-      assert.match(await p.getAttribute('#runFinaleSkip','aria-label'),/破關.*95,000/)
+      assert.match(await p.getAttribute('#runFinaleSkip','aria-label'),/破關.*100,000/)
       const before=await p.evaluate(()=>localStorage.getItem('homeRun.course.1'))
-      assert.equal(JSON.parse(before).nextRound.score,95000)
+      assert.equal(JSON.parse(before).nextRound.score,100000)
       if(width===320)await tap('runFinaleSkip')
       await p.waitForSelector('#runFinale',{state:'detached',timeout:6500})
       assert.equal(await p.evaluate(()=>localStorage.getItem('homeRun.course.1')),before)
@@ -286,7 +286,7 @@ async function test(browser,width,height){
     await tap('runNext')
   }
   const next=await step()
-  assert.deepEqual([next.number,next.score,next.lives],[1,95000,12])
+  assert.deepEqual([next.number,next.score,next.lives],[1,100000,13])
   verifyStock(1,next.ammo)
   await launch()
   await touch('touchEnd')
@@ -297,25 +297,25 @@ async function test(browser,width,height){
   await tap('menuBack')
   await p.waitForFunction(()=>G.phase==='menu'&&!HomeRun.active&&!paused)
   assert(await p.isHidden('#runHUD'))
-  for(const [choice,number,score,lives] of [['runOffice',2,5000,3],['runCourse7',7,30000,6],['runCourse19',19,90000,12],['runLoop',1,95000,12]]){
+  for(const [choice,number,score,lives] of [['runOffice',2,5000,3],['runCourse7',7,30000,6],['runCourse10',10,45000,7],['runCourse11',11,50000,8],['runCourse20',20,95000,12],['runLoop',1,100000,13]]){
     await tap('adventureEntry')
-    assert.equal(await p.textContent('#runCleared'),'本輪全通關 19/19')
+    assert.equal(await p.textContent('#runCleared'),'本輪全通關 20/20')
     assert.equal(await p.textContent('#runCheckpoint'),'下一輪')
     assert.equal(await p.textContent('#runFirstName'),'1-1 我家')
-    assert.match(await p.textContent('#runFirstStats'),/12 命.*95,000 分/)
+    assert.match(await p.textContent('#runFirstStats'),/13 命.*100,000 分/)
     await tap('runContinue')
     await p.waitForSelector('#runPicker[open]')
     assert.equal(await p.getAttribute('#runLoop','aria-current'),'step')
-    for(let n=3;n<=19;n++)assert(await p.isVisible('#runCourse'+n))
+    for(let n=3;n<=20;n++)assert(await p.isVisible('#runCourse'+n))
     await p.locator('#'+choice).scrollIntoViewIfNeeded()
     await target(choice)
     await tap(choice)
     const saved=await step(4)
     assert.deepEqual([saved.number,saved.score,saved.lives,saved.onPole],[number,score,lives,false])
-    verifyStock(number,saved.ammo,number===19)
-    if(number===19){
+    verifyStock(number,saved.ammo,number===20)
+    if(number===20){
       await p.emulateMedia({reducedMotion:'reduce'})
-      await summit(95000,12)
+      await summit(100000,13)
       assert.equal(await p.locator('#runFinale,#runCelebration').count(),0)
       await tap('btnEndMenu')
       await p.emulateMedia({reducedMotion:'no-preference'})
@@ -328,16 +328,16 @@ async function test(browser,width,height){
   // entry now belongs to 8. Replay 7 without overwriting that entry.
   await p.evaluate(()=>{
     const save=JSON.parse(localStorage.getItem('homeRun.course.1'))
-    for(let n=8;n<=19;n++)delete save.entries[n]
+    for(let n=8;n<=20;n++)delete save.entries[n]
     save.nextRound={score:35000,lives:6,credit:7}
     localStorage.setItem('homeRun.course.1',JSON.stringify(save))
-    for(let n=8;n<=19;n++)localStorage.removeItem('homeRun.course.'+n)
+    for(let n=8;n<=20;n++)localStorage.removeItem('homeRun.course.'+n)
   })
   await tap('adventureEntry')
   await tap('runContinue')
   await p.waitForSelector('#runPicker[open]')
   assert(await p.isHidden('#runLoop'))
-  assert.equal(await p.textContent('#runCleared'),'本輪已過 7/19 關')
+  assert.equal(await p.textContent('#runCleared'),'本輪已過 7/20 關')
   assert.equal(await p.textContent('#runFirstName'),'1-8 鋼鐵倉庫')
   assert.equal(await p.getAttribute('#runCourse8','aria-current'),'step')
   assert.equal(await p.locator('#runPicker .runChoice:enabled').count(),8)
@@ -393,7 +393,7 @@ async function test(browser,width,height){
   assert.deepEqual(errors,[])
   await p.close()
   console.log('PASS',width,height,'contact scoring, miss, repeat taps, ground/edges/centre',
-    low.flag,early.flag,late.flag,high.flag,'19 levels, 95000 points, 12 lives, ammo carry, replay, pause, exit and fresh controls')
+    low.flag,early.flag,late.flag,high.flag,'20 levels, 100000 points, 13 lives, ammo carry, replay, pause, exit and fresh controls')
 }
 
 ;(async()=>{

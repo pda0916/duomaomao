@@ -12,6 +12,14 @@ window.createRunDesk=function(options){
   const armor={16:[5],17:[2,10],18:[1,7,12],19:[2,7,9,18]};
   // Match the zero-based r.items and r.pickups arrays for each course.
   const stars=10,ammo=[0,3,3,3,3,3,4,4,4,4,5,5,5,5,5,5,5,5,6,5];
+  // Rules 7 insert 時光奇旅 at 10. Older clients keep their original course
+  // numbers, including the per-map armor and pickup indices.
+  const lastLevel=rules=>rules>=7?20:19;
+  function courseLimits(rules,level){
+    if(rules>=7&&level===10)return {bossHP:20,patrols:12,ammo:5};
+    const slot=rules>=7&&level>10?level-1:level;
+    return {bossHP:bosses[Math.min(rules,6)][slot]||0,patrols:slot+2,ammo:ammo[slot],armor:armor[slot]};
+  }
   const int=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
   const coord=v=>Number.isFinite(v)&&Math.abs(v)<=256;
   const vector=v=>Array.isArray(v)&&v.length===3&&v.every(coord);
@@ -90,10 +98,11 @@ window.createRunDesk=function(options){
   function begin(r,action){
     lobbyChange(r);
     if(action==="reset")r.level=1;
-    if(action==="next")r.level=r.level%19+1;
+    if(action==="next")r.level=r.level%lastLevel(r.rules)+1;
     r.phase="loading";r.action=action;r.round++;r.result=null;r.deadline=Date.now()+20000;
     r.taken.clear();r.out.clear();r.killed.clear();
-    r.bossMax=bosses[r.rules][r.level]||0;
+    r.limits=courseLimits(r.rules,r.level);
+    r.bossMax=r.limits.bossHP;
     r.bossHP=r.bossMax;
     r.cracked=new Map();
     for(const p of r.people.values()){p.ready=false;p.seq=-1;p.takeReplies.clear();p.hits=new Set()}
@@ -102,13 +111,13 @@ window.createRunDesk=function(options){
   function open(c,m){
     // Existing installations can finish the classic courses in their own
     // rooms. A classic client cannot participate in a boss-gated round.
-    if(!int(m.rules,3,6))return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
+    if(!int(m.rules,3,7))return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
     const name=typeof m.name==="string"?m.name.trim().normalize("NFC"):"";
     if(!name||name.length>12||!name.isWellFormed()||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name))
       return error(c,"請輸入有效暱稱",true);
     let r;
     if(m.op==="create"){
-      if(!int(m.level,1,19))return error(c,"請選擇關卡",true);
+      if(!int(m.level,1,lastLevel(m.rules)))return error(c,"請選擇關卡",true);
       if(rooms.size>=limit)return error(c,"冒險房間已滿，請稍後再試",true);
       let code;
       do{code=String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000)}while(rooms.has(code)||busy(code));
@@ -170,7 +179,7 @@ window.createRunDesk=function(options){
     if(m.op==="level"){
       if(r.rules<4||r.phase!=="lobby")return;
       if(p.id!==r.host)return error(c,"請等房主操作");
-      if(!int(m.level,1,19)||m.level===r.level)return;
+      if(!int(m.level,1,lastLevel(r.rules))||m.level===r.level)return;
       r.level=m.level;
       return changed(r);
     }
@@ -183,7 +192,7 @@ window.createRunDesk=function(options){
     const id=p.id,round=r.round;
     if(m.op==="take"){
       const {kind,index}=m;
-      const count=kind==="star"?stars:kind==="ammo"?ammo[r.level]:kind==="bonus"&&r.rules>=4?1:0;
+      const count=kind==="star"?stars:kind==="ammo"?r.limits.ammo:kind==="bonus"&&r.rules>=4?1:0;
       if(!int(index,0,count-1))return;
       const key=kind+":"+index,prior=r.taken.get(key);
       if(prior){
@@ -214,7 +223,7 @@ window.createRunDesk=function(options){
       // A serial belongs to one shooter and one target this round. A relay
       // retry or a late packet must never subtract health a second time.
       const {index,n}=m,boss=index===-1;
-      const cap=boss?r.bossMax:armor[r.level]?.includes(index)?2:0;
+      const cap=boss?r.bossMax:r.limits.armor?.includes(index)?2:0;
       if(!int(n,1,cap))return;
       const key=index+":"+n;
       const hp=boss?r.bossHP:r.killed.has(index)?0:3-(r.cracked.get(index)||0);
@@ -228,8 +237,7 @@ window.createRunDesk=function(options){
       return broadcast(r,reply);
     }
     if(m.op==="kill"){
-      // Each course has two more patrols than its level, indexed from zero.
-      if(!int(m.index,0,r.level+1)||r.killed.has(m.index))return;
+      if(!int(m.index,0,r.limits.patrols-1)||r.killed.has(m.index))return;
       r.killed.add(m.index);r.rev++;
       return broadcast(r,{type:"kill",id,round,index:m.index},p);
     }

@@ -44,7 +44,7 @@ async function run(){
     await p.waitForFunction(()=>window.HomeRun?.active)
     await p.addScriptTag({url:base+'home-run-friends.js'})
     let sites=0
-    for(let n=1;n<=19;n++){
+    for(let n=1;n<=20;n++){
       sites+=await p.evaluate(n=>{
         if(n>1){
           HomeRun.exit(false)
@@ -102,9 +102,9 @@ async function run(){
         return points.length
       },n)
     }
-    assert.equal(sites,105)
+    assert.equal(sites,111)
     assert.deepEqual(errors,[])
-    console.log('PASS 19 courses, '+sites+' starts and checkpoints, 4 distinct supported seats each')
+    console.log('PASS 20 courses, '+sites+' starts and checkpoints, 4 distinct supported seats each')
   }finally{await browser.close()}
 }
 run().catch(error=>{console.error(error);process.exitCode=1})

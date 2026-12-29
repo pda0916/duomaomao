@@ -31,13 +31,14 @@
     C:[[0,"water",1.2],[.18,"splash",1.13],[1.18,"swish",1.1],[2.74,"pump",1.15]]
   };
   function start(kind,id,number,owner){
-    if(!stationMaps[id]||document.hidden||matchMedia("(prefers-reduced-motion: reduce)").matches||
+    const map=stationMaps[id]||(kind==="C"&&id==="chronocat"&&{name:runSoloData.courses[number][1]});
+    if(!map||document.hidden||matchMedia("(prefers-reduced-motion: reduce)").matches||
        !window.IntroViews||!window.IntroHero||(mp.isHost&&mp.transport==="central"))return;
     if(live?.owner===owner&&owner)return;
     stop();
     const state=live={kind,id,owner,time:performance.now(),audio:0,hidden:[],last:-Infinity};
     try{
-      const map=stationMaps[id],name=map.name;
+      const name=map.name;
       panel.dataset.kind=kind;
       panel.dataset.long=String(name.length>=8);
       if(kind==="A"){

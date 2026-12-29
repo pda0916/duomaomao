@@ -3,7 +3,7 @@
 (()=>{
   "use strict";
   if(window.RunCrew)return;
-  const sheet=$("runMode"),panel=$("runOnline"),info=$("runTeamInfo"),key="homeRun.team.highest";
+  const sheet=$("runMode"),panel=$("runOnline"),info=$("runTeamInfo"),key="homeRun.team.highest.v7";
   const refresh=$("runRefresh");
   const stagePicker='<button type="button" id="runStage" class="soloMapChange" aria-expanded="false" aria-controls="runStagePicker">'+
     '<img alt="" id="runStagePhoto"><span><b id="runStageName"></b><small id="runEnemies"></small></span><span id="runStageAction">換關卡</span></button>'+
@@ -14,21 +14,25 @@
   let link,room,course,friends,carry,entry,previous,transition=false,seq=0,lastPose=null;
   let timer,lastCommand=0,nextPose=0,repeatPose=0,started=0,settled=0,clock=0,followId;
   const received=new Map(),pendingKills=new Set(),pendingTakes=new Map();
-  const rules=6,pendingHits=new Map();
+  const rules=7,pendingHits=new Map();
   let bossHits=0,bossHP=Infinity;
   function status(value){$("runStatus").textContent=value}
   function owner(){return room&&room.me===room.host}
   function message(op,extra={},motion=false){
     link?.send({op,round:room?.round,...extra},motion);
   }
-  function highest(){
-    let n=1;
+  function saveProgress(level){
+    const last=HomeRun.courseNames().length;
+    let n=Math.min(last,level+1);
     try{
-      const saved=Number(localStorage.getItem(key));
-      if(Number.isInteger(saved)&&saved>0&&saved<=19)n=saved;
-      for(let i=1;i<19;i++)if(JSON.parse(localStorage.getItem("homeRun.course."+i))?.won)n=Math.max(n,i+1);
+      // Keep the old numbering untouched for phones with the 19-stage build.
+      const saved=localStorage.getItem(key);
+      let previous=Number(saved??localStorage.getItem("homeRun.team.highest"));
+      if(saved===null&&previous>=10)previous++;
+      if(Number.isInteger(previous)&&previous>0&&previous<=last)n=Math.max(n,previous);
+      for(let i=n;i<last;i++)if(runSoloData.read(i)?.won)n=i+1;
+      localStorage.setItem(key,String(n));
     }catch{}
-    return n;
   }
   function show(){
     $("runModes").hidden=true;panel.hidden=false;
@@ -427,7 +431,7 @@
         settled=m.round;
         const name=m.people.find(p=>p.id===m.winner)?.name||"隊友";
         carry=HomeRun.teamResult(m.won,m.points,name);
-        if(m.won)try{localStorage.setItem(key,String(Math.max(highest(),Math.min(19,m.level+1))))}catch{}
+        if(m.won)saveProgress(m.level);
       }
       if(changed)resultButtons();
     }
@@ -435,7 +439,8 @@
   function resultButtons(){
     const next=$("runNext");
     next.hidden=false;next.disabled=!owner();
-    next.textContent=owner()?(room.won?(room.level===19?"下一輪　我家":"下一關　"+HomeRun.courseNames()[room.level]):"從第一關重來"):"等房主選擇下一步…";
+    const names=HomeRun.courseNames();
+    next.textContent=owner()?(room.won?(room.level===names.length?"下一輪　我家":"下一關　"+names[room.level]):"從第一關重來"):"等房主選擇下一步…";
     $("btnAgain").hidden=!owner()||!room.won;
     $("btnAgain").textContent="再玩本關";
     $("btnEndMenu").textContent="離開房間";

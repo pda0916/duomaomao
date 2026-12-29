@@ -258,39 +258,46 @@ async function test(){
   assert.equal(published.length,0,'Legacy rooms must not trigger announcements')
   console.log('PASS adventure desk, private room limits, ready barrier, ordered motion, shared kills, team win/loss, replay, migration and timeouts')
 
-  for(let level=1;level<=19;level++){
+  for(const rules of [3,7])for(let level=1;level<=(rules===7?20:19);level++){
+    const original=rules===7&&level>10?level-1:level
     const host=connect('甲'),other=connect('乙')
-    host.request('create',{level})
-    other.request('join',{code:host.latest().code})
+    host.request('create',{level,rules})
+    other.request('join',{code:host.latest().code,rules})
     host.request('start');ready(host,other)
-    const n=level<=5?3:level<=9?4:level===18?6:5
+    const n=original<=5?3:original<=9?4:original===18?6:5
     for(const [kind,count] of [['star',10],['ammo',n]]){
       for(let index=0;index<=count;index++)host.request('take',{round:1,kind,index})
       const claims=other.log.filter(m=>m.type==='take'&&m.kind===kind)
       assert.deepEqual(claims.map(m=>m.index),Array.from({length:count},(_,i)=>i))
     }
-    for(let index=0;index<=level+2;index++)host.request('kill',{round:1,index})
+    if(rules===7){
+      const armor={17:[5],18:[2,10],19:[1,7,12],20:[2,7,9,18]}
+      for(let index=0;index<=original+2;index++)host.request('hit',{round:1,index,n:1})
+      assert.deepEqual(other.log.filter(m=>m.type==='hit').map(m=>m.index),armor[level]||[])
+    }
+    for(let index=0;index<=original+2;index++)host.request('kill',{round:1,index})
     const kills=other.log.filter(m=>m.type==='kill')
-    assert.deepEqual(kills.map(m=>m.index),Array.from({length:level+2},(_,i)=>i))
+    assert.deepEqual(kills.map(m=>m.index),Array.from({length:original+2},(_,i)=>i))
     other.request('sync')
     assert.equal(other.latest().taken.length,10+n)
-    assert.equal(other.latest().killed.length,level+2)
+    assert.equal(other.latest().killed.length,original+2)
     host.request('leave');other.request('leave')
   }
   assert.equal(runs.status().length,0)
-  console.log('PASS exclusive pickup races, retries, migration, round resets, 19 level bounds and old-client warning')
+  console.log('PASS exclusive pickups, retries, migration, resets, 19/20-stage item and patrol bounds and armored indices')
 
   // Earlier generations of cached courses still work in separate rooms.
   // Check even the stages without a boss so nobody gets an invisible gate.
   const hpByLevel={4:{5:10,10:20,15:30,19:50},
     5:{5:10,10:20,11:22,12:24,13:26,14:28,15:30,16:34,17:38,18:44,19:50},
-    6:{5:10,6:12,7:14,8:16,9:18,10:20,11:22,12:24,13:26,14:28,15:30,16:34,17:38,18:44,19:50}}
-  for(const rules of [4,5,6])for(let level=1;level<=19;level++){
+    6:{5:10,6:12,7:14,8:16,9:18,10:20,11:22,12:24,13:26,14:28,15:30,16:34,17:38,18:44,19:50},
+    7:{5:10,6:12,7:14,8:16,9:18,10:20,11:20,12:22,13:24,14:26,15:28,16:30,17:34,18:38,19:44,20:50}}
+  for(const rules of [4,5,6,7])for(let level=1;level<=(rules===7?20:19);level++){
     const hp=hpByLevel[rules][level]||0
     const host=connect('紅'),guest=connect('白')
     host.request('create',{level,rules})
     const code=host.latest().code
-    for(const other of [3,4,5,6]){
+    for(const other of [3,4,5,6,7]){
       if(other===rules)continue
       const incompatible=connect('其他版本')
       incompatible.request('join',{code,rules:other})
@@ -322,7 +329,7 @@ async function test(){
       host.request('hit',hit)
       assert.equal(guest.log.filter(e=>e.type==='hit').length,3)
       assert.equal(host.latest('hit').hp,hp-3)
-      if(level===19){
+      if(level===(rules===7?20:19)){
         // Two players hit the same armored ghost simultaneously.
         host.request('hit',{...hit,index:2})
         guest.request('hit',{...hit,index:2})
@@ -337,7 +344,7 @@ async function test(){
       assert.equal(guest.latest().host,guest.latest().me)
       assert.equal(guest.latest().bossHP,hp-3)
       assert.equal(guest.latest().taken.length,1)
-      if(level===19)assert.deepEqual(guest.latest().killed,[2])
+      if(level===(rules===7?20:19))assert.deepEqual(guest.latest().killed,[2])
       for(let n=2;n<hp-2;n++)guest.request('hit',{...hit,n})
       assert.equal(guest.latest('hit').hp,1)
       guest.request('win',{round:1,points:5000})
@@ -363,16 +370,17 @@ async function test(){
     tick(2100)
   }
   assert.equal(runs.status().length,0)
-  console.log('PASS all 19 levels, 15 current and 11/4 legacy boss gates, bonus, shared armor, retries, handover, reset and rules isolation')
+  console.log('PASS all 20 levels, 16 current and 15/11/4 legacy boss gates, bonus, shared armor, retries, handover, reset and rules isolation')
 
   // Cross two consecutive gates without leaving the room. The new host
   // must inherit fresh HP, not late hits from the previous course.
-  for(const [rules,level] of [[5,9],[6,4]]){
+  for(const [rules,level] of [[5,9],[6,4],[7,9],[7,18]]){
     const hp=hpByLevel[rules][level+1],nextHP=hpByLevel[rules][level+2]
     const host=connect('紅'),guest=connect('白')
     host.request('create',{level,rules})
     guest.request('join',{code:host.latest().code,rules})
     host.request('start');ready(host,guest)
+    for(let n=1;n<=(hpByLevel[rules][level]||0);n++)host.request('hit',{round:1,index:-1,n})
     guest.request('win',{round:1,points:1000})
     host.request('next',{round:1});ready(host,guest)
     assert.equal(host.latest().bossHP,hp)
@@ -392,7 +400,22 @@ async function test(){
     guest.request('leave')
   }
   assert.equal(runs.status().length,0)
-  console.log('PASS 4→5→6 and legacy 9→10→11, fresh HP, host transfer during loading and stale hit rejection')
+  console.log('PASS 4→5→6, 9→10→11 and 18→19→20, fresh HP, host transfer during loading and stale hit rejection')
+  for(const [rules,last] of [[6,19],[7,20]]){
+    const bad=connect('錯誤關卡'),host=connect('紅'),guest=connect('白')
+    bad.request('create',{level:last+1,rules})
+    expectError(bad,true)
+    host.request('create',{level:last,rules})
+    guest.request('join',{code:host.latest().code,rules})
+    host.request('start');ready(host,guest)
+    for(let n=1;n<=50;n++)host.request('hit',{round:1,index:-1,n})
+    guest.request('win',{round:1,points:1000})
+    host.request('next',{round:1});ready(host,guest)
+    assert.equal(guest.latest().level,1)
+    assert.equal(guest.latest().bossHP,undefined)
+    host.request('leave');guest.request('leave')
+    tick(2100)
+  }
 
   // Periodic broadcasts are disabled by the harness. Exercise the actual
   // coalesced, signed directory event rather than just the room's local state.
@@ -468,32 +491,32 @@ async function test(){
   console.log('PASS signed adventure list, coalescing, full room, host transfer, start, return, timeout, manual code and stale invite rejection')
 
   const leader=connect('隊長'),teammate=connect('隊員')
-  leader.request('create',{level:1,listed:true,rules:6})
-  const invite={code:leader.latest().code,invite:leader.latest().invite,rules:6}
+  leader.request('create',{level:1,listed:true,rules:7})
+  const invite={code:leader.latest().code,invite:leader.latest().invite,rules:7}
   teammate.request('join',invite)
   const first={...invite,hostName:'隊長',level:1,players:2}
   await listed([first])
   const before=leader.latest(),peer=teammate.latest()
   assert.equal(before.canChangeLevel,true)
   assert.equal(peer.canChangeLevel,true)
-  teammate.request('level',{round:0,level:19})
+  teammate.request('level',{round:0,level:20})
   expectError(teammate,false)
-  for(const level of [undefined,null,0,1,1.1,'19',20])leader.request('level',{round:0,level})
-  for(const round of [undefined,null,'0',-1,1])leader.request('level',{round,level:19})
+  for(const level of [undefined,null,0,1,1.1,'20',21])leader.request('level',{round:0,level})
+  for(const round of [undefined,null,'0',-1,1])leader.request('level',{round,level:20})
   assert.equal(leader.latest(),before)
   assert.equal(teammate.latest(),peer)
   await listed([first],0)
-  leader.request('level',{round:0,level:19})
+  leader.request('level',{round:0,level:20})
   for(const [phone,prior] of [[leader,before],[teammate,peer]])
-    assert.deepEqual(phone.latest(),{...prior,level:19,rev:prior.rev+1})
-  await listed([{...first,level:19}])
+    assert.deepEqual(phone.latest(),{...prior,level:20,rev:prior.rev+1})
+  await listed([{...first,level:20}])
   leader.request('start',{round:0})
   assert(!('canChangeLevel' in leader.latest()))
   leader.request('level',{round:1,level:1})
-  assert.equal(teammate.latest().level,19)
+  assert.equal(teammate.latest().level,20)
   ready(leader,teammate)
   leader.request('level',{round:1,level:1})
-  assert.equal(teammate.latest().level,19)
+  assert.equal(teammate.latest().level,20)
   assert.equal(teammate.latest().bossHP,50)
   await listed([])
   for(const phone of [leader,teammate])phone.request('out',{round:1})
@@ -501,9 +524,9 @@ async function test(){
   leader.request('level',{round:1,level:1})
   leader.request('lobby',{round:1})
   leader.request('level',{round:0,level:1})
-  assert.equal(teammate.latest().level,19)
+  assert.equal(teammate.latest().level,20)
   assert.equal(teammate.latest().canChangeLevel,true)
-  await listed([{...first,level:19}])
+  await listed([{...first,level:20}])
   leader.request('leave')
   teammate.request('level',{round:1,level:1})
   await listed([{...first,hostName:'隊員',players:1}])

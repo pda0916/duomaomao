@@ -385,8 +385,8 @@ async function run(){
     const checkUnlocks=async (expected,cleared=[],current=1)=>{
       await p.waitForSelector('#runPicker[open]')
       const rows=p.locator('#runCourseList .runChoice')
-      assert.equal(await rows.count(),19)
-      assert.equal(await p.textContent('#runClearCount'),'已過 '+cleared.length+' / 19 關')
+      assert.equal(await rows.count(),20)
+      assert.equal(await p.textContent('#runClearCount'),'已過 '+cleared.length+' / 20 關')
       assert.deepEqual(await rows.evaluateAll(cards=>cards.flatMap((card,i)=>card.disabled?[]:[i+1])),expected)
       const choices=await rows.evaluateAll(cards=>cards.map(card=>{
         const note=card.querySelector('small'),badge=note.querySelector('.runStatus')
@@ -413,10 +413,10 @@ async function run(){
     await game('adventure','runFirstMap')
     await checkUnlocks([1])
     assert.equal(await p.getAttribute('#runHome','aria-current'),'step')
-    assert.equal(await p.textContent('#runCleared'),'本輪已過 0/19 關')
-    assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 0 / 190')
+    assert.equal(await p.textContent('#runCleared'),'本輪已過 0/20 關')
+    assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 0 / 200')
     assert.equal(await p.textContent('#runContinue'),'查看關卡')
-    for(const [id,previous] of [['runOffice',1],['runCourse19',18]]){
+    for(const [id,previous] of [['runOffice',1],['runCourse20',19]]){
       const choice=p.locator('#'+id)
       assert.match(await choice.textContent(),new RegExp('通過 1-'+previous+' 解鎖'))
       await choice.scrollIntoViewIfNeeded()
@@ -437,11 +437,11 @@ async function run(){
       localStorage.setItem('homeRun.course.1',JSON.stringify({won:true,stars:5,officeEntry:null,entries:{}}))
       localStorage.setItem('homeRun.course.9',JSON.stringify({won:true,stars:8}))
     })
-    for(const [id,number,map] of [['runOffice',2,'office2'],['runCourse9',9,'bunker'],['runCourse10',10,'marvelhq']]){
+    for(const [id,number,map] of [['runOffice',2,'office2'],['runCourse9',9,'bunker'],['runCourse10',10,'chronocat']]){
       await game('adventure','runContinue')
       await checkUnlocks([1,2,9,10],[1,9])
       assert.equal(await p.textContent('#runContinue'),'查看關卡')
-      assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 13 / 190')
+      assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 13 / 200')
       assert.match(await p.textContent('#runCourse9'),/已過關.*8\/10/)
       await tap(id)
       await p.waitForFunction(()=>HomeRun.active&&G.phase==='play')
@@ -461,6 +461,56 @@ async function run(){
       localStorage.removeItem('homeRun.course.9')
     })
     console.log('PASS first visit, locked taps, permanent replay, successor and isolated older wins')
+    // A 19-course campaign's saves remain attached to their original maps.
+    // No score or clear is assigned to the new chapter before playing it.
+    const all=Array.from({length:20},(_,i)=>i+1)
+    const legacy=await p.evaluate(()=>{
+      const entry=n=>({lives:3+Math.floor(n/3),score:n*1000,credit:n,ammo:n*30})
+      const run={won:true,stars:4,officeEntry:entry(2),entries:{}}
+      for(let i=3;i<=19;i++)run.entries[i]=entry(i)
+      localStorage.setItem('homeRun.course.1',JSON.stringify(run))
+      for(let i=2;i<=18;i++)localStorage.setItem('homeRun.course.'+i,JSON.stringify({won:true,stars:i%10+1,bestFlag:100*i}))
+      return run
+    })
+    await game('adventure','runContinue')
+    await checkUnlocks(all,all.filter(n=>n!==10&&n!==20),20)
+    assert.equal(await p.textContent('#runFirstName'),'1-20 無限城')
+    assert.equal(await p.textContent('#runCleared'),'本輪已過 18/20 關')
+    assert.match(await p.textContent('#runCourse11'),/漫威總部.*已過關.*1\/10/)
+    const carry=await p.evaluate(()=>[10,11,12,20].map(n=>runSoloData.continuation(n)))
+    assert.deepEqual(carry,[10,10,11,19].map(n=>legacy.entries[n]))
+    assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.course.1'))),legacy)
+    await tap('runCancel')
+    // A former all-clear is one course short. Keep its next round untouched
+    // and offer the new course with its original predecessor's supplies.
+    await p.evaluate(()=>{
+      const key='homeRun.course.1',old=JSON.parse(localStorage.getItem(key))
+      localStorage.setItem(key,JSON.stringify({...old,nextRound:{score:95000,lives:12}}))
+      localStorage.setItem('homeRun.course.19',JSON.stringify({won:true,stars:10,bestFlag:5000}))
+      runSoloData.save({slot:''})
+      runSoloData.save({slot:''})
+      updateRunBadge()
+    })
+    await tap('runContinue')
+    await checkUnlocks(all,all.filter(n=>n!==10),10)
+    assert.equal(await p.textContent('#runFirstName'),'1-10 時光奇旅')
+    assert(await p.isHidden('#runLoop'))
+    assert(await p.evaluate(async()=>{
+      const photo=$('runFirstPhoto')
+      await photo.decode()
+      return photo.naturalWidth>0&&photo.src===HomeRun.courseThumb(10)&&photo.src===$('runCourse10').querySelector('img').src
+    }))
+    await tap('runCourse10')
+    await p.waitForFunction(()=>HomeRun.active&&G.phase==='play')
+    assert.deepEqual(await p.evaluate(()=>[runState().number,currentBase,runState().freePick,runState().carry]),[10,'chronocat',true,legacy.entries[10]])
+    await quit()
+    assert.deepEqual(await p.evaluate(()=>{
+      runSoloData.save({won:true,stars:8},10)
+      const {loop,cleared,entry}=runSoloData.progress()
+      return [loop,cleared,entry,runSoloData.read(10).stars,runSoloData.read(11).bestFlag,runSoloData.read(20).bestFlag,runSoloData.continuation(20)]
+    }),[true,20,{score:95000,lives:12},8,1000,5000,legacy.entries[19]])
+    await p.evaluate(()=>{for(let i=1;i<=20;i++)localStorage.removeItem('homeRun.course.'+i)})
+    console.log('PASS 19-course migration, portrait cover, skipped chapter, independent records and next round')
     for(const [width,height] of [[320,510],[390,675]]){
       await p.setViewportSize({width,height})
       await p.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h,[width,height])
@@ -626,11 +676,11 @@ async function run(){
     for(const [width,height] of [[320,510],[390,675]]){
       await p.setViewportSize({width,height})
       await tap('adventureEntry')
-      assert.equal(await p.textContent('#runBest'),'單人 6/19 ★58')
-      assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 58 / 190')
-      assert.equal(await p.textContent('#runCleared'),'本輪已過 6/19 關')
+      assert.equal(await p.textContent('#runBest'),'單人 6/20 ★58')
+      assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 58 / 200')
+      assert.equal(await p.textContent('#runCleared'),'本輪已過 6/20 關')
       assert.equal(await p.textContent('#runFirstName'),'1-7 台北 101')
-      assert.equal(await p.textContent('#runFirstStats'),'6 命 · 9 隻小鬼 · 21,600 分')
+      assert.equal(await p.textContent('#runFirstStats'),'6 命 · 9 隻小鬼＋魔王 · 21,600 分')
       assert(await p.evaluate(()=>$('runFirstPhoto').src===stationMaps.taipei.thumb&&
         $('runFirstMap').scrollWidth<=$('runFirstMap').clientWidth&&$('runContinue').getBoundingClientRect().bottom<=innerHeight))
       await tap('runFirstMap')
@@ -681,7 +731,7 @@ async function run(){
           assert.deepEqual(await background(),behind,'Swipe scrolled the lobby')
         }
         assert(locked&&distance<=1,'Could not scroll past locked courses to the end of the list')
-        const edge=await p.locator(direction>0?'#runCourse19':'#runHome').boundingBox()
+        const edge=await p.locator(direction>0?'#runCourse20':'#runHome').boundingBox()
         const header=await p.locator('#runPicker header').boundingBox()
         assert(edge.y>=header.y+header.height&&edge.y+edge.height<=height,'Edge course is clipped')
         await target('runCancel')
@@ -725,10 +775,10 @@ async function run(){
       },office)
       await tap('adventureEntry')
       assert.equal(await p.textContent('#runFirstName'),name)
-      assert.equal(await p.textContent('#runCleared'),'本輪已過 '+(office?1:0)+'/19 關')
+      assert.equal(await p.textContent('#runCleared'),'本輪已過 '+(office?1:0)+'/20 關')
       assert(await p.isVisible('#runContinue'))
       assert.equal(await p.textContent('#runContinue'),office?'繼續進度':'查看關卡')
-      assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 58 / 190')
+      assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 58 / 200')
       await tap('runFirstMap')
       assert.equal(await p.locator('#runPicker [aria-current=step]').getAttribute('id'),stage)
       await checkUnlocks([1,2,3,4,5,6,7],[1,2,3,4,5,6],office?2:1)
@@ -792,10 +842,10 @@ async function run(){
     assert.deepEqual(scripts.sort(),['home-run-art.js','home-run.js'],'Load once on Office selection')
     await p.evaluate(()=>selectMap('office2'))
     assert.deepEqual(await original(),prior)
-    // 1-14 starts on a refill. Neither the timer nor the sight owns the trigger.
+    // 1-15 starts on a refill. Neither the timer nor the sight owns the trigger.
     for(const [width,height] of [[320,510],[393,852]]){
       await p.setViewportSize({width,height})
-      await p.evaluate(()=>HomeRun.start(14,{lives:3,ammo:109}))
+      await p.evaluate(()=>HomeRun.start(15,{lives:3,ammo:109}))
       const trigger=()=>p.evaluate(()=>{
         const r=runState()
         return {at:r.firedAt,held:!!r.drag,seconds:Math.ceil(r.ammo),active:r.bolt.visible}
@@ -868,7 +918,7 @@ async function run(){
       await p.keyboard.up('e')
       await stopCheck(key.at,'E continued firing after keyup')
       await quit()
-      console.log('PASS',width,height,'1-14 pickup, aim, two thumbs, outside release, cancellation and tap recovery')
+      console.log('PASS',width,height,'1-15 pickup, aim, two thumbs, outside release, cancellation and tap recovery')
     }
     // Warehouse, looking down the row of crates from the pallet after the lookout.
     for(const [width,height] of [[320,510],[390,844]]){

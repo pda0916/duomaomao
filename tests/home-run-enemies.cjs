@@ -13,24 +13,25 @@ function checkRoster(){
   const shared=seeker.ghost.children.find(o=>o.material?.vertexColors).material
   const original=shared.color.getHex()
   const unlock={walk:1,hop:4,fly:7,dash:10,fire:13,armor:16}
-  for(let n=1;n<=19;n++){
+  for(let n=1;n<=20;n++){
+    const rank=n>10?n-1:n
     if(n>1){
       HomeRun.exit(false)
       stopMapBgm();G.phase=G.mode="menu";HomeRun.start(n)
     }
     const r=testPatrols.current(),kinds=new Set(r.foes.map(f=>f.kind))
-    for(const [kind,first] of Object.entries(unlock))ensure(kinds.has(kind)===(n>=first),"Wrong "+kind+" on "+n)
-    ensure(r.foes.length===n+2,"Wrong patrol count on "+n)
+    for(const [kind,first] of Object.entries(unlock))ensure(kinds.has(kind)===(rank>=first),"Wrong "+kind+" on "+n)
+    ensure(r.foes.length===rank+2,"Wrong patrol count on "+n)
     const shooters=r.foes.filter(f=>f.kind==="fire")
-    ensure(shooters.length===([1,1,2,2,3,4,5][n-13]??0),"Wrong red ghost count on "+n)
+    ensure(shooters.length===([1,1,2,2,3,4,5][rank-13]??0),"Wrong red ghost count on "+n)
     for(const f of shooters){
       const robe=f.obj.children.find(o=>o.material?.vertexColors)
       ensure(robe.material.color.getHex()===0xff473a,"Shooter missing red tint on "+n)
     }
     ensure(shared.color.getHex()===original,"Shared ghost tint changed")
-    if(n>=16){
+    if(rank>=16){
       const slots=r.foes.map((f,i)=>f.armored?i:-1).filter(i=>i!==-1)
-      ensure(String(slots)===["5","2,10","1,7,12","2,7,9,18"][n-16],"Wrong armor slots "+n)
+      ensure(String(slots)===["5","2,10","1,7,12","2,7,9,18"][rank-16],"Wrong armor slots "+n)
     }
   }
   const r=testPatrols.current()
@@ -38,7 +39,7 @@ function checkRoster(){
   const green=byKind("hop"),blue=byKind("fly"),yellow=byKind("dash"),purple=byKind("armor")
   const heights={hop:[],fly:[]}
   r.waiting=true
-  const pace=1.9+.12*(r.number-2)
+  const pace=1.9+.12*(r.difficulty-2)
   playerPos.set(yellow.x,yellow.y,yellow.z)
   for(let i=0;i<180;i++){
     r.time=i/60
@@ -134,7 +135,7 @@ function checkShot(fps){
 }
 
 function checkBoss(fps){
-  HomeRun.exit(false);stopMapBgm();G.phase=G.mode="menu";HomeRun.start(19)
+  HomeRun.exit(false);stopMapBgm();G.phase=G.mode="menu";HomeRun.start(20)
   const r=testPatrols.current(),b=r.boss,pad=r.finishPad
   const check=(ok,msg)=>{if(!ok)throw Error(msg+" @ "+fps+" fps")}
   for(const f of r.foes)f.obj.visible=false
@@ -195,12 +196,12 @@ async function run(){
     await p.evaluate(checkRoster)
     await p.evaluate(checkShot,30)
     await p.evaluate(()=>{
-      HomeRun.exit(false);stopMapBgm();G.phase=G.mode="menu";HomeRun.start(19)
+      HomeRun.exit(false);stopMapBgm();G.phase=G.mode="menu";HomeRun.start(20)
     })
     await p.evaluate(checkShot,60)
     for(const fps of [30,60])await p.evaluate(checkBoss,fps)
     assert.deepEqual(errors,[])
-    console.log("PASS 19 patrol rosters, jump / hover / dash / armor, 30/60 fps warning, cover, dodging and damage")
+    console.log("PASS 20 patrol rosters, jump / hover / dash / armor, 30/60 fps warning, cover, dodging and damage")
   }finally{await browser.close()}
 }
 run().catch(error=>{console.error(error);process.exitCode=1})

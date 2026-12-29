@@ -68,23 +68,23 @@ async function chooseStage(p,from,to){
   await picker.waitFor({state:'visible'})
   assert.equal(await trigger.getAttribute('aria-expanded'),'true')
   const cards=picker.locator('.fieldChoices button[data-course]:enabled')
-  assert.equal(await cards.count(),19)
+  assert.equal(await cards.count(),20)
   assert.deepEqual(await cards.evaluateAll(list=>list.filter(b=>b.textContent.includes("魔王"))
-    .map(b=>Number(b.dataset.course))),Array.from({length:15},(_,i)=>i+5))
+    .map(b=>Number(b.dataset.course))),Array.from({length:16},(_,i)=>i+5))
   assert.deepEqual(await cards.evaluateAll(buttons=>buttons.map(b=>{
     const n=Number(b.dataset.course),label=b.textContent.replace(/\s/g,'')
     return [n,b.classList.contains('sel'),b.getAttribute('aria-pressed'),
       b.querySelector('img')?.getAttribute('src')===HomeRun.courseThumb(n),
       label.includes(HomeRun.courseNames()[n-1].replace(/\s/g,'')),
-      label.includes(String(n)),label.includes((n+2)+'隻小鬼')]
-  })),Array.from({length:19},(_,i)=>[i+1,i+1===from,String(i+1===from),true,true,true,true]))
+      label.includes(String(n)),label.includes((n+(n>10?1:2))+'隻小鬼')]
+  })),Array.from({length:20},(_,i)=>[i+1,i+1===from,String(i+1===from),true,true,true,true]))
   await picker.locator('button[data-course="'+to+'"]').tap()
   await picker.waitFor({state:'hidden'})
   assert.equal(await trigger.getAttribute('aria-expanded'),'false')
   assert.equal(await trigger.evaluate(b=>b.value),String(to))
   assert(await p.evaluate(n=>document.getElementById('runStagePhoto').getAttribute('src')===HomeRun.courseThumb(n)&&
     document.getElementById('runStageName').textContent.includes(HomeRun.courseNames()[n-1])&&
-    document.getElementById('runEnemies').textContent.includes(String(n+2)),to))
+    document.getElementById('runEnemies').textContent.includes(String(n+(n>10?1:2))),to))
   assert.equal(await pageTab(p,0).getAttribute('aria-pressed'),'true')
   assert.equal(await p.inputValue('#mpName'),name)
 }
@@ -108,7 +108,10 @@ async function phone(browser,broker,name,viewport,errors){
     return r.fulfill({contentType:'text/javascript',body})
   })
   // An existing solo record must not be consumed or replaced by co-op.
-  await p.evaluate(()=>localStorage.setItem('homeRun.course.1',JSON.stringify({won:false,stars:2})))
+  await p.evaluate(()=>{
+    localStorage.setItem('homeRun.course.1',JSON.stringify({won:false,stars:2}))
+    localStorage.setItem('homeRun.team.highest','14')
+  })
   await coOp(p)
   return p
 }
@@ -372,10 +375,12 @@ async function test(desk,a,b){
   const both=fn=>Promise.all([fn(a),fn(b)])
   const solo=await both(readSolo)
   await a.fill('#mpName','選關中的玩家')
-  await chooseStage(a,1,19)
-  await chooseStage(a,19,1)
+  await chooseStage(a,1,10)
+  assert.match(await a.innerText('#runStageName'),/時光奇旅/)
+  await chooseStage(a,10,20)
+  await chooseStage(a,20,1)
   await a.fill('#mpName','Host')
-  console.log('PASS inline course picker, 19 thumbnails, selection, patrol counts and preserved nickname')
+  console.log('PASS inline course picker, 20 thumbnails, selection, patrol counts and preserved nickname')
   await holdClaim(a,'star',6)
   await holdClaim(b,'ammo',1)
   await tap(a,'runCreate')
@@ -407,7 +412,7 @@ async function test(desk,a,b){
   assert.equal(await b.inputValue('#mpName'),'Guest')
   // Switching courses must update the existing room for both phones. No new
   // invite, player rejoin or game restart should be required.
-  for(const [level,map] of [[12,'漫威太空站'],[1,'我家']]){
+  for(const [level,map] of [[10,'時光奇旅'],[11,'漫威總部'],[13,'漫威太空站'],[1,'我家']]){
     assert(await a.isEnabled('#runStage'))
     assert(await b.isDisabled('#runStage'))
     await tap(a,'runStage')
@@ -606,6 +611,8 @@ async function test(desk,a,b){
   assert(await b.isHidden('#runCreate'))
   assert.deepEqual(await both(readSolo),solo)
   console.log('PASS next stage, revived teammate wins, return to waiting room, host succession and cleanup')
+  assert.deepEqual(await both(p=>p.evaluate(()=>[localStorage.getItem('homeRun.team.highest'),
+    localStorage.getItem('homeRun.team.highest.v7')])),[['14','15'],['14','15']])
 
   // Skipping straight to the final map must not require solo clears, nor
   // unlock anything in the solo save for either the host or their guest.
@@ -614,22 +621,47 @@ async function test(desk,a,b){
   await pageTab(a,2).tap()
   const maps=a.locator('#runMapList [data-course]')
   await maps.first().waitFor({state:'visible'})
-  assert.equal(await maps.count(),19)
+  assert.equal(await maps.count(),20)
   assert.equal(await a.locator('#runMapList .mapChip.sel [data-course]').getAttribute('data-course'),'2')
-  await a.tap('#runMapList [data-course="19"]')
+  await a.tap('#runMapList [data-course="20"]')
   await a.waitForSelector('#runCreate')
   assert.equal(await pageTab(a,0).getAttribute('aria-pressed'),'true')
-  assert.equal(await a.locator('#runStage').evaluate(b=>b.value),'19')
+  assert.equal(await a.locator('#runStage').evaluate(b=>b.value),'20')
   assert.match(await a.innerText('#runStageName'),/無限城/)
   await tap(a,'runCreate')
-  await wait(a,()=>RunCrew.room?.phase==='lobby'&&RunCrew.room.level===19)
+  await wait(a,()=>RunCrew.room?.phase==='lobby'&&RunCrew.room.level===20)
   const finaleRoom=b.locator('#runRoomList .mpRoomCard').filter({hasText:await a.innerText('#runRoomCode')})
   await finaleRoom.waitFor({state:'visible'})
   assert.match(await finaleRoom.innerText(),/無限城/)
   await finaleRoom.tap()
-  await both(p=>wait(p,()=>RunCrew.room?.people.length===2&&RunCrew.room.level===19))
+  await both(p=>wait(p,()=>RunCrew.room?.people.length===2&&RunCrew.room.level===20))
+  // The inserted course and the former tenth both have 20 HP. Check the
+  // actual scenes as well as the shared battle state on both devices.
+  await tap(a,'runStage')
+  await a.tap('#runStagePicker button[data-course="10"]')
+  await both(p=>wait(p,()=>RunCrew.room?.level===10))
   await tap(a,'runStart')
-  await both(p=>playing(p,19))
+  await both(p=>playing(p,10))
+  await both(async p=>{
+    assert.deepEqual(await p.evaluate(()=>{
+      const r=runState()
+      return [currentBase,r.name,r.boss.name,r.boss.hp,r.arch.visible,r.foes.length,r.items.length,r.pickups.length]
+    }),['chronocat','時光奇旅','時光機器貓',20,false,12,10,5])
+  })
+  await both(p=>p.evaluate(()=>{for(let i=0;i<10;i++)RunCrew.bossHit()}))
+  await both(p=>wait(p,()=>runState().boss.hp===0&&runState().arch.visible))
+  const [cx,cy,cz]=await a.evaluate(()=>runState().arch.position.toArray())
+  await Promise.all([stand(b,cx+.81,cy,cz+.88),jumpToFlag(a)])
+  await both(p=>wait(p,()=>RunCrew.room?.phase==='result'&&G.won))
+  assert.match(await a.innerText('#runNext'),/下一關.*漫威總部/)
+  await tap(a,'runBackRoom')
+  await both(p=>wait(p,()=>RunCrew.room?.phase==='lobby'&&!HomeRun.active))
+  await tap(a,'runStage')
+  await a.tap('#runStagePicker button[data-course="20"]')
+  await both(p=>wait(p,()=>RunCrew.room?.level===20))
+  console.log('PASS 時光奇旅 on two phones, shared 20 HP boss, flag unlock and next stage 漫威總部')
+  await tap(a,'runStart')
+  await both(p=>playing(p,20))
   assert.deepEqual(await both(p=>p.evaluate(()=>currentBase)),['infinity','infinity'])
   // Land on opposite edges of the same hidden platform. Only one phone
   // should receive its extra life, even when the contacts overlap.
@@ -677,7 +709,7 @@ async function test(desk,a,b){
   await both(async p=>{await tap(p,'configBtn');await tap(p,'menuBack')})
   await wait(desk,()=>pcStatus().online===0&&pcStatus().rooms.length===0)
   assert.deepEqual(await both(readSolo),solo)
-  console.log('PASS direct selection of all 19 stages, final map launch on two phones, no solo progress required')
+  console.log('PASS direct selection of all 20 stages, final map launch on two phones, no solo progress required')
 }
 
 async function run(){

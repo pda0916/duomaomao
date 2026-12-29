@@ -1,4 +1,4 @@
-// 小白大冒險 1-1 to 1-19. Share the scenes, player, input and camera with hide-and-seek.
+// 小白大冒險 1-1 to 1-20. Share the scenes, player, input and camera with hide-and-seek.
 // Only props and collision boxes owned by this level live for the duration of a run.
 (()=>{
   "use strict";
@@ -88,6 +88,22 @@
       fill:skyFill.intensity,light:moonLight.intensity,ceil:ceilLight.intensity,lamp:lampLight.intensity};
     r.world.hidden=[];
     const hide=mesh=>{r.world.hidden.push([mesh,mesh.visible]);mesh.visible=false};
+    if(r.number===10){
+      // Adventure-only scenery. Reuse the indoor light rig, without registering
+      // an empty station in the competitive map list or changing its colliders.
+      hide(home);
+      r.clockWorld=new THREE.Group();
+      r.root.add(r.clockWorld);
+      r.world.bg=scene.background;
+      currentBase="chronocat";
+      ROOM={x:11,z:32,h:17};
+      MESH_COLLIDERS=[];SURFACES=[];occlusionTargets=[];
+      skyFill.intensity=1.97;moonLight.intensity=1.88;
+      ceilLight.intensity=lampLight.intensity=0;
+      scene.background=new THREE.Color(0x94dcff);
+      scene.fog=new THREE.Fog(0xb3e5ff,10,27);
+      return;
+    }
     if(r.native){
       // Keep outdoor geometry and walkable faces at their original scale.
       ROOM={...ROOM,h:Math.max(ROOM.h,17)};
@@ -126,6 +142,7 @@
   }
   function restoreStage(r){
     const w=r.world;
+    if(r.clockWorld){currentBase="home";scene.background=w.bg}
     for(const [obj,y] of r.raisedLamps||[])obj.position.y=y;
     for(const [obj,x,z] of r.displays||[]){obj.position.x=x;obj.position.z=z}
     clearFade();resetScenery();
@@ -159,7 +176,7 @@
   // The marked axis runs across the approach. Keep the star and the locals
   // on this deck in the same coordinate system as the moving collider.
   function shuttle(x,z,y,w,d,axis,amp,rate,item){
-    const color=level.number<16?0x118db9:level.number<19?0x6353be:0xd05429;
+    const color=level.difficulty<16?0x118db9:level.difficulty<19?0x6353be:0xd05429;
     const deck=slab(HomeRunArt.shuttle,x,z,y,w,d,.30,color,axis);
     slide(deck,axis,amp,rate,item);
   }
@@ -168,7 +185,7 @@
   function challengeDeck(x,z,y,w,d,amp=0){
     const deck=slab(HomeRunArt.challengeDeck,x,z,y,w,d,.26,!amp);
     deck.box.footing="metal";
-    const rate=1.22+.10*(level.number-8);
+    const rate=1.22+.10*(level.difficulty-8);
     (level.decks??=[]).push({...deck,origin:y,amp,rate,elapsed:0});
   }
   function bindLift(s,r){
@@ -841,6 +858,296 @@
         [-7.82,1.31,-6.31,0],[-8.45,.98,-8.43,-1],[-10.53,1.47,-8.35,-1]]
     });
   }
+  // One continuous route through the study, pipe yard and clock tunnel. All
+  // positions below are world coordinates, including the five respawn points.
+  function chronoCourse(r){
+    const art=HomeRunArt,room=r.clockWorld;
+    const book=(z,y,w,d,h,c)=>slab(art.book,0,z,y,w,d,h,c);
+    book(22,1.1,3.5,3.2,.46,0xffb32c);
+    book(19.15,1.6,2.67,2.16,.43,0x24bbbe);
+    topSurface(0,16.65,2.14,2.84,2.26,1.69).footing="wood";
+    topSurface(0,13.25,2.62,8.4,4.54,2.26).footing="wood";
+    for(const [z,y,w,d] of [[9.28,2.05,2.72,2.28],[6.88,1.53,2.51,2.13],
+        [.18,1.53,2.46,1.97],[-2.48,3.68,2.66,3.32]]){
+      plinth(0,z,y,w,d,0xd68b43,"wood");
+    }
+    slab(art.bridge,0,3.48,1.53,1.67,4.63,.18,0x19b5b5);
+    // Round dials use inset walkable surfaces so their corners never hover.
+    for(const [z,y,rad] of [[-5.44,3.68,1.34],[-11,3.75,1.32],[-19,3.72,1.34],[-24,3.72,2.79]]){
+      clockFace(room,0,y,z,rad);
+      for(let i=-2;i<=2;i++){
+        const dz=i*rad*.39,w=2*rad*Math.sqrt(1-(Math.abs(i)*.39+.10)**2);
+        topSurface(0,z+dz,y,w,.39*rad,y-.34).footing="tile";
+      }
+    }
+    challengeDeck(0,-8.24,3.42,2.08,1.96,.30);
+    shuttle(0,-13.67,3.75,1.86,1.94,"x",.68,1.18,7);
+    challengeDeck(0,-16.25,3.70,1.94,1.96);
+    topSurface(0,-20.8,3.72,1.28,1.14,3.52).footing="metal";
+    chronoScenery(r);
+    setupCourse(r,{
+      start:[0,1.1,22.47],goal:[0,3.72,-25.15],chest:[.84,1.53,.21],
+      checks:[[0,2.62,14.19],[0,1.53,6.83],[0,1.53,.08],[0,3.68,-3.07],[0,3.75,-10.96]],
+      hints:["跳過書本，沿發光抽屜登上書桌","穿過粉紅門，沿木箱跳向水管",
+        "走過管內木橋，打開寶箱","貼木箱按爬，往上推進入時光隧道",
+        "踏上鐘面，等升降板升起再跳","搭藍板向前，橙板會縮回，別停留！"],
+      stars:[[0,1.60,19.13],[0,2.14,16.6],[0,2.62,12.67],[0,2.05,9.35],
+        [0,1.53,3.42],[0,3.68,-2.42],[0,3.42,-8.24],[0,3.75,-13.67],
+        [0,3.70,-16.25],[0,3.72,-19.14]],
+      ammo:[[0,1.1,21.74],[0,2.62,13.15],[0,1.53,4.64],[0,3.68,-3.78],[0,3.75,-11.39]],
+      foes:[[0,1.6,19.12,"x",.55],[0,2.14,16.76,"x",.40],[0,2.62,12.21,"x",.58],
+        [0,2.05,9.19,"x",.49],[0,1.53,6.63,"x",.44],[0,1.53,3.11,"x",.41],
+        [0,1.53,.15,"x",.42],[0,3.68,-5.28,"x",.49],[0,3.75,-10.87,"x",.46],
+        [0,3.75,-13.67,"x",.36],[0,3.72,-18.92,"x",.54],[0,3.72,-21.76,"x",.55]],
+      arrows:[[0,1.10,20.84,0],[0,1.60,18.71,0],[0,2.62,11.56,0],
+        [0,2.05,8.89,0],[0,1.53,5.19,0],[0,1.53,1.85,0],[0,3.68,-3.58,0],[0,3.72,-21.81,0]]
+    });
+  }
+
+  function chronoScenery(r){
+    const art=HomeRunArt,room=r.clockWorld;
+    const study=new THREE.Group(),yard=art.pipePark(),space=new THREE.Group();
+    room.add(study,yard,space);
+    const displays=art.kit();
+    for(const [id,x,y,z,k] of [["maker",-2.48,2.62,14,1.05],["tickcat",2.26,2.62,12.52,1.17],
+      ["door",-2.47,.85,8.77,1.43],["ball",2.54,.82,4.59,1.57],["owl",-2.48,3.14,-5.07,1.38]]){
+      const model=art.clockFigure(id);
+      model.position.set(x,y+.18,z);
+      model.rotation.y=-Math.sign(x)*.39;
+      model.scale.setScalar(k);
+      room.add(model);
+      if(y<1)displays.cylinder(0xb27238,x,y/2,z,.53*k,y,18);
+      displays.cylinder(0x123876,x,y+.078,z,.66*k,.16,32);
+      displays.cylinder(0xffb833,x,y+.087,z,.675*k,.045,32);
+      displays.cylinder(0x27dbc6,x,y+.161,z,.61*k,.038,32);
+    }
+    displays.finish(room);
+    const {portal,lintel}=chronoStudy(study),gears=chronoTunnel(space);
+    // Give the elevated chase camera a cutaway as the runner enters the pipe.
+    // Keep the planks, props, player and pickups fully opaque.
+    const tubes=yard.userData.tubes;
+    const sky=scene.background,day=sky.clone(),night=new THREE.Color(0x101348);
+    const haze=scene.fog.color,sun=haze.clone();
+    room.traverse(m=>{if(m.isMesh)m.userData.distant=true});
+    r.clockScene=(z,t)=>{
+      study.visible=z>4.5;
+      lintel.visible=z>12.25;
+      yard.visible=z> -11;
+      space.visible=z<14;
+      if(tubes)tubes.visible=z>5.58||z< -2.65;
+      if(study.visible)portal.rotation.y=t*.92;
+      if(space.visible)gears.forEach((g,i)=>g.rotation.z=(i%2?-1:1)*t*(.09+i*.006));
+      const f=THREE.MathUtils.smoothstep(-z,1.2,6);
+      sky.copy(day).lerp(night,f);
+      haze.copy(sun).lerp(night,f);
+      scene.fog.far=27-6*f;
+    };
+    r.clockScene(22,0);
+  }
+
+  function clockFace(room,x,y,z,rad){
+    const k=HomeRunArt.kit(),gold=0xffb533,blue=0x125099;
+    for(const [tint,width,dy,h] of [[blue,.92,-.265,.18],[gold,1,-.17,.17],
+      [0x21ccd0,.974,-.08,.065],[0xffcf5d,.95,-.04,.056],[0xfff3cd,.908,-.02,.04]]){
+      k.cylinder(tint,x,y+dy,z,width*rad,h,48);
+    }
+    for(let i=0;i<60;i++){
+      const a=i*Math.PI/30,major=i%5===0;
+      const tick=new THREE.BoxGeometry((major?.04:.014)*rad,.01,(major?.15:.066)*rad);
+      k.add(tick.rotateY(a),major?blue:0xb98657,x+.797*rad*Math.sin(a),y+.004,z+.797*rad*Math.cos(a));
+    }
+    for(const [a,len] of [[-.82,.62],[1.04,.46]]){
+      k.add(new THREE.BoxGeometry(.065*rad,.017,len*rad).rotateY(a),blue,
+        x-len*rad*.5*Math.sin(a),y+.013,z-len*rad*.5*Math.cos(a));
+    }
+    k.cylinder(gold,x,y+.02,z,.099*rad,.046,18);
+    k.cylinder(0x1057aa,x,y+.05,z,.05*rad,.016,16);
+    k.finish(room);
+  }
+
+  function pinkDoor(room,y,z){
+    const k=HomeRunArt.kit(),top=HomeRunArt.kit();
+    for(const s of [-1,1]){
+      k.box(0xd32770,1.28*s,y+1.91,z,.23,3.82,.32,.04);
+      k.box(0xff98c4,1.23*s,y+1.91,z+.08,.17,3.82,.24,.04);
+      k.box(0xffc050,1.28*s,y+.16,z,.33,.32,.42,.055);
+    }
+    top.box(0xee4184,0,y+3.89,z,2.99,.31,.42,.06);
+    top.box(0xff9abe,0,y+4.05,z,3.12,.13,.51,.045);
+    top.add(new THREE.CylinderGeometry(.25,.25,.22,24).rotateX(Math.PI/2),0xffc64d,0,y+3.96,z+.23);
+    // The leaf opens away from the lane. Match the brass trim on the dials.
+    const leaf=new THREE.Group(),panel=HomeRunArt.kit();
+    panel.box(0xe5347b,1.16,1.91,0,2.32,3.82,.18,.046);
+    for(const s of [-1,1]){
+      panel.box(0xff7cb1,1.16,1.91,s*.101,2.18,3.65,.043);
+      for(const h of [1.12,2.82]){
+        panel.box(0xc32b68,1.16,h,s*.136,1.81,1.43,.038,.017);
+        panel.box(0xff95bd,1.16,h,s*.168,1.67,1.30,.045);
+      }
+      panel.add(new THREE.SphereGeometry(.136,16,10),0xffb428,2.04,1.92,s*.234);
+    }
+    panel.finish(leaf);leaf.position.set(-1.24,y,z);leaf.rotation.y=-2.32;
+    room.add(leaf);k.finish(room);
+    const lintel=top.finish(new THREE.Group());
+    room.add(lintel);
+    return lintel;
+  }
+
+  function chronoStudy(group){
+    const art=HomeRunArt,k=art.kit(),{box,cylinder,add}=k;
+    const wood=0xbd6937,birch=0xffc474,teak=0x934327,cream=0xffefc0,sky=0x71cffd;
+    // Woven mats, dark borders, a chair under the green book and a pull-out
+    // drawer. Keep the visible landing heights exactly on their colliders.
+    for(let i=0;i<5;i++)for(let j=0;j<4;j++){
+      const x=i*3.52-7.04,z=j*4.48+13.1;
+      box(0x467778,x,-.11,z,3.52,.18,4.48);
+      box((i+j)%2?0xecca83:0xf8d994,x,-.045,z,3.34,.089,4.42);
+      for(let m=-10;m<=10;m++)box(0xe5c17b,x,-.001,z+m*.2,3.31,.007,.017);
+    }
+    box(0x1764a7,0,.99,19.15,2.96,.35,2.29,.14);
+    cylinder(0x203960,0,.41,19.15,.17,.82);
+    cylinder(0x2985c1,0,.114,19.15,.87,.21,20);
+    for(let i=0;i<2;i++){
+      const o=art.book(3.46,.325,3.15,[0x1183c8,0xe3493b][i]);
+      o.position.set(0,i*.325,22);o.rotation.y=(i?1:-1)*.056;group.add(o);
+    }
+    box(wood,0,2.42,13.25,8.4,.32,4.54,.09);
+    box(birch,0,2.575,13.25,8.4,.09,4.54,.04);
+    box(teak,0,1.89,13.76,8.1,.74,3.42);
+    for(const s of [-1,1]){
+      box(wood,s*2.86,1.91,15.49,2.31,.65,.16,.035);
+      box(0xffc666,s*2.86,1.93,15.64,.87,.13,.17,.048);
+      for(const z of [11.45,15]) box(wood,s*3.78,1.16,z,.43,2.31,.43,.04);
+    }
+    box(wood,0,1.88,16.63,2.84,.38,2.28);
+    box(0x205687,0,2.10,16.65,2.81,.08,2.26);
+    box(birch,0,1.89,17.76,2.94,.49,.11,.03);
+    box(0xda692c,0,1.91,17.89,.75,.14,.24,.05);
+    for(const s of [-1,1])box(birch,s*1.39,2.13,16.65,.08,.07,2.26);
+    // A three-armed luminous vortex under the drawer star.
+    const portal=new THREE.Group(),spiral=art.kit();
+    spiral.cylinder(0x07348d,0,.003,0,1.02,.01,48);
+    for(let n=0;n<3;n++){
+      const path=[];
+      for(let i=0;i<=44;i++){
+        const a=i*.12+n*2*Math.PI/3,d=.06+.0199*i;
+        path.push(new THREE.Vector3(Math.sin(a)*d,0,Math.cos(a)*d));
+      }
+      spiral.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path),44,.044,5,false),0x50faff,0,.034,0);
+    }
+    spiral.add(new THREE.TorusGeometry(1,.042,6,48).rotateX(-Math.PI/2),0x58eeff,0,.034,0);
+    spiral.finish(portal,false);portal.position.set(0,2.14,16.65);group.add(portal);
+    // Windows, blue curtains and a red anglepoise lamp.
+    for(const s of [-1,1]){
+      box(cream,s*7.27,4,19.6,.31,8,17.66);
+      box(wood,s*7.04,.28,19.6,.23,.55,17.66);
+      box(wood,s*7.01,4.34,17.7,.22,5.55,9.9);
+      for(const z of [15.45,19.95])for(const y of [3.18,5.54])
+        box(sky,s*6.89,y,z,.08,2.2,4.34);
+      box(birch,s*6.77,1.65,17.7,1,.18,10.03);
+      for(const z of [13.4,22]){
+        for(let j=-2;j<=2;j++)cylinder(j%2?0x288bcf:0x4eb9ed,s*6.52,4.39,z+j*.32,.28,6.38);
+        box(0xffbe32,s*6.52,3.22,z,.78,.37,1.93,.13);
+      }
+      for(const z of [13.95,18.69,23.5]){
+        for(let j=0;j<4;j++){
+          const b=art.book(2.12,.49,2.6,[0xff5452,0x00a388,0xffaa21,0x2797ca][j]);
+          b.position.set(s*5.05,j*.49,z);b.rotation.y=s*.05*(j-2);group.add(b);
+        }
+      }
+    }
+    cylinder(0xd32630,-3.56,2.73,12.28,.61,.18,28);
+    for(const [x,y,a] of [[-3.91,3.71,.40],[-3.72,5.19,-.83]]){
+      add(new THREE.CylinderGeometry(.085,.085,2,10).rotateZ(a),0xb42427,x,y,12.28);
+    }
+    add(new THREE.SphereGeometry(.23),0xffb021,-4.30,4.62,12.28);
+    add(new THREE.CylinderGeometry(.32,.91,.93,28).rotateZ(.36),0xf13131,-2.91,5.56,12.28);
+    add(new THREE.SphereGeometry(.41,16,10),0xffed91,-2.74,5.19,12.28);
+    // Glasses, pancake sandwich, pencils and a pencil pot.
+    cylinder(0x1f8cb3,3.52,3.23,11.76,.46,1.22,16);
+    for(let i=0;i<5;i++){
+      const x=3.52+(i-2)*.15,a=-.22*(i-2);
+      add(new THREE.CylinderGeometry(.086,.086,1.5,6).rotateZ(a),[0xe94543,0xffac34,0x259bf3,0x1ebd99,0x843dbd][i],x,3.94,11.76+i%2*.12);
+    }
+    cylinder(0xfff4d9,3.18,2.68,14.46,.84,.12,32);
+    for(const h of [2.86,3.09])add(new THREE.SphereGeometry(.63,24,10).scale(1,.36,1),0xd88128,3.18,h,14.46);
+    cylinder(0x743322,3.18,2.98,14.46,.60,.15,24);
+    for(const s of [-1,1]){
+      add(new THREE.TorusGeometry(.36,.035,6,26).rotateX(1.38),0x17274a,1.65+s*.428,2.74,14.83);
+      box(0x182745,1.65+s*.78,2.69,14.33,.057,.07,.98);
+    }
+    box(0x182745,1.65,2.74,14.83,.16,.05,.05);
+    k.finish(group);
+    return {portal,lintel:pinkDoor(group,2.62,11.50)};
+  }
+  function chronoTunnel(group){
+    const T=THREE,tau=Math.PI*2,kit=HomeRunArt.kit;
+    const night=kit(),light=kit(),gears=[];
+    const brass=0xff9b21,gold=0xffdc6c,cyan=0x66f6ff;
+    // The tunnel is open above the path for the chase camera. Pair strands of
+    // light, rather than a solid cylinder, so the yard remains visible behind.
+    const spiral=(start,radius,phase,tint,thick)=>{
+      const points=[];
+      for(let i=0;i<=120;i++){
+        const a=i*.19+phase;
+        points.push(new T.Vector3(Math.cos(a)*radius,Math.sin(a)*radius+4.4,start-i*.225));
+      }
+      light.add(new T.TubeGeometry(new T.CatmullRomCurve3(points),144,thick,5,false),tint,0,0,0);
+    };
+    for(let i=0;i<5;i++){
+      spiral(-3.96,6.84,i*tau/5,0x20328c,.43);
+      spiral(-4.08,6.39,i*tau/5,i%2?0x5483ff:0x0fbdd7,.067);
+      spiral(-4.37,6.39,i*tau/5,0x4366d8,.022);
+    }
+    for(let i=0;i<6;i++){
+      const z=-4.48-i*4.81;
+      night.add(new T.TorusGeometry(5.75,.21,7,52),0x1e41b0,0,4.4,z);
+      light.add(new T.TorusGeometry(5.60,.059,6,52),cyan,0,4.4,z+.19);
+      for(let j=0;j<36;j++){
+        const a=tau*j/36;
+        light.add(new T.BoxGeometry(.09,j%3?.19:.44,.06).rotateZ(a),j%3?0x62b4ff:gold,
+          -5.90*Math.sin(a),4.4+5.90*Math.cos(a),z+.226);
+      }
+    }
+    for(let j=0;j<380;j++){
+      const a=j*2.4,d=3.81+(j*13%17)*.15;
+      const x=d*Math.sin(a),y=4.4+d*Math.cos(a),z=-4.51-(j*101%259)*.093;
+      const size=j%5?.034:.086;
+      light.add(new T.OctahedronGeometry(size).scale(1,1.73,1),j%4?cyan:gold,x,y,z);
+    }
+    // An oversized hand bridges the last two dials.
+    night.box(brass,0,3.61,-20.8,1.28,.22,1.14,.047);
+    night.box(0xffdb69,0,3.72,-20.8,.78,.02,1.14);
+    for(const s of [-1,1])light.box(cyan,s*.53,3.73,-20.8,.05,.02,1.14);
+    for(let i=0;i<10;i++){
+      const k=kit(),gear=new T.Group(),s=i%2?1:-1;
+      const size=[1.08,1.54,.74,1.16,1.36][i%5];
+      k.add(new T.TorusGeometry(.75,.141,7,28),brass,0,0,0);
+      k.add(new T.TorusGeometry(.75,.06,7,28),gold,0,0,.107);
+      k.add(new T.TorusGeometry(.24,.089,7,18),brass,0,0,.03);
+      for(let j=0;j<12;j++){
+        const a=j*tau/12;
+        k.add(new T.BoxGeometry(.23,.24,.24).rotateZ(a),gold,-.93*Math.sin(a),.93*Math.cos(a),0);
+        if(j%2)k.add(new T.BoxGeometry(.14,.49,.13).rotateZ(a),brass,-.47*Math.sin(a),.47*Math.cos(a),0);
+      }
+      k.finish(gear);gear.position.set(s*(3.27+.53*(i%3)),[5.84,3.31,1.94,5.47,3.88][i%5],-6.45-i*2.11);
+      gear.scale.setScalar(size);gear.rotation.y=-s*.38;group.add(gear);gears.push(gear);
+    }
+    for(let i=0;i<6;i++){
+      const x=(i%2?1:-1)*3.09,z=-7.8-3.28*i,y=i%3===0?6.37:2.42;
+      for(const s of [-1,1])night.add(new T.TorusGeometry(.221,.062,6,16),gold,x+s*.228,y+.63,z);
+      night.box(brass,x,y,z,.134,1.01,.153);
+      night.box(gold,x,y-.39,z,.44,.12,.19);
+      night.box(gold,x,y+.32,z,.34,.13,.19);
+    }
+    for(let i=0;i<9;i++){
+      light.add(new T.TorusGeometry(.62+i*.57,.054,6,48),i%2?0x2442db:0x0e82df,0,4.57,-28.5-i*.16);
+    }
+    night.finish(group);light.finish(group,false);
+    pinkDoor(group,3.55,-26.25);
+    return gears;
+  }
+
   function level10(r){
     // Playable faces of three command stations, the red stairs and the balcony.
     MESH_COLLIDERS=[];
@@ -1278,7 +1585,7 @@
   };
   const patrolColors={hop:0x48ec78,fly:0x349bff,dash:0xffcf24,fire:0xff473a,armor:0xba70ff};
   function dressPatrol(r,f,index){
-    const slots=patrolKinds[r.number];
+    const slots=patrolKinds[r.difficulty];
     f.kind=slots&&Object.keys(slots).find(k=>slots[k].includes(index))||"walk";
     if(f.kind==="walk")return;
     // The original robe belongs to hide-and-seek. Only the new tint and
@@ -1333,10 +1640,10 @@
     [2,"a","ammo"],[1,"d","stars"],[1,"d","life"],[2,"a","ammo"],[5,"d","stars"],
     [1,"a","life"],[2,"a","stars"],[1,"a","ammo"],[3,"a","life"]];
   function addSecret(r){
-    const [at,key,kind]=forks[r.number],origin=r.checks[at-1];
+    const [at,key,kind]=forks[r.difficulty],origin=r.checks[at-1];
     const dx=key==="a"?-1:key==="d"?1:0,dz=key==="w"?-1:key==="s"?1:0;
     const x=origin[0]+dx*2,y=origin[1]+.5,z=origin[2]+dz*2;
-    const width=r.number<=5?1.66:r.number<=12?1.47:1.32;
+    const width=r.difficulty<=5?1.66:r.difficulty<=12?1.47:1.32;
     const {obj:deck,box}=slab(HomeRunArt.secretDeck,x,z,y,width,width,.24);
     const obj=add(HomeRunArt.parcel(kind),x,y+.4,z);
     const beacon=add(HomeRunArt.star(),x,y+.83,z);
@@ -1388,7 +1695,7 @@
     const spec=window.runBosses[r.number];
     if(!spec)return;
     const [name,max,figure]=spec,g=r.arch.position;
-    const obj=add(HomeRunArt.monarch(figure,r.world.home),g.x,g.y+.19,g.z);
+    const obj=add(HomeRunArt.monarch(figure,r.clockWorld||r.world.home),g.x,g.y+.19,g.z);
     const glow=obj.children.map(m=>m.material.emissive).filter(Boolean);
     const marker=add(new THREE.Group(),0,0,0);
     function ring(inner,outer,color,opacity){
@@ -1427,7 +1734,7 @@
     if(!b?.hp)return;
     const g=r.arch.position,t=r.team?.clock??r.time;
     const rage=r.number===last&&b.hp<=b.max/2;
-    const rank=rage?4:r.number<=15?(r.number-5)/5:2+(r.number-15)/4;
+    const rank=rage?4:r.difficulty<=15?(r.difficulty-5)/5:2+(r.difficulty-15)/4;
     const q=b.obj.position;
     const offset=(.18+.053*rank)*Math.sin(t*(1.37+rank*.23));
     const alongX=r.finishPad.x!==g.x;
@@ -1499,7 +1806,7 @@
   function decorate(){
     const r=level,art=HomeRunArt;
     const layout=[null,homeLayout,officeLayout,parkCourse,canyonCourse,nightCourse,townCourse,towerCourse,
-      level8,level9,level10,level11,level12,level13,level14,level15,level16,level17,level18,level19];
+      level8,level9,chronoCourse,level10,level11,level12,level13,level14,level15,level16,level17,level18,level19];
     if(r.trial)trialLayout(r);
     else layout[r.number](r);
     if(!r.finishPad)buildFinishPad(r);
@@ -1509,6 +1816,7 @@
     // The regular view system handles ray tests and restores their materials.
     r.root.updateMatrixWorld(true);
     function blocker(mesh){
+      if(mesh.userData.distant)return;
       if(mesh.isMesh&&!Array.isArray(mesh.material)&&mesh.material.opacity>=.22)
         occlusionTargets.push(mesh);
     }
@@ -1674,8 +1982,11 @@
   }
   // A clear permanently opens that course and its immediate successor.
   // Earlier saves can also have a valid run without individual star records.
+  function runThrough(progress){
+    return progress.cleared+(progress.missing?1:0);
+  }
   function canSelect(n,progress,record=read(n),previous){
-    return n<=progress.cleared+1||!!record.won||!!(previous??read(n-1)).won;
+    return n<=runThrough(progress)+1||!!record.won||!!(previous??read(n-1)).won;
   }
   function open(){
     const best=read(),progress=soloProgress(best);
@@ -1685,16 +1996,16 @@
       const record=n===1?best:read(n),entry=n===1?null:continuation(n,best);
       let button=$(n===1?"runHome":n===2?"runOffice":"runCourse"+n);
       if(!button){
-        const [map,name]=courses[n];
+        const [,name]=courses[n];
         button=document.createElement("button");
         button.type="button";button.className="runChoice";button.id="runCourse"+n;button.dataset.course=n;
         button.innerHTML='<img alt=""><span><strong><b>1-'+n+'</b> '+name+'</strong><small></small></span><i aria-hidden="true">›</i>';
-        button.querySelector("img").src=stationMaps[map].thumb;
+        button.querySelector("img").src=runSoloData.thumb(n);
         button.onclick=()=>selectCourse(n);
         courseList.append(button);
       }
       button.disabled=!canSelect(n,progress,record,prior);
-      const cleared=record.won||n<=progress.cleared;
+      const cleared=record.won||(n!==progress.missing&&n<=runThrough(progress));
       if(cleared)clearCount++;
       button.dataset.state=button.disabled?"locked":cleared?"cleared":"available";
       const line=button.querySelector("small");
@@ -1739,7 +2050,7 @@
     if(!canSelect(n,progress))return;
     const entry=n===1?null:continuation(n,best);
     picker.close();
-    start(n,entry,currentBase,null,false,progress.loop||n!==progress.n);
+    start(n,entry,currentBase,null,false,progress.loop||progress.replay||n!==progress.n);
   }
   $("runHome").onclick=()=>selectCourse(1);
   $("runOffice").onclick=()=>selectCourse(2);
@@ -1748,12 +2059,14 @@
     ensureAudio();
     cancelGameAssets();
     const office=number===2,[base,name,intro]=courses[number];
-    if(currentBase!==base)applyMap(base,null,false,true);
+    const station=base==="chronocat"?"home":base;
+    if(currentBase!==station)applyMap(station,null,false,true);
     G.multi=false;G.mpRole=null;
     resetCommon();
     const root=new THREE.Group();
     root.name="home-run-"+number;
-    level={root,previous,office,number,carry,name,team,freePick,waiting:!!team,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
+    // Keep patrols, side paths and moving platforms on their original timing.
+    level={root,previous,office,number,difficulty:number>10?number-1:number,carry,name,team,freePick,waiting:!!team,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
       ammo:Number.isFinite(carry?.ammo)?Math.max(0,carry.ammo):0,
       shots:[],shotKills:0,fireAt:0,warningAt:0,airTime:0,
       lives:carry?.lives??startingLives,credit:carry?.credit??0,score:carry?.score??0,flagScore:0,pole:null,bonusFor:0,stomps:0,
@@ -2583,7 +2896,7 @@
     if(r.airTime>.20&&!G.climb){
       const weight=Math.min(.12,.046+r.airTime*.06);
       if(!window.DetailAudio?.cue?.("land",weight/.12)){
-        const hz=[0,155,230,126,88,190,110,260,210,95,240,165,272,194,142,120,172,214,152,133][r.number];
+        const hz=[0,155,230,126,88,190,110,260,210,95,240,165,272,194,142,120,172,214,152,133][r.difficulty];
         tone(hz,hz*.44,.093,"triangle",weight);
         tone(hz*2.18,hz*.71,.044,"sine",weight*.46,.021);
       }
@@ -2629,7 +2942,7 @@
         const span=dir.subVectors(target,pos).length();
         if(span<1||span>4.1||Math.abs(dir.y)>1.12||coverLimit(pos,dir.normalize(),span)<span)continue;
         s.owner=f;
-        s.windup=1.13-(r.number-13)*.045;
+        s.windup=1.13-(r.difficulty-13)*.045;
         s.launch=r.time+s.windup;
         mark.position.copy(p);mark.position.y+=.035;
         mark.visible=ball.visible=true;
@@ -2658,10 +2971,10 @@
       // Lock on to the old position, never home in on a moving player.
       s.remaining=dir.subVectors(target,pos).length()+.8;
       dir.normalize();
-      s.ready=r.time+3.20-(r.number-13)*.1;
+      s.ready=r.time+3.20-(r.difficulty-13)*.1;
       tone(680,190,.11,"triangle",.12);
     }
-    const step=Math.min(s.remaining,dt*(2.9+.10*(r.number-13)));
+    const step=Math.min(s.remaining,dt*(2.9+.10*(r.difficulty-13)));
     const solid=coverLimit(pos,dir,Infinity);
     const hit=rayBox(pos,dir,p.x-.21,p.x+.21,p.y-.06,p.y+BODY_HEIGHT+.06,p.z-.21,p.z+.21);
     if(hit<solid&&hit<=step){
@@ -2679,7 +2992,7 @@
   function enemies(r,dt){
     const p=playerPos;
     r.immunity=Math.max(0,r.immunity-dt);
-    const pace=1.9+.12*Math.max(0,r.number-2);
+    const pace=1.9+.12*Math.max(0,r.difficulty-2);
     const time=r.team?r.team.clock:r.time;
     const sweep=Math.sin(time*pace),float=.02*Math.sin(time*3),turn=.40*Math.cos(time*1.9);
     let nearest=null,range=2.8;
@@ -2691,7 +3004,7 @@
       f.obj.rotation.y=turn;
       if(f.kind==="hop"){
         // A short ballistic arc followed by a rest, so players can time a stomp.
-        const phase=(time*(.52+.012*r.number)+.17*f.x+.09*f.z+12)%1;
+        const phase=(time*(.52+.012*r.difficulty)+.17*f.x+.09*f.z+12)%1;
         const u=Math.min(1,phase/.54);
         pos.y=f.y+1.84*u*(1-u);
       }else if(f.kind==="fly"){
@@ -2782,7 +3095,7 @@
     const lanes=[null,[0,-1],[0,-1],[-1,0],[0,-1],[0,1,1.47],[0,-1,1.37],
       [0,-1],[-1,0],[-1,0,1.37],[0,1],[1,0],[1,0,1.62],[0,-1,1.30],
       [0,1,1.76],[-1,0],[0,1],[1,0],[0,1],[-1,0]];
-    const [dx,dz,distance=2.02]=lanes[r.number];
+    const [dx,dz,distance=2.02]=r.clockWorld?[0,-1]:lanes[r.difficulty];
     const g=r.arch.position,x=g.x-distance*dx,z=g.z-distance*dz;
     const obj=add(HomeRunArt.finishPad(),x,g.y+.004,z);
     obj.rotation.y=Math.atan2(-dx,-dz);
@@ -2907,6 +3220,7 @@
   function tick(dt){
     const r=level;
     if(!r||G.phase!=="play")return;
+    r.clockScene?.(playerPos.z,r.time);
     // Walking stays screen-relative. Hold only the facing through recoil,
     // before the co-op frame samples the runner's orientation.
     if(!r.pole&&!r.loss&&r.time-r.firedAt<HomeRunArt.fireHold)
@@ -3174,7 +3488,7 @@
   }
   window.HomeRun={start,open,fire,aimAt,centerAim,beginAim,cancelAim,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
     celebrate,teamResult,resolvePickup,resolveBoss,courseNames:()=>courses.slice(1).map(c=>c[1]),
-    courseThumb:n=>stationMaps[courses[n][0]].thumb,
+    courseThumb:runSoloData.thumb,
     get waiting(){return !!level?.waiting},
     get nearPole(){return atFinish(level)&&!G.climb&&G.grounded},
     get springReady(){return !!level&&!level.boss?.hp&&padOffset(level)<=level.finishPad.r},

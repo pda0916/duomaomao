@@ -122,12 +122,12 @@ async function run(){
     await p.tap("#adventureEntry")
     await p.tap("#runSolo")
     await p.waitForFunction(()=>window.HomeRun?.active)
-    for(let n=8;n<=19;n++){
+    for(let n=8;n<=20;n++){
       const counts=await p.evaluate(verify,n)
-      assert.deepEqual(counts,[n===9||n===11?0:1,n===8?0:1])
+      assert.deepEqual(counts,[n===9||n===12?0:1,n===8?0:1])
     }
     assert.deepEqual(errors,[])
-    console.log("PASS 10 lifts and 11 timed decks at 30/60 fps, co-op clock, release and restoration")
+    console.log("PASS 11 lifts and 12 timed decks at 30/60 fps, co-op clock, release and restoration")
   }finally{await browser.close()}
 }
 run().catch(error=>{console.error(error);process.exitCode=1})

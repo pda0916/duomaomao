@@ -105,9 +105,10 @@ async function run(){
     await p.tap("#adventureEntry")
     await p.tap("#runSolo")
     await p.waitForFunction(()=>window.HomeRun?.active)
-    for(const [i,count] of [1,1,1,2,2,2,3].entries())await p.evaluate(ride,{n:i+13,count})
+    await p.evaluate(ride,{n:10,count:1})
+    for(const [i,count] of [1,1,1,2,2,2,3].entries())await p.evaluate(ride,{n:i+14,count})
     assert.deepEqual(errors,[])
-    console.log("PASS courses 13–19: 12 moving boards, 30/60 fps carry, stars, airborne release and co-op death clock")
+    console.log("PASS courses 10 and 14–20: 13 moving boards, 30/60 fps carry, stars, airborne release and co-op death clock")
   }finally{await browser.close()}
 }
 run().catch(error=>{console.error(error);process.exitCode=1})
