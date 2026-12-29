@@ -43,6 +43,12 @@
     if(art)for(const key of Object.keys(paintParts))applyPaintData(paintParts[key],art[key]);
   }
   function help(box){
+    if(level.explore){
+      box.innerHTML='<div class="gameBrief"><b>我家 · 自由尋星</b><br>不限時，收齊 10 顆星就過關。拖曳畫面轉身，跳上家具或貼著邊緣按「爬」。<br>綠色箭頭指向附近的星星，點上方提示可開關。可以走別條路，也可以先去樓梯。<br>從上方踩掉幽靈，或繞過牠。被撞會少一條命，重生保留星星。試玩不影響正式進度。</div>';
+      const hero=runHeroes.list[level.heroIndex];
+      box.firstElementChild.append(document.createElement("br"),hero.name+" · "+hero.detail);
+      return;
+    }
     if(level.trial){
       box.innerHTML='<div class="gameBrief"><b>1-1　我家 · 橫向試玩</b><br>向右跑，上下推搖桿可走進前後兩條路。按跳躍再按一次就能二段跳。從上方踩小鬼，或繞到牠背後。<br>走進藍色風道會滑到客廳。沿途收集十顆星，跳落沙發上的金圈，彈起後往右推，碰到旗桿就過關。<br>這次試玩不會改變正式進度。</div>';
       return;
@@ -93,6 +99,11 @@
       surfaces:SURFACES,original:MESH_COLLIDERS,room:ROOM,view:occlusionTargets,
       fill:skyFill.intensity,light:moonLight.intensity,ceil:ceilLight.intensity,lamp:lampLight.intensity};
     r.world.hidden=[];
+    if(r.explore){
+      // Use the house's actual surfaces, steps, bounds and view blockers.
+      occlusionTargets=occlusionTargets.slice();
+      return;
+    }
     const hide=mesh=>{r.world.hidden.push([mesh,mesh.visible]);mesh.visible=false};
     if(r.number===10){
       // Adventure-only scenery. Reuse the indoor light rig, without registering
@@ -1657,15 +1668,136 @@
     return true;
   }
 
+  // The preview uses floor coordinates in the ordinary (unscaled) home.
+  // None of the hints is a checkpoint. The star under the player always wins.
+  function exploreLayout(r){
+    r.checkpoint=[-.40,0,.16];
+    r.intro="順序不限，找齊 10 顆星！遇到幽靈可以跳起來踩牠";
+    r.checks=[];r.pads=[];r.ammoSpots=[];
+    r.spots=[
+      ["玄關",-1.8,0,.25],["跳床",-2.24,.396,-1.66],
+      ["電視櫃前",-1.7,0,-4.6],["窗邊沙發",.46,.669,-5.75],
+      ["茶几",.31,.641,-3.89],["神明桌前",1.45,0,-1.86],
+      ["餐桌",-1.1,1.075,1.34,[-1.1,.75]],["樓梯頂",2.51,1.977,3.689,"stairs"],
+      ["冰箱前",-1.12,0,5.22],["流理台",.73,1.193,6.44]
+    ];
+    r.markers=r.spots.map(([,x,y,z])=>[x,y+.30,z]);
+    r.patrols=[[-1.55,0,-4.16,"z",1.16],[0,0,-.42,"x",1.5],[1,0,2.89,"z",2.41]];
+    // One draw call for the whole trail. The floor stays visible between arrows.
+    const map=canvasTex(96,96,c=>{
+      c.lineJoin=c.lineCap="round";
+      c.beginPath();c.moveTo(15,67);c.lineTo(48,32);c.lineTo(81,67);
+      for(const [width,color] of [[28,"#104154"],[20,"#41f3ca"],[7,"#d6fff2"]]){
+        c.strokeStyle=color;c.lineWidth=width;c.stroke();
+      }
+    });
+    const mat=new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false});
+    const geo=new THREE.PlaneGeometry(.22,.22).rotateX(-Math.PI/2);
+    r.trail=add(new THREE.InstancedMesh(geo,mat,40),0,0,0);
+    r.trail.userData.distant=true;r.trail.count=0;r.trail.frustumCulled=false;
+    r.stamp=new THREE.Object3D();
+    r.target=-1;
+  }
+  function setGuide(r,enabled){
+    const btn=$("starGuide");
+    btn.hidden=false;
+    btn.setAttribute("aria-pressed",String(enabled));
+    btn.querySelector("small").textContent=enabled?"關閉提示":"顯示路線";
+    r.trail.visible=enabled;
+    r.nextRoute=0;
+    if(enabled)routeToStar(r,playerPos);
+  }
+  $("starGuide").onclick=()=>{
+    if(level?.explore&&G.phase==="play"&&!level.loss)setGuide(level,!level.trail.visible);
+  };
+  function routeToStar(r,p){
+    // Keep the current star on close calls. Compare walkable distances so a
+    // star behind the staircase wall won't outrank others in the kitchen.
+    let best=Infinity,index=-1,path;
+    for(const [i,[,x,y,z,entry]] of r.spots.entries()){
+      if(r.items[i].taken)continue;
+      const bias=i===r.target ? .45 : 0;
+      if(Math.hypot(x-p.x,z-p.z,y-p.y)-bias>=best)continue;
+      const approach=Array.isArray(entry)&&p.y<y-.4;
+      const route=approach?findPath(p.x,p.z,...entry,p.y,0):findPath(p.x,p.z,x,z,p.y,y);
+      let lastX=p.x,lastZ=p.z,lastY=p.y,d=-bias;
+      for(const [tx,tz,ty] of route){
+        d+=Math.hypot(tx-lastX,tz-lastZ,ty-lastY);
+        lastX=tx;lastZ=tz;lastY=ty;
+      }
+      d+=Math.hypot(x-lastX,z-lastZ,y-lastY);
+      if(d<best){best=d;index=i;path=route}
+    }
+    if(index<0)return;
+    r.target=index;
+    const [name,x,y,z,entry]=r.spots[index],dist=Math.hypot(x-p.x,z-p.z);
+    // Grid search ends at the edge of tall furniture. Mark the last jump
+    // separately, never suggesting a walk through the face of the cabinet.
+    const climb=y-p.y>.26&&entry!=="stairs";
+    const underTable=Array.isArray(entry)&&p.y<y-.4&&p.z>.92&&p.x>-2.04&&p.x<-.28;
+    const near=dist<1.18&&!underTable&&entry!=="stairs";
+    const btn=$("starGuide");
+    const direction=underTable?"先到桌邊":near&&climb?(y-p.y>.85?"二段跳":"往上跳"):Math.hypot(dist,y-p.y).toFixed(1)+" m";
+    btn.querySelector("b").textContent=name+" · "+direction;
+    r.turn=!near&&path.find(([tx,tz])=>Math.hypot(tx-p.x,tz-p.z)>.36)||(underTable?entry:[x,z]);
+    let ax=p.x,az=p.z,ay=r.floor,count=0,step=.31;
+    const stamp=r.stamp;
+    for(const [bx,bz,by] of path){
+      const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
+      stamp.rotation.y=Math.atan2(-dx,-dz);
+      for(;step<=length&&count<40;step+=.32){
+        const t=step/length;
+        stamp.position.set(ax+t*dx,Math.max(ay,by)+.035,az+t*dz);
+        stamp.updateMatrix();
+        r.trail.setMatrixAt(count++,stamp.matrix);
+      }
+      if(count===40)break;
+      step-=length;ax=bx;az=bz;ay=by;
+    }
+    r.trail.count=count;r.trail.instanceMatrix.needsUpdate=true;
+    r.nextRoute=r.time+.28;
+    r.routedAt=p.clone();
+  }
+  function exploreTick(r,p,dt){
+    landing(r,dt);
+    if(!r.unarmed)updateAmmo(r,p);
+    for(const [i,s] of r.items.entries()){
+      if(s.taken)continue;
+      const m=s.obj;
+      m.position.y=s.y+.038*Math.sin(r.time*3+i);
+      m.quaternion.copy(camera.quaternion);
+      m.rotateY(.5*Math.sin(r.time*2+i));
+      m.scale.setScalar(1.74);
+      if(Math.hypot(p.x-m.position.x,p.z-m.position.z)>(r.heroIndex===0 ? .9 : .4)||
+         Math.abs(p.y+BODY_CENTER-s.y)>.39)continue;
+      pickup(r,"star",i);
+      r.nextRoute=0;
+      if(r.stars===total){finish(true);return}
+      tip("★ "+r.spots[i][0]+"　還有 "+(total-r.stars)+" 顆",1.25);
+    }
+    enemies(r,dt);
+    if(r.loss)return;
+    if(!r.unarmed){holdBlaster(r);heldFire(r)}
+    if(r.trail.visible){
+      if(!r.nextRoute||(r.time>=r.nextRoute&&p.distanceToSquared(r.routedAt)>.01))routeToStar(r,p);
+      const [x,z]=r.turn;
+      $("starGuide").querySelector("svg").style.transform="rotate("+(Math.atan2(x-p.x,p.z-z)+camYaw)+"rad)";
+    }
+    updateEffects(r);
+    landingSpot(r,p);
+  }
   function decorate(){
     const r=level,art=HomeRunArt;
     const layout=[null,homeLayout,officeLayout,parkCourse,canyonCourse,nightCourse,townCourse,towerCourse,
       level8,level9,chronoCourse,level10,level11,level12,level13,level14,level15,level16,level17,level18,level19];
-    if(r.trial)trialLayout(r);
-    else layout[r.number](r);
-    if(!r.finishPad)buildFinishPad(r);
-    addSecret(r);
-    guardFlag(r);
+    if(r.explore)exploreLayout(r);
+    else{
+      if(r.trial)trialLayout(r);
+      else layout[r.number](r);
+      if(!r.finishPad)buildFinishPad(r);
+      addSecret(r);
+      guardFlag(r);
+    }
     // Fade only the parts actually between the camera and the player.
     // The regular view system handles ray tests and restores their materials.
     r.root.updateMatrixWorld(true);
@@ -1674,7 +1806,7 @@
       if(mesh.isMesh&&!Array.isArray(mesh.material)&&mesh.material.opacity>=.22)
         occlusionTargets.push(mesh);
     }
-    r.world.home.traverseVisible(blocker);
+    if(!r.explore)r.world.home.traverseVisible(blocker);
     r.root.traverseVisible(blocker);
     for(const [x,y,z] of r.checks){
       const marker=add(art.checkpoint(),x-(r.native ? .32:1.05),y,z-(r.native ? .24:.62));
@@ -1777,6 +1909,12 @@
     }
     r.ring.visible=false;r.shadow.position.copy(playerPos);r.shadow.position.y+=.026;
     r.immunity=1.7;
+    if(r.explore){
+      r.nextRoute=0;
+      G.hideDist=G.hideDistTarget=1.65;
+      camYaw=camYawSm=.82;eyeTilt=eyeSm=-.32;
+      playerFace=Math.PI+camYaw;player.group.rotation.y=playerFace;
+    }
     if(r.native){r.follow.angle=.69;r.follow.d=6.2}
     holdBlaster(r);
     r.ready=null;resetSight();
@@ -1914,7 +2052,8 @@
     cancelGameAssets();
     const office=number===2,[base,name,intro]=courses[number];
     const station=base==="chronocat"?"home":base;
-    if(currentBase!==station)applyMap(station,null,false,true);
+    const explore=trial==="explore"&&number===1&&!team;
+    if(currentBase!==station||explore)applyMap(station,null,false,true);
     G.multi=false;G.mpRole=null;
     resetCommon();
     const root=new THREE.Group();
@@ -1928,7 +2067,9 @@
       shots:[],shotKills:0,fireAt:0,warningAt:0,airTime:0,
       lives:carry?.lives??startingLives,credit:carry?.credit??0,score:carry?.score??0,flagScore:0,pole:null,bonusFor:0,stomps:0,
       treasure:false,checkpoint:office?[0,1,0]:[-3,3.42,26.1],at:0,shown:new Set(),slot:read().slot,tip:0};
-    level.trial=trial&&number===1&&!team;
+    level.trial=trial===true&&number===1&&!team;
+    level.explore=explore;
+    level.unarmed=explore&&heroIndex!==1;
     setStage(level);
     scene.add(root);
     decorate();
@@ -1942,6 +2083,11 @@
     mpSetMenuHidden(true);
     document.body.classList.add("homeRun");
     document.body.classList.toggle("homeTrial",level.trial);
+    if(explore){
+      document.body.classList.add("homeExplore");
+      if(level.unarmed)document.body.classList.add("unarmed");
+      setGuide(level,true);
+    }
     $("hud").classList.remove("hidden");$("runHUD").hidden=false;
     $("endWrap").classList.add("hidden");
     $("toast").classList.remove("show");
@@ -1950,11 +2096,11 @@
     $("moves").hidden=true;
     $("togglePalette").hidden=true;
     saveControls();updatePrompt();updateCamera(.016);
-    document.querySelector(".runLevel").innerHTML="<b>1-"+number+"</b> "+name;
+    document.querySelector(".runLevel").innerHTML=explore?"<b>我家</b> 尋星":"<b>1-"+number+"</b> "+name;
     startMapBgm(base);
     hud();tip(level.intro||intro,3.4);
     lastT=performance.now();
-    if(!team&&!level.trial)window.MapIntro?.solo("C",base,number);
+    if(!team&&!level.trial&&!explore)window.MapIntro?.solo("C",base,number);
   }
   function flagSound(points,earned){
     if(!window.DetailAudio?.cue?.("flag",points))combatSound("go",null,.28,points===maxFlagScore?1.24:1);
@@ -1975,7 +2121,10 @@
     }
     const current=Math.floor(r.time*10)/10;
     let text="★ "+r.stars+" / "+total+"　·　踩倒 "+r.stomps+" 隻小鬼"+(r.shotKills?"　·　射中 "+r.shotKills+" 隻":"")+(r.treasure?"　·　寶箱已開":"");
-    if(r.trial){
+    if(r.explore){
+      if(won)flagSound(0,0);
+      text+="\n探索 "+current.toFixed(1)+" 秒　·　試玩不影響正式進度";
+    }else if(r.trial){
       if(won)flagSound(r.flagScore,0);
       text+=(won?"\n旗桿 +"+r.flagScore+" 分　·　"+current.toFixed(1)+" 秒":"")+"\n試玩不影響正式進度";
     }else if(won){
@@ -2011,9 +2160,9 @@
     }
     updateRunBadge();
     r.shield.visible=r.pulse.visible=false;
-    $("runNext").hidden=!won||r.trial;
+    $("runNext").hidden=!won||r.trial||r.explore;
     $("runNext").textContent=(r.number===last?"下一輪　我家":"下一關　"+courses[r.number+1][1])+"　›　"+r.lives+" 命";
-    $("btnAgain").textContent=r.trial?"再玩一次":"重玩本關";
+    $("btnAgain").textContent=r.trial||r.explore?"再玩一次":"重玩本關";
     stopInput();
     $("runHUD").hidden=true;
     const title=r.number===last?"恭喜破關！":r.stars===total?"滿星過關！":r.name+"過關！";
@@ -2345,7 +2494,7 @@
     r.shield.visible=true;
     pulse(r,playerPos,0xb6fff5);
     updateEffects(r);
-    tip(r.regrouped?"回到隊友身邊":r.at?"從存檔點繼續":"回到起點",1.2);
+    tip(r.explore?"回到玄關，星星已保留":r.regrouped?"回到隊友身邊":r.at?"從存檔點繼續":"回到起點",1.2);
   }
   const shotRange=8;
   const aimVector=new THREE.Vector3(),rayVector=new THREE.Vector3(),aimPoint=new THREE.Vector3();
@@ -2358,7 +2507,7 @@
   }
   const sight=$("runSight");
   function canAim(){
-    return level&&!level.trial&&G.phase==="play"&&!paused&&!level.pole&&!level.flagFlight&&!level.loss&&!level.waiting;
+    return level&&!level.trial&&!level.unarmed&&G.phase==="play"&&!paused&&!level.pole&&!level.flagFlight&&!level.loss&&!level.waiting;
   }
   // Keep the rendered sight and the firing ray on the same pixel. Team
   // spawn happens before input is enabled, but still needs a valid ray.
@@ -2382,7 +2531,7 @@
     setSight(u,v);
   }
   function resetSight(){
-    if(level?.trial){sight.hidden=true;return}
+    if(level?.trial||level?.unarmed){sight.hidden=true;return}
     setSight();
     sight.classList.remove("onTarget","impact");
     sight.hidden=level.waiting;
@@ -2552,7 +2701,7 @@
     r.blaster.visible=false;
   }
   function holdBlaster(r){
-    if(r.trial){r.blaster.visible=false;return}
+    if(r.trial||r.unarmed){r.blaster.visible=false;return}
     const gun=r.blaster,arm=player.armL;
     gun.visible=true;
     const elapsed=r.time-r.firedAt;
@@ -2868,9 +3017,12 @@
     for(const f of r.foes){
       if(!f.obj.visible)continue;
       const pos=f.obj.position;
-      pos[f.axis]=f[f.axis]+sweep*f.range;
+      // At home the kitchen aisle is longer than the entry. Use different
+      // patrol periods so all three ghosts don't rush past at the same time.
+      const phase=r.explore?time*1.55/f.range+f.z:0;
+      pos[f.axis]=f[f.axis]+(r.explore?Math.sin(phase):sweep)*f.range;
       pos.y=f.y+float;
-      f.obj.rotation.y=turn;
+      f.obj.rotation.y=r.explore?(f.axis==="x"?Math.PI/2:0)+(Math.cos(phase)<0?Math.PI:0):turn;
       if(f.kind==="hop"){
         // A short ballistic arc followed by a rest, so players can time a stomp.
         const phase=(time*(.52+.012*r.difficulty)+.17*f.x+.09*f.z+12)%1;
@@ -2971,7 +3123,7 @@
     r.finishPad={x,y:g.y,z,obj,r:.48,distance};
   }
   function atFinish(r){
-    if(!r||r.boss?.hp||r.pole||r.loss||r.waiting||G.phase!=="play")return false;
+    if(!r||r.explore||r.boss?.hp||r.pole||r.loss||r.waiting||G.phase!=="play")return false;
     const g=r.arch.position,p=playerPos;
     return Math.abs(p.y-g.y)<.11&&Math.hypot(g.x-p.x,g.z-p.z)<=takeoffRadius;
   }
@@ -3129,6 +3281,7 @@
     }
     const p=playerPos;
     if(G.climb||G.grounded){r.floor=p.y;r.extraJump=false}
+    if(r.explore)return exploreTick(r,p,dt);
     // A running jump can clear multiple stair risers. Let the normal
     // landing physics catch the player while a real step is underfoot.
     if(r.native?p.y<.10:p.y<.34||(p.y<r.floor-(r.trial?2.25:1.44)&&!r.stairLandings?.some(b=>
@@ -3182,8 +3335,11 @@
     if(!r.flagFlight){holdBlaster(r);heldFire(r)}
     updateEffects(r);
     approachPole(r);
+    landingSpot(r,p);
+  }
+  function landingSpot(r,p){
     const floor=supportHeight(p.x,p.z,p.y+.05,true);
-    r.shadow.visible=!G.climb&&floor>0;
+    r.shadow.visible=!G.climb&&(r.explore||floor>0);
     r.shadow.position.set(p.x,floor+.026,p.z);
     r.ring.position.copy(r.shadow.position);
     r.ring.visible=r.shadow.visible&&!G.grounded;
@@ -3234,6 +3390,11 @@
     if(r.fallen&&r.team){r.team.watch(dt);return}
     if(r.loss||r.fallen)return;
     if(r.trial)return trialView(r,p,dt);
+    if(r.explore){
+      followView(dt);
+      if(!r.unarmed)refreshSight(r);
+      return;
+    }
     const a=r.follow;
     let lead=p.z>-2?1:p.z>-8?-1:p.z>-12?0:p.z>-17?1:-1;
     if((p.z>-4.5&&(p.x>4.8||p.z<-1.8))||
@@ -3321,6 +3482,12 @@
     $("btnAgain").textContent="再玩一次";
     $("runHUD").hidden=true;document.body.classList.remove("homeRun");
     if(r.trial){document.body.classList.remove("homeTrial");camYaw=camYawSm=0}
+    if(r.explore){
+      document.body.classList.remove("homeExplore","unarmed");
+      $("starGuide").hidden=true;
+      r.trail.dispose?.();
+      camYaw=camYawSm=eyeTilt=eyeSm=0;
+    }
     $("runTip").textContent="";
     clearFade();
     scene.remove(r.root);
@@ -3341,11 +3508,11 @@
     if(restoreMap&&r.previous!==currentBase)applyMap(r.previous,null,false,true);
   }
   function changeTo(number,carry,freePick=level.freePick){
-    const {previous,trial}=level;
+    const {previous,trial,explore}=level;
     exit(false);
     stopMapBgm();
     G.phase=G.mode="menu";
-    start(number,carry,previous,null,trial,freePick);
+    start(number,carry,previous,null,explore?"explore":trial,freePick);
   }
   $("runNext").onclick=()=>{
     if(level?.team)return level.team.command("next");
@@ -3365,9 +3532,10 @@
     get thirdJump(){return !!level?.extraJump&&!G.grounded&&!G.climb&&!G.airJump&&!level.flagFlight&&!level.pole},
     useThirdJump(){if(!this.thirdJump)return false;level.extraJump=false;return true},
     get nearPole(){return atFinish(level)&&!G.climb&&G.grounded},
-    get springReady(){return !!level&&!level.boss?.hp&&padOffset(level)<=level.finishPad.r},
+    get springReady(){return !!level?.finishPad&&!level.boss?.hp&&padOffset(level)<=level.finishPad.r},
     get flagFlight(){return !!level?.flagFlight},
     get trial(){return !!level?.trial},
+    get exploring(){return !!level?.explore},
     get riding(){return !!level?.ride},
     bufferJump(){if(level?.trial&&G.vy<0)level.buffer=.12},
     get flightSpeed(){return level?.flagFlight?.speed??(level?.trial?1.82:1)},

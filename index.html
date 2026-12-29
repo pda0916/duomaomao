@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-447" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-448" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-447">
+<meta name="build-version" content="1219-448">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-447","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-448","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-447").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-448").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -977,6 +977,10 @@ body.fighting.preparing #hud:not(.battleOut) #aimGuide{
     <div id="runHearts" role="status" aria-label="剩餘 3 條命"><span aria-hidden="true">♥</span><b id="runLives">3 命</b></div>
     <div id="runStars"><span aria-hidden="true">★</span> <b id="starCount">0 / 10</b></div>
     <div id="runBonus"></div><div id="runTeamInfo" hidden></div>
+    <button id="starGuide" type="button" hidden aria-pressed="true" aria-label="顯示星星路線">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 22 12 17 3 22Z" fill="currentColor"/></svg>
+      <b></b><small>關閉提示</small>
+    </button>
     <button id="runRecenter" type="button" aria-label="視角回正" title="視角回正">
       <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M24 6a12 12 0 1 0 4 10M24 2v7h-7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 9 22 23 16 20 10 23Z" fill="#ffdb72"/></svg>
     </button>
@@ -1630,7 +1634,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-447</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-448</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -2398,6 +2402,18 @@ body.homeRun #hud #btnClimb.reachable{box-shadow:0 0 0 3px #ffdf80,0 0 14px #ffb
 #runTrial small{font-size:12px;color:#c7f4ff;font-weight:600}
 #runTrial strong{grid-column:2;grid-row:1/3;background:#ffcd68;color:#492517;padding:11px;border-radius:15px;font-size:15px}
 #runTrial:active{transform:scale(.98)}
+body.homeExplore #hud :is(#runBonus,#runRecenter),
+body.homeExplore.unarmed #hud :is(#btnAction,#runSight){display:none!important}
+#starGuide:not([hidden]){position:absolute;pointer-events:auto;touch-action:manipulation;
+  left:50%;transform:translateX(-50%);top:calc(var(--runTop) + 44px);
+  display:flex;align-items:center;gap:6px;white-space:nowrap;padding:7px 10px;
+  font-size:clamp(12px,3.3vw,15px);font-weight:800;color:#fff;
+  border:1px solid #87ecdf80;border-radius:24px;background:#13233ef2;box-shadow:0 2px 6px #1712252b}
+#starGuide svg{color:#65ffe3;width:18px;height:18px}
+#starGuide small{font-size:.86em;color:#8df5df}
+#starGuide[aria-pressed=false] :is(b,svg){display:none}
+body.homeExplore #runHUD #runTip{top:calc(var(--runTop) + 87px);font-size:14px;pointer-events:none;max-width:82vw}
+@media(max-width:540px){#starGuide:not([hidden]){left:auto;transform:none;right:10px}}
 body.homeTrial #hud :is(#btnClimb,#btnAction,#runRecenter,#runSight,#runBonus:not(.jumping)){display:none!important}
 body.homeTrial #hud #btnJump{width:86px;height:86px;right:calc(24px + env(safe-area-inset-right,0px));bottom:calc(27px + env(safe-area-inset-bottom,0px));font-size:20px}
 body.homeTrial #runHUD :is(.runLevel,#runHearts){left:calc(12px + env(safe-area-inset-left,0px))}
@@ -24324,6 +24340,7 @@ $("gameShelf").addEventListener("click",event=>{
 // selection is separate so it never overwrites a battle or hiding map.
 const runLobby={level:1};
 function runTab(i){document.querySelector('#menuWrap nav [data-page="'+i+'"]').click()}
+const homeExplorePreview=new URLSearchParams(location.search).get("homeExplore")==="1";
 $("runSolo").onclick=()=>openAdventure("start");
 $("runTrial").onclick=()=>{
   try{screen.orientation?.unlock?.()}catch{}
@@ -24626,7 +24643,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-447";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-448";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -24701,7 +24718,7 @@ async function openAdventure(action){
       RunCrew.open(pendingRunInvite);consumeRunInvite();
     }else if(action==="maps")runCatalog();
     else if(action==="resume")HomeRun.open();
-    else if(action==="trial")HomeRun.start(1,null,currentBase,null,true);
+    else if(action==="trial")HomeRun.start(1,null,currentBase,null,homeExplorePreview?"explore":true);
     else HomeRun.start(1);
   }catch(error){
     if(seq!==openingLevel)return;
@@ -30011,7 +30028,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-447）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-448）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -37414,8 +37431,13 @@ assetBoot.whenReady(()=>{
  show(pcSession||assetBoot.invite?0:Number(grid.dataset.view))
 })
 assetBoot.whenReady(enterRunInvite)
-if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenReady(()=>{
+if(homeExplorePreview||new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenReady(()=>{
  if(assetBoot.invite||pcSession||mp.roomCode)return
+ if(homeExplorePreview){
+   $("runTrial").querySelector("span").textContent="我家　·　自由尋星"
+   $("runTrial").querySelector("strong").textContent="開始探索　›"
+   $("runTrial").querySelector("small").textContent="任選路線，找齊 10 顆星　·　試玩不存檔"
+ }
  $("runTrial").hidden=false
  show(1)
  $("adventureEntry").click()
@@ -37423,16 +37445,16 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-447" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-447" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-447" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-447" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-447">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-447" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-447" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-447" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-448" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-448" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-448" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-448" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-448">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-448" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-448" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-448" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-447" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-448" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -37441,7 +37463,7 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-447";
+  var BUILD="1219-448";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
