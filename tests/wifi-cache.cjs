@@ -217,15 +217,39 @@ async function main() {
         const entries=Object.entries(clips).sort((a,b)=>a[1][0]-b[1][0]);
         let previousEnd=0;
         for(const [id,[start,length]] of entries){
-          if(!Number.isSafeInteger(start)||!Number.isSafeInteger(length)||start<previousEnd||
+          if(!Number.isSafeInteger(start)||!Number.isSafeInteger(length)||start!==previousEnd||
              length<=0||start+length>audio.size)throw Error("Invalid narration range: "+id);
           previousEnd=start+length;
           const bytes=await audio.slice(start,previousEnd,"audio/mpeg").arrayBuffer();
+          // Web Audio resamples to the device rate. Read the original MPEG-1
+          // Layer III header after the optional ID3v2 tag (sync-safe size).
+          const mp3=new Uint8Array(bytes);
+          const tag=String.fromCharCode(...mp3.subarray(0,3))==="ID3";
+          const frame=tag?10+mp3.subarray(6,10).reduce((size,v)=>size*128+v,0)
+            +(mp3[3]===4&&(mp3[5]&16)?10:0):0;
+          if(mp3[frame]!==0xff||(mp3[frame+1]&0xfe)!==0xfa||((mp3[frame+2]>>2)&3)>1)
+            throw Error("Expected 44.1/48 kHz MP3: "+id);
           const clip=await ctx.decodeAudioData(bytes).catch(e=>{throw Error("Narration "+id+": "+e.message)});
-          if(!(clip.duration>0)||!clip.getChannelData(0).some(x=>Math.abs(x)>.001))
-            throw Error("Empty narration: "+id);
+          if(!(clip.duration>.25&&clip.numberOfChannels))throw Error("Short narration: "+id);
+          const edge=Math.ceil(clip.sampleRate*.005);
+          for(let c=0;c<clip.numberOfChannels;c++){
+            const samples=clip.getChannelData(c);
+            let energy=0,clipped=0;
+            for(let i=0;i<samples.length;i++){
+              const a=Math.abs(samples[i]);
+              if(!Number.isFinite(a))throw Error("Non-finite narration: "+id);
+              energy+=a*a;
+              // Allow a tiny isolated MP3 overshoot but not a full-scale plateau.
+              clipped=a>=.999?clipped+1:0;
+              if(a>1.01||clipped>=4)throw Error("Clipped narration: "+id+" at sample "+i);
+              if((i<edge||i>=samples.length-edge)&&a>.05)
+                throw Error("Abrupt narration "+(i<edge?"start: ":"end: ")+id);
+            }
+            if(Math.sqrt(energy/samples.length)<.01)throw Error("Quiet narration: "+id);
+          }
           decoded.push(id);
         }
+        if(previousEnd!==audio.size)throw Error("Unindexed narration audio");
       }finally{await ctx.close()}
       return decoded;
     });
@@ -247,7 +271,7 @@ async function main() {
     for(let i=1;i<=20;i++)assert(narration.includes("map"+i+"Fun"),"missing alternate for map "+i);
     for(const id of ["whistle","key2","life","chest","paint","swap","empty","fall","stomp","pop","teamRetry","lowHP","triple","blastHit","splash"])
       assert(narration.includes(id),"missing new event "+id);
-    console.log("PASS fresh offline tab decoded all "+narration.length+" narration clips including maps 1–20");
+    console.log("PASS offline MP3 rate, decode, levels and edges for "+narration.length+" clips including maps 1–20");
 
     // Drive the real, offline lobby with trusted touch events. Track Web Audio
     // sources by pack offset so clips of identical length are distinguishable.
