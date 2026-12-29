@@ -66,7 +66,11 @@ async function followHome(p,fps,preview){
       drive(1.7,.3);drive(1.42,-1.84);drive(1.57,-.80);drive(2.51,-.76)
       drive(2.51,3.65);drive(2.51,-.77);drive(.85,-.71)
       drive(1.55,3.5);drive(.85,4.12);drive(.85,5.25);drive(2.27,5.99)
-      drive(.85,5.25);drive(-1.12,5.22);drive(.73,5.51);drive(.73,6.12)
+      drive(.85,5.25);drive(-1.12,5.22)
+      // In the campaign visit the fridge key as well. The drawer and sofa
+      // are on the way to the final stars, unlocking both paths in one run.
+      if(!preview){drive(-2.05,5.11);drive(-1.12,5.22)}
+      drive(.73,5.51);drive(.73,6.12)
       drive(.73,6.44,3);drive(.73,6.44,2);drive(-.96,6.45);drive(.73,6.44);drive(.84,5.2)
       // Dining table, chairs, trampoline and TV stand.
       drive(.84,.3);drive(-1.1,.35);drive(-1.1,1.35,2)
@@ -76,10 +80,11 @@ async function followHome(p,fps,preview){
       drive(-2.87,-5.88,1);drive(-1.51,-5.21);drive(.46,-5.21)
       // Both sofas. Finish on the coffee table.
       drive(.46,-5.8,1);drive(1.35,-5.82);drive(2.69,-6.1,2);drive(.46,-5.8,1);drive(.3,-3.9,1)
-      return {fps,climbed,missing:r.spots.filter((_,i)=>!r.items[i].taken),log,
+      return {fps,climbed,keys:r.house.count,missing:r.spots.filter((_,i)=>!r.items[i].taken),log,
         ok:G.won&&r.stars===20&&(preview?G.phase==='end'&&$('runNext').hidden:G.phase==='play'&&!!r.junction)}
     },[fps,preview])
     assert(result.ok&&result.climbed&&!result.missing.length,JSON.stringify(result))
+    if(!preview)assert.equal(result.keys,3,'all Home keys on the continuous route @'+fps)
 }
 
 // Standalone for Playwright: await page.evaluate(jumpExit, [padIndex, fps]).
@@ -139,8 +144,8 @@ function jumpExit(index,fps){
 const leftFirst=[1,2,4,3,5,6,7,9,8,10,11,12,14,13,15,16,17,18,19,20]
 const rightFirst=[1,3,5,2,4,6,8,10,7,9,11,13,15,12,14,16,18,17,19,20]
 const forks={1:[2,3],6:[7,8],11:[12,13],16:[17,18]}
-async function takeExit(p,order,i,fps){
-  const n=order[i],target=order[i+1],targets=forks[n]||[target]
+async function takeExit(p,order,i,fps,targets=forks[order[i]]||[order[i+1]]){
+  const n=order[i],target=order[i+1]
   const before=await p.evaluate(()=>{
     const {n,junction}=runSoloData.progress()
     return [n,junction?.from,runState().junction.pads.map(b=>b.n)]
@@ -169,6 +174,7 @@ async function formalRoutes(p){
     await p.evaluate(()=>{
       const best=runSoloData.read(1)
       if(!best.won||best.stars!==20||!(best.roam20Best>0))throw Error('first stage record')
+      if(best.homeRoutes!==3||runSoloData.records()[1]?.homeRoutes!==3)throw Error('combined Home missions')
     })
     await takeExit(p,leftFirst,0,fps)
     console.log('PASS formal 1 continuous Home route, real jumps, stairs, climb and carry at',fps,'FPS')
@@ -250,11 +256,13 @@ async function formalRoutes(p){
 // into the ground-level entrance on every course, not just the high exit.
 function secretStage([n,fps,cleared,high]){
   const r=runState(),s=r.journey,p=playerPos,dt=1/fps
+  const prior=runSoloData.read(n),returning=n===1&&cleared.length>1
   const check=(ok,msg)=>{if(!ok)throw Error('Secret '+n+' @'+fps+' '+msg+' '+JSON.stringify({
     pos:p.toArray(),keys:s?.count,phase:G.phase,stars:r.stars,time:r.time
   }))}
   check(r.number===n&&r.enhanced&&r.explore&&!r.team&&!r.preview&&s?.count===0&&
-    s.keys.length===3&&r.stars===0&&!runSoloData.read(n).won,'fresh stage')
+    s.keys.length===3&&r.stars===0&&!!prior.won===returning,'fresh stage')
+  if(returning)check(prior.homeRoutes===2&&prior.stars===20&&prior.roam20Best>0,'return from Rainforest')
   function tick(){
     HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt);updateCamera(dt)
     check(!frameErrorShown&&!r.loss,'frame')
@@ -308,7 +316,8 @@ function secretStage([n,fps,cleared,high]){
       check(G.phase==='play'&&inside()&&s.count===2,'locked gate')
     }
   }
-  check(s.count===3&&!inside()&&G.phase==='play'&&!runSoloData.read(n).won,'not won on pickup')
+  check(s.count===3&&!inside()&&G.phase==='play'&&!r.junction&&
+    !!runSoloData.read(n).won===returning&&runSoloData.read(n).homeRoutes===prior.homeRoutes,'not won on pickup')
   check(enter(),'walk into open entrance')
   const entered=r.time
   for(let i=0;i<fps*.8&&G.phase==='play'&&!r.junction;i++){
@@ -320,16 +329,43 @@ function secretStage([n,fps,cleared,high]){
   check(G.won&&r.stars<20&&r.gateClear===(s.reward||'magnet'),'secret win')
   check(n===20?G.phase==='end'&&!r.junction:G.phase==='play'&&!!r.junction,'junction or finale')
   const record=runSoloData.read(n),all=runSoloData.records()
-  check(record.won&&record.stars===r.stars&&!record.roam20Best&&all[n]?.won&&
-    all[n].stars===r.stars&&!all[n].roam20Best,'save without 20-star time')
+  const best=Math.max(prior.stars||0,r.stars)
+  check(record.won&&record.stars===best&&record.roam20Best===prior.roam20Best&&all[n]?.won&&
+    all[n].stars===best&&all[n].roam20Best===prior.roam20Best,'secret preserves best stars and full-clear time')
   check(Object.keys(all).length===cleared.length&&cleared.every(i=>all[i]?.won),'phantom or missing clears '+Object.keys(all))
   for(const [merge,a,b] of [[6,4,5],[11,9,10],[16,14,15],[19,17,18]]){
     check(runSoloData.canPlay(merge)===!!(all[a]?.won&&all[b]?.won),'join prerequisites '+merge)
   }
 }
 
+// The continuous run above tests real star contact. Here use the game's
+// pickup resolver to isolate 20 stars without accidentally crossing a key.
+function starsWithoutKeys(fps){
+  const r=runState()
+  if(r.number!==1||r.journey.count||r.stars||r.junction)throw Error('fresh Home star mission')
+  // Record a real, nonzero 20-star time. Ignore any stars taken at spawn.
+  for(let i=0;i<fps*.25;i++){
+    const dt=1/fps
+    HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt);updateCamera(dt)
+  }
+  for(let i=0;i<20;i++){
+    if(r.items[i].taken)continue
+    if(r.junction)throw Error('premature star unlock at '+i)
+    HomeRun.resolvePickup('star',i,true)
+  }
+  if(!G.won||!r.junction||r.gateClear||r.stars!==20||r.journey.count)throw Error('star-only clear')
+}
+
+async function checkHomeMissions(p,mask,cleared){
+  const actual=await p.evaluate(()=>{
+    const d=runSoloData,won=d.records()
+    return [d.read(1).homeRoutes,won[1]?.homeRoutes,d.canPlay(2),d.canPlay(3),Object.keys(won).map(Number)]
+  })
+  assert.deepEqual(actual,[mask,mask,!!(mask&1),!!(mask&2),[...cleared].sort((a,b)=>a-b)],'Home mission unlocks')
+}
+
 async function secretRoutes(p){
-  for(const [fps,alternate] of [[30,false],[60,false],[60,true]]){
+  for(const [fps,alternate] of [[30,false],[60,false],[30,true],[60,true]]){
     const order=alternate?rightFirst:leftFirst
     await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
     await p.waitForFunction(()=>window.gameReady)
@@ -340,9 +376,23 @@ async function secretRoutes(p){
     await p.tap('#runSolo')
     await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
     for(const [i,n] of order.entries()){
-      await p.evaluate(secretStage,[n,fps,order.slice(0,i+1),alternate&&n===1])
+      const cleared=order.slice(0,i+1)
+      if(i===0&&alternate)await p.evaluate(starsWithoutKeys,fps)
+      else await p.evaluate(secretStage,[n,fps,cleared,false])
       if(n===20)break
-      await takeExit(p,order,i,fps)
+      if(i===0){
+        await checkHomeMissions(p,alternate?2:1,cleared)
+        await takeExit(p,order,i,fps,[order[1]])
+      }else if(i===2){
+        // Completing 2 → 4 or 3 → 5 cannot skip the other Home mission.
+        await takeExit(p,[n,1],0,fps)
+        await checkHomeMissions(p,alternate?2:1,cleared)
+        if(alternate)await p.evaluate(secretStage,[1,fps,cleared,true])
+        else await p.evaluate(starsWithoutKeys,fps)
+        await checkHomeMissions(p,3,cleared)
+        await takeExit(p,[1,order[3]],0,fps,[order[3]])
+        console.log('PASS Home mission, jump back and unlock the missing branch',alternate?'stars first':'keys first',fps,'FPS')
+      }else await takeExit(p,order,i,fps)
     }
     console.log('PASS secret',alternate?'high home gate and all right-hand jumps':'all 20 low entrances, locks, dwell, records, left-hand jumps and rewards',fps,'FPS')
   }

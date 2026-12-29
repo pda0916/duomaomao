@@ -74,6 +74,14 @@ function namedRecords(db){
       const old=data[n]||{}
       const result={won:true,stars:Math.max(value.stars??0,old.stars??0),
         treasure:old.treasure===true||value.treasure===true,bestFlag:Math.max(value.bestFlag??0,old.bestFlag??0)}
+      if(n===1){
+        // Older tree1 clears already opened both paths. Keep those rows
+        // unmarked, but never let an old client's echo remove a newer mask.
+        const routes=value.homeRoutes
+        if(Object.hasOwn(value,'homeRoutes')&&(!bounded(routes,3)||routes===0))continue
+        if(old.homeRoutes!==undefined)result.homeRoutes=old.homeRoutes|(routes??0)
+        else if(!old.won&&routes!==undefined)result.homeRoutes=routes
+      }
       const time=value.seconds
       if(typeof time==='number'&&Number.isFinite(time)&&time>0&&time<=86400)
         result.seconds=Math.min(time,old.seconds??Infinity)

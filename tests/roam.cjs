@@ -210,18 +210,28 @@ async function checkBranches(p,shot){
   await p.evaluate(()=>{if(window.show)window.show(scene,camera)})
   await shot('fork')
   assert(await p.isHidden('#runNext'))
+  assert.deepEqual(await p.evaluate(()=>[runSoloData.records()[1].homeRoutes,runState().routes]),[1,[2]])
   await p.evaluate(()=>goMenu())
+  assert.equal(await p.getAttribute(node(2),'data-state'),'available')
+  assert.equal(await p.getAttribute(node(3),'data-state'),'locked')
+  assert(await p.isDisabled(node(2)))
   assert(await p.isDisabled(node(3)))
-  await p.evaluate(()=>{HomeRun.selectCourse(3);if(HomeRun.active)throw Error("entry without jumping")})
+  await p.evaluate(()=>{
+    for(const n of [2,3]){
+      HomeRun.selectCourse(n)
+      if(HomeRun.active)throw Error("entry without jumping "+n)
+    }
+  })
   await p.tap('#runSolo')
   await p.waitForSelector('#islandSign',{state:'visible'})
+  assert.deepEqual(await p.evaluate(()=>runState().junction.pads.map(b=>[b.n,b.x])),[[2,0]])
   const cdp=await p.context().newCDPSession(p)
   const points=await p.evaluate(()=>['joy','btnJump'].map((id,i)=>{
     const b=$(id).getBoundingClientRect()
     return {x:b.x+b.width/2,y:b.y+b.height/2,id:i+1}
   }))
   const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
-  const [left,right]=points,go={...left,x:left.x+41,y:left.y-68}
+  const [left,right]=points,go={...left,y:left.y-68}
   await touch('touchStart',left)
   await touch('touchMove',go)
   await p.evaluate(()=>framesFor(33))
@@ -238,7 +248,8 @@ async function checkBranches(p,shot){
   await p.evaluate(()=>framesFor(15))
   await p.evaluate(()=>{
     const r=runState()
-    if(r.number!==3||r.magnetUntil!==45||runSoloData.progress().n!==3)throw Error('second exit / bonus '+JSON.stringify([r.number,r.magnetUntil,playerPos.toArray(),r.junction?.landed]))
+    if(r.number!==2||r.magnetUntil!==45||runSoloData.progress().n!==2)throw Error('office exit / bonus '+JSON.stringify([r.number,r.magnetUntil,playerPos.toArray(),r.junction?.landed]))
+    if(runSoloData.canPlay(3))throw Error('rainforest unlocked without 20 stars')
     goMenu()
   })
   await p.tap('#runContinue')
@@ -246,18 +257,38 @@ async function checkBranches(p,shot){
   await shot('picker')
   assert(await p.isDisabled('#runCourse5'))
   assert(await p.isDisabled('#runOffice'))
+  assert.equal(await p.getAttribute('#runCourse3','data-state'),'locked')
   assert(await p.isEnabled('#runHome'))
   await p.tap('#runCancel')
   await p.tap('#runFirstMap')
   await p.waitForFunction(()=>window.HomeRun?.active)
-  assert.equal(await p.evaluate(()=>runState().number),3)
+  assert.equal(await p.evaluate(()=>runState().number),2)
   await p.evaluate(()=>goMenu())
   await p.tap(node(1))
   await p.waitForFunction(()=>window.HomeRun?.active)
   assert.equal(await p.evaluate(()=>runState().number),1)
+  // Earn the other exit on replay. Then repeat the exact same star mission
+  // from a fresh profile to prove the previous office unlock was cumulative.
+  const starsOnly=()=>{
+    const r=runState()
+    if(r.journey.count!==0)throw Error('unexpected key on entry')
+    for(let i=0;i<20;i++)HomeRun.resolvePickup('star',i,true)
+    return [runSoloData.records()[1].homeRoutes,r.junction.pads.map(b=>b.n)]
+  }
+  assert.deepEqual(await p.evaluate(starsOnly),[3,[2,3]])
+  await p.evaluate(()=>{
+    goMenu()
+    for(const k of Object.keys(localStorage))if(k.startsWith('homeRun.tree1.'))localStorage.removeItem(k)
+    updateRunBadge()
+  })
+  await p.tap('#runSolo')
+  await p.waitForFunction(()=>window.HomeRun?.exploring)
+  assert.deepEqual(await p.evaluate(starsOnly),[2,[3]])
   await p.evaluate(()=>goMenu())
+  assert.equal(await p.getAttribute(node(2),'data-state'),'locked')
+  assert.equal(await p.getAttribute(node(3),'data-state'),'available')
   await p.setViewportSize({width:390,height:844})
-  console.log('PASS 320×510 touch, hidden legacy data, tree, key guide, zero-life continue, fork, reward, picker and replay')
+  console.log('PASS 320×510 touch, hidden legacy data, tree, key guide, zero-life continue, office and rainforest missions, reward, picker and replay')
 }
 
 async function run(){
@@ -399,6 +430,12 @@ async function run(){
         const r=runState()
         function check(ok,s){if(!ok)throw Error(n+' '+s)}
         function stand(x,y,z){playerPos.set(x,y,z);G.grounded=true;G.vy=0;G.climb=false;G.airJump=false;r.immunity=20;r.nextRoute=0;framesFor(2)}
+        if(n===1){
+          // This route visits both branches. Get all three keys, but keep
+          // exploring instead of standing in the TV portal to end the stage.
+          stand(-2.1,0,-3.92);stand(.46,.669,-5.8);stand(-2.1,0,5.1)
+          check(r.journey.count===3&&!G.won,'key mission before full stars')
+        }
         if(r.doors){
           stand(...r.doors[0]);framesFor(22)
           check(playerPos.distanceTo(new THREE.Vector3(...r.doors[1]))<.15,'shortcut '+playerPos.toArray())
@@ -449,6 +486,7 @@ async function run(){
         check(r.stars===20&&G.won&&(n===20?G.phase==='end'&&!$('runNext').hidden:G.phase==='play'&&!!r.junction),'completion')
         const record=runSoloData.read(n)
         check(record.stars===20&&record.roam20Best>0&&record.won,'record')
+        if(n===1)check(record.homeRoutes===3&&r.routes.join(',')==='2,3','both missions in one run')
         if(n===20)goMenu()
       },n)
       if(n<20){await p.evaluate(jumpExit,[0,30]);await p.evaluate(()=>framesFor(2))}

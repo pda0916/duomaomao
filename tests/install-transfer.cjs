@@ -110,6 +110,23 @@ async function run(){
     assert.deepEqual(await source.evaluate(()=>runSoloData.records()),{})
     await rename(source,'測試')
     assert.deepEqual(await source.evaluate(()=>[Object.keys(runSoloData.records()),runSoloData.read().stars,runSoloData.read().slot]),[['1'],5,'other'])
+    // Opening one destination is not a clear of that destination. A second
+    // device must land on its platform, and may finish the other mission.
+    await rename(source,'雙任務')
+    await source.evaluate(()=>runSoloData.save({won:true,stars:4,homeRoutes:1}))
+    await synced(source)
+    await rename(app,'雙任務')
+    const routes=page=>page.evaluate(()=>{
+      const s=runSoloData,won=s.records()
+      return [Object.keys(won),won[1]?.homeRoutes,s.exits(1),s.canPlay(2),s.canPlay(3)]
+    })
+    assert.deepEqual(await routes(app),[['1'],1,[2],true,false])
+    await app.evaluate(()=>runSoloData.save({won:true,stars:20,homeRoutes:2}))
+    await synced(app)
+    await rename(source,'測試')
+    await rename(source,'雙任務')
+    assert.deepEqual(await routes(source),[['1'],3,[2,3],true,true])
+    console.log('PASS independent home missions and two-device union without clearing either destination')
     assert.deepEqual(errors,[])
     console.log('PASS tree1 reset, alternate branches, two-device clears, private slots, separate names and no transfer prompts')
   }finally{

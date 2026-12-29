@@ -3427,7 +3427,8 @@
   function adventureHelp(r){
     if(!r.journey)return "";
     return (r.house?'<br>跳落跳床或沙發綠圈會彈起，在風扇上跳得更高，地毯可加速。<br>星光密道　'+(r.house.rewarded?'已發現星光基地！':'鑰匙 '+r.house.count+'/3　到電視櫃、沙發和冰箱找鑰匙，再站到電視前的星星光圈。'):r.journey.summary())+
-      (r.branch?"<br>點右上角鑰匙可切換尋星與找密道。集齊 3 個信物，站在光圈內片刻即可過關。岔路可自己選，兩邊都通過才會合。":r.team?"<br>密道收集和獎勵各自計算。":"");
+      (r.branch&&r.house?"<br>辦公室　集齊 3 把鑰匙，站上電視前的光圈。<br>雨林遺跡　收齊 20 顆星。<br>想一次開兩條路，先拿齊鑰匙，再收最後一顆星。":
+        r.branch?"<br>點右上角鑰匙可切換尋星與找密道。集齊 3 個信物，站在光圈內片刻即可過關。岔路可自己選，兩邊都通過才會合。":r.team?"<br>密道收集和獎勵各自計算。":"");
   }
 
 
@@ -3651,7 +3652,7 @@
       if(!window.DetailAudio?.cue?.("chest",1))tone(530,940,.13,"sine",.11);
       if(state.count===3){
         portal.visible=loft.visible=true;
-        state.message="鑰匙集齊！站上電視前的星星光圈";
+        state.message=r.branch?"走電視密道開辦公室，或集滿 20 星兩路全開！":"鑰匙集齊！站上電視前的星星光圈";
       }else{
         const next=keys.find(k=>k.obj.visible);
         state.message="拿到鑰匙 "+state.count+" / 3　再找找"+next.name;
@@ -4091,7 +4092,13 @@
         "收齊 20 星過關！"+level.journey.token+" × 3 開啟"+expeditions[number].name;
       if(level.branch){
         if(!crossing&&!freePick)runSoloData.remember(number,carry);
-        level.intro="找齊 3 "+(number===1?"把":"個")+level.journey.token+"，站上光圈過關！也可收齊 20 星";
+        if(number===1){
+          const open=runSoloData.homeRoutes(profile);
+          level.seekingKeys=open===runSoloData.RAIN;
+          level.intro=open===runSoloData.OFFICE?"辦公室已開！集滿 20 星開雨林遺跡":
+            open===runSoloData.RAIN?"雨林已開！找齊 3 把鑰匙走密道開辦公室":
+            open===runSoloData.BOTH?"兩條路已開！走密道或集滿 20 星過關":"3 把鑰匙走密道 → 辦公室\n收齊 20 星 → 雨林遺跡";
+        }else level.intro="找齊 3 個"+level.journey.token+"，站上光圈過關！也可收齊 20 星";
       }
     }
     spawn();
@@ -4158,6 +4165,13 @@
     const j=r.junction={origin:[0,3,0],time:0,landed:null,previousBoxes:colliders,previousSky:scene.background,
       pads:r.routes.map((n,i)=>({n,x:r.routes.length===1?0:i?.94:-.94,y:3.32,z:-1.55}))};
     j.label=j.pads.length>1?"跳上想去的關卡":"跳到前方平台";
+    if(r.number===1){
+      if(r.newRoutes)sign.querySelector("strong").textContent="解鎖 "+(r.newRoutes===runSoloData.BOTH?"辦公室和雨林遺跡":
+        courses[r.newRoutes===runSoloData.OFFICE?2:3][1]);
+      if(j.pads.length===1)j.label="跳上平台前往"+courses[j.pads[0].n][1];
+    }else if(j.pads[0].n===1){
+      j.label=runSoloData.homeRoutes(read())===runSoloData.OFFICE?"跳回我家，集 20 星開雨林":"跳回我家，找鑰匙開辦公室";
+    }
     sign.querySelector("span").textContent=j.label;
     const gift=r.departure.gift;
     sign.querySelector("small").textContent=unsaved?"本次未能儲存":
@@ -4291,6 +4305,12 @@
       // Free picks earn real course records without skipping or rolling back the main run.
       let saved;
       if(r.branch){
+        if(r.number===1){
+          const previous=runSoloData.homeRoutes(old);
+          const earnedRoutes=(r.journey.count===3?runSoloData.OFFICE:0)|(r.stars===r.goal?runSoloData.RAIN:0);
+          record.homeRoutes=previous|earnedRoutes;
+          r.newRoutes=earnedRoutes&~previous;
+        }
         saved=save(record,r.number);
         const wins=runSoloData.records();
         wins[r.number]=record;

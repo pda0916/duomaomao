@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-459" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-460" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-459">
+<meta name="build-version" content="1219-460">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-459","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-460","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-459").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-460").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1508,7 +1508,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         <h3 id="runTrailTitle"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v4M5 16v-2q0-2 2-2h10q2 0 2 2v2"/></svg>密道路線</h3>
         <button type="button" id="runFindStep" aria-controls="runTree">定位進度<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
       </div>
-      <p>集齊 <b>3 個信物</b>，站進光圈開通密道。<br>到分岔處，<b>跳上想去的關卡平台</b>。<br>兩路都過關後會合，已過關可點選重玩。</p>
+      <p>完成任務後，<b>跳上平台</b>前往下一關。<br><span id="runMissionHint"></span></p>
       <div id="runTree"></div>
     </section>
     <article class="gameBrief">
@@ -1653,7 +1653,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-459</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-460</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -2433,7 +2433,7 @@ body.homeExplore.unarmed #hud :is(#btnAction,#runSight){display:none!important}
 #starGuide svg{color:#65ffe3;width:18px;height:18px}
 #starGuide small{font-size:.86em;color:#8df5df}
 #starGuide[aria-pressed=false] :is(b,svg){display:none}
-body.homeExplore #runHUD #runTip{top:calc(var(--runTop) + 118px);font-size:14px;pointer-events:none;max-width:82vw}
+body.homeExplore #runHUD #runTip{top:calc(var(--runTop) + 118px);font-size:14px;pointer-events:none;max-width:82vw;white-space:pre-line}
 body.homeExplore #runBonus.bossMeter{top:calc(var(--runTop) + 84px);left:10px;transform:none;font-size:12px;
   box-sizing:border-box;width:min(185px,49vw);justify-content:space-between;gap:4px;padding:0 9px 4px;
   background:linear-gradient(90deg,var(--boss-hue) var(--hp),#35324a var(--hp)) left bottom/100% 4px no-repeat,#15182df5;
@@ -2504,7 +2504,7 @@ body.homeTrial #runHUD #runBonus.jumping{left:50%;top:calc(var(--runTop) + 45px)
 #runTrack::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(100% - 2px),#1d2847 0) 0 0/calc(100% / var(--levels)) 100%}
 #runFirstMap b{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;line-height:1.3}
 #runCheckpoint{background:#264a55;color:#a3ffde;font:800 12px/1.45 system-ui;border-radius:6px;padding:1px 5px}
-#runFirstMap small{margin-top:4px;word-break:keep-all}
+#runFirstMap small{margin-top:4px;word-break:keep-all;white-space:pre-line}
 #runFirstMap span:last-child::after{transform:rotate(-45deg);margin:0 5px 1px 0}
 @media(max-width:360px){
   #menuWrap #runFirstMap{gap:7px;padding:7px}
@@ -24596,7 +24596,16 @@ const runSoloData=(()=>{
     row.forEach((id,col)=>prerequisites[id]=row.length>1&&prev.length>1?[prev[col]]:prev);
   }
   const parents=n=>prerequisites[n]||[];
+  // Existing tree saves already had both exits. Only a new clear creates
+  // an explicit set of destinations. A partial clear must survive a merge.
+  const OFFICE=1,RAIN=2,BOTH=OFFICE|RAIN;
+  function homeRoutes(record){
+    if(!record?.won)return 0;
+    if(record.homeRoutes===undefined)return BOTH;
+    return [OFFICE,RAIN,BOTH].includes(record.homeRoutes)?record.homeRoutes:0;
+  }
   function canPlay(n,won){
+    if(tree&&(n===2||n===3))return !!(homeRoutes(won?won[1]:read(1))&(n===2?OFFICE:RAIN));
     return Number.isInteger(n)&&n>=1&&n<=last&&parents(n).every(p=>(won?won[p]:read(p))?.won);
   }
   // Follow this branch until the paths rejoin. If the other branch is
@@ -24607,6 +24616,8 @@ const runSoloData=(()=>{
     const todo=open.filter(i=>!won[i]),direct=next.filter(i=>!won[i]);
     if(direct.length)return direct;
     if(todo.length)return [todo[0]];
+    // The first branch may be complete while the second mission is still locked.
+    if(n!==1&&won[1]&&homeRoutes(won[1])!==BOTH)return [1];
     return next.length?next:[1];
   }
   function remember(n,carry){
@@ -24706,7 +24717,8 @@ const runSoloData=(()=>{
       // A new device can resume at a cleared junction, never inside a
       // previously unvisited stage. Only an actual landing records entry.
       const n=canPlay(best.focus,won)?best.focus:ordered.filter(i=>won[i]).at(-1)||1;
-      const junction=won[n]&&n!==last?(best.crossing?.from===n?best.crossing:{from:n}):null;
+      const backHome=n===1&&best.focus===1&&best.crossing===null&&best.branchStock?.[1]&&homeRoutes(won[1])!==BOTH;
+      const junction=won[n]&&n!==last&&!backHome?(best.crossing?.from===n?best.crossing:{from:n}):null;
       return {n,cleared,junction,entry:junction?.carry??continuation(n,best),loop:cleared===last};
     }
     const office=continuation(2,best);
@@ -24725,11 +24737,12 @@ const runSoloData=(()=>{
     return {n:2,cleared:1,entry:office};
   }
   // Only course results leave this device. Keep inventory and the current attempt local.
-  function bestRecord(a,b={}){
+  function bestRecord(n,a,b={}){
     const stars=Math.min(total,Math.max(0,a.stars|0,b.stars|0));
     const bestFlag=Math.min(5000,Math.max(0,a.bestFlag|0,b.bestFlag|0));
     const seconds=Math.min(...[a.seconds,b.seconds].filter(x=>Number.isFinite(x)&&x>0));
     const result={won:true,stars,bestFlag,treasure:!!(a.treasure||b.treasure)};
+    if(tree&&n===1)result.homeRoutes=homeRoutes(a)|homeRoutes(b);
     if(Number.isFinite(seconds))result.seconds=seconds;
     const fullTime=Math.min(...[a.roam20Best,b.roam20Best].filter(x=>Number.isFinite(x)&&x>0));
     if(stars===total&&Number.isFinite(fullTime))result.roam20Best=fullTime;
@@ -24739,7 +24752,7 @@ const runSoloData=(()=>{
     const result={},run=tree?null:progress();
     for(let i=1;i<=last;i++){
       const data=read(i);
-      if(tree?data.won&&canPlay(i,result):data.won||(i!==run.missing&&i<=run.cleared+(run.missing?1:0)))result[i]=bestRecord(data);
+      if(tree?data.won&&canPlay(i,result):data.won||(i!==run.missing&&i<=run.cleared+(run.missing?1:0)))result[i]=bestRecord(i,data);
     }
     return result;
   }
@@ -24747,14 +24760,15 @@ const runSoloData=(()=>{
     for(let i=1;i<=last;i++){
       const remote=results[i];
       if(remote?.won!==true||tree&&!canPlay(i))continue;
-      const old=read(i),record=bestRecord(old,remote);
+      const old=read(i),record=bestRecord(i,old,remote);
       if(Object.keys(record).every(k=>old[k]===record[k]))continue;
       if(i===1&&!old.won&&!old.officeEntry)record.officeEntry=null;
       if(!save(record,i,false))throw Error("storage");
     }
   }
   function thumb(n){return stationMaps[courses[n][0]].thumb}
-  return {courses,last,total,startingLives,read,save,continuation,progress,thumb,records,merge,normalizeName,setName,suffix,localOnly,legacy,epoch,tree,parents,treeRows,canPlay,exits,remember,get name(){return name}};
+  return {courses,last,total,startingLives,read,save,continuation,progress,thumb,records,merge,normalizeName,setName,suffix,localOnly,legacy,epoch,tree,parents,treeRows,canPlay,exits,remember,
+    homeRoutes,OFFICE,RAIN,BOTH,get name(){return name}};
 })();
 // Keep the preferred costume on this device, independent of stage progress.
 window.runHeroes=(()=>{
@@ -24848,7 +24862,7 @@ function drawSoloTree(container,won=runSoloData.records(),current=runSoloData.pr
         const x=point(treeRows[i-1],from),y=point(row,n);
         const line=document.createElementNS(svg.namespaceURI,"path");
         line.setAttribute("d","M"+x+" 0 C"+x+" 18 "+y+" 8 "+y+" 26");
-        if(won[from])line.setAttribute("class","lit");
+        if(won[from]&&(from!==1||canPlay(n,won)))line.setAttribute("class","lit");
         svg.append(line);
       }
       map.append(svg);
@@ -24884,7 +24898,9 @@ function drawSoloTree(container,won=runSoloData.records(),current=runSoloData.pr
       const status=button.querySelector(".runStatus");
       const inProgress=n===current&&n!==1&&!done&&!locked;
       status.textContent=locked?"未解鎖":done?"已過關":n===1?"起點":inProgress?"進行中":"可跳入";
-      const note=locked?"通過 "+missing.join("、")+" 解鎖":
+      const mission=n===2?"3 把鑰匙走密道":n===3?"我家集滿 20 星":"";
+      const note=locked?(mission||"通過 "+missing.join("、")+" 解鎖"):
+        n===1&&done&&runSoloData.homeRoutes(done)!==runSoloData.BOTH?"任務 1/2 · 補任務":
         done?"★ "+(done.stars||0)+"/"+total+" · 重玩":n===1?"從這裡出發":inProgress?"回首頁按續玩":"從分岔平台跳入";
       button.querySelector("small").append(" "+note);
       button.setAttribute("aria-label","第 "+n+" 關，"+name+"，"+status.textContent+"，"+note);
@@ -24950,7 +24966,18 @@ function updateRunBadge(){
     const atGate=progress(first).junction;
     $("runSolo").textContent=atGate?"續玩・選路":loop?"再度出發":clears?"續玩":"從我家出發";
     $("runCheckpoint").textContent=atGate?"選路":loop?"全破":clears?"接續":"起點";
-    if(atGate)$("runFirstStats").textContent="跳上平台前往下一關";
+    const routes=runSoloData.homeRoutes(won[1]);
+    $("runMissionHint").textContent=routes===runSoloData.BOTH?"兩路都過關後會合，已過關可點選重玩。":
+      routes===runSoloData.OFFICE?"點「我家」挑戰 20 星，開啟雨林遺跡。":
+      routes===runSoloData.RAIN?"點「我家」走電視密道，開啟辦公室。":
+      "先拿齊 3 把鑰匙再集滿 20 星，兩路全開。";
+    if(atGate){
+      const paths=runSoloData.exits(n,won);
+      $("runFirstStats").textContent=paths.length>1?"跳上平台選擇下一關":paths[0]===1?"跳回我家補任務":"跳上平台前往"+courses[paths[0]][1];
+    }
+    else if(n===1&&routes!==runSoloData.BOTH){
+      $("runFirstStats").textContent=!routes?"3 把鑰匙開辦公室\n20 顆星開雨林":routes===runSoloData.OFFICE?"集滿 20 星開雨林遺跡":"找 3 把鑰匙開辦公室";
+    }
     $("runStepAction").textContent=clears?"續玩":"出發";
     $("runFirstMap").setAttribute("aria-label",$("runStepAction").textContent+"，"+name);
     drawSoloTree($("runTree"),won,n);
@@ -24962,7 +24989,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-459";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-460";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -30351,7 +30378,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-459）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-460）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -37974,16 +38001,16 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-459" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-459" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-459" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-459" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-459">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-459" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-459" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-459" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-460" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-460" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-460" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-460" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-460">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-460" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-460" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-460" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-459" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-460" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -37992,7 +38019,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-459";
+  var BUILD="1219-460";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
