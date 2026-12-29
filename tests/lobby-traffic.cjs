@@ -78,7 +78,9 @@ async function run(){
         }
       }
       const silent=()=>{
-        topics(false)
+        // A pending named save may still need the signed room directory.
+        // The public chat and roster must remain quiet on the other tabs.
+        topics(false,recordDirectory&&recordIdle())
         mpChatSync();mpLobbyRefresh();onlineRender();mpChatPublishPresence()
         for(const ws of sockets())check(ws.published.join()==='presence','unexpected '+ws.published)
         check(!visits.request&&!chatHistory.request,'background pending request')
@@ -104,8 +106,11 @@ async function run(){
       check(!chatTab.classList.contains('unread'),'initial load marked unread')
       tab(3);topics(true)
       check(sockets().flatMap(ws=>ws.history).length===requests.length,'opening chat repeated the history request')
+      check(!visits.request,'collapsed roster should not request')
+      $('mpChatWrap').hidden=true
       $('mpChatState').click()
-      check(visits.request,'open roster did not request')
+      check(visits.request,'opening the roster should work independently of the chat')
+      $('mpChatWrap').hidden=false
       tab(1);silent();tab(2);silent()
       hide(true);tab(3);silent()
       const old=mpDiscSockets[1]
@@ -144,7 +149,9 @@ async function run(){
       tab(3)
       check(!count()&&!chatTab.getAttribute('aria-label')?.includes('未讀'),'chat click did not clear badge')
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
-      check(visibleChat(),'chat tab did not reveal messages')
+      check(!visibleChat()&&$('visitPanel').getBoundingClientRect().top>=0,'roster should be above the chat')
+      $('mpChatLog').scrollIntoView({block:'center'})
+      check(visibleChat(),'could not scroll to chat below records')
       mpChatReceive(msg(8))
       check(!count(),'visible live message marked unread')
       chatLatest();history(25)

@@ -37,10 +37,20 @@ await p.evaluate(()=>{
 })
 const cards=p.locator('.mpRoomCard')
 const hub=p.locator('nav [data-page="3"]')
+const checkPresence=async()=>{
+  assert.equal(await p.locator('#lobbyHub > section:first-child').getAttribute('id'),'visitPanel')
+  assert.equal(await p.locator('#lobbyHub > section:last-child').getAttribute('id'),'mpChatWrap')
+  assert(await p.isVisible('#visitPanel #mpChatState'))
+  assert.equal(await p.innerText('#visitTitle'),'玩家上線紀錄')
+  assert.equal(await p.locator('#visitPanel #onlineRoster').count(),1)
+  assert.equal(await p.locator('#mpChatWrap :is(#mpChatState,#onlineRoster,#visitCount)').count(),0)
+  assert(await p.locator('#visitPanel').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&
+    el.getBoundingClientRect().bottom<=document.getElementById('perfectSection').getBoundingClientRect().top))
+}
 const checkHub=async battle=>{
   await hub.tap()
   for(const id of ['perfectSection','myBook','mpChatWrap','rankPanel'])assert(await p.isVisible('#lobbyHub #'+id))
-  assert.equal(await p.locator('#lobbyHub > section:last-child').getAttribute('id'),'mpChatWrap')
+  await checkPresence()
   assert(!await p.isVisible('#hubAdventure'))
   assert.equal(await p.isVisible('#killTitle'),battle)
   assert.equal(await p.isVisible('#perfectTitle'),!battle)
@@ -147,6 +157,7 @@ assert(await p.isVisible('#hubAdventure'))
 assert(!await p.isVisible('#rankPanel'))
 assert.equal(await p.locator('#clearedCourses li').count(),3)
 assert.equal(await p.innerText('#hubStars'),'★ 25')
+await checkPresence()
 await shot('hub-adventure')
 await game('hide')
 await p.evaluate(()=>{

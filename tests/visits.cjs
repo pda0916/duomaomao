@@ -2,8 +2,9 @@
 const {boot,read,openVisits}=require('../server/run.cjs')
 const {chromium}=require('playwright-core')
 const crypto=require('node:crypto'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path')
-const testKey=crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({format:'jwk'})
-const {kty,x,y,crv}=testKey,namespace='duomaomao/qa/'+crypto.randomUUID()+'/'
+const {once}=require('node:events')
+const {testKey,namespace,relay}=require('./room-rematch.cjs')
+const {kty,x,y,crv}=testKey
 const lib=read('arena.js').replace(/const signingKey=.*?;/,'const signingKey='+JSON.stringify({kty,x,y,crv})+';').replace('duomaomao/pda0916/pc1/',namespace)
 // Roster tests exercise the actual lobby and transports without drawing two 3D scenes.
 const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(', 'new window.NoGpu(').replaceAll('duomaomao/pda0916/',namespace)
@@ -243,14 +244,25 @@ async function run(){
   assert.equal(db.page('u0',1).rows.length,3)
   checkPages(db,now+30000)
   db.close()
-  const host=await boot({testKey,namespace,visitFile})
-  const b=await chromium.launch({channel:'msedge',args:['--mute-audio','--enable-gpu']})
+  const errors=[],server=relay(errors)
+  let host,b
   try{
+    await once(server,'listening')
+    const broker='ws://127.0.0.1:'+server.address().port+'/mqtt'
+    const local=html.replace(/var MP_BROKERS=\[.*?\];/,'var MP_BROKERS='+JSON.stringify([broker])+';')
+    assert(local.includes(broker))
+    host=await boot({testKey,namespace,visitFile,brokers:[broker],errors})
+    await host.page.evaluate(()=>{window.RTCPeerConnection=undefined})
+    await host.page.context().grantPermissions(['local-network-access'],{origin:'https://localhost'})
+    await host.page.waitForFunction(()=>pcStatus().brokers===1)
+    b=await chromium.launch({channel:'msedge',args:['--mute-audio','--disable-background-networking']})
     async function open(width){
       const p=await b.newPage({viewport:{width,height:760},isMobile:width<600,hasTouch:true})
+      await p.context().grantPermissions(['local-network-access'],{origin:'https://localhost'})
       p.on('pageerror',e=>host.errors.push(e.message))
-      await p.route('**/*',r=>r.request().isNavigationRequest()?r.fulfill({contentType:'text/html; charset=utf-8',body:html}):r.request().url().includes('arena.js')?r.fulfill({contentType:'text/javascript',body:lib}):r.abort())
+      await p.route('**/*',r=>r.request().isNavigationRequest()?r.fulfill({contentType:'text/html; charset=utf-8',body:local}):r.request().url().includes('arena.js')?r.fulfill({contentType:'text/javascript',body:lib}):r.abort())
       await p.addInitScript(()=>{
+        window.RTCPeerConnection=undefined
         localStorage.setItem('hideSeekName','Test A')
         window.NoGpu=class{constructor(){this.domElement=document.createElement("canvas");this.shadowMap={}}setPixelRatio(){}setSize(){}render(){}}
         const raf=window.requestAnimationFrame.bind(window)
@@ -287,8 +299,12 @@ async function run(){
     const [a,c]=await Promise.all([open(360),open(1024)])
     const wait=fn=>a.waitForFunction(fn,null,{timeout:35000})
     await wait(()=>pcDirectory&&mpChatPresence.size===2)
-    await a.locator('#mpChatState').click()
+    assert(await a.locator('#onlineRoster').isHidden())
+    await a.locator('#visitTitle').tap()
     await wait(()=>visits.data?.rows.filter(p=>p.name==='Test A').length===2)
+    assert.equal(await a.locator('#mpChatState').getAttribute('aria-expanded'),'true')
+    assert.equal(await a.innerText('#visitCount'),'在線 2 人')
+    assert(await a.isVisible('#mpChatWrap #mpChatInput'))
     assert.equal(await a.locator('#onlineNames time').count(),40)
     assert.equal(await a.locator('#onlineNames .visitDurations strong').count(),40)
     assert.deepEqual(await a.evaluate(()=>[0,59999,3600000,90061000,360000000].map(visitDuration)),
@@ -299,7 +315,7 @@ async function run(){
     await checkPhotos(a,c)
     await c.evaluate(()=>{$('mpName').value='Test B';$('mpName').dispatchEvent(new Event('change'))})
     await wait(()=>visits.data?.rows.some(p=>p.name==='Test B'))
-    if(process.env.QA_PNG)await a.locator('#mpChatWrap').screenshot({path:process.env.QA_PNG})
+    if(process.env.QA_PNG)await a.locator('#visitPanel').screenshot({path:process.env.QA_PNG})
     await checkMultiplayer(a,c,wait)
     await c.close()
     await a.locator('#visitNext').click()
@@ -317,6 +333,11 @@ async function run(){
     await wait(()=>visits.data?.online===1)
     assert.deepEqual(host.errors,[])
     console.log('PASS persistence, same names, rename, live/offline, paging, pause and return')
-  }finally{await b.close();await host.browser.close()}
+  }finally{
+    await b?.close()
+    await host?.browser.close()
+    for(const peer of server.clients)peer.terminate()
+    server.close()
+  }
 }
 run().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{for(const ext of ['','-wal','-shm'])fs.rmSync(visitFile+ext,{force:true})})

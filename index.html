@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-470" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-471" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-470">
+<meta name="build-version" content="1219-471">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-470","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-471","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-470").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-471").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1562,6 +1562,44 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 <section id="siegeHome" hidden aria-label="彩境大冒險"></section>
 <button id="quickMap" type="button"><img alt="" width="56" height="36" hidden><strong></strong>換地圖 ›</button>
 <section id="lobbyHub" aria-label="紀錄與聊天" hidden>
+    <section class="homePanel" id="visitPanel" aria-labelledby="visitTitle">
+      <h2><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2q0-4 7-4t7 4v2m-1-15q6 3 0 6m3 3q4 1 4 4v2"/></svg><span id="visitTitle">玩家上線紀錄</span>
+        <span id="visitCount">連線中…</span>
+      </button></h2>
+      <div id="onlineRoster" hidden>
+        <div id="visitTabs" role="group" aria-label="依上線狀態篩選">
+          <button type="button" id="visitAll" aria-pressed="true">全部 <span></span></button>
+          <button type="button" id="visitOnline" aria-pressed="false">在線 <span></span></button>
+          <button type="button" id="visitOffline" aria-pressed="false">離線 <span></span></button>
+          <button type="button" id="visitSearchBtn" aria-label="搜尋暱稱" aria-controls="visitFind" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg></button>
+        </div>
+        <div id="visitFind" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+          <input id="visitSearch" type="text" maxlength="24" autocomplete="off" enterkeyhint="search" spellcheck="false" aria-label="搜尋玩家暱稱" placeholder="搜尋暱稱">
+          <button type="button" id="visitSearchClose" aria-label="清除並關閉搜尋"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+        </div>
+        <div id="visitStatus" role="status"></div>
+        <ul id="onlineNames" aria-label="玩家暱稱與上線時間"></ul>
+        <template id="visitEntry">
+          <li>
+            <button type="button" class="visitSummary" aria-expanded="false">
+              <span class="visitIcon" aria-hidden="true"></span>
+              <span class="visitName"><bdi></bdi><em>（你）</em><small class="visitState"></small></span>
+              <span class="visitSession"><strong></strong><small></small></span>
+              <svg class="visitArrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="visitDetail" hidden>
+              <div class="visitDurations"><span><small></small><strong></strong></span><span>累計在線<strong></strong></span></div>
+              <div class="visitStamp"><span></span><time></time></div>
+              <div class="visitStamp"><span>最後在線</span><time></time></div>
+            </div>
+          </li>
+        </template>
+        <div id="visitPages" hidden><button type="button" id="visitPrev">上一頁</button><span id="visitPage"></span><button id="visitNext" type="button">下一頁</button></div>
+        <div class="visitFoot"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>台灣時間</span><span>點一下展開完整紀錄</span></div>
+      </div>
+    </section>
     <section id="perfectSection" class="homePanel" aria-labelledby="recordTitle">
       <h2 id="recordTitle"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v5a6 6 0 1 1-12 0zM6 5H2v2q0 4 5 4m11-6h4v2q0 4-5 4M12 14v6m-5 1h10"/></svg>遊戲紀錄</h2>
       <div id="recordIdentity"><bdi id="recordName"></bdi><small id="bookStatus" role="status"></small></div>
@@ -1592,40 +1630,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
       </div>
     </section>
       <section class="homePanel" id="mpChatWrap" aria-label="聊天大廳">
-          <div class="mpChatHead"><span>💬 聊天大廳</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
-          <section id="onlineRoster" aria-label="玩家上線紀錄" hidden>
-            <div class="onlineTitle"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2q0-4 7-4t7 4v2m-1-15q6 3 0 6m3 3q4 1 4 4v2"/></svg>玩家上線紀錄</span><small id="visitCount"></small></div>
-            <div id="visitTabs" role="group" aria-label="依上線狀態篩選">
-              <button type="button" id="visitAll" aria-pressed="true">全部 <span></span></button>
-              <button type="button" id="visitOnline" aria-pressed="false">在線 <span></span></button>
-              <button type="button" id="visitOffline" aria-pressed="false">離線 <span></span></button>
-              <button type="button" id="visitSearchBtn" aria-label="搜尋暱稱" aria-controls="visitFind" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg></button>
-            </div>
-            <div id="visitFind" hidden>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
-              <input id="visitSearch" type="text" maxlength="24" autocomplete="off" enterkeyhint="search" spellcheck="false" aria-label="搜尋玩家暱稱" placeholder="搜尋暱稱">
-              <button type="button" id="visitSearchClose" aria-label="清除並關閉搜尋"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
-            </div>
-            <div id="visitStatus" role="status"></div>
-            <ul id="onlineNames" aria-label="玩家暱稱與上線時間"></ul>
-            <template id="visitEntry">
-              <li>
-                <button type="button" class="visitSummary" aria-expanded="false">
-                  <span class="visitIcon" aria-hidden="true"></span>
-                  <span class="visitName"><bdi></bdi><em>（你）</em><small class="visitState"></small></span>
-                  <span class="visitSession"><strong></strong><small></small></span>
-                  <svg class="visitArrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                </button>
-                <div class="visitDetail" hidden>
-                  <div class="visitDurations"><span><small></small><strong></strong></span><span>累計在線<strong></strong></span></div>
-                  <div class="visitStamp"><span></span><time></time></div>
-                  <div class="visitStamp"><span>最後在線</span><time></time></div>
-                </div>
-              </li>
-            </template>
-            <div id="visitPages" hidden><button type="button" id="visitPrev">上一頁</button><span id="visitPage"></span><button id="visitNext" type="button">下一頁</button></div>
-            <div class="visitFoot"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>台灣時間</span><span>點一下展開完整紀錄</span></div>
-          </section>
+          <h2 class="mpChatHead">💬 聊天大廳</h2>
           <div id="mpChatBody">
           <div id="chatPages">
             <button id="mpChatEarlier" type="button" aria-controls="mpChatLog" hidden>查看更早訊息</button>
@@ -1677,7 +1682,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-470</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-471</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -1739,25 +1744,24 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 <style id="chatStyle">
   #mpChatWrap{margin-top:14px;border-top:1px solid rgba(255,255,255,.16);padding-top:10px;text-align:left}
   .mpChatHead{width:100%;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:900;color:#8fd8c2;margin-bottom:6px;padding:6px 0;text-align:left;box-sizing:border-box}
-  #menuWrap #mpChatState{margin-left:auto;display:inline-flex;gap:7px;align-items:center;justify-content:center;min-height:40px;max-width:58%;padding:6px 12px;background:#112137;color:#87f5d3;border:1px solid #478675;border-radius:22px;line-height:1.3;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;box-shadow:none}
-  #mpChatState:enabled:before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:#7df4c5}
-  #mpChatState:enabled:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
-  #menuWrap #mpChatState[aria-expanded=true]{background:#81efd0;color:#122538}
+  #menuWrap #visitPanel{--line:#2b3c53;--mint:#7cf3ce;--sub:#acbfd9;--pad:clamp(12px,4vw,20px);padding:0;overflow:hidden;container-type:inline-size;font-variant-numeric:tabular-nums}
+  #menuWrap #visitPanel h2{margin:0}
+  #menuWrap #mpChatState{display:flex;align-items:center;gap:8px;width:100%;min-height:64px;padding:12px var(--pad);border:0;background:none;box-shadow:none;color:#fff;font:850 clamp(16px,5vw,20px)/1.3 system-ui,sans-serif;text-align:left;cursor:pointer;touch-action:manipulation}
+  #mpChatState svg{flex:none;width:22px;height:22px;fill:none;stroke:var(--mint);stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+  #mpChatState:enabled:after{content:"";width:8px;height:8px;flex:none;border:solid var(--sub);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);margin:0 3px}
   #mpChatState[aria-expanded=true]:after{transform:translateY(2px) rotate(225deg)}
-  #mpChatState[aria-expanded=true]:before{background:#165e54}
-  #menuWrap #mpChatState:disabled{color:#c2cce2;cursor:default;border-color:#485979;font-size:12px}
-  #mpChatState:focus-visible{outline:3px solid white;outline-offset:3px}
-  #onlineRoster{--line:#2b3c53;--mint:#7cf3ce;--sub:#acbfd9;--pad:clamp(10px,3vw,17px);margin:0 0 14px;overflow:hidden;border:1px solid #364965;border-radius:19px;background:#121f34;color:#f2f6ff;text-align:left;font-variant-numeric:tabular-nums;container-type:inline-size}
+  #menuWrap #mpChatState:active:enabled{background:#ffffff0a}
+  #menuWrap #mpChatState:disabled{cursor:default}
+  #mpChatState:disabled #visitCount{background:#2b395f;color:var(--sub)}
+  #onlineRoster{padding-top:12px;border-top:1px solid #ffffff21;background:#121f34;color:#f2f6ff}
   #onlineRoster[hidden],#onlineRoster [hidden]{display:none!important}
   #onlineRoster svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;flex:none}
   #onlineRoster button{background:none;color:inherit;font-family:inherit;font-weight:650;box-shadow:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
-  #onlineRoster .onlineTitle,#onlineRoster .onlineTitle span,.visitFoot,.visitFoot span,#visitTabs,#visitFind,.visitStamp,#visitPages{display:flex;align-items:center;gap:7px}
-  #onlineRoster .onlineTitle,.visitFoot,.visitStamp,#visitPages{justify-content:space-between}
-  #onlineRoster .onlineTitle{padding:16px var(--pad) 12px;font-weight:800;font-size:18px;line-height:1.4}
-  #onlineRoster .onlineTitle svg{width:21px;height:21px;color:var(--mint)}
+  .visitFoot,.visitFoot span,#visitTabs,#visitFind,.visitStamp,#visitPages{display:flex;align-items:center;gap:7px}
+  .visitFoot,.visitStamp,#visitPages{justify-content:space-between}
   #visitCount,.visitState{display:flex;align-items:center;gap:6px;color:var(--mint);font-size:12px;font-weight:700}
-  #visitCount{border-radius:20px;background:#174340;padding:5px 10px;white-space:nowrap}
-  #visitCount:before,.visitState:before{content:"";background:currentColor;width:7px;height:7px;border-radius:50%;flex:none}
+  #visitCount{margin-left:auto;border-radius:20px;background:#154742;padding:6px 11px;font-size:14px;white-space:nowrap}
+  #mpChatState:enabled #visitCount:before,.visitState:before{content:"";background:currentColor;width:7px;height:7px;border-radius:50%;flex:none}
   #visitTabs,#visitFind{margin:0 var(--pad) 11px;gap:3px;min-height:36px;color:var(--sub)}
   #onlineRoster #visitTabs button{font-size:13px;padding:7px 10px;min-height:36px;white-space:nowrap;border-radius:10px}
   #onlineRoster #visitTabs button[aria-pressed=true],#onlineRoster #visitTabs button:hover{background:#273953;color:var(--mint)}
@@ -1801,14 +1805,15 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   .visitFoot{padding:11px var(--pad);color:var(--sub);border-top:1px solid var(--line);font-size:12px;line-height:1.5}
   .visitFoot span{gap:5px}#onlineRoster .visitFoot svg{width:14px;height:14px}
   @container (max-width:345px){
-    #onlineRoster .onlineTitle{font-size:16px}
+    #menuWrap #mpChatState{gap:6px}
+    #visitCount{font-size:13px;padding:6px 9px}
     #onlineRoster .visitSummary{font-size:14px;gap:7px;min-height:62px}
     #onlineRoster .visitIcon{height:34px;width:34px;border-radius:10px}
     #onlineRoster #visitTabs button{padding:7px 8px}
     .visitSession strong{font-size:15px}.visitStamp time{font-size:12px}.visitDurations strong{font-size:16px}
   }
   @container (max-width:287px){
-    #onlineRoster .onlineTitle{font-size:15px}
+    #menuWrap #mpChatState{font-size:15px;gap:5px}
     #visitCount{padding:4px 7px}
     #onlineRoster #visitTabs button{padding:6px 4px;font-size:12px}
     #onlineRoster .visitSummary{gap:5px}
@@ -25293,7 +25298,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-470";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-471";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -29682,7 +29687,6 @@ $("mpChatEarlier").onclick=()=>{
   mpChatRequestHistory(h.failed?h.before:(mpChatMsgs.find(m=>m.seq)?.seq||0));
 };
 $("mpChatLatest").onclick=chatLatest;
-function mpChatSetState(t){ var el=$("mpChatState"); if(el) el.textContent=t; }
 /* 只在多人頁繪製聊天紀錄，隱藏時收到的訊息留到回來再更新。 */
 var mpChatDirty=false;
 /* 大廳在線人數：每台裝置每5秒在聊天通道廣播 presence 心跳，
@@ -29803,7 +29807,7 @@ function visitRow(p,data,index){
 }
 function onlineRender(){
   const panel=$("onlineRoster"),list=$("onlineNames");
-  if(panel.hidden||!mpLobbyActive||$("mpChatWrap").hidden)return;
+  if(panel.hidden||!mpLobbyActive||$("lobbyHub").hidden)return;
   const now=Date.now();
   if(pcInbox&&now-visits.asked>=5000){
     // 搜尋輸入、切頁和狀態篩選共用伺服器的請求間隔。
@@ -29913,12 +29917,14 @@ function mpChatUpdateState(){
   if(btn.disabled){
     mpChatPresence.clear();resetVisits();
     $("onlineNames").replaceChildren();$("onlineRoster").hidden=true;
-    btn.setAttribute("aria-expanded","false");btn.removeAttribute("aria-label");
-    mpChatSetState("連線中…");return;
+    btn.setAttribute("aria-expanded","false");
+    $("visitCount").textContent="連線中…";return;
   }
   const count=mpChatOnlineCount();
-  mpChatSetState("在線 "+count+" 人");
-  btn.setAttribute("aria-label",($("onlineRoster").hidden?"查看":"收起")+"玩家上線紀錄，目前在線 "+count+" 人");
+  // While expanded the roster supplies the server-wide count, including when filtered.
+  if($("onlineRoster").hidden||!visits.data||Date.now()-visits.received>=12000){
+    $("visitCount").textContent="在線 "+count+" 人";
+  }
   onlineRender();
 }
 // 縮圖只在大廳換照、首次連線或主機重開時送一次，遊戲中不編碼或傳送。
@@ -30701,7 +30707,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-470）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-471）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -38415,11 +38421,11 @@ function show(i){
  window.Chapter?.select(i===4)
 
  runPage(i)
- document.getElementById('mpChatWrap').hidden=i!==3
  mpSyncLobbyActivity()
  if(multiplayer)mpRenderRoomList()
  grid.closest('.card').scrollTop=0
  if(i===3){
+   onlineRender()
    clearChatBadge()
    if(!chatHistory.reading)log.scrollTop=log.scrollHeight
  }
@@ -38480,16 +38486,16 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-470" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-470" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-470" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-470" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-470">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-470" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-470" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-470" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-471" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-471" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-471" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-471" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-471">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-471" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-471" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-471" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-470" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-471" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -38498,7 +38504,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-470";
+  var BUILD="1219-471";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
