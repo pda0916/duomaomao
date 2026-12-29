@@ -6,10 +6,10 @@ const {once}=require('node:events')
 const {chromium}=require('playwright-core')
 const {boot,read,args}=require('../server/run.cjs')
 const {testKey,namespace,relay,mobile}=require('./room-rematch.cjs')
-const rules=process.argv.includes('--previous')?8:process.argv.includes('--v9')?9:10
+const rules=process.argv.includes('--previous')?8:process.argv.includes('--v9')?9:process.argv.includes('--v10')?10:11
 
 async function advertiseDesk(p){
-  if(rules<10)await p.evaluate(runRules=>{
+  if(rules<11)await p.evaluate(runRules=>{
     const dir=campaignTransport.directory
     campaignTransport.directory=()=>({...dir(),runRules})
   },rules)
@@ -78,7 +78,7 @@ async function chooseStage(p,from,to){
   const cards=picker.locator('.fieldChoices button[data-course]:enabled')
   assert.equal(await cards.count(),20)
   assert.deepEqual(await cards.evaluateAll(list=>list.filter(b=>b.textContent.includes("魔王"))
-    .map(b=>Number(b.dataset.course))),[5,10,15,20])
+    .map(b=>Number(b.dataset.course))),Array.from({length:20},(_,i)=>i+1))
   assert.deepEqual(await cards.evaluateAll(buttons=>buttons.map(b=>{
     const n=Number(b.dataset.course),label=b.textContent.replace(/\s/g,'')
     return [n,b.classList.contains('sel'),b.getAttribute('aria-pressed'),
@@ -252,7 +252,7 @@ async function test(desk,a,b){
   await chooseStage(a,20,1)
   await a.fill('#mpName','Host')
   console.log('PASS inline course picker, 20 thumbnails, selection, patrol counts and preserved nickname')
-  if(rules===10)await holdClaim(a,'star',6)
+  if(rules>=10)await holdClaim(a,'star',6)
   await holdClaim(b,'ammo',1)
   const chooseHero=(p,index)=>p.tap('#runHeroes button[data-hero="'+index+'"]')
   await Promise.all([chooseHero(a,1),chooseHero(b,3)])
@@ -324,6 +324,7 @@ async function test(desk,a,b){
     assert.equal(x.foes.length,await a.evaluate(()=>runPatrolCount(runState().number)))
     assert.equal(x.loot.length,await a.evaluate(()=>RunCrew.maxAmmo))
     assert.deepEqual(x,y,'All clients must see identical pickups, stars, ghosts and bosses')
+    assert.equal(x.boss,await a.evaluate(()=>runGuardians[runState().number].max))
     return x.seed
   }
   async function take(p,kind,index){
@@ -368,7 +369,7 @@ async function test(desk,a,b){
   // Both phones can ask for the same pickup. The desk grants it once.
   await both(p=>p.evaluate(()=>{RunCrew.take('star',6);RunCrew.take('ammo',1)}))
   await both(p=>wait(p,()=>runState().items[6].taken&&runState().pickups[1].taken))
-  if(rules===10)await a.evaluate(()=>window.releaseClaim())
+  if(rules>=10)await a.evaluate(()=>window.releaseClaim())
   await b.evaluate(()=>window.releaseClaim())
   await take(a,'ammo',0)
   await take(b,'ammo',2)
@@ -391,15 +392,16 @@ async function test(desk,a,b){
   await both(p=>wait(p,()=>runState().items[18].taken))
   await gather(10)
   await both(p=>wait(p,()=>runState().stars>=11&&runState().stars===runState().items.filter(i=>i.taken).length))
-  const beforeContact=await a.evaluate(()=>runState().stars)
-  assert.equal(await b.evaluate(()=>runState().stars),beforeContact)
+  const collected=p=>p.evaluate(()=>runState().items.flatMap((item,i)=>item.taken?[i]:[]))
+  const beforeContact=await collected(a)
+  assert.deepEqual(await collected(b),beforeContact)
   // Replay contacts on the real patrol route. A guest can respawn without
   // losing shared progress, then spectate while the host finishes alone.
   async function contact(lastLife){
     await b.evaluate(lastLife=>{
       const r=runState(),f=r.foes.find(f=>f.obj.visible&&!f.faded)
       r.lives=lastLife?1:2
-      r.immunity=r.freezeUntil=0
+      r.immunity=r.freezeUntil=r.magnetUntil=0
       playerPos.copy(f.obj.position);player.group.position.copy(playerPos)
       r.floor=r.prevY=playerPos.y
       G.grounded=true;G.climb=G.airJump=false
@@ -408,7 +410,11 @@ async function test(desk,a,b){
   }
   await contact(false)
   await wait(b,()=>runState().lives===1&&!runState().loss&&runState().immunity>0)
-  assert.equal(await b.evaluate(()=>runState().stars),beforeContact)
+  // A ghost may pass right over an uncollected star. Check every saved ID,
+  // allowing a legitimate new pickup at the point of contact.
+  const afterContact=await collected(b)
+  assert(beforeContact.every(i=>afterContact.includes(i)))
+  await both(p=>wait(p,ids=>runState().stars===ids.length&&ids.every(i=>runState().items[i].taken),afterContact))
   await contact(true)
   await both(p=>wait(p,id=>RunCrew.room.out.includes(id)&&RunCrew.roamPlayers().length===1,others.me))
   assert(await b.evaluate(()=>runState().fallen&&runState().waiting))
@@ -433,6 +439,20 @@ async function test(desk,a,b){
   assert.notEqual(await layout(),initial)
   await victoryWithCarry()
   async function victoryWithCarry(){
+    await both(p=>p.evaluate(()=>{runState().immunity=999}))
+    await gather(16)
+    await both(p=>wait(p,()=>runState().boss?.active&&runState().boss.hp===26))
+    const lives=await both(p=>p.evaluate(()=>runState().lives))
+    // On older desks the second stage has no boss. Drop one guest hit
+    // update and require a subsequent pose to catch the host up.
+    await b.evaluate(drop=>{window.dropMove=drop;RunCrew.bossHit()},rules<11)
+    await both(p=>wait(p,()=>runState().boss.hp===25))
+    await both(p=>p.evaluate(()=>{for(let i=0;i<12;i++)RunCrew.bossHit()}))
+    await both(p=>wait(p,()=>runState().boss.hp===1))
+    await both(p=>p.evaluate(()=>RunCrew.bossHit()))
+    await both(p=>wait(p,()=>runState().boss.hp===0&&!runState().boss.active))
+    assert.deepEqual(await both(p=>p.evaluate(()=>runState().lives)),lives.map(n=>n+1))
+    console.log('PASS v'+rules+' two shooters, new office guardian, shared damage, one life reward')
     await gather(20)
     await both(p=>wait(p,()=>G.phase==='end'&&G.won&&runState().stars===20))
     assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[2000,2000])
@@ -519,7 +539,7 @@ async function test(desk,a,b){
   await take(a,'star',4)
   await both(p=>wait(p,()=>runState().boss?.active))
   await a.evaluate(()=>RunCrew.bossHit())
-  await both(p=>wait(p,()=>runState().boss.hp===29))
+  await both(p=>wait(p,()=>runState().boss.hp===79))
   await victory()
   await both(async p=>{
     await p.waitForSelector('#runFinale',{state:'visible',timeout:10000})

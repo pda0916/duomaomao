@@ -1321,5 +1321,690 @@
     step(start);
     return close;
   }
-  window.HomeRunArt = {kit, heroGear, heroSuit, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  // Roaming guardian models
+  // Stage guardians 1–10. Every piece is baked into the body or a swinging arm.
+  function guardianFirst(n,body,left,right){
+    const B=body,ink=0x191935,cream=0xfff2ce,white=0xffffff,gold=0xffbf27,red=0xf33445;
+    function ball(k,c,x,y,z,w,h=w,d=w,angle=0,segments=12){
+      k.add(new T.SphereGeometry(1,segments,Math.ceil(segments*.6)).scale(w,h,d).rotateZ(angle),c,x,y,z);
+    }
+    function bar(k,c,x,y,z,w,h,d,angle=0){
+      k.add(new T.BoxGeometry(w,h,d).rotateZ(angle),c,x,y,z);
+    }
+    function post(k,c,x,y,z,top,bottom,h,segments=12){
+      k.add(new T.CylinderGeometry(top,bottom,h,segments),c,x,y,z);
+    }
+    function disk(k,c,x,y,z,r,thickness,segments=16){
+      k.add(new T.CylinderGeometry(r,r,thickness,segments).rotateX(pi/2),c,x,y,z);
+    }
+    function bend(k,c,r,pts){
+      const line=new T.CatmullRomCurve3(pts.map(a=>new T.Vector3(...a)));
+      k.add(new T.TubeGeometry(line,pts.length*2,r,5,false),c,0,0,0);
+    }
+    function pair(draw){
+      draw(-1,left);draw(1,right);
+    }
+    function eye(s,x,y,z,w=.052,h=.073,c=ink){
+      ball(B,c,s*x,y,z,w,h,.024,-s*.08,10);
+      ball(B,white,s*x-.013,y+.023,z+.021,w*.32,w*.32,.01,0,8);
+    }
+    function boots(base,toe,sole=ink){
+      pair(s=>{
+        const x=s*.16;
+        B.cylinder(base,x,.245,0,.091,.22,8);
+        B.box(sole,x,.037,.043,.235,.073,.316,.025);
+        B.box(toe,x,.139,.043,.235,.164,.31,.059);
+      });
+    }
+    function arms(upper,glove,cuff){
+      pair((s,k)=>{
+        ball(k,upper,s*.371,.563,.006,.102,.21,.109,s*.35);
+        k.cylinder(cuff,s*.421,.478,.063,.119,.086);
+        ball(k,glove,s*.43,.377,.111,.14,.132,.142);
+        ball(k,glove,s*.337,.415,.194,.065,.068,.063,0,8);
+      });
+    }
+    function gem(k,c,x,y,z,w,h){
+      k.add(new T.OctahedronGeometry(1).scale(w,h,w*.6),c,x,y,z);
+    }
+    if(n===1){
+      // A well-loved cushion bear with a sewn-on button eye and padded paws.
+      const fur=0xe88235,belly=0xffda8c,thread=0x823831;
+      ball(B,fur,0,.46,0,.315,.35,.268);
+      ball(B,belly,0,.414,.14,.226,.24,.147);
+      pair((s,k)=>{
+        ball(B,fur,s*.197,.152,.081,.169,.152,.207);
+        ball(B,belly,s*.197,.132,.239,.119,.112,.061);
+        ball(B,thread,s*.197,.11,.301,.052,.04,.012);
+        ball(k,fur,s*.39,.505,.072,.145,.242,.157,s*.32);
+        ball(k,belly,s*.441,.397,.172,.134,.138,.14);
+        for(let i=-1;i<=1;i++)ball(k,thread,s*.441+i*.052,.44,.297,.021,.025,.018,0,8);
+        ball(B,fur,s*.307,1.242,-.018,.157,.166,.123);
+        ball(B,belly,s*.307,1.242,.054,.109,.112,.073);
+      });
+      ball(B,red,0,.718,0,.358,.118,.32);
+      bar(B,red,.192,.543,.26,.119,.297,.061,.42);
+      bar(B,cream,.231,.458,.293,.122,.032,.011,.42);
+      ball(B,0xffa34a,0,1.019,0,.429,.356,.344,0,20);
+      eye(-1,.173,1.046,.319,.046,.07);
+      disk(B,thread,.17,1.044,.318,.086,.039);
+      disk(B,0x334867,.17,1.044,.34,.067,.015);
+      for(const a of [-.76,.76])bar(B,cream,.17,1.044,.357,.087,.016,.012,a);
+      ball(B,cream,0,.924,.31,.157,.116,.085);
+      ball(B,thread,0,.962,.392,.058,.038,.023);
+      bend(B,ink,.009,[[-.049,.898,.389],[0,.88,.39],[.049,.898,.389]]);
+      bar(B,0xe45954,-.127,1.237,.25,.126,.098,.021,.3);
+      for(const x of [-.16,-.119])bar(B,cream,x,1.278+(x+.127)*.3,.266,.01,.051,.008,.3);
+    }else if(n===2){
+      // A tiny beige office terminal in a shirt and tie, with a keyboard fist.
+      const navy=0x264473,teal=0x42caf5,caseColor=0xe8e7cd;
+      boots(navy,navy);arms(caseColor,navy,teal);
+      B.box(0x78bce1,0,.504,0,.55,.512,.397,.08);
+      bar(B,navy,0,.33,.203,.555,.087,.035);
+      pair(s=>bar(B,white,s*.079,.626,.223,.16,.102,.048,s*.54));
+      gem(B,red,0,.501,.262,.067,.156);
+      B.box(navy,0,1.018,-.148,.69,.52,.45,.067);
+      B.box(caseColor,0,1.02,.051,.891,.626,.442,.083);
+      B.box(navy,0,1.071,.275,.806,.434,.058,.025);
+      B.box(0x102640,0,1.071,.309,.752,.381,.03,.014);
+      pair(s=>{
+        bar(B,teal,s*.155,1.076,.332,.064,.121,.016);
+        bar(B,teal,s*.155,1.159,.332,.167,.031,.017,s*.355);
+        bar(B,0x207fa3,s*.271,.981,.332,.08,.019,.017);
+      });
+      bar(B,teal,0,.973,.332,.103,.024,.015);
+      for(let i=0;i<4;i++)bar(B,navy,-.289+i*.059,.802,.275,.028,.049,.014);
+      disk(B,0x1cc89e,.301,.801,.28,.037,.03);
+      left.box(cream,-.439,.382,.245,.313,.179,.069,.024);
+      for(let i=-1;i<=1;i++)for(const j of [-1,1])
+        bar(left,i===1&&j===-1?red:navy,-.439+.087*i,.382+j*.036,.293,.07,.053,.031);
+    }else if(n===3){
+      // A broad tree frog wearing a crown of leaves and a carved stone collar.
+      const green=0x40db91,jade=0x027f6b,lime=0xb6ed51,stone=0x24535c;
+      ball(B,jade,0,.457,0,.33,.349,.277);
+      ball(B,0xffefac,0,.433,.139,.238,.278,.168);
+      pair((s,k)=>{
+        ball(B,green,s*.24,.224,0,.146,.178,.166,s*.42);
+        for(let i=-1;i<=1;i++)ball(B,lime,s*.23+.089*i,.074,.128,.064,.073,.149);
+        ball(k,stone,s*.355,.632,0,.148,.135,.16);
+        gem(k,lime,s*.364,.627,.156,.057,.074);
+        ball(k,green,s*.425,.463,.071,.102,.189,.119,s*.36);
+        for(let i=-1;i<=1;i++)ball(k,lime,s*.46+.075*i,.342,.148,.053,.078,.066);
+        ball(B,green,s*.254,1.119,0,.178,.183,.182);
+        ball(B,cream,s*.254,1.153,.102,.139,.147,.115);
+        eye(s,.254,1.166,.212,.083,.098);
+        ball(B,jade,s*.105,1.254,-.075,.065,.222,.048,-s*.65);
+      });
+      ball(B,green,0,.96,0,.467,.239,.341,0,18);
+      ball(B,lime,0,.879,.068,.413,.154,.29);
+      ball(B,lime,0,1.282,-.076,.075,.21,.063,-.095);
+      bend(B,stone,.015,[[-.303,.949,.27],[-.17,.9,.331],[0,.875,.362],[.17,.9,.331],[.303,.949,.27]]);
+      pair(s=>ball(B,jade,s*.061,1.029,.331,.019,.022,.013,0,8));
+      B.cylinder(stone,0,.709,0,.337,.091);
+      gem(B,gold,0,.647,.335,.096,.11);
+    }else if(n===4){
+      // A jackal mask, striped nemes and sun-tipped sceptre.
+      const blue=0x1254b3,bronze=0xb46019,cyan=0x3cf8ee;
+      boots(ink,bronze);arms(blue,ink,gold);
+      post(B,blue,0,.463,0,.202,.302,.54);
+      post(B,gold,0,.238,0,.292,.31,.08);
+      post(B,gold,0,.647,0,.357,.19,.204);
+      gem(B,cyan,0,.622,.293,.061,.099);
+      B.box(blue,0,1.01,-.079,.788,.492,.354,.116);
+      pair(s=>{
+        B.add(new T.ConeGeometry(.132,.426,5).rotateZ(-s*.24),ink,s*.237,1.287,0);
+        B.add(new T.ConeGeometry(.073,.29,5).rotateZ(-s*.24),gold,s*.239,1.296,.049);
+        for(let i=0;i<6;i++)
+          bar(B,i%2?blue:gold,s*(.332+i*.012),1.145-i*.094,.072,.165,.097,.225,s*.13);
+      });
+      ball(B,ink,0,.998,.089,.32,.301,.237);
+      B.box(ink,0,.882,.285,.264,.177,.195,.055);
+      ball(B,bronze,0,.922,.38,.087,.048,.044);
+      pair(s=>{
+        ball(B,gold,s*.144,1.017,.304,.098,.049,.025,s*.26);
+        ball(B,ink,s*.144,1.017,.33,.016,.043,.01);
+      });
+      B.box(gold,0,1.193,.193,.643,.084,.132,.024);
+      gem(B,cyan,0,1.199,.271,.064,.106);
+      right.cylinder(bronze,.477,.603,.21,.024,1.121,8);
+      right.add(new T.TorusGeometry(.099,.024,6,16),gold,.477,1.128,.21);
+      disk(right,0xff6837,.477,1.128,.21,.062,.046);
+    }else if(n===5){
+      // Watermelon armour, seed freckles and a take-away juice with straw.
+      const peel=0x19844a,mintGreen=0x95eb69,fruit=0xff4959;
+      boots(peel,peel);arms(peel,mintGreen,cream);
+      ball(B,peel,0,.494,0,.332,.335,.274);
+      for(const x of [-.16,0,.16])ball(B,mintGreen,x,.469,x===0?.272:.231,.036,.208,.024,-x*.7);
+      B.cylinder(ink,0,.372,0,.324,.081,16);
+      gem(B,gold,0,.372,.327,.083,.08);
+      ball(B,peel,0,1.004,0,.447,.387,.35,0,18);
+      pair(s=>{
+        for(let j=0;j<2;j++)bar(B,j?mintGreen:peel,s*(.36+j*.018),.893-j*.099,-.01,.186,.092,.434,s*.16);
+      });
+      ball(B,cream,0,1.022,.19,.388,.316,.184,0,18);
+      ball(B,fruit,0,1.024,.214,.355,.285,.177,0,18);
+      pair(s=>{
+        eye(s,.136,1.017,.379,.039,.053);
+        bar(B,ink,s*.132,1.086,.38,.145,.021,.026,s*.27);
+        for(let j=0;j<2;j++)ball(B,ink,s*(.207+.051*j),.939+.035*j,.346-.015*j,.015,.032,.012,-s*.32,8);
+      });
+      ball(B,ink,0,.931,.385,.059,.032,.014);
+      ball(B,peel,0,1.39,0,.032,.091,.032,-.34);
+      ball(B,mintGreen,.087,1.417,0,.092,.039,.065,.28);
+      post(right,fruit,.466,.519,.248,.102,.079,.336);
+      right.cylinder(cream,.466,.685,.248,.112,.046);
+      bar(right,peel,.509,.789,.248,.029,.218,.029,-.24);
+      for(const dx of [-.036,.027])disk(right,ink,.466+dx,.503,.331,.016,.022,8);
+    }else if(n===6){
+      // Twin brass bells, a wind-up key and eyebrows made of clock hands.
+      const brass=0xed963c,bronze=0x743e32,coat=0x27616e;
+      boots(ink,bronze);arms(coat,cream,brass);
+      post(B,coat,0,.456,0,.228,.3,.527);
+      bar(B,cream,0,.512,.25,.166,.282,.033);
+      for(const y of [.378,.47])disk(B,gold,0,y,.285,.036,.026,8);
+      pair(s=>{
+        ball(B,red,s*.072,.568,.281,.081,.056,.048,-s*.34);
+        B.add(new T.CylinderGeometry(.055,.146,.129,12).rotateZ(-s*.58),brass,s*.259,1.287,0);
+        ball(B,gold,s*.302,1.354,0,.036);
+        B.add(new T.TorusGeometry(.071,.02,6,14),gold,.128*s,.657,-.35);
+        bar(B,brass,.08*s,.597,-.35,.213,.042,.04,s*.69);
+      });
+      bar(B,gold,0,.526,-.272,.047,.06,.203);
+      bend(B,bronze,.021,[[-.25,1.185,0],[-.123,1.401,0],[.123,1.401,0],[.25,1.185,0]]);
+      disk(B,bronze,0,.964,0,.379,.394,24);
+      disk(B,brass,0,.964,.188,.391,.115,24);
+      disk(B,cream,0,.964,.246,.343,.024,24);
+      for(let i=0;i<12;i++){
+        const a=i*pi/6;
+        bar(B,bronze,.301*Math.sin(a),.964+.301*Math.cos(a),.264,.023,i%3?.044:.069,.012,-a);
+      }
+      pair(s=>{
+        eye(s,.124,.957,.265,.038,.058);
+        bar(B,ink,s*.097,1.078,.282,.257,.027,.026,s*.49);
+        ball(B,bronze,s*.069,.838,.284,.091,.042,.037,s*.28);
+      });
+      disk(B,red,0,1.026,.3,.046,.033);
+    }else if(n===7){
+      // Reversed taper of the skyline, with a pair of thunderclouds for hands.
+      const aqua=0x22d4ce,glass=0x007d92,navy=0x12365c;
+      boots(navy,glass);
+      post(B,glass,0,.467,0,.324,.223,.53,4);
+      gem(B,gold,0,.487,.306,.091,.156);
+      pair((s,k)=>{
+        bar(B,aqua,s*.157,.455,.208,.051,.387,.069,-s*.18);
+        ball(k,navy,s*.364,.599,0,.097,.155,.108,s*.41);
+        for(let i=-1;i<=1;i++)ball(k,i===0?white:0xade5ff,s*.426+i*.106,.43,.105,i===0?.139:.1,i===0?.162:.119,.153);
+        bar(k,gold,s*.426,.293,.178,.072,.159,.064,-.44);
+        bar(k,gold,s*.426+.008,.194,.178,.06,.149,.058,-.56);
+      });
+      B.box(navy,0,.854,0,.624,.363,.489,.078);
+      B.box(ink,0,.846,.241,.582,.214,.078,.036);
+      pair(s=>{
+        bar(B,aqua,s*.134,.846,.289,.159,.049,.021,s*.29);
+        disk(B,gold,s*.32,.861,.181,.081,.081);
+      });
+      for(let i=0;i<3;i++){
+        const w=.805-i*.138,y=1.044+.107*i;
+        B.add(new T.CylinderGeometry(w*.585,w*.475,.115,4).rotateY(pi/4).scale(1,1,.8),glass,0,y,0);
+        B.box(aqua,0,y+.051,0,w*.856,.031,w*.693,.011);
+        for(let j=-2;j<=2;j++)bar(B,0x8ee6f9,j*w*.126,y,w*.302,.018,.078,.015);
+      }
+      post(B,gold,0,1.396,0,.014,.079,.177,8);
+    }else if(n===8){
+      // Cargo loader with a riveted cab, a jaw clamp and a steel crane hook.
+      const yellow=0xffbc22,iron=0x344058,silver=0xb3cadd;
+      boots(iron,yellow);
+      B.box(iron,0,.489,0,.587,.455,.449,.052);
+      B.box(yellow,0,.515,.148,.571,.326,.228,.042);
+      for(let i=-1;i<=1;i++)bar(B,iron,0,.536+i*.058,.267,.301,.03,.017);
+      B.box(iron,0,1,0,.733,.482,.574,.098);
+      B.box(ink,0,1,.243,.685,.231,.123,.059);
+      pair((s,k)=>{
+        bar(B,yellow,s*.149,1,.312,.17,.061,.022,s*.196);
+        disk(B,silver,s*.222,.509,.268,.024,.017,8);
+        k.box(iron,s*.39,.534,0,.16,.345,.228,.054);
+        k.box(yellow,s*.411,.64,0,.244,.192,.296,.031);
+        disk(k,silver,s*.414,.64,.146,.059,.039,8);
+        disk(B,iron,s*.372,.997,0,.066,.165);
+      });
+      B.box(yellow,0,1.207,0,.799,.235,.62,.071);
+      B.box(yellow,0,1.118,.293,.896,.069,.152,.032);
+      B.cylinder(iron,0,1.332,0,.114,.05);
+      ball(B,red,0,1.378,0,.079,.088,.079);
+      for(let i=-2;i<=2;i++)bar(B,ink,i*.126,1.231,.312,.063,.113,.018,-.44);
+      left.box(silver,-.461,.403,.051,.236,.21,.294,.043);
+      for(const s of [-1,1])bar(left,iron,-.461+s*.085,.311,.122,.082,.167,.216,-s*.25);
+      right.cylinder(silver,.424,.461,.068,.045,.2);
+      bend(right,yellow,.053,[[.424,.427,.068],[.525,.308,.07],[.408,.21,.124],[.337,.302,.193]]);
+    }else if(n===9){
+      // Basalt battlements framing a fiery visor, plus a spiked tower shield.
+      const basalt=0x353652,steel=0x6d7491,flame=0xff633d;
+      boots(basalt,steel);arms(basalt,steel,flame);
+      B.box(basalt,0,.471,0,.597,.489,.41,.077);
+      pair((s,k)=>{
+        bar(B,flame,s*.108,.466,.204,.213,.061,.053,s*.446);
+        k.box(steel,s*.394,.648,0,.248,.186,.358,.036);
+        post(k,flame,s*.425,.775,0,0,.076,.154,6);
+      });
+      B.box(steel,0,.97,0,.709,.512,.543,.103);
+      B.box(ink,0,.967,.227,.637,.235,.155,.047);
+      pair(s=>{
+        bar(B,flame,s*.137,.971,.312,.221,.079,.024,s*.311);
+        bar(B,gold,s*.14,.966,.33,.104,.035,.018,s*.311);
+        bar(B,basalt,s*.246,.827,.245,.137,.231,.083,s*.371);
+      });
+      B.box(basalt,0,1.195,0,.831,.125,.609,.029);
+      for(const z of [-.219,.219])for(let i=-1;i<=1;i++)
+        B.box(basalt,i*.322,1.303,z,.174,.175,.17,.018);
+      gem(B,flame,0,1.207,.332,.074,.149);
+      left.box(basalt,-.446,.417,.249,.416,.533,.123,.055);
+      left.box(steel,-.446,.417,.312,.347,.449,.064,.031);
+      gem(left,flame,-.446,.431,.344,.123,.178);
+      gem(left,gold,-.446,.404,.391,.061,.096);
+      right.cylinder(ink,.468,.498,.228,.03,.556);
+      right.add(new T.DodecahedronGeometry(.146),basalt,.468,.791,.228);
+      right.cylinder(flame,.468,.791,.228,.155,.056);
+      post(right,steel,.468,.965,.228,0,.074,.151,6);
+    }else{
+      // A shadow mage wearing a tilted orbital brim. The staff holds an hourglass.
+      const violet=0x783dc5,night=0x30265f,lilac=0xb886ff;
+      boots(ink,night);arms(violet,night,gold);
+      post(B,violet,0,.478,0,.198,.329,.619);
+      post(B,gold,0,.207,0,.333,.349,.049);
+      post(B,night,0,.649,0,.348,.198,.202);
+      gem(B,lilac,0,.577,.29,.078,.106);
+      ball(B,night,0,.863,0,.341,.307,.322);
+      ball(B,ink,0,.864,.144,.286,.238,.195);
+      pair(s=>eye(s,.112,.881,.327,.041,.074,0x55f9fb));
+      B.add(new T.CylinderGeometry(.5,.487,.065,22).rotateZ(.098),violet,0,1.041,0);
+      B.add(new T.CylinderGeometry(.047,.366,.388,14).rotateZ(-.282),violet,.041,1.241,0);
+      B.add(new T.TorusGeometry(.337,.025,6,22).rotateX(pi/2+.124),gold,0,1.099,0);
+      B.add(new T.TorusGeometry(.409,.014,5,22).rotateX(pi/2-.21).rotateZ(-.231),lilac,0,1.204,0);
+      gem(B,gold,.101,1.418,0,.064,.091);
+      gem(B,gold,-.361,1.244,.205,.055,.076);
+      right.cylinder(gold,.491,.421,.225,.025,.753);
+      for(const s of [-1,1]){
+        right.cylinder(gold,.491,.932+s*.143,.225,.112,.04);
+        post(right,0x75ecff,.491,.932+s*.062,.225,s<0?.014:.09,s<0?.09:.014,.125);
+      }
+      right.cylinder(lilac,.491,.932,.225,.044,.034);
+    }
+  }
+
+  // Three baked meshes per guardian. The arm kits use the same coordinates
+  // as the body until the shoulder pivots are applied.
+  function guardianLast(n,body,left,right){
+    let k=body;
+    const ink=0x191539,ivory=0xfff6da,gold=0xffbf3c,aqua=0x44f4ff,red=0xe53143;
+    function both(draw){for(const s of [-1,1])draw(s)}
+    function arms(draw){
+      both(s=>{k=s<0?left:right;draw(s)});
+      k=body;
+    }
+    function oval(c,x,y,z,w,h=w,d=w,turn=0,seg=10){
+      k.add(new T.SphereGeometry(1,seg,Math.ceil(seg*.56)).scale(w,h,d).rotateZ(turn),c,x,y,z);
+    }
+    function bar(c,x,y,z,w,h,d,turn=0){
+      k.add(new T.BoxGeometry(w,h,d).rotateZ(turn),c,x,y,z);
+    }
+    function rod(c,a,b,r,q=r,m=9){
+      const v=new T.Vector3(...a),axis=new T.Vector3(...b).sub(v),p=v.addScaledVector(axis,.5);
+      const g=new T.CylinderGeometry(q,r,axis.length(),m);
+      g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis.normalize()));
+      k.add(g,c,p.x,p.y,p.z);
+    }
+    function curve(c,r,...points){
+      const path=new T.CatmullRomCurve3(points.map(a=>new T.Vector3(...a)));
+      k.add(new T.TubeGeometry(path,points.length*2,r,6,false),c,0,0,0);
+    }
+    function ring(c,x,y,z,r,t,tilt=0){
+      k.add(new T.TorusGeometry(r,t,6,22).rotateX(tilt),c,x,y,z);
+    }
+    function stone(c,x,y,z,r){
+      k.add(new T.OctahedronGeometry(r).scale(.85,1.27,.67),c,x,y,z);
+    }
+    function gaze(s,x,y,z,r,color=ivory){
+      oval(color,s*x,y,z,r,r*1.16,r*.59,-s*.24);
+      oval(ink,s*(x-r*.08),y-r*.08,z+r*.42,r*.6,r*.85,r*.33);
+      oval(0xffffff,s*(x-r*.08)-r*.16,y+r*.26,z+r*.746,r*.194,r*.215,r*.105,0,7);
+    }
+    function suit(c,shoes,trim){
+      both(s=>{
+        rod(c,[s*.13,.07,0],[s*.1,.36,0],.102,.125);
+        oval(shoes,s*.147,.099,.051,.137,.101,.17);
+        oval(trim,s*.147,.05,.049,.137,.042,.17);
+      });
+      oval(c,0,.46,0,.305,.325,.237,0,14);
+      rod(trim,[0,.325,0],[0,.38,0],.279,.292,15);
+    }
+    function sleeve(s,c,trim,hand){
+      rod(c,[s*.27,.679,0],[s*.445,.448,.098],.131,.093);
+      rod(trim,[s*.394,.512,.074],[s*.433,.455,.105],.134,.13);
+      oval(hand,s*.454,.392,.14,.122,.128,.133);
+    }
+    if(n===11){ // 光盾甲蟲
+      const blue=0x2652ba;
+      suit(blue,ivory,ink);
+      both(s=>{
+        oval(blue,s*.19,.654,-.16,.218,.388,.159,s*.29);
+        bar(ivory,s*.145,.602,.198,.288,.14,.09,s*.39);
+        oval(ivory,s*.282,.955,0,.11,.165,.159);
+      });
+      stone(aqua,0,.543,.264,.103);
+      oval(blue,0,1.006,0,.357,.307,.288,0,16);
+      k.box(ink,0,.99,.216,.6,.221,.199,.092);
+      both(s=>bar(aqua,s*.132,.995,.317,.18,.06,.028,s*.29));
+      rod(ivory,[0,1.071,.286],[0,1.416,.217],.1,.049);
+      both(s=>rod(aqua,[0,1.36,.226],[s*.106,1.499,.226],.049,.008));
+      arms(s=>{
+        sleeve(s,blue,aqua,ink);
+        k.box(ivory,s*.389,.652,.011,.292,.233,.308,.062);
+        if(s<0){
+          for(const [c,z,r] of [[blue,.27,.285],[aqua,.303,.25],[ink,.332,.204]])
+            rod(c,[-.432,.46,z],[-.432,.46,z+.038],r,r,6);
+          stone(aqua,-.432,.46,.371,.132);
+        }else{
+          rod(ivory,[.447,.411,.113],[.447,.411,.38],.156,.12);
+          ring(ink,.447,.411,.38,.096,.028);
+          oval(aqua,.447,.411,.381,.08,.08,.032);
+        }
+      });
+    }else if(n===12){ // 路霸犬長
+      const amber=0xffae20,tan=0xc37643;
+      suit(amber,ink,ivory);
+      bar(ink,0,.525,.24,.116,.25,.041);
+      [red,amber,0x47f285].forEach((c,i)=>oval(c,0,.602-i*.078,.266,.03));
+      oval(tan,0,.936,0,.365,.306,.282,0,16);
+      both(s=>{
+        oval(0x653435,s*.356,.953,-.027,.104,.204,.137,s*.21);
+        gaze(s,.138,.973,.248,.079);
+        oval(ivory,s*.083,.811,.274,.131,.099,.116);
+        rod(ivory,[s*.165,.733,.32],[s*.168,.846,.354],.04,0);
+      });
+      oval(ink,0,.879,.362,.087,.055,.051);
+      oval(amber,0,1.168,0,.386,.207,.305);
+      oval(amber,0,1.122,.075,.442,.044,.385);
+      bar(ivory,0,1.227,.266,.135,.047,.029);
+      bar(ivory,0,1.227,.266,.047,.135,.029);
+      k.cylinder(ink,0,1.36,0,.114,.045);
+      oval(red,0,1.399,0,.078,.083,.078);
+      arms(s=>{
+        sleeve(s,tan,amber,ink);
+        if(s<0){
+          bar(ink,-.454,.472,.274,.289,.043,.232);
+          rod(0xff4a17,[-.454,.49,.274],[-.525,.892,.274],.135,.023);
+          rod(ivory,[-.477,.621,.274],[-.491,.696,.274],.105,.083);
+        }else{
+          bar(ink,.466,.515,.213,.049,.53,.049);
+          rod(red,[.466,.78,.206],[.466,.78,.268],.165,.165,8);
+          bar(ivory,.466,.78,.271,.219,.058,.014);
+        }
+      });
+    }else if(n===13){ // 銀河水母
+      const violet=0x773de7,pink=0xff82c8;
+      for(let j=-2;j<=2;j++){
+        const x=j*.113,z=j%2?.088:-.06;
+        curve(j%2?pink:violet,.044,[x,.572,z],[x-.048,.357,z],[x+.056,.196,z],[x+.037,.074,z+.078]);
+        oval(aqua,x+.037,.067,z+.078,.061);
+      }
+      oval(ink,0,.704,0,.32,.39,.255);
+      both(s=>{
+        oval(aqua,s*.125,.736,.237,.052,.086,.033);
+        oval(pink,s*.19,.638,.203,.054,.019,.023);
+      });
+      stone(pink,0,.491,.226,.074);
+      oval(violet,0,1.026,0,.46,.365,.353,0,16);
+      ring(aqua,0,.956,0,.43,.048,pi/2);
+      k.add(new T.TorusGeometry(.552,.02,6,28).rotateX(pi/2).rotateZ(.365),pink,0,1.066,0);
+      both(s=>{
+        stone(ivory,s*.192,1.181,.29,.063);
+        oval(s<0?gold:aqua,s*.516,1.066+s*.196,0,.067);
+      });
+      stone(aqua,0,1.195,.326,.093);
+      arms(s=>{
+        curve(violet,.066,[s*.246,.647,0],[s*.411,.575,.056],[s*.526,.319,.05],[s*.457,.237,.177]);
+        oval(pink,s*.466,.262,.141,.086);
+        stone(aqua,s*.452,.18,.228,.103);
+      });
+    }else if(n===14){ // 荊棘鹿王
+      const jade=0x16704d,lime=0x9ce543;
+      suit(0x8b4f32,jade,gold);
+      both(s=>{
+        for(let j=0;j<3;j++)oval(j%2?jade:lime,s*(.082+.09*j),.539+.044*j,.221-.038*j,.084,.177,.061,s*(.3+j*.35));
+        const tip=[s*.424,1.327,-.04];
+        rod(0x75331a,[s*.172,1.09,0],tip,.066,.031);
+        rod(0x75331a,[s*.32,1.213,-.019],[s*.294,1.429,-.03],.049,.01);
+        rod(0x75331a,tip,[s*.467,1.453,-.017],.031,.005);
+        oval(lime,s*.427,1.335,-.04,.058,.116,.055,-s*1.2);
+        oval(jade,s*.305,1.007,0,.163,.079,.083,s*.45);
+      });
+      oval(0xcc7e40,0,.934,0,.326,.315,.263,0,14);
+      both(s=>gaze(s,.142,.953,.23,.082,lime));
+      oval(ivory,0,.798,.235,.139,.092,.091);
+      oval(ink,0,.826,.319,.046,.034,.028);
+      for(let j=0;j<6;j++){
+        const a=j*pi/3;
+        oval(0xff5675,.103*Math.sin(a),1.22+.103*Math.cos(a),.179,.068,.104,.062,-a);
+      }
+      stone(gold,0,1.222,.249,.093);
+      arms(s=>{
+        sleeve(s,jade,gold,0x683f2a);
+        both(a=>oval(a<0?lime:jade,s*(.438+a*.055),.4,.216,.061,.157,.046,a*.47));
+        stone(0x43ffbd,s*.45,.398,.276,.073);
+      });
+    }else if(n===15){ // 深海船長
+      const coral=0xea4966,sea=0x263571;
+      for(let j=-2;j<=2;j++){
+        const x=.135*j,z=j%2?.121:-.053;
+        curve(coral,.078,[x*.72,.402,0],[x,.116,z],[x*1.27,.084,z+.104],[x*1.32,.157,z+.159]);
+      }
+      rod(sea,[0,.198,0],[0,.71,0],.354,.281,14);
+      both(s=>bar(gold,s*.077,.43,.288,.132,.045,.042,s*.3));
+      oval(coral,0,.867,0,.378,.354,.303,0,16);
+      gaze(-1,.145,.898,.269,.088);
+      oval(ink,.152,.915,.262,.115,.114,.055);
+      bar(ink,.105,.998,.265,.496,.048,.046,.42);
+      ring(0xff9875,0,.745,.329,.078,.04);
+      oval(ink,0,.745,.32,.062,.062,.019);
+      oval(sea,0,1.198,-.037,.342,.215,.232);
+      for(const [c,dy] of [[gold,.05],[ink,0]])
+        curve(c,.063,[-.428,1.255+dy,.116],[-.224,1.141+dy,.198],[0,1.181+dy,.215],[.224,1.141+dy,.198],[.428,1.255+dy,.116]);
+      stone(gold,0,1.29,.229,.092);
+      arms(s=>{
+        sleeve(s,sea,gold,coral);
+        oval(gold,s*.36,.697,.028,.158,.061,.148);
+        if(s<0){
+          ring(ivory,-.49,.676,.298,.059,.026);
+          bar(ivory,-.49,.423,.298,.064,.425,.065);
+          bar(ivory,-.49,.543,.298,.252,.052,.053);
+          curve(ivory,.039,[-.658,.358,.298],[-.49,.212,.298],[-.322,.358,.298]);
+        }else curve(coral,.062,[.457,.427,.104],[.556,.357,.197],[.562,.516,.228]);
+      });
+    }else if(n===16){ // 烈拳虎王
+      const orange=0xff8925,blue=0x2455c7;
+      suit(ivory,orange,ink);
+      both(s=>{
+        oval(ink,s*.27,1.205,0,.129,.14,.092);
+        oval(orange,s*.27,1.205,.047,.095,.103,.078);
+        bar(blue,s*.099,.561,.218,.084,.314,.062,-s*.74);
+        bar(ink,s*.049,.286,.291,.059,.201,.043,s*.4);
+      });
+      oval(orange,0,.974,0,.383,.329,.303,0,16);
+      both(s=>{
+        gaze(s,.153,.978,.27,.079);
+        bar(ink,s*.16,1.041,.305,.178,.046,.025,s*.28);
+        oval(ivory,s*.082,.82,.262,.123,.094,.085);
+        for(const y of [.83,.932])
+          rod(ink,[s*.346,y,-.01],[s*.236,y-.022,.238],.049,.003);
+      });
+      oval(ink,0,.889,.335,.06,.04,.029);
+      rod(blue,[0,1.1,0],[0,1.198,0],.367,.308,18);
+      stone(gold,0,1.147,.342,.062);
+      for(let i=0;i<3;i++)rod(ink,[(i-1)*.112,1.26,.084],[(i-1)*.1,1.194,.238],.039,.004);
+      arms(s=>{
+        rod(orange,[s*.241,.673,0],[s*.43,.457,.102],.136,.109);
+        k.cylinder(gold,s*.45,.384,.193,.141,.087);
+        k.box(red,s*.464,.543,.249,.319,.282,.291,.102);
+        oval(red,s*.339,.5,.332,.076,.099,.075);
+        bar(ivory,s*.46,.535,.395,.106,.045,.019,-s*.38);
+      });
+    }else if(n===17){ // 日輪神鴞
+      const sky=0x008eb0;
+      ring(gold,0,.929,-.218,.46,.039);
+      for(let j=-3;j<=3;j++){
+        const a=j*.465;
+        rod(gold,[.45*Math.sin(a),.929+.45*Math.cos(a),-.218],[.567*Math.sin(a),.929+.567*Math.cos(a),-.218],.068,0,5);
+      }
+      oval(ivory,0,.473,0,.325,.415,.25,0,14);
+      both(s=>{
+        oval(gold,s*.131,.077,.075,.109,.074,.157);
+        oval(sky,s*.153,.561,.184,.081,.207,.066,-s*.945);
+      });
+      stone(gold,0,.46,.269,.109);
+      oval(ivory,0,.931,0,.369,.31,.283,0,14);
+      both(s=>{
+        oval(ink,s*.151,.937,.226,.156,.166,.07);
+        ring(gold,s*.151,.937,.275,.137,.021);
+        gaze(s,.151,.94,.296,.092,aqua);
+        oval(ivory,s*.203,1.106,.248,.215,.048,.073,s*.435);
+      });
+      stone(gold,0,.836,.313,.081);
+      stone(sky,0,1.174,.23,.081);
+      arms(s=>{
+        oval(gold,s*.343,.651,0,.124,.103,.149);
+        for(let i=0;i<3;i++)
+          oval(i===1?sky:ivory,s*(.345+i*.105),.415+i*.059,.06-i*.05,.085,.257,.107,s*(.18+i*.2));
+      });
+    }else if(n===18){ // 黑鑽拍賣官
+      const plum=0x552582,jade=0x19e0a4;
+      suit(plum,ink,ink);
+      bar(ivory,0,.533,.211,.208,.215,.049,pi/4);
+      both(s=>{
+        oval(jade,s*.084,.587,.243,.089,.055,.036,s*.21);
+        oval(ink,s*.234,.68,-.111,.114,.391,.135,-s*.233);
+      });
+      stone(gold,0,.583,.29,.041);
+      oval(ink,0,.9,0,.335,.29,.275,0,14);
+      both(s=>gaze(s,.14,.943,.241,.076,jade));
+      ring(gold,-.14,.945,.282,.113,.014);
+      curve(gold,.009,[-.232,.891,.273],[-.295,.718,.207],[-.187,.617,.167]);
+      rod(gold,[0,.841,.231],[0,.728,.469],.115,.01,6);
+      k.cylinder(ink,0,1.112,0,.39,.053,20);
+      rod(ink,[0,1.108,0],[0,1.436,0],.206,.247,16);
+      k.cylinder(jade,0,1.208,0,.229,.085,16);
+      stone(gold,0,1.215,.23,.06);
+      arms(s=>{
+        sleeve(s,plum,jade,ink);
+        if(s>0){
+          rod(0x88522d,[.404,.244,.236],[.537,.836,.236],.034);
+          rod(0xab5224,[.364,.865,.236],[.695,.791,.236],.104);
+          for(const x of [.405,.652])
+            rod(gold,[x,.946-x*.219,.236],[x+.04,.937-x*.219,.236],.12);
+        }else{
+          k.cylinder(gold,-.448,.501,.201,.144,.039);
+          stone(jade,-.448,.672,.201,.126);
+        }
+      });
+    }else if(n===19){ // 蒸汽犀牛
+      const iron=0x526188,copper=0xd96832;
+      k.box(ink,0,.356,0,.584,.431,.484,.068);
+      both(s=>{
+        for(const z of [-.159,.148]){
+          rod(copper,[s*.168,.14,z],[s*.316,.14,z],.139,.139,12);
+          rod(gold,[s*.302,.14,z],[s*.334,.14,z],.055);
+        }
+        oval(iron,s*.292,1.036,-.039,.077,.189,.072,-s*.565);
+        k.cylinder(ink,s*.254,1.108,-.219,.082,.47);
+        k.cylinder(copper,s*.254,1.331,-.219,.102,.071);
+        oval(ivory,s*.269,1.416,-.227,.062,.067,.065);
+      });
+      for(let x=-2;x<=2;x++)bar(copper,x*.097,.192,.243,.053,.199,.065);
+      ring(copper,0,.438,.255,.121,.03);
+      oval(gold,0,.438,.252,.105,.105,.038);
+      oval(iron,0,.87,0,.351,.3,.279,0,14);
+      both(s=>gaze(s,.166,.924,.244,.079));
+      oval(0x8496b9,0,.764,.25,.234,.153,.177);
+      both(s=>oval(ink,s*.091,.741,.408,.032,.043,.015));
+      rod(ivory,[0,.837,.337],[0,1.13,.458],.086,0);
+      rod(ink,[0,1.058,0],[0,1.261,0],.277,.339,16);
+      k.cylinder(copper,0,1.125,0,.311,.061,16);
+      oval(ink,0,1.087,.171,.328,.032,.195);
+      stone(gold,0,1.176,.316,.061);
+      arms(s=>{
+        sleeve(s,iron,ink,copper);
+        k.box(copper,s*.44,.387,.153,.298,.253,.267,.054);
+        for(let j=-1;j<=1;j++)bar(ink,s*.44+j*.067,.396,.29,.041,.142,.027);
+      });
+    }else if(n===20){ // 月蝕狐后
+      const lilac=0xb885ff,plum=0x55218d,rose=0xf92c72;
+      for(let j=-2;j<=2;j++){
+        const a=j*.489,x=.503*Math.sin(a),y=.44+.475*Math.cos(a);
+        oval(j%2?plum:rose,x,y,-.32,.134,.338,.129,-a);
+        rod(lilac,[x+.171*Math.sin(a),y+.171*Math.cos(a),-.32],
+          [x+.384*Math.sin(a),y+.384*Math.cos(a),-.32],.117,0);
+      }
+      rod(plum,[0,.044,0],[0,.74,0],.337,.191,14);
+      k.cylinder(gold,0,.041,0,.348,.053,14);
+      k.cylinder(rose,0,.427,0,.267,.117,14);
+      stone(gold,0,.432,.267,.074);
+      both(s=>{
+        rod(ivory,[s*.211,1.109,0],[s*.365,1.479,-.013],.142,.004,6);
+        rod(rose,[s*.224,1.137,.103],[s*.353,1.416,.023],.077,0,6);
+      });
+      oval(ivory,0,.963,0,.359,.324,.281,0,16);
+      both(s=>{
+        oval(rose,s*.174,.978,.237,.147,.059,.046,s*.432);
+        oval(ink,s*.153,.969,.271,.103,.038,.026,s*.426);
+        oval(gold,s*.146,.969,.298,.019,.031,.012);
+        bar(rose,s*.207,.876,.223,.11,.028,.019,s*.372);
+        stone(gold,s*.334,.827,.078,.058);
+        oval(rose,s*.334,.742,.078,.025,.048,.025);
+      });
+      stone(rose,0,1.14,.24,.061);
+      oval(ink,0,.84,.267,.038,.024,.02);
+      arms(s=>{
+        sleeve(s,plum,gold,ink);
+        const x=s*.414;
+        for(let j=-3;j<=3;j++){
+          const a=j*.297+s*.166;
+          bar(j%2?rose:plum,x+.155*Math.sin(a),.484+.155*Math.cos(a),.305,.111,.314,.025,-a);
+          bar(gold,x+.284*Math.sin(a),.484+.284*Math.cos(a),.324,.106,.031,.021,-a);
+        }
+        stone(gold,x,.484,.342,.046);
+      });
+    }
+  }
+
+  // Each creature owns three merged meshes. Rotate the arms at their real
+  // shoulders so that a charge can be read even with the effects turned off.
+  function guardian(n){
+    const body=kit(),left=kit(),right=kit();
+    (n<=10?guardianFirst:guardianLast)(n,body,left,right);
+    const root=new T.Group(),model=body.finish(new T.Group());
+    root.add(model);
+    function arm(part,x){
+      const pivot=part.finish(new T.Group());
+      pivot.position.set(x,.67,0);
+      pivot.children[0].position.copy(pivot.position).negate();
+      model.add(pivot);
+      return pivot;
+    }
+    const a=arm(left,-.36),b=arm(right,.36);
+    const materials=[model,a,b].map(g=>g.children[0].material);
+    root.name="guardian-"+n;
+    root.userData.pose=(t,wind,attack,flash,reduced)=>{
+      const sway=reduced?0:Math.sin(5*t);
+      model.position.y=.024+.024*Math.cos(t*10);
+      model.rotation.set(.16*attack-.09*wind,0,.026*sway);
+      model.scale.set(1+.04*wind,1-.09*wind-.06*flash,1+.04*wind);
+      a.rotation.x=-.23*sway-1.55*wind-.92*attack;
+      b.rotation.x=.23*sway-1.55*wind-.92*attack;
+      a.rotation.z=-.25*wind;
+      b.rotation.z=.25*wind;
+      const glow=.36*flash+.075*wind;
+      for(const m of materials)m.emissive.setRGB(glow,glow*.65,glow*.45);
+    };
+    return root;
+  }
+  window.HomeRunArt = {kit, guardian, heroGear, heroSuit, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

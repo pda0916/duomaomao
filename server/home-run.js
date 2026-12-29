@@ -16,13 +16,17 @@ window.createRunDesk=function(options){
   // numbers, including the per-map armor and pickup indices.
   const lastLevel=rules=>rules>=7?20:19;
   const validHero=(r,hero)=>r.rules>=8&&int(hero,0,3);
-  const roamRules=9,doubleRules=10;
+  const roamRules=9,doubleRules=10,guardianRules=11;
   const starGoal=r=>r.rules>=doubleRules?20:10;
   const bossReady=r=>r.stars>=(r.rules>=doubleRules?16:8);
   const roamBosses={5:12,10:18,15:24,20:30};
+  const guardians=[0,24,26,28,30,34,36,38,40,42,46,48,50,52,54,60,62,64,68,72,80];
   const roamPatrols=[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10];
   function courseLimits(rules,level){
-    if(rules>=roamRules)return {bossHP:roamBosses[level]||0,patrols:roamPatrols[level]*(rules>=doubleRules?2:1),ammo:6};
+    if(rules>=roamRules)return {
+      bossHP:rules>=guardianRules?guardians[level]:roamBosses[level]||0,
+      patrols:roamPatrols[level]*(rules>=doubleRules?2:1),ammo:6
+    };
     // Rules 8 double only boss health. Older cached clients keep their own rooms.
     const multiplier=rules>=8?2:1;
     if(rules>=7&&level===10)return {bossHP:20*multiplier,patrols:12,ammo:5};
@@ -140,7 +144,7 @@ window.createRunDesk=function(options){
   function open(c,m){
     // Existing installations can finish the classic courses in their own
     // rooms. A classic client cannot participate in a boss-gated round.
-    if(!int(m.rules,3,doubleRules))return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
+    if(!int(m.rules,3,guardianRules))return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
     const name=typeof m.name==="string"?m.name.trim().normalize("NFC"):"";
     if(!name||name.length>12||!name.isWellFormed()||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name))
       return error(c,"請輸入有效暱稱",true);
@@ -292,7 +296,7 @@ window.createRunDesk=function(options){
     if(m.op==="win"&&r.rules<roamRules&&!r.bossHP&&int(m.points,0,5000))finish(r,id,m.points);
   }
   return {
-    rules:doubleRules,handle,leave,listing,has:code=>rooms.has(code),
+    rules:guardianRules,handle,leave,listing,has:code=>rooms.has(code),
     tick(now){for(const r of rooms.values())expire(r,now)},
     status(){return Array.from(rooms.values(),r=>({
       mode:"adventure",phase:r.phase,level:r.level,people:r.people.size,bots:0,score:r.result?.points||0

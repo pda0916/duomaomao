@@ -80,7 +80,9 @@ async function run(){
           if(i>=half&&f.kind==='phase')
             check(f.obj.children[0].material!==r.foes[i-half].obj.children[0].material,'shared fade')
         }
-        check((!!r.boss)===(n%5===0),'boss')
+        const max=[0,24,26,28,30,34,36,38,40,42,46,48,50,52,54,60,62,64,68,72,80][n]
+        check(r.boss?.max===max&&r.boss.hp===max&&!r.boss.active&&!r.boss.obj.visible,'guardian before awakening')
+        check(runPatrolLabel(n).includes(r.boss.name),'guardian label')
         const issue=[]
         const at=(x,y,z,name)=>{
           const h=supportHeight(x,z,y+.06,true)
@@ -153,13 +155,19 @@ async function run(){
             check(G.phase==='play'&&r.target>=0&&!r.items[r.target].taken&&r.turn.every(Number.isFinite),'wrong next star '+name)
             check($('starCount').textContent===r.stars+' / 20','count display')
           }
-          if(r.stars<16&&r.boss)check(!r.boss.active,'early boss')
-          if(r.stars>=16&&r.stars<20&&r.boss){
+          if(r.stars<16)check(!r.boss.active,'early boss')
+          if(r.stars>=16&&r.stars<20){
             check(r.boss.active||r.boss.hp===0,'boss arrival')
-            if(n===10&&r.boss.hp){
+            if(r.boss.hp===r.boss.max){
+              check($('runBonus').textContent.includes(r.boss.name)&&!r.unarmed,'boss name or blaster')
+              HomeRun.resolveBoss(r.boss.hp-1)
+              check(r.boss.hp===r.boss.max-1&&$('runBonus').textContent.includes(r.boss.hp+'/'+r.boss.max),'boss damage')
+            }
+            if(n%2===0&&r.boss.hp){
               const lives=r.lives
               HomeRun.resolveBoss(0)
-              check(!r.boss.active&&r.lives===lives+1,'boss reward')
+              HomeRun.resolveBoss(0)
+              check(!r.boss.active&&!r.boss.obj.visible&&r.lives===lives+1,'single boss reward')
             }
           }
         }

@@ -690,7 +690,7 @@ async function run(){
       assert.equal(await p.textContent('#runStarsBest'),'歷來 ★ 58 / 400')
       assert.equal(await p.textContent('#runCleared'),'本輪已過 6/20 關')
       assert.equal(await p.textContent('#runFirstName'),'1-7 台北 101')
-      assert.equal(await p.textContent('#runFirstStats'),'6 命 · 20 星 · 14 隻小鬼 · 21,600 分')
+      assert.equal(await p.textContent('#runFirstStats'),'6 命 · 20 星 · 14 隻小鬼 · 魔王 雲端塔靈 · 21,600 分')
       assert(await p.evaluate(()=>$('runFirstPhoto').src===stationMaps.taipei.thumb&&
         $('runFirstMap').scrollWidth<=$('runFirstMap').clientWidth&&$('runContinue').getBoundingClientRect().bottom<=innerHeight))
       await tap('runFirstMap')

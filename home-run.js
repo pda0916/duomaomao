@@ -22,9 +22,15 @@
       const {name,hp,max}=level.boss;
       label.classList.remove("gained");
       label.style.setProperty("--hp",hp*100/max+"%");
-      label.textContent=name+" "+hp+"/"+max;
+      if(level.boss.spec){
+        const title=document.createElement("b");
+        title.textContent=name;
+        label.style.setProperty("--boss-hue","#"+level.boss.spec.color.toString(16).padStart(6,"0"));
+        label.replaceChildren(title," "+hp+"/"+max);
+      }else label.textContent=name+" "+hp+"/"+max;
       return;
     }
+    delete label.dataset.cast;
     if(level.heroIndex===3){
       label.classList.remove("gained");
       label.textContent="掉落自動返回";
@@ -79,7 +85,7 @@
         (level.team?'<br>全隊分頭找星，收集進度共用。水槍和道具先撿先得。':'')+
         '<br>遇到幽靈可以繞開、踩掉或射擊。'+(level.heroIndex===3?'星寶被撞不扣命。':'被撞會少一條命，重生保留星星。')+
         (level.preview?'試玩不影響正式進度。':'<br>每把水槍補 '+waterRefill+' 發，剩彈可帶到下一關。撿到翅膀後連按跳躍飛行，拿到時鐘可暫停幽靈。')+
-        (level.number%5===0?'<br>集滿 '+bossAt+' 星會引來魔王，擊敗加 1 命，也能直接拿完最後 4 顆星。':'')+'</div>';
+        '<br>收集 '+bossAt+' 星會引來'+level.boss.name+'（'+level.boss.max+' 滴血）。看到「'+level.boss.spec.move+'」就'+dodgeHints[level.boss.spec.kind]+'。魔王現身時可無限補射，擊敗加 1 命，也能直接拿完最後 4 顆星。</div>';
       return;
     }
     if(level.trial){
@@ -1543,7 +1549,7 @@
   }
   function resolveBoss(hp){
     const r=level,b=r?.boss;
-    if(r?.explore&&!r.preview)return RoamGhosts.damage(r,hp);
+    if(r?.explore)return RoamGhosts.damage(r,hp);
     if(!b||!Number.isInteger(hp)||hp<0||hp>=b.hp)return;
     b.hp=hp;
     b.flash=r.time+.084;
@@ -2005,9 +2011,9 @@
 
   // Free-roam patrols use the unscaled rooms and the same clock as the team.
   // A hidden model is a defeated enemy. Phasing only changes its materials.
+  const dodgeHints={wave:"跳過光圈",rush:"往側邊閃",strike:"離開紅圈",orbit:"找空隙閃避",fan:"閃到兩側"};
   const RoamGhosts=(()=>{
-    const bosses={5:["燈籠鬼王",12],10:["時空鬼王",18],15:["風暴鬼王",24],20:["暗夜鬼王",30]};
-    const colors={guard:0xffbd22,chase:0xff4237,hop:0x45ec80,fire:0x298aff,phase:0xb267ff,king:0xbf2367};
+    const colors={guard:0xffbd22,chase:0xff4237,hop:0x45ec80,fire:0x298aff,phase:0xb267ff};
     const kinds=["guard","walk","chase","hop","fire","phase","walk","chase","hop","fire"];
     const directions=[[0,0],[1,0],[-1,0],[0,1],[0,-1],[.707,.707],[-.707,.707],[.707,-.707],[-.707,-.707]];
     const clock=r=>r.team?.clock??r.time;
@@ -2082,7 +2088,7 @@
       return best;
     }
     function setup(r,free=[]){
-      const spec=bosses[r.number];
+      const spec=runGuardians[r.number];
       r.ghostClock=clock(r);
       r.ghostFreeze=0;
       // Keep the house's first three hand-placed lanes. Repeat each map's
@@ -2095,15 +2101,12 @@
         const lane=track(r,anchor,i,free);
         if(lane)r.patrols.push(lane);
       }
-      if(spec){
-        const [name,max]=spec,obj=add(seeker.ghost.clone(),0,0,0);
-        obj.visible=false;obj.scale.setScalar(.86);
-        const b=r.boss={name,hp:max,max,obj,active:false,flash:0,next:0,blocked:0};
-        tint(r,b,"king");
-        b.marker=add(new THREE.Mesh(new THREE.RingGeometry(.45,.51,32),
-          new THREE.MeshBasicMaterial({color:0xff4573,toneMapped:false,side:THREE.DoubleSide})),0,0,0);
-        b.marker.rotation.x=-Math.PI/2;b.marker.visible=false;
-      }
+      const {name,max}=spec,obj=add(HomeRunArt.guardian(r.number),0,0,0);
+      obj.visible=false;
+      const b=r.boss={name,hp:max,max,spec,obj,active:false,flash:0,next:0,blocked:0};
+      b.marker=add(new THREE.Mesh(new THREE.RingGeometry(.45,.51,32),
+        new THREE.MeshBasicMaterial({color:spec.color,toneMapped:false,side:THREE.DoubleSide})),0,0,0);
+      b.marker.rotation.x=-Math.PI/2;b.marker.visible=false;
     }
     function tint(r,f,kind){
       const cache=r.patrolArt??=new Map();
@@ -2123,7 +2126,7 @@
           m.transparent=true;m.depthWrite=false;
         });
       }
-      if(kind!=="king"&&kind!=="guard")return;
+      if(kind!=="guard")return;
       const amber=asset("crown",()=>new THREE.MeshStandardMaterial({color:0xffcf39,emissive:0x9c4100}));
       const band=new THREE.Mesh(asset("band",()=>new THREE.CylinderGeometry(.32,.24,.15,10)),amber);
       band.position.y=1.44;f.obj.add(band);
@@ -2232,12 +2235,151 @@
         clearEnemyShot(s);burst(pos.clone(),aqua,6,.4);
       }
     }
+    // One reusable set of effect meshes per encounter. The shared pursuit
+    // clock also stops wind-ups and projectiles while the clock pickup runs.
+    function makeSkill(b){
+      const {kind,power,color}=b.spec;
+      const volley=kind==="orbit"||kind==="fan",rush=kind==="rush";
+      const count=volley||kind==="strike"?power:1;
+      const group=add(new THREE.Group(),0,0,0);
+      group.visible=false;
+      const geo=volley?new THREE.IcosahedronGeometry(.103,1):
+        rush?new THREE.PlaneGeometry(.87,1).rotateX(-Math.PI/2):
+        new THREE.RingGeometry(.84,1,44).rotateX(-Math.PI/2);
+      const material=new THREE.MeshBasicMaterial({color,toneMapped:false,side:THREE.DoubleSide,
+        transparent:true,depthWrite:false});
+      const warning=new THREE.MeshBasicMaterial({color:0xff4626,toneMapped:false,transparent:true,opacity:.27,depthWrite:false});
+      const fill=kind==="strike"?new THREE.CircleGeometry(.86,30).rotateX(-Math.PI/2):null;
+      const parts=[];
+      for(let i=0;i<count;i++){
+        const mesh=new THREE.Mesh(geo,material);
+        if(fill)mesh.add(new THREE.Mesh(fill,warning));
+        group.add(mesh);
+        parts.push({mesh,dir:new THREE.Vector3(),reach:0});
+      }
+      return {group,parts,material,volley,origin:new THREE.Vector3(),end:new THREE.Vector3()};
+    }
+    function stopCast(b){
+      if(b.skill)b.skill.group.visible=false;
+      delete $("runBonus").dataset.cast;
+    }
+    function windUp(r,b,target,t){
+      const {kind,power,move}=b.spec,p=b.obj.position;
+      const d=flat(p,target);
+      if(d<.6||d>(kind==="wave"||kind==="rush"?power:6.2)||
+        Math.abs(p.y-target.y)>(kind==="wave"||kind==="rush"?.36:1.25)||!exposed(p,target,true))return;
+      const s=b.skill??=makeSkill(b);
+      s.origin.copy(p);
+      s.start=t;
+      s.delay=r.number<6?1.16:.96;
+      s.launch=t+s.delay;
+      s.speed=2.45+.05*r.number;
+      s.hit=s.fired=false;
+      s.yaw=Math.atan2(target.x-p.x,target.z-p.z);
+      const dx=Math.sin(s.yaw),dz=Math.cos(s.yaw);
+      b.obj.rotation.y=s.yaw;
+      const count=s.parts.length;
+      if(kind==="rush"){
+        let length=0;
+        // Only draw a charge over a continuous, unobstructed strip of floor.
+        for(let step=.1;step<=power+.001;step+=.1){
+          const x=p.x+dx*step,z=p.z+dz*step;
+          if(!open(x,p.y,z,.39,1.5)||Math.abs(supportHeight(x,z,p.y+.08,true)-p.y)>.09)break;
+          length=step;
+        }
+        if(length<.65)return;
+        s.end.set(p.x+dx*length,p.y,p.z+dz*length);
+        const strip=s.parts[0].mesh;
+        strip.position.lerpVectors(p,s.end,.5);strip.position.y+=.044;
+        strip.rotation.y=s.yaw;strip.scale.z=length;
+        s.duration=length/5.4;
+      }else if(kind==="wave"){
+        const ring=s.parts[0].mesh;
+        ring.position.copy(p);ring.position.y+=.08;
+        s.duration=power/s.speed;
+      }else if(kind==="strike"){
+        let valid=0;
+        for(const [i,{mesh}] of s.parts.entries()){
+          const side=(i-(count-1)/2)*1.07;
+          const x=target.x+dz*side,z=target.z-dx*side;
+          const y=supportHeight(x,z,target.y+.08,true);
+          mesh.position.set(x,y+.043,z);
+          mesh.visible=Math.abs(target.y-y)<1.25&&open(x,y,z,.12,.36)&&exposed(p,mesh.position,true);
+          if(mesh.visible)valid++;
+          mesh.scale.setScalar(count===1?1.22:.73);
+        }
+        if(!valid)return;
+        s.duration=.32;
+      }else{
+        s.origin.y+=.48;
+        for(const [i,part] of s.parts.entries()){
+          const angle=s.yaw+(kind==="orbit"?2*Math.PI*i/count:(i-(count-1)/2)*.315);
+          part.dir.set(Math.sin(angle),(target.y+BODY_CENTER-s.origin.y)/d,Math.cos(angle)).normalize();
+          part.reach=coverLimit(s.origin,part.dir,6.5);
+          part.mesh.visible=true;
+        }
+        s.duration=6.5/s.speed;
+      }
+      s.group.visible=true;
+      $("runBonus").dataset.cast=move+" · "+dodgeHints[kind];
+      tone(240,570,.28,"triangle",.12);
+    }
+    function cast(r,b,t,dt){
+      const s=b.skill,{kind,power,color}=b.spec,p=b.obj.position;
+      const elapsed=t-s.launch,charging=elapsed<0;
+      const wind=clamp((t-s.start)/s.delay,0,1);
+      if(!charging&&!s.fired){
+        s.fired=true;
+        delete $("runBonus").dataset.cast;
+        tone(370,85,.19,"triangle",.17);
+        if(kind==="strike")for(const {mesh} of s.parts){
+          if(mesh.visible)burst(mesh.position.clone(),[color,0xffffff],8,.9);
+        }
+      }
+      const amount=clamp(elapsed/s.duration,0,1);
+      s.material.color.setHex(charging&&!s.volley?0xff4d41:color);
+      s.material.opacity=kind==="rush"?.49:charging?.68+.29*wind:1;
+      const canHit=!charging&&!s.hit&&!r.waiting&&!r.immunity&&!r.loss&&r.heroIndex!==3;
+      let touched=false;
+      if(kind==="wave"){
+        const radius=charging?.65+.35*wind:.65+(power-.65)*amount;
+        s.parts[0].mesh.scale.setScalar(radius);
+        const gap=flat(p,playerPos);
+        touched=canHit&&Math.abs(playerPos.y-p.y)<.25&&gap<radius+.11&&gap>radius*.84-.11&&exposed(p,playerPos,true);
+      }else if(kind==="rush"){
+        if(!charging)follow(b.obj,s.end,dt*5.4,true);
+      }else if(kind==="strike"){
+        for(const {mesh} of s.parts){
+          if(!mesh.visible)continue;
+          const h=mesh.position;
+          if(canHit&&flat(h,playerPos)<mesh.scale.x&&Math.abs(h.y-playerPos.y)<.34&&
+            exposed(p,playerPos,true))touched=true;
+        }
+      }else{
+        for(const {mesh,dir,reach} of s.parts){
+          const distance=charging?wind*.56:.56+elapsed*s.speed;
+          mesh.visible=distance<reach;
+          if(!mesh.visible)continue;
+          mesh.scale.setScalar(charging?.45+.55*wind:1);
+          mesh.position.copy(s.origin).addScaledVector(dir,distance);
+          if(canHit&&flat(mesh.position,playerPos)<.255&&mesh.position.y>playerPos.y-.06&&
+            mesh.position.y<playerPos.y+BODY_HEIGHT+.06)touched=true;
+        }
+      }
+      if(touched){s.hit=true;lose(r,p)}
+      if(amount===1){
+        stopCast(b);
+        s.fired=false;
+        b.castAt=t+2.8-.038*r.number;
+      }
+    }
     function damage(r,hp){
       const b=r.boss;
       if(!b||!Number.isInteger(hp)||hp<0||hp>=b.hp)return;
       b.hp=hp;b.flash=r.time+.11;
       if(!hp){
         b.active=b.obj.visible=b.marker.visible=false;
+        stopCast(b);
         grantPower(r,"life");
         burst(b.obj.position.clone(),gold,32,1.65);pulse(r,b.obj.position,0xffd43e);
         if(!window.DetailAudio?.cue?.("chest",1))sfxFound();
@@ -2249,12 +2391,22 @@
     function appear(r,b,target,t){
       const p=b.obj.position;
       let best=Infinity;
+      // In solo, favour the visible centre over spawning just off the phone
+      // screen behind a table. Co-op must not depend on any player's camera.
+      const screen=r.team?null:new THREE.Vector3();
+      const front=screen?[-1,1,-2,2,-3,3,-5,5,-6,6]:[];
       for(const distance of [3.1,2.2,4.4,1.6,5.4]){
-        for(let i=0;i<16;i++){
-          const a=i*Math.PI/8,x=target.x+distance*Math.cos(a),z=target.z+distance*Math.sin(a);
+        for(let i=0;i<16+front.length;i++){
+          const offset=i<16?i*Math.PI/8:front[i-16]*Math.PI/32;
+          const a=(r.team?0:-Math.PI/2-camYaw)+offset,x=target.x+distance*Math.cos(a),z=target.z+distance*Math.sin(a);
           const y=supportHeight(x,z,target.y+.22,true);
           if(!open(x,y,z,.39,1.5))continue;
-          const score=Math.abs(target.y-y)+Math.abs(3.1-distance);
+          let score=Math.abs(target.y-y)+Math.abs(3.1-distance);
+          if(screen){
+            screen.set(x,y+.77,z).project(camera);
+            const edge=Math.max(0,Math.abs(screen.x)-.56,Math.abs(screen.y)-.48);
+            score+=Math.abs(screen.z)>1?4:Math.min(4,Math.abs(screen.x)+edge*4);
+          }
           if(score>=best)continue;
           const cost=score+(exposed({x,y,z},target,true)?0:5);
           if(cost<best){p.set(x,y,z);best=cost}
@@ -2263,13 +2415,16 @@
       }
       if(!Number.isFinite(best))return false;
       b.active=b.obj.visible=b.marker.visible=true;
+      b.obj.rotation.y=Math.atan2(target.x-p.x,target.z-p.z);
+      b.castAt=t+1.68;
       b.safeUntil=t+1.35;b.blocked=0;
       b.marker.position.copy(p);b.marker.position.y+=.034;
       burst(p.clone(),gold,16,1.2);
       if(!b.awake){
         b.awake=true;
         armExplorer(r);showAmmo(r);bonusLabel();
-        tip(b.name+"來了！打倒加一命，或直接集滿 "+total+" 星",3.4);
+        tip("",0);
+        $("runBonus").dataset.cast="魔王登場 · 擊敗 +1 命";
         tone(165,74,.38,"triangle",.22);
       }
       return true;
@@ -2285,14 +2440,22 @@
       }
       const target=nearest(p,players);
       if(!target)return;
-      const scale=.86*(1-.12*clamp((b.flash-r.time)*9,0,1));
-      b.obj.scale.setScalar(scale);
+      if(t>=b.castAt&&!b.skill?.group.visible){
+        delete $("runBonus").dataset.cast;
+        b.castAt=t+.32;
+        windUp(r,b,target,t);
+      }
+      const s=b.skill,casting=s?.group.visible;
+      if(casting)cast(r,b,t,dt);
+      const wind=casting&&t<s.launch?(t-s.start)/s.delay:0;
+      const strike=casting&&t>=s.launch?clamp(1-(t-s.launch)*3,0,1):0;
+      b.obj.userData.pose(t,wind,strike,clamp((b.flash-r.time)*9,0,1),r.reduced);
       b.marker.scale.setScalar(t<b.safeUntil?1.6:1+.08*Math.sin(6*t));
-      if(t<b.safeUntil)return;
+      if(t<b.safeUntil||r.loss)return;
       const speed=1.1+r.number*.025+(1-b.hp/b.max)*.23;
-      const moved=follow(b.obj,target,dt*speed,true);
+      const moved=casting||follow(b.obj,target,dt*speed,true);
       b.marker.position.copy(p);b.marker.position.y+=.034;
-      b.blocked=moved&&Math.abs(p.y-target.y)<1.45&&flat(p,target)<8?0:b.blocked+dt;
+      b.blocked=casting||(moved&&Math.abs(p.y-target.y)<1.45&&flat(p,target)<8)?0:b.blocked+dt;
       // Don't phase through furniture. If the team leaves a floor or closes
       // off a lane, announce a new arrival with the same safe warning ring.
       if(b.blocked>2.6){
@@ -2463,7 +2626,7 @@
     r.pace=n===1?1:n===2?1.15:n===10?1.45:1.32;
     r.lifeRewards=0;
     r.intro=(r.team?"分頭找齊 "+total+" 顆星！":"找齊 "+total+" 顆星，順序不限！")+
-      (n===13?" 太空站重力較小，跳得更遠":n%5===0?" 第 "+bossAt+" 顆會引來魔王":"");
+      " 第 "+bossAt+" 顆會引來"+runGuardians[n].name+(n===13?"，低重力能跳得更遠":"");
     buildPassage(r);
     const [sx,,sz]=r.checkpoint,fx=-Math.sin(map.yaw),fz=-Math.cos(map.yaw);
     const free=floorChoices(r);
@@ -2553,6 +2716,7 @@
     r.patrols=[[-1.55,0,-4.16,"z",1.16],[0,0,-.42,"x",1.5],[1,0,2.89,"z",2.41]];
     if(r.preview){
       r.spots.push(...extraStars[1]);
+      r.lifeRewards=0;
       RoamGhosts.setup(r);
     }else prepareSearch(r);
     r.markers=r.spots.map(([,x,y,z])=>[x,y+.30,z]);
@@ -2822,7 +2986,7 @@
       const model=seeker.ghost.clone();
       model.scale.setScalar(.425);model.visible=true;
       const f={obj:add(model,x,y,z),x,y,z,axis,range};
-      if(r.explore&&!r.preview)RoamGhosts.dress(r,f,r.foes.length);
+      if(r.explore)RoamGhosts.dress(r,f,r.foes.length);
       else dressPatrol(r,f,r.foes.length);
       model.traverseVisible(blocker);
       r.foes.push(f);
@@ -4044,7 +4208,7 @@
     }
   }
   function enemies(r,dt){
-    if(r.explore&&!r.preview)return RoamGhosts.tick(r,dt);
+    if(r.explore)return RoamGhosts.tick(r,dt);
     const p=playerPos;
     r.immunity=Math.max(0,r.immunity-dt);
     const pace=1.9+.12*Math.max(0,r.difficulty-2);
@@ -4536,7 +4700,6 @@
     scene.remove(r.root);
     // The enemy clones reuse the hide-and-seek ghost's live geometry.
     for(const f of r.foes)r.root.remove(f.obj);
-    if(r.explore&&r.boss)r.root.remove(r.boss.obj);
     r.patrolArt?.forEach(resource=>resource.dispose());
     const resources=new Set();
     r.root.traverse(o=>{
