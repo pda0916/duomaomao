@@ -293,7 +293,15 @@ async function main() {
     await expectVoice(tab(1),"menuSoloFun");
     await expectVoice("#classicMapChange","menuMapsFun");
     await expectVoice('#classicMapPicker [data-map="office2"]',"menuMapPick");
-    await expectVoice(game("adventure"),"menuRunFun");
+    // First “小白大冒險，全力衝刺吧！”, then “小白，跳起來收集星星！”.
+    const adventure=game("adventure"),beforeRun=await fresh.evaluate(()=>voiceLog.started.length);
+    await expectVoice(adventure,"menuRunFun");
+    await fresh.tap(adventure); // tapping during a line must neither interrupt it nor consume a variant
+    for(const id of ["menuRun","menuRunFun"]){
+      await fresh.waitForFunction(()=>voiceLog.active()===0,null,{timeout:7000});
+      await expectVoice(adventure,id);
+    }
+    assert.deepEqual(await fresh.evaluate(n=>voiceLog.started.slice(n),beforeRun),["menuRunFun","menuRun","menuRunFun"]);
     await expectVoice('#runHeroCards [data-hero="3"]',"menuStar");
     await expectVoice('#runHeroCards [data-hero="0"]',"menuWhite");
     await expectVoice(tab(2),"menuMaps");
