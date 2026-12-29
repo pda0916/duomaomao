@@ -4,17 +4,27 @@ const assert=require('node:assert/strict')
 const run=require('./grenade.cjs')
 
 function controls({advance}){
-  let voices=0,tones=0
+  let voices=0,tones=0,tail=0
+  const gaps=[]
   return {
     listen(){
       const channel=window.MatchNarration,say=channel.say,whistle=sfxWhistle
       channel.say=function(id,...args){
-        if(id==='whistle')voices++
+        if(id==='whistle'){
+          voices++
+          gaps.push(args[1]-tail)
+        }
         return say.call(this,id,...args)
       }
-      sfxWhistle=function(...args){tones++;return whistle(...args)}
+      sfxWhistle=function(...args){
+        tones++
+        const stop=OscillatorNode.prototype.stop
+        OscillatorNode.prototype.stop=function(at){tail=at;return stop.call(this,at)}
+        try{return whistle(...args)}finally{OscillatorNode.prototype.stop=stop}
+      }
     },
     counts:()=>[voices,tones],
+    gaps:()=>gaps,
     frame(ms=0){
       advance(ms)
       updateTimers(.016)
@@ -66,6 +76,7 @@ async function scenario({a,b,both,send,epoch,pages}){
   assert.deepEqual(await both('counts'),[[1,1],[0,0]],'caller only, seeker cannot whistle')
   await b('receive',[...packets,...packets])
   assert.deepEqual(await b('counts'),[1,1],'one cue for a seeker even on packet retransmission')
+  assert.deepEqual(await both('gaps'),[[0],[0]],'host and seeker voice use their own final tone end')
   await b('receive',[{...packets[0],from:'b'}])
   assert.deepEqual(await b('counts'),[1,1],'self echo')
   await a('otherHider',packets[0])
@@ -85,6 +96,7 @@ async function scenario({a,b,both,send,epoch,pages}){
   assert.equal(await a('frame',30000),'seekPhase')
   await tap()
   assert.deepEqual(await a('counts'),[1,1],'solo hider gets both tone and voice')
+  assert.deepEqual(await a('gaps'),[0,0],'solo voice uses the final tone end')
   await a('battle')
   await a('tick',50)
   await a('tryWhistle')

@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-469" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-470" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-469">
+<meta name="build-version" content="1219-470">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-469","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-470","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-469").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-470").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1677,7 +1677,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-469</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-470</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -22282,9 +22282,12 @@ function createGameNarrator(audible,cancelScheduled){
         source.connect(cue.gain);cue.gain.connect(output);
       }else source.connect(output);
       source.onended=()=>next(cue);
-      const delay=Math.max(0,((cue.after||0)-performance.now())/1000);
-      window.DetailAudio?.duck?.(.39,buffer.duration+delay);
-      source.start(ctx.currentTime+delay);
+      // Use the oscillator's audio clock even if decoding or a game frame was late.
+      const now=ctx.currentTime,at=Math.max(now,cue.startAt||0);
+      // The whistle clip has about 70 ms of lead-in. Leave a little before the first syllable.
+      const offset=cue.id==="whistle" ? .05 : 0;
+      window.DetailAudio?.duck?.(.39,buffer.duration-offset+(at-now));
+      source.start(at,offset);
       if(hasAlt){
         if(fun)playedFun.add(cue.id);
         else playedFun.delete(cue.id);
@@ -22315,12 +22318,15 @@ const MatchNarration=window.MatchNarration=(()=>{
     history.clear();
     lastSpoken=-Infinity;
   }
-  function say(id,volume=1){
+  function say(id,volume=1,startAt=0){
     const result=results.has(id);
     if(!audible()||!window.GameAssets?.narration?.clips[id]||result!==(G.phase==="end"))return;
     const now=performance.now();
-    // Keep the short whistle responsive. Only throttle the longer spoken taunt.
-    if(id==="whistle"&&now-(history.get(id)??-Infinity)<4500)return;
+    // A rapid repeat can move a still-silent line behind the last whistle.
+    // Once the line has started, keep the existing speech cooldown.
+    if(id==="whistle"&&now-(history.get(id)??-Infinity)<4500){
+      if(channel.current?.id!==id||audioCtx.currentTime>=channel.current.startAt)return;
+    }
     // Never queue old pickups or combat feedback.
     const priority=result?4:announcements.has(id)?3:
       id==="caught"||id==="down"||id==="revive"?2:1;
@@ -22331,7 +22337,7 @@ const MatchNarration=window.MatchNarration=(()=>{
     }
     lastSpoken=now;
     history.set(id,now);
-    channel.play({id,priority,volume,after:id==="whistle"?now+320:0,
+    channel.play({id,priority,volume,startAt,
       until:now+(priority>1?2400:1000)});
   }
   // Wait out the intro. If a late join already advanced the clock, drop the old prompt.
@@ -22406,7 +22412,9 @@ function tone(f0,f1,dur,type,vol,delay){
   g.gain.linearRampToValueAtTime(vol||0.16,t+0.02);
   g.gain.exponentialRampToValueAtTime(0.001,t+dur);
   o.connect(g); g.connect(soundOutput(audioCtx,"motion"));
-  o.start(t); o.stop(t+dur+0.05);
+  const end=t+dur+0.05;
+  o.start(t); o.stop(end);
+  return end;
 }
 function sfxGiggle(){ tone(880,990,0.1,"triangle",0.16); tone(990,880,0.1,"triangle",0.16,0.11); tone(1046,1174,0.13,"triangle",0.15,0.22); }
 function sfxPop(){ tone(420,900,0.14,"sine",0.2); }
@@ -22414,7 +22422,7 @@ function sfxPop(){ tone(420,900,0.14,"sine",0.2); }
 function sfxWhistle(vol){
   var v=Math.max(0.015,Math.min(0.3,vol||0.22));
   tone(1568,2093,0.16,"sine",v);
-  tone(2093,1865,0.2,"sine",v,0.18);
+  return tone(2093,1865,0.2,"sine",v,0.18);
 }
 function whistleVolume(dist){
   return Math.max(0.02,0.28/(1+Math.max(0,dist)*0.35));
@@ -25285,7 +25293,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-469";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-470";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -27944,11 +27952,11 @@ function hearWhistle(fromId,x,z){
   ensureAudio();
   var dist=(isFinite(x)&&isFinite(z))?Math.hypot(playerPos.x-x,playerPos.z-z):4;
   const volume=whistleVolume(dist);
-  sfxWhistle(volume);
+  const whistleEnd=sfxWhistle(volume);
   if(G.multi&&!duel&&G.phase==="seekPhase"&&!G.mpFound&&isSeekerRole()&&fromId&&
      fromId!==mp.myId&&!mp.foundIds[fromId]&&!mpIsSeekerId(fromId)&&mp.players.some(p=>p.id===fromId)&&
      Number.isFinite(x)&&Number.isFinite(z)){
-    MatchNarration.say("whistle",Math.min(1,Math.sqrt(volume/.24)));
+    MatchNarration.say("whistle",Math.min(1,Math.sqrt(volume/.24)),whistleEnd);
   }
   if(isSeekerRole()) showToast("📣 聽到口哨聲！有人在附近……",2200);
   if(typeof mpBotGhostHearWhistle==="function") mpBotGhostHearWhistle(fromId,x,z);
@@ -27979,8 +27987,9 @@ function blowWhistle(){
   if(G.phase!=="seekPhase"){ whistleButtonFeedback(false); showToast("鬼還沒進來找人，先躲好再吹口哨挑釁他。",2200); return; }
   whistleButtonFeedback(true);
   /* 口哨不用等 5 秒：想吹就吹、可以連續吹 */
-  ensureAudio(); sfxWhistle(0.24);
-  MatchNarration.say("whistle");
+  ensureAudio();
+  const whistleEnd=sfxWhistle(0.24);
+  MatchNarration.say("whistle",1,whistleEnd);
   showToast("📣 你吹了口哨，鬼聽得到了！",2000);
   if(G.multi){
     mpSend({ type:"whistle", x:playerPos.x, z:playerPos.z });
@@ -30692,7 +30701,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-469）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-470）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -38471,16 +38480,16 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-469" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-469" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-469" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-469" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-469">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-469" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-469" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-469" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-470" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-470" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-470" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-470" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-470">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-470" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-470" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-470" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-469" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-470" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -38489,7 +38498,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-469";
+  var BUILD="1219-470";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

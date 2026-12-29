@@ -339,7 +339,7 @@ async function main() {
     await fresh.waitForFunction(()=>window.HomeRun?.exploring&&audioCtx?.state==="running");
     const played=await fresh.evaluate(async()=>{
       const ctx=audioCtx,decode=ctx.decodeAudioData.bind(ctx),decoded=new WeakSet();
-      const started=[],stopped=[];
+      const started=[],stopped=[],times=[];
       const original=AudioBufferSourceNode.prototype.start;
       const stop=AudioBufferSourceNode.prototype.stop;
       const sizes=new Set(Object.values(GameAssets.narration.clips).map(x=>x[1]));
@@ -348,7 +348,10 @@ async function main() {
         return decode(bytes,...rest).then(buffer=>{decoded.add(buffer);return buffer});
       };
       AudioBufferSourceNode.prototype.start=function(...args){
-        if(decoded.has(this.buffer))started.push(this);
+        if(decoded.has(this.buffer)){
+          started.push(this);
+          times.push({at:args[0],offset:args[1]||0,now:ctx.currentTime});
+        }
         return original.apply(this,args);
       };
       AudioBufferSourceNode.prototype.stop=function(...args){
@@ -405,13 +408,32 @@ async function main() {
         startHide();
         window.MapIntro?.stop();
         startSeekerPhase();
+        // Check the real decoded voice against each pair of oscillator stops.
+        async function whistle(){
+          const before=started.length,ends=[],end=OscillatorNode.prototype.stop;
+          OscillatorNode.prototype.stop=function(at){ends.push(at);return end.call(this,at)};
+          try{blowWhistle()}finally{OscillatorNode.prototype.stop=end}
+          for(let i=0;started.length===before&&i<100;i++)await new Promise(res=>setTimeout(res,10));
+          const line=times[before];
+          if(ends.length!==2||!line||line.at<ends[1]||line.at>Math.max(line.now,ends[1])+.005)
+            throw Error("Whistle handoff "+JSON.stringify({ends,line}));
+          if(line.offset>.06)throw Error("First syllable clipped");
+          return line.at;
+        }
+        const first=await whistle();
+        if(ctx.currentTime<first){
+          const second=await whistle();
+          if(!stopped.includes(started[4])||second<first)throw Error("Overlapping whistle lines");
+        }
+        // Once speech begins, another button press must not start a second line.
+        await new Promise(res=>setTimeout(res,500));
+        const scheduled=started.length;
         blowWhistle();
-        for(let i=0;started.length<5&&i<100;i++)await new Promise(res=>setTimeout(res,25));
-        blowWhistle();
-        await new Promise(res=>setTimeout(res,410));
-        observations.push(started.length);
+        await new Promise(res=>setTimeout(res,120));
+        if(started.length!==scheduled)throw Error("Repeated spoken taunt");
+        observations.push(started.filter(s=>!stopped.includes(s)).length);
         goMenu();
-        observations.push(stopped.length);
+        observations.push(started.filter(s=>!stopped.includes(s)).length);
         return observations;
       }finally{
         ctx.decodeAudioData=decode;
@@ -420,7 +442,7 @@ async function main() {
         goMenu();
       }
     });
-    assert.deepEqual(played,[1,1,1,false,1,2,2,3,3,4,4,4,5,5],"opening, shared mute, unmute, cooldown and stale playback");
+    assert.deepEqual(played,[1,1,1,false,1,2,2,3,3,4,4,4,1,0],"opening, shared mute, unmute, cooldown and stale playback");
     console.log("PASS offline narration playback, mode switches, mute, priority and late decoding for all three games");
 
     // 確認含版號及不含版號的請求皆拿到原檔。
