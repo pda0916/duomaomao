@@ -302,8 +302,23 @@ async function test(desk,a,b){
     await both(async p=>assert.equal(await p.evaluate(()=>RunCrew.room.invite),invite))
   }
   console.log('PASS shared portrait lobby, joined count and host-only course changes on both phones')
+  // A guest may have a notice open when the host starts playing.
+  const notice=b.locator('#roomNotice[open]')
+  await pageTab(b,1).tap()
+  await notice.waitFor({timeout:3000})
+  assert.match(await notice.locator('p').innerText(),/切換分頁/)
+  await b.touchscreen.tap(8,8)
+  await notice.waitFor({state:'hidden',timeout:2000})
+  assert.equal(await pageTab(b,0).getAttribute('aria-pressed'),'true')
+  await b.tap('#gameShelf [data-game=hide]')
+  await notice.waitFor({timeout:3000})
+  assert.match(await notice.locator('p').innerText(),/切換遊戲/)
+  assert.equal(await notice.locator('#roomNoticeCode').innerText(),'#'+code)
+  assert.equal(await b.getAttribute('#adventureEntry','aria-pressed'),'true')
   await tap(a,'runStart')
   await both(p=>playing(p,1))
+  assert(!await notice.isVisible())
+  console.log('PASS room notice stays in co-op, dismisses on backdrop and closes at game start')
   assert.deepEqual(await both(p=>p.evaluate(()=>runState().lives)),[3,3])
   console.log('PASS automatic adventure listing and tap to join, 390×675 and 320×510 portrait touch, two ready players')
 

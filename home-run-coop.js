@@ -103,7 +103,7 @@
       if(!full)card.onclick=e=>{
         if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
         e.preventDefault();
-        if(room){alert("請先離開目前的合作房間，再加入其他房間。");return}
+        if(room){showRoomNotice("加入其他房間",room.code);return}
         connect(false,item);
       };
       rows.append(card);
@@ -587,6 +587,7 @@
     if(old&&(old.code!==m.code||old.rev>m.rev))return;
     const changed=old?.rev!==m.rev;
     room=m;
+    if(!old||old.phase!==m.phase)closeRoomNotice();
     if(changed)lastCommand=0;
     if(changingLevel&&(m.phase!=="lobby"||!owner()||m.level===changingLevel)){
       clearTimeout(levelTimer);
@@ -725,6 +726,7 @@
     if(!course.explore)friends.frameView(dt,true,course.native ? .16 : course.office ? -5 : -1.4,course.office ? 14.85 : 20);
   }
   function shutdown(){
+    closeRoomNotice();
     if(course)window.MapIntro?.stop(course);
     clearInterval(timer);
     clearTimeout(levelTimer);

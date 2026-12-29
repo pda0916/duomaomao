@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-466" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-467" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-466">
+<meta name="build-version" content="1219-467">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-466","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-467","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-466").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-467").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1677,7 +1677,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-466</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-467</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -2051,6 +2051,48 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
     <button id="perfectViewerClose" type="button">關閉</button>
   </div>
 </div>
+<dialog id="roomNotice" aria-labelledby="roomNoticeTitle" aria-describedby="roomNoticeCode roomNoticeText">
+  <form method="dialog">
+    <div class="roomMascot">
+      <svg viewBox="0 0 200 120" aria-hidden="true" focusable="false">
+        <g fill="#8affed">
+          <use href="#lobbyArt-star" x="45" y="48"/><use href="#lobbyArt-star" x="167" y="74"/>
+          <circle cx="30" cy="71" r="2"/><circle cx="178" cy="49" r="2"/>
+        </g>
+        <g fill="url(#lobbyArt-gold)">
+          <use href="#lobbyArt-star" transform="translate(149 25) scale(1.38)"/>
+          <use href="#lobbyArt-star" transform="translate(36 92) scale(.73)"/>
+        </g>
+        <g fill="none" stroke="#a6efff" stroke-width="3.5" stroke-linecap="round">
+          <path d="M59 30l-7-5m16-4-4-8"/>
+        </g>
+        <g transform="rotate(-7 100 55)">
+          <path d="M48 90C65 69 49 10 100 10S134 68 152 90Q154 101 137 98Q127 111 112 100Q95 111 83 101Q72 108 63 98Q46 103 48 90Z" fill="url(#lobbyArt-foam)" stroke="#ecffff" stroke-width="2.5"/>
+          <path d="M71 39Q76 23 96 19" stroke="white" stroke-width="5" stroke-linecap="round" fill="none"/>
+          <g fill="#182553">
+            <ellipse cx="86" cy="49" rx="6.4" ry="10.5"/><ellipse cx="114" cy="49" rx="6.4" ry="10.5"/>
+            <ellipse cx="100" cy="61" rx="4.8" ry="5.8"/>
+          </g>
+          <g fill="white"><circle cx="84" cy="45" r="2"/><circle cx="112" cy="45" r="2"/></g>
+          <g fill="#ff93a8"><ellipse cx="74" cy="61" rx="6" ry="3.4"/><ellipse cx="126" cy="61" rx="6" ry="3.4"/></g>
+        </g>
+        <rect x="53" y="79" width="94" height="36" rx="12" fill="#102249" stroke="#0d2849" stroke-width="4"/>
+        <rect x="53" y="76" width="94" height="36" rx="12" fill="#1e335a" stroke="#8cf6de" stroke-width="2"/>
+        <g fill="url(#lobbyArt-foam)" stroke="#e6faff" stroke-width="1.5">
+          <ellipse cx="61" cy="77" rx="9" ry="7.5" transform="rotate(-20 61 77)"/>
+          <ellipse cx="139" cy="77" rx="9" ry="7.5" transform="rotate(20 139 77)"/>
+        </g>
+      </svg>
+      <strong id="roomNoticeCode"></strong>
+    </div>
+    <h2 id="roomNoticeTitle"></h2>
+    <p id="roomNoticeText"></p>
+    <button type="submit" id="roomNoticeOK" autofocus>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5 11-11"/></svg>
+      知道了
+    </button>
+  </form>
+</dialog>
 <dialog id="runReady" aria-labelledby="runLoadingName">
   <b>正在準備關卡</b><h2 id="runLoadingName"></h2><p>大家準備好就出發，最多等 20 秒。</p>
   <button type="button" id="runClose">離開房間</button>
@@ -2514,6 +2556,49 @@ body.homeTrial #runHUD #runBonus.jumping{left:50%;top:calc(var(--runTop) + 45px)
 #runMode header,#runMode .runLine{display:flex;align-items:center;gap:10px}
 #runMode header{justify-content:space-between;margin-bottom:8px}
 #menuWrap #runMode h2{font-size:20px;line-height:1.3;margin:0}
+/* Match the lobby cards, using the same ghost palette and sparkles. */
+#roomNotice{
+  width:min(334px,calc(100vw - 36px));margin:auto;padding:0;
+  max-height:90vh;max-height:calc(100dvh - 28px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+  border:1.5px solid #7198c6;border-radius:26px;color:#fff;text-align:center;
+  background:radial-gradient(ellipse 79% 57% at 50% 12%,#1e6c89 0%,#203c69 43%,transparent 95%),
+    linear-gradient(155deg,#212f55,#131d39 82%);
+  box-shadow:inset 0 1px 0 #c0ffff50,0 16px 56px #000b,0 0 28px #42caff20;
+}
+#roomNotice::backdrop{background:#03091eac;-webkit-backdrop-filter:blur(1.6px);backdrop-filter:blur(1.6px)}
+#roomNotice form{position:relative;isolation:isolate;padding:16px 22px 24px;margin:0}
+#roomNotice form::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:repeating-conic-gradient(from -10deg at 50% 27%,#b8fff215 0deg 10deg,transparent 10deg 26deg);
+  -webkit-mask-image:linear-gradient(black,transparent 56%);mask-image:linear-gradient(black,transparent 56%)
+}
+#roomNotice .roomMascot{position:relative;width:200px;margin:0 auto 10px;filter:drop-shadow(0 5px 5px #05112a54)}
+#roomNotice .roomMascot svg{width:100%;display:block}
+#roomNoticeCode{
+  position:absolute;inset:63.333% 0 auto;line-height:36px;letter-spacing:.05em;font-size:18px;
+  font-family:system-ui,sans-serif;font-weight:900;font-variant-numeric:tabular-nums;color:#ffda80
+}
+#roomNotice h2{margin:0;font-size:clamp(21px,6.3vw,24px);line-height:1.4;font-weight:900;letter-spacing:.03em}
+#roomNoticeText{margin:6px 0 20px;color:#d2e3ff;font-size:clamp(14px,4vw,16px);line-height:1.55;font-weight:500}
+#roomNoticeOK{
+  display:flex;align-items:center;justify-content:center;gap:7px;min-height:50px;width:100%;
+  font:inherit;font-size:18px;font-weight:900;border:0;border-radius:15px;cursor:pointer;touch-action:manipulation;
+  color:#0c2a40;background:linear-gradient(#91f9dc,#68e6c6);box-shadow:inset 0 1px 0 #d9fffa,0 4px 0 #288a86
+}
+#roomNoticeOK:active{transform:translateY(2px);box-shadow:0 2px 0 #288a86}
+#roomNoticeOK:focus-visible{outline:3px solid white;outline-offset:4px}
+@media(max-height:480px),(max-width:350px){
+  #roomNotice form{padding:10px 14px 18px}
+  #roomNotice .roomMascot{width:160px;margin-bottom:6px}
+  #roomNoticeCode{line-height:29px;font-size:15px}
+  #roomNoticeText{margin:4px 0 14px}
+  #roomNoticeOK{min-height:46px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #roomNotice[open]{animation:roomAppear .18s ease-out}
+  @keyframes roomAppear{from{opacity:0;transform:scale(.94) translateY(8px)}}
+}
 #runReady{width:min(85vw,340px);padding:18px;border:1px solid #566a91;border-radius:20px;background:#1d2847;color:white;text-align:center}
 #runReady::backdrop{background:#040826bd}
 #runReady h2{font-size:21px;color:#90f9d9;margin:12px 0}
@@ -23365,7 +23450,7 @@ menuRoot.addEventListener("keydown",e=>{
 },true);
 $("autoJoinHome").addEventListener("click",menuFeedback,true);
 $("perfectViewer").addEventListener("click",menuFeedback,true);
-for(const id of ["runPicker","runReady"])$(id).addEventListener("click",menuFeedback,true);
+for(const id of ["runPicker","runReady","roomNotice"])$(id).addEventListener("click",menuFeedback,true);
 
 function pausePageMusic(){
   stopCombatAudio();stopMapBgm();
@@ -24208,7 +24293,7 @@ var keys={}, joyVec={x:0,y:0};
 const joyDeadZone=.12;
 var paintMode=false; var paintFrontZoom=false; var paintFarZoom=false; var paintZoomSaved=null; var paintZoomActive=false; var paintZoomManual=false;   /* 自動拉近狀態：saved=打開前距離/俯仰，active=目前由自動拉近接管，manual=使用者已用拉遠/雙指改過距離 */   /* 拉近/拉遠只改距離：看哪一面就拉到哪一面，不轉鏡頭到正面或背面 */ var brushDoneHidden=false;   /* 繪圖完成後上方水彩按鈕隱藏，再按繪圖才回來 */   /* 畫畫模式：點水彩筆進入，調色盤出來也能搖桿移動、邊走邊畫，點完成結束 */
 window.addEventListener("keydown",function(e){
-  if($("installGuide").open)return;
+  if($("installGuide").open||$("roomNotice").open)return;
   if(!$("options").hidden){if(e.key==="Escape")resumePlay();return;}
   if(activePlay()&&!e.repeat){
     if(e.key==="Escape"){
@@ -24649,17 +24734,31 @@ function adoptHomeGame(battle){
   showKillTab(battle);
   document.dispatchEvent(new Event("homegamechange"));
 }
+function showRoomNotice(action,code){
+  const notice=$("roomNotice");
+  $("roomNoticeCode").textContent=code?"#"+code:"•••";
+  $("roomNoticeTitle").textContent=code?"還在房間裡喔！":"房間連線中";
+  $("roomNoticeText").textContent=code?"請先離開房間，再"+action+"。":"正在連線，請稍候。";
+  if(!notice.open)notice.showModal();
+}
+function closeRoomNotice(){
+  const notice=$("roomNotice");
+  if(notice.open)notice.close();
+}
+$("roomNotice").addEventListener("click",e=>{
+  if(e.target===e.currentTarget)closeRoomNotice();
+});
 $("gameShelf").addEventListener("click",event=>{
   const button=event.target.closest("button[data-game]");
   if(!button||button.disabled)return;
   const adventure=button.dataset.game==="adventure",wasAdventure=homeAdventure();
   if(window.RunCrew?.connected){
-    if(!adventure)alert("請先離開合作房間，再切換遊戲。");
+    if(!adventure)showRoomNotice("切換遊戲",RunCrew.room?.code);
     return;
   }
   if(!adventure&&!wasAdventure&&homeBattle()===(button.dataset.game==="battle"))return;
   if(mp.roomCode||pcSession){
-    alert(mp.welcomed||mp.isHost?"請先離開目前的房間，再切換遊戲。":"房間連線中，請稍候。");return;
+    showRoomNotice("切換遊戲",mp.welcomed||mp.isHost?mp.roomCode:null);return;
   }
   if(G.phase!=="menu"||window.HomeRun?.active)return;
   if(adventure){
@@ -25186,7 +25285,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-466";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-467";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -28727,6 +28826,7 @@ function mpEnsurePeer(cb){
   tryCdn(0);
 }
 function mpCleanupPeer(){
+  closeRoomNotice();
   if(mp.roomCode)cancelGameAssets();
   pcDrop();
   mp.relaySample=null;
@@ -28787,6 +28887,7 @@ function mpLeaveRoom(msg){
   return wasIn;
 }
 function mpShowRoomBox(){
+  if(!$("mpRoomBox").classList.contains("show"))closeRoomNotice();
   mpStatus("");
   $("mpRoomBox").classList.add("show");
   $("mpStatus").after($("pcHealth"));
@@ -29411,7 +29512,7 @@ function mpLobbyRefresh(){
   mpRenderRoomList();mpChatUpdateState();pcIndicator();mpChatSync();
 }
 function mpSetMenuHidden(hidden){
-  if(hidden){MenuNarration.stop();closeSoloMaps()}
+  if(hidden){closeRoomNotice();MenuNarration.stop();closeSoloMaps()}
   $("menuWrap").classList.toggle("hidden",hidden);
   if(mpLobbyPaused===hidden)return;
   mpLobbyPaused=hidden;
@@ -30591,7 +30692,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-466）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-467）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -38275,7 +38376,7 @@ function show(i){
 
  const adventure=homeAdventure()
  if(window.RunCrew?.connected&&i!==0&&i!==3){
-   if(String(i)!==grid.dataset.view)alert("請先離開合作房間，再切換分頁。")
+   if(String(i)!==grid.dataset.view)showRoomNotice("切換分頁",RunCrew.room?.code)
    return
  }
  if(pendingRunInvite&&!adventure)consumeRunInvite()
@@ -38370,16 +38471,16 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-466" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-466" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-466" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-466" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-466">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-466" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-466" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-466" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-467" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-467" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-467" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-467" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-467">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-467" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-467" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-467" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-466" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-467" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -38388,7 +38489,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-466";
+  var BUILD="1219-467";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
