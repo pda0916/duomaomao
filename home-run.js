@@ -2090,17 +2090,20 @@
       const span=rayDirection.sub(rayOrigin).length();
       return span<.001||coverLimit(rayOrigin,rayDirection.normalize(),span)>=span;
     }
+    // The four co-op seats, including fallback positions, are within 1.06 m.
+    // Keep another 60 cm between the protected floor and approaching enemies.
+    function sheltered(r,p){return r.inSpawn(p.x,p.y,p.z,1.2)}
     // Clip each rail at the first wall, drop or spawn. The shared map seed
     // and stable search order keep the network index tied to the same rail.
     function kindAt(r,index){
       return r.number===1?"walk":kinds[index%(runPatrolCount(r.number)/2)];
     }
     function track(r,anchor,index,free){
-      const [sx,sy,sz]=r.checkpoint;
       const kind=kindAt(r,index);
       const height=kind==="hop"?1.42:kind==="guard"?.76:.67;
       const crowded=(x,y,z,gap)=>r.patrols.some(([a,b,c])=>Math.abs(b-y)<.75&&Math.hypot(x-a,z-c)<gap);
-      const valid=(x,y,z)=>!(Math.abs(y-sy)<.8&&Math.hypot(x-sx,z-sz)<1.15)&&
+      // Include a small margin for the continuous sweep between 16 cm samples.
+      const valid=(x,y,z)=>!r.inSpawn(x,y,z,1.82)&&
         open(x,y,z,.19,height)&&(!y||Math.abs(y-supportHeight(x,z,y+.07,true))<.08);
       let best=null,score=-1;
       function consider(x,top,z){
@@ -2146,11 +2149,21 @@
       r.ghostClock=clock(r);
       r.ghostFreeze=0;
       r.scoutCount=0;
-      // Keep the house's first three hand-placed lanes. Repeat each map's
-      // mix of ghost types with a second, spatially distinct set of patrols.
-      if(r.number!==1)r.patrols=[];
+      // All runners share the same fixed start, independent of seat or time.
+      const [sx,sy,sz]=r.checkpoint;
+      r.inSpawn=(x,y,z,radius=1.8)=>Math.abs(y-sy)<1&&
+        (x-sx)*(x-sx)+(z-sz)*(z-sz)<radius*radius;
+      // Re-plan any hand-placed lane crossing the start, including its ends.
+      const fixed=r.patrols;
+      r.patrols=[];
       const count=runPatrolCount(r.number);
-      for(let i=r.patrols.length;i<count;i++){
+      for(let i=0;i<count;i++){
+        if(r.number===1&&fixed[i]){
+          const [a,h,b,axis,span]=fixed[i];
+          const x=axis==="x"?clamp(sx,a-span,a+span):a;
+          const z=axis==="z"?clamp(sz,b-span,b+span):b;
+          if(!r.inSpawn(x,h,z,1.82)){r.patrols.push(fixed[i]);continue}
+        }
         const [,x,y,z]=r.spots[(i*7+3)%r.spots.length];
         const anchor=kindAt(r,i)==="guard"?r.chest.position:{x,y,z};
         const lane=track(r,anchor,i,free);
@@ -2212,20 +2225,21 @@
         s.ball.children[0].material.color.setHex(0x9dfbff);
       }
     }
-    function nearest(pos,players,limit=Infinity){
+    function nearest(r,pos,players,limit=Infinity){
       let best=null;
       for(const p of players){
+        if(sheltered(r,p))continue;
         const d=pos.distanceToSquared(p);
         if(d<limit*limit){best=p;limit=Math.sqrt(d)}
       }
       return best;
     }
-    function follow(obj,goal,travel,big){
+    function follow(r,obj,goal,travel,big){
       const p=obj.position,dx=goal.x-p.x,dz=goal.z-p.z,d=Math.hypot(dx,dz);
       if(d<.01)return true;
       const k=Math.min(1,travel/d),x=p.x+dx*k,z=p.z+dz*k;
       const y=supportHeight(x,z,p.y+.224,true);
-      if(Math.abs(p.y-y)>.235||!open(x,y,z,big ? .39 : .19,big ? 1.5 : .67))return false;
+      if(Math.abs(p.y-y)>.235||r.inSpawn(x,y,z)||!open(x,y,z,big ? .39 : .19,big ? 1.5 : .67))return false;
       obj.rotation.y=Math.atan2(dx,dz);
       p.set(x,y,z);
       return true;
@@ -2294,7 +2308,7 @@
         // A solo scout notices motion on its own lane, never through a
         // table, upstairs, at point-blank range or during another charge.
         const delta=playerPos[axis]-p[axis],across=axis==="x"?"z":"x";
-        if(t>=s.ready&&t>=(r.nextScout??0)&&!r.waiting&&!r.boss.active&&
+        if(t>=s.ready&&t>=(r.nextScout??0)&&!r.waiting&&!r.boss.active&&!sheltered(r,playerPos)&&
             Math.abs(delta)>.62&&Math.abs(delta)<1.85+.26*difficulty&&Math.abs(playerPos.y-f.y)<.42&&
             Math.abs(playerPos[across]-p[across])<.55&&exposed(p,playerPos)){
           dir=Math.sign(delta);
@@ -2323,7 +2337,7 @@
         s.arrow.position.y=(f.y+.046-p.y)/obj.scale.y;
       }
     }
-    function patrol(f,t,dt,players){
+    function patrol(r,f,t,dt,players){
       const obj=f.obj,p=obj.position,guard=f.kind==="guard";
       const radius=guard?Math.min(.62,f.range):f.range;
       const phase=t*(guard?1.05:1.48)/Math.max(radius,.44)+f.z+f.index;
@@ -2332,10 +2346,10 @@
       if(f.kind==="chase"){
         // Pursue in short bursts and then return to the lane. Contacts use
         // the actual position, not the patrol centre or the visual target.
-        const target=(t+f.index)%6<3.8&&nearest(lane,players,3.5);
+        const target=(t+f.index)%6<3.8&&nearest(r,lane,players,3.5);
         const chase=target&&Math.abs(target.y-p.y)<.85&&exposed(p,target);
-        if(!follow(obj,chase?target:lane,dt*(chase?1.72:1.6),false)&&chase)
-          follow(obj,lane,dt*1.6,false);
+        if(!follow(r,obj,chase?target:lane,dt*(chase?1.72:1.6),false)&&chase)
+          follow(r,obj,lane,dt*1.6,false);
         return;
       }
       p.copy(lane);
@@ -2362,7 +2376,7 @@
         for(const f of r.foes){
           if(f.kind!=="fire"||!f.obj.visible)continue;
           pos.copy(f.obj.position);pos.y+=.35;
-          const victim=nearest(pos,players,4.5);
+          const victim=nearest(r,pos,players,4.5);
           if(!victim)continue;
           target.copy(victim);target.y+=BODY_CENTER;
           const d=dir.subVectors(target,pos).length();
@@ -2387,7 +2401,7 @@
       }
       const step=Math.min(dt*3.3,s.remaining),solid=coverLimit(pos,dir,Infinity),p=playerPos;
       const hit=rayBox(pos,dir,p.x-.21,p.x+.21,p.y-.05,p.y+BODY_HEIGHT+.05,p.z-.21,p.z+.21);
-      if(!r.immunity&&!r.waiting&&hit<solid&&hit<=step){
+      if(!r.immunity&&!r.waiting&&hit<solid&&hit<=step&&!sheltered(r,p)){
         clearEnemyShot(s);lose(r,pos);return;
       }
       pos.addScaledVector(dir,Math.min(step,solid));s.remaining-=step;
@@ -2444,7 +2458,7 @@
         // Only draw a charge over a continuous, unobstructed strip of floor.
         for(let step=.1;step<=power+.001;step+=.1){
           const x=p.x+dx*step,z=p.z+dz*step;
-          if(!open(x,p.y,z,.39,1.5)||Math.abs(supportHeight(x,z,p.y+.08,true)-p.y)>.09)break;
+          if(r.inSpawn(x,p.y,z,1.82)||!open(x,p.y,z,.39,1.5)||Math.abs(supportHeight(x,z,p.y+.08,true)-p.y)>.09)break;
           length=step;
         }
         if(length<.65)return;
@@ -2500,7 +2514,7 @@
       const amount=clamp(elapsed/s.duration,0,1);
       s.material.color.setHex(charging&&!s.volley?0xff4d41:color);
       s.material.opacity=kind==="rush"?.49:charging?.68+.29*wind:1;
-      const canHit=!charging&&!s.hit&&!r.waiting&&!r.immunity&&!r.loss&&r.heroIndex!==3;
+      const canHit=!charging&&!s.hit&&!r.waiting&&!r.immunity&&!r.loss&&r.heroIndex!==3&&!sheltered(r,playerPos);
       let touched=false;
       if(kind==="wave"){
         const radius=charging?.65+.35*wind:.65+(power-.65)*amount;
@@ -2508,7 +2522,7 @@
         const gap=flat(p,playerPos);
         touched=canHit&&Math.abs(playerPos.y-p.y)<.25&&gap<radius+.11&&gap>radius*.84-.11&&exposed(p,playerPos,true);
       }else if(kind==="rush"){
-        if(!charging)follow(b.obj,s.end,dt*5.4,true);
+        if(!charging)follow(r,b.obj,s.end,dt*5.4,true);
       }else if(kind==="strike"){
         for(const {mesh} of s.parts){
           if(!mesh.visible)continue;
@@ -2563,7 +2577,7 @@
           const offset=i<16?i*Math.PI/8:front[i-16]*Math.PI/32;
           const a=(r.team?0:-Math.PI/2-camYaw)+offset,x=target.x+distance*Math.cos(a),z=target.z+distance*Math.sin(a);
           const y=supportHeight(x,z,target.y+.22,true);
-          if(!open(x,y,z,.39,1.5))continue;
+          if(r.inSpawn(x,y,z)||!open(x,y,z,.39,1.5))continue;
           let score=Math.abs(target.y-y)+Math.abs(3.1-distance);
           if(screen){
             screen.set(x,y+.77,z).project(camera);
@@ -2602,9 +2616,9 @@
         b.next=t+.55;
         if(!appear(r,b,players[0],t))return;
       }
-      const target=nearest(p,players);
-      if(!target)return;
-      if(t>=b.castAt&&!b.skill?.group.visible){
+      // Finish an existing cast even when everyone has just respawned.
+      const target=nearest(r,p,players);
+      if(target&&t>=b.castAt&&!b.skill?.group.visible){
         delete $("runBonus").dataset.cast;
         b.castAt=t+.32;
         windUp(r,b,target,t);
@@ -2631,9 +2645,9 @@
       b.marker.scale.setScalar(t<b.safeUntil?1.6:1+.08*Math.sin(6*t));
       if(t<b.safeUntil||r.loss)return;
       const speed=1.1+r.number*.025+(1-b.hp/b.max)*.23;
-      const moved=casting||follow(b.obj,target,dt*speed,true);
+      const moved=casting||!target||follow(r,b.obj,target,dt*speed,true);
       b.marker.position.copy(p);b.marker.position.y+=.034;
-      b.blocked=casting||(moved&&Math.abs(p.y-target.y)<1.45&&flat(p,target)<8)?0:b.blocked+dt;
+      b.blocked=!target||casting||(moved&&Math.abs(p.y-target.y)<1.45&&flat(p,target)<8)?0:b.blocked+dt;
       // Don't phase through furniture. If the team leaves a floor or closes
       // off a lane, announce a new arrival with the same safe warning ring.
       if(b.blocked>2.6){
@@ -2657,7 +2671,7 @@
         if(!f.obj.visible)continue;
         if(!frozen){
           if(f.scout)scoutPatrol(r,f,t);
-          else patrol(f,t,dt,players);
+          else patrol(r,f,t,dt,players);
         }
         const p=f.obj.position;
         if(r.waiting||f.faded||flat(playerPos,p)>.305||playerPos.y+BODY_HEIGHT<p.y+.04||

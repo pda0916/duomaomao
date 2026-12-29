@@ -5,7 +5,9 @@ const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
 const read=file=>fs.readFileSync(path.join(root,file),'utf8')
 const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
-const game=read('home-run.js').replace('window.HomeRun={','window.runState=()=>level;window.HomeRun={')
+const game=read('home-run.js')
+  .replace('r.seed=r.team?.seed??(Math.random()*4294967296>>>0);','r.seed=37;')
+  .replace('window.HomeRun={','window.runState=()=>level;window.stepGhosts=dt=>RoamGhosts.tick(level,dt);window.HomeRun={')
 
 async function run(){
   const browser=await chromium.launch({channel:'msedge',args:['--mute-audio','--disable-background-networking']})
@@ -106,6 +108,37 @@ async function run(){
     assert.equal(sites,111)
     assert.deepEqual(errors,[])
     console.log('PASS 20 courses, '+sites+' starts and checkpoints, 4 distinct supported seats each')
+    // The campaign uses a different map scale and independent co-op seats.
+    await p.evaluate(()=>history.replaceState(null,'',location.pathname))
+    for(let n=1;n<=20;n++){
+      await p.evaluate(n=>{
+        goMenu()
+        HomeRun.start(n)
+        const r=runState(),[x,y,z]=r.checkpoint,people=['p1','p2','p3','p4'].map(id=>({id}))
+        const seats=people.map(({id})=>{
+          playerPos.set(x,y,z)
+          RunFriends.place(r,{me:id,people},null)
+          if(Math.hypot(playerPos.x-x,playerPos.z-z)>1.2)throw Error('Outside spawn on '+n+' '+id)
+          return playerPos.clone()
+        })
+        if(!r.explore||r.foes.length!==runPatrolCount(n))throw Error('Bad patrol count '+n)
+        // Exercise the real co-op dash schedule, then a guardian at respawn.
+        r.team={clock:0,roamPlayers:()=>seats}
+        const lives=r.lives
+        for(let i=0;i<450;i++){
+          r.time=r.team.clock=i/30
+          if(i===270)r.stars=16
+          stepGhosts(1/30)
+          if(r.loss||r.lives!==lives||r.enemyShot?.owner)throw Error('Targeted seat on '+n)
+          const unsafe=o=>Math.abs(o.y-y)<1&&Math.hypot(o.x-x,o.z-z)<1.8-1e-6
+          if(r.foes.some(f=>unsafe(f.obj.position))||r.boss.active&&unsafe(r.boss.obj.position))
+            throw Error('Enemy in co-op spawn '+n+' at '+r.time)
+        }
+        r.team=null
+      },n)
+    }
+    assert.deepEqual(errors,[])
+    console.log('PASS 20 campaign starts, 4 co-op seats per map, patrols and guardians')
   }finally{await browser.close()}
 }
 run().catch(error=>{console.error(error);process.exitCode=1})

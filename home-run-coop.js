@@ -509,6 +509,8 @@
       if(!enemy?.obj.visible)continue;
       const pos=enemy.obj.position;
       const x=sample[i+1]/100,y=sample[i+2]/100,z=sample[i+3]/100;
+      // A delayed sample or an older host must not put a pursuer on a spawn seat.
+      if(course.inSpawn(x,y,z))continue;
       // Leave small discrepancies to the normal local interpolation.
       if(Math.hypot(x-pos.x,y-pos.y,z-pos.z)>.38)pos.set(x,y,z);
     }

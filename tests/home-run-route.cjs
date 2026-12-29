@@ -406,6 +406,50 @@ async function secretRoutes(p){
   }
 }
 
+// SPAWN_ONLY=1 exercises the vulnerable default hero, unlike the route checks
+// which use Star to isolate traversal. Leave input and spawn immunity untouched.
+async function safeStarts(p){
+  await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
+  await p.waitForFunction(()=>window.gameReady)
+  await p.tap('nav [data-page="1"]')
+  await p.tap('#adventureEntry')
+  await p.tap('#runHeroes button[data-hero="0"]')
+  await p.tap('#runSolo')
+  await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
+  for(const fps of [30,60]){
+    for(const n of [2,1,...Array.from({length:18},(_,i)=>i+3)]){
+      for(const seed of n===2?[12,1,37]:[12])await p.evaluate(([n,seed,fps])=>{
+        goMenu()
+        window.routeSeed=seed
+        HomeRun.start(n)
+        const r=runState(),dt=1/fps,lives=r.lives,[x,y,z]=r.checkpoint
+        const fail=why=>{throw Error('Spawn '+n+' seed '+seed+' @'+fps+' FPS t='+r.time.toFixed(3)+' '+why)}
+        if(!r.explore||r.team||r.preview||r.heroIndex!==0||r.number!==n||r.seed!==seed||
+           r.foes.length!==runPatrolCount(n))fail('wrong solo setup')
+        // A finite set of frames can miss a brief crossing. Check the closest
+        // point on the entire rail, including hand-placed patrols in Home.
+        for(const f of r.foes){
+          const dx=Math.max(0,Math.abs(f.x-x)-(f.axis==='x'?f.range:0))
+          const dz=Math.max(0,Math.abs(f.z-z)-(f.axis==='z'?f.range:0))
+          if(Math.abs(f.y-y)<1&&Math.hypot(dx,dz)<1.8-1e-6)fail('unsafe rail '+f.index+' '+f.kind)
+        }
+        for(let frame=0;frame<15*fps;frame++){
+          HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt)
+          if(G.phase!=='play'||r.loss||r.lives!==lives||Math.hypot(playerPos.x-x,playerPos.z-z)>.1)
+            fail('idle player hurt or displaced')
+          for(const f of r.foes){
+            const pos=f.obj.position
+            if(Math.abs(pos.y-y)<1&&Math.hypot(pos.x-x,pos.z-z)<1.8-1e-6)
+              fail('intrusion by '+f.index+' '+f.kind+' at '+pos.toArray())
+          }
+        }
+        if(r.time<14.999||r.immunity>0)fail('clock stalled or immunity never expired')
+      },[n,seed,fps])
+    }
+    console.log('PASS 20 solo spawns, full patrol rails and 15 seconds idle, three Office seeds at',fps,'FPS')
+  }
+}
+
 async function run(){
   const browser=await chromium.launch({channel:'msedge',args:['--mute-audio','--disable-background-networking']})
   try{
@@ -443,6 +487,11 @@ async function run(){
       const frame=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=fn=>fn.name==='animate'?0:frame(fn)
     })
+    if(process.env.SPAWN_ONLY==='1'){
+      await safeStarts(p)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.env.SECRET_ONLY==='1'){
       await secretRoutes(p)
       assert.deepEqual(errors,[])
@@ -1424,6 +1473,7 @@ async function run(){
     await freeHome(p)
     await formalRoutes(p)
     await secretRoutes(p)
+    await safeStarts(p)
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 }

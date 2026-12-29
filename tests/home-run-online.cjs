@@ -113,6 +113,7 @@ async function phone(browser,broker,name,viewport,errors){
     if(u.origin!=='https://localhost'||!scripts.includes(file))return r.abort()
     let body=read(file)
     if(file==='home-run.js')body=body.replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')
+    if(file==='home-run-coop.js')body=body.replace('function correctPursuit(sample){','window.testCorrection=correctPursuit;function correctPursuit(sample){')
     return r.fulfill({contentType:'text/javascript',body})
   })
   // An existing solo record must not be consumed or replaced by co-op.
@@ -456,6 +457,21 @@ async function test(desk,a,b){
   await both(p=>wait(p,()=>runState().lives>0&&runState().ammo===60&&runState().stars===0&&!runState().fallen))
   await both(p=>wait(p,()=>runState().foes.every(f=>f.obj.visible)))
   console.log('PASS ghost contact, respawn, spectator, revived guest, independent ammo through loading')
+  // A delayed pursuit from an older host used to snap the ghost onto a guest.
+  const atDoor=await both(p=>p.evaluate(()=>runState().lives))
+  await both(p=>wait(p,()=>runState().time>4))
+  await both(async p=>assert(await p.evaluate(()=>{
+    const r=runState(),red=r.foes.find(f=>f.kind==='chase'),pos=red.obj.position
+    const before=pos.clone(),[x,y,z]=r.checkpoint
+    testCorrection([red.index,...playerPos.toArray().map(c=>Math.round(c*100))])
+    return pos.equals(before)&&!r.loss&&!r.fallen&&
+      Math.hypot(playerPos.x-x,playerPos.z-z)<1.2&&r.foes.every(f=>{
+        const v=f.obj.position
+        return Math.abs(v.y-y)>=1||Math.hypot(v.x-x,v.z-z)>=1.8
+      })
+  })))
+  assert.deepEqual(await both(p=>p.evaluate(()=>runState().lives)),atDoor)
+  console.log('PASS both Office spawn seats after immunity and stale red ghost correction')
   assert.notEqual(await layout(),initial)
   await victoryWithCarry()
   async function victoryWithCarry(){
