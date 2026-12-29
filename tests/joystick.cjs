@@ -64,6 +64,7 @@ async function scenario({a,b,both,send,pages,epoch}){
   async function idle(){
     const s=await state()
     assert.equal(s.id,null);assert.equal(s.v.mag,0);assert.equal(s.look,0);assert(!s.fire)
+    assert(!await page.isVisible('#joyRun'))
   }
   await a('solo')
   const left=pt(142,550),right=pt(274,412,2)
@@ -82,9 +83,18 @@ async function scenario({a,b,both,send,pages,epoch}){
     for(const [push,speed] of [[.25,.6],[.50,1.4],[.75,2],[1,2.8]]){
       await move(pt(left.x,left.y-radius*push))
       await expectSpeed('home',speed)
+      assert.equal(await page.isVisible('#joyRun'),push===1)
+    }
+    const hint=await page.locator('#joyRun').boundingBox(),knob=await page.locator('#joyKnob').boundingBox()
+    assert(hint.y+hint.height<knob.y,'Run hint should clear the moving thumb')
+    for(const [push,visible] of [[.87,true],[.80,false],[.87,false],[.94,true]]){
+      await move(pt(left.x,left.y-radius*push))
+      await a('pace',{map:'home'})
+      assert.equal(await page.isVisible('#joyRun'),visible,'Hint jitter at '+push)
     }
     await move(pt(left.x+radius,left.y-radius))
     await expectSpeed('home',2.8)
+    assert(await page.isVisible('#joyRun'))
     await expectSpeed('office2',2.8)
     await expectSpeed('onepiece',2.9)
     if(battle){
@@ -110,6 +120,9 @@ async function scenario({a,b,both,send,pages,epoch}){
       await move(pt(310,p.y))
       const full=await state()
       assert(full.v.x>.99);assert.deepEqual(full.camera,before.camera);assert.deepEqual(full.props,before.props)
+      await a('pace',{map:'home'})
+      const badge=await page.locator('#joyRun').boundingBox()
+      assert(badge&&badge.x>=0&&badge.x+badge.width<=390&&badge.y>=0&&badge.y+badge.height<=800)
       await end();await idle();assert.deepEqual((await state()).base,before.base)
     }
     await down(left);await end()

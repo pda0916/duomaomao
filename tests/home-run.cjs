@@ -997,6 +997,13 @@ async function run(){
         return {x:b.left+b.width/2,y:b.top+b.height/2,radius:b.width/2-8}
       })
       const stick={id:1,x:pad.x,y:pad.y}
+      const checkRunHint=async running=>{
+        assert.equal(await p.evaluate(()=>$('joy').classList.contains('running')),running)
+        await p.waitForFunction(show=>$('joyRun').checkVisibility({opacityProperty:true,visibilityProperty:true})===show,
+          running,{timeout:1500})
+      }
+      assert.equal((await p.textContent('#joyRun')).trim(),'奔跑')
+      await checkRunHint(false)
       for(const [push,want] of [[.25,.6],[.50,1.4],[.75,2],[1,2.8]]){
         await homePosition([-3.25,4.61,20.52])
         await p.evaluate(()=>{camYaw=camYawSm=Math.PI/2})
@@ -1010,6 +1017,7 @@ async function run(){
           return (start-playerPos.x)*5
         },fps)
         assert(Math.abs(speed-want)<.06,JSON.stringify({push,want,speed}))
+        if(push===.50||push===1)await checkRunHint(push===1)
         if(push===1){
           const launch=await p.evaluate(()=>{pressJump();return -G.airVX})
           assert(Math.abs(launch-1.7)<.01,'Ground boost changed jump impulse '+launch)
@@ -1020,6 +1028,7 @@ async function run(){
           assert(airborne,'Changed airborne steering')
         }
         await touch('touchEnd')
+        await checkRunHint(false)
         if(push===.75){
           const drift=await p.evaluate(fps=>{
             const x=playerPos.x
@@ -1029,8 +1038,17 @@ async function run(){
           assert(drift>=0&&drift<.11,'Drifted after release '+drift)
         }
       }
+      // Release from a run on the ground too, without jumping first.
+      await homePosition([-3.25,4.61,20.52])
+      await p.evaluate(()=>{camYaw=camYawSm=Math.PI/2})
+      await touch('touchStart',stick)
+      await touch('touchMove',{...stick,y:pad.y-pad.radius})
+      await p.evaluate(fps=>{for(let i=0;i<fps*.45;i++)updatePlayer(1/fps)},fps)
+      await checkRunHint(true)
+      await touch('touchEnd')
+      await checkRunHint(false)
       await quit()
-      console.log('PASS adventure touch speed, braking and jump impulse at',fps,'FPS')
+      console.log('PASS adventure touch speed, run hint, braking and jump impulse at',fps,'FPS')
     }
     // Exercise the real projection with a full team on a tall climb.
     // The two-phone suites cover transport, stick movement and pushback.
