@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-462" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-463" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-462">
+<meta name="build-version" content="1219-463">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-462","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-463","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-462").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-463").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -698,7 +698,6 @@ if(navigator.onLine!==false){
 #soundMix output{min-width:3rem;text-align:right}
 #options label,#options .pair{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;font-size:14px}
 #options input{width:45%;accent-color:#ffbd6e;touch-action:none}
-body:not(.homeRun) #options #runVoiceOption{display:none}
 #options #runVoiceOption{min-height:36px;cursor:pointer}
 #options #runVoice{width:20px;height:20px;margin:0 2px}
 #options .pair button{flex:1;position:static}
@@ -1653,7 +1652,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-462</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-463</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -22126,6 +22125,92 @@ function registerMapProps(){
 /* ================= 音效（Web Audio 合成） ================= */
 var audioCtx=null, soundOn=true, audioRecreatePending=false;
 function soundOutput(ctx,id){return window.DetailAudio?.output(ctx,id)||ctx.destination}
+// One local voice channel per mode. Discard a late decode when the scene changes.
+function voiceReady(){
+  return soundOn&&runVoiceEnabled()&&!paused&&!document.hidden&&$("options").hidden&&audioCtx?.state==="running";
+}
+function createGameNarrator(audible){
+  let current=null,pending=null;
+  function stop(){
+    const source=current?.source;
+    current=pending=null;
+    if(!source)return;
+    source.onended=null;
+    try{source.stop()}catch{}
+    source.disconnect();
+  }
+  function next(cue){
+    cue.source?.disconnect();
+    if(current!==cue)return;
+    const queued=pending;
+    current=pending=null;
+    if(queued&&performance.now()<queued.until&&audible(queued.level))play(queued);
+  }
+  async function play(cue){
+    current=cue;
+    const ctx=audioCtx,pack=window.GameAssets.narration;
+    try{
+      const [start,length]=pack.clips[cue.id];
+      const bytes=await pack.audio.slice(start,start+length,"audio/mpeg").arrayBuffer();
+      if(current!==cue)return;
+      const buffer=await ctx.decodeAudioData(bytes);
+      if(current!==cue||ctx!==audioCtx||!audible(cue.level)||performance.now()>cue.until)return next(cue);
+      const source=cue.source=ctx.createBufferSource();
+      source.buffer=buffer;
+      source.connect(soundOutput(ctx,"motion"));
+      source.onended=()=>next(cue);
+      window.DetailAudio?.duck?.(.39,buffer.duration);
+      source.start();
+    }catch{next(cue)} // The on-screen hints still work without an audio decoder.
+  }
+  window.addEventListener("runvoicechange",stop);
+  window.addEventListener("pagehide",stop);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
+  return {play,stop,get current(){return current},get pending(){return pending},set pending(cue){pending=cue}};
+}
+const MatchNarration=window.MatchNarration=(()=>{
+  const results=new Set(["victory","loss","draw"]);
+  const announcements=new Set(["hide","wait","seek","incoming","battle","overtime","minute"]);
+  const history=new Map();
+  let opening="",lastSpoken=-Infinity;
+  function audible(){
+    return (G.mode==="hide"||G.mode==="seek")&&!window.Chapter?.active&&
+      !(G.multi&&mp.isHost&&mp.transport==="central")&&voiceReady();
+  }
+  const channel=createGameNarrator(audible);
+  function stop(){
+    opening="";
+    channel.stop();
+  }
+  function reset(){
+    stop();
+    history.clear();
+    lastSpoken=-Infinity;
+  }
+  function say(id){
+    const result=results.has(id);
+    if(!audible()||!window.GameAssets?.narration?.clips[id]||result!==(G.phase==="end"))return;
+    const now=performance.now();
+    // Only speak confirmed local events. Never queue old pickups or combat feedback.
+    const priority=result?4:announcements.has(id)?3:
+      id==="caught"||id==="down"||id==="revive"?2:1;
+    if(priority===1&&(now-lastSpoken<4000||now-(history.get(id)??-Infinity)<10000))return;
+    if(channel.current){
+      if(priority===1||channel.current.priority>priority)return;
+      channel.stop();
+    }
+    lastSpoken=now;
+    history.set(id,now);
+    channel.play({id,priority,until:now+(priority>1?2400:1000)});
+  }
+  // Wait out the intro. If a late join already advanced the clock, drop the old prompt.
+  return {say,reset,stop,open(id){opening=id},start(){
+    if(!opening)return;
+    const id=opening;
+    opening="";
+    if(G.phase===(id==="seek"?"play":"hidePhase"))this.say(id);
+  }};
+})();
 function ensureAudio(){
   if(!audioCtx){
     try{ var createdCtx=new (window.AudioContext||window.webkitAudioContext)(); audioCtx=createdCtx;
@@ -24255,6 +24340,7 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
+  MatchNarration.reset();
   window.MapIntro?.stop();
   window.DetailAudio?.reset();
   searchMinds.delete(seeker.group.position);
@@ -24397,7 +24483,7 @@ function startSeek(){
   setHUD("用水槍射中躲藏的人","找人階段");
   showToast("前 30 秒可換槍，按住「發射」連射",3000);
   sfxGiggle();
-  if(!window.Chapter?.active)window.MapIntro?.solo("A",currentBase);
+  if(!window.Chapter?.active){MatchNarration.open("seek");window.MapIntro?.solo("A",currentBase)}
 }
 function startHide(){
   ensureAudio();
@@ -24415,7 +24501,7 @@ function startHide(){
   $("endWrap").classList.add("hidden");
   $("hud").classList.remove("hidden");saveControls();
   setHUD("走到想躲的位置站好就好","不用按按鈕");
-  if(!window.Chapter?.active)window.MapIntro?.solo("A",currentBase);
+  if(!window.Chapter?.active){MatchNarration.open("hide");window.MapIntro?.solo("A",currentBase)}
   if(!window.Chapter?.active)showToast("你和 2 個電腦同伴一起躲（共 3 人）！躲藏 "+fmtTime(hideSecs())+"：走到想躲的位置站好，點下面「繪圖」直接選顏色、在小人身上塗；同伴也會躲高處並上保護色",4600);
 }
 function goMenu(){
@@ -24989,7 +25075,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-462";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-463";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -25491,6 +25577,7 @@ function endGame(won, title, text){
   resumePlay();
   joyEnd();
   G.phase="end"; G.won=won;
+  if(G.mode!=="adventure")MatchNarration.say(won?"victory":"loss");
   freeRing.visible=false;
   G.painting=false;
   paintMode=false; brushActive=false; syncPaintMode();
@@ -25807,6 +25894,7 @@ function hideSoloFound(hider){
   combatSound("hit",null,.30);
   waterPop(hider,hider.group.position);
   sfxFound();
+  if(G.found<3)MatchNarration.say("found");
   if(G.found>=3){
     const used=Math.round((performance.now()-G.startTime)/1000);
     showToast("全部找到了！",2600);G.endPending=true;
@@ -25968,6 +26056,7 @@ function startSeekerPhase(carryLeft){
   seeker.group.rotation.y=Math.atan2(-entry[0],-entry[1]);
   torchLight.intensity=34;
   sfxDoor();
+  if(G.timeLeft>0)MatchNarration.say("incoming");
   seekerState={ mode:"go", path:findPath(entry[0],entry[1],entry[0]*0.55,entry[1]*0.55), spot:null, wait:0 };
 }
 var seekerState=null;
@@ -26327,6 +26416,7 @@ function caughtBySeeker(reason){
   hidePalette(); $("togglePalette").hidden=true; G.hiddenSpot=null; G.pose=0;
 
   var leftAfter=companionHiders().filter(function(c){ return !c.found; }).length;
+  if(leftAfter>0)MatchNarration.say("caught");
   showToast(leftAfter>0
     ? "被水槍射中了！還剩 "+leftAfter+" 個同伴躲著"
     : "被水槍射中了！",3000);
@@ -30378,7 +30468,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-462）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-463）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -33478,6 +33568,7 @@ function takeSupply(id,now){
 function powerNotice(id,k,previewed=false){
   if(mp.transport==="central"&&mp.isHost)return;
   const self=id===mp.myId;
+  if(self)MatchNarration.say(["shield","speed","fireUp","invisible","heal","grenades"][k]);
   if(self&&k>=4)showToast(POWER_NAMES[k]+"！",950);
   if(k>=4&&!previewed&&!(!self&&concealed(id)&&!duelTeammate(id))){
     const p=duelPos(id);
@@ -33666,6 +33757,7 @@ function duelFinish(ghostWins,reason){
 }
 // 延長賽只改結束時間，保留本局的開戰時間、比分、道具與投擲序號。
 function duelSetOvertime(){
+  if(duel.started&&!duel.overtime)MatchNarration.say("overtime");
   duel.overtime=true;
   mpSetTimeLeft(DUEL_OT_MS/1000,duel.at+DUEL_MS+DUEL_OT_MS);
 }
@@ -33732,6 +33824,7 @@ function duelRevive(id){
     burst(kid.group.position.clone(),[0x53ffdd,0xffffff],24,1.1);
   }
   if(self){
+    if(!duel.overtime)MatchNarration.say("revive");
     hideShots.focus=null;specClear();G.mpFound=false;G.grounded=true;G.climb=false;G.airVX=G.airVZ=G.vy=G.jumpT=0;
     stopInput();moveVel.x=moveVel.z=0;duel.next=0;playerPos.set(x,0,z);
     playerFace=face;camYaw=camYawSm=face-Math.PI;eyeSm=eyeTilt=0;showToast("滿血重生！",900);
@@ -35451,6 +35544,8 @@ function duelReceive(m){
     if(self)G.shakeT=.21;
     if(m.by===mp.myId&&id===m.victim){duel.hitUntil=performance.now()+(blast?360:160);if(!hp)showToast("擊倒！我方 +1",800)}
     if(!hp){
+      if(self)MatchNarration.say("down");
+      else if(m.by===mp.myId&&id===m.victim)MatchNarration.say("kill");
       mp.foundIds[id]=true;
       if(self){G.mpFound=true;G.climb=false;stopInput();resetWaterAim();moveVel.x=moveVel.z=0;specKind="mate";specSnap=true}
       else if(mp.remotes[id])mp.remotes[id].found=true;
@@ -35508,7 +35603,7 @@ function duelTick(dt){
 
   if(duelReady()&&!duel.started){
     document.body.classList.remove("preparing");duel.started=true;
-    if(duelTime()>DUEL_MS-1000)combatSound("go",null,.36);
+    if(duelTime()>DUEL_MS-1000){combatSound("go",null,.36);MatchNarration.say("battle")}
     if(!G.mpFound&&!duel.overtime)showToast("開戰！",800,true);
   }
   if(G.phase==="seekPhase")duelGearTick();
@@ -35583,7 +35678,10 @@ function duelHud(){
       duel.announcedOT=true;
       if(hp)showToast("一人一命",1400);
       combatSound("go",null,.4,1.16);
-    }else if(remaining===60)combatSound("ready",null,.25,.9);
+    }else if(remaining===60){
+      combatSound("ready",null,.25,.9);
+      if(!duel.overtime)MatchNarration.say("minute");
+    }
     if(remaining<=10){
       combatSound("ready",null,remaining<=3 ? .24:.14,1.08+(10-remaining)*.038);
       if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
@@ -35812,6 +35910,7 @@ function mpStartGame(msg){
   syncBrushVisibility();   /* 躲的人一進遊戲就有水彩筆，鬼沒有 */
   renderMpPlayers();
   if(!duel)sfxGiggle();
+  if(!restore&&!duel&&phase0==="hidePhase")MatchNarration.open(G.mpRole==="seeker"?"wait":"hide");
   if(restore&&restore.rejoin) mp.rejoinAt=Date.now();
   mpSaveSession();
   if(!mp.soloBattle&&!(mp.isHost&&mp.transport==="central"))sendPlayerMotion();
@@ -35847,6 +35946,7 @@ function mpSetPhase(phase,timeLeft,endsAt){
   mpSetTimeLeft(isFinite(incomingLeft)?incomingLeft:0,endsAt);
   timeLeft=mp.timeLeft;
   if(phase==="seekPhase"){
+    if(startingSearch&&!G.mpFound&&timeLeft>0)MatchNarration.say(G.mpRole==="seeker"||mpIsSeekerId(mp.myId)?"seek":"incoming");
     /* 找人階段開始不強制收起顏色列，使用者點開的就留著 */
     if(G.mpRole==="seeker"||mpIsSeekerId(mp.myId)){
       G.mpRole="seeker"; G.mode="seek";
@@ -35996,6 +36096,10 @@ function mpOnFound(id,name,by){
   }
   if(r){r.found=true;r.hidden=false;r.foundShown=true}
   if(by===mp.myId)combatSound("hit",null,.30);
+  if(G.phase!=="end"){
+    if(id===mp.myId)MatchNarration.say("caught");
+    else if(by===mp.myId)MatchNarration.say("found");
+  }
   if(id===mp.myId){
     joyEnd();
     G.mpFound=true;
@@ -36051,6 +36155,7 @@ function mpOnEnd(seekerWon,title,text,leaders){
   if(duel){stopCombatAudio();resetWaterAim();clearGrenades();hideBattleRadar();$("battleHUD").hidden=true;$("reviveClock").hidden=true}
   const draw=duel&&seekerWon===null;
   var iWon=!draw&&(G.mpRole==="seeker")===!!seekerWon;
+  MatchNarration.say(draw?"draw":iWon?"victory":"loss");
   $("endTitle").textContent=title;
   $("endText").textContent=text+(draw?"":iWon?" 你贏了！":" 下次再加油！");
   setEndButtons(!mp.soloBattle);
@@ -36631,6 +36736,7 @@ function updateSeeker(dt){
 function updateTimers(dt){
   if(G.mode==="adventure"){HomeRun.tick(dt);return}
   if(window.Chapter?.active&&window.Chapter.tick(dt))return;
+  MatchNarration.start();
   if(duel){duelTick(dt);return;}
   if(G.multi){ mpUpdateTimers(dt); return; }
   gRefreshTimeLeft(); /* 單人跳出/背景時間也照實際時間走（手動暫停除外，見 resumePlay） */
@@ -37213,6 +37319,7 @@ function settings(){
   $("optionHelp").open=false;
   $("optionNote").querySelector("details[open]")?.removeAttribute("open");
   window.HomeRunNarration?.stop();
+  MatchNarration.stop();
   $("options").hidden=false;$("optionTitle").textContent=paused?"已暫停 · 遊戲設定":"遊戲設定 · 多人遊戲仍在進行";
   mpShowNetwork();
   if(G.mode==="adventure")HomeRun.help($("optionNote"));
@@ -38001,16 +38108,16 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-462" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-462" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-462" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-462" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-462">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-462" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-462" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-462" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-463" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-463" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-463" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-463" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-463">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-463" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-463" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-463" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-462" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-463" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -38019,7 +38126,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-462";
+  var BUILD="1219-463";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

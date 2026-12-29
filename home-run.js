@@ -12,43 +12,9 @@
   // A single narrator across the solo and co-op scenes. Keep at most one
   // timely follow-up. A delayed mobile decoder must never speak in a new level.
   const voice=window.HomeRunNarration=(()=>{
-    let current=null,pending=null;
-    function audible(r){
-      return r===level&&r?.enhanced&&!r.preview&&soundOn&&window.runVoiceEnabled()&&
-        !paused&&!document.hidden&&$("options").hidden&&audioCtx?.state==="running";
-    }
-    function stop(){
-      const source=current?.source;
-      current=pending=null;
-      if(!source)return;
-      source.onended=null;
-      try{source.stop()}catch{}
-      source.disconnect();
-    }
-    function next(cue){
-      cue.source?.disconnect();
-      if(current!==cue)return;
-      const queued=pending;
-      current=pending=null;
-      if(queued&&performance.now()<queued.until&&audible(queued.level))play(queued);
-    }
-    async function play(cue){
-      current=cue;
-      const ctx=audioCtx,pack=window.GameAssets.narration;
-      try{
-        const [start,length]=pack.clips[cue.id];
-        const bytes=await pack.audio.slice(start,start+length,"audio/mpeg").arrayBuffer();
-        if(current!==cue)return;
-        const buffer=await ctx.decodeAudioData(bytes);
-        if(current!==cue||ctx!==audioCtx||!audible(cue.level)||performance.now()>cue.until)return next(cue);
-        const source=cue.source=ctx.createBufferSource();
-        source.buffer=buffer;
-        source.connect(soundOutput(ctx,"motion"));
-        source.onended=()=>next(cue);
-        window.DetailAudio?.duck?.(.39,buffer.duration);
-        source.start();
-      }catch{next(cue)} // The on-screen hints still work without an audio decoder.
-    }
+    const audible=r=>r===level&&r?.enhanced&&!r.preview&&voiceReady();
+    const channel=createGameNarrator(audible);
+    const {stop}=channel;
     function say(id){
       const r=level;
       if(!audible(r))return;
@@ -56,11 +22,11 @@
       if(id==="win")id=!r.branch?"finish":r.number===last?"final":"win";
       if(!window.GameAssets?.narration?.clips[id])return;
       // A warning only makes sense on impact. Never queue it after instructions.
-      if(id==="bump"&&current)return;
+      if(id==="bump"&&channel.current)return;
       // Never play a delayed request for missing relics after the portal opens.
-      if(id==="portal"&&(current?.id==="findKeys"||pending?.id==="findKeys")){
-        if(current?.id==="findKeys")stop();
-        else pending=null;
+      if(id==="portal"&&(channel.current?.id==="findKeys"||channel.pending?.id==="findKeys")){
+        if(channel.current?.id==="findKeys")stop();
+        else channel.pending=null;
       }
       const priority=result?5:id==="boss"||id==="defeat"?4:
         id.startsWith("map")||id==="portal"||id==="bonus"||id==="findKeys"||id==="guideGate"?3:
@@ -72,18 +38,15 @@
         history.set(id,now);
       }
       const cue={id,level:r,priority,until:now+(id==="bump"?900:4500)};
-      if(current){
-        if(priority>=4||priority>current.priority&&priority>=3)stop();
+      if(channel.current){
+        if(priority>=4||priority>channel.current.priority&&priority>=3)stop();
         else{
-          if((current.priority<4||priority===3&&r.branch&&current.priority===4)&&(!pending||priority>=pending.priority))pending=cue;
+          if((channel.current.priority<4||priority===3&&r.branch&&channel.current.priority===4)&&(!channel.pending||priority>=channel.pending.priority))channel.pending=cue;
           return;
         }
       }
-      play(cue);
+      channel.play(cue);
     }
-    window.addEventListener("runvoicechange",stop);
-    window.addEventListener("pagehide",stop);
-    document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
     return {say,stop};
   })();
   function tip(message,seconds=2){

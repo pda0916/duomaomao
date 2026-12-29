@@ -229,11 +229,14 @@ async function main() {
       }finally{await ctx.close()}
       return decoded;
     });
-    assert.equal(narration.length,42,"expected all 42 offline narration clips");
+    assert.equal(narration.length,61,"expected all 61 offline narration clips");
+    for(const id of ["hide","wait","seek","incoming","found","caught","battle","kill","down","revive",
+        "minute","overtime","shield","speed","fireUp","invisible","heal","grenades","victory","loss","draw"])
+      assert(narration.includes(id),"missing match narration "+id);
     assert(narration.includes("bump"),"missing hit warning");
     for(const id of ["ten","guideGate","findKeys"])assert(narration.includes(id),"missing portal narration "+id);
     for(let i=1;i<=20;i++)assert(narration.includes("map"+i),"missing narration for map "+i);
-    console.log("PASS fresh offline tab decoded all 42 narration clips including maps 1–20");
+    console.log("PASS fresh offline tab decoded all 61 narration clips including maps 1–20");
 
     // Exercise the same user gesture, lazy scripts and audio graph as a phone.
     await fresh.evaluate(()=>localStorage.setItem("hideSeekName","旁白測試"));
@@ -268,7 +271,39 @@ async function main() {
         $("resumeGame").click();
         HomeRunNarration.say("boss");
         await new Promise(res=>setTimeout(res,120));
-        return [intro,stopped.length,started.length,runVoiceEnabled()];
+        const observations=[intro,stopped.length,started.length,runVoiceEnabled()];
+        goMenu();
+        startHide();
+        window.MapIntro?.stop();
+        updateTimers(.016);
+        await new Promise(res=>setTimeout(res,120));
+        observations.push(started.length);
+        settings();
+        $("runVoice").click();
+        $("resumeGame").click();
+        startSeekerPhase();
+        for(let i=0;started.length<2&&i<100;i++)await new Promise(res=>setTimeout(res,25));
+        observations.push(started.length);
+        goMenu();
+        observations.push(stopped.length);
+        startSoloBattle(false,"home");
+        window.MapIntro?.stop();
+        duel.at=mpHostNow()-50;
+        duelTick(.016);
+        for(let i=0;started.length<3&&i<100;i++)await new Promise(res=>setTimeout(res,25));
+        observations.push(started.length);
+        MatchNarration.say("kill");
+        MatchNarration.say("heal");
+        await new Promise(res=>setTimeout(res,120));
+        observations.push(started.length);
+        settings();
+        observations.push(stopped.length);
+        $("resumeGame").click();
+        MatchNarration.say("minute");
+        goMenu();
+        await new Promise(res=>setTimeout(res,140));
+        observations.push(started.length);
+        return observations;
       }finally{
         ctx.decodeAudioData=decode;
         AudioBufferSourceNode.prototype.start=original;
@@ -276,8 +311,8 @@ async function main() {
         goMenu();
       }
     });
-    assert.deepEqual(played,[1,1,1,false],"offline opening, stop on settings and muted cues");
-    console.log("PASS offline narration playback and mute");
+    assert.deepEqual(played,[1,1,1,false,1,2,2,3,3,3,3],"opening, shared mute, unmute, cooldown and stale playback");
+    console.log("PASS offline narration playback, mode switches, mute, priority and late decoding for all three games");
 
     // 確認含版號及不含版號的請求皆拿到原檔。
     for (const file of assets) {
