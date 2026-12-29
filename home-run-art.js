@@ -920,7 +920,7 @@
     source.updateWorldMatrix(true,true);
     const local=source.matrixWorld.clone().invert(),transform=new T.Matrix4();
     source.traverse(o=>{
-      if(!o.isMesh||o.userData.runClockRotor||Array.isArray(o.material))return;
+      if(!o.isMesh||o.userData.displayOnly||o.userData.runClockRotor||Array.isArray(o.material))return;
       const m=o.material;
       if(m.transparent&&!m.depthWrite&&o.geometry.type==="PlaneGeometry")return;
       let bone;
@@ -1322,7 +1322,7 @@
     return close;
   }
   // Roaming guardian models
-  // Stage guardians 1–10. Every piece is baked into the body or a swinging arm.
+  // Stage guardians 1–9. Every piece is baked into the body or a swinging arm.
   function guardianFirst(n,body,left,right){
     const B=body,ink=0x191935,cream=0xfff2ce,white=0xffffff,gold=0xffbf27,red=0xf33445;
     function ball(k,c,x,y,z,w,h=w,d=w,angle=0,segments=12){
@@ -1470,31 +1470,32 @@
       right.add(new T.TorusGeometry(.099,.024,6,16),gold,.477,1.128,.21);
       disk(right,0xff6837,.477,1.128,.21,.062,.046);
     }else if(n===5){
-      // Watermelon armour, seed freckles and a take-away juice with straw.
-      const peel=0x19844a,mintGreen=0x95eb69,fruit=0xff4959;
-      boots(peel,peel);arms(peel,mintGreen,cream);
-      ball(B,peel,0,.494,0,.332,.335,.274);
-      for(const x of [-.16,0,.16])ball(B,mintGreen,x,.469,x===0?.272:.231,.036,.208,.024,-x*.7);
-      B.cylinder(ink,0,.372,0,.324,.081,16);
-      gem(B,gold,0,.372,.327,.083,.08);
-      ball(B,peel,0,1.004,0,.447,.387,.35,0,18);
-      pair(s=>{
-        for(let j=0;j<2;j++)bar(B,j?mintGreen:peel,s*(.36+j*.018),.893-j*.099,-.01,.186,.092,.434,s*.16);
+      // 西瓜伯 retains the exact stall features, scaled up from the face centre.
+      const size=1.4,skin=0xffbd87,shirt=0x27674d,fruit=0xff3756;
+      const Y=y=>1.029+(y-1.21)*size,Z=z=>(z+.22)*size;
+      function oval(x,y,z,w,h,d,c){
+        B.add(new T.SphereGeometry(1,14,10).scale(w*size,h*size,d*size),c,x*size,Y(y),Z(z));
+      }
+      yangmeiVendorHead(false,(x,y,z,r,c,a=1,b=1,d=1)=>oval(x,y,z,r*a,r*b,r*d,c),
+        oval,(x,y,z,r,h,c)=>B.cylinder(c,x*size,Y(y),Z(z),r*size,h*size,12));
+      boots(ink,0x303447);
+      B.cylinder(shirt,0,.515,0,.281,.543,16);
+      pair((s,k)=>{
+        ball(k,0x277b59,s*.329,.637,.007,.128,.139,.143,s*.29);
+        ball(k,skin,s*.393,.497,.046,.095,.162,.099,s*.41);
+        ball(k,skin,s*.447,.384,.136,.115,.11,.119);
+        disk(B,gold,s*.125,.626,.252,.021,.024,8);
       });
-      ball(B,cream,0,1.022,.19,.388,.316,.184,0,18);
-      ball(B,fruit,0,1.024,.214,.355,.285,.177,0,18);
-      pair(s=>{
-        eye(s,.136,1.017,.379,.039,.053);
-        bar(B,ink,s*.132,1.086,.38,.145,.021,.026,s*.27);
-        for(let j=0;j<2;j++)ball(B,ink,s*(.207+.051*j),.939+.035*j,.346-.015*j,.015,.032,.012,-s*.32,8);
-      });
-      ball(B,ink,0,.931,.385,.059,.032,.014);
-      ball(B,peel,0,1.39,0,.032,.091,.032,-.34);
-      ball(B,mintGreen,.087,1.417,0,.092,.039,.065,.28);
-      post(right,fruit,.466,.519,.248,.102,.079,.336);
-      right.cylinder(cream,.466,.685,.248,.112,.046);
-      bar(right,peel,.509,.789,.248,.029,.218,.029,-.24);
-      for(const dx of [-.036,.027])disk(right,ink,.466+dx,.503,.331,.016,.022,8);
+      // A whole striped melon in one hand, a fresh cup in the other.
+      ball(left,0x83bb43,-.449,.515,.249,.169,.179,.169,0,20);
+      for(let i=0;i<10;i++){
+        const stripe=new T.SphereGeometry(.172,2,12,i*pi/5,.27).scale(1,1.06,1);
+        left.add(stripe,0x116039,-.449,.515,.249);
+      }
+      right.cylinder(fruit,.459,.529,.232,.109,.336);
+      right.cylinder(0xffedba,.459,.704,.232,.118,.038);
+      bar(right,0x21b47e,.445,.8,.232,.029,.179,.029,.15);
+      for(const dx of [-.036,.027])disk(right,ink,.459+dx,.499,.334,.016,.022,8);
     }else if(n===6){
       // Twin brass bells, a wind-up key and eyebrows made of clock hands.
       const brass=0xed963c,bronze=0x743e32,coat=0x27616e;
@@ -1605,373 +1606,6 @@
       right.add(new T.DodecahedronGeometry(.146),basalt,.468,.791,.228);
       right.cylinder(flame,.468,.791,.228,.155,.056);
       post(right,steel,.468,.965,.228,0,.074,.151,6);
-    }else{
-      // A shadow mage wearing a tilted orbital brim. The staff holds an hourglass.
-      const violet=0x783dc5,night=0x30265f,lilac=0xb886ff;
-      boots(ink,night);arms(violet,night,gold);
-      post(B,violet,0,.478,0,.198,.329,.619);
-      post(B,gold,0,.207,0,.333,.349,.049);
-      post(B,night,0,.649,0,.348,.198,.202);
-      gem(B,lilac,0,.577,.29,.078,.106);
-      ball(B,night,0,.863,0,.341,.307,.322);
-      ball(B,ink,0,.864,.144,.286,.238,.195);
-      pair(s=>eye(s,.112,.881,.327,.041,.074,0x55f9fb));
-      B.add(new T.CylinderGeometry(.5,.487,.065,22).rotateZ(.098),violet,0,1.041,0);
-      B.add(new T.CylinderGeometry(.047,.366,.388,14).rotateZ(-.282),violet,.041,1.241,0);
-      B.add(new T.TorusGeometry(.337,.025,6,22).rotateX(pi/2+.124),gold,0,1.099,0);
-      B.add(new T.TorusGeometry(.409,.014,5,22).rotateX(pi/2-.21).rotateZ(-.231),lilac,0,1.204,0);
-      gem(B,gold,.101,1.418,0,.064,.091);
-      gem(B,gold,-.361,1.244,.205,.055,.076);
-      right.cylinder(gold,.491,.421,.225,.025,.753);
-      for(const s of [-1,1]){
-        right.cylinder(gold,.491,.932+s*.143,.225,.112,.04);
-        post(right,0x75ecff,.491,.932+s*.062,.225,s<0?.014:.09,s<0?.09:.014,.125);
-      }
-      right.cylinder(lilac,.491,.932,.225,.044,.034);
-    }
-  }
-
-  // Three baked meshes per guardian. The arm kits use the same coordinates
-  // as the body until the shoulder pivots are applied.
-  function guardianLast(n,body,left,right){
-    let k=body;
-    const ink=0x191539,ivory=0xfff6da,gold=0xffbf3c,aqua=0x44f4ff,red=0xe53143;
-    function both(draw){for(const s of [-1,1])draw(s)}
-    function arms(draw){
-      both(s=>{k=s<0?left:right;draw(s)});
-      k=body;
-    }
-    function oval(c,x,y,z,w,h=w,d=w,turn=0,seg=10){
-      k.add(new T.SphereGeometry(1,seg,Math.ceil(seg*.56)).scale(w,h,d).rotateZ(turn),c,x,y,z);
-    }
-    function bar(c,x,y,z,w,h,d,turn=0){
-      k.add(new T.BoxGeometry(w,h,d).rotateZ(turn),c,x,y,z);
-    }
-    function rod(c,a,b,r,q=r,m=9){
-      const v=new T.Vector3(...a),axis=new T.Vector3(...b).sub(v),p=v.addScaledVector(axis,.5);
-      const g=new T.CylinderGeometry(q,r,axis.length(),m);
-      g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis.normalize()));
-      k.add(g,c,p.x,p.y,p.z);
-    }
-    function curve(c,r,...points){
-      const path=new T.CatmullRomCurve3(points.map(a=>new T.Vector3(...a)));
-      k.add(new T.TubeGeometry(path,points.length*2,r,6,false),c,0,0,0);
-    }
-    function ring(c,x,y,z,r,t,tilt=0){
-      k.add(new T.TorusGeometry(r,t,6,22).rotateX(tilt),c,x,y,z);
-    }
-    function stone(c,x,y,z,r){
-      k.add(new T.OctahedronGeometry(r).scale(.85,1.27,.67),c,x,y,z);
-    }
-    function gaze(s,x,y,z,r,color=ivory){
-      oval(color,s*x,y,z,r,r*1.16,r*.59,-s*.24);
-      oval(ink,s*(x-r*.08),y-r*.08,z+r*.42,r*.6,r*.85,r*.33);
-      oval(0xffffff,s*(x-r*.08)-r*.16,y+r*.26,z+r*.746,r*.194,r*.215,r*.105,0,7);
-    }
-    function suit(c,shoes,trim){
-      both(s=>{
-        rod(c,[s*.13,.07,0],[s*.1,.36,0],.102,.125);
-        oval(shoes,s*.147,.099,.051,.137,.101,.17);
-        oval(trim,s*.147,.05,.049,.137,.042,.17);
-      });
-      oval(c,0,.46,0,.305,.325,.237,0,14);
-      rod(trim,[0,.325,0],[0,.38,0],.279,.292,15);
-    }
-    function sleeve(s,c,trim,hand){
-      rod(c,[s*.27,.679,0],[s*.445,.448,.098],.131,.093);
-      rod(trim,[s*.394,.512,.074],[s*.433,.455,.105],.134,.13);
-      oval(hand,s*.454,.392,.14,.122,.128,.133);
-    }
-    if(n===11){ // 光盾甲蟲
-      const blue=0x2652ba;
-      suit(blue,ivory,ink);
-      both(s=>{
-        oval(blue,s*.19,.654,-.16,.218,.388,.159,s*.29);
-        bar(ivory,s*.145,.602,.198,.288,.14,.09,s*.39);
-        oval(ivory,s*.282,.955,0,.11,.165,.159);
-      });
-      stone(aqua,0,.543,.264,.103);
-      oval(blue,0,1.006,0,.357,.307,.288,0,16);
-      k.box(ink,0,.99,.216,.6,.221,.199,.092);
-      both(s=>bar(aqua,s*.132,.995,.317,.18,.06,.028,s*.29));
-      rod(ivory,[0,1.071,.286],[0,1.416,.217],.1,.049);
-      both(s=>rod(aqua,[0,1.36,.226],[s*.106,1.499,.226],.049,.008));
-      arms(s=>{
-        sleeve(s,blue,aqua,ink);
-        k.box(ivory,s*.389,.652,.011,.292,.233,.308,.062);
-        if(s<0){
-          for(const [c,z,r] of [[blue,.27,.285],[aqua,.303,.25],[ink,.332,.204]])
-            rod(c,[-.432,.46,z],[-.432,.46,z+.038],r,r,6);
-          stone(aqua,-.432,.46,.371,.132);
-        }else{
-          rod(ivory,[.447,.411,.113],[.447,.411,.38],.156,.12);
-          ring(ink,.447,.411,.38,.096,.028);
-          oval(aqua,.447,.411,.381,.08,.08,.032);
-        }
-      });
-    }else if(n===12){ // 路霸犬長
-      const amber=0xffae20,tan=0xc37643;
-      suit(amber,ink,ivory);
-      bar(ink,0,.525,.24,.116,.25,.041);
-      [red,amber,0x47f285].forEach((c,i)=>oval(c,0,.602-i*.078,.266,.03));
-      oval(tan,0,.936,0,.365,.306,.282,0,16);
-      both(s=>{
-        oval(0x653435,s*.356,.953,-.027,.104,.204,.137,s*.21);
-        gaze(s,.138,.973,.248,.079);
-        oval(ivory,s*.083,.811,.274,.131,.099,.116);
-        rod(ivory,[s*.165,.733,.32],[s*.168,.846,.354],.04,0);
-      });
-      oval(ink,0,.879,.362,.087,.055,.051);
-      oval(amber,0,1.168,0,.386,.207,.305);
-      oval(amber,0,1.122,.075,.442,.044,.385);
-      bar(ivory,0,1.227,.266,.135,.047,.029);
-      bar(ivory,0,1.227,.266,.047,.135,.029);
-      k.cylinder(ink,0,1.36,0,.114,.045);
-      oval(red,0,1.399,0,.078,.083,.078);
-      arms(s=>{
-        sleeve(s,tan,amber,ink);
-        if(s<0){
-          bar(ink,-.454,.472,.274,.289,.043,.232);
-          rod(0xff4a17,[-.454,.49,.274],[-.525,.892,.274],.135,.023);
-          rod(ivory,[-.477,.621,.274],[-.491,.696,.274],.105,.083);
-        }else{
-          bar(ink,.466,.515,.213,.049,.53,.049);
-          rod(red,[.466,.78,.206],[.466,.78,.268],.165,.165,8);
-          bar(ivory,.466,.78,.271,.219,.058,.014);
-        }
-      });
-    }else if(n===13){ // 銀河水母
-      const violet=0x773de7,pink=0xff82c8;
-      for(let j=-2;j<=2;j++){
-        const x=j*.113,z=j%2?.088:-.06;
-        curve(j%2?pink:violet,.044,[x,.572,z],[x-.048,.357,z],[x+.056,.196,z],[x+.037,.074,z+.078]);
-        oval(aqua,x+.037,.067,z+.078,.061);
-      }
-      oval(ink,0,.704,0,.32,.39,.255);
-      both(s=>{
-        oval(aqua,s*.125,.736,.237,.052,.086,.033);
-        oval(pink,s*.19,.638,.203,.054,.019,.023);
-      });
-      stone(pink,0,.491,.226,.074);
-      oval(violet,0,1.026,0,.46,.365,.353,0,16);
-      ring(aqua,0,.956,0,.43,.048,pi/2);
-      k.add(new T.TorusGeometry(.552,.02,6,28).rotateX(pi/2).rotateZ(.365),pink,0,1.066,0);
-      both(s=>{
-        stone(ivory,s*.192,1.181,.29,.063);
-        oval(s<0?gold:aqua,s*.516,1.066+s*.196,0,.067);
-      });
-      stone(aqua,0,1.195,.326,.093);
-      arms(s=>{
-        curve(violet,.066,[s*.246,.647,0],[s*.411,.575,.056],[s*.526,.319,.05],[s*.457,.237,.177]);
-        oval(pink,s*.466,.262,.141,.086);
-        stone(aqua,s*.452,.18,.228,.103);
-      });
-    }else if(n===14){ // 荊棘鹿王
-      const jade=0x16704d,lime=0x9ce543;
-      suit(0x8b4f32,jade,gold);
-      both(s=>{
-        for(let j=0;j<3;j++)oval(j%2?jade:lime,s*(.082+.09*j),.539+.044*j,.221-.038*j,.084,.177,.061,s*(.3+j*.35));
-        const tip=[s*.424,1.327,-.04];
-        rod(0x75331a,[s*.172,1.09,0],tip,.066,.031);
-        rod(0x75331a,[s*.32,1.213,-.019],[s*.294,1.429,-.03],.049,.01);
-        rod(0x75331a,tip,[s*.467,1.453,-.017],.031,.005);
-        oval(lime,s*.427,1.335,-.04,.058,.116,.055,-s*1.2);
-        oval(jade,s*.305,1.007,0,.163,.079,.083,s*.45);
-      });
-      oval(0xcc7e40,0,.934,0,.326,.315,.263,0,14);
-      both(s=>gaze(s,.142,.953,.23,.082,lime));
-      oval(ivory,0,.798,.235,.139,.092,.091);
-      oval(ink,0,.826,.319,.046,.034,.028);
-      for(let j=0;j<6;j++){
-        const a=j*pi/3;
-        oval(0xff5675,.103*Math.sin(a),1.22+.103*Math.cos(a),.179,.068,.104,.062,-a);
-      }
-      stone(gold,0,1.222,.249,.093);
-      arms(s=>{
-        sleeve(s,jade,gold,0x683f2a);
-        both(a=>oval(a<0?lime:jade,s*(.438+a*.055),.4,.216,.061,.157,.046,a*.47));
-        stone(0x43ffbd,s*.45,.398,.276,.073);
-      });
-    }else if(n===15){ // 深海船長
-      const coral=0xea4966,sea=0x263571;
-      for(let j=-2;j<=2;j++){
-        const x=.135*j,z=j%2?.121:-.053;
-        curve(coral,.078,[x*.72,.402,0],[x,.116,z],[x*1.27,.084,z+.104],[x*1.32,.157,z+.159]);
-      }
-      rod(sea,[0,.198,0],[0,.71,0],.354,.281,14);
-      both(s=>bar(gold,s*.077,.43,.288,.132,.045,.042,s*.3));
-      oval(coral,0,.867,0,.378,.354,.303,0,16);
-      gaze(-1,.145,.898,.269,.088);
-      oval(ink,.152,.915,.262,.115,.114,.055);
-      bar(ink,.105,.998,.265,.496,.048,.046,.42);
-      ring(0xff9875,0,.745,.329,.078,.04);
-      oval(ink,0,.745,.32,.062,.062,.019);
-      oval(sea,0,1.198,-.037,.342,.215,.232);
-      for(const [c,dy] of [[gold,.05],[ink,0]])
-        curve(c,.063,[-.428,1.255+dy,.116],[-.224,1.141+dy,.198],[0,1.181+dy,.215],[.224,1.141+dy,.198],[.428,1.255+dy,.116]);
-      stone(gold,0,1.29,.229,.092);
-      arms(s=>{
-        sleeve(s,sea,gold,coral);
-        oval(gold,s*.36,.697,.028,.158,.061,.148);
-        if(s<0){
-          ring(ivory,-.49,.676,.298,.059,.026);
-          bar(ivory,-.49,.423,.298,.064,.425,.065);
-          bar(ivory,-.49,.543,.298,.252,.052,.053);
-          curve(ivory,.039,[-.658,.358,.298],[-.49,.212,.298],[-.322,.358,.298]);
-        }else curve(coral,.062,[.457,.427,.104],[.556,.357,.197],[.562,.516,.228]);
-      });
-    }else if(n===16){ // 烈拳虎王
-      const orange=0xff8925,blue=0x2455c7;
-      suit(ivory,orange,ink);
-      both(s=>{
-        oval(ink,s*.27,1.205,0,.129,.14,.092);
-        oval(orange,s*.27,1.205,.047,.095,.103,.078);
-        bar(blue,s*.099,.561,.218,.084,.314,.062,-s*.74);
-        bar(ink,s*.049,.286,.291,.059,.201,.043,s*.4);
-      });
-      oval(orange,0,.974,0,.383,.329,.303,0,16);
-      both(s=>{
-        gaze(s,.153,.978,.27,.079);
-        bar(ink,s*.16,1.041,.305,.178,.046,.025,s*.28);
-        oval(ivory,s*.082,.82,.262,.123,.094,.085);
-        for(const y of [.83,.932])
-          rod(ink,[s*.346,y,-.01],[s*.236,y-.022,.238],.049,.003);
-      });
-      oval(ink,0,.889,.335,.06,.04,.029);
-      rod(blue,[0,1.1,0],[0,1.198,0],.367,.308,18);
-      stone(gold,0,1.147,.342,.062);
-      for(let i=0;i<3;i++)rod(ink,[(i-1)*.112,1.26,.084],[(i-1)*.1,1.194,.238],.039,.004);
-      arms(s=>{
-        rod(orange,[s*.241,.673,0],[s*.43,.457,.102],.136,.109);
-        k.cylinder(gold,s*.45,.384,.193,.141,.087);
-        k.box(red,s*.464,.543,.249,.319,.282,.291,.102);
-        oval(red,s*.339,.5,.332,.076,.099,.075);
-        bar(ivory,s*.46,.535,.395,.106,.045,.019,-s*.38);
-      });
-    }else if(n===17){ // 日輪神鴞
-      const sky=0x008eb0;
-      ring(gold,0,.929,-.218,.46,.039);
-      for(let j=-3;j<=3;j++){
-        const a=j*.465;
-        rod(gold,[.45*Math.sin(a),.929+.45*Math.cos(a),-.218],[.567*Math.sin(a),.929+.567*Math.cos(a),-.218],.068,0,5);
-      }
-      oval(ivory,0,.473,0,.325,.415,.25,0,14);
-      both(s=>{
-        oval(gold,s*.131,.077,.075,.109,.074,.157);
-        oval(sky,s*.153,.561,.184,.081,.207,.066,-s*.945);
-      });
-      stone(gold,0,.46,.269,.109);
-      oval(ivory,0,.931,0,.369,.31,.283,0,14);
-      both(s=>{
-        oval(ink,s*.151,.937,.226,.156,.166,.07);
-        ring(gold,s*.151,.937,.275,.137,.021);
-        gaze(s,.151,.94,.296,.092,aqua);
-        oval(ivory,s*.203,1.106,.248,.215,.048,.073,s*.435);
-      });
-      stone(gold,0,.836,.313,.081);
-      stone(sky,0,1.174,.23,.081);
-      arms(s=>{
-        oval(gold,s*.343,.651,0,.124,.103,.149);
-        for(let i=0;i<3;i++)
-          oval(i===1?sky:ivory,s*(.345+i*.105),.415+i*.059,.06-i*.05,.085,.257,.107,s*(.18+i*.2));
-      });
-    }else if(n===18){ // 黑鑽拍賣官
-      const plum=0x552582,jade=0x19e0a4;
-      suit(plum,ink,ink);
-      bar(ivory,0,.533,.211,.208,.215,.049,pi/4);
-      both(s=>{
-        oval(jade,s*.084,.587,.243,.089,.055,.036,s*.21);
-        oval(ink,s*.234,.68,-.111,.114,.391,.135,-s*.233);
-      });
-      stone(gold,0,.583,.29,.041);
-      oval(ink,0,.9,0,.335,.29,.275,0,14);
-      both(s=>gaze(s,.14,.943,.241,.076,jade));
-      ring(gold,-.14,.945,.282,.113,.014);
-      curve(gold,.009,[-.232,.891,.273],[-.295,.718,.207],[-.187,.617,.167]);
-      rod(gold,[0,.841,.231],[0,.728,.469],.115,.01,6);
-      k.cylinder(ink,0,1.112,0,.39,.053,20);
-      rod(ink,[0,1.108,0],[0,1.436,0],.206,.247,16);
-      k.cylinder(jade,0,1.208,0,.229,.085,16);
-      stone(gold,0,1.215,.23,.06);
-      arms(s=>{
-        sleeve(s,plum,jade,ink);
-        if(s>0){
-          rod(0x88522d,[.404,.244,.236],[.537,.836,.236],.034);
-          rod(0xab5224,[.364,.865,.236],[.695,.791,.236],.104);
-          for(const x of [.405,.652])
-            rod(gold,[x,.946-x*.219,.236],[x+.04,.937-x*.219,.236],.12);
-        }else{
-          k.cylinder(gold,-.448,.501,.201,.144,.039);
-          stone(jade,-.448,.672,.201,.126);
-        }
-      });
-    }else if(n===19){ // 蒸汽犀牛
-      const iron=0x526188,copper=0xd96832;
-      k.box(ink,0,.356,0,.584,.431,.484,.068);
-      both(s=>{
-        for(const z of [-.159,.148]){
-          rod(copper,[s*.168,.14,z],[s*.316,.14,z],.139,.139,12);
-          rod(gold,[s*.302,.14,z],[s*.334,.14,z],.055);
-        }
-        oval(iron,s*.292,1.036,-.039,.077,.189,.072,-s*.565);
-        k.cylinder(ink,s*.254,1.108,-.219,.082,.47);
-        k.cylinder(copper,s*.254,1.331,-.219,.102,.071);
-        oval(ivory,s*.269,1.416,-.227,.062,.067,.065);
-      });
-      for(let x=-2;x<=2;x++)bar(copper,x*.097,.192,.243,.053,.199,.065);
-      ring(copper,0,.438,.255,.121,.03);
-      oval(gold,0,.438,.252,.105,.105,.038);
-      oval(iron,0,.87,0,.351,.3,.279,0,14);
-      both(s=>gaze(s,.166,.924,.244,.079));
-      oval(0x8496b9,0,.764,.25,.234,.153,.177);
-      both(s=>oval(ink,s*.091,.741,.408,.032,.043,.015));
-      rod(ivory,[0,.837,.337],[0,1.13,.458],.086,0);
-      rod(ink,[0,1.058,0],[0,1.261,0],.277,.339,16);
-      k.cylinder(copper,0,1.125,0,.311,.061,16);
-      oval(ink,0,1.087,.171,.328,.032,.195);
-      stone(gold,0,1.176,.316,.061);
-      arms(s=>{
-        sleeve(s,iron,ink,copper);
-        k.box(copper,s*.44,.387,.153,.298,.253,.267,.054);
-        for(let j=-1;j<=1;j++)bar(ink,s*.44+j*.067,.396,.29,.041,.142,.027);
-      });
-    }else if(n===20){ // 月蝕狐后
-      const lilac=0xb885ff,plum=0x55218d,rose=0xf92c72;
-      for(let j=-2;j<=2;j++){
-        const a=j*.489,x=.503*Math.sin(a),y=.44+.475*Math.cos(a);
-        oval(j%2?plum:rose,x,y,-.32,.134,.338,.129,-a);
-        rod(lilac,[x+.171*Math.sin(a),y+.171*Math.cos(a),-.32],
-          [x+.384*Math.sin(a),y+.384*Math.cos(a),-.32],.117,0);
-      }
-      rod(plum,[0,.044,0],[0,.74,0],.337,.191,14);
-      k.cylinder(gold,0,.041,0,.348,.053,14);
-      k.cylinder(rose,0,.427,0,.267,.117,14);
-      stone(gold,0,.432,.267,.074);
-      both(s=>{
-        rod(ivory,[s*.211,1.109,0],[s*.365,1.479,-.013],.142,.004,6);
-        rod(rose,[s*.224,1.137,.103],[s*.353,1.416,.023],.077,0,6);
-      });
-      oval(ivory,0,.963,0,.359,.324,.281,0,16);
-      both(s=>{
-        oval(rose,s*.174,.978,.237,.147,.059,.046,s*.432);
-        oval(ink,s*.153,.969,.271,.103,.038,.026,s*.426);
-        oval(gold,s*.146,.969,.298,.019,.031,.012);
-        bar(rose,s*.207,.876,.223,.11,.028,.019,s*.372);
-        stone(gold,s*.334,.827,.078,.058);
-        oval(rose,s*.334,.742,.078,.025,.048,.025);
-      });
-      stone(rose,0,1.14,.24,.061);
-      oval(ink,0,.84,.267,.038,.024,.02);
-      arms(s=>{
-        sleeve(s,plum,gold,ink);
-        const x=s*.414;
-        for(let j=-3;j<=3;j++){
-          const a=j*.297+s*.166;
-          bar(j%2?rose:plum,x+.155*Math.sin(a),.484+.155*Math.cos(a),.305,.111,.314,.025,-a);
-          bar(gold,x+.284*Math.sin(a),.484+.284*Math.cos(a),.324,.106,.031,.021,-a);
-        }
-        stone(gold,x,.484,.342,.046);
-      });
     }
   }
 
@@ -1979,7 +1613,7 @@
   // shoulders so that a charge can be read even with the effects turned off.
   function guardian(n){
     const body=kit(),left=kit(),right=kit();
-    (n<=10?guardianFirst:guardianLast)(n,body,left,right);
+    guardianFirst(n,body,left,right);
     const root=new T.Group(),model=body.finish(new T.Group());
     root.add(model);
     function arm(part,x){

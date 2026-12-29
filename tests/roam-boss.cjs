@@ -52,6 +52,14 @@ async function run(){
         }
         check(r.number===n&&currentBase===runSoloData.courses[n][0]&&b,'missing stage or guardian')
         const {kind,move,power}=b.spec
+        if(n>=10){
+          const [name,,id]=window.runBosses[n]
+          const display=r.world.home.getObjectByProperty('uuid',b.obj.uuid)
+          check(b.name===name&&b.obj.userData.runFigure===id&&!display,'wrong figure or reused display object')
+          check(b.hasStep&&b.glow.length>0&&b.obj.children.some(m=>m.userData.bossJoint&&!m.userData.bossJoint.step),'missing pose rig')
+          const size=new THREE.Box3().setFromObject(b.obj,true).getSize(new THREE.Vector3())
+          check(size.y>1.5&&size.y<1.95&&size.x>.3&&size.z>.18,'invalid figurine dimensions '+size.toArray())
+        }
         // Isolate the encounter. Find a clear patch of real floor large enough
         // for the avatar, the water shot and a charging guardian.
         function lane(){

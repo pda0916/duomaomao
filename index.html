@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-453" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-454" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-453">
+<meta name="build-version" content="1219-454">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-453","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-454","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-453").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-454").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1636,7 +1636,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-453</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-454</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -10722,8 +10722,9 @@ function buildVale(){
       ctx.fillStyle="white";ctx.font="bold 46px sans-serif";ctx.fillText(p.name,112,104);
     });
     let pm=add(turn,new THREE.Mesh(new THREE.PlaneGeometry(1.7,.425),new THREE.MeshBasicMaterial({map:plate})),0,-.2,2.14);
-    pm.rotation.x=-.18;pm.userData.noCollider=true;
-    bx(turn,0,-.42,2.1,1.8,.1,.08,GOLD).userData.noCollider=true;
+    pm.rotation.x=-.18;pm.userData.noCollider=pm.userData.displayOnly=true;
+    const rail=bx(turn,0,-.42,2.1,1.8,.1,.08,GOLD);
+    rail.userData.noCollider=rail.userData.displayOnly=true;
   });
   /* ---------- 中央競技場＋超夢 ---------- */
   let core=place("eclipse","中央超夢競技場",0,0,9.2,9.2,.36,[0,1],["#c9aef5","#e9ebf2","#d9a83c","#7a4fd0"]);
@@ -16027,6 +16028,29 @@ function buildMarvelSpace(){
   galleryFinish(W,shell);W.finish();
 }
 
+// Vendor coordinates are relative to the stall. The adventure reuses the
+// same face and hat, baking the parts into its own mesh instead of moving
+// the shopkeeper or borrowing any of the shop's animated eye materials.
+function yangmeiVendorHead(cow,sphere,oval,column,eye=()=>{}){
+  const face=cow?0xfffaf1:0xffbd87,iron=0x303447;
+  sphere(0,1.21,-.22,.249,face);
+  for(const s of [-1,1]){
+    sphere(s*.21,1.27,-.24,.084,cow?iron:face);
+    if(cow)column(s*.14,1.427,-.22,.046,.145,0xffedba,-s*.4);
+    eye(sphere(s*.087,1.24,.014,.025,iron));
+    eye(oval(s*.087-.007,1.249,.036,.008,.008,.008,0xfff5dc),true);
+    oval(s*.147,1.183,-.021,.034,.016,.015,0xff8a80);
+  }
+  if(cow){
+    sphere(0,1.135,.018,.093,0xff9eaa,1.42,1,1);
+    for(const s of [-1,1])sphere(s*.046,1.14,.106,.015,iron);
+  }else{
+    column(0,1.39,-.22,.32,.045,0xefab3e);
+    column(0,1.46,-.22,.185,.12,0xe09833);
+    oval(0,1.435,-.22,.194,.027,.194,0xd94923);
+    sphere(0,1.14,.018,.048,iron,2.1,.52,.6);
+  }
+}
 function buildYangmei(){
   const W=createWorld("yangmei"),R=W.root,P=Math.PI;
   const cream=0xffedba,iron=0x303447,red=0xe63438,wood=0xad5935;
@@ -16170,23 +16194,15 @@ function buildYangmei(){
     }
     let face=cow?0xfffaf1:0xffbd87;
     C(g,0,.84,-.22,.19,.42,cow?iron:0x27674d);
-    O(g,0,1.21,-.22,.249,face);
+    yangmeiVendorHead(cow,(x,y,z,r,c,sx=1,sy=1,sz=1)=>{
+      const m=O(g,x,y,z,r,c);
+      m.scale.set(sx,sy,sz);
+      return m;
+    },accent,(x,y,z,r,h,c,roll=0)=>{C(g,x,y,z,r,h,c).rotation.z=roll},figureEye);
     for(let s of [-1,1]){
-      O(g,s*.21,1.27,-.24,.084,cow?iron:face);
-      if(cow)C(g,s*.14,1.427,-.22,.046,.145,cream).rotation.z=-s*.4;
-      figureEye(O(g,s*.087,1.24,.014,.025,iron));
-      figureEye(accent(s*.087-.007,1.249,.036,.008,.008,.008,0xfff5dc),true);
       const sleeve=accent(s*.19,.929,-.14,.075,.085,.103,cow?0xe23e5b:0x277b59);
-      accent(s*.147,1.183,-.021,.034,.016,.015,0xff8a80);
       const hand=O(g,s*.22,.91,-.04,.075,face);
       if(s===1)figureJoint(owner,[sleeve,hand],.17,.93,-.19,-.96,"x");
-    }
-    if(cow){O(g,0,1.135,.018,.093,0xff9eaa).scale.x=1.42;
-      for(let s of [-1,1])O(g,s*.046,1.14,.106,.015,iron)
-    }else{
-      C(g,0,1.39,-.22,.32,.045,0xefab3e);C(g,0,1.46,-.22,.185,.12,0xe09833);
-      accent(0,1.435,-.22,.194,.027,.194,0xd94923);
-      O(g,0,1.14,.018,.048,iron).scale.set(2.1,.52,.6)
     }
     figurineLife(owner);
   }
@@ -24420,26 +24436,28 @@ const runGuardians=[null,
   ["鍵帽主任",26,0x42caf5,"連環敲鍵","strike",3],
   ["翠冠蛙王",28,0x40db91,"翠玉泡泡","fan",3],
   ["砂金法老",30,0xffc441,"沙漠日輪","orbit",7],
-  ["西瓜大將",34,0xff4959,"瓜籽連彈","fan",5],
+  ["西瓜伯",34,0xff4959,"瓜籽連彈","fan",5],
   ["發條公爵",36,0xed963c,"整點鐘鳴","wave",4.1],
   ["雲端塔靈",38,0x22d4ce,"雲端突進","rush",4.1],
   ["吊鉤隊長",40,0xffbc22,"貨櫃重壓","strike",1],
   ["燼火堡主",42,0xff633d,"熔岩盾衝","rush",4.6],
-  ["星軌魔導士",46,0xb886ff,"星軌散射","orbit",9],
-  ["光盾甲蟲",48,0x28e6fa,"光盾衝鋒","rush",5],
-  ["路霸犬長",50,0xffb42b,"封路三連擊","strike",3],
-  ["銀河水母",52,0xb78aff,"星雲脈衝","wave",5],
-  ["荊棘鹿王",54,0x6eed70,"荊棘飛刺","fan",7],
-  ["深海船長",60,0xff7052,"舷側砲擊","strike",5],
-  ["烈拳虎王",62,0xff8834,"猛虎撲擊","rush",5.5],
-  ["日輪神鴞",64,0xffda61,"日冕光環","orbit",11],
-  ["黑鑽拍賣官",68,0x42e5b1,"落槌震地","wave",5.6],
-  ["蒸汽犀牛",72,0xff9947,"蒸汽快車","rush",6],
-  ["月蝕狐后",80,0xff689f,"月蝕狐火","orbit",13]
-].map(row=>{
+  // The figurine stages share their existing roster with the flag course.
+  [null,46,0x52d6ff,"時光散射","orbit",9],
+  [null,48,0x28e6fa,"脈衝突進","rush",5],
+  [null,50,0x7be071,"碎地三連擊","strike",3],
+  [null,52,0x86bdff,"雷霆震波","wave",5],
+  [null,54,0xff963c,"烈焰飛彈","fan",7],
+  [null,60,0xff7052,"甲板砲擊","strike",5],
+  [null,62,0xffad34,"擂台猛衝","rush",5.5],
+  [null,64,0x96e684,"天際光彈","orbit",11],
+  [null,68,0xb994ff,"暗影震波","wave",5.6],
+  [null,72,0x75caff,"疾風突襲","rush",6],
+  [null,80,0xff689f,"血月散射","orbit",13]
+].map((row,n)=>{
   if(!row)return null;
-  const [name,max,color,move,kind,power]=row;
-  return {name,max,color,move,kind,power};
+  const [original,max,color,move,kind,power]=row;
+  const [name,,figure]=original?[original]:window.runBosses[n];
+  return {name,figure,max,color,move,kind,power};
 });
 function runPatrolCount(n){return runPatrolCounts[n]}
 function runPatrolLabel(n){
@@ -24704,7 +24722,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-453";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-454";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -30090,7 +30108,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-453）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-454）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -37518,16 +37536,16 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-453" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-453" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-453" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-453" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-453">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-453" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-453" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-453" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-454" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-454" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-454" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-454" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-454">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-454" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-454" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-454" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-453" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-454" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -37536,7 +37554,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-453";
+  var BUILD="1219-454";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

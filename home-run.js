@@ -2101,9 +2101,18 @@
         const lane=track(r,anchor,i,free);
         if(lane)r.patrols.push(lane);
       }
-      const {name,max}=spec,obj=add(HomeRunArt.guardian(r.number),0,0,0);
+      const {name,max,figure}=spec;
+      // Load the same stage rig used in the flag encounter. Its materials
+      // and pose belong to the fight, leaving the display in the level intact.
+      const obj=add(figure?HomeRunArt.monarch(figure,r.world.home):HomeRunArt.guardian(r.number),0,0,0);
       obj.visible=false;
       const b=r.boss={name,hp:max,max,spec,obj,active:false,flash:0,next:0,blocked:0};
+      if(figure){
+        obj.scale.setScalar(.90);
+        b.glow=obj.children.map(m=>m.material.emissive).filter(Boolean);
+        b.hasStep=obj.children.some(m=>m.userData.bossJoint?.step);
+        b.attack=0;b.impact=0;b.struck=-Infinity;
+      }
       b.marker=add(new THREE.Mesh(new THREE.RingGeometry(.45,.51,32),
         new THREE.MeshBasicMaterial({color:spec.color,toneMapped:false,side:THREE.DoubleSide})),0,0,0);
       b.marker.rotation.x=-Math.PI/2;b.marker.visible=false;
@@ -2321,6 +2330,7 @@
         s.duration=6.5/s.speed;
       }
       s.group.visible=true;
+      if(b.spec.figure)b.attack++;
       $("runBonus").dataset.cast=move+" · "+dodgeHints[kind];
       tone(240,570,.28,"triangle",.12);
     }
@@ -2394,6 +2404,7 @@
       // In solo, favour the visible centre over spawning just off the phone
       // screen behind a table. Co-op must not depend on any player's camera.
       const screen=r.team?null:new THREE.Vector3();
+      if(screen)camera.updateMatrixWorld(true);
       const front=screen?[-1,1,-2,2,-3,3,-5,5,-6,6]:[];
       for(const distance of [3.1,2.2,4.4,1.6,5.4]){
         for(let i=0;i<16+front.length;i++){
@@ -2449,7 +2460,21 @@
       if(casting)cast(r,b,t,dt);
       const wind=casting&&t<s.launch?(t-s.start)/s.delay:0;
       const strike=casting&&t>=s.launch?clamp(1-(t-s.launch)*3,0,1):0;
-      b.obj.userData.pose(t,wind,strike,clamp((b.flash-r.time)*9,0,1),r.reduced);
+      if(b.spec.figure){
+        // Pose is clocked in encounter time so that freezing a wind-up also
+        // freezes the figurine's arms. Recoil uses the local hit timer.
+        b.impact=casting&&t<s.launch?r.time+s.launch-t:0;
+        if(casting){
+          b.windup=s.delay;
+          if(t>=s.launch)b.struck=r.time+s.launch-t;
+        }
+        bossPose(b,t,r.time,b.hp<=b.max/2);
+        const tint=r.time<b.flash?0x94351c:0;
+        if(tint!==b.tint){
+          b.tint=tint;
+          for(const glow of b.glow)glow.setHex(tint);
+        }
+      }else b.obj.userData.pose(t,wind,strike,clamp((b.flash-r.time)*9,0,1),r.reduced);
       b.marker.scale.setScalar(t<b.safeUntil?1.6:1+.08*Math.sin(6*t));
       if(t<b.safeUntil||r.loss)return;
       const speed=1.1+r.number*.025+(1-b.hp/b.max)*.23;
