@@ -9,6 +9,75 @@
   const poleHeight=3.6,maxFlagScore=5000,scorePerLife=10000;
   const gold=[0xffb425,0xffef83,0xffffff],aqua=[0x64ecd5,0xd9faff,0xffffff];
   let level=null;
+  // A single narrator across the solo and co-op scenes. Keep at most one
+  // timely follow-up. A delayed mobile decoder must never speak in a new level.
+  const voice=window.HomeRunNarration=(()=>{
+    let current=null,pending=null;
+    function audible(r){
+      return r===level&&r?.enhanced&&!r.preview&&soundOn&&window.runVoiceEnabled()&&
+        !paused&&!document.hidden&&$("options").hidden&&audioCtx?.state==="running";
+    }
+    function stop(){
+      const source=current?.source;
+      current=pending=null;
+      if(!source)return;
+      source.onended=null;
+      try{source.stop()}catch{}
+      source.disconnect();
+    }
+    function next(cue){
+      cue.source?.disconnect();
+      if(current!==cue)return;
+      const queued=pending;
+      current=pending=null;
+      if(queued&&performance.now()<queued.until&&audible(queued.level))play(queued);
+    }
+    async function play(cue){
+      current=cue;
+      const ctx=audioCtx,pack=window.GameAssets.narration;
+      try{
+        const [start,length]=pack.clips[cue.id];
+        const bytes=await pack.audio.slice(start,start+length,"audio/mpeg").arrayBuffer();
+        if(current!==cue)return;
+        const buffer=await ctx.decodeAudioData(bytes);
+        if(current!==cue||ctx!==audioCtx||!audible(cue.level)||performance.now()>cue.until)return next(cue);
+        const source=cue.source=ctx.createBufferSource();
+        source.buffer=buffer;
+        source.connect(soundOutput(ctx,"motion"));
+        source.onended=()=>next(cue);
+        window.DetailAudio?.duck?.(.39,buffer.duration);
+        source.start();
+      }catch{next(cue)} // The on-screen hints still work without an audio decoder.
+    }
+    function say(id){
+      const r=level;
+      if(!audible(r))return;
+      const result=id==="win"||id==="retry";
+      if(id==="win")id=!r.branch?"finish":r.number===last?"final":"win";
+      if(!window.GameAssets?.narration?.clips[id])return;
+      const priority=result?5:id==="boss"||id==="defeat"?4:id.startsWith("map")||id==="portal"||id==="bonus"?3:
+        id==="route"||id==="half"?1:2;
+      const now=performance.now();
+      if(!result){
+        const history=r.voiceTimes??=new Map();
+        if(now-(history.get(id)??-Infinity)<18000)return;
+        history.set(id,now);
+      }
+      const cue={id,level:r,priority,until:now+4500};
+      if(current){
+        if(priority>=4||priority>current.priority&&priority>=3)stop();
+        else{
+          if(current.priority<4&&(!pending||priority>=pending.priority))pending=cue;
+          return;
+        }
+      }
+      play(cue);
+    }
+    window.addEventListener("runvoicechange",stop);
+    window.addEventListener("pagehide",stop);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
+    return {say,stop};
+  })();
   function tip(message,seconds=2){
     $("runTip").textContent=message;
     level.tip=seconds;
@@ -2500,6 +2569,7 @@
         b.active=b.obj.visible=b.marker.visible=false;
         stopCast(b);
         grantPower(r,"life");
+        voice.say("defeat");
         burst(b.obj.position.clone(),gold,32,1.65);pulse(r,b.obj.position,0xffd43e);
         if(!window.DetailAudio?.cue?.("chest",1))sfxFound();
         tip("擊敗"+b.name+"！獎勵一條命",2.1);
@@ -2542,6 +2612,7 @@
       burst(p.clone(),gold,16,1.2);
       if(!b.awake){
         b.awake=true;
+        voice.say("boss");
         armExplorer(r);showAmmo(r);bonusLabel();
         tip("",0);
         $("runBonus").dataset.cast="魔王登場 · 擊敗 +1 命";
@@ -2788,6 +2859,7 @@
   }
   function grantPower(r,kind,chest=false){
     const [name,seconds]=powers[kind];
+    if(r.time>0&&kind!=="life")voice.say(kind);
     const clock=r.team?.clock??r.time;
     let message=name+" "+seconds+" 秒";
     if(kind==="water"){
@@ -3638,6 +3710,10 @@
     const before=r.journey?.count;
     r.journey?.update(p,dt);
     if(r.gateClear)return finish(true);
+    if(r.enhanced&&before!==r.journey.count){
+      if(r.journey.count===1)voice.say("key1");
+      if(r.journey.count===3)voice.say(r.branch?"portal":"bonus");
+    }
     if(r.branch&&before!==r.journey.count)keyGuide(r);
     landing(r,dt);
     if(r.enhanced)tickPowers(r,p);
@@ -4188,6 +4264,7 @@
       r.team.finish(won,r.flagScore);
       return;
     }
+    if(won||r.branch)voice.say(won?"win":"retry");
     const current=Math.floor(r.time*10)/10;
     let text="★ "+r.stars+" / "+r.goal+"　·　踩倒 "+r.stomps+" 隻小鬼"+(r.shotKills?"　·　射中 "+r.shotKills+" 隻":"")+(r.treasure?"　·　寶箱已開":"");
     if(r.preview){
@@ -4259,6 +4336,8 @@
   function teamResult(won,points,who){
     const r=level;
     if(!r?.team||G.phase!=="play")return;
+    if(won)voice.say("win");
+    else voice.stop();
     stopInput();clearLoss(r);sight.hidden=true;r.waiting=true;
     $("runHUD").hidden=true;r.shield.visible=r.pulse.visible=false;
     r.bolt.visible=false;r.shots.length=0;
@@ -4927,6 +5006,7 @@
       if(kind==="star"){
         burst(item.obj.position.clone(),gold,11,.74);
         collect(r);
+        if(r.enhanced&&!r.waiting&&r.stars===10)voice.say("half");
         r.nextRoute=0;
         $("starGuide").classList.remove("guideReady");
         if(!r.trail.visible)r.remindAt=r.time+15;
@@ -5370,6 +5450,17 @@
     }
     if(r.loss){advanceLoss(r,dt);return}
     r.time+=dt;
+    if(r.enhanced&&!r.preview){
+      if(!r.voiceIntro&&r.time>=.7){
+        r.voiceIntro=true;
+        voice.say("map"+r.number);
+      }
+      if(!r.voiceGoal&&r.time>=7){
+        r.voiceGoal=true;
+        if(r.team&&r.stars<10)voice.say("team");
+        else if(r.branch&&r.number===1&&!r.seekingKeys&&!r.journey.count)voice.say("route");
+      }
+    }
     if(r.aimUntil&&r.time>=r.aimUntil)centerAim();
     // Use the same reach and facing test as the climb button. Throttle the
     // hint so checking a dense map does not add another scan on each frame.
@@ -5579,6 +5670,7 @@
   function exit(restoreMap=true){
     const r=level;
     if(!r)return;
+    voice.stop();
     r.stopCelebration?.();
     r.runnerFX?.dispose();
     window.MapIntro?.stop();

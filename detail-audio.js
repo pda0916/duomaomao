@@ -587,7 +587,7 @@
       }
     }
   }
-  window.DetailAudio={cue,occlusion,output,surface,space,reset,apply,tick,combat,trace,confirm,atmosphere,quiet,footsteps,
+  window.DetailAudio={cue,occlusion,output,surface,space,reset,apply,tick,combat,trace,confirm,atmosphere,quiet,footsteps,duck,
     intro(name,rate){
       if(ready("motion"))sample(name,name==="splash"?.3:.23,rate);
     },

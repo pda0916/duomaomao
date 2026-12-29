@@ -51,8 +51,9 @@ async function main() {
       completedMaps.push("harbor.bin");
       return res.end(data.subarray(start));
     }
-    if(/^assets\/[a-z0-9]+\.(bin|pack)$/.test(pathname.slice(prefix.length))){
-      completedMaps.push(path.basename(pathname));
+    const assetName=pathname.slice((prefix+"assets/").length);
+    if(pathname.startsWith(prefix+"assets/")&&expectedMaps.includes(assetName)){
+      completedMaps.push(assetName);
       return res.writeHead(200,{"Content-Type":"application/octet-stream","Cache-Control":"no-store"})
         .end(fs.readFileSync(path.join(__dirname,"..",pathname.slice(prefix.length))));
     }
@@ -204,6 +205,77 @@ async function main() {
     await page.close();
     const fresh = await context.newPage();
     await checkOffline(fresh, await fresh.goto(root + "index.html", {timeout:90000}));
+
+    // The original tab is gone and the server is stopped. Decode from the
+    // automatically restored pack, without calling a loader or fetching clips.
+    const narration=await fresh.evaluate(async()=>{
+      const {audio,clips}=window.GameAssets.narration||{};
+      if(!(audio instanceof Blob)||!audio.size||!clips)throw Error("Missing preloaded narration");
+      const ctx=new AudioContext();
+      const decoded=[];
+      try{
+        const entries=Object.entries(clips).sort((a,b)=>a[1][0]-b[1][0]);
+        let previousEnd=0;
+        for(const [id,[start,length]] of entries){
+          if(!Number.isSafeInteger(start)||!Number.isSafeInteger(length)||start<previousEnd||
+             length<=0||start+length>audio.size)throw Error("Invalid narration range: "+id);
+          previousEnd=start+length;
+          const bytes=await audio.slice(start,previousEnd,"audio/mpeg").arrayBuffer();
+          const clip=await ctx.decodeAudioData(bytes).catch(e=>{throw Error("Narration "+id+": "+e.message)});
+          if(!(clip.duration>0)||!clip.getChannelData(0).some(x=>Math.abs(x)>.001))
+            throw Error("Empty narration: "+id);
+          decoded.push(id);
+        }
+      }finally{await ctx.close()}
+      return decoded;
+    });
+    assert.equal(narration.length,38,"expected all 38 offline narration clips");
+    for(let i=1;i<=20;i++)assert(narration.includes("map"+i),"missing narration for map "+i);
+    console.log("PASS fresh offline tab decoded all 38 narration clips including maps 1–20");
+
+    // Exercise the same user gesture, lazy scripts and audio graph as a phone.
+    await fresh.evaluate(()=>localStorage.setItem("hideSeekName","旁白測試"));
+    await checkOffline(fresh,await fresh.goto(root+"index.html?roam=1",{timeout:90000}));
+    await fresh.tap("#runSolo");
+    await fresh.waitForFunction(()=>window.HomeRun?.exploring&&audioCtx?.state==="running");
+    const played=await fresh.evaluate(async()=>{
+      const ctx=audioCtx,decode=ctx.decodeAudioData.bind(ctx),decoded=new WeakSet();
+      const started=[],stopped=[];
+      const original=AudioBufferSourceNode.prototype.start;
+      const stop=AudioBufferSourceNode.prototype.stop;
+      const sizes=new Set(Object.values(GameAssets.narration.clips).map(x=>x[1]));
+      ctx.decodeAudioData=function(bytes,...rest){
+        if(!sizes.has(bytes.byteLength))return decode(bytes,...rest);
+        return decode(bytes,...rest).then(buffer=>{decoded.add(buffer);return buffer});
+      };
+      AudioBufferSourceNode.prototype.start=function(...args){
+        if(decoded.has(this.buffer))started.push(this);
+        return original.apply(this,args);
+      };
+      AudioBufferSourceNode.prototype.stop=function(...args){
+        if(started.includes(this))stopped.push(this);
+        return stop.apply(this,args);
+      };
+      try{
+        for(let i=0;i<36;i++){lastT=performance.now()-1000/30;animate()}
+        for(let i=0;!started.length&&i<100;i++)await new Promise(res=>setTimeout(res,25));
+        const intro=started.length;
+        HomeRunNarration.say("water");
+        settings();
+        $("runVoice").click();
+        $("resumeGame").click();
+        HomeRunNarration.say("boss");
+        await new Promise(res=>setTimeout(res,120));
+        return [intro,stopped.length,started.length,runVoiceEnabled()];
+      }finally{
+        ctx.decodeAudioData=decode;
+        AudioBufferSourceNode.prototype.start=original;
+        AudioBufferSourceNode.prototype.stop=stop;
+        goMenu();
+      }
+    });
+    assert.deepEqual(played,[1,1,1,false],"offline opening, stop on settings and muted cues");
+    console.log("PASS offline narration playback and mute");
 
     // 確認含版號及不含版號的請求皆拿到原檔。
     for (const file of assets) {
