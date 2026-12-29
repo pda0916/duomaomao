@@ -6,6 +6,14 @@ const {once}=require('node:events')
 const {chromium}=require('playwright-core')
 const {boot,read,args}=require('../server/run.cjs')
 const {testKey,namespace,relay,mobile}=require('./room-rematch.cjs')
+const rules=process.argv.includes('--previous')?8:process.argv.includes('--v9')?9:10
+
+async function advertiseDesk(p){
+  if(rules<10)await p.evaluate(runRules=>{
+    const dir=campaignTransport.directory
+    campaignTransport.directory=()=>({...dir(),runRules})
+  },rules)
+}
 
 const tap=(p,id)=>p.locator('#'+id).tap()
 const pageTab=(p,n)=>p.locator('nav [data-page="'+n+'"]')
@@ -76,7 +84,7 @@ async function chooseStage(p,from,to){
     return [n,b.classList.contains('sel'),b.getAttribute('aria-pressed'),
       b.querySelector('img')?.getAttribute('src')===HomeRun.courseThumb(n),
       label.includes(HomeRun.courseNames()[n-1].replace(/\s/g,'')),
-      label.includes(String(n)),label.includes(([0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10][n])+'隻小鬼')]
+      label.includes(String(n)),label.includes((2*[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10][n])+'隻小鬼')]
   })),Array.from({length:20},(_,i)=>[i+1,i+1===from,String(i+1===from),true,true,true,true]))
   await picker.locator('button[data-course="'+to+'"]').tap()
   await picker.waitFor({state:'hidden'})
@@ -84,7 +92,7 @@ async function chooseStage(p,from,to){
   assert.equal(await trigger.evaluate(b=>b.value),String(to))
   assert(await p.evaluate(n=>document.getElementById('runStagePhoto').getAttribute('src')===HomeRun.courseThumb(n)&&
     document.getElementById('runStageName').textContent.includes(HomeRun.courseNames()[n-1])&&
-    document.getElementById('runEnemies').textContent.includes(String([0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10][n])),to))
+    document.getElementById('runEnemies').textContent.includes(String(2*[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10][n])),to))
   assert.equal(await pageTab(p,0).getAttribute('aria-pressed'),'true')
   assert.equal(await p.inputValue('#mpName'),name)
 }
@@ -112,7 +120,7 @@ async function phone(browser,broker,name,viewport,errors){
     localStorage.setItem('homeRun.course.1',JSON.stringify({won:false,stars:2}))
     localStorage.setItem('homeRun.team.highest','14')
   })
-  if(process.argv.includes('--previous'))await p.evaluate(()=>{ const dir=campaignTransport.directory;campaignTransport.directory=()=>({...dir(),runRules:8}) })
+  await advertiseDesk(p)
   await coOp(p)
   return p
 }
@@ -168,6 +176,10 @@ async function holdClaim(p,kind,index){
       const link=connect(...args),send=link.send
       let held=true
       link.send=(msg,motion)=>{
+        if(window.dropMove&&msg.op==='move'){
+          window.dropMove=false
+          return true
+        }
         if(held&&msg.op==='take'&&msg.kind===kind&&msg.index===index){
           window.releaseClaim=()=>{held=false;send(msg,motion)}
           return true
@@ -240,7 +252,7 @@ async function test(desk,a,b){
   await chooseStage(a,20,1)
   await a.fill('#mpName','Host')
   console.log('PASS inline course picker, 20 thumbnails, selection, patrol counts and preserved nickname')
-  await holdClaim(a,'star',6)
+  if(rules===10)await holdClaim(a,'star',6)
   await holdClaim(b,'ammo',1)
   const chooseHero=(p,index)=>p.tap('#runHeroes button[data-hero="'+index+'"]')
   await Promise.all([chooseHero(a,1),chooseHero(b,3)])
@@ -298,7 +310,6 @@ async function test(desk,a,b){
   await Promise.all([separated(a,others.me),separated(b,me)])
   await checkHeroes(a,b)
   const quick=process.argv.includes('--home')
-  const previous=process.argv.includes('--previous')
   const roster=async p=>p.evaluate(()=>{
     const r=runState()
     return {
@@ -309,7 +320,8 @@ async function test(desk,a,b){
   })
   async function layout(){
     const [x,y]=await both(roster)
-    assert.equal(x.stars.length,10)
+    assert.equal(x.stars.length,20)
+    assert.equal(x.foes.length,await a.evaluate(()=>runPatrolCount(runState().number)))
     assert.equal(x.loot.length,await a.evaluate(()=>RunCrew.maxAmmo))
     assert.deepEqual(x,y,'All clients must see identical pickups, stars, ghosts and bosses')
     return x.seed
@@ -322,20 +334,21 @@ async function test(desk,a,b){
     },[kind,index]))
   }
   async function gather(stopAt){
+    const guestOut=await b.evaluate(()=>runState().fallen)
     for(let i=0;i<stopAt;i++){
-      if(!await a.evaluate(i=>runState().items[i].taken,i))await take(i%2?b:a,'star',i)
+      if(!await a.evaluate(i=>runState().items[i].taken,i))await take(i%2&&!guestOut?b:a,'star',i)
     }
   }
   async function victory(){
-    await gather(10)
+    await gather(20)
     await both(p=>wait(p,()=>RunCrew.room?.phase==='result'&&G.phase==='end'&&G.won))
     await both(p=>p.waitForSelector('#endWrap:not(.hidden)'))
-    assert.deepEqual(await both(p=>p.evaluate(()=>runState().stars)),[10,10])
+    assert.deepEqual(await both(p=>p.evaluate(()=>runState().stars)),[20,20])
     assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[1000,1000])
     assert(await b.isDisabled('#runNext'))
     await a.waitForTimeout(690)
   }
-  assert.equal(await a.evaluate(()=>RunCrew.room.rules),previous?8:9)
+  assert.equal(await a.evaluate(()=>RunCrew.room.rules),rules)
   const initial=await layout()
   assert(await a.isVisible('#btnClimb')&&await b.isVisible('#btnJump'))
   await wait(a,()=>RunCrew.roamPlayers().length===2)
@@ -355,18 +368,31 @@ async function test(desk,a,b){
   // Both phones can ask for the same pickup. The desk grants it once.
   await both(p=>p.evaluate(()=>{RunCrew.take('star',6);RunCrew.take('ammo',1)}))
   await both(p=>wait(p,()=>runState().items[6].taken&&runState().pickups[1].taken))
-  await a.evaluate(()=>window.releaseClaim())
+  if(rules===10)await a.evaluate(()=>window.releaseClaim())
   await b.evaluate(()=>window.releaseClaim())
   await take(a,'ammo',0)
   await take(b,'ammo',2)
-  await both(p=>wait(p,()=>runState().ammo===30&&!runState().unarmed))
+  await both(p=>wait(p,()=>runState().ammo===60&&!runState().unarmed))
   await take(b,'bonus',0)
   await both(p=>wait(p,()=>runState().stars===runState().items.filter(i=>i.taken).length))
   assert.deepEqual(await both(p=>p.evaluate(()=>runState().treasure)),[false,true])
   await a.evaluate(()=>{runState().foes[0].obj.visible=false;RunCrew.kill(0)})
   await wait(b,()=>!runState().foes[0].obj.visible)
+  // Ignore the first extra kill update on a legacy connection. The next
+  // regular movement sample must still retire the same opponent on both sides.
+  await b.evaluate(drop=>{
+    window.dropMove=drop
+    runState().foes[5].obj.visible=false;RunCrew.kill(5)
+  },rules<10)
+  await wait(a,()=>!runState().foes[5].obj.visible)
+  assert.equal(await b.evaluate(()=>window.dropMove),false)
   console.log('PASS free movement >8m apart, identical stage seed and random picks, contested star, chest, ghost')
-  await gather(8)
+  await both(p=>p.evaluate(()=>RunCrew.take('star',18)))
+  await both(p=>wait(p,()=>runState().items[18].taken))
+  await gather(10)
+  await both(p=>wait(p,()=>runState().stars>=11&&runState().stars===runState().items.filter(i=>i.taken).length))
+  const beforeContact=await a.evaluate(()=>runState().stars)
+  assert.equal(await b.evaluate(()=>runState().stars),beforeContact)
   // Replay contacts on the real patrol route. A guest can respawn without
   // losing shared progress, then spectate while the host finishes alone.
   async function contact(lastLife){
@@ -382,29 +408,33 @@ async function test(desk,a,b){
   }
   await contact(false)
   await wait(b,()=>runState().lives===1&&!runState().loss&&runState().immunity>0)
-  assert.equal(await b.evaluate(()=>runState().stars),8)
+  assert.equal(await b.evaluate(()=>runState().stars),beforeContact)
   await contact(true)
   await both(p=>wait(p,id=>RunCrew.room.out.includes(id)&&RunCrew.roamPlayers().length===1,others.me))
   assert(await b.evaluate(()=>runState().fallen&&runState().waiting))
-  await take(a,'star',9)
+  await a.evaluate(()=>{runState().foes[4].obj.visible=false;RunCrew.kill(4)})
+  await wait(b,()=>!runState().foes[4].obj.visible)
+  console.log('PASS v'+rules+' 60-shot pickup and doubled patrol removals for host, guest and spectator')
+  await take(a,'star',19)
   await victory()
   assert.deepEqual(await both(readSolo),solo)
   if(quick)return
   await tap(a,'runNext')
   await wait(b,()=>!!window.releaseOffice)
   await both(p=>wait(p,()=>RunCrew.room?.phase==='loading'&&HomeRun.waiting))
-  assert.deepEqual(await both(frozenAmmo),[30,30])
+  assert.deepEqual(await both(frozenAmmo),[60,60])
   await b.evaluate(()=>window.releaseOffice())
   await both(p=>playing(p,2))
   await Promise.all([separated(a,others.me),separated(b,me)])
   await checkHeroes(a,b)
-  await both(p=>wait(p,()=>runState().lives>0&&runState().ammo===30&&runState().stars===0&&!runState().fallen))
+  await both(p=>wait(p,()=>runState().lives>0&&runState().ammo===60&&runState().stars===0&&!runState().fallen))
+  await both(p=>wait(p,()=>runState().foes.every(f=>f.obj.visible)))
   console.log('PASS ghost contact, respawn, spectator, revived guest, independent ammo through loading')
   assert.notEqual(await layout(),initial)
   await victoryWithCarry()
   async function victoryWithCarry(){
-    await gather(10)
-    await both(p=>wait(p,()=>G.phase==='end'&&G.won&&runState().stars===10))
+    await gather(20)
+    await both(p=>wait(p,()=>G.phase==='end'&&G.won&&runState().stars===20))
     assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[2000,2000])
     await a.waitForTimeout(900)
     await tap(a,'runBackRoom')
@@ -457,7 +487,7 @@ async function test(desk,a,b){
 
   // Skipping straight to the final map must not require solo clears, nor
   // unlock anything in the solo save for either the host or their guest.
-  if(previous)await a.evaluate(()=>{const dir=campaignTransport.directory;campaignTransport.directory=()=>({...dir(),runRules:8})})
+  await advertiseDesk(a)
   await both(coOp)
   await chooseStage(a,1,2)
   await pageTab(a,2).tap()
@@ -481,7 +511,12 @@ async function test(desk,a,b){
   await both(p=>playing(p,20))
   const finale=await layout()
   await both(p=>p.evaluate(()=>{runState().immunity=999}))
-  await gather(8)
+  await a.evaluate(()=>{runState().foes[19].obj.visible=false;RunCrew.kill(19)})
+  await wait(b,()=>!runState().foes[19].obj.visible)
+  // Start with high IDs to check arbitrary collection order on old desks.
+  for(let i=19;i>=5;i--)await take(i%2?b:a,'star',i)
+  await both(p=>wait(p,()=>runState().stars===15&&!runState().boss.active))
+  await take(a,'star',4)
   await both(p=>wait(p,()=>runState().boss?.active))
   await a.evaluate(()=>RunCrew.bossHit())
   await both(p=>wait(p,()=>runState().boss.hp===29))
@@ -504,7 +539,7 @@ async function test(desk,a,b){
   await both(async p=>{await tap(p,'configBtn');await tap(p,'menuBack')})
   await wait(desk,()=>pcStatus().online===0&&pcStatus().rooms.length===0)
   assert.deepEqual(await both(readSolo),solo)
-  console.log('PASS shared ten-star victory, gated loading, stage 20 boss hit, optional boss and carry to 1-1')
+  console.log('PASS shared 20-star victory, 16-star boss, gated loading, optional boss and carry to 1-1')
 }
 async function run(){
   const errors=[],server=relay(errors)

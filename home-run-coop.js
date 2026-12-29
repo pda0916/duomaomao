@@ -1,4 +1,4 @@
-// The server coordinates teammates, shared enemies and the team's ten stars.
+// The server coordinates teammates, shared enemies and the team's star goal.
 // Each phone runs its own physics.
 (()=>{
   "use strict";
@@ -14,10 +14,11 @@
   let link,room,course,friends,carry,entry,previous,transition=false,seq=0,lastPose=null;
   let timer,lastCommand=0,nextPose=0,repeatPose=0,started=0,settled=0,clock=0,followId;
   const received=new Map(),pendingKills=new Set(),pendingTakes=new Map();
-  const rules=9,pendingHits=new Map();
-  // A desk installed before free exploration can still arbitrate pickups.
-  // It only accepts the classic ammo counts and has no separate room label.
-  const previousRules=8,legacyBadge="✦";
+  const rules=10,pendingHits=new Map(),total=runSoloData.total;
+  // Older desks can arbitrate the original patrols. Tag their rooms so
+  // players with different map layouts don't accidentally start together.
+  const previousRules=8,legacyBadge="✧";
+  const legacy=version=>version===8||version===9;
   const oldAmmo=[0,3,3,3,3,3,4,4,4,4,5,5,5,5,5,5,5,5,5,6,5];
   const usesPreviousDesk=()=>room?.rules===previousRules;
   let protocol=rules,queuedRound=null,previousWin=null;
@@ -25,7 +26,7 @@
     return legacyBadge+name.slice(0,11).replace(/[\ud800-\udbff]$/,"");
   }
   function compatible(card){
-    return card.rules===rules||(card.rules===previousRules&&card.hostName?.startsWith(legacyBadge));
+    return card.rules===rules||(legacy(card.rules)&&card.hostName?.startsWith(legacyBadge));
   }
   let bossHits=0,bossHP=Infinity;
   function status(value){$("runStatus").textContent=value}
@@ -92,7 +93,7 @@
     }
     for(const item of valid){
       const full=item.players===4;
-      const hostName=item.rules===previousRules?item.hostName.slice(1):item.hostName;
+      const hostName=legacy(item.rules)?item.hostName.slice(1):item.hostName;
       const card=mpRoomCard({code:item.code,host:hostName||"房主",map:names[item.level-1],
         mode:"1-"+item.level,players:item.players,capacity:4,thumbnail:HomeRun.courseThumb(item.level),
         action:full?"已滿":"加入",state:full?"full":"join",disabled:full,href:full?"":roomInvite(item)});
@@ -207,8 +208,8 @@
       ...(host?{level,listed:true}:{code:target.code,invite:target.invite}),
       prepare(dir){
         const card=dir?.runs?.find(r=>r.code===target?.code&&r.invite===target?.invite);
-        protocol=target?.rules??card?.rules??(dir?.runRules>=rules?rules:previousRules);
-        return {rules:protocol,name:protocol===previousRules?roamName(name):name};
+        protocol=target?.rules??card?.rules??(dir?.runRules>=rules?rules:dir?.runRules===9?9:previousRules);
+        return {rules:protocol,name:legacy(protocol)?roamName(name):name};
       }
     });
     timer=setInterval(recover,1250);
@@ -261,7 +262,7 @@
     if(!$("runWaitingRoom")){
       panel.innerHTML='<button type="button" class="mpBtn" id="runCreate" disabled>已在房間 <span id="runRoomCode"></span></button>'+roomList+
         '<section id="runWaitingRoom">'+stagePicker+
-        '<article class="gameBrief"><strong>小白大冒險</strong><div class="gameGoal"><b>2～4 人合作</b><span>分頭探索，全隊找齊 10 顆星</span></div></article>'+
+        '<article class="gameBrief"><strong>小白大冒險</strong><div class="gameGoal"><b>2～4 人合作</b><span>分頭探索，全隊找齊 '+total+' 顆星</span></div></article>'+
         '<div class="mpPlayersHead"><span>隊員 <b id="runSeats"></b></span></div><div id="runPlayers"></div>'+invite+controls+'</section>';
     }
     if(owner())runLobby.level=room.level;
@@ -292,7 +293,7 @@
   }
   function command(op){
     if(!owner())return;
-    if((op==="start"?room.phase!=="lobby":room.phase!=="result"))return;
+    if((op==="start"?room.phase!=="lobby":room.phase!=="result")||room.people.some(p=>p.incompatible))return;
     if(lastCommand&&performance.now()-lastCommand<650)return;
     lastCommand=performance.now();
     // An old desk settles a boss-gated round as "all players left the
@@ -314,9 +315,7 @@
     else message("start",{hero:selectedHero()});
   }
   function settlePreviousDesk(){
-    if(!usesPreviousDesk()||room.phase!=="play"||course.stars!==10)return;
-    course.waiting=true;
-    info.textContent="全隊 10 / 10　·　正在結算…";
+    if(!usesPreviousDesk()||room.phase!=="play"||confirmed!==allPairs)return;
     if(room.out.includes(room.me))return;
     if(course.legacyHP)message("out");
     else message("win",{points:1000});
@@ -332,13 +331,14 @@
     if(room.phase!=="play"||!course)return;
     if(course.waiting&&!room.out.includes(room.me)){
       if(course.fallen)message("out");
-      else if(course.stars===10)settlePreviousDesk();
+      else if(course.stars===total)settlePreviousDesk();
       else if(course.pole)message("win",{points:course.flagScore});
       message("sync");
     }
-    if(pendingTakes.size&&!course.waiting){
+    if(pendingTakes.size&&(!course.waiting||course.stars===total&&!course.fallen)){
       for(const request of pendingTakes.values())message("take",request);
     }
+    if(legacy(protocol))reportPairs();
     if(!course.waiting)for(const hit of pendingHits.values())message("hit",hit);
     if(pendingKills.size&&!course.waiting){
       for(const index of pendingKills)message("kill",{index});
@@ -366,6 +366,67 @@
       burst(f.obj.position.clone(),[0x54ebff,0xffe7a2],10,.75);
     }
   }
+  // Legacy desks forward strictly increasing, safe integer motion sequence
+  // numbers unchanged. Use a 30-bit suffix for the new patrol removals and
+  // exact star IDs. Each pose repeats the union after a dropped update.
+  // Use arithmetic (not bitwise shifts) for the complete sequence number.
+  const extraPatrols=2**10,allStars=2**total-1,stride=extraPatrols*2**total;
+  const allPairs=2**(total/2)-1;
+  let removals=0,starBits=0,confirmed=0;
+  function sendMotion(pose,hunt,motion){
+    const serial=++seq;
+    const suffix=starBits*extraPatrols+removals;
+    message("move",{seq:legacy(protocol)?serial*stride+suffix:serial,pose,hunt},motion);
+  }
+  function sendProgress(){
+    if(lastPose)sendMotion(lastPose,undefined,false);
+    else nextPose=repeatPose=0;
+  }
+  // The previous ten star slots confirm pairs of distinct stars, not a
+  // particular route. Thus 8 desk claims still unlock a boss at 16 stars.
+  function reportPairs(){
+    if(room.phase!=="play"||room.out.includes(room.me)||course.fallen)return;
+    for(let index=0;index<Math.floor(course.stars/2);index++){
+      const key="star:"+index;
+      if(confirmed&(1<<index)||pendingTakes.has(key))continue;
+      const request={kind:"star",index};
+      pendingTakes.set(key,request);
+      message("take",request);
+    }
+  }
+  function mergeStars(mask,mine){
+    const fresh=mask&~starBits;
+    if(!fresh)return;
+    starBits|=fresh;
+    for(let i=0;i<total;i++)if(fresh&(1<<i))HomeRun.resolvePickup("star",i,mine);
+    if(room.phase!=="play")return;
+    if(mine)sendProgress();
+    if(mine||owner())reportPairs();
+    if(course.stars===total){
+      course.waiting=true;
+      info.textContent="全隊 "+total+" / "+total+"　·　正在結算…";
+    }
+  }
+  function receiveProgress(serial){
+    const suffix=serial%stride;
+    mergeStars(Math.floor(suffix/extraPatrols),false);
+    const mask=suffix%extraPatrols,newBits=mask&~removals;
+    if(!newBits)return;
+    const half=course.foes.length/2;
+    for(let i=0;i<half;i++)if(newBits&(1<<i))hideFoe(half+i);
+    removals|=mask;
+  }
+  function kill(index){
+    const half=course.foes.length/2;
+    if(legacy(protocol)&&index>=half){
+      if(index>=course.foes.length)return;
+      removals|=1<<(index-half);
+      sendProgress();
+      return;
+    }
+    pendingKills.add(index);
+    message("kill",{index});
+  }
   function hit(index,n){
     const event={index,n};
     pendingHits.set(index+":"+n,event);
@@ -391,9 +452,17 @@
   }
   function resolveTake({kind,index,id}){
     pendingTakes.delete(kind+":"+index);
-    const before=course.stars;
+    if(legacy(protocol)&&kind==="star"){
+      confirmed|=1<<index;
+      if(confirmed===allPairs){
+        // The desk can deliver the last acknowledgement before the last
+        // pose, especially to spectators or a phone returning from sleep.
+        mergeStars(allStars,false);
+        settlePreviousDesk();
+      }
+      return;
+    }
     HomeRun.resolvePickup(kind,index,id===room.me);
-    if(course.stars!==before)settlePreviousDesk();
   }
   // Ordinary patrols share the room clock. Only the ghosts which actively
   // steer around objects can diverge as different phones see delayed inputs.
@@ -407,7 +476,10 @@
       sample.push(index,Math.round(x*100),Math.round(y*100),Math.round(z*100));
     }
     if(course.boss?.active)add(-1,course.boss.obj.position);
-    for(const f of course.foes)if(f.kind==="chase"&&f.obj.visible)add(f.index,f.obj.position);
+    for(const f of course.foes){
+      if(protocol===9&&f.index>=course.foes.length/2)break;
+      if(f.kind==="chase"&&f.obj.visible)add(f.index,f.obj.position);
+    }
     if(sample.length)return sample;
   }
   function correctPursuit(sample){
@@ -428,13 +500,14 @@
     }
     if(m.type==="room"){
       if(m.rules!==protocol)return leave("合作房間版本不同，請重新整理後再加入。");
-      if(m.rules===previousRules){
+      if(legacy(m.rules)){
         for(const p of m.people){
           p.incompatible=!p.name.startsWith(legacyBadge);
           if(!p.incompatible)p.name=p.name.slice(1);
         }
-        if(m.people.find(p=>p.id===m.host)?.incompatible)return leave("這間房使用舊版跳台玩法，請選擇自由尋星房間。");
-        if(m.phase==="result"&&!m.won&&m.taken.filter(t=>t.kind==="star").length===10){
+        if(m.people.find(p=>p.id===m.host)?.incompatible||m.phase!=="lobby"&&m.people.some(p=>p.incompatible))
+          return leave("合作房間版本不同，請大家更新遊戲後再加入。");
+        if(m.rules===previousRules&&m.phase==="result"&&!m.won&&m.taken.filter(t=>t.kind==="star").length===total/2){
           m.won=m.starResult=true;m.points=1000;
           m.winner=m.taken.findLast(t=>t.kind==="star").id;
         }
@@ -443,8 +516,10 @@
     }
     if(!room||m.round!==room.round||room.phase!=="play"||!friends)return;
     if(m.type==="move"){
-      if(room.out.includes(m.id)||m.seq<=(received.get(m.id)??-1))return;
+      if(m.seq<=(received.get(m.id)??-1))return;
       received.set(m.id,m.seq);
+      if(legacy(protocol))receiveProgress(m.seq);
+      if(room.out.includes(m.id))return;
       friends.move(m.id,m.pose);
       if(m.hunt)correctPursuit(m.hunt);
     }else if(m.type==="shot")friends.shoot(m.id,m.from,m.dir);
@@ -561,7 +636,7 @@
   function bind(r,coverLimit){
     course=r;
     friends=RunFriends.create({root:r.root,people:room.people,me:room.me,coverLimit,explore:r.explore});
-    clock=seq=nextPose=repeatPose=0;lastPose=followId=null;
+    clock=seq=removals=starBits=confirmed=nextPose=repeatPose=0;lastPose=followId=null;
     received.clear();pendingKills.clear();pendingTakes.clear();
     bossHits=0;bossHP=Infinity;pendingHits.clear();
     document.body.classList.add("runTogether");
@@ -591,7 +666,7 @@
     }
     if(hunt)course.lastHunt=hunt;
     lastPose=pose;repeatPose=now+750;
-    message("move",{seq:++seq,pose,hunt},true);
+    sendMotion(pose,hunt,true);
   }
   function finish(won,points){
     if(won){
@@ -660,11 +735,16 @@
       return people;
     },
     take(kind,index){
+      if(legacy(protocol)&&kind==="star"){
+        if(Number.isInteger(index)&&index>=0&&index<total&&!course.waiting&&!course.fallen)
+          mergeStars(1<<index,true);
+        return;
+      }
       const request={kind,index};
       pendingTakes.set(kind+":"+index,request);
       message("take",request);
     },
-    kill(index){pendingKills.add(index);message("kill",{index})},
+    kill,
     crack(index,amount){hit(index,amount)},
     bossHit(){if(bossHits<course?.boss?.max&&bossHP>0)hit(-1,++bossHits)},
     shoot(from,dir){message("shot",{from:from.toArray(),dir:dir.toArray()})},

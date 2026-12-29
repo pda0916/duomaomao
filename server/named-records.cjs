@@ -67,7 +67,7 @@ function namedRecords(db){
     if(!update||Array.isArray(update)||typeof update!=='object')return data
     for(let n=1;n<=20;n++){
       const value=update[n]
-      if(value?.won!==true||!bounded(value.stars??0,10)||!bounded(value.bestFlag??0,5000))continue
+      if(value?.won!==true||!bounded(value.stars??0,20)||!bounded(value.bestFlag??0,5000))continue
       const old=data[n]||{}
       const result={won:true,stars:Math.max(value.stars??0,old.stars??0),
         treasure:old.treasure===true||value.treasure===true,bestFlag:Math.max(value.bestFlag??0,old.bestFlag??0)}
@@ -75,6 +75,11 @@ function namedRecords(db){
       if(typeof time==='number'&&Number.isFinite(time)&&time>0&&time<=86400)
         result.seconds=Math.min(time,old.seconds??Infinity)
       else if(old.seconds!==undefined)result.seconds=old.seconds
+      // Only compare full 20-star runs. Keep earlier completion times separate.
+      const fullTime=value.roam20Best
+      if(value.stars===20&&Number.isFinite(fullTime)&&fullTime>0&&fullTime<=86400)
+        result.roam20Best=Math.min(fullTime,old.roam20Best??Infinity)
+      else if(old.roam20Best!==undefined)result.roam20Best=old.roam20Best
       data[n]=result
     }
     const after=JSON.stringify(data)

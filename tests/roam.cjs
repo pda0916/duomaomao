@@ -66,9 +66,20 @@ async function run(){
         function check(ok,s){if(!ok)throw Error(n+' '+s)}
         check(r.explore&&!r.trial&&!r.preview&&!r.arch&&!HomeRun.nearPole,'mode')
         check(r.number===n&&currentBase===runSoloData.courses[n][0],'wrong level')
-        check(r.items.length===10&&r.stars===0,'initial stars '+r.stars)
+        check(r.items.length===20&&r.stars===0&&$('starCount').textContent==='0 / 20','initial stars '+r.stars)
+        for(const [i,[name,x,y,z]] of r.spots.entries()){
+          if(i<10)continue
+          check(r.spots.every(([,a,b,c],k)=>i===k||Math.hypot(x-a,y-b,z-c)>.9),'duplicate position '+name)
+        }
         check(r.trail.visible&&$('starGuide').getAttribute('aria-pressed')==='true'&&r.pickups.length===6,'default guide / item count')
-        check(r.foes.length===[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10][n],'patrol count '+r.foes.length)
+        const half=[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10][n]
+        check(r.foes.length===half*2&&runPatrolLabel(n).includes(half*2+' 隻小鬼'),'patrol count '+r.foes.length)
+        for(const [i,f] of r.foes.entries()){
+          check(f.index===i&&f.kind===r.foes[i%half].kind,'patrol type '+i)
+          check(f.range>0&&r.foes.every(g=>g===f||Math.hypot(g.x-f.x,g.y-f.y,g.z-f.z)>.74),'stacked ghost '+i)
+          if(i>=half&&f.kind==='phase')
+            check(f.obj.children[0].material!==r.foes[i-half].obj.children[0].material,'shared fade')
+        }
         check((!!r.boss)===(n%5===0),'boss')
         const issue=[]
         const at=(x,y,z,name)=>{
@@ -83,6 +94,19 @@ async function run(){
           r.time+=15;framesFor()
           check($('starGuide').classList.contains('guideReady')&&!r.trail.visible,'hint after 15s')
         }
+        // In free exploration any landmark can be the last one left.
+        const target=r.target
+        for(const [i,[name]] of r.spots.entries()){
+          r.items.forEach((s,j)=>s.taken=i!==j)
+          r.target=-1
+          $('starGuide').click()
+          check(r.target===i&&r.turn.every(Number.isFinite)&&r.bends.every(a=>a.every(Number.isFinite)),
+            'missing route to '+name)
+          check($('starGuide').querySelector('b').textContent.startsWith(name+' · '),'guide label '+name)
+          $('starGuide').click()
+        }
+        r.items.forEach(s=>s.taken=false)
+        r.target=target
         $('starGuide').click()
         framesFor(2)
         check(r.trail.visible&&r.turn.every(Number.isFinite),'navigation')
@@ -107,19 +131,30 @@ async function run(){
           check(playerPos.distanceTo(new THREE.Vector3(...r.doors[0]))<.15,'return shortcut')
         }
         for(const [i,a] of r.ammoSpots.entries()){
+          const before=r.ammo,already=r.pickups[i].taken
           stand(...a);check(r.pickups[i].taken,'missing item '+i+' '+a)
           const kind=r.powerKinds[i],t={shield:10,speed:10,magnet:15,wings:8,freeze:5}[kind]
+          if(kind==='water'){
+            check(r.ammo===before+(already?0:60)&&r.counter.textContent===r.ammo+' 發','water gun reload '+r.ammo)
+            const loaded=r.ammo
+            framesFor(2);check(r.ammo===loaded,'repeat pickup')
+          }
           if(t)check(Math.abs(r[kind+'Until']-r.time-t)<.2,'wrong duration '+kind)
         }
-        check(!r.unarmed&&r.ammo>=60&&r.wingsUntil>r.time,'water / flight')
+        check(!r.unarmed&&r.ammo>=120&&r.wingsUntil>r.time,'water / flight')
         stand(...r.chest.position.toArray());check(r.treasure,'missing chest')
         // End any timed pickup before testing each star's own contact area.
         r.time+=16;framesFor(2)
-        for(const i of [6,1,9,3,8,7,0,5,4,2]){
+        for(const i of [6,1,9,3,8,7,0,5,4,2,19,13,16,14,10,18,17,15,11,12]){
           const [name,x,y,z]=r.spots[i]
           if(!r.items[i].taken)stand(x,y,z)
           check(r.items[i].taken,'missed '+name)
-          if(r.stars>=8&&r.stars<10&&r.boss){
+          if(r.stars<20){
+            check(G.phase==='play'&&r.target>=0&&!r.items[r.target].taken&&r.turn.every(Number.isFinite),'wrong next star '+name)
+            check($('starCount').textContent===r.stars+' / 20','count display')
+          }
+          if(r.stars<16&&r.boss)check(!r.boss.active,'early boss')
+          if(r.stars>=16&&r.stars<20&&r.boss){
             check(r.boss.active||r.boss.hp===0,'boss arrival')
             if(n===10&&r.boss.hp){
               const lives=r.lives
@@ -128,9 +163,9 @@ async function run(){
             }
           }
         }
-        check(r.stars===10&&G.phase==='end'&&G.won&&!$('runNext').hidden,'completion')
+        check(r.stars===20&&G.phase==='end'&&G.won&&!$('runNext').hidden,'completion')
         const record=runSoloData.read(n)
-        check(record.stars===10&&record.roamBest>0&&record.won,'record')
+        check(record.stars===20&&record.roam20Best>0&&record.won,'record')
         if(n<20){$('runNext').click();framesFor(2)}
         else goMenu()
       },n)

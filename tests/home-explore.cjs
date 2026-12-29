@@ -77,7 +77,7 @@ async function run(){
     const state=await p.evaluate(()=>{
       const r=runState()
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
-      check(r.stars===0&&r.items.length===10&&r.foes.length===3&&r.lives===3,'start')
+      check(r.stars===0&&r.items.length===20&&r.foes.length===6&&r.lives===3,'start')
       check(r.checkpoint[1]===0&&r.heroIndex===0&&!r.arch&&!r.finishPad&&!HomeRun.nearPole,'floor')
       for(const [name,x,y,z] of r.spots){
         check(Math.abs(supportHeight(x,z,y+.09,true)-y)<.02,name+' support')
@@ -85,9 +85,9 @@ async function run(){
       }
       for(const f of r.foes){
         for(let i=-10;i<=10;i++){
-          const pos=new THREE.Vector3(f.x,0,f.z);pos[f.axis]+=f.range*i/10
-          playerPos.copy(pos);collide(playerPos,WALK_RADIUS,0)
-          check(playerPos.distanceTo(pos)<.04,'obstructed patrol')
+          const pos=new THREE.Vector3(f.x,f.y,f.z);pos[f.axis]+=f.range*i/10
+          playerPos.copy(pos);collide(playerPos,WALK_RADIUS,f.y)
+          check(playerPos.distanceTo(pos)<.04,'obstructed patrol '+pos.toArray())
         }
       }
       playerPos.fromArray(r.checkpoint)
@@ -98,10 +98,13 @@ async function run(){
       playerPos.fromArray(r.checkpoint)
       steps(130)
       check(r.stars===2&&r.lives===3&&!r.loss,'floor should not harm')
+      // A roaming ghost may be close enough to collect the stair entrance
+      // star on contact. Respawning must keep every star already collected.
       playerPos.copy(r.foes[1].obj.position);steps(2)
       check(r.lives===2&&r.loss?.hit,'ghost contact')
+      const starsBeforeRespawn=r.stars
       steps(62)
-      check(!r.loss&&r.stars===2&&r.immunity>0&&playerPos.distanceTo(new THREE.Vector3(...r.checkpoint))<.01,'respawn')
+      check(!r.loss&&r.stars===starsBeforeRespawn&&r.items[0].taken&&r.items[8].taken&&r.immunity>0&&playerPos.distanceTo(new THREE.Vector3(...r.checkpoint))<.01,'respawn')
       playerPos.copy(r.foes[1].obj.position);steps(2)
       check(r.lives===2,'respawn immunity')
       const f=r.foes[1]
@@ -132,11 +135,10 @@ async function run(){
       const snapshot=()=>[r.stars,...pos.toArray().map(n=>+n.toFixed(2)),r.target]
       function drive(x,z,jump=0){
         if(G.phase!=='play')return
-        const heading=Math.atan2(pos.x-x,pos.z-z)
-        camYaw=camYawSm=heading
         if(jump)pressJump()
         keys.w=true
         for(let i=0;i<100&&G.phase==='play';i++){
+          if(keys.w)camYaw=camYawSm=Math.atan2(pos.x-x,pos.z-z)
           if(i===9&&jump===2)pressJump()
           if(Math.hypot(pos.x-x,pos.z-z)<.115)keys.w=false
           if(!keys.w&&G.grounded)break
@@ -146,33 +148,53 @@ async function run(){
         steps(7,1/30)
         log.push(snapshot())
       }
+      // Collect stars at the entrance, halfway up the staircase and at the top.
+      drive(1.7,.3)
       drive(1.42,-1.84)
       drive(1.57,-.80)
       drive(2.51,-.76)
       drive(2.51,3.65)
       drive(2.51,-.77)
       drive(.85,-.71)
+      drive(1.55,3.5)
+      drive(.85,4.12)
+      drive(.85,5.25)
+      drive(2.27,5.99)
       drive(.85,5.25)
       drive(-1.12,5.22)
       drive(.73,5.51)
       drive(.73,6.44,2)
+      drive(-.96,6.45)
+      drive(.73,6.44)
       drive(.84,5.2)
       drive(.84,.3)
       drive(-1.1,.35)
       drive(-1.1,1.35,2)
+      drive(-.69,2.29)
+      drive(-.69,3.47)
+      drive(-1.1,3.48)
+      drive(-2.84,3.1,1)
+      drive(-2.7,1.07,1)
       drive(-1.1,.19)
       drive(-1.8,.25)
       drive(-2.24,-1.66,1)
+      drive(-.5,-2.3)
+      drive(-1.66,-2.94)
       drive(-1.66,-4.6)
+      drive(-1.51,-5.21)
+      drive(-2.87,-5.88,1)
       drive(-1.51,-5.21)
       drive(.46,-5.21)
       drive(.46,-5.8,1)
+      drive(1.75,-5.82)
+      drive(2.69,-6.1,1)
+      drive(.46,-5.8,1)
       drive(.3,-3.9,1)
-      return {log,phase:G.phase,won:G.won,all:r.items.every(i=>i.taken),
+      return {missing:r.spots.filter((_,i)=>!r.items[i].taken),log,phase:G.phase,won:G.won,all:r.stars===20&&r.items.every(i=>i.taken),
         next:$('runNext').hidden,sameSave:before===saved()}
     })
     assert(trip.phase==='end'&&trip.won&&trip.all&&trip.next&&trip.sameSave,JSON.stringify(trip))
-    console.log('PASS 10 stars in free order by walking, stairs and jumps, no flag or save change')
+    console.log('PASS 20 stars in free order by walking, stairs and jumps, no flag or save change')
     await p.evaluate(()=>{HomeRun.restart();steps(3);goMenu()})
     await p.tap('#runSolo')
     await p.waitForFunction(()=>window.HomeRun?.active)
@@ -181,4 +203,4 @@ async function run(){
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 }
-run().catch(e=>{console.error(e.stack.slice(0,1100));process.exitCode=1})
+run().catch(e=>{console.error(e.stack.slice(0,2400));process.exitCode=1})

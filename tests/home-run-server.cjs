@@ -578,17 +578,19 @@ async function test(){
   teammate.request('leave')
   await listed([])
   console.log('PASS host-only lobby level changes, stable invitations and roster, signed listing, round and phase checks')
-  assert.equal(published.at(-1).runRules,9)
+  assert.equal(published.at(-1).runRules,10)
   const patrols=[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10]
   const bosses={5:12,10:18,15:24,20:30}
-  for(let level=1;level<=20;level++){
+  for(const rules of [9,10])for(let level=1;level<=20;level++){
     const party=['甲','乙','丙','丁'].map(connect)
     const [host,friend,third,spectator]=party
-    host.request('create',{level,rules:9})
+    const count=patrols[level]*(rules===10?2:1)
+    const goal=rules===10?20:10,arrival=rules===10?16:8
+    host.request('create',{level,rules})
     const code=host.latest().code
     const old=connect('舊版本')
-    old.request('join',{code,rules:8});expectError(old,true)
-    for(const p of party.slice(1))p.request('join',{code,rules:9})
+    old.request('join',{code,rules:rules-1});expectError(old,true)
+    for(const p of party.slice(1))p.request('join',{code,rules})
     host.request('start');ready(...party)
     const round=host.latest().round
     assert.equal(host.latest().bossHP,bosses[level])
@@ -598,18 +600,28 @@ async function test(){
     spectator.request('out',{round})
     spectator.request('take',{round,kind:'star',index:9})
     assert.equal(host.latest('take'),undefined)
-    host.request('kill',{round,index:patrols[level]})
+    host.request('kill',{round,index:count})
     assert.equal(friend.latest('kill'),undefined)
-    host.request('kill',{round,index:patrols[level]-1})
-    assert.equal(friend.latest('kill').index,patrols[level]-1)
+    host.request('kill',{round,index:count-1})
+    assert.equal(friend.latest('kill').index,count-1)
     friend.request('take',{round,kind:'ammo',index:6})
     assert.equal(host.latest('take'),undefined)
     friend.request('take',{round,kind:'ammo',index:5})
     third.request('take',{round,kind:'bonus',index:0})
-    for(let i=0;i<9;i++){
+    host.request('take',{round,kind:'star',index:goal})
+    assert.equal(friend.latest('take').kind,'bonus')
+    for(let i=0;i<goal-1;i++){
+      if(i===arrival-1&&bosses[level]){
+        host.request('hit',{round,index:-1,n:1})
+        assert.equal(host.latest('hit'),undefined)
+      }
       const req={round,kind:'star',index:i}
       party[i%3].request('take',req)
       party[(i+1)%3].request('take',req)
+      if(i===arrival-1&&bosses[level]){
+        third.request('hit',{round,index:-1,n:1})
+        assert.equal(friend.latest('hit').hp,bosses[level]-1)
+      }
     }
     if(bosses[level]){
       third.request('hit',{round,index:-1,n:1})
@@ -624,17 +636,31 @@ async function test(){
       assert.equal(friend.latest('move').hunt,undefined)
       host.request('move',{...sample,seq:3,hunt:[2,22,160]})
       assert.equal(friend.latest('move').hunt,undefined)
+      const doubled=[...sample.hunt,patrols[level]+2,40,10,20]
+      if(level===20)doubled.push(7,30,5,4,17,11,10,9)
+      host.request('move',{...sample,seq:4,hunt:doubled})
+      assert.deepEqual(friend.latest('move').hunt,rules===10?doubled:undefined)
+      host.request('move',{...sample,seq:5,hunt:[count+2,11,8,10]})
+      assert.equal(friend.latest('move').hunt,undefined)
+      host.request('move',{...sample,seq:6,hunt:[patrols[level]+1,11,8,10]})
+      assert.equal(friend.latest('move').hunt,undefined)
+    }
+    if(rules===10){
+      for(let index=0;index<count-1;index++)host.request('kill',{round,index})
+      assert.equal(spectator.latest('kill').index,count-2)
+      friend.request('sync')
+      assert.deepEqual(friend.latest().killed.sort((a,b)=>a-b),Array.from({length:count},(_,i)=>i))
     }
     assert.equal(host.latest().phase,'play')
     host.request('leave')
     assert.equal(friend.latest().host,friend.latest().me)
-    third.request('take',{round,kind:'star',index:9})
+    third.request('take',{round,kind:'star',index:goal-1})
     for(const phone of party.slice(1)){
       const result=phone.latest()
       assert.equal(result.phase,'result')
       assert(result.won);assert.equal(result.points,1000)
-      assert.equal(result.taken.filter(c=>c.kind==='star').length,10)
-      assert.equal(result.taken.length,12)
+      assert.equal(result.taken.filter(c=>c.kind==='star').length,goal)
+      assert.equal(result.taken.length,goal+2)
       assert.equal(result.winner,third.latest().me)
     }
     friend.request('next',{round})
@@ -644,6 +670,6 @@ async function test(){
     assert.deepEqual(third.latest().out,[])
     for(const p of party.slice(1))p.request('leave')
   }
-  console.log('PASS 20 shared star hunts with 4 players, contested pickups, spectator, host transfer and optional bosses')
+  console.log('PASS v9 + v10 all 20 stages, 4 players, 10/20-star finishes, 8/16-star bosses, doubled patrols, pursuit and migration')
 }
 test().catch(err=>{console.error(err);process.exitCode=1})

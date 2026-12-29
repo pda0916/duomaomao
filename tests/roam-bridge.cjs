@@ -52,7 +52,12 @@ async function run(){
       ['橋下通道',[-7.8,.96,-4.2]],
       ['東側露臺',[0,0,0],4],['東側露臺',[0,0,5.8],6],
       ['玻璃空橋',[8,0,0],7],['西側步道',[-8,0,0],7],
-      ['東側走道',[4.72,0,-.46],8],['迴廊頂層',[0,0,6.3],9]
+      ['東側走道',[4.72,0,-.46],8],['迴廊頂層',[0,0,6.3],9],
+      // New landmarks on the deck and in the water directly below it.
+      ['西側橋頭',[-7.8,0,0]],['長橋西側水道',[-1.8,0,0]],
+      ['西側露臺',[0,0,0],4],['西側露臺',[0,0,5.8],6],
+      ['空橋北端',[8,0,0],7],['西側步道北端',[-8,0,0],7],
+      ['西側走道',[-4.72,0,.46],8],['迴廊中央',[0,0,6.3],9]
     ]){
       const trace=await p.evaluate(([name,start,n=3])=>{
         goMenu()
@@ -95,7 +100,7 @@ async function run(){
           keys.w=Math.hypot(pos.x-tx,pos.z-tz)>.13
         }
         keys.w=false
-        check(G.phase==='end'&&G.won&&r.stars===10&&r.items[i].taken,'failed to walk to star')
+        check(G.phase==='end'&&G.won&&r.stars===20&&r.items[i].taken,'failed to walk to star')
         check(Math.hypot(x-pos.x,z-pos.z)<.5&&Math.abs(y-pos.y)<.1,'wrong surface')
         if(y!==start[1])check(climbed&&sawStairs,'missing stair walk or elevated arrows')
         else check(!climbed&&!sawStairs,'unnecessary stair detour')

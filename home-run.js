@@ -4,7 +4,7 @@
   "use strict";
   if(window.HomeRun)return;
   const {courses,last,total,startingLives,read,save,continuation,progress:soloProgress}=runSoloData;
-  const starsPerLife=20,roundsPerRefill=30;
+  const starsPerLife=20,bossAt=16,roundsPerRefill=30,waterRefill=60;
   const ammoReward="子彈 +"+roundsPerRefill+" 發";
   const poleHeight=3.6,maxFlagScore=5000,scorePerLife=10000;
   const gold=[0xffb425,0xffef83,0xffffff],aqua=[0x64ecd5,0xd9faff,0xffffff];
@@ -31,7 +31,7 @@
       return;
     }
     label.classList.toggle("gained",bonusFor>0);
-    if(bonusFor>0)label.textContent=stars===total?"滿星！+1 命":"星星獎勵 +1 命";
+    if(bonusFor>0)label.textContent=stars===level.goal?"滿星！+1 命":"星星獎勵 +1 命";
     else label.textContent="再 "+(starsPerLife-(stars+credit)%starsPerLife)+" 星 +1 命";
   }
   function hud(){
@@ -39,7 +39,7 @@
     const invincible=level.heroIndex===3;
     $("runLives").textContent=invincible?"無敵":lives+" 命";
     $("runHearts").setAttribute("aria-label",invincible?"星寶無敵":"剩餘 "+lives+" 條命");
-    $("starCount").textContent=stars+" / "+total;
+    $("starCount").textContent=stars+" / "+level.goal;
     bonusLabel();
   }
   function outfit(slot){
@@ -75,11 +75,11 @@
   function help(box){
     showHeroProfile();
     if(level.explore){
-      box.innerHTML='<div class="gameBrief"><b>'+level.name+' · 自由尋星</b><br>不限時，找齊 10 顆星就過關。點上方按鈕可以開關路線。滑動轉身，連跳或貼牆按「爬」。'+
+      box.innerHTML='<div class="gameBrief"><b>'+level.name+' · 自由尋星</b><br>不限時，找齊 '+level.goal+' 顆星就過關。點上方按鈕可以開關路線。滑動轉身，連跳或貼牆按「爬」。'+
         (level.team?'<br>全隊分頭找星，收集進度共用。水槍和道具先撿先得。':'')+
         '<br>遇到幽靈可以繞開、踩掉或射擊。'+(level.heroIndex===3?'星寶被撞不扣命。':'被撞會少一條命，重生保留星星。')+
-        (level.preview?'試玩不影響正式進度。':'<br>撿到翅膀後連按跳躍飛行，拿到時鐘可暫停幽靈。')+
-        (level.number%5===0?'<br>集滿 8 星會引來魔王，擊敗加 1 命，也能直接拿完最後兩顆星。':'')+'</div>';
+        (level.preview?'試玩不影響正式進度。':'<br>每把水槍補 '+waterRefill+' 發，剩彈可帶到下一關。撿到翅膀後連按跳躍飛行，拿到時鐘可暫停幽靈。')+
+        (level.number%5===0?'<br>集滿 '+bossAt+' 星會引來魔王，擊敗加 1 命，也能直接拿完最後 4 顆星。':'')+'</div>';
       return;
     }
     if(level.trial){
@@ -1859,10 +1859,153 @@
     ]},
   };
 
+  // Additional landmarks all players visit in every 20-star run.
+  const extraStars={
+    1:[
+      ["電視櫃左端",-2.9,0.587,-5.9],["沙發轉角",2.7,0.905,-6.1],
+      ["客廳地磚",-0.5,0,-2.3],["樓梯口",1.7,0,0.3],
+      ["樓梯中段",2.51,1.193,1.78,"stairs"],["餐桌另一端",-0.7,1.075,3.5],
+      ["餐椅後方",-2.7,0,3.1],["廚房入口",1.7,0,3.5],
+      ["水槽左側",-1.1,1.192,6.7],["廚房轉角",2.5,0,6.1]
+    ],
+    2:[
+      ["薄荷櫃頂",-6.65,1.52,-1.62],["白板後巷",-5.29,0,-4.21],
+      ["隔板後方",-1.56,0,-4.12],["中排左走道",-2.95,0,-0.35],
+      ["前排桌旁",-0.72,0,2.22],["設備箱頂",-3.84,1.323,3.3],
+      ["後排右走道",2.03,0,-3.75],["長桌前方",4.18,0,0.74],
+      ["投影桌側",6.19,0,-1.73],["會議區後方",3.94,0,4.13]
+    ],
+    3:[
+      ["北側矮臺",0,0.72,-6.72],["西北城垛",-11.66,1.17,-8.8],
+      ["西側橋頭",-7.8,1.92,0],["西側石階前",-7.8,0,-6.93],
+      ["長橋西側水道",-3.82,0,0.14],["石碑前淺灘",1.63,0,-3.46],
+      ["東側石門下",12.74,0,0],["東南石碑",11.22,0.89,4],
+      ["東南城垛",11.66,1.17,8.8],["東側石階前",7.8,0,7.04]
+    ],
+    4:[
+      ["北門矮牆",0,0.76,-6.42],["北門外",1.96,0,-9.98],
+      ["西側露臺",-6,1.44,0],["西階入口",-6,0,-5.56],
+      ["西門木箱",-12.02,1.12,-0.2],["西南城牆邊",-14.31,0,4.56],
+      ["南門補給箱",5.88,1.22,9.31],["東側城牆",9.58,1.44,4.4],
+      ["東井後巷",14.36,0,-4.4],["南市集木箱",-3.62,1.08,3.28]
+    ],
+    5:[
+      ["南側燈籠街",3.31,0,7.75],["豆豆牛攤前",2.61,0,5.54],
+      ["西瓜伯攤頂",-2.61,2.06,4],["炭烤香腸攤前",-4.29,0,5.84],
+      ["臭豆腐攤前",-4.26,0,2.22],["夜市十字路口",0,0,0.15],
+      ["東側圓桌",2.93,0.622,-1.84],["珍奶攤前",-4.24,0,-1.4],
+      ["北側燈籠街",0,0,-5.04],["鹽酥雞攤後",7,0,-5.22]
+    ],
+    6:[
+      ["北街花臺",0.44,0.79,-6.65],["北門廣場",0.55,0,-9.72],
+      ["北街木桶",13.63,0.82,-4.29],["露臺前階",8.9,0,1.89],
+      ["西側露臺",-8.9,1.12,1.72],["西街木桶",-5.27,0.75,-0.33],
+      ["西街巷尾",-14.36,0,-8.6],["南巷木桶",9.93,0.75,8.3],
+      ["西南街角",-13.55,0,9.32],["噴泉北側",0.08,0,-3.17]
+    ],
+    7:[
+      ["北側公車頂",-2.75,1.45,-5.35],["東側計程車",3.85,0.8,-2],
+      ["西側步道北端",-8,1.8,-3.81],["空橋北端",8,2.16,-4.76],
+      ["西側樓梯前",-8,0,9.48],["北側樓梯前",8,0,-10.23],
+      ["南街花圃",-0.5,0.69,6.11],["北側路口",0.43,0,-9.44],
+      ["西南單車站",-14,0,9.99],["東北車架",14,0.76,-10.82]
+    ],
+    8:[
+      ["東側卡車",6.12,1.38,-6.14],["西側走道",-4.72,1.6,0.46],
+      ["西南貨櫃",-4.2,1.82,4.7],["西側油桶",-1.77,0.86,2.22],
+      ["北方裝卸口",0.73,0,-9.49],["西北樓梯前",-4.8,0,-8.42],
+      ["東側木箱",10.62,0.85,3.72],["西側木箱",-10.62,0.85,-3.72],
+      ["東南樓梯前",4.8,0,8.42],["東北起重柱",10.49,0,-8.2]
+    ],
+    9:[
+      ["北側磚牆",0,0.94,-7.27],["北側樓梯前",-4.57,0,-8.24],
+      ["南側木箱",-4.5,0.64,8.9],["西北磚牆",-7.86,0.98,-8.43],
+      ["南側樓梯前",4.57,0,8.34],["西側密道",-8.7,0,2.86],
+      ["西側高臺",-5.58,2.34,-2.78],["迴廊中央",0.11,2.34,0.03],
+      ["東北高臺",3.12,2.34,-3.19],["東南補給區",13.75,0,8.74]
+    ],
+    10:[
+      ["右側故事書",2.34,0.93,14.88],["書房地板",-0.32,0,15.13],
+      ["書桌右木箱",4.87,0.84,4.55],["書桌底左側",-2.39,0,7.39],
+      ["庭院入口",0.06,0,1.72],["公園右木箱",4.33,1.23,-1.86],
+      ["公園左木箱",-4.43,0.81,-9.17],["水管出口",-0.1,0,-9.55],
+      ["右側時光電池",2.39,1.16,-14.54],["左側時鐘",-4.17,1.36,-16.76]
+    ],
+    11:[
+      ["指揮桌上",1,0.83,-0.333],["作戰檯上",-8,0.92,2],
+      ["作戰區後廊",-4.2,0,7.2],["英雄訓練場外",-10.2,0,2.8],
+      ["地球儀西側",-3.4,0,-4.4],["東側指揮通道",3.8,0,-1.2],
+      ["休息區前廊",3.4,0,4.8],["休息區東側",10.2,0,4.8],
+      ["二樓中央",1.333,1.6,-7.333],["二樓西廊",-3,1.6,-7.2]
+    ],
+    12:[
+      ["東南魔法屋頂",5,2.205,5],["北側玻璃樓",-3,2.155,-7],
+      ["西側廣場",-8.667,0.37,7.333],["紅色汽車頂",-5.667,1.23,1],
+      ["中央十字路口",-1.8,0,-0.4],["東南街口",1.8,0,2],
+      ["西北樓巷",-3.4,0,-4.4],["東北小巷",10.2,0,-4.4],
+      ["東側馬路",8.6,0,0],["計程車東側",2.2,0,5.2]
+    ],
+    13:[
+      ["星球桌上",-9,0.815,5.667],["飛船尾翼",0.667,0.735,6.667],
+      ["西側傳送角",-5.333,0.365,-7],["裝甲艙入口",9.667,0.365,-5],
+      ["反應爐西側",-3,0,-3.6],["工坊後方",-10.2,0,-2.8],
+      ["出發甲板後方",2.2,0,7.2],["宿舍外廊",4.6,0,0.8],
+      ["東南觀景角",9.4,0,7.2],["反應爐東北側",3.8,0,-6.4]
+    ],
+    14:[
+      ["競技場北緣",0.333,0.36,-3],["競技場西緣",-3,0.36,-0.333],
+      ["東南展示臺",5.667,0.55,6.333],["西南花圃",-11.333,0.52,9.667],
+      ["西側水道",-12.4,0,-6],["西北花園",-8.8,0,-11.2],
+      ["東北水岸",9.6,0,-6],["東側外環",15.2,0,5.6],
+      ["東南入口旁",5.6,0,11.2],["北側廣場",0,0,-5.2]
+    ],
+    15:[
+      ["船艙西樓梯",-3.667,1.87,7.333],["船艙東樓梯",3.667,1.87,7.333],
+      ["船尾涼亭旁",-1,2.17,7.333],["主桅東側",5,0,-2.4],
+      ["主桅西側",-3.8,0,-3.2],["船頭西舷",-2.2,0,-7.2],
+      ["左舷走道",-9.4,0,1.6],["水族箱西側",5.8,0,7.2],
+      ["甲板東側",2.6,0,0],["鞦韆旁",-7,0,4]
+    ],
+    16:[
+      ["擂臺西南角",-3.333,0.34,3.333],["擂臺東北角",2.667,0.34,-2.333],
+      ["擂臺北緣",0,0.34,-2.333],["西看臺後方",-9.2,0,5.2],
+      ["東看臺後方",9.2,0,2.4],["西鼓前方",-6,0,-3.6],
+      ["東鼓後方",6.4,0,-7.2],["南門東側",3.6,0,8.8],
+      ["南門西側",-3.2,0,7.6],["北門西側",-9.2,0,-9.2]
+    ],
+    17:[
+      ["神殿東翼",3,1.6,-9.2],["西側樓梯口",-3.8,1.6,-6],
+      ["神殿正門",0,1.6,-6],["東庭石道",3,0,3.6],
+      ["西庭石道",-3.4,0,2],["西側階梯前",-3.4,0,-2.8],
+      ["東側階梯前",3,0,-2.4],["西南雲廊",-7,0,9.2],
+      ["天庭南廣場",-0.6,0,3.6],["哨塔下方",-5.4,0,-9.2]
+    ],
+    18:[
+      ["東北屋頂",9.2,2.52,-11.2],["西北屋頂",-3.2,2.52,-11.2],
+      ["天窗西側",-3.6,2.52,-7.2],["天窗東側",6.4,2.52,-8],
+      ["屋頂南側",-0.8,2.52,-4],["西南書廊",-9.2,0,6],
+      ["樓梯間",1.6,0,-0.8],["西側樓梯前",-2.8,0,0],
+      ["東側後巷",9.2,0,0],["南側大廳",1.6,0,6.8]
+    ],
+    19:[
+      ["前節車頂",-1.333,2.34,2.333],["天橋南側",1.333,2.34,-5.333],
+      ["後節車頂",1.333,2.34,-10],["車頭西側",-2.8,0,5],
+      ["車頭東側",3.2,0,7],["站前樹蔭",-9.2,0,8.6],
+      ["東側月台",5.2,0,-1.8],["天橋東側",8.8,0,-8.2],
+      ["天橋西側",-8.4,0,-8.2],["車尾月台",1.6,0,-12.2]
+    ],
+    20:[
+      ["三樓東北角",10.333,3.8,-7.333],["三樓西北角",-6.333,3.8,-7.333],
+      ["三樓北廊",1.667,3.8,-7.333],["二樓中庭",-1,1.9,-1.6],
+      ["二樓東翼",9.8,1.9,-3.6],["二樓西梯旁",-3.333,1.9,-3.333],
+      ["一樓東廊",5,0,2],["一樓西庭",-3.8,0,4.4],
+      ["一樓南廊",-6.2,0,7.2],["一樓東庭",6.2,0,7.2]
+    ]
+  };
+
   // Free-roam patrols use the unscaled rooms and the same clock as the team.
   // A hidden model is a defeated enemy. Phasing only changes its materials.
   const RoamGhosts=(()=>{
-    const counts=[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10];
     const bosses={5:["燈籠鬼王",12],10:["時空鬼王",18],15:["風暴鬼王",24],20:["暗夜鬼王",30]};
     const colors={guard:0xffbd22,chase:0xff4237,hop:0x45ec80,fire:0x298aff,phase:0xb267ff,king:0xbf2367};
     const kinds=["guard","walk","chase","hop","fire","phase","walk","chase","hop","fire"];
@@ -1889,15 +2032,20 @@
     }
     // Clip each rail at the first wall, drop or spawn. The shared map seed
     // and stable search order keep the network index tied to the same rail.
-    function track(r,anchor,index){
+    function kindAt(r,index){
+      return r.number===1?"walk":kinds[index%(runPatrolCount(r.number)/2)];
+    }
+    function track(r,anchor,index,free){
       const [sx,sy,sz]=r.checkpoint;
-      const height=kinds[index]==="hop"?1.42:index===0 ? .76 : .67;
+      const kind=kindAt(r,index);
+      const height=kind==="hop"?1.42:kind==="guard"?.76:.67;
+      const crowded=(x,y,z,gap)=>r.patrols.some(([a,b,c])=>Math.abs(b-y)<.75&&Math.hypot(x-a,z-c)<gap);
       const valid=(x,y,z)=>!(Math.abs(y-sy)<.8&&Math.hypot(x-sx,z-sz)<1.15)&&
         open(x,y,z,.19,height)&&(!y||Math.abs(y-supportHeight(x,z,y+.07,true))<.08);
       let best=null,score=-1;
       function consider(x,top,z){
         const y=supportHeight(x,z,top+.08,true);
-        if(!valid(x,y,z)||r.patrols.some(([a,b,c])=>Math.abs(b-y)<.75&&Math.hypot(x-a,z-c)<1.1))return;
+        if(!valid(x,y,z)||crowded(x,y,z,1.1))return;
         for(const axis of ["x","z"]){
           const dx=axis==="x" ? .16 : 0,dz=axis==="z" ? .16 : 0;
           let lo=0,hi=0;
@@ -1906,7 +2054,10 @@
           const len=hi-lo;
           if(len<2||len<=score)continue;
           const mid=(hi+lo)*.5;
-          best=[x+dx*mid,y,z+dz*mid,axis,len*.08];score=len;
+          // A wall can shift two different candidate lanes onto one centre.
+          const cx=x+dx*mid,cz=z+dz*mid;
+          if(crowded(cx,y,cz,.86))continue;
+          best=[cx,y,cz,axis,len*.08];score=len;
         }
       }
       for(const radius of [.65,1.35,2.1]){
@@ -1922,19 +2073,27 @@
           if(best)return best;
         }
       }
+      // If all nearby ledges are occupied, use an open floor position from
+      // the same ordered list used for the team's pickups.
+      if(!best)for(const [x,y,z] of free){
+        consider(x,y,z);
+        if(best)break;
+      }
       return best;
     }
-    function setup(r){
+    function setup(r,free=[]){
       const spec=bosses[r.number];
       r.ghostClock=clock(r);
       r.ghostFreeze=0;
-      if(r.number!==1||!r.patrols?.length){
-        r.patrols=[];
-        for(let i=0;i<counts[r.number];i++){
-          const [,x,y,z]=r.spots[(i*7+3)%r.spots.length];
-          const lane=track(r,(!i&&r.chest?.position)||{x,y,z},i);
-          if(lane)r.patrols.push(lane);
-        }
+      // Keep the house's first three hand-placed lanes. Repeat each map's
+      // mix of ghost types with a second, spatially distinct set of patrols.
+      if(r.number!==1)r.patrols=[];
+      const count=runPatrolCount(r.number);
+      for(let i=r.patrols.length;i<count;i++){
+        const [,x,y,z]=r.spots[(i*7+3)%r.spots.length];
+        const anchor=kindAt(r,i)==="guard"?r.chest.position:{x,y,z};
+        const lane=track(r,anchor,i,free);
+        if(lane)r.patrols.push(lane);
       }
       if(spec){
         const [name,max]=spec,obj=add(seeker.ghost.clone(),0,0,0);
@@ -1960,7 +2119,7 @@
       });
       if(kind==="phase"){
         f.obj.children.forEach((part,i)=>{
-          const m=part.material=asset("phase-"+i,()=>part.material.clone());
+          const m=part.material=asset("phase-"+f.index+"-"+i,()=>part.material.clone());
           m.transparent=true;m.depthWrite=false;
         });
       }
@@ -1974,7 +2133,7 @@
       }
     }
     function dress(r,f,index){
-      f.kind=r.number===1?"walk":kinds[index];
+      f.kind=kindAt(r,index);
       f.index=index;f.anchor=f.obj.position.clone();
       if(f.kind!=="walk")tint(r,f,f.kind);
       if(f.kind==="fire"&&!r.enemyShot){
@@ -2110,14 +2269,14 @@
       if(!b.awake){
         b.awake=true;
         armExplorer(r);showAmmo(r);bonusLabel();
-        tip(b.name+"來了！打倒加一命，或直接集滿 10 星",3.4);
+        tip(b.name+"來了！打倒加一命，或直接集滿 "+total+" 星",3.4);
         tone(165,74,.38,"triangle",.22);
       }
       return true;
     }
     function king(r,players,t,dt){
       const b=r.boss;
-      if(!b?.hp||r.stars<8||!players.length)return;
+      if(!b?.hp||r.stars<bossAt||!players.length)return;
       const p=b.obj.position;
       if(!b.active){
         if(t<b.next)return;
@@ -2167,7 +2326,7 @@
         }
       }
       if(frozen){
-        if(r.stars>=8&&r.boss?.hp&&!r.boss.active&&players.length)king(r,players,t,0);
+        if(r.stars>=bossAt&&r.boss?.hp&&!r.boss.active&&players.length)king(r,players,t,0);
         return;
       }
       water(r,players,t,dt);
@@ -2295,13 +2454,16 @@
     const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
     function draw(pool){return pool.splice(Math.floor(random()*pool.length),1)[0]}
     r.checkpoint=map.start.slice();r.startYaw=map.yaw;
+    // Preserve the original seven landmarks and three rotating picks.
+    // The second set is separate so every run visits all ten new locations.
     const candidates=map.spots.slice(7);
     r.spots=map.spots.slice(0,7);
-    while(r.spots.length<total)r.spots.push(draw(candidates));
+    while(r.spots.length<10)r.spots.push(draw(candidates));
+    r.spots.push(...extraStars[n]);
     r.pace=n===1?1:n===2?1.15:n===10?1.45:1.32;
     r.lifeRewards=0;
-    r.intro=(r.team?"分頭找齊 10 顆星！":"找齊 10 顆星，順序不限！")+
-      (n===13?" 太空站重力較小，跳得更遠":n%5===0?" 第 8 顆會引來魔王":"");
+    r.intro=(r.team?"分頭找齊 "+total+" 顆星！":"找齊 "+total+" 顆星，順序不限！")+
+      (n===13?" 太空站重力較小，跳得更遠":n%5===0?" 第 "+bossAt+" 顆會引來魔王":"");
     buildPassage(r);
     const [sx,,sz]=r.checkpoint,fx=-Math.sin(map.yaw),fz=-Math.cos(map.yaw);
     const free=floorChoices(r);
@@ -2327,7 +2489,7 @@
     r.bonus={obj:r.chest,kind:draw(roll)};
     r.powerKinds=["water","wings","water",draw(roll),draw(roll),draw(roll)].slice(0,r.team?.maxAmmo??6);
     r.ammoSpots=r.powerKinds.map((kind,i)=>i===0?gun:i===1&&wings?wings:place());
-    RoamGhosts.setup(r);
+    RoamGhosts.setup(r,free);
   }
   function armExplorer(r){
     if(!r.unarmed)return;
@@ -2340,7 +2502,7 @@
     const clock=r.team?.clock??r.time;
     let message=name+" "+seconds+" 秒";
     if(kind==="water"){
-      armExplorer(r);refillAmmo(r);message="水槍 +30 發　按住連射";
+      armExplorer(r);refillAmmo(r);message="水槍 +"+waterRefill+" 發　按住連射";
     }else if(kind==="life"){
       r.lifeRewards++;r.lives++;hud();message="愛心 +1 命";
     }else if(kind==="shield"){
@@ -2379,7 +2541,7 @@
   function exploreLayout(r){
     r.pace=1;
     r.checkpoint=[-.40,0,.16];
-    r.intro="順序不限，找齊 10 顆星！遇到幽靈可以跳起來踩牠";
+    r.intro="順序不限，找齊 "+total+" 顆星！遇到幽靈可以跳起來踩牠";
     r.checks=[];r.pads=[];r.ammoSpots=[];
     r.spots=[
       ["玄關",-1.8,0,.25],["跳床",-2.24,.396,-1.66],
@@ -2389,7 +2551,10 @@
       ["冰箱前",-1.12,0,5.22],["流理台",.73,1.193,6.44]
     ];
     r.patrols=[[-1.55,0,-4.16,"z",1.16],[0,0,-.42,"x",1.5],[1,0,2.89,"z",2.41]];
-    if(!r.preview)prepareSearch(r);
+    if(r.preview){
+      r.spots.push(...extraStars[1]);
+      RoamGhosts.setup(r);
+    }else prepareSearch(r);
     r.markers=r.spots.map(([,x,y,z])=>[x,y+.30,z]);
     r.walkways=walkways();
     r.destinations=r.spots.map(([,x,y,z])=>walkwayAt(r,x,z,y));
@@ -2613,7 +2778,7 @@
       $("starGuide").classList.add("guideReady");
       if(r.tip<=0)tip("點「顯示路線」找附近的星星",2);
     }
-    if(r.trail.visible&&r.stars<total){
+    if(r.trail.visible&&r.stars<r.goal){
       if(!r.nextRoute||(r.time>=r.nextRoute&&p.distanceToSquared(r.routedAt)>.01))routeToStar(r,p);
       // Advance past short turns without waiting for the next path search.
       while(r.bend>=0&&r.bend+1<r.bends.length&&Math.hypot(r.turn[0]-p.x,r.turn[1]-p.z)<.23)
@@ -2852,7 +3017,7 @@
           stars.className="runStars";
           stars.textContent="★ "+(record.stars??0)+"/"+total;
           line.append(" ",stars);
-          if(Number.isFinite(record.roamBest))line.append("　尋星 "+record.roamBest.toFixed(1)+" 秒");
+          if(Number.isFinite(record.roam20Best))line.append("　20 星 "+record.roam20Best.toFixed(1)+" 秒");
         }else if(!cleared)line.append(n===current&&carry?" 目前進度":" 可挑戰");
         const lives=document.createElement("span");
         lives.textContent=(entry?.lives??startingLives)+" 命";
@@ -2913,6 +3078,7 @@
     level.trial=trial===true&&number===1&&!team;
     level.explore=!!explore;
     level.preview=preview;
+    level.goal=explore?total:10;
     level.unarmed=!!explore&&!level.ammo;
     setStage(level);
     scene.add(root);
@@ -2966,7 +3132,7 @@
       return;
     }
     const current=Math.floor(r.time*10)/10;
-    let text="★ "+r.stars+" / "+total+"　·　踩倒 "+r.stomps+" 隻小鬼"+(r.shotKills?"　·　射中 "+r.shotKills+" 隻":"")+(r.treasure?"　·　寶箱已開":"");
+    let text="★ "+r.stars+" / "+r.goal+"　·　踩倒 "+r.stomps+" 隻小鬼"+(r.shotKills?"　·　射中 "+r.shotKills+" 隻":"")+(r.treasure?"　·　寶箱已開":"");
     if(r.preview){
       if(won)flagSound(0,0);
       text+="\n探索 "+current.toFixed(1)+" 秒　·　試玩不影響正式進度";
@@ -2978,7 +3144,7 @@
       const best=Math.max(old.stars||0,r.stars);
       const record={won:true,stars:best,treasure:!!old.treasure||r.treasure,seconds:Math.min(old.seconds||Infinity,current)};
       if(r.explore){
-        record.roamBest=Math.min(old.roamBest||Infinity,current);
+        record.roam20Best=Math.min(old.roam20Best||Infinity,current);
         r.flagScore=1000;
       }
       const earned=Math.floor((r.score+r.flagScore)/scorePerLife)-Math.floor(r.score/scorePerLife);
@@ -3002,7 +3168,7 @@
       }
       const bonus=earned+Math.floor((r.stars+r.credit)/starsPerLife)+(r.explore?r.lifeRewards:(r.bonus.taken&&r.bonus.kind==="life"?1:0));
       text=(r.explore?"尋星完成":r.flagScore===maxFlagScore?"登頂":"旗桿")+" +"+r.flagScore+" 分　·　累計 "+r.score+" 分\n"+text;
-      text+="\n"+current.toFixed(1)+" 秒　·　"+(saved?(r.explore?"尋星最快 "+record.roamBest.toFixed(1)+" 秒":"最高 ★ "+best+"/10"):"本次未能儲存");
+      text+="\n"+current.toFixed(1)+" 秒　·　"+(saved?(r.explore?"20 星最快 "+record.roam20Best.toFixed(1)+" 秒":"最高 ★ "+best+"/10"):"本次未能儲存");
       text+="\n"+(bonus?"獎勵 +"+bonus+" 命　":"")+"再 "+(scorePerLife-r.score%scorePerLife)+" 分或 "+(starsPerLife-carry.credit)+" 星 +1 命";
       if(r.ammo)text+="　·　剩 "+r.ammo+" 發";
     }else{
@@ -3015,7 +3181,7 @@
     $("btnAgain").textContent=r.trial||r.preview?"再玩一次":"重玩本關";
     stopInput();
     $("runHUD").hidden=true;
-    const title=r.number===last?"恭喜破關！":r.stars===total?"滿星過關！":r.name+"過關！";
+    const title=r.number===last?"恭喜破關！":r.stars===r.goal?"滿星過關！":r.name+"過關！";
     endGame(won,won?title:"生命用完了",text);
   }
   // Team results are settled once by the room. Never write them to solo saves.
@@ -3025,7 +3191,7 @@
     stopInput();clearLoss(r);sight.hidden=true;r.waiting=true;
     $("runHUD").hidden=true;r.shield.visible=r.pulse.visible=false;
     r.bolt.visible=false;r.shots.length=0;
-    const note="★ "+r.stars+"/10　·　射中 "+r.shotKills+"　·　踩倒 "+r.stomps;
+    const note="★ "+r.stars+"/"+r.goal+"　·　射中 "+r.shotKills+"　·　踩倒 "+r.stomps;
     if(won){
       const earned=Math.floor((r.score+points)/scorePerLife)-Math.floor(r.score/scorePerLife);
       r.lives+=earned;
@@ -3036,7 +3202,7 @@
     }
     const title=r.number===last?"全隊破關！":r.name+"・全隊過關！";
     endGame(won,won?title:"全隊生命用完了",
-      (won?"全隊收齊 10 顆星　+"+points+" 分":"全隊可以重新挑戰，每人 3 條命。")+"\n"+note+
+      (won?"全隊收齊 "+r.goal+" 顆星　+"+points+" 分":"全隊可以重新挑戰，每人 3 條命。")+"\n"+note+
       (won?"\n累計 "+r.score+" 分　·　"+(r.number===last?"下一輪 ":"下一關 ")+r.lives+" 命"+(r.ammo?"　·　剩 "+r.ammo+" 發":""):""));
     return nextEntry(r);
   }
@@ -3062,7 +3228,7 @@
       burst(playerPos.clone(),aqua,16,1.1);
       tone(800,1480,.24,"sine",.22);
       if(!window.DetailAudio?.cue?.("life",1))combatSound("shield",null,.27,1.32);
-    }else if(play&&!window.DetailAudio?.cue?.("star",r.stars/total)){
+    }else if(play&&!window.DetailAudio?.cue?.("star",r.stars/r.goal)){
       tone(720+r.stars*40,1150+r.stars*40,.14,"sine",.15);
     }
     hud();
@@ -3592,7 +3758,7 @@
     showAmmo(r);
   }
   function refillAmmo(r){
-    r.ammo+=roundsPerRefill;
+    r.ammo+=r.explore?waterRefill:roundsPerRefill;
     showAmmo(r);
   }
   function showAmmo(r){
@@ -3637,7 +3803,7 @@
     const r=level;
     if(!canAim()||r.time<r.fireAt)return false;
     if(!r.ammo&&!r.boss?.active){
-      tip(r.explore?"撿水槍補 30 發":"撿藍色閃電罐，"+ammoReward,1.4);
+      tip(r.explore?"撿水槍補 "+waterRefill+" 發":"撿藍色閃電罐，"+ammoReward,1.4);
       tone(220,82,.05,"triangle",.12);
       return false;
     }
@@ -3688,9 +3854,9 @@
         r.nextRoute=0;
         $("starGuide").classList.remove("guideReady");
         if(!r.trail.visible)r.remindAt=r.time+15;
-        if(r.stars===total){
+        if(r.stars===r.goal){
           if(!r.team)finish(true);
-        }else tip((mine?"★ ":"隊友找到 ")+r.spots[index][0]+"　還有 "+(total-r.stars)+" 顆",1.25);
+        }else tip((mine?"★ ":"隊友找到 ")+r.spots[index][0]+"　還有 "+(r.goal-r.stars)+" 顆",1.25);
       }else if(mine||item.kind==="freeze"){
         if(mine&&kind==="bonus")r.treasure=true;
         grantPower(r,item.kind,kind==="bonus");
