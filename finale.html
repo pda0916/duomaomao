@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1032">
+<link rel="icon" href="data:,">
+<title>星光列車｜小白大冒險・破關動畫</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;color:#fff9e6;background:#090f2d;font:700 16px system-ui;text-align:center}
+  #cover,#runFinale,#runFinaleSkip{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
+  #cover{background:linear-gradient(#101842,#35417e,#091231)}
+  canvas{width:100%;height:100%;display:block}
+  #cover>header,#cover>footer{position:absolute;left:0;right:0}
+  header{top:calc(8% + env(safe-area-inset-top));text-shadow:0 2px 5px #0c1137}
+  header small{font-size:clamp(13px,2.2vh,24px);letter-spacing:.19em}
+  h1{font-size:min(15vw,8vh,90px);color:#ffe083;line-height:1.1;margin:.16em 0;text-shadow:0 3px #aa491c,0 6px #211747}
+  footer{bottom:calc(6% + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1.6vh}
+  a,button{font:inherit;cursor:pointer;color:inherit;touch-action:manipulation}
+  a{color:#a7f0ea;text-underline-offset:.26em;font-size:clamp(14px,2.1vh,20px);padding:8px}
+  #play{background:linear-gradient(#ffe18b,#ffb239);color:#442021;border:1px solid #ffe7a7;border-radius:40px;padding:.76em 1.4em;
+    box-shadow:0 4px #a24417,0 8px 30px #1106277d;font-size:clamp(16px,2.5vh,24px);font-weight:900}
+  #play:active{transform:translateY(3px);box-shadow:none}
+  #play small{border-left:1px solid #77331761;padding-left:.75em;margin-left:.45em;font-size:.8em}
+  #runFinale{background:#0b1032}
+  #runFinaleSkip{background:none;border:0;color:white;font-size:14px}
+  #runFinaleSkip span{position:absolute;bottom:calc(9px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    border-radius:30px;padding:10px 19px;white-space:nowrap;background:#0a103da8;border:1px solid #b8daff66;letter-spacing:1px}
+  @media (orientation:landscape) and (max-height:540px){
+    header{top:5%}footer{flex-direction:row;bottom:max(5%,env(safe-area-inset-bottom))}
+    #runFinaleSkip span{bottom:auto;top:12px;left:auto;right:calc(12px + env(safe-area-inset-right));transform:none}
+  }
+</style>
+<main id="cover">
+  <canvas id="poster" aria-hidden="true"></canvas>
+  <header><small>小白大冒險・終章</small><h1>星光列車</h1></header>
+  <footer>
+    <button id="play" type="button">▶　播放結局 <small>1:00</small></button>
+    <a href="./?roam=1&amp;openExternalBrowser=1">遊玩小白大冒險</a>
+  </footer>
+</main>
+<script data-finale-preview src="home-run-art.js?v=1219-455"></script>
+<script>
+  const cover=document.querySelector('#cover'),play=document.querySelector('#play'),poster=document.querySelector('#poster');
+  let ctx;
+  function paint(){
+    const ratio=Math.min(2,devicePixelRatio,1440/Math.max(innerWidth,innerHeight));
+    poster.width=Math.ceil(innerWidth*ratio);poster.height=Math.ceil(innerHeight*ratio);
+    playStarExpress(null,{poster});
+  }
+  play.onclick=()=>{
+    try{ctx??=new (window.AudioContext||window.webkitAudioContext)();ctx.resume().catch(()=>{})}catch{}
+    cover.hidden=true;
+    playStarExpress(document.body,{ctx,volume:.66,done(){
+      cover.hidden=false;
+      play.firstChild.textContent='▶　再看一次 ';
+      play.focus({preventScroll:true});
+    }});
+  };
+  addEventListener('resize',paint);paint();
+</script>
+</html>

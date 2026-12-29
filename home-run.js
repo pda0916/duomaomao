@@ -3310,7 +3310,16 @@
   function celebrate(){
     const r=level;
     if(!r||r.trial||r.stopCelebration||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-    r.stopCelebration=HomeRunArt.celebration($("endWrap"),r.number===last,!!r.team,r.score);
+    const finale=r.number===last;
+    const ctx=finale&&soundOn&&bgmVolume()>0?audioCtx:null;
+    r.stopCelebration=HomeRunArt.celebration($("endWrap"),finale,!!r.team,r.score,{
+      ctx,volume:.66*bgmVolume(),output:ctx&&soundOutput(ctx,"music"),
+      onMusic(playing){
+        r.finaleMusic=playing;
+        if(playing)stopMapBgm();
+        else if(G.phase==="end"&&level===r)startMapBgm(currentBase);
+      }
+    });
   }
   function finish(won){
     const r=level;
@@ -4760,6 +4769,7 @@
     celebrate,teamResult,resolvePickup,resolveBoss,courseNames:()=>courses.slice(1).map(c=>c[1]),
     courseThumb:runSoloData.thumb,
     get waiting(){return !!level?.waiting},
+    get finaleMusic(){return !!level?.finaleMusic},
     armJump(){level.extraJump=level.heroIndex===2&&!level.trial},
     get thirdJump(){return !!level?.extraJump&&!G.grounded&&!G.climb&&!G.airJump&&!level.flagFlight&&!level.pole},
     useThirdJump(){if(!this.thirdJump)return false;level.extraJump=false;return true},

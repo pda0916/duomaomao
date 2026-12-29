@@ -279,7 +279,7 @@ async function test(browser,width,height){
       const before=await p.evaluate(()=>localStorage.getItem('homeRun.course.1'))
       assert.equal(JSON.parse(before).nextRound.score,100000)
       if(width===320)await tap('runFinaleSkip')
-      await p.waitForSelector('#runFinale',{state:'detached',timeout:6500})
+      await p.waitForSelector('#runFinale',{state:'detached',timeout:width===320?6500:66000})
       assert.equal(await p.evaluate(()=>localStorage.getItem('homeRun.course.1')),before)
       assert(await p.isVisible('#runNext'))
       console.log('PASS finale, saved once before',width===320?'touch skip':'automatic reveal')
