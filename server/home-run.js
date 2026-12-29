@@ -15,6 +15,7 @@ window.createRunDesk=function(options){
   // Rules 7 insert 時光奇旅 at 10. Older clients keep their original course
   // numbers, including the per-map armor and pickup indices.
   const lastLevel=rules=>rules>=7?20:19;
+  const validHero=(r,hero)=>r.rules>=8&&int(hero,0,3);
   function courseLimits(rules,level){
     // Rules 8 double only boss health. Older cached clients keep their own rooms.
     const multiplier=rules>=8?2:1;
@@ -43,7 +44,7 @@ window.createRunDesk=function(options){
     const state={
       type:"room",rules:r.rules,code:r.code,invite:r.invite,rev:r.rev,level:r.level,host:r.host,
       phase:r.phase,round:r.round,action:r.action,
-      people:Array.from(r.people.values(),({id,name})=>({id,name})),
+      people:Array.from(r.people.values(),({id,name,hero})=>r.rules>=8?{id,name,hero}:{id,name}),
       taken:[...r.taken.values()],killed:[...r.killed],out:[...r.out]
     };
     if(r.rules>=4&&r.phase==="lobby")state.canChangeLevel=true;
@@ -138,7 +139,8 @@ window.createRunDesk=function(options){
       if(r.people.size>=maxPlayers)return error(c,"冒險房間已滿 4 人",true);
     }
     const id="p"+(++r.serial);
-    const p=c.runner={id,name,room:r,link:c,ready:false,seq:-1,takeReplies:new Map()};
+    const hero=validHero(r,m.hero)?m.hero:0;
+    const p=c.runner={id,name,hero,room:r,link:c,ready:false,seq:-1,takeReplies:new Map()};
     r.people.set(id,p);
     if(!r.host)r.host=id;
     changed(r);
@@ -169,6 +171,8 @@ window.createRunDesk=function(options){
       if(m.op==="start"){
         if(r.phase!=="lobby")return;
         if(r.people.size<2)return error(c,"請等至少一位朋友加入");
+        // Start and the host's final choice can travel over different routes.
+        if(validHero(r,m.hero))p.hero=m.hero;
         return begin(r,"start");
       }
       if(r.phase!=="result")return;
@@ -179,6 +183,12 @@ window.createRunDesk=function(options){
       return;
     }
     if(m.round!==r.round)return;
+    if(m.op==="hero"){
+      if(r.phase!=="lobby"||!validHero(r,m.hero)||p.hero===m.hero)return;
+      p.hero=m.hero;
+      // The signed public room listing has no roster or hero choices.
+      r.rev++;snapshot(r);return;
+    }
     if(m.op==="level"){
       if(r.rules<4||r.phase!=="lobby")return;
       if(p.id!==r.host)return error(c,"請等房主操作");

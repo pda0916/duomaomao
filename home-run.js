@@ -31,8 +31,9 @@
   }
   function hud(){
     const {lives,stars}=level;
-    $("runLives").textContent=lives+" 命";
-    $("runHearts").setAttribute("aria-label","剩餘 "+lives+" 條命");
+    const invincible=level.heroIndex===3;
+    $("runLives").textContent=invincible?"無敵":lives+" 命";
+    $("runHearts").setAttribute("aria-label",invincible?"星寶無敵":"剩餘 "+lives+" 條命");
     $("starCount").textContent=stars+" / "+total;
     bonusLabel();
   }
@@ -47,6 +48,10 @@
       return;
     }
     box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。'+(level.team?'<br>全隊同畫面，跑太遠會等隊友。隊友會互相推擠，星星和子彈先撿先得。':'')+'<br>每罐補 '+roundsPerRefill+' 發，剩餘子彈可累加並帶到下一關。輕點瞄準，滑動視角或閒置 2 秒回正。點按單發，按住發射鍵或 E 連發，拖曳發射鍵微調。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>跳起來落在床面才會彈，落在金圈彈得最高。彈起後推向旗桿。空中不能連跳，第一次碰桿就計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，'+(level.team?'全隊命用完從第一關重來。':'命用完可從本關起點重玩，恢復 '+startingLives+' 條命。')+'</div>';
+    const hero=runHeroes.list[level.heroIndex],badge=document.createElement("b");
+    badge.textContent=hero.name+" · "+hero.skill+"　"+hero.detail;
+    badge.style.color=hero.accent;
+    box.firstElementChild.prepend(badge,document.createElement("br"));
     const balance=document.createElement("b");
     balance.textContent="累計 "+level.score+" 分　★ "+(level.credit+level.stars)%starsPerLife+" / "+starsPerLife;
     box.firstElementChild.append(document.createElement("br"),balance);
@@ -1159,7 +1164,9 @@
     topSurface(0,0,.34,7.45,7.45);
     for(let i=0;i<9;i++){
       topSurface(0,-8.31,3+(i+1)/6,11-.45*i,3.95-.39*i);
-      topSurface(0,-8.32,5.04+.76*(i+1)/9,5.25-.228*i,2.18-.2155*i);
+      // The first two 11 cm tile rows form one foothold. A separate riser
+      // pushed a stationary climber off the lip before they could turn.
+      if(i!==1)topSurface(0,-8.32,5.04+.76*(i+1)/9,5.25-.228*i,2.18-.2155*i);
     }
     topSurface(0,-8.32,5.80,3.98,.60);
     slab(HomeRunArt.bridge,.78,-8.31,5.808,1.14,1.14,.14,0x96472b);
@@ -1760,7 +1767,7 @@
     eyeTilt=eyeSm=0;
     camTargetY=null;
     specSnap=true;
-    r.prevY=r.floor=y;r.edge=0;r.poleStop=null;r.flagFlight=null;
+    r.prevY=r.floor=y;r.edge=0;r.poleStop=null;r.flagFlight=null;r.extraJump=false;
     r.manual=false;r.firedAt=-1;
     r.follow={dx:0,dz:-.45,angle:.54,y:y+.22,d:clamp(5.1/clamp(camera.aspect,.46,.78),7.1,10.3)};
     if(r.trial){
@@ -1912,10 +1919,12 @@
     resetCommon();
     const root=new THREE.Group();
     root.name="home-run-"+number;
+    const heroIndex=team?.heroIndex??runHeroes.index;
     // Keep patrols, side paths and moving platforms on their original timing.
     level={root,previous,office,number,difficulty:number>10?number-1:number,carry,name,team,freePick,waiting:!!team,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
       // Old saves stored fractional seconds. Carry over the number players saw.
-      ammo:Number.isFinite(carry?.ammo)?Math.max(0,Math.ceil(carry.ammo)):0,
+      heroIndex,
+      ammo:Math.max(heroIndex===1?15:0,Number.isFinite(carry?.ammo)?Math.ceil(carry.ammo):0),
       shots:[],shotKills:0,fireAt:0,warningAt:0,airTime:0,
       lives:carry?.lives??startingLives,credit:carry?.credit??0,score:carry?.score??0,flagScore:0,pole:null,bonusFor:0,stomps:0,
       treasure:false,checkpoint:office?[0,1,0]:[-3,3.42,26.1],at:0,shown:new Set(),slot:read().slot,tip:0};
@@ -1927,6 +1936,7 @@
     G.hideDist=G.hideDistTarget=1.5;
     player.setGhost(false);playerHand.visible=false;
     if(level.slot!==undefined&&level.slot!=="")outfit(level.slot);
+    level.gear=HomeRunArt.heroGear(player,heroIndex);
     spawn();
     menuMini.group.visible=false;
     mpSetMenuHidden(true);
@@ -2123,6 +2133,8 @@
   // The two loss animations share the game clock, input lock and respawn.
   // Only project the attacker once, before the camera is held still.
   function lose(r,ghost=null){
+    // Ignore damage, but keep enemy movement, stomps and boss attacks active.
+    if(r.heroIndex===3&&ghost)return;
     if(r.boss?.active){
       r.boss.active=r.boss.marker.visible=false;
       r.boss.impact=0;
@@ -2130,6 +2142,10 @@
     }
     releaseArm(r);
     r.shots.length=0;r.bolt.visible=false;r.airTime=0;
+    if(r.heroIndex===3){
+      respawn(r);
+      return;
+    }
     sight.hidden=true;
     r.lives--;r.bonusFor=0;hud();
     stopInput();
@@ -2322,6 +2338,9 @@
       player.group.visible=false;
       return;
     }
+    respawn(r);
+  }
+  function respawn(r){
     spawn();
     r.shield.visible=true;
     pulse(r,playerPos,0xb6fff5);
@@ -2896,7 +2915,7 @@
         nearest=null;range=0;
         if(!window.DetailAudio?.cue?.("stomp",1))sfxPop();
         tip(armored?"護甲剩 "+(2-f.cracked)+" 層":"踩到小鬼！",1.1);
-      }else if(!r.immunity){
+      }else if(!r.immunity&&r.heroIndex!==3){
         lose(r,pos);return;
       }
     }
@@ -2992,6 +3011,7 @@
     return true;
   }
   function launchFlag(r,spring){
+    r.extraJump=false;
     const pad=r.finishPad,d=padOffset(r);
     const height=spring?lerp(3.70,1.95,clamp((d-.21)/(pad.r-.21),0,1)):.90;
     // On a short runway, soften horizontal stick movement during the
@@ -3108,7 +3128,7 @@
       return;
     }
     const p=playerPos;
-    if(G.climb||G.grounded)r.floor=p.y;
+    if(G.climb||G.grounded){r.floor=p.y;r.extraJump=false}
     // A running jump can clear multiple stair risers. Let the normal
     // landing physics catch the player while a real step is underfoot.
     if(r.native?p.y<.10:p.y<.34||(p.y<r.floor-(r.trial?2.25:1.44)&&!r.stairLandings?.some(b=>
@@ -3124,7 +3144,7 @@
       if(r.trial)m.rotation.set(0,Math.PI/2+.52*Math.sin(r.time*2+i),.08,"YXZ");
       else m.rotation.set(-.42,.6*Math.sin(r.time*2+i),0);
       m.scale.setScalar(1.91);
-      if(Math.hypot(p.x-m.position.x,p.z-m.position.z)<.52&&
+      if(Math.hypot(p.x-m.position.x,p.z-m.position.z)<(r.heroIndex===0 ? .90 : .52)&&
         p.y<=m.position.y+.65&&p.y+BODY_HEIGHT*1.55>=m.position.y-.35){
         pickup(r,"star",i);
       }
@@ -3290,6 +3310,7 @@
     releaseArm(r);
     r.root.add(r.blaster); // Dispose the gun with its own level, never with the shared player.
     if(r.scarf)r.root.add(r.scarf);
+    if(r.gear)r.root.add(r.gear);
     clearLoss(r);
     const button=$("btnAction");
     button.replaceChildren(...r.oldButton.nodes);
@@ -3340,6 +3361,9 @@
     celebrate,teamResult,resolvePickup,resolveBoss,courseNames:()=>courses.slice(1).map(c=>c[1]),
     courseThumb:runSoloData.thumb,
     get waiting(){return !!level?.waiting},
+    armJump(){level.extraJump=level.heroIndex===2&&!level.trial},
+    get thirdJump(){return !!level?.extraJump&&!G.grounded&&!G.climb&&!G.airJump&&!level.flagFlight&&!level.pole},
+    useThirdJump(){if(!this.thirdJump)return false;level.extraJump=false;return true},
     get nearPole(){return atFinish(level)&&!G.climb&&G.grounded},
     get springReady(){return !!level&&!level.boss?.hp&&padOffset(level)<=level.finishPad.r},
     get flagFlight(){return !!level?.flagFlight},

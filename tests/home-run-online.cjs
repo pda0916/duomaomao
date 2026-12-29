@@ -126,6 +126,19 @@ async function playing(p,level){
   assert(await p.isVisible('#btnClimb'))
 }
 
+async function checkHeroes(a,b){
+  const [host,guest]=await Promise.all([a,b].map(p=>p.evaluate(()=>{
+    const r=runState(),room=r.team.room,other=room.people.find(v=>v.id!==room.me)
+    const peer=scene.getObjectByName('run-friend-'+other.id)
+    // Compare the actual headgear, not just two identical roster snapshots.
+    const gear=model=>model.getObjectByName('runHeroGear')?.children[0]?.geometry.attributes.position.count
+    return {role:r.heroIndex,seat:r.team.heroIndex,mine:gear(player.head),peer:gear(peer)}
+  })))
+  assert.deepEqual([host.role,host.seat,guest.role,guest.seat],[3,3,2,2])
+  assert(host.mine>0&&guest.mine>0&&host.mine!==guest.mine)
+  assert.deepEqual([host.peer,guest.peer],[guest.mine,host.mine])
+}
+
 async function forward(p){
   const stick=await p.evaluate(()=>{
     const r=$('joy').getBoundingClientRect()
@@ -383,6 +396,8 @@ async function test(desk,a,b){
   console.log('PASS inline course picker, 20 thumbnails, selection, patrol counts and preserved nickname')
   await holdClaim(a,'star',6)
   await holdClaim(b,'ammo',1)
+  const chooseHero=(p,index)=>p.tap('#runHeroes button[data-hero="'+index+'"]')
+  await Promise.all([chooseHero(a,1),chooseHero(b,3)])
   await tap(a,'runCreate')
   await wait(a,()=>RunCrew.room?.phase==='lobby')
   const {code,me,invite}=await a.evaluate(()=>RunCrew.room)
@@ -407,9 +422,15 @@ async function test(desk,a,b){
   assert.equal(others.host,me)
   assert.notEqual(others.me,me)
   assert.deepEqual(others.people.map(e=>e.name),['Host','Guest'])
+  assert.deepEqual(others.people.map(e=>e.hero),[1,3])
   await wait(desk,()=>pcStatus().rooms.some(r=>r.mode==='adventure'&&r.people===2))
   await both(p=>joinedCard(p,code,'Host','我家',2))
   assert.equal(await b.inputValue('#mpName'),'Guest')
+  // 星寶 leads while 跳跳 can still lose lives and enter spectator mode.
+  await Promise.all([chooseHero(a,3),chooseHero(b,2)])
+  await both(p=>wait(p,()=>[3,2].every((hero,i)=>
+    RunCrew.room?.people[i]?.hero===hero&&
+    document.querySelectorAll('#runPlayers .runPlayer')[i]?.innerText.includes(window.runHeroes.list[hero].name))))
   // Switching courses must update the existing room for both phones. No new
   // invite, player rejoin or game restart should be required.
   for(const [level,map] of [[10,'小叮噹'],[11,'漫威總部'],[13,'漫威太空站'],[1,'我家']]){
@@ -429,6 +450,8 @@ async function test(desk,a,b){
 
   // Inspect the other phone's rendered replica, not only the sent position.
   await Promise.all([separated(a,others.me),separated(b,me)])
+  await checkHeroes(a,b)
+  console.log('PASS independent hero choices on create/join, waiting room changes, abilities and matching teammate headgear')
   const z=await forward(a)
   await wait(b,([id,z])=>{
     const g=scene.getObjectByName('run-friend-'+id)
@@ -547,6 +570,7 @@ async function test(desk,a,b){
   await b.evaluate(()=>window.releaseOffice())
   await both(p=>playing(p,2))
   await Promise.all([separated(a,others.me),separated(b,me)])
+  await checkHeroes(a,b)
   assert.deepEqual(await both(p=>p.evaluate(()=>[runState().credit,runState().stars,
     runState().items[6].obj.visible,runState().pickups.every(s=>s.obj.visible)])),[[0,0,true,true],[1,0,true,true]])
   for(const [i,p] of [a,b].entries()){

@@ -91,6 +91,9 @@
       const gun=HomeRunArt.blaster(),bolt=HomeRunArt.waterBolt(),tag=makeTag(color);
       const g=kid.group;
       g.name="run-friend-"+person.id;
+      // The roster locks at start. Attach once so both fading and disposal
+      // include the headgear without changing moves or hit volumes.
+      HomeRunArt.heroGear(kid,person.hero??0);
       kid.armL.add(gun);
       gun.position.y=-.49;
       const materials=new Set(),owned=new Set();

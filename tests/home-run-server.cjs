@@ -66,6 +66,7 @@ async function test(){
   a.request('create',{level:19})
   const {code,me:aid}=a.latest()
   assert.equal(a.latest().rules,3)
+  assert.deepEqual(a.latest().people,[{id:aid,name:'小白'}])
   for(const op of ['create','join']){
     const old=connect('舊版')
     old.request(op,{rules:undefined,level:1,code})
@@ -257,6 +258,44 @@ async function test(){
   tick(2000);assert.equal(links.size,0)
   assert.equal(published.length,0,'Legacy rooms must not trigger announcements')
   console.log('PASS adventure desk, private room limits, ready barrier, ordered motion, shared kills, team win/loss, replay, migration and timeouts')
+
+  {
+    const host=connect('隊長'),guest=connect('隊員'),old=connect('舊版'),other=connect('另一位')
+    host.request('create',{level:1,rules:8,hero:3})
+    const target={code:host.latest().code,rules:8}
+    guest.request('join',{...target,hero:2})
+    old.request('join',target)
+    other.request('join',{...target,hero:4})
+    const heroes=phone=>phone.latest().people.map(p=>p.hero)
+    assert.deepEqual(heroes(host),[3,2,0,0])
+    const before=host.latest()
+    for(const hero of [undefined,null,-1,1.5,'3',4,2])guest.request('hero',{round:0,hero})
+    for(const round of [undefined,'0',1])guest.request('hero',{round,hero:3})
+    assert.equal(host.latest(),before)
+    host.request('hero',{round:0,hero:1})
+    guest.request('hero',{round:0,hero:3,id:host.latest().me})
+    for(const phone of [host,guest,old,other])assert.deepEqual(heroes(phone),[1,3,0,0])
+    guest.request('hero',{round:0,hero:2})
+    host.request('start',{round:0,hero:3})
+    guest.request('hero',{round:1,hero:1})
+    ready(host,guest,old,other)
+    host.request('hero',{round:1,hero:1})
+    guest.request('win',{round:1,points:1000})
+    assert.deepEqual(heroes(guest),[3,2,0,0])
+    host.request('retry',{round:1})
+    ready(host,guest,old,other)
+    assert.deepEqual(heroes(old),[3,2,0,0])
+    host.request('leave')
+    assert.equal(guest.latest().host,guest.latest().me)
+    guest.request('win',{round:2,points:1000})
+    guest.request('next',{round:2})
+    ready(guest,old,other)
+    assert.equal(guest.latest().level,2)
+    assert.deepEqual(heroes(other),[2,0,0])
+    for(const phone of [guest,old,other])phone.request('leave')
+    tick(2100)
+    console.log('PASS individual hero selection, legacy defaults, lobby-only choices, replay, host transfer and next level')
+  }
 
   for(const rules of [3,7,8])for(let level=1;level<=(rules>=7?20:19);level++){
     const original=rules>=7&&level>10?level-1:level
@@ -495,9 +534,13 @@ async function test(){
   const leader=connect('隊長'),teammate=connect('隊員')
   leader.request('create',{level:1,listed:true,rules:8})
   const invite={code:leader.latest().code,invite:leader.latest().invite,rules:8}
-  teammate.request('join',invite)
+  teammate.request('join',{...invite,hero:3})
+  assert.equal(leader.latest().people[1].hero,3)
   const first={...invite,hostName:'隊長',level:1,players:2}
   await listed([first])
+  teammate.request('hero',{round:0,hero:1})
+  assert.equal(leader.latest().people[1].hero,1)
+  await listed([first],0)
   const before=leader.latest(),peer=teammate.latest()
   assert.equal(before.canChangeLevel,true)
   assert.equal(peer.canChangeLevel,true)

@@ -6,6 +6,96 @@
 
   const {kit,book,clockFigure,pipePark}=ChronoArt;
 
+  // 頭飾以頭球半徑建模。沿用角色原本的彩繪與碰撞高度，整套合併成一個網格。
+  function heroGear(kid,heroIndex) {
+    const root = new T.Group(), k = kit();
+    root.name = "runHeroGear";
+    const radius = 1.51 - kid.head.position.y;
+    root.scale.set(radius,radius,radius*.95);
+    const [rim,band,trim] = [
+      [0xc26a16,0xffb61e,ivory],
+      [0xb33816,0xff7020,0xffda81],
+      [0x633495,0xaa74ed,0xffd5ed],
+      [0xb50f62,0xff509c,0xffcfe2]
+    ][heroIndex] || [0xc26a16,0xffb61e,ivory];
+
+    function stripe(color,low,high) {
+      const start = Math.acos(high);
+      k.add(new T.SphereGeometry(1.028,32,2,0,2*pi,start,Math.acos(low)-start),color,0,0,0);
+    }
+    stripe(rim,.19,.26);
+    stripe(band,.26,.44);
+    stripe(trim,.44,.50);
+
+    function relief(points,depth,bevel) {
+      const shape = new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)));
+      return new T.ExtrudeGeometry(shape,{depth,bevelSize:bevel,bevelThickness:bevel,bevelSegments:1})
+        .translate(0,0,-depth/2);
+    }
+    // 徽章正反面都能辨識，沿頭帶曲面微微朝上。
+    function badge(points,color,scale,offset,turn=0) {
+      for (const yaw of [turn,turn+pi]) {
+        const plate = relief(points,.045,.014).scale(scale,scale,1);
+        plate.translate(0,0,1.045+offset).rotateX(-.36).rotateY(yaw);
+        k.add(plate,color,0,0,0);
+      }
+    }
+    if (heroIndex===1) {
+      for (const side of [-1,1]) {
+        const ear = relief([[-.36,0],[.32,0],[.21,.62],[.16,.64]],.25,.055);
+        const inner = relief([[-.18,.07],[.20,.07],[.14,.46]],.38,.018);
+        const yaw = side<0 ? pi : 0;
+        k.add(ear.rotateY(yaw),band,side*.57,.69,0);
+        k.add(inner.rotateY(yaw),0xffad9e,side*.57,.69,0);
+      }
+    } else if (heroIndex===2) {
+      for (const side of [-1,1]) {
+        const tilt = side===1 ? -.32 : .19;
+        const ear = new T.SphereGeometry(1,12,10).scale(.245,.63,.18).rotateZ(tilt);
+        k.add(ear,0xd6b9ff,side*.45,1.29,0);
+        for (const z of [-.123,.123]) {
+          const inner = new T.SphereGeometry(1,10,8).scale(.143,.45,.078).rotateZ(tilt);
+          k.add(inner,0xff8cb9,side*.45,1.29,z);
+        }
+      }
+    } else if (heroIndex===3) {
+      // 六面金冠，前後各嵌一顆粉紅寶石。俯視時也能看到冠內的絨帽。
+      k.cylinder(0xbe6611,0,.748,0,.752,.098,24);
+      k.cylinder(gold,0,.82,0,.778,.07,24);
+      k.add(new T.SphereGeometry(1,16,8).scale(.665,.315,.665),rim,0,.875,0);
+      const crest = [[-.346,0],[.346,0],[.354,.197],[0,.68],[-.354,.197]];
+      const gem = [[0,.225],[.19,0],[0,-.225],[-.19,0]];
+      for (let i=0;i<6;i++) {
+        const yaw = i*pi/3;
+        function mount(g,color,y,z) {
+          g.translate(0,y,z).rotateX(.22).translate(0,.825,.634).rotateY(yaw);
+          k.add(g,color,0,0,0);
+        }
+        mount(relief(crest,.085,.025),0xffbd24,0,0);
+        mount(new T.SphereGeometry(.085,8,6),gold,.687,0);
+        if (i%3===0) {
+          mount(relief(gem,.055,.026),ivory,.23,.085);
+          mount(relief(gem,.08,.023).scale(.79,.79,1),0xff167d,.23,.139);
+          mount(new T.SphereGeometry(.043,6,4).translate(-.042,0,0),0xffd9f5,.29,.201);
+        }
+      }
+    } else {
+      const points = Array.from({length:10},(_,i)=>{
+        const a=i*pi/5, r=i%2 ? .173 : .351;
+        return [r*Math.sin(a),r*Math.cos(a)];
+      });
+      badge(points,0xa14f12,1,0,.45);
+      badge(points,0xffe352,.83,.053,.45);
+    }
+    k.finish(root);
+    const mesh = root.children[0];
+    mesh.castShadow = false;
+    root.userData.noCollider = mesh.userData.noCollider = true;
+    mesh.raycast = () => {};
+    kid.head.add(root);
+    return root;
+  }
+
   // A soft, texture-free falloff for gold pickups.
   function halo(group, x, y, z, radius, opacity) {
     const g = new T.CircleGeometry(radius, 16);
@@ -1161,5 +1251,5 @@
     step(start);
     return close;
   }
-  window.HomeRunArt = {kit, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  window.HomeRunArt = {kit, heroGear, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

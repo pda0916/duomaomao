@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-445" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-446" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-445">
+<meta name="build-version" content="1219-446">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -578,7 +578,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-445","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-446","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -592,7 +592,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-445").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-446").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1454,6 +1454,10 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 <div class="homeGrid" data-view="0" aria-busy="true"><div class="playColumn"><nav aria-label="遊戲大廳"><button type="button" data-page="0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2q0-5 8-5t8 5v2M17 5q6 3 0 6m2 4q4 1 3 6"/></svg>多人</button><button type="button" data-page="1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21v-2q0-5 8-5t8 5v2"/></svg>單人</button><button type="button" data-page="2"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>地圖</button><button type="button" data-page="3" id="mpGoChat" aria-controls="lobbyHub"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-7l-6 4zM8 13v-2m4 2V7m4 6V9"/></svg>紀錄與聊天</button><button type="button" data-page="4" aria-controls="siegeHome"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 1h2v2c7-5 10 5 17 0v12c-7 5-10-5-17 0v8H3Z"/></svg>闖關</button></nav>
 <div id="homeWait" role="status">正在啟動遊戲…</div>
 <section class="homePanel" id="runMode" aria-label="小白大冒險" hidden>
+  <section id="runHeroes" aria-label="選擇角色" hidden>
+    <div id="runHeroCards"></div>
+    <div id="runHeroSkill" role="status" aria-live="polite" aria-atomic="true"></div>
+  </section>
   <div id="runModes" class="soloMode" hidden>
     <button type="button" id="runTrial" hidden><span>1-1　我家　·　橫向試玩</span><strong>開始跑跳　›</strong><small>建議橫拿手機，試玩不影響存檔</small></button>
     <div class="soloMatch"><h3><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 21V4c5-5 9 5 15 0v10c-6 5-10-5-15 0"/></svg>單人進度</h3><span id="runStarsBest" title="各關最高星數合計"></span></div>
@@ -1609,7 +1613,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-445</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-446</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -2386,6 +2390,23 @@ body.homeTrial #runHUD #runBonus.jumping{left:50%;top:calc(var(--runTop) + 45px)
 #runMode button{cursor:pointer}
 #runMode button:active{transform:scale(.98)}
 #runMode button:disabled{opacity:.55;cursor:default}
+#runHeroes{margin:0 0 12px;color:#f3f7ff}
+#runHeroCards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(4px,1.4vw,9px)}
+#runHeroCards button{position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;
+  margin:0;padding:2px 0 5px;border-radius:15px;min-width:0;min-height:58px;width:100%;
+  font-family:inherit;font-weight:800;font-size:clamp(13px,3.7vw,16px);line-height:1.18;
+  box-shadow:inset 0 -3px #0002;border:2px solid #ffffff22;color:#fff;text-shadow:0 1px 3px #0b173b;
+  background:radial-gradient(ellipse at 50% 40%,var(--shade),#162140 95%);touch-action:manipulation}
+#runHeroCards svg{display:block;width:100%;height:clamp(44px,13vw,60px);pointer-events:none}
+#runHeroCards [data-hero="3"]::before{content:"無敵";position:absolute;top:-8px;left:-3px;padding:1px 4px;
+  background:#ffe799;color:#643056;border-radius:7px;font-size:11px;font-weight:900;line-height:1.2;text-shadow:none}
+#runHeroCards button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 12px var(--shade),inset 0 0 10px var(--shade);color:var(--accent)}
+#runHeroCards button[aria-pressed=true]::after{content:"✓";position:absolute;top:-4px;right:-3px;border-radius:50%;
+  color:#101c3a;background:var(--accent);width:18px;line-height:18px;font-size:14px;text-shadow:none}
+#runHeroSkill{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:7px;
+  min-height:22px;font-size:clamp(12px,3.45vw,15px);line-height:1.4;font-weight:600;color:#e1eafa}
+#runHeroSkill b{font-weight:900;white-space:nowrap;color:var(--accent)}
+@media(max-height:610px){#runHeroCards svg{height:40px}#runHeroes{margin-bottom:7px}}
 #runMode header,#runMode .runLine{display:flex;align-items:center;gap:10px}
 #runMode header{justify-content:space-between;margin-bottom:8px}
 #menuWrap #runMode h2{font-size:20px;line-height:1.3;margin:0}
@@ -24473,6 +24494,68 @@ const runSoloData=(()=>{
   function thumb(n){return stationMaps[courses[n][0]].thumb}
   return {courses,last,total,startingLives,read,save,continuation,progress,thumb,records,merge,normalizeName,setName,suffix,localOnly,legacy,get name(){return name}};
 })();
+// Keep the preferred costume on this device, independent of stage progress.
+window.runHeroes=(()=>{
+  const list=[
+    {name:"小白",skill:"吸星",detail:"收集身旁 0.9 公尺內的星星",accent:"#ffdf80",shade:"#aa6827",rim:"#efa127"},
+    {name:"橘喵",skill:"補給",detail:"每關開場至少有 15 發子彈",accent:"#ffbf8a",shade:"#bd4929",rim:"#f57232"},
+    {name:"跳跳",skill:"三段跳",detail:"起跳後可再跳兩次，終點旗桿除外",accent:"#e3c1ff",shade:"#8146bd",rim:"#af79ec"},
+    {name:"星寶",skill:"無敵",detail:"被打不扣命，掉落會回到重生點",accent:"#ffbedb",shade:"#bc3976",rim:"#f76199"}
+  ];
+  const cards=$("runHeroCards"),skill=$("runHeroSkill");
+  function portrait(h,i){
+    const ears=i===1?'<path d="M14 30 13 6Q14 3 17 5L34 17M46 17 63 5Q66 3 67 6L66 30" fill="#ff993a" stroke="#ffcc71" stroke-width="2"/><path d="m18 21-1-10 10 7m35 3 1-10-10 7" fill="#ffafab"/>':
+      i===2?'<g fill="#faf6ff" stroke="#bb89ff" stroke-width="2"><ellipse cx="29" cy="13" rx="6" ry="13" transform="rotate(-20 29 13)"/><ellipse cx="51" cy="13" rx="6" ry="13" transform="rotate(20 51 13)"/></g><path d="m28 9 3 9m21-9-3 9" stroke="#ffaed8" stroke-width="4" stroke-linecap="round"/>':"";
+    const badge=i===3?'<path d="m22 7 10 6 8-11 8 11 10-6-3 15H25Z" fill="#ffc433" stroke="#fff3ad" stroke-width="2"/><path d="m40 9 5 6-5 5-5-5Z" fill="#fa2a7f"/>':
+      i===0?'<path d="m54 10 3 7 8 1-6 5 1 8-6-4-7 4 2-8-6-5 8-1Z" fill="#ffdc40" stroke="#fffbca" stroke-width="2"/>':
+      "";
+    const eyes=i===1?'<path d="m47 36 6 2-6 2" stroke="#20213f" stroke-width="3" fill="none" stroke-linecap="round"/>':'<ellipse cx="49" cy="38" rx="3" ry="4.5" fill="#20213f"/><circle cx="50" cy="36" r="1" fill="white"/>';
+    return `<svg viewBox="0 0 80 62" aria-hidden="true" focusable="false">
+      <defs><radialGradient id="heroSkin${i}" cx=".4" cy=".28" r=".75"><stop stop-color="white"/><stop offset=".64" stop-color="#f1f6ff"/><stop offset="1" stop-color="#b0c0e2"/></radialGradient></defs>
+      <path d="m8 29 2 5 4 2-4 1-2 5-1-5-5-1 5-2Zm62 12 1 3 4 1-4 1-1 4-1-4-4-1 4-1Z" fill="${h.accent}"/>
+      <g transform="translate(0 ${i===2?4:0})"><path d="M20 61Q22 48 40 48T60 61Z" fill="${h.rim}"/>
+      ${ears}<ellipse cx="40" cy="34" rx="23" ry="21" fill="url(#heroSkin${i})"/>
+      <path d="M16 31Q22 8 40 9Q59 8 64 31Q41 22 16 31Z" fill="${h.rim}"/>
+      <path d="M17 29Q40 21 63 29" fill="none" stroke="${h.accent}" stroke-width="3"/>
+      ${badge}<ellipse cx="31" cy="38" rx="3" ry="4.5" fill="#20213f"/><circle cx="32" cy="36" r="1" fill="white"/>${eyes}
+      <path d="M37 44Q40 48 43 44" stroke="#2a2850" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <g fill="#ffa5ae"><ellipse cx="25" cy="43" rx="3.5" ry="1.7"/><ellipse cx="55" cy="43" rx="3.5" ry="1.7"/></g></g></svg>`;
+  }
+  let index=0,key="";
+  const buttons=list.map((h,i)=>{
+    const button=document.createElement("button");
+    button.type="button";button.dataset.hero=i;
+    button.style.setProperty("--accent",h.accent);button.style.setProperty("--shade",h.shade);
+    button.setAttribute("aria-label",h.name+"，"+h.skill+"，"+h.detail);
+    button.innerHTML=portrait(h,i)+h.name;
+    button.addEventListener("click",()=>{
+      if(window.HomeRun?.active||window.RunCrew?.connected&&RunCrew.room?.phase!=="lobby")return;
+      index=i;
+      try{localStorage.setItem(key,String(i))}catch{}
+      render();
+      document.dispatchEvent(new Event("runherochange"));
+    });
+    cards.append(button);return button;
+  });
+  function render(){
+    buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(index===i)));
+    const h=list[index],title=document.createElement("b");
+    skill.style.setProperty("--accent",h.accent);
+    title.textContent=h.skill;skill.replaceChildren(title,h.detail);
+  }
+  function refresh(){
+    const next="homeRun.hero."+runSoloData.name;
+    if(next===key)return;
+    key=next;index=0;
+    try{
+      const saved=Number(localStorage.getItem(key));
+      if(Number.isInteger(saved)&&list[saved])index=saved;
+    }catch{}
+    render();
+  }
+  refresh();
+  return {list,refresh,get index(){return index}};
+})();
 function updateRunBadge(){
   const {courses,last,total,startingLives,read,progress}=runSoloData;
   const first=read(),{n,cleared,entry,loop}=progress(first);
@@ -24516,7 +24599,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-445";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-446";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -24545,6 +24628,8 @@ function runPage(i){
     return;
   }
   const on=homeAdventure()&&i!==3;
+  $("runHeroes").hidden=!on||i===2;
+  if(!$("runHeroes").hidden)runHeroes.refresh();
   // Both multiplayer lobbies share the same photo and saved name.
   const profile=$("mpProfile"),parent=on&&i===0?$("runMode"):$("mpSection");
   if(profile.parentElement!==parent)parent.prepend(profile);
@@ -26241,12 +26326,14 @@ function pressJump(){
     G.vy=Math.sqrt(2*9.8*0.55);
     G.airVX=G.climbNX*1.4; G.airVZ=G.climbNZ*1.4;
   }else if(G.grounded){
+    if(G.mode==="adventure")HomeRun.armJump();
     G.grounded=false; G.airJump=true; G.vy=Math.sqrt(2*9.8*0.90); G.standTimer=0;
     G.airVX=moveVel.x*0.85; G.airVZ=moveVel.z*0.85;
-  }else if(G.airJump){
+  }else if(G.airJump||(G.mode==="adventure"&&HomeRun.useThirdJump())){
+    const third=!G.airJump;
     G.airJump=false; G.vy=Math.sqrt(2*9.8*0.75); G.standTimer=0;
     G.airVX=moveVel.x*0.85; G.airVZ=moveVel.z*0.85;
-    burst(new THREE.Vector3(playerPos.x,playerPos.y+0.03,playerPos.z),[0xbceeff,0xffffff],10,0.8);
+    burst(new THREE.Vector3(playerPos.x,playerPos.y+0.03,playerPos.z),[third?0xd4afff:0xbceeff,0xffffff],10,0.8);
   }else{
     if(G.mode==="adventure")HomeRun.bufferJump();
     return;
@@ -29897,7 +29984,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-445）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-446）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -30022,6 +30109,7 @@ const playerBook=(()=>{
       try{localStorage.removeItem("dm.bindOld.1")}catch{}
     }
     runSoloData.setName(name);
+    runHeroes.refresh();
     const suffix=runSoloData.suffix();
     localKey="dm.outfits.1"+suffix;tokenKey="dm.profile.1"+suffix;linkedKey="dm.linked.1"+suffix;
     secret="";busy=refresh=syncing=statsWanted=recordDirectory=false;
@@ -36167,10 +36255,11 @@ function updatePrompt(){
   const onPole=G.mode==="adventure"&&(HomeRun.onPole||HomeRun.flagFlight);
   const nearPole=G.mode==="adventure"&&HomeRun.nearPole;
   $("btnClimb").style.display=showMoveBtns&&!onPole&&!nearPole?"block":"none";
-  var jump=$("btnJump"), caption=onPole?"空中":nearPole?"起跳":G.grounded?"跳躍":G.airJump?"二段跳":"空中";
+  const third=G.mode==="adventure"&&HomeRun.thirdJump;
+  var jump=$("btnJump"), caption=onPole?"空中":nearPole?"起跳":G.grounded?"跳躍":G.airJump?"二段跳":third?"三段跳":"空中";
   if(jump.textContent!==caption) jump.textContent=caption;
-  jump.classList.toggle("air",!!(!G.grounded&&G.airJump));
-  jump.classList.toggle("spent",!G.grounded&&!G.airJump);
+  jump.classList.toggle("air",!!(!G.grounded&&(G.airJump||third)));
+  jump.classList.toggle("spent",!G.grounded&&!G.airJump&&!third);
   var climbBtn=$("btnClimb"), climbCaption=G.climb?"放手":"爬";
   if(climbBtn.textContent!==climbCaption) climbBtn.textContent=climbCaption;
   climbBtn.classList.toggle("on",!!G.climb);
@@ -37303,16 +37392,16 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-445" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-445" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-445" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-445" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-445">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-445" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-445" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-445" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-446" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-446" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-446" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-446" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-446">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-446" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-446" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-446" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-445" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-446" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -37321,7 +37410,7 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-445";
+  var BUILD="1219-446";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
