@@ -3,7 +3,7 @@
 (()=>{
   "use strict";
   const files=[
-    ["navigation.json",364202,"655ae0bfd798c28d81742967020c9aa9fe75747751879a286836dee87d368190"],
+    ["navigation.json",609898,"c02740f29cc4f73e8e0f5342e6f9b4e4dbe79475f2dae18ee85912c92a4d70df"],
     ["harbor.bin",3788989,"b9a8e68bf1a59804aec33fcbb297c9a6c2a445724eee5d8ed4783f4b7a81f9d2"],
     ["canyon.bin",4983464,"2c7c2a60e2b07c86145372a9b3611a07493e3ad996acc47d8dcbc2e582a24cab"],
     ["market.bin",6393396,"840cc7b21db1da038d3867f5137e7c83b0c839c78a8df2260a7a8bf97db239a1"],

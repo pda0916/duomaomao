@@ -44,6 +44,9 @@ function hooks({at}){
     for(const side of [-1,1]){
       const from=new THREE.Vector3(0,SHOT_Y,9.84*side),dir=new THREE.Vector3(0,0,-side)
       const range=waterRange(from,dir,12)
+      const spawn=new THREE.Vector3(0,SHOT_Y,ROOM.z*.82*side)
+      const full=waterRange(spawn,dir,12)
+      check(Math.abs(full-range-(ROOM.z*.82-9.84))<.01,'spawn lane to cover obstructed '+full)
       check(range>1.5&&range<5,'missing spawn cover '+range)
       check(duelBlocked(from,new THREE.Vector3(0,SHOT_Y,0)),'AI can see through spawn cover')
     }
@@ -69,13 +72,13 @@ function hooks({at}){
     const before=playerPos.clone(),{grounded,climb,jumpT,vy}=G
     try{
       Object.assign(G,{grounded:true,climb:false,jumpT:0,vy:0})
-      duelDeckRoute({x:0,z:9.84,y:0},{x:0,z:0,y:1})
+      duelDeckRoute({x:0,z:ROOM.z*.82,y:0},{x:0,z:0,y:1})
       const routes=duel.deckStairs
       check(routes.length===(['park','taipei'].includes(currentBase)?4:2),'stair count')
       for(const {x,foot,top,bridge} of routes){
         const city=currentBase==='taipei'
         const goal={x:city?x:bridge?0:x,z:city&&bridge?0:top.z,y:top.y+top.h}
-        const path=duelDeckRoute({x:bridge?Math.sign(x)*2:0,z:9.84*Math.sign(foot),y:0},goal)
+        const path=duelDeckRoute({x:bridge?Math.sign(x)*2:0,z:ROOM.z*.82*Math.sign(foot),y:0},goal)
         check(path?.some(([u,v])=>u===x&&v===foot),'bot missed stair entrance')
         playerPos.set(x,0,foot)
         for(const [u,v] of [[x,top.z],[goal.x,goal.z]]){
@@ -193,7 +196,7 @@ function hooks({at}){
 function validate(s,id,count){
   assert.equal(s.base,id)
   assert.equal(s.players,count)
-  assert.deepEqual(s.room,[16,12])
+  assert.deepEqual(s.room,[19,15])
   assert.deepEqual(s.guns.map(g=>g[0]),[2,3,4,4,3,2,5,7,6])
   assert(s.guns.slice(0,3).every(g=>g[2]>0)&&s.guns.slice(3,6).every(g=>g[2]<0))
   assert(s.guns.slice(6).every(g=>Math.abs(g[2])<3),'middle guns outside midfield')
