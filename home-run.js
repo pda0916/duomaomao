@@ -1507,7 +1507,8 @@
     const meter=ring(.83,.96,0xffef87,1);
     marker.visible=false;
     r.arch.visible=r.finishPad.obj.visible=false;
-    r.boss={name,hp:max,max,obj,glow,marker,meter,active:false,next:0,impact:0,flash:0};
+    r.boss={name,hp:max,max,obj,glow,marker,meter,active:false,next:0,impact:0,flash:0,
+      attack:0,struck:-Infinity,hasStep:obj.children.some(m=>m.userData.bossJoint?.step)};
   }
   function resolveBoss(hp){
     const r=level,b=r?.boss;
@@ -1526,6 +1527,51 @@
     }
     bonusLabel();
   }
+  // Local animation follows the existing warning and hit times, never the
+  // other way around. The root, used for shot tests and aim, is untouched.
+  function bossPose(b,t,now,rage){
+    const smooth=THREE.MathUtils.smoothstep;
+    const cycle=t*(rage?1.51:b.active?1.08:.69);
+    const stride=Math.sin(Math.PI*cycle)**2;
+    const charge=b.impact?1-Math.max(0,(b.impact-now)/b.windup):0;
+    const raised=smooth(charge,0,.62)*(1-smooth(charge,.74,1));
+    const strike=b.impact?smooth(charge,.74,1):1-smooth(now-b.struck,.06,.38);
+    const recoil=1-smooth(now-b.flash,-.084,.11);
+    const move=b.attack%3,open=figurineBlink(t,3);
+    const kick=b.hasStep&&move===2,sweep=move===0;
+    for(const mesh of b.obj.children){
+      if(mesh.userData.bossEyes)mesh.scale.y=.11+.89*open;
+      if(mesh.morphTargetInfluences?.length)mesh.morphTargetInfluences[0]=1-open;
+      const joint=mesh.userData.bossJoint;
+      if(!joint)continue;
+      const {direction,swing,step}=joint;
+      const side=Math.sign(mesh.position.x);
+      if(step){
+        // Brace on one foot, then step forward, kick or stomp.
+        const lift=(.31*stride+.24*recoil)*(1-strike)+raised*(kick?.52:sweep?.96:.12)+strike*(kick?1.33:.05);
+        mesh.quaternion.setFromAxisAngle(direction,swing*lift);
+        if(kick&&direction.x)mesh.rotateZ(side*.53*strike);
+      }else{
+        // Ghosts alternate fists and then strike with both. Other bosses
+        // guard during the kick and sweep across on their third strike.
+        const lead=b.hasStep||sweep||side===(move===1?1:-1);
+        const guard=.13+.28*(1-stride)+.34*recoil;
+        const wind=lead?(sweep?1.04:kick?.35:.76):.23;
+        const reach=lead&&!kick?strike:0;
+        const raisedArm=direction.z&&side*swing<0;
+        const ready=guard+wind*raised+(kick?.66*strike:0);
+        const arc=raisedArm?1:sweep?.62:.08;
+        mesh.quaternion.setFromAxisAngle(direction,swing*(ready+(arc-ready)*reach));
+        // Turn an outstretched arm toward the player, keeping the hand
+        // outside the chest even for the short round figures.
+        const bent=b.obj.userData.runFigure==="akaza";
+        const across=bent?(sweep?.38:-.43):raisedArm?(sweep?1.46:.86):sweep?.69:.22;
+        mesh.rotateY(-side*across*reach);
+        mesh.rotateX(.32*raised-(bent?(sweep?-.38:.39):raisedArm?.16:direction.x?.58:1.15)*reach);
+        if(direction.y)mesh.rotateY(.58*Math.sign(swing)*Math.sin(cycle*6.28)*raised);
+      }
+    }
+  }
   // Telegraph a ground strike at a fixed point. Walking out or jumping at
   // impact works even on narrow rooftops. The last king speeds up at half HP.
   function bossTick(r,p){
@@ -1541,6 +1587,7 @@
     q.z=g.z+(alongX?offset:0);
     q.y=g.y+.19+.07*Math.sin(t*2.4);
     b.obj.rotation.y=Math.atan2(p.x-q.x,p.z-q.z);
+    bossPose(b,t,r.time,rage);
     const tint=r.time<b.flash?0x94351c:rage?0x3c071c:0;
     if(tint!==b.tint){
       b.tint=tint;
@@ -1577,6 +1624,7 @@
       if(coverLimit(q,stem.normalize(),len)<len-.04)return;
       b.radius=.55+rank*.065;
       b.windup=1.38-rank*.125;
+      b.attack++;
       b.impact=r.time+b.windup;
       b.marker.position.set(p.x,p.y+.038,p.z);
       b.marker.scale.setScalar(b.radius);b.marker.visible=true;
@@ -1585,7 +1633,7 @@
     const left=b.impact-r.time;
     b.meter.scale.setScalar(Math.max(0,left/b.windup));
     if(left>0)return;
-    b.marker.visible=false;b.impact=0;
+    b.marker.visible=false;b.impact=0;b.struck=r.time;
     b.next=r.time+2.26-rank*.33;
     const m=b.marker.position;
     pulse(r,m,0xfa3954);burst(m.clone(),[0xff4455,0xffb855],12,.73);

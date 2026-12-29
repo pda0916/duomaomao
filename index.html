@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-442" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-443" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-442">
+<meta name="build-version" content="1219-443">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -578,7 +578,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-442","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-443","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -592,7 +592,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-442").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-443").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1609,7 +1609,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-442</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-443</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -7595,6 +7595,35 @@ const displayFrames=new WeakMap();
 // Animate only existing display meshes. No extra clocks or network messages.
 const figurineRoots=new WeakMap(),figurineScenes=new WeakMap(),figurineParts=new WeakMap();
 const figurineEyes=new WeakSet(),figurineHighlights=new WeakSet();
+// Rotate the existing pieces together around a shoulder or wing hinge. Leave
+// their parents, display frames and materials intact for the map and boss copy.
+const figurineJoints=new WeakMap(),figurineBones=new WeakMap();
+function figureAction(root,pose){
+  let joints=figurineJoints.get(root);
+  if(!joints)figurineJoints.set(root,joints=[]);
+  joints.push(pose);
+}
+function figureJoint(root,parts,x,y,z,swing,axis="z",flutter=.23,kind="wave"){
+  const pivot=new THREE.Vector3(x,y,z),direction=new THREE.Vector3(),q=new THREE.Quaternion();
+  direction[axis]=1;
+  const bone={pivot,direction,swing,step:kind==="step",parent:parts[0].parent};
+  for(const m of parts)figurineBones.set(m,bone);
+  let rest;
+  figureAction(root,beat=>{
+    // roundDisplay adjusts the proportions after the builder returns.
+    rest??=parts.map(m=>({m,p:m.position.clone(),r:m.quaternion.clone()}));
+    const lift=bone.step ? Math.sin(beat*Math.PI*2)**2
+      : THREE.MathUtils.smoothstep(Math.min(beat,1-beat),0,.32)*(1+flutter*Math.sin(beat*Math.PI*6));
+    q.setFromAxisAngle(direction,swing*lift);
+    for(const {m,p,r} of rest){
+      m.position.copy(p);m.quaternion.copy(r);
+      if(beat){
+        m.position.sub(pivot).applyQuaternion(q).add(pivot);
+        m.quaternion.premultiply(q);
+      }
+    }
+  });
+}
 function figureEye(m,highlight=false){
   figurineEyes.add(m);
   if(highlight)figurineHighlights.add(m);
@@ -7638,7 +7667,7 @@ function figurineBeat(time,index){
 function moveFigurines(world,time){
   const list=figurinesIn(world);
   for(let i=0;i<list.length;i++){
-    const f=list[i],root=f.root,open=figurineBlink(time,i),beat=figurineBeat(time,i);
+    const f=list[i],root=f.root,open=time===null?1:figurineBlink(time,i),beat=time===null?0:figurineBeat(time,i);
     if(open===f.open&&beat===f.beat)continue;
     if(open!==f.open){
       if(typeof f.eyes==="function")f.eyes(open);
@@ -7654,24 +7683,9 @@ function moveFigurines(world,time){
       f.open=open;
     }
     if(beat!==f.beat){
-      // Pivot at the feet. Keep animated bobbing and any existing yaw intact.
-      const base=f.rest??={x:root.rotation.x,z:root.rotation.z,h:root.scale.y};
-      const wave=Math.sin(beat*Math.PI),ease=wave*wave,side=i%2?1:-1;
-      const turn=Math.sin(beat*Math.PI*2),nod=Math.sin(beat*Math.PI*4);
-      switch(i%3){
-        case 0: // two friendly nods
-          root.rotation.x=base.x+ease*(.077+.084*nod);
-          root.rotation.z=base.z+ease*.038*side;
-          root.scale.y=base.h*(1-ease*.038*(1+nod));break;
-        case 1: // inquisitive tilt and straighten up
-          root.rotation.x=base.x+ease*.045;
-          root.rotation.z=base.z+side*ease*(.112+.062*turn);
-          root.scale.y=base.h*(1+.022*ease);break;
-        case 2: // rock from side to side
-          root.rotation.z=base.z+side*wave*turn*.138;
-          root.rotation.x=base.x-ease*.043;
-          root.scale.y=base.h*(1+ease*nod*.048);break;
-      }
+      // Leave the torso and pedestal at their authored rest transforms.
+      const joints=figurineJoints.get(root);
+      if(joints)for(const pose of joints)pose(beat);
       f.beat=beat;
     }
     f.revision++;
@@ -7762,7 +7776,8 @@ const ChronoArt=(()=>{
 
   // 第十關的五個飛行公仔。保留原有 ID，便於載入舊存檔和同步魔王。
   function clockFigure(id){
-    const k=kit(),sides=[-1,1],ink=0x171625,white=0xfffdf8,yellow=0xffbb10,red=0xe51c2f;
+    let k=kit();
+    const bodyKit=k,armKit=kit(),legKit=kit(),sides=[-1,1],ink=0x171625,white=0xfffdf8,yellow=0xffbb10,red=0xe51c2f;
     const eyes=[];
     const blue=0x087dc4,rose=0xf578ac,tan=0xf4875c,skin=0xffc895;
     const cat=id==="tickcat",girl=id==="door",large=id==="ball",slim=id==="owl";
@@ -7848,11 +7863,14 @@ const ChronoArt=(()=>{
       patch(0xfffdf8,belly,pocket,.011,.005);
       ellipse(red,0,.34,-.363,.097);
       for(const s of sides){
+        k=s<0?legKit:bodyKit;
         ellipse(white,s*.216,.1,.043,.207,.112,.244,s*.08,18);
+        k=s>0?armKit:bodyKit;
         const lift=s===1?.863:.753;
         post(blue,[s*.247,.548,0],[s*.616,lift,.061],.123,.086,14);
         ellipse(white,s*.649,lift+.025,.074,.108,.117,.108,0,16);
       }
+      k=bodyKit;
       band(red,.647,.322,.29,.049);
       ellipse(0xffb60a,0,.593,.336,.095,.095,.078,0,18);
       band(0xec8f12,.622,.089,.073,.014,.336);
@@ -7885,6 +7903,7 @@ const ChronoArt=(()=>{
       const tint=large?tan:skin,hair=girl?0x672e21:0x191724,shirt=girl?rose:large?0xff7519:slim?0x62c29a:yellow;
       const shorts=large?0x234657:0x1648a1,leg=large?.14:.095,hip=large?.165:.116;
       for(const s of sides){
+        k=s<0?legKit:bodyKit;
         const x=s*hip,ankle=x+s*.03;
         post(tint,[x,.513,0],[ankle,.215,.012],leg,leg*.79,12);
         post(white,[ankle,.226,.012],[ankle,.107,0],leg*.85,leg*.79,12);
@@ -7892,6 +7911,7 @@ const ChronoArt=(()=>{
         ellipse(0xf4f0da,ankle,.029,.052,leg*1.14,.034,leg*1.64,0,14);
         if(!girl)post(shorts,[x,.349,0],[x,.486,0],leg*1.22,leg*1.31,14);
       }
+      k=bodyKit;
       if(girl){
         const skirt=(t,a,b,h1,h2)=>k.add(new T.CylinderGeometry(a,b,h1-h2,28).scale(1,1,.837),t,0,(h1+h2)/2,0);
         skirt(rose,.2,.347,.66,.341);
@@ -7910,6 +7930,7 @@ const ChronoArt=(()=>{
         k.add(lapel,white,0,0,.15);
       }
       for(const s of sides){
+        k=s>0?armKit:bodyKit;
         const reach=large?.677:.51,lift=large?.918:girl?.681:slim?.955:s<0?.655:.788;
         const elbow=[s*(reach*.708),.797+(lift-.797)*.46,.056],hand=[s*reach,lift,.102];
         const r=large?.121:.082;
@@ -7924,6 +7945,7 @@ const ChronoArt=(()=>{
           ellipse(tint,x+s*(dx+j*.019),y+dy-j*.02,.13,.021,.051,.021,s*(dy>.01?-.691:-1.454),8);
         }
       }
+      k=bodyKit;
       const pivot=k.vertexCount;
       const hw=large?.371:slim?.313:.326,hh=large?.334:.327,hd=large?.316:.298;
       const face=surface(1.213,.018,hw,hh,hd);
@@ -7998,14 +8020,13 @@ const ChronoArt=(()=>{
       return pivot;
     }
     const tau=2*pi,pivot=cat?robot():friend();
-    // Keep the original height for combat. The merged rotor is only worn by
+    // Keep the original height for combat. The rotor is only worn by
     // the five display toys; the boss gets its own crown in its place.
     const solidCount=k.vertexCount;
     const top=cat?1.549:1.576;
     ellipse(0xffb000,0,top,0,.077,.049,.077,0,12);
     k.cylinder(0xbf7614,0,top+.085,0,.011,.1,8);
     k.cylinder(0xffb20e,0,top+.139,0,.031,.041,10);
-    for(const s of sides)k.add(new T.SphereGeometry(1,12,5).scale(.121,.012,.047).translate(s*.109,0,0).rotateY(.37),white,0,top+.135,0);
     const result=k.finish(new T.Group());
     result.userData.runFigure=id;
     const mesh=result.children[0],g=mesh.geometry;
@@ -8028,6 +8049,28 @@ const ChronoArt=(()=>{
     }
     const scale=1.55/(high-low);
     g.translate(0,-low,0).scale(scale,scale,scale);
+    // Keep the arm and the opposite leg as two rigid batches. Use the
+    // same scale and origin as the body, including the painted boss copy.
+    function limb(parts,x,y,z,angle,step){
+      parts.finish(result);
+      const m=result.children.at(-1);
+      m.geometry.translate(0,-low,0).scale(scale,scale,scale);
+      m.userData.runClockSolid=m.geometry.attributes.position.count;
+      figureJoint(result,[m],x*scale,(y-low)*scale,z*scale,angle,step?"x":"z",.31,step?"step":"wave");
+    }
+    limb(armKit,cat?.247:large?.268:.16,cat?.548:.845,0,cat?-.51:slim||large?.39:.76,false);
+    limb(legKit,cat?-.216:large?-.165:-.116,cat?.23:.438,cat?-.063:-.024,cat?-.52:-.66,true);
+    // The existing blades turn together around the tilted shaft. The vertex
+    // buffers stay immutable and the character's blink can run independently.
+    const blades=kit(),hub=top+.135-1.06;
+    for(const s of sides)blades.add(new T.SphereGeometry(1,12,5).scale(.121,.012,.047),white,s*.109,0,0);
+    blades.finish(result);
+    const rotor=result.children.at(-1);
+    rotor.userData.runClockRotor=true;
+    rotor.position.set(0,(hub*cos+1.06-low)*scale,hub*sin*scale);
+    rotor.scale.setScalar(scale);
+    rotor.rotation.set(-.093,.37,0);
+    figureAction(result,beat=>{rotor.rotation.y=.37+tau*4*beat*beat*(3-2*beat)});
     // The eyes are part of the same vertex-coloured mesh as the head. Store
     // the closed pose once, so blinking changes a single GPU blend weight.
     const p=g.attributes.position,closed=p.clone();
@@ -8790,29 +8833,40 @@ function martialCourt(W,skyTemple){
     const head=e(0,1.49,0,.55,.515,.515,face,28);
     const body=e(0,.873,0,.37,.41,.289,tien?skin:coat,16);
     const boots=vegeta?white:trunks?0xd98624:piccolo?bronze:krillin||chiao||tien||goten?ink:blue;
+    const guard=[];
     for(const s of [-1,1]){
-      const a=s*.202;
+      const a=s*.202,leg=model.children.length;
       e(a,.441,0,.175,.28,.198,pants);
       e(a,.212,0,.142,.19,.153,boots);
       e(a,.106,.06,.16,.106,.226,boots);
       c(a,.276,0,.16,.145,.059,tien?white:vegeta?0xfac943:boots);
       if(goku||gohan||trunks)b(a,.2,.151,.211,.039,.03,trunks?ink:gold);
+      // Lift the left boot from the hip, keeping its cuff and trim together.
+      if(s===-1)figureJoint(model,model.children.slice(leg),a,.578,-.036,goku||gohan?-1.03:-.72,"x",.15,"step");
       e(s*.367,.98,0,.154,.166,.157,vegeta?coat:goku||gohan||krillin||chiao||goten?coat:skin);
+      const sleeve=model.children.length;
       e(s*.434,.867,.039,.123,.173,.136,vegeta?coat:skin).rotation.z=s*.3;
       if(vegeta){
         e(s*.211,.848,.293,.292,.108,.126,white).rotation.z=s*.23;
         e(-s*.342,.813,.237,.119,.105,.122,white);
+        guard.push(...model.children.slice(sleeve));
       }else{
         e(s*.452,.747,.108,.12,.156,.119,chiao?white:skin);
         c(s*.451,.679,.144,.126,.12,.112,tien?green:trunks?ink:sash);
         e(s*.449,.568,.176,.124,.123,.119,skin);
+        if(s===1)guard.push(...model.children.slice(sleeve));
       }
       if(piccolo){
         spike(s*.401,1.423,0,s*.389,.23,-.084,.112,skin);
-        for(let j=0;j<3;j++)e(s*.474,.818+j*.065,.158,.09,.021,.033,0xffbd7c);
+        for(let j=0;j<3;j++){
+          const band=e(s*.474,.818+j*.065,.158,.09,.021,.033,0xffbd7c);
+          if(s===1)guard.push(band);
+        }
         spike(s*.239,1.148,-.08,s*.506,.22,-.1,.136,white);
       }else e(s*.51,1.424,.025,.091,.13,.086,skin);
     }
+    // Raise the crossed guard as one unit, or punch with the right fist.
+    figureJoint(model,guard,.367,.98,0,vegeta?-.34:-.95,"x",.15);
     e(0,.544,0,.307,.147,.248,pants);
     c(0,.649,0,.345,.358,.145,sash);
     if(tien||trunks)b(0,.927,.267,.186,.73,.086,tien?green:blue).rotation.z=tien?-.83:.77;
@@ -9436,11 +9490,17 @@ function hunterDoll(W,kit,id,name,x,z,y,yaw,coat,hair,trim){
   const eyes=[];
   const b=(...args)=>B(body,...args),c=(...args)=>C(body,...args),e=(...args)=>E(body,...args);
   for(const sign of [-1,1]){
-    const u=sign*.166;
+    const u=sign*.166,leg=body.children.length;
     c(u,.56,0,.118,.09,.46,kid?skin:ice?0x6052a0:doc?coat:ink);
     e(u,.356,.064,.14,.107,.197,kid?coat:ice?0x7247b4:ink);
     b(u,.314,.079,.2,.038,.26,trim);
     if(kid||ice)c(u,.68,0,.141,.134,.22,coat);
+    if(sign===1){
+      const stride=body.children.slice(leg);
+      // Step out from under the long coat. The other figures step forward.
+      if(boss||chain)figureJoint(body,stride,.095,.744,0,.56,"z",.12,"step");
+      else figureJoint(body,stride,u,.744,-.041,kid||ice?-.81:-.61,"x",.12,"step");
+    }
   }
   c(0,.965,0,.235,.294,.5,coat);
   c(0,.75,0,.301,.3,.075,trim);
@@ -9451,7 +9511,8 @@ function hunterDoll(W,kit,id,name,x,z,y,yaw,coat,hair,trim){
     const lift=(s===1&&(kid||joker||boss||chain));
     const a=e(s*.316,1.04,lift?.107:0,.117,.23,.125,ice?white:coat);
     a.rotation.z=s*.4;a.rotation.x=lift?-.7:0;
-    e(s*.39,lift?1.04:.826,lift?.318:.055,.107,.114,.115,skin);
+    const hand=e(s*.39,lift?1.04:.826,lift?.318:.055,.107,.114,.115,skin);
+    if(s===-1)figureJoint(body,[a,hand],-.24,1.19,0,-1.28);
     if(boss)for(let i=0;i<6;i++)e(s*(.115+i*.054),1.19+i*.018,.18-i*.039,.103,.124,.13,white);
     if(chain)for(let i=0;i<11;i++)e(.36-.022*i,1-.21*Math.sin(i*.31),.415,.027,.039,.026,0xb6eaff);
   }
@@ -10020,20 +10081,30 @@ function buildNightTrain(){
     const head=e(0,1.53,0,.585,.551,.544,face,28);
     const body=e(0,.834,0,.34,.4,.272,boar?0xffbb96:stripe?skin:nez?pink:darkSuit);
     const leg=nez?0x472833:stripe?0xfff5e2:darkSuit;
+    const guard=[];
     for(const s of [-1,1]){
+      const thigh=ch.children.length;
       e(s*.186,.434,0,.177,.25,.184,leg);
       c(s*.219,.227,.02,.122,.113,.304,flame?0xf05620:tan?white:leg);
       e(s*.221,.096,.076,.147,.099,.232,stripe?skin:ink);
       e(s*.216,.05,.078,.158,.046,.235,bronze);
+      if(s===1){
+        const step=ch.children.slice(thigh);
+        if(nez)figureJoint(ch,step,.119,.535,0,.5,"z",.12,"step");
+        else figureJoint(ch,step,.186,.57,-.035,boar||stripe?-.83:-.59,"x",.12,"step");
+      }
       e(s*.533,1.428,.041,.085,.106,.059,skin);
       const arm=boar?0xffbc91:stripe?skin:coat;
-      e(s*.364,.923,.023,.162,.302,.178,arm).rotation.z=s*(boar||stripe?.85:.43);
+      const sleeve=e(s*.364,.923,.023,.162,.302,.178,arm);
+      sleeve.rotation.z=s*(boar||stripe?.85:.43);
       if(flame||zen){
-        e(s*.187,.871,.303,.259,.088,.107,darkSuit).rotation.z=-s*.2;
-        e(s*.351,.901,.232,.105,.099,.101,skin);
+        const forearm=e(s*.187,.871,.303,.259,.088,.107,darkSuit);
+        forearm.rotation.z=-s*.2;
+        guard.push(sleeve,forearm,e(s*.351,.901,.232,.105,.099,.101,skin));
       }else{
         const hand=e(s*(boar?.59:.443),stripe||dream?1.003:.732,.272,.127,.137,.118,boar?0xffbd94:skin);
         if(stripe||dream)hand.position.z=.37;
+        if(s===-1)guard.push(sleeve,hand);
       }
       if(!stripe&&!boar){
         const cape=e(.263*s,.833,-.112,.231,.453,.314,coat);
@@ -10105,8 +10176,12 @@ function buildNightTrain(){
       C(sword,0,.197,0,.109,.109,.043,gold,10);
       B(sword,0,.677,0,.071,.955,.034,tan?ink:0xcce1fe);
       B(sword,.034,.677,0,.014,.956,.036,white);
+      return sword;
     }
-    if(tan||boar)blade(1);if(boar)blade(-1);
+    if(tan||boar)blade(1);
+    if(boar)guard.push(blade(-1));
+    if(flame||zen)figureJoint(ch,guard,0,1.065,.04,-.36,"x",.16);
+    else figureJoint(ch,guard,-.285,1.065,.04,boar?-.68:stripe||dream?-.55:-1.12);
     ch.traverse(m=>{if(m.isMesh&&m!==head&&m!==body)m.userData.noCollider=true;});
   }
   statue("tanjiro","炭治郎",-2.39,9.21,.32,1.1,0x602135,0x20a172,0x981c34);
@@ -10297,9 +10372,12 @@ function buildVale(){
     for(let s of[-1,1]){
       let ear=cone(g,s*.48,1.78,-.05,.16,.95,Y);ear.rotation.z=-s*.55;
       let tip=cone(g,s*.72,2.08,-.05,.1,.42,0x2b2f3a);tip.rotation.z=-s*.55;
+      figureJoint(g,[ear,tip],s*.34,1.48,-.05,s*.23,"z",.82);
       orb(g,s*.47,.98,.42,.16,.16,.07,0xe83a30);
-      orb(g,s*.52,.62,.18,.13,.3,.16,Y).rotation.z=s*.5;
-      orb(g,s*.3,.1,.3,.22,.11,.34,Y);
+      const paw=orb(g,s*.52,.62,.18,.13,.3,.16,Y);paw.rotation.z=s*.5;
+      const foot=orb(g,s*.3,.1,.3,.22,.11,.34,Y);
+      if(s===1)figureJoint(g,[paw],.43,.83,.19,1.35);
+      else figureJoint(g,[foot],-.32,.36,.15,-.55,"x",.15,"step");
     }
     eyes(g,1.22,.52,.24,1.05);
     orb(g,0,1.05,.55,.045,.03,.03,0x2b2f3a);
@@ -10331,10 +10409,13 @@ function buildVale(){
       cone(g,s*.2,1.66,.78,.05,.2,0xffffff).rotation.x=P;
       let arm=orb(g,s*.62,.95,.15,.15,.42,.17,O);arm.rotation.z=s*.55;
       for(let f=-1;f<=1;f++)cone(g,s*.82+f*.11,.55,.28,.04,.18,0xffffff).rotation.x=P*.85;
+      figureJoint(g,g.children.slice(-4),s*.44,1.28,.15,-.68,"x");
       orb(g,s*.42,.28,.1,.26,.34,.34,O);orb(g,s*.46,.09,.38,.26,.11,.4,O);
       for(let f=-1;f<=1;f++)cone(g,s*.46+f*.15,.09,.72,.05,.2,0xffffff).rotation.x=H;
+      if(s===1)figureJoint(g,g.children.slice(-5),.44,.54,.04,-.49,"x",.14,"step");
       /* 翼：橘框＋青綠膜，向上張開 */
       let wing=new THREE.Group();wing.position.set(s*.42,1.35,-.28);wing.rotation.z=s*.5;wing.rotation.y=-s*.35;g.add(wing);
+      figureJoint(g,[wing],wing.position.x,1.35,-.28,s*.42,"y",.84);
       let mem=orb(wing,s*.75,.55,0,.85,.75,.06,TE);mem.rotation.z=s*.35;
       let mem2=orb(wing,s*.55,.05,0,.62,.5,.06,0x3a9aa3);mem2.rotation.z=s*.15;
       let armW=orb(wing,s*.62,.95,0,.78,.13,.1,O);armW.rotation.z=s*.55;
@@ -10359,16 +10440,19 @@ function buildVale(){
     /* 頭：大嘴、獠牙、鬚、頭冠 */
     let hd=new THREE.Group();hd.position.set(.28,2.62,.18);hd.rotation.x=.18;g.add(hd);
     orb(hd,0,0,0,.46,.42,.52,BL);
-    orb(hd,0,-.22,.34,.4,.2,.42,DB);
+    const jaw=[orb(hd,0,-.22,.34,.4,.2,.42,DB)];
     orb(hd,0,-.1,.48,.34,.16,.3,0x8a2432);
     for(let s of[-1,1]){
       figureEye(orb(hd,s*.26,.18,.4,.1,.13,.05,0xe83a30));figureEye(glow(hd,s*.24,.22,.44,.035,.04,.02,0xffffff),true);
       cone(hd,s*.3,-.02,.72,.06,.3,0xffffff).rotation.x=P;
-      cone(hd,s*.14,-.34,.66,.05,.22,0xffffff);
+      jaw.push(cone(hd,s*.14,-.34,.66,.05,.22,0xffffff));
       let barbel=orb(hd,s*.52,-.18,.45,.05,.05,.5,CR);barbel.rotation.y=s*.55;barbel.rotation.x=.4;
       cone(hd,s*.3,.52,-.1,.13,.6,CR).rotation.z=-s*.45;
       let fin=cone(hd,s*.55,.05,-.25,.2,.62,0xffffff);fin.rotation.z=-s*1.15;
+      figureJoint(g,[fin],s*.31,-.04,-.25,s*.47,"z",.51);
     }
+    // The coiled water dragon has no legs. Open its jaw and flare the fins.
+    figureJoint(g,jaw,0,-.18,.09,.31,"x",.4);
     cone(hd,0,.62,-.05,.15,.72,CR);
     orb(hd,0,.34,.34,.2,.14,.2,DB);
     /* 水花 */
@@ -10389,8 +10473,10 @@ function buildVale(){
     cone(g,0,1.42,.36,.11,.42,0xe83a30).rotation.x=H+.25;
     for(let s of[-1,1]){
       let arm=orb(g,s*.48,1.28,.05,.1,.5,.12,GR);arm.rotation.z=s*.42;
-      orb(g,s*.68,.86,.12,.1,.16,.1,WH);
-      orb(g,s*.3,.08,.72,.13,.08,.26,GR);
+      const hand=orb(g,s*.68,.86,.12,.1,.16,.1,WH);
+      const foot=orb(g,s*.3,.08,.72,.13,.08,.26,GR);
+      figureJoint(g,[arm,hand],s*.34,1.65,.07,s*.83,"z",.16);
+      if(s===-1)figureJoint(g,[foot],-.32,.49,.66,-.62,"x",.13,"step");
     }
     orb(g,0,2.02,.02,.4,.44,.4,WH);
     /* 綠色鮑伯頭 */
@@ -10405,6 +10491,7 @@ function buildVale(){
   }
   function charLucario(g){
     const BL=0x3a6fb5,BK=0x2b2f3a,CR=0xf3e6c8;
+    const fists={};
     orb(g,0,.98,0,.44,.52,.36,CR);
     orb(g,0,1.18,.24,.34,.36,.2,0xe8d9ae);
     cone(g,0,1.22,.48,.09,.34,0xd8dee8).rotation.x=H+.2;
@@ -10413,9 +10500,11 @@ function buildVale(){
       let arm=orb(g,s*.56,1.02,.05,.14,.48,.16,BL);arm.rotation.z=s*.35;
       orb(g,s*.74,.58,.12,.15,.18,.15,BK);
       cone(g,s*.74,.62,.3,.06,.26,0xd8dee8).rotation.x=H;
+      fists[s]=g.children.slice(-3);
       orb(g,s*.3,.34,.05,.2,.36,.24,BK);
       orb(g,s*.32,.09,.3,.19,.1,.42,BL);
       cone(g,s*.32,.09,.56,.06,.2,0xd8dee8).rotation.x=H;
+      if(s===-1)figureJoint(g,g.children.slice(-3),-.32,.63,.025,-.67,"x",.12,"step");
     }
     let tail=orb(g,.35,.62,-.5,.16,.16,.55,BL);tail.rotation.x=.7;tail.rotation.z=-.4;
     orb(g,0,1.78,.05,.42,.4,.42,BL);
@@ -10427,7 +10516,8 @@ function buildVale(){
       figureEye(orb(g,s*.2,1.86,.42,.1,.13,.05,BK));
       figureEye(orb(g,s*.2,1.84,.46,.055,.08,.03,0xe83a30));
       let dread=orb(g,s*.5,1.55,-.18,.1,.42,.12,BK);dread.rotation.z=s*.3;
-      glow(g,s*.95,.75,.35,.17,.17,.17,0x57b8ff,.55);
+      fists[s].push(glow(g,s*.95,.75,.35,.17,.17,.17,0x57b8ff,.55));
+      figureJoint(g,fists[s],s*.42,1.39,.06,s===1?-1.14:-.49,"x",.25);
     }
     orb(g,0,1.48,-.3,.14,.4,.14,BK);
   }
@@ -10439,8 +10529,10 @@ function buildVale(){
       let ear=orb(g,s*.46,1.82,0,.17,.62,.1,BR);ear.rotation.z=-s*.38;
       let tip=orb(g,s*.66,2.22,0,.14,.3,.09,DB);tip.rotation.z=-s*.38;
       orb(g,s*.46,1.8,.08,.09,.42,.05,0xe8b8a0).rotation.z=-s*.38;
-      orb(g,s*.3,.1,.36,.2,.11,.32,BR);
-      orb(g,s*.52,.55,.22,.13,.3,.15,BR).rotation.z=s*.45;
+      const foot=orb(g,s*.3,.1,.36,.2,.11,.32,BR);
+      const paw=orb(g,s*.52,.55,.22,.13,.3,.15,BR);paw.rotation.z=s*.45;
+      if(s===-1)figureJoint(g,[paw],-.45,.74,.21,-1.06);
+      else figureJoint(g,[foot],.32,.36,.17,-.54,"x",.14,"step");
     }
     eyes(g,1.18,.54,.23,1.15);
     orb(g,0,1.0,.58,.06,.045,.04,DB);
@@ -10451,6 +10543,7 @@ function buildVale(){
     /* 蓬鬆尾巴奶油尖 */
     let t1=orb(g,.55,.55,-.45,.3,.42,.3,BR);t1.rotation.z=-.5;
     let t2=orb(g,.88,.92,-.45,.26,.34,.26,CR);t2.rotation.z=-.5;
+    figureJoint(g,[t1,t2],.34,.32,-.42,-.22,"z",.85);
   }
   function charDragonite(g){
     const O=0xf2a541,CR=0xf6ead0,TE=0x7fc8a9;
@@ -10464,9 +10557,12 @@ function buildVale(){
       glow(g,s*.32,2.48,.05,.07,.07,.07,0xffe9a8,1);
       let arm=orb(g,s*.64,.95,.15,.15,.4,.17,O);arm.rotation.z=s*.5;
       for(let f=-1;f<=1;f++)cone(g,s*.84+f*.1,.6,.28,.035,.15,0xffffff).rotation.x=P*.85;
+      figureJoint(g,g.children.slice(-4),s*.47,1.28,.16,s*.73);
       orb(g,s*.42,.26,.08,.27,.32,.34,O);orb(g,s*.46,.09,.4,.26,.11,.42,O);
       for(let f=-1;f<=1;f++)cone(g,s*.46+f*.15,.09,.76,.05,.18,0xffffff).rotation.x=H;
+      if(s===-1)figureJoint(g,g.children.slice(-5),-.44,.54,.02,-.47,"x",.15,"step");
       let wing=new THREE.Group();wing.position.set(s*.45,1.25,-.35);wing.rotation.z=s*.65;wing.rotation.y=-s*.4;g.add(wing);
+      figureJoint(g,[wing],wing.position.x,1.25,-.35,s*.54,"y",.84);
       orb(wing,s*.5,.3,0,.55,.42,.06,TE).rotation.z=s*.3;
       orb(wing,s*.42,.52,0,.5,.1,.08,O).rotation.z=s*.45;
     }
@@ -10485,9 +10581,11 @@ function buildVale(){
       cone(g,s*.42,2.02,.05,.15,.42,TE).rotation.z=-s*.35;
       figureEye(orb(g,s*.24,1.6,.64,.13,.03,.04,0x2b2f3a));
       let arm=orb(g,s*.92,.85,.25,.22,.55,.26,TE);arm.rotation.z=s*.55;
+      figureJoint(g,[arm],s*.7,1.28,.26,s*1.31,"z",.1);
       orb(g,s*.62,.16,.62,.3,.16,.48,TE);
       orb(g,s*.62,.2,.98,.2,.12,.1,CR);
       for(let f=-1;f<=1;f++)orb(g,s*.62+f*.14,.3,1.02,.055,.055,.05,CR);
+      if(s===1)figureJoint(g,g.children.slice(-5),.66,.31,.36,-.5,"x",.12,"step");
     }
     orb(g,0,1.42,.68,.16,.05,.04,0x2b2f3a);
     orb(g,0,1.3,.66,.07,.04,.03,0xb84a3a);
@@ -10572,9 +10670,11 @@ function buildVale(){
     let arm=orb(king,s*.64,1.08,0,.16,.56,.18,PALE);arm.rotation.z=s*.3;
     orb(king,s*.82,.52,.1,.18,.18,.18,PALE);
     for(let f=-1;f<=1;f++)orb(king,s*.82+f*.14,.34,.17,.06,.17,.06,PALE);
+    figureJoint(king,king.children.slice(-5),s*.49,1.54,0,s*.76);
     orb(king,s*.36,.26,.02,.21,.44,.23,PALE).rotation.z=s*.18;
     orb(king,s*.46,-.14,.16,.21,.12,.36,PALE);
     for(let f=-1;f<=1;f++)orb(king,s*.46+f*.15,-.16,.48,.065,.075,.13,PALE);
+    if(s===-1)figureJoint(king,king.children.slice(-5),-.31,.61,.01,-.66,"x",.16,"step");
   }
   let tube=orb(king,0,1.84,-.54,.14,.64,.14,PV);tube.rotation.x=.55;
   orb(king,0,2.22,-.36,.15,.15,.15,PV);orb(king,0,1.46,-.44,.16,.16,.16,PV);
@@ -10724,8 +10824,6 @@ function buildVale(){
   /* ---------- 動畫：超夢浮空、光環、水晶、火焰、閃電、水花、瀑布 ---------- */
   for(const node of [king,aura,orbit,beam,...anim.flames,...anim.bolts,...anim.splashes])node.userData.animated=true;
   W.motion.push(t=>{
-    king.position.y=1.05+.17*Math.sin(2*t);
-    king.rotation.y=.42*Math.sin(t*.8);
     aura.rotation.y=t*.35;
     orbit.rotation.y=-t*.55;
     orbit.position.y=1.7+.14*Math.sin(1.6*t);
@@ -10761,7 +10859,7 @@ function buildOnePiece(){
   function smile(g,y,z,w,c){let m=add(g,new THREE.Mesh(new THREE.TorusGeometry(w,w*.16,8,20,P),mat(c||0x7a3b2e,.6)),0,y,z);m.rotation.z=P;m.userData.noCollider=true;return m}
   function place(k,n,x,z,w,d,h,side,camo){return W.landmark(k,n,x,z,w,d,h,side,camo)}
   const coll=new THREE.Group();R.add(coll);W.colliderGroup=coll;
-  const anim={bob:[],flags:[]};
+  const anim={flags:[]};
   // 船頭在 -Z。只移動船外景物，行走、爬牆、瞄準及碰撞都沿用固定甲板座標。
   const passage=new THREE.Group();
   passage.name="passage";
@@ -11017,16 +11115,20 @@ function buildOnePiece(){
     return ch;
   }
   function legs(g,c1,c2,shoe,spread){
+    // One planted foot, one stepping foot. The shoe and leg share a hip.
+    const lead=["nami","usopp","franky","brook"].includes(g.userData.runFigure)?-1:1;
     for(let s of[-1,1]){
-      limb(g,s*(spread||.17),.34,0,.62,.13,c1,s*.08);
-      orb(g,s*(spread||.17),.05,.1,.15,.09,.24,shoe||BLACK);
+      const x=s*(spread||.17);
+      const leg=limb(g,x,.34,0,.62,.13,c1,s*.08);
+      const boot=orb(g,x,.05,.1,.15,.09,.24,shoe||BLACK);
+      if(s===lead)figureJoint(g,[leg,boot],x,.64,0,-.64,"x",.15,"step");
     }
   }
   function torso(g,c,y){orb(g,0,y||.92,0,.42,.5,.3,c)}
   function head(g,skin,y,s){orb(g,0,y||1.62,0,.36*(s||1),.38*(s||1),.34*(s||1),skin||SKIN)}
 
   /* ---------- 中央：魯夫（草帽、紅背心、藍短褲、橡膠手臂） ---------- */
-  const luffy=crew("luffy","魯夫",0,0,RED,["#d93a30","#f2d488","#4cb944","#2e6fd8"],g=>{
+  crew("luffy","魯夫",0,0,RED,["#d93a30","#f2d488","#4cb944","#2e6fd8"],g=>{
     legs(g,0x2e6fd8,0x2e6fd8,0x8a5a30,.19);
     bx(g,0,.62,0,.62,.3,.44,0x2e6fd8);                 /* 藍短褲 */
     bx(g,0,.8,0,.66,.1,.46,0xf2d488);                  /* 黃腰帶 */
@@ -11036,8 +11138,9 @@ function buildOnePiece(){
     bx(g,-.1,1.12,.3,.2,.035,.02,0xc98a6a).rotation.z=.6;  /* 胸口 X 疤 */
     bx(g,-.1,1.12,.3,.2,.035,.02,0xc98a6a).rotation.z=-.6;
     /* 橡膠手臂：一手高舉握拳、一手伸長 */
-    limb(g,-.62,1.42,0,.95,.11,SKIN,.95);
-    orb(g,-1.02,1.78,0,.19,.19,.19,SKIN);
+    const raised=limb(g,-.62,1.42,0,.95,.11,SKIN,.95);
+    const fist=orb(g,-1.02,1.78,0,.19,.19,.19,SKIN);
+    figureJoint(g,[raised,fist],-.3,1.15,0,-.27,"z",.83);
     limb(g,.78,1.12,.05,1.15,.105,SKIN,-1.25);
     orb(g,1.32,1.02,.05,.2,.2,.2,SKIN);
     head(g,SKIN,1.72,1.05);
@@ -11051,7 +11154,6 @@ function buildOnePiece(){
     cy(g,0,2.03,0,.38,.38,.1,RED,28);
     glow(g,0,2.32,0,.5,.16,.5,0xfff2b8,.35);
   });
-  anim.bob.push({g:luffy,base:0,amp:.07,sp:2.6,ph:0});
 
   /* ---------- 索隆：綠髮、三刀、白上衣綠腹卷 ---------- */
   crew("zoro","索隆",-7.9,-1.6,0x2e9e5b,["#2e9e5b","#f4f1e8","#24232a","#c98a4b"],g=>{
@@ -11059,8 +11161,8 @@ function buildOnePiece(){
     torso(g,0xf4f1e8,.98);
     cy(g,0,.72,0,.44,.46,.3,0x2e9e5b,20);              /* 綠腹卷 */
     limb(g,-.55,1.08,0,.78,.12,SKIN,.55);
-    limb(g,.58,1.18,.12,.8,.12,SKIN,-.85,.3);
-    orb(g,.92,1.42,.3,.15,.15,.15,SKIN);
+    const arm=limb(g,.58,1.18,.12,.8,.12,SKIN,-.85,.3);
+    const hand=orb(g,.92,1.42,.3,.15,.15,.15,SKIN);
     /* 三把刀：腰間兩把＋手上一把 */
     for(let i=0;i<2;i++){
       let sw=new THREE.Group();sw.position.set(-.42,.78-i*.13,.1);sw.rotation.z=1.15;g.add(sw);
@@ -11069,6 +11171,7 @@ function buildOnePiece(){
     }
     let sw2=new THREE.Group();sw2.position.set(.92,1.42,.3);sw2.rotation.z=-.7;g.add(sw2);
     bx(sw2,0,.5,0,.055,1.0,.02,0xe8eef4);bx(sw2,0,-.08,0,.09,.24,.09,BLACK);cy(sw2,0,.05,0,.09,.09,.035,GOLD,12);
+    figureJoint(g,[arm,hand,sw2],.3,.98,.05,.33,"z",.18);
     head(g,0xf7c49a,1.7,1);
     for(let i=0;i<8;i++){let a=(i-3.5)*.4;cone(g,Math.sin(a)*.31,1.98,Math.cos(a)*.16-.08,.12,.36,0x2e9e5b).rotation.z=-Math.sin(a)*.75}
     eyes(g,1.74,.33,.15,.95);
@@ -11084,13 +11187,14 @@ function buildOnePiece(){
     torso(g,WHITE,1.0);
     bx(g,0,1.18,.24,.5,.22,.14,0x57b8e8);
     limb(g,-.55,1.1,0,.76,.105,SKIN,.6);
-    limb(g,.6,1.24,.1,.8,.105,SKIN,-.95,.25);
+    const arm=limb(g,.6,1.24,.1,.8,.105,SKIN,-.95,.25);
     orb(g,-.34,1.22,.16,.13,.2,.13,0x2e6fd8);          /* 手臂刺青色塊 */
     /* 天候棒 */
     let staff=new THREE.Group();staff.position.set(.95,1.5,.28);staff.rotation.z=-.35;g.add(staff);
     cy(staff,0,0,0,.045,.045,1.7,0x3a6fb5,10);
     orb(staff,0,.92,0,.13,.13,.13,0x57e8ff);orb(staff,0,-.92,0,.11,.11,.11,0xf2b705);
     glow(staff,0,.92,0,.24,.24,.24,0x57e8ff,.4);
+    figureJoint(g,[arm,staff],.33,1.05,.05,.32,"z",.33);
     head(g,SKIN,1.7,.98);
     orb(g,0,1.78,-.2,.42,.62,.3,0xf28c28);             /* 橘長髮後 */
     for(let s of[-1,1])orb(g,s*.34,1.42,-.02,.16,.55,.2,0xf28c28);
@@ -11107,12 +11211,13 @@ function buildOnePiece(){
     torso(g,0xf2d488,1.0);
     for(let s of[-1,1])bx(g,s*.2,1.16,.26,.12,.4,.06,0xa87c46);
     limb(g,-.56,1.14,.05,.78,.105,0xc98a5e,.7,.2);
-    limb(g,.58,1.2,.18,.78,.105,0xc98a5e,-.8,.45);
+    const arm=limb(g,.58,1.2,.18,.78,.105,0xc98a5e,-.8,.45);
     /* 彈弓 */
     let sl=new THREE.Group();sl.position.set(.9,1.44,.42);g.add(sl);
     cy(sl,0,-.18,0,.04,.05,.4,WOODD,8);
     limb(sl,-.13,.16,0,.42,.035,WOODD,.55);limb(sl,.13,.16,0,.42,.035,WOODD,-.55);
     orb(sl,-.24,.34,0,.07,.07,.07,RED);orb(sl,.24,.34,0,.07,.07,.07,0x57b8e8);
+    figureJoint(g,[arm,sl],.32,.98,.05,.53,"x",.17);
     head(g,0xc98a5e,1.7,1);
     for(let i=0;i<9;i++){let a=i*2.4;orb(g,Math.sin(a)*.3,1.94+((i%3)*.1),Math.cos(a)*.26-.05,.17,.16,.17,BLACK)} /* 捲髮 */
     cone(g,0,1.68,.62,.09,.62,0xc98a5e).rotation.x=H;  /* 長鼻子 */
@@ -11129,14 +11234,18 @@ function buildOnePiece(){
   crew("sanji","香吉士",7.9,-1.6,0x2b2f3a,["#24232a","#f2d488","#ffffff","#d93a30"],g=>{
     limb(g,-.18,.36,0,.68,.13,BLACK,.1);
     orb(g,-.2,.05,.12,.15,.09,.26,BLACK);
-    limb(g,.52,.78,.18,.85,.13,BLACK,-1.15,.35);       /* 高踢腿 */
-    orb(g,.98,1.08,.42,.15,.09,.27,BLACK).rotation.z=-.6;
+    const kick=limb(g,.52,.78,.18,.85,.13,BLACK,-1.15,.35);
+    const boot=orb(g,.98,1.08,.42,.15,.09,.27,BLACK);
+    boot.rotation.z=-.6;
+    figureJoint(g,[kick,boot],.16,.62,.07,.48,"z",.1,"step");
     torso(g,BLACK,1.02);
     bx(g,0,1.08,.26,.3,.62,.1,WHITE);                  /* 白襯衫 */
     bx(g,0,1.12,.33,.09,.5,.04,BLACK);                 /* 黑領帶 */
-    limb(g,-.56,1.1,0,.76,.11,BLACK,.55);
+    const arm=limb(g,-.56,1.1,0,.76,.11,BLACK,.55);
     limb(g,.56,1.16,.08,.76,.11,BLACK,-.7,.25);
-    orb(g,-.82,.82,0,.13,.13,.13,SKIN);orb(g,.86,1.38,.24,.13,.13,.13,SKIN);
+    const hand=orb(g,-.82,.82,0,.13,.13,.13,SKIN);
+    orb(g,.86,1.38,.24,.13,.13,.13,SKIN);
+    figureJoint(g,[arm,hand],-.32,1.24,0,-.73,"z",.1);
     head(g,SKIN,1.72,.98);
     orb(g,-.1,1.9,.1,.4,.34,.36,0xf2d488);             /* 金髮 */
     orb(g,-.26,1.66,.22,.22,.42,.2,0xf7e2a0);          /* 遮住左眼的瀏海 */
@@ -11151,14 +11260,20 @@ function buildOnePiece(){
   });
 
   /* ---------- 喬巴：粉帽馴鹿、藍鼻子、鹿角 ---------- */
-  const chopper=crew("chopper","喬巴",-7.9,2.3,0xf7a8c4,["#f7a8c4","#8a5a3a","#57b8e8","#ffffff"],g=>{
-    for(let s of[-1,1]){limb(g,s*.16,.26,0,.46,.12,0x8a5a3a,s*.1);orb(g,s*.17,.05,.08,.14,.08,.2,0x5a3a26)}
+  crew("chopper","喬巴",-7.9,2.3,0xf7a8c4,["#f7a8c4","#8a5a3a","#57b8e8","#ffffff"],g=>{
+    for(let s of[-1,1]){
+      const leg=limb(g,s*.16,.26,0,.46,.12,0x8a5a3a,s*.1);
+      const hoof=orb(g,s*.17,.05,.08,.14,.08,.2,0x5a3a26);
+      if(s<0)figureJoint(g,[leg,hoof],-.16,.49,0,-.82,"x",.12,"step");
+    }
     bx(g,0,.52,0,.54,.3,.42,0xf28c5e);                 /* 橘短褲 */
     orb(g,0,.86,0,.4,.44,.32,0xa87c5a);
     orb(g,0,.82,.22,.26,.32,.16,0xf3dfba);             /* 奶油肚 */
     limb(g,-.52,.94,.05,.56,.1,0x8a5a3a,.85,.2);
-    limb(g,.52,1.06,.05,.56,.1,0x8a5a3a,-1.05,.2);
-    orb(g,-.78,1.12,.14,.13,.13,.13,0x5a3a26);orb(g,.8,1.3,.14,.13,.13,.13,0x5a3a26);
+    const arm=limb(g,.52,1.06,.05,.56,.1,0x8a5a3a,-1.05,.2);
+    orb(g,-.78,1.12,.14,.13,.13,.13,0x5a3a26);
+    const hand=orb(g,.8,1.3,.14,.13,.13,.13,0x5a3a26);
+    figureJoint(g,[arm,hand],.32,.94,.04,-.46,"z",.79);
     head(g,0xc98a5e,1.44,1.12);
     orb(g,0,1.34,.34,.2,.16,.14,0xf3dfba);             /* 口鼻 */
     orb(g,0,1.44,.46,.09,.08,.08,0x57b8e8);            /* 藍鼻子 */
@@ -11179,7 +11294,6 @@ function buildOnePiece(){
     bx(g,-.62,.62,-.18,.34,.42,.2,0x7fb069).rotation.z=.25;
     bx(g,-.62,.62,-.05,.07,.22,.03,WHITE);bx(g,-.62,.62,-.05,.22,.07,.03,WHITE);
   });
-  anim.bob.push({g:chopper,base:0,amp:.09,sp:3.4,ph:1.2});
 
   /* ---------- 羅賓：黑長髮、紫洋裝、花瓣手 ---------- */
   crew("robin","羅賓",7.9,2.3,0x7a4fd0,["#24232a","#7a4fd0","#f7a8c4","#ffcf9e"],g=>{
@@ -11192,9 +11306,11 @@ function buildOnePiece(){
     orb(g,-.18,1.02,.4,.12,.12,.12,SKIN);orb(g,.18,1.02,.4,.12,.12,.12,SKIN);
     /* 花花果實：身旁小手＋花瓣 */
     for(let s of[-1,1]){
+      const start=g.children.length;
       limb(g,s*.78,1.34,-.1,.5,.085,SKIN,s*1.25);
       orb(g,s*1.02,1.48,-.1,.12,.12,.12,SKIN);
       for(let i=0;i<5;i++){let a=i*P*2/5;orb(g,s*1.02+Math.sin(a)*.17,1.62,-.1+Math.cos(a)*.17,.09,.05,.09,0xf7a8c4)}
+      figureJoint(g,g.children.slice(start),s*.57,1.22,-.1,s*.44,"z",.5);
     }
     head(g,0xf7d8b8,1.72,.96);
     orb(g,0,1.72,-.22,.42,.72,.3,BLACK);               /* 黑長髮後 */
@@ -11215,11 +11331,13 @@ function buildOnePiece(){
     cy(g,0,1.34,.34,.09,.09,.05,GOLD,14).rotation.x=H; /* 金項鍊墜 */
     /* 巨大機械前臂 */
     for(let s of[-1,1]){
+      const elbow=g.children.length;
       limb(g,s*.68,1.18,0,.55,.17,SKIN,s*.75);
       let arm=bx(g,s*1.0,1.52,0,.46,.72,.46,0x57b8e8);arm.rotation.z=s*-.18;
       bx(g,s*1.0,1.86,0,.5,.14,.5,0x2e6fd8);
       orb(g,s*1.0,1.52,.26,.13,.13,.06,0x2e6fd8);     /* 星星刺青色塊 */
       for(let f=0;f<4;f++)bx(g,s*1.0+(f-1.5)*.11,2.0,.05,.08,.2,.1,SKIN);
+      figureJoint(g,g.children.slice(elbow),s*.47,1.03,0,-s*.26,"z",.6);
     }
     head(g,SKIN,1.78,.95);
     bx(g,0,2.22,-.04,.34,.62,.4,0x2e9fd8);             /* 藍色飛機頭 */
@@ -11233,15 +11351,19 @@ function buildOnePiece(){
   });
 
   /* ---------- 布魯克：爆炸頭骷髏、禮服、手杖劍與吉他 ---------- */
-  const brook=crew("brook","布魯克",5.4,4.7,0x3a2a5a,["#24232a","#ffffff","#7a4fd0","#f2b705"],g=>{
+  crew("brook","布魯克",5.4,4.7,0x3a2a5a,["#24232a","#ffffff","#7a4fd0","#f2b705"],g=>{
     legs(g,BLACK,BLACK,BLACK,.15);
     torso(g,0x2b2f4a,1.0);
     bx(g,0,1.1,.25,.34,.6,.1,WHITE);
     bx(g,0,1.34,.33,.2,.09,.05,0x7a4fd0);              /* 紫領結 */
     for(let s of[-1,1])cone(g,s*.17,1.34,.33,.08,.18,0x9b6bff).rotation.z=s*H;
-    limb(g,-.54,1.12,.05,.74,.075,WHITE,.65,.2);       /* 骨頭手臂 */
+    const strum=[limb(g,-.54,1.12,.05,.74,.075,WHITE,.65,.2)];
     limb(g,.58,1.2,.15,.74,.075,WHITE,-.85,.4);
-    for(let s of[-1,1])for(let f=0;f<3;f++)bx(g,(s<0?-.8:.9)+(f-1)*.07,s<0?.86:1.44,.22,.045,.16,.045,WHITE);
+    for(let s of[-1,1])for(let f=0;f<3;f++){
+      const finger=bx(g,(s<0?-.8:.9)+(f-1)*.07,s<0?.86:1.44,.22,.045,.16,.045,WHITE);
+      if(s<0)strum.push(finger);
+    }
+    figureJoint(g,strum,-.33,1.28,.06,.29,"z",.91);
     /* 吉他 */
     let gt=new THREE.Group();gt.position.set(-.62,.78,.34);gt.rotation.z=.7;g.add(gt);
     orb(gt,0,-.18,0,.34,.4,.13,0xb5763a);orb(gt,0,.14,0,.26,.3,.12,0xc98a4b);
@@ -11265,7 +11387,6 @@ function buildOnePiece(){
     cy(g,0,2.52,-.05,.46,.46,.05,0x3a2a5a,22);
     bx(g,0,2.56,.28,.3,.08,.04,GOLD);
   });
-  anim.bob.push({g:brook,base:0,amp:.05,sp:2.2,ph:2.4});
 
   /* ---------- 吉貝爾：藍色鯨鯊魚人、和服、髮髻 ---------- */
   crew("jinbe","吉貝爾",0,-5.7,0x2e7fc4,["#2e7fc4","#f28c28","#f2d488","#24232a"],g=>{
@@ -11277,10 +11398,13 @@ function buildOnePiece(){
     bx(g,0,1.34,.36,.7,.14,.08,0xd93a30).rotation.z=-.5;
     cy(g,0,.86,0,.56,.58,.18,0x7a3b1e,22);             /* 腰帶 */
     for(let i=0;i<6;i++)orb(g,Math.sin(i*2.4)*.42,1.18+((i%3)*.18),.34,.07,.07,.04,WHITE); /* 和服花紋 */
-    limb(g,-.72,1.12,.05,.72,.16,0x2e7fc4,.8,.2);      /* 藍色粗手臂 */
-    limb(g,.72,1.12,.05,.72,.16,0x2e7fc4,-.8,.2);
-    orb(g,-1.02,.9,.18,.19,.17,.19,0x3a9fd8);orb(g,1.02,.9,.18,.19,.17,.19,0x3a9fd8);
-    for(let s of[-1,1])for(let f=0;f<3;f++)cone(g,s*1.02+(f-1)*.11,.72,.3,.045,.2,0xf7f3e8).rotation.x=P; /* 爪 */
+    for(let s of[-1,1]){
+      const start=g.children.length;
+      limb(g,s*.72,1.12,.05,.72,.16,0x2e7fc4,-s*.8,.2);
+      orb(g,s*1.02,.9,.18,.19,.17,.19,0x3a9fd8);
+      for(let f=0;f<3;f++)cone(g,s*1.02+(f-1)*.11,.72,.3,.045,.2,0xf7f3e8).rotation.x=P;
+      figureJoint(g,g.children.slice(start),s*.46,1.28,.04,-.91,"x",.16);
+    }
     head(g,0x3a9fd8,1.86,1.08);
     orb(g,0,1.74,.3,.26,.2,.16,0x8fd4f2);              /* 淺藍口鼻 */
     eyes(g,1.94,.38,.17,.9,0x1a2a3a);
@@ -11307,7 +11431,14 @@ function buildOnePiece(){
     for(let s of[-1,1]){orb(faceG,s*.62,.52,.3,.2,.24,.14,0xf28c28);cone(faceG,s*.3,-.62,.62,.09,.3,WHITE).rotation.x=P}
     smile(faceG,-.42,.72,.34,0x7a3b1e);
     bx(faceG,0,-.72,.5,.5,.16,.2,0xf28cb8);            /* 舌頭 */
-    for(let s of[-1,1]){orb(g,s*1.25,.42,.35,.42,.34,.55,0xf7c95e);for(let f=0;f<3;f++)cone(g,s*1.25+(f-1)*.24,.3,.92,.07,.3,WHITE).rotation.x=H}
+    for(let s of[-1,1]){
+      const paw=[orb(faceG,s*1.25,-1.13,.1,.42,.34,.55,0xf7c95e)];
+      for(let f=0;f<3;f++){
+        const claw=cone(faceG,s*1.25+(f-1)*.24,-1.25,.67,.07,.3,WHITE);
+        claw.rotation.x=H;paw.push(claw);
+      }
+      if(s>0)figureJoint(faceG,paw,1.25,-1.13,-.25,-.58,"x",.42);
+    }
     /* 交叉骨頭 */
     for(let s of[-1,1]){let bone=limb(g,0,2.95,-.2,1.7,.09,WHITE,s*.8);bone.userData.noCollider=true;
       orb(g,s*.62,3.32,-.2,.15,.15,.15,WHITE).userData.noCollider=true;orb(g,-s*.62,2.58,-.2,.15,.15,.15,WHITE).userData.noCollider=true}
@@ -11438,7 +11569,8 @@ function buildOnePiece(){
     for(let s of[-1,1])cy(seat,s*.42,-.62,0,.028,.028,1.25,0xd9c9a8,8).userData.noCollider=true;
     bx(seat,0,-1.28,0,1.05,.09,.46,WOODL);
     bx(seat,0,-1.2,0,.9,.05,.34,0xf7a8c4);
-    anim.bob.push({g:seat,base:0,amp:0,sp:1.6,ph:0,swing:true});
+    seat.userData.animated=true;
+    W.motion.push(t=>{seat.rotation.x=.32*Math.sin(t*1.6)});
   }
   {
     /* 水族箱（東南） */
@@ -11534,15 +11666,9 @@ function buildOnePiece(){
       for(let k=0;k<4;k++){let a=k*H+.4;bx(g,Math.sin(a)*.34,.42+Math.cos(a)*.34,0,.2,.2,.28,RED).rotation.z=-a}}
   });
 
-  /* ---------- 動畫：魯夫彈跳、喬巴布魯克律動、旗幟帆、海浪海鷗、鞦韆 ---------- */
-  for(const {g} of anim.bob)g.userData.animated=true;
+  /* ---------- 全船公仔由關節動作控制，旗幟另隨風飄動 ---------- */
   for(const node of anim.flags)node.userData.animated=true;
   W.motion.push(t=>{
-    anim.bob.forEach(b=>{
-      if(b.swing){b.g.rotation.x=.32*Math.sin(t*b.sp+b.ph);return}
-      b.g.position.y=b.base+Math.abs(Math.sin(t*b.sp+b.ph))*b.amp;
-      b.g.rotation.y=.14*Math.sin(t*b.sp*.5+b.ph);
-    });
     anim.flags.forEach((f,i)=>{f.rotation.y=.16*Math.sin(2.2*t+i*1.3)});
   });
 
@@ -11601,7 +11727,7 @@ function buildInfinityCastle(){
   function smile(g,y,z,w,c){let m=add(g,new THREE.Mesh(new THREE.TorusGeometry(w,w*.16,8,20,P),mat(c||0x7a3b2e,.6)),0,y,z);m.rotation.z=P;m.userData.noCollider=true;return m}
   function place(k,n,x,z,w,d,h,side,camo){return W.landmark(k,n,x,z,w,d,h,side,camo)}
   const coll=new THREE.Group();R.add(coll);W.colliderGroup=coll;
-  const anim={bob:[],lanterns:[],portals:[],eyes:[],sway:[]};
+  const anim={lanterns:[],portals:[],eyes:[],sway:[]};
   const F2=1.9,F3=3.8; /* 二樓/三樓地板高度 */
 
   /* ---------- 地面：木地板＋榻榻米和室＋石庭院＋紫色傳送陣 ---------- */
@@ -11890,18 +12016,29 @@ function buildInfinityCastle(){
     spot.peek[1]=floorY+top;spot.eye[1]=floorY+top+.55;
     return ch;
   }
+  function stepLeg(g,s,pants,shoe,tilt=.1){
+    const leg=limb(g,s*.15,.2,0,.4,.1,pants,s*tilt);
+    const foot=orb(g,s*.17,.035,.1,.11,.055,.17,shoe);
+    // Keep one foot on the plinth. The raised shoe follows the hip arc.
+    if(s===(g.userData.runFigure==="zenitsu"?-1:1))
+      figureJoint(g,[leg,foot],s*.145,.37,0,-.66,"x",.15,"step");
+  }
   function body(g,coat,inner,pants){
     /* 羽織外袍＋內衫＋褲＋腳 */
+    const arms={},id=g.userData.runFigure;
     orb(g,0,.62,0,.34,.42,.26,coat);
     orb(g,0,.66,.13,.2,.34,.15,inner);
     bx(g,0,.34,.02,.44,.16,.3,coat);
     for(let s of[-1,1]){
-      limb(g,s*.15,.2,0,.4,.1,pants,s*.1);
-      orb(g,s*.17,.035,.1,.11,.055,.17,0x6e4a2c);
-      limb(g,s*.4,.68,.02,.52,.095,coat,s*.5);       /* 袖子 */
-      orb(g,s*.53,.46,.05,.085,.1,.085,SKIN);        /* 手 */
+      stepLeg(g,s,pants,0x6e4a2c);
+      const sleeve=limb(g,s*.4,.68,.02,.52,.095,coat,s*.5);
+      const hand=orb(g,s*.53,.46,.05,.085,.1,.085,SKIN);
+      arms[s]=[sleeve,hand];
+      if(s===(id==="zenitsu"?1:-1)&&!["uzui","gyomei","nakime"].includes(id))
+        figureJoint(g,arms[s],s*.295,.91,.02,s*1.17);
     }
     bx(g,0,.46,.24,.34,.09,.05,WHITE);               /* 腰帶 */
+    return arms;
   }
   function head(g,skin,hair,hairStyle,eyeC){
     orb(g,0,1.22,0,.27,.3,.25,skin||SKIN);
@@ -11943,7 +12080,6 @@ function buildInfinityCastle(){
     bx(ch,-.14,1.38,.22,.13,.16,.04,0xa84a3a).userData.noCollider=true; /* 額頭疤 */
     cy(ch,.3,1.12,.14,.055,.055,.1,0xf3e6c8,10).rotation.x=H;          /* 花札耳飾 */
     katana(ch,.58,.62,.1,-.7,0x2a2a33);
-    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:0,amp:.05,sp:2.4});
   });
   figure("nezuko","禰豆子",-4.1,5.9,0,0xf2a8b8,
     ["#f2a8b8","#3a2a2e","#d86a8a","#f7ecd2"],.25,.88,ch=>{
@@ -11952,7 +12088,6 @@ function buildInfinityCastle(){
     head(ch,0xffe3d0,0x2a1e22,"long",0xd86a8a);
     cy(ch,0,1.1,.26,.05,.05,.24,0x7ab86a,10).rotation.z=H;   /* 竹筒 */
     orb(ch,-.2,1.48,.16,.07,.07,.05,0xf28ab0);               /* 緞帶 */
-    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:1.4,amp:.04,sp:2});
   });
   figure("zenitsu","善逸",5.9,5.4,0,0xf2c83d,
     ["#f2c83d","#e88a2e","#fff3d6","#5a4632"],-.4,1,ch=>{
@@ -11967,17 +12102,18 @@ function buildInfinityCastle(){
     ["#8a9ab8","#f2b8c8","#5a6e8e","#ffcf9e"],-.8,1,ch=>{
     orb(ch,0,.62,0,.32,.4,.25,SKIN);                          /* 裸上身 */
     bx(ch,0,.34,0,.46,.2,.32,0x5a6e8e);
-    for(let s of[-1,1]){limb(ch,s*.15,.2,0,.4,.1,0x3a3a44,s*.12);
-      orb(ch,s*.17,.035,.1,.11,.055,.17,SKIN);
-      limb(ch,s*.42,.72,.02,.5,.1,SKIN,s*.75);
-      katana(ch,s*.62,.95,.08,s*-2.4,0xc8d4e2)}               /* 雙刀鋸齒 */
+    for(let s of[-1,1]){
+      stepLeg(ch,s,0x3a3a44,SKIN,.12);
+      const arm=limb(ch,s*.42,.72,.02,.5,.1,SKIN,s*.75);
+      const blade=katana(ch,s*.62,.95,.08,s*-2.4,0xc8d4e2);
+      figureJoint(ch,[arm,blade],s*.266,.89,.02,s*.47);
+    }
     orb(ch,0,1.24,0,.3,.32,.3,0x9aa8bc);                      /* 野豬頭 */
     orb(ch,0,1.16,.27,.15,.12,.1,0xf2b8c8);                   /* 豬鼻 */
     orb(ch,-.06,1.18,.36,.035,.035,.02,0x8a4a5e);orb(ch,.06,1.18,.36,.035,.035,.02,0x8a4a5e);
     eyes(ch,1.34,.26,.13,.9,0x2e6ad8);
     for(let s of[-1,1]){cone(ch,s*.24,1.56,-.02,.09,.24,0x8a9ab8).rotation.z=s*-.4;
       cone(ch,s*.16,.98,.2,.045,.2,WHITE).rotation.x=P}       /* 獠牙 */
-    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:2.6,amp:.07,sp:3.2});
   });
 
   /* ---------- 一樓和室五人（低台，頭不撞二樓樓板） ---------- */
@@ -12006,17 +12142,19 @@ function buildInfinityCastle(){
     for(let i=0;i<5;i++)cone(ch,-.28+i*.14,.34,.24,.08,.24,i%2?0xd83a2e:0xf28a2e).rotation.x=P;
     head(ch,SKIN,0xf2c83d,"flame",0xd83a2e);
     katana(ch,.58,.62,.1,-.7,0xd83a2e);
-    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:.8,amp:.04,sp:2.2});
   },true);
   figure("uzui","宇髄",5.5,-3.3,0,0x3ab8c8,
     ["#3ab8c8","#d83a8a","#f2d488","#2a2a33"],-.5,.84,ch=>{
-    body(ch,0x2a2a33,0x3a3a44,0x2a2a33);
+    const arms=body(ch,0x2a2a33,0x3a3a44,0x2a2a33);
     bx(ch,0,.78,.24,.5,.18,.05,0x3ab8c8).userData.noCollider=true;
     head(ch,SKIN,0xe8e8f0,"pony",0xd83a8a);
     bx(ch,0,1.44,.2,.46,.12,.08,0xd9d9e2);                    /* 寶石頭飾 */
     for(let i=0;i<5;i++)orb(ch,-.18+i*.09,1.44,.26,.04,.05,.03,
       [0xd83a5a,0x3ab8c8,0xf2d488,0x7ed957,0xb48ae8][i]).userData.noCollider=true;
-    katana(ch,.6,.8,-.1,-2.2,0xdfe8f2);katana(ch,-.6,.8,-.1,2.2,0xdfe8f2);
+    for(const s of [1,-1]){
+      const blade=katana(ch,s*.6,.8,-.1,s*-2.2,0xdfe8f2);
+      figureJoint(ch,[...arms[s],blade],s*.295,.91,.02,s*.51,"z",.18);
+    }
   },true);
   figure("muichiro","無一郎",8.7,-6.4,0,0x5ab8a8,
     ["#5ab8a8","#2a3a3e","#b8e8dc","#f3e6c8"],-.3,.76,ch=>{
@@ -12034,7 +12172,6 @@ function buildInfinityCastle(){
     for(let s of[-1,1]){limb(ch,s*.3,1.3,-.18,.66,.09,0xf28ab0,s*.35,.3);
       orb(ch,s*.42,.98,-.3,.1,.12,.1,0x7ed957)}               /* 三股辮髮尾綠 */
     katana(ch,.58,.62,.1,-1.3,0xf2b8c8);
-    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:1.9,amp:.05,sp:2.6});
   });
   figure("obanai","小芭內",-5.7,-3.5,F2,0x3a3a44,
     ["#3a3a44","#f7ecd2","#8a9a8a","#24232a"],.3,.9,ch=>{
@@ -12061,22 +12198,24 @@ function buildInfinityCastle(){
   });
   figure("gyomei","悲鳴嶼",7.7,-2.9,F2,0x6e7a5a,
     ["#6e7a5a","#f3e6c8","#8a2e3a","#3a3a44"],-.45,1.08,ch=>{
-    body(ch,0x6e7a5a,0x2a2a33,0x3a3a44);
+    const arms=body(ch,0x6e7a5a,0x2a2a33,0x3a3a44);
     bx(ch,0,.8,.25,.52,.3,.04,0xf3e6c8).userData.noCollider=true;
     head(ch,0xe8b88a,0x1e1e26,"mohawk",0xf7ecd2);
     for(let s of[-1,1])figureEye(orb(ch,s*.1,1.24,.24,.055,.07,.03,0xf7ecd2)).userData.noCollider=true;
     /* 佛珠＋流星錘斧 */
     for(let i=0;i<8;i++){let a=i*P/4;
       orb(ch,Math.sin(a)*.2,.98+Math.cos(a)*.16,.26,.04,.04,.04,0x8a2e3a).userData.noCollider=true}
-    limb(ch,.62,.7,.1,.7,.035,0x8a8a92,-.6);
-    orb(ch,.86,.42,.1,.13,.13,.13,0x5a5a62);
-    bx(ch,-.62,.95,.1,.3,.22,.05,0xc8ccd4).rotation.z=.6;
+    const chain=limb(ch,.62,.7,.1,.7,.035,0x8a8a92,-.6);
+    const weight=orb(ch,.86,.42,.1,.13,.13,.13,0x5a5a62);
+    const axe=bx(ch,-.62,.95,.1,.3,.22,.05,0xc8ccd4);axe.rotation.z=.6;
+    figureJoint(ch,[...arms[1],chain,weight],.295,.91,.02,.57);
+    figureJoint(ch,[...arms[-1],axe],-.295,.91,.02,-.38);
   });
 
   /* ---------- 三樓三人：鳴女・無慘・猗窩座 ---------- */
   let nakime=figure("nakime","鳴女",-7.8,-6.4,F3,0x8a5cf6,
     ["#8a5cf6","#2a1e3e","#f7ecd2","#24232a"],.4,.92,ch=>{
-    body(ch,0x2a1e3e,0xf7ecd2,0x3a2a4e);
+    const arms=body(ch,0x2a1e3e,0xf7ecd2,0x3a2a4e);
     head(ch,0xf7e3d0,0x1e1626,"long",0x8a5cf6);
     bx(ch,0,1.3,.2,.5,.34,.1,0x1e1626);                       /* 瀏海遮眼 */
     figureEye(orb(ch,0,1.26,.27,.09,.11,.05,0xd83a8a));                  /* 額頭大眼 */
@@ -12087,7 +12226,8 @@ function buildInfinityCastle(){
     limb(biwa,0,.55,0,.62,.05,0x8a5a34,0);
     bx(biwa,0,.88,0,.16,.14,.08,WOODD);
     for(let i=-1;i<=1;i++)bx(biwa,i*.09,.2,.13,.018,.85,.012,0xf7ecd2).userData.noCollider=true;
-    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:.4,amp:.03,sp:1.6});
+    figureJoint(ch,[...arms[1],biwa],.295,.91,.02,-.26,"x",.32);
+    figureJoint(ch,arms[-1],-.295,.91,.02,-.76,"x",.38);
   });
   figure("muzan","無慘",0,-6.6,F3,0x2a1e3e,
     ["#2a1e3e","#f7ecd2","#d83a5a","#24232a"],0,1.05,ch=>{
@@ -12101,21 +12241,21 @@ function buildInfinityCastle(){
     for(let s of[-1,1]){limb(ch,s*.55,.95,-.1,.85,.07,0x8a2e4e,s*1.15,.4);
       cone(ch,s*.95,1.28,-.28,.09,.34,0xd83a5a).rotation.z=s*-1.2} /* 觸手 */
     glow(ch,0,.85,-.42,.62,.85,.18,0x8a3ad8,.3).userData.runAura=true; /* 紫色氣場 */
-    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:2.1,amp:.06,sp:1.8});
   });
   figure("akaza","猗窩座",7.8,-6.4,F3,0x3a6ad8,
     ["#3a6ad8","#f7e3d0","#d83a8a","#24232a"],-.4,1,ch=>{
     orb(ch,0,.62,0,.33,.42,.26,0xf7e3d0);
     bx(ch,0,.34,0,.46,.2,.32,0x3a6ad8);
-    for(let s of[-1,1]){limb(ch,s*.15,.2,0,.4,.1,0xf7e3d0,s*.12);
-      orb(ch,s*.17,.035,.1,.11,.055,.17,0xf7e3d0);
-      limb(ch,s*.44,.78,.05,.55,.1,0xf7e3d0,s*.95);           /* 拳勢 */
-      orb(ch,s*.68,.95,.08,.11,.11,.11,0xf7e3d0);
-      bx(ch,s*.44,.78,.14,.2,.3,.04,0x3a6ad8).userData.noCollider=true} /* 刺青 */
+    for(let s of[-1,1]){
+      stepLeg(ch,s,0xf7e3d0,0xf7e3d0,.12);
+      const arm=limb(ch,s*.44,.78,.05,.55,.1,0xf7e3d0,s*.95);
+      const fist=orb(ch,s*.68,.95,.08,.11,.11,.11,0xf7e3d0);
+      const ink=bx(ch,s*.44,.78,.14,.2,.3,.04,0x3a6ad8);ink.userData.noCollider=true;
+      figureJoint(ch,[arm,fist,ink],s*.27,.9,.03,-s*.92,"y",.26);
+    }
     bx(ch,0,.72,.25,.4,.1,.04,0x3a6ad8).userData.noCollider=true;
     bx(ch,0,.52,.25,.34,.08,.04,0x3a6ad8).userData.noCollider=true;
     head(ch,0xf7e3d0,0xd83a8a,"spiky",0xf2c83d);
-    anim.bob.push({g:ch,baseRot:ch.rotation.y,base:ch.position.y,ph:3.1,amp:.06,sp:3});
   });
 
   /* ---------- 其他躲藏地標：琵琶台/藤花棚/寶箱/屏風後/鳥居 ---------- */
@@ -12173,14 +12313,10 @@ function buildInfinityCastle(){
         [0x9a6ad8,0xb48ae8][k%2]).userData.noCollider=true}
   });
 
-  /* ---------- 動畫：人物律動、燈籠搖、傳送門轉、眼睛眨、倒置房浮 ---------- */
-  for(const {g} of [...anim.bob,...anim.lanterns,...anim.sway])g.userData.animated=true;
+  /* ---------- 動畫：燈籠搖、傳送門轉、眼睛眨、倒置房浮 ---------- */
+  for(const {g} of [...anim.lanterns,...anim.sway])g.userData.animated=true;
   for(const node of [...anim.portals,...anim.eyes])node.userData.animated=true;
   W.motion.push(t=>{
-    anim.bob.forEach(b=>{
-      b.g.position.y=b.base+Math.abs(Math.sin(t*b.sp+b.ph))*b.amp;
-      b.g.rotation.y=(b.baseRot||0)+.14*Math.sin(t*b.sp*.5+b.ph);
-    });
     anim.lanterns.forEach(l=>{l.g.rotation.z=.09*Math.sin(t*1.7+l.ph);
       l.g.rotation.x=.06*Math.sin(t*1.3+l.ph*1.7)});
     anim.portals.forEach((p,i)=>{p.rotation.z=t*(.5+i*.17);
@@ -14621,9 +14757,12 @@ function heroFigure(kind,scale){
   var big=(kind==="hulk")?1.35:1;
   /* 腿＋靴 */
   [-1,1].forEach(function(sd){
+    const start=g.children.length;
     var leg=cyl(.075*big,.085*big,.42,P.legs,sd*.11,.24,0,12);g.add(leg);
     g.add(rbox(.15,.1,.26,.04,P.boots,sd*.11,.05,.05));
     g.add(box(.17,.08,.18,P.trim,sd*.11,.13,0));if(kind==="cap"||kind==="marvel")g.add(box(.16,.07,.17,P.trim,sd*.11,.42,0));
+    if(sd===(kind==="thor"||kind==="rocket"?1:-1))
+      figureJoint(g,g.children.slice(start),sd*.11,.44,-.045,kind==="hulk"?-.88:-.66,"x",.13,"step");
   });
   /* 軀幹 */
   var torso=rbox(.46*big,.52,.3*big,.1,P.suit,0,.72,0);g.add(torso);
@@ -14681,6 +14820,7 @@ function heroFigure(kind,scale){
   }
   [-1,1].forEach(function(sd){var pad=ball(.13*big,P.trim,sd*.3*big,.94,0);pad.scale.set(1,.75,1);g.add(pad);});g.add(box(.3,.05,.02,P.trim,0,.95,.16*big));/* 手臂（微張開）＋手掌 */
   [-1,1].forEach(function(sd){
+    const start=g.children.length;
     var arm=cyl(.065*big,.075*big,.44,kind==="soldier"&&sd<0?0xc0c8d4:P.suit,sd*.31*big,.72,0,12);
     arm.rotation.z=sd*.32;g.add(arm);
     var handCol=(kind==="iron")?0xb01e24:(kind==="hulk"||kind==="groot")?P.suit:skin;
@@ -14689,6 +14829,11 @@ function heroFigure(kind,scale){
     if(kind==="iron")g.add(heroGlow(.04,0xbdf3ff,sd*.39,.5,.09));
     if(kind==="witch")g.add(heroGlow(.055,0xff5a6a,sd*.39,.5,.06));
     if(kind==="strange"){var ring=hoop(g,.09,.016,0xffa63d,sd*.39,.5,.1);ring.rotation.x=.4;}
+    // Lift the free arm. Keep a shield, bow, hammer or blaster in place.
+    if(sd===(kind==="thor"||kind==="rocket"?-1:1)){
+      if(kind==="widow")g.add(cyl(.055,.06,.12,0xf2b705,sd*.36,.56,.02,12));
+      figureJoint(g,g.children.slice(start),sd*.264*big,.925,0,sd*1.43);
+    }
   });
   /* 披風 */
   if(kind==="thor"||kind==="strange"||kind==="loki"||kind==="witch"){
@@ -14801,8 +14946,7 @@ function heroFigure(kind,scale){
       var arrow=cyl(.008,.008,.34,0xd8c8a0,.24+dx,1.16,-.22,6);arrow.rotation.z=.35;g.add(arrow);});
   }
   if(kind==="widow"){
-    [-1,1].forEach(function(sd){
-      g.add(cyl(.055,.06,.12,0xf2b705,sd*.36,.56,.02,12));});
+    g.add(cyl(.055,.06,.12,0xf2b705,-.36,.56,.02,12));
   }
   if(kind==="rocket"){
     var gun=rbox(.44,.13,.13,.03,0x3a4356,.34,.62,.14);gun.rotation.z=-.25;g.add(gun);
@@ -15951,9 +16095,10 @@ function buildYangmei(){
       if(cow)C(g,s*.14,1.427,-.22,.046,.145,cream).rotation.z=-s*.4;
       figureEye(O(g,s*.087,1.24,.014,.025,iron));
       figureEye(accent(s*.087-.007,1.249,.036,.008,.008,.008,0xfff5dc),true);
-      accent(s*.19,.929,-.14,.075,.085,.103,cow?0xe23e5b:0x277b59);
+      const sleeve=accent(s*.19,.929,-.14,.075,.085,.103,cow?0xe23e5b:0x277b59);
       accent(s*.147,1.183,-.021,.034,.016,.015,0xff8a80);
-      O(g,s*.22,.91,-.04,.075,face)
+      const hand=O(g,s*.22,.91,-.04,.075,face);
+      if(s===1)figureJoint(owner,[sleeve,hand],.17,.93,-.19,-.96,"x");
     }
     if(cow){O(g,0,1.135,.018,.093,0xff9eaa).scale.x=1.42;
       for(let s of [-1,1])O(g,s*.046,1.14,.106,.015,iron)
@@ -21601,6 +21746,9 @@ function applyMap(base, state, deferScenery=false, forAdventure=false){
   if(MAP_BOUNDS[base]){ ROOM.x=MAP_BOUNDS[base][0]; ROOM.z=MAP_BOUNDS[base][1]; ROOM.h=MAP_BOUNDS[base][2]||3; }
   const wasArena=!!activeStation?.battleOnly;
   switchWorld(base);
+  // A replay can begin mid-wave or mid-blink. Rebuild landings, hit boxes
+  // and any adventure boss copy from the neutral pose on every device.
+  if(figurineScenes.has(activeStation.root))moveFigurines(activeStation.root,null);
   if(prefs&&wasArena!==!!activeStation?.battleOnly)quality();
   SPOTS=MAP_SPOTS[base];
   ZONES=MAP_ZONES[base];
@@ -24368,7 +24516,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-442";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-443";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -29749,7 +29897,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-442）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-443）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -37155,16 +37303,16 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-442" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-442" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-442" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-442" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-442">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-442" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-442" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-442" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-443" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-443" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-443" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-443" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-443">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-443" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-443" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-443" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-442" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-443" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -37173,7 +37321,7 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-442";
+  var BUILD="1219-443";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

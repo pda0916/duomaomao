@@ -97,6 +97,10 @@ async function run(){
         if(!!r.boss!==(r.number>=5))throw Error('Incorrect boss course '+info())
         if(r.boss){
           const b=r.boss
+          const limbs=b.obj.children.filter(m=>m.userData.bossJoint)
+          if(limbs.length<2||!limbs.some(m=>!m.userData.bossJoint.step)||b.hasStep!==(r.number>=10))
+            throw Error('Missing boss joints '+b.name+' '+info())
+          const initial=limbs.map(m=>m.quaternion.clone()),moved=new Set()
           if(r.number<10){
             const id=['glutton','mech','martial','mech','overlord'][r.number-5]
             if(b.obj.userData.runFigure!==id||b.max!==r.number*2||!b.obj.visible||!b.glow.length)
@@ -135,8 +139,10 @@ async function run(){
               if(HomeRun.fire())count++
             }
             step()
+            limbs.forEach((m,k)=>{if(initial[k].angleTo(m.quaternion)>.08)moved.add(k)})
             if(r.loss||r.pole||G.phase!=='play')throw Error('Boss contact '+info())
           }
+          if(moved.size!==limbs.length)throw Error('Frozen boss limb '+b.name+' '+info())
           if(b.hp||count<b.max||b.obj.visible||b.marker.visible||!r.arch.visible||!pad.obj.visible)throw Error('Boss not defeated '+info()+' hp='+b.hp+' shots='+count)
           $('runRecenter').click()
           for(let j=0;j<fps&&!G.grounded;j++)step()

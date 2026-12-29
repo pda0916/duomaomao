@@ -744,27 +744,39 @@
     return g;
   }
 
+  // Each moving limb is still one draw, including cuffs and held objects.
+  // The boss owns its pose. Never animate the source display or the hit target.
+  function bossJoint(mesh,pivot,direction,swing,step=false){
+    mesh.geometry.translate(-pivot.x,-pivot.y,-pivot.z);
+    mesh.position.copy(pivot);
+    mesh.userData.bossJoint={direction,swing,step};
+  }
   // Bake just the selected figurine, in its own coordinates. The display's
   // turntable, platform, nameplate and contact shadow stay in the scenery.
   function champion(source){
     const model=new T.Group();
-    let parts;
+    const parts=new Map(),bones=new Map(),eyes=figurineRoots.get(source)?.eyes;
     model.userData.runFigure=source.userData.runFigure;
     source.updateWorldMatrix(true,true);
     const local=source.matrixWorld.clone().invert(),transform=new T.Matrix4();
     source.traverse(o=>{
-      if(!o.isMesh||Array.isArray(o.material))return;
+      if(!o.isMesh||o.userData.runClockRotor||Array.isArray(o.material))return;
       const m=o.material;
       if(m.transparent&&!m.depthWrite&&o.geometry.type==="PlaneGeometry")return;
+      let bone;
+      for(let part=o;part&&part!==source;part=part.parent){
+        if(Array.isArray(eyes)&&eyes.includes(part)){bone="eyes";break}
+        bone=figurineBones.get(part);
+        if(bone)break;
+      }
       transform.multiplyMatrices(local,o.matrixWorld);
       // At boss scale the curved helmet can cover the eyes. Keep the face
       // details in front of the visor without moving the original display.
       if(o.userData.maskDepth)transform.elements[14]=o.userData.maskDepth;
       const g=o.geometry.clone();
       if(o.userData.runClockSolid){
-        g.morphAttributes={};
         // Remove the rotor from the boss copy only, before measuring its height.
-        for(const a of Object.values(g.attributes)){
+        for(const a of [...Object.values(g.attributes),...(g.morphAttributes.position||[])]){
           a.count=o.userData.runClockSolid;
           a.array=a.array.subarray(0,a.count*a.itemSize);
         }
@@ -772,8 +784,10 @@
       }
       g.applyMatrix4(transform);
       if(o.userData.runClockSolid){
-        // The entire painted toy is already one vertex-coloured draw call.
-        model.add(new T.Mesh(g,m.clone()));
+        for(const a of g.morphAttributes.position||[])a.applyMatrix4(transform);
+        const piece=new T.Mesh(g,m.clone());
+        model.add(piece);
+        if(bone)bones.set(piece,bone);
       }else if(o.userData.runAura){
         // Keep the castle figurine's translucent glow out of the opaque body batch.
         const aura=new T.Mesh(g,m.clone());
@@ -787,14 +801,32 @@
         model.add(new T.Mesh(g,surface));
       }else{
         if(!g.attributes.normal)g.computeVertexNormals();
-        (parts??=kit()).add(g,m.color,0,0,0);
+        if(!parts.has(bone))parts.set(bone,kit());
+        parts.get(bone).add(g,m.color,0,0,0);
       }
     });
-    parts?.finish(model);
+    for(const [bone,batch] of parts){
+      batch.finish(model);
+      if(bone)bones.set(model.children.at(-1),bone);
+    }
     const bounds=new T.Box3().setFromObject(model,true);
     const scale=1.56/(bounds.max.y-bounds.min.y);
     for(const mesh of model.children){
       mesh.geometry.translate(0,-bounds.min.y,0).scale(scale,scale,scale);
+      for(const a of mesh.geometry.morphAttributes.position||[])
+        a.applyMatrix4(new T.Matrix4().makeScale(scale,scale,scale).setPosition(0,-bounds.min.y*scale,0));
+      const bone=bones.get(mesh);
+      if(bone==="eyes"){
+        mesh.geometry.computeBoundingBox();
+        mesh.geometry.boundingBox.getCenter(mesh.position);
+        mesh.geometry.translate(-mesh.position.x,-mesh.position.y,-mesh.position.z);
+        mesh.userData.bossEyes=true;
+      }else if(bone){
+        transform.multiplyMatrices(local,bone.parent.matrixWorld);
+        const pivot=bone.pivot.clone().applyMatrix4(transform);
+        pivot.y-=bounds.min.y;
+        bossJoint(mesh,pivot.multiplyScalar(scale),bone.direction.clone().transformDirection(transform),bone.swing,bone.step);
+      }
       mesh.castShadow=mesh.receiveShadow=!mesh.userData.runAura;
     }
     // A small floating crown leaves the hair, face and weapons unobstructed.
@@ -837,8 +869,6 @@
       orb(face,s*.18,.86,.549,.024,.043,.015);
       k.add(new T.BoxGeometry(.268,.058,.064).rotateZ(.38*s),ink,s*.207,.953,.526);
       k.add(new T.ConeGeometry(.059,.121,8).rotateZ(pi),face,s*.113,.626,.518);
-      orb(color,s*.66,.5,.21,.172,.197,.18);
-      k.cylinder(gold,s*.66,.42,.21,.183,.064);
       if(id==="glutton"){
         // Dumpling buns with toasted sesame dots and a striped headband.
         orb(0xffe6aa,s*.45,1.25,-.01,.218,.201,.206);
@@ -863,6 +893,13 @@
     k.add(new T.OctahedronGeometry(.117).scale(1,1.32,.48),id==="mech"?0x4affff:0xef2960,0,1.224,.47);
     k.add(new T.OctahedronGeometry(.108),gold,0,.389,.574);
     const obj=k.finish(new T.Group());
+    for(const s of [-1,1]){
+      const glove=kit();
+      glove.add(new T.SphereGeometry(1,20,14).scale(.172,.197,.18),color,s*.66,.5,.21);
+      glove.cylinder(gold,s*.66,.42,.21,.183,.064);
+      glove.finish(obj);
+      bossJoint(obj.children.at(-1),new T.Vector3(s*.51,.79,.08),new T.Vector3(0,0,1),s*1.49);
+    }
     obj.userData.runFigure=id;
     return obj;
   }

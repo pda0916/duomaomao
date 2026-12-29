@@ -11,27 +11,52 @@ function checkMap(id){
   root.traverse(o=>{
     if(o.userData.runFigure)check(figurineRoots.has(o),'missing '+o.userData.runFigure)
   })
-  const expected={chronocat:5,budokai:5,sanctuary:4,hunter:6,mugen:7,vale:9,onepiece:11,infinity:16}
-  if(expected[id])check(list.length===expected[id],'got '+list.length)
-  if(id.startsWith('marvel'))check(list.length>=8,'heroes missing')
+  const expected={
+    home:0,office2:0,canyon:0,harbor:0,park:0,market:0,bunker:0,taipei:0,
+    marvelhq:23,marvelcity:18,marvelspace:15,yangmei:2,vale:9,onepiece:11,
+    chronocat:5,budokai:5,sanctuary:4,hunter:6,mugen:7,infinity:16
+  }
+  check(list.length===expected[id],'expected '+expected[id]+' displays, got '+list.length)
   if(!list.length)return 0
   const boxes=()=>JSON.stringify(MESH_COLLIDERS.map(b=>[b.minX,b.minY,b.minZ,b.maxX,b.maxY,b.maxZ]))
   const before=boxes()
-  const describe=o=>[...o.rotation.toArray(),...o.scale.toArray()]
+  // Local transforms distinguish a real shoulder or hip movement from a
+  // rigid tilt of the entire figure. Include groups such as a held sword.
+  const pose=o=>[...o.position.toArray(),...o.quaternion.toArray(),...o.scale.toArray()]
+  const same=(a,b,eps=1e-9)=>a.every((n,i)=>Math.abs(n-b[i])<=eps)
+  const replay=[]
   for(const [i,f] of list.entries()){
-    const o=f.root,origin=o.position.clone(),name=o.userData.runFigure||i
+    const o=f.root,name=(o.userData.runFigure||'display')+' #'+i
     const beat=2+(i*7.083)%25
-    moveFigurines(root,beat-.05)
-    const rest=JSON.stringify(describe(o))
-    moveFigurines(root,beat+.66)
-    const action=describe(o)
-    check(rest!==JSON.stringify(action),name+' no motion')
-    moveFigurines(root,beat+2.25)
-    check(rest===JSON.stringify(describe(o)),name+' drift')
-    moveFigurines(root,beat+30.66)
-    check(describe(o).every((v,k)=>v===action[k]||Math.abs(v-action[k])<1e-6),name+' 30s cycle')
+    moveFigurines(root,null)
+    const origin=pose(o),bones=[]
+    o.traverse(part=>{
+      const bone=figurineBones.get(part)
+      if(bone)bones.push({part,step:bone.step,rest:pose(part)})
+    })
+    const noLegs=id==='yangmei'||(id==='onepiece'&&!o.userData.runFigure)||o.userData.runFigure==='totem2'
+    check(bones.some(b=>!b.step),name+' missing arm, paw or fin')
+    if(!noLegs)check(bones.some(b=>b.step),name+' missing leg')
+    const sample=time=>{
+      moveFigurines(root,time)
+      check(same(origin,pose(o)),name+' whole figure moved at '+time)
+      return bones.map(b=>pose(b.part))
+    }
+    for(const offset of [.66,1.61]){
+      const action=sample(beat+offset),repeat=sample(beat+30+offset)
+      for(const [j,b] of bones.entries()){
+        check(!same(action[j],b.rest,.001),name+' static '+(b.step?'leg':'arm')+' part '+j)
+        check(same(action[j],repeat[j],1e-6),name+' part '+j+' inconsistent after 30s')
+      }
+    }
+    const between=sample(beat+31.1)
+    const end=sample(beat+32.25)
+    bones.forEach((b,j)=>{
+      if(b.step)check(same(between[j],b.rest),name+' missing footfall between steps')
+      check(same(end[j],b.rest),name+' part '+j+' drift')
+    })
+    replay.push({o,name,origin,bones})
     const period=3.16+(i*13%17)*.132,t=period*30+1.11-i*1.819
-    check(origin.equals(o.position),name+' left stand')
     moveFigurines(root,t-.4)
     const sizes=Array.isArray(f.eyes)&&f.eyes.map(m=>m.scale.y)
     moveFigurines(root,t)
@@ -44,6 +69,13 @@ function checkMap(id){
     if(sizes)check(f.eyes.every((m,k)=>Math.abs(m.scale.y-sizes[k])<.0001),name+' eyelid drift')
   }
   check(before===boxes(),'collider drift')
+  moveFigurines(root,2.66)
+  check(list[0].beat>0,'replay fixture not mid-gesture')
+  applyMap(id,null)
+  for(const {o,name,origin,bones} of replay){
+    check(same(pose(o),origin)&&bones.every(b=>same(pose(b.part),b.rest)),name+' replay pose')
+  }
+  check(before===boxes(),'mid-gesture replay changed collision geometry')
   return list.length
 }
 ;(async()=>{
@@ -66,6 +98,6 @@ function checkMap(id){
     }
     assert.deepEqual(errors,[])
     assert.equal(ids.length,20)
-    console.log('PASS blink, gesture every 30s, reset pose and collision isolation')
+    console.log('PASS 12 animated maps, 8 unchanged, blinks, limb movement every 30s, stationary roots and neutral replay')
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
