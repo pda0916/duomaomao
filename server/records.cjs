@@ -1,5 +1,5 @@
-// Server-only player records. A private random capability travels exclusively on
-// the encrypted link. Neither the capability nor a nickname is the database key.
+// Only the encrypted link carries the private capability. Public nickname
+// totals have a separate namespace from the private per-device records.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
 const {DatabaseSync,backup}=require('node:sqlite')
 const parts=['head','torso','armL','armR','legL','legR']
@@ -16,6 +16,7 @@ function records(db,key){
       day TEXT,map TEXT,route TEXT,samples INTEGER,total_ms INTEGER,peak_ms INTEGER,slow INTEGER,reconnects INTEGER,
       PRIMARY KEY(day,map,route)) WITHOUT ROWID;
   `)
+  const named=require('./named-records.cjs').namedRecords(db)
   // Original devices keep their pre-existing owner key. New devices receive
   // independent credentials that point directly to that owner, never another alias.
   const profile=token=>typeof token==='string'&&/^[a-f0-9]{32}$/.test(token)?key('profile:'+token):null
@@ -88,10 +89,12 @@ function records(db,key){
     return {token,name:g.name,...snapshot}
   }
   return {
+    named,
     request(token,op,slot,art){
       const raw=profile(token)
       if(!raw)return op==='claim'?{error:'invalid'}:null
       const id=owner(raw)
+      if(op==='progress'||(op==='stats'&&slot!==undefined))return named.request(id,op,slot,art)
       if(op==='issue')return issue(id,slot)
       if(op==='claim')return claim(token,raw,id,slot,art)
       if(op==='changes')return changes(id,slot)
@@ -112,6 +115,7 @@ function records(db,key){
     finish(round,detail){
       const at=Date.now(),day=taipeiDay(at)
       for(const p of detail.players){
+        named.finish(p)
         const raw=profile(p.token)
         if(raw)insert.run(owner(raw),round,at,detail.map,p.role,p.result,p.kills,p.deaths,p.hides)
       }

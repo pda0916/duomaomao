@@ -931,6 +931,7 @@
     const haze=scene.fog.color,sun=haze.clone();
     room.traverse(m=>{if(m.isMesh)m.userData.distant=true});
     r.clockScene=(z,t)=>{
+      moveFigurines(room,t);
       study.visible=z>4.5;
       lintel.visible=z>12.25;
       yard.visible=z> -11;

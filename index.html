@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-441" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-442" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-441">
+<meta name="build-version" content="1219-442">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -192,30 +192,17 @@ if(navigator.onLine!==false){
   #togglePalette[hidden]{display:none !important} /* hidden 要真的隱藏：首頁/選單/結算不出現水彩筆 */
   #menuWrap .lobbyMeta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px}
   #menuWrap .lobbyMeta #pcHealth{margin:0!important;font-weight:700}
-  #menuWrap .lobbyMeta #bookShortcut{color:#b5c8e8}
-  #menuWrap #bookShortcut{min-height:44px;padding:0 3px;background:none;border:none;color:#88efd1;font:800 14px system-ui;cursor:pointer}
-  #menuWrap #bookAuto{display:block;line-height:1.5;color:#93efd7;margin:4px 0 12px}
-  #menuWrap #bookAuto[hidden],#bookTransfer [hidden]{display:none!important}
-  #bookTransfer{margin:9px 0 15px}
-  #bookTransfer :is(.bookActions,#bookImport,#bookExport){display:flex;align-items:center;gap:7px;margin-bottom:9px}
-  #bookTransfer button{font:700 14px system-ui;min-height:44px;padding:7px 10px;border:1px solid #53738c;border-radius:13px;color:#def5ff;background:#253958;cursor:pointer}
-  #bookTransfer .bookActions button{flex:1}
-  #bookTransfer button:disabled{opacity:.6}
-  #bookTransfer #claimBook,#bookTransfer #copyBook{flex:none;background:#86efd4;color:#102235}
-  #bookTransfer :is(input,output){flex:1;min-width:0;width:100%;padding:10px 5px;text-align:center;font:700 16px monospace;background:#0e1830;color:#fff;border:1px solid #6683a8;border-radius:11px;user-select:text;-webkit-user-select:text}
-  #bookTransfer output{letter-spacing:.5px;color:#9cf9dc}
-  #bookStatus{display:block;font-size:13px;color:#cad8ed;line-height:1.6}
-  #bookSaved button{margin:8px 4px 0 0}
+  #recordIdentity{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0 0 10px}
+  #recordName{color:#8cf2db;font-weight:800;overflow-wrap:anywhere}
+  #bookStatus{font-size:13px;color:#cad8ed;line-height:1.6}
   #installGuide #installNote{color:#b1f5df}
   #myBook{margin-top:14px;border-top:1px solid #ffffff24;color:#eaf4ff}
   #myBook summary{cursor:pointer;min-height:44px;padding-top:12px;color:#87ecd5;font-weight:800}
   #myStats{font-size:14px;line-height:1.6;padding-top:5px}
   #myStats strong{color:#ffdb87}
   #myStats p{margin:4px 0 10px}
-  #myStats div{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid #ffffff16;padding:8px 0}
-  #myStats b{color:#8bf2dd;white-space:nowrap}
-  #myStats small,#paintNote{display:block;color:#b6c7e0}
-  #recoverPaint{min-height:44px;padding:8px 14px;border-radius:14px;background:#293e61;border:1px solid #547195;color:#fff;font-size:14px;margin:10px 0}
+  #paintNote{display:block;color:#b6c7e0}
+  #paintNote[hidden]{display:none}
   #myPaintTools{position:absolute;right:0;top:calc(100% + 5px)}
   #paintActionRow #myPaintBtn{min-height:44px;padding:0 13px;background:#172641ed;color:#95f8df;border-color:#80dfc8}
   #myPaintMenu{position:absolute;right:0;top:calc(100% + 4px);width:min(284px,90vw);padding:8px;box-sizing:border-box;background:#102038f7;color:white;border:1px solid #81ccb6;border-radius:16px;max-height:calc(100dvh - 218px - env(safe-area-inset-top,0px));overflow:auto}
@@ -591,7 +578,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-441","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-442","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -605,7 +592,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-441").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-442").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -726,7 +713,7 @@ if(navigator.onLine!==false){
   </header>
   <div id="installBody">
     <ol id="installSteps"></ol>
-    <p id="installNote">請在多人首頁點「轉移紀錄」，即可接續戰績和彩繪。</p>
+    <p id="installNote">換裝置後，在多人首頁輸入相同暱稱，即可查看遊戲紀錄。</p>
     <p id="installStatus" role="status" hidden></p>
     <input id="installURL" type="text" aria-label="遊戲首頁網址" readonly hidden>
   </div>
@@ -1509,29 +1496,32 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 <section id="lobbyHub" aria-label="紀錄與聊天" hidden>
     <section id="perfectSection" class="homePanel" aria-labelledby="recordTitle">
       <h2 id="recordTitle"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v5a6 6 0 1 1-12 0zM6 5H2v2q0 4 5 4m11-6h4v2q0 4-5 4M12 14v6m-5 1h10"/></svg>遊戲紀錄</h2>
-      <div id="hubAdventure"><span>小白大冒險</span><strong id="hubClears"></strong><b id="hubStars"></b></div>
+      <div id="recordIdentity"><bdi id="recordName"></bdi><small id="bookStatus" role="status"></small></div>
+      <section id="hubAdventure" aria-label="小白大冒險已通關紀錄">
+        <div id="hubSummary"><span>單人已通關</span><strong id="hubClears"></strong><b id="hubStars"></b></div>
+        <ul id="clearedCourses" aria-label="已通關關卡"></ul>
+      </section>
       <details id="myBook">
-        <summary>我的戰績與彩繪</summary>
-        <div id="bookTransfer">
-          <div class="bookActions">
-            <button type="button" id="issueBook">取得轉移碼</button>
-            <button type="button" id="importBook">輸入轉移碼</button>
-          </div>
-          <div id="bookExport" hidden>
-            <output id="bookCode"></output>
-            <button type="button" id="copyBook">複製</button>
-          </div>
-          <form id="bookImport" hidden autocomplete="off">
-            <input id="bookInput" aria-label="一次性轉移碼" placeholder="輸入 12 碼" type="text" maxlength="24" spellcheck="false" autocapitalize="characters" autocorrect="off" autocomplete="off">
-            <button id="claimBook" type="submit">帶入紀錄</button>
-          </form>
-          <small id="bookStatus" role="status">舊裝置取得轉移碼，換到新裝置輸入即可。</small>
-          <div id="bookSaved"></div>
-        </div>
+        <summary>我的多人戰績</summary>
         <div id="myStats" role="status"></div>
-        <button type="button" id="recoverPaint" hidden>同步我的彩繪</button>
         <small id="paintNote">躲貓貓繪圖時，點「我的彩繪」可儲存 3 套造型。</small>
       </details>
+    </section>
+    <section id="rankPanel" class="homePanel" aria-labelledby="rankTitle">
+      <div id="rankTop">
+        <h2 id="rankTitle">多人累計排行榜</h2>
+        <button type="button" id="rankRefresh" aria-label="更新排行榜"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>更新</button>
+      </div>
+      <div id="perfectTabs">
+        <span id="perfectTitle">🏆 完美躲藏</span>
+        <span id="killTitle" hidden>🎯 完美擊殺</span>
+      </div>
+      <div id="rankStatus" role="status">排行榜載入中…</div>
+      <div id="perfectList" class="rankList"></div>
+      <div id="killList" class="rankList" hidden></div>
+      <div id="rankPages" hidden>
+        <button type="button" id="rankPrev">上一頁</button><span id="rankPage"></span><button type="button" id="rankNext">下一頁</button>
+      </div>
     </section>
       <section class="homePanel" id="mpChatWrap" aria-label="聊天大廳">
           <div class="mpChatHead"><span>💬 聊天大廳</span><button type="button" id="mpChatState" aria-expanded="false" aria-controls="onlineRoster" disabled>連線中…</button></div>
@@ -1583,22 +1573,6 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           </div>
           </div>
       </section>
-    <section id="rankPanel" class="homePanel" aria-labelledby="rankTitle">
-      <div id="rankTop">
-        <h2 id="rankTitle">多人累計排行榜</h2>
-        <button type="button" id="rankRefresh" aria-label="更新排行榜"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>更新</button>
-      </div>
-      <div id="perfectTabs">
-        <span id="perfectTitle">🏆 完美躲藏</span>
-        <span id="killTitle" hidden>🎯 完美擊殺</span>
-      </div>
-      <div id="rankStatus" role="status">排行榜載入中…</div>
-      <div id="perfectList" class="rankList"></div>
-      <div id="killList" class="rankList" hidden></div>
-      <div id="rankPages" hidden>
-        <button type="button" id="rankPrev">上一頁</button><span id="rankPage"></span><button type="button" id="rankNext">下一頁</button>
-      </div>
-    </section>
 </section>
       <section id="mpSection" class="homePanel" aria-label="多人遊玩">
         <div id="mpProfile">
@@ -1608,8 +1582,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <input class="mpInput" id="mpName" type="text" maxlength="12" aria-label="你的暱稱" placeholder="輸入暱稱" autocomplete="off">
 
         </div>
-        <div class="lobbyMeta"><p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p><button id="bookShortcut" type="button">轉移紀錄 ›</button></div>
-        <small id="bookAuto" role="status" hidden></small>
+        <div class="lobbyMeta"><p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p></div>
         </div>
         <button class="mpBtn" id="mpCreate" type="button">建立房間</button>
         <div id="mpRoomListWrap">
@@ -1636,7 +1609,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-441</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-442</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -1905,7 +1878,12 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   #menuWrap #lobbyHub #perfectSection{padding-bottom:5px}
   #menuWrap #recordTitle{display:flex;align-items:center;gap:8px;margin:0 0 10px}
   #recordTitle svg,#hubStars{color:#ffd47a}
-  #hubAdventure{display:flex;align-items:center;gap:10px;font-size:clamp(13px,3.8vw,16px);font-weight:800}
+  #lobbyHub :is(#hubAdventure,#myBook,#rankPanel)[hidden]{display:none!important}
+  #hubSummary{display:flex;align-items:center;gap:10px;font-size:clamp(13px,3.8vw,16px);font-weight:800}
+  #clearedCourses{list-style:none;margin:10px 0 0;padding:0;max-height:min(42vh,360px);max-height:min(42dvh,360px);overflow-y:auto;touch-action:pan-y}
+  #clearedCourses li{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:44px;border-top:1px solid #ffffff1a;font:700 clamp(13px,3.7vw,16px) system-ui}
+  #clearedCourses small{display:block;color:#bdd0f4;font-size:12px;line-height:1.5}
+  #clearedCourses b{white-space:nowrap;color:#ffdb87}
   #hubAdventure strong{margin-left:auto;color:#bdd0f4}
   #hubAdventure b{min-width:3em;text-align:right}
   #lobbyHub #myBook{margin-top:10px}
@@ -7613,7 +7591,95 @@ function chronoThumbnail(){
 
 // 角色展示台只改模型比例。保留原來的局部座標，供落腳點與碰撞盒使用。
 const displayFrames=new WeakMap();
+// The static world, navigation and hit boxes keep the original poses.
+// Animate only existing display meshes. No extra clocks or network messages.
+const figurineRoots=new WeakMap(),figurineScenes=new WeakMap(),figurineParts=new WeakMap();
+const figurineEyes=new WeakSet(),figurineHighlights=new WeakSet();
+function figureEye(m,highlight=false){
+  figurineEyes.add(m);
+  if(highlight)figurineHighlights.add(m);
+  return m;
+}
+function figurineLife(root,eyes,lids=[]){
+  if(!eyes){
+    eyes=[];
+    root.traverse(o=>{if(figurineEyes.has(o))eyes.push(o)});
+  }
+  if(typeof eyes!=="function"&&!eyes.length)return;
+  figurineRoots.set(root,{root,eyes,lids,revision:0,open:1,beat:0});
+}
+function figurinesIn(world){
+  let list=figurineScenes.get(world);
+  if(!list){
+    list=[];
+    world.traverse(o=>{
+      const rig=figurineRoots.get(o);
+      if(!rig)return;
+      list.push(rig);
+      o.traverse(part=>{if(part.isMesh)figurineParts.set(part,rig)});
+    });
+    figurineScenes.set(world,list);
+  }
+  return list;
+}
+function figurineBlink(time,index){
+  const period=3.16+(index*13%17)*.132;
+  const t=(time+index*1.819)%period;
+  // Fast close, brief hold, softer reopening. Keep the glint inside the eye.
+  const u=t-1;
+  if(u<0||u>.243)return 1;
+  return u<.085?1-THREE.MathUtils.smoothstep(u,0,.085):THREE.MathUtils.smoothstep(u,.128,.243);
+}
+function figurineBeat(time,index){
+  // Stagger the first greeting so a whole row never moves in unison.
+  const t=(time+28-index*7.083%25)%30;
+  return t>0&&t<2.2?t/2.2:0;
+}
+function moveFigurines(world,time){
+  const list=figurinesIn(world);
+  for(let i=0;i<list.length;i++){
+    const f=list[i],root=f.root,open=figurineBlink(time,i),beat=figurineBeat(time,i);
+    if(open===f.open&&beat===f.beat)continue;
+    if(open!==f.open){
+      if(typeof f.eyes==="function")f.eyes(open);
+      else{
+        if(!f.sizes){f.sizes=f.eyes.map(m=>m.scale.y);f.widths=f.eyes.map(m=>[m.scale.x,m.scale.z])}
+        for(let n=0;n<f.eyes.length;n++){
+          const m=f.eyes[n];
+          m.scale.y=f.sizes[n]*(figurineHighlights.has(m)?.001+.999*open:.115+.885*open);
+          if(figurineHighlights.has(m)){m.scale.x=open>.5?f.widths[n][0]:.001;m.scale.z=open>.5?f.widths[n][1]:.001}
+        }
+      }
+      for(const l of f.lids)l.visible=open<.32;
+      f.open=open;
+    }
+    if(beat!==f.beat){
+      // Pivot at the feet. Keep animated bobbing and any existing yaw intact.
+      const base=f.rest??={x:root.rotation.x,z:root.rotation.z,h:root.scale.y};
+      const wave=Math.sin(beat*Math.PI),ease=wave*wave,side=i%2?1:-1;
+      const turn=Math.sin(beat*Math.PI*2),nod=Math.sin(beat*Math.PI*4);
+      switch(i%3){
+        case 0: // two friendly nods
+          root.rotation.x=base.x+ease*(.077+.084*nod);
+          root.rotation.z=base.z+ease*.038*side;
+          root.scale.y=base.h*(1-ease*.038*(1+nod));break;
+        case 1: // inquisitive tilt and straighten up
+          root.rotation.x=base.x+ease*.045;
+          root.rotation.z=base.z+side*ease*(.112+.062*turn);
+          root.scale.y=base.h*(1+.022*ease);break;
+        case 2: // rock from side to side
+          root.rotation.z=base.z+side*wave*turn*.138;
+          root.rotation.x=base.x-ease*.043;
+          root.scale.y=base.h*(1+ease*nod*.048);break;
+      }
+      f.beat=beat;
+    }
+    f.revision++;
+  }
+}
+
 function roundDisplay(group,shoulder,head){
+  figurineLife(group);
   group.userData.roundDisplay=true;
   for(const mesh of group.children){
     if(!mesh.isMesh||mesh.children.length)continue;
@@ -7697,6 +7763,7 @@ const ChronoArt=(()=>{
   // 第十關的五個飛行公仔。保留原有 ID，便於載入舊存檔和同步魔王。
   function clockFigure(id){
     const k=kit(),sides=[-1,1],ink=0x171625,white=0xfffdf8,yellow=0xffbb10,red=0xe51c2f;
+    const eyes=[];
     const blue=0x087dc4,rose=0xf578ac,tan=0xf4875c,skin=0xffc895;
     const cat=id==="tickcat",girl=id==="door",large=id==="ball",slim=id==="owl";
     const ellipse=(t,x,y,z,w,h=w,d=w,roll=0,n=12)=>{
@@ -7756,15 +7823,18 @@ const ChronoArt=(()=>{
       patch(robot?0xff4937:0xf86678,front,tongue,.026);
     }
     function eye(x,y,z,w,h,px,py,sz,frame=.005){
+      const start=k.vertexCount;
       const part=(t,dx,dy,dz,r,u,v,n=18)=>{
         const g=new T.SphereGeometry(1,n,Math.round(n*.54)).scale(r,u,v).translate(dx,dy,dz);
         if(cat)g.rotateX(-.453);
         k.add(g,t,x,y,z);
       };
       part(ink,0,0,cat?-.004:0,w+frame,h+frame,cat?.052:.048);
+      const iris=k.vertexCount;
       part(white,0,0,.008,w,h,.05);
       part(ink,px,py,.055,sz,sz*1.38,.014,12);
       part(white,px-.004,py+.008,.069,sz*.33,sz*.38,.003,8);
+      eyes.push({start,iris,end:k.vertexCount,x,y,z,w,h});
     }
     function robot(){
       ellipse(blue,0,.429,-.014,.381,.353,.311,0,22);
@@ -7958,6 +8028,21 @@ const ChronoArt=(()=>{
     }
     const scale=1.55/(high-low);
     g.translate(0,-low,0).scale(scale,scale,scale);
+    // The eyes are part of the same vertex-coloured mesh as the head. Store
+    // the closed pose once, so blinking changes a single GPU blend weight.
+    const p=g.attributes.position,closed=p.clone();
+    for(const {start,iris,end,x,y,z,w,h} of eyes){
+      const cy=((y-1.06)*cos-z*sin+1.06-low)*scale;
+      const cz=((y-1.06)*sin+z*cos+.028)*scale;
+      for(let i=start;i<end;i++){
+        const u=(p.getX(i)/scale-x)/w;
+        closed.setY(i,cy+(.008-.018*u*u)*scale+(i<iris?(p.getY(i)-cy)*(.009/h):0));
+        closed.setZ(i,cz+(i<iris?(p.getZ(i)-cz)*.36:0));
+      }
+    }
+    g.morphAttributes.position=[closed];
+    mesh.updateMorphTargets();
+    figurineLife(result,open=>{mesh.morphTargetInfluences[0]=1-open});
     return result;
   }
 
@@ -8549,6 +8634,21 @@ function displayParts(){
   }
   return {B,C,E,part,paints};
 }
+// Pack the open and closed portraits into one texture. Blinking switches UV
+// offsets only, so there is no canvas redraw or texture upload during play.
+function figurinePortrait(root,draw){
+  const face=canvasTex(512,512,ctx=>{
+    for(const closed of [false,true]){
+      ctx.save();
+      if(closed)ctx.translate(0,256);
+      draw(ctx,512,256,closed);
+      ctx.restore();
+    }
+  });
+  face.repeat.y=.5;face.offset.y=.5;
+  figurineLife(root,open=>{face.offset.y=open<.5?0:.5});
+  return face;
+}
 function martialCourt(W,skyTemple){
   const root=W.root,solid=W.colliderGroup=new THREE.Group();
   root.add(solid);
@@ -8654,7 +8754,7 @@ function martialCourt(W,skyTemple){
       const m=new THREE.Mesh(geo,paints.get(colour)||mat(colour,.76));
       m.castShadow=m.receiveShadow=true;model.add(m);
     }
-    const face=canvasTex(512,256,(ctx,w,h)=>{
+    const face=figurinePortrait(model,(ctx,w,h,closed)=>{
       const black="#171326";
       ctx.fillStyle="#"+skin.toString(16).padStart(6,"0");ctx.fillRect(0,0,w,h);ctx.translate(128,128);
       function oval(x,y,w,h,col){
@@ -8667,19 +8767,22 @@ function martialCourt(W,skyTemple){
       }
       for(const s of [-1,1]){
         ctx.save();ctx.scale(s,1);
-        if(chiao||goten||krillin){
+        if(closed){
+          path(black,[[13,12],[28,15],[46,10]],4);
+        }else if(chiao||goten||krillin){
           oval(31,10,14,19,black);oval(31,10,12,17,"white");oval(28,12,6,12,black);
-          if(chiao)oval(53,30,12,12,"#f73346");
         }else{
           path(black,[[6,8],[53,-6],[49,22],[16,24]]);
           path("white",[[10,9],[50,-3],[46,20],[18,22]]);
           oval(24,11,6.3,10,black);oval(22,8,1.7,2,"white");
-          path("#a35d4c",[[45,28],[38,31]],1.5);
         }
+        if(chiao)oval(53,30,12,12,"#f73346");
+        if(!chiao&&!goten&&!krillin)path("#a35d4c",[[45,28],[38,31]],1.5);
         if(!chiao)path(trunks?"#493452":black,[[5,6],[12,0],[55,krillin?-19:-16],[46,-5],[9,10]]);
         ctx.restore();
       }
-      if(tien){oval(0,-24,17,13,"#773927");oval(0,-24,16,11,"white");oval(0,-24,6,10,black);}
+      if(tien&&closed)path(black,[[-14,-25],[0,-22],[14,-25]],3);
+      else if(tien){oval(0,-24,17,13,"#773927");oval(0,-24,16,11,"white");oval(0,-24,6,10,black);}
       if(krillin)for(const s of [-1,1])for(let j=0;j<3;j++)oval(s*10,-22-j*13,4,4,"#ae623e");
       if(!krillin&&!chiao)path(piccolo?"#37712b":"#ba6a44",[[1,22],[-3,29],[2,30]],1.8);
       path(black,goku||goten||chiao?[[-14,40],[0,44],[14,39]]:[[-13,41],[0,39],[13,40]],2.7);
@@ -9330,6 +9433,7 @@ function hunterDoll(W,kit,id,name,x,z,y,yaw,coat,hair,trim){
   for(const h of [.04,.21])C(stand,0,h,0,.71,.71,.034,gold,32);
   C(stand,0,.24,0,.6,.64,.04,coat,32);
   const body=new THREE.Group();body.userData.runFigure=id;stand.add(body);
+  const eyes=[];
   const b=(...args)=>B(body,...args),c=(...args)=>C(body,...args),e=(...args)=>E(body,...args);
   for(const sign of [-1,1]){
     const u=sign*.166;
@@ -9362,11 +9466,12 @@ function hunterDoll(W,kit,id,name,x,z,y,yaw,coat,hair,trim){
   for(const s of [-1,1]){
     e(s*.462,1.55,0,.078,.102,.078,skin);
     if(boss||chain)e(s*.488,1.42,.03,.044,.07,.043,boss?0x23cbbc:0xc91d37);
-    const eye=s*.185;
-    e(eye,1.57,.41,.112,.135,.03,white);
-    e(eye,1.562,.44,.079,.113,.021,ink);
-    e(eye,1.547,.456,.059,.081,.013,chain?0xe62c46:ice?0x339dff:joker?gold:0x764234);
-    e(eye-.017,1.603,.473,.026,.032,.011,white);
+    const eye=s*.185,iris=new THREE.Group();
+    iris.position.set(eye,1.57,0);body.add(iris);eyes.push(iris);
+    E(iris,0,0,.41,.112,.135,.03,white);
+    E(iris,0,-.008,.44,.079,.113,.021,ink);
+    E(iris,0,-.023,.456,.059,.081,.013,chain?0xe62c46:ice?0x339dff:joker?gold:0x764234);
+    eyes.push(figureEye(E(iris,-.017,.033,.473,.026,.032,.011,white),true));
     b(eye,1.712,.403,.192,.029,.037,ink).rotation.z=s*(joker?-.17:.215);
     if(doc){
       const lens=new THREE.Mesh(new THREE.TorusGeometry(.135,.018,6,20),mat(ink));
@@ -9396,6 +9501,7 @@ function hunterDoll(W,kit,id,name,x,z,y,yaw,coat,hair,trim){
     e(.303,1.445,.326,.029,.055,.028,0x447be9);
     for(const s of [-1,1])b(.124*s,1.039,.241,.095,.095,.03,s>0?ink:0xdf1345).rotation.z=.785;
   }
+  figurineLife(body,eyes);
 }
 function buildHunter(){
   const W=createWorld("hunter"),r=W.root,solid=W.colliderGroup=new THREE.Group();
@@ -9870,7 +9976,7 @@ function buildNightTrain(){
     ch.userData.runFigure=id;
     const e=(...a)=>E(ch,...a),b=(...a)=>B(ch,...a),c=(...a)=>C(ch,...a);
     const darkSuit=0x302439,pink=0xf398ad;
-    const face=canvasTex(512,256,(p,w,h)=>{
+    const face=figurinePortrait(ch,(p,w,h,closed)=>{
       p.fillStyle="#"+skin.toString(16).padStart(6,"0");p.fillRect(0,0,w,h);p.translate(128,128);
       function oval(x,y,w,h,col){
         p.fillStyle=col;p.beginPath();p.ellipse(x,y,w,h,0,0,pi*2);p.fill();
@@ -9888,7 +9994,10 @@ function buildNightTrain(){
           for(let j=0;j<3;j++)line([[28+j*22,-68],[14+j*22,-13],[49+j*22,60]],"#313b7a",10);
         }
         if(dream)for(let i=0;i<3;i++)line([[40,25+i*6],[46,27+i*6]],"#965b8e",2.6);
-        if(zen){
+        if(closed){
+          line([[11,10],[25,15],[44,10]],black,4.5);
+          if(zen)oval(44,25,5,9,"#96e8ff");
+        }else if(zen){
           line([[12,14],[39,3],[27,15],[45,16]],black,4);
           oval(44,25,5,9,"#96e8ff");
         }else{
@@ -10042,7 +10151,7 @@ function buildVale(){
   function cone(g,x,y,z,r,h,c){return cy(g,x,y,z,.012,r,h,c,10)}
   function gem(g,x,y,z,r,c,sy){let m=new THREE.Mesh(new THREE.OctahedronGeometry(r),mat(c,.22,{emissive:c}));m.geometry.scale(1,sy||1.7,1);m.castShadow=true;return add(g,m,x,y,z)}
   function glow(g,x,y,z,a,b,d,c,op){let m=new THREE.Mesh(stationShape("SphereGeometry",1,14,10),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:op===undefined?.9:op}));m.geometry.scale(a,b,d);m.userData.noCollider=true;return add(g,m,x,y,z)}
-  function eyes(g,y,z,dx,s,c){for(let q of[-1,1]){orb(g,q*dx,y,z,.075*s,.105*s,.045*s,c||0x241b3a);glow(g,q*dx-.025*s,y+.04*s,z+.04*s,.026*s,.032*s,.016*s,0xffffff)}}
+  function eyes(g,y,z,dx,s,c){for(let q of[-1,1]){figureEye(orb(g,q*dx,y,z,.075*s,.105*s,.045*s,c||0x241b3a));figureEye(glow(g,q*dx-.025*s,y+.04*s,z+.04*s,.026*s,.032*s,.016*s,0xffffff),true)}}
   function place(k,n,x,z,w,d,h,side,camo){return W.landmark(k,n,x,z,w,d,h,side,camo)}
   const coll=new THREE.Group();R.add(coll);W.colliderGroup=coll;
   const PEDS=[
@@ -10217,7 +10326,7 @@ function buildVale(){
     orb(g,0,1.98,.28,.42,.38,.44,O);orb(g,0,1.84,.62,.3,.22,.34,O);
     for(let s of[-1,1]){
       cone(g,s*.24,2.42,.05,.11,.55,O).rotation.z=-s*.3;
-      orb(g,s*.2,2.06,.62,.09,.12,.05,TE);glow(g,s*.18,2.1,.66,.03,.04,.02,0xffffff);
+      figureEye(orb(g,s*.2,2.06,.62,.09,.12,.05,TE));figureEye(glow(g,s*.18,2.1,.66,.03,.04,.02,0xffffff),true);
       orb(g,s*.12,1.92,.94,.045,.035,.03,0x7a3a1e);
       cone(g,s*.2,1.66,.78,.05,.2,0xffffff).rotation.x=P;
       let arm=orb(g,s*.62,.95,.15,.15,.42,.17,O);arm.rotation.z=s*.55;
@@ -10253,7 +10362,7 @@ function buildVale(){
     orb(hd,0,-.22,.34,.4,.2,.42,DB);
     orb(hd,0,-.1,.48,.34,.16,.3,0x8a2432);
     for(let s of[-1,1]){
-      orb(hd,s*.26,.18,.4,.1,.13,.05,0xe83a30);glow(hd,s*.24,.22,.44,.035,.04,.02,0xffffff);
+      figureEye(orb(hd,s*.26,.18,.4,.1,.13,.05,0xe83a30));figureEye(glow(hd,s*.24,.22,.44,.035,.04,.02,0xffffff),true);
       cone(hd,s*.3,-.02,.72,.06,.3,0xffffff).rotation.x=P;
       cone(hd,s*.14,-.34,.66,.05,.22,0xffffff);
       let barbel=orb(hd,s*.52,-.18,.45,.05,.05,.5,CR);barbel.rotation.y=s*.55;barbel.rotation.x=.4;
@@ -10289,7 +10398,7 @@ function buildVale(){
     orb(g,0,1.98,.3,.34,.3,.2,WH);
     for(let s of[-1,1]){
       orb(g,s*.42,1.82,0,.14,.5,.24,GR);
-      orb(g,s*.17,2.02,.48,.075,.11,.04,0xc22e4a);glow(g,s*.15,2.06,.51,.025,.032,.015,0xffffff);
+      figureEye(orb(g,s*.17,2.02,.48,.075,.11,.04,0xc22e4a));figureEye(glow(g,s*.15,2.06,.51,.025,.032,.015,0xffffff),true);
     }
     orb(g,0,1.84,.5,.06,.04,.03,0xd98a9a);
     cone(g,0,2.62,-.05,.12,.4,GR);
@@ -10315,8 +10424,8 @@ function buildVale(){
     for(let s of[-1,1]){
       cone(g,s*.3,2.32,-.02,.15,.62,BL).rotation.z=-s*.28;
       cone(g,s*.31,2.3,.06,.08,.44,BK).rotation.z=-s*.28;
-      orb(g,s*.2,1.86,.42,.1,.13,.05,BK);
-      orb(g,s*.2,1.84,.46,.055,.08,.03,0xe83a30);
+      figureEye(orb(g,s*.2,1.86,.42,.1,.13,.05,BK));
+      figureEye(orb(g,s*.2,1.84,.46,.055,.08,.03,0xe83a30));
       let dread=orb(g,s*.5,1.55,-.18,.1,.42,.12,BK);dread.rotation.z=s*.3;
       glow(g,s*.95,.75,.35,.17,.17,.17,0x57b8ff,.55);
     }
@@ -10374,7 +10483,7 @@ function buildVale(){
     orb(g,0,1.78,.42,.42,.26,.24,CR);
     for(let s of[-1,1]){
       cone(g,s*.42,2.02,.05,.15,.42,TE).rotation.z=-s*.35;
-      orb(g,s*.24,1.6,.64,.13,.03,.04,0x2b2f3a);
+      figureEye(orb(g,s*.24,1.6,.64,.13,.03,.04,0x2b2f3a));
       let arm=orb(g,s*.92,.85,.25,.22,.55,.26,TE);arm.rotation.z=s*.55;
       orb(g,s*.62,.16,.62,.3,.16,.48,TE);
       orb(g,s*.62,.2,.98,.2,.12,.1,CR);
@@ -10458,8 +10567,8 @@ function buildVale(){
   orb(king,0,1.98,.05,.47,.51,.45,PALE);orb(king,0,1.8,.38,.31,.25,.22,PALE);
   for(let s of[-1,1]){
     cone(king,s*.3,2.5,0,.13,.44,PALE).rotation.z=-s*.3;
-    orb(king,s*.19,2.05,.47,.09,.14,.045,PD).rotation.z=-s*.25;
-    glow(king,s*.17,2.1,.51,.03,.04,.02,0xd9c8ff);
+    figureEye(orb(king,s*.19,2.05,.47,.09,.14,.045,PD)).rotation.z=-s*.25;
+    figureEye(glow(king,s*.17,2.1,.51,.03,.04,.02,0xd9c8ff),true);
     let arm=orb(king,s*.64,1.08,0,.16,.56,.18,PALE);arm.rotation.z=s*.3;
     orb(king,s*.82,.52,.1,.18,.18,.18,PALE);
     for(let f=-1;f<=1;f++)orb(king,s*.82+f*.14,.34,.17,.06,.17,.06,PALE);
@@ -10647,7 +10756,7 @@ function buildOnePiece(){
   function cy(g,x,y,z,rt,rb,h,c,seg){let m=cyl(rt,rb,h,c,x,y,z,seg||20);g.add(m);return m}
   function cone(g,x,y,z,r,h,c){return cy(g,x,y,z,.012,r,h,c,12)}
   function glow(g,x,y,z,a,b,d,c,op){let m=new THREE.Mesh(stationShape("SphereGeometry",1,14,10),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:op===undefined?.9:op}));m.geometry.scale(a,b,d);m.userData.noCollider=true;return add(g,m,x,y,z)}
-  function eyes(g,y,z,dx,s,c){for(let q of[-1,1]){orb(g,q*dx,y,z,.07*s,.1*s,.045*s,c||0x241b3a);glow(g,q*dx-.022*s,y+.038*s,z+.04*s,.024*s,.03*s,.016*s,0xffffff)}}
+  function eyes(g,y,z,dx,s,c){for(let q of[-1,1]){figureEye(orb(g,q*dx,y,z,.07*s,.1*s,.045*s,c||0x241b3a));figureEye(glow(g,q*dx-.022*s,y+.038*s,z+.04*s,.024*s,.03*s,.016*s,0xffffff),true)}}
   function limb(g,x,y,z,len,r,c,rz,rx){let m=cy(g,x,y,z,r,r*.82,len,c,12);m.rotation.z=rz||0;m.rotation.x=rx||0;return m}
   function smile(g,y,z,w,c){let m=add(g,new THREE.Mesh(new THREE.TorusGeometry(w,w*.16,8,20,P),mat(c||0x7a3b2e,.6)),0,y,z);m.rotation.z=P;m.userData.noCollider=true;return m}
   function place(k,n,x,z,w,d,h,side,camo){return W.landmark(k,n,x,z,w,d,h,side,camo)}
@@ -11032,8 +11141,8 @@ function buildOnePiece(){
     orb(g,-.1,1.9,.1,.4,.34,.36,0xf2d488);             /* 金髮 */
     orb(g,-.26,1.66,.22,.22,.42,.2,0xf7e2a0);          /* 遮住左眼的瀏海 */
     orb(g,.18,1.94,-.08,.3,.26,.3,0xf2d488);
-    orb(g,.16,1.74,.34,.07,.1,.045,0x241b3a);          /* 露出的右眼 */
-    glow(g,.14,1.78,.38,.024,.03,.016,0xffffff);
+    figureEye(orb(g,.16,1.74,.34,.07,.1,.045,0x241b3a));          /* 露出的右眼 */
+    figureEye(glow(g,.14,1.78,.38,.024,.03,.016,0xffffff),true);
     let brow=add(g,new THREE.Mesh(new THREE.TorusGeometry(.07,.018,8,18,P*1.4),mat(0xd9a83c,.6)),.16,1.88,.36);
     brow.userData.noCollider=true;                     /* 捲眉毛 */
     bx(g,.05,1.56,.35,.18,.03,.02,0x7a3b2e);
@@ -11116,7 +11225,7 @@ function buildOnePiece(){
     bx(g,0,2.22,-.04,.34,.62,.4,0x2e9fd8);             /* 藍色飛機頭 */
     bx(g,0,2.5,.1,.36,.16,.55,0x57c8f2);
     bx(g,0,1.82,.34,.56,.16,.08,BLACK);                /* 墨鏡 */
-    for(let s of[-1,1])bx(g,s*.15,1.82,.39,.2,.11,.03,0x3a4a5a);
+    for(let s of[-1,1])figureEye(bx(g,s*.15,1.82,.39,.2,.11,.03,0x3a4a5a));
     smile(g,1.6,.35,.16);
     bx(g,0,1.68,.36,.3,.06,.03,WHITE);                 /* 大牙齒 */
     cy(g,0,1.72,.38,.06,.06,.16,0xd8dee8,10).rotation.x=H; /* 金屬鼻 */
@@ -11144,7 +11253,7 @@ function buildOnePiece(){
     /* 骷髏頭 */
     orb(g,0,1.74,0,.36,.4,.34,0xf7f3e8);
     bx(g,0,1.42,.12,.4,.24,.34,0xf7f3e8);
-    for(let s of[-1,1])orb(g,s*.15,1.8,.3,.11,.13,.06,BLACK); /* 眼窩 */
+    for(let s of[-1,1])figureEye(orb(g,s*.15,1.8,.3,.11,.13,.06,BLACK)); /* 眼窩 */
     cone(g,0,1.66,.36,.055,.14,BLACK).rotation.x=P;    /* 鼻孔 */
     for(let i=0;i<5;i++)bx(g,(i-2)*.075,1.44,.31,.018,.18,.02,0xb8b0a0); /* 牙縫 */
     bx(g,0,1.34,.3,.36,.03,.02,0xb8b0a0);
@@ -11194,7 +11303,7 @@ function buildOnePiece(){
     orb(faceG,0,0,0,.92,.92,.55,0xf7c95e);
     orb(faceG,0,-.28,.42,.52,.4,.34,0xfff3d6);         /* 口鼻 */
     orb(faceG,0,-.08,.72,.2,.14,.12,0xd93a30);         /* 紅鼻子 */
-    eyes(faceG,.32,.5,.36,1.5);
+    eyes(faceG,.32,.5,.36,1.5);figurineLife(faceG);
     for(let s of[-1,1]){orb(faceG,s*.62,.52,.3,.2,.24,.14,0xf28c28);cone(faceG,s*.3,-.62,.62,.09,.3,WHITE).rotation.x=P}
     smile(faceG,-.42,.72,.34,0x7a3b1e);
     bx(faceG,0,-.72,.5,.5,.16,.2,0xf28cb8);            /* 舌頭 */
@@ -11487,7 +11596,7 @@ function buildInfinityCastle(){
     const m=new THREE.Mesh(halo,finish);
     m.scale.set(a,b,d);m.userData.noCollider=true;return add(g,m,x,y,z);
   }
-  function eyes(g,y,z,dx,s,c){for(let q of[-1,1]){orb(g,q*dx,y,z,.062*s,.095*s,.04*s,c||0x241b3a);glow(g,q*dx-.02*s,y+.035*s,z+.035*s,.022*s,.028*s,.014*s,0xffffff)}}
+  function eyes(g,y,z,dx,s,c){for(let q of[-1,1]){figureEye(orb(g,q*dx,y,z,.062*s,.095*s,.04*s,c||0x241b3a));figureEye(glow(g,q*dx-.02*s,y+.035*s,z+.035*s,.022*s,.028*s,.014*s,0xffffff),true)}}
   function limb(g,x,y,z,len,r,c,rz,rx){let m=cy(g,x,y,z,r,r*.82,len,c,12);m.rotation.z=rz||0;m.rotation.x=rx||0;return m}
   function smile(g,y,z,w,c){let m=add(g,new THREE.Mesh(new THREE.TorusGeometry(w,w*.16,8,20,P),mat(c||0x7a3b2e,.6)),0,y,z);m.rotation.z=P;m.userData.noCollider=true;return m}
   function place(k,n,x,z,w,d,h,side,camo){return W.landmark(k,n,x,z,w,d,h,side,camo)}
@@ -11955,7 +12064,7 @@ function buildInfinityCastle(){
     body(ch,0x6e7a5a,0x2a2a33,0x3a3a44);
     bx(ch,0,.8,.25,.52,.3,.04,0xf3e6c8).userData.noCollider=true;
     head(ch,0xe8b88a,0x1e1e26,"mohawk",0xf7ecd2);
-    for(let s of[-1,1])orb(ch,s*.1,1.24,.24,.055,.07,.03,0xf7ecd2).userData.noCollider=true;
+    for(let s of[-1,1])figureEye(orb(ch,s*.1,1.24,.24,.055,.07,.03,0xf7ecd2)).userData.noCollider=true;
     /* 佛珠＋流星錘斧 */
     for(let i=0;i<8;i++){let a=i*P/4;
       orb(ch,Math.sin(a)*.2,.98+Math.cos(a)*.16,.26,.04,.04,.04,0x8a2e3a).userData.noCollider=true}
@@ -11970,8 +12079,8 @@ function buildInfinityCastle(){
     body(ch,0x2a1e3e,0xf7ecd2,0x3a2a4e);
     head(ch,0xf7e3d0,0x1e1626,"long",0x8a5cf6);
     bx(ch,0,1.3,.2,.5,.34,.1,0x1e1626);                       /* 瀏海遮眼 */
-    orb(ch,0,1.26,.27,.09,.11,.05,0xd83a8a);                  /* 額頭大眼 */
-    orb(ch,0,1.26,.32,.04,.05,.03,BLACK);
+    figureEye(orb(ch,0,1.26,.27,.09,.11,.05,0xd83a8a));                  /* 額頭大眼 */
+    figureEye(orb(ch,0,1.26,.32,.04,.05,.03,BLACK));
     /* 琵琶 */
     let biwa=new THREE.Group();biwa.position.set(.18,.55,.34);biwa.rotation.z=-.5;ch.add(biwa);
     orb(biwa,0,0,0,.3,.38,.12,0xc98a4b);
@@ -14591,20 +14700,20 @@ function heroFigure(kind,scale){
   var head=ball(.24*big,P.head,0,1.2,0);head.scale.set(.94,1.02,.96);g.add(head);
   if(kind==="iron"){
     var facePlate=rbox(.3,.36,.1,.05,0xf7c948,0,1.17,.13);
-    var mask=[facePlate,box(.09,.035,.02,0xbdf3ff,-.08,1.24,.19),box(.09,.035,.02,0xbdf3ff,.08,1.24,.19),
+    var mask=[facePlate,figureEye(box(.09,.035,.02,0xbdf3ff,-.08,1.24,.19)),figureEye(box(.09,.035,.02,0xbdf3ff,.08,1.24,.19)),
       box(.12,.03,.02,0x8a6a1a,0,1.05,.19)];
     mask.forEach((m,i)=>{m.userData.maskDepth=i ? .317 : .25;g.add(m)});
   }else if(kind==="spidey"){
     [-1,1].forEach(function(sd){
       var eye=ball(.055,0xffffff,sd*.085,1.22,.17);eye.scale.set(1,1.5,.45);
-      eye.rotation.z=-sd*.35;g.add(eye);});
+      eye.rotation.z=-sd*.35;g.add(figureEye(eye));});
   }else if(kind==="panther"){
     [-1,1].forEach(function(sd){
       g.add(cyl(.005,.05,.14,0x1a1a20,sd*.12,1.4,0,8));
-      var eye2=ball(.04,0xd8dee8,sd*.08,1.22,.18);eye2.scale.set(1.2,.6,.4);g.add(eye2);});
+      var eye2=ball(.04,0xd8dee8,sd*.08,1.22,.18);eye2.scale.set(1.2,.6,.4);g.add(figureEye(eye2));});
   }else if(kind==="ant"){
     g.add(rbox(.32,.3,.12,.05,0x9aa4b4,0,1.16,.11));
-    g.add(box(.1,.06,.02,0xc1272d,-.09,1.22,.18),box(.1,.06,.02,0xc1272d,.09,1.22,.18));
+    g.add(figureEye(box(.1,.06,.02,0xc1272d,-.09,1.22,.18)),figureEye(box(.1,.06,.02,0xc1272d,.09,1.22,.18)));
     [-1,1].forEach(function(sd){
       var ant=cyl(.008,.008,.3,0x9aa4b4,sd*.13,1.5,0,6);ant.rotation.z=-sd*.5;g.add(ant);
       g.add(ball(.028,0xc1272d,sd*.2,1.63,0));});
@@ -14614,9 +14723,10 @@ function heroFigure(kind,scale){
     var snout=ball(.1,0xd8c8b0,0,1.1,.16);snout.scale.set(1,.75,1);g.add(snout);
     g.add(ball(.035,0x22242a,0,1.14,.26));
     g.add(box(.3,.07,.05,0x3a2a1a,0,1.27,.16));
+    for(const s of [-1,1]){const eye=figureEye(ball(.03,0xffc35e,s*.086,1.255,.21));eye.userData.noCollider=true;g.add(eye)}
   }else{
     [-1,1].forEach(function(sd){
-      g.add(ball(.04,0x22242a,sd*.085*big,1.24,.21*big));g.add(ball(.016,0xffffff,sd*.095*big,1.27,.24*big));});g.add(box(.09,.022,.02,0x9a4a3a,0,1.1,.22*big));[-1,1].forEach(function(sd){var ch=ball(.045,0xf2a0a8,sd*.15*big,1.13,.19*big);ch.scale.set(1,.7,.4);g.add(ch);});
+      g.add(figureEye(ball(.04,0x22242a,sd*.085*big,1.24,.21*big)));g.add(figureEye(ball(.016,0xffffff,sd*.095*big,1.27,.24*big),true));});g.add(box(.09,.022,.02,0x9a4a3a,0,1.1,.22*big));[-1,1].forEach(function(sd){var ch=ball(.045,0xf2a0a8,sd*.15*big,1.13,.19*big);ch.scale.set(1,.7,.4);g.add(ch);});
     if(kind==="hulk"){
       g.add(box(.2,.05,.03,0x1a1a20,0,1.08,.2));
       var hairH=ball(.2,0x1a1a20,0,1.3,-.03);hairH.scale.set(.95,.6,.95);g.add(hairH);
@@ -15824,50 +15934,56 @@ function buildYangmei(){
   function melon(g,x,y,z,r){
     let m=O(g,x,y,z,r,0xffffff);m.material.map=skin;m.scale.y=1.06;
   }
-  function vendor(g,cow){
+  function vendor(stall,cow){
+    // Pivot at the counter. Signs, lanterns, mixer and glasses stay fixed.
+    const owner=put(stall,new THREE.Group(),0,.78,-.22);
+    const g=put(owner,new THREE.Group(),0,-.78,.22);
+    function accent(x,y,z,w,h,d,color){
+      const m=O(g,x,y,z,1,color);
+      m.scale.set(w,h,d);m.userData.noCollider=true;
+      return m;
+    }
     let face=cow?0xfffaf1:0xffbd87;
     C(g,0,.84,-.22,.19,.42,cow?iron:0x27674d);
     O(g,0,1.21,-.22,.249,face);
     for(let s of [-1,1]){
       O(g,s*.21,1.27,-.24,.084,cow?iron:face);
       if(cow)C(g,s*.14,1.427,-.22,.046,.145,cream).rotation.z=-s*.4;
-      O(g,s*.087,1.24,.014,.025,iron);
+      figureEye(O(g,s*.087,1.24,.014,.025,iron));
+      figureEye(accent(s*.087-.007,1.249,.036,.008,.008,.008,0xfff5dc),true);
+      accent(s*.19,.929,-.14,.075,.085,.103,cow?0xe23e5b:0x277b59);
+      accent(s*.147,1.183,-.021,.034,.016,.015,0xff8a80);
       O(g,s*.22,.91,-.04,.075,face)
     }
     if(cow){O(g,0,1.135,.018,.093,0xff9eaa).scale.x=1.42;
       for(let s of [-1,1])O(g,s*.046,1.14,.106,.015,iron)
     }else{
       C(g,0,1.39,-.22,.32,.045,0xefab3e);C(g,0,1.46,-.22,.185,.12,0xe09833);
+      accent(0,1.435,-.22,.194,.027,.194,0xd94923);
       O(g,0,1.14,.018,.048,iron).scale.set(2.1,.52,.6)
     }
+    figurineLife(owner);
   }
-  // All shopkeepers share one sphere batch. Their poses stay inside the booths
+  // The ten food stalls share one sphere batch. Their poses stay inside the booths
   // and don't change the counter tops, hiding spots or shooting collisions.
   const vendors=R.userData.yangmeiVendors=[];
-  const models=[],base=new THREE.Object3D(),shape=new THREE.Object3D();
+  const models=[],greeters=[],base=new THREE.Object3D(),shape=new THREE.Object3D();
   function shopkeeper(i,name,x,z,angle,tone){
     vendors.push({i,name,x,z,angle});
+    if(i<2)return;
     const drink=i===6||i===7;
     // Lean over tall bubble tea cups so a player's low camera can see the face.
     base.position.set(x,drink?.105:0,z);base.rotation.y=angle;
     if(drink)base.translateZ(.105);
     base.updateMatrix();
+    const pose={i,drink,base:base.matrix.clone(),inverse:base.matrix.clone().invert(),eyes:[],open:1,beat:0};
+    greeters.push(pose);
     function part(color,u,y,v,w,h=w,d=w,tilt=0){
       shape.position.set(u,y,v);shape.scale.set(w,h,d);shape.rotation.set(0,0,tilt);
       shape.updateMatrix();
       models.push([new THREE.Matrix4().multiplyMatrices(base.matrix,shape.matrix),color]);
     }
     const white=0xfff5dc,dark=0x301c2c,gold=0xffb52a;
-    // Keep the original straw hat and cow mascots at the juice stands.
-    if(i<2){
-      for(const s of [-1,1]){
-        part(i?0xe23e5b:0x277b59,s*.19,.929,-.14,.075,.085,.103);
-        part(white,s*.087-.007,1.249,.036,.008);
-        part(0xff8a80,s*.147,1.183,-.021,.034,.016,.015);
-      }
-      if(!i)part(0xd94923,0,1.435,-.22,.194,.027,.194);
-      return;
-    }
     const face=[0xf0ae77,0xffcd96,0xffbf95,0xe8a071][i%4];
     const hair=[0x2b2434,0x763632,0x40313a,0x502735,0x625156][i%5];
     const shirt=i%3===0?0xffcf70:white, apron=tone, cap=i%3===2;
@@ -15884,6 +16000,7 @@ function buildYangmei(){
       part(face,s*.211,1.191,-.297,.046,.053,.043);
       part(hair,s*.194,1.282,-.251,.04,.102,.067,s*.24);
       const xe=s*.078;
+      pose.eyes.push(models.length);
       part(dark,xe,1.211,-.108,.021,.031,.015);
       part(0xffffff,xe-.005,1.222,-.095,.007);
       part(hair,xe,1.267,-.118,.032,.009,.012,s*(i%2?.22:-.18));
@@ -15924,6 +16041,7 @@ function buildYangmei(){
         continue;
       }
       const wave=!drink&&i!==2&&i!==3&&i!==8;
+      pose.side=s;pose.arm=models.length;pose.empty=wave;
       part(face,s*.296,1.014,-.228,.056,.142,.063,-s*.58);
       part(face,s*.366,1.118,-.19,.067,wave?.085:.062,.064);
       part(face,s*.31,1.131,-.15,.031,.044,.031,s*.53);
@@ -15935,6 +16053,7 @@ function buildYangmei(){
         part(cream,s*.382,1.172,-.143,.009,.135,.009,-s*.18);
         part(i===2?0xd54d2d:i===3?gold:0xf6cc8a,s*.407,1.29,-.143,.044,.099,.043,-s*.18);
       }
+      pose.end=models.length;
     }
   }
   function stall(i,name,x,z,a,tone,bg,sub){
@@ -16006,10 +16125,52 @@ function buildYangmei(){
   const keepers=new THREE.InstancedMesh(stationShape("SphereGeometry",1,10,7),
     new THREE.MeshLambertMaterial({emissive:0x160a08}),models.length);
   keepers.name="yangmei-vendors";
-  keepers.userData.noCollider=true;
+  keepers.userData.animated=keepers.userData.noCollider=true;
+  keepers.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   keepers.raycast=()=>{};
   models.forEach(([m,c],i)=>{keepers.setMatrixAt(i,m);keepers.setColorAt(i,new THREE.Color(c))});
   R.add(keepers);
+  // Repose just the eyes, forearm, hand and held item from their rest matrices.
+  // No cumulative rotation, even when a phone resumes halfway through a wave.
+  const pivot=new THREE.Matrix4(),moving=new THREE.Matrix4();
+  function greet(t){
+    const buffer=keepers.instanceMatrix;
+    let dirty=false;
+    for(const pose of greeters){
+      const open=figurineBlink(t,pose.i),beat=figurineBeat(t,pose.i);
+      if(open===pose.open&&beat===pose.beat)continue;
+      if(!dirty){buffer.clearUpdateRanges();dirty=true}
+      if(open!==pose.open){
+        pose.open=open;
+        for(const eye of pose.eyes){
+          moving.copy(models[eye][0]);moving.elements[5]*=.14+.86*open;
+          keepers.setMatrixAt(eye,moving);
+          moving.copy(models[eye+1][0]);
+          moving.elements[13]-=.011*(1-open);
+          if(open<.47){
+            const e=moving.elements;
+            for(let j=0;j<12;j++)e[j]*=.001;
+          }
+          keepers.setMatrixAt(eye+1,moving);
+          buffer.addUpdateRange(eye*16,32);
+        }
+      }
+      if(beat!==pose.beat){
+        pose.beat=beat;
+        const amplitude=pose.empty?.59:pose.drink?.14:.24;
+        const a=pose.side*amplitude*Math.sin(P*beat)**2*(.31+.69*Math.sin(6*P*beat));
+        const x=pose.side*.228,y=.914,c=Math.cos(a),s=Math.sin(a);
+        pivot.makeRotationZ(a).setPosition(x*(1-c)+y*s,y*(1-c)-x*s,0);
+        pivot.premultiply(pose.base).multiply(pose.inverse);
+        for(let j=pose.arm;j<pose.end;j++){
+          const rest=models[j][0];
+          keepers.setMatrixAt(j,beat?moving.multiplyMatrices(pivot,rest):rest);
+        }
+        buffer.addUpdateRange(pose.arm*16,(pose.end-pose.arm)*16);
+      }
+    }
+    if(dirty)buffer.needsUpdate=true;
+  }
   for(let s of [-1,1]){
     let g=W.landmark("table"+s,"小吃圓桌",s*2.53,-1.84,1.41,1.41,.62,[0,1],["#df3839","#905044","#454959"]);
     C(g,0,.3,0,.12,.6,iron);C(g,0,.59,0,.69,.064,red);C(g,0,.665,0,.15,.09,cream);
@@ -16034,23 +16195,24 @@ function buildYangmei(){
   const outfits=[0xe76443,0x58bea3,0xffbb40,0xb584cf,0x549adb,0xf193a1];
   for(let i=0;i<12;i++){
     const skin=i%3?0xffcb9e:0xeaa778,hair=[0x352336,0x71362b,0x221d2b,0x994f29][i%4],shirt=outfits[i%6];
-    function part(color,x,y,z,w,h,d,step=0){
+    function part(color,x,y,z,w,h,d,step=0,head=false,eye=false){
       shoppers.setColorAt(parts.length,new THREE.Color(color));
-      parts.push({i,x,y,z,w,h,d,step});
+      parts.push({i,x,y,z,w,h,d,step,head,eye});
     }
+    const detail=(color,x,y,z,w,h,d,eye=false)=>part(color,x,y,z,w,h,d,0,true,eye);
     part(shirt,0,.36,0,.141,.17,.109);
-    part(skin,0,.646,0,.181,.17,.165);
-    part(hair,0,.731,-.036,.196,.127,.172);
-    part(hair,0,.632,-.081,.185,i%2?.205:.106,.123);
+    detail(skin,0,.646,0,.181,.17,.165);
+    detail(hair,0,.731,-.036,.196,.127,.172);
+    detail(hair,0,.632,-.081,.185,i%2?.205:.106,.123);
     if(i%3===0){
-      part(shirt,0,.798,0,.202,.098,.186);
-      part(shirt,0,.77,.144,.174,.019,.117);
+      detail(shirt,0,.798,0,.202,.098,.186);
+      detail(shirt,0,.77,.144,.174,.019,.117);
     }
-    part(0x80412f,0,.59,.155,.022,.009,.009);
+    detail(0x80412f,0,.59,.155,.022,.009,.009);
     part(0x394069,0,.38,-.103,.108,.124,.067);
     for(const side of [-1,1]){
-      part(0x281729,side*.068,.64,.153,.014,.023,.011);
-      part(0xf58b75,side*.102,.61,.128,.024,.012,.012);
+      detail(0x281729,side*.068,.64,.153,.014,.023,.011,true);
+      detail(0xf58b75,side*.102,.61,.128,.024,.012,.012);
       part(0x343756,side*.066,.15,0,.056,.112,.059,side);
       part(0xfff0d7,side*.066,.052,.019,.064,.047,.088,side);
       part(shirt,side*.146,.367,0,.05,.094,.054,-side*.4);
@@ -16070,6 +16232,7 @@ function buildYangmei(){
   function stroll(t){
     if(Math.abs(t-last)<.033)return;
     last=t;
+    greet(t);
     lamps.forEach((lamp,j)=>{
       lamp.rotation.z=.145*Math.sin(1.84*t+j*.45);
       lamp.children[0].material.emissiveIntensity=1.26+.17*Math.sin(2*t+j);
@@ -16082,6 +16245,9 @@ function buildYangmei(){
       const z=(outer?-3.7:-4.25)+(lane%3)*(outer?4.44:5.36)+(outer?1.84:1.99)*Math.cos(phase);
       const x=side*((outer?4.34:.94)+.19*Math.cos(phase*2));
       const stride=Math.sin(t*9+i)*walk;
+      const open=figurineBlink(t,i+12),beat=figurineBeat(t,i+12);
+      const nod=beat?.21*Math.sin(P*beat)**2*(.6+.4*Math.sin(4*P*beat)):0;
+      const c=Math.cos(nod),s=Math.sin(nod);
       root.position.set(x,.018*Math.abs(stride),z);
       root.rotation.y=side*(P/2+Math.asin(.998*Math.sin(phase)));
       root.scale.setScalar(i%4===2?.73:.94);
@@ -16089,8 +16255,10 @@ function buildYangmei(){
       root.updateMatrix();
       while(n<parts.length&&parts[n].i===i){
         const p=parts[n];
-        piece.position.set(p.x,p.y,p.z+.079*p.step*stride);
-        piece.scale.set(p.w,p.h,p.d);
+        piece.rotation.x=p.head?nod:0;
+        if(p.head&&nod)piece.position.set(p.x,.511+(p.y-.511)*c-p.z*s,p.z*c+(p.y-.511)*s);
+        else piece.position.set(p.x,p.y,p.z+.079*p.step*stride);
+        piece.scale.set(p.w,p.eye?p.h*(.14+.86*open):p.h,p.d);
         piece.updateMatrix();
         shoppers.setMatrixAt(n++,matrix.multiplyMatrices(root.matrix,piece.matrix));
       }
@@ -19186,6 +19354,7 @@ function buildSceneryPass(root){
   return result.value;
 }
 function* sceneryPassSteps(root){
+  figurinesIn(root);
   const baked=new Set(sceneryPass?.staticCasters);
   const T=THREE,holder=new T.Group(),staticCasters=[],buckets=new Map(),records=[],solids=[],lods=new Map();
   const frustum=new T.Frustum(),matrix=new T.Matrix4(),eye=new T.Vector3(),planes=[],hidden=[],reduced=[];
@@ -19203,7 +19372,15 @@ function* sceneryPassSteps(root){
     }
     if(!lods.has(g))lods.set(g,fieldDetails.get(g)?.lod||sceneryLOD(g,fieldDetails.get(g)?.curves));
     const lod=lods.get(g);
-    records.push({o,originals,box,near:g,far:lod?.far,error:(lod?.error||0)*scale});
+    // One batch can contain parts from several dolls. Track the source
+    // transforms independently instead of breaking it into more draws.
+    const moving=[];
+    for(let i=0;i<originals.length;i++){
+      const m=originals[i],rig=figurineParts.get(m);
+      if(rig)moving.push({m,i,rig,seen:rig.revision,scaled:!!panelScale(m.geometry)});
+    }
+    if(moving.length)box.expandByScalar(.68);
+    records.push({o,originals,moving,box,near:g,far:lod?.far,error:(lod?.error||0)*scale});
   }
   function visit(o){
     if(!o.visible||o.userData.animated||o.userData.spinCarry)return;
@@ -19211,7 +19388,7 @@ function* sceneryPassSteps(root){
       const m=o.material,g=o.geometry;
       if(!Array.isArray(m)&&m.visible&&!m.transparent&&m.opacity===1&&o.layers.mask===1){
         if(o.castShadow||baked.has(o))staticCasters.push(o);
-        if(!m.alphaTest&&!m.alphaMap&&m.depthWrite&&m.side!==T.BackSide){
+          if(!figurineParts.has(o)&&!m.alphaTest&&!m.alphaMap&&m.depthWrite&&m.side!==T.BackSide){
           const b=scenerySolid(g,o.matrixWorld);
           if(b)solids.push({box:b,m:o});
           for(const box of fieldDetails.get(g)?.solids||[])solids.push({box,m:o});
@@ -19287,6 +19464,17 @@ function* sceneryPassSteps(root){
         else for(const plane of planes)if(behindScenery(box,eye,plane)){skip=true;stats.blocked++;break}
         if(o.isInstancedMesh){
           o.visible=!skip;
+          if(!skip&&r.moving.length){
+            let dirty=false;
+            for(const part of r.moving){
+              if(part.seen===part.rig.revision)continue;
+              part.seen=part.rig.revision;
+              const m=part.m;
+              o.setMatrixAt(part.i,part.scaled?matrix.copy(m.matrixWorld).scale(panelScale(m.geometry)):m.matrixWorld);
+              dirty=true;
+            }
+            if(dirty)o.instanceMatrix.needsUpdate=true;
+          }
           for(const m of originals)hidden.push(m);
         }else if(skip)hidden.push(o);
         if(skip||!r.far)continue;
@@ -23903,6 +24091,7 @@ function homeShuffle(){return homeBattle()?shuffleMaps.solo:shuffleMaps.classic}
 function adoptHomeGame(battle){
   if(!homeAdventure()&&homeBattle()===battle)return;
   markHomeGame(battle?"battle":"hide");
+  $("paintNote").hidden=battle;
   closeSoloMaps();
   renderMapChips();
   mpRenderRoomList();
@@ -23925,8 +24114,8 @@ $("gameShelf").addEventListener("click",event=>{
   if(adventure){
     closeSoloMaps();
     markHomeGame("adventure",false);
-    runLobby.level=1;
-    runTab(1);
+    if(!wasAdventure)runLobby.level=1;
+    runTab(Number(document.querySelector(".homeGrid").dataset.view));
     document.dispatchEvent(new Event("homegamechange"));
     return;
   }
@@ -24012,10 +24201,48 @@ const runSoloData=(()=>{
     ["infinity","無限城","穿越三層迴廊，挑戰最後的旗桿"]
   ];
   const last=courses.length-1,clock=10;
+  function normalizeName(value){
+    const n=String(value||"").replace(/[\x00-\x1f\x7f-\x9f]/g,"").trim().normalize("NFC").slice(0,12).trimEnd();
+    return n.toWellFormed?n.toWellFormed():n.replace(/[\ud800-\udbff]$/,"\ufffd");
+  }
+  // Reserve unqualified legacy saves for the nickname that first opened this build.
+  // Never move them when someone else uses this phone or signs in from another tab.
+  const ownerKey="dm.recordOwner.1";
+  let owner="",name="",legacy="",unclaimed=false;
+  try{
+    name=normalizeName(localStorage.getItem("hideSeekName"));
+    if(/^玩家[1-9][0-9]$/.test(name)&&localStorage.getItem("hideSeekChosenNumber")!==name)name="";
+    owner=localStorage.getItem(ownerKey)||"";
+    if(!owner&&!name&&(localStorage.getItem("dm.outfits.1")||localStorage.getItem("dm.profile.1")||
+       localStorage.getItem("homeRun.1")||Object.keys(localStorage).some(k=>/^homeRun\.course\.\d+$/.test(k)))){
+      localStorage.setItem("dm.unclaimed.1","1");
+    }
+    unclaimed=localStorage.getItem("dm.unclaimed.1")==="1";
+    if(!owner&&name&&/^[0-9a-f]{32}$/.test(localStorage.getItem("dm.profile.1"))&&!isGeneratedNickname(name)){
+      localStorage.setItem("dm.bindOld.1",name);
+    }
+    legacy=localStorage.getItem("dm.bindOld.1")||"";
+  }catch{}
+  function setName(next){
+    name=normalizeName(next);
+    if(!owner&&name&&!(unclaimed&&isGeneratedNickname(name))){
+      try{
+        owner=localStorage.getItem(ownerKey)||name;
+        localStorage.setItem(ownerKey,owner);
+        if(unclaimed)localStorage.removeItem("dm.unclaimed.1");
+      }catch{owner=name}
+    }
+  }
+  setName(name);
+  const suffix=()=>owner===name?"":".name."+name;
   // Keep every map's original storage slot. A new slot avoids overwriting a
   // high score if the update is interrupted or a second tab still has the old UI.
-  function key(n){return KEY+(n===clock?20:n>clock&&n<=20?n-1:n)}
+  // A phone with old clears but no saved name can replay those courses immediately.
+  // Wait for an explicit nickname before assigning them to a public record.
+  const localOnly=()=>!owner&&unclaimed;
+  function key(n){return KEY+(n===clock?20:n>clock&&n<=20?n-1:n)+(localOnly()?"":suffix())}
   function read(number=1){
+    if(!name)return {};
     try{
       const data=JSON.parse(localStorage.getItem(key(number)));
       // The campaign holds *entry* rewards. Preserve the old station's entry
@@ -24030,14 +24257,16 @@ const runSoloData=(()=>{
         data.clockCourse=true;
       }
       // Preserve the previous room's record separately, including its choice of outfit.
-      return data||(number===1?{slot:JSON.parse(localStorage.getItem("homeRun.1"))?.slot}:{});
+      return data||(number===1&&!suffix()?{slot:JSON.parse(localStorage.getItem("homeRun.1"))?.slot}:{});
     }catch{return {}}
   }
-  function save(change,number=1){
+  function save(change,number=1,notify=true){
+    if(!name)return false;
     try{
       const data={...read(number),...change};
       if(number===1)data.clockCourse=true;
       localStorage.setItem(key(number),JSON.stringify(data));
+      if(notify&&change.won)document.dispatchEvent(new Event("runrecord"));
       return true;
     }catch{return false}
   }
@@ -24066,21 +24295,59 @@ const runSoloData=(()=>{
     }
     return {n:2,cleared:1,entry:office};
   }
+  // Only course results leave this device. Keep inventory and the current attempt local.
+  function bestRecord(a,b={}){
+    const stars=Math.min(total,Math.max(0,a.stars|0,b.stars|0));
+    const bestFlag=Math.min(5000,Math.max(0,a.bestFlag|0,b.bestFlag|0));
+    const seconds=Math.min(...[a.seconds,b.seconds].filter(x=>Number.isFinite(x)&&x>0));
+    const result={won:true,stars,bestFlag,treasure:!!(a.treasure||b.treasure)};
+    if(Number.isFinite(seconds))result.seconds=seconds;
+    return result;
+  }
+  function records(){
+    const result={},run=progress();
+    for(let i=1;i<=last;i++){
+      const data=read(i);
+      if(data.won||(i!==run.missing&&i<=run.cleared+(run.missing?1:0)))result[i]=bestRecord(data);
+    }
+    return result;
+  }
+  function merge(results){
+    for(let i=1;i<=last;i++){
+      const remote=results[i];
+      if(remote?.won!==true)continue;
+      const old=read(i),record=bestRecord(old,remote);
+      if(Object.keys(record).every(k=>old[k]===record[k]))continue;
+      if(i===1&&!old.won&&!old.officeEntry)record.officeEntry=null;
+      if(!save(record,i,false))throw Error("storage");
+    }
+  }
   function thumb(n){return stationMaps[courses[n][0]].thumb}
-  return {courses,last,total,startingLives,read,save,continuation,progress,thumb};
+  return {courses,last,total,startingLives,read,save,continuation,progress,thumb,records,merge,normalizeName,setName,suffix,localOnly,legacy,get name(){return name}};
 })();
 function updateRunBadge(){
   const {courses,last,total,startingLives,read,progress}=runSoloData;
   const first=read(),{n,cleared,entry,loop}=progress(first);
-  let clears=0,stars=0;
-  for(let i=1;i<=last;i++){
-    const best=i===1?first:read(i);
-    if(best.won){clears++;stars+=best.stars||0}
-  }
+  const won=runSoloData.records(),clears=Object.keys(won).length,stars=Object.values(won).reduce((sum,v)=>sum+v.stars,0);
   $("adventureEntry").classList.toggle("complete",clears>0);
   $("runBest").textContent=clears===last?"全過關 ★ "+stars+"/"+last*total:clears?"單人 "+clears+"/"+last+" ★"+stars:"1-1　我家";
   $("hubClears").textContent=clears+" / "+last+" 關";
   $("hubStars").textContent="★ "+stars;
+  const list=$("clearedCourses");
+  list.replaceChildren();
+  if(!clears){
+    const empty=document.createElement("li");
+    empty.textContent="通過關卡後，這裡會顯示最佳紀錄。";
+    list.append(empty);
+  }
+  for(const [id,r] of Object.entries(won)){
+    const row=document.createElement("li"),label=document.createElement("span"),count=document.createElement("b");
+    label.textContent="1-"+id+"　"+courses[id][1];
+    count.textContent="★ "+r.stars+"/"+total;
+    const badges=[r.seconds&&r.seconds.toFixed(1)+" 秒",r.bestFlag&&"旗桿 "+r.bestFlag+" 分",r.treasure&&"寶箱"].filter(Boolean);
+    if(badges.length){const detail=document.createElement("small");detail.textContent=badges.join(" · ");label.append(detail)}
+    row.append(label,count);list.append(row);
+  }
   if($("runModes").hidden)return;
   $("runContinue").textContent=entry?"繼續進度":"查看關卡";
   $("runStarsBest").textContent="歷來 ★ "+stars+" / "+last*total;
@@ -24101,7 +24368,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-441";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-442";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -24157,6 +24424,7 @@ async function openAdventure(action){
   if(!homeAdventure()||G.phase!=="menu"||mp.roomCode||pcSession||window.HomeRun?.active||window.RunCrew?.connected)return;
   const team=action==="team",seq=++openingLevel;
   const play=action==="start"||action==="resume"||action==="trial";
+  if(play&&!requirePlayName(()=>openAdventure(action)))return;
   $("runTrial").disabled=$("runSolo").disabled=$("runContinue").disabled=play;
   $("runStatus").textContent="準備中…";
   if(play)ensureAudio();
@@ -27430,8 +27698,8 @@ function mpName(){
   return n||"玩家";
 }
 // 同房不能重名，排行榜也依暱稱統計。只在首次開啟或舊的自動暱稱失效時抽一次。
-function randomCartoonNickname(){
-  const names=[
+function cartoonNames(){
+  return [
     "皮卡丘","伊布","小火龍","傑尼龜","妙蛙種子","可達鴨","胖丁","卡比獸","耿鬼","波加曼","小智","小霞",
     "魯夫","索隆","娜美","騙人布","香吉士","喬巴","羅賓","佛朗基","布魯克","艾斯","羅","薇薇",
     "炭治郎","禰豆子","善逸","伊之助","富岡義勇","蝴蝶忍","煉獄杏壽郎","蜜璃","無一郎","香奈乎",
@@ -27445,6 +27713,12 @@ function randomCartoonNickname(){
     "米老鼠","米妮","唐老鴨","高飛","布魯托","史努比","查理布朗","糊塗塌客","加菲貓","歐弟",
     "胡迪","巴斯光年","翠絲","抱抱龍","毛怪","大眼仔","小美人魚","艾莎","安娜","雪寶","史迪奇","莉蘿"
   ];
+}
+function isGeneratedNickname(name){
+  return /[1-9][0-9]{2}$/.test(name)&&cartoonNames().includes(name.slice(0,-3));
+}
+function randomCartoonNickname(){
+  const names=cartoonNames();
   const name=names[Math.floor(Math.random()*names.length)];
   return name+(100+Math.floor(Math.random()*900));
 }
@@ -27458,18 +27732,17 @@ function restoreNickname(){
     }
   }catch{}
   $("mpName").value=name||randomCartoonNickname();
-  if(!name)mpEnsureName();
+  mpEnsureName();
 }
 function mpEnsureName(){
-  var n=($("mpName").value||"").trim();
-
-  $("mpName").value=n.slice(0,12);
+  $("mpName").value=runSoloData.normalizeName($("mpName").value);
   try{
     const value=$("mpName").value;
     localStorage.setItem("hideSeekName",value);
     if(/^玩家[1-9][0-9]$/.test(value))localStorage.setItem("hideSeekChosenNumber",value);
     else localStorage.removeItem("hideSeekChosenNumber");
   }catch(e){}
+  playerBook.setName($("mpName").value);
   return $("mpName").value;
 }
 // Resume exactly the action the player picked, including a room invitation.
@@ -27650,7 +27923,7 @@ function mpCleanupPeer(){
   mpClearRemotes();
   mpSetBusy(false);
   $("mpRoomBox").classList.remove("show");
-  $("bookShortcut").before($("pcHealth"));
+  $("mpProfile").querySelector(".lobbyMeta").append($("pcHealth"));
   $("mpStart").classList.remove("show");
   mpSyncMapInfo();
   renderMpPlayers();
@@ -28235,7 +28508,9 @@ var mpLobbyPaused=false,mpLobbyTimer=0,mpPlayingName="";
 // Playing a round and looking at another menu are different states. Neither needs a live lobby.
 var mpLobbyActive=false;
 // 建立連線時只收房間公告，不在背景載入聊天、排行榜及玩家名單。
-function mpNeedsDirectory(){return !!window.RunLink?.connecting||!!window.siegeConnecting||!!pcSession&&!pcSession.link}
+var recordDirectory=false;
+function recordIdle(){return !document.hidden&&!G.multi&&(G.phase==="menu"||G.phase==="end")}
+function mpNeedsDirectory(){return !!window.RunLink?.connecting||!!window.siegeConnecting||!!pcSession&&!pcSession.link||recordDirectory&&recordIdle()}
 function mpSyncLobbyFeeds(){
   for(const ws of Object.values(mpDiscSockets)){
     if(ws?._mpReady&&ws.readyState===1)mpLobbySubscribe(ws);
@@ -28271,7 +28546,7 @@ function mpLobbySubscribe(ws){
 function mpSyncLobbyActivity(){
   const view=document.querySelector(".homeGrid").dataset.view;
   const active=assetBoot.ready&&!mpLobbyPaused&&!document.hidden&&(view==="0"||view==="3");
-  if(active===mpLobbyActive)return;
+  if(active===mpLobbyActive){if(recordDirectory)mpSyncLobbyFeeds();return}
   mpLobbyActive=active;
   if(!active){
     pauseRanks();
@@ -29474,7 +29749,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-441）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-442）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -29485,9 +29760,9 @@ function mpRelayJoin(code){
 // Windows 伺服器是唯一判定端。「房主」僅代表等候室設定權，並非主機。
 // Profile credentials never enter public presence, chat, roster or room snapshots.
 const playerBook=(()=>{
-  const localKey="dm.outfits.1",tokenKey="dm.profile.1";
-  let secret="",busy=false,retryAt=0,dirty=false;
-  const requests=new Map();
+  let localKey="",tokenKey="",linkedKey="",secret="",busy=false,retryAt=0,dirty=false,refresh=false;
+  let revision=0,syncing=false,generation=0,statsWanted=false,recordRetry=0,legacy=runSoloData.legacy;
+  const requests=new Map(),status=$("bookStatus");
   function token(){
     if(!secret)try{
       secret=localStorage.getItem(tokenKey)||"";
@@ -29497,12 +29772,12 @@ const playerBook=(()=>{
     }catch{return ""}
     return secret;
   }
-  const active=()=>mpLobbyActive&&!G.multi&&!pcSession?.prep&&pcDirectory&&Date.now()-pcDirectory.at<11000;
+  const active=()=>(mpLobbyActive||recordDirectory&&recordIdle())&&!G.multi&&!pcSession?.prep&&pcDirectory&&Date.now()-pcDirectory.at<11000;
   async function request(op,slot,art,credential=token()){
     if(!active()||!credential)throw Error("offline");
     const version=revision;
     const info=pcDirectory,local=await Arena.keys(),key=await Arena.derive(local,info.pub);
-    if(!active())throw Error("paused");
+    if(!active()||version!==revision)throw Error("paused");
     const id=pcInbox.slice(-33,-1)+"/"+Arena.random(),topic=Arena.root+"out/"+id;
     return new Promise((resolve,reject)=>{
       const finish=result=>{
@@ -29512,7 +29787,7 @@ const playerBook=(()=>{
       let sent=false;
       const link=new Arena.Link(false,id,key,bytes=>{
         const ws=pcReadySocket({link});
-        if(active()&&ws)Arena.publish(ws,Arena.root+"in/"+id,bytes);
+        if(version===revision&&active()&&ws)Arena.publish(ws,Arena.root+"in/"+id,bytes);
       },data=>{
         const m=JSON.parse(data);
         if(m.challenge&&!sent){
@@ -29525,58 +29800,107 @@ const playerBook=(()=>{
       link.route(new Uint8Array([254,...Arena.enc.encode(local.pub)]));
     });
   }
-  const roleName={battle:"對戰",seek:"找人",hide:"躲藏"};
-  async function stats(){
-    const box=$("myStats"),version=revision;
-    box.textContent="讀取中…";
+  function showStats(data){
+    const box=$("myStats"),t=data.totals;
+    if(!t.games&&!t.hides&&!t.kills){box.textContent="還沒有戰績，完成一場多人遊戲後就會顯示。";return}
+    box.replaceChildren();
+    const line=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;box.append(el)};
+    if(t.games)line("strong",t.games+" 場　"+t.wins+" 勝 · "+t.draws+" 平 · "+(t.games-t.wins-t.draws)+" 敗　勝率 "+Math.round(100*t.wins/t.games)+"%");
+    for(const [key,title] of [["hide","躲貓貓"],["battle","水槍對戰"]]){
+      const m=data.modes[key];
+      if(!m.games&&!m.hides&&!m.kills)continue;
+      line("p",title+"　"+(m.games?m.games+" 場 · "+m.wins+" 勝 · ":"")+(key==="battle"?"擊殺 "+m.kills+" · 陣亡 "+m.deaths:"完美躲藏 "+m.hides));
+    }
+  }
+  function queue(stats=false){
+    if(!runSoloData.name){status.textContent="請先在多人首頁設定暱稱";return}
+    if(runSoloData.localOnly()&&!stats){status.textContent="舊進度保留在手機，請先在多人首頁輸入暱稱";return}
+    if(stats)statsWanted=true;
+    generation++;recordRetry=0;recordDirectory=true;
+    status.textContent="等待同步";
+    // A finish event fires just before the result overlay. Defer until the round is idle.
+    setTimeout(()=>{if(recordDirectory&&recordIdle()){mpSyncLobbyFeeds();sync()}},0);
+  }
+  async function syncRecords(){
+    if(!recordDirectory||syncing||!recordIdle()||!active()||Date.now()<recordRetry)return;
+    const version=revision,id=generation,name=runSoloData.name;
+    if(!name)return;
+    syncing=true;
+    status.textContent="同步中…";
     try{
-      const {totals:t,history}=await request("stats");
-      box.replaceChildren();
-      const line=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;box.append(el)};
-      if(!t.games){line("p","還沒有戰績，完成一場多人遊戲後就會顯示。");return}
-      line("strong",t.games+" 場　"+t.wins+" 勝 · "+t.draws+" 平 · "+(t.games-t.wins-t.draws)+" 敗　勝率 "+Math.round(100*t.wins/t.games)+"%");
-      line("p","擊殺 "+t.kills+"　陣亡 "+t.deaths+"　完美躲藏 "+t.hides);
-      line("small","最近 "+history.length+" 場 · 伺服器多人對局");
-      for(const r of history){
-        const time=new Date(r.at).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
-        const row=document.createElement("div"),name=document.createElement("span"),score=document.createElement("b");
-        name.textContent=r.map+" · "+roleName[r.role];
-        score.textContent=["敗","平","勝"][r.result+1]+(r.role==="battle"?"　"+r.kills+" 殺 "+r.deaths+" 亡":r.hides?"　完美躲藏":"");
-        row.append(name,score);box.append(row);
-        const date=document.createElement("small");date.textContent=time;name.append(date);
+      if(!runSoloData.localOnly()){
+        const results=runSoloData.records();
+        const data=await request("progress",name,Object.keys(results).length?results:undefined);
+        if(version!==revision)return;
+        if(data.name!==name||!data.progress)throw Error("progress");
+        runSoloData.merge(data.progress);
+        updateRunBadge();
       }
-    }catch{if(revision===version)box.textContent="暫時讀不到戰績，請連線後收合再展開。"}
-  }
-  const linkedKey="dm.linked.1",savedKey="dm.previous.1";
-  const cookie="dmMove",scope=new URL("./",location.href).pathname;
-  const validCode=/^[A-Z2-9]{12}$/;
-  const canMove=()=>active()&&!mp.roomCode&&!mp.transport&&!pcSession;
-  const status=$("bookStatus"),codeBox=$("bookCode"),input=$("bookInput");
-  const help="舊裝置取得轉移碼，換到新裝置輸入即可。";
-  let transfer=false,refresh=false,confirmCode="",expireTimer,autoCode="",prepareInstall=false;
-  let installUntil=0,revision=0;
-  // Only a one-time, short-lived ticket can cross into a newly installed app.
-  // Never put a player credential in a cookie, invite, manifest or public URL.
-  function ticket(value){
-    document.cookie=cookie+"="+value+"; Path="+scope+"; Secure; SameSite=Strict; Max-Age="+(value?600:0);
-  }
-  function getTicket(){
-    return document.cookie.split(/;\s*/).find(c=>c.startsWith(cookie+"="))?.slice(cookie.length+1)||"";
-  }
-  try{
-    refresh=localStorage.getItem(linkedKey)!==null;
-    if(phoneInstall.active()&&!localStorage.getItem(tokenKey)&&!localStorage.getItem(localKey)){
-      const code=getTicket();
-      if(validCode.test(code)){
-        autoCode=code;
-        showAuto("正在接續伺服器紀錄…");
+      const bind=name===legacy;
+      if(statsWanted||bind){
+        const summary=await request("stats",name,bind?true:undefined);
+        if(version!==revision)return;
+        if(summary.name!==name||!summary.totals||!summary.modes)throw Error("stats");
+        if(bind){
+          legacy="";
+          try{localStorage.removeItem("dm.bindOld.1")}catch{}
+        }
+        showStats(summary);
+        if(id===generation)statsWanted=false;
+      }
+      if(id===generation){
+        status.textContent=runSoloData.localOnly()?"請輸入暱稱以同步舊進度":"已同步至伺服器";
+        recordDirectory=false;
+        mpSyncLobbyFeeds();
+      }
+    }catch{
+      if(version===revision&&id===generation){
+        status.textContent="尚未同步，稍後自動重試";
+        if(statsWanted)$("myStats").textContent="暫時讀不到戰績。";
+        recordRetry=Date.now()+30000;
+      }
+    }finally{
+      if(version===revision){
+        syncing=false;
+        if(id!==generation)syncRecords();
       }
     }
-  }catch{}
-  function showAuto(text){
-    $("bookAuto").textContent=text;
-    $("bookAuto").hidden=!text;
   }
+  function setName(name,force=false){
+    if(!force&&localKey&&name===runSoloData.name)return;
+    revision++;
+    if(legacy&&name!==legacy){
+      legacy="";
+      try{localStorage.removeItem("dm.bindOld.1")}catch{}
+    }
+    runSoloData.setName(name);
+    const suffix=runSoloData.suffix();
+    localKey="dm.outfits.1"+suffix;tokenKey="dm.profile.1"+suffix;linkedKey="dm.linked.1"+suffix;
+    secret="";busy=refresh=syncing=statsWanted=recordDirectory=false;
+    retryAt=recordRetry=0;
+    dirty=pending();
+    $("recordName").textContent=name;
+    $("myStats").replaceChildren();
+    $("myBook").open=false;
+    updateRunBadge();
+    queue();
+    if(mpLobbyActive)onLobby();
+  }
+  function openRecords(){
+    const adventure=homeAdventure();
+    $("hubAdventure").hidden=!adventure;
+    $("myBook").hidden=$("rankPanel").hidden=adventure;
+    $("paintNote").hidden=homeBattle();
+    updateRunBadge();
+    queue(!adventure&&$("myBook").open);
+  }
+  $("myBook").ontoggle=()=>{
+    if($("myBook").open){
+      $("myStats").textContent="讀取中…";
+      queue(true);
+    }
+  };
+  document.addEventListener("runrecord",()=>queue());
   const pending=()=>Object.values(readSlots()).some(item=>item.pending);
   function cacheRemote(slots,merge){
     if(!Array.isArray(slots))throw Error("Missing outfits");
@@ -29589,189 +29913,40 @@ const playerBook=(()=>{
     storeSlots(cache);
   }
   function onLobby(){
-    try{refresh=localStorage.getItem(linkedKey)!==null}catch{}
+    try{refresh=!!linkedKey&&localStorage.getItem(linkedKey)!==null}catch{}
+    sync();
   }
-  // Keep heavy transfers off gameplay. Compare stamps once per lobby visit.
   async function sync(){
-    if(busy||transfer||!active())return;
-    if(autoCode&&canMove())return claim(autoCode,true);
-    if(prepareInstall&&canMove()&&$("installGuide").open)return issue(true);
-    if(Date.now()<retryAt)return;
+    syncRecords();
+    if(!mpLobbyActive||!localKey||!runSoloData.name||!active()||Date.now()<retryAt)return;
+    const version=revision;
     if(dirty)await flush();
-    if(!refresh||busy||transfer||dirty||!canMove())return;
+    if(version!==revision||!refresh||busy||dirty||mp.roomCode||pcSession)return;
     busy=true;
     try{
       const update=await request("changes",localStorage.getItem(linkedKey)||"");
-      if(!canMove()||pending())return;
+      if(version!==revision||pending())return;
       if(update.slots)cacheRemote(update.slots,true);
       localStorage.setItem(linkedKey,update.stamp);
       refresh=false;
-    }catch{retryAt=Date.now()+30000}finally{busy=false}
+    }catch{if(version===revision)retryAt=Date.now()+30000}
+    finally{if(version===revision)busy=false}
   }
-  function resetExport(){
-    clearTimeout(expireTimer);
-    codeBox.textContent="";$("bookExport").hidden=true;
-    $("copyBook").textContent="複製";
-  }
-  function resetConfirm(){
-    confirmCode="";
-    $("claimBook").textContent="帶入紀錄";
-  }
-  function resetForm(){
-    resetConfirm();resetExport();
-    input.value="";$("bookImport").hidden=true;
-    status.textContent=help;
-  }
-  function lockMove(on){
-    transfer=on;
-    for(const id of ["issueBook","importBook","claimBook","bookInput","recoverPaint"])$(id).disabled=on;
-  }
-  const waitMessage="請先回到多人首頁，等伺服器連線後再試。";
-  async function issue(install=false){
-    const note=install?$("installNote"):status;
-    if(transfer||busy||!canMove()){
-      note.textContent=busy||transfer?"正在同步，請稍候再試。":waitMessage;return;
-    }
-    prepareInstall=false;
-    resetForm();
-    lockMove(true);
-    note.textContent="正在準備伺服器紀錄…";
-    try{
-      if(pending())await flush();
-      if(!canMove()||pending())throw Error("Not yet saved");
-      const {code}=await request("issue",mpName());
-      if(!validCode.test(code))throw Error("Unavailable");
-      localStorage.setItem(linkedKey,"");
-      refresh=true;
-      installUntil=0;
-      if(install){
-        ticket(code);
-        if(getTicket()!==code)throw Error("No cookies");
-        installUntil=Date.now()+600000;
-        note.textContent="紀錄已準備好。請在 10 分鐘內從主畫面開啟。未接續時請用「轉移紀錄」。";
-      }else{
-        codeBox.textContent=code.match(/.{4}/g).join("-");
-        $("bookExport").hidden=false;
-        note.textContent="10 分鐘內限用一次，請勿分享給別人。";
-        expireTimer=setTimeout(()=>{resetExport();status.textContent="轉移碼已失效，請重新取得。"},600000);
-      }
-    }catch{note.textContent=install?"請回多人首頁使用「轉移紀錄」。":"尚未完成同步，請確認連線後重新取得。"}
-    finally{lockMove(false)}
-  }
-  function installGuide(){
-    const note=$("installNote");
-    prepareInstall=false;
-    if(!phoneInstall.ios||phoneInstall.inApp||G.multi||mp.roomCode||!mpLobbyActive){
-      note.textContent="換瀏覽器時，請在多人首頁點「轉移紀錄」，取得轉移碼後到新裝置輸入。";
-      return;
-    }
-    if(installUntil>Date.now()+60000){
-      note.textContent="已準備接續紀錄，請盡快從主畫面開啟。";return;
-    }
-    note.textContent="連線後將準備接續紀錄。也可用多人首頁的「轉移紀錄」。";
-    prepareInstall=true;
-    if(canMove()&&!busy)issue(true);
-  }
-  function previous(){
-    try{return JSON.parse(localStorage.getItem(savedKey)||"[]").filter(p=>/^[a-f0-9]{32}$/.test(p.token))}catch{return []}
-  }
-  function listSaved(){
-    const box=$("bookSaved");box.replaceChildren();
-    for(const p of previous()){
-      const b=document.createElement("button");
-      b.type="button";b.textContent="切回「"+p.name+"」的紀錄";
-      b.onclick=()=>claim("",false,p);
-      box.append(b);
-    }
-  }
-  function switchBook(data,keep){
-    if(!canMove()||pending()||!data.name||!/^[a-f0-9]{32}$/.test(data.token))throw Error("Cannot switch");
-    const current=token(),others=previous().filter(p=>p.token!==data.token&&p.token!==current);
-    if(keep&&current!==data.token)others.unshift({name:mpName(),token:current});
-    // Retain local pending work on storage errors. Private keys stay on this device.
-    const before=[savedKey,linkedKey,tokenKey,localKey].map(k=>[k,localStorage.getItem(k)]);
-    if(localStorage.getItem(tokenKey)!==current)throw Error("Profile changed");
-    try{
-      localStorage.setItem(savedKey,JSON.stringify(others));
-      localStorage.setItem(linkedKey,data.stamp||"");
-      localStorage.setItem(tokenKey,data.token);
-      cacheRemote(data.slots,false);
-    }catch(err){
-      for(const [k,v] of before.reverse())if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);
-      throw err;
-    }
-    revision++;secret=data.token;dirty=false;refresh=false;retryAt=0;installUntil=0;
-    $("mpName").value=data.name;mpEnsureName();
-    mpChatPublishPresence();
-    resetForm();listSaved();
-    $("paintNote").textContent="已同步 "+data.slots.length+" 套彩繪。";
-    if($("myBook").open)stats();
-  }
-  async function claim(code,automatic=false,saved=null){
-    const tell=automatic?showAuto:t=>{status.textContent=t};
-    if(transfer||busy){tell("正在同步，請稍候再試。");return}
-    if(!canMove()){tell(waitMessage);return}
-    if(!saved&&!validCode.test(code)){tell("請輸入完整的 12 碼轉移碼。");return}
-    const keep=!!saved||(!automatic&&code===confirmCode);
-    lockMove(true);tell("正在接續伺服器紀錄…");
-    try{
-      if(pending())await flush();
-      if(!canMove()||pending())throw Error("Pending changes");
-      const data=saved?{...saved,...await request("changes","",undefined,saved.token)}:await request("claim",code,keep);
-      if(data.error==="occupied"){
-        if(automatic){tell("本機已有紀錄。請用「轉移紀錄」確認切換。");return}
-        confirmCode=code;
-        $("claimBook").textContent="確定切換";
-        tell("本機已有紀錄。切換後仍可切回，兩份戰績會分開保留。");return;
-      }
-      if(data.error){resetConfirm();tell("轉移碼已失效或輸入錯誤，請到原裝置重新取得。");return}
-      switchBook(data,keep);
-      if(!automatic)showAuto("");
-      tell("已帶入「"+data.name+"」的戰績和 "+data.slots.length+" 套彩繪。");
-      if(automatic)setTimeout(()=>showAuto(""),8000);
-    }catch{tell("無法接續，原紀錄仍保留。請確認連線後使用「轉移紀錄」。")}
-    finally{
-      if(automatic){autoCode="";try{ticket("")}catch{}}
-      lockMove(false);
-    }
-  }
-  $("bookShortcut").onclick=()=>{
-    runTab(3);
-    const book=$("myBook");book.open=true;
-    book.scrollIntoView({block:"start"});
-  };
-  $("issueBook").onclick=()=>issue();
-  $("copyBook").onclick=async()=>{
-    try{await navigator.clipboard.writeText(codeBox.textContent);$("copyBook").textContent="已複製"}
-    catch{status.textContent="請長按複製轉移碼，10 分鐘內限用一次。"}
-  };
-  $("importBook").onclick=()=>{
-    resetForm();$("bookImport").hidden=false;
-    status.textContent="請輸入自己在原裝置取得的轉移碼。";input.focus();
-  };
-  input.oninput=resetConfirm;
-  $("bookImport").onsubmit=e=>{
-    e.preventDefault();
-    claim(input.value.toUpperCase().replace(/[\s-]/g,""));
-  };
-  $("myBook").ontoggle=()=>{
-    if($("myBook").open){listSaved();stats()}
-    else if(!transfer)resetForm();
-  };
   function readSlots(){
     try{return JSON.parse(localStorage.getItem(localKey)||"{}")||{}}catch{return {}}
   }
   function storeSlots(slots){localStorage.setItem(localKey,JSON.stringify(slots))}
-  try{dirty=!!localStorage.getItem(localKey)}catch{}
   async function flush(){
-    if(busy||!active())return;
+    if(busy||!active()||!mpLobbyActive)return;
+    const version=revision;
     busy=true;
     try{
       for(const [i,item] of Object.entries(readSlots())){
         if(!item.pending)continue;
         if(secret&&localStorage.getItem(tokenKey)!==secret)throw Error("Profile changed");
         await request(item.art?"save":"delete",Number(i),item.art);
-        if(localStorage.getItem(linkedKey)!==null)localStorage.setItem(linkedKey,"");
+        if(version!==revision)return;
+        localStorage.setItem(linkedKey,"");
         const slots=readSlots();
         if(slots[i]?.pending!==item.pending)continue;
         if(item.art)delete slots[i].pending;else delete slots[i];
@@ -29779,18 +29954,8 @@ const playerBook=(()=>{
       }
       dirty=Object.values(readSlots()).some(s=>s.pending);
       if(!$("myPaintMenu").hidden)render();
-    }catch{retryAt=Date.now()+30000}finally{busy=false}
+    }catch{if(version===revision)retryAt=Date.now()+30000}finally{if(version===revision)busy=false}
   }
-  $("recoverPaint").onclick=async()=>{
-    const note=$("paintNote");
-    note.textContent="正在讀取…";
-    try{
-      const {slots}=await request("list");
-      cacheRemote(slots,true);
-      note.textContent="已同步 "+slots.length+" 套彩繪，繪圖時可套用。";
-      sync();
-    }catch{note.textContent="同步失敗，手機上的彩繪仍保留。"}
-  };
   let confirmation="",applying=false;
   function render(){
     const box=$("myPaintMenu"),slots=readSlots();
@@ -29847,15 +30012,10 @@ const playerBook=(()=>{
     }catch{showToast("手機儲存空間不足，請稍後再試",2200)}
   }
   $("myPaintBtn").onclick=()=>toggle($("myPaintMenu").hidden);
-  // Invalidate replies in other tabs before they can touch the new profile's cache.
   window.addEventListener("storage",e=>{
-    if(e.key!==tokenKey||e.newValue===secret)return;
-    revision++;secret="";installUntil=0;retryAt=0;
-    resetForm();$("myStats").replaceChildren();$("myBook").open=false;
-    if(!G.multi&&!mp.roomCode)restoreNickname();
-    onLobby();
+    if(e.key===tokenKey&&e.newValue!==secret)setName(runSoloData.name,true);
   });
-  return {token,sync,toggle,installGuide,onLobby,readSlots,receive:(topic,data,ws)=>requests.get(topic)?.receive(data,ws)};
+  return {token,sync,toggle,onLobby,setName,openRecords,readSlots,receive:(topic,data,ws)=>requests.get(topic)?.receive(data,ws)};
 })();
 
 var pcDirectory=null,pcSession=null,pcInbox=window.Arena?Arena.root+"out/"+Arena.random()+"/":"";
@@ -29893,7 +30053,7 @@ async function pcListing(obj,ws){
     const restart=pcDirectory&&(pcDirectory.pub!==info.pub||
       (now-pcDirectory.at>10500&&chatHistory.started<=pcDirectory.at));
     pcDirectory={...info,at:now,ws,sig:obj.sig};
-    if(!mpLobbyActive){if(pcSession)pcBegin(pcSession);return}
+    if(!mpLobbyActive){if(recordDirectory)playerBook.sync();if(pcSession)pcBegin(pcSession);return}
     if(restart&&!chatHistory.request)chatHistory.ready=chatHistory.failed=false;
     if(!chatHistory.ready&&!chatHistory.request&&!chatHistory.failed)mpChatRequestHistory();
     syncLobbyPortrait();
@@ -36070,6 +36230,7 @@ function animate(){
     if(activeStation){
       const t=currentBase==="mugen"&&activePlay()?weather.trainTime():now*.001;
       activeStation.motion.forEach(function(move){move(t);});
+      if(activePlay()&&activeStation.root?.visible)moveFigurines(activeStation.root,now*.001);
     }
     updateSpinCarry();   /* 爬/站在旋轉裝飾上：跟著地球儀/星球/核心一起轉 */
     updateTweens(dt);
@@ -36396,7 +36557,6 @@ $("fullBtn").onclick=async function(){
     if(!guide.open){
       if(guide.showModal)guide.showModal();else guide.setAttribute("open","");
     }
-    playerBook.installGuide();
     $("installBody").scrollTop=0;
   }
   app.refresh=()=>{
@@ -36921,6 +37081,7 @@ function show(i){
    document.getElementById("mpEmojiPanel").hidden=true
  }
  grid.dataset.view=i
+ if(i===3)playerBook.openRecords()
  if(!adventure&&(i===2||multiplayer)){filterMapChips("all");syncMapChips()}
  buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))
  panels[0].hidden=adventure||!multiplayer
@@ -36988,21 +37149,22 @@ assetBoot.whenReady(enterRunInvite)
 if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenReady(()=>{
  if(assetBoot.invite||pcSession||mp.roomCode)return
  $("runTrial").hidden=false
+ show(1)
  $("adventureEntry").click()
  requestAnimationFrame(()=>$("runTrial").scrollIntoView({block:"center"}))
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-441" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-441" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-441" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-441" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-441">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-441" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-441" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-441" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-442" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-442" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-442" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-442" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-442">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-442" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-442" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-442" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-441" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-442" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -37011,7 +37173,7 @@ if(new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenRea
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-441";
+  var BUILD="1219-442";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

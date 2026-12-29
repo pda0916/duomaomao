@@ -140,6 +140,7 @@ function openVisits(file){
       else return JSON.parse(loadHero.get(id)?.data||'null')
     },
     profile:records.request,
+    named:records.named,
     recordScores(round,rows,detail){
       if(!chatField(round,256)||!Array.isArray(rows)||(!rows.length&&!detail)||rows.length>8)return false
       for(const row of rows){
@@ -157,6 +158,7 @@ function openVisits(file){
           if(kills)addScore.run('kill',name.trim(),kills)
         }
         db.exec('COMMIT')
+        if(inserted)records.named.changed()
         return inserted
       }catch(e){db.exec('ROLLBACK');throw e}
     },
@@ -310,7 +312,7 @@ async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
     })
     for(const f of ['siege-world.js','server/siege.js','server/adventure.js','server/home-run.js','server/controller.js'])await page.addScriptTag({content:read(f)})
     await page.evaluate(args=>window.startDesk(...args),[identity,relay,roomsMax,testKey?namespace+'chat':'duomaomao/pda0916/chat'])
-    return {browser,page,errors}
+    return {browser,page,errors,named:visits.named}
   }catch(err){await browser.close();throw err}
 }
 module.exports={boot,read,args,openVisits}
@@ -326,7 +328,8 @@ if(require.main===module){
     while(!stop){
       try{
         log({state:'starting'})
-        const {browser,page,errors}=await boot()
+        const {browser,page,errors,named}=await boot()
+        const mirror=require('./named-records.cjs').recordMirror(dir)
         current=browser
         while(!stop&&browser.isConnected()&&!page.isClosed()){
           const data=await new Promise((ok,no)=>{
@@ -340,7 +343,8 @@ if(require.main===module){
               .catch(()=>{backupState='failed';backupAt=Date.now()+60000})
               .finally(()=>{backupRunning=false})
           }
-          log({state:data.brokers?'ready':'connecting',...data,backup:backupState,errors:errors.length})
+          mirror.flush(named)
+          log({state:data.brokers?'ready':'connecting',...data,backup:backupState,recordMirror:mirror.state,errors:errors.length})
           await wait(3000)
         }
       }catch(err){log({state:'retrying',message:String(err.message).slice(0,130)})}

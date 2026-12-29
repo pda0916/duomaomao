@@ -155,6 +155,7 @@ async function test(browser,width,height){
     assert.deepEqual([s.flag,s.score,s.lives],[5000,score,lives],JSON.stringify(s))
     return s
   }
+  await p.tap('nav [data-page="1"]')
   await tap('adventureEntry')
   await tap('runSolo')
   await p.waitForFunction(()=>window.HomeRun?.active)

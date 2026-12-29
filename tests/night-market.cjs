@@ -9,6 +9,32 @@ function controls({at}){
   const stalls=activeStation.root.userData.yangmeiVendors
   const keepers=activeStation.root.getObjectByName('yangmei-vendors')
   if(stalls.length!==12||!keepers?.isInstancedMesh||!keepers.userData.noCollider)throw Error('missing vendors')
+  // Sample the actual instance transforms at the staggered blink/gesture peaks.
+  // Walkers are culled near the camera, so inspect from outside their lanes.
+  const originalCamera=camera.position.clone()
+  camera.position.set(14,5,14)
+  activeStation.motion.forEach(f=>f(0))
+  const rest=keepers.instanceMatrix.array.slice()
+  const nods=new Set(),waving=new Set(),vendorEyes=new Set(),walkerEyes=new Set()
+  for(let i=2;i<24;i++){
+   const period=3.16+(i*13%17)*.132
+   for(const t of [period*30+1.11-i*1.819,2+(i*7.083)%25+1.35]){
+    activeStation.motion.forEach(f=>f(t))
+    const vendors=keepers.instanceMatrix.array,walk=m.instanceMatrix.array
+    for(let j=0;j<keepers.count*16;j+=16){
+     const h=vendors[j+5]
+     if(h>.004&&h<.005)vendorEyes.add(j)
+     if(Math.abs(vendors[j+1]-rest[j+1])>.002&&Math.abs(rest[j+5])>.09)waving.add(j)
+    }
+    for(let j=0;j<m.count*16;j+=16){
+     if(walk[j+5]>.002&&walk[j+5]<.0032)walkerEyes.add(j)
+     if(Math.abs(walk[j+9])>.018&&walk[j+5]>.11)nods.add(j)
+    }
+   }
+  }
+  camera.position.copy(originalCamera)
+  if(vendorEyes.size!==20||walkerEyes.size!==24||waving.size<10||nods.size<12)
+   throw Error('missing market gestures '+[vendorEyes.size,walkerEyes.size,waving.size,nods.size])
   let starts=0,stops=0,clock=0,voice
   Object.defineProperty(ctx,'currentTime',{get:()=>clock})
   const calls=[]

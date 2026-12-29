@@ -43,13 +43,18 @@ async function run(){
     await p.goto(base+'index.html?openExternalBrowser=1',{timeout:45000})
     await p.waitForFunction(()=>window.gameReady)
     assert.doesNotMatch(await p.textContent('#runBest'),/過關/)
+    await p.tap('nav [data-page="1"]')
     await p.tap('#adventureEntry')
     await p.tap('#runSolo')
     await p.waitForFunction(()=>window.HomeRun?.active)
     await p.evaluate(()=>{
       window.frames1=(count,dt=1/60)=>{
         for(let i=0;i<count;i++){
-          lastT=performance.now()-dt*1000;animate()
+          // Sample once so a host scheduling pause between these two reads
+          // cannot turn a fixed 30/60 Hz input into a 50 ms physics frame.
+          const clock=performance.now,now=clock.call(performance)
+          performance.now=()=>now
+          try{lastT=now-dt*1000;animate()}finally{performance.now=clock}
           if(frameErrorShown)throw Error($('err').textContent)
         }
       }
@@ -893,6 +898,7 @@ async function run(){
     assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.1')).seconds),4.5)
     await p.reload()
     await p.waitForFunction(()=>window.gameReady)
+    await p.tap('nav [data-page="1"]')
     const officeBest=await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.course.2')))
     assert(officeBest.won&&officeBest.stars>=5)
     assert.equal(await p.textContent('#runBest'),'全過關 ★ '+(190+officeBest.stars)+'/200')

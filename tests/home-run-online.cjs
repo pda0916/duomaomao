@@ -10,7 +10,7 @@ const {testKey,namespace,relay,mobile}=require('./room-rematch.cjs')
 const tap=(p,id)=>p.locator('#'+id).tap()
 const pageTab=(p,n)=>p.locator('nav [data-page="'+n+'"]')
 async function roomControls(p,joined=false){
-  const ids=['mpAvatarBtn','mpName','mpGoChat','bookShortcut','runCreate','runRefresh','runRoomList']
+  const ids=['mpAvatarBtn','mpName','mpGoChat','runCreate','runRefresh','runRoomList']
   // The short viewport scrolls vertically. Controls must stay within the
   // horizontal bounds, including the player name beside the avatar.
   const invalid=await p.evaluate(ids=>ids.filter(id=>{
@@ -46,10 +46,10 @@ async function joinedCard(p,code,host,map,count){
   assert(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Joined card overflows on a narrow phone')
 }
 async function coOp(p){
+  const view=await p.getAttribute('.homeGrid','data-view')
   await tap(p,'adventureEntry')
-  await p.waitForSelector('#runSolo')
-  assert.equal(await pageTab(p,1).getAttribute('aria-pressed'),'true')
-  await pageTab(p,0).tap()
+  assert.equal(await p.getAttribute('.homeGrid','data-view'),view)
+  if(view!=='0')await pageTab(p,0).tap()
   await p.waitForSelector('#runCreate')
   await roomControls(p)
   assert.equal(await pageTab(p,0).getAttribute('aria-pressed'),'true')

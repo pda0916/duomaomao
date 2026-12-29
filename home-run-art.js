@@ -762,6 +762,7 @@
       if(o.userData.maskDepth)transform.elements[14]=o.userData.maskDepth;
       const g=o.geometry.clone();
       if(o.userData.runClockSolid){
+        g.morphAttributes={};
         // Remove the rotor from the boss copy only, before measuring its height.
         for(const a of Object.values(g.attributes)){
           a.count=o.userData.runClockSolid;

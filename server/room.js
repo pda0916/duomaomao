@@ -70,9 +70,9 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
         if(!mpIsSeekerId(p.id)&&!mp.foundIds[p.id])add(p,1,0);
       }
     }
-    const players=mp.players.filter(p=>!p.bot).map(({id})=>{
+    const players=mp.players.filter(p=>!p.bot).map(({id,name})=>{
       const ghost=mpIsSeekerId(id);
-      return {id,role:duel?"battle":ghost?"seek":"hide",
+      return {id,name,role:duel?"battle":ghost?"seek":"hide",
         result:seekerWon==null?0:ghost===seekerWon?1:-1,
         kills:duel?.playerKills[id]||0,deaths:duel?.playerDeaths?.[id]||0,
         hides:Number(!duel&&!ghost&&seekerWon===false&&mp.timeLeft===0&&!mp.foundIds[id])};

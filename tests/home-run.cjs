@@ -48,6 +48,7 @@ async function run(){
     const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
     const tap=id=>p.locator('#'+id).tap()
     const game=async (name,action='runSolo')=>{
+      if(name==='adventure')await p.tap('nav [data-page="1"]')
       await p.locator('#gameShelf button[data-game='+name+']').tap()
       if(name!=='adventure')return
       await p.waitForSelector('#runSolo')

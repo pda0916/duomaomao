@@ -1,0 +1,165 @@
+// Shared by nickname: game totals and completed stages only. Private device
+// records, credentials, portraits and paint slots never enter the public rows.
+const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto')
+const driveFolder='P:\\遊戲紀錄'
+const recordFile='遊戲紀錄.json',markerFile='.duomaomao-volume',pairFile='record-volume.json'
+
+function nickname(value){
+  if(typeof value!=='string'||!value.isWellFormed()||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(value))return ''
+  const name=value.trim().normalize('NFC')
+  return name.length<=12?name:''
+}
+const counters=['games','wins','draws','kills','deaths','hides']
+const empty=()=>({games:0,wins:0,draws:0,kills:0,deaths:0,hides:0})
+const bounded=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max
+
+function namedRecords(db){
+  // Keep the old matches schema readable by previous servers. Historical
+  // matches have no nickname. Freeze only their counters once, then let the
+  // original authenticated browser attach its pending totals once.
+  const legacy=!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy_totals'").get()
+  db.exec('BEGIN IMMEDIATE')
+  try{
+    db.exec('CREATE TABLE IF NOT EXISTS named_progress(name TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID')
+    for(const table of ['legacy_totals','named_totals']){
+      db.exec('CREATE TABLE IF NOT EXISTS '+table+' (id TEXT,mode TEXT,'+
+        counters.map(k=>k+' INTEGER NOT NULL').join(',')+',PRIMARY KEY(id,mode)) WITHOUT ROWID')
+    }
+    if(legacy)db.exec("INSERT INTO legacy_totals SELECT owner,CASE WHEN role='battle' THEN 'battle' ELSE 'hide' END,"+
+      'count(*),sum(result=1),sum(result=0),sum(kills),sum(deaths),sum(hides) FROM matches GROUP BY 1,2')
+    db.exec('COMMIT')
+  }catch(error){db.exec('ROLLBACK');throw error}
+  const get=db.prepare('SELECT data FROM named_progress WHERE name=?')
+  const put=db.prepare('INSERT OR REPLACE INTO named_progress VALUES(?,?)')
+  const pending=db.prepare('SELECT * FROM legacy_totals WHERE id=?')
+  const consume=db.prepare('DELETE FROM legacy_totals WHERE id=?')
+  const read=db.prepare('SELECT mode,'+counters.join(',')+' FROM named_totals WHERE id=?')
+  const add=db.prepare('INSERT INTO named_totals VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id,mode) DO UPDATE SET '+
+    counters.map(k=>k+'='+k+'+excluded.'+k).join(','))
+  const board=db.prepare('SELECT kind,points FROM scores WHERE name=?')
+  const names=db.prepare('SELECT name FROM named_progress UNION SELECT id FROM named_totals UNION SELECT name FROM scores ORDER BY 1')
+  let revision=0
+  function attach(owner,name){
+    const rows=pending.all(owner)
+    if(!rows.length)return
+    db.exec('BEGIN IMMEDIATE')
+    try{
+      for(const row of rows)add.run(name,row.mode,...counters.map(k=>row[k]))
+      consume.run(owner)
+      db.exec('COMMIT')
+      revision++
+    }catch(error){db.exec('ROLLBACK');throw error}
+  }
+  function stats(name){
+    const modes={hide:empty(),battle:empty()},totals=empty()
+    for(const {mode,...row} of read.all(name))modes[mode]=row
+    // The public leaderboards can include scores from before per-game
+    // records existed. Never count the same kill or hide twice.
+    for(const {kind,points} of board.all(name)){
+      if(kind==='kill')modes.battle.kills=Math.max(modes.battle.kills,points)
+      if(kind==='hide')modes.hide.hides=Math.max(modes.hide.hides,points)
+    }
+    for(const k of counters)totals[k]=modes.hide[k]+modes.battle[k]
+    return {totals,modes}
+  }
+  function progress(name,update){
+    const before=get.get(name)?.data||'{}',data=JSON.parse(before)
+    if(!update||Array.isArray(update)||typeof update!=='object')return data
+    for(let n=1;n<=20;n++){
+      const value=update[n]
+      if(value?.won!==true||!bounded(value.stars??0,10)||!bounded(value.bestFlag??0,5000))continue
+      const old=data[n]||{}
+      const result={won:true,stars:Math.max(value.stars??0,old.stars??0),
+        treasure:old.treasure===true||value.treasure===true,bestFlag:Math.max(value.bestFlag??0,old.bestFlag??0)}
+      const time=value.seconds
+      if(typeof time==='number'&&Number.isFinite(time)&&time>0&&time<=86400)
+        result.seconds=Math.min(time,old.seconds??Infinity)
+      else if(old.seconds!==undefined)result.seconds=old.seconds
+      data[n]=result
+    }
+    const after=JSON.stringify(data)
+    if(after!==before){put.run(name,after);revision++}
+    return data
+  }
+  return {
+    request(owner,op,slot,art){
+      const name=nickname(slot)
+      if(!name)return null
+      if(op==='progress')return {name,progress:progress(name,art)}
+      if(art===true)attach(owner,name)
+      return {name,...stats(name),history:[]}
+    },
+    finish(p){
+      const name=nickname(p.name)
+      if(name)add.run(name,p.role==='battle'?'battle':'hide',1,Number(p.result===1),Number(p.result===0),p.kills,p.deaths,p.hides)
+    },
+    changed(){revision++},
+    get revision(){return revision},
+    snapshot(){
+      return {format:'duomaomao.records.v1',players:names.all().map(({name})=>({name,...stats(name),progress:progress(name)}))}
+    }
+  }
+}
+
+// Pair a particular removable volume once, only at the local operator's
+// request. A new P: drive is never initialized by the background sync.
+async function volume(folder){
+  const st=await fs.lstat(folder)
+  if(!st.isDirectory()||st.isSymbolicLink())throw Error('Invalid record directory')
+  return st.dev
+}
+async function pair(host,folder=driveFolder){
+  const dev=await volume(folder)
+  const marker=path.join(folder,markerFile),settings=path.join(host,pairFile)
+  const saved=await fs.readFile(settings,'utf8').catch(err=>{if(err.code!=='ENOENT')throw err})
+  if(saved!==undefined){
+    const existing=JSON.parse(saved)
+    if(existing.dev!==dev||existing.id!==await fs.readFile(marker,'utf8'))throw Error('Different record volume')
+    return
+  }
+  // Refuse to replace an existing destination (including a different game).
+  const files=await fs.readdir(folder)
+  if(files.some(f=>[recordFile,markerFile].includes(f.toLowerCase())))throw Error('Destination already in use')
+  const id=crypto.randomUUID()
+  await fs.writeFile(marker,id,{flag:'wx'})
+  await fs.writeFile(settings,JSON.stringify({dev,id}),{flag:'wx'})
+}
+
+// Poll from the existing watchdog. Disk work is asynchronous, coalesced,
+// and independent of the game transaction. SQLite remains authoritative.
+function recordMirror(host,folder=driveFolder){
+  let busy=false,synced=-1,retryAt=0,state='pending'
+  async function flush(records,now=Date.now()){
+    if(busy||synced===records.revision||now<retryAt)return
+    const revision=records.revision
+    busy=true
+    let temporary
+    try{
+      const {dev,id}=JSON.parse(await fs.readFile(path.join(host,pairFile),'utf8'))
+      async function confirm(){
+        if(!id||dev!==await volume(folder)||id!==await fs.readFile(path.join(folder,markerFile),'utf8'))
+          throw Error('Wrong record volume')
+      }
+      await confirm()
+      const content=JSON.stringify(records.snapshot(),null,2)+'\n'
+      const file=path.join(folder,recordFile)
+      temporary=path.join(folder,'.game-'+crypto.randomUUID()+'.tmp')
+      await fs.writeFile(temporary,content,{flag:'wx',flush:true})
+      await confirm()
+      await fs.rename(temporary,file)
+      synced=revision
+      state='ok'
+    }catch{
+      state='pending'
+      retryAt=now+30000
+      if(temporary)await fs.unlink(temporary).catch(()=>{})
+    }finally{busy=false}
+  }
+  return {flush,get state(){return state}}
+}
+module.exports={namedRecords,pair,recordMirror}
+if(require.main===module&&process.argv[2]==='--pair'){
+  pair(path.join(process.env.LOCALAPPDATA,'DuomaomaoHost'))
+    .then(()=>console.log('Record volume paired.'))
+    .catch(e=>{console.error(e.message);process.exitCode=1})
+}

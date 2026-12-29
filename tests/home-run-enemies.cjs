@@ -190,6 +190,7 @@ async function run(){
     })
     await p.goto(base+"index.html",{timeout:45000})
     await p.waitForFunction(()=>window.gameReady)
+    await p.tap('nav [data-page="1"]')
     await p.tap("#adventureEntry")
     await p.tap("#runSolo")
     await p.waitForFunction(()=>window.HomeRun?.active)

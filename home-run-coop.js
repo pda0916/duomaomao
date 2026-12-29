@@ -26,12 +26,12 @@
     let n=Math.min(last,level+1);
     try{
       // Keep the old numbering untouched for phones with the 19-stage build.
-      const saved=localStorage.getItem(key);
-      let previous=Number(saved??localStorage.getItem("homeRun.team.highest"));
+      const suffix=runSoloData.suffix(),saved=localStorage.getItem(key+suffix);
+      let previous=Number(saved??localStorage.getItem("homeRun.team.highest"+suffix));
       if(saved===null&&previous>=10)previous++;
       if(Number.isInteger(previous)&&previous>0&&previous<=last)n=Math.max(n,previous);
       for(let i=n;i<last;i++)if(runSoloData.read(i)?.won)n=i+1;
-      localStorage.setItem(key,String(n));
+      localStorage.setItem(key+suffix,String(n));
     }catch{}
   }
   function show(){
