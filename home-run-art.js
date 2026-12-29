@@ -6,26 +6,105 @@
 
   const {kit,book,clockFigure,pipePark}=ChronoArt;
 
-  // 頭飾以頭球半徑建模。沿用角色原本的彩繪與碰撞高度，整套合併成一個網格。
+  // Headband, suit, sleeves and boots. Use the same palette for local and remote runners.
+  const heroColors = [
+    [0xc26a16,0xffb61e,ivory,0xffb423,0xfff8dc,0x384d80],
+    [0xb33816,0xff7020,0xffda81,0xff722b,0xffbd75,0x9c3a20],
+    [0x633495,0xaa74ed,0xffd5ed,0x9a60eb,0xdec2ff,0x59349f],
+    [0xb50f62,0xff509c,0xffcfe2,0xf94489,0xffc3db,0xa22060]
+  ];
+  function accessory(k,root,parent){
+    k.finish(root);
+    const mesh=root.children[0];
+    mesh.castShadow=false;
+    root.userData.noCollider=mesh.userData.noCollider=true;
+    mesh.raycast=()=>{};
+    parent.add(root);
+    return root;
+  }
+  function starShape(r){
+    return Array.from({length:10},(_,i)=>{
+      const a=i*pi/5, d=i%2 ? .49*r : r;
+      return new T.Vector2(d*Math.sin(a),d*Math.cos(a));
+    });
+  }
+  // Two-sided insignia follows the torso through every pose. Keep the original
+  // paint materials, so switching costumes does not change any saved pixels.
+  function heroSuit(kid,heroIndex){
+    const [rim,,trim,body,sleeves,boots]=heroColors[heroIndex]||heroColors[0];
+    const k=kit(),badge=new T.Group();
+    badge.name="runHeroSuit";
+    badge.scale.setScalar(kid.torso.geometry.parameters.radius);
+    function patch(geometry,color,x,y,z){
+      for(const angle of [0,pi])k.add(geometry.clone().translate(x,y,z).rotateY(angle),color,0,0,0);
+    }
+    patch(new T.CylinderGeometry(.61,.59,.13,24).rotateX(pi/2),rim,0,0,.957);
+    patch(new T.CircleGeometry(.54,24),trim,0,0,1.03);
+    patch(new T.CircleGeometry(.445,24),rim,0,0,1.04);
+    if(heroIndex===1){
+      patch(new T.CircleGeometry(.16,12).scale(1.2,.91,1),ivory,0,-.105,1.06);
+      for(const s of [-1,0,1])patch(new T.CircleGeometry(.083,10),ivory,.206*s,s ? .103 : .225,1.06);
+    }else if(heroIndex===2){
+      for(const y of [-.11,.15])for(const s of [-1,1])
+        patch(new T.PlaneGeometry(.355,.129).rotateZ(-s*.57),0xffffff,s*.116,y,1.06);
+    }else if(heroIndex===3){
+      const heart=new T.Shape();
+      heart.moveTo(0,-.32);
+      heart.bezierCurveTo(-.74,.14,-.16,.47,0,.18);
+      heart.bezierCurveTo(.16,.47,.74,.14,0,-.32);
+      patch(new T.ShapeGeometry(heart,8),gold,0,0,1.06);
+    }else patch(new T.ShapeGeometry(new T.Shape(starShape(.4))),gold,0,0,1.06);
+    accessory(k,badge,kid.torso);
+    const parts=[kid.torso,...[kid.armL,kid.armR,kid.legL,kid.legR].map(p=>p.userData.mesh)];
+    const colors=[body,sleeves,sleeves,boots,boots];
+    const original=parts.map(m=>m.material.color.clone());
+    function usePaint(painted){
+      badge.visible=!painted;
+      parts.forEach((mesh,i)=>{
+        if(painted)mesh.material.color.copy(original[i]);
+        else mesh.material.color.setHex(colors[i]);
+      });
+    }
+    usePaint(false);
+    return {badge,usePaint};
+  }
+
+  // 頭飾和表情以頭球半徑建模，整套合併成一個網格。
   function heroGear(kid,heroIndex) {
     const root = new T.Group(), k = kit();
     root.name = "runHeroGear";
     const radius = 1.51 - kid.head.position.y;
     root.scale.set(radius,radius,radius*.95);
-    const [rim,band,trim] = [
-      [0xc26a16,0xffb61e,ivory],
-      [0xb33816,0xff7020,0xffda81],
-      [0x633495,0xaa74ed,0xffd5ed],
-      [0xb50f62,0xff509c,0xffcfe2]
-    ][heroIndex] || [0xc26a16,0xffb61e,ivory];
+    const [rim,band,trim] = heroColors[heroIndex]||heroColors[0];
 
     function stripe(color,low,high) {
       const start = Math.acos(high);
       k.add(new T.SphereGeometry(1.028,32,2,0,2*pi,start,Math.acos(low)-start),color,0,0,0);
     }
-    stripe(rim,.19,.26);
-    stripe(band,.26,.44);
-    stripe(trim,.44,.50);
+    stripe(rim,.19,.235);
+    stripe(trim,.235,.338);
+    k.add(new T.SphereGeometry(1.028,32,10,0,2*pi,0,Math.acos(.338)),band,0,0,0);
+    // Face the same way as the blaster (+Z). Fit the eyes and smile to the
+    // curved head so the silhouette also holds up in the side view.
+    const ink=0x211f42;
+    function spot(x,y,w,h,color){
+      const z=Math.sqrt(1-x*x-y*y);
+      const dot=new T.SphereGeometry(1,12,8).scale(w,h,.042).rotateY(Math.atan2(x,z));
+      k.add(dot,color,x,y,z+.006);
+    }
+    function stroke(points,thickness){
+      const path=new T.CatmullRomCurve3(points.map(([x,y])=>new T.Vector3(x,y,Math.sqrt(1-x*x-y*y)+.019)));
+      k.add(new T.TubeGeometry(path,10,thickness,6,false),ink,0,0,0);
+    }
+    for(const side of [-1,1]){
+      if(heroIndex===1&&side===1)stroke([[.26,-.08],[.465,-.15],[.28,-.25]],.045);
+      else {
+        spot(.365*side,-.144,.128,.196,ink);
+        spot(.365*side-.028,-.077,.045,.055,0xffffff);
+      }
+      spot(.60*side,-.344,.135,.068,0xff9aab);
+    }
+    stroke([[-.142,-.37],[0,-.452],[.142,-.37]],.036);
 
     function relief(points,depth,bevel) {
       const shape = new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)));
@@ -80,20 +159,11 @@
         }
       }
     } else {
-      const points = Array.from({length:10},(_,i)=>{
-        const a=i*pi/5, r=i%2 ? .173 : .351;
-        return [r*Math.sin(a),r*Math.cos(a)];
-      });
+      const points = starShape(.351).map(v=>[v.x,v.y]);
       badge(points,0xa14f12,1,0,.45);
       badge(points,0xffe352,.83,.053,.45);
     }
-    k.finish(root);
-    const mesh = root.children[0];
-    mesh.castShadow = false;
-    root.userData.noCollider = mesh.userData.noCollider = true;
-    mesh.raycast = () => {};
-    kid.head.add(root);
-    return root;
+    return accessory(k,root,kid.head);
   }
 
   // A soft, texture-free falloff for gold pickups.
@@ -1251,5 +1321,5 @@
     step(start);
     return close;
   }
-  window.HomeRunArt = {kit, heroGear, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  window.HomeRunArt = {kit, heroGear, heroSuit, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

@@ -117,6 +117,11 @@ async function run(){
     await p.tap('#runHeroes button[data-hero="3"]')
     await p.tap('#runTrial')
     await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
+    await p.tap('#configBtn')
+    assert.match(await p.innerText('#runHeroProfile'),/星寶 · 無敵/)
+    assert.doesNotMatch(await p.textContent('#optionNote'),/少一條命/)
+    assert(await p.evaluate(()=>player.torso.getObjectByName('runHeroSuit')?.visible))
+    await p.tap('#resumeGame')
     // Exercise the full route using the normal movement, jump and stair
     // physics. Star Hero lets the test ignore the timing of ghost patrols.
     const trip=await p.evaluate(()=>{

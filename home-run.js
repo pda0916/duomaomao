@@ -25,6 +25,11 @@
       label.textContent=name+" "+hp+"/"+max;
       return;
     }
+    if(level.heroIndex===3){
+      label.classList.remove("gained");
+      label.textContent="掉落自動返回";
+      return;
+    }
     label.classList.toggle("gained",bonusFor>0);
     if(bonusFor>0)label.textContent=stars===total?"滿星！+1 命":"星星獎勵 +1 命";
     else label.textContent="再 "+(starsPerLife-(stars+credit)%starsPerLife)+" 星 +1 命";
@@ -38,46 +43,49 @@
     bonusLabel();
   }
   function outfit(slot){
-    const art=playerBook.readSlots()[slot]?.art;
+    const art=/^[0-2]$/.test(String(slot))?playerBook.readSlots()[slot]?.art:null;
+    level.slot=art?String(slot):"";
+    level.suit.usePaint(!!art);
     resetPaintSet(paintParts);
     if(art)for(const key of Object.keys(paintParts))applyPaintData(paintParts[key],art[key]);
   }
-  function help(box){
-    if(level.explore){
-      box.innerHTML='<div class="gameBrief"><b>我家 · 自由尋星</b><br>不限時，收齊 10 顆星就過關。拖曳畫面轉身，跳上家具或貼著邊緣按「爬」。<br>綠色箭頭指向附近的星星，點上方提示可開關。可以走別條路，也可以先去樓梯。<br>從上方踩掉幽靈，或繞過牠。被撞會少一條命，重生保留星星。試玩不影響正式進度。</div>';
-      const hero=runHeroes.list[level.heroIndex];
-      box.firstElementChild.append(document.createElement("br"),hero.name+" · "+hero.detail);
-      return;
-    }
-    if(level.trial){
-      box.innerHTML='<div class="gameBrief"><b>1-1　我家 · 橫向試玩</b><br>向右跑，上下推搖桿可走進前後兩條路。按跳躍再按一次就能二段跳。從上方踩小鬼，或繞到牠背後。<br>走進藍色風道會滑到客廳。沿途收集十顆星，跳落沙發上的金圈，彈起後往右推，碰到旗桿就過關。<br>這次試玩不會改變正式進度。</div>';
-      return;
-    }
-    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。'+(level.team?'<br>全隊同畫面，跑太遠會等隊友。隊友會互相推擠，星星和子彈先撿先得。':'')+'<br>每罐補 '+roundsPerRefill+' 發，剩餘子彈可累加並帶到下一關。輕點瞄準，滑動視角或閒置 2 秒回正。點按單發，按住發射鍵或 E 連發，拖曳發射鍵微調。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。連按兩次跳躍可二段跳，貼牆按「爬」後往上推。<br>跳起來落在床面才會彈，落在金圈彈得最高。彈起後推向旗桿。空中不能連跳，第一次碰桿就計分，最高 '+maxFlagScore+' 分。<br>每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，'+(level.team?'全隊命用完從第一關重來。':'命用完可從本關起點重玩，恢復 '+startingLives+' 條命。')+'</div>';
-    const hero=runHeroes.list[level.heroIndex],badge=document.createElement("b");
-    badge.textContent=hero.name+" · "+hero.skill+"　"+hero.detail;
-    badge.style.color=hero.accent;
-    box.firstElementChild.prepend(badge,document.createElement("br"));
-    const balance=document.createElement("b");
-    balance.textContent="累計 "+level.score+" 分　★ "+(level.credit+level.stars)%starsPerLife+" / "+starsPerLife;
-    box.firstElementChild.append(document.createElement("br"),balance);
+  function showHeroProfile(){
+    const hero=runHeroes.list[level.heroIndex],profile=$("runHeroProfile");
+    profile.hidden=false;
+    profile.style.setProperty("--accent",hero.accent);
+    profile.style.setProperty("--shade",hero.shade);
+    profile.innerHTML=runHeroes.portrait(level.heroIndex,"settings")+"<div><strong>"+hero.name+" · "+hero.skill+"</strong><small>"+hero.detail+"</small></div>";
     const slots=playerBook.readSlots();
     const options=[0,1,2].filter(i=>slots[i]?.art);
     if(!options.length)return;
     const label=document.createElement("label"),select=document.createElement("select");
     label.className="runPaint";
     label.textContent="角色彩繪";
-    select.add(new Option("小白人",""));
-    for(const i of options)select.add(new Option("造型 "+(i+1),String(i)));
-    select.value=String(level.slot??"");
+    select.add(new Option(hero.name+"原裝",""));
+    for(const i of options)select.add(new Option("彩繪 "+(i+1),String(i)));
+    select.value=level.slot;
     select.onchange=()=>{
       if(!level)return;
-      level.slot=select.value;
-      outfit(level.slot);
-      save({slot:level.slot});
+      outfit(select.value);
+      save({heroSlots:{...read().heroSlots,[level.heroIndex]:level.slot}});
     };
     label.append(select);
-    box.append(label);
+    profile.append(label);
+  }
+  function help(box){
+    showHeroProfile();
+    if(level.explore){
+      box.innerHTML='<div class="gameBrief"><b>我家 · 自由尋星</b><br>不限時，收齊 10 顆星就過關。拖曳畫面轉身，跳上家具或貼著邊緣按「爬」。<br>綠色箭頭指向附近的星星，點上方提示可開關。可以走別條路，也可以先去樓梯。<br>從上方踩掉幽靈，或繞過牠。'+(level.heroIndex===3?'星寶被撞不扣命。':'被撞會少一條命，重生保留星星。')+'試玩不影響正式進度。</div>';
+      return;
+    }
+    if(level.trial){
+      box.innerHTML='<div class="gameBrief"><b>1-1　我家 · 橫向試玩</b><br>向右跑，上下推搖桿可走進前後兩條路。按跳躍再按一次就能二段跳。從上方踩小鬼，或繞到牠背後。<br>走進藍色風道會滑到客廳。沿途收集十顆星，跳落沙發上的金圈，彈起後往右推，碰到旗桿就過關。<br>這次試玩不會改變正式進度。</div>';
+      return;
+    }
+    box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。'+(level.team?'<br>全隊同畫面，跑太遠會等隊友。隊友會互相推擠，星星和子彈先撿先得。':'')+'<br>每罐補 '+roundsPerRefill+' 發，剩餘子彈可累加並帶到下一關。輕點瞄準，滑動視角或閒置 2 秒回正。點按單發，按住發射鍵或 E 連發，拖曳發射鍵微調。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。'+(level.heroIndex===2?'連按三下可三段跳':'連按兩下可二段跳')+'，貼牆按「爬」後往上推。<br>跳起來落在床面才會彈，落在金圈彈得最高。彈起後推向旗桿。彈向旗桿後不能連跳，第一次碰桿就計分，最高 '+maxFlagScore+' 分。<br>'+(level.heroIndex===3?'碰到小鬼或魔王攻擊都不扣命。掉落會回到重生點，保留星星與子彈。':'每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，'+(level.team?'全隊命用完從第一關重來。':'命用完可從本關起點重玩，恢復 '+startingLives+' 條命。'))+'</div>';
+    const balance=document.createElement("b");
+    balance.textContent="累計 "+level.score+" 分　★ "+(level.credit+level.stars)%starsPerLife+" / "+starsPerLife;
+    box.firstElementChild.append(document.createElement("br"),balance);
   }
   function add(obj,x,y,z){
     obj.position.set(x,y,z);
@@ -2059,6 +2067,8 @@
     const root=new THREE.Group();
     root.name="home-run-"+number;
     const heroIndex=team?.heroIndex??runHeroes.index;
+    // The old single costume preference belonged to the original runner.
+    const profile=read(),slot=profile.heroSlots?.[heroIndex]??(heroIndex===0?profile.slot:"")??"";
     // Keep patrols, side paths and moving platforms on their original timing.
     level={root,previous,office,number,difficulty:number>10?number-1:number,carry,name,team,freePick,waiting:!!team,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
       // Old saves stored fractional seconds. Carry over the number players saw.
@@ -2066,7 +2076,7 @@
       ammo:Math.max(heroIndex===1?15:0,Number.isFinite(carry?.ammo)?Math.ceil(carry.ammo):0),
       shots:[],shotKills:0,fireAt:0,warningAt:0,airTime:0,
       lives:carry?.lives??startingLives,credit:carry?.credit??0,score:carry?.score??0,flagScore:0,pole:null,bonusFor:0,stomps:0,
-      treasure:false,checkpoint:office?[0,1,0]:[-3,3.42,26.1],at:0,shown:new Set(),slot:read().slot,tip:0};
+      treasure:false,checkpoint:office?[0,1,0]:[-3,3.42,26.1],at:0,shown:new Set(),slot:"",tip:0};
     level.trial=trial===true&&number===1&&!team;
     level.explore=explore;
     level.unarmed=explore&&heroIndex!==1;
@@ -2076,7 +2086,9 @@
     G.mode="adventure";G.phase="play";G.won=false;G.startTime=performance.now();
     G.hideDist=G.hideDistTarget=1.5;
     player.setGhost(false);playerHand.visible=false;
-    if(level.slot!==undefined&&level.slot!=="")outfit(level.slot);
+    level.suit=HomeRunArt.heroSuit(player,heroIndex);
+    outfit(slot);
+    $("runHeroFace").innerHTML=runHeroes.portrait(heroIndex,"hud");
     level.gear=HomeRunArt.heroGear(player,heroIndex);
     spawn();
     menuMini.group.visible=false;
@@ -3472,6 +3484,10 @@
     r.root.add(r.blaster); // Dispose the gun with its own level, never with the shared player.
     if(r.scarf)r.root.add(r.scarf);
     if(r.gear)r.root.add(r.gear);
+    if(r.suit){r.suit.usePaint(true);r.root.add(r.suit.badge)}
+    $("runHeroProfile").hidden=true;
+    $("runHeroProfile").replaceChildren();
+    $("runHeroFace").replaceChildren();
     clearLoss(r);
     const button=$("btnAction");
     button.replaceChildren(...r.oldButton.nodes);

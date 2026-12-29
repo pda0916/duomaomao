@@ -132,11 +132,15 @@ async function checkHeroes(a,b){
     const peer=scene.getObjectByName('run-friend-'+other.id)
     // Compare the actual headgear, not just two identical roster snapshots.
     const gear=model=>model.getObjectByName('runHeroGear')?.children[0]?.geometry.attributes.position.count
-    return {role:r.heroIndex,seat:r.team.heroIndex,mine:gear(player.head),peer:gear(peer)}
+    const suit=model=>model.getObjectByName('runHeroSuit')?.parent.material.color.getHexString()
+    return {role:r.heroIndex,seat:r.team.heroIndex,mine:gear(player.head),peer:gear(peer),
+      suit:suit(player.group),peerSuit:suit(peer)}
   })))
   assert.deepEqual([host.role,host.seat,guest.role,guest.seat],[3,3,2,2])
   assert(host.mine>0&&guest.mine>0&&host.mine!==guest.mine)
   assert.deepEqual([host.peer,guest.peer],[guest.mine,host.mine])
+  assert(host.suit&&guest.suit&&host.suit!==guest.suit)
+  assert.deepEqual([host.peerSuit,guest.peerSuit],[guest.suit,host.suit])
 }
 
 async function forward(p){

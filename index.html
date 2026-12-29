@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-448" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-449" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-448">
+<meta name="build-version" content="1219-449">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-448","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-449","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-448").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-449").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -742,6 +742,7 @@ if(navigator.onLine!==false){
 <div id="optionScroll">
 <h2 id="optionTitle">已暫停</h2>
 <p id="connectionInfo" hidden></p>
+<div id="runHeroProfile" hidden></div>
 <label>搖桿大小<input id="joySize" type="range" min="70" max="135" step="5"><output id="joyPct"></output></label>
 <label>按鈕大小<input id="keySize" type="range" min="80" max="125" step="5"><output id="keyPct"></output></label>
 <div id="waterControls">
@@ -974,7 +975,7 @@ body.fighting.preparing #hud:not(.battleOut) #aimGuide{
   <div id="readyCount" role="status" aria-atomic="true"><b id="readySeconds"></b><span id="readyLabel">備戰倒數</span></div>
   <div id="runHUD" hidden>
     <div class="runLevel"><b>1-1</b> 我家</div>
-    <div id="runHearts" role="status" aria-label="剩餘 3 條命"><span aria-hidden="true">♥</span><b id="runLives">3 命</b></div>
+    <div id="runHearts" role="status" aria-label="剩餘 3 條命"><span id="runHeroFace" aria-hidden="true"></span><b id="runLives">3 命</b></div>
     <div id="runStars"><span aria-hidden="true">★</span> <b id="starCount">0 / 10</b></div>
     <div id="runBonus"></div><div id="runTeamInfo" hidden></div>
     <button id="starGuide" type="button" hidden aria-pressed="true" aria-label="顯示星星路線">
@@ -1494,9 +1495,9 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
     </div>
     <article class="gameBrief">
       <div class="gameGoal"><b>★ 收集星星</b><span>跳上終點旗桿過關</span></div>
-      <dl><dt>跳躍</dt><dd>連按兩下二段跳，貼牆按爬</dd>
+      <dl><dt>跳躍</dt><dd id="runJumpRule">連按兩下二段跳，貼牆按爬</dd>
       <dt>射擊</dt><dd>每罐 30 發，按住連射，剩彈可跨關</dd>
-      <dt>加命</dt><dd>每 20 顆星或 1 萬分加 1 命</dd></dl>
+      <dt id="runLifeTitle">加命</dt><dd id="runLifeRule">每 20 顆星或 1 萬分加 1 命</dd></dl>
       <details><summary>闖關技巧</summary><dl>
       <dt>小鬼</dt><dd>綠鬼會跳、藍鬼會飛、黃鬼衝刺、紅鬼發射火球。紫鬼要打 3 下。</dd>
       <dt>浮板</dt><dd>綠板上下移動，橙板踩上 2 秒後消失。雙箭頭指示移動方向。</dd>
@@ -1634,7 +1635,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-448</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-449</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -2351,7 +2352,8 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   box-sizing:border-box;padding:0 10px;gap:5px;white-space:nowrap;background:#161b35e8;border:1px solid #ffffff37;border-radius:16px;
   box-shadow:0 2px 5px #160b2626;font-size:clamp(14px,3.8vw,17px);line-height:1}
 #runHearts{left:11px;font-variant-numeric:tabular-nums}
-#runHearts span{color:#ff5268;font-size:1.3em;-webkit-text-stroke:.6px #ffedeb}
+#runHeroFace{display:flex;align-items:center;margin:0 -3px 0 -6px}
+#runHeroFace svg{width:30px;height:24px}
 #runBonus{left:52%;transform:translateX(-50%);font-size:clamp(12px,3.25vw,15px);color:#ffe4a1}
 #runBonus.gained{background:#006e5e;color:white;border-color:#8affd5}
 #runBonus.bossMeter{background:linear-gradient(90deg,#ad253c var(--hp),#301e34 var(--hp));border-color:#ffb487;color:white;font-variant-numeric:tabular-nums;font-size:clamp(11px,3.3vw,15px);padding:0 8px}
@@ -2627,8 +2629,14 @@ body.homeRun #hud #btnAction b{pointer-events:none}
 body.homeRun #hud #btnAction svg{width:59%;height:29%;pointer-events:none;filter:drop-shadow(0 1px 1px #00235488)}
 @media(max-height:580px){body.homeRun #hud #btnAction{width:72px;height:72px;right:calc(42px + env(safe-area-inset-right,0px))}}
 @media(max-width:425px){#runHUD .runLevel{font-size:clamp(12px,3.7vw,15px);padding:8px;left:7px}#runHUD .runLevel b{margin-right:1px}}
-#optionNote .runPaint{display:flex;align-items:center;justify-content:space-between;color:white;margin-top:10px}
-#optionNote .runPaint select{color:white;background:#283557;border-radius:12px;padding:8px;font:inherit}
+#runHeroProfile:not([hidden]){display:grid;grid-template-columns:52px 1fr;gap:6px 9px;align-items:center;
+  border-radius:15px;border:1px solid var(--accent);padding:9px;background:linear-gradient(105deg,var(--shade) -65%,#141c32 55%);margin:9px 0}
+#runHeroProfile svg{width:100%;height:48px}
+#runHeroProfile strong{display:block;font-size:16px;color:var(--accent)}
+#runHeroProfile small{font-size:13px;color:#f0f6ff;line-height:1.45;display:block;margin-top:3px}
+#options #optionScroll .runPaint{display:flex;align-items:center;justify-content:space-between;grid-column:1/-1;
+  margin:0;border-top:1px solid #ffffff26;padding:6px 0 0;color:#fff;font-size:14px}
+#runHeroProfile .runPaint select{color:white;background:#283557;border-radius:10px;padding:6px 9px;font:inherit;min-height:38px}
 @media(max-width:350px){#runHUD .runLevel,#runStars{padding:8px 10px}#runTip{font-size:12px}}
 @media(max-width:480px){#runHUD .runLevel{font-size:clamp(11px,3.3vw,15px);padding-inline:5px;left:6px;max-width:35vw}}
 @media(min-width:800px){#gameShelf #adventureEntry{display:grid;grid-template-columns:38% auto;grid-template-rows:1fr 1fr;column-gap:10px;row-gap:4px}
@@ -13269,7 +13277,7 @@ function makeKid(opts){
     kidObj.style=styleName;
     fitLook();
   }
-  var kidObj={ group:g, body:body, head:head, armL:armL, armR:armR, legL:legL, legR:legR, tail:tail, ghost:ghost, setGhost:setGhost,
+  var kidObj={ group:g, body:body, head:head, torso:torso, armL:armL, armR:armR, legL:legL, legR:legR, tail:tail, ghost:ghost, setGhost:setGhost,
            style:"U", setStyle:setStyle, fitLook, refreshFace };
   if(opts.style==="X") setStyle("X"); else if(cartoonMode) fitLook();
   setGhost(!!opts.ghost);
@@ -24547,7 +24555,7 @@ window.runHeroes=(()=>{
     {name:"星寶",skill:"無敵",detail:"被打不扣命，掉落會回到重生點",accent:"#ffbedb",shade:"#bc3976",rim:"#f76199"}
   ];
   const cards=$("runHeroCards"),skill=$("runHeroSkill");
-  function portrait(h,i){
+  function portrait(h,i,scope="card"){
     const ears=i===1?'<path d="M14 30 13 6Q14 3 17 5L34 17M46 17 63 5Q66 3 67 6L66 30" fill="#ff993a" stroke="#ffcc71" stroke-width="2"/><path d="m18 21-1-10 10 7m35 3 1-10-10 7" fill="#ffafab"/>':
       i===2?'<g fill="#faf6ff" stroke="#bb89ff" stroke-width="2"><ellipse cx="29" cy="13" rx="6" ry="13" transform="rotate(-20 29 13)"/><ellipse cx="51" cy="13" rx="6" ry="13" transform="rotate(20 51 13)"/></g><path d="m28 9 3 9m21-9-3 9" stroke="#ffaed8" stroke-width="4" stroke-linecap="round"/>':"";
     const badge=i===3?'<path d="m22 7 10 6 8-11 8 11 10-6-3 15H25Z" fill="#ffc433" stroke="#fff3ad" stroke-width="2"/><path d="m40 9 5 6-5 5-5-5Z" fill="#fa2a7f"/>':
@@ -24555,10 +24563,10 @@ window.runHeroes=(()=>{
       "";
     const eyes=i===1?'<path d="m47 36 6 2-6 2" stroke="#20213f" stroke-width="3" fill="none" stroke-linecap="round"/>':'<ellipse cx="49" cy="38" rx="3" ry="4.5" fill="#20213f"/><circle cx="50" cy="36" r="1" fill="white"/>';
     return `<svg viewBox="0 0 80 62" aria-hidden="true" focusable="false">
-      <defs><radialGradient id="heroSkin${i}" cx=".4" cy=".28" r=".75"><stop stop-color="white"/><stop offset=".64" stop-color="#f1f6ff"/><stop offset="1" stop-color="#b0c0e2"/></radialGradient></defs>
+      <defs><radialGradient id="heroSkin${scope}${i}" cx=".4" cy=".28" r=".75"><stop stop-color="white"/><stop offset=".64" stop-color="#f1f6ff"/><stop offset="1" stop-color="#b0c0e2"/></radialGradient></defs>
       <path d="m8 29 2 5 4 2-4 1-2 5-1-5-5-1 5-2Zm62 12 1 3 4 1-4 1-1 4-1-4-4-1 4-1Z" fill="${h.accent}"/>
       <g transform="translate(0 ${i===2?4:0})"><path d="M20 61Q22 48 40 48T60 61Z" fill="${h.rim}"/>
-      ${ears}<ellipse cx="40" cy="34" rx="23" ry="21" fill="url(#heroSkin${i})"/>
+      ${ears}<ellipse cx="40" cy="34" rx="23" ry="21" fill="url(#heroSkin${scope}${i})"/>
       <path d="M16 31Q22 8 40 9Q59 8 64 31Q41 22 16 31Z" fill="${h.rim}"/>
       <path d="M17 29Q40 21 63 29" fill="none" stroke="${h.accent}" stroke-width="3"/>
       ${badge}<ellipse cx="31" cy="38" rx="3" ry="4.5" fill="#20213f"/><circle cx="32" cy="36" r="1" fill="white"/>${eyes}
@@ -24586,6 +24594,9 @@ window.runHeroes=(()=>{
     const h=list[index],title=document.createElement("b");
     skill.style.setProperty("--accent",h.accent);
     title.textContent=h.skill;skill.replaceChildren(title,h.detail);
+    $("runJumpRule").textContent=index===2?"連按三下三段跳，貼牆按爬":"連按兩下二段跳，貼牆按爬";
+    $("runLifeTitle").textContent=index===3?"無敵":"加命";
+    $("runLifeRule").textContent=index===3?"掉落回重生點，星星和子彈保留":"每 20 顆星或 1 萬分加 1 命";
   }
   function refresh(){
     const next="homeRun.hero."+runSoloData.name;
@@ -24598,7 +24609,7 @@ window.runHeroes=(()=>{
     render();
   }
   refresh();
-  return {list,refresh,get index(){return index}};
+  return {list,refresh,portrait:(i,scope)=>portrait(list[i],i,scope),get index(){return index}};
 })();
 function updateRunBadge(){
   const {courses,last,total,startingLives,read,progress}=runSoloData;
@@ -24643,7 +24654,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-448";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-449";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -30028,7 +30039,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-448）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-449）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -37445,16 +37456,16 @@ if(homeExplorePreview||new URLSearchParams(location.search).get("homeTrial")==="
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-448" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-448" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-448" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-448" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-448">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-448" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-448" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-448" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-449" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-449" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-449" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-449" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-449">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-449" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-449" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-449" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-448" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-449" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -37463,7 +37474,7 @@ if(homeExplorePreview||new URLSearchParams(location.search).get("homeTrial")==="
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-448";
+  var BUILD="1219-449";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

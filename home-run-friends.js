@@ -49,7 +49,7 @@
     r.freeFlight=true;
   }
 
-  function makeTag(color){
+  function makeTag(color,invincible){
     const canvas=document.createElement("canvas");
     canvas.width=320;canvas.height=64;
     const ctx=canvas.getContext("2d"),map=new THREE.CanvasTexture(canvas);
@@ -71,7 +71,7 @@
       ctx.lineWidth=3;ctx.strokeStyle=color;ctx.stroke();
       ctx.textBaseline="middle";
       ctx.fillStyle="white";ctx.fillText(title,left+16,34,w);
-      ctx.fillStyle=color;ctx.fillText(lives+"命",left+27+w,34,66);
+      ctx.fillStyle=color;ctx.fillText(invincible?"無敵":lives+"命",left+27+w,34,66);
       map.needsUpdate=true;
     }
     // Sprite geometry is shared by THREE. Only our own canvas and material
@@ -88,12 +88,13 @@
 
     function add(person,color){
       const kid=makeKid({skin:0xffffff,body:0xffffff,pants:0xffffff,scale:size});
-      const gun=HomeRunArt.blaster(),bolt=HomeRunArt.waterBolt(),tag=makeTag(color);
+      const gun=HomeRunArt.blaster(),bolt=HomeRunArt.waterBolt(),tag=makeTag(color,person.hero===3);
       const g=kid.group;
       g.name="run-friend-"+person.id;
       // The roster locks at start. Attach once so both fading and disposal
       // include the headgear without changing moves or hit volumes.
       HomeRunArt.heroGear(kid,person.hero??0);
+      HomeRunArt.heroSuit(kid,person.hero??0);
       kid.armL.add(gun);
       gun.position.y=-.49;
       const materials=new Set(),owned=new Set();
