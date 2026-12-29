@@ -37581,9 +37581,9 @@ const runPreview=homeStarPreview||homeExplorePreview||new URLSearchParams(locati
 if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.whenReady(()=>{
  if(assetBoot.invite||pcSession||mp.roomCode)return
  if(homeStarPreview){
-   $("runTrial").querySelector("span").textContent="我家　·　星光密道"
-   $("runTrial").querySelector("strong").textContent="單人試玩　›"
-   $("runTrial").querySelector("small").textContent="收集 20 顆星 · 不存檔"
+   $("runTrial").querySelector("span").textContent="我家・星光密道"
+   $("runTrial").querySelector("strong").textContent="單人試玩 ›"
+   $("runTrial").querySelector("small").textContent="20 顆星 · 不存檔"
  }else if(homeExplorePreview){
    $("runTrial").querySelector("span").textContent="我家　·　自由尋星"
    $("runTrial").querySelector("strong").textContent="開始探索　›"
