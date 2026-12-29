@@ -544,24 +544,9 @@
     };
   }
 
-  // 各關的道具跟隨人物，但不掛在 body 下。爬牆與碰撞會走訪 body
-  // 所有可見網格，翅膀、磁鐵、飛鞋的尺寸不該影響玩家能不能穿過門。
-  function runnerFX(r,kid){
-    const rig=new T.Group(),coat=new T.Group();
-    rig.name="runPowerGear";rig.userData.noCollider=true;
-    kid.group.add(rig);rig.add(coat);
-    const ice=0x59dcff,snow=0xfffdf5,ink=0x233665,red=0xff4148;
-    const add=(k,parent,name)=>{
-      const g=accessory(k,new T.Group(),parent);
-      g.name=name;g.visible=false;
-      return g;
-    };
-    function sidePair(k,name){
-      const left=add(k,coat,name),right=left.clone();
-      right.children[0].raycast=left.children[0].raycast;
-      coat.add(right);
-      return [left,right];
-    }
+  // Dropped gear and worn gear use the same silhouettes and trim.
+  function flightWing(){
+    const ice=0x59dcff,snow=0xfffdf5;
     // Swept, overlapping feathers with a dark leading edge and a gold pin.
     const feather=new T.Shape();
     feather.moveTo(0,0);
@@ -577,8 +562,97 @@
     }
     wing.add(new T.SphereGeometry(.116,10,6).scale(1,1,1.33),gold,0,0,-.018);
     wing.add(new T.OctahedronGeometry(.081),0x3a98fc,0,0,-.137);
-    const wings=sidePair(wing,"runFlightWing");
+    return wing;
+  }
+  function horseshoeMagnet(){
+    const ice=0x59dcff,snow=0xfffdf5,red=0xff4148;
+    const magnet=kit();
+    magnet.add(new T.TorusGeometry(.117,.052,8,18,pi),red,0,.022,0);
+    for(const s of [-1,1]){
+      magnet.cylinder(red,s*.117,-.027,0,.052,.102);
+      magnet.cylinder(snow,s*.117,-.077,0,.054,.023);
+      magnet.cylinder(ice,s*.117,-.117,0,.052,.066);
+      magnet.box(gold,s*.225,.022,0,.034,.105,.034,.012);
+      magnet.box(gold,s*.225,.022,0,.096,.033,.034,.012);
+    }
+    return magnet;
+  }
+  function stopwatch(){
+    const ice=0x59dcff,snow=0xfffdf5,ink=0x233665,red=0xff4148;
+    const watch=kit();
+    watch.cylinder(gold,0,.198,0,.05,.069);
+    watch.cylinder(ink,0,.239,0,.047,.024);
+    for(const s of [-1,1])
+      watch.add(new T.CylinderGeometry(.03,.024,.066,10).rotateZ(-s*.78),honey,s*.144,.146,0);
+    watch.add(new T.CylinderGeometry(.188,.188,.065,24).rotateX(pi/2),honey,0,0,0);
+    watch.add(new T.CylinderGeometry(.158,.158,.073,24).rotateX(pi/2),ice,0,0,0);
+    watch.add(new T.CylinderGeometry(.129,.129,.083,24).rotateX(pi/2),snow,0,0,0);
+    for(let i=0;i<12;i++){
+      const a=pi*i/6;
+      watch.add(new T.BoxGeometry(.012,i%3?.014:.026,.088).rotateZ(a),ink,-.109*Math.sin(a),.109*Math.cos(a),0);
+    }
+    watch.add(new T.BoxGeometry(.022,.092,.095).rotateZ(-.8),ink,.031,.031,0);
+    watch.add(new T.BoxGeometry(.025,.077,.095).rotateZ(1.05),ink,-.028,.016,0);
+    watch.add(new T.SphereGeometry(.035,8,6).scale(1,1,1.7),red,0,0,0);
+    return watch;
+  }
 
+  // The outer group owns camera-facing motion and near-camera scaling.
+  // Keep the inner model centred on the existing pickup trigger.
+  function pickupModel(kind,gun){
+    const root=new T.Group();
+    root.name="runPickup-"+kind;
+    root.userData.noCollider=true;
+    if(kind==="water"){
+      // Share only the casing. No muzzle effects or firing state on a drop.
+      const shell=gun.children[0].clone();
+      shell.scale.setScalar(.56);
+      shell.rotation.set(0,1.24,.2,"ZXY");
+      shell.position.set(0,-.144,-.198).multiplyScalar(.56).applyQuaternion(shell.quaternion);
+      root.add(shell);
+    }else if(kind==="wings"){
+      const right=flightWing().finish(new T.Group()).children[0],left=right.clone();
+      for(const [mesh,s] of [[right,1],[left,-1]]){
+        mesh.position.set(s*.051,-.033,0);
+        mesh.scale.set(.40*s,.45,-.45);
+        mesh.rotation.z=s*.11;
+        root.add(mesh);
+      }
+    }else if(kind==="magnet"||kind==="freeze"){
+      const magnet=kind==="magnet";
+      const mesh=(magnet?horseshoeMagnet():stopwatch()).finish(root).children[0];
+      mesh.scale.setScalar(magnet?1.14:1.04);
+      mesh.position.y=magnet?-.018:-.032;
+      mesh.rotation.z=magnet?-.31:-.16;
+    }else{
+      root.add(createSupplyModel({shield:0,speed:1,life:4}[kind]));
+    }
+    for(const mesh of root.children){
+      mesh.castShadow=mesh.receiveShadow=false;
+      mesh.userData.noCollider=true;
+      mesh.raycast=()=>{};
+    }
+    return root;
+  }
+
+  // 各關的道具跟隨人物，但不掛在 body 下。爬牆與碰撞會走訪 body
+  // 所有可見網格，翅膀、磁鐵、飛鞋的尺寸不該影響玩家能不能穿過門。
+  function runnerFX(r,kid){
+    const rig=new T.Group(),coat=new T.Group();
+    rig.name="runPowerGear";rig.userData.noCollider=true;
+    kid.group.add(rig);rig.add(coat);
+    const add=(k,parent,name)=>{
+      const g=accessory(k,new T.Group(),parent);
+      g.name=name;g.visible=false;
+      return g;
+    };
+    function sidePair(k,name){
+      const left=add(k,coat,name),right=left.clone();
+      right.children[0].raycast=left.children[0].raycast;
+      coat.add(right);
+      return [left,right];
+    }
+    const wings=sidePair(flightWing(),"runFlightWing");
     const boot=kit();
     boot.box(0xe2401d,0,.095,.029,.208,.183,.306,.051);
     boot.box(ivory,0,.036,.024,.216,.067,.33,.028);
@@ -596,26 +670,8 @@
       const heel=m.position.y-m.geometry.parameters.height/2-m.geometry.parameters.radius;
       boots[i].children[0].position.y=heel;
     }
-
-    const magnet=kit();
-    magnet.add(new T.TorusGeometry(.117,.052,8,18,pi),red,0,.022,0);
-    for(const s of [-1,1]){
-      magnet.cylinder(red,s*.117,-.027,0,.052,.102);
-      magnet.cylinder(snow,s*.117,-.077,0,.054,.023);
-      magnet.cylinder(ice,s*.117,-.117,0,.052,.066);
-      magnet.box(gold,s*.225,.022,0,.034,.105,.034,.012);
-      magnet.box(gold,s*.225,.022,0,.096,.033,.034,.012);
-    }
-    const horseshoe=add(magnet,coat,"runMagnet");
-    const watch=kit();
-    watch.cylinder(gold,0,.198,0,.05,.069);
-    watch.add(new T.CylinderGeometry(.188,.188,.065,24).rotateX(pi/2),honey,0,0,0);
-    watch.add(new T.CylinderGeometry(.158,.158,.073,24).rotateX(pi/2),ice,0,0,0);
-    watch.add(new T.CylinderGeometry(.129,.129,.083,24).rotateX(pi/2),snow,0,0,0);
-    watch.box(ink,0,.044,0,.028,.115,.095);
-    watch.box(ink,.035,0,0,.093,.029,.095);
-    watch.add(new T.SphereGeometry(.035,8,6).scale(1,1,1.7),red,0,0,0);
-    const clock=add(watch,coat,"runFreezeClock");
+    const horseshoe=add(horseshoeMagnet(),coat,"runMagnet");
+    const clock=add(stopwatch(),coat,"runFreezeClock");
     // A transparent rim leaves the face, clothing and aim line unobstructed.
     const shield=new T.Mesh(new T.SphereGeometry(.947,24,14),new T.ShaderMaterial({
       transparent:true,depthWrite:false,
@@ -2882,5 +2938,5 @@
     };
     return root;
   }
-  window.HomeRunArt = {kit, guardian, heroGear, heroSuit, runnerFX, relicNames, relic, landmarkLight, junction, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  window.HomeRunArt = {kit, guardian, heroGear, heroSuit, runnerFX, pickupModel, relicNames, relic, landmarkLight, junction, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

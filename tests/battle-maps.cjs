@@ -252,7 +252,7 @@ async function scenario({a,b,both,send,epoch,pages}){
     const [local,remote]=await both('gear')
     assert.deepEqual(local,remote)
     assert.equal(local.gun,7)
-    assert.equal(local.shield,10200)
+    assert.equal(local.shield,30200)
     assert(local.slot>0&&local.cooldown>=20200&&local.cooldown<=30200,JSON.stringify(local))
     console.log('PASS',id,name,'solo 4v4, classic exclusion, lobby, multiplayer 2v2, paths, pickups, rejoin data')
   }

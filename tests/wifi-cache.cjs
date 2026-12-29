@@ -23,7 +23,9 @@ async function main() {
     files.set(prefix + name, body);
   }
   let source = "snapshot", inviteRequests = 0;
-  let fieldRequests=0,otherMaps=0;
+  let fieldRequests=0;
+  const expectedMaps=fs.readdirSync(path.join(__dirname,"../assets")).filter(name=>/\.(bin|pack)$/.test(name)).sort();
+  const completedMaps=[];
   const offsets=[];
   const server = http.createServer((req, res) => {
     let {pathname, searchParams} = new URL(req.url, "http://127.0.0.1");
@@ -46,11 +48,11 @@ async function main() {
         res.write(data.subarray(start,fieldRequests*1024*1024));
         return;
       }
-      otherMaps++;
+      completedMaps.push("harbor.bin");
       return res.end(data.subarray(start));
     }
     if(/^assets\/[a-z0-9]+\.(bin|pack)$/.test(pathname.slice(prefix.length))){
-      otherMaps++;
+      completedMaps.push(path.basename(pathname));
       return res.writeHead(200,{"Content-Type":"application/octet-stream","Cache-Control":"no-store"})
         .end(fs.readFileSync(path.join(__dirname,"..",pathname.slice(prefix.length))));
     }
@@ -109,7 +111,7 @@ async function main() {
     const query = "?v=" + encodeURIComponent(build);
     const complete=tab=>tab.waitForFunction(()=>window.assetBoot?.ready&&!document.getElementById("bootCover"),
       null,{timeout:90000,polling:200}).catch(async error=>{
-        console.error("startup",offsets,otherMaps,errors.slice(0,2),await tab.locator("#bootCover").allTextContents());
+        console.error("startup",offsets,completedMaps.length,errors.slice(0,2),await tab.locator("#bootCover").allTextContents());
         throw error;
       });
     // waitForFunction treats returned Promise objects as a truthy predicate in
@@ -147,7 +149,7 @@ async function main() {
     assert.equal(fieldRequests,3);
     assert.equal(offsets[0],0);
     assert(offsets.slice(1).every((start,i)=>start>offsets[i]),JSON.stringify(offsets));
-    assert.equal(otherMaps,40);
+    assert.deepEqual(completedMaps.slice().sort(),expectedMaps,"each map, lighting, audio and surface file once");
     assert.equal(await page.evaluate(()=>GameAssets.finishes.ids.length),20);
     console.log("PASS automatic startup, reload and network resume at",offsets);
     await eventually(()=>page.evaluate(()=>window.WifiOffline?.ready()),50000,"Offline game unavailable");
@@ -165,7 +167,7 @@ async function main() {
     assert.equal(same.headers()["x-wifi-source"], "snapshot");
     assert.equal(same.fromServiceWorker(), true);
     await complete(page);
-    assert.equal(otherMaps,40,"reopening the lobby must reuse maps, probes, audio and surfaces");
+    assert.deepEqual(completedMaps.slice().sort(),expectedMaps,"reopening the lobby must reuse maps, probes, audio and surfaces");
     const online = await page.goto(root + query, {timeout:90000});
     assert.equal(online.headers()["x-wifi-source"], "live");
     assert.equal(online.fromServiceWorker(), true);

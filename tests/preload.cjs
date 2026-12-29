@@ -77,7 +77,7 @@ async function inspect(){
     check(activeStation===initial&&currentBase===shared&&MESH_COLLIDERS===colliders,'preload switched maps')
     check(localStorage.soloBattleMap===saved,'preload changed map preference')
     check(duelWeapons.slice(1).every(w=>w.model&&w.jet),'gun or water geometry not ready')
-    check([0,1,2,4,5,10,11,12,13,14,15].every(k=>powerMaps.has(k)),'missing power textures')
+    check([0,1,2,3,4,5].every(k=>powerMaps.has(k)&&supplyModels.has(k)),'missing power models or pickup effects')
 
     $('soloSize').value='2'
     const prepared=plannedField.root.children.slice()

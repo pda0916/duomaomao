@@ -182,15 +182,19 @@ async function checkBranches(p,shot){
     }
     window.standOn=v=>set(v)
     set([-2.1,0,-3.92]);HomeRun.resolvePickup('star',6,true)
+    // Isolate the fatal contact from the randomly placed magnet and shield.
+    // A star at the ghost's feet can still be picked up on the contact frame.
     const old=r.stars
-    r.lives=1;r.immunity=0
+    r.lives=1;r.immunity=r.shieldUntil=r.magnetUntil=r.freezeUntil=0
     for(let i=0;i<30&&!r.loss;i++){
       const ghost=r.foes[0].obj.position
       playerPos.copy(ghost);playerPos.y-=.12
       G.grounded=true;G.vy=0;r.prevY=playerPos.y;framesFor(1)
     }
+    const atContact=r.stars
+    if(atContact<old||!r.loss)throw Error('failed ghost contact')
     framesFor(100)
-    return [G.phase,G.won,ctl.count,old,r.stars,$("btnAgain").textContent]
+    return [G.phase,G.won,ctl.count,atContact,r.stars,$("btnAgain").textContent]
   })
   assert.deepEqual(state,['end',false,1,state[3],state[3],'繼續本關'])
   await p.tap('#btnAgain')
@@ -234,7 +238,7 @@ async function checkBranches(p,shot){
   await p.evaluate(()=>framesFor(15))
   await p.evaluate(()=>{
     const r=runState()
-    if(r.number!==3||r.magnetUntil<13||runSoloData.progress().n!==3)throw Error('second exit / bonus '+JSON.stringify([r.number,r.magnetUntil,playerPos.toArray(),r.junction?.landed]))
+    if(r.number!==3||r.magnetUntil!==45||runSoloData.progress().n!==3)throw Error('second exit / bonus '+JSON.stringify([r.number,r.magnetUntil,playerPos.toArray(),r.junction?.landed]))
     goMenu()
   })
   await p.tap('#runContinue')
@@ -338,6 +342,11 @@ async function run(){
           check(r.spots.every(([,a,b,c],k)=>i===k||Math.hypot(x-a,y-b,z-c)>.9),'duplicate position '+name)
         }
         check(r.trail.visible&&$('starGuide').getAttribute('aria-pressed')==='true'&&r.pickups.length===6,'default guide / item count')
+        for(const {obj,kind} of r.pickups){
+          const extent=new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3())
+          check(obj.name==='runPickup-'+kind&&obj.children.every(m=>m.isMesh&&m.userData.noCollider)&&
+            Math.min(...extent.toArray())>.025,'missing solid pickup '+kind)
+        }
         const half=[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10][n]
         check(r.foes.length===half*2&&runPatrolLabel(n).includes(half*2+' 隻小鬼'),'patrol count '+r.foes.length)
         for(const [i,f] of r.foes.entries()){
@@ -401,7 +410,7 @@ async function run(){
         for(const [i,a] of r.ammoSpots.entries()){
           const before=r.ammo,already=r.pickups[i].taken
           stand(...a);check(r.pickups[i].taken,'missing item '+i+' '+a)
-          const kind=r.powerKinds[i],t={shield:10,speed:10,magnet:15,wings:8,freeze:5}[kind]
+          const kind=r.powerKinds[i],t={shield:30,speed:30,magnet:45,wings:24,freeze:15}[kind]
           if(kind==='water'){
             check(r.ammo===before+(already?0:60)&&r.counter.textContent===r.ammo+' 發','water gun reload '+r.ammo)
             const loaded=r.ammo
@@ -412,7 +421,7 @@ async function run(){
         check(!r.unarmed&&r.ammo>=120&&r.wingsUntil>r.time,'water / flight')
         stand(...r.chest.position.toArray());check(r.treasure,'missing chest')
         // End any timed pickup before testing each star's own contact area.
-        r.time+=16;framesFor(2)
+        r.time+=46;framesFor(2)
         for(const i of [6,1,9,3,8,7,0,5,4,2,19,13,16,14,10,18,17,15,11,12]){
           const [name,x,y,z]=r.spots[i]
           if(!r.items[i].taken)stand(x,y,z)

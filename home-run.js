@@ -2600,7 +2600,7 @@
         lose(r,p);
     }
     function tick(r,dt){
-      r.immunity=Math.max(0,r.immunity-dt);
+      r.immunity=Math.max(0,r.immunity-dt,(r.shieldUntil??0)-r.time);
       const now=clock(r),frozen=now<r.freezeUntil;
       // A phone may skip patrol ticks while respawning. Only freeze the
       // overlap, including the partial step on which the clock expires.
@@ -2701,28 +2701,14 @@
     tip("穿過"+r.doorName,1.2);
   }
   const powers={
-    shield:["無敵盾牌",10,"#2ca8f5","M12 2 21 6V12Q20 19 12 23Q4 19 3 12V6Z M8 12l3 3 5-6"],
-    speed:["加速鞋",10,"#e67712","M2 6L8 12 2 18 M10 5L17 12 10 19 M18 6L23 12 18 18"],
-    magnet:["磁鐵",15,"#dd3761","M4 4V13A8 8 0 0 0 20 13V4H15V13A3 3 0 0 1 9 13V4Z M4 8H9 M15 8H20"],
-    wings:["飛行",8,"#8643da","M11 20Q2 17 2 4Q14 8 11 20 M13 20Q22 17 22 4Q10 8 13 20 M5 12L10 15 M19 12L14 15"],
-    freeze:["時間停止",5,"#1768c9","M12 4A9 9 0 1 1 11.99 4 M10 1H14 M12 8V13L16 15"],
-    life:["愛心",0,"#ef4676","M12 21Q-3 10 4 5Q8 2 12 7Q16 2 20 5Q27 10 12 21Z"],
-    water:["水槍",0,"#008bac","M2 7H19V15H11L9 21H4L6 15H2Z M20 10H23V13H20 M6 4H14V7 M5 11H10"]
+    shield:["無敵盾牌",30],
+    speed:["加速鞋",30],
+    magnet:["磁鐵",45],
+    wings:["飛行",24],
+    freeze:["時間停止",15],
+    life:["愛心",0],
+    water:["水槍",0]
   };
-  function powerToken(kind){
-    const [, ,color,path]=powers[kind];
-    const map=canvasTex(128,128,c=>{
-      c.scale(4,4);c.translate(4,4);
-      const g=c.createLinearGradient(0,-3,0,27);
-      g.addColorStop(0,"#fff");g.addColorStop(.3,color);g.addColorStop(1,"#142451");
-      c.beginPath();c.arc(12,12,14,0,Math.PI*2);
-      c.fillStyle=g;c.fill();c.strokeStyle="#fff";c.lineWidth=1.2;c.stroke();
-      c.lineJoin=c.lineCap="round";c.lineWidth=2.2;
-      c.stroke(new Path2D(path));
-    });
-    return new THREE.Mesh(new THREE.PlaneGeometry(.46,.46),
-      new THREE.MeshBasicMaterial({map,transparent:true,toneMapped:false,depthWrite:false}));
-  }
   // Flood the same walkable floor the route guide uses. Choose separated
   // pickups only in the component reachable from the starting area.
   function floorChoices(r){
@@ -3818,7 +3804,7 @@
       Object.assign(r.follow,{x,y:y+.5,z:z-1.2,angle:.52});
     }
     r.ring.visible=false;r.shadow.position.copy(playerPos);r.shadow.position.y+=.026;
-    r.immunity=1.7;
+    r.immunity=Math.max(1.7,(r.shieldUntil??0)-r.time);
     if(r.explore){
       r.nextRoute=0;
       G.hideDist=G.hideDistTarget=1.65;
@@ -4862,17 +4848,17 @@
     button.classList.toggle("runLow",r.ammo>0&&r.ammo<=5);
   }
   function supplies(r){
+    r.blaster=HomeRunArt.blaster();
     const box=r.explore?null:HomeRunArt.ammo();box?.scale.setScalar(.78);
     // Float the first refill clear of the avatar's head without moving its trigger.
     r.pickups=r.ammoSpots.map(([x,y,z],i)=>{
       if(r.explore){
         const kind=r.powerKinds[i],hover=y+.32;
-        return {kind,obj:add(powerToken(kind),x,hover,z),y:y+.4,hover};
+        return {kind,obj:add(HomeRunArt.pickupModel(kind,r.blaster),x,hover,z),y:y+.4,hover};
       }
       const hover=y+(i===0 ? .62 : .46);
       return {obj:add(i?box.clone():box,x,hover,z),y:y+.40,hover};
     });
-    r.blaster=HomeRunArt.blaster();
     r.muzzle=r.blaster.getObjectByName("nozzle");
     r.freeArm=new THREE.Quaternion();
     r.gunRotation=new THREE.Quaternion();
@@ -4978,8 +4964,8 @@
       obj.position.y=hover+(r.reduced?0:.041*Math.sin(r.time*3));
       if(r.enhanced)obj.scale.setScalar(clamp(obj.position.distanceTo(camera.position)/1.85,.12,1));
       obj.quaternion.copy(camera.quaternion);
-      obj.rotateX(.29);
-      if(!r.reduced)obj.rotateY(.35*Math.sin(r.time*2));
+      obj.rotateX(r.explore?.13:.29);
+      if(!r.reduced)obj.rotateY(.35*Math.sin(r.time*2+index));
       if(Math.hypot(p.x-obj.position.x,p.z-obj.position.z)>.51||Math.abs(p.y+.4-y)>(r.explore ? .43:.98))continue;
       pickup(r,"ammo",index);
     }

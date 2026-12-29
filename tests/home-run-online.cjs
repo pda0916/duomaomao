@@ -406,7 +406,7 @@ async function test(desk,a,b){
     await b.evaluate(lastLife=>{
       const r=runState(),f=r.foes.find(f=>f.obj.visible&&!f.faded)
       r.lives=lastLife?1:2
-      r.immunity=r.freezeUntil=r.magnetUntil=0
+      r.immunity=r.shieldUntil=r.freezeUntil=r.magnetUntil=0
       playerPos.copy(f.obj.position);player.group.position.copy(playerPos)
       r.floor=r.prevY=playerPos.y
       G.grounded=true;G.climb=G.airJump=false
