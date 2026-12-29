@@ -15,14 +15,16 @@
     const audible=r=>r===level&&r?.enhanced&&!r.preview&&voiceReady();
     const channel=createGameNarrator(audible);
     const {stop}=channel;
+    const reactions=new Set(["bump","fall","empty","stomp","pop","chest"]);
     function say(id){
       const r=level;
       if(!audible(r))return;
-      const result=id==="win"||id==="retry";
+      const result=id==="win"||id==="retry"||id==="teamRetry";
       if(id==="win")id=!r.branch?"finish":r.number===last?"final":"win";
       if(!window.GameAssets?.narration?.clips[id])return;
-      // A warning only makes sense on impact. Never queue it after instructions.
-      if(id==="bump"&&channel.current)return;
+      // Quick reactions expire with the action. Never queue them behind instructions.
+      const reaction=reactions.has(id);
+      if(reaction&&channel.current)return;
       // Never play a delayed request for missing relics after the portal opens.
       if(id==="portal"&&(channel.current?.id==="findKeys"||channel.pending?.id==="findKeys")){
         if(channel.current?.id==="findKeys")stop();
@@ -37,7 +39,7 @@
         if(now-(history.get(id)??-Infinity)<18000)return;
         history.set(id,now);
       }
-      const cue={id,level:r,priority,until:now+(id==="bump"?900:4500)};
+      const cue={id,level:r,priority,until:now+(reaction?900:4500)};
       if(channel.current){
         if(priority>=4||priority>channel.current.priority&&priority>=3)stop();
         else{
@@ -2662,6 +2664,7 @@
             playerPos.y>p.y+.59||!exposed(p,playerPos))continue;
         if(!G.climb&&G.vy<=0&&r.prevY>=p.y+.43){
           f.obj.visible=false;r.stomps++;r.team?.kill(f.index);
+          voice.say("stomp");
           G.vy=3.18;G.airJump=true;G.grounded=false;
           pulse(r,p,0x66faff);burst(p.clone(),aqua,16,1);
           if(!window.DetailAudio?.cue?.("stomp",1))sfxPop();
@@ -3683,6 +3686,7 @@
     if(r.gateClear)return finish(true);
     if(r.enhanced&&before!==r.journey.count){
       if(r.journey.count===1)voice.say("key1");
+      if(r.journey.count===2)voice.say("key2");
       if(r.journey.count===3)voice.say(r.branch?"portal":"bonus");
     }
     if(r.branch&&before!==r.journey.count){
@@ -4326,8 +4330,7 @@
   function teamResult(won,points,who){
     const r=level;
     if(!r?.team||G.phase!=="play")return;
-    if(won)voice.say("win");
-    else voice.stop();
+    voice.say(won?"win":"teamRetry");
     stopInput();clearLoss(r);sight.hidden=true;r.waiting=true;
     $("runHUD").hidden=true;r.shield.visible=r.pulse.visible=false;
     r.bolt.visible=false;r.shots.length=0;
@@ -4363,6 +4366,7 @@
     const play=pickupCue(r);
     if((r.stars+r.credit)%starsPerLife===0){
       r.lives++;
+      voice.say("life");
       r.bonusFor=2;
       pulse(r,playerPos,0xffcd39);
       burst(playerPos.clone(),aqua,16,1.1);
@@ -4476,8 +4480,8 @@
       offset:new THREE.Vector3(),reduced:r.reduced
     };
     applyPoseInstant(player,4);
+    if(r.lives>0)voice.say(hit?"bump":"fall");
     if(hit){
-      if(r.lives>0)voice.say("bump");
       const attacker=ghost.clone();attacker.y+=.3;attacker.project(camera);
       const dx=screen.x-attacker.x;
       f.dir=Math.abs(dx)>.01?Math.sign(dx):(f.x>.5?-1:1);
@@ -4949,6 +4953,7 @@
     const r=level;
     if(!canAim()||r.time<r.fireAt)return false;
     if(!r.ammo&&!r.boss?.active){
+      voice.say("empty");
       tip(r.explore?"撿水槍補 "+waterRefill+" 發":"撿藍色閃電罐，"+ammoReward,1.4);
       tone(220,82,.05,"triangle",.12);
       return false;
@@ -5015,8 +5020,9 @@
           }else if(!r.team)finish(true);
         }else tip((mine?"★ ":"隊友找到 ")+r.spots[index][0]+"　還有 "+(r.goal-r.stars)+" 顆",1.25);
       }else if(mine||item.kind==="freeze"){
-        if(mine&&kind==="bonus")r.treasure=true;
+        if(mine&&kind==="bonus"){r.treasure=true;voice.say("chest")}
         grantPower(r,item.kind,kind==="bonus");
+        if(mine&&item.kind==="life")voice.say("life");
       }
       return;
     }
@@ -5087,6 +5093,7 @@
     }
     if(crackArmor(r,victim))return;
     victim.obj.visible=false;r.shotKills++;
+    voice.say("pop");
     r.team?.kill(r.foes.indexOf(victim));
     pulse(r,victim.obj.position,0xffca48);
     burst(hit,aqua,18,1.3);burst(hit,gold,8,.8);
@@ -5255,6 +5262,7 @@
         else{
           f.obj.visible=false;r.stomps++;
           r.team?.kill(r.foes.indexOf(f));
+          voice.say("stomp");
         }
         G.vy=3.18;G.airJump=true;G.grounded=false;
         pulse(r,pos,0x66faff);

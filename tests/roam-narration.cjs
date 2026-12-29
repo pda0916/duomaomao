@@ -54,7 +54,7 @@ function exercise({n,route}){
     function collectKey(i){
       const {x,y,z}=s.keys[i]
       stand(n===1?[[-2.1,0,-3.92],[.46,.669,-5.8],[-2.1,0,5.1]][i]:[x,y,z])
-      check(s.count===i+1&&count('key1')===1&&count('portal')===Number(i===2),'key '+(i+1))
+      check(s.count===i+1&&count('key1')===1&&count('key2')===Number(i>=1)&&count('portal')===Number(i===2),'key '+(i+1))
       stillPlaying('picking up a key should not complete a stage')
     }
     collectKey(0)
@@ -157,8 +157,8 @@ async function run(){
         })
       }finally{voice.say=say}
     })
-    assert.deepEqual(warnings,[[2,['bump']],[2,[]],[3,[]],[0,[]]])
-    console.log('PASS hit warning only for a damaging hit with lives left, never falls or invincible heroes')
+    assert.deepEqual(warnings,[[2,['bump']],[2,['fall']],[3,[]],[0,[]]])
+    console.log('PASS distinct hit and fall reactions with lives left, silent on invincible hero or last life')
     assert.deepEqual(errors,[])
     console.log('PASS home and office gate victories without stars, duplicate pickups and portrait touch')
   }finally{await browser.close()}

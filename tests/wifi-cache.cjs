@@ -229,15 +229,20 @@ async function main() {
       }finally{await ctx.close()}
       return decoded;
     });
-    assert.equal(narration.length,96,"expected all offline narration clips");
-    assert.equal(narration.filter(id=>id.startsWith("menu")).length,34);
+    assert.equal(narration.length,176,"expected all offline narration clips");
+    assert.equal(narration.filter(id=>id.startsWith("menu")).length,41);
     for(const id of ["hide","wait","seek","incoming","found","caught","battle","kill","down","revive",
         "minute","overtime","shield","speed","fireUp","invisible","heal","grenades","throw","victory","loss","draw"])
       assert(narration.includes(id),"missing match narration "+id);
     assert(narration.includes("bump"),"missing hit warning");
     for(const id of ["ten","guideGate","findKeys"])assert(narration.includes(id),"missing portal narration "+id);
     for(let i=1;i<=20;i++)assert(narration.includes("map"+i),"missing narration for map "+i);
-    console.log("PASS fresh offline tab decoded all 96 narration clips including maps 1–20");
+    for(const id of narration.filter(id=>id.endsWith("Fun")))
+      assert(narration.includes(id.slice(0,-3)),"missing original narration for "+id);
+    for(let i=1;i<=20;i++)assert(narration.includes("map"+i+"Fun"),"missing alternate for map "+i);
+    for(const id of ["whistle","key2","life","chest","paint","swap","empty","fall","stomp","pop","teamRetry","lowHP","triple","blastHit","splash"])
+      assert(narration.includes(id),"missing new event "+id);
+    console.log("PASS fresh offline tab decoded all "+narration.length+" narration clips including maps 1–20");
 
     // Drive the real, offline lobby with trusted touch events. Track Web Audio
     // sources by pack offset so clips of identical length are distinguishable.
@@ -283,18 +288,18 @@ async function main() {
     };
     const game=name=>'#gameShelf [data-game="'+name+'"]';
     const tab=n=>'#menuWrap nav [data-page="'+n+'"]';
-    await expectVoice(game("battle")+" svg","menuBattle");
-    await expectVoice(game("hide"),"menuHide");
-    await expectVoice(tab(1),"menuSolo");
-    await expectVoice("#classicMapChange","menuMaps");
+    await expectVoice(game("battle")+" svg","menuBattleFun");
+    await expectVoice(game("hide"),"menuHideFun");
+    await expectVoice(tab(1),"menuSoloFun");
+    await expectVoice("#classicMapChange","menuMapsFun");
     await expectVoice('#classicMapPicker [data-map="office2"]',"menuMapPick");
-    await expectVoice(game("adventure"),"menuRun");
+    await expectVoice(game("adventure"),"menuRunFun");
     await expectVoice('#runHeroCards [data-hero="3"]',"menuStar");
     await expectVoice('#runHeroCards [data-hero="0"]',"menuWhite");
     await expectVoice(tab(2),"menuMaps");
-    await expectVoice(tab(3),"menuRecords");
+    await expectVoice(tab(3),"menuRecordsFun");
     await expectVoice("#mpEmojiBtn","menuEmoji");
-    await expectVoice(tab(0),"menuMulti");
+    await expectVoice(tab(0),"menuMultiFun");
     await expectVoice(game("hide"),"menuHide");
     // A rapid second tap must cancel the first hint before decoding it.
     const recent=await fresh.evaluate(()=>{
@@ -322,6 +327,8 @@ async function main() {
     await fresh.waitForTimeout(180);
     assert.equal(await fresh.evaluate(()=>voiceLog.started.length),count,"synthetic click must stay silent");
     await expectVoice(tab(1),"menuSolo");
+    await expectVoice(game("battle"),"menuBattle"); // muted clicks never consume a variant
+    await expectVoice(game("hide"),"menuHideFun");
     assert.equal(await fresh.evaluate(()=>{mpSetMenuHidden(true);return voiceLog.active()}),0,"leaving the lobby cuts off hints");
     console.log("PASS offline touch narration for game cards, tabs, maps, heroes, chat, mute and screen changes");
 
@@ -395,6 +402,16 @@ async function main() {
         goMenu();
         await new Promise(res=>setTimeout(res,140));
         observations.push(started.length);
+        startHide();
+        window.MapIntro?.stop();
+        startSeekerPhase();
+        blowWhistle();
+        for(let i=0;started.length<5&&i<100;i++)await new Promise(res=>setTimeout(res,25));
+        blowWhistle();
+        await new Promise(res=>setTimeout(res,410));
+        observations.push(started.length);
+        goMenu();
+        observations.push(stopped.length);
         return observations;
       }finally{
         ctx.decodeAudioData=decode;
@@ -403,7 +420,7 @@ async function main() {
         goMenu();
       }
     });
-    assert.deepEqual(played,[1,1,1,false,1,2,2,3,3,4,4,4],"opening, shared mute, unmute, cooldown and stale playback");
+    assert.deepEqual(played,[1,1,1,false,1,2,2,3,3,4,4,4,5,5],"opening, shared mute, unmute, cooldown and stale playback");
     console.log("PASS offline narration playback, mode switches, mute, priority and late decoding for all three games");
 
     // 確認含版號及不含版號的請求皆拿到原檔。

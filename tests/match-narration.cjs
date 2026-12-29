@@ -38,10 +38,11 @@ function controls({at,advance}){
     found(){hideSoloFound(hiders[0]);hideSoloFound(hiders[0])},
     find(){mpConfirmHideHit('b','a')},
     end:won=>mpEndGame(won,'Test','Test'),
-    hit([by,victim]){
+    hit([by,victim,amount=20,k=1,previousKills]){
+      if(previousKills!=null)duel.playerKills[by]=previousKills
       const hp={...duel.hp}
-      if(!duelDamage(hp,by,victim,20))throw Error('Hit rejected '+by+' -> '+victim)
-      duelSendState(hp,{by,victim,k:1,impact:true})
+      if(!duelDamage(hp,by,victim,amount))throw Error('Hit rejected '+by+' -> '+victim)
+      duelSendState(hp,{by,victim,k,impact:true})
     },
     power(k){
       // Place a pickup on B's lane. Keep its next spawn clear of all players.
@@ -119,16 +120,28 @@ async function scenario({a,b,both,send,epoch,pages}){
   await step(100)
   await check('battle starts once',['battle'],['battle'])
   await step(5000)
+  await a('hit',['a','b',1])
+  await resend('battleState')
+  await check('first confirmed water hit',['splash'],[])
+  await a('hit',['a','b',1])
+  await resend('battleState')
+  await check('subsequent hit',[],[])
+  await a('hit',['a','b',2,0])
+  await resend('battleState')
+  await check('nonlethal grenade',[],['blastHit'])
+  await a('hit',['a','b',11])
+  await resend('battleState')
+  await check('crossing 25 percent HP',[],['lowHP'])
   await a('hit',['a','b'])
   await resend('battleState')
   await check('retransmitted hit',['kill'],['down'])
   await step(15001)
   await check('guest respawn',[],['revive'])
   await step(20000)
-  await a('hit',['b','a'])
-  await send(a,b)
+  await a('hit',['b','a',20,1,2])
+  await resend('battleState')
   await step(30001)
-  await check('host respawn',['down','revive'],['kill'])
+  await check('host respawn, third knockout',['down','revive'],['triple'])
 
   await both('flat')
   // Space pickups across the round to stay below the two simultaneous buff limit.
