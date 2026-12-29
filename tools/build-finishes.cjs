@@ -1,4 +1,4 @@
-// Build the shared close-up materials and the 19 static lighting tiles.
+// Build the shared close-up materials and the 20 static lighting tiles.
 // NODE_PATH must include sharp and playwright-core. Run update-assets.cjs afterwards.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const sharp=require('sharp'),{chromium}=require('playwright-core')
@@ -60,7 +60,7 @@ async function layouts(){
     await p.goto('https://localhost/',{timeout:90000})
     await p.waitForFunction(()=>window.gameReady)
     const ids=await p.evaluate(()=>Object.keys(stationMaps).sort())
-    assert.equal(ids.length,19)
+    assert.equal(ids.length,20)
     const data=[]
     for(const id of ids){
       const map=await p.evaluate(layout,id)

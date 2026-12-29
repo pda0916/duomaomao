@@ -11,6 +11,7 @@ const smooth=t=>t*t*(3-2*t)
 const smoothEdge=(d,r)=>smooth(clamp(1-Math.abs(d)/r))
 const grid=x=>Math.abs(frac(x+.5)-.5)
 const settings={
+  chronocat:['wood'],
   home:['marble',8,18],office2:['porcelain',28,20],marvelhq:['marble'],marvelspace:['alloy'],
   bunker:['concrete',16,12],harbor:['alloy',16,12],canyon:['sand',40,24],taipei:['road'],
   market:['brick'],marvelcity:['road'],hunter:['marble'],mugen:['slate'],yangmei:['brick'],

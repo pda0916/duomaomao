@@ -32,7 +32,7 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
   }
   function send(m,to,except){
     mpStampTimerMsg(m);mpRoundMsg(m);
-    if(m.type==="lobby"||m.type==="welcome")m={...m,editSeq,photoRev,preparedThrough};
+    if(m.type==="lobby"||m.type==="welcome")m={...m,editSeq,photoRev,preparedThrough,chronoMap:allChrono()?1:0};
     if(m.type==="clockPong"&&duel)m.throws=duel.throws;
     if(m.type==="lobby"||m.type==="welcome"||m.type==="start"||m.type==="end")changed();
     if(m.type==="timer"&&m.players)m={...m,players:m.players.map(({avatar,...rest})=>rest)};
@@ -98,16 +98,23 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     });
     scoreRound(seekerWon);
   };
-  const modernMaps=new Set();
+  const modernMaps=new Set(),chronoPeers=new Set();
+  const allChrono=()=>mp.players.every(p=>p.bot||chronoPeers.has(p.id));
+  const updateChrono="這間使用小叮噹地圖，請重新整理遊戲再加入。";
   mp.deltaPeers=new Set();
   function compatibleMap(id){
     if(!mapAllowed(id,mp.battle))return false;
+    if(id==="chronocat"&&!allChrono()){
+      mpStatus("房內有人使用舊版，請先重新整理遊戲再選小叮噹。",true);
+      return false;
+    }
     if(!battleOnly(id)||mp.players.every(p=>p.bot||modernMaps.has(p.id)))return true;
     mpStatus("房內有人使用舊版，請先重新整理遊戲再選對戰專用地圖。",true);
     return false;
   }
-  async function check(id,name,supportsMaps){
+  async function check(id,name,supportsMaps,chronoMap){
     if(ending)await ending;
+    if(currentBase==="chronocat"&&!chronoMap)return updateChrono;
     if(battleOnly(currentBase)&&!supportsMaps)return "這間使用對戰專用地圖，請重新整理遊戲再加入。";
     if(player(id))return "";
     if(preparing)return "房間正在準備開局，請稍後再加入。";
@@ -115,8 +122,10 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     if(mp.players.some(p=>p.name===name.slice(0,12))||Object.values(mp.awayPlayers).some(p=>p.id!==id&&p.name===name.slice(0,12)))return "暱稱已使用，請換一個暱稱";
     return "";
   }
-  async function join(id,name,avatar,map,supportsMaps,supportsDelta,supportsWarm,opening){
+  async function join(id,name,avatar,map,supportsMaps,supportsDelta,supportsWarm,opening,chronoMap){
     if(ending)await ending;
+    // The captain may have changed the map between the seat check and join.
+    if(!chronoMap&&(currentBase==="chronocat"||map==="chronocat")){evict(id,updateChrono);return}
     // A check can finish just before the host presses Start.
     if(preparing&&!preparing.humans.has(id)){evict(id,"房間正在準備開局，請稍後再加入。");return}
     if(preparing)preparing.ready.delete(id);
@@ -125,6 +134,7 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     // A returning player may be using another version of the page.
     if(supportsDelta)mp.deltaPeers.add(id);else mp.deltaPeers.delete(id);
     if(supportsMaps)modernMaps.add(id);else modernMaps.delete(id);
+    if(chronoMap)chronoPeers.add(id);else chronoPeers.delete(id);
     photoRev++;
     if(!mp.players.length){
       if(opening){
@@ -164,7 +174,7 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     preparing?.ready.delete(id);
     warmPeers.delete(id);
     moveSeq.delete(id);
-    photosSeen.delete(id);modernMaps.delete(id);mp.deltaPeers.delete(id);
+    photosSeen.delete(id);modernMaps.delete(id);chronoPeers.delete(id);mp.deltaPeers.delete(id);
     const was=leader()?.id===id;
     if(was){
       const next=mp.players.find(p=>!p.bot&&p.id!==id);
@@ -210,7 +220,8 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
       send({type:"pcError",message:names+" 使用舊版，請重新整理遊戲後再加入房間。"});return;
     }
     if(m.preparedThrough!==preparedThrough){send(mpLobbyMsg());return}
-    if(!mp.seekerIds.length||!mp.players.some(p=>!mpIsSeekerId(p.id))||!mapAllowed(currentBase,mp.battle)){
+    if(!compatibleMap(currentBase))return;
+    if(!mp.seekerIds.length||!mp.players.some(p=>!mpIsSeekerId(p.id))){
       mpStatus("請確認地圖及雙方人員後再開始。",true);return;
     }
     const p=preparing={key:preparedThrough+1,map:currentBase,battle:!!mp.battle,humans,ready:new Set(),
@@ -284,6 +295,7 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
       }
       send(update,before===editSeq?id:null);
       if(m.op!=="start"||m.edits.at(-1)?.seq!==editSeq)return;
+      if(m.edits.findLast(e=>e?.op==="map")?.value==="chronocat"&&currentBase!=="chronocat")return;
     }
     if(m.op==="mode"){duelChoice(m.value===true);renderMpPlayers();send(mpLobbyMsg())}
     if(m.op==="map"&&compatibleMap(m.value)&&Date.now()-lastMap>500){lastMap=Date.now();selectMap(m.value)}

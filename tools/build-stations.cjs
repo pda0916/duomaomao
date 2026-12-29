@@ -64,6 +64,7 @@ async function main(){
       return ids.filter(id=>id!==currentBase).concat(currentBase)
     })
     for(const id of ids){
+      if(process.argv.includes('--only')&&id!==process.argv[process.argv.indexOf('--only')+1])continue
       const {textures,shapes,buffers}=await page.evaluate(capture,id)
       assert.equal(textures[0]?.[0],'floor',id)
       const parts=await Promise.all(textures.map(t=>sharp(Buffer.from(t[3],'base64')).webp({lossless:true,effort:2}).toBuffer()))

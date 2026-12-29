@@ -274,7 +274,7 @@ async function run(){
       await tab(1)
       await tab(2)
       assert(await p.locator('#mapSection').isVisible())
-      assert.equal(await p.locator('#mapChips .mapPick:visible').count(),13,'only hide-and-seek maps are listed by default')
+      assert.equal(await p.locator('#mapChips .mapPick:visible').count(),14,'only hide-and-seek maps are listed by default')
       assert.equal(await chat.count(),0,'map selection must hide the whole chat panel')
       await tab(0)
       assert.equal(await chat.count(),0,'room list must not duplicate the chat panel')

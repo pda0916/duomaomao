@@ -376,7 +376,7 @@ async function test(desk,a,b){
   const solo=await both(readSolo)
   await a.fill('#mpName','選關中的玩家')
   await chooseStage(a,1,10)
-  assert.match(await a.innerText('#runStageName'),/時光奇旅/)
+  assert.match(await a.innerText('#runStageName'),/小叮噹/)
   await chooseStage(a,10,20)
   await chooseStage(a,20,1)
   await a.fill('#mpName','Host')
@@ -412,7 +412,7 @@ async function test(desk,a,b){
   assert.equal(await b.inputValue('#mpName'),'Guest')
   // Switching courses must update the existing room for both phones. No new
   // invite, player rejoin or game restart should be required.
-  for(const [level,map] of [[10,'時光奇旅'],[11,'漫威總部'],[13,'漫威太空站'],[1,'我家']]){
+  for(const [level,map] of [[10,'小叮噹'],[11,'漫威總部'],[13,'漫威太空站'],[1,'我家']]){
     assert(await a.isEnabled('#runStage'))
     assert(await b.isDisabled('#runStage'))
     await tap(a,'runStage')
@@ -646,7 +646,7 @@ async function test(desk,a,b){
     assert.deepEqual(await p.evaluate(()=>{
       const r=runState()
       return [currentBase,r.name,r.boss.name,r.boss.hp,r.arch.visible,r.foes.length,r.items.length,r.pickups.length]
-    }),['chronocat','時光奇旅','時光機器貓',20,false,12,10,5])
+    }),['chronocat','小叮噹','小叮噹',20,false,12,10,5])
   })
   await both(p=>p.evaluate(()=>{for(let i=0;i<10;i++)RunCrew.bossHit()}))
   await both(p=>wait(p,()=>runState().boss.hp===0&&runState().arch.visible))
@@ -659,7 +659,7 @@ async function test(desk,a,b){
   await tap(a,'runStage')
   await a.tap('#runStagePicker button[data-course="20"]')
   await both(p=>wait(p,()=>RunCrew.room?.level===20))
-  console.log('PASS 時光奇旅 on two phones, shared 20 HP boss, flag unlock and next stage 漫威總部')
+  console.log('PASS 小叮噹 on two phones, shared 20 HP boss, flag unlock and next stage 漫威總部')
   await tap(a,'runStart')
   await both(p=>playing(p,20))
   assert.deepEqual(await both(p=>p.evaluate(()=>currentBase)),['infinity','infinity'])

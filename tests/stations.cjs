@@ -8,7 +8,7 @@ async function inspect(){
   const live=()=>Object.values(stationMaps).filter(w=>w.build&&w.root)
   check(live().length===1&&currentBase==='home','startup')
   const ids=Object.values(stationMaps).filter(w=>w.build&&w!==activeStation).map(w=>w.id).concat('home')
-  check(ids.length===13,'ordinary maps')
+  check(ids.length===14,'ordinary maps')
   const sea=GameAssets.extraFiles.find(row=>row[0]==='onepiece.pack')
   const cached=await GameAssets.pack(sea)
   check(cached?.size===sea[1],'slow ship download')
@@ -115,9 +115,11 @@ async function main(){
     assert(results.every(r=>r[2]<.25),'lighting delta')
     assert.deepEqual(errors,[])
     assert.equal(requests.filter(x=>x==="assets/onepiece.pack").length,2)
-    assert.equal(requests.length,15)
-    assert.equal(new Set(requests).size,14)
-    console.log('PASS 13 ordinary maps, lighting, geometry, collision counts, navigation, switching and reuse',results)
+    // One pack per map plus the shared navigation grid and one simulated retry.
+    assert.equal(requests.filter(x=>x==="assets/chronocat.pack").length,1)
+    assert.equal(requests.length,results.length+2,requests.join(', '))
+    assert.equal(new Set(requests).size,results.length+1)
+    console.log('PASS 14 ordinary maps, lighting, geometry, collision counts, navigation, switching and reuse',results)
   }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

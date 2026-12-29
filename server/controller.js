@@ -374,7 +374,8 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     const id=r.tokens.get(token)||"u"+A.random().slice(0,15);
     // The saved map slots now refer to new terrain. Both sides need the same colliders.
     const currentFields=req.battleMaps===2;
-    const problem=await r.api.check(id,req.name,currentFields);
+    const chronoMap=req.chronoMap===1;
+    const problem=await r.api.check(id,req.name,currentFields,chronoMap);
     if(c.closed||rooms.get(r.code)!==r)return;
     if(problem===null)return r.opening?false:reject(c,"伺服器忙碌中，請稍後再試");
     if(problem)return reject(c,problem);
@@ -385,7 +386,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     // overwrite the room with the selection on that phone's home screen.
     const game=req.game==="battle"||req.game==="hide"?req.game:null;
     const opening=req.code?null:{battle:game?game==="battle":req.battle===true,locked:!!game,shuffleMap:req.shuffleMap===true};
-    r.api.join(id,req.name,req.avatar,req.code?null:req.map,currentFields,req.delta===1,req.warm===1,opening);
+    r.api.join(id,req.name,req.avatar,req.code?null:req.map,currentFields,req.delta===1,req.warm===1,opening,chronoMap);
     change();
     c.last=Date.now();
     offerDirect(c,c.last);

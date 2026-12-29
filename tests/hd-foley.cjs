@@ -10,7 +10,7 @@ async function examine(){
   window.GameAssets={effectsHD:{...meta,audio:data.slice(start,data.size,"audio/wav")}};
   const clips=Object.entries(meta.clips);
   const reads=[],events=[],pans=[],osc=[];
-  let now=0;
+  let now=0,standardClips=0;
   function graph(){
     const ctx=audioCtx=new OfflineAudioContext(2,48000*3,48000);
     Object.defineProperties(ctx,{state:{value:"running"},currentTime:{get:()=>now}});
@@ -27,6 +27,8 @@ async function examine(){
           check(key,"mismatched offset "+offset);
           check(length>0&&offset+length<=src.buffer.duration+.001,"clip bounds");
           events.push({when,key,rate:src.playbackRate.value});
+        }else if(length>0&&offset>=0&&offset+length<=src.buffer.duration+.001){
+          standardClips++;
         }
         play(when,offset,length);
       };
@@ -64,6 +66,18 @@ async function examine(){
   }
   const layers=new Set(events.filter(e=>e.key==="water").map(e=>e.rate.toFixed(2)));
   check(layers.size>=7,"jet variation");
+  currentBase="chronocat";
+  for(const [z,material] of [[13,"wood"],[-4,"sand"],[-15,"tile"]]){
+    // Sand is in the standard sprite. Wood and tile use the HD pack.
+    const standard=standardClips,hd=events.length;
+    d.reset();playerPos.set(0,0,z);now+=.4;d.cue("step");
+    check(d.surface()===material,"chronocat surface "+z);
+    if(material==="sand")check(standardClips===standard+1&&events.length===hd,"missing sand footfall");
+    else check(events.length===hd+1&&events.at(-1).key===material,"chronocat step "+z);
+  }
+  MESH_COLLIDERS.push({minX:-1,maxX:1,minZ:-5,maxZ:-3,maxY:1,footing:"stone"});
+  check(d.surface({x:0,y:1,z:-4})==="stone","pipe should override sandy ground");
+  MESH_COLLIDERS.length=0;playerPos.set(0,0,0);
   const wetMesh={visible:true,geometry:{attributes:{origin:{array:[0,0,0,8]},params:{array:[.12,.16,1,1]}}}};
   d.reset();currentBase="marvelcity";
   d.atmosphere(currentBase,"storm",1,wetMesh,0);
@@ -172,7 +186,7 @@ async function main(){
     await p.goto("https://localhost/");
     await p.addScriptTag({path:path.resolve(__dirname,"../detail-audio.js")});
     const result=await p.evaluate(examine);
-    assert.equal(result.maps,19);assert.equal(result.takes,34);assert.deepEqual(errors,[]);
+    assert.equal(result.maps,20);assert.equal(result.takes,34);assert.deepEqual(errors,[]);
     console.log("PASS HD foley, all weapons, elevation and cloak, wet footsteps, window, star combo, reuse and stereo peak",JSON.stringify(result));
   }finally{await b.close()}
 }

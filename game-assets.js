@@ -3,7 +3,7 @@
 (()=>{
   "use strict";
   const files=[
-    ["navigation.json",345299,"697fe87d2ad75bda06379a893775405db8bf9821c6269cda572f34d2c12861e9"],
+    ["navigation.json",364202,"655ae0bfd798c28d81742967020c9aa9fe75747751879a286836dee87d368190"],
     ["harbor.bin",3788989,"b9a8e68bf1a59804aec33fcbb297c9a6c2a445724eee5d8ed4783f4b7a81f9d2"],
     ["canyon.bin",4983464,"2c7c2a60e2b07c86145372a9b3611a07493e3ad996acc47d8dcbc2e582a24cab"],
     ["market.bin",6393396,"840cc7b21db1da038d3867f5137e7c83b0c839c78a8df2260a7a8bf97db239a1"],
@@ -19,7 +19,8 @@
   const cacheReady=Promise.resolve().then(()=>caches.open("duomaomao-assets:"+base.href)).catch(()=>null);
   api.extraFiles=[
     ["budokai.pack",160321,"60b5c0e8772a7b66a3f207501211cc4580ee19020f09add2d40bade1fb25dd24"],
-    ["finishes.pack",2292423,"ba1003d7ac3d85d8eb136d39bc6a2a96d55be69b105a150eb6902849ae2c1b57"],
+    ["chronocat.pack",340651,"74b82102a1d06fb22418cd1ab347f045291a1c1e550f6d6ef29924d87373d10a"],
+    ["finishes.pack",2311503,"5b011afda878d08cbecc37b474cbcf36960bfd2e0aac76bce6cbe30077e24d4f"],
     ["foley.pack",1645851,"5510f0c82eb8fb65422ea403d194830009d39823c44afaf87ed4fc4e0830e515"],
     ["home.pack",813276,"90eab38222f751b3d3c2eba3870e6520a35e0f9b82fde8691dd5732fdfda892c"],
     ["hunter.pack",180955,"85d5a8f44fdad3ee5ed02f58a94a6e0c5a4edc36951cf6ce2e23ae14fff665ac"],
@@ -35,6 +36,7 @@
     ["vistabudokai.pack",2633871,"53b7b264e35e6872c2a940e5364f0e76a0437b694f1877fe2b364f685488e8b5"],
     ["vistabunker.pack",3699672,"8fec707e6a638c203c3942815775cc82067d389a660712d61dabf26e6153ff6e"],
     ["vistacanyon.pack",3743219,"b121cffb258badfb6c5ecc5001dcfdb14ee4126bea851c6e47ae01b1e8a9f1ff"],
+    ["vistachronocat.pack",1545016,"94e98fd3794c9620fffc4adbe290385cae09274d3c1c1e2b76db8c96c8118205"],
     ["vistaharbor.pack",2019459,"eb89e5db28bcd14772139dff23f5fed9e9cd688c38c2a0678e28985618ad4bb8"],
     ["vistahome.pack",382211,"6951cb53498341ef99451b9adf6c28a9cc6420d4bd3bb6fdbf2f04599ca73c3d"],
     ["vistahunter.pack",599636,"0fdc1541a12182988d76e40202c177830871fda0f0809f4d6933745e778d1a28"],
@@ -69,16 +71,16 @@
   const modules=[
     ["arena.js",8571,"82e346760b856b6134cddcdbd21a8ab9e1fd90e13a21147a3bb4d50aaa477c8f"],
     ["wifi-offline.js",3737,"caafd46b17c0f3a487b111c1faf11ae5d547d8b44a6826b29fe58b4a2af6c605"],
-    ["scene-audio.js",18385,"e7523e3754ca6f6521ce741c5d7e23c6780f5fa8726edf2e3118b75eec92a999"],
-    ["scene-bank.js",2041936,"7fb3f3b215a1e356d3eda83f985fdbe639337240b181a73a5dcf88f31d58f8af"],
+    ["scene-audio.js",18937,"6ab9e633aed1a43877783ef1bda5efbeca3b8bd76183c4325083685098c2ae54"],
+    ["scene-bank.js",2142448,"fe88138cfee7b1cfcbbabc938c4759e48326b0d5a64783adda646e0dc90e10d4"],
     ["water-bank.js",514030,"730a837b5129216969a992812fcbda8f9cac77a3b9ca32045d5eab4ec77e45b1"],
-    ["detail-audio.js",254003,"3dbc60f59fea5fd523495d6c10fd1d9c16263efacc190b5ee423db61954b0f7e"],
-    ["home-run-art.js",76056,"a75ef3feedb47e5f8b1bfac1435a91864bf790e5ba07908d2be6d294441ef252"],
-    ["home-run.js",168654,"884e5f40af5ead3081211e7d3545756a604d12b414178e013d9ff151760ccc99"],
+    ["detail-audio.js",254266,"b5abdbd43f702ad06e53879a12340470ca7455c5e72bb76b4d9079fe8e3c5842"],
+    ["home-run-art.js",50001,"c6adca9d906273ba3fc95505bb83fa072c52b9a0067a95e240efada860049121"],
+    ["home-run.js",159177,"82c3e3177640dd202a757bde5a579bf8db7c690c6b8ab4c1218d5aed90a67ea2"],
     ["home-run-link.js",5234,"55e2bd27194ee33b29f0a64fb0f364c35690ffa7ab917c7e5b8bc5627d056e7a"],
     ["home-run-friends.js",20654,"3cbf72b9cef8c9fc1cfc16d8d408182a6b984f241aaa84261998f09653b32dcb"],
     ["home-run-coop.js",23516,"646855799d7edcbc3ee42830de8c8e71b5f3190051254a6f65fdfae3983c3938"],
-    ["intro-views.js",3200,"389a762fefe159a5f5cadd9989b71348fc72564ba59358dfad04e29f0706bcc3"],
+    ["intro-views.js",3340,"cf2bdfa6b57742a0710023028f479b1078066ec8ca2bce4f2c5b9e32e6457f06"],
     ["intro-hero.js",2486,"a6c5353d597ef56dae09290aa72f275d56b7574f8e7014214f44101b17098d23"],
     ["map-intro.js",8043,"0dd89ae8d3c50be7c226a42510be77e3c302686e43f9ae5f297d245e23679319"],
     ["map-intro.css",6886,"55ea6c6b615d4406400a8b93dba2901bc8ae4f7e158ae81bf96be4fc41592871"]

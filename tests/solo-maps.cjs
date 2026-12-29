@@ -42,15 +42,19 @@ async function scenario({pages,a,b,send,epoch,both}){
   await tap('#classicMapPicker .randomMap')
   assert.match((await a('state')).classic,/隨機/)
   await tap(classic)
-  assert.equal(await p.locator('#classicMapPicker button').count(),14)
+  assert.equal(await p.locator('#classicMapPicker button').count(),15)
   assert.equal(await p.locator('#classicMapPicker .bigFields').count(),0)
   assert.equal(await p.locator(classic).getAttribute('aria-expanded'),'true')
   assert.equal((await a('state')).view,'1')
-  await tap(classic)
+  await tap(choice('classic','chronocat'))
+  assert.equal((await a('state')).classic,'小叮噹')
   assert(await p.locator('#classicMapPicker').isHidden())
   await game('battle')
   await tap(battle)
-  assert.equal(await p.locator('#soloMapPicker button').count(),20)
+  assert.equal(await p.locator('#soloMapPicker button').count(),21)
+  await tap(choice('solo','chronocat'))
+  assert.equal((await a('state')).battle,'小叮噹')
+  await tap(battle)
   await tap(choice('solo','park'))
   await game('hide')
   await tap(classic)
@@ -75,26 +79,30 @@ async function scenario({pages,a,b,send,epoch,both}){
   const filter=key=>'#mapFilters [data-filter="'+key+'"]'
   const card=id=>'#mapChips [data-map="'+id+'"]'
   const visible=()=>p.locator('#mapChips button:visible').count()
-  assert.equal(await visible(),19)
+  assert.equal(await visible(),20)
   await game('hide')
-  assert.equal(await visible(),13)
+  assert.equal(await visible(),14)
+  assert(await p.locator(card('chronocat')).isVisible())
+  assert.match(await p.locator(card('chronocat')).textContent(),/小叮噹.*大雄的書房.*水管空地.*時光隧道/)
   assert(await p.locator(card('market')).isHidden())
   await game('battle')
-  assert.equal(await visible(),19)
-  assert.equal(new Set(await p.locator('#mapChips button').evaluateAll(nodes=>nodes.map(n=>n.dataset.map))).size,19)
-  assert.equal(await p.locator('#mapChips img').count(),19)
+  assert.equal(await visible(),20)
+  assert.equal(new Set(await p.locator('#mapChips button').evaluateAll(nodes=>nodes.map(n=>n.dataset.map))).size,20)
+  assert.equal(await p.locator('#mapChips img').count(),20)
   // Each theme should have its own offline poster in both the catalog and picker.
   const posters=new Set()
-  for(const id of ['vale','onepiece','infinity','marvelhq','marvelcity','marvelspace','budokai','sanctuary','mugen','hunter']){
+  for(const id of ['vale','onepiece','infinity','marvelhq','marvelcity','marvelspace','budokai','sanctuary','mugen','hunter','chronocat']){
     const img=p.locator(card(id)+' img')
     await img.evaluate(el=>el.decode())
+    if(id==='chronocat'&&process.env.SOLO_MAP_PREVIEW)
+      await p.locator(card(id)).screenshot({path:process.env.SOLO_MAP_PREVIEW})
     const src=await img.getAttribute('src')
     assert(src.startsWith('data:image/'))
     assert.equal(src,await p.locator(choice('solo',id)+' img').getAttribute('src'))
     posters.add(src)
   }
-  assert.equal(posters.size,10)
-  for(const [key,n] of [['general',13],['battle',6],['all',19],['battle',6]]){
+  assert.equal(posters.size,11)
+  for(const [key,n] of [['general',14],['battle',6],['all',20],['battle',6]]){
     await tap(filter(key))
     assert.equal(await visible(),n)
     assert.equal(await p.locator(filter(key)).getAttribute('aria-pressed'),'true')
@@ -105,8 +113,8 @@ async function scenario({pages,a,b,send,epoch,both}){
   assert.equal((await a('state')).classic,'辦公室')
   await tab(0)
   await tab(2)
-  assert.equal(await visible(),19)
-  console.log('PASS 19 maps, filters, separate battle choice, default view on return')
+  assert.equal(await visible(),20)
+  console.log('PASS 20 maps, filters, separate battle choice, default view on return')
   await tab(1)
   assert(await p.locator('#soloMapPicker').isHidden())
   await game('hide')
@@ -118,6 +126,21 @@ async function scenario({pages,a,b,send,epoch,both}){
     await a('home')
   }
   console.log('PASS inline pickers, saved selections, separate map page and both classic roles')
+  // Exercise every draw bucket instead of hoping the new map comes up.
+  assert.deepEqual(await p.evaluate(()=>{
+    const random=Math.random
+    try{
+      return [false,true].map(battle=>{
+        const count=battle?20:14,draws=new Set()
+        for(let i=0;i<count;i++){
+          Math.random=()=>(i+.5)/count
+          draws.add(drawMap(battle,null))
+          if(drawMap(battle,'chronocat')==='chronocat')throw Error('Repeated the previous map')
+        }
+        return [draws.size,draws.has('chronocat')]
+      })
+    }finally{Math.random=random}
+  }),[[14,true],[20,true]])
   await tap(classic)
   await tap('#classicMapPicker .randomMap')
   let prev=(await a('state')).current
@@ -146,15 +169,21 @@ async function scenario({pages,a,b,send,epoch,both}){
   await send(a,b)
   await both('drain')
   await tab(2,pages[1])
-  assert.equal(await pages[1].locator('#mapChips button:visible:disabled').count(),19)
+  assert.equal(await pages[1].locator('#mapChips button:visible:disabled').count(),20)
   await a('switchMode',false)
   await send(a,b)
   await tab(2)
-  assert.equal(await p.locator('#mapChips button:visible:enabled').count(),13)
+  assert.equal(await p.locator('#mapChips button:visible:enabled').count(),14)
   assert(await p.locator(card('market')).isDisabled())
+  await tap(card('chronocat'))
+  await send(a,b)
+  assert.equal((await a('state')).roomMap,'小叮噹')
+  assert.equal((await b('state')).roomMap,'小叮噹')
+  await tab(2)
   await a('switchMode',true)
   await send(a,b)
-  assert.equal(await p.locator('#mapChips button:visible:enabled').count(),19)
+  assert.equal(await p.locator('#mapChips button:visible:enabled').count(),20)
+  assert(await p.locator(card('chronocat')).isEnabled())
   assert(await pages[1].locator('#catalogShuffle').isDisabled())
   await tap('#catalogShuffle')
   assert.match(await p.locator('#mpRoomMapName').textContent(),/隨機/)

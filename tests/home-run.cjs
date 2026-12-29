@@ -493,12 +493,13 @@ async function run(){
     })
     await tap('runContinue')
     await checkUnlocks(all,all.filter(n=>n!==10),10)
-    assert.equal(await p.textContent('#runFirstName'),'1-10 時光奇旅')
+    assert.equal(await p.textContent('#runFirstName'),'1-10 小叮噹')
     assert(await p.isHidden('#runLoop'))
     assert(await p.evaluate(async()=>{
       const photo=$('runFirstPhoto')
       await photo.decode()
-      return photo.naturalWidth>0&&photo.src===HomeRun.courseThumb(10)&&photo.src===$('runCourse10').querySelector('img').src
+      return photo.naturalWidth>0&&photo.src===stationMaps.chronocat.thumb&&
+        photo.src===HomeRun.courseThumb(10)&&photo.src===$('runCourse10').querySelector('img').src
     }))
     await tap('runCourse10')
     await p.waitForFunction(()=>HomeRun.active&&G.phase==='play')

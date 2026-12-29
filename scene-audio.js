@@ -13,6 +13,10 @@
     office2: {
       keyboard:cue(-.6,-1,11), phone:cue(4.35,-1.42,15,.23), printer:cue(.4,4.63,12)
     },
+    chronocat: {
+      clock:cue(0,-12.93,19,.23,-.08,1), pipes:cue(-1.5,-4,15,.24,-.16,1.2),
+      portal:cue(0,4.25,21,.29,.12,3.6,4)
+    },
     vale: {
       creature:cue(-6,3,28,.27,-.44), sparks:cue(6,-3,26,.27,.4), welcome:pa(0,-6,38)
     },
@@ -80,6 +84,7 @@
   const textures={
     home:       [cue(-2.28,6.3,12,.16,0,.9),390,117],
     office2:    [cue(3,-3,15,.15,0,2.6),750,181],
+    chronocat:  [cue(0,-11.8,21,.17,.08,2),534,93],
     vale:       [cue(-4,4,23,.18,.48,2),1200],
     marvelhq:   [cue(0,0,25,.18,.08,2),416,165],
     marvelcity: [cue(-2,5,33,.23,-.28,.4,19),760,86],
@@ -132,6 +137,8 @@
         hit(0,612,.046);hit(.043,293,.15,.74);wash(.04,430,.48,.33);break;
       case "office2": // Paper sliding from a feeder
         wash(0,3500,.35);wash(.21,1740,.25);hit(.44,274,.07,.51);break;
+      case "chronocat": // Gear catch and a short air pulse at the tunnel entrance
+        hit(0,492,.063,.74);hit(.075,304,.12,.51);wash(.09,830,.84,.67);break;
       case "vale": // Crystal crackle
         hit(0,2360,.27);hit(.061,2749,.16,.76);hit(.24,1923,.33,.63);break;
       case "marvelhq": // Two solenoids and a servo
@@ -251,7 +258,10 @@
     // refrigerator, printer and other cues stay attached to their landmarks.
     const root=window.HomeRun?.active&&(id==="home"||id==="office2")&&
       typeof activeStation!=="undefined"&&activeStation?.root;
+    // Adventure places the same desk and yard farther along the running lane.
+    const shift=window.HomeRun?.active&&id==="chronocat"?7.25:0;
     function locate(d){
+      if(shift&&d.z>-11)return {...d,z:d.z+shift};
       if(!root)return d;
       const a=root.scale,b=root.position;
       return {...d,x:b.x+a.x*d.x,y:b.y+a.y*d.y,z:b.z+a.z*d.z,radius:d.radius*(a.x+a.z)/2};

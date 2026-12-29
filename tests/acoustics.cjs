@@ -31,7 +31,7 @@ const {SceneAudio:s,DetailAudio:d}=game.window;
 const tick=(t,p=game.playerPos,side=1)=>{
   ctx.currentTime=t;s.tick(game.currentBase,ctx,p,[side,0,0],0,-1);
 };
-const names="home office2 park canyon yangmei market taipei harbor bunker marvelhq marvelcity marvelspace vale onepiece budokai sanctuary hunter mugen infinity".split(" ");
+const names="home office2 park canyon yangmei market taipei harbor bunker chronocat marvelhq marvelcity marvelspace vale onepiece budokai sanctuary hunter mugen infinity".split(" ");
 const routes=new Set(),ambient=d.output(ctx,"ambient");
 for(const id of names){
   game.currentBase=id;
@@ -63,7 +63,7 @@ for(const id of names){
   s.stop();
   assert(nodes.slice(active).every(n=>n.out.length===0),id+" graph leaked");
 }
-assert.equal(routes.size,19);
+assert.equal(routes.size,20);
 for(let i=1;i<=7;i++){
   d.reset();
   const key="shot"+i,n=voices.length;
@@ -92,4 +92,4 @@ assert.equal(voices.length,n+7);
 game.prefs.battleVolume=40;
 d.apply();
 assert.equal(d.output(ctx,"battle").gain.value,.4);
-console.log("PASS 19 distinct stereo returns, ambience duck path, distance, head shadow, Doppler, cleanup, 7 local and remote pumps, combat caps and mute");
+console.log("PASS 20 distinct stereo returns, ambience duck path, distance, head shadow, Doppler, cleanup, 7 local and remote pumps, combat caps and mute");

@@ -268,7 +268,7 @@ async function inspect(id){
     await p.waitForSelector('#bootCover',{state:'detached',timeout:90000})
     assert.deepEqual(errors,[])
     const ids=await p.evaluate(()=>Object.keys(stationMaps))
-    assert.equal(ids.length,19)
+    assert.equal(ids.length,20)
     let cues=0
     for(const id of ids){
       await p.evaluate(prepare,id)
@@ -281,10 +281,10 @@ async function inspect(id){
       console.log(id,count,wet,pools,materials.join(","))
       assert.deepEqual(errors,[])
     }
-    assert.equal(cues,61)
-    console.log("PASS 7 water guns × 19 maps, 31 distinct buffers, room reflections, surface hits, saturation, mute")
+    assert.equal(cues,64)
+    console.log("PASS 7 water guns × 20 maps, 31 distinct buffers, room reflections, surface hits, saturation, mute")
     console.log('PASS',cues,'audio clips predecoded per map, playback and mute')
     assert(requests.includes('assets/mugen.pack')&&requests.includes('assets/canyon.bin'),'missing preloaded maps')
-    console.log('PASS 19 portrait maps, weather cycles, no downloads after each warmup, 0-1 additional draw, lights and settings restored')
+    console.log('PASS 20 portrait maps, weather cycles, no downloads after each warmup, 0-1 additional draw, lights and settings restored')
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

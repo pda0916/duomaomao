@@ -41,7 +41,7 @@ async function main(){
     await p.goto('https://localhost/',{timeout:90000})
     await p.waitForFunction(()=>window.gameReady)
     const ids=await p.evaluate(()=>Object.keys(stationMaps).sort())
-    assert.equal(ids.length,19)
+    assert.equal(ids.length,20)
     for(const id of ids){
       if(process.argv[2]&&!process.argv.includes(id))continue
       const {shots,origin}=await p.evaluate(capture,id)

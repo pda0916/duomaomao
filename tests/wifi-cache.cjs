@@ -148,7 +148,7 @@ async function main() {
     assert.equal(offsets[0],0);
     assert(offsets.slice(1).every((start,i)=>start>offsets[i]),JSON.stringify(offsets));
     assert.equal(otherMaps,40);
-    assert.equal(await page.evaluate(()=>GameAssets.finishes.ids.length),19);
+    assert.equal(await page.evaluate(()=>GameAssets.finishes.ids.length),20);
     console.log("PASS automatic startup, reload and network resume at",offsets);
     await eventually(()=>page.evaluate(()=>window.WifiOffline?.ready()),50000,"Offline game unavailable");
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope), root);

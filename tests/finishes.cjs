@@ -78,8 +78,8 @@ async function main(){
     const state=await p.evaluate(()=>({ids:Object.keys(stationMaps).sort(),tiles:GameAssets.finishes.ids,size:GameAssets.totalBytes,maps:GameAssets.bytes}))
     console.log('Boot',state.size,state.maps,data.length)
     assert.deepEqual(state.ids,state.tiles)
-    assert.equal(state.ids.length,19)
-    assert.equal(data.filter(n=>n.startsWith('assets/vista')).length,19)
+    assert.equal(state.ids.length,20)
+    assert.equal(data.filter(n=>n.startsWith('assets/vista')).length,20)
     const total=data.length
     for(const id of state.ids){
       const {shots,...result}=await p.evaluate(view,{id,capture:!!process.env.FINISH_SHOT})
@@ -91,7 +91,7 @@ async function main(){
       assert([2048,3072].includes(result.shadows),id+' low-resolution shadows')
     }
     assert.equal(data.length,total,'extra downloads during play')
-    console.log('PASS 19 maps with surface and baked lighting, 38 portrait views, no in-game downloads')
+    console.log('PASS 20 maps with surface and baked lighting, 40 portrait views, no in-game downloads')
   }finally{await b.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

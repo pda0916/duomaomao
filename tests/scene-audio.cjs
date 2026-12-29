@@ -1,13 +1,13 @@
 // node tests/scene-audio.cjs — deterministic mixer checks. tests/weather.cjs exercises real decoding.
 const fs=require("node:fs"), vm=require("node:vm"), assert=require("node:assert/strict");
 const read=name=>fs.readFileSync(require.resolve("../"+name+".js"),"utf8");
-const w={},scene=read("scene-audio"),data=read("scene-bank");
+const w={},scene=read("scene-audio"),data=read("scene-bank").replaceAll("\r\n","\n");
 const env=vm.createContext({window:w,atob});
 vm.runInContext(data,env);
 vm.runInContext("Math.random=()=>.5",env);
 vm.runInContext(scene.replace("window.SceneAudio={","window.SceneAudio={maps,"),env);
 const mixer=w.SceneAudio;
-assert.equal(Object.keys(mixer.maps).length,19);
+assert.equal(Object.keys(mixer.maps).length,20);
 assert.deepEqual(Object.keys(mixer.maps).sort(),Object.keys(w.SceneBank).sort());
 for(const [id,map] of Object.entries(mixer.maps)){
   assert(data.includes("// "+Object.keys(map).join(", ")+"\n  "+id+":"),id+" sprite order");
@@ -65,7 +65,7 @@ tick(20);tick(23,0,0,1,0,60);
 assert.notEqual(voices.at(-1).slot,4);
 assert.equal(decodes,3);
 mixer.stop();
-console.log("PASS 19 banks, pan, distance, weather, combat recovery, map changes, mute, finale and mono fallback");
+console.log("PASS 20 banks, pan, distance, weather, combat recovery, map changes, mute, finale and mono fallback");
 // Walk the center of each map for three simulated minutes using seeded choices.
 // Even a heavy firefight must leave the mixer bounded and reuse the current bank.
 vm.runInContext("let seed=73; Math.random=()=>((seed=seed*16807%2147483647)/2147483647)",env);
@@ -88,9 +88,9 @@ for(id of Object.keys(mixer.maps)){
   count+=used.size;
   mixer.stop();
 }
-assert.equal(count,61);
-assert.equal(decodes,22);
-console.log("PASS 19 simulated three-minute rounds, all 61 cues, at most two new sources at once");
+assert.equal(count,64);
+assert.equal(decodes,23);
+console.log("PASS 20 simulated three-minute rounds, all 64 cues, at most two new sources at once");
 
 // Exercise the full Web Audio path separately, including the compact local
 // buffers, central ambience bus, low-pass filters and moving sound sources.
@@ -161,5 +161,5 @@ for(id of Object.keys(mixer.maps)){
   mixer.stop();
   assert(events.every(v=>v.done&&!v.next),id+" leaked voice");
 }
-assert.equal(beds,16);
+assert.equal(beds,17);
 console.log("PASS",beds,"local beds,",accents,"incidents, preserved speech and finale, wall filters, variation and cleanup");

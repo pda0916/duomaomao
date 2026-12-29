@@ -114,7 +114,7 @@ async function scenario({a,b,send,pages,epoch}){
     console.log('PASS',width,height,i?'guest':'host','grip, orbit, thumb movement, aim, strafe, fire and release')
   }
   assert.deepEqual(await b('edge'),{back:true,front:0})
-  assert.equal(await b('maps'),13)
-  console.log('PASS four wall directions on all 13 maps')
+  assert.equal(await b('maps'),14)
+  console.log('PASS four wall directions on all 14 maps')
 }
 run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})

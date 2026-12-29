@@ -20,6 +20,7 @@
   const spaces={
     home:        room(18,.105,2850,1600,.96),
     office2:     room(24,.123,3980,1470,1.03),
+    chronocat:   room(33,.114,3170,1740,.98),
     park:        room(88,.052,1850,2680,.91),
     canyon:      room(114,.149,3030,2100,.94),
     yangmei:     room(39,.079,2160,1840,.97),
@@ -100,7 +101,9 @@
   }
   // Inspect existing collision data at the instant of contact, never raycast the scene.
   function surface(p=playerPos,landing=false){
-    const base=floor[currentBase]||"tile";
+    // The study, pipe yard and time tunnel share one map. Test the foot
+    // position, including remote runners, and let raised objects override it.
+    const base=currentBase==="chronocat"?(p.z>=4?"wood":p.z<=-11?"tile":"sand"):floor[currentBase]||"tile";
     for(let i=MESH_COLLIDERS.length-1;i>=0;i--){
       const b=MESH_COLLIDERS[i];
       if(Math.abs(p.y-b.maxY)>.055||p.x<b.minX-.015||p.x>b.maxX+.015||p.z<b.minZ-.015||p.z>b.maxZ+.015)continue;
