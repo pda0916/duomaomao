@@ -36,11 +36,23 @@ async function followHome(p,fps,preview){
       if(fps===60&&preview)HomeRun.restart()
       const r=runState(),p=playerPos,log=[]
       if(r.seed!==12||r.number!==1||!r.explore||!r.enhanced||(preview&&!r.house)||r.preview!==preview||r.team||r.heroIndex!==3||r.stars)throw Error('wrong home start')
+      const tv=mapItemById('home','tv2'),drawer=r.root.getObjectByName('homeTvDrawer'),box=new THREE.Box3()
+      let opened=false,closedAgain=false
       const frame=()=>{
         const clock=performance.now,now=clock.call(performance)
         performance.now=()=>now
         try{lastT=now-1000/fps;animate()}finally{performance.now=clock}
         if(frameErrorShown)throw Error($('err').textContent)
+        if(!r.junction){
+          // The sliding box must stay embedded in the TV unit, even at full extension.
+          drawer.updateWorldMatrix(true,false) // NoGpu skips the renderer’s scene matrix update.
+          box.setFromObject(drawer)
+          const front=tv.curX+.31
+          if(box.min.x>front-.02||box.max.x<front||Math.abs((box.min.z+box.max.z)/2-tv.curZ-.78)>.01)
+            throw Error('Detached TV drawer @'+fps+' FPS '+JSON.stringify({front,box}))
+          if(box.max.x>front+.33)opened=true
+          if(opened&&box.max.x<front+.13)closedAgain=true
+        }
       }
       let climbed=false
       function drive(x,z,jump=0){
@@ -78,6 +90,7 @@ async function followHome(p,fps,preview){
       drive(-4.9,1.07,1);drive(-3.3,.19);drive(-4,.25);drive(-4.44,-1.66,1)
       drive(-.5,-2.3);drive(-3.86,-2.94);drive(-3.86,-4.6);drive(-3.71,-5.21)
       drive(-5.07,-5.88,1);drive(-3.71,-5.21);drive(.46,-5.21)
+      if(!closedAgain||r.house.keys[0].obj.visible)throw Error('TV drawer must open, award its key and close @'+fps)
       // Both sofas and the final star on the coffee table.
       drive(.46,-5.8,1);drive(1.35,-5.82);drive(2.5,-6.1,1);drive(4.89,-6.1,2);drive(3.45,-5.61,1);drive(2.1,-3.9,1)
       if(!preview){
@@ -183,7 +196,7 @@ async function takeExit(p,order,i,fps,targets=forks[order[i]]||[order[i+1]]){
 
 // ROAM_ONLY=1 runs just the formal campaign. Exercise the actual 20-star
 // and portal route twice, independently of the classic flag-pole routes.
-async function formalRoutes(p){
+async function formalRoutes(p,homeOnly=false){
   for(const fps of [30,60]){
     await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
     await p.waitForFunction(()=>window.gameReady)
@@ -201,6 +214,7 @@ async function formalRoutes(p){
     })
     await takeExit(p,leftFirst,0,fps)
     console.log('PASS formal 1 continuous Home route, real jumps, stairs, climb and carry at',fps,'FPS')
+    if(homeOnly)continue
     for(let i=1;i<leftFirst.length;i++){
       const n=leftFirst[i]
       const result=await p.evaluate(([n,fps])=>{
@@ -602,6 +616,7 @@ async function run(){
     }
     if(process.env.HOME_ONLY==='1'){
       await freeHome(p)
+      await formalRoutes(p,true)
       assert.deepEqual(errors,[])
       return
     }

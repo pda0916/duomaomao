@@ -3542,12 +3542,16 @@
       c.fillText(count===3?"站上光圈，出發！":"抽屜　沙發　冰箱",256,243);
     }
     const screen=paint(512,300,c=>drawScreen(c,0));
-    plane(screen,-5.189,1.47,-4.70,2.16,1.25,true);
-    const drawer=group(-4.735,.28,-3.92),wood=art.kit();
-    wood.box(0x995330,-.122,0,0,.245,.23,.62,.015);
+    const tv=mapItemById("home","tv2");
+    plane(screen,tv.curX-.113,1.47,tv.curZ,2.16,1.25,true);
+    // Animate the drawer in its own slot so moving the cabinet also moves the slide.
+    const slot=group(tv.curX+.341,.28,tv.curZ+.78);
+    const drawer=group(0,0,0,slot),wood=art.kit();
+    wood.box(0x995330,-.15,0,0,.30,.23,.62,.015);
     wood.box(0xeeb279,0,0,0,.045,.29,.65,.018);
     wood.box(0x803829,.03,0,0,.041,.075,.21,.019);
     wood.box(0xffcc53,.064,0,0,.045,.051,.235,.012);
+    drawer.name="homeTvDrawer";
     wood.finish(drawer);
     const fridge=group(-4.475,1.57,5.56),ice=art.kit();
     ice.box(0x183962,0,0,0,.77,.303,.047,.018);
@@ -3591,13 +3595,13 @@
     keyArt.box(0xffbb26,.045,-.157,0,.095,.043,.046);
     keyArt.box(0xffbb26,.038,-.097,0,.069,.037,.046);
     const firstKey=keyArt.finish(group(0,0,0),false);
-    const keys=[[-4.46,.61,-3.92,"電視櫃"],[.46,1.26,-5.80,"沙發"],[-4.305,.77,5.11,"冰箱"]].map(([x,y,z,name],i)=>{
+    const keys=[[slot.position.x+.275,.61,slot.position.z,"電視櫃"],[.46,1.26,-5.80,"沙發"],[-4.305,.77,5.11,"冰箱"]].map(([x,y,z,name],i)=>{
       const obj=i?firstKey.clone():firstKey;
       obj.position.set(x,y,z);
       if(i)room.add(obj);
       return {x,y,z,name,obj};
     });
-    const gates=[[-4.22,0,-4.69],[-4.46,2.65,6.20]];
+    const gates=[[tv.curX+.856,0,tv.curZ+.01],[-4.46,2.65,6.20]];
     const portal=group(...gates[0]),loft=group(...gates[1]);
     // The two sides of the pop-up observatory fold around the fridge top.
     const backdrop=paint(512,512,c=>{
@@ -3677,9 +3681,9 @@
         g.position.y=.08+u*1.16;g.rotation.y=i*2+visual;g.scale.setScalar(.63+.59*u);
         g.children[0].material.opacity=.57*(1-u);
       }
-      const drawerNear=near(-4.43,-3.92,.95)&&p.y<.86;
+      const drawerNear=near(slot.position.x+.305,slot.position.z,.95)&&p.y<.86;
       drawerSlide+=((drawerNear?.23:0)-drawerSlide)*(1-Math.exp(-dt*9));
-      drawer.position.x=-2.535+drawerSlide;
+      drawer.position.x=drawerSlide;
       for(const [i,key] of keys.entries()){
         if(!key.obj.visible)continue;
         key.obj.position.y=key.y+.06*Math.sin(3*visual+i);
