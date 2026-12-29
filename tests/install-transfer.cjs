@@ -29,9 +29,10 @@ async function run(){
     }
     await synced(source)
     await source.evaluate(()=>{
-      localStorage.setItem('homeRun.course.1',JSON.stringify({won:true,stars:9,treasure:true,bestFlag:3500,seconds:56,slot:'private',officeEntry:{lives:2}}))
+      localStorage.setItem('homeRun.course.1',JSON.stringify({won:true,stars:9,treasure:true,bestFlag:3500,seconds:56,slot:'private',heroSlots:{1:'red'},officeEntry:{lives:2}}))
       localStorage.setItem('homeRun.course.2',JSON.stringify({stars:4}))
       localStorage.setItem('homeRun.course.10',JSON.stringify({won:true,stars:6}))
+      localStorage.setItem('homeRun.course.1.name.測試',JSON.stringify({won:true,stars:18,slot:'other'}))
       localStorage.setItem('dm.outfits.1',JSON.stringify({0:{art:{head:'#ff0000'}}}))
     })
     await source.reload({timeout:60000})
@@ -39,6 +40,22 @@ async function run(){
     await synced(source)
     assert.equal(await source.locator('#bookTransfer,#bookShortcut,#bookAuto').count(),0)
     assert(!await source.evaluate(()=>document.cookie.includes('dmMove=')))
+    assert.deepEqual(await source.evaluate(()=>{
+      const s=runSoloData,r=s.read()
+      return [s.epoch,s.records(),s.progress().n,s.continuation(2),!!r.won,r.slot,r.heroSlots,$('hubClears').textContent]
+    }),['tree1',{},1,null,false,'private',{1:'red'},'0 / 20 關'])
+    assert.deepEqual(server.named.snapshot().players.map(v=>v.progress).filter(v=>Object.keys(v).length),[])
+    await source.evaluate(()=>{
+      const s=runSoloData
+      s.save({won:true,stars:9,treasure:true,bestFlag:3500,seconds:56},1,false)
+      s.remember(2,{lives:2,ammo:30})
+      s.save({won:true,stars:6},3,false)
+      s.save({won:true,stars:20,roam20Best:95},5)
+      // A clear without both prerequisite branches must stay locked.
+      s.merge({6:{won:true,stars:16}})
+    })
+    await synced(source)
+    assert.deepEqual(await source.evaluate(()=>[Object.keys(runSoloData.records()),!!runSoloData.read(6).won]),[['1','3','5'],false])
     const app=await phone('彩色貓')
     await synced(app)
     await app.tap('#mpGoChat')
@@ -46,31 +63,39 @@ async function run(){
     await synced(app)
     assert.equal(await app.getAttribute('.homeGrid','data-view'),'3')
     assert.equal(await app.innerText('#recordName'),'彩色貓')
-    assert.equal(await app.innerText('#hubClears'),'2 / 20 關')
-    assert.equal(await app.innerText('#hubStars'),'★ 15')
+    assert.equal(await app.innerText('#hubClears'),'3 / 20 關')
+    assert.equal(await app.innerText('#hubStars'),'★ 35')
     const rows=await app.locator('#clearedCourses li').allInnerTexts()
-    assert.equal(rows.length,2)
+    assert.equal(rows.length,3)
     assert.match(rows[0],/1-1\s+我家/)
-    assert.match(rows[1],/1-11\s+漫威總部/)
+    assert.match(rows[1],/1-3\s+雨林遺跡/)
+    assert.match(rows[2],/1-5\s+楊梅夜市/)
+    assert.match(rows[2],/20 星最快 95\.0 秒/)
+    assert.deepEqual(await app.evaluate(()=>[runSoloData.progress().n,...[2,3,4,5,6].map(n=>runSoloData.canPlay(n))]),[2,true,true,false,true,false])
     assert(await app.evaluate(()=>!runSoloData.read().slot&&!runSoloData.continuation(2)&&!playerBook.readSlots()[0]))
     assert.notEqual(await source.evaluate(()=>playerBook.token()),await app.evaluate(()=>playerBook.token()))
     assert(await app.locator('#lobbyHub').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.lastElementChild.id==='mpChatWrap'))
-    await app.evaluate(()=>runSoloData.save({won:true,stars:10,seconds:62,bestFlag:5000}))
+    await app.evaluate(()=>{
+      for(const n of [2,4,6,7,8,9,10,11])runSoloData.save({won:true,stars:n},n,false)
+      runSoloData.save({won:true,stars:20,seconds:62,bestFlag:5000,roam20Best:62})
+    })
     await synced(app)
     await rename(app,'測試')
     assert.equal(await app.innerText('#hubClears'),'0 / 20 關')
     assert(await app.evaluate(()=>!runSoloData.read().won&&!playerBook.readSlots()[0]))
-    await app.evaluate(()=>runSoloData.save({won:true,stars:5},10))
+    await app.evaluate(()=>runSoloData.save({won:true,stars:5},1))
     await synced(app)
     await rename(app,'彩色貓')
-    assert.equal(await app.innerText('#hubStars'),'★ 16')
-    assert(await app.evaluate(()=>!runSoloData.read(10).won))
+    assert.equal(await app.innerText('#hubStars'),'★ 103')
+    assert.equal(await app.innerText('#hubClears'),'11 / 20 關')
     await source.tap('#mpGoChat')
     await synced(source)
     assert.deepEqual(await source.evaluate(()=>{
       const r=runSoloData.read()
-      return [r.stars,r.seconds,r.bestFlag,r.treasure,r.slot,r.officeEntry.lives]
-    }),[10,56,5000,true,'private',2])
+      return [r.stars,r.seconds,r.roam20Best,r.bestFlag,r.treasure,r.slot,runSoloData.continuation(2),
+        ...[10,11].map(n=>JSON.parse(localStorage.getItem('homeRun.tree1.'+n)).stars),
+        runSoloData.canPlay(12),runSoloData.canPlay(13)]
+    }),[20,56,62,5000,true,'private',{lives:2,ammo:30},10,11,true,true])
     await source.evaluate(()=>{
       runSoloData.save({won:true,stars:5},4)
       $('mpName').value='測試';mpEnsureName()
@@ -79,9 +104,9 @@ async function run(){
     await synced(source)
     assert.deepEqual(await source.evaluate(()=>runSoloData.records()),{})
     await rename(source,'測試')
-    assert.deepEqual(await source.evaluate(()=>Object.keys(runSoloData.records())),['10'])
+    assert.deepEqual(await source.evaluate(()=>[Object.keys(runSoloData.records()),runSoloData.read().stars,runSoloData.read().slot]),[['1'],5,'other'])
     assert.deepEqual(errors,[])
-    console.log('PASS same-name clear records, preserving the best results, private local slots, separate nicknames and no transfer prompts')
+    console.log('PASS tree1 reset, alternate branches, two-device clears, private slots, separate names and no transfer prompts')
   }finally{
     await browser?.close()
     await server?.browser.close()

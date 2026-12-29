@@ -60,8 +60,9 @@ async function run(){
         const record=runSoloData.read(n)
         return [G.phase,G.won,record.won,record.stars,r.score,$('endText').textContent]
       },n)
-      assert.deepEqual(result.slice(0,4),['end',true,true,20])
-      assert(result[4]>=1000&&result[5].includes('累計 '+result[4]+' 分'))
+      assert.deepEqual(result.slice(0,4),[n===20?'end':'play',true,true,20])
+      assert(result[4]>=1000)
+      if(n===20)assert(result[5].includes('累計 '+result[4]+' 分'))
       return result.slice(4)
     }
     async function settled(expected){
@@ -76,10 +77,10 @@ async function run(){
       await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2)
     }
     await win(1)
-    assert(await page.isVisible('#runCelebration canvas'))
-    assert(await page.isVisible('#runNext'))
+    assert(await page.isVisible('#islandSign'))
+    assert(await page.isHidden('#runNext'))
     await page.clock.fastForward(1500)
-    assert.equal(await page.locator('#runCelebration').count(),0)
+    assert(await page.evaluate(()=>runState().junction.pads.length===2&&G.phase==='play'))
 
     const score=await win(20)
     assert(await page.isVisible('#runFinaleSkip'))

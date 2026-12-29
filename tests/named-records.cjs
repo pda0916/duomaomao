@@ -21,7 +21,8 @@ async function test(){
   prev.close()
   db=openVisits(file)
   const stats=(token,nick,adopt)=>db.profile(token,'stats',nick,adopt)
-  const sync=(token,nick,value)=>db.profile(token,'progress',nick,value)
+  const epoch='tree1'
+  const sync=(token,nick,value)=>db.profile(token,'progress',nick,value&&{_epoch:epoch,...value})
   assert.equal(stats(guest,name,true).totals.games,0)
   assert.equal(stats(guest,name).totals.kills,4)
   assert.equal(stats(original,name).totals.games,0)
@@ -53,11 +54,11 @@ async function test(){
   const later={won:true,stars:10,treasure:false,seconds:45.9,bestFlag:5000}
   const data=sync(original,name,{1:{...first,slot:1,token:original,art,officeEntry:{lives:200}},
     10:later,11:{won:false},18:{won:true,stars:21},20:first,21:first})
-  assert.deepEqual(data,{name,progress:{1:first,10:later,20:first}})
-  assert.deepEqual(sync(guest,next),{name:next,progress:{}})
+  assert.deepEqual(data,{name,epoch,progress:{1:first,10:later,20:first}})
+  assert.deepEqual(sync(guest,next),{name:next,epoch,progress:{}})
   sync(guest,name,{1:later,11:first})
   sync(other,name,{1:first,10:{...first,seconds:12.1},11:{won:false},20:{won:true,bestFlag:5001}})
-  const expected={name,progress:{1:{...later,treasure:true,seconds:32.2},10:{...later,treasure:true,seconds:12.1},11:first,20:first}}
+  const expected={name,epoch,progress:{1:{...later,treasure:true,seconds:32.2},10:{...later,treasure:true,seconds:12.1},11:first,20:first}}
   assert.deepEqual(sync(guest,name),expected)
   const full={...later,stars:20,seconds:92,roam20Best:92}
   sync(guest,name,{1:full})

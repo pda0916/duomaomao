@@ -5,6 +5,12 @@ const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
 const html=require('./partial-lobby.cjs')()
   .replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
+// A full run navigates several times. Keep scripts paired with the HTML
+// we loaded above even if the workspace changes during the run.
+const homeScript=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
+  .replace('r.seed=r.team?.seed??','r.seed=r.team?.seed??window.routeSeed??')
+  .replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')
+const artScript=fs.readFileSync(path.join(root,'home-run-art.js'),'utf8')
 
 async function freeHome(p){
   // Reuse the same input harness for the single player trial. Pin only the
@@ -19,10 +25,17 @@ async function freeHome(p){
   await p.tap('#runTrial')
   await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
   for(const fps of [30,60]){
-    const result=await p.evaluate(fps=>{
-      if(fps===60)HomeRun.restart()
+    await followHome(p,fps,true)
+    assert.deepEqual(await p.evaluate(()=>runSoloData.read(1)),saved)
+    console.log('PASS Home solo preview, all 20 stars, walking, jumps, stairs and climbing, no save at',fps,'FPS')
+  }
+}
+
+async function followHome(p,fps,preview){
+    const result=await p.evaluate(([fps,preview])=>{
+      if(fps===60&&preview)HomeRun.restart()
       const r=runState(),p=playerPos,log=[]
-      if(r.seed!==12||!r.house||!r.preview||r.team||r.heroIndex!==3||r.stars)throw Error('wrong home start')
+      if(r.seed!==12||r.number!==1||!r.explore||!r.enhanced||(preview&&!r.house)||r.preview!==preview||r.team||r.heroIndex!==3||r.stars)throw Error('wrong home start')
       const frame=()=>{
         const clock=performance.now,now=clock.call(performance)
         performance.now=()=>now
@@ -31,12 +44,12 @@ async function freeHome(p){
       }
       let climbed=false
       function drive(x,z,jump=0){
-        if(G.phase!=='play')return
+        if(G.phase!=='play'||r.junction)return
         camYaw=camYawSm=Math.atan2(p.x-x,p.z-z)
         if(jump===3)pressClimb()
         else if(jump)pressJump()
         keys.w=true
-        for(let i=0;i<3*fps&&G.phase==='play';i++){
+        for(let i=0;i<3*fps&&G.phase==='play'&&!r.junction;i++){
           if(keys.w)camYaw=camYawSm=G.climb?Math.atan2(G.climbNX,G.climbNZ):Math.atan2(p.x-x,p.z-z)
           if(jump===2&&i===Math.round(.3*fps))pressJump()
           if(G.climb)climbed=true
@@ -45,7 +58,7 @@ async function freeHome(p){
           frame()
         }
         keys.w=false
-        for(let i=0;i<Math.round(fps*.23)&&G.phase==='play';i++)frame()
+        for(let i=0;i<Math.round(fps*.23)&&G.phase==='play'&&!r.junction;i++)frame()
         log.push([x,z,...p.toArray().map(n=>+n.toFixed(2)),r.stars])
       }
       frame()
@@ -64,11 +77,274 @@ async function freeHome(p){
       // Both sofas. Finish on the coffee table.
       drive(.46,-5.8,1);drive(1.35,-5.82);drive(2.69,-6.1,2);drive(.46,-5.8,1);drive(.3,-3.9,1)
       return {fps,climbed,missing:r.spots.filter((_,i)=>!r.items[i].taken),log,
-        ok:G.phase==='end'&&G.won&&r.stars===20&&$('runNext').hidden}
-    },fps)
+        ok:G.won&&r.stars===20&&(preview?G.phase==='end'&&$('runNext').hidden:G.phase==='play'&&!!r.junction)}
+    },[fps,preview])
     assert(result.ok&&result.climbed&&!result.missing.length,JSON.stringify(result))
-    assert.deepEqual(await p.evaluate(()=>runSoloData.read(1)),saved)
-    console.log('PASS Home solo preview, all 20 stars, walking, jumps, stairs and climbing, no save at',fps,'FPS')
+}
+
+// Standalone for Playwright: await page.evaluate(jumpExit, [padIndex, fps]).
+// Only move with the normal direction keys and jump. Do not place the player,
+// steer the camera, call the destination directly or use the old menu buttons.
+function jumpExit(index,fps){
+  if(Array.isArray(index))[index,fps]=index
+  const r=runState(),j=r.junction,p=playerPos,dt=1/fps
+  const check=(ok,why)=>{
+    if(!ok)throw Error('Exit '+r.number+' pad '+index+' @'+fps+' '+why+' '+JSON.stringify({
+      pos:p.toArray(),phase:G.phase,next:runState()?.number,grounded:G.grounded,yaw:camYaw
+    }))
+  }
+  check(j&&G.phase==='play'&&G.won&&j.pads[index],'no playable exit')
+  check(j.pads.length===r.routes.length&&j.pads.every((b,i)=>b.n===r.routes[i]),'wrong destinations')
+  const pad=j.pads[index],target=pad.n,gift=r.gateClear
+  const tick=()=>{
+    HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt)
+    if(runState()===r)updateCamera(dt)
+    check(!frameErrorShown,'frame')
+  }
+  const release=()=>{keys.w=keys.s=keys.a=keys.d=false}
+  function walk(key,remaining){
+    keys[key]=true
+    for(let i=0;i<fps&&remaining()>.1;i++)tick()
+    release()
+    for(let i=0;i<fps*.25;i++)tick()
+    check(runState()===r&&G.grounded,'changed stage before jumping')
+  }
+  try{
+    release()
+    for(let i=0;i<fps*.2;i++)tick()
+    if(Math.abs(p.x-pad.x)>.1)walk(p.x<pad.x?'d':'a',()=>Math.abs(p.x-pad.x))
+    walk('w',()=>p.z-pad.z-1.12)
+    check(Math.abs(p.x-pad.x)<.32&&p.z-pad.z>.6&&p.z-pad.z<1.4,'approach')
+    pressJump()
+    check(!G.grounded,'takeoff')
+    keys.w=true
+    for(let i=0;i<fps*2&&!G.grounded;i++){
+      if(p.z-pad.z<.1)keys.w=false
+      tick()
+    }
+    release()
+    check(runState()===r&&G.grounded&&Math.abs(p.x-pad.x)<.8&&Math.abs(p.z-pad.z)<.59&&
+      p.y>j.origin[1]+.2,'missed exit pad')
+    for(let i=0;i<fps&&runState()===r;i++)tick()
+    const next=runState()
+    check(next!==r&&next.number===target&&G.phase==='play','destination '+target)
+    check(next.ammo===r.ammo&&next.lives===r.lives&&next.score===r.score,'carry')
+    if(gift)check(next[gift+'Until']>next.time,'missing reward '+gift)
+    return next.number
+  }finally{release()}
+}
+
+// Both ways to clear a stage use the same four forks. When one side ends,
+// the next jump must lead to the unfinished side before the merge can open.
+const leftFirst=[1,2,4,3,5,6,7,9,8,10,11,12,14,13,15,16,17,18,19,20]
+const rightFirst=[1,3,5,2,4,6,8,10,7,9,11,13,15,12,14,16,18,17,19,20]
+const forks={1:[2,3],6:[7,8],11:[12,13],16:[17,18]}
+async function takeExit(p,order,i,fps){
+  const n=order[i],target=order[i+1],targets=forks[n]||[target]
+  const before=await p.evaluate(()=>{
+    const {n,junction}=runSoloData.progress()
+    return [n,junction?.from,runState().junction.pads.map(b=>b.n)]
+  })
+  assert.deepEqual(before,[n,n,targets],'resume at the junction before jumping')
+  assert.equal(await p.evaluate(jumpExit,[targets.indexOf(target),fps]),target)
+  assert.deepEqual(await p.evaluate(()=>{
+    const {n,junction}=runSoloData.progress()
+    return [n,!!junction]
+  }),[target,false],'resume in the chosen map after landing')
+}
+
+// ROAM_ONLY=1 runs just the formal campaign. Exercise the actual 20-star
+// completion path twice, independently of the classic flag-pole routes.
+async function formalRoutes(p){
+  for(const fps of [30,60]){
+    await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
+    await p.waitForFunction(()=>window.gameReady)
+    await p.tap('nav [data-page="1"]')
+    await p.tap('#adventureEntry')
+    await p.tap('#runHeroes button[data-hero="3"]')
+    await p.evaluate(()=>{window.routeSeed=12})
+    await p.tap('#runSolo')
+    await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
+    await followHome(p,fps,false)
+    await p.evaluate(()=>{
+      const best=runSoloData.read(1)
+      if(!best.won||best.stars!==20||!(best.roam20Best>0))throw Error('first stage record')
+    })
+    await takeExit(p,leftFirst,0,fps)
+    console.log('PASS formal 1 continuous Home route, real jumps, stairs, climb and carry at',fps,'FPS')
+    for(let i=1;i<leftFirst.length;i++){
+      const n=leftFirst[i]
+      const result=await p.evaluate(([n,fps])=>{
+        const r=runState(),p=playerPos,dt=1/fps
+        const check=(ok,msg)=>{if(!ok)throw Error(n+' @'+fps+' '+msg+' '+p.toArray()+' stars '+r.stars)}
+        check(r.number===n&&currentBase===runSoloData.courses[n][0]&&r.explore&&r.enhanced&&!r.preview&&
+          !r.trial&&!r.team&&r.heroIndex===3&&r.seed===12&&r.goal===20&&r.stars===0,'campaign spawn')
+        function frame(){
+          // Keep input, physics, enemy encounters and pickups on the real
+          // game path; skip the draw and decorative work between these ticks.
+          HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt);updateCamera(dt)
+          check(!frameErrorShown&&Number.isFinite(camera.position.y),'frame')
+        }
+        let walks=0,drops=0
+        function walk(x,z,seconds,stop=()=>false){
+          keys.w=true
+          for(let i=0;i<seconds*fps&&G.phase==='play'&&!stop();i++){
+            camYaw=camYawSm=Math.atan2(p.x-x,p.z-z)
+            frame()
+          }
+          keys.w=false
+        }
+        frame()
+        const start=p.clone(),yaw=camYaw
+        pressJump()
+        walk(p.x-Math.sin(yaw),p.z-Math.cos(yaw),.23)
+        check(p.y>start.y+.08,'jump at spawn')
+        for(let i=0;i<fps*1.6&&!G.grounded;i++)frame()
+        // Segment starts use the level's own surfaces. Never set a pickup
+        // flag, alter the star count or warp inside a star's contact volume.
+        function place(x,y,z,grounded){
+          p.set(x,y,z);player.group.position.copy(p)
+          r.prevY=r.floor=y;r.airTime=0
+          G.grounded=grounded;G.climb=G.airJump=false
+          G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
+        }
+        for(const [i,[name,x,y,z]] of r.spots.entries()){
+          const taken=()=>r.items[i].taken
+          if(taken())continue
+          check(Math.abs(supportHeight(x,z,y+.06,true)-y)<.065,'no surface '+name)
+          // The approach must begin outside reach. Try valid landings on
+          // multiple sides of posts, rails and narrow window ledges.
+          for(let side=0;side<8&&!taken();side++){
+            const a=x+.63*Math.cos(side*Math.PI/4),b=z+.63*Math.sin(side*Math.PI/4)
+            if(Math.abs(a)>ROOM.x-.16||Math.abs(b)>ROOM.z-.16)continue
+            const h=supportHeight(a,b,y+.11,true)
+            if(Math.abs(h-y)>.12)continue
+            place(a,h,b,true)
+            walk(x,z,.38,taken)
+            if(taken())walks++
+          }
+          // For a small isolated platform, land on it from above instead.
+          if(!taken()){
+            place(x,y+.68,z,false)
+            for(let j=0;j<fps*.55&&!taken();j++)frame()
+            drops++
+          }
+          check(taken(),'approach '+name)
+        }
+        check(walks>0&&r.items.every(s=>s.taken)&&r.stars===20&&G.won,'completion')
+        const best=runSoloData.read(n)
+        check(best.won&&best.stars===20&&best.roam20Best>0,'record')
+        if(n===20){
+          check(G.phase==='end'&&!r.junction&&!$('runNext').hidden,'finale')
+          goMenu()
+        }
+        return [r.name,walks,drops]
+      },[n,fps])
+      if(n<20)await takeExit(p,leftFirst,i,fps)
+      console.log('PASS formal',n,fps,'FPS; map, walking approaches, isolated landings:',...result)
+    }
+  }
+}
+
+// On the formal map the three keepsakes are a separate win condition. Walk
+// into the ground-level entrance on every course, not just the high exit.
+function secretStage([n,fps,cleared,high]){
+  const r=runState(),s=r.journey,p=playerPos,dt=1/fps
+  const check=(ok,msg)=>{if(!ok)throw Error('Secret '+n+' @'+fps+' '+msg+' '+JSON.stringify({
+    pos:p.toArray(),keys:s?.count,phase:G.phase,stars:r.stars,time:r.time
+  }))}
+  check(r.number===n&&r.enhanced&&r.explore&&!r.team&&!r.preview&&s?.count===0&&
+    s.keys.length===3&&r.stars===0&&!runSoloData.read(n).won,'fresh stage')
+  function tick(){
+    HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt);updateCamera(dt)
+    check(!frameErrorShown&&!r.loss,'frame')
+  }
+  function walk(x,z,done){
+    keys.w=true
+    for(let i=0;i<fps*.64&&!done()&&G.phase==='play';i++){
+      camYaw=camYawSm=Math.atan2(p.x-x,p.z-z)
+      tick()
+    }
+    keys.w=false
+    return done()
+  }
+  // Start each segment beyond pickup range on a real supporting surface.
+  function approach(x,y,z,done,distances){
+    for(const distance of distances)for(let i=0;i<8;i++){
+      const a=x+distance*Math.cos(i*Math.PI/4),b=z+distance*Math.sin(i*Math.PI/4)
+      if(Math.abs(a)>ROOM.x-.16||Math.abs(b)>ROOM.z-.16)continue
+      const h=supportHeight(a,b,y+.08,true)
+      if(Math.abs(h-y)>.12)continue
+      p.set(a,h,b);player.group.position.copy(p)
+      r.prevY=r.floor=h;r.airTime=0
+      G.grounded=true;G.climb=G.airJump=false
+      G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
+      movePlayerBy(0,0)
+      if(Math.hypot(p.x-a,p.z-b)>.01)continue // reject starts inside furniture
+      if(walk(x,z,done))return true
+    }
+    return false
+  }
+  tick()
+  pressJump()
+  for(let i=0;i<fps*1.6;i++){
+    tick()
+    if(i===2)check(!G.grounded,'spawn jump')
+    if(i>2&&G.grounded)break
+  }
+  const [x,y,z]=s.gates[high?1:0]
+  const inside=()=>G.grounded&&!G.climb&&Math.abs(p.y-y)<.09&&Math.hypot(p.x-x,p.z-z)<.395
+  const enter=()=>approach(x,y,z,inside,high?[.68,.49]:[1.1,.8,.62])
+  check(s.gates[0][1]<=s.gates[1][1]&&Math.abs(supportHeight(x,z,y+.06,true)-y)<.065,'entrance surface')
+  for(const [i,k] of s.keys.entries()){
+    const taken=()=>!k.obj.visible
+    // At home key positions are display heights above a drawer, sofa and fridge.
+    const floor=n===1?[0,.669,0][i]:k.y
+    check(!taken()&&approach(k.x,floor,k.z,taken,n===1?[1.14,1.02]:[.94,.68]),'approach '+k.name)
+    check(s.count===i+1&&G.phase==='play','collect '+k.name)
+    if(s.count===2){
+      check(enter(),'walk to locked gate')
+      for(let j=0;j<fps*.8;j++)tick()
+      check(G.phase==='play'&&inside()&&s.count===2,'locked gate')
+    }
+  }
+  check(s.count===3&&!inside()&&G.phase==='play'&&!runSoloData.read(n).won,'not won on pickup')
+  check(enter(),'walk into open entrance')
+  const entered=r.time
+  for(let i=0;i<fps*.8&&G.phase==='play'&&!r.junction;i++){
+    check(inside(),'left the circle')
+    tick()
+  }
+  const held=r.time-entered
+  check(held>=.65-.001&&held<=.65+dt+.001,'hold '+held)
+  check(G.won&&r.stars<20&&r.gateClear===(s.reward||'magnet'),'secret win')
+  check(n===20?G.phase==='end'&&!r.junction:G.phase==='play'&&!!r.junction,'junction or finale')
+  const record=runSoloData.read(n),all=runSoloData.records()
+  check(record.won&&record.stars===r.stars&&!record.roam20Best&&all[n]?.won&&
+    all[n].stars===r.stars&&!all[n].roam20Best,'save without 20-star time')
+  check(Object.keys(all).length===cleared.length&&cleared.every(i=>all[i]?.won),'phantom or missing clears '+Object.keys(all))
+  for(const [merge,a,b] of [[6,4,5],[11,9,10],[16,14,15],[19,17,18]]){
+    check(runSoloData.canPlay(merge)===!!(all[a]?.won&&all[b]?.won),'join prerequisites '+merge)
+  }
+}
+
+async function secretRoutes(p){
+  for(const [fps,alternate] of [[30,false],[60,false],[60,true]]){
+    const order=alternate?rightFirst:leftFirst
+    await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
+    await p.waitForFunction(()=>window.gameReady)
+    await p.tap('nav [data-page="1"]')
+    await p.tap('#adventureEntry')
+    await p.tap('#runHeroes button[data-hero="3"]')
+    await p.evaluate(()=>{window.routeSeed=12})
+    await p.tap('#runSolo')
+    await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
+    for(const [i,n] of order.entries()){
+      await p.evaluate(secretStage,[n,fps,order.slice(0,i+1),alternate&&n===1])
+      if(n===20)break
+      await takeExit(p,order,i,fps)
+    }
+    console.log('PASS secret',alternate?'high home gate and all right-hand jumps':'all 20 low entrances, locks, dwell, records, left-hand jumps and rewards',fps,'FPS')
   }
 }
 
@@ -86,13 +362,14 @@ async function run(){
       if(!url.href.startsWith(base))return r.abort()
       const file=url.pathname.split('/').pop()
       if(file==='index.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:html})
-      if(file==='home-run.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,file),'utf8')
-        .replace('r.seed=r.team?.seed??','r.seed=r.team?.seed??window.routeSeed??')
-        .replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')})
-      if(['home-run.js','home-run-art.js'].includes(file))return r.fulfill({path:path.join(root,file)})
+      if(file==='home-run.js')return r.fulfill({contentType:'text/javascript',body:homeScript})
+      if(file==='home-run-art.js')return r.fulfill({contentType:'text/javascript',body:artScript})
       return r.abort()
     })
     await p.addInitScript(()=>{
+      // Each route starts an independent campaign, even after the previous
+      // frame-rate pass filled all of its branch records.
+      if(new URLSearchParams(location.search).has('freshCampaign'))localStorage.clear()
       localStorage.setItem('hideSeekName','測試小白')
       localStorage.setItem('homeRun.1',JSON.stringify({won:true,stars:5,seconds:4.5}))
       localStorage.setItem('hideSeekMaps.v2',JSON.stringify({selected:'office2'}))
@@ -108,6 +385,16 @@ async function run(){
       const frame=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=fn=>fn.name==='animate'?0:frame(fn)
     })
+    if(process.env.SECRET_ONLY==='1'){
+      await secretRoutes(p)
+      assert.deepEqual(errors,[])
+      return
+    }
+    if(process.env.ROAM_ONLY==='1'){
+      await formalRoutes(p)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.env.HOME_ONLY==='1'){
       await freeHome(p)
       assert.deepEqual(errors,[])
@@ -1077,7 +1364,10 @@ async function run(){
     },fps) // side trips
     console.log('PASS 20 checkpoint detours, both ways, 30/60 fps and one bonus per stage')
     await freeHome(p)
+    await formalRoutes(p)
+    await secretRoutes(p)
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 }
-run().catch(error=>{console.error(error);process.exitCode=1})
+module.exports={jumpExit}
+if(require.main===module)run().catch(error=>{console.error(error);process.exitCode=1})

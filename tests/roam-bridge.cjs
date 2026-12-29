@@ -75,15 +75,17 @@ async function run(){
         pos.fromArray(start)
         r.floor=r.prevY=pos.y
         const [,x,y,z]=r.spots[i]
-        let climbed=false,sawStairs=false,dist=0
+        let climbed=false,sawStairs=false,dist=0,arrival
         const mark=new THREE.Matrix4()
         for(let t=0;t<900&&G.phase==='play';t++){
           const before=pos.clone()
           lastT=performance.now()-1000/30
           animate()
           if(frameErrorShown)throw Error($('err').textContent)
+          // A successful pickup immediately moves the runner to the fork.
+          if(r.junction){arrival=before;break}
           dist+=pos.distanceTo(before)
-          if(G.phase!=='play')break
+          if(G.phase!=='play'||r.junction)break
           check(r.target===i&&r.turn.every(Number.isFinite),'wrong turn')
           if(t%15===0)log.push([pos.x,pos.y,pos.z,...r.turn].map(k=>+k.toFixed(2)))
           if(!t&&y!==start[1])check(guide.innerText.includes('樓梯')||guide.innerText.includes('階梯'),'missing stairs hint')
@@ -100,8 +102,9 @@ async function run(){
           keys.w=Math.hypot(pos.x-tx,pos.z-tz)>.13
         }
         keys.w=false
-        check(G.phase==='end'&&G.won&&r.stars===20&&r.items[i].taken,'failed to walk to star')
-        check(Math.hypot(x-pos.x,z-pos.z)<.5&&Math.abs(y-pos.y)<.1,'wrong surface')
+        check((G.phase==='end'||r.junction)&&G.won&&r.stars===20&&r.items[i].taken,'failed to walk to star')
+        const end=arrival||pos
+        check(Math.hypot(x-end.x,z-end.z)<.5&&Math.abs(y-end.y)<.1,'wrong surface')
         if(y!==start[1])check(climbed&&sawStairs,'missing stair walk or elevated arrows')
         else check(!climbed&&!sawStairs,'unnecessary stair detour')
         return dist.toFixed(1)

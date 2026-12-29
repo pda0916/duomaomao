@@ -80,9 +80,13 @@
   }
   function help(box){
     showHeroProfile();
+    if(level.junction){
+      box.innerHTML='<div class="gameBrief"><b>密道選路</b><br>推搖桿對準前方的平台，按跳躍落在想去的關卡。掉下去不扣命，離開後可從首頁續玩。</div>';
+      return;
+    }
     if(level.explore){
       box.innerHTML='<div class="gameBrief"><b>'+level.name+' · 自由尋星</b><br>不限時，找齊 '+level.goal+' 顆星就過關。點上方按鈕可以開關路線。滑動轉身，連跳或貼牆按「爬」。'+
-        (level.house?'<br>落在跳床或沙發的綠圈會彈起，在風扇上跳得更高，地毯可加速。<br>隱藏任務　'+(level.house.rewarded?'已發現星光基地！':'鑰匙 '+level.house.count+'/3　到電視櫃、沙發和冰箱找鑰匙，再站到電視前的星星光圈。'):'')+
+        adventureHelp(level)+
         (level.team?'<br>全隊分頭找星，收集進度共用。水槍和道具先撿先得。':'')+
         '<br>遇到幽靈可以繞開、踩掉或射擊。'+(level.heroIndex===3?'星寶被撞不扣命。':'被撞會少一條命，重生保留星星。')+
         (level.preview?'試玩不影響正式進度。':'<br>每把水槍補 '+waterRefill+' 發，剩彈可帶到下一關。撿到翅膀後連按跳躍飛行，拿到時鐘可暫停幽靈。')+
@@ -177,6 +181,13 @@
     scene.fog=new THREE.Fog(r.office?0xe5f2ff:0xffefd9,15,42);
   }
   function restoreStage(r){
+    if(r.junction){
+      r.junction.clouds.dispose?.();
+      colliders=r.junction.previousBoxes;
+      scene.background=r.junction.previousSky;
+      document.body.classList.remove("runIsland");
+      $("islandSign").hidden=true;
+    }
     const w=r.world;
     if(r.clockWorld){currentBase="home";scene.background=w.bg}
     for(const [obj,y] of r.raisedLamps||[])obj.position.y=y;
@@ -2092,6 +2103,7 @@
       const spec=runGuardians[r.number];
       r.ghostClock=clock(r);
       r.ghostFreeze=0;
+      r.scoutCount=0;
       // Keep the house's first three hand-placed lanes. Repeat each map's
       // mix of ghost types with a second, spatially distinct set of patrols.
       if(r.number!==1)r.patrols=[];
@@ -2148,8 +2160,9 @@
     function dress(r,f,index){
       f.kind=kindAt(r,index);
       f.index=index;f.anchor=f.obj.position.clone();
-      // Leave alternate lanes (especially the entrance) as gentle walkers.
-      if(r.houseTrial&&index%2===0&&f.range>=.5)houseScout(r,f);
+      // Only ordinary white ghosts gain a dash. Leave alternate Home lanes
+      // (especially the entrance) gentle, and preserve every specialist.
+      if(r.enhanced&&f.kind==="walk"&&(r.number>1||index%2===0&&f.range>=.5))dressScout(r,f);
       if(f.kind!=="walk")tint(r,f,f.kind);
       if(f.kind==="fire"&&!r.enemyShot){
         const s=r.enemyShot=makeEnemyShot();
@@ -2176,7 +2189,7 @@
       return true;
     }
     // Attach warnings to the ghost so shooting or stomping hides both.
-    function houseScout(r,f){
+    function dressScout(r,f){
       const cache=r.patrolArt??=new Map();
       if(!cache.has("alert")){
         const map=canvasTex(96,96,c=>{
@@ -2197,32 +2210,59 @@
       const warning=new THREE.Group(),alert=new THREE.Sprite(cache.get("alert"));
       const arrow=new THREE.Mesh(cache.get("charge"),cache.get("chargeInk"));
       warning.visible=false;warning.add(alert,arrow);f.obj.add(warning);
-      f.scout={warning,alert,arrow,scale:f.obj.scale.x,ready:2.5,at:-Infinity,offset:0};
+      f.scout={warning,alert,arrow,scale:f.obj.scale.x,ready:2.5,at:-Infinity,offset:0,slot:r.scoutCount++};
     }
-    // Stop, telegraph a fixed direction, dash at most 1.16 m and then rest.
-    // The same movement drives both the visible mesh and all hit tests.
+    // Stop, signal a fixed direction, dash on the existing collision-checked
+    // rail, then rest. Even the final stage gives .76 s to dodge and keeps
+    // the fastest dash (1.39 m / .52 s) below the player's sprint speed.
     function scoutPatrol(r,f,t){
       const {scout:s,axis,range,obj}=f,p=obj.position,mid=f[axis];
-      const wind=.92,run=.56,rest=.72,end=wind+run+rest;
-      const phase=t*1.05/range+f.z+f.index+s.offset;
+      const difficulty=(r.number-1)/19,travelLimit=1.16+.23*difficulty;
+      const wind=.92-.16*difficulty,run=.56-.04*difficulty,rest=.72-.12*difficulty,end=wind+run+rest;
       let age=t-s.at,dir;
-      if(age>=end){
+      s.skipHit=false;
+      if(r.team){
+        // Every client follows the same schedule. Slots stay reserved after a
+        // kill so no surviving scout ever teleports or skips its warning.
+        const period=Math.max(8.4-1.2*difficulty,(end+.33)*r.scoutCount);
+        const local=t-2.5-period*s.slot/r.scoutCount,turn=Math.floor(local/period);
+        age=local-turn*period;
+        dir=turn%2===0?1:-1;
+        const span=Math.min(range*.85,travelLimit*.5);
+        s.from=mid-dir*span;s.distance=dir*span*2;
+        if(age>=end){
+          const u=(age-end)/(period-end);
+          p[axis]=mid+dir*(span-(span+range)*Math.sin(Math.PI*u)**2);
+          if(u<.5)dir=-dir;
+        }else if(age<wind){
+          if(s.noticed!==turn){
+            s.noticed=turn;
+            s.safe=age>wind-.35||flat(p,playerPos)<.62;
+          }
+        }else if(age<wind+run){
+          // A phone resuming mid-dash must still see the same position, but
+          // an unseen rush cannot cost this player a life. Stomps still work.
+          s.skipHit=s.noticed!==turn||s.safe;
+        }
+      }else if(age>=end){
+        const pace=1.05+.43*difficulty;
+        const phase=t*pace/range+f.z+f.index+s.offset;
         p[axis]=mid+range*Math.sin(phase);
         dir=Math.cos(phase)<0?-1:1;
         // A solo scout notices motion on its own lane, never through a
         // table, upstairs, at point-blank range or during another charge.
         const delta=playerPos[axis]-p[axis],across=axis==="x"?"z":"x";
         if(t>=s.ready&&t>=(r.nextScout??0)&&!r.waiting&&!r.boss.active&&
-            Math.abs(delta)>.62&&Math.abs(delta)<1.85&&Math.abs(playerPos.y-f.y)<.42&&
+            Math.abs(delta)>.62&&Math.abs(delta)<1.85+.26*difficulty&&Math.abs(playerPos.y-f.y)<.42&&
             Math.abs(playerPos[across]-p[across])<.55&&exposed(p,playerPos)){
           dir=Math.sign(delta);
-          const travel=Math.min(1.16,Math.abs(delta)+.08,range+dir*(mid-p[axis]));
-          if(travel>=.54){
+          const travel=Math.min(travelLimit,Math.abs(delta)+.08,range+dir*(mid-p[axis]));
+          if(travel>=Math.min(.54,range*1.5)){
             s.at=t;s.from=p[axis];s.distance=dir*travel;age=0;
-            s.ready=t+6.6;r.nextScout=t+3.2;
+            s.ready=t+6.6-1.4*difficulty;r.nextScout=t+3.2-.68*difficulty;
             // Resume at the stop point, heading back along the same lane.
             const a=Math.asin(clamp((s.from+s.distance-mid)/range,-1,1));
-            s.offset=(dir>0?Math.PI-a:a)-(t+end)*1.05/range-f.z-f.index;
+            s.offset=(dir>0?Math.PI-a:a)-(t+end)*pace/range-f.z-f.index;
           }
         }
       }
@@ -2562,7 +2602,10 @@
     function tick(r,dt){
       r.immunity=Math.max(0,r.immunity-dt);
       const now=clock(r),frozen=now<r.freezeUntil;
-      if(frozen)r.ghostFreeze+=Math.max(0,now-r.ghostClock);
+      // A phone may skip patrol ticks while respawning. Only freeze the
+      // overlap, including the partial step on which the clock expires.
+      if(r.freezeUntil>r.ghostClock)
+        r.ghostFreeze+=Math.max(0,Math.min(now,r.freezeUntil)-Math.max(r.ghostClock,r.freezeStart??r.ghostClock));
       r.ghostClock=now;
       const t=now-r.ghostFreeze;
       const players=r.team?.roamPlayers?.()??[playerPos];
@@ -2581,7 +2624,7 @@
           pulse(r,p,0x66faff);burst(p.clone(),aqua,16,1);
           if(!window.DetailAudio?.cue?.("stomp",1))sfxPop();
           tip("踩到小鬼！",1.1);
-        }else if(!frozen&&!r.immunity&&r.heroIndex!==3){
+        }else if(!frozen&&!f.scout?.skipHit&&!r.immunity&&r.heroIndex!==3){
           lose(r,p);return;
         }
       }
@@ -2768,7 +2811,10 @@
     }else if(kind==="shield"){
       r.immunity=Math.max(r.immunity,seconds);r.shield.visible=true;
       r.shieldUntil=r.time+seconds;
-    }else if(kind==="freeze")r.freezeUntil=clock+seconds;
+    }else if(kind==="freeze"){
+      if(!(clock<r.freezeUntil))r.freezeStart=clock;
+      r.freezeUntil=clock+seconds;
+    }
     else r[kind+"Until"]=r.time+seconds;
     if(kind==="wings")message+="　連按跳躍升空";
     burst(playerPos.clone(),chest?gold:aqua,14,.91);
@@ -2840,14 +2886,28 @@
     btn.classList.remove("guideReady");
     r.remindAt=enabled?Infinity:r.time+15;
     btn.setAttribute("aria-pressed",String(enabled));
-    btn.querySelector("small").textContent=enabled?"關閉提示":"顯示路線";
-    btn.setAttribute("aria-label",enabled?"關閉星星路線":"顯示星星路線");
+    btn.querySelector("small").textContent=enabled?(r.branch?"關閉":"關閉提示"):"顯示路線";
+    btn.setAttribute("aria-label",(enabled?"關閉":"顯示")+(r.seekingKeys?"密道":"星星")+"路線");
     r.trail.visible=enabled;
     r.nextRoute=0;
     if(enabled)routeToStar(r,playerPos);
   }
   $("starGuide").onclick=()=>{
     if(level?.explore&&G.phase==="play"&&!level.loss)setGuide(level,!level.trail.visible);
+  };
+  function keyGuide(r){
+    const btn=$("gateGuide"),count=r.journey.count;
+    btn.querySelector("b").textContent=count===3?"密道":count+"/3";
+    btn.setAttribute("aria-pressed",String(!!r.seekingKeys));
+    btn.setAttribute("aria-label",r.seekingKeys?"切換至星星路線":count===3?"指引前往密道":"尋找"+r.journey.token+"，已收集 "+count+" / 3");
+    r.nextRoute=0;
+  }
+  $("gateGuide").onclick=()=>{
+    const r=level;
+    if(!r?.branch||G.phase!=="play"||r.loss)return;
+    r.seekingKeys=!r.seekingKeys;
+    keyGuide(r);setGuide(r,true);
+    tip(!r.seekingKeys?"跟著箭頭找星星":r.journey.count===3?"跟著箭頭前往密道":"跟著箭頭找"+r.journey.token+"，再點鑰匙切回尋星",1.8);
   };
   // Some maps have several *separate* raised walks, even at equal heights.
   // Build a small navigation layer for each connected deck, using the same
@@ -2946,9 +3006,12 @@
     const nav=ghostNavigation(),start=[p.x,p.z,r.floor],from=walkwayAt(r,p.x,p.z,r.floor);
     let best=Infinity,index=-1,path,hint;
     const candidates=[];
-    for(const [i,[,x,y,z,entry]] of r.spots.entries()){
-      if(r.items[i].taken)continue;
-      const bias=i===r.target ? .45 : 0;
+    const secrets=r.seekingKeys?r.journey:null;
+    const spots=!secrets?r.spots:secrets.count===3?[["密道",...secrets.gates[0]]]:
+      secrets.keys.map(({name,x,y,z},i)=>[name,x,r.house?(i===1?.669:0):y,z]);
+    for(const [i,[,x,y,z,entry]] of spots.entries()){
+      if(secrets?secrets.count<3&&!secrets.keys[i].obj.visible:r.items[i].taken)continue;
+      const bias=i===(secrets?r.keyTarget:r.target) ? .45 : 0;
       candidates.push({i,x,y,z,entry,bias,min:Math.hypot(x-p.x,z-p.z,y-p.y)-bias});
     }
     // With guidance on by default, avoid a grid search for every distant star.
@@ -2956,7 +3019,7 @@
     for(const {i,x,y,z,entry,bias,min} of candidates){
       if(min>=best)break;
       const approach=Array.isArray(entry)&&p.y<y-.4;
-      const to=r.destinations[i];
+      const to=secrets?walkwayAt(r,x,z,y):r.destinations[i];
       const via=(from||to)&&walkwayPath(nav,start,from,[x,z,y],to);
       // A floor plan can't see a roof or tabletop as walkable. On the same
       // raised surface a clear segment is more useful than a detour below it.
@@ -2972,8 +3035,8 @@
       if(d<best){best=d;index=i;path=route;hint=via?.hint}
     }
     if(index<0)return;
-    r.target=index;
-    const [name,x,y,z,entry]=r.spots[index],dist=Math.hypot(x-p.x,z-p.z);
+    if(secrets)r.keyTarget=index;else r.target=index;
+    const [name,x,y,z,entry]=spots[index],dist=Math.hypot(x-p.x,z-p.z);
     // Grid search ends at the edge of tall furniture. Mark the last jump
     // separately, never suggesting a walk through the face of the cabinet.
     const climb=y-p.y>.26&&entry!=="stairs";
@@ -3009,6 +3072,307 @@
     r.nextRoute=r.time+.36;
     r.routedAt=p.clone();
   }
+  // Hand-placed in map space. Three keepsakes, two ends of a secret route,
+  // a dash strip, a rebound surface and a jump vent. Y is the actual floor.
+  const expeditions={
+    2:{name:"影印傳送",treasure:"雲端機房",reward:"magnet",tint:0x29d1b2,accent:0xff9c43,
+       places:["投影長桌","白板工作檯","印表機前","工作站走道","設備架頂"],
+       points:[[4.85,0.7745,-2.84],[-3.75,0.8713,-2.21],[1.36,0,3.78],[2.75,0,-0.14],[-6.63,1.888,2.87],
+               [0.24,0,2.22],[0.85,0,-1.97],[-4.7,0,1.11]]},
+    3:{name:"翠玉古道",treasure:"樹冠祭壇",reward:"wings",tint:0x48dfab,accent:0xf9bd4d,
+       places:["入口石臺","北側石碑","東側石門下","西側石門下","樹冠平台"],
+       points:[[0.96,0.72,6.72],[-4.03,1.43,-7.67],[13.67,0,0.24],[-11.9,0,0.46],[-3.98,2.32,6.4],
+               [8.76,0,7.04],[0.96,0.72,-6.72],[-3.7,0,1.25]]},
+    4:{name:"流沙之眼",treasure:"沙海觀星臺",reward:"shield",tint:0xffb846,accent:0x32c9cb,
+       places:["東側露臺","北門補給箱","南市集木箱","西井旁","西北屋頂"],
+       points:[[6.96,1.44,0],[-4.95,1.22,-9.07],[-4.01,1.08,3.79],[-9.84,0,4.8],[-12.29,3.15,-6.44],
+               [2.92,0,-9.98],[0.96,0.76,6.42],[15.32,0,-4.4]]},
+    5:{name:"夜市花燈",treasure:"燈海屋頂",reward:"speed",tint:0xff5659,accent:0xffd13a,
+       places:["西瓜伯攤前","鹽酥雞攤前","香腸攤旁","夜市十字路口","豆豆牛棚頂"],
+       points:[[-1.65,0,5.32],[4.85,0,-4.21],[-4.66,0,7.69],[0.96,0,0.15],[3.57,2.06,4],
+               [4.27,0,7.75],[-3.82,0,-2.19],[0.96,0,-5.04]]},
+    6:{name:"午夜鐘聲",treasure:"金鐘閣",reward:"magnet",tint:0x68cfee,accent:0xffc44c,
+       places:["噴泉廣場","北街屋頂","西側露臺","噴泉北側","西側鐘樓頂"],
+       points:[[-0.78,0.42,0.34],[-2.15,2.98,-3.27],[-7.94,1.12,1.72],[1.04,0,-3.17],[-4.54,4.8475,5.38],
+               [1.51,0,-9.72],[0.52,0.79,6.65],[9.86,0,1.89]]},
+    7:{name:"星夜電梯",treasure:"雲端觀景臺",reward:"wings",tint:0x29efdc,accent:0xfd74cb,
+       places:["公車車頂","玻璃空橋","西側步道北端","東側街口","101 觀景臺"],
+       points:[[3.26,1.45,6.16],[8.96,2.16,0],[-7.04,1.8,-3.81],[10.82,0,6.41],[0.96,10.4,1.22],
+               [-7.04,0,9.48],[3.91,0.8,-1.04],[1.39,0,-9.44]]},
+    8:{name:"貨運升降臺",treasure:"天車控制室",reward:"shield",tint:0xff9533,accent:0x52e8ec,
+       places:["西側卡車","西北貨櫃","東側卡車","東北裝卸區","鋼架辦公室"],
+       points:[[-5.61,1.38,6.95],[-11.8,1.82,-8.14],[6.63,1.38,-5.33],[4.85,0,-8.15],[-6.04,3.22,0.07],
+               [5.76,0,8.42],[1.2,0.68,6.5],[-3.84,0,-8.42]]},
+    9:{name:"熔爐通道",treasure:"熔岩哨站",reward:"speed",tint:0xff6243,accent:0xffce45,
+       places:["東側轉角","北側木箱","西側高臺","北側樓梯前","迴廊中央"],
+       points:[[11.14,0,4.1],[5.3,0.64,-8.9],[-4.62,2.34,-2.78],[-3.61,0,-8.24],[1.07,2.34,0.03],
+               [5.53,0,8.34],[-5.13,0.64,8.78],[-7.74,0,2.86]]},
+    10:{name:"時空抽屜",treasure:"時光書房",reward:"magnet",tint:0x40d9fa,accent:0xffb534,
+       places:["故事書堆","右側水管","中央時鐘","時光隧道","書桌上"],
+       points:[[-3.12,0.93,14.7],[0.51,1.53,-2.83],[0.96,0.7,-12.93],[0.96,0,-17.68],[3.44,2.62,6.66],
+               [1.02,0,1.72],[2.94,0.93,14.65],[-3.92,0,8.8]]},
+    11:{name:"能量光橋",treasure:"衛星指揮臺",reward:"shield",tint:0x4ec9ff,accent:0xffb031,
+       places:["地球儀前","東側休息區","魔法展區","指揮桌前","二樓中央"],
+       points:[[0.46,0,-2.95],[6.96,0,3.76],[-5.97,0,4.46],[0.96,0,2.25],[2.29,1.6,-7.33],
+               [4.33,0,5.04],[-7.57,0.92,2.22],[4.76,0,-1.2]]},
+    12:{name:"電光快線",treasure:"霓虹天臺",reward:"speed",tint:0x51f5ee,accent:0xfb5398,
+       places:["計程車旁","西側咖啡館","東側藍車","中央十字路口","東北樓頂"],
+       points:[[-0.14,0,4.9],[-5.94,2.055,4.27],[5.17,1.23,0.92],[-0.84,0,-0.4],[8.6,2.455,-6.04],
+               [3.16,0,5.2],[-6.3,1.23,0.88],[-2.44,0,-4.4]]},
+    13:{name:"星軌躍遷",treasure:"星河甲板",reward:"magnet",tint:0xb796ff,accent:0x5ae7ff,
+       places:["飛船前方","傳送平台","反應爐後方","甲板東側","裝甲艙頂"],
+       points:[[2.75,0,3.45],[-6.64,0.365,-5.17],[1.26,0,-6.77],[6.98,0,5.99],[7.42,2.53,-6.22],
+               [3.16,0,7.2],[1.15,0.735,6.67],[4.73,0,-6.16]]},
+    14:{name:"虹光賽道",treasure:"瀑布觀戰席",reward:"shield",tint:0xff5c53,accent:0x60e5ff,
+       places:["東北水岸","西側看臺","龍屬性展臺","中央競技場","東側瀑布"],
+       points:[[6.75,0,-7.55],[-12.49,0.76,0.96],[-3.41,0.55,5.03],[-0.95,0.36,2.82],[13.2,1.36,-9.9],
+               [6.56,0,11.2],[0.33,0.36,-1.93],[10.56,0,-6]]},
+    15:{name:"洋流航道",treasure:"千帆瞭望臺",reward:"wings",tint:0x40dfea,accent:0xffbb4b,
+       places:["船艙屋頂","東側寶箱旁","橘子樹旁","前甲板","主桅瞭望臺"],
+       points:[[0.62,2.17,7.2],[7.8,0,-6.31],[-7.17,0,-5.29],[0.96,0,2.13],[0.31,2.66,-3.43],
+               [-6.94,0,4.96],[10.15,1.56,5.73],[5.96,0,-2.4]]},
+    16:{name:"擂臺密徑",treasure:"冠軍席",reward:"speed",tint:0xff9047,accent:0xffd952,
+       places:["開場鼓前","中央擂臺","西門拱廊","北門後方","西側觀眾席"],
+       points:[[7.92,0,-3.59],[0.96,0.34,0.52],[-2.14,0,-7.37],[0.96,0,-8.05],[-7.72,1.19,-0.58],
+               [-2.24,0,7.6],[-2.37,0.34,3.33],[7.36,0,-7.2]]},
+    17:{name:"天風長廊",treasure:"雲上祈願臺",reward:"wings",tint:0xffd55c,accent:0x64def9,
+       places:["南庭花臺","東側階梯","東側雲廊","西庭石道","神殿東翼"],
+       points:[[-2.32,0,5.76],[5.86,1.6,-6.33],[8.24,0,4.94],[-2.44,0,2],[3.96,1.6,-9.2],
+               [0.36,0,3.6],[-5.68,0.6,-0.53],[-2.44,0,-2.8]]},
+    18:{name:"拍賣場暗門",treasure:"星鑽天窗",reward:"shield",tint:0xab8cff,accent:0x65f2c7,
+       places:["西側書櫃","東側書櫃","天窗東側","南側大廳","北側天窗"],
+       points:[[-3.59,1.76,7.35],[5.51,1.76,3],[7.36,2.52,-8],[2.56,0,6.8],[0.96,3,-8],
+               [-8.5,0,6.66],[8.23,2.52,-3.93],[2.56,0,-0.8]]},
+    19:{name:"夜行特快",treasure:"月光天橋",reward:"speed",tint:0xff9964,accent:0xf68ce3,
+       places:["月台行李旁","西側候車室","前節車廂","東側月台","紅色天橋"],
+       points:[[-4.53,0,11.06],[-6.14,0,0.6],[0.51,0,0],[6.16,0,-1.8],[5.4,2.34,-6.9],
+               [3.5,0,7.91],[-0.37,2.34,2.33],[-1.84,0,5]]},
+    20:{name:"鏡月迴廊",treasure:"月影琴臺",reward:"magnet",tint:0xf277bb,accent:0xffbd6e,
+       places:["西側藤花棚","二樓東廊","三樓東北角","一樓中庭","三樓琵琶臺"],
+       points:[[-9.1,1.92,5.6],[6.61,1.9,-1.6],[10.15,3.8,-6.39],[0.96,0,2.69],[-2.38,4.405,-5.98],
+               [7.16,0,7.2],[10.31,1.9,-2.79],[-4.75,0,4.28]]},
+  };
+
+  function journeyArt(r,spec){
+    const {points,tint,accent}=spec,T=THREE,kit=HomeRunArt.kit,tau=2*Math.PI;
+    const stage=add(new T.Group(),0,0,0);
+    stage.name="secret-route-"+r.number;
+    const group=(xyz,parent=stage)=>{
+      const g=new T.Group();g.position.set(...xyz);parent.add(g);return g;
+    };
+    const rim=(k,h,radius,width,color)=>{
+      k.add(new T.TorusGeometry(radius,width,6,32).rotateX(Math.PI/2),color,0,h,0);
+    };
+    const dark=0x17213d,ivory=0xfffbe6;
+    const model=HomeRunArt.relic(r.number);
+    const keys=points.slice(0,3).map(([x,y,z],i)=>{
+      const obj=group([x,y+.41,z]),piece=i?model.clone():model;
+      obj.add(piece);
+      return {x,y,z,obj,name:spec.places[i]};
+    });
+    const gates=points.slice(3,5),ports=gates.map(xyz=>group(xyz)),sign=kit();
+    sign.cylinder(dark,0,.014,0,.398,.018,32);
+    rim(sign,.03,.337,.011,ivory);
+    rim(sign,.035,.386,.019,tint);
+    for(let i=0;i<8;i++){
+      const a=tau*i/8;
+      sign.add(new T.OctahedronGeometry(.051).scale(.74,.35,1.6).translate(0,.033,.245).rotateY(a),accent,0,0,0);
+    }
+    sign.cylinder(tint,0,.03,0,.132,.02,8);
+    sign.cylinder(dark,0,.045,0,.104,.018,8);
+    for(let i=0;i<3;i++){
+      const a=tau*i/3;
+      sign.cylinder(0xfff8c5,.058*Math.sin(a),.057,.058*Math.cos(a),.021,.008);
+    }
+    const wheel=sign.finish(group([0,0,0],ports[0]),false),twin=wheel.clone();
+    ports[1].add(twin);ports[1].visible=false;
+    const beacon=kit(),lamps=[];
+    for(let i=0;i<3;i++){
+      const a=tau*i/3, x=.405*Math.sin(a), z=.405*Math.cos(a);
+      beacon.cylinder(dark,x,.055,z,.069,.083);
+      beacon.cylinder(accent,x,.086,z,.064,.014);
+      const gem=new T.Mesh(new T.OctahedronGeometry(.072),new T.MeshBasicMaterial({color:0xfff0a6,toneMapped:false}));
+      gem.position.set(x,.137,z);gem.visible=false;ports[0].add(gem);lamps.push(gem);
+    }
+    beacon.finish(ports[0],false);
+    const hoops=kit();
+    for(const h of [.08,.25,.43]){
+      const g=new T.TorusGeometry(.39+(h-.25)*.11,.012,5,20,2.24).rotateX(-Math.PI/2);
+      hoops.add(g.clone().rotateY(6*h),tint,0,h,0);
+      hoops.add(g.clone().rotateY(6*h+Math.PI),ivory,0,h,0);
+    }
+    const swirl=hoops.finish(group([0,0,0],ports[0]),false),echo=swirl.clone();
+    swirl.visible=false;ports[1].add(echo);
+    const trophy=group([0,.86,0],ports[1]),badge=kit();
+    rim(badge,0,.28,.022,accent);
+    for(let i=0;i<10;i++){
+      const a=tau*i/10;
+      badge.add(new T.OctahedronGeometry(i%2?.023:.045),ivory,.28*Math.sin(a),0,.28*Math.cos(a));
+    }
+    badge.finish(group([0,0,0],trophy),false).rotation.x=Math.PI/2;
+    trophy.add(model.clone());
+    const [strip,matPos,vent]=points.slice(5);
+    const plate=kit(),face=kit(),base=group(strip);
+    base.rotation.y=Math.atan2(strip[0]-matPos[0],strip[2]-matPos[2]);
+    plate.box(dark,0,.016,0,.76,.028,1.08,.012);
+    for(const side of [-1,1]){
+      plate.box(accent,.355*side,.04,0,.045,.025,1.05);
+      for(let j=0;j<4;j++)face.box(tint,.307*side,.04,.345-j*.23,.025,.012,.124);
+      for(const z of [-.26,0,.26]){
+        face.add(new T.PlaneGeometry(.28,.084).rotateZ(-side*.54).rotateX(-Math.PI/2),ivory,.118*side,.043,z);
+      }
+    }
+    plate.finish(base);face.finish(base,false);
+    const spring=group(matPos),bed=kit();
+    bed.cylinder(dark,0,.021,0,.37,.034,28);
+    rim(bed,.046,.364,.027,accent);
+    rim(bed,.047,.305,.009,ivory);
+    for(let j=0;j<16;j++){
+      const a=tau*j/16;
+      bed.add(new T.BoxGeometry(.016,.022,.052).translate(0,.048,.33).rotateY(a),tint,0,0,0);
+    }
+    for(const side of [-1,1])for(const z of [-.098,.079]){
+      bed.add(new T.PlaneGeometry(.21,.067).rotateZ(-side*.58).rotateX(-Math.PI/2),ivory,side*.085,.05,z);
+    }
+    bed.finish(spring,false);
+    const wind=group(vent),housing=kit(),rotor=kit();
+    housing.cylinder(dark,0,.019,0,.374,.027,36);
+    rim(housing,.045,.382,.02,tint);rim(housing,.054,.329,.008,ivory);
+    housing.finish(wind,false);
+    for(let j=0;j<5;j++){
+      rotor.add(new T.SphereGeometry(1,10,5).scale(.073,.01,.131).rotateY(.4)
+        .translate(0,.049,.176).rotateY(tau*j/5),tint,0,0,0);
+    }
+    rotor.cylinder(accent,0,.06,0,.077,.03);
+    const fan=rotor.finish(group([0,0,0],wind),false);
+    const current=kit();
+    for(let i=0;i<3;i++){
+      current.add(new T.TorusGeometry(.31+i*.025,.009,5,14,2.3).rotateX(-1.53).rotateY(tau*i/3),
+        i===1?tint:ivory,0,.13+.14*i,0);
+    }
+    const stream=current.finish(group([0,0,0],wind),false);
+    const light=HomeRunArt.landmarkLight(r,points,tint,accent);
+    function update(time,dt,state){
+      const t=r.reduced?0:time;
+      light(time,dt,state.count===3);
+      for(let i=0;i<3;i++){
+        const k=keys[i];
+        if(k.obj.visible){
+          k.obj.position.y=k.y+.43+.045*Math.sin(2.6*t+i);
+          k.obj.rotation.set(.09*Math.sin(t*3),t*1.32+i*.45,.05*Math.sin(t*2.1));
+        }
+        lamps[i].visible=!k.obj.visible;
+      }
+      spring.scale.y=r.reduced?1:1+Math.max(0,1-(time-state.rebound)*4)*1.5;
+      wheel.rotation.y=-.56*t;twin.rotation.y=.56*t;
+      fan.rotation.y=-5*t;stream.rotation.y=3*t;stream.position.y=.066*Math.sin(5*t);
+      if(state.count===3){
+        swirl.visible=ports[1].visible=true;
+        swirl.rotation.y=echo.rotation.y=2.4*t;
+        trophy.position.y=.82+.05*Math.sin(2*t);
+        trophy.rotation.y=t*1.35;trophy.scale.setScalar(state.rewarded?.67:1);
+      }
+    }
+    return {keys,gates,update};
+  }
+
+  function secretCrossing(r,state,entry,treasure,reward){
+    let inside=-1,entered=0;
+    return (p,t)=>{
+      const gate=state.gates.findIndex(([x,y,z])=>Math.abs(p.y-y)<.09&&Math.hypot(p.x-x,p.z-z)<.395);
+      if(gate<0||G.climb||!G.grounded){inside=-1;return}
+      if(gate!==inside){
+        inside=gate;entered=t;
+        if(r.branch)tip("站穩片刻，穿過密道就過關！",1);
+        else if(r.tip<=0)tip(gate?"停留可返回"+entry:"停留可前往"+treasure,1);
+        return;
+      }
+      if(t-entered<.65)return;
+      if(r.branch){
+        r.gateClear=reward;
+        state.rewarded=true;
+        burst(p.clone(),gold,20,.95);
+        return;
+      }
+      inside=1-gate;entered=Infinity;
+      p.fromArray(state.gates[inside]);player.group.position.copy(p);
+      r.prevY=r.floor=p.y;r.nextRoute=0;r.airTime=0;
+      G.airVX=G.airVZ=moveVel.x=moveVel.z=0;
+      r.immunity=Math.max(1.8,r.immunity);r.shield.visible=true;
+      camTargetY=null;specSnap=true;
+      burst(p.clone(),aqua,14,.82);
+      if(inside&&!state.rewarded){
+        state.rewarded=true;
+        grantPower(r,reward,true);
+        state.message="發現"+treasure+"！"+powers[reward][0]+" "+powers[reward][1]+" 秒";
+      }else state.message=inside?treasure:"回到"+entry;
+    };
+  }
+
+  function expedition(r){
+    const spec=expeditions[r.number],{name,places,points,reward,treasure}=spec;
+    const art=journeyArt(r,spec),{keys,gates}=art;
+    const token=HomeRunArt.relicNames[r.number];
+    const state={count:0,boost:1,keys,gates,points,reward,rewarded:false,rebound:-Infinity,update,summary,token};
+    const travel=secretCrossing(r,state,places[3],treasure,reward);
+    const [strip,spring,vent]=points.slice(5);
+    let ready=true,lift=false,until=0,zone=-1;
+    function summary(){
+      const where=keys.filter(k=>k.obj.visible).map(k=>k.name).join("、");
+      return "<br>"+name+"　"+(where?token+" "+state.count+"/3　還可到"+where+"尋找":
+        "到"+places[3]+"的光圈停留"+(r.branch?"即可過關":"，可往返"+treasure))+(state.rewarded?"（已領獎）":"")+
+        "。<br>踏過箭頭加速，跳落圓墊反彈，在風扇上起跳可升高。";
+    }
+    function update(p,dt){
+      const t=r.time;
+      for(const k of keys){
+        if(!k.obj.visible||Math.abs(p.y-k.y)>.54||Math.hypot(p.x-k.x,p.z-k.z)>.56)continue;
+        k.obj.visible=false;state.count++;
+        burst(k.obj.position.clone(),spec.accent,12,.6);
+        if(!window.DetailAudio?.cue?.("chest",.84))tone(530,940,.13,"sine",.11);
+        const next=keys.find(q=>q.obj.visible);
+        state.message=next?token+" "+state.count+"/3　再找找"+next.name:
+          name+"開啟！站上"+places[3]+"的光圈";
+      }
+      const on=(v,d,h=.075)=>Math.abs(p.y-v[1])<h&&Math.hypot(p.x-v[0],p.z-v[2])<d;
+      const here=on(strip,.53)?0:on(spring,.405)?1:on(vent,.445,.34)?2:-1;
+      if(here!==zone&&here>=0&&r.tip<=0&&!r.shown.has("pad"+here)){
+        tip(["踏過箭頭，短暫加速","跳起再落到圓墊，可以彈得更高","在風扇上按跳躍，乘風升高"][here],1.6);
+        r.shown.add("pad"+here);
+      }
+      zone=here;
+      if(G.grounded&&!G.climb){
+        lift=false;
+        if(here===0){
+          if(t>=until)burst(p.clone(),spec.tint,6,.35);
+          until=t+.68;
+        }
+        if(here!==1||r.airTime===0)ready=true;
+        if(here===1&&ready&&r.airTime>.12&&r.prevY>p.y){
+          ready=false;state.rebound=t;
+          G.grounded=false;G.airJump=true;G.vy=r.number===13?4.7:5.72;
+          G.airVX=moveVel.x*.42;G.airVZ=moveVel.z*.42;
+          burst(p.clone(),spec.accent,9,.6);
+          if(!window.DetailAudio?.cue?.("spring",.4))sfxWhoosh();
+        }
+      }else if(here===2&&!G.climb&&!lift&&G.vy>0&&p.y>=vent[1]){
+        lift=true;G.vy=Math.max(G.vy,r.number===13?5.34:6.38);
+        burst(p.clone(),spec.tint,8,.53);sfxWhoosh();
+      }
+      state.boost=until>t?1.18:1;
+      if(state.count===3)travel(p,t);
+      art.update(t,dt,state);
+    }
+    return state;
+  }
+
+  function adventureHelp(r){
+    if(!r.journey)return "";
+    return (r.house?'<br>跳落跳床或沙發綠圈會彈起，在風扇上跳得更高，地毯可加速。<br>星光密道　'+(r.house.rewarded?'已發現星光基地！':'鑰匙 '+r.house.count+'/3　到電視櫃、沙發和冰箱找鑰匙，再站到電視前的星星光圈。'):r.journey.summary())+
+      (r.branch?"<br>點右上角鑰匙可切換尋星與找密道。集齊 3 個信物，站在光圈內片刻即可過關。岔路可自己選，兩邊都通過才會合。":r.team?"<br>密道收集和獎勵各自計算。":"");
+  }
+
+
   // Optional, per-runner scavenger hunt. No new shared pickups or changes
   // to the 20-star win condition. Every effect belongs to the stage root.
   function houseAdventure(r){
@@ -3217,7 +3581,9 @@
     planet.add(new T.SphereGeometry(.054,10,8),0xff7391,.32,.01,0);
     planet.finish(orbit,false);
     const state={count:0,boost:1,keys,gates,rewarded:false,update};
-    let inside=null,enterAt=0,bounceReady=true,inWind=false,fanLift=false,drawerSlide=0;
+    const travel=secretCrossing(r,state,"客廳","冰箱頂的星光基地","magnet");
+    state.token="鑰匙";
+    let bounceReady=true,inWind=false,fanLift=false,drawerSlide=0;
     const near=(x,z,radius)=>Math.hypot(playerPos.x-x,playerPos.z-z)<radius;
     function unlock(key){
       key.obj.visible=false;
@@ -3227,33 +3593,11 @@
       if(!window.DetailAudio?.cue?.("chest",1))tone(530,940,.13,"sine",.11);
       if(state.count===3){
         portal.visible=loft.visible=true;
-        tip("鑰匙集齊！站上電視前的星星光圈",3);
+        state.message="鑰匙集齊！站上電視前的星星光圈";
       }else{
         const next=keys.find(k=>k.obj.visible);
-        tip("拿到鑰匙 "+state.count+" / 3　再找找"+next.name,2.3);
+        state.message="拿到鑰匙 "+state.count+" / 3　再找找"+next.name;
       }
-    }
-    function travel(p,t){
-      const gate=gates.findIndex(([x,y,z])=>near(x,z,.395)&&Math.abs(y-p.y)<.09);
-      if(gate<0||G.climb||!G.grounded){inside=null;return}
-      if(gate!==inside){
-        inside=gate;enterAt=t;
-        if(r.tip<=0)tip(gate?"停留可返回客廳":"停留可穿越電視",1);
-        return;
-      }
-      if(t-enterAt<.65)return;
-      inside=1-gate;enterAt=Infinity;
-      p.fromArray(gates[inside]);player.group.position.copy(p);
-      r.prevY=r.floor=p.y;r.nextRoute=0;r.airTime=0;
-      G.airVX=G.airVZ=moveVel.x=moveVel.z=0;
-      r.immunity=Math.max(1.8,r.immunity);r.shield.visible=true;
-      camTargetY=null;specSnap=true;
-      burst(p.clone(),aqua,14,.82);
-      if(inside&&!state.rewarded){
-        state.rewarded=true;
-        grantPower(r,"magnet",true);
-        tip("發現冰箱頂的星光基地！磁鐵 15 秒",2.3);
-      }else tip(inside?"星光基地":"回到客廳",1.25);
     }
     function update(p,dt){
       const t=r.time,visual=r.reduced?0:t;
@@ -3305,9 +3649,12 @@
   }
 
   function exploreTick(r,p,dt){
-    r.house?.update(p,dt);
+    const before=r.journey?.count;
+    r.journey?.update(p,dt);
+    if(r.gateClear)return finish(true);
+    if(r.branch&&before!==r.journey.count)keyGuide(r);
     landing(r,dt);
-    if(!r.preview||r.houseTrial)tickPowers(r,p);
+    if(r.enhanced)tickPowers(r,p);
     updateAmmo(r,p);
     for(const [i,s] of r.items.entries()){
       if(s.taken||!s.obj.visible)continue;
@@ -3315,7 +3662,7 @@
       m.position.y=s.y+.038*Math.sin(r.time*3+i);
       m.quaternion.copy(camera.quaternion);
       m.rotateY(.5*Math.sin(r.time*2+i));
-      m.scale.setScalar(1.74*(r.house?clamp(m.position.distanceTo(camera.position)/1.85,.12,1):1));
+      m.scale.setScalar(1.74*(r.enhanced?clamp(m.position.distanceTo(camera.position)/1.85,.12,1):1));
       const magnet=r.time<r.magnetUntil;
       if(Math.hypot(p.x-m.position.x,p.z-m.position.z)>(magnet?2.6:r.heroIndex===0 ? .9 : .4)||
          Math.abs(p.y+BODY_CENTER-s.y)>(magnet?1.1:.39))continue;
@@ -3333,7 +3680,7 @@
     if(!r.trail.visible&&r.time>=r.remindAt){
       r.remindAt=Infinity;
       $("starGuide").classList.add("guideReady");
-      if(r.tip<=0)tip("點「顯示路線」找附近的星星",2);
+      if(r.tip<=0)tip("點「顯示路線」"+(r.seekingKeys?"繼續找密道":"找附近的星星"),2);
     }
     if(r.trail.visible&&r.stars<r.goal){
       if(!r.nextRoute||(r.time>=r.nextRoute&&p.distanceToSquared(r.routedAt)>.01))routeToStar(r,p);
@@ -3344,6 +3691,7 @@
       $("starGuide").querySelector("svg").style.transform="rotate("+(Math.atan2(x-p.x,p.z-z)+camYaw)+"rad)";
     }
     updateEffects(r);
+    if(r.journey?.message){tip(r.journey.message,2.5);r.journey.message=""}
     r.runnerFX?.update(dt);
     landingSpot(r,p);
   }
@@ -3545,6 +3893,17 @@
   function open(){
     const best=read(),progress=soloProgress(best);
     const {n:current,loop,entry:carry}=progress;
+    if(runSoloData.tree){
+      $("runLoop").hidden=true;
+      $("runClearCount").textContent="已過 "+progress.cleared+" / "+last+" 關";
+      const newest=drawSoloTree(courseList);
+      picker.showModal();
+      if(newest){
+        newest.focus({preventScroll:true});
+        courseList.scrollTop+=newest.getBoundingClientRect().top-courseList.getBoundingClientRect().top-(courseList.clientHeight-newest.offsetHeight)/2;
+      }
+      return;
+    }
     let prior,clearCount=0;
     for(let n=1;n<=last;n++){
       const record=n===1?best:read(n),entry=n===1?null:continuation(n,best);
@@ -3600,7 +3959,18 @@
     $("runPicker").close();
     start(1,read().nextRound);
   };
+  function continueSolo(){
+    const {n,entry,junction,loop}=soloProgress();
+    if(loop&&!junction)return start(1);
+    start(n,entry,currentBase,null,false,false,junction);
+  }
   function selectCourse(n){
+    if(runSoloData.tree){
+      if(n!==1&&!runSoloData.records()[n])return;
+      if(picker.open)picker.close();
+      start(n,continuation(n),currentBase,null,false,!!read(n).won);
+      return;
+    }
     const best=read(),progress=soloProgress(best);
     if(!canSelect(n,progress))return;
     const entry=n===1?null:continuation(n,best);
@@ -3609,7 +3979,7 @@
   }
   $("runHome").onclick=()=>selectCourse(1);
   $("runOffice").onclick=()=>selectCourse(2);
-  function start(number=1,carry=null,previous=currentBase,team=null,trial=false,freePick=false){
+  function start(number=1,carry=null,previous=currentBase,team=null,trial=false,freePick=false,crossing=null){
     if(level||G.phase!=="menu"||mp.roomCode||pcSession)return;
     ensureAudio();
     cancelGameAssets();
@@ -3637,6 +4007,8 @@
     level.explore=!!explore;
     level.preview=preview;
     level.houseTrial=preview&&trial==="star";
+    level.enhanced=level.explore&&(!preview||level.houseTrial);
+    level.branch=runSoloData.tree&&level.enhanced&&!preview&&!team;
     level.goal=explore?total:10;
     level.unarmed=!!explore&&!level.ammo;
     setStage(level);
@@ -3649,10 +4021,16 @@
     outfit(slot);
     $("runHeroFace").innerHTML=runHeroes.portrait(heroIndex,"hud");
     level.gear=HomeRunArt.heroGear(player,heroIndex);
-    if(level.houseTrial){
-      level.house=houseAdventure(level);
+    if(level.enhanced){
+      if(number===1)level.house=houseAdventure(level);
+      level.journey=level.house||expedition(level);
       level.runnerFX=HomeRunArt.runnerFX(level,player);
-      level.intro="找齊 20 顆星！另有 3 把鑰匙能開啟電視密道";
+      level.intro=number===1?"收齊 20 星過關！3 把鑰匙可開啟電視密道":
+        "收齊 20 星過關！"+level.journey.token+" × 3 開啟"+expeditions[number].name;
+      if(level.branch){
+        if(!crossing&&!freePick)runSoloData.remember(number,carry);
+        level.intro="找齊 3 "+(number===1?"把":"個")+level.journey.token+"，站上光圈過關！也可收齊 20 星";
+      }
     }
     spawn();
     menuMini.group.visible=false;
@@ -3661,6 +4039,8 @@
     document.body.classList.toggle("homeTrial",level.trial);
     if(explore){
       document.body.classList.add("homeExplore");
+      $("gateGuide").hidden=!level.branch;
+      if(level.branch)keyGuide(level);
       if(level.unarmed)document.body.classList.add("unarmed");
       setGuide(level,true);
     }
@@ -3668,6 +4048,7 @@
     $("endWrap").classList.add("hidden");
     $("toast").classList.remove("show");
     equip(level);
+    if(level.branch&&!crossing&&carry?.gift&&["magnet","speed","wings","shield"].includes(carry.gift))grantPower(level,carry.gift,true);
     team?.bind(level,coverLimit);
     $("moves").hidden=true;
     $("togglePalette").hidden=true;
@@ -3675,6 +4056,12 @@
     document.querySelector(".runLevel").innerHTML=level.houseTrial?"<b>我家</b> 試玩":preview?"<b>我家</b> 尋星":"<b>1-"+number+"</b> "+name;
     startMapBgm(base);
     hud();tip(level.intro||intro,3.4);
+    if(level.branch&&crossing){
+      level.routes=runSoloData.exits(number);
+      level.departure=crossing.carry||nextEntry(level);
+      level.stars=read(number).stars||0;
+      island(level,true);
+    }
     lastT=performance.now();
     if(!team&&!level.trial&&!explore)window.MapIntro?.solo("C",base,number);
   }
@@ -3696,6 +4083,117 @@
       }
     });
   }
+  // A junction is a small, temporary part of the current stage. Its floors
+  // use the same support checks and jump arc as the rest of the adventure.
+  function island(r,resumed,unsaved=false){
+    stopInput();cancelAim();releaseArm(r);clearFade();
+    r.unarmed=true;r.trail.visible=false;
+    document.body.classList.add("runIsland","unarmed");
+    sight.hidden=true;$("runNext").hidden=true;
+    const sign=$("islandSign");
+    sign.hidden=false;
+    sign.querySelector("strong").textContent=r.name+(resumed?" · 選路":r.gateClear?" · 密道過關！":" · 滿星過關！");
+    const j=r.junction={origin:[0,3,0],time:0,landed:null,previousBoxes:colliders,previousSky:scene.background,
+      pads:r.routes.map((n,i)=>({n,x:r.routes.length===1?0:i?.94:-.94,y:3.32,z:-1.55}))};
+    j.label=j.pads.length>1?"跳上想去的關卡":"跳到前方平台";
+    sign.querySelector("span").textContent=j.label;
+    const gift=r.departure.gift;
+    sign.querySelector("small").textContent=unsaved?"本次未能儲存":
+      "★ "+r.stars+"/20　"+r.lives+" 命"+(gift?"　"+powers[gift][0]+" "+powers[gift][1]+" 秒":"　"+r.score+" 分");
+    for(const child of r.root.children)child.visible=false;
+    r.world.hidden.push([r.world.home,r.world.home.visible]);
+    r.world.home.visible=false;
+    if(r.gear)r.gear.visible=false;
+    ROOM={x:12,z:12,h:18};
+    colliders=[];MESH_COLLIDERS=[];occlusionTargets=[];
+    SURFACES=[{minX:-1.825,maxX:1.825,minZ:-1,maxZ:1,top:3},...j.pads.map(p=>({
+      minX:p.x-.8,maxX:p.x+.8,minZ:p.z-.59,maxZ:p.z+.59,top:p.y}))];
+    scene.fog=null;scene.background=new THREE.Color(0x85ceff);
+    skyFill.intensity=1.95;moonLight.intensity=1.68;
+    ceilLight.intensity=lampLight.intensity=0;
+    cloudDeck(r,j);
+    j.animate=HomeRunArt.junction(r,j);
+    G.won=true;
+    resetIsland(r);islandView(j);
+    if(!resumed)burst(playerPos.clone(),gold,25,.94);
+  }
+  function cloudDeck(r,j){
+    const T=THREE;
+    const wall=new T.Mesh(new T.SphereGeometry(31,24,16),new T.ShaderMaterial({
+      side:T.BackSide,depthWrite:false,
+      vertexShader:"varying float altitude; void main(){altitude=position.y/31.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader:"varying float altitude; void main(){vec3 c=mix(vec3(.17,.42,.97),vec3(.35,.85,1.),smoothstep(.03,.55,-altitude));gl_FragColor=vec4(mix(c,vec3(.98,.75,.99),smoothstep(.46,1.,-altitude)),1.);}"
+    }));
+    wall.renderOrder=-100;wall.position.set(0,7,6);
+    r.root.add(wall);
+    const clouds=new T.InstancedMesh(new T.SphereGeometry(1,16,10),new T.MeshLambertMaterial({color:0xcfedff,emissive:0xb9d4ff,emissiveIntensity:.48}),90);
+    const o=new T.Object3D();
+    for(let i=0;i<18;i++){
+      const x= (i%2?1:-1)*(3.8+Math.sin(i*31)*1.3),z=3-i*1.29,y=.35+Math.sin(i*13.7)*1.2;
+      for(let k=0;k<5;k++){
+        const a=.52+.38*Math.abs(Math.sin(i*2+k));
+        o.position.set(x+(k-2)*.62,y+Math.cos(k*4+i)*.33,z+(k%2)*.36);
+        o.scale.set(1.4*a,a,1.14*a);o.updateMatrix();clouds.setMatrixAt(i*5+k,o.matrix);
+      }
+    }
+    j.clouds=clouds;r.root.add(clouds);
+    j.shade=add(new T.Mesh(new T.CircleGeometry(.155,24),new T.MeshBasicMaterial({color:0x302955,transparent:true,opacity:.29,depthWrite:false})),0,3.014,0);
+    j.shade.rotation.x=-Math.PI/2;
+  }
+  function islandView(j){
+    const distance=Math.max(5.05,4.68/(2*Math.tan(.4276)*camera.aspect));
+    if(camera.fov!==49){camera.fov=49;camera.updateProjectionMatrix()}
+    const y=j.origin[1]+.54;
+    camera.position.set(0,y+distance*.525,-.81+distance*.851);
+    camera.lookAt(0,y,-.81);
+    camera.updateMatrixWorld();
+  }
+  function resetIsland(r){
+    const j=r.junction;
+    j.jumped=false;
+    r.checkpoint=j.origin;
+    spawn();
+    camYaw=camYawSm=eyeTilt=eyeSm=0;
+    G.moving=false;
+    playerFace=Math.PI;player.group.rotation.set(0,Math.PI,0);
+    player.group.visible=true;
+  }
+  function islandTick(r,dt){
+    const j=r.junction,p=playerPos;
+    j.time+=dt;j.animate(j.time,dt);
+    if(!r.reduced)j.clouds.position.x=.22*Math.sin(.28*j.time);
+    const sign=$("islandSign").querySelector("span");
+    if(j.landed){
+      const {x,y,z,n}=j.landed;
+      p.set(x,y,z);player.group.position.copy(p);
+      if(j.time>=j.changeAt)changeTo(n,r.departure,false);
+      return;
+    }
+    if(j.resetAt&&j.time>j.resetAt){sign.textContent=j.label;j.resetAt=0}
+    // Stop at the sign's backboard so a running jump doesn't pass through the thumbnail.
+    if(j.jumped&&p.z< -1.98&&j.pads.some(a=>Math.abs(p.x-a.x)<.79)){
+      p.z=player.group.position.z=-1.98;
+      G.airVZ=moveVel.z=0;
+    }
+    const pad=j.pads.find(a=>Math.abs(p.x-a.x)<=.81&&Math.abs(p.z-a.z)<=.6);
+    const floor=pad?.y??3;
+    j.shade.visible=!!pad||Math.abs(p.x)<1.82&&Math.abs(p.z)<1;
+    j.shade.position.set(p.x,floor+.016,p.z);
+    j.shade.scale.setScalar(clamp(1-(p.y-floor)*.27,.55,1));
+    if(p.y<2.45||Math.abs(p.x)>2.35||p.z>1.75||p.z< -2.5){
+      resetIsland(r);sign.textContent="再跳一次，不扣命";j.resetAt=j.time+1.2;
+      return;
+    }
+    if(!G.grounded)return;
+    if(pad&&j.jumped&&Math.abs(p.y-pad.y)<.025){
+      j.landed=pad;j.changeAt=j.time+.34;
+      sign.textContent="前往"+courses[pad.n][1];
+      stopInput();burst(p.clone(),aqua,18,.78);
+      flagSound(0,0);
+    }
+    j.jumped=false;
+  }
+
   function finish(won){
     const r=level;
     if(G.phase!=="play")return;
@@ -3717,7 +4215,7 @@
       const best=Math.max(old.stars||0,r.stars);
       const record={won:true,stars:best,treasure:!!old.treasure||r.treasure,seconds:Math.min(old.seconds||Infinity,current)};
       if(r.explore){
-        record.roam20Best=Math.min(old.roam20Best||Infinity,current);
+        if(r.stars===r.goal)record.roam20Best=Math.min(old.roam20Best||Infinity,current);
         r.flagScore=1000;
       }
       const earned=Math.floor((r.score+r.flagScore)/scorePerLife)-Math.floor(r.score/scorePerLife);
@@ -3729,7 +4227,20 @@
       const carry=nextEntry(r);
       // Free picks earn real course records without skipping or rolling back the main run.
       let saved;
-      if(r.freePick){
+      if(r.branch){
+        saved=save(record,r.number);
+        const wins=runSoloData.records();
+        wins[r.number]=record;
+        r.routes=runSoloData.exits(r.number,wins);
+        if(r.gateClear)carry.gift=r.gateClear;
+        r.departure=carry;
+        if(!r.freePick)saved=saved&&save({focus:r.number,crossing:r.number===last?null:{from:r.number,carry}},1,false);
+        if(r.number!==last){
+          updateRunBadge();
+          island(r,false,!saved);
+          return;
+        }
+      }else if(r.freePick){
         saved=save(record,r.number);
       }else{
         const progress=read(),entries={};
@@ -3740,18 +4251,19 @@
         saved=save(record,r.number)&&(r.number===1||save(state));
       }
       const bonus=earned+Math.floor((r.stars+r.credit)/starsPerLife)+(r.explore?r.lifeRewards:(r.bonus.taken&&r.bonus.kind==="life"?1:0));
-      text=(r.explore?"尋星完成":r.flagScore===maxFlagScore?"登頂":"旗桿")+" +"+r.flagScore+" 分　·　累計 "+r.score+" 分\n"+text;
-      text+="\n"+current.toFixed(1)+" 秒　·　"+(saved?(r.explore?"20 星最快 "+record.roam20Best.toFixed(1)+" 秒":"最高 ★ "+best+"/10"):"本次未能儲存");
+      text=(r.gateClear?"密道通關":r.explore?"尋星完成":r.flagScore===maxFlagScore?"登頂":"旗桿")+" +"+r.flagScore+" 分　·　累計 "+r.score+" 分\n"+text;
+      text+="\n"+current.toFixed(1)+" 秒　·　"+(saved?(r.gateClear?"下一關獎勵 "+powers[r.gateClear][0]+" "+powers[r.gateClear][1]+" 秒":r.explore?"20 星最快 "+record.roam20Best.toFixed(1)+" 秒":"最高 ★ "+best+"/10"):"本次未能儲存");
       text+="\n"+(bonus?"獎勵 +"+bonus+" 命　":"")+"再 "+(scorePerLife-r.score%scorePerLife)+" 分或 "+(starsPerLife-carry.credit)+" 星 +1 命";
       if(r.ammo)text+="　·　剩 "+r.ammo+" 發";
     }else{
-      text="累計 "+r.score+" 分　·　"+text+"\n從 1-"+r.number+" "+r.name+" 的起點重玩，恢復 "+startingLives+" 條命。";
+      text="累計 "+r.score+" 分　·　"+text+(r.branch?"\n繼續本關可恢復 "+startingLives+" 條命，保留星星、信物和剩餘子彈。":"\n從 1-"+r.number+" "+r.name+" 的起點重玩，恢復 "+startingLives+" 條命。");
     }
     updateRunBadge();
     r.shield.visible=r.pulse.visible=false;
     $("runNext").hidden=!won||r.trial||r.preview;
     $("runNext").textContent=(r.number===last?"下一輪　我家":"下一關　"+courses[r.number+1][1])+"　›　"+r.lives+" 命";
     $("btnAgain").textContent=r.trial||r.preview?"再玩一次":"重玩本關";
+    if(r.branch&&!won)$("btnAgain").textContent="繼續本關";
     stopInput();
     $("runHUD").hidden=true;
     const title=r.number===last?"恭喜破關！":r.stars===r.goal?"滿星過關！":r.name+"過關！";
@@ -3832,6 +4344,10 @@
     const r=level;
     if(!r||G.phase!=="play")return;
     r.runnerFX?.beforeMove();
+    if(r.junction){
+      camYaw=camYawSm=eyeTilt=eyeSm=0;
+      return;
+    }
     const playing=!r.loss&&!r.waiting&&!r.fallen;
     if(!playing&&!r.team)return;
     if(playing)releaseArm(r);
@@ -4460,7 +4976,7 @@
     for(const [index,{obj,y,hover}] of r.pickups.entries()){
       if(!obj.visible)continue;
       obj.position.y=hover+(r.reduced?0:.041*Math.sin(r.time*3));
-      if(r.house)obj.scale.setScalar(clamp(obj.position.distanceTo(camera.position)/1.85,.12,1));
+      if(r.enhanced)obj.scale.setScalar(clamp(obj.position.distanceTo(camera.position)/1.85,.12,1));
       obj.quaternion.copy(camera.quaternion);
       obj.rotateX(.29);
       if(!r.reduced)obj.rotateY(.35*Math.sin(r.time*2));
@@ -4854,6 +5370,7 @@
   function tick(dt){
     const r=level;
     if(!r||G.phase!=="play")return;
+    if(r.junction)return islandTick(r,dt);
     r.clockScene?.(playerPos.z,r.time);
     // Walking stays screen-relative. Hold only the facing through recoil,
     // before the co-op frame samples the runner's orientation.
@@ -4999,6 +5516,7 @@
   function view(dt){
     const r=level,p=playerPos;
     if(!r)return;
+    if(r.junction)return islandView(r.junction);
     if(r.fallen&&r.team){r.team.watch(dt);return}
     if(r.loss||r.fallen)return;
     if(r.trial)return trialView(r,p,dt);
@@ -5061,7 +5579,7 @@
     if(!r.waiting)refreshSight(r);
   }
   function faceArena(r){
-    const g=r.arch.position;
+    const g=r.explore?r.boss.obj.position:r.arch.position;
     camYaw=camYawSm=Math.atan2(playerPos.x-g.x,playerPos.z-g.z);
     eyeTilt=eyeSm=.21;r.manual=true;
   }
@@ -5101,6 +5619,8 @@
     if(r.trial){document.body.classList.remove("homeTrial");camYaw=camYawSm=0}
     if(r.explore){
       document.body.classList.remove("homeExplore","unarmed");
+      $("gateGuide").hidden=true;
+      $("gateGuide").setAttribute("aria-pressed","false");
       $("starGuide").hidden=true;
       $("runPowers").hidden=true;
       $("runPowers").replaceChildren();
@@ -5135,20 +5655,31 @@
   }
   $("runNext").onclick=()=>{
     if(level?.team)return level.team.command("next");
+    if(level?.branch&&level.number!==last)return;
     if(level&&G.phase==="end"&&G.won)
       changeTo(level.number===last?1:level.number+1,nextEntry(level));
   };
   function restart(){
     if(level?.team)return level.team.command("retry");
+    if(level?.branch&&G.phase==="end"&&!G.won){
+      const r=level;
+      r.lives=startingLives;r.fallen=false;
+      G.phase="play";player.group.visible=true;
+      $("endWrap").classList.add("hidden");
+      $("runHUD").hidden=false;$("hud").classList.remove("hidden");
+      respawn(r);hud();updatePrompt();updateCamera(.016);
+      lastT=performance.now();
+      return;
+    }
     // Retry from the entry snapshot. Never bank pickups from the failed attempt.
     changeTo(level.number,G.won?level.carry:{...level.carry,lives:startingLives});
   }
-  window.HomeRun={start,open,fire,aimAt,centerAim,beginAim,cancelAim,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
+  window.HomeRun={start,open,continueSolo,selectCourse,fire,aimAt,centerAim,beginAim,cancelAim,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
     celebrate,teamResult,resolvePickup,resolveBoss,courseNames:()=>courses.slice(1).map(c=>c[1]),
     courseThumb:runSoloData.thumb,
     get waiting(){return !!level?.waiting},
     get finaleMusic(){return !!level?.finaleMusic},
-    armJump(){level.extraJump=level.heroIndex===2&&!level.trial},
+    armJump(){if(level.junction)level.junction.jumped=true;level.extraJump=level.heroIndex===2&&!level.trial},
     get thirdJump(){return !!level?.extraJump&&!G.grounded&&!G.climb&&!G.airJump&&!level.flagFlight&&!level.pole},
     useThirdJump(){if(!this.thirdJump)return false;level.extraJump=false;return true},
     get nearPole(){return atFinish(level)&&!G.climb&&G.grounded},
@@ -5156,12 +5687,14 @@
     get flagFlight(){return !!level?.flagFlight},
     get trial(){return !!level?.trial},
     get exploring(){return !!level?.explore},
-    get homeCamera(){return level?.house&&!level.waiting&&!level.loss&&!level.fallen&&!paused&&G.phase==="play"?level:null},
+    get choosing(){return !!level?.junction},
+    get homeCamera(){return level?.enhanced&&!level.junction&&!level.waiting&&!level.loss&&!level.fallen&&!paused&&G.phase==="play"?level:null},
     get riding(){return !!level?.ride},
     bufferJump(){if(level?.trial&&G.vy<0)level.buffer=.12},
-    get canFly(){return !!level&&level.time<level.wingsUntil},
-    get gravity(){return this.canFly?5.1:level?.explore&&level.number===13?6.35:9.8},
-    get flightSpeed(){return level?.flagFlight?.speed??(level?.trial?1.82:level?.explore?level.pace*(level.time<level.speedUntil?1.5:level.house?.boost??1):1)},
+    get canFly(){return !!level&&!level.junction&&level.time<level.wingsUntil},
+    get gravity(){return level?.junction?9.8:this.canFly?5.1:level?.explore&&level.number===13?6.35:9.8},
+    get groundBoost(){return level?.enhanced&&!level.junction?(level.time<level.speedUntil?1.5:level.journey?.boost??1):1},
+    get flightSpeed(){return level?.junction?1.15:level?.flagFlight?.speed??(level?.trial?1.82:level?.explore?level.pace*this.groundBoost:1)},
     get onPole(){return !!level?.pole},get dying(){return !!(level?.loss||level?.waiting)},
     get falling(){return level?.loss?.hit===false},get hit(){return !!level?.loss?.hit},get active(){return !!level}};
 })();

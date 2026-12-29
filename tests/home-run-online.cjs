@@ -97,7 +97,7 @@ async function chooseStage(p,from,to){
   assert.equal(await p.inputValue('#mpName'),name)
 }
 const wait=(p,fn,arg)=>p.waitForFunction(fn,arg,{timeout:23000,polling:65})
-const readSolo=p=>p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('homeRun.course.'))
+const readSolo=p=>p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('homeRun.course.')||k.startsWith('homeRun.tree1.'))
   .sort().map(k=>[k,localStorage.getItem(k)]))
 
 async function phone(browser,broker,name,viewport,errors){
@@ -118,6 +118,7 @@ async function phone(browser,broker,name,viewport,errors){
   // An existing solo record must not be consumed or replaced by co-op.
   await p.evaluate(()=>{
     localStorage.setItem('homeRun.course.1',JSON.stringify({won:false,stars:2}))
+    localStorage.setItem('homeRun.tree1.1',JSON.stringify({won:false,stars:2}))
     localStorage.setItem('homeRun.team.highest','14')
   })
   await advertiseDesk(p)
@@ -313,13 +314,14 @@ async function test(desk,a,b){
   const roster=async p=>p.evaluate(()=>{
     const r=runState()
     return {
-      stars:r.markers,seed:r.team.seed,
+      stars:r.markers,seed:r.team.seed,enhanced:r.enhanced,secret:r.journey?.gates,
       bonus:r.bonus.kind,loot:r.pickups.map(k=>[k.kind,k.obj.position.x,k.obj.position.z]),
       foes:r.foes.map(f=>[f.kind,f.x,f.z]),boss:r.boss?.max
     }
   })
   async function layout(){
     const [x,y]=await both(roster)
+    assert(x.enhanced&&y.enhanced&&x.secret.length===2&&y.secret.length===2)
     assert.equal(x.stars.length,20)
     assert.equal(x.foes.length,await a.evaluate(()=>runPatrolCount(runState().number)))
     assert.equal(x.loot.length,await a.evaluate(()=>RunCrew.maxAmmo))
@@ -354,6 +356,11 @@ async function test(desk,a,b){
   assert(await a.isVisible('#btnClimb')&&await b.isVisible('#btnJump'))
   await wait(a,()=>RunCrew.roamPlayers().length===2)
   await both(p=>p.evaluate(()=>{runState().immunity=999}))
+  // Assign the two water guns before the movement test. Either kitchen
+  // path can otherwise cross the second, randomly positioned gun.
+  await take(a,'ammo',0)
+  await take(b,'ammo',2)
+  await both(p=>wait(p,()=>runState().ammo===60&&!runState().unarmed))
   // Run on the real kitchen floor. Even at > 8 m separation a walk
   // must not be clamped by the old shared-camera leash.
   await Promise.all([stand(a,.85,0,4.24),stand(b,-1.46,0,-4.2)])
@@ -371,8 +378,6 @@ async function test(desk,a,b){
   await both(p=>wait(p,()=>runState().items[6].taken&&runState().pickups[1].taken))
   if(rules>=10)await a.evaluate(()=>window.releaseClaim())
   await b.evaluate(()=>window.releaseClaim())
-  await take(a,'ammo',0)
-  await take(b,'ammo',2)
   await both(p=>wait(p,()=>runState().ammo===60&&!runState().unarmed))
   await take(b,'bonus',0)
   await both(p=>wait(p,()=>runState().stars===runState().items.filter(i=>i.taken).length))

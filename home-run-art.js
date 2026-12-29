@@ -171,7 +171,380 @@
     return accessory(k,root,kid.head);
   }
 
-  // 「我家」的道具跟隨人物，但不掛在 body 下。爬牆與碰撞會走訪 body
+  const relicNames=[null,"鑰匙","識別證","翠玉璧","聖甲蟲","紅燈籠","金懷錶","迷你塔","鋼齒輪","熔岩盾",
+    "時光沙漏","電能核心","霓虹車","星環儀","烈焰徽章","船舵","冠軍盃","雲翼鐘","紫晶墜","蒸汽火車","月影扇"];
+  // One mesh per collectible. Bake the dimensions and pivot into the
+  // geometry so all three clones can share it and spin independently.
+  function relic(number){
+    const k=kit(),{add,box,cylinder}=k;
+    const blue=0x2073e2,ice=0x54e8ff,ink=0x202d51,steel=0x859cc0,white=0xfffcf2;
+    const red=0xe83138,amber=0xe57d17,wood=0x8e4225,jade=0x17c58c,pink=0xff5894;
+    const ball=(c,x,y,z,w,h=w,d=w)=>add(new T.SphereGeometry(1,10,7).scale(w,h,d),c,x,y,z);
+    const rim=(c,r,t,x=0,y=0,z=0)=>add(new T.TorusGeometry(r,t,6,24),c,x,y,z);
+    const disc=(c,r,h,x=0,y=0,z=0,n=24)=>add(new T.CylinderGeometry(r,r,h,n).rotateX(pi/2),c,x,y,z);
+    const ray=(c,a,r,l,w,d,z=0)=>add(new T.BoxGeometry(w,l,d).translate(0,r,0).rotateZ(a),c,0,0,z);
+    const plate=(c,p,d,z=0)=>{
+      const path=new T.Shape(p.map(([x,y])=>new T.Vector2(x,y)));
+      add(new T.ExtrudeGeometry(path,{depth:d,bevelSegments:1,bevelSize:.014,bevelThickness:.012}),c,0,0,z-d/2);
+    };
+    const sides=[-1,1];
+    switch(number){
+      case 1:
+        rim(gold,.38,.12,0,.52);box(gold,0,-.52,0,.23,1.23,.2,.04);
+        for(const y of [-.7,-1])box(honey,.16,y,0,.52,.18,.18);
+        break;
+      case 2: // Portrait on the front, magnetic stripe and barcode on the back.
+        box(blue,0,0,0,1.55,1.79,.19,.09);
+        box(white,0,-.11,.087,1.38,1.36,.071,.033);
+        box(ice,0,.69,.1,1.08,.113,.043);
+        box(ink,0,.95,0,.4,.44,.21,.057);
+        box(gold,0,1.01,0,.45,.22,.25,.046);
+        disc(blue,.258,.068,-.28,.14,.13);
+        ball(blue,-.28,-.336,.13,.36,.178,.057);
+        for(let i=0;i<3;i++)box(i===0?amber:ink,.35,.22-i*.22,.13,.45,.089,.05);
+        box(ink,0,.35,-.095,1.54,.32,.046);
+        for(let i=0;i<7;i++)box(white,i*.145-.45,-.26,-.098,i%2?.055:.097,.32,.037);
+        break;
+      case 3:
+        rim(jade,.62,.3);rim(gold,.913,.057);rim(mint,.331,.078);
+        for(const s of sides){
+          rim(0x93ffce,.549,.047,0,0,s*.288);
+          for(let i=0;i<8;i++)ray(i%2?ivory:gold,i*pi/4,.76,.233,.113,.157,s*.237);
+        }
+        rim(honey,.169,.054,0,1.035);
+        break;
+      case 4:
+        ball(ink,0,0,0,.648,.831,.268);
+        for(const s of sides){
+          ball(0x119cb4,s*.312,-.101,0,.282,.637,.322);
+          for(let i=0;i<3;i++){
+            const y=.383-i*.316;
+            add(new T.BoxGeometry(.48,.158,.239).rotateZ(s*y),i===1?honey:gold,s*.69,y,0);
+          }
+        }
+        box(gold,0,-.077,0,.066,1.25,.61);
+        ball(gold,0,.48,0,.459,.24,.36);
+        ball(blue,0,.726,0,.291,.268,.253);
+        disc(0xff672b,.258,.128,0,1.105);rim(gold,.247,.051,0,1.105);
+        break;
+      case 5:
+        ball(red,0,0,0,.863,.767,.863);
+        for(let i=-2;i<=2;i++)cylinder(0xfa5931,0,i*.226,0,.886*Math.sqrt(1-(i*.293)**2),.041,22);
+        for(const s of sides){
+          cylinder(wood,0,s*.694,0,.425,.18,16);
+          cylinder(gold,0,s*.74,0,.457,.071,16);
+          add(new T.BoxGeometry(.546,.546,.054).rotateZ(pi/4),gold,0,0,s*.86);
+          disc(amber,.114,.048,0,0,s*.901,8);
+        }
+        rim(honey,.169,.052,0,.868);
+        add(new T.CylinderGeometry(.086,.16,.451,10),red,0,-1.01,0);
+        cylinder(gold,0,-.856,0,.121,.094);
+        break;
+      case 6:
+        disc(honey,.93,.32);disc(ivory,.83,.346);
+        for(const s of sides){
+          rim(gold,.85,.085,0,0,s*.135);
+          for(let i=0;i<12;i++)ray(ink,i*pi/6,.666,i%3?.122:.201,.061,.044,s*.18);
+          ray(ink,s*.98,.252,.514,.082,.064,s*.205);
+          ray(ink,-s*.92,.184,.398,.092,.064,s*.205);
+        }
+        disc(red,.092,.5);
+        cylinder(amber,0,.965,0,.158,.165);rim(gold,.204,.062,0,1.218);
+        break;
+      case 7:
+        box(ink,0,-.968,0,.88,.312,.88);
+        box(honey,0,-.806,0,.812,.071,.812);
+        for(let i=0;i<8;i++){
+          const r=.428-i*.014,y=-.666+i*.196;
+          add(new T.CylinderGeometry(r,r-.075,.19,4).rotateY(pi/4),i%2?0x02bbbd:0x0b91a6,0,y,0);
+          add(new T.CylinderGeometry(r,r,.044,4).rotateY(pi/4),mint,0,y+.091,0);
+        }
+        cylinder(ink,0,.918,0,.14,.233,8);cylinder(gold,0,1.191,0,.038,.377,8);
+        ball(honey,0,1.412,0,.065);
+        break;
+      case 8:
+        disc(steel,.774,.328,0,0,0,20);
+        for(let i=0;i<10;i++)ray(i%2?steel:0xb7d5ea,i*pi/5,.815,.39,.263,.308);
+        for(const s of sides)rim(ink,.551,.085,0,0,s*.137);
+        disc(honey,.357,.413,0,0,0,6);disc(ink,.191,.455,0,0,0,6);
+        for(let i=0;i<6;i++)ray(gold,i*pi/3,.536,.114,.13,.486);
+        break;
+      case 9:
+        plate(amber,[[-.884,.625],[0,.96],[.884,.625],[.68,-.41],[0,-1.023],[-.68,-.41]],.31);
+        plate(ink,[[-.723,.543],[0,.795],[.723,.543],[.544,-.346],[0,-.837],[-.544,-.346]],.36);
+        plate(0xff5228,[[-.233,.541],[.358,.541],[.027,.064],[.414,.064],[-.231,-.576],[-.056,-.099],[-.481,-.099]],.414);
+        for(const s of sides)disc(gold,.083,.435,s*.516,.332,0,8);
+        break;
+      case 10:
+        for(const s of sides){
+          cylinder(blue,0,s*.86,0,.74,.196,16);cylinder(gold,0,s*.748,0,.702,.072,16);
+          add(new T.CylinderGeometry(.538,.069,.685,14).rotateZ(s<0?pi:0),s<0?honey:ice,0,s*.344,0);
+          cylinder(white,0,s*.46,0,.409,.044,14);
+          cylinder(honey,s*.572,0,0,.061,1.52,8);
+        }
+        cylinder(gold,0,0,0,.14,.151);
+        break;
+      case 11:
+        disc(ink,.877,.346,0,0,0,6);disc(blue,.75,.423,0,0,0,6);
+        for(let i=0;i<6;i++)ray(i%2?gold:ice,pi*i/3,.76,.416,.26,.457);
+        for(const s of sides)rim(ice,.484,.068,0,0,s*.209);
+        add(new T.OctahedronGeometry(.44).rotateZ(pi/4),0xb6ffff,0,0,0);
+        break;
+      case 12: // City cab, luminous trim and a rooftop taxi light.
+        box(honey,0,-.14,0,1.84,.517,1.071,.155);
+        box(ink,-.082,.229,0,1.203,.517,.907,.206);
+        box(gold,-.08,.476,0,1.007,.126,.869,.053);
+        box(ice,-.08,.61,0,.378,.18,.435,.067);
+        box(honey,-.033,.225,0,.104,.442,.926);
+        for(const s of sides){
+          box(ice,0,-.137,s*.533,1.79,.091,.037);
+          box(ivory,.915,-.061,s*.319,.068,.151,.244,.028);
+          disc(ink,.257,1.175,s*.574,-.346);disc(ice,.131,1.224,s*.574,-.346,0,10);
+        }
+        break;
+      case 13:
+        ball(0x815df5,0,0,0,.572);
+        for(const s of sides){
+          add(new T.TorusGeometry(.859,.068,6,28).rotateX(1.16).rotateZ(s*.56),s>0?ice:gold,0,0,0);
+        }
+        ball(white,.716,.442,0,.163);ball(pink,-.675,.438,0,.115);
+        break;
+      case 14:
+        disc(amber,.885,.295,0,-.039,0,8);
+        disc(ink,.749,.352,0,-.039,0,8);
+        plate(red,[[-.556,-.179],[-.395,.412],[-.222,.14],[.04,.977],[.294,.207],[.474,.515],[.565,-.221],[.298,-.551],[-.14,-.64]],.406);
+        plate(gold,[[-.276,-.339],[.061,.285],[.31,-.28],[.061,-.52]],.464);
+        break;
+      case 15:
+        rim(wood,.689,.094);
+        for(const s of sides)rim(honey,.68,.036,0,0,s*.092);
+        for(let i=0;i<8;i++){
+          const a=i*pi/4;
+          ray(wood,a,.548,1.01,.088,.135);
+          ball(gold,Math.sin(a),Math.cos(a),0,.104);
+        }
+        disc(gold,.285,.275);disc(0x0e9aaa,.157,.323,0,0,0,8);
+        break;
+      case 16:
+        for(const s of sides)rim(amber,.303,.092,s*.642,.359);
+        cylinder(wood,0,-.812,0,.533,.274,8);
+        cylinder(gold,0,-.656,0,.47,.089,12);
+        cylinder(honey,0,-.447,0,.16,.44);
+        ball(amber,0,-.145,0,.396,.21,.396);
+        add(new T.CylinderGeometry(.676,.312,.883,18),gold,0,.3,0);
+        cylinder(amber,0,.761,0,.704,.114,18);
+        cylinder(wood,0,.825,0,.548,.02,18);
+        for(const s of sides)add(new T.ExtrudeGeometry(new T.Shape(starShape(.236)),{depth:.058,bevelEnabled:false}).rotateX(-.36).rotateY(s<0?pi:0),red,0,.328,s*.514);
+        break;
+      case 17:
+        for(const s of sides)for(let j=0;j<3;j++){
+          add(new T.SphereGeometry(1,10,6).scale(.523-.073*j,.169,.144).rotateZ(s*.48),j===1?ice:white,s*(.707-.06*j),.346-.25*j,0);
+        }
+        ball(gold,0,.343,0,.501,.479,.501);
+        add(new T.CylinderGeometry(.46,.667,.785,20),honey,0,-.123,0);
+        cylinder(gold,0,-.51,0,.729,.143,20);
+        cylinder(ice,0,-.385,0,.654,.067,20);
+        ball(amber,0,-.604,0,.21);rim(gold,.179,.065,0,.93);
+        break;
+      case 18:
+        rim(gold,.194,.068,0,.942);
+        add(new T.CylinderGeometry(.286,.676,.376,7),0xd09cfa,0,.392,0);
+        add(new T.CylinderGeometry(.68,.032,1.084,7),0x8b35dc,0,-.327,0);
+        cylinder(gold,0,.201,0,.705,.097,7);
+        cylinder(amber,0,.633,0,.363,.176,7);
+        for(const s of sides)ball(ice,s*.655,.203,0,.108);
+        break;
+      case 19:
+        box(red,0,-.263,0,1.889,.216,.951,.055);
+        box(ink,-.533,.167,0,.69,.795,.8,.066);
+        box(red,-.533,.566,0,.816,.147,.951,.053);
+        box(ice,-.53,.284,0,.372,.264,.822);
+        add(new T.CylinderGeometry(.384,.384,1.075,14).rotateZ(pi/2),ink,.321,.111,0);
+        for(const x of [.129,.761])add(new T.CylinderGeometry(.394,.394,.073,14).rotateZ(pi/2),gold,x,.111,0);
+        cylinder(wood,.517,.604,0,.134,.367);cylinder(gold,.517,.792,0,.192,.113);
+        ball(ivory,.87,.139,0,.135);
+        for(const x of [-.554,.047,.601]){
+          disc(ink,.249,1.014,x,-.424);disc(honey,.159,1.067,x,-.424,0,12);
+        }
+        break;
+      case 20:
+        for(let i=-4;i<=4;i++){
+          const a=i*.25;
+          const panel=new T.CylinderGeometry(1.22,1.22,.109,3,1,false,-.131,.262).rotateX(-pi/2).rotateZ(a);
+          add(panel,i%2?0x92105e:0xf8487e,0,0,0);
+        }
+        for(const s of sides){
+          for(let i=-4.5;i<=4.5;i++)ray(gold,i*.25,.595,1.23,.035,.038,s*.061);
+          disc(gold,.241,.04,0,.837,s*.08);
+          disc(0xc72764,.191,.046,.077,.884,s*.093);
+        }
+        disc(ink,.217,.209);disc(gold,.121,.245);
+        cylinder(amber,0,-.272,0,.034,.269);cylinder(red,0,-.477,0,.078,.275,9);
+        break;
+      default: throw new RangeError("Unknown relic course "+number);
+    }
+    const model=k.finish(new T.Group()),mesh=model.children[0],geo=mesh.geometry;
+    geo.center();geo.computeBoundingBox();
+    const size=geo.boundingBox.getSize(new T.Vector3()),scale=.38/Math.max(size.x,size.y,size.z);
+    geo.scale(scale,scale,scale);
+    model.name="runRelic-"+number;
+    model.userData.noCollider=mesh.userData.noCollider=true;
+    mesh.castShadow=mesh.receiveShadow=false;
+    mesh.material.roughness=.32;
+    mesh.material.emissive.setHex(0x181425);
+    return model;
+  }
+
+  // Local ambience, independent of the shared weather and game clock.
+  // Glyph, colour, half-size, vertical cycles/s (negative falls), drift, opacity.
+  const landmarkThemes=[null,null,
+    ["glint",   0xc5f2ff,.036, .29,.09,.65], // projector dust
+    ["firefly", 0xe4ff70,.052, .23,.18,.92],
+    ["sand",    0xffdc85,.032, .26,.35,.73],
+    ["paper",   0xffbf41,.038,-.31,.19,.75],
+    ["leaf",    0xff9840,.053,-.24,.23,.86],
+    ["beam",    0x70ffe6,.068, .44,.04,.75],
+    ["spark",   0xffcb66,.045, .61,.12,.82],
+    ["ember",   0xff7338,.048, .39,.14,.87],
+    ["hoop",    0xd0abff,.042, .32,.09,.74],
+    ["pixel",   0x4cfff1,.038, .37,.03,.8],
+    ["bokeh",   0xffcf6b,.048, .25,.13,.8],
+    ["star",    0xa8ecff,.047, .16,.12,.92],
+    ["snow",    0xb5edff,.058,-.29,.16,.86],
+    ["bubble",  0xcaffff,.044, .34,.11,.88],
+    ["ribbon",  0xf55649,.056,-.33,.21,.89],
+    ["feather", 0xfff5c9,.061,-.21,.24,.94],
+    ["gem",     0xe38aff,.047, .23,.07,.86],
+    ["steam",   0xffe7d2,.188, .35,.14,.24],
+    ["petal",   0xff98be,.048,-.23,.26,.94]
+  ];
+  function landmarkTexture(kind){
+    return canvasTex(64,64,c=>{
+      c.translate(32,32);c.lineCap=c.lineJoin="round";c.lineWidth=3.4;
+      c.fillStyle=c.strokeStyle="white";
+      const glow=(a,b)=>{
+        const gradient=c.createRadialGradient(0,0,0,0,0,31);
+        gradient.addColorStop(0,"white");
+        gradient.addColorStop(a,"rgba(255,255,255,"+b+")");
+        gradient.addColorStop(1,"rgba(255,255,255,0)");
+        c.fillStyle=gradient;c.fillRect(-32,-32,64,64);c.fillStyle="white";
+      };
+      const line=(x,y,u,v)=>{c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()};
+      const path=(d,outline=false)=>{
+        const p=new Path2D(d);
+        if(outline)c.stroke(p);else c.fill(p);
+      };
+      switch(kind){
+        case "pool":glow(.57,.37);break;
+        case "firefly":glow(.28,.83);break;
+        case "bokeh":glow(.54,.62);break;
+        case "steam":glow(.46,.42);break;
+        case "spark":case "beam":case "glint":
+          c.scale(kind==="beam"?.28:.49,1);glow(.38,.38);
+          if(kind==="glint")line(-21,0,21,0);
+          line(0,-24,0,24);break;
+        case "ember":glow(.39,.39);path("M0 -23 Q22 12 0 17 Q-19 10 0 -23");break;
+        case "sand":path("M-24 1 L8 -10 L26 0 L6 11 Z");break;
+        case "paper":c.rotate(.52);c.fillRect(-11,-21,22,42);break;
+        case "ribbon":path("M-12 -28 Q16 -18 1 4 Q-10 14 17 24 L6 29 Q-22 15 -9 -4 Q-1 -14 -18 -18 Z");break;
+        case "leaf":path("M-1 28 Q-36 -4 0 -28 Q34 -7 3 22 L0 -14 Z");break;
+        case "feather":path("M-13 29 Q-21 0 -10 -3 L-15 -5 Q-11 -23 23 -28 Q22 -5 0 3 L9 2 Q6 15 -8 19 L11 -15 Z");break;
+        case "petal":path("M-1 26 C-42 -7 -14 -37 0 -17 C15 -38 36 -2 -1 26");break;
+        case "star":glow(.41,.32);path("M0 -28 Q2 -2 23 0 Q2 2 0 28 Q-2 2 -23 0 Q-2 -2 0 -28");break;
+        case "gem":glow(.37,.34);path("M0 -25 L16 0 L0 25 L-16 0 Z",true);break;
+        case "pixel":c.strokeRect(-16,-16,32,32);c.fillRect(-5,-5,10,10);break;
+        case "snow":
+          for(let i=0;i<6;i++){
+            line(0,0,0,-27);line(-7,-19,0,-13);line(7,-19,0,-13);c.rotate(pi/3);
+          }
+          break;
+        case "bubble":case "hoop":
+          c.beginPath();c.arc(0,0,24,0,2*pi);
+          c.globalAlpha=kind==="bubble"?.6:1;c.stroke();
+          if(kind==="bubble"){
+            c.globalAlpha=1;c.lineWidth=6;c.beginPath();c.arc(0,0,16,3.7,4.48);c.stroke();
+          }
+          break;
+      }
+    });
+  }
+  function landmarkLight(r,points,tint,accent){
+    const [kind,hue,size,rate,drift,alpha]=landmarkThemes[r.number];
+    const luminous=["glint","firefly","beam","spark","ember","hoop","pixel","bokeh","star","gem"].includes(kind);
+    const spinning=["paper","leaf","snow","ribbon","feather","petal"].includes(kind);
+    // Eight floor accents and all motes use two batches. Each mesh owns
+    // its texture, so normal level teardown also frees the generated maps.
+    function batch(n,glyph,bright){
+      const geo=new T.BufferGeometry(),indices=[],uv=[];
+      const pos=new T.BufferAttribute(new Float32Array(12*n),3);
+      const rgba=new T.BufferAttribute(new Float32Array(16*n),4);
+      for(let i=0,j=0;i<n;i++,j+=4){
+        indices.push(j,j+1,j+2,j,j+2,j+3);uv.push(0,0,1,0,1,1,0,1);
+      }
+      geo.setIndex(indices);geo.setAttribute("position",pos);geo.setAttribute("color",rgba);
+      geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+      const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({
+        map:landmarkTexture(glyph),vertexColors:true,toneMapped:false,transparent:true,
+        depthWrite:false,blending:bright?T.AdditiveBlending:T.NormalBlending
+      }));
+      mesh.name="runLight-"+glyph;mesh.raycast=()=>{};mesh.userData.noCollider=true;
+      mesh.frustumCulled=false;mesh.visible=false;r.root.add(mesh);
+      function quad(j,x,y,z,ux,uy,uz,vx,vy,vz,color,strength){
+        const a=j*4;
+        pos.setXYZ(a,x-ux-vx,y-uy-vy,z-uz-vz);
+        pos.setXYZ(a+1,x+ux-vx,y+uy-vy,z+uz-vz);
+        pos.setXYZ(a+2,x+ux+vx,y+uy+vy,z+uz+vz);
+        pos.setXYZ(a+3,x-ux+vx,y-uy+vy,z-uz+vz);
+        for(let i=a;i<a+4;i++)rgba.setXYZW(i,color.r,color.g,color.b,strength);
+      }
+      function commit(count){
+        mesh.visible=count>0;
+        geo.setDrawRange(0,count*6);pos.needsUpdate=rgba.needsUpdate=true;
+      }
+      return {quad,commit};
+    }
+    const pools=batch(points.length,"pool",true);
+    const count=kind==="steam"?3:5;
+    const motes=r.reduced?null:batch(points.length*count,kind,luminous);
+    const primary=new T.Color(tint),edge=new T.Color(accent);
+    const bright=new T.Color(hue),soft=bright.clone().lerp(new T.Color(0xffffff),.32);
+    return (time,dt,unlocked)=>{
+      const t=r.reduced?0:time,cam=motes&&camera.matrixWorld.elements;
+      let lit=0,particles=0;
+      for(let i=0;i<points.length;i++){
+        if(i<3&&r.journey?.keys[i].obj.visible!==true||i===4&&!unlocked)continue;
+        const p=points[i],x=p[0],y=p[1],z=p[2];
+        const exit=i===4,gate=i===3||exit;
+        const breath=r.reduced?0:Math.sin(t*2.1+i*1.7);
+        const radius=(i<3?.365:gate?.68:.52)*(1+breath*.043);
+        pools.quad(lit++,x,y+.014,z,radius,0,0,0,0,-radius,i<3||exit?edge:primary,
+          (exit?.46:gate&&!unlocked?.13:.29)+breath*.033);
+        if(!motes)continue;
+        for(let j=0;j<count;j++){
+          const seed=(i*count+j)*2.39996;
+          const phase=(t*Math.abs(rate)*(1+.13*Math.sin(seed))+.79*i+j/count)%1;
+          const h=rate>0?phase:1-phase,fade=4*phase*(1-phase);
+          const angle=seed+t*.4,rad=(gate?.51:.33)+.095*Math.sin(seed*7);
+          const u=x+rad*Math.cos(angle)+drift*Math.sin(t*1.59+seed);
+          const v=y+.105+h*(exit?1.25:.84)+.051*Math.sin(seed+t*3.2);
+          const w=z+rad*Math.sin(angle)+drift*.42*Math.cos(t*1.22+seed);
+          const d2=(u-cam[12])**2+(v-cam[13])**2+(w-cam[14])**2;
+          if(d2<.24||d2>169)continue;
+          const tilt=spinning?seed+t*1.95:kind==="spark"?.44*Math.cos(seed):0;
+          const span=size*(.72+.26*Math.cos(seed))*(kind==="steam"?.45+phase:1);
+          const a=Math.cos(tilt)*span,b=Math.sin(tilt)*span;
+          const strength=alpha*fade*Math.min(1,(d2-.24)*2)*(exit?1:.86);
+          motes.quad(particles++,u,v,w,
+            cam[0]*a+cam[4]*b,cam[1]*a+cam[5]*b,cam[2]*a+cam[6]*b,
+            cam[4]*a-cam[0]*b,cam[5]*a-cam[1]*b,cam[6]*a-cam[2]*b,
+            j%2?bright:soft,strength);
+        }
+      }
+      pools.commit(lit);motes?.commit(particles);
+    };
+  }
+
+  // 各關的道具跟隨人物，但不掛在 body 下。爬牆與碰撞會走訪 body
   // 所有可見網格，翅膀、磁鐵、飛鞋的尺寸不該影響玩家能不能穿過門。
   function runnerFX(r,kid){
     const rig=new T.Group(),coat=new T.Group();
@@ -393,6 +766,209 @@
     return {update,beforeMove,dispose};
   }
 
+  // 星光岔路。平台上緣與實際踩踏區同高，牌樓後仰面向直式鏡頭。
+  // 縮圖、關卡名稱共用一張貼圖，圖片載入前仍能讀到關名。
+  function junction(r,j){
+    const root=new T.Group(),navy=0x2a2455,brass=0xb76425,pearl=0xfff8e1;
+    root.name="runJunction";root.userData.noCollider=true;r.root.add(root);
+    root.position.set(...j.origin);
+    const palettes=[
+      {base:0x136875,trim:0x22d6bd,deep:"#06435c",mid:"#058f91",lit:"#98fff2"},
+      {base:0x77378e,trim:0xf27ac1,deep:"#4b226d",mid:"#a249a3",lit:"#ffd3fa"}
+    ];
+    const start={base:0x264f92,trim:0x4eacff,deep:"#22336b",mid:"#366ac5",lit:"#bceaff"};
+    const panel=(parent,map,w,h,x,y,z,tilt)=>{
+      const plane=new T.Mesh(new T.PlaneGeometry(w,h),
+        new T.MeshBasicMaterial({map,transparent:true,toneMapped:false,depthWrite:false}));
+      plane.position.set(x,y,z);plane.rotation.x=tilt;
+      parent.add(plane);return plane;
+    };
+    function starMedal(k,x,y,z,rad){
+      const points=new T.Shape(starShape(rad));
+      const base=new T.ExtrudeGeometry(points,{depth:rad*.18,bevelSize:rad*.06,bevelThickness:rad*.045,bevelSegments:1});
+      k.add(base,honey,x,y,z);
+      k.add(new T.ShapeGeometry(points).scale(.77,.77,1),ivory,x,y,z+rad*.25);
+    }
+    function board(g,pad,pal){
+      const n=pad.n,name=runSoloData.courses[n][1],src=runSoloData.thumb(n);
+      const display=new T.Group();
+      display.position.set(0,.826,-.628);display.rotation.x=-.23;
+      g.add(display);
+      const k=kit();
+      k.box(navy,0,0,0,1.535,1.2,.16,.076);
+      k.box(gold,0,0,.067,1.48,1.153,.062,.03);
+      k.box(pal.base,0,0,.099,1.435,1.112,.03,.015);
+      for(const s of [-1,1]){
+        const x=s*.743;
+        k.cylinder(pal.base,x,-.126,.01,.062,1.378,12);
+        k.cylinder(pal.trim,x,-.122,.011,.066,1.159,12);
+        for(const y of [-.705,-.532,.42,.54])k.cylinder(gold,x,y,.011,.085,.065,12);
+        k.add(new T.OctahedronGeometry(.077).scale(1,1.44,1),pal.trim,x,.676,.01);
+        k.box(pearl,s*.389,.588,.036,.577,.051,.122,.021);
+        for(let i=0;i<3;i++){
+          const wing=new T.SphereGeometry(1,10,6).scale(.141-i*.024,.038,.04).rotateZ(s*(.38-i*.21));
+          k.add(wing,i===1?gold:pearl,s*(.185-i*.011),.674-i*.042,.081);
+        }
+      }
+      k.add(new T.CylinderGeometry(.161,.161,.069,20).rotateX(pi/2),gold,0,.645,.07);
+      k.add(new T.CylinderGeometry(.137,.137,.076,20).rotateX(pi/2),pal.base,0,.645,.078);
+      starMedal(k,0,.645,.12,.114);
+      k.finish(display,false);
+      const art=canvasTex(768,584,(c,w,h)=>draw(c,w,h));
+      const plane=panel(display,art,1.396,1.064,0,0,.116,0);
+      plane.name="runDestination-"+n;
+      function draw(c,w,h,img){
+        const label=396;
+        c.clearRect(0,0,w,h);c.save();
+        c.beginPath();c.roundRect(0,0,w,h,31);c.clip();
+        const bg=c.createLinearGradient(0,0,0,h);
+        bg.addColorStop(0,pal.mid);bg.addColorStop(.92,pal.deep);
+        c.fillStyle=bg;c.fillRect(0,0,w,h);
+        if(img){
+          const iw=img.naturalWidth,ih=img.naturalHeight;
+          const scale=Math.max(w/iw,label/ih);
+          c.drawImage(img,(w-iw*scale)/2,(label-ih*scale)/2,iw*scale,ih*scale);
+        }
+        c.fillStyle=pal.deep;c.fillRect(0,label,w,h-label);
+        c.fillStyle=pal.lit;c.fillRect(0,label-9,w,9);
+        c.fillStyle="#101534e6";
+        c.beginPath();c.roundRect(16,16,209,105,24);c.fill();
+        c.lineWidth=5;c.strokeStyle="#ffdb7a";c.stroke();
+        c.textAlign="center";c.textBaseline="middle";c.fillStyle="#ffe087";
+        c.font="900 80px system-ui,sans-serif";c.fillText("1-"+n,120,65,187);
+        c.font="900 "+Math.min(135,Math.floor(703/name.length))+"px system-ui,sans-serif";
+        c.shadowColor="#100e35";c.shadowOffsetY=6;c.shadowBlur=3;
+        c.fillStyle="white";c.fillText(name,w/2,487,w-44);
+        c.restore();
+      }
+      const img=new Image();
+      img.onload=()=>{
+        if(img.naturalWidth&&img.naturalHeight){
+          draw(art.image.getContext("2d"),768,584,img);
+          art.needsUpdate=true;
+        }
+        img.onload=null;
+      };
+      art.addEventListener("dispose",()=>{img.onload=null});
+      img.src=src;
+    }
+    function deck(g,w,d,pal,main){
+      const k=kit(),depth=main?.34:.28;
+      k.box(navy,0,-depth*.67,0,w-.11,depth,d-.12,.097);
+      k.box(pal.base,0,-.154,0,w-.042,.192,d-.048,.068);
+      k.box(brass,0,-.099,0,w,.054,d,.024);
+      k.box(gold,0,-.056,0,w,.06,d,.029);
+      k.box(pearl,0,-.027,0,w-.045,.054,d-.043,.024);
+      k.box(pal.trim,0,-depth+.012,0,w-.218,.036,d-.193,.017);
+      // Enamel front, gold studs, cut-glass keel and star insignia.
+      for(const s of [-1,1]){
+        for(let i=0;i<(main?6:3);i++){
+          const x=s*(.248+i*(main?.274:.183));
+          k.add(new T.SphereGeometry(.027,7,4),ivory,x,-.185,d/2-.024);
+        }
+        const x=s*(w*.5-.123);
+        k.box(honey,x,-.169,d/2-.038,.074,.224,.077,.025);
+        k.add(new T.OctahedronGeometry(.068),pal.trim,x,-.177,d/2+.006);
+        for(let i=0;i<3;i++){
+          k.add(new T.OctahedronGeometry(.116-i*.022).scale(1,1.76,1),
+            i===1?gold:pal.trim,x-s*(.145+i*.129),-depth+.014,d/2-.202);
+        }
+      }
+      k.add(new T.CylinderGeometry(.137,.137,.072,20).rotateX(pi/2),brass,0,-.156,d/2-.019);
+      k.add(new T.CylinderGeometry(.121,.121,.081,20).rotateX(pi/2),pal.base,0,-.156,d/2-.01);
+      starMedal(k,0,-.156,d/2+.039,.097);
+      k.finish(g,false);
+      const top=canvasTex(main?1024:512,main?548:364,(c,W,H)=>{
+        c.save();c.beginPath();c.roundRect(0,0,W,H,31);c.clip();
+        const grad=c.createRadialGradient(W/2,H*.44,2,W/2,H*.45,W*.55);
+        grad.addColorStop(0,pal.mid);grad.addColorStop(1,pal.deep);
+        c.fillStyle=grad;c.fillRect(0,0,W,H);
+        // Quilted inlay, corner gems and a double border.
+        c.strokeStyle="#fff7e21e";c.lineWidth=3;
+        for(let x=-H;x<W+H;x+=77){
+          c.beginPath();c.moveTo(x,0);c.lineTo(x+H,H);c.moveTo(x,0);c.lineTo(x-H,H);c.stroke();
+        }
+        for(const v of [8,20]){
+          c.beginPath();c.roundRect(v,v,W-2*v,H-2*v,29-v/2);
+          c.lineWidth=v===8?7:3;c.strokeStyle=v===8?pal.lit:"#ffe1a0";c.stroke();
+        }
+        for(const x of [34,W-34])for(const y of [34,H-34]){
+          c.save();c.translate(x,y);c.rotate(pi/4);c.fillStyle="#ffe094";c.fillRect(-11,-11,22,22);c.restore();
+        }
+        c.translate(W/2,H*(main?.55:.59));
+        const radius=main?150:115;
+        c.fillStyle="#0a15464a";c.beginPath();c.arc(0,0,radius,0,2*pi);c.fill();
+        for(const inset of [0,13]){
+          c.lineWidth=inset===0?9:4;c.strokeStyle=inset===0?pal.lit:"#fff3ba";
+          c.beginPath();c.arc(0,0,radius-inset,0,pi*2);c.stroke();
+        }
+        if(!main){
+          c.fillStyle="#ffde76";c.beginPath();
+          for(const p of starShape(91))c.lineTo(p.x,-p.y);
+          c.closePath();c.fill();
+        }
+        c.restore();
+      });
+      panel(g,top,w-.109,d-.109,0,.004,0,-pi/2);
+    }
+    deck(root,3.65,2,start,true);
+    const focus=j.pads.map((pad,i)=>{
+      const pal=palettes[i],g=new T.Group();
+      g.position.set(pad.x-j.origin[0],pad.y-j.origin[1],pad.z-j.origin[2]);root.add(g);
+      deck(g,1.6,1.18,pal,false);board(g,pad,pal);
+      // The arrow travels only over the take-off pad, leaving the real
+      // landing star and the level preview clear of the trail.
+      const art=canvasTex(256,256,c=>{
+        c.lineCap=c.lineJoin="round";
+        for(const v of [0,76]){
+          c.shadowColor=pal.lit;c.shadowBlur=24;c.strokeStyle=pal.lit;c.lineWidth=38;
+          c.beginPath();c.moveTo(46,103+v);c.lineTo(128,43+v);c.lineTo(210,103+v);c.stroke();
+          c.strokeStyle="#fffde8";c.lineWidth=23;c.stroke();
+        }
+      });
+      const arrow=panel(root,art,.505,.554,0,.014,0,-pi/2);
+      arrow.rotation.order="YXZ";
+      arrow.rotation.y=-Math.atan2(g.position.x,-g.position.z);
+      arrow.renderOrder=2;
+      const glow=halo(g,0,.041,.086,.52,.46);
+      const burst=kit();
+      for(let k=0;k<12;k++){
+        const a=k*pi/6;
+        burst.add(new T.OctahedronGeometry(.041).scale(1,1.75,1),k%2?gold:pearl,
+          Math.sin(a)*.548,.05+.089*(k%4),Math.cos(a)*.363);
+      }
+      const sparks=burst.finish(new T.Group(),false);
+      sparks.children[0].material.transparent=true;
+      sparks.children[0].material.depthWrite=false;
+      sparks.visible=false;g.add(sparks);
+      return {pad,arrow,glow,sparks,dx:g.position.x};
+    });
+    root.traverse(m=>{m.userData.noCollider=true;if(m.isMesh)m.raycast=()=>{}});
+    let touchdown;
+    function update(t,dt){
+      const wave=r.reduced?0:Math.sin(t*4.2);
+      if(j.landed&&touchdown==null)touchdown=t;
+      for(const {pad,arrow,glow,sparks,dx} of focus){
+        const hit=pad===j.landed;
+        const s=hit?Math.min(1,(t-touchdown)/.64):0;
+        arrow.visible=!j.landed;
+        arrow.position.set(dx*(.692+wave*.04),.015,-.555-wave*.065);
+        arrow.material.opacity=.86+wave*.14;
+        glow.material.opacity=hit?.86-s*.52:.29+.098*wave;
+        glow.scale.setScalar(hit?1+s*.36:1+wave*.032);
+        sparks.visible=hit&&!r.reduced&&s<1;
+        if(sparks.visible){
+          sparks.position.y=s*.56;
+          sparks.rotation.y=s*.86;
+          sparks.scale.setScalar(.65+.57*s);
+          sparks.children[0].material.opacity=1-s*s;
+        }
+      }
+    }
+    update(0,0);
+    return update;
+  }
+
   // A soft, texture-free falloff for gold pickups.
   function halo(group, x, y, z, radius, opacity) {
     const g = new T.CircleGeometry(radius, 16);
@@ -405,6 +981,7 @@
     }));
     m.position.set(x,y,z);
     group.add(m);
+    return m;
   }
 
   // Radial rings form rounded tips, a cream bevel and a convex golden face.
@@ -2305,5 +2882,5 @@
     };
     return root;
   }
-  window.HomeRunArt = {kit, guardian, heroGear, heroSuit, runnerFX, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  window.HomeRunArt = {kit, guardian, heroGear, heroSuit, runnerFX, relicNames, relic, landmarkLight, junction, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

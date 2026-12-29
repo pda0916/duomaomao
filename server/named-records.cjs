@@ -3,6 +3,7 @@
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto')
 const driveFolder='P:\\遊戲紀錄'
 const recordFile='遊戲紀錄.json',markerFile='.duomaomao-volume',pairFile='record-volume.json'
+const progressEpoch='tree1'
 
 function nickname(value){
   if(typeof value!=='string'||!value.isWellFormed()||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(value))return ''
@@ -64,7 +65,9 @@ function namedRecords(db){
   }
   function progress(name,update){
     const before=get.get(name)?.data||'{}',data=JSON.parse(before)
-    if(!update||Array.isArray(update)||typeof update!=='object')return data
+    // Old phones upload linear-course saves before fetching current results.
+    // They can still read, but may not resurrect clears from that campaign.
+    if(!update||Array.isArray(update)||typeof update!=='object'||update._epoch!==progressEpoch)return data
     for(let n=1;n<=20;n++){
       const value=update[n]
       if(value?.won!==true||!bounded(value.stars??0,20)||!bounded(value.bestFlag??0,5000))continue
@@ -90,7 +93,7 @@ function namedRecords(db){
     request(owner,op,slot,art){
       const name=nickname(slot)
       if(!name)return null
-      if(op==='progress')return {name,progress:progress(name,art)}
+      if(op==='progress')return {name,epoch:progressEpoch,progress:progress(name,art)}
       if(art===true)attach(owner,name)
       return {name,...stats(name),history:[]}
     },

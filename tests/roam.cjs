@@ -60,6 +60,202 @@ async function checkHouse(p){
   console.log('PASS Home rug, updraft, jump and spring, camera, keys, round trip, local power gear and cleanup')
 }
 
+async function checkExpeditions(p){
+  const seen=new Set(),problems=[]
+  for(let n=2;n<=20;n++){
+    const data=await p.evaluate(n=>{
+      goMenu();HomeRun.start(n);framesFor(2)
+      const r=runState(),s=r.journey,issues=[]
+      function check(ok,msg){if(!ok)issues.push([msg,...playerPos.toArray().map(v=>+v.toFixed(2))])}
+      function stand(pos){
+        playerPos.set(...pos);player.group.position.copy(playerPos)
+        moveVel.x=moveVel.z=G.jumpT=G.vy=G.airVX=G.airVZ=0
+        G.climb=G.airJump=false;G.grounded=true;r.immunity=100
+        r.floor=r.prevY=playerPos.y;r.airTime=0
+        framesFor(4)
+      }
+      const at=v=>playerPos.distanceTo(new THREE.Vector3(...v))<.14
+      check(r.enhanced&&HomeRun.homeCamera===r&&r.follow.chase,'camera')
+      check(!!s&&s.count===0&&!s.rewarded&&r.foes.some(f=>f.scout?.warning),'initial state')
+      const [a,b,c,entry,exit,strip,bed,fan]=s.points
+      for(const [i,[x,y,z]] of s.points.entries())check(Math.abs(supportHeight(x,z,y+.065,true)-y)<.055,'surface '+i)
+      stand(entry);framesFor(22);check(!s.rewarded&&at(entry),'locked')
+      stand(strip);check(s.boost>1,'boost')
+      stand(bed);r.wingsUntil=0;check(G.grounded&&at(bed),'stand')
+      pressJump();framesFor(1);check(G.vy>2&&G.vy<4.5,'takeoff')
+      let count=0
+      for(let j=0;j<105;j++){
+        const vy=G.vy;framesFor(1)
+        if(vy<0&&G.vy>4)count++
+        if(j>10&&G.grounded)break
+      }
+      check(count===1&&G.grounded,'rebound '+count)
+      stand(fan);r.wingsUntil=0;pressJump();framesFor(1)
+      check(G.vy>=5.25,'lift')
+      for(const i of [2,0,1]){
+        stand(s.points[i]);check(!s.keys[i].obj.visible,'pickup '+i)
+      }
+      check(s.count===3,'three')
+      stand(entry);framesFor(26)
+      check(s.rewarded&&(n===20?G.phase==='end':!!r.junction)&&G.won&&r.departure.gift===s.reward,'secret clear')
+      const end=r.score
+      framesFor(22)
+      check(r.score===end&&!runSoloData.read(n).roam20Best,'single reward and no false 20-star time')
+      check(player.group.getObjectsByProperty('name','runPowerGear').length===1,'gear count')
+      return {token:s.token,issues}
+    },n)
+    if(data.issues.length){console.log(n,JSON.stringify(data.issues));problems.push(n)}
+    seen.add(data.token)
+  }
+  assert.equal(seen.size,19);assert.deepEqual(problems,[])
+  console.log('PASS 19 themed secrets, 57 relics, 38 gate surfaces, 57 movement devices, buffs, scouts and FX')
+}
+
+async function checkFullStick(p){
+  const session=await p.context().newCDPSession(p)
+  const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
+  for(const n of [1,2,7,10]){
+    const left=await p.evaluate(n=>{
+      goMenu();HomeRun.start(n);framesFor(2)
+      const b=$('joy').getBoundingClientRect()
+      return {x:b.left+b.width/2,y:b.top+b.height/2,id:1}
+    },n)
+    await touch('touchStart',left)
+    await touch('touchMove',{...left,y:left.y-86})
+    const speeds=await p.evaluate(()=>{
+      const r=runState(),ctrl=r.journey
+      const boxes=[MESH_COLLIDERS,colliders,SURFACES]
+      // Trigger the real strip in the unmodified map, then use a clear
+      // measuring lane to isolate the joystick curve from walls / props.
+      playerPos.set(...(ctrl.points?.[5]??[.48,0,1.93]))
+      G.grounded=true;G.vy=moveVel.x=moveVel.z=0
+      ctrl.update(playerPos,1/60)
+      const scale=ctrl.boost
+      function speed(mult){
+        ctrl.boost=mult
+        playerPos.set(0,0,0);camYaw=camYawSm=0
+        G.grounded=true;G.vy=moveVel.x=moveVel.z=0
+        for(let j=0;j<40;j++)updatePlayer(1/60)
+        const from=playerPos.clone()
+        for(let j=0;j<6;j++)updatePlayer(1/60)
+        return playerPos.distanceTo(from)*10
+      }
+      try{
+        MESH_COLLIDERS=[];colliders=[];SURFACES=[]
+        return [speed(1),speed(scale)]
+      }finally{[MESH_COLLIDERS,colliders,SURFACES]=boxes}
+    })
+    await touch('touchEnd')
+    assert(speeds[0]>2.79&&Math.abs(speeds[1]/speeds[0]-1.18)<.001,'full stick '+n+' '+speeds)
+    console.log('PASS sprint pad',n,speeds.map(s=>s.toFixed(3)))
+  }
+}
+
+async function checkBranches(p,shot){
+  await p.setViewportSize({width:320,height:510})
+  await p.evaluate(()=>{
+    goMenu()
+    for(const k of Object.keys(localStorage))if(k.startsWith('homeRun.tree1.'))localStorage.removeItem(k)
+    localStorage.setItem("homeRun.course.1",JSON.stringify({won:true,stars:20,entries:{20:{lives:9}}}))
+    updateRunBadge()
+  })
+  const node=n=>'#runTree [data-course="'+n+'"]'
+  await p.waitForSelector(node(1))
+  assert.equal(await p.locator('#runTree button').count(),20)
+  assert.equal(await p.locator('#runTree button:enabled').count(),1)
+  await p.evaluate(()=>$("runTrail").scrollIntoView({block:'start'}))
+  await shot('tree')
+  await p.tap(node(1))
+  await p.waitForFunction(()=>window.HomeRun?.exploring)
+  await p.evaluate(()=>framesFor(2))
+  await p.tap('#gateGuide')
+  await p.evaluate(()=>{framesFor(2);if(window.show)window.show(scene,camera)})
+  await shot('guide')
+  const state=await p.evaluate(()=>{
+    const r=runState(),ctl=r.journey
+    const guide=$("starGuide").getBoundingClientRect(),life=$("runHearts").getBoundingClientRect()
+    if(!r.seekingKeys||!r.trail.visible||guide.left<life.right||!ctl.keys[r.keyTarget].obj.visible)
+      throw Error("key guide "+[r.keyTarget,guide.left,life.right])
+    const set=v=>{
+      playerPos.fromArray(v);G.grounded=true;G.vy=moveVel.x=moveVel.z=0
+      r.prevY=r.floor=v[1];r.airTime=0;r.immunity=4;framesFor(5)
+    }
+    window.standOn=v=>set(v)
+    set([-2.1,0,-3.92]);HomeRun.resolvePickup('star',6,true)
+    const old=r.stars
+    r.lives=1;r.immunity=0
+    for(let i=0;i<30&&!r.loss;i++){
+      const ghost=r.foes[0].obj.position
+      playerPos.copy(ghost);playerPos.y-=.12
+      G.grounded=true;G.vy=0;r.prevY=playerPos.y;framesFor(1)
+    }
+    framesFor(100)
+    return [G.phase,G.won,ctl.count,old,r.stars,$("btnAgain").textContent]
+  })
+  assert.deepEqual(state,['end',false,1,state[3],state[3],'繼續本關'])
+  await p.tap('#btnAgain')
+  await p.evaluate(stars=>{
+    framesFor(3)
+    const r=runState()
+    if(r.loss||r.fallen||G.phase!=='play'||!player.group.visible||r.lives!==3||r.stars!==stars||r.journey.count!==1)throw Error('revive')
+    standOn([.46,.669,-5.8]);standOn([-2.1,0,5.1])
+    if(!$('starGuide').querySelector("b").textContent.startsWith('密道'))throw Error("route to gate")
+    standOn(r.journey.gates[0]);framesFor(55)
+  },state[3])
+  await p.waitForSelector('#islandSign',{state:'visible'})
+  await p.evaluate(()=>{if(window.show)window.show(scene,camera)})
+  await shot('fork')
+  assert(await p.isHidden('#runNext'))
+  await p.evaluate(()=>goMenu())
+  assert(await p.isDisabled(node(3)))
+  await p.evaluate(()=>{HomeRun.selectCourse(3);if(HomeRun.active)throw Error("entry without jumping")})
+  await p.tap('#runSolo')
+  await p.waitForSelector('#islandSign',{state:'visible'})
+  const cdp=await p.context().newCDPSession(p)
+  const points=await p.evaluate(()=>['joy','btnJump'].map((id,i)=>{
+    const b=$(id).getBoundingClientRect()
+    return {x:b.x+b.width/2,y:b.y+b.height/2,id:i+1}
+  }))
+  const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+  const [left,right]=points,go={...left,x:left.x+41,y:left.y-68}
+  await touch('touchStart',left)
+  await touch('touchMove',go)
+  await p.evaluate(()=>framesFor(33))
+  await touch('touchEnd')
+  await p.evaluate(()=>{
+    framesFor(28)
+    if(!runState().junction||runState().junction.landed||runState().lives!==3)throw Error('walking or falling advanced the level')
+    if(Math.abs(playerPos.z)>.1)throw Error('missed jump should return to the launch pad')
+  })
+  await touch('touchStart',left,right)
+  await touch('touchMove',go,right)
+  await p.evaluate(()=>framesFor(23))
+  await touch('touchEnd')
+  await p.evaluate(()=>framesFor(15))
+  await p.evaluate(()=>{
+    const r=runState()
+    if(r.number!==3||r.magnetUntil<13||runSoloData.progress().n!==3)throw Error('second exit / bonus '+JSON.stringify([r.number,r.magnetUntil,playerPos.toArray(),r.junction?.landed]))
+    goMenu()
+  })
+  await p.tap('#runContinue')
+  await p.waitForSelector('#runPicker[open]')
+  await shot('picker')
+  assert(await p.isDisabled('#runCourse5'))
+  assert(await p.isDisabled('#runOffice'))
+  assert(await p.isEnabled('#runHome'))
+  await p.tap('#runCancel')
+  await p.tap('#runFirstMap')
+  await p.waitForFunction(()=>window.HomeRun?.active)
+  assert.equal(await p.evaluate(()=>runState().number),3)
+  await p.evaluate(()=>goMenu())
+  await p.tap(node(1))
+  await p.waitForFunction(()=>window.HomeRun?.active)
+  assert.equal(await p.evaluate(()=>runState().number),1)
+  await p.evaluate(()=>goMenu())
+  await p.setViewportSize({width:390,height:844})
+  console.log('PASS 320×510 touch, hidden legacy data, tree, key guide, zero-life continue, fork, reward, picker and replay')
+}
+
 async function run(){
   const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader','--mute-audio','--disable-background-networking']})
   try{
@@ -114,17 +310,28 @@ async function run(){
     })
     const shots=process.env.GPU
     await checkHouse(p)
-    await p.evaluate(()=>goMenu())
+    await checkBranches(p,shot)
+    await checkExpeditions(p)
+    await checkFullStick(p)
+    await p.evaluate(()=>{
+      goMenu()
+      // Run the full-star route on a clean profile, without the above isolated clears.
+      for(const k of Object.keys(localStorage))if(k.startsWith("homeRun.tree1."))localStorage.removeItem(k)
+      updateRunBadge()
+    })
     await p.tap('#runSolo')
     await p.waitForFunction(()=>window.HomeRun?.exploring&&!runState().preview)
     await p.evaluate(()=>framesFor())
-    for(let n=1;n<=20;n++){
+    const {jumpExit}=require('./home-run-route.cjs')
+    for(const n of [1,2,4,3,5,6,7,9,8,10,11,12,14,13,15,16,17,18,19,20]){
       const data=await p.evaluate(n=>{
         const r=runState()
         function check(ok,s){if(!ok)throw Error(n+' '+s)}
         check(r.explore&&!r.trial&&!r.preview&&!r.arch&&!HomeRun.nearPole,'mode')
         check(r.number===n&&currentBase===runSoloData.courses[n][0],'wrong level')
-        check(!r.house&&!HomeRun.homeCamera&&!player.group.getObjectByName('runPowerGear')&&!r.foes.some(f=>f.scout),'Home effects leaked')
+        check(r.enhanced&&!!r.journey&&!!r.house===(n===1)&&HomeRun.homeCamera===r&&r.follow.chase,'missing camera or adventure')
+        check(player.group.getObjectsByProperty('name','runPowerGear').length===1&&r.foes.some(f=>f.scout?.warning),'gear / guard')
+        check(!r.journey.rewarded&&r.journey.count===0,'new local mission')
         check(r.items.length===20&&r.stars===0&&$('starCount').textContent==='0 / 20','initial stars '+r.stars)
         for(const [i,[name,x,y,z]] of r.spots.entries()){
           if(i<10)continue
@@ -230,12 +437,12 @@ async function run(){
             }
           }
         }
-        check(r.stars===20&&G.phase==='end'&&G.won&&!$('runNext').hidden,'completion')
+        check(r.stars===20&&G.won&&(n===20?G.phase==='end'&&!$('runNext').hidden:G.phase==='play'&&!!r.junction),'completion')
         const record=runSoloData.read(n)
         check(record.stars===20&&record.roam20Best>0&&record.won,'record')
-        if(n<20){$('runNext').click();framesFor(2)}
-        else goMenu()
+        if(n===20)goMenu()
       },n)
+      if(n<20){await p.evaluate(jumpExit,[0,30]);await p.evaluate(()=>framesFor(2))}
     }
     assert.deepEqual(errors,[])
     console.log('PASS formal 20-level campaign, route, items, bosses, shared controls, record and progression')
