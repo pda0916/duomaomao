@@ -845,69 +845,107 @@
       k.add(base,honey,x,y,z);
       k.add(new T.ShapeGeometry(points).scale(.77,.77,1),ivory,x,y,z+rad*.25);
     }
+    // Face the screens toward the junction camera. Their feet stay on the rear
+    // rim of the landing pads, so the player can jump in front of the image.
+    const screens=[];
     function board(g,pad,pal){
-      const n=pad.n,name=runSoloData.courses[n][1],src=runSoloData.thumb(n);
-      const display=new T.Group();
-      display.position.set(0,.826,-.628);display.rotation.x=-.23;
+      const n=pad.n,[id,name]=runSoloData.courses[n],display=new T.Group();
+      display.position.z=-.59;
       g.add(display);
-      const k=kit();
-      k.box(navy,0,0,0,1.535,1.2,.16,.076);
-      k.box(gold,0,0,.067,1.48,1.153,.062,.03);
-      k.box(pal.base,0,0,.099,1.435,1.112,.03,.015);
-      for(const s of [-1,1]){
-        const x=s*.743;
-        k.cylinder(pal.base,x,-.126,.01,.062,1.378,12);
-        k.cylinder(pal.trim,x,-.122,.011,.066,1.159,12);
-        for(const y of [-.705,-.532,.42,.54])k.cylinder(gold,x,y,.011,.085,.065,12);
-        k.add(new T.OctahedronGeometry(.077).scale(1,1.44,1),pal.trim,x,.676,.01);
-        k.box(pearl,s*.389,.588,.036,.577,.051,.122,.021);
-        for(let i=0;i<3;i++){
-          const wing=new T.SphereGeometry(1,10,6).scale(.141-i*.024,.038,.04).rotateZ(s*(.38-i*.21));
-          k.add(wing,i===1?gold:pearl,s*(.185-i*.011),.674-i*.042,.081);
-        }
+      const feet=kit();
+      for(const side of [-1,1]){
+        feet.box(navy,side*.53,.087,0,.093,.21,.075,.016);
+        feet.box(gold,side*.53,.045,0,.125,.055,.092,.012);
+        feet.box(pal.trim,side*.53,.127,.041,.045,.115,.01);
       }
-      k.add(new T.CylinderGeometry(.161,.161,.069,20).rotateX(pi/2),gold,0,.645,.07);
-      k.add(new T.CylinderGeometry(.137,.137,.076,20).rotateX(pi/2),pal.base,0,.645,.078);
-      starMedal(k,0,.645,.12,.114);
-      k.finish(display,false);
-      const art=canvasTex(768,584,(c,w,h)=>draw(c,w,h));
-      const plane=panel(display,art,1.396,1.064,0,0,.116,0);
+      feet.finish(display,false);
+      // Keep the GPU texture dimensions stable across browser bar changes.
+      const split=j.pads.length>1,w=split?170:360;
+      const art=canvasTex(split?512:1024,576,()=>{});
+      const plane=panel(display,art,1,1,0,0,0,0);
       plane.name="runDestination-"+n;
-      function draw(c,w,h,img){
-        const label=396;
-        c.clearRect(0,0,w,h);c.save();
-        c.beginPath();c.roundRect(0,0,w,h,31);c.clip();
-        const bg=c.createLinearGradient(0,0,0,h);
-        bg.addColorStop(0,pal.mid);bg.addColorStop(.92,pal.deep);
-        c.fillStyle=bg;c.fillRect(0,0,w,h);
-        if(img){
-          const iw=img.naturalWidth,ih=img.naturalHeight;
-          const scale=Math.max(w/iw,label/ih);
-          c.drawImage(img,(w-iw*scale)/2,(label-ih*scale)/2,iw*scale,ih*scale);
+      let still,h;
+      function draw(){
+        if(!h)return;
+        const c=art.image.getContext("2d");
+        c.save();c.scale(art.image.width/w,art.image.height/h);
+        const round=(x,y,W,H,r,color)=>{
+          c.beginPath();c.roundRect(x,y,W,H,r);c.fillStyle=color;c.fill();
+        };
+        const wash=(y,b,stops)=>{
+          const grad=c.createLinearGradient(0,y,0,b);
+          for(const [t,color] of stops)grad.addColorStop(t,color);
+          return grad;
+        };
+        c.clearRect(0,0,w,h);
+        // Gold bevel, recessed lens and warm bulbs along the sides.
+        const edge=wash(0,h,[[0,"#fff8c4"],[.1,"#ffce61"],[.5,"#c07c31"],[.84,"#fff193"],[1,"#ffae36"]]);
+        round(0,0,w,h,12,"#111735");
+        round(1,1,w-2,h-2,11,edge);
+        round(3,3,w-6,h-6,9,"#101634");
+        const rail=split?7:10,trim=5;
+        for(const x of [rail*.62,w-rail*.62]){
+          c.fillStyle="#fff2bd";c.shadowBlur=8;c.shadowColor="#ffb32e";
+          for(let i=0;i<6;i++){
+            c.beginPath();c.arc(x,h*(.12+.152*i),1.1,0,2*pi);c.fill();
+          }
+          c.shadowBlur=0;
         }
-        c.fillStyle=pal.deep;c.fillRect(0,label,w,h-label);
-        c.fillStyle=pal.lit;c.fillRect(0,label-9,w,9);
-        c.fillStyle="#101534e6";
-        c.beginPath();c.roundRect(16,16,209,105,24);c.fill();
-        c.lineWidth=5;c.strokeStyle="#ffdb7a";c.stroke();
-        c.textAlign="center";c.textBaseline="middle";c.fillStyle="#ffe087";
-        c.font="900 80px system-ui,sans-serif";c.fillText("1-"+n,120,65,187);
-        c.font="900 "+Math.min(135,Math.floor(703/name.length))+"px system-ui,sans-serif";
-        c.shadowColor="#100e35";c.shadowOffsetY=6;c.shadowBlur=3;
-        c.fillStyle="white";c.fillText(name,w/2,487,w-44);
-        c.restore();
+        const W=w-2*rail,H=h-2*trim;
+        c.translate(rail,trim);
+        round(0,0,W,H,6,wash(0,H,[[0,pal.mid],[1,pal.deep]]));c.clip();
+        if(still){
+          const scale=Math.max(W/still.width,H/still.height);
+          const iw=still.width*scale,ih=still.height*scale;
+          c.drawImage(still,(W-iw)/2,(H-ih)/2,iw,ih);
+        }
+        const font=Math.min((split?18:24),H*.185);
+        c.fillStyle=wash(H-2.5*font,H,[[0,"#04112800"],[.64,"#041128ab"],[1,"#041128fc"]]);
+        c.fillRect(0,0,W,H);
+        const tag=split?40:54,margin=split?6:12;
+        const y=H-.97*font;
+        round(margin,y-font*.52,tag,font*1.04,font*.26,pal.lit);
+        round(margin+1,y-font*.52+1,tag-2,font*1.04-2,font*.24,pal.deep);
+        c.textAlign="center";c.textBaseline="middle";c.fillStyle="#fff6cf";
+        c.font="900 "+font*.71+"px system-ui,sans-serif";
+        c.fillText("1-"+n,margin+tag*.5,y,tag-4);
+        c.textAlign="left";c.font="900 "+font+"px system-ui,sans-serif";
+        c.shadowColor="#050a1c";c.shadowOffsetY=3;c.shadowBlur=6;
+        c.fillStyle="#fff";c.fillText(name,margin+tag+margin*.8,y,W-tag-2.8*margin);
+        c.shadowBlur=c.shadowOffsetY=0;
+        c.fillStyle=pal.lit;c.fillRect(0,H-2,W,2);
+        c.restore();art.needsUpdate=true;
       }
-      const img=new Image();
-      img.onload=()=>{
-        if(img.naturalWidth&&img.naturalHeight){
-          draw(art.image.getContext("2d"),768,584,img);
-          art.needsUpdate=true;
-        }
-        img.onload=null;
-      };
-      art.addEventListener("dispose",()=>{img.onload=null});
-      img.src=src;
+      const ctl=new AbortController(),thumb=new Image();
+      thumb.onload=()=>{if(!still&&thumb.naturalWidth){still=thumb;draw()}};
+      thumb.src=runSoloData.thumb(n);
+      window.GameAssets?.cinema?.(id,ctl.signal).then(image=>{
+        if(image&&!ctl.signal.aborted){still=image;draw()}
+      }).catch(()=>{}); // The original cover remains available offline.
+      art.addEventListener("dispose",()=>{thumb.onload=null;ctl.abort()});
+      screens.push((cam,units,width,height,center,lift)=>{
+        display.quaternion.copy(cam.quaternion);
+        plane.position.set(center*units-pad.x,height*units*.5+lift,0);
+        plane.scale.set(width*units,height*units,1);
+        h=w*height/width;
+        draw();
+      });
     }
+    const sign=document.getElementById("islandSign");
+    let lastWidth,lastHeight,lastAspect,lastLabel;
+    j.fitScreens=cam=>{
+      const W=innerWidth,H=innerHeight,label=sign.textContent;
+      if(W===lastWidth&&H===lastHeight&&cam.aspect===lastAspect&&label===lastLabel)return;
+      lastWidth=W;lastHeight=H;lastAspect=cam.aspect;lastLabel=label;
+      const pad=j.pads[0],back=new T.Vector3(0,pad.y,pad.z-.59).applyMatrix4(cam.matrixWorldInverse);
+      const units=-2*back.z/(H*cam.projectionMatrix.elements[5]); // World units per CSS pixel.
+      const lift=.14,top=sign.getBoundingClientRect().bottom+10;
+      const room=Math.max(1,H/2-(back.y+lift)/units-top);
+      const split=screens.length>1,gap=split?Math.min(10,W*.022):0;
+      const span=Math.min(W*.94,room*2.55),width=(span-gap)/screens.length;
+      const height=Math.min(room,span/(split?2.2:1.79));
+      screens.forEach((fit,i)=>fit(cam,units,width,height,split?(i-.5)*(width+gap):0,lift));
+    };
     function deck(g,w,d,pal,main){
       const k=kit(),depth=main?.34:.28;
       k.box(navy,0,-depth*.67,0,w-.11,depth,d-.12,.097);

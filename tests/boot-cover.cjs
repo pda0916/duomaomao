@@ -97,7 +97,21 @@ async function scenario(browser,mode){
    assert(await p.evaluate(()=>!window.Wifi&&!window.WifiGame&&!window.WifiLink&&!window.WifiQR&&!window.HomeRunWifi))
    const percents=await p.evaluate(()=>percentages)
    assert(percents.includes(100)&&percents.some(n=>n>0&&n<100),JSON.stringify(percents))
-   assert.equal(new Set(requests.filter(f=>f.startsWith("assets/"))).size,43)
+   const expected=fs.readdirSync(path.join(root,"assets")).filter(f=>/\.(pack|bin|json)$/.test(f))
+   assert.deepEqual(new Set(requests.filter(f=>f.startsWith("assets/"))),new Set(expected.map(f=>"assets/"+f)))
+   if(mode==="pack"||invite){
+     const count=requests.length
+     assert.equal(await p.evaluate(async()=>{
+       const ctl=new AbortController()
+       let decoded=0
+       for(const [id] of runSoloData.courses.slice(1)){
+         const img=await GameAssets.cinema(id,ctl.signal)
+         if(img?.naturalWidth===960&&img.naturalHeight===540)decoded++
+       }
+       return decoded
+     }),20)
+     assert.equal(requests.slice(count).filter(f=>f.endsWith(".pack")).length,0,"cinema requested another download")
+   }
    assert.equal(new Set(requests.filter(f=>f.startsWith("assets/vista"))).size,20)
    assert.equal(await p.evaluate(()=>Object.values(GameAssets.effectsHD.clips).flat().length),34)
    assert.equal(requests.filter(f=>f==="assets/finishes.pack").length,1)
@@ -120,7 +134,7 @@ async function scenario(browser,mode){
      }
    }
    assert.deepEqual(errors,[])
-   console.log("PASS",mode,"320 x 510,",percents.length,"progress updates; all 43 data files and game scripts available before entry")
+   console.log("PASS",mode,"320 x 510,",percents.length,"progress updates;",expected.length,"data files and game scripts available before entry")
  }catch(e){
    console.error(mode,await p.evaluate(()=>[window.gameReady,window.assetBoot?.ready,document.getElementById("bootLabel")?.textContent,document.getElementById("bootSize")?.textContent,window.percentages.slice(-6)]),errors.slice(0,2),requests.slice(-8))
    throw e

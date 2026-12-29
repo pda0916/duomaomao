@@ -20,6 +20,7 @@
   api.extraFiles=[
     ["budokai.pack",160321,"60b5c0e8772a7b66a3f207501211cc4580ee19020f09add2d40bade1fb25dd24"],
     ["chronocat.pack",340651,"74b82102a1d06fb22418cd1ab347f045291a1c1e550f6d6ef29924d87373d10a"],
+    ["cinema.pack",1600406,"9e4d395d0730c9afae13962c3d748dc13bd6f69fcbb25b29e033a01ccac61c62"],
     ["finishes.pack",2311503,"5b011afda878d08cbecc37b474cbcf36960bfd2e0aac76bce6cbe30077e24d4f"],
     ["foley.pack",1645851,"5510f0c82eb8fb65422ea403d194830009d39823c44afaf87ed4fc4e0830e515"],
     ["home.pack",813276,"90eab38222f751b3d3c2eba3870e6520a35e0f9b82fde8691dd5732fdfda892c"],
@@ -76,8 +77,8 @@
     ["scene-bank.js",2142448,"fe88138cfee7b1cfcbbabc938c4759e48326b0d5a64783adda646e0dc90e10d4"],
     ["water-bank.js",514030,"730a837b5129216969a992812fcbda8f9cac77a3b9ca32045d5eab4ec77e45b1"],
     ["detail-audio.js",254271,"7c2a470f0c71d5bc819ba5adc13ceecffdf3e359393853e802ff2c0f4691d3f6"],
-    ["home-run-art.js",134708,"015f8fe3b8a65bdfb96b56a54aeac074b8d71d2a57b28459d5a5a4c98284bb6e"],
-    ["home-run.js",283823,"43f7995b99fa8f29f5d560674f10f1226f4bd7b57133f3b180296362ef834b8a"],
+    ["home-run-art.js",136776,"a794f5e3aaa3bb5403dec0530b6c891d17ce86d59a1a190d405bdda2159cc94a"],
+    ["home-run.js",283962,"7cf10fd10d11cd9e26341d4c073d2321dc15cf3fdba14fc5edbaacc978c13e45"],
     ["home-run-link.js",5384,"8d2456b6fbbdc5e5aa9c40527815e67abe1d98eda712b92f5b4ca88a38379622"],
     ["home-run-friends.js",21276,"b6a11d3bba16ccb5399529881b4d1bc0261c36bfc15c900f6fc8034187695a65"],
     ["home-run-coop.js",34703,"c60e58878bc8ebaa669092f59597ae7c6477df021d2b0785ca90d475d8a427de"],
@@ -407,6 +408,18 @@
   api.cancelDownload=()=>bulk?.abort();
   // The boot gate verified and saved every vista. Decode only the current
   // scene and (when needed) the next scene. No fetch during a round.
+  // The junction uses the startup cache only. Decode just the destinations on
+  // screen, never a second level's 3D world or the other frames in the reel.
+  api.cinema=async(id,signal)=>{
+    const file=api.extraFiles.find(f=>f[0]==="cinema.pack");
+    if(!file||signal.aborted)return;
+    const blob=await load(file,signal,{localOnly:true});
+    if(!blob||signal.aborted)return;
+    const [index,start]=header(await blob.slice(0,1024).arrayBuffer());
+    const range=index[id];
+    if(!range||signal.aborted)return;
+    return image(blob.slice(start+range[0],start+range[1],"image/webp"));
+  };
   api.studio=async(id,signal)=>{
     const entry=api.extraFiles.find(f=>f[0]==="vista"+id+".pack");
     if(!entry||signal.aborted)return;

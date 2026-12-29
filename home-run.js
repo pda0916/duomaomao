@@ -4206,10 +4206,12 @@
   function islandView(j){
     const distance=Math.max(5.05,4.68/(2*Math.tan(.4276)*camera.aspect));
     if(camera.fov!==49){camera.fov=49;camera.updateProjectionMatrix()}
-    const y=j.origin[1]+.54;
+    // Leave extra room above the pads in shorter mobile browser viewports.
+    const y=j.origin[1]+.54+clamp((camera.aspect-.50)*2.5,0,.32);
     camera.position.set(0,y+distance*.525,-.81+distance*.851);
     camera.lookAt(0,y,-.81);
     camera.updateMatrixWorld();
+    j.fitScreens(camera);
   }
   function resetIsland(r){
     const j=r.junction;

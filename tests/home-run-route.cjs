@@ -124,6 +124,21 @@ function jumpExit(index,fps){
   try{
     release()
     for(let i=0;i<fps*.2;i++)tick()
+    // Project the same screen meshes that are seen on the phone. A junction
+    // must keep both its instruction and the landing stars in view.
+    const signBottom=document.getElementById('islandSign').getBoundingClientRect().bottom
+    let lastRight=-1
+    for(const dest of j.pads){
+      const screen=r.root.getObjectByName('runDestination-'+dest.n)
+      check(screen,'missing destination screen')
+      const {width,height}=screen.geometry.parameters
+      const tl=screen.localToWorld(new THREE.Vector3(-width/2,height/2,0)).project(camera)
+      const br=screen.localToWorld(new THREE.Vector3(width/2,-height/2,0)).project(camera)
+      const edge=new THREE.Vector3(dest.x,dest.y,dest.z-.59).project(camera)
+      check(tl.x>lastRight&&br.x<1&&(br.x-tl.x)*j.pads.length>1.5,'screen width or overlap')
+      check((1-tl.y)*innerHeight/2>signBottom&&tl.y>br.y&&br.y>edge.y,'screen obstructs HUD or pad')
+      lastRight=br.x
+    }
     if(Math.abs(p.x-pad.x)>.1)walk(p.x<pad.x?'d':'a',()=>Math.abs(p.x-pad.x))
     walk('w',()=>p.z-pad.z-1.12)
     check(Math.abs(p.x-pad.x)<.32&&p.z-pad.z>.6&&p.z-pad.z<1.4,'approach')
