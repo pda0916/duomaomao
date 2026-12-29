@@ -1,20 +1,20 @@
-// Run node tests/central.cjs. Test namespace, disposable identity, real WSS and RTC.
+// Run node tests/central.cjs. Local WebSocket broker, disposable identity, real RTC.
 // Use --eight for a full room, --relay to disable WebRTC. GPU drawing is disabled.
 // Use --maps for dedicated arenas, immediate start and rejoin.
 // Add --shield to --eight to check respawn protection with live water shots.
 const {boot,read,args}=require('../server/run.cjs')
-const crypto=require('node:crypto'),assert=require('node:assert/strict'),{chromium}=require('playwright-core')
+const assert=require('node:assert/strict'),{chromium}=require('playwright-core')
+const {once}=require('node:events')
+const {testKey,namespace,relay:localRelay}=require('./room-rematch.cjs')
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
-const testKey=crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({format:'jwk'})
 const {kty,x,y,crv}=testKey
-const namespace='duomaomao/qa/'+crypto.randomBytes(12).toString('hex')+'/'
 const lib=read('arena.js').replace(/const signingKey=.*?;/,'const signingKey='+JSON.stringify({kty,x,y,crv})+';').replace('duomaomao/pda0916/pc1/',namespace)
 const relay=process.argv.includes('--relay'),eight=process.argv.includes('--eight')
 function install(){
   const moves=[],states=[],sample=mpMotionSample,receive=duelReceive
-  let releaseEdits,compact=false
-  mpMotionSample=(r,m)=>{
-    const ok=sample(r,m)
+  let releaseEdits,compact=false,heldMotion
+  mpMotionSample=(r,m,...extra)=>{
+    const ok=sample(r,m,...extra)
     if(ok&&m.run&&m.tick&&m.from!==mp.myId)moves.push(Date.now()-m.tick)
     return ok
   }
@@ -100,18 +100,75 @@ function install(){
     directed:()=>mpSend({type:"battleSwing",at:duel.at,seq:++duel.seq,face:0,pitch:0}),
     shield:id=>({ms:duelShieldMs(id),spawn:duel.revive[id],hp:duel.hp[id]}),
     move:()=>{const p=playerPos.clone();G.moving=true;window.motion=setInterval(()=>{playerPos.x=p.x+.1*Math.sin(Date.now()*.006);sendPlayerMotion()},70)},
-    stop:()=>clearInterval(window.motion)
+    stop:()=>clearInterval(window.motion),
+    remote:id=>{
+      const r=mp.remotes[id]
+      return {tick:r?.motion?.tick,position:r?.kid.group.position.toArray()}
+    },
+    delayMove:id=>{
+      // Hold only one genuine movement packet, after RTC or relay decoding.
+      // Don't interfere with scores, room management, or heartbeats.
+      const link=pcSession.link,deliver=link.deliver
+      link.deliver=data=>{
+        const m=data instanceof Uint8Array&&mpDecodeFrame(data)?.msg
+        if((m?.type==='state'&&m.from===id)||(m?.type==='battleMoves'&&m.rows.some(row=>row[0]===id))){
+          link.deliver=deliver
+          heldMotion={data,id,tick:mp.remotes[id].motion.tick,gaps:mpNetworkStats().gaps}
+        }else deliver(data)
+      }
+    },
+    missing:()=>!!heldMotion&&mpNetworkStats().gaps>heldMotion.gaps&&
+      mp.remotes[heldMotion.id].motion.tick>heldMotion.tick,
+    releaseMove:()=>{
+      const {data,id,gaps}=heldMotion,r=mp.remotes[id]
+      const raw=()=>[r.motion.tick,r.x,r.y,r.z]
+      const before=raw(),pending=mpNetworkStats().gaps
+      pcSession.link.deliver(data)
+      return {before,after:raw(),gaps,pending,repaired:mpNetworkStats().gaps}
+    },
+    breakRTC:()=>{
+      // Model loss of the RTC transport, leaving relay and the seat intact.
+      window.savedRTC=window.RTCPeerConnection
+      window.RTCPeerConnection=undefined
+      pcSession.link.resetRTC()
+    },
+    restoreRTC:()=>{window.RTCPeerConnection=window.savedRTC}
+  }
+}
+function localRTC(disable){
+  if(disable)window.RTCPeerConnection=undefined
+  else window.RTCPeerConnection=class extends RTCPeerConnection{
+    constructor(options){super({...options,iceServers:[]})}
   }
 }
 async function run(){
-  const host=await boot({testKey,namespace})
-  const client=await chromium.launch({channel:'msedge',args})
+  const errors=[],server=localRelay(errors)
+  let host,client
+  try{
+    await once(server,'listening')
+    const broker='ws://127.0.0.1:'+server.address().port+'/mqtt'
+    host=await boot({testKey,namespace,brokers:[broker],errors})
+    await host.page.evaluate(localRTC,relay)
+    await host.page.context().grantPermissions(['local-network-access'],{origin:'https://localhost'})
+    await host.page.waitForFunction(()=>pcStatus().brokers===1)
+    client=await chromium.launch({channel:'msedge',args})
+    await exercise(host,client,broker)
+  }finally{
+    if(client)await client.close()
+    if(host)await host.browser.close()
+    for(const peer of server.clients)peer.terminate()
+    server.close()
+  }
+}
+async function exercise(host,client,broker){
   const list=[],errors=host.errors
   const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(', 'new window.NoGpu(')
     .replace('function updateCamera(dt){',()=>';('+install.toString()+')();\nfunction updateCamera(dt){')
     .replace('function mpChatPublishPresence(via){','function mpChatPublishPresence(via){return;')
     .replace('function mpChatRequestHistory(idx){','function mpChatRequestHistory(idx){return;')
-    .replace('return "duomaomao/pda0916/chat"','return "'+namespace+'chat"')
+    .replaceAll('duomaomao/pda0916/',namespace)
+    .replace(/var MP_BROKERS=\[.*?\];/,'var MP_BROKERS='+JSON.stringify([broker])+';')
+  assert(html.includes(broker)&&lib.includes(namespace)&&lib.includes(x))
   const status=()=>host.page.evaluate(()=>pcStatus())
   const call=(i,op,value)=>list[i].evaluate(([op,v])=>api[op](v),[op,value])
   const view=i=>call(i,'view')
@@ -121,6 +178,27 @@ async function run(){
     do{v=await view(i);if(fn(v))return v;await wait(150)}while(Date.now()<end)
     throw Error(reason+' '+JSON.stringify(v))
   }
+  async function diagnostics(path){
+    const guest=list[1],hud=guest.locator('#netDebugHud')
+    assert(await hud.isHidden())
+    await guest.tap('#configBtn')
+    await guest.tap('#netDebug')
+    await guest.tap('#resumeGame')
+    const info=await hud.innerText()
+    console.log('Guest network HUD',info)
+    assert(info.includes(path))
+    assert.match(info,/RTT \d+ ms.*抖動 \d+ ms.*間隔 \d+ ms.*缺口 \d+/)
+    await guest.tap('#configBtn')
+    await guest.tap('#netDebug')
+    await guest.tap('#resumeGame')
+    assert(await hud.isHidden())
+  }
+  async function advancing(from,to){
+    const id=(await view(from)).id
+    const initial=(await call(to,'remote',id)).tick||0
+    await list[to].waitForFunction(([id,t])=>api.remote(id).tick>t,[id,initial],{timeout:6000})
+    assert((await call(to,'remote',id)).position.every(Number.isFinite))
+  }
   async function add(i){
     const p=list[i]=await client.newPage({viewport:{width:390,height:790},isMobile:true,hasTouch:true,serviceWorkers:'block'})
     p.on('pageerror',e=>{if(errors.length<12){errors.push(e.message);console.error('client',i,String(e.stack).slice(0,370))}})
@@ -129,12 +207,19 @@ async function run(){
       if(r.request().url().includes('arena.js'))return r.fulfill({contentType:'text/javascript',body:lib})
       return r.abort()
     })
-    await p.addInitScript(disable=>{
-      if(disable)window.RTCPeerConnection=undefined
+    await p.context().grantPermissions(['local-network-access'],{origin:'https://localhost'})
+    await p.addInitScript(localRTC,relay)
+    await p.addInitScript(broker=>{
+      window.WebSocket=class extends WebSocket{
+        constructor(url,...args){
+          if(url!==broker)throw Error('Only the local test broker is allowed')
+          super(url,...args)
+        }
+      }
       window.NoGpu=class{constructor(){this.domElement=document.createElement("canvas");this.shadowMap={}}setPixelRatio(){}setSize(){}render(){}}
       const raf=window.requestAnimationFrame.bind(window)
       window.requestAnimationFrame=f=>f.name==='animate'?0:raf(f)
-    },relay)
+    },broker)
     await p.goto('https://localhost/',{timeout:45000})
   }
   try{
@@ -312,15 +397,39 @@ async function run(){
       assert.equal(v.err,false)
       assert.deepEqual(v.kills,views[0].kills)
     }
+    await Promise.all([call(0,'move'),call(1,'move')])
+    await diagnostics(relay?'中繼':'直連')
+    await call(1,'delayMove',views[0].id)
+    await list[1].waitForFunction(()=>api.missing(),null,{timeout:5000})
+    const late=await call(1,'releaseMove')
+    assert.deepEqual(late.after,late.before,'late movement rewound the latest remote')
+    assert.equal(late.repaired,late.pending-1,'late movement should fill one gap')
+    console.log('PASS movement sequence gap, delayed delivery, no rewind',late.gaps,late.pending,late.repaired)
+    if(!relay){
+      await call(1,'breakRTC')
+      await check(1,v=>!v.ready&&v.connected&&v.id===views[1].id,'guest fallback')
+      await Promise.all([advancing(0,1),advancing(1,0)])
+      await diagnostics('中繼')
+      await call(1,'restoreRTC')
+      await check(1,v=>v.ready&&v.id===views[1].id,'guest return to direct',35000)
+      await Promise.all([advancing(0,1),advancing(1,0)])
+      await diagnostics('直連')
+      console.log('PASS guest RTC loss, relay fallback and automatic RTC renegotiation on the same seat')
+    }
+    await call(1,'stop')
     await list[1].reload({timeout:40000})
     await call(1,'join',['P1',a.room])
     await check(1,v=>v.duel&&v.id===views[1].id,'reconnect')
+    await call(1,'move')
+    await Promise.all([advancing(0,1),advancing(1,0)])
+    await Promise.all([call(0,'stop'),call(1,'stop')])
+    console.log('PASS bidirectional motion after full page reconnect')
     await call(0,'leave')
     await check(1,v=>v.manager&&v.duel&&v.players.length===views.length+(eight?-1:0),'transfer')
     const b=await view(2)
     assert.equal(b.room,other.room);assert.equal(b.mode,false)
     assert.deepEqual(errors,[])
     console.log('PASS creator left, reconnect, role validation, independent rooms, game state, bots')
-  }finally{console.log('Closing',await status());await Promise.all([client.close(),host.browser.close()])}
+  }finally{console.log('Closing',await status())}
 }
 run().catch(err=>{console.error(err);process.exit(1)})

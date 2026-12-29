@@ -331,7 +331,9 @@ if(require.main===module){
         const {browser,page,errors,named}=await boot()
         const mirror=require('./named-records.cjs').recordMirror(dir)
         current=browser
+        const sample=require('./records.cjs').hostMetrics(browser)
         while(!stop&&browser.isConnected()&&!page.isClosed()){
+          const metrics=sample().catch(()=>null)
           const data=await new Promise((ok,no)=>{
             const timer=setTimeout(()=>no(Error('watchdog timeout')),30000)
             page.evaluate(()=>window.pcStatus()).then(ok,no).finally(()=>clearTimeout(timer))
@@ -344,7 +346,7 @@ if(require.main===module){
               .finally(()=>{backupRunning=false})
           }
           mirror.flush(named)
-          log({state:data.brokers?'ready':'connecting',...data,backup:backupState,recordMirror:mirror.state,errors:errors.length})
+          log({state:data.brokers?'ready':'connecting',...data,performance:await metrics,backup:backupState,recordMirror:mirror.state,errors:errors.length})
           await wait(3000)
         }
       }catch(err){log({state:'retrying',message:String(err.message).slice(0,130)})}

@@ -146,12 +146,91 @@ async function dailyBackup(file,now=Date.now()){
   for(const old of names.slice(0,-7))fs.unlinkSync(path.join(folder,old))
   return name
 }
-module.exports={records,dailyBackup}
+// Operator diagnostics share the existing three-second status heartbeat.
+// The room engine runs in Edge, so Node CPU alone misses the AI workload.
+function hostMetrics(browser){
+  const os=require('node:os'),{monitorEventLoopDelay}=require('node:perf_hooks')
+  const resolution=10,loop=monitorEventLoopDelay({resolution})
+  const round=v=>Math.round(v*10)/10,mib=bytes=>round(bytes/1048576)
+  const snapshot=()=>({at:performance.now(),cpu:process.cpuUsage(),cores:os.cpus().map(({times:t})=>
+    ({idle:t.idle,total:t.user+t.nice+t.sys+t.irq+t.idle}))})
+  let previous=snapshot(),engine=null
+  loop.enable()
+  browser.once('disconnected',()=>loop.disable())
+  const session=browser.newBrowserCDPSession().catch(()=>null)
+  // Keep optional engine readings off the critical path if Edge is busy.
+  let reading=false
+  async function engineCPU(){
+    if(reading)return null
+    reading=true
+    try{
+      const cdp=await session
+      if(!cdp)return null
+      const {processInfo}=await cdp.send('SystemInfo.getProcessInfo')
+      const at=performance.now(),before=engine
+      engine={at,time:new Map(processInfo.map(p=>[p.id,p.cpuTime]))}
+      if(!before||at<=before.at)return null
+      let total=0,busiest=0
+      for(const p of processInfo){
+        const start=before.time.get(p.id)
+        if(start==null||p.cpuTime<start)continue
+        // Chromium's cumulative process cpuTime uses seconds, 100% = one core.
+        const pct=100000*(p.cpuTime-start)/(at-before.at)
+        total+=pct
+        if(p.type==='renderer')busiest=Math.max(busiest,pct)
+      }
+      return {edgePct:round(total),busiestRendererPct:round(busiest)}
+    }catch{return null}
+    finally{reading=false}
+  }
+  return async function sample(){
+    const now=snapshot(),old=previous,span=now.at-old.at
+    previous=now
+    let idle=0,total=0,peak=0
+    for(const [i,c] of now.cores.entries()){
+      const prev=old.cores[i]
+      if(!prev)continue
+      const dt=c.total-prev.total,rest=c.idle-prev.idle
+      if(dt<=0||rest<0||rest>dt)continue
+      idle+=rest;total+=dt;peak=Math.max(peak,1-rest/dt)
+    }
+    // The histogram measures intervals including the sampling period.
+    const late=ns=>loop.count?round(Math.max(0,ns/1e6-resolution)):null
+    const eventLoop={p95Ms:late(loop.percentile(95)),maxMs:late(loop.max)}
+    loop.reset()
+    const memory=process.memoryUsage()
+    const cpu={threads:now.cores.length,systemPct:total?round(100*(1-idle/total)):null,
+      busiestCorePct:total?round(100*peak):null,
+      nodePct:span>0?round((now.cpu.user+now.cpu.system-old.cpu.user-old.cpu.system)/(10*span)):null}
+    let timer
+    const edge=await Promise.race([engineCPU(),new Promise(ok=>{timer=setTimeout(ok,250)})])
+    clearTimeout(timer)
+    return {windowMs:Math.round(span),cpu:{...cpu,edgePct:null,busiestRendererPct:null,...edge},eventLoop,
+      memory:{nodeRssMiB:mib(memory.rss),nodeHeapMiB:mib(memory.heapUsed),freeMiB:mib(os.freemem()),totalMiB:mib(os.totalmem())}}
+  }
+}
+module.exports={records,dailyBackup,hostMetrics}
 
 
 // Read-only local operator summary. Do not expose private profiles in status.json.
 if(require.main===module){
-  const db=new DatabaseSync(path.join(process.env.LOCALAPPDATA,'DuomaomaoHost','players.sqlite'),{readOnly:true})
+  const dir=path.join(process.env.LOCALAPPDATA,'DuomaomaoHost')
+  let status
+  try{status=JSON.parse(fs.readFileSync(path.join(dir,'status.json'),'utf8'))}catch{}
+  if(status?.performance){
+    const {cpu,memory,eventLoop}=status.performance
+    console.log('主機快照',status.time,Date.now()-Date.parse(status.time)>12000?'（狀態未更新）':'')
+    console.table([{整機CPU百分比:cpu.systemPct,最忙核心百分比:cpu.busiestCorePct,Node百分比:cpu.nodePct,Edge百分比:cpu.edgePct,
+      最忙渲染程序百分比:cpu.busiestRendererPct,Node常駐MiB:memory.nodeRssMiB,系統可用MiB:memory.freeMiB,
+      迴圈延遲P95ms:eventLoop.p95Ms,迴圈最大延遲ms:eventLoop.maxMs}])
+    const rooms=status.rooms.filter(r=>r.cadence||r.snapshotAgeMs>3000).map(({mode,people,bots,snapshotAgeMs,cadence})=>{
+      const c=cadence||{};
+      return {模式:mode,真人:people,電腦:bots,資料距今ms:snapshotAgeMs,Hz:cadence?c.hz:"未更新",間隔P95ms:c.gapP95Ms,最長間隔ms:c.gapMaxMs,
+      運算P95ms:c.workP95Ms,最長運算ms:c.workMaxMs,估計JS堆積MiB:c.heapMiB}
+    })
+    if(rooms.length)console.table(rooms)
+  }
+  const db=new DatabaseSync(path.join(dir,'players.sqlite'),{readOnly:true})
   const rows=db.prepare(`SELECT map AS 地圖,CASE route WHEN 'direct' THEN '直連' ELSE '中繼' END AS 路徑,
     sum(samples) AS 取樣數,round(1.0*sum(total_ms)/nullif(sum(samples),0)) AS 平均ms,
     max(peak_ms) AS 最高ms,sum(slow) AS 至少150ms,sum(reconnects) AS 恢復連線

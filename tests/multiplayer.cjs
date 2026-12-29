@@ -1,6 +1,7 @@
 // 8 人連線回歸測試。先安裝 playwright-core 與 Edge，執行 node tests/multiplayer.cjs。
 // 使用 8 個獨立的遊戲頁面和遊戲實際封包，模擬傳輸時間，不連公開房間。
 // 關閉 WebGL 繪製，以固定時間步進測網路和對戰同步。結果不代表實機 FPS。
+// 加 --motion 只跑定速、亂序、漏包及短暫中斷的顯示測試。
 const fs=require("node:fs"),assert=require("node:assert/strict"),{chromium}=require("playwright-core")
 async function launch(install,run){
  const raw=fs.readFileSync(require("node:path").join(__dirname,"..","index.html"),'utf8')
@@ -92,8 +93,8 @@ function install(){
  }
 
  const marks=[],states=[],oldSample=mpMotionSample,oldReceive=duelReceive
- mpMotionSample=function(r,m){
-   const ok=oldSample(r,m)
+ mpMotionSample=function(r,m,...extra){
+   const ok=oldSample(r,m,...extra)
    if(ok&&m.tick&&m.run&&duel&&!r.found)marks.push([now,ids.findIndex(id=>mp.remotes[id]===r),Date.now()-m.tick])
    return ok
  }
@@ -101,10 +102,27 @@ function install(){
    if(duel&&m.rev>duel.rev)states.push([now,m.rev])
    return oldReceive(m)
  }
- function frame(t,dt){
+ function frame(t,dt,probe){
    if(!duel||G.phase!=="seekPhase")return
-   if(t>=3000)input((t-3000)/1000)
+   if(t>=3000){
+     if(!probe)input((t-3000)/1000)
+     else if(!idx){
+       // Traverse a clear 2.5 m lane at 2.5 m/s, turning once a second.
+       playerPos.z=home.z-2.5+2.5*Math.abs(1-((t-3000)/1000)%2)
+       player.group.position.copy(playerPos)
+       G.moving=G.grounded=true
+     }
+   }
    advance(dt)
+ }
+ function observe(){
+   const r=mp.remotes[ids[0]]
+   return [r.kid.group.position.z,r.z,r.motion?.tick]
+ }
+ function isMove(packet){
+   if(typeof packet==='string')return false
+   const kind=packet[1]>>4
+   return packet[0]===MP_WIRE&&(kind===MP_MOTION||kind===MP_MOVES)
  }
  function read(){
    return {used:ids.map(id=>duel.throws[id]||0),phase:G.phase,overtime:!!duel.overtime,rev:duel.rev,hp:ids.map(id=>duel.hp[id]),kills:[...duel.kills],result:$("endTitle").textContent}
@@ -123,7 +141,7 @@ function install(){
    if(dc?.onmessage)dc.onmessage({data:typeof data==="string"?data:new Uint8Array(data).buffer})
  }
  window.eight={
-   setup,attach,ping,direct,frame,read,findLanes,position,
+   setup,attach,ping,direct,frame,read,findLanes,position,observe,isMove,actualZ:()=>playerPos.z,
    ended:()=>G.phase==="end",
    toss:()=>tossGrenade(),
    presence:()=>mpRelayHostPresence(true),
@@ -138,12 +156,14 @@ function install(){
 
 // 同一個上傳佇列供每位玩家的 WebRTC 和中繼連線共用。
 // 直連單程 30 ± 5 ms，中繼單程 70 ± 20 ms，保留各通道的傳送順序。
-function run({duration=12,fullMatch=false,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false,bombs=false,map="yangmei"}){
+function run({duration=12,fullMatch=false,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false,bombs=false,map="yangmei",probe=false}){
  const ids=Array.from({length:8},(_,i)=>"u1234567890"+(10+i))
  const clients=Array.from(document.querySelectorAll("iframe"),f=>f.contentWindow.eight)
  const topics=[],decoder=new TextDecoder(),pending=[],queue=[],last=new Map()
  const busy=clients.map(()=>0),buffer=clients.map(()=>0),direct=[],held=[]
  let now=0,seed=521
+ const frames=[]
+ let sent=0,deferred=0,dropped=0
  const regulationEnd=3000+(fullMatch?180:duration)*1000
  let end=regulationEnd,tied=null
  const jitter=ms=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/2147483648-1)*ms
@@ -164,6 +184,20 @@ function run({duration=12,fullMatch=false,cap=0,start=2500,stop=Infinity,badPeer
  }
  function rtc(i,j,bytes,dc){
    const t=upload(i,bytes.length,dc)
+   // Disturb only the guest's incoming movement stream. Do not delay
+   // heartbeats, authoritative combat, or the other six guests.
+   if(probe&&i===0&&j===1&&clients[1].isMove(bytes)){
+     sent++
+     let latency=30
+     if(now>=7000&&now<11000){
+       if(sent%9===0){dropped++;return}
+       latency=[40,105,60,150,25,85,45][sent%7]
+       if(sent%13===0){latency+=180;deferred++}
+     }
+     if(now>=11100&&now<11550){dropped++;return}
+     queue.push({t:t+latency,j,bytes,origin:i})
+     return
+   }
    enqueue("rtc"+i+j,t+((i===badPeer||j===badPeer)?150:30)+jitter(5),j,bytes,i)
  }
  function publish(i,bytes){
@@ -219,13 +253,15 @@ function run({duration=12,fullMatch=false,cap=0,start=2500,stop=Infinity,badPeer
        tied=a===b
        if(tied)end+=60000
      }
-     host.frame(now,1/60)
+     host.frame(now,1/60,probe)
      // 結算後只送達在途封包，不再開火、送心跳或採樣已關閉的直連。
      if(fullMatch&&host.ended()){end=now;continue}
-     for(let i=1;i<clients.length;i++)clients[i].frame(now,1/60)
+     for(let i=1;i<clients.length;i++)clients[i].frame(now,1/60,probe)
+     if(probe&&now>=4000)frames.push([step,...clients[1].observe(),host.actualZ()])
    }
  }
  const all=clients.map(c=>c.stats())
+ if(probe)return {frames,sent,deferred,dropped,direct,marks:all[1].marks.filter(([,i])=>i===0)}
  const hit=new Map(all[0].states.map(([t,r])=>[r,t]))
  function p95(data){
    if(data.length<20)throw Error("有效樣本不足")
@@ -239,7 +275,48 @@ function run({duration=12,fullMatch=false,cap=0,start=2500,stop=Infinity,badPeer
    played:all.every(s=>s.human&&s.seq>0),final:clients.map(c=>c.read())}
 }
 
+async function testMotion(){
+ await launch(install,async page=>{
+   const {frames,sent,deferred,dropped,direct,marks}=await page.evaluate(run,{duration:12,probe:true,map:"yangmei"})
+   assert(sent>200&&deferred>3&&dropped>10,JSON.stringify({sent,deferred,dropped}))
+   assert(direct.every(n=>n===7),'Keep signalling and the other seats connected')
+   assert(frames.length>640)
+   // The authoritative remote must never rewind even when older data arrives late.
+   for(let i=1;i<frames.length;i++){
+     const [step,display,raw,tick]=frames[i],prev=frames[i-1]
+     assert(Number.isFinite(display)&&Number.isFinite(raw)&&tick>=prev[3],'invalid or stale frame '+step)
+     if(tick===prev[3])assert.equal(raw,prev[2],'display correction replaced authoritative position')
+   }
+   function measure(from,to){
+     const steps=[],lag=[]
+     for(let i=1;i<frames.length;i++){
+       const [step,z,,,sourceZ]=frames[i]
+       if(step<from*60||step>=to*60)continue
+       steps.push(1000*Math.abs(z-frames[i-1][1]))
+       // Report the display delay separately from packet age. Only measure
+       // along a straight segment, away from the one-second reversals.
+       const dz=sourceZ-frames[i-1][4]
+       if(step%60>=21&&Math.abs(dz)>.04)lag.push((sourceZ-z)*Math.sign(dz)*1000/2.5)
+     }
+     const p95=a=>Math.round(a.sort((x,y)=>x-y)[Math.floor(.95*(a.length-1))])
+     const ticks=marks.filter(([t])=>t>=from*1000&&t<to*1000).map(v=>v[2])
+     assert(ticks.length>10)
+     const displayLagMs=Math.round(lag.sort((a,b)=>a-b)[Math.floor(lag.length/2)])
+     return {ageP95ms:p95(ticks),displayLagMs,maxMm:Math.round(Math.max(...steps)),p95Mm:p95(steps),
+       stalls:steps.filter(d=>d<1).length,frames:steps.length}
+   }
+   const steady=measure(4,7),jitter=measure(7,11),gap=measure(11,12.5),restored=measure(13,15)
+   console.log('Guest motion (60 Hz, 2.5 m/s)',JSON.stringify({sent,deferred,dropped,steady,jitter,gap,restored}))
+   // Baseline maxima were 200 mm in both impaired segments, p95 78/110 mm.
+   // Require a 25% reduction at peak without regressing typical frames.
+   assert(steady.displayLagMs<=75&&steady.p95Mm<=55,'healthy motion lag or irregularity')
+   assert(jitter.maxMm<=150&&jitter.p95Mm<=78&&gap.maxMm<=150&&gap.p95Mm<=110,'large motion corrections')
+   assert(restored.p95Mm<=65&&restored.stalls<=4,'guest did not recover')
+ })
+}
 async function main(){
+ await testMotion()
+ if(process.argv.includes('--motion'))return
  const cases=[
    {name:"無限城 8 人同時投擲",map:"infinity",bombs:true},
    {name:"無限城限速再恢復",map:"infinity",cap:10,start:5250,stop:10000,duration:30},

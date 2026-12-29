@@ -48,11 +48,15 @@ async function adventure(p){
   await p.evaluate(async()=>{
     await runScript("server/home-run",window.createRunDesk)
     const desk=createRunDesk({limit:4,busy:()=>false,change(){},drop(){},offer(){}})
-    campaignTransport.directory=()=>({at:Date.now(),runs:desk.listing()})
+    campaignTransport.directory=()=>({at:Date.now(),runs:desk.listing(),runRules:desk.rules})
     RunLink.connect=fn=>{
       const c={send:x=>queueMicrotask(()=>fn(JSON.parse(x)))}
       window.localRunner=c
-      return {send:m=>desk.handle(c,m),close:()=>desk.leave(c)}
+      // Match RunLink's first send after directory negotiation.
+      return {send:m=>{
+        const {prepare,...packet}=m
+        desk.handle(c,prepare?Object.assign(packet,prepare(campaignTransport.directory())):packet)
+      },close:()=>desk.leave(c)}
     }
     const friend={send(){}}
     window.addFriend=()=>desk.handle(friend,{op:"join",name:"Guest",rules:RunCrew.room.rules,code:RunCrew.room.code,invite:RunCrew.room.invite})

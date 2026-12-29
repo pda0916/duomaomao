@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-463" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-464" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-463">
+<meta name="build-version" content="1219-464">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-463","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-464","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-463").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-464").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -716,6 +716,18 @@ if(navigator.onLine!==false){
 #options p{color:#f8d599;font-size:13px}
 #options #optionNote{margin:0 0 12px}
 #options #connectionInfo{font:600 13px/1.4 system-ui,sans-serif;color:#92efda;margin:-6px 0 12px}
+#options #netDebugBlock{border-block:1px solid #ffffff24;margin-bottom:10px}
+#options #netDebugBlock label{margin:0;min-height:42px;cursor:pointer}
+#options #netDebug{width:20px;height:20px;margin:0 2px}
+#netDebugDetails{font:600 12px/1.5 system-ui;color:#dddced;padding-bottom:9px}
+#netDebugDetails dl{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 6px;margin:0 0 5px}
+#netDebugDetails dd{margin:0;color:#92efda;font-variant-numeric:tabular-nums;white-space:nowrap}
+#netDebugHud{position:absolute;bottom:calc(1px + env(safe-area-inset-bottom,0px));left:0;right:0;margin:auto;
+  width:max-content;max-width:100%;padding:0 7px;pointer-events:none;white-space:nowrap;border-radius:6px;
+  background:#10162de8;color:#edfbff;font:650 clamp(10px,3.2vw,12px)/16px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#netDebugPath{color:#86f2d5}
+#options:not([hidden]) ~ #hud #netDebugHud{visibility:hidden}
+@media(orientation:landscape) and (max-height:540px){#netDebugHud{font-size:10px;line-height:11px}}
 #ghostRadar{top:40%}
 @media(max-width:370px){#hud #tools .tool{padding:5px 7px;font-size:12px}#hud #topbar{max-width:calc(100vw - 158px)}}
 @media(max-height:480px){#moves{bottom:calc(16px + env(safe-area-inset-bottom));right:calc(50% - 72px)}#ghostRadar{top:37%;right:6px}#hud #prompt{bottom:80px;max-width:36vw;font-size:11px}}
@@ -744,6 +756,18 @@ if(navigator.onLine!==false){
 <div id="optionScroll">
 <h2 id="optionTitle">已暫停</h2>
 <p id="connectionInfo" hidden></p>
+<div id="netDebugBlock" hidden>
+  <label>顯示網路診斷<input type="checkbox" id="netDebug" autocomplete="off" aria-controls="netDebugDetails netDebugHud"></label>
+  <div id="netDebugDetails" hidden>
+    <dl>
+      <dt>更新間隔</dt><dd id="netInterval"></dd>
+      <dt>移動抖動</dt><dd id="netJitter"></dd>
+      <dt>畫面緩衝</dt><dd id="netBuffer"></dd>
+      <dt>序號缺口</dt><dd id="netGaps"></dd>
+    </dl>
+    本局移動封包若延遲或遺失，都可能出現序號缺口。「—」表示暫無資料。
+  </div>
+</div>
 <div id="runHeroProfile" hidden></div>
 <label>搖桿大小<input id="joySize" type="range" min="70" max="135" step="5"><output id="joyPct"></output></label>
 <label>按鈕大小<input id="keySize" type="range" min="80" max="125" step="5"><output id="keyPct"></output></label>
@@ -778,6 +802,7 @@ if(navigator.onLine!==false){
 <div id="ghostMark" hidden>鬼</div>
 
 <div id="hud" class="hidden">
+<div id="netDebugHud" hidden><b id="netDebugPath"></b><span id="netDebugValues"></span></div>
 <style>
 #menuWrap[data-home-game="battle"] #mpRoomBox #mpStart{animation:none!important}
 #roomRules{margin:14px 0 10px;padding:12px;border-radius:16px;background:#0d1937;color:white;text-align:left}
@@ -1652,7 +1677,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-463</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-464</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -24340,6 +24365,7 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
+  $("netDebugHud").hidden=true;
   MatchNarration.reset();
   window.MapIntro?.stop();
   window.DetailAudio?.reset();
@@ -25075,7 +25101,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-463";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-464";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -30468,7 +30494,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-463）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-464）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -31056,6 +31082,7 @@ function pcHandleRoomPacket(s,env){
     clearTimeout(s.editTimer);s.edits=[];
   }
   const manager=pcManager();
+  if(G.multi&&(m.type==="state"||m.type==="battleMoves"))mpObserveMove(env.mid);
   mpGuestRelayMsg("",env);
   if(m.type==="welcome"||returning){
     try{localStorage.setItem("pcRejoin",JSON.stringify({code:mp.roomCode,pass:s.pass,ts:Date.now()}))}catch{}
@@ -32254,12 +32281,109 @@ function mpRemoveRemote(id){
 function mpClearRemotes(){
   for(var id in mp.remotes) mpRemoveRemote(id);
   mp.remotes={};
+  mp.moveStreams=null;
 }
-// 對戰：短暫缺包時先順著原方向走，再減速停住。等新位置來了再校正，不自行倒退。
+// Keep a small visual timeline separate from r.x/y/z and room simulation.
 function battleMotionLead(age){
-  if(age<=.09)return age+.025;
-  const t=Math.min(1,(age-.09)/.195);
-  return .115+.065*(1-(1-t)**3);
+  if(age<=.10)return age;
+  const t=Math.min(1,(age-.10)/.14);
+  return .10+.07*t*(2-t);
+}
+function mpObserveMove(mid){
+  if(typeof mid!=="string"||!mid.startsWith("~pc-"))return;
+  const code=Number(mid.slice(4));
+  if(code>>>28!==14)return; // Older hosts share a counter across unrelated messages.
+  const slot=(code>>>24)&15,seq=code&0xffffff;
+  const streams=mp.moveStreams??=[];
+  const s=streams[slot];
+  if(!s){streams[slot]={seq,gaps:0,missing:0};return}
+  const delta=((seq-s.seq+0x800000)&0xffffff)-0x800000;
+  if(delta>0){
+    s.gaps+=delta-1;
+    // Repair the last 32 holes on late arrival, even if routes overlap.
+    s.missing=delta>=33?-1:(delta===32?0:s.missing<<delta)|(2**(delta-1)-1);
+    s.seq=seq;
+  }else if(delta<0&&delta>=-32){
+    const bit=1<<(-delta-1);
+    if(s.missing&bit){s.missing&=~bit;s.gaps--}
+  }
+}
+function mpNetworkStats(){
+  const now=performance.now();
+  let active=null;
+  for(const r of Object.values(mp.remotes)){
+    const s=r.playout;
+    if(!s?.interval||now-s.measuredAt>2500)continue;
+    if(!active||active.bot&&!r.bot||active.bot===r.bot&&s.jitter>active.playout.jitter)active=r;
+  }
+  const s=active?.playout;
+  return {intervalMs:s?Math.round(s.interval):null,jitterMs:s?Math.round(s.jitter):null,
+    bufferMs:s?Math.round(s.buffer):null,gaps:mp.moveStreams?.reduce((a,v)=>a+v.gaps,0)??null};
+}
+function mpQueueMove(r,m,prev,s){
+  const now=s.received,t=s.tick||now;
+  const span=prev?t-(prev.tick||prev.received):0;
+  const arrival=prev?now-prev.received:0;
+  let q=r.playout;
+  const distance=Math.hypot(m.x-r.x,(m.y||0)-(r.y||0),m.z-r.z);
+  // A gap can cover several metres. Snap only on explicit placement, joining
+  // or a displacement impossible even at boost speed over the elapsed time.
+  const warp=m.teleport===true||!r.hasState||distance>Math.max(2.5,.009*Math.max(span,arrival)+.8);
+  if(!prev||!q||warp||span>350||arrival>400||span<0){
+    q=r.playout={samples:[],offset:now-t,best:now-t,since:now,buffer:60,jitter:0,interval:0,played:t-60,renderAt:now};
+    if(warp){
+      // Even a short warp must not inherit momentum from the previous path.
+      s.vx=s.vy=s.vz=s.step=0;
+      r.kid.group.position.set(m.x,m.y||0,m.z);
+    }
+  }else if(span>0){
+    // Estimate clock offset by the best arrival, allowing slow clock drift.
+    // Filter variation in transit time, not the jitter of the rendering loop.
+    // Forget the old minimum after a route change to a slower path.
+    q.best=Math.min(q.best,now-t);
+    if(now-q.since>=850){
+      q.offset=q.best;q.best=now-t;q.since=now;
+    }
+    q.offset=Math.min(now-t,q.offset+span*.001);
+    if(span>=12&&span<=250&&(m.run||m.jump||m.climb||distance>.005)){
+      q.interval=q.interval ? .86*q.interval+.14*arrival : arrival;
+      q.jitter+=.13*(Math.min(140,Math.abs(arrival-span))-q.jitter);
+      q.measuredAt=now;
+      q.buffer=clamp(6+.28*Math.max(0,q.interval-50)+1.55*q.jitter,8,105);
+    }
+  }
+  s.x=m.x;s.y=m.y||0;s.z=m.z;s.t=t;s.face=m.face;
+  const a=q.samples;
+  if(a.length&&a[a.length-1].t===t)a.pop();
+  if(a.length===16)a.shift();
+  a.push(s);
+}
+function mpDrawMove(r,g,dt,now){
+  const q=r.playout,a=q.samples,last=a[a.length-1];
+  const elapsed=Math.max(0,now-q.renderAt);
+  q.renderAt=now;
+  // Slew the display clock instead of rewinding when the route changes.
+  const desired=now-q.offset-q.buffer,step=q.played+elapsed;
+  q.played=Math.max(q.played,Math.min(last.t+240,step+clamp(desired-step,-elapsed*.12,elapsed*.12)));
+  while(a.length>1&&a[1].t<=q.played)a.shift();
+  const left=a[0],right=a[1];
+  let x=left.x,y=left.y,z=left.z,face=left.face;
+  if(right){
+    const k=clamp((q.played-left.t)/(right.t-left.t),0,1);
+    x+=(right.x-x)*k;y+=(right.y-y)*k;z+=(right.z-z)*k;
+    face+=Math.atan2(Math.sin(right.face-face),Math.cos(right.face-face))*k;
+  }else if(q.played>left.t){
+    const ahead=Math.min(left.limit??.17,battleMotionLead((q.played-left.t)*.001));
+    x+=left.vx*ahead;z+=left.vz*ahead;y+=left.vy*Math.min(.055,ahead);
+  }
+  const p=g.position,dx=x-p.x,dy=y-p.y,dz=z-p.z,d=Math.hypot(dx,dy,dz);
+  // Reconcile a burst following a blackout over several render frames.
+  const speed=Math.hypot(left.vx,left.vy,left.vz);
+  const catchUp=Math.min(11,8.5+Math.max(0,speed-4),Math.max(4,1.14*speed)+d*3);
+  const k=d?Math.min(1-Math.exp(-dt*55),Math.min(.05,dt)*catchUp/d):1;
+  p.x+=dx*k;p.y+=dy*k;p.z+=dz*k;
+  faceTowards(g,face,dt,10);
+  return Math.hypot(dx,dz);
 }
 // 只在收到大圖的地面跑步位置時，算一次向前預估最多能走到哪裡。
 // 用角色半徑和掩體側面，避免畫面先跑進掩體再被下一筆位置拉回。
@@ -32288,25 +32412,21 @@ function battleLeadLimit({x,y,z},{vx,vz}){
 function mpUpdateRemotes(dt){
   if(mp.phase==="end")return;
   mpWatchRoute();
+  const frameAt=performance.now();
   for(var id in mp.remotes){
     var r=mp.remotes[id];
     if(!r.hasState) continue;
     var g=r.kid.group;
     // 預估只用於畫面。速度以發送端的時間差計算，避免封包擠在同一幀時衝過頭。
     const sample=r.motion;
-    const age=sample?(performance.now()-sample.received)/1000:0;
-    const smooth=duel&&sample&&!mp.soloBattle;
-    const lead=sample&&age<.25?Math.min(.12,age+.036)*clamp((.25-age)/.12,0,1):0;
-    const ahead=smooth?Math.min(sample.limit??.18,battleMotionLead(age+(sample.late||0))):lead;
-    var dx=r.x+(ahead?sample.vx*ahead:0)-g.position.x, dz=r.z+(ahead?sample.vz*ahead:0)-g.position.z;
-    var dist=Math.hypot(dx,dz);
-    // 只平滑畫面中的水平位移，補包時分幀追上。重生另由 duelRevive 直接定位。
-    const blend=sample?1-Math.exp(-dt*31):1-Math.exp(-dt*10);
-    const k=sample&&dist>1.4?1:blend;
-    const planar=smooth&&dist>0?Math.min(blend,dt*Math.max(12/dist,3)):k;
-    g.position.x+=dx*planar; g.position.z+=dz*planar;
-    g.position.y+=((r.y||0)+(lead?sample.vy*Math.min(.055,lead):0)-g.position.y)*k;
-    faceTowards(g,r.face,dt,10);
+    let dist;
+    if(sample&&r.playout)dist=mpDrawMove(r,g,dt,frameAt);
+    else{
+      const dx=r.x-g.position.x,dz=r.z-g.position.z,k=1-Math.exp(-dt*10);
+      dist=Math.hypot(dx,dz);
+      g.position.x+=dx*k;g.position.z+=dz*k;g.position.y+=((r.y||0)-g.position.y)*k;
+      faceTowards(g,r.face,dt,10);
+    }
     var targetScale=r.role==="seeker" ? HUNTER_SCALE : HIDDEN_SCALE;
     var cur=g.scale.x;
     g.scale.setScalar(cur+(targetScale-cur)*(1-Math.exp(-dt*6)));
@@ -32475,7 +32595,9 @@ function mpHostHandle(msg,fromId){
 function mpMotionSample(r,m){
   const received=performance.now(),prev=r.motion;
   const tick=Number.isSafeInteger(m.tick)?m.tick:0;
-  if(prev&&tick&&prev.tick&&tick<prev.tick&&received-prev.received<1500)return false;
+  const viewer=!mp.soloBattle&&!(mp.isHost&&mp.transport==="central");
+  if(viewer&&tick&&r.reviveTick&&tick<r.reviveTick)return false;
+  if(prev&&tick&&prev.tick&&tick<prev.tick&&(viewer||received-prev.received<1500))return false;
   const dt=prev?(tick&&prev.tick?tick-prev.tick:received-prev.received)/1000:0;
   const next={received,tick,vx:0,vy:0,vz:0};
   const smooth=duel&&!mp.soloBattle;
@@ -32485,8 +32607,6 @@ function mpMotionSample(r,m){
       let dx=m.x-r.x,dz=m.z-r.z,span=dt;
       if(dx||dz){
         if(prev.step&&dx*prev.dx+dz*prev.dz>0){
-          // 到達間隔比送出間隔長時只補額外延遲，快慢包交錯也不反覆煞車。
-          next.late=clamp((prev.late||0)+(received-prev.received)*.001-dt,0,.065);
           if(span+prev.step<=.24){dx+=prev.dx;dz+=prev.dz;span+=prev.step}
         }
         // 專用大圖的閃電鞋速度可達真人 5.10、電腦 6.12 公尺／秒。
@@ -32509,6 +32629,7 @@ function mpMotionSample(r,m){
       if(Math.abs(vy)<5)next.vy=vy;
     }
   }
+  if(viewer)mpQueueMove(r,m,prev,next);
   r.motion=next;
   return true;
 }
@@ -32534,7 +32655,7 @@ function mpApplyState(id,msg){
   if(!(mp.isHost&&pl.bot)&&!mpMotionSample(r,msg))return false;
   r.lastStateAt=Date.now();
   r.role=pl.role;
-  if(!r.hasState){ r.kid.group.position.set(msg.x,0,msg.z); }
+  if(!r.hasState){ r.kid.group.position.set(msg.x,msg.y||0,msg.z); }
   r.x=msg.x; r.y=msg.y||0; r.z=msg.z; r.face=msg.face;
   r.hidden=!!msg.hidden&&!mp.foundIds[id];
   /* found 是房主判定為準，state 的 found:false 不能覆蓋已找到；
@@ -33816,7 +33937,10 @@ function duelRevive(id){
   refillGrenades(id);
   delete duel.nextBomb[id];
   if(self)duel.pendingBomb=0;
-  if(r)r.motion=null;
+  if(r){
+    r.reviveTick=!mp.isHost&&mp.transport==="central"?duel.revive[id]||0:0;
+    r.motion=r.playout=null;
+  }
   if(kid){
     kid.flattenDone=false;kid.swingT=0;kid.body.scale.set(1,1,1);
     kid.group.visible=true;kid.group.position.set(x,0,z);kid.group.rotation.set(0,face,0);
@@ -37236,7 +37360,10 @@ $("runVoice").onchange=function(){prefs.runVoice=this.checked;saveControls();not
 $("joySize").oninput=function(){prefs.joy=+this.value;saveControls();};
 $("keySize").oninput=function(){prefs.key=+this.value;saveControls();};
 $("detail").onchange=function(){prefs[detailKey()]=this.value;saveControls();quality();};
-$("resetPrefs").onclick=function(){prefs=defaultPrefs();changeMusicVolume();saveControls();quality();notifyRunVoice();};
+$("resetPrefs").onclick=function(){
+  prefs=defaultPrefs();changeMusicVolume();saveControls();quality();notifyRunVoice();
+  $("netDebug").checked=false;mpShowNetwork();
+};
 let controlsWidth=innerWidth,controlsPortrait=innerHeight>=innerWidth;
 window.addEventListener("resize",function(){
   const portrait=innerHeight>=innerWidth;
@@ -37266,7 +37393,7 @@ function stopInput(){
   if(duel)cancelGrenade();
   if(bodyPaintId!==null)bodyPaintEnd({pointerId:bodyPaintId});
 }
-// 沿用連線探測的往返時間，只有打開設定才更新文字。
+// 沿用心跳與 FPS 採樣，每秒更新一次，診斷關閉時不讀取移動統計。
 function mpTrackFrames(now){
   if(!mp.frameStart||now-mp.frameStart>2500){
     mp.frameStart=now;mp.frames=0;mp.fps=0;return;
@@ -37275,35 +37402,55 @@ function mpTrackFrames(now){
   if(now-mp.frameStart<1000)return;
   mp.fps=Math.round(mp.frames*1000/(now-mp.frameStart));
   mp.frameStart=now;mp.frames=0;
-  if(!$("options").hidden)mpShowNetwork();
+  if(!$("options").hidden||$("netDebug").checked)mpShowNetwork();
 }
+$("netDebug").onchange=mpShowNetwork;
 function mpShowNetwork(){
   const el=$("connectionInfo");
-  el.hidden=!G.multi||!!mp.soloBattle;
+  $("netDebugBlock").hidden=el.hidden=!G.multi||!!mp.soloBattle;
+  $("netDebugDetails").hidden=$("netDebugHud").hidden=el.hidden||!$("netDebug").checked;
   if(el.hidden)return;
-  let info,ms;
+  let info,ms,path;
   if(pcSession){
-    info=pcSession.link?.direct()?"伺服器 · 直連":"伺服器 · 中繼";
+    path=pcSession.link?.direct()?"直連":"中繼";
+    info="伺服器 · "+path;
     if(mp.relaySample&&performance.now()-mp.relaySample.at<7000)ms=mp.relaySample.ms;
   }else if(mp.isHost){
     const guests=mp.players.filter(p=>!p.bot&&p.id!==mp.myId);
     const direct=guests.filter(p=>mpFastReady(p.id)).length;
-    info="房主";
-    if(mpUseRelay())info+=" · 自動中繼 · 等待直連穩定";
+    path=info="房主";
+    if(mpUseRelay()){
+      info+=" · 自動中繼 · 等待直連穩定";
+      path="中繼";
+    }
     else if(guests.length&&mp.transport==="relay"){
+      path=direct===guests.length?"直連":direct?"直連＋中繼":"中繼";
       info+=" · "+direct+"/"+guests.length+" 人直連";
       if(direct<guests.length)info+=" · "+(guests.length-direct)+" 人中繼";
     }
   }else if(mpFastReady(mp.hostId)){
+    path="直連";
     info="房主直連";
     ms=Math.round(mpFastLinks.get(mp.hostId).rtt);
   }else{
     const s=mp.relaySample;
-    info=mpUseRelay()?"自動中繼":mp.transport==="relay"?"中繼連線":"點對點連線";
+    const relay=mpUseRelay();
+    path=relay||mp.transport==="relay"?"中繼":"點對點";
+    info=relay?"自動中繼":path+"連線";
     if(s&&s.id===mp.hostId&&performance.now()-s.at<8000)ms=s.ms;
   }
   if(ms!=null)info+=" · 往返 "+ms+" ms"+(ms>=180?"（延遲偏高）":"");
   el.textContent=info+(mp.fps?" · "+mp.fps+" FPS":"");
+  if($("netDebugHud").hidden)return;
+  const {intervalMs,jitterMs,bufferMs,gaps}=mpNetworkStats();
+  const time=value=>Number.isFinite(value)?Math.round(value)+" ms":"—";
+  const missing=Number.isFinite(gaps)?String(gaps):"—";
+  $("netInterval").textContent=time(intervalMs);
+  $("netJitter").textContent=time(jitterMs);
+  $("netBuffer").textContent=time(bufferMs);
+  $("netGaps").textContent=missing;
+  $("netDebugPath").textContent=path;
+  $("netDebugValues").textContent="　RTT "+time(ms)+"　抖動 "+time(jitterMs)+"　間隔 "+time(intervalMs)+"　缺口 "+missing;
 }
 $("optionHelp").addEventListener("toggle",function(){
   if(this.open)$("optionScroll").scrollTop=this.offsetTop;
@@ -38108,16 +38255,16 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-463" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-463" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-463" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-463" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-463">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-463" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-463" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-463" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-464" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-464" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-464" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-464" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-464">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-464" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-464" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-464" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-463" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-464" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -38126,7 +38273,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-463";
+  var BUILD="1219-464";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

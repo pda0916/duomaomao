@@ -45,7 +45,15 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     else ws._lobbyQueue=null;
   }
   function stats(){
-    return {brokers:routes.filter(s=>s._mpReady).length,rooms:[...rooms.values()].map(r=>r.api?.status()||{phase:"loading"}).concat(runs.status()),
+    const now=Date.now();
+    const snapshots=[...rooms.values()].map(r=>{
+      const s=r.api?.status()||{phase:"loading"};
+      if(!s.cadence)return s;
+      const age=Math.max(0,now-r.pulse);
+      // Private operator snapshot. A frozen room cannot keep reporting 40 Hz.
+      return {...s,snapshotAgeMs:age,cadence:age>3000?null:s.cadence};
+    });
+    return {brokers:routes.filter(s=>s._mpReady).length,rooms:snapshots.concat(runs.status()),
       startup:{...startup,standby:!spare?"none":spare.api?"ready":"loading"},
       direct:[...links.values()].filter(c=>c?.direct()).length,online:[...links.values()].filter(c=>c?.room||c?.hero||c?.runner).length,results};
   }

@@ -11,19 +11,41 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
   const photosSeen=new Map();
   const lastRestore=new Map();
   const moveSeq=new Map();
+  // Egress stream per slot plus one for room-wide batches. Reuse the
+  // message id so private replies and coalescing don't count as losses.
+  const moveFrames=new Uint32Array(16);
   // Rebase a player's movement cadence onto the server clock. A relay can
   // deliver several 75 ms steps in one burst. Never use the phone's clock
   // for match timers, damage, or comparing different players.
   function moveTime(prev,source,now){
-    if(!prev||!Number.isSafeInteger(source)||!Number.isSafeInteger(prev.source))return now;
+    if(!prev)return now;
+    // Two messages may arrive within a single millisecond. Retain an
+    // unambiguous ordering even after coalescing or switching routes.
+    const next=Math.max(now,prev.tick+1);
+    if(!Number.isSafeInteger(source)||!Number.isSafeInteger(prev.source))return next;
     const elapsed=source-prev.source;
     const target=prev.tick+elapsed;
     if(elapsed>0&&elapsed<=1200&&Math.abs(target-now)<=250)return target;
-    return Math.max(now,prev.tick);
+    return next;
   }
   const player=id=>mp.players.find(p=>p.id===id);
   const leader=()=>mp.players.find(p=>p.host&&!p.bot);
-  const status=()=>({phase:mp.phase,mode:mp.battle?"battle":"hide",people:mp.players.filter(p=>!p.bot).length,bots:mp.players.filter(p=>p.bot).length,maxDelay:Math.round(maxDelay),score:duel?.kills||Object.keys(mp.foundIds).length});
+  // Private room snapshot only. Use actual time, not the simulation's capped dt.
+  // No allocations in the tick. Summarize the last ~3 s at snapshot time.
+  const tickMs=25,gaps=new Float32Array(120),work=new Float32Array(gaps.length);
+  let ticks=0;
+  function cadence(){
+    if(!ticks)return null;
+    const n=Math.min(ticks,gaps.length),p95=Math.ceil(n*.95)-1;
+    const gap=gaps.slice(0,n).sort(),cost=work.slice(0,n).sort();
+    const round=ms=>Math.round(ms*10)/10;
+    const span=gap.reduce((a,b)=>a+b,0);
+    return {targetHz:1000/tickMs,hz:span?round(1000*n/span):null,samples:n,
+      gapP95Ms:round(gap[p95]),gapMaxMs:round(gap[n-1]),
+      workP95Ms:round(cost[p95]),workMaxMs:round(cost[n-1]),
+      heapMiB:performance.memory?round(performance.memory.usedJSHeapSize/1048576):null};
+  }
+  const status=()=>({phase:mp.phase,mode:mp.battle?"battle":"hide",people:mp.players.filter(p=>!p.bot).length,bots:mp.players.filter(p=>p.bot).length,maxDelay:Math.round(maxDelay),score:duel?.kills||Object.keys(mp.foundIds).length,cadence:cadence()});
   function listing(full){
     if(!leader())return null;
     const members=mp.players.map(p=>({name:p.name,slot:p.slot,seeker:mpIsSeekerId(p.id),bot:!!p.bot,avatar:full&&mp.phase==="lobby"?p.avatar:null}));
@@ -37,6 +59,10 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     if(m.type==="lobby"||m.type==="welcome"||m.type==="start"||m.type==="end")changed();
     if(m.type==="timer"&&m.players)m={...m,players:m.players.map(({avatar,...rest})=>rest)};
     const env=mpEnvelope(m,except);
+    if(!to&&(m.type==="state"||m.type==="battleMoves")){
+      const slot=m.type==="battleMoves"?15:mp.lastStart?.wireIds?.indexOf(m.from);
+      if(slot>=0&&slot<16)env.mid=host+"-"+(0xe0000000+slot*0x1000000+(++moveFrames[slot]&0xffffff));
+    }
     env.cycle=cycle; // Compact binary frames already carry the round's unique wireAt.
     const packet=mpEncodePlay(env);
     deliver(packet,to,except,m.type==="state"||m.type==="battleMoves");
@@ -91,7 +117,7 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
       mpResetRoomRound();
       resetCommon();mpClearRemotes();
       G.mode=G.phase="menu";
-      lastRestore.clear();moveSeq.clear();maxDelay=lastMap=0;
+      lastRestore.clear();moveSeq.clear();maxDelay=lastMap=ticks=0;
       ending=null;cycle++;
       if(!mp.seekerIds.length&&leader())mpSetSeekerIds([leader().id]);
       send(mpLobbyMsg());
@@ -130,7 +156,10 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     if(preparing&&!preparing.humans.has(id)){evict(id,"房間正在準備開局，請稍後再加入。");return}
     if(preparing)preparing.ready.delete(id);
     if(supportsWarm)warmPeers.add(id);else warmPeers.delete(id);
-    moveSeq.delete(id);
+    // A new page starts its sequence at 1. Keep only its previous server time
+    // so the first fresh move cannot be older than the one already displayed.
+    const prior=moveSeq.get(id);
+    if(prior)moveSeq.set(id,{seq:0,tick:prior.tick});
     // A returning player may be using another version of the page.
     if(supportsDelta)mp.deltaPeers.add(id);else mp.deltaPeers.delete(id);
     if(supportsMaps)modernMaps.add(id);else modernMaps.delete(id);
@@ -360,7 +389,7 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
       // Only compare sequence numbers within one player's connection.
       const now=Date.now(),source=m.tick;
       m.tick=now;
-      if(duel&&typeof env.mid==="string"&&env.mid.startsWith(id+"-")){
+      if(typeof env.mid==="string"&&env.mid.startsWith(id+"-")){
         const seq=Number(env.mid.slice(id.length+1));
         if(Number.isInteger(seq)&&seq>0&&seq<=0xffffffff){
           const prev=moveSeq.get(id);
@@ -398,7 +427,10 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     tickTasks(dt);
     if(duel)duelTick(dt);else mpUpdateTimers(dt);
     if(!ending){mpUpdateRemotes(dt);updateParticles(dt)}
-  },25);
+    const slot=ticks++%gaps.length;
+    gaps[slot]=elapsed;
+    work[slot]=performance.now()-now;
+  },tickMs);
   return {join,check,packet,sync,repeat,remove,status,listing,resume(id){
     if(!player(id)||ending)return;
     if(G.multi)network.relay.reconnects++;
