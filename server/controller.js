@@ -189,7 +189,7 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
       if(photos)r.announced=entry;
       list.push(photos?entry:r.api.listing(false));
     }
-    const directory={ts:now,pub:key.pub,rooms:list,limit,runs:runs.listing()};
+    const directory={ts:now,pub:key.pub,rooms:list,limit,runs:runs.listing(),runRules:runs.rules};
     let content=JSON.stringify(directory);
     if(enc.encode(content).length>45000){
       for(let i=0;i<list.length;i++)list[i]=rooms.get(list[i].code).api.listing(false);

@@ -40,7 +40,7 @@ async function run(){
       const frame=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=fn=>fn.name==='animate'?0:frame(fn)
     })
-    await p.goto(base+'index.html?homeTrial=1',{timeout:45000})
+    await p.goto(base+'index.html?homeTrial=1&classicRun=1',{timeout:45000})
     await p.waitForFunction(()=>window.gameReady)
     const shot=async name=>{if(process.env.GPU)await p.screenshot({path:'../../outputs/try-'+name+'.png',timeout:30000})}
     await p.waitForSelector('#runTrial',{state:'visible'})

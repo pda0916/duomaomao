@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-449" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-450" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-449">
+<meta name="build-version" content="1219-450">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-449","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-450","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-449").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-450").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -978,6 +978,7 @@ body.fighting.preparing #hud:not(.battleOut) #aimGuide{
     <div id="runHearts" role="status" aria-label="剩餘 3 條命"><span id="runHeroFace" aria-hidden="true"></span><b id="runLives">3 命</b></div>
     <div id="runStars"><span aria-hidden="true">★</span> <b id="starCount">0 / 10</b></div>
     <div id="runBonus"></div><div id="runTeamInfo" hidden></div>
+    <div id="runPowers" hidden></div>
     <button id="starGuide" type="button" hidden aria-pressed="true" aria-label="顯示星星路線">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 22 12 17 3 22Z" fill="currentColor"/></svg>
       <b></b><small>關閉提示</small>
@@ -1494,17 +1495,17 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
       <button type="button" id="runContinue" aria-haspopup="dialog" aria-controls="runPicker">查看關卡</button>
     </div>
     <article class="gameBrief">
-      <div class="gameGoal"><b>★ 收集星星</b><span>跳上終點旗桿過關</span></div>
+      <div class="gameGoal"><b>★ 自由尋星</b><span>不限時，任意順序找齊 10 顆</span></div>
       <dl><dt>跳躍</dt><dd id="runJumpRule">連按兩下二段跳，貼牆按爬</dd>
-      <dt>射擊</dt><dd>每罐 30 發，按住連射，剩彈可跨關</dd>
+      <dt>路線</dt><dd>點「顯示路線」找星星，隨時可關閉</dd>
+      <dt>射擊</dt><dd>撿水槍補 30 發，按住連射，剩彈可跨關</dd>
       <dt id="runLifeTitle">加命</dt><dd id="runLifeRule">每 20 顆星或 1 萬分加 1 命</dd></dl>
       <details><summary>闖關技巧</summary><dl>
-      <dt>小鬼</dt><dd>綠鬼會跳、藍鬼會飛、黃鬼衝刺、紅鬼發射火球。紫鬼要打 3 下。</dd>
-      <dt>浮板</dt><dd>綠板上下移動，橙板踩上 2 秒後消失。雙箭頭指示移動方向。</dd>
-      <dt>尋寶</dt><dd>找勾勾旁的金星小路。禮盒可加 1 命、5 顆加命星或 30 發子彈。</dd>
-      <dt>魔王</dt><dd>第 5 關起每關都有魔王，第 10 關挑戰小叮噹。紅圈縮小時跳開，沒子彈也能慢速射擊。擊敗魔王可補 30 發並解鎖旗桿。</dd>
-      <dt>重生</dt><dd>還有命就從勾勾復活，命用完可從本關起點重玩，恢復 3 條命。</dd>
-      <dt>旗桿</dt><dd>跳起來落在金圈，彈起後推向旗桿。第一次碰得越高，分數越高。</dd>
+      <dt>小鬼</dt><dd>白鬼巡邏、紅鬼追人、藍鬼射水球、綠鬼跳躍、紫鬼隱形、金鬼守寶箱。可以踩掉或繞過。</dd>
+      <dt>尋寶</dt><dd>部分星星每局換位置。路過就能撿道具，寶箱有隨機獎勵。</dd>
+      <dt>道具</dt><dd>盾牌、加速鞋各 10 秒，磁鐵 15 秒，翅膀 8 秒內可連按跳躍飛行，時鐘讓幽靈暫停 5 秒。愛心加 1 命。</dd>
+      <dt>魔王</dt><dd>第 5、10、15、20 關收滿 8 星會引來魔王。擊敗可加 1 命，直接拿滿 10 星也能過關。</dd>
+      <dt>重生</dt><dd>保留這局拿到的星星。生命用完可以從本關重玩。</dd>
       </dl></details>
     </article>
   </div>
@@ -1635,7 +1636,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-449</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-450</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -2404,7 +2405,7 @@ body.homeRun #hud #btnClimb.reachable{box-shadow:0 0 0 3px #ffdf80,0 0 14px #ffb
 #runTrial small{font-size:12px;color:#c7f4ff;font-weight:600}
 #runTrial strong{grid-column:2;grid-row:1/3;background:#ffcd68;color:#492517;padding:11px;border-radius:15px;font-size:15px}
 #runTrial:active{transform:scale(.98)}
-body.homeExplore #hud :is(#runBonus,#runRecenter),
+body.homeExplore #hud :is(#runBonus:not(.bossMeter),#runRecenter),
 body.homeExplore.unarmed #hud :is(#btnAction,#runSight){display:none!important}
 #starGuide:not([hidden]){position:absolute;pointer-events:auto;touch-action:manipulation;
   left:50%;transform:translateX(-50%);top:calc(var(--runTop) + 44px);
@@ -2414,7 +2415,17 @@ body.homeExplore.unarmed #hud :is(#btnAction,#runSight){display:none!important}
 #starGuide svg{color:#65ffe3;width:18px;height:18px}
 #starGuide small{font-size:.86em;color:#8df5df}
 #starGuide[aria-pressed=false] :is(b,svg){display:none}
-body.homeExplore #runHUD #runTip{top:calc(var(--runTop) + 87px);font-size:14px;pointer-events:none;max-width:82vw}
+body.homeExplore #runHUD #runTip{top:calc(var(--runTop) + 118px);font-size:14px;pointer-events:none;max-width:82vw}
+body.homeExplore #runBonus.bossMeter{top:calc(var(--runTop) + 84px);left:10px;transform:none;font-size:12px}
+body.homeExplore #runBonus.bossMeter~#runPowers{top:calc(var(--runTop) + 113px)}
+body.homeExplore #runBonus.bossMeter~#runPowers:not([hidden])~#runTip{top:calc(var(--runTop) + 148px)}
+#runPowers:not([hidden]){display:flex;flex-wrap:wrap;gap:3px;position:absolute;left:10px;right:10px;top:calc(var(--runTop) + 84px)}
+#runPowers span{background:#14263cef;color:#f4ffff;padding:5px 8px;border:1px solid #80eac3aa;border-radius:13px;font-size:12px}
+#starGuide.guideReady{outline:2px solid #ffdd7e;box-shadow:0 0 14px #ffc443a8}
+#starGuide.guideReady small{color:#ffdf87}
+#starGuide b{max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+@media(max-height:490px){body.homeExplore #runHUD #runTip{top:calc(var(--runTop) + 84px);max-width:52vw;font-size:12px;padding:5px 8px}
+#runPowers:not([hidden]){right:auto;max-width:21vw;top:calc(var(--runTop) + 80px)}}
 @media(max-width:540px){#starGuide:not([hidden]){left:auto;transform:none;right:10px}}
 body.homeTrial #hud :is(#btnClimb,#btnAction,#runRecenter,#runSight,#runBonus:not(.jumping)){display:none!important}
 body.homeTrial #hud #btnJump{width:86px;height:86px;right:calc(24px + env(safe-area-inset-right,0px));bottom:calc(27px + env(safe-area-inset-bottom,0px));font-size:20px}
@@ -24395,7 +24406,7 @@ window.runBosses={
   19:["猗窩座",88,"akaza"],20:["無慘",100,"muzan"]
 };
 function runPatrolLabel(n){
-  return ((n>10?n-1:n)+2)+" 隻小鬼"+(window.runBosses[n]?"＋魔王":"");
+  return "10 星 · "+[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10][n]+" 隻小鬼"+(n%5===0?"＋魔王":"");
 }
 const runSoloData=(()=>{
   const KEY="homeRun.course.",total=10,startingLives=3;
@@ -24419,7 +24430,7 @@ const runSoloData=(()=>{
     ["sanctuary","天神殿","穿過神殿，避開巡邏的小鬼"],
     ["hunter","友克鑫市","越過市街，留意高處的小鬼"],
     ["mugen","無限列車","爬上站房，跳上車頂"],
-    ["infinity","無限城","穿越三層迴廊，挑戰最後的旗桿"]
+    ["infinity","無限城","穿越三層迴廊，找齊最後 10 顆星"]
   ];
   const last=courses.length-1,clock=10;
   function normalizeName(value){
@@ -24551,7 +24562,7 @@ window.runHeroes=(()=>{
   const list=[
     {name:"小白",skill:"吸星",detail:"收集身旁 0.9 公尺內的星星",accent:"#ffdf80",shade:"#aa6827",rim:"#efa127"},
     {name:"橘喵",skill:"補給",detail:"每關開場至少有 15 發子彈",accent:"#ffbf8a",shade:"#bd4929",rim:"#f57232"},
-    {name:"跳跳",skill:"三段跳",detail:"起跳後可再跳兩次，終點旗桿除外",accent:"#e3c1ff",shade:"#8146bd",rim:"#af79ec"},
+    {name:"跳跳",skill:"三段跳",detail:"起跳後可再跳兩次，輕鬆探索高處",accent:"#e3c1ff",shade:"#8146bd",rim:"#af79ec"},
     {name:"星寶",skill:"無敵",detail:"被打不扣命，掉落會回到重生點",accent:"#ffbedb",shade:"#bc3976",rim:"#f76199"}
   ];
   const cards=$("runHeroCards"),skill=$("runHeroSkill");
@@ -24630,7 +24641,8 @@ function updateRunBadge(){
     const row=document.createElement("li"),label=document.createElement("span"),count=document.createElement("b");
     label.textContent="1-"+id+"　"+courses[id][1];
     count.textContent="★ "+r.stars+"/"+total;
-    const badges=[r.seconds&&r.seconds.toFixed(1)+" 秒",r.bestFlag&&"旗桿 "+r.bestFlag+" 分",r.treasure&&"寶箱"].filter(Boolean);
+    const best=read(Number(id)).roamBest;
+    const badges=[best?"尋星最快 "+best.toFixed(1)+" 秒":r.seconds&&"歷史 "+r.seconds.toFixed(1)+" 秒",r.treasure&&"寶箱"].filter(Boolean);
     if(badges.length){const detail=document.createElement("small");detail.textContent=badges.join(" · ");label.append(detail)}
     row.append(label,count);list.append(row);
   }
@@ -24654,7 +24666,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-449";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-450";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -26370,6 +26382,7 @@ function pressJump(){
   if(G.checking || G.jumpT>0) return;
   if(G.mode==="adventure"){
     if(HomeRun.poleAction(false))return;
+    if(HomeRun.canFly&&!G.climb&&!G.grounded)G.airJump=true;
     HomeRun.lateJump();
   }
   if(G.hiddenSpot) unhide();   /* 躲著按跳就站起來跳 */
@@ -30039,7 +30052,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-449）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-450）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -36074,7 +36087,7 @@ function updatePlayer(dt){
       walkPlayerBy(G.airVX*dt,G.airVZ*dt);   /* 空中移動也碰撞，不穿越桌子/隔板 */
       G.airVX*=Math.exp(-dt*3); G.airVZ*=Math.exp(-dt*3);
       var prevY=playerPos.y;
-      const gravity=trialRun?15:9.8;
+      const gravity=trialRun?15:G.mode==="adventure"?HomeRun.gravity:9.8;
       playerPos.y+=G.vy*dt-gravity*.5*dt*dt;
       G.vy-=gravity*dt;
       if(playerPos.y>=playerMaxY()){playerPos.y=playerMaxY();G.vy=0;}
@@ -37442,30 +37455,31 @@ assetBoot.whenReady(()=>{
  show(pcSession||assetBoot.invite?0:Number(grid.dataset.view))
 })
 assetBoot.whenReady(enterRunInvite)
-if(homeExplorePreview||new URLSearchParams(location.search).get("homeTrial")==="1")assetBoot.whenReady(()=>{
+const runPreview=homeExplorePreview||new URLSearchParams(location.search).get("homeTrial")==="1"
+if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.whenReady(()=>{
  if(assetBoot.invite||pcSession||mp.roomCode)return
  if(homeExplorePreview){
    $("runTrial").querySelector("span").textContent="我家　·　自由尋星"
    $("runTrial").querySelector("strong").textContent="開始探索　›"
    $("runTrial").querySelector("small").textContent="任選路線，找齊 10 顆星　·　試玩不存檔"
  }
- $("runTrial").hidden=false
+ $("runTrial").hidden=!runPreview
  show(1)
  $("adventureEntry").click()
- requestAnimationFrame(()=>$("runTrial").scrollIntoView({block:"center"}))
+ requestAnimationFrame(()=>(runPreview?$("runTrial"):$("runSolo")).scrollIntoView({block:"center"}))
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-449" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-449" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-449" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-449" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-449">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-449" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-449" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-449" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-450" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-450" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-450" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-450" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-450">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-450" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-450" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-450" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-449" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-450" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -37474,7 +37488,7 @@ if(homeExplorePreview||new URLSearchParams(location.search).get("homeTrial")==="
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-449";
+  var BUILD="1219-450";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

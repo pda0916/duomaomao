@@ -117,7 +117,7 @@ async function run(){
       const frame=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=fn=>fn.name==="animate"?0:frame(fn)
     })
-    await p.goto(base+"index.html",{timeout:45000})
+    await p.goto(base+"index.html?classicRun=1",{timeout:45000})
     await p.waitForFunction(()=>window.gameReady)
     await p.tap('nav [data-page="1"]')
     await p.tap("#adventureEntry")

@@ -1,5 +1,5 @@
-// Only live teammates collide. Keep them out of the static stage geometry
-// and the blaster raycast so the same routes and shots work solo and online.
+// Explore independently. Team contact and the shared camera are only for
+// the classic courses. Keep every teammate out of the blaster raycast.
 (()=>{
   "use strict";
   const colors=["#5df4cc","#ffce65","#bfa5ff","#72d7ff"];
@@ -21,7 +21,7 @@
   const sites=[[0,0],[-1,0],[1,0],[0,1],[0,-1],[-1,1],[1,1],[-1,-1],[1,-1],
     [-2,0],[2,0],[0,2],[0,-2],[-2,-1],[2,-1],[-2,1],[2,1],[-1,2],[1,2],[-1,-2],[1,-2]];
   function place(r,room,friends){
-    const anchor=friends?.rejoin(r);
+    const anchor=!r.explore&&friends?.rejoin(r);
     const [x,y,z]=anchor||r.checkpoint;
     const seat=room.people.findIndex(p=>p.id===room.me);
     const spots=[];
@@ -79,9 +79,9 @@
     return {sprite,draw,dispose(){map.dispose();sprite.material.dispose()}};
   }
 
-  function create({root,people,me,coverLimit}){
+  function create({root,people,me,coverLimit,explore=false}){
     const peers=new Map();
-    const size=HIDDEN_SCALE*1.55;
+    const size=HIDDEN_SCALE*(explore?1:1.55);
     const axis=new THREE.Vector3(),offset=new THREE.Vector3(),aim=new THREE.Vector3();
     const pitch=new THREE.Euler(0,0,0,"YXZ"),rotation=new THREE.Quaternion();
     let time=0,disposed=false;
@@ -146,6 +146,7 @@
       p.target.set(x,y,z);
       if(!(flags&(AIR|CLIMB|DOWN|OUT)))(p.ground??=new THREE.Vector3()).copy(p.target);
       p.face=face%(Math.PI*2);
+      if(explore)p.gun.visible=!!(flags&32);
       // A respawn must not look like sliding through the whole course.
       if(!p.seen||(p.flags&(DOWN|OUT))||p.target.distanceToSquared(group.position)>6.25){
         group.position.copy(p.target);group.rotation.y=p.face;
@@ -185,6 +186,7 @@
       k.armL.quaternion.copy(p.arm);
       animateKid(k,moving&&!k.climbing,p.walk,dt,0,null);
       p.arm.copy(k.armL.quaternion);
+      if(explore&&!gun.visible)return;
       if(firing){
         if(gun.parent!==k.armL)k.armL.add(gun);
         const kick=Math.max(0,1-elapsed/.155)**2*Math.min(1,elapsed/.035);
@@ -207,7 +209,7 @@
     // Only limit voluntary steps that increase the separation. Do not
     // move either runner to a network position or cancel vertical physics.
     function step(r,dx,dz,ignore){
-      if(r.flagFlight||r.onTimer||(!G.grounded&&!G.climb&&r.freeFlight)){
+      if(r.explore||r.flagFlight||r.onTimer||(!G.grounded&&!G.climb&&r.freeFlight)){
         movePlayerBy(dx,dz,ignore);return 1;
       }
       let fraction=1;
@@ -334,6 +336,7 @@
         if(!active(p))continue;
         visible.push(p.kid.group.position.lerp(p.target,blend));
       }
+      if(r.explore)return;
       for(let pass=0;pass<6;pass++){
         let touched=false;
         for(let i=0;i<visible.length;i++){
@@ -348,7 +351,7 @@
     function tick(dt,r){
       if(disposed)return;
       time+=dt;
-      if((G.grounded||G.climb)&&!r.loss&&!r.fallen&&!r.waiting){
+      if(!r.explore&&(G.grounded||G.climb)&&!r.loss&&!r.fallen&&!r.waiting){
         // A jump begun together always gets its complete flight. Jumping
         // again while held at the boundary cannot bypass the limit.
         r.freeFlight=true;
@@ -383,10 +386,11 @@
         const alpha=player.group.visible?Math.min(1,Math.max(.32,(offset.length()-.13)/.48)):1;
         g.visible=true;
         // Keep names legible during close contact and respawns.
-        label.visible=true;
-        label.position.copy(near?playerPos:g.position);label.position.y+=.84;
+        label.visible=!explore||g.position.distanceToSquared(camera.position)<90;
+        label.position.copy(near?playerPos:g.position);label.position.y+=explore ? .56 : .84;
         if(near)label.center.set(index%2?-.22:1.22,index<2?.55:1.63);
         else label.center.set(.5,0);
+        // The sprite ignores distance, so these are already screen pixels.
         label.scale.set(labelSize*5,labelSize,1);
         p.ring.visible=g.visible&&!(p.flags&(AIR|CLIMB));
         if(alpha!==p.opacity){
@@ -409,6 +413,7 @@
     const inverse=new THREE.Quaternion(),back=new THREE.Vector3();
     let pan=0,lift=0,pull=0;
     function frameView(dt,watching=false,low=.16,high=20){
+      if(explore)return;
       let count=0;
       if(!watching)points[count++].copy(playerPos);
       for(const p of peers.values())if(active(p))points[count++].copy(p.kid.group.position);

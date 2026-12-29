@@ -1,6 +1,6 @@
 // Cooperative HomeRun uses the same private Arena links as the other games.
 // Phones run movement and detect contact. The desk owns membership, starts,
-// pickup ownership, shared patrol removals and the first finish each round.
+// pickup ownership, shared patrol removals and the team's ten-star finish.
 window.createRunDesk=function(options){
   "use strict";
   const {limit,busy,offer,drop,change}=options;
@@ -16,7 +16,11 @@ window.createRunDesk=function(options){
   // numbers, including the per-map armor and pickup indices.
   const lastLevel=rules=>rules>=7?20:19;
   const validHero=(r,hero)=>r.rules>=8&&int(hero,0,3);
+  const roamRules=9;
+  const roamBosses={5:12,10:18,15:24,20:30};
+  const roamPatrols=[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10];
   function courseLimits(rules,level){
+    if(rules===roamRules)return {bossHP:roamBosses[level]||0,patrols:roamPatrols[level],ammo:6};
     // Rules 8 double only boss health. Older cached clients keep their own rooms.
     const multiplier=rules>=8?2:1;
     if(rules>=7&&level===10)return {bossHP:20*multiplier,patrols:12,ammo:5};
@@ -27,6 +31,18 @@ window.createRunDesk=function(options){
   const int=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
   const coord=v=>Number.isFinite(v)&&Math.abs(v)<=256;
   const vector=v=>Array.isArray(v)&&v.length===3&&v.every(coord);
+  function pursuit(r,p,hunt){
+    // Only the first active runner can correct pursuit positions. These
+    // compact centimetre samples can never revive a defeated enemy or take HP.
+    if(r.rules!==roamRules||!Array.isArray(hunt)||!hunt.length||hunt.length>12||hunt.length%4||
+        [...r.people.values()].find(player=>!r.out.has(player.id))!==p)return;
+    for(let i=0;i<hunt.length;i+=4){
+      const n=hunt[i];
+      if(n===-1?(!r.bossHP||r.stars<8):((n!==2&&n!==7)||n>=r.limits.patrols||r.killed.has(n)))return;
+      for(let k=1;k<=3;k++)if(!int(hunt[i+k],-25600,25600))return;
+    }
+    return hunt;
+  }
   const send=(c,msg)=>{if(!c.closed)c.send(JSON.stringify(msg))};
   function broadcast(r,msg,except,motion=false){
     const data=JSON.stringify(msg);
@@ -104,7 +120,7 @@ window.createRunDesk=function(options){
     if(action==="reset")r.level=1;
     if(action==="next")r.level=r.level%lastLevel(r.rules)+1;
     r.phase="loading";r.action=action;r.round++;r.result=null;r.deadline=Date.now()+20000;
-    r.taken.clear();r.out.clear();r.killed.clear();
+    r.taken.clear();r.out.clear();r.killed.clear();r.stars=0;
     r.limits=courseLimits(r.rules,r.level);
     r.bossMax=r.limits.bossHP;
     r.bossHP=r.bossMax;
@@ -115,7 +131,7 @@ window.createRunDesk=function(options){
   function open(c,m){
     // Existing installations can finish the classic courses in their own
     // rooms. A classic client cannot participate in a boss-gated round.
-    if(!int(m.rules,3,8))return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
+    if(!int(m.rules,3,roamRules))return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
     const name=typeof m.name==="string"?m.name.trim().normalize("NFC"):"";
     if(!name||name.length>12||!name.isWellFormed()||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name))
       return error(c,"請輸入有效暱稱",true);
@@ -217,6 +233,9 @@ window.createRunDesk=function(options){
       }
       const claim={kind,index,id};
       r.taken.set(key,claim);r.rev++;
+      // The result snapshot includes the tenth claim. Resolve both atomically
+      // so a simultaneous touch, disconnect or dropped packet can't win twice.
+      if(kind==="star"&&r.rules===roamRules&&++r.stars===stars)return finish(r,id,1000);
       return broadcast(r,{type:"take",round,...claim});
     }
     if(m.op==="move"){
@@ -225,7 +244,7 @@ window.createRunDesk=function(options){
         !coord(pose[0])||!coord(pose[1])||!coord(pose[2])||!Number.isFinite(pose[3])||Math.abs(pose[3])>100000||
         !int(pose[4],0,255)||!int(pose[5],0,999))return;
       p.seq=seq;
-      return broadcast(r,{type:"move",id,round,seq,pose},p,true);
+      return broadcast(r,{type:"move",id,round,seq,pose,hunt:pursuit(r,p,m.hunt)},p,true);
     }
     if(m.op==="shot"){
       if(!vector(m.from)||!vector(m.dir)||Math.abs(Math.hypot(...m.dir)-1)>.05||now<(p.shotAt||0))return;
@@ -236,6 +255,7 @@ window.createRunDesk=function(options){
       // A serial belongs to one shooter and one target this round. A relay
       // retry or a late packet must never subtract health a second time.
       const {index,n}=m,boss=index===-1;
+      if(boss&&r.rules===roamRules&&r.stars<8)return;
       const cap=boss?r.bossMax:r.limits.armor?.includes(index)?2:0;
       if(!int(n,1,cap))return;
       const key=index+":"+n;
@@ -260,10 +280,10 @@ window.createRunDesk=function(options){
       if(r.out.size===r.people.size)finish(r);
       return;
     }
-    if(m.op==="win"&&!r.bossHP&&int(m.points,0,5000))finish(r,id,m.points);
+    if(m.op==="win"&&r.rules!==roamRules&&!r.bossHP&&int(m.points,0,5000))finish(r,id,m.points);
   }
   return {
-    handle,leave,listing,has:code=>rooms.has(code),
+    rules:roamRules,handle,leave,listing,has:code=>rooms.has(code),
     tick(now){for(const r of rooms.values())expire(r,now)},
     status(){return Array.from(rooms.values(),r=>({
       mode:"adventure",phase:r.phase,level:r.level,people:r.people.size,bots:0,score:r.result?.points||0

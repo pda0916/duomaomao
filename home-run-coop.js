@@ -1,4 +1,4 @@
-// The server coordinates teammates, shared enemies and finish order.
+// The server coordinates teammates, shared enemies and the team's ten stars.
 // Each phone runs its own physics.
 (()=>{
   "use strict";
@@ -14,7 +14,19 @@
   let link,room,course,friends,carry,entry,previous,transition=false,seq=0,lastPose=null;
   let timer,lastCommand=0,nextPose=0,repeatPose=0,started=0,settled=0,clock=0,followId;
   const received=new Map(),pendingKills=new Set(),pendingTakes=new Map();
-  const rules=8,pendingHits=new Map();
+  const rules=9,pendingHits=new Map();
+  // A desk installed before free exploration can still arbitrate pickups.
+  // It only accepts the classic ammo counts and has no separate room label.
+  const previousRules=8,legacyBadge="✦";
+  const oldAmmo=[0,3,3,3,3,3,4,4,4,4,5,5,5,5,5,5,5,5,5,6,5];
+  const usesPreviousDesk=()=>room?.rules===previousRules;
+  let protocol=rules,queuedRound=null,previousWin=null;
+  function roamName(name){
+    return legacyBadge+name.slice(0,11).replace(/[\ud800-\udbff]$/,"");
+  }
+  function compatible(card){
+    return card.rules===rules||(card.rules===previousRules&&card.hostName?.startsWith(legacyBadge));
+  }
   let bossHits=0,bossHP=Infinity;
   function status(value){$("runStatus").textContent=value}
   function owner(){return room&&room.me===room.host}
@@ -65,7 +77,7 @@
     if(box.dataset.list===signature)return;
     box.dataset.list=signature;
     const names=HomeRun.courseNames();
-    const valid=list.filter(r=>r.code!==room?.code&&hasInvite(r)&&r.rules===rules&&
+    const valid=list.filter(r=>r.code!==room?.code&&hasInvite(r)&&compatible(r)&&
       Number.isInteger(r.level)&&names[r.level-1]&&Number.isInteger(r.players)&&r.players>0&&r.players<=4);
     valid.sort((a,b)=>(a.players===4)-(b.players===4)||a.code.localeCompare(b.code));
     $("runRoomCount").textContent=live||room?"（"+valid.filter(r=>r.players<4).length+"）":"";
@@ -80,7 +92,8 @@
     }
     for(const item of valid){
       const full=item.players===4;
-      const card=mpRoomCard({code:item.code,host:item.hostName||"房主",map:names[item.level-1],
+      const hostName=item.rules===previousRules?item.hostName.slice(1):item.hostName;
+      const card=mpRoomCard({code:item.code,host:hostName||"房主",map:names[item.level-1],
         mode:"1-"+item.level,players:item.players,capacity:4,thumbnail:HomeRun.courseThumb(item.level),
         action:full?"已滿":"加入",state:full?"full":"join",disabled:full,href:full?"":roomInvite(item)});
       // Keep a real link for sharing and new tabs. Ordinary taps use the live connection.
@@ -187,7 +200,17 @@
     },reason=>{if(session===link)leave(reason)});
     link=session;
     const hero=selectedHero();
-    link.send(host?{op:"create",name,level,listed:true,rules,hero}:{op:"join",name,code:target.code,invite:target.invite,rules,hero});
+    // Resolve the protocol after obtaining the signed directory, including
+    // when an invitation is opened before the first directory has arrived.
+    link.send({
+      op:host?"create":"join",hero,
+      ...(host?{level,listed:true}:{code:target.code,invite:target.invite}),
+      prepare(dir){
+        const card=dir?.runs?.find(r=>r.code===target?.code&&r.invite===target?.invite);
+        protocol=target?.rules??card?.rules??(dir?.runRules>=rules?rules:previousRules);
+        return {rules:protocol,name:protocol===previousRules?roamName(name):name};
+      }
+    });
     timer=setInterval(recover,1250);
   }
   function roomInvite(target){
@@ -238,7 +261,7 @@
     if(!$("runWaitingRoom")){
       panel.innerHTML='<button type="button" class="mpBtn" id="runCreate" disabled>已在房間 <span id="runRoomCode"></span></button>'+roomList+
         '<section id="runWaitingRoom">'+stagePicker+
-        '<article class="gameBrief"><strong>小白大冒險</strong><div class="gameGoal"><b>2～4 人合作</b><span>跳上終點旗桿過關</span></div></article>'+
+        '<article class="gameBrief"><strong>小白大冒險</strong><div class="gameGoal"><b>2～4 人合作</b><span>分頭探索，全隊找齊 10 顆星</span></div></article>'+
         '<div class="mpPlayersHead"><span>隊員 <b id="runSeats"></b></span></div><div id="runPlayers"></div>'+invite+controls+'</section>';
     }
     if(owner())runLobby.level=room.level;
@@ -250,17 +273,17 @@
       $("runStageAction").textContent="切換中…";
     }
     $("runRoomCode").textContent=room.code;
-    for(const {id,name,hero=0} of room.people){
+    for(const {id,name,hero=0,incompatible} of room.people){
       const row=document.createElement("div");row.className="runPlayer";
       row.innerHTML="<i></i><b></b><span></span>";
       row.children[0].textContent=$("runPlayers").childElementCount+1;
       row.children[1].textContent=name+(id===room.me?"（你）":"");
       const role=window.runHeroes?.list[hero]?.name??"小白";
-      row.children[2].textContent=(id===room.host?"房主 · ":"")+role;
+      row.children[2].textContent=incompatible?"請更新遊戲":(id===room.host?"房主 · ":"")+role;
       $("runPlayers").append(row);
     }
     const start=$("runStart");
-    start.disabled=!owner()||room.people.length<2||!!changingLevel;
+    start.disabled=!owner()||room.people.length<2||!!changingLevel||room.people.some(p=>p.incompatible);
     start.textContent=changingLevel?"切換中…":!start.disabled?"開始闖關":owner()?"等待朋友加入…":"等待房主開始…";
     start.onclick=()=>{start.disabled=true;start.textContent="準備中…";command("start")};
     $("runLeave").onclick=()=>leave();
@@ -272,11 +295,35 @@
     if((op==="start"?room.phase!=="lobby":room.phase!=="result"))return;
     if(lastCommand&&performance.now()-lastCommand<650)return;
     lastCommand=performance.now();
+    // An old desk settles a boss-gated round as "all players left the
+    // course". Change the stage via its supported lobby controls instead
+    // of asking it to award a flag or an unearned boss kill.
+    if(room.starResult&&(op==="next"||op==="retry")){
+      queuedRound={level:op==="next"?room.level%20+1:room.level,expires:lastCommand+7500};
+      message("lobby");return;
+    }
     message(op,op==="start"?{hero:selectedHero()}:{});
+  }
+  function advancePreviousDesk(){
+    if(!queuedRound||!owner()||room.phase!=="lobby")return;
+    if(performance.now()>queuedRound.expires||room.people.length<2||room.people.some(p=>p.incompatible)){
+      queuedRound=null;return;
+    }
+    $("runStart").disabled=true;
+    if(room.level!==queuedRound.level)message("level",{level:queuedRound.level});
+    else message("start",{hero:selectedHero()});
+  }
+  function settlePreviousDesk(){
+    if(!usesPreviousDesk()||room.phase!=="play"||course.stars!==10)return;
+    course.waiting=true;
+    info.textContent="全隊 10 / 10　·　正在結算…";
+    if(room.out.includes(room.me))return;
+    if(course.legacyHP)message("out");
+    else message("win",{points:1000});
   }
   function recover(){
     if(!room)return;
-    if(room.phase==="lobby")syncHero();
+    if(room.phase==="lobby"){syncHero();advancePreviousDesk()}
     if(room.phase==="loading"&&course&&course.prepared)message("ready");
     if(lastCommand&&performance.now()-lastCommand>1800){
       lastCommand=0;message("sync");
@@ -285,6 +332,7 @@
     if(room.phase!=="play"||!course)return;
     if(course.waiting&&!room.out.includes(room.me)){
       if(course.fallen)message("out");
+      else if(course.stars===10)settlePreviousDesk();
       else if(course.pole)message("win",{points:course.flagScore});
       message("sync");
     }
@@ -302,7 +350,7 @@
     info.hidden=false;
     if(!course.fallen){
       const alive=room.people.length-room.out.length;
-      info.textContent=course.limited?"等隊友靠近":"合作 "+alive+"/"+room.people.length+"　·　"+room.code;
+      info.textContent="合作 "+alive+"/"+room.people.length+"　·　"+room.code;
     }
   }
   function gone(id){
@@ -326,6 +374,8 @@
   function damage(index,hp){
     if(!Number.isInteger(hp)||hp<0)return;
     if(index===-1){
+      if(!course.boss)return;
+      if(usesPreviousDesk())hp=Math.max(0,course.boss.max-(course.legacyHP-hp));
       // A delayed packet or an older snapshot cannot heal a defeated boss.
       room.bossHP=Math.min(bossHP,hp);
       if(hp>=bossHP)return;
@@ -341,7 +391,34 @@
   }
   function resolveTake({kind,index,id}){
     pendingTakes.delete(kind+":"+index);
+    const before=course.stars;
     HomeRun.resolvePickup(kind,index,id===room.me);
+    if(course.stars!==before)settlePreviousDesk();
+  }
+  // Ordinary patrols share the room clock. Only the ghosts which actively
+  // steer around objects can diverge as different phones see delayed inputs.
+  // Reuse the same disposable movement packet for at most four samples/s.
+  function pursuit(now){
+    if(usesPreviousDesk()||now<course.nextHunt||course.loss||
+        room.people.find(p=>!room.out.includes(p.id))?.id!==room.me)return;
+    course.nextHunt=now+250;
+    const sample=[];
+    function add(index,{x,y,z}){
+      sample.push(index,Math.round(x*100),Math.round(y*100),Math.round(z*100));
+    }
+    if(course.boss?.active)add(-1,course.boss.obj.position);
+    for(const f of course.foes)if(f.kind==="chase"&&f.obj.visible)add(f.index,f.obj.position);
+    if(sample.length)return sample;
+  }
+  function correctPursuit(sample){
+    for(let i=0;i<sample.length;i+=4){
+      const n=sample[i],enemy=n===-1?course.boss:course.foes[n];
+      if(!enemy?.obj.visible)continue;
+      const pos=enemy.obj.position;
+      const x=sample[i+1]/100,y=sample[i+2]/100,z=sample[i+3]/100;
+      // Leave small discrepancies to the normal local interpolation.
+      if(Math.hypot(x-pos.x,y-pos.y,z-pos.z)>.38)pos.set(x,y,z);
+    }
   }
   function packet(m){
     if(m.type==="error"){
@@ -350,7 +427,18 @@
       return;
     }
     if(m.type==="room"){
-      if(m.rules!==rules)return leave("合作房間版本不同，請重新整理後再加入。");
+      if(m.rules!==protocol)return leave("合作房間版本不同，請重新整理後再加入。");
+      if(m.rules===previousRules){
+        for(const p of m.people){
+          p.incompatible=!p.name.startsWith(legacyBadge);
+          if(!p.incompatible)p.name=p.name.slice(1);
+        }
+        if(m.people.find(p=>p.id===m.host)?.incompatible)return leave("這間房使用舊版跳台玩法，請選擇自由尋星房間。");
+        if(m.phase==="result"&&!m.won&&m.taken.filter(t=>t.kind==="star").length===10){
+          m.won=m.starResult=true;m.points=1000;
+          m.winner=m.taken.findLast(t=>t.kind==="star").id;
+        }
+      }
       snapshot(m);return;
     }
     if(!room||m.round!==room.round||room.phase!=="play"||!friends)return;
@@ -358,6 +446,7 @@
       if(room.out.includes(m.id)||m.seq<=(received.get(m.id)??-1))return;
       received.set(m.id,m.seq);
       friends.move(m.id,m.pose);
+      if(m.hunt)correctPursuit(m.hunt);
     }else if(m.type==="shot")friends.shoot(m.id,m.from,m.dir);
     else if(m.type==="take")resolveTake(m);
     else if(m.type==="hit"){
@@ -368,6 +457,7 @@
     else if(m.type==="out")gone(m.id);
   }
   function prepare(m){
+    queuedRound=null;
     settled=0;
     $("runLoadingName").textContent="1-"+m.level+"　"+HomeRun.courseNames()[m.level-1];
     if(!$("runReady").open)$("runReady").showModal();
@@ -377,11 +467,14 @@
       resumePlay();HomeRun.exit(false);stopMapBgm();
       G.phase=G.mode="menu";
     }
-    if(m.action==="next")entry=carry;
-    else if(m.action!=="retry")entry=null;
+    const resumed=previousWin&&performance.now()<previousWin.expires&&m.round===previousWin.round+1;
+    if(m.action==="next"||resumed&&m.level===previousWin.level%20+1)entry=carry;
+    else if(m.action!=="retry"&&!(resumed&&m.level===previousWin.level))entry=null;
+    previousWin=null;
     carry=null;
     HomeRun.start(m.level,entry,previous,api);
     if(!course)throw Error("Failed to load adventure");
+    if(usesPreviousDesk())course.legacyHP=m.bossHP??0;
     // Let the scene render once before confirming readiness to the desk.
     const active=course;
     if(m.phase==="loading")window.MapIntro?.wait(active,currentBase,"C",m.level);
@@ -403,19 +496,23 @@
       changingLevel=0;
     }
     if(m.phase==="lobby"){
+      // Legacy next/retry passes briefly through the lobby. Players may
+      // leave the results visible as long as they like before continuing.
+      if(previousWin&&old?.phase==="result")previousWin.expires=performance.now()+30000;
       if(course){
         transition=true;
         try{goMenu()}finally{transition=false}
       }
       if(changed)lobby();
       if(old?.phase!=="lobby")syncHero();
+      advancePreviousDesk();
       return;
     }
     if(!course||old?.round!==m.round){
       prepare(m);
       // A partially refreshed phone might still be running an older course.
       // Leave before acknowledging readiness if its finish gate disagrees.
-      if(m.phase==="loading"&&(m.bossHP??0)!==(course.boss?.max??0))
+      if(!usesPreviousDesk()&&m.phase==="loading"&&(m.bossHP??0)!==(course.boss?.max??0))
         return leave("關卡資料版本不同，請重新整理網頁再加入。");
     }
     if(changed)friends.roster(m.people);
@@ -444,6 +541,7 @@
         settled=m.round;
         const name=m.people.find(p=>p.id===m.winner)?.name||"隊友";
         carry=HomeRun.teamResult(m.won,m.points,name);
+        if(m.starResult)previousWin={round:m.round,level:m.level,expires:Infinity};
         if(m.won)saveProgress(m.level);
       }
       if(changed)resultButtons();
@@ -462,7 +560,7 @@
   }
   function bind(r,coverLimit){
     course=r;
-    friends=RunFriends.create({root:r.root,people:room.people,me:room.me,coverLimit});
+    friends=RunFriends.create({root:r.root,people:room.people,me:room.me,coverLimit,explore:r.explore});
     clock=seq=nextPose=repeatPose=0;lastPose=followId=null;
     received.clear();pendingKills.clear();pendingTakes.clear();
     bossHits=0;bossHP=Infinity;pendingHits.clear();
@@ -481,17 +579,19 @@
     if(room?.phase!=="play"||!course)return;
     const now=performance.now();
     clock=Math.max(0,(now-started)/1000);
-    const push=friends.separate(dt,room.people,course);
+    const push=course.explore?(course.unarmed?0:32):friends.separate(dt,room.people,course);
     friends.tick(dt,course);
-    const limited=course.waitForTeam>course.time&&!course.loss&&!course.waiting;
-    if(course.limited!==limited){course.limited=limited;infoLine()}
     if(now<nextPose||course.fallen)return;
     const flags=push|(G.moving?1:0)|(!G.grounded?2:0)|(G.climb?4:0)|(course.loss?8:0);
     const pose=[q(playerPos.x),q(playerPos.y),q(playerPos.z),q(playerFace),flags,course.lives];
     nextPose=now+(link.direct()?50:80);
-    if(now<repeatPose&&lastPose&&pose.every((v,i)=>v===lastPose[i]))return;
+    const hunt=pursuit(now),unchanged=lastPose&&pose.every((v,i)=>v===lastPose[i]);
+    if(unchanged&&now<repeatPose){
+      if(!hunt||course.lastHunt&&hunt.length===course.lastHunt.length&&hunt.every((v,i)=>v===course.lastHunt[i]))return;
+    }
+    if(hunt)course.lastHunt=hunt;
     lastPose=pose;repeatPose=now+750;
-    message("move",{seq:++seq,pose},true);
+    message("move",{seq:++seq,pose,hunt},true);
   }
   function finish(won,points){
     if(won){
@@ -515,10 +615,16 @@
     }
     const target=course.watchTarget??=p.clone();
     target.lerp(p,1-Math.exp(-dt*10));
-    const d=course.native?4.8:6.2;
+    const d=course.explore?1.8:course.native?4.8:6.2;
     camera.position.set(target.x+Math.sin(camYaw)*d,target.y+d*.86,target.z+Math.cos(camYaw)*d);
+    if(course.explore){
+      const pos=camera.position;
+      pos.x=clamp(pos.x,-ROOM.x+.06,ROOM.x-.06);
+      pos.y=clamp(pos.y,.08,ROOM.h-.08);
+      pos.z=clamp(pos.z,-ROOM.z+.06,ROOM.z-.06);
+    }
     camera.lookAt(target.x,target.y+.3,target.z);
-    friends.frameView(dt,true,course.native ? .16 : course.office ? -5 : -1.4,course.office ? 14.85 : 20);
+    if(!course.explore)friends.frameView(dt,true,course.native ? .16 : course.office ? -5 : -1.4,course.office ? 14.85 : 20);
   }
   function shutdown(){
     if(course)window.MapIntro?.stop(course);
@@ -526,6 +632,7 @@
     clearTimeout(levelTimer);
     const old=link;
     link=room=entry=carry=null;lastCommand=changingLevel=0;
+    previousWin=queuedRound=null;
     $("mpName").readOnly=false;
     old?.close();
     document.body.classList.remove("runWaiting");
@@ -542,6 +649,16 @@
     place(r){RunFriends.place(r,room,friends)},
     step(dx,dz,ignore){return friends.step(course,dx,dz,ignore)},
     frameView(dt,watching,low,high){friends.frameView(dt,watching,low,high)},
+    roamPlayers(){
+      const people=[];
+      if(!room||!friends)return people;
+      for(const p of room.people){
+        if(room.out.includes(p.id))continue;
+        const pos=p.id===room.me?(course.loss||course.fallen?null:playerPos):friends.position(p.id);
+        if(pos)people.push(pos);
+      }
+      return people;
+    },
     take(kind,index){
       const request={kind,index};
       pendingTakes.set(kind+":"+index,request);
@@ -554,6 +671,14 @@
     onMenu(){if(!transition&&link){shutdown();open()}},
     get slideTime(){return room?.phase==="play"?Math.max(0,(performance.now()-started)/1000):0},
     get clock(){return clock},get room(){return room},
+    get maxAmmo(){return usesPreviousDesk()?oldAmmo[room.level]:6},
+    get seed(){
+      // Invitation, round and level are shared, stable across a host change
+      // and different on replay. No phone clock or network latency involved.
+      let serial=0;
+      for(const ch of room.invite||room.code)serial=Math.imul(serial,31)+ch.charCodeAt(0);
+      return (serial^Math.imul(room.round,0x9e3779b1)^Math.imul(room.level,0x85ebca6b))>>>0||1;
+    },
     get heroIndex(){return myHero()??0},
     get connected(){return !!link},get playing(){return !!course}
   };

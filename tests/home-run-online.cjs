@@ -70,13 +70,13 @@ async function chooseStage(p,from,to){
   const cards=picker.locator('.fieldChoices button[data-course]:enabled')
   assert.equal(await cards.count(),20)
   assert.deepEqual(await cards.evaluateAll(list=>list.filter(b=>b.textContent.includes("魔王"))
-    .map(b=>Number(b.dataset.course))),Array.from({length:16},(_,i)=>i+5))
+    .map(b=>Number(b.dataset.course))),[5,10,15,20])
   assert.deepEqual(await cards.evaluateAll(buttons=>buttons.map(b=>{
     const n=Number(b.dataset.course),label=b.textContent.replace(/\s/g,'')
     return [n,b.classList.contains('sel'),b.getAttribute('aria-pressed'),
       b.querySelector('img')?.getAttribute('src')===HomeRun.courseThumb(n),
       label.includes(HomeRun.courseNames()[n-1].replace(/\s/g,'')),
-      label.includes(String(n)),label.includes((n+(n>10?1:2))+'隻小鬼')]
+      label.includes(String(n)),label.includes(([0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10][n])+'隻小鬼')]
   })),Array.from({length:20},(_,i)=>[i+1,i+1===from,String(i+1===from),true,true,true,true]))
   await picker.locator('button[data-course="'+to+'"]').tap()
   await picker.waitFor({state:'hidden'})
@@ -84,7 +84,7 @@ async function chooseStage(p,from,to){
   assert.equal(await trigger.evaluate(b=>b.value),String(to))
   assert(await p.evaluate(n=>document.getElementById('runStagePhoto').getAttribute('src')===HomeRun.courseThumb(n)&&
     document.getElementById('runStageName').textContent.includes(HomeRun.courseNames()[n-1])&&
-    document.getElementById('runEnemies').textContent.includes(String(n+(n>10?1:2))),to))
+    document.getElementById('runEnemies').textContent.includes(String([0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10][n])),to))
   assert.equal(await pageTab(p,0).getAttribute('aria-pressed'),'true')
   assert.equal(await p.inputValue('#mpName'),name)
 }
@@ -112,20 +112,15 @@ async function phone(browser,broker,name,viewport,errors){
     localStorage.setItem('homeRun.course.1',JSON.stringify({won:false,stars:2}))
     localStorage.setItem('homeRun.team.highest','14')
   })
+  if(process.argv.includes('--previous'))await p.evaluate(()=>{ const dir=campaignTransport.directory;campaignTransport.directory=()=>({...dir(),runRules:8}) })
   await coOp(p)
   return p
 }
 
 async function playing(p,level){
   await wait(p,level=>RunCrew.room?.phase==='play'&&G.phase==='play'&&runState()?.team&&
-    !HomeRun.waiting&&runState().number===level,level)
-  await p.waitForSelector('#runSight',{state:'visible'})
-  assert.deepEqual(await p.evaluate(()=>[runState().sightX,runState().sightY]),[.5,.36],
-    'A co-op spawn must initialize the shot ray before the first tap')
-  assert(await p.isVisible('#btnAction'))
-  assert(await p.isVisible('#btnClimb'))
+    !HomeRun.waiting&&runState().number===level&&runState().explore,level)
 }
-
 async function checkHeroes(a,b){
   const [host,guest]=await Promise.all([a,b].map(p=>p.evaluate(()=>{
     const r=runState(),room=r.team.room,other=room.people.find(v=>v.id!==room.me)
@@ -143,25 +138,6 @@ async function checkHeroes(a,b){
   assert.deepEqual([host.peerSuit,guest.peerSuit],[guest.suit,host.suit])
 }
 
-async function forward(p){
-  const stick=await p.evaluate(()=>{
-    const r=$('joy').getBoundingClientRect()
-    return {x:r.left+r.width/2,y:r.top+r.height/2,id:1}
-  })
-  const session=await p.context().newCDPSession(p)
-  const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
-  const z=await p.evaluate(()=>playerPos.z)
-  try{
-    await touch('touchStart',stick)
-    await touch('touchMove',{...stick,y:stick.y-65})
-    await wait(p,z=>playerPos.z<z-.66,z)
-  }finally{
-    await touch('touchEnd')
-    await session.detach()
-  }
-  return z
-}
-
 // Stage runners on the real first-stage platforms. Movement, contact and
 // award processing still run through the regular game loop on both phones.
 async function stand(p,x,y,z){
@@ -173,91 +149,6 @@ async function stand(p,x,y,z){
     G.grounded=true;G.climb=G.airJump=false
     moveVel.x=moveVel.z=G.vy=0
   },[x,y,z])
-}
-
-async function standPair(a,b,ax,bx,y,z){
-  await Promise.all([stand(a,ax,y,z),stand(b,bx,y,z)])
-  await Promise.all([a,b].map((p,i)=>wait(p,([x,y,z])=>{
-    const id=RunCrew.room.people.find(v=>v.id!==RunCrew.room.me).id
-    const peer=scene.getObjectByName('run-friend-'+id)
-    return peer?.visible&&Math.hypot(peer.position.x-x,peer.position.y-y,peer.position.z-z)<.05
-  },[i?ax:bx,y,z])))
-}
-
-// This 13 m countertop has a clear lane: there is no wall to stop the leader.
-async function together(leader,follower){
-  const phones=[leader,follower],both=fn=>Promise.all(phones.map(fn))
-  await standPair(leader,follower,-3.25,-2.35,4.61,20.52)
-  const sessions=await both(p=>p.context().newCDPSession(p))
-  const touch=(i,type,...touchPoints)=>sessions[i].send('Input.dispatchTouchEvent',{type,touchPoints})
-  const left=async i=>{
-    const stick=await phones[i].evaluate(()=>{
-      const b=$('joy').getBoundingClientRect()
-      return {id:1,x:b.left+b.width/2,y:b.top+b.height/2}
-    })
-    await touch(i,'touchStart',stick)
-    const held={...stick,x:Math.max(1,stick.x-64)}
-    await touch(i,'touchMove',held)
-    return held
-  }
-  const positions=()=>both(p=>p.evaluate(()=>playerPos.x))
-  const inFrame=()=>both(p=>p.evaluate(async()=>{
-    // Stubbed rendering doesn't update the camera matrix, so use the last
-    // game view and project the real teammate mesh on each phone.
-    for(let i=0;i<3;i++)await new Promise(requestAnimationFrame)
-    camera.updateMatrixWorld(true)
-    const id=RunCrew.room.people.find(v=>v.id!==RunCrew.room.me).id
-    const peer=scene.getObjectByName('run-friend-'+id)
-    for(const body of [player.group,peer]){
-      if(!body?.visible)throw Error('Invisible runner')
-      for(const y of [.02,.70]){
-        const v=body.position.clone()
-        v.y+=y;v.project(camera)
-        if(!v.toArray().every(n=>Math.abs(n)<1))
-          throw Error('Runner outside '+innerWidth+'x'+innerHeight+' '+body.name+' '+v.toArray())
-      }
-    }
-  }))
-  try{
-    const stick=await left(0)
-    await wait(leader,()=>playerPos.x< -6.4)
-    await leader.waitForTimeout(350)
-    const [front,back]=await positions()
-    assert(Math.abs(back+2.35)<.05,'Idle teammate dragged away')
-    assert(back-front>3.5&&back-front<4.6,'Unexpected team separation '+(back-front))
-    assert.match(await leader.innerText('#runTeamInfo'),/等隊友靠近/)
-    await inFrame()
-    // Keep the stick held as the second thumb jumps at the boundary.
-    const jump=await leader.locator('#btnJump').boundingBox()
-    await touch(0,'touchStart',stick,{id:2,x:jump.x+jump.width/2,y:jump.y+jump.height/2})
-    await wait(leader,()=>!G.grounded&&playerPos.y>4.8)
-    await inFrame()
-    await wait(leader,()=>G.grounded)
-    assert(Math.abs((await positions())[0]-front)<.08,'Jumping let the leader bypass the limit')
-    await left(1)
-    await wait(follower,()=>playerPos.x< -3.65)
-    await touch(1,'touchEnd')
-    await wait(leader,x=>playerPos.x<x-.7,front)
-    await touch(0,'touchEnd')
-    await leader.waitForTimeout(260)
-    await inFrame()
-    // Each player turns independently. Neither should orbit the other offscreen.
-    await both(async(p,i)=>{
-      const {width,height}=p.viewportSize()
-      const view={id:2,x:width*.6,y:height*.44}
-      await touch(i,'touchStart',view)
-      await touch(i,'touchMove',{...view,x:view.x+(i?-1:1)*width*.34})
-      await touch(i,'touchEnd')
-      assert(Math.abs(await p.evaluate(()=>camYaw))>.25)
-    })
-    await leader.waitForTimeout(330)
-    await inFrame()
-    await wait(leader,()=>$('runTeamInfo').textContent.includes('合作'))
-    await both(p=>tap(p,'runRecenter'))
-    console.log('PASS both phones keep runners in view, stop at '+(back-front).toFixed(2)+' m, jump, catch up and orbit')
-  }finally{
-    await Promise.all(sessions.map(s=>s.detach()))
-  }
 }
 
 function separated(p,id){
@@ -286,55 +177,6 @@ async function holdClaim(p,kind,index){
       return link
     }
   },[kind,index])
-}
-
-async function fall(p,remaining){
-  // Drop off the current platform. Use the game's own fall, deduction,
-  // invulnerability reset, respawn and final spectator transition.
-  await p.evaluate(()=>{
-    playerPos.y=-.1
-    G.grounded=G.climb=false
-    G.vy=-1
-  })
-  await wait(p,n=>runState()?.lives===n&&!runState().loss&&
-    (n?G.grounded:runState().fallen&&HomeRun.waiting),remaining)
-}
-
-async function jumpToFlag(p){
-  // Jump from ordinary ground on the approach side of the pole. The first
-  // two stages head north, the final one heads west along the upper gallery.
-  // A regular contact must be worth less than a well-timed trampoline jump.
-  const direction=await p.evaluate(()=>{
-    const r=runState(),goal=r.arch.position,pad=r.finishPad
-    const x=(goal.x-pad.x)/pad.distance,z=(goal.z-pad.z)/pad.distance
-    playerPos.copy(goal);playerPos.x-=.88*x;playerPos.z-=.88*z
-    camYaw=camYawSm=0
-    r.floor=r.prevY=playerPos.y
-    player.group.position.copy(playerPos)
-    G.grounded=true;G.climb=G.airJump=false
-    moveVel.x=moveVel.z=G.airVX=G.airVZ=G.vy=0
-    return {x,z}
-  })
-  await wait(p,()=>HomeRun.nearPole)
-  const [stick,jump]=await p.evaluate(()=>['joy','btnJump'].map((id,i)=>{
-    const rect=$(id).getBoundingClientRect()
-    return {x:rect.left+rect.width/2,y:rect.top+rect.height/2,id:i+1}
-  }))
-  const toward={...stick,x:Math.max(1,stick.x+65*direction.x),y:stick.y+65*direction.z}
-  const session=await p.context().newCDPSession(p)
-  const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
-  try{
-    await touch('touchStart',stick)
-    await touch('touchMove',toward)
-    await touch('touchStart',toward,jump)
-    await wait(p,()=>runState().flagScore>0)
-  }finally{
-    await touch('touchEnd')
-    await session.detach()
-  }
-  const score=await p.evaluate(()=>runState().flagScore)
-  assert(score>0&&score<5000,'Regular jump must score at contact: '+score)
-  return score
 }
 
 // Hold only the guest's second-stage acknowledgement. Keep the real desk,
@@ -455,148 +297,119 @@ async function test(desk,a,b){
   // Inspect the other phone's rendered replica, not only the sent position.
   await Promise.all([separated(a,others.me),separated(b,me)])
   await checkHeroes(a,b)
-  console.log('PASS independent hero choices on create/join, waiting room changes, abilities and matching teammate headgear')
-  const z=await forward(a)
-  await wait(b,([id,z])=>{
-    const g=scene.getObjectByName('run-friend-'+id)
-    return g?.visible&&g.position.z>z-2&&g.position.z<z-.40
-  },[me,z])
-  await wait(a,()=>runState().ammo>0)
-  await both(p=>wait(p,()=>!runState().pickups[0].obj.visible))
-  assert.equal(await b.evaluate(()=>runState().ammo),0)
-  // Record the outgoing path in the same event as firing, before the game
-  // loop removes a fast projectile. Both phones should show that heading.
-  const {width,height}=a.viewportSize()
-  const before=await a.evaluate(()=>{
-    $('btnAction').addEventListener('pointerup',()=>{
-      const d=runState().shots[0]?.dir
-      if(d)window.shotHeading=Math.atan2(d.x,d.z)
-    },{once:true})
+  const quick=process.argv.includes('--home')
+  const previous=process.argv.includes('--previous')
+  const roster=async p=>p.evaluate(()=>{
     const r=runState()
-    return {face:player.group.rotation.y,ammo:r.ammo,label:r.counter.textContent}
+    return {
+      stars:r.markers,seed:r.team.seed,
+      bonus:r.bonus.kind,loot:r.pickups.map(k=>[k.kind,k.obj.position.x,k.obj.position.z]),
+      foes:r.foes.map(f=>[f.kind,f.x,f.z]),boss:r.boss?.max
+    }
   })
-  assert.equal(before.ammo,30)
-  assert.match(before.label,/^30\s*發$/)
-  await a.touchscreen.tap(width*.91,height*.29)
-  await tap(a,'btnAction')
-  await wait(a,()=>Number.isFinite(window.shotHeading))
-  const heading=await a.evaluate(()=>window.shotHeading)
-  assert(Math.cos(before.face-heading)<Math.cos(.25),'Expected a sideways shot')
-  assert.equal(await a.evaluate(()=>runState().ammo),29,'One shot must spend exactly one round')
-  assert.match(await a.evaluate(()=>runState().counter.textContent),/^29\s*發$/)
-  await both(p=>p.waitForFunction(([id,heading])=>{
-    const g=id===RunCrew.room.me?player.group:scene.getObjectByName('run-friend-'+id)
-    return g?.visible&&Math.cos(g.rotation.y-heading)>Math.cos(.14)
-  },[me,heading],{timeout:2500,polling:30}))
-  console.log('PASS touch shot turns both local and remote avatars towards the projectile')
-  await a.evaluate(()=>{const r=runState();r.foes[0].obj.visible=false;r.team.kill(0)})
-  await wait(b,()=>!runState().foes[0].obj.visible)
-  assert.equal(await b.evaluate(()=>runState().shotKills),0)
-  // Align the guest behind the host on the starting book. Wait until the
-  // new positions have reached both phones, then push with the touch stick.
-  await stand(b,-3,3.42,27.1)
-  await stand(a,-3,3.42,26.38)
-  await Promise.all([a,b].map((p,i)=>wait(p,([id,z])=>{
-    const g=scene.getObjectByName('run-friend-'+id)
-    return Math.abs(g.position.z-z)<.035&&Math.abs(g.position.x+3)<.035
-  },i?[me,26.38]:[others.me,27.1])))
-  await forward(b)
-  await wait(a,()=>playerPos.z<26.2)
-  await Promise.all([separated(a,others.me),separated(b,me)])
-  const [front,back]=await both(p=>p.evaluate(()=>playerPos.z))
-  assert(back-front>.37,'Guest must push the host ahead, not pass through')
-  console.log('PASS separate spawns, touch push and two distinct player positions')
-  await together(a,b)
-
-  // Both are within reach, on opposite sides of the same star. Only the
-  // guest gets credit, including after the delayed host request arrives.
-  await Promise.all([stand(a,-3.33,4.01,22.82),stand(b,-2.03,4.01,22.82)])
-  await wait(a,()=>!!window.releaseClaim)
-  await stand(b,-2.67,4.01,22.82)
-  await wait(b,()=>runState().stars===1)
-  await a.evaluate(()=>window.releaseClaim())
-  await both(p=>wait(p,()=>!runState().items[6].obj.visible))
-  assert.deepEqual(await both(p=>p.evaluate(()=>runState().stars)),[0,1])
-
-  // Running and jumping cost nothing. The host wins can #2 exactly once.
-  assert.equal(await a.evaluate(()=>runState().ammo),29)
-  await Promise.all([stand(b,-3.68,2.39,-5.96),stand(a,-2.35,2.39,-5.96)])
-  await wait(b,()=>!!window.releaseClaim)
-  await stand(a,-3.02,2.39,-5.96)
-  await wait(a,()=>runState().ammo===59)
-  await b.evaluate(()=>window.releaseClaim())
-  await both(p=>wait(p,()=>!runState().pickups[1].obj.visible))
-  assert.deepEqual(await both(p=>p.evaluate(()=>runState().ammo)),[59,0])
-  await standPair(a,b,-2.35,-3.35,2.8,-14.99)
-  await wait(b,()=>runState().ammo===30)
-  await both(p=>wait(p,()=>runState().pickups.every(s=>!s.obj.visible)))
-  console.log('PASS contested star and can, exclusive rewards, shared patrol removal')
-
-  // Backtrack to the cleared bridge, far from the latest checkpoint.
-  // Respawning must not strand a runner on the wrong side of the team limit.
-  await standPair(a,b,3.25,2.45,2.39,-5.96)
-  assert(await b.evaluate(()=>{
-    const [x,,z]=runState().checkpoint
-    return Math.hypot(playerPos.x-x,playerPos.z-z)>10
+  async function layout(){
+    const [x,y]=await both(roster)
+    assert.equal(x.stars.length,10)
+    assert.equal(x.loot.length,await a.evaluate(()=>RunCrew.maxAmmo))
+    assert.deepEqual(x,y,'All clients must see identical pickups, stars, ghosts and bosses')
+    return x.seed
+  }
+  async function take(p,kind,index){
+    await p.evaluate(([kind,index])=>RunCrew.take(kind,index),[kind,index])
+    await both(c=>wait(c,([kind,index])=>{
+      const r=runState()
+      return (kind==='star'?r.items[index]:kind==='ammo'?r.pickups[index]:r.bonus).taken
+    },[kind,index]))
+  }
+  async function gather(stopAt){
+    for(let i=0;i<stopAt;i++){
+      if(!await a.evaluate(i=>runState().items[i].taken,i))await take(i%2?b:a,'star',i)
+    }
+  }
+  async function victory(){
+    await gather(10)
+    await both(p=>wait(p,()=>RunCrew.room?.phase==='result'&&G.phase==='end'&&G.won))
+    await both(p=>p.waitForSelector('#endWrap:not(.hidden)'))
+    assert.deepEqual(await both(p=>p.evaluate(()=>runState().stars)),[10,10])
+    assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[1000,1000])
+    assert(await b.isDisabled('#runNext'))
+    await a.waitForTimeout(690)
+  }
+  assert.equal(await a.evaluate(()=>RunCrew.room.rules),previous?8:9)
+  const initial=await layout()
+  assert(await a.isVisible('#btnClimb')&&await b.isVisible('#btnJump'))
+  await wait(a,()=>RunCrew.roamPlayers().length===2)
+  await both(p=>p.evaluate(()=>{runState().immunity=999}))
+  // Run on the real kitchen floor. Even at > 8 m separation a walk
+  // must not be clamped by the old shared-camera leash.
+  await Promise.all([stand(a,.85,0,4.24),stand(b,-1.46,0,-4.2)])
+  await both(p=>wait(p,()=>{
+    const positions=RunCrew.roamPlayers()
+    return positions.length===2&&positions[0].distanceTo(positions[1])>8
   }))
-  await fall(b,2)
-  const [host,guest]=await both(p=>p.evaluate(()=>playerPos.toArray()))
-  const gap=Math.hypot(guest[0]-host[0],guest[2]-host[2])
-  assert(gap>.39&&gap<4.6&&Math.abs(guest[1]-2.39)<.05,'Unsafe respawn '+guest)
-  console.log('PASS distant checkpoint respawns beside a teammate on solid ground without overlap')
-  await standPair(a,b,-2.35,-3.35,2.8,-14.99)
-  for(const lives of [1,0])await fall(b,lives)
-  await wait(b,()=>document.body.classList.contains('runWatching'))
-  await wait(a,id=>RunCrew.room.out.includes(id)&&!scene.getObjectByName('run-friend-'+id)?.visible,others.me)
-  await stand(a,-3.35,2.8,-14.99)
-  const spectator=await frozenAmmo(b)
-  assert.equal(spectator,30,'Spectator keeps only their own pickup')
-  assert(await a.evaluate(()=>Math.hypot(playerPos.x+3.35,playerPos.z+14.99)<.02),
-    'A spectator must not displace the active player on the checkpoint')
-  assert.deepEqual(await both(p=>p.evaluate(()=>[runState().stars,runState().items[6].obj.visible])),[[0,false],[1,false]])
-  assert.deepEqual(await a.evaluate(()=>[G.phase,runState().lives,HomeRun.waiting]),['play',3,false])
-  const firstContact=await jumpToFlag(a)
-  await both(p=>wait(p,()=>RunCrew.room?.phase==='result'&&G.phase==='end'&&G.won))
-  const result=await a.evaluate(()=>RunCrew.room)
-  assert.equal(result.winner,me)
-  assert.equal(result.points,firstContact)
-  assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[result.points,result.points])
+  assert(await a.evaluate(()=>{
+    const z=playerPos.z
+    for(let i=0;i<12;i++)if(RunCrew.step(0,.025)!==1)return false
+    return playerPos.z>z+.25&&!runState().limited
+  }))
+  // Both phones can ask for the same pickup. The desk grants it once.
+  await both(p=>p.evaluate(()=>{RunCrew.take('star',6);RunCrew.take('ammo',1)}))
+  await both(p=>wait(p,()=>runState().items[6].taken&&runState().pickups[1].taken))
+  await a.evaluate(()=>window.releaseClaim())
+  await b.evaluate(()=>window.releaseClaim())
+  await take(a,'ammo',0)
+  await take(b,'ammo',2)
+  await both(p=>wait(p,()=>runState().ammo===30&&!runState().unarmed))
+  await take(b,'bonus',0)
+  await both(p=>wait(p,()=>runState().stars===runState().items.filter(i=>i.taken).length))
+  assert.deepEqual(await both(p=>p.evaluate(()=>runState().treasure)),[false,true])
+  await a.evaluate(()=>{runState().foes[0].obj.visible=false;RunCrew.kill(0)})
+  await wait(b,()=>!runState().foes[0].obj.visible)
+  console.log('PASS free movement >8m apart, identical stage seed and random picks, contested star, chest, ghost')
+  await gather(8)
+  // Replay contacts on the real patrol route. A guest can respawn without
+  // losing shared progress, then spectate while the host finishes alone.
+  async function contact(lastLife){
+    await b.evaluate(lastLife=>{
+      const r=runState(),f=r.foes.find(f=>f.obj.visible&&!f.faded)
+      r.lives=lastLife?1:2
+      r.immunity=r.freezeUntil=0
+      playerPos.copy(f.obj.position);player.group.position.copy(playerPos)
+      r.floor=r.prevY=playerPos.y
+      G.grounded=true;G.climb=G.airJump=false
+      moveVel.x=moveVel.z=G.vy=0
+    },lastLife)
+  }
+  await contact(false)
+  await wait(b,()=>runState().lives===1&&!runState().loss&&runState().immunity>0)
+  assert.equal(await b.evaluate(()=>runState().stars),8)
+  await contact(true)
+  await both(p=>wait(p,id=>RunCrew.room.out.includes(id)&&RunCrew.roamPlayers().length===1,others.me))
+  assert(await b.evaluate(()=>runState().fallen&&runState().waiting))
+  await take(a,'star',9)
+  await victory()
   assert.deepEqual(await both(readSolo),solo)
-  const carried=await both(frozenAmmo)
-  assert.deepEqual(carried,[59,spectator])
-  console.log('PASS three falls to spectator, teammate finishing jump, identical scores, no solo writes')
-
-  assert(await b.isDisabled('#runNext'))
-  assert(await b.isHidden('#runBackRoom'))
+  if(quick)return
   await tap(a,'runNext')
-  await both(p=>wait(p,()=>RunCrew.room?.phase==='loading'&&runState()?.number===2&&runState().prepared))
-  assert.deepEqual(await both(frozenAmmo),carried,'Each ammo count must survive settlement and loading')
+  await wait(b,()=>!!window.releaseOffice)
+  await both(p=>wait(p,()=>RunCrew.room?.phase==='loading'&&HomeRun.waiting))
+  assert.deepEqual(await both(frozenAmmo),[30,30])
   await b.evaluate(()=>window.releaseOffice())
   await both(p=>playing(p,2))
   await Promise.all([separated(a,others.me),separated(b,me)])
   await checkHeroes(a,b)
-  assert.deepEqual(await both(p=>p.evaluate(()=>[runState().credit,runState().stars,
-    runState().items[6].obj.visible,runState().pickups.every(s=>s.obj.visible)])),[[0,0,true,true],[1,0,true,true]])
-  for(const [i,p] of [a,b].entries()){
-    await wait(p,()=>runState().time>.1)
-    const next=await p.evaluate(()=>[currentBase,runState().score,runState().lives,runState().foes[0].obj.visible,
-      runState().ammo])
-    assert.equal(next[0],'office2')
-    assert.equal(next[1],result.points)
-    assert(next[2]>0&&next[3])
-    assert.equal(next[4],carried[i],'Next stage keeps each player’s exact remaining rounds')
+  await both(p=>wait(p,()=>runState().lives>0&&runState().ammo===30&&runState().stars===0&&!runState().fallen))
+  console.log('PASS ghost contact, respawn, spectator, revived guest, independent ammo through loading')
+  assert.notEqual(await layout(),initial)
+  await victoryWithCarry()
+  async function victoryWithCarry(){
+    await gather(10)
+    await both(p=>wait(p,()=>G.phase==='end'&&G.won&&runState().stars===10))
+    assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[2000,2000])
+    await a.waitForTimeout(900)
+    await tap(a,'runBackRoom')
+    await both(p=>wait(p,()=>RunCrew.room?.phase==='lobby'))
   }
-  console.log('PASS individual 30-round pickups, shot cost, spectator and loading freeze, next-stage carry')
-  const officeGoal=await a.evaluate(()=>runState().arch.position.toArray())
-  const [,secondContact]=await Promise.all([
-    stand(a,officeGoal[0]+.94,officeGoal[1],officeGoal[2]+.88),jumpToFlag(b)
-  ])
-  await both(p=>wait(p,()=>G.phase==='end'&&RunCrew.room?.phase==='result'&&G.won))
-  assert.equal(await a.evaluate(()=>RunCrew.room.winner),others.me)
-  assert.deepEqual(await both(p=>p.evaluate(()=>[RunCrew.room.points,runState().score])),
-    Array.from({length:2},()=>[secondContact,firstContact+secondContact]))
-  await tap(a,'runBackRoom')
-  await both(p=>wait(p,()=>RunCrew.room?.phase==='lobby'&&!HomeRun.active))
   await tap(a,'runLeave')
   await wait(b,()=>RunCrew.room?.people.length===1&&RunCrew.room.host===RunCrew.room.me)
   assert(await b.isDisabled('#runStart'))
@@ -638,12 +451,13 @@ async function test(desk,a,b){
   assert.equal(await b.inputValue('#mpName'),'Guest')
   assert(await b.isHidden('#runCreate'))
   assert.deepEqual(await both(readSolo),solo)
-  console.log('PASS next stage, revived teammate wins, return to waiting room, host succession and cleanup')
+  console.log('PASS next stage, return to waiting room, host succession and cleanup')
   assert.deepEqual(await both(p=>p.evaluate(()=>[localStorage.getItem('homeRun.team.highest'),
     localStorage.getItem('homeRun.team.highest.v7')])),[['14','15'],['14','15']])
 
   // Skipping straight to the final map must not require solo clears, nor
   // unlock anything in the solo save for either the host or their guest.
+  if(previous)await a.evaluate(()=>{const dir=campaignTransport.directory;campaignTransport.directory=()=>({...dir(),runRules:8})})
   await both(coOp)
   await chooseStage(a,1,2)
   await pageTab(a,2).tap()
@@ -663,67 +477,17 @@ async function test(desk,a,b){
   assert.match(await finaleRoom.innerText(),/無限城/)
   await finaleRoom.tap()
   await both(p=>wait(p,()=>RunCrew.room?.people.length===2&&RunCrew.room.level===20))
-  // The inserted course and the former tenth both have 40 HP. Check the
-  // actual scenes as well as the shared battle state on both devices.
-  await tap(a,'runStage')
-  await a.tap('#runStagePicker button[data-course="10"]')
-  await both(p=>wait(p,()=>RunCrew.room?.level===10))
-  await tap(a,'runStart')
-  await both(p=>playing(p,10))
-  await both(async p=>{
-    assert.deepEqual(await p.evaluate(()=>{
-      const r=runState()
-      return [currentBase,r.name,r.boss.name,r.boss.hp,r.arch.visible,r.foes.length,r.items.length,r.pickups.length]
-    }),['chronocat','小叮噹','小叮噹',40,false,12,10,5])
-  })
-  await both(p=>p.evaluate(()=>{for(let i=0;i<10;i++)RunCrew.bossHit()}))
-  await both(p=>wait(p,()=>runState().boss.hp===20&&!runState().arch.visible))
-  await both(p=>p.evaluate(()=>{for(let i=0;i<10;i++)RunCrew.bossHit()}))
-  await both(p=>wait(p,()=>runState().boss.hp===0&&runState().arch.visible))
-  const [cx,cy,cz]=await a.evaluate(()=>runState().arch.position.toArray())
-  await Promise.all([stand(b,cx+.81,cy,cz+.88),jumpToFlag(a)])
-  await both(p=>wait(p,()=>RunCrew.room?.phase==='result'&&G.won))
-  assert.match(await a.innerText('#runNext'),/下一關.*漫威總部/)
-  await tap(a,'runBackRoom')
-  await both(p=>wait(p,()=>RunCrew.room?.phase==='lobby'&&!HomeRun.active))
-  await tap(a,'runStage')
-  await a.tap('#runStagePicker button[data-course="20"]')
-  await both(p=>wait(p,()=>RunCrew.room?.level===20))
-  console.log('PASS 小叮噹 on two phones, shared 40 HP boss, flag unlock and next stage 漫威總部')
   await tap(a,'runStart')
   await both(p=>playing(p,20))
-  assert.deepEqual(await both(p=>p.evaluate(()=>currentBase)),['infinity','infinity'])
-  // Land on opposite edges of the same hidden platform. Only one phone
-  // should receive its extra life, even when the contacts overlap.
-  const parcel=await a.evaluate(()=>{
-    const {obj,y,kind}=runState().bonus
-    if(kind!=='life')throw Error('Expected an extra life here')
-    return {x:obj.position.x,y,z:obj.position.z}
-  })
-  await both(p=>stand(p,parcel.x+(p===a ? .26 : -.26),parcel.y,parcel.z))
-  await both(p=>wait(p,()=>runState().bonus.taken&&!runState().bonus.obj.visible))
-  assert.deepEqual((await both(p=>p.evaluate(()=>runState().lives))).sort(),[3,4])
-  await both(p=>p.evaluate(()=>{
-    const r=runState()
-    if(r.boss.hp!==100||r.arch.visible||!r.foes[2].armored)throw Error('Incorrect finale')
-    r.team.crack(2,1) // retransmission must not instantly kill this ghost
-    r.team.crack(2,1)
-    r.team.bossHit()
-  }))
-  await both(p=>wait(p,()=>runState().foes[2].cracked===2&&runState().foes[2].obj.visible&&runState().boss.hp===98))
-  await a.evaluate(()=>{runState().foes[2].obj.visible=false;RunCrew.kill(2)})
-  await wait(b,()=>!runState().foes[2].obj.visible)
-  await both(p=>p.evaluate(()=>{for(let i=0;i<24;i++)RunCrew.bossHit()}))
-  await both(p=>wait(p,()=>runState().boss.hp===50&&!runState().arch.visible))
-  await both(p=>p.evaluate(()=>{for(let i=0;i<25;i++)RunCrew.bossHit()}))
-  await both(p=>wait(p,()=>runState().boss.hp===0&&runState().arch.visible))
-  console.log('PASS shared armor, exclusive hidden reward and 100 HP boss unlocking the flag on both phones')
-  const [gx,gy,gz]=await a.evaluate(()=>runState().arch.position.toArray())
-  const [,lastContact]=await Promise.all([stand(b,gx+.27,gy,gz-.98),jumpToFlag(a)])
+  const finale=await layout()
+  await both(p=>p.evaluate(()=>{runState().immunity=999}))
+  await gather(8)
+  await both(p=>wait(p,()=>runState().boss?.active))
+  await a.evaluate(()=>RunCrew.bossHit())
+  await both(p=>wait(p,()=>runState().boss.hp===29))
+  await victory()
   await both(async p=>{
     await p.waitForSelector('#runFinale',{state:'visible',timeout:10000})
-    assert.deepEqual(await p.evaluate(()=>[G.phase,G.won,RunCrew.room.phase,RunCrew.room.points,runState().score]),
-      ['end',true,'result',lastContact,lastContact])
     await tap(p,'runFinaleSkip')
     await p.waitForSelector('#runFinale',{state:'detached'})
     assert(await p.isVisible('#runNext'))
@@ -735,15 +499,13 @@ async function test(desk,a,b){
   assert.deepEqual(await both(readSolo),solo)
   await tap(a,'runNext')
   await both(p=>playing(p,1))
-  assert.deepEqual(await both(p=>p.evaluate(()=>[runState().score,!!$('runFinale')])),
-    [[lastContact,false],[lastContact,false]])
-  console.log('PASS co-op finale, independent skips, host-only next round, scores carried and solo saves untouched')
+  assert.notEqual(await layout(),finale)
+  assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[1000,1000])
   await both(async p=>{await tap(p,'configBtn');await tap(p,'menuBack')})
   await wait(desk,()=>pcStatus().online===0&&pcStatus().rooms.length===0)
   assert.deepEqual(await both(readSolo),solo)
-  console.log('PASS direct selection of all 20 stages, final map launch on two phones, no solo progress required')
+  console.log('PASS shared ten-star victory, gated loading, stage 20 boss hit, optional boss and carry to 1-1')
 }
-
 async function run(){
   const errors=[],server=relay(errors)
   let host,browser

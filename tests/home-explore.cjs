@@ -176,8 +176,8 @@ async function run(){
     await p.evaluate(()=>{HomeRun.restart();steps(3);goMenu()})
     await p.tap('#runSolo')
     await p.waitForFunction(()=>window.HomeRun?.active)
-    assert(await p.evaluate(()=>!HomeRun.exploring&&!HomeRun.trial&&!!runState().arch&&$('starGuide').hidden))
-    console.log('PASS original course and controls restored')
+    assert(await p.evaluate(()=>HomeRun.exploring&&!runState().preview&&!HomeRun.trial&&!runState().arch&&!$('starGuide').hidden))
+    console.log('PASS switch from no-save preview to full campaign')
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 }

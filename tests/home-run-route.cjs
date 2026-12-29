@@ -40,7 +40,7 @@ async function run(){
       const frame=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=fn=>fn.name==='animate'?0:frame(fn)
     })
-    await p.goto(base+'index.html?openExternalBrowser=1',{timeout:45000})
+    await p.goto(base+'index.html?openExternalBrowser=1&classicRun=1',{timeout:45000})
     await p.waitForFunction(()=>window.gameReady)
     assert.doesNotMatch(await p.textContent('#runBest'),/過關/)
     await p.tap('nav [data-page="1"]')

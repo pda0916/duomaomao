@@ -42,7 +42,7 @@ async function run(){
       const frame=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=fn=>fn.name==='animate'?0:frame(fn)
     })
-    await p.goto(base+'index.html?openExternalBrowser=1',{timeout:45000})
+    await p.goto(base+'index.html?openExternalBrowser=1&classicRun=1',{timeout:45000})
     await p.waitForFunction(()=>window.gameReady)
     const session=await p.context().newCDPSession(p)
     const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})

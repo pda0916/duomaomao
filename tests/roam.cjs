@@ -1,0 +1,140 @@
+// node tests/roam.cjs — all twenty campaign maps. GPU=1 captures visual checks.
+const assert=require('node:assert/strict')
+const fs=require('node:fs'),path=require('node:path')
+const {chromium}=require('playwright-core')
+const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
+const html=require('./partial-lobby.cjs')()
+  .replaceAll('new THREE.WebGLRenderer(',process.env.GPU?'new THREE.WebGLRenderer(':'new window.NoGpu(')
+
+async function run(){
+  const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader','--mute-audio','--disable-background-networking']})
+  try{
+    const p=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block',
+      viewport:{width:390,height:844},deviceScaleFactor:1,
+      userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Line/14.0.0'})
+    const errors=[]
+    p.on('pageerror',err=>{errors.push(err.message);console.error(err.stack)})
+    p.setDefaultTimeout(15000)
+    await p.route('**/*',r=>{
+      const url=new URL(r.request().url())
+      if(!url.href.startsWith(base))return r.abort()
+      const file=url.pathname.split('/').pop()
+      if(file==='index.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:html})
+      if(file==='home-run.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,file),'utf8').replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')})
+      if(file==='home-run-art.js')return r.fulfill({path:path.join(root,file)})
+      return r.abort()
+    })
+    await p.addInitScript(()=>{
+      localStorage.setItem('hideSeekName','測試小白')
+      localStorage.setItem('homeRun.1',JSON.stringify({won:true,stars:5,seconds:4.5}))
+      localStorage.setItem('hideSeekMaps.v2',JSON.stringify({selected:'office2'}))
+      window.WebSocket=class{constructor(){this.readyState=3}close(){}}
+      window.NoGpu=class{
+        constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}
+        setSize(w,h){this.domElement.width=w;this.domElement.height=h}
+        setPixelRatio(n){this.ratio=n}
+        getPixelRatio(){return this.ratio}
+        render(){}
+      }
+      // Advance the game only when asked. The browser still handles actual touch events and layout.
+      const frame=requestAnimationFrame.bind(window)
+      window.requestAnimationFrame=fn=>fn.name==='animate'?0:frame(fn)
+    })
+    await p.goto(base+'index.html?roam=1',{timeout:45000})
+    await p.waitForFunction(()=>window.gameReady)
+    const shot=async name=>{if(process.env.GPU)await p.screenshot({path:'../../outputs/explore-'+name+'.png',timeout:30000})}
+    await p.waitForSelector('#runSolo',{state:'visible'})
+    assert(await p.isHidden('#runTrial'))
+    await shot('start')
+    await p.tap('#runSolo')
+    await p.waitForFunction(()=>window.HomeRun?.exploring)
+    await p.evaluate(()=>{
+      window.framesFor=(n=1)=>{
+        for(let i=0;i<n;i++){lastT=performance.now()-1000/30;animate()}
+        if(frameErrorShown)throw Error($('err').textContent)
+      }
+      if(renderer.getContext){
+        window.show=renderer.render.bind(renderer)
+        renderer.render=()=>{}
+      }
+      framesFor()
+    })
+    const shots=process.env.GPU
+    for(let n=1;n<=20;n++){
+      const data=await p.evaluate(n=>{
+        const r=runState()
+        function check(ok,s){if(!ok)throw Error(n+' '+s)}
+        check(r.explore&&!r.trial&&!r.preview&&!r.arch&&!HomeRun.nearPole,'mode')
+        check(r.number===n&&currentBase===runSoloData.courses[n][0],'wrong level')
+        check(r.items.length===10&&r.stars===0,'initial stars '+r.stars)
+        check(!r.trail.visible&&r.pickups.length===6,'guide / item count')
+        check(r.foes.length===[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10][n],'patrol count '+r.foes.length)
+        check((!!r.boss)===(n%5===0),'boss')
+        const issue=[]
+        const at=(x,y,z,name)=>{
+          const h=supportHeight(x,z,y+.06,true)
+          if(Math.abs(h-y)>.065||y>playerMaxY()+.01)issue.push([name,x,y,z,h])
+        }
+        for(const [name,x,y,z] of r.spots)at(x,y,z,name)
+        for(const [x,y,z] of [r.checkpoint,...r.ammoSpots,r.chest.position.toArray()])at(x,y,z,'supply')
+        if(n===1){
+          r.time+=15;framesFor()
+          check($('starGuide').classList.contains('guideReady')&&!r.trail.visible,'hint after 15s')
+        }
+        $('starGuide').click()
+        framesFor(2)
+        check(r.trail.visible&&r.turn.every(Number.isFinite),'navigation')
+        return [r.name,r.foes.length,r.target,r.trail.count,issue]
+      },n)
+      console.log(n,JSON.stringify(data))
+      assert.deepEqual(data[4],[],'unreachable surface on map '+n)
+      if(shots&&[1,2,3,5,7,8,10,13,17,20].includes(n)){
+        await p.evaluate(()=>show(scene,camera))
+        await shot('roam'+n)
+      }
+      await p.evaluate(n=>{
+        const r=runState()
+        function check(ok,s){if(!ok)throw Error(n+' '+s)}
+        function stand(x,y,z){playerPos.set(x,y,z);G.grounded=true;G.vy=0;G.climb=false;G.airJump=false;r.immunity=20;r.nextRoute=0;framesFor(2)}
+        if(r.doors){
+          stand(...r.doors[0]);framesFor(22)
+          check(playerPos.distanceTo(new THREE.Vector3(...r.doors[1]))<.15,'shortcut '+playerPos.toArray())
+          framesFor(18)
+          check(r.arrived,'no portal bounce')
+          stand(...r.checkpoint);stand(...r.doors[1]);framesFor(22)
+          check(playerPos.distanceTo(new THREE.Vector3(...r.doors[0]))<.15,'return shortcut')
+        }
+        for(const [i,a] of r.ammoSpots.entries()){
+          stand(...a);check(r.pickups[i].taken,'missing item '+i+' '+a)
+          const kind=r.powerKinds[i],t={shield:10,speed:10,magnet:15,wings:8,freeze:5}[kind]
+          if(t)check(Math.abs(r[kind+'Until']-r.time-t)<.2,'wrong duration '+kind)
+        }
+        check(!r.unarmed&&r.ammo>=60&&r.wingsUntil>r.time,'water / flight')
+        stand(...r.chest.position.toArray());check(r.treasure,'missing chest')
+        // End any timed pickup before testing each star's own contact area.
+        r.time+=16;framesFor(2)
+        for(const i of [6,1,9,3,8,7,0,5,4,2]){
+          const [name,x,y,z]=r.spots[i]
+          if(!r.items[i].taken)stand(x,y,z)
+          check(r.items[i].taken,'missed '+name)
+          if(r.stars>=8&&r.stars<10&&r.boss){
+            check(r.boss.active||r.boss.hp===0,'boss arrival')
+            if(n===10&&r.boss.hp){
+              const lives=r.lives
+              HomeRun.resolveBoss(0)
+              check(!r.boss.active&&r.lives===lives+1,'boss reward')
+            }
+          }
+        }
+        check(r.stars===10&&G.phase==='end'&&G.won&&!$('runNext').hidden,'completion')
+        const record=runSoloData.read(n)
+        check(record.stars===10&&record.roamBest>0&&record.won,'record')
+        if(n<20){$('runNext').click();framesFor(2)}
+        else goMenu()
+      },n)
+    }
+    assert.deepEqual(errors,[])
+    console.log('PASS formal 20-level campaign, route, items, bosses, shared controls, record and progression')
+  }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e.stack.slice(0,1200));process.exitCode=1})

@@ -39,7 +39,13 @@
     function request(){
       retryAt=Date.now()+1500;
       if(!s.challenge)s.link.route(intro);
-      else if(first)transmit(first);
+      else if(first){
+        if(first.prepare){
+          Object.assign(first,first.prepare(net.directory()));
+          delete first.prepare;
+        }
+        transmit(first);
+      }
     }
     function close(reason){
       if(current!==s)return;

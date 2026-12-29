@@ -118,7 +118,7 @@ async function check(browser,width,height){
     f.obj.visible=false
     return [r.lives,!!r.loss]
   })
-  await p.goto(base+'index.html?openExternalBrowser=1',{timeout:45000})
+  await p.goto(base+'index.html?openExternalBrowser=1&classicRun=1',{timeout:45000})
   await open()
   await selected(0)
   const skills=new Set()
