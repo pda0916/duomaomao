@@ -229,14 +229,101 @@ async function main() {
       }finally{await ctx.close()}
       return decoded;
     });
-    assert.equal(narration.length,61,"expected all 61 offline narration clips");
+    assert.equal(narration.length,96,"expected all offline narration clips");
+    assert.equal(narration.filter(id=>id.startsWith("menu")).length,34);
     for(const id of ["hide","wait","seek","incoming","found","caught","battle","kill","down","revive",
-        "minute","overtime","shield","speed","fireUp","invisible","heal","grenades","victory","loss","draw"])
+        "minute","overtime","shield","speed","fireUp","invisible","heal","grenades","throw","victory","loss","draw"])
       assert(narration.includes(id),"missing match narration "+id);
     assert(narration.includes("bump"),"missing hit warning");
     for(const id of ["ten","guideGate","findKeys"])assert(narration.includes(id),"missing portal narration "+id);
     for(let i=1;i<=20;i++)assert(narration.includes("map"+i),"missing narration for map "+i);
-    console.log("PASS fresh offline tab decoded all 61 narration clips including maps 1–20");
+    console.log("PASS fresh offline tab decoded all 96 narration clips including maps 1–20");
+
+    // Drive the real, offline lobby with trusted touch events. Track Web Audio
+    // sources by pack offset so clips of identical length are distinguishable.
+    await fresh.evaluate(()=>{
+      const {audio,clips}=GameAssets.narration;
+      const names=new Map(Object.entries(clips).map(([key,[offset]])=>[offset,key]));
+      const buffers=new WeakMap(),sources=new Set();
+      const log=window.voiceLog={started:[],overlaps:0,active:()=>sources.size};
+      audio.slice=function(start,...args){
+        const part=Blob.prototype.slice.call(this,start,...args);
+        part.arrayBuffer=async function(){
+          const data=await Blob.prototype.arrayBuffer.call(this);
+          buffers.set(data,names.get(start));
+          return data;
+        };
+        return part;
+      };
+      const decode=AudioContext.prototype.decodeAudioData;
+      AudioContext.prototype.decodeAudioData=function(data,...args){
+        const promise=decode.call(this,data,...args),id=buffers.get(data);
+        if(!id)return promise;
+        return promise.then(buffer=>{buffers.set(buffer,id);return buffer});
+      };
+      const start=AudioBufferSourceNode.prototype.start,stop=AudioBufferSourceNode.prototype.stop;
+      AudioBufferSourceNode.prototype.start=function(...args){
+        const id=buffers.get(this.buffer);
+        if(id){
+          if(sources.size)log.overlaps++;
+          sources.add(this);log.started.push(id);
+          this.addEventListener("ended",()=>sources.delete(this));
+        }
+        return start.apply(this,args);
+      };
+      AudioBufferSourceNode.prototype.stop=function(...args){
+        sources.delete(this);return stop.apply(this,args);
+      };
+    });
+    const expectVoice=async(selector,id)=>{
+      const n=await fresh.evaluate(()=>voiceLog.started.length);
+      await fresh.tap(selector,{timeout:6000});
+      await fresh.waitForFunction(n=>voiceLog.started.length>n,n,{timeout:4000});
+      assert.deepEqual(await fresh.evaluate(n=>voiceLog.started.slice(n),n),[id],selector);
+    };
+    const game=name=>'#gameShelf [data-game="'+name+'"]';
+    const tab=n=>'#menuWrap nav [data-page="'+n+'"]';
+    await expectVoice(game("battle")+" svg","menuBattle");
+    await expectVoice(game("hide"),"menuHide");
+    await expectVoice(tab(1),"menuSolo");
+    await expectVoice("#classicMapChange","menuMaps");
+    await expectVoice('#classicMapPicker [data-map="office2"]',"menuMapPick");
+    await expectVoice(game("adventure"),"menuRun");
+    await expectVoice('#runHeroCards [data-hero="3"]',"menuStar");
+    await expectVoice('#runHeroCards [data-hero="0"]',"menuWhite");
+    await expectVoice(tab(2),"menuMaps");
+    await expectVoice(tab(3),"menuRecords");
+    await expectVoice("#mpEmojiBtn","menuEmoji");
+    await expectVoice(tab(0),"menuMulti");
+    await expectVoice(game("hide"),"menuHide");
+    // A rapid second tap must cancel the first hint before decoding it.
+    const recent=await fresh.evaluate(()=>{
+      const n=voiceLog.started.length;
+      MenuNarration.explain($("mpCreate"));
+      MenuNarration.explain($("mpRefreshRooms"));
+      return n;
+    });
+    await fresh.waitForFunction(n=>voiceLog.started.length>n,recent,{timeout:4000});
+    assert.deepEqual(await fresh.evaluate(n=>voiceLog.started.slice(n),recent),["menuRefresh"]);
+    const count=await fresh.evaluate(()=>{
+      $("runVoice").click();
+      document.querySelector('nav [data-page="1"]').click();
+      return voiceLog.started.length;
+    });
+    await fresh.tap(game("battle"));
+    await fresh.waitForTimeout(210);
+    assert.deepEqual(await fresh.evaluate(()=>[voiceLog.started.length,voiceLog.active(),voiceLog.overlaps]),
+      [count,0,0],"voice mute must stop a live clip and suppress new ones");
+    await fresh.evaluate(()=>{$("runVoice").click();$("btnSound").click()});
+    await fresh.tap(game("hide"));
+    await fresh.waitForTimeout(180);
+    assert.equal(await fresh.evaluate(()=>voiceLog.started.length),count,"master mute");
+    await fresh.evaluate(()=>{$("btnSound").click();document.querySelector('nav [data-page="0"]').click()});
+    await fresh.waitForTimeout(180);
+    assert.equal(await fresh.evaluate(()=>voiceLog.started.length),count,"synthetic click must stay silent");
+    await expectVoice(tab(1),"menuSolo");
+    assert.equal(await fresh.evaluate(()=>{mpSetMenuHidden(true);return voiceLog.active()}),0,"leaving the lobby cuts off hints");
+    console.log("PASS offline touch narration for game cards, tabs, maps, heroes, chat, mute and screen changes");
 
     // Exercise the same user gesture, lazy scripts and audio graph as a phone.
     await fresh.evaluate(()=>localStorage.setItem("hideSeekName","旁白測試"));
@@ -296,6 +383,11 @@ async function main() {
         MatchNarration.say("heal");
         await new Promise(res=>setTimeout(res,120));
         observations.push(started.length);
+        MatchNarration.say("throw");
+        for(let i=0;started.length<4&&i<100;i++)await new Promise(res=>setTimeout(res,25));
+        MatchNarration.say("throw");
+        await new Promise(res=>setTimeout(res,100));
+        observations.push(started.length);
         settings();
         observations.push(stopped.length);
         $("resumeGame").click();
@@ -311,7 +403,7 @@ async function main() {
         goMenu();
       }
     });
-    assert.deepEqual(played,[1,1,1,false,1,2,2,3,3,3,3],"opening, shared mute, unmute, cooldown and stale playback");
+    assert.deepEqual(played,[1,1,1,false,1,2,2,3,3,4,4,4],"opening, shared mute, unmute, cooldown and stale playback");
     console.log("PASS offline narration playback, mode switches, mute, priority and late decoding for all three games");
 
     // 確認含版號及不含版號的請求皆拿到原檔。

@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-464" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-465" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-464">
+<meta name="build-version" content="1219-465">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-464","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-465","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-464").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-465").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1677,7 +1677,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-464</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-465</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -22154,9 +22154,10 @@ function soundOutput(ctx,id){return window.DetailAudio?.output(ctx,id)||ctx.dest
 function voiceReady(){
   return soundOn&&runVoiceEnabled()&&!paused&&!document.hidden&&$("options").hidden&&audioCtx?.state==="running";
 }
-function createGameNarrator(audible){
+function createGameNarrator(audible,cancelScheduled){
   let current=null,pending=null;
   function stop(){
+    cancelScheduled?.();
     const source=current?.source;
     current=pending=null;
     if(!source)return;
@@ -22195,7 +22196,7 @@ function createGameNarrator(audible){
 }
 const MatchNarration=window.MatchNarration=(()=>{
   const results=new Set(["victory","loss","draw"]);
-  const announcements=new Set(["hide","wait","seek","incoming","battle","overtime","minute"]);
+  const announcements=new Set(["hide","wait","seek","incoming","battle","overtime","minute","throw"]);
   const history=new Map();
   let opening="",lastSpoken=-Infinity;
   function audible(){
@@ -22221,7 +22222,7 @@ const MatchNarration=window.MatchNarration=(()=>{
       id==="caught"||id==="down"||id==="revive"?2:1;
     if(priority===1&&(now-lastSpoken<4000||now-(history.get(id)??-Infinity)<10000))return;
     if(channel.current){
-      if(priority===1||channel.current.priority>priority)return;
+      if(priority===1||channel.current.priority>priority||(id==="throw"&&channel.current.id===id))return;
       channel.stop();
     }
     lastSpoken=now;
@@ -23260,12 +23261,74 @@ function playMenuTap(){
   o.connect(g);g.connect(soundOutput(ctx,"motion"));
   o.start(t);o.stop(t+.085);
 }
+// The same voice preference and preloaded clips as in-game narration. Only
+// fixed control IDs select audio. Never read nicknames, room names or chat.
+const MenuNarration=(()=>{
+  const games={hide:"menuHide",battle:"menuBattle",adventure:"menuRun"};
+  const tabs=["menuMulti","menuSolo","menuMaps","menuRecords"];
+  const heroes=["menuWhite","menuCat","menuJump","menuStar"];
+  const buttons={
+    mpCreate:"menuCreate",runCreate:"menuCreate",mpRefreshRooms:"menuRefresh",runRefresh:"menuRefresh",
+    mpStart:"menuStart",runStart:"menuStart",mpLeave:"menuLeave",runLeave:"menuLeave",runClose:"menuLeave",
+    runShare:"menuShare",runCopy:"menuShare",mpAvatarBtn:"menuAvatar",mpAvatarRemove:"menuClearAvatar",
+    installHome:"menuInstall",installNow:"menuInstall",installCopy:"menuShare",
+    quickMap:"menuMaps",mpRoomMap:"menuMaps",classicMapChange:"menuMaps",soloMapChange:"menuMaps",runStage:"menuMaps",
+    runContinue:"menuRoute",runFindStep:"menuRoute",runRetry:"menuRefresh",
+    rankRefresh:"menuRefresh",rankPrev:"menuBook",rankNext:"menuBook",
+    mpChatState:"menuVisitors",visitAll:"menuVisitors",visitOnline:"menuVisitors",visitOffline:"menuVisitors",
+    visitPrev:"menuVisitors",visitNext:"menuVisitors",visitSearchBtn:"menuSearch",
+    mpEmojiBtn:"menuEmoji",mpChatSend:"menuSend",mpChatEarlier:"menuChat",mpChatLatest:"menuChat",
+    visitSearchClose:"menuClose",runCancel:"menuClose",installClose:"menuClose",
+    perfectViewerClose:"menuClose",autoJoinHome:"menuClose"
+  };
+  function clip(el){
+    if(el.matches("#gameShelf [data-game]"))return games[el.dataset.game];
+    if(el.matches("nav [data-page]"))return tabs[el.dataset.page];
+    if(el.matches("#runHeroCards [data-hero]"))return heroes[el.dataset.hero];
+    if(el.matches("summary"))return el.parentElement.open?"menuClose":el.closest("#myBook")?"menuBook":"menuRules";
+    if(el.matches(".mpRoomCard"))return el.querySelector('[data-state="watch"]')?"menuWatch":"menuJoin";
+    if(el.matches(".mpEmpty"))return "menuAdd";
+    if(el.matches(".mpBotAvatar,.mpSetSeeker"))return "menuTeam";
+    if(el.matches(".randomMap"))return "menuRoll";
+    if(el.matches("[data-filter]"))return "menuMaps";
+    if(el.matches("[data-map],.mapPick,.fieldChoices [data-course]"))return "menuMapPick";
+    if(el.id==="mpRoomMap"&&!pcManager())return;
+    if(el.id==="mpChatSend"&&!$("mpChatInput").value.trim())return;
+    if(el.matches('[aria-expanded="true"]:is(#classicMapChange,#soloMapChange,#mpChatState,#visitSearchBtn)')||
+       (el.id==="mpRoomMap"&&!$("mpRoomMapPicker").hidden)||
+       (el.id==="mpEmojiBtn"&&!$("mpEmojiPanel").hidden))return "menuClose";
+    return buttons[el.id];
+  }
+  const audible=()=>G.phase==="menu"&&!$("menuWrap").classList.contains("hidden")&&voiceReady();
+  let timer;
+  const channel=createGameNarrator(audible,()=>clearTimeout(timer));
+  function explain(el){
+    const id=clip(el);
+    if(id&&id===channel.current?.id)return;
+    channel.stop();
+    if(!id||!audioCtx||!runVoiceEnabled()||!window.GameAssets?.narration?.clips[id])return;
+    // Let the actual click handler finish (a room may block navigation).
+    // Superseded taps and late decodes must not speak over the next screen.
+    const until=performance.now()+1400,ctx=audioCtx;
+    timer=setTimeout(function announce(){
+      if(ctx!==audioCtx||document.hidden||performance.now()>until)return;
+      // On a first tap the OS can take longer than the debounce to enable audio.
+      if(ctx.state==="suspended"){timer=setTimeout(announce,60);return}
+      if(!audible())return;
+      if(el.dataset.game&&el.dataset.game!==$("menuWrap").dataset.homeGame)return;
+      if(el.dataset.page&&el.dataset.page!==document.querySelector(".homeGrid").dataset.view)return;
+      channel.play({id,until});
+    },75);
+  }
+  return {explain,stop:channel.stop};
+})();
 function menuFeedback(e){
   if(!e.isTrusted||G.phase!=="menu")return;
   const backdrop=e.target===$("perfectViewer");
   const el=backdrop?e.target:e.target.closest('button,a.mpRoomCard,[role="button"],summary,select,input[type="text"],input[type="search"]');
   if(!el||el.matches(':disabled,[aria-disabled="true"]'))return;
   if(soundOn)try{playMenuTap()}catch(_){}
+  if(soundOn&&e.type==="click")MenuNarration.explain(el);
   try{navigator.vibrate?.(14)}catch(_){}
   if(backdrop||!el.animate)return;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -23282,6 +23345,7 @@ menuRoot.addEventListener("keydown",e=>{
 },true);
 $("autoJoinHome").addEventListener("click",menuFeedback,true);
 $("perfectViewer").addEventListener("click",menuFeedback,true);
+for(const id of ["runPicker","runReady"])$(id).addEventListener("click",menuFeedback,true);
 
 function pausePageMusic(){
   stopCombatAudio();stopMapBgm();
@@ -24366,6 +24430,7 @@ function inputVector(){
 /* ================= 模式流程 ================= */
 function resetCommon(){
   $("netDebugHud").hidden=true;
+  MenuNarration.stop();
   MatchNarration.reset();
   window.MapIntro?.stop();
   window.DetailAudio?.reset();
@@ -25101,7 +25166,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-464";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-465";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -29314,7 +29379,7 @@ function mpLobbyRefresh(){
   mpRenderRoomList();mpChatUpdateState();pcIndicator();mpChatSync();
 }
 function mpSetMenuHidden(hidden){
-  if(hidden)closeSoloMaps();
+  if(hidden){MenuNarration.stop();closeSoloMaps()}
   $("menuWrap").classList.toggle("hidden",hidden);
   if(mpLobbyPaused===hidden)return;
   mpLobbyPaused=hidden;
@@ -30494,7 +30559,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-464）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-465）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -34739,7 +34804,10 @@ function addGrenade(msg){
   model.position.copy(path.origin);scene.add(model);
   const g={by,ghost:mpIsSeekerId(by),time,path,model,zone:grenadeZone(path,false)};
   grenadeWarning(g);duel.bombs.push(g);
-  if(by===mp.myId)combatSound("pass",null,.19,.72);
+  if(by===mp.myId){
+    combatSound("pass",null,.19,.72);
+    MatchNarration.say("throw");
+  }
 }
 function hostGrenade(id,request){
   if(!mp.isHost||!duelReady()||!duel.hp[id]||!grenadeLeft(id)||request.at!==duel.at)return;
@@ -38255,16 +38323,16 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-464" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-464" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-464" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-464" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-464">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-464" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-464" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-464" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-465" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-465" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-465" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-465" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-465">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-465" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-465" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-465" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-464" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-465" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -38273,7 +38341,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-464";
+  var BUILD="1219-465";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
