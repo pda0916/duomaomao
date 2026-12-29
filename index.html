@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-476" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-477" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-476">
+<meta name="build-version" content="1219-477">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-476","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-477","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-476").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-477").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1682,7 +1682,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-476</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-477</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -7813,198 +7813,6 @@ const playExtents={
   mugen:[12.5,15.5], chronocat:[10,19]
 };
 var MAP_BOUNDS=Object.fromEntries(Object.entries(mapArtBounds).map(([id,[,,h]])=>[id,[...playExtents[id],h]]));
-// 外圈以實際公尺配置。中央保留原本路線，兩邊留平路，角色可在外側連跳或從內側繞行。
-// 每段為第一個落點 [x,z]、行進方向 [dx,dz]、各跳台高度。正反向都不要求連跳。
-const parkourWings={
-  home:["客廳軟墊","pad",0x337976,0xffcf77,[
-    [-4.49,-5.6,0,1.62,[.32,.69,1.07,.68]], [4.47,5.65,0,-1.58,[.38,.76,1.14,.74,.38]]]],
-  office2:["檔案櫃","case",0x316986,0x85dfce,[
-    [-8.39,3.58,0,-1.66,[.35,.74,1.13,.78,.39]], [8.38,-3.66,0,1.78,[.42,.81,1.18,.82,.44]],
-    [-5.93,6.13,1.64,0,[.42,.82,.44]]]],
-  vale:["道館練習台","pad",0x25589d,0xffcf4e,[
-    [-17.65,-8.6,0,1.81,[.32,.7,1.08,.65,.32]], [17.65,8.6,0,-1.81,[.32,.7,1.08,.65,.32]],
-    [-12.2,13.78,1.88,0,[.44,.84,1.24,.88]], [12.2,-13.78,-1.88,0,[.44,.84,1.24,.88]]]],
-  marvelhq:["總部訓練台","tech",0x243971,0x64e6ff,[
-    [-12.34,-3.62,0,1.67,[.4,.79,1.17,.83,.45]], [12.34,4.87,0,-1.68,[.4,.79,1.18,.83,.45]],
-    [8.87,9.35,-1.73,0,[.44,.83,.44]]]],
-  marvelcity:["街角護欄","case",0x394761,0xffb136,[
-    [-12.38,-8,0,1.68,[.39,.79,1.19,.85]], [12.38,5.73,0,-1.65,[.38,.75,1.13,.76]],
-    [7.7,-9.37,-1.7,0,[.41,.8,1.2]], [-8.55,9.34,1.68,0,[.41,.8,.41]]]],
-  marvelspace:["星艦能源艙","tech",0x333767,0x54f3fc,[
-    [-12.35,6.48,0,-1.8,[.36,.74,1.1,.74,.38]], [12.35,-6.48,0,1.8,[.36,.74,1.1,.74,.38]],
-    [8.85,9.4,-1.82,0,[.42,.81,.42]], [-8.85,-9.4,1.82,0,[.42,.81,.42]]]],
-  yangmei:["夜市貨箱","crate",0x973b42,0xffdc81,[
-    [-9.33,-6.81,0,1.78,[.32,.71,1.11,.78]], [9.33,6.81,0,-1.78,[.32,.71,1.11,.78]],
-    [7.24,11.34,-1.86,0,[.43,.83,.45]], [-7.24,-11.34,1.86,0,[.43,.83,.45]]]],
-  onepiece:["甲板木箱","crate",0xa45b30,0xffd475,[
-    [-12.22,-5.63,0,1.75,[.4,.78,1.16,.78,.4]], [12.22,5.63,0,-1.75,[.4,.78,1.16,.78,.4]],
-    [-9.2,9.25,1.73,0,[.39,.78,.39]], [9.2,-9.25,-1.73,0,[.39,.78,.39]]]],
-  infinity:["漆木踏台","wood",0x732538,0xffc163,[
-    [-12.26,1.25,0,1.69,[.4,.8,1.2,.86]], [12.26,6.56,0,-1.69,[.4,.8,1.2,.86]],
-    [-8.5,9.23,1.83,0,[.42,.8,.42]], [8.5,9.23,-1.83,0,[.42,.8,.42]]]],
-  budokai:["擂台軟墊","pad",0xb93424,0xffd175,[
-    [-11.33,6.84,0,-1.86,[.41,.81,1.21,.81,.4]], [11.33,-6.84,0,1.86,[.41,.81,1.21,.81,.4]],
-    [7.2,11.41,-1.71,0,[.38,.78,.38]], [-7.2,-11.41,1.71,0,[.38,.78,.38]]]],
-  sanctuary:["雲海石階","stone",0xaf9782,0xffdf95,[
-    [-10.32,-3.4,0,1.67,[.4,.78,1.17,.83,.44]], [10.32,6.85,0,-1.67,[.4,.78,1.17,.83,.44]],
-    [-7.45,11.3,1.73,0,[.42,.8,.42]]]],
-  hunter:["拍賣藏箱","case",0x452456,0xf5b974,[
-    [-11.38,-1.62,0,1.84,[.32,.72,1.12,.72,.32]], [11.4,9.35,0,-1.84,[.32,.72,1.12,.72,.32]],
-    [-8.4,13.1,1.76,0,[.4,.78,.4]], [8.4,13.1,-1.76,0,[.4,.78,.4]]]],
-  mugen:["月台行李箱","case",0x6e3929,0xe4aa58,[
-    [-11.4,-10.7,0,1.83,[.38,.78,1.18,.8,.42]], [11.4,10.7,0,-1.83,[.38,.78,1.18,.8,.42]],
-    [-11.4,9.2,0,-1.72,[.42,.81,.42]], [11.4,-9.2,0,1.72,[.42,.81,.42]]]],
-  chronocat:["玩具踏墊","pad",0x2273ae,0xffdc56,[
-    [-8.76,-15.68,0,1.82,[.34,.73,1.12,.73,.34]], [8.76,15.68,0,-1.82,[.34,.73,1.12,.73,.34]],
-    [-8.76,12.3,0,-1.73,[.4,.8,1.2,.8,.4]], [8.76,-12.3,0,1.73,[.4,.8,1.2,.8,.4]]]]
-};
-const fieldWings={
-  harbor:["倉庫工具箱","case",0x42586a,0xffa229],
-  bunker:["迴廊能源櫃","tech",0x273943,0x51faff],
-  taipei:["巷口貨箱","case",0x1e6379,0xffcb59],
-  canyon:["古城砂岩","stone",0xc7884d,0xffe6a4],
-  market:["小鎮木箱","crate",0x965539,0xfaca86],
-  park:["遺跡石台","stone",0x547060,0xe4d298]
-};
-// 對戰地圖的外側掩體採中心對稱配置，兩邊的復活走道保持淨空。
-for(const [id,style] of Object.entries(fieldWings)){
-  const n={harbor:0,bunker:1,taipei:2,canyon:3,market:4,park:5}[id];
-  const dir=n%2?-1:1,runs=[];
-  for(const k of [-1,1]){
-    runs.push([17.58*k,(-9+n*.62)*dir*k,0,1.92*dir*k,[.4,.8,1.2,.81,.42]]);
-    runs.push([17.28*k,(8.6-n*.41)*dir*k,0,-1.77*dir*k,[.4,.79,.4]]);
-    runs.push([-k*(13.21-n*.29),13.66*dir*k,1.88*k,0,[.4,.8,1.2,.81,.42]]);
-  }
-  parkourWings[id]=[...style,runs];
-}
-function wingBlocks(id){
-  if(id==="taipei"&&capitalTrial())return [];
-  const [label,,,,runs]=parkourWings[id],size=fieldWings[id]?1.28:1.12;
-  return runs.flatMap(([x,z,dx,dz,heights])=>heights.map((h,i)=>({
-    x:x+i*dx,z:z+i*dz,h,size,label
-  })));
-}
-function wingCollisions(id){
-  const pieces=[];
-  for(const {x,z,h,size,label} of wingBlocks(id)){
-    const r=size/2;
-    const box={minX:x-r,maxX:x+r,minZ:z-r,maxZ:z+r,minY:0,maxY:h,standable:true,impactLabel:label,wing:true};
-    pieces.push(box);MESH_COLLIDERS.push(box);
-  }
-  // Colliders for legacy search lanes are cached by the map. Only append to
-  // this round's working copy, never to the stored list on every restart.
-  colliders=colliders.concat(pieces);
-}
-// Primary floor art includes painted contact shadows. Give the new lanes their
-// own material rather than stretching those shadows under the wrong objects.
-function wingFloor(W){
-  const palette={
-    home:["#c08859","#e7bd8c","#946040","#fff4c1"],
-    office2:["#7b8e9a","#9cabb3","#485b72","#9bede4"],
-    marvelhq:["#365279","#49749a","#102745","#ffd878"],
-    marvelspace:["#25364c","#374d66","#131f39","#56e8fc"],
-    marvelcity:["#8794a1","#a8b2ba","#485564","#ecead0"],
-    yangmei:["#353654","#494865","#191c32","#ffbb77"]
-  }[W.id];
-  if(!palette)return;
-  const [base,light,trim,line]=palette,[x,z]=mapArtBounds[W.id];
-  const rim=W.id.startsWith("marvel")?.2:0;
-  addGalleryBorder(W,x+rim,z+rim,.69,(c,w,h)=>{
-    const wood=W.id==="home",step=wood?48:96;
-    c.fillStyle=trim;c.fillRect(0,0,w,h);
-    for(let j=0;j<h/step;j++){
-      const y=j*step;
-      for(let i=-1;i<4;i++){
-        const a=wood?256:128,u=i*a+(j%2?a/2:0);
-        c.fillStyle=(i+j)%2?light:base;c.fillRect(u+1,y+1,a-2,step-2);
-        c.fillStyle="#ffffff30";c.fillRect(u+2,y+1,a-4,2);
-        c.fillStyle="#100f1b30";c.fillRect(u+1,y+step-3,a-2,2);
-        if(wood)for(let k=0;k<17;k++){
-          c.fillStyle=k%2?"#89572430":"#fffced20";
-          c.fillRect(u+4+(k*91+j*33)%96,y+4+(k*17)%40,50+k*5,1);
-        }
-      }
-    }
-    for(const v of [0,h-15]){
-      c.fillStyle=trim;c.fillRect(0,v,w,15);
-      c.fillStyle=line;c.fillRect(0,v+5,w,4);
-    }
-    const edge=c.createLinearGradient(0,0,0,90);
-    edge.addColorStop(0,"#10092166");edge.addColorStop(1,"#10092100");
-    c.fillStyle=edge;c.fillRect(0,0,w,90);
-  });
-}
-function wingArt(W){
-  const blocks=wingBlocks(W.id);
-  if(!blocks.length)return;
-  const [name,kind,base,accent,runs]=parkourWings[W.id];
-  const color=hex=>"#"+hex.toString(16).padStart(6,"0");
-  const wood=kind==="wood"||kind==="crate",pad=kind==="pad",stone=kind==="stone";
-  // Atlas: upper half is the landing face, lower half the four sides.
-  const map=canvasTex(256,512,c=>{
-    c.fillStyle=color(base);c.fillRect(0,0,256,512);
-    for(let j=0;j<2;j++){
-      c.save();c.translate(0,j*256);
-      const g=c.createLinearGradient(0,0,0,256);
-      g.addColorStop(0,"#ffffff36");g.addColorStop(.12,"#ffffff0f");g.addColorStop(1,j?"#09082560":"#0f0d231f");
-      c.fillStyle=g;c.fillRect(0,0,256,256);
-      if(wood||stone){
-        for(let i=0;i<5;i++){
-          c.fillStyle="#190b1470";c.fillRect(0,i*52,256,3);
-          c.fillStyle="#ffefc448";c.fillRect(0,i*52+3,256,2);
-          if(stone)c.fillRect(60+i%2*131,i*52,3,52);
-        }
-        for(let i=0;i<230;i++){
-          c.fillStyle=i%2?"#14030822":"#ffeeb026";
-          c.fillRect(i*67%256,(i*47+i*i)%254,stone?3:36,2);
-        }
-      }
-      c.lineWidth=wood?16:8;c.strokeStyle="#160f2250";c.strokeRect(12,12,232,232);
-      c.lineWidth=wood?10:5;c.strokeStyle=color(accent);
-      if(pad)c.setLineDash([7,4]);
-      c.strokeRect(14,14,228,228);c.setLineDash([]);
-      if(kind==="crate"&&j){
-        c.beginPath();c.moveTo(20,20);c.lineTo(236,236);c.moveTo(20,236);c.lineTo(236,20);c.stroke();
-      }else if(j&&kind==="case"){
-        for(const x of [35,198]){
-          c.fillStyle="#232334";c.fillRect(x,0,23,256);
-          c.fillStyle=color(accent);c.fillRect(x-4,46,31,43);c.fillRect(x-4,178,31,20);
-        }
-        c.fillStyle="#121b2b";c.fillRect(87,75,82,44);c.fillStyle="#e0d2b0";c.fillRect(93,84,70,10);
-      }else if(kind==="tech"){
-        c.lineWidth=7;c.beginPath();c.moveTo(16,66);c.lineTo(55,66);c.lineTo(82,39);c.lineTo(172,39);c.lineTo(199,66);c.lineTo(240,66);c.stroke();
-        if(j)for(let k=0;k<6;k++)c.strokeRect(70+21*k,136,7,34);
-      }
-      if(!j){
-        c.translate(128,128);c.rotate(Math.PI/4);
-        c.lineWidth=5;c.strokeRect(-35,-35,70,70);
-        c.fillStyle=color(accent);c.fillRect(-19,-19,38,38);
-      }
-      c.restore();
-    }
-  });
-  map.anisotropy=4;
-  const material=mat(0xffffff,wood||pad||stone?.79:.49,{map});
-  const geom=new THREE.BoxGeometry(1,1,1),uv=geom.attributes.uv;
-  for(let i=0;i<uv.count;i++){
-    const top=geom.attributes.normal.getY(i)>.9;
-    uv.setXY(i,.008+uv.getX(i)*.984,(top?.508:.008)+uv.getY(i)*.484);
-  }
-  // One draw per run, shared texture and geometry. Keep the runs independent
-  // for culling and camera fading. Collision is also available without WebGL.
-  let cursor=0;
-  const transform=new THREE.Matrix4();
-  for(const [,,,,heights] of runs){
-    const row=new THREE.InstancedMesh(geom,material,heights.length);
-    row.name=name;row.userData.wing=true;
-    row.castShadow=row.receiveShadow=true;
-    for(let i=0;i<heights.length;i++){
-      const {x,z,h,size}=blocks[cursor++];
-      row.setMatrixAt(i,transform.makeScale(size,h,size).setPosition(x,h/2,z));
-    }
-    W.root.add(row);
-  }
-}
 function hideSecs(){ return window.Chapter?.home?window.Chapter.prep:30; }    /* 躲藏 30 秒（所有地圖） */
 function seekSecs(){ return window.Chapter?.home?45:180; }  /* 鬼找人 180 秒（所有地圖） */
 function mapSpeedMul(){ if(currentBase==="vale"||battleOnly(currentBase))return 1.7; if(currentBase==="chronocat"&&!window.HomeRun?.active)return 1.45; if(currentBase==="onepiece"||currentBase==="infinity"||currentBase==="budokai"||currentBase==="sanctuary"||currentBase==="hunter"||currentBase==="mugen")return 1.45; if(currentBase==="yangmei")return 1.35; if(currentBase==="marvelhq"||currentBase==="marvelcity"||currentBase==="marvelspace")return 1.45; if(currentBase==="office2")return 1.25; return 1; }
@@ -8585,7 +8393,7 @@ const ChronoArt=(()=>{
   }
 
   // 時光奇旅 B 區。下半圈留下管壁，攝影機進入時只淡出遮擋視線的上半圈和頂管。
-  function pipePark(wing=0){
+  function pipePark(wing=0,sideShift=0){
     const park=new T.Group(),k=kit(),roof=kit(),sides=[-1,1];
     const tau=2*pi,wood=0x945633,ash=0x624032,linen=0xffedbe;
     let state=431;
@@ -8685,24 +8493,24 @@ const ChronoArt=(()=>{
       house(s,9.11,3.69,s<0?0x426487:0xbd4f37,0xfbdca5);
     }
     function tree(s,z,scale,swing){
-      const x=6.1*s;
+      const x=(6.1+sideShift)*s;
       rod(ash,[x,0,z],[x+.132*s,2.63*scale,z],.302,.144);
       for(const e of sides){
         rod(wood,[x,.296,z],[x-.434*s,0,z+e*.35],.18,.068);
         rod(wood,[x,1.665*scale,z],[x-.42*s,2.887*scale,z+e*.892],.127,.069);
       }
       if(swing){
-        rod(wood,[x,2.48,z],[4.072,2.798,z],.143,.089);
-        rod(wood,[5.21,2.62,z],[4.73,3.243,z+.21],.102,.067);
+        rod(wood,[x,2.48,z],[4.072+sideShift,2.798,z],.143,.089);
+        rod(wood,[5.21+sideShift,2.62,z],[4.73+sideShift,3.243,z+.21],.102,.067);
         for(const e of sides){
-          const xx=4.776+e*.214;
+          const xx=4.776+sideShift+e*.214;
           rod(0xf4bc62,[xx,2.816-e*.04,z],[xx,1.508,z],.029);
           k.cylinder(0xf8d286,xx,1.516,z,.048,.141,8);
         }
-        k.add(new T.TorusGeometry(.451,.129,8,24),0x293349,4.776,1.084,z);
+        k.add(new T.TorusGeometry(.451,.129,8,24),0x293349,4.776+sideShift,1.084,z);
         for(let j=0;j<18;j++){
           const a=j*tau/18;
-          k.add(new T.BoxGeometry(.064,.068,.163).rotateZ(-a),0x404b61,4.776+.56*Math.sin(a),1.084+.56*Math.cos(a),z);
+          k.add(new T.BoxGeometry(.064,.068,.163).rotateZ(-a),0x404b61,4.776+sideShift+.56*Math.sin(a),1.084+.56*Math.cos(a),z);
         }
       }
       for(let i=0;i<8;i++){
@@ -8831,7 +8639,7 @@ const ChronoArt=(()=>{
     return lintel;
   }
 
-  function chronoStudy(group,opening,wing=0){
+  function chronoStudy(group,opening,wing=0,sideShift=0){
     const k=kit(),{box,cylinder,add}=k;
     const wood=0xbd6937,birch=0xffc474,teak=0x934327,cream=0xffefc0,sky=0x71cffd;
     // Woven mats, dark borders, a chair under the green book and a pull-out
@@ -8875,7 +8683,7 @@ const ChronoArt=(()=>{
     }
     spiral.add(new THREE.TorusGeometry(1,.042,6,48).rotateX(-Math.PI/2),0x58eeff,0,.034,0);
     spiral.finish(portal,false);portal.position.set(0,2.14,16.65);group.add(portal);
-    // Move the study walls and curtains together. Book stacks stay on the course.
+    // Move windows and side stacks as units, leaving the two storybook steps in place.
     const inset=wing?wing+.72:0;
     for(const s of [-1,1]){
       box(cream,s*(7.27+inset),4,19.6,.31,8,17.66);
@@ -8891,7 +8699,7 @@ const ChronoArt=(()=>{
       for(const z of [13.95,18.69,23.5]){
         for(let j=0;j<4;j++){
           const b=book(2.12,.49,2.6,[0xff5452,0x00a388,0xffaa21,0x2797ca][j]);
-          b.position.set(s*5.05,j*.49,z);b.rotation.y=s*.05*(j-2);group.add(b);
+          b.position.set(s*(5.05+sideShift),j*.49,z);b.rotation.y=s*.05*(j-2);group.add(b);
         }
       }
     }
@@ -8994,17 +8802,17 @@ const ChronoArt=(()=>{
 // lane on both sides. No adventure checkpoints or combat logic in this world.
 function buildChronoPark(){
   const W=createWorld("chronocat"),r=W.root,A=ChronoArt;
-  const [rx]=MAP_BOUNDS[W.id],wing=rx-6.88;
+  const [rx,rz]=MAP_BOUNDS[W.id],wing=rx-6.88,sideShift=Math.min(2,wing);
   const {B,C,part}=displayParts(),solid=W.colliderGroup=new THREE.Group();
   r.add(solid);
-  const floor=stationSurface("floor",()=>canvasTex(768,2048,(ctx,w,h)=>{
+  const floor=stationSurface("floor",()=>canvasTex(Math.round(768*rx/6.88),2048,(ctx,w,h)=>{
     // The study's mats and the park lawn are separate meshes. Draw the
     // tunnel's observatory floor and the trim along the south wall here.
     const gradient=ctx.createLinearGradient(0,0,0,h);
     for(const [v,c] of [[0,"#151741"],[.195,"#20419a"],[.215,"#4098ae"],[.222,"#90c459"],[.61,"#97cb62"],[.62,"#eed694"],[1,"#cb8859"]])gradient.addColorStop(v,c);
     ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
     ctx.strokeStyle="#3b73bd";ctx.lineWidth=2;
-    for(let y=0;y<=420;y+=60)for(let x=0;x<w;x+=64)ctx.strokeRect(x,y,64,60);
+    for(let y=0;y<=420;y+=60)for(let x=w/2%64-64;x<w;x+=64)ctx.strokeRect(x,y,64,60);
     ctx.translate(w/2,224);
     for(const radius of [147,158,296,307,357]){
       ctx.strokeStyle=radius===158?"#f6b53f":"#49cce5";ctx.lineWidth=3;
@@ -9015,17 +8823,16 @@ function buildChronoPark(){
       ctx.fillRect(-2,165,4,j%5?9:23);
     }
   }));
-  part(r,0,-.03,0,"Plane",[13.76,38],floor).rotation.x=-Math.PI/2;
-  stationApron(W,6.88,19,["#092e68","#154795","#2256a8","#53e0ef","#ffe681"],-.03);
+  part(r,0,-.03,0,"Plane",[2*rx,2*rz],floor).rotation.x=-Math.PI/2;
   // Merged visual batches contain openings. Use simple local boxes for
   // furniture and the curved wall segments, never the whole batch AABB.
   const shell=W.chronoShell=new THREE.Group();
   const box=(x,z,b,h,w,d)=>B(shell,x,b+h/2,z,w,h,d,0x888888);
-  const shift=-7.25,study=new THREE.Group(),park=A.pipePark(wing),tunnel=new THREE.Group();
+  const shift=-7.25,study=new THREE.Group(),park=A.pipePark(wing,sideShift),tunnel=new THREE.Group();
   r.add(study,park,tunnel);
   study.position.z=park.position.z=shift;
   // Open towards the yard so the door clears the stand on the desk.
-  const {portal}=A.chronoStudy(study,Math.PI/2,wing);
+  const {portal}=A.chronoStudy(study,Math.PI/2,wing,sideShift);
   portal.userData.animated=true;
   // Keep the lower arcs outside both paths even at floor level.
   const gears=A.chronoTunnel(tunnel,Math.hypot(rx+.5,4.4)-5.6);
@@ -9068,7 +8875,7 @@ function buildChronoPark(){
   box(0,11.9,0,.215,1.54,1.54);
   for(const s of [-1,1]){
     for(const z of [4.20,7.75])box(s*3.78,z,0,2.29,.43,.43);
-    for(const z of [6.7,11.44,16.25])box(s*5.05,z,0,1.96,2.13,2.6);
+    for(const z of [6.7,11.44,16.25])box(s*(5.05+sideShift),z,0,1.96,2.13,2.6);
     box(s*1.28,4.25,2.62,3.82,.23,.32);
     stair(s*2.77,12.47,-1,15,2.62/15,.28,1.55,wood);
     // Leave a level landing between the left flight and the pipe stairs.
@@ -9107,7 +8914,7 @@ function buildChronoPark(){
     }
   }
   box(-1.5,-4,0,1.1,6,4.16);
-  for(const [x,z] of [[6.1,-.28],[6.1,-9.13],[-6.1,1.127],[-6.1,-6.142]])box(x,z,0,3.1,.5,.5);
+  for(const [x,z] of [[6.1,-.28],[6.1,-9.13],[-6.1,1.127],[-6.1,-6.142]])box(x+Math.sign(x)*sideShift,z,0,3.1,.5,.5);
   box(-5.25,-1.27,0,.97,1.53,1.28);
   // Split the time chamber into a central clock and two flanking lanes.
   const dial=(x,z,radius,y)=>{
@@ -9160,48 +8967,6 @@ function buildChronoPark(){
 }
 
 
-// New perimeter only. Preserve the original floor UVs, lighting, and stair
-// coordinates. One tiled mesh surrounds the centre without coplanar faces.
-function stationApron(W,halfX,halfZ,[grout,base,light,trim,inlay],y=0){
-  const [rx,rz]=MAP_BOUNDS[W.id];
-  if(rx<=halfX&&rz<=halfZ)return;
-  const tex=canvasTex(256,256,c=>{
-    c.fillStyle=grout;c.fillRect(0,0,256,256);
-    for(let i=0;i<4;i++)for(let j=0;j<4;j++){
-      const u=i*64,v=j*64;
-      c.fillStyle=light;c.fillRect(u+1,v+1,62,62);
-      c.fillStyle=(i+j)%2?base:light;c.fillRect(u+2,v+2,61,61);
-      c.fillStyle="#20162518";c.fillRect(u+2,v+61,61,2);
-    }
-    for(const x of [64,192])for(const z of [64,192]){
-      c.save();c.translate(x,z);c.rotate(Math.PI/4);
-      c.fillStyle=trim;c.fillRect(-7,-7,14,14);
-      c.fillStyle=inlay;c.fillRect(-4,-4,8,8);
-      c.restore();
-    }
-  });
-  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-  tex.userData.groundSurface=true;
-  const xyz=[],uv=[],idx=[];
-  function strip(x0,x1,z0,z1){
-    if(x1<=x0||z1<=z0)return;
-    const i=xyz.length/3;
-    for(const [x,z] of [[x0,z0],[x0,z1],[x1,z1],[x1,z0]]){
-      xyz.push(x,y,z);uv.push(x/3.2,-z/3.2);
-    }
-    idx.push(i,i+1,i+2,i,i+2,i+3);
-  }
-  strip(-rx,-halfX,-rz,rz);strip(halfX,rx,-rz,rz);
-  strip(-halfX,halfX,-rz,-halfZ);strip(-halfX,halfX,halfZ,rz);
-  const geo=new THREE.BufferGeometry();
-  geo.setAttribute("position",new THREE.Float32BufferAttribute(xyz,3));
-  geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
-  geo.setIndex(idx);geo.computeVertexNormals();
-  const walk=new THREE.Mesh(geo,mat(0xffffff,.8,{map:tex}));
-  walk.receiveShadow=walk.userData.noCollider=true;
-  W.root.add(walk);
-}
-
 function displayParts(){
   const shapes=new Map(),paints=new Map(),gold=0xffbb32;
   function part(g,x,y,z,type,args,color){
@@ -9238,18 +9003,20 @@ function martialCourt(W,skyTemple){
   root.add(solid);
   const ivory=0xffefd8,red=0xc82f32,gold=0xffbb32,bronze=0x8c4324;
   const {B,C,E,part,paints}=displayParts();
-  function tile(n,light,dark,ring){
-    return canvasTex(1024,1024,(c,w)=>{
-      const size=w/n;
-      for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+  function tile(n,light,dark,ring,sx=1,sz=1){
+    // Preserve the original grout spacing. Extend the same grid past every edge.
+    return canvasTex(Math.round(1024*sx),Math.round(1024*sz),(c,w,h)=>{
+      const size=1024/n,dx=Math.ceil((w-1024)/(2*size)),dz=Math.ceil((h-1024)/(2*size));
+      c.translate((w-1024)/2,(h-1024)/2);
+      for(let i=-dx;i<n+dx;i++)for(let j=-dz;j<n+dz;j++){
         const x=i*size,y=j*size;
         c.fillStyle="#ac928c";c.fillRect(x,y,size+1,size+1);
         c.fillStyle="#fff9ed";c.fillRect(x+1,y+1,size-1,size-1);
-        c.fillStyle=(i*13+j*23+i*j)%7<2?dark:light;
+        c.fillStyle=((i*13+j*23+i*j)%7+7)%7<2?dark:light;
         c.fillRect(x+2,y+2,size-2,size-2);
       }
       if(ring){
-        c.translate(w/2,w/2);c.strokeStyle="#cc8535";c.lineWidth=6;
+        c.translate(512,512);c.strokeStyle="#cc8535";c.lineWidth=6;
         for(let i=0;i<12;i++){
           c.rotate(Math.PI/6);c.beginPath();c.moveTo(72,0);c.lineTo(249,0);c.stroke();
         }
@@ -9260,16 +9027,9 @@ function martialCourt(W,skyTemple){
       }
     });
   }
-  const [rx,rz]=MAP_BOUNDS[W.id],coreX=skyTemple?9:10,paving=stationSurface("floor",()=>tile(30,skyTemple?"#fff2ef":"#edcfac",skyTemple?"#f1dee3":"#dfbb99",skyTemple));
-  const floor=part(root,0,0,0,"Plane",[coreX*2,20],paving);
-  stationApron(W,coreX,10,skyTemple?
-    ["#ac8281","#e9d4d5","#fff3eb","#d48135","#ffc858"]:
-    ["#a46c44","#e7bb8f","#f5d6a8","#c43536","#ffe39b"]);
-  // Gilded seams between the arena and the outer walkway.
-  for(const side of [-1,1]){
-    B(root,side*coreX,.004,0,.068,.008,2*rz,gold);
-    B(root,0,.004,side*10,coreX*2-.068,.008,.068,gold);
-  }
+  const [rx,rz]=MAP_BOUNDS[W.id],coreX=skyTemple?9:10;
+  const paving=stationSurface("floor",()=>tile(30,skyTemple?"#fff2ef":"#edcfac",skyTemple?"#f1dee3":"#dfbb99",skyTemple,rx/coreX,rz/10));
+  const floor=part(root,0,0,0,"Plane",[rx*2,rz*2],paving);
   floor.rotation.x=-Math.PI/2;floor.castShadow=false;
   function garden(id,x,z,tree,y=0){
     const g=W.landmark(id,tree?"翠柏花台":"灌木花圃",x,z,1.72,.88,y+.62,[0,z>0?-1:1],["#629549","#234e41","#b3c847","#fff0c1"]);
@@ -9534,7 +9294,7 @@ function buildBudokai(){
     hill.castShadow=false;hill.userData.scenery=true;
     E(root,x*.84,-.65,z*.84,2.8,.53,2.5,0xffd082,9).castShadow=false;
   }
-  B(root,0,-.38,0,2*rx+.4,.75,2*rz+.4,0xd9a574);
+  B(root,0,-.42,0,2*rx+.4,.75,2*rz+.4,0xd9a574);
   // 擂台四邊皆可步行，台面上的格線不產生額外碰撞。
   B(solid,0,.085,0,8.1,.17,8.1,0xaf3032);
   B(solid,0,.255,0,7.45,.17,7.45,red);
@@ -9647,10 +9407,10 @@ function buildBudokai(){
   }
   roof(0,2.29,9.6,4.47,1.55,.71);
   jewel(2.88,6.1);
-  fighter("goku","孫悟空",-5.08,-4.72,0,.43,1.12);
-  fighter("vegeta","貝吉塔",5.08,-4.72,0,-.43,1.06);
-  fighter("krillin","克林",-4.83,5.22,0,.91,.95);
-  fighter("tien","天津飯",4.93,4.81,0,-.87,1.22);
+  fighter("goku","孫悟空",-5.38,-5.17,0,.43,1.12);
+  fighter("vegeta","貝吉塔",5.38,-5.17,0,-.43,1.06);
+  fighter("krillin","克林",-7.1,4.58,0,.91,.95);
+  fighter("tien","天津飯",7.1,4.58,0,-.87,1.22);
   fighter("chiao","餃子",-2.72,6.23,0,.65,.77);
   finish();
 }
@@ -9680,7 +9440,7 @@ function buildSanctuary(){
   sphere.renderOrder=-3;sphere.userData.scenery=true;root.add(sphere);
   // 圓形外緣包住整個可行走矩形，四角也有石材承托。
   const rim=Math.hypot(rx,rz)+.10;
-  C(root,0,-.26,0,rim,rim-.05,.51,pearl,80);
+  C(root,0,-.3,0,rim,rim-.05,.51,pearl,80);
   C(root,0,-.65,0,rim-.05,rim-.43,.28,gold,80);
   C(root,0,-1.4,0,rim-.43,rim-1.88,1.27,red,80);
   C(root,0,-3.1,0,rim-1.85,1.34,2.16,pink,80);
@@ -9756,7 +9516,7 @@ function buildSanctuary(){
     garden("south"+s,3.35*s,7.14,true);garden("side"+s,5.76*s,4.64,true);
     garden("shelter"+s,6.16*s,-.53,false);
     for(let i=0;i<8;i++){
-      const a=(i-2)*.207,x=s*8.36*Math.cos(a),z=8.36*Math.sin(a),h=2.23;
+      const a=(i-2)*.207,x=s*(8.36*Math.cos(a)+1.6),z=8.36*Math.sin(a),h=2.23;
       column(solid,x,0,z,h);
       for(const [y,w,d,c] of [[h+.11,.87,.22,ivory],[h+.29,.99,.15,red],[h+.405,.28,.088,gold]]){
         B(solid,x,y,z,w,d,1.85,c).rotation.y=-s*a;
@@ -9768,8 +9528,8 @@ function buildSanctuary(){
       C(root,x,.4,z,.2,.44,.8,pearl);E(root,x,1.56,z,.57,1.68,.57,0x357844);
     }
   }
-  fighter("trunks","特南克斯",-4.78,1.67,0,.76,1.09);
-  fighter("piccolo","比克",4.78,1.67,0,-.76,1.24);
+  fighter("trunks","特南克斯",-6,1.67,0,.76,1.09);
+  fighter("piccolo","比克",6,1.67,0,-.76,1.24);
   fighter("gohan","孫悟飯",-4.92,-8.65,1.6,.42,1.08);
   fighter("goten","孫悟天",4.92,-8.65,1.6,-.42,.92);
   jewel(0,0);finish();
@@ -10134,27 +9894,24 @@ function buildHunter(){
   r.add(solid);
   const kit=displayParts(),{B,C,E,part}=kit,H=2.52,stone=0x414265,ink=0x201c37,gold=0xffbb32,red=0x9d153c;
   const glow=m=>{m.material.emissive.copy(m.material.color);m.material.emissiveIntensity=.85;m.castShadow=false;return m};
-  const floor=stationSurface("floor",()=>canvasTex(1280,1536,(c,w,h)=>{
-    for(let j=0;j<24;j++)for(let i=0;i<20;i++){
-      c.fillStyle=["#464365","#505070","#444662","#555371"][(i*13+j*j+j*i)%4];c.fillRect(i*64,j*64,64,64);
-      c.strokeStyle="#26243e";c.strokeRect(i*64,j*64,64,64);
+  const floor=stationSurface("floor",()=>canvasTex(rx*128,rz*128,(c,w,h)=>{
+    const nx=Math.ceil(rx),nz=Math.ceil(rz);
+    for(let j=-nz;j<nz;j++)for(let i=-nx;i<nx;i++){
+      const x=w/2+i*64,y=h/2+j*64;
+      c.fillStyle=["#464365","#505070","#444662","#555371"][((i+10)*13+j*j+j*(i+10))&3];
+      c.fillRect(x,y,64,64);
+      c.strokeStyle="#26243e";c.strokeRect(x,y,64,64);
     }
-    c.fillStyle="#971432";c.fillRect(532,0,216,h);
+    c.fillStyle="#971432";c.fillRect(w/2-108,0,216,h);
     for(const s of [-1,1]){
-      c.fillStyle="#ecaf52";c.fillRect(640+s*98,0,4,h);c.fillRect(640+s*89,0,2,h);
-      for(let z=256;z<h;z+=256){
-        const x=640+s*284,g=c.createRadialGradient(x,z,0,x,z,134);
+      c.fillStyle="#ecaf52";c.fillRect(w/2+s*98,0,4,h);c.fillRect(w/2+s*89,0,2,h);
+      for(let z=h/2%256;z<h;z+=256){
+        const x=w/2+s*284,g=c.createRadialGradient(x,z,0,x,z,134);
         g.addColorStop(0,"#ffb44473");g.addColorStop(1,"#ffb25100");c.fillStyle=g;c.fillRect(x-134,z-134,268,268);
       }
     }
   }));
-  part(r,0,0,0,"Plane",[20,24],floor).rotation.x=-Math.PI/2;
-  stationApron(W,10,12,["#251e3d","#424461","#4c4d70","#17182d","#ffbd51"]);
-  // Continue the burgundy runner across the new south aisle.
-  const aisle=rz-12;
-  B(r,0,.008,12+aisle/2,3.375,.016,aisle,0x971432);
-  for(const s of [-1,1])for(const [x,w] of [[1.53125,.0625],[1.390625,.03125]])
-    B(r,x*s+w/2,.021,12+aisle/2,w,.01,aisle,0xecaf52);
+  part(r,0,0,0,"Plane",[rx*2,rz*2],floor).rotation.x=-Math.PI/2;
   const banner=canvasTex(256,384,c=>{
     c.fillStyle="#b91850";c.fillRect(0,0,256,384);c.strokeStyle="#ffc15b";c.lineWidth=8;c.strokeRect(7,7,242,370);
     c.translate(128,184);c.fillStyle=c.strokeStyle="#191429";
@@ -10185,14 +9942,15 @@ function buildHunter(){
       for(let i=-2;i<=2;i++)B(r,x-s*.05,3.93,z+i*.54,.084,3.9,.064,ink);
       for(let i=0;i<5;i++)B(r,x-s*.065,2.33+i*.78,z,.08,.067,2.43,ink);
       for(const a of [-1,1])B(r,x-s*.08,5.48,z+a*.59,.125,1.74,.12,gold).rotation.x=-a*.85;
-      const post=s*7.72;
-      B(r,s*(rx+7.72)/2,6.53,z,rx-7.72,.28,.24,stone);
-      B(r,s*(rx+7.72)/2,6.36,z,rx-7.72,.062,.25,gold);
+      const aisle=rx-2.35,post=s*aisle;
+      B(r,s*(rx+aisle)/2,6.53,z,rx-aisle,.28,.24,stone);
+      B(r,s*(rx+aisle)/2,6.36,z,rx-aisle,.062,.25,gold);
       C(solid,post,3.45,z,.29,.41,6.9,stone,12);
       for(const y of [.23,1.36,4.4,5.3])C(r,post,y,z,.48,.48,.16,gold);
       for(const a of [-1,1]){
-        B(r,post*.5,6.04,z+a*.16,8.36,.22,.2,stone).rotation.z=-s*.32;
-        B(r,post*.5,5.88,z+a*.16,8.36,.054,.15,gold).rotation.z=-s*.32;
+        const beam=Math.hypot(aisle,2.56)+.23,pitch=-s*Math.atan2(2.56,aisle);
+        B(r,post*.5,6.04,z+a*.16,beam,.22,.2,stone).rotation.z=pitch;
+        B(r,post*.5,5.88,z+a*.16,beam,.054,.15,gold).rotation.z=pitch;
       }
     }
     for(const z of [3,7.35]){
@@ -10253,12 +10011,12 @@ function buildHunter(){
       glow(B(r,x,H+1.049,z,2.09,.025,1.32,s>0?0x337eb6:0xa83989));
     }
     for(let i=0;i<5;i++){
-      B(r,s*8.04,H+.79,-6.8+i*.34,.11,1.58,.11,ink);
+      B(r,s*9.74,H+.79,-6.8+i*.34,.11,1.58,.11,ink);
     }
   }
-  C(solid,8,H+2.36,-6.14,1.19,1.19,2.59,0x814840,24);
-  for(let i=0;i<4;i++)C(r,8,H+1.24+i*.75,-6.14,1.206,1.206,.096,ink);
-  C(r,8,H+3.98,-6.14,.05,1.44,.75,ink,24);
+  C(solid,9.7,H+2.36,-6.14,1.19,1.19,2.59,0x814840,24);
+  for(let i=0;i<4;i++)C(r,9.7,H+1.24+i*.75,-6.14,1.206,1.206,.096,ink);
+  C(r,9.7,H+3.98,-6.14,.05,1.44,.75,ink,24);
   B(solid,0,H+.24,-8,2.46,.48,1.38,ink);
   for(const s of [-1,1]){
     glow(B(r,0,H+.656,-8+s*.34,2.4,.06,.79,0x5689bb)).rotation.x=s*.49;
@@ -10287,8 +10045,8 @@ function buildHunter(){
   }
   for(const args of [
     ["chrollo","庫洛洛",0,-.2,0,0,0x261631,0x161329,0xe7edff],
-    ["kurapika","酷拉皮卡",-3,5,0,.6,0x164194,0xffdc52,gold],
-    ["leorio","雷歐力",3,5,0,-.6,0x18365b,0x19132a,0x252134],
+    ["kurapika","酷拉皮卡",-4.4,5,0,.6,0x164194,0xffdc52,gold],
+    ["leorio","雷歐力",4.4,5,0,-.6,0x18365b,0x19132a,0x252134],
     ["gon","小傑",-5.65,-7.42,H,.41,0x20964a,0x102925,0xff7226],
     ["killua","奇犽",4.92,-7.42,H,-.42,0xf1efff,0xdfe8ff,0x6450a2],
     ["hisoka","西索",-1.78,-10.38,H,.22,0xe2dafa,0xd82a50,0xcf2456]
@@ -10318,20 +10076,21 @@ function buildNightTrain(){
   }
   const bronze=0x98501e;
   // 鋪面、軌枕、地毯與燈光投影一次繪製，不逐幀運算。
-  const paving=stationSurface("floor",()=>canvasTex(1536,1996,(c,w,h)=>{
-    c.scale(w/20,h/26);c.translate(10,13);
-    c.fillStyle="#595373";c.fillRect(-10,-13,20,26);
-    for(let i=-17;i<17;i++)for(let j=-13;j<13;j++){
+  const paving=stationSurface("floor",()=>canvasTex(Math.round(1536*rx/10),Math.round(1996*rz/13),(c,w,h)=>{
+    c.scale(w/(rx*2),h/(rz*2));c.translate(rx,rz);
+    c.fillStyle="#595373";c.fillRect(-rx,-rz,rx*2,rz*2);
+    const nx=Math.ceil(rx/.8),nz=Math.ceil(rz/.8),ties=Math.ceil(rz/.41);
+    for(let i=-nz;i<nz;i++)for(let j=-nx;j<nx;j++){
       c.fillStyle=["#9990a0","#a49aa4","#ab9a9c","#928b9e"][Math.abs(i*13+j*11+i*j)%4];
       c.fillRect(j*.8,.8*i,.79,.792);
     }
-    c.fillStyle="#33242e";c.fillRect(-1.52,-13,3.04,26);
-    for(let i=-32;i<=32;i++){
+    c.fillStyle="#33242e";c.fillRect(-1.52,-rz,3.04,rz*2);
+    for(let i=-ties;i<=ties;i++){
       c.fillStyle=i%2?"#74432e":"#84513a";c.fillRect(-1.31,i*.41,2.62,.22);
     }
     for(const s of [-1,1]){
-      c.fillStyle="#9897a6";c.fillRect(s*.906-.065,-13,.13,26);
-      c.fillStyle="#fcd389";c.fillRect(s*1.81-.06,-13,.12,26);
+      c.fillStyle="#9897a6";c.fillRect(s*.906-.065,-rz,.13,rz*2);
+      c.fillStyle="#fcd389";c.fillRect(s*1.81-.06,-rz,.12,rz*2);
     }
     for(let j=0;j<44;j++){
       c.fillStyle=["#b67644","#ad6942","#8c4d2e"][j%3];c.fillRect(-1.6,-10.4+j*.3,3.2,.29);
@@ -10344,20 +10103,7 @@ function buildNightTrain(){
       f.addColorStop(0,"#ffb348ac");f.addColorStop(1,"#ff972300");c.fillStyle=f;c.fillRect(x*s-3,z-3,6,6);
     }
   }));
-  const floor=part(root,0,0,0,"Plane",[20,26],paving);floor.rotation.x=-half;floor.castShadow=false;
-  stationApron(W,10,13,["#595373","#928b9e","#a49aa4","#765769","#e5b25b"]);
-  // The central 20 × 26 texture stays pinned to the train and its doors.
-  // Continue the rails, sleepers and safety lines to both new ends.
-  for(const end of [-1,1]){
-    const extension=rz-13,mid=end*(13+extension/2);
-    B(root,0,.006,mid,3.04,.012,extension,0x33242e);
-    for(let i=33;i*.41+.11<rz;i++)
-      B(root,0,.018,end*(.41*i+.11),2.62,.012,.22,i%2?0x74432e:0x84513a);
-    for(const side of [-1,1]){
-      B(root,side*.906,.034,mid,.13,.03,extension,0x9897a6);
-      B(root,side*1.81,.008,mid,.12,.016,extension,0xfcd389);
-    }
-  }
+  const floor=part(root,0,0,0,"Plane",[rx*2,rz*2],paving);floor.rotation.x=-half;floor.castShadow=false;
   stationHorizon(W,true);
   const moon=E(root,9,9.3,-28,2.02,2.02,2.02,white,32);
   moon.material=new THREE.MeshBasicMaterial({color:0xfff4ce,fog:false});moon.castShadow=false;moon.userData.scenery=true;
@@ -10593,7 +10339,7 @@ function buildNightTrain(){
     if(x<9)lantern(x-.204,2.112,z);
   }
   gable(8.43,.38,3.26,8.69,2.864);
-  for(const [i,x,z] of [[1,-8.77,6.99],[2,8.66,-7.23],[3,-8.66,-10.34],[4,8.66,9.35]]){
+  for(const [i,x,z] of [[1,-10.5,6.99],[2,10.5,-7.23],[3,-10.5,-10.34],[4,10.5,9.35]]){
     const tree=W.landmark("tree"+i,"紫藤花樹",x,z,.75,.75,3.41,[-Math.sign(x),0],["#9167c5","#d58fee","#43303f","#fec9e8"]);
     C(tree,0,1.629,0,.196,.391,3.258,wood,9);
     for(let j=0;j<11;j++){
@@ -10780,13 +10526,13 @@ function buildNightTrain(){
     else figureJoint(ch,guard,-.285,1.065,.04,boar?-.68:stripe||dream?-.55:-1.12);
     ch.traverse(m=>{if(m.isMesh&&m!==head&&m!==body)m.userData.noCollider=true;});
   }
-  statue("tanjiro","炭治郎",-2.39,9.21,.32,1.1,0x602135,0x20a172,0x981c34);
-  statue("nezuko","禰豆子",2.39,9.21,-.32,1.03,0x2c172b,0x4f2234,0xbd4327);
-  statue("akaza","猗窩座",-5.85,6.25,.66,1.12,0xd5405b,0xbb224c,0x33417a);
-  statue("enmu","魘夢",-3.44,3.91,.51,1.07,0x2b1b33,0x332a49,0xa32e4b);
-  statue("rengoku","煉獄杏壽郎",4.59,6.98,-.56,1.16,0xffc834,0xffedd3,0xef4619);
+  statue("tanjiro","炭治郎",-3.33,9.21,.32,1.1,0x602135,0x20a172,0x981c34);
+  statue("nezuko","禰豆子",3.33,9.21,-.32,1.03,0x2c172b,0x4f2234,0xbd4327);
+  statue("akaza","猗窩座",-7.23,6.25,.66,1.12,0xd5405b,0xbb224c,0x33417a);
+  statue("enmu","魘夢",-4.58,3.91,.51,1.07,0x2b1b33,0x332a49,0xa32e4b);
+  statue("rengoku","煉獄杏壽郎",5.66,6.98,-.56,1.16,0xffc834,0xffedd3,0xef4619);
   statue("inosuke","伊之助",6.18,3.5,-.87,1.04,0xa1a3b6,0x816047,0x4371cd);
-  statue("zenitsu","善逸",5.12,.18,-.63,1,0xffce36,0xff9d15,0xf48128);
+  statue("zenitsu","善逸",5.99,.18,-.63,1,0xffce36,0xff9d15,0xf48128);
   stationFooting(W,paving);stationHalos(W,1.05);
 
   W.finish();
@@ -10835,21 +10581,23 @@ function buildVale(){
     {key:"totem6",name:"橘龍",type:"龍屬性展示台",x:-4.6,z:6.1,c:0xf2a541,c2:0x7fc8a9,top:0xf3ead2,camo:["#f2a541","#f3ead2","#7fc8a9","#ffffff"]},
     {key:"totem7",name:"瞌睡熊",type:"一般屬性展示台",x:-9.3,z:2.7,c:0x2f6f6a,c2:0xf3e6c8,top:0x6fbf6a,camo:["#2f6f6a","#f3e6c8","#6fbf6a","#3f9e63"]}];
   /* ---------- 地面：白金大理石＋紫魔法環＋水道＋花圃（canvas 細節） ---------- */
-  const floorTex=stationSurface("floor",()=>canvasTex(2048,1536,c=>{
+  const [rx,rz]=MAP_BOUNDS.vale;
+  // 以場心為基準，整個場地共用 2 公尺大理石磚與同一張地圖貼圖。
+  const floorTex=stationSurface("floor",()=>canvasTex(rx*128,rz*128,(c,w,h)=>{
     let seed=1218199,rand=()=>((seed=seed*16807%2147483647)/2147483647);
-    c.fillStyle="#0d1738";c.fillRect(0,0,2048,1536);
-    c.strokeStyle="#1d3a6e";for(let i=0;i<90;i++){c.lineWidth=2+rand()*3;c.beginPath();let y=rand()*1536;c.moveTo(rand()*2048,y);c.bezierCurveTo(rand()*2048,y+30,rand()*2048,y-30,rand()*2048,y+10);c.stroke()}
-    c.translate(1024,768);c.scale(64,64);
-    c.fillStyle="#dfe3ee";c.beginPath();c.ellipse(0,0,15.7,11.7,0,0,P*2);c.fill();
-    c.save();c.beginPath();c.ellipse(0,0,15.7,11.7,0,0,P*2);c.clip();
-    c.fillStyle="#eef0f6";c.fillRect(-16,-12,32,24);
-    for(let i=-16;i<=16;i+=2)for(let j=-12;j<=12;j+=2){if((i+j)%4===0){c.fillStyle="#e3e7f2";c.fillRect(i,j,2,2)}}
+    c.translate(w/2,h/2);c.scale(64,64);
+    c.fillStyle="#eef0f6";c.fillRect(-rx,-rz,rx*2,rz*2);
+    const left=-2*Math.ceil(rx/2),back=-2*Math.ceil(rz/2);
+    c.fillStyle="#e3e7f2";
+    for(let i=left;i<rx;i+=2)for(let j=back;j<rz;j+=2){
+      if((i+j)%4===0)c.fillRect(i,j,2,2);
+    }
     c.strokeStyle="#c9cede";c.lineWidth=.035;
-    for(let i=-16;i<=16;i+=2){c.beginPath();c.moveTo(i,-12);c.lineTo(i,12);c.stroke()}
-    for(let j=-12;j<=12;j+=2){c.beginPath();c.moveTo(-16,j);c.lineTo(16,j);c.stroke()}
+    for(let i=left;i<=rx;i+=2){c.beginPath();c.moveTo(i,-rz);c.lineTo(i,rz);c.stroke()}
+    for(let j=back;j<=rz;j+=2){c.beginPath();c.moveTo(-rx,j);c.lineTo(rx,j);c.stroke()}
     // Fine calcite veins and a brushed gold inner border.
-    for(let k=0;k<195;k++){
-      const x=rand()*32-16,y=rand()*24-12;
+    for(let k=0;k<rx*rz;k++){
+      const x=(rand()*2-1)*rx,y=(rand()*2-1)*rz;
       c.strokeStyle=k%3?"#7886a526":"#ffffff96";c.lineWidth=.009+rand()*.012;
       c.beginPath();c.moveTo(x,y);
       for(let j=1;j<14;j++)c.lineTo(x+j*.13+rand()*.16,y-j*.08+rand()*.13);c.stroke();
@@ -10899,45 +10647,9 @@ function buildVale(){
       c.fillStyle=["#f7a8c4","#e87fa8","#ffffff","#b48ae0","#7fc86a"][i%5];
       c.beginPath();c.arc(x,y,.1+rand()*.14,0,P*2);c.fill();
     }
-    c.restore();
   }));
-  let floor=add(R,new THREE.Mesh(new THREE.PlaneGeometry(32,24),mat(0xffffff,.38,{map:floorTex,bumpMap:floorTex,bumpScale:.006})),0,0,0);
+  let floor=add(R,new THREE.Mesh(new THREE.PlaneGeometry(2*rx,2*rz),mat(0xffffff,.38,{map:floorTex,bumpMap:floorTex,bumpScale:.006})),0,0,0);
   floor.rotation.x=-H;floor.receiveShadow=true;floor.userData.noCollider=true;
-  const [rx,rz]=MAP_BOUNDS.vale;
-  // 沿水道外緣鋪白金環道，保留原本競技場和橋的位置。
-  addGalleryBorder(W,16,12,.38,c=>{
-    c.fillStyle="#b8bdd6";c.fillRect(0,0,512,384);
-    for(let i=0;i<4;i++)for(let j=0;j<3;j++){
-      c.fillStyle=(i+j)%2?"#f4f1eb":"#e5e7f4";
-      c.fillRect(i*128+1,j*128+1,126,126);
-    }
-    for(const y of [24,360]){
-      c.fillStyle="#292950";c.fillRect(0,y-14,512,28);
-      c.fillStyle="#dfac46";c.fillRect(0,y-15,512,3);c.fillRect(0,y+12,512,3);
-      for(let x=32;x<512;x+=64){
-        c.save();c.translate(x,y);c.rotate(P/4);
-        c.fillStyle="#ffdd87";c.fillRect(-7,-7,14,14);
-        c.fillStyle="#966ddb";c.fillRect(-4,-4,8,8);c.restore();
-      }
-    }
-    for(const x of [128,384]){
-      c.save();c.translate(x,192);c.rotate(P/4);
-      c.fillStyle="#c8c4df";c.fillRect(-22,-22,44,44);
-      c.fillStyle="#fffaff";c.fillRect(-17,-17,34,34);
-      c.fillStyle="#bc9fe3";c.fillRect(-10,-10,20,20);c.restore();
-    }
-  });
-  // 路緣緊貼場外，四個角落以水晶標出邊界，不侵占跑道。
-  for(const side of [-1,1]){
-    bx(R,side*(rx+.085),.035,0,.17,.25,2*rz+.34,GOLDL).userData.noCollider=true;
-    bx(R,0,.035,side*(rz+.085),2*rx,.25,.17,GOLDL).userData.noCollider=true;
-    for(const end of [-1,1]){
-      const x=side*(rx+.19),z=end*(rz+.19);
-      cy(R,x,.23,z,.22,.26,.48,WHITE,8).userData.noCollider=true;
-      cy(R,x,.48,z,.24,.24,.09,GOLD,8).userData.noCollider=true;
-      gem(R,x,.93,z,.19,PURP,2.1).userData.noCollider=true;
-    }
-  }
   let sea=add(R,new THREE.Mesh(new THREE.PlaneGeometry(90,70),mat(0x10224e,.35)),0,-.32,0);
   sea.rotation.x=-H;sea.userData.noCollider=true;
   /* 遠景松林，天空依回合時間變化。 */
@@ -11410,14 +11122,16 @@ function buildVale(){
     if(Math.abs(x)<3.4&&z>7.5)continue;
     crystalPillar(coll,x,z,1.55,.92);
   }
-  crystalPillar(coll,-13.9,6.4,1.7,1);crystalPillar(coll,13.9,6.4,1.7,1);
-  tree(coll,-12.9,-6.6,"sakura",1.25);tree(coll,12.9,-6.6,"sakura",1.25);
-  tree(coll,-13.4,.4,"cypress",1.3);tree(coll,13.4,.4,"cypress",1.3);
-  tree(coll,-11.9,8.6,"sakura",1.1);tree(coll,11.9,8.6,"sakura",1.1);
-  tree(coll,-8.1,-10.35,"green",1.0);tree(coll,8.1,-10.35,"green",1.0);
-  tree(coll,-14.2,-3.4,"green",1.15);tree(coll,14.2,-3.4,"green",1.15);
-  /* 生態花園（躲藏點）：北側、東西側、南側花圃 */
-  const GARDENS=[[-6.6,-9.8,3.0,.35],[6.6,-9.8,3.0,-.35],[-13.15,4.4,3.0,H],[13.15,4.4,3.0,H],[-10.6,9.9,3.4,-.3],[10.6,9.9,3.4,.3]];
+  // 北側與兩翼的庭園退到水道外；看臺、入口、瀑布和南側任務花圃留在原位。
+  for(const s of [-1,1]){
+    crystalPillar(coll,s*17.65,8.72,1.7,1);
+    tree(coll,s*16.1,-10.8,"sakura",1.25);
+    tree(coll,s*17.55,.4,"cypress",1.3);
+    tree(coll,s*13.45,10.65,"sakura",1.1);
+    tree(coll,s*9.35,-12.98,"green",1);
+    tree(coll,s*17.1,-3.4,"green",1.15);
+  }
+  const GARDENS=[[-6.6,-12.5,3,.35],[6.6,-12.5,3,-.35],[-16.8,3.8,3,H],[16.8,3.8,3,H],[-10.6,9.9,3.4,-.3],[10.6,9.9,3.4,.3]];
   GARDENS.forEach((gp,i)=>{
     let side=Math.abs(gp[0])>Math.abs(gp[1])?[-Math.sign(gp[0]),0]:[0,-Math.sign(gp[1])];
     let g0=place("garden"+i,"生態花園",gp[0],gp[1],gp[2],1.2,.55,side,["#3f9e63","#f7a8c4","#ffffff","#57b873"]);
@@ -11474,30 +11188,6 @@ function buildVale(){
 
 // 道館、甲板與迴廊各用一張可重複的小貼圖鋪設外圈。
 // 四塊梯形共用轉角邊線，內緣貼齊原地板，避免共面閃爍且不拉伸已烘焙的材質。
-function addGalleryBorder(world,innerX,innerZ,roughness,paint){
-  const [x,z]=MAP_BOUNDS[world.id],points=[],uv=[],faces=[];
-  const corners=(u,v)=>[[-u,-v],[u,-v],[u,v],[-u,v]];
-  const outer=corners(x,z),inner=corners(innerX,innerZ);
-  for(let i=0;i<4;i++){
-    if(i%2?x<=innerX:z<=innerZ)continue;
-    const j=(i+1)%4,n=points.length/3,span=i%2?z:x,core=i%2?innerZ:innerX;
-    const repeat=Math.round(span/2),trim=repeat*(span-core)/(2*span);
-    for(const [u,v] of [outer[i],outer[j],inner[j],inner[i]])points.push(u,0,v);
-    uv.push(0,1,repeat,1,repeat-trim,0,trim,0);
-    faces.push(n,n+3,n+1,n+1,n+3,n+2);
-  }
-  const geo=new THREE.BufferGeometry();
-  geo.setAttribute("position",new THREE.Float32BufferAttribute(points,3));
-  geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
-  geo.setIndex(faces);geo.computeVertexNormals();
-  const map=canvasTex(512,384,paint);
-  map.wrapS=THREE.RepeatWrapping;map.anisotropy=8;
-  const border=new THREE.Mesh(geo,mat(0xffffff,roughness,{map,bumpMap:map,bumpScale:.006}));
-  border.receiveShadow=border.userData.noCollider=true;
-  world.root.add(border);
-}
-
-
 function buildOnePiece(){
   /* ===== 海賊王地圖：千陽號甲板（卡通 ONE PIECE 風格） =====
      中央魯夫，索隆/娜美/騙人布/香吉士/喬巴/羅賓/佛朗基/布魯克/吉貝爾環繞，
@@ -11619,16 +11309,15 @@ function buildOnePiece(){
   const sea=add(passage,new THREE.Mesh(waves,water),0,-.55,0);
   sea.name="ocean";
 
-  const deckTex=stationSurface("floor",()=>canvasTex(2112,1536,c=>{
-    c.scale(1.5,1.5);
+  const deckTex=stationSurface("floor",()=>canvasTex(rx*192,rz*192,(c,w,h)=>{
     let seed=1218209,rand=()=>((seed=seed*16807%2147483647)/2147483647);
-    c.fillStyle="#8a5a30";c.fillRect(0,0,1408,1024);
-    c.translate(704,512);c.scale(64,64);
-    // Quarter-sawn wood, staggered seams and staggered fasteners.
-    for(let i=0;i<40;i++){
-      const z=-8+i*.4;
-      for(let j=0;j<10;j++){
-        const x=-13+(i%3)*.81+j*2.55;
+    c.fillStyle="#8a5a30";c.fillRect(0,0,w,h);
+    c.translate(w/2,h/2);c.scale(96,96);
+    // 板縫、木紋和鉚釘延續原座標；即使半截板也從同一排的基準點裁切。
+    for(let i=Math.floor((8-rz)/.4);-8+i*.4<rz;i++){
+      const z=-8+i*.4,origin=-13+((i%3+3)%3)*.81;
+      for(let j=Math.floor((-rx-origin)/2.55);origin+j*2.55<rx;j++){
+        const x=origin+j*2.55;
         c.fillStyle=["#c88745","#cb8e51","#d49752","#ba733e","#ca854c"][(rand()*5)|0];
         c.fillRect(x,z,2.527,.382);
         c.fillStyle="#ffcf8494";c.fillRect(x,z,2.527,.016);
@@ -11660,33 +11349,13 @@ function buildOnePiece(){
     c.strokeStyle="#b5763a";c.lineWidth=.1;c.beginPath();c.arc(0,0,1.85,0,P*2);c.stroke();
     c.strokeStyle="#d93a30";c.lineWidth=.12;c.beginPath();c.arc(0,0,1.45,0,P*2);c.stroke();
     /* 南北步道 */
-    c.fillStyle="rgba(255,243,214,.5)";c.fillRect(-.85,4.4,1.7,3.6);c.fillRect(-.85,-8,1.7,3.4);
+    c.fillStyle="rgba(255,243,214,.5)";c.fillRect(-.85,4.4,1.7,rz-4.4);c.fillRect(-.85,-rz,1.7,rz-4.6);
     /* 船舷紅邊 */
-    c.strokeStyle="#d93a30";c.lineWidth=.42;c.strokeRect(-10.8,-7.8,21.6,15.6);
-    c.strokeStyle="#f2b705";c.lineWidth=.12;c.strokeRect(-10.5,-7.5,21,15);
+    c.strokeStyle="#d93a30";c.lineWidth=.42;c.strokeRect(.2-rx,.2-rz,2*rx-.4,2*rz-.4);
+    c.strokeStyle="#f2b705";c.lineWidth=.12;c.strokeRect(.5-rx,.5-rz,2*rx-1,2*rz-1);
   }));
-  let deck=add(R,new THREE.Mesh(new THREE.PlaneGeometry(22,16),mat(0xffffff,.51,{map:deckTex,bumpMap:deckTex,bumpScale:.015})),0,0,0);
+  let deck=add(R,new THREE.Mesh(new THREE.PlaneGeometry(2*rx,2*rz),mat(0xffffff,.51,{map:deckTex,bumpMap:deckTex,bumpScale:.015})),0,0,0);
   deck.rotation.x=-H;deck.receiveShadow=true;deck.userData.noCollider=true;
-  // 外甲板木紋沿船舷轉角，原本的紅黃雙線保留為內甲板界線。
-  addGalleryBorder(W,11,8,.51,c=>{
-    c.fillStyle="#713c24";c.fillRect(0,0,512,384);
-    for(let row=0;row<6;row++)for(let col=-1;col<2;col++){
-      const x=col*256+(row%2)*128,y=row*64;
-      c.fillStyle=["#d0934d","#ca8740","#e1a05b","#c27e43"][(row+1+col)%4];
-      c.fillRect(x,y,253,61);c.fillStyle="#ffcf8494";c.fillRect(x,y,253,3);
-      for(let i=0;i<8;i++){
-        const t=y+6+i*7;
-        c.strokeStyle=i%2?"#66382040":"#ffe5b140";
-        c.beginPath();c.moveTo(x,t);c.bezierCurveTo(x+56,t+6,x+140,t-9,x+253,t);c.stroke();
-      }
-      c.fillStyle="#71472d";
-      for(const u of [x+9,x+244])for(const v of [y+12,y+49]){
-        c.beginPath();c.arc(u,v,2.5,0,P*2);c.fill();
-      }
-    }
-    c.fillStyle="#c1352b";c.fillRect(0,0,512,39);
-    c.fillStyle="#f0b62d";c.fillRect(0,38,512,10);
-  });
   /* 船身側面（紅黃千陽號配色）＋船舷欄杆。端板接側板內緣，避免重疊。 */
   const railX=rx-.18,railZ=rz-.18;
   for(const s of [-1,1]){
@@ -11872,7 +11541,7 @@ function buildOnePiece(){
   });
 
   /* ---------- 娜美：橘長髮、天候棒、航海士 ---------- */
-  crew("nami","娜美",-5.6,-4.4,0xf28c28,["#f28c28","#ffffff","#2e6fd8","#ffcf9e"],g=>{
+  crew("nami","娜美",-5.6,-8.1,0xf28c28,["#f28c28","#ffffff","#2e6fd8","#ffcf9e"],g=>{
     legs(g,SKIN,SKIN,0xd93a30,.16);
     bx(g,0,.66,0,.56,.34,.42,0x2e6fd8);                /* 牛仔短裙褲 */
     torso(g,WHITE,1.0);
@@ -11896,7 +11565,7 @@ function buildOnePiece(){
   });
 
   /* ---------- 騙人布：長鼻、護目鏡、捲髮、彈弓 ---------- */
-  crew("usopp","騙人布",5.6,-4.4,0x8a6a3a,["#8a6a3a","#f2d488","#5a4632","#c98a5e"],g=>{
+  crew("usopp","騙人布",5.6,-8.1,0x8a6a3a,["#8a6a3a","#f2d488","#5a4632","#c98a5e"],g=>{
     legs(g,0x8a6a3a,0x8a6a3a,0x5a4632,.17);
     bx(g,0,.66,0,.58,.36,.44,0xa87c46);                /* 吊帶褲 */
     torso(g,0xf2d488,1.0);
@@ -12013,7 +11682,7 @@ function buildOnePiece(){
   });
 
   /* ---------- 佛朗基：藍飛機頭、墨鏡、機械大手 ---------- */
-  crew("franky","佛朗基",-5.4,4.7,0x2e9fd8,["#2e9fd8","#f7a8c4","#24232a","#57e8ff"],g=>{
+  crew("franky","佛朗基",-6.4,8.8,0x2e9fd8,["#2e9fd8","#f7a8c4","#24232a","#57e8ff"],g=>{
     legs(g,SKIN,SKIN,BLACK,.24);
     bx(g,0,.62,0,.66,.34,.48,0x2e6fd8);                /* 藍泳褲風短褲 */
     orb(g,0,1.04,0,.52,.52,.36,SKIN);                  /* 大胸膛 */
@@ -12042,7 +11711,7 @@ function buildOnePiece(){
   });
 
   /* ---------- 布魯克：爆炸頭骷髏、禮服、手杖劍與吉他 ---------- */
-  crew("brook","布魯克",5.4,4.7,0x3a2a5a,["#24232a","#ffffff","#7a4fd0","#f2b705"],g=>{
+  crew("brook","布魯克",6.4,8.8,0x3a2a5a,["#24232a","#ffffff","#7a4fd0","#f2b705"],g=>{
     legs(g,BLACK,BLACK,BLACK,.15);
     torso(g,0x2b2f4a,1.0);
     bx(g,0,1.1,.25,.34,.6,.1,WHITE);
@@ -12080,7 +11749,7 @@ function buildOnePiece(){
   });
 
   /* ---------- 吉貝爾：藍色鯨鯊魚人、和服、髮髻 ---------- */
-  crew("jinbe","吉貝爾",0,-5.7,0x2e7fc4,["#2e7fc4","#f28c28","#f2d488","#24232a"],g=>{
+  crew("jinbe","吉貝爾",0,-6.95,0x2e7fc4,["#2e7fc4","#f28c28","#f2d488","#24232a"],g=>{
     legs(g,0x2e7fc4,0x2e7fc4,0x8a5a30,.26);
     cone(g,0,.78,0,.62,.95,0xf28c28);                  /* 橘和服下襬 */
     orb(g,0,1.12,0,.56,.54,.4,0xf7a83a);               /* 大肚和服 */
@@ -12111,7 +11780,7 @@ function buildOnePiece(){
 
   /* ---------- 獅子船頭（千陽號招牌） ---------- */
   {
-    let g=place("lionhead","獅子船頭",0,-7.15,3.4,1.5,1.6,[1,0],["#f7a83a","#d93a30","#f2d488","#fff3d6"]);
+    let g=place("lionhead","獅子船頭",0,.85-rz,3.4,1.5,1.6,[1,0],["#f7a83a","#d93a30","#f2d488","#fff3d6"]);
     bx(g,0,.5,-.3,2.6,1.0,.9,RED);bx(g,0,1.05,-.3,2.8,.16,1.0,GOLD);
     let faceG=new THREE.Group();faceG.position.set(0,1.55,.25);g.add(faceG);
     for(let i=0;i<12;i++){let a=i*P/6;let ray=cone(faceG,Math.sin(a)*1.02,Math.cos(a)*1.02,-.12,.3,.95,i%2?0xf28c28:0xf7b84a);ray.rotation.z=-a}
@@ -12423,38 +12092,38 @@ function buildInfinityCastle(){
   const [rx,rz]=MAP_BOUNDS.infinity;
 
   /* ---------- 地面：木地板＋榻榻米和室＋石庭院＋紫色傳送陣 ---------- */
-  const floorTex=stationSurface("floor",()=>canvasTex(1408,1024,c=>{
+  const floorTex=stationSurface("floor",()=>canvasTex(rx*128,rz*128,(c,w,h)=>{
     let seed=1219245,rand=()=>((seed=seed*16807%2147483647)/2147483647);
-    c.translate(704,512);c.scale(64,64);
-    c.fillStyle="#6e4a2c";c.fillRect(-11,-8,22,16);
-    /* 北側和室木地板＋榻榻米 */
-    for(let j=-8;j<-1;j++){c.fillStyle=j%2?"#8a5f38":"#7d5530";c.fillRect(-11,j,22,1);
-      c.strokeStyle="rgba(60,36,18,.6)";c.lineWidth=.04;c.beginPath();c.moveTo(-11,j);c.lineTo(11,j);c.stroke()}
-    for(let i=0;i<8;i++)for(let j=0;j<3;j++){let x=-10.4+i*2.65,z=-7.6+j*2.15;
+    c.translate(w/2,h/2);c.scale(64,64);
+    c.fillStyle="#6e4a2c";c.fillRect(-rx,-rz,2*rx,2*rz);
+    // 地面銜接線仍在 z=-1。和室向北多一排榻榻米，左右各增一列。
+    for(let j=-Math.ceil(rz);j<-1;j++){c.fillStyle=j%2?"#8a5f38":"#7d5530";c.fillRect(-rx,j,2*rx,1);
+      c.strokeStyle="rgba(60,36,18,.6)";c.lineWidth=.04;c.beginPath();c.moveTo(-rx,j);c.lineTo(rx,j);c.stroke()}
+    for(let i=-1;i<=8;i++)for(let j=-1;j<3;j++){let x=-10.4+i*2.65,z=-7.6+j*2.15;
       c.fillStyle=(i+j)%2?"#c9bd8a":"#bfb183";c.fillRect(x,z,2.45,1.95);
       c.strokeStyle="#5a6e46";c.lineWidth=.09;c.strokeRect(x,z,2.45,1.95)}
     // Fine tatami weave, dressed slate and lantern spill, all baked into the floor.
     c.fillStyle="#46381c25";
-    for(let j=0;j<3;j++)for(let i=0;i<8;i++)for(let k=0;k<42;k++)
+    for(let j=-1;j<3;j++)for(let i=-1;i<=8;i++)for(let k=0;k<42;k++)
       c.fillRect(-10.34+i*2.65,-7.52+j*2.15+k*.043,2.33,.014);
-    c.fillStyle="#352d48";c.fillRect(-11,-1,22,9);
-    for(let row=0;row<15;row++)for(let k=-1;k<20;k++){
-      const x=-11+k*1.1+.55*(row%2),z=-1+row*.6;
+    c.fillStyle="#352d48";c.fillRect(-rx,-1,2*rx,rz+1);
+    for(let row=0;row*.6<rz+1;row++)for(let k=-Math.ceil(rx/1.1)-1;k*1.1<rx;k++){
+      const x=k*1.1+.55*(row%2),z=-1+row*.6;
       c.fillStyle=["#574f6d","#483f61","#645979","#554a6e"][Math.floor(rand()*4)];
       c.fillRect(x,z,1.074,.572);
       c.fillStyle="#e1cdea38";c.fillRect(x,z,1.07,.02);c.fillRect(x,z,.016,.56);
       c.fillStyle="#100c2555";c.fillRect(x,z+.541,1.07,.03);
     }
-    for(let j=0;j<12;j++){
+    for(let j=0;j*.75<rz+1;j++){
       const z=-1+j*.75;
       c.fillStyle=j%2?"#847393":"#78698b";c.fillRect(-1.1,z,2.2,.728);
       c.fillStyle="#f6dfef40";c.fillRect(-1.1,z,2.2,.018);
     }
-    for(let i=0;i<5900;i++){
+    for(let i=0;i<60*rx*(rz+1);i++){
       c.fillStyle=i%2?"#ffe9ec15":"#10092620";
-      c.fillRect(rand()*22-11,rand()*9-1,.026+rand()*.086,.021);
+      c.fillRect((rand()*2-1)*rx,rand()*(rz+1)-1,.026+rand()*.086,.021);
     }
-    c.strokeStyle="#d9c8ff";c.lineWidth=.047;c.strokeRect(-1.1,-1,2.2,9);
+    c.strokeStyle="#d9c8ff";c.lineWidth=.047;c.strokeRect(-1.1,-1,2.2,rz+1);
     function pool(x,z,w,d,colour){
       c.save();c.translate(x,z);c.scale(w,d);
       const g=c.createRadialGradient(0,0,.025,0,0,1);
@@ -12474,39 +12143,11 @@ function buildInfinityCastle(){
     for(let i=0;i<8;i++){let a=i*P/4;c.fillStyle="#c9a8ff";
       c.beginPath();c.arc(Math.sin(a)*1.45,3.4+Math.cos(a)*1.45,.13,0,P*2);c.fill()}
     /* 藤花瓣散落 */
-    for(let i=0;i<180;i++){c.fillStyle=["#b48ae8","#9a6ad8","#cdb0f2"][i%3];
-      c.beginPath();c.ellipse(-10.8+rand()*21.6,-.6+rand()*8.4,.07,.045,rand()*3,0,P*2);c.fill()}
+    for(let i=0;i<.9*2*rx*(rz+1);i++){c.fillStyle=["#b48ae8","#9a6ad8","#cdb0f2"][i%3];
+      c.beginPath();c.ellipse((rand()*2-1)*(rx-.2),-.6+rand()*(rz+.4),.07,.045,rand()*3,0,P*2);c.fill()}
   }));
-  let floor=add(R,new THREE.Mesh(new THREE.PlaneGeometry(22,16),mat(0xffffff,.7,{map:floorTex})),0,0,0);
+  let floor=add(R,new THREE.Mesh(new THREE.PlaneGeometry(2*rx,2*rz),mat(0xffffff,.7,{map:floorTex})),0,0,0);
   floor.rotation.x=-H;floor.receiveShadow=true;floor.userData.noCollider=true;
-  // 庭院和榻榻米外圍接一圈有金邊的木廊，地面維持同一高度。
-  addGalleryBorder(W,11,8,.7,c=>{
-    c.fillStyle="#3b2130";c.fillRect(0,0,512,384);
-    for(let i=0;i<16;i++){
-      const x=32*i;
-      c.fillStyle=["#905546","#864c3e","#884f3c","#98594b"][i%4];
-      c.fillRect(x,0,30,384);
-      c.fillStyle="#e2b98052";c.fillRect(x,0,1.8,384);
-      c.strokeStyle="#54273161";
-      for(const u of [8,15,22]){
-        c.beginPath();c.moveTo(x+u,0);
-        c.bezierCurveTo(x+u+12,160,x+u-11,270,x+u,384);c.stroke();
-      }
-    }
-    for(const y of [27,357]){
-      c.fillStyle="#472637";c.fillRect(0,y-22,512,44);
-      c.fillStyle="#d79859";c.fillRect(0,y-18,512,3);c.fillRect(0,y+15,512,3);
-      for(let x=32;x<512;x+=64)for(let i=0;i<5;i++){
-        const a=2*P*i/5;
-        c.fillStyle="#c49ac5";c.beginPath();
-        c.ellipse(x+7*Math.cos(a),y+7*Math.sin(a),5,2.8,a,0,2*P);c.fill();
-      }
-    }
-    const light=c.createRadialGradient(256,0,0,256,0,238);
-    light.addColorStop(0,"#ffbe7080");light.addColorStop(1,"#ff8d4f00");
-    c.fillStyle=light;c.fillRect(0,0,512,240);
-  });
-
   /* ---------- 四面牆：障子門格窗＋木樑（北牆眼睛牆） ---------- */
   const shojiTex=canvasTex(1024,512,c=>{
     c.fillStyle="#3a2a44";c.fillRect(0,0,1024,512);
@@ -12802,7 +12443,7 @@ function buildInfinityCastle(){
   }
 
   /* ---------- 庭院四人 ---------- */
-  let tanjiro=figure("tanjiro","炭治郎",-6.5,3.8,0,0x2e7f6e,
+  let tanjiro=figure("tanjiro","炭治郎",-7.7,3.5,0,0x2e7f6e,
     ["#2e7f6e","#1e3a34","#7a3b2e","#f3e6c8"],.5,1,ch=>{
     body(ch,0x2e7f6e,0x3a3a44,0x4a3a34);
     /* 市松格紋羽織 */
@@ -12821,7 +12462,7 @@ function buildInfinityCastle(){
     cy(ch,0,1.1,.26,.05,.05,.24,0x7ab86a,10).rotation.z=H;   /* 竹筒 */
     orb(ch,-.2,1.48,.16,.07,.07,.05,0xf28ab0);               /* 緞帶 */
   });
-  figure("zenitsu","善逸",5.9,5.4,0,0xf2c83d,
+  figure("zenitsu","善逸",6.3,8.88,0,0xf2c83d,
     ["#f2c83d","#e88a2e","#fff3d6","#5a4632"],-.4,1,ch=>{
     body(ch,0xf2c83d,0x3a3a44,0x5a4632);
     for(let i=0;i<6;i++){let a=i*1.05;
@@ -12830,7 +12471,7 @@ function buildInfinityCastle(){
     katana(ch,-.58,.62,.1,.7,0xf7e8a8);
     bx(ch,.45,.78,-.24,.34,.42,.2,0x8a5a34);                 /* 木箱 */
   });
-  figure("inosuke","伊之助",8.5,2.7,0,0x8a9ab8,
+  figure("inosuke","伊之助",11.95,2,0,0x8a9ab8,
     ["#8a9ab8","#f2b8c8","#5a6e8e","#ffcf9e"],-.8,1,ch=>{
     orb(ch,0,.62,0,.32,.4,.25,SKIN);                          /* 裸上身 */
     bx(ch,0,.34,0,.46,.2,.32,0x5a6e8e);
@@ -12849,7 +12490,7 @@ function buildInfinityCastle(){
   });
 
   /* ---------- 一樓和室五人（低台，頭不撞二樓樓板） ---------- */
-  figure("giyu","義勇",-8.7,-5.9,0,0x8a2e3a,
+  figure("giyu","義勇",-9,-8.4,0,0x8a2e3a,
     ["#8a2e3a","#2e4a6e","#24232a","#f3e6c8"],.35,.8,ch=>{
     body(ch,0x8a2e3a,0x2a2a33,0x3a3a44);
     bx(ch,-.17,.68,.24,.3,.6,.03,0x2e4a6e).userData.noCollider=true; /* 半半羽織 */
@@ -12868,7 +12509,7 @@ function buildInfinityCastle(){
     orb(ch,.34,1.42,.1,.08,.05,.04,0x7a4fd0);
     katana(ch,.58,.62,.1,-.9,0xb48ae8);
   },true);
-  figure("rengoku","煉獄",.4,-6.3,0,0xf28a2e,
+  figure("rengoku","煉獄",.4,-8.4,0,0xf28a2e,
     ["#f28a2e","#d83a2e","#fff3d6","#2a2a33"],0,.82,ch=>{
     body(ch,0xfff3d6,0x2a2a33,0x3a3a44);
     for(let i=0;i<5;i++)cone(ch,-.28+i*.14,.34,.24,.08,.24,i%2?0xd83a2e:0xf28a2e).rotation.x=P;
@@ -12888,7 +12529,7 @@ function buildInfinityCastle(){
       figureJoint(ch,[...arms[s],blade],s*.295,.91,.02,s*.51,"z",.18);
     }
   },true);
-  figure("muichiro","無一郎",8.7,-6.4,0,0x5ab8a8,
+  figure("muichiro","無一郎",9,-8.4,0,0x5ab8a8,
     ["#5ab8a8","#2a3a3e","#b8e8dc","#f3e6c8"],-.3,.76,ch=>{
     body(ch,0x2a3a3e,0x3a4a4e,0x3a4a4e);
     head(ch,0xffe3d0,0x1e2e2a,"long",0x5ab8a8);
@@ -12961,7 +12602,7 @@ function buildInfinityCastle(){
     figureJoint(ch,[...arms[1],biwa],.295,.91,.02,-.26,"x",.32);
     figureJoint(ch,arms[-1],-.295,.91,.02,-.76,"x",.38);
   });
-  figure("muzan","無慘",0,-6.6,F3,0x2a1e3e,
+  figure("muzan","無慘",0,-8.8,F3,0x2a1e3e,
     ["#2a1e3e","#f7ecd2","#d83a5a","#24232a"],0,1.05,ch=>{
     body(ch,0x24232a,0xf7ecd2,0x1e1e26);
     bx(ch,0,.8,.25,.34,.36,.04,0xf7ecd2).userData.noCollider=true; /* 白西裝襯衫 */
@@ -12974,7 +12615,7 @@ function buildInfinityCastle(){
       cone(ch,s*.95,1.28,-.28,.09,.34,0xd83a5a).rotation.z=s*-1.2} /* 觸手 */
     glow(ch,0,.85,-.42,.62,.85,.18,0x8a3ad8,.3).userData.runAura=true; /* 紫色氣場 */
   });
-  figure("akaza","猗窩座",7.8,-6.4,F3,0x3a6ad8,
+  figure("akaza","猗窩座",7.8,-8.8,F3,0x3a6ad8,
     ["#3a6ad8","#f7e3d0","#d83a8a","#24232a"],-.4,1,ch=>{
     orb(ch,0,.62,0,.33,.42,.26,0xf7e3d0);
     bx(ch,0,.34,0,.46,.2,.32,0x3a6ad8);
@@ -14575,7 +14216,7 @@ function buildHome(){
     c.fillStyle=g;c.fillRect(0,0,w,h);
   });
   const lit=new THREE.MeshBasicMaterial({map:diffuser,toneMapped:false}),dark=0x372721;
-  const floor=stationSurface("floor",()=>canvasTex(896,2016,(c,w,h)=>{
+  const floor=stationSurface("floor",()=>canvasTex(1512,2016,(c,w,h)=>{
     let seed=4701;
     const random=()=>((seed=seed*16807%2147483647)/2147483647);
     c.fillStyle="#b3a79b";c.fillRect(0,0,w,h);
@@ -14597,7 +14238,7 @@ function buildHome(){
     const glass=c.createLinearGradient(0,0,0,686);
     glass.addColorStop(0,"#fff7e648");glass.addColorStop(1,"#e0f5ff00");
     c.fillStyle=glass;c.transform(1,0,.24,1,0,0);
-    for(let x of [314,453])c.fillRect(x,0,129,686);
+    for(let x of [622,761])c.fillRect(x,0,129,686);
     c.setTransform(1,0,0,1,0,0);
     for(let x of [64,w-64]){
       const line=c.createLinearGradient(x-62,0,x+62,0);
@@ -14605,7 +14246,7 @@ function buildHome(){
       c.fillStyle=line;c.fillRect(x-62,0,124,990);
     }
   }));
-  face(R,0,0,0,6.4,14.4,mat(0xfffdf9,.34,{map:floor,bumpMap:floor,bumpScale:.008}),0,-half);
+  face(R,0,0,0,10.8,14.4,mat(0xfffdf9,.34,{map:floor,bumpMap:floor,bumpScale:.008}),0,-half);
   const ceiling=MAP_BOUNDS.home[2],beams=W.wallGroup=new THREE.Group();
   beams.userData.ceilingBeams=true;R.add(beams);
   const plaster=canvasTex(320,720,(c,w,h)=>{
@@ -14671,7 +14312,7 @@ function buildHome(){
     for(let k=0;k<uv.count;k++)uv.setXY(k,.065+.86*uv.getX(k),.21+.055*j+.62*uv.getY(k));
     if(j)B(R,-5.384,j*1.25,-1.1,.026,.01,10.495,0xa68767);
   }
-  const tv=landmark("tv2","電視櫃",-2.876,-4.7,.636,3.94,.57,[1,0],0xcaab84);
+  const tv=landmark("tv2","電視櫃",-5.076,-4.7,.636,3.94,.57,[1,0],0xcaab84);
   B(tv,0,.27,0,.62,.51,3.94,0x967453);
   for(let j=-2;j<=2;j++)B(tv,.307,.3,j*.78,.042,.45,.771,0xd6bb95);
   B(tv,0,.556,0,.68,.062,4,0xe2c9a1);
@@ -14704,10 +14345,10 @@ function buildHome(){
     for(let k of [-1,1])cushion(g,k*(w/2-.085),.63,.02,.22,.55,1.17,0x706b66,.1);
   }
   sofa(landmark("windowseat","窗邊沙發",.46,-6.08,3.12,1.16,1.4,[0,1],0x918980),3);
-  let side=landmark("longseat","長沙發",2.56,-4.62,1.17,3.12,1.4,[-1,0],0x938c86);
+  let side=landmark("longseat","長沙發",4.76,-4.62,1.17,3.12,1.4,[-1,0],0x938c86);
   let turn=new THREE.Group();side.add(turn);turn.rotation.y=-half;sofa(turn,3);
   for(let i=0;i<3;i++)cushion(turn,.32,.71+i*.093,.21,.78,.137,.48,0xb77f9f,.062).rotation.y=.14*i;
-  let coffee=landmark("tea2","花布茶几",.73,-3.77,1.32,2.36,.62,[0,1],0xd4c6a1);
+  let coffee=landmark("tea2","花布茶几",2.53,-3.77,1.32,2.36,.62,[0,1],0xd4c6a1);
   B(coffee,0,.276,0,1.19,.53,2.2,black);
   B(coffee,0,.59,0,1.34,.08,2.37,0xb9ad89);
 
@@ -14715,10 +14356,10 @@ function buildHome(){
   B(coffee,0,.796,.39,.71,.31,.58,"basket");
   for(let i=0;i<6;i++)B(coffee,(i-2.5)*.104,.952,.4,.074,.31,.414,[0xf5be43,0xd7ddee,0x8f70a7,0x5f85b2,0xf3865d,0xe5d9bc][i]).rotation.z=.18;
   for(let i=0;i<4;i++)B(coffee,0,.665+i*.038,-.53,.48,.032,.63,i%2?cream:0x4e707d).rotation.y=.1*i;
-  let fold=landmark("fold","小折椅",-.49,-4.27,.62,.63,.42,[-1,0],0xb19656);
+  let fold=landmark("fold","小折椅",1.31,-4.27,.62,.63,.42,[-1,0],0xb19656);
   B(fold,0,.4,0,.58,.06,.62,0xbda470);B(fold,-.27,.62,0,.07,.45,.61,0xc4aa6a);
   for(let sign of [-1,1])for(let k of [-1,1])B(fold,0,.205,k*.275,.036,.64,.035,0x896844).rotation.z=sign*.89;
-  let shrine=landmark("shrine","神明桌",2.65,-1.79,1,2.2,1.58,[-1,0],dark);
+  let shrine=landmark("shrine","神明桌",4.85,-1.79,1,2.2,1.58,[-1,0],dark);
   B(shrine,.445,2.13,0,.11,1.99,2.21,dark);
   face(shrine,.383,2.34,0,2.05,1.43,0xc4a56a,-half);
   face(shrine,.368,1.977,0,2.04,.899,"shrine",-half);
@@ -14746,7 +14387,7 @@ function buildHome(){
   print(shrine,.361,2.736,0,1.96,.55,-half,c=>{
     c.fillStyle="#78532b";c.font="bold 68px serif";c.textAlign="center";c.fillText("闔家平安",128,146,240)
   });
-  let jump=landmark("jumpmat","藍色跳床",-2.24,-1.659,1.69,1.69,.412,[1,0],0x247f87);
+  let jump=landmark("jumpmat","藍色跳床",-4.44,-1.659,1.69,1.69,.412,[1,0],0x247f87);
   C(jump,0,.367,0,.83,.057,black);
   mesh(jump,new THREE.TorusGeometry(.773,.096,10,48),0x228691,0,.385,0).rotation.x=half;
   for(let i=0;i<24;i++){
@@ -14756,7 +14397,7 @@ function buildHome(){
   }
   B(jump,-.784,.747,0,.052,.96,.057,cream);
   B(jump,-.784,1.214,0,.078,.075,.69,black);
-  let dining=landmark("dining2","黑玻璃餐桌",-1.16,2.33,1.593,2.61,1.075,[1,0],black);
+  let dining=landmark("dining2","黑玻璃餐桌",-3.36,2.33,1.593,2.61,1.075,[1,0],black);
   function table(g,w,h,d,col,leg){
     B(g,0,h-.057,0,w,.114,d,col);
     for(let a of [-1,1])for(let b of [-1,1])B(g,a*(w/2-.071),h/2-.05,b*(d/2-.071),.066,h-.1,.066,leg);
@@ -14770,15 +14411,15 @@ function buildHome(){
   for(let i=0;i<5;i++)bottle(dining,-.518+.205*i,1.075,(i%2)*.33-.63,colors[i],.27+.076*(i%3));
   B(dining,-.34,1.185,.48,.44,.22,.28,0x846d91);oval(dining,-.34,1.32,.48,.137,.088,.055,cream);
   for(let sign of [-1,1])for(let k of [-1,1]){
-    let seat=landmark("chair"+sign+"_"+k,"黑皮餐椅",-1.16+sign*1.052,2.33+k*.652,.6,.65,.63,[0,k],black);
+    let seat=landmark("chair"+sign+"_"+k,"黑皮餐椅",-3.36+sign*1.052,2.33+k*.652,.6,.65,.63,[0,k],black);
     table(seat,.6,.594,.65,black,steel);cushion(seat,0,.604,0,.622,.093,.67,black,.046);cushion(seat,sign*.265,.986,0,.097,.864,.65,black,.047).rotation.z=-sign*.1;
     if(sign===-1&&k===-1)cushion(seat,.03,.959,0,.38,.692,.542,"bag");
   }
-  B(R,-1.16,3.756+MAP_HEADROOM,2.33,1.64,.088,.223,steel);
+  B(R,-3.36,3.756+MAP_HEADROOM,2.33,1.64,.088,.223,steel);
   for(let i=-1;i<=1;i++){
-    C(R,-1.16+i*.632,3.201+MAP_HEADROOM/2,2.33,.012,1.079+MAP_HEADROOM,steel);
-    C(R,-1.16+i*.632,2.66,2.33,.096,.14,steel);
-    C(R,-1.16+i*.632,2.423,2.33,.088,.335,lit);
+    C(R,-3.36+i*.632,3.201+MAP_HEADROOM/2,2.33,.012,1.079+MAP_HEADROOM,steel);
+    C(R,-3.36+i*.632,2.66,2.33,.096,.14,steel);
+    C(R,-3.36+i*.632,2.423,2.33,.088,.335,lit);
   }
   B(R,-5.35,2.106,.505,.038,1.76,.703,0x991b28);
   face(R,-5.325,1.82,.505,.597,1.167,"calendar",half);
@@ -14788,7 +14429,7 @@ function buildHome(){
     for(let i=1;i<=12;i++)c.fillText(i,91*Math.sin(i*pi/6),10-91*Math.cos(i*pi/6));
     c.lineWidth=6;c.beginPath();c.moveTo(-54,-46);c.lineTo(0,0);c.lineTo(45,-27);c.stroke()
   });
-  let stairs=landmark("stairs2","樓梯",2.51,1.776,1.36,4.3,2.29,[0,-1],cream);
+  let stairs=landmark("stairs2","樓梯",4.71,1.776,1.36,4.3,2.29,[0,-1],cream);
   for(let i=0;i<10;i++){
     let z=-1.93+i*.427,h=.196*(i+1);
     B(stairs,0,h/2,z,1.35,h,.426,0xd6cabb);
@@ -14798,10 +14439,10 @@ function buildHome(){
   }
   B(stairs,.634,1.02,0,.059,.24,4.66,0x4f2f21).rotation.x=-.43;
   B(stairs,-.62,2.002,0,.087,.088,4.63,black).rotation.x=-.43;
-  B(beams,2.513,1.9,4.027,1.375,3.78,.142,cream);
-  B(R,2.513,2.98,3.948,1.147,1.74,.066,0x584339);
-  B(R,2.513,2.98,3.907,.989,1.62,.04,0x9e8568);
-  let bar=landmark("counter2","餐廚吧台",-1.724,4.485,2.933,.69,1.54,[1,0],0xd2b18f);
+  B(beams,4.713,1.9,4.027,1.375,3.78,.142,cream);
+  B(R,4.713,2.98,3.948,1.147,1.74,.066,0x584339);
+  B(R,4.713,2.98,3.907,.989,1.62,.04,0x9e8568);
+  let bar=landmark("counter2","餐廚吧台",-3.924,4.485,2.933,.69,1.54,[1,0],0xd2b18f);
   B(bar,0,.74,0,2.88,1.48,.642,0xe8cc93);B(bar,0,1.5,0,2.935,.087,.716,cream);
   for(let i=0;i<9;i++)bottle(bar,-1.12+i*.266,1.542,Math.sin(i)*.089,colors[(i+2)%5],.225+.054*(i%4));
   let kitchen=landmark("kitchen2","流理台",.965,6.699,4.21,.987,1.19,[0,-1],0x866848);
@@ -14822,11 +14463,11 @@ function buildHome(){
   for(let k of [-1,1])C(kitchen,1.31+k*.31,1.31,-.039,.28,.152,black,.139);
   B(kitchen,-.945,1.2,-.098,1.058,.022,.538,steel);B(kitchen,-.945,1.219,-.098,.98,.023,.471,0x374242);
   C(kitchen,-.98,1.42,.206,.03,.483,steel);B(kitchen,-.98,1.65,.069,.066,.066,.31,steel);
-  let fridge=landmark("fridge2","雙門冰箱",-2.275,6.302,1.269,1.421,2.65,[1,0],cream);
+  let fridge=landmark("fridge2","雙門冰箱",-4.475,6.302,1.269,1.421,2.65,[1,0],cream);
   B(fridge,0,1.325,0,1.269,2.65,1.421,cream);
   face(fridge,0,1.325,-.715,1.268,2.648,"fridge",pi);
   B(fridge,0,1.78,-.719,1.268,.021,.025,black);
-  for(let [id,x,z,w,t] of [["toybox",-1.12,1.045,.54,"bin"],["books",1.931,4.787,.587,"basket"],["bag2",-2.687,-.459,.479,"bag"]]){
+  for(let [id,x,z,w,t] of [["toybox",-3.32,1.045,.54,"bin"],["books",4.131,4.787,.587,"basket"],["bag2",-4.887,-.459,.479,"bag"]]){
     let p=W.prop(id,x,z,w,w);B(p,0,w/2,0,w,w,w,t);
   }
   // 廚房小物與餐桌細節
@@ -14852,7 +14493,7 @@ function buildHome(){
   for(let i=0;i<3;i++)cushion(R,-.472,.731+i*.084,-6.01,.77,.111,.53,[0x377979,0xb2c7d5,cream][i],.048).rotation.y=.22*i;
   let warm=new THREE.PointLight(0xffeee1,4.2,5.9,1.8);warm.position.set(-.83,2.31,2.21);R.add(warm);
     // 餐廚分界、玄關收納與樓梯旁衣物
-  let rack=landmark("homeShelf","黑色收納架",2.821,5.073,.628,1.847,1.197,[-1,0],black);
+  let rack=landmark("homeShelf","黑色收納架",5.021,5.073,.628,1.847,1.197,[-1,0],black);
   for(let k of [-1,1])for(let j of [-1,1])C(rack,.27*k,.611,.872*j,.027,1.217,black);
   for(let i=0;i<4;i++){
     B(rack,0,.092+i*.364,0,.613,.043,1.809,black);
@@ -14868,7 +14509,7 @@ function buildHome(){
     c.fillStyle=g;c.fillRect(0,0,256,512);
     c.fillStyle="#ffffff13";c.fillRect(14,81,201,16);c.fillRect(50,235,140,112);
   });
-  let screen=landmark("homeScreen","深玻璃隔屏",-3.012,2.621,.115,2.738,2.82,[0,1],0x39373a);
+  let screen=landmark("homeScreen","深玻璃隔屏",-5.212,2.621,.115,2.738,2.82,[0,1],0x39373a);
   B(screen,0,1.738,0,.106,3.475,2.73,black);
   for(let k of [-1,1])face(screen,.055,1.738,.676*k,1.325,3.35,mat(0xffffff,.19,{map:glass}),half);
   for(let i=0;i<2;i++){
@@ -14876,7 +14517,7 @@ function buildHome(){
     cushion(stairs,-.626,1.103+i*.401,z-1.765,.249,.966,.536,i?0x623136:0x242633,.119);
     for(let k of [-1,1])cushion(stairs,-.714,1.01+i*.401,z-1.765+k*.287,.19,.828,.169,i?0x61333b:0x2c2d39,.081).rotation.x=-k*.16;
   }
-  const shoe=landmark("homeBench","玄關鞋凳",-2.682,.55,.68,1.135,.58,[1,0],dark);
+  const shoe=landmark("homeBench","玄關鞋凳",-4.882,.55,.68,1.135,.58,[1,0],dark);
   table(shoe,.678,.574,1.122,0x724531,dark);
   cushion(shoe,-.284,.834,0,.089,.637,1.118,dark,.043);
   cushion(shoe,0,.934,0,.535,.72,.656,"bag",.17);cushion(shoe,.238,.825,0,.137,.37,.491,0x33343a,.067);
@@ -14898,8 +14539,8 @@ function buildHome(){
   oval(shrine,.052,.147,.701,.15,.15,.15,0xd85284);
   // 冰箱旁的收納桶、切菜板、水杯與綠色抹布
   for(let i=0;i<2;i++){
-    C(kitchen,-2.478+i*.473,.222,-1.184,.182,.441,i?0xaa3332:cream,.151);
-    C(kitchen,-2.478+i*.473,.456,-1.184,.19,.043,0x808080);
+    C(kitchen,-3.02+i*.473,.222,-1.184,.182,.441,i?0xaa3332:cream,.151);
+    C(kitchen,-3.02+i*.473,.456,-1.184,.19,.043,0x808080);
   }
   B(kitchen,-1.885,1.525,.185,.293,.656,.04,0xddb978).rotation.x=.19;
   B(kitchen,-.021,1.209,-.357,.289,.022,.325,0x32677e);
@@ -14978,29 +14619,29 @@ function buildOffice2(){
   let floor=stationSurface("floor",()=>tex("#dcdfdf",c=>{
     let seed=7221;
     const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-    for(let i=0;i<28;i++)for(let j=0;j<20;j++){
+    for(let i=0;i<38;i++)for(let j=0;j<28;j++){
       let x=i*64,y=j*64;
       c.fillStyle=["#e4e4df","#dce0de","#dededa","#e6e4dc"][Math.floor(rand()*4)];
       c.fillRect(x,y,64,64);
       c.fillStyle="#89918c66";c.fillRect(x,y,64,1);c.fillRect(x,y,1,64);
       c.fillStyle="#ffffff9c";c.fillRect(x+1,y+1,63,1);
     }
-    for(let i=0;i<20000;i++){
+    for(let i=0;i<38000;i++){
       c.fillStyle=i%2?"#71696121":"#ffffff74";
-      c.fillRect(rand()*1792,rand()*1280,rand()*3,1.3);
+      c.fillRect(rand()*2432,rand()*1792,rand()*3,1.3);
     }
-    for(let i=2;i<22;i+=5)for(let j=2;j<16;j+=5){
-      let x=(i+.5)*1792/22,y=1280-(j+.5)*80;
+    for(let i=2;i<30;i+=5)for(let j=2;j<22;j+=5){
+      let x=(i+.5)*2432/30,y=1792-(j+.5)*80;
       const g=c.createRadialGradient(x,y,15,x,y,214);
       g.addColorStop(0,"#f4ffffb8");g.addColorStop(.34,"#f4fcff72");g.addColorStop(1,"#f4fcff00");
       c.fillStyle=g;c.fillRect(x-214,y-214,428,428);
     }
-    for(let [x,z,w,d] of [[-.6,-1,3.6,5],[4.35,-1.42,2.45,4.5],[-6.6,0,1,9],[-3.9,0,1,7],[.4,4.63,2,1],[6.6,-1,1,4],[0,4.6,4,1]]){
-      c.save();c.translate(896+x*128,640+z*128);c.scale(w*90,d*90);let a=c.createRadialGradient(0,0,.12,0,0,1);a.addColorStop(0,"#33291889");a.addColorStop(1,"#33291800");c.fillStyle=a;c.fillRect(-1,-1,2,2);c.restore()
+    for(let [x,z,w,d] of [[-2.6,-1,3.6,5],[6.35,-1.42,2.45,4.5],[-9.1,0,1,9],[-6.15,0,1,7],[-.6,6.13,2,1],[9.1,-1,1,4],[0,6.1,4,1]]){
+      c.save();c.translate(1216+x*128,896+z*128);c.scale(w*90,d*90);let a=c.createRadialGradient(0,0,.12,0,0,1);a.addColorStop(0,"#33291889");a.addColorStop(1,"#33291800");c.fillStyle=a;c.fillRect(-1,-1,2,2);c.restore()
     }
-    c.translate(322,975);for(let i=-8;i<8;i++){c.fillStyle=i%2?"#222":"#ffce15";c.beginPath();c.moveTo(i*13,0);c.lineTo(i*13+13,0);c.lineTo(i*13+23,10);c.lineTo(i*13+10,10);c.fill()}
-  },1792,1280));
-  const tiles=panel(H,0,0,0,14,10,floor);
+    c.translate(353,1231);for(let i=-8;i<8;i++){c.fillStyle=i%2?"#222":"#ffce15";c.beginPath();c.moveTo(i*13,0);c.lineTo(i*13+13,0);c.lineTo(i*13+23,10);c.lineTo(i*13+10,10);c.fill()}
+  },2432,1792));
+  const tiles=panel(H,0,0,0,19,14,floor);
   tiles.rotation.x=-P/2;tiles.receiveShadow=true;
   tiles.material.roughness=.43;tiles.material.bumpMap=floor;tiles.material.bumpScale=.006;
   const ceiling=tex("#c9ced3",c=>{
@@ -15069,7 +14710,7 @@ function buildOffice2(){
     for(let i of [-1,1]){b(r,i*.25,.56,0,.027,.21,.05);b(r,i*.25,.665,0,.054,.036,.3)}
   }
   for(let j=0;j<3;j++){
-    let g=spot("deskRow"+"ABC"[j],"綠隔板工作站",-.6,-2.6+j*1.65,3.18,1.64,.78,[1,0]);
+    let g=spot("deskRow"+"ABC"[j],"綠隔板工作站",-2.6,-2.6+j*1.65,3.18,1.64,.78,[1,0]);
     b(g,0,.65,0,.05,1.3,1.65,S);b(g,0,.99,0,.06,.55,1.59,0xb8cf4d);
     b(g,0,1.42,0,.019,.24,1.6,0xb1e2ea).material=mat(0xc2ebed,.2,{transparent:true,opacity:.23,depthWrite:false});
     for(let i of [-1,1]){
@@ -15082,7 +14723,7 @@ function buildOffice2(){
     }
     for(let z of [-.795,.795])b(g,0,1.416,z,.038,.268,.037,S);b(g,0,1.56,0,.245,.024,1.64,0xc69261);b(g,0,1.633,.31,.155,.12,.22,[0xf6ba1c,F,0x9c4536][j]);rod(g,0,1.655,-.29,.057,.16,[0xde4e37,0xf1d887,F][j])
   }
-  let t=spot("meetingTable","投影長桌",4.35,-1.42,1.32,3.42,.78,[0,1]);wood(t,1.32,3.42);
+  let t=spot("meetingTable","投影長桌",6.35,-1.42,1.32,3.42,.78,[0,1]);wood(t,1.32,3.42);
   for(let i of [-1,1]){
     for(let j of [-1,1])b(t,i*.55,.36,j*1.56,.08,.72,.08,S);
     for(let j=-1;j<=1;j++)chair(t,i*1.01,j*1.04,i*P/2+j*.11,i===1&&j===-1);
@@ -15090,10 +14731,10 @@ function buildOffice2(){
   }
   b(t,0,.791,1.14,.36,.03,.26,S);lcd(t,0,.92,1.01,.36,1,false);
   rod(t,.39,.86,1.22,.046,.17,0x2289aa);b(t,-.42,.827,-1.29,.28,.1,.39,F);page(t,-.42,.88,-1.29);
-  rod(H,4.35,2.8+MAP_HEADROOM/2,-.91,.029,.4+MAP_HEADROOM);b(H,4.35,2.55,-.91,.36,.14,.29,F);rod(H,4.43,2.55,-1.063,.048,.04).rotation.x=P/2;
-  let lens=rod(H,4.22,2.55,-.759,.044,.022);lens.rotation.x=P/2;
-  for(let i=0;i<5;i++)b(H,4.38+i*.024,2.55,-.762,.011,.076,.008);
-  b(H,4.35,1.54,-6.939,3.58,2.26,.05);panel(H,4.35,1.54,-6.907,3.5,2.18,tex("#f3f3f2",()=>{}),true);b(H,4.35,2.71,-6.94,3.76,.105,.115);
+  rod(H,6.35,2.8+MAP_HEADROOM/2,-.91,.029,.4+MAP_HEADROOM);b(H,6.35,2.55,-.91,.36,.14,.29,F);rod(H,6.43,2.55,-1.063,.048,.04).rotation.x=P/2;
+  let lens=rod(H,6.22,2.55,-.759,.044,.022);lens.rotation.x=P/2;
+  for(let i=0;i<5;i++)b(H,6.38+i*.024,2.55,-.762,.011,.076,.008);
+  b(H,6.35,1.54,-6.939,3.58,2.26,.05);panel(H,6.35,1.54,-6.907,3.5,2.18,tex("#f3f3f2",()=>{}),true);b(H,6.35,2.71,-6.94,3.76,.105,.115);
   b(H,1,1.59,-6.95,2.25,1.27,.055,S);b(H,1,1.59,-6.915,2.2,1.22,.02,0xffffff);
   for(let j=0;j<3;j++){panel(H,.18+j*.54,1.45,-6.9,.4,.29,papers);b(H,.18+j*.54,1.59,-6.89,.04,.04,.02,0x2385bb)}
   let board=group(H,9.45,1.54,-1.5,-P/2);
@@ -15119,9 +14760,9 @@ function buildOffice2(){
     else {for(let i=0;i<6;i++)pc(g,-.54+i*.21,1.26,0);pc(g,.34,.7,0);panel(g,-.24,.94,.34,.38,.4,papers)}
     b(g,0,.32,0,1.15,.31,.54,0xc39058);b(g,0,.32,.276,.095,.31,.012,0x946332)
   }
-  rack(group(spot("printer","印表機架",.4,4.63,1.5,.67,1.88,[0,-1]),0,0,0,P),true);
-  rack(group(spot("pickup","設備領取架",-6.63,3.27,.67,1.5,1.88,[1,0]),0,0,0,P/2),false);
-  let parts=spot("partsPile","白板工作檯",-3.87,-1.1,.8,3.32,.76,[-1,0]);
+  rack(group(spot("printer","印表機架",-.6,6.13,1.5,.67,1.88,[0,-1]),0,0,0,P),true);
+  rack(group(spot("pickup","設備領取架",-9.13,3.27,.67,1.5,1.88,[1,0]),0,0,0,P/2),false);
+  let parts=spot("partsPile","白板工作檯",-6.12,-1.1,.8,3.32,.76,[-1,0]);
   // Workbench faces the cubicles, with a tool shelf on the reverse side.
   const bench=group(parts,0,0,0,P/2);
   b(bench,0,.38,0,3.3,.76,.74,0xbdbbad);
@@ -15152,7 +14793,7 @@ function buildOffice2(){
     b(a,0,.18,0,.49,.23,.39,F);b(a,.09,.318,0,.22,.09,.27,0x3078b7)
   }
   carton(bench,-1.29,.817,0);
-  let shelf=group(spot("techCases","備用主機櫃",-3.84,3.3,.65,1.28,.97,[0,1]),0,0,0,P/2);
+  let shelf=group(spot("techCases","備用主機櫃",-6.09,3.3,.65,1.28,.97,[0,1]),0,0,0,P/2);
   b(shelf,0,.48,0,1.27,.96,.59,F);b(shelf,0,.48,.298,1.185,.88,.014,0x574d40);b(shelf,0,.48,.31,1.2,.03,.05,F);
   for(let i=0;i<2;i++)for(let j=0;j<4;j++)b(shelf,-.49+j*.157,.248+i*.44,.32,.135,.37,.04);
   carton(shelf,0,.96,0);
@@ -15164,21 +14805,21 @@ function buildOffice2(){
   },512,512);
   rod(H,-1.65,2.12,-6.944,.218,.067).rotation.x=P/2;
   let face=new THREE.Mesh(new THREE.CircleGeometry(.195,48),new THREE.MeshBasicMaterial({map:clockFace}));face.position.set(-1.65,2.12,-6.906);H.add(face);
-  for(let i=0;i<3;i++){b(H,-1.75+i*.47,.36,-4.61,.46,.72,.62,F);panel(H,-1.75+i*.47,.38,-4.295,.45,.67,drawerFace);b(H,-1.75+i*.47,.76,-4.61,.36,.08,.26,[0x8bc7b4,F,0x30477a][i])}
+  for(let i=0;i<3;i++){b(H,-3.75+i*.47,.36,-6.31,.46,.72,.62,F);panel(H,-3.75+i*.47,.38,-5.995,.45,.67,drawerFace);b(H,-3.75+i*.47,.76,-6.31,.36,.08,.26,[0x8bc7b4,F,0x30477a][i])}
   for(let x of [-4.49,-1.3,1.88,5.06])for(let z of [-3.15,3.11])rod(H,x,2.52+MAP_HEADROOM/2,z,.004,.96+MAP_HEADROOM,0x89867f);
   let cam=group(H,-3.09,officeHeight-.33,2.91,2.55);rod(cam,0,.18,0,.019,.3,S);rod(cam,0,0,0,.071,.195,F).rotation.x=P/2;rod(cam,0,0,.1,.058,.02).rotation.x=P/2;
-  let lockers=group(spot("lockers","薄荷綠置物櫃",-6.65,-1.62,.64,4.33,1.52,[1,0]),0,0,0,P/2);
+  let lockers=group(spot("lockers","薄荷綠置物櫃",-9.15,-1.62,.64,4.33,1.52,[1,0]),0,0,0,P/2);
   b(lockers,0,.76,0,4.32,1.52,.56,F);
   for(let i=0;i<10;i++)for(let j=0;j<2;j++){
     let x=-1.93+i*.43,y=.4+j*.734;b(lockers,x,y,.29,.417,.72,.04,0xa0d49c);b(lockers,x+.15,y,.32,.023,.145,.02);b(lockers,x,y+.3,.312,.15,.047,.009,F)
   }
-  let drawers=spot("drawers","橘色收納櫃",-6.64,1.09,.65,.82,1.49,[1,0]);b(drawers,0,.745,0,.58,1.49,.81,F);
+  let drawers=spot("drawers","橘色收納櫃",-9.14,1.09,.65,.82,1.49,[1,0]);b(drawers,0,.745,0,.58,1.49,.81,F);
   for(let i=0;i<5;i++){b(drawers,.29,.16+i*.29,0,.055,.26,.74,0xe98259);b(drawers,.33,.12+i*.29,0,.04,.05,.27,F)}
   b(drawers,0,1.59,0,.48,.2,.63,0x1868ba);
   let exit=group(H,2.12,0,6.93,P);b(exit,0,1.17,0,1.65,2.34,.08,S);
   panel(exit,0,1.17,.045,1.49,2.18,tex("#ced6d2",c=>{c.strokeStyle="#84999466";for(let i=-768;i<1280;i+=26){c.beginPath();c.moveTo(i,0);c.lineTo(i+768,768);c.moveTo(i,0);c.lineTo(i-768,768);c.stroke()}c.fillStyle="#c58374";c.fillRect(212,240,84,250);c.font="84px sans-serif";c.fillStyle="#729998";c.fillText("☃",91,421)},512,768));
   b(exit,-.62,2.39,0,3,.16,.13,S);sign(exit,0,2.61,.08,.79,.24,"EXIT  緊急出口","#00bd76","white");
-  [[-2.3,2.83],[-2.63,-3.34],[4.67,.89],[5.24,.88],[6.49,1.58],[-.8,4.35],[-1.34,4.35]].forEach(([x,z],i)=>{
+  [[-4.3,2.83],[-4.63,-3.34],[6.67,.89],[7.24,.88],[8.49,1.58],[-1.8,5.85],[-2.34,5.85]].forEach(([x,z],i)=>{
     let g=W.prop("office2Box"+i,x,z,.52,.46);b(g,0,.23,0,.515,.46,.515,0xce9e68);b(g,0,.234,0,.084,.46,.52,0x977146);sign(g,.125,.31,.259,.137,.067,"▌▌▌▌▌")
   });
 
@@ -15712,7 +15353,12 @@ function heroDisplay(W,key,label,x,z,w,d,side,camo,kinds,faceY,platCol,trimCol,b
 function heroShell(W,floorTex,wallCol,ceilCol,wallH){
   var root=W.root;
   var shell=new THREE.Group();root.add(shell);W.wallGroup=shell;
-  var floor=new THREE.Mesh(new THREE.PlaneGeometry(22.4,16.4),
+  const [rx,rz]=MAP_BOUNDS[W.id];
+  // Keep the centre UV and tile size fixed across repeat visits.
+  const uv=floorTex.userData.originalRepeat??=floorTex.repeat.clone();
+  floorTex.repeat.set(uv.x*rx/11.2,uv.y*rz/8.2);
+  floorTex.offset.set((uv.x-floorTex.repeat.x)/2,(uv.y-floorTex.repeat.y)/2);
+  var floor=new THREE.Mesh(new THREE.PlaneGeometry(2*rx,2*rz),
     new THREE.MeshStandardMaterial({map:floorTex,roughness:.45}));
   floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;shell.add(floor);
   shell.add(box(27.4,wallH,.18,wallCol,0,wallH/2,-10.59),box(27.4,wallH,.18,wallCol,0,wallH/2,10.59),
@@ -15864,7 +15510,7 @@ function buildMarvelHQ(){
     shell.add(cyl(.27,.27,.16,0x2c3648,p[0],hallHeight-.18,p[1],18));
     shell.add(cyl(.215,.215,.5,0xb01e24,p[0],2.5,p[1],18));
   });
-  [[0,-1.2,1.5],[-5.5,2.2,1.05],[5.5,2.2,1.05],[0,5.6,1.2]].forEach(function(r){
+  [[0,-1.2,1.5],[-7.8,2.2,1.05],[7.8,2.2,1.05],[0,5.6,1.2]].forEach(function(r){
     var ring=hoop(shell,r[2],.05,0xfff3cc,r[0],hallHeight-.18,r[1],Math.PI/2);
     ring.material=new THREE.MeshBasicMaterial({color:0xfff3cc});
     shell.add(cyl(.02,.02,.2,0x8a94a6,r[0],hallHeight-.05,r[1],8));
@@ -15936,7 +15582,7 @@ function buildMarvelHQ(){
   });
   g.add(cyl(.06,.1,.36,0x2c3648,0,.68,0,10));
   /* 西訓練區＋東傳送門 */
-  g=W.landmark("hqtrain","英雄訓練區",-10.15,-4.6,1.3,2.4,.5,[1,0],greenC);
+  g=W.landmark("hqtrain","英雄訓練區",-12.45,-4.6,1.3,2.4,.5,[1,0],greenC);
   g.add(rbox(1.25,.28,2.35,.05,0x1a3a2e,0,.14,0));
   g.add(box(1.3,.06,2.4,0x18c37a,0,.31,0));
   [-.72,.72].forEach(function(dz){
@@ -15947,7 +15593,7 @@ function buildMarvelHQ(){
   });
   var trainHero=heroFigure("rocket",.85);trainHero.position.set(.05,.42,0);
   trainHero.rotation.y=Math.PI/2;g.add(trainHero);
-  g=W.landmark("hqportal","綠色傳送門",10.15,-4.6,1.3,2.4,.45,[-1,0],greenC);
+  g=W.landmark("hqportal","綠色傳送門",12.45,-4.6,1.3,2.4,.45,[-1,0],greenC);
   g.add(rbox(1.25,.3,2.35,.05,0x14382a,0,.15,0));
   g.add(box(1.3,.06,2.4,0x18c37a,0,.33,0));
   var portalFrame=hoop(g,.78,.09,0xf2b705,0,1.35,0);portalFrame.rotation.y=Math.PI/2;
@@ -15964,9 +15610,9 @@ function buildMarvelHQ(){
     portalRing.rotation.x=t*1.4;
   });
   /* 左右主展示台 */
-  heroDisplay(W,"hqwest","力量展示台",-10.15,-.6,1.3,5.2,[1,0],redC,
+  heroDisplay(W,"hqwest","力量展示台",-12.45,-.6,1.3,5.2,[1,0],redC,
     ["hulk","spidey","soldier"],Math.PI/2,0x3a2430,0xc1272d);
-  heroDisplay(W,"hqeast","特工展示台",10.15,-.6,1.3,5.2,[-1,0],blueC,
+  heroDisplay(W,"hqeast","特工展示台",12.45,-.6,1.3,5.2,[-1,0],blueC,
     ["widow","hawkeye","panther"],-Math.PI/2,0x22304a,0x57b8d8);
   /* 中央指揮圓桌 */
   g=W.landmark("hqtable","全息指揮桌",0,-.7,4.7,4.7,.85,[0,1],blueC);
@@ -15993,7 +15639,7 @@ function buildMarvelHQ(){
     tableRing.rotation.z=t*.5;
   });
   /* 西指揮區＋東休息區 */
-  g=W.landmark("hqcommand","作戰指揮區",-6.6,2.2,4.8,3.0,.95,[1,0],navyC);
+  g=W.landmark("hqcommand","作戰指揮區",-8.9,2.2,4.8,3.0,.95,[1,0],navyC);
   g.add(rbox(4.6,.14,2.8,.04,0x22304a,0,.07,0));
   [-1.5,0,1.5].forEach(function(dz,i){
     g.add(rbox(1.5,.78,.95,.05,0x2c3648,-1.25,.53,dz));
@@ -16006,7 +15652,7 @@ function buildMarvelHQ(){
   var cmdHero=heroFigure("soldier",1.05);cmdHero.position.set(1.55,.14,0);
   cmdHero.rotation.y=-Math.PI/2;g.add(cmdHero);
   heroPlant(g,1.85,.0,.8,.14);
-  g=W.landmark("hqlounge","英雄休息區",6.6,2.2,4.8,3.0,.62,[-1,0],redC);
+  g=W.landmark("hqlounge","英雄休息區",8.9,2.2,4.8,3.0,.62,[-1,0],redC);
   g.add(rbox(4.6,.12,2.8,.04,0x2a3a5e,0,.06,0));
   var loungeHolo=heroSofaSet(g,0xb01e24,0x2456a6);spinCarry(loungeHolo);
   heroPlant(g,1.95,1.05,.75,.12);
@@ -16021,7 +15667,7 @@ function buildMarvelHQ(){
   heroPlant(shell,-10.3,6.9,1.05);heroPlant(shell,10.3,6.9,1.05);
   heroPlant(shell,-10.3,-7.2,.95,1.6);heroPlant(shell,10.3,-7.2,.95,1.6);
   /* 固定裝備箱 */
-  [[-3.3,6.9],[3.3,6.9],[-10.1,3.9],[10.1,3.9]].forEach(function(p,i){
+  [[-5.6,8.9],[5.6,8.9],[-12.4,3.9],[12.4,3.9]].forEach(function(p,i){
     var pg=W.prop("hqbox"+i,p[0],p[1],.55,.55);
     pg.add(rbox(.55,.42,.55,.04,0x2c3648,0,.21,0),
            box(.57,.08,.57,0xf2b705,0,.4,0),
@@ -16249,21 +15895,21 @@ function buildMarvelCity(){
     });
     return g;
   }
-  building("citynw","西北磚樓",-7.9,-6.7,4.8,2.4,2.3,[0,1],brickC,"#a85a44","#ffe9c8",
+  building("citynw","西北磚樓",-10.2,-8.9,4.8,2.4,2.3,[0,1],brickC,"#a85a44","#ffe9c8",
     ["spidey","widow"],0,{tower:true,awning:0xc1272d,sign:0x2456a6});
-  building("cityn2","北側玻璃樓",-3.85,-6.7,2.6,2.4,2.0,[0,1],glassC,"#2c5a7a","#bfeaff",
+  building("cityn2","北側玻璃樓",-6.15,-8.9,2.6,2.4,2.0,[0,1],glassC,"#2c5a7a","#bfeaff",
     ["iron"],0,{solar:true,awning:0x2456a6,sign:0xf2b705});
-  building("cityn3","北側石樓",3.85,-6.7,2.6,2.4,2.15,[0,1],stoneC,"#c8c0b0","#8fc7e8",
+  building("cityn3","北側石樓",6.15,-8.9,2.6,2.4,2.15,[0,1],stoneC,"#c8c0b0","#8fc7e8",
     ["cap"],0,{garden:true,awning:0x57a87a,sign:0xc1272d});
-  building("cityne","東北大樓",7.9,-6.7,4.8,2.4,2.3,[0,1],brickC,"#8a5a6a","#ffe9c8",
+  building("cityne","東北大樓",10.2,-8.9,4.8,2.4,2.3,[0,1],brickC,"#8a5a6a","#ffe9c8",
     ["thor","hawkeye"],0,{pergola:true,awning:0x7a3fa0,sign:0xf2b705});
-  building("cityw","西側英雄大廈",-6.9,-2.4,6.8,2.8,2.1,[0,1],glassC,"#3a6a8a","#d8f0fa",
+  building("cityw","西側英雄大廈",-9.2,-2.4,6.8,2.8,2.1,[0,1],glassC,"#3a6a8a","#d8f0fa",
     ["panther","falcon"],0,{helipad:true,awning:0x2456a6,sign:0xc1272d});
-  building("citye","東側英雄大廈",6.9,-2.4,6.8,2.8,2.25,[0,1],brickC,"#a85a44","#ffe9c8",
+  building("citye","東側英雄大廈",9.2,-2.4,6.8,2.8,2.25,[0,1],brickC,"#a85a44","#ffe9c8",
     ["marvel","strange"],0,{tower:true,solar:true,awning:0xc1272d,sign:0x2456a6});
-  building("citysw","西南咖啡大樓",-6.9,4.7,6.8,3.2,1.9,[0,-1],stoneC,"#d8c8a8","#8fc7e8",
+  building("citysw","西南咖啡大樓",-9.2,4.7,6.8,3.2,1.9,[0,-1],stoneC,"#d8c8a8","#8fc7e8",
     ["ant","groot"],Math.PI,{garden:true,pergola:true,awning:0x57a87a,sign:0x2e6a4a});
-  building("cityse","東南魔法大樓",6.9,4.7,6.8,3.2,2.05,[0,-1],glassC,"#4a3a6e","#d8ccff",
+  building("cityse","東南魔法大樓",9.2,4.7,6.8,3.2,2.05,[0,-1],glassC,"#4a3a6e","#d8ccff",
     ["witch","loki"],Math.PI,{solar:true,garden:true,awning:0x7a3fa0,sign:0xff5a6a});
   /* 車輛 */
   function car(key,label,x,z,alongZ,side,camo,bodyCol,kind){
@@ -16306,10 +15952,10 @@ function buildMarvelCity(){
   }
   car("citytaxi","黃色計程車",-1.1,4.9,true,[1,0],taxiC,0xf2b705,"taxi");
   car("citypolice","警車",1.1,-2.7,true,[-1,0],policeC,0x2456a6,"police");
-  car("cityredcar","紅色汽車",-5.8,.8,false,[0,1],redCarC,0xc1272d,"red");
-  car("citybluecar","藍色汽車",5.8,.8,false,[0,-1],glassC,0x2c6ab0,"blue");
+  car("cityredcar","紅色汽車",-8.1,.8,false,[0,1],redCarC,0xc1272d,"red");
+  car("citybluecar","藍色汽車",8.1,.8,false,[0,-1],glassC,0x2c6ab0,"blue");
   /* 路邊咖啡座＋雕像台 */
-  var g=W.landmark("citycafe","街角咖啡座",-3.2,7.1,2.8,1.5,1.0,[0,-1],
+  var g=W.landmark("citycafe","街角咖啡座",-5.5,8.9,2.8,1.5,1.0,[0,-1],
     ["#57a87a","#2e6a4a","#f7f2e6","#c96a4a"]);
   [-.85,.85].forEach(function(dx){
     g.add(cyl(.42,.42,.06,0xffffff,dx,.62,0,20));
@@ -16323,23 +15969,23 @@ function buildMarvelCity(){
   });
   var cafeHero=heroFigure("strange",1.02);cafeHero.position.set(0,0,-.45);
   cafeHero.rotation.y=Math.PI;g.add(cafeHero);
-  heroDisplay(W,"cityhulk","浩克雕像台",-9.55,7.05,2.4,1.5,[1,0],
+  heroDisplay(W,"cityhulk","浩克雕像台",-11.85,8.85,2.4,1.5,[1,0],
     ["#3fae4a","#6a3fa0","#8a94a6","#d8f4dc"],["hulk"],Math.PI/2,0x8a94a6,0x3fae4a);
-  heroDisplay(W,"citymagic","魔法雕像台",9.45,7.05,2.6,1.5,[-1,0],
+  heroDisplay(W,"citymagic","魔法雕像台",11.75,8.85,2.6,1.5,[-1,0],
     ["#8f161c","#1f6a3a","#f2b705","#f4e8dc"],["witch","loki"],-Math.PI/2,0x8a94a6,0xb01e24);
   /* 公車站＋南門 */
-  var bus=new THREE.Group();bus.position.set(2.7,0,6.15);shell.add(bus);
+  var bus=new THREE.Group();bus.position.set(5,0,7.95);shell.add(bus);
   bus.add(box(.08,1.5,.08,0x2c3648,-.7,.75,0),box(.08,1.5,.08,0x2c3648,.7,.75,0));
   var busRoof=box(1.7,.07,.8,0x2456a6,0,1.56,0);busRoof.rotation.x=.12;bus.add(busRoof);
   bus.add(box(1.4,.08,.42,0x8a6238,0,.48,.05));
-  heroPoster(shell,["#16345e","#0a1a33","#f2b705","#ffffff"],"star",2.7,1.0,6.52,.62,.82,Math.PI);
+  heroPoster(shell,["#16345e","#0a1a33","#f2b705","#ffffff"],"star",5,1.0,8.32,.62,.82,Math.PI);
   var gate=new THREE.Group();gate.position.set(-6,0,10.42);shell.add(gate);
   gate.add(box(.28,2.6,.28,0xa85a44,-.95,1.3,0),box(.28,2.6,.28,0xa85a44,.95,1.3,0));
   gate.add(box(2.3,.34,.34,0x2c3648,0,2.72,0));
   gate.add(heroGlow(.14,0xf2b705,0,2.72,-.2));
-  heroPlant(shell,-10.35,7.35,1.0);heroPlant(shell,10.35,7.35,1.0);
+  heroPlant(shell,-12.65,9.15,1.0);heroPlant(shell,12.65,9.15,1.0);
   /* 固定路障與木箱 */
-  [[-2.75,-5.95],[2.75,7.35],[-6.2,-4.7],[6.2,-4.7]].forEach(function(p2,i){
+  [[-5.05,-8.15],[5.05,9.15],[-8.5,-4.7],[8.5,-4.7]].forEach(function(p2,i){
     var pg=W.prop("citybox"+i,p2[0],p2[1],.55,.55);
     if(i%2===0){pg.add(box(.72,.5,.32,0xe07b2a,0,.25,0),box(.74,.14,.34,0xffffff,0,.35,0),
       box(.52,.16,.52,0x454b54,0,.08,0));}
@@ -16389,9 +16035,9 @@ function buildMarvelSpace(){
       new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op||.16}));
     p2.rotation.x=-Math.PI/2;p2.position.set(x,.013,z);shell.add(p2);return p2;
   }
-  zonePlane(5.6,4.0,-7.6,-5.6,0x18c37a);zonePlane(5.6,4.0,7.6,-5.6,0xb48ce8);
+  zonePlane(5.6,4.0,-9.9,-7.6,0x18c37a);zonePlane(5.6,4.0,9.9,-7.6,0xb48ce8);
   zonePlane(4.6,5.0,-8.3,.6,0xff8ab5,.12);zonePlane(4.6,5.0,8.3,.6,0xffd9a0,.12);
-  zonePlane(5.2,3.2,-7.2,5.2,0x57e8ff,.13);zonePlane(7.0,3.3,1.8,5.5,0xf2b705,.1);
+  zonePlane(5.2,3.2,-9.5,7.2,0x57e8ff,.13);zonePlane(7.0,3.3,1.8,7.5,0xf2b705,.1);
   [[0,-.2,.18,7.6],[-4.6,-3.7,4.6,.16],[4.6,-3.7,4.6,.16],[-4.4,3.6,5.4,.16],[4.4,3.6,5.4,.16]]
   .forEach(function(q){
     var strip=box(q[2],.02,q[3],0x57e8ff,q[0],.02,q[1]);
@@ -16463,7 +16109,7 @@ function buildMarvelSpace(){
   heroBanner(shell,-5.2,2.5,10.4,Math.PI,0xb01e24);
   heroBanner(shell,5.2,2.5,10.4,Math.PI,0x2456a6);
   /* 天花板光環 */
-  [[0,-2.6,1.7],[-7.6,-5.6,1.1],[7.6,-5.6,1.1],[-7.2,5.2,1.0],[1.8,5.5,1.25]].forEach(function(r,i){
+  [[0,-2.6,1.7],[-9.9,-7.6,1.1],[9.9,-7.6,1.1],[-9.5,7.2,1.0],[1.8,7.5,1.25]].forEach(function(r,i){
     var ring=hoop(shell,r[2],.045,i%2?0xb48ce8:0x57e8ff,r[0],MAP_BOUNDS.marvelspace[2]-.12,r[1],Math.PI/2);
     ring.material=new THREE.MeshBasicMaterial({color:i%2?0xb48ce8:0x57e8ff});
   });
@@ -16475,7 +16121,7 @@ function buildMarvelSpace(){
   var doorWin=door.children[1];doorWin.rotation.x=Math.PI/2;
   hoop(door,.18,.03,0xf2b705,.38,1.1,-.1);
   /* 西北傳送／訓練平台 */
-  var g=W.landmark("spteleport","傳送訓練平台",-7.6,-5.6,5.2,3.6,.42,[0,1],greenC);
+  var g=W.landmark("spteleport","傳送訓練平台",-9.9,-7.6,5.2,3.6,.42,[0,1],greenC);
   g.add(rbox(5.0,.3,3.4,.06,0x22304a,0,.15,0));
   g.add(box(5.08,.07,3.48,0x18c37a,0,.33,0));
   var target=new THREE.Mesh(new THREE.CircleGeometry(1.25,40),mat(0x2a3854,.8));
@@ -16499,7 +16145,7 @@ function buildMarvelSpace(){
   portalDisc.userData.animated=true;
   W.motion.push(function(t){portalDisc.material.opacity=.42+.18*Math.sin(t*3);});
   /* 東北裝甲艙 */
-  g=W.landmark("sppods","英雄裝甲艙",7.6,-5.6,5.2,3.6,.42,[0,1],violetC);
+  g=W.landmark("sppods","英雄裝甲艙",9.9,-7.6,5.2,3.6,.42,[0,1],violetC);
   g.add(rbox(5.0,.3,3.4,.06,0x2a2440,0,.15,0));
   g.add(box(5.08,.07,3.48,0xb48ce8,0,.33,0));
   ["iron","strange","marvel"].forEach(function(kind,i){
@@ -16566,7 +16212,7 @@ function buildMarvelSpace(){
     ringA.position.y=core.position.y;ringB.position.y=core.position.y;ringC.position.y=core.position.y;
   });
   /* 西裝備工坊 */
-  g=W.landmark("spwork","裝備工坊",-8.3,.6,4.2,4.6,.95,[1,0],violetC);
+  g=W.landmark("spwork","裝備工坊",-10.6,.6,4.2,4.6,.95,[1,0],violetC);
   g.add(rbox(4.0,.12,4.4,.04,0x2a2440,0,.06,0));
   [-1.5,0,1.5].forEach(function(dz,i){
     g.add(rbox(1.05,.82,1.25,.05,0x2a3854,-1.35,.53,dz));
@@ -16590,7 +16236,7 @@ function buildMarvelSpace(){
   });
   heroPlant(g,1.8,.0,.75,.12);
   /* 東宿舍休息區 */
-  g=W.landmark("spdorm","英雄宿舍",8.3,.6,4.2,4.6,.62,[-1,0],redC);
+  g=W.landmark("spdorm","英雄宿舍",10.6,.6,4.2,4.6,.62,[-1,0],redC);
   g.add(rbox(4.0,.12,4.4,.04,0x33263e,0,.06,0));
   [-1.45,0,1.45].forEach(function(dz,i){
     g.add(rbox(1.15,.34,1.25,.05,0x5a4632,1.3,.29,dz));
@@ -16615,7 +16261,7 @@ function buildMarvelSpace(){
   W.motion.push(function(t){dormHolo.rotation.y=-t*1.1;
     dormHolo.position.y=.8+.04*Math.sin(t*1.8+1);});
   /* 西南全息星球桌 */
-  g=W.landmark("spholo","全息星球桌",-7.2,5.2,4.8,2.8,.85,[0,-1],violetC);
+  g=W.landmark("spholo","全息星球桌",-9.5,7.2,4.8,2.8,.85,[0,-1],violetC);
   g.add(rbox(3.0,.74,1.6,.05,0x2a2440,-.55,.37,0));
   g.add(box(3.1,.07,1.7,0x57e8ff,-.55,.78,0)).children;
   var holoTop=g.children[g.children.length-1];
@@ -16637,7 +16283,7 @@ function buildMarvelSpace(){
     moon.position.set(-.55+Math.cos(t*.9)*1.0,1.62+.2*Math.sin(t*1.3),Math.sin(t*.9)*1.0);
   });
   /* 南出發甲板＋飛船 */
-  g=W.landmark("spship","出發甲板飛船",1.8,5.5,6.4,2.7,.5,[0,-1],techC);
+  g=W.landmark("spship","出發甲板飛船",1.8,7.5,6.4,2.7,.5,[0,-1],techC);
   g.add(rbox(6.3,.3,2.6,.06,0x2a3854,0,.15,0));
   g.add(box(6.38,.07,2.68,0xf2b705,0,.33,0));
   [-2.4,-1.2,0,1.2,2.4].forEach(function(dx){
@@ -16680,7 +16326,7 @@ function buildMarvelSpace(){
   heroPlant(shell,-10.35,7.3,1.0);heroPlant(shell,10.35,7.3,1.0);
   heroPlant(shell,-4.35,-7.25,.85);heroPlant(shell,4.35,-7.25,.85);
   /* 固定太空箱 */
-  [[-3.6,7.25],[6.1,7.25],[-4.6,-3.65],[4.6,-3.65]].forEach(function(p2,i){
+  [[-5.9,9.25],[8.4,9.25],[-6.9,-5.65],[6.9,-5.65]].forEach(function(p2,i){
     var pg=W.prop("spbox"+i,p2[0],p2[1],.55,.55);
     pg.add(rbox(.55,.44,.55,.05,0x3a4a6e,0,.22,0),
            box(.57,.09,.57,0x57e8ff,0,.42,0),
@@ -16738,20 +16384,20 @@ function buildYangmei(){
     panel(g,x,y,z,w,h,t,a);return t;
   }
   // One world-aligned paving sheet. Counter strips and lantern strings light the stones below.
-  const road=stationSurface("floor",()=>canvasTex(1536,1920,c=>{
+  const road=stationSurface("floor",()=>canvasTex(2016,2400,c=>{
     let seed=97493;
     const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-    c.translate(768,960);c.scale(96,96);
-    c.fillStyle="#232237";c.fillRect(-8,-10,16,20);
-    for(let j=0;j<50;j++)for(let i=-1;i<20;i++){
-      const x=-8+i*.8+(j%2)*.4,z=-10+j*.4;
+    c.translate(1008,1200);c.scale(96,96);
+    c.fillStyle="#232237";c.fillRect(-10.5,-12.5,21,25);
+    for(let j=0;j<63;j++)for(let i=-1;i<27;i++){
+      const x=-10.5+i*.8+(j%2)*.4,z=-12.5+j*.4;
       c.fillStyle=["#524f67","#474962","#44435f","#504b62","#57586f"][Math.floor(rand()*5)];
       c.fillRect(x,z,.782,.381);
       c.fillStyle="#e9d7ed32";c.fillRect(x,z,.78,.016);
       c.fillStyle="#10112e42";c.fillRect(x,z+.353,.78,.028);
     }
-    for(let i=0;i<6300;i++){
-      c.fillStyle=i%2?"#ffffff13":"#130d2426";c.fillRect(rand()*16-8,rand()*20-10,.024+rand()*.09,.022);
+    for(let i=0;i<10300;i++){
+      c.fillStyle=i%2?"#ffffff13":"#130d2426";c.fillRect(rand()*21-10.5,rand()*25-12.5,.024+rand()*.09,.022);
     }
     function pool(x,z,w,d,colour){
       c.save();c.translate(x,z);c.scale(w,d);
@@ -16767,16 +16413,16 @@ function buildYangmei(){
     for(const sign of [-1,1]){
       for(let j=0;j<4;j++){
         const z=5.84-j*3.62;
-        pool(sign*4.74,z,1.65,1.9,"#ffad5a68");
-        pool(sign*4.76,z,.46,1.55,"#ffd49438");
+        pool(sign*6.74,z,1.65,1.9,"#ffad5a68");
+        pool(sign*6.76,z,.46,1.55,"#ffd49438");
       }
-      pool(sign*2.61,4.96,1.94,1.62,sign<0?"#ffbb6785":"#ff765686");
-      pool(sign*2,-6.94,1.95,1.65,"#ffb45679");
-      pool(sign*7.84,0,1,10,"#6b86ff52");
+      pool(sign*4.61,4.96,1.94,1.62,sign<0?"#ffbb6785":"#ff765686");
+      pool(sign*4,-6.94,1.95,1.65,"#ffb45679");
+      pool(sign*10.34,0,1,12.5,"#6b86ff52");
     }
     pool(0,4.85,2.65,1.3,"#ffac4358");
   }));
-  const paving=B(R,0,-.055,0,16,.1,20,0xffffff);
+  const paving=B(R,0,-.055,0,21,.1,25,0xffffff);
   paving.material.map=paving.material.bumpMap=road;paving.material.bumpScale=.012;paving.material.roughness=.49;
   const skyline=canvasTex(1024,512,c=>{
     c.fillStyle="#1e2141";c.fillRect(0,0,1024,512);
@@ -17018,13 +16664,13 @@ function buildYangmei(){
       C(f,-.8,1.03,-.33,.194,.43,0x929bad);C(f,-.8,1.262,-.33,.206,.043,iron)
     }
   }
-  stall(0,"西瓜伯",-2.61,4,0,0x07765d,"#006649","現打西瓜汁");
-  stall(1,"豆豆牛",2.61,4,0,0xeb4761,"#be2246","現打西瓜汁");
+  stall(0,"西瓜伯",-4.61,4,0,0x07765d,"#006649","現打西瓜汁");
+  stall(1,"豆豆牛",4.61,4,0,0xeb4761,"#be2246","現打西瓜汁");
   let foods=["炭烤香腸","烤玉米","臭豆腐","地瓜球","珍珠奶茶","木瓜牛奶","大腸包小腸","鹽酥雞"];
   let colors=["#ac3426","#946113","#6541ab","#bc5018","#155197","#ad3969","#07657b","#ae2632"];
-  foods.forEach((n,j)=>stall(j+2,n,j%2?5.65:-5.65,5.84-Math.floor(j/2)*3.62,j%2?-P/2:P/2,parseInt(colors[j].slice(1),16),colors[j],["炭火慢烤","醬烤玉米","酥炸臭豆腐","現炸地瓜球","手搖珍奶","鮮切木瓜","糯米腸","九層塔雞排"][j]));
-  stall(10,"蚵仔煎",-2,-7.88,0,0x118d88,"#006965","鮮蚵加蛋");
-  stall(11,"胡椒餅",2,-7.88,0,0xd44421,"#a23118","炭烤胡椒餅");
+  foods.forEach((n,j)=>stall(j+2,n,j%2?7.65:-7.65,5.84-Math.floor(j/2)*3.62,j%2?-P/2:P/2,parseInt(colors[j].slice(1),16),colors[j],["炭火慢烤","醬烤玉米","酥炸臭豆腐","現炸地瓜球","手搖珍奶","鮮切木瓜","糯米腸","九層塔雞排"][j]));
+  stall(10,"蚵仔煎",-4,-7.88,0,0x118d88,"#006965","鮮蚵加蛋");
+  stall(11,"胡椒餅",4,-7.88,0,0xd44421,"#a23118","炭烤胡椒餅");
   const keepers=new THREE.InstancedMesh(stationShape("SphereGeometry",1,10,7),
     new THREE.MeshLambertMaterial({emissive:0x160a08}),models.length);
   keepers.name="yangmei-vendors";
@@ -17075,14 +16721,14 @@ function buildYangmei(){
     if(dirty)buffer.needsUpdate=true;
   }
   for(let s of [-1,1]){
-    let g=W.landmark("table"+s,"小吃圓桌",s*2.53,-1.84,1.41,1.41,.62,[0,1],["#df3839","#905044","#454959"]);
+    let g=W.landmark("table"+s,"小吃圓桌",s*4.53,-1.84,1.41,1.41,.62,[0,1],["#df3839","#905044","#454959"]);
     C(g,0,.3,0,.12,.6,iron);C(g,0,.59,0,.69,.064,red);C(g,0,.665,0,.15,.09,cream);
     for(let i=0;i<4;i++){
       let u=(i%2?1:-1)*.67,v=(i<2?1:-1)*.64;
       C(g,u,.16,v,.145,.32,0x254898);C(g,u,.34,v,.204,.067,0x3874dc);
     }
     for(let j=0;j<3;j++){
-      let p=W.prop("ymcrate"+s+"_"+j,s*(3.39-j*.58),1.81,.53,.46);
+      let p=W.prop("ymcrate"+s+"_"+j,s*(5.39-j*.58),1.81,.53,.46);
       B(p,0,.195,0,.53,.39,.53,j%2?0xffb449:0x148064);
       B(p,0,.33,.266,.23,.05,.01,iron);melon(p,0,.415,0,.18)
     }
@@ -17146,7 +16792,7 @@ function buildYangmei(){
       const u=(t/(12+(i%4))+.173*i)%1,phase=2*P*u;
       const walk=clamp(1.45*Math.abs(Math.sin(phase))-.18,0,1);
       const z=(outer?-3.7:-4.25)+(lane%3)*(outer?4.44:5.36)+(outer?1.84:1.99)*Math.cos(phase);
-      const x=side*((outer?4.34:.94)+.19*Math.cos(phase*2));
+      const x=side*((outer?6.34:1.94)+.19*Math.cos(phase*2));
       const stride=Math.sin(t*9+i)*walk;
       const open=figurineBlink(t,i+12),beat=figurineBeat(t,i+12);
       const nod=beat?.21*Math.sin(P*beat)**2*(.6+.4*Math.sin(4*P*beat)):0;
@@ -17371,9 +17017,31 @@ function initBattleFields(){
   battleFields.forEach(({id,name,tag,layout,height=4.5},n)=>{
     const w=createWorld(id,name,tag+"・38 × 30 公尺",[0,12.3],[0,-12.3]);
     w.battleOnly=true;w.thumb=id==="taipei"?taipeiPoster():id==="bunker"?bunkerPoster():thumbs[n];
-    w.cover=layout().map(([x,z,w,d,h,type,y=0],i)=>({x,z,w,d,h,type,y,i}));
+    w.cover=fieldCover(id,layout());
     MAP_BOUNDS[id]=id==="taipei"&&capitalTrial()?(capitalTrial().army?mapBounds(50,50,height):mapBounds(24,20,height)):mapBounds(19,15,height);
     w.finish();
+  });
+}
+
+// 路線上的樓梯、屋頂與任務高台不變。只搬成對的地面掩體，兩隊維持鏡像距離。
+// 保留建模座標，讓現有二進位分組與即時生成的頂點共用同一個平移量。
+function fieldCover(id,rows){
+  const shifts={
+    canyon:[["crate",5.88,9.31,6.7,12.8],["crate",-3.62,3.28,-16.7,5],["crate",12.02,.2,17,.2]],
+    harbor:[["boxes",10.62,3.72,16.9,4.8],["drums",-1.77,2.22,-16.8,1.2]],
+    park:[["battlement",11.66,8.8,13.1,12.4],["stela",4.54,8.48,6.3,12.1]],
+    market:[["casks",13.63,-4.29,16.9,-4.3],["casks",-5.27,-.33,-16.8,-1.8],["planter",-13.15,.18,-16.5,.18]],
+    bunker:[["crate",14.52,-6.23,16.9,-6.23],["brick",11.37,-3.8,15.9,-3.8],["block",13.69,1.43,16.7,1.43]],
+    taipei:[["bike",14,10.82,15,12.75],["bike",-14,10.82,-15,12.75],["garden",4.55,8.65,6.5,12.6]]
+  };
+  const moves=capitalTrial()?[]:shifts[id]||[];
+  return rows.map(([x,z,w,d,h,type,y=0],i)=>{
+    const art={x,z,w,d,h,type,y,i};
+    for(const [kind,X,Z,toX,toZ] of moves){
+      if(kind!==type)continue;
+      for(const s of [-1,1])if(x===X*s&&z===Z*s)return {...art,x:toX*s,z:toZ*s,art};
+    }
+    return art;
   });
 }
 function battleOnly(id){return !!stationMaps[id]?.battleOnly}
@@ -17522,12 +17190,18 @@ function* batchField(group,batchMaterial,lights){
   for(const o of src)if(o.material.map||o.material.transparent)group.add(o);
   group.add(m);
 }
-// 大圖的原始烘焙資料仍在中央 32 × 24 公尺。只有分區後的周邊景物向外移，
-// 掩體、樓梯、橋、室內樑柱與真實碰撞座標不縮放。離線模型和即時模型共用這一步。
+// 對應的掩體組一起搬動，周圍非碰撞景物延伸到場外。室內樑柱、橋梯保持原位。
 function extendBattleField(world,grain){
   const T=THREE,id=world.id,[rx,rz]=MAP_BOUNDS[id],sx=rx/16,sz=rz/12;
   for(const group of world.root.children){
-    if(!group.userData.scenery)continue;
+    if(!group.userData.scenery){
+      const item=world.cover[Number(group.name.slice(id.length+1))];
+      if(item?.art)for(const mesh of group.children){
+        mesh.position.set(item.x-item.art.x,0,item.z-item.art.z);
+        mesh.userData.outerField=true;
+      }
+      continue;
+    }
     for(const mesh of group.children){
       if(!fieldDetails.has(mesh.geometry))continue;
       const g=mesh.geometry;
@@ -17547,19 +17221,10 @@ function extendBattleField(world,grain){
     }
   }
 
-  // One indexed draw for the four new strips. A flush bevel, trim and lane markings
-  // share vertices at the seams. No second plane under the centre or coplanar decals.
-  const [base,trim,inlay,pitch,rows]={
-    canyon:[0xdcb17b,0xad6639,0xffdb96,.8,4],
-    harbor:[0x919ba1,0x45515d,0xffca46,1.6,2],
-    park:[0x708c79,0x355951,0x92c9a6,.76,4],
-    market:[0xc9967e,0x995d4e,0xffdaab,.51,6],
-    bunker:[0x74747b,0x353f4d,0x6edbde,1.6,3],
-    taipei:[0x39435a,0x1a273a,0xffc55a,1.5,2]
-  }[id];
-  const industrial=id==="harbor"||id==="bunker"||id==="taipei";
+  // 只補齊原有護欄缺口，地面由同一片完整地板鋪設。
+  if(id!=="harbor"&&id!=="taipei")return;
+  const trim=id==="taipei"?0x1a273a:0x45515d,inlay=0xffca46;
   const pos=[],norm=[],uv=[],rgb=[],ix=[],paint=new T.Color();
-  let seed=53;
   function point(x,y,z,nx,ny,nz,shade){
     pos.push(x,y,z);norm.push(nx,ny,nz);
     uv.push((nx?z:x)*.54,(ny?z:y)*.54);
@@ -17567,40 +17232,8 @@ function extendBattleField(world,grain){
   }
   function quad(a,b,c,d){ix.push(a,b,c,a,c,d)}
   for(const side of [-1,1])for(const end of [false,true]){
-    const span=end?rx:12,start=end?12:16,edge=end?rz:rx;
-    function paver(u,v,U,V,color){
-      const x=end?u:side*v,z=end?side*v:u,X=end?U:side*V,Z=end?side*V:U;
-      const a=Math.min(x,X),b=Math.min(z,Z),c=Math.max(x,X),d=Math.max(z,Z);
-      const i=pos.length/3,bevel=Math.min(.018,(c-a)*.17,(d-b)*.17);
-      const shade=.94+(seed=seed*16807%2147483647)/2147483647*.12;
-      paint.setHex(color);
-      for(const k of [0,bevel]){
-        const light=k?shade:.58;
-        point(a+k,0,b+k,0,1,0,light);point(a+k,0,d-k,0,1,0,light);
-        point(c-k,0,d-k,0,1,0,light);point(c-k,0,b+k,0,1,0,light);
-      }
-      for(let j=0;j<4;j++){
-        const l=(j+1)%4;
-        quad(i+j,i+l,i+l+4,i+j+4);
-      }
-      quad(i+4,i+5,i+6,i+7);
-    }
-    const tiles=Math.ceil(2*span/pitch),step=2*span/tiles;
-    for(let j=0;j<tiles;j++){
-      const u=-span+j*step,U=u+step;
-      const color=id==="bunker"&&side<0?0xff9377:inlay;
-      paver(u,start,U,start+.095,industrial&&j%3?trim:color);
-      for(let r=0;r<rows;r++){
-        const h=(edge-start-.34)/rows,v=start+.095+r*h;
-        paver(u,v,U,v+h,base);
-      }
-      paver(u,edge-.245,U,edge-.16,industrial&&j%2?trim:color);
-      paver(u,edge-.16,U,edge,trim);
-    }
-
-    // Backstop the warehouse loading bays and gaps in the elevated city railings.
-    if(!(id==="harbor"&&end||id==="taipei"))continue;
-    const half=id==="taipei"&&end?6.9:end?span:rz;
+    if(id==="harbor"&&!end)continue;
+    const edge=end?rz:rx,half=end?(id==="taipei"?6.9:rx):rz;
     const high=id==="taipei"?.89:.52;
     const panels=Math.ceil(half),width=2*half/panels;
     for(let j=0;j<panels;j++){
@@ -17630,24 +17263,29 @@ function extendBattleField(world,grain){
     g.setAttribute(name,new T.Float32BufferAttribute(a,n));
   g.setIndex(ix);
   const rim=new T.Mesh(g,fieldMaterial(world,grain));
-  rim.name="outer-"+id;rim.userData.scenery=true;rim.receiveShadow=true;
+  rim.name="guardrail-"+id;rim.userData.scenery=true;rim.receiveShadow=true;
   world.root.add(rim);
 }
 // Bake small paving details and directional shadows once, including for phones with dynamic shadows off.
-function battleFloor(world,contacts,grain,readyTex){
+function battleFloor(world,grain,readyTex){
+  const [rx,rz]=capitalTrial()?[16,12]:MAP_BOUNDS[world.id];
   if(!capitalTrial())extendBattleField(world,grain);
   const bunker=world.id==="bunker",depot=world.id==="harbor"||bunker,town=world.id==="market",ruins=world.id==="park";
   let seed=15003;
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
   const base=bunker?['#797673','#737577','#717474','#777478']:depot?['#9da3a5','#a9aaab','#999fa3']:town?['#cca897','#c29c8c','#c5afa6','#d1b290','#b99d91']:
     ruins?['#65837b','#576a68','#637978','#69786d']:['#e0b98a','#efc999','#ebbd85','#e1b681'];
-  const tex=readyTex||canvasTex(2560,1920,(c,w,h)=>{
+  // 同一張底圖每公尺 80 像素，磚縫沿用原來的原點與間距。
+  const tex=readyTex||canvasTex(rx*160,rz*160,(c,w,h)=>{
     c.fillStyle=ruins?'#344846':town?'#98796c':depot?'#727987':'#b8946d';
     c.fillRect(0,0,w,h);
     c.scale(2,2);w/=2;h/=2;
     const dx=depot?80:town?16:32,dz=depot?80:town?10:20;
-    for(let z=0;z<h;z+=dz){
-      for(let x=(!depot&&z/dz%2)?-dx/2:0;x<w;x+=dx){
+    const left=(rx-16)*40,north=(rz-12)*40;
+    const x0=left-Math.ceil(left/dx)*dx,z0=north-Math.ceil(north/dz)*dz;
+    for(let z=z0;z<h;z+=dz){
+      const odd=!depot&&(z-north)/dz%2;
+      for(let x=x0-(odd?dx/2:0);x<w;x+=dx){
         c.fillStyle=base[Math.floor(rand()*base.length)];
         if(c.roundRect){
           c.beginPath();c.roundRect(x,z,dx-.65,dz-.65,town?1.7:ruins?1.15:.62);c.fill();
@@ -17675,16 +17313,16 @@ function battleFloor(world,contacts,grain,readyTex){
     if(depot){
       for(const x of [206,377,903,1074]){
         for(let n=0;n<150;n++){
-          c.fillStyle="#3929210e";c.fillRect(x+rand()*15,rand()*h,rand()*3,rand()*64);
+          c.fillStyle="#3929210e";c.fillRect(left+x+rand()*15,rand()*h,rand()*3,rand()*64);
         }
       }
     }
-    for(let i=0;i<24000;i++){
+    for(let i=0;i<w*h/51.2;i++){
       c.fillStyle=i%2?'#fff9dd24':'#432e241b';c.fillRect(rand()*w,rand()*h,rand()*1.9,.4+rand());
     }
     c.save();c.translate(w/2,h/2);c.scale(40,40);
-    if(world.id==="taipei")taipeiPaving(c);
-    if(bunker)bunkerPaving(c);
+    if(world.id==="taipei")taipeiPaving(c,rx,rz);
+    if(bunker)bunkerPaving(c,rx,rz);
     // Keep contact shading at the base, so the sun casts just one moving silhouette.
     c.beginPath();
     for(const o of world.cover){
@@ -17694,8 +17332,17 @@ function battleFloor(world,contacts,grain,readyTex){
     }
     c.shadowColor=ruins?"#0d232968":"#35133263";c.shadowBlur=13;
     c.fillStyle=ruins?'#08272f60':'#261e4840';c.fill();c.shadowBlur=0;c.shadowColor='transparent';
-    for(const [x,z,rx,rz,opacity] of contacts){
-      c.save();c.translate(x,z);c.scale(rx,rz);
+    // 依搬動後的掩體座標烘焙接觸陰影，避免原地殘留暗斑。
+    for(const {x,z,w,d,y,type} of world.cover){
+      if(y||type==="step"||type==="steps"||type==="poolEdge"||type==="bridge")continue;
+      if(bunker&&type!=="deck")shadow(x,z,w*.76+.25,d*.76+.25,.57);
+      else if(town)shadow(x,z,w*.81+.27,d*.81+.27,.42);
+      else if(ruins)shadow(x,z,w*.85+.28,d*.87+.21,.47);
+      else if(world.id==="harbor")shadow(x+.08,z+.08,w*.94+.26,d*.88+.26,.39);
+      else if(world.id==="canyon")shadow(x,z,w*.75+.18,d*.75+.18,.38);
+    }
+    function shadow(x,z,sx,sz,opacity){
+      c.save();c.translate(x,z);c.scale(sx,sz);
       const shade=c.createRadialGradient(0,0,.12,0,0,1);
       shade.addColorStop(0,"rgba(15,13,31,"+opacity+")");shade.addColorStop(1,"rgba(15,13,31,0)");
       c.fillStyle=shade;c.fillRect(-1,-1,2,2);c.restore();
@@ -17704,10 +17351,16 @@ function battleFloor(world,contacts,grain,readyTex){
   });
   tex.anisotropy=8;
   tex.userData.groundSurface=true;
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(32,24),new THREE.MeshPhongMaterial({map:tex,bumpMap:tex,bumpScale:depot?.015:.035,specular:depot?0x464344:0x221d19,shininess:depot?36:12}));
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(2*rx,2*rz),new THREE.MeshPhongMaterial({map:tex,bumpMap:tex,bumpScale:depot?.015:.035,specular:depot?0x464344:0x221d19,shininess:depot?36:12}));
   floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.userData.scenery=true;
   world.root.add(floor);
-  const plaza=new THREE.Mesh(new THREE.PlaneGeometry(48,43),new THREE.MeshLambertMaterial({color:base[1]}));
+  // 場外遠景只在邊界外填色，不在可行走地面下藏第二片地板。
+  const apron=new THREE.Shape();
+  apron.moveTo(-24,-21.5).lineTo(-24,21.5).lineTo(24,21.5).lineTo(24,-21.5).closePath();
+  const hole=new THREE.Path();
+  hole.moveTo(-rx,-rz).lineTo(rx,-rz).lineTo(rx,rz).lineTo(-rx,rz).closePath();
+  apron.holes.push(hole);
+  const plaza=new THREE.Mesh(new THREE.ShapeGeometry(apron),new THREE.MeshLambertMaterial({color:base[1]}));
   plaza.rotation.x=-Math.PI/2;plaza.position.y=-.12;plaza.userData.scenery=true;world.root.add(plaza);
 }
 
@@ -17750,18 +17403,18 @@ function bunkerGlow(c,x,z,r,hot,opacity){
   g.addColorStop(0,hot?"#ff8652":"#00eaff");g.addColorStop(1,hot?"#ff492200":"#00bdff00");
   c.save();c.globalCompositeOperation="screen";c.globalAlpha=opacity;c.fillStyle=g;c.fillRect(x-r,z-r,2*r,2*r);c.restore();
 }
-function taipeiPaving(c){
+function taipeiPaving(c,rx,rz){
   function paint(x,z,w,h,color){c.fillStyle=color;c.fillRect(x,z,w,h)}
-  paint(-16,-12,32,24,"#40385377");
-  paint(-5.45,-12,10.9,24,"#282d43d9");
-  paint(-16,-3,32,6,"#282d43d9");
+  paint(-rx,-rz,2*rx,2*rz,"#40385377");
+  paint(-5.45,-rz,10.9,2*rz,"#282d43d9");
+  paint(-rx,-3,2*rx,6,"#282d43d9");
   for(const s of [-1,1]){
     c.save();c.scale(s,s);
-    for(let i=-12;i<=12;i+=.67)for(let j=5.6;j<16;j+=.67)
+    for(let i=-12-Math.ceil((rz-12)/.67)*.67;i<=rz;i+=.67)for(let j=5.6;j<rx;j+=.67)
       if(Math.abs(i)>3)paint(j,i,.64,.64,"#bcb6b92d");
-    for(let j=3.15;j<12;j+=1.55)paint(.12,j,.072,.97,"#ffbd4f");
-    paint(5.37,3,.087,9,"#fa4045");paint(-5.45,3,.087,9,"#fa4045");
-    paint(5.4,2.88,11,.09,"#ff4045");paint(5.4,-2.97,11,.09,"#ff4045");
+    for(let j=3.15;j<rz;j+=1.55)paint(.12,j,.072,.97,"#ffbd4f");
+    paint(5.37,3,.087,rz-3,"#fa4045");paint(-5.45,3,.087,rz-3,"#fa4045");
+    paint(5.4,2.88,rx-5.4,.09,"#ff4045");paint(5.4,-2.97,rx-5.4,.09,"#ff4045");
     for(let i=0;i<16;i++)paint(-4.9+i*.62,3.3,.34,1.16,"#fff0dece");
     for(let i=0;i<8;i++)paint(4.1,-2.6+i*.65,1.02,.36,"#fff0debc");
     paint(-5,4.88,4.58,.1,"#fff9de");paint(1,9.28,3.6,.1,"#fff9de");
@@ -17772,21 +17425,21 @@ function taipeiPaving(c){
   }
   paint(-9.75,-6,3.5,12,"#787990");
   for(const x of [-9.1,-7])paint(x,-6,.12,12,"#ffb832");
-  for(let i=0;i<24000;i++)paint(Math.sin(i*39.82)*16,Math.cos(i*27.39)*12,.028,.015,i%2?"#fafafa1f":"#15171124");
+  for(let i=0;i<125*rx*rz;i++)paint(Math.sin(i*39.82)*rx,Math.cos(i*27.39)*rz,.028,.015,i%2?"#fafafa1f":"#15171124");
 }
 
-function bunkerPaving(c){
+function bunkerPaving(c,rx,rz){
   for(const s of [-1,1]){
     for(const [x,z] of [[-5.95,4.2],[1.68,4.2],[7.2,2.84],[7.2,-2.84]])bunkerGlow(c,x*s,z*s,3.5,false,.49);
     for(const t of [-1,1]){
-      bunkerGlow(c,16*s,t*6.3,4,s>0,.52);
-      bunkerGlow(c,t*10.5,12*s,4,s<0,.52);
+      bunkerGlow(c,rx*s,t*6.3*rz/12,4,s>0,.52);
+      bunkerGlow(c,t*10.5*rx/16,rz*s,4,s<0,.52);
     }
-    bunkerGlow(c,0,10.7*s,4,s<0,.42);
+    bunkerGlow(c,0,(rz-1.3)*s,4,s<0,.42);
     c.save();if(s===-1)c.rotate(Math.PI);
     c.fillStyle="#ffd28095";c.fillRect(9.85,6.24,5.48,.052);c.fillRect(9.85,6.24,.052,4.75);
-    c.fillStyle="#252b32";c.fillRect(-15.34,-10.5,.31,21);
-    c.fillStyle="#6d757b";for(let i=0;i<168;i++)c.fillRect(-15.33,-10.48+i*.125,.29,.05);
+    c.fillStyle="#252b32";c.fillRect(.66-rx,1.5-rz,.31,2*rz-3);
+    c.fillStyle="#6d757b";for(let i=0;i<(2*rz-3)*8;i++)c.fillRect(.67-rx,1.52-rz+i*.125,.29,.05);
     c.font="900 1.07px sans-serif";c.textAlign="center";c.fillStyle="#ebeded9c";c.fillText(s>0?"B2":"A1",12.51,10.17);
     c.restore();
   }
@@ -17860,7 +17513,7 @@ function planField(world,preload=true){
     if(!plan.ready)plan.pack=pack;
     plan.loading=null;
   });
-  plan.steps=(function*(){yield* fieldArtSteps(plan);wingArt(plan)})();
+  plan.steps=fieldArtSteps(plan);
   return plan;
 }
 function buildFieldArt(world){
@@ -17946,7 +17599,9 @@ function* installField(world,pack){
     group.add(mesh);
     yield;
   }
-  battleFloor(world,null,grain,texture("floor"));
+  // 舊包仍可直接使用原有高精度模型。只有尺寸已改變的地板需要本機重繪。
+  const [rx,rz]=MAP_BOUNDS[world.id],saved=pack.images.floor;
+  battleFloor(world,grain,saved?.width===rx*160&&saved.height===rz*160?texture("floor"):null);
   battleBackdrop(world,texture("sky"));
   world.pack=null;
   world.ready=world.prebuilt=true;
@@ -17955,7 +17610,7 @@ function* fieldArtSteps(world){
   if(world.id==="taipei"&&capitalTrial()){
    if(capitalTrial().army){
      const grain=yield* arenaRelief("market"),ground=new THREE.Group()
-     battleFloor({root:ground,cover:[],id:"market"},[],grain)
+     battleFloor({root:ground,cover:[],id:"market"},grain)
      const road=ground.children[0],tex=road.material.map
      tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(3.6,4.8)
      road.scale.set(3.6,4.8,1);road.position.y=-.005;world.root.add(road)
@@ -17977,7 +17632,7 @@ function* fieldArtSteps(world){
     world.root.add(scene);
   }
   // Reuse the small palette and repeated geometry while preparing the static batches.
-  const materials=new Map(),cylinders=new Map(),contacts=[];
+  const materials=new Map(),cylinders=new Map();
   function make(geometry,x,y,z,c){
     let material=materials.get(c);
     if(!material){material=new T.MeshLambertMaterial({color:c});materials.set(c,material)}
@@ -17995,7 +17650,6 @@ function cyl(x,y,z,a,b,h,c,n=16){
 function ball(x,y,z,rx,ry,rz,col){const m=make(orb,x,y,z,col);m.scale.set(rx,ry,rz);return m}
 function ring(x,y,z,r,t,col){const m=make(new T.TorusGeometry(r,t,7,28),x,y,z,col);m.rotation.x=-Math.PI/2;return m}
 function pole(x,y,z,X,Y,Z,r,c){const v=new T.Vector3(X-x,Y-y,Z-z),m=cyl((x+X)/2,(y+Y)/2,(z+Z)/2,r,r,v.length(),c,9);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());return m}
-function shadow(x,z,rx,rz,opacity=.33){contacts.push([x,z,rx,rz,opacity])}
 function* taipei(items){
   const steel=0x25314a,ink=0x172339,teal=0x168a94,cream=0xffdfaa,red=0xc52840;
   const ice=new T.Color().setRGB(.21,2.1,2.5),gold=new T.Color().setRGB(3,1.33,.31);
@@ -18223,7 +17877,6 @@ function* bunker(items){
   }
   for(const {x,z,w,d,h,y,i,type} of items){
     beginCover(i);
-    if(!y&&type!=="deck"&&type!=="step")shadow(x,z,w*.76+.25,d*.76+.25,.57);
     if(type==="deck"){
       box(x,h/2,z,w-.22,h-.01,d-.22,dark);
       for(const s of [-1,1]){
@@ -18255,7 +17908,6 @@ function* bunker(items){
 }
 function* citadel(items){
   const sand='#dab085',pale='#ffdb9a',brick='#bf8050',brown='#875337',wood='#af6d35',sea='#18757a',deep='#144953',blue='#297db5';
-  const flat=(x,z,w,d)=>shadow(x,z,w*.75+.18,d*.75+.18,.38);
   function merlons(x,y,z,w,d){
     box(x,y,z,w+.08,.12,d+.08,pale);
     const count=Math.round(w/.48);
@@ -18346,7 +17998,6 @@ function* citadel(items){
   let steps=0;
   for(const {x,z,w,d,h,type,y,i} of items){
     if(type!=="step"||!(steps++%9)){beginCover(i);yield}
-    if(!y&&type!=="step")flat(x,z,w,d);
     if(type==="step"){
       // Only the stone tread reaches the walkable height. A flush brick top
       // would flicker through it when viewed at an angle.
@@ -18583,7 +18234,6 @@ function* depot(items){
     const s=Math.sign(x);
     if(type!=="step"||!staircase){beginCover(i);yield}
     staircase=type==="step";
-    if(!y&&!staircase)shadow(x+.08,z+.08,w*.94+.26,d*.88+.26,.39);
     if(type==="step"){
       box(x,h/2,z,w,h-.02,d,'#465d76');
       box(x,h-.028,z,w,.056,d,slate);
@@ -18971,7 +18621,6 @@ function* ruins(items){
     }
     beginCover(i);
     if(type==="bridge"){bridge();yield;continue}
-    if(!y)shadow(x,z,w*.85+.28,d*.87+.21,.47);
     const top=y+h;
     if(type==="lintel"||type==="crown"){
       box(x,y+h*.45,z,w,h*.9,d,dark);
@@ -19263,7 +18912,6 @@ function* town(items){
       continue;
     }
     beginCover(i);
-    if(!y)shadow(x,z,w*.81+.27,d*.81+.27,.42);
     if(type==="casa"||type==="cafe"){
       house(o);
     }else if(type==="bell"){
@@ -19321,7 +18969,7 @@ function* town(items){
   }
 }
   const draw={canyon:citadel,harbor:depot,park:ruins,market:town,bunker,taipei};
-  yield* draw[world.id](world.cover);
+  yield* draw[world.id](world.cover.map(o=>o.art||o));
   scene=decor;
   // 陣地引導與中場搶槍區只在地面著色，維持原有的武器與補給規則。
   for(const s of [-1,1]){
@@ -19350,7 +18998,7 @@ function* town(items){
     yield* batchField(group,batchMaterial,world.bunkerLights);
   }
   yield;
-  battleFloor(world,contacts,grain);yield;
+  battleFloor(world,grain);yield;
   battleBackdrop(world);
   world.ready=true;
 }
@@ -20278,7 +19926,7 @@ const mapFinish=(()=>{
       light.needsUpdate=grain.needsUpdate=true;
       textures.push(light,grain);
     }
-    const [rx,rz]=mapArtBounds[id]||[16,12];
+    const [rx,rz]=MAP_BOUNDS[id]||[16,12];
     const rect=new T.Vector4((index%5+.5)/5,(Math.floor(index/5)+.5)/4,.1/rx,.125/rz);
     const profile=new T.Vector2(["canyon","park","market","taipei","budokai","sanctuary"].includes(id)?.16:1,
       ["harbor","bunker","marvelhq","marvelspace","office2"].includes(id)?.74:.10);
@@ -20803,7 +20451,6 @@ function ensureStation(id){
     stationBuild=stationRequest?.ready?.id===id?stationRequest.ready:{id};
     cancelStationPack();
     world.build();
-    wingFloor(world);wingArt(world);
     world.prebuilt=!!stationBuild.images;
     if(id==="infinity")styleCastle(world.root);
     if(id==="mugen"){addTrainJourney(world);world.journeyReady=true}
@@ -21022,7 +20669,7 @@ function initStations(){
 // texture, so it has no per-frame cost and cannot get between the camera and a player.
 function stationFooting(W,texture){
   if(texture.userData.packedSurface){texture.anisotropy=8;return}
-  const canvas=texture.image,ctx=canvas.getContext("2d"),[rx,rz]=mapArtBounds[W.id];
+  const canvas=texture.image,ctx=canvas.getContext("2d"),[rx,rz]=MAP_BOUNDS[W.id];
   ctx.save();
   ctx.setTransform(canvas.width/(rx*2),0,0,canvas.height/(rz*2),canvas.width*.5,canvas.height*.5);
   for(const it of MAP_ITEMS[W.id]){
@@ -21869,8 +21516,8 @@ const weather=(()=>{
       case "mugen":
         for(const s of sides){
           for(const z of [4.78,7.15])steam(s*1.09,.34,z,.07,.46,10,.74,.36,0xcddbef);
-          petals(s*8.32,3.6,s*8.1,3.61,4.59,3.54,22,0xfbc9ff);
-          petals(-s*8.19,3.41,s*8.35,3.34,5.6,3.34,19,0xd6bcff);
+          petals(s*10.3,3.6,s*8.1,3.61,4.59,3.54,22,0xfbc9ff);
+          petals(-s*10.3,3.41,s*8.35,3.34,5.6,3.34,19,0xd6bcff);
           glints(s*1.08,1.46,-3.7,.44,12.4,.85,25,0xffde9e);
         }
         glints(0,3.82,6.05,1.2,1.77,1.25,13,0xffbd45);
@@ -21886,7 +21533,7 @@ const weather=(()=>{
         break;
       case "chronocat":
         for(const s of sides){
-          petals(s*5.3,2.63,-3.74,2.07,3.89,11.25,15,0x94cf52);
+          petals(s*7.3,2.63,-3.74,2.07,3.89,11.25,15,0x94cf52);
           glints(s*3.7,2.86,-15.15,2.55,3.5,6.3,18,0x73f5ff);
         }
         glints(0,2.55,9.38,2.74,.89,1.99,12,0x8affff);
@@ -21930,7 +21577,7 @@ const weather=(()=>{
             sprite(0,s*2.67,1.48,z,.69,.79,0xff9d39,.75);
             glints(s*2.67,1.78,z,.35,.37,.47,9,0xffb648);
           }
-          for(const z of [1.8,5.9,10])glints(s*9.43,3.93,z,.37,2.26,3.6,11,0x71d9ff);
+          for(const z of [1.8,5.9,10])glints(s*12,3.93,z,.37,2.26,3.6,11,0x71d9ff);
           for(const [x,z] of [[2.75,-6.2],[6.64,-9.6]])steam(s*x,3.04,z+.73,1.63,.26,11,.84,.23,0xc1ddff);
         }
         break;
@@ -22679,7 +22326,6 @@ function applyMap(base, state, deferScenery=false, forAdventure=false){
   if(typeof startMapBgm==="function") startMapBgm(base);
   buildClueProps();
   registerMapProps();
-  wingCollisions(base);
   resetOfficeVisuals();
   menuMini.group.position.set(MAP_MINI[base][0],0,MAP_MINI[base][1]);
   if(stagedScenery&&!deferScenery){
@@ -24416,7 +24062,7 @@ function ghostNavigation(){
     deck(1.6,-5.6,[0,-6.8]);
     for(const x of [-8.6,8.6])flight(0,x,-3.14,-.26,.16,10,.7,-2.72,[x,-6,1.6]);
   }else if(currentBase==="home"){
-    flight(0,2.51,-.154,.427,.196,10,.68,-.65,null,.017);
+    flight(0,4.71,-.154,.427,.196,10,.68,-.65,null,.017);
     nav.patrol.push(nav.stairs[0].steps.at(-1));
   }else if(currentBase==="onepiece"){
     deck(1.87,null,[0,6.4]);
@@ -25887,7 +25533,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-476";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-477";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -27601,7 +27247,7 @@ function updateSpinCarry(){
   }
 }
 function pressJump(){
-  if(G.mode==="adventure"&&(HomeRun.dying||HomeRun.riding))return;
+  if(G.mode==="adventure"&&(HomeRun.dying||HomeRun.riding||HomeRun.windFlight))return;
   if(duel&&!duelReady())return;
 
   ensureAudio();
@@ -31296,7 +30942,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-476）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-477）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -37386,7 +37032,7 @@ function updatePlayer(dt){
     showJoyRun(false);return;
   }
   const trialRun=G.mode==="adventure"&&HomeRun.trial&&!HomeRun.flagFlight;
-  const inp=inputVector();
+  const inp=G.mode==="adventure"&&HomeRun.windFlight?{x:0,y:0,mag:0}:inputVector();
   /* 躲藏不用按按鈕：白色小人走到想躲的位置、站穩約 1 秒就自動躲好，
      旁邊出現小調色盤；躲藏時間內想換位置直接走，站好再自動躲好 */
   var isHider=!duel&&G.mode==="hide" && !G.mpFound && (!G.multi || G.mpRole==="hider");
@@ -39075,16 +38721,16 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-476" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-476" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-476" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-476" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-476">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-476" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-476" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-476" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-477" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-477" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-477" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-477" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-477">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-477" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-477" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-477" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-476" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-477" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -39093,7 +38739,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-476";
+  var BUILD="1219-477";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

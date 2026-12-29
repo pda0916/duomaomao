@@ -3,13 +3,13 @@
 (()=>{
   "use strict";
   const files=[
-    ["navigation.json",609898,"c02740f29cc4f73e8e0f5342e6f9b4e4dbe79475f2dae18ee85912c92a4d70df"],
-    ["harbor.bin",3788989,"b9a8e68bf1a59804aec33fcbb297c9a6c2a445724eee5d8ed4783f4b7a81f9d2"],
-    ["canyon.bin",4983464,"2c7c2a60e2b07c86145372a9b3611a07493e3ad996acc47d8dcbc2e582a24cab"],
-    ["market.bin",6393396,"840cc7b21db1da038d3867f5137e7c83b0c839c78a8df2260a7a8bf97db239a1"],
-    ["park.bin",7909928,"af18370a4f31b326200efff0b4980ab65922045c4ff41cef21b1c9a3c4dc2a53"],
-    ["bunker.bin",4472128,"ddf3f925e8cebcdd64ce6cd69bd7b754df4a1b5a1c4fda868de323ccf474d258"],
-    ["taipei.bin",3240389,"cbf193521ff47b73ce6858874461e6e09bf7d32f9610fe08f69119e45dfd2fab"]
+    ["navigation.json",641669,"26ce16532fa6c131645c440ce47731f5653e5edd1dfed0cafaff0d132ce102c6"],
+    ["harbor.bin",5020599,"56956be23e226fcc13e4d1491ece5ae427d989ddf193ead05c9a922328d13aac"],
+    ["canyon.bin",6555898,"ea979ce18ae3f39bb8002c7cbf0c6b6dc3d149d842e636dbf84184874c5ef64d"],
+    ["market.bin",8106416,"e1fd1d227645defd6a6f47a2f1d1fba8417bf90f2454f7cc198f86aaf86f1b91"],
+    ["park.bin",9481408,"e83b35069205e217a66f585f93459ac7a666faa990217ea8379b4f488a49d623"],
+    ["bunker.bin",5793852,"515cabe542c3ee83d04313faa52d447367e568254598d4a20dadb3ceb4d09ad6"],
+    ["taipei.bin",4467403,"3dc9ce7b1538cc0c09c467da9c9254cc467787e9868f75b38b5f5ac92f3a3fc2"]
   ];
   const api=window.GameAssets ||= {};
   const screen=window.assetBoot;
@@ -18,23 +18,23 @@
   const base=new URL("assets/",location.href);
   const cacheReady=Promise.resolve().then(()=>caches.open("duomaomao-assets:"+base.href)).catch(()=>null);
   api.extraFiles=[
-    ["budokai.pack",160321,"60b5c0e8772a7b66a3f207501211cc4580ee19020f09add2d40bade1fb25dd24"],
-    ["chronocat.pack",340651,"74b82102a1d06fb22418cd1ab347f045291a1c1e550f6d6ef29924d87373d10a"],
+    ["budokai.pack",165827,"406f3af2850d5e9a51736fc0fb6c11184ae04febab856edee06dc316a537acc3"],
+    ["chronocat.pack",343060,"e69b9c13e8cc6b06aca23dd491095883d3203bb530722f8cd2c4f35b56544aa7"],
     ["cinema.pack",1600406,"9e4d395d0730c9afae13962c3d748dc13bd6f69fcbb25b29e033a01ccac61c62"],
-    ["finishes.pack",2311503,"5b011afda878d08cbecc37b474cbcf36960bfd2e0aac76bce6cbe30077e24d4f"],
+    ["finishes.pack",2238915,"8f5a8cce0a0fe61f293c00fe78e42c10d2ea4e9e10dea3e1067d17b49c3ac97a"],
     ["foley.pack",1645851,"5510f0c82eb8fb65422ea403d194830009d39823c44afaf87ed4fc4e0830e515"],
-    ["home.pack",813276,"90eab38222f751b3d3c2eba3870e6520a35e0f9b82fde8691dd5732fdfda892c"],
-    ["hunter.pack",180955,"85d5a8f44fdad3ee5ed02f58a94a6e0c5a4edc36951cf6ce2e23ae14fff665ac"],
-    ["infinity.pack",509894,"47ebedf606ea1894bafd8370cf1b78febae20eea73fc68510009311dce50e8a1"],
-    ["marvelcity.pack",235861,"cc4099a39d8e08500ca3572c8f1a2563ca1be8d30919adab28cae4a16079d099"],
-    ["marvelhq.pack",195423,"7ec31e54f8da8c1c4ea10a39ad1473403d47bee1119f901f697889f1ba080034"],
-    ["marvelspace.pack",109931,"850894ae2fe401f0bd0d360045af9d6b7067ac69bdd5b452838c63c9f01f2c3d"],
-    ["mugen.pack",1038188,"237df7c4d7fc601b3bd50bf292387233b41c68143057293eeedeeecf7c9859bd"],
+    ["home.pack",1279626,"edb627d69acc669cb48586244c511af5f349d156657f79f57b3081f5c82ee7ef"],
+    ["hunter.pack",237553,"7c9376c198cd1084b103d1f9f4dd9fd48ebacbaa28f0f900ecb6bb880c4cefdc"],
+    ["infinity.pack",559094,"cb808f3aee4c05805788a212f3dccf6b5cd65833bc5db728c190c65616d2cf90"],
+    ["marvelcity.pack",235888,"5785ad64158642cb7fc61ecff8fa60960aee322f579e9470043dd1cdbb34192c"],
+    ["marvelhq.pack",196685,"b82b18048ba0e082cd844db28a32d2a9af677fd32d20ed6ccd9b3973bc251dc5"],
+    ["marvelspace.pack",111083,"858bb355933696a708f886c0e7525aa4023c5c6ac31784e917349a6655c75a1d"],
+    ["mugen.pack",1067371,"b77ab1527443ddff8207ecf182397964cad4e357a3069097890d4a17c9e3cc52"],
     ["narration.pack",12751431,"56de43838f953f3e0b9558d3243f09e29aae103dda86fae245b739d95d5bcb71"],
-    ["office2.pack",1060155,"10fff12660b1aea945bd904813835f8221ef95a169c1a9ea2acfce42036fad0d"],
-    ["onepiece.pack",1267284,"4bbe4aca2f40618120c63a33ffb0dcd564a64b45a63c54b504ba620ed6ce11ca"],
-    ["sanctuary.pack",320861,"2f00e84e84b57741746444d63d041de849df40e6310d06589b6f1f5d6bf60753"],
-    ["vale.pack",1313234,"23fa7031c947742a0eed4ecbb944d45f046b77698d264bb2966646a032caf42a"],
+    ["office2.pack",1564561,"c6bf6a87c826a22be8666977b6a66bf02b7e196ca11c0fa065d98dd372d0a049"],
+    ["onepiece.pack",1595543,"32877c3d75c4ccb52e50088683775c3ff0c3532c3644f3945e655f2bb3457f7b"],
+    ["sanctuary.pack",327488,"502fa208ba2477b43a567d79d721be74ff6484ba413e025786a87bba61f56796"],
+    ["vale.pack",1392352,"df0603035536bf0bdc1ac31981e520c228b2ce0d95c5c3cbf7626bdffaad3f48"],
     ["vistabudokai.pack",2633871,"53b7b264e35e6872c2a940e5364f0e76a0437b694f1877fe2b364f685488e8b5"],
     ["vistabunker.pack",3699672,"8fec707e6a638c203c3942815775cc82067d389a660712d61dabf26e6153ff6e"],
     ["vistacanyon.pack",3743219,"b121cffb258badfb6c5ecc5001dcfdb14ee4126bea851c6e47ae01b1e8a9f1ff"],
@@ -55,7 +55,7 @@
     ["vistataipei.pack",3626525,"ded2a1e90761278b64052ff71a791fc4941b1ede53e21762ddaccc2947d110a8"],
     ["vistavale.pack",710432,"1cf6c5e1e3a1675ed5cc282ca7f541677d7ff5a97510e046fac700af2ecae387"],
     ["vistayangmei.pack",2525747,"86cff22f2f2d63bce673c4d895020f2560b789d34129f2a7e92d38e4e8982caf"],
-    ["yangmei.pack",1291460,"96718ab4b033355195399e140c9dd88a5ac077cdb0e97fa5eeb0c666eb0703db"]
+    ["yangmei.pack",1474036,"ecd25e0a809e002432abd014064ae1535ad20d263cf7e6624899186e31e25362"]
   ];
   const all=[...files,...api.extraFiles];
   const fields=new Map(files.slice(1).map(row=>[row[0].split(".")[0],row]));
@@ -78,7 +78,7 @@
     ["water-bank.js",514030,"730a837b5129216969a992812fcbda8f9cac77a3b9ca32045d5eab4ec77e45b1"],
     ["detail-audio.js",254271,"7c2a470f0c71d5bc819ba5adc13ceecffdf3e359393853e802ff2c0f4691d3f6"],
     ["home-run-art.js",136776,"a794f5e3aaa3bb5403dec0530b6c891d17ce86d59a1a190d405bdda2159cc94a"],
-    ["home-run.js",283962,"7cf10fd10d11cd9e26341d4c073d2321dc15cf3fdba14fc5edbaacc978c13e45"],
+    ["home-run.js",286545,"a77abb3ecf8aae7ccff774b6c0625f7a84cd1c5afc418c5d8d48ce8d043ffc94"],
     ["home-run-link.js",5384,"8d2456b6fbbdc5e5aa9c40527815e67abe1d98eda712b92f5b4ca88a38379622"],
     ["home-run-friends.js",21276,"b6a11d3bba16ccb5399529881b4d1bc0261c36bfc15c900f6fc8034187695a65"],
     ["home-run-coop.js",34703,"c60e58878bc8ebaa669092f59597ae7c6477df021d2b0785ca90d475d8a427de"],

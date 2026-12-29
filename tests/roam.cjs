@@ -20,11 +20,11 @@ async function checkHouse(p){
     stand(.5,0,1.8)
     check(HomeRun.flightSpeed>1,'rug speed')
     stand(-1.13,0,5.19)
-    pressJump();framesFor(2)
-    check(!G.grounded&&G.vy>5.5,'updraft')
-    framesFor(15)
-    check(r.follow.chase.range>1.06,'air framing')
-    for(const [x,y,z] of [[-2.24,.396,-1.659],[.46,.669,-5.8]]){
+    check(G.grounded&&playerPos.y<.05,'fridge aisle must stay walkable')
+    const fridge=r.spots.findIndex(([name])=>name==='冰箱前')
+    if(fridge>=0){stand(...r.spots[fridge].slice(1,4));check(r.items[fridge].taken,'fridge star')}
+    checkVent(pos=>stand(...pos),check)
+    for(const [x,y,z] of [[-4.44,.396,-1.659],[.46,.669,-5.8]]){
       stand(x,y,z)
       check(G.grounded,'standing on pad should not spring')
       G.jumpT=0;pressJump();framesFor(1)
@@ -36,16 +36,16 @@ async function checkHouse(p){
       }
       check(bounce===1&&G.grounded,'wanted one rebound, got '+bounce)
     }
-    stand(-2.02,0,-4.69);framesFor(26)
+    stand(...house.gates[0]);framesFor(26)
     check(!house.rewarded&&playerPos.y<.1,'locked portal')
-    stand(-2.1,0,-3.92);stand(-2.1,0,5.1)
+    stand(-4.3,0,-3.92);stand(-4.3,0,5.1)
     check(house.count===3&&!house.keys.some(k=>k.obj.visible),'keys')
     stand(...house.gates[0]);framesFor(25)
     check(house.rewarded&&Math.abs(playerPos.y-2.65)<.01&&gear('runMagnet').visible,'secret deck')
     const until=r.magnetUntil
     framesFor(25)
     check(playerPos.y>2.6&&until===r.magnetUntil,'repeated reward or portal bounce')
-    stand(-1.86,2.65,6.47);stand(...house.gates[1]);framesFor(25)
+    stand(-4.06,2.65,6.47);stand(...house.gates[1]);framesFor(25)
     check(playerPos.distanceTo(new THREE.Vector3(...house.gates[0]))<.1,'return through screen')
     const shapes=['runFlightWing','runSpeedBoot','runMagnet','runFreezeClock','runShieldBubble']
     for(const power of ['wings','speed','magnet','freeze','shield'])r[power+'Until']=r.time+.15
@@ -77,7 +77,7 @@ async function checkExpeditions(p){
       const at=v=>playerPos.distanceTo(new THREE.Vector3(...v))<.14
       check(r.enhanced&&HomeRun.homeCamera===r&&r.follow.chase,'camera')
       check(!!s&&s.count===0&&!s.rewarded&&r.foes.some(f=>f.scout?.warning),'initial state')
-      const [a,b,c,entry,exit,strip,bed,fan]=s.points
+      const [a,b,c,entry,exit,strip,bed]=s.points
       for(const [i,[x,y,z]] of s.points.entries())check(Math.abs(supportHeight(x,z,y+.065,true)-y)<.055,'surface '+i)
       stand(entry);framesFor(22);check(!s.rewarded&&at(entry),'locked')
       stand(strip);check(s.boost>1,'boost')
@@ -90,8 +90,7 @@ async function checkExpeditions(p){
         if(j>10&&G.grounded)break
       }
       check(count===1&&G.grounded,'rebound '+count)
-      stand(fan);r.wingsUntil=0;pressJump();framesFor(1)
-      check(G.vy>=5.25,'lift')
+      checkVent(stand,check)
       for(const i of [2,0,1]){
         stand(s.points[i]);check(!s.keys[i].obj.visible,'pickup '+i)
       }
@@ -184,7 +183,7 @@ async function checkBranches(p,shot){
       r.prevY=r.floor=v[1];r.airTime=0;r.immunity=4;framesFor(5)
     }
     window.standOn=v=>set(v)
-    set([-2.1,0,-3.92]);HomeRun.resolvePickup('star',6,true)
+    set([-4.3,0,-3.92]);HomeRun.resolvePickup('star',6,true)
     // Don't let a supply at the ghost's feet grant a life, prevent contact,
     // or start a magnet that collects new stars at the respawn point.
     // Stars themselves remain active on the contact frame.
@@ -208,7 +207,7 @@ async function checkBranches(p,shot){
     framesFor(3)
     const r=runState()
     if(r.loss||r.fallen||G.phase!=='play'||!player.group.visible||r.lives!==3||r.stars!==stars||r.journey.count!==1)throw Error('revive')
-    standOn([.46,.669,-5.8]);standOn([-2.1,0,5.1])
+    standOn([.46,.669,-5.8]);standOn([-4.3,0,5.1])
     if(!$('starGuide').querySelector("b").textContent.startsWith('密道'))throw Error("route to gate")
     standOn(r.journey.gates[0]);framesFor(55)
   },state[3])
@@ -288,11 +287,11 @@ async function checkBranches(p,shot){
       check((runSoloData.records()[1]?.homeRoutes??0)===(keysFirst?1:0),'early unlock')
     }
     const keys=()=>{
-      stand([-2.1,0,-3.92]);stand([.46,.669,-5.8])
+      stand([-4.3,0,-3.92]);stand([.46,.669,-5.8])
       stand(s.gates[0],30)
       check(s.count===2,'locked gate')
       unfinished()
-      stand([-2.1,0,5.1])
+      stand([-4.3,0,5.1])
       check(s.count===3,'missing keys')
       unfinished()
     }
@@ -376,6 +375,28 @@ async function run(){
       window.framesFor=(n=1)=>{
         for(let i=0;i<n;i++){lastT=performance.now()-1000/30;animate()}
         if(frameErrorShown)throw Error($('err').textContent)
+      }
+      // No jump or steering input. One contact must carry the player to
+      // the indicated platform, then let them stand still on solid ground.
+      window.checkVent=(stand,check)=>{
+        const r=runState(),{base,target,name}=r.journey.vent
+        const [x,y,z]=target
+        const arrived=()=>G.grounded&&Math.abs(playerPos.y-y)<.06&&Math.hypot(playerPos.x-x,playerPos.z-z)<.3
+        check(y>base[1]&&Math.abs(supportHeight(x,z,y+.06,true)-y)<.06,'fan landing surface '+name)
+        r.wingsUntil=0
+        stand(base)
+        check(!G.grounded&&playerPos.y>base[1],'automatic lift '+name)
+        let framed=false
+        for(let j=0;j<120&&!G.grounded;j++){
+          framesFor(1)
+          if(r.number===1&&r.follow.chase.range>1.06)framed=true
+        }
+        if(r.number===1)check(framed,'air framing')
+        check(arrived(),'fan landing '+name)
+        for(let j=0;j<30;j++){
+          framesFor(1)
+          if(!arrived()){check(false,'repeated lift or unstable landing '+name);break}
+        }
       }
       if(renderer.getContext){
         window.show=renderer.render.bind(renderer)
@@ -505,7 +526,7 @@ async function run(){
         if(n===1){
           // Random supplies may be near the keys. Test their full duration
           // before visiting the key positions and finishing the star hunt.
-          stand(-2.1,0,-3.92);stand(.46,.669,-5.8);stand(-2.1,0,5.1)
+          stand(-4.3,0,-3.92);stand(.46,.669,-5.8);stand(-4.3,0,5.1)
           check(r.journey.count===3&&!G.won&&r.seekingKeys,'key mission before full stars')
           $('gateGuide').click()
         }

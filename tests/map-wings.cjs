@@ -18,43 +18,66 @@ function install(navigation){
     return close(playerPos.x,x)&&close(playerPos.z,z)&&close(supportHeight(x,z,y+.09,!duel),y)
   }
 
+  // Probe the original floor material itself, not the implicit y=0 physics plane.
+  // A detached border or a gap at a corner must fail even if it can be walked on.
+  function floorFootprint(id,ox,oz){
+    const root=activeStation.root,ground=[]
+    root.updateMatrixWorld(true)
+    root.traverse(o=>{
+      check(!o.userData.wing&&o.name!=='outer-'+id,'old platform or rim '+o.name)
+      if(o.isMesh&&o.material?.map?.userData?.groundSurface)ground.push(o)
+    })
+    check(![...MESH_COLLIDERS,...colliders].some(c=>c.wing),'obsolete wing collision')
+    check(ground.length===1,'expected one original textured floor, found '+ground.length)
+    const floor=ground[0],tex=floor.material.map
+    if(battleOnly(id)){
+      check(ROOM.x===19&&ROOM.z===15,'field dimensions changed')
+      check(tex.image.width===ROOM.x*160&&tex.image.height===ROOM.z*160,'stretched floor texture')
+    }
+    const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0),0,.14)
+    function axes(old,now){
+      const pts=[.034]
+      for(const side of [-1,1]){
+        pts.push(side*(now-.04),side*(old-.025))
+        if(now>old)pts.push(side*(old+.025),side*((now+old)/2))
+      }
+      return pts
+    }
+    let samples=0
+    for(const x of axes(ox,ROOM.x))for(const z of axes(oz,ROOM.z)){
+      ray.ray.origin.set(x,.075,z)
+      const hits=ray.intersectObject(floor,false)
+      check(hits.length&&hits.every(h=>h.uv&&h.point.y<=.01&&h.point.y>=-.05),'floor gap '+x+','+z)
+      samples++
+    }
+    return samples
+  }
+
+  function verifyCover(id){
+    if(!battleOnly(id))return 0
+    const moved=activeStation.cover.filter(c=>c.art)
+    check(moved.length>=4,'missing relocated cover')
+    for(const c of moved){
+      const group=activeStation.root.getObjectByName(id+'-'+c.i)
+      const label=c.type+' ('+c.x+','+c.z+')'
+      check(group,'missing artwork '+label)
+      const box=new THREE.Box3().setFromObject(group)
+      check(!box.isEmpty()&&box.min.x<c.x&&box.max.x>c.x&&box.min.z<c.z&&box.max.z>c.z,'misplaced artwork '+label)
+      check(MESH_COLLIDERS.some(k=>k.coverType===c.type&&close(k.minX,c.x-c.w/2)&&
+        close(k.maxX,c.x+c.w/2)&&close(k.minZ,c.z-c.d/2)&&close(k.maxZ,c.z+c.d/2)&&close(k.maxY,c.h)),
+        'misplaced collision '+label)
+      check(place(c.x,c.h,c.z,0,1),'cannot stand on '+label)
+    }
+    return moved.length
+  }
+
   function inspect(id){
     applyMap(id,null)
     check(id===currentBase,'cannot switch to '+id)
     const [ox,oz]=mapArtBounds[id]||[16,12]
     const increase=ROOM.x*ROOM.z/(ox*oz)-1
     check(increase>=.4-1e-6,'area +'+increase*100+'%')
-    const runs=parkourWings[id][4],blocks=wingBlocks(id)
-    const solids=MESH_COLLIDERS.filter(c=>c.wing)
-    check(solids.length===blocks.length&&colliders.filter(c=>c.wing).length===blocks.length,'wrong collider count')
-    const art=[]
-    activeStation.root.traverse(o=>{
-      if(!o.userData.wing)return
-      check(o.isInstancedMesh&&o.visible,'invisible wing')
-      for(let i=0;i<o.count;i++){
-        const m=new THREE.Matrix4()
-        o.getMatrixAt(i,m)
-        art.push(m.elements)
-      }
-    })
-    check(art.length===blocks.length,'wrong instance count '+art.length+'/'+blocks.length)
-    for(const {x,z,h,size} of blocks){
-      const r=size/2
-      const at=x+','+z
-      check(Math.abs(x)+r<ROOM.x&&Math.abs(z)+r<ROOM.z,'out of bounds '+at)
-      check(Math.abs(x)-r>=ox||Math.abs(z)-r>=oz,'occupies old layout '+at)
-      check(solids.some(c=>close(c.minX,x-r)&&close(c.maxX,x+r)&&close(c.minZ,z-r)&&close(c.maxZ,z+r)&&
-        close(c.minY,0)&&close(c.maxY,h)&&c.standable),'no collider '+at)
-      check(art.some(m=>close(m[12],x)&&close(m[13],h/2)&&close(m[14],z)&&close(m[0],size)&&
-        close(m[5],h)&&close(m[10],size)),'art/physics mismatch '+at)
-      const obstruction=MESH_COLLIDERS.find(c=>c.minX<x+r-.01&&c.maxX>x-r+.01&&c.minZ<z+r-.01&&c.maxZ>z-r+.01&&
-        c.maxY>h+.02&&c.minY<h+BODY_HEIGHT-.02)
-      check(!obstruction,'obstructed surface '+at+' by '+(obstruction?.impactLabel||obstruction?.mesh?.name))
-      for(const u of [-r+.12,0,r-.12])for(const v of [-r+.12,0,r-.12]){
-        check(place(x+u,h,z+v,0,1),'invalid footing '+at+' @ '+u+','+v)
-      }
-      check(Math.min(playerMaxY(),overheadCeiling(x,z,h))>h+.9,'jump ceiling '+at)
-    }
+    const samples=floorFootprint(id,ox,oz),moved=verifyCover(id)
     const nav=ghostNavigation(),entry=navigation?.maps[id]
     check(navigation?entry&&nav.baked===entry:!nav.baked,'stale baked layout')
     const verify=(grid,baked)=>{
@@ -71,7 +94,23 @@ function install(navigation){
       ghostFloorPath(nav,0,[0,0],[1,1])
       verify(nav.grids[0],entry?.floors[0])
     }
-    return {count:blocks.length,rows:runs.length,area:Math.round(increase*100)}
+    // Width and object count alone cannot detect a moved prop. Independently
+    // derive the blocked cells and spawn list from the live collision boxes.
+    if(navigation){
+      window.GameAssets.navigation=null
+      try{
+        const live=ghostNavigation()
+        duelRoute({x:0,z:0},{x:1,z:1})
+        verify(live.battle,entry.battle)
+        duelSpawnPool()
+        check(live.spawns.length===entry.spawns.length&&live.spawns.every((p,i)=>p===entry.spawns[i]),'stale spawns')
+        if(!battleOnly(id)){
+          ghostFloorPath(live,0,[0,0],[1,1])
+          verify(live.grids[0],entry.floors[0])
+        }
+      }finally{window.GameAssets.navigation=navigation}
+    }
+    return {samples,moved,area:Math.round(increase*100)}
   }
 
   // Find a real doorway from the old floor on both sides. A continuous wall
@@ -93,26 +132,37 @@ function install(navigation){
     throw Error(id+' no walkable exit at x='+side*ox+' @ '+fps)
   }
 
-  // No position edits between take-off from the floor and the final landing.
-  function run([x,z,dx,dz,heights],fps){
-    const span=Math.hypot(dx,dz),ux=dx/span,uz=dz/span
-    const label=x+','+z+' @ '+fps+' FPS '
-    check(place(x-ux*1.08,0,z-uz*1.08,ux,uz),'blocked run-up '+label+' '+pos())
-    for(let i=0;i<heights.length;i++){
-      const distance=()=>(x-playerPos.x)*ux+(z-playerPos.z)*uz+i*span
+  // A lane centred on the former obstacle should admit a full-speed player on
+  // three tracks spanning 1.1 m. Check the ground first, then
+  // jump along the same path. No player coordinate edits during a traversal.
+  const lanes={
+    home:[0,0],office2:[.8,0],canyon:[-3.62,3.28],harbor:[-1.77,2.22],
+    park:[4.54,8.48],market:[-5.27,-.33],bunker:[11.37,-3.8],taipei:[4.55,8.65]
+  }
+  function runLane(id,fps){
+    if(!lanes[id])return
+    const [x,z]=lanes[id]
+    for(const offset of [-.55,.55,0]){
+      const cx=x+offset
+      check(place(cx,0,z+1.2,0,-1),'blocked start of lane '+pos())
       keys.w=true
-      if(i)for(let n=0;n<fps/2&&distance()>span-.16;n++)updatePlayer(1/fps)
-      check(G.grounded,'lost footing '+label+i+' '+pos())
-      pressJump()
-      check(!G.grounded&&G.vy>0,'jump refused '+label+i)
-      for(let n=0;n<fps*1.5&&!G.grounded;n++){
-        keys.w=distance()>.08
+      for(let tick=0;tick<fps*2&&playerPos.z>z-1.2;tick++){
         updatePlayer(1/fps)
+        check(G.grounded&&close(playerPos.y,0)&&close(playerPos.x,cx),'lane obstruction '+pos())
       }
       keys.w=false
-      check(G.grounded&&close(playerPos.y,heights[i])&&Math.abs(distance())<.53,
-        'missed platform '+label+i+' '+pos()+' target '+[x+i*dx,heights[i],z+i*dz])
+      check(playerPos.z<=z-1.2,'blocked lane '+pos())
     }
+    check(place(x,0,z+1.2,0,-1),'blocked take-off '+pos())
+    keys.w=true
+    pressJump()
+    check(!G.grounded&&G.vy>0,'jump refused')
+    for(let tick=0;tick<fps*2&&!G.grounded;tick++){
+      keys.w=playerPos.z>z-.48
+      updatePlayer(1/fps)
+    }
+    keys.w=false
+    check(G.grounded&&close(playerPos.y,0)&&playerPos.z<z+.15,'failed landing '+pos()+' @ '+fps)
   }
 
   startSeek()
@@ -130,15 +180,14 @@ function install(navigation){
       const stats=inspect(id)
       for(const fps of [30,60]){
         for(const side of [-1,1])walkOut(id,side,fps)
-        for(const row of parkourWings[id][4])run(row,fps)
+        runLane(id,fps)
       }
       return stats
     },
     inspect,
     prepareTouch(){
       applyMap('home',null)
-      const [x,z]=parkourWings.home[4][0]
-      check(place(x,0,z-1.08,0,1),'touch launch')
+      check(place(0,0,1.28,0,-1),'touch launch')
       fitCamera()
     }
   }
@@ -160,7 +209,7 @@ async function touchJump(page){
   await touch('touchEnd')
   assert(await page.evaluate(()=>{
     for(let i=0;i<30;i++)updatePlayer(1/60)
-    return joyId===null&&G.grounded&&Math.abs(playerPos.y-parkourWings.home[4][0][4][0])<.001
+    return joyId===null&&G.grounded&&Math.abs(playerPos.y)<.001&&playerPos.z<.65
   }),'touch landing')
   await cdp.detach()
 }
@@ -186,7 +235,7 @@ async function main(){
       window.requestAnimationFrame=fn=>fn.name==='animate'?0:raf(fn)
       localStorage.setItem('hideSeekName','測試小白')
     })
-    await page.goto('https://localhost/')
+    await page.goto('https://localhost/',{timeout:90000})
     const ids=await page.evaluate(install,navigation)
     assert.equal(ids.length,20)
     const ordinary=await page.evaluate(()=>Object.keys(stationMaps).filter(id=>!battleOnly(id)))
@@ -199,14 +248,14 @@ async function main(){
           const stats=await page.evaluate(id=>testWings.test(id),id)
           if(results[id])assert.deepEqual(stats,results[id])
           results[id]=stats
-          console.log(mode,id,'+'+stats.area+'%',stats.count+' platforms',stats.rows+' runs')
+          console.log(mode,id,'+'+stats.area+'%',stats.samples+' floor probes',stats.moved+' relocated cover')
         }catch(e){console.error(mode,id,e.message.split('\n')[0]);errors.push(e.message)}
       }
     }
     for(const id of ids)if(results[id])assert.deepEqual(await page.evaluate(id=>testWings.inspect(id),id),results[id])
     await touchJump(page)
     assert.deepEqual(errors,[])
-    console.log('PASS: 30/60 FPS continuous runs, ground access, collision, re-entry, touch jump,',navigation?'baked':'live','navigation')
+    console.log('PASS: 30/60 FPS wide lanes, ground coverage, collision, re-entry, touch jump,',navigation?'baked':'live','navigation')
   }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

@@ -63,26 +63,27 @@ async function followHome(p,fps,preview){
       }
       frame()
       // Entrance, stairs and kitchen, including a real climb up the counter.
-      drive(1.7,.3);drive(1.42,-1.84);drive(1.57,-.80);drive(2.51,-.76)
-      drive(2.51,3.65);drive(2.51,-.77);drive(.85,-.71)
-      drive(1.55,3.5);drive(.85,4.12);drive(.85,5.25);drive(2.27,5.99)
-      drive(.85,5.25);drive(-1.12,5.22)
+      drive(3.9,.3);drive(3.62,-1.84);drive(3.77,-.80);drive(4.71,-.76)
+      drive(4.71,3.65);drive(4.71,-.77);drive(3.37,-.71)
+      drive(3.80,3.5);drive(.85,4.12);drive(.85,5.25);drive(2.27,5.99)
+      drive(.85,5.25);drive(-3.32,5.22)
       // In the campaign visit the fridge key as well. The drawer and sofa
       // are on the way to the final stars, unlocking both paths in one run.
-      if(!preview){drive(-2.05,5.11);drive(-1.12,5.22)}
+      if(!preview){drive(-4.25,5.11);drive(-3.32,5.22)}
       drive(.73,5.51);drive(.73,6.12)
       drive(.73,6.44,3);drive(.73,6.44,2);drive(-.96,6.45);drive(.73,6.44);drive(.84,5.2)
       // Dining table, chairs, trampoline and TV stand.
-      drive(.84,.3);drive(-1.1,.35);drive(-1.1,1.35,2)
-      drive(-.69,2.29);drive(-.69,3.47);drive(-1.1,3.48);drive(-2.84,3.1,1)
-      drive(-2.7,1.07,1);drive(-1.1,.19);drive(-1.8,.25);drive(-2.24,-1.66,1)
-      drive(-.5,-2.3);drive(-1.66,-2.94);drive(-1.66,-4.6);drive(-1.51,-5.21)
-      drive(-2.87,-5.88,1);drive(-1.51,-5.21);drive(.46,-5.21)
+      drive(.84,.3);drive(-3.3,.35);drive(-3.3,1.35,2)
+      drive(-2.89,2.29);drive(-2.89,3.47);drive(-3.3,3.48);drive(-5.04,3.1,1)
+      drive(-4.9,1.07,1);drive(-3.3,.19);drive(-4,.25);drive(-4.44,-1.66,1)
+      drive(-.5,-2.3);drive(-3.86,-2.94);drive(-3.86,-4.6);drive(-3.71,-5.21)
+      drive(-5.07,-5.88,1);drive(-3.71,-5.21);drive(.46,-5.21)
       // Both sofas and the final star on the coffee table.
-      drive(.46,-5.8,1);drive(1.35,-5.82);drive(2.69,-6.1,2);drive(.46,-5.8,1);drive(.3,-3.9,1)
+      drive(.46,-5.8,1);drive(1.35,-5.82);drive(2.5,-6.1,1);drive(4.89,-6.1,2);drive(3.45,-5.61,1);drive(2.1,-3.9,1)
       if(!preview){
         if(r.stars!==20||r.house.count!==3||G.won||r.junction||runSoloData.read(1).won)
           throw Error('20 stars and 3 keys must still require the TV circle '+JSON.stringify(log))
+        drive(.25,-3.25,1) // Clear the stool beside the repositioned tea table.
         const [x,,z]=r.house.gates[0]
         drive(x,z)
         for(let i=0;i<fps*.8&&!r.junction;i++)frame()
@@ -465,6 +466,83 @@ async function safeStarts(p){
   }
 }
 
+async function fanRoutes(p){
+  await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
+  await p.waitForFunction(()=>window.gameReady)
+  await p.tap('nav [data-page="1"]')
+  await p.tap('#adventureEntry')
+  await p.tap('#runHeroes button[data-hero="0"]')
+  await p.tap('#runSolo')
+  await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
+  for(let n=1;n<=20;n++){
+    await p.evaluate(n=>{
+      for(const fps of [30,60]){
+        goMenu()
+        window.routeSeed=12
+        HomeRun.start(n)
+        const r=runState(),p=playerPos,dt=1/fps,vent=r?.journey?.vent
+        function check(ok,msg){
+          if(!ok)throw Error('Fan '+n+' '+(vent?.name||'')+' @'+fps+' FPS '+msg+' at '+p.toArray()+' '+JSON.stringify(vent))
+        }
+        check(r?.number===n&&r.explore&&!r.preview&&!r.team&&r.heroIndex===0&&vent?.name,'wrong setup')
+        const [x,y,z]=vent.base,[tx,ty,tz]=vent.target
+        check(ty>y&&Math.abs(supportHeight(tx,tz,ty+.06,true)-ty)<.065,'unsupported target')
+        // Probe ground and body clearance before choosing an approach. Face
+        // the platform if possible, otherwise come in from a free side.
+        function approach(){
+          const heading=Math.atan2(tz-z,tx-x)
+          for(const turn of [0,2,-2,1,-1,3,-3,4]){
+            const dx=Math.cos(heading+turn*Math.PI/4),dz=Math.sin(heading+turn*Math.PI/4)
+            for(const distance of [.9,.84,1]){
+              let clear=true
+              for(let j=0;j<=12;j++){
+                const d=distance*(1-j/12),a=x-d*dx,b=z-d*dz,h=supportHeight(a,b,y+.1,true)
+                if(Math.abs(h-y)>.11||overheadCeiling(a,b,h)<h){clear=false;break}
+                p.set(a,h,b)
+                collide(p,WALK_RADIUS,h)
+                if(Math.hypot(p.x-a,p.z-b)>.01||Math.abs(p.y-h)>.11){clear=false;break}
+              }
+              if(clear)return [x-distance*dx,z-distance*dz,distance]
+            }
+          }
+        }
+        const entry=approach()
+        check(entry,'no clear run-up')
+        const [a,b,distance]=entry
+        // Only the starting point is placed. The fan must catch a grounded
+        // runner and deposit them on the actual target without a jump input.
+        p.set(a,supportHeight(a,b,y+.1,true),b)
+        player.group.position.copy(p)
+        r.prevY=r.floor=p.y;r.airTime=0
+        G.grounded=true;G.climb=G.airJump=false
+        G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
+        camYaw=camYawSm=Math.atan2(a-x,b-z)
+        function tick(){
+          HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt)
+          check(G.phase==='play'&&!r.loss&&!r.fallen&&!G.climb&&!frameErrorShown,'interrupted')
+        }
+        keys.w=true
+        try{
+          for(let j=0;j<fps&&!r.windFlight;j++)tick()
+          check(r.windFlight&&Math.hypot(p.x-x,p.z-z)<distance-.08,'did not walk onto fan from '+entry)
+          if(fps===30)keys.w=false
+          let airborne=false
+          for(let j=0;j<fps*4&&r.windFlight;j++){
+            tick()
+            if(!G.grounded&&p.y>y+.1)airborne=true
+          }
+          check(airborne&&r.windFlight===null&&G.grounded,'flight did not land')
+          check(Math.hypot(p.x-tx,p.z-tz)<.2&&Math.abs(p.y-ty)<.07,'missed landing')
+        }finally{keys.w=false}
+        for(let j=0;j<fps*.25;j++)tick()
+        check(!r.windFlight&&G.grounded&&Math.abs(p.y-ty)<.07&&Math.hypot(p.x-tx,p.z-tz)<.45&&
+          Math.abs(supportHeight(p.x,p.z,p.y+.06,true)-p.y)<.065,'unstable landing')
+      }
+    },n)
+  }
+  console.log('PASS 20 fan routes from a walking start, release at take-off (30 FPS), hold to landing (60 FPS)')
+}
+
 async function run(){
   const browser=await chromium.launch({channel:'msedge',args:['--mute-audio','--disable-background-networking']})
   try{
@@ -502,6 +580,11 @@ async function run(){
       const frame=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=fn=>fn.name==='animate'?0:frame(fn)
     })
+    if(process.env.FAN_ONLY==='1'){
+      await fanRoutes(p)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.env.SPAWN_ONLY==='1'){
       await safeStarts(p)
       assert.deepEqual(errors,[])
@@ -1489,6 +1572,7 @@ async function run(){
     await formalRoutes(p)
     await secretRoutes(p)
     await safeStarts(p)
+    await fanRoutes(p)
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 }
