@@ -468,6 +468,122 @@
       }
     });
   }
+  // Bake the illuminated floor and curtain once, then animate transforms only.
+  // Both entrances share the art. No lights, colliders or extra render passes.
+  function openPassage(r,gates){
+    const tau=2*pi;
+    function flare(c,x,y,w,h,color){
+      c.fillStyle=color;c.beginPath();c.moveTo(x,y-h);
+      c.quadraticCurveTo(x+.09*w,y-.09*h,x+w,y);
+      c.quadraticCurveTo(x+.09*w,y+.09*h,x,y+h);
+      c.quadraticCurveTo(x-.09*w,y+.09*h,x-w,y);
+      c.quadraticCurveTo(x-.09*w,y-.09*h,x,y-h);c.fill();
+    }
+    const seal=canvasTex(512,512,c=>{
+      c.translate(256,256);
+      const halo=c.createRadialGradient(0,0,0,0,0,256);
+      for(const [at,tint] of [[0,"#fffbed"],[.16,"#69fff1"],[.44,"#09679e"],[.55,"#092953"],
+        [.58,"#ffe696"],[.64,"#ffc34070"],[.8,"#50fff350"],[1,"#00d5ff00"]])halo.addColorStop(at,tint);
+      c.fillStyle=halo;c.fillRect(-256,-256,512,512);
+      const ring=(rad,width,ink)=>{
+        c.strokeStyle=ink;c.lineWidth=width;c.beginPath();c.arc(0,0,rad,0,tau);c.stroke();
+      };
+      c.shadowBlur=14;c.shadowColor="#fff6a3";
+      ring(148,10,"#fff4ad");ring(137,2,"#ffd563");ring(94,3,"#b1ffff");
+      c.shadowBlur=0;
+      for(let i=0;i<16;i++){
+        c.rotate(tau/16);
+        flare(c,0,115,9,i%2?12:22,i%2?"#a9fbff":"#ffde81");
+        if(i%4===0){
+          c.strokeStyle="#abfffc";c.lineWidth=4;c.beginPath();c.arc(0,0,174,.12,pi/2-.12);c.stroke();
+          flare(c,0,174,17,25,"#fff4ad");
+        }
+      }
+      c.shadowColor="#008ada";c.shadowBlur=10;c.fillStyle="#063351";
+      c.beginPath();c.arc(0,-21,31,0,tau);c.fill();
+      c.beginPath();c.moveTo(-12,-12);c.lineTo(-26,53);c.lineTo(26,53);c.lineTo(12,-12);c.fill();
+    });
+    const rays=canvasTex(512,256,c=>{
+      const fade=c.createLinearGradient(0,256,0,0);
+      fade.addColorStop(0,"#fff1a4ec");fade.addColorStop(.17,"#72fdfc70");
+      fade.addColorStop(.64,"#46ddff19");fade.addColorStop(1,"#59faff00");
+      c.fillStyle=fade;c.fillRect(0,0,512,256);
+      for(let i=0;i<36;i++){
+        const x=i*14+9,h=70+(i*89)%180,w=i%3?1.8:6;
+        const line=c.createLinearGradient(0,256,0,256-h);
+        line.addColorStop(0,i%3?"#a4ffffcf":"#ffed97f0");line.addColorStop(1,"#80fffc00");
+        c.fillStyle=line;c.fillRect(x-w/2,256-h,w,h);
+      }
+    });
+    const banner=canvasTex(512,192,c=>{
+      c.shadowColor="#ffbd30";c.shadowBlur=15;
+      c.fillStyle="#092443";c.strokeStyle="#ffe58d";c.lineWidth=7;
+      c.beginPath();c.roundRect(36,28,440,110,54);c.fill();c.stroke();
+      c.shadowBlur=0;
+      c.fillStyle="#fff3ba";c.textAlign="center";c.textBaseline="middle";c.font="900 63px system-ui";
+      c.fillText("密道已開啟",256,85);
+      for(const x of [74,438])flare(c,x,83,15,23,"#83fff0");
+      c.fillStyle="#ffdf70";c.beginPath();c.moveTo(230,139);c.lineTo(282,139);c.lineTo(256,169);c.fill();
+    });
+    const sparkle=canvasTex(64,64,c=>flare(c,32,32,28,32,"#fff8bd"));
+    function piece(parent,geometry,map,y,options={}){
+      const mat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false,...options});
+      const m=new T.Mesh(geometry,mat);
+      m.raycast=()=>{};m.userData.noCollider=true;
+      m.position.y=y;parent.add(m);
+      return m;
+    }
+    const ends=gates.map((pos,i)=>{
+      const group=new T.Group();
+      group.name="openPassage"+i;group.visible=false;group.position.fromArray(pos);r.root.add(group);
+      const ground=piece(group,new T.PlaneGeometry(1.36,1.36).rotateX(-pi/2),seal,.068);
+      const light=piece(group,new T.CylinderGeometry(.32,.399,.88,36,1,true),rays,.506,{side:T.DoubleSide});
+      light.material.forceSinglePass=true;
+      const plate=piece(group,new T.PlaneGeometry(.94,.3525),banner,1.06);
+      const progress=piece(group,new T.RingGeometry(.416,.453,64,1,pi/2).rotateX(-pi/2),null,.085,{color:0xfff490});
+      const count=15,buffer=new T.BufferGeometry();
+      const positions=new T.BufferAttribute(new Float32Array(count*3),3);
+      buffer.setAttribute("position",positions);
+      const stars=new T.Points(buffer,new T.PointsMaterial({map:sparkle,size:.092,transparent:true,
+        depthWrite:false,toneMapped:false,opacity:.94}));
+      stars.raycast=()=>{};stars.userData.noCollider=true;group.add(stars);
+      buffer.boundingSphere=new T.Sphere(new T.Vector3(0,.5,0),.92);
+      return {group,ground,light,plate,stars,positions,progress,count};
+    });
+    let start;
+    return (time,which,amount)=>{
+      start??=time;
+      const t=r.reduced?0:time-start;
+      for(const [i,{group,ground,light,plate,stars,positions,progress,count}] of ends.entries()){
+        const d=camera.position.distanceTo(group.position),active=i===which;
+        group.visible=d<22||active;
+        if(!group.visible)continue;
+        const appear=r.reduced?1:Math.min(1,t*2.5);
+        ground.rotation.y=t*.31;
+        ground.scale.setScalar(.78+.22*appear);
+        light.rotation.y=-t*.85;
+        light.scale.y=.24+appear*(.76+.05*Math.sin(3*t));
+        light.position.y=.066+.44*light.scale.y;
+        light.material.opacity=active ? .38 : .82;
+        plate.visible=!active&&d>1.28&&d<12;
+        plate.position.y=(i?1.45:1.03)+.034*Math.sin(2.6*t);
+        plate.quaternion.copy(camera.quaternion);
+        plate.scale.setScalar(Math.min(1.68,Math.max(.84,d*.36)));
+        plate.material.opacity=appear;
+        progress.visible=active;
+        if(active)progress.geometry.setDrawRange(0,6*Math.floor(64*amount));
+        stars.visible=!r.reduced;
+        if(!stars.visible)continue;
+        for(let j=0;j<count;j++){
+          const phase=(t*(.41+.036*(j%5))+j*.618)%1;
+          const a=j*2.4+t*.64,dist=.34+.21*phase;
+          positions.setXYZ(j,dist*Math.cos(a),.095+phase*.78,dist*Math.sin(a));
+        }
+        positions.needsUpdate=true;
+      }
+    };
+  }
+
   function landmarkLight(r,points,tint,accent){
     const [kind,hue,size,rate,drift,alpha]=landmarkThemes[r.number];
     const luminous=["glint","firefly","beam","spark","ember","hoop","pixel","bokeh","star","gem"].includes(kind);
@@ -3005,5 +3121,5 @@
     };
     return root;
   }
-  window.HomeRunArt = {kit, guardian, heroGear, heroSuit, runnerFX, pickupModel, relicNames, relic, landmarkLight, junction, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, jumpMark, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  window.HomeRunArt = {kit, guardian, heroGear, heroSuit, runnerFX, pickupModel, relicNames, relic, landmarkLight, openPassage, junction, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, jumpMark, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

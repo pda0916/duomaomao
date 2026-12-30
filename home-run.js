@@ -2557,6 +2557,8 @@
       if(!hp){
         b.active=b.obj.visible=b.marker.visible=false;
         stopCast(b);
+        // The guardian and the three-key portal are independent achievements.
+        if(r.branch&&read(r.number).bossDefeated!==true)save({bossDefeated:true},r.number);
         grantPower(r,"life");
         voice.say("defeat");
         burst(b.obj.position.clone(),gold,32,1.65);pulse(r,b.obj.position,0xffd43e);
@@ -2950,7 +2952,7 @@
     btn.classList.remove("guideReady");
     r.remindAt=enabled?Infinity:r.time+15;
     btn.setAttribute("aria-pressed",String(enabled));
-    btn.querySelector("small").textContent=enabled?(r.branch?"關閉":"關閉提示"):"顯示路線";
+    btn.querySelector("small").textContent=enabled?(r.branch&&r.journey?.count===3?"隱藏路線":r.branch?"關閉":"關閉提示"):"顯示路線";
     btn.setAttribute("aria-label",(enabled?"關閉":"顯示")+(r.seekingKeys?"密道":"星星")+"路線");
     r.trail.visible=enabled;
     r.nextRoute=0;
@@ -3123,6 +3125,8 @@
       for(;step<=length&&count<40;step+=.32){
         const t=step/length;
         const sx=ax+t*dx,sz=az+t*dz,top=Math.max(ay,by);
+        // Stop short of the illuminated keyhole, even when approaching at an angle.
+        if(secrets?.count===3&&Math.abs(top-y)<.12&&Math.hypot(sx-x,sz-z)<.55)continue;
         // Place arrows on the actual treads, also when descending.
         const h=ay===by?top:supportHeight(sx,sz,top+.025,true);
         stamp.position.set(sx,(h>=Math.min(ay,by)-.025?h:top)+.035,sz);
@@ -3312,14 +3316,6 @@
       gem.position.set(x,.137,z);gem.visible=false;ports[0].add(gem);lamps.push(gem);
     }
     beacon.finish(ports[0],false);
-    const hoops=kit();
-    for(const h of [.08,.25,.43]){
-      const g=new T.TorusGeometry(.39+(h-.25)*.11,.012,5,20,2.24).rotateX(-Math.PI/2);
-      hoops.add(g.clone().rotateY(6*h),tint,0,h,0);
-      hoops.add(g.clone().rotateY(6*h+Math.PI),ivory,0,h,0);
-    }
-    const swirl=hoops.finish(group([0,0,0],ports[0]),false),echo=swirl.clone();
-    swirl.visible=false;ports[1].add(echo);
     const trophy=group([0,.86,0],ports[1]),badge=kit();
     rim(badge,0,.28,.022,accent);
     for(let i=0;i<10;i++){
@@ -3375,8 +3371,7 @@
       wheel.rotation.y=-.56*t;twin.rotation.y=.56*t;
       fan.rotation.y=-5*t;stream.rotation.y=3*t;stream.position.y=.066*Math.sin(5*t);
       if(state.count===3){
-        swirl.visible=ports[1].visible=true;
-        swirl.rotation.y=echo.rotation.y=2.4*t;
+        ports[0].visible=false;ports[1].visible=true;
         trophy.position.y=.82+.05*Math.sin(2*t);
         trophy.rotation.y=t*1.35;trophy.scale.setScalar(state.rewarded?.67:1);
       }
@@ -3385,17 +3380,20 @@
   }
 
   function secretCrossing(r,state,entry,treasure,reward){
+    const show=HomeRunArt.openPassage(r,state.gates),dwell=.65;
     let inside=-1,entered=0;
     return (p,t)=>{
       const gate=state.gates.findIndex(([x,y,z])=>Math.abs(p.y-y)<.09&&Math.hypot(p.x-x,p.z-z)<.395);
-      if(state.count!==3||gate<0||G.climb||!G.grounded){inside=-1;return}
+      if(state.count!==3)return;
+      if(gate<0||G.climb||!G.grounded){inside=-1;show(t,-1,0);return}
+      show(t,gate,gate===inside?clamp((t-entered)/dwell,0,1):0);
       if(gate!==inside){
         inside=gate;entered=t;
         if(r.branch)tip("站穩片刻，穿過密道就過關！",1);
         else if(r.tip<=0)tip(gate?"停留可返回"+entry:"停留可前往"+treasure,1);
         return;
       }
-      if(t-entered<.65)return;
+      if(t-entered<dwell)return;
       if(r.branch){
         r.gateClear=reward;
         state.rewarded=true;
@@ -3442,7 +3440,7 @@
         if(!window.DetailAudio?.cue?.("chest",.84))tone(530,940,.13,"sine",.11);
         const next=keys.find(q=>q.obj.visible);
         state.message=next?token+" "+state.count+"/3　再找找"+next.name:
-          name+"開啟！站上"+places[3]+"的光圈";
+          "密道已開啟！走進"+places[3]+"的金色光圈";
       }
       if(G.grounded&&!G.climb&&Math.abs(p.y-strip[1])<.075&&Math.hypot(p.x-strip[0],p.z-strip[2])<.53){
         if(r.tip<=0&&!r.shown.has("pad0")){
@@ -3708,7 +3706,7 @@
       burst(key.obj.getWorldPosition(new T.Vector3()),gold,11,.61);
       if(!window.DetailAudio?.cue?.("chest",1))tone(530,940,.13,"sine",.11);
       if(state.count===3){
-        portal.visible=loft.visible=true;
+        loft.visible=true;
         state.message=r.branch?(r.stars===r.goal?"鑰匙和星星集齊！走電視密道開兩條路":"鑰匙集齊！走電視密道開辦公室\n想開雨林，進光圈前再集 "+(r.goal-r.stars)+" 星"):"鑰匙集齊！站上電視前的星星光圈";
       }else{
         const next=keys.find(k=>k.obj.visible);
@@ -4415,6 +4413,7 @@
       // Free picks earn real course records without skipping or rolling back the main run.
       let saved;
       if(r.branch){
+        record.bossDefeated=old.bossDefeated===true||r.boss?.hp===0;
         if(r.number===1){
           const previous=runSoloData.homeRoutes(old);
           const earnedRoutes=runSoloData.OFFICE|(r.stars===r.goal?runSoloData.RAIN:0);
@@ -5881,6 +5880,7 @@
     r.root.remove(r.blaster);
     restoreStage(r);G.climb=false;G.climbBox=null;G.climbPole=null;
     if(restoreMap&&r.previous!==currentBase)applyMap(r.previous,null,false,true);
+    if(restoreMap&&r.branch&&r.boss?.hp===0)updateRunBadge();
   }
   function changeTo(number,carry,freePick=level.freePick){
     const {previous,trial,preview,houseTrial}=level;

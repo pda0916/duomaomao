@@ -1,4 +1,4 @@
-// Shared by nickname: game totals and completed stages only. Private device
+// Shared by nickname: game totals, stage clears and boss defeats. Private device
 // records, credentials, portraits and paint slots never enter the public rows.
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto')
 const driveFolder='P:\\遊戲紀錄'
@@ -70,8 +70,16 @@ function namedRecords(db){
     if(!update||Array.isArray(update)||typeof update!=='object'||update._epoch!==progressEpoch)return data
     for(let n=1;n<=20;n++){
       const value=update[n]
-      if(value?.won!==true||!bounded(value.stars??0,20)||!bounded(value.bestFlag??0,5000))continue
+      if(!value||typeof value!=='object'||Array.isArray(value))continue
       const old=data[n]||{}
+      // A defeat can precede a clear or arrive from a phone missing the clear.
+      // Never infer a win, scores or route unlocks from this event.
+      if(value.bossDefeated===true&&Object.keys(value).length===1){
+        data[n]={...old,bossDefeated:true}
+        continue
+      }
+      if(value.won!==true||!bounded(value.stars??0,20)||!bounded(value.bestFlag??0,5000))continue
+      if(Object.hasOwn(value,'bossDefeated')&&typeof value.bossDefeated!=='boolean')continue
       const result={won:true,stars:Math.max(value.stars??0,old.stars??0),
         treasure:old.treasure===true||value.treasure===true,bestFlag:Math.max(value.bestFlag??0,old.bestFlag??0)}
       if(n===1){
@@ -91,6 +99,10 @@ function namedRecords(db){
       if(value.stars===20&&Number.isFinite(fullTime)&&fullTime>0&&fullTime<=86400)
         result.roam20Best=Math.min(fullTime,old.roam20Best??Infinity)
       else if(old.roam20Best!==undefined)result.roam20Best=old.roam20Best
+      // Legacy clears say nothing about the boss. Keep the field last so
+      // alternating a clear and a defeat-only sync never rewrites identical data.
+      if(old.bossDefeated!==undefined||value.bossDefeated!==undefined)
+        result.bossDefeated=old.bossDefeated===true||value.bossDefeated===true
       data[n]=result
     }
     const after=JSON.stringify(data)

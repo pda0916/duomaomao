@@ -113,7 +113,7 @@ async function run(){
     // Opening one destination is not a clear of that destination. A second
     // device must land on its platform, and may finish the other mission.
     await rename(source,'雙任務')
-    await source.evaluate(()=>runSoloData.save({won:true,stars:4,homeRoutes:1}))
+    await source.evaluate(()=>runSoloData.save({won:true,stars:4,homeRoutes:1,bossDefeated:false}))
     await synced(source)
     await rename(app,'雙任務')
     const routes=page=>page.evaluate(()=>{
@@ -121,12 +121,43 @@ async function run(){
       return [Object.keys(won),won[1]?.homeRoutes,s.exits(1),s.canPlay(2),s.canPlay(3)]
     })
     assert.deepEqual(await routes(app),[['1'],1,[2],true,false])
+    const boss=page=>page.evaluate(()=>runSoloData.read(1).bossDefeated)
+    assert.equal(await boss(app),false)
     await app.evaluate(()=>runSoloData.save({won:true,stars:20,homeRoutes:2}))
     await synced(app)
     await rename(source,'測試')
     await rename(source,'雙任務')
     assert.deepEqual(await routes(source),[['1'],3,[2,3],true,true])
+    assert.equal(await boss(source),false)
     console.log('PASS independent home missions and two-device union without clearing either destination')
+    // Defeating the boss and leaving before the gate must sync without a clear.
+    await rename(source,'先打魔王')
+    await source.evaluate(()=>runSoloData.save({bossDefeated:true},1))
+    await synced(source)
+    const remote=name=>server.named.snapshot().players.find(p=>p.name===name)?.progress
+    assert.deepEqual(remote('先打魔王'),{1:{bossDefeated:true}})
+    await rename(app,'先打魔王')
+    for(const page of [source,app]){
+      assert.equal(await boss(page),true)
+      assert.deepEqual(await page.evaluate(()=>{
+        const s=runSoloData,{n,cleared,junction}=s.progress()
+        return [!!s.read().won,s.records(),n,cleared,junction,s.canPlay(2),s.canPlay(3),
+          $('hubClears').textContent,$('hubStars').textContent]
+      }),[false,{},1,0,null,false,false,'0 / 20 關','★ 0'])
+    }
+    // A later run bypasses the boss. An older device with only the defeat
+    // must keep both achievements when it next syncs under this nickname.
+    await app.evaluate(()=>runSoloData.save({won:true,stars:5,homeRoutes:1,bossDefeated:false},1))
+    await synced(app)
+    assert.equal(await boss(app),true)
+    await rename(source,'雙任務')
+    assert.equal(await boss(source),false)
+    await rename(source,'先打魔王')
+    assert.equal(await boss(source),true)
+    assert.deepEqual(await routes(source),[['1'],1,[2],true,false])
+    assert.equal(remote('先打魔王')[1].bossDefeated,true)
+    assert.equal(remote('雙任務')[1].bossDefeated,false)
+    console.log('PASS boss-only sync without clears or unlocks, independent wins and persistent defeats by nickname')
     assert.deepEqual(errors,[])
     console.log('PASS tree1 reset, alternate branches, two-device clears, private slots, separate names and no transfer prompts')
   }finally{
