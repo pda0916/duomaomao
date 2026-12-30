@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-485" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-486" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-485">
+<meta name="build-version" content="1219-486">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-485","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-486","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-485").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-486").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1682,7 +1682,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-485</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-486</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -8973,6 +8973,15 @@ function buildChronoPark(){
 }
 
 
+// These few flush joints also define collision boxes. Bias only the backing
+// material in depth, never a shared paint, the mesh bounds or the camera.
+function recessFlushBase(mesh){
+  const local=mesh.material.clone();
+  local.polygonOffset=true;
+  local.polygonOffsetUnits=6;
+  mesh.material=local;
+  return mesh;
+}
 function displayParts(){
   const shapes=new Map(),paints=new Map(),gold=0xffbb32;
   function part(g,x,y,z,type,args,color){
@@ -9493,7 +9502,10 @@ function buildSanctuary(){
   C(solid,0,2.68,-8.36,1.91,1.91,2.16,ivory,36);
   C(solid,0,3.73,-8.36,1.78,2.09,.52,red,36);
   C(solid,0,4.43,-8.36,1.54,1.6,1,pearl,32);
-  for(const y of [1.69,3.46,3.99,4.92])C(solid,0,y,-8.36,y>3.9?1.78:2.02,y>3.9?1.78:2.02,.13,y===3.46?gold:pink,32);
+  for(const y of [1.69,3.46,3.99,4.92]){
+    const rim=C(solid,0,y,-8.36,y>3.9?1.78:2.02,y>3.9?1.78:2.02,.13,y===3.46?gold:pink,32);
+    if(y===4.92)recessFlushBase(rim); // bronze dome foot sits flush with this ring
+  }
   for(let i=0;i<14;i++){
     const a=i*Math.PI/7;
     C(root,1.54*Math.sin(a),4.42,-8.36+1.54*Math.cos(a),.17,.17,.66,0x363352,10);
@@ -10313,7 +10325,7 @@ function buildNightTrain(){
     }
     B(solid,x,y+w*.136,z,.236,.21,d+.184,metal);
   }
-  B(solid,-9.61,1.54,.11,.21,3.08,6.68,dark);
+  recessFlushBase(B(solid,-9.61,1.54,.11,.21,3.08,6.68,dark));
   B(solid,-7.83,1.54,-3.16,3.64,3.08,.17,wood);
   for(const x of [-9.58,-6.08])for(const z of [-3.19,.03,3.29]){
     B(solid,x,1.535,z,.22,3.07,.22,wood);B(root,x,.18,z,.316,.36,.314,metal);
@@ -10993,7 +11005,7 @@ function buildVale(){
     });
     let pm=add(turn,new THREE.Mesh(new THREE.PlaneGeometry(1.7,.425),new THREE.MeshBasicMaterial({map:plate})),0,-.2,2.14);
     pm.rotation.x=-.18;pm.userData.noCollider=pm.userData.displayOnly=true;
-    const rail=bx(turn,0,-.42,2.1,1.8,.1,.08,GOLD);
+    const rail=bx(turn,0,-.41,2.1,1.8,.1,.08,GOLD);
     rail.userData.noCollider=rail.userData.displayOnly=true;
   });
   /* ---------- 中央競技場＋超夢 ---------- */
@@ -12206,7 +12218,7 @@ function buildInfinityCastle(){
   // 前緣仍在原樓梯頂端，往北延伸至新牆，讓三層都能繞過展示台。
   function slab(y,front){
     const zc=(front-rz)/2,depth=front+rz;
-    bx(coll,0,y-.09,zc,2*rx,.18,depth,WOOD).userData.ghostFloor=true;
+    recessFlushBase(bx(coll,0,y-.09,zc,2*rx,.18,depth,WOOD)).userData.ghostFloor=true;
     bx(coll,0,y-.02,front-.06,2*rx,.1,.12,WOODD);
     for(let x=-2*Math.floor(rx/2);x<rx;x+=2)
       bx(coll,x,y-.24,zc,.16,.14,depth-.3,WOODD);
@@ -15348,7 +15360,9 @@ function heroDisplay(W,key,label,x,z,w,d,side,camo,kinds,faceY,platCol,trimCol,b
     var t=n===1?0:(i/(n-1)-.5);
     var hx=alongX?t*(w-1):0, hz=alongX?0:t*(d-1);
     g.add(cyl(.34,.38,.07,trimCol||0xf2b705,hx,by+.4,hz,24));
-    g.add(cyl(.3,.33,.05,0x22304a,hx,by+.45,hz,24));
+    var plinth=cyl(.3,.33,.05,0x22304a,hx,by+.45,hz,24);
+    if(key==="citymagic")recessFlushBase(plinth); // adjacent planter rim
+    g.add(plinth);
     var hero=heroFigure(kind,kind==="hulk"?1.18:1.08);
     hero.position.set(hx,by+.48,hz);hero.rotation.y=faceY||0;g.add(hero);
     var spotRing=hoop(g,.36,.018,trimCol||0xf2b705,hx,by+.485,hz,Math.PI/2);
@@ -17796,7 +17810,7 @@ function* taipei(items){
     }else if(type==="shop"||type==="landing"){
       const f=x-X*w/2,shop=type==="shop",awning=shop?(Z===0?red:Z*X>0?0x087878:0xd75534):0x235882;
       box(x,y+(h-.12)/2,z,w,h-.12,d,shop?Z?0xd49477:0xb86b60:steel);
-      box(x,h-.06,z,w+.08,.12,d+.07,cream);
+      box(x,h-.06,z,w+.08,.12,shop?d+.07:d,cream);
       for(const side of [-1,1]){
         box(x,.8,z+side*d/2,w*.82,1.43,.042,steel);
         box(x,.8,z+side*d/2,w*.75,1.28,.048,0x437989);
@@ -17862,12 +17876,13 @@ function* taipei(items){
       }
     }else{
       const step=type==="step",glass=type==="glass";
-      box(x,y+h/2,z,w,h,d,glass?0x4faec5:step?0x999ca4:type==="tile"?0x44637e:0x526382);
+      const body=glass?h-.008:h;
+      box(x,y+body/2,z,w,body,d,glass?0x4faec5:step?0x999ca4:type==="tile"?0x44637e:0x526382);
       if(step)box(x,top-.035,z+Z*(d/2),w,.044,.018,i%3?cream:gold);
       else if(type==="tile"){
         for(let j=-1;j<=1;j++)box(x,.74+j*.49,z,w+.02,.065,d-.01,j?cream:teal);
       }else{
-        for(const r of [-1,1])box(x+r*w/2,top-.025,z,.066,.052,d,ice);
+        for(const r of [-1,1])box(x+r*w/2,top-.018,z,.066,.052,d,ice);
         if(glass)for(let j=-3;j<=3;j++)box(x,y+h*.5,z+j*.9,.094,h,.062,steel);
         else box(x,y,z,.12,.038,d,gold);
       }
@@ -17944,7 +17959,7 @@ function* bunker(items){
         const n=Math.round(span/.187);
         for(let i=0;i<n;i++)f(span*((i+.5)/n-.5),h/2,-.016,span/n-.009,h-.048,.038,pick(["#a46e43","#b58151","#ba8b59","#98633d"]));
         for(const k of [-1,1]){
-          f(k*(span/2-.055),h/2,.015,.109,h,.048,wood);
+          f(k*(span/2-.055),(h-.01)/2,.015,.109,h-.01,.048,wood);
           f(0,h/2+k*(h/2-.05),.024,span,.094,.055,"#93613f");
           for(const t of [-1,1])f(k*(span/2-.054),h/2+t*(h/2-.055),.053,.032,.032,.018,rim);
         }
@@ -17976,7 +17991,7 @@ function* bunker(items){
         panels(wall(0,s*d/2,1,0,s),w,h,12,6,[-5.95*s,1.68*s]);
         panels(wall(s*w/2,0,0,1,s),d,h,8,6,[-2.84*s,2.84*s]);
         for(const t of [-1,1]){
-          box(s*(w/2-.024),h/2,t*(d/2-.024),.082,h,.082,steel);
+          box(s*(w/2-.024),(h-.01)/2,t*(d/2-.024),.082,h-.01,.082,steel);
           box(s*(w/2-.33),h-.025,t*(d/2-.057),.66,.044,.114,hazard);
         }
       }
@@ -17988,12 +18003,14 @@ function* bunker(items){
       box(x,h-.035,z+Math.sign(z)*.111,w,.069,.033,dark);
       for(const s of [-1,1])box(x+s*(w/2-.105),h-.007,z,.134,.018,d-.012,hazard);
     }else if(type==="vent"){
-      box(x,y+h/2,z,w-.045,h,d-.035,steel);
+      // The lid owns the walking surface. A second face at y+h flickers on mobile.
+      const lid=.052,body=h-lid;
+      box(x,y+body/2,z,w-.045,body,d-.035,steel);
       for(const s of [-1,1]){
         box(x,y+h*.52,z+s*(d/2-.012),w-.13,h*.66,.025,dark);
         for(let j=-2;j<=2;j++)box(x,y+h*.52+j*.061,z+s*d/2,w-.149,.023,.041,rim);
       }
-      box(x,y+h-.026,z,w,.052,d,rim);
+      box(x,y+body+lid/2,z,w,lid,d,rim);
     }else if(type==="crate")crate(x,z,w,d,h);
     else brickWall(x,z,w,d,h,type==="block");
     yield;
@@ -18116,7 +18133,7 @@ function* citadel(items){
         for(const j of [-1,1])box(x,y+h*.59+j*.114,z+s*.499,w,.035,.06,brick);
       }
     }else if(type==="crate"){
-      box(x,h/2,z,w,h,d,brown);
+      box(x,(h-.012)/2,z,w,h-.012,d,brown);
       const n=Math.ceil(w/.22);
       for(let j=0;j<n;j++)box(x+(j+.5-n/2)*w/n,h*.5,z,w/n-.014,h-.038,d+.027,j%2?wood:'#b6783b');
       for(const a of [-1,1])for(const b of [-1,1]){
@@ -18222,7 +18239,7 @@ function* depot(items){
     for(let j=-11;j<=11;j++)box(s*12.74,.003,j,2.24,.005,.19,'#77695f');
     const pipes=scene.children.length;
     box(s*8.7,4.45,0,.28,.22,24.6,deep);
-    for(const y of [4.31,4.57])box(s*8.7,y,0,.43,.05,24.6,edge);
+    for(const y of [4.31,4.578])box(s*8.7,y,0,.43,.05,24.6,edge);
     // Twin service lines and their contrasting band clamps.
     for(const side of signs){
       const y=4.22+side*.088;
@@ -18396,7 +18413,7 @@ function* depot(items){
       for(let j=-3;j<=3;j++)piece(0,h-.024,j*.211,L-.22,.032,.089,tint);
       for(const side of signs){
         for(let j=-6;j<=6;j++)piece(L*j/14,h/2,side*(B/2-.04),.092,h-.15,.07,tint);
-        piece(side*(L/2-.046),.91,0,.09,h,B-.04,tint);
+        piece(side*(L/2-.046),(h-.01)/2,0,.09,h-.01,B-.04,tint);
         piece(side*(L/2+.004),.91,0,.026,1.684,.036,deep);
         piece(side*(L/2+.012),1.349,.58,.024,.212,.31,ivory);
         piece(side*(L/2+.031),1.387,.58,.019,.046,.245,black);
@@ -18565,7 +18582,7 @@ function* ruins(items){
     const x=s*(2.33+rnd()*.12),z=v+rnd()*.23;
     for(let j=0;j<3;j++){
       const r=.2-j*.038;
-      cyl(x-s*.23*j,.022,z+j*.192,r,r,.009,["#348b5a","#73ad44","#579332"][j],12);
+      cyl(x-s*.23*j,.022+j*.006,z+j*.192,r,r,.009,["#348b5a","#73ad44","#579332"][j],12);
     }
     for(let j=0;j<7;j++){
       const a=j*Math.PI*2/7,b=make(petal,x+.057*Math.sin(a),.077,z+.057*Math.cos(a),j%2?"#ffacc9":"#fff2ec");
@@ -18672,7 +18689,7 @@ function* ruins(items){
     for(let j=0;j<44;j++){
       const x=(j-21.5)*12.8/44;
       const board=box(x,1.862,0,.28,.116,1.82+rnd()*.12,["#976037","#bc844d","#cf9156","#af7445"][j%4]);
-      board.rotation.y=(rnd()-.5)*.025;
+      board.rotation.y=(rnd()-.5)*.009;
       for(const s of sides){
         cyl(x,1.923,s*.712,.026,.027,.013,"#544433",6);
         if(j%3===0)box(x+.06,1.921,s*.55,.009,.004,.54,"#82502c",.026*s);
@@ -18968,7 +18985,7 @@ function* town(items){
     const blocks=['#d39b7b','#db9d78','#e6ae7c','#c28b65','#edbc8a'];
     for(let j=0;j<3;j++)for(let n=0;n<24;n++){
       const t=(n+.5*(j%2))*Math.PI/12,r=j===2?1.172:1.17;
-      box(x+Math.sin(t)*r,j===2?.381:.081+j*.147,z+Math.cos(t)*r,.307,j===2?.116:.141,j===2?.224:.135,j===2?(n%3?cream:sand):blocks[(n+2*j)%5],t);
+      box(x+Math.sin(t)*r,j===2?.381+(n%2)*.005:.081+j*.147,z+Math.cos(t)*r,.307,j===2?.116:.141,j===2?.224:.135,j===2?(n%3?cream:sand):blocks[(n+2*j)%5],t);
     }
     cyl(x,.386,z,1.08,1.082,.034,'#217480',48);
     cyl(x,.403,z,1.035,1.038,.008,aqua,48);
@@ -19000,7 +19017,7 @@ function* town(items){
     if(type==="poolEdge")continue;
     if(type==="steps"){
       if(h===.16)beginCover(i);
-      box(x,h/2,z,w,h,d,stone);
+      box(x,(h-.044)/2,z,w,h-.044,d,stone);
       box(x,h-.022,z,w,.044,d+.013,cream);
       continue;
     }
@@ -19012,8 +19029,8 @@ function* town(items){
     }else if(type==="fontana"){
       fountain(x,z);
     }else if(type==="patio"){
-      box(x,h*.5,z,w,h,d,peach);
-      box(x,h-.061,z,w+.06,.12,d+.06,cream);
+      box(x,(h-.12)/2,z,w,h-.12,d,peach);
+      box(x,h-.06,z,w+.06,.12,d+.06,cream);
       box(x,h-.022,z,w-.25,.055,d-.25,tile);
       for(const s of [-1,1]){
         const u=x+s*(w/2-.049);
@@ -19051,7 +19068,7 @@ function* town(items){
         flowers(x+s*w*.286,.833,z,w*.29);
       }
     }else{
-      box(x,y+h/2,z,w,h,d,peach);
+      box(x,y+(h-.12)/2,z,w,h-.12,d,peach);
       box(x,y+h-.06,z,w+.05,.12,d+.07,cream);
       if(type==="arch")for(let k=0;k<7;k++){
         const t=(k-3)*.394;
@@ -25673,7 +25690,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-485";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-486";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -31082,7 +31099,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-485）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-486）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -38837,16 +38854,16 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-485" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-485" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-485" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-485" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-485">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-485" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-485" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-485" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-486" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-486" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-486" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-486" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-486">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-486" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-486" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-486" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-485" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-486" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -38855,7 +38872,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-485";
+  var BUILD="1219-486";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

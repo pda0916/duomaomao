@@ -53,14 +53,14 @@ function controls({at}){
       const result=[]
       for(const [id,x,y,z,nx,nz] of [
         ['park',7.47,1.92,1.19,1,0],['park',-6.42,1.92,-1.19,1,0],
-        ['canyon',13.25,0,5.55,0,-1],['home',-2.275,0,5.45,0,-1],['harbor',5.57,1.6,.74,-1,0]
+        ['canyon',13.25,0,5.55,0,-1],['home',-4.475,0,5.45,0,-1],['harbor',5.57,1.6,.74,-1,0]
       ]){
         applyMap(id,null);place(x,y,z,nx,nz)
         result.push(up(60,true,5))
       }
       // No climbing through the warehouse roof or above the old outside boundary.
       place(9.12,0,0,1,0);result.push(up(60,false,8))
-      applyMap('market',null);place(0,0,11.85,0,-1)
+      applyMap('market',null);place(0,0,ROOM.z-.15,0,-1)
       result.push(up(60,false,7))
       return result
     },

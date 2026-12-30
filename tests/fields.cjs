@@ -61,21 +61,42 @@ async function compare(id){
   }
   visit(original.root,loaded.root)
   check(vertices>10000&&materials.size===(id==="park"?4:3),"missing field")
+  // Sample inside the lid/trim, away from triangle seams. A coplanar
+  // body below the finish gives two hits, even if this GPU hides the flicker.
+  loaded.root.updateMatrixWorld(true)
+  const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0),0,.008)
+  const topAt=(c,dx,dz)=>{
+    ray.ray.origin.set(c.x+dx,c.y+c.h+.004,c.z+dz)
+    // The underside of an arch legitimately rests on the pillar cap.
+    const hits=ray.intersectObject(loaded.root,true).filter(hit=>hit.face.normal.y>.999)
+    check(hits.length===1&&Math.abs(hits[0].distance-.004)<1e-5,
+      c.type+" top "+[c.x,c.z,dx,dz]+" hits "+hits.length)
+  }
+  if(id==="bunker")check(source.cover.filter(c=>c.type==="vent").length===4,"four roof vents")
+  for(const c of source.cover){
+    const {type,w,d}=c
+    if((id==="bunker"&&type==="vent")||(id==="market"&&["steps","pillar","arch"].includes(type))){
+      for(const dx of [-.32,.17,.36])topAt(c,dx*w,-.09*d)
+    }
+    if(id==="canyon"&&type==="crate")topAt(c,.137*w,d/2-.026)
+    if(id==="harbor"&&type==="container"){
+      // The colored end wall stops below the dark corner post.
+      if(w>d)topAt(c,w/2-.032,d/2-.102)
+      else topAt(c,w/2-.102,d/2-.032)
+    }
+    if(id==="taipei"&&type==="landing"){
+      for(const sign of [-1,1])topAt(c,.14*w,sign*(d/2+.016))
+    }
+  }
   if(id==="canyon"){
     // Both flights share the adventure route. Probe off the triangle seam
     // so a second hit at tread height means two competing top surfaces.
     const steps=source.cover.filter(c=>c.type==="step")
     check(steps.length===18,"expected two nine-step flights")
-    loaded.root.updateMatrixWorld(true)
-    const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0),0,.02)
     for(const {x,z,w,d,h,y} of steps){
       const n=Math.round((4.8-Math.abs(z))/.4)+1
       check(w===1.68&&d===.4&&Math.abs(y+h-n*.16)<1e-6,"stair dimensions "+[x,z])
-      for(const dx of [-.4,.4]){
-        ray.ray.origin.set(x+dx*w,y+h+.01,z)
-        const hits=ray.intersectObject(loaded.root,true)
-        check(hits.length===1&&Math.abs(hits[0].distance-.01)<1e-5,"stair top "+[x,z,dx]+" hits "+hits.length)
-      }
+      for(const dx of [-.4,.4])topAt({x,z,y,h,type:"step"},dx*w,0)
     }
   }
   return {id,vertices,generated:Math.round(generated),unpack:Math.round(unpack)}

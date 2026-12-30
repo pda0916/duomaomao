@@ -4,12 +4,12 @@
   "use strict";
   const files=[
     ["navigation.json",641570,"504c4ebd49d8cbed8be3d53f5aa60bbfee95c54e18b2855a60125426af894fb4"],
-    ["harbor.bin",5020599,"56956be23e226fcc13e4d1491ece5ae427d989ddf193ead05c9a922328d13aac"],
-    ["canyon.bin",6555898,"ea979ce18ae3f39bb8002c7cbf0c6b6dc3d149d842e636dbf84184874c5ef64d"],
-    ["market.bin",8106416,"e1fd1d227645defd6a6f47a2f1d1fba8417bf90f2454f7cc198f86aaf86f1b91"],
-    ["park.bin",9481408,"e83b35069205e217a66f585f93459ac7a666faa990217ea8379b4f488a49d623"],
-    ["bunker.bin",5793852,"515cabe542c3ee83d04313faa52d447367e568254598d4a20dadb3ceb4d09ad6"],
-    ["taipei.bin",4467673,"c81617ba23509b6270f8b73035f959f7ff33ff2e6a1af53dfbbd0d03f73bccb6"]
+    ["harbor.bin",5020645,"5b5d643f30c586c9ac5387faea315a9e36d84b9b22e5f5bec859b05d2c24cc47"],
+    ["canyon.bin",6555872,"d6e0b9394c0e7c6d95b21e7f28ef47f9dd371962f2cbb3dc59641da4f95d0dc2"],
+    ["market.bin",8106499,"3db26112cce127a37484ff21ef3d1ff0dd49bf006952a159ec05be07c65cccc9"],
+    ["park.bin",9481444,"c7253d9b2302d0696d4ea693c52999c3657a1d2cdcbb35a39a6bb59245afd866"],
+    ["bunker.bin",5793848,"d9a7b01aa9ff7d9b4b9748573c0f0893d7e41737f49dc3d13e636efb3a345212"],
+    ["taipei.bin",4467682,"e76e62f3c137af0a6ef32c4333fd5f7e4137c279a162fbd209f849389b400749"]
   ];
   const api=window.GameAssets ||= {};
   const screen=window.assetBoot;
@@ -36,24 +36,24 @@
     ["sanctuary.pack",327488,"502fa208ba2477b43a567d79d721be74ff6484ba413e025786a87bba61f56796"],
     ["vale.pack",1392352,"df0603035536bf0bdc1ac31981e520c228b2ce0d95c5c3cbf7626bdffaad3f48"],
     ["vistabudokai.pack",2633871,"53b7b264e35e6872c2a940e5364f0e76a0437b694f1877fe2b364f685488e8b5"],
-    ["vistabunker.pack",3699672,"8fec707e6a638c203c3942815775cc82067d389a660712d61dabf26e6153ff6e"],
-    ["vistacanyon.pack",3743219,"b121cffb258badfb6c5ecc5001dcfdb14ee4126bea851c6e47ae01b1e8a9f1ff"],
+    ["vistabunker.pack",3895976,"95592945588705650fa4ecb3fd84e2e642511a3bc9c242a6ad4e35a8f0eeb6be"],
+    ["vistacanyon.pack",4010197,"f72b3266a08e731f7198b618b4e4ede7d14eb63683497ef332dbbd7c928594b4"],
     ["vistachronocat.pack",1545016,"94e98fd3794c9620fffc4adbe290385cae09274d3c1c1e2b76db8c96c8118205"],
-    ["vistaharbor.pack",2019459,"eb89e5db28bcd14772139dff23f5fed9e9cd688c38c2a0678e28985618ad4bb8"],
+    ["vistaharbor.pack",2183877,"b81f6cf54d75b57d1446e4a72dedb3052a6f8fcf9b358192da62f13d79b98fe9"],
     ["vistahome.pack",382211,"6951cb53498341ef99451b9adf6c28a9cc6420d4bd3bb6fdbf2f04599ca73c3d"],
     ["vistahunter.pack",599636,"0fdc1541a12182988d76e40202c177830871fda0f0809f4d6933745e778d1a28"],
-    ["vistainfinity.pack",1594737,"c1764f456be0dfaaa448e6a4ccf595bfb05bda2bf681d03feaa124b8aedffb0b"],
-    ["vistamarket.pack",3778178,"4f55413618cd35a9c46577e1ffaf8c60004941701411fc53873143da6379b718"],
-    ["vistamarvelcity.pack",2569795,"bb8e385f81b9e0b46bada0751fe91b4546cdff71a2da5eb03f21f8db91d6d671"],
+    ["vistainfinity.pack",1726537,"356a124a723703712829fcf9cc4ac1e401b8e2dd6241eb9ff5c240a3f5911cf2"],
+    ["vistamarket.pack",3861446,"177d44dd813a59ce91c55759e0cd9cdbfed70d679e838e4dba7964845cb88fcb"],
+    ["vistamarvelcity.pack",2799079,"ce9f2c62716d5eb79eb7100f393d6366a38bcb2eaec1fbd33e66eab9bb2cf94e"],
     ["vistamarvelhq.pack",543829,"a60c4f86c94cb51980ccf62e1027815a2d4d019de5caf6bf1b51baa39e2b47e2"],
     ["vistamarvelspace.pack",1241904,"c9e7978de5a439c112970a10790aef6700e705b87c0def66f8f6a4b10c33236c"],
-    ["vistamugen.pack",3015637,"f27281fa2ac846b9e5e93fd4fd33d233651e2fa030da0c5fce1a99e49cf67c3d"],
+    ["vistamugen.pack",3155841,"815cc9ab85f487d644148c67499aba75a55d935522e8d773e549b5c8f1d4d25c"],
     ["vistaoffice2.pack",420420,"ce5afb7fd8b70e9523a6caef8e55892d960f659c301df4614eacb57167f4fcd5"],
     ["vistaonepiece.pack",1532542,"f223577455a3fa6b0b7286e96914a663bdd8474ebf427a57035d3bd59baa71de"],
-    ["vistapark.pack",3716433,"7e106cf374712de6b20f4d7e34a60a8b13956b68330684b57af38f463c94a744"],
-    ["vistasanctuary.pack",525960,"5dd44a81f6ced78e32c8c6c7b815d1dce0bfd1a486a449a7d54431c0490ea768"],
-    ["vistataipei.pack",3798063,"c28f54f7dedfcdb3398fb25027bdbc5616c0a6bd707415ebf32a90e26c67d634"],
-    ["vistavale.pack",710432,"1cf6c5e1e3a1675ed5cc282ca7f541677d7ff5a97510e046fac700af2ecae387"],
+    ["vistapark.pack",3964123,"cc9e0f44818264a9a1e02be6067f2ab0bc259b21cc177f3ba5b8dc316f84cb0e"],
+    ["vistasanctuary.pack",641786,"1a9d3e1a0d445c140c4c9357810a21383b8296a4c75f6d5d5c38a041631a6ed1"],
+    ["vistataipei.pack",3798457,"76f2b1aa4cc7872749e4037340cb7e94646b59ef456cc23c120a70b386fff4a8"],
+    ["vistavale.pack",799972,"353025759bb7ac9dc85951f0a6262b94be5d31072edadd0d264423993d97e9f2"],
     ["vistayangmei.pack",2525747,"86cff22f2f2d63bce673c4d895020f2560b789d34129f2a7e92d38e4e8982caf"],
     ["yangmei.pack",1474036,"ecd25e0a809e002432abd014064ae1535ad20d263cf7e6624899186e31e25362"]
   ];
