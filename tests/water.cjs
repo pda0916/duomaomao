@@ -12,9 +12,10 @@ function install(){
       {map:'vale',name:'aim off target',from:[-15.5,0,11.2],to:[15.5,0,11.2],miss:4},
       {map:'vale',name:'front first, held fire and cooldown',from:[-15.5,0,11.2],to:[15.5,0,11.2],front:[.5,0,11.2]},
       {map:'vale',name:'seeker role revoked',from:[-15.5,0,11.2],to:[15.5,0,11.2],revoked:true},
-      {map:'infinity',name:'outside wall',from:[10.5,0,-.5],wall:[-10.5,0,8-WALK_RADIUS],face:0},
+      {map:'infinity',name:'outside wall',from:[10.5,0,-.5],wall:[-10.5,0,MAP_BOUNDS.infinity[1]-WALK_RADIUS],face:0},
       {map:'infinity',name:'2F slab',from:[-.8,0,.6],to:[-.8,1.9,-2.4],blocked:true},
-      {map:'home',name:'above the sofa',from:[.3,0,3.3],wall:[2.9,1.466,-3.45],face:Math.PI/2}
+      // Stand on the top edge of the sofa back (centre .74, height .94).
+      {map:'home',name:'above the sofa',from:[.3,0,3.3],wall:[MAP_BOUNDS.home[0]-WALK_RADIUS,1.21,-3.45],face:Math.PI/2}
     ]
     const vec=(point,height=0)=>new THREE.Vector3(point[0],point[1]+height,point[2])
     const round=x=>Math.round(x*1000)/1000

@@ -260,11 +260,20 @@ async function main() {
     const required=narration.filter(id=>id!=="menuMapPick");
     const popLines=["pop","pop2","pop3","pop4","pop5","pop6"];
     assert.deepEqual(narration.filter(id=>/^pop\d*$/.test(id)).sort(),popLines);
-    assert.equal(required.length,174+popLines.length+maps.length,"expected all offline narration clips");
+    const oldMatch=["hide","wait","seek","incoming","found","caught","battle","kill","down","revive",
+      "minute","overtime","shield","speed","fireUp","invisible","heal","grenades","victory","loss","draw"];
+    const matchIds=[...oldMatch,"throw","whistle","paint","swap","lowHP","triple","blastHit","splash",
+      "jump","climb","shoot","weapon","pose"];
+    const variants=Object.fromEntries(matchIds.map(id=>{
+      const lines=narration.filter(name=>new RegExp("^"+id+"(?:Fun|[0-9]+)?$").test(name));
+      assert(lines.includes(id)&&lines.length>=4,"missing match variants for "+id);
+      return [id,lines.sort()];
+    }));
+    for(const id of oldMatch)assert(variants[id].includes(id+"Fun"),"missing earlier alternative "+id);
+    const matchLines=new Set(Object.values(variants).flat());
+    // Keep checking the original non-match contents without limiting new voice packs.
+    assert.equal(required.filter(id=>!matchLines.has(id)).length,124+popLines.length+maps.length);
     assert.equal(required.filter(id=>id.startsWith("menu")).length,40+maps.length);
-    for(const id of ["hide","wait","seek","incoming","found","caught","battle","kill","down","revive",
-        "minute","overtime","shield","speed","fireUp","invisible","heal","grenades","throw","victory","loss","draw"])
-      assert(narration.includes(id),"missing match narration "+id);
     assert(narration.includes("bump"),"missing hit warning");
     for(const id of ["ten","guideGate","findKeys"])assert(narration.includes(id),"missing portal narration "+id);
     for(let i=1;i<=20;i++)assert(narration.includes("map"+i),"missing narration for map "+i);
@@ -431,6 +440,107 @@ async function main() {
       if(n)assert.notEqual(knockouts[n],knockouts[n-1],"no duplicate across rounds");
     }
     console.log("PASS 3 offline knockout rotations, no repeats or lost lines after cancellation");
+
+    // Force opposite ends of the random range. The second draw should
+    // reuse an unheard whistle after scheduling was cancelled or expired.
+    const handoff=await fresh.evaluate(async()=>{
+      const random=crypto.getRandomValues,heard=[];
+      try{
+        for(const value of [0,0xffffffff]){
+          crypto.getRandomValues=array=>array.fill(value);
+          const channel=createGameNarrator(()=>true);
+          const play=(startAt,until=Infinity)=>channel.play({id:"whistle",shuffle:true,volume:.375,startAt,until});
+          const from=voiceLog.started.length;
+          await play(audioCtx.currentTime+30);
+          channel.stop();
+          await play(0,-1);
+          await play(0);
+          const gain=channel.current?.gain?.gain.value;
+          channel.stop();
+          heard.push({gain,lines:voiceLog.started.slice(from)});
+        }
+      }finally{crypto.getRandomValues=random}
+      return heard;
+    });
+    for(const {gain,lines} of handoff){
+      assert.equal(gain,.375,"whistle distance gain");
+      assert(variants.whistle.includes(lines[0]));
+      assert.deepEqual(lines,[lines[0],lines[0]],"cancelled or expired whistle did not consume a line");
+    }
+    assert.notEqual(handoff[0].lines[0],handoff[1].lines[0],"whistle selection varies with random draw");
+
+    // Replay the actual offline clips. Resetting per-match cooldowns must not
+    // reset the bag of lines. Each rotation exercises cancellation mid-decode.
+    const rotations=await fresh.evaluate(async pools=>{
+      const before={mode:G.mode,phase:G.phase};
+      const {audio,clips}=GameAssets.narration;
+      const result={};
+      async function waitForLine(from,label){
+        for(let j=0;voiceLog.started.length===from&&j<200;j++)await new Promise(resolve=>setTimeout(resolve,5));
+        if(voiceLog.started.length!==from+1)throw Error("Unexpected playback count for "+label);
+      }
+      try{
+        G.mode="hide";
+        for(const [id,lines] of Object.entries(pools)){
+          const signatures=new Set();
+          for(const name of lines){
+            const [start,length]=clips[name];
+            const data=await audio.slice(start,start+length).arrayBuffer();
+            const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",data));
+            signatures.add(hash.join(","));
+          }
+          if(signatures.size!==lines.length)throw Error("Duplicate recording for "+id);
+          G.phase=["victory","loss","draw"].includes(id)?"end":"seekPhase";
+          const from=voiceLog.started.length;
+          for(let i=0;i<2*lines.length;i++){
+            MatchNarration.reset();
+            if(i%lines.length===1){
+              MatchNarration.say(id);
+              MatchNarration.reset();
+            }
+            MatchNarration.say(id);
+            await waitForLine(from+i,id+" rotation "+i);
+          }
+          result[id]=voiceLog.started.slice(from);
+        }
+        // A hit should replace routine shooting chatter, never vice versa.
+        MatchNarration.reset();
+        const from=voiceLog.started.length;
+        G.phase="seekPhase";
+        MatchNarration.say("shoot");
+        MatchNarration.say("splash");
+        MatchNarration.say("jump");
+        await waitForLine(from,"first hit priority");
+        if(!pools.splash.includes(voiceLog.started[from]))throw Error("Hit suppressed by movement cue");
+
+        // Restore the one/two-line inventory of an earlier offline install.
+        MatchNarration.reset();
+        GameAssets.narration.clips={throw:clips.throw,hide:clips.hide,hideFun:clips.hideFun};
+        for(const id of ["throw","throw","hide","hide"]){
+          const index=voiceLog.started.length;
+          MatchNarration.reset();
+          MatchNarration.say("shoot"); // no clip in this pack
+          MatchNarration.say(id);
+          await waitForLine(index,"legacy "+id);
+        }
+        const legacy=voiceLog.started.slice(from+1);
+        if(legacy.slice(0,2).join()!=="throw,throw"||legacy.slice(2).sort().join()!=="hide,hideFun")
+          throw Error("Unexpected legacy clips "+legacy);
+      }finally{
+        MatchNarration.reset();
+        GameAssets.narration.clips=clips;
+        Object.assign(G,before);
+      }
+      if(voiceLog.overlaps||voiceLog.active())throw Error("Overlapping match voices");
+      return result;
+    },variants);
+    for(const [id,lines] of Object.entries(variants)){
+      const heard=rotations[id],n=lines.length;
+      assert.deepEqual(heard.slice(0,n).sort(),lines,"first rotation "+id);
+      assert.deepEqual(heard.slice(n).sort(),lines,"second rotation "+id);
+      assert.notEqual(heard[n-1],heard[n],"duplicate across rotations "+id);
+    }
+    console.log("PASS 2 offline rotations per event for",matchIds.length,"actions and",matchLines.size,"match lines");
 
     // Exercise the same user gesture, lazy scripts and audio graph as a phone.
     await fresh.evaluate(()=>localStorage.setItem("hideSeekName","旁白測試"));

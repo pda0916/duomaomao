@@ -34,6 +34,39 @@ function controls({at,advance}){
     },
     expire(){gSetTimeLeft(0);return frame()},
     delayedOpening(){startSeekerPhase();frame()},
+    prepare(){cycleHideGun();enterPaintMode();$('paintDoneBtn').click();$('paintDoneBtn').click()},
+    pose(){setMove(0);setMove(2);return G.pose},
+    jump(){pressJump();pressJump();pressJump();return G.grounded},
+    climb(){
+      playerPos.set(0,1,-ROOM.z+.12)
+      playerFace=Math.PI
+      Object.assign(G,{climb:false,grounded:false,vy:0,jumpT:0})
+      pressClimb()
+      const latched=G.climb
+      pressClimb()
+      return [latched,G.climb]
+    },
+    hideBurst(){
+      const jet=hit=>showHideWater(player,hidePoint(playerPos),new THREE.Vector3(0,0,1),.7,1,hit,null)
+      keys.e=true
+      jet(false);jet(false)
+      stopHideRepeat()
+      jet(true);jet(false)
+      keys.e=false
+      stopHideRepeat()
+    },
+    battleBurst(){
+      keys.e=true
+      for(const ms of [800,1600]){at(ms);duelPress()}
+      keys.e=false
+    },
+    weapon(){
+      Object.assign(duel.drops[0],{x:0,y:0,z:3,k:3,until:0})
+      duelGearTick()
+      return [duelShownGun(),duel.gear.b]
+    },
+    equip(){duelGearTick();duelGearTick();return duelShownGun()},
+    clearLane(){for(const drop of duel.drops)drop.until=duel.at+250000},
     caught(){caughtBySeeker('Test');caughtBySeeker('Test');advance(1600)},
     found(){hideSoloFound(hiders[0]);hideSoloFound(hiders[0])},
     find(){mpConfirmHideHit('b','a')},
@@ -98,6 +131,11 @@ async function scenario({a,b,both,send,epoch,pages}){
   await start(true)
   await both('frame')
   await check('hider / waiting seeker',['hide'],['wait'])
+  await both('prepare')
+  await check('finish painting / choose a water gun',['paint'],['swap'])
+  assert.deepEqual(await both('pose'),[2,0])
+  assert.deepEqual(await both('jump'),[false,true])
+  await check('changed pose, jump and double jump for active hider only',['pose','jump','jump'],[])
   await options(pages[1])
   await both('frame',30000)
   await send(a,b)
@@ -119,6 +157,9 @@ async function scenario({a,b,both,send,epoch,pages}){
   await step(50)
   await step(100)
   await check('battle starts once',['battle'],['battle'])
+  await b('battleBurst')
+  assert.equal((await send(b,a)).filter(m=>m.type==='battleSwing').length,2)
+  await check('only the local shooter, once for a burst',[],['shoot'])
   await step(5000)
   await a('hit',['a','b',1])
   await resend('battleState')
@@ -144,6 +185,13 @@ async function scenario({a,b,both,send,epoch,pages}){
   await check('host respawn, third knockout',['down','revive'],['triple'])
 
   await both('flat')
+  assert.deepEqual(await b('weapon'),[3,1])
+  await check('weapon preview',[],[])
+  assert.deepEqual(await a('weapon'),[1,3])
+  await resend('battleState')
+  assert.deepEqual(await both('equip'),[1,3])
+  await check('confirmed weapon once for recipient only',[],['weapon'])
+  await both('clearLane') // flat() only disables pickups until overtime.
   // Space pickups across the round to stay below the two simultaneous buff limit.
   const powers=['shield','speed','fireUp','invisible','heal','grenades']
   for(const [k,ms] of [32000,37000,65000,98000,105000,110000].entries()){
@@ -175,6 +223,8 @@ async function scenario({a,b,both,send,epoch,pages}){
   await options(pages[0])
   assert.equal(await a('expire'),'seekPhase')
   await check('solo search',['incoming'],[])
+  await b('hideBurst')
+  await check('seeker burst once on miss, hit reserved for capture',[],['shoot'])
   await a('caught')
   await b('found')
   await check('solo capture',['caught'],['found'])
@@ -193,6 +243,8 @@ async function scenario({a,b,both,send,epoch,pages}){
   assert.deepEqual(await a('take'),[])
   await a('tick',50)
   assert.deepEqual(await a('take'),['battle'])
+  assert.deepEqual(await a('climb'),[true,false])
+  assert.deepEqual(await a('take'),['climb'],'climbing, not releasing')
   await options(pages[0])
   await a('end',false)
   assert.deepEqual(await a('take'),['victory'])

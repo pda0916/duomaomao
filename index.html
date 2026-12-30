@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-487" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-488" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-487">
+<meta name="build-version" content="1219-488">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-487","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-488","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-487").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-488").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1682,7 +1682,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-487</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-488</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -22584,19 +22584,33 @@ function createGameNarrator(audible,cancelScheduled){
   // Rotate only after a clip starts. A cancelled decode or a muted tap
   // must not consume a line, reset cooldowns or change game randomness.
   const playedFun=new Set();
-  // Water-gun knockouts in Adventure share one cooldown across all six lines.
-  // Keep the draw local to audio and commit it only after playback starts.
-  let popPool=[],lastPop="";
-  function drawPop(clips){
-    if(!popPool.length)popPool=["pop","pop2","pop3","pop4","pop5","pop6"].filter(id=>clips[id]);
-    const choices=popPool.length>1?popPool.filter(id=>id!==lastPop):popPool;
-    if(choices.length===1)return choices[0];
-    const random=crypto.getRandomValues(new Uint32Array(1))[0]/0x100000000;
-    return choices[Math.floor(random*choices.length)];
+  // Each event draws from its own recordings without replacement. Do not
+  // share game RNG, and do not restart the rotation at a respawn or rematch.
+  const pools=new Map();
+  function pick(id,clips){
+    let pool=pools.get(id);
+    if(!pool||pool.clips!==clips){
+      const lines=Object.keys(clips).filter(name=>name===id||name===id+"Fun"||
+        (name.startsWith(id)&&/^\d+$/.test(name.slice(id.length))));
+      pool={clips,lines,left:[],last:null};
+      pools.set(id,pool);
+    }
+    if(!pool.left.length)pool.left=pool.lines.slice();
+    const choices=pool.left.length>1?pool.left.filter(key=>key!==pool.last):pool.left;
+    const i=choices.length>1?Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*choices.length):0;
+    return {pool,key:choices[i]};
+  }
+  function remember(cue){
+    const draw=cue?.draw;
+    if(!draw)return;
+    draw.pool.last=draw.key;
+    draw.pool.left.splice(draw.pool.left.indexOf(draw.key),1);
+    cue.draw=null;
   }
   function stop(){
     cancelScheduled?.();
     const source=current?.source;
+    if(current?.draw&&source?.context?.currentTime>=current.startAt)remember(current);
     current?.gain?.disconnect();
     current=pending=null;
     if(!source)return;
@@ -22605,6 +22619,7 @@ function createGameNarrator(audible,cancelScheduled){
     source.disconnect();
   }
   function next(cue){
+    if(current===cue)remember(cue);
     cue.source?.disconnect();
     cue.gain?.disconnect();
     if(current!==cue)return;
@@ -22618,7 +22633,8 @@ function createGameNarrator(audible,cancelScheduled){
     try{
       const alt=cue.id+"Fun",hasAlt=!!pack.clips[alt];
       const fun=hasAlt&&!playedFun.has(cue.id);
-      const clip=cue.id==="pop"?drawPop(pack.clips):fun?alt:cue.id;
+      const draw=cue.shuffle||cue.id==="pop"?pick(cue.id,pack.clips):null;
+      const clip=draw?draw.key:fun?alt:cue.id;
       const [start,length]=pack.clips[clip];
       const bytes=await pack.audio.slice(start,start+length,"audio/mpeg").arrayBuffer();
       if(current!==cue)return;
@@ -22639,9 +22655,9 @@ function createGameNarrator(audible,cancelScheduled){
       const offset=cue.id==="whistle" ? .05 : 0;
       window.DetailAudio?.duck?.(.39,buffer.duration-offset+(at-now));
       source.start(at,offset);
-      if(cue.id==="pop"){
-        lastPop=clip;
-        popPool=popPool.filter(id=>id!==clip);
+      if(draw){
+        cue.draw=draw;
+        if(at<=now)remember(cue);
       }else if(hasAlt){
         if(fun)playedFun.add(cue.id);
         else playedFun.delete(cue.id);
@@ -22657,7 +22673,8 @@ const MatchNarration=window.MatchNarration=(()=>{
   const results=new Set(["victory","loss","draw"]);
   const announcements=new Set(["hide","wait","seek","incoming","battle","overtime","minute","throw","whistle"]);
   const history=new Map();
-  let opening="",lastSpoken=-Infinity;
+  const asides=new Set(["jump","climb","shoot","pose"]);
+  let opening="",lastSpoken=-Infinity,lastAside=-Infinity;
   function audible(){
     return (G.mode==="hide"||G.mode==="seek")&&!window.Chapter?.active&&
       !(G.multi&&mp.isHost&&mp.transport==="central")&&voiceReady();
@@ -22670,7 +22687,7 @@ const MatchNarration=window.MatchNarration=(()=>{
   function reset(){
     stop();
     history.clear();
-    lastSpoken=-Infinity;
+    lastSpoken=lastAside=-Infinity;
   }
   function say(id,volume=1,startAt=0){
     const result=results.has(id);
@@ -22683,15 +22700,20 @@ const MatchNarration=window.MatchNarration=(()=>{
     }
     // Never queue old pickups or combat feedback.
     const priority=result?4:announcements.has(id)?3:
-      id==="caught"||id==="down"||id==="revive"?2:1;
+      id==="caught"||id==="down"||id==="revive"?2:asides.has(id)?0:1;
+    // Routine movement shouldn't suppress a hit, find or pickup on the same shot.
+    if(priority===0&&(channel.current||now-lastSpoken<4000||now-lastAside<6500||
+       now-(history.get(id)??-Infinity)<12000))return;
     if(priority===1&&(now-lastSpoken<4000||now-(history.get(id)??-Infinity)<10000))return;
     if(channel.current){
-      if(priority===1||channel.current.priority>priority||(id==="throw"&&channel.current.id===id))return;
+      if((priority===1&&channel.current.priority>=1)||channel.current.priority>priority||
+         (id==="throw"&&channel.current.id===id))return;
       channel.stop();
     }
-    lastSpoken=now;
+    if(priority===0)lastAside=now;
+    else lastSpoken=now;
     history.set(id,now);
-    channel.play({id,priority,volume,startAt,
+    channel.play({id,priority,volume,startAt,shuffle:true,
       until:now+(priority>1?2400:1000)});
   }
   // Wait out the intro. If a late join already advanced the clock, drop the old prompt.
@@ -25704,7 +25726,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-487";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-488";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -26443,6 +26465,11 @@ function showHideWater(kid,origin,dir,length,k,hit,surface){
   const j=makeWaterJet(k,origin,dir,length,kid?.hand?.hideGun,kid===player);
   j.surface=surface;
   hideShots.jets.add(j.mesh);
+  // One line per trigger hold. Leave a direct hit to the capture announcement.
+  if(kid===player&&!hideShots.burstSpoken){
+    hideShots.burstSpoken=hideHeld();
+    if(!hit)MatchNarration.say("shoot");
+  }
   // 躲貓貓在開槍時就抓到人，命中水柱要在角色炸開時到達。
   const travel=length/duelWeapons[k].speed;
   addTween(Math.max(.04,hit?Math.min(.1,travel):travel),(_,t)=>{
@@ -26479,6 +26506,7 @@ function hideFire(){
 }
 function hideHeld(){return waterTriggerHeld(hideShots)||!!keys.e}
 function stopHideRepeat(){
+  hideShots.burstSpoken=false;
   if(hideShots.fireTimer==null)return;
   clearTimeout(hideShots.fireTimer);hideShots.fireTimer=null;
   setWaterFiring(false);
@@ -27456,6 +27484,7 @@ function pressJump(){
     G.vy=G.airJump?5.78:5.04;
   }
   if(!window.DetailAudio?.cue(G.airJump?"jump":"double"))sfxStep();
+  if(G.mode!=="adventure")MatchNarration.say("jump");
   burst(new THREE.Vector3(playerPos.x,playerPos.y+0.04,playerPos.z),[0xffffff,0xffd97a],6,0.55);
 }
 function playerMaxY(){return ROOM.h-BODY_HEIGHT}
@@ -27576,6 +27605,7 @@ function pressClimb(){
   G.grounded=true; G.vy=0; G.airJump=false; G.standTimer=0;
   moveVel.x=0; moveVel.z=0; G.airVX=0; G.airVZ=0;
   beginClimbContact(t);
+  if(G.mode!=="adventure")MatchNarration.say("climb");
 }
 function setClimbSurface(t){
   G.climb=true; G.climbNX=t.nx; G.climbNZ=t.nz;
@@ -28413,6 +28443,7 @@ function cyclePose(){
   if(!G.hiddenSpot && !paintMode && !G.climb) return;   /* 畫畫移動中、爬到高處也可換姿勢 */
   ensureAudio(); sfxPop();
   var five=[0,1,2,3,4]; G.pose=five[(five.indexOf(G.pose)+1)%five.length];
+  if(!duel&&G.mode==="hide"&&activePlay()&&!G.mpFound)MatchNarration.say("pose");
   showToast("姿勢換成「"+poseName(G.pose)+"」",1300);
 }
 function closeCamo(){
@@ -31113,7 +31144,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-487）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-488）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -34431,6 +34462,7 @@ function duelGearTick(){
     if(self&&duel.localGun!==confirmed){
       duel.localGun=confirmed;
       if(confirmed!==1)showToast("撿到"+duelWeapons[confirmed].name+"！",1000);
+      if(confirmed!==1&&duelReady()&&duel.hp[id]&&!G.mpFound)MatchNarration.say("weapon");
     }
     equipDuelHand(hand,self?duelShownGun():confirmed);
     const kick=Math.max(0,1-(performance.now()-hand.kick)/115);
@@ -35557,6 +35589,14 @@ function waterShot(m){
   if(hand){hand.kick=performance.now();hand.pitch=pitch}
   const j=makeWaterJet(k,origin,dir,limit,hand?.gear,local);
   j.by=m.by;j.surface=contact.surface;duel.jets.push(j);
+  if(local&&!G.mpFound&&!(mp.isHost&&mp.transport==="central")){
+    // Holding the trigger is one burst. Auto-fire has no release event, so
+    // treat a gap longer than the slowest gun's cooldown as a new burst.
+    const held=waterHeld(),now=performance.now();
+    if(!duel.burstSpoken&&now>=(duel.nextBurstLine||0))MatchNarration.say("shoot");
+    duel.burstSpoken=!!held;
+    duel.nextBurstLine=now+800;
+  }
 }
 function removeJet(j){scene.remove(j.mesh)}
 function advanceWater(dt){
@@ -36208,6 +36248,7 @@ function setWaterFiring(on){
 }
 function stopWaterRepeat(){
   if(!duel)return;
+  duel.burstSpoken=false;
   clearTimeout(duel.fireTimer);duel.fireTimer=null;
   setWaterFiring(false);
 }
@@ -38227,8 +38268,10 @@ $("fullBtn").onclick=async function(){
 function switchView(){ firstPerson=true; } /* 第一人稱真人視野往前看 */
 function setMove(n){   /* 五種姿勢，由左到右一排：站立/殭屍/趴下/坐下/舉手；鬼固定站立、無姿勢按鈕 */
   if(isSeekerRole()){G.pose=0;return;}
+  const prev=G.pose;
   if(n===0){G.pose=0;}
   else{G.pose=G.pose===n?0:n;}
+  if(prev!==G.pose&&!duel&&G.mode==="hide"&&activePlay()&&!G.mpFound)MatchNarration.say("pose");
 }
 [0,1,2,3,4].forEach(function(n){ var b=$("poseBtn"+n); if(b) b.onclick=function(){ ensureAudio(); sfxPop(); setMove(n); if(paintMode&&paintFrontZoom)setPoseTray(false); }; });
 /* 姿勢列左邊 U版/X版：直接切換人物造型，保護色保留，多人靠狀態同步給朋友看 */
@@ -38868,16 +38911,16 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-487" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-487" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-487" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-487" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-487">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-487" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-487" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-487" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-488" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-488" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-488" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-488" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-488">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-488" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-488" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-488" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-487" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-488" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -38886,7 +38929,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-487";
+  var BUILD="1219-488";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
