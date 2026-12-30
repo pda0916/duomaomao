@@ -5,6 +5,57 @@ const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..')
 const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(', 'new window.NoGpu(')
 const url='https://localhost/duomaomao/index.html'
+async function checkCrown(p){
+  const result=await p.evaluate(async()=>{
+    const canvas=document.createElement('canvas')
+    canvas.style.cssText='position:fixed;top:0;left:0;width:256px;height:256px'
+    document.body.appendChild(canvas)
+    let model
+    await new Promise(resolve=>{model=createRunPaintModel({canvas,index:0,onChange:s=>s.ready&&resolve()})})
+    const pointer=(type,y)=>canvas.dispatchEvent(new PointerEvent('pointer'+type,{clientX:128,clientY:y,pointerId:2,button:0}))
+    // Tilt down to expose the pole, then brush the very top on a white base.
+    model.setTools({tool:'rotate'})
+    pointer('down',100);pointer('up',178)
+    model.setTools({tool:'brush',color:'#1b2440',size:36})
+    pointer('down',27);pointer('up',27)
+    const art=model.snapshot()
+    model.undo()
+    const erased=model.snapshot().head
+    model.redo()
+    const restored=model.snapshot().head
+    model.dispose()
+    canvas.remove()
+    // A small old-style JPEG with unpainted spaces between all 32 triangles.
+    const c=document.createElement('canvas')
+    c.width=c.height=256
+    const g=c.getContext('2d')
+    g.fillStyle='#1b2440';g.fillRect(0,0,256,256)
+    g.fillStyle='white'
+    for(let x=0;x<=256;x+=8){
+      g.beginPath();g.moveTo(x-4,0);g.lineTo(x+4,0);g.lineTo(x,256/22);g.fill()
+    }
+    const old=c.toDataURL('image/jpeg',.88)
+    g.fillStyle='#1b2440';g.fillRect(0,0,256,256)
+    g.fillStyle='white';g.fillRect(0,0,256,3)
+    const highlight=c.toDataURL()
+    const read=async (url,n,studio)=>{
+      const set=makePaintSet(n)
+      await new Promise(done=>studio?applyStudioPaint(set,'head',{head:url},done):applyPaintData(set.head,url,done))
+      const data=set.head.ctx.getImageData(0,0,n,Math.floor(n/22)).data
+      let peak=0
+      for(let i=0;i<data.length;i+=4)peak=Math.max(peak,data[i])
+      return peak
+    }
+    return {erased,redo:restored===art.head,raw:await read(art.head,256,false),
+      local:await read(old,512,true),peer:await read(old,256,true),
+      original:await read(old,256,false),white:await read(highlight,512,true)}
+  })
+  assert.equal(result.erased,'#ffffff@7f7f7f')
+  assert(result.redo)
+  assert(result.raw<60&&result.local<80&&result.peer<80,JSON.stringify(result))
+  assert(result.original>230&&result.white===255,JSON.stringify(result))
+  console.log('PASS painted crown, undo/redo, local and remote legacy repair, white highlight and hide paint isolation')
+}
 async function main(){
   const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader','--mute-audio','--disable-background-networking']})
   try{
@@ -208,6 +259,7 @@ async function main(){
     await p.tap('[data-game="hide"]')
     assert(!await p.isVisible('#battleDraw'))
     console.log('PASS both battle lobbies, team-specific save and live rendering, reset and mode isolation')
+    await checkCrown(p)
     assert.deepEqual(errors,[])
     console.log('PASS separate designs after reload, re-edit, cancel empty and switch hero')
   }finally{await browser.close()}

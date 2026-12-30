@@ -97,7 +97,7 @@
     level.gear.userData.setHat(art?.hat);
     level.suit.usePaint(!!art);
     resetPaintSet(paintParts);
-    if(art)for(const key of Object.keys(paintParts))applyPaintData(paintParts[key],art[key]);
+    if(art)for(const key of Object.keys(paintParts))applyStudioPaint(paintParts,key,art);
   }
   function showHeroProfile(){
     const hero=runHeroes.list[level.heroIndex],profile=$("runHeroProfile");

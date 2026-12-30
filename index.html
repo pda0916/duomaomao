@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-492" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-493" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-492">
+<meta name="build-version" content="1219-493">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -595,7 +595,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-492","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-493","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -609,7 +609,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-492").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-493").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1707,7 +1707,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-492</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-493</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -13409,7 +13409,7 @@ function applyBattleArt(kid,set,art){
   const active=!isDefaultBattleArt(art);
   if(active){
     const surfaces=kid.ghost.visible?kid.ghostPaint:set;
-    for(const key of Object.keys(surfaces))applyPaintData(set[key],art[key]);
+    for(const key of Object.keys(surfaces))applyStudioPaint(set,key,art);
   }
   kid.setBattleLook(active);
   if(cloak)cloakMaterials(cloak,kid,true);
@@ -26089,7 +26089,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-492";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-493";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -31488,7 +31488,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-492）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-493）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -33602,7 +33602,41 @@ function mpSendPaint(){
   mp.paintSent=next;
   mpSend({type:"paint",parts});
 }
-function applyPaintData(p,value,done=()=>{}){
+// Early studio images have 32 white wedges left by the top row of the
+// 32 x 22 head sphere. Repair just that pattern on decode, never the save.
+function padLegacyCrown(p,sourceWidth){
+  const n=p.canvas.width,step=n/32,rows=n/22;
+  const strip=p.ctx.getImageData(0,0,n,Math.ceil(rows)),data=strip.data;
+  const sampleY=Math.floor(rows*.38);
+  const pale=i=>Math.min(data[i],data[i+1],data[i+2]);
+  const gaps=[];
+  for(let x=0;x<n;x+=step){
+    const i=4*(sampleY*n+x);
+    const edge=Math.min(pale(i),pale(i+4*(step-1)));
+    if(edge>215&&edge-pale(i+4*(step/2))>42)gaps.push(x);
+  }
+  // A plain fill, a white highlight or a single sticker edge isn't a seam.
+  if(gaps.length<4)return;
+  const bleed=Math.max(.5,n/sourceWidth);
+  for(const x of gaps){
+    for(let y=0;y<strip.height;y++){
+      const row=4*(y*n+x),source=4*(Math.max(sampleY,y)*n+x);
+      const inset=Math.min(step/2-1,Math.ceil(step/2*(1-(y+.5)/rows)+bleed-.5));
+      for(let u=0;u<step;u++){
+        if(y>=sampleY&&u>=inset&&u<step-inset)continue;
+        const from=source+4*Math.min(step-1-inset,Math.max(inset,u));
+        data.copyWithin(row+4*u,from,from+4);
+      }
+    }
+  }
+  p.ctx.putImageData(strip,0,0);
+}
+// Only the character studio used this projection. Keep pixel reads out of
+// live hide-and-seek paint updates and leave every other body part alone.
+function applyStudioPaint(set,key,art,done){
+  applyPaintData(set[key],art?.[key],done,key==="head"?padLegacyCrown:null);
+}
+function applyPaintData(p,value,done=()=>{},onDecode){
   if(!p||typeof value!=="string"){done();return;}
   if(SOLID_CAMO.test(value)){setCamoFill(p,value);done();return;}
   if(!/^data:image\/(?:png|jpeg|webp);base64,/.test(value)){done();return;}
@@ -33612,6 +33646,7 @@ function applyPaintData(p,value,done=()=>{}){
       clearCamoFill(p);
       p.ctx.clearRect(0,0,PAINT_SIZE,PAINT_SIZE);
       p.ctx.drawImage(img,0,0,PAINT_SIZE,PAINT_SIZE);
+      onDecode?.(p,img.naturalWidth);
       p.tex.needsUpdate=true;
     }
     done();
@@ -39388,17 +39423,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-492" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-492" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-492" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-492" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-492">
-<link data-boot-src="run-studio.css?v=1219-492">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-492" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-492" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-492" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-493" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-493" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-493" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-493" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-493">
+<link data-boot-src="run-studio.css?v=1219-493">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-493" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-493" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-493" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-492" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-493" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -39407,7 +39442,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-492";
+  var BUILD="1219-493";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

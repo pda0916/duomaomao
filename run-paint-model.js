@@ -142,10 +142,17 @@
         const {a,b,c}=face,bu=b.u-a.u,bv=b.v-a.v,cu=c.u-a.u,cv=c.v-a.v;
         const det=bu*cv-bv*cu;
         if(!det)continue;
-        const x0=Math.ceil(Math.min(a.u,b.u,c.u)), x1=Math.floor(Math.max(a.u,b.u,c.u));
+        const lo=Math.min(a.u,b.u,c.u),hi=Math.max(a.u,b.u,c.u);
+        const x0=Math.ceil(lo), x1=Math.floor(hi);
         const y0=Math.ceil(Math.min(a.v,b.v,c.v)), y1=Math.floor(Math.max(a.v,b.v,c.v));
+        // Each triangle at the crown uses only half its UV rectangle. Extend
+        // its edge colours into the gaps sampled by JPEG and mipmap filters.
+        const crown=key==="head"&&y0===0,mid=(lo+hi)/2;
+        const slope=crown?(hi-lo)/2/(Math.max(a.v,b.v,c.v)+.5):0;
         for(let v=y0;v<=y1;v++)for(let u=x0;u<=x1;u++){
-          const s=((u-a.u)*cv-(v-a.v)*cu)/det,t=((v-a.v)*bu-(u-a.u)*bv)/det;
+          const reach=(v+.5)*slope;
+          const du=(crown?clamp(u,mid-reach,mid+reach):u)-a.u;
+          const s=(du*cv-(v-a.v)*cu)/det,t=((v-a.v)*bu-du*bv)/det;
           if(s<-.00001||t<-.00001||s+t>1.00001)continue;
           const x=a.x+s*(b.x-a.x)+t*(c.x-a.x),y=a.y+s*(b.y-a.y)+t*(c.y-a.y);
           if(x>=left&&x<=right&&y>=top&&y<=bottom)apply(x,y,4*(v*n+u%n));
@@ -415,7 +422,7 @@
     observer?.observe(canvas);
     window.addEventListener("resize",resize);
     resize();
-    Promise.all(keys.map(key=>new Promise(resolve=>applyPaintData(set[key],art?.[key],resolve)))).then(()=>{
+    Promise.all(keys.map(key=>new Promise(resolve=>applyStudioPaint(set,key,art,resolve)))).then(()=>{
       if(disposed)return;
       if(ghost)kid.setBattleLook(true);
       original={hat:!!gear&&art?.hat===true};

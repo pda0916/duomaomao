@@ -140,7 +140,7 @@
           p.gear.userData.setHat(!!p.art?.hat);
           p.suit.usePaint(!!p.art);
           resetPaintSet(p.paintSet);
-          if(p.art)for(const k of Object.keys(p.paintSet))applyPaintData(p.paintSet[k],p.art[k]);
+          if(p.art)for(const k of Object.keys(p.paintSet))applyStudioPaint(p.paintSet,k,p.art);
         }
         const name=String(person.name||"隊友");
         if(name!==p.name){
