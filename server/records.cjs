@@ -3,6 +3,17 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
 const {DatabaseSync,backup}=require('node:sqlite')
 const parts=['head','torso','armL','armR','legL','legR']
+function serializeArt(art,{hero=false}={}){
+  if(!art||!parts.every(k=>typeof art[k]==='string'&&art[k].length<=95000&&
+    (/^#[a-f0-9]{6}@[a-f0-9]{6}$/.test(art[k])||/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(art[k]))))return null
+  const drawing=Object.fromEntries(parts.map(k=>[k,art[k]]))
+  if(hero&&Object.hasOwn(art,'hat')){
+    if(typeof art.hat!=='boolean')return null
+    if(art.hat)drawing.hat=true
+  }
+  const json=JSON.stringify(drawing)
+  return json.length<=360000?json:null
+}
 function records(db,key){
   db.exec(`
     CREATE TABLE IF NOT EXISTS portraits(player TEXT PRIMARY KEY,avatar TEXT NOT NULL) WITHOUT ROWID;
@@ -16,7 +27,7 @@ function records(db,key){
       day TEXT,map TEXT,route TEXT,samples INTEGER,total_ms INTEGER,peak_ms INTEGER,slow INTEGER,reconnects INTEGER,
       PRIMARY KEY(day,map,route)) WITHOUT ROWID;
   `)
-  const named=require('./named-records.cjs').namedRecords(db)
+  const named=require('./named-records.cjs').namedRecords(db,serializeArt)
   // Original devices keep their pre-existing owner key. New devices receive
   // independent credentials that point directly to that owner, never another alias.
   const profile=token=>typeof token==='string'&&/^[a-f0-9]{32}$/.test(token)?key('profile:'+token):null
@@ -94,7 +105,8 @@ function records(db,key){
       const raw=profile(token)
       if(!raw)return op==='claim'?{error:'invalid'}:null
       const id=owner(raw)
-      if(op==='progress'||(op==='stats'&&slot!==undefined))return named.request(id,op,slot,art)
+      if(op==='progress'||op==='heroArt'||op==='heroSave'||(op==='stats'&&slot!==undefined))
+        return named.request(id,op,slot,art)
       if(op==='issue')return issue(id,slot)
       if(op==='claim')return claim(token,raw,id,slot,art)
       if(op==='changes')return changes(id,slot)
@@ -103,10 +115,8 @@ function records(db,key){
       if(!Number.isInteger(slot)||slot<0||slot>2)return null
       if(op==='delete')remove.run(id,slot)
       else if(op==='save'){
-        if(!art||!parts.every(k=>typeof art[k]==='string'&&art[k].length<=95000&&
-          (/^#[a-f0-9]{6}@[a-f0-9]{6}$/.test(art[k])||/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(art[k]))))return null
-        const json=JSON.stringify(Object.fromEntries(parts.map(k=>[k,art[k]])))
-        if(json.length>360000)return null
+        const json=serializeArt(art)
+        if(!json)return null
         save.run(id,slot,json)
       }else return null
       return {ok:true}

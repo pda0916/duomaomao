@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-489" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-490" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-489">
+<meta name="build-version" content="1219-490">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-489","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-490","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-489").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-490").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -627,7 +627,7 @@ if(navigator.onLine!==false){
     if(e.defaultPrevented || !e.cancelable || e.target.matches("input[type=range]")) return;
     const list=e.target.closest("#runRoomList");
     const panel = list&&list.scrollHeight>list.clientHeight?list:
-      e.target.closest("#mpChatLog, #mpRoomList, .card, #optionScroll, #installBody, #runCourseList, #comicHome .gh-frame, #comicHome .gh-sheet");
+      e.target.closest("#mpChatLog, #mpRoomList, .card, #optionScroll, #installBody, #runCourseList");
     const canScroll = panel && (panel.scrollHeight > panel.clientHeight || panel.scrollWidth > panel.clientWidth);
     if(!canScroll || e.target.closest("canvas")){
       e.preventDefault();
@@ -1513,6 +1513,10 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   <section id="runHeroes" aria-label="選擇角色" hidden>
     <div id="runHeroCards"></div>
     <div id="runHeroSkill" role="status" aria-live="polite" aria-atomic="true"></div>
+    <button type="button" id="runDraw" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 11-12q3-2 4 1L11 18Zm0 0c-4 0-2 4-5 6 5 1 8 0 9-3Z"/></svg>
+      <span>彩繪角色</span><small></small>
+    </button>
   </section>
   <div id="runModes" class="soloMode" hidden>
     <button type="button" id="runTrial" hidden><span>1-1　我家　·　橫向試玩</span><strong>開始跑跳　›</strong><small>建議橫拿手機，試玩不影響存檔</small></button>
@@ -1682,7 +1686,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-489</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-490</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -2557,6 +2561,14 @@ body.homeTrial #runHUD #runBonus.jumping{left:50%;top:calc(var(--runTop) + 45px)
 #runHeroSkill{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:7px;
   min-height:22px;font-size:clamp(12px,3.45vw,15px);line-height:1.4;font-weight:600;color:#e1eafa}
 #runHeroSkill b{font-weight:900;white-space:nowrap;color:var(--accent)}
+#runHeroCards button small{font-size:11px;margin-top:3px;color:#ffe3af;font-weight:700}
+#runHeroCards button[data-painted="yes"] small{color:#a1ffe2}
+#runDraw{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;
+  border:1px solid #658ac1;border-radius:14px;margin:8px 0 0;padding:7px 12px;background:linear-gradient(105deg,#293867,#263859 65%,#1d4550);
+  font:inherit;font-weight:850;color:#ffdfa2;touch-action:manipulation}
+#runDraw small{font-size:12px;color:#b3f6e8;margin-left:auto}
+#runDraw:active{background:#294961}
+#runDraw svg{flex:none}
 @media(max-height:610px){#runHeroCards svg{height:40px}#runHeroes{margin-bottom:7px}}
 #runMode header,#runMode .runLine{display:flex;align-items:center;gap:10px}
 #runMode header{justify-content:space-between;margin-bottom:8px}
@@ -24890,7 +24902,7 @@ var keys={}, joyVec={x:0,y:0};
 const joyDeadZone=.12;
 var paintMode=false; var paintFrontZoom=false; var paintFarZoom=false; var paintZoomSaved=null; var paintZoomActive=false; var paintZoomManual=false;   /* 自動拉近狀態：saved=打開前距離/俯仰，active=目前由自動拉近接管，manual=使用者已用拉遠/雙指改過距離 */   /* 拉近/拉遠只改距離：看哪一面就拉到哪一面，不轉鏡頭到正面或背面 */ var brushDoneHidden=false;   /* 繪圖完成後上方水彩按鈕隱藏，再按繪圖才回來 */   /* 畫畫模式：點水彩筆進入，調色盤出來也能搖桿移動、邊走邊畫，點完成結束 */
 window.addEventListener("keydown",function(e){
-  if($("installGuide").open||$("roomNotice").open)return;
+  if($("installGuide").open||$("roomNotice").open||$("runStudio")?.open)return;
   if(!$("options").hidden){if(e.key==="Escape")resumePlay();return;}
   if(activePlay()&&!e.repeat){
     if(e.key==="Escape"){
@@ -25688,7 +25700,7 @@ window.runHeroes=(()=>{
     {name:"星寶",skill:"無敵",detail:"被打不扣命，掉落會回到重生點",accent:"#ffbedb",shade:"#bc3976",rim:"#f76199"}
   ];
   const cards=$("runHeroCards"),skill=$("runHeroSkill");
-  function portrait(h,i,scope="card"){
+  function portrait(h,i,scope="card",hat=false){
     const ears=i===1?'<path d="M14 30 13 6Q14 3 17 5L34 17M46 17 63 5Q66 3 67 6L66 30" fill="#ff993a" stroke="#ffcc71" stroke-width="2"/><path d="m18 21-1-10 10 7m35 3 1-10-10 7" fill="#ffafab"/>':
       i===2?'<g fill="#faf6ff" stroke="#bb89ff" stroke-width="2"><ellipse cx="29" cy="13" rx="6" ry="13" transform="rotate(-20 29 13)"/><ellipse cx="51" cy="13" rx="6" ry="13" transform="rotate(20 51 13)"/></g><path d="m28 9 3 9m21-9-3 9" stroke="#ffaed8" stroke-width="4" stroke-linecap="round"/>':"";
     const badge=i===3?'<path d="m22 7 10 6 8-11 8 11 10-6-3 15H25Z" fill="#ffc433" stroke="#fff3ad" stroke-width="2"/><path d="m40 9 5 6-5 5-5-5Z" fill="#fa2a7f"/>':
@@ -25699,10 +25711,11 @@ window.runHeroes=(()=>{
       <defs><radialGradient id="heroSkin${scope}${i}" cx=".4" cy=".28" r=".75"><stop stop-color="white"/><stop offset=".64" stop-color="#f1f6ff"/><stop offset="1" stop-color="#b0c0e2"/></radialGradient></defs>
       <path d="m8 29 2 5 4 2-4 1-2 5-1-5-5-1 5-2Zm62 12 1 3 4 1-4 1-1 4-1-4-4-1 4-1Z" fill="${h.accent}"/>
       <g transform="translate(0 ${i===2?4:0})"><path d="M20 61Q22 48 40 48T60 61Z" fill="${h.rim}"/>
-      ${ears}<ellipse cx="40" cy="34" rx="23" ry="21" fill="url(#heroSkin${scope}${i})"/>
+      <g class="heroHat" visibility="${hat?'visible':'hidden'}">${ears}</g><ellipse cx="40" cy="34" rx="23" ry="21" fill="url(#heroSkin${scope}${i})"/>
+      <g class="heroHat" visibility="${hat?'visible':'hidden'}">
       <path d="M16 31Q22 8 40 9Q59 8 64 31Q41 22 16 31Z" fill="${h.rim}"/>
       <path d="M17 29Q40 21 63 29" fill="none" stroke="${h.accent}" stroke-width="3"/>
-      ${badge}<ellipse cx="31" cy="38" rx="3" ry="4.5" fill="#20213f"/><circle cx="32" cy="36" r="1" fill="white"/>${eyes}
+      ${badge}</g><ellipse cx="31" cy="38" rx="3" ry="4.5" fill="#20213f"/><circle cx="32" cy="36" r="1" fill="white"/>${eyes}
       <path d="M37 44Q40 48 43 44" stroke="#2a2850" stroke-width="2" fill="none" stroke-linecap="round"/>
       <g fill="#ffa5ae"><ellipse cx="25" cy="43" rx="3.5" ry="1.7"/><ellipse cx="55" cy="43" rx="3.5" ry="1.7"/></g></g></svg>`;
   }
@@ -25715,13 +25728,19 @@ window.runHeroes=(()=>{
     button.innerHTML=portrait(h,i)+h.name;
     button.addEventListener("click",()=>{
       if(window.HomeRun?.active||window.RunCrew?.connected&&RunCrew.room?.phase!=="lobby")return;
-      index=i;
-      try{localStorage.setItem(key,String(i))}catch{}
-      render();
-      document.dispatchEvent(new Event("runherochange"));
+      if(window.RunCrew?.connected&&!playerBook.readHeroArt(i)){
+        runStudio.notice("這位角色還沒彩繪，請先離開房間再畫。");return;
+      }
+      select(i);
     });
     cards.append(button);return button;
   });
+  function select(i){
+    index=i;
+    try{localStorage.setItem(key,String(i))}catch{}
+    render();
+    document.dispatchEvent(new Event("runherochange"));
+  }
   function render(){
     buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(index===i)));
     const h=list[index],title=document.createElement("b");
@@ -25742,7 +25761,66 @@ window.runHeroes=(()=>{
     render();
   }
   refresh();
-  return {list,refresh,portrait:(i,scope)=>portrait(list[i],i,scope),get index(){return index}};
+  return {list,refresh,select,portrait:(i,scope)=>portrait(list[i],i,scope,!!playerBook.readHeroArt(i)?.hat),get index(){return index}};
+})();
+// The editor is downloaded with the game, but its WebGL scene only exists while painting.
+window.runStudio=(()=>{
+  const button=$("runDraw"),label=button.querySelector("span"),hint=button.querySelector("small");
+  let opening=false;
+  function update(){
+    if($("runHeroes").hidden)return;
+    const selected=runHeroes.index;
+    let count=0;
+    for(const card of $("runHeroCards").children){
+      const i=Number(card.dataset.hero),art=playerBook.readHeroArt(i),done=!!art;
+      for(const layer of card.querySelectorAll(".heroHat"))layer.setAttribute("visibility",art?.hat?"visible":"hidden");
+      if(done)count++;
+      const h=runHeroes.list[i],status=done?"已彩繪":"待彩繪";
+      card.dataset.painted=done?"yes":"no";
+      card.setAttribute("aria-label",[h.name,h.skill,h.detail,status].join("，"));
+      let tag=card.querySelector("small");
+      if(!tag){tag=document.createElement("small");card.append(tag)}
+      tag.textContent=status;
+      if(i===selected)label.textContent=(done?"修改":"彩繪")+"「"+h.name+"」";
+    }
+    hint.textContent=count+" / 4 已完成";
+  }
+  let resetHint;
+  function notice(text){
+    clearTimeout(resetHint);
+    label.textContent=text;
+    hint.textContent="";
+    resetHint=setTimeout(update,2500);
+  }
+  async function edit(next){
+    if(opening||$("runStudio")?.open||G.phase!=="menu"||!homeAdventure())return;
+    if(window.RunCrew?.connected){notice("離開房間後就能修改造型。");return}
+    if(!requirePlayName(()=>edit(next)))return;
+    const name=runSoloData.name,index=runHeroes.index;
+    opening=true;button.disabled=true;label.textContent="準備畫筆…";
+    let failed=false;
+    try{
+      await Promise.all([runScript("home-run-art",window.HomeRunArt),
+        runScript("run-paint-model",window.createRunPaintModel),runScript("run-studio",window.openRunStudio)]);
+      if(!homeAdventure()||G.phase!=="menu"||window.RunCrew?.connected||runSoloData.name!==name||index!==runHeroes.index)return;
+      window.openRunStudio({index,name,next});
+    }catch(error){
+      console.error("Role editor",error);
+      failed=true;
+    }finally{
+      opening=false;button.disabled=false;
+      if(failed)notice("無法開啟彩繪，請重試。");else update();
+    }
+  }
+  function ensure(next){
+    if(playerBook.readHeroArt(runHeroes.index))return true;
+    edit(next);
+    return false;
+  }
+  button.onclick=()=>edit();
+  document.addEventListener("runherochange",update);
+  document.addEventListener("runartchange",update);
+  return {ensure,update,notice};
 })();
 // Both views use the same routes and the same per-nickname unlock checks.
 function drawSoloTree(container,won=runSoloData.records(),current=runSoloData.progress().n){
@@ -25911,7 +25989,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-489";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-490";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -25941,7 +26019,11 @@ function runPage(i){
   }
   const on=homeAdventure()&&i!==3;
   $("runHeroes").hidden=!on||i===2;
-  if(!$("runHeroes").hidden)runHeroes.refresh();
+  if(!$("runHeroes").hidden){
+    runHeroes.refresh();
+    runStudio.update();
+    playerBook.refreshHeroArt();
+  }
   // Both multiplayer lobbies share the same photo and saved name.
   const profile=$("mpProfile"),parent=on&&i===0?$("runMode"):$("mpSection");
   if(profile.parentElement!==parent)parent.prepend(profile);
@@ -25970,6 +26052,7 @@ async function openAdventure(action,course){
   const team=action==="team",seq=++openingLevel;
   const play=action==="start"||action==="resume"||action==="trial"||action==="branch";
   if(play&&!requirePlayName(()=>openAdventure(action,course)))return;
+  if(play&&action!=="resume"&&!runStudio.ensure(()=>openAdventure(action,course)))return;
   $("runTrial").disabled=$("runSolo").disabled=$("runContinue").disabled=play;
   $("runStatus").textContent="準備中…";
   if(play)ensureAudio();
@@ -31329,7 +31412,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-489）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-490）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -31392,9 +31475,65 @@ const playerBook=(()=>{
       line("p",title+"　"+(m.games?m.games+" 場 · "+m.wins+" 勝 · ":"")+(key==="battle"?"擊殺 "+m.kills+" · 陣亡 "+m.deaths:"完美躲藏 "+m.hides));
     }
   }
-  function queue(stats=false){
+  // Adventure art follows the nickname, even on another device. It must
+  // never inherit a legacy/private outfit slot or upload an untouched hero.
+  const heroes=[0,1,2,3],cachedHeroes=[],parts=["head","torso","armL","armR","legL","legR"];
+  const heroKey=i=>"dm.heroArt.1."+i+"."+runSoloData.name;
+  const artChanged=()=>document.dispatchEvent(new Event("runartchange"));
+  let lastArtRefresh=0;
+  function heroSlot(index){
+    const raw=localStorage.getItem(heroKey(index));
+    if(cachedHeroes[index]?.raw!==raw){
+      let item;
+      try{item=JSON.parse(raw)}catch{}
+      cachedHeroes[index]={raw,item:validArt(item?.art)?item:null};
+    }
+    return cachedHeroes[index].item;
+  }
+  function readHeroArt(index){
+    if(!heroes.includes(index)||!runSoloData.name)return null;
+    try{
+      const item=heroSlot(index);
+      return item?{...item.art}:null;
+    }catch{return null}
+  }
+  function validArt(art){
+    return art&&Object.keys(art).length===parts.length+(art.hat===true?1:0)&&parts.every(k=>typeof art[k]==="string"&&
+      art[k].length<=95000&&(SOLID_CAMO.test(art[k])||/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(art[k])))&&
+      JSON.stringify(art).length<=360000;
+  }
+  function saveHeroArt(index,art){
+    if(art?.hat===false){art={...art};delete art.hat}
+    if(!runSoloData.name||!heroes.includes(index)||!validArt(art))throw Error("Invalid hero art");
+    localStorage.setItem(heroKey(index),JSON.stringify({art,pending:true}));
+    queue(false,true);
+    artChanged();
+  }
+  function refreshHeroArt(){
+    if(!runSoloData.name||Date.now()-lastArtRefresh<2000)return;
+    lastArtRefresh=Date.now();
+    queue(false,true);
+  }
+  async function syncHeroArt(version,name,stamps){
+    for(const index of heroes){
+      if(version!==revision)return;
+      const item=heroSlot(index),upload=item?.pending;
+      if(!upload&&(!stamps?.[index]||stamps[index]===item?.stamp))continue;
+      // Older servers understand progress but have no drawing storage.
+      if(!stamps)return false;
+      const result=upload?await request("heroSave",name,{index,art:item.art}):await request("heroArt",name,{index});
+      if(version!==revision)return;
+      if(result.name!==name||result.index!==index||!result.stamp||!upload&&!validArt(result.art))throw Error("hero art");
+      // Ignore an old response if the player painted again while in flight.
+      if(heroSlot(index)!==item)continue;
+      localStorage.setItem(heroKey(index),JSON.stringify({art:upload?item.art:result.art,stamp:result.stamp}));
+      if(!upload)artChanged();
+    }
+    return true;
+  }
+  function queue(stats=false,art=false){
     if(!runSoloData.name){status.textContent="請先在多人首頁設定暱稱";return}
-    if(runSoloData.localOnly()&&!stats){status.textContent="舊進度保留在手機，請先在多人首頁輸入暱稱";return}
+    if(runSoloData.localOnly()&&!stats&&!art){status.textContent="舊進度保留在手機，請先在多人首頁輸入暱稱";return}
     if(stats)statsWanted=true;
     generation++;recordRetry=0;recordDirectory=true;
     status.textContent="等待同步";
@@ -31408,11 +31547,12 @@ const playerBook=(()=>{
     syncing=true;
     status.textContent="同步中…";
     try{
-      if(runSoloData.tree&&!runSoloData.localOnly()){
-        const results=runSoloData.syncResults();
-        const data=await request("progress",name,{...results,_epoch:runSoloData.epoch});
-        if(version!==revision)return;
-        if(data.name!==name||data.epoch!==runSoloData.epoch||!data.progress)throw Error("progress");
+      const shareProgress=runSoloData.tree&&!runSoloData.localOnly();
+      const results=shareProgress?{...runSoloData.syncResults(),_epoch:runSoloData.epoch}:{};
+      const data=await request("progress",name,{...results,_heroArt:true});
+      if(version!==revision)return;
+      if(data.name!==name||data.epoch!==runSoloData.epoch||!data.progress)throw Error("progress");
+      if(shareProgress){
         runSoloData.merge(data.progress);
         updateRunBadge();
       }
@@ -31428,8 +31568,10 @@ const playerBook=(()=>{
         showStats(summary);
         if(id===generation)statsWanted=false;
       }
+      const artSynced=await syncHeroArt(version,name,data.heroStamps);
+      if(version!==revision)return;
       if(id===generation){
-        status.textContent=runSoloData.localOnly()?"請輸入暱稱以同步舊進度":
+        status.textContent=!artSynced?"角色彩繪已存於本機，等待伺服器更新":runSoloData.localOnly()?"請輸入暱稱以同步舊進度":
           runSoloData.tree?"已同步至伺服器":"舊版試玩進度只存於本機";
         recordDirectory=false;
         mpSyncLobbyFeeds();
@@ -31459,12 +31601,13 @@ const playerBook=(()=>{
     const suffix=runSoloData.suffix();
     localKey="dm.outfits.1"+suffix;tokenKey="dm.profile.1"+suffix;linkedKey="dm.linked.1"+suffix;
     secret="";busy=refresh=syncing=statsWanted=recordDirectory=false;
-    retryAt=recordRetry=0;
+    retryAt=recordRetry=lastArtRefresh=0;
     dirty=pending();
     $("recordName").textContent=name;
     $("myStats").replaceChildren();
     $("myBook").open=false;
     updateRunBadge();
+    artChanged();
     queue();
     if(mpLobbyActive)onLobby();
   }
@@ -31596,8 +31739,10 @@ const playerBook=(()=>{
   $("myPaintBtn").onclick=()=>toggle($("myPaintMenu").hidden);
   window.addEventListener("storage",e=>{
     if(e.key===tokenKey&&e.newValue!==secret)setName(runSoloData.name,true);
+    if(heroes.some(i=>e.key===heroKey(i)))artChanged();
   });
-  return {token,sync,toggle,onLobby,setName,openRecords,readSlots,receive:(topic,data,ws)=>requests.get(topic)?.receive(data,ws)};
+  return {token,sync,toggle,onLobby,setName,openRecords,readSlots,readHeroArt,saveHeroArt,refreshHeroArt,
+    receive:(topic,data,ws)=>requests.get(topic)?.receive(data,ws)};
 })();
 
 var pcDirectory=null,pcSession=null,pcInbox=window.Arena?Arena.root+"out/"+Arena.random()+"/":"";
@@ -39078,14 +39223,6 @@ assetBoot.whenReady(()=>{
 })
 assetBoot.whenReady(enterRunInvite)
 const runPreview=homeStarPreview||homeExplorePreview||new URLSearchParams(location.search).get("homeTrial")==="1"
-// Only the shared trial URL downloads the comic home. Leave invites and
-// direct links to the other previews in control of their own navigation.
-const query=new URLSearchParams(location.search)
-if(query.get("comic")==="1"&&!assetBoot.invite&&!runPreview&&query.get("roam")!=="1"){
- const comic=document.createElement("script")
- comic.src="comic-home.js?v=1"
- document.head.append(comic)
-}
 if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.whenReady(()=>{
  if(assetBoot.invite||pcSession||mp.roomCode)return
  if(homeStarPreview){
@@ -39104,16 +39241,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-489" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-489" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-489" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-489" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-489">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-489" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-489" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-489" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-490" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-490" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-490" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-490" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-490">
+<link data-boot-src="run-studio.css?v=1219-490">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-490" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-490" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-490" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-489" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-490" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -39122,7 +39260,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-489";
+  var BUILD="1219-490";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
 const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
-const html=require('./partial-lobby.cjs')()
+const html=require('./painted-lobby.cjs')()
   .replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
 // A full run navigates several times. Keep scripts paired with the HTML
 // we loaded above even if the workspace changes during the run.
@@ -1814,24 +1814,23 @@ async function run(){
     console.log('PASS all stars, optional collectibles, return to menu and progress after reload')
     await p.evaluate(()=>{
       const art=Object.fromEntries(Object.keys(paintParts).map(k=>[k,'#12ab9e@7f7fff']))
-      localStorage.setItem('dm.outfits.1',JSON.stringify({0:{art}}))
+      playerBook.saveHeroArt(runHeroes.index,art)
     })
     await tap('adventureEntry')
     await tap('runContinue')
     await tap('runHome')
     await p.waitForFunction(()=>window.HomeRun?.active)
-    await tap('configBtn')
-    await p.tap('#optionHelp summary')
-    await p.selectOption('.runPaint select','0')
     const color=()=>p.evaluate(()=>Object.values(paintParts).every(part=>part.solid==='#12ab9e@7f7fff'))
     assert(await color())
+    await tap('configBtn')
+    assert.equal(await p.locator('.runPaint select').count(),0)
     await tap('menuBack')
     await tap('adventureEntry')
     await tap('runContinue')
     await tap('runHome')
     await p.waitForFunction(()=>window.HomeRun?.active)
     assert(await color())
-    console.log('PASS choose and restore a locally painted character')
+    console.log('PASS adventure drawing applied automatically at launch and on return')
     // A player may release the stick to line up the next platform. Every
     // landing on the same trampoline must launch again, including the rim.
     for(const fps of [60,30])await p.evaluate(fps=>{

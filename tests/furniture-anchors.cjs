@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
 const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
-const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
+const html=require('./painted-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
 const game=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
   .replace('r.seed=r.team?.seed??','r.seed=r.team?.seed??12??')
   .replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')

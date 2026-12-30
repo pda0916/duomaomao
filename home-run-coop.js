@@ -38,6 +38,49 @@
   function message(op,extra={},motion=false){
     link?.send({op,round:room?.round,...extra},motion);
   }
+  // Each seat publishes its selected drawing once, independently of movement
+  // and of the player's cloud save. The room carries only revision numbers.
+  const drawings=new Map();
+  let localDrawing,artSerial=0,nextUpload=0;
+  function dressedPeople(){
+    return room.people.map(p=>({...p,art:drawings.get(p.id)?.art}));
+  }
+  function syncArt(refresh=false){
+    if(!room)return;
+    const now=Date.now();
+    for(const id of drawings.keys())if(!room.people.some(p=>p.id===id))drawings.delete(id);
+    for(const {id,hero,artRev} of room.people){
+      if(artRev===undefined)continue; // Older desks cannot relay drawings.
+      if(id===room.me){
+        if(room.phase==="lobby"&&hero!==selectedHero())continue;
+        if(refresh||localDrawing?.hero!==hero){
+          const art=playerBook.readHeroArt?.(hero);
+          if(localDrawing?.hero!==hero||JSON.stringify(art)!==JSON.stringify(localDrawing.art))
+            localDrawing={hero,art};
+        }
+        if(!localDrawing?.art||localDrawing.artRev===artRev)continue;
+        if(now>=nextUpload){
+          // A switch away and back can happen between two snapshots. Use
+          // a fresh serial on retry so the desk can reject delayed uploads.
+          if(!artRev||!localDrawing.artRev)localDrawing.artRev=++artSerial;
+          nextUpload=now+2000;
+          message("art",localDrawing);
+        }
+        continue;
+      }
+      if(!artRev){drawings.delete(id);continue}
+      let item=drawings.get(id);
+      if(item?.artRev!==artRev||item.hero!==hero){
+        item={hero,artRev,retryAt:0};
+        drawings.set(id,item);
+      }
+      if(!item.art&&now>=item.retryAt){
+        item.retryAt=now+2000;
+        message("getArt",{id,artRev});
+      }
+    }
+  }
+  document.addEventListener("runartchange",()=>syncArt(true));
   function syncHero(){
     if(room?.phase!=="lobby")return;
     const current=myHero(),hero=selectedHero();
@@ -188,11 +231,18 @@
   }
   function connect(host,target){
     if(link||mp.roomCode||pcSession||G.phase!=="menu")return;
-    const input=$("mpName"),name=input.value.trim();
+    const input=$("mpName"),name=input.value.trim()&&mpEnsureName();
     if(!name){status("請先輸入暱稱");input.focus();return}
     ensureAudio();
     input.blur();
-    input.value=name;mpEnsureName();
+    const button=$("runCreate");
+    if(window.runStudio?.ensure(()=>{
+      // The studio can save a different hero. Re-enter with the newly
+      // selected one, but only from the very same lobby and nickname.
+      if(button===$("runCreate")&&!panel.hidden&&!sheet.hidden&&name===input.value&&playerBook.readHeroArt(selectedHero()))
+        connect(host,target);
+    })===false)return;
+    const hero=selectedHero();
     const level=runLobby.level;
     input.readOnly=true;
     panel.hidden=true;refresh.hidden=true;
@@ -202,7 +252,6 @@
       try{packet(m)}catch(e){console.error("Adventure room",e);leave("載入合作關卡失敗，請重新加入。")}
     },reason=>{if(session===link)leave(reason)});
     link=session;
-    const hero=selectedHero();
     // Resolve the protocol after obtaining the signed directory, including
     // when an invitation is opened before the first directory has arrived.
     link.send({
@@ -324,6 +373,7 @@
   }
   function recover(){
     if(!room)return;
+    syncArt();
     if(room.phase==="lobby"){syncHero();advancePreviousDesk()}
     if(room.phase==="loading"&&course&&course.prepared)message("ready");
     if(lastCommand&&performance.now()-lastCommand>1800){
@@ -516,6 +566,13 @@
     }
   }
   function packet(m){
+    if(m.type==="art"){
+      const item=drawings.get(m.id);
+      if(!item||item.art||item.hero!==m.hero||item.artRev!==m.artRev)return;
+      item.art=m.art;
+      friends?.roster(dressedPeople());
+      return;
+    }
     if(m.type==="error"){
       if(m.fatal)return leave(m.message);
       if(G.phase==="menu")status(m.message);else showToast(m.message,1800);
@@ -589,8 +646,9 @@
     if(old&&(old.code!==m.code||old.rev>m.rev))return;
     const changed=old?.rev!==m.rev;
     room=m;
+    syncArt();
     if(!old||old.phase!==m.phase)closeRoomNotice();
-    if(changed)lastCommand=0;
+    if(old?.phase!==m.phase||old?.round!==m.round)lastCommand=0;
     if(changingLevel&&(m.phase!=="lobby"||!owner()||m.level===changingLevel)){
       clearTimeout(levelTimer);
       changingLevel=0;
@@ -603,7 +661,9 @@
         transition=true;
         try{goMenu()}finally{transition=false}
       }
-      if(changed)lobby();
+      // A drawing arriving while the host browses maps must not reset the picker.
+      if(changed&&(old?.phase!=="lobby"||old.level!==m.level||old.host!==m.host||
+          old.people.length!==m.people.length||m.people.some((p,i)=>p.id!==old.people[i].id||p.hero!==old.people[i].hero)))lobby();
       if(old?.phase!=="lobby")syncHero();
       advancePreviousDesk();
       return;
@@ -615,7 +675,7 @@
       if(!legacy(protocol)&&m.phase==="loading"&&(m.bossHP??0)!==(course.boss?.max??0))
         return leave("關卡資料版本不同，請重新整理網頁再加入。");
     }
-    if(changed)friends.roster(m.people);
+    if(changed)friends.roster(dressedPeople());
     for(const claim of m.taken)resolveTake(claim);
     if(legacy(protocol))m.bossHP=bossHP;
     else if(m.bossHP!==undefined)damage(-1,m.bossHP);
@@ -661,7 +721,7 @@
   }
   function bind(r,coverLimit){
     course=r;
-    friends=RunFriends.create({root:r.root,people:room.people,me:room.me,coverLimit,explore:r.explore});
+    friends=RunFriends.create({root:r.root,people:dressedPeople(),me:room.me,coverLimit,explore:r.explore});
     clock=seq=removals=starBits=confirmed=nextPose=repeatPose=0;lastPose=followId=null;
     received.clear();pendingKills.clear();pendingTakes.clear();
     bossHits=0;bossHP=r.boss?.max??0;pendingHits.clear();peerHits.clear();
@@ -734,6 +794,7 @@
     clearTimeout(levelTimer);
     const old=link;
     link=room=entry=carry=null;lastCommand=changingLevel=0;
+    drawings.clear();localDrawing=null;artSerial=nextUpload=0;
     previousWin=queuedRound=null;
     $("mpName").readOnly=false;
     old?.close();

@@ -14,7 +14,7 @@ const counters=['games','wins','draws','kills','deaths','hides']
 const empty=()=>({games:0,wins:0,draws:0,kills:0,deaths:0,hides:0})
 const bounded=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max
 
-function namedRecords(db){
+function namedRecords(db,serializeArt){
   // Keep the old matches schema readable by previous servers. Historical
   // matches have no nickname. Freeze only their counters once, then let the
   // original authenticated browser attach its pending totals once.
@@ -22,6 +22,10 @@ function namedRecords(db){
   db.exec('BEGIN IMMEDIATE')
   try{
     db.exec('CREATE TABLE IF NOT EXISTS named_progress(name TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID')
+    // Shared adventure drawings are neither private hide-and-seek outfits
+    // nor exported scores. Keep them out of the progress JSON and mirror.
+    db.exec('CREATE TABLE IF NOT EXISTS named_hero_art(name TEXT,hero INTEGER,stamp TEXT NOT NULL,art TEXT NOT NULL,'+
+      'PRIMARY KEY(name,hero)) WITHOUT ROWID')
     for(const table of ['legacy_totals','named_totals']){
       db.exec('CREATE TABLE IF NOT EXISTS '+table+' (id TEXT,mode TEXT,'+
         counters.map(k=>k+' INTEGER NOT NULL').join(',')+',PRIMARY KEY(id,mode)) WITHOUT ROWID')
@@ -32,6 +36,9 @@ function namedRecords(db){
   }catch(error){db.exec('ROLLBACK');throw error}
   const get=db.prepare('SELECT data FROM named_progress WHERE name=?')
   const put=db.prepare('INSERT OR REPLACE INTO named_progress VALUES(?,?)')
+  const stamps=db.prepare('SELECT hero,stamp FROM named_hero_art WHERE name=?')
+  const drawing=db.prepare('SELECT stamp,art FROM named_hero_art WHERE name=? AND hero=?')
+  const saveDrawing=db.prepare('INSERT OR REPLACE INTO named_hero_art VALUES(?,?,?,?)')
   const pending=db.prepare('SELECT * FROM legacy_totals WHERE id=?')
   const consume=db.prepare('DELETE FROM legacy_totals WHERE id=?')
   const read=db.prepare('SELECT mode,'+counters.join(',')+' FROM named_totals WHERE id=?')
@@ -113,7 +120,25 @@ function namedRecords(db){
     request(owner,op,slot,art){
       const name=nickname(slot)
       if(!name)return null
-      if(op==='progress')return {name,epoch:progressEpoch,progress:progress(name,art)}
+      if(op==='progress'){
+        const result={name,epoch:progressEpoch,progress:progress(name,art)}
+        if(art?._heroArt===true)result.heroStamps=Object.fromEntries(stamps.all(name).map(r=>[r.hero,r.stamp]))
+        return result
+      }
+      if(op==='heroSave'||op==='heroArt'){
+        const index=art?.index
+        if(!bounded(index,3))return null
+        if(op==='heroSave'){
+          const json=serializeArt(art.art,{hero:true})
+          if(!json)return null
+          const stamp=crypto.createHash('sha256').update(json).digest('base64url')
+          saveDrawing.run(name,index,stamp,json)
+          return {name,index,stamp}
+        }
+        const row=drawing.get(name,index)
+        if(!row)return null
+        return {name,index,stamp:row.stamp,art:JSON.parse(row.art)}
+      }
       if(art===true)attach(owner,name)
       return {name,...stats(name),history:[]}
     },

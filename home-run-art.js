@@ -76,7 +76,7 @@
 
   // 頭飾和表情以頭球半徑建模，整套合併成一個網格。
   function heroGear(kid,heroIndex) {
-    const root = new T.Group(), k = kit();
+    const root = new T.Group(), k = kit(), face=kit();
     root.name = "runHeroGear";
     const radius = 1.51 - kid.head.position.y;
     root.scale.set(radius,radius,radius*.95);
@@ -95,11 +95,11 @@
     function spot(x,y,w,h,color){
       const z=Math.sqrt(1-x*x-y*y);
       const dot=new T.SphereGeometry(1,12,8).scale(w,h,.042).rotateY(Math.atan2(x,z));
-      k.add(dot,color,x,y,z+.006);
+      face.add(dot,color,x,y,z+.006);
     }
     function stroke(points,thickness){
       const path=new T.CatmullRomCurve3(points.map(([x,y])=>new T.Vector3(x,y,Math.sqrt(1-x*x-y*y)+.019)));
-      k.add(new T.TubeGeometry(path,10,thickness,6,false),ink,0,0,0);
+      face.add(new T.TubeGeometry(path,10,thickness,6,false),ink,0,0,0);
     }
     for(const side of [-1,1]){
       if(heroIndex===1&&side===1)stroke([[.26,-.08],[.465,-.15],[.28,-.25]],.045);
@@ -168,7 +168,13 @@
       badge(points,0xa14f12,1,0,.45);
       badge(points,0xffe352,.83,.053,.45);
     }
-    return accessory(k,root,kid.head);
+    // Keep the expression on the head even when the player paints over the cap area.
+    accessory(face,root,kid.head);
+    const hat=accessory(k,new T.Group(),root);
+    hat.name="runHeroHat";
+    hat.visible=false;
+    root.userData.setHat=on=>{hat.visible=!!on};
+    return root;
   }
 
   const relicNames=[null,"鑰匙","識別證","翠玉璧","聖甲蟲","紅燈籠","金懷錶","迷你塔","鋼齒輪","熔岩盾",

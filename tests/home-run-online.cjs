@@ -132,20 +132,58 @@ async function playing(p,level){
     !HomeRun.waiting&&runState().number===level&&runState().explore,level)
 }
 async function checkHeroes(a,b){
+  await Promise.all([a,b].map(p=>wait(p,()=>{
+    const other=RunCrew.room.people.find(v=>v.id!==RunCrew.room.me)
+    return scene.getObjectByName('run-friend-'+other.id)?.getObjectByName('runHeroSuit')?.visible===false
+  })))
   const [host,guest]=await Promise.all([a,b].map(p=>p.evaluate(()=>{
     const r=runState(),room=r.team.room,other=room.people.find(v=>v.id!==room.me)
     const peer=scene.getObjectByName('run-friend-'+other.id)
     // Compare the actual headgear, not just two identical roster snapshots.
-    const gear=model=>model.getObjectByName('runHeroGear')?.children[0]?.geometry.attributes.position.count
-    const suit=model=>model.getObjectByName('runHeroSuit')?.parent.material.color.getHexString()
-    return {role:r.heroIndex,seat:r.team.heroIndex,mine:gear(player.head),peer:gear(peer),
+    const gear=model=>model.getObjectByName('runHeroHat')?.children[0]?.geometry.attributes.position.count
+    const hat=model=>model.getObjectByName('runHeroHat')?.visible
+    // Compare the pixels on all six rendered surfaces, including the JPEG
+    // and both sides' individual hands. Badges are hidden for custom suits.
+    const suit=model=>{
+      const pixels=[]
+      model.traverse(o=>{
+        const c=o.material?.map?.image
+        if(c?.getContext)pixels.push([...c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data].join(','))
+      })
+      return pixels.sort()
+    }
+    return {role:r.heroIndex,seat:r.team.heroIndex,mine:gear(player.head),peer:gear(peer),hat:hat(player.head),peerHat:hat(peer),
       suit:suit(player.group),peerSuit:suit(peer)}
   })))
   assert.deepEqual([host.role,host.seat,guest.role,guest.seat],[3,3,2,2])
   assert(host.mine>0&&guest.mine>0&&host.mine!==guest.mine)
   assert.deepEqual([host.peer,guest.peer],[guest.mine,host.mine])
-  assert(host.suit&&guest.suit&&host.suit!==guest.suit)
+  assert.deepEqual([host.hat,guest.hat,host.peerHat,guest.peerHat],[true,false,false,true])
+  for(const phone of [host,guest])assert.equal(new Set(phone.suit).size,6)
+  assert.notDeepEqual(host.suit,guest.suit)
   assert.deepEqual([host.peerSuit,guest.peerSuit],[guest.suit,host.suit])
+}
+
+// Stub only the studio UI in these no-GPU clients. Exercise the real first-use
+// gate and save callback, including cancellation before a room exists.
+async function setupDrawings(p){
+  await p.evaluate(()=>{
+    window.createRunPaintModel=()=>{}
+    window.openRunStudio=options=>{window.pendingDrawing=options}
+    window.saveDrawing=index=>{
+      const c=document.createElement('canvas')
+      c.width=c.height=256
+      const ctx=c.getContext('2d')
+      const base=runSoloData.name==='Guest'?0xb01430:0x146cb0
+      const color=i=>'#'+(base+(index<<12)+i*3).toString(16)
+      ctx.fillStyle=color(0)
+      ctx.fillRect(0,0,c.width,c.height)
+      const art={head:c.toDataURL('image/jpeg',.88)}
+      ;['torso','armL','armR','legL','legR'].forEach((key,i)=>art[key]=color(i+1)+'@7f7f7f')
+      if(index===3)art.hat=true
+      playerBook.saveHeroArt(index,art)
+    }
+  })
 }
 
 // Stage runners on the real first-stage platforms. Movement, contact and
@@ -178,6 +216,8 @@ async function holdClaim(p,kind,index){
       const link=connect(...args),send=link.send
       let held=true
       link.send=(msg,motion)=>{
+        if(msg.op==='getArt'&&window.delayPeerDrawing)return true
+        if(msg.op==='art')window.drawingUploads=(window.drawingUploads||0)+1
         if(window.dropMove&&msg.op==='move'){
           window.dropMove=false
           return true
@@ -257,7 +297,15 @@ async function test(desk,a,b){
   if(rules>=10)await holdClaim(a,'star',6)
   await holdClaim(b,'ammo',1)
   const chooseHero=(p,index)=>p.tap('#runHeroes button[data-hero="'+index+'"]')
-  await Promise.all([chooseHero(a,1),chooseHero(b,3)])
+  await both(setupDrawings)
+  await Promise.all([chooseHero(a,1),chooseHero(b,0)])
+  await tap(a,'runCreate')
+  await wait(a,()=>window.pendingDrawing?.index===1&&!RunCrew.connected)
+  await a.evaluate(()=>{
+    window.pendingDrawing=null
+    saveDrawing(1);saveDrawing(3)
+  })
+  assert.equal(await a.evaluate(()=>RunCrew.connected),false,'Saving after cancelling must not create a room')
   await tap(a,'runCreate')
   await wait(a,()=>RunCrew.room?.phase==='lobby')
   const {code,me,invite}=await a.evaluate(()=>RunCrew.room)
@@ -277,6 +325,13 @@ async function test(desk,a,b){
   assert.equal(await b.evaluate(code=>!!mpRooms[code],code),false)
   await gateOfficeReady(b)
   await card.tap()
+  await wait(b,()=>window.pendingDrawing?.index===0&&!RunCrew.connected)
+  await b.evaluate(()=>{
+    window.delayPeerDrawing=true
+    saveDrawing(2);saveDrawing(3);runHeroes.select(3)
+    window.pendingDrawing.next()
+    window.pendingDrawing=null
+  })
   await both(p=>wait(p,()=>RunCrew.room?.people.length===2))
   const others=await b.evaluate(()=>RunCrew.room)
   assert.equal(others.host,me)
@@ -325,7 +380,14 @@ async function test(desk,a,b){
 
   // Inspect the other phone's rendered replica, not only the sent position.
   await Promise.all([separated(a,others.me),separated(b,me)])
+  assert(await b.evaluate(id=>{
+    window.delayPeerDrawing=false
+    const peer=scene.getObjectByName('run-friend-'+id)
+    return peer.getObjectByName('runHeroSuit').visible&&!peer.getObjectByName('runHeroHat').visible
+  },me))
   await checkHeroes(a,b)
+  const uploads=await both(p=>p.evaluate(()=>window.drawingUploads))
+  console.log('PASS first-use drawing, cancelled creation, tap to join, six teammate textures and optional hats after a lost reply')
   const quick=process.argv.includes('--home')
   const roster=async p=>p.evaluate(()=>{
     const r=runState()
@@ -446,6 +508,7 @@ async function test(desk,a,b){
   console.log('PASS v'+rules+' 60-shot pickup and doubled patrol removals for host, guest and spectator')
   await take(a,'star',19)
   await victory()
+  assert.deepEqual(await both(p=>p.evaluate(()=>window.drawingUploads)),uploads,'Movement and pickups must never resend art')
   assert.deepEqual(await both(readSolo),solo)
   if(quick)return
   await tap(a,'runNext')

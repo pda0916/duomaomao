@@ -80,7 +80,6 @@ async function check(browser,width,height){
     assert(await p.evaluate(()=>player.torso.material===paintParts.torso.material),'Adventure outfit leaked into the lobby')
     await open()
   }
-  const torsoColor=()=>p.evaluate(()=>player.torso.material.color.getHexString())
   async function inspectHero(i){
     assert(await p.isVisible('#runHeroFace svg'))
     await p.tap('#configBtn')
@@ -90,7 +89,7 @@ async function check(browser,width,height){
     const text=await profile.innerText()
     assert(text.includes(names[i])&&text.includes(['吸星','補給','三段跳','無敵'][i]),text)
     if(i===2)assert.doesNotMatch(await p.textContent('#optionNote'),/二段跳/)
-    return p.locator('.runPaint select')
+    assert.match(text,/個人彩繪/)
   }
   // Place one actual collectible just outside the basic pickup radius.
   const star=(distance,height)=>p.evaluate(([distance,height])=>{
@@ -141,38 +140,27 @@ async function check(browser,width,height){
   await open()
   await selected(1)
   assert.deepEqual(errors,[])
+  const outfits=['#12ab9e','#ce5d20','#8151cd','#eb66ae'].map(s=>s+'@7f7f7f')
+  await p.evaluate(outfits=>{
+    const art=color=>Object.fromEntries(Object.keys(paintParts).map(k=>[k,color]))
+    localStorage.setItem('dm.outfits.1'+runSoloData.suffix(),JSON.stringify({0:{art:art('#89aabb@7f7f7f')}}))
+    outfits.forEach((color,i)=>playerBook.saveHeroArt(i,art(color)))
+  },outfits)
   if(width===320){
-    // Give the first hero a custom paint. The other heroes should keep
-    // their own defaults and the first hero should remember it on return.
-    await p.evaluate(()=>{
-      const art=Object.fromEntries(Object.keys(paintParts).map(k=>[k,'#12ab9e@7f7fff']))
-      localStorage.setItem('dm.outfits.1'+runSoloData.suffix(),JSON.stringify({0:{art}}))
-    })
-    const colors=new Set()
-    const painted=()=>p.evaluate(()=>Object.values(paintParts).every(part=>part.solid==='#12ab9e@7f7fff'))
+    const painted=i=>p.evaluate(color=>Object.values(paintParts).every(part=>part.solid===color),outfits[i])
     for(const [i,name] of names.entries()){
       await start(i)
-      const color=await torsoColor()
-      assert(!colors.has(color),name+' shares another hero’s default outfit')
-      colors.add(color)
-      const select=await inspectHero(i)
-      assert.equal(await select.inputValue(),'')
-      assert((await select.locator('option[value=""]').innerText()).includes(name))
-      if(i===0){
-        await select.selectOption('0')
-        assert(await painted())
-      }
+      assert(await painted(i),name+' should wear only their own design')
+      await inspectHero(i)
       await quit()
     }
     await start(0)
-    assert(await painted())
-    const restored=await inspectHero(0)
-    assert.equal(await restored.inputValue(),'0')
-    await restored.selectOption('')
-    assert.equal(await torsoColor(),colors.values().next().value)
+    assert(await painted(0))
+    await inspectHero(0)
+    assert.equal(await p.evaluate(()=>playerBook.readSlots()[0].art.torso),'#89aabb@7f7f7f')
     await quit()
     assert.deepEqual(errors,[])
-    console.log('PASS four distinct outfits and settings, per-hero paint, default restoration and cleanup')
+    console.log('PASS four distinct painted outfits, settings, hide-and-seek isolation and cleanup')
     await p.close()
     return
   }

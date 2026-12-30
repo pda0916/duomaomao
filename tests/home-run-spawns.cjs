@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path')
 const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
 const read=file=>fs.readFileSync(path.join(root,file),'utf8')
-const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
+const html=require('./painted-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
 const game=read('home-run.js')
   .replace('r.seed=r.team?.seed??(Math.random()*4294967296>>>0);','r.seed=37;')
   .replace('window.HomeRun={','window.runState=()=>level;window.stepGhosts=dt=>RoamGhosts.tick(level,dt);window.HomeRun={')

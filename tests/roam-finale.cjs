@@ -4,7 +4,7 @@ const {setTimeout:delay}=require('node:timers/promises')
 const fs=require('node:fs'),path=require('node:path')
 const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
-const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
+const html=require('./painted-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
 const script=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
   .replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')
 

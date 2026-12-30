@@ -16,6 +16,21 @@ window.createRunDesk=function(options){
   // numbers, including the per-map armor and pickup indices.
   const lastLevel=rules=>rules>=7?20:19;
   const validHero=(r,hero)=>r.rules>=8&&int(hero,0,3);
+  const artParts=["head","torso","armL","armR","legL","legR"];
+  function validArt(art){
+    if(!art||typeof art!=="object")return false;
+    const hasHat=Object.hasOwn(art,"hat");
+    return (!hasHat||typeof art.hat==="boolean")&&Object.keys(art).length===artParts.length+Number(hasHat)&&
+      artParts.every(k=>typeof art[k]==="string"&&art[k].length<=95000&&
+        (/^#[a-f0-9]{6}@[a-f0-9]{6}$/.test(art[k])||/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(art[k])))&&
+      JSON.stringify(art).length<=360000;
+  }
+  function selectHero(p,hero){
+    if(hero===p.hero)return;
+    p.hero=hero;
+    // Retain the high-water mark even if the player switches away and back.
+    p.art=null;
+  }
   const roamRules=9,doubleRules=10,guardianRules=11;
   const starGoal=r=>r.rules>=doubleRules?20:10;
   const bossReady=r=>r.stars>=(r.rules>=doubleRules?16:8);
@@ -73,7 +88,7 @@ window.createRunDesk=function(options){
     const state={
       type:"room",rules:r.rules,code:r.code,invite:r.invite,rev:r.rev,level:r.level,host:r.host,
       phase:r.phase,round:r.round,action:r.action,
-      people:Array.from(r.people.values(),({id,name,hero})=>r.rules>=8?{id,name,hero}:{id,name}),
+      people:Array.from(r.people.values(),({id,name,hero,art,artRev})=>r.rules>=8?{id,name,hero,artRev:art?artRev:0}:{id,name}),
       taken:[...r.taken.values()],killed:[...r.killed],out:[...r.out]
     };
     if(r.rules>=4&&r.phase==="lobby")state.canChangeLevel=true;
@@ -169,7 +184,7 @@ window.createRunDesk=function(options){
     }
     const id="p"+(++r.serial);
     const hero=validHero(r,m.hero)?m.hero:0;
-    const p=c.runner={id,name,hero,room:r,link:c,ready:false,seq:-1,takeReplies:new Map()};
+    const p=c.runner={id,name,hero,room:r,link:c,ready:false,seq:-1,takeReplies:new Map(),artRev:0};
     r.people.set(id,p);
     if(!r.host)r.host=id;
     changed(r);
@@ -194,6 +209,24 @@ window.createRunDesk=function(options){
       if(!p.syncAt||now>=p.syncAt){p.syncAt=now+250;snapshot(r,p)}
       return;
     }
+    // Drawings live only on the seat. Keep them out of room snapshots and
+    // the directory, even on a retry, host transfer or change of stage.
+    if(m.op==="art"){
+      if(!validHero(r,m.hero)||p.hero!==m.hero||!int(m.artRev,1,2147483647)||now<(p.artAt||0))return;
+      p.artAt=now+1000;
+      if(m.artRev===p.artRev)return snapshot(r,p);
+      if(m.artRev<p.artRev||!validArt(m.art))return;
+      p.artRev=m.artRev;p.art=m.art;
+      r.rev++;return snapshot(r);
+    }
+    if(m.op==="getArt"){
+      const q=r.people.get(m.id);
+      if(!q||q===p||!q.art||q.artRev!==m.artRev)return;
+      const requests=p.artReplies??=new WeakMap();
+      if(now<(requests.get(q)||0))return;
+      requests.set(q,now+1250);
+      return send(c,{type:"art",id:q.id,hero:q.hero,artRev:q.artRev,art:q.art});
+    }
     if(m.op==="start"||m.op==="next"||m.op==="retry"||m.op==="lobby"){
       if(m.round!==undefined&&m.round!==r.round)return;
       if(p.id!==r.host)return error(c,"請等房主操作");
@@ -201,7 +234,7 @@ window.createRunDesk=function(options){
         if(r.phase!=="lobby")return;
         if(r.people.size<2)return error(c,"請等至少一位朋友加入");
         // Start and the host's final choice can travel over different routes.
-        if(validHero(r,m.hero))p.hero=m.hero;
+        if(validHero(r,m.hero))selectHero(p,m.hero);
         return begin(r,"start");
       }
       if(r.phase!=="result")return;
@@ -214,7 +247,7 @@ window.createRunDesk=function(options){
     if(m.round!==r.round)return;
     if(m.op==="hero"){
       if(r.phase!=="lobby"||!validHero(r,m.hero)||p.hero===m.hero)return;
-      p.hero=m.hero;
+      selectHero(p,m.hero);
       // The signed public room listing has no roster or hero choices.
       r.rev++;snapshot(r);return;
     }

@@ -297,6 +297,71 @@ async function test(){
     console.log('PASS individual hero selection, legacy defaults, lobby-only choices, replay, host transfer and next level')
   }
 
+  {
+    const party=['同名','同名','丙','丁'].map(connect)
+    const [a,b,c,d]=party
+    const image='data:image/jpeg;base64,/9j/'+'x'.repeat(12000)
+    const art={head:image,torso:'#124578@7f7f7f',armL:image,armR:image,legL:image,legR:image}
+    const red={...art,torso:'#ff0021@7f7f7f',hat:true}
+    const upload={art,artRev:1,hero:1}
+    a.request('create',{rules:11,level:1,...upload})
+    assert(!a.runner,'Only an existing seat can send a large packet')
+    a.request('create',{rules:11,level:1,hero:1})
+    const target={code:a.latest().code,rules:11,hero:1}
+    const id=a.latest().me
+    b.request('join',target)
+    for(const bad of [null,{...art,extra:1},{...art,hat:1},{...art,hat:'false'},{...art,hat:null},{...red,other:true},
+      {...art,armL:null},{...art,head:'https://example.invalid/a.jpg'},
+      {...art,head:image+'x'.repeat(94000)},Object.fromEntries(Object.keys(art).map(k=>[k,image+'x'.repeat(48000)]))]){
+      a.request('art',{...upload,art:bad})
+      tick(1050)
+    }
+    a.request('art',{...upload,hero:2})
+    assert.equal(a.latest().people[0].artRev,0)
+    a.request('art',{...upload,id:b.latest().me})
+    b.request('art',{...upload,art:red})
+    c.request('join',target);d.request('join',target)
+    for(const peer of party){
+      assert.deepEqual(peer.latest().people.map(p=>p.artRev),[1,1,0,0])
+      assert(!JSON.stringify(peer.log).includes(image),'Drawings must never ride room snapshots')
+    }
+    c.request('getArt',{id,artRev:2})
+    c.request('getArt',{id:'p42',artRev:1})
+    assert.equal(c.latest('art'),undefined)
+    c.request('getArt',{id,artRev:1})
+    assert.deepEqual(c.latest('art').art,art)
+    c.request('getArt',{id,artRev:1})
+    assert.equal(c.log.filter(m=>m.type==='art').length,1)
+    c.request('getArt',{id:b.latest().me,artRev:1})
+    assert.deepEqual(c.latest('art').art,red)
+    assert(!d.latest('art'),'Only the requesting teammate receives the reply')
+    tick(2100)
+    a.request('art',{...upload,artRev:2,art:red})
+    tick(2100)
+    a.request('art',upload)
+    d.request('getArt',{id,artRev:2})
+    assert.deepEqual(d.latest('art').art,red)
+    a.request('hero',{hero:3,round:0})
+    assert.equal(d.latest().people[0].artRev,0)
+    a.request('art',{...upload,artRev:3})
+    assert.equal(d.latest().people[0].artRev,0)
+    a.request('hero',{hero:1,round:0})
+    a.request('art',upload)
+    assert.equal(d.latest().people[0].artRev,0,'Reselecting a hero must not revive an old upload')
+    tick(1100)
+    a.request('start',{round:0,hero:3});ready(...party)
+    a.request('art',{...upload,art:{...art,hat:false},hero:3,artRev:3})
+    c.request('getArt',{id,artRev:3})
+    assert.deepEqual(c.latest('art').art,{...art,hat:false})
+    assert.equal(c.latest('art').hero,3)
+    assert.equal(c.latest().phase,'play')
+    a.request('leave')
+    d.request('getArt',{id,artRev:3})
+    assert.equal(d.latest('art').artRev,2)
+    for(const peer of [b,c,d])peer.request('leave')
+    console.log('PASS private drawings and optional hats, four seats, duplicate names, late requests, throttling and stale hero rejection')
+  }
+
   for(const rules of [3,7,8])for(let level=1;level<=(rules>=7?20:19);level++){
     const original=rules>=7&&level>10?level-1:level
     const host=connect('甲'),other=connect('乙')

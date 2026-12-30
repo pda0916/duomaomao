@@ -87,17 +87,20 @@
     let time=0,disposed=false;
 
     function add(person,color){
-      const kid=makeKid({skin:0xffffff,body:0xffffff,pants:0xffffff,scale:size});
+      const paintSet=makePaintSet(256);
+      const kid=makeKid({skin:0xffffff,body:0xffffff,pants:0xffffff,scale:size,paintSet});
       const gun=HomeRunArt.blaster(),bolt=HomeRunArt.waterBolt(),tag=makeTag(color,person.hero===3);
       const g=kid.group;
       g.name="run-friend-"+person.id;
       // The roster locks at start. Attach once so both fading and disposal
       // include the headgear without changing moves or hit volumes.
-      HomeRunArt.heroGear(kid,person.hero??0);
-      HomeRunArt.heroSuit(kid,person.hero??0);
+      const gear=HomeRunArt.heroGear(kid,person.hero??0);
+      gear.userData.setHat(false);
+      const suit=HomeRunArt.heroSuit(kid,person.hero??0);
       kid.armL.add(gun);
       gun.position.y=-.49;
       const materials=new Set(),owned=new Set();
+      for(const part of Object.values(paintSet))owned.add(part.tex);
       // These meshes were constructed specifically for this runner. Do not
       // traverse the rest of the course or release any station material.
       for(const model of [g,bolt])model.traverse(o=>{
@@ -112,12 +115,13 @@
       owned.add(ring.geometry);owned.add(ring.material);
       g.visible=bolt.visible=tag.sprite.visible=ring.visible=false;
       root.add(g,ring,tag.sprite,bolt);
-      return {kid,gun,bolt,tag,ring,materials,owned,name:"",lives:-1,flags:0,seen:false,
+      return {kid,gun,bolt,tag,ring,materials,owned,gear,suit,paintSet,name:"",lives:-1,flags:0,seen:false,
         walk:0,face:0,at:0,fired:-1,opacity:1,remaining:0,
         target:new THREE.Vector3(),direction:new THREE.Vector3(),arm:new THREE.Quaternion()};
     }
     function remove(key,p){
       root.remove(p.kid.group,p.bolt,p.tag.sprite,p.ring);
+      for(const part of Object.values(p.paintSet))part.pending=null;
       for(const item of p.owned)item.dispose();
       p.tag.dispose();peers.delete(key);
     }
@@ -129,6 +133,15 @@
         ids.add(person.id);
         let p=peers.get(person.id);
         if(!p)peers.set(person.id,p=add(person,colors[i%colors.length]));
+        // A drawing can arrive after the first pose. Keep this runner's
+        // animation, aim, fade and material instances through the update.
+        if(p.art!==person.art){
+          p.art=person.art;
+          p.gear.userData.setHat(!!p.art?.hat);
+          p.suit.usePaint(!!p.art);
+          resetPaintSet(p.paintSet);
+          if(p.art)for(const k of Object.keys(p.paintSet))applyPaintData(p.paintSet[k],p.art[k]);
+        }
         const name=String(person.name||"隊友");
         if(name!==p.name){
           p.name=name;

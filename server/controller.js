@@ -441,7 +441,8 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
       // A private run claims its own link. Do not let a later packet reuse
       // the same challenge to sit in a normal room or request profile data.
       if(c.runOnly||c.challenge&&req.run===c.challenge){
-        if(!c.challenge||req.run!==c.challenge||data.length>1024||
+        // Only a seated runner may submit one full six-part drawing.
+        if(!c.challenge||req.run!==c.challenge||(data.length>1024&&!(c.runner&&req.op==="art"))||
           c.profileUsed||c.hero||c.busy||c.colorBusy||c.registering)return;
         c.runOnly=true;
         runs.handle(c,req);

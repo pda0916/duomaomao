@@ -92,9 +92,9 @@
     $("starCount").textContent=stars+" / "+level.goal;
     bonusLabel();
   }
-  function outfit(slot){
-    const art=/^[0-2]$/.test(String(slot))?playerBook.readSlots()[slot]?.art:null;
-    level.slot=art?String(slot):"";
+  function outfit(){
+    const art=playerBook.readHeroArt(level.heroIndex);
+    level.gear.userData.setHat(art?.hat);
     level.suit.usePaint(!!art);
     resetPaintSet(paintParts);
     if(art)for(const key of Object.keys(paintParts))applyPaintData(paintParts[key],art[key]);
@@ -105,21 +105,9 @@
     profile.style.setProperty("--accent",hero.accent);
     profile.style.setProperty("--shade",hero.shade);
     profile.innerHTML=runHeroes.portrait(level.heroIndex,"settings")+"<div><strong>"+hero.name+" · "+hero.skill+"</strong><small>"+hero.detail+"</small></div>";
-    const slots=playerBook.readSlots();
-    const options=[0,1,2].filter(i=>slots[i]?.art);
-    if(!options.length)return;
-    const label=document.createElement("label"),select=document.createElement("select");
+    const label=document.createElement("small");
     label.className="runPaint";
-    label.textContent="角色彩繪";
-    select.add(new Option(hero.name+"原裝",""));
-    for(const i of options)select.add(new Option("彩繪 "+(i+1),String(i)));
-    select.value=level.slot;
-    select.onchange=()=>{
-      if(!level)return;
-      outfit(select.value);
-      save({heroSlots:{...read().heroSlots,[level.heroIndex]:level.slot}});
-    };
-    label.append(select);
+    label.textContent="使用個人彩繪，回到大廳可修改造型";
     profile.append(label);
   }
   function help(box){
@@ -4220,6 +4208,7 @@
   $("runOffice").onclick=()=>selectCourse(2);
   function start(number=1,carry=null,previous=currentBase,team=null,trial=false,freePick=false,crossing=null){
     if(level||G.phase!=="menu"||mp.roomCode||pcSession)return;
+    if(!team&&!runStudio.ensure(()=>start(number,carry,previous,team,trial,freePick,crossing)))return;
     ensureAudio();
     cancelGameAssets();
     const office=number===2,[base,name,intro]=courses[number];
@@ -4232,8 +4221,6 @@
     const root=new THREE.Group();
     root.name="home-run-"+number;
     const heroIndex=team?.heroIndex??runHeroes.index;
-    // The old single costume preference belonged to the original runner.
-    const profile=read(),slot=profile.heroSlots?.[heroIndex]??(heroIndex===0?profile.slot:"")??"";
     // Keep patrols, side paths and moving platforms on their original timing.
     level={root,previous,office,number,difficulty:number>10?number-1:number,carry,name,team,freePick,waiting:!!team,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
       // Old saves stored fractional seconds. Carry over the number players saw.
@@ -4241,7 +4228,7 @@
       ammo:Math.max(heroIndex===1?15:0,Number.isFinite(carry?.ammo)?Math.ceil(carry.ammo):0),
       shots:[],shotKills:0,fireAt:0,warningAt:0,airTime:0,
       lives:carry?.lives??startingLives,credit:carry?.credit??0,score:carry?.score??0,flagScore:0,pole:null,bonusFor:0,stomps:0,
-      treasure:false,checkpoint:office?[0,1,0]:[-3,3.42,26.1],at:0,shown:new Set(),slot:"",tip:0};
+      treasure:false,checkpoint:office?[0,1,0]:[-3,3.42,26.1],at:0,shown:new Set(),tip:0};
     level.trial=trial===true&&number===1&&!team;
     level.explore=!!explore;
     level.preview=preview;
@@ -4257,9 +4244,9 @@
     G.hideDist=G.hideDistTarget=1.5;
     player.setGhost(false);playerHand.visible=false;
     level.suit=HomeRunArt.heroSuit(player,heroIndex);
-    outfit(slot);
-    $("runHeroFace").innerHTML=runHeroes.portrait(heroIndex,"hud");
     level.gear=HomeRunArt.heroGear(player,heroIndex);
+    outfit();
+    $("runHeroFace").innerHTML=runHeroes.portrait(heroIndex,"hud");
     if(level.enhanced){
       if(number===1)level.house=houseAdventure(level);
       level.journey=level.house||expedition(level);
@@ -5909,6 +5896,7 @@
     if(r.scarf)r.root.add(r.scarf);
     if(r.gear)r.root.add(r.gear);
     if(r.suit){r.suit.usePaint(true);r.root.add(r.suit.badge)}
+    resetPaintSet(paintParts);
     $("runHeroProfile").hidden=true;
     $("runHeroProfile").replaceChildren();
     $("runHeroFace").replaceChildren();

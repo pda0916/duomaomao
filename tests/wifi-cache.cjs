@@ -546,6 +546,9 @@ async function main() {
     await fresh.evaluate(()=>localStorage.setItem("hideSeekName","旁白測試"));
     await checkOffline(fresh,await fresh.goto(root+"index.html?roam=1",{timeout:90000}));
     await fresh.tap("#runSolo");
+    await fresh.waitForSelector("#runStudio .rs-view");
+    await fresh.tap("#runStudio [data-part='1']");
+    await fresh.tap("#rsSave");
     await fresh.waitForFunction(()=>window.HomeRun?.exploring&&audioCtx?.state==="running");
     const played=await fresh.evaluate(async()=>{
       const ctx=audioCtx,decode=ctx.decodeAudioData.bind(ctx),decoded=new WeakSet();
