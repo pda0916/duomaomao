@@ -225,6 +225,7 @@
     scene.fog=new THREE.Fog(r.office?0xe5f2ff:0xffefd9,15,42);
   }
   function restoreStage(r){
+    weather.clear();
     if(r.junction){
       r.junction.clouds.dispose?.();
       colliders=r.junction.previousBoxes;
@@ -2858,6 +2859,14 @@
     r.powerKinds=["water","wings","water",draw(roll),draw(roll),draw(roll)].slice(0,r.team?.maxAmmo??6);
     r.ammoSpots=r.powerKinds.map((kind,i)=>i===0?gun:i===1&&wings?wings:place());
     RoamGhosts.setup(r,free);
+    if(n===7){
+      // Replace the two stair-foot stars after seeding supplies and patrols.
+      // Their original anchors keep the rooftop clear of extra ghost lanes.
+      const tower=activeStation.cover.find(c=>c.type==="tower"),y=tower.h;
+      r.spots.splice(14,2,["101 屋頂西北",-1.12,y,-.96],["101 屋頂東北",1.12,y,-.96]);
+      const area={contains:(x,z)=>Math.abs(x)<=tower.w/2-.16&&Math.abs(z)<=tower.d/2-.16};
+      r.towerRoof={meshes:MESH_COLLIDERS,grids:[],decks:[{y,area,edge:tower.d/2}]};
+    }
   }
   function armExplorer(r){
     if(!r.unarmed)return;
@@ -3066,6 +3075,17 @@
     }
     if(path)return {path,hint:from?"先下樓梯":"先上樓梯"};
   }
+  function towerPath(r,nav,start,from,x,z){
+    const [px,pz,py]=start,roof=r.towerRoof;
+    // On the roof, route around the antenna on the actual upper surface.
+    if(py>=roof.decks[0].y-.06&&!G.climb)
+      return {path:ghostFloorPath(roof,1,start,[x,z])};
+    // Approach a climbable face on the runner's side. Offset the central
+    // southern approach so the fan remains an optional shortcut.
+    const wall=Math.abs(px)>Math.abs(pz)?[Math.sign(px)*2,z,0]:[x||.9,pz<0?-2:2,0];
+    return from&&walkwayPath(nav,start,from,wall,null)||
+      {path:ghostFloorPath(nav,0,start,wall),hint:"爬上 101"};
+  }
   function routeToStar(r,p){
     // Keep the current star on close calls. Compare walkable distances so a
     // star behind the staircase wall won't outrank others in the kitchen.
@@ -3086,7 +3106,8 @@
       if(min>=best)break;
       const approach=Array.isArray(entry)&&p.y<y-.4;
       const to=secrets?walkwayAt(r,x,z,y):r.destinations[i];
-      const via=(from||to)&&walkwayPath(nav,start,from,[x,z,y],to);
+      const via=r.towerRoof&&y===r.towerRoof.decks[0].y?towerPath(r,nav,start,from,x,z):
+        (from||to)&&walkwayPath(nav,start,from,[x,z,y],to);
       // A floor plan can't see a roof or tabletop as walkable. On the same
       // raised surface a clear segment is more useful than a detour below it.
       let across=false;
@@ -3417,6 +3438,11 @@
 
   function expedition(r){
     const route=expeditions[r.number],spec={...route,points:[...route.points,updrafts[r.number].base]};
+    if(r.towerRoof){
+      spec.places=route.places.slice();
+      spec.places[2]="101 屋頂";
+      spec.points[2]=[-1.12,r.towerRoof.decks[0].y,.76];
+    }
     const {name,places,points,reward,treasure}=spec;
     const art=journeyArt(r,spec),{keys,gates}=art;
     const token=HomeRunArt.relicNames[r.number];
@@ -4204,6 +4230,7 @@
         level.seekingKeys=true;
         level.intro=number===1?"集齊 3 把鑰匙，走電視密道開辦公室\n進光圈前集滿 20 星，還能開雨林":
           "找齊「"+level.journey.token+"」× 3，站進光圈過關！";
+        if(level.towerRoof)level.intro+="\n爬上 101，屋頂有信物和 3 顆星";
       }
     }
     spawn();
@@ -4260,6 +4287,7 @@
   // A junction is a small, temporary part of the current stage. Its floors
   // use the same support checks and jump arc as the rest of the adventure.
   function island(r,resumed,unsaved=false){
+    weather.clear();
     stopInput();cancelAim();releaseArm(r);clearFade();
     r.unarmed=true;r.trail.visible=false;
     document.body.classList.add("runIsland","unarmed");
@@ -5933,6 +5961,10 @@
     get trial(){return !!level?.trial},
     get exploring(){return !!level?.explore},
     get choosing(){return !!level?.junction},
+    updateWeather(){
+      if(!level||level.junction||G.phase!=="play")return weather.clear();
+      weather.adventure(level.team?.clock??level.time,level.seed);
+    },
     get homeCamera(){return level?.enhanced&&!level.junction&&!level.waiting&&!level.loss&&!level.fallen&&!paused&&G.phase==="play"?level:null},
     get riding(){return !!level?.ride},
     get windFlight(){return !!level?.windFlight},

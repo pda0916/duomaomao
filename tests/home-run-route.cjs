@@ -482,7 +482,48 @@ function secretStage([n,fps,cleared,high,starsCollected=false]){
   const inside=()=>G.grounded&&!G.climb&&Math.abs(p.y-y)<.09&&Math.hypot(p.x-x,p.z-z)<.395
   const enter=()=>approach(x,y,z,inside,high?[.68,.49]:[1.1,.8,.62])
   check(s.gates[0][1]<=s.gates[1][1]&&Math.abs(supportHeight(x,z,y+.06,true)-y)<.065,'entrance surface')
-  for(const [i,k] of s.keys.entries()){
+  // On the second branch order, play Taipei continuously from its actual
+  // spawn to the upper gate. No placement helpers or synthetic pickups.
+  const taipei=n===7&&high
+  if(taipei){
+    function go(a,b){
+      keys.w=true
+      for(let i=0;i<fps*6&&Math.hypot(p.x-a,p.z-b)>.1;i++){
+        camYaw=camYawSm=Math.atan2(p.x-a,p.z-b)
+        tick()
+      }
+      keys.w=false
+      for(let i=0;i<fps*.18;i++)tick()
+      check(Math.hypot(p.x-a,p.z-b)<.22,'walk to '+[a,b])
+    }
+    function climb(type,height){
+      pressClimb()
+      check(G.climb&&G.climbBox?.coverType===type,'grab '+type)
+      keys.w=true
+      for(let i=0;i<fps*16&&G.climb;i++)tick()
+      keys.w=false
+      check(!G.climb&&G.grounded&&Math.abs(p.y-height)<.04,'climb '+type)
+    }
+    go(3.1,8);go(3.1,7.32);climb('bus',1.45);go(3.26,6.16)
+    check(s.count===1&&!s.keys[0].obj.visible,'bus relic')
+    go(5.1,7.9);go(8,10);go(8,0);go(8.92,0)
+    check(s.count===2&&!s.keys[1].obj.visible,'skybridge relic')
+    go(8,0);go(8,4);go(5,4);go(4,0);go(2.02,0)
+    check(p.y===0&&s.keys[2].obj.visible,'tower base')
+    check(r.seekingKeys&&r.keyTarget===2&&$('starGuide').querySelector('b').textContent.includes('爬上 101'),
+      'guide to the tower wall')
+    climb('tower',10.4)
+    go(1.12,-.96);go(x,z)
+    for(let i=0;i<fps*.8;i++)tick()
+    check(inside()&&s.count===2,'locked upper gate')
+    check(r.bends.length&&r.bends.every(([a,b,h])=>h===10.4&&Math.max(Math.abs(a),Math.abs(b))>.23),
+      'guide around the rooftop antenna')
+    pending()
+    go(0,1.22);go(-1.12,.76);go(-1.12,-.96)
+    check(s.count===3&&!s.keys[2].obj.visible,'101 rooftop relic')
+    for(const i of [3,14,15])check(r.spots[i][2]===10.4&&r.items[i].taken&&!r.items[i].obj.visible,'101 star '+i)
+    go(-1.12,1.22);go(0,1.22)
+  }else for(const [i,k] of s.keys.entries()){
     const taken=()=>!k.obj.visible
     if(starsCollected&&taken())continue
     const before=s.count
@@ -499,7 +540,7 @@ function secretStage([n,fps,cleared,high,starsCollected=false]){
   }
   check(s.count===3&&!inside(),'approach after three keepsakes')
   pending()
-  check(enter(),'walk into open entrance')
+  check(taipei?walk(x,z,inside):enter(),'walk into open entrance')
   const entered=r.time
   for(let i=0;i<fps*.8&&G.phase==='play'&&!r.junction;i++){
     check(inside(),'left the circle')
@@ -540,7 +581,7 @@ async function secretRoutes(p){
     await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
     for(const [i,n] of order.entries()){
       const cleared=order.slice(0,i+1)
-      await p.evaluate(secretStage,[n,fps,cleared,i===0&&alternate])
+      await p.evaluate(secretStage,[n,fps,cleared,(i===0||n===7)&&alternate])
       if(n===20)break
       if(i===0){
         await checkHomeMissions(p,alternate?3:1,cleared)
@@ -555,7 +596,7 @@ async function secretRoutes(p){
         console.log('PASS Home mission, jump back and unlock the missing branch',fps,'FPS')
       }else await takeExit(p,order,i,fps)
     }
-    console.log('PASS secret',alternate?'high home gate and all right-hand jumps':'all 20 low entrances, locks, dwell, records, left-hand jumps and rewards',fps,'FPS')
+    console.log('PASS secret',alternate?'high Home gate, continuous Taipei 101 climb, rooftop stars, relic and gate, all right-hand jumps':'all 20 low entrances, locks, dwell, records, left-hand jumps and rewards',fps,'FPS')
   }
 }
 

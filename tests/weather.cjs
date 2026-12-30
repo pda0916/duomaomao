@@ -212,12 +212,53 @@ async function inspect(id){
   const img=renderer.domElement.toDataURL('image/jpeg',.88).split(',')[1]
   weather.clear()
   check(!layer.parent&&!air.parent&&light()===before,'not restored')
-  weather.adventure(42500)
-  check(air.parent===scene&&!layer.parent&&weather.time.value===42.5&&weather.amount.value===0,'adventure ambience')
-  weather.adventure(43000)
-  check(visibleAir().length===1&&weather.time.value===43&&light()===before,'adventure clock')
+  // The adventure has no match countdown. Use the same course seconds and
+  // seed a solo player or a co-op room supplies, even after a full cycle.
+  const previousMode=G.mode
+  G.mode='adventure';G.phase='play';G.multi=false
+  const adventure=sec=>{
+    weather.adventure(sec,1729)
+    check(air.parent===scene&&visibleAir().length===1,'adventure atmosphere at '+sec)
+    check(weather.time.value===sec,'adventure clock at '+sec)
+    check(Number.isFinite(weather.amount.value)&&weather.amount.value>=0&&weather.amount.value<=1,
+      'invalid adventure intensity at '+sec)
+    return weather.amount.value
+  }
+  const bursts=()=>scene.getObjectByName('taipei-fireworks')
+  const strong=sec=>{
+    const intensity=adventure(sec)
+    check(intensity>0&&light()!==before,'missing adventure transition at '+sec)
+    check(layer.visible===particles,'adventure weather layer at '+sec)
+    if(rainy){
+      const density=layer.material.uniforms.rain.value
+      check(layer.parent===scene&&layer.visible&&pools>=5&&(density<0?intensity:density)>0,
+        'missing adventure rain or puddles at '+sec)
+    }
+    if(fair)check(!pools&&!layer.visible,'rain in adventure night market')
+    if(id==='vale')check(layer.visible&&layer.material.uniforms.flakes.value>0,'missing adventure snow')
+    if(id==='taipei')check(!bursts()?.visible&&layer.material.uniforms.pools.value>0,'Taipei downpour')
+    return intensity
+  }
+  const fireworks=sec=>{
+    adventure(sec)
+    const stars=bursts()
+    const {rain,pools}=layer.material.uniforms
+    check(layer.visible&&rain.value===0&&pools.value>0&&pools.value<=1,'puddles after rain at '+sec)
+    check(stars?.visible&&stars.geometry.drawRange.count>0,'missing adventure fireworks at '+sec)
+    check(stars.geometry.attributes.position.array.every(Number.isFinite),'invalid firework coordinates')
+  }
+  check(adventure(0)===0&&!layer.visible&&!bursts()?.visible,'adventure should start clear')
+  const peak=strong(40)
+  draw()
+  if(id==='taipei'){fireworks(80);draw()}
+  check(adventure(110)===0&&!layer.visible&&!bursts()?.visible,'adventure weather did not clear')
+  check(strong(160)===peak,'adventure weather did not repeat')
+  if(id==='taipei')fireworks(200)
   weather.clear()
-  check(visibleAir().length===0,'leaked atmosphere')
+  check(!layer.parent&&visibleAir().length===0&&!scene.getObjectByName('taipei-night')&&light()===before&&
+    weather.amount.value===0&&layer.material.uniforms.pools.value===0,
+    'leaked adventure weather or lights')
+  G.mode=previousMode;G.phase='seekPhase';G.multi=true
   mp.lastStart={round:'a'}
   if(id==='taipei'){
     tick(119)
@@ -269,6 +310,8 @@ async function inspect(id){
     assert.deepEqual(errors,[])
     const ids=await p.evaluate(()=>Object.keys(stationMaps))
     assert.equal(ids.length,20)
+    const courses=await p.evaluate(()=>runSoloData.courses.slice(1).map(([id])=>id))
+    assert.deepEqual(courses.sort(),[...ids].sort(),'all adventure stages must have a weather test')
     let cues=0
     for(const id of ids){
       await p.evaluate(prepare,id)
@@ -285,6 +328,7 @@ async function inspect(id){
     console.log("PASS 7 water guns × 20 maps, 31 distinct buffers, room reflections, surface hits, saturation, mute")
     console.log('PASS',cues,'audio clips predecoded per map, playback and mute')
     assert(requests.includes('assets/mugen.pack')&&requests.includes('assets/canyon.bin'),'missing preloaded maps')
+    console.log('PASS 20 adventure maps, recurring weather, 7 rainy maps with puddles, Taipei fireworks and dry night market')
     console.log('PASS 20 portrait maps, weather cycles, no downloads after each warmup, 0-1 additional draw, lights and settings restored')
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -93,6 +93,14 @@ async function checkExpeditions(p){
       }
       check(count===1&&G.grounded&&at(s.beds[0].target),'rebound to '+s.beds[0].name+' '+count)
       checkVent(stand,check)
+      if(n===7){
+        const tower=activeStation.cover.find(o=>o.type==='tower')
+        const roof=(x,y,z)=>y===tower.y+tower.h&&Math.abs(x-tower.x)<tower.w/2&&Math.abs(z-tower.z)<tower.d/2
+        const stars=r.spots.filter(([,x,y,z])=>roof(x,y,z))
+        check(stars.length===3&&r.items[3].taken,'101 fan must land on the first of three rooftop stars')
+        check(roof(...c)&&s.keys[2].obj.visible&&s.count===0,'101 rooftop relic requires a separate approach')
+        check(stars.every(([,x,,z])=>Math.hypot(x-c[0],z-c[2])>.9),'101 stars overlap the relic')
+      }
       for(const i of [2,0,1]){
         stand(s.points[i]);check(!s.keys[i].obj.visible,'pickup '+i)
       }

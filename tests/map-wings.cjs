@@ -71,6 +71,27 @@ function install(navigation){
     return moved.length
   }
 
+  function verifyShades(){
+    const shades=activeStation.root.children.filter(o=>o.name.startsWith("taipei-shade-"))
+    const posts=activeStation.cover.filter(c=>c.type==="shadePost")
+    check(shades.length===5&&posts.length===5,'expected five shades')
+    check(new Set(shades.map(m=>m.geometry)).size===1,'unshared canopy geometry')
+    for(const {x,z,i} of posts){
+      const shade=shades.find(m=>m.name==="taipei-shade-"+i)
+      check(shade&&shade.castShadow&&shade.material.alphaTest>0,'missing perforated shade '+i)
+      const bounds=new THREE.Box3().setFromObject(shade)
+      check(close(bounds.min.y,0)&&close(shade.position.x,x)&&close(shade.position.z,z),'detached shade '+i)
+      check(!place(x+.035,0,z,1,0),'post not solid '+i)
+      for(const dx of [-.78,.78]){
+        for(const dz of [-.66,0,.66])check(place(x+dx,0,z+dz,1,0),'blocked under shade '+i)
+        const ray=new THREE.Raycaster(new THREE.Vector3(x+dx,4,z),new THREE.Vector3(0,-1,0))
+        const hit=ray.intersectObject(shade)[0]
+        check(hit&&Math.abs(supportHeight(x+dx,z,2.45)-hit.point.y)<.12,'roof height '+i)
+      }
+      check(!duelSpawnPool().some(([a,b])=>Math.hypot(x-a,z-b)<.27),'spawn in post '+i)
+    }
+  }
+
   function inspect(id){
     applyMap(id,null)
     check(id===currentBase,'cannot switch to '+id)
@@ -78,6 +99,7 @@ function install(navigation){
     const increase=ROOM.x*ROOM.z/(ox*oz)-1
     check(increase>=.4-1e-6,'area +'+increase*100+'%')
     const samples=floorFootprint(id,ox,oz),moved=verifyCover(id)
+    if(id==='taipei')verifyShades()
     const nav=ghostNavigation(),entry=navigation?.maps[id]
     check(navigation?entry&&nav.baked===entry:!nav.baked,'stale baked layout')
     const verify=(grid,baked)=>{

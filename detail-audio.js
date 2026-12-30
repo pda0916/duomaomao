@@ -302,13 +302,15 @@
     const s=mix;
     if(!s||s.ctx!==audioCtx)return;
     const now=s.ctx.currentTime;
-    if(!amount||s.weather!==id)s.wet=null;
+    // A shower may be over while puddles are still visible underfoot.
+    const ground=Math.max(amount,mesh?.material?.uniforms?.pools?.value??0);
+    if(!ground||s.weather!==id||!mesh?.visible)s.wet=null;
     if(s.weather!==id){
       s.weather=id;s.airAt=now+.42;s.rumble=0;
     }
-    if(amount>0&&mesh?.visible){
+    if(ground>0&&mesh?.visible){
       if(!s.wet)s.wet={geometry:mesh.geometry};
-      s.wet.level=amount;
+      s.wet.level=ground;
     }
     if(!s.hd||amount<.08||s.voices.size>=5||s.airVoices.size>=2||!ready("ambient"))return;
     if(thunder>.54&&now>=s.rumble){

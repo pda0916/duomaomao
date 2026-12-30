@@ -3,13 +3,13 @@
 (()=>{
   "use strict";
   const files=[
-    ["navigation.json",641669,"26ce16532fa6c131645c440ce47731f5653e5edd1dfed0cafaff0d132ce102c6"],
+    ["navigation.json",641570,"504c4ebd49d8cbed8be3d53f5aa60bbfee95c54e18b2855a60125426af894fb4"],
     ["harbor.bin",5020599,"56956be23e226fcc13e4d1491ece5ae427d989ddf193ead05c9a922328d13aac"],
     ["canyon.bin",6555898,"ea979ce18ae3f39bb8002c7cbf0c6b6dc3d149d842e636dbf84184874c5ef64d"],
     ["market.bin",8106416,"e1fd1d227645defd6a6f47a2f1d1fba8417bf90f2454f7cc198f86aaf86f1b91"],
     ["park.bin",9481408,"e83b35069205e217a66f585f93459ac7a666faa990217ea8379b4f488a49d623"],
     ["bunker.bin",5793852,"515cabe542c3ee83d04313faa52d447367e568254598d4a20dadb3ceb4d09ad6"],
-    ["taipei.bin",4467403,"3dc9ce7b1538cc0c09c467da9c9254cc467787e9868f75b38b5f5ac92f3a3fc2"]
+    ["taipei.bin",4467673,"c81617ba23509b6270f8b73035f959f7ff33ff2e6a1af53dfbbd0d03f73bccb6"]
   ];
   const api=window.GameAssets ||= {};
   const screen=window.assetBoot;
@@ -21,7 +21,7 @@
     ["budokai.pack",165827,"406f3af2850d5e9a51736fc0fb6c11184ae04febab856edee06dc316a537acc3"],
     ["chronocat.pack",343060,"e69b9c13e8cc6b06aca23dd491095883d3203bb530722f8cd2c4f35b56544aa7"],
     ["cinema.pack",1600406,"9e4d395d0730c9afae13962c3d748dc13bd6f69fcbb25b29e033a01ccac61c62"],
-    ["finishes.pack",2238915,"8f5a8cce0a0fe61f293c00fe78e42c10d2ea4e9e10dea3e1067d17b49c3ac97a"],
+    ["finishes.pack",2239961,"0b1ae01c3d9f3bc8c16c51293587923deac50c3fe1d723c344cc45dddd657cd6"],
     ["foley.pack",1645851,"5510f0c82eb8fb65422ea403d194830009d39823c44afaf87ed4fc4e0830e515"],
     ["home.pack",1279626,"edb627d69acc669cb48586244c511af5f349d156657f79f57b3081f5c82ee7ef"],
     ["hunter.pack",237553,"7c9376c198cd1084b103d1f9f4dd9fd48ebacbaa28f0f900ecb6bb880c4cefdc"],
@@ -52,7 +52,7 @@
     ["vistaonepiece.pack",1532542,"f223577455a3fa6b0b7286e96914a663bdd8474ebf427a57035d3bd59baa71de"],
     ["vistapark.pack",3716433,"7e106cf374712de6b20f4d7e34a60a8b13956b68330684b57af38f463c94a744"],
     ["vistasanctuary.pack",525960,"5dd44a81f6ced78e32c8c6c7b815d1dce0bfd1a486a449a7d54431c0490ea768"],
-    ["vistataipei.pack",3626525,"ded2a1e90761278b64052ff71a791fc4941b1ede53e21762ddaccc2947d110a8"],
+    ["vistataipei.pack",3798063,"c28f54f7dedfcdb3398fb25027bdbc5616c0a6bd707415ebf32a90e26c67d634"],
     ["vistavale.pack",710432,"1cf6c5e1e3a1675ed5cc282ca7f541677d7ff5a97510e046fac700af2ecae387"],
     ["vistayangmei.pack",2525747,"86cff22f2f2d63bce673c4d895020f2560b789d34129f2a7e92d38e4e8982caf"],
     ["yangmei.pack",1474036,"ecd25e0a809e002432abd014064ae1535ad20d263cf7e6624899186e31e25362"]
@@ -76,9 +76,9 @@
     ["scene-audio.js",18937,"6ab9e633aed1a43877783ef1bda5efbeca3b8bd76183c4325083685098c2ae54"],
     ["scene-bank.js",4549840,"8fcd349c8d3262906d09ab00487ee1b09202c6f8cac39c9ca3741bc5bac7402e"],
     ["water-bank.js",514030,"730a837b5129216969a992812fcbda8f9cac77a3b9ca32045d5eab4ec77e45b1"],
-    ["detail-audio.js",254271,"7c2a470f0c71d5bc819ba5adc13ceecffdf3e359393853e802ff2c0f4691d3f6"],
+    ["detail-audio.js",254435,"9e26bdf961b11979317fd3ec2c7f062a8937badc40bfad1424dec167a73dde22"],
     ["home-run-art.js",143682,"c2f79fa834363abeb63a0fe7a76777170bc9bffeecf5255373721dd59a7f199f"],
-    ["home-run.js",290937,"78951d8ccc8baf957a4e6b8373a6d726266d955ed3fac3420b8967b6e79ee93e"],
+    ["home-run.js",292606,"22ca3a5e1991140a80ea17f27a1281d28bb09c069aad8386294f69eee8b70ed9"],
     ["home-run-link.js",5384,"8d2456b6fbbdc5e5aa9c40527815e67abe1d98eda712b92f5b4ca88a38379622"],
     ["home-run-friends.js",21276,"b6a11d3bba16ccb5399529881b4d1bc0261c36bfc15c900f6fc8034187695a65"],
     ["home-run-coop.js",34703,"c60e58878bc8ebaa669092f59597ae7c6477df021d2b0785ca90d475d8a427de"],
