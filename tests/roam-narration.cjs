@@ -5,7 +5,7 @@ const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
 const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
 const game=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
-  .replace('window.HomeRun={start','window.runState=()=>level;window.testLoss=lose;window.HomeRun={start')
+  .replace('window.HomeRun={start','window.runState=()=>level;window.testLoss=lose;window.testBolt=updateAmmo;window.HomeRun={start')
 
 function exercise({n,route}){
   goMenu()
@@ -49,11 +49,28 @@ function exercise({n,route}){
       HomeRun.resolvePickup('ammo',i,true)
       check(count(kind)===1,'single '+kind)
     }
+    if(n===1&&route==='keysFirst'){
+      const f=r.foes[0],origin=playerPos.clone();
+      origin.y+=.31;
+      const fire=()=>{
+        r.bolt.position.copy(origin);
+        r.shots.push({from:origin,dir:new THREE.Vector3(0,0,-1),travel:0,start:r.time-.05});
+        testBolt(r,playerPos);
+      };
+      f.obj.visible=true;f.obj.position.copy(playerPos);f.obj.position.z-=.52;
+      f.armored=true;f.cracked=1;
+      fire();
+      check(f.cracked===2&&f.obj.visible&&!count("pop"),"no knockout line on armor");
+      fire();
+      check(!f.obj.visible&&count("pop")===1,"one line on water-gun knockout");
+      fire();
+      check(count("pop")===1,"no line on a miss");
+    }
     const s=r.journey,missingKey=route==='starsFirst'
     const gate=s.gates[missingKey?1:0]
     function collectKey(i){
       const {x,y,z}=s.keys[i]
-      stand(n===1?[[-2.1,0,-3.92],[.46,.669,-5.8],[-2.1,0,5.1]][i]:[x,y,z])
+      stand([x,y,z])
       check(s.count===i+1&&count('key1')===1&&count('key2')===Number(i>=1)&&count('portal')===Number(i===2),'key '+(i+1))
       stillPlaying('picking up a key should not complete a stage')
     }

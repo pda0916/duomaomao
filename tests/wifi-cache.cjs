@@ -258,7 +258,9 @@ async function main() {
     assert.deepEqual(narration.filter(id=>id.startsWith("menuMap_")).sort(),maps.map(id=>"menuMap_"+id));
     // The former generic pick prompt may be kept for older screens.
     const required=narration.filter(id=>id!=="menuMapPick");
-    assert.equal(required.length,175+maps.length,"expected all offline narration clips");
+    const popLines=["pop","pop2","pop3","pop4","pop5","pop6"];
+    assert.deepEqual(narration.filter(id=>/^pop\d*$/.test(id)).sort(),popLines);
+    assert.equal(required.length,174+popLines.length+maps.length,"expected all offline narration clips");
     assert.equal(required.filter(id=>id.startsWith("menu")).length,40+maps.length);
     for(const id of ["hide","wait","seek","incoming","found","caught","battle","kill","down","revive",
         "minute","overtime","shield","speed","fireUp","invisible","heal","grenades","throw","victory","loss","draw"])
@@ -405,6 +407,30 @@ async function main() {
     await expectVoice(game("hide"),"menuHideFun");
     assert.equal(await fresh.evaluate(()=>{mpSetMenuHidden(true);return voiceLog.active()}),0,"leaving the lobby cuts off hints");
     console.log("PASS offline touch narration for game cards, tabs, maps, heroes, chat, mute and screen changes");
+
+    // Decode real offline bytes. A cancelled or expired cue must not consume a draw.
+    const knockouts=await fresh.evaluate(async()=>{
+      const channel=createGameNarrator(()=>true);
+      const from=voiceLog.started.length;
+      const play=until=>channel.play({id:"pop",until});
+      for(let i=0;i<18;i++){
+        if(i%6===5){
+          const cancelled=play(Infinity);
+          channel.stop();
+          await cancelled;
+          await play(-1);
+        }
+        await play(Infinity);
+        channel.stop();
+      }
+      return voiceLog.started.slice(from);
+    });
+    assert.equal(knockouts.length,18);
+    for(let n=0;n<18;n+=6){
+      assert.deepEqual(knockouts.slice(n,n+6).sort(),popLines,"every line once per round");
+      if(n)assert.notEqual(knockouts[n],knockouts[n-1],"no duplicate across rounds");
+    }
+    console.log("PASS 3 offline knockout rotations, no repeats or lost lines after cancellation");
 
     // Exercise the same user gesture, lazy scripts and audio graph as a phone.
     await fresh.evaluate(()=>localStorage.setItem("hideSeekName","旁白測試"));
