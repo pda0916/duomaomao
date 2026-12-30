@@ -8,7 +8,7 @@ const wait=(p,fn)=>p.waitForFunction(fn,null,{polling:120,timeout:32000})
 async function heroArt(source,app,synced,rename){
   await rename(source,'彩色貓')
   const outfits=await source.evaluate(()=>playerBook.readSlots())
-  const all=p=>p.evaluate(()=>[0,1,2,3].map(i=>playerBook.readHeroArt(i)))
+  const all=p=>p.evaluate(()=>[0,1,2,3,4,5].map(i=>playerBook.readHeroArt(i)))
   const saved=await source.evaluate(()=>{
     // Simulate saving with the directory unavailable. Reload before reconnect.
     pcDirectory=null
@@ -16,7 +16,8 @@ async function heroArt(source,app,synced,rename){
     const art=mpPaintSnapshot(paintParts)
     let changes=0
     document.addEventListener('runartchange',()=>changes++)
-    const drawings=[0,1,2,3].map(i=>({...art,head:'#00ff00@aa00d'+i}))
+    const drawings=[0,1,2,3,4,5].map(i=>({...art,head:'#00ff00@aa00d'+i}))
+    drawings[5].torso='#ab23de@7f7f7f'
     drawings[2].hat=true
     drawings.forEach((v,i)=>playerBook.saveHeroArt(i,i===0?{...v,hat:false}:v))
     const pending=drawings.every((_,i)=>JSON.parse(localStorage.getItem('dm.heroArt.1.'+i+'.彩色貓')).pending)
@@ -28,13 +29,14 @@ async function heroArt(source,app,synced,rename){
     }catch{failed=true}finally{Storage.prototype.setItem=put}
     return {drawings,pending,changes,failed}
   })
-  assert(saved.failed&&saved.pending&&saved.changes===4)
+  assert(saved.failed&&saved.pending&&saved.changes===6)
+  await assert.rejects(()=>source.evaluate(()=>playerBook.saveHeroArt(4,{...playerBook.readHeroArt(4),hat:true})),/Invalid hero art/)
   assert.deepEqual(await all(source),saved.drawings)
   await source.reload({timeout:60000})
   await synced(source)
   assert.deepEqual(await all(source),saved.drawings)
   assert.deepEqual(await source.evaluate(()=>playerBook.readSlots()),outfits)
-  assert.deepEqual(await all(app),[null,null,null,null])
+  assert.deepEqual(await all(app),Array(6).fill(null))
   await app.evaluate(()=>{
     window.fetches=[]
     const send=Arena.Link.prototype.relay
@@ -49,20 +51,24 @@ async function heroArt(source,app,synced,rename){
   await rename(app,'彩色貓')
   assert.deepEqual(await all(app),saved.drawings)
   assert.deepEqual(await app.evaluate(()=>playerBook.readSlots()),{})
-  assert.deepEqual(await app.evaluate(()=>fetches.splice(0)),[0,1,2,3])
+  assert.deepEqual(await app.evaluate(()=>fetches.splice(0)),[0,1,2,3,4,5])
   await app.evaluate(()=>playerBook.openRecords())
   await synced(app)
   assert.deepEqual(await app.evaluate(()=>fetches),[])
-  await source.evaluate(()=>playerBook.saveHeroArt(2,{...playerBook.readHeroArt(2),hat:false}))
+  await source.evaluate(()=>{
+    playerBook.saveHeroArt(2,{...playerBook.readHeroArt(2),hat:false})
+    playerBook.saveHeroArt(5,{...playerBook.readHeroArt(5),torso:'#adcdef@7f7f7f'})
+  })
   await synced(source)
   await app.evaluate(()=>playerBook.openRecords())
   await synced(app)
-  assert.deepEqual(await app.evaluate(()=>fetches),[2])
+  assert.deepEqual(await app.evaluate(()=>fetches),[2,5])
   delete saved.drawings[2].hat
+  saved.drawings[5].torso='#adcdef@7f7f7f'
   assert.deepEqual(await all(app),saved.drawings)
   await rename(app,'測試')
-  assert.deepEqual(await all(app),[null,null,null,null])
-  console.log('PASS four offline drawings, optional hat toggle, storage failure, reload, nickname isolation and only changed downloads')
+  assert.deepEqual(await all(app),Array(6).fill(null))
+  console.log('PASS four offline heroes, two battle looks, optional hero hat, storage failure, reload, nickname isolation and only changed downloads')
 }
 async function run(){
   const errors=[],bus=relay(errors)
@@ -78,7 +84,7 @@ async function run(){
     browser=await chromium.launch({channel:'msedge',args})
     const phone=name=>mobile(browser,broker,name,{width:320,height:493},errors)
     const source=await phone('彩色貓')
-    // Uploading and then fetching all four drawings can exhaust one broker
+    // Uploading and then fetching all six drawings can exhaust one broker
     // interval. Allow the 10s request timeout and one 30s retry on busy hosts.
     const synced=page=>page.waitForFunction(()=>$("bookStatus").textContent.includes("已同步"),null,{polling:120,timeout:60000})
     const rename=async(page,name)=>{

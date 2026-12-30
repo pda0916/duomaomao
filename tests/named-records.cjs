@@ -83,7 +83,18 @@ async function test(){
   assert(db.profile(original,'save',0,{...art,hat:true}).ok)
   assert.deepEqual(db.profile(original,'list').slots,[{slot:0,art}])
   assert.deepEqual(sync(guest,name,{_heroArt:true}),{...expected,heroStamps:{...stamps}})
-  for(const i of [4,-1,'0',1.5,undefined]){
+  for(const i of [4,5]){
+    assert.equal(readArt(guest,i),null)
+    drawings[i]={...art,torso:'#abcdef@65432'+i}
+    stamps[i]=saveArt(i,drawings[i]).stamp
+    assert.equal(saveArt(i,{...drawings[i],hat:false}).stamp,stamps[i])
+    for(const hat of [true,'yes',1,null])assert.equal(saveArt(i,{...art,hat}),null)
+    assert.equal(readArt(guest,i,next),null)
+    assert.deepEqual(readArt(guest,i).art,drawings[i])
+  }
+  assert.equal(new Set(stamps).size,6)
+  assert.deepEqual(sync(guest,name,{_heroArt:true}),{...expected,heroStamps:{...stamps}})
+  for(const i of [6,-1,'0','4',1.5,undefined]){
     assert.equal(saveArt(i,art),null)
     assert.equal(readArt(guest,i),null)
   }
@@ -96,7 +107,7 @@ async function test(){
   assert.deepEqual(drawings.map((_,i)=>readArt(guest,i).art),drawings)
   assert.deepEqual(db.profile(original,'list').slots,[{slot:0,art}])
   assert.deepEqual(db.profile(guest,'list').slots,[])
-  console.log('PASS four shared drawings survive restart, private outfits remain distinct, opt-in stamps and malformed art')
+  console.log('PASS four adventure heroes and two battle looks survive restart, private outfits remain distinct, opt-in stamps and malformed art')
   assert.deepEqual(sync(guest,name),expected)
   assert.deepEqual(stats(original,name,true),result)
   assert.equal(stats(original,'新名字',true).totals.games,0)

@@ -296,9 +296,15 @@ async function test(desk,a,b){
   console.log('PASS inline course picker, 20 thumbnails, selection, patrol counts and preserved nickname')
   if(rules>=10)await holdClaim(a,'star',6)
   await holdClaim(b,'ammo',1)
-  const chooseHero=(p,index)=>p.tap('#runHeroes button[data-hero="'+index+'"]')
+  // A previous selection without a drawing must still gate room creation and joining.
+  const previousHero=(p,index)=>p.evaluate(i=>{
+    // Resolve the edited nickname before restoring its saved selection.
+    $("mpName").blur()
+    mpEnsureName()
+    runHeroes.select(i)
+  },index)
   await both(setupDrawings)
-  await Promise.all([chooseHero(a,1),chooseHero(b,0)])
+  await Promise.all([previousHero(a,1),previousHero(b,0)])
   await tap(a,'runCreate')
   await wait(a,()=>window.pendingDrawing?.index===1&&!RunCrew.connected)
   await a.evaluate(()=>{
@@ -342,7 +348,16 @@ async function test(desk,a,b){
   await both(p=>joinedCard(p,code,'Host','我家',2))
   assert.equal(await b.inputValue('#mpName'),'Guest')
   // 星寶 leads while 跳跳 can still lose lives and enter spectator mode.
-  await Promise.all([chooseHero(a,3),chooseHero(b,2)])
+  // Tapping a card in the waiting room opens the studio for that character.
+  async function confirmHero(p,index){
+    await p.tap('#runHeroes button[data-hero="'+index+'"]')
+    await p.waitForFunction(i=>window.pendingDrawing?.index===i,index)
+    await p.evaluate(()=>{
+      runHeroes.select(window.pendingDrawing.index)
+      window.pendingDrawing=null
+    })
+  }
+  await Promise.all([confirmHero(a,3),confirmHero(b,2)])
   await both(p=>wait(p,()=>[3,2].every((hero,i)=>
     RunCrew.room?.people[i]?.hero===hero&&
     document.querySelectorAll('#runPlayers .runPlayer')[i]?.innerText.includes(window.runHeroes.list[hero].name))))

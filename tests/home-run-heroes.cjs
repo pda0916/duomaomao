@@ -27,6 +27,14 @@ async function check(browser,width,height){
   await p.addInitScript(()=>{
     localStorage.setItem('hideSeekName','測試小白')
     localStorage.setItem('hideSeekMaps.v2',JSON.stringify({selected:'office2'}))
+    // A card opens the editor first. Stand in only for confirmation here,
+    // keeping the actual taps, saved choice and gear checks in this no-GPU test.
+    window.createRunPaintModel=()=>{}
+    window.openRunStudio=({index,next})=>{
+      if(next)throw Error('Expected a saved drawing before launching the course')
+      runHeroes.select(index)
+      window.confirmedHero=index
+    }
     window.WebSocket=class{constructor(){this.readyState=3}close(){}}
     window.NoGpu=class{
       constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}
@@ -50,6 +58,11 @@ async function check(browser,width,height){
     await p.waitForSelector('#runSolo')
   }
   const hero=i=>p.locator('#runHeroes button[data-hero="'+i+'"]')
+  async function choose(i){
+    await p.evaluate(()=>{window.confirmedHero=null})
+    await hero(i).tap()
+    await p.waitForFunction(i=>window.confirmedHero===i,i)
+  }
   async function selected(i){
     await p.waitForSelector('#runHeroes')
     assert.equal(await p.locator('#runHeroes button[data-hero]').count(),names.length)
@@ -63,7 +76,7 @@ async function check(browser,width,height){
     return description
   }
   async function start(i){
-    await hero(i).tap()
+    await choose(i)
     await selected(i)
     await p.tap('#runSolo')
     await p.waitForFunction(()=>window.HomeRun?.active&&G.phase==='play')
@@ -123,7 +136,7 @@ async function check(browser,width,height){
   const skills=new Set()
   for(const [i,name] of names.entries()){
     const button=hero(i)
-    await button.tap()
+    await choose(i)
     const box=await button.boundingBox()
     assert(box.x>=0&&box.x+box.width<=width&&box.y>=0&&box.y+box.height<=height,name+' clipped')
     assert((await button.innerText()).includes(name))
@@ -133,7 +146,7 @@ async function check(browser,width,height){
   await tab(0)
   await p.waitForSelector('#runCreate')
   await selected(3)
-  await hero(1).tap()
+  await choose(1)
   await tab(1)
   await selected(1)
   await p.reload({timeout:45000})

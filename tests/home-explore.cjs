@@ -117,7 +117,7 @@ async function run(){
     })
     assert.deepEqual(state,['menu',false,true])
     console.log('PASS surfaces, patrols, optional hints, contact, respawn, immunity, stomp and retry')
-    await p.tap('#runHeroes button[data-hero="3"]')
+    await p.evaluate(()=>runHeroes.select(3))
     await p.tap('#runTrial')
     await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
     await p.tap('#configBtn')

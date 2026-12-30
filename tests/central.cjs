@@ -233,6 +233,10 @@ async function exercise(host,client,broker){
     await list[0].locator('#gameShelf button[data-game=hide]').tap()
     assert(await list[0].evaluate(()=>homeBattle()&&$('roomGameTitle').textContent==='水槍對戰'))
     await call(0,'fake')
+    if(process.argv.includes('--paint')){
+      await require('./battle-paint-online.cjs')({list,call,check,room:a.room,relay,errors})
+      return
+    }
     if(process.argv.includes('--maps')){
       await call(1,'join',['P1',a.room])
       await check(1,v=>v.connected&&v.mode,'second player')

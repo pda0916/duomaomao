@@ -35,6 +35,9 @@
   font-size:clamp(13px,4vw,16px);background:radial-gradient(ellipse at 50% 30%,var(--shade),#131e3e 115%);
   border:2px solid #ffffff25;text-shadow:0 1px 4px #051131}
 #runStudio .rs-cards svg{width:100%;height:clamp(32px,6.6vh,60px)}
+#runStudio.rs-battle .rs-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+#runStudio.rs-battle .rs-cards button{flex-direction:row;gap:7px;padding:3px 0}
+#runStudio.rs-battle .rs-cards svg{width:36px;height:36px}
 #runStudio .rs-cards button[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 10px var(--shade),0 0 12px #ffd16354;color:var(--gold)}
 #runStudio .rs-cards [data-done=true]::after{content:"✓";position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;color:#092742;background:var(--mint);text-shadow:none;font-size:13px}
 #runStudio .rs-hint{font-size:clamp(13px,3.9vw,17px);color:var(--gold);text-align:center;line-height:1.25}

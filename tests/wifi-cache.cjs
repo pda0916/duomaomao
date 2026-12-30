@@ -328,7 +328,8 @@ async function main() {
       }catch(e){
         console.error("Missing voice",selector,id,errors,await fresh.evaluate(()=>({
           game:$("menuWrap").dataset.homeGame,tab:document.querySelector(".homeGrid").dataset.view,
-          audio:audioCtx?.state,previous:voiceLog.started.slice(-3),visible:!document.hidden
+          audio:audioCtx?.state,previous:voiceLog.started.slice(-3),visible:!document.hidden,
+          dialog:document.querySelector("dialog[open]")?.id,ready:voiceReady(),hint:$("runDraw")?.innerText
         })));
         throw e;
       }
@@ -373,7 +374,9 @@ async function main() {
     }
     assert.deepEqual(await fresh.evaluate(n=>voiceLog.started.slice(n),beforeRun),["menuRunFun","menuRun","menuRunFun"]);
     await expectVoice('#runHeroCards [data-hero="3"]',"menuStar");
+    await fresh.tap("#rsBack");
     await expectVoice('#runHeroCards [data-hero="0"]',"menuWhite");
+    await fresh.tap("#rsBack");
     await expectVoice(tab(2),"menuMaps");
     // Adventure uses numbered courses rather than station IDs. Selecting a
     // course also changes the visible tab; its name must still be heard once.

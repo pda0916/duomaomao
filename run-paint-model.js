@@ -5,26 +5,31 @@
   const white="#ffffff@7f7f7f";
 
   window.createRunPaintModel=function({canvas,index=0,art=null,onChange=()=>{}}){
-    const T=window.THREE, set=makePaintSet(), keys=Object.keys(set), n=set.head.canvas.width;
+    const T=window.THREE, set=makePaintSet(), n=set.head.canvas.width;
+    const battle=index===4||index===5,ghost=index===5;
     resetPaintSet(set);
-    const kid=makeKid({paintSet:set,style:window.myStyle,scale:1});
+    const kid=makeKid({paintSet:set,style:window.myStyle,scale:1,ghost});
     // Keep the hands clear of the torso and expose the inner edges of the boots.
     kid.armL.rotation.z=-.24;
     kid.armR.rotation.z=.24;
     kid.legL.rotation.z=-.065;
     kid.legR.rotation.z=.065;
-    const meshes={head:kid.head.children[0],torso:kid.torso};
+    // Ghost eyes and mouth stay visible. Never route a hit through the robe
+    // to the hidden human limbs, or encode paint for those unused parts.
+    const meshes=ghost?kid.ghostPaint:{head:kid.head.children[0],torso:kid.torso};
+    const keys=Object.keys(ghost?meshes:set);
     for(const key of keys){
       const mesh=meshes[key]??=kid[key].userData.mesh;
-      mesh.material=set[key].material;
+      if(!ghost)mesh.material=set[key].material;
       mesh.userData.paintPart=key;
     }
     const surfaces=Object.values(meshes);
-    const gear=HomeRunArt.heroGear(kid,index);
+    if(ghost)kid.setBattleLook(true);
+    const gear=battle?null:HomeRunArt.heroGear(kid,index);
     const bare=new T.Box3();
     kid.group.updateMatrixWorld(true);
     for(const mesh of surfaces)bare.expandByObject(mesh,true);
-    const dressed=bare.clone().expandByObject(gear,true);
+    const dressed=gear?bare.clone().expandByObject(gear,true):bare;
     let tall;
     const scene=new T.Scene(), pivot=new T.Group();
     pivot.add(kid.group);
@@ -64,6 +69,7 @@
           if(entry.url)p.encodedPaint={version:p.tex.version,url:entry.url};
         }
       }
+      if(ghost&&pending.size)kid.setBattleLook(true);
       pending.clear();
     }
     function render(){
@@ -92,8 +98,8 @@
       frameHero();
     }
     function frameHero(){
-      const hat=live?.hat??!!art?.hat,bounds=hat?dressed:bare;
-      gear.userData.setHat(hat);
+      const hat=!!gear&&(live?.hat??!!art?.hat),bounds=hat?dressed:bare;
+      gear?.userData.setHat(hat);
       kid.group.position.y=-(bounds.max.y+bounds.min.y)/2;
       tall=bounds.max.y-bounds.min.y;
       if(!width||!height)return;
@@ -411,7 +417,8 @@
     resize();
     Promise.all(keys.map(key=>new Promise(resolve=>applyPaintData(set[key],art?.[key],resolve)))).then(()=>{
       if(disposed)return;
-      original={hat:art?.hat===true};
+      if(ghost)kid.setBattleLook(true);
+      original={hat:!!gear&&art?.hat===true};
       for(const key of keys){
         const p=set[key];
         if(p.solid)original[key]={solid:p.solid};
@@ -459,7 +466,7 @@
       undo(){finish();if(cursor>0)restore(states[--cursor]);},
       redo(){finish();if(cursor<states.length-1)restore(states[++cursor]);},
       toggleHat(){
-        if(!ready||disposed)return;
+        if(!gear||!ready||disposed)return;
         finish();
         live={...live,hat:!live.hat};
         frameHero();

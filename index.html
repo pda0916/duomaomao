@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-490" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-491" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-490">
+<meta name="build-version" content="1219-491">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-490","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-491","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-490").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-491").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1511,12 +1511,12 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 <div id="homeWait" role="status">正在啟動遊戲…</div>
 <section class="homePanel" id="runMode" aria-label="小白大冒險" hidden>
   <section id="runHeroes" aria-label="選擇角色" hidden>
+    <div id="runDraw" role="status">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 11-12q3-2 4 1L11 18Zm0 0c-4 0-2 4-5 6 5 1 8 0 9-3Z"/></svg>
+      <span>點角色就能彩繪</span><small></small>
+    </div>
     <div id="runHeroCards"></div>
     <div id="runHeroSkill" role="status" aria-live="polite" aria-atomic="true"></div>
-    <button type="button" id="runDraw" aria-haspopup="dialog">
-      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 11-12q3-2 4 1L11 18Zm0 0c-4 0-2 4-5 6 5 1 8 0 9-3Z"/></svg>
-      <span>彩繪角色</span><small></small>
-    </button>
   </section>
   <div id="runModes" class="soloMode" hidden>
     <button type="button" id="runTrial" hidden><span>1-1　我家　·　橫向試玩</span><strong>開始跑跳　›</strong><small>建議橫拿手機，試玩不影響存檔</small></button>
@@ -1661,6 +1661,26 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div class="lobbyMeta"><p class="mpHint" id="pcHealth" role="status" style="font-size:13px;margin:5px 0;text-align:center">○ 正在連線至伺服器</p></div>
         </div>
+        <div id="battleDraw" role="group" aria-label="水槍對戰角色彩繪" hidden>
+          <button type="button" data-team-art="4" aria-haspopup="dialog">
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <path d="M19 26l-7 10m17-10 7 10M20 36v7m8-7v7" stroke="#9dd5f7" stroke-width="6" stroke-linecap="round"/>
+              <rect x="16" y="21" width="16" height="18" rx="8" fill="url(#lobbyArt-foam)"/>
+              <circle cx="24" cy="15" r="13" fill="url(#lobbyArt-foam)"/>
+              <path d="M19 15v2m10-2v2m-7 3q2 2 4 0" stroke="#26305e" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+            </svg>
+            <span>人隊彩繪<small></small></span>
+          </button>
+          <button type="button" data-team-art="5" aria-haspopup="dialog">
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <path d="M4 40C11 32 3 4 24 4s13 28 20 36q-5 4-10-1-10 11-20 0-6 5-10 1Z" fill="url(#lobbyArt-lav)"/>
+              <path d="M17 19v4m14-4v4m-7 2v2" stroke="#292045" stroke-width="4.7" stroke-linecap="round"/>
+              <path d="M13 27h3m16 0h3" stroke="#ff88aa" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+            <span>鬼隊彩繪<small></small></span>
+          </button>
+          <div role="status" hidden></div>
+        </div>
         <button class="mpBtn" id="mpCreate" type="button">建立房間</button>
         <div id="mpRoomListWrap">
           <div class="roomHeading">
@@ -1686,7 +1706,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-490</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-491</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -2563,12 +2583,22 @@ body.homeTrial #runHUD #runBonus.jumping{left:50%;top:calc(var(--runTop) + 45px)
 #runHeroSkill b{font-weight:900;white-space:nowrap;color:var(--accent)}
 #runHeroCards button small{font-size:11px;margin-top:3px;color:#ffe3af;font-weight:700}
 #runHeroCards button[data-painted="yes"] small{color:#a1ffe2}
-#runDraw{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;
-  border:1px solid #658ac1;border-radius:14px;margin:8px 0 0;padding:7px 12px;background:linear-gradient(105deg,#293867,#263859 65%,#1d4550);
-  font:inherit;font-weight:850;color:#ffdfa2;touch-action:manipulation}
+#runDraw{display:flex;align-items:center;gap:6px;min-height:26px;margin:0 0 10px;
+  font-size:15px;font-weight:850;color:#ffdfa2}
 #runDraw small{font-size:12px;color:#b3f6e8;margin-left:auto}
-#runDraw:active{background:#294961}
 #runDraw svg{flex:none}
+#battleDraw:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+#menuWrap:not([data-home-game="battle"]) #battleDraw{display:none}
+#battleDraw button{--ink:#87f4dc;display:flex;align-items:center;justify-content:center;gap:clamp(4px,1.8vw,10px);
+  min-height:54px;min-width:0;width:100%;margin:0;padding:5px 2px;border:1px solid #468d99;
+  background:linear-gradient(115deg,#194958,#172742);border-radius:14px;box-shadow:inset 0 1px #fff1;
+  font:inherit;font-size:clamp(14px,3.8vw,17px);font-weight:850;text-align:left;line-height:1.3;
+  color:#fff;white-space:nowrap;touch-action:manipulation}
+#battleDraw button[data-team-art="5"]{--ink:#ffbfc7;border-color:#956681;background:linear-gradient(115deg,#543552,#282442)}
+#battleDraw button:active{border-color:var(--ink);filter:brightness(1.2)}
+#battleDraw svg{width:clamp(30px,9vw,42px);filter:drop-shadow(0 2px 3px #0b102686)}
+#battleDraw small{display:block;color:var(--ink);font-size:12px;margin-top:2px}
+#battleDraw [role=status]{grid-column:1/-1;font-size:14px;color:#ffdfa2;text-align:center}
 @media(max-height:610px){#runHeroCards svg{height:40px}#runHeroes{margin-bottom:7px}}
 #runMode header,#runMode .runLine{display:flex;align-items:center;gap:10px}
 #runMode header{justify-content:space-between;margin-bottom:8px}
@@ -13368,6 +13398,28 @@ function resetPaintSet(set){
     setCamoFill(p,ORIGINAL_PAINT);
   }
 }
+function isDefaultBattleArt(art){
+  return !art||Object.keys(paintParts).every(key=>art[key]===ORIGINAL_PAINT);
+}
+// Apply after selecting the team. The shared paint set keeps its own per-part
+// image token, so a reset also invalidates every pending decode from last round.
+function applyBattleArt(kid,set,art){
+  let cloak;
+  if(duel?.fx)for(const fx of duel.fx.values()){
+    if(fx.kid===kid&&fx.translucent){cloak=fx;break}
+  }
+  // A late outfit arriving during invisibility must update the originals and
+  // the temporary transparent copies in the same frame.
+  if(cloak)cloakMaterials(cloak,kid,false);
+  resetPaintSet(set);
+  const active=!isDefaultBattleArt(art);
+  if(active){
+    const surfaces=kid.ghost.visible?kid.ghostPaint:set;
+    for(const key of Object.keys(surfaces))applyPaintData(set[key],art[key]);
+  }
+  kid.setBattleLook(active);
+  if(cloak)cloakMaterials(cloak,kid,true);
+}
 /* 把一套素體塗成保護色：底色加斑塊花紋，顏色來自躲藏點周圍的家具 */
 function paintCamouflage(set, palette){
   var parts=Object.keys(set);
@@ -13559,10 +13611,35 @@ function makeKid(opts){
     var mitt=ball(.091,0xb8eeff,0,-.417,0);mitt.scale.y=1.28;arm.add(mitt);return mitt;
   });
   const paintHead=headBall.material;
+  const ghostPaint={torso:robe,armL:mitts[0],armR:mitts[1]};
+  let paintedHead=false;
+  function setBattleLook(active){
+    if(!paintSet)return;
+    const painted=k=>active&&(paintSet[k].pending||paintSet[k].solid!==ORIGINAL_PAINT);
+    paintedHead=!ghost.visible&&!!painted("head");
+    refreshFace();
+    // The lathe seam crosses the centre of the ghost's face. Keep the same
+    // geometry and waves, but sample the middle of the canvas at the front.
+    const tex=paintSet.torso.tex,offset=active&&ghost.visible ? .5 : 0;
+    if(tex.offset.x!==offset){
+      tex.offset.x=offset;
+      tex.wrapS=offset?THREE.RepeatWrapping:THREE.ClampToEdgeWrapping;
+      tex.needsUpdate=true;
+    }
+    for(const key in ghostPaint){
+      const m=ghostPaint[key].material;
+      const map=ghost.visible&&painted(key)?paintSet[key].tex:null;
+      if(m.map===map)continue;
+      m.map=map;
+      if(key==="torso")m.vertexColors=!map;
+      else m.color.setHex(map?0xffffff:0xb8eeff);
+      m.needsUpdate=true;
+    }
+  }
   function refreshFace(){
     // 隱形期間沿用暫時的半透明材質，等效果結束再換回。
     if(headBall.material!==paintHead&&headBall.material!==smileMaterial)return;
-    headBall.material=cartoonMode&&(opts.menu||duel)?cartoonSmile():paintHead;
+    headBall.material=!paintedHead&&cartoonMode&&(opts.menu||duel)?cartoonSmile():paintHead;
   }
   function fitLook(){
     const st=curStyle,round=cartoonMode;
@@ -13635,7 +13712,7 @@ function makeKid(opts){
     fitLook();
   }
   var kidObj={ group:g, body:body, head:head, torso:torso, armL:armL, armR:armR, legL:legL, legR:legR, tail:tail, ghost:ghost, setGhost:setGhost,
-           style:"U", setStyle:setStyle, fitLook, refreshFace };
+           style:"U", setStyle:setStyle, fitLook, refreshFace, ghostPaint, setBattleLook };
   if(opts.style==="X") setStyle("X"); else if(cartoonMode) fitLook();
   setGhost(!!opts.ghost);
   g.scale.setScalar(s);
@@ -24015,7 +24092,11 @@ const MenuNarration=(()=>{
     if(!id||!audioCtx||!runVoiceEnabled()||!window.GameAssets?.narration?.clips[id])return;
     // Let the actual click handler finish (a room may block navigation).
     // Superseded taps and late decodes must not speak over the next screen.
-    const until=performance.now()+1400,ctx=audioCtx;
+    // Selecting a character now opens a 3D canvas. Start its voice before
+    // WebGL compiles the first frame, keeping normal lobby debounce elsewhere.
+    const hero=el.matches("#runHeroCards [data-hero]");
+    const until=performance.now()+(hero?3500:1400),ctx=audioCtx;
+    if(hero&&audible()){channel.play({id,until});return}
     timer=setTimeout(function announce(){
       if(ctx!==audioCtx||document.hidden||performance.now()>until)return;
       // On a first tap the OS can take longer than the debounce to enable audio.
@@ -25156,6 +25237,7 @@ function resetCommon(){
   $("killAward").hidden=true;
   $("killAward").replaceChildren();
   duelCleanup();
+  if(duel)applyBattleArt(player,paintParts,null);
   duel=null;document.body.classList.remove("fighting");$("battleHUD").hidden=true;
   player.refreshFace();
   if(typeof specClear==="function") specClear();
@@ -25723,15 +25805,13 @@ window.runHeroes=(()=>{
   const buttons=list.map((h,i)=>{
     const button=document.createElement("button");
     button.type="button";button.dataset.hero=i;
+    button.setAttribute("aria-haspopup","dialog");
     button.style.setProperty("--accent",h.accent);button.style.setProperty("--shade",h.shade);
     button.setAttribute("aria-label",h.name+"，"+h.skill+"，"+h.detail);
     button.innerHTML=portrait(h,i)+h.name;
     button.addEventListener("click",()=>{
       if(window.HomeRun?.active||window.RunCrew?.connected&&RunCrew.room?.phase!=="lobby")return;
-      if(window.RunCrew?.connected&&!playerBook.readHeroArt(i)){
-        runStudio.notice("這位角色還沒彩繪，請先離開房間再畫。");return;
-      }
-      select(i);
+      runStudio.edit(null,i);
     });
     cards.append(button);return button;
   });
@@ -25765,11 +25845,28 @@ window.runHeroes=(()=>{
 })();
 // The editor is downloaded with the game, but its WebGL scene only exists while painting.
 window.runStudio=(()=>{
-  const button=$("runDraw"),label=button.querySelector("span"),hint=button.querySelector("small");
-  let opening=false;
+  const label=$("runDraw").querySelector("span"),hint=$("runDraw").querySelector("small");
+  const teams=$("battleDraw"),message=teams.querySelector("[role=status]");
+  let opening=false,session=0;
+  function battlePage(){
+    const view=document.querySelector(".homeGrid").dataset.view;
+    teams.hidden=!homeBattle()||!["0","1"].includes(view);
+    if(teams.hidden)return;
+    const anchor=view==="0"?$("mpCreate"):$("soloLineup");
+    if(teams.nextElementSibling!==anchor)anchor.before(teams);
+    playerBook.refreshHeroArt();
+    update();
+  }
   function update(){
+    if(!teams.hidden){
+      message.hidden=!opening;
+      for(const button of teams.querySelectorAll("[data-team-art]")){
+        const art=playerBook.readHeroArt(Number(button.dataset.teamArt));
+        button.querySelector("small").textContent=isDefaultBattleArt(art)?"預設造型":"已彩繪 ✓";
+      }
+    }
     if($("runHeroes").hidden)return;
-    const selected=runHeroes.index;
+    label.textContent=opening?"準備畫筆…":"點角色就能彩繪";
     let count=0;
     for(const card of $("runHeroCards").children){
       const i=Number(card.dataset.hero),art=playerBook.readHeroArt(i),done=!!art;
@@ -25777,38 +25874,40 @@ window.runStudio=(()=>{
       if(done)count++;
       const h=runHeroes.list[i],status=done?"已彩繪":"待彩繪";
       card.dataset.painted=done?"yes":"no";
-      card.setAttribute("aria-label",[h.name,h.skill,h.detail,status].join("，"));
+      card.setAttribute("aria-label",[h.name,h.skill,h.detail,status,"開啟彩繪"].join("，"));
       let tag=card.querySelector("small");
       if(!tag){tag=document.createElement("small");card.append(tag)}
       tag.textContent=status;
-      if(i===selected)label.textContent=(done?"修改":"彩繪")+"「"+h.name+"」";
     }
     hint.textContent=count+" / 4 已完成";
   }
   let resetHint;
   function notice(text){
     clearTimeout(resetHint);
-    label.textContent=text;
+    if(homeBattle()){message.hidden=false;message.textContent=text}
+    else label.textContent=text;
     hint.textContent="";
     resetHint=setTimeout(update,2500);
   }
-  async function edit(next){
-    if(opening||$("runStudio")?.open||G.phase!=="menu"||!homeAdventure())return;
-    if(window.RunCrew?.connected){notice("離開房間後就能修改造型。");return}
-    if(!requirePlayName(()=>edit(next)))return;
-    const name=runSoloData.name,index=runHeroes.index;
-    opening=true;button.disabled=true;label.textContent="準備畫筆…";
+  async function edit(next,index=runHeroes.index){
+    const battle=index===4||index===5;
+    const allowed=()=>G.phase==="menu"&&(battle?homeBattle()&&!teams.hidden:
+      homeAdventure()&&(!window.RunCrew?.connected||RunCrew.room?.phase==="lobby"));
+    if(opening||$("runStudio")?.open||!allowed())return;
+    if(!requirePlayName(()=>edit(next,index)))return;
+    const name=runSoloData.name,id=++session;
+    opening=true;notice("準備畫筆…");
     let failed=false;
     try{
-      await Promise.all([runScript("home-run-art",window.HomeRunArt),
+      await Promise.all([!battle&&runScript("home-run-art",window.HomeRunArt),
         runScript("run-paint-model",window.createRunPaintModel),runScript("run-studio",window.openRunStudio)]);
-      if(!homeAdventure()||G.phase!=="menu"||window.RunCrew?.connected||runSoloData.name!==name||index!==runHeroes.index)return;
+      if(!allowed()||session!==id||runSoloData.name!==name)return;
       window.openRunStudio({index,name,next});
     }catch(error){
       console.error("Role editor",error);
       failed=true;
     }finally{
-      opening=false;button.disabled=false;
+      opening=false;clearTimeout(resetHint);
       if(failed)notice("無法開啟彩繪，請重試。");else update();
     }
   }
@@ -25817,10 +25916,16 @@ window.runStudio=(()=>{
     edit(next);
     return false;
   }
-  button.onclick=()=>edit();
+  for(const button of teams.querySelectorAll("[data-team-art]"))
+    button.onclick=()=>edit(null,Number(button.dataset.teamArt));
+  function interrupt(){
+    session++;
+    $("runStudio")?.interrupt?.();
+  }
+  document.addEventListener("homegamechange",battlePage);
   document.addEventListener("runherochange",update);
   document.addEventListener("runartchange",update);
-  return {ensure,update,notice};
+  return {ensure,update,edit,battlePage,interrupt};
 })();
 // Both views use the same routes and the same per-nickname unlock checks.
 function drawSoloTree(container,won=runSoloData.records(),current=runSoloData.progress().n){
@@ -25989,7 +26094,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-490";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-491";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -26013,6 +26118,7 @@ function runCatalog(){
 }
 function runPage(i){
   ++openingLevel;
+  runStudio.battlePage();
   if(window.RunCrew?.connected){
     $("runMode").hidden=i!==0;
     return;
@@ -30231,7 +30337,7 @@ function mpLobbyRefresh(){
   mpRenderRoomList();mpChatUpdateState();pcIndicator();mpChatSync();
 }
 function mpSetMenuHidden(hidden){
-  if(hidden){closeRoomNotice();MenuNarration.stop();closeSoloMaps()}
+  if(hidden){runStudio.interrupt();closeRoomNotice();MenuNarration.stop();closeSoloMaps()}
   $("menuWrap").classList.toggle("hidden",hidden);
   if(mpLobbyPaused===hidden)return;
   mpLobbyPaused=hidden;
@@ -31412,7 +31518,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-490）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-491）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -31475,9 +31581,9 @@ const playerBook=(()=>{
       line("p",title+"　"+(m.games?m.games+" 場 · "+m.wins+" 勝 · ":"")+(key==="battle"?"擊殺 "+m.kills+" · 陣亡 "+m.deaths:"完美躲藏 "+m.hides));
     }
   }
-  // Adventure art follows the nickname, even on another device. It must
-  // never inherit a legacy/private outfit slot or upload an untouched hero.
-  const heroes=[0,1,2,3],cachedHeroes=[],parts=["head","torso","armL","armR","legL","legR"];
+  // Nickname drawings: adventure heroes 0–3, water battle human 4 and ghost 5.
+  // Never inherit legacy/private hide-and-seek slots or upload untouched art.
+  const heroes=[0,1,2,3,4,5],cachedHeroes=[],parts=["head","torso","armL","armR","legL","legR"];
   const heroKey=i=>"dm.heroArt.1."+i+"."+runSoloData.name;
   const artChanged=()=>document.dispatchEvent(new Event("runartchange"));
   let lastArtRefresh=0;
@@ -31486,7 +31592,7 @@ const playerBook=(()=>{
     if(cachedHeroes[index]?.raw!==raw){
       let item;
       try{item=JSON.parse(raw)}catch{}
-      cachedHeroes[index]={raw,item:validArt(item?.art)?item:null};
+      cachedHeroes[index]={raw,item:validArt(index,item?.art)?item:null};
     }
     return cachedHeroes[index].item;
   }
@@ -31497,14 +31603,14 @@ const playerBook=(()=>{
       return item?{...item.art}:null;
     }catch{return null}
   }
-  function validArt(art){
-    return art&&Object.keys(art).length===parts.length+(art.hat===true?1:0)&&parts.every(k=>typeof art[k]==="string"&&
+  function validArt(index,art){
+    return art&&Object.keys(art).length===parts.length+(index<4&&art.hat===true?1:0)&&parts.every(k=>typeof art[k]==="string"&&
       art[k].length<=95000&&(SOLID_CAMO.test(art[k])||/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(art[k])))&&
       JSON.stringify(art).length<=360000;
   }
   function saveHeroArt(index,art){
     if(art?.hat===false){art={...art};delete art.hat}
-    if(!runSoloData.name||!heroes.includes(index)||!validArt(art))throw Error("Invalid hero art");
+    if(!runSoloData.name||!heroes.includes(index)||!validArt(index,art))throw Error("Invalid hero art");
     localStorage.setItem(heroKey(index),JSON.stringify({art,pending:true}));
     queue(false,true);
     artChanged();
@@ -31515,15 +31621,25 @@ const playerBook=(()=>{
     queue(false,true);
   }
   async function syncHeroArt(version,name,stamps){
+    let nextRequest=0;
     for(const index of heroes){
       if(version!==revision)return;
       const item=heroSlot(index),upload=item?.pending;
       if(!upload&&(!stamps?.[index]||stamps[index]===item?.stamp))continue;
       // Older servers understand progress but have no drawing storage.
       if(!stamps)return false;
+      // The room directory replenishes four profile requests per second.
+      // Pace only multi-drawing transfers, never the first or a single save.
+      const delay=nextRequest-performance.now();
+      if(delay>0){
+        await new Promise(resolve=>setTimeout(resolve,delay));
+        if(version!==revision)return;
+        if(heroSlot(index)!==item)continue;
+      }
+      nextRequest=performance.now()+260;
       const result=upload?await request("heroSave",name,{index,art:item.art}):await request("heroArt",name,{index});
       if(version!==revision)return;
-      if(result.name!==name||result.index!==index||!result.stamp||!upload&&!validArt(result.art))throw Error("hero art");
+      if(result.name!==name||result.index!==index||!result.stamp||!upload&&!validArt(index,result.art))throw Error("hero art");
       // Ignore an old response if the player painted again while in flight.
       if(heroSlot(index)!==item)continue;
       localStorage.setItem(heroKey(index),JSON.stringify({art:upload?item.art:result.art,stamp:result.stamp}));
@@ -31958,6 +32074,7 @@ async function pcPrepare(s,m){
   $("autoJoinText").textContent="玩家就緒 "+prep.count+" / "+m.total+" 人"+waiting;
   if(prep.started)return;
   prep.started=true;
+  runStudio.interrupt();
   if(mapAllowed(m.map,m.battle))window.MapIntro?.wait(prep,m.map,m.battle?"B":"A");
   $("autoJoinTitle").textContent="正在載入地圖…";
   const current=()=>s===pcSession&&s.prep===prep;
@@ -32736,6 +32853,7 @@ function duelFlushMoves(dt){
   duel.moves.clear();
 }
 function mpSend(msg,priority=false){
+  if(msg.type==="ping"&&G.multi&&duel&&pcSession)msg.artMask=mpBattlePaintMask();
   if(msg.type==="ping"&&G.multi&&!duel&&!mp.isHost){
     msg.rosterRev=mp.rosterKey===mpRosterKey(mp.players)?mp.rosterRev:0;
   }
@@ -33539,6 +33657,47 @@ function mpApplyRemotePaint(id,parts){
     if(Object.hasOwn(r.paintSet,k))applyPaintData(r.paintSet[k],parts[k]);
   }
 }
+// Battle uniforms are fixed for a round. Reuse the room's private paint
+// channel, never the public lobby, movement stream or combat state.
+function mpBattlePaintMask(){
+  let mask=0;
+  for(const p of mp.players)if(mpValidSlot(p.slot)&&mp.remotes[p.id]?.battleArt)mask|=1<<p.slot;
+  return mask;
+}
+function mpSendBattlePaint(){
+  if(!duel||!G.multi||!pcSession||mp.isHost||mp.soloBattle||!duel.localArt||mp.phase==="end")return;
+  const now=performance.now();
+  if(now<(duel.artRetryAt||0)||mpPaintDelay(now)>0)return;
+  duel.artRetryAt=now+3000;
+  mpSend({type:"paint",round:mp.lastStart.round,battleRole:mpIsSeekerId(mp.myId)?5:4,parts:duel.localArt});
+}
+function mpAcceptBattlePaint(id,msg){
+  if(!duel||!G.multi||mp.transport!=="central"||!mp.lastStart?.round||msg.round!==mp.lastStart.round||
+     id===mp.myId||!mp.players.some(p=>p.id===id&&!p.bot)||msg.battleRole!==(mpIsSeekerId(id)?5:4))return;
+  const r=mp.remotes[id],art=msg.parts;
+  if(!r||r.battleArt||!art||typeof art!=="object"||Object.keys(art).length!==6||
+     !Object.keys(r.paintSet).every(k=>typeof art[k]==="string"&&art[k].length<=95000&&
+       (SOLID_CAMO.test(art[k])||/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(art[k])))||
+     JSON.stringify(art).length>360000)return;
+  // Keep the exact snapshot for reconnects. Never decode textures on the
+  // headless server or accept a second upload for the same player this round.
+  r.battleArt={type:"paint",round:msg.round,from:id,battleRole:msg.battleRole,parts:art};
+  if(mp.isHost)mpBroadcast(r.battleArt,id);
+  else applyBattleArt(r.kid,r.paintSet,art);
+}
+function mpRepairBattlePaint(id,mask){
+  const r=mp.remotes[id],now=performance.now();
+  if(!r||now<(r.artRepairAt||0))return;
+  // One missing uniform per heartbeat, rather than a potentially multi-MB
+  // start packet. A client can miss the first broadcast while loading a map.
+  for(const p of mp.players){
+    const packet=mp.remotes[p.id]?.battleArt;
+    if(!packet||p.id===id||!mpValidSlot(p.slot)||(mask&(1<<p.slot)))continue;
+    r.artRepairAt=now+1400;
+    mpDirect(id,packet);
+    break;
+  }
+}
 function mpHostHandle(msg,fromId){
   if(duel&&msg.type==="state"){
     if(msg.packed)duel.packed.add(fromId);else duel.packed.delete(fromId);
@@ -33546,10 +33705,14 @@ function mpHostHandle(msg,fromId){
   if(msg.type==="battleThrow"){if(!mp.botStates[fromId]&&mp.players.some(p=>p.id===fromId&&!p.bot))hostGrenade(fromId,msg);return;}
   if(msg.type==="battleSwing"){if(!mp.botStates[fromId])duelStrike(fromId,msg);return;}
   if(duel&&["foundClaim","whistle","swing"].includes(msg.type))return;
-  if(duel&&msg.type==="paint")return;
+  if(msg.type==="paint"&&(duel||msg.battleRole!==undefined)){mpAcceptBattlePaint(fromId,msg);return;}
   if(msg.type==="ping"){
+    const art=duel&&mp.transport==="central"&&msg.round===mp.lastStart?.round&&
+      Number.isInteger(msg.artMask)&&msg.artMask>=0&&msg.artMask<=255;
     if(isFinite(msg.t0)) mpDirect(fromId,{ type:"clockPong", t0:msg.t0,
-      hostNow:mpHostNow(), hostId:mp.myId, hostEpoch:mp.hostEpoch||0 });
+      hostNow:mpHostNow(), hostId:mp.myId, hostEpoch:mp.hostEpoch||0,
+      ...(art?{artRound:msg.round,artReceived:!!mp.remotes[fromId]?.battleArt}:{}) });
+    if(art)mpRepairBattlePaint(fromId,msg.artMask);
     if(!duel&&G.multi&&mp.isHost&&mp.rosterRev&&msg.rosterRev!==mp.rosterRev&&
        (mp.phase==="hidePhase"||mp.phase==="seekPhase")&&
        mp.players.some(p=>p.id===fromId&&!p.bot))mpDirect(fromId,mpRosterTimer(true));
@@ -33693,6 +33856,7 @@ function mpDispatch(msg,fromId){
   if(msg.type==="battleState"){if(!mp.isHost&&(!fromId||fromId===mp.hostId))duelReceive(msg);return;}
   if(msg.type==="clockPong"){
     mpOnClockPong(msg,fromId);
+    if(duel&&fromId===mp.hostId&&msg.artRound===mp.lastStart?.round&&msg.artReceived===false)mpSendBattlePaint();
   }else if(msg.type==="welcome"){
     mp.battle=!!msg.battle;
     adoptHomeGame(mp.battle);
@@ -33806,6 +33970,10 @@ function mpDispatch(msg,fromId){
   }else if(msg.type==="state"){
     if(msg.from&&msg.from!==mp.myId) mpApplyState(msg.from,msg);
   }else if(msg.type==="paint"){
+    if(msg.battleRole!==undefined){
+      if(!mp.isHost&&fromId===mp.hostId)mpAcceptBattlePaint(msg.from,msg);
+      return;
+    }
     if(msg.from&&msg.from!==mp.myId) mpApplyRemotePaint(msg.from,msg.parts);
   }else if(msg.type==="whistle"){
     if(msg.from!==mp.myId) hearWhistle(msg.from,msg.x,msg.z);
@@ -36296,6 +36464,7 @@ function duelBegin(msg){
   G.mpFound=duel.hp[mp.myId]===0;G.hiddenSpot=null;G.pose=0;
   player.refreshFace();
   playerHand.visible=true;player.swingT=0;player.setGhost(mpIsSeekerId(mp.myId));
+  applyBattleArt(player,paintParts,playerBook.readHeroArt(mpIsSeekerId(mp.myId)?5:4));
   for(const p of mp.players){
     let r=mp.remotes[p.id];if(!r)continue;
     r.kid.refreshFace();
@@ -37022,7 +37191,16 @@ function mpStartGame(msg){
   if(restore&&restore.rejoin) mp.rejoinAt=Date.now();
   mpSaveSession();
   if(!mp.soloBattle&&!(mp.isHost&&mp.transport==="central"))sendPlayerMotion();
-  if(duel)return;
+  if(duel){
+    if(pcSession&&!mp.isHost&&!mp.soloBattle){
+      const art=playerBook.readHeroArt(mpIsSeekerId(mp.myId)?5:4);
+      if(art&&!isDefaultBattleArt(art)){
+        duel.localArt=art;
+        mpSendBattlePaint();
+      }
+    }
+    return;
+  }
   if(msg.paints){
     Object.keys(msg.paints).forEach(function(pid){
       if(pid!==mp.myId&&msg.paints[pid]) mpApplyRemotePaint(pid,msg.paints[pid]);
@@ -39241,17 +39419,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-490" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-490" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-490" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-490" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-490">
-<link data-boot-src="run-studio.css?v=1219-490">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-490" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-490" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-490" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-491" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-491" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-491" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-491" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-491">
+<link data-boot-src="run-studio.css?v=1219-491">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-491" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-491" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-491" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-490" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-491" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -39260,7 +39438,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-490";
+  var BUILD="1219-491";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

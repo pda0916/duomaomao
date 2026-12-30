@@ -22,7 +22,7 @@ function namedRecords(db,serializeArt){
   db.exec('BEGIN IMMEDIATE')
   try{
     db.exec('CREATE TABLE IF NOT EXISTS named_progress(name TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID')
-    // Shared adventure drawings are neither private hide-and-seek outfits
+    // Shared adventure and battle drawings are neither private hide-and-seek outfits
     // nor exported scores. Keep them out of the progress JSON and mirror.
     db.exec('CREATE TABLE IF NOT EXISTS named_hero_art(name TEXT,hero INTEGER,stamp TEXT NOT NULL,art TEXT NOT NULL,'+
       'PRIMARY KEY(name,hero)) WITHOUT ROWID')
@@ -127,8 +127,11 @@ function namedRecords(db,serializeArt){
       }
       if(op==='heroSave'||op==='heroArt'){
         const index=art?.index
-        if(!bounded(index,3))return null
+        // The adventure hero indices remain unchanged. The two battle looks
+        // occupy their own slots and do not have adventure headgear.
+        if(!bounded(index,5))return null
         if(op==='heroSave'){
+          if(index>=4&&art.art?.hat===true)return null
           const json=serializeArt(art.art,{hero:true})
           if(!json)return null
           const stamp=crypto.createHash('sha256').update(json).digest('base64url')

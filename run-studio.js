@@ -67,18 +67,26 @@
   const tools={fill:"填色",brush:"畫筆",sticker:"貼紙",rotate:"旋轉"};
   const hints={fill:"選好顏色，點一下角色就能上色",brush:"在身上畫畫，轉個身也能畫背面",erase:"滑過要擦掉的地方",sticker:"點身體貼上，再拖曳或雙指縮放",rotate:"滑動角色轉一圈，看看你的作品"};
   const parts=[["頭部","head"],["身體","torso"],["雙手","armL","armR"],["雙腳","legL","legR"]];
+  const ghostParts=[["幽靈身體","torso"],["左手","armL"],["右手","armR"]];
+  const teams=[{name:"人隊",shade:"#247b77"},{name:"鬼隊",shade:"#87476c"}];
+  // A host can start a round while a guest is painting. Keep interrupted work
+  // in this tab only, separate from the last saved design seen by teammates.
+  const interrupted=new Map();
   function names(items,attr){
     return Object.entries(items).map(([key,title])=>'<button type="button" data-'+attr+'="'+key+'">'+(paths[key]?icon(key):"")+title+'</button>').join("");
   }
   window.openRunStudio=function({index,name,next}){
+    const battle=index===4||index===5,base=battle?4:0,roles=battle?teams:runHeroes.list;
+    const role=i=>roles[i-base];
     const root=document.createElement("dialog");
     root.id="runStudio";
+    if(battle)root.className="rs-battle";
     root.setAttribute("aria-labelledby","rsTitle");
     root.innerHTML=`
       <div class="rs-page">
         <div class="rs-top">
           <button id="rsBack" aria-label="返回選角">${icon("back")}</button>
-          <h2 id="rsTitle">角色彩繪</h2>
+          <h2 id="rsTitle">${battle?"對戰彩繪":"角色彩繪"}</h2>
           <button id="rsUndo" aria-label="復原" disabled>${icon("undo")}</button>
           <button id="rsRedo" aria-label="取消復原" disabled>${icon("redo")}</button>
         </div>
@@ -96,7 +104,7 @@
             <div class="rs-colors" role="group" aria-label="調色盤">
               <label><input type="color" aria-label="自訂顏色" value="#9955bb"></label>
             </div>
-            <div class="rs-row rs-zones">${names(parts.map(p=>p[0]),"part")}</div>
+            <div class="rs-row rs-zones"></div>
             <div class="rs-row rs-brush" hidden>
               <button id="rsEraser">${icon("erase")}橡皮擦</button>
               <i></i><input type="range" min="2" max="36" value="9" aria-label="筆刷大小"><i></i>
@@ -112,7 +120,7 @@
       </div>`;
     const find=q=>root.querySelector(q),all=q=>root.querySelectorAll(q);
     const page=find(".rs-page"),notice=find(".rs-alert"),hint=find(".rs-hint"),save=find("#rsSave");
-    let hero=index,model,state,source,tool="fill",color=colors[4][1],stamp=0,view;
+    let hero=index,model,state,source,tool="fill",color=colors[4][1],stamp=0,view,draft;
     const same=(a,b)=>a===b||!!a&&!!b&&!!a.hat===!!b.hat&&Object.keys(paintParts).every(key=>a[key]===b[key]);
     function ask(text,action,ok,cancel="繼續畫"){
       const prev=document.activeElement;
@@ -128,9 +136,15 @@
       document.removeEventListener("runartchange",refresh);
       model?.dispose();root.close();root.remove();
     }
+    root.interrupt=()=>{
+      if(state?.ready&&(state.dirty||draft)&&name===runSoloData.name){
+        try{interrupted.set(hero,{name,source,art:model.snapshot()})}catch{}
+      }
+      leave();
+    };
     function discard(fn){
-      if(!state?.dirty)return fn();
-      ask("這次的修改還沒儲存，要放棄嗎？","放棄修改",fn);
+      if(!state?.dirty&&!draft)return fn();
+      ask("這次的修改還沒儲存，要放棄嗎？","放棄修改",()=>{interrupted.delete(hero);fn()});
     }
     function back(){discard(leave)}
     root.oncancel=e=>{
@@ -146,14 +160,17 @@
       }
     };
     find("#rsBack").onclick=back;
+    find("#rsHat").hidden=battle;
     find("#rsHat").onclick=()=>model.toggleHat();
     find("#rsFlip").onclick=()=>model.face(!state?.back);
-    find("#rsClear").onclick=()=>ask("要清空"+runHeroes.list[hero].name+"的彩繪嗎？\n儲存前都可以復原。","清空",()=>model.clear());
+    find("#rsClear").onclick=()=>ask("要清空"+role(hero).name+"的彩繪嗎？\n儲存前都可以復原。","清空",()=>model.clear());
     find("#rsUndo").onclick=()=>model.undo();
     find("#rsRedo").onclick=()=>model.redo();
-    const chips=runHeroes.list.map((h,i)=>{
+    const chips=roles.map((h,k)=>{
+      const i=base+k;
       const b=document.createElement("button");
-      b.innerHTML=runHeroes.portrait(i,"studio")+h.name;
+      if(battle)b.append(document.querySelector('#battleDraw [data-team-art="'+i+'"] svg').cloneNode(true),h.name);
+      else b.innerHTML=runHeroes.portrait(i,"studio")+h.name;
       b.style.setProperty("--shade",h.shade);
       b.onclick=()=>{if(hero!==i)discard(()=>load(i))};
       find(".rs-cards").append(b);
@@ -183,7 +200,6 @@
     }
     size.oninput=()=>configure();
     for(const b of all("[data-tool]"))b.onclick=()=>{tool=b.dataset.tool;configure()};
-    for(const b of all("[data-part]"))b.onclick=()=>model.fill(parts[b.dataset.part].slice(1));
     for(const b of all("[data-turn]"))b.onclick=()=>{
       const dir=Number(b.dataset.turn);
       if(dir)model.turn(dir*Math.PI/4);else model.face(false);
@@ -204,7 +220,8 @@
     }
     function change(status){
       state=status;
-      save.disabled=!status.ready||!status.hasPaint;
+      const changed=status.dirty||!!draft;
+      save.disabled=!status.ready||(!battle&&!status.hasPaint);
       find("#rsUndo").disabled=!status.canUndo;
       find("#rsRedo").disabled=!status.canRedo;
       find("#rsClear").disabled=!status.hasPaint;
@@ -212,32 +229,40 @@
       hat.disabled=!status.ready;
       hat.textContent=status.hat?"拿下頭飾":"戴上頭飾";
       hat.setAttribute("aria-pressed",!!status.hat);
-      for(const layer of chips[hero].querySelectorAll(".heroHat"))layer.setAttribute("visibility",status.hat?"visible":"hidden");
+      for(const layer of chips[hero-base].querySelectorAll(".heroHat"))layer.setAttribute("visibility",status.hat?"visible":"hidden");
       find("#rsFlip span").textContent=status.back?"正面":"背面";
-      save.innerHTML=save.disabled?"先替"+runHeroes.list[hero].name+"畫上顏色":icon("ok")+
-        (next?"儲存並出發":status.dirty?"儲存造型":"使用這個造型");
+      const action=battle?(!changed?"完成":status.hasPaint?"儲存"+role(hero).name+"造型":"恢復預設造型"):
+        (next?"儲存並出發":changed?"儲存造型":"使用這個造型");
+      save.innerHTML=!status.ready?"準備畫筆…":save.disabled?"先替"+role(hero).name+"畫上顏色":icon("ok")+action;
     }
     function badges(){
-      chips.forEach((b,i)=>{
+      chips.forEach((b,k)=>{
+        const i=base+k;
         b.setAttribute("aria-pressed",i===hero);
         const saved=playerBook.readHeroArt(i);
-        b.dataset.done=String(!!saved);
+        b.dataset.done=String(battle?!isDefaultBattleArt(saved):!!saved);
         if(i!==hero)for(const layer of b.querySelectorAll(".heroHat"))layer.setAttribute("visibility",saved?.hat?"visible":"hidden");
-        b.setAttribute("aria-label",runHeroes.list[i].name+(b.dataset.done==="true"?"，已彩繪":"，待彩繪"));
+        b.setAttribute("aria-label",role(i).name+(b.dataset.done==="true"?"，已彩繪":battle?"，預設造型":"，待彩繪"));
       });
     }
     function load(i){
       model?.dispose();model=null;view?.remove();
       hero=i;badges();
-      source=playerBook.readHeroArt(i);
+      draft=interrupted.get(i);
+      if(draft?.name!==name)draft=null;
+      source=draft?draft.source:playerBook.readHeroArt(i);
+      const zones=i===5?ghostParts:parts;
+      find(".rs-zones").innerHTML=names(zones.map(p=>p[0]),"part");
+      for(const b of all("[data-part]"))b.onclick=()=>model.fill(zones[b.dataset.part].slice(1));
       view=document.createElement("canvas");
       view.className="rs-view";
-      view.setAttribute("aria-label",runHeroes.list[i].name+"的立體畫布");
+      view.setAttribute("aria-label",role(i).name+"的立體畫布");
       find(".rs-stage").insertBefore(view,find("#rsHat"));
       change({ready:false,hasPaint:false});
       try{
-        model=createRunPaintModel({canvas:view,index:i,art:source,onChange:change});
+        model=createRunPaintModel({canvas:view,index:i,art:draft?.art||source,onChange:change});
         configure();
+        if(draft)hint.textContent="已接續上一場前還沒畫完的造型";
       }catch(err){
         console.error("Editor preview",err);
         ask("暫時無法顯示角色，請重新開啟彩繪。","返回選角",leave,"");
@@ -247,19 +272,20 @@
       if(name!==runSoloData.name){leave();return}
       badges();
       // A fresh phone may finish downloading this design while the editor is open.
-      if(!state?.dirty&&!same(source,playerBook.readHeroArt(hero)))load(hero);
+      if(!draft&&!state?.dirty&&!same(source,playerBook.readHeroArt(hero)))load(hero);
     }
     function commit(){
-      if(!state?.ready||!state.hasPaint||runSoloData.name!==name)return;
-      if(state.dirty){
+      if(!state?.ready||(!battle&&!state.hasPaint)||runSoloData.name!==name)return;
+      if(state.dirty||draft){
         try{playerBook.saveHeroArt(hero,model.snapshot())}
         catch(err){
           ask("未能儲存造型。請檢查瀏覽器的儲存空間後再試。","繼續畫",()=>{},"");
           return;
         }
       }
+      interrupted.delete(hero);
       leave();
-      runHeroes.select(hero);
+      if(!battle)runHeroes.select(hero);
       next?.();
     }
     save.onclick=()=>{

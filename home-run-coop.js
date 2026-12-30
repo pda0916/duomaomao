@@ -613,6 +613,7 @@
     else if(m.type==="out")gone(m.id);
   }
   function prepare(m){
+    window.runStudio?.interrupt?.();
     queuedRound=null;
     settled=0;
     $("runLoadingName").textContent="1-"+m.level+"　"+HomeRun.courseNames()[m.level-1];

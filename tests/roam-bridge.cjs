@@ -40,7 +40,7 @@ async function run(){
     })
     await p.goto(base+'index.html?roam=1')
     await p.waitForFunction(()=>window.gameReady)
-    await p.tap('#runHeroes button[data-hero="3"]') // Patrol timing must not alter the walk.
+    await p.evaluate(()=>runHeroes.select(3)) // Patrol timing must not alter the walk.
     await p.tap('#runSolo')
     await p.waitForFunction(()=>window.HomeRun?.exploring)
     for(const sample of [
