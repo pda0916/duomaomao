@@ -34,7 +34,7 @@ function controls(){
     return state()
   }
   return {
-    draw,coverage,
+    draw,coverage,scale:()=>paintBrushScale,
     solo(){selectMap('home');startHide();mobileHud();return state()},
     menu(){goMenu()},
     open(){
@@ -70,13 +70,12 @@ function controls(){
 }
 async function scenario({a,b,send,pages,epoch}){
   const white={white:6,clean:true},painted={white:0,clean:true}
-  const sizes=['Small','Medium','Big']
-  const tip=pages[0].locator('#paintTipBtn'),options=pages[0].locator('#paintTipOptions')
-  const button=size=>pages[0].locator('#paint'+size+'Btn')
+  const sizes=[.4,1.2,2.4]
+  const slider=pages[0].locator('#paintSize')
   const selected=async chosen=>{
-    assert.equal(await tip.getAttribute('aria-expanded'),'false')
-    assert(await options.isHidden())
-    for(const size of sizes)assert.equal(await button(size).getAttribute('aria-pressed'),String(size===chosen))
+    assert(await slider.isVisible())
+    assert.equal(Number(await slider.inputValue()),chosen)
+    assert.equal(await a('scale'),chosen)
   }
   const checkSizes=async (client,last=2)=>{
     const pixels=await client('coverage')
@@ -90,14 +89,12 @@ async function scenario({a,b,send,pages,epoch}){
   }
   async function exercise(multi){
     assert(await a('open'))
-    await selected('Medium')
+    await selected(1.2)
     if(multi)await send(a,b)
     for(const [index,size] of sizes.entries()){
       const view=await a('view'),pixels=await a('coverage')
-      await tip.tap({timeout:5000})
-      assert.equal(await tip.getAttribute('aria-expanded'),'true')
-      assert(await options.isVisible())
-      await button(size).tap({timeout:5000})
+      if(index===1)await slider.fill(String(size))
+      else await slider.press(index===0?'Home':'End')
       await selected(size)
       assert.deepEqual(await a('coverage'),pixels)
       assert.deepEqual(await a('view'),view)
@@ -113,7 +110,7 @@ async function scenario({a,b,send,pages,epoch}){
     }
     await pages[0].locator('#paintDoneBtn').tap({timeout:5000})
     await pages[0].locator('#btnDrawMain').tap({timeout:5000})
-    await selected('Big')
+    await selected(2.4)
     assert.deepEqual(await a('move'),painted)
     await checkSizes(a)
   }

@@ -13,7 +13,7 @@ function controls(){
       camYaw=0;eyeSm=eyeTilt=-.37;G.hideDistTarget=1.8
       return view()
     },
-    view,
+    view,zoomOut(){zoomBy(16)},
     pose({n,style,yaw=0,wall=false}){
       applyMyStyle(style)
       G.pose=n;camYaw=yaw;G.climb=player.climbing=wall
@@ -65,7 +65,8 @@ function controls(){
       animateKid(kid,false,0,2,0,1)
       if(!remote){
         resetPaintSet(set)
-        selectPaintTip($('paintBigBtn'))
+        $('paintSize').value=$('paintSize').max
+        $('paintSize').dispatchEvent(new Event('input',{bubbles:true}))
         selectPaintColor('#ef2030',null,true)
         for(const m of surfaces)stampHit(front(m))
         if(G.multi){mpPaintAcc=-Infinity;mpSendPaint()}
@@ -144,10 +145,17 @@ async function scenario({a,b,send,pages,epoch}){
     }
     await a('pose',{n:2,style:'U'})
     const near=await a('frame')
-    await tap('paintZoomResetBtn')
+    assert(await p.locator('#paintZoomResetBtn').isHidden())
+    assert(await p.locator('#paintZoomInBtn').isHidden())
+    // Drive the pinch/wheel path. Close and reopen the palette to frame the
+    // character again without relying on the hidden camera shortcuts.
+    await a('zoomOut')
     const far=await a('frame')
+    assert.equal((await a('view'))[2],4.5)
     assert(far.bottom-far.top<(near.bottom-near.top)*.5)
-    await tap('paintZoomInBtn')
+    await tap('paintDoneBtn')
+    assert.deepEqual(await a('view'),initial)
+    await tap('btnDrawMain')
     const zoom=await a('frame')
     check(zoom)
     assert(Math.abs(near.top-zoom.top)<1)

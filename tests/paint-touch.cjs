@@ -15,6 +15,10 @@ function controls(){
       playerPos.set(0,0,0)
       player.group.position.copy(playerPos)
       hideHere();mobileHud()
+      // An existing private outfit must survive even with the UI hidden.
+      const art=Object.fromEntries(Object.keys(paintParts).map(k=>[k,'#336699@7f7f7f']))
+      localStorage.setItem('dm.outfits.1'+runSoloData.suffix(),JSON.stringify({0:{art}}))
+      return playerBook.readSlots()
     },
     aim(){
       followView(2)
@@ -26,6 +30,7 @@ function controls(){
       throw Error('No visible character surface')
     },
     events:()=>touches.splice(0),
+    size:()=>paintBrushScale,
     background({time,tint,shift=0}){
       // A known backdrop just behind the character. Don't rely on room lighting or weather.
       camera.position.x+=shift
@@ -68,13 +73,44 @@ async function scenario({a,b,send,pages,epoch}){
   const page=pages[0],cdp=await page.context().newCDPSession(page)
   const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
   const tap=id=>page.locator('#'+id).tap({timeout:5000})
-  const checkTip=async(label,open)=>{
-    assert.equal(await page.locator('#paintTipLabel').innerText(),label)
-    assert.equal(await page.locator('#paintTipBtn').getAttribute('aria-expanded'),String(open))
-    assert.equal(await page.locator('#paintTipOptions').isVisible(),open)
-    assert.equal(await page.locator('#paintTipOptions [aria-pressed="true"]').textContent(),label)
-    const diameter=await page.locator('#paintTipBtn').evaluate(b=>getComputedStyle(b,'::before').width)
-    assert.equal(diameter,{'小':'4px','中':'10px','大':'20px'}[label])
+  const slider=page.locator('#paintTipPicker input#paintSize[type=range]')
+  const size=async()=>{
+    const value=Number(await slider.inputValue())
+    assert.equal(await a('size'),value,'the brush must follow the slider before release')
+    return value
+  }
+  async function dragSize(){
+    const {x,y,width,height}=await slider.boundingBox()
+    const point=t=>({id:1,x:x+width*t,y:y+height/2})
+    const before=await a('state'),ink=await a('pixels')
+    await touch('touchStart',point(((await size())-.4)/2))
+    for(const t of [.3,.15,.01])await touch('touchMove',point(t))
+    assert.equal(await size(),.4)
+    await touch('touchMove',point(.28))
+    const fine=await size()
+    await touch('touchMove',point(.72))
+    const broad=await size()
+    assert(fine>.4&&fine<1.2&&broad>1.2&&broad<2.4,JSON.stringify({width,fine,broad}))
+    await touch('touchMove',point(.99))
+    assert.equal(await size(),2.4)
+    await touch('touchMove',point(.5))
+    assert(Math.abs((await size())-1.4)<=.06)
+    await touch('touchMove',point(.01))
+    await touch('touchEnd')
+    assert.equal(await size(),.4)
+    await slider.focus()
+    await page.keyboard.down('ArrowRight')
+    assert.equal(await size(),.45)
+    assert(!await page.evaluate(()=>keys.arrowright),'changing brush size must not also turn the player')
+    await page.keyboard.up('ArrowRight')
+    await slider.press('ArrowLeft')
+    assert.equal(await size(),.4)
+    await slider.press('End')
+    assert.equal(await size(),2.4)
+    await slider.press('Home')
+    assert.equal(await size(),.4)
+    assert.equal(await a('pixels'),ink,'adjusting brush size must not add any marks')
+    assert.deepEqual(await a('state'),before,'size controls must not scroll, turn, move or zoom')
   }
   for(const solo of [true,false]){
     if(!solo){
@@ -83,10 +119,16 @@ async function scenario({a,b,send,pages,epoch}){
       await a('setup',{...config,host:true})
       await send(a,b);await send(b,a)
     }
-    await a('prepare',solo)
+    const saved=await a('prepare',solo)
+    assert.equal(saved[0].art.head,'#336699@7f7f7f')
     await tap('btnDrawMain')
-    await checkTip('中',false)
+    assert.equal(await size(),1.2)
+    assert.deepEqual(await slider.evaluate(s=>[+s.min,+s.max,+s.step]),[.4,2.4,.05])
     const start=await a('aim')
+    if(solo&&process.env.BRUSH_SHOT){
+      await page.evaluate(()=>renderer.render(scene,camera))
+      await page.screenshot({path:process.env.BRUSH_SHOT})
+    }
     const sample=(time,tint,shift)=>a('background',{time,tint,shift})
     const {ink,...firstColor}=await sample(100,'#ac6874')
     assert.match(ink,/^#[0-9a-f]{6}$/)
@@ -149,83 +191,37 @@ async function scenario({a,b,send,pages,epoch}){
     assert.deepEqual(zoomed.view,init.view)
     await touch('touchEnd')
     assert((await a('state')).idle)
-    const painted=await a('pixels'),unchanged=await a('state')
-    for(const [id,label] of [['paintBigBtn','大'],['paintMediumBtn','中'],['paintSmallBtn','小'],['paintSmallBtn','小']]){
-      await tap('paintTipBtn')
-      await tap(id)
-      await checkTip(label,false)
-      assert.equal(await a('pixels'),painted)
-      assert.deepEqual(await a('state'),unchanged)
-    }
-    await tap('paintTipBtn')
-    await tap('paintTipBtn')
-    await checkTip('小',false)
-    await tap('paintTipBtn')
-    await tap('paintZoomResetBtn')
-    await checkTip('小',false)
-    await tap('paintZoomInBtn')
-    assert.equal((await a('state')).zoom,init.zoom)
+    const painted=await a('pixels')
     for(const [width,height] of [[320,480],[360,552],[390,800]]){
       await page.setViewportSize({width,height})
-      const row=await page.locator('#paintActionRow > button:visible,#paintTipPicker button:visible').evaluateAll(buttons=>buttons.map(b=>{
-        // Measure the layout box before the temporary :active tap animation.
-        const origin=b.offsetParent.getBoundingClientRect()
-        const x=origin.x+b.offsetLeft,y=origin.y+b.offsetTop,width=b.offsetWidth,height=b.offsetHeight
+      for(const id of ['paintZoomInBtn','paintZoomResetBtn','myPaintBtn','myPaintMenu']){
+        const el=page.locator('#'+id)
+        assert.equal(await el.count(),1)
+        assert(await el.isHidden(),id+' must stay hidden')
+      }
+      const row=await page.locator('#paintActionRow :is(button,input):visible').evaluateAll(buttons=>buttons.map(b=>{
+        const {x,y,width,height}=b.getBoundingClientRect()
         return {x,y,width,height,fits:b.scrollWidth<=b.clientWidth,
           reachable:b.contains(document.elementFromPoint(x+width/2,y+height/2))}
       }))
-      assert.equal(row.length,4)
+      assert.equal(row.length,2)
       for(const [i,r] of row.entries()){
         assert(r.fits&&r.reachable&&r.width>=44&&r.height>=44,JSON.stringify({width,i,r}))
-        assert(r.y===row[0].y&&r.x>=0&&r.x+r.width<=width)
+        assert(Math.abs(r.y+r.height/2-row[0].y-row[0].height/2)<2&&r.x>=0&&r.x+r.width<=width)
         if(i)assert(r.x>=row[i-1].x+row[i-1].width)
       }
-      await tap('myPaintBtn')
-      const menu=page.locator('#myPaintMenu')
-      assert.equal(await menu.locator('button').count(),9)
-      assert(await menu.locator('button').evaluateAll(bs=>bs.every(b=>{
-        const r=b.getBoundingClientRect()
-        return r.width>=44&&r.height>=44&&r.bottom<=innerHeight&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
-      })))
-      await tap('myPaintBtn')
       const bar=page.locator('#paintActionRow'),box=await bar.boundingBox()
-      await tap('paintTipBtn')
-      await checkTip('小',true)
+      await dragSize()
       assert.deepEqual(await bar.boundingBox(),box)
-      // Check the resting targets after the press feedback, including the larger dot.
-      await page.locator('#paintTipOptions button:active').waitFor({state:'detached',timeout:2000})
-      const choices=await page.locator('#paintTipOptions button').evaluateAll(buttons=>buttons.map(b=>{
-        const r=b.getBoundingClientRect()
-        const fits=b.scrollWidth<=b.clientWidth&&r.width>=44&&r.height>=44&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth
-        const reachable=b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
-        return [b.textContent,getComputedStyle(b,'::before').width,fits,reachable]
-      }))
-      assert.deepEqual(choices,[['大','20px',true,true],['中','10px',true,true],['小','4px',true,true]])
-      await page.keyboard.press('Escape')
-      await checkTip('小',false)
       assert(await page.locator('#options').isHidden())
     }
-    await tap('paintTipBtn')
     await tap('paintDoneBtn')
     await tap('btnDrawMain')
     assert.equal((await a('state')).scroll,0)
     assert.equal(await page.locator('#autoPaintColor.sel').count(),1)
-    await checkTip('小',false)
+    assert.equal(await size(),.4)
     assert.equal(await a('pixels'),painted)
-    await tap('myPaintBtn')
-    const preset=page.locator('#myPaintMenu div').first()
-    await preset.locator('button').nth(0).tap()
-    if(await preset.isVisible())await preset.locator('button').nth(0).tap()
-    assert(await page.evaluate(()=>!!JSON.parse(localStorage.getItem('dm.outfits.1'))[0].art.head))
-    await tap('myPaintBtn')
-    await preset.locator('button').nth(1).tap()
-    await page.waitForFunction(()=>document.getElementById('myPaintMenu').hidden)
-    await page.waitForTimeout(250)
-    assert((await a('pixels'))>0)
-    await tap('myPaintBtn')
-    await preset.locator('button').nth(2).tap()
-    await preset.locator('button').nth(2).tap()
-    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('dm.outfits.1'))[0].art),null)
+    assert.deepEqual(await page.evaluate(()=>playerBook.readSlots()),saved)
     await tap('paintDoneBtn')
     assert(!(await a('state')).active)
     await a('events')
@@ -235,7 +231,7 @@ async function scenario({a,b,send,pages,epoch}){
     assert((await a('events')).some(e=>e.type==='touchstart'&&e.area==='game'&&!e.blocked))
     assert.notEqual((await a('state')).view[4],init.view[4])
     if(solo)await a('menu')
-    console.log('PASS',solo?'solo':'multiplayer','background color, stroke, capture, viewport, palette, cancel, pinch, brush sizes, portrait toolbar, exit and look')
+    console.log('PASS',solo?'solo':'multiplayer','background color, stroke, capture, viewport, palette, cancel, pinch, live brush slider, keyboard, portrait toolbar, exit and look')
   }
 }
 run(controls,scenario).catch(e=>{console.error(e);process.exitCode=1})
