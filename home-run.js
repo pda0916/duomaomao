@@ -5,6 +5,7 @@
   if(window.HomeRun)return;
   const {courses,last,total,startingLives,read,save,continuation,progress:soloProgress}=runSoloData;
   const starsPerLife=20,bossAt=16,roundsPerRefill=30,waterRefill=60;
+  const starReach=.56,sofaSeat=[.46,.669,-5.80];
   const ammoReward="子彈 +"+roundsPerRefill+" 發";
   const poleHeight=3.6,maxFlagScore=5000,scorePerLife=10000;
   const gold=[0xffb425,0xffef83,0xffffff],aqua=[0x64ecd5,0xd9faff,0xffffff];
@@ -2897,7 +2898,7 @@
     r.checks=[];r.pads=[];r.ammoSpots=[];
     r.spots=[
       ["玄關",-4,0,0.25],["跳床",-4.44,.396,-1.66],
-      ["電視櫃前",-3.9,0,-4.6],["窗邊沙發",.46,.669,-5.75],
+      ["電視櫃前",-3.9,0,-4.6],["窗邊沙發",...sofaSeat],
       ["茶几",2.11,.641,-3.89],["神明桌前",3.65,0,-1.86],
       ["餐桌",-3.3,1.075,1.34,[-3.3,.75]],["樓梯頂",4.71,1.977,3.689,"stairs"],
       ["冰箱前",-3.32,0,5.22],["流理台",.73,1.193,6.44]
@@ -3576,7 +3577,7 @@
       m.rotation.x=Math.PI/2;layer.add(m);wind.push(layer);
     }
     // Only respond to genuine airborne landings.
-    const mats=[[-4.44,.396,-1.659,.59],[.46,.669,-5.80,.38]];
+    const mats=[[-4.44,.396,-1.659,.59],[...sofaSeat,.38]];
     // The decorative torus has a solid bounding box that pushes a jumper
     // off the mat. Keep the real cylinder as the only landing surface.
     MESH_COLLIDERS=MESH_COLLIDERS.filter(b=>!(b.mesh?.geometry?.type==="TorusGeometry"&&
@@ -3595,7 +3596,7 @@
     keyArt.box(0xffbb26,.045,-.157,0,.095,.043,.046);
     keyArt.box(0xffbb26,.038,-.097,0,.069,.037,.046);
     const firstKey=keyArt.finish(group(0,0,0),false);
-    const keys=[[slot.position.x+.275,.61,slot.position.z,"電視櫃"],[.46,1.26,-5.80,"沙發"],[-4.305,.77,5.11,"冰箱"]].map(([x,y,z,name],i)=>{
+    const keys=[[slot.position.x+.275,.61,slot.position.z,"電視櫃"],[sofaSeat[0],1.26,sofaSeat[2],"沙發"],[-4.305,.77,5.11,"冰箱"]].map(([x,y,z,name],i)=>{
       const obj=i?firstKey.clone():firstKey;
       obj.position.set(x,y,z);
       if(i)room.add(obj);
@@ -3689,7 +3690,7 @@
         key.obj.position.y=key.y+.06*Math.sin(3*visual+i);
         key.obj.rotation.set(0,r.reduced?Math.PI/4:t*2+i,-.5);
         if(i===0)key.obj.position.x=key.x+drawerSlide*.64;
-        if(i===0?drawerNear&&drawerSlide>.08:i===1?near(key.x,key.z,.56)&&p.y>.51&&p.y<1.55:
+        if(i===0?drawerNear&&drawerSlide>.08:i===1?near(key.x,key.z,starReach)&&p.y>.51&&p.y<1.55:
           near(key.x,key.z,.75)&&p.y<1.1)unlock(key);
       }
       const carpet=G.grounded&&p.y<.08&&Math.abs(p.x-.48)<.58&&Math.abs(p.z-1.93)<1.39;
@@ -3769,10 +3770,13 @@
       m.quaternion.copy(camera.quaternion);
       m.rotateY(.5*Math.sin(r.time*2+i));
       m.scale.setScalar(1.74*(r.enhanced?clamp(m.position.distanceTo(camera.position)/1.85,.12,1):1));
-      const magnet=r.time<r.magnetUntil;
-      if(Math.hypot(p.x-m.position.x,p.z-m.position.z)>(magnet?2.6:r.heroIndex===0 ? .9 : .4)||
-         Math.abs(p.y+BODY_CENTER-s.y)>(magnet?1.1:.39))continue;
-      if(magnet){
+      const horizontal=Math.hypot(p.x-m.position.x,p.z-m.position.z);
+      // Allow for the visible star's tips and bob while crossing a seat or landing.
+      // A magnet extends normal contact. Only the extra pull needs a clear sightline.
+      const touching=horizontal<=(r.heroIndex===0 ? .9 : starReach)&&
+        Math.abs(p.y+BODY_CENTER-m.position.y)<=.43;
+      if(!touching){
+        if(!(r.time<r.magnetUntil)||horizontal>2.6||Math.abs(p.y+BODY_CENTER-s.y)>1.1)continue;
         const o=p.clone();o.y+=BODY_CENTER;
         const d=m.position.clone().sub(o),distance=d.length();
         if(distance>.45&&coverLimit(o,d.normalize(),distance)<distance-.05)continue;
@@ -4446,6 +4450,10 @@
       tone(720+r.stars*40,1150+r.stars*40,.14,"sine",.15);
     }
     hud();
+    // A key or boss message may replace the pickup tip on the same frame.
+    if(!r.reduced)$("starCount").animate?.([
+      {color:"#ffe476",transform:"scale(1.15)"},{transform:"scale(1)"}
+    ],{duration:320,easing:"ease-out"});
   }
   function bounceScale(elapsed){
     const t=Math.min(1,elapsed/.32);

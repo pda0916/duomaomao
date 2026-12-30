@@ -25,15 +25,40 @@ async function freeHome(p){
   await p.tap('#runTrial')
   await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
   for(const fps of [30,60]){
+    if(fps===60)await p.evaluate(()=>HomeRun.restart())
+    await checkSeat(p,fps)
     await followHome(p,fps,true)
     assert.deepEqual(await p.evaluate(()=>runSoloData.read(1)),saved)
     console.log('PASS Home solo preview, all 20 stars, walking, jumps, stairs and climbing, no save at',fps,'FPS')
   }
 }
 
+// Reproduce standing on the seam of the window sofa as Star. The key and
+// star should arrive together, disappear and stay collected on a second pass.
+async function checkSeat(p,fps){
+  await p.evaluate(fps=>{
+    const r=runState(),star=r.items[3],key=r.house.keys[1],dt=1/fps
+    function step(x,y,z){
+      playerPos.set(x,y,z)
+      G.grounded=true;G.climb=G.airJump=false
+      G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
+      r.prevY=r.floor=y;r.airTime=0
+      HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt)
+    }
+    const check=(ok,msg)=>{if(!ok)throw Error('Window sofa @'+fps+' FPS '+msg+' '+playerPos.toArray())}
+    step(.46,0,-5.3)
+    check(!star.taken&&star.obj.visible&&key.obj.visible,'picked up from floor')
+    step(.94,.669,-5.75)
+    check(star.taken&&!star.obj.visible&&!key.obj.visible&&r.house.count===1,'missed at edge')
+    step(1.21,.669,-5.75)
+    step(.46,.669,-5.8)
+    check(!star.obj.visible&&r.stars===1&&$('starCount').textContent==='1 / 20','duplicate on return')
+    HomeRun.restart()
+  },fps)
+}
+
 async function followHome(p,fps,preview){
     const result=await p.evaluate(([fps,preview])=>{
-      if(fps===60&&preview)HomeRun.restart()
       const r=runState(),p=playerPos,log=[]
       if(r.seed!==12||r.number!==1||!r.explore||!r.enhanced||(preview&&!r.house)||r.preview!==preview||r.team||r.heroIndex!==3||r.stars)throw Error('wrong home start')
       const tv=mapItemById('home','tv2'),drawer=r.root.getObjectByName('homeTvDrawer'),box=new THREE.Box3()
@@ -101,6 +126,7 @@ async function followHome(p,fps,preview){
         drive(x,z)
         for(let i=0;i<fps*.8&&!r.junction;i++)frame()
       }
+      if(r.items.some(item=>!item.taken||item.obj.visible))throw Error('Home collectible left visible @'+fps)
       return {fps,climbed,keys:r.house.count,missing:r.spots.filter((_,i)=>!r.items[i].taken),log,
         ok:G.won&&r.stars===20&&(preview?G.phase==='end'&&$('runNext').hidden:G.phase==='play'&&!!r.junction&&!!r.gateClear)}
     },[fps,preview])
@@ -274,7 +300,7 @@ async function formalRoutes(p,homeOnly=false){
           }
           check(taken(),'approach '+name)
         }
-        check(walks>0&&r.items.every(s=>s.taken)&&r.stars===20,'star route')
+        check(walks>0&&r.items.every(s=>s.taken&&!s.obj.visible)&&r.stars===20&&$('starCount').textContent==='20 / 20','star route')
         check(!G.won&&!r.junction&&G.phase==='play'&&!runSoloData.read(n).won,'stars alone cannot finish')
         return [r.name,walks,drops]
       },[n,fps])

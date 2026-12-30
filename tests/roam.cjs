@@ -344,7 +344,8 @@ async function run(){
       if(!url.href.startsWith(base))return r.abort()
       const file=url.pathname.split('/').pop()
       if(file==='index.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:html})
-      if(file==='home-run.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,file),'utf8').replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')})
+      if(file==='home-run.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,file),'utf8').replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')
+        .replace('r.seed=r.team?.seed??','r.seed=r.team?.seed??window.roamSeed??')})
       if(file==='home-run-art.js')return r.fulfill({path:path.join(root,file)})
       return r.abort()
     })
@@ -411,6 +412,9 @@ async function run(){
     await checkFullStick(p)
     await p.evaluate(()=>{
       goMenu()
+      // Seed 688 picks the other three rotating stars on each map, complementing
+      // seed 12 in home-run-route. Together they exercise every star position.
+      window.roamSeed=688
       // Run the full-star route on a clean profile, without the above isolated clears.
       for(const k of Object.keys(localStorage))if(k.startsWith("homeRun.tree1."))localStorage.removeItem(k)
       updateRunBadge()
@@ -533,13 +537,15 @@ async function run(){
         for(const i of [6,1,9,3,8,7,0,5,4,2,19,13,16,14,10,18,17,15,11,12]){
           const [name,x,y,z]=r.spots[i]
           if(!r.items[i].taken)stand(x,y,z)
-          check(r.items[i].taken,'missed '+name)
+          check(r.items[i].taken&&!r.items[i].obj.visible,'missed or visible '+name)
+          check(r.items.every(item=>!!item.taken===!item.obj.visible)&&
+            r.items.filter(item=>item.taken).length===r.stars&&
+            $('starCount').textContent===r.stars+' / 20','inconsistent pickup '+name)
           if(r.stars<20){
             // A third incidental relic pickup points to the exit. Keep
             // collecting the remaining stars for this optional objective.
             if(r.seekingKeys)$('gateGuide').click()
             check(G.phase==='play'&&r.target>=0&&!r.items[r.target].taken&&r.turn.every(Number.isFinite),'wrong next star '+name)
-            check($('starCount').textContent===r.stars+' / 20','count display')
           }
           if(r.stars<16)check(!r.boss.active,'early boss')
           if(r.stars>=16&&r.stars<20){

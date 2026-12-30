@@ -349,7 +349,8 @@ async function test(desk,a,b){
     await p.evaluate(([kind,index])=>RunCrew.take(kind,index),[kind,index])
     await both(c=>wait(c,([kind,index])=>{
       const r=runState()
-      return (kind==='star'?r.items[index]:kind==='ammo'?r.pickups[index]:r.bonus).taken
+      const item=kind==='star'?r.items[index]:kind==='ammo'?r.pickups[index]:r.bonus
+      return item.taken&&(kind!=='star'||!item.obj.visible)
     },[kind,index]))
   }
   async function gather(stopAt){
@@ -363,6 +364,7 @@ async function test(desk,a,b){
     await both(p=>wait(p,()=>RunCrew.room?.phase==='result'&&G.phase==='end'&&G.won))
     await both(p=>p.waitForSelector('#endWrap:not(.hidden)'))
     assert.deepEqual(await both(p=>p.evaluate(()=>runState().stars)),[20,20])
+    assert.deepEqual(await both(p=>p.evaluate(()=>runState().items.filter(i=>i.taken&&!i.obj.visible).length)),[20,20])
     assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[1000,1000])
     assert(await b.isDisabled('#runNext'))
     await a.waitForTimeout(690)
@@ -391,7 +393,7 @@ async function test(desk,a,b){
   }))
   // Both phones can ask for the same pickup. The desk grants it once.
   await both(p=>p.evaluate(()=>{RunCrew.take('star',6);RunCrew.take('ammo',1)}))
-  await both(p=>wait(p,()=>runState().items[6].taken&&runState().pickups[1].taken))
+  await both(p=>wait(p,()=>runState().items[6].taken&&!runState().items[6].obj.visible&&runState().pickups[1].taken))
   if(rules>=10)await a.evaluate(()=>window.releaseClaim())
   await b.evaluate(()=>window.releaseClaim())
   await both(p=>wait(p,()=>runState().ammo===60&&!runState().unarmed))
