@@ -19,7 +19,7 @@ async function play(host,a,b,battle){
   await both(p=>p.locator('#gameShelf button[data-game='+game+']').tap())
   await tap(a,'quickMap')
   await a.locator('#mapChips [data-map='+(battle?'chronocat':'home')+']').tap()
-  await a.locator('nav [data-page="0"]').tap()
+  assert.equal(await a.getAttribute('.homeGrid','data-view'),'0')
   await tap(a,'mpCreate')
   await wait(a,()=>mp.welcomed&&pcManager()&&mp.roomCode&&pcSession.chronoMap)
   const code=await a.evaluate(()=>mp.roomCode)

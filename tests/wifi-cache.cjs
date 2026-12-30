@@ -342,11 +342,18 @@ async function main() {
     // offers every map, so check each actual selection against its audio offset.
     await expectVoice(tab(2),"menuMapsFun");
     await expectVoice("#catalogShuffle","menuRoll");
+    // Reopen without a user tap so the tab's own voice never masks the map name.
+    const reopenCatalog=async()=>{
+      assert.equal(await fresh.getAttribute(".homeGrid","data-view"),"0");
+      await fresh.evaluate(()=>runTab(2));
+    };
+    await reopenCatalog();
     await expectVoice('#mapFilters [data-filter="all"]',"menuMaps");
     for(const id of maps){
       const pick='#mapChips [data-map="'+id+'"]';
       await expectVoice(pick,"menuMap_"+id);
       assert.equal(await fresh.getAttribute(pick,"aria-pressed"),"true",pick);
+      await reopenCatalog();
     }
     // Same-frame changes cancel superseded map names before they can speak.
     const beforeMap=await fresh.evaluate(()=>{

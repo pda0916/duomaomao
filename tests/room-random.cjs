@@ -15,7 +15,7 @@ async function test(host,a,b,battle){
   await Promise.all(phones.map(p=>p.locator('#gameShelf button[data-game='+game+']').tap()))
   await tap(a,'quickMap')
   await tap(a,'catalogShuffle')
-  await a.locator('nav [data-page="0"]').tap()
+  assert.equal(await a.getAttribute('.homeGrid','data-view'),'0')
   assert.match(await a.locator('#quickMap strong').innerText(),/隨機地圖/)
   await tap(a,'mpCreate')
   await wait(a,()=>mp.welcomed&&pcManager()&&mp.roomCode)
