@@ -4,8 +4,9 @@
   const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
   const white="#ffffff@7f7f7f";
 
-  window.createRunPaintModel=function({canvas,index=0,art=null,onChange=()=>{}}){
-    const T=window.THREE, set=makePaintSet(), n=set.head.canvas.width;
+  // Use the same mesh, UVs, face and lighting for the studio and lobby.
+  function makeFigure(index,size){
+    const T=window.THREE, set=makePaintSet(size);
     const battle=index===4||index===5,ghost=index===5;
     resetPaintSet(set);
     const kid=makeKid({paintSet:set,style:window.myStyle,scale:1,ghost});
@@ -26,11 +27,6 @@
     const surfaces=Object.values(meshes);
     if(ghost)kid.setBattleLook(true);
     const gear=battle?null:HomeRunArt.heroGear(kid,index);
-    const bare=new T.Box3();
-    kid.group.updateMatrixWorld(true);
-    for(const mesh of surfaces)bare.expandByObject(mesh,true);
-    const dressed=gear?bare.clone().expandByObject(gear,true):bare;
-    let tall;
     const scene=new T.Scene(), pivot=new T.Group();
     pivot.add(kid.group);
     scene.add(pivot,new T.HemisphereLight(0xfffaff,0xc3ccef,1.84));
@@ -44,6 +40,86 @@
     const camera=new T.OrthographicCamera(-1,1,1,-1,.1,12);
     camera.position.z=4;
     camera.updateMatrixWorld();
+    function load(art){
+      return Promise.all(keys.map(key=>new Promise(resolve=>applyStudioPaint(set,key,art,resolve))));
+    }
+    function release(){
+      scene.traverse(o=>{
+        if(!o.isMesh)return;
+        o.geometry.dispose();
+        o.material.dispose();
+      });
+      for(const p of Object.values(set)){
+        p.pending=null;
+        p.tex.dispose();
+        p.canvas.width=p.canvas.height=1;
+      }
+    }
+    return {set,kid,ghost,gear,meshes,keys,surfaces,scene,pivot,camera,load,release};
+  }
+
+  // One offscreen frame on the existing game renderer. Only a small, static
+  // 2D canvas survives on each card. No new WebGL contexts or animation loops.
+  window.drawPaintPortrait=async function(renderer,index,art,current){
+    const T=window.THREE,side=192;
+    const {kid,gear,ghost,scene,pivot,camera,load,release}=makeFigure(index,256);
+    try{
+      await load(art);
+      if(!current()||renderer.getContext().isContextLost())return;
+      gear?.userData.setHat(art.hat);
+      if(ghost){
+        kid.setBattleLook(true);
+      }else{
+        // A friendly pose for each card, independent of gameplay animations.
+        const [left,right,lean]=[[-.52,2.48,-.12],[-2.38,.6,.15],
+          [-1.99,2.04,-.09],[-.95,.91,.09],[-.54,.56,0]][index];
+        kid.armL.rotation.z=left;
+        kid.armR.rotation.z=right;
+        kid.legL.rotation.set(-.56,0,-.18);
+        kid.legR.rotation.set(.28,0,.13);
+        kid.head.rotation.z=lean;
+      }
+      pivot.rotation.set(.08,-.16,0);
+      pivot.updateMatrixWorld(true);
+      const bounds=new T.Box3();
+      pivot.traverseVisible(o=>{if(o.isMesh)bounds.expandByObject(o,true)});
+      pivot.position.sub(bounds.getCenter(new T.Vector3()));
+      const size=bounds.getSize(new T.Vector3());
+      camera.zoom=1.88/Math.max(size.x,size.y);
+      camera.updateProjectionMatrix();
+      const target=new T.WebGLRenderTarget(side,side,{colorSpace:T.SRGBColorSpace});
+      const previous=renderer.getRenderTarget(),color=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha();
+      const pixels=new Uint8Array(side*side*4);
+      try{
+        renderer.setRenderTarget(target);
+        renderer.setClearColor(0,0);
+        renderer.render(scene,camera);
+        renderer.readRenderTargetPixels(target,0,0,side,side,pixels);
+      }finally{
+        renderer.setRenderTarget(previous);
+        renderer.setClearColor(color,alpha);
+        target.dispose();
+      }
+      const canvas=document.createElement("canvas");
+      canvas.width=canvas.height=side;
+      const ctx=canvas.getContext("2d"),image=ctx.createImageData(side,side);
+      const stride=side*4;
+      for(let y=0;y<side;y++){
+        image.data.set(pixels.subarray(y*stride,(y+1)*stride),(side-1-y)*stride);
+      }
+      ctx.putImageData(image,0,0);
+      return canvas;
+    }finally{release()}
+  };
+
+  window.createRunPaintModel=function({canvas,index=0,art=null,onChange=()=>{}}){
+    const T=window.THREE;
+    const {set,kid,ghost,gear,meshes,keys,surfaces,scene,pivot,camera,load,release}=makeFigure(index);
+    const n=set.head.canvas.width,bare=new T.Box3();
+    kid.group.updateMatrixWorld(true);
+    for(const mesh of surfaces)bare.expandByObject(mesh,true);
+    const dressed=gear?bare.clone().expandByObject(gear,true):bare;
+    let tall;
     const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"low-power"});
     renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
     const ray=new T.Raycaster(),ndc=new T.Vector2();
@@ -422,7 +498,7 @@
     observer?.observe(canvas);
     window.addEventListener("resize",resize);
     resize();
-    Promise.all(keys.map(key=>new Promise(resolve=>applyStudioPaint(set,key,art,resolve)))).then(()=>{
+    load(art).then(()=>{
       if(disposed)return;
       if(ghost)kid.setBattleLook(true);
       original={hat:!!gear&&art?.hat===true};
@@ -452,16 +528,7 @@
       projection.clear();
       states.length=0;
       live=original=lastSticker=gesture=null;
-      scene.traverse(o=>{
-        if(!o.isMesh)return;
-        o.geometry.dispose();
-        o.material.dispose();
-      });
-      for(const p of Object.values(set)){
-        p.pending=null;
-        p.tex.dispose();
-        p.canvas.width=p.canvas.height=1;
-      }
+      release();
       renderer.dispose();
       renderer.forceContextLoss();
     }

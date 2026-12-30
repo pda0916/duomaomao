@@ -82,7 +82,7 @@
     ["home-run-link.js",5384,"8d2456b6fbbdc5e5aa9c40527815e67abe1d98eda712b92f5b4ca88a38379622"],
     ["home-run-friends.js",21974,"e2d64426aa4de80f8c70f90fe3b1521070f90b983115404a912d0d20aeb0789e"],
     ["home-run-coop.js",37530,"e3cb5d884c80a074f60c9a266444e91ccc4561de0e021dec0ad67e1d270ff0e5"],
-    ["run-paint-model.js",18912,"83d74e7ea4b66ea613821afff2845547db92ba7a80acf979c854b0499520eb47"],
+    ["run-paint-model.js",21677,"8242175d4d09acba46a9010141388edf3fb06adeb71b46b672fabae12d3dd761"],
     ["run-studio.js",15831,"8acf6fc9cccb6173c57cc0e59f85cece9fe3de1edfbcad233f19938f3aea0527"],
     ["run-studio.css",8968,"d633943937bfe73e3ba2dc06288e534983ebf30fa0e444e6625a9f1afa3064d6"],
     ["intro-views.js",3340,"cf2bdfa6b57742a0710023028f479b1078066ec8ca2bce4f2c5b9e32e6457f06"],

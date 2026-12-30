@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-493" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-494" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-493">
+<meta name="build-version" content="1219-494">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -595,7 +595,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-493","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-494","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -609,7 +609,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-493").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-494").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1707,7 +1707,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-493</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-494</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -2566,7 +2566,12 @@ body.homeTrial #runHUD #runBonus.jumping{left:50%;top:calc(var(--runTop) + 45px)
   font-family:inherit;font-weight:800;font-size:clamp(13px,3.7vw,16px);line-height:1.18;
   box-shadow:inset 0 -3px #0002;border:2px solid #ffffff22;color:#fff;text-shadow:0 1px 3px #0b173b;
   background:radial-gradient(ellipse at 50% 40%,var(--shade),#162140 95%);touch-action:manipulation}
-#runHeroCards svg{display:block;width:100%;height:clamp(44px,13vw,60px);pointer-events:none}
+#runHeroCards svg,#runHeroCards .paintPortrait{display:block;width:100%;height:clamp(54px,16vw,74px);pointer-events:none}
+#runHeroCards .paintPortrait,#battleDraw .paintPortrait{object-fit:contain;pointer-events:none;
+  filter:drop-shadow(0 1px 1px #effaff77) drop-shadow(0 2px 3px #070d2e85)}
+#runHeroCards .paintPortrait{background:radial-gradient(ellipse 29% 5% at 50% 94%,#0b15365c,transparent)}
+#runHeroCards .paintPortrait+svg,#battleDraw .paintPortrait+svg{display:none}
+#battleDraw .paintPortrait{width:clamp(35px,10.5vw,46px);height:auto;flex:none}
 #runHeroCards [data-hero="3"]::before{content:"無敵";position:absolute;top:-8px;left:-3px;padding:1px 4px;
   background:#ffe799;color:#643056;border-radius:7px;font-size:11px;font-weight:900;line-height:1.2;text-shadow:none}
 #runHeroCards button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 12px var(--shade),inset 0 0 10px var(--shade);color:var(--accent)}
@@ -2593,7 +2598,7 @@ body.homeTrial #runHUD #runBonus.jumping{left:50%;top:calc(var(--runTop) + 45px)
 #battleDraw svg{width:clamp(30px,9vw,42px);filter:drop-shadow(0 2px 3px #0b102686)}
 #battleDraw small{display:block;color:var(--ink);font-size:12px;margin-top:2px}
 #battleDraw [role=status]{grid-column:1/-1;font-size:14px;color:#ffdfa2;text-align:center}
-@media(max-height:610px){#runHeroCards svg{height:40px}#runHeroes{margin-bottom:7px}}
+@media(max-height:610px){#runHeroCards svg,#runHeroCards .paintPortrait{height:46px}#runHeroes{margin-bottom:7px}}
 #runMode header,#runMode .runLine{display:flex;align-items:center;gap:10px}
 #runMode header{justify-content:space-between;margin-bottom:8px}
 #menuWrap #runMode h2{font-size:20px;line-height:1.3;margin:0}
@@ -25843,6 +25848,38 @@ window.runStudio=(()=>{
   const label=$("runDraw").querySelector("span"),hint=$("runDraw").querySelector("small");
   const teams=$("battleDraw"),message=teams.querySelector("[role=status]");
   let opening=false,session=0;
+  const previews=new Map();
+  let drawing=Promise.resolve();
+  function preview(card,index,art){
+    const name=runSoloData.name,previous=previews.get(card);
+    // The profile reader returns a fresh object on every refresh. Reuse the
+    // frame until actual ink, accessories, body style or identity changes.
+    if(previous&&art&&previous.name===name&&previous.style===myStyle&&previous.round===cartoonMode&&
+      previous.art.hat===art.hat&&Object.keys(paintParts).every(k=>previous.art[k]===art[k]))return;
+    card.querySelector(".paintPortrait")?.remove();
+    previews.delete(card);
+    if(!art||G.phase!=="menu"||!renderer?.isWebGLRenderer)return;
+    const job={name,art,style:myStyle,round:cartoonMode};
+    previews.set(card,job);
+    const current=()=>previews.get(card)===job&&runSoloData.name===name&&G.phase==="menu";
+    // Budget one thumbnail per frame. A late JPEG or cloud response must
+    // never replace a newer outfit, even when switching back to the same name.
+    drawing=drawing.then(async()=>{
+      if(!current())return;
+      await Promise.all([index<4&&runScript("home-run-art",window.HomeRunArt),
+        runScript("run-paint-model",window.drawPaintPortrait)]);
+      await new Promise(requestAnimationFrame);
+      if(!current())return;
+      const canvas=await window.drawPaintPortrait(renderer,index,art,current);
+      if(!canvas||!current())return;
+      canvas.className="paintPortrait";
+      canvas.setAttribute("aria-hidden","true");
+      card.prepend(canvas);
+      job.ready=true;
+    }).catch(error=>console.warn("角色預覽",error)).finally(()=>{
+      if(!job.ready&&previews.get(card)===job)previews.delete(card);
+    });
+  }
   function battlePage(){
     const view=document.querySelector(".homeGrid").dataset.view;
     teams.hidden=!homeBattle()||!["0","1"].includes(view);
@@ -25853,11 +25890,19 @@ window.runStudio=(()=>{
     update();
   }
   function update(){
+    for(const [card,job] of previews){
+      if(job.name!==runSoloData.name){
+        card.querySelector(".paintPortrait")?.remove();
+        previews.delete(card);
+      }
+    }
     if(!teams.hidden){
       message.hidden=!opening;
       for(const button of teams.querySelectorAll("[data-team-art]")){
-        const art=playerBook.readHeroArt(Number(button.dataset.teamArt));
-        button.querySelector("small").textContent=isDefaultBattleArt(art)?"預設造型":"已彩繪 ✓";
+        const i=Number(button.dataset.teamArt),art=playerBook.readHeroArt(i);
+        const done=!isDefaultBattleArt(art);
+        button.querySelector("small").textContent=done?"已彩繪 ✓":"預設造型";
+        preview(button,i,done?art:null);
       }
     }
     if($("runHeroes").hidden)return;
@@ -25865,6 +25910,7 @@ window.runStudio=(()=>{
     let count=0;
     for(const card of $("runHeroCards").children){
       const i=Number(card.dataset.hero),art=playerBook.readHeroArt(i),done=!!art;
+      preview(card,i,art);
       for(const layer of card.querySelectorAll(".heroHat"))layer.setAttribute("visibility",art?.hat?"visible":"hidden");
       if(done)count++;
       const h=runHeroes.list[i],status=done?"已彩繪":"待彩繪";
@@ -26089,7 +26135,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-493";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-494";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -30309,6 +30355,7 @@ function mpLobbyRefresh(){
 function mpSetMenuHidden(hidden){
   if(hidden){runStudio.interrupt();closeRoomNotice();MenuNarration.stop();closeSoloMaps()}
   $("menuWrap").classList.toggle("hidden",hidden);
+  if(!hidden&&G.phase==="menu")runStudio.update();
   if(mpLobbyPaused===hidden)return;
   mpLobbyPaused=hidden;
   if(hidden)prepareRoundAssets();else cancelGameAssets();
@@ -31488,7 +31535,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-493）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-494）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -39423,17 +39470,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-493" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-493" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-493" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-493" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-493">
-<link data-boot-src="run-studio.css?v=1219-493">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-493" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-493" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-493" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-494" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-494" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-494" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-494" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-494">
+<link data-boot-src="run-studio.css?v=1219-494">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-494" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-494" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-494" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-493" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-494" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -39442,7 +39489,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-493";
+  var BUILD="1219-494";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
