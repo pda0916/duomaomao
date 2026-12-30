@@ -24,17 +24,18 @@ async function checkHouse(p){
     const fridge=r.spots.findIndex(([name])=>name==='冰箱前')
     if(fridge>=0){stand(...r.spots[fridge].slice(1,4));check(r.items[fridge].taken,'fridge star')}
     checkVent(pos=>stand(...pos),check)
-    for(const [x,y,z] of [[-4.44,.396,-1.659],[.46,.669,-5.8]]){
+    for(const {base:[x,y,z],target:[tx,ty,tz],name} of house.beds){
       stand(x,y,z)
       check(G.grounded,'standing on pad should not spring')
       G.jumpT=0;pressJump();framesFor(1)
       check(G.vy>3&&G.vy<4.3,'normal takeoff')
       let bounce=0
-      for(let i=0;i<80;i++){
+      for(let i=0;i<180;i++){
         const vy=G.vy;framesFor(1)
         if(vy<0&&G.vy>4.7)bounce++
+        if(bounce&&G.grounded)break
       }
-      check(bounce===1&&G.grounded,'wanted one rebound, got '+bounce)
+      check(bounce===1&&G.grounded&&Math.abs(playerPos.y-ty)<.06&&Math.hypot(playerPos.x-tx,playerPos.z-tz)<.21,'expected one rebound to '+name+', got '+bounce)
     }
     stand(...house.gates[0]);framesFor(26)
     check(!house.rewarded&&playerPos.y<.1,'locked portal')
@@ -84,12 +85,12 @@ async function checkExpeditions(p){
       stand(bed);r.wingsUntil=0;check(G.grounded&&at(bed),'stand')
       pressJump();framesFor(1);check(G.vy>2&&G.vy<4.5,'takeoff')
       let count=0
-      for(let j=0;j<105;j++){
+      for(let j=0;j<180;j++){
         const vy=G.vy;framesFor(1)
         if(vy<0&&G.vy>4)count++
         if(j>10&&G.grounded)break
       }
-      check(count===1&&G.grounded,'rebound '+count)
+      check(count===1&&G.grounded&&at(s.beds[0].target),'rebound to '+s.beds[0].name+' '+count)
       checkVent(stand,check)
       for(const i of [2,0,1]){
         stand(s.points[i]);check(!s.keys[i].obj.visible,'pickup '+i)

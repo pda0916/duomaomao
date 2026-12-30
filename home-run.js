@@ -3141,100 +3141,119 @@
     2:{name:"影印傳送",treasure:"雲端機房",reward:"magnet",tint:0x29d1b2,accent:0xff9c43,
        places:["投影長桌","白板工作檯","印表機前","工作站走道","設備架頂"],
        points:[[6.85,0.7745,-2.84],[-6,0.8713,-2.21],[0.36,0,5.28],[2.75,0,-0.14],[-9.13,1.888,2.87],
-               [0.24,0,2.22],[0.85,0,-1.97]]},
+               [0.24,0,2.22],[-7.755,0,-1.66]],
+       landing:[-9.138,1.52,-1.66],ledge:"薄荷櫃頂"},
     3:{name:"翠玉古道",treasure:"樹冠祭壇",reward:"wings",tint:0x48dfab,accent:0xf9bd4d,
        places:["入口石臺","北側石碑","東側石門下","西側石門下","樹冠平台"],
        points:[[0.96,0.72,6.72],[-5.79,1.43,-11.29],[13.67,0,0.24],[-11.9,0,0.46],[-3.98,2.32,6.4],
-               [8.76,0,7.04],[0.96,0.72,-6.72]]},
+               [8.76,0,7.04],[0.04,0,1.81]],
+       landing:[0.04,1.92,0.525],ledge:"雨林長橋"},
     4:{name:"流沙之眼",treasure:"沙海觀星臺",reward:"shield",tint:0xffb846,accent:0x32c9cb,
        places:["東側露臺","北門補給箱","南市集木箱","西井旁","西北屋頂"],
        points:[[6.96,1.44,0],[-5.77,1.22,-12.56],[-17.09,1.08,5.51],[-9.84,0,4.8],[-12.29,3.15,-6.44],
-               [2.92,0,-9.98],[0.96,0.76,6.42]]},
+               [2.92,0,-9.98],[0.06,0,1.365]],
+       landing:[0.06,2.94,0.08],ledge:"城門拱頂"},
     5:{name:"夜市花燈",treasure:"燈海屋頂",reward:"speed",tint:0xff5659,accent:0xffd13a,
        places:["西瓜伯攤前","鹽酥雞攤前","香腸攤旁","夜市十字路口","豆豆牛棚頂"],
        points:[[-3.65,0,5.32],[6.85,0,-4.21],[-6.66,0,7.69],[0.96,0,0.15],[5.57,2.06,4],
-               [6.27,0,7.75],[-5.82,0,-2.19]]},
+               [6.27,0,7.75],[-9.285,0,-1.37]],
+       landing:[-8,2.06,-1.37],ledge:"珍奶攤頂"},
     6:{name:"午夜鐘聲",treasure:"金鐘閣",reward:"magnet",tint:0x68cfee,accent:0xffc44c,
        places:["噴泉廣場","北街屋頂","西側露臺","噴泉北側","西側鐘樓頂"],
        points:[[-0.78,0.42,0.34],[-2.15,2.98,-3.27],[-7.94,1.12,1.72],[1.04,0,-3.17],[-4.54,4.8475,5.38],
-               [1.51,0,-9.72],[0.52,0.79,6.65]]},
+               [1.51,0,-9.72],[6.99,0,6.555]],
+       landing:[6.99,2.81,7.84],ledge:"南街屋頂"},
     7:{name:"星夜電梯",treasure:"雲端觀景臺",reward:"wings",tint:0x29efdc,accent:0xfd74cb,
        places:["公車車頂","玻璃空橋","西側步道北端","東側街口","101 觀景臺"],
        points:[[3.26,1.45,6.16],[8.96,2.16,0],[-7.04,1.8,-3.81],[10.82,0,6.41],[0.96,10.4,1.22],
-               [-7.04,0,9.48],[3.91,0.8,-1.04]]},
+               [-7.04,0,9.48],[12.12,0,-3.43]],
+       landing:[12.12,3.48,-4.715],ledge:"東北屋頂"},
     8:{name:"貨運升降臺",treasure:"天車控制室",reward:"shield",tint:0xff9533,accent:0x52e8ec,
        places:["西側卡車","西北貨櫃","東側卡車","東北裝卸區","鋼架辦公室"],
        points:[[-5.61,1.38,6.95],[-11.8,1.82,-8.14],[6.63,1.38,-5.33],[4.85,0,-8.15],[-6.04,3.22,0.07],
-               [5.76,0,8.42],[1.2,0.68,6.5]]},
+               [5.76,0,8.42],[-2.39,0,4.74]],
+       landing:[-3.675,1.82,4.74],ledge:"西南貨櫃"},
     9:{name:"熔爐通道",treasure:"熔岩哨站",reward:"speed",tint:0xff6243,accent:0xffce45,
        places:["東側轉角","北側木箱","西側高臺","北側樓梯前","迴廊中央"],
        points:[[11.14,0,4.1],[5.3,0.64,-8.9],[-4.62,2.34,-2.78],[-3.61,0,-8.24],[1.07,2.34,0.03],
-               [5.53,0,8.34],[-5.13,0.64,8.78]]},
+               [5.53,0,8.34],[3.08,0,-5.09]],
+       landing:[3.08,2.34,-3.805],ledge:"東北高臺"},
     10:{name:"時空抽屜",treasure:"時光書房",reward:"magnet",tint:0x40d9fa,accent:0xffb534,
        places:["故事書堆","右側水管","中央時鐘","時光隧道","書桌上"],
        points:[[-3.12,0.93,14.7],[0.51,1.53,-2.83],[0.96,0.7,-12.93],[0.96,0,-17.68],[3.44,2.62,6.66],
-               [1.02,0,1.72],[2.94,0.93,14.65]]},
+               [1.02,0,1.72],[4.355,0,-0.405]],
+       landing:[4.355,1.23,-1.69],ledge:"公園木箱"},
     11:{name:"能量光橋",treasure:"衛星指揮臺",reward:"shield",tint:0x4ec9ff,accent:0xffb031,
        places:["地球儀前","東側休息區","魔法展區","指揮桌前","二樓中央"],
        points:[[0.46,0,-2.95],[9.26,0,3.76],[-5.97,0,4.46],[0.96,0,2.25],[2.29,1.6,-7.33],
-               [4.33,0,5.04],[-9.87,0.92,2.22]]},
+               [4.33,0,5.04],[-7.3,0,-4.925]],
+       landing:[-7.3,1.97,-6.73],ledge:"二樓西廊"},
     12:{name:"電光快線",treasure:"霓虹天臺",reward:"speed",tint:0x51f5ee,accent:0xfb5398,
        places:["計程車旁","西側咖啡館","東側藍車","中央十字路口","東北樓頂"],
        points:[[-0.14,0,4.9],[-8.24,2.055,4.27],[7.47,1.23,0.92],[-0.84,0,-0.4],[10.9,2.455,-8.24],
-               [5.46,0,5.2],[-8.6,1.23,0.88]]},
+               [5.46,0,5.2],[-3.36,0,-9.26]],
+       landing:[-5.165,2.115,-9.26],ledge:"玻璃樓頂"},
     13:{name:"星軌躍遷",treasure:"星河甲板",reward:"magnet",tint:0xb796ff,accent:0x5ae7ff,
        places:["飛船前方","傳送平台","反應爐後方","甲板東側","裝甲艙頂"],
        points:[[2.75,0,5.45],[-8.94,0.365,-7.17],[1.26,0,-6.77],[6.98,0,7.99],[9.72,2.53,-8.22],
-               [3.16,0,9.2],[1.15,0.735,8.67]]},
+               [3.16,0,9.2],[.679,0,9.922]],
+       landing:[.679,.735,8.852],ledge:"飛船尾翼"},
     14:{name:"虹光賽道",treasure:"瀑布觀戰席",reward:"shield",tint:0xff5c53,accent:0x60e5ff,
        places:["東北水岸","西側看臺","龍屬性展臺","中央競技場","東側瀑布"],
        points:[[6.75,0,-7.55],[-12.49,0.76,0.96],[-3.41,0.55,5.03],[-0.95,0.36,2.82],[13.2,1.36,-9.9],
-               [6.56,0,11.2],[0.33,0.36,-1.93]]},
+               [6.56,0,11.2],[-11.165,0,-0.24]],
+       landing:[-12.675,0.76,-0.24],ledge:"西側看臺"},
     15:{name:"洋流航道",treasure:"千帆瞭望臺",reward:"wings",tint:0x40dfea,accent:0xffbb4b,
        places:["船艙屋頂","東側寶箱旁","橘子樹旁","前甲板","主桅瞭望臺"],
        points:[[0.62,2.17,7.2],[7.8,0,-6.31],[-7.17,0,-5.29],[0.96,0,2.13],[0.31,2.66,-3.43],
-               [-6.94,0,4.96],[10.15,1.56,5.73]]},
+               [-6.94,0,4.96],[9.55,0,7.11]],
+       landing:[9.55,1.56,5.825],ledge:"水族箱頂"},
     16:{name:"擂臺密徑",treasure:"冠軍席",reward:"speed",tint:0xff9047,accent:0xffd952,
        places:["開場鼓前","中央擂臺","西門拱廊","北門後方","西側觀眾席"],
        points:[[7.92,0,-3.59],[0.96,0.34,0.52],[-2.14,0,-7.37],[0.96,0,-8.05],[-7.72,1.19,-0.58],
-               [-2.24,0,7.6],[-2.37,0.34,3.33]]},
+               [-2.24,0,7.6],[-5.81,0,8.565]],
+       landing:[-5.81,1.265,9.698],ledge:"南側外牆"},
     17:{name:"天風長廊",treasure:"雲上祈願臺",reward:"wings",tint:0xffd55c,accent:0x64def9,
        places:["南庭花臺","東側階梯","東側雲廊","西庭石道","神殿東翼"],
        points:[[-2.32,0,5.76],[5.86,1.6,-6.33],[7.16,0,5.20],[-2.44,0,2],[3.96,1.6,-9.2],
-               [0.36,0,3.6],[-5.68,0.6,-0.53]]},
+               [0.36,0,3.6],[0.46,0,-4.925]],
+       landing:[0.46,1.6,-5.995],ledge:"神殿正門"},
     18:{name:"拍賣場暗門",treasure:"星鑽天窗",reward:"shield",tint:0xab8cff,accent:0x65f2c7,
        places:["西側書櫃","東側書櫃","天窗東側","南側大廳","北側天窗"],
        points:[[-3.59,1.76,7.35],[5.51,1.76,3],[7.36,2.52,-8],[2.56,0,6.8],[0.96,3,-8],
-               [-8.5,0,6.66],[8.23,2.52,-3.93]]},
+               [-8.5,0,6.66],[4.6,0,1.835]],
+       landing:[4.6,1.76,2.987],ledge:"東側書櫃"},
     19:{name:"夜行特快",treasure:"月光天橋",reward:"speed",tint:0xff9964,accent:0xf68ce3,
        places:["月台行李旁","西側候車室","前節車廂","東側月台","紅色天橋"],
        points:[[-4.53,0,11.06],[-6.14,0,0.6],[0.51,0,0],[6.16,0,-1.8],[5.4,2.34,-6.9],
-               [3.5,0,7.91],[-0.37,2.34,2.33]]},
+               [3.5,0,7.91],[-2.49,0,2.16]],
+       landing:[-1.205,2.34,2.16],ledge:"前節車頂"},
     20:{name:"鏡月迴廊",treasure:"月影琴臺",reward:"magnet",tint:0xf277bb,accent:0xffbd6e,
        places:["西側藤花棚","二樓東廊","三樓東北角","一樓中庭","三樓琵琶臺"],
        points:[[-8.95,1.92,5.6],[6.61,1.9,-1.6],[10.15,3.8,-6.39],[0.96,0,2.69],[-2.38,4.405,-5.98],
-               [7.16,0,7.2],[10.31,1.9,-2.79]]},
+               [7.16,0,7.2],[1.407,0,-.39]],
+       landing:[1.407,2.37,-2.195],ledge:"二樓中庭"},
   };
 
   // Fan positions and safe landing pads in world metres (x, y, z).
   const updrafts={
     1:{name:"冰箱頂",base:[-3.08,0,6.46],target:[-4.18,2.65,6.46]},
-    2:{name:"印表機架",base:[1.335,0,6.09],target:[-0.185,1.888,6.09]},
-    3:{name:"樹冠平台",base:[-2.86,0,5.63],target:[-3.92,2.32,5.63]},
-    4:{name:"西北屋頂",base:[-13.265,0,-4.96],target:[-13.265,3.15,-6.02]},
-    5:{name:"蚵仔煎攤頂",base:[-4,0,-9.355],target:[-4,2.06,-8.295]},
-    6:{name:"北街屋頂",base:[-3.07,0,-1.97],target:[-3.07,2.98,-3.03]},
-    7:{name:"101 觀景臺",base:[0.03,0,2.59],target:[0.03,10.4,1.53]},
-    8:{name:"鋼架辦公室",base:[-8.12,0,-0.78],target:[-7.06,3.22,-0.78]},
-    9:{name:"迴廊頂層",base:[-0.03,0,4.93],target:[-0.03,2.34,3.87]},
+    2:{name:"印表機架",base:[1.335,0,6.09],target:[-.185,1.888,6.13]},
+    3:{name:"樹冠平台",base:[-2.86,0,5.63],target:[-4.04,2.32,5.79]},
+    4:{name:"西北屋頂",base:[-13.265,0,-4.96],target:[-13.265,3.15,-6.14]},
+    5:{name:"蚵仔煎攤頂",base:[-4,0,-9.355],target:[-4,2.06,-8.175]},
+    6:{name:"北街屋頂",base:[-3.07,0,-1.97],target:[-3.07,2.98,-3.15]},
+    7:{name:"101 觀景臺",base:[0.03,0,2.59],target:[.03,10.4,1.41]},
+    8:{name:"鋼架辦公室",base:[-8.12,0,-0.78],target:[-6.94,3.22,-.78]},
+    9:{name:"迴廊頂層",base:[-0.03,0,4.93],target:[-.03,2.34,3.75]},
     10:{name:"書桌",base:[4.98,0,6.56],target:[3.76,2.62,6.56]},
-    11:{name:"總部二樓",base:[3.09,0,-4.7],target:[3.09,1.6,-6.12],rail:.72},
+    11:{name:"總部二樓",base:[3.09,0,-4.7],target:[2.97,1.6,-6.2],rail:.72},
     12:{name:"東街屋頂",base:[6.545,0,-4.53],target:[6.545,2.93,-3.25]},
     13:{name:"裝甲艙頂",base:[6.73,0,-7.94],target:[8.01,2.53,-7.94]},
     14:{name:"東側瀑布",base:[12.6,0,-8.2],target:[12.6,1.36,-9.9]},
     15:{name:"船尾涼亭",base:[-0.93,0,8.53],target:[-0.93,2.17,7.47]},
     16:{name:"西側看臺",base:[-8.8,0,0.88],target:[-7.72,1.19,0.88]},
-    17:{name:"四星寶珠",base:[-1.189,0,-0.009],target:[-0.129,1.46,-0.009]},
+    17:{name:"四星寶珠",base:[-1.189,0,-0.009],target:[-.009,1.46,-.009]},
     18:{name:"西側通風口",base:[-6.61,2.52,-11],target:[-6.61,3.56,-9.94]},
     19:{name:"列車車頂",base:[2.33,0,-5.31],target:[1.27,2.34,-5.31]},
     20:{name:"西側藤花棚",base:[-9.36,0,4.03],target:[-9.36,1.92,5.6]}
@@ -3320,6 +3339,7 @@
     }
     plate.finish(base);face.finish(base,false);
     const spring=group(matPos),bed=kit();
+    spring.rotation.y=Math.atan2(matPos[0]-spec.landing[0],matPos[2]-spec.landing[2]);
     bed.cylinder(dark,0,.021,0,.37,.034,28);
     rim(bed,.046,.364,.027,accent);
     rim(bed,.047,.305,.009,ivory);
@@ -3412,7 +3432,8 @@
     const state={count:0,boost:1,keys,gates,points,reward,rewarded:false,rebound:-Infinity,update,summary,token};
     const travel=secretCrossing(r,state,places[3],treasure,reward);
     const [strip,spring]=points.slice(5);
-    let ready=true,until=0,zone=-1;
+    state.beds=[{base:spring,target:route.landing,name:route.ledge,radius:.405}];
+    let until=0,zone=-1;
     function summary(){
       const where=keys.filter(k=>k.obj.visible).map(k=>k.name).join("、");
       return "<br>"+name+"　"+(where?token+" "+state.count+"/3　還可到"+where+"尋找":
@@ -3433,7 +3454,7 @@
       const on=(v,d,h=.075)=>Math.abs(p.y-v[1])<h&&Math.hypot(p.x-v[0],p.z-v[2])<d;
       const here=on(strip,.53)?0:on(spring,.405)?1:-1;
       if(here!==zone&&here>=0&&r.tip<=0&&!r.shown.has("pad"+here)){
-        tip(["踏過箭頭，短暫加速","跳起再落到圓墊，可以彈得更高"][here],1.6);
+        tip(["踏過箭頭，短暫加速","跳落圓墊，彈上"+route.ledge][here],1.6);
         r.shown.add("pad"+here);
       }
       zone=here;
@@ -3441,14 +3462,6 @@
         if(here===0){
           if(t>=until)burst(p.clone(),spec.tint,6,.35);
           until=t+.68;
-        }
-        if(here!==1||r.airTime===0)ready=true;
-        if(here===1&&ready&&r.airTime>.12&&r.prevY>p.y){
-          ready=false;state.rebound=t;
-          G.grounded=false;G.airJump=true;G.vy=r.number===13?4.7:5.72;
-          G.airVX=moveVel.x*.42;G.airVZ=moveVel.z*.42;
-          burst(p.clone(),spec.accent,9,.6);
-          if(!window.DetailAudio?.cue?.("spring",.4))sfxWhoosh();
         }
       }
       state.boost=until>t?1.18:1;
@@ -3601,16 +3614,21 @@
       m.rotation.x=Math.PI/2;layer.add(m);wind.push(layer);
     }
     // Only respond to genuine airborne landings.
-    const mats=[[-4.44,.396,-1.659,.59],[...sofaSeat,.38]];
+    const beds=[
+      {base:[-4.44,.396,-1.659],radius:.59,target:[-5.06,.587,-3.28],name:"電視櫃"},
+      {base:sofaSeat,radius:.38,target:[2.53,.795,-4.30],name:"茶几書堆"}
+    ];
     // The decorative torus has a solid bounding box that pushes a jumper
     // off the mat. Keep the real cylinder as the only landing surface.
     MESH_COLLIDERS=MESH_COLLIDERS.filter(b=>!(b.mesh?.geometry?.type==="TorusGeometry"&&
-      Math.abs((b.minX+b.maxX)/2-mats[0][0])<.04&&Math.abs((b.minZ+b.maxZ)/2-mats[0][2])<.04&&
+      Math.abs((b.minX+b.maxX)/2-beds[0].base[0])<.04&&Math.abs((b.minZ+b.maxZ)/2-beds[0].base[2])<.04&&
       Math.abs(b.maxY-.476)<.02));
-    for(const [x,y,z,size] of mats){
+    for(const {base:[x,y,z],target:[tx,,tz],radius:size} of beds){
+      const heading=Math.atan2(x-tx,z-tz);
       lights.add(new T.TorusGeometry(size*.83,.012,6,32).rotateX(Math.PI/2),0x7effd9,x,y+.012,z);
       for(const v of [-1,1])for(const d of [-.12,.12])
-        lights.add(new T.PlaneGeometry(size*.48,.038).rotateZ(-v*.55).rotateX(-Math.PI/2),0x98ffdc,x+v*size*.18,y+.013,z+d*size);
+        lights.add(new T.PlaneGeometry(size*.48,.038).rotateZ(-v*.55).rotateX(-Math.PI/2)
+          .translate(v*size*.18,0,d*size).rotateY(heading),0x98ffdc,x,y+.013,z);
     }
     decor.finish(room);lights.finish(room,false);
     const keyArt=art.kit();
@@ -3691,10 +3709,10 @@
     planet.add(new T.TorusGeometry(.25,.022,8,32).rotateX(1.16),0xffc44a,0,0,0);
     planet.add(new T.SphereGeometry(.054,10,8),0xff7391,.32,.01,0);
     planet.finish(orbit,false);
-    const state={count:0,boost:1,keys,gates,rewarded:false,update};
+    const state={count:0,boost:1,keys,gates,beds,rewarded:false,update};
     const travel=secretCrossing(r,state,"客廳","冰箱頂的星光基地","magnet");
     state.token="鑰匙";
-    let bounceReady=true,drawerSlide=0;
+    let drawerSlide=0;
     const near=(x,z,radius)=>Math.hypot(playerPos.x-x,playerPos.z-z)<radius;
     function unlock(key){
       key.obj.visible=false;
@@ -3731,15 +3749,6 @@
       }
       const carpet=G.grounded&&p.y<.08&&Math.abs(p.x-.48)<.58&&Math.abs(p.z-1.93)<1.39;
       state.boost=carpet?1.18:1;
-      const pad=mats.find(([x,y,z,d])=>near(x,z,d)&&Math.abs(y-p.y)<.045);
-      if(G.grounded&&(!pad||r.airTime===0))bounceReady=true;
-      if(pad&&bounceReady&&G.grounded&&!G.climb&&r.airTime>.12&&r.prevY>p.y){
-        bounceReady=false;
-        G.grounded=false;G.airJump=true;G.vy=pad===mats[0]?5.7:5.1;
-        G.airVX=moveVel.x*.42;G.airVZ=moveVel.z*.42;
-        burst(p.clone(),aqua,10,.6);
-        if(!window.DetailAudio?.cue?.("spring",.4))sfxWhoosh();
-      }
       if(state.count!==3)return;
       travel(p,t);
       discs[0].rotation.z=discs[1].rotation.z=.54*visual;
@@ -3749,32 +3758,44 @@
     return state;
   }
 
-  // Use the real gravity, headroom and landing surfaces. Centre the runner
-  // in the updraft first, then drift onto the ledge once the feet clear it.
-  function updateVent(r,p){
-    if(!r.journey||r.gateClear)return;
+  // A fan catches a walking player. A mat only loads on the downward
+  // crossing after a real jump or drop. Both use normal collision and gravity.
+  function updateLift(r,p){
+    const route=r.journey;
+    if(!route||r.gateClear)return;
     if(r.windFlight){
       if(G.grounded||G.climb||r.windFlight.age>3)r.windFlight=null;
       return;
     }
-    const {name,base:[x,y,z],target}=r.journey.vent;
+    if(!G.grounded||G.climb)return;
+    const [x,y,z]=route.vent.base;
     const on=Math.abs(p.y-y)<.08&&Math.hypot(p.x-x,p.z-z)<.43;
-    if(!on){if(G.grounded)r.ventLock=false;return}
-    if(r.ventLock||!G.grounded||G.climb||G.jumpT>0)return;
-    r.ventLock=true;
-    const gravity=r.number===13?6.35:9.8;
-    const rise=target[1]-p.y+.56+(r.journey.vent.rail||0);
-    r.windFlight={gravity,age:0,peak:Math.sqrt(2*rise/gravity)};
+    if(!on)r.ventLock=false;
+    const bed=r.airTime>.12&&r.prevY>p.y&&route.beds.find(({base:[a,b,c],radius})=>
+      Math.abs(p.y-b)<.065&&Math.hypot(p.x-a,p.z-c)<=radius);
+    if(!bed&&(!on||r.ventLock||G.jumpT>0))return;
+
+    const lift=bed||route.vent,gravity=r.number===13?6.35:9.8;
+    const rise=Math.max(lift.target[1]-p.y+.56+(lift.rail||0),bed?1.63:0);
+    r.windFlight={lift,gravity,age:0,peak:Math.sqrt(2*rise/gravity),
+      span:Math.sqrt(2*(bed?rise+p.y-lift.target[1]-.08:.48)/gravity)};
     G.grounded=false;G.airJump=true;G.vy=Math.sqrt(2*gravity*rise);
     G.airVX=G.airVZ=moveVel.x=moveVel.z=0;
-    burst(p.clone(),0x79fff5,9,.54);sfxWhoosh();
-    if(!r.shown.has("vent")){tip("乘風直上"+name+"！",1.25);r.shown.add("vent")}
+    if(bed){
+      route.rebound=r.time;
+      burst(p.clone(),expeditions[r.number]?.accent||0x7effd9,10,.6);
+      if(!window.DetailAudio?.cue?.("spring",.4))sfxWhoosh();
+    }else{
+      r.ventLock=true;
+      burst(p.clone(),0x79fff5,9,.54);sfxWhoosh();
+      if(!r.shown.has("vent")){tip("乘風直上"+lift.name+"！",1.25);r.shown.add("vent")}
+    }
   }
-  function steerVent(r,dt){
-    const f=r.windFlight,{base,target}=r.journey.vent;
+  function steerLift(r,dt){
+    const f=r.windFlight,{base,target}=f.lift;
     if(G.climb||G.grounded){r.windFlight=null;return}
     f.age+=dt;
-    const p=playerPos,span=Math.sqrt(2*.48/f.gravity);
+    const p=playerPos,span=f.span;
     const t=G.vy>0&&p.y<target[1]+.025?0:clamp((f.age-f.peak+span)/(1.55*span),0,1);
     const blend=t*t*(3-2*t);
     const dx=base[0]+(target[0]-base[0])*blend-p.x;
@@ -3785,7 +3806,7 @@
   function exploreTick(r,p,dt){
     const before=r.journey?.count;
     r.journey?.update(p,dt);
-    updateVent(r,p);
+    updateLift(r,p);
     if(r.gateClear)return finish(true);
     if(r.enhanced&&before!==r.journey.count){
       if(r.journey.count===1)voice.say("key1");
@@ -4524,7 +4545,7 @@
     const playing=!r.loss&&!r.waiting&&!r.fallen;
     if(!playing&&!r.team)return;
     if(playing)releaseArm(r);
-    if(playing&&r.windFlight)steerVent(r,dt);
+    if(playing&&r.windFlight)steerLift(r,dt);
     // Death and spectating stop a runner's local timer, not the room clock.
     const t=r.team?(r.team.slideTime??r.team.clock):r.time+dt;
     if(r.decks)for(const s of r.decks){

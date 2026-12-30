@@ -118,8 +118,10 @@ async function followHome(p,fps,preview){
       drive(-.5,-2.3);drive(-3.86,-2.94);drive(-3.86,-4.6);drive(-3.71,-5.21)
       drive(-5.07,-5.88,1);drive(-3.71,-5.21);drive(.46,-5.21)
       if(!closedAgain||r.house.keys[0].obj.visible)throw Error('TV drawer must open, award its key and close @'+fps)
-      // Both sofas and the final star on the coffee table.
-      drive(.46,-5.8,1);drive(1.35,-5.82);drive(2.5,-6.1,1);drive(4.89,-6.1,2);drive(3.45,-5.61,1);drive(2.1,-3.9,1)
+      // Bounce to the books, then cross to the corner seat from the coffee table.
+      drive(.46,-5.8,1)
+      if(Math.hypot(p.x-2.53,p.z+4.3)>.16||Math.abs(p.y-.795)>.05)throw Error('Missed the books '+JSON.stringify(log.slice(-2)))
+      drive(2.1,-3.9);drive(3.45,-5.61,1);drive(4.89,-6.1,2);drive(3.45,-5.61,1);drive(2.1,-3.9,1)
       if(!preview){
         if(r.stars!==20||r.house.count!==3||G.won||r.junction||runSoloData.read(1).won)
           throw Error('20 stars and 3 keys must still require the TV circle '+JSON.stringify(log))
@@ -601,6 +603,75 @@ async function safeStarts(p){
   }
 }
 
+async function springRoutes(p){
+  await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
+  await p.waitForFunction(()=>window.gameReady)
+  await p.tap('nav [data-page="1"]')
+  await p.tap('#adventureEntry')
+  await p.tap('#runHeroes button[data-hero="3"]')
+  await p.tap('#runSolo')
+  await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
+  const failures=[]
+  for(let n=1;n<=20;n++){
+    const data=await p.evaluate(n=>{
+      goMenu()
+      window.routeSeed=12
+      HomeRun.start(n)
+      const r=runState(),p=playerPos,s=r.journey,issues=[]
+      if(r.number!==n||!r.enhanced||s.beds.length!==(n===1?2:1))throw Error('Wrong spring count '+n)
+      for(const bed of s.beds){
+        const {base:[x,y,z],target:[tx,ty,tz],radius,name}=bed
+        const heading=Math.atan2(x-tx,z-tz)
+        for(const fps of [30,60])for(const edge of [false,true]){
+          const dt=1/fps,offset=edge?(fps===30?1:-1)*(radius-.08):0
+          const a=x+Math.cos(heading)*offset,b=z-Math.sin(heading)*offset
+          const check=(ok,reason)=>{
+            if(!ok)throw Error([name,fps,offset,reason,...p.toArray().map(v=>v.toFixed(3))].join(' '))
+          }
+          const tick=()=>{
+            HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt)
+            check(G.phase==='play'&&!r.loss&&!r.fallen&&!G.climb&&!frameErrorShown,'interrupted')
+          }
+          try{
+            check(ty>y&&Math.abs(supportHeight(tx,tz,ty+.06,true)-ty)<.065,'unsupported ledge')
+            check(Math.abs(supportHeight(a,b,y+.06,true)-y)<.065,'unsupported mat')
+            p.set(a,y,b);player.group.position.copy(p)
+            r.prevY=r.floor=y;r.airTime=r.wingsUntil=0
+            G.grounded=true;G.climb=G.airJump=false
+            G.jumpT=G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
+            camYaw=camYawSm=heading
+            tick();tick()
+            check(!r.windFlight&&G.grounded,'standing launched')
+            pressJump();tick()
+            check(!G.grounded&&!r.windFlight&&G.vy>2&&G.vy<4.4,'first jump '+[G.grounded,G.vy,!!r.windFlight,r.airTime])
+            let downhill=false
+            for(let i=0;i<fps*1.65&&!r.windFlight;i++){
+              if(G.vy<0)downhill=true
+              tick()
+            }
+            check(downhill&&r.windFlight?.lift===bed&&G.vy>4,'no boost on contact')
+            const impact=s.rebound
+            keys.w=edge
+            let peak=y
+            for(let i=0;i<fps*3&&r.windFlight;i++){tick();peak=Math.max(peak,p.y)}
+            check(peak>ty+.21,'blocked ascent, peak '+peak)
+            check(!r.windFlight&&G.grounded&&Math.abs(p.y-ty)<.065&&Math.hypot(p.x-tx,p.z-tz)<.21,'missed target')
+            keys.w=false
+            for(let i=0;i<fps*.25;i++)tick()
+            check(G.grounded&&!r.windFlight&&s.rebound===impact&&Math.abs(p.y-ty)<.065&&
+              Math.hypot(p.x-tx,p.z-tz)<.39,'unstable or double rebound')
+          }catch(e){issues.push(e.message)}finally{keys.w=false}
+        }
+      }
+      return [n,s.beds.map(b=>b.name),issues]
+    },n)
+    if(data[2].length)failures.push(data)
+    console.log('SPRING',JSON.stringify(data))
+  }
+  assert.deepEqual(failures,[])
+  console.log('PASS all 21 spring pads, normal jump, descending contact, centre and rim, stable landing at 30/60 FPS')
+}
+
 async function fanRoutes(p){
   await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
   await p.waitForFunction(()=>window.gameReady)
@@ -717,6 +788,11 @@ async function run(){
     })
     if(['1','drop'].includes(process.env.SUPPLIES_ONLY)){
       await supplyRoutes(p,process.env.SUPPLIES_ONLY==='drop')
+      assert.deepEqual(errors,[])
+      return
+    }
+    if(process.env.SPRINGS_ONLY==='1'){
+      await springRoutes(p)
       assert.deepEqual(errors,[])
       return
     }
@@ -1714,6 +1790,7 @@ async function run(){
     await secretRoutes(p)
     await safeStarts(p)
     await fanRoutes(p)
+    await springRoutes(p)
     await supplyRoutes(p)
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
