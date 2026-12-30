@@ -1751,7 +1751,9 @@
     }
     const cover=activeStation.cover[index];
     if(cover?.type!==type)throw Error(currentBase+" cover-"+index+" expected "+type);
-    return [cover.x+x,y===null?0:cover.y+cover.h+y,cover.z+z];
+    const a=cover.x+x,b=cover.z+z;
+    const top=type==="truck"?supportHeight(a,b,cover.y+cover.h+.001,true):cover.y+cover.h;
+    return [a,y===null?0:top+y,b];
   }
   function placedSpot(spot){
     const [name,point,hint]=spot;
@@ -3217,7 +3219,7 @@
        landing:onCover(19,"shop",-1.48,0,2.255),ledge:"東北屋頂"},
     8:{name:"貨運升降臺",treasure:"天車控制室",reward:"shield",tint:0xff9533,accent:0x52e8ec,
        places:["西側卡車","西北貨櫃","東側卡車","東北裝卸區","鋼架辦公室"],
-       points:[onCover(2,"truck",.51,0,.81),onCover(33,"container",.96,0,0),onCover(27,"truck",.51,0,.81),[4.85,0,-8.15],onCover(39,"office",.51,0,.81),
+       points:[onCover(2,"truck",.26,0,.81),onCover(33,"container",.96,0,0),onCover(27,"truck",.51,0,.81),[4.85,0,-8.15],onCover(39,"office",.51,0,.81),
                [5.76,0,8.42],onCover(1,"container",1.81,null,.04)],
        landing:onCover(1,"container",.525,0,.04),ledge:"西南貨櫃"},
     9:{name:"熔爐通道",treasure:"熔岩哨站",reward:"speed",tint:0xff6243,accent:0xffce45,

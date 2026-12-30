@@ -600,6 +600,94 @@ async function secretRoutes(p){
   }
 }
 
+// TRUCK_ONLY=1 isolates the two mirrored trucks without changing campaign runs.
+async function truckRoutes(page){
+  await page.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
+  await page.waitForFunction(()=>window.gameReady)
+  await page.tap('nav [data-page="1"]')
+  await page.tap('#adventureEntry')
+  await page.evaluate(()=>runHeroes.select(3))
+  await page.tap('#runSolo')
+  await page.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
+  for(const fps of [30,60])await page.evaluate(fps=>{
+    for(const side of [-1,1]){
+      goMenu()
+      window.routeSeed=12
+      HomeRun.start(8)
+      const r=runState(),p=playerPos,dt=1/fps
+      const truck=activeStation.cover.find(c=>c.type==='truck'&&Math.sign(c.x)===side)
+      function check(ok,why){
+        if(!ok)throw Error('Truck '+side+' @'+fps+' '+why+' '+JSON.stringify({
+          pos:p.toArray(),grounded:G.grounded,climb:G.climb,top:G.climbTop,vy:G.vy,stomps:r.stomps,lift:!!r.windFlight
+        }))
+      }
+      check(truck&&currentBase==='harbor'&&r.number===8&&r.enhanced&&!r.team,'solo setup')
+      const along=()=>side*(p.z-truck.z)
+      function tick(){
+        HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt);updateCamera(dt)
+        check(!frameErrorShown&&G.phase==='play'&&!r.loss,'frame')
+      }
+      function forward(seconds,done=()=>false){
+        keys.w=true
+        try{
+          for(let i=0;i<seconds*fps&&!done();i++)tick()
+        }finally{keys.w=false}
+      }
+      function standing(y,label){
+        updatePrompt()
+        check(!G.climb&&G.grounded&&$('btnClimb').textContent==='爬'&&
+          Math.abs(p.y-y)<.005&&Math.abs(supportHeight(p.x,p.z,1.39,true)-y)<.005,label)
+      }
+      function climb(y,label){
+        pressClimb();updatePrompt()
+        check(G.climb&&$('btnClimb').textContent==='放手'&&Math.abs(G.climbTop-y)<.005,'grab '+label)
+        forward(2,()=>!G.climb)
+        standing(y,'mantle '+label)
+      }
+      // Start on the ground behind the tailgate. From here only use real
+      // movement and climb input, including the change in height at the cab.
+      p.set(truck.x,0,truck.z-side*(truck.d/2+.8))
+      player.group.position.copy(p)
+      camYaw=camYawSm=side<0?0:Math.PI
+      forward(.8)
+      check(G.grounded&&p.y===0&&along()<-1.5,'tailgate approach')
+      climb(.829,'bed')
+      forward(1.4,()=>along()>=-.1)
+      check(Math.abs(along())<.15,'walk to centre')
+      standing(.829,'bed centre')
+      forward(.45)
+      standing(.829,'bed against cab')
+      climb(1.38,'cab')
+      forward(.8,()=>along()>=.8)
+      check(along()>=.8,'walk on cab')
+      standing(1.38,'cab roof')
+      camYaw=camYawSm=side<0?Math.PI:0
+      forward(1,()=>along()<0)
+      // Landing on a patrolling ghost triggers a legitimate bounce.
+      for(let i=0;i<fps*2&&!G.grounded;i++)tick()
+      for(let i=0;i<fps*.2;i++)tick()
+      check(Math.abs(along())<.5,'walk back onto bed')
+      standing(.829,'back on bed')
+      // The screenshot shows a side approach, crossing the narrow metal rail.
+      p.set(truck.x+side*(truck.w/2+.65),0,truck.z-side*.57)
+      player.group.position.copy(p)
+      camYaw=camYawSm=side*Math.PI/2
+      forward(.7)
+      check(G.grounded&&p.y===0,'side approach')
+      pressClimb()
+      check(G.climb&&Math.abs(G.climbTop-.829)<.005,'grab bed side')
+      forward(2,()=>!G.climb)
+      standing(.948,'release on side rail')
+      for(let i=0;i<fps/2;i++)tick()
+      standing(.948,'idle on side rail')
+      forward(.7,()=>Math.abs(p.x-truck.x)<.09)
+      check(Math.abs(p.x-truck.x)<.12,'walk over rail')
+      standing(.829,'from side')
+    }
+  },fps)
+  console.log('PASS both warehouse trucks, climb bed and cab, release and walk back at 30/60 FPS')
+}
+
 // SPAWN_ONLY=1 exercises the vulnerable default hero, unlike the route checks
 // which use Star to isolate traversal. Leave input and spawn immunity untouched.
 async function safeStarts(p){
@@ -916,6 +1004,11 @@ async function run(){
     }
     if(process.env.FAN_ONLY==='1'){
       await fanRoutes(p)
+      assert.deepEqual(errors,[])
+      return
+    }
+    if(process.env.TRUCK_ONLY==='1'){
+      await truckRoutes(p)
       assert.deepEqual(errors,[])
       return
     }
@@ -1905,6 +1998,7 @@ async function run(){
     await freeHome(p)
     await formalRoutes(p)
     await secretRoutes(p)
+    await truckRoutes(p)
     await safeStarts(p)
     await fanRoutes(p)
     await springRoutes(p)

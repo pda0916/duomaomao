@@ -55,6 +55,20 @@ function install(navigation){
 
   function verifyCover(id){
     if(!battleOnly(id))return 0
+    if(id==='harbor'){
+      const trucks=activeStation.cover.filter(c=>c.type==='truck')
+      check(trucks.length===2,'missing warehouse truck')
+      for(const c of trucks){
+        const group=activeStation.root.getObjectByName(id+'-'+c.i)
+        const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0))
+        for(const [dx,dz] of [[0,-1.31],[.13,0],[-.583,-.43],[.583,-.71],[.15,.73],[0,1.36]]){
+          const x=c.x+dx,z=c.z+dz*Math.sign(c.x)
+          ray.ray.origin.set(x,2,z)
+          const y=ray.intersectObject(group,true)[0]?.point.y
+          check(close(supportHeight(x,z,2,true),y)&&place(x,y,z,0,1),'truck artwork and footing differ at '+[x,z,y])
+        }
+      }
+    }
     const moved=activeStation.cover.filter(c=>c.art)
     check(moved.length>=4,'missing relocated cover')
     for(const c of moved){

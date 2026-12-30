@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-497" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-498" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-497">
+<meta name="build-version" content="1219-498">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -595,7 +595,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-497","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-498","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -609,7 +609,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-497").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-498").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1707,7 +1707,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-497</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-498</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -17307,10 +17307,34 @@ function battleOnly(id){return !!stationMaps[id]?.battleOnly}
 function mapAllowed(id,battle){
   return typeof id==="string"&&Object.hasOwn(stationMaps,id)&&(!!battle||!battleOnly(id));
 }
+// 貨車的車斗、車頂和兩側短欄共用建模尺寸。東西兩台車的車頭朝向相反。
+function depotTruck({x,z,w,d}){
+  const s=Math.sign(x);
+  return {
+    bed:{x,y:.594,z:z-.54*s,w:w-.024,h:.47,d:d-1.1},
+    cab:{x,y:1.322,z:z+.93*s,w,h:.116,d:1.19},
+    rail:k=>({x:x+.583*k,y:.887,z:z-.551*s,w:.084,h:.122,d:1.781})
+  };
+}
 // The server and phone use the same unscaled steps, openings, platforms and overhead cover.
 function fieldColliders(world){
   for(const [index,cover] of world.cover.entries()){
     const {x,z,w,d,h,y,type}=cover,itemId="cover-"+index;
+    if(type==="truck"){
+      const {bed,cab,rail}=depotTruck(cover);
+      const part=(p,minY=y)=>{
+        const maxY=y+p.y+p.h/2;
+        const c={...mapFootprint(p.x,p.z,p.w,p.d),minY,maxY,standable:maxY<=playerMaxY(),coverType:type,itemId};
+        MESH_COLLIDERS.push(c);
+        return c;
+      };
+      const rear=part(bed),front=part(cab);
+      // 車斗模型有一小段伸入車頭，這裡只保留露出的那一段供攀爬。
+      if(cab.z>bed.z)rear.maxZ=front.minZ;
+      else rear.minZ=front.maxZ;
+      for(const k of [-1,1])part(rail(k),rear.maxY);
+      continue;
+    }
     const piece={...mapFootprint(x,z,w,d),minY:y,maxY:y+h,standable:y+h<=playerMaxY(),coverType:type,itemId};
     MESH_COLLIDERS.push(piece);
     if(type==="bell"){
@@ -18592,11 +18616,13 @@ function* depot(items){
         }
       }
     }else if(type==="truck"){
+      const {bed,cab,rail}=depotTruck({x,z,w,d});
+      const panel=(p,color)=>box(p.x,p.y,p.z,p.w,p.h,p.d,color);
       box(x,.265,z,w-.07,.25,d,black);
-      box(x,.594,z-.54*s,w-.024,.47,d-1.1,'#54748a');
+      panel(bed,'#54748a');
       box(x,.7405,z+.918*s,w,1.047,1.18,'#eae5d4');
       box(x,1.012,z+.94*s,w+.017,.444,1.18,glass);
-      box(x,1.322,z+.93*s,w,.116,1.19,'#fff2ce');
+      panel(cab,'#fff2ce');
       box(x,.54,z+1.52*s,.77,.248,.024,black);
       for(const k of signs){
         box(x+.56*k,.54,z+1.53*s,.266,.14,.034,'#ffdc9e');
@@ -18604,7 +18630,7 @@ function* depot(items){
         box(x,.543+k*.054,z+1.542*s,.662,.037,.042,chrome);
         box(x+.583*k,1.208,z+.44*s,.051,.067,.091,orange);
         box(x+.691*k,.649,z+.845*s,.032,.053,.182,black);
-        box(x+.583*k,.887,z-.551*s,.084,.122,1.781,chrome);
+        panel(rail(k),chrome);
         box(x+.63*k,.987,z+1.46*s,.064,.52,.072,'#dfdfd3');
         for(const a of [-.99,.99]){
           cyl(x+.625*k,.24,z+a,.239,.239,.19,black,12).rotation.z=Math.PI/2;
@@ -26149,7 +26175,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-497";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-498";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -31546,7 +31572,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-497）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-498）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -37917,6 +37943,9 @@ function updatePlayer(dt){
     if(G.climb){
       snapClimbContact();
       if(duel)G.vy=G.airVX=G.airVZ=0;
+    }else if(G.grounded&&G.climbBox?.coverType==="truck"&&playerPos.y===G.climbTop){
+      // 側面翻上車時，腳可能正好踩在低欄上。停在這裡也要和走上低階時一樣貼齊踏面。
+      playerPos.y=supportHeight(playerPos.x,playerPos.z,playerPos.y+WALK_STEP_HEIGHT,!duel);
     }
     moveVel.x=0; moveVel.z=0;
   }
@@ -39483,17 +39512,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-497" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-497" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-497" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-497" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-497">
-<link data-boot-src="run-studio.css?v=1219-497">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-497" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-497" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-497" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-498" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-498" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-498" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-498" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-498">
+<link data-boot-src="run-studio.css?v=1219-498">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-498" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-498" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-498" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-497" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-498" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -39502,7 +39531,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-497";
+  var BUILD="1219-498";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
