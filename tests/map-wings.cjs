@@ -92,9 +92,35 @@ function install(navigation){
     }
   }
 
+  function verifyModelContacts(id){
+    for(const c of MESH_COLLIDERS){
+      const m=c.mesh
+      if(!m?.isMesh)continue
+      const box=m.children.length?new THREE.Box3().setFromObject(m):
+        m.geometry.boundingBox.clone().applyMatrix4(contactFrame(m))
+      for(const axis of ['x','y','z']){
+        const suffix=axis.toUpperCase()
+        check(close(box.min[axis],c['min'+suffix])&&close(box.max[axis],c['max'+suffix]),
+          'misaligned collision '+(c.itemId||m.name)+' '+axis)
+      }
+    }
+    for(const prop of mapProps){
+      const center=prop.group.getWorldPosition(new THREE.Vector3()),b=prop.col
+      check(close((b.minX+b.maxX)/2,center.x)&&close((b.minZ+b.maxZ)/2,center.z)&&
+        close(b.minY,center.y)&&b.top===b.maxY&&SURFACES.includes(b)&&colliders.includes(b)&&MESH_COLLIDERS.includes(b),
+        'split contact '+prop.id)
+    }
+    if(id==='chronocat')for(const key of ['stack-1','stack1','maker','owl','door','ball','tickcat']){
+      const proxy=MESH_COLLIDERS.find(b=>b.itemId===key&&b.mesh?.parent===activeStation.chronoShell)
+      const group=mapItemById(id,key).groups[0]
+      check(proxy&&close(group.position.x,(proxy.minX+proxy.maxX)/2)&&close(group.position.z,(proxy.minZ+proxy.maxZ)/2)&&
+        close(proxy.mesh.rotation.y,group.rotation.y),'orphan proxy '+key)
+    }
+  }
   function inspect(id){
     applyMap(id,null)
     check(id===currentBase,'cannot switch to '+id)
+    verifyModelContacts(id)
     const [ox,oz]=mapArtBounds[id]||[16,12]
     const increase=ROOM.x*ROOM.z/(ox*oz)-1
     check(increase>=.4-1e-6,'area +'+increase*100+'%')
@@ -275,6 +301,13 @@ async function main(){
       }
     }
     for(const id of ids)if(results[id])assert.deepEqual(await page.evaluate(id=>testWings.inspect(id),id),results[id])
+    await page.evaluate(()=>{
+      // On mobile the previous visit may already have been unloaded.
+      applyMap('chronocat',{theme:'chronocat',stack1:{x:2.8,z:13.8,rot:Math.PI/2}})
+      const b=MESH_COLLIDERS.find(c=>c.itemId==='stack1'&&c.mesh?.parent===activeStation.chronoShell)
+      if(!b||Math.abs(b.minX-2.09)>.001||Math.abs(b.maxZ-14.775)>.001||
+          supportHeight(2.8,13.8,.94)<.92||supportHeight(1.53,15.33,.94)>.05)throw Error('story book collider did not move')
+    })
     await touchJump(page)
     assert.deepEqual(errors,[])
     console.log('PASS: 30/60 FPS wide lanes, ground coverage, collision, re-entry, touch jump,',navigation?'baked':'live','navigation')

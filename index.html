@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-488" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-489" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-488">
+<meta name="build-version" content="1219-489">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-488","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-489","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-488").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-489").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1682,7 +1682,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-488</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-489</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -8620,7 +8620,7 @@ const ChronoArt=(()=>{
   function pinkDoor(room,y,z,opening=-2.32){
     const k=kit(),top=kit();
     for(const s of [-1,1]){
-      k.box(0xd32770,1.28*s,y+1.91,z,.23,3.82,.32,.04);
+      k.box(0xd32770,1.28*s,y+2.02,z,.23,3.60,.32,.04);
       k.box(0xff98c4,1.23*s,y+1.91,z+.08,.17,3.82,.24,.04);
       k.box(0xffc050,1.28*s,y+.16,z,.33,.32,.42,.055);
     }
@@ -8659,10 +8659,8 @@ const ChronoArt=(()=>{
     box(0x1764a7,0,.99,19.15,2.96,.35,2.29,.14);
     cylinder(0x203960,0,.41,19.15,.17,.82);
     cylinder(0x2985c1,0,.114,19.15,.87,.21,20);
-    for(let i=0;i<2;i++){
-      const o=book(3.46,.325,3.15,[0x1183c8,0xe3493b][i]);
-      o.position.set(0,i*.325,22);o.rotation.y=(i?1:-1)*.056;group.add(o);
-    }
+    // The two playable book stacks are built by buildChronoPark. Keep
+    // their middle lane clear of the old, non-solid display copies.
     box(wood,0,2.42,13.25,8.4,.32,4.54,.09);
     box(birch,0,2.575,13.25,8.4,.09,4.54,.04);
     box(teak,0,1.89,13.76,8.1,.74,3.42);
@@ -8834,6 +8832,14 @@ function buildChronoPark(){
   // furniture and the curved wall segments, never the whole batch AABB.
   const shell=W.chronoShell=new THREE.Group();
   const box=(x,z,b,h,w,d)=>B(shell,x,b+h/2,z,w,h,d,0x888888);
+  // Collision-only children stay out of the visible group, but follow the
+  // same pivot and rotation. The shell keeps its original traversal order.
+  function solidFor(group,b,h,w,d){
+    const it=mapItemById(W.id,group.name);
+    const proxy=box(it.defX,it.defZ,b,h,w??it.w,d??it.d);
+    proxy.userData.itemId=it.id;
+    it.groupBase.push({g:proxy,x:it.defX,z:it.defZ,rot:0});
+  }
   const shift=-7.25,study=new THREE.Group(),park=A.pipePark(wing,sideShift),tunnel=new THREE.Group();
   r.add(study,park,tunnel);
   study.position.z=park.position.z=shift;
@@ -8894,7 +8900,7 @@ function buildChronoPark(){
       const book=A.book(1.95,.31,1.42,[0x0b9daa,0xe54b40,0xfecc47][j]);
       book.position.y=j*.31;book.traverse(m=>{if(m.isMesh)m.userData.noCollider=true});books.add(book);
     }
-    box(x,z,0,.93,1.95,1.42);
+    solidFor(books,0,.93);
   }
   box(0,4.25,6.38,.36,2.99,.42);
   B(r,0,3.25,19.12,rx*2+2.4,6.5,.21,0xf7e3af);
@@ -8949,7 +8955,7 @@ function buildChronoPark(){
     C(stand,0,h+.14,0,rad+.016,rad+.016,.042,gold,28);
     C(stand,0,h+.172,0,rad*.92,rad*.92,.016,0x31dcc2,28);
     if(!raised)C(stand,0,h*.5,0,rad*.83,rad,h,blue,24);
-    box(x,z,h+.18,size*1.45,.8*size,.66*size);
+    solidFor(stand,h+.18,size*1.45,.8*size,.66*size);
     if(raised){
       const spot=MAP_SPOTS.chronocat.at(-1);
       const px=x?x*.53:0;
@@ -9462,7 +9468,7 @@ function buildSanctuary(){
   for(const r of [9.9,10.11,rim-.34])hoop(root,r,.055,0xf1b344,0,0,0,Math.PI/2);
   // 北側是可穿過的架空樓板，底下保留對戰出生空間。
   B(solid,0,1.45,-(rz+5.6)/2,2*rx,.3,rz-5.6,pearl).userData.ghostFloor=true;
-  B(root,0,1.41,-5.595,2*rx,.066,.03,gold);
+  B(root,0,1.41,-5.585,2*rx,.066,.03,gold);
   for(const sign of [-1,1]){
     // The outer corner is carried by an open colonnade. Keep the
     // original stairs and the undercroft accessible from both sides.
@@ -9833,7 +9839,12 @@ function hunterDoll(W,kit,id,name,x,z,y,yaw,coat,hair,trim){
   const b=(...args)=>B(body,...args),c=(...args)=>C(body,...args),e=(...args)=>E(body,...args);
   for(const sign of [-1,1]){
     const u=sign*.166,leg=body.children.length;
-    c(u,.56,0,.118,.09,.46,kid?skin:ice?0x6052a0:doc?coat:ink);
+    const legPart=c(u,.56,0,.118,.09,.46,kid?skin:ice?0x6052a0:doc?coat:ink);
+    if(ice){
+      // Tuck the leg under the cuff while retaining the original contact pose.
+      legPart.updateMatrix();displayFrames.set(legPart,legPart.matrix.clone());
+      legPart.scale.y=.96;legPart.position.y-=.009;
+    }
     e(u,.356,.064,.14,.107,.197,kid?coat:ice?0x7247b4:ink);
     b(u,.314,.079,.2,.038,.26,trim);
     if(kid||ice)c(u,.68,0,.141,.134,.22,coat);
@@ -10149,6 +10160,8 @@ function buildNightTrain(){
   for(const [x,z,w,d] of trainDeck.sections){
     const slab=B(solid,x,roofY-.088,z,w,.176,d,x===0?metal:red);
     slab.userData.ghostFloor=true;
+    // Fascia covers the join between the carriage side panels and the roof.
+    if(x===0)for(const s of [-1,1])B(root,s*w/2,roofY-.15,z,.023,.075,d,metal);
   }
   const windowPane=canvasTex(192,160,(c,w,h)=>{
     const f=c.createLinearGradient(0,0,0,h);
@@ -10192,9 +10205,7 @@ function buildNightTrain(){
     B(solid,s*1.53,1.08,-10.31,.14,2.16,.18,maroon);
     B(solid,s*1.53,1.08,2.58,.14,2.16,.44,maroon);
     for(const z of [-10.31,2.72])B(solid,.99*s,1.08,z,1.19,2.16,.14,wood);
-    for(const z of [-10.31,-3.8,2.72]){
-      B(solid,0,1.912,z,.97,.47,.14,wood);
-    }
+
     // 車頂兩側保留縱向通道，中段與天橋齊平。
     for(let i=0;i<12;i++){
       const z=-9.86+i*1.1;
@@ -10205,6 +10216,8 @@ function buildNightTrain(){
       }
     }
   }
+  // One lintel per opening, shared by the left and right walls.
+  for(const z of [-10.31,-3.8,2.72])B(solid,0,1.912,z,.97,.47,.14,wood);
   for(const z of [-9.5,-6.67,-3.8,-.93,1.8])lantern(0,1.96,z,.73);
   for(const [x,z] of [[-.8,-9.17],[.76,-4.52],[-.73,-1.53]]){
     B(solid,x,roofY+.211,z,.79,.422,.84,maroon);
@@ -10245,7 +10258,8 @@ function buildNightTrain(){
       const x=s*3.61,z=-6.9+t*.876;
       B(solid,x,2.19,z,.16,4.38,.16,red);
       B(root,x,.18,z,.271,.36,.27,metal);
-      B(root,x,4.18,z,.44,.16,.35,gold);lantern(x*.869,3.83,z,1.18);
+      B(root,x,4.18,z,.44,.16,.35,gold);
+      B(root,x*.869,4.23,z,.032,.33,.032,gold);lantern(x*.869,3.83,z,1.18);
     }
     B(solid,s*5.92,2.606,-6.9,.115,.545,2.09,red);
     for(let i=0;i<5;i++){
@@ -11995,6 +12009,8 @@ function buildOnePiece(){
     let g=place("treasure","寶藏箱",8.2,-7.0,1.9,1.4,.85,[-1,0],["#f2b705","#8a5a30","#d93a30","#57e8ff"]);
     bx(g,0,.36,0,1.6,.72,1.05,0x8a5a30);
     let lid=bx(g,0,.86,-.18,1.6,.34,1.05,0xa87c46);lid.rotation.x=-.5;
+    // Let the lip overhang the box without changing the original climb edge.
+    lid.updateMatrix();displayFrames.set(lid,lid.matrix.clone());lid.scale.x=1.02;
     bx(g,0,.62,.55,.3,.4,.1,GOLD);orb(g,0,.62,.62,.09,.09,.09,0xd93a30);
     for(let i=0;i<12;i++)orb(g,-.6+(i%6)*.24,.78,-.25+Math.floor(i/6)*.4,.11,.07,.11,i%3?GOLD:0xfff2b8);
     for(let i=0;i<5;i++)gem2(g,-.5+i*.25,.92,.05,.09,[0xd93a30,0x57e8ff,0x7ed957,0x9b6bff,0xf7a8c4][i]);
@@ -14085,10 +14101,14 @@ function currentItemState(base){
   MAP_ITEMS[base].forEach(function(it){ st[it.id]={ x:it.curX, z:it.curZ, rot:it.curRot }; });
   return st;
 }
-function xformPoint(px,pz,item){
-  var dx=px-item.defX, dz=pz-item.defZ;
+// Furniture, collision markers and adventure props share the item's pivot.
+// Always transform the authored offset, never the last rendered position.
+function itemOffset(item,dx,dz){
   var c=Math.cos(item.curRot), sn=Math.sin(item.curRot);
   return [item.curX+dx*c+dz*sn, item.curZ-dx*sn+dz*c];
+}
+function xformPoint(px,pz,item){
+  return itemOffset(item,px-item.defX,pz-item.defZ);
 }
 function buildClueProps(){
   clueProps.forEach(function(g){ scene.remove(g); });
@@ -14145,6 +14165,13 @@ function createWorld(id,name,tag,spawn,entry){
     for(const it of MAP_ITEMS[id])for(const {g,rot} of it.groupBase)if(!it.flat)g.rotation.y=rot;
   };
   return world;
+}
+// Narrow decorative supports travel with their parent. They must not
+// create a new step for the movement code or catch a player underneath.
+function furnitureBrace(parent,x,bottom,z,w,h,d){
+  const stem=box(w,h,d,0x2c3648,x,bottom+h/2,z);
+  stem.userData.noCollider=true;
+  parent.add(stem);
 }
 function hoop(parent,r,t,color,x,y,z,tilt){
   var m=new THREE.Mesh(new THREE.TorusGeometry(r,t,7,48),new THREE.MeshBasicMaterial({color:color}));
@@ -14757,13 +14784,26 @@ function buildOffice2(){
   for(let j=0;j<3;j++){panel(H,.18+j*.54,1.45,-6.9,.4,.29,papers);b(H,.18+j*.54,1.59,-6.89,.04,.04,.02,0x2385bb)}
   let board=group(H,9.45,1.54,-1.5,-P/2);
   panel(board,0,0,0,3.5,1.42,tex("#c4e1dc",c=>{c.fillStyle="#bd6258";for(let i=0;i<6;i++){c.fillRect(18,159+i*16,163,1);c.fillRect(18+32*i,159,1,80)}c.fillStyle="#256696";c.font="16px sans-serif";c.fillText("✓     ✓       ✓",24,186)}));
-  b(board,0,-.72,0,3.5,.023,.1,S);for(let i=0;i<3;i++)lcd(group(H,9.25,0,-2.4+i*.68,-P/2),0,.32,0,.57,3,false);
+  b(board,0,-.72,0,3.5,.023,.1,S);
+  for(let i=0;i<3;i++){
+    const display=group(H,9.25,0,-2.4+i*.68,-P/2);
+    lcd(display,0,.32,0,.57,3,false);
+    furnitureBrace(display,0,0,0,.29,.023,.15);
+    furnitureBrace(display,0,.02,0,.04,.143,.034);
+  }
 
   for(let x of [-6.62,6.57]){
     rod(H,x,.37,-6.71,.12,.55,0xbb2027);rod(H,x,.68,-6.71,.04,.1);b(H,x,.055,-6.71,.32,.11,.32,0xad1f23);sign(H,x,1.12,-6.95,.4,.15,"滅火器","#b61c23","white")
   }
   const bank=group(H,-4.32,0,2,P);for(let i=0;i<3;i++){let x=-3.18+i*1.02;lcd(bank,x,1.47,-4.89,.97,[1,3,0][i],false);b(bank,x,.59,-4.96,.013,1.18,.02)}
   lcd(bank,-2.16,2.29,-4.89,1.55,2,false);
+  for(let i=0;i<3;i++){
+    const x=-3.18+i*1.02;
+    furnitureBrace(bank,x,1.14,-4.96,.035,.37,.035);
+    furnitureBrace(bank,x,1.42,-4.925,.055,.055,.07);
+  }
+  furnitureBrace(bank,-2.16,1.5,-4.96,.051,.79,.042);
+  furnitureBrace(bank,-2.16,2.22,-4.925,.07,.07,.07);
   function rack(g,print){
     for(let i of [-1,1])for(let j of [-1,1])rod(g,i*.72,.97,j*.31,.022,1.94,S);
     for(let y of [.14,.68,1.24,1.87]){
@@ -14947,7 +14987,7 @@ function galleryFinish(W,shell){
     let m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),shadowMat);
     m.position.set(x,y,z);m.rotation.x=-Math.PI/2;m.userData.noCollider=true;parent.add(m)
   }
-  MAP_ITEMS[W.id].forEach(it=>contact(W.root,it.defX,city?.038:.012,it.defZ,it.w*1.46,it.d*1.45));
+  MAP_ITEMS[W.id].forEach(it=>contact(it.groups[0],0,city?.038:.012,0,it.w*1.46,it.d*1.45));
   let figures=[];
   W.root.traverse(m=>{
     if(m.userData.displayModel)figures.push(m);
@@ -15488,6 +15528,7 @@ function buildMarvelHQ(){
   shell.add(box(27,.3,.06,0x57e8ff,0,1.3,-5.63)).children;
   var glowStrip=shell.children[shell.children.length-1];
   glowStrip.material=new THREE.MeshBasicMaterial({color:0x57e8ff});
+  shell.add(box(27,.038,.036,0x203756,0,1.445,-5.597));
   var glassM=new THREE.MeshStandardMaterial({color:0x9fd8f7,transparent:true,opacity:.55,roughness:.15});
   [[0,15.4],[-11.45,3.9],[11.45,3.9]].forEach(function(seg){
     var gl=new THREE.Mesh(stationShape("BoxGeometry",seg[1],.52,.05),glassM);
@@ -15664,6 +15705,7 @@ function buildMarvelHQ(){
   [-1.5,0,1.5].forEach(function(dz,i){
     g.add(rbox(1.5,.78,.95,.05,0x2c3648,-1.25,.53,dz));
     var mon2=box(.05,.62,.85,0x141c28,-1.95,1.32,dz);g.add(mon2);
+    furnitureBrace(g,-1.94,.913,dz,.036,.102,.17);
     var scr3=box(.03,.54,.76,[0x57e8ff,0xa8e8b0,0xffd9a0][i],-1.92,1.32,dz);
     scr3.material=new THREE.MeshBasicMaterial({color:[0x57e8ff,0xa8e8b0,0xffd9a0][i]});g.add(scr3);
     g.add(rbox(.48,.07,.48,.03,0x2456a6,-.25,.47,dz));
@@ -15780,7 +15822,10 @@ function buildMarvelCity(){
   [[-2.7,6.2,0],[2.7,-6.1,0],[-8.6,2.85,0],[8.6,-3.75,0]].forEach(function(p2){
     var bench=new THREE.Group();bench.position.set(p2[0],0,p2[1]);shell.add(bench);
     bench.add(box(1.5,.08,.45,0x8a6238,0,.46,0),box(1.5,.42,.07,0x8a6238,0,.78,-.22));
-    [-.6,.6].forEach(function(dx){bench.add(box(.08,.46,.4,0x2c3648,dx,.23,0));});
+    for(const dx of [-.6,.6]){
+      bench.add(box(.08,.46,.4,0x2c3648,dx,.23,0));
+      furnitureBrace(bench,dx,.457,-.208,.064,.18,.049);
+    }
   });
   [[-2.6,-.2],[2.6,1.9]].forEach(function(p2){
     var hyd=new THREE.Group();hyd.position.set(p2[0],0,p2[1]);shell.add(hyd);
@@ -15888,6 +15933,7 @@ function buildMarvelCity(){
       for(var bi=0;bi<5;bi++)pg.add(box(1.45,.06,.13,0xa87f4e,0,.9,-.44+bi*.22));
       pg.add(ball(.3,0x57c785,-.5,.98,.2),ball(.26,0x3fae5a,.45,.96,-.18));
       pg.add(box(1.05,.07,.42,0x8a6238,0,.34,.1));
+      for(const x of [-.4,.4])furnitureBrace(pg,x,-.01,.1,.07,.317,.34);
     }
     if(opts.helipad){
       var pad=new THREE.Mesh(new THREE.CircleGeometry(.95,36),mat(0x2c3648,.9));
@@ -15998,7 +16044,8 @@ function buildMarvelCity(){
   bus.add(box(.08,1.5,.08,0x2c3648,-.7,.75,0),box(.08,1.5,.08,0x2c3648,.7,.75,0));
   var busRoof=box(1.7,.07,.8,0x2456a6,0,1.56,0);busRoof.rotation.x=.12;bus.add(busRoof);
   bus.add(box(1.4,.08,.42,0x8a6238,0,.48,.05));
-  heroPoster(shell,["#16345e","#0a1a33","#f2b705","#ffffff"],"star",5,1.0,8.32,.62,.82,Math.PI);
+  for(const x of [-.21,.21])furnitureBrace(bus,x,1.37,.358,.032,.15,.04);
+  heroPoster(bus,["#16345e","#0a1a33","#f2b705","#ffffff"],"star",0,1.0,.37,.62,.82,Math.PI);
   var gate=new THREE.Group();gate.position.set(-6,0,10.42);shell.add(gate);
   gate.add(box(.28,2.6,.28,0xa85a44,-.95,1.3,0),box(.28,2.6,.28,0xa85a44,.95,1.3,0));
   gate.add(box(2.3,.34,.34,0x2c3648,0,2.72,0));
@@ -16221,6 +16268,7 @@ function buildMarvelSpace(){
   [-1,1].forEach(function(sd){
     g.add(cyl(.1,.14,1.0,0x3a4a6e,sd*1.95,.85,1.15,14));
     g.add(heroGlow(.08,0x57e8ff,sd*1.95,1.42,1.15));
+    furnitureBrace(g,sd*1.95,1.017,1.38,.09,.065,.47);
     var scr=box(.72,.5,.05,0x141c33,sd*1.95,1.05,1.62);scr.rotation.x=-.3;g.add(scr);
     var glow=box(.63,.42,.03,sd<0?0x57e8ff:0xff8ab5,sd*1.95,1.06,1.66);glow.rotation.x=-.3;
     glow.material=new THREE.MeshBasicMaterial({color:sd<0?0x57e8ff:0xff8ab5});g.add(glow);
@@ -16237,6 +16285,7 @@ function buildMarvelSpace(){
   [-1.5,0,1.5].forEach(function(dz,i){
     g.add(rbox(1.05,.82,1.25,.05,0x2a3854,-1.35,.53,dz));
     var scr=box(.05,.68,.95,0x141c33,-1.82,1.38,dz);g.add(scr);
+    furnitureBrace(g,-1.81,.935,dz,.036,.11,.18);
     var glow=box(.03,.58,.85,[0x57e8ff,0xb48ce8,0xa8e8b0][i],-1.79,1.38,dz);
     glow.material=new THREE.MeshBasicMaterial({color:[0x57e8ff,0xb48ce8,0xa8e8b0][i]});g.add(glow);
     g.add(rbox(.5,.07,.5,.03,0x4a2a6a,-.45,.48,dz));
@@ -16294,6 +16343,7 @@ function buildMarvelSpace(){
   ["witch","loki"].forEach(function(kind,i){
     var hero=heroFigure(kind,1.05);
     hero.position.set(1.75,.12,i?.72:-.72);hero.rotation.y=Math.PI;g.add(hero);
+    for(const s of [-1,1])furnitureBrace(g,1.75+s*.16,0,i?.72:-.72,.108,.12,.37);
     g.add(cyl(.34,.38,.07,0xb48ce8,1.75,.15,i?.72:-.72,22));
   });
   for(const node of [planet,pRing,moon])node.userData.animated=true;
@@ -17155,19 +17205,20 @@ function mapAllowed(id,battle){
 }
 // The server and phone use the same unscaled steps, openings, platforms and overhead cover.
 function fieldColliders(world){
-  for(const {x,z,w,d,h,y,type} of world.cover){
-    const piece={minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY:y,maxY:y+h,standable:y+h<=playerMaxY(),coverType:type};
+  for(const [index,cover] of world.cover.entries()){
+    const {x,z,w,d,h,y,type}=cover,itemId="cover-"+index;
+    const piece={...mapFootprint(x,z,w,d),minY:y,maxY:y+h,standable:y+h<=playerMaxY(),coverType:type,itemId};
     MESH_COLLIDERS.push(piece);
     if(type==="bell"){
       // 紅瓦從屋簷再升高 65 公分。四層逐漸收窄的踏面讓兩邊的鐘樓都能走到屋脊。
       let base=y+h;
       for(const r of [.69,.54,.385,.23]){
         const top=base+.65/4;
-        MESH_COLLIDERS.push({minX:x-r,maxX:x+r,minZ:z-r,maxZ:z+r,minY:base,maxY:top,standable:true});
+        MESH_COLLIDERS.push({...mapFootprint(x,z,2*r,2*r),minY:base,maxY:top,standable:true,itemId});
         base=top;
       }
       // 屋脊中央的尖頂另有抓點。
-      MESH_COLLIDERS.push({minX:x-.08,maxX:x+.08,minZ:z-.08,maxZ:z+.08,minY:base,maxY:y+2.685,standable:true,spire:true});
+      MESH_COLLIDERS.push({...mapFootprint(x,z,.16,.16),minY:base,maxY:y+2.685,standable:true,spire:true,itemId});
     }
   }
 }
@@ -17831,9 +17882,10 @@ function* taipei(items){
           cyl(f-X*.27,1.16,a,.052,.049,.05,gold);
         }
       }
-      box(f-X*.08,1.74,z,.21,.44,d,awning);
-      box(f-X*.16,1.5,z,.36,.072,d,gold);
-      if(shop)for(let j=-5;j<=5;j++)box(f-X*.18,1.56,z+j*d/11,.37,.09,d/11,j%2?awning:cream);
+      // Stagger the end caps so wall, sign, valance and trim never share a plane.
+      box(f-X*.08,1.74,z,.21,.44,d+.024,awning);
+      box(f-X*.16,1.5,z,.36,.072,d+.056,gold);
+      if(shop)for(let j=-5;j<=5;j++)box(f-X*.18,1.56,z+j*d/11,.37,.09,d/11-.004,j%2?awning:cream);
     }else if(type==="tank"){
       cyl(x,y+.62,z,.48,.48,1.24,0xbac8cf);
       for(let j=0;j<4;j++)cyl(x,y+.11+j*.34,z,.5,.5,.056,steel);
@@ -17883,7 +17935,7 @@ function* taipei(items){
         for(let j=-1;j<=1;j++)box(x,.74+j*.49,z,w+.02,.065,d-.01,j?cream:teal);
       }else{
         for(const r of [-1,1])box(x+r*w/2,top-.018,z,.066,.052,d,ice);
-        if(glass)for(let j=-3;j<=3;j++)box(x,y+h*.5,z+j*.9,.094,h,.062,steel);
+        if(glass)for(let j=-3;j<=3;j++)box(x,y+(h+.014)*.5,z+j*.9,.094,h-.014,.062,steel);
         else box(x,y,z,.12,.038,d,gold);
       }
     }
@@ -17928,7 +17980,7 @@ function* bunker(items){
   }
   function shutter(face,u,hot){
     const edge=hot?"#c54b37":"#1287a4";
-    face(u,1.25,.029,4.04,2.5,.059,dark);
+    face(u,1.235,.029,4.04,2.47,.059,dark);
     for(let j=0;j<14;j++)face(u,.09+j*.166,.073,3.58,.151,.055,j%3?steel:"#667176");
     for(const s of [-1,1]){
       face(u+s*1.94,1.25,.079,.23,2.5,.136,edge);
@@ -17992,7 +18044,7 @@ function* bunker(items){
         panels(wall(s*w/2,0,0,1,s),d,h,8,6,[-2.84*s,2.84*s]);
         for(const t of [-1,1]){
           box(s*(w/2-.024),(h-.01)/2,t*(d/2-.024),.082,h-.01,.082,steel);
-          box(s*(w/2-.33),h-.025,t*(d/2-.057),.66,.044,.114,hazard);
+          box(s*(w/2-.33),h-.025,t*(d/2-.057),.66,.044,.134,hazard);
         }
       }
       for(let a=0;a<8;a++)for(let b=0;b<6;b++){
@@ -18116,11 +18168,11 @@ function* citadel(items){
       box(x,h-tread/2,z,w+.015,tread,d+.012,pale);
     }else if(type==="arc"){
       box(x,y+h/2,z,w,h,d,sand);
-      merlons(x,y+h,z,w,.87);
+      merlons(x,y+h,z,w,d-.054);
       for(let j=0;j<13;j++){
         const a=Math.PI*(j+.5)/13;
         const r=w/2-.045;
-        const part=box(x+r*Math.cos(a),y-r+r*Math.sin(a),z,.31,r*.255,d+.1,j%2?pale:'#eab673');
+        const part=box(x+r*Math.cos(a),y-r+r*Math.sin(a),z,.31,r*.255,d+(j%2?.12:.1),j%2?pale:'#eab673');
         part.rotation.z=a;
       }
       for(const s of [-1,1]){
@@ -18138,7 +18190,7 @@ function* citadel(items){
       for(let j=0;j<n;j++)box(x+(j+.5-n/2)*w/n,h*.5,z,w/n-.014,h-.038,d+.027,j%2?wood:'#b6783b');
       for(const a of [-1,1])for(const b of [-1,1]){
         box(x+a*(w/2-.059),h/2,z+b*(d/2-.063),.16,h+.017,.16,deep);
-        for(const s of [-1,1])box(x+a*(w/2-.061),h/2+s*(h/2-.086),z+b*d/2,.19,.144,.12,'#665142');
+        for(const s of [-1,1])box(x+a*(w/2-.061),h/2+s*(h/2-.086),z+b*d/2,.206,.144,.12,'#665142');
       }
       for(const a of [-1,1]){
         const front=z+a*d/2;
@@ -18150,7 +18202,7 @@ function* citadel(items){
         for(const b of [-1,1]){
           box(x+b*(w/2-.06),h/2,front,.11,h,.087,pale);
           box(x,h/2+b*(h/2-.06),front,w,.12,.09,pale);
-          const beam=box(x,h/2,front+a*.036,Math.hypot(w-.22,h-.22),.095,.044,'#e0aa66');
+          const beam=box(x,h/2,front+a*(b>0?.05:.036),Math.hypot(w-.22,h-.22),.095,.044,'#e0aa66');
           beam.rotation.z=b*Math.atan2(h-.22,w-.22);
           box(x+a*w/2,h/2+b*(h/2-.06),z,.068,.12,d,pale);
         }
@@ -18166,7 +18218,9 @@ function* citadel(items){
       cyl(x,2.21,z,.09,1.31,.56,blue,8);cyl(x,1.932,z,1.32,1.32,.068,'#ffc052',8);
       ball(x,2.51,z,.12,.12,.12,'#ffe05c');
     }else{
-      box(x,y+h/2,z,w,h,d,type==="pier"?sand:'#e0ad77');
+      // Seat the pier between the foot and the cap, leaving the arch clear.
+      const foot=type==="pier"?.19:0;
+      box(x,y+(h+foot)/2,z,w,h-foot,d,type==="pier"?sand:'#e0ad77');
       box(x,y+.095,z,w+.06,.19,d+.06,brick);
       box(x,y+h-.047,z,w+.07,.10,d+.07,pale);
       const rows=Math.floor(h/.33);
@@ -18224,7 +18278,7 @@ function* depot(items){
   }
   function rail(x,z,X,Z,y,n){
     for(let j=0;j<=n;j++)box(x+(X-x)*j/n,y+.22,z+(Z-z)*j/n,.04,.44,.04,yellow);
-    for(const h of [.18,.44])beam(x,y+h,z,X,y+h,Z,.04,h>.2?yellow:light);
+    for(const h of [.18,.44])beam(x,y+h,z,X,y+h,Z,h>.2?.052:.03,h>.2?yellow:light);
   }
   // Loading-bay markings, track on the quay and skylight bands.
   for(const s of signs){
@@ -18345,7 +18399,8 @@ function* depot(items){
     if(type!=="step"||!staircase){beginCover(i);yield}
     staircase=type==="step";
     if(type==="step"){
-      box(x,h/2,z,w,h-.02,d,'#465d76');
+      // The metal riser ends at the tread's underside, including both sides.
+      box(x,(h-.056)/2,z,w,h-.056,d,'#465d76');
       box(x,h-.028,z,w,.056,d,slate);
       box(x,h-.02,z+s*.22,w,.039,.036,yellow);
       for(const side of signs){
@@ -18362,7 +18417,7 @@ function* depot(items){
       for(let j=-3;j<=3;j++)box(x,1.601,j*.87,w-.12,.005,.025,steel);
       for(const k of signs){
         box(x+k*1.74,1.59,0,.086,.045,d,yellow);
-        box(x+k*1.766,1.502,0,.054,.044,d,edge);
+        box(x+k*1.766,1.496,0,.054,.044,d,edge);
         for(let j=-4;j<=4;j++)box(x+k*1.774,1.54,j*.71,.051,.035,.122,chrome);
       }
       box(x-1.76*s,1.534,z,.06,.092,d,edge);
@@ -18397,9 +18452,9 @@ function* depot(items){
     }else if(type==="pillar"||type==="post"){
       box(x,h/2,z,w*.78,h,d*.78,steel);
       box(x,.211,z,w,.422,d,'#9d9fa3');
-      for(const side of signs)box(x,h*.48,z+side*d*.39,w,h*.94,.06,edge);
+      for(const side of signs)box(x,h*.48,z+side*d*.39,w-.024,h*.94,.06,edge);
       box(x,.62,z,w*.94,.118,d*.98,yellow);
-      for(const side of signs)box(x,.124,z+side*d*.496,w,.064,.031,edge);
+      for(const side of signs)box(x,.124,z+side*d*.496,w-.016,.064,.031,edge);
       if(type==="pillar"){
         box(x,h-.29,z,w+.084,.24,d+.178,edge);
         box(x,1.31,z,w*.96,.482,d*.99,deep);
@@ -18434,8 +18489,8 @@ function* depot(items){
       }
     }else if(type==="truck"){
       box(x,.265,z,w-.07,.25,d,black);
-      box(x,.594,z-.54*s,w,.47,d-1.1,'#54748a');
-      box(x,.782,z+.918*s,w,1.13,1.18,'#eae5d4');
+      box(x,.594,z-.54*s,w-.024,.47,d-1.1,'#54748a');
+      box(x,.7405,z+.918*s,w,1.047,1.18,'#eae5d4');
       box(x,1.012,z+.94*s,w+.017,.444,1.18,glass);
       box(x,1.322,z+.93*s,w,.116,1.19,'#fff2ce');
       box(x,.54,z+1.52*s,.77,.248,.024,black);
@@ -18868,7 +18923,7 @@ function* town(items){
       }
     }
     box(x,top+.06,z,w-.004,.21,d*.53,color);
-    cyl(x,top+.09+d*.05,z,.093,.093,w+.22,tile,10).rotation.z=Math.PI/2;
+    cyl(x,top+.09+d*.05,z,.093,.093,w+.246,tile,10).rotation.z=Math.PI/2;
     if(!cafe){
       const cx=x+w*.28,cz=z-d*.24;
       box(cx,h+.03,cz,.29,.63,.29,peach);
@@ -19950,7 +20005,9 @@ const mapFinish=(()=>{
     bool topFace=fn.y>max(fn.x,fn.z);
     vSurface=vec4((topFace?fp.xz:fn.x>fn.z?fp.zy:fp.xy)*.42,fp.y,fn.y);
     vGround=fp.xz*groundRect.zw+groundRect.xy;
-    #ifdef PANEL_EDGES
+    #ifdef JOINED_PANELS
+      vPanel=vec4(uv,panelSpan);
+    #elif defined(PANEL_EDGES)
       vec3 span=2.*abs(position)*vec3(length(finishModel[0].xyz),length(finishModel[1].xyz),length(finishModel[2].xyz));
       vec3 face=abs(normal);
       vPanel=vec4(uv,face.y>.5?span.xz:face.x>.5?span.zy:span.xy);
@@ -20058,7 +20115,8 @@ const mapFinish=(()=>{
         before.call(this,shader,r);
         Object.assign(shader.uniforms,local.uniforms,{groundRect:{value:rect},grainMix:{value:profile},floorSheen:{value:floorSheen},
           footCenter:{value:foot},lightSheet:{value:textures[0]},grainSheet:{value:textures[1]}});
-        shader.vertexShader=declarations+shader.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\n"+vert);
+        shader.vertexShader=declarations+"#ifdef JOINED_PANELS\nattribute vec2 panelSpan;\n#endif\n"+
+          shader.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\n"+vert);
         shader.fragmentShader=declarations+"uniform vec2 grainMix; uniform sampler2D lightSheet,grainSheet,localRelief;\n"+
           "uniform samplerCube localSky; uniform float finishReady,floorSheen;uniform vec3 footCenter;\n"+
           shader.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n"+frag)
@@ -20120,6 +20178,120 @@ function sameSceneryShape(a,b){
   }
   return true;
 }
+// Only join opaque pieces that are drawn, hidden and restored together. The
+// sweep removes whole rectangular faces. A partial overlap, gap or decorative
+// inlay on the outside must never cut a hole through the finished shell.
+function sceneryInteriorFaces(boxes){
+  const hidden=new Set();
+  function cover(a,b){
+    for(let d=0;d<3;d++){
+      const u=(d+1)%3,v=(d+2)%3;
+      if(a.lo[u]<b.lo[u]||a.hi[u]>b.hi[u]||a.lo[v]<b.lo[v]||a.hi[v]>b.hi[v])continue;
+      const f=a.start+8*d;
+      if(a.hi[d]>=b.lo[d]&&a.hi[d]<b.hi[d])hidden.add(f);
+      if(a.lo[d]<=b.hi[d]&&a.lo[d]>b.lo[d])hidden.add(f+4);
+      // Exactly coincident outward faces retain the original last finish.
+      if(a.start<b.start&&a.lo[u]===b.lo[u]&&a.hi[u]===b.hi[u]&&a.lo[v]===b.lo[v]&&a.hi[v]===b.hi[v]){
+        if(a.hi[d]===b.hi[d])hidden.add(f);
+        if(a.lo[d]===b.lo[d])hidden.add(f+4);
+      }
+    }
+  }
+  boxes.sort((a,b)=>a.lo[0]-b.lo[0]);
+  for(let i=0;i<boxes.length;i++){
+    const a=boxes[i];
+    for(let j=i+1;j<boxes.length;j++){
+      const b=boxes[j];
+      if(b.lo[0]>a.hi[0])break;
+      if(b.lo[1]>a.hi[1]||b.hi[1]<a.lo[1]||b.lo[2]>a.hi[2]||b.hi[2]<a.lo[2])continue;
+      cover(a,b);cover(b,a);
+    }
+  }
+  return hidden;
+}
+
+// Field packs and live-generated fields have identical vertex layouts. Accept
+// only complete, unmodified axis-aligned boxes in the mixed triangle stream.
+// Share positions/UVs/normals/lighting with the originals, including far LOD.
+function sceneryFieldShell(g,lod,stats){
+  const p=g.attributes.position.array,ix=g.index.array,boxes=[];
+  const ref=panelUnit.attributes.position.array,faces=panelUnit.index.array;
+  search:for(let i=0;i<=ix.length-36;i+=3){
+    const start=ix[i],k=start*3;
+    if(ix[i+1]!==start+2||ix[i+35]!==start+21)continue;
+    for(let n=2;n<36;n++)if(ix[i+n]!==start+faces[n])continue search;
+    const lo=[p[k+12],p[k+7],p[k+5]],hi=[p[k],p[k+1],p[k+2]];
+    if(lo[0]>=hi[0]||lo[1]>=hi[1]||lo[2]>=hi[2])continue;
+    for(let n=0;n<72;n++)if(p[k+n]!== (ref[n]<0?lo:hi)[n%3])continue search;
+    boxes.push({lo,hi,start});
+    i+=33;
+  }
+  const hidden=sceneryInteriorFaces(boxes);
+  if(!hidden.size)return lod;
+  const skip=new Uint8Array(g.attributes.position.count);
+  for(const v of hidden)skip.fill(1,v,v+4);
+  function outside(src){
+    const idx=src.index.array,out=new idx.constructor(idx.length-hidden.size*6);
+    let n=0;
+    for(let i=0;i<idx.length;i++)if(!skip[idx[i]])out[n++]=idx[i];
+    const shell=new THREE.BufferGeometry();
+    for(const [name,attr] of Object.entries(src.attributes))shell.setAttribute(name,attr);
+    shell.setIndex(new THREE.BufferAttribute(out,1));
+    shell.boundingBox=g.boundingBox;shell.boundingSphere=g.boundingSphere;
+    return shell;
+  }
+  stats.fieldShells++;
+  stats.removedFaces+=hidden.size;
+  return {near:outside(g),far:lod&&outside(lod.far),error:lod?.error};
+}
+
+// Independent instances cannot drop different faces. Only replace a batch
+// with one joined mesh if it has interior faces. Keep the original panel
+// dimensions for the bevel shader, even on rotated neighbours in the batch.
+function sceneryPanelShell(items,stats){
+  const boxes=[];
+  for(let i=0;i<items.length;i++){
+    const o=items[i],e=o.matrixWorld.elements,m=o.material;
+    if(figurineParts.has(o)||!m.depthWrite||m.side===THREE.BackSide)return;
+    if(e[1]||e[2]||e[4]||e[6]||e[8]||e[9]||e[0]<=0||e[5]<=0||e[10]<=0)continue;
+    const p=o.geometry.attributes.position.array,lo=[],hi=[];
+    for(let d=0;d<3;d++){
+      const half=p[d]*e[d*5];
+      lo.push(Math.fround(e[12+d]-half));hi.push(Math.fround(e[12+d]+half));
+    }
+    boxes.push({lo,hi,start:i*24});
+  }
+  const hidden=sceneryInteriorFaces(boxes);
+  if(!hidden.size)return;
+  const T=THREE,geo=new T.BufferGeometry(),count=items.length*24-hidden.size*4;
+  const xyz=new Float32Array(count*3),ns=new Float32Array(count*3),rgb=new Float32Array(count*3);
+  const uv=new Float32Array(count*2),span=new Float32Array(count*2);
+  const ix=count<65535?new Uint16Array(count*1.5):new Uint32Array(count*1.5);
+  const p=new T.Vector3(),normal=new T.Matrix3(),size=new T.Vector3();
+  let v=0;
+  for(let i=0;i<items.length;i++){
+    const o=items[i],a=o.geometry.attributes;
+    normal.getNormalMatrix(o.matrixWorld);
+    size.setFromMatrixScale(o.matrixWorld).multiply(panelScale(o.geometry));
+    for(let f=0;f<24;f+=4){
+      if(hidden.has(i*24+f))continue;
+      for(let n=0;n<6;n++)ix[v*1.5+n]=v+panelUnit.index.array[n];
+      for(let n=f;n<f+4;n++,v++){
+        p.fromBufferAttribute(a.position,n).applyMatrix4(o.matrixWorld).toArray(xyz,v*3);
+        p.fromBufferAttribute(a.normal,n).applyNormalMatrix(normal).toArray(ns,v*3);
+        o.material.color.toArray(rgb,v*3);
+        uv[v*2]=a.uv.getX(n);uv[v*2+1]=a.uv.getY(n);
+        span[v*2]=f<8?size.z:size.x;span[v*2+1]=f>=8&&f<16?size.z:size.y;
+      }
+    }
+  }
+  for(const [name,data] of Object.entries({position:xyz,normal:ns,color:rgb,uv,panelSpan:span}))
+    geo.setAttribute(name,new T.BufferAttribute(data,data.length/count));
+  geo.setIndex(new T.BufferAttribute(ix,1));
+  stats.joinedPanels+=items.length;
+  stats.removedFaces+=hidden.size;
+  return geo;
+}
 function buildSceneryPass(root){
   const steps=sceneryPassSteps(root);
   let result;
@@ -20132,7 +20304,7 @@ function* sceneryPassSteps(root){
   const T=THREE,holder=new T.Group(),staticCasters=[],buckets=new Map(),records=[],solids=[],lods=new Map();
   const frustum=new T.Frustum(),matrix=new T.Matrix4(),eye=new T.Vector3(),planes=[],hidden=[],reduced=[];
   holder.visible=false;
-  const stats={batches:0,instances:0,culled:0,blocked:0,far:0};
+  const stats={batches:0,instances:0,joinedPanels:0,fieldShells:0,removedFaces:0,culled:0,blocked:0,far:0};
   function add(o,originals){
     const g=o.geometry;
     if(!g.boundingBox)g.computeBoundingBox();
@@ -20143,7 +20315,10 @@ function* sceneryPassSteps(root){
       box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld));
       scale=Math.max(scale,m.matrixWorld.getMaxScaleOnAxis());
     }
-    if(!lods.has(g))lods.set(g,fieldDetails.get(g)?.lod||sceneryLOD(g,fieldDetails.get(g)?.curves));
+    if(!lods.has(g)){
+      const field=fieldDetails.get(g),lod=field?.lod||sceneryLOD(g,field?.curves);
+      lods.set(g,field?sceneryFieldShell(g,lod,stats):lod);
+    }
     const lod=lods.get(g);
     // One batch can contain parts from several dolls. Track the source
     // transforms independently instead of breaking it into more draws.
@@ -20153,7 +20328,7 @@ function* sceneryPassSteps(root){
       if(rig)moving.push({m,i,rig,seen:rig.revision,scaled:!!panelScale(m.geometry)});
     }
     if(moving.length)box.expandByScalar(.68);
-    records.push({o,originals,moving,box,near:g,far:lod?.far,error:(lod?.error||0)*scale});
+    records.push({o,originals,moving,box,full:g,near:lod?.near||g,far:lod?.far,error:(lod?.error||0)*scale});
   }
   function visit(o){
     if(!o.visible||o.userData.animated||o.userData.spinCarry)return;
@@ -20188,15 +20363,19 @@ function* sceneryPassSteps(root){
   }
   for(const items of buckets.values()){
     if(++batch%32===0)yield;
-    if(items.length<3){for(const m of items)add(m,[m]);continue}
-    const sample=items[0],mat=sample.material.clone();
+    const sample=items[0],unit=panelScale(sample.geometry);
+    const shell=unit&&items.length>1&&sceneryPanelShell(items,stats);
+    if(!shell&&items.length<3){for(const m of items)add(m,[m]);continue}
+    const mat=sample.material.clone(),matrix=new T.Matrix4();
     mat.onBeforeCompile=sample.material.onBeforeCompile;
     mat.customProgramCacheKey=sample.material.customProgramCacheKey;
     mat.color.set(0xffffff);
-    const unit=panelScale(sample.geometry),matrix=new T.Matrix4();
-    const mesh=new T.InstancedMesh(unit?panelUnit:sample.geometry,mat,items.length);
+    const mesh=shell?new T.Mesh(shell,mat):new T.InstancedMesh(unit?panelUnit:sample.geometry,mat,items.length);
     mesh.receiveShadow=sample.receiveShadow;mesh.frustumCulled=false;
-    items.forEach((o,i)=>{
+    if(shell){
+      mat.vertexColors=true;
+      if(mapFinish.has(sample.material))mat.defines={...mat.defines,JOINED_PANELS:1};
+    }else items.forEach((o,i)=>{
       mesh.setMatrixAt(i,unit?matrix.copy(o.matrixWorld).scale(panelScale(o.geometry)):o.matrixWorld);
       mesh.setColorAt(i,o.material.color);
     });
@@ -20206,18 +20385,21 @@ function* sceneryPassSteps(root){
   const pass={holder,staticCasters,stats,rendering:false,
     dispose(){
       pass.restore();holder.removeFromParent();
-      for(const m of holder.children){m.dispose();m.material.dispose()}
-      for(const lod of lods.values())lod?.far.dispose();
+      for(const m of holder.children){
+        if(m.isInstancedMesh)m.dispose();else m.geometry.dispose();
+        m.material.dispose();
+      }
+      for(const lod of lods.values()){lod?.near?.dispose();lod?.far?.dispose()}
     },
     restore(){
       pass.rendering=false;holder.visible=false;
       for(const m of hidden)m.visible=true;
-      for(const r of reduced)r.o.geometry=r.near;
+      for(const r of reduced)r.o.geometry=r.full;
     },
     draw(){
       pass.rendering=true;holder.visible=true;
       for(const m of hidden)m.visible=false;
-      for(const r of reduced)r.o.geometry=r.far;
+      for(const r of reduced)r.o.geometry=r.selected;
     },
     update(cam){
       hidden.length=reduced.length=stats.culled=stats.blocked=stats.far=0;
@@ -20228,14 +20410,14 @@ function* sceneryPassSteps(root){
       const focal=renderer.domElement.height*Math.abs(cam.projectionMatrix.elements[5])*.5;
       for(const r of records){
         const {o,originals,box}=r;
-        if(o.isInstancedMesh){
+        if(originals.length>1){
           o.visible=false;
           if(originals.some(m=>!m.visible||faded.has(m)))continue;
         }else if(!o.visible||faded.has(o))continue;
         let skip=!frustum.intersectsBox(box);
         if(skip)stats.culled++;
         else for(const plane of planes)if(behindScenery(box,eye,plane)){skip=true;stats.blocked++;break}
-        if(o.isInstancedMesh){
+        if(originals.length>1){
           o.visible=!skip;
           if(!skip&&r.moving.length){
             let dirty=false;
@@ -20250,11 +20432,15 @@ function* sceneryPassSteps(root){
           }
           for(const m of originals)hidden.push(m);
         }else if(skip)hidden.push(o);
-        if(skip||!r.far)continue;
-        // 以最近深度與實體像素計算，只有弧面誤差小於四分之一像素才使用遠景。
-        const lo=box.min,hi=box.max;
-        const depth=-Math.max(lo.x*e[2],hi.x*e[2])-Math.max(lo.y*e[6],hi.y*e[6])-Math.max(lo.z*e[10],hi.z*e[10])-e[14];
-        if(depth>5&&r.error*focal*1.7<depth*.25){reduced.push(r);stats.far++}
+        if(skip||(!r.far&&r.near===r.full))continue;
+        r.selected=r.near;
+        if(r.far){
+          // 以最近深度與實體像素計算，只有弧面誤差小於四分之一像素才使用遠景。
+          const lo=box.min,hi=box.max;
+          const depth=-Math.max(lo.x*e[2],hi.x*e[2])-Math.max(lo.y*e[6],hi.y*e[6])-Math.max(lo.z*e[10],hi.z*e[10])-e[14];
+          if(depth>5&&r.error*focal*1.7<depth*.25){r.selected=r.far;stats.far++}
+        }
+        if(r.selected!==r.full)reduced.push(r);
       }
       pass.draw();
     }
@@ -22328,39 +22514,40 @@ function hideOnTop(shape,x,z,top){
 // Cache horizontal furniture surfaces in world space, including rotated layouts.
 // 新增的高度留給跳躍和鏡頭。保留原本的落腳面，避免把高空特效和燈罩變成平台。
 function stationLandingLimit(){return playerMaxY()-MAP_HEADROOM}
-function addLandingFaces(group){
-  group.updateWorldMatrix(true,true);
-  group.traverseVisible(function(m){
-    if(!m.isMesh) return;
-    var geo=m.geometry;
-    if(!geo.boundingBox) geo.computeBoundingBox();
-    var bounds=geo.boundingBox, size=bounds.getSize(new THREE.Vector3());
-    if(size.x<0.15 || size.z<0.15) return;
-    const frame=contactFrame(m);
-    var axis=new THREE.Vector3(0,1,0).transformDirection(frame);
-    if(axis.y<0.97) return;
-    var center=bounds.getCenter(new THREE.Vector3());
-    center.y=bounds.max.y;
-    center.applyMatrix4(frame);
-    if(center.y<0.10 || center.y>stationLandingLimit()) return;   /* 12 公分低平台也要能站、能走上去 */
-    var right=new THREE.Vector3(1,0,0).transformDirection(frame);
-    SURFACES.push({shape:hideShape(m),top:center.y,x:center.x,z:center.z,ux:right.x,uz:right.z,hw:size.x/2,hd:size.z/2});
-  });
+// Layout, AI and solid cover use one world-space footprint. Gameplay padding
+// belongs only to the broad navigation envelope, never to the visible mesh.
+function mapFootprint(x,z,w,d,yaw=0,padding=0){
+  const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw));
+  const hw=(c*w+s*d)/2+padding,hd=(s*w+c*d)/2+padding;
+  return {minX:x-hw,maxX:x+hw,minZ:z-hd,maxZ:z+hd};
+}
+function addLandingFace(m,frame,bounds,up,itemId){
+  const size=bounds.getSize(new THREE.Vector3());
+  if(size.x<.15||size.z<.15||up.y<.97)return;
+  const center=bounds.getCenter(new THREE.Vector3());
+  center.y=bounds.max.y;
+  center.applyMatrix4(frame);
+  if(center.y<.10||center.y>stationLandingLimit())return;
+  const right=new THREE.Vector3(1,0,0).transformDirection(frame);
+  SURFACES.push({shape:hideShape(m),top:center.y,x:center.x,z:center.z,ux:right.x,uz:right.z,hw:size.x/2,hd:size.z/2,itemId});
 }
 
-/* 依模型實際世界範圍生成碰撞盒：看得到的實體才擋人、空地不擋，
-   高度也記錄，桌下/椅下可走、站在家具上不會穿越旁邊的櫃子。 */
-function addMeshColliders(group,impactLabel=""){
+// Read the model once per layout, after moving all its parents. Landing and
+// blocking use the same rest pose even while a figure is waving. A thin
+// platform can support feet without blocking sideways movement.
+function addMeshColliders(group,impactLabel="",item=null){
+  const itemId=item?.id,landings=item?.tops.length&&itemId!=="tape";
   group.updateWorldMatrix(true,true);
   group.traverseVisible(function(m){
-    if(!m.isMesh) return;
-    if(m.userData && m.userData.noCollider) return;   /* 裝飾圓環等不生成碰撞 */
-    if(m.material && m.material.transparent && m.material.opacity<0.6) return;
-    var bb;
-    if(displayFrames.has(m)){
-      if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();
-      bb=m.geometry.boundingBox.clone().applyMatrix4(contactFrame(m));
-    }else bb=new THREE.Box3().setFromObject(m);
+    if(!m.isMesh)return;
+    const frame=contactFrame(m),geo=m.geometry;
+    if(!geo.boundingBox)geo.computeBoundingBox();
+    const up=new THREE.Vector3(0,1,0).transformDirection(frame);
+    if(landings)addLandingFace(m,frame,geo.boundingBox,up,itemId);
+    if(m.userData.noCollider||m.material?.transparent&&m.material.opacity<.6)return;
+    // Composite meshes and instances own bounds outside their base geometry.
+    const bb=(m.children.length||m.isInstancedMesh||m.isSkinnedMesh)&&frame===m.matrixWorld
+      ?new THREE.Box3().setFromObject(m):geo.boundingBox.clone().applyMatrix4(frame);
     if(!isFinite(bb.min.x)) return;
     var sx=bb.max.x-bb.min.x, sy=bb.max.y-bb.min.y, sz=bb.max.z-bb.min.z;
     if(sy<0.04) return;                       /* 地板貼紙/膠帶/薄片不擋 */
@@ -22372,9 +22559,9 @@ function addMeshColliders(group,impactLabel=""){
        樓梯階、二層平台、樓板、反應爐階梯靠這個被 supportHeight 認得。 */
     var standable=false;
     if(sx>=0.15 && sz>=0.15 && bb.max.y>=0.10 && bb.max.y<=stationLandingLimit()){
-      standable=new THREE.Vector3(0,1,0).transformDirection(m.matrixWorld).y>=0.97;
+      standable=up.y>=.97;
     }
-    MESH_COLLIDERS.push({minX:bb.min.x,maxX:bb.max.x,minZ:bb.min.z,maxZ:bb.max.z,minY:bb.min.y,maxY:bb.max.y,mesh:m,shape:hideShape(m),standable:standable,impactLabel});
+    MESH_COLLIDERS.push({minX:bb.min.x,maxX:bb.max.x,minZ:bb.min.z,maxZ:bb.max.z,minY:bb.min.y,maxY:bb.max.y,mesh:m,shape:hideShape(m),standable,impactLabel,itemId:itemId??m.userData.itemId});
   });
 }
 function applyMap(base, state, deferScenery=false, forAdventure=false){
@@ -22401,19 +22588,15 @@ function applyMap(base, state, deferScenery=false, forAdventure=false){
   MAP_ITEMS[base].forEach(function(it){
     var st=state[it.id]||{ x:it.defX, z:it.defZ, rot:0 };
     it.curX=st.x; it.curZ=st.z; it.curRot=st.rot||0;
-    var dx=it.curX-it.defX, dz=it.curZ-it.defZ;
     it.groupBase.forEach(function(gb){
-      gb.g.position.x=gb.x+dx;
-      gb.g.position.z=gb.z+dz;
+      const [x,z]=xformPoint(gb.x,gb.z,it);
+      gb.g.position.x=x;
+      gb.g.position.z=z;
       if(it.flat) gb.g.rotation.set(-Math.PI/2,0,it.curRot);
       else gb.g.rotation.y=gb.rot+it.curRot;
     });
     if(it.collider>=0){
-      var c=Math.abs(Math.cos(it.curRot)), sn=Math.abs(Math.sin(it.curRot));
-      var hw=(c*it.cw+sn*it.cd)/2+0.02, hd=(sn*it.cw+c*it.cd)/2+0.02;
-      var col=colliders[it.collider];
-      col.minX=it.curX-hw; col.maxX=it.curX+hw;
-      col.minZ=it.curZ-hd; col.maxZ=it.curZ+hd;
+      Object.assign(colliders[it.collider],mapFootprint(it.curX,it.curZ,it.cw,it.cd,it.curRot,.02));
     }
     if(it.spot){
       var sp=null;
@@ -22439,9 +22622,8 @@ function applyMap(base, state, deferScenery=false, forAdventure=false){
   /* 可跳上去站的家具頂面，跟著家具位置走 */
   SURFACES=[]; COLLIDER_TOPS=[]; MESH_COLLIDERS=[];ghostNavCache=null;
   MAP_ITEMS[base].forEach(function(it){
-    if(it.tops.length && it.id!=="tape") it.groups.forEach(addLandingFaces);
     if(it.collider>=0) COLLIDER_TOPS[it.collider]=it.tops||[];
-    it.groups.forEach(g=>addMeshColliders(g,it.label));
+    it.groups.forEach(g=>addMeshColliders(g,it.label,it));
   });
   if(activeStation&&activeStation.wallGroup) addMeshColliders(activeStation.wallGroup);
   if(activeStation&&activeStation.colliderGroup) addMeshColliders(activeStation.colliderGroup);
@@ -22557,18 +22739,21 @@ makeMapProp("bin1","bin",0.6,2.5,0.4,0.52,0.4,0);
 makeMapProp("case1","case",1.75,-2.05,0.56,0.34,0.4,-0.2);
 function registerMapProps(){
   mapProps.forEach(function(prop){
-    const {position,rotation}=prop.group;
-    const c=Math.abs(Math.cos(rotation.y)), s=Math.abs(Math.sin(rotation.y));
-    const hw=(c*prop.w+s*prop.d)/2, hd=(s*prop.w+c*prop.d)/2;
-    const bounds={minX:position.x-hw,maxX:position.x+hw,minZ:position.z-hd,maxZ:position.z+hd};
+    prop.group.updateWorldMatrix(true,false);
+    const e=prop.group.matrixWorld.elements;
+    // Include parent transforms for props nested in a furniture group.
+    const hw=(Math.abs(e[0])*prop.w+Math.abs(e[8])*prop.d)/2;
+    const hd=(Math.abs(e[2])*prop.w+Math.abs(e[10])*prop.d)/2;
+    const bounds=mapFootprint(e[12],e[14],2*hw,2*hd);
+    const top=e[13]+prop.h*e[5];
     // 各地圖會保留 colliders，重回同一張地圖時沿用原本的索引。
     const index=prop.col?colliders.indexOf(prop.col):-1;
-    prop.col={...bounds,minY:0,maxY:prop.h,mesh:prop.group};
+    prop.col={...bounds,minY:e[13],maxY:top,top,mesh:prop.group,itemId:prop.id};
     const slot=index<0?colliders.length:index;
     colliders[slot]=prop.col;
-    COLLIDER_TOPS[slot]=[prop.h];
+    COLLIDER_TOPS[slot]=[top];
     MESH_COLLIDERS.push(prop.col);
-    SURFACES.push({...bounds,top:prop.h});
+    SURFACES.push(prop.col);
   });
 }
 
@@ -25726,7 +25911,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-488";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-489";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -31144,7 +31329,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-488）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-489）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -38911,16 +39096,16 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-488" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-488" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-488" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-488" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-488">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-488" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-488" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-488" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-489" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-489" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-489" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-489" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-489">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-489" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-489" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-489" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-488" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-489" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -38929,7 +39114,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-488";
+  var BUILD="1219-489";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

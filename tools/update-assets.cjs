@@ -3,6 +3,10 @@
 const fs=require("node:fs"),path=require("node:path"),{createHash}=require("node:crypto")
 const root=path.resolve(__dirname,"..")
 const check=process.argv.includes("--check")
+// Never sign a new phone cache or approve a release when a map fails
+// the offline geometry audit. Run this before writing either manifest.
+require("node:child_process").execFileSync(process.execPath,[path.join(__dirname,"audit-maps.cjs")],
+  {cwd:root,stdio:"inherit",windowsHide:true})
 const text=name=>fs.readFileSync(path.join(root,name),"utf8").replaceAll("\r\n","\n")
 const sha=buf=>createHash("sha256").update(buf).digest("hex")
 function update(file,source,next){

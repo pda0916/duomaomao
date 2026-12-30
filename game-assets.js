@@ -3,13 +3,13 @@
 (()=>{
   "use strict";
   const files=[
-    ["navigation.json",641570,"504c4ebd49d8cbed8be3d53f5aa60bbfee95c54e18b2855a60125426af894fb4"],
-    ["harbor.bin",5020645,"5b5d643f30c586c9ac5387faea315a9e36d84b9b22e5f5bec859b05d2c24cc47"],
-    ["canyon.bin",6555872,"d6e0b9394c0e7c6d95b21e7f28ef47f9dd371962f2cbb3dc59641da4f95d0dc2"],
-    ["market.bin",8106499,"3db26112cce127a37484ff21ef3d1ff0dd49bf006952a159ec05be07c65cccc9"],
+    ["navigation.json",641570,"733a984d7f27b86e9a5cf7508bc8c47e588c4aefa59df2ed2aeae6e374f3cb21"],
+    ["harbor.bin",5020745,"ea7f6ed7aed932431912eeb51397ac69fb443698d042f29037dcb8386d98e0ae"],
+    ["canyon.bin",6555989,"8f561d343407bdb4673d300cec575e3699824a20e97e1e92c8fd46fa3ea542cb"],
+    ["market.bin",8106496,"786914147bf98ab6c8dc47d5c9591e09c8219fc49d8e37ec0737d92cbf25fd16"],
     ["park.bin",9481444,"c7253d9b2302d0696d4ea693c52999c3657a1d2cdcbb35a39a6bb59245afd866"],
-    ["bunker.bin",5793848,"d9a7b01aa9ff7d9b4b9748573c0f0893d7e41737f49dc3d13e636efb3a345212"],
-    ["taipei.bin",4467682,"e76e62f3c137af0a6ef32c4333fd5f7e4137c279a162fbd209f849389b400749"]
+    ["bunker.bin",5793872,"21a12b13add2223dbb7877dbab5d1f5f84e9a340efcc436871fe860894e1e7ce"],
+    ["taipei.bin",4468936,"ee1e5878e87660b05d7b285ef8f3906ae817153d139490592238a53903675a77"]
   ];
   const api=window.GameAssets ||= {};
   const screen=window.assetBoot;
@@ -78,7 +78,7 @@
     ["water-bank.js",514030,"730a837b5129216969a992812fcbda8f9cac77a3b9ca32045d5eab4ec77e45b1"],
     ["detail-audio.js",254435,"9e26bdf961b11979317fd3ec2c7f062a8937badc40bfad1424dec167a73dde22"],
     ["home-run-art.js",143682,"c2f79fa834363abeb63a0fe7a76777170bc9bffeecf5255373721dd59a7f199f"],
-    ["home-run.js",292606,"22ca3a5e1991140a80ea17f27a1281d28bb09c069aad8386294f69eee8b70ed9"],
+    ["home-run.js",299547,"3b47288f8fa48c9178b9f01ba26f1c1c4ee9469f1cf00bfd954f78bd1473e8b9"],
     ["home-run-link.js",5384,"8d2456b6fbbdc5e5aa9c40527815e67abe1d98eda712b92f5b4ca88a38379622"],
     ["home-run-friends.js",21276,"b6a11d3bba16ccb5399529881b4d1bc0261c36bfc15c900f6fc8034187695a65"],
     ["home-run-coop.js",34703,"c60e58878bc8ebaa669092f59597ae7c6477df021d2b0785ca90d475d8a427de"],

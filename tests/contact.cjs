@@ -18,6 +18,8 @@ function installContacts(){
     renderer.render(scene,camera)
   }
   function dist(c){
+    // The probe approaches from +X. Plain box covers have no curved outline.
+    if(!c.shape)return +(playerPos.x-c.maxX).toFixed(4)
     const q=hideSide(c,playerPos.x,playerPos.z,playerPos.y)
     return q?+q.dist.toFixed(4):null
   }
@@ -119,8 +121,11 @@ function installContacts(){
       return {corner,old,before,after:playerPos.toArray(),gap:dist(front)}
     },
     fullMap(){
-      return Object.keys(stationMaps).map(map=>{
+      // This test raycasts individual meshes in hide mode. Large battle
+      // maps have compound covers and are exercised in map-views.cjs.
+      return Object.keys(stationMaps).filter(id=>!battleOnly(id)).map(map=>{
         applyMap(map,null)
+        if(currentBase!==map)throw Error('Unexpected fallback for '+map)
         const live=MESH_COLLIDERS.filter(c=>c.mesh?.isMesh&&c.maxY>.55&&c.minY<.2&&c.maxX-c.minX>.12&&c.maxZ-c.minZ>.12)
         const hit=[],measured=[]
         // Start on open floor and walk toward a real wall or pillar with all neighbours present.
@@ -173,9 +178,13 @@ function installContacts(){
     },
     maps(){
       return Object.keys(stationMaps).map(map=>{
-        applyMap(map,null)
+        applyMap(map,null,false,battleOnly(map))
+        if(currentBase!==map)throw Error('Unexpected fallback for '+map)
         const cols=MESH_COLLIDERS.slice(),surfaces=SURFACES,legacy=colliders
-        const c=cols.find(c=>c.shape&&c.maxY-c.minY>.42&&c.minY>=0&&c.maxY<ROOM.h&&c.maxX<ROOM.x-.6&&c.minX>-ROOM.x+.6&&c.maxZ<ROOM.z-.6&&c.minZ>-ROOM.z+.6&&c.maxX-c.minX>.16&&c.maxZ-c.minZ>.16)
+        // Float32 box geometry can put the base a few nanometres below zero.
+        const suitable=c=>c.maxY-c.minY>.42&&c.minY>=-.00001&&c.maxY<ROOM.h&&c.maxX<ROOM.x-.6&&c.minX>-ROOM.x+.6&&c.maxZ<ROOM.z-.6&&c.minZ>-ROOM.z+.6&&c.maxX-c.minX>.16&&c.maxZ-c.minZ>.16
+        const c=cols.find(c=>c.shape&&suitable(c))||cols.find(c=>(c.itemId==='stack1'||c.coverType)&&suitable(c))
+        if(!c)throw Error(map+' missing contact probe')
         const result={map,count:cols.filter(c=>c.shape).length}
         MESH_COLLIDERS=[];SURFACES=[];colliders=[]
         set(.5,0,ROOM.z-.35,0);movePlayerBy(0,.7)
@@ -184,8 +193,8 @@ function installContacts(){
         if(c){
           MESH_COLLIDERS=[c]
           const x=(c.minX+c.maxX)/2,z=(c.minZ+c.maxZ)/2
-          set(c.maxX+.32,c.minY,z,-Math.PI/2);movePlayerBy(x-playerPos.x,0)
-          result.walk=dist(c);pressClimb();tick(26);result.hold=dist(c);result.type=c.mesh.geometry.type
+          set(c.maxX+.32,Math.max(0,c.minY),z,-Math.PI/2);movePlayerBy(x-playerPos.x,0)
+          result.walk=dist(c);pressClimb();tick(26);result.hold=dist(c);result.type=c.mesh?.geometry.type??c.coverType
         }
         MESH_COLLIDERS=cols;SURFACES=surfaces;colliders=legacy
         return result
@@ -230,6 +239,7 @@ function installContacts(){
   }
   assert(gate.on&&gate.maxError<.008&&gate.climbed>1.2&&Math.abs(gate.walk-.0891)<.005)
   assert(platform.corner===0&&platform.old>.1&&platform.before[1]===0&&platform.after[1]>.35)
-  assert(maps.every(m=>m.wall===.0891&&m.cling===.056&&m.walk===.0891&&m.hold===.056))
+  assert.equal(maps.length,20)
+  for(const m of maps)assert(m.wall===.0891&&m.cling===.056&&m.walk===.0891&&m.hold===.056,JSON.stringify(m))
  }finally{await browser.close()}
 })().catch(e=>{console.error(e.stack);process.exitCode=1})
