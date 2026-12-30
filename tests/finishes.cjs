@@ -90,6 +90,30 @@ async function main(){
       assert(result.prepared,id+' rebuilt scenery')
       assert([2048,3072].includes(result.shadows),id+' low-resolution shadows')
     }
+    // Re-enter the park in battle after its original world has been released.
+    // Detached collision boxes must not invalidate the prepared render pass.
+    await p.evaluate(async()=>{
+      const id='chronocat'
+      mp.battle=true
+      await warmRoundAssets(true,id,()=>true)
+      const ready=stagedScenery?.pass
+      applyMap(id,null)
+      if(!ready||sceneryPass!==ready||stagedScenery)throw Error('battle discarded prepared park')
+      const shell=activeStation.chronoShell
+      const stack=()=>MESH_COLLIDERS.find(b=>b.itemId==='stack1'&&b.mesh?.parent===shell)
+      if(shell.parent||!stack())throw Error('missing or visible park collider')
+
+      // A real layout edit must still invalidate the old visuals and move the box.
+      cancelGameAssets()
+      await warmRoundAssets(true,id,()=>true)
+      const stale=stagedScenery?.pass
+      applyMap(id,{theme:id,stack1:{x:2.8,z:13.8,rot:Math.PI/2}})
+      if(!stale||sceneryPass===stale||stagedScenery||stale.holder.parent)throw Error('stale park layout')
+      const box=stack()
+      if(!box||Math.abs(box.minX-2.09)>.001||Math.abs(box.maxZ-14.775)>.001)
+        throw Error('moved book stack collider out of sync')
+    })
+    assert.deepEqual(errors,[])
     assert.equal(data.length,total,'extra downloads during play')
     console.log('PASS 20 maps with surface and baked lighting, 40 portrait views, no in-game downloads')
   }finally{await b.close()}
