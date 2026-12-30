@@ -137,7 +137,6 @@
   info.showModal()
  }
  guide.onclick=brief
- const trial=document.createElement('a');trial.href='hulao.html';trial.style.cssText='display:block;padding:17px 8px;margin:10px 0;border-radius:16px;color:#35210a;background:linear-gradient(115deg,#ffdf91,#ffa647);font:bold 18px system-ui;text-align:center;text-decoration:none';trial.innerHTML='虎牢關 · 挑戰呂布  ›<br><small>單人試玩　100 × 100　百名守軍</small>';panel.prepend(trial)
  let loading
  async function enter(join){
   if(!hero.name)return get('Edit').click()

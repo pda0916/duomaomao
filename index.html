@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-481" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-482" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-481">
+<meta name="build-version" content="1219-482">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -594,7 +594,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-481","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-482","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -608,7 +608,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-481").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-482").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1682,7 +1682,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-481</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-482</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -16970,9 +16970,7 @@ function bunkerPoster(){
   `);
 }
 
-function capitalTrial(){return location.search==='?capital'&&window.parent!==window&&parent.Capital}
 function taipeiLayout(){
-  if(capitalTrial())return capitalTrial().cover;
   // The concourse runs at grade beneath a raised west street. Leave side exits across midfield.
   const rows=[[0,0,3.72,3.72,10.4,"tower"],[0,0,.46,.46,1.18,"spire",10.4],[-8,0,4,12,.2,"deck",1.6],[8,0,2.45,6,.18,"bridge",1.98]];
   for(const s of [-1,1]){
@@ -17018,7 +17016,7 @@ function initBattleFields(){
     const w=createWorld(id,name,tag+"・38 × 30 公尺",[0,12.3],[0,-12.3]);
     w.battleOnly=true;w.thumb=id==="taipei"?taipeiPoster():id==="bunker"?bunkerPoster():thumbs[n];
     w.cover=fieldCover(id,layout());
-    MAP_BOUNDS[id]=id==="taipei"&&capitalTrial()?(capitalTrial().army?mapBounds(50,50,height):mapBounds(24,20,height)):mapBounds(19,15,height);
+    MAP_BOUNDS[id]=mapBounds(19,15,height);
     w.finish();
   });
 }
@@ -17034,7 +17032,7 @@ function fieldCover(id,rows){
     bunker:[["crate",14.52,-6.23,16.9,-6.23],["brick",11.37,-3.8,15.9,-3.8],["block",13.69,1.43,16.7,1.43]],
     taipei:[["bike",14,10.82,15,12.75],["bike",-14,10.82,-15,12.75],["garden",4.55,8.65,6.5,12.6]]
   };
-  const moves=capitalTrial()?[]:shifts[id]||[];
+  const moves=shifts[id]||[];
   return rows.map(([x,z,w,d,h,type,y=0],i)=>{
     const art={x,z,w,d,h,type,y,i};
     for(const [kind,X,Z,toX,toZ] of moves){
@@ -17268,8 +17266,8 @@ function extendBattleField(world,grain){
 }
 // Bake small paving details and directional shadows once, including for phones with dynamic shadows off.
 function battleFloor(world,grain,readyTex){
-  const [rx,rz]=capitalTrial()?[16,12]:MAP_BOUNDS[world.id];
-  if(!capitalTrial())extendBattleField(world,grain);
+  const [rx,rz]=MAP_BOUNDS[world.id];
+  extendBattleField(world,grain);
   const bunker=world.id==="bunker",depot=world.id==="harbor"||bunker,town=world.id==="market",ruins=world.id==="park";
   let seed=15003;
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
@@ -17497,18 +17495,17 @@ function battleBackdrop(world,readyTex){
       }
     }
   });
-  const radius=capitalTrial()?27:33;
+  const radius=33;
   const sky=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,world.id==="taipei"?62:45,80,1,true),
     new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,fog:false,toneMapped:false,depthWrite:false}));
   weather.sky(sky);
-  if(capitalTrial()?.army){camera.far=210;camera.updateProjectionMatrix();sky.scale.set(3.3,9,3.3)}else if(capitalTrial())sky.scale.set(1.45,2.5,1.45);
-  sky.position.y=capitalTrial()?32:world.id==="taipei"?17:12.95;sky.renderOrder=-2;sky.userData.scenery=true;world.root.add(sky);
+  sky.position.y=world.id==="taipei"?17:12.95;sky.renderOrder=-2;sky.userData.scenery=true;world.root.add(sky);
 }
 // 只暫存選定的場地。背景建立時不掛入場景、不修改碰撞資料，換圖可直接放棄。
 let plannedField=null;
 function planField(world,preload=true){
   const plan={id:world.id,cover:world.cover,root:new THREE.Group(),ready:false};
-  const loading=preload&&!(capitalTrial()&&world.id==="taipei")&&window.GameAssets?.prepare?.(world.id);
+  const loading=preload&&window.GameAssets?.prepare?.(world.id);
   if(loading)plan.loading=loading.then(pack=>{
     if(!plan.ready)plan.pack=pack;
     plan.loading=null;
@@ -17607,17 +17604,6 @@ function* installField(world,pack){
   world.ready=world.prebuilt=true;
 }
 function* fieldArtSteps(world){
-  if(world.id==="taipei"&&capitalTrial()){
-   if(capitalTrial().army){
-     const grain=yield* arenaRelief("market"),ground=new THREE.Group()
-     battleFloor({root:ground,cover:[],id:"market"},grain)
-     const road=ground.children[0],tex=road.material.map
-     tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(3.6,4.8)
-     road.scale.set(3.6,4.8,1);road.position.y=-.005;world.root.add(road)
-     capitalTrial().grain=grain
-   }
-   capitalTrial().art(world,THREE);battleBackdrop({...world,id:capitalTrial().army?"market":"park"});world.ready=true;return
-  }
   if(world.pack){
     try{yield* installField(world,world.pack);return}
     catch{world.root.clear();world.pack=null}
@@ -19637,7 +19623,6 @@ function addFineProps(root,id){
       break;
     case "taipei":{
       // Bronze compass crest, brushed mullions and alternating banks of lit glass.
-      if(capitalTrial())return;
       const facade=new T.PlaneGeometry(1,1);
       const corner=facade.attributes.position;
       for(let i=0;i<4;i++)corner.setX(i,corner.getX(i)*(corner.getY(i)>0?3.627:3.363));
@@ -21876,7 +21861,7 @@ const weather=(()=>{
     if(loop&&loop.ctx!==ctx)quiet();
     // 晴天也保留場景聲，但不啟動沒有音量的風雨迴圈。
     const id=base.id, wet=rain.value>=0?rain.value:flakes.value>=0?flakes.value:k;
-    const finale=id==="taipei"&&!capitalTrial()?t-(DUEL_MS/1000-60):-1;
+    const finale=id==="taipei"?t-(DUEL_MS/1000-60):-1;
     window.SceneAudio?.tick(id,ctx,playerPos,camera.matrixWorld.elements,wet,finale);
     window.DetailAudio?.atmosphere?.(id,profile[0],wet,base.mesh,thunder);
     if(!k&&id!=="onepiece"&&id!=="mugen")return quietWeather();
@@ -21967,7 +21952,7 @@ const weather=(()=>{
       key:moonLight.color.clone(),fill:skyFill.color.clone(),sky:scene.background.clone(),
       fog:scene.fog?.color.clone(),startWet:!!(seed&1),change:65+(seed>>>1)%36};
     if(id==="taipei"){
-      taipeiFX??=makeTaipeiFX();if(!capitalTrial())scene.add(taipeiFX.group);
+      taipeiFX??=makeTaipeiFX();scene.add(taipeiFX.group);
       base.change=52;horizon.value.set(.87,.035,.035);
     }
     if(id==="onepiece")base.change=10+(seed%5);
@@ -22093,13 +22078,6 @@ function switchWorld(base){
     skyFill.groundColor.setHex(town?0xb98086:forest?0x62877a:indoor?0x928e99:0xc49e84);
     skyFill.intensity=indoor?1.58:forest?1.41:1.24;
     ceilLight.position.set(0,7,0);ceilLight.color.setHex(forest?0xbaffdf:indoor?0xd7eeff:0xffeedf);ceilLight.intensity=indoor?33:17;
-    if(capitalTrial()?.army){
-      scene.fog=new THREE.Fog(0xffcda5,30,108)
-      moonLight.position.set(-55,78,42)
-      Object.assign(moonLight.shadow.camera,{left:-68,right:68,top:67,bottom:-67,far:200})
-      moonLight.shadow.camera.updateProjectionMatrix()
-      moonLight.shadow.normalBias=.036
-    }
     lampLight.position.set(0,4,6);lampLight.color.setHex(town?0xffa970:0xc3f6ff);lampLight.intensity=8;
     return;
   }
@@ -25536,7 +25514,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-481";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-482";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -30945,7 +30923,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-481）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-482）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -33606,9 +33584,7 @@ function drawWaterGun(k,icon){
     add(new THREE.BoxGeometry(2.6,2.2,4).translate(0,35.3,48.4),0x57f3ff);
   }
   // 每款有不同的水箱輪廓和雙側大圖案，遠看也能區分。
-  if(k===1&&capitalTrial()?.army){
-    casing(ink,9,21,62,20,7,1);casing(0x647389,9,20,65,10,7.5,1);casing(trim,61,17,5,4,3,0);
-  }else if(k===1){
+  if(k===1){
     casing(trim,7,13,12,16,8,3);
     casing(tank,13,7,40,16,8,5);
     casing(white,18,9,23,3,6,1);
@@ -34293,7 +34269,7 @@ function duelCleanup(){
 }
 const DUEL_PREP_MS=3000,DUEL_MS=180000,DUEL_OT_MS=60000,DUEL_HP=20,DUEL_RESPAWN_MS=10000,DUEL_SHIELD_MS=3000;
 
-function duelTime(){if(capitalTrial()&&currentBase==="taipei")return DUEL_MS;return duel.at+DUEL_MS+(duel.overtime?DUEL_OT_MS:0)-mpHostNow()}
+function duelTime(){return duel.at+DUEL_MS+(duel.overtime?DUEL_OT_MS:0)-mpHostNow()}
 function duelLeaders(){
   let kills=0;
   const winners=[];
@@ -34454,7 +34430,6 @@ function hideBattleRadar(){
   radarZoom(false);
 }
 function updateBattleRadar(now){
-  if(capitalTrial()?.army){radarButton.hidden=true;return}
   if(G.phase!=="seekPhase"||G.mpFound||!duel.hp[mp.myId]){
     if(!radarButton.hidden)hideBattleRadar();
     return;
@@ -34514,7 +34489,7 @@ function gaugeInSight(point,checkCover,view){
 // 固定螢幕像素寬度，遠處的血量及敵友標示也能看清楚。
 function duelHeadHealth(view=camera){
   const layer=$("headHp"),viewer=G.mpFound?mp.remotes[specId]?.kid.group.position:playerPos;
-  const hidden=!!capitalTrial()?.army||!viewer||G.phase!=="seekPhase"||paintMode;
+  const hidden=!viewer||G.phase!=="seekPhase"||paintMode;
   if(layer.hidden!==hidden)layer.hidden=hidden;
   if(hidden)return;
   const W=innerWidth,H=innerHeight,active=[],bars=duel.headBars;
@@ -35215,7 +35190,6 @@ function grenadeAvailable(){
     mpHostNow()>=(duel.nextBomb[mp.myId]||0)&&mpHostNow()>=(duel.pendingBomb||0);
 }
 function grenadeControls(show){
-  if(capitalTrial()?.army)show=false;
   if(grenadeButton.hidden===show)grenadeButton.hidden=!show;
   if(!show){cancelGrenade();return}
   const left=grenadeLeft(mp.myId);
@@ -35708,11 +35682,6 @@ function duelSpawnPool(){
   return nav.spawns.map(cell);
 }
 function duelPrepare(msg){
- if(capitalTrial()&&currentBase==='taipei'){
-  msg.battle=true;msg.gear={solo:1};msg.hp={solo:DUEL_HP};msg.phase='seekPhase';msg.timeLeft=180;msg.botStates={}
-  msg.spawns.solo=capitalTrial().army?[0,43]:[0,parent.returning ? .55 : 10.4];msg.drops=[];msg.supplies=[]
-  msg.hostNow=Date.now();msg.fightAt=msg.hostNow;msg.endsAt=msg.fightAt+DUEL_MS;return
- }
   const pool=duelSpawnPool(),occupied=[];
 
   const mid=0,depth=ROOM.z*(currentBase==="office2"?.73:.82),anchors=[];
@@ -35980,7 +35949,6 @@ function waterFov(dt){
 }
 // 依畫面上的位置挑選最靠近準心的可見對手，瞄準輔助不改變視角。
 function waterSight(firing){
-  if(capitalTrial()?.army&&firing!=="grenade")return capitalTrial().army.aim(playerPos,camera,duelBlocked,prefs.assist,firing);
   const src=playerPos.clone();src.y+=SHOT_Y;
   const dir=camera.getWorldDirection(new THREE.Vector3());
   const eye=camera.position,reach=duelWeapons[duel.gear[mp.myId]||1].range;
@@ -36163,7 +36131,6 @@ function duelStrike(id,request){
 }
 function duelPress(){
   if(!duelReady()||!canWaterAim()||!duel.hp[mp.myId]||Date.now()<duel.next)return;
-  if(capitalTrial()?.army){duel.next=Date.now()+210;if(waterSight(true))duel.hitUntil=performance.now()+130;return}
   const gun=duelWeapons[duel.gear[mp.myId]||1],{face,pitch}=waterSight(true);
   duel.next=Date.now()+gun.delay;
   const msg={type:"battleSwing",face,pitch,at:duel.at,seq:++duel.seq};
@@ -36180,12 +36147,6 @@ function duelPress(){
 }
 
 function duelTick(dt){
- if(capitalTrial()&&currentBase==='taipei'){
-  if(capitalTrial().army)capitalTrial().army.tick(dt,playerPos);else parent.reportGate(playerPos.x,playerPos.z,playerPos.y)
-  duelGearTick()
-  if(!duel.started){duel.started=true;document.body.classList.remove('preparing')}
-  advanceWater(dt);advanceGrenades();return
- }
   if(G.phase!=="seekPhase")return;
   if(duelTime()<=0){if(mp.isHost)duelScore();return}
   if(mp.isHost)duelRespawns();
@@ -36230,9 +36191,6 @@ function showReadySecond(sec,label){
     digit.animate([{transform:"scale(.85)"},{transform:"scale(1.06)"},{transform:"scale(1)"}],{duration:230,easing:"ease-out"});
 }
 function duelHud(){
- if(capitalTrial()&&currentBase==='taipei'){
-  $('battleHUD').hidden=true;$('btnClimb').textContent=G.climb?'放手':'爬';$('btnJump').textContent=G.grounded?'跳躍':'二段跳';return
- }
   const hp=shownBattleHp(mp.myId),sec=Math.max(0,Math.ceil((duel.at-mpHostNow())/1000));
   const ghost=mpIsSeekerId(mp.myId);
   const show=G.phase==="seekPhase";
@@ -36316,8 +36274,6 @@ async function chooseSoloTeam(ghost){
 }
 $("soloHuman").onclick=()=>chooseSoloTeam(false);
 $("soloGhost").onclick=()=>chooseSoloTeam(true);
-if(capitalTrial())window.enterCity=()=>{if(capitalTrial().army){Object.assign(duelWeapons[1],{name:"手槍",body:0x27344a,trim:0xe7a842,delay:210});$("mpName").value=$("mpName").value.trim()||"先鋒"}document.querySelector('#menuWrap [data-page="1"]').click();shuffleMaps.solo=false;soloMapId='taipei';prepareGameAssets(true,soloMapId);chooseSoloTeam(false)}
-if(location.search==='?changan'&&window.parent!==window){window.enterShip=()=>{document.querySelector('#menuWrap [data-page="1"]').click();shuffleMaps.solo=false;soloMapId="onepiece";prepareGameAssets(true,soloMapId);chooseSoloTeam(false)};}
 function startSoloBattle(ghost,field=shuffleMaps.solo?drawMap(true,previousSoloField||currentBase):soloMapId||sharedMapId){
   ensureAudio();
   if(mp.roomCode||mp.transport||mp.peer||G.multi)mpLeaveRoom("");
@@ -36336,7 +36292,6 @@ function startSoloBattle(ghost,field=shuffleMaps.solo?drawMap(true,previousSoloF
   mpHostStart();
 }
 function leaveSoloBattle(){
-  if(location.search==='?changan'&&parent!==window&&parent.Capital){parent.document.getElementById('back').click();return}
   mpLeaveRoom("");
 
   goMenu();
@@ -36400,11 +36355,10 @@ function mpHostStart(){
   mp.lastStart=msg;
   mpBroadcast(msg);
   mpStartGame(msg);
-  if(mp.soloBattle&&duel&&!capitalTrial())window.MapIntro?.solo("B",currentBase);
+  if(mp.soloBattle&&duel)window.MapIntro?.solo("B",currentBase);
 }
 function mpStartGame(msg){
   window.MapIntro?.stop();
-  if(capitalTrial()&&msg.battle)mp.players=mp.players.filter(p=>!p.bot);
   clearTimeout(mp.paintDue);mp.paintSent=null;mp.paintWaitAt=null;mpPaintAcc=-Infinity;
   mp.rosterKey=null;mp.rosterRev=mp.nextPickSync=mp.timerAcc=mp.stateAcc=mp.botAcc=mp.botClock=0;
   mp.sentMotion=null;mp.motionCheck=false;mp.botMotion=new Map();
@@ -37812,7 +37766,7 @@ function applyRenderBudget(crowded){
   }
   light.radius=full?2.4:fine?2.1:1.25;
   light.bias=arena?-.00018:-.00009;light.normalBias=arena?.014:.009;
-  light.camera.far=capitalTrial()?.army?200:arena?78:64;light.camera.updateProjectionMatrix();
+  light.camera.far=arena?78:64;light.camera.updateProjectionMatrix();
   $("detail").value=detail;
   if(renderer.shadowMap.enabled!==hadShadows)scene.traverse(function(m){if(m.material)m.material.needsUpdate=true;});
   fitCamera();
@@ -38724,16 +38678,16 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-481" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-481" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-481" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-481" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-481">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-481" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-481" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-481" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-482" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-482" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-482" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-482" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-482">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-482" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-482" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-482" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-481" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-482" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -38742,7 +38696,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-481";
+  var BUILD="1219-482";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
