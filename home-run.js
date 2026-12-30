@@ -5,7 +5,7 @@
   if(window.HomeRun)return;
   const {courses,last,total,startingLives,read,save,continuation,progress:soloProgress}=runSoloData;
   const starsPerLife=20,bossAt=16,roundsPerRefill=30,waterRefill=60;
-  const starReach=.56,sofaSeat=[.46,.669,-5.80];
+  const pickupReach=.56,sofaSeat=[.46,.669,-5.80];
   const ammoReward="子彈 +"+roundsPerRefill+" 發";
   const poleHeight=3.6,maxFlagScore=5000,scorePerLife=10000;
   const gold=[0xffb425,0xffef83,0xffffff],aqua=[0x64ecd5,0xd9faff,0xffffff];
@@ -1910,7 +1910,7 @@
       ["西側售票窗",-8.59,.87,3.59],["東側車頂",2.5,2.34,2.15]
     ]},
     20:{start:[0,0,6.2],yaw:0,spots:[
-      ["一樓中庭",0,0,2.69],["西側藤花棚",-9.3,1.92,5.6],
+      ["一樓中庭",0,0,2.69],["西側藤花棚",-9.65,1.92,5.6],
       ["東側刀架前",8.96,0,4.87],["二樓西廊",-5.31,1.9,-1.67],
       ["二樓東廊",6.31,1.9,-2.51],["三樓琵琶臺",-3.22,4.405,-6.44],
       ["三樓東廊",5.24,3.8,-5.83],
@@ -2776,6 +2776,21 @@
     ghostFloorPath(nav,0,origin,origin);
     const {blocked,q}=nav.grids[0],seen=new Uint8Array(blocked.length);
     const w=Math.ceil(ROOM.x*2/.2),out=[];
+    // Walking navigation allows stepping over low scenery. A chest or a
+    // rotating pickup needs an empty footprint, even on walkable tiles.
+    // Rasterize once at load time, keeping the shared navigation grid intact.
+    const occupied=new Uint8Array(blocked.length);
+    for(const c of MESH_COLLIDERS){
+      if(c.minY>=.56||c.maxY<=.025)continue;
+      const left=Math.max(0,Math.ceil((c.minX-.32+ROOM.x)/.2));
+      const right=Math.min(w-1,Math.floor((c.maxX+.32+ROOM.x)/.2));
+      if(right<left)continue;
+      const top=Math.max(0,Math.ceil((c.minZ-.32+ROOM.z)/.2));
+      const bottom=Math.min(occupied.length/w-1,Math.floor((c.maxZ+.32+ROOM.z)/.2));
+      for(let j=top;j<=bottom;j++)occupied.fill(1,j*w+left,j*w+right+1);
+    }
+    const reserved=[updrafts[r.number].base,...(expeditions[r.number]?.points||[])];
+    if(r.number===1)reserved.push([-4.43,0,-3.92],[-4.22,0,-4.69],[-4.305,0,5.11]);
     let end=1;
     seen[q[0]]=1;
     for(let i=0;i<end;i++){
@@ -2784,11 +2799,12 @@
         if(n<w||n>=blocked.length||n%w===0||n%w===w-1||blocked[n]||seen[n])continue;
         seen[n]=1;q[end++]=n;
       }
-      if(col%2||row%2||blocked[k-1]||blocked[k+1]||blocked[k-w]||blocked[k+w])continue;
+      if(occupied[k]||col%2||row%2||blocked[k-1]||blocked[k+1]||blocked[k-w]||blocked[k+w])continue;
       const a=col*.2-ROOM.x,b=row*.2-ROOM.z;
       if(r.doors?.some(([x,,z])=>Math.hypot(a-x,b-z)<1.6))continue;
       if(r.number===3&&Math.hypot(a+4.25,b-6)<1.9)continue;
       if(r.spots.some(([,u,,v])=>Math.hypot(a-u,b-v)<.84))continue;
+      if(reserved.some(([u,h,v])=>h<.6&&Math.hypot(a-u,b-v)<1))continue;
       out.push([a,0,b]);
     }
     return out;
@@ -2824,7 +2840,7 @@
       let at=-1,best=-Infinity;
       for(let i=0;i<free.length;i++){
         const [x,,z]=free[i],d=Math.min(...used.map(([u,,v])=>Math.hypot(u-x,v-z)));
-        if(d<.88)continue;
+        if(d<1.15)continue;
         const score=first?-Math.hypot(x-sx-fx*1.5,z-sz-fz*1.5):Math.min(6,d)*(.74+.26*random());
         if(score>best){at=i;best=score}
       }
@@ -2873,8 +2889,8 @@
   function tickPowers(r,p){
     if(r.doors)visitDoor(r,p);
     const chest=r.chest;
-    if(chest.visible&&Math.abs(p.y-chest.position.y)<.5&&
-       Math.hypot(p.x-chest.position.x,p.z-chest.position.z)<.55)pickup(r,"bonus",0);
+    if(chest.visible&&Math.abs(p.y-chest.position.y)<=.54&&
+       Math.hypot(p.x-chest.position.x,p.z-chest.position.z)<=pickupReach)pickup(r,"bonus",0);
     if(r.powerRefresh>r.time)return;
     r.powerRefresh=r.time+.2;
     const labels=[];
@@ -3055,7 +3071,7 @@
     const candidates=[];
     const secrets=r.seekingKeys?r.journey:null;
     const spots=!secrets?r.spots:secrets.count===3?[["密道",...secrets.gates[0]]]:
-      secrets.keys.map(({name,x,y,z},i)=>[name,x,r.house?(i===1?.669:0):y,z]);
+      secrets.keys.map(({name,x,y,z})=>[name,x,y,z]);
     for(const [i,[,x,y,z,entry]] of spots.entries()){
       if(secrets?secrets.count<3&&!secrets.keys[i].obj.visible:r.items[i].taken)continue;
       const bias=i===(secrets?r.keyTarget:r.target) ? .45 : 0;
@@ -3184,7 +3200,7 @@
                [-2.24,0,7.6],[-2.37,0.34,3.33]]},
     17:{name:"天風長廊",treasure:"雲上祈願臺",reward:"wings",tint:0xffd55c,accent:0x64def9,
        places:["南庭花臺","東側階梯","東側雲廊","西庭石道","神殿東翼"],
-       points:[[-2.32,0,5.76],[5.86,1.6,-6.33],[8.24,0,4.94],[-2.44,0,2],[3.96,1.6,-9.2],
+       points:[[-2.32,0,5.76],[5.86,1.6,-6.33],[7.16,0,5.20],[-2.44,0,2],[3.96,1.6,-9.2],
                [0.36,0,3.6],[-5.68,0.6,-0.53]]},
     18:{name:"拍賣場暗門",treasure:"星鑽天窗",reward:"shield",tint:0xab8cff,accent:0x65f2c7,
        places:["西側書櫃","東側書櫃","天窗東側","南側大廳","北側天窗"],
@@ -3196,7 +3212,7 @@
                [3.5,0,7.91],[-0.37,2.34,2.33]]},
     20:{name:"鏡月迴廊",treasure:"月影琴臺",reward:"magnet",tint:0xf277bb,accent:0xffbd6e,
        places:["西側藤花棚","二樓東廊","三樓東北角","一樓中庭","三樓琵琶臺"],
-       points:[[-9.1,1.92,5.6],[6.61,1.9,-1.6],[10.15,3.8,-6.39],[0.96,0,2.69],[-2.38,4.405,-5.98],
+       points:[[-8.95,1.92,5.6],[6.61,1.9,-1.6],[10.15,3.8,-6.39],[0.96,0,2.69],[-2.38,4.405,-5.98],
                [7.16,0,7.2],[10.31,1.9,-2.79]]},
   };
 
@@ -3224,6 +3240,14 @@
     20:{name:"西側藤花棚",base:[-9.36,0,4.03],target:[-9.36,1.92,5.6]}
   };
 
+  // Measure once at the final tilt. Rotating around world Y keeps this
+  // bottom edge fixed; no geometry scans are needed in the game loop.
+  function restOnSurface(obj,y){
+    obj.position.y=0;
+    const lift=.012-new THREE.Box3().setFromObject(obj,true).min.y;
+    obj.position.y=y+lift;
+    return lift;
+  }
   function journeyArt(r,spec){
     const {points,tint,accent}=spec,T=THREE,kit=HomeRunArt.kit,tau=2*Math.PI;
     const stage=add(new T.Group(),0,0,0);
@@ -3237,8 +3261,9 @@
     const dark=0x17213d,ivory=0xfffbe6;
     const model=HomeRunArt.relic(r.number);
     const keys=points.slice(0,3).map(([x,y,z],i)=>{
-      const obj=group([x,y+.41,z]),piece=i?model.clone():model;
+      const obj=group([x,y,z]),piece=i?model.clone():model;
       obj.add(piece);
+      restOnSurface(obj,y);
       return {x,y,z,obj,name:spec.places[i]};
     });
     const gates=points.slice(3,5),ports=gates.map(xyz=>group(xyz)),sign=kit();
@@ -3329,8 +3354,7 @@
       for(let i=0;i<3;i++){
         const k=keys[i];
         if(k.obj.visible){
-          k.obj.position.y=k.y+.43+.045*Math.sin(2.6*t+i);
-          k.obj.rotation.set(.09*Math.sin(t*3),t*1.32+i*.45,.05*Math.sin(t*2.1));
+          k.obj.rotation.y=t*1.32+i*.45;
         }
         lamps[i].visible=!k.obj.visible;
       }
@@ -3398,7 +3422,7 @@
     function update(p,dt){
       const t=r.time;
       for(const k of keys){
-        if(!k.obj.visible||Math.abs(p.y-k.y)>.54||Math.hypot(p.x-k.x,p.z-k.z)>.56)continue;
+        if(!k.obj.visible||Math.abs(p.y-k.y)>.54||Math.hypot(p.x-k.x,p.z-k.z)>pickupReach)continue;
         k.obj.visible=false;state.count++;
         burst(k.obj.position.clone(),spec.accent,12,.6);
         if(!window.DetailAudio?.cue?.("chest",.84))tone(530,940,.13,"sine",.11);
@@ -3596,10 +3620,24 @@
     keyArt.box(0xffbb26,.045,-.157,0,.095,.043,.046);
     keyArt.box(0xffbb26,.038,-.097,0,.069,.037,.046);
     const firstKey=keyArt.finish(group(0,0,0),false);
-    const keys=[[slot.position.x+.275,.61,slot.position.z,"電視櫃"],[sofaSeat[0],1.26,sofaSeat[2],"沙發"],[-4.305,.77,5.11,"冰箱"]].map(([x,y,z,name],i)=>{
+    const fridgeUnit=mapItemById("home","fridge2");
+    const keys=[[slot.position.x+.275,0,slot.position.z,"電視櫃"],[...sofaSeat,"沙發"],
+      [fridgeUnit.curX+.17,0,fridgeUnit.curZ-1.192,"冰箱"]].map(([x,y,z,name],i)=>{
       const obj=i?firstKey.clone():firstKey;
-      obj.position.set(x,y,z);
-      if(i)room.add(obj);
+      if(!i){
+        // Hang the ring on the actual pull; the drawer moves both together.
+        drawer.add(obj);
+        obj.scale.setScalar(.86);
+        obj.rotation.y=Math.PI/2;
+        obj.position.set(.085,-.112*.86,0);
+      }else{
+        room.add(obj);
+        obj.scale.setScalar(1);
+        obj.rotation.set(0,0,-.5,"YXZ");
+        // Leave room for the star on the same mat. Both share its trigger.
+        obj.position.set(x+(i===1?.23:0),0,z-(i===1?.18:0));
+        restOnSurface(obj,y);
+      }
       return {x,y,z,name,obj};
     });
     const gates=[[tv.curX+.856,0,tv.curZ+.01],[-4.46,2.65,6.20]];
@@ -3662,7 +3700,7 @@
       key.obj.visible=false;
       drawScreen(screen.image.getContext("2d"),++state.count,keys.map(k=>!k.obj.visible));
       screen.needsUpdate=true;
-      burst(key.obj.position.clone(),gold,11,.61);
+      burst(key.obj.getWorldPosition(new T.Vector3()),gold,11,.61);
       if(!window.DetailAudio?.cue?.("chest",1))tone(530,940,.13,"sine",.11);
       if(state.count===3){
         portal.visible=loft.visible=true;
@@ -3687,10 +3725,8 @@
       drawer.position.x=drawerSlide;
       for(const [i,key] of keys.entries()){
         if(!key.obj.visible)continue;
-        key.obj.position.y=key.y+.06*Math.sin(3*visual+i);
-        key.obj.rotation.set(0,r.reduced?Math.PI/4:t*2+i,-.5);
-        if(i===0)key.obj.position.x=key.x+drawerSlide*.64;
-        if(i===0?drawerNear&&drawerSlide>.08:i===1?near(key.x,key.z,starReach)&&p.y>.51&&p.y<1.55:
+        if(i)key.obj.rotation.y=r.reduced?Math.PI/4:t*2+i;
+        if(i===0?drawerNear&&drawerSlide>.08:i===1?near(key.x,key.z,pickupReach)&&p.y>.51&&p.y<1.55:
           near(key.x,key.z,.75)&&p.y<1.1)unlock(key);
       }
       const carpet=G.grounded&&p.y<.08&&Math.abs(p.x-.48)<.58&&Math.abs(p.z-1.93)<1.39;
@@ -3773,7 +3809,7 @@
       const horizontal=Math.hypot(p.x-m.position.x,p.z-m.position.z);
       // Allow for the visible star's tips and bob while crossing a seat or landing.
       // A magnet extends normal contact. Only the extra pull needs a clear sightline.
-      const touching=horizontal<=(r.heroIndex===0 ? .9 : starReach)&&
+      const touching=horizontal<=(r.heroIndex===0 ? .9 : pickupReach)&&
         Math.abs(p.y+BODY_CENTER-m.position.y)<=.43;
       if(!touching){
         if(!(r.time<r.magnetUntil)||horizontal>2.6||Math.abs(p.y+BODY_CENTER-s.y)>1.1)continue;
@@ -5006,8 +5042,10 @@
     // Float the first refill clear of the avatar's head without moving its trigger.
     r.pickups=r.ammoSpots.map(([x,y,z],i)=>{
       if(r.explore){
-        const kind=r.powerKinds[i],hover=y+.32;
-        return {kind,obj:add(HomeRunArt.pickupModel(kind,r.blaster),x,hover,z),y:y+.4,hover};
+        const kind=r.powerKinds[i],obj=add(HomeRunArt.pickupModel(kind,r.blaster),x,y,z);
+        obj.rotation.set(-.24,camYawSm,0,"YXZ");
+        const lift=restOnSurface(obj,y);
+        return {kind,obj,y,lift};
       }
       const hover=y+(i===0 ? .62 : .46);
       return {obj:add(i?box.clone():box,x,hover,z),y:y+.40,hover};
@@ -5125,14 +5163,20 @@
     }
   }
   function updateAmmo(r,p){
-    for(const [index,{obj,y,hover}] of r.pickups.entries()){
+    for(const [index,{obj,y,hover,lift}] of r.pickups.entries()){
       if(!obj.visible)continue;
-      obj.position.y=hover+(r.reduced?0:.041*Math.sin(r.time*3));
-      if(r.enhanced)obj.scale.setScalar(clamp(obj.position.distanceTo(camera.position)/1.85,.12,1));
-      obj.quaternion.copy(camera.quaternion);
-      obj.rotateX(r.explore?.13:.29);
-      if(!r.reduced)obj.rotateY(.35*Math.sin(r.time*2+index));
-      if(Math.hypot(p.x-obj.position.x,p.z-obj.position.z)>.51||Math.abs(p.y+.4-y)>(r.explore ? .43:.98))continue;
+      if(r.explore){
+        if(r.enhanced)obj.scale.setScalar(clamp(obj.position.distanceTo(camera.position)/1.85,.12,1));
+        obj.rotation.y=camYawSm+(r.reduced?0:.35*Math.sin(r.time*2+index));
+        obj.position.y=y+lift*obj.scale.y;
+        if(Math.hypot(p.x-obj.position.x,p.z-obj.position.z)>pickupReach||Math.abs(p.y-y)>.54)continue;
+      }else{
+        obj.position.y=hover+(r.reduced?0:.041*Math.sin(r.time*3));
+        obj.quaternion.copy(camera.quaternion);
+        obj.rotateX(.29);
+        if(!r.reduced)obj.rotateY(.35*Math.sin(r.time*2+index));
+        if(Math.hypot(p.x-obj.position.x,p.z-obj.position.z)>.51||Math.abs(p.y+.4-y)>.98)continue;
+      }
       pickup(r,"ammo",index);
     }
     const shot=r.shots[0];

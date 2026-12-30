@@ -71,7 +71,9 @@ async function followHome(p,fps,preview){
         if(!r.junction){
           // The sliding box must stay embedded in the TV unit, even at full extension.
           drawer.updateWorldMatrix(true,false) // NoGpu skips the renderer’s scene matrix update.
-          box.setFromObject(drawer)
+          // The hanging key remains a hidden child after pickup. Measure just the wood and handle.
+          box.makeEmpty()
+          for(const child of drawer.children)if(child!==r.house.keys[0].obj)box.expandByObject(child)
           const front=tv.curX+.31
           if(box.min.x>front-.02||box.max.x<front||Math.abs((box.min.z+box.max.z)/2-tv.curZ-.78)>.01)
             throw Error('Detached TV drawer @'+fps+' FPS '+JSON.stringify({front,box}))
@@ -218,6 +220,100 @@ async function takeExit(p,order,i,fps,targets=forks[order[i]]||[order[i+1]]){
     const {n,junction}=runSoloData.progress()
     return [n,!!junction]
   }),[target,false],'resume in the chosen map after landing')
+}
+
+// SUPPLIES_ONLY=1 keeps random loot checks independent of the campaign saves.
+// SUPPLIES_ONLY=drop tries a vertical landing first on a second pair of seeds.
+async function supplyRoutes(p,landing=false){
+  await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
+  await p.waitForFunction(()=>window.gameReady)
+  await p.tap('nav [data-page="1"]')
+  await p.tap('#adventureEntry')
+  await p.tap('#runHeroes button[data-hero="3"]')
+  await p.tap('#runSolo')
+  await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
+  for(const fps of [30,60]){
+    let walks=0,drops=0
+    for(const n of leftFirst){
+      const result=await p.evaluate(([n,fps,landing])=>{
+        goMenu()
+        const seed=window.routeSeed=landing?(fps===30?44:12001):(fps===30?12:688)
+        HomeRun.start(n)
+        const r=runState(),p=playerPos,dt=1/fps
+        let label='setup',walks=0,drops=0
+        const check=(ok,msg)=>{
+          if(!ok)throw Error('Supplies '+n+' @'+fps+' FPS seed '+seed+' '+label+' '+msg+' '+p.toArray())
+        }
+        check(r.number===n&&r.seed===seed&&r.heroIndex===3&&r.branch&&!r.team&&r.pickups.length===6,'campaign')
+        const items=[...r.pickups,r.bonus],spots=[...r.ammoSpots,r.chest.position.toArray()]
+        for(const [i,key] of r.journey.keys.entries()){
+          const {x,y,z,obj}=key
+          obj.updateWorldMatrix(true,true)
+          const box=new THREE.Box3().setFromObject(obj,true)
+          check(Math.abs(supportHeight(x,z,y+.34,true)-y)<.04,'relic support '+key.name)
+          if(n===1&&i===0)check(obj.parent.name==='homeTvDrawer','key not on drawer')
+          else check(Math.abs(box.min.y-y)<.03,'relic above floor '+key.name+' '+box.min.y)
+        }
+        function tick(){
+          HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt)
+          check(G.phase==='play'&&!r.loss&&!r.junction&&!frameErrorShown,'interrupted')
+        }
+        function place(x,y,z,grounded){
+          p.set(x,y,z);player.group.position.copy(p)
+          r.prevY=r.floor=y;r.airTime=0
+          G.grounded=grounded;G.climb=G.airJump=false
+          G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
+        }
+        for(const [i,item] of items.entries()){
+          const [x,y,z]=spots[i],kind=item.kind
+          label=(i===6?'chest':i)+' '+kind+' '+spots[i]
+          check(!item.taken&&item.obj.visible,'already claimed')
+          check(Math.abs(supportHeight(x,z,y+.24,true)-y)<.035&&overheadCeiling(x,z,y)>=y,'unsupported or blocked')
+          const bounds=new THREE.Box3().setFromObject(item.obj,true)
+          check(Math.abs(bounds.min.y-y)<.025,'floating or buried '+bounds.min.y)
+          check(Math.hypot(item.obj.position.x-x,item.obj.position.z-z)<.001,'model outside trigger')
+          const reward=()=>kind==='water'?r.ammo:kind==='life'?r.lifeRewards:r[kind+'Until']
+          const before=reward()
+          // Only place the runner outside contact range. Keep other drops and
+          // automatic lifts clear of each approach, including the 101 wings.
+          const [vx,vy,vz]=r.journey.vent.base
+          const canDrop=overheadCeiling(x,z,y)>y+.8
+          for(let side=0;side<8&&!(landing&&canDrop)&&!item.taken;side++){
+            const a=x+.75*Math.cos(side*Math.PI/4),b=z+.75*Math.sin(side*Math.PI/4)
+            if(Math.abs(a)>ROOM.x-.16||Math.abs(b)>ROOM.z-.16)continue
+            if(Math.abs(vy-y)<.1&&Math.hypot(a-vx,b-vz)<.66)continue
+            if(spots.some(([u,,v],j)=>j>i&&Math.hypot(a-u,b-v)<.83))continue
+            const h=supportHeight(a,b,y+.1,true)
+            if(Math.abs(h-y)>.11||overheadCeiling(a,b,h)<h)continue
+            place(a,h,b,true)
+            camYaw=camYawSm=Math.atan2(a-x,b-z)
+            keys.w=true
+            try{for(let j=0;j<fps*.25&&!item.taken;j++)tick()}finally{keys.w=false}
+            if(item.taken)walks++
+          }
+          if(!item.taken&&canDrop){
+            place(x,y+.8,z,false)
+            // A stomp can bounce the runner off a chest guardian before contact.
+            for(let j=0;j<fps*2.5&&!item.taken;j++)tick()
+            if(item.taken)drops++
+          }
+          check(item.taken&&!item.obj.visible&&(i!==6||r.treasure),'missed or still visible')
+          item.obj.updateWorldMatrix(true,true)
+          check(Math.abs(bounds.setFromObject(item.obj,true).min.y-y)<.025,'height changed during approach')
+          const after=reward()
+          check(kind==='water'?after===before+60:kind==='life'?after===before+1:
+            after>r.time&&after!==before,'reward')
+          for(let j=0;j<4;j++)tick()
+          check(item.taken&&!item.obj.visible&&reward()===after,'duplicate or reappeared')
+        }
+        check((landing?drops:walks)>0&&items.every(item=>item.taken&&!item.obj.visible),'final state')
+        return [walks,drops]
+      },[n,fps,landing])
+      walks+=result[0];drops+=result[1]
+    }
+    assert.equal(walks+drops,140)
+    console.log('PASS 20 maps, 120 pickups and 20 chests, one reward each at',fps,'FPS',walks,'walks',drops,'drops')
+  }
 }
 
 // ROAM_ONLY=1 runs just the formal campaign. Exercise the actual 20-star
@@ -388,8 +484,7 @@ function secretStage([n,fps,cleared,high,starsCollected=false]){
     const taken=()=>!k.obj.visible
     if(starsCollected&&taken())continue
     const before=s.count
-    // At home key positions are display heights above a drawer, sofa and fridge.
-    const floor=n===1?[0,.669,0][i]:k.y
+    const floor=k.y
     check(!taken()&&approach(k.x,floor,k.z,taken,n===1?[1.14,1.02]:[.94,.68]),'approach '+k.name)
     check(s.count===before+1,'collect '+k.name)
     pending()
@@ -620,6 +715,11 @@ async function run(){
       const frame=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=fn=>fn.name==='animate'?0:frame(fn)
     })
+    if(['1','drop'].includes(process.env.SUPPLIES_ONLY)){
+      await supplyRoutes(p,process.env.SUPPLIES_ONLY==='drop')
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.env.FAN_ONLY==='1'){
       await fanRoutes(p)
       assert.deepEqual(errors,[])
@@ -1614,6 +1714,7 @@ async function run(){
     await secretRoutes(p)
     await safeStarts(p)
     await fanRoutes(p)
+    await supplyRoutes(p)
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 }
