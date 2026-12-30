@@ -603,6 +603,82 @@ async function safeStarts(p){
   }
 }
 
+// A finger can release the stick and tap jump between two physics ticks.
+// Starting at rest misses the momentum in this common phone gesture.
+async function canyonMat(p){
+  const session=await p.context().newCDPSession(p)
+  const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
+  try{
+    for(const fps of [30,60]){
+      const stick=await p.evaluate(fps=>{
+        goMenu()
+        window.routeSeed=12
+        HomeRun.start(4)
+        const r=runState(),bed=r.journey.beds[0],[x,y,z]=bed.base
+        playerPos.set(x+.16,y,z+1.25)
+        player.group.position.copy(playerPos)
+        G.grounded=true;G.climb=false
+        r.prevY=r.floor=y
+        G.jumpT=G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
+        camYaw=camYawSm=0
+        window.padStep=()=>{
+          const dt=1/fps
+          HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt);updatePrompt()
+          if(G.phase!=='play'||r.loss||r.fallen||frameErrorShown)throw Error('Canyon interrupted')
+        }
+        padStep()
+        const box=$('joy').getBoundingClientRect()
+        return {x:box.left+box.width/2,y:box.top+box.height/2,id:1}
+      },fps)
+      await touch('touchStart',stick)
+      await touch('touchMove',{...stick,y:stick.y-68})
+      const approach=await p.evaluate(fps=>{
+        const r=runState(),[x,y,z]=r.journey.beds[0].base
+        for(let i=0;i<fps&&playerPos.z>z;i++)padStep()
+        return {d:Math.hypot(playerPos.x-x,playerPos.z-z),speed:-moveVel.z,standing:G.grounded&&!r.windFlight}
+      },fps)
+      await touch('touchEnd')
+      assert(approach.standing&&approach.d<.24&&approach.speed>1.5,JSON.stringify(approach))
+      await p.tap('#btnJump')
+      const result=await p.evaluate(fps=>{
+        const r=runState(),bed=r.journey.beds[0],[x,y,z]=bed.target
+        const normal=!G.grounded&&!r.windFlight&&G.vy>4&&G.vy<4.3
+        let bounced=false
+        for(let i=0;i<fps*4;i++){
+          const falling=G.vy<0
+          padStep()
+          if(falling&&r.windFlight?.lift===bed)bounced=true
+          if(G.grounded)break
+        }
+        return {fps,normal,bounced,landed:G.grounded&&Math.abs(playerPos.y-y)<.065&&
+          Math.hypot(playerPos.x-x,playerPos.z-z)<.21,at:playerPos.toArray()}
+      },fps)
+      assert(result.normal&&result.bounced&&result.landed,JSON.stringify(result))
+      // Also step on the mat under an existing notification. The prompt
+      // should wait, then return on this visit and disappear on walk-off.
+      await p.evaluate(fps=>{
+        const r=runState(),bed=r.journey.beds[0],label=$('runTip')
+        playerPos.fromArray(bed.base)
+        moveVel.x=moveVel.z=0
+        r.tip=.12;label.textContent='獲得道具'
+        padStep()
+        if(label.textContent!=='獲得道具')throw Error('mat overwrote reward')
+        for(let i=0;i<fps/2;i++)padStep()
+        if(!label.textContent.includes('跳躍')||!label.textContent.includes(bed.name)||!G.grounded)
+          throw Error('missing landing instructions '+label.textContent)
+        const box=label.getBoundingClientRect()
+        if(!box.width||box.left<0||box.right>innerWidth||box.bottom>innerHeight)throw Error('mat tip clipped')
+        keys.s=true
+        for(let i=0;i<fps/2;i++)padStep()
+        keys.s=false
+        if(label.textContent.includes(bed.name)||!G.grounded)throw Error('stale mat tip')
+        delete window.padStep
+      },fps)
+    }
+  }finally{await session.detach()}
+  console.log('PASS canyon joystick release + touch jump, downward bounce to arch at 30/60 FPS')
+}
+
 async function springRoutes(p){
   await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
   await p.waitForFunction(()=>window.gameReady)
@@ -611,6 +687,7 @@ async function springRoutes(p){
   await p.tap('#runHeroes button[data-hero="3"]')
   await p.tap('#runSolo')
   await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
+  await canyonMat(p)
   const failures=[]
   for(let n=1;n<=20;n++){
     const data=await p.evaluate(n=>{

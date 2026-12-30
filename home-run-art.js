@@ -1304,40 +1304,69 @@
     return k.finish(new T.Group(),false);
   }
 
-  function pad(radius) {
-    const k = kit(), tube = Math.min(radius*.136,.056), rim = radius-tube;
-    for (let i=0; i<6; ++i) {
-      const a = i*pi/3+pi/6, x = rim*Math.cos(a), z = rim*Math.sin(a);
-      k.cylinder(0x20539b,x,.082,z,tube*.61,.147);
-      k.cylinder(0xf14342,x,.022,z,tube*.88,.044);
-      const seam = new T.TorusGeometry(rim,tube*1.057,12,2,.077);
-      k.add(seam.rotateZ(a-.0385).rotateX(-pi/2),0x078e8b,0,.21-tube,0);
-    }
-    k.add(new T.TorusGeometry(rim,tube,12,40).rotateX(pi/2),0x12d4c6,0,.21-tube,0);
-    k.cylinder(0x273949,0,.194,0,rim-tube*.54,.014,40);
-    k.add(new T.TorusGeometry((rim-tube)*.9,.003,5,38).rotateX(pi/2),mint,0,.201,0);
-    return k.finish(new T.Group());
+  // A jumping runner over a bent bed, legible without a direction of travel.
+  // Bake the emblem into the same mesh as the stitching and spring clips.
+  function jumpMark(k,x,y,z,size){
+    const figure=new T.Shape();
+    figure.moveTo(-.21,.16);
+    figure.lineTo(-.52,.41);
+    figure.bezierCurveTo(-.64,.50,-.79,.33,-.65,.20);
+    figure.lineTo(-.28,-.11);
+    figure.lineTo(-.54,-.40);
+    figure.bezierCurveTo(-.66,-.56,-.46,-.68,-.34,-.56);
+    figure.lineTo(0,-.27);
+    figure.lineTo(.34,-.56);
+    figure.bezierCurveTo(.46,-.68,.66,-.56,.54,-.40);
+    figure.lineTo(.28,-.11);
+    figure.lineTo(.65,.20);
+    figure.bezierCurveTo(.79,.33,.64,.50,.52,.41);
+    figure.lineTo(.21,.16);
+    figure.closePath();
+    k.add(new T.ShapeGeometry(figure,6).scale(size,size,1).rotateX(-pi/2),0xffffff,x,y,z);
+    k.add(new T.CircleGeometry(size*.27,22).rotateX(-pi/2),0xffffff,x,y,z-size*.51);
+    const arc=new T.Shape();
+    arc.moveTo(-.74,-.57);
+    arc.quadraticCurveTo(0,-.88,.74,-.57);
+    arc.quadraticCurveTo(0,-1.18,-.74,-.57);
+    k.add(new T.ShapeGeometry(arc,12).scale(size,size,1).rotateX(-pi/2),gold,x,y,z);
   }
 
-  // Reuse the office trampoline. Only its height is reduced on the level
-  // runway, leaving the outer group free to compress under the player's feet.
-  function finishPad() {
-    const group = new T.Group(), frame = pad(.74), target = kit();
-    frame.scale.set(.48/.74,.086/.201,.48/.74);
-    group.add(frame);
-    // The gold ring outlines the full-power zone. Its double arrow points
-    // along local -Z, so the whole trampoline can be aimed at the flag.
-    target.add(new T.RingGeometry(.192,.21,40).rotateX(-pi/2),gold,0,.091,0);
-    const chevron = new T.Shape();
-    chevron.moveTo(0,.061);
-    chevron.lineTo(.129,-.012);chevron.lineTo(.129,-.072);
-    chevron.lineTo(0,.001);
-    chevron.lineTo(-.129,-.072);chevron.lineTo(-.129,-.012);
-    chevron.closePath();
-    for (const z of [-.064,.043]) {
-      target.add(new T.ShapeGeometry(chevron).rotateX(-pi/2),gold,0,.091,z);
+  function pad(radius,finish=false) {
+    const frame=kit(),trim=kit(),tube=radius*.113,rim=radius-tube;
+    const fabric=radius*.685;
+    for(let i=0;i<8;i++){
+      const a=i*pi/4, x=rim*Math.cos(a), z=rim*Math.sin(a);
+      frame.cylinder(0x20539b,x,.082,z,tube*.49,.147);
+      frame.cylinder(0xfa6846,x,.022,z,tube*.75,.044);
+      const seam=new T.TorusGeometry(rim,tube*1.055,10,4,.126);
+      trim.add(seam.scale(1,1,.053/tube).rotateZ(a-.063).rotateX(-pi/2),i%2?ivory:gold,0,.157,0);
     }
-    return target.finish(group,false);
+    // Recessed navy webbing, radial steel springs and a padded mint rim.
+    frame.add(new T.TorusGeometry(rim,tube,10,48).scale(1,1,.053/tube).rotateX(pi/2),0x19e4cd,0,.157,0);
+    frame.cylinder(0x122340,0,.144,0,rim,.014,40);
+    trim.cylinder(0x172540,0,.184,0,fabric,.022,48);
+    for(let i=0;i<24;i++){
+      const a=i*pi/12;
+      for(const side of [-1,1]){
+        const coil=new T.PlaneGeometry(.038*radius,.096*radius)
+          .rotateZ(side*.50).rotateX(-pi/2).translate(0,.173,radius*(.73+.027*side));
+        trim.add(coil.rotateY(a),side===1?0xa1c3d7:0xf6ffff,0,0,0);
+      }
+    }
+    const line=finish ? .4 : .615;
+    trim.add(new T.RingGeometry(line*radius,(line+(finish ? .0375 : .019))*radius,48).rotateX(-pi/2),
+      finish?gold:mint,0,.198,0);
+    jumpMark(trim,0,.201,0,radius*(finish ? .39 : .60));
+    const group=frame.finish(new T.Group());
+    return trim.finish(group,false);
+  }
+
+  // Only the finish mat has a gold scoring ring.
+  function finishPad() {
+    const group=new T.Group(),frame=pad(.48,true);
+    frame.scale.y=.086/.201;
+    group.add(frame);
+    return group;
   }
 
   function platform(w,h,d) {
@@ -2976,5 +3005,5 @@
     };
     return root;
   }
-  window.HomeRunArt = {kit, guardian, heroGear, heroSuit, runnerFX, pickupModel, relicNames, relic, landmarkLight, junction, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  window.HomeRunArt = {kit, guardian, heroGear, heroSuit, runnerFX, pickupModel, relicNames, relic, landmarkLight, junction, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, jumpMark, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

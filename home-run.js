@@ -55,6 +55,7 @@
   function tip(message,seconds=2){
     $("runTip").textContent=message;
     level.tip=seconds;
+    level.bedHint=null;
   }
   function bonusLabel(){
     const {stars,credit,bonusFor}=level;
@@ -3267,6 +3268,7 @@
     obj.position.y=y+lift;
     return lift;
   }
+  const matRadius=.405;
   function journeyArt(r,spec){
     const {points,tint,accent}=spec,T=THREE,kit=HomeRunArt.kit,tau=2*Math.PI;
     const stage=add(new T.Group(),0,0,0);
@@ -3338,19 +3340,10 @@
       }
     }
     plate.finish(base);face.finish(base,false);
-    const spring=group(matPos),bed=kit();
-    spring.rotation.y=Math.atan2(matPos[0]-spec.landing[0],matPos[2]-spec.landing[2]);
-    bed.cylinder(dark,0,.021,0,.37,.034,28);
-    rim(bed,.046,.364,.027,accent);
-    rim(bed,.047,.305,.009,ivory);
-    for(let j=0;j<16;j++){
-      const a=tau*j/16;
-      bed.add(new T.BoxGeometry(.016,.022,.052).translate(0,.048,.33).rotateY(a),tint,0,0,0);
-    }
-    for(const side of [-1,1])for(const z of [-.098,.079]){
-      bed.add(new T.PlaneGeometry(.21,.067).rotateZ(-side*.58).rotateX(-Math.PI/2),ivory,side*.085,.05,z);
-    }
-    bed.finish(spring,false);
+    const spring=HomeRunArt.pad(matRadius);
+    spring.position.set(...matPos);
+    spring.scale.y=.34;
+    stage.add(spring);
     const wind=group(vent),housing=kit(),rotor=kit();
     housing.cylinder(dark,0,.019,0,.374,.027,36);
     rim(housing,.045,.382,.02,tint);rim(housing,.054,.329,.008,ivory);
@@ -3378,7 +3371,7 @@
         }
         lamps[i].visible=!k.obj.visible;
       }
-      spring.scale.y=r.reduced?1:1+Math.max(0,1-(time-state.rebound)*4)*1.5;
+      spring.scale.y=r.reduced ? .34 : state.pressed ? .19 : .34*bounceScale(time-state.rebound);
       wheel.rotation.y=-.56*t;twin.rotation.y=.56*t;
       fan.rotation.y=-5*t;stream.rotation.y=3*t;stream.position.y=.066*Math.sin(5*t);
       if(state.count===3){
@@ -3432,13 +3425,13 @@
     const state={count:0,boost:1,keys,gates,points,reward,rewarded:false,rebound:-Infinity,update,summary,token};
     const travel=secretCrossing(r,state,places[3],treasure,reward);
     const [strip,spring]=points.slice(5);
-    state.beds=[{base:spring,target:route.landing,name:route.ledge,radius:.405}];
-    let until=0,zone=-1;
+    state.beds=[{base:spring,target:route.landing,name:route.ledge,radius:matRadius}];
+    let until=0;
     function summary(){
       const where=keys.filter(k=>k.obj.visible).map(k=>k.name).join("、");
       return "<br>"+name+"　"+(where?token+" "+state.count+"/3　還可到"+where+"尋找":
         "到"+places[3]+"的光圈停留"+(r.branch?"即可過關":"，可往返"+treasure))+(state.rewarded?"（已領獎）":"")+
-        "。<br>踏過箭頭加速，跳落圓墊反彈，走上風扇就能飛上"+state.vent.name+"。";
+        "。<br>踏過箭頭加速，跳起落回跳床就能彈上"+route.ledge+"，走上風扇就能飛上"+state.vent.name+"。";
     }
     function update(p,dt){
       const t=r.time;
@@ -3451,18 +3444,13 @@
         state.message=next?token+" "+state.count+"/3　再找找"+next.name:
           name+"開啟！站上"+places[3]+"的光圈";
       }
-      const on=(v,d,h=.075)=>Math.abs(p.y-v[1])<h&&Math.hypot(p.x-v[0],p.z-v[2])<d;
-      const here=on(strip,.53)?0:on(spring,.405)?1:-1;
-      if(here!==zone&&here>=0&&r.tip<=0&&!r.shown.has("pad"+here)){
-        tip(["踏過箭頭，短暫加速","跳落圓墊，彈上"+route.ledge][here],1.6);
-        r.shown.add("pad"+here);
-      }
-      zone=here;
-      if(G.grounded&&!G.climb){
-        if(here===0){
-          if(t>=until)burst(p.clone(),spec.tint,6,.35);
-          until=t+.68;
+      if(G.grounded&&!G.climb&&Math.abs(p.y-strip[1])<.075&&Math.hypot(p.x-strip[0],p.z-strip[2])<.53){
+        if(r.tip<=0&&!r.shown.has("pad0")){
+          tip("踏過箭頭，短暫加速",1.6);
+          r.shown.add("pad0");
         }
+        if(t>=until)burst(p.clone(),spec.tint,6,.35);
+        until=t+.68;
       }
       state.boost=until>t?1.18:1;
       if(state.count===3)travel(p,t);
@@ -3473,7 +3461,7 @@
 
   function adventureHelp(r){
     if(!r.journey)return "";
-    return (r.house?'<br>跳落跳床或沙發綠圈會彈起，走上風扇直達冰箱頂，地毯可加速。<br>星光密道　'+(r.house.rewarded?'已發現星光基地！':'鑰匙 '+r.house.count+'/3　到電視櫃、沙發和冰箱找鑰匙，再站到電視前的星星光圈。'):r.journey.summary())+
+    return (r.house?'<br>跳起落回跳床或沙發上的小白標記就會彈起，走上風扇直達冰箱頂，地毯可加速。<br>星光密道　'+(r.house.rewarded?'已發現星光基地！':'鑰匙 '+r.house.count+'/3　到電視櫃、沙發和冰箱找鑰匙，再站到電視前的星星光圈。'):r.journey.summary())+
       (r.branch&&r.house?"<br>走電視密道就能開啟辦公室。想一起開啟雨林遺跡，進光圈前還要收齊 20 顆星。點右上角鑰匙可切換尋星與找密道。":
         r.branch?"<br>點右上角鑰匙可切換尋星與找密道。集齊 3 個信物，站在光圈內片刻即可過關。岔路可自己選，兩邊都通過才會合。":r.team?"<br>密道收集和獎勵各自計算。":"");
   }
@@ -3623,12 +3611,11 @@
     MESH_COLLIDERS=MESH_COLLIDERS.filter(b=>!(b.mesh?.geometry?.type==="TorusGeometry"&&
       Math.abs((b.minX+b.maxX)/2-beds[0].base[0])<.04&&Math.abs((b.minZ+b.maxZ)/2-beds[0].base[2])<.04&&
       Math.abs(b.maxY-.476)<.02));
-    for(const {base:[x,y,z],target:[tx,,tz],radius:size} of beds){
-      const heading=Math.atan2(x-tx,z-tz);
+    // Keep the full-size trampoline and sofa cushion as the real surfaces.
+    for(const {base:[x,y,z],radius:size} of beds){
+      lights.add(new T.CircleGeometry(size*.83,40).rotateX(-Math.PI/2),0x172540,x,y+.009,z);
       lights.add(new T.TorusGeometry(size*.83,.012,6,32).rotateX(Math.PI/2),0x7effd9,x,y+.012,z);
-      for(const v of [-1,1])for(const d of [-.12,.12])
-        lights.add(new T.PlaneGeometry(size*.48,.038).rotateZ(-v*.55).rotateX(-Math.PI/2)
-          .translate(v*size*.18,0,d*size).rotateY(heading),0x98ffdc,x,y+.013,z);
+      art.jumpMark(lights,x,y+.014,z,size*.74);
     }
     decor.finish(room);lights.finish(room,false);
     const keyArt=art.kit();
@@ -3758,11 +3745,31 @@
     return state;
   }
 
+  function coursePadAt(r,p){
+    return r.pads.find(q=>Math.abs(p.y-q.y)<.02&&Math.hypot(p.x-q.x,p.z-q.z)<=q.r);
+  }
+  function bedAt(route,p){
+    return route?.beds.find(({base:[x,y,z],radius})=>
+      Math.abs(p.y-y)<.065&&Math.hypot(p.x-x,p.z-z)<=radius);
+  }
+
+  // Let temporary rewards and quest messages finish. Restore the instruction
+  // while the runner is still on the mat, including on a later visit.
+  function bedHint(r,bed){
+    if(r.tip>0||bed===r.bedHint)return;
+    r.bedHint=bed;
+    $("runTip").textContent=bed?"放開搖桿按「跳躍」\n落回跳床，彈上"+bed.name:"";
+  }
+
   // A fan catches a walking player. A mat only loads on the downward
   // crossing after a real jump or drop. Both use normal collision and gravity.
   function updateLift(r,p){
     const route=r.journey;
     if(!route||r.gateClear)return;
+    const contact=G.grounded&&!G.climb&&!r.windFlight ? bedAt(route,p) : null;
+    const bed=contact&&r.airTime>.12&&r.prevY>p.y ? contact : null;
+    route.pressed=bed ? null : contact||null;
+    bedHint(r,route.pressed);
     if(r.windFlight){
       if(G.grounded||G.climb||r.windFlight.age>3)r.windFlight=null;
       return;
@@ -3771,8 +3778,6 @@
     const [x,y,z]=route.vent.base;
     const on=Math.abs(p.y-y)<.08&&Math.hypot(p.x-x,p.z-z)<.43;
     if(!on)r.ventLock=false;
-    const bed=r.airTime>.12&&r.prevY>p.y&&route.beds.find(({base:[a,b,c],radius})=>
-      Math.abs(p.y-b)<.065&&Math.hypot(p.x-a,p.z-c)<=radius);
     if(!bed&&(!on||r.ventLock||G.jumpT>0))return;
 
     const lift=bed||route.vent,gravity=r.number===13?6.35:9.8;
@@ -4525,7 +4530,7 @@
       launchFlag(r,true);
       return true;
     }
-    const pad=r.pads.find(q=>Math.abs(p.y-q.y)<.02&&Math.hypot(p.x-q.x,p.z-q.z)<=q.r);
+    const pad=coursePadAt(r,p);
     if(!pad)return false;
     pad.pressed=r.time;
     G.grounded=false;G.airJump=true;
@@ -5459,7 +5464,7 @@
   const takeoffRadius=2.55,standOff=.45,poleReach=.34,gravity=9.8;
   function buildFinishPad(r){
     // Direction of travel on the last platform, and available runway. Keep
-    // short pads completely on their roof, with the arrows facing the pole.
+    // short pads completely on their roof, with the runner facing the pole.
     const lanes=[null,[0,-1],[0,-1],[-1,0],[0,-1],[0,1,1.47],[0,-1,1.37],
       [0,-1],[-1,0],[-1,0,1.37],[0,1],[1,0],[1,0,1.62],[0,-1,1.30],
       [0,1,1.76],[-1,0],[0,1],[1,0],[0,1],[-1,0]];
@@ -5910,7 +5915,16 @@
     courseThumb:runSoloData.thumb,
     get waiting(){return !!level?.waiting},
     get finaleMusic(){return !!level?.finaleMusic},
-    armJump(){if(level.junction)level.junction.jumped=true;level.extraJump=level.heroIndex===2&&!level.trial},
+    armJump(){
+      if(level.junction)level.junction.jumped=true;
+      level.extraJump=level.heroIndex===2&&!level.trial;
+      // A release and a tap may arrive in the same frame. Drop only stale
+      // ground momentum on a mat. Directional jumps keep their normal run-up.
+      if(!level.junction&&inputVector().mag<=.03&&
+         (bedAt(level.journey,playerPos)||coursePadAt(level,playerPos))){
+        moveVel.x=moveVel.z=0;
+      }
+    },
     get thirdJump(){return !!level?.extraJump&&!G.grounded&&!G.climb&&!G.airJump&&!level.flagFlight&&!level.pole},
     useThirdJump(){if(!this.thirdJump)return false;level.extraJump=false;return true},
     get nearPole(){return atFinish(level)&&!G.climb&&G.grounded},
