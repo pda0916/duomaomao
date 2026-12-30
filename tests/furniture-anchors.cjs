@@ -70,6 +70,20 @@ function checkLayout(){
   check(r.house.count===3,'key collection at changed coordinates')
 
   r=start(2,{meetingTable:{x:4,z:-2,rot:turn},printer:{x:1,z:5,rot:turn}})
+  const face=activeStation.wallGroup.getObjectByName('officeBoardFace')
+  const tray=activeStation.wallGroup.getObjectByName('officeEraserTray')
+  check(face&&tray&&tray.parent===face.parent,'whiteboard and tray must move together')
+  const bounds=obj=>new THREE.Box3().setFromObject(obj)
+  const panel=bounds(face),[shelf,...erasers]=tray.children,rail=bounds(shelf)
+  check(Math.abs(rail.min.z-panel.max.z)<.0001&&Math.abs(rail.min.y-panel.min.y)<.0001&&
+    rail.min.x>=panel.min.x&&rail.max.x<=panel.max.x,'tray detached from board')
+  check(shelf.userData.noCollider&&erasers.length===4,'decorative tray with four erasers')
+  for(const eraser of erasers){
+    const box=bounds(eraser)
+    check(eraser.userData.noCollider&&Math.abs(box.min.y-rail.max.y)<.0001&&
+      box.min.x>=rail.min.x&&box.max.x<=rail.max.x&&box.min.z>=rail.min.z&&box.max.z<=rail.max.z,
+      'eraser not supported by tray')
+  }
   star(r,'投影長桌',3.21,-2)
   support('meetingTable',3.21,.774,-2)
   const first=r.journey.keys[0]

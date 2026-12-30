@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-495" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-496" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-495">
+<meta name="build-version" content="1219-496">
 <meta name="description" content="給你 30 秒塗上保護色，朋友找得到你嗎？也能分隊打水槍戰！手機點開就能玩，單人挑戰電腦或開房揪朋友。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -595,7 +595,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-495","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-496","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -609,7 +609,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-495").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-496").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1707,7 +1707,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-495</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-496</p>
 
       </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -14868,8 +14868,24 @@ function buildOffice2(){
   let lens=rod(H,6.22,2.55,-.759,.044,.022);lens.rotation.x=P/2;
   for(let i=0;i<5;i++)b(H,6.38+i*.024,2.55,-.762,.011,.076,.008);
   b(H,6.35,1.54,-6.939,3.58,2.26,.05);panel(H,6.35,1.54,-6.907,3.5,2.18,tex("#f3f3f2",()=>{}),true);b(H,6.35,2.71,-6.94,3.76,.105,.115);
-  b(H,1,1.59,-6.95,2.25,1.27,.055,S);b(H,1,1.59,-6.915,2.2,1.22,.02,0xffffff);
-  for(let j=0;j<3;j++){panel(H,.18+j*.54,1.45,-6.9,.4,.29,papers);b(H,.18+j*.54,1.59,-6.89,.04,.04,.02,0x2385bb)}
+  // 白板、紙張與板擦共用牆面錨點。托盤貼齊板面，裝飾不增加碰撞。
+  const whiteboard=group(H,1,1.59,-6.95);
+  b(whiteboard,0,0,0,2.25,1.27,.055,S);
+  const boardFace=b(whiteboard,0,0,.035,2.2,1.22,.02,0xffffff);
+  boardFace.name="officeBoardFace";
+  for(let j=0;j<3;j++){
+    const x=-.82+j*.54;
+    panel(whiteboard,x,-.14,.05,.4,.29,papers);
+    b(whiteboard,x,0,.06,.04,.04,.02,0x2385bb);
+  }
+  const {depth,height}=boardFace.geometry.parameters;
+  const tray=group(whiteboard,0,-height/2,boardFace.position.z+depth/2);
+  tray.name="officeEraserTray";
+  const shelfDepth=.158,shelfHeight=.04,eraserHeight=.035;
+  b(tray,0,shelfHeight/2,shelfDepth/2,2.16,shelfHeight,shelfDepth,0xb1c1ce).userData.noCollider=true;
+  [0xc83d38,0x256ea1,0x202237,0x278355].forEach((color,i)=>{
+    b(tray,(i-1.5)*.62,shelfHeight+eraserHeight/2,shelfDepth/2,.164,eraserHeight,.073,color).userData.noCollider=true;
+  });
   let board=group(H,9.45,1.54,-1.5,-P/2);
   panel(board,0,0,0,3.5,1.42,tex("#c4e1dc",c=>{c.fillStyle="#bd6258";for(let i=0;i<6;i++){c.fillRect(18,159+i*16,163,1);c.fillRect(18+32*i,159,1,80)}c.fillStyle="#256696";c.font="16px sans-serif";c.fillText("✓     ✓       ✓",24,186)}));
   b(board,0,-.72,0,3.5,.023,.1,S);
@@ -19583,8 +19599,6 @@ function addFineProps(root,id){
           block(s*.56,.816,z,.014,.01,.137,gold,.08);
         }
       });
-      for(const x of [-.1,.64,1.38,2.12])block(x,1.065,-4.885,.164,.035,.073,[red,blue,ink,0x278355][Math.round((x+.1)/.74)]);
-      block(1,1.028,-4.886,2.228,.041,.158,silver);
       break;
     }
     case "mugen":{
@@ -26135,7 +26149,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-495";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-496";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -31532,7 +31546,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-495）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-496）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -39467,17 +39481,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-495" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-495" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-495" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-495" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-495">
-<link data-boot-src="run-studio.css?v=1219-495">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-495" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-495" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-495" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-496" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-496" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-496" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-496" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-496">
+<link data-boot-src="run-studio.css?v=1219-496">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-496" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-496" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-496" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-495" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-496" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -39486,7 +39500,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-495";
+  var BUILD="1219-496";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
