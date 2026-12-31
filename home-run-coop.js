@@ -559,7 +559,10 @@
       sample.push(index,Math.round(x*100),Math.round(y*100),Math.round(z*100));
     }
     // An unrecognised boss invalidates the whole sample on older desks.
-    if(course.boss?.active&&(!legacy(protocol)||course.legacyHP))add(-1,course.boss.obj.position);
+    // A scripted move runs from its locked warning to a floor position.
+    // Don't relay an airborne pose as a new floor, even to an older guest.
+    if(course.boss?.active&&!course.boss.show?.group.visible&&(!legacy(protocol)||course.legacyHP))
+      add(-1,course.boss.obj.position);
     for(const f of course.foes){
       if(protocol===9&&f.index>=course.foes.length/2)break;
       if(f.kind==="chase"&&f.obj.visible)add(f.index,f.obj.position);
@@ -569,7 +572,8 @@
   function correctPursuit(sample){
     for(let i=0;i<sample.length;i+=4){
       const n=sample[i],enemy=n===-1?course.boss:course.foes[n];
-      if(!enemy?.obj.visible)continue;
+      // Delayed pursuit corrections must not move a telegraphed landing.
+      if(!enemy?.obj.visible||n===-1&&enemy.show?.group.visible)continue;
       const pos=enemy.obj.position;
       const x=sample[i+1]/100,y=sample[i+2]/100,z=sample[i+3]/100;
       // A delayed sample or an older host must not put a pursuer on a spawn seat.

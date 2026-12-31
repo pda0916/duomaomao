@@ -5,7 +5,103 @@ const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
 const html=require('./painted-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
 const script=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
-  .replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')
+  .replace('return {setup,dress,tick,damage};','return {setup,dress,tick,damage,startShow,showTick};')
+  .replace('window.HomeRun={start','window.runState=()=>level;window.enemyTest=RoamGhosts;window.HomeRun={start')
+
+// Exercise the actual encounter clock. Keep the player and guardian 2 m
+// apart between moves, but never reposition the boss during an attack.
+function rotation([n,fps,x,z]){
+  goMenu();HomeRun.start(n)
+  const r=runState(),b=r.boss,dt=1/fps
+  const check=(ok,msg)=>{if(!ok)throw Error('1-'+n+' @'+fps+' FPS: '+msg)}
+  const stand=()=>playerPos.set(x,0,z),reset=()=>b.obj.position.set(x,0,z-2)
+  for(const f of r.foes)f.obj.visible=false
+  stand();r.stars=16;r.heroIndex=3;r.immunity=0;r.reduced=fps===30
+  const lives=r.lives,seen=new Set()
+  const tick=()=>{r.time+=dt;enemyTest.tick(r,dt)}
+  let signature=false,frozen=false,air=0,travel=0,turned=false
+  for(let i=0;i<fps*45;i++){
+    if(!b.skill?.group.visible&&!b.show?.group.visible)reset()
+    tick()
+    const s=b.show
+    if(b.skill?.group.visible){
+      check(!s?.group.visible,'overlapping attack animations')
+      signature=true
+    }
+    if(!s?.group.visible){
+      if(seen.size===3)break
+      continue
+    }
+    check(signature,'extra move before signature')
+    check(!r.inSpawn(b.obj.position.x,b.obj.position.y,b.obj.position.z),'entered spawn during attack')
+    check(s.group.children.length&&s.group.parent,'detached attack effect')
+    if(s.phase!=='recover'){
+      const mesh=s.group.children[0],geometry=mesh.geometry
+      check(mesh.visible&&geometry.drawRange.count>0&&geometry.drawRange.count<=geometry.index.count,'invalid geometry '+s.kind)
+    }
+    if(s.phase==='warn'){
+      check($('runBonus').dataset.cast,'missing warning for '+s.kind)
+      if(!frozen){
+        const p=b.obj.position.clone(),time=r.time-r.ghostFreeze
+        r.freezeStart=r.time;r.freezeUntil=r.time+.25
+        for(let f=0;f<fps*.2;f++)tick()
+        check(s.phase==='warn'&&p.equals(b.obj.position)&&Math.abs(r.time-r.ghostFreeze-time)<1e-5,'freeze drift')
+        frozen=true
+      }
+    }else if(s.phase==='active'){
+      seen.add(s.kind)
+      if(s.kind==='leap')air=Math.max(air,b.obj.position.y-s.origin.y)
+      if(s.kind==='roll'){
+        travel=Math.max(travel,b.obj.position.distanceTo(s.origin))
+        if(Math.abs(Math.sin(b.obj.rotation.x))>.5&&s.offset.position.length()>.2)turned=true
+      }
+    }
+  }
+  check(frozen&&['leap','roll','pulse'].every(m=>seen.has(m)),'rotation '+[...seen])
+  check(air>.2&&travel>1&&turned,'missing jump or roll '+[air,travel,turned])
+  check(!b.show.offset.position.length()&&!b.obj.rotation.x&&b.obj.scale.y===b.show.scale,'pose not reset')
+  check(!r.loss&&r.lives===lives&&!b.show.group.visible,'invincible hero damaged or stuck cast')
+  // Approach an exposed target and then break line of sight with cover.
+  // The launch is locked, the ring can still travel, but no damage passes.
+  r.heroIndex=0
+  stand();reset()
+  const wall={minX:x-1,maxX:x+1,minY:0,maxY:2,minZ:z-1.1,maxZ:z-.9}
+  check(enemyTest.startShow(r,b,playerPos,r.time-r.ghostFreeze,'pulse'),'no ground wave')
+  MESH_COLLIDERS.push(wall)
+  try{
+    for(let i=0;i<fps*6&&b.show.group.visible;i++)tick()
+    check(!r.loss&&!b.show.group.visible&&r.lives===lives,'wave hit through cover')
+    for(const move of ['roll','leap','pulse'])
+      check(!enemyTest.startShow(r,b,playerPos,r.time-r.ghostFreeze,move),'targeted through cover '+move)
+  }finally{MESH_COLLIDERS.pop()}
+  // Repeat one of the three moves against an ordinary hero, varying the
+  // choice by stage. A jump and a shield must both prevent a hit.
+  const kind=['leap','roll','pulse'][(n-1)%3]
+  for(const how of ['jump','shield','hit']){
+    stand();reset()
+    r.immunity=how==='shield'?5:0
+    const start=r.time-r.ghostFreeze
+    check(enemyTest.startShow(r,b,playerPos,start,kind),'failed to start '+kind)
+    const s=b.show
+    if(how==='jump')playerPos.y=1.32
+    for(let i=0;s.group.visible&&!r.loss&&i<fps*6;i++){
+      r.time+=dt
+      const t=r.time-r.ghostFreeze
+      enemyTest.showTick(r,b,t)
+      if(t<s.launch)check(!r.loss,'warning damaged the player')
+    }
+    if(how==='hit')check(r.loss?.hit&&r.lives===lives-1,kind+' missed player')
+    else check(!r.loss&&!s.group.visible&&r.lives===lives,kind+' '+how+' failed')
+    if(kind==='leap'&&how==='jump'){
+      stand()
+      for(let i=0;i<fps*.25;i++)tick()
+      check(!r.loss&&r.lives===lives,'a cleared jump caused a late contact hit')
+      check(b.obj.position.distanceTo(playerPos)>.15,'did not back out of a close landing')
+    }
+  }
+  HomeRun.resolveBoss(0)
+  check(!b.show.group.visible&&!b.obj.visible&&!b.marker.visible&&!$('runBonus').dataset.cast,'stale attack on defeat')
+}
 
 async function run(){
   const browser=await chromium.launch({channel:'msedge',args:['--mute-audio','--disable-background-networking']})
@@ -63,11 +159,11 @@ async function run(){
         // Isolate the encounter. Find a clear patch of real floor large enough
         // for the avatar, the water shot and a charging guardian.
         function lane(){
-          for(let x=-ROOM.x+1;x<ROOM.x-1;x+=.5)for(let z=-ROOM.z+3;z<ROOM.z-1;z+=.5){
+          for(const height of [3.2,2.4,2.1])for(let x=-ROOM.x+1;x<ROOM.x-1;x+=.5)for(let z=-ROOM.z+3;z<ROOM.z-1;z+=.5){
             if(r.doors?.some(([a,,c])=>Math.hypot(a-x,c-z)<1))continue
-            if(MESH_COLLIDERS.some(o=>o.maxY>.05&&o.minY<1.55&&o.minX<x+.54&&o.maxX>x-.54&&
-              o.minZ<z+.57&&o.maxZ>z-2.55))continue
-            if([0,1,2].every(d=>Math.abs(supportHeight(x,z-d,.12,true))<.05))return [x,z]
+            if(MESH_COLLIDERS.some(o=>o.maxY>.05&&o.minY<height&&o.minX<x+.54&&o.maxX>x-.54&&
+              o.minZ<z+.95&&o.maxZ>z-2.55))continue
+            if([-.5,0,1,2].every(d=>!r.inSpawn(x,0,z-d,2.1)&&Math.abs(supportHeight(x,z-d,.12,true))<.05))return [x,z]
           }
           throw Error('no clear floor in stage '+n)
         }
@@ -111,10 +207,11 @@ async function run(){
         HomeRun.resolveBoss(0)
         check(!b.hp&&!b.active&&!b.obj.visible&&!b.marker.visible&&!a.group.visible&&!ui.dataset.cast,'cleanup')
         check(r.lives===lives,'defeat reward')
-        return [b.name,kind,move]
+        return [b.name,kind,move,x,z]
       },n)
       kinds.add(result[1])
-      console.log('PASS',n,...result)
+      for(const fps of [30,60])await page.evaluate(rotation,[n,fps,result[3],result[4]])
+      console.log('PASS',n,...result.slice(0,3),'30/60 FPS rotation, freeze, dodge, damage and cleanup')
     }
     assert.deepEqual([...kinds].sort(),['fan','orbit','rush','strike','wave'])
     assert.deepEqual(errors,[])

@@ -3133,5 +3133,139 @@
     };
     return root;
   }
-  window.HomeRunArt = {kit, guardian, heroGear, heroSuit, runnerFX, pickupModel, relicNames, relic, landmarkLight, openPassage, junction, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, jumpMark, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  // One unlit batch per fight. Local +Z points down the attack lane. The
+  // caller supplies the combat clock so freezing a cast freezes every trail.
+  function bossShow(color){
+    const group=new T.Group(),geo=new T.BufferGeometry();
+    group.name="bossShow";group.visible=false;group.userData.noCollider=true;
+    const capacity=640; // Five 57-pair strips and fourteen sparks at peak.
+    const xyz=new T.BufferAttribute(new Float32Array(capacity*3),3);
+    const rgba=new T.BufferAttribute(new Float32Array(capacity*4),4);
+    const idx=new T.BufferAttribute(new Uint16Array(capacity*3),1);
+    for(const attr of [xyz,rgba,idx])attr.setUsage(T.DynamicDrawUsage);
+    geo.setAttribute("position",xyz);geo.setAttribute("color",rgba);geo.setIndex(idx);
+    const mat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,
+      side:T.DoubleSide,toneMapped:false,fog:false});
+    mat.forceSinglePass=true;
+    const mesh=new T.Mesh(geo,mat);
+    mesh.frustumCulled=false;mesh.raycast=()=>{};mesh.userData.noCollider=true;
+    group.add(mesh);
+    const red=new T.Color(0xff352d),orange=new T.Color(0xff901a),ink=new T.Color(0x9a1235);
+    const white=new T.Color(0xfffcdf),tint=new T.Color(color),light=tint.clone().lerp(white,.48);
+    const sides=56,sine=[],cosine=[];
+    for(let i=0;i<=sides;i++){
+      sine.push(Math.sin(2*pi*i/sides));cosine.push(Math.cos(2*pi*i/sides));
+    }
+    let count,indices;
+    function point(x,y,z,c,a){
+      xyz.setXYZ(count,x,y,z);
+      rgba.setXYZW(count++,c.r,c.g,c.b,a);
+    }
+    // Connect the last two pairs of vertices into a strip.
+    function stitch(){
+      const a=count-4;
+      idx.setXYZ(indices,a,a+1,a+2);
+      idx.setXYZ(indices+3,a+2,a+1,a+3);
+      indices+=6;
+    }
+    function band(z,r1,h1,c1,a1,r2,h2,c2,a2){
+      for(let i=0;i<=sides;i++){
+        const x=sine[i],v=cosine[i];
+        point(x*r1,h1,z+v*r1,c1,a1);
+        point(x*r2,h2,z+v*r2,c2,a2);
+        if(i)stitch();
+      }
+    }
+    // The narrow bright rim is the contact edge. Fade up into a flared
+    // translucent crest, visible even looking nearly parallel to the floor.
+    function wave(z,r,strength,height,warn){
+      const hue=warn?red:tint,glint=warn?orange:light;
+      const w=Math.min(.10,.15*r);
+      band(z,r-3*w,0,hue,0,r-w,.014,hue,.82*strength);
+      band(z,r-w,.014,hue,strength,r,.026,white,strength);
+      band(z,r,.026,white,strength,r+w,.012,glint,strength);
+      band(z,r+w,.012,hue,.75*strength,r+2*w,0,hue,0);
+      band(z,r,.027,glint,.76*strength,r-.09,height,hue,0);
+    }
+    // Alternating diamond-shaped embers lift off the rim on impact.
+    function sparks(z,r,u,height,alpha){
+      for(let i=0;i<sides;i+=4){
+        const t=(u+.071*i)%1,dx=sine[i],dz=cosine[i];
+        const x=dx*r,v=z+dz*r,y=.055+height*t;
+        const w=(.022+.035*(1-t))*alpha;
+        point(x,y-.05,v,tint,0);
+        point(x+dz*w,y,v-dx*w,light,alpha*(1-t));
+        point(x-dz*w,y,v+dx*w,white,alpha*(1-t));
+        point(x+dx*.065,y+.19,v+dz*.065,white,0);
+        stitch();
+      }
+    }
+    function lane(d,r,fade){
+      for(let side=-1;side<=1;side+=2){
+        const x=side*r;
+        point(0,0,0,red,fade*.19);point(x,0,0,red,fade*.53);
+        point(0,0,d,red,fade*.19);point(x,0,d,red,fade*.53);
+        stitch();
+        point(x,0,0,ink,fade);point(x*.90,0,0,white,fade);
+        point(x,0,d,ink,fade);point(x*.90,0,d,white,fade);
+        stitch();
+        const n=Math.max(1,Math.floor(d/.77));
+        for(let i=0;i<n;i++){
+          const z=d*(i+.5)/n;
+          point(x*.68,.012,z-.18,orange,fade);point(0,.012,z+.04,white,fade);
+          point(x*.68,.012,z-.06,orange,fade);point(0,.012,z+.16,white,fade);
+          stitch();
+        }
+      }
+    }
+    function spin(z,u){
+      for(let side=-1;side<=1;side+=2){
+        // Tapered blades spin about the same transverse axis as the roll.
+        for(let i=0;i<=20;i++){
+          const f=i/20,a=4*pi*u-4.3*f+side*1.12;
+          const y=Math.cos(a),v=Math.sin(a),x=side*(.32+.19*f);
+          point(x,.52+y*.42,z+v*.42,white,1-f*f);
+          point(x+side*.11*(1-f),.52+y*.59,z+v*.59,tint,1-f*f);
+          if(i)stitch();
+        }
+        for(let i=0;i<6;i++){
+          const f=(i/6+u*3)%1,x=side*(.43+.31*f);
+          const y=.04+f*(.16+i*.05),v=z-f*1.23;
+          point(x,y-.035,v,white,1-f);point(x,y+.035,v,light,1-f);
+          point(x*1.18,y+.11,v-.72,tint,0);point(x*1.18,y+.14,v-.72,tint,0);
+          stitch();
+        }
+      }
+    }
+    function update(kind,phase,u,distance,radius,reduced){
+      count=indices=0;
+      const warn=phase==="warn",active=phase==="active",fade=1-u;
+      if(kind==="roll"){
+        if(warn||active)lane(distance,radius,warn?.65+.35*u:.37+.4*fade);
+        if(active&&!reduced)spin(distance*u,u);
+        if(!warn&&!active&&!reduced)sparks(distance,.35+.42*u,u,.34,fade);
+      }else if(kind==="leap"&&(warn||active)){
+        // The outer danger zone stays fixed as the countdown closes in.
+        const timer=radius*(warn?1-.58*u:.42*fade);
+        band(distance,0,0,red,.22,radius,0,red,.52);
+        band(distance,radius*.91,0,white,1,radius,0,red,1);
+        band(distance,radius,0,ink,.92,radius+.09,0,red,0);
+        band(distance,timer,.012,orange,1,timer+.047,.012,white,1);
+      }else if(warn){
+        wave(0,.55,.85,.19+.31*u,true);
+        if(!reduced)sparks(0,.72-.17*u,u,.56,.76);
+      }else{
+        const z=kind==="leap"?distance:0;
+        const r=active?.55+(radius-.55)*u:radius;
+        const alpha=active?1:fade;
+        wave(z,r,alpha,(active?.38:.54*fade)+.04,false);
+        if(!reduced)sparks(z,r,u,active?.45:.75,alpha);
+      }
+      mesh.visible=indices>0;
+      geo.setDrawRange(0,indices);
+      xyz.needsUpdate=rgba.needsUpdate=idx.needsUpdate=true;
+    }
+    return {group,update};
+  }
+  window.HomeRunArt = {kit, guardian, bossShow, heroGear, heroSuit, runnerFX, pickupModel, relicNames, relic, landmarkLight, openPassage, junction, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, jumpMark, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

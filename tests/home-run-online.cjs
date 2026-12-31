@@ -581,6 +581,23 @@ async function test(desk,a,b){
     await gather(arrival)
     const officeHP=26*healthScale
     await both(p=>wait(p,max=>runState().boss?.active&&runState().boss.hp===max,officeHP))
+    // A late pursuit packet during a jump must not move the marked impact.
+    // The same correction must still work after the animation finishes.
+    await both(async p=>assert(await p.evaluate(()=>{
+      const b=runState().boss,pos=b.obj.position,before=pos.clone(),show=b.show
+      const sample=[-1,Math.round(pos.x*100),Math.round(pos.y*100)+125,Math.round(pos.z*100)]
+      try{
+        b.show={group:{visible:true}}
+        testCorrection(sample)
+        if(!pos.equals(before))return false
+        b.show.group.visible=false
+        testCorrection(sample)
+        return pos.distanceTo(before)>1
+      }finally{
+        b.show=show
+        pos.copy(before)
+      }
+    })))
     const lives=await both(p=>p.evaluate(()=>runState().lives))
     // On older desks the second stage has no boss. Drop one guest hit
     // update and require a subsequent pose to catch the host up.

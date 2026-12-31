@@ -125,7 +125,7 @@
         '<br>遇到幽靈可以繞開、踩掉或射擊。'+(level.heroIndex===3?'星寶被撞不扣命。':'被撞會少一條命，重生保留星星。')+
         (level.preview?'試玩不影響正式進度。':'<br>每把水槍補 '+waterRefill+' 發，剩彈可帶到下一關。撿到翅膀後連按跳躍飛行，拿到時鐘可暫停幽靈。')+
         '<br>吸星範圍 '+starReach(level)+' 公尺，飛行 '+powerSeconds(level,"wings")+' 秒。沿路連吃星星，音效會跟著變化。每 '+starsPerLife+' 顆加 1 命，進度可帶到下一關。'+
-        '<br>收集 '+bossAt(level)+' 星會引來'+level.boss.name+'（'+level.boss.max+' 滴血）。看到「'+level.boss.spec.move+'」就'+dodgeHints[level.boss.spec.kind]+'。魔王現身時可無限補射，擊敗加 1 命。'+(level.branch?'也可繞開魔王去走密道。':'也能直接收齊剩下的星星。')+'</div>';
+        '<br>收集 '+bossAt(level)+' 星會引來'+level.boss.name+'（'+level.boss.max+' 滴血）。看到「'+level.boss.spec.move+'」就'+dodgeHints[level.boss.spec.kind]+'。飛撲時離開紅圈，翻滾時往兩旁閃，光波靠近時跳起來。魔王現身時可無限補射，擊敗加 1 命。'+(level.branch?'也可繞開魔王去走密道。':'也能直接收齊剩下的星星。')+'</div>';
       return;
     }
     if(level.trial){
@@ -2196,7 +2196,7 @@
       // and pose belong to the fight, leaving the display in the level intact.
       const obj=add(figure?HomeRunArt.monarch(figure,r.world.home):HomeRunArt.guardian(r.number),0,0,0);
       obj.visible=false;
-      const b=r.boss={name,hp:max,max,spec,obj,active:false,flash:0,next:0,blocked:0};
+      const b=r.boss={name,hp:max,max,spec,obj,active:false,flash:0,next:0,blocked:0,turn:0};
       if(figure){
         obj.scale.setScalar(.90);
         b.glow=obj.children.map(m=>m.material.emissive).filter(Boolean);
@@ -2457,7 +2457,155 @@
     }
     function stopCast(b){
       if(b.skill)b.skill.group.visible=false;
+      if(b.show?.group.visible){
+        b.show.group.visible=false;
+        b.show.offset.position.set(0,0,0);
+        b.obj.rotation.x=0;
+        b.obj.scale.y=b.show.scale;
+        b.tuck=0;
+      }
       delete $("runBonus").dataset.cast;
+    }
+    // Each guardian opens with its own move, then mixes in three physical
+    // attacks. Different stages lead the combination with different moves.
+    const combo=["leap","roll","pulse"];
+    function opener(r,b,d){
+      // Close a long gap with a roll, punish crowding with a ground wave.
+      // Separate similar moves such as a rush and a roll.
+      const i=d>3.3?1:d<1.7?2:(r.number-1)%3;
+      if((i===2&&b.spec.kind==="wave")||(i===1&&b.spec.kind==="rush"))return 0;
+      return i;
+    }
+    const warnings={leap:"飛撲 · 離開紅圈",roll:"翻滾 · 往旁閃",pulse:"光波 · 跳過去"};
+    function showLane(r,s,yaw,limit){
+      const p=s.origin,dx=Math.sin(yaw),dz=Math.cos(yaw);
+      const leap=s.kind==="leap";
+      let distance=0;
+      // A roll needs a clear strip, a leap also needs headroom on the arc.
+      // Choose the route once. No tracking the player after the warning.
+      const steps=Math.ceil(limit/.15);
+      for(let i=1;i<=steps;i++){
+        const d=limit*i/steps,x=p.x+d*dx,z=p.z+d*dz;
+        if(r.inSpawn(x,p.y,z,1.83)||!open(x,p.y,z,.4,1.55)||
+           Math.abs(supportHeight(x,z,p.y+.08,true)-p.y)>.055)break;
+        distance=d;
+      }
+      if(distance<(leap?.72:.95))return false;
+      if(leap){
+        let height=Math.min(1.34,.74+.17*distance,ROOM.h-p.y-1.66);
+        const n=Math.ceil(distance/.15);
+        for(let i=1;i<n;i++){
+          const u=i/n,x=p.x+dx*distance*u,z=p.z+dz*distance*u;
+          const arch=4*u*(1-u);
+          while(height>=.38&&!open(x,p.y,z,.4,1.64+height*arch))height-=.16;
+          if(height<.38)return false;
+        }
+        if(height<.38)return false;
+        s.height=height;
+      }
+      s.yaw=yaw;
+      s.distance=distance;
+      s.end.set(p.x+distance*dx,p.y,p.z+distance*dz);
+      return true;
+    }
+    function startShow(r,b,target,t,kind){
+      const p=b.obj.position,d=flat(p,target);
+      if(!b.active||b.skill?.group.visible||b.show?.group.visible||!b.hp||
+         d>6.2||Math.abs(target.y-p.y)>.68||sheltered(r,target)||!exposed(p,target,true))return false;
+      if(!b.show){
+        const fx=HomeRunArt.bossShow(b.spec.color);
+        fx.group.visible=false;
+        r.root.add(fx.group);
+        // Translate the rotating mesh about its tucked centre. The root
+        // position used for water shots and networking stays at the feet.
+        const offset=add(new THREE.Group(),0,0,0);
+        offset.add(b.obj);
+        b.show={...fx,offset,scale:b.obj.scale.y,origin:new THREE.Vector3(),end:new THREE.Vector3()};
+      }
+      const s=b.show,rank=(r.number-1)/19,rage=b.hp<=b.max/2;
+      s.kind=kind;s.hit=false;s.fired=false;s.landed=false;s.last=0;
+      s.origin.copy(p);s.end.copy(p);s.height=s.distance=0;
+      const yaw=Math.atan2(target.x-p.x,target.z-p.z);
+      s.yaw=yaw;
+      if(kind==="pulse"){
+        s.radius=3.6+rank*1.8;
+        if(d>s.radius+.18)return false;
+        s.duration=(s.radius-.55)/(2.55+rank*.86);
+      }else{
+        const leap=kind==="leap";
+        const limit=leap?clamp(d,1.35,3.25+rank):clamp(d+1.35,2.6,4.4+rank);
+        // If a short wall blocks the charge, try the two flanks. Every
+        // alternative gets its own complete floor and spawn check.
+        if(!showLane(r,s,yaw,limit)&&!showLane(r,s,yaw+.86,limit)&&!showLane(r,s,yaw-.86,limit))return false;
+        s.radius=leap?.81+rank*.22:.53;
+        s.duration=leap?.58+.16*s.height:Math.max(.46,s.distance/(4.25+rank*1.12));
+      }
+      s.start=t;s.phase="warn";
+      s.delay=1.06-.17*rank-(rage?.10:0);
+      s.launch=t+s.delay;s.recovery=rage?.36:.52;
+      s.group.position.copy(p);s.group.position.y+=.045;
+      s.group.rotation.y=b.obj.rotation.y=s.yaw;
+      s.group.visible=true;
+      if(b.spec.figure)b.attack++;
+      $("runBonus").dataset.cast=warnings[kind];
+      tone(kind==="pulse"?225:160,kind==="roll"?340:520,.34,"triangle",.105);
+      return true;
+    }
+    function showTick(r,b,t){
+      const s=b.show,p=b.obj.position,elapsed=t-s.launch;
+      const warn=elapsed<0,u=clamp(elapsed/s.duration,0,1);
+      const recover=clamp((elapsed-s.duration)/s.recovery,0,1);
+      s.phase=warn?"warn":u<1?"active":"recover";
+      const phaseTime=warn?clamp((t-s.start)/s.delay,0,1):u<1?u:recover;
+      if(!warn&&!s.fired){
+        s.fired=true;
+        delete $("runBonus").dataset.cast;
+        if(s.kind==="pulse")combatSound("shield",p,.4,.74);
+        tone(s.kind==="leap"?180:490,s.kind==="leap"?570:95,.31,"triangle",.13);
+      }
+      s.update(s.kind,s.phase,phaseTime,s.distance,s.radius,r.reduced);
+      const vulnerable=!warn&&!s.hit&&!r.immunity&&!r.waiting&&!r.loss&&r.heroIndex!==3&&!sheltered(r,playerPos);
+      const wind=warn?phaseTime:1-recover;
+      let hit=false;
+      if(s.kind==="leap"){
+        p.lerpVectors(s.origin,s.end,u);
+        p.y+=4*s.height*u*(1-u);
+        const crouch=warn?phaseTime**2:u<1?0:1-recover;
+        b.obj.scale.y=s.scale*(1-.22*crouch);
+        if(u===1&&!s.landed){
+          s.landed=true;
+          if(!r.reduced)burst(p.clone(),[b.spec.color,0xffdd80],14,1.2);
+          combatSound("pop",p,.47,.61);
+          hit=vulnerable&&flat(p,playerPos)<s.radius&&Math.abs(p.y-playerPos.y)<.32;
+        }
+      }else if(s.kind==="roll"){
+        p.lerpVectors(s.origin,s.end,u);
+        const turn=u*Math.PI*2*(r.reduced?1:Math.max(1,Math.round(s.distance/2.7)));
+        b.tuck=wind;
+        b.obj.scale.y=s.scale*(1-.36*wind);
+        b.obj.rotation.set(turn,s.yaw,0,"YXZ");
+        const c=.53,shift=-c*Math.sin(turn);
+        s.offset.position.set(shift*Math.sin(s.yaw),c*(1-Math.cos(turn)),shift*Math.cos(s.yaw));
+        if(vulnerable&&s.last<1&&Math.abs(p.y-playerPos.y)<.46){
+          // Swept contact keeps low frame rates from skipping a runner.
+          const x=playerPos.x-s.origin.x,z=playerPos.z-s.origin.z;
+          const dx=Math.sin(s.yaw),dz=Math.cos(s.yaw);
+          const k=clamp(dx*x+dz*z,s.distance*s.last,s.distance*u);
+          hit=Math.hypot(x-dx*k,z-dz*k)<s.radius;
+        }
+      }else if(vulnerable&&s.last<1&&Math.abs(playerPos.y-p.y)<.28){
+        const d=flat(playerPos,s.origin);
+        hit=d<=.55+(s.radius-.55)*u+.12&&d>=.55+(s.radius-.55)*s.last-.18;
+      }
+      s.last=u;
+      if(hit&&exposed(p,playerPos,true)){s.hit=true;lose(r,p)}
+      if(recover>=1){
+        // A player who cleared the impact may land on the boss. Do not
+        // turn that same overlap into a second, unannounced contact hit.
+        b.disengage=flat(p,playerPos)<.55;
+        stopCast(b);
+        b.castAt=t+(b.turn===0?1.24:.59)-.013*r.number;
+      }
     }
     function windUp(r,b,target,t){
       const {kind,power,move}=b.spec,p=b.obj.position;
@@ -2567,7 +2715,7 @@
       if(amount===1){
         stopCast(b);
         s.fired=false;
-        b.castAt=t+2.8-.038*r.number;
+        b.castAt=t+1.32-.024*r.number;
       }
     }
     function damage(r,hp){
@@ -2642,13 +2790,28 @@
       }
       // Finish an existing cast even when everyone has just respawned.
       const target=nearest(r,p,players);
-      if(target&&t>=b.castAt&&!b.skill?.group.visible){
+      if(target&&t>=b.castAt&&!b.skill?.group.visible&&!b.show?.group.visible){
         delete $("runBonus").dataset.cast;
         b.castAt=t+.32;
-        windUp(r,b,target,t);
+        if(!b.turn)windUp(r,b,target,t);
+        if(b.skill?.group.visible)b.turn=1;
+        else{
+          const step=b.turn||1;
+          if(step===1)b.opener=opener(r,b,flat(p,target));
+          const kind=combo[(b.opener+step-1)%3];
+          if(startShow(r,b,target,t,kind)||kind!=="pulse"&&startShow(r,b,target,t,"pulse")){
+            b.turn=(step+1)%4;
+          }else if(b.turn){
+            // Use the ranged move on high shelves rather than running
+            // indefinitely into the edge of a different floor.
+            windUp(r,b,target,t);
+            if(b.skill?.group.visible)b.turn=(step+1)%4;
+          }
+        }
       }
-      const s=b.skill,casting=s?.group.visible;
-      if(casting)cast(r,b,t,dt);
+      const show=b.show?.group.visible,s=show?b.show:b.skill,casting=s?.group.visible;
+      if(show)showTick(r,b,t);
+      else if(casting)cast(r,b,t,dt);
       const wind=casting&&t<s.launch?(t-s.start)/s.delay:0;
       const strike=casting&&t>=s.launch?clamp(1-(t-s.launch)*3,0,1):0;
       if(b.spec.figure){
@@ -2667,18 +2830,39 @@
         }
       }else b.obj.userData.pose(t,wind,strike,clamp((b.flash-r.time)*9,0,1),r.reduced);
       b.marker.scale.setScalar(t<b.safeUntil?1.6:1+.08*Math.sin(6*t));
+      if(show){
+        b.marker.position.copy(p);
+        b.marker.position.y=s.origin.y+.034;
+        b.blocked=0;
+        return;
+      }
       if(t<b.safeUntil||r.loss)return;
       const speed=1.1+r.number*.025+(1-b.hp/b.max)*.23;
-      const moved=casting||!target||follow(r,b.obj,target,dt*speed,true);
+      // Leave space for a dodge, but don't idle on the far side of a wall.
+      const closing=target&&(flat(p,target)>1.52||!exposed(p,target,true));
+      const moved=casting||!closing||follow(r,b.obj,target,dt*speed,true);
+      if(!casting&&target&&!closing){
+        // Back out of a close landing before lining up the next attack.
+        // Try the reverse of the checked lane when the centres coincide.
+        if(b.show&&flat(p,target)<1.1){
+          const retreat=b.show.end;
+          if(flat(p,target)<.02)retreat.set(p.x-Math.sin(b.show.yaw),p.y,p.z-Math.cos(b.show.yaw));
+          else retreat.set(2*p.x-target.x,p.y,2*p.z-target.z);
+          follow(r,b.obj,retreat,dt*speed,true);
+        }
+        b.obj.rotation.y=Math.atan2(target.x-p.x,target.z-p.z);
+      }
       b.marker.position.copy(p);b.marker.position.y+=.034;
-      b.blocked=!target||casting||(moved&&Math.abs(p.y-target.y)<1.45&&flat(p,target)<8)?0:b.blocked+dt;
+      b.blocked=!target||casting||(moved&&Math.abs(p.y-target.y)<(closing?1.45:.68)&&flat(p,target)<8)?0:b.blocked+dt;
       // Don't phase through furniture. If the team leaves a floor or closes
       // off a lane, announce a new arrival with the same safe warning ring.
       if(b.blocked>2.6){
         b.blocked=0;
         if(appear(r,b,target,t))return;
       }
-      if(!r.immunity&&!r.waiting&&flat(p,playerPos)<.47&&playerPos.y+BODY_HEIGHT>p.y+.08&&playerPos.y<p.y+1.28&&exposed(p,playerPos,true))
+      if(flat(p,playerPos)>.54)b.disengage=false;
+      if(!b.disengage&&(!casting||b.spec.kind==="rush"&&t>=s.launch)&&!r.immunity&&!r.waiting&&
+          flat(p,playerPos)<.47&&playerPos.y+BODY_HEIGHT>p.y+.08&&playerPos.y<p.y+1.28&&exposed(p,playerPos,true))
         lose(r,p);
     }
     function tick(r,dt){
@@ -5274,7 +5458,7 @@
   }
   function bossDistance(o,d,b){
     const p=b.obj.position;
-    return rayBox(o,d,p.x-.58,p.x+.58,p.y+.075,p.y+1.42,p.z-.52,p.z+.52);
+    return rayBox(o,d,p.x-.58,p.x+.58,p.y+.075,p.y+1.42-.38*(b.tuck||0),p.z-.52,p.z+.52);
   }
   // A pixel selects a ray, never a monster. Retain the exact point under
   // that pixel, including its lateral offset, so a moving enemy can dodge.
@@ -5302,7 +5486,7 @@
     let focus=limit;
     if(hit&&limit===depth){
       const center=aimVector.copy(hit.obj.position);
-      center.y+=hit===r.boss ? .75 : .27;
+      center.y+=hit===r.boss ? .75-.19*(hit.tuck||0) : .27;
       focus=Math.max(depth,center.sub(o).dot(d));
     }
     aimPoint.copy(o).addScaledVector(d,focus);
