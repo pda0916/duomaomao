@@ -36,7 +36,10 @@
       <div class="xbFrame">
         <div class="xbSky">
           <header>
-            <button id="xbProfile" type="button"><span class="xbFace"><img id="xbPhoto" alt="" hidden></span><b id="xbNickname"></b></button>
+            <button id="xbProfile" type="button" aria-controls="xbIdentity">
+              <span class="xbFace"><img id="xbPhoto" alt="" hidden></span><b id="xbNickname"></b>
+              <span class="xbEditLabel"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 16 15 4l5 5L8 21l-6 1zm13-13 2-2q1-1 2 0l3 3q1 1 0 2l-2 2z"/></svg>改名・彩繪</span>
+            </button>
             <button id="xbSound" type="button" aria-label="遊戲聲音"></button>
             <button id="xbSettings" type="button" aria-label="遊戲設定" aria-haspopup="dialog"></button>
           </header>
@@ -62,6 +65,36 @@
           </div>
         </div>
       </div>
+      <section id="xbIdentity" aria-labelledby="xbIdentityTitle" hidden>
+        <header>
+          <button type="button" id="xbIdentityBack"><svg viewBox="0 0 20 24" aria-hidden="true"><path d="m14 4-8 8 8 8" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>首頁</button>
+          <h2 id="xbIdentityTitle">我的角色</h2>
+        </header>
+        <form id="xbNameForm">
+          <div class="xbAvatarEdit">
+            <button type="button" id="xbAvatar" aria-label="更換大頭照">
+              <span class="xbFace"><img alt="" hidden></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z" fill="currentColor"/><circle cx="12" cy="14" r="4" fill="#ffc943"/></svg>
+            </button>
+            <input id="xbPhotoFile" type="file" accept="image/*" hidden>
+            <button type="button" id="xbRemovePhoto" hidden>移除照片</button>
+          </div>
+          <div class="xbNameEdit">
+            <label for="xbName">玩家暱稱</label>
+            <div><input id="xbName" maxlength="12" type="text" placeholder="輸入暱稱" autocomplete="off" enterkeyhint="done" aria-describedby="xbNameNote">
+            <button id="xbSaveName" type="submit">儲存</button></div>
+          </div>
+          <p id="xbNameNote">進度和彩繪跟著暱稱儲存，改回原名就能找回。</p>
+          <p id="xbNameStatus" role="status"></p>
+        </form>
+        <div class="xbBrushTitle"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M10 17C13 11 23 1 27 2c2 3-8 15-14 18Zm-2 1c-6 1-2 7-7 9 7 2 13-1 11-6Z" fill="#ffcf48" stroke="#fff4aa" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          <h3>角色彩繪</h3><span id="xbBrushNote" role="status"></span>
+        </div>
+        <h4>小白大冒險<span id="xbEquipped"></span></h4>
+        <div id="xbHeroes" class="xbOutfits"></div>
+        <h4>水槍大戰</h4>
+        <div id="xbTeams" class="xbOutfits"></div>
+      </section>
       <dialog id="xbPrefs" aria-labelledby="xbPrefsTitle">
         <h2 id="xbPrefsTitle">遊戲設定</h2>
         <label>遊戲聲音<input type="checkbox" data-setting="btnSound"></label>
@@ -78,6 +111,7 @@
     menu.append(home);
 
     const panel = $("xbPrefs"), sound = $("xbSound"), stage = $("xbStage");
+    const frame = home.querySelector(".xbFrame"), identity = $("xbIdentity"), input = $("xbName");
     const playLabel = $("xbPlay").querySelector("b"), levelLabel = stage.querySelector("span");
     const pref = id => panel.querySelector('[data-setting="'+id+'"]');
     pref("detail").innerHTML = $("detail").innerHTML;
@@ -88,12 +122,16 @@
     }
     function refresh() {
       if (home.hidden) return;
-      const name = mpName(), photo = $("xbPhoto");
+      const name = mpName();
       $("xbNickname").textContent = name;
-      $("xbProfile").setAttribute("aria-label", "編輯個人資料，"+name);
-      photo.hidden = !myAvatar;
-      if (myAvatar) photo.src = myAvatar;
-      else photo.removeAttribute("src");
+      $("xbNickname").classList.toggle("xbLong", name.length > 5);
+      $("xbProfile").setAttribute("aria-label", name+"，改名與角色彩繪");
+      for (const photo of home.querySelectorAll(".xbFace img")) {
+        photo.hidden = !myAvatar;
+        if (myAvatar) photo.src = myAvatar;
+        else photo.removeAttribute("src");
+      }
+      $("xbRemovePhoto").hidden = !myAvatar;
       const progress = runSoloData.progress();
       const restart = progress.loop && !progress.junction;
       const n = restart ? 1 : progress.n;
@@ -103,7 +141,8 @@
       updateSound();
     }
     function labelLobby() {
-      header.querySelector("h1").textContent = homeAdventure() ? "小白大冒險" : homeBattle() ? "水槍大戰" : "躲貓貓";
+      header.querySelector("h1").textContent = menu.classList.contains("xbTeam") ? "好友合作" :
+        homeAdventure() ? "小白大冒險" : homeBattle() ? "水槍大戰" : "躲貓貓";
     }
     function showHome() {
       if (!available()) {
@@ -112,6 +151,9 @@
       }
       // Also invalidate any outstanding async map or co-op request.
       runStudio.interrupt();
+      menu.classList.remove("xbTeam");
+      identity.hidden = true;
+      frame.hidden = false;
       if (home.hidden || grid.dataset.view !== "1") runTab(1);
       MenuNarration.stop();
       menu.classList.add("xbFront");
@@ -119,9 +161,10 @@
       refresh();
     }
     function enter(game, page) {
-      if (home.hidden || !available()) return false;
+      if (home.hidden || !identity.hidden || !available()) return false;
       home.hidden = true;
       menu.classList.remove("xbFront");
+      menu.classList.toggle("xbTeam", game === "adventure" && page === 0);
       if (menu.dataset.homeGame !== game) {
         // Selecting Adventure opens the current tab. Avoid connecting to a team
         // lobby or loading the map picker on the way to single player.
@@ -143,23 +186,112 @@
     $("xbCoop").onclick = () => enter("adventure",0);
     $("xbBattle").onclick = () => enter("battle",1);
     $("xbHide").onclick = () => enter("hide",1);
+    // Work on a draft until Save. The shared nickname selects the save slot,
+    // so never load another player's progress on each keystroke.
+    const nameDraft = () => runSoloData.normalizeName(input.value);
+    const profile = {
+      active: () => available() && !home.hidden && !identity.hidden && !!runSoloData.name && nameDraft() === runSoloData.name,
+      notice(text) { $("xbBrushNote").textContent = text || "點角色開始畫"; }
+    };
+    function nameStatus(text, error = false) {
+      $("xbNameStatus").textContent = text;
+      input.setAttribute("aria-invalid", String(error));
+    }
+    function makeOutfit(i) {
+      const button = document.createElement("button"), hero = runHeroes.list[i];
+      const name = hero?.name || (i === 4 ? "人隊" : "鬼隊");
+      button.type = "button";
+      button.setAttribute("aria-haspopup", "dialog");
+      if (hero) {
+        button.dataset.xbHero = i;
+        button.innerHTML = runHeroes.portrait(i,"identity");
+      } else {
+        button.dataset.xbRole = i === 4 ? "human" : "ghost";
+        // The lobby is display:none here. Its SVG paint servers are hidden too.
+        const icon = $("battleDraw").querySelector('[data-team-art="'+i+'"] svg').cloneNode(true);
+        const gradient = $(i === 4 ? "lobbyArt-foam" : "lobbyArt-lav").cloneNode(true);
+        gradient.id = "xbTeamFill"+i;
+        const defs = document.createElementNS(icon.namespaceURI,"defs");
+        defs.append(gradient);
+        icon.prepend(defs);
+        for (const path of icon.querySelectorAll('[fill^="url("]')) path.setAttribute("fill","url(#"+gradient.id+")");
+        button.append(icon);
+      }
+      const caption = document.createElement("span");
+      caption.append(name, document.createElement("small"));
+      button.append(caption);
+      button.onclick = () => {
+        if (!profile.active()) {
+          nameStatus("請先儲存暱稱，再開始彩繪。",true);
+          input.focus();
+          return;
+        }
+        runStudio.edit(null,i,profile);
+      };
+      $(hero ? "xbHeroes" : "xbTeams").append(button);
+      return button;
+    }
+    const outfits = Array.from({length:6}, (_,i) => makeOutfit(i));
+    function refreshOutfits() {
+      if (identity.hidden || home.hidden) return;
+      $("xbEquipped").textContent = "使用中・"+runHeroes.list[runHeroes.index].name;
+      outfits.forEach((button,i) => {
+        const art = playerBook.readHeroArt(i);
+        const done = i < 4 ? !!art : !isDefaultBattleArt(art);
+        button.dataset.painted = done ? "yes" : "no";
+        button.classList.toggle("xbChosen", i === runHeroes.index);
+        button.querySelector("small").textContent = done ? "已彩繪" : i < 4 ? "待彩繪" : "預設造型";
+        runStudio.preview(button,i,done ? art : null);
+      });
+    }
+    document.addEventListener("runartchange", refreshOutfits);
+    document.addEventListener("runherochange", refreshOutfits);
     $("xbProfile").onclick = () => {
-      if (!enter("adventure",0)) return;
-      // A keyboard Done while editing the profile must not trigger the
-      // multiplayer lobby's Enter-to-create shortcut.
-      const input = $("mpName");
-      function finish(e) {
-        if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        input.blur();
-        showHome();
+      if (!available() || home.hidden) return;
+      input.value = runSoloData.name;
+      nameStatus("");
+      profile.notice("");
+      frame.hidden = true;
+      identity.hidden = false;
+      identity.scrollTop = 0;
+      refresh();
+      refreshOutfits();
+      playerBook.refreshHeroArt();
+      $("xbIdentityBack").focus({preventScroll:true});
+    };
+    $("xbIdentityBack").onclick = () => {
+      showHome();
+      $("xbProfile").focus({preventScroll:true});
+    };
+    $("xbIdentity").addEventListener("keydown", e => {
+      if (e.key === "Escape" && !e.isComposing) $("xbIdentityBack").click();
+    });
+    input.oninput = () => nameStatus("");
+    $("xbNameForm").onsubmit = e => {
+      e.preventDefault();
+      const name = nameDraft();
+      if (!name) {
+        nameStatus("請輸入暱稱，最多 12 個字。",true);
+        input.focus();
+        return;
       }
-      input.focus({preventScroll:true});
-      if (document.activeElement === input) {
-        input.addEventListener("keydown", finish, true);
-        input.addEventListener("blur", () => input.removeEventListener("keydown", finish, true), {once:true});
-      }
+      input.value = name;
+      input.blur();
+      $("mpName").value = name;
+      $("mpName").dispatchEvent(new Event("change",{bubbles:true}));
+      refresh();
+      refreshOutfits();
+      playerBook.refreshHeroArt();
+      nameStatus("✓ 已儲存暱稱");
+    };
+    $("xbAvatar").onclick = () => $("xbPhotoFile").click();
+    $("xbPhotoFile").onchange = e => {
+      mpAvatarFromFile(e.target.files?.[0], (text,error) => nameStatus(error ? text : "✓ 已更新大頭照"));
+      e.target.value = "";
+    };
+    $("xbRemovePhoto").onclick = () => {
+      mpSetAvatar("");
+      nameStatus("已移除大頭照");
     };
     back.onclick = showHome;
     sound.onclick = () => $("btnSound").click();
