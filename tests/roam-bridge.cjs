@@ -114,7 +114,7 @@ async function run(){
         check(r.stars===120&&taken()&&arrival&&(!relic||quest.count===3),'failed to walk to pickup')
         check(G.phase==='play'&&!G.won&&!r.junction&&r.seekingKeys&&r.trail.visible,
           'last star should switch to the secret passage guide without clearing the stage')
-        check(Math.hypot(x-arrival.x,z-arrival.z)<=(relic ? .56 : 1.06)+1e-6,'pickup too far away')
+        check(Math.hypot(x-arrival.x,z-arrival.z)<=.56+1e-6,'pickup too far away')
         // Attraction can collect a star on the penultimate stair. Keep
         // walking onto the actual deck before checking its support.
         const onDeck=()=>Math.abs(y-pos.y)<.1&&Math.abs(supportHeight(pos.x,pos.z,pos.y+.06,true)-y)<.1
@@ -128,7 +128,7 @@ async function run(){
           dist+=pos.distanceTo(before)
         }
         keys.w=false
-        check(onDeck()&&Math.hypot(x-pos.x,z-pos.z)<=1.06+1e-6,'wrong surface')
+        check(onDeck()&&Math.hypot(x-pos.x,z-pos.z)<=.56+1e-6,'wrong surface')
         if(y!==start[1])check(climbed&&sawStairs,'missing stair walk or elevated arrows')
         else check(!climbed&&!sawStairs,'unnecessary stair detour')
         return dist.toFixed(1)

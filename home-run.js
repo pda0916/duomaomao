@@ -7,11 +7,7 @@
   const starsPerLife=20,rainStars=20,roundsPerRefill=30,waterRefill=60;
   const bossAt=r=>r.team?Math.floor(r.goal*.8):16;
   const pickupReach=.56,sofaSeat=onItem("windowseat",0,.669,.28);
-  // A cached co-op room must keep the same layout, pickup rules and boss
-  // health on all clients. Solo play uses the current rules.
-  const whiteReach=2,normalReach=1.06;
-  const starReach=r=>r.boosted?(r.heroIndex===0?whiteReach:normalReach):
-    r.heroIndex===0 ? .9 : r.explore?pickupReach:.52;
+  const starReach=r=>r.heroIndex===0 ? .9 : pickupReach;
   const ammoReward="子彈 +"+roundsPerRefill+" 發";
   const poleHeight=3.6,maxFlagScore=5000,scorePerLife=10000;
   const gold=[0xffb425,0xffef83,0xffffff],aqua=[0x64ecd5,0xd9faff,0xffffff];
@@ -2850,11 +2846,12 @@
     const relics=stops.slice(0,3);
     // Keep the space underneath and above a key clear, too. The same
     // exclusion applies to original landmarks and every density fallback.
-    // Reserve space for the longest reach, irrespective of who joins.
+    // Keep the same seeded star positions even when a hero's reach changes.
+    const trailBaseGap=2;
     // The TV drawer and fridge have larger interaction areas than a relic.
-    const margins=relics.map((_,i)=>r.boosted?whiteReach+(r.number===1?[1.01,.58,.78][i]:.58):1.81);
+    const margins=relics.map((_,i)=>r.boosted?trailBaseGap+(r.number===1?[1.01,.58,.78][i]:.58):1.81);
     // Include all co-op seats, including alternate spots beside a wall.
-    const spawnGap=r.boosted?whiteReach+(r.team?1.1:.18):1.12;
+    const spawnGap=r.boosted?trailBaseGap+(r.team?1.1:.18):1.12;
     // Both ends can end the run. Keep all collectible trails clear of their
     // rings and the automatic shortcuts, including the original 20 stars.
     const gates=r.clearGates?stops.slice(3,5).concat(r.doors||[]):[];
@@ -4115,7 +4112,7 @@
       const inReach=horizontal<=starReach(r)+1e-6&&Math.abs(p.y+BODY_CENTER-m.position.y)<=.43;
       const magnet=r.time<r.magnetUntil&&horizontal<=2.6&&Math.abs(p.y+BODY_CENTER-s.y)<=1.1;
       if(!inReach&&!magnet)continue;
-      if((!inReach||r.boosted&&horizontal>pickupReach)&&!clearStarPath(p,m.position))continue;
+      if((!inReach||r.boosted)&&!clearStarPath(p,m.position))continue;
       pickup(r,"star",i);
       if(G.phase!=="play"||r.waiting){drawStars(r);return}
     }
@@ -5995,7 +5992,7 @@
       m.scale.setScalar(1.91);
       const distance=Math.hypot(p.x-m.position.x,p.z-m.position.z);
       if(distance<=starReach(r)+1e-6&&p.y<=m.position.y+.65&&p.y+BODY_HEIGHT*1.55>=m.position.y-.35&&
-        (!r.boosted||distance<=.52||clearStarPath(p,m.position))){
+        (!r.boosted||clearStarPath(p,m.position))){
         pickup(r,"star",i);
       }
     }

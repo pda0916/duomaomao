@@ -1063,8 +1063,8 @@ async function run(){
           check(Math.abs(supportHeight(x,z,y+.06,true)-y)<.065,'no surface '+name)
           // The approach must begin outside reach. Try valid landings on
           // multiple sides of posts, rails and narrow window ledges.
+          const reach=r.heroIndex===0 ? .9 : .56
           for(let side=0;side<8&&!taken();side++){
-            const reach=r.heroIndex===0?2:1.06
             const a=x+(reach+.08)*Math.cos(side*Math.PI/4),b=z+(reach+.08)*Math.sin(side*Math.PI/4)
             if(Math.abs(a)>ROOM.x-.16||Math.abs(b)>ROOM.z-.16)continue
             const h=supportHeight(a,b,y+.11,true)
@@ -1085,6 +1085,7 @@ async function run(){
             drops++
           }
           check(taken(),'approach '+name)
+          check(r.time<r.magnetUntil||Math.hypot(p.x-x,p.z-z)<=reach+1e-6,'star collected out of reach '+name)
         }
         if(restore&&G.phase==='play')place(anchor.x,anchor.y,anchor.z,true)
         return {walks,drops}

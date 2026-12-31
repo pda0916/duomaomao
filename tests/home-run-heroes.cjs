@@ -104,7 +104,7 @@ async function check(browser,width,height){
     if(i===2)assert.doesNotMatch(await p.textContent('#optionNote'),/二段跳/)
     assert.match(text,/個人彩繪/)
   }
-  // Place one actual collectible just outside the basic pickup radius.
+  // Place one actual collectible just outside and then on the pickup radius.
   const star=(distance,height)=>p.evaluate(([distance,height])=>{
     const r=runState(),s=r.items[0]
     s.y=playerPos.y+height
@@ -178,15 +178,15 @@ async function check(browser,width,height){
     return
   }
   await start(0)
-  assert.deepEqual(await star(2.01,.4),[0,true])
+  assert.deepEqual(await star(.91,.4),[0,true])
   assert.deepEqual(await star(.75,3),[0,true])
-  assert.deepEqual(await star(2,.4),[1,false])
+  assert.deepEqual(await star(.9,.4),[1,false])
   assert.deepEqual([await jump(),await jump(),await jump()],[true,true,false])
   await quit()
   await start(1)
   assert.equal(await p.evaluate(()=>runState().ammo),15)
-  assert.deepEqual(await star(1.07,.4),[0,true])
-  assert.deepEqual(await star(1.06,.4),[1,false])
+  assert.deepEqual(await star(.57,.4),[0,true])
+  assert.deepEqual(await star(.56,.4),[1,false])
   for(const ammo of [7,37]){
     assert.deepEqual(await p.evaluate(ammo=>{
       HomeRun.exit(false);stopMapBgm();G.phase=G.mode='menu'
@@ -210,6 +210,8 @@ async function check(browser,width,height){
   await p.evaluate(()=>stepGame(90))
   await quit()
   await start(2)
+  assert.deepEqual(await star(.57,.4),[0,true])
+  assert.deepEqual(await star(.56,.4),[1,false])
   assert.deepEqual([await jump(),await jump(),await jump(),await jump()],[true,true,true,false])
   // Extra air jumps cannot override the finish trampoline's one-shot launch.
   await p.evaluate(()=>{
@@ -227,7 +229,8 @@ async function check(browser,width,height){
   assert(await p.evaluate(()=>!!runState().flagFlight))
   await quit()
   await start(3)
-  assert.deepEqual(await star(.2,.4),[1,false])
+  assert.deepEqual(await star(.57,.4),[0,true])
+  assert.deepEqual(await star(.56,.4),[1,false])
   // Remove normal spawn grace for each collision, so a one-hit shield would fail here.
   for(let i=0;i<3;i++)assert.deepEqual(await hit(),[3,false])
   // In Home, the second checkpoint includes an ammo refill.

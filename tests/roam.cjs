@@ -102,7 +102,7 @@ async function checkExpeditions(p){
         check(stars.length===3,'101 must retain all three rooftop stars')
         const [,x,y,z]=r.spots[3]
         check(roof(x,y,z)&&x>playerPos.x,'101 first rooftop star must be to the right of landing')
-        if(Math.hypot(playerPos.x-x,playerPos.z-z)<=(r.heroIndex===0?2:1.06))
+        if(Math.hypot(playerPos.x-x,playerPos.z-z)<=(r.heroIndex===0 ? .9 : .56))
           check(r.items[3].taken,'101 nearby rooftop star was not collected on landing')
         stand([x,y,z])
         check(r.items[3].taken,'101 approaching the first rooftop star must collect it')
@@ -135,7 +135,7 @@ async function checkHeroPowers(p){
   await p.evaluate(()=>{
     const original=runHeroes.index
     goMenu()
-    for(const [hero,reach] of [2,1.06,1.06,1.06].entries()){
+    for(const [hero,reach] of [.9,.56,.56,.56].entries()){
       runHeroes.select(hero)
       HomeRun.start(1)
       const r=runState(),check=(ok,msg)=>{if(!ok)throw Error(runHeroes.list[hero].name+' '+msg)}
@@ -153,22 +153,33 @@ async function checkHeroPowers(p){
       check(!star.taken&&r.stars===0,'star outside range '+reach)
       const {x,z}=playerPos,originalBoxes=MESH_COLLIDERS
       try{
-        MESH_COLLIDERS=[...originalBoxes,{minX:x+.55,maxX:x+.65,minY:0,maxY:2,minZ:z-.5,maxZ:z+.5}]
+        MESH_COLLIDERS=[...originalBoxes,{minX:x+.28,maxX:x+.36,minY:0,maxY:2,minZ:z-.5,maxZ:z+.5}]
         place(reach-.01)
         check(!star.taken&&r.stars===0,'star pulled through a wall')
       }finally{MESH_COLLIDERS=originalBoxes}
-      place(reach-.01)
-      check(star.taken&&!star.obj.visible&&r.stars===1,'star inside range '+reach)
+      place(reach)
+      check(star.taken&&!star.obj.visible&&r.stars===1,'star at range '+reach)
       const pair=r.items.slice(21,23)
       for(const [i,item] of pair.entries()){
         item.obj.visible=true
         item.y=star.y
-        item.obj.position.set(x+reach-.1,item.y,z+(i ? .31 : -.31))
+        item.obj.position.set(x+reach-.12,item.y,z+(i ? .31 : -.31))
       }
       framesFor()
       check(pair.every(s=>s.taken&&!s.obj.visible)&&r.stars===3,'two stars in a single frame')
       framesFor(2)
       check(r.stars===3&&r.house.count===0,'duplicate pickup or extra key')
+      // A temporary magnet must still reach beyond either hero's normal range.
+      const distant=r.items[23]
+      distant.obj.visible=true
+      distant.y=star.y
+      distant.obj.position.set(x+2.61,distant.y,z)
+      r.magnetUntil=r.time+1
+      framesFor()
+      check(!distant.taken&&r.stars===3,'magnet exceeded its range')
+      distant.obj.position.x=x+1.8
+      framesFor()
+      check(distant.taken&&r.stars===4,'magnet lost its extra range')
       const start=r.time
       check(r.pickups[1].kind==='wings','missing wing pickup')
       HomeRun.resolvePickup('ammo',1,true)
@@ -185,7 +196,7 @@ async function checkHeroPowers(p){
     }
     runHeroes.select(original)
   })
-  console.log('PASS four heroes, 2.00 / 1.06 m star boundaries, solid cover, 48 s flight, expiry and HUD')
+  console.log('PASS four heroes, 0.90 / 0.56 m star boundaries, solid cover, magnet, 48 s flight, expiry and HUD')
 }
 
 async function checkFullStick(p){
