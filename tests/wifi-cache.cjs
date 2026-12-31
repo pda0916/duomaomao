@@ -1,6 +1,7 @@
 // node tests/wifi-cache.cjs • Edge 真實 Service Worker，本機模擬 GitHub Pages 路徑。
 // 只替換 WebGL 繪製、停用公開大廳和外部字型。快取、下載和離線啟動都使用遊戲原始程式。
 const assert = require("node:assert/strict");
+const {createHash} = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
@@ -16,7 +17,7 @@ async function main() {
   const files = new Map();
   const nav=fs.readFileSync(path.join(__dirname,"../assets/navigation.json"));
   for (const name of ["index.html", "wifi-sw.js", ...assets]) {
-    let body = fs.readFileSync(path.join(__dirname, "..", name), "utf8");
+    let body = fs.readFileSync(path.join(__dirname, "..", name), name.endsWith(".webp") ? null : "utf8");
     if (name === "index.html") body = body
       .replaceAll("new THREE.WebGLRenderer(", "new window.NoGpu(")
       .replace(/<link [^>]*fonts\.googleapis\.com[^>]*>/g, "");
@@ -59,9 +60,9 @@ async function main() {
     }
     if (pathname === prefix) pathname += "index.html";
     if (!files.has(pathname)) return res.writeHead(404).end();
-    const type = pathname.endsWith(".html") ? "text/html" :
-      pathname.endsWith(".css") ? "text/css" : "text/javascript";
-    res.writeHead(200, {"Content-Type": type + "; charset=utf-8", "Cache-Control": "no-store",
+    const type = pathname.endsWith(".webp") ? "image/webp" : pathname.endsWith(".html") ? "text/html; charset=utf-8" :
+      pathname.endsWith(".css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8";
+    res.writeHead(200, {"Content-Type": type, "Cache-Control": "no-store",
       "X-Wifi-Source": source, "Content-Security-Policy": "connect-src 'self'; worker-src 'self'"});
     res.end(files.get(pathname));
   });
@@ -194,6 +195,10 @@ async function main() {
       assert.equal(response.headers()["x-wifi-source"], "snapshot");
       assert.equal(await tab.evaluate(() => navigator.onLine), false);
       await complete(tab);
+      if (!new URL(tab.url()).searchParams.has("roam")) {
+        await tab.waitForSelector("#xiaobaiHome #xbPlay", {state:"visible",timeout:10000});
+        assert(await tab.isHidden("#gameShelf"),"離線時應顯示新版首頁");
+      }
       assert.deepEqual(errors, []);
       assert.equal(await tab.evaluate(async () => !!(
         document.querySelector("#game canvas") && document.querySelector('link[data-loaded="map-intro.css"]')?.sheet &&
@@ -337,9 +342,13 @@ async function main() {
       }
       assert.deepEqual(await fresh.evaluate(n=>voiceLog.started.slice(n),n),[id],selector);
     };
-    const game=name=>'#gameShelf [data-game="'+name+'"]';
+    const launch=async(selector,id)=>{
+      if (await fresh.isHidden("#xiaobaiHome")) await fresh.tap("#xbBack");
+      if (id) await expectVoice(selector,id);
+      else await fresh.tap(selector);
+    };
     const tab=n=>'#menuWrap nav [data-page="'+n+'"]';
-    await expectVoice(game("battle")+" svg","menuBattleFun");
+    await launch("#xbBattle","menuBattleFun");
     // Browsing categories should only announce the menu. The battle catalogue
     // offers every map, so check each actual selection against its audio offset.
     await expectVoice(tab(2),"menuMapsFun");
@@ -369,17 +378,22 @@ async function main() {
     });
     await fresh.waitForFunction(n=>voiceLog.started.length>n,beforeMap,{timeout:4000});
     assert.deepEqual(await fresh.evaluate(n=>voiceLog.started.slice(n),beforeMap),["menuMap_taipei"]);
-    await expectVoice(game("hide"),"menuHideFun");
+    await launch("#xbHide","menuHideFun");
     await expectVoice(tab(1),"menuSoloFun");
     await expectVoice("#classicMapChange","menuMapsFun");
     await expectVoice('#classicMapPicker [data-map="office2"]',"menuMap_office2");
     // First “小白大冒險，全力衝刺吧！”, then “小白，跳起來收集星星！”.
-    const adventure=game("adventure"),beforeRun=await fresh.evaluate(()=>voiceLog.started.length);
-    await expectVoice(adventure,"menuRunFun");
-    await fresh.tap(adventure); // tapping during a line must neither interrupt it nor consume a variant
+    const adventure="#xbStage svg:first-child",beforeRun=await fresh.evaluate(()=>voiceLog.started.length);
+    await launch(adventure,"menuRunFun");
+    // The card closes on entry. Repeat the same cue while it is still playing
+    // without hitting Back, which intentionally stops the current line.
+    assert.equal(await fresh.evaluate(()=>{
+      MenuNarration.explain($("xbStage"));
+      return voiceLog.active();
+    }),1);
     for(const id of ["menuRun","menuRunFun"]){
       await fresh.waitForFunction(()=>voiceLog.active()===0,null,{timeout:7000});
-      await expectVoice(adventure,id);
+      await launch(adventure,id);
     }
     assert.deepEqual(await fresh.evaluate(n=>voiceLog.started.slice(n),beforeRun),["menuRunFun","menuRun","menuRunFun"]);
     await expectVoice('#runHeroCards [data-hero="3"]',"menuStar");
@@ -397,7 +411,8 @@ async function main() {
     await expectVoice(tab(3),"menuRecordsFun");
     await expectVoice("#mpEmojiBtn","menuEmoji");
     await expectVoice(tab(0),"menuMultiFun");
-    await expectVoice(game("hide"),"menuHide");
+    await launch("#xbHide","menuHide");
+    await fresh.evaluate(()=>runTab(0));
     // A rapid second tap must cancel the first hint before decoding it.
     const recent=await fresh.evaluate(()=>{
       const n=voiceLog.started.length;
@@ -412,20 +427,20 @@ async function main() {
       document.querySelector('nav [data-page="1"]').click();
       return voiceLog.started.length;
     });
-    await fresh.tap(game("battle"));
+    await launch("#xbBattle");
     await fresh.waitForTimeout(210);
     assert.deepEqual(await fresh.evaluate(()=>[voiceLog.started.length,voiceLog.active(),voiceLog.overlaps]),
       [count,0,0],"voice mute must stop a live clip and suppress new ones");
     await fresh.evaluate(()=>{$("runVoice").click();$("btnSound").click()});
-    await fresh.tap(game("hide"));
+    await launch("#xbHide");
     await fresh.waitForTimeout(180);
     assert.equal(await fresh.evaluate(()=>voiceLog.started.length),count,"master mute");
     await fresh.evaluate(()=>{$("btnSound").click();document.querySelector('nav [data-page="0"]').click()});
     await fresh.waitForTimeout(180);
     assert.equal(await fresh.evaluate(()=>voiceLog.started.length),count,"synthetic click must stay silent");
     await expectVoice(tab(1),"menuSolo");
-    await expectVoice(game("battle"),"menuBattle"); // muted clicks never consume a variant
-    await expectVoice(game("hide"),"menuHideFun");
+    await launch("#xbBattle","menuBattle"); // muted clicks never consume a variant
+    await launch("#xbHide","menuHideFun");
     assert.equal(await fresh.evaluate(()=>{mpSetMenuHidden(true);return voiceLog.active()}),0,"leaving the lobby cuts off hints");
     console.log("PASS offline touch narration for game cards, tabs, maps, heroes, chat, mute and screen changes");
 
@@ -673,12 +688,18 @@ async function main() {
     // 確認含版號及不含版號的請求皆拿到原檔。
     for (const file of assets) {
       for (const suffix of ["", query]) {
-        const text = await fresh.evaluate(async url => {
+        const body = await fresh.evaluate(async url => {
           const response = await fetch(url, {cache:"no-store"});
           if (!response.ok) throw Error(url + " " + response.status);
+          if (new URL(url, location.href).pathname.endsWith(".webp")) {
+            if (!response.headers.get("content-type")?.startsWith("image/webp")) throw Error("Invalid image type for "+url);
+            return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await response.arrayBuffer())));
+          }
           return response.text();
         }, file + suffix);
-        assert.equal(text, files.get(prefix + file), file + suffix);
+        const original=files.get(prefix+file);
+        if (Buffer.isBuffer(original)) assert.deepEqual(body,Array.from(createHash("sha256").update(original).digest()),file+suffix);
+        else assert.equal(body, original, file + suffix);
       }
     }
     assert.deepEqual(errors, []);

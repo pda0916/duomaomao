@@ -1,4 +1,4 @@
-// Opt-in via ?xiaobai=1. The regular lobby owns the player, rooms, preferences
+// The underlying lobby owns the player, rooms, preferences
 // and save files. Use its entry points even for the one-tap adventure launch.
 (() => {
   "use strict";
@@ -7,19 +7,10 @@
   css.rel = "stylesheet";
   css.href = source.href.replace("xiaobai-home.js", "xiaobai-home.css");
   art.src = new URL("assets/xiaobai-menu.webp", source).href;
-  let touched = false;
-  const interaction = e => { if (e.target.closest("#menuWrap")) touched = true };
-  document.addEventListener("pointerdown", interaction, true);
-  document.addEventListener("keydown", interaction, true);
   const styleReady = new Promise((ok, fail) => {
     css.onload = ok;
     css.onerror = fail;
     document.head.append(css);
-  });
-  const ready = new Promise(resolve => {
-    const afterParse = () => window.assetBoot.whenReady(resolve);
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", afterParse, {once:true});
-    else afterParse();
   });
   const $ = id => document.getElementById(id);
   function available() {
@@ -27,15 +18,12 @@
       !mp.roomCode && !mp.autoJoin && !pcSession && !window.RunCrew?.connected &&
       !window.HomeRun?.active && !pendingRunInvite;
   }
-  Promise.all([styleReady, art.decode(), ready]).then(() => {
-    if (!touched && !assetBoot.invite && available()) mount();
-  }).catch(() => {
-    // Leave the original functional menu available if the optional files are offline.
+  // Only the boot sequence may mount the launcher. A late download cannot
+  // take focus back from a player who already entered the fallback lobby.
+  window.assetBoot.launcher = Promise.all([styleReady, art.decode()]).then(() => () => {
+    if (available()) mount();
+  }, () => {
     css.remove();
-    if (window.assetBoot.ready) showToast("試玩首頁未載入，已開啟原本大廳", 2500);
-  }).finally(() => {
-    document.removeEventListener("pointerdown", interaction, true);
-    document.removeEventListener("keydown", interaction, true);
   });
 
   function mount() {
@@ -124,7 +112,7 @@
       }
       // Also invalidate any outstanding async map or co-op request.
       runStudio.interrupt();
-      runTab(1);
+      if (home.hidden || grid.dataset.view !== "1") runTab(1);
       MenuNarration.stop();
       menu.classList.add("xbFront");
       home.hidden = false;
@@ -211,7 +199,7 @@
     new MutationObserver(records => {
       if (available() && records.some(r => r.oldValue?.split(/\s+/).includes("hidden"))) showHome();
     }).observe(menu,{attributes:true,attributeOldValue:true,attributeFilter:["class"]});
-    menu.classList.add("xbTrial");
+    menu.classList.add("xbLauncher");
     showHome();
   }
 })();

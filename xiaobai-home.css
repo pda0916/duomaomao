@@ -1,11 +1,11 @@
-/* The optional title scene uses the approved 898 × 1752 drawing as an atlas.
+/* The title scene uses the approved 898 × 1752 drawing as an atlas.
    Each row can stretch independently; profile, progress and play are live UI. */
-#menuWrap.xbFront > .card, #menuWrap.xbTrial .homeHero > svg,
-#menuWrap.xbTrial #gameShelf, #xiaobaiHome[hidden], #xbPhoto[hidden] { display:none!important }
-#menuWrap.xbTrial .homeHero {
+#menuWrap.xbFront > .card, #menuWrap.xbLauncher .homeHero > svg,
+#menuWrap.xbLauncher #gameShelf, #xiaobaiHome[hidden], #xbPhoto[hidden] { display:none!important }
+#menuWrap.xbLauncher .homeHero {
   max-width:550px; justify-content:flex-start; padding:10px 12px; gap:12px;
 }
-#menuWrap.xbTrial .homeHero h1 { font-size:clamp(18px,5vw,24px);letter-spacing:.02em }
+#menuWrap.xbLauncher .homeHero h1 { font-size:clamp(18px,5vw,24px);letter-spacing:.02em }
 #menuWrap #xbBack {
   border:1px solid #8bdaff63; background:#133962; color:#bcf4ff;
   touch-action:manipulation; border-radius:14px; padding:0 13px; min-height:42px;

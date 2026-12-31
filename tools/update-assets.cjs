@@ -25,7 +25,8 @@ const fields=["navigation.json","harbor.bin","canyon.bin","market.bin","park.bin
 const ordinary=fs.readdirSync(path.join(root,"assets")).filter(f=>f.endsWith(".pack")).sort()
 const worker=text("wifi-sw.js")
 const files=JSON.parse(worker.match(/const files = (\[[\s\S]*?\]);/)[1])
-const scripts=files.filter(file=>!["game-assets.js","index.html"].includes(file))
+// The optional title screen loads directly and must never block the game bootstrap.
+const scripts=files.filter(file=>!["game-assets.js","index.html"].includes(file)&&!file.includes("xiaobai-"))
 const modules=scripts.map(file=>{
   const data=text(file)
   return "    "+JSON.stringify([file,Buffer.byteLength(data),sha(data)])
@@ -38,9 +39,10 @@ update("game-assets.js",source,source.replace(pattern,"  const files="+entries(f
   .replace(extra,"  api.extraFiles="+entries(ordinary)+";")
   .replace(/  const modules=\[[\s\S]*?\];/,"  const modules=[\n"+modules.join(",\n")+"\n  ];"))
 
-// The worker can then migrate scripts and styles by their actual content.
-const hashes=Object.fromEntries(files.filter(f=>f!=="index.html").map(f=>[f,sha(text(f))]))
+// Match the worker: normalize text line endings, but hash image bytes verbatim.
+const hashes=Object.fromEntries(files.filter(f=>f!=="index.html").map(f=>
+  [f,sha(f.endsWith(".webp")?fs.readFileSync(path.join(root,f)):text(f))]))
 const match=/const hashes = \{[\s\S]*?\};/
 if(!match.test(worker))throw Error("Missing offline manifest")
 update("wifi-sw.js",worker,worker.replace(match,"const hashes = "+JSON.stringify(hashes,null,2)+";"))
-console.log("PASS",fields.length+ordinary.length,"asset entries and",Object.keys(hashes).length,"offline scripts/styles")
+console.log("PASS",fields.length+ordinary.length,"asset entries and",Object.keys(hashes).length,"offline resources")

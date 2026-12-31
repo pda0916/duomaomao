@@ -1,11 +1,11 @@
 // node tests/adventure-home.cjs [--full] [--shots]
-// Touch the trial menu, paint the hero, then actually launch and resume.
+// Start from the public URL with no flags, paint the hero, launch and resume.
 // All HTTP requests use local files. No live rooms, profiles or WebSockets.
 const assert=require('node:assert/strict')
 const path=require('node:path'),fs=require('node:fs')
 const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
-const trial='?xiaobai=1',full=process.argv.includes('--full')
+const full=process.argv.includes('--full')
 const html=(full?fs.readFileSync(path.join(root,'index.html'),'utf8'):require('./partial-lobby.cjs')())
   .replace('function pcEnter(code="",auto=false){','$& window.attempts.push([code,auto]);return;')
 async function run(){
@@ -37,7 +37,7 @@ async function run(){
     const shot=async name=>{
       if(process.argv.includes('--shots'))await p.screenshot({path:path.resolve(root,'../xb-'+name+'.png'),animations:'disabled'})
     }
-    const open=async(suffix=trial)=>{
+    const open=async(suffix='')=>{
       await p.goto(base+suffix,{timeout:60000})
       await p.waitForFunction(()=>window.gameReady&&window.assetBoot?.ready,null,{timeout:90000})
       await p.locator('#bootCover').waitFor({state:'detached'})
@@ -58,6 +58,8 @@ async function run(){
     }
     await open()
     await home()
+    // LINE can add openExternalBrowser=1. No opt-in parameter should be needed.
+    assert(!new URL(p.url()).searchParams.has('xiaobai'))
     assert.match(await p.innerText('#xbPlay'),/開始冒險/)
     assert.match(await p.innerText('#xbStage'),/1-1\s*我家/)
     await shot('first')
@@ -113,7 +115,7 @@ async function run(){
       await show('#mpCreate')
       await back()
     }
-    console.log('PASS portrait controls, sound, settings, profile, levels, co-op and both extra games')
+    console.log('PASS official home, portrait and landscape controls, sound, settings, profile, levels, co-op and both extra games')
     await p.tap('#xbPlay')
     const view=p.locator('#runStudio canvas.rs-view')
     await view.waitFor({state:'visible'})
@@ -129,6 +131,7 @@ async function run(){
     })
     await open()
     await home()
+    assert.equal(await p.innerText('#xbNickname'),'小白')
     assert.match(await p.innerText('#xbPlay'),/繼續冒險/)
     assert.match(await p.innerText('#xbStage'),/1-3\s*雨林遺跡/)
     await shot('return')
@@ -137,18 +140,20 @@ async function run(){
     await shot('park-play')
     await quit()
     console.log('PASS first-time painting, adventure launch, return, saved rainforest route and resume')
-    for(const [suffix,code] of [['&room=2468','2468'],['#room=7890','7890']]){
-      await open(trial+suffix)
+    for(const [suffix,code] of [['?room=2468','2468'],['?xiaobai=1#room=7890','7890']]){
+      await open(suffix)
       assert(await p.isHidden('#xiaobaiHome'))
       assert.deepEqual(await p.evaluate(()=>attempts),[[code,true]])
     }
-    await open(trial+'&run=2468.1234567890abcdef')
+    await open('?run=2468.1234567890abcdef')
     await show('#runOnline')
     assert(await p.isHidden('#xiaobaiHome'))
-    await open('')
-    assert(await p.isHidden('#xiaobaiHome')&&await p.isVisible('#gameShelf')&&await p.isVisible('.soloPanel'))
+    await open('?xiaobai=1')
+    await home()
+    assert.match(await p.innerText('#xbStage'),/1-3\s*雨林遺跡/)
+    assert.equal(await p.locator('#xiaobaiHome').count(),1)
     assert.deepEqual(errors,[])
-    console.log('PASS invitations bypass preview and regular URL stays on the original solo lobby')
+    console.log('PASS invitations bypass the menu and old preview links retain the same saved route')
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

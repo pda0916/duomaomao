@@ -4,7 +4,7 @@ const {createServer}=require("node:http")
 const {chromium}=require("playwright-core")
 const root=path.resolve(__dirname,"..")
 const ua="Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 [FBAN/FBIOS;FBAV/501.0]"
-const mime={html:"text/html",js:"text/javascript",css:"text/css",json:"application/json"}
+const mime={html:"text/html",js:"text/javascript",css:"text/css",json:"application/json",webp:"image/webp"}
 async function scenario(browser,mode){
  const invite=mode==="invite",errors=[],requests=[]
  const target=invite?"assets/navigation.json":mode==="audio"?"detail-audio.js":"assets/yangmei.pack"
@@ -12,7 +12,7 @@ async function scenario(browser,mode){
  const gate=new Promise(r=>release=r),arrived=new Promise(r=>arrive=r)
  const server=createServer(async(req,res)=>{
    const file=new URL(req.url,"http://localhost").pathname.slice(1)||"index.html"
-   if(!/^(index\.html|[a-z-]+\.(?:js|css)|assets\/[a-z0-9]+\.(?:pack|bin|json))$/.test(file))
+   if(!/^(index\.html|[a-z-]+\.(?:js|css)|assets\/xiaobai-menu\.webp|assets\/[a-z0-9]+\.(?:pack|bin|json))$/.test(file))
      return res.writeHead(404).end()
    const src=path.join(root,file)
    if(!fs.existsSync(src))return res.writeHead(404).end()
@@ -98,6 +98,9 @@ async function scenario(browser,mode){
    const percents=await p.evaluate(()=>percentages)
    assert(percents.includes(100)&&percents.some(n=>n>0&&n<100),JSON.stringify(percents))
    const expected=fs.readdirSync(path.join(root,"assets")).filter(f=>/\.(pack|bin|json)$/.test(f))
+   expected.push("xiaobai-menu.webp")
+   await wait(()=>document.querySelector("#xiaobaiHome:not([hidden])"))
+   assert(await visible("#xbHide"))
    assert.deepEqual(new Set(requests.filter(f=>f.startsWith("assets/"))),new Set(expected.map(f=>"assets/"+f)))
    if(mode==="pack"||invite){
      const count=requests.length
@@ -119,15 +122,20 @@ async function scenario(browser,mode){
      const {ids,light,material}=GameAssets.finishes
      return [new Set(ids).size,light.width,light.height,material.width,material.height]
    }),[20,1920,1536,1024,1024])
-   for(const file of ["detail-audio.js","scene-bank.js","water-bank.js","map-intro.css","wifi-offline.js","home-run-coop.js"])
+   for(const file of ["detail-audio.js","scene-bank.js","water-bank.js","map-intro.css","wifi-offline.js","home-run-coop.js","xiaobai-home.js","xiaobai-home.css"])
      assert(requests.includes(file),"missing "+file)
    if(invite){
-     // Bookmarked links for the retired mode must still open the regular lobby.
+     // A retired Wi-Fi link must leave the regular lobby accessible even with
+     // requestAnimationFrame paused. Avoid Playwright's frame-based stability check.
+     await p.evaluate(()=>{document.getElementById("xbHide").click();runTab(0)})
      assert.equal(await p.locator(".homeGrid").getAttribute("data-view"),"0")
+     assert(await p.isVisible("#mpCreate"))
      const count=requests.length
      assert(await p.evaluate(async()=>!!(await GameAssets.pack(GameAssets.extraFiles[0]))))
      assert.equal(requests.slice(count).filter(f=>f.endsWith(".pack")).length,0,"lost session-only pack")
    }else{
+     await p.tap("#xbHide")
+     assert.equal(await p.getAttribute("#menuWrap","data-home-game"),"hide")
      for(const n of [1,2,0]){
        await p.tap('nav button[data-page="'+n+'"]')
        assert.equal(await p.locator(".homeGrid").getAttribute("data-view"),String(n))

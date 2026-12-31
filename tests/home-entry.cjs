@@ -1,4 +1,4 @@
-// The retired preview link must open the regular lobby and preserve invitations.
+// Public links go to Adventure, while rooms and level links still open directly.
 // The fixture has no GPU, game server or external network.
 const assert=require('node:assert/strict')
 const path=require('node:path')
@@ -14,9 +14,12 @@ async function run(){
   try{
     const p=await browser.newPage({
       viewport:{width:390,height:780},isMobile:true,hasTouch:true,serviceWorkers:'block',
-      userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Line/14.0.0'
+      // Also cover Safari's plain URL. The full adventure test exercises LINE's redirect.
+      userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'
     })
-    const errors=[],trialRequests=[]
+    const errors=[],comicRequests=[]
+    const homeFiles=['xiaobai-home.js','xiaobai-home.css','assets/xiaobai-menu.webp']
+    let missing='',failed=false
     p.on('pageerror',e=>errors.push(e.message))
     p.setDefaultTimeout(12000)
     await p.route('**/*',r=>{
@@ -24,7 +27,12 @@ async function run(){
       if(!url.href.startsWith(base))return r.abort()
       const file=url.pathname.split('/').pop()
       if(!file||file==='index.html')return r.fulfill({body:html,contentType:'text/html;charset=utf-8'})
-      if(file.startsWith("comic-home"))trialRequests.push(file)
+      const rel=url.pathname.slice(new URL(base).pathname.length)
+      if(file.startsWith('comic-home'))comicRequests.push(file)
+      if(homeFiles.includes(rel)){
+        if(rel===missing){failed=true;return r.abort()}
+        return r.fulfill({path:path.join(root,rel)})
+      }
       if(/^(home-run|run-studio|run-paint-model)[\w-]*\.(js|css|html|svg)$/.test(file))return r.fulfill({path:path.join(root,file)})
       return r.abort()
     })
@@ -47,33 +55,63 @@ async function run(){
       await p.waitForFunction(()=>window.gameReady&&window.assetBoot.ready)
       await p.locator('#bootCover').waitFor({state:'detached'})
     }
-    for(const suffix of ['', '?cover=2', '?comic=1']){
+    for(const suffix of ['', '?cover=2', '?comic=1','?xiaobai=1']){
       await open(suffix)
+      await p.locator('#xbPlay').waitFor({state:'visible'})
+      if(!suffix)assert.equal(p.url(),base)
+      assert.match(await p.title(),/小白大冒險/)
+      assert.equal(await p.locator('#xiaobaiHome').count(),1)
       assert(!await p.isVisible('#comicHome'))
-      assert(await p.isVisible('#gameShelf')&&await p.isVisible('.soloPanel'))
+      assert(await p.isVisible('#xbHide')&&await p.isVisible('#xbBattle'))
+      assert.match(await p.innerText('#xbStage'),/1-1\s*我家/)
       assert(await p.isHidden('#mpSection'))
-      assert.equal(await p.getAttribute('nav [data-page="1"]','aria-pressed'),'true')
       assert.deepEqual(await p.evaluate(()=>attempts),[])
     }
-    await p.tap('#gameShelf [data-game="battle"]')
+    await p.tap('#xbBattle')
+    assert(await p.isVisible('#soloGhost'))
     await p.tap('nav [data-page="0"]')
     assert(await p.isVisible('#mpCreate'))
+    // A cached battle preference must not take over the main adventure screen.
     await open('')
-    assert(await p.isVisible('#soloGhost'))
-    assert.equal(await p.getAttribute('#gameShelf [data-game="battle"]','aria-pressed'),'true')
+    await p.locator('#xbPlay').waitFor({state:'visible'})
+    assert.equal(await p.evaluate(()=>localStorage.getItem('lobbyGame')),'battle')
+    console.log('PASS regular, shared and retired home links and saved battle preference')
+    for(const file of homeFiles){
+      missing=file
+      failed=false
+      await open('')
+      assert(failed,'did not request '+missing)
+      await p.locator('#soloGhost').waitFor({state:'visible'})
+      assert(await p.isHidden('#xiaobaiHome'))
+      assert.equal(await p.getAttribute('nav [data-page="1"]','aria-pressed'),'true')
+      assert.equal(await p.getAttribute('#gameShelf [data-game="battle"]','aria-pressed'),'true')
+      await p.tap('#adventureEntry')
+      await p.locator('#runSolo').waitFor({state:'visible'})
+    }
+    missing=''
+    console.log('PASS fallback lobby remains usable when JS, CSS or artwork cannot load')
+    for(const suffix of ['?roam=1','?homeTrial=1','?homeStar=1','?xiaobai=1&homeExplore=1']){
+      await open(suffix)
+      await p.locator('#runSolo').waitFor({state:'visible'})
+      assert.equal(await p.isVisible('#runTrial'),suffix!=='?roam=1',suffix)
+      assert(await p.isHidden('#xiaobaiHome'))
+      assert.deepEqual(await p.evaluate(()=>attempts),[])
+    }
     for(const [suffix,code] of [['?room=2468','2468'],['?comic=1#room=7890','7890']]){
       await open(suffix)
+      assert(await p.isHidden('#xiaobaiHome'))
       assert.equal(await p.getAttribute('nav [data-page="0"]','aria-pressed'),'true')
       assert.deepEqual(await p.evaluate(()=>attempts),[[code,true]])
     }
     await open('?run=2468.1234567890abcdef')
     await p.locator('#runOnline').waitFor({state:'visible'})
+    assert(await p.isHidden('#xiaobaiHome'))
     assert.equal(await p.getAttribute('#adventureEntry','aria-pressed'),'true')
     assert.equal(await p.getAttribute('nav [data-page="0"]','aria-pressed'),'true')
     assert.deepEqual(await p.evaluate(()=>attempts),[])
-    assert.deepEqual(trialRequests,[])
+    assert.deepEqual(comicRequests,[])
     assert.deepEqual(errors,[])
-    console.log('PASS solo default, shared and retired links, game preference, room and co-op invitations')
+    console.log('PASS legacy level links and direct room and co-op invitations')
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

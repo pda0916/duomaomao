@@ -20,7 +20,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="躲貓貓" />
+<meta name="apple-mobile-web-app-title" content="小白大冒險" />
 <link rel="manifest" href="app.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/ghost-apple.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/ghost-192.png">
@@ -44,15 +44,15 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-510" data-global="Arena"></script>
-<title>躲貓貓</title>
-<meta name="build-version" content="1219-510">
-<meta name="description" content="把自己畫成牆壁躲過鬼、揪朋友打水槍，或跟小白收集星星挑戰魔王！手機點開就能玩。" />
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-511" data-global="Arena"></script>
+<title>小白大冒險</title>
+<meta name="build-version" content="1219-511">
+<meta name="description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
-<meta property="og:site_name" content="躲貓貓" />
-<meta property="og:title" content="躲貓貓 × 水槍對戰 × 小白大冒險" />
-<meta property="og:description" content="把自己畫成牆壁躲過鬼、揪朋友打水槍，或跟小白收集星星挑戰魔王！手機點開就能玩。" />
+<meta property="og:site_name" content="小白大冒險" />
+<meta property="og:title" content="小白大冒險 × 躲貓貓 × 水槍大戰" />
+<meta property="og:description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:url" content="https://pda0916.github.io/duomaomao/" />
 <meta property="og:image" content="https://pda0916.github.io/duomaomao/assets/duomaomao-share-02.jpg" />
 <meta property="og:image:type" content="image/jpeg" />
@@ -60,8 +60,8 @@ const phoneInstall=(()=>{
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="躲貓貓漫畫封面，紙箱裡的小幽靈、藍色水槍和戴星星帽的小白，分別代表躲貓貓、水槍對戰和小白大冒險。" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="躲貓貓 × 水槍對戰 × 小白大冒險" />
-<meta name="twitter:description" content="把自己畫成牆壁躲過鬼、揪朋友打水槍，或跟小白收集星星挑戰魔王！手機點開就能玩。" />
+<meta name="twitter:title" content="小白大冒險 × 躲貓貓 × 水槍大戰" />
+<meta name="twitter:description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta name="twitter:image" content="https://pda0916.github.io/duomaomao/assets/duomaomao-share-02.jpg" />
 <meta name="twitter:image:alt" content="躲貓貓漫畫封面，紙箱裡的小幽靈、藍色水槍和戴星星帽的小白，分別代表躲貓貓、水槍對戰和小白大冒險。" />
 <link rel="canonical" href="https://pda0916.github.io/duomaomao/" />
@@ -514,8 +514,8 @@ if(navigator.onLine!==false){
   <g fill="#21254b"><ellipse cx="37" cy="42" rx="5" ry="10"/><ellipse cx="58" cy="42" rx="5" ry="10"/><ellipse cx="47" cy="56" rx="4" ry="6"/></g>
   <path fill="#ffd177" d="M83 0L87 10 98 14 87 18 83 29 79 18 68 14 79 10Z"/>
 </svg>
-<h1>遊戲大廳</h1>
-<div class="bootGames">躲貓貓 ・ 水槍對戰 ・ 小白大冒險</div>
+<h1>小白大冒險</h1>
+<div class="bootGames">探索密道 ・ 收集星星 ・ 挑戰魔王</div>
 <div class="bootRow"><span id="bootLabel" role="status">正在準備遊戲檔案</span><strong id="bootPercent">0%</strong></div>
 <div id="bootTrack" role="progressbar" aria-labelledby="bootLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="bootFill"></div></div>
 <p id="bootSize">已儲存的檔案會直接使用</p>
@@ -559,12 +559,21 @@ if(navigator.onLine!==false){
     const mb=(done/1e6).toFixed(1)+" / "+(total/1e6).toFixed(1)+" MB";
     if(size.textContent!==mb)size.textContent=mb;
   }
-  function release(){
+  let homeReady;
+  async function release(){
     clearTimeout(timer);
+    // Keep the cover up until the launcher can paint. A slow or missing
+    // homepage must never lock the player out of the underlying game.
+    let launch,timeout;
+    if(homeReady){
+      launch=await Promise.race([homeReady,new Promise(done=>{timeout=setTimeout(done,2000)})]);
+      clearTimeout(timeout);
+    }
     assetBoot.ready=true;
     get("menuWrap").removeAttribute("inert");
     cover.remove();
     for(const fn of callbacks.splice(0))fn();
+    if(launch)launch();
   }
   function attach(file,url,global){
     return new Promise((resolve,reject)=>{
@@ -595,7 +604,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-510","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-511","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -609,7 +618,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-510").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-511").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -617,15 +626,17 @@ if(navigator.onLine!==false){
   }
   window.assetBoot={invite,requireDownloads,ready:false,menuReady,failed:()=>problem(true),
     whenReady(fn){if(this.ready)fn();else callbacks.push(fn)}};
-  // 試玩網址才載入新首頁。房號、合作邀請和舊的關卡試玩都沿用原來的入口。
-  if(!invite&&query.get("xiaobai")==="1"&&
+  // 房間邀請、伺服器的房間頁和指定關卡的連結均略過首頁。
+  if(!invite&&window.self===window.top&&
      !["roam","homeTrial","homeExplore","homeStar"].some(key=>query.get(key)==="1")){
     const build=document.querySelector('meta[name="build-version"]').content;
-    document.title=cover.querySelector("h1").textContent="小白大冒險";
-    cover.querySelector(".bootGames").textContent="探索密道 ・ 收集星星 ・ 挑戰魔王";
-    const trial=document.createElement("script");
-    trial.src="xiaobai-home.js?v="+build;
-    document.head.append(trial);
+    homeReady=new Promise(resolve=>{
+      const script=document.createElement("script");
+      script.src="xiaobai-home.js?v="+build;
+      script.onload=()=>resolve(assetBoot.launcher);
+      script.onerror=()=>resolve();
+      document.head.append(script);
+    });
   }
   window.addEventListener("online",()=>{if(!retry.hidden&&retry.onclick===prepare)prepare()});
   watch();
@@ -747,7 +758,7 @@ if(navigator.onLine!==false){
 <dialog id="installGuide" aria-labelledby="installHeading" aria-describedby="installIntro">
   <header>
     <span id="installMark" aria-hidden="true"></span>
-    <div><h2 id="installHeading">安裝到手機</h2><p id="installIntro">從主畫面直接開啟躲貓貓</p></div>
+    <div><h2 id="installHeading">安裝到手機</h2><p id="installIntro">從主畫面直接開啟小白大冒險</p></div>
     <button type="button" id="installClose" aria-label="關閉安裝說明" autofocus>
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M4 16 16 4"/></svg>
     </button>
@@ -759,7 +770,7 @@ if(navigator.onLine!==false){
     <input id="installURL" type="text" aria-label="遊戲首頁網址" readonly hidden>
   </div>
   <footer>
-    <button type="button" id="installNow" hidden>安裝躲貓貓</button>
+    <button type="button" id="installNow" hidden>安裝小白大冒險</button>
     <button type="button" id="installCopy">複製遊戲網址</button>
   </footer>
 </dialog>
@@ -1732,7 +1743,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-510</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-511</p>
 
       </section><section class="homePanel soloPanel" style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -24434,6 +24445,7 @@ const MenuNarration=(()=>{
   const tabs=["menuMulti","menuSolo","menuMaps","menuRecords"];
   const heroes=["menuWhite","menuCat","menuJump","menuStar"];
   const buttons={
+    xbBattle:"menuBattle",xbHide:"menuHide",xbStage:"menuRun",xbLevels:"menuRoute",xbCoop:"menuMulti",
     mpCreate:"menuCreate",runCreate:"menuCreate",mpRefreshRooms:"menuRefresh",runRefresh:"menuRefresh",
     mpStart:"menuStart",runStart:"menuStart",mpLeave:"menuLeave",runLeave:"menuLeave",runClose:"menuLeave",
     runShare:"menuShare",runCopy:"menuShare",mpAvatarBtn:"menuAvatar",mpAvatarRemove:"menuClearAvatar",
@@ -26633,7 +26645,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-510";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-511";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -32063,7 +32075,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-510）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-511）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -39911,7 +39923,7 @@ $("fullBtn").onclick=async function(){
   const home=$("installHome"),settingsButton=$("fullBtn"),guide=$("installGuide");
   if(!app.mobile){
     $("installLabel").textContent=$("installHeading").textContent="安裝到電腦";
-    $("installIntro").textContent="使用 Chrome 或 Edge 安裝躲貓貓";
+    $("installIntro").textContent="使用 Chrome 或 Edge 安裝小白大冒險";
   }
   const copy=$("installCopy"),status=$("installStatus"),url=$("installURL"),now=$("installNow");
   const steps=$("installSteps");
@@ -40639,17 +40651,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-510" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-510" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-510" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-510" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-510">
-<link data-boot-src="run-studio.css?v=1219-510">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-510" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-510" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-510" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-511" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-511" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-511" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-511" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-511">
+<link data-boot-src="run-studio.css?v=1219-511">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-511" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-511" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-511" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-510" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-511" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -40658,7 +40670,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-510";
+  var BUILD="1219-511";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
