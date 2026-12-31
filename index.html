@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-516" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-517" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-516">
+<meta name="build-version" content="1219-517">
 <meta name="description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -598,7 +598,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-516","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-517","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -612,7 +612,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-516").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-517").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1776,7 +1776,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>房間連線尚未就緒，請確認網路後重試。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-516</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-517</p>
 
       </section><input type="hidden" id="soloSize" value="3"></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖 <small id="mapTotal"></small></h2>
@@ -26778,7 +26778,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-516";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-517";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -32161,7 +32161,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-516）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-517）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -34773,7 +34773,7 @@ duelWeapons.push(
     body:0xf4471b,trim:0x392644,tank:0xffb619,color:0xff7928,splash:[0xff7d20,0xffdc58,0xffffff]},
   {name:"狙擊水槍",tip:"射程 32 公尺，命中扣 6 滴",range:32,delay:1450,speed:68,damage:6,sound:6,tone:.72,
     body:0x173051,trim:0x1eb3c7,tank:0xff4f60,color:0x38b4eb,splash:[0x18dfff,0xff5264,0xffffff]},
-  {name:"彈跳水槍",tip:"水彈撞牆最多反彈兩次",range:22,delay:490,speed:21,damage:2,sound:4,tone:1.16,
+  {name:"彈跳水槍",tip:"最多反彈兩次，彈回命中也扣 2 滴",ballRadius:.094,range:22,delay:490,speed:21,damage:2,sound:4,tone:1.16,
     body:0x54ef68,trim:0x202764,tank:0xfff320,color:0x9cff4c,splash:[0x9aff33,0x42d4ff,0xffffff]},
   {name:"火箭水砲",tip:"爆炸半徑 2.4 公尺，直擊扣 5 滴",range:16,delay:1350,speed:13,damage:5,sound:2,tone:.64,
     body:0xd72145,trim:0x242c4e,tank:0xffd053,color:0xff513e,splash:[0xff402a,0xffe868,0xffffff]},
@@ -36524,7 +36524,7 @@ function waterMesh(k){
       for(const z of [-.15,-.26])drop(0,0,z,.051,.027,white);
       break;
     case 13: // 橡膠彈與環紋
-      drop(0,0,-.05,.094,.096,main);
+      drop(0,0,-.05,gun.ballRadius,.096,main);
       drop(0,0,-.05,.104,.034,accent);
       drop(-.04,.059,-.02,.028,.04,white);
       for(let i=1;i<=4;i++)drop(0,0,-.16*i-.08,.085-i*.013,.043,i%2?main:accent);
@@ -37330,17 +37330,25 @@ function advanceWater(dt){
     // 每段分開查碰撞，反射後沿用這一幀剩餘的飛行距離。
     for(;;){
       let end=Math.min(j.limit,j.dist+step),victim=null;
+      // 反彈後連橡膠水彈的邊緣也能命中。每次轉向後只檢查這一段，不能隔牆扣血。
+      const rebound=k===GUN.BOUNCE&&j.bounces>0;
+      const radius=rebound?SHOT_RADIUS+w.ballRadius:SHOT_RADIUS;
       for(const {id} of mp.players){
         if(!duel.hp[id]||id===j.by)continue;
         if(mpIsSeekerId(id)===mpIsSeekerId(j.by)&&!(k===GUN.HEAL&&canHeal(j.by,id)))continue;
         const t=duelPos(id);if(!t)continue;
         const dx=t.x-j.origin.x,dy=t.y+SHOT_Y-j.origin.y,dz=t.z-j.origin.z;
         const d=dx*j.dir.x+dy*j.dir.y+dz*j.dir.z;
-        if(d<=0||d>j.limit||d<j.dist-SHOT_RADIUS||d>end+SHOT_RADIUS)continue;
+        if(!rebound&&(d<=0||d>j.limit))continue;
+        if(d<j.dist-radius||d>end+radius)continue;
         const sideSq=dx*dx+dy*dy+dz*dz-d*d;
-        if(sideSq>SHOT_RADIUS*SHOT_RADIUS)continue;
-        const entry=Math.max(j.dist,d-Math.sqrt(SHOT_RADIUS*SHOT_RADIUS-sideSq));
-        if(entry>end||!duelClear({x:j.origin.x,y:j.origin.y-SHOT_Y,z:j.origin.z},t))continue;
+        if(sideSq>radius*radius)continue;
+        const half=Math.sqrt(radius*radius-sideSq);
+        const entry=Math.max(j.dist,d-half);
+        if(entry>end||(rebound&&d+half<j.dist))continue;
+        if(!duelClear({x:j.origin.x,y:j.origin.y-SHOT_Y,z:j.origin.z},t))continue;
+        // 反彈點與敵人之間要可通視，水彈邊緣也不能從旁邊穿過薄牆。
+        if(rebound&&duelBlocked(j.origin.clone().addScaledVector(j.dir,entry),new THREE.Vector3(t.x,t.y+SHOT_Y,t.z)))continue;
         victim=id;end=entry;
       }
       step-=end-j.dist;
@@ -40764,17 +40772,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-516" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-516" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-516" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-516" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-516">
-<link data-boot-src="run-studio.css?v=1219-516">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-516" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-516" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-516" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-517" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-517" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-517" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-517" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-517">
+<link data-boot-src="run-studio.css?v=1219-517">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-517" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-517" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-517" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-516" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-517" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -40783,7 +40791,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-516";
+  var BUILD="1219-517";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

@@ -77,6 +77,10 @@ function hooks({at}){
       weaponFxTick(.016)
       return duel.jets.map(j=>j.bounces)
     },
+    flySecond(){
+      for(let i=0;i<60;i++)advanceWater(1/60)
+      return duel.jets.length
+    },
     effect(ms){
       at(ms)
       return [speedBoost('b'),weaponBound('b'),duel.buffs.b?.[6]>mpHostNow(),!!duel.push]
@@ -151,6 +155,28 @@ async function scenario({a,b,both,send,epoch,map}){
   await layout({b:[0,-1]})
   await both('wall',{minX:-3,maxX:3,minY:0,maxY:2,minZ:1.95,maxZ:2.05})
   assert.equal((await shoot(13)).hp.b,7,'bounce can hit a target behind the shooter')
+  // A diagonal shot crosses z=0 at x=1.5 after its first bounce.
+  // The second bounce is at (2.25,-1), the final wall at (3.75,1).
+  const bank=async (points,cover)=>{
+    await layout(points)
+    for(const z of [1,-1])await both('wall',{minX:-5,maxX:5,minY:0,maxY:2,minZ:Math.min(z,1.05*z),maxZ:Math.max(z,1.05*z)})
+    if(cover)await both('wall',cover)
+    time+=1000
+    assert.equal(await a('fire',{k:13,time,face:Math.atan2(.6,.8)}),1)
+    await relay()
+    assert.deepEqual(await both('flySecond'),[0,0])
+    return (await relay()).hp
+  }
+  await heal()
+  assert.deepEqual(await bank({b:[1.8,0],c:[1.125,.5],d:[2.1,-.8]}),{a:20,b:18,c:20,d:20},
+    'first rebound clips the enemy with the ball edge, passing a teammate and stopping at the first hit')
+  assert.equal((await bank({b:[3.93,.9]})).b,16,'second rebound hits the exposed part of an enemy at the final wall')
+  assert.equal((await bank({b:[1.92,0]})).b,16,'clear miss outside the ball')
+  assert.equal((await bank({b:[2.25,-1.12]})).b,16,'no damage on the other side of the wall')
+  assert.equal((await bank({b:[1.8,0]},{minX:1.6,maxX:1.65,minZ:-.06,maxZ:.15,minY:0,maxY:2})).b,16,
+    'no edge hit through cover beside the reflected path')
+  assert.equal((await bank({b:[4.5,0]})).b,16,'no third rebound')
+  assert.equal((await bank({b:[.675,.5]})).b,16,'unreflected shot keeps its original hit radius')
   await heal({b:9})
   await layout({d:[1,2],c:[-.6,2]})
   s=await shoot(14)
@@ -185,6 +211,8 @@ async function scenario({a,b,both,send,epoch,map}){
   await a('shield');await relay()
   assert.equal((await shoot(10)).hp.b,20)
   assert(!(await b('effect',time))[1])
+  assert.equal((await bank({b:[1.5,0]})).b,20,'shield blocks a rebounding shot')
+  console.log('PASS angled ricochet, second bounce, cover, shield and one hit per shot at 60 Hz')
   console.log('PASS 10 guns, impacts, healing aim, cooldowns, shield, cover, double KO and two-client sync')
   const all=await a('maps')
   assert.equal(all.length,20)
