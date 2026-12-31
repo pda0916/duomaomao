@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-506" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-507" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-506">
+<meta name="build-version" content="1219-507">
 <meta name="description" content="把自己畫成牆壁躲過鬼、揪朋友打水槍，或跟小白收集星星挑戰魔王！手機點開就能玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -595,7 +595,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-506","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-507","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -609,7 +609,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-506").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-507").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1714,7 +1714,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-506</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-507</p>
 
       </section><section class="homePanel soloPanel" style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -22711,7 +22711,312 @@ function addMeshColliders(group,impactLabel="",item=null){
     MESH_COLLIDERS.push({minX:bb.min.x,maxX:bb.max.x,minZ:bb.min.z,maxZ:bb.max.z,minY:bb.min.y,maxY:bb.max.y,mesh:m,shape:hideShape(m),standable,impactLabel,itemId:itemId??m.userData.itemId});
   });
 }
+// BEGIN WALKING PETS
+/* Palm-sized companions. Each moving part shares one indexed mesh and
+   one vertex-colour material. The player and ray tests ignore the pets. */
+function makePetModel(kind,variant){
+  const T=THREE,cat=kind==="cat",pointy=cat||variant;
+  const cream=0xfff5dd,ink=0x211829,blush=0xff8a88;
+  const fur=cat?(variant?0x38384c:0xffaa3f):(variant?0xffdd98:0xcf7130);
+  const patch=cat?(variant?0x232435:0xc55722):(variant?0xe49c50:0x723a29);
+  const scarf=cat?(variant?0xff4772:0x00c9bd):(variant?0x42a8ff:0xff4946);
+  const root=new T.Group(),coat=new T.MeshLambertMaterial({vertexColors:true});
+  root.name="pet-"+kind+"-"+variant;
+  root.userData.noCollider=true;
+  const color=new T.Color(),unit=new Map(),sin=Math.sin,cos=Math.cos;
+  function part(parent,x,y,z,draw){
+    const pos=[],norm=[],rgb=[],idx=[],ear=[];
+    // Draw stretched spheres in the joint's local coordinate system. Paint
+    // markings directly into the coat rather than laying decals on top.
+    function oval(c,x,y,z,w,h,d,n=8,m=5,rz=0,ry=0,flap=0){
+      const key=n*100+m;
+      if(!unit.has(key))unit.set(key,new T.SphereGeometry(1,n,m));
+      const g=unit.get(key),a=g.attributes.position.array,base=pos.length/3;
+      const cs=cos(rz),sn=sin(rz),cy=cos(ry),sy=sin(ry),paint=typeof c==="function";
+      if(!paint)color.setHex(c);
+      for(let j=0;j<a.length;j+=3){
+        const u=a[j],v=a[j+1],q=a[j+2];
+        const taper=flap&&pointy?1-.78*v:1;
+        const X=w*u*taper*cs-h*v*sn,Y=h*v*cs+w*u*taper*sn;
+        pos.push(x+X*cy+d*q*sy,y+Y,z+d*q*cy-X*sy);
+        const nx=u/(w*taper)*cs-v/h*sn,ny=u/(w*taper)*sn+v/h*cs,nz=q/d;
+        const len=1/Math.sqrt(nx*nx+ny*ny+nz*nz);
+        norm.push((nx*cy+nz*sy)*len,ny*len,(nz*cy-nx*sy)*len);
+        if(paint)color.setHex(c(u,v,q));
+        rgb.push(color.r,color.g,color.b);
+        if(flap)ear.push(flap*(1+v)*.009,-Math.abs(flap)*.009,.012);
+        else ear.push(0,0,0);
+      }
+      for(const i of g.index.array)idx.push(base+i);
+    }
+    draw(oval);
+    const g=new T.BufferGeometry();
+    g.setAttribute("position",new T.Float32BufferAttribute(pos,3));
+    g.setAttribute("normal",new T.Float32BufferAttribute(norm,3));
+    g.setAttribute("color",new T.Float32BufferAttribute(rgb,3));
+    if(ear.some(v=>v!==0)){
+      g.morphTargetsRelative=true;
+      g.morphAttributes.position=[new T.Float32BufferAttribute(ear,3)];
+    }
+    g.setIndex(idx);
+    const mesh=new T.Mesh(g,coat);
+    mesh.position.set(x,y,z);mesh.raycast=()=>{};mesh.userData.noCollider=true;
+    parent.add(mesh);
+    return mesh;
+  }
+  const body=part(root,0,.143,-.025,o=>{
+    o((x,y,z)=>y<-.25||z>.78?cream:cat&&y>.17&&Math.abs(z)<.65&&Math.abs(z*4%2)<.52?patch:fur,
+      0,0,0,.098,.098,.154,16,9);
+    o(scarf,0,.013,.078,.107,.034,.093,14,5);
+    o(0xffb320,0,-.022,.165,.023,.023,.020);
+    o(cream,-.008,-.016,.182,.005,.005,.004,6,4);
+  });
+  const head=part(body,0,.109,.125,o=>{
+    o((x,y,z)=>{
+      if(y<-.36||z>.58&&Math.abs(x)<(cat?.14:.23)&&y<.10)return cream;
+      if(cat&&y>.48&&Math.abs(x)<.60&&Math.abs(x*3-Math.round(x*3))<.19)return patch;
+      return fur;
+    },0,0,0,.141,.123,.124,20,13);
+    for(const s of [-1,1]){
+      if(pointy){
+        // Taper the upper half toward a softly rounded tip.
+        o((x,y,z)=>z>.62&&y>-.6?0xff928b:y>.63?patch:fur,
+          s*.086,.099,-.012,.050,.073,.039,12,8,-s*.38,0,s);
+      }else{
+        o(patch,s*.13,0,-.008,.047,.092,.067,10,7,s*.22,0,s);
+      }
+      if(!cat)o(cream,s*.056,.052,.093,.017,.008,.012,7,4,-s*.15);
+      o(blush,s*.080,-.030,.100,.020,.010,.006,8,4,0,s*.64);
+      o(cream,s*.018,-.026,.114,.034,.024,.023,9,5);
+      o(ink,s*.010,-.031,.136,.010,.0028,.0026,7,4,s*.20);
+      if(cat)for(const k of [-1,1])
+        o(ink,s*.108,-.026+k*.011,.082,.038,.0023,.002,6,3,k*s*.13,s*.46);
+    }
+    if(!cat)o(0xff637d,0,-.05,.128,.014,.016,.008);
+    o(cat?0x853b45:ink,0,-.015,.138,cat?.012:.019,cat?.008:.013,.008);
+  });
+  const eyes=part(head,0,.007,0,o=>{
+    for(const s of [-1,1]){
+      o(ink,s*.054,0,.113,.021,.028,.012,10,7,0,s*.35);
+      o(0xffffff,s*.054-.004,.010,.125,.0077,.0081,.005,7,4);
+      o(cream,s*.054+.005,-.011,.124,.0038,.0038,.003,6,4);
+    }
+  });
+  const feet=[];
+  for(const z of [.052,-.114])for(const s of [-1,1]){
+    feet.push(part(root,s*.057,.111,z,o=>{
+      o(fur,0,-.031,0,.035,.056,.036);
+      o(cream,0,-.084,.007,.034,.027,.041,8,6);
+    }));
+  }
+  const tail=part(body,0,.022,-.127,o=>{
+    if(cat){
+      o(fur,0,.022,-.015,.023,.055,.027,8,5,.13);
+      o(patch,0,.072,-.032,.022,.040,.024);
+      o(cream,0,.112,-.037,.023,.033,.024);
+    }else{
+      o(fur,0,.019,-.025,.033,.041,.047);
+      o(cream,0,.051,-.057,.038,.041,.039);
+    }
+  });
+  for(const g of unit.values())g.dispose();
+  function pose(phase,walk,time,idle){
+    const step=sin(phase),lift=cos(phase),rest=1-walk;
+    const sniff=idle?rest*(.53+.47*sin(time*4.8)):0;
+    const beat=sin(time*2.6+variant),blink=time%(cat?3.72:3.1);
+    eyes.scale.y=1-.94*Math.max(0,1-Math.abs(blink-1.5)/.096);
+    body.position.y=.143+.006*step*step*walk+.0025*beat*rest;
+    body.rotation.z=.044*lift*walk;
+    head.rotation.set(.44*sniff-.045*lift*walk,.35*sin(time*1.9)*rest,.12*rest*beat+.035*step*walk);
+    head.position.y=.109-.040*sniff;
+    head.morphTargetInfluences[0]=cat?Math.max(0,sin(time*4.7))**8:.34+.27*step*walk+.22*beat;
+    tail.rotation.set(cat?.04+.12*beat:.05+beat*.13,.15*beat,(cat?.40:.91)*sin(time*(cat?3.2:10)));
+    for(let i=0;i<4;i++){
+      const side=i===0||i===3?1:-1,f=feet[i];
+      f.rotation.x=-.42*step*side*walk;
+      f.position.y=.027+.084*cos(f.rotation.x)+.007*sin(f.rotation.x)+.022*walk*Math.max(0,lift*side);
+    }
+  }
+  pose(0,0,0,0);
+  return {root,pose};
+}
+
+// Four actors belong to the scene, outside the baked station, item registry,
+// player list and hit tests. Reuse them when switching maps or replaying.
+const mapPets=(()=>{
+  let group,layout,plane,ink,time=0;
+  const pets=[],forward=new THREE.Vector3();
+  const skip=()=>{};
+  function build(){
+    group=new THREE.Group();
+    group.name="mapPets";
+    group.visible=false;
+    group.userData.isKid=true; // skip actors during background paint sampling and reveals
+    const shade=canvasTex(48,48,c=>{
+      const grad=c.createRadialGradient(24,24,0,24,24,24);
+      grad.addColorStop(0,"rgba(28,16,37,.41)");
+      grad.addColorStop(.55,"rgba(28,16,37,.21)");
+      grad.addColorStop(1,"rgba(28,16,37,0)");
+      c.fillStyle=grad;c.fillRect(0,0,48,48);
+    });
+    plane=new THREE.PlaneGeometry(.48,.64);
+    ink=new THREE.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false,toneMapped:false});
+    scene.add(group);
+  }
+  // Stage one model at a time in the lobby. Direct launches can finish
+  // the same batch on demand, without a separate file or network request.
+  function prepare(count=4){
+    if(!group)build();
+    for(let i=pets.length;i<count;i++){
+      const kind=i%2?"dog":"cat",pet=makePetModel(kind,i>>1);
+      const shadow=new THREE.Mesh(plane,ink);
+      shadow.rotation.x=-Math.PI/2;shadow.position.y=.022;
+      pet.root.add(shadow);
+      pet.root.userData.petKind=kind;
+      pet.root.scale.setScalar([.86,.95,.92,.84][i]);
+      pet.root.traverse(m=>{m.userData.noCollider=true;m.raycast=skip});
+      group.add(pet.root);pets.push(pet);
+    }
+    return group;
+  }
+  // Fit each curved stroll in its own clear rectangle on the final layout.
+  // Reserve the whole swept footprint, including turns, before picking the
+  // next trail. Only the planning pass touches the station's collision list.
+  function plan(run){
+    const step=.24,rx=Math.floor((ROOM.x-.49)/step),rz=Math.floor((ROOM.z-.49)/step);
+    const w=rx*2+1,h=rz*2+1,blocked=new Uint8Array(w*h);
+    function rect(x1,z1,x2,z2){
+      const l=Math.max(0,rx+Math.ceil(x1/step)),r=Math.min(w-1,rx+Math.floor(x2/step));
+      const t=Math.max(0,rz+Math.ceil(z1/step)),b=Math.min(h-1,rz+Math.floor(z2/step));
+      if(l<=r)for(let j=t;j<=b;j++)blocked.fill(1,j*w+l,j*w+r+1);
+    }
+    const reserve=(x,z,d)=>rect(x-d,z-d,x+d,z+d);
+    for(const b of MESH_COLLIDERS){
+      if(b.minY>=.51||b.maxY<=.025)continue;
+      rect(b.minX-.41,b.minZ-.41,b.maxX+.41,b.maxZ+.41);
+    }
+    // Painted water, rail beds and moving shoppers have no solid collider.
+    if(currentBase==="park")rect(-3.2,-7.5,3.2,7.5);
+    if(currentBase==="mugen")rect(-2,-ROOM.z,2,ROOM.z);
+    if(currentBase==="yangmei")for(const x of [-6.34,-1.94,1.94,6.34])rect(x-.72,-7,x+.72,9.2);
+    if(currentBase==="vale")for(let j=-rz;j<=rz;j++)for(let i=-rx;i<=rx;i++){
+      if((i*step/13.5)**2+(j*step/9.6)**2>1)blocked[(j+rz)*w+i+rx]=1;
+    }
+    let [sx,sz]=MAP_SPAWN[currentBase],yaw=0;
+    if(run){
+      [sx,,sz]=run.checkpoint;yaw=run.startYaw||0;
+      for(const point of [run.updraft?.base,...(run.doors||[]),...(run.expedition?.points||[]),
+          ...(run.journey?.gates||[]),run.cabinet?.pull,run.cabinet?.fridgeKey])
+        if(point&&point[1]<.6)reserve(point[0],point[2],.85);
+      for(const {base:[x,y,z],radius} of run.journey?.beds||[])if(y<.6)reserve(x,z,radius+.3);
+      for(const [x,y,z] of run.ammoSpots)if(y<.5)reserve(x,z,.49);
+      if(run.chest?.position.y<.6)reserve(run.chest.position.x,run.chest.position.z,.64);
+    }else{
+      const [x,z]=doorEntry();reserve(x,z,.92);
+      for(const [a,b] of Object.values(duel?.starts||{}))reserve(a,b,.87);
+      for(const drop of duel?.drops||[])reserve(drop.x,drop.z,.44);
+      for(const item of duel?.supplies||[])for(const [a,b] of item.places||[])reserve(a,b,.38);
+    }
+    reserve(sx,sz,1.22);
+    const far=Math.min(3.1,ROOM.z*.32);
+    const aims=[[sx-far*Math.sin(yaw)-.54,sz-far*Math.cos(yaw)],
+      [duel?1.2:sx+2.4,duel?-sz+far:sz-4.6],[-ROOM.x*.45,-ROOM.z*.36],[ROOM.x*.42,ROOM.z*.21]];
+    const first=Object.keys(stationMaps).indexOf(currentBase);
+    for(let index=0;index<pets.length;index++){
+      const pet=pets[(first+index)%4];
+      const [tx,tz]=aims[index];
+      let best=-Infinity,path=null;
+      for(const across of [true,false]){
+        const outer=across?h:w,inner=across?w:h,di=across?1:w,dj=across?w:1;
+        const goal=across?tx:tz,other=across?tz:tx;
+        // Scan contiguous free runs along each axis. Wider routes give
+        // the little animals room to wander away from the centre line.
+        for(const depth of [6,3,0])for(let j=0;j+depth<outer;j++){
+          const side=(j+(depth-outer+1)/2)*step;
+          if(4.4+depth*step*.44-Math.abs(side-other)<best)continue;
+          let start=0;
+          for(let i=0;i<=inner;i++){
+            if(i<inner){
+              const cell=j*dj+i*di;
+              let k=0;
+              while(k<=depth&&!blocked[cell+k*dj])k++;
+              if(k>depth)continue;
+            }
+            const span=Math.min(i-start-1,18+index*2);
+            if(span>=4){
+              const a=(start-(inner-1)/2)*step,b=(i-1-(inner-1)/2)*step,half=span*step/2;
+              const mid=clamp(goal,a+half,b-half),curve=depth*step*.44;
+              const score=Math.min(half*2,4.4)+curve-Math.hypot(mid-goal,side-other);
+              if(score>best){
+                best=score;
+                path={across,mid,side,half,curve};
+              }
+            }
+            start=i+1;
+          }
+        }
+      }
+      pet.path=path;
+      if(!path)continue;
+      const {across,mid,side,half,curve}=path;
+      const x=across?mid:side,z=across?side:mid;
+      const dx=(across?half:curve)+.72,dz=(across?curve:half)+.72;
+      rect(x-dx,z-dz,x+dx,z+dz);
+      path.duration=half*2/[.52,.66,.47,.59][index]+.45;
+      path.rest=1.65+index*.32;
+      path.offset=path.duration*[.43,.62,.16,.77][index];
+    }
+  }
+  function reset(){
+    if(group)group.visible=false;
+    layout=null;time=0;
+  }
+  function update(dt,view=camera){
+    const adventure=G.mode==="adventure";
+    if(!activePlay()||!activeStation?.root?.visible||
+        (adventure&&(!window.HomeRun?.exploring||HomeRun.choosing||HomeRun.waiting))){
+      if(group)group.visible=false;
+      return;
+    }
+    if(pets.length<4)prepare();
+    if(layout!==MESH_COLLIDERS){
+      plan(adventure?HomeRun.homeCamera:null);
+      layout=MESH_COLLIDERS;time=0;
+    }
+    time+=dt;
+    group.visible=true;
+    forward.set(0,0,-1).applyQuaternion(view.quaternion);
+    for(let i=0;i<pets.length;i++){
+      const pet=pets[i],root=pet.root,p=pet.path;
+      if(!p){root.visible=false;continue}
+      const {across,mid,side,half,curve,duration,rest}=p;
+      const t=time+p.offset,lap=duration+rest;
+      const pass=Math.floor(t/lap),local=t%lap,sign=pass%2?-1:1;
+      // Ease over the first and last 0.45 seconds. The paw cycle is
+      // distance based so tiny paws don't slide during a sniff or a turn.
+      const end=duration-local,ramp=.45;
+      const walk=clamp(Math.min(local,end)/ramp,0,1);
+      const travel=local<ramp?local*local/(2*ramp):end<ramp?
+        duration-ramp-Math.max(0,end)**2/(2*ramp):local-ramp/2;
+      const u=travel/(duration-ramp),along=mid+sign*half*(2*u-1);
+      const bend=side-sign*curve*Math.cos(Math.PI*u),slope=sign*curve*Math.PI*Math.sin(Math.PI*u);
+      const x=across?along:bend,z=across?bend:along;
+      root.position.set(x,.004,z);
+      const a=x-view.position.x,b=.2-view.position.y,c=z-view.position.z;
+      const dist=a*a+b*b+c*c;
+      root.visible=dist>.24&&dist<324&&a*forward.x+b*forward.y+c*forward.z>-.4;
+      if(!root.visible)continue;
+      const turn=THREE.MathUtils.smoothstep(-end,rest-.76,rest);
+      const angle=Math.atan2(sign*2*half,slope);
+      root.rotation.y=(across?angle:Math.PI/2-angle)+Math.PI*turn;
+      pet.pose(u*half*2*Math.PI*2/.29,walk,time+i*1.37,(pass+i)%2);
+    }
+  }
+  return {reset,prepare,update};
+})();
+// END WALKING PETS
 function applyMap(base, state, deferScenery=false, forAdventure=false){
+  mapPets.reset();
   base=state&&stationMaps[state.theme]&&!state.deskA?state.theme:base;
   if(base==="office")base="office2"; /* 真實辦公室已移除，舊房間/舊存檔改用辦公室 */
   if(!Object.prototype.hasOwnProperty.call(stationMaps,base))base="home";
@@ -25282,6 +25587,7 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
+  mapPets.reset();
   $("netDebugHud").hidden=true;
   MenuNarration.stop();
   MatchNarration.reset();
@@ -26199,7 +26505,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-506";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-507";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -31596,7 +31902,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-506）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-507）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -34236,6 +34542,9 @@ function* mapAssetSteps(stage){
   const sky=weather.prepare(id);
   if(plan&&!plan.ready)yield* plan.steps;
   if(!renderer.initTexture)return;
+  for(let count=1;count<4;count++){mapPets.prepare(count);yield}
+  const animals=mapPets.prepare();
+  yield;
   mapFinish.apply(root,id);
   const textures=new Set([...mapFinish.textures,...mapFinish.detail(id)]);
   let art;
@@ -34271,7 +34580,7 @@ function* mapAssetSteps(stage){
     yield;
   }
   if(renderer.compileAsync){
-    for(const obj of [sky,weather.atmosphere(id),duelWeapons[1].jet,waterPopPool[0],art?.model,art?.pool[0],root,stagedScenery?.pass.holder]){
+    for(const obj of [sky,weather.atmosphere(id),duelWeapons[1].jet,waterPopPool[0],art?.model,art?.pool[0],animals,root,stagedScenery?.pass.holder]){
       if(!obj)continue;
       stage.shaders.push(renderer.compileAsync(obj,camera,scene).catch(error=>{stage.error=error}));
       yield;
@@ -39173,6 +39482,7 @@ function animate(){
     if(G.mode!=="adventure")weather.update();
     else HomeRun.updateWeather();
     if(paintMode)updatePaintBackground(view,now);
+    mapPets.update(dt,view);
     renderer.render(scene,view);
   }catch(err){
     if(!frameErrorShown){
@@ -40164,17 +40474,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-506" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-506" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-506" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-506" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-506">
-<link data-boot-src="run-studio.css?v=1219-506">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-506" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-506" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-506" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-507" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-507" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-507" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-507" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-507">
+<link data-boot-src="run-studio.css?v=1219-507">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-507" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-507" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-507" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-506" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-507" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -40183,7 +40493,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-506";
+  var BUILD="1219-507";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
