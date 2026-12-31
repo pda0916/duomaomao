@@ -531,7 +531,13 @@
       for(const x of [74,438])flare(c,x,83,15,23,"#83fff0");
       c.fillStyle="#ffdf70";c.beginPath();c.moveTo(230,139);c.lineTo(282,139);c.lineTo(256,169);c.fill();
     });
-    const sparkle=canvasTex(64,64,c=>flare(c,32,32,28,32,"#fff8bd"));
+    // Portal particles are cool, round lights. Save gold stars for pickups.
+    const sparkle=canvasTex(64,64,c=>{
+      const glow=c.createRadialGradient(32,32,0,32,32,31);
+      glow.addColorStop(0,"#edffff");glow.addColorStop(.42,"#84fff6");
+      glow.addColorStop(1,"rgba(79,227,255,0)");
+      c.fillStyle=glow;c.fillRect(0,0,64,64);
+    });
     function piece(parent,geometry,map,y,options={}){
       const mat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false,...options});
       const m=new T.Mesh(geometry,mat);

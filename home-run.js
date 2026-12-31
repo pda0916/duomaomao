@@ -2846,7 +2846,7 @@
     const {blocked,q,prev}=nav.grids[0],ground=blocked.slice(),clear=blocked.slice();
     const w=Math.ceil(ROOM.x*2/.2),h=blocked.length/w;
     const xAt=k=>k%w*.2-ROOM.x,zAt=k=>Math.floor(k/w)*.2-ROOM.z;
-    const stops=r.expedition?.points||[r.cabinet.drawerKey,placed(sofaSeat),r.cabinet.fridgeKey,r.cabinet.portal];
+    const stops=r.expedition?.points||[r.cabinet.drawerKey,placed(sofaSeat),r.cabinet.fridgeKey,r.cabinet.portal,r.cabinet.loft];
     const relics=stops.slice(0,3);
     // Keep the space underneath and above a key clear, too. The same
     // exclusion applies to original landmarks and every density fallback.
@@ -2855,8 +2855,12 @@
     const margins=relics.map((_,i)=>r.boosted?whiteReach+(r.number===1?[1.01,.58,.78][i]:.58):1.81);
     // Include all co-op seats, including alternate spots beside a wall.
     const spawnGap=r.boosted?whiteReach+(r.team?1.1:.18):1.12;
-    const reserved=(x,z,landmark=false)=>relics.some(([a,,b],i)=>(x-a)**2+(z-b)**2<margins[i]**2)||
-      (!landmark||r.boosted)&&(x-sx)**2+(z-sz)**2<spawnGap**2;
+    // Both ends can end the run. Keep all collectible trails clear of their
+    // rings and the automatic shortcuts, including the original 20 stars.
+    const gates=r.clearGates?stops.slice(3,5).concat(r.doors||[]):[];
+    const reserved=(x,z,y=0,landmark=false)=>relics.some(([a,,b],i)=>(x-a)**2+(z-b)**2<margins[i]**2)||
+      (!landmark||r.boosted)&&(x-sx)**2+(z-sz)**2<spawnGap**2||
+      gates.some(([a,h,b])=>Math.abs(h-y)<=1.2&&(x-a)**2+(z-b)**2<2.8**2);
     // Keep the runner's head, the glow and the star itself clear of scenery.
     for(const c of MESH_COLLIDERS){
       if(c.minY>=.58||c.maxY<=.045)continue;
@@ -2909,11 +2913,11 @@
     const routeNav={grids:[{blocked:ground,q,prev}],decks:[]};
     const avoid=[...stops,...(r.doors||[]),...r.ammoSpots,r.updraft.base];
     if(r.chest)avoid.push(r.chest.position.toArray());
-    for(const [,x,,z] of r.spots)if(!reserved(x,z,true))mark(x,z);
+    for(const [,x,y,z] of r.spots)if(!reserved(x,z,y,true))mark(x,z);
     for(const [x,y,z] of avoid)if(y<.68)mark(x,z);
     // Move conflicting landmarks into unexplored corners. They become
     // destinations for trails, never waypoints on a shortcut to the keys.
-    for(const [i,[,x,,z]] of r.spots.entries())if(reserved(x,z,true)){
+    for(const [i,[,x,y,z]] of r.spots.entries())if(reserved(x,z,y,true)){
       let target=-1,score=0;
       for(const k of nodes)if(field[k]>score&&!clear[k]){
         if(supportHeight(xAt(k),zAt(k),.21,true)>.055){clear[k]=1;continue}
@@ -3020,13 +3024,21 @@
     r.powerKinds=["water","wings","water",draw(roll),draw(roll),draw(roll)].slice(0,r.team?.maxAmmo??6);
     r.ammoSpots=r.powerKinds.map((kind,i)=>i===0?gun:i===1&&wings?wings:place());
     RoamGhosts.setup(r,free);
+    // Keep the central gallery landmark on the deck, west of the upper gate.
+    if(n===9&&r.clearGates)r.spots[17]=placedSpot(["迴廊中央",onCover(0,"deck",-1.96,0,.03)]);
     if(n===7){
       // Replace the two stair-foot stars after seeding supplies and patrols.
       // Their original anchors keep the rooftop clear of extra ghost lanes.
       const tower=activeStation.cover.find(c=>c.type==="tower"),y=tower.y+tower.h;
       // Use the actual rooftop relic when laying out the trails, too.
       r.expedition.points[2]=[tower.x-1.12,y,tower.z+.76];
-      if(r.boosted){
+      if(r.clearGates){
+        // Keep all three observation deck stars upstairs. The portal and
+        // the keepsake occupy the west side, the stars trace the east rim.
+        r.expedition.points[4]=[tower.x-1.32,y,tower.z-.64];
+        r.spots[3]=["101 觀景臺",tower.x+1.48,y,tower.z+1.18];
+        r.spots.splice(14,2,["101 屋頂東側",tower.x+1.62,y,tower.z+.16],["101 屋頂東北",tower.x+1.62,y,tower.z-1.36]);
+      }else if(r.boosted){
         r.spots[3]=["101 觀景臺",tower.x+1.48,y,tower.z+1.18];
         r.spots.splice(14,2,["101 屋頂北側",tower.x-.08,y,tower.z-1.64],["101 屋頂東北",tower.x+1.20,y,tower.z-1.05]);
       }else{
@@ -3095,6 +3107,7 @@
     if(route)r.expedition={...route,points:route.points.map(placed),landing:placed(route.landing)};
     if(r.number===1)r.cabinet={
       drawerKey:placed(onItem("tv2",.616,0,.78)),portal:placed(onItem("tv2",.856,0,.01)),
+      loft:placed(onItem("fridge2",.015,2.65,-.102)),
       pull:placed(onItem("tv2",.646,0,.78)),fridgeKey:placed(onItem("fridge2",.17,0,-1.192))
     };
     r.checkpoint=[-.40,0,.16];
@@ -3265,6 +3278,55 @@
     return from&&walkwayPath(nav,start,from,wall,null)||
       {path:ghostFloorPath(nav,0,start,wall),hint:"爬上 101"};
   }
+  // Guide only: detour around active portals on the same walking surface.
+  // Leave the shared navigation, collisions and ghost patrols untouched.
+  function aroundGates(r,nav,start,path){
+    const gates=r.journey.gates;
+    let result=[],a=start;
+    for(let i=0;i<path.length;){
+      const y=a[2];
+      let j=i;
+      while(j<path.length&&Math.abs(path[j][2]-y)<.01)j++;
+      if(j===i){result.push(a=path[i++]);continue}
+      const end=path[j-1],section=path.slice(i,j);
+      const onFloor=gates.filter(g=>Math.abs(g[1]-y)<.09);
+      const crosses=onFloor.length&&section.some(([x,z],k)=>{
+        const [u,v]=k?section[k-1]:a,dx=x-u,dz=z-v;
+        return onFloor.some(([gx,,gz])=>{
+          const t=clamp(((gx-u)*dx+(gz-v)*dz)/(dx*dx+dz*dz||1),0,1);
+          return Math.hypot(u+t*dx-gx,v+t*dz-gz)<.76;
+        });
+      });
+      let detour;
+      if(crosses){
+        const floor=y<.01?nav:r.towerRoof&&Math.abs(r.towerRoof.decks[0].y-y)<.01?r.towerRoof:
+          walkwayAt(r,end[0],end[1],y)?.walk||nav;
+        const layer=y<.01?0:1+floor.decks.findIndex(d=>Math.abs(d.y-y)<.01);
+        const grid=floor.grids[layer];
+        if(grid&&(layer||y<.01)){
+          const masks=r.gateMasks??=new Map();
+          let mask=masks.get(grid);
+          if(!mask){
+            const blocked=grid.blocked.slice(),width=Math.ceil(ROOM.x*2/.2);
+            for(const [x,,z] of onFloor){
+              const col=Math.round((x+ROOM.x)*5),row=Math.round((z+ROOM.z)*5);
+              for(let v=row-4;v<=row+4;v++)for(let u=col-4;u<=col+4;u++)
+                if(u>=0&&u<width&&Math.hypot(u*.2-ROOM.x-x,v*.2-ROOM.z-z)<.84)blocked[v*width+u]=1;
+            }
+            mask={...floor,grids:{[layer]:{...grid,blocked}}};
+            masks.set(grid,mask);
+          }
+          const route=ghostFloorPath(mask,layer,a,end);
+          // In a narrow passage keep the original route if the ring is
+          // unavoidable. The dwell guard also covers walking through it.
+          if(distance3(route.at(-1),end)<.22)detour=route;
+        }
+      }
+      result.push(...(detour||section));
+      a=end;i=j;
+    }
+    return result;
+  }
   function routeToStar(r,p){
     // Keep the current star on close calls. Compare walkable distances so a
     // star behind the staircase wall won't outrank others in the kitchen.
@@ -3301,6 +3363,7 @@
       if(d<best){best=d;index=i;path=route;hint=via?.hint}
     }
     if(index<0)return;
+    if(!secrets&&r.clearGates&&r.journey?.count===3)path=aroundGates(r,nav,start,path);
     if(secrets)r.keyTarget=index;else r.target=index;
     const [name,x,y,z,entry]=spots[index],dist=Math.hypot(x-p.x,z-p.z);
     // Grid search ends at the edge of tall furniture. Mark the last jump
@@ -3581,11 +3644,17 @@
 
   function secretCrossing(r,state,entry,treasure,reward){
     const show=HomeRunArt.openPassage(r,state.gates),dwell=.65;
-    let inside=-1,entered=0;
+    let inside=-1,entered=0,reminded=false;
     return (p,t)=>{
       const gate=state.gates.findIndex(([x,y,z])=>Math.abs(p.y-y)<.09&&Math.hypot(p.x-x,p.z-z)<.395);
       if(state.count!==3)return;
-      if(gate<0||G.climb||!G.grounded){inside=-1;show(t,-1,0);return}
+      if(gate<0||G.climb||!G.grounded){inside=-1;reminded=false;show(t,-1,0);return}
+      if(r.branch&&r.trail.visible&&!r.seekingKeys&&r.stars<r.goal){
+        inside=-1;show(t,-1,0);
+        if(!reminded)tip("尋星中，經過光圈不會過關\n想離開時點右上「密道」",2.2);
+        reminded=true;
+        return;
+      }
       show(t,gate,gate===inside?clamp((t-entered)/dwell,0,1):0);
       if(gate!==inside){
         inside=gate;entered=t;
@@ -3854,7 +3923,7 @@
       }
       return {x,y,z,name,obj};
     });
-    const gates=[portalAt,placed(onItem("fridge2",.015,2.65,-.102))];
+    const gates=[portalAt,r.cabinet.loft];
     const portal=group(...gates[0]),loft=group(...gates[1]);
     loft.rotation.y=icebox.rotation.y;
     // The two sides of the pop-up observatory fold around the fridge top.
@@ -4404,6 +4473,7 @@
     level={root,previous,office,number,difficulty:number>10?number-1:number,carry,name,team,freePick,waiting:!!team,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
       // Old saves stored fractional seconds. Carry over the number players saw.
       heroIndex,boosted:!team||!!team.strongBoss,
+      clearGates:!team||!!team.clearGates,
       ammo:Math.max(heroIndex===1?15:0,Number.isFinite(carry?.ammo)?Math.ceil(carry.ammo):0),
       shots:[],shotKills:0,fireAt:0,warningAt:0,airTime:0,
       lives:carry?.lives??startingLives,credit:carry?.credit??0,score:carry?.score??0,flagScore:0,pole:null,bonusFor:0,stomps:0,

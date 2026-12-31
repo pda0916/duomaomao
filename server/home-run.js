@@ -31,7 +31,7 @@ window.createRunDesk=function(options){
     // Retain the high-water mark even if the player switches away and back.
     p.art=null;
   }
-  const roamRules=9,doubleRules=10,guardianRules=11,trailRules=12,strongRules=13;
+  const roamRules=9,doubleRules=10,guardianRules=11,trailRules=12,strongRules=13,gateRules=14;
   // Keep pre-trail rooms playable with their original pickup indices.
   const starGoal=r=>r.rules>=trailRules?120:r.rules>=doubleRules?20:10;
   const bossReady=r=>r.stars>=starGoal(r)*4/5;
@@ -94,6 +94,7 @@ window.createRunDesk=function(options){
     };
     if(r.rules>=trailRules)state.starGoal=starGoal(r);
     if(r.rules>=strongRules)state.strongBoss=true;
+    if(r.rules>=gateRules)state.clearGates=true;
     if(r.rules>=4&&r.phase==="lobby")state.canChangeLevel=true;
     if(r.rules>=4&&r.phase!=="lobby"){
       if(r.bossMax)state.bossHP=r.bossHP;
@@ -164,8 +165,8 @@ window.createRunDesk=function(options){
     // rooms. A classic client cannot participate in a boss-gated round.
     // Some cached clients copy the directory's rules number into an invite
     // request without implementing that course. Require the actual capacity.
-    if(!int(m.rules,3,strongRules)||m.rules>=trailRules&&m.starGoal!==starGoal(m)||
-        m.rules>=strongRules&&m.strongBoss!==true)
+    if(!int(m.rules,3,gateRules)||m.rules>=trailRules&&m.starGoal!==starGoal(m)||
+        m.rules>=strongRules&&m.strongBoss!==true||m.rules>=gateRules&&m.clearGates!==true)
       return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
     const name=typeof m.name==="string"?m.name.trim().normalize("NFC"):"";
     if(!name||name.length>12||!name.isWellFormed()||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name))
@@ -336,7 +337,7 @@ window.createRunDesk=function(options){
     if(m.op==="win"&&r.rules<roamRules&&!r.bossHP&&int(m.points,0,5000))finish(r,id,m.points);
   }
   return {
-    rules:strongRules,handle,leave,listing,has:code=>rooms.has(code),
+    rules:gateRules,handle,leave,listing,has:code=>rooms.has(code),
     tick(now){for(const r of rooms.values())expire(r,now)},
     status(){return Array.from(rooms.values(),r=>({
       mode:"adventure",phase:r.phase,level:r.level,people:r.people.size,bots:0,score:r.result?.points||0

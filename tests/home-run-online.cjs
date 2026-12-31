@@ -7,11 +7,12 @@ const {chromium}=require('playwright-core')
 const {boot,read,args}=require('../server/run.cjs')
 const {testKey,namespace,relay,mobile}=require('./room-rematch.cjs')
 const rules=process.argv.includes('--previous')?8:process.argv.includes('--v9')?9:
-  process.argv.includes('--v10')?10:process.argv.includes('--v11')?11:process.argv.includes('--v12')?12:13
-const goal=rules>=12?120:20,arrival=rules>=12?96:16,healthScale=rules===13?2:1
+  process.argv.includes('--v10')?10:process.argv.includes('--v11')?11:process.argv.includes('--v12')?12:
+  process.argv.includes('--v13')?13:14
+const goal=rules>=12?120:20,arrival=rules>=12?96:16,healthScale=rules>=13?2:1
 
 async function advertiseDesk(p){
-  if(rules<13)await p.evaluate(runRules=>{
+  if(rules<14)await p.evaluate(runRules=>{
     const dir=campaignTransport.directory
     campaignTransport.directory=()=>({...dir(),runRules})
   },rules)
@@ -423,9 +424,14 @@ async function test(desk,a,b){
     assert.equal(x.foes.length,await a.evaluate(()=>runPatrolCount(runState().number)))
     assert.equal(x.loot.length,await a.evaluate(()=>RunCrew.maxAmmo))
     assert.deepEqual(x,y,'All clients must see identical pickups, stars, ghosts and bosses')
-    assert.deepEqual(await both(p=>p.evaluate(()=>RunCrew.strongBoss)),[rules===13,rules===13])
+    assert.deepEqual(await both(p=>p.evaluate(()=>RunCrew.strongBoss)),[rules>=13,rules>=13])
+    assert.deepEqual(await both(p=>p.evaluate(()=>RunCrew.clearGates)),[rules>=14,rules>=14])
+    if(rules>=14)for(const [gx,gy,gz] of x.secret)for(const [sx,sy,sz] of x.stars){
+      assert(Math.abs(sy-.3-gy)>1.2||Math.hypot(sx-gx,sz-gz)>=2.8-1e-6,
+        'A co-op star is too close to a secret passage')
+    }
     assert.equal(x.boss,await a.evaluate(()=>runGuardians[runState().number].legacyMax)*healthScale)
-    if(rules===13)await both(async p=>assert(await p.evaluate(()=>{
+    if(rules>=13)await both(async p=>assert(await p.evaluate(()=>{
       // Either seat may choose 小白, including after changing hosts.
       const r=runState(),pos=playerPos
       return !r.stars&&r.markers.every(([x,y,z])=>Math.abs(y-pos.y-.3)>.5||Math.hypot(x-pos.x,z-pos.z)>2)

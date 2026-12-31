@@ -127,6 +127,7 @@ async function followHome(p,fps,preview){
       check(r.stars>=20&&r.goal===120&&(preview||r.house.count===3),'continuous route')
       walkTrailStars(fps,frame,check,!preview)
       if(!preview){
+        checkOpenPassages(check)
         if(r.stars!==120||r.house.count!==3||G.won||r.junction||runSoloData.read(1).won)
           throw Error('120 stars and 3 keys must still require the TV circle '+JSON.stringify(log))
         drive(.25,-3.25,1) // Clear the stool beside the repositioned tea table.
@@ -371,8 +372,12 @@ async function formalRoutes(p,homeOnly=false){
         walk(p.x-Math.sin(yaw),p.z-Math.cos(yaw),.23)
         check(p.y>start.y+.08,'jump at spawn')
         for(let i=0;i<fps*1.6&&!G.grounded;i++)frame()
-        const {walks,drops}=walkTrailStars(fps,frame,check)
-        check(walks>0&&r.items.every(s=>s.taken&&!s.obj.visible)&&r.stars===120&&$('starCount').textContent==='120 / 120','star route')
+        // Keep one isolated upstairs star for the 119/120 regression at HQ.
+        const last=n===11?r.spots.findIndex(([name])=>name==='西樓梯口'):-1
+        const {walks,drops}=walkTrailStars(fps,frame,check,false,last)
+        const expected=n===11?119:120
+        check(walks>0&&r.items.every((s,i)=>i===last?!s.taken&&s.obj.visible:s.taken&&!s.obj.visible)&&
+          r.stars===expected&&$('starCount').textContent===expected+' / 120','star route')
         check(!G.won&&!r.junction&&G.phase==='play'&&!runSoloData.read(n).won,'stars alone cannot finish')
         return [r.name,walks,drops]
       },[n,fps])
@@ -385,6 +390,44 @@ async function formalRoutes(p,homeOnly=false){
       console.log('PASS formal',n,fps,'FPS; map, walking approaches, isolated landings:',...result)
     }
   }
+}
+
+// GATE_ONLY=1 reproduces the HQ screenshot with a single star 7.5 m away.
+async function hqLastStar(p){
+  await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:90000})
+  await p.waitForFunction(()=>window.gameReady)
+  await p.tap('nav [data-page="1"]')
+  await p.tap('#adventureEntry')
+  await p.evaluate(()=>{runHeroes.select(0);window.routeSeed=12})
+  await p.tap('#runSolo')
+  await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
+  await p.evaluate(()=>{
+    goMenu();HomeRun.start(11)
+    const r=runState(),s=r.journey,p=playerPos
+    const check=(ok,msg)=>{if(!ok)throw Error('HQ 119/120 '+msg)}
+    const last=r.spots.findIndex(([,x,y,z])=>Math.hypot(x-4.5,y,z+1.9)<.05)
+    check(last>=0&&r.heroIndex===0&&r.seed===12,'missing fixture')
+    for(const k of s.keys){
+      p.set(k.x,k.y,k.z)
+      s.update(p,1/60)
+    }
+    for(let i=0;i<r.items.length;i++)if(i!==last)HomeRun.resolvePickup('star',i,true)
+    check(s.count===3&&r.stars===119&&r.seekingKeys,'gate did not open')
+    p.set(.85,0,4.6);r.floor=0
+    $('gateGuide').click()
+    const [,x,,z]=r.spots[last],path=[[p.x,p.z],...r.bends],[gx,,gz]=s.gates[0]
+    check(!r.seekingKeys&&r.target===last&&$('starGuide').innerText.includes('7.5 m'),'wrong destination')
+    check(path.length>1&&Math.hypot(path.at(-1)[0]-x,path.at(-1)[1]-z)<.25,'route does not reach star')
+    // Project the centre onto each segment. Waypoint-only checks miss
+    // arrows that cut straight across the active entrance.
+    for(let i=1;i<path.length;i++){
+      const [a,b]=path[i-1],dx=path[i][0]-a,dz=path[i][1]-b
+      const t=Math.max(0,Math.min(1,((gx-a)*dx+(gz-b)*dz)/(dx*dx+dz*dz||1)))
+      check(Math.hypot(a+t*dx-gx,b+t*dz-gz)>=.395,'segment crosses gate '+i)
+    }
+    goMenu()
+  })
+  console.log('PASS HQ 119/120 guide to 7.5 m star avoids open gate')
 }
 
 // The campaign needs all three keepsakes and a physical landing in a gate.
@@ -442,7 +485,7 @@ function secretStage([n,fps,cleared,high,starsCollected=false]){
   function pending(){
     check(!G.won&&G.phase==='play'&&!r.junction&&!r.gateClear&&
       !!runSoloData.read(n).won===returning&&runSoloData.read(n).homeRoutes===prior.homeRoutes,'premature unlock')
-    if(starsCollected)check(r.stars===120,'stars lost before the gate')
+    if(starsCollected)check(r.stars===(n===11?119:120),'star count before gate')
   }
   if(unlockRain){
     // Approach trail stars away from the three keys. The rainforest exit
@@ -489,23 +532,22 @@ function secretStage([n,fps,cleared,high,starsCollected=false]){
     check(p.y===0&&s.keys[2].obj.visible,'tower base')
     check(r.seekingKeys&&r.keyTarget===2&&$('starGuide').querySelector('b').textContent.includes('爬上 101'),
       'guide to the tower wall')
-    const magnet=r.time<r.magnetUntil
     climb('tower',10.4)
-    go(1.48,1.18);go(1.20,-1.05);go(x,z)
-    check(r.items[3].taken&&r.items[15].taken&&s.keys[2].obj.visible,'east roof stars before west relic')
+    go(1.48,1.18);go(1.62,.16);go(1.62,-1.36);go(x,z)
+    check(s.keys[2].obj.visible,'east roof stars before west relic')
+    for(const i of [3,14,15]){
+      const [,a,h,b]=r.spots[i]
+      check(h===10.4&&r.items[i].taken&&!r.items[i].obj.visible&&
+        Math.hypot(a-s.keys[2].x,b-s.keys[2].z)>=2.58,'101 star separate from relic '+i)
+    }
     for(let i=0;i<fps*.8;i++)tick()
     check(inside()&&s.count===2,'locked upper gate')
     check(r.bends.length&&r.bends.every(([a,b,h])=>h===10.4&&Math.max(Math.abs(a),Math.abs(b))>.23),
       'guide around the rooftop antenna')
     pending()
-    go(0,1.22);go(-1.12,.76)
+    go(-1.12,.76)
     check(s.count===3&&!s.keys[2].obj.visible,'101 rooftop relic')
-    // A carried magnet can already have pulled the north-west star.
-    check(Math.hypot(r.spots[14][1]-s.keys[2].x,r.spots[14][3]-s.keys[2].z)>=2.58&&
-      (magnet||r.time<r.magnetUntil||!r.items[14].taken),'west roof star must be separate from relic')
-    go(-1.12,-1.22);go(-.08,-1.64)
-    for(const i of [3,14,15])check(r.spots[i][2]===10.4&&r.items[i].taken&&!r.items[i].obj.visible,'101 star '+i)
-    go(-1.12,-1.22);go(-1.12,1.22);go(0,1.22)
+    go(-1.12,-.08)
   }else for(const [i,k] of s.keys.entries()){
     const taken=()=>!k.obj.visible
     if(starsCollected&&taken())continue
@@ -523,6 +565,20 @@ function secretStage([n,fps,cleared,high,starsCollected=false]){
   }
   check(s.count===3&&!inside(),'approach after three keepsakes')
   pending()
+  checkOpenPassages(check)
+  if(n===11){
+    $('gateGuide').click()
+    check(!r.seekingKeys&&r.trail.visible&&enter(),'stand in HQ entrance while looking for stars')
+    for(let i=0;i<fps;i++)tick()
+    check(inside()&&!r.gateClear,'HQ entrance blocked the search')
+    pending()
+    if(starsCollected){
+      walkTrailStars(fps,tick,check)
+      check(r.stars===120&&$('starCount').textContent==='120 / 120'&&r.items.every(s=>s.taken&&!s.obj.visible),
+        'collect last star after the HQ passage opens')
+    }else $('gateGuide').click()
+    check(r.seekingKeys&&!G.won&&!r.junction,'return to HQ gate guide')
+  }
   check(taipei?walk(x,z,inside):enter(),'walk into open entrance')
   const entered=r.time
   for(let i=0;i<fps*.8&&G.phase==='play'&&!r.junction;i++){
@@ -958,9 +1014,22 @@ async function run(){
       return r.abort()
     })
     await p.addInitScript(()=>{
+      window.checkOpenPassages=check=>{
+        const r=runState(),s=r.journey
+        check(s.count===3&&s.gates.length===2,'both entrances open')
+        const gates=s.gates.concat(r.doors||[])
+        for(const [i,[name,x,y,z]] of r.spots.entries()){
+          const pos=r.items[i].obj.position
+          check(Math.hypot(x-pos.x,z-pos.z)<1e-5,'star anchor mismatch '+i)
+          for(const [a,h,b] of gates){
+            if(Math.abs(y-h)>1.2)continue
+            check(Math.hypot(x-a,z-b)>=2.8-1e-6,'star near open gate '+[i,name,x,y,z,a,h,b])
+          }
+        }
+      }
       // Sweep stars missed on the main route in short walk / landing
       // segments. Restore the last route position only to continue Home.
-      window.walkTrailStars=(fps,frame,check,restore=false)=>{
+      window.walkTrailStars=(fps,frame,check,restore=false,skip=-1)=>{
         const r=runState(),p=playerPos,anchor=p.clone()
         const relics=(r.journey||r.house).keys
         check(r.spots.length===120&&r.items.length===120,'trail length')
@@ -990,7 +1059,7 @@ async function run(){
         }
         for(const [i,[name,x,y,z]] of r.spots.entries()){
           const taken=()=>r.items[i].taken
-          if(taken())continue
+          if(i===skip||taken())continue
           check(Math.abs(supportHeight(x,z,y+.06,true)-y)<.065,'no surface '+name)
           // The approach must begin outside reach. Try valid landings on
           // multiple sides of posts, rails and narrow window ledges.
@@ -1070,7 +1139,13 @@ async function run(){
       assert.deepEqual(errors,[])
       return
     }
+    if(process.env.GATE_ONLY==='1'){
+      await hqLastStar(p)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.env.ROAM_ONLY==='1'){
+      await hqLastStar(p)
       await formalRoutes(p)
       assert.deepEqual(errors,[])
       return
