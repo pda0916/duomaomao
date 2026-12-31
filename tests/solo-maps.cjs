@@ -89,16 +89,18 @@ async function scenario({pages,a,b,send,epoch,both}){
     [12,'marvelcity','漫威城市','英雄城市'],
     [13,'marvelspace','漫威太空站','英雄太空站'],
     [14,'vale','寶可夢道館','小神奇寶貝道館'],
-    [15,'onepiece','海賊王','海盜王']
+    [15,'onepiece','海賊王','海盜王'],
+    [19,'mugen','鬼滅之刃・無限列車','魔鬼城・無限列車','無限列車'],
+    [20,'infinity','鬼滅之刃・無限城','魔鬼城・無限城','無限城']
   ]
-  for(const [n,id,old,title] of renamed){
+  for(const [n,id,old,title,stage=title] of renamed){
     assert((await p.locator(card(id)).innerText()).includes(title),id)
     assert.deepEqual(await p.evaluate(([n,old,title])=>[
       fieldByName(old)?.id,fieldByName(title)?.id,mapDisplayName(old),
       runSoloData.courses[n].slice(0,2)
-    ],[n,old,title]),[id,id,title,[id,title]])
+    ],[n,old,title]),[id,id,title,[id,stage]])
   }
-  console.log('PASS six renamed catalog and adventure maps, including legacy room labels')
+  console.log('PASS renamed map cards, adventure names and legacy room labels',renamed.length)
   assert.equal(new Set(await p.locator('#mapChips button').evaluateAll(nodes=>nodes.map(n=>n.dataset.map))).size,20)
   assert.equal(await p.locator('#mapChips img').count(),20)
   // Each theme should have its own offline poster in both the catalog and picker.
