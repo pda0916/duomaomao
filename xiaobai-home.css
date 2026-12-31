@@ -1,0 +1,149 @@
+/* The optional title scene uses the approved 898 × 1752 drawing as an atlas.
+   Each row can stretch independently; profile, progress and play are live UI. */
+#menuWrap.xbFront > .card, #menuWrap.xbTrial .homeHero > svg,
+#menuWrap.xbTrial #gameShelf, #xiaobaiHome[hidden], #xbPhoto[hidden] { display:none!important }
+#menuWrap.xbTrial .homeHero {
+  max-width:550px; justify-content:flex-start; padding:10px 12px; gap:12px;
+}
+#menuWrap.xbTrial .homeHero h1 { font-size:clamp(18px,5vw,24px);letter-spacing:.02em }
+#menuWrap #xbBack {
+  border:1px solid #8bdaff63; background:#133962; color:#bcf4ff;
+  touch-action:manipulation; border-radius:14px; padding:0 13px; min-height:42px;
+  display:flex; align-items:center; gap:6px; font:800 16px system-ui;cursor:pointer;flex:none;
+}
+#menuWrap #xbBack svg {width:11px;height:18px}
+#xiaobaiHome {
+  --xb-art:url("assets/xiaobai-menu.webp");
+  background:radial-gradient(ellipse at top,#267fda,#0a3576 48%,#021432 90%);
+  display:grid;place-items:center;box-sizing:border-box;pointer-events:auto;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+  height:100%;width:100%;color:white;overflow:hidden;
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+}
+#xiaobaiHome * {box-sizing:border-box}
+#xiaobaiHome button {
+  font:inherit; color:inherit; background:none; border:0; padding:0;margin:0;position:relative;
+  min-width:0;min-height:0;cursor:pointer;appearance:none;touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;transition:transform .12s;box-shadow:none;
+}
+#xiaobaiHome button:focus-visible,#menuWrap #xbBack:focus-visible {outline:3px solid #ffff9b;outline-offset:-3px}
+#xiaobaiHome button:active {transform:scale(.965)}
+#xiaobaiHome .xbFrame {
+  position:relative;overflow:hidden;width:min(100%,62vh,580px);height:min(100%,222vw,1180px);
+  width:min(100%,62dvh,580px);
+  display:grid;grid-template-rows:56fr 44fr;container-type:inline-size;
+  background:linear-gradient(#007edb 40%,#001c49 65%,#011739);
+  box-shadow:0 10px 90px #000a;
+}
+#xiaobaiHome .xbSky {
+  position:relative;isolation:isolate;
+  background:var(--xb-art) center top / 100% 178.593% no-repeat;
+}
+#xiaobaiHome .xbSky:after {
+  content:"";position:absolute;pointer-events:none;top:99.8%;height:21%;width:100%;left:0;
+  background:linear-gradient(transparent 65%,#001940 100%),var(--xb-art) center 63.35% / 100% 850% no-repeat;
+  -webkit-mask-image:radial-gradient(ellipse 44% 48%,transparent 80%,black 100%);
+  mask-image:radial-gradient(ellipse 44% 48%,transparent 80%,black 100%);
+}
+#xiaobaiHome .xbSky header {
+  position:absolute;inset:0 0 87.7%;display:flex;align-items:center;
+  padding:0 2% 0 2.4%;gap:1.1%;z-index:1;
+}
+#xiaobaiHome #xbProfile {
+  height:95%;min-width:31%;max-width:68%;padding-left:15.5%;padding-right:4.6%;
+  display:flex;justify-content:center;align-items:center;
+  margin-right:auto;top:5%;border-radius:999px;
+  font-size:clamp(15px,4.7vw,26px);font-size:4.7cqw;line-height:1.12;
+}
+#xbProfile:before {
+  content:"";position:absolute;inset:14% 0 18% 12%;border-radius:999px;
+  background:linear-gradient(170deg,#19407a,#061d48);border:2px solid #041233;
+  box-shadow:inset 0 1px 0 #4288c1,inset 0 -2px 0 #091731;
+}
+#xbProfile .xbFace {
+  position:absolute;left:0;top:0;width:12.8vw;width:12.8cqw;height:100%;border-radius:50%;
+  background:var(--xb-art) 2.95% .72% / 824% 1593% no-repeat;
+}
+#xbPhoto {display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;border:3px solid #122955}
+#xbNickname {position:relative;display:block;top:-2%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:900;text-shadow:0 2px 2px #0008}
+#xiaobaiHome :is(#xbSound,#xbSettings) {
+  height:80%;top:2%;border-radius:50%;width:10.8%;flex:none;
+}
+#xiaobaiHome :is(#xbSound,#xbSettings):before {content:"";position:absolute;inset:-8%}
+#xbSound[aria-pressed=false]:after {
+  content:"";position:absolute;top:45%;left:8%;width:84%;height:9%;border-radius:4px;
+  background:#ff6d62;transform:rotate(-46deg);box-shadow:0 0 0 2px #092354;
+}
+.xbGlimmer {position:absolute;top:32%;right:11%;width:7.4%;aspect-ratio:1;background:#fff;
+  clip-path:polygon(50% 0,59% 39%,100% 50%,59% 60%,50% 100%,40% 60%,0 50%,40% 40%);
+  animation:xbShine 3.4s ease-in-out infinite;opacity:0;pointer-events:none}
+.xbGlimmer+.xbGlimmer {top:47%;right:27%;width:4.2%;animation-delay:.53s}
+@keyframes xbShine {0%,29%,100% {opacity:0;transform:rotate(-40deg) scale(.2)} 14% {opacity:1; transform:rotate(25deg) scale(1.15)}}
+#xiaobaiHome .xbActions {
+  container-type:inline-size;position:relative;min-height:0;
+  display:grid;grid-template-rows:26% 12.5% 19% 12.5% 28.5%;
+  font-weight:900;align-items:center;
+}
+#xiaobaiHome #xbPlay {
+  width:87%;height:96%;margin:auto;display:flex;justify-content:center;align-items:center;gap:4.8%;
+  background:linear-gradient(180deg,#fff344,#ffde00 30%,#ffc400 58%,#ffac00 81%,#ff8500 86%,#e85b03 100%);
+  font-size:10.7vw;font-size:10.7cqw;font-weight:850;
+  padding-bottom:2.9%;line-height:1;letter-spacing:.024em;color:#061844;
+  border-radius:999px;border:2.5px solid #07173e;
+  box-shadow:inset 0 4px 1px #fffde6,inset 0 -2px 1px #ffac44,0 4px 0 #010e32,0 6px 6px #0006;
+}
+#xbPlay b {font-weight:850;text-shadow:0 .04em #fff46b;white-space:nowrap}
+#xbPlay:before {
+  content:"";position:absolute;inset:4% 2% 14%;border-radius:999px;
+  box-shadow:inset 2px 1px 5px #fffc95,inset 0 -2px 1px #ffea69;
+}
+#xbPlay:after {
+  content:"";position:absolute;top:16%;left:7%;width:5.5%;height:7%;border-radius:50%;
+  background:#ffffeb;transform:rotate(-34deg);
+}
+#xbPlay svg {width:9.5%;height:59%;fill:currentColor;filter:drop-shadow(0 1px #fff06b)}
+#xiaobaiHome #xbStage {
+  justify-self:center;display:flex;justify-content:center;align-items:center;gap:.5em;
+  width:95%;height:100%;padding-bottom:1%;font-size:4.55vw;font-size:4.55cqw;font-weight:760;
+  border-radius:20px;text-shadow:0 2px 2px #030a27;line-height:1.16;letter-spacing:.025em;
+}
+#xbStage svg {width:.88em;fill:#85f7eb}
+#xbStage svg:last-child {width:.5em}
+#xiaobaiHome .xbRow {
+  width:94%;height:99%;margin:auto;display:grid;gap:1.1%;grid-template-columns:1fr 1fr;
+}
+#xiaobaiHome .xbRow.xbExtras {width:96.5%}
+#xiaobaiHome .xbRow button,#xiaobaiHome .xbActions h2 {
+  background-image:var(--xb-art);background-repeat:no-repeat;
+  background-size:calc(89800% / var(--w)) calc(175200% / var(--h));
+  background-position:calc(100% * var(--x) / (898 - var(--w))) calc(100% * var(--y) / (1752 - var(--h)));
+  border-radius:12% / 28%;
+}
+#xbLevels {--x:28;--y:1276;--w:417;--h:144}
+#xbCoop {--x:453;--y:1276;--w:417;--h:144}
+#xiaobaiHome .xbActions h2 {margin:0 auto;width:75%;height:74%;--x:113;--y:1430;--w:672;--h:71}
+#xbHide {--x:16;--y:1511;--w:430;--h:214}
+#xbBattle {--x:452;--y:1511;--w:430;--h:214}
+#xbPrefs {
+  width:min(91%,380px);padding:20px 22px;max-height:91dvh;overflow:auto;touch-action:pan-y;
+  margin:auto;color:#f3fbff;background:linear-gradient(160deg,#184782,#071e47);border:2px solid #7bbcf6;
+  border-radius:24px;box-shadow:0 15px 60px #0008;font-weight:800;
+}
+#xbPrefs::backdrop {background:#030920ab}
+#xbPrefs h2 {margin:0 0 10px;font-size:22px;color:white;text-align:center}
+#xbPrefs label {display:flex;align-items:center;gap:10px;padding:10px 0;min-height:48px;border-bottom:1px solid #afe8ff2b;white-space:nowrap}
+#xbPrefs input,#xbPrefs select {margin-left:auto;accent-color:#68f6d5}
+#xbPrefs input[type=range] {min-width:0;width:47%}
+#xbPrefs input[type=checkbox] {width:22px;height:22px}
+#xbPrefs select {border:1px solid #6185ab;border-radius:10px;background:#061a3f;color:white;font:inherit;padding:5px 14px}
+#xbPrefs output {min-width:3.1em;text-align:right}
+#xiaobaiHome #xbClose {background:#ffce34;color:#0c2452;font-size:18px;width:100%;height:46px;margin-top:18px;border-radius:999px;font-weight:900;box-shadow:0 3px #ed8600}
+@media (min-aspect-ratio:1/1) {
+  #xiaobaiHome .xbFrame {height:min(100%,52vw,700px);width:min(100%,206dvh,1230px);grid-template-columns:49fr 51fr;grid-template-rows:100%;align-items:center;border-radius:22px}
+  #xiaobaiHome .xbSky {width:100%;height:100%}
+  #xiaobaiHome .xbSky:after {display:none}
+  #xiaobaiHome .xbActions {height:100%;align-content:center;background:linear-gradient(150deg,#133f79,#031837);grid-template-rows:23% 13% 17% 12% 26%}
+  #xiaobaiHome #xbProfile {font-size:2.25cqw}
+  #xbProfile .xbFace {width:6.2cqw}
+}
+@media (prefers-reduced-motion:reduce){#xiaobaiHome .xbGlimmer {display:none}}
