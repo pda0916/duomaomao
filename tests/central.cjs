@@ -1,6 +1,6 @@
 // Run node tests/central.cjs. Local WebSocket broker, disposable identity, real RTC.
 // Use --eight for a full room, --relay to disable WebRTC. GPU drawing is disabled.
-// Use --maps for dedicated arenas, immediate start and rejoin.
+// Use --maps for dedicated arenas, immediate start, rejoin and weapon version checks.
 // Add --shield to --eight to check respawn protection with live water shots.
 const {boot,read,args}=require('../server/run.cjs')
 const assert=require('node:assert/strict'),{chromium}=require('playwright-core')
@@ -221,6 +221,7 @@ async function exercise(host,client,broker){
       window.requestAnimationFrame=f=>f.name==='animate'?0:raf(f)
     },broker)
     await p.goto('https://localhost/',{timeout:45000})
+    await p.tap('nav [data-page="0"]')
   }
   try{
     await Promise.all([add(0),add(1),add(2)])
@@ -260,14 +261,37 @@ async function exercise(host,client,broker){
       await pick('market',true)
       for(const i of [0,1]){
         await check(i,v=>v.duel&&v.map==='鐘樓小鎮','immediate battle start')
-        assert.deepEqual(await list[i].evaluate(()=>[currentBase,duel.drops.length,duel.supplies.length]),['market',9,6])
+        assert.deepEqual(await list[i].evaluate(()=>[currentBase,duel.drops.length,duel.supplies.length,pcSession.weaponKit]),['market',19,6,true])
       }
       await list[1].reload({timeout:45000})
       await call(1,'join',['P1',a.room])
       await check(1,v=>v.duel&&v.map==='鐘樓小鎮','battle rejoin')
-      assert.equal(await list[1].evaluate(()=>currentBase),'market')
+      assert.deepEqual(await list[1].evaluate(()=>[currentBase,duel.drops.length]),['market',19])
+      // A cached phone cannot deserialize new models during a round. Before
+      // the next round, mixed rooms can still play the original loadout.
+      await list[2].evaluate(()=>{
+        const encode=JSON.stringify
+        JSON.stringify=(value,...args)=>{
+          if(value?.join&&value.weaponKit===1){value={...value};delete value.weaponKit}
+          return encode(value,...args)
+        }
+      })
+      await call(2,'join',['P2',a.room])
+      await check(2,v=>!v.active&&v.status.includes('新水槍'),'old client rejected mid-round')
+      await call(2,'create',['P2','battle'])
+      const mixed=await check(2,v=>v.connected&&v.manager&&v.mode,'old client creates room')
+      await call(1,'leave')
+      await list[1].reload({timeout:45000})
+      await call(1,'join',['P1',mixed.room])
+      await check(1,v=>v.connected&&v.room===mixed.room,'new client joins old client')
+      await check(2,v=>v.players.length===2,'mixed room ready')
+      await call(2,'start')
+      for(const i of [1,2]){
+        await check(i,v=>v.duel,'mixed battle start')
+        assert.deepEqual(await list[i].evaluate(()=>[pcSession.weaponKit,duel.drops.map(d=>d.k)]),[false,[2,3,4,4,3,2,5,7,6]])
+      }
       assert.deepEqual(errors,[])
-      console.log('PASS fixed game, rapid map/start and guest rejoin')
+      console.log('PASS fixed game, rapid map/start, 19 drops, guest rejoin, legacy warning and mixed-room fallback')
       return
     }
     assert.equal(a.server,'~pc');assert.equal(a.err,false)

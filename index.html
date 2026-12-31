@@ -829,6 +829,11 @@ if(navigator.onLine!==false){
 .gameBrief h4{margin:12px 0 6px;color:#ffcf71;font-size:14px}
 .gameBrief details dl{margin:0;row-gap:8px}
 .gameBrief details dt{color:#bbccf1}
+.gunGuide ul{padding:0;margin:0;list-style:none}
+.gunGuide li{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #ffffff17;font-size:13px;line-height:1.5;color:#cad8f1}
+.gunGuide li b{color:#fff;font-size:14px}
+.gunGuide li svg{width:52px;height:41px;flex:none}
+.gunGuide p{color:#9deed7;font-size:13px;line-height:1.5;margin:4px 0 10px}
 .gameBrief .buffNote{display:block;margin:8px 0;color:#c8d7f6;font-size:13px}
 @media(max-width:369px){.gameBrief dl{column-gap:9px}.gameGoal{gap:6px}.gameGoal span{padding-left:6px}}
 .fighting :is(#fpTop,#fpPlayers,#topbar,#prompt,#togglePalette,#ghostRadar,#ghostMark,#btnSpecGhost){display:none!important}
@@ -1132,6 +1137,7 @@ body:is(.fighting,.seeker-view) #crosshair.waterAim:before,body:is(.fighting,.se
 #crosshair svg{display:none}
 #crosshair.waterAim svg{display:block;height:100%;width:100%;overflow:visible}
 body:is(.fighting,.seeker-view) #crosshair.waterAim.onTarget{color:#ff5963}
+body.fighting #crosshair.waterAim.onTarget.healing{color:#43ffc0}
 .waterAim .hitX{opacity:0}
 .waterAim.confirmed .hitX{opacity:1}
 body:is(.fighting,.seeker-view) #hud #btnAction[data-water]{
@@ -26768,7 +26774,7 @@ function hideCanFire(){
 }
 // 用本局點擊次數同時表示款式及順序，重送或先到的舊封包都不會多切一次。
 // 槍型、連射間隔和水彈效果共用對戰設定。躲貓貓沿用地圖射程與一擊捕獲。
-function hideKindForPick(n){return 1+n%(duelWeapons.length-1)}
+function hideKindForPick(n){return 1+n%CLASSIC_GUN_COUNT}
 function hideGunFor(id){return hideKindForPick(hideShots.picks.get(id)||0)}
 function hideGunKind(hand){
   return hand===playerHand?hideKindForPick(hideShots.choice):hideGunFor(hand?.hideOwner);
@@ -27920,7 +27926,7 @@ function updateSpinCarry(){
 }
 function pressJump(){
   if(G.mode==="adventure"&&(HomeRun.dying||HomeRun.riding||HomeRun.windFlight))return;
-  if(duel&&!duelReady())return;
+  if(duel&&(!duelReady()||weaponBound(mp.myId)))return;
 
   ensureAudio();
   if(!activePlay()||paused||G.mpFound) return;
@@ -28014,7 +28020,7 @@ function mantleDuelTop(input){
 function pressClimb(){
   if(G.mode==="adventure"&&HomeRun.trial)return;
   if(G.mode==="adventure"&&HomeRun.dying)return;
-  if(duel&&!duelReady())return;
+  if(duel&&(!duelReady()||weaponBound(mp.myId)))return;
   ensureAudio();
   if(!activePlay()||paused||G.mpFound) return;
   if(G.multi && G.phase==="hidePhase" && G.mpRole==="seeker") return;
@@ -29901,7 +29907,7 @@ function mpRelayResync(){
       mpAliveSet("✅ 房間 "+mp.roomCode+" 已重新連線（請保持畫面開啟）");
     }
   }else{
-    mpRelayPublish(mpTopic(mp.roomCode,"host"),mpEnvelope({ type:"hello", compact:2, name:mpName(), avatar:myAvatar||null, resume:!!G.multi }));
+    mpRelayPublish(mpTopic(mp.roomCode,"host"),mpEnvelope({ type:"hello", compact:2, weaponKit:1, name:mpName(), avatar:myAvatar||null, resume:!!G.multi }));
     mp.hostSeenAt=Date.now();
   }
 }
@@ -29951,7 +29957,7 @@ function battleValues(ids,power){
   if(power){
     for(const id of ids){
       values.push(duel.throws[id]||0);
-      for(let k=0;k<4;k++)values.push(t(duel.buffs[id]?.[k]));
+      for(let k=0;k<duel.buffSlots;k++)values.push(t(duel.buffs[id]?.[k]));
     }
     for(const d of duel.supplies)values.push(t(d.until),d.until?d.slot:0,d.until?ids.indexOf(d.by):0);
   }else{
@@ -30007,7 +30013,7 @@ function readBattleChanges(bytes,v,ids,at,power){
     const buffs=Object.create(null),throws=Object.create(null),slots=[];
     for(const id of ids){
       const n=data[i++];if(n)throws[id]=n;
-      const values=data.slice(i,i+4).map(time);i+=4;
+      const values=data.slice(i,i+duel.buffSlots).map(time);i+=duel.buffSlots;
       if(values.some(Boolean))buffs[id]=values;
     }
     for(const d of duel.supplies){
@@ -31372,7 +31378,7 @@ function mpHostRelayMsg(topic,obj){
     if(mpSeenMid(obj.mid)) return;
     if(obj.msg.type==="state"&&obj.msg.direct){mpReceiveMotion(obj.from,obj.msg);return}
     mp.lastSeen[obj.from]=Date.now();
-    if(obj.msg.type==="hello"){ mpHostHello(obj.from,obj.msg.name,obj.msg.resume,obj.msg.avatar,obj.msg.compact); return; }
+    if(obj.msg.type==="hello"){ mpHostHello(obj.from,obj.msg.name,obj.msg.resume,obj.msg.avatar,obj.msg.compact,obj.msg.weaponKit); return; }
     mpHostHandle(obj.msg,obj.from);
   }
 }
@@ -31423,7 +31429,7 @@ function mpTakeoverHost(){
   mp.hostSeenAt=Date.now(); mp.hostStaleToastAt=0;
   mp.players.forEach(function(pl){ pl.host=(pl.id===mp.myId); });
   if(!mp.players.some(function(pl){ return pl.id===mp.myId; }))
-    mp.players.push({ id:mp.myId, name:mpName(), host:true,
+    mp.players.push({ id:mp.myId, name:mpName(), host:true, weaponKit:1,
       role:mpIsSeekerId(mp.myId)?"seeker":"hider", avatar:myAvatar||null });
   mpSyncRoles();
   /* 電腦狀態以畫面上最新位置重建：電腦鬼/電腦人接著跑，不跳回出生點 */
@@ -31517,7 +31523,7 @@ function mpRelayCreate(code){
         mpRelayCreate(mpGenCode()); return;
       }
       mp.hostReady=true; mpSaveSession();
-      if(!mp.players.some(function(pl){return pl.id===mp.myId;})) mp.players=[{ id:mp.myId, name:mpName(), host:true, role:"seeker", avatar:myAvatar||null }];
+      if(!mp.players.some(function(pl){return pl.id===mp.myId;})) mp.players=[{ id:mp.myId, name:mpName(), host:true, weaponKit:1, role:"seeker", avatar:myAvatar||null }];
       mpSetBusy(false); mpShowRoomBox(); renderMpPlayers();
       mpAliveSet("✅ 房間 "+code+" 等待朋友加入中（中繼連線正常，請保持畫面開啟）");
       mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+code+"。朋友在首頁下方房間列表重新整理後點你的房間加入；等 1 位朋友加入即可開始。")
@@ -31562,7 +31568,7 @@ function mpRelayHostMsg(env){
   if(!env||!env.msg||env.from===mp.myId||mpSeenMid(env.mid)) return;
   mp.lastSeen[env.from]=Date.now();
   if(env.msg.type==="gameLink"){mpFastHandle(env.from,env.msg);return}
-  if(env.msg.type==="hello"){ mpHostHello(env.from,env.msg.name,env.msg.resume,env.msg.avatar,env.msg.compact); return; }
+  if(env.msg.type==="hello"){ mpHostHello(env.from,env.msg.name,env.msg.resume,env.msg.avatar,env.msg.compact,env.msg.weaponKit); return; }
   mpHostHandle(env.msg,env.from);
 }
 /* 客人（中繼）：訂閱廣播+自己的頻道，向房主頻道送 hello */
@@ -31576,7 +31582,7 @@ function mpRelayJoin(code){
   if(auto) mpAutoJoinShow("正在加入房間 "+code+"…","中繼連線中，不用點任何按鈕，連上後會自動進入遊戲。");
   var topics=[mpTopic(code,"all"),mpTopic(code,"to/"+mp.myId),mpTopic(code,"presence")];
   var hello=function(){
-    mpRelayPublish(mpTopic(code,"host"),mpEnvelope({ type:"hello", compact:2, name:mpName(), avatar:myAvatar||null, resume:!!G.multi }));
+    mpRelayPublish(mpTopic(code,"host"),mpEnvelope({ type:"hello", compact:2, weaponKit:1, name:mpName(), avatar:myAvatar||null, resume:!!G.multi }));
   };
   mpRelayConnect(topics,mpGuestRelayMsg,function(){
     hello();
@@ -32097,9 +32103,9 @@ function pcReceive(s,data){
   if(pcSession!==s)return;
   const obj=typeof data==="string"?JSON.parse(data):null;
   if(obj?.challenge){
-    s.auth=JSON.stringify(s.resuming?{resume:obj.challenge,code:mp.roomCode,player:mp.myId,pass:s.pass}:
+    s.auth=JSON.stringify(s.resuming?{resume:obj.challenge,code:mp.roomCode,player:mp.myId,pass:s.pass,weaponKit:1}:
       {join:obj.challenge,pass:s.pass,name:mpName(),code:s.code,avatar:myAvatar,
-       game:homeBattle()?"battle":"hide",battle:homeBattle(),map:homeMapId(),shuffleMap:!s.code&&homeShuffle(),battleMaps:2,chronoMap:1,delta:1,warm:1,profile:playerBook.token()});
+       game:homeBattle()?"battle":"hide",battle:homeBattle(),map:homeMapId(),shuffleMap:!s.code&&homeShuffle(),battleMaps:2,chronoMap:1,weaponKit:1,delta:1,warm:1,profile:playerBook.token()});
     s.link.relay(s.auth);return;
   }
   if(typeof obj?.resumed==="boolean"){
@@ -32240,6 +32246,7 @@ function pcHandleRoomPacket(s,env){
     s.photoRev=m.photoRev;
     if(Number.isSafeInteger(m.preparedThrough))s.preparedThrough=Math.max(s.preparedThrough,m.preparedThrough);
     s.chronoMap=m.chronoMap===1;
+    s.weaponKit=m.weaponKit===1;
     if(Number.isSafeInteger(m.editSeq)){
       s.editSeq=m.editSeq;
       const owner=m.players.some(p=>p.host&&p.id===(m.myId||mp.myId));
@@ -32408,7 +32415,7 @@ function mpTryCreate(code){
     mpAliveSet("✅ 房間 "+code+" 等待朋友加入中（連線正常，請保持畫面開啟）");
     if(mp.keepTimer) clearInterval(mp.keepTimer);
     mp.keepTimer=setInterval(mpHostKeepAlive,4000);
-    mp.players=[{ id:id, name:mpName(), host:true, role:"seeker", avatar:myAvatar||null }];
+    mp.players=[{ id:id, name:mpName(), host:true, weaponKit:1, role:"seeker", avatar:myAvatar||null }];
     mpSetBusy(false);
     mpShowRoomBox();
     renderMpPlayers();
@@ -32513,7 +32520,7 @@ function mpDoJoin(code,prefix){
     var conn=peer.connect(prefix+code,{ reliable:true });
     mp.hostConn=conn;
     conn.on("open",function(){
-      var sayHello=function(){ try{ conn.send({ type:"hello", name:mpName(), avatar:myAvatar||null }); }catch(e){} };
+      var sayHello=function(){ try{ conn.send({ type:"hello", weaponKit:1, name:mpName(), avatar:myAvatar||null }); }catch(e){} };
       sayHello();
       /* hello 若在房主還沒掛好處理器時送出可能遺失：歡迎訊息來之前每 2 秒重送，
          房主端會去重，不會重複加入名單。 */
@@ -32655,10 +32662,17 @@ function mpLobbyBotSeat(){
   if(mp.phase!=="lobby"||mp.players.length!==8)return null;
   return mp.players.filter(p=>p.bot&&!p.host).sort((a,b)=>b.slot-a.slot)[0]||null;
 }
-function mpHostHello(fromId,rawName,resume,rawAvatar,compact){
+// 開局前有舊版就保留原槍。開局後以實際掉落為準，不能因中途換人而改變整局配置。
+function mpWeaponKitReady(){return mp.players.every(p=>p.bot||p.weaponKit===1)}
+function mpWeaponWarning(kit){
+  return kit!==1&&duel?.drops.some(d=>d.k>CLASSIC_GUN_COUNT)?"這局使用新水槍，請重新整理遊戲再加入。":"";
+}
+function mpHostHello(fromId,rawName,resume,rawAvatar,compact,weaponKit){
   if(mp.phase==="end")return;
   mpCatchUpTimer(); /* 重新加入的人拿到的是依實際時間算的剩餘秒數 */
   if(mp.phase==="end")return;
+  const warning=mpWeaponWarning(weaponKit);
+  if(warning){mpDirect(fromId,{type:"reject",reason:warning});return}
       var avatar=mpValidAvatar(rawAvatar)?rawAvatar:null;
       var name=String(rawName||"玩家").slice(0,12);
       var inGame=(mp.phase==="hidePhase"||mp.phase==="seekPhase")&&mp.lastStart;
@@ -32747,8 +32761,10 @@ function mpHostHello(fromId,rawName,resume,rawAvatar,compact){
         if(mp.pcCaptain)member.host=member.id===mp.pcCaptain;
         member.legacy=mp.transport==="relay"&&!compact;
         member.wire=compact===2?2:0;
+        member.weaponKit=weaponKit===1?1:0;
       }
-      mp.conns[fromId]={ peer:fromId, open:true,
+      // PeerJS already owns a real data channel. Only the broker transports need a wrapper.
+      if(mp.transport==="relay"||mp.transport==="central")mp.conns[fromId]={ peer:fromId, open:true,
         send:function(m){ mpDirect(fromId,m); }, close:function(){} };
       if(transferPaint&&inGame){
         var mePl=null; mp.players.forEach(function(pl){ if(pl.id===fromId) mePl=pl; });
@@ -32767,7 +32783,7 @@ function mpHostHello(fromId,rawName,resume,rawAvatar,compact){
           var joinedPl=null; mp.players.forEach(function(pl){ if(pl.id===fromId) joinedPl=pl; });
           mpBroadcast({ type:"joinedMid",
             player:{ id:fromId, name:name, host:false, slot:joinedPl?joinedPl.slot:undefined,
-              role:joinedPl?joinedPl.role:"hider", avatar:avatar, found:wasFound, legacy:joinedPl?.legacy, wire:joinedPl?.wire },
+              role:joinedPl?joinedPl.role:"hider", avatar:avatar, found:wasFound, legacy:joinedPl?.legacy, wire:joinedPl?.wire, weaponKit:joinedPl?.weaponKit },
             seekerIds:(mp.seekerIds||[]).slice(), foundIds:Object.keys(mp.foundIds) },fromId);
           mpBroadcast({ type:"timer", phase:mp.phase, timeLeft:mpCurrentTimeLeft(),
             foundIds:Object.keys(mp.foundIds), seekerId:mp.seekerId,
@@ -32789,7 +32805,7 @@ function mpHostAccept(conn){
   mp.conns[conn.peer]=conn;
   conn.on("data",function(msg){
     if(!msg||!msg.type) return;
-    if(msg.type==="hello"){ mpHostHello(conn.peer,msg.name,false,msg.avatar); return; }
+    if(msg.type==="hello"){ mpHostHello(conn.peer,msg.name,false,msg.avatar,msg.compact,msg.weaponKit); return; }
     mpHostHandle(msg,conn.peer);
   });
   conn.on("close",function(){ mpPlayerLeft(conn.peer); });
@@ -32893,7 +32909,7 @@ function mpBroadcast(msg,exceptId){
     var slim={}; for(var _k in msg) slim[_k]=msg[_k];
     slim.players=msg.players.map(function(pl){
       return { id:pl.id, name:pl.name, host:!!pl.host, bot:!!pl.bot, slot:pl.slot,
-        role:pl.role, style:pl.style, legacy:pl.legacy, wire:pl.wire };
+        role:pl.role, style:pl.style, legacy:pl.legacy, wire:pl.wire, weaponKit:pl.weaponKit };
     });
     msg=slim;
   }
@@ -33386,7 +33402,7 @@ function mpReconcilePlayers(){
   /* 以房主名單為準校正:自己不在名單就補回、名單外舊人物移除、
      每位遠端人物的鬼/人造型跟 seekerId 同步 */
   if(mp.myId!=="~pc"&&mp.myId&&!mp.players.some(function(pl){ return pl.id===mp.myId; })){
-    mp.players.push({ id:mp.myId, name:mpName(), host:!!mp.isHost,
+    mp.players.push({ id:mp.myId, name:mpName(), host:!!mp.isHost, weaponKit:1,
       role:mpIsSeekerId(mp.myId)?"seeker":"hider",
       avatar:myAvatar||null });
   }
@@ -34120,6 +34136,31 @@ const duelWeapons=[
   {name:"星光水槍",range:12,delay:225,speed:25,splash:[0xab5afe,0xffe686,0xffffff],color:0xba82ff,body:0x7026e6,trim:0xffb521,tank:0x26e5ff},
   {name:"鯊魚水槍",range:12,delay:185,speed:28,splash:[0x00ebd9,0x006aa5,0xffffff],color:0x00e9d7,body:0x008eac,trim:0x072354,tank:0x15f1d7}
 ];
+// 1–7 保留原來的輪替順序。以下槍號只用於新版對戰，連線端只需傳送槍號和方向。
+const CLASSIC_GUN_COUNT=duelWeapons.length-1;
+const GUN={ICE:8,ARC:9,BUBBLE:10,SPREAD:11,SNIPE:12,BOUNCE:13,ROCKET:14,RAINBOW:15,HEAL:16,PRESSURE:17};
+duelWeapons.push(
+  {name:"冰凍水槍",tip:"連中兩發，減速 2 秒",range:13,delay:355,speed:21,damage:1,sound:5,tone:1.23,
+    body:0x2473ea,trim:0x123c88,tank:0x9fffff,color:0x62dfff,splash:[0x48eeff,0x9fffff,0xffffff]},
+  {name:"閃電水槍",tip:"電弧再擊中附近兩名敵人",range:12,delay:580,speed:34,damage:2,sound:3,tone:1.21,
+    body:0x30245f,trim:0xffb600,tank:0x965bf8,color:0xffd62a,splash:[0xffdc00,0xb364ff,0xffffff]},
+  {name:"泡泡禁錮槍",tip:"困住對手 1.5 秒，短時間內不會再被困",range:10,delay:740,speed:12,damage:2,sound:1,tone:.78,
+    body:0x9542c1,trim:0x511779,tank:0xff9bd8,color:0xff9edd,splash:[0xff7fe4,0x81f3ff,0xffffff]},
+  {name:"散彈水槍",tip:"一次 5 發，貼近打最痛",range:8,delay:830,speed:23,damage:1,sound:7,tone:.72,
+    body:0xf4471b,trim:0x392644,tank:0xffb619,color:0xff7928,splash:[0xff7d20,0xffdc58,0xffffff]},
+  {name:"狙擊水槍",tip:"射程 32 公尺，命中扣 6 滴",range:32,delay:1450,speed:68,damage:6,sound:6,tone:.72,
+    body:0x173051,trim:0x1eb3c7,tank:0xff4f60,color:0x38b4eb,splash:[0x18dfff,0xff5264,0xffffff]},
+  {name:"彈跳水槍",tip:"水彈撞牆最多反彈兩次",range:22,delay:490,speed:21,damage:2,sound:4,tone:1.16,
+    body:0x54ef68,trim:0x202764,tank:0xfff320,color:0x9cff4c,splash:[0x9aff33,0x42d4ff,0xffffff]},
+  {name:"火箭水砲",tip:"爆炸半徑 2.4 公尺，直擊扣 5 滴",range:16,delay:1350,speed:13,damage:5,sound:2,tone:.64,
+    body:0xd72145,trim:0x242c4e,tank:0xffd053,color:0xff513e,splash:[0xff402a,0xffe868,0xffffff]},
+  {name:"彩虹水槍",tip:"讓對手留下 4 秒彩虹足跡",range:13,delay:240,speed:24,damage:1,sound:5,tone:1.1,
+    body:0x5a35bf,trim:0x301760,tank:0xff85c8,color:0xf07cff,splash:[0xff4d98,0xffe624,0xffffff]},
+  {name:"治療水槍",tip:"射隊友補 2 滴，射敵人扣 1 滴",range:14,delay:380,speed:23,damage:1,sound:1,tone:1.33,
+    body:0x10c79b,trim:0x075972,tank:0xff507d,color:0x3dffc9,splash:[0x37ffbc,0xff91c7,0xffffff]},
+  {name:"高壓水柱",tip:"持續擊退，能把對手推下高台",range:6,delay:190,speed:32,damage:1,sound:7,tone:.86,
+    body:0xffad0c,trim:0x173964,tank:0x4fddff,color:0x31daff,splash:[0x239dff,0x80f8ff,0xffffff]}
+);
 // 優先讓輸入和畫面更新。閒置時每批只處理少量素材，不延長開局倒數。
 let assetJob=null,mapStage=null;
 function stopAssetSlices(){
@@ -34172,7 +34213,7 @@ function queueGameAssets(key,steps,valid){
 }
 document.addEventListener("visibilitychange",()=>assetJob?.resume());
 function* sharedAssetSteps(battle){
-  for(let k=1;k<duelWeapons.length;k++){
+  for(let k=1;k<=(battle?duelWeapons.length-1:CLASSIC_GUN_COUNT);k++){
     const w=duelWeapons[k];
     if(!w.model){w.model=drawWaterGun(k,false);yield}
     if(!w.jet){waterMesh(k);yield}
@@ -34392,18 +34433,55 @@ function drawWaterGun(k,icon){
     if(icon){casing(c,x,y-r,len,r*2,r,1);return}
     add(new THREE.CylinderGeometry(r,r,len,16).rotateX(Math.PI/2).translate(0,54-y,x+len/2-26),c);
   }
+  function dial(c,x,y,r,d){
+    if(icon){oval(c,x,y,r,r,d);return}
+    add(new THREE.CylinderGeometry(r,r,2*d,18).rotateZ(Math.PI/2).translate(0,54-y,x-26),c);
+  }
   // 扳機護圈、傾斜握把與防滑握紋。
   plate(trim,[[30,53],[43,53],[49,46],[49,39],[45,39],[45,45],[41,49],[30,49]],3);
   plate(body,[[34,40],[39,40],[37,45],[39,47],[35,47]],3.6);
   plate(trim,[[21,39],[35,39],[29,65],[16,65]],6,1);
   for(const y of [48,53,58])plate(body,[[22-(y-48)*.2,y],[30-(y-48)*.2,y],[29-(y-48)*.2,y+2],[21-(y-48)*.2,y+2]],-6.1);
   casing(body,14,62,18,6,7,1.5);
-  barrel(trim,56,17,7);
-  barrel(white,65,4,8);
-  barrel(k===2||k===5?trim:body,70,8,10);
-  barrel(k===7?tank:trim,77,2.7,7.8);
-  barrel(ink,79.7,.3,4);
-  if(!icon){
+  if(k===11){
+    // 上下雙管，中間的出水口仍對齊原本的彈道。
+    for(const y of [24,38]){
+      barrel(trim,48,29,5.8,y);
+      barrel(tank,64,4,6.4,y);
+      barrel(body,71,8,6.5,y);
+      barrel(ink,79,1,4.5,y);
+    }
+  }else if(k===12){
+    barrel(body,35,43,3.8);
+    barrel(trim,46,6,6);
+    barrel(ink,67,12.4,6);
+    barrel(trim,72,3,6.4);
+    barrel(tank,79.4,.6,4.8);
+  }else if(k===14){
+    barrel(trim,45,28,13);
+    barrel(white,63,4,13.4);
+    barrel(body,69,9,15);
+    barrel(trim,78,1.7,12);
+    barrel(tank,79.7,.3,8);
+  }else if(k>=8){
+    const r=k===10?13:k===17?11:9;
+    barrel(trim,47,30,7);
+    for(const x of [57,62,67])barrel(k===9?trim:tank,x,2.8,8.3);
+    barrel(k===10?body:trim,70,7,r);
+    barrel(k===9?tank:white,74,2,r+.3);
+    barrel(k===9?trim:tank,77,2.6,r-2);
+    if(!icon){
+      barrel(ink,79.6,.25,r-3.5);
+      barrel(tank,79.85,.15,r-5);
+    }
+  }else{
+    barrel(trim,56,17,7);
+    barrel(white,65,4,8);
+    barrel(k===2||k===5?trim:body,70,8,10);
+    barrel(k===7?tank:trim,77,2.7,7.8);
+    barrel(ink,79.7,.3,4);
+  }
+  if(!icon&&k<=7){
     // 雙色槍口、軟墊防滑環與準星。槍口的最前端仍在 x=80。
     barrel(white,79.72,.1,6.25);
     barrel(tank,79.85,.08,5);
@@ -34474,7 +34552,7 @@ function drawWaterGun(k,icon){
     });
     plate(trim,star,10.7);
     plate(white,star.map(([x,y])=>[42+(x-42)*.57,29+(y-29)*.57]),-11);
-  }else{
+  }else if(k===7){
     plate(trim,[[25,22],[18,3],[33,9],[43,23]],4,.9);
     plate(body,[[7,14],[23,26],[21,36],[7,42],[10,30]],5,.8);
     casing(body,14,18,49,26,11,7);
@@ -34485,6 +34563,119 @@ function drawWaterGun(k,icon){
     oval(ink,46.5,25,1.9,2.3,-11.4);
     oval(white,46,24.3,.75,.75,-11.55);
     casing(tank,27,40,29,5,7,2);
+  }else if(k===8){
+    // 冰晶水箱和六角雪花。
+    for(const [x,y] of [[13,9],[29,2],[45,7]]){
+      plate(0x32bdeb,[[x-4,25],[x-8,y+7],[x-3,y],[x+4,y+5],[x+7,24]],6);
+      plate(tank,[[x-4,22],[x-8,y+7],[x-3,y],[x,22]],-6.2);
+      plate(white,[[x-8,y+7],[x-3,y],[x+4,y+5],[x-2,y+9]],-6.4);
+    }
+    casing(body,7,18,54,26,10,4);
+    for(const x of [12,49])plate(tank,[[x,23],[x+6,23],[x+1,38],[x-2,34]],-10.15);
+    dial(trim,33,30,14,10.7);
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI/3;
+      plate(white,[[-1,1],[-1,6],[-4,7],[-3,9],[-1,8],[-1,12],[1,12],[1,8],[3,9],[4,7],[1,6],[1,1]].map(
+        ([x,y])=>[33+x*Math.cos(a)-y*Math.sin(a),30+x*Math.sin(a)+y*Math.cos(a)]),-10.9);
+    }
+    oval(tank,33,30,3.7,3.7,-11.1);
+  }else if(k===9){
+    // 電容器與金色閃電。
+    barrel(body,6,44,6,14);
+    for(const x of [9,16,38,45])barrel(trim,x,3,7,14);
+    casing(body,6,19,53,25,10,5);
+    for(const x of [11,43])plate(tank,[[x,24],[x+12,24],[x+8,38],[x-1,38]],-10.2);
+    const bolt=[[33,7],[49,7],[36,23],[49,23],[23,46],[29,30],[16,30]];
+    plate(trim,bolt,10.6);
+    plate(0xfff259,bolt.map(([x,y])=>[33+(x-33)*.78,25+(y-25)*.78]),-10.8);
+    plate(white,[[34,10],[42,10],[25,25]],-11);
+  }else if(k===10){
+    // 珍珠水箱、弧形高光及漂浮氣泡。
+    casing(body,13,21,49,23,10,6);
+    dial(trim,22,23,19,11);
+    dial(tank,22,22,17,11.6);
+    plate(0x81f3ff,[[8,24],[17,30],[29,30],[36,23],[33,32],[26,37],[17,37],[11,33]],-11.8);
+    oval(white,16,15,4.6,4.6,-12);
+    oval(white,24,12,1.8,1.8,-12);
+    for(const [x,y,r] of [[46,15,7],[54,30,5],[43,35,3]]){
+      if(y<20)dial(white,x,y,r,5);
+      else oval(white,x,y,r,r,-10.3);
+      oval(y<20?0x81f3ff:tank,x,y,r*.7,r*.7,y<20?-5.2:-10.5);
+    }
+  }else if(k===11){
+    // 橘紅短身及雙箭頭，五個壓力孔對應五顆散彈。
+    casing(trim,6,15,48,30,10,5);
+    casing(body,10,13,48,29,11,5);
+    for(const x of [15,27])plate(x===15?tank:white,[[x,18],[x+6,18],[x+14,27],[x+6,37],[x,37],[x+8,27]],-11.25);
+    for(const x of [44,50])plate(trim,[[x,17],[x+3,17],[x+3,38],[x,38]],-11.3);
+    casing(trim,12,7,33,9,7,2);
+    for(let i=0;i<5;i++)oval(tank,16+i*6,11,1.7,2,-7.2);
+  }else if(k===12){
+    // 瞄準鏡、紅色鏡片與側邊的十字準星。
+    plate(body,[[3,23],[20,26],[20,36],[5,44],[2,42]],6);
+    casing(trim,2,21,5,24,7,1.5);
+    casing(body,12,20,34,24,9,5);
+    casing(ink,24,12,11,12,4,1);
+    barrel(trim,14,37,5,11);
+    for(const x of [13,43])barrel(body,x,10,8,11);
+    barrel(tank,52,3,6,11);
+    oval(trim,28,32,10,10,-9.2);
+    oval(ink,28,32,8,8,-9.4);
+    plate(white,[[16,31],[40,31],[40,33],[16,33]],-9.6);
+    plate(white,[[27,20],[29,20],[29,44],[27,44]],-9.8);
+    oval(tank,28,32,3,3,-10);
+  }else if(k===13){
+    // 橡膠球形水箱，側面標示反彈軌跡。
+    for(const [x,y,r] of [[16,20,13],[40,14,12]]){
+      dial(trim,x,y,r,6);
+      oval(body,x,y,r-2,r-2,10);
+      oval(white,x-3,y-4,3,2,-10.1);
+    }
+    casing(body,10,20,50,24,10,6);
+    casing(trim,13,23,44,18,10.5,5);
+    plate(tank,[[17,34],[27,25],[37,34],[47,25],[52,29],[48,29],[37,39],[27,30],[19,38]],-10.8);
+    oval(white,49,29,4,4,-11);
+    for(const y of [20,41])barrel(tank,55,8,2.3,y);
+  }else if(k===14){
+    // 砲筒與小火箭尾翼。
+    plate(body,[[5,6],[18,10],[29,24],[28,38],[11,46],[6,45],[12,31]],5,.8);
+    barrel(trim,6,51,13.7);
+    barrel(body,14,45,14);
+    barrel(tank,12,5,14.5);
+    barrel(white,47,8,14.7);
+    plate(trim,[[28,19],[20,6],[33,9],[44,19]],4,.8);
+    plate(tank,[[22,23],[44,31],[22,39],[26,31]],-14.2);
+    plate(white,[[29,27],[39,31],[29,35]],-14.45);
+  }else if(k===15){
+    // 同心拱橋與雲朵，背面也看得到彩虹。
+    [0xff435c,0xffa11c,0xffec58,0x46eb94,0x51caff,0xb764ef].forEach((c,i)=>{
+      const arc=(r,n)=>[30+r*Math.cos(n*Math.PI/12),28-r*Math.sin(n*Math.PI/12)];
+      const ring=Array.from({length:13},(_,j)=>arc(26-i*3.5,j));
+      for(let j=12;j>=0;j--)ring.push(arc(22.5-i*3.5,j));
+      plate(c,ring,5);
+    });
+    casing(body,8,24,52,20,10,5);
+    for(const [x,y,r] of [[8,29,6],[16,25,9],[24,29,6],[50,27,8],[57,30,6]])oval(white,x,y,r,r,10.3);
+    plate(0xffec58,[[37,23],[40,29],[46,32],[40,34],[37,41],[34,34],[28,32],[34,29]],-10.6);
+  }else if(k===16){
+    // 急救箱造型。
+    casing(trim,16,7,31,15,5,3);
+    casing(0xb8fff4,21,11,21,7,5.3,2);
+    casing(body,6,15,53,30,10,6);
+    for(const x of [11,50])plate(white,[[x,21],[x+4,21],[x+4,39],[x,39]],-10.2);
+    oval(white,32,30,13,13,-10.2);
+    plate(tank,[[29,20],[35,20],[35,27],[42,27],[42,33],[35,33],[35,40],[29,40],[29,33],[22,33],[22,27],[29,27]],-10.4);
+  }else if(k===17){
+    // 高壓表、斜紋水泵與藍色管線。
+    barrel(tank,8,47,6,16);
+    for(const x of [8,41,49])barrel(trim,x,5,7.5,16);
+    casing(body,6,21,54,24,10,4);
+    for(const x of [39,47,55])plate(trim,[[x,25],[x+3,25],[x-3,41],[x-7,41]],-10.2);
+    dial(trim,20,23,16,11);
+    oval(white,20,23,13,13,-11.3);
+    plate(0xff4639,[[22,12],[28,15],[31,21],[26,21],[25,18],[21,16]],-11.5);
+    plate(trim,[[18,21],[28,15],[22,25]],-11.7);
+    oval(trim,20,23,3.5,3.5,-11.9);
   }
   if(icon)return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 82 70" aria-hidden="true">'+svg.join("")+'</svg>';
   // 從角色身後可以看到小型水壓錶。保留動物造型尾部的輪廓。
@@ -34532,6 +34723,24 @@ function duelDrops(pool,occupied,anchors){
     if(!best)best=pool.find(pt=>occupied.every(q=>dist(pt,q)>=.65)&&spots.every(q=>dist(pt,q)>=.8));
     if(!best)break;
     spots.push(best);
+  }
+  // 兩翼交錯放置十把特殊槍。只用可走到的格點，並為原版客戶端保留舊配置。
+  if(mp.soloBattle||mpWeaponKitReady()){
+    const side=Math.random()<.5?-1:1;
+    for(let k=GUN.ICE;k<=GUN.PRESSURE;k++){
+      const row=Math.floor((k-GUN.ICE)/2),sign=k%2?side:-side;
+      const tx=(row-2)*ROOM.x*.37*sign,tz=(row%2?.48:.30)*ROOM.z*sign;
+      let best,score=Infinity;
+      for(const gap of [1.6,1.1,.78]){
+        for(const pt of candidates){
+          const cost=(pt[0]-tx)**2+(pt[1]-tz)**2;
+          if(cost>=score||spots.some(q=>(q[0]-pt[0])**2+(q[1]-pt[1])**2<gap*gap))continue;
+          best=pt;score=cost;
+        }
+        if(best)break;
+      }
+      if(best){spots.push(best);guns.push(k)}
+    }
   }
   return spots.map(([x,z],i)=>({x,z,y:supportHeight(x,z,.22),k:guns[i],until:0}));
 }
@@ -34883,7 +35092,10 @@ function buffLeft(id,k,now=mpHostNow()){
   return Math.max(0,Math.max(duel?.buffs[id]?.[k]||0,preview?.end||0)-now);
 }
 function concealed(id){return buffLeft(id,3)>0}
-function speedBoost(id){return buffLeft(id,1)>0?1.5:1}
+function speedBoost(id){
+  const ice=(duel.buffs[id]?.[ICE_SLOT]||0)>mpHostNow();
+  return (buffLeft(id,1)>0?1.5:1)*(ice?.48:1);
+}
 function supplyEligible(id,k,now){
   if(k===4)return duel.hp[id]<DUEL_HP;
   if(k===5)return grenadeLeft(id)<GRENADE_STOCK;
@@ -35068,7 +35280,10 @@ function duelGearTick(){
     const hand=kid.hand,confirmed=duel.gear[id]||1;
     if(self&&duel.localGun!==confirmed){
       duel.localGun=confirmed;
-      if(confirmed!==1)showToast("撿到"+duelWeapons[confirmed].name+"！",1000);
+      if(confirmed!==1){
+        const gun=duelWeapons[confirmed];
+        showToast(gun.tip?gun.name+" · "+gun.tip:"撿到"+gun.name+"！",gun.tip?1750:1000);
+      }
       if(confirmed!==1&&duelReady()&&duel.hp[id]&&!G.mpFound)MatchNarration.say("weapon");
     }
     equipDuelHand(hand,self?duelShownGun():confirmed);
@@ -35078,16 +35293,174 @@ function duelGearTick(){
     hand.gear.position.z=-kick*.06;
   }
 }
+// 對戰命中特效只在本機繪製。冰晶、電弧、水花和足跡共用兩個繪製批次。
+function weaponArt(){
+  if(duel.weaponArt)return duel.weaponArt;
+  function batch(geometry){
+    const normal=geometry.attributes.normal,shades=[];
+    for(let i=0;i<normal.count;i++){
+      const l=.79+.21*normal.getY(i)-.13*normal.getX(i);
+      shades.push(l*l,l,.45+.55*l);
+    }
+    geometry.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
+    const m=new THREE.InstancedMesh(geometry,new THREE.MeshBasicMaterial({toneMapped:false,vertexColors:true}),320);
+    m.count=0;m.frustumCulled=false;m.visible=false;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(m);
+    return m;
+  }
+  const facet=batch(new THREE.OctahedronGeometry(1)),drop=batch(new THREE.SphereGeometry(1,6,4));
+  return duel.weaponArt={facet,drop,events:[],members:new Map(),part:new THREE.Object3D(),
+    tint:new THREE.Color(),delta:new THREE.Vector3(),up:new THREE.Vector3(0,1,0)};
+}
+function weaponBubble(art){
+  // 粉紫虹彩薄膜，與無敵盾的藍色外殼區分。
+  if(!art.shell)art.shell=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:`varying vec3 n,v;
+      void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;
+        v=-p.xyz;gl_Position=projectionMatrix*p;}`,
+    fragmentShader:`varying vec3 n,v;
+      void main(){
+        vec3 a=normalize(n);float edge=1.-max(0.,dot(a,normalize(v)));
+        vec3 c=mix(vec3(.28,.91,1.),vec3(1.,.36,.8),.5+.5*sin(5.*a.y+2.*a.x+3.*edge));
+        float gloss=smoothstep(.96,.995,dot(a,normalize(vec3(-.52,.62,.48))))+
+          smoothstep(.989,.998,dot(a,normalize(vec3(-.8,.25,.47))));
+        float rim=smoothstep(.52,.85,edge);
+        gl_FragColor=vec4(mix(c,vec3(1.),max(gloss,rim)),min(.97,.12+.8*edge*edge+gloss));}`
+  }));
+  const mesh=art.shell.clone();mesh.renderOrder=4;scene.add(mesh);return mesh;
+}
+function weaponFlash(k,victim,point,targets=[]){
+  if(!duel||mp.isHost&&mp.transport==="central"||!point)return;
+  const events=weaponArt().events;
+  if(events.length>=20)events.shift();
+  events.push({k,victim,p:new THREE.Vector3().copy(point),targets,born:performance.now()});
+}
+function weaponFxTick(dt){
+  if(!duel||mp.isHost&&mp.transport==="central")return;
+  const now=mpHostNow(),clock=performance.now(),play=G.phase==="seekPhase";
+  const active=e=>e&&(e[4]>now||e[5]>now||e[6]>now);
+  if(!duel.weaponArt&&!mp.players.some(({id})=>active(duel.buffs[id])))return;
+  const art=weaponArt(),{facet,drop,part,tint,up,delta,events,members}=art;
+  facet.count=drop.count=0;
+  function stamp(mesh,x,y,z,w,h,d,color){
+    if(mesh.count>=mesh.instanceMatrix.count)return;
+    part.position.set(x,y,z);part.scale.set(w,h,d);part.updateMatrix();
+    mesh.setMatrixAt(mesh.count,part.matrix);mesh.setColorAt(mesh.count++,tint.setHex(color));
+  }
+  function visible(id){
+    if(!play||!duel.hp[id]||concealed(id)&&!duelTeammate(id))return;
+    const g=(id===mp.myId?player:mp.remotes[id]?.kid)?.group;
+    if(g?.visible)return g.position;
+  }
+  for(const m of members.values())if(m.shell)m.shell.visible=false;
+  for(const {id} of mp.players){
+    const e=duel.buffs[id],m=members.get(id),p=active(e)&&visible(id);
+    if(!p){if(m)m.steps.length=0;continue}
+    const state=m||{steps:[],step:0};
+    if(!m)members.set(id,state);
+    if(e[5]>now){
+      const obj=state.shell??=weaponBubble(art),s=.34+.012*Math.sin(clock*.013);
+      obj.visible=true;obj.position.copy(p);obj.position.y+=.25;obj.scale.set(s,.7-s,s);
+    }
+    if(e[4]>now){
+      for(let i=0;i<9;i++){
+        const a=i*Math.PI*2/9,h=.105+.035*Math.sin(i*2.4+clock*.006);
+        part.rotation.set(0,a,.35,"YXZ");
+        stamp(facet,p.x-.19*Math.cos(a),p.y+h*.67,p.z+.19*Math.sin(a),.065,h,.068,
+          i%3===0?0xe5ffff:i%3===1?0x20bcff:0x98f8ff);
+      }
+    }
+    const steps=state.steps;
+    if(!(e[6]>now)){steps.length=0;continue}
+    const last=steps.at(-1),x=p.x,z=p.z;
+    if(!last||clock-last.born>80&&Math.hypot(x-last.x,z-last.z)>.16){
+      const a=last?Math.atan2(x-last.x,z-last.z):0;
+      if(steps.length>=14)steps.shift();
+      steps.push({x,y:p.y+.018,z,a,born:clock,i:state.step++});
+    }
+    for(const s of steps){
+      const scale=Math.min(1,(1150+s.born-clock)/420);if(scale<=0)continue;
+      const c=[0xff3161,0xff9028,0xffd928,0x32ed83,0x00cdff,0x7551ff,0xff53dc][s.i%7];
+      const side=s.i%2?.049:-.049,dx=Math.sin(s.a),dz=Math.cos(s.a);
+      part.rotation.set(0,s.a,0);
+      for(const offset of [-.045,.035])stamp(drop,s.x+side*dz+offset*dx,s.y,s.z-side*dx+offset*dz,
+        .049*scale,.011,(offset<0?.032:.056)*scale,c);
+    }
+  }
+  for(let i=events.length-1;i>=0;i--){
+    const {k,victim,p,targets,born}=events[i],u=(clock-born)/(k===9?205:k===14?460:610);
+    if(u>=1||!play){events.splice(i,1);continue}
+    if(k===9){
+      if(victim&&!visible(victim))continue;
+      for(const id of targets){
+        const q=visible(id);if(!q)continue;
+        let x=p.x,y=p.y,z=p.z;
+        for(let n=1;n<=7;n++){
+          const f=n/7,h=n===7?0:n%2?.1:-.1;
+          const a=p.x+(q.x-p.x)*f+h*.49,b=p.y+(q.y+SHOT_Y-p.y)*f+h,d=p.z+(q.z-p.z)*f-h*.54;
+          delta.set(a-x,b-y,d-z);
+          const w=.021*(1-u*u),length=delta.length()*.5;
+          part.quaternion.setFromUnitVectors(up,delta.normalize());
+          stamp(drop,(x+a)/2,(y+b)/2,(z+d)/2,w,length+.022,w,n%2?0xffdb1a:0xffffeb);
+          x=a;y=b;z=d;
+        }
+      }
+    }else if(k===14){
+      const radius=2.4*(1-(1-u)**3);
+      // 水砲先在撞擊點炸開，再向外推進，光圈半徑和傷害範圍相同。
+      const core=.46*Math.max(0,1-1.7*u);
+      if(core>0){
+        part.quaternion.identity();
+        for(let n=0;n<6;n++){
+          const angle=n*2.4;
+          stamp(drop,p.x+core*Math.cos(angle),p.y+.16+.17*(n%3),p.z+core*Math.sin(angle),
+            core,core*1.14,core,n%2?0xff7625:0xffcc24);
+        }
+        stamp(drop,p.x,p.y+.2,p.z,core*1.58,core*1.65,core*1.58,0xfff5ad);
+      }
+      for(let n=0;n<24;n++){
+        const a=n*Math.PI/12,w=.042*(1-u*u);
+        part.rotation.set(0,a,0);
+        stamp(drop,p.x+Math.sin(a)*radius,p.y,p.z+Math.cos(a)*radius,radius*.15,w,w,n%2?0xffa32c:0xfff091);
+        if(n%2)continue;
+        const r=radius*(.26+.11*(n%5)),h=u*(1-u)*(1.1+.52*(n%7));
+        part.rotation.set(.92,a,0,"YXZ");
+        stamp(drop,p.x+Math.sin(a)*r,p.y+h,p.z+Math.cos(a)*r,w*2,w*5,w*2,n%4?0x30dfff:0xceffff);
+      }
+    }else if(k===16){
+      const q=visible(victim);if(!q)continue;
+      part.quaternion.copy(camera.quaternion);
+      for(let n=0;n<3;n++){
+        const a=n*2.1+u,x=q.x+.23*Math.cos(a),z=q.z+.23*Math.sin(a);
+        const y=q.y+.18+.4*u+.07*n,w=.062*(1-u*u);
+        for(const vertical of [true,false])stamp(drop,x,y,z,vertical?w*.34:w,vertical?w:w*.34,w*.23,0x23ff9e);
+      }
+    }
+  }
+  for(const mesh of [facet,drop]){
+    mesh.visible=mesh.count>0;
+    if(mesh.visible)mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
+  }
+}
+function weaponFxClear(){
+  const art=duel?.weaponArt;if(!art)return;
+  for(const m of art.members.values())m.shell?.removeFromParent();
+  for(const mesh of [art.shell,art.facet,art.drop])if(mesh){
+    mesh.removeFromParent();mesh.dispose?.();mesh.geometry.dispose();mesh.material.dispose();
+  }
+  duel.weaponArt=null;
+}
 function duelCleanup(){
   if(!duel)return;
-  clearPowerArt();hideBattleRadar();
+  weaponFxClear();clearPowerArt();hideBattleRadar();
   $("headHp").replaceChildren();$("headHp").hidden=true;
   $("hud").classList.remove("battleOut");
   grenadeButton.hidden=true;resetWaterAim();clearGrenades();
   if(duel.crowded)applyRenderBudget(false);
   document.body.classList.remove("preparing");for(let j of duel.jets)removeJet(j);
   waterRelease();
-  $("crosshair").classList.remove("waterAim","onTarget","confirmed","focused");
+  $("crosshair").classList.remove("waterAim","onTarget","confirmed","focused","healing");
   const action=$("btnAction");
   delete action.dataset.water;action.removeAttribute("aria-label");action.textContent="發射";
   for(let group of duel.models){
@@ -35427,7 +35800,7 @@ function waterMesh(k){
   const gun=duelWeapons[k];
   if(gun.jet)return gun.jet.clone();
   const [main,accent,white]=gun.splash;
-  const geo=new THREE.SphereGeometry(1,8,5).toNonIndexed();
+  const geo=new THREE.SphereGeometry(1,k<8?8:6,k<8?5:4).toNonIndexed();
   const pos=[],rgb=[],p=geo.attributes.position;
   function drop(x,y,z,r,length,c){
     const color=new THREE.Color(c);
@@ -35436,7 +35809,20 @@ function waterMesh(k){
       rgb.push(color.r,color.g,color.b);
     }
   }
-  drop(0,0,0,.066,.096,main);
+  // 斜線、折線和十字也併進水彈模板，不為每一段建立額外的繪製物件。
+  function streak(a,b,r,c){
+    const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),axis=end.clone().sub(start);
+    const tube=new THREE.CylinderGeometry(r,r,axis.length(),5).toNonIndexed();
+    tube.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),axis.normalize()));
+    tube.translate(...start.lerp(end,.5).toArray());
+    const {position}=tube.attributes,color=new THREE.Color(c);
+    for(let i=0;i<position.count;i++){
+      pos.push(position.getX(i),position.getY(i),position.getZ(i));
+      rgb.push(color.r,color.g,color.b);
+    }
+    tube.dispose();
+  }
+  drop(0,0,0,k===11?.047:.066,.096,main);
   drop(-.024,.03,.018,.024,.049,white);
   switch(k){
     case 1: // 泡泡，大小交錯的藍色水珠
@@ -35477,6 +35863,66 @@ function waterMesh(k){
       drop(0,0,-.52,.048,.6,main);
       for(let i=1;i<=4;i++)for(const d of [-1,1])
         drop(d*i*.026,0,-.12*i,.031-i*.003,.109,accent);
+      break;
+    case 8: // 冰柱
+      drop(0,0,-.33,.057,.41,accent);
+      for(let i=0;i<4;i++){
+        const x=Math.sin(i*Math.PI/2)*.1,y=Math.cos(i*Math.PI/2)*.1;
+        streak([0,0,-.09],[x,y,-.33],.027,i%2?white:main);
+        drop(x,y,-.46,.023,.125,accent);
+      }
+      break;
+    case 9: { // 金紫色電弧
+      const arc=[[0,0,0],[.05,.08,-.23],[-.04,-.06,-.35],[.04,.04,-.57],[0,0,-.88]];
+      for(let i=1;i<arc.length;i++)streak(arc[i-1],arc[i],.034,main);
+      streak([0,0,-.36],[-.14,.12,-.61],.017,accent);
+      streak([0,0,-.57],[.09,-.08,-.74],.019,white);
+      break;
+    }
+    case 10: // 珍珠泡泡
+      drop(0,0,-.075,.132,.13,main);
+      drop(-.058,.066,-.134,.048,.043,white);
+      drop(.038,-.073,-.11,.066,.08,accent);
+      for(let i=1;i<=3;i++)drop(.057*Math.sin(i*3.5),.077*Math.cos(i*3),-.205*i-.11,.086-i*.016,.085-i*.015,i%2?accent:main);
+      break;
+    case 11: // 五顆小水彈各有短尾跡
+      drop(0,0,-.17,.033,.18,accent);
+      break;
+    case 12: // 狙擊曳光
+      drop(0,0,0,.052,.124,accent);
+      streak([0,0,0],[0,0,-.87],.021,main);
+      for(const z of [-.15,-.26])drop(0,0,z,.051,.027,white);
+      break;
+    case 13: // 橡膠彈與環紋
+      drop(0,0,-.05,.094,.096,main);
+      drop(0,0,-.05,.104,.034,accent);
+      drop(-.04,.059,-.02,.028,.04,white);
+      for(let i=1;i<=4;i++)drop(0,0,-.16*i-.08,.085-i*.013,.043,i%2?main:accent);
+      break;
+    case 14: // 小火箭
+      drop(0,0,-.105,.102,.182,main);
+      drop(0,0,-.2,.102,.06,white);
+      for(const x of [-.11,.11])streak([0,0,-.1],[x,0,-.32],.043,main);
+      drop(0,0,-.45,.077,.22,accent);
+      drop(0,0,-.76,.04,.104,main);
+      break;
+    case 15: // 五彩飄帶
+      [main,accent,0x4dff77,0x39d8ff,0x9b5bff].forEach((c,i)=>{
+        const y=(i-2)*.043;
+        streak([0,0,0],[y*.7,y,-.83],.026,c);
+      });
+      break;
+    case 16: // 治療十字
+      drop(0,0,-.4,.052,.42,main);
+      for(const z of [-.22,-.59]){
+        streak([-.108,0,z],[.108,0,z],.035,accent);
+        streak([0,-.108,z],[0,.108,z],.035,accent);
+      }
+      break;
+    case 17: // 高壓水柱
+      streak([0,0,.015],[0,0,-2.34],.071,main);
+      for(const d of [-1,1])streak([0,d*.046,-.04],[d*.068,d*.03,-2.3],.033,accent);
+      for(let i=1;i<=4;i++)drop(0,0,-i*.54,.09,.063,white);
       break;
   }
   const shape=new THREE.BufferGeometry();
@@ -35520,6 +35966,8 @@ function showBattleRules(container){
     "回復 10 滴血",
     "一次補滿至 "+GRENADE_STOCK+" 顆"
   ];
+  const guide=duelWeapons.slice(CLASSIC_GUN_COUNT+1).map((gun,i)=>
+    '<li>'+gunBadge(i+CLASSIC_GUN_COUNT+1)+'<div><b>'+gun.name+'</b>　'+gun.range+' m<br>'+gun.tip+'</div></li>').join("");
   const powers=powerText.map((text,i)=>"<dt>"+POWER_NAMES[i]+"</dt><dd>"+text+"</dd>").join("");
   container.innerHTML=`<article class="gameBrief" data-rules="battle" aria-label="對戰玩法">
     <header class="gameGoal"><b><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5M12 14v4m-4 3h8l-1-3H9z"/></svg>${DUEL_MS/60000} 分鐘</b><span>擊殺數多的隊伍獲勝</span></header>
@@ -35529,11 +35977,16 @@ function showBattleRules(container){
       <dt>重生</dt><dd>正規賽陣亡 ${DUEL_RESPAWN_MS/1000} 秒後滿血重生</dd>
       <dt>延長賽</dt><dd>平手加賽 ${DUEL_OT_MS/60000} 分鐘，陣亡不再復活</dd>
     </dl>
+    <details class="gunGuide">
+      <summary>10 把特殊水槍 · 走過就換槍</summary>
+      <p>綠色準心能幫隊友補血，紅色準心可以攻擊敵人。多人房需要伺服器和全員支援新版。</p>
+      <ul>${guide}</ul>
+    </details>
     <details>
       <summary>道具與詳細規則</summary>
       <dl>
         <dt>開局</dt><dd>倒數 ${DUEL_PREP_MS/1000} 秒，鬼隊在北，人隊在南。</dd>
-        <dt>血量</dt><dd>每人 ${DUEL_HP} 滴血，水槍每發扣 1 滴。</dd>
+        <dt>血量</dt><dd>每人 ${DUEL_HP} 滴血，一般水槍每發扣 1 滴，特殊水槍依槍種計算。</dd>
         <dt>手榴彈</dt><dd>每條命有 ${GRENADE_STOCK} 顆，落地 ${GRENADE_FUSE/1000} 秒後爆炸。</dd>
         <dt>爆炸</dt><dd>中心扣 ${grenadeDamage(0)} 滴血，${GRENADE_RADIUS} 公尺內越遠傷害越低。不會炸傷自己或隊友。</dd>
         <dt>重生</dt><dd>回到出生點，滿血並無敵 ${DUEL_SHIELD_MS/1000} 秒。</dd>
@@ -36150,11 +36603,25 @@ function waterRange(origin,dir,limit,obstacles=MESH_COLLIDERS,precise=false,cont
     }
   }
   if(contact)contact.surface=nearest?waterSurface(nearest):null;
+  if(contact?.reflect&&limit>.002){
+    // 取水彈真正碰到的箱面或場地邊界，沿法線反射。
+    const pt=ray.at(limit,hit);
+    let distance=.001;
+    for(const axis of ["x","y","z"]){
+      const lo=nearest?nearest["min"+axis.toUpperCase()]:axis==="y"?0:-ROOM[axis];
+      const hi=nearest?nearest["max"+axis.toUpperCase()]:axis==="y"?ROOM.h:ROOM[axis];
+      const delta=Math.min(Math.abs(pt[axis]-lo),Math.abs(pt[axis]-hi));
+      if(delta<distance&&Math.abs(dir[axis])>.00001){
+        distance=delta;contact.normal=new THREE.Vector3();contact.normal[axis]=1;
+      }
+    }
+  }
   return limit;
 }
 // 兩種模式共用槍口、軌跡與聲音。每發記住射出時的款式，飛行中換槍也不變色。
-function makeWaterJet(k,origin,dir,limit,gun,local){
-  combatSound("shot"+k,local?null:origin,local ? .49 : .35);
+function makeWaterJet(k,origin,dir,limit,gun,local,silent=false){
+  const profile=duelWeapons[k];
+  if(!silent)combatSound("shot"+(profile.sound||k),local?null:origin,local ? .49 : .35,profile.tone||1);
   const mesh=waterMesh(k);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);
   mesh.position.copy(origin);mesh.visible=false;scene.add(mesh);
@@ -36173,70 +36640,108 @@ function moveWaterJet(j,end,hit){
   j.dist=end;
   j.mesh.position.copy(j.origin).addScaledVector(j.dir,end)
     .addScaledVector(j.offset,Math.max(0,1-end/1.6));
-  j.mesh.visible=true;j.mesh.scale.z=Math.min(1,end/.88);
+  j.mesh.visible=true;j.mesh.scale.z=Math.min(1,end/(j.k===GUN.PRESSURE?2.4:.88));
 }
 function splashWaterJet(j,hit){
   burst(j.mesh.position.clone(),duelWeapons[j.k].splash,7,.56);
   particles[particles.length-1].max=.25;
   if(!hit)combatSound("splash",j.mesh.position,.30,1,j);
 }
+// 散彈的五條彈道由同一個方向推算，只送一個開火封包。
+function jetSegment(j,distance){
+  const contact={reflect:j.k===GUN.BOUNCE};
+  j.remaining=distance;
+  j.limit=waterRange(j.origin,j.dir,distance,MESH_COLLIDERS,false,contact);
+  j.surface=contact.surface;
+  j.normal=contact.normal;
+}
+function bounceJet(j){
+  if(!j.normal||j.limit<.002||j.bounces>=2||j.remaining-j.limit<.01)return false;
+  j.bounces++;
+  const left=j.remaining-j.limit-.003;
+  j.origin.addScaledVector(j.dir,j.limit);
+  j.dir.reflect(j.normal);
+  j.origin.addScaledVector(j.dir,.003);
+  j.offset.set(0,0,0);
+  j.dist=0;
+  j.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),j.dir);
+  jetSegment(j,left);
+  return true;
+}
 function waterShot(m){
   const {x,y,z,face,pitch=0}=m.jet;
   if(![x,y,z,face,pitch].every(Number.isFinite))return;
-  const origin=new THREE.Vector3(x,y,z),cp=Math.cos(pitch);
-  const dir=new THREE.Vector3(Math.sin(face)*cp,Math.sin(pitch),Math.cos(face)*cp);
-  // 記住出膛時的槍種，飛行中換槍或重生不會改變已發射的水彈。
   const k=m.jet.k??duel.gear[m.by]??1;
   if(!Number.isInteger(k)||!duelWeapons[k])return;
-  // 客戶端即時畫自己的水彈，房主只轉給其他人。每發水彈在這裡播一次。
-  const local=m.by===mp.myId;
-  const contact={};
-  const limit=waterRange(origin,dir,duelWeapons[k].range,MESH_COLLIDERS,false,contact);
-  const hand=local?playerHand:mp.remotes[m.by]?.kid.hand;
+  const local=m.by===mp.myId,hand=local?playerHand:mp.remotes[m.by]?.kid.hand;
   if(hand){hand.kick=performance.now();hand.pitch=pitch}
-  const j=makeWaterJet(k,origin,dir,limit,hand?.gear,local);
-  j.by=m.by;j.surface=contact.surface;duel.jets.push(j);
+  const spread=k===GUN.SPREAD,cp=Math.cos(pitch);
+  const focused=new THREE.Vector3(Math.sin(face)*cp,Math.sin(pitch),Math.cos(face)*cp);
+  // 以視線的水平切向展開扇形，仰射時也保持散射角度。
+  for(const fan of (spread?[0,-1,1,-2,2]:[0])){
+    const origin=new THREE.Vector3(x,y,z);
+    const dir=fan?focused.clone().addScaledVector(new THREE.Vector3(Math.cos(face),0,-Math.sin(face)),fan*.068).normalize():focused;
+    const j=makeWaterJet(k,origin,dir,0,hand?.gear,local,fan!==0);
+    j.by=m.by;j.bounces=0;
+    jetSegment(j,duelWeapons[k].range);
+    duel.jets.push(j);
+  }
   if(local&&!G.mpFound&&!(mp.isHost&&mp.transport==="central")){
-    // Holding the trigger is one burst. Auto-fire has no release event, so
-    // treat a gap longer than the slowest gun's cooldown as a new burst.
     const held=waterHeld(),now=performance.now();
     if(!duel.burstSpoken&&now>=(duel.nextBurstLine||0))MatchNarration.say("shoot");
     duel.burstSpoken=!!held;
-    duel.nextBurstLine=now+800;
+    duel.nextBurstLine=now+Math.max(800,duelWeapons[k].delay+150);
   }
 }
 function removeJet(j){scene.remove(j.mesh)}
 function advanceWater(dt){
   for(let i=duel.jets.length-1;i>=0;i--){
-    const j=duel.jets[i];
-    let end=Math.min(j.limit,j.dist+dt*duelWeapons[j.k].speed),victim=null;
-    // 掃過兩幀之間的整段路徑，選最先碰到的敵人，避免高速水彈穿過目標。
-    for(const {id} of mp.players){
-      if(!duel.hp[id]||mpIsSeekerId(id)===mpIsSeekerId(j.by))continue;
-      const t=duelPos(id);if(!t)continue;
-      const offset=new THREE.Vector3(t.x,t.y+SHOT_Y,t.z).sub(j.origin),d=offset.dot(j.dir);
-      if(d<=0||d>j.limit||d<j.dist-SHOT_RADIUS||d>end+SHOT_RADIUS)continue;
-      const sideSq=offset.lengthSq()-d*d;
-      if(sideSq>SHOT_RADIUS*SHOT_RADIUS)continue;
-      const entry=Math.max(j.dist,d-Math.sqrt(SHOT_RADIUS*SHOT_RADIUS-sideSq));
-      if(entry>end||!duelClear({x:j.origin.x,y:j.origin.y-SHOT_Y,z:j.origin.z},t))continue;
-      victim=id;end=entry;
+    const j=duel.jets[i],k=j.k,w=duelWeapons[k];
+    let step=dt*w.speed;
+    // 每段分開查碰撞，反射後沿用這一幀剩餘的飛行距離。
+    for(;;){
+      let end=Math.min(j.limit,j.dist+step),victim=null;
+      for(const {id} of mp.players){
+        if(!duel.hp[id]||id===j.by)continue;
+        if(mpIsSeekerId(id)===mpIsSeekerId(j.by)&&!(k===GUN.HEAL&&canHeal(j.by,id)))continue;
+        const t=duelPos(id);if(!t)continue;
+        const dx=t.x-j.origin.x,dy=t.y+SHOT_Y-j.origin.y,dz=t.z-j.origin.z;
+        const d=dx*j.dir.x+dy*j.dir.y+dz*j.dir.z;
+        if(d<=0||d>j.limit||d<j.dist-SHOT_RADIUS||d>end+SHOT_RADIUS)continue;
+        const sideSq=dx*dx+dy*dy+dz*dz-d*d;
+        if(sideSq>SHOT_RADIUS*SHOT_RADIUS)continue;
+        const entry=Math.max(j.dist,d-Math.sqrt(SHOT_RADIUS*SHOT_RADIUS-sideSq));
+        if(entry>end||!duelClear({x:j.origin.x,y:j.origin.y-SHOT_Y,z:j.origin.z},t))continue;
+        victim=id;end=entry;
+      }
+      step-=end-j.dist;
+      moveWaterJet(j,end,!!victim);
+      if(!victim&&end<j.limit)break;
+      if(victim||j.limit<j.remaining)splashWaterJet(j,!!victim);
+      if(!victim&&k===GUN.BOUNCE&&bounceJet(j)){
+        if(step>0)continue;
+        break;
+      }
+      const heal=victim&&k===GUN.HEAL&&canHeal(j.by,victim);
+      if(victim&&!heal&&soundOn&&duelShieldMs(victim)>0){
+        const personal=j.local||victim===mp.myId;
+        combatSound("shield",personal?null:j.mesh.position,personal ? .39 : .25);
+      }
+      removeJet(j);duel.jets.splice(i,1);
+      if(victim&&!heal&&duel.fx.has(victim))duel.fx.get(victim).hit=performance.now();
+      if(j.local&&victim&&!heal&&soundOn&&!duelShieldMs(victim)){
+        const t=duelPos(victim);
+        window.DetailAudio?.trace(victim,t&&j.origin.y+j.dir.y*end>t.y+SHOT_Y+.32*SHOT_RADIUS);
+      }
+      if(k===GUN.ROCKET){
+        // 從實際命中點往槍口退一點，牆面爆炸只波及同一面的敵人。
+        const at=j.origin.clone().addScaledVector(j.dir,Math.max(0,end-.018));
+        weaponFlash(k,victim,at);
+        combatSound("boom",at,.43,1.24);
+        if(mp.isHost&&duelReady())duelPublish(j.by,victim,k,at);
+      }else if(mp.isHost&&victim&&duelReady())duelPublish(j.by,victim,k);
+      break;
     }
-    moveWaterJet(j,end,!!victim);
-    if(!victim&&end<j.limit)continue;
-    if(victim||j.limit<duelWeapons[j.k].range)splashWaterJet(j,!!victim);
-    if(victim&&soundOn&&duelShieldMs(victim)>0){
-      // The shield blocks damage, not firing. Use the existing local projectile without sending packets.
-      const personal=j.local||victim===mp.myId;
-      combatSound("shield",personal?null:j.mesh.position,personal ? .39 : .25);
-    }
-    removeJet(j);duel.jets.splice(i,1);
-    if(victim&&duel.fx.has(victim))duel.fx.get(victim).hit=performance.now();
-    if(j.local&&victim&&soundOn&&!duelShieldMs(victim)){
-      const t=duelPos(victim);
-      window.DetailAudio?.trace(victim,t&&j.origin.y+j.dir.y*end>t.y+SHOT_Y+.32*SHOT_RADIUS);
-    }
-    if(mp.isHost&&victim&&duelReady())duelPublish(j.by,victim,j.k);
   }
 }
 function duelTransferKills(from,to){
@@ -36261,13 +36766,97 @@ function duelDamage(hp,id,victim,amount){
   }
   return true;
 }
-function duelPublish(id,victim,k){
-  const hp={...duel.hp};
-  if(!duelDamage(hp,id,victim,buffLeft(id,2)>0?2:1))return;
-  duelSendState(hp,{by:id,victim,k,impact:true});
+// 負面狀態跟著道具快照、差量和斷線重連同步，與兩格增益分開計算。
+const ICE_SLOT=4,BUBBLE_SLOT=5,TRAIL_SLOT=6;
+function weaponBound(id){
+  return (duel?.buffs[id]?.[BUBBLE_SLOT]||0)>mpHostNow();
 }
-
-
+function applyWeaponEffect(id,victim,k){
+  const now=mpHostNow();
+  const status=duel.buffs[victim]||[0,0,0,0,0,0,0];
+  if(k===GUN.ICE){
+    // 每個射手分開算，在 1.2 秒內連中兩次才結冰。
+    const shots=duel.chill[id]??={};
+    if(status[ICE_SLOT]>now)return;
+    if(shots.victim!==victim||shots.expires<now){
+      shots.victim=victim;shots.expires=now+1200;return;
+    }
+    delete duel.chill[id];
+    status[ICE_SLOT]=now+2000;
+  }else if(k===GUN.BUBBLE){
+    if(status[BUBBLE_SLOT]&&status[BUBBLE_SLOT]+3000>now)return;
+    status[BUBBLE_SLOT]=now+1500;
+  }else if(k===GUN.RAINBOW){
+    status[TRAIL_SLOT]=now+4000;
+  }else return;
+  duel.buffs[victim]=status;
+  duel.powerRev++;duel.powerRetry=2;
+  sendPowers();
+}
+function pressurePush(id,by){
+  // 本人結算自己的位移，房主結算電腦的位移，後續走原有位置同步。
+  const self=id===mp.myId,p=self?playerPos:mp.botStates[id],src=duelPos(by);
+  if(!p||!src||weaponBound(id))return;
+  const dx=p.x-src.x,dz=p.z-src.z,d=Math.hypot(dx,dz);
+  if(d<.001)return;
+  if(self){
+    if(G.climb){G.climb=false;G.grounded=false;G.vy=0}
+    duel.push={x:dx/d,z:dz/d,left:.36};
+  }else{
+    for(let i=0;i<15;i++){
+      p.x+=dx/d*.024;p.z+=dz/d*.024;
+      collide(p,.115,p.y);
+    }
+    const r=mp.remotes[id];
+    if(r){r.x=p.x;r.z=p.z}
+  }
+}
+function weaponCanAim(id,healing){
+  if(!duelTeammate(id))return duelTargetable(id);
+  return healing&&id!==mp.myId&&duel.hp[id]>0&&duel.hp[id]<DUEL_HP;
+}
+function canHeal(by,id){
+  return by!==id&&duel.hp[id]>0&&duel.hp[id]<DUEL_HP&&mpIsSeekerId(by)===mpIsSeekerId(id);
+}
+function duelPublish(id,victim,k,point=null){
+  const hp={...duel.hp},w=duelWeapons[k];
+  if(k===GUN.HEAL&&canHeal(id,victim)){
+    hp[victim]=Math.min(DUEL_HP,hp[victim]+2);
+    duelSendState(hp,{by:id,victim,k,impact:true});return;
+  }
+  const factor=buffLeft(id,2)>0?2:1;
+  const hits=[];
+  function hit(target,amount){
+    if(!target||mpIsSeekerId(id)===mpIsSeekerId(target)||!duelDamage(hp,id,target,amount*factor))return;
+    hits.push(target);
+  }
+  hit(victim,w.damage||1);
+  if(k===GUN.ROCKET&&point){
+    // 以彈著點往外測遮蔽。直擊不會重複計入爆風。
+    for(const p of mp.players){
+      if(p.id===victim||!hp[p.id]||mpIsSeekerId(p.id)===mpIsSeekerId(id))continue;
+      const t=duelPos(p.id);if(!t||t.hasState===false)continue;
+      const center=new THREE.Vector3(t.x,t.y+SHOT_Y,t.z),dist=point.distanceTo(center);
+      if(dist<2.4&&!duelBlocked(point,center))hit(p.id,Math.ceil(4*(1-dist/2.4)));
+    }
+  }else if(k===GUN.ARC&&hits.length){
+    const src=duelPos(victim),near=[];
+    for(const p of mp.players){
+      if(p.id===victim||!hp[p.id]||mpIsSeekerId(id)===mpIsSeekerId(p.id)||duelShieldMs(p.id)>0)continue;
+      const t=duelPos(p.id);if(!t||!src||t.hasState===false)continue;
+      const dist=Math.hypot(t.x-src.x,t.y-src.y,t.z-src.z);
+      if(dist<=3.2&&duelClear(src,t))near.push({id:p.id,dist});
+    }
+    near.sort((a,b)=>a.dist-b.dist);
+    for(const t of near.slice(0,2))hit(t.id,1);
+  }
+  if(!hits.length)return;
+  if(hp[victim]&&(k===GUN.ICE||k===GUN.BUBBLE||k===GUN.RAINBOW))applyWeaponEffect(id,victim,k);
+  const first=hits[0];
+  // 同一次群攻只發一份血量，包含旁人被擊倒的個人分數。
+  duelSendState(hp,{by:id,victim:first,k,impact:true,
+    ...(hits.some(t=>!hp[t])?{playerKills:duel.playerKills}:{})});
+}
 // Route on the same obstacle footprints used by player movement.
 // 僅在原本的重新尋路時，查詢大地圖的樓梯。入口取最低一階外側，平台取梯頂中線。
 function duelDeckRoute(v,t){
@@ -36386,14 +36975,20 @@ function duelBot(id,dt){
   const ai=duel.ai[id]??={wait:0,path:[],repath:0,stuck:0,detour:0,scan:0,step:0,side:0,spacing:rand(3.4,5.6)};
   ai.scan-=dt;ai.wait-=dt;ai.repath-=dt;ai.detour-=dt;ai.step-=dt;
   v.run=v.climb=0;
+  if(weaponBound(id)){r.run=r.climb=0;return}
   // Stagger visibility tests across frames. Prefer a clear shot to a nearer enemy behind cover.
   if(ai.scan<=0||!duelTargetable(ai.target)){
     const team=mpIsSeekerId(id);
     let best=Infinity,target=null,visible=false;
     for(const p of mp.players){
-      if(mpIsSeekerId(p.id)===team||!duelTargetable(p.id))continue;
+      const healing=duel.gear[id]===GUN.HEAL&&canHeal(id,p.id);
+      if(!healing&&(mpIsSeekerId(p.id)===team||!duelTargetable(p.id)))continue;
       const t=duelPos(p.id);if(!t)continue;
       let score=Math.hypot(t.x-v.x,t.y-v.y,t.z-v.z)-(p.id===ai.target?.45:0);
+      if(healing){
+        if(score>gun.range||!duelClear(v,t))continue;
+        score-=(DUEL_HP-duel.hp[p.id])*.65;
+      }
       if(score>=best)continue;
       const clear=duelClear(v,t);
       if(!clear)score+=gun.range;
@@ -36455,12 +37050,14 @@ function duelBot(id,dt){
   ai.x=t.x;ai.z=t.z;ai.lastTarget=ai.target;
   // 電腦同樣每條命三顆，交火後才投擲，錯開每個角色的時機。
   if(ai.throwAt==null)ai.throwAt=mpHostNow()+rand(6500,11000);
-  if(inRange&&ai.wait<=0&&dist>1.8&&dist<7.6&&grenadeLeft(id)&&mpHostNow()>=ai.throwAt&&duelClear(v,t)){
+  const friendly=t&&mpIsSeekerId(ai.target)===mpIsSeekerId(id);
+  if(friendly&&!(duel.gear[id]===GUN.HEAL&&canHeal(id,ai.target)))ai.scan=0;
+  if(!friendly&&inRange&&ai.wait<=0&&dist>1.8&&dist<7.6&&grenadeLeft(id)&&mpHostNow()>=ai.throwAt&&duelClear(v,t)){
     const face=Math.atan2(t.x-v.x,t.z-v.z)+rand(-.16,.16);
     hostGrenade(id,{face,range:clamp(dist+rand(-.85,.85),.3,GRENADE_RANGE),n:(duel.throws[id]||0)+1,at:duel.at});
     ai.throwAt=mpHostNow()+rand(11500,16500);ai.wait=.9;ai.burst=0;
   }
-  if(inRange&&ai.wait<=0&&duelClear(v,t)){
+  if(inRange&&ai.wait<=0&&(!friendly||duel.gear[id]===GUN.HEAL&&canHeal(id,ai.target))&&duelClear(v,t)){
     const lead=dist/gun.speed*rand(.25,.62),x=t.x-v.x+ai.vx*lead,z=t.z-v.z+ai.vz*lead;
     v.face=Math.atan2(x,z)+rand(-.09,.09);
     const pitch=Math.atan2(t.y-v.y,Math.hypot(x,z))+rand(-.036,.036);
@@ -36563,6 +37160,8 @@ function duelBegin(msg){
   duel.supplies=msg.supplies||[];duel.powerRev=msg.powerRev||0;
   duel.supplyPending=[];duel.supplyTouch=[];
   duel.buffs=Object.assign(Object.create(null),msg.buffs);
+  duel.buffSlots=msg.drops?.some(d=>d.k>CLASSIC_GUN_COUNT)?7:4;
+  duel.chill=Object.create(null);
   duel.fx=new Map();duel.supplyArt=[];duel.pops=[];
   duel.bombs=[];duel.bombSeen=Object.create(null);duel.nextBomb=Object.create(null);
   duel.crowded=mp.players.length>=5;
@@ -36648,7 +37247,7 @@ function waterLock(){
   camera.updateMatrixWorld();
   let best=null,score=Infinity;
   for(const {id} of mp.players){
-    if(duelTeammate(id)||!duelTargetable(id))continue;
+    if(!weaponCanAim(id,duel.gear[mp.myId]===GUN.HEAL))continue;
     const p=duelAimPos(id);
     if(!p||mp.remotes[id]?.hasState===false)continue;
     const target=new THREE.Vector3(p.x,p.y+SHOT_Y,p.z),delta=target.clone().sub(src);
@@ -36793,9 +37392,11 @@ function waterSight(firing){
   const scale=2/(innerHeight*camera.projectionMatrix.elements[5]);
   // 準心變紅和水槍射擊共用同一個輔助範圍，手榴彈保留原來的落點判定。
   const grenade=firing==="grenade";
-  let mark=null,score=Infinity,near=false;
+  let mark=null,score=Infinity,bestDepth=Infinity,near=false;
+  const heal=!grenade&&duel.gear[mp.myId]===GUN.HEAL;
+  duel.healingAim=false;
   for(const {id} of mp.players){
-    if(duelTeammate(id)||!duelTargetable(id))continue;
+    if(!weaponCanAim(id,heal))continue;
     const p=duelAimPos(id);
     if(!p)continue;
     const target=new THREE.Vector3(p.x,p.y+SHOT_Y,p.z),along=target.clone().sub(src);
@@ -36809,8 +37410,9 @@ function waterSight(firing){
     if(duelBlocked(start,target))continue;
     near=true;
     const error=miss/unit;
-    if(miss>SHOT_RADIUS+margin||error>=score)continue;
-    score=error;mark=target;
+    // 同一條射線上的角色，準心顏色要對應最先被水彈碰到的那位。
+    if(miss>SHOT_RADIUS+margin||error>score+.001||(Math.abs(error-score)<=.001&&depth>=bestDepth))continue;
+    score=error;bestDepth=depth;mark=target;duel.healingAim=heal&&duelTeammate(id);
   }
   duel.nearSight=near;
   if(!firing)return !!mark;
@@ -36832,6 +37434,7 @@ function duelAim(){
   sight.classList.toggle("waterAim",show);
   if(!show)return;
   const target=waterSight(false);
+  sight.classList.toggle("healing",!!duel.healingAim);
   sight.classList.toggle("onTarget",target);
   sight.classList.toggle("focused",!!duel.scope);
   sight.classList.toggle("confirmed",performance.now()<duel.hitUntil);
@@ -36904,6 +37507,11 @@ function duelReceive(m){
   if(m.gear)duel.gear={...m.gear};if(m.drops)duel.drops=m.drops;
   if(Array.isArray(m.cooldowns))duel.drops.forEach((d,i)=>{if(Number.isFinite(m.cooldowns[i]))d.until=m.cooldowns[i]});
 
+  if(m.rev&&m.by&&m.victim&&m.k===GUN.ARC&&m.hp[m.victim]<duel.hp[m.victim]){
+    const t=duelPos(m.victim);
+    const chain=mp.players.map(p=>p.id).filter(id=>id!==m.victim&&m.hp[id]<duel.hp[id]);
+    if(t&&chain.length)weaponFlash(m.k,m.victim,{x:t.x,y:t.y+SHOT_Y,z:t.z},chain);
+  }
   for(let p of mp.players){
     let id=p.id,old=duel.hp[id],hp=m.hp[id];
     if(!Number.isInteger(hp)||hp<0||hp>DUEL_HP)continue;
@@ -36916,8 +37524,20 @@ function duelReceive(m){
         else heart.healed=true;
       }
     }
-    if(!hp)clearBuffs(id);
+    if(!hp){
+      if(id===mp.myId)duel.push=null;
+      delete duel.chill[id];
+      for(const key in duel.chill)if(duel.chill[key].victim===id)delete duel.chill[key];
+      clearBuffs(id);
+    }
     if(old===0&&hp>0)duelRevive(id);
+    if(id===m.victim&&m.by&&old&&hp){
+      if(m.k===GUN.PRESSURE&&hp<old)pressurePush(id,m.by);
+      if(m.k===GUN.HEAL&&hp>old){
+        weaponFlash(m.k,id,duelPos(id));
+        if(m.by===mp.myId)duel.hitUntil=performance.now()+200;
+      }
+    }
     if(!(hp<old))continue;
     let self=id===mp.myId,kid=self?player:mp.remotes[id]?.kid;
     const blast=m.k===0&&m.by&&m.victim;
@@ -37833,6 +38453,17 @@ function groundRunSpeed(mag,base){
   return Math.max(base*mag,pace);
 }
 function updatePlayer(dt){
+  if(duel&&!G.mpFound&&duelReady()){
+    if(weaponBound(mp.myId)){
+      moveVel.x=moveVel.z=0;duel.push=null;showJoyRun(false);return;
+    }
+    const push=duel.push;
+    if(push){
+      const distance=Math.min(push.left,dt*3.2);
+      movePlayerBy(push.x*distance,push.z*distance);
+      if((push.left-=distance)<=0)duel.push=null;
+    }
+  }
   if(G.mode==="adventure"&&(HomeRun.dying||HomeRun.onPole||HomeRun.waiting||HomeRun.riding)){
     showJoyRun(false);return;
   }
@@ -38535,7 +39166,7 @@ function animate(){
     if(G.phase==="menu") player.group.visible=true;   /* 躲的人全程看得到人物；鬼第一人稱由 followView 隱藏身體 */
     let view=duel?battleView():camera;
     if(currentBase==="mugen")view=trainRide.frame(view);
-    if(duel){drawBattlePowers();duelHeadHealth(view);updateBattleRadar(now)}
+    if(duel){drawBattlePowers();weaponFxTick(dt);duelHeadHealth(view);updateBattleRadar(now)}
     if(G.mode!=="adventure")weather.update();
     else HomeRun.updateWeather();
     if(paintMode)updatePaintBackground(view,now);

@@ -54,7 +54,7 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
   }
   function send(m,to,except){
     mpStampTimerMsg(m);mpRoundMsg(m);
-    if(m.type==="lobby"||m.type==="welcome")m={...m,editSeq,photoRev,preparedThrough,chronoMap:allChrono()?1:0};
+    if(m.type==="lobby"||m.type==="welcome")m={...m,editSeq,photoRev,preparedThrough,chronoMap:allChrono()?1:0,weaponKit:mpWeaponKitReady()?1:0};
     if(m.type==="clockPong"&&duel)m.throws=duel.throws;
     if(m.type==="lobby"||m.type==="welcome"||m.type==="start"||m.type==="end")changed();
     if(m.type==="timer"&&m.players)m={...m,players:m.players.map(({avatar,...rest})=>rest)};
@@ -138,8 +138,10 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     mpStatus("房內有人使用舊版，請先重新整理遊戲再選對戰專用地圖。",true);
     return false;
   }
-  async function check(id,name,supportsMaps,chronoMap){
+  async function check(id,name,supportsMaps,chronoMap,weaponKit){
     if(ending)await ending;
+    const warning=mpWeaponWarning(weaponKit);
+    if(warning)return warning;
     if(currentBase==="chronocat"&&!chronoMap)return updateChrono;
     if(battleOnly(currentBase)&&!supportsMaps)return "這間使用對戰專用地圖，請重新整理遊戲再加入。";
     if(player(id))return "";
@@ -148,8 +150,10 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     if(mp.players.some(p=>p.name===name.slice(0,12))||Object.values(mp.awayPlayers).some(p=>p.id!==id&&p.name===name.slice(0,12)))return "暱稱已使用，請換一個暱稱";
     return "";
   }
-  async function join(id,name,avatar,map,supportsMaps,supportsDelta,supportsWarm,opening,chronoMap){
+  async function join(id,name,avatar,map,supportsMaps,supportsDelta,supportsWarm,opening,chronoMap,weaponKit){
     if(ending)await ending;
+    const warning=mpWeaponWarning(weaponKit);
+    if(warning){evict(id,warning);return}
     // The captain may have changed the map between the seat check and join.
     if(!chronoMap&&(currentBase==="chronocat"||map==="chronocat")){evict(id,updateChrono);return}
     // A check can finish just before the host presses Start.
@@ -177,7 +181,7 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
     const p=player(id);
     const captain=leader()?.id||id;
     mp.pcCaptain=captain;
-    mpHostHello(id,p?.name||name.slice(0,12),false,avatar,2);
+    mpHostHello(id,p?.name||name.slice(0,12),false,avatar,2,weaponKit);
     // A new arrival already receives welcome, and mpHostHello updates the others.
     // On reconnect the other players still need any changed photo.
     if(p&&mp.phase==="lobby")send(mpLobbyMsg(),null,id);

@@ -316,7 +316,9 @@ function install(){
       requireTest(relayed().length===2&&relayed()[1].jet.k===k,'Wrong host shot cadence')
     }
     applyMap('vale',null)
-    for(let k=1;k<duelWeapons.length;k++){
+    // Hide-and-seek keeps its original seven choices even when battle adds guns.
+    requireTest(CLASSIC_GUN_COUNT===7&&hideKindForPick(7)===1,'Battle weapon leaked into hide-and-seek')
+    for(let k=1;k<=CLASSIC_GUN_COUNT;k++){
       const row={map:'vale',name:duelWeapons[k].name,mode:'weapon profile',issues:[]}
       try{weaponCase(k)}catch(e){row.issues.push(e.message)}
       rows.push(row)

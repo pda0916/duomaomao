@@ -33,7 +33,7 @@ function install(){
    Object.defineProperty(performance,"now",{value:()=>now,configurable:true})
    Math.random=()=>((rand=Math.imul(1664525,rand)+1013904223>>>0)/4294967296)
    Object.assign(mp,{myId:ids[i],hostId:ids[0],isHost:i===0,phase:"lobby",transport:"relay",hostReady:true,hostSeenAt:Date.now(),roomCode:"2468",welcomed:true})
-   mp.players=ids.map((id,slot)=>({id,slot,wire:2,name:"玩家"+slot,host:!slot,bot:false,role:slot>=4?"seeker":"hider"}))
+   mp.players=ids.map((id,slot)=>({id,slot,wire:2,weaponKit:1,name:"玩家"+slot,host:!slot,bot:false,role:slot>=4?"seeker":"hider"}))
    mpSetSeekerIds(ids.slice(4))
    if(!i)for(const id of ids.slice(1)){mp.conns[id]={open:true,peer:id,send:m=>mpDirect(id,m),close(){}};mp.lastSeen[id]=Date.now()}
    const topics=(i?["all","to/"+mp.myId,"presence"]:["all","host","presence"]).map(k=>mpTopic(mp.roomCode,k))
@@ -148,6 +148,11 @@ function install(){
    held:()=>mpUseRelay(),
    ready:()=>[...mpFastLinks.keys()].filter(k=>mpFastReady(k)).length,
    launch:()=>{duelChoice(true);mpHostStart()},
+   equip:guns=>{
+     if(!guns.every(k=>duel.drops.some(d=>d.k===k)))throw Error("missing special weapon")
+     ids.forEach((id,i)=>duel.gear[id]=guns[i])
+     duelSendState({...duel.hp})
+   },
    clock:(t,buf)=>{now=t;mp.relay.ws.bufferedAmount=buf},
    receive:packet=>mp.relay.ws.onmessage({data:packet.buffer}),
    stats:()=>({marks,states,seq:duel.seq,human:mp.players.length===8&&mp.players.every(p=>!p.bot)})
@@ -156,7 +161,7 @@ function install(){
 
 // 同一個上傳佇列供每位玩家的 WebRTC 和中繼連線共用。
 // 直連單程 30 ± 5 ms，中繼單程 70 ± 20 ms，保留各通道的傳送順序。
-function run({duration=12,fullMatch=false,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false,bombs=false,map="yangmei",probe=false}){
+function run({duration=12,fullMatch=false,cap=0,start=2500,stop=Infinity,badPeer=-1,blind=false,bombs=false,map="yangmei",probe=false,guns}){
  const ids=Array.from({length:8},(_,i)=>"u1234567890"+(10+i))
  const clients=Array.from(document.querySelectorAll("iframe"),f=>f.contentWindow.eight)
  const topics=[],decoder=new TextDecoder(),pending=[],queue=[],last=new Map()
@@ -245,6 +250,7 @@ function run({duration=12,fullMatch=false,cap=0,start=2500,stop=Infinity,badPeer
    if(step===150){
      const lanes=host.findLanes()
      clients.forEach(c=>c.position(lanes))
+     if(guns)host.equip(guns)
    }
    if(bombs&&step===240)clients.forEach(c=>c.toss())
    if(now<end||fullMatch&&now===end){
@@ -318,6 +324,8 @@ async function main(){
  await testMotion()
  if(process.argv.includes('--motion'))return
  const cases=[
+   {name:"8 人特殊水槍混戰",guns:[8,9,10,11,12,13,14,15]},
+   {name:"高壓與治療混戰",guns:[17,16,13,11,17,16,14,15]},
    {name:"無限城 8 人同時投擲",map:"infinity",bombs:true},
    {name:"無限城限速再恢復",map:"infinity",cap:10,start:5250,stop:10000,duration:30},
    {name:"8 人同時投擲",bombs:true},

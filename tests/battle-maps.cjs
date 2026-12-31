@@ -193,15 +193,17 @@ function hooks({at}){
   }
 }
 
-function validate(s,id,count){
+function validate(s,id,count,kit){
   assert.equal(s.base,id)
   assert.equal(s.players,count)
   assert.deepEqual(s.room,[19,15])
-  assert.deepEqual(s.guns.map(g=>g[0]),[2,3,4,4,3,2,5,7,6])
+  const classic=[2,3,4,4,3,2,5,7,6]
+  assert.deepEqual(s.guns.slice(0,9).map(g=>g[0]),classic)
+  assert.deepEqual(s.guns.slice(9).map(g=>g[0]).sort((a,b)=>a-b),kit?[8,9,10,11,12,13,14,15,16,17]:[])
   assert(s.guns.slice(0,3).every(g=>g[2]>0)&&s.guns.slice(3,6).every(g=>g[2]<0))
-  assert(s.guns.slice(6).every(g=>Math.abs(g[2])<3),'middle guns outside midfield')
+  assert(s.guns.slice(6,9).every(g=>Math.abs(g[2])<3),'middle guns outside midfield')
   if(id==='bunker'){
-    const xs=s.guns.slice(6).map(g=>g[1])
+    const xs=s.guns.slice(6,9).map(g=>g[1])
     assert(Math.min(...xs)<-9&&Math.max(...xs)>9,'both outer lanes need a weapon')
   }
   assert.equal(s.supplies.length,6)
@@ -213,12 +215,12 @@ async function scenario({a,b,both,send,epoch,pages}){
     // Reload the intercepted page to isolate matches and retain saved choices.
     if(i)await Promise.all(pages.map(p=>p.reload()))
     const solo=await a('solo',{id,ghost:!!(i%2)})
-    validate(solo,id,8)
+    validate(solo,id,8,true)
     await a('detailSettings')
     await a('highRoutes')
     names.add(solo.name)
     layouts.add(JSON.stringify(solo.cover))
-    assert.equal(await a('routes'),35)
+    assert.equal(await a('routes'),45)
     const moved=await a('bots')
     assert(moved.length===7&&moved.every(d=>d>.25),id+' bot displacement '+moved)
     for(const seek of [false,true]){
@@ -243,7 +245,8 @@ async function scenario({a,b,both,send,epoch,pages}){
     const start=(await send(a,b)).find(m=>m.type==='start')
     assert(start?.battle&&start.base===id&&start.mapName===name,id+' start packet')
     const [host,guest]=await both('inspect')
-    validate(host,id,4)
+    // Original testNet clients do not announce the new weapon set.
+    validate(host,id,4,false)
     assert.deepEqual(host,guest)
     assert.deepEqual(host.cover,solo.cover)
     assert.deepEqual(host.starts,start.spawns)

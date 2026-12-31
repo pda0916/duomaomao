@@ -54,7 +54,7 @@ async function inspect(){
       activeStation.root.children.length>0,'missing live field: '+id)
     check(fields.filter(w=>w.artReady).length===1,'stale field still mounted')
     check(duel.at-time===3000&&!duelReady(),'preparation changed the countdown')
-    check(duel.supplies.length===6&&duel.drops.length===9,'missing pickups')
+    check(duel.supplies.length===6&&duel.drops.length===19,'missing pickups')
     return duel
   }
   const leave=(round,id)=>{

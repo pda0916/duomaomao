@@ -383,18 +383,19 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     // The saved map slots now refer to new terrain. Both sides need the same colliders.
     const currentFields=req.battleMaps===2;
     const chronoMap=req.chronoMap===1;
-    const problem=await r.api.check(id,req.name,currentFields,chronoMap);
+    const weaponKit=req.weaponKit===1?1:0;
+    const problem=await r.api.check(id,req.name,currentFields,chronoMap,weaponKit);
     if(c.closed||rooms.get(r.code)!==r)return;
     if(problem===null)return r.opening?false:reject(c,"伺服器忙碌中，請稍後再試");
     if(problem)return reject(c,problem);
     const prev=r.people.get(id);
     if(prev)detach(prev,false);
-    c.room=r;c.player=id;r.people.set(id,c);r.tokens.set(token,id);
+    c.room=r;c.player=id;c.weaponKit=weaponKit;r.people.set(id,c);r.tokens.set(token,id);
     // Only a creator chooses the game. Joining or reconnecting must never
     // overwrite the room with the selection on that phone's home screen.
     const game=req.game==="battle"||req.game==="hide"?req.game:null;
     const opening=req.code?null:{battle:game?game==="battle":req.battle===true,locked:!!game,shuffleMap:req.shuffleMap===true};
-    r.api.join(id,req.name,req.avatar,req.code?null:req.map,currentFields,req.delta===1,req.warm===1,opening,chronoMap);
+    r.api.join(id,req.name,req.avatar,req.code?null:req.map,currentFields,req.delta===1,req.warm===1,opening,chronoMap,weaponKit);
     change();
     c.last=Date.now();
     offerDirect(c,c.last);
@@ -410,10 +411,10 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   // no leave/join, no role or preparation reset, no creation on timeout.
   function resume(c,req){
     const room=rooms.get(req.code),id=room?.tokens.get(req.pass),old=room?.people.get(id);
-    if(!old||old.closed||old.player!==req.player||!id){
+    if(!old||old.closed||old.player!==req.player||!id||old.weaponKit===1&&req.weaponKit!==1){
       c.relay(JSON.stringify({resumed:false}));return;
     }
-    c.profile=old.profile;
+    c.profile=old.profile;c.weaponKit=old.weaponKit;
     detach(old,false);
     c.player=id;c.room=room;room.people.set(id,c);
     c.relay(JSON.stringify({resumed:true}));
