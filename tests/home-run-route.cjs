@@ -61,7 +61,7 @@ async function checkSeat(p,fps){
 async function followHome(p,fps,preview){
     const result=await p.evaluate(([fps,preview])=>{
       const r=runState(),p=playerPos,log=[]
-      if(r.seed!==12||r.number!==1||!r.explore||!r.enhanced||(preview&&!r.house)||r.preview!==preview||r.team||r.heroIndex!==3||r.stars)throw Error('wrong home start')
+      if(r.seed!==window.routeSeed||r.number!==1||!r.explore||!r.enhanced||(preview&&!r.house)||r.preview!==preview||r.team||r.heroIndex!==3||r.stars)throw Error('wrong home start')
       const tv=mapItemById('home','tv2'),drawer=r.root.getObjectByName('homeTvDrawer'),box=new THREE.Box3()
       let opened=false,closedAgain=false
       const frame=()=>{
@@ -327,15 +327,22 @@ async function supplyRoutes(p,landing=false){
 // ROAM_ONLY=1 runs just the formal campaign. Exercise the actual 120-star
 // and portal route twice, independently of the classic flag-pole routes.
 async function formalRoutes(p,homeOnly=false){
-  for(const fps of [30,60]){
+  async function startHome(seed){
     await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
     await p.waitForFunction(()=>window.gameReady)
     await p.tap('nav [data-page="1"]')
     await p.tap('#adventureEntry')
-    await p.evaluate(()=>runHeroes.select(3))
-    await p.evaluate(()=>{window.routeSeed=12})
+    await p.evaluate(seed=>{runHeroes.select(3);window.routeSeed=seed},seed)
     await p.tap('#runSolo')
     await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
+    assert.deepEqual(await p.evaluate(()=>[runState().seed,runState().items.length]),[seed,120])
+  }
+  for(const fps of [30,60]){
+    // Seed 245 used to abort solo Home at 117 stars before its first voice cue.
+    await startHome(245)
+    await followHome(p,fps,false)
+    console.log('PASS solo Home dense trail, seed 245 at',fps,'FPS')
+    await startHome(12)
     await followHome(p,fps,false)
     await p.evaluate(()=>{
       const best=runSoloData.read(1)

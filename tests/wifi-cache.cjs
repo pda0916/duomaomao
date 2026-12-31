@@ -271,8 +271,10 @@ async function main() {
     }));
     for(const id of oldMatch)assert(variants[id].includes(id+"Fun"),"missing earlier alternative "+id);
     const matchLines=new Set(Object.values(variants).flat());
+    const starLines=["chain","chain2","chain3","chain4","chain5","chain6","sixty","hundred","allStars","teamTrail"];
+    for(const id of starLines)assert(narration.includes(id),"missing star narration "+id);
     // Keep checking the original non-match contents without limiting new voice packs.
-    assert.equal(required.filter(id=>!matchLines.has(id)).length,124+popLines.length+maps.length);
+    assert.equal(required.filter(id=>!matchLines.has(id)).length,124+popLines.length+maps.length+starLines.length);
     assert.equal(required.filter(id=>id.startsWith("menu")).length,40+maps.length);
     assert(narration.includes("bump"),"missing hit warning");
     for(const id of ["ten","guideGate","findKeys"])assert(narration.includes(id),"missing portal narration "+id);

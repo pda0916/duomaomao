@@ -2957,9 +2957,9 @@
       const [,x,,z]=detours.shift();
       link(x,z);
     }
-    // The four-seat start takes up a large share of the living room.
-    // Tighten the last few trail steps before ever encroaching on a key or seat.
-    const spacing=compact&&r.team&&r.boosted?[gap,.58,.47,.43,.39]:[gap,.76,.58,.47];
+    // Some solo supply layouts also exhaust the living room grid at .47.
+    // Only tighten unfinished trails. Key, gate and spawn exclusions stay fixed.
+    const spacing=compact&&r.boosted?[gap,.58,.47,.43,.39]:[gap,.76,.58,.47];
     for(const space of spacing){
       if(space>gap)continue;
       for(let i=0;i<22&&r.spots.length<r.goal;i++){
