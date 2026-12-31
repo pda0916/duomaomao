@@ -126,7 +126,8 @@
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.board = game;
-      button.textContent = title;
+      const art = $("gameShelf").querySelector('[data-game="'+game+'"] svg');
+      button.append(art.cloneNode(true),title);
       button.onclick = () => {
         selectBoard(game);
         playerBook.openRecords();

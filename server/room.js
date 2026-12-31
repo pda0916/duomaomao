@@ -126,12 +126,12 @@ window.pcRoom=function(code,deliver,changed,reportScores,evict){
   };
   const modernMaps=new Set(),chronoPeers=new Set();
   const allChrono=()=>mp.players.every(p=>p.bot||chronoPeers.has(p.id));
-  const updateChrono="這間使用小叮噹地圖，請重新整理遊戲再加入。";
+  const updateChrono="這間使用大叮噹地圖，請重新整理遊戲再加入。";
   mp.deltaPeers=new Set();
   function compatibleMap(id){
     if(!mapAllowed(id,mp.battle))return false;
     if(id==="chronocat"&&!allChrono()){
-      mpStatus("房內有人使用舊版，請先重新整理遊戲再選小叮噹。",true);
+      mpStatus("房內有人使用舊版，請先重新整理遊戲再選大叮噹。",true);
       return false;
     }
     if(!battleOnly(id)||mp.players.every(p=>p.bot||modernMaps.has(p.id)))return true;

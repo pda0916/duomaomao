@@ -11,8 +11,14 @@
   background:#0d162e;border:1px solid #889fc63b;border-radius:18px;
 }
 #menuWrap #xbBoards button {
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;
   min-width:0;min-height:44px;padding:4px 0;border:0;border-radius:13px;
   font:800 clamp(12px,3.6vw,16px) system-ui;color:#c9ddf6;background:transparent;touch-action:manipulation;
+}
+#menuWrap #xbBoards button svg{display:block;width:44px;height:29px;filter:drop-shadow(0 2px 2px #07163e44)}
+@media(max-height:565px){
+  #menuWrap #xbBoards button{flex-direction:row;gap:1px}
+  #menuWrap #xbBoards button svg{width:23px;height:18px}
 }
 #menuWrap #xbBoards button[aria-pressed="true"] {background:#87efd5;color:#10213b}
 #menuWrap.xbLauncher .homeHero {

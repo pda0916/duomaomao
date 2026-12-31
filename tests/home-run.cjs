@@ -489,7 +489,7 @@ async function run(){
     await checkUnlocks(all,all.filter(n=>n!==10&&n!==20),20)
     assert.equal(await p.textContent('#runFirstName'),'1-20 無限城')
     assert.equal(await p.textContent('#runCleared'),'本輪已過 18/20 關')
-    assert.match(await p.textContent('#runCourse11'),/漫威總部.*已過關.*1\/120/)
+    assert.match(await p.textContent('#runCourse11'),/英雄總部.*已過關.*1\/120/)
     const carry=await p.evaluate(()=>[10,11,12,20].map(n=>runSoloData.continuation(n)))
     assert.deepEqual(carry,[10,10,11,19].map(n=>legacy.entries[n]))
     assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.course.1'))),legacy)
@@ -506,7 +506,7 @@ async function run(){
     })
     await tap('runContinue')
     await checkUnlocks(all,all.filter(n=>n!==10),10)
-    assert.equal(await p.textContent('#runFirstName'),'1-10 小叮噹')
+    assert.equal(await p.textContent('#runFirstName'),'1-10 大叮噹')
     assert(await p.isHidden('#runLoop'))
     assert(await p.evaluate(async()=>{
       const photo=$('runFirstPhoto')

@@ -64,32 +64,32 @@ async function play(host,a,b,battle){
     await wait(a,()=>mp.players.length===1&&pcSession.chronoMap)
     await tap(a,'mpRoomMap')
     await a.locator('#mpRoomMapPicker [data-map=chronocat]').tap()
-    await wait(a,()=>mp.mapName==='小叮噹')
+    await wait(a,()=>mp.mapName==='大叮噹')
     await b.evaluate(code=>{window.lastError='';pcEnter(code)},code)
-    await wait(b,()=>!pcSession&&window.lastError?.includes('小叮噹'))
+    await wait(b,()=>!pcSession&&window.lastError?.includes('大叮噹'))
     assert.equal(await a.evaluate(()=>mp.players.length),1)
     await b.evaluate(()=>{window.oldPage=false})
     console.log('PASS mixed page versions, shared old map, stale map edit and outdated join rejected')
   }
   await wait(b,code=>Array.from(document.querySelectorAll('.mpRoomCard')).some(node=>
-    node.textContent.includes(code)&&node.textContent.includes('小叮噹')),code)
+    node.textContent.includes(code)&&node.textContent.includes('大叮噹')),code)
   await card.tap()
-  await both(p=>wait(p,()=>mp.players.length===2&&mp.mapName==='小叮噹'&&pcSession.chronoMap))
+  await both(p=>wait(p,()=>mp.players.length===2&&mp.mapName==='大叮噹'&&pcSession.chronoMap))
   await tap(a,'mpStart')
   const peers=[desk,a,b]
   await Promise.all(peers.map(p=>wait(p,fight=>G.multi&&currentBase==='chronocat'&&
     G.phase===(fight?'seekPhase':'hidePhase')&&!!duel===fight,battle)))
   const [server,hostView,guestView]=await Promise.all(peers.map(p=>p.evaluate(state)))
-  assert.deepEqual(server.slice(0,2),['chronocat','小叮噹'])
+  assert.deepEqual(server.slice(0,2),['chronocat','大叮噹'])
   assert.deepEqual(hostView,server)
   assert.deepEqual(guestView,server)
-  console.log('PASS',game,'小叮噹: desktop engine and two portrait phones agree on room, spawns and',server.at(-1).length,'colliders')
+  console.log('PASS',game,'大叮噹: desktop engine and two portrait phones agree on room, spawns and',server.at(-1).length,'colliders')
   await desk.evaluate(()=>{
     if(duel){duel.kills=[1,0];duelScore()}
     else {mp.phaseEndsAt=mpHostNow()-1;mpCatchUpTimer();mpEndGame(false,'躲的人贏了！','測試局時間到')}
   })
   await both(p=>wait(p,code=>mp.roomCode===code&&mp.phase==='lobby'&&!G.multi&&
-    G.phase==='menu'&&mp.mapName==='小叮噹'&&$('mpRoomBox').classList.contains('show'),code))
+    G.phase==='menu'&&mp.mapName==='大叮噹'&&$('mpRoomBox').classList.contains('show'),code))
   await tap(b,'mpLeave')
   await wait(a,()=>mp.players.length===1)
   await tap(a,'mpLeave')

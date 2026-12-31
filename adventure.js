@@ -5,8 +5,8 @@ const panel=$('siegeHome'), T=THREE
 const style=document.createElement('link')
 style.rel='stylesheet';style.href='adventure.css?v=c2';document.head.appendChild(style)
 const stages=[
- {id:'marvelhq',name:'漫威總部',lv:1,title:'喚醒全息地球',mission:'彩繪小白人，用水槍擊中失控的訓練機器人。',epilogue:'地球亮了！三枚色彩碎片散落在城市街頭。',reward:120},
- {id:'marvelcity',name:'漫威城市',lv:2,title:'失落的三原色',mission:'沿著箭頭走近三枚碎片，讓城市恢復色彩。',epilogue:'三原色回來了，幽靈卻一路跟到了你家！',reward:160},
+ {id:'marvelhq',name:'英雄總部',lv:1,title:'喚醒全息地球',mission:'彩繪小白人，用水槍擊中失控的訓練機器人。',epilogue:'地球亮了！三枚色彩碎片散落在城市街頭。',reward:120},
+ {id:'marvelcity',name:'英雄城市',lv:2,title:'失落的三原色',mission:'沿著箭頭走近三枚碎片，讓城市恢復色彩。',epilogue:'三原色回來了，幽靈卻一路跟到了你家！',reward:160},
  {id:'home',name:'我家',lv:3,title:'最後一抹保護色',mission:'塗好保護色，躲過幽靈 45 秒，守住碎片。',epilogue:'幽靈找不到你，溜走了。窗外的城市又亮了起來。',reward:210}
 ]
 const key='color.chapter1', net=campaignTransport
@@ -31,7 +31,7 @@ selected=next()
 panel.innerHTML=`
 <div class="ac-top"><div><small>第一章　失落的色彩</small><strong>彩境大冒險</strong></div><button id="acSwitch">換角色</button><button id="acEdit">✎ 彩繪</button></div>
 <div class="ac-stats"><b id="acName"></b><div><div id="acXp"></div><progress id="acBar"></progress></div><small id="acCloud"></small></div>
-<div class="ac-map"><button id="acZoom" aria-label="放大地圖">＋</button><div class="ac-land"><div class="ac-canvas"><img src="assets/color-world.webp" alt="彩境大陸，漫威總部通往城市與我家" draggable="false">
+<div class="ac-map"><button id="acZoom" aria-label="放大地圖">＋</button><div class="ac-land"><div class="ac-canvas"><img src="assets/color-world.webp" alt="彩境大陸，英雄總部通往城市與我家" draggable="false">
 ${stages.map((v,i)=>`<button class="ac-node" data-stage="${i}"><i>◆</i><span>${v.name}</span><em></em></button>`).join('')}
 </div></div></div>
 <div class="ac-foot"><div class="ac-caption"><b id="acTitle"></b><small id="acLevel"></small></div>
@@ -84,7 +84,7 @@ function show(){
  })
  $('acTitle').textContent=fresh?'第一章 · 失落的色彩':level.name+' · '+level.title
  $('acLevel').textContent=fresh?'':'建議 Lv.'+level.lv
- $('acStory').textContent=fresh?'輸入原暱稱繼續冒險，使用新暱稱從漫威總部開始彩繪。':level.mission
+ $('acStory').textContent=fresh?'輸入原暱稱繼續冒險，使用新暱稱從英雄總部開始彩繪。':level.mission
  $('acNick').hidden=!fresh
  $('acPlay').textContent=lookup?'讀取中…':fresh?'開始冒險 ›':wins[selected]?'再次挑戰　+40 EXP':'進入關卡　+'+level.reward+' EXP'
 }
@@ -312,7 +312,7 @@ function tick(dt){
    return false
  }
  if(editing){
-   setBadge('漫威總部 · 畫出你的保護色')
+   setBadge('英雄總部 · 畫出你的保護色')
    return true
  }
  const now=performance.now()

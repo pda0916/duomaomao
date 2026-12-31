@@ -77,10 +77,28 @@ async function scenario({pages,a,b,send,epoch,both}){
   await game('hide')
   assert.equal(await visible(),14)
   assert(await p.locator(card('chronocat')).isVisible())
-  assert.match(await p.locator(card('chronocat')).textContent(),/小叮噹.*大雄的書房.*水管空地.*時光隧道/)
+  assert.match(await p.locator(card('chronocat')).textContent(),/大叮噹.*大雄的書房.*水管空地.*時光隧道/)
   assert(await p.locator(card('market')).isHidden())
   await game('battle')
   assert.equal(await visible(),20)
+  // Old room announcements and invitations contain display names, while
+  // loadouts, stage progress and artwork must keep the original map IDs.
+  const renamed=[
+    [10,'chronocat','小叮噹','大叮噹'],
+    [11,'marvelhq','漫威總部','英雄總部'],
+    [12,'marvelcity','漫威城市','英雄城市'],
+    [13,'marvelspace','漫威太空站','英雄太空站'],
+    [14,'vale','寶可夢道館','小神奇寶貝道館'],
+    [15,'onepiece','海賊王','海盜王']
+  ]
+  for(const [n,id,old,title] of renamed){
+    assert((await p.locator(card(id)).innerText()).includes(title),id)
+    assert.deepEqual(await p.evaluate(([n,old,title])=>[
+      fieldByName(old)?.id,fieldByName(title)?.id,mapDisplayName(old),
+      runSoloData.courses[n].slice(0,2)
+    ],[n,old,title]),[id,id,title,[id,title]])
+  }
+  console.log('PASS six renamed catalog and adventure maps, including legacy room labels')
   assert.equal(new Set(await p.locator('#mapChips button').evaluateAll(nodes=>nodes.map(n=>n.dataset.map))).size,20)
   assert.equal(await p.locator('#mapChips img').count(),20)
   // Each theme should have its own offline poster in both the catalog and picker.
@@ -202,8 +220,8 @@ async function scenario({pages,a,b,send,epoch,both}){
   assert(await p.locator(card('market')).isDisabled())
   await tap(card('chronocat'))
   await send(a,b)
-  assert.equal((await a('state')).roomMap,'小叮噹')
-  assert.equal((await b('state')).roomMap,'小叮噹')
+  assert.equal((await a('state')).roomMap,'大叮噹')
+  assert.equal((await b('state')).roomMap,'大叮噹')
   await tab(2)
   await a('switchMode',true)
   await send(a,b)

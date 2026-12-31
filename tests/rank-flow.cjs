@@ -81,7 +81,7 @@ async function board(p,id,expected){
   const rows=p.locator('#'+id+'List .rankRow')
   await rows.first().waitFor({state:'visible'})
   const scores=await rows.evaluateAll(list=>list.map(el=>[
-    el.querySelector('.rankName').textContent.trim(),parseInt(el.querySelector('.rankValue').textContent,10)
+    el.querySelector('.rankName').firstChild.textContent.trim(),Number(el.querySelector('.rankValue').textContent)
   ]))
   assert.deepEqual(scores,expected)
   await rows.filter({hasText:'Max'}).locator('.visitIcon img').waitFor({state:'visible'})
@@ -96,12 +96,32 @@ async function board(p,id,expected){
   assert(await rows.evaluateAll(list=>list.every(el=>el.scrollWidth<=el.clientWidth+1)))
 }
 
+async function showBook(p){
+  await tap(p,'mpGoChat')
+  if(!await p.locator('#myBook').evaluate(book=>book.open))await p.locator('#myBook summary').tap()
+  await p.locator('#myStats').waitFor({state:'visible'})
+}
+
+async function checkBook(p,kills,hides){
+  await showBook(p)
+  const stats=p.locator('#myStats')
+  await stats.locator('[data-mode="battle"]').waitFor({state:'visible'})
+  const labels=await stats.locator('[data-mode]').evaluateAll(items=>Object.fromEntries(
+    items.map(item=>[item.dataset.mode,item.getAttribute('aria-label')])))
+  assert(labels.battle.includes('擊殺 '+kills),labels.battle)
+  assert(labels.hide.includes('完美躲藏 '+hides),labels.hide)
+  assert.equal(await stats.locator('[data-mode="battle"] .kill').textContent(),String(kills))
+  assert.equal(await stats.locator('[data-mode="hide"] .hide').textContent(),String(hides))
+  const [games,wins,draws,losses]=(await p.locator('#bookChart .scoreResults .scoreMetric').allTextContents()).map(Number)
+  assert.equal(games,4)
+  assert.equal(wins+draws+losses,games)
+  assert.equal(await p.innerText('#bookChart .scoreRing'),Math.round(100*wins/games)+'%')
+  assert(await stats.evaluate(box=>box.scrollWidth<=box.clientWidth+1))
+}
+
 async function sameName(source,phone){
   const other=await phone('Max')
-  await tap(other,'mpGoChat')
-  await other.locator('#myBook summary').tap()
-  await wait(other,()=>$('myStats').textContent.includes('擊殺 4'))
-  assert.match(await other.innerText('#myStats'),/完美躲藏 2/)
+  await checkBook(other,4,2)
   assert.notEqual(await other.evaluate(()=>playerBook.token()),await source.evaluate(()=>playerBook.token()))
   assert(!await other.evaluate(()=>playerBook.readSlots()[0]))
   assert.equal(await other.locator('#bookShortcut,#bookTransfer').count(),0)
@@ -134,12 +154,11 @@ async function run(){
     await guest.reload()
     await guest.tap('nav [data-page="0"]')
     await wait(guest,()=>window.gameReady&&pcDirectory&&!JSON.parse(localStorage.getItem('dm.outfits.1'))[0].pending)
-    await tap(guest,'mpGoChat')
-    await guest.locator('#myBook summary').tap()
-    assert(await guest.isVisible('#paintNote'))
+    await showBook(guest)
+    assert(await guest.isHidden('#paintNote'))
     assert(!await guest.isVisible('#recoverPaint'))
     await guest.locator('#myBook summary').tap()
-    await guest.tap('nav [data-page="1"]')
+    await guest.tap('nav [data-page="2"]')
     await guest.evaluate(()=>{
       // A linked browser returning to the lobby with no cached outfits or revision.
       localStorage.setItem('dm.linked.1','')
@@ -152,12 +171,7 @@ async function run(){
     console.log('PASS hidden manual control, automatic private outfit upload and linked lobby restore')
     for(const battle of [false,true])await rounds(host.page,owner,guest,battle)
     for(const [p,expected] of [[owner,5],[guest,4]]){
-      await tap(p,'mpGoChat')
-      await p.locator('#myBook summary').tap()
-      await wait(p,()=>$('myStats').querySelectorAll('p').length===2)
-      const stats=await p.locator('#myStats').innerText()
-      assert(stats.includes('擊殺 '+expected),stats)
-      assert(stats.includes('完美躲藏 '+(p===guest?2:0)),stats)
+      await checkBook(p,expected,p===guest?2:0)
       await p.locator('#myBook summary').tap()
     }
     const db=new (require('node:sqlite').DatabaseSync)(visitFile,{readOnly:true})
@@ -170,9 +184,10 @@ async function run(){
     await board(guest,'kill',kills)
     await owner.close()
     const fresh=await phone('Lee')
-    await tap(fresh,'mpGoChat')
-    await fresh.locator('#myBook summary').tap()
-    await wait(fresh,()=>$('myStats').textContent.includes('還沒有戰績'))
+    await showBook(fresh)
+    await fresh.locator('#myStats .recordEmpty').waitFor({state:'visible'})
+    assert.match(await fresh.getAttribute('#myStats .recordEmpty','aria-label'),/還沒有戰績/)
+    assert.equal(await fresh.innerText('#bookChart .scoreRing'),'—')
     await board(fresh,'kill',kills)
     await board(fresh,'perfect',hides)
     await sameName(guest,phone)

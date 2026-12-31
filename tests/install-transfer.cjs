@@ -112,7 +112,7 @@ async function run(){
     assert.deepEqual(await source.evaluate(()=>{
       const s=runSoloData,r=s.read()
       return [s.epoch,s.records(),s.progress().n,s.continuation(2),!!r.won,r.slot,r.heroSlots,$('hubClears').textContent]
-    }),['tree1',{},1,null,false,'private',{1:'red'},'0 / 20 關'])
+    }),['tree1',{},1,null,false,'private',{1:'red'},'0 / 20'])
     assert.deepEqual(server.named.snapshot().players.map(v=>v.progress).filter(v=>Object.keys(v).length),[])
     await source.evaluate(()=>{
       const s=runSoloData
@@ -132,20 +132,26 @@ async function run(){
     await synced(app)
     assert.equal(await app.getAttribute('.homeGrid','data-view'),'3')
     assert.equal(await app.innerText('#recordName'),'彩色貓')
-    assert.equal(await app.innerText('#hubClears'),'3 / 20 關')
-    assert.equal(await app.innerText('#hubStars'),'★ 35')
-    await app.tap('#hubSummary')
-    const rows=await app.locator('#clearedCourses li').allInnerTexts()
+    assert.equal(await app.innerText('#hubClears'),'3 / 20')
+    assert.equal(await app.innerText('#hubStars'),'35')
+    // Rows and their map images are created lazily by the details toggle event.
+    if(!await app.locator('#clearedDetails').evaluate(el=>el.open))await app.tap('#hubSummary')
+    await app.locator('#clearedCourses li[aria-label]').first().waitFor({state:'visible'})
+    const rows=await app.locator('#clearedCourses li').evaluateAll(list=>list.map(row=>row.getAttribute('aria-label')))
     assert.equal(rows.length,3)
     assert.match(rows[0],/1-1\s+我家/)
     assert.match(rows[1],/1-3\s+雨林遺跡/)
     assert.match(rows[2],/1-5\s+楊梅夜市/)
     assert.match(rows[2],/舊版 20 星最快 95\.0 秒/)
+    assert.deepEqual(await app.locator('#clearedCourses .scoreScene img').evaluateAll(list=>list.map(img=>img.alt)),
+      ['我家','雨林遺跡','楊梅夜市'])
+    assert.deepEqual(await app.locator('#clearedCourses .scoreCourse > .star').allTextContents(),['9/120','6/120','20/120'])
     await app.tap('#hubSummary')
     const showBoard=()=>app.evaluate(()=>$('rankPanel').scrollIntoView({block:'start'}))
     await showBoard()
-    await wait(app,()=>document.querySelector('#adventureList .isMe .rankStars')?.textContent==='★ 35')
-    assert.match(await app.innerText('#adventureMine'),/第 1 名/)
+    await wait(app,()=>document.querySelector('#adventureList .isMe .rankStars')?.textContent==='35')
+    assert.equal(await app.innerText('#adventureMine'),'#1')
+    assert.match(await app.getAttribute('#adventureMine','aria-label'),/第 1 名/)
     assert(await app.isVisible('#adventureJoinHint'))
     // On a second phone, resume on the last cleared island and jump to the
     // unfinished branch. Never drop the player into a new map from the menu.
@@ -162,18 +168,20 @@ async function run(){
     })
     await synced(app)
     await rename(app,'測試')
-    assert.equal(await app.innerText('#hubClears'),'0 / 20 關')
+    assert.equal(await app.innerText('#hubClears'),'0 / 20')
     await showBoard()
-    await wait(app,()=>!$('adventureStanding').hidden&&$('adventureMine').textContent.includes('尚未上榜'))
+    await wait(app,()=>!$('adventureStanding').hidden&&$('adventureMine').getAttribute('aria-label')?.includes('尚未上榜'))
+    assert.equal(await app.innerText('#adventureMine'),'—')
     assert.equal(await app.locator('#adventureList .isMe').count(),0)
     assert(await app.evaluate(()=>!runSoloData.read().won&&!playerBook.readSlots()[0]))
     await app.evaluate(()=>runSoloData.save({won:true,stars:5},1))
     await synced(app)
-    await wait(app,()=>$('adventureMine').textContent.includes('第 2 名'))
+    await wait(app,()=>$('adventureMine').getAttribute('aria-label')?.includes('第 2 名'))
+    assert.equal(await app.innerText('#adventureMine'),'#2')
     assert(await app.isHidden('#adventureJoinHint'))
     await rename(app,'彩色貓')
-    assert.equal(await app.innerText('#hubStars'),'★ 103')
-    assert.equal(await app.innerText('#hubClears'),'11 / 20 關')
+    assert.equal(await app.innerText('#hubStars'),'103')
+    assert.equal(await app.innerText('#hubClears'),'11 / 20')
     await source.tap('#mpGoChat')
     await synced(source)
     assert.deepEqual(await source.evaluate(()=>{
@@ -203,7 +211,7 @@ async function run(){
     assert.deepEqual(await app.locator('#adventureList .rankRow').evaluateAll(list=>list.map(row=>[
       row.querySelector('.rankName').firstChild.textContent,row.dataset.rank,
       row.querySelector('.rankValue').textContent,row.querySelector('.rankStars').textContent
-    ])),[['彩色貓','1','11','★ 103'],['測試','2','1','★ 5'],['雙任務','3','1','★ 4']])
+    ])),[['彩色貓','1','11','103'],['測試','2','1','5'],['雙任務','3','1','4']])
     console.log('PASS signed adventure ranks, own place, nickname switch and live clear from another client')
     await rename(app,'雙任務')
     const routes=page=>page.evaluate(()=>{
@@ -228,10 +236,12 @@ async function run(){
     assert.deepEqual(await app.evaluate(()=>{
       const r=runSoloData.records()[1]
       return [r.stars,r.roam120Best,r.homeRoutes,$('hubStars').textContent]
-    }),[120,210.5,3,'★ 120'])
-    await app.tap('#hubSummary')
-    assert.match(await app.innerText('#clearedCourses'),/120 星最快 210\.5 秒/)
-    assert.match(await app.innerText('#clearedCourses'),/120\/120/)
+    }),[120,210.5,3,'120'])
+    if(!await app.locator('#clearedDetails').evaluate(el=>el.open))await app.tap('#hubSummary')
+    await app.locator('#clearedCourses li:first-child').waitFor({state:'visible'})
+    const home=await app.getAttribute('#clearedCourses li:first-child','aria-label')
+    assert.match(home,/120 星最快 210\.5 秒/)
+    assert.match(home,/120\/120/)
     console.log('PASS 120-star record shown on a second phone without losing the two exits')
     // Defeating the boss and leaving before the gate must sync without a clear.
     await rename(source,'先打魔王')
@@ -246,7 +256,7 @@ async function run(){
         const s=runSoloData,{n,cleared,junction}=s.progress()
         return [!!s.read().won,s.records(),n,cleared,junction,s.canPlay(2),s.canPlay(3),
           $('hubClears').textContent,$('hubStars').textContent]
-      }),[false,{},1,0,null,false,false,'0 / 20 關','★ 0'])
+      }),[false,{},1,0,null,false,false,'0 / 20','0'])
     }
     // A later run bypasses the boss. An older device with only the defeat
     // must keep both achievements when it next syncs under this nickname.
