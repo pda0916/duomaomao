@@ -137,7 +137,7 @@ async function run(){
     assert.match(rows[0],/1-1\s+我家/)
     assert.match(rows[1],/1-3\s+雨林遺跡/)
     assert.match(rows[2],/1-5\s+楊梅夜市/)
-    assert.match(rows[2],/20 星最快 95\.0 秒/)
+    assert.match(rows[2],/舊版 20 星最快 95\.0 秒/)
     // On a second phone, resume on the last cleared island and jump to the
     // unfinished branch. Never drop the player into a new map from the menu.
     assert.deepEqual(await app.evaluate(()=>{
@@ -197,6 +197,18 @@ async function run(){
     assert.deepEqual(await routes(source),[['1'],3,[2,3],true,true])
     assert.equal(await boss(source),false)
     console.log('PASS independent home missions and two-device union without clearing either destination')
+    // A 20-star exit remains open after adding the optional 120-star route.
+    await source.evaluate(()=>runSoloData.save({won:true,stars:120,roam120Best:210.5}))
+    await synced(source)
+    await rename(app,'測試')
+    await rename(app,'雙任務')
+    assert.deepEqual(await app.evaluate(()=>{
+      const r=runSoloData.records()[1]
+      return [r.stars,r.roam120Best,r.homeRoutes,$('hubStars').textContent]
+    }),[120,210.5,3,'★ 120'])
+    assert.match(await app.innerText('#clearedCourses'),/120 星最快 210\.5 秒/)
+    assert.match(await app.innerText('#clearedCourses'),/120\/120/)
+    console.log('PASS 120-star record shown on a second phone without losing the two exits')
     // Defeating the boss and leaving before the gate must sync without a clear.
     await rename(source,'先打魔王')
     await source.evaluate(()=>runSoloData.save({bossDefeated:true},1))

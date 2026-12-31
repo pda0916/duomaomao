@@ -168,7 +168,8 @@
     const state=mix={ctx,bus,master,bass,body,clarity,air,buffer:null,voices:new Set(),airVoices:new Set(),sequence:{},walls:new Map(),
       windowEnd:0,queries:0,nextTick:0,duckTo:1,duckEnd:0,nextShot:0,nextRemote:0,kills:0,lastKill:-20,
       danger:0,beat:0,steps:0,stride:0,head:null,ot:false,tracks:new WeakMap(),
-      footAt:0,localStepAt:0,impactAt:0,flyAt:0,airAt:0,starAt:-20,stars:0};
+      footAt:0,localStepAt:0,impactAt:0,flyAt:0,airAt:0,starAt:-20,stars:0,
+      trailAt:-20,trailRank:0,trailCoins:-20};
     apply();
     prepareHD(state);
     try{
@@ -220,7 +221,7 @@
     mix.air.frequency.cancelScheduledValues(mix.ctx.currentTime);
     mix.air.frequency.value=Math.min(20000,(mix.ctx.sampleRate||44100)*.47);
     Object.assign(mix,{tracks:new WeakMap(),footAt:0,localStepAt:0,airAt:0,impactAt:0,flyAt:0,
-      starAt:-20,stars:0,wet:null,near:false,pressureEnd:0});
+      starAt:-20,stars:0,trailAt:-20,trailRank:0,trailCoins:-20,wet:null,near:false,pressureEnd:0});
     Object.assign(mix,{nextShot:0,nextRemote:0,duckTo:1,duckEnd:0,beat:0,danger:0,kills:0,lastKill:-20,steps:0,nextTick:0,ot:false,head:null});
     mix.bus.music.gain.setTargetAtTime(1,mix.ctx.currentTime,.055);
   }
@@ -289,6 +290,35 @@
   function ready(bus){
     return soundOn&&!paused&&!document.hidden&&audioCtx?.state==="running"&&
       prefs[bus+"Volume"]!==0&&!!init(audioCtx);
+  }
+  // Fast trail pickups. The streak belongs to the runner, not the audio clock.
+  // Group simultaneous magnet hits without losing a life or full-set accent.
+  function starRun(combo,count,goal,bonus=false){
+    if(!ready("motion"))return false;
+    const s=mix,now=s.ctx.currentTime;
+    const chain=Math.max(1,Math.floor(combo)||1),full=count===goal&&goal>0;
+    const rank=full?3:bonus?2:chain%5===0?1:0;
+    const gap=now-s.trailAt;
+    if((gap<.065&&rank<=s.trailRank)||s.voices.size>=(rank>=2?14:10))return false;
+    s.trailAt=now;s.trailRank=rank;
+    // Brighten the first few hits, then vary the sweep in short waves instead
+    // of climbing into shrill frequencies during a long, uninterrupted sprint.
+    const lift=Math.min(chain-1,6),wave=Math.sin(chain*1.32);
+    const hz=715+lift*71+wave*67,pan=.18*Math.sin(chain*2.43);
+    const volume=gap<.12?.089:.124;
+    chirp(hz,hz*(1.36+wave*.14),gap<.12?.12:.178,volume,0,"motion",pan,"sine");
+    if(rank){
+      const prize=rank>=2;
+      chirp(prize?815:hz*1.18,full?1800:prize?1520:hz*1.43,
+        prize?.23:.13,prize?.097:.063,prize?.065:.039,"motion",-pan,"triangle");
+      if(full)chirp(1220,1770,.24,.085,.157,"motion",0,"sine");
+      // The coin sprite has a long tail. Keep it out of the way of speech.
+      if((prize||chain%10===0)&&now-s.trailCoins>.45&&
+         sample("coins",prize?.24:.105,1.08+.09*wave,.026,0,"motion",4100))
+        s.trailCoins=now;
+      if(prize)duck(.68,full?.5:.34);
+    }
+    return true;
   }
   // Reuse the existing weather pass. Rain begins at different times and only
   // the exposed part of a map gets a splash (never under a roof or on shelves).
@@ -589,7 +619,7 @@
       }
     }
   }
-  window.DetailAudio={cue,occlusion,output,surface,space,reset,apply,tick,combat,trace,confirm,atmosphere,quiet,footsteps,duck,
+  window.DetailAudio={cue,starRun,occlusion,output,surface,space,reset,apply,tick,combat,trace,confirm,atmosphere,quiet,footsteps,duck,
     intro(name,rate){
       if(ready("motion"))sample(name,name==="splash"?.3:.23,rate);
     },

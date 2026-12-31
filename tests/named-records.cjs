@@ -53,7 +53,7 @@ async function test(){
   const first={won:true,stars:6,treasure:true,seconds:32.2,bestFlag:1000}
   const later={won:true,stars:10,treasure:false,seconds:45.9,bestFlag:5000}
   const data=sync(original,name,{1:{...first,slot:1,token:original,art,officeEntry:{lives:200}},
-    10:later,11:{won:false},18:{won:true,stars:21},20:first,21:first})
+    10:later,11:{won:false},18:{won:true,stars:121},20:first,21:first})
   assert.deepEqual(data,{name,epoch,progress:{1:first,10:later,20:first}})
   assert.deepEqual(sync(guest,next),{name:next,epoch,progress:{}})
   sync(guest,name,{1:later,11:first})
@@ -66,6 +66,9 @@ async function test(){
   Object.assign(expected.progress[1],{stars:20,roam20Best:92})
   expected.progress[20]={...first,stars:20,bestFlag:5000}
   assert.deepEqual(sync(guest,name),expected)
+  sync(guest,name,{1:{...later,stars:120,roam120Best:142.5}})
+  Object.assign(expected.progress[1],{stars:120,roam120Best:142.5})
+  assert.deepEqual(sync(original,name,{1:full}),expected)
   assert.equal(sync(original,'e\u0301',{2:first}).name,'é')
   assert.deepEqual(sync(guest,'é').progress,{2:first})
   const drawings=[0,1,2,3].map(index=>({...art,head:'#abcdef@23456'+index}))

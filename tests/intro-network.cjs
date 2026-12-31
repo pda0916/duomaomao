@@ -56,10 +56,11 @@ async function adventure(p){
       return {send:m=>{
         const {prepare,...packet}=m
         desk.handle(c,prepare?Object.assign(packet,prepare(campaignTransport.directory())):packet)
-      },close:()=>desk.leave(c)}
+      },close:()=>desk.leave(c),direct:()=>false}
     }
     const friend={send(){}}
-    window.addFriend=()=>desk.handle(friend,{op:"join",name:"Guest",rules:RunCrew.room.rules,code:RunCrew.room.code,invite:RunCrew.room.invite})
+    window.addFriend=()=>desk.handle(friend,{op:"join",name:"Guest",rules:RunCrew.room.rules,starGoal:RunCrew.starGoal,
+      code:RunCrew.room.code,invite:RunCrew.room.invite})
     window.friendReady=()=>desk.handle(friend,{op:"ready",round:RunCrew.room.round})
   })
   await p.tap("#runCreate")
@@ -80,7 +81,9 @@ async function run(){
   const b=await chromium.launch({channel:"msedge",args:["--mute-audio","--enable-unsafe-swiftshader","--disable-background-networking"]})
   try{
     const p=await b.newPage({viewport:{width:340,height:566},isMobile:true,hasTouch:true,serviceWorkers:"block"})
-    const html=require('./partial-lobby.cjs')().replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
+    // Enter the room as a returning player. First-use painting is covered by
+    // home-run-online; an unfinished drawing would stop before this barrier.
+    const html=require('./painted-lobby.cjs')().replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
     const errors=[]
     p.on("pageerror",e=>{errors.push(e.message);console.error(e.message.slice(0,220))})
     await p.route("**/*",r=>{

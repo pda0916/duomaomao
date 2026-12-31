@@ -55,12 +55,26 @@ async function run(){
           if(frameErrorShown)throw Error($('err').textContent)
         }
         frames(4)
-        for(let i=0;i<20;i++)HomeRun.resolvePickup('star',i,true)
+        if(r.items.length!==120||r.goal!==120)throw Error('wrong star trail')
+        const lives=r.lives
+        for(let i=0;i<120;i++)HomeRun.resolvePickup('star',i,true)
+        if(G.won||r.stars!==120||!r.seekingKeys||r.lives!==lives+6)throw Error('full trail should grant six lives but not skip the gate')
+        const stand=(position,ticks)=>{
+          playerPos.fromArray(position);player.group.position.copy(playerPos)
+          G.grounded=true;G.airJump=G.climb=false
+          G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
+          r.floor=r.prevY=playerPos.y;r.airTime=0;r.immunity=60
+          frames(ticks)
+        }
+        for(const {x,y,z} of r.journey.keys)stand([x,y,z],5)
+        if(r.journey.count!==3||G.won)throw Error('three relics should unlock the gate')
+        stand(r.journey.gates[0],25)
+        if(!r.gateClear)throw Error('gate hold failed')
         frames(27) // endGame reveals the settled result after 700 ms of game time.
         const record=runSoloData.read(n)
         return [G.phase,G.won,record.won,record.stars,r.score,$('endText').textContent]
       },n)
-      assert.deepEqual(result.slice(0,4),[n===20?'end':'play',true,true,20])
+      assert.deepEqual(result.slice(0,4),[n===20?'end':'play',true,true,120])
       assert(result[4]>=1000)
       if(n===20)assert(result[5].includes('累計 '+result[4]+' 分'))
       return result.slice(4)

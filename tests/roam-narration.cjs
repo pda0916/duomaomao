@@ -78,19 +78,30 @@ function exercise({n,route}){
     collectKey(1)
     if(!missingKey)collectKey(2)
     if(route==='keysOnly'){
-      check(r.stars===0&&!count('boss')&&!count('ten'),'unexpected star progress')
+      check(r.stars===0&&!['boss','ten','chain','sixty','hundred','allStars'].some(count),'unexpected star progress')
     }else{
       stand(r.checkpoint)
-      for(let i=0;i<20;i++){
+      check(r.goal===120&&r.items.length===120,'route size')
+      const startLives=r.lives
+      let chains=0
+      for(let i=0;i<120;i++){
         HomeRun.resolvePickup('star',i,true)
         HomeRun.resolvePickup('star',i,true)
+        if(i===119){
+          check(r.seekingKeys&&r.trail.visible,'full stars must restore the exit guide')
+          const hint=$('runTip').textContent
+          check(hint.includes('120 星集滿')&&hint.includes(missingKey?'還缺「'+s.token+'」× 1':'跟著箭頭站進光圈過關'),'ending hint '+hint)
+        }
         frames(2)
         check(r.stars===i+1,'duplicate star')
-        check(!count('half')&&count('ten')===Number(i>=9),'solo halfway')
+        check(!count('half')&&count('ten')===Number(i>=9),'ten-star prompt')
+        if((i+1)%5===0&&i!==9&&(i+1)%20!==0)chains++
+        check(r.streak===i+1&&count('chain')===chains,'chain dispatch and milestone priority')
+        check(count('sixty')===Number(i>=59)&&count('hundred')===Number(i>=99)&&count('allStars')===Number(i>=119),'60, 100 and 120-star milestones')
+        check(r.lives===startLives+Math.floor((i+1)/20),'life reward for each 20 stars')
         check(count('boss')===Number(i>=15),'guardian')
         if(i===15)check(r.boss.active,'guardian not present')
-        check(count('guideGate')===Number(!missingKey&&i===19),'guide to gate')
-        check(count('findKeys')===Number(missingKey&&i===19),'find missing relics')
+        check(!count('guideGate')&&!count('findKeys'),'must not overlap allStars with a second voice')
         stillPlaying('stars alone should not complete a stage')
       }
       if(missingKey){
@@ -155,10 +166,10 @@ async function run(){
     await page.waitForFunction(()=>window.HomeRun?.exploring)
     assert(await page.evaluate(()=>typeof window.HomeRunNarration?.say==='function'),'missing narration module')
     for(let n=1;n<=20;n++)await page.evaluate(exercise,{n,route:'keysFirst'})
-    console.log('PASS 20 solo openings, water gun, wings, keys, portal, ten stars, guardian, guideGate and timed gate victory')
+    console.log('PASS 20 solo openings, water gun, wings, keys, portal, chains, 10/60/100/120-star voice events, guardian, exit hint and timed gate victory')
     await page.setViewportSize({width:390,height:675})
     for(let n=1;n<=20;n++)await page.evaluate(exercise,{n,route:'starsFirst'})
-    console.log('PASS 20 solo findKeys prompts, locked gates, alternate exits and interrupted holds')
+    console.log('PASS 20 solo missing-relic hints, locked gates, alternate exits and interrupted holds')
     for(const n of [1,2])await page.evaluate(exercise,{n,route:'keysOnly'})
     const warnings=await page.evaluate(()=>{
       const voice=window.HomeRunNarration,say=voice.say

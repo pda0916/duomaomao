@@ -6,10 +6,12 @@ const {once}=require('node:events')
 const {chromium}=require('playwright-core')
 const {boot,read,args}=require('../server/run.cjs')
 const {testKey,namespace,relay,mobile}=require('./room-rematch.cjs')
-const rules=process.argv.includes('--previous')?8:process.argv.includes('--v9')?9:process.argv.includes('--v10')?10:11
+const rules=process.argv.includes('--previous')?8:process.argv.includes('--v9')?9:
+  process.argv.includes('--v10')?10:process.argv.includes('--v11')?11:12
+const goal=rules===12?120:20,arrival=rules===12?96:16
 
 async function advertiseDesk(p){
-  if(rules<11)await p.evaluate(runRules=>{
+  if(rules<12)await p.evaluate(runRules=>{
     const dir=campaignTransport.directory
     campaignTransport.directory=()=>({...dir(),runRules})
   },rules)
@@ -339,6 +341,7 @@ async function test(desk,a,b){
     window.pendingDrawing=null
   })
   await both(p=>wait(p,()=>RunCrew.room?.people.length===2))
+  for(const p of [a,b])assert((await p.innerText('#runWaitingRoom .gameGoal')).includes(' '+goal+' 顆星'))
   const others=await b.evaluate(()=>RunCrew.room)
   assert.equal(others.host,me)
   assert.notEqual(others.me,me)
@@ -415,7 +418,8 @@ async function test(desk,a,b){
   async function layout(){
     const [x,y]=await both(roster)
     assert(x.enhanced&&y.enhanced&&x.secret.length===2&&y.secret.length===2)
-    assert.equal(x.stars.length,20)
+    assert.equal(x.stars.length,goal)
+    assert.deepEqual(await both(p=>p.evaluate(()=>[runState().goal,RunCrew.starGoal])),[[goal,goal],[goal,goal]])
     assert.equal(x.foes.length,await a.evaluate(()=>runPatrolCount(runState().number)))
     assert.equal(x.loot.length,await a.evaluate(()=>RunCrew.maxAmmo))
     assert.deepEqual(x,y,'All clients must see identical pickups, stars, ghosts and bosses')
@@ -430,18 +434,24 @@ async function test(desk,a,b){
       return item.taken&&(kind!=='star'||!item.obj.visible)
     },[kind,index]))
   }
-  async function gather(stopAt){
+  async function gather(stopAt,fromEnd=false){
     const guestOut=await b.evaluate(()=>runState().fallen)
-    for(let i=0;i<stopAt;i++){
-      if(!await a.evaluate(i=>runState().items[i].taken,i))await take(i%2&&!guestOut?b:a,'star',i)
+    // Send short runs of consecutive pickups, alternating ownership. Wait
+    // for both phones (including spectators) before the next run.
+    for(let i=0;i<stopAt;i+=6){
+      const ids=Array.from({length:Math.min(stopAt-i,6)},(_,k)=>fromEnd?goal-1-i-k:i+k)
+      await Promise.all((guestOut?[a]:[a,b]).map((p,seat)=>p.evaluate(ids=>{
+        for(const i of ids)if(!runState().items[i].taken)RunCrew.take('star',i)
+      },ids.filter(i=>guestOut||i%2===seat))))
+      await both(p=>wait(p,ids=>ids.every(i=>runState().items[i].taken&&!runState().items[i].obj.visible),ids))
     }
   }
   async function victory(){
-    await gather(20)
+    await gather(goal)
     await both(p=>wait(p,()=>RunCrew.room?.phase==='result'&&G.phase==='end'&&G.won))
     await both(p=>p.waitForSelector('#endWrap:not(.hidden)'))
-    assert.deepEqual(await both(p=>p.evaluate(()=>runState().stars)),[20,20])
-    assert.deepEqual(await both(p=>p.evaluate(()=>runState().items.filter(i=>i.taken&&!i.obj.visible).length)),[20,20])
+    assert.deepEqual(await both(p=>p.evaluate(()=>runState().stars)),[goal,goal])
+    assert.deepEqual(await both(p=>p.evaluate(()=>runState().items.filter(i=>i.taken&&!i.obj.visible).length)),[goal,goal])
     assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[1000,1000])
     assert(await b.isDisabled('#runNext'))
     await a.waitForTimeout(690)
@@ -556,7 +566,7 @@ async function test(desk,a,b){
   await victoryWithCarry()
   async function victoryWithCarry(){
     await both(p=>p.evaluate(()=>{runState().immunity=999}))
-    await gather(16)
+    await gather(arrival)
     await both(p=>wait(p,()=>runState().boss?.active&&runState().boss.hp===26))
     const lives=await both(p=>p.evaluate(()=>runState().lives))
     // On older desks the second stage has no boss. Drop one guest hit
@@ -569,8 +579,8 @@ async function test(desk,a,b){
     await both(p=>wait(p,()=>runState().boss.hp===0&&!runState().boss.active))
     assert.deepEqual(await both(p=>p.evaluate(()=>runState().lives)),lives.map(n=>n+1))
     console.log('PASS v'+rules+' two shooters, new office guardian, shared damage, one life reward')
-    await gather(20)
-    await both(p=>wait(p,()=>G.phase==='end'&&G.won&&runState().stars===20))
+    await gather(goal)
+    await both(p=>wait(p,n=>G.phase==='end'&&G.won&&runState().stars===n,goal))
     assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[2000,2000])
     await a.waitForTimeout(900)
     await tap(a,'runBackRoom')
@@ -650,9 +660,9 @@ async function test(desk,a,b){
   await a.evaluate(()=>{runState().foes[19].obj.visible=false;RunCrew.kill(19)})
   await wait(b,()=>!runState().foes[19].obj.visible)
   // Start with high IDs to check arbitrary collection order on old desks.
-  for(let i=19;i>=5;i--)await take(i%2?b:a,'star',i)
-  await both(p=>wait(p,()=>runState().stars===15&&!runState().boss.active))
-  await take(a,'star',4)
+  await gather(arrival-1,true)
+  await both(p=>wait(p,n=>runState().stars===n&&!runState().boss.active,arrival-1))
+  await take(a,'star',goal-arrival)
   await both(p=>wait(p,()=>runState().boss?.active))
   await a.evaluate(()=>RunCrew.bossHit())
   await both(p=>wait(p,()=>runState().boss.hp===79))
@@ -675,7 +685,7 @@ async function test(desk,a,b){
   await both(async p=>{await tap(p,'configBtn');await tap(p,'menuBack')})
   await wait(desk,()=>pcStatus().online===0&&pcStatus().rooms.length===0)
   assert.deepEqual(await both(readSolo),solo)
-  console.log('PASS shared 20-star victory, 16-star boss, gated loading, optional boss and carry to 1-1')
+  console.log('PASS shared '+goal+'-star victory, '+arrival+'-star boss, gated loading, optional boss and carry to 1-1')
 }
 async function run(){
   const errors=[],server=relay(errors)

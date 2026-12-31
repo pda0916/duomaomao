@@ -50,31 +50,41 @@ async function run(){
       ['雨林長橋',[-7.8,1.92,0]],['東側石階',[7.8,0,7.2]],
       ['橋下通道',[-1.8,0,0]],['橋下通道',[3.62,1.92,.02]],
       ['橋下通道',[-7.8,.96,-4.2]],
-      ['東側露臺',[0,0,0],4],['東側露臺',[0,0,5.8],6],
-      ['玻璃空橋',[8,0,0],7],['西側步道',[-8,0,0],7],
+      // Three upper walkways now hold only a relic, without a stacked star.
+      ['東側露臺',[0,0,0],4,true],['東側露臺',[0,0,5.8],6],
+      ['玻璃空橋',[8,0,0],7,true],['西側步道',[-8,0,0],7],
       ['東側走道',[4.72,0,-.46],8],['迴廊頂層',[0,0,6.3],9],
       // New landmarks on the deck and in the water directly below it.
       ['西側橋頭',[-7.8,0,0]],['長橋西側水道',[-1.8,0,0]],
-      ['西側露臺',[0,0,0],4],['西側露臺',[0,0,5.8],6],
+      ['西側露臺',[0,0,0],4],['西側露臺',[0,0,5.8],6,true],
       ['空橋北端',[8,0,0],7],['西側步道北端',[-8,0,0],7],
       ['西側走道',[-4.72,0,.46],8],['迴廊中央',[0,0,6.3],9]
     ]){
-      const trace=await p.evaluate(([name,start,n=3])=>{
+      const trace=await p.evaluate(([name,start,n=3,relic=false])=>{
         goMenu()
         HomeRun.start(n)
-        const r=runState(),i=r.spots.findIndex(([label])=>label===name)
+        const r=runState(),quest=r.journey
+        const i=relic?quest.keys.findIndex(k=>k.name===name):r.spots.findIndex(([label])=>label===name)
         const log=[],pos=playerPos,guide=$('starGuide')
         const check=(ok,why)=>{
           if(!ok)throw Error(JSON.stringify({why,name,start,pos:pos.toArray(),turn:r.turn,log:log.slice(-8)}))
         }
         check(i>=0&&r.heroIndex===3&&currentBase===runSoloData.courses[n][0],'test level')
         check(r.trail.visible&&guide.getAttribute('aria-pressed')==='true','default guide')
-        // Set only the starting situation. From the first frame until the
-        // winning pickup all positions come from the regular game physics.
-        for(let j=0;j<r.items.length;j++)if(j!==i)HomeRun.resolvePickup('star',j,true)
+        // Set only the starting situation. After that use normal walking.
+        check(r.items.length===120&&r.goal===120,'route size')
+        if(relic){
+          for(const [j,key] of quest.keys.entries())key.obj.visible=j===i
+          quest.count=2
+        }
+        for(let j=0;j<r.items.length;j++)if(relic||j!==i)HomeRun.resolvePickup('star',j,true)
         pos.fromArray(start)
         r.floor=r.prevY=pos.y
-        const [,x,y,z]=r.spots[i]
+        if(!relic&&r.seekingKeys)$('gateGuide').click()
+        check(r.seekingKeys===relic&&r.stars===(relic?120:119),'last pickup guide')
+        const [x,y,z]=relic?quest.points[i]:r.spots[i].slice(1)
+        const taken=()=>relic?!quest.keys[i].obj.visible:r.items[i].taken
+        r.nextRoute=0
         let climbed=false,sawStairs=false,dist=0,arrival
         const mark=new THREE.Matrix4()
         for(let t=0;t<900&&G.phase==='play';t++){
@@ -82,11 +92,10 @@ async function run(){
           lastT=performance.now()-1000/30
           animate()
           if(frameErrorShown)throw Error($('err').textContent)
-          // A successful pickup immediately moves the runner to the fork.
-          if(r.junction){arrival=before;break}
           dist+=pos.distanceTo(before)
+          if(taken()){arrival=pos.clone();break}
           if(G.phase!=='play'||r.junction)break
-          check(r.target===i&&r.turn.every(Number.isFinite),'wrong turn')
+          check((relic?r.keyTarget:r.target)===i&&r.turn.every(Number.isFinite),'wrong turn')
           if(t%15===0)log.push([pos.x,pos.y,pos.z,...r.turn].map(k=>+k.toFixed(2)))
           if(!t&&y!==start[1])check(guide.innerText.includes('樓梯')||guide.innerText.includes('階梯'),'missing stairs hint')
           if(pos.y>.22&&pos.y<Math.max(y,start[1])-.09&&(n!==3||Math.abs(Math.abs(pos.x)-7.8)<1.1))climbed=true
@@ -102,9 +111,14 @@ async function run(){
           keys.w=Math.hypot(pos.x-tx,pos.z-tz)>.13
         }
         keys.w=false
-        check((G.phase==='end'||r.junction)&&G.won&&r.stars===20&&r.items[i].taken,'failed to walk to star')
+        check(r.stars===120&&taken()&&arrival&&(!relic||quest.count===3),'failed to walk to pickup')
+        check(G.phase==='play'&&!G.won&&!r.junction&&r.seekingKeys&&r.trail.visible,
+          'last star should switch to the secret passage guide without clearing the stage')
         const end=arrival||pos
-        check(Math.hypot(x-end.x,z-end.z)<.5&&Math.abs(y-end.y)<.1,'wrong surface')
+        // Pickup can now happen on the first frame inside the 0.56 m radius.
+        // Also verify the bridge itself, independently of the pickup trigger.
+        check(Math.hypot(x-end.x,z-end.z)<=.56&&Math.abs(y-end.y)<.1&&
+          Math.abs(supportHeight(end.x,end.z,end.y+.06,true)-y)<.1,'wrong surface')
         if(y!==start[1])check(climbed&&sawStairs,'missing stair walk or elevated arrows')
         else check(!climbed&&!sawStairs,'unnecessary stair detour')
         return dist.toFixed(1)

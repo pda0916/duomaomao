@@ -85,7 +85,7 @@ function namedRecords(db,serializeArt){
         data[n]={...old,bossDefeated:true}
         continue
       }
-      if(value.won!==true||!bounded(value.stars??0,20)||!bounded(value.bestFlag??0,5000))continue
+      if(value.won!==true||!bounded(value.stars??0,120)||!bounded(value.bestFlag??0,5000))continue
       if(Object.hasOwn(value,'bossDefeated')&&typeof value.bossDefeated!=='boolean')continue
       const result={won:true,stars:Math.max(value.stars??0,old.stars??0),
         treasure:old.treasure===true||value.treasure===true,bestFlag:Math.max(value.bestFlag??0,old.bestFlag??0)}
@@ -101,11 +101,14 @@ function namedRecords(db,serializeArt){
       if(typeof time==='number'&&Number.isFinite(time)&&time>0&&time<=86400)
         result.seconds=Math.min(time,old.seconds??Infinity)
       else if(old.seconds!==undefined)result.seconds=old.seconds
-      // Only compare full 20-star runs. Keep earlier completion times separate.
-      const fullTime=value.roam20Best
-      if(value.stars===20&&Number.isFinite(fullTime)&&fullTime>0&&fullTime<=86400)
-        result.roam20Best=Math.min(fullTime,old.roam20Best??Infinity)
-      else if(old.roam20Best!==undefined)result.roam20Best=old.roam20Best
+      // An offline player can bring both records at once. Stars are a
+      // lifetime maximum, but times are comparable only within a layout.
+      for(const [count,field] of [[20,'roam20Best'],[120,'roam120Best']]){
+        const fullTime=value[field]
+        if(value.stars>=count&&Number.isFinite(fullTime)&&fullTime>0&&fullTime<=86400)
+          result[field]=Math.min(fullTime,old[field]??Infinity)
+        else if(old[field]!==undefined)result[field]=old[field]
+      }
       // Legacy clears say nothing about the boss. Keep the field last so
       // alternating a clear and a defeat-only sync never rewrites identical data.
       if(old.bossDefeated!==undefined||value.bossDefeated!==undefined)

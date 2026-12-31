@@ -72,7 +72,7 @@ try{
   const stable=db.named.revision
   for(const value of [boss,skipped,winner,first,forest])assert.deepEqual(saveHome('先過關',value),{1:winner})
   for(const value of [{bossDefeated:false},{...boss,won:false},{...boss,stars:20},{...boss,homeRoutes:3},
-    {...boss,won:true,stars:21},{...boss,won:true,bestFlag:5001},{...boss,won:true,homeRoutes:0},
+    {...boss,won:true,stars:121},{...boss,won:true,bestFlag:5001},{...boss,won:true,homeRoutes:0},
     ...[null,1,0,'true',[true],{}].map(bossDefeated=>({...office,bossDefeated}))]){
     assert.deepEqual(saveHome('無效紀錄',value),{})
   }
@@ -80,4 +80,16 @@ try{
   assert.equal(db.named.revision,stable)
   assert.deepEqual(db.named.snapshot().players.find(p=>p.name==='先過關').progress,{1:winner})
   console.log('PASS independent boss progress before and after a clear, stale clients, validation and idempotent sync')
+
+  const run={...winner,stars:120,roam120Best:134.5}
+  assert.deepEqual(saveHome('先打魔王',{...winner,stars:119,roam120Best:8}),{1:{...winner,stars:119}})
+  assert.deepEqual(saveHome('先打魔王',run,tablet),{1:run})
+  assert.deepEqual(saveHome('先打魔王',later),{1:run})
+  assert.deepEqual(saveHome('先打魔王',{...run,roam120Best:150}),{1:run})
+  assert.deepEqual(saveHome('先打魔王',{...run,stars:119,roam120Best:1}),{1:run})
+  assert.deepEqual(saveHome('先打魔王',{...run,roam120Best:117}),{1:{...run,roam120Best:117}})
+  assert.deepEqual(saveHome('離線破關',run),{1:run})
+  for(const stars of [-1,0.5,121,'120'])
+    assert.deepEqual(saveHome('超出範圍',{...run,stars}),{})
+  console.log('PASS independent 20 and 120-star records, partial runs, offline replay and stale devices')
 }finally{db.close()}

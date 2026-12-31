@@ -15,7 +15,7 @@ async function test(browser,width,height){
     userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Line/14.0.0'})
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
-  p.setDefaultTimeout(12000)
+  p.setDefaultTimeout(60000)
   await p.route('**/*',r=>{
     const url=new URL(r.request().url())
     if(!url.href.startsWith(base))return r.abort()

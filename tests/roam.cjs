@@ -16,6 +16,8 @@ async function checkHouse(p){
       r.prevY=y;r.airTime=0;r.immunity=60;framesFor(5)
     }
     check(house&&house.count===0&&HomeRun.homeCamera===r&&r.follow.chase,'missing home session')
+    check(r.goal===120&&r.items.length===120&&r.spots.length===120,'missing trial star trail')
+    checkStarTrail(r)
     check(r.foes.some(f=>f.scout?.warning),'no patrol warnings')
     stand(.5,0,1.8)
     check(HomeRun.flightSpeed>1,'rug speed')
@@ -96,10 +98,14 @@ async function checkExpeditions(p){
       if(n===7){
         const tower=activeStation.cover.find(o=>o.type==='tower')
         const roof=(x,y,z)=>y===tower.y+tower.h&&Math.abs(x-tower.x)<tower.w/2&&Math.abs(z-tower.z)<tower.d/2
-        const stars=r.spots.filter(([,x,y,z])=>roof(x,y,z))
-        check(stars.length===3&&r.items[3].taken,'101 fan must land on the first of three rooftop stars')
+        const stars=r.spots.slice(0,20).filter(([,x,y,z])=>roof(x,y,z))
+        check(stars.length===3&&!r.items[3].taken,'101 fan must land beside three rooftop stars')
+        const [,x,y,z]=r.spots[3]
+        check(roof(x,y,z)&&x>playerPos.x,'101 first rooftop star must be to the right of landing')
+        stand([x,y,z])
+        check(r.items[3].taken,'101 approaching the first rooftop star must collect it')
         check(roof(...c)&&s.keys[2].obj.visible&&s.count===0,'101 rooftop relic requires a separate approach')
-        check(stars.every(([,x,,z])=>Math.hypot(x-c[0],z-c[2])>.9),'101 stars overlap the relic')
+        check(r.spots.every(([,x,y,z])=>!roof(x,y,z)||Math.hypot(x-c[0],z-c[2])>=1.8-1e-6),'101 stars overlap the relic')
       }
       for(const i of [2,0,1]){
         stand(s.points[i]);check(!s.keys[i].obj.visible,'pickup '+i)
@@ -109,7 +115,8 @@ async function checkExpeditions(p){
       check(s.rewarded&&(n===20?G.phase==='end':!!r.junction)&&G.won&&r.departure.gift===s.reward,'secret clear')
       const end=r.score
       framesFor(22)
-      check(r.score===end&&!runSoloData.read(n).roam20Best,'single reward and no false 20-star time')
+      check(r.score===end&&!runSoloData.read(n).roam120Best&&!runSoloData.read(n).roam20Best,
+        'single reward and no false full-trail or legacy time')
       check(player.group.getObjectsByProperty('name','runPowerGear').length===1,'gear count')
       return {token:s.token,issues}
     },n)
@@ -285,7 +292,7 @@ async function checkBranches(p,shot){
   await p.waitForFunction(()=>window.HomeRun?.active)
   assert.equal(await p.evaluate(()=>runState().number),1)
   // The gate is mandatory in either order, regardless of prior office clears.
-  const fullMission=keysFirst=>{
+  const fullMission=({keysFirst,limit=120,prior=0})=>{
     const r=runState(),s=r.journey
     const check=(ok,msg)=>{if(!ok)throw Error((keysFirst?'keys':'stars')+' first: '+msg)}
     const stand=(pos,count=5)=>{
@@ -296,7 +303,7 @@ async function checkBranches(p,shot){
     }
     const unfinished=()=>{
       check(G.phase==='play'&&!G.won&&!r.gateClear&&!r.junction,'early finish')
-      check((runSoloData.records()[1]?.homeRoutes??0)===(keysFirst?1:0),'early unlock')
+      check((runSoloData.records()[1]?.homeRoutes??0)===prior,'early unlock')
     }
     const keys=()=>{
       stand([-4.3,0,-3.92]);stand([.46,.669,-5.8])
@@ -311,14 +318,15 @@ async function checkBranches(p,shot){
     if(keysFirst)keys()
     if(r.seekingKeys)$('gateGuide').click()
     check(!r.seekingKeys,'star guide')
-    for(let i=0;i<20;i++)HomeRun.resolvePickup('star',i,true)
+    for(let i=0;r.stars<limit&&i<120;i++)HomeRun.resolvePickup('star',i,true)
     framesFor(3)
-    check(r.stars===20&&r.seekingKeys&&r.trail.visible,'full-star guide')
+    check(r.stars===limit&&r.seekingKeys===(limit===120)&&r.trail.visible,'star guide at '+limit)
     unfinished()
     if(!keysFirst){
       check(s.keys[r.keyTarget]?.obj.visible,'no guide to a missing key')
       keys()
     }
+    if(!r.seekingKeys)$('gateGuide').click()
     check($('starGuide').querySelector('b').textContent.startsWith('密道'),'missing portal guide')
     stand(s.gates[0],18)
     unfinished()
@@ -326,15 +334,19 @@ async function checkBranches(p,shot){
     check(r.gateClear&&G.won&&r.junction,'missing clear after gate dwell')
     return [runSoloData.records()[1].homeRoutes,r.junction.pads.map(b=>b.n)]
   }
-  assert.deepEqual(await p.evaluate(fullMission,true),[3,[2,3]])
-  await p.evaluate(()=>{
-    goMenu()
-    for(const k of Object.keys(localStorage))if(k.startsWith('homeRun.tree1.'))localStorage.removeItem(k)
-    updateRunBadge()
-  })
-  await p.tap('#runSolo')
-  await p.waitForFunction(()=>window.HomeRun?.exploring)
-  assert.deepEqual(await p.evaluate(fullMission,false),[3,[2,3]])
+  assert.deepEqual(await p.evaluate(fullMission,{keysFirst:true,limit:20,prior:1}),[3,[2,3]])
+  assert(await p.evaluate(()=>runSoloData.read(1).stars>=20&&!runSoloData.read(1).roam120Best&&!runSoloData.read(1).roam20Best))
+  for(const keysFirst of [true,false]){
+    await p.evaluate(()=>{
+      goMenu()
+      for(const k of Object.keys(localStorage))if(k.startsWith('homeRun.tree1.'))localStorage.removeItem(k)
+      updateRunBadge()
+    })
+    await p.tap('#runSolo')
+    await p.waitForFunction(()=>window.HomeRun?.exploring)
+    assert.deepEqual(await p.evaluate(fullMission,{keysFirst}),[3,[2,3]])
+    assert(await p.evaluate(()=>runSoloData.read(1).stars===120&&runSoloData.read(1).roam120Best>0))
+  }
   await p.evaluate(()=>goMenu())
   assert.equal(await p.getAttribute(node(2),'data-state'),'available')
   assert.equal(await p.getAttribute(node(3),'data-state'),'available')
@@ -385,6 +397,22 @@ async function run(){
     await p.tap('#runTrial')
     await p.waitForFunction(()=>window.HomeRun?.exploring)
     await p.evaluate(()=>{
+      window.checkStarTrail=r=>{
+        const fail=message=>{throw Error(r.number+' '+r.name+': '+message)}
+        if(r.journey.keys.length!==3||r.spots.length!==120)fail('expected three relics and 120 stars')
+        // The top-down silhouettes need to be separate even on different
+        // floors. Check the actual quest positions, not the route labels.
+        for(const {name,x,z} of r.journey.keys)for(const [i,[label,u,,v]] of r.spots.entries()){
+          const distance=Math.hypot(x-u,z-v)
+          if(!(distance>=1.8-1e-6))fail(name+' / '+label+' #'+i+' separated by '+distance+' m')
+        }
+        // The first twenty spots are landmarks. Most of the other hundred
+        // must lead straight to another trail star at the same walking height.
+        const trail=r.spots.slice(20)
+        const linked=trail.filter(([,x,y,z],i)=>trail.some(([,u,v,w],j)=>
+          i!==j&&Math.abs(y-v)<.2&&Math.hypot(x-u,z-w)<=1.55)).length
+        if(linked<80)fail('only '+linked+'/100 trail stars have a nearby trail neighbour')
+      }
       window.framesFor=(n=1)=>{
         for(let i=0;i<n;i++){lastT=performance.now()-1000/30;animate()}
         if(frameErrorShown)throw Error($('err').textContent)
@@ -444,10 +472,16 @@ async function run(){
         check(r.enhanced&&!!r.journey&&!!r.house===(n===1)&&HomeRun.homeCamera===r&&r.follow.chase,'missing camera or adventure')
         check(player.group.getObjectsByProperty('name','runPowerGear').length===1&&r.foes.some(f=>f.scout?.warning),'gear / guard')
         check(!r.journey.rewarded&&r.journey.count===0,'new local mission')
-        check(r.items.length===20&&r.stars===0&&$('starCount').textContent==='0 / 20','initial stars '+r.stars)
+        check(r.goal===120&&r.items.length===120&&r.spots.length===120&&r.stars===0&&
+          $('starCount').textContent==='0 / 120','initial stars '+r.stars)
+        checkStarTrail(r)
         for(const [i,[name,x,y,z]] of r.spots.entries()){
           if(i<10)continue
-          check(r.spots.every(([,a,b,c],k)=>i===k||Math.hypot(x-a,y-b,z-c)>.9),'duplicate position '+name)
+          // Landmarks keep their generous clearance. Consecutive trail stars
+          // may be closer, but still have to remain individually visible.
+          const gap=i<20?.9:.46
+          check(r.spots.every(([,a,b,c],k)=>k>=i||Math.hypot(x-a,y-b,z-c)>gap),
+            'duplicate position '+name+' #'+i)
         }
         check(r.trail.visible&&$('starGuide').getAttribute('aria-pressed')==='true'&&r.pickups.length===6,'default guide / item count')
         check(r.seekingKeys&&r.journey.keys[r.keyTarget]?.obj.visible,'default relic guide')
@@ -546,21 +580,22 @@ async function run(){
           check(r.journey.count===3&&!G.won&&r.seekingKeys,'key mission before full stars')
           $('gateGuide').click()
         }
-        for(const i of [6,1,9,3,8,7,0,5,4,2,19,13,16,14,10,18,17,15,11,12]){
+        // Keep the irregular landmark order and also test the 100 route pickups.
+        for(const i of [6,1,9,3,8,7,0,5,4,2,19,13,16,14,10,18,17,15,11,12,...Array.from({length:100},(_,j)=>j+20)]){
           const [name,x,y,z]=r.spots[i]
           if(!r.items[i].taken)stand(x,y,z)
           check(r.items[i].taken&&!r.items[i].obj.visible,'missed or visible '+name)
           check(r.items.every(item=>!!item.taken===!item.obj.visible)&&
             r.items.filter(item=>item.taken).length===r.stars&&
-            $('starCount').textContent===r.stars+' / 20','inconsistent pickup '+name)
-          if(r.stars<20){
+            $('starCount').textContent===r.stars+' / 120','inconsistent pickup '+name)
+          if(r.stars<120){
             // A third incidental relic pickup points to the exit. Keep
             // collecting the remaining stars for this optional objective.
             if(r.seekingKeys)$('gateGuide').click()
             check(G.phase==='play'&&r.target>=0&&!r.items[r.target].taken&&r.turn.every(Number.isFinite),'wrong next star '+name)
           }
           if(r.stars<16)check(!r.boss.active,'early boss')
-          if(r.stars>=16&&r.stars<20){
+          if(r.stars>=16&&r.stars<120){
             check(r.boss.active||r.boss.hp===0,'boss arrival')
             if(r.boss.hp===r.boss.max){
               check($('runBonus').textContent.includes(r.boss.name)&&!r.unarmed,'boss name or blaster')
@@ -575,7 +610,7 @@ async function run(){
             }
           }
         }
-        check(r.stars===20&&!G.won&&!r.junction&&G.phase==='play','stars must not finish the stage')
+        check(r.stars===120&&!G.won&&!r.junction&&G.phase==='play','stars must not finish the stage')
         check(r.trail.visible&&r.seekingKeys,'missing relic route after full stars')
         $('starGuide').click()
         $('gateGuide').click()
@@ -592,10 +627,10 @@ async function run(){
         const meter=gateArt.children.find(m=>m.geometry?.type==='RingGeometry')
         check(gateArt.visible&&meter?.visible&&meter.geometry.drawRange.count>0&&!G.won,'portal timer')
         framesFor(17)
-        check(r.stars===20&&r.gateClear&&G.won&&(n===20?G.phase==='end'&&!$('runNext').hidden:G.phase==='play'&&!!r.junction),
+        check(r.stars===120&&r.gateClear&&G.won&&(n===20?G.phase==='end'&&!$('runNext').hidden:G.phase==='play'&&!!r.junction),
           'completion '+JSON.stringify([s.gates[0],playerPos.toArray(),G.phase,G.grounded,r.stars,r.gateClear,s.count]))
         const record=runSoloData.read(n)
-        check(record.stars===20&&record.roam20Best>0&&record.won,'record')
+        check(record.stars===120&&record.roam120Best>0&&!record.roam20Best&&record.won,'record')
         check(record.bossDefeated===(n%2===0),'clear changed boss history')
         if(n===1)check(record.homeRoutes===3&&r.routes.join(',')==='2,3','both missions in one run')
         if(n===20)goMenu()

@@ -29,15 +29,15 @@ async function freeHome(p){
     await checkSeat(p,fps)
     await followHome(p,fps,true)
     assert.deepEqual(await p.evaluate(()=>runSoloData.read(1)),saved)
-    console.log('PASS Home solo preview, all 20 stars, walking, jumps, stairs and climbing, no save at',fps,'FPS')
+    console.log('PASS Home solo preview, all 120 stars, walking, jumps, stairs and climbing, no save at',fps,'FPS')
   }
 }
 
-// Reproduce standing on the seam of the window sofa as Star. The key and
-// star should arrive together, disappear and stay collected on a second pass.
+// The sofa key has its own pickup. A normal reach must not collect a star
+// at the key, nor should a second visit duplicate the key.
 async function checkSeat(p,fps){
   await p.evaluate(fps=>{
-    const r=runState(),star=r.items[3],key=r.house.keys[1],dt=1/fps
+    const r=runState(),key=r.house.keys[1],dt=1/fps
     function step(x,y,z){
       playerPos.set(x,y,z)
       G.grounded=true;G.climb=G.airJump=false
@@ -47,12 +47,13 @@ async function checkSeat(p,fps){
     }
     const check=(ok,msg)=>{if(!ok)throw Error('Window sofa @'+fps+' FPS '+msg+' '+playerPos.toArray())}
     step(.46,0,-5.3)
-    check(!star.taken&&star.obj.visible&&key.obj.visible,'picked up from floor')
-    step(.94,.669,-5.75)
-    check(star.taken&&!star.obj.visible&&!key.obj.visible&&r.house.count===1,'missed at edge')
+    check(key.obj.visible,'key picked up from floor')
+    const before=r.stars
+    step(key.x,key.y,key.z)
+    check(r.stars===before&&!key.obj.visible&&r.house.count===1,'key missing or combined with star')
     step(1.21,.669,-5.75)
     step(.46,.669,-5.8)
-    check(!star.obj.visible&&r.stars===1&&$('starCount').textContent==='1 / 20','duplicate on return')
+    check(!key.obj.visible&&r.house.count===1&&$('starCount').textContent===r.stars+' / 120','duplicate on return')
     HomeRun.restart()
   },fps)
 }
@@ -122,9 +123,12 @@ async function followHome(p,fps,preview){
       drive(.46,-5.8,1)
       if(Math.hypot(p.x-2.53,p.z+4.3)>.16||Math.abs(p.y-.795)>.05)throw Error('Missed the books '+JSON.stringify(log.slice(-2)))
       drive(2.1,-3.9);drive(3.45,-5.61,1);drive(4.89,-6.1,2);drive(3.45,-5.61,1);drive(2.1,-3.9,1)
+      const check=(ok,msg)=>{if(!ok)throw Error('Home @'+fps+' '+msg+' '+JSON.stringify(log))}
+      check(r.stars>=20&&r.goal===120&&(preview||r.house.count===3),'continuous route')
+      walkTrailStars(fps,frame,check,!preview)
       if(!preview){
-        if(r.stars!==20||r.house.count!==3||G.won||r.junction||runSoloData.read(1).won)
-          throw Error('20 stars and 3 keys must still require the TV circle '+JSON.stringify(log))
+        if(r.stars!==120||r.house.count!==3||G.won||r.junction||runSoloData.read(1).won)
+          throw Error('120 stars and 3 keys must still require the TV circle '+JSON.stringify(log))
         drive(.25,-3.25,1) // Clear the stool beside the repositioned tea table.
         const [x,,z]=r.house.gates[0]
         drive(x,z)
@@ -132,7 +136,7 @@ async function followHome(p,fps,preview){
       }
       if(r.items.some(item=>!item.taken||item.obj.visible))throw Error('Home collectible left visible @'+fps)
       return {fps,climbed,keys:r.house.count,missing:r.spots.filter((_,i)=>!r.items[i].taken),log,
-        ok:G.won&&r.stars===20&&(preview?G.phase==='end'&&$('runNext').hidden:G.phase==='play'&&!!r.junction&&!!r.gateClear)}
+        ok:G.won&&r.stars===120&&(preview?G.phase==='end'&&$('runNext').hidden:G.phase==='play'&&!!r.junction&&!!r.gateClear)}
     },[fps,preview])
     assert(result.ok&&result.climbed&&!result.missing.length,JSON.stringify(result))
     if(!preview)assert.equal(result.keys,3,'all Home keys on the continuous route @'+fps)
@@ -205,7 +209,7 @@ function jumpExit(index,fps){
   }finally{release()}
 }
 
-// The first fork needs all 20 Home stars to offer a choice. Later forks
+// The first fork needs 20 of the 120 Home stars to offer a choice. Later forks
 // open after the previous routes rejoin.
 const leftFirst=[1,2,4,3,5,6,7,9,8,10,11,12,14,13,15,16,17,18,19,20]
 const rightFirst=[1,3,5,2,4,6,8,10,7,9,11,13,15,12,14,16,18,17,19,20]
@@ -318,7 +322,7 @@ async function supplyRoutes(p,landing=false){
   }
 }
 
-// ROAM_ONLY=1 runs just the formal campaign. Exercise the actual 20-star
+// ROAM_ONLY=1 runs just the formal campaign. Exercise the actual 120-star
 // and portal route twice, independently of the classic flag-pole routes.
 async function formalRoutes(p,homeOnly=false){
   for(const fps of [30,60]){
@@ -333,11 +337,11 @@ async function formalRoutes(p,homeOnly=false){
     await followHome(p,fps,false)
     await p.evaluate(()=>{
       const best=runSoloData.read(1)
-      if(!best.won||best.stars!==20||!(best.roam20Best>0))throw Error('first stage record')
+      if(!best.won||best.stars!==120||!(best.roam120Best>0))throw Error('first stage record')
       if(best.homeRoutes!==3||runSoloData.records()[1]?.homeRoutes!==3)throw Error('combined Home missions')
     })
     await takeExit(p,leftFirst,0,fps)
-    console.log('PASS formal 1 continuous Home route, real jumps, stairs, climb and carry at',fps,'FPS')
+    console.log('PASS formal 1 Home route, jumps, stairs, climb, remaining trail segments and carry at',fps,'FPS')
     if(homeOnly)continue
     for(let i=1;i<leftFirst.length;i++){
       const n=leftFirst[i]
@@ -345,14 +349,13 @@ async function formalRoutes(p,homeOnly=false){
         const r=runState(),p=playerPos,dt=1/fps
         const check=(ok,msg)=>{if(!ok)throw Error(n+' @'+fps+' '+msg+' '+p.toArray()+' stars '+r.stars)}
         check(r.number===n&&currentBase===runSoloData.courses[n][0]&&r.explore&&r.enhanced&&!r.preview&&
-          !r.trial&&!r.team&&r.heroIndex===3&&r.seed===12&&r.goal===20&&r.stars===0,'campaign spawn')
+          !r.trial&&!r.team&&r.heroIndex===3&&r.seed===12&&r.goal===120&&r.stars===0,'campaign spawn')
         function frame(){
           // Keep input, physics, enemy encounters and pickups on the real
           // game path; skip the draw and decorative work between these ticks.
           HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt);updateCamera(dt)
           check(!frameErrorShown&&Number.isFinite(camera.position.y),'frame')
         }
-        let walks=0,drops=0
         function walk(x,z,seconds,stop=()=>false){
           keys.w=true
           for(let i=0;i<seconds*fps&&G.phase==='play'&&!stop();i++){
@@ -367,38 +370,8 @@ async function formalRoutes(p,homeOnly=false){
         walk(p.x-Math.sin(yaw),p.z-Math.cos(yaw),.23)
         check(p.y>start.y+.08,'jump at spawn')
         for(let i=0;i<fps*1.6&&!G.grounded;i++)frame()
-        // Segment starts use the level's own surfaces. Never set a pickup
-        // flag, alter the star count or warp inside a star's contact volume.
-        function place(x,y,z,grounded){
-          p.set(x,y,z);player.group.position.copy(p)
-          r.prevY=r.floor=y;r.airTime=0
-          G.grounded=grounded;G.climb=G.airJump=false
-          G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
-        }
-        for(const [i,[name,x,y,z]] of r.spots.entries()){
-          const taken=()=>r.items[i].taken
-          if(taken())continue
-          check(Math.abs(supportHeight(x,z,y+.06,true)-y)<.065,'no surface '+name)
-          // The approach must begin outside reach. Try valid landings on
-          // multiple sides of posts, rails and narrow window ledges.
-          for(let side=0;side<8&&!taken();side++){
-            const a=x+.63*Math.cos(side*Math.PI/4),b=z+.63*Math.sin(side*Math.PI/4)
-            if(Math.abs(a)>ROOM.x-.16||Math.abs(b)>ROOM.z-.16)continue
-            const h=supportHeight(a,b,y+.11,true)
-            if(Math.abs(h-y)>.12)continue
-            place(a,h,b,true)
-            walk(x,z,.38,taken)
-            if(taken())walks++
-          }
-          // For a small isolated platform, land on it from above instead.
-          if(!taken()){
-            place(x,y+.68,z,false)
-            for(let j=0;j<fps*.55&&!taken();j++)frame()
-            drops++
-          }
-          check(taken(),'approach '+name)
-        }
-        check(walks>0&&r.items.every(s=>s.taken&&!s.obj.visible)&&r.stars===20&&$('starCount').textContent==='20 / 20','star route')
+        const {walks,drops}=walkTrailStars(fps,frame,check)
+        check(walks>0&&r.items.every(s=>s.taken&&!s.obj.visible)&&r.stars===120&&$('starCount').textContent==='120 / 120','star route')
         check(!G.won&&!r.junction&&G.phase==='play'&&!runSoloData.read(n).won,'stars alone cannot finish')
         return [r.name,walks,drops]
       },[n,fps])
@@ -418,14 +391,13 @@ async function formalRoutes(p,homeOnly=false){
 function secretStage([n,fps,cleared,high,starsCollected=false]){
   const r=runState(),s=r.journey,p=playerPos,dt=1/fps
   const prior=runSoloData.read(n),returning=n===1&&cleared.length>1
-  const fullHome=n===1&&(high||returning)
-  const full=starsCollected||fullHome
+  const unlockRain=n===1&&(high||returning)
   const check=(ok,msg)=>{if(!ok)throw Error('Secret '+n+' @'+fps+' '+msg+' '+JSON.stringify({
     pos:p.toArray(),keys:s?.count,phase:G.phase,stars:r.stars,time:r.time
   }))}
   check(r.number===n&&r.enhanced&&r.explore&&!r.team&&!r.preview&&
     s?.keys.length===3&&!!prior.won===returning,'stage')
-  if(returning)check(prior.homeRoutes===1&&prior.stars<20&&!prior.roam20Best,'return from Office')
+  if(returning)check(prior.homeRoutes===1&&prior.stars<20&&!prior.roam120Best,'return from Office')
   function tick(){
     HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt);updateCamera(dt)
     check(!frameErrorShown&&!r.loss,'frame')
@@ -469,13 +441,17 @@ function secretStage([n,fps,cleared,high,starsCollected=false]){
   function pending(){
     check(!G.won&&G.phase==='play'&&!r.junction&&!r.gateClear&&
       !!runSoloData.read(n).won===returning&&runSoloData.read(n).homeRoutes===prior.homeRoutes,'premature unlock')
-    if(full)check(r.stars===20,'stars lost before the gate')
+    if(starsCollected)check(r.stars===120,'stars lost before the gate')
   }
-  if(fullHome){
-    // The continuous route above tests 20 actual pickups with all keys.
-    // Here fill the counter first, then walk through key counts 0, 1, 2, 3.
-    check(s.count===0,'zero keys before last star')
-    for(let i=0;i<20;i++)if(!r.items[i].taken)HomeRun.resolvePickup('star',i,true)
+  if(unlockRain){
+    // Approach trail stars away from the three keys. The rainforest exit
+    // must still open at 20 even though full collection now takes 120.
+    for(const [i,[,a,h,b]] of r.spots.entries()){
+      if(r.stars>=20)break
+      if(h>.1||r.items[i].taken||s.keys.some(k=>Math.hypot(k.x-a,k.z-b)<2.4))continue
+      approach(a,h,b,()=>r.items[i].taken,[.65,.83])
+    }
+    check(s.count===0&&r.stars>=20&&r.stars<120,'rainforest stars without keys')
     pending()
   }
   const [x,y,z]=s.gates[high?1:0]
@@ -512,15 +488,21 @@ function secretStage([n,fps,cleared,high,starsCollected=false]){
     check(p.y===0&&s.keys[2].obj.visible,'tower base')
     check(r.seekingKeys&&r.keyTarget===2&&$('starGuide').querySelector('b').textContent.includes('爬上 101'),
       'guide to the tower wall')
+    const magnet=r.time<r.magnetUntil
     climb('tower',10.4)
-    go(1.12,-.96);go(x,z)
+    go(1.02,1.14);go(1.12,-.96);go(x,z)
+    check(r.items[3].taken&&r.items[15].taken&&s.keys[2].obj.visible,'east roof stars before west relic')
     for(let i=0;i<fps*.8;i++)tick()
     check(inside()&&s.count===2,'locked upper gate')
     check(r.bends.length&&r.bends.every(([a,b,h])=>h===10.4&&Math.max(Math.abs(a),Math.abs(b))>.23),
       'guide around the rooftop antenna')
     pending()
-    go(0,1.22);go(-1.12,.76);go(-1.12,-.96)
+    go(0,1.22);go(-1.12,.76)
     check(s.count===3&&!s.keys[2].obj.visible,'101 rooftop relic')
+    // A carried magnet can already have pulled the north-west star.
+    check(Math.hypot(r.spots[14][1]-s.keys[2].x,r.spots[14][3]-s.keys[2].z)>=1.8&&
+      (magnet||r.time<r.magnetUntil||!r.items[14].taken),'west roof star must be separate from relic')
+    go(-1.12,-1.14)
     for(const i of [3,14,15])check(r.spots[i][2]===10.4&&r.items[i].taken&&!r.items[i].obj.visible,'101 star '+i)
     go(-1.12,1.22);go(0,1.22)
   }else for(const [i,k] of s.keys.entries()){
@@ -548,12 +530,13 @@ function secretStage([n,fps,cleared,high,starsCollected=false]){
   }
   const held=r.time-entered
   check(held>=.65-.001&&held<=.65+dt+.001,'hold '+held)
-  check(G.won&&(full?r.stars===20:r.stars<20)&&r.gateClear===(s.reward||'magnet'),'secret win')
+  check(G.won&&(starsCollected?r.stars===120:r.stars<120)&&r.gateClear===(s.reward||'magnet'),'secret win')
+  if(n===1)check(unlockRain?r.stars>=20:r.stars<20,'Home stars at branch')
   check(n===20?G.phase==='end'&&!r.junction:G.phase==='play'&&!!r.junction,'junction or finale')
   const record=runSoloData.read(n),all=runSoloData.records()
   const best=Math.max(prior.stars||0,r.stars)
   check(record.won&&record.stars===best&&all[n]?.won&&all[n].stars===best,'secret saves best stars')
-  check((full?record.roam20Best>0:!record.roam20Best)&&all[n].roam20Best===record.roam20Best,'full-clear time')
+  check((starsCollected?record.roam120Best>0:!record.roam120Best)&&all[n].roam120Best===record.roam120Best,'full-clear time')
   check(Object.keys(all).length===cleared.length&&cleared.every(i=>all[i]?.won),'phantom or missing clears '+Object.keys(all))
   for(const [merge,a,b] of [[6,4,5],[11,9,10],[16,14,15],[19,17,18]]){
     check(runSoloData.canPlay(merge)===!!(all[a]?.won&&all[b]?.won),'join prerequisites '+merge)
@@ -571,7 +554,7 @@ async function checkHomeMissions(p,mask,cleared){
 async function secretRoutes(p){
   for(const [fps,alternate] of [[30,false],[60,false],[30,true],[60,true]]){
     const order=alternate?rightFirst:leftFirst
-    await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
+    await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:120000})
     await p.waitForFunction(()=>window.gameReady)
     await p.tap('nav [data-page="1"]')
     await p.tap('#adventureEntry')
@@ -963,7 +946,7 @@ async function run(){
       userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Line/14.0.0'})
     const errors=[]
     p.on('pageerror',err=>{errors.push(err.message);console.error(err.message)})
-    p.setDefaultTimeout(15000)
+    p.setDefaultTimeout(60000)
     await p.route('**/*',r=>{
       const url=new URL(r.request().url())
       if(!url.href.startsWith(base))return r.abort()
@@ -972,6 +955,60 @@ async function run(){
       if(file==='home-run.js')return r.fulfill({contentType:'text/javascript',body:homeScript})
       if(file==='home-run-art.js')return r.fulfill({contentType:'text/javascript',body:artScript})
       return r.abort()
+    })
+    await p.addInitScript(()=>{
+      // Sweep stars missed on the main route in short walk / landing
+      // segments. Restore the last route position only to continue Home.
+      window.walkTrailStars=(fps,frame,check,restore=false)=>{
+        const r=runState(),p=playerPos,anchor=p.clone()
+        const relics=(r.journey||r.house).keys
+        check(r.spots.length===120&&r.items.length===120,'trail length')
+        for(const [name,x,,z] of r.spots){
+          check(relics.every(k=>Math.hypot(x-k.x,z-k.z)>=1.8),'star near relic '+[name,x,z])
+        }
+        let walks=0,drops=0
+        function walk(x,z,seconds,stop=()=>false){
+          keys.w=true
+          for(let i=0;i<seconds*fps&&G.phase==='play'&&!stop();i++){
+            camYaw=camYawSm=Math.atan2(p.x-x,p.z-z)
+            frame()
+          }
+          keys.w=false
+        }
+        // Segment starts use the level's own surfaces. Never set a pickup
+        // flag, alter the star count or warp inside a star's contact volume.
+        function place(x,y,z,grounded){
+          p.set(x,y,z);player.group.position.copy(p)
+          r.prevY=r.floor=y;r.airTime=0
+          G.grounded=grounded;G.climb=G.airJump=false
+          G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
+        }
+        for(const [i,[name,x,y,z]] of r.spots.entries()){
+          const taken=()=>r.items[i].taken
+          if(taken())continue
+          check(Math.abs(supportHeight(x,z,y+.06,true)-y)<.065,'no surface '+name)
+          // The approach must begin outside reach. Try valid landings on
+          // multiple sides of posts, rails and narrow window ledges.
+          for(let side=0;side<8&&!taken();side++){
+            const a=x+.63*Math.cos(side*Math.PI/4),b=z+.63*Math.sin(side*Math.PI/4)
+            if(Math.abs(a)>ROOM.x-.16||Math.abs(b)>ROOM.z-.16)continue
+            const h=supportHeight(a,b,y+.11,true)
+            if(Math.abs(h-y)>.12)continue
+            place(a,h,b,true)
+            walk(x,z,.38,taken)
+            if(taken())walks++
+          }
+          // For a small isolated platform, land on it from above instead.
+          if(!taken()){
+            place(x,y+.68,z,false)
+            for(let j=0;j<fps*.55&&!taken();j++)frame()
+            drops++
+          }
+          check(taken(),'approach '+name)
+        }
+        if(restore&&G.phase==='play')place(anchor.x,anchor.y,anchor.z,true)
+        return {walks,drops}
+      }
     })
     await p.addInitScript(()=>{
       // Each route starts an independent campaign, even after the previous
@@ -1903,7 +1940,7 @@ async function run(){
     await p.tap('nav [data-page="1"]')
     const officeBest=await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.course.2')))
     assert(officeBest.won&&officeBest.stars>=5)
-    assert.equal(await p.textContent('#runBest'),'全過關 ★ '+(190+officeBest.stars)+'/400')
+    assert.equal(await p.textContent('#runBest'),'全過關 ★ '+(190+officeBest.stars)+'/2400')
     console.log('PASS all stars, optional collectibles, return to menu and progress after reload')
     await p.evaluate(()=>{
       const art=Object.fromEntries(Object.keys(paintParts).map(k=>[k,'#12ab9e@7f7fff']))

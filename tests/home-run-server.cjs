@@ -643,20 +643,28 @@ async function test(){
   teammate.request('leave')
   await listed([])
   console.log('PASS host-only lobby level changes, stable invitations and roster, signed listing, round and phase checks')
-  assert.equal(published.at(-1).runRules,11)
+  assert.equal(published.at(-1).runRules,12)
   const patrols=[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10]
   const guardians=[0,24,26,28,30,34,36,38,40,42,46,48,50,52,54,60,62,64,68,72,80]
-  for(const rules of [9,10,11])for(let level=1;level<=20;level++){
+  for(const rules of [9,10,11,12])for(let level=1;level<=20;level++){
     const bosses=rules>=11?guardians:{5:12,10:18,15:24,20:30}
     const party=['甲','乙','丙','丁'].map(connect)
     const [host,friend,third,spectator]=party
     const count=patrols[level]*(rules>=10?2:1)
-    const goal=rules>=10?20:10,arrival=rules>=10?16:8
-    host.request('create',{level,rules})
+    const goal=rules===12?120:rules>=10?20:10,arrival=rules===12?96:rules>=10?16:8
+    const protocol=rules===12?{rules,starGoal:goal}:{rules}
+    host.request('create',{level,...protocol})
     const code=host.latest().code
+    assert.equal(host.latest().starGoal,rules===12?goal:undefined)
     const old=connect('舊版本')
     old.request('join',{code,rules:rules-1});expectError(old,true)
-    for(const p of party.slice(1))p.request('join',{code,rules})
+    if(rules===12){
+      for(const starGoal of [undefined,20]){
+        const stale=connect('舊連結')
+        stale.request('join',{code,rules,starGoal});expectError(stale,true)
+      }
+    }
+    for(const p of party.slice(1))p.request('join',{code,...protocol})
     host.request('start');ready(...party)
     const round=host.latest().round
     assert.equal(host.latest().bossHP,bosses[level])
@@ -677,6 +685,9 @@ async function test(){
     host.request('take',{round,kind:'star',index:goal})
     assert.equal(friend.latest('take').kind,'bonus')
     for(let i=0;i<goal-1;i++){
+      // Let the clock advance between pickups. A 120-star round with two
+      // claimants per star must not bypass the controller's 110/s budget.
+      now+=125
       if(i===arrival-1&&bosses[level]){
         host.request('hit',{round,index:-1,n:1})
         assert.equal(host.latest('hit'),undefined)
@@ -711,7 +722,7 @@ async function test(){
       assert.equal(friend.latest('move').hunt,undefined)
       host.request('move',{...sample,seq:6,hunt:[patrols[level]+1,11,8,10]})
       assert.equal(friend.latest('move').hunt,undefined)
-      if(rules===11){
+      if(rules>=11){
         // A second shooter may use the same hit number. A replay by the
         // first shooter or a spectator must not take any additional HP.
         spectator.request('hit',{round,index:-1,n:1})
@@ -727,7 +738,10 @@ async function test(){
       for(let index=0;index<count-1;index++)host.request('kill',{round,index})
       assert.equal(spectator.latest('kill').index,count-2)
       friend.request('sync')
-      if(rules===11)assert.equal(friend.latest().bossHP,0)
+      if(rules>=11)assert.equal(friend.latest().bossHP,0)
+      const claims=friend.latest().taken.filter(c=>c.kind==='star')
+      assert.deepEqual(claims.map(c=>c.index),Array.from({length:goal-1},(_,i)=>i))
+      for(const {id,index} of claims)assert.equal(id,party[index%3].latest().me)
       assert.deepEqual(friend.latest().killed.sort((a,b)=>a-b),Array.from({length:count},(_,i)=>i))
     }
     assert.equal(host.latest().phase,'play')
@@ -749,6 +763,6 @@ async function test(){
     assert.deepEqual(third.latest().out,[])
     for(const p of party.slice(1))p.request('leave')
   }
-  console.log('PASS v9–11 all 20 stages, 4 players, 10/20-star finishes, 8/16-star bosses, guardian HP, pursuit and migration')
+  console.log('PASS v9–12 all 20 stages, 4 players, 10/20/120-star finishes, 8/16/96-star bosses, guardian HP, pursuit and migration')
 }
 test().catch(err=>{console.error(err);process.exitCode=1})
