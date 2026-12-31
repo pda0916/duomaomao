@@ -86,6 +86,7 @@ async function mobile(browser,broker,name,viewport,errors){
   await page.goto('https://localhost/',{timeout:45000})
   // The infinite Start pulse never passes Playwright's stability check.
   await page.addStyleTag({content:'#mpStart{animation:none!important}'})
+  await page.tap('nav [data-page="0"]')
   await page.waitForFunction(()=>window.gameReady&&pcDirectory)
   return page
 }

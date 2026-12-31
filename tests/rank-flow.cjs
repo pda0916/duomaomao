@@ -132,6 +132,7 @@ async function run(){
       localStorage.setItem('dm.outfits.1',JSON.stringify({0:{art,pending:1}}))
     })
     await guest.reload()
+    await guest.tap('nav [data-page="0"]')
     await wait(guest,()=>window.gameReady&&pcDirectory&&!JSON.parse(localStorage.getItem('dm.outfits.1'))[0].pending)
     await tap(guest,'mpGoChat')
     await guest.locator('#myBook summary').tap()

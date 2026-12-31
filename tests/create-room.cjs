@@ -23,6 +23,7 @@ async function run(){
       return r.abort()
     })
     await page.goto('https://localhost/')
+    await page.tap('nav [data-page="0"]')
     await page.locator('#mpName').fill('房主測試')
     const button=page.locator('#mpCreate')
     const battle=page.locator('#gameShelf [data-game=battle]')

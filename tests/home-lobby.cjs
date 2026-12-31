@@ -17,6 +17,8 @@ const errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 await p.goto('https://localhost/',{timeout:35000})
 await p.waitForSelector('#bootCover',{state:'detached',timeout:12000})
+assert(await p.isVisible('#btnHideMode'))
+await p.tap('nav [data-page="0"]')
 const shot=async id=>{
  if(process.env.HOME_SHOTS)await p.screenshot({path:process.env.HOME_SHOTS+id+'.png'})
 }

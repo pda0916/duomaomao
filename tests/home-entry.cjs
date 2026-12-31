@@ -47,19 +47,33 @@ async function run(){
       await p.waitForFunction(()=>window.gameReady&&window.assetBoot.ready)
       await p.locator('#bootCover').waitFor({state:'detached'})
     }
-    for(const suffix of ['', '?comic=1']){
+    for(const suffix of ['', '?cover=2', '?comic=1']){
       await open(suffix)
       assert(!await p.isVisible('#comicHome'))
-      assert(await p.isVisible('#gameShelf')&&await p.isVisible('#mpSection'))
+      assert(await p.isVisible('#gameShelf')&&await p.isVisible('.soloPanel'))
+      assert(await p.isHidden('#mpSection'))
+      assert.equal(await p.getAttribute('nav [data-page="1"]','aria-pressed'),'true')
       assert.deepEqual(await p.evaluate(()=>attempts),[])
     }
+    await p.tap('#gameShelf [data-game="battle"]')
+    await p.tap('nav [data-page="0"]')
+    assert(await p.isVisible('#mpCreate'))
+    await open('')
+    assert(await p.isVisible('#soloGhost'))
+    assert.equal(await p.getAttribute('#gameShelf [data-game="battle"]','aria-pressed'),'true')
     for(const [suffix,code] of [['?room=2468','2468'],['?comic=1#room=7890','7890']]){
       await open(suffix)
+      assert.equal(await p.getAttribute('nav [data-page="0"]','aria-pressed'),'true')
       assert.deepEqual(await p.evaluate(()=>attempts),[[code,true]])
     }
+    await open('?run=2468.1234567890abcdef')
+    await p.locator('#runOnline').waitFor({state:'visible'})
+    assert.equal(await p.getAttribute('#adventureEntry','aria-pressed'),'true')
+    assert.equal(await p.getAttribute('nav [data-page="0"]','aria-pressed'),'true')
+    assert.deepEqual(await p.evaluate(()=>attempts),[])
     assert.deepEqual(trialRequests,[])
     assert.deepEqual(errors,[])
-    console.log('PASS default lobby, retired preview link, query and hash invitations')
+    console.log('PASS solo default, shared and retired links, game preference, room and co-op invitations')
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

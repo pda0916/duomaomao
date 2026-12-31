@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-500" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-501" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-500">
+<meta name="build-version" content="1219-501">
 <meta name="description" content="把自己畫成牆壁躲過鬼、揪朋友打水槍，或跟小白收集星星挑戰魔王！手機點開就能玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -595,7 +595,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-500","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-501","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -609,7 +609,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-500").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-501").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1508,7 +1508,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   <button type="button" class="g1" data-game="battle" aria-pressed="false"><svg viewBox="0 0 160 106" aria-hidden="true"><use href="#lobbyArt-art1"/></svg><span>水槍對戰</span><span class="check" aria-hidden="true">✓</span></button>
   <button type="button" class="g2" id="adventureEntry" data-game="adventure" aria-pressed="false" disabled><svg viewBox="0 0 160 106" aria-hidden="true"><use href="#lobbyArt-art2"/></svg><span>小白大冒險</span><small id="runBest">1-1　我家</small><span class="check" aria-hidden="true">✓</span></button>
 </div>
-<div class="homeGrid" data-view="0" aria-busy="true"><div class="playColumn"><nav aria-label="遊戲大廳"><button type="button" data-page="0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2q0-5 8-5t8 5v2M17 5q6 3 0 6m2 4q4 1 3 6"/></svg>多人</button><button type="button" data-page="1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21v-2q0-5 8-5t8 5v2"/></svg>單人</button><button type="button" data-page="2"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>地圖</button><button type="button" data-page="3" id="mpGoChat" aria-controls="lobbyHub"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-7l-6 4zM8 13v-2m4 2V7m4 6V9"/></svg>紀錄與聊天</button><button type="button" data-page="4" aria-controls="siegeHome"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 1h2v2c7-5 10 5 17 0v12c-7 5-10-5-17 0v8H3Z"/></svg>闖關</button></nav>
+<div class="homeGrid" data-view="1" aria-busy="true"><div class="playColumn"><nav aria-label="遊戲大廳"><button type="button" data-page="0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2q0-5 8-5t8 5v2M17 5q6 3 0 6m2 4q4 1 3 6"/></svg>多人</button><button type="button" data-page="1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21v-2q0-5 8-5t8 5v2"/></svg>單人</button><button type="button" data-page="2"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>地圖</button><button type="button" data-page="3" id="mpGoChat" aria-controls="lobbyHub"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-7l-6 4zM8 13v-2m4 2V7m4 6V9"/></svg>紀錄與聊天</button><button type="button" data-page="4" aria-controls="siegeHome"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 1h2v2c7-5 10 5 17 0v12c-7 5-10-5-17 0v8H3Z"/></svg>闖關</button></nav>
 <div id="homeWait" role="status">正在啟動遊戲…</div>
 <section class="homePanel" id="runMode" aria-label="小白大冒險" hidden>
   <section id="runHeroes" aria-label="選擇角色" hidden>
@@ -1653,7 +1653,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           </div>
       </section>
 </section>
-      <section id="mpSection" class="homePanel" aria-label="多人遊玩">
+      <section id="mpSection" class="homePanel" hidden aria-label="多人遊玩">
         <div id="mpProfile">
         <div class="mpAvaRow">
           <span class="mpAvaWrap"><button id="mpAvatarBtn" type="button" title="拍大頭照或上傳照片" aria-label="拍大頭照或上傳照片">📷</button><button id="mpAvatarRemove" type="button" title="移除大頭照" aria-label="移除大頭照">×</button></span>
@@ -1708,9 +1708,9 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-500</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-501</p>
 
-      </section><section class="homePanel soloPanel" hidden style="margin-top:14px" aria-label="單人模式">
+      </section><section class="homePanel soloPanel" style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
           <section id="soloBattle" class="soloMode" aria-labelledby="soloBattleTitle">
             <div class="soloMatch">
@@ -3012,7 +3012,7 @@ function markHomeGame(game,remember=true){
     if(tab)pick(tab.dataset.page||"2");
   };
   const edited=()=>{name.dataset.edited="1"};
-  pick("0");
+  pick(assetBoot.invite?"0":grid.dataset.view);
   grid.addEventListener("click",preview);
   name.addEventListener("input",edited);
   const waiting=[...root.querySelectorAll('button:not([disabled]):not([data-page]):not([data-game]):not(#quickMap),select:not([disabled])')];
@@ -26193,7 +26193,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-500";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-501";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -31590,7 +31590,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-500）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-501）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -39530,17 +39530,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-500" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-500" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-500" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-500" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-500">
-<link data-boot-src="run-studio.css?v=1219-500">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-500" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-500" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-500" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-501" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-501" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-501" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-501" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-501">
+<link data-boot-src="run-studio.css?v=1219-501">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-501" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-501" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-501" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-500" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-501" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -39549,7 +39549,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-500";
+  var BUILD="1219-501";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

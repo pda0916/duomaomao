@@ -94,6 +94,8 @@ async function run(){
       }
       mpStartDiscovery()
       for(const ws of sockets())ws.connect()
+      silent()
+      tab(0)
       topics(true)
       const announce=msg=>Promise.all(sockets().map(ws=>pcListing(msg,ws)))
       await announce(listings[0])
