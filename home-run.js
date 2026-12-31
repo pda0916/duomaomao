@@ -7,6 +7,11 @@
   const starsPerLife=20,rainStars=20,roundsPerRefill=30,waterRefill=60;
   const bossAt=r=>r.team?Math.floor(r.goal*.8):16;
   const pickupReach=.56,sofaSeat=onItem("windowseat",0,.669,.28);
+  // A cached co-op room must keep the same layout, pickup rules and boss
+  // health on all clients. Solo play uses the current rules.
+  const whiteReach=2,normalReach=1.06;
+  const starReach=r=>r.boosted?(r.heroIndex===0?whiteReach:normalReach):
+    r.heroIndex===0 ? .9 : r.explore?pickupReach:.52;
   const ammoReward="子彈 +"+roundsPerRefill+" 發";
   const poleHeight=3.6,maxFlagScore=5000,scorePerLife=10000;
   const gold=[0xffb425,0xffef83,0xffffff],aqua=[0x64ecd5,0xd9faff,0xffffff];
@@ -123,7 +128,7 @@
         (level.team?'<br>全隊分頭找星，收集進度共用。水槍和道具先撿先得。':'')+
         '<br>遇到幽靈可以繞開、踩掉或射擊。'+(level.heroIndex===3?'星寶被撞不扣命。':'被撞會少一條命，重生保留星星。')+
         (level.preview?'試玩不影響正式進度。':'<br>每把水槍補 '+waterRefill+' 發，剩彈可帶到下一關。撿到翅膀後連按跳躍飛行，拿到時鐘可暫停幽靈。')+
-        '<br>沿路連吃星星，音效會跟著變化。每 '+starsPerLife+' 顆加 1 命，進度可帶到下一關。'+
+        '<br>吸星範圍 '+starReach(level)+' 公尺，飛行 '+powerSeconds(level,"wings")+' 秒。沿路連吃星星，音效會跟著變化。每 '+starsPerLife+' 顆加 1 命，進度可帶到下一關。'+
         '<br>收集 '+bossAt(level)+' 星會引來'+level.boss.name+'（'+level.boss.max+' 滴血）。看到「'+level.boss.spec.move+'」就'+dodgeHints[level.boss.spec.kind]+'。魔王現身時可無限補射，擊敗加 1 命。'+(level.branch?'也可繞開魔王去走密道。':'也能直接收齊剩下的星星。')+'</div>';
       return;
     }
@@ -1577,7 +1582,8 @@
   function guardFlag(r){
     const spec=window.runBosses[r.number];
     if(!spec)return;
-    const [name,max,figure]=spec,g=r.arch.position;
+    const [name,oldMax,figure]=spec,g=r.arch.position;
+    const max=r.boosted?oldMax*2:oldMax;
     const obj=add(HomeRunArt.monarch(figure,r.clockWorld||r.world.home),g.x,g.y+.19,g.z);
     const glow=obj.children.map(m=>m.material.emissive).filter(Boolean);
     const marker=add(new THREE.Group(),0,0,0);
@@ -2164,7 +2170,8 @@
       return best;
     }
     function setup(r,free=[]){
-      const spec=runGuardians[r.number];
+      const guardian=runGuardians[r.number];
+      const spec=r.boosted?guardian:{...guardian,max:guardian.legacyMax};
       r.ghostClock=clock(r);
       r.ghostFreeze=0;
       r.scoutCount=0;
@@ -2784,11 +2791,12 @@
     shield:["無敵盾牌",30],
     speed:["加速鞋",30],
     magnet:["磁鐵",45],
-    wings:["飛行",24],
+    wings:["飛行",48],
     freeze:["時間停止",15],
     life:["愛心",0],
     water:["水槍",0]
   };
+  const powerSeconds=(r,kind)=>kind==="wings"&&!r.boosted?24:powers[kind][1];
   // Flood the same walkable floor the route guide uses. Choose separated
   // pickups only in the component reachable from the starting area.
   function floorChoices(r){
@@ -2842,7 +2850,13 @@
     const relics=stops.slice(0,3);
     // Keep the space underneath and above a key clear, too. The same
     // exclusion applies to original landmarks and every density fallback.
-    const nearKey=(x,z)=>relics.some(([a,,b])=>(x-a)**2+(z-b)**2<1.81**2);
+    // Reserve space for the longest reach, irrespective of who joins.
+    // The TV drawer and fridge have larger interaction areas than a relic.
+    const margins=relics.map((_,i)=>r.boosted?whiteReach+(r.number===1?[1.01,.58,.78][i]:.58):1.81);
+    // Include all co-op seats, including alternate spots beside a wall.
+    const spawnGap=r.boosted?whiteReach+(r.team?1.1:.18):1.12;
+    const reserved=(x,z,landmark=false)=>relics.some(([a,,b],i)=>(x-a)**2+(z-b)**2<margins[i]**2)||
+      (!landmark||r.boosted)&&(x-sx)**2+(z-sz)**2<spawnGap**2;
     // Keep the runner's head, the glow and the star itself clear of scenery.
     for(const c of MESH_COLLIDERS){
       if(c.minY>=.58||c.maxY<=.045)continue;
@@ -2874,7 +2888,7 @@
       }
       if(!clear[k]){
         const x=xAt(k),z=zAt(k);
-        if((x-sx)**2+(z-sz)**2<1.12**2||nearKey(x,z))clear[k]=1;
+        if(reserved(x,z))clear[k]=1;
         else nodes.push(k);
       }
     }
@@ -2895,11 +2909,11 @@
     const routeNav={grids:[{blocked:ground,q,prev}],decks:[]};
     const avoid=[...stops,...(r.doors||[]),...r.ammoSpots,r.updraft.base];
     if(r.chest)avoid.push(r.chest.position.toArray());
-    for(const [,x,,z] of r.spots)if(!nearKey(x,z))mark(x,z);
+    for(const [,x,,z] of r.spots)if(!reserved(x,z,true))mark(x,z);
     for(const [x,y,z] of avoid)if(y<.68)mark(x,z);
     // Move conflicting landmarks into unexplored corners. They become
     // destinations for trails, never waypoints on a shortcut to the keys.
-    for(const [i,[,x,,z]] of r.spots.entries())if(nearKey(x,z)){
+    for(const [i,[,x,,z]] of r.spots.entries())if(reserved(x,z,true)){
       let target=-1,score=0;
       for(const k of nodes)if(field[k]>score&&!clear[k]){
         if(supportHeight(xAt(k),zAt(k),.21,true)>.055){clear[k]=1;continue}
@@ -2942,7 +2956,10 @@
       const [,x,,z]=detours.shift();
       link(x,z);
     }
-    for(const space of [gap,.76,.58,.47]){
+    // The four-seat start takes up a large share of the living room.
+    // Tighten the last few trail steps before ever encroaching on a key or seat.
+    const spacing=compact&&r.team&&r.boosted?[gap,.58,.47,.43,.39]:[gap,.76,.58,.47];
+    for(const space of spacing){
       if(space>gap)continue;
       for(let i=0;i<22&&r.spots.length<r.goal;i++){
         let target=-1,score=space*space;
@@ -3009,8 +3026,13 @@
       const tower=activeStation.cover.find(c=>c.type==="tower"),y=tower.y+tower.h;
       // Use the actual rooftop relic when laying out the trails, too.
       r.expedition.points[2]=[tower.x-1.12,y,tower.z+.76];
-      if(r.goal>20)r.spots[3]=["101 觀景臺",tower.x+1.02,y,tower.z+1.14];
-      r.spots.splice(14,2,["101 屋頂西北",tower.x-1.12,y,tower.z-(r.goal>20?1.14:.96)],["101 屋頂東北",tower.x+1.12,y,tower.z-.96]);
+      if(r.boosted){
+        r.spots[3]=["101 觀景臺",tower.x+1.48,y,tower.z+1.18];
+        r.spots.splice(14,2,["101 屋頂北側",tower.x-.08,y,tower.z-1.64],["101 屋頂東北",tower.x+1.20,y,tower.z-1.05]);
+      }else{
+        if(r.goal>20)r.spots[3]=["101 觀景臺",tower.x+1.02,y,tower.z+1.14];
+        r.spots.splice(14,2,["101 屋頂西北",tower.x-1.12,y,tower.z-(r.goal>20?1.14:.96)],["101 屋頂東北",tower.x+1.12,y,tower.z-.96]);
+      }
       const area={contains:(x,z)=>Math.abs(x-tower.x)<=tower.w/2-.16&&Math.abs(z-tower.z)<=tower.d/2-.16};
       r.towerRoof={tower,meshes:MESH_COLLIDERS,grids:[],decks:[{y,area,edge:tower.z+tower.d/2}]};
     }
@@ -3022,7 +3044,7 @@
     resetSight();holdBlaster(r);showAmmo(r);
   }
   function grantPower(r,kind,chest=false){
-    const [name,seconds]=powers[kind];
+    const name=powers[kind][0],seconds=powerSeconds(r,kind);
     if(r.time>0&&kind!=="life")voice.say(kind);
     const clock=r.team?.clock??r.time;
     let message=name+" "+seconds+" 秒";
@@ -3588,7 +3610,7 @@
       if(inside&&!state.rewarded){
         state.rewarded=true;
         grantPower(r,reward,true);
-        state.message="發現"+treasure+"！"+powers[reward][0]+" "+powers[reward][1]+" 秒";
+        state.message="發現"+treasure+"！"+powers[reward][0]+" "+powerSeconds(r,reward)+" 秒";
       }else state.message=inside?treasure:"回到"+entry;
     };
   }
@@ -4021,16 +4043,10 @@
       m.rotateY(.5*Math.sin(r.time*2+i));
       m.scale.setScalar((i<20?1.74:1.30)*(r.enhanced?clamp(m.position.distanceTo(camera.position)/1.85,.12,1):1));
       const horizontal=Math.hypot(p.x-m.position.x,p.z-m.position.z);
-      // Allow for the visible star's tips and bob while crossing a seat or landing.
-      // A magnet extends normal contact. Only the extra pull needs a clear sightline.
-      const touching=horizontal<=(r.heroIndex===0 ? .9 : pickupReach)&&
-        Math.abs(p.y+BODY_CENTER-m.position.y)<=.43;
-      if(!touching){
-        if(!(r.time<r.magnetUntil)||horizontal>2.6||Math.abs(p.y+BODY_CENTER-s.y)>1.1)continue;
-        const o=p.clone();o.y+=BODY_CENTER;
-        const d=m.position.clone().sub(o),distance=d.length();
-        if(distance>.45&&coverLimit(o,d.normalize(),distance)<distance-.05)continue;
-      }
+      const inReach=horizontal<=starReach(r)+1e-6&&Math.abs(p.y+BODY_CENTER-m.position.y)<=.43;
+      const magnet=r.time<r.magnetUntil&&horizontal<=2.6&&Math.abs(p.y+BODY_CENTER-s.y)<=1.1;
+      if(!inReach&&!magnet)continue;
+      if((!inReach||r.boosted&&horizontal>pickupReach)&&!clearStarPath(p,m.position))continue;
       pickup(r,"star",i);
       if(G.phase!=="play"||r.waiting){drawStars(r);return}
     }
@@ -4387,7 +4403,7 @@
     // Keep patrols, side paths and moving platforms on their original timing.
     level={root,previous,office,number,difficulty:number>10?number-1:number,carry,name,team,freePick,waiting:!!team,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
       // Old saves stored fractional seconds. Carry over the number players saw.
-      heroIndex,
+      heroIndex,boosted:!team||!!team.strongBoss,
       ammo:Math.max(heroIndex===1?15:0,Number.isFinite(carry?.ammo)?Math.ceil(carry.ammo):0),
       shots:[],shotKills:0,fireAt:0,warningAt:0,airTime:0,
       lives:carry?.lives??startingLives,credit:carry?.credit??0,score:carry?.score??0,flagScore:0,pole:null,bonusFor:0,stomps:0,
@@ -5180,6 +5196,12 @@
     }
     return max;
   }
+  const starOrigin=new THREE.Vector3(),starDirection=new THREE.Vector3();
+  function clearStarPath(p,target){
+    const o=starOrigin.copy(p);o.y+=BODY_CENTER;
+    const d=starDirection.subVectors(target,o),distance=d.length();
+    return distance<=.45||coverLimit(o,d.normalize(),distance)>=distance-.05;
+  }
   function ghostDistance(o,d,p){
     return rayBox(o,d,p.x-.18,p.x+.18,p.y+.012,p.y+.53,p.z-.18,p.z+.18);
   }
@@ -5901,8 +5923,9 @@
       if(r.trial)m.rotation.set(0,Math.PI/2+.52*Math.sin(r.time*2+i),.08,"YXZ");
       else m.rotation.set(-.42,.6*Math.sin(r.time*2+i),0);
       m.scale.setScalar(1.91);
-      if(Math.hypot(p.x-m.position.x,p.z-m.position.z)<(r.heroIndex===0 ? .90 : .52)&&
-        p.y<=m.position.y+.65&&p.y+BODY_HEIGHT*1.55>=m.position.y-.35){
+      const distance=Math.hypot(p.x-m.position.x,p.z-m.position.z);
+      if(distance<=starReach(r)+1e-6&&p.y<=m.position.y+.65&&p.y+BODY_HEIGHT*1.55>=m.position.y-.35&&
+        (!r.boosted||distance<=.52||clearStarPath(p,m.position))){
         pickup(r,"star",i);
       }
     }

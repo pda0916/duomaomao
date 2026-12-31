@@ -114,11 +114,21 @@ async function run(){
         check(r.stars===120&&taken()&&arrival&&(!relic||quest.count===3),'failed to walk to pickup')
         check(G.phase==='play'&&!G.won&&!r.junction&&r.seekingKeys&&r.trail.visible,
           'last star should switch to the secret passage guide without clearing the stage')
-        const end=arrival||pos
-        // Pickup can now happen on the first frame inside the 0.56 m radius.
-        // Also verify the bridge itself, independently of the pickup trigger.
-        check(Math.hypot(x-end.x,z-end.z)<=.56&&Math.abs(y-end.y)<.1&&
-          Math.abs(supportHeight(end.x,end.z,end.y+.06,true)-y)<.1,'wrong surface')
+        check(Math.hypot(x-arrival.x,z-arrival.z)<=(relic ? .56 : 1.06)+1e-6,'pickup too far away')
+        // Attraction can collect a star on the penultimate stair. Keep
+        // walking onto the actual deck before checking its support.
+        const onDeck=()=>Math.abs(y-pos.y)<.1&&Math.abs(supportHeight(pos.x,pos.z,pos.y+.06,true)-y)<.1
+        for(let t=0;t<20&&!relic&&!onDeck();t++){
+          const before=pos.clone()
+          camYaw=camYawSm=Math.atan2(pos.x-x,pos.z-z)
+          keys.w=true
+          lastT=performance.now()-1000/30
+          animate()
+          if(frameErrorShown)throw Error($('err').textContent)
+          dist+=pos.distanceTo(before)
+        }
+        keys.w=false
+        check(onDeck()&&Math.hypot(x-pos.x,z-pos.z)<=1.06+1e-6,'wrong surface')
         if(y!==start[1])check(climbed&&sawStairs,'missing stair walk or elevated arrows')
         else check(!climbed&&!sawStairs,'unnecessary stair detour')
         return dist.toFixed(1)

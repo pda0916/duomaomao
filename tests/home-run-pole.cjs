@@ -86,6 +86,9 @@ async function test(browser,width,height){
       if(r.boss?.hp){
         if(pad.obj.visible||r.arch.visible||HomeRun.nearPole)throw Error('Flag was open before boss defeat')
         const ammo=r.ammo
+        HomeRun.resolveBoss(1)
+        if(r.boss.hp!==1||pad.obj.visible||r.arch.visible||HomeRun.nearPole||r.ammo!==ammo)
+          throw Error('Flag or reward triggered with one hit left')
         HomeRun.resolveBoss(0);HomeRun.resolveBoss(0)
         if(!pad.obj.visible||!r.arch.visible||r.ammo!==ammo+30)throw Error('Boss unlock / reward')
       }

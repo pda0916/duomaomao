@@ -205,6 +205,7 @@ function jumpExit(index,fps){
     check(next!==r&&next.number===target&&G.phase==='play','destination '+target)
     check(next.ammo===r.ammo&&next.lives===r.lives&&next.score===r.score,'carry')
     if(gift)check(next[gift+'Until']>next.time,'missing reward '+gift)
+    if(gift==='wings')check(next.wingsUntil===48,'cross-stage flight must start with 48 seconds')
     return next.number
   }finally{release()}
 }
@@ -449,7 +450,7 @@ function secretStage([n,fps,cleared,high,starsCollected=false]){
     for(const [i,[,a,h,b]] of r.spots.entries()){
       if(r.stars>=20)break
       if(h>.1||r.items[i].taken||s.keys.some(k=>Math.hypot(k.x-a,k.z-b)<2.4))continue
-      approach(a,h,b,()=>r.items[i].taken,[.65,.83])
+      approach(a,h,b,()=>r.items[i].taken,[1.14,1.3])
     }
     check(s.count===0&&r.stars>=20&&r.stars<120,'rainforest stars without keys')
     pending()
@@ -490,7 +491,7 @@ function secretStage([n,fps,cleared,high,starsCollected=false]){
       'guide to the tower wall')
     const magnet=r.time<r.magnetUntil
     climb('tower',10.4)
-    go(1.02,1.14);go(1.12,-.96);go(x,z)
+    go(1.48,1.18);go(1.20,-1.05);go(x,z)
     check(r.items[3].taken&&r.items[15].taken&&s.keys[2].obj.visible,'east roof stars before west relic')
     for(let i=0;i<fps*.8;i++)tick()
     check(inside()&&s.count===2,'locked upper gate')
@@ -500,11 +501,11 @@ function secretStage([n,fps,cleared,high,starsCollected=false]){
     go(0,1.22);go(-1.12,.76)
     check(s.count===3&&!s.keys[2].obj.visible,'101 rooftop relic')
     // A carried magnet can already have pulled the north-west star.
-    check(Math.hypot(r.spots[14][1]-s.keys[2].x,r.spots[14][3]-s.keys[2].z)>=1.8&&
+    check(Math.hypot(r.spots[14][1]-s.keys[2].x,r.spots[14][3]-s.keys[2].z)>=2.58&&
       (magnet||r.time<r.magnetUntil||!r.items[14].taken),'west roof star must be separate from relic')
-    go(-1.12,-1.14)
+    go(-1.12,-1.22);go(-.08,-1.64)
     for(const i of [3,14,15])check(r.spots[i][2]===10.4&&r.items[i].taken&&!r.items[i].obj.visible,'101 star '+i)
-    go(-1.12,1.22);go(0,1.22)
+    go(-1.12,-1.22);go(-1.12,1.22);go(0,1.22)
   }else for(const [i,k] of s.keys.entries()){
     const taken=()=>!k.obj.visible
     if(starsCollected&&taken())continue
@@ -964,7 +965,11 @@ async function run(){
         const relics=(r.journey||r.house).keys
         check(r.spots.length===120&&r.items.length===120,'trail length')
         for(const [name,x,,z] of r.spots){
-          check(relics.every(k=>Math.hypot(x-k.x,z-k.z)>=1.8),'star near relic '+[name,x,z])
+          check(relics.every((k,i)=>{
+            const gap=r.number===1&&i===0?3.01:r.number===1&&i===2?2.78:2.58
+            return Math.hypot(x-k.x,z-k.z)>=gap-1e-6
+          }),'star near relic '+[name,x,z])
+          check(Math.hypot(x-r.checkpoint[0],z-r.checkpoint[2])>=2.18-1e-6,'star near spawn '+[name,x,z])
         }
         let walks=0,drops=0
         function walk(x,z,seconds,stop=()=>false){
@@ -990,7 +995,8 @@ async function run(){
           // The approach must begin outside reach. Try valid landings on
           // multiple sides of posts, rails and narrow window ledges.
           for(let side=0;side<8&&!taken();side++){
-            const a=x+.63*Math.cos(side*Math.PI/4),b=z+.63*Math.sin(side*Math.PI/4)
+            const reach=r.heroIndex===0?2:1.06
+            const a=x+(reach+.08)*Math.cos(side*Math.PI/4),b=z+(reach+.08)*Math.sin(side*Math.PI/4)
             if(Math.abs(a)>ROOM.x-.16||Math.abs(b)>ROOM.z-.16)continue
             const h=supportHeight(a,b,y+.11,true)
             if(Math.abs(h-y)>.12)continue
@@ -998,10 +1004,15 @@ async function run(){
             walk(x,z,.38,taken)
             if(taken())walks++
           }
-          // For a small isolated platform, land on it from above instead.
+          // Land from above on isolated platforms. Allow an offset in case
+          // an enemy under the landing point bounces the player back up.
           if(!taken()){
-            place(x,y+.68,z,false)
-            for(let j=0;j<fps*.55&&!taken();j++)frame()
+            for(const [dx,dz] of [[0,0],[.38,0],[-.38,0],[0,.38],[0,-.38]]){
+              if(Math.abs(supportHeight(x+dx,z+dz,y+.06,true)-y)>.065)continue
+              place(x+dx,y+.68,z+dz,false)
+              for(let j=0;j<fps*.55&&!taken();j++)frame()
+              if(taken())break
+            }
             drops++
           }
           check(taken(),'approach '+name)
@@ -1133,7 +1144,7 @@ async function run(){
           const initial=limbs.map(m=>m.quaternion.clone()),moved=new Set()
           if(r.number<10){
             const id=['glutton','mech','martial','mech','overlord'][r.number-5]
-            if(b.obj.userData.runFigure!==id||b.max!==r.number*4||!b.obj.visible||!b.glow.length)
+            if(b.obj.userData.runFigure!==id||b.max!==r.number*8||!b.obj.visible||!b.glow.length)
               throw Error('Wrong classic boss or HP '+id+' '+info())
           }else{
             const id=guardians[r.number-10]
@@ -1145,7 +1156,7 @@ async function run(){
               if(!aura?.material.transparent||aura.material.opacity!==.3||aura.material.depthWrite||aura.castShadow)
                 throw Error('Castle boss aura lost transparency '+info())
             }
-            if(b.obj.userData.runFigure!==id||b.max!==[40,40,44,48,52,56,60,68,76,88,100][r.number-10])
+            if(b.obj.userData.runFigure!==id||b.max!==[80,80,88,96,104,112,120,136,152,176,200][r.number-10])
               throw Error('Wrong character or HP '+id+' '+info())
             const local=new THREE.Box3().setFromObject(b.obj,true)
             const size=local.getSize(new THREE.Vector3())
@@ -1155,7 +1166,8 @@ async function run(){
           if(r.arch.visible||pad.obj.visible||HomeRun.nearPole||!b.active||b.hp!==b.max)
             throw Error('Boss gate missing '+info())
           let count=0
-          for(let i=0;i<fps*70&&b.hp;i++){
+          // Twice as many successful hits with the same firing cooldown.
+          for(let i=0;i<fps*140&&b.hp;i++){
             if(b.impact&&b.impact-r.time<.38&&G.grounded)pressJump()
             if(G.grounded&&r.time>=r.fireAt){
               const aim=b.obj.position.clone()

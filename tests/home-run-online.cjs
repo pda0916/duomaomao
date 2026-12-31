@@ -7,11 +7,11 @@ const {chromium}=require('playwright-core')
 const {boot,read,args}=require('../server/run.cjs')
 const {testKey,namespace,relay,mobile}=require('./room-rematch.cjs')
 const rules=process.argv.includes('--previous')?8:process.argv.includes('--v9')?9:
-  process.argv.includes('--v10')?10:process.argv.includes('--v11')?11:12
-const goal=rules===12?120:20,arrival=rules===12?96:16
+  process.argv.includes('--v10')?10:process.argv.includes('--v11')?11:process.argv.includes('--v12')?12:13
+const goal=rules>=12?120:20,arrival=rules>=12?96:16,healthScale=rules===13?2:1
 
 async function advertiseDesk(p){
-  if(rules<12)await p.evaluate(runRules=>{
+  if(rules<13)await p.evaluate(runRules=>{
     const dir=campaignTransport.directory
     campaignTransport.directory=()=>({...dir(),runRules})
   },rules)
@@ -423,7 +423,13 @@ async function test(desk,a,b){
     assert.equal(x.foes.length,await a.evaluate(()=>runPatrolCount(runState().number)))
     assert.equal(x.loot.length,await a.evaluate(()=>RunCrew.maxAmmo))
     assert.deepEqual(x,y,'All clients must see identical pickups, stars, ghosts and bosses')
-    assert.equal(x.boss,await a.evaluate(()=>runGuardians[runState().number].max))
+    assert.deepEqual(await both(p=>p.evaluate(()=>RunCrew.strongBoss)),[rules===13,rules===13])
+    assert.equal(x.boss,await a.evaluate(()=>runGuardians[runState().number].legacyMax)*healthScale)
+    if(rules===13)await both(async p=>assert(await p.evaluate(()=>{
+      // Either seat may choose 小白, including after changing hosts.
+      const r=runState(),pos=playerPos
+      return !r.stars&&r.markers.every(([x,y,z])=>Math.abs(y-pos.y-.3)>.5||Math.hypot(x-pos.x,z-pos.z)>2)
+    }),'A co-op spawn is within automatic star pickup range'))
     return x.seed
   }
   async function take(p,kind,index){
@@ -567,13 +573,14 @@ async function test(desk,a,b){
   async function victoryWithCarry(){
     await both(p=>p.evaluate(()=>{runState().immunity=999}))
     await gather(arrival)
-    await both(p=>wait(p,()=>runState().boss?.active&&runState().boss.hp===26))
+    const officeHP=26*healthScale
+    await both(p=>wait(p,max=>runState().boss?.active&&runState().boss.hp===max,officeHP))
     const lives=await both(p=>p.evaluate(()=>runState().lives))
     // On older desks the second stage has no boss. Drop one guest hit
     // update and require a subsequent pose to catch the host up.
     await b.evaluate(drop=>{window.dropMove=drop;RunCrew.bossHit()},rules<11)
-    await both(p=>wait(p,()=>runState().boss.hp===25))
-    await both(p=>p.evaluate(()=>{for(let i=0;i<12;i++)RunCrew.bossHit()}))
+    await both(p=>wait(p,max=>runState().boss.hp===max-1,officeHP))
+    await both(p=>p.evaluate(max=>{for(let i=0;i<max/2-1;i++)RunCrew.bossHit()},officeHP))
     await both(p=>wait(p,()=>runState().boss.hp===1))
     await both(p=>p.evaluate(()=>RunCrew.bossHit()))
     await both(p=>wait(p,()=>runState().boss.hp===0&&!runState().boss.active))
@@ -665,7 +672,7 @@ async function test(desk,a,b){
   await take(a,'star',goal-arrival)
   await both(p=>wait(p,()=>runState().boss?.active))
   await a.evaluate(()=>RunCrew.bossHit())
-  await both(p=>wait(p,()=>runState().boss.hp===79))
+  await both(p=>wait(p,max=>runState().boss.hp===max-1,80*healthScale))
   await victory()
   await both(async p=>{
     await p.waitForSelector('#runFinale',{state:'visible',timeout:10000})

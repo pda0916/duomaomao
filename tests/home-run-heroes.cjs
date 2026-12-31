@@ -178,14 +178,15 @@ async function check(browser,width,height){
     return
   }
   await start(0)
-  assert.deepEqual(await star(.95,.4),[0,true])
+  assert.deepEqual(await star(2.01,.4),[0,true])
   assert.deepEqual(await star(.75,3),[0,true])
-  assert.deepEqual(await star(.75,.4),[1,false])
+  assert.deepEqual(await star(2,.4),[1,false])
   assert.deepEqual([await jump(),await jump(),await jump()],[true,true,false])
   await quit()
   await start(1)
   assert.equal(await p.evaluate(()=>runState().ammo),15)
-  assert.deepEqual(await star(.75,.4),[0,true])
+  assert.deepEqual(await star(1.07,.4),[0,true])
+  assert.deepEqual(await star(1.06,.4),[1,false])
   for(const ammo of [7,37]){
     assert.deepEqual(await p.evaluate(ammo=>{
       HomeRun.exit(false);stopMapBgm();G.phase=G.mode='menu'

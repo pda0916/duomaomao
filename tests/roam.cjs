@@ -99,13 +99,15 @@ async function checkExpeditions(p){
         const tower=activeStation.cover.find(o=>o.type==='tower')
         const roof=(x,y,z)=>y===tower.y+tower.h&&Math.abs(x-tower.x)<tower.w/2&&Math.abs(z-tower.z)<tower.d/2
         const stars=r.spots.slice(0,20).filter(([,x,y,z])=>roof(x,y,z))
-        check(stars.length===3&&!r.items[3].taken,'101 fan must land beside three rooftop stars')
+        check(stars.length===3,'101 must retain all three rooftop stars')
         const [,x,y,z]=r.spots[3]
         check(roof(x,y,z)&&x>playerPos.x,'101 first rooftop star must be to the right of landing')
+        if(Math.hypot(playerPos.x-x,playerPos.z-z)<=(r.heroIndex===0?2:1.06))
+          check(r.items[3].taken,'101 nearby rooftop star was not collected on landing')
         stand([x,y,z])
         check(r.items[3].taken,'101 approaching the first rooftop star must collect it')
         check(roof(...c)&&s.keys[2].obj.visible&&s.count===0,'101 rooftop relic requires a separate approach')
-        check(r.spots.every(([,x,y,z])=>!roof(x,y,z)||Math.hypot(x-c[0],z-c[2])>=1.8-1e-6),'101 stars overlap the relic')
+        check(r.spots.every(([,x,y,z])=>!roof(x,y,z)||Math.hypot(x-c[0],z-c[2])>=2.58-1e-6),'101 stars overlap the relic')
       }
       for(const i of [2,0,1]){
         stand(s.points[i]);check(!s.keys[i].obj.visible,'pickup '+i)
@@ -125,6 +127,65 @@ async function checkExpeditions(p){
   }
   assert.equal(seen.size,19);assert.deepEqual(problems,[])
   console.log('PASS 19 themed secrets, 57 relics, 38 gate surfaces, 57 movement devices, buffs, scouts and FX')
+}
+
+// Use a single visible star in the open starting lane, leaving the ordinary
+// physics, distance test, line of sight, gear and HUD updates in the loop.
+async function checkHeroPowers(p){
+  await p.evaluate(()=>{
+    const original=runHeroes.index
+    goMenu()
+    for(const [hero,reach] of [2,1.06,1.06,1.06].entries()){
+      runHeroes.select(hero)
+      HomeRun.start(1)
+      const r=runState(),check=(ok,msg)=>{if(!ok)throw Error(runHeroes.list[hero].name+' '+msg)}
+      framesFor(2)
+      check(r.heroIndex===hero&&r.stars===0&&r.house.count===0,'spawn or wrong hero')
+      check(!HomeRun.canFly&&!(r.magnetUntil>r.time),'unexpected power')
+      const star=r.items[20]
+      for(const item of r.items)if(item!==star)item.obj.visible=false
+      star.y=playerPos.y+.3
+      const place=distance=>{
+        star.obj.position.set(playerPos.x+distance,star.y,playerPos.z)
+        framesFor(1)
+      }
+      place(reach+.01)
+      check(!star.taken&&r.stars===0,'star outside range '+reach)
+      const {x,z}=playerPos,originalBoxes=MESH_COLLIDERS
+      try{
+        MESH_COLLIDERS=[...originalBoxes,{minX:x+.55,maxX:x+.65,minY:0,maxY:2,minZ:z-.5,maxZ:z+.5}]
+        place(reach-.01)
+        check(!star.taken&&r.stars===0,'star pulled through a wall')
+      }finally{MESH_COLLIDERS=originalBoxes}
+      place(reach-.01)
+      check(star.taken&&!star.obj.visible&&r.stars===1,'star inside range '+reach)
+      const pair=r.items.slice(21,23)
+      for(const [i,item] of pair.entries()){
+        item.obj.visible=true
+        item.y=star.y
+        item.obj.position.set(x+reach-.1,item.y,z+(i ? .31 : -.31))
+      }
+      framesFor()
+      check(pair.every(s=>s.taken&&!s.obj.visible)&&r.stars===3,'two stars in a single frame')
+      framesFor(2)
+      check(r.stars===3&&r.house.count===0,'duplicate pickup or extra key')
+      const start=r.time
+      check(r.pickups[1].kind==='wings','missing wing pickup')
+      HomeRun.resolvePickup('ammo',1,true)
+      check(Math.abs(r.wingsUntil-start-48)<1e-6,'wing timer')
+      const wing=player.group.getObjectByName('runFlightWing')
+      framesFor()
+      check(HomeRun.canFly&&wing.visible&&$('runPowers').textContent.includes('飛行 48s'),'wing activation')
+      r.time=start+47.8
+      framesFor()
+      check(HomeRun.canFly&&wing.visible&&HomeRun.gravity===5.1,'wing expired early')
+      framesFor(15)
+      check(!HomeRun.canFly&&!wing.visible&&HomeRun.gravity===9.8&&!$('runPowers').textContent.includes('飛行'),'expired wing')
+      goMenu()
+    }
+    runHeroes.select(original)
+  })
+  console.log('PASS four heroes, 2.00 / 1.06 m star boundaries, solid cover, 48 s flight, expiry and HUD')
 }
 
 async function checkFullStick(p){
@@ -402,9 +463,14 @@ async function run(){
         if(r.journey.keys.length!==3||r.spots.length!==120)fail('expected three relics and 120 stars')
         // The top-down silhouettes need to be separate even on different
         // floors. Check the actual quest positions, not the route labels.
-        for(const {name,x,z} of r.journey.keys)for(const [i,[label,u,,v]] of r.spots.entries()){
-          const distance=Math.hypot(x-u,z-v)
-          if(!(distance>=1.8-1e-6))fail(name+' / '+label+' #'+i+' separated by '+distance+' m')
+        const [sx,,sz]=r.checkpoint
+        for(const [i,[label,u,,v]] of r.spots.entries()){
+          if(Math.hypot(sx-u,sz-v)<2.18-1e-6)fail(label+' #'+i+' too close to spawn')
+          for(const [key,{name,x,z}] of r.journey.keys.entries()){
+            const distance=Math.hypot(x-u,z-v)
+            const gap=r.number===1?[3.01,2.58,2.78][key]:2.58
+            if(!(distance>=gap-1e-6))fail(name+' / '+label+' #'+i+' separated by '+distance+' m')
+          }
         }
         // The first twenty spots are landmarks. Most of the other hundred
         // must lead straight to another trail star at the same walking height.
@@ -450,8 +516,8 @@ async function run(){
     await checkBranches(p,shot)
     await checkExpeditions(p)
     await checkFullStick(p)
+    await checkHeroPowers(p)
     await p.evaluate(()=>{
-      goMenu()
       // Seed 688 picks the other three rotating stars on each map, complementing
       // seed 12 in home-run-route. Together they exercise every star position.
       window.roamSeed=688
@@ -500,7 +566,7 @@ async function run(){
           if(i>=half&&f.kind==='phase')
             check(f.obj.children[0].material!==r.foes[i-half].obj.children[0].material,'shared fade')
         }
-        const max=[0,24,26,28,30,34,36,38,40,42,46,48,50,52,54,60,62,64,68,72,80][n]
+        const max=[0,48,52,56,60,68,72,76,80,84,92,96,100,104,108,120,124,128,136,144,160][n]
         check(r.boss?.max===max&&r.boss.hp===max&&!r.boss.active&&!r.boss.obj.visible,'guardian before awakening')
         check(runPatrolLabel(n).includes(r.boss.name),'guardian label')
         const issue=[]
@@ -561,7 +627,7 @@ async function run(){
         for(const [i,a] of r.ammoSpots.entries()){
           const before=r.ammo,already=r.pickups[i].taken
           stand(...a);check(r.pickups[i].taken,'missing item '+i+' '+a)
-          const kind=r.powerKinds[i],t={shield:30,speed:30,magnet:45,wings:24,freeze:15}[kind]
+          const kind=r.powerKinds[i],t={shield:30,speed:30,magnet:45,wings:48,freeze:15}[kind]
           if(kind==='water'){
             check(r.ammo===before+(already?0:60)&&r.counter.textContent===r.ammo+' 發','water gun reload '+r.ammo)
             const loaded=r.ammo
@@ -572,7 +638,8 @@ async function run(){
         check(!r.unarmed&&r.ammo>=120&&r.wingsUntil>r.time,'water / flight')
         stand(...r.chest.position.toArray());check(r.treasure,'missing chest')
         // End any timed pickup before testing each star's own contact area.
-        r.time+=46;framesFor(2)
+        r.time+=49;framesFor(2)
+        check(!HomeRun.canFly,'wing buff must expire before the star walk')
         if(n===1){
           // Random supplies may be near the keys. Test their full duration
           // before visiting the key positions and finishing the star hunt.
@@ -641,7 +708,7 @@ async function run(){
           // jumpExit has verified the carried bonus. Expire it before the
           // first frame so magnets can't grab stars during the spawn checks.
           const r=runState()
-          if(r.carry?.gift)r.time+=46
+          if(r.carry?.gift)r.time+=49
           framesFor(2)
         })
       }

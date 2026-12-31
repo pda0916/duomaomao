@@ -14,14 +14,14 @@
   let link,room,course,friends,carry,entry,previous,transition=false,seq=0,lastPose=null;
   let timer,lastCommand=0,nextPose=0,repeatPose=0,started=0,settled=0,clock=0,followId;
   const received=new Map(),pendingKills=new Set(),pendingTakes=new Map();
-  const rules=12,pendingHits=new Map(),classicTotal=20;
+  const rules=13,trailRules=12,pendingHits=new Map(),classicTotal=20;
   // Older desks can arbitrate the original patrols. Tag their rooms so
   // players with different map layouts don't accidentally start together.
   const previousRules=8,legacyBadge="♛";
   const legacy=version=>version===8||version===9||version===10;
   function starGoal(){
     const version=room?protocol:window.campaignTransport?.directory()?.runRules??rules;
-    return version>=rules?runSoloData.total:classicTotal;
+    return version>=trailRules?runSoloData.total:classicTotal;
   }
   const pairedStars=()=>protocol===8||protocol===9;
   const oldAmmo=[0,3,3,3,3,3,4,4,4,4,5,5,5,5,5,5,5,5,5,6,5];
@@ -31,7 +31,7 @@
     return legacyBadge+name.slice(0,11).replace(/[\ud800-\udbff]$/,"");
   }
   function compatible(card){
-    return card.rules===rules||card.rules===11||(legacy(card.rules)&&card.hostName?.startsWith(legacyBadge));
+    return card.rules===rules||card.rules===trailRules||card.rules===11||(legacy(card.rules)&&card.hostName?.startsWith(legacyBadge));
   }
   let bossHits=0,bossHP=Infinity;
   const peerHits=new Map();
@@ -265,10 +265,11 @@
       prepare(dir){
         const card=dir?.runs?.find(r=>r.code===target?.code&&r.invite===target?.invite);
         const offered=dir?.runRules;
-        const supported=offered>=rules?rules:offered===11||legacy(offered)?offered:previousRules;
+        const supported=offered>=rules?rules:offered===trailRules||offered===11||legacy(offered)?offered:previousRules;
         protocol=target?.rules??card?.rules??supported;
         return {rules:protocol,name:legacy(protocol)?roamName(name):name,
-          ...(protocol===rules?{starGoal:runSoloData.total}:{})};
+          ...(protocol>=trailRules?{starGoal:runSoloData.total}:{}),
+          ...(protocol===rules?{strongBoss:true}:{})};
       }
     });
     timer=setInterval(recover,1250);
@@ -590,7 +591,8 @@
     }
     if(m.type==="room"){
       if(m.rules!==protocol||!Number.isInteger(protocol)||protocol<previousRules||protocol>rules||
-          protocol===rules&&m.starGoal!==runSoloData.total)
+          protocol>=trailRules&&m.starGoal!==runSoloData.total||
+          protocol===rules&&m.strongBoss!==true)
         return leave("合作房間版本不同，請重新整理後再加入。");
       if(legacy(m.rules)){
         for(const p of m.people){
@@ -855,6 +857,7 @@
     get clock(){return clock},get room(){return room},
     get maxAmmo(){return usesPreviousDesk()?oldAmmo[room.level]:6},
     get starGoal(){return starGoal()},
+    get strongBoss(){return protocol===rules},
     get seed(){
       // Invitation, round and level are shared, stable across a host change
       // and different on replay. No phone clock or network latency involved.

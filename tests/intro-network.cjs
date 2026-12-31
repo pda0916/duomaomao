@@ -59,7 +59,7 @@ async function adventure(p){
       },close:()=>desk.leave(c),direct:()=>false}
     }
     const friend={send(){}}
-    window.addFriend=()=>desk.handle(friend,{op:"join",name:"Guest",rules:RunCrew.room.rules,starGoal:RunCrew.starGoal,
+    window.addFriend=()=>desk.handle(friend,{op:"join",name:"Guest",rules:RunCrew.room.rules,starGoal:RunCrew.starGoal,strongBoss:RunCrew.strongBoss,
       code:RunCrew.room.code,invite:RunCrew.room.invite})
     window.friendReady=()=>desk.handle(friend,{op:"ready",round:RunCrew.room.round})
   })

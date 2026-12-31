@@ -643,25 +643,34 @@ async function test(){
   teammate.request('leave')
   await listed([])
   console.log('PASS host-only lobby level changes, stable invitations and roster, signed listing, round and phase checks')
-  assert.equal(published.at(-1).runRules,12)
+  assert.equal(published.at(-1).runRules,13)
   const patrols=[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10]
   const guardians=[0,24,26,28,30,34,36,38,40,42,46,48,50,52,54,60,62,64,68,72,80]
-  for(const rules of [9,10,11,12])for(let level=1;level<=20;level++){
-    const bosses=rules>=11?guardians:{5:12,10:18,15:24,20:30}
+  for(const rules of [9,10,11,12,13])for(let level=1;level<=20;level++){
+    const bosses=rules===13?guardians.map(hp=>2*hp):rules>=11?guardians:{5:12,10:18,15:24,20:30}
     const party=['甲','乙','丙','丁'].map(connect)
     const [host,friend,third,spectator]=party
     const count=patrols[level]*(rules>=10?2:1)
-    const goal=rules===12?120:rules>=10?20:10,arrival=rules===12?96:rules>=10?16:8
-    const protocol=rules===12?{rules,starGoal:goal}:{rules}
+    const goal=rules>=12?120:rules>=10?20:10,arrival=rules>=12?96:rules>=10?16:8
+    const protocol=rules===13?{rules,starGoal:goal,strongBoss:true}:rules===12?{rules,starGoal:goal}:{rules}
     host.request('create',{level,...protocol})
     const code=host.latest().code
-    assert.equal(host.latest().starGoal,rules===12?goal:undefined)
+    assert.equal(host.latest().starGoal,rules>=12?goal:undefined)
+    assert.equal(host.latest().strongBoss,rules===13?true:undefined)
     const old=connect('舊版本')
-    old.request('join',{code,rules:rules-1});expectError(old,true)
-    if(rules===12){
+    old.request('join',{code,rules:rules-1,starGoal:goal});expectError(old,true)
+    if(rules===13){
+      // A cached phone copying the new directory version still cannot
+      // participate without the current guardian capacity.
+      for(const strongBoss of [undefined,false]){
+        const stale=connect('小魔王')
+        stale.request('join',{code,rules,starGoal:goal,strongBoss});expectError(stale,true)
+      }
+    }
+    if(rules>=12){
       for(const starGoal of [undefined,20]){
         const stale=connect('舊連結')
-        stale.request('join',{code,rules,starGoal});expectError(stale,true)
+        stale.request('join',{code,...protocol,starGoal});expectError(stale,true)
       }
     }
     for(const p of party.slice(1))p.request('join',{code,...protocol})
@@ -728,7 +737,20 @@ async function test(){
         spectator.request('hit',{round,index:-1,n:1})
         const hp=bosses[level]
         assert.equal(host.latest('hit').hp,hp-1)
-        for(let n=1;n<hp;n++)party[n%2].request('hit',{round,index:-1,n})
+        // A long fight must allow high serials from a single shooter.
+        if(rules===13&&level===20){
+          assert.equal(hp,160)
+          third.request('hit',{round,index:-1,n:161})
+          assert.equal(friend.latest('hit').hp,159)
+          for(let n=2;n<=hp;n++){
+            now+=100
+            third.request('hit',{round,index:-1,n})
+            assert.equal(friend.latest('hit').hp,hp-n)
+          }
+        }else for(let n=1;n<hp;n++){
+          now+=100
+          party[n%2].request('hit',{round,index:-1,n})
+        }
         assert.equal(spectator.latest('hit').hp,0)
         host.request('move',{...sample,seq:7})
         assert.equal(friend.latest('move').hunt,undefined)
@@ -759,10 +781,11 @@ async function test(){
     friend.request('next',{round})
     ready(...party.slice(1))
     assert.equal(third.latest().level,level%20+1)
+    if(rules>=11)assert.equal(third.latest().bossHP,bosses[level%20+1])
     assert.deepEqual(third.latest().taken,[])
     assert.deepEqual(third.latest().out,[])
     for(const p of party.slice(1))p.request('leave')
   }
-  console.log('PASS v9–12 all 20 stages, 4 players, 10/20/120-star finishes, 8/16/96-star bosses, guardian HP, pursuit and migration')
+  console.log('PASS v9–13 all 20 stages, 4 players, 10/20/120-star finishes, 8/16/96-star bosses, 160 HP, pursuit and migration')
 }
 test().catch(err=>{console.error(err);process.exitCode=1})

@@ -31,7 +31,7 @@ window.createRunDesk=function(options){
     // Retain the high-water mark even if the player switches away and back.
     p.art=null;
   }
-  const roamRules=9,doubleRules=10,guardianRules=11,trailRules=12;
+  const roamRules=9,doubleRules=10,guardianRules=11,trailRules=12,strongRules=13;
   // Keep pre-trail rooms playable with their original pickup indices.
   const starGoal=r=>r.rules>=trailRules?120:r.rules>=doubleRules?20:10;
   const bossReady=r=>r.stars>=starGoal(r)*4/5;
@@ -40,7 +40,7 @@ window.createRunDesk=function(options){
   const roamPatrols=[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10];
   function courseLimits(rules,level){
     if(rules>=roamRules)return {
-      bossHP:rules>=guardianRules?guardians[level]:roamBosses[level]||0,
+      bossHP:rules>=guardianRules?guardians[level]*(rules>=strongRules?2:1):roamBosses[level]||0,
       patrols:roamPatrols[level]*(rules>=doubleRules?2:1),ammo:6
     };
     // Rules 8 double only boss health. Older cached clients keep their own rooms.
@@ -93,6 +93,7 @@ window.createRunDesk=function(options){
       taken:[...r.taken.values()],killed:[...r.killed],out:[...r.out]
     };
     if(r.rules>=trailRules)state.starGoal=starGoal(r);
+    if(r.rules>=strongRules)state.strongBoss=true;
     if(r.rules>=4&&r.phase==="lobby")state.canChangeLevel=true;
     if(r.rules>=4&&r.phase!=="lobby"){
       if(r.bossMax)state.bossHP=r.bossHP;
@@ -163,7 +164,8 @@ window.createRunDesk=function(options){
     // rooms. A classic client cannot participate in a boss-gated round.
     // Some cached clients copy the directory's rules number into an invite
     // request without implementing that course. Require the actual capacity.
-    if(!int(m.rules,3,trailRules)||m.rules>=trailRules&&m.starGoal!==starGoal(m))
+    if(!int(m.rules,3,strongRules)||m.rules>=trailRules&&m.starGoal!==starGoal(m)||
+        m.rules>=strongRules&&m.strongBoss!==true)
       return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
     const name=typeof m.name==="string"?m.name.trim().normalize("NFC"):"";
     if(!name||name.length>12||!name.isWellFormed()||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name))
@@ -334,7 +336,7 @@ window.createRunDesk=function(options){
     if(m.op==="win"&&r.rules<roamRules&&!r.bossHP&&int(m.points,0,5000))finish(r,id,m.points);
   }
   return {
-    rules:trailRules,handle,leave,listing,has:code=>rooms.has(code),
+    rules:strongRules,handle,leave,listing,has:code=>rooms.has(code),
     tick(now){for(const r of rooms.values())expire(r,now)},
     status(){return Array.from(rooms.values(),r=>({
       mode:"adventure",phase:r.phase,level:r.level,people:r.people.size,bots:0,score:r.result?.points||0
