@@ -10,6 +10,70 @@ const name='小白',next='小藍',battle={role:'battle',kills:4,deaths:1,hides:0
 const art=Object.fromEntries(['head','torso','armL','armR','legL','legR'].map(k=>[k,'#abcdef@345678']))
 const round=(player,mode=battle)=>({players:[{...mode,...player}],map:'private-history',network:{}})
 let db
+function testTrails(sync,expected,stamps){
+  const at=Date.now()-10000
+  const entry={seed:0,bits:'8'+'0'.repeat(29),at,pos:[-200,-10,200,7],keys:1,boss:false,done:false,elapsed:4.5}
+  const send=(rows={},token=guest,nick=name)=>sync(token,nick,{_trails:rows}).trails
+  const snapshot=db.named.snapshot(),{revision,adventureRevision}=db.named
+  for(const value of [null,true,123,[],new Date()])assert.deepEqual(sync(guest,name,{_trails:value}),expected)
+  assert.deepEqual(sync(guest,name,{_epoch:'old',_trails:{1:entry}}),expected)
+  assert.deepEqual(db.profile(original,'progress',name,{_trails:{1:entry}}),expected)
+  assert.deepEqual(send({0:entry,21:entry,'01':entry,token:entry}),{})
+  for(const bad of [
+    {seed:-1},{seed:2**32},{seed:3.5},{bits:'0'.repeat(29)},{bits:'A'.repeat(30)},{bits:'g'.repeat(30)},
+    {at:0},{at:1.5},{at:Date.now()+600000},{keys:8},{keys:-1},{keys:1.5},{boss:1},{done:'false'},
+    {elapsed:-1},{elapsed:86401},{elapsed:NaN},{elapsed:'1'},{elapsed:undefined},
+    ...[[0,0,0],[0,0,0,0,0],[201,0,0,0],[0,-11,0,0],[0,101,0,0],[0,0,-201,0],
+      [0,0,0,-8],[0,'0',0,0],[0,0,NaN,0],{}].map(pos=>({pos}))
+  ])assert.deepEqual(send({1:{...entry,...bad}}),{})
+
+  // No additional personal fields survive. A different device under the same
+  // nickname sees the trail, even when the course has never been cleared.
+  assert.deepEqual(send({2:{...entry,token:original,won:true,stars:120}},original),{2:entry})
+  assert.deepEqual(send(),{2:entry})
+  assert.deepEqual(send({},guest,next),{})
+  const more={...entry,at:at+1,bits:'8'+'0'.repeat(28)+'1',keys:3,elapsed:9.1}
+  assert.deepEqual(send({2:more}),{2:more})
+  assert.deepEqual(send({2:entry},other),{2:more})
+  const fork={...entry,at:at+2,bits:'0'.repeat(29)+'6',pos:[2,100,3,-7],keys:7,boss:true,done:true}
+  const union={...fork,bits:'8'+'0'.repeat(28)+'7',elapsed:null}
+  assert.deepEqual(send({2:fork},original),{2:union})
+  assert.deepEqual(send({2:fork}),{2:union})
+  // The reverse arrival order must also preserve the newer position and keys.
+  assert.deepEqual(send({3:fork}),{2:union,3:fork})
+  assert.deepEqual(send({3:more}),{2:union,3:union})
+  assert.deepEqual(send({2:{...union,seed:2,at}})[2],union)
+  assert.deepEqual(send({2:{...entry,seed:3,at:at+3}})[2],union)
+  const otherMap={...union,seed:0xffffffff,at:at+4,keys:0,pos:null,boss:false,done:false,elapsed:0}
+  assert.deepEqual(send({2:otherMap})[2],otherMap)
+  const full={...entry,bits:'f'.repeat(30),elapsed:86400}
+  assert.deepEqual(send({2:full})[2],full)
+  assert.deepEqual(send({2:{...full,elapsed:1}})[2],{...full,elapsed:null})
+
+  // A full sync fits within one 44,000-byte relay chunk, including 20 clears.
+  const rows=Object.fromEntries(Array.from({length:20},(_,i)=>[i+1,{...full,at:at+5}]))
+  const bare=sync(guest,name,{_heroArt:true,_trails:rows})
+  assert.deepEqual(bare,{...expected,heroStamps:{...stamps},trails:rows})
+  const clears=Object.fromEntries(Object.keys(rows).map(n=>[n,expected.progress[1]]))
+  const request={profileRequest:'x'.repeat(64),token:guest,op:'progress',slot:name,art:{...clears,_epoch:'tree1',_trails:rows,_heroArt:true}}
+  const response={profileResult:{...bare,progress:clears}}
+  const size=value=>Buffer.byteLength(JSON.stringify(value))
+  assert(size(request)<44000&&size(response)<44000)
+  const observer=new DatabaseSync(file,{readOnly:true})
+  try{
+    const version=()=>observer.prepare('PRAGMA data_version').get().data_version
+    const before=version()
+    assert.deepEqual(send(rows),rows)
+    assert.deepEqual(send(),rows)
+    assert.deepEqual(sync(other,name),expected)
+    assert.equal(version(),before)
+  }finally{observer.close()}
+  assert.equal(db.named.revision,revision)
+  assert.equal(db.named.adventureRevision,adventureRevision)
+  assert.deepEqual(db.named.snapshot(),snapshot)
+  console.log('PASS isolated trails, validation, concurrent and stale saves, no-op writes, 20-stage bytes',size(request),size(response))
+  return rows
+}
 async function test(){
   // Reproduce a pre-upgrade database where detailed matches have no names.
   db=openVisits(file)
@@ -17,7 +81,7 @@ async function test(){
   assert(db.recordScores('old',[{name,hides:0,kills:4}],round({token:original})))
   db.close();db=null
   const prev=new DatabaseSync(file)
-  prev.exec('DROP TABLE legacy_totals; DROP TABLE named_totals; DROP TABLE named_progress')
+  prev.exec('DROP TABLE legacy_totals; DROP TABLE named_totals; DROP TABLE named_progress; DROP TABLE named_trails')
   prev.close()
   db=openVisits(file)
   const stats=(token,nick,adopt)=>db.profile(token,'stats',nick,adopt)
@@ -105,8 +169,10 @@ async function test(){
     assert.equal(saveArt(0,bad),null)
   assert.equal(readArt(guest,0,next),null)
   assert.equal(readArt('',0),null)
+  const trails=testTrails(sync,expected,stamps)
   db.close();db=null
   db=openVisits(file)
+  assert.deepEqual(sync(other,name,{_trails:{}}),{...expected,trails})
   assert.deepEqual(drawings.map((_,i)=>readArt(guest,i).art),drawings)
   assert.deepEqual(db.profile(original,'list').slots,[{slot:0,art}])
   assert.deepEqual(db.profile(guest,'list').slots,[])

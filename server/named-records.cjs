@@ -13,6 +13,41 @@ function nickname(value){
 const counters=['games','wins','draws','kills','deaths','hides']
 const empty=()=>({games:0,wins:0,draws:0,kills:0,deaths:0,hides:0})
 const bounded=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max
+const plain=value=>value!==null&&typeof value==='object'&&
+  (Object.getPrototypeOf(value)===Object.prototype||Object.getPrototypeOf(value)===null)
+
+// Whitelist the small resume payload separately from cleared-course scores.
+function trail(value,now){
+  if(!plain(value))return null
+  const {seed,bits,at,pos,keys,boss,done,elapsed}=value
+  if(!bounded(seed,0xffffffff)||typeof bits!=='string'||!/^[0-9a-f]{30}$/.test(bits)||
+     !bounded(at,now+300000)||!at||!bounded(keys,7)||typeof boss!=='boolean'||typeof done!=='boolean'||
+     elapsed!==null&&(!Number.isFinite(elapsed)||elapsed<0||elapsed>86400))return null
+  if(pos!==null){
+    if(!Array.isArray(pos)||pos.length!==4)return null
+    const [x,y,z,yaw]=pos
+    if(![x,y,z,yaw].every(Number.isFinite)||Math.abs(x)>200||y< -10||y>100||Math.abs(z)>200||Math.abs(yaw)>7)return null
+  }
+  return {seed,bits,at,pos,keys,boss,done,elapsed}
+}
+function starCount(bits){
+  let count=0
+  for(let n=BigInt('0x'+bits);n;n&=n-1n)count++
+  return count
+}
+function mergeTrail(old,next){
+  if(!old)return next
+  const latest=next.at>old.at?next:old
+  if(old.seed!==next.seed){
+    // Two layouts do not share star IDs.
+    const diff=starCount(next.bits)-starCount(old.bits)
+    return diff>0?next:diff<0?old:latest
+  }
+  const bits=(BigInt('0x'+old.bits)|BigInt('0x'+next.bits)).toString(16).padStart(30,'0')
+  // When two devices contribute different stars neither clock covers the union.
+  if(bits!==latest.bits||old.at===next.at&&old.elapsed!==next.elapsed)return {...latest,bits,elapsed:null}
+  return latest
+}
 
 function namedRecords(db,serializeArt){
   // Keep the old matches schema readable by previous servers. Historical
@@ -22,6 +57,7 @@ function namedRecords(db,serializeArt){
   db.exec('BEGIN IMMEDIATE')
   try{
     db.exec('CREATE TABLE IF NOT EXISTS named_progress(name TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID')
+    db.exec('CREATE TABLE IF NOT EXISTS named_trails(name TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID')
     // Shared adventure and battle drawings are neither private hide-and-seek outfits
     // nor exported scores. Keep them out of the progress JSON and mirror.
     db.exec('CREATE TABLE IF NOT EXISTS named_hero_art(name TEXT,hero INTEGER,stamp TEXT NOT NULL,art TEXT NOT NULL,'+
@@ -36,6 +72,8 @@ function namedRecords(db,serializeArt){
   }catch(error){db.exec('ROLLBACK');throw error}
   const get=db.prepare('SELECT data FROM named_progress WHERE name=?')
   const put=db.prepare('INSERT OR REPLACE INTO named_progress VALUES(?,?)')
+  const getTrails=db.prepare('SELECT data FROM named_trails WHERE name=?')
+  const putTrails=db.prepare('INSERT OR REPLACE INTO named_trails VALUES(?,?)')
   const stamps=db.prepare('SELECT hero,stamp FROM named_hero_art WHERE name=?')
   const drawing=db.prepare('SELECT stamp,art FROM named_hero_art WHERE name=? AND hero=?')
   const saveDrawing=db.prepare('INSERT OR REPLACE INTO named_hero_art VALUES(?,?,?,?)')
@@ -104,6 +142,18 @@ function namedRecords(db,serializeArt){
     for(const k of counters)totals[k]=modes.hide[k]+modes.battle[k]
     return {totals,modes}
   }
+  // One bounded row per nickname, loaded only by clients requesting resume data.
+  // Never invalidate the public leaderboard or disk mirror for checkpoint writes.
+  function trails(name,update){
+    const before=getTrails.get(name)?.data||'{}',data=JSON.parse(before),now=Date.now()
+    for(let n=1;n<=20;n++){
+      const next=trail(update[n],now)
+      if(next)data[n]=mergeTrail(data[n],next)
+    }
+    const after=JSON.stringify(data)
+    if(after!==before)putTrails.run(name,after)
+    return data
+  }
   function progress(name,update){
     const before=get.get(name)?.data||'{}',data=JSON.parse(before)
     // Old phones upload linear-course saves before fetching current results.
@@ -165,6 +215,7 @@ function namedRecords(db,serializeArt){
       if(!name)return null
       if(op==='progress'){
         const result={name,epoch:progressEpoch,progress:progress(name,art)}
+        if(plain(art)&&art._epoch===progressEpoch&&plain(art._trails))result.trails=trails(name,art._trails)
         if(art?._heroArt===true)result.heroStamps=Object.fromEntries(stamps.all(name).map(r=>[r.hero,r.stamp]))
         return result
       }

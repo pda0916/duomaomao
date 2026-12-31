@@ -60,7 +60,7 @@
     level.bedHint=null;
   }
   function bonusLabel(){
-    const {stars,credit,bonusFor}=level;
+    const {stars,bonusFor}=level;
     const label=$("runBonus");
     label.classList.remove("jumping");
     label.classList.toggle("bossMeter",!!level.boss?.active);
@@ -84,7 +84,7 @@
     }
     label.classList.toggle("gained",bonusFor>0);
     if(bonusFor>0)label.textContent=stars===level.goal?"滿星！+1 命":"星星獎勵 +1 命";
-    else label.textContent="再 "+(starsPerLife-(stars+credit)%starsPerLife)+" 星 +1 命";
+    else label.textContent="再 "+(starsPerLife-lifeStars(level)%starsPerLife)+" 星 +1 命";
   }
   function hud(){
     const {lives,stars}=level;
@@ -134,7 +134,7 @@
     }
     box.innerHTML='<div class="gameBrief"><b>'+('1-'+level.number+'　'+level.name)+'</b>　勾勾是重生點。'+(level.team?'<br>全隊同畫面，跑太遠會等隊友。隊友會互相推擠，星星和子彈先撿先得。':'')+'<br>每罐補 '+roundsPerRefill+' 發，剩餘子彈可累加並帶到下一關。輕點瞄準，滑動視角或閒置 2 秒回正。點按單發，按住發射鍵或 E 連發，拖曳發射鍵微調。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。'+(level.heroIndex===2?'連按三下可三段跳':'連按兩下可二段跳')+'，貼牆按「爬」後往上推。<br>跳起來落在床面才會彈，落在金圈彈得最高。彈起後推向旗桿。彈向旗桿後不能連跳，第一次碰桿就計分，最高 '+maxFlagScore+' 分。<br>'+(level.heroIndex===3?'碰到小鬼或魔王攻擊都不扣命。掉落會回到重生點，保留星星與子彈。':'每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，'+(level.team?'全隊命用完從第一關重來。':'命用完可從本關起點重玩，恢復 '+startingLives+' 條命。'))+'</div>';
     const balance=document.createElement("b");
-    balance.textContent="累計 "+level.score+" 分　★ "+(level.credit+level.stars)%starsPerLife+" / "+starsPerLife;
+    balance.textContent="累計 "+level.score+" 分　★ "+lifeStars(level)%starsPerLife+" / "+starsPerLife;
     box.firstElementChild.append(document.createElement("br"),balance);
   }
   function add(obj,x,y,z){
@@ -1563,7 +1563,7 @@
     }else if(kind==="stars"){
       // Bonus stars go directly toward the next life. They never inflate
       // map completion beyond its ten real stars.
-      const earned=(r.credit+r.stars)%starsPerLife>=starsPerLife-5;
+      const earned=lifeStars(r)%starsPerLife>=starsPerLife-5;
       r.credit+=5;
       if(earned)r.lives++;
       label="加命星 +5"+(earned?"，+1 命":"");
@@ -3165,6 +3165,7 @@
       ["長沙發旁",onItem("longseat",-.96,0,-.12)],["餐椅旁",-1.54,0,2.28],["廚房走道",1.28,0,5.19]
     ])}:roamMaps[n];
     r.seed=r.team?.seed??(Math.random()*4294967296>>>0);
+    if(r.resume?.saved)r.seed=r.resume.saved.seed;
     let state=r.seed;
     const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
     function draw(pool){return pool.splice(Math.floor(random()*pool.length),1)[0]}
@@ -3268,7 +3269,7 @@
     if(r.powerRefresh>r.time)return;
     r.powerRefresh=r.time+.2;
     const labels=[];
-    for(const k of ["shield","speed","magnet","wings","freeze"]){
+    for(const k of timedPowers){
       const t=Math.ceil(r[k+"Until"]-(k==="freeze"?(r.team?.clock??r.time):r.time));
       if(t>0)labels.push(powers[k][0]+" "+t+"s");
     }
@@ -4161,14 +4162,17 @@
     state.token="鑰匙";
     let drawerSlide=0;
     const near=(x,z,radius)=>Math.hypot(playerPos.x-x,playerPos.z-z)<radius;
-    function unlock(key){
-      key.obj.visible=false;
-      drawScreen(screen.image.getContext("2d"),++state.count,keys.map(k=>!k.obj.visible));
+    state.refreshKeys=()=>{
+      drawScreen(screen.image.getContext("2d"),state.count,keys.map(k=>!k.obj.visible));
       screen.needsUpdate=true;
+      loft.visible=state.count===3;
+    };
+    function unlock(key){
+      key.obj.visible=false;state.count++;
+      state.refreshKeys();
       burst(key.obj.getWorldPosition(new T.Vector3()),gold,11,.61);
       if(!window.DetailAudio?.cue?.("chest",1))tone(530,940,.13,"sine",.11);
       if(state.count===3){
-        loft.visible=true;
         state.message=r.branch?(r.stars>=rainStars?"鑰匙和 20 星到手！走電視密道開兩條路":"鑰匙集齊！走電視密道開辦公室\n想開雨林，進光圈前再集 "+(rainStars-r.stars)+" 星"):"鑰匙集齊！站上電視前的星星光圈";
       }else{
         const next=keys.find(k=>k.obj.visible);
@@ -4301,6 +4305,7 @@
       if(G.phase!=="play"||r.waiting){drawStars(r);return}
     }
     drawStars(r);
+    if(r.resume)rememberTrail(r);
     enemies(r,dt);
     if(r.loss)return;
     if(!r.unarmed){holdBlaster(r);heldFire(r)}
@@ -4447,14 +4452,140 @@
       r.shield.material.opacity=Math.min(.9,r.immunity*2.7);
     }
   }
-  function spawn(){
+  // A save point is not a new spawn zone. Patrols, level geometry and the
+  // normal respawn checkpoint must all be built from the original map.
+  function safeFooting(r,x,y,z,yaw,entering){
+    const w=WALK_RADIUS+.01;
+    if(![x,y,z,yaw].every(Number.isFinite)||Math.abs(x)+w>ROOM.x||Math.abs(z)+w>ROOM.z||y+BODY_HEIGHT>ROOM.h)return null;
+    const floor=supportHeight(x,z,y+.045,true);
+    if(Math.abs(y-floor)>.04||overheadCeiling(x,z,floor)<floor)return null;
+    for(const b of MESH_COLLIDERS){
+      if(x+w<=b.minX||x-w>=b.maxX||z+w<=b.minZ||z-w>=b.maxZ||
+         b.maxY<=floor+.02||b.minY>=floor+BODY_HEIGHT)continue;
+      if(b.shape){
+        const q=hideContact(b.shape,x,z,floor+.02,floor+BODY_HEIGHT);
+        if(!q||q.dist>w)continue;
+      }
+      return null;
+    }
+    const near=([a,h,b])=>Math.abs(floor-h)<.22&&Math.hypot(x-a,z-b)<.73;
+    if(r.journey.gates.some(near)||near(r.journey.vent.base)||bedAt(r.journey,{x,y:floor,z}))return null;
+    // A cleared visit starts a new key hunt. Don't land on a fresh key
+    // or in the TV drawer's activation area when returning for missing stars.
+    if(r.house){
+      const [a,,b]=r.cabinet.pull;
+      if(floor<.86&&Math.hypot(x-a,z-b)<.97)return null;
+    }
+    if(r.journey.keys.some(({x:a,y:h,z:b},i)=>Math.abs(floor-h)<.85&&
+        Math.hypot(x-a,z-b)<(r.house&&i===2?.78:pickupReach+.025)))return null;
+    if(entering){
+      for(const f of r.foes){
+        if(Math.abs(f.y-floor)>.72)continue;
+        const radius=f.kind==="guard"?Math.min(.62,f.range):f.range;
+        const shift=radius*Math.sin(f.z+f.index);
+        if(Math.hypot(f.x-x,f.z-z)<.6||
+           Math.hypot(f.x-x+(f.axis==="x"?shift:0),f.z-z+(f.axis==="z"?shift:0))<.62)return null;
+      }
+    }
+    return [x,floor,z,yaw%(2*Math.PI)];
+  }
+  const timedPowers=["shield","speed","magnet","wings","freeze"];
+  function restoreTrail(r){
+    const state=r.resume,t=state.saved,old=read(r.number);
+    // Legacy clears have a total but no IDs. Fill just the missing count
+    // once, then keep exact IDs and the seed for every later visit.
+    const best=old.won?clamp(old.stars|0,0,r.goal):0;
+    let missing=Math.max(0,best-runSoloData.starCount(t));
+    state.elapsed=missing||t?.done?null:(t?t.elapsed:0);
+    for(const [i,s] of r.items.entries()){
+      const taken=t&&(parseInt(t.bits[i>>2],16)&(1<<(i&3)));
+      if(!taken&&!missing)continue;
+      if(!taken)missing--;
+      s.taken=true;s.obj.visible=false;r.stars++;
+    }
+    drawStars(r);
+    if(t&&!t.done){
+      for(const [i,k] of r.journey.keys.entries())if(t.keys&(1<<i)){
+        k.obj.visible=false;r.journey.count++;
+      }
+      r.journey.refreshKeys?.();
+      if(t.boss)r.boss.hp=0;
+      const stock=t.stock;
+      if(stock&&[stock.lives,stock.credit,stock.ammo,stock.score,stock.used].every(v=>Number.isSafeInteger(v)&&v>=0)){
+        r.lives=stock.lives||startingLives;r.credit=stock.credit%starsPerLife;
+        r.ammo=stock.ammo;r.unarmed=!!stock.unarmed&&!r.ammo;r.score=stock.score;
+        for(const kind of timedPowers){
+          const seconds=stock.powers?.[kind];
+          if(Number.isFinite(seconds)&&seconds>0)r[kind+"Until"]=Math.min(seconds,powerSeconds(r,kind));
+        }
+        for(const [i,item] of r.pickups.entries())if(stock.used&(1<<i)){
+          item.taken=true;item.obj.visible=false;
+        }
+        if(stock.treasure){r.bonus.taken=r.treasure=true;r.bonus.obj.visible=false}
+        state.loadedStock=true;
+      }else if(state.elapsed!==null)r.credit=(r.credit+r.stars)%starsPerLife;
+    }
+    // Restored stars are already accounted for in the carried life meter.
+    r.restoredStars=r.stars;
+    if(t?.pos){
+      state.pos=safeFooting(r,...t.pos,true);
+      // A patrol may start where the player left. Prefer a clear spot on
+      // the same platform nearby before falling back to the original spawn.
+      const [x,y,z,yaw]=t.pos;
+      if(!state.pos&&safeFooting(r,x,y,z,yaw,false)){
+        for(let i=0;i<12&&!state.pos;i++){
+          const dx=.86*Math.sin(i*Math.PI/6),dz=.86*Math.cos(i*Math.PI/6);
+          if(safeFooting(r,x+dx*.5,y,z+dz*.5,yaw,false))
+            state.pos=safeFooting(r,x+dx,y,z+dz,yaw,true);
+        }
+      }
+    }
+    if(t||r.stars)r.intro="接續探索　★ "+r.stars+" / "+r.goal+"\n"+
+      (r.journey.count===3?"密道已開啟，站進光圈即可過關":r.journey.token+" "+r.journey.count+" / 3　跟著箭頭找信物");
+    return state.pos;
+  }
+  function rememberTrail(r,force=false,done=false){
+    const s=r?.resume;
+    if(!s||s.closed||r.junction||s.name!==runSoloData.name)return;
+    if(!force&&r.time<s.next)return;
+    s.next=r.time+.45;
+    if(G.grounded&&!G.climb&&!r.windFlight&&!r.loss&&!r.fallen&&!r.gateClear){
+      const {x,y,z}=playerPos;
+      s.pos=safeFooting(r,x,y,z,camYaw,false)||s.pos;
+    }
+    const keys=r.journey.keys.reduce((mask,k,i)=>k.obj.visible?mask:mask|(1<<i),0);
+    const boss=r.boss.hp===0;
+    const used=r.pickups.reduce((mask,q,i)=>q.taken?mask|(1<<i):mask,0);
+    const stamp=[r.stars,keys,boss,r.lives,r.ammo,r.treasure,used,...(s.pos||[])].join("/");
+    if(!force&&stamp===s.stamp)return;
+    const digits=new Uint8Array(30);
+    for(let i=0;i<r.items.length;i++)if(r.items[i].taken)digits[i>>2]|=1<<(i&3);
+    let bits="";
+    for(const digit of digits)bits+=digit.toString(16);
+    const elapsed=s.elapsed===null||s.elapsed+r.time>86400?null:Math.ceil((s.elapsed+r.time)*100)/100;
+    const data={seed:r.seed,bits,at:Date.now(),pos:s.pos||null,keys,boss,done,elapsed};
+    if(!done){
+      const powers={};
+      for(const kind of timedPowers){
+        const left=r[kind+"Until"]-r.time;
+        if(left>0)powers[kind]=left;
+      }
+      data.stock={...nextEntry(r),treasure:r.treasure,unarmed:r.unarmed,used,powers};
+    }
+    if(runSoloData.saveTrail(r.number,data))s.stamp=stamp;
+    if(done)s.closed=true;
+  }
+  const flushTrail=()=>rememberTrail(level,true);
+  window.addEventListener("pagehide",flushTrail);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)flushTrail()});
+  function spawn(point){
     const r=level;
     r.windFlight=null;r.ventLock=false;
     stopInput();
     Object.assign(G,{grounded:true,airJump:false,vy:0,airVX:0,airVZ:0,jumpT:0,climb:false,climbBox:null,climbPole:null,
       climbStartT:0,pose:0,moving:false,shakeT:0});
     moveVel.x=moveVel.z=0;
-    playerPos.fromArray(r.checkpoint);
+    playerPos.fromArray(point||r.checkpoint);
     r.team?.place(r);
     const {x,y,z}=playerPos;
     player.group.position.copy(playerPos);
@@ -4478,15 +4609,18 @@
     if(r.explore){
       r.nextRoute=0;
       G.hideDist=G.hideDistTarget=1.65;
-      camYaw=camYawSm=r.startYaw??.82;eyeTilt=eyeSm=-.32;
+      camYaw=camYawSm=point?.[3]??r.startYaw??.82;eyeTilt=eyeSm=-.32;
       playerFace=Math.PI+camYaw;player.group.rotation.y=playerFace;
     }
     if(r.native){r.follow.angle=.69;r.follow.d=6.2}
     holdBlaster(r);
     r.ready=null;resetSight();
   }
+  function lifeStars(r){
+    return r.credit+r.stars-(r.restoredStars||0);
+  }
   function nextEntry(r){
-    return {lives:r.lives,credit:(r.credit+r.stars)%starsPerLife,score:r.score,ammo:r.ammo};
+    return {lives:r.lives,credit:lifeStars(r)%starsPerLife,score:r.score,ammo:r.ammo};
   }
   const picker=$("runPicker"),courseList=$("runCourseList");
   // The installed phone app can swallow native dialog scrolling. Handle
@@ -4665,6 +4799,8 @@
     level.houseTrial=preview&&trial==="star";
     level.enhanced=level.explore&&(!preview||level.houseTrial);
     level.branch=runSoloData.tree&&level.enhanced&&!preview&&!team;
+    if(level.branch&&!crossing&&runSoloData.name)
+      level.resume={name:runSoloData.name,saved:runSoloData.trail(number),next:0};
     level.goal=explore?(team?.starGoal??total):10;
     level.unarmed=!!explore&&!level.ammo;
     setStage(level);
@@ -4692,7 +4828,7 @@
         if(level.towerRoof)level.intro+="\n爬上 101，屋頂有信物和 3 顆星";
       }
     }
-    spawn();
+    spawn(level.resume?restoreTrail(level):null);
     menuMini.group.visible=false;
     mpSetMenuHidden(true);
     document.body.classList.add("homeRun");
@@ -4708,7 +4844,7 @@
     $("endWrap").classList.add("hidden");
     $("toast").classList.remove("show");
     equip(level);
-    if(level.branch&&!crossing&&carry?.gift&&["magnet","speed","wings","shield"].includes(carry.gift))grantPower(level,carry.gift,true);
+    if(level.branch&&!crossing&&!level.resume?.loadedStock&&carry?.gift&&["magnet","speed","wings","shield"].includes(carry.gift))grantPower(level,carry.gift,true);
     team?.bind(level,coverLimit);
     $("moves").hidden=true;
     $("togglePalette").hidden=true;
@@ -4874,7 +5010,7 @@
       return;
     }
     if(won||r.branch)voice.say(won?"win":"retry");
-    const current=Math.floor(r.time*10)/10;
+    const current=Math.floor((r.time+(r.resume?.elapsed||0))*10)/10;
     let text="★ "+r.stars+" / "+r.goal+"　·　踩倒 "+r.stomps+" 隻小鬼"+(r.shotKills?"　·　射中 "+r.shotKills+" 隻":"")+(r.treasure?"　·　寶箱已開":"");
     if(r.preview){
       if(won)flagSound(0,0);
@@ -4885,9 +5021,10 @@
     }else if(won){
       const old=read(r.number);
       const best=Math.max(old.stars||0,r.stars);
-      const record={won:true,stars:best,treasure:!!old.treasure||r.treasure,seconds:Math.min(old.seconds||Infinity,current)};
+      const record={won:true,stars:best,treasure:!!old.treasure||r.treasure};
+      if(r.resume?.elapsed!==null)record.seconds=Math.min(old.seconds||Infinity,current);
       if(r.explore){
-        if(r.stars===r.goal)record.roam120Best=Math.min(old.roam120Best||Infinity,current);
+        if(r.stars===r.goal&&r.resume?.elapsed!==null)record.roam120Best=Math.min(old.roam120Best||Infinity,current);
         else if(old.roam120Best)record.roam120Best=old.roam120Best;
         if(old.roam20Best)record.roam20Best=old.roam20Best;
         r.flagScore=1000;
@@ -4902,6 +5039,7 @@
       // Free picks earn real course records without skipping or rolling back the main run.
       let saved;
       if(r.branch){
+        rememberTrail(r,true,true);
         record.bossDefeated=old.bossDefeated===true||r.boss?.hp===0;
         if(r.number===1){
           const previous=runSoloData.homeRoutes(old);
@@ -4931,7 +5069,7 @@
         if(r.number===1)Object.assign(record,state,{officeEntry:carry});
         saved=save(record,r.number)&&(r.number===1||save(state));
       }
-      const bonus=earned+Math.floor((r.stars+r.credit)/starsPerLife)+(r.explore?r.lifeRewards:(r.bonus.taken&&r.bonus.kind==="life"?1:0));
+      const bonus=earned+Math.floor(lifeStars(r)/starsPerLife)+(r.explore?r.lifeRewards:(r.bonus.taken&&r.bonus.kind==="life"?1:0));
       text=(r.gateClear?"密道通關":r.explore?"尋星完成":r.flagScore===maxFlagScore?"登頂":"旗桿")+" +"+r.flagScore+" 分　·　累計 "+r.score+" 分\n"+text;
       text+="\n"+current.toFixed(1)+" 秒　·　"+(saved?(r.gateClear?"下一關獎勵 "+powers[r.gateClear][0]+" "+powers[r.gateClear][1]+" 秒":r.explore&&record.roam120Best?"滿星最快 "+record.roam120Best.toFixed(1)+" 秒":"最高 ★ "+best+"/"+r.goal):"本次未能儲存");
       text+="\n"+(bonus?"獎勵 +"+bonus+" 命　":"")+"再 "+(scorePerLife-r.score%scorePerLife)+" 分或 "+(starsPerLife-carry.credit)+" 星 +1 命";
@@ -4987,7 +5125,7 @@
   function collect(r,mine=true){
     // Pickups stay hidden through respawns. Award each threshold once, even at full starting lives.
     r.stars++;
-    const bonus=(r.stars+r.credit)%starsPerLife===0;
+    const bonus=lifeStars(r)%starsPerLife===0;
     const route=r.explore&&r.goal>20;
     const play=mine&&pickupCue(r);
     const layered=route&&window.DetailAudio?.starRun;
@@ -6342,6 +6480,10 @@
   function exit(restoreMap=true){
     const r=level;
     if(!r)return;
+    if(r.resume&&!r.resume.closed){
+      flushTrail();
+      document.dispatchEvent(new Event("runrecord"));
+    }
     voice.stop();
     r.stopCelebration?.();
     r.runnerFX?.dispose();
@@ -6398,7 +6540,7 @@
     r.root.remove(r.blaster);
     restoreStage(r);G.climb=false;G.climbBox=null;G.climbPole=null;
     if(restoreMap&&r.previous!==currentBase)applyMap(r.previous,null,false,true);
-    if(restoreMap&&r.branch&&r.boss?.hp===0)updateRunBadge();
+    if(restoreMap&&r.branch)updateRunBadge();
   }
   function changeTo(number,carry,freePick=level.freePick){
     const {previous,trial,preview,houseTrial}=level;

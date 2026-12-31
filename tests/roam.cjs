@@ -136,6 +136,9 @@ async function checkHeroPowers(p){
     const original=runHeroes.index
     goMenu()
     for(const [hero,reach] of [.9,.56,.56,.56].entries()){
+      // Each reach measurement needs a fresh course. Reusing the previous
+      // hero's trail would hide the test star and carry over active powers.
+      for(const k of Object.keys(localStorage))if(k.startsWith('homeRun.tree1.'))localStorage.removeItem(k)
       runHeroes.select(hero)
       HomeRun.start(1)
       const r=runState(),check=(ok,msg)=>{if(!ok)throw Error(runHeroes.list[hero].name+' '+msg)}

@@ -109,7 +109,7 @@
       const progress = runSoloData.progress();
       const restart = progress.loop && !progress.junction;
       const n = restart ? 1 : progress.n;
-      playLabel.textContent = restart ? "再度出發" : progress.cleared || progress.entry ? "繼續冒險" : "開始冒險";
+      playLabel.textContent = restart ? "再度出發" : progress.cleared || progress.entry || runSoloData.trail(n) ? "繼續冒險" : "開始冒險";
       levelLabel.textContent = "1-"+n+"　"+runSoloData.courses[n][1];
       stage.setAttribute("aria-label", levelLabel.textContent+"，選擇角色與查看進度");
       updateSound();

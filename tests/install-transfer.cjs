@@ -261,6 +261,36 @@ async function run(){
     assert.equal(remote('先打魔王')[1].bossDefeated,true)
     assert.equal(remote('雙任務')[1].bossDefeated,false)
     console.log('PASS boss-only sync without clears or unlocks, independent wins and persistent defeats by nickname')
+    // Two isolated phone profiles exchange a partially collected trail through
+    // the real signed progress channel. No score or inventory is published.
+    await source.evaluate(()=>{
+      const s=runSoloData
+      s.remember(2,null)
+      s.saveTrail(2,{seed:0,bits:'9'+'0'.repeat(28)+'8',at:Date.now(),pos:[1.5,0,-2,.7],
+        keys:5,boss:false,done:false,elapsed:81,stock:{ammo:58,lives:4}})
+      document.dispatchEvent(new Event('runrecord'))
+    })
+    await synced(source)
+    await app.evaluate(()=>playerBook.openRecords())
+    await synced(app)
+    assert.deepEqual(await app.evaluate(()=>{
+      const s=runSoloData,t=s.trail(2)
+      return [s.progress().n,s.starCount(t),t.seed,t.pos,t.keys,t.stock===undefined,!!s.records()[2],s.canPlay(4)]
+    }),[2,3,0,[1.5,0,-2,.7],5,true,false,false])
+    await app.evaluate(()=>{
+      const s=runSoloData,t=s.trail(2)
+      s.saveTrail(2,{...t,at:t.at+20,bits:'b'+t.bits.slice(1),pos:[1.8,0,-2,1]})
+      document.dispatchEvent(new Event('runrecord'))
+    })
+    await synced(app)
+    await source.evaluate(()=>playerBook.openRecords())
+    await synced(source)
+    assert.deepEqual(await source.evaluate(()=>{
+      const s=runSoloData,t=s.trail(2)
+      return [s.starCount(t),t.pos,t.bits[0],s.progress().cleared]
+    }),[4,[1.8,0,-2,1],'b',1])
+    assert.equal(remote('先打魔王')[2],undefined)
+    console.log('PASS signed two-device trail resume and return sync without inventory, clears or extra unlocks')
     await heroArt(source,app,synced,rename)
     assert.deepEqual(errors,[])
     console.log('PASS tree1 reset, alternate branches, two-device clears, private slots, separate names and no transfer prompts')

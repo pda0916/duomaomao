@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-509" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-510" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-509">
+<meta name="build-version" content="1219-510">
 <meta name="description" content="把自己畫成牆壁躲過鬼、揪朋友打水槍，或跟小白收集星星挑戰魔王！手機點開就能玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -595,7 +595,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-509","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-510","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -609,7 +609,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-509").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-510").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1732,7 +1732,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-509</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-510</p>
 
       </section><section class="homePanel soloPanel" style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -26093,6 +26093,84 @@ const runSoloData=(()=>{
       return true;
     }catch{return false}
   }
+  // Small, per-course snapshots stay separate from clears and from the
+  // first course's much larger outfit/branch data. One hex digit per four stars.
+  const trailKey=n=>KEY+"trail."+key(n).slice(KEY.length);
+  function cleanTrail(t){
+    if(!t||!Number.isInteger(t.seed)||t.seed<0||t.seed>0xffffffff||
+       typeof t.bits!=="string"||!/^[0-9a-f]{30}$/.test(t.bits)||
+       !Number.isSafeInteger(t.at)||t.at<=0||t.at>Date.now()+300000||
+       !Number.isInteger(t.keys)||t.keys<0||t.keys>7||
+       typeof t.boss!=="boolean"||typeof t.done!=="boolean"||
+       !(t.elapsed===null||Number.isFinite(t.elapsed)&&t.elapsed>=0&&t.elapsed<=86400))return null;
+    const {seed,bits,at,keys,boss,done,elapsed}=t;
+    const pos=Array.isArray(t.pos)&&t.pos.length===4&&t.pos.every(Number.isFinite)&&
+      Math.abs(t.pos[0])<=200&&t.pos[1]>=-10&&t.pos[1]<=100&&Math.abs(t.pos[2])<=200&&Math.abs(t.pos[3])<=7?t.pos:null;
+    return {seed,bits,at,pos,keys,boss,done,elapsed};
+  }
+  function trail(n){
+    if(!tree||!name)return null;
+    try{
+      const data=JSON.parse(localStorage.getItem(trailKey(n))),t=cleanTrail(data);
+      if(t&&data.stock&&!t.done)t.stock=data.stock;
+      return t;
+    }catch{return null}
+  }
+  function starCount(t){
+    let count=0;
+    if(t)for(const digit of t.bits)count+=[0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4][parseInt(digit,16)];
+    return count;
+  }
+  function combineTrails(remote,local){
+    if(!remote||!local)return remote||local;
+    if(remote.seed!==local.seed){
+      const diff=starCount(local)-starCount(remote);
+      return diff>0||diff===0&&local.at>remote.at?local:remote;
+    }
+    const newest=local.at>remote.at?local:remote;
+    let bits="";
+    for(let i=0;i<30;i++)bits+=(parseInt(local.bits[i],16)|parseInt(remote.bits[i],16)).toString(16);
+    const uncertain=bits!==newest.bits||remote.at===local.at&&remote.elapsed!==local.elapsed;
+    const result={...newest,bits,elapsed:uncertain?null:newest.elapsed};
+    if(remote.at===local.at&&local.stock&&!result.done)result.stock=local.stock;
+    return result;
+  }
+  function saveTrail(n,data){
+    if(!tree||!name)return false;
+    try{
+      const old=trail(n);
+      if(old&&old.at===data.at)data.at++;
+      localStorage.setItem(trailKey(n),JSON.stringify(combineTrails(old,data)));
+      return true;
+    }catch{return false}
+  }
+  function syncTrails(){
+    const result={};
+    for(let n=1;n<=last;n++){
+      const t=cleanTrail(trail(n));
+      if(t&&canPlay(n))result[n]=t;
+    }
+    return result;
+  }
+  function mergeTrails(remote){
+    if(!tree||!remote)return;
+    let latest=0,focus=0;
+    for(let n=1;n<=last;n++){
+      const incoming=cleanTrail(remote[n]);
+      if(!incoming||!canPlay(n))continue;
+      const local=trail(n);
+      const merged=combineTrails(incoming,local);
+      if(JSON.stringify(merged)!==JSON.stringify(local)){
+        localStorage.setItem(trailKey(n),JSON.stringify(merged));
+        if(merged.at>(local?.at||0)&&merged.at>latest&&!merged.done&&!read(n).won){
+          latest=merged.at;focus=n;
+        }
+      }
+    }
+    // Follow a later actual visit on another device, never a free-pick replay.
+    const held=read().focus;
+    if(focus&&focus!==held&&latest>(trail(held||1)?.at||0))remember(focus,null);
+  }
   function continuation(n=2,best=read()){
     if(tree)return best.branchStock?.[n]??null;
     if(!best.won||best.officeEntry===null)return null;
@@ -26180,6 +26258,7 @@ const runSoloData=(()=>{
   }
   function thumb(n){return stationMaps[courses[n][0]].thumb}
   return {courses,last,total,startingLives,read,save,continuation,progress,thumb,records,syncResults,merge,normalizeName,setName,suffix,localOnly,legacy,epoch,tree,parents,treeRows,canPlay,exits,remember,
+    trail,saveTrail,starCount,syncTrails,mergeTrails,
     homeRoutes,OFFICE,RAIN,BOTH,get name(){return name}};
 })();
 // Keep the preferred costume on this device, independent of stage progress.
@@ -26439,11 +26518,14 @@ function drawSoloTree(container,won=runSoloData.records(),current=runSoloData.pr
       button.querySelector("strong").textContent=name;
       const status=button.querySelector(".runStatus");
       const inProgress=n===current&&n!==1&&!done&&!locked;
+      const saved=locked?null:runSoloData.trail(n);
+      const stars=Math.max(done?.stars||0,runSoloData.starCount(saved));
       status.textContent=locked?"未解鎖":done?"已過關":"未過關";
       const mission=n===2?"3 把鑰匙":n===3?"3 把鑰匙＋20 星":"";
       const note=locked?(mission||"通過 "+missing.join("、")+" 解鎖"):
         n===1&&done&&runSoloData.homeRoutes(done)!==runSoloData.BOTH?"任務 1/2 · 補任務":
-        done?"★ "+(done.stars||0)+"/"+total+" · 重玩":n===1?"從這裡出發":inProgress?"進行中 · 回首頁續玩":"從分岔平台跳入";
+        done?"★ "+stars+"/"+total+" · 續玩":saved?"★ "+stars+"/"+total+" · 進行中":
+        n===1?"從這裡出發":inProgress?"進行中 · 回首頁續玩":"從分岔平台跳入";
       button.querySelector("small").append(" "+note);
       let bossLabel="";
       if(!locked){
@@ -26520,10 +26602,12 @@ function updateRunBadge(){
     $("runFirstMap").removeAttribute("aria-haspopup");
     $("runFirstMap").removeAttribute("aria-controls");
     const atGate=progress(first).junction;
-    $("runSolo").textContent=atGate?"續玩・選路":loop?"再度出發":clears?"續玩":"從我家出發";
-    $("runCheckpoint").textContent=atGate?"選路":loop?"全破":clears?"接續":"起點";
+    const visit=runSoloData.trail(n);
+    const resume=visit&&!visit.done&&!loop;
+    $("runSolo").textContent=atGate?"續玩・選路":loop?"再度出發":clears||resume?"續玩":"從我家出發";
+    $("runCheckpoint").textContent=atGate?"選路":loop?"全破":clears||resume?"接續":"起點";
     const routes=runSoloData.homeRoutes(won[1]);
-    $("runMissionHint").textContent=routes===runSoloData.BOTH?"兩路都過關後會合，已過關可點選重玩。":
+    $("runMissionHint").textContent=routes===runSoloData.BOTH?"兩路都過關後會合，點已過關的地圖可接著收集星星。":
       routes===runSoloData.OFFICE?"回我家集齊 3 把鑰匙和 20 星，走電視密道開啟雨林遺跡。":
       routes===runSoloData.RAIN?"回我家集齊 3 把鑰匙，走電視密道開啟辦公室。":
       "帶 3 把鑰匙走電視密道開啟辦公室。進光圈前收集至少 20 星，還能開啟雨林遺跡。";
@@ -26531,10 +26615,14 @@ function updateRunBadge(){
       const paths=runSoloData.exits(n,won);
       $("runFirstStats").textContent=paths.length>1?"跳上平台選擇下一關":paths[0]===1?"跳回我家補任務":"跳上平台前往"+courses[paths[0]][1];
     }
-    else if(n===1&&routes!==runSoloData.BOTH){
+    else if(resume){
+      const found=(visit.keys&1)+((visit.keys>>1)&1)+(visit.keys>>2);
+      $("runFirstStats").textContent="★ "+runSoloData.starCount(visit)+" / "+total+"　"+
+        (found===3?"密道已開啟":(n===1?"鑰匙":"信物")+" "+found+" / 3");
+    }else if(n===1&&routes!==runSoloData.BOTH){
       $("runFirstStats").textContent=!routes?"3 把鑰匙走密道\n加 20 星開雨林":routes===runSoloData.OFFICE?"3 把鑰匙＋20 星\n走密道開雨林":"3 把鑰匙走密道開辦公室";
     }
-    $("runStepAction").textContent=clears?"續玩":"出發";
+    $("runStepAction").textContent=clears||resume?"續玩":"出發";
     $("runFirstMap").setAttribute("aria-label",$("runStepAction").textContent+"，"+name);
     drawSoloTree($("runTree"),won,n);
   }
@@ -26545,7 +26633,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-509";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-510";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -31975,7 +32063,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-509）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-510）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -32121,12 +32209,13 @@ const playerBook=(()=>{
     status.textContent="同步中…";
     try{
       const shareProgress=runSoloData.tree&&!runSoloData.localOnly();
-      const results=shareProgress?{...runSoloData.syncResults(),_epoch:runSoloData.epoch}:{};
+      const results=shareProgress?{...runSoloData.syncResults(),_epoch:runSoloData.epoch,_trails:runSoloData.syncTrails()}:{};
       const data=await request("progress",name,{...results,_heroArt:true});
       if(version!==revision)return;
       if(data.name!==name||data.epoch!==runSoloData.epoch||!data.progress)throw Error("progress");
       if(shareProgress){
         runSoloData.merge(data.progress);
+        runSoloData.mergeTrails(data.trails);
         updateRunBadge();
       }
       const bind=name===legacy;
@@ -40550,17 +40639,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-509" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-509" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-509" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-509" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-509">
-<link data-boot-src="run-studio.css?v=1219-509">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-509" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-509" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-509" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-510" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-510" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-510" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-510" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-510">
+<link data-boot-src="run-studio.css?v=1219-510">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-510" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-510" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-510" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-509" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-510" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -40569,7 +40658,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-509";
+  var BUILD="1219-510";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
