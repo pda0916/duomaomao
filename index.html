@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-511" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-512" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-511">
+<meta name="build-version" content="1219-512">
 <meta name="description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -604,7 +604,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-511","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-512","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -618,7 +618,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-511").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-512").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1743,7 +1743,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-511</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-512</p>
 
       </section><section class="homePanel soloPanel" style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -23363,7 +23363,10 @@ const MatchNarration=window.MatchNarration=(()=>{
   const history=new Map();
   const asides=new Set(["jump","climb","shoot","pose"]);
   let opening="",lastSpoken=-Infinity,lastAside=-Infinity;
-  function audible(){
+  function audible(gun){
+    // Check again after waiting for an announcement or decoding the MP3.
+    // A predicted pickup may already have been rejected or replaced.
+    if(gun&&(!duelReady()||G.mpFound||!duel.hp[mp.myId]||duel.gear[mp.myId]!==gun))return false;
     return (G.mode==="hide"||G.mode==="seek")&&!window.Chapter?.active&&
       !(G.multi&&mp.isHost&&mp.transport==="central")&&voiceReady();
   }
@@ -23381,6 +23384,21 @@ const MatchNarration=window.MatchNarration=(()=>{
     const result=results.has(id);
     if(!audible()||!window.GameAssets?.narration?.clips[id]||result!==(G.phase==="end"))return;
     const now=performance.now();
+    if(/^gun(?:0[2-9]|1[0-7])$/.test(id)){
+      const gun=Number(id.slice(3));
+      if(!audible(gun))return;
+      // Reserve just one slot behind the opening / match announcements.
+      // A new confirmed gun supersedes old tips, even during rapid swaps.
+      const cue={id,level:gun,priority:1.5,volume,until:now+4000};
+      lastSpoken=now;
+      if(channel.current?.priority>=2){
+        channel.pending=cue;
+        return;
+      }
+      channel.stop();
+      channel.play(cue);
+      return;
+    }
     // A rapid repeat can move a still-silent line behind the last whistle.
     // Once the line has started, keep the existing speech cooldown.
     if(id==="whistle"&&now-(history.get(id)??-Infinity)<4500){
@@ -26645,7 +26663,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-511";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-512";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -32075,7 +32093,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-511）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-512）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -35770,7 +35788,8 @@ function duelGearTick(){
         const gun=duelWeapons[confirmed];
         showToast(gun.tip?gun.name+" · "+gun.tip:"撿到"+gun.name+"！",gun.tip?1750:1000);
       }
-      if(confirmed!==1&&duelReady()&&duel.hp[id]&&!G.mpFound)MatchNarration.say("weapon");
+      if(confirmed!==1&&duelReady()&&duel.hp[id]&&!G.mpFound)
+        MatchNarration.say("gun"+String(confirmed).padStart(2,"0"));
     }
     equipDuelHand(hand,self?duelShownGun():confirmed);
     const kick=Math.max(0,1-(performance.now()-hand.kick)/115);
@@ -40651,17 +40670,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-511" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-511" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-511" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-511" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-511">
-<link data-boot-src="run-studio.css?v=1219-511">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-511" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-511" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-511" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-512" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-512" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-512" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-512" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-512">
+<link data-boot-src="run-studio.css?v=1219-512">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-512" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-512" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-512" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-511" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-512" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -40670,7 +40689,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-511";
+  var BUILD="1219-512";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

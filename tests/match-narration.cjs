@@ -190,7 +190,7 @@ async function scenario({a,b,both,send,epoch,pages}){
   assert.deepEqual(await a('weapon'),[1,3])
   await resend('battleState')
   assert.deepEqual(await both('equip'),[1,3])
-  await check('confirmed weapon once for recipient only',[],['weapon'])
+  await check('confirmed weapon once for recipient only',[],['gun03'])
   await both('clearLane') // flat() only disables pickups until overtime.
   // Space pickups across the round to stay below the two simultaneous buff limit.
   const powers=['shield','speed','fireUp','invisible','heal','grenades']

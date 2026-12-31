@@ -276,6 +276,9 @@ async function main() {
     }));
     for(const id of oldMatch)assert(variants[id].includes(id+"Fun"),"missing earlier alternative "+id);
     const matchLines=new Set(Object.values(variants).flat());
+    const guns=Array.from({length:16},(_,i)=>"gun"+String(i+2).padStart(2,"0"));
+    assert.deepEqual(narration.filter(id=>/^gun\d+$/.test(id)).sort(),guns);
+    for(const id of guns)matchLines.add(id);
     const starLines=["chain","chain2","chain3","chain4","chain5","chain6","sixty","hundred","allStars","teamTrail"];
     for(const id of starLines)assert(narration.includes(id),"missing star narration "+id);
     // Keep checking the original non-match contents without limiting new voice packs.
