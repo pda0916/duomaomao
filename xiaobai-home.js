@@ -152,9 +152,9 @@
               <div id="xbPetNext"></div>
             </div>
           </div>
-          <h3 class="xbPetHeading">成長圖鑑 <small>點圖看各階段</small></h3>
-          <div id="xbPetSteps" role="group" aria-label="預覽寵物成長階段"></div>
-          <p>單人冒險每顆星只算一次。孵化後，牠會指向 3 公尺內漏掉的星星。玩躲貓貓時，鬼看不到牠。</p>
+          <h3 class="xbPetHeading">成長圖鑑 <small>點圖換造型・未解鎖可預覽</small></h3>
+          <div id="xbPetSteps" role="group" aria-label="更換或預覽寵物造型"></div>
+          <p>選已解鎖的最高階，寵物就會自動成長。單人冒險每顆星只算一次。孵化後，牠會指向 3 公尺內漏掉的星星。玩躲貓貓時，鬼看不到牠。</p>
         </div>
         <button type="button" id="xbPetEquip"></button>
       </dialog>
@@ -207,12 +207,12 @@
       const data = window.StarPet?.read();
       petButton.hidden = !data;
       if (!data) return;
-      const {stars, stage, names, thresholds, equipped} = data;
-      if (petButton.dataset.stage !== String(stage)) {
-        petButton.dataset.stage = stage;
-        $("xbPetIcon").innerHTML = petPortrait(stage,"xbPetBadge");
+      const {stars, stage, appearance, names, thresholds, equipped} = data;
+      if (petButton.dataset.stage !== String(appearance)) {
+        petButton.dataset.stage = appearance;
+        $("xbPetIcon").innerHTML = petPortrait(appearance,"xbPetBadge");
       }
-      petButton.setAttribute("aria-label","我的寵物，"+names[stage]+"，累積 "+stars+" 星");
+      petButton.setAttribute("aria-label","我的寵物，"+names[appearance]+"，累積 "+stars+" 星");
       if (!book.open) return;
       if (!steps.children.length) names.forEach((name,i) => {
         const item = document.createElement("button");
@@ -222,30 +222,36 @@
         item.querySelector("b").textContent = name;
         item.querySelector("small").textContent = i ? "★ "+thresholds[i].toLocaleString("en-US") : "初始";
         item.onclick = () => {
+          if (i<=window.StarPet.read().stage && runSoloData.name) {
+            preview = null;
+            window.StarPet.wear(i);
+            return;
+          }
           preview = preview === i ? null : i;
           refreshPet();
         };
         steps.append(item);
       });
-      const show = preview ?? stage, current = show === stage;
-      const target = (current ? thresholds[stage+1] : thresholds[show]) ?? thresholds[stage];
+      if (preview!==null && preview<=stage) preview = null;
+      const show = preview ?? appearance;
+      const target = thresholds[preview ?? (stage+1)] ?? thresholds[stage];
       const remain = target - stars;
       $("xbPetArt").innerHTML = petPortrait(show,"xbPetLarge");
       $("xbPetName").textContent = names[show];
-      $("xbPetState").textContent = current ? "目前" : "預覽";
+      $("xbPetState").textContent = preview!==null ? "預覽" : appearance===stage ? "自動成長" : "固定造型";
       $("xbPetStars").textContent = "★ "+stars.toLocaleString("en-US")+(remain>0?" / "+target.toLocaleString("en-US"):" 星");
       $("xbPetFill").style.width = (remain>0 ? stars/target*100 : 100)+"%";
-      $("xbPetNext").textContent = remain>0 ? "再集 "+remain+" 星"+(current ? stage ? "進化為"+names[stage+1] : "就能孵化" : "解鎖") :
-        current ? "已達最高階段！" : "已解鎖這個階段";
+      $("xbPetNext").textContent = remain>0 ? "再集 "+remain+" 星"+(preview!==null ? "解鎖" : stage ? "解鎖"+names[stage+1] : "就能孵化") : "已解鎖全部造型！";
       [...steps.children].forEach((el,i) => {
         el.classList.toggle("xbPetGrown",i<=stage);
+        el.setAttribute("aria-label",names[i]+(i>stage ? "，未解鎖，點選預覽" : i===appearance && equipped ? "，跟隨中" : "，點選換上"));
         el.setAttribute("aria-pressed", String(i===show));
-        if (i===stage) el.setAttribute("aria-current","step");
+        if (i===appearance && equipped) el.setAttribute("aria-current","true");
         else el.removeAttribute("aria-current");
       });
       if (runSoloData.name) {
         equip.setAttribute("aria-pressed",String(equipped));
-        equip.textContent = equipped ? "已攜帶・跟隨中" : "讓寵物跟隨";
+        equip.textContent = names[appearance]+(equipped ? "・跟隨中" : "・未跟隨");
       } else {
         equip.removeAttribute("aria-pressed");
         equip.textContent = "先取名，再設定跟隨 ›";
@@ -265,8 +271,8 @@
         $("xbProfile").click();
         return;
       }
+      preview = null;
       window.StarPet.equip(!window.StarPet.read().equipped);
-      refreshPet();
     };
     window.addEventListener("starpetchange",refreshPet);
 
