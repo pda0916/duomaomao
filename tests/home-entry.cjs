@@ -40,9 +40,6 @@ async function run(){
       localStorage.setItem('hideSeekName','小白')
       window.attempts=[]
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
-      // An unpainted co-op guest sees the real editor before joining.
-      // Cancel through its Back button without requiring a WebGL context.
-      window.createRunPaintModel=()=>({setTools(){},dispose(){}})
       window.NoGpu=class{
         constructor(){this.shadowMap={};this.domElement=document.createElement('canvas')}
         setSize(w,h){this.domElement.width=w;this.domElement.height=h}
@@ -63,6 +60,8 @@ async function run(){
       assert.equal(await p.getAttribute('#menuWrap','data-home-game'),game)
       assert.equal(await p.getAttribute('.homeGrid','data-view'),'0')
       assert.equal(await p.getAttribute('nav [data-page="0"]','aria-pressed'),'true')
+      assert.match(await p.innerText('nav [data-page="0"]'),/房間/)
+      assert.equal(await p.isVisible('#battleDraw'),game==='battle'&&!!missing)
       assert(await p.isHidden('nav [data-page="1"]')&&await p.isHidden('.soloPanel'))
       for(const tab of [0,2,3])assert(await p.isVisible('nav [data-page="'+tab+'"]'))
     }
@@ -137,7 +136,10 @@ async function run(){
       assert.deepEqual(await p.evaluate(()=>attempts),[])
     }
     await open('?run=2468.1234567890abcdef')
-    await p.locator('#runOnline').waitFor({state:'visible'})
+    // A default hero must reach the actual co-op transport without the studio.
+    await p.waitForFunction(()=>window.RunCrew?.connected&&window.RunLink?.connecting)
+    assert(await p.evaluate(()=>!playerBook.readHeroArt(runHeroes.index)))
+    assert(await p.isHidden('#runStudio'))
     assert(await p.isHidden('#xiaobaiHome'))
     assert.equal(await p.getAttribute('#adventureEntry','aria-pressed'),'true')
     assert.equal(await p.getAttribute('nav [data-page="0"]','aria-pressed'),'true')
@@ -145,7 +147,8 @@ async function run(){
     await p.locator('#xbBack').waitFor({state:'visible'})
     assert(await p.isHidden('#xiaobaiHome'))
     assert(await p.isHidden('nav [data-page="1"]'))
-    await p.tap('#rsBack')
+    await p.evaluate(()=>RunCrew.leave())
+    await p.locator('#runOnline .runHostSetup #runCreate').waitFor({state:'visible'})
     await p.tap('#xbBack')
     await p.locator('#xbPlay').waitFor({state:'visible'})
     assert(!new URL(p.url()).searchParams.has('run'))

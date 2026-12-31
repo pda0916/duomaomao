@@ -188,6 +188,12 @@ async function run(){
     assert(await p.isHidden('#runPicker'))
     await show('#runHeroCards [aria-pressed=true]')
     await show('#runSolo')
+    // Progress keeps its own editor. Cancelling must not consume first-play painting.
+    await p.tap('#runHeroCards [data-hero="2"]')
+    await show('#runStudio .rs-view')
+    await p.tap('#rsBack')
+    await show('#runSolo')
+    assert(await p.evaluate(()=>!playerBook.readHeroArt(2)&&runHeroes.index===0))
     for(const tab of [1,3])await show('nav [data-page="'+tab+'"]')
     for(const tab of [3,1]){
       await p.tap('nav [data-page="'+tab+'"]')
@@ -206,16 +212,43 @@ async function run(){
     await back()
     await p.tap('#xbCoop')
     await show('#runOnline')
+    assert.match(await p.innerText('nav [data-page="0"]'),/房間/)
     assert.equal(await p.getAttribute('nav [data-page="0"]','aria-pressed'),'true')
     assert(await p.isHidden('nav [data-page="1"]')&&await p.isHidden('#runSolo'))
-    for(const tab of [0,2,3])await show('nav [data-page="'+tab+'"]')
+    for(const tab of [0,3])await show('nav [data-page="'+tab+'"]')
+    assert(await p.isHidden('nav [data-page="2"]'))
+    assert.equal(await p.locator('#runStagePicker, #runCatalog, button#runStage').count(),0)
+    await show('#runOnline .runHostSetup #runStage')
+    await show('#runOnline .runHostSetup #runCreate')
+    await show('#runOnline .runHostSetup ~ .runFind #runRoomList')
+    assert(await p.evaluate(()=>{
+      const [stage,create,find]=['#runStage','#runCreate','.runFind'].map(s=>document.querySelector('#runOnline '+s).getBoundingClientRect())
+      return stage.bottom<=create.top+1&&create.bottom<=find.top+1
+    }),'display host progress and create button together before rooms to join')
+    assert.match(await p.innerText('#runDraw'),/選擇角色/)
+    assert.doesNotMatch(await p.innerText('#runHeroes'),/待彩繪|已彩繪|開啟彩繪/)
+    for(const [i,skill] of [[1,'補給'],[2,'三段跳'],[3,'無敵'],[0,'吸星']]){
+      const selector='#runHeroCards [data-hero="'+i+'"]'
+      await p.tap(selector)
+      assert.equal(await p.getAttribute(selector,'aria-pressed'),'true')
+      assert((await p.innerText('#runHeroSkill')).includes(skill))
+      assert(await p.isHidden('#runStudio'))
+      assert(await p.evaluate(i=>runHeroes.index===i&&!playerBook.readHeroArt(i),i))
+    }
     await shot('crew')
-    for(const tab of [2,3,0]){
+    for(const tab of [3,0]){
       await p.tap('nav [data-page="'+tab+'"]')
       assert.equal(await p.getAttribute('nav [data-page="'+tab+'"]','aria-pressed'),'true')
       assert(await p.isHidden('nav [data-page="1"]')&&await p.isHidden('#runSolo'))
     }
     await show('#runOnline')
+    // No account, painting, or real server is needed to reach the co-op link.
+    await p.tap('#runCreate')
+    await p.waitForFunction(()=>window.RunCrew?.connected&&window.RunLink?.connecting)
+    assert(await p.isHidden('#runStudio'))
+    assert(await p.evaluate(()=>!playerBook.readHeroArt(runHeroes.index)))
+    await p.evaluate(()=>RunCrew.leave())
+    await show('#runCreate')
     await back()
     for(const [entry,mode,board] of [['#xbHide','hide','hide'],['#xbBattle','battle','kill']]){
       await p.tap(entry)
@@ -223,6 +256,8 @@ async function run(){
       const classicTab=async tab=>{
         assert.equal(await p.getAttribute('.homeGrid','data-view'),String(tab))
         assert.equal(await p.getAttribute('nav [data-page="'+tab+'"]','aria-pressed'),'true')
+        assert.match(await p.innerText('nav [data-page="0"]'),/房間/)
+        assert(await p.isHidden('#battleDraw'))
         assert(await p.isHidden('nav [data-page="1"]')&&await p.isHidden('.soloPanel'))
         assert(await p.isHidden('#runSolo')&&await p.isHidden('#runOnline'))
       }
@@ -291,7 +326,8 @@ async function run(){
       assert.deepEqual(await p.evaluate(()=>attempts),[[code,true]])
     }
     await open('?run=2468.1234567890abcdef')
-    await show('#runOnline')
+    await p.waitForFunction(()=>window.RunCrew?.connected&&window.RunLink?.connecting)
+    assert(await p.isHidden('#runStudio'))
     assert(await p.isHidden('#xiaobaiHome'))
     await open('?xiaobai=1')
     await home()

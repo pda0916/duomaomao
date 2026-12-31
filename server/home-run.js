@@ -1,6 +1,6 @@
 // Cooperative HomeRun uses the same private Arena links as the other games.
 // Phones run movement and detect contact. The desk owns membership, starts,
-// pickup ownership, shared patrol removals and the team's star goal.
+// pickup ownership, shared patrol removals and the team's exit requirements.
 window.createRunDesk=function(options){
   "use strict";
   const {limit,busy,offer,drop,change}=options;
@@ -31,7 +31,14 @@ window.createRunDesk=function(options){
     // Retain the high-water mark even if the player switches away and back.
     p.art=null;
   }
-  const roamRules=9,doubleRules=10,guardianRules=11,trailRules=12,strongRules=13,gateRules=14;
+  const roamRules=9,doubleRules=10,guardianRules=11,trailRules=12,strongRules=13,gateRules=14,assistRules=15;
+  const keyCount=3;
+  // Rules 14 clients can still have the original star-only course logic.
+  // Negotiate in the lobby, then freeze the objective throughout loading,
+  // play and result, including after a disconnect or a host transfer.
+  function useKeys(r){
+    return r.keyRoom&&[...r.people.values()].every(p=>p.keyCapable);
+  }
   // Keep pre-trail rooms playable with their original pickup indices.
   const starGoal=r=>r.rules>=trailRules?120:r.rules>=doubleRules?20:10;
   const bossReady=r=>r.stars>=starGoal(r)*4/5;
@@ -51,6 +58,25 @@ window.createRunDesk=function(options){
     return {bossHP,patrols:slot+2,ammo:ammo[slot],armor:armor[slot]};
   }
   const int=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
+  // Copy only the owner's bounded checkpoint fields. No guest progress,
+  // local save keys or other profile data are needed for this room.
+  function assistEntry(entry){
+    if(!entry||typeof entry!=="object")return null;
+    const {level,seed,bits,keys,boss}=entry;
+    if(!int(level,1,lastLevel(assistRules))||!int(seed,0,0xffffffff)||
+       typeof bits!=="string"||!/^[0-9a-f]{30}$/.test(bits)||
+       !int(keys,0,(1<<keyCount)-1)||typeof boss!=="boolean")return null;
+    return {level,seed,bits,keys,boss};
+  }
+  function restoreClaims(r){
+    const {bits,keys}=r.entry;
+    const credit=(kind,index)=>r.taken.set(kind+":"+index,{kind,index,id:r.host});
+    for(let n=0;n<bits.length;n++){
+      const mask=parseInt(bits[n],16);
+      for(let bit=0;bit<4;bit++)if(mask&(1<<bit))credit("star",n*4+bit);
+    }
+    for(let i=0;i<keyCount;i++)if(keys&(1<<i))credit("key",i);
+  }
   const coord=v=>Number.isFinite(v)&&Math.abs(v)<=256;
   const vector=v=>Array.isArray(v)&&v.length===3&&v.every(coord);
   function pursuit(r,p,hunt){
@@ -95,7 +121,14 @@ window.createRunDesk=function(options){
     if(r.rules>=trailRules)state.starGoal=starGoal(r);
     if(r.rules>=strongRules)state.strongBoss=true;
     if(r.rules>=gateRules)state.clearGates=true;
-    if(r.rules>=4&&r.phase==="lobby")state.canChangeLevel=true;
+    if(r.sharedKeys){
+      state.sharedKeys=true;
+      if(r.phase!=="lobby")state.seedRound=r.seedRound;
+    }
+    if(r.entry){
+      state.assist=true;state.ownerId=r.host;state.seed=r.entry.seed;
+      if(r.phase==="lobby"&&r.entry.boss)state.bossHP=0;
+    }else if(r.rules>=4&&r.phase==="lobby")state.canChangeLevel=true;
     if(r.rules>=4&&r.phase!=="lobby"){
       if(r.bossMax)state.bossHP=r.bossHP;
       if(r.cracked.size)state.cracked=[...r.cracked];
@@ -111,12 +144,17 @@ window.createRunDesk=function(options){
     for(const r of rooms.values())if(r.invite&&r.phase==="lobby"){
       const card={code:r.code,hostName:r.people.get(r.host).name,level:r.level,players:r.people.size,invite:r.invite};
       if(r.rules>=4)card.rules=r.rules;
+      if(r.sharedKeys)card.sharedKeys=true;
+      if(r.entry)card.assist=true;
       list.push(card);
     }
     return list;
   }
   function lobbyChange(r){if(r.invite&&r.phase==="lobby")change()}
-  function changed(r){r.rev++;snapshot(r);lobbyChange(r)}
+  function changed(r){
+    if(r.phase==="lobby")r.sharedKeys=useKeys(r);
+    r.rev++;snapshot(r);lobbyChange(r);
+  }
   function play(r){
     r.phase="play";r.started=Date.now();changed(r);
   }
@@ -124,6 +162,13 @@ window.createRunDesk=function(options){
     r.phase="result";r.result={won:winner!==null,winner,points};changed(r);
   }
   function afterChange(r){
+    // An assist room belongs to one save. Never pass ownership to a helper,
+    // including when the original owner times out during the ready barrier.
+    if(r.entry&&!r.people.has(r.host)){
+      for(const q of r.people.values()){
+        remove(q);error(q.link,"房主已離開，援助房間已結束。",true);
+      }
+    }
     if(!r.people.size){rooms.delete(r.code);lobbyChange(r);return}
     if(!r.people.has(r.host))r.host=r.people.keys().next().value;
     if(r.phase==="loading"&&[...r.people.values()].every(p=>p.ready))return play(r);
@@ -149,13 +194,28 @@ window.createRunDesk=function(options){
   }
   function begin(r,action){
     lobbyChange(r);
+    const keepStars=action==="retry"&&r.sharedKeys&&r.result?.won===false;
+    r.sharedKeys=useKeys(r);
     if(action==="reset")r.level=1;
     if(action==="next")r.level=r.level%lastLevel(r.rules)+1;
     r.phase="loading";r.action=action;r.round++;r.result=null;r.deadline=Date.now()+20000;
-    r.taken.clear();r.out.clear();r.killed.clear();r.stars=0;
+    // Start an assist from the owner's original checkpoint. A team wipe
+    // carries only stars forward, with keys, supplies, foes and boss reset.
+    const resume=r.entry&&action==="start";
+    if(keepStars){
+      for(const [id,item] of r.taken)if(item.kind!=="star")r.taken.delete(id);
+    }else{
+      if(!resume)r.taken.clear();
+      // Keep the placement seed with its star indices. Packet ordering
+      // always uses the new round number, including on a failed retry.
+      r.seedRound=r.round;
+    }
+    r.stars=0;
+    for(const claim of r.taken.values())if(claim.kind==="star")r.stars++;
+    r.out.clear();r.killed.clear();
     r.limits=courseLimits(r.rules,r.level);
     r.bossMax=r.limits.bossHP;
-    r.bossHP=r.bossMax;
+    r.bossHP=resume&&r.entry.boss?0:r.bossMax;
     r.cracked=new Map();
     for(const p of r.people.values()){p.ready=false;p.seq=-1;p.takeReplies.clear();p.hits=new Set()}
     changed(r);
@@ -165,19 +225,24 @@ window.createRunDesk=function(options){
     // rooms. A classic client cannot participate in a boss-gated round.
     // Some cached clients copy the directory's rules number into an invite
     // request without implementing that course. Require the actual capacity.
-    if(!int(m.rules,3,gateRules)||m.rules>=trailRules&&m.starGoal!==starGoal(m)||
-        m.rules>=strongRules&&m.strongBoss!==true||m.rules>=gateRules&&m.clearGates!==true)
+    const keyCapable=m.rules>=gateRules&&m.sharedKeys===true;
+    if(!int(m.rules,3,assistRules)||m.rules>=trailRules&&m.starGoal!==starGoal(m)||
+        m.rules>=strongRules&&m.strongBoss!==true||m.rules>=gateRules&&m.clearGates!==true||
+        (m.assist===true)!==(m.rules===assistRules)||m.rules===assistRules&&!keyCapable)
       return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
     const name=typeof m.name==="string"?m.name.trim().normalize("NFC"):"";
     if(!name||name.length>12||!name.isWellFormed()||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name))
       return error(c,"請輸入有效暱稱",true);
     let r;
     if(m.op==="create"){
-      if(!int(m.level,1,lastLevel(m.rules)))return error(c,"請選擇關卡",true);
+      const entry=m.assist===true?assistEntry(m.entry):null;
+      if(m.assist===true&&!entry)return error(c,"請先確認自己的冒險進度，再開啟援助房間。",true);
+      const level=entry?entry.level:m.level;
+      if(!int(level,1,lastLevel(m.rules)))return error(c,"請選擇關卡",true);
       if(rooms.size>=limit)return error(c,"冒險房間已滿，請稍後再試",true);
       let code;
       do{code=String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000)}while(rooms.has(code)||busy(code));
-      r={code,rules:m.rules,people:new Map(),serial:0,rev:0,level:m.level,phase:"lobby",round:0,action:"start",out:new Set(),killed:new Set(),taken:new Map()};
+      r={code,rules:m.rules,keyRoom:keyCapable,entry,people:new Map(),serial:0,rev:0,level,phase:"lobby",round:0,action:"start",out:new Set(),killed:new Set(),taken:new Map()};
       // The public identifier belongs to this room's lifetime, not its
       // current host. A four-digit code can be reused after everyone leaves.
       if(m.listed===true)r.invite=window.Arena.random().slice(0,16);
@@ -187,14 +252,17 @@ window.createRunDesk=function(options){
       if(m.invite!==undefined&&m.invite!==r?.invite)return error(c,"邀請連結已失效，請重新選擇房間",true);
       if(!r)return error(c,"找不到冒險房間，請確認房號",true);
       if(r.rules!==m.rules)return error(c,"合作房間版本不同，請重新整理網頁再加入。",true);
-      if(r.phase!=="lobby")return error(c,"已在闖關中，請等房主回到等待室",true);
+      if(r.phase!=="lobby")return error(c,r.entry?"這場援助已開始，請等房主重新邀請。":"已在闖關中，請等房主回到等待室",true);
       if(r.people.size>=maxPlayers)return error(c,"冒險房間已滿 4 人",true);
     }
     const id="p"+(++r.serial);
     const hero=validHero(r,m.hero)?m.hero:0;
-    const p=c.runner={id,name,hero,room:r,link:c,ready:false,seq:-1,takeReplies:new Map(),artRev:0};
+    const p=c.runner={id,name,hero,keyCapable,room:r,link:c,ready:false,seq:-1,takeReplies:new Map(),artRev:0};
     r.people.set(id,p);
-    if(!r.host)r.host=id;
+    if(!r.host){
+      r.host=id;
+      if(r.entry)restoreClaims(r);
+    }
     changed(r);
     offer(c,Date.now());
   }
@@ -246,9 +314,16 @@ window.createRunDesk=function(options){
         return begin(r,"start");
       }
       if(r.phase!=="result")return;
+      if(r.entry){
+        // The owner must pick the next branch in solo play. No command
+        // can advance, switch maps or reopen an already completed assist.
+        if(!r.result.won&&m.op!=="lobby")begin(r,"retry");
+        return;
+      }
       if(m.op==="lobby"){
         r.phase="lobby";r.result=null;r.taken.clear();r.killed.clear();r.out.clear();changed(r);
-      }else if(m.op==="next")begin(r,r.result.won?"next":"reset");
+      }else if(r.sharedKeys&&!r.result.won)begin(r,"retry");
+      else if(m.op==="next")begin(r,r.result.won?"next":"reset");
       else if(r.result.won)begin(r,"retry");
       return;
     }
@@ -260,7 +335,7 @@ window.createRunDesk=function(options){
       r.rev++;snapshot(r);return;
     }
     if(m.op==="level"){
-      if(r.rules<4||r.phase!=="lobby")return;
+      if(r.entry||r.rules<4||r.phase!=="lobby")return;
       if(p.id!==r.host)return error(c,"請等房主操作");
       if(!int(m.level,1,lastLevel(r.rules))||m.level===r.level)return;
       r.level=m.level;
@@ -275,7 +350,8 @@ window.createRunDesk=function(options){
     const id=p.id,round=r.round;
     if(m.op==="take"){
       const {kind,index}=m;
-      const count=kind==="star"?starGoal(r):kind==="ammo"?r.limits.ammo:kind==="bonus"&&r.rules>=4?1:0;
+      const count=kind==="star"?starGoal(r):kind==="ammo"?r.limits.ammo:
+        kind==="key"&&r.sharedKeys?keyCount:kind==="bonus"&&r.rules>=4?1:0;
       if(!int(index,0,count-1))return;
       const key=kind+":"+index,prior=r.taken.get(key);
       if(prior){
@@ -289,7 +365,7 @@ window.createRunDesk=function(options){
       r.taken.set(key,claim);r.rev++;
       // The result snapshot includes the last claim. Resolve both atomically
       // so a simultaneous touch, disconnect or dropped packet can't win twice.
-      if(kind==="star"&&r.rules>=roamRules&&++r.stars===starGoal(r))return finish(r,id,1000);
+      if(kind==="star"&&r.rules>=roamRules&&++r.stars===starGoal(r)&&!r.sharedKeys)return finish(r,id,1000);
       return broadcast(r,{type:"take",round,...claim});
     }
     if(m.op==="move"){
@@ -334,10 +410,17 @@ window.createRunDesk=function(options){
       if(r.out.size===r.people.size)finish(r);
       return;
     }
-    if(m.op==="win"&&r.rules<roamRules&&!r.bossHP&&int(m.points,0,5000))finish(r,id,m.points);
+    if(m.op==="win"&&int(m.points,0,5000)){
+      // The entering player can be any active teammate. Claims remain
+      // team-owned even if their original collector has since disconnected.
+      if(r.sharedKeys){
+        for(let i=0;i<keyCount;i++)if(!r.taken.has("key:"+i))return;
+      }else if(r.rules>=roamRules||r.bossHP)return;
+      finish(r,id,m.points);
+    }
   }
   return {
-    rules:gateRules,handle,leave,listing,has:code=>rooms.has(code),
+    rules:assistRules,handle,leave,listing,has:code=>rooms.has(code),
     tick(now){for(const r of rooms.values())expire(r,now)},
     status(){return Array.from(rooms.values(),r=>({
       mode:"adventure",phase:r.phase,level:r.level,people:r.people.size,bots:0,score:r.result?.points||0

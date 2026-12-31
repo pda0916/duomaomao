@@ -2,21 +2,12 @@
 // Two isolated portrait touch browsers, a disposable desk and the local relay
 // from room-rematch. Never enter the public room directory or use a live key.
 const assert=require('node:assert/strict')
+const path=require('node:path')
 const {once}=require('node:events')
 const {chromium}=require('playwright-core')
 const {boot,read,args}=require('../server/run.cjs')
 const {testKey,namespace,relay,mobile}=require('./room-rematch.cjs')
-const rules=process.argv.includes('--previous')?8:process.argv.includes('--v9')?9:
-  process.argv.includes('--v10')?10:process.argv.includes('--v11')?11:process.argv.includes('--v12')?12:
-  process.argv.includes('--v13')?13:14
-const goal=rules>=12?120:20,arrival=rules>=12?96:16,healthScale=rules>=13?2:1
-
-async function advertiseDesk(p){
-  if(rules<14)await p.evaluate(runRules=>{
-    const dir=campaignTransport.directory
-    campaignTransport.directory=()=>({...dir(),runRules})
-  },rules)
-}
+const rules=15,goal=120,arrival=96,healthScale=2
 
 const tap=(p,id)=>p.locator('#'+id).tap()
 const pageTab=(p,n)=>p.locator('nav [data-page="'+n+'"]')
@@ -36,7 +27,12 @@ async function roomControls(p,joined=false){
     const [avatar,name]=['mpAvatarBtn','mpName'].map(id=>$(id).getBoundingClientRect())
     return avatar.right<=name.left&&name.top<avatar.bottom&&avatar.top<name.bottom
   }),'The shared nickname row overlaps or wraps')
-  assert.equal(await p.isDisabled('#runCreate'),joined)
+  const atJunction=await p.evaluate(()=>!HomeRun.assistEntry())
+  assert.equal(await p.isDisabled('#runCreate'),joined||atJunction)
+  assert.equal(await p.locator('#runOnline .runHostSetup').count(),joined?0:1)
+  assert.equal(await p.locator('#runOnline #runStage').count(),1)
+  assert.equal(await p.locator((joined?'#runWaitingRoom':'.runHostSetup')+' #runStage').count(),1)
+  assert.match(await p.innerText('#runOnline .runFind .roomHeading'),/加入朋友的房間/)
   if(!joined)assert(await p.isEditable('#mpName'))
 }
 async function joinedCard(p,code,host,map,count){
@@ -57,47 +53,47 @@ async function joinedCard(p,code,host,map,count){
   assert(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Joined card overflows on a narrow phone')
 }
 async function coOp(p){
-  const view=await p.getAttribute('.homeGrid','data-view')
-  await tap(p,'adventureEntry')
-  assert.equal(await p.getAttribute('.homeGrid','data-view'),view)
-  if(view!=='0')await pageTab(p,0).tap()
+  await tap(p,'xbCoop')
   await p.waitForSelector('#runCreate')
+  await wait(p,()=>!!pcDirectory)
   await roomControls(p)
+  assert.equal(await p.innerText('#runHostTitle'),'我的進度')
+  assert.equal(await p.innerText('#runCreate'),'邀請好友幫忙')
+  assert(await p.evaluate(()=>{
+    const host=document.querySelector('.runHostSetup')
+    return host.contains($('runStage'))&&host.contains($('runCreate'))&&
+      $('runStage').getBoundingClientRect().bottom<=$('runCreate').getBoundingClientRect().top&&
+      $('runCreate').getBoundingClientRect().bottom<=$('runRoomList').getBoundingClientRect().top
+  }))
   assert.equal(await pageTab(p,0).getAttribute('aria-pressed'),'true')
-  assert.equal(await p.locator('#runOnline select').count(),0)
-  assert.equal(await p.locator('button#runStage').getAttribute('aria-controls'),'runStagePicker')
-  assert.equal(await p.getAttribute('#runStage','aria-expanded'),'false')
-  assert(await p.isHidden('#runStagePicker'))
+  assert(await pageTab(p,1).isHidden())
+  assert(await pageTab(p,2).isHidden())
+  await fixedStage(p)
   assert.equal(await p.locator('#runOnline :is(#runJoinCode,#runJoin,input[inputmode="numeric"])').count(),0)
   assert.doesNotMatch(await p.textContent('#runOnline'),/用房號加入|四位房號/)
 }
-async function chooseStage(p,from,to){
-  const name=await p.inputValue('#mpName')
-  const trigger=p.locator('#runStage'),picker=p.locator('#runStagePicker')
-  assert.equal(await trigger.evaluate(b=>b.value),String(from))
-  await trigger.tap()
-  await picker.waitFor({state:'visible'})
-  assert.equal(await trigger.getAttribute('aria-expanded'),'true')
-  const cards=picker.locator('.fieldChoices button[data-course]:enabled')
-  assert.equal(await cards.count(),20)
-  assert.deepEqual(await cards.evaluateAll(list=>list.filter(b=>b.textContent.includes("魔王"))
-    .map(b=>Number(b.dataset.course))),Array.from({length:20},(_,i)=>i+1))
-  assert.deepEqual(await cards.evaluateAll(buttons=>buttons.map(b=>{
-    const n=Number(b.dataset.course),label=b.textContent.replace(/\s/g,'')
-    return [n,b.classList.contains('sel'),b.getAttribute('aria-pressed'),
-      b.querySelector('img')?.getAttribute('src')===HomeRun.courseThumb(n),
-      label.includes(HomeRun.courseNames()[n-1].replace(/\s/g,'')),
-      label.includes(String(n)),label.includes((2*[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10][n])+'隻小鬼')]
-  })),Array.from({length:20},(_,i)=>[i+1,i+1===from,String(i+1===from),true,true,true,true]))
-  await picker.locator('button[data-course="'+to+'"]').tap()
-  await picker.waitFor({state:'hidden'})
-  assert.equal(await trigger.getAttribute('aria-expanded'),'false')
-  assert.equal(await trigger.evaluate(b=>b.value),String(to))
-  assert(await p.evaluate(n=>document.getElementById('runStagePhoto').getAttribute('src')===HomeRun.courseThumb(n)&&
-    document.getElementById('runStageName').textContent.includes(HomeRun.courseNames()[n-1])&&
-    document.getElementById('runEnemies').textContent.includes(String(2*[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10][n])),to))
-  assert.equal(await pageTab(p,0).getAttribute('aria-pressed'),'true')
-  assert.equal(await p.inputValue('#mpName'),name)
+async function fixedStage(p){
+  assert.equal(await p.locator('#runStagePicker,#runOnline select,#runOnline [data-course],#runMapList [data-course]').count(),0)
+  assert(await p.evaluate(()=>{
+    const node=$('runStage'),n=RunCrew.room?.level??runSoloData.progress().n
+    return node.tagName==='DIV'&&!node.onclick&&!node.querySelector('button')&&
+      $('runStagePhoto').getAttribute('src')===HomeRun.courseThumb(n)&&
+      $('runStageName').textContent.includes(HomeRun.courseNames()[n-1])
+  }))
+}
+
+// The launcher and the co-op lobby must both follow the same solo save.
+// Seed an unfinished stage via the real data API, not by overriding the
+// room's stage or changing what the desk reports to its two clients.
+async function setTrail(p,level,seed,bits='0'.repeat(30),keys=0,boss=false){
+  await p.evaluate(({level,seed,bits,keys,boss})=>{
+    for(let i=1;i<level;i++)if(!runSoloData.read(i).won)
+      runSoloData.save({won:true,stars:36,bestFlag:0,treasure:false,...(i===1?{homeRoutes:3}:{})},i,false)
+    runSoloData.remember(level,null)
+    runSoloData.saveTrail(level,{seed,bits,keys,boss,at:Date.now(),done:false,elapsed:7})
+    document.dispatchEvent(new Event('runprogresschange'))
+  },{level,seed,bits,keys,boss})
+  assert.equal(await p.evaluate(()=>HomeRun.assistEntry()?.level),level)
 }
 const wait=(p,fn,arg)=>p.waitForFunction(fn,arg,{timeout:23000,polling:65})
 const readSolo=p=>p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('homeRun.course.')||k.startsWith('homeRun.tree1.'))
@@ -106,6 +102,12 @@ const readSolo=p=>p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWit
 async function phone(browser,broker,name,viewport,errors){
   const p=await mobile(browser,broker,name,viewport,errors)
   await p.emulateMedia({reducedMotion:'no-preference'})
+  // mobile() also serves legacy room tests with the fallback lobby. Opt
+  // these two clients into the real launcher on a clean local navigation.
+  for(const file of ['xiaobai-home.js','xiaobai-home.css','assets/xiaobai-menu.webp'])
+    await p.route('https://localhost/'+file+'*',r=>r.fulfill({path:path.resolve(__dirname,'..',file)}))
+  await p.reload({timeout:45000})
+  await p.waitForSelector('#xbCoop')
   await p.evaluate(()=>{
     Object.defineProperty(navigator,'share',{value:async data=>{window.sharedInvite=data.url}})
     Object.defineProperty(navigator,'canShare',{value:data=>!!data?.url})
@@ -119,13 +121,12 @@ async function phone(browser,broker,name,viewport,errors){
     if(file==='home-run-coop.js')body=body.replace('function correctPursuit(sample){','window.testCorrection=correctPursuit;function correctPursuit(sample){')
     return r.fulfill({contentType:'text/javascript',body})
   })
-  // An existing solo record must not be consumed or replaced by co-op.
+  // Legacy course and team records must not override campaign progress.
   await p.evaluate(()=>{
     localStorage.setItem('homeRun.course.1',JSON.stringify({won:false,stars:2}))
     localStorage.setItem('homeRun.tree1.1',JSON.stringify({won:false,stars:2}))
     localStorage.setItem('homeRun.team.highest','14')
   })
-  await advertiseDesk(p)
   await coOp(p)
   return p
 }
@@ -167,8 +168,7 @@ async function checkHeroes(a,b){
   assert.deepEqual([host.peerSuit,guest.peerSuit],[guest.suit,host.suit])
 }
 
-// Stub only the studio UI in these no-GPU clients. Exercise the real first-use
-// gate and save callback, including cancellation before a room exists.
+// Detect unwanted studio openings. Co-op must allow both default and painted heroes.
 async function setupDrawings(p){
   await p.evaluate(()=>{
     window.createRunPaintModel=()=>{}
@@ -187,6 +187,13 @@ async function setupDrawings(p){
       playerBook.saveHeroArt(index,art)
     }
   })
+}
+
+async function selectHero(p,index){
+  const button=p.locator('#runHeroCards button[data-hero="'+index+'"]')
+  await button.tap()
+  assert.equal(await button.getAttribute('aria-pressed'),'true')
+  assert(await p.evaluate(i=>runHeroes.index===i&&!window.pendingDrawing&&!$('runStudio')?.open,index))
 }
 
 // Stage runners on the real first-stage platforms. Movement, contact and
@@ -215,12 +222,16 @@ function separated(p,id){
 async function holdClaim(p,kind,index){
   await p.evaluate(([kind,index])=>{
     const connect=RunLink.connect
+    // This race is only staged during the first assist. Later rooms use
+    // fresh links and must never hold the same star for a second time.
+    let held=true
     RunLink.connect=(...args)=>{
       const link=connect(...args),send=link.send
-      let held=true
       link.send=(msg,motion)=>{
         if(msg.op==='getArt'&&window.delayPeerDrawing)return true
         if(msg.op==='art')window.drawingUploads=(window.drawingUploads||0)+1
+        if(msg.op==='take'&&msg.kind==='key'&&window.dropKey){window.dropKey=false;return true}
+        if(msg.op==='win'&&window.dropWin){window.dropWin=false;return true}
         if(window.dropMove&&msg.op==='move'){
           window.dropMove=false
           return true
@@ -268,6 +279,7 @@ async function copyInvite(p,code,invite){
   // Keep the actual copied URL in this browser, never the OS clipboard.
   assert.doesNotMatch(await p.textContent('#runOnline'),/複製房號/)
   await p.evaluate(()=>{
+    window.copiedInvite=window.sharedInvite=null
     Object.defineProperty(navigator,'clipboard',{
       configurable:true,value:{writeText:async text=>{window.copiedInvite=text}}
     })
@@ -289,32 +301,46 @@ async function copyInvite(p,code,invite){
 
 async function test(desk,a,b){
   const both=fn=>Promise.all([fn(a),fn(b)])
-  const solo=await both(readSolo)
-  await a.fill('#mpName','選關中的玩家')
-  await chooseStage(a,1,10)
-  assert.match(await a.innerText('#runStageName'),/小叮噹/)
-  await chooseStage(a,10,20)
-  await chooseStage(a,20,1)
-  await a.fill('#mpName','Host')
-  console.log('PASS inline course picker, 20 thumbnails, selection, patrol counts and preserved nickname')
-  if(rules>=10)await holdClaim(a,'star',6)
-  await holdClaim(b,'ammo',1)
-  // A previous selection without a drawing must still gate room creation and joining.
-  const previousHero=(p,index)=>p.evaluate(i=>{
-    // Resolve the edited nickname before restoring its saved selection.
-    $("mpName").blur()
-    mpEnsureName()
-    runHeroes.select(i)
-  },index)
-  await both(setupDrawings)
-  await Promise.all([previousHero(a,1),previousHero(b,0)])
-  await tap(a,'runCreate')
-  await wait(a,()=>window.pendingDrawing?.index===1&&!RunCrew.connected)
+  // A helper with a different personal stage must use the host's course.
+  await setTrail(b,3,504,'f'+'0'.repeat(29),1)
+  await fixedStage(b)
+  assert.equal(await b.innerText('#runStageAction'),'鑰匙 1/3')
+  const guestSolo=await readSolo(b)
   await a.evaluate(()=>{
-    window.pendingDrawing=null
-    saveDrawing(1);saveDrawing(3)
+    const directory=campaignTransport.directory
+    const old={code:'4321',hostName:'Legacy',rules:14,level:3,players:1,invite:'0123456789abcdef'}
+    campaignTransport.directory=()=>({...directory(),runs:[old],at:Date.now()})
+    RunCrew.refreshRooms()
+    campaignTransport.directory=directory
   })
-  assert.equal(await a.evaluate(()=>RunCrew.connected),false,'Saving after cancelling must not create a room')
+  assert.equal(await a.locator('#runRoomList .mpRoomCard').count(),0,'Free-choice rooms must not be joinable')
+  // Resolve a deliberately held progress lookup after leaving. No late
+  // create request is allowed to pull the player out of the launcher.
+  await a.evaluate(()=>{
+    const lookup=playerBook.awaitProgress
+    playerBook.awaitProgress=()=>new Promise(done=>{
+      window.resumeLookup=()=>{playerBook.awaitProgress=lookup;done()}
+    })
+  })
+  await tap(a,'runCreate')
+  await wait(a,()=>!!window.resumeLookup)
+  assert(await a.isDisabled('#runCreate'))
+  await tap(a,'xbBack')
+  await a.evaluate(()=>window.resumeLookup())
+  await a.waitForSelector('#xbCoop')
+  assert(!await a.evaluate(()=>RunCrew.connected))
+  await coOp(a)
+  await fixedStage(a)
+  console.log('PASS fixed solo progress, filtered legacy rooms, cancellable pre-flight sync')
+  await holdClaim(a,'star',6)
+  await holdClaim(b,'ammo',1)
+  // Create and join with plain outfits, then switch to saved paintings in the room.
+  await both(p=>p.evaluate(()=>{$('mpName').blur();mpEnsureName()}))
+  await both(setupDrawings)
+  await a.evaluate(()=>saveDrawing(3))
+  await b.evaluate(()=>{window.delayPeerDrawing=true;saveDrawing(2)})
+  await Promise.all([selectHero(a,1),selectHero(b,0)])
+  await both(async p=>assert(await p.evaluate(()=>!playerBook.readHeroArt(runHeroes.index))))
   await tap(a,'runCreate')
   await wait(a,()=>RunCrew.room?.phase==='lobby')
   const {code,me,invite}=await a.evaluate(()=>RunCrew.room)
@@ -332,68 +358,51 @@ async function test(desk,a,b){
   assert.match(details,/1\s*\/\s*4/)
   assert(!(await b.locator('#mpRoomList').textContent()).includes(code))
   assert.equal(await b.evaluate(code=>!!mpRooms[code],code),false)
-  await gateOfficeReady(b)
   await card.tap()
-  await wait(b,()=>window.pendingDrawing?.index===0&&!RunCrew.connected)
-  await b.evaluate(()=>{
-    window.delayPeerDrawing=true
-    saveDrawing(2);saveDrawing(3);runHeroes.select(3)
-    window.pendingDrawing.next()
-    window.pendingDrawing=null
-  })
   await both(p=>wait(p,()=>RunCrew.room?.people.length===2))
-  for(const p of [a,b])assert((await p.innerText('#runWaitingRoom .gameGoal')).includes(' '+goal+' 顆星'))
+  await both(async p=>{
+    assert(await p.evaluate(()=>!window.pendingDrawing&&!$('runStudio')?.open))
+    assert(await p.evaluate(()=>RunCrew.sharedKeys&&RunCrew.assist))
+    const text=await p.innerText('#runWaitingRoom .gameGoal')
+    assert.match(text,/3 把鑰匙.*密道.*房主/)
+  })
   const others=await b.evaluate(()=>RunCrew.room)
   assert.equal(others.host,me)
   assert.notEqual(others.me,me)
   assert.deepEqual(others.people.map(e=>e.name),['Host','Guest'])
-  assert.deepEqual(others.people.map(e=>e.hero),[1,3])
+  assert.deepEqual(others.people.map(e=>e.hero),[1,0])
   await wait(desk,()=>pcStatus().rooms.some(r=>r.mode==='adventure'&&r.people===2))
   await both(p=>joinedCard(p,code,'Host','我家',2))
   assert.equal(await b.inputValue('#mpName'),'Guest')
   // 星寶 leads while 跳跳 can still lose lives and enter spectator mode.
-  // Tapping a card in the waiting room opens the studio for that character.
-  async function confirmHero(p,index){
-    await p.tap('#runHeroes button[data-hero="'+index+'"]')
-    await p.waitForFunction(i=>window.pendingDrawing?.index===i,index)
-    await p.evaluate(()=>{
-      runHeroes.select(window.pendingDrawing.index)
-      window.pendingDrawing=null
-    })
-  }
-  await Promise.all([confirmHero(a,3),confirmHero(b,2)])
+  await Promise.all([selectHero(a,3),selectHero(b,2)])
   await both(p=>wait(p,()=>[3,2].every((hero,i)=>
     RunCrew.room?.people[i]?.hero===hero&&
     document.querySelectorAll('#runPlayers .runPlayer')[i]?.innerText.includes(window.runHeroes.list[hero].name))))
-  // Switching courses must update the existing room for both phones. No new
-  // invite, player rejoin or game restart should be required.
-  for(const [level,map] of [[10,'小叮噹'],[11,'漫威總部'],[13,'漫威太空站'],[1,'我家']]){
-    assert(await a.isEnabled('#runStage'))
-    assert(await b.isDisabled('#runStage'))
-    await tap(a,'runStage')
-    await a.tap('#runStagePicker button[data-course="'+level+'"]')
-    await both(p=>wait(p,n=>RunCrew.room?.phase==='lobby'&&RunCrew.room.level===n,level))
-    await both(p=>joinedCard(p,code,'Host',map,2))
-    await both(async p=>assert.equal(await p.evaluate(()=>RunCrew.room.invite),invite))
-  }
-  console.log('PASS shared portrait lobby, joined count and host-only course changes on both phones')
+  await both(fixedStage)
+  assert.deepEqual(await both(p=>p.evaluate(()=>RunCrew.assistOwner)),[true,false])
+  assert.equal(others.ownerId,me)
+  assert.equal(others.level,1)
+  assert.equal(await b.innerText('#runStageAction'),'房主進度')
+  assert.match(await b.innerText('#runEnemies'),/Host/)
+  console.log('PASS joined phones share the host stage and only the owner may update it')
   // A guest may have a notice open when the host starts playing.
   const notice=b.locator('#roomNotice[open]')
-  await pageTab(b,1).tap()
-  await notice.waitFor({timeout:3000})
-  assert.match(await notice.locator('p').innerText(),/切換分頁/)
-  await b.touchscreen.tap(8,8)
-  await notice.waitFor({state:'hidden',timeout:2000})
+  assert(await pageTab(b,2).isHidden())
+  await pageTab(b,3).tap()
+  await b.waitForSelector('#lobbyHub')
+  await pageTab(b,0).tap()
+  await b.waitForSelector('#runWaitingRoom')
   assert.equal(await pageTab(b,0).getAttribute('aria-pressed'),'true')
-  await b.tap('#gameShelf [data-game=hide]')
+  await tap(b,'xbBack')
   await notice.waitFor({timeout:3000})
-  assert.match(await notice.locator('p').innerText(),/切換遊戲/)
+  assert.match(await notice.locator('p').innerText(),/回到首頁/)
   assert.equal(await notice.locator('#roomNoticeCode').innerText(),'#'+code)
   assert.equal(await b.getAttribute('#adventureEntry','aria-pressed'),'true')
   await tap(a,'runStart')
   await both(p=>playing(p,1))
   assert(!await notice.isVisible())
-  console.log('PASS room notice stays in co-op, dismisses on backdrop and closes at game start')
+  console.log('PASS records preserve room membership and exit notice closes at game start')
   assert.deepEqual(await both(p=>p.evaluate(()=>runState().lives)),[3,3])
   console.log('PASS automatic adventure listing and tap to join, 390×675 and 320×510 portrait touch, two ready players')
 
@@ -406,7 +415,7 @@ async function test(desk,a,b){
   },me))
   await checkHeroes(a,b)
   const uploads=await both(p=>p.evaluate(()=>window.drawingUploads))
-  console.log('PASS first-use drawing, cancelled creation, tap to join, six teammate textures and optional hats after a lost reply')
+  console.log('PASS unpainted heroes can host and join, waiting-room selection syncs six textures and hats after a lost reply')
   const quick=process.argv.includes('--home')
   const roster=async p=>p.evaluate(()=>{
     const r=runState()
@@ -416,7 +425,22 @@ async function test(desk,a,b){
       foes:r.foes.map(f=>[f.kind,f.x,f.z]),boss:r.boss?.max
     }
   })
-  async function layout(){
+  async function layout(stars=0,keys=0){
+    // Measure the visible widgets, including their background and padding,
+    // in both the full and the toolbar-constrained portrait viewport.
+    await both(async p=>{
+      const overlap=await p.evaluate(()=>{
+        const ids=['runHearts','runStars','gateGuide']
+        const rects=ids.map(id=>$(id).getBoundingClientRect())
+        return ids.filter((id,i)=>{
+          const r=rects[i]
+          return !r.width||!r.height||r.left<0||r.top<0||r.right>innerWidth||r.bottom>innerHeight||
+            rects.some((s,j)=>i!==j&&r.left<s.right&&r.right>s.left&&r.top<s.bottom&&r.bottom>s.top)
+        })
+      })
+      assert.deepEqual(overlap,[],'Clipped or overlapping life, star and team key indicators')
+    })
+
     const [x,y]=await both(roster)
     assert(x.enhanced&&y.enhanced&&x.secret.length===2&&y.secret.length===2)
     assert.equal(x.stars.length,goal)
@@ -424,26 +448,29 @@ async function test(desk,a,b){
     assert.equal(x.foes.length,await a.evaluate(()=>runPatrolCount(runState().number)))
     assert.equal(x.loot.length,await a.evaluate(()=>RunCrew.maxAmmo))
     assert.deepEqual(x,y,'All clients must see identical pickups, stars, ghosts and bosses')
-    assert.deepEqual(await both(p=>p.evaluate(()=>RunCrew.strongBoss)),[rules>=13,rules>=13])
-    assert.deepEqual(await both(p=>p.evaluate(()=>RunCrew.clearGates)),[rules>=14,rules>=14])
-    if(rules>=14)for(const [gx,gy,gz] of x.secret)for(const [sx,sy,sz] of x.stars){
+    await both(async p=>{
+      assert(await p.evaluate(()=>RunCrew.strongBoss&&RunCrew.clearGates&&RunCrew.assist&&runState().sharedKeys))
+      assert.equal(await p.evaluate(()=>runState().journey.count),keys)
+      assert((await p.innerText('#gateGuide')).includes('全隊 '+keys+'/3'))
+    })
+    for(const [gx,gy,gz] of x.secret)for(const [sx,sy,sz] of x.stars){
       assert(Math.abs(sy-.3-gy)>1.2||Math.hypot(sx-gx,sz-gz)>=2.8-1e-6,
         'A co-op star is too close to a secret passage')
     }
     assert.equal(x.boss,await a.evaluate(()=>runGuardians[runState().number].legacyMax)*healthScale)
-    if(rules>=13)await both(async p=>assert(await p.evaluate(()=>{
+    await both(async p=>assert(await p.evaluate(stars=>{
       // Either seat may choose 小白, including after changing hosts.
       const r=runState(),pos=playerPos
-      return !r.stars&&r.markers.every(([x,y,z])=>Math.abs(y-pos.y-.3)>.5||Math.hypot(x-pos.x,z-pos.z)>2)
-    }),'A co-op spawn is within automatic star pickup range'))
+      return r.stars===stars&&r.markers.every(([x,y,z])=>Math.abs(y-pos.y-.3)>.5||Math.hypot(x-pos.x,z-pos.z)>.9)
+    },stars),'A co-op spawn has changed the saved stars or is in automatic pickup range'))
     return x.seed
   }
   async function take(p,kind,index){
     await p.evaluate(([kind,index])=>RunCrew.take(kind,index),[kind,index])
     await both(c=>wait(c,([kind,index])=>{
       const r=runState()
-      const item=kind==='star'?r.items[index]:kind==='ammo'?r.pickups[index]:r.bonus
-      return item.taken&&(kind!=='star'||!item.obj.visible)
+      const item=kind==='star'?r.items[index]:kind==='ammo'?r.pickups[index]:kind==='key'?r.journey.keys[index]:r.bonus
+      return item.taken&&(!['star','key'].includes(kind)||!item.obj.visible)
     },[kind,index]))
   }
   async function gather(stopAt,fromEnd=false){
@@ -458,21 +485,49 @@ async function test(desk,a,b){
       await both(p=>wait(p,ids=>ids.every(i=>runState().items[i].taken&&!runState().items[i].obj.visible),ids))
     }
   }
+  async function throughGate(runner){
+    // Both the full-star route and the early exit must wait for a real gate
+    // crossing. The arriving runner can be either the guest or the host.
+    await both(async p=>assert(await p.evaluate(()=>G.phase==='play'&&!G.won&&RunCrew.room.phase==='play')))
+    for(const index of [0,1,2])await take(runner,'key',index)
+    await both(async p=>{
+      assert.equal(await p.evaluate(()=>runState().journey.count),3)
+      assert.equal(await p.evaluate(()=>RunCrew.room.phase),'play')
+    })
+    assert.match(await runner.innerText('#gateGuide'),/全隊 3\/3\s+密道開啟/)
+    const id=await runner.evaluate(()=>RunCrew.room.me)
+    await stand(runner,...await runner.evaluate(()=>runState().journey.gates[0]))
+    await both(p=>wait(p,()=>RunCrew.room?.phase==='result'&&G.phase==='end'&&G.won))
+    await both(async p=>{
+      const room=await p.evaluate(()=>RunCrew.room)
+      assert.equal(room.winner,id)
+      assert.deepEqual(room.taken.filter(t=>t.kind==='key').map(t=>t.index).sort(),[0,1,2])
+    })
+  }
   async function victory(){
     await gather(goal)
+    await throughGate(a)
     await both(p=>wait(p,()=>RunCrew.room?.phase==='result'&&G.phase==='end'&&G.won))
     await both(p=>p.waitForSelector('#endWrap:not(.hidden)'))
     assert.deepEqual(await both(p=>p.evaluate(()=>runState().stars)),[goal,goal])
     assert.deepEqual(await both(p=>p.evaluate(()=>runState().items.filter(i=>i.taken&&!i.obj.visible).length)),[goal,goal])
-    assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[1000,1000])
-    assert(await b.isDisabled('#runNext'))
+    await both(async p=>assert(await p.evaluate(()=>runState().score>=1000)))
     await a.waitForTimeout(690)
   }
   assert.equal(await a.evaluate(()=>RunCrew.room.rules),rules)
-  const initial=await layout()
+  await layout()
   assert(await a.isVisible('#btnClimb')&&await b.isVisible('#btnJump'))
   await wait(a,()=>RunCrew.roamPlayers().length===2)
   await both(p=>p.evaluate(()=>{runState().immunity=999}))
+  {
+    await b.evaluate(()=>{window.dropKey=true})
+    await take(b,'key',1)
+    assert.equal(await b.evaluate(()=>window.dropKey),false)
+    await both(p=>p.evaluate(()=>{RunCrew.take('key',0);RunCrew.take('key',0)}))
+    await both(p=>wait(p,()=>runState().journey.count===2&&!runState().journey.keys[0].obj.visible))
+    for(const p of [a,b])assert.match(await p.innerText('#gateGuide'),/全隊 2\/3\s+還缺 1 把/)
+    console.log('PASS shared keys recover a lost claim and count competing touches once')
+  }
   // Assign the two water guns before the movement test. Either kitchen
   // path can otherwise cross the second, randomly positioned gun.
   await take(a,'ammo',0)
@@ -493,7 +548,7 @@ async function test(desk,a,b){
   // Both phones can ask for the same pickup. The desk grants it once.
   await both(p=>p.evaluate(()=>{RunCrew.take('star',6);RunCrew.take('ammo',1)}))
   await both(p=>wait(p,()=>runState().items[6].taken&&!runState().items[6].obj.visible&&runState().pickups[1].taken))
-  if(rules>=10)await a.evaluate(()=>window.releaseClaim())
+  await a.evaluate(()=>window.releaseClaim())
   await b.evaluate(()=>window.releaseClaim())
   await both(p=>wait(p,()=>runState().ammo===60&&!runState().unarmed))
   await take(b,'bonus',0)
@@ -501,14 +556,8 @@ async function test(desk,a,b){
   assert.deepEqual(await both(p=>p.evaluate(()=>runState().treasure)),[false,true])
   await a.evaluate(()=>{runState().foes[0].obj.visible=false;RunCrew.kill(0)})
   await wait(b,()=>!runState().foes[0].obj.visible)
-  // Ignore the first extra kill update on a legacy connection. The next
-  // regular movement sample must still retire the same opponent on both sides.
-  await b.evaluate(drop=>{
-    window.dropMove=drop
-    runState().foes[5].obj.visible=false;RunCrew.kill(5)
-  },rules<10)
+  await b.evaluate(()=>{runState().foes[5].obj.visible=false;RunCrew.kill(5)})
   await wait(a,()=>!runState().foes[5].obj.visible)
-  assert.equal(await b.evaluate(()=>window.dropMove),false)
   console.log('PASS free movement >8m apart, identical stage seed and random picks, contested star, chest, ghost')
   await both(p=>p.evaluate(()=>RunCrew.take('star',18)))
   await both(p=>wait(p,()=>runState().items[18].taken))
@@ -544,21 +593,57 @@ async function test(desk,a,b){
   await wait(b,()=>!runState().foes[4].obj.visible)
   console.log('PASS v'+rules+' 60-shot pickup and doubled patrol removals for host, guest and spectator')
   await take(a,'star',19)
+  await a.evaluate(()=>{window.dropWin=true})
   await victory()
+  assert.equal(await a.evaluate(()=>window.dropWin),false)
   assert.deepEqual(await both(p=>p.evaluate(()=>window.drawingUploads)),uploads,'Movement and pickups must never resend art')
-  assert.deepEqual(await both(readSolo),solo)
+  async function backHome(n){
+    await both(async p=>{
+      assert(await p.isEnabled('#runNext'))
+      assert(await p.isHidden('#btnAgain')&&await p.isHidden('#runBackRoom')&&await p.isHidden('#btnEndMenu'))
+      assert.match(await p.innerText('#runNext'),/首頁/)
+    })
+    assert(await a.evaluate(n=>runSoloData.read(n).won&&runSoloData.trail(n).done&&
+      (n===20||runSoloData.progress().junction?.from===n),n))
+    assert.deepEqual(await readSolo(b),guestSolo,'Helping a friend must not overwrite my solo trail')
+    // The host can leave first. A confirmed win is still visible to guests.
+    await tap(a,'runNext')
+    await a.waitForSelector('#xbCoop')
+    await wait(desk,()=>pcStatus().rooms.length===0)
+    await tap(b,'runNext')
+    await b.waitForSelector('#xbCoop')
+    await both(p=>wait(p,()=>!RunCrew.connected&&G.phase==='menu'&&!HomeRun.active))
+  }
+  await backHome(1)
+  assert.equal(await a.evaluate(()=>runSoloData.read(1).homeRoutes),3)
   if(quick)return
-  await tap(a,'runNext')
+  await both(coOp)
+  assert(await a.isDisabled('#runCreate'),'A junction needs a solo route choice before more help')
+  assert.equal(await a.innerText('#runStageAction'),'待選路')
+  await setTrail(a,2,929,'9'+'0'.repeat(29),4)
+  await fixedStage(a)
+  assert.equal(await a.innerText('#runStageAction'),'鑰匙 1/3')
+  await tap(a,'runCreate')
+  await wait(a,()=>RunCrew.room?.phase==='lobby'&&RunCrew.room.level===2)
+  await gateOfficeReady(b)
+  await b.locator('#runRoomList a.mpRoomCard').filter({hasText:'辦公室'}).tap()
+  await both(p=>wait(p,()=>RunCrew.room?.people.length===2&&RunCrew.room.level===2))
+  const officeIDs=await both(p=>p.evaluate(()=>RunCrew.room.me))
+  await tap(a,'runStart')
   await wait(b,()=>!!window.releaseOffice)
   await both(p=>wait(p,()=>RunCrew.room?.phase==='loading'&&HomeRun.waiting))
-  assert.deepEqual(await both(frozenAmmo),[60,60])
+  await both(frozenAmmo)
   await b.evaluate(()=>window.releaseOffice())
   await both(p=>playing(p,2))
-  await Promise.all([separated(a,others.me),separated(b,me)])
+  await Promise.all([separated(a,officeIDs[1]),separated(b,officeIDs[0])])
   await checkHeroes(a,b)
-  await both(p=>wait(p,()=>runState().lives>0&&runState().ammo===60&&runState().stars===0&&!runState().fallen))
-  await both(p=>wait(p,()=>runState().foes.every(f=>f.obj.visible)))
-  console.log('PASS ghost contact, respawn, spectator, revived guest, independent ammo through loading')
+  await both(p=>wait(p,()=>runState().lives>0&&!runState().fallen&&runState().foes.every(f=>f.obj.visible)))
+  assert.equal(await layout(2,1),929)
+  for(const p of [a,b]){
+    assert.deepEqual(await collected(p),[0,3])
+    assert(await p.evaluate(()=>runState().journey.keys[2].taken))
+  }
+  console.log('PASS both phones resume the same owner seed, keys and star IDs at Office')
   // A delayed pursuit from an older host used to snap the ghost onto a guest.
   const atDoor=await both(p=>p.evaluate(()=>runState().lives))
   await both(p=>wait(p,()=>runState().time>4))
@@ -574,9 +659,8 @@ async function test(desk,a,b){
   })))
   assert.deepEqual(await both(p=>p.evaluate(()=>runState().lives)),atDoor)
   console.log('PASS both Office spawn seats after immunity and stale red ghost correction')
-  assert.notEqual(await layout(),initial)
-  await victoryWithCarry()
-  async function victoryWithCarry(){
+  await officeVictory()
+  async function officeVictory(){
     await both(p=>p.evaluate(()=>{runState().immunity=999}))
     await gather(arrival)
     const officeHP=26*healthScale
@@ -599,9 +683,7 @@ async function test(desk,a,b){
       }
     })))
     const lives=await both(p=>p.evaluate(()=>runState().lives))
-    // On older desks the second stage has no boss. Drop one guest hit
-    // update and require a subsequent pose to catch the host up.
-    await b.evaluate(drop=>{window.dropMove=drop;RunCrew.bossHit()},rules<11)
+    await b.evaluate(()=>RunCrew.bossHit())
     await both(p=>wait(p,max=>runState().boss.hp===max-1,officeHP))
     await both(p=>p.evaluate(max=>{for(let i=0;i<max/2-1;i++)RunCrew.bossHit()},officeHP))
     await both(p=>wait(p,()=>runState().boss.hp===1))
@@ -609,93 +691,84 @@ async function test(desk,a,b){
     await both(p=>wait(p,()=>runState().boss.hp===0&&!runState().boss.active))
     assert.deepEqual(await both(p=>p.evaluate(()=>runState().lives)),lives.map(n=>n+1))
     console.log('PASS v'+rules+' two shooters, new office guardian, shared damage, one life reward')
-    await gather(goal)
-    await both(p=>wait(p,n=>G.phase==='end'&&G.won&&runState().stars===n,goal))
-    assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[2000,2000])
-    await a.waitForTimeout(900)
-    await tap(a,'runBackRoom')
-    await both(p=>wait(p,()=>RunCrew.room?.phase==='lobby'))
+    {
+      // Move each runner onto a different office key. Let actual contact
+      // request the pickup and wait for the authoritative reply on both.
+      for(const [p,i] of [[a,0],[b,1]]){
+        await stand(p,...await p.evaluate(i=>{
+          const {x,y,z}=runState().journey.keys[i]
+          return [x,y,z]
+        },i))
+        await both(c=>wait(c,i=>runState().journey.keys[i].taken,i))
+      }
+      await throughGate(b)
+      const collected=await both(p=>p.evaluate(()=>runState().stars))
+      assert.equal(collected[0],collected[1])
+      assert(collected[0]<goal)
+      console.log('PASS real office key contacts and guest gate crossing win for both phones without all stars')
+    }
+    await backHome(2)
   }
-  await tap(a,'runLeave')
-  await wait(b,()=>RunCrew.room?.people.length===1&&RunCrew.room.host===RunCrew.room.me)
-  assert(await b.isDisabled('#runStart'))
-  await roomControls(a)
-  assert.equal(await a.inputValue('#mpName'),'Host')
-  await joinedCard(b,code,'Guest','辦公室',1)
-  // The room is still the same instance even though its host and stage
-  // have changed. Opening the original link must not require another tap.
-  await a.goto(link,{timeout:45000})
-  await both(p=>wait(p,()=>window.RunCrew?.room?.phase==='lobby'&&RunCrew.room.people.length===2))
-  const joined=await a.evaluate(()=>RunCrew.room)
-  assert.deepEqual([joined.code,joined.invite,joined.level,joined.host],[code,invite,2,others.me])
-  assert(!new URL(a.url()).searchParams.has('run'),'Reload should not reopen a consumed invitation')
-  assert(await a.isDisabled('#runStart'))
-  assert(await b.isEnabled('#runStart'))
-  assert.equal(await a.evaluate(()=>!!pcSession||!!mp.roomCode),false)
-  await both(p=>joinedCard(p,code,'Guest','辦公室',2))
-  await tap(a,'runLeave')
-  await wait(b,()=>RunCrew.room?.people.length===1)
-  console.log('PASS original shared link opens the same room after host handover and next stage')
-  await tap(b,'runLeave')
-  await wait(desk,()=>pcStatus().online===0&&pcStatus().rooms.length===0)
-  await both(p=>wait(p,()=>!RunCrew.connected&&G.phase==='menu'&&!HomeRun.active&&!document.body.classList.contains('runTogether')))
-  await both(p=>roomControls(p))
-  assert(await b.isHidden('#lobbyHub'))
-  await pageTab(b,3).tap()
-  assert.equal(await pageTab(b,3).getAttribute('aria-pressed'),'true')
-  await b.waitForSelector('#lobbyHub #perfectSection')
-  await b.waitForSelector('#lobbyHub #mpChatWrap')
-  assert(await b.isHidden('#runOnline'))
-  assert.equal(await b.evaluate(()=>RunCrew.connected),false)
-  await pageTab(b,0).tap()
-  await b.waitForSelector('#runCreate')
-  assert(await b.isHidden('#lobbyHub'))
-  await roomControls(b)
-  await b.tap('#gameShelf button[data-game="battle"]')
-  await b.waitForSelector('#mpCreate')
-  assert(await b.isVisible('#mpAvatarBtn')&&await pageTab(b,3).isVisible())
-  assert.equal(await b.inputValue('#mpName'),'Guest')
-  assert(await b.isHidden('#runCreate'))
-  assert.deepEqual(await both(readSolo),solo)
-  console.log('PASS next stage, return to waiting room, host succession and cleanup')
-  assert.deepEqual(await both(p=>p.evaluate(()=>[localStorage.getItem('homeRun.team.highest'),
-    localStorage.getItem('homeRun.team.highest.v7')])),[['14','15'],['14','15']])
-
-  // Skipping straight to the final map must not require solo clears, nor
-  // unlock anything in the solo save for either the host or their guest.
-  await advertiseDesk(a)
+  assert.equal(await a.evaluate(()=>runSoloData.read(2).bossDefeated),true)
   await both(coOp)
-  await chooseStage(a,1,2)
-  await pageTab(a,2).tap()
-  const maps=a.locator('#runMapList [data-course]')
-  await maps.first().waitFor({state:'visible'})
-  assert.equal(await maps.count(),20)
-  assert.equal(await a.locator('#runMapList .mapChip.sel [data-course]').getAttribute('data-course'),'2')
-  await a.tap('#runMapList [data-course="20"]')
-  await a.waitForSelector('#runCreate')
-  assert.equal(await pageTab(a,0).getAttribute('aria-pressed'),'true')
-  assert.equal(await a.locator('#runStage').evaluate(b=>b.value),'20')
-  assert.match(await a.innerText('#runStageName'),/無限城/)
+  await setTrail(a,20,468,'f'.repeat(24)+'0'.repeat(6),2,true)
+  await fixedStage(a)
   await tap(a,'runCreate')
   await wait(a,()=>RunCrew.room?.phase==='lobby'&&RunCrew.room.level===20)
-  const finaleRoom=b.locator('#runRoomList .mpRoomCard').filter({hasText:await a.innerText('#runRoomCode')})
-  await finaleRoom.waitFor({state:'visible'})
-  assert.match(await finaleRoom.innerText(),/無限城/)
+  const lastRoom=await a.evaluate(()=>RunCrew.room)
+  const direct=await copyInvite(a,lastRoom.code,lastRoom.invite)
+  await selectHero(b,0)
+  await b.goto(direct,{timeout:45000})
+  await both(p=>wait(p,()=>window.RunCrew?.room?.phase==='lobby'&&RunCrew.room.people.length===2))
+  assert(await b.isHidden('#xiaobaiHome')&&await b.isHidden('#runStudio'))
+  assert(!new URL(b.url()).searchParams.has('run'),'An invitation must be consumed once')
+  assert.equal(await b.evaluate(()=>RunCrew.room.people.find(p=>p.id===RunCrew.room.me).hero),0)
+  await both(p=>joinedCard(p,lastRoom.code,'Host','無限城',2))
+  await tap(a,'runLeave')
+  await both(p=>wait(p,()=>!RunCrew.connected&&!RunCrew.room))
+  await fixedStage(b)
+  assert.match(await b.innerText('#runStageName'),/雨林遺跡/)
+  assert.deepEqual(await readSolo(b),guestSolo)
+  console.log('PASS direct invitation bypasses paint, original host leaving does not transfer ownership or progress')
+  await tap(a,'runCreate')
+  await wait(a,()=>RunCrew.room?.phase==='lobby'&&RunCrew.room.level===20)
+  const finaleRoom=b.locator('#runRoomList a.mpRoomCard').filter({hasText:await a.innerText('#runRoomCode')})
   await finaleRoom.tap()
   await both(p=>wait(p,()=>RunCrew.room?.people.length===2&&RunCrew.room.level===20))
   await tap(a,'runStart')
   await both(p=>playing(p,20))
-  const finale=await layout()
+  const finale=await layout(arrival,1)
+  assert.equal(finale,468)
   await both(p=>p.evaluate(()=>{runState().immunity=999}))
+  await both(p=>wait(p,()=>runState().boss.hp===0&&!runState().boss.active&&runState().journey.keys[1].taken))
   await a.evaluate(()=>{runState().foes[19].obj.visible=false;RunCrew.kill(19)})
   await wait(b,()=>!runState().foes[19].obj.visible)
-  // Start with high IDs to check arbitrary collection order on old desks.
-  await gather(arrival-1,true)
-  await both(p=>wait(p,n=>runState().stars===n&&!runState().boss.active,arrival-1))
-  await take(a,'star',goal-arrival)
-  await both(p=>wait(p,()=>runState().boss?.active))
-  await a.evaluate(()=>RunCrew.bossHit())
-  await both(p=>wait(p,max=>runState().boss.hp===max-1,80*healthScale))
+  {
+    await take(a,'key',0)
+    await take(b,'ammo',0)
+    await take(a,'bonus',0)
+    const before=await a.evaluate(()=>({round:RunCrew.room.round,markers:runState().markers}))
+    const stars=await collected(a)
+    await both(p=>p.evaluate(()=>RunCrew.finish(false)))
+    await both(p=>wait(p,()=>RunCrew.room.phase==='result'&&G.phase==='end'&&!G.won))
+    assert.match(await a.innerText('#runNext'),/繼續本關.*無限城/)
+    assert(await b.isDisabled('#runNext'))
+    await tap(a,'runNext')
+    await both(p=>playing(p,20))
+    await both(p=>p.evaluate(()=>{runState().immunity=999}))
+    await both(async p=>{
+      const r=await p.evaluate(()=>{
+        const c=runState(),room=RunCrew.room
+        return {round:room.round,seed:RunCrew.seed,markers:c.markers,stars:c.stars,keys:c.journey.count,lives:c.lives,
+          restored:c.journey.keys.every(k=>k.obj.visible)&&c.pickups.every(k=>!k.taken)&&!c.bonus.taken&&
+            !c.treasure&&!c.fallen&&c.foes[19].obj.visible&&room.taken.every(v=>v.kind==='star')}
+      })
+      assert.deepEqual(r,{round:before.round+1,seed:finale,markers:before.markers,stars:stars.length,keys:0,lives:3,restored:true})
+      assert.deepEqual(await collected(p),stars)
+      await wait(p,max=>runState().boss.active&&runState().boss.hp===max,80*healthScale)
+    })
+    console.log('PASS team wipe stays in 1-20, restores exact stars without life awards and resets boss, keys, loot and patrols')
+  }
   await victory()
   await both(async p=>{
     await p.waitForSelector('#runFinale',{state:'visible',timeout:10000})
@@ -703,19 +776,22 @@ async function test(desk,a,b){
     await p.waitForSelector('#runFinale',{state:'detached'})
     assert(await p.isVisible('#runNext'))
   })
-  assert(await b.isDisabled('#runNext'))
-  assert(await b.isHidden('#runBackRoom'))
-  assert(await a.isEnabled('#runNext'))
-  assert.match(await a.innerText('#runNext'),/下一輪.*我家/)
-  assert.deepEqual(await both(readSolo),solo)
-  await tap(a,'runNext')
-  await both(p=>playing(p,1))
-  assert.notEqual(await layout(),finale)
-  assert.deepEqual(await both(p=>p.evaluate(()=>runState().score)),[1000,1000])
-  await both(async p=>{await tap(p,'configBtn');await tap(p,'menuBack')})
-  await wait(desk,()=>pcStatus().online===0&&pcStatus().rooms.length===0)
-  assert.deepEqual(await both(readSolo),solo)
-  console.log('PASS shared '+goal+'-star victory, '+arrival+'-star boss, gated loading, optional boss and carry to 1-1')
+  await backHome(20)
+  assert.equal(await a.evaluate(()=>runSoloData.progress().loop),true)
+  await coOp(a)
+  assert(await a.isDisabled('#runCreate'))
+  assert.equal(await a.innerText('#runStageAction'),'已破關')
+  await pageTab(a,3).tap()
+  await a.waitForSelector('#lobbyHub #mpChatWrap')
+  await pageTab(a,0).tap()
+  await roomControls(a)
+  await tap(b,'xbBattle')
+  await b.waitForSelector('#mpCreate')
+  assert(await b.isVisible('#mpAvatarBtn')&&await pageTab(b,3).isVisible())
+  assert.equal(await b.inputValue('#mpName'),'Guest')
+  assert(await b.isHidden('#runCreate'))
+  assert.deepEqual(await readSolo(b),guestSolo)
+  console.log('PASS assisted finale, home return, completed host can still help friends, unchanged guest progress')
 }
 async function run(){
   const errors=[],server=relay(errors)

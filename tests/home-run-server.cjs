@@ -643,7 +643,7 @@ async function test(){
   teammate.request('leave')
   await listed([])
   console.log('PASS host-only lobby level changes, stable invitations and roster, signed listing, round and phase checks')
-  assert.equal(published.at(-1).runRules,14)
+  assert.equal(published.at(-1).runRules,15)
   const patrols=[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10]
   const guardians=[0,24,26,28,30,34,36,38,40,42,46,48,50,52,54,60,62,64,68,72,80]
   for(const rules of [9,10,11,12,13,14])for(let level=1;level<=20;level++){
@@ -799,5 +799,280 @@ async function test(){
     for(const p of party.slice(1))p.request('leave')
   }
   console.log('PASS v9–14 all 20 stages, 4 players, gate layout isolation, 10/20/120-star finishes, 8/16/96-star bosses, 160 HP, pursuit and migration')
+
+  const gates={rules:14,starGoal:120,strongBoss:true,clearGates:true}
+  const keys={...gates,sharedKeys:true}
+  for(let level=1;level<=20;level++){
+    const team=['隊長','小白','橘喵','跳跳'].map(connect)
+    const [host,one,two,watch]=team
+    host.request('create',{level,...keys})
+    for(const phone of team.slice(1))phone.request('join',{code:host.latest().code,...keys})
+    host.request('start')
+    for(const phone of team)assert.equal(phone.latest().sharedKeys,true)
+    ready(...team)
+    const round=host.latest().round
+    const key=index=>({round,kind:'key',index})
+    assert.equal(host.latest().seedRound,round)
+    const win={round,points:1000}
+    watch.request('out',{round})
+    watch.request('take',key(0))
+    host.request('take',{...key(0),round:round-1})
+    for(const i of [-1,3,1.5,'1',null])host.request('take',key(i))
+    assert.equal(host.latest('take'),undefined)
+    if(level===1){
+      // The last star is still a real pickup, even if nobody has a key.
+      for(let i=0;i<120;i++){
+        now+=50
+        one.request('take',{round,kind:'star',index:i})
+      }
+      assert.equal(host.latest('take').index,119)
+      assert.equal(host.latest().phase,'play')
+    }
+    host.request('take',key(1))
+    for(const phone of team)assert.equal(phone.latest('take').id,host.latest().me)
+    const received=two.log.length
+    one.request('take',key(1))
+    assert.equal(one.latest('take').id,host.latest().me)
+    assert.equal(two.log.length,received,'duplicate key was broadcast twice')
+    two.request('take',key(0))
+    one.request('win',win)
+    assert.equal(two.latest().phase,'play')
+    host.request('leave')
+    assert.equal(two.latest().host,one.latest().me)
+    assert.equal(two.latest().sharedKeys,true)
+    two.request('take',key(2))
+    for(const phone of [one,two,watch]){
+      assert.equal(phone.latest('take').index,2)
+      assert.equal(phone.latest().phase,'play','third key alone cannot finish')
+    }
+    watch.request('win',win)
+    one.request('win',{...win,points:5001})
+    one.request('win',{...win,round:round-1})
+    one.request('sync')
+    assert.equal(one.latest().phase,'play')
+    assert.deepEqual(one.latest().taken.filter(t=>t.kind==='key'),[
+      {kind:'key',index:1,id:host.latest().me},
+      {kind:'key',index:0,id:two.latest().me},
+      {kind:'key',index:2,id:two.latest().me}
+    ])
+    // A surviving teammate who collected no keys enters the passage.
+    one.request('win',win)
+    two.request('win',win)
+    for(const phone of [one,two,watch]){
+      const result=phone.latest()
+      assert(result.sharedKeys&&result.won&&result.points===1000)
+      assert.equal(result.winner,one.latest().me)
+      assert.equal(result.taken.length,level===1?123:3)
+      assert.equal(phone.log.filter(m=>m.phase==='result').length,1)
+    }
+    one.request('next',{round})
+    ready(one,two,watch)
+    assert.equal(one.latest().seedRound,round+1)
+    two.request('take',key(0))
+    two.request('win',{round:round+1,points:1000})
+    two.request('sync')
+    assert.deepEqual(two.latest().taken,[])
+    assert.equal(two.latest().phase,'play')
+    for(const phone of [one,two,watch])phone.request('leave')
+  }
+  assert.equal(runs.status().length,0)
+  console.log('PASS 20 shared-key stages, optional stars, duplicate claims, host transfer, exit validation and team-wide finish')
+
+  // A single runner's elimination does not rewind anyone else's pickups
+  // or damage. Only a new round after the entire party loses restores them.
+  const retryHost=connect('房主'),retryGuest=connect('隊友')
+  retryHost.request('create',{...keys,level:20})
+  retryGuest.request('join',{...keys,code:retryHost.latest().code})
+  retryHost.request('start')
+  for(const [i,op] of ['next','retry'].entries()){
+    const round=i+1
+    ready(retryHost,retryGuest)
+    if(!i)for(let index=0;index<96;index++){
+      now+=40
+      retryHost.request('take',{round,kind:'star',index})
+    }
+    for(const kind of ['ammo','bonus','key'])retryGuest.request('take',{round,kind,index:0})
+    retryHost.request('kill',{round,index:0})
+    retryGuest.request('hit',{round,index:-1,n:1})
+    retryGuest.request('out',{round})
+    now+=300
+    retryHost.request('sync')
+    const live=retryHost.latest()
+    assert.equal(live.phase,'play')
+    assert.equal(live.taken.length,99)
+    assert.equal(live.bossHP,159)
+    assert.deepEqual(live.out,[retryGuest.latest().me])
+    assert.deepEqual(live.killed,[0])
+    retryHost.request('out',{round})
+    assert.equal(retryHost.latest().phase,'result')
+    assert.equal(retryHost.latest().won,false)
+    retryHost.request(op,{round})
+    for(const phone of [retryHost,retryGuest]){
+      const replay=phone.latest()
+      assert.equal(replay.phase,'loading')
+      assert.equal(replay.round,round+1)
+      assert.equal(replay.action,'retry')
+      assert.equal(replay.seedRound,1,'team retry must preserve star locations')
+      assert.equal(replay.level,20)
+      assert.equal(replay.bossHP,160)
+      assert.deepEqual(replay.out,[])
+      assert.deepEqual(replay.taken,live.taken.filter(t=>t.kind==='star'))
+      assert.deepEqual(replay.killed,[])
+    }
+  }
+  ready(retryHost,retryGuest)
+  for(let index=0;index<3;index++)retryGuest.request('take',{round:3,kind:'key',index})
+  retryGuest.request('win',{round:3,points:1000})
+  assert.equal(retryHost.latest().seedRound,1)
+  retryHost.request('retry',{round:3})
+  assert.equal(retryGuest.latest().seedRound,4,'replay of a won course uses a fresh seed')
+  assert.deepEqual(retryGuest.latest().taken,[])
+  retryHost.request('leave');retryGuest.request('leave')
+  console.log('PASS shared-key team wipe retains stars on the same course with full boss HP, fresh pickups and patrols')
+
+  // A cached client can still join. Re-negotiate only in the lobby or at
+  // the next start, never while another phone is already loading a map.
+  const modern=connect('新版'),second=connect('新版乙'),cached=connect('舊版')
+  modern.request('create',{level:2,listed:true,...keys})
+  const link={code:modern.latest().code,invite:modern.latest().invite}
+  second.request('join',{...link,...keys})
+  const card={...link,hostName:'新版',level:2,rules:14,players:2}
+  await listed([{...card,sharedKeys:true}])
+  cached.request('join',{...link,...gates})
+  assert.equal(second.latest().sharedKeys,undefined)
+  await listed([{...card,players:3}])
+  modern.request('start')
+  cached.request('leave')
+  ready(modern,second)
+  assert.equal(modern.latest().sharedKeys,undefined)
+  second.request('take',{round:1,kind:'key',index:0})
+  assert.equal(modern.latest('take'),undefined)
+  for(let i=0;i<120;i++){
+    now+=20
+    modern.request('take',{round:1,kind:'star',index:i})
+  }
+  assert.equal(second.latest().phase,'result')
+  assert.equal(second.latest().sharedKeys,undefined)
+  modern.request('next',{round:1})
+  assert.equal(second.latest().sharedKeys,true)
+  modern.request('leave');second.request('leave')
+  const oldOwner=connect('舊房主'),newPhone=connect('新玩家')
+  oldOwner.request('create',{level:3,...gates})
+  newPhone.request('join',{code:oldOwner.latest().code,...keys})
+  oldOwner.request('leave')
+  assert.equal(newPhone.latest().sharedKeys,undefined)
+  newPhone.request('leave')
+  assert.equal(runs.status().length,0)
+  console.log('PASS signed listing, mixed-client star fallback, frozen round objective and legacy host compatibility')
+  await listed([])
+
+  const assist={...keys,rules:15,assist:true}
+  const entry={level:7,seed:0,bits:'52'+'0'.repeat(27)+'8',keys:5,boss:true}
+  for(const bad of [undefined,null,{level:0},{level:21},{seed:-1},{seed:4294967296},{seed:1.5},
+    {bits:'1'.repeat(29)},{bits:'1'.repeat(31)},{bits:'g'.repeat(30)},{keys:8},{keys:-1},{boss:1}]){
+    const c=connect('無效進度')
+    c.request('create',{...assist,level:1,entry:bad?{...entry,...bad}:bad})
+    expectError(c,true)
+    assert.equal(c.runner,undefined)
+  }
+  for(const missing of ['sharedKeys','assist','starGoal','strongBoss','clearGates']){
+    const c=connect('缺少支援')
+    c.request('create',{...assist,entry,[missing]:undefined})
+    expectError(c,true)
+  }
+  const classicHost=connect('舊房')
+  classicHost.request('create',{...keys,level:3})
+  const newGuest=connect('援助')
+  newGuest.request('join',{...assist,code:classicHost.latest().code})
+  expectError(newGuest,true)
+  assert.match(newGuest.latest('error').message,/重新整理/)
+  classicHost.request('leave')
+  tick(2100)
+
+  const seeker=connect('求援'),helper=connect('支援')
+  seeker.request('create',{...assist,entry,level:20,listed:true})
+  const {code:assistCode,invite:ticket,me:ownerId}=seeker.latest()
+  const targetRoom={code:assistCode,invite:ticket}
+  for(const oldRequest of [keys,{...keys,rules:15},{...keys,assist:true},{...assist,sharedKeys:false}]){
+    const phone=connect('不相容')
+    phone.request('join',{...oldRequest,...targetRoom})
+    expectError(phone,true)
+    assert.equal(phone.runner,undefined)
+  }
+  helper.request('join',{...assist,...targetRoom,entry:{...entry,level:20,seed:16,keys:7,boss:false}})
+  for(const c of [seeker,helper]){
+    c.request('level',{round:0,level:20})
+    const state=c.latest()
+    assert.equal(state.assist,true)
+    assert.equal(state.ownerId,ownerId)
+    assert.equal(state.seed,0)
+    assert.equal(state.level,entry.level)
+    assert(!state.canChangeLevel)
+    assert(state.sharedKeys)
+    assert.equal(state.bossHP,0)
+  }
+  // The directory exposes the fixed stage, never the save or seat identities.
+  await listed([{...targetRoom,rules:15,assist:true,sharedKeys:true,hostName:'求援',players:2,level:7}])
+  seeker.request('start',{round:0,level:2})
+  ready(seeker,helper)
+  assert.equal(helper.latest().level,7)
+  assert.equal(helper.latest().bossHP,0)
+  const stars=[0,2,5,119].map(index=>({kind:'star',index,id:ownerId}))
+  assert.deepEqual(helper.latest().taken,[...stars,...[0,2].map(index=>({kind:'key',index,id:ownerId}))])
+  helper.request('win',{round:1,points:1000})
+  assert.equal(seeker.latest().phase,'play')
+  helper.request('take',{round:1,kind:'star',index:3})
+  for(const c of [helper,seeker])c.request('out',{round:1})
+  seeker.request('retry',{round:1})
+  ready(seeker,helper)
+  const attempt=helper.latest()
+  assert.equal(attempt.level,7)
+  assert.equal(attempt.seed,0)
+  assert.equal(attempt.bossHP,guardians[7]*2)
+  assert.deepEqual(attempt.taken,[...stars,{kind:'star',index:3,id:attempt.me}])
+  for(let index=0;index<3;index++)seeker.request('take',{kind:'key',index,round:2})
+  helper.request('win',{round:2,points:1000})
+  for(const op of ['next','lobby','level','retry','start'])seeker.request(op,{round:2,level:3})
+  assert.equal(seeker.latest().phase,'result')
+  assert.equal(seeker.latest().winner,attempt.me)
+  assert.equal(seeker.latest().ownerId,ownerId)
+  assert.equal(seeker.latest().level,7)
+  assert.equal(seeker.latest().round,2)
+  assert.equal(seeker.latest().won,true)
+  helper.request('leave');seeker.request('leave')
+  await listed([])
+  console.log('PASS assist version isolation, checkpoint validation, owner-only progress, fixed stage, retry, helper victory and exit')
+
+  for(const phase of ['lobby','loading','play']){
+    const host=connect('我'),guest=connect('好友')
+    host.request('create',{...assist,entry:{...entry,seed:0xffffffff,bits:'f'.repeat(23)+'7'+'0'.repeat(6),boss:false}})
+    guest.request('join',{...assist,code:host.latest().code})
+    const seat=guest.latest()
+    assert.equal(seat.seed,0xffffffff)
+    if(phase!=='lobby')host.request('start')
+    if(phase==='loading'){
+      guest.request('ready',{round:1})
+      runs.tick(now+20001)
+      expectError(host,true)
+    }else{
+      if(phase==='play'){
+        ready(host,guest)
+        const hit={round:1,index:-1,n:1}
+        guest.request('hit',hit)
+        assert(!host.latest('hit'),'keys must not count towards 96 stars')
+        guest.request('take',{round:1,kind:'star',index:95})
+        guest.request('hit',hit)
+        assert.equal(host.latest('hit').hp,guardians[7]*2-1)
+      }
+      host.request('leave')
+    }
+    expectError(guest,true)
+    assert.equal(guest.runner,null)
+    assert(!runs.has(seat.code))
+    assert(guest.log.filter(m=>m.type==='room').every(m=>m.ownerId===seat.ownerId&&m.host!==seat.me))
+    tick(2100)
+  }
+  assert.equal(runs.status().length,0)
+  console.log('PASS owner loss closes the assist in lobby, during loading timeout and in play without transferring save ownership')
 }
 test().catch(err=>{console.error(err);process.exitCode=1})

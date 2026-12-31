@@ -354,6 +354,8 @@ async function main() {
     const checkRoomLobby=async()=>{
       assert.equal(await fresh.getAttribute(".homeGrid","data-view"),"0");
       assert(await fresh.isVisible(tab(0))&&await fresh.isHidden(tab(1)));
+      assert.match(await fresh.innerText(tab(0)),/房間/);
+      assert(await fresh.isHidden("#battleDraw"));
       assert(await fresh.isVisible("#mpCreate"));
     };
     await launch("#xbBattle","menuBattleFun");
@@ -416,14 +418,16 @@ async function main() {
     await expectVoice(tab(1),"menuSolo");
     assert(await fresh.isHidden(tab(2)));
     await launch("#xbCoop","menuMultiFun");
-    await expectVoice(tab(2),"menuMaps");
-    // Adventure uses numbered courses rather than station IDs. Selecting a
-    // course also changes the visible tab; its name must still be heard once.
-    await expectVoice('#runMapList [data-course="19"]',"menuMap_mugen");
-    await expectVoice("#runStage","menuMapsFun");
-    await expectVoice('#runStagePicker [data-course="7"]',"menuMap_taipei");
-    assert.equal(await fresh.getAttribute("#runStage","value"),"7");
-    console.log("PASS 20 offline map names, browsing, shuffle, rapid picks and adventure courses");
+    assert.match(await fresh.innerText(tab(0)),/房間/);
+    await expectVoice('#runHeroCards [data-hero="1"]',"menuCat");
+    assert(await fresh.isHidden("#runStudio"));
+    assert.match(await fresh.innerText("#runHeroSkill"),/補給/);
+    await expectVoice('#runHeroCards [data-hero="2"]',"menuJump");
+    assert(await fresh.isHidden("#runStudio"));
+    assert.match(await fresh.innerText("#runHeroSkill"),/三段跳/);
+    assert(await fresh.isHidden(tab(2)));
+    assert.equal(await fresh.locator('#runStagePicker, #runCatalog, button#runStage').count(),0);
+    console.log("PASS 20 offline map names, browsing, shuffle, rapid picks and fixed co-op progress");
     await expectVoice(tab(3),"menuRecordsFun");
     await expectVoice("#mpEmojiBtn","menuEmoji");
     await expectVoice(tab(0),"menuMulti");

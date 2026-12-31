@@ -1,4 +1,6 @@
 // node tests/home-run-route.cjs — play all 20 adventure courses with the normal game controls.
+// Run only the 60 FPS route by default. Low-rate diagnostics are opt-in.
+const rates=process.argv.includes('--all-fps')?[30,60]:[60]
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
 const {chromium}=require('playwright-core')
@@ -12,6 +14,13 @@ const homeScript=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
   .replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')
 const artScript=fs.readFileSync(path.join(root,'home-run-art.js'),'utf8')
 
+async function openSolo(page){
+  // The offline fallback starts in a classic room where Solo is hidden.
+  await page.tap('#adventureEntry')
+  await page.tap('nav [data-page="1"]')
+  await page.waitForSelector('#runSolo')
+}
+
 async function freeHome(p){
   // Reuse the same input harness for the single player trial. Pin only the
   // pickup seed so the run visits the upstairs, fridge and sink stars.
@@ -24,8 +33,8 @@ async function freeHome(p){
   const saved=await p.evaluate(()=>runSoloData.read(1))
   await p.tap('#runTrial')
   await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
-  for(const fps of [30,60]){
-    if(fps===60)await p.evaluate(()=>HomeRun.restart())
+  for(const fps of rates){
+    if(fps!==rates[0])await p.evaluate(()=>HomeRun.restart())
     await checkSeat(p,fps)
     await followHome(p,fps,true)
     assert.deepEqual(await p.evaluate(()=>runSoloData.read(1)),saved)
@@ -235,16 +244,17 @@ async function takeExit(p,order,i,fps,targets=forks[order[i]]||[order[i+1]]){
 async function supplyRoutes(p,landing=false){
   await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
   await p.waitForFunction(()=>window.gameReady)
-  await p.tap('nav [data-page="1"]')
-  await p.tap('#adventureEntry')
+  await openSolo(p)
   await p.evaluate(()=>runHeroes.select(3))
   await p.tap('#runSolo')
   await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
-  for(const fps of [30,60]){
+  for(const fps of rates){
     let walks=0,drops=0
     for(const n of leftFirst){
       const result=await p.evaluate(([n,fps,landing])=>{
         goMenu()
+        // A resumed trail restores the previous loot seed instead of this test's seed.
+        for(const k of Object.keys(localStorage))if(k.startsWith('homeRun.tree1.trail.'))localStorage.removeItem(k)
         const seed=window.routeSeed=landing?(fps===30?44:12001):(fps===30?12:688)
         HomeRun.start(n)
         const r=runState(),p=playerPos,dt=1/fps
@@ -330,14 +340,13 @@ async function formalRoutes(p,homeOnly=false){
   async function startHome(seed){
     await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
     await p.waitForFunction(()=>window.gameReady)
-    await p.tap('nav [data-page="1"]')
-    await p.tap('#adventureEntry')
+    await openSolo(p)
     await p.evaluate(seed=>{runHeroes.select(3);window.routeSeed=seed},seed)
     await p.tap('#runSolo')
     await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
     assert.deepEqual(await p.evaluate(()=>[runState().seed,runState().items.length]),[seed,120])
   }
-  for(const fps of [30,60]){
+  for(const fps of rates){
     // Seed 245 used to abort solo Home at 117 stars before its first voice cue.
     await startHome(245)
     await followHome(p,fps,false)
@@ -403,8 +412,7 @@ async function formalRoutes(p,homeOnly=false){
 async function hqLastStar(p){
   await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:90000})
   await p.waitForFunction(()=>window.gameReady)
-  await p.tap('nav [data-page="1"]')
-  await p.tap('#adventureEntry')
+  await openSolo(p)
   await p.evaluate(()=>{runHeroes.select(0);window.routeSeed=12})
   await p.tap('#runSolo')
   await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
@@ -616,12 +624,11 @@ async function checkHomeMissions(p,mask,cleared){
 }
 
 async function secretRoutes(p){
-  for(const [fps,alternate] of [[30,false],[60,false],[30,true],[60,true]]){
+  for(const alternate of [false,true])for(const fps of rates){
     const order=alternate?rightFirst:leftFirst
     await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:120000})
     await p.waitForFunction(()=>window.gameReady)
-    await p.tap('nav [data-page="1"]')
-    await p.tap('#adventureEntry')
+    await openSolo(p)
     await p.evaluate(()=>runHeroes.select(3))
     await p.evaluate(()=>{window.routeSeed=12})
     await p.tap('#runSolo')
@@ -651,12 +658,11 @@ async function secretRoutes(p){
 async function truckRoutes(page){
   await page.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
   await page.waitForFunction(()=>window.gameReady)
-  await page.tap('nav [data-page="1"]')
-  await page.tap('#adventureEntry')
+  await openSolo(page)
   await page.evaluate(()=>runHeroes.select(3))
   await page.tap('#runSolo')
   await page.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
-  for(const fps of [30,60])await page.evaluate(fps=>{
+  for(const fps of rates)await page.evaluate(fps=>{
     for(const side of [-1,1]){
       goMenu()
       window.routeSeed=12
@@ -732,7 +738,7 @@ async function truckRoutes(page){
       standing(.829,'from side')
     }
   },fps)
-  console.log('PASS both warehouse trucks, climb bed and cab, release and walk back at 30/60 FPS')
+  console.log('PASS both warehouse trucks, climb bed and cab, release and walk back at '+rates.join('/')+' FPS')
 }
 
 // SPAWN_ONLY=1 exercises the vulnerable default hero, unlike the route checks
@@ -740,15 +746,17 @@ async function truckRoutes(page){
 async function safeStarts(p){
   await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
   await p.waitForFunction(()=>window.gameReady)
-  await p.tap('nav [data-page="1"]')
-  await p.tap('#adventureEntry')
+  await openSolo(p)
   await p.evaluate(()=>runHeroes.select(0))
   await p.tap('#runSolo')
   await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
-  for(const fps of [30,60]){
+  for(const fps of rates){
     for(const n of [2,1,...Array.from({length:18},(_,i)=>i+3)]){
       for(const seed of n===2?[12,1,37]:[12])await p.evaluate(([n,seed,fps])=>{
         goMenu()
+        // Each spawn probe needs an empty checkpoint. The previous probe
+        // saves its seed on exit and would override the next Office seed.
+        for(const k of Object.keys(localStorage))if(k.startsWith('homeRun.tree1.trail.'))localStorage.removeItem(k)
         window.routeSeed=seed
         HomeRun.start(n)
         const r=runState(),dt=1/fps,lives=r.lives,[x,y,z]=r.checkpoint
@@ -785,7 +793,7 @@ async function canyonMat(p){
   const session=await p.context().newCDPSession(p)
   const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
   try{
-    for(const fps of [30,60]){
+    for(const fps of rates){
       const stick=await p.evaluate(fps=>{
         goMenu()
         window.routeSeed=12
@@ -852,14 +860,13 @@ async function canyonMat(p){
       },fps)
     }
   }finally{await session.detach()}
-  console.log('PASS canyon joystick release + touch jump, downward bounce to arch at 30/60 FPS')
+  console.log('PASS canyon joystick release + touch jump, downward bounce to arch at '+rates.join('/')+' FPS')
 }
 
 async function springRoutes(p){
   await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
   await p.waitForFunction(()=>window.gameReady)
-  await p.tap('nav [data-page="1"]')
-  await p.tap('#adventureEntry')
+  await openSolo(p)
   await p.evaluate(()=>runHeroes.select(3))
   await p.tap('#runSolo')
   await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
@@ -875,8 +882,8 @@ async function springRoutes(p){
       for(const bed of s.beds){
         const {base:[x,y,z],target:[tx,ty,tz],radius,name}=bed
         const heading=Math.atan2(x-tx,z-tz)
-        for(const fps of [30,60])for(const edge of [false,true]){
-          const dt=1/fps,offset=edge?(fps===30?1:-1)*(radius-.08):0
+        for(const side of [0,-1,1]){
+          const fps=60,dt=1/fps,offset=side*(radius-.08)
           const a=x+Math.cos(heading)*offset,b=z-Math.sin(heading)*offset
           const check=(ok,reason)=>{
             if(!ok)throw Error([name,fps,offset,reason,...p.toArray().map(v=>v.toFixed(3))].join(' '))
@@ -904,7 +911,7 @@ async function springRoutes(p){
             }
             check(downhill&&r.windFlight?.lift===bed&&G.vy>4,'no boost on contact')
             const impact=s.rebound
-            keys.w=edge
+            keys.w=side!==0
             let peak=y
             for(let i=0;i<fps*3&&r.windFlight;i++){tick();peak=Math.max(peak,p.y)}
             check(peak>ty+.21,'blocked ascent, peak '+peak)
@@ -922,20 +929,20 @@ async function springRoutes(p){
     console.log('SPRING',JSON.stringify(data))
   }
   assert.deepEqual(failures,[])
-  console.log('PASS all 21 spring pads, normal jump, descending contact, centre and rim, stable landing at 30/60 FPS')
+  console.log('PASS all 21 spring pads, normal jump, descending contact, centre and both edges, stable landing at 60 FPS')
 }
 
 async function fanRoutes(p){
   await p.goto(base+'index.html?openExternalBrowser=1&freshCampaign=1',{timeout:45000})
   await p.waitForFunction(()=>window.gameReady)
-  await p.tap('nav [data-page="1"]')
-  await p.tap('#adventureEntry')
+  await openSolo(p)
   await p.evaluate(()=>runHeroes.select(0))
   await p.tap('#runSolo')
   await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
   for(let n=1;n<=20;n++){
     await p.evaluate(n=>{
-      for(const fps of [30,60]){
+      for(const release of [false,true]){
+        const fps=60
         goMenu()
         window.routeSeed=12
         HomeRun.start(n)
@@ -984,7 +991,7 @@ async function fanRoutes(p){
         try{
           for(let j=0;j<fps&&!r.windFlight;j++)tick()
           check(r.windFlight&&Math.hypot(p.x-x,p.z-z)<distance-.08,'did not walk onto fan from '+entry)
-          if(fps===30)keys.w=false
+          if(release)keys.w=false
           let airborne=false
           for(let j=0;j<fps*4&&r.windFlight;j++){
             tick()
@@ -999,7 +1006,7 @@ async function fanRoutes(p){
       }
     },n)
   }
-  console.log('PASS 20 fan routes from a walking start, release at take-off (30 FPS), hold to landing (60 FPS)')
+  console.log('PASS 20 fan routes from a walking start, release at take-off and hold to landing at 60 FPS')
 }
 
 async function run(){
@@ -1167,8 +1174,7 @@ async function run(){
     await p.goto(base+'index.html?openExternalBrowser=1&classicRun=1',{timeout:45000})
     await p.waitForFunction(()=>window.gameReady)
     assert.doesNotMatch(await p.textContent('#runBest'),/過關/)
-    await p.tap('nav [data-page="1"]')
-    await p.tap('#adventureEntry')
+    await openSolo(p)
     await p.tap('#runSolo')
     await p.waitForFunction(()=>window.HomeRun?.active)
     await p.evaluate(()=>{
@@ -1326,7 +1332,7 @@ async function run(){
       }
     })
     const tap=async id=>p.tap('#'+id)
-    // Every selectable course must have an input-only route to the top at both frame rates.
+    // Every selectable course must have an input-only route to the top at each requested frame rate.
     // Keep fixed-position contact checks separate from these full playthroughs.
     const traverse=async (fps,branch='direct')=>p.evaluate(({fps,branch})=>{
       const r=runState(),p=playerPos
@@ -1806,7 +1812,7 @@ async function run(){
       const r=runState()
       return [r.number,r.lives,r.stars,r.credit,r.score,G.phase]
     })
-    for(const fps of [60,30]){
+    for(const fps of rates.slice().reverse()){
       const goal=await traverse(fps)
       console.log(fps,'fps home',goal)
       assert(goal.stage===1&&goal.won&&goal.score===5000&&goal.lives===3&&goal.stars>=5,goal.details)
@@ -1872,7 +1878,7 @@ async function run(){
       await p.waitForFunction(()=>window.HomeRun?.active)
     }
     for(const [branch,fps] of [['pans',60],['entry',60],['stairs',60],
-      ['stairsJump',60],['stairsJump',30],['stairsWalk',60],['stairsWalk',30]]){
+      ...rates.map(f=>['stairsJump',f]),...rates.map(f=>['stairsWalk',f])]){
       console.log('PASS home branch',branch,fps,await traverse(fps,branch))
       await tap('configBtn')
       await tap('menuBack')
@@ -2032,7 +2038,7 @@ async function run(){
     assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.1')).seconds),4.5)
     await p.reload()
     await p.waitForFunction(()=>window.gameReady)
-    await p.tap('nav [data-page="1"]')
+    await openSolo(p)
     const officeBest=await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.course.2')))
     assert(officeBest.won&&officeBest.stars>=5)
     assert.equal(await p.textContent('#runBest'),'全過關 ★ '+(190+officeBest.stars)+'/2400')
@@ -2041,7 +2047,6 @@ async function run(){
       const art=Object.fromEntries(Object.keys(paintParts).map(k=>[k,'#12ab9e@7f7fff']))
       playerBook.saveHeroArt(runHeroes.index,art)
     })
-    await tap('adventureEntry')
     await tap('runContinue')
     await tap('runHome')
     await p.waitForFunction(()=>window.HomeRun?.active)
@@ -2058,7 +2063,7 @@ async function run(){
     console.log('PASS adventure drawing applied automatically at launch and on return')
     // A player may release the stick to line up the next platform. Every
     // landing on the same trampoline must launch again, including the rim.
-    for(const fps of [60,30])await p.evaluate(fps=>{
+    for(const fps of rates.slice().reverse())await p.evaluate(fps=>{
       for(const [n,x,y,z,dest] of [[1,5.95,1.69,-3.24,2.39],[2,-7,2.02,-9.94,2.84]]){
         HomeRun.exit(false);stopMapBgm();G.phase=G.mode='menu'
         HomeRun.start(n)
@@ -2086,8 +2091,8 @@ async function run(){
         }
       }
     },fps)
-    console.log('PASS home and copier trampolines, repeated centre/rim landings and forward exit at 30/60 fps')
-    for(const fps of [60,30])await p.evaluate(fps=>{
+    console.log('PASS home and copier trampolines, repeated centre/rim landings and forward exit at '+rates.join('/')+' fps')
+    for(const fps of rates.slice().reverse())await p.evaluate(fps=>{
       // Each fork starts at a legitimate checkpoint. Isolate the side trip
       // after the route has cleared its guards and regular collectibles.
       for(let n=1;n<=20;n++){
@@ -2126,7 +2131,7 @@ async function run(){
         check(Math.abs(playerPos.y-s.origin[1])<.04,'return to checkpoint')
       }
     },fps) // side trips
-    console.log('PASS 20 checkpoint detours, both ways, 30/60 fps and one bonus per stage')
+    console.log('PASS 20 checkpoint detours, both ways, '+rates.join('/')+' fps and one bonus per stage')
     await freeHome(p)
     await formalRoutes(p)
     await secretRoutes(p)

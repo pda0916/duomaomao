@@ -229,7 +229,7 @@ await game('hide')
 assert(!await p.isVisible('#adventureMine'))
 assert(!await p.isVisible('#adventureList'))
 assert.equal(await p.evaluate(()=>ranks.board),'hide')
-assert.equal(await p.innerText('#rankTitle'),'多人累計排行榜')
+assert.equal(await p.innerText('#rankTitle'),'累計戰績排行榜')
 await p.evaluate(()=>{
   renderRanks({kind:'hide',page:0,total:4,rows:['小白','湯圓','小傑','阿明'].map((name,i)=>({name,rank:i+1,count:30-i*6}))})
   $('rankPanel').scrollIntoView({block:'start'})

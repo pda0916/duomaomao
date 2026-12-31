@@ -60,6 +60,25 @@ async function checkHouse(p){
     HomeRun.restart();framesFor(2)
     check(runState().house.count===0&&!runState().house.rewarded&&!r.root.parent,'fresh replay')
     check(player.group.getObjectsByProperty('name','runPowerGear').length===1,'duplicate gear')
+    // Place one stationary walker in the open start lane. The extra five
+    // centimetres belong only to the descending foot, not side damage.
+    const fresh=runState(),walker=fresh.foes.find(f=>!f.scout)
+    for(const f of fresh.foes)f.obj.visible=f===walker
+    const [x,y,z]=fresh.checkpoint
+    function contact(distance,feet){
+      Object.assign(walker,{x:x+distance,y,z,range:0})
+      walker.anchor.set(x+distance,y,z)
+      playerPos.set(x,y+feet,z);player.group.position.copy(playerPos)
+      G.climb=G.airJump=false;G.grounded=!feet;G.vy=feet?-1:0
+      fresh.prevY=playerPos.y;fresh.floor=y;fresh.immunity=0
+      framesFor(1)
+    }
+    contact(.35,0)
+    check(!fresh.loss&&walker.obj.visible,'expanded side damage')
+    contact(.36,.53)
+    check(!fresh.loss&&walker.obj.visible&&!fresh.stomps,'stomp too far')
+    contact(.35,.53)
+    check(!fresh.loss&&!walker.obj.visible&&fresh.stomps===1&&G.vy>0,'missed near-edge stomp')
   })
   console.log('PASS Home rug, updraft, jump and spring, camera, keys, round trip, local power gear and cleanup')
 }
@@ -271,35 +290,47 @@ async function checkBranches(p,shot){
     if(!r.seekingKeys||!r.trail.visible||guide.left<life.right||!ctl.keys[r.keyTarget].obj.visible)
       throw Error("key guide "+[r.keyTarget,guide.left,life.right])
     const set=v=>{
+      const r=runState()
       playerPos.fromArray(v);G.grounded=true;G.vy=moveVel.x=moveVel.z=0
       r.prevY=r.floor=v[1];r.airTime=0;r.immunity=4;framesFor(5)
     }
     window.standOn=v=>set(v)
     set([-4.3,0,-3.92]);HomeRun.resolvePickup('star',6,true)
-    // Don't let a supply at the ghost's feet grant a life, prevent contact,
-    // or start a magnet that collects new stars at the respawn point.
-    // Stars themselves remain active on the contact frame.
-    r.chest.visible=false
-    for(const supply of r.pickups)supply.obj.visible=false
+    for(const [i] of r.pickups.entries())HomeRun.resolvePickup('ammo',i,true)
+    HomeRun.resolvePickup('bonus',0,true)
+    HomeRun.resolveBoss(r.boss.max-4)
     const old=r.stars
-    r.lives=1;r.immunity=r.shieldUntil=r.magnetUntil=r.freezeUntil=0
-    for(let i=0;i<30&&!r.loss;i++){
-      const ghost=r.foes[0].obj.position
-      playerPos.copy(ghost);playerPos.y-=.12
-      G.grounded=true;G.vy=0;r.prevY=playerPos.y;framesFor(1)
+    const hit=()=>{
+      r.immunity=r.shieldUntil=r.magnetUntil=r.freezeUntil=0
+      for(let i=0;i<30&&!r.loss;i++){
+        const ghost=r.foes[0].obj.position
+        playerPos.copy(ghost);playerPos.y-=.12
+        G.grounded=true;G.vy=0;r.prevY=playerPos.y;framesFor(1)
+      }
+      const stars=r.stars
+      if(stars<old||!r.loss)throw Error('failed ghost contact')
+      framesFor(100)
+      return stars
     }
-    const atContact=r.stars
-    if(atContact<old||!r.loss)throw Error('failed ghost contact')
-    framesFor(100)
+    r.lives=2
+    hit()
+    if(r.lives!==1||G.phase!=='play'||!r.treasure||r.boss.hp!==r.boss.max-4||ctl.count!==1||
+       r.pickups.some(q=>!q.taken||q.obj.visible))throw Error('ordinary respawn lost progress')
+    const atContact=hit(),saved=runSoloData.trail(1)
+    if(saved.keys||saved.boss||saved.pos||saved.stock.used||saved.stock.treasure||saved.stock.lives!==3||
+       runSoloData.starCount(saved)!==atContact)throw Error('invalid retry save')
     return [G.phase,G.won,ctl.count,atContact,r.stars,$("btnAgain").textContent]
   })
-  assert.deepEqual(state,['end',false,1,state[3],state[3],'繼續本關'])
+  assert.deepEqual(state,['end',false,1,state[3],state[3],'重玩本關'])
   await p.tap('#btnAgain')
   await p.evaluate(stars=>{
     framesFor(3)
     const r=runState()
-    if(r.loss||r.fallen||G.phase!=='play'||!player.group.visible||r.lives!==3||r.stars!==stars||r.journey.count!==1)throw Error('revive')
-    standOn([.46,.669,-5.8]);standOn([-4.3,0,5.1])
+    if(r.number!==1||r.loss||r.fallen||G.phase!=='play'||!player.group.visible||r.lives!==3||
+       r.stars!==stars||!r.items[6].taken||r.journey.count!==0||r.journey.keys.some(k=>!k.obj.visible)||
+       r.boss.hp!==r.boss.max||r.treasure||!r.chest.visible||r.pickups.some(q=>q.taken||!q.obj.visible)||
+       HomeRun.canFly||playerPos.distanceTo(new THREE.Vector3(...r.checkpoint))>.05)throw Error('same-stage retry')
+    standOn([-4.3,0,-3.92]);standOn([.46,.669,-5.8]);standOn([-4.3,0,5.1])
     if(!$('starGuide').querySelector("b").textContent.startsWith('密道'))throw Error("route to gate")
     standOn(r.journey.gates[0]);framesFor(55)
   },state[3])
@@ -429,7 +460,7 @@ async function checkBranches(p,shot){
   assert.equal(await p.getAttribute(node(2),'data-state'),'available')
   assert.equal(await p.getAttribute(node(3),'data-state'),'available')
   await p.setViewportSize({width:390,height:844})
-  console.log('PASS 320×510 touch, hidden legacy data, tree, key guide, zero-life continue, office and rainforest missions, reward, picker and replay')
+  console.log('PASS 320×510 touch, hidden legacy data, tree, key guide, ordinary respawn, zero-life boss/item reset, office and rainforest missions, reward, picker and replay')
 }
 
 async function run(){

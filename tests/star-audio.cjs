@@ -40,7 +40,7 @@ async function examine(){
     obj[key]=old
   }
   // The first hit works before decoding the coin layer.
-  check(play(1)&&starts.length===1,"no cold-start pickup")
+  check(play(1)&&starts.length===2&&starts[1]-starts[0]>=.06,"missing second bell strike")
   await loaded
   d.reset()
   check(d.cue("star",.5),"legacy star cue")
@@ -56,7 +56,7 @@ async function examine(){
     await ctx.resume()
   }
   await stops.at(-1)
-  check(hits[0]===1&&hits[4]===2&&hits[9]===3&&hits[19]===3&&hits[119]===4,
+  check(hits[0]===2&&hits[4]===3&&hits[9]===4&&hits[19]===4&&hits[119]===5,
     "missing streak, coin, life or full-set accent")
   clock=.2+120*.155
   const before=starts.length
@@ -71,7 +71,10 @@ async function examine(){
   check(peak>.05&&peak<.65,"unexpected peak "+peak)
   check(Math.max(...rates)<2100&&varying>30,"shrill or repetitive")
   check(max<=14&&coins>0,"unbounded voices or no coin layer")
-  return {hits:hits.length,burst,peak:peak.toFixed(3),max,coins,varying}
+  const first=output.getChannelData(0).subarray(9600,16800)
+  const rms=Math.sqrt(first.reduce((s,v)=>s+v*v,0)/first.length)
+  check(rms>.032,"ordinary star too quiet "+rms)
+  return {hits:hits.length,burst,peak:peak.toFixed(3),max,coins,varying,rms:rms.toFixed(4)}
 }
 
 async function run(){

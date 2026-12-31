@@ -7,6 +7,7 @@
   const starsPerLife=20,rainStars=20,roundsPerRefill=30,waterRefill=60;
   const bossAt=r=>r.team?Math.floor(r.goal*.8):16;
   const pickupReach=.56,sofaSeat=onItem("windowseat",0,.669,.28);
+  const ghostContact=.305,stompReach=ghostContact+.05;
   const starReach=r=>r.heroIndex===0 ? .9 : pickupReach;
   const ammoReward="子彈 +"+roundsPerRefill+" 發";
   const poleHeight=3.6,maxFlagScore=5000,scorePerLife=10000;
@@ -28,6 +29,7 @@
       // Quick reactions expire with the action. Never queue them behind instructions.
       const reaction=reactions.has(id);
       if(reaction&&channel.current)return;
+      if(r.sharedKeys&&id==="key2"&&channel.current?.id==="key1")stop();
       // Never play a delayed request for missing relics after the portal opens.
       if(id==="portal"&&(channel.current?.id==="findKeys"||channel.pending?.id==="findKeys")){
         if(channel.current?.id==="findKeys")stop();
@@ -46,7 +48,7 @@
       if(channel.current){
         if(priority>=4||priority>channel.current.priority&&priority>=3)stop();
         else{
-          if((channel.current.priority<4||priority===3&&r.branch&&channel.current.priority===4)&&(!channel.pending||priority>=channel.pending.priority))channel.pending=cue;
+          if((channel.current.priority<4||priority===3&&r.gateRun&&channel.current.priority===4)&&(!channel.pending||priority>=channel.pending.priority))channel.pending=cue;
           return;
         }
       }
@@ -119,13 +121,16 @@
       return;
     }
     if(level.explore){
-      box.innerHTML='<div class="gameBrief"><b>'+level.name+(level.branch?' · 密道探險</b><br>找齊「'+level.journey.token+'」× 3，站穩在光圈內即可過關。':' · 自由尋星</b><br>不限時，找齊 '+level.goal+' 顆星就過關。')+'點上方按鈕可以開關路線。滑動轉身，連跳或貼牆按「爬」。'+
+      const goal=level.sharedKeys?' · 合作密道</b><br>全隊分頭找齊 3 把鑰匙，任一隊員站穩在密道光圈內，全隊一起過關。':
+        level.branch?' · 密道探險</b><br>找齊「'+level.journey.token+'」× 3，站穩在光圈內即可過關。':
+        ' · 自由尋星</b><br>不限時，找齊 '+level.goal+' 顆星就過關。';
+      box.innerHTML='<div class="gameBrief"><b>'+level.name+goal+'點上方按鈕可以開關路線。滑動轉身，連跳或貼牆按「爬」。'+
         adventureHelp(level)+
-        (level.team?'<br>全隊分頭找星，收集進度共用。水槍和道具先撿先得。':'')+
+        (level.sharedKeys?'<br>星星也全隊共用，不必集滿。水槍和道具先撿先得。':level.team?'<br>全隊分頭找星，收集進度共用。水槍和道具先撿先得。':'')+
         '<br>遇到幽靈可以繞開、踩掉或射擊。'+(level.heroIndex===3?'星寶被撞不扣命。':'被撞會少一條命，重生保留星星。')+
         (level.preview?'試玩不影響正式進度。':'<br>每把水槍補 '+waterRefill+' 發，剩彈可帶到下一關。撿到翅膀後連按跳躍飛行，拿到時鐘可暫停幽靈。')+
         '<br>吸星範圍 '+starReach(level)+' 公尺，飛行 '+powerSeconds(level,"wings")+' 秒。沿路連吃星星，音效會跟著變化。每 '+starsPerLife+' 顆加 1 命，進度可帶到下一關。'+
-        '<br>收集 '+bossAt(level)+' 星會引來'+level.boss.name+'（'+level.boss.max+' 滴血）。看到「'+level.boss.spec.move+'」就'+dodgeHints[level.boss.spec.kind]+'。飛撲時離開紅圈，翻滾時往兩旁閃，光波靠近時跳起來。魔王現身時可無限補射，擊敗加 1 命。'+(level.branch?'也可繞開魔王去走密道。':'也能直接收齊剩下的星星。')+'</div>';
+        '<br>收集 '+bossAt(level)+' 星會引來'+level.boss.name+'（'+level.boss.max+' 滴血）。看到「'+level.boss.spec.move+'」就'+dodgeHints[level.boss.spec.kind]+'。飛撲時離開紅圈，翻滾時往兩旁閃，光波靠近時跳起來。魔王現身時可無限補射，擊敗加 1 命。'+(level.gateRun?'也可繞開魔王去走密道。':'也能直接收齊剩下的星星。')+'</div>';
       return;
     }
     if(level.trial){
@@ -1598,6 +1603,7 @@
   }
   function resolveBoss(hp){
     const r=level,b=r?.boss;
+    if(r?.assist&&r.team.room?.phase==="loading"&&b&&hp===0){b.hp=0;return}
     if(r?.explore)return RoamGhosts.damage(r,hp);
     if(!b||!Number.isInteger(hp)||hp<0||hp>=b.hp)return;
     b.hp=hp;
@@ -2726,7 +2732,8 @@
         b.active=b.obj.visible=b.marker.visible=false;
         stopCast(b);
         // The guardian and the three-key portal are independent achievements.
-        if(r.branch&&read(r.number).bossDefeated!==true)save({bossDefeated:true},r.number);
+        if((r.branch||r.assistOwner&&r.resume?.name===runSoloData.name)&&read(r.number).bossDefeated!==true)
+          save({bossDefeated:true},r.number);
         grantPower(r,"life");
         voice.say("defeat");
         burst(b.obj.position.clone(),gold,32,1.65);pulse(r,b.obj.position,0xffd43e);
@@ -2882,9 +2889,12 @@
           else patrol(r,f,t,dt,players);
         }
         const p=f.obj.position;
-        if(r.waiting||f.faded||flat(playerPos,p)>.305||playerPos.y+BODY_HEIGHT<p.y+.04||
-            playerPos.y>p.y+.59||!exposed(p,playerPos))continue;
-        if(!G.climb&&G.vy<=0&&r.prevY>=p.y+.43){
+        if(r.waiting||f.faded||playerPos.y+BODY_HEIGHT<p.y+.04||playerPos.y>p.y+.59)continue;
+        // Give descending feet a little more reach without increasing the
+        // distance at which walking into a ghost costs a life.
+        const stomp=!G.climb&&G.vy<=0&&r.prevY>=p.y+.43;
+        if(flat(playerPos,p)>(stomp?stompReach:ghostContact)||!exposed(p,playerPos))continue;
+        if(stomp){
           f.obj.visible=false;r.stomps++;r.team?.kill(f.index);
           voice.say("stomp");
           G.vy=3.18;G.airJump=true;G.grounded=false;
@@ -3034,8 +3044,9 @@
     const trailBaseGap=2;
     // The TV drawer and fridge have larger interaction areas than a relic.
     const margins=relics.map((_,i)=>r.boosted?trailBaseGap+(r.number===1?[1.01,.58,.78][i]:.58):1.81);
-    // Include all co-op seats, including alternate spots beside a wall.
-    const spawnGap=r.boosted?trailBaseGap+(r.team?1.1:.18):1.12;
+    // Assistance preserves the solo star IDs. Older, standalone team
+    // courses use their own wider margin around the party's seats.
+    const spawnGap=r.boosted?trailBaseGap+(r.team&&!r.assist?1.1:.18):1.12;
     // Both ends can end the run. Keep all collectible trails clear of their
     // rings and the automatic shortcuts, including the original 20 stars.
     const gates=r.clearGates?stops.slice(3,5).concat(r.doors||[]):[];
@@ -3333,7 +3344,7 @@
     btn.classList.remove("guideReady");
     r.remindAt=enabled?Infinity:r.time+15;
     btn.setAttribute("aria-pressed",String(enabled));
-    btn.querySelector("small").textContent=enabled?(r.branch&&r.journey?.count===3?"隱藏路線":r.branch?"關閉":"關閉提示"):"顯示路線";
+    btn.querySelector("small").textContent=enabled?(r.gateRun&&r.journey?.count===3?"隱藏路線":r.gateRun?"關閉":"關閉提示"):"顯示路線";
     btn.setAttribute("aria-label",(enabled?"關閉":"顯示")+(r.seekingKeys?"密道":"星星")+"路線");
     r.trail.visible=enabled;
     r.nextRoute=0;
@@ -3344,14 +3355,18 @@
   };
   function keyGuide(r){
     const btn=$("gateGuide"),count=r.journey.count;
-    btn.querySelector("b").textContent=count===3?"密道":count+"/3";
+    const progress="全隊 "+count+"/3\n"+(count===3?"密道開啟":"還缺 "+(3-count)+" 把");
+    btn.classList.toggle("teamKeys",r.sharedKeys);
+    btn.querySelector("b").textContent=r.sharedKeys?progress:count===3?"密道":count+"/3";
     btn.setAttribute("aria-pressed",String(!!r.seekingKeys));
-    btn.setAttribute("aria-label",r.seekingKeys&&r.stars<r.goal?"切換至星星路線":count===3?"指引前往密道":"尋找"+r.journey.token+"，已收集 "+count+" / 3");
+    const action=r.seekingKeys&&r.stars<r.goal?"切換至星星路線":count===3?"指引前往密道":
+      "尋找"+r.journey.token+(r.sharedKeys?"":"，已收集 "+count+" / 3");
+    btn.setAttribute("aria-label",r.sharedKeys?"鑰匙"+progress+"，"+action:action);
     r.nextRoute=0;
   }
   $("gateGuide").onclick=()=>{
     const r=level;
-    if(!r?.branch||G.phase!=="play"||r.loss)return;
+    if(!r?.gateRun||G.phase!=="play"||r.loss||r.waiting)return;
     r.seekingKeys=r.stars===r.goal||!r.seekingKeys;
     keyGuide(r);setGuide(r,true);
     tip(!r.seekingKeys?"跟著箭頭找星星":r.journey.count===3?"跟著箭頭前往密道":"跟著箭頭找"+r.journey.token+(r.stars<r.goal?"，再點鑰匙切回尋星":""),1.8);
@@ -3831,21 +3846,21 @@
       const gate=state.gates.findIndex(([x,y,z])=>Math.abs(p.y-y)<.09&&Math.hypot(p.x-x,p.z-z)<.395);
       if(state.count!==3)return;
       if(gate<0||G.climb||!G.grounded){inside=-1;reminded=false;show(t,-1,0);return}
-      if(r.branch&&r.trail.visible&&!r.seekingKeys&&r.stars<r.goal){
+      if(r.gateRun&&r.trail.visible&&!r.seekingKeys&&r.stars<r.goal){
         inside=-1;show(t,-1,0);
-        if(!reminded)tip("尋星中，經過光圈不會過關\n想離開時點右上「密道」",2.2);
+        if(!reminded)tip("尋星中，經過光圈不會過關\n想離開時點右上"+(r.sharedKeys?"鑰匙":"「密道」"),2.2);
         reminded=true;
         return;
       }
       show(t,gate,gate===inside?clamp((t-entered)/dwell,0,1):0);
       if(gate!==inside){
         inside=gate;entered=t;
-        if(r.branch)tip("站穩片刻，穿過密道就過關！",1);
+        if(r.gateRun)tip(r.sharedKeys?"站穩片刻，帶全隊過關！":"站穩片刻，穿過密道就過關！",1);
         else if(r.tip<=0)tip(gate?"停留可返回"+entry:"停留可前往"+treasure,1);
         return;
       }
       if(t-entered<dwell)return;
-      if(r.branch){
+      if(r.gateRun){
         r.gateClear=reward;
         state.rewarded=true;
         burst(p.clone(),gold,20,.95);
@@ -3866,6 +3881,15 @@
     };
   }
 
+  function touchKey(r,state,key,index){
+    if(!r.sharedKeys)return state.unlock(key);
+    // Keep the key visible and the gate locked until the room confirms the
+    // claim. The co-op transport owns retries for this index.
+    if(key.pending)return;
+    key.pending=true;
+    r.team.take("key",index);
+  }
+
   function expedition(r){
     const route=r.expedition,spec={...route,points:[...route.points,r.updraft.base]};
     if(r.towerRoof){
@@ -3875,7 +3899,7 @@
     const {name,places,points,reward,treasure}=spec;
     const art=journeyArt(r,spec),{keys,gates}=art;
     const token=HomeRunArt.relicNames[r.number];
-    const state={count:0,boost:1,keys,gates,points,reward,rewarded:false,rebound:-Infinity,update,summary,token};
+    const state={count:0,boost:1,keys,gates,points,reward,rewarded:false,rebound:-Infinity,update,summary,token,unlock};
     const travel=secretCrossing(r,state,places[3],treasure,reward);
     const [strip,spring]=points.slice(5);
     state.beds=[{base:spring,target:route.landing,name:route.ledge,radius:matRadius}];
@@ -3883,19 +3907,22 @@
     function summary(){
       const where=keys.filter(k=>k.obj.visible).map(k=>k.name).join("、");
       return "<br>"+name+"　"+(where?token+" "+state.count+"/3　還可到"+where+"尋找":
-        "到"+places[3]+"的光圈停留"+(r.branch?"即可過關":"，可往返"+treasure))+(state.rewarded?"（已領獎）":"")+
+        "到"+places[3]+"的光圈停留"+(r.gateRun?"即可過關":"，可往返"+treasure))+(state.rewarded?"（已領獎）":"")+
         "。<br>踏過箭頭加速，跳起落回跳床就能彈上"+route.ledge+"，走上風扇就能飛上"+state.vent.name+"。";
+    }
+    function unlock(k){
+      k.obj.visible=false;state.count++;
+      burst(k.obj.position.clone(),spec.accent,12,.6);
+      if(!window.DetailAudio?.cue?.("chest",.84))tone(530,940,.13,"sine",.11);
+      const next=keys.find(q=>q.obj.visible);
+      state.message=next?token+" "+state.count+"/3　再找找"+next.name:
+        "密道已開啟！走進"+places[3]+"的金色光圈";
     }
     function update(p,dt){
       const t=r.time;
-      for(const k of keys){
+      for(const [i,k] of keys.entries()){
         if(!k.obj.visible||Math.abs(p.y-k.y)>.54||Math.hypot(p.x-k.x,p.z-k.z)>pickupReach)continue;
-        k.obj.visible=false;state.count++;
-        burst(k.obj.position.clone(),spec.accent,12,.6);
-        if(!window.DetailAudio?.cue?.("chest",.84))tone(530,940,.13,"sine",.11);
-        const next=keys.find(q=>q.obj.visible);
-        state.message=next?token+" "+state.count+"/3　再找找"+next.name:
-          "密道已開啟！走進"+places[3]+"的金色光圈";
+        touchKey(r,state,k,i);
       }
       if(G.grounded&&!G.climb&&Math.abs(p.y-strip[1])<.075&&Math.hypot(p.x-strip[0],p.z-strip[2])<.53){
         if(r.tip<=0&&!r.shown.has("pad0")){
@@ -3916,7 +3943,9 @@
     if(!r.journey)return "";
     return (r.house?'<br>跳起落回跳床或沙發上的小白標記就會彈起，走上風扇直達冰箱頂，地毯可加速。<br>星光密道　'+(r.house.rewarded?'已發現星光基地！':'鑰匙 '+r.house.count+'/3　到電視櫃、沙發和冰箱找鑰匙，再站到電視前的星星光圈。'):r.journey.summary())+
       (r.branch&&r.house?"<br>走電視密道就能開啟辦公室。想一起開啟雨林遺跡，進光圈前還要收齊 20 顆星。點右上角鑰匙可切換尋星與找密道。":
-        r.branch?"<br>點右上角鑰匙可切換尋星與找密道。集齊 3 個信物，站在光圈內片刻即可過關。岔路可自己選，兩邊都通過才會合。":r.team?"<br>密道收集和獎勵各自計算。":"");
+        r.branch?"<br>點右上角鑰匙可切換尋星與找密道。集齊 3 個信物，站在光圈內片刻即可過關。岔路可自己選，兩邊都通過才會合。":
+        r.sharedKeys?"<br>點右上角鑰匙可切換密道和星星路線。"+(r.journey.count===3?"全隊已集齊 3 把鑰匙。":"全隊還缺 "+(3-r.journey.count)+" 把鑰匙。"):
+        r.team?"<br>密道收集和獎勵各自計算。":"");
   }
 
 
@@ -4157,7 +4186,7 @@
     planet.add(new T.TorusGeometry(.25,.022,8,32).rotateX(1.16),0xffc44a,0,0,0);
     planet.add(new T.SphereGeometry(.054,10,8),0xff7391,.32,.01,0);
     planet.finish(orbit,false);
-    const state={count:0,boost:1,keys,gates,beds,rewarded:false,update};
+    const state={count:0,boost:1,keys,gates,beds,rewarded:false,update,unlock};
     const travel=secretCrossing(r,state,"客廳","冰箱頂的星光基地","magnet");
     state.token="鑰匙";
     let drawerSlide=0;
@@ -4196,7 +4225,7 @@
         if(!key.obj.visible)continue;
         if(i)key.obj.rotation.y=r.reduced?Math.PI/4:t*2+i;
         if(i===0?drawerNear&&drawerSlide>.08:i===1?near(key.x,key.z,pickupReach)&&p.y>.51&&p.y<1.55:
-          near(key.x,key.z,.75)&&p.y<1.1)unlock(key);
+          near(key.x,key.z,.75)&&p.y<1.1)touchKey(r,state,key,i);
       }
       const carpet=G.grounded&&p.y<.08&&Math.abs(p.x-.48)<.58&&Math.abs(p.z-1.93)<1.39;
       state.boost=carpet?1.18:1;
@@ -4272,20 +4301,19 @@
     const fraction=Math.min(1,5*dt/Math.max(.001,Math.hypot(dx,dz)));
     walkPlayerBy(dx*fraction,dz*fraction);
   }
+  function keyProgress(r){
+    const count=r.journey.count;
+    if(!r.waiting)voice.say(count===1?"key1":count===2?"key2":r.gateRun?"portal":"bonus");
+    if(!r.gateRun)return;
+    if(count===3)guideToExit(r);
+    else keyGuide(r);
+  }
   function exploreTick(r,p,dt){
     const before=r.journey?.count;
     r.journey?.update(p,dt);
     updateLift(r,p);
     if(r.gateClear)return finish(true);
-    if(r.enhanced&&before!==r.journey.count){
-      if(r.journey.count===1)voice.say("key1");
-      if(r.journey.count===2)voice.say("key2");
-      if(r.journey.count===3)voice.say(r.branch?"portal":"bonus");
-    }
-    if(r.branch&&before!==r.journey.count){
-      if(r.journey.count===3)guideToExit(r);
-      else keyGuide(r);
-    }
+    if(r.enhanced&&!r.sharedKeys&&before!==r.journey.count)keyProgress(r);
     landing(r,dt);
     if(r.enhanced)tickPowers(r,p);
     updateAmmo(r,p);
@@ -4314,7 +4342,7 @@
       $("starGuide").classList.add("guideReady");
       if(r.tip<=0)tip("點「顯示路線」"+(r.seekingKeys?"繼續找密道":"找附近的星星"),2);
     }
-    if(r.trail.visible&&(r.stars<r.goal||r.branch)){
+    if(r.trail.visible&&(r.stars<r.goal||r.gateRun)){
       if(!r.nextRoute||(r.time>=r.nextRoute&&p.distanceToSquared(r.routedAt)>.01))routeToStar(r,p);
       // Advance past short turns without waiting for the next path search.
       while(r.bend>=0&&r.bend+1<r.bends.length&&Math.hypot(r.turn[0]-p.x,r.turn[1]-p.z)<.23)
@@ -4490,8 +4518,18 @@
     return [x,floor,z,yaw%(2*Math.PI)];
   }
   const timedPowers=["shield","speed","magnet","wings","freeze"];
+  function retryTrail(r,data){
+    // The original seed and collected star IDs belong to the player. A
+    // defeated boss, an open passage and spent supplies belong to this try.
+    const ammo=Math.max(r.heroIndex===1?15:0,r.carry?.ammo??0);
+    return {...data,pos:null,keys:0,boss:false,stock:{
+      lives:startingLives,credit:data.stock.credit,score:data.stock.score,ammo,unarmed:!ammo,used:0
+    }};
+  }
   function restoreTrail(r){
-    const state=r.resume,t=state.saved,old=read(r.number);
+    const state=r.resume,old=read(r.number);
+    // An older version could have saved a zero-life attempt on the result screen.
+    const t=state.saved?.stock?.lives===0?retryTrail(r,state.saved):state.saved;
     // Legacy clears have a total but no IDs. Fill just the missing count
     // once, then keep exact IDs and the seed for every later visit.
     const best=old.won?clamp(old.stars|0,0,r.goal):0;
@@ -4547,6 +4585,7 @@
   function rememberTrail(r,force=false,done=false){
     const s=r?.resume;
     if(!s||s.closed||r.junction||s.name!==runSoloData.name)return;
+    if(r.assistOwner&&r.team.room?.phase==="loading")return;
     if(!force&&r.time<s.next)return;
     s.next=r.time+.45;
     if(G.grounded&&!G.climb&&!r.windFlight&&!r.loss&&!r.fallen&&!r.gateClear){
@@ -4555,7 +4594,7 @@
     }
     const keys=r.journey.keys.reduce((mask,k,i)=>k.obj.visible?mask:mask|(1<<i),0);
     const boss=r.boss.hp===0;
-    const used=r.pickups.reduce((mask,q,i)=>q.taken?mask|(1<<i):mask,0);
+    const used=r.pickups.reduce((mask,q,i)=>q.taken&&(!r.assistOwner||q.mine)?mask|(1<<i):mask,s.used||0);
     const stamp=[r.stars,keys,boss,r.lives,r.ammo,r.treasure,used,...(s.pos||[])].join("/");
     if(!force&&stamp===s.stamp)return;
     const digits=new Uint8Array(30);
@@ -4563,16 +4602,25 @@
     let bits="";
     for(const digit of digits)bits+=digit.toString(16);
     const elapsed=s.elapsed===null||s.elapsed+r.time>86400?null:Math.ceil((s.elapsed+r.time)*100)/100;
-    const data={seed:r.seed,bits,at:Date.now(),pos:s.pos||null,keys,boss,done,elapsed};
+    let data={seed:r.seed,bits,at:Date.now(),pos:s.pos||null,keys,boss,done,elapsed};
     if(!done){
       const powers={};
       for(const kind of timedPowers){
-        const left=r[kind+"Until"]-r.time;
+        let left=r[kind+"Until"]-(kind==="freeze"?(r.team?.clock??r.time):r.time);
+        if(kind==="freeze"&&s.soloFreeze)left=Math.max(s.soloFreeze,left||0);
         if(left>0)powers[kind]=left;
       }
       data.stock={...nextEntry(r),treasure:r.treasure,unarmed:r.unarmed,used,powers};
+      // A fallen owner can still be rescued by a teammate. Reset the
+      // attempt only when the room reports that the entire party fell.
+      if(r.assistOwner?r.teamWiped:!r.lives)data=retryTrail(r,data);
+      else if(r.assistOwner)data.stock.lives=Math.max(1,r.lives);
     }
-    if(runSoloData.saveTrail(r.number,data))s.stamp=stamp;
+    const saved=runSoloData.saveTrail(r.number,data);
+    if(saved)s.stamp=stamp;
+    // A private browser can deny storage. Direct retry must still keep the
+    // same trail instead of generating a different set of stars.
+    if(!r.lives&&!done)s.retry=saved?null:data;
     if(done)s.closed=true;
   }
   const flushTrail=()=>rememberTrail(level,true);
@@ -4749,6 +4797,25 @@
     $("runPicker").close();
     start(1,read().nextRound);
   };
+  // The room needs only the active route and collected item IDs. Never send
+  // personal inventory, positions, times or another player's campaign.
+  function assistEntry(){
+    if(!runSoloData.tree)return null;
+    const {n,junction,loop}=soloProgress();
+    if(junction||loop||!runSoloData.canPlay(n))return null;
+    const t=runSoloData.trail(n),old=read(n);
+    const active=t&&!t.done&&t.stock?.lives!==0;
+    const digits=Array.from(t?.bits||"0".repeat(30),s=>parseInt(s,16));
+    // Legacy clears recorded only a count. Match restoreTrail's ordering.
+    let missing=old.won?clamp(old.stars|0,0,total)-runSoloData.starCount(t):0;
+    for(let i=0;i<total&&missing>0;i++){
+      const bit=1<<(i&3);
+      if(!(digits[i>>2]&bit)){digits[i>>2]|=bit;missing--}
+    }
+    return {level:n,seed:t?.seed??(Math.random()*4294967296>>>0),
+      bits:digits.map(x=>x.toString(16)).join(""),keys:active?t.keys:0,
+      boss:t?!!(active&&t.boss):!old.won&&old.bossDefeated===true};
+  }
   function continueSolo(){
     const {n,entry,junction,loop}=soloProgress();
     if(loop&&!junction)return start(1);
@@ -4769,9 +4836,9 @@
   }
   $("runHome").onclick=()=>selectCourse(1);
   $("runOffice").onclick=()=>selectCourse(2);
-  function start(number=1,carry=null,previous=currentBase,team=null,trial=false,freePick=false,crossing=null){
+  function start(number=1,carry=null,previous=currentBase,team=null,trial=false,freePick=false,crossing=null,retry=null){
     if(level||G.phase!=="menu"||mp.roomCode||pcSession)return;
-    if(!team&&!runStudio.ensure(()=>start(number,carry,previous,team,trial,freePick,crossing)))return;
+    if(!team&&!runStudio.ensure(()=>start(number,carry,previous,team,trial,freePick,crossing,retry)))return;
     ensureAudio();
     cancelGameAssets();
     const office=number===2,[base,name,intro]=courses[number];
@@ -4784,6 +4851,11 @@
     const root=new THREE.Group();
     root.name="home-run-"+number;
     const heroIndex=team?.heroIndex??runHeroes.index;
+    const assist=!!(team?.assist&&team.sharedKeys);
+    const own=assist&&team.assistOwner&&runSoloData.name&&assistEntry()?.level===number;
+    const trail=own&&runSoloData.trail(number);
+    const assistOwner=!!own&&(!trail||trail.seed===team.seed);
+    if(assistOwner)carry=continuation(number);
     // Keep patrols, side paths and moving platforms on their original timing.
     level={root,previous,office,number,difficulty:number>10?number-1:number,carry,name,team,freePick,waiting:!!team,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
       // Old saves stored fractional seconds. Carry over the number players saw.
@@ -4799,8 +4871,14 @@
     level.houseTrial=preview&&trial==="star";
     level.enhanced=level.explore&&(!preview||level.houseTrial);
     level.branch=runSoloData.tree&&level.enhanced&&!preview&&!team;
+    // Only the original owner of a campaign assistance room can save.
+    // Legacy rooms and guests keep their campaigns separate.
+    level.assist=assist;
+    level.assistOwner=assistOwner;
+    level.sharedKeys=level.enhanced&&!!team?.sharedKeys;
+    level.gateRun=level.branch||level.sharedKeys;
     if(level.branch&&!crossing&&runSoloData.name)
-      level.resume={name:runSoloData.name,saved:runSoloData.trail(number),next:0};
+      level.resume={name:runSoloData.name,saved:retry??runSoloData.trail(number),next:0};
     level.goal=explore?(team?.starGoal??total):10;
     level.unarmed=!!explore&&!level.ammo;
     setStage(level);
@@ -4820,6 +4898,10 @@
       level.runnerFX=HomeRunArt.runnerFX(level,player);
       level.intro="沿路收齊 "+level.goal+" 星過關！"+(number===1?"3 把鑰匙可開啟電視密道":
         level.journey.token+" × 3 開啟"+expeditions[number].name);
+      if(level.sharedKeys){
+        level.seekingKeys=true;
+        level.intro="全隊找齊 3 把鑰匙"+(number===1?"":"（"+level.journey.token+"）")+"\n一人站進密道光圈，全隊過關！";
+      }
       if(level.branch){
         if(!crossing&&!freePick)runSoloData.remember(number,carry);
         level.seekingKeys=true;
@@ -4829,14 +4911,38 @@
       }
     }
     spawn(level.resume?restoreTrail(level):null);
+    if(assistOwner){
+      // Claims and boss health arrive from the room. Avoid restoring them
+      // twice, and do not grant a solo speed record for assisted play.
+      level.resume={name:runSoloData.name,elapsed:null,next:0};
+      const stock=!trail?.done&&trail?.stock;
+      if(stock&&stock.lives&&[stock.lives,stock.credit,stock.ammo,stock.score,stock.used].every(v=>Number.isSafeInteger(v)&&v>=0)){
+        level.lives=stock.lives;level.credit=stock.credit%starsPerLife;
+        level.score=stock.score;level.ammo=stock.ammo;level.unarmed=!!stock.unarmed&&!stock.ammo;
+        level.treasure=!!stock.treasure;
+        // The party has its own supplies. Keep track of the owner's
+        // spent solo pickups too, so leaving cannot restock those slots.
+        level.resume.used=stock.used;
+        level.resume.loadedStock=true;
+        for(const kind of timedPowers){
+          const seconds=stock.powers?.[kind];
+          if(!Number.isFinite(seconds)||seconds<=0)continue;
+          const duration=Math.min(seconds,powerSeconds(level,kind));
+          // Freezing ghosts must remain in sync on every phone. Pause the
+          // owner's personal freeze until solo play resumes.
+          if(kind==="freeze")level.resume.soloFreeze=duration;
+          else level[kind+"Until"]=duration;
+        }
+      }else if(trail&&!trail.done)level.credit=(level.credit+runSoloData.starCount(trail))%starsPerLife;
+    }
     menuMini.group.visible=false;
     mpSetMenuHidden(true);
     document.body.classList.add("homeRun");
     document.body.classList.toggle("homeTrial",level.trial);
     if(explore){
       document.body.classList.add("homeExplore");
-      $("gateGuide").hidden=!level.branch;
-      if(level.branch)keyGuide(level);
+      $("gateGuide").hidden=!level.gateRun;
+      if(level.gateRun)keyGuide(level);
       if(level.unarmed)document.body.classList.add("unarmed");
       setGuide(level,true);
     }
@@ -4844,7 +4950,7 @@
     $("endWrap").classList.add("hidden");
     $("toast").classList.remove("show");
     equip(level);
-    if(level.branch&&!crossing&&!level.resume?.loadedStock&&carry?.gift&&["magnet","speed","wings","shield"].includes(carry.gift))grantPower(level,carry.gift,true);
+    if((level.branch||assistOwner)&&!crossing&&!level.resume?.loadedStock&&carry?.gift&&["magnet","speed","wings","shield"].includes(carry.gift))grantPower(level,carry.gift,true);
     team?.bind(level,coverLimit);
     $("moves").hidden=true;
     $("togglePalette").hidden=true;
@@ -5000,11 +5106,30 @@
     j.jumped=false;
   }
 
+  function saveCampaign(r,record,old,carry){
+    rememberTrail(r,true,true);
+    record.bossDefeated=old.bossDefeated===true||r.boss?.hp===0;
+    if(r.number===1){
+      const previous=runSoloData.homeRoutes(old);
+      const earnedRoutes=runSoloData.OFFICE|(r.stars>=rainStars?runSoloData.RAIN:0);
+      record.homeRoutes=previous|earnedRoutes;
+      r.newRoutes=earnedRoutes&~previous;
+    }
+    let saved=save(record,r.number);
+    const wins=runSoloData.records();
+    wins[r.number]=record;
+    r.routes=runSoloData.exits(r.number,wins);
+    if(r.gateClear)carry.gift=r.gateClear;
+    r.departure=carry;
+    if(!r.freePick)saved=saved&&save({focus:r.number,crossing:r.number===last?null:{from:r.number,carry}},1,false);
+    return saved;
+  }
   function finish(won){
     const r=level;
     if(G.phase!=="play")return;
-    if(won&&r.branch&&(!r.gateClear||r.journey.count!==3))return;
+    if(won&&r.gateRun&&(!r.gateClear||r.journey.count!==3))return;
     if(r.team){
+      if(won&&r.sharedKeys)r.flagScore=1000;
       r.waiting=true;stopInput();sight.hidden=true;
       r.team.finish(won,r.flagScore);
       return;
@@ -5039,21 +5164,7 @@
       // Free picks earn real course records without skipping or rolling back the main run.
       let saved;
       if(r.branch){
-        rememberTrail(r,true,true);
-        record.bossDefeated=old.bossDefeated===true||r.boss?.hp===0;
-        if(r.number===1){
-          const previous=runSoloData.homeRoutes(old);
-          const earnedRoutes=runSoloData.OFFICE|(r.stars>=rainStars?runSoloData.RAIN:0);
-          record.homeRoutes=previous|earnedRoutes;
-          r.newRoutes=earnedRoutes&~previous;
-        }
-        saved=save(record,r.number);
-        const wins=runSoloData.records();
-        wins[r.number]=record;
-        r.routes=runSoloData.exits(r.number,wins);
-        if(r.gateClear)carry.gift=r.gateClear;
-        r.departure=carry;
-        if(!r.freePick)saved=saved&&save({focus:r.number,crossing:r.number===last?null:{from:r.number,carry}},1,false);
+        saved=saveCampaign(r,record,old,carry);
         if(r.number!==last){
           updateRunBadge();
           island(r,false,!saved);
@@ -5075,20 +5186,20 @@
       text+="\n"+(bonus?"獎勵 +"+bonus+" 命　":"")+"再 "+(scorePerLife-r.score%scorePerLife)+" 分或 "+(starsPerLife-carry.credit)+" 星 +1 命";
       if(r.ammo)text+="　·　剩 "+r.ammo+" 發";
     }else{
-      text="累計 "+r.score+" 分　·　"+text+(r.branch?"\n繼續本關可恢復 "+startingLives+" 條命，保留星星、信物和剩餘子彈。":"\n從 1-"+r.number+" "+r.name+" 的起點重玩，恢復 "+startingLives+" 條命。");
+      if(r.branch)rememberTrail(r,true);
+      text="累計 "+r.score+" 分　·　"+text+(r.branch?"\n本關重來，恢復 "+startingLives+" 條命，保留星星。魔王回滿血，鑰匙、寶箱和道具重新出現。":"\n從 1-"+r.number+" "+r.name+" 的起點重玩，恢復 "+startingLives+" 條命。");
     }
     updateRunBadge();
     r.shield.visible=r.pulse.visible=false;
     $("runNext").hidden=!won||r.trial||r.preview;
     $("runNext").textContent=(r.number===last?"下一輪　我家":"下一關　"+courses[r.number+1][1])+"　›　"+r.lives+" 命";
     $("btnAgain").textContent=r.trial||r.preview?"再玩一次":"重玩本關";
-    if(r.branch&&!won)$("btnAgain").textContent="繼續本關";
     stopInput();
     $("runHUD").hidden=true;
     const title=r.number===last?"恭喜破關！":r.stars===r.goal?"滿星過關！":r.name+"過關！";
     endGame(won,won?title:"生命用完了",text);
   }
-  // Team results are settled once by the room. Never write them to solo saves.
+  // The room settles a shared win even when a guest entered the passage.
   function teamResult(won,points,who){
     const r=level;
     if(!r?.team||G.phase!=="play")return;
@@ -5105,10 +5216,29 @@
       // Bring spectators back for the next leg, keeping each runner's own rewards.
       r.lives=Math.max(1,r.lives);
     }
+    let saved=false;
+    if(r.assistOwner&&r.resume.name===runSoloData.name&&runSoloData.canPlay(r.number)){
+      if(won&&r.journey.count===3){
+        const old=read(r.number);
+        const record={won:true,stars:Math.max(old.stars||0,r.stars),treasure:!!old.treasure||r.treasure};
+        r.gateClear=r.journey.reward||"magnet";
+        saved=saveCampaign(r,record,old,nextEntry(r));
+      }else if(!won){
+        r.teamWiped=true;
+        rememberTrail(r,true);
+        r.resume.closed=true;
+        document.dispatchEvent(new Event("runrecord"));
+      }
+      updateRunBadge();
+    }
     const title=r.number===last?"全隊破關！":r.name+"・全隊過關！";
+    const achievement=r.sharedKeys?"全隊集齊 3 把鑰匙，穿過密道":"全隊收齊 "+r.goal+" 顆星";
+    const retry=r.sharedKeys?"重玩本關保留全隊星星，每人 3 條命。魔王回滿血，鑰匙、寶箱和道具重新出現。":"全隊可以重新挑戰，每人 3 條命。";
+    const onward=r.assist?(r.assistOwner?(saved?(r.number===last?"已記錄破關進度":"回首頁按「續玩」選擇下個關卡"):"無法儲存房主進度"):
+      "成功協助房主過關，你的單人進度不變。"):"累計 "+r.score+" 分　·　"+(r.number===last?"下一輪 ":"下一關 ")+r.lives+" 命"+(r.ammo?"　·　剩 "+r.ammo+" 發":"");
     endGame(won,won?title:"全隊生命用完了",
-      (won?"全隊收齊 "+r.goal+" 顆星　+"+points+" 分":"全隊可以重新挑戰，每人 3 條命。")+"\n"+note+
-      (won?"\n累計 "+r.score+" 分　·　"+(r.number===last?"下一輪 ":"下一關 ")+r.lives+" 命"+(r.ammo?"　·　剩 "+r.ammo+" 發":""):""));
+      (won?achievement+"　+"+points+" 分":retry)+"\n"+note+
+      (won?"\n"+onward:""));
     return nextEntry(r);
   }
   // Co-located stars, refills and checkpoints can all be reached in one jump.
@@ -5445,7 +5575,7 @@
     r.shield.visible=true;
     pulse(r,playerPos,0xb6fff5);
     updateEffects(r);
-    tip(r.branch?"回到起點，星星和"+r.journey.token+"已保留":r.explore?"回到起點，星星已保留":r.regrouped?"回到隊友身邊":r.at?"從存檔點繼續":"回到起點",1.2);
+    tip(r.gateRun?"回到起點，星星和"+r.journey.token+"已保留":r.explore?"回到起點，星星已保留":r.regrouped?"回到隊友身邊":r.at?"從存檔點繼續":"回到起點",1.2);
   }
   const shotRange=8;
   const aimVector=new THREE.Vector3(),rayVector=new THREE.Vector3(),aimPoint=new THREE.Vector3();
@@ -5792,12 +5922,40 @@
   }
   function resolvePickup(kind,index,mine){
     const r=level;
+    if(kind==="key"){
+      if(!r?.sharedKeys||!Number.isInteger(index))return;
+      const state=r.journey,key=state.keys[index];
+      if(!key||key.taken)return;
+      key.taken=true;
+      key.pending=false;
+      if(r.assist&&r.team.room?.phase==="loading"){
+        key.obj.visible=false;
+        state.count++;
+        state.refreshKeys?.();
+        keyProgress(r);
+        return;
+      }
+      state.unlock(key);
+      keyProgress(r);
+      state.message=state.count===3?"全隊鑰匙 3/3！密道已開啟\n一人站進光圈，全隊過關！":
+        (mine?"你":"隊友")+"找到"+state.token+"！全隊還缺 "+(3-state.count)+" 把鑰匙";
+      return;
+    }
     const item=kind==="bonus"?r.bonus:kind==="star"?r.items[index]:r.pickups[index];
     if(!item||item.taken)return;
     item.taken=true;
+    if(r.assistOwner&&kind==="ammo")item.mine=mine;
     item.obj.visible=false;
     if(r.explore){
       if(kind==="star"){
+        if(r.sharedKeys&&r.waiting&&!r.fallen&&!r.gateClear){
+          // A same-stage retry replays the team's prior star claims while
+          // loading. They count towards the boss, never a second life bonus.
+          r.stars++;
+          if(r.assistOwner)r.restoredStars=r.stars;
+          hud();
+          return;
+        }
         burst(item.obj.position.clone(),gold,index<20?11:6,.74);
         collect(r,mine);
         if(r.enhanced&&!r.waiting&&r.stars===10)voice.say(r.goal>20||r.branch?"ten":"half");
@@ -5805,7 +5963,7 @@
         $("starGuide").classList.remove("guideReady");
         if(!r.trail.visible)r.remindAt=r.time+15;
         if(r.stars===r.goal){
-          if(r.branch){
+          if(r.gateRun){
             guideToExit(r);
             const missing=3-r.journey.count;
             if(r.goal<=20)voice.say(missing?"findKeys":"guideGate");
@@ -6053,7 +6211,7 @@
       if(distance<range&&Math.abs(p.y-pos.y)<.52&&r.time>=r.warningAt&&!r.immunity){
         nearest=pos;range=distance;
       }
-      if(distance>.305||p.y+BODY_HEIGHT<pos.y+.04)continue;
+      if(distance>stompReach||p.y+BODY_HEIGHT<pos.y+.04)continue;
       const top=pos.y+.59;
       if(p.y>top)continue;
       if(!G.climb&&G.vy<=0&&r.prevY>=top-.16){
@@ -6070,7 +6228,7 @@
         nearest=null;range=0;
         if(!window.DetailAudio?.cue?.("stomp",1))sfxPop();
         tip(armored?"護甲剩 "+(2-f.cracked)+" 層":"踩到小鬼！",1.1);
-      }else if(!r.immunity&&r.heroIndex!==3){
+      }else if(distance<=ghostContact&&!r.immunity&&r.heroIndex!==3){
         lose(r,pos);return;
       }
     }
@@ -6262,11 +6420,12 @@
     if(r.enhanced&&!r.preview){
       if(!r.voiceIntro&&r.time>=.7){
         r.voiceIntro=true;
-        voice.say("map"+r.number);
+        if(!r.sharedKeys||!r.journey.count)voice.say("map"+r.number);
       }
       if(!r.voiceGoal&&r.time>=7){
         r.voiceGoal=true;
-        if(r.team&&r.stars<10)voice.say(r.goal>20?"teamTrail":"team");
+        if(r.sharedKeys){if(!r.journey.count)voice.say("route")}
+        else if(r.team&&r.stars<10)voice.say(r.goal>20?"teamTrail":"team");
         else if(r.branch&&r.number===1&&!r.journey.count&&r.stars<r.goal)voice.say("route");
       }
     }
@@ -6513,6 +6672,7 @@
     if(r.explore){
       document.body.classList.remove("homeExplore","unarmed");
       $("gateGuide").hidden=true;
+      $("gateGuide").classList.remove("teamKeys");
       $("gateGuide").setAttribute("aria-pressed","false");
       $("starGuide").hidden=true;
       $("runPowers").hidden=true;
@@ -6540,14 +6700,14 @@
     r.root.remove(r.blaster);
     restoreStage(r);G.climb=false;G.climbBox=null;G.climbPole=null;
     if(restoreMap&&r.previous!==currentBase)applyMap(r.previous,null,false,true);
-    if(restoreMap&&r.branch)updateRunBadge();
+    if(restoreMap&&(r.branch||r.assistOwner))updateRunBadge();
   }
   function changeTo(number,carry,freePick=level.freePick){
-    const {previous,trial,preview,houseTrial}=level;
+    const {previous,trial,preview,houseTrial,resume}=level;
     exit(false);
     stopMapBgm();
     G.phase=G.mode="menu";
-    start(number,carry,previous,null,houseTrial?"star":preview?"explore":trial,freePick);
+    start(number,carry,previous,null,houseTrial?"star":preview?"explore":trial,freePick,null,resume?.retry);
   }
   $("runNext").onclick=()=>{
     if(level?.team)return level.team.command("next");
@@ -6557,21 +6717,11 @@
   };
   function restart(){
     if(level?.team)return level.team.command("retry");
-    if(level?.branch&&G.phase==="end"&&!G.won){
-      const r=level;
-      r.lives=startingLives;r.fallen=false;
-      G.phase="play";player.group.visible=true;
-      $("endWrap").classList.add("hidden");
-      $("runHUD").hidden=false;$("hud").classList.remove("hidden");
-      respawn(r);hud();updatePrompt();updateCamera(.016);
-      lastT=performance.now();
-      return;
-    }
     // Retry from the entry snapshot. Never bank pickups from the failed attempt.
     changeTo(level.number,G.won?level.carry:{...level.carry,lives:startingLives});
   }
   window.HomeRun={start,open,continueSolo,selectCourse,fire,aimAt,centerAim,beginAim,cancelAim,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
-    celebrate,teamResult,resolvePickup,resolveBoss,courseNames:()=>courses.slice(1).map(c=>c[1]),
+    assistEntry,celebrate,teamResult,resolvePickup,resolveBoss,courseNames:()=>courses.slice(1).map(c=>c[1]),
     courseThumb:runSoloData.thumb,
     get waiting(){return !!level?.waiting},
     get finaleMusic(){return !!level?.finaleMusic},

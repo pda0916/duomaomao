@@ -74,9 +74,12 @@ async function main(){
       const frame=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=fn=>fn.name==='animate'?0:frame(fn)
     })
+    let launcher=false
     await p.route('**/*',route=>{
       const file=new URL(route.request().url()).pathname.split('/').pop()
       if(file==='index.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:html})
+      if(launcher&&['xiaobai-home.js','xiaobai-home.css','xiaobai-menu.webp'].includes(file))
+        return route.fulfill({path:path.join(root,file.endsWith('.webp')?'assets':'',file)})
       if(/^(?:home-run(?:-art)?|run-studio|run-paint-model)\.(?:js|css)$/.test(file))
         return route.fulfill({path:path.join(root,file)})
       return route.abort()
@@ -197,7 +200,8 @@ async function main(){
     assert.equal(await p.getAttribute('.homeGrid','data-view'),'0')
     assert(await p.isHidden('nav [data-page="1"]')&&await p.isHidden('.soloPanel'))
     const drawTeam=async i=>{
-      await p.tap('[data-team-art="'+i+'"]')
+      const role=i===4?'human':'ghost'
+      await p.tap(launcher?'#xbIdentity [data-xb-role="'+role+'"]':'#battleDraw [data-team-art="'+i+'"]')
       await p.waitForSelector('#rsSave:enabled')
       assert.equal(await p.locator('#runStudio .rs-cards button').count(),2)
       assert.equal(await p.isVisible('#rsHat'),false)
@@ -266,8 +270,34 @@ async function main(){
     assert.deepEqual(await p.evaluate(()=>playerBook.readHeroArt(4)),human)
     await p.tap('[data-game="hide"]')
     assert(!await p.isVisible('#battleDraw'))
-    console.log('PASS multiplayer battle lobby, team-specific save and live rendering, reset and mode isolation')
+    console.log('PASS fallback battle lobby, team-specific save and live rendering, reset and mode isolation')
     await checkCrown(p)
+    // When the launcher loads, the profile owns both team editors.
+    launcher=true
+    await p.goto(url,{timeout:90000})
+    await p.waitForSelector('#bootCover',{state:'detached'})
+    await p.tap('#xbBattle')
+    await p.waitForSelector('#mpCreate')
+    assert(await p.isHidden('#battleDraw'))
+    await p.tap('#xbBack')
+    await p.tap('#xbProfile')
+    await drawTeam(4)
+    await tap('#rsBack')
+    assert.deepEqual(await p.evaluate(()=>playerBook.readHeroArt(4)),human)
+    await drawTeam(5)
+    await tap('[data-part="1"]')
+    await tap('#rsSave')
+    // This fixture uses NoGpu, so inspect the profile's saved state. The
+    // full launcher tests exercise the WebGL portrait.
+    await p.waitForSelector('#xbIdentity [data-xb-role="ghost"][data-painted="yes"]')
+    assert.equal(await p.innerText('#xbIdentity [data-xb-role="ghost"] small'),'已彩繪')
+    assert(await p.evaluate(()=>!isDefaultBattleArt(playerBook.readHeroArt(5))))
+    assert.deepEqual(await p.evaluate(()=>playerBook.readHeroArt(4)),human)
+    await p.tap('#xbIdentityBack')
+    await p.tap('#xbBattle')
+    await p.waitForSelector('#mpCreate')
+    assert(await p.isHidden('#battleDraw'))
+    console.log('PASS both team editors in the home profile, no duplicate editor in the battle lobby')
     assert.deepEqual(errors,[])
     console.log('PASS separate designs after reload, re-edit, cancel empty and switch hero')
   }finally{await browser.close()}

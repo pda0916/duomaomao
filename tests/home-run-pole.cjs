@@ -55,12 +55,16 @@ async function test(browser,width,height){
     const r=runState()
     for(let i=0;i<n;i++){
       const vy=G.vy
-      lastT=performance.now()-1000/60
-      animate()
+      // Sample once, as in home-run-route.cjs. A scheduling pause between
+      // reads shouldn't change the simulated 60 Hz jump/contact timing.
+      const clock=performance.now,now=clock.call(performance)
+      performance.now=()=>now
+      try{lastT=now-1000/60;animate()}finally{performance.now=clock}
       if(frameErrorShown)throw Error($('err').textContent)
       if(r.flagFlight&&!r.pole&&G.phase==='play'){
         if(G.airJump||G.climb||r.flagScore!==0)
-          throw Error('Extra jump, climbing or scoring before contact '+[G.airJump,G.climb,r.flagScore])
+          throw Error('Extra jump, climbing or scoring before contact '+JSON.stringify({stage:r.number,
+            jump:G.airJump,climbing:G.climb,score:r.flagScore,stomps:r.stomps,vy:G.vy,feet:playerPos.toArray()}))
         camera.updateMatrixWorld(true)
         const hero=playerPos.clone()
         hero.y+=BODY_HEIGHT/2
@@ -81,7 +85,14 @@ async function test(browser,width,height){
     const from=await p.evaluate(offset=>{
       const r=runState(),g=r.arch.position,pad=r.finishPad
       if(!pad)throw Error('Missing trampoline on course '+r.number)
-      // Full runs defeat the boss with the blaster in home-run-route.cjs.
+      // Full runs clear the approach with the blaster in home-run-route.cjs.
+      // Here the runner starts after that fight. A patrol crossing the mat
+      // (e.g. course 13) would trigger a stomp instead of a spring on descent.
+      for(const f of r.foes){
+        const dx=Math.abs(f.x-pad.x)-(f.axis==='x'?f.range:0)
+        const dz=Math.abs(f.z-pad.z)-(f.axis==='z'?f.range:0)
+        if(Math.hypot(Math.max(0,dx),Math.max(0,dz))<=pad.r)f.obj.visible=false
+      }
       // For the touch-only pole test, deliver a confirmed co-op win twice.
       if(r.boss?.hp){
         if(pad.obj.visible||r.arch.visible||HomeRun.nearPole)throw Error('Flag was open before boss defeat')
@@ -158,8 +169,8 @@ async function test(browser,width,height){
     assert.deepEqual([s.flag,s.score,s.lives],[5000,score,lives],JSON.stringify(s))
     return s
   }
-  await p.tap('nav [data-page="1"]')
   await tap('adventureEntry')
+  await p.tap('nav [data-page="1"]')
   await tap('runSolo')
   await p.waitForFunction(()=>window.HomeRun?.active)
   assert.equal(await p.evaluate(()=>runState().foes.length),3)

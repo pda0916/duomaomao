@@ -291,6 +291,12 @@
     return soundOn&&!paused&&!document.hidden&&audioCtx?.state==="running"&&
       prefs[bus+"Volume"]!==0&&!!init(audioCtx);
   }
+  // Two short bell strikes. Soften overlapping pickups, leaving the motion
+  // volume, voice budget and milestone cues in control of the mix.
+  function starBell(hz,pan,fast){
+    chirp(hz*1.045,hz,fast?.13:.19,fast?.15:.235,0,"motion",pan,"sine");
+    chirp(hz*1.54,hz*1.49,fast?.11:.18,fast?.085:.165,fast?.044:.074,"motion",-pan,"sine");
+  }
   // Fast trail pickups. The streak belongs to the runner, not the audio clock.
   // Group simultaneous magnet hits without losing a life or full-set accent.
   function starRun(combo,count,goal,bonus=false){
@@ -305,8 +311,7 @@
     // of climbing into shrill frequencies during a long, uninterrupted sprint.
     const lift=Math.min(chain-1,6),wave=Math.sin(chain*1.32);
     const hz=715+lift*71+wave*67,pan=.18*Math.sin(chain*2.43);
-    const volume=gap<.12?.089:.124;
-    chirp(hz,hz*(1.36+wave*.14),gap<.12?.12:.178,volume,0,"motion",pan,"sine");
+    starBell(hz,pan,gap<.12);
     if(rank){
       const prize=rank>=2;
       chirp(prize?815:hz*1.18,full?1800:prize?1520:hz*1.43,
@@ -452,10 +457,11 @@
       case "stomp":sample("pump",.42,.73);chirp(480,110,.13,.11);break;
       case "star":{
         const now=s.ctx.currentTime;
-        s.stars=now-s.starAt<2.45?Math.min(5,s.stars+1):0;
+        const gap=now-s.starAt;
+        s.stars=gap<2.45?Math.min(5,s.stars+1):0;
         s.starAt=now;
         const step=1+.087*s.stars;
-        chirp(1360*step,1960*step,.185,.075,.054);
+        starBell(790*step,0,gap<.12);
         if(s.stars>=2||v>=1)sample("coins",v>=1?.19:.11,step,.076);
         break;
       }
