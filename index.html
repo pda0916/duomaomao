@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-518" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-519" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-518">
+<meta name="build-version" content="1219-519">
 <meta name="description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -635,7 +635,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-518","GameAssets");
+      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-519","GameAssets");
       progress(0,GameAssets.essentialBytes,"check");
       if(!await GameAssets.prepareShell(progress)){problem(false);return}
       progress(GameAssets.essentialBytes,GameAssets.essentialBytes,"start");
@@ -650,7 +650,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-518").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-519").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1814,7 +1814,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>房間連線尚未就緒，請確認網路後重試。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-518</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-519</p>
 
       </section><input type="hidden" id="soloSize" value="3"></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖 <small id="mapTotal"></small></h2>
@@ -25768,6 +25768,7 @@ function inputVector(){
 
 /* ================= 模式流程 ================= */
 function resetCommon(){
+  StarPet.reset();
   mapPets.reset();
   $("netDebugHud").hidden=true;
   MenuNarration.stop();
@@ -26397,6 +26398,408 @@ const runSoloData=(()=>{
     trail,saveTrail,starCount,syncTrails,mergeTrails,
     homeRoutes,OFFICE,RAIN,BOTH,get name(){return name}};
 })();
+// 星翼貓. One opaque draw per companion, including the blinking eyes,
+// flapping wings and waving comet tail. No texture, light or hit surface.
+const PetArt=(()=>{
+  const T=THREE,cache=new Map(),sin=Math.sin,cos=Math.cos;
+  // Measure each silhouette in its resting pose. A bigger crest or a
+  // different wing shape must not make the next stage look smaller.
+  const heights=[.092,.133,.171,.209,.253,.303,.357];
+  const cream=0xfff8e4,ink=0x211944,gold=0xffbb23,honey=0xe27413,ice=0x6cf6ef;
+  function build(stage){
+    const fur=[cream,0xffdc75,0x3adfc1,0x3cbcff,0x9673fa,0xffae22,0x38348b][stage];
+    const trim=[0x48ddea,0xffac23,0x119cad,0x3074ec,0x623cce,0xe75b23,0x1d175e][stage];
+    // Local dimensions in millimetres. The whole face is carried a little
+    // above the equator so it stays readable in the overhead adventure view.
+    const parts=[],moving=[],sides=[-1,1],color=new T.Color();
+    function add(shape,tint,x,y,z,joint){
+      const n=shape.attributes.position.count,colors=new Float32Array(3*n);
+      color.setHex(tint);
+      for(let i=0;i<n;i++)color.toArray(colors,3*i);
+      shape.setAttribute("color",new T.BufferAttribute(colors,3));
+      shape.deleteAttribute("uv");
+      parts.push(shape.translate(x,y,z));
+      moving.push(joint);
+    }
+    function oval(tint,x,y,z,w,h,d,roll=0,yaw=0,joint=0,n=8,m=5,taper=0){
+      const g=new T.SphereGeometry(1,n,m);
+      if(taper){
+        const p=g.attributes.position;
+        for(let i=0;i<p.count;i++){
+          const k=1-taper*p.getY(i);
+          p.setXYZ(i,p.getX(i)*k,p.getY(i),p.getZ(i)*k);
+        }
+        g.computeVertexNormals();
+      }
+      add(g.scale(w,h,d).rotateZ(roll).rotateY(yaw),tint,x,y,z,joint);
+    }
+    function ring(tint,y,r,t,z=0,tilt=0){
+      add(new T.TorusGeometry(r,t,5,22).rotateX(Math.PI/2+tilt),tint,0,y,z);
+    }
+    function star(x,y,z,r,back=false,joint=0){
+      // Raised five-point jewel with an amber rim and a faceted gold centre.
+      const p=[0,0,r*.37],idx=[],rgb=new Float32Array(63);
+      color.setHex(0xfff096).toArray(rgb);
+      for(let j=0;j<2;j++)for(let i=0;i<10;i++){
+        const a=i*Math.PI/5,d=r*(i%2?.52:1)*(j?1:.84);
+        p.push(d*sin(a),d*cos(a),j?-r*.2:r*.15);
+        color.setHex(j?honey:gold).toArray(rgb,(j*10+i+1)*3);
+        if(!j){
+          const u=1+i,v=1+(i+1)%10;
+          idx.push(0,v,u,u,v,v+10,u,v+10,u+10);
+        }
+      }
+      const g=new T.BufferGeometry();
+      g.setAttribute("position",new T.Float32BufferAttribute(p,3));
+      g.setAttribute("color",new T.BufferAttribute(rgb,3));
+      g.setIndex(idx);g.computeVertexNormals();
+      parts.push(g.rotateX(-.28).rotateY(back?Math.PI:0).translate(x,y,z));
+      moving.push(joint);
+    }
+    if(!stage){
+      oval(cream,0,0,0,70,88,70,0,0,0,16,12,.18);
+      ring(gold,-8,70,5);
+      for(const s of sides){
+        star(0,-4,s*75,29,s<0);
+        for(const angle of [.67,1.56,2.47]){
+          const a=s*angle;
+          oval(ice,52*sin(a),45,52*cos(a),11,12,5,0,a);
+          oval(0x36c7ec,59*sin(a),-47,59*cos(a),13,12,7,0,a);
+        }
+      }
+    }else{
+      const dark=stage===6,baby=stage===1;
+      oval(fur,0,-10,0,84,79,74,0,0,0,16,12);
+      oval(cream,0,-9,37,72,61,48,0,0,0,16,10);
+      const plume=dark?ice:stage===5?cream:0xf4fbff;
+      for(const s of sides){
+        // Each wing grows another flight feather as the pet evolves.
+        for(let i=0;i<(stage>=4?3:stage>=2?2:1);i++){
+          const l=26+stage*5-i*7;
+          oval(i===0?plume:i===1?(dark?0xa284ff:fur):trim,
+            s*(65+l*.65),-3+stage*3-i*16,-16,15,l,14,-s*(1.04+i*.37),0,2,9,6,.32);
+        }
+        if(baby)oval(honey,s*15,63,0,10,24,9,-s*.57);
+        else{
+          oval(fur,s*51,52,-3,25,34+stage*2,23,-s*.37,0,0,10,7,.6);
+          oval(dark?ice:0xff8f94,s*56,58,12,13,19+stage,10,-s*.37,0,0,8,6,.5);
+        }
+        // Paws tucked under the round belly.
+        oval(cream,s*31,-80,22,18,14,23,s*.28);
+        oval(ink,s*27,0,80,10,14,7,0,s*.26,1,10,7);
+        oval(0xffffff,s*27-2,5,86,3.7,4,2,0,0,1,6,4);
+        oval(0xff899a,s*44,-15,73,11,6,5,0,s*.42);
+        oval(ink,s*5,-14,85,6,2.2,2,s*.37);
+      }
+      star(0,39,70,18);
+      star(0,11,-73,24,true);
+      if(stage>=2){
+        oval(trim,0,-42,-78,13,13,41,0,0,3);
+        oval(fur,0,-33,-112,16,16,22,0,0,3);
+        star(0,-28,-129,21,true,3);
+      }
+      if(stage>=4){
+        for(const s of sides){
+          oval(plume,s*33,28,-59,5,5,5);
+          oval(gold,s*47,6,-60,4,4,4);
+        }
+      }
+      if(stage>=5){
+        ring(honey,69,26,5);
+        for(let i=-1;i<=1;i++)oval(gold,i*18,78,-2,10,i?15:23,12,-i*.4,0,0,8,6,.45);
+        oval(dark?ice:0xf3375e,0,78,11,6,8,6);
+      }
+      if(dark)ring(gold,115,56,4,-2,.12);
+    }
+    const geometry=T.BufferGeometryUtils.mergeGeometries(parts);
+    if(stage){
+      // Joint deltas stay in the shared buffer. Each pet has its own three
+      // animation weights, with no vertex uploads during a frame.
+      const p=geometry.attributes.position,deltas=[1,2,3].map(()=>new T.Float32BufferAttribute(new Float32Array(p.count*3),3));
+      let at=0;
+      for(let i=0;i<parts.length;i++){
+        const end=at+parts[i].attributes.position.count,j=moving[i];
+        for(;at<end;at++){
+          if(j===1)deltas[0].setY(at,-.91*p.getY(at));
+          if(j===2)deltas[1].setY(at,.51*Math.max(0,Math.abs(p.getX(at))-61));
+          if(j===3)deltas[2].setX(at,.77*Math.max(0,-p.getZ(at)-63));
+        }
+      }
+      geometry.morphTargetsRelative=true;
+      geometry.morphAttributes.position=deltas;
+    }
+    const bounds=new T.Box3().setFromBufferAttribute(geometry.attributes.position);
+    return {geometry,unit:heights[stage]/(bounds.max.y-bounds.min.y),base:-bounds.min.y,
+      material:new T.MeshLambertMaterial({vertexColors:true,emissive:0x0a0715}),refs:0};
+  }
+  function create(stage){
+    stage=Math.min(6,Math.max(0,stage|0));
+    let data=cache.get(stage);
+    if(!data){data=build(stage);cache.set(stage,data)}
+    data.refs++;
+    const root=new T.Group(),body=new T.Mesh(data.geometry,data.material);
+    root.name="star-pet-"+stage;
+    body.userData.noCollider=root.userData.noCollider=true;
+    body.raycast=()=>{};
+    root.add(body);
+    const mm=data.unit;
+    const phase=(body.id%23)*.272;
+    function animate(t,speed=0,hint=false){
+      const u=t+phase,breath=sin(u*3.2),call=hint?.5+.5*sin(u*11):0;
+      body.scale.setScalar(mm*(1+.012*breath+.05*call));
+      body.position.y=mm*(data.base+call*9);
+      body.rotation.set(.055*breath-.18*speed+.24*call,.08*sin(u*1.9),.075*sin(u*3.2)+call*.12);
+      if(!stage)return;
+      const m=body.morphTargetInfluences;
+      m[0]=Math.max(0,1-Math.abs((u%3.42)-2)/.12);
+      m[1]=sin(u*12.5)*(.56+.32*speed+.1*call);
+      m[2]=sin(u*4.8)*.88;
+    }
+    function dispose(){
+      if(!data)return;
+      root.removeFromParent();
+      if(--data.refs===0){
+        data.geometry.dispose();data.material.dispose();
+        cache.delete(stage);
+      }
+      data=null;
+    }
+    animate(0);
+    return {root,animate,dispose,height:heights[stage]};
+  }
+  return {create};
+})();
+
+// Personal companion. Derive milestones from the same stage records as
+// resume. No separate wallet, per-pickup writes, or new account identity.
+window.StarPet=(()=>{
+  const thresholds=Object.freeze([0,50,200,500,1000,2000,2400]);
+  const names=Object.freeze(["神祕蛋","小寵物","幼年期","成長期","完全體","傳說型態","星空神獸"]);
+  const counts=new Uint8Array(runSoloData.last+1);
+  const key=()=> "dm.starPet.off."+runSoloData.name;
+  const stageOf=stars=>thresholds.reduce((n,v,i)=>stars>=v?i:n,0);
+  let name=null,stars=0,stage=0,equipped=false;
+  function refresh(){
+    name=runSoloData.name;
+    stars=0;counts.fill(0);equipped=!!name;
+    if(!name){stage=0;return}
+    try{equipped=localStorage.getItem(key())!=="1"}catch{}
+    for(let n=1;n<=runSoloData.last;n++){
+      const record=runSoloData.read(n);
+      const best=record.won?record.stars|0:0;
+      counts[n]=Math.min(runSoloData.total,Math.max(best,runSoloData.starCount(runSoloData.trail(n))));
+      stars+=counts[n];
+    }
+    stage=stageOf(stars);
+  }
+  function ensure(){if(name!==runSoloData.name)refresh()}
+  function read(){ensure();return {stars,stage,equipped,thresholds,names}}
+  function worn(){ensure();return equipped?stage:-1}
+  function changed(){window.dispatchEvent(new Event("starpetchange"))}
+  function equip(on){
+    ensure();
+    if(!name)return;
+    equipped=!!on;
+    try{if(on)localStorage.removeItem(key());else localStorage.setItem(key(),"1")}catch{}
+    changed();
+  }
+  function sync(){refresh();changed()}
+  document.addEventListener("runprogresschange",sync);
+  document.addEventListener("runrecord",sync);
+  window.addEventListener("storage",e=>{
+    if(e.key===key()||!e.key||e.key.startsWith("homeRun."+runSoloData.epoch+".")){
+      if(G.phase==="menu")sync();
+    }
+  });
+  let flash=0,toast;
+  function collect(r){
+    if(!r.resume||r.resume.name!==runSoloData.name||r.preview)return;
+    ensure();
+    if(!name||!(r.stars>counts[r.number]&&r.stars<=runSoloData.total))return;
+    stars+=r.stars-counts[r.number];counts[r.number]=r.stars;
+    const next=stageOf(stars);
+    if(next===stage)return;
+    stage=next;changed();
+    if(!equipped)return;
+    flash=2.6;
+    if(!toast){
+      toast=document.createElement("div");toast.id="petLevelUp";toast.setAttribute("role","status");
+      toast.style.cssText="position:fixed;pointer-events:none;z-index:38;top:max(28%,calc(env(safe-area-inset-top,0px) + 94px));left:50%;transform:translateX(-50%);max-width:94vw;text-align:center;background:linear-gradient(115deg,#27215af5,#084961f5);border:2px solid #ffe69b;border-radius:24px;color:#fff0a8;font:bold clamp(13px,4vw,18px)/1.4 system-ui;padding:8px 14px;white-space:nowrap;box-shadow:0 2px 18px #ffcf5c66";
+      document.body.append(toast);
+    }
+    toast.hidden=false;
+    toast.textContent="★ "+stars+"　"+(stage===1?"星翼貓孵化了！":"進化成"+names[stage]+"！");
+  }
+  // A player's stage goes only on existing round heartbeats. No locations,
+  // star totals, account data or companion motion in the network payload.
+  function valid(n){return Number.isInteger(n)&&n>=0&&n<names.length}
+  function canShare(id){return !!duel||(!mpIsSeekerId(id)&&!mp.foundIds?.[id])}
+  function ping(msg){
+    if(G.multi&&mp.lastStart?.round!=null&&canShare(mp.myId)){
+      msg.pet=worn();msg.petRound=mp.lastStart.round;
+    }
+  }
+  function reply(id,msg){
+    const round=mp.lastStart?.round;
+    if(!G.multi||round==null||msg.petRound!==round||!canShare(id))return;
+    const peer=mp.remotes[id];
+    if(peer&&!peer.bot){peer.pet=valid(msg.pet)?msg.pet:-1;peer.petRound=round}
+    const pets=[];
+    for(const p of mp.players){
+      if(p.bot||p.id===id||!canShare(p.id)||!mpValidSlot(p.slot))continue;
+      const r=mp.remotes[p.id];
+      const value=p.id===mp.myId?worn():r?.petRound===round?r.pet:-1;
+      if(valid(value))pets.push([p.slot,value]);
+    }
+    return {petRound:round,pets};
+  }
+  function receive(msg,fromId){
+    if(!G.multi||fromId!==mp.hostId||mp.isHost||!canShare(mp.myId)||
+       msg.petRound==null||msg.petRound!==mp.lastStart?.round||!Array.isArray(msg.pets)||msg.pets.length>8)return;
+    for(const p of mp.players){
+      const r=mp.remotes[p.id];
+      if(!r||p.bot||!mpValidSlot(p.slot))continue;
+      const row=msg.pets.find(a=>Array.isArray(a)&&a[0]===p.slot);
+      r.pet=canShare(p.id)&&valid(row?.[1])?row[1]:-1;
+      r.petRound=msg.petRound;
+    }
+  }
+  const T=THREE,party=new Map(),container=new T.Group();
+  container.name="star-companions";container.visible=false;container.userData.isKid=true;
+  const muzzle=new T.Vector3(),shoulder=new T.Vector3(),target=new T.Vector3(),delta=new T.Vector3(),side=new T.Vector3(),ahead=new T.Vector3();
+  let clock=0,pass=0,view,step,subject,chosen=null,checkAt=0,guide;
+  function reset(){
+    for(const friend of party.values())friend.dispose();
+    party.clear();
+    container.visible=false;container.removeFromParent();
+    if(guide){
+      guide.removeFromParent();guide.dispose();guide.geometry.dispose();guide.material.dispose();guide=null;
+    }
+    chosen=null;checkAt=flash=0;subject=null;
+    if(toast)toast.hidden=true;
+  }
+  // Survey nearby stars just five times per second. Do not alter the
+  // game's pickup, magnet, navigation, scoring or enemy logic.
+  function findStar(r,at){
+    if(!r?.items||r.junction||r.fallen||r.waiting||r.preview)return null;
+    if(chosen&&(chosen.taken||!chosen.obj.visible||at.distanceToSquared(chosen.obj.position)>9))chosen=null;
+    if(clock<checkAt&&subject===r)return chosen;
+    subject=r;checkAt=clock+.20;
+    let best=9;
+    chosen=null;
+    for(const s of r.items){
+      if(s.taken||!s.obj.visible)continue;
+      const to=s.obj.position,d=at.distanceToSquared(to);
+      if(d<=best&&!duelBlocked(at,to)){chosen=s;best=d}
+    }
+    return chosen;
+  }
+  function guideStar(from,to){
+    if(!guide){
+      const geom=new T.OctahedronGeometry(.027),mat=new T.MeshBasicMaterial({color:0xffef89,toneMapped:false});
+      guide=new T.InstancedMesh(geom,mat,7);guide.name="star-scent";guide.frustumCulled=false;
+      guide.raycast=()=>{};guide.matrixAutoUpdate=false;guide.userData.noCollider=true;
+      guide.userData.matrix=new T.Matrix4();container.add(guide);
+    }
+    const n=Math.min(7,Math.floor(from.distanceTo(to)*3));
+    guide.visible=n>1;
+    if(!guide.visible)return;
+    guide.count=n;
+    const mat=guide.userData.matrix;
+    for(let i=0;i<n;i++){
+      const u=(i+clock*2%1)/n;
+      delta.lerpVectors(from,to,u);delta.y+=.14*Math.sin(Math.PI*u);
+      const size=.3+.7*Math.sin(Math.PI*u);
+      mat.makeScale(size,size*1.45,size).setPosition(delta);
+      guide.setMatrixAt(i,mat);
+    }
+    guide.instanceMatrix.needsUpdate=true;
+  }
+  function follow(id,n,group){
+    if(!valid(n)||!group?.visible||!group.parent)return;
+    const own=id===null,at=group.position;
+    if(!own&&at.distanceToSquared(view.position)>13*13)return;
+    let f=party.get(id);
+    if(!f||f.stage!==n){
+      const previous=f&&n>f.stage?f.height*f.root.scale.x:0;
+      f?.dispose();
+      f=PetArt.create(n);f.root.rotation.order="YXZ";f.stage=n;f.last=at.clone();f.side=-1;f.testAt=0;
+      f.growAt=clock;f.from=previous||f.height;
+      party.set(id,f);container.add(f.root);
+    }
+    const pet=f.root,p=pet.position;
+    const u=Math.min(1,(clock-f.growAt)/1.05);
+    const height=f.from+(f.height-f.from)*u*u*(3-2*u);
+    const space=.31+height*.5;
+    const first=f.drawn!==pass-1;
+    f.drawn=pass;
+    shoulder.copy(at);shoulder.y+=BODY_CENTER;
+    const star=own&&n>0?findStar(window.HomeRun?.homeCamera,shoulder):null;
+    const speed=Math.min(1,at.distanceTo(f.last)/Math.max(.001,step*2.8));f.last.copy(at);
+    // Prefer the side away from the water gun. Check the other shoulder
+    // at walls instead of poking through a pillar or the side of a cupboard.
+    if(first||clock>=f.testAt){
+      f.testAt=clock+.14;
+      const reach=space+height*.45;
+      target.copy(shoulder).addScaledVector(side,-reach);
+      f.side=!duelBlocked(shoulder,target)?-1:!duelBlocked(shoulder,target.addScaledVector(side,reach*2))?1:0;
+    }
+    target.copy(shoulder).addScaledVector(side,space*f.side).addScaledVector(ahead,-.115);
+    target.y+=.025+.024*Math.sin(clock*3.3+pet.id)+(f.side?-.21*height:.32);
+    if(star){
+      delta.subVectors(star.obj.position,shoulder);
+      // Lean toward the scent without crossing in front of the player.
+      target.addScaledVector(delta,Math.min(.1,.13/Math.max(.01,delta.length())));
+    }
+    if(first||p.distanceToSquared(target)>1.4)p.copy(target);
+    else p.lerp(target,1-Math.exp(-13*step));
+    const angle=Math.atan2(view.position.x-p.x,view.position.z-p.z);
+    // Keep the face readable when the target is ahead of us. The gold
+    // markers point all the way to the star even when it is behind the pet.
+    const yaw=star?angle+.82*Math.sin(Math.atan2(star.obj.position.x-p.x,star.obj.position.z-p.z)-angle):angle;
+    const a=yaw-pet.rotation.y;
+    pet.rotation.y=first?yaw:pet.rotation.y+Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-9*step));
+    pet.rotation.x=-.42;
+    pet.scale.setScalar(height/f.height);
+    f.animate(clock,speed,!!star);
+    pet.visible=true;
+    if(star)guideStar(muzzle.copy(p).setY(p.y+height*.62),star.obj.position);
+  }
+  function frame(dt,cameraView){
+    const run=G.mode==="adventure";
+    const hide=!duel&&!run&&G.mode==="hide"&&(!G.multi||G.mpRole==="hider"&&!mpIsSeekerId(mp.myId));
+    if(!activePlay()||paintMode||peekGhostId||winnerZoom||G.mpFound||(!run&&!duel&&!hide)||
+        (run&&(HomeRun.dying||HomeRun.choosing||HomeRun.trial))||duel?.scope){
+      if(flash&&toast)toast.hidden=true;
+      return;
+    }
+    step=dt;view=cameraView;pass++;clock+=dt;
+    if(flash>0){
+      flash=Math.max(0,flash-dt);
+      toast.hidden=!flash;
+    }
+    if(guide)guide.visible=false;
+    side.set(1,0,0).applyQuaternion(view.quaternion);side.y=0;side.normalize();
+    ahead.set(side.z,0,-side.x);
+    if(!G.hiddenSpot||duel||run)follow(null,worn(),player.group);
+    if(run)window.RunCrew?.visitPets?.(follow);
+    else if(G.multi){
+      const round=mp.lastStart?.round;
+      if(round!=null)for(const id in mp.remotes){
+        const r=mp.remotes[id];
+        if(r.petRound!==round||!r.hasState||r.bot||!canShare(id)||(!duel&&(r.hidden||r.found||r.role!=="hider"))||
+           (duel&&duel.hp[id]===0))continue;
+        follow(id,r.pet,r.kid.group);
+      }
+    }
+    for(const [key,f] of party)if(f.drawn!==pass){f.dispose();party.delete(key)}
+    if(!party.size)return;
+    if(!container.parent)scene.add(container);
+    container.visible=true;
+  }
+  function hide(){container.visible=false}
+  return {read,worn,equip,collect,frame,hide,reset,ping,reply,receive};
+})();
 // Keep the preferred costume on this device, independent of stage progress.
 window.runHeroes=(()=>{
   const list=[
@@ -26851,7 +27254,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-518";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-519";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -32267,7 +32670,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-518）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-519）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -33668,6 +34071,7 @@ function duelFlushMoves(dt){
   duel.moves.clear();
 }
 function mpSend(msg,priority=false){
+  if(msg.type==="ping"&&G.multi)StarPet.ping(msg);
   if(msg.type==="ping"&&G.multi&&duel&&pcSession)msg.artMask=mpBattlePaintMask();
   if(msg.type==="ping"&&G.multi&&!duel&&!mp.isHost){
     msg.rosterRev=mp.rosterKey===mpRosterKey(mp.players)?mp.rosterRev:0;
@@ -34561,6 +34965,7 @@ function mpHostHandle(msg,fromId){
     const art=duel&&mp.transport==="central"&&msg.round===mp.lastStart?.round&&
       Number.isInteger(msg.artMask)&&msg.artMask>=0&&msg.artMask<=255;
     if(isFinite(msg.t0)) mpDirect(fromId,{ type:"clockPong", t0:msg.t0,
+      ...StarPet.reply(fromId,msg),
       hostNow:mpHostNow(), hostId:mp.myId, hostEpoch:mp.hostEpoch||0,
       ...(art?{artRound:msg.round,artReceived:!!mp.remotes[fromId]?.battleArt}:{}) });
     if(art)mpRepairBattlePaint(fromId,msg.artMask);
@@ -34706,6 +35111,7 @@ function mpDispatch(msg,fromId){
   if(msg.type==="battlePower"){if(!mp.isHost&&(!fromId||fromId===mp.hostId))receivePowers(msg);return;}
   if(msg.type==="battleState"){if(!mp.isHost&&(!fromId||fromId===mp.hostId))duelReceive(msg);return;}
   if(msg.type==="clockPong"){
+    StarPet.receive(msg,fromId);
     mpOnClockPong(msg,fromId);
     if(duel&&fromId===mp.hostId&&msg.artRound===mp.lastStart?.round&&msg.artReceived===false)mpSendBattlePaint();
   }else if(msg.type==="welcome"){
@@ -39888,7 +40294,8 @@ function animate(){
     else HomeRun.updateWeather();
     if(paintMode)updatePaintBackground(view,now);
     mapPets.update(dt,view);
-    renderer.render(scene,view);
+    // Companions exist only in the main render, never in winner photos or paint samples.
+    try{StarPet.frame(dt,view);renderer.render(scene,view)}finally{StarPet.hide()}
   }catch(err){
     if(!frameErrorShown){
       frameErrorShown=true;
@@ -40878,17 +41285,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-518" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-518" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-518" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-518" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-518">
-<link data-boot-src="run-studio.css?v=1219-518">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-518" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-518" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-518" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-519" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-519" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-519" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-519" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-519">
+<link data-boot-src="run-studio.css?v=1219-519">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-519" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-519" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-519" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-518" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-519" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -40897,7 +41304,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-518";
+  var BUILD="1219-519";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

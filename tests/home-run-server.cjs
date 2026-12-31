@@ -1075,6 +1075,38 @@ async function test(){
   assert.equal(runs.status().length,0)
   console.log('PASS owner loss closes the assist in lobby, during loading timeout and in play without transferring save ownership')
   const bossGate={...assist,rules:16,bossGate:true}
+  {
+    const host=connect('主人'),helper=connect('幫手'),legacy=connect('同版'),bad=connect('測試')
+    host.request('create',{...bossGate,entry:{...entry,boss:false},pet:0})
+    const target={...bossGate,code:host.latest().code}
+    helper.request('join',{...target,pet:6})
+    legacy.request('join',target)
+    bad.request('join',{...target,pet:{stage:3}})
+    const pets=c=>c.latest().people.map(p=>p.pet)
+    for(const phone of [host,helper,legacy,bad])assert.deepEqual(pets(phone),[0,6,undefined,undefined])
+    const rev=host.latest().rev
+    for(const pet of [undefined,null,'3',2.5,7,-2,6])helper.request('pet',{pet,round:0})
+    assert.equal(host.latest().rev,rev)
+    helper.request('pet',{id:host.latest().me,pet:-1,round:0})
+    assert(!Object.hasOwn(host.latest().people[1],'pet'))
+    helper.request('pet',{pet:5,round:0})
+    assert.deepEqual(pets(host),[0,undefined,undefined,undefined],'throttle rapid appearance changes')
+    host.request('start')
+    ready(host,helper,legacy,bad)
+    now+=1300
+    host.request('pet',{round:0,pet:4})
+    assert.equal(pets(helper)[0],0,'ignore changes from an old round')
+    for(let stage=1;stage<=6;stage++){
+      host.request('pet',{round:1,pet:stage})
+      assert.deepEqual(pets(helper),[stage,undefined,undefined,undefined])
+      now+=1300
+    }
+    helper.request('pet',{pet:0,round:1})
+    assert.deepEqual(pets(host),[6,0,undefined,undefined])
+    for(const phone of [helper,legacy,bad,host])phone.request('leave')
+    assert.equal(runs.status().length,0)
+    console.log('PASS optional crew pets, all stages, legacy seats, validation, removal and stale change rejection')
+  }
   const gate=[1.25,.75,-1.5]
   for(let level=1;level<=20;level++){
     const host=connect('求援'),guest=connect('支援')

@@ -13,6 +13,42 @@
     document.head.append(css);
   });
   const $ = id => document.getElementById(id);
+  // Each instance owns its paint servers. A closed dialog must not hide
+  // the gradients used by the little companion on the title screen.
+  function petPortrait(i, id) {
+    const fur = ["#87e8ef","#ffcc62","#4ce0bb","#4ac4ff","#9190ff","#ffae32","#1b3279"][i];
+    const shade = ["#4c8ede","#f29844","#189ca2","#296be4","#5446c4","#ed6937","#0b1657"][i];
+    const edge = "#122456", gold = "#ffbf26", ivory = "#fff8df";
+    const star = (x,y,r) => `<path transform="translate(${x} ${y}) scale(${r/10})" fill="${gold}" stroke="#af530d" stroke-width="1.4" d="M0-10 3-4 10-3 5 2 6 9 0 6-6 9-5 2-10-3-3-4Z"/><path transform="translate(${x} ${y}) scale(${r/10})" stroke="#fff988" stroke-width="2" fill="none" d="M-6-2-2-3 0-7"/> `;
+    const wing = i === 6 ? "#75ffdf" : i === 5 ? "#fff082" : "#def6ff";
+    const pair = content => content + '<g transform="translate(120 0) scale(-1 1)">'+content+'</g>';
+    const wings = i===1 || i>=4 ? pair(`<path fill="${wing}" d="M36 58Q17 55 5 39Q-1 58 13 64Q8 74 21 75Q20 84 37 83Z"/><path fill="${i===6?"#ba8bff":fur}" stroke="none" d="M30 68Q17 64 12 54Q15 66 30 72M30 74Q22 73 17 68Q19 75 30 78"/>`) : "";
+    const crown = i>=5 ? `<path fill="${gold}" d="M47 25 42 9 53 16 60 5 67 16 78 9 73 25Z"/><path fill="#ff4d77" stroke-width="1.8" d="m60 12 4 5-4 5-4-5Z"/>` : "";
+    const coat = 'url(#'+id+')';
+    const egg = `<path fill="${coat}" d="M60 9C38 9 25 45 25 65A35 33 0 0 0 95 65C95 45 82 9 60 9Z"/>
+      <g stroke="none" fill="#29c8df"><ellipse cx="51" cy="32" rx="7" ry="10" transform="rotate(24 51 32)"/><circle cx="78" cy="43" r="5"/><circle cx="48" cy="79" r="6"/><circle cx="76" cy="76" r="4"/></g>
+      <path fill="${gold}" d="M25 49Q60 61 95 49L97 60Q60 74 23 60Z"/>${star(60,59,15)}`;
+    const kitten = () => `${wings}
+      ${i>1?`<path d="M76 85Q99 94 106 71" fill="none" stroke-width="12"/><path d="M76 85Q99 94 106 71" fill="none" stroke="${fur}" stroke-width="7"/>${star(105,71,10)}`:""}
+      <ellipse fill="${coat}" cx="60" cy="76" rx="25" ry="21"/>
+      <ellipse fill="${ivory}" stroke="none" cx="60" cy="82" rx="15" ry="13"/>
+      ${pair(`<ellipse cx="42" cy="91" rx="10" ry="8" fill="${fur}"/><ellipse cx="39" cy="78" rx="8" ry="9" fill="${ivory}"/>`)}
+      ${i>1?`<path fill="${coat}" d="M24 41Q19 23 24 11Q38 14 46 23Q60 19 74 23Q82 14 96 11Q101 23 96 41C113 95 7 95 24 41Z"/>
+        ${pair('<path d="M27 19Q26 27 28 34L39 26Z" fill="#ff9aaa" stroke="none"/>')}${crown}`:
+        `<path fill="${coat}" d="M53 16Q49 10 47 8Q59 5 66 16C112 21 115 83 60 83S8 21 53 16Z"/>`}
+      <ellipse fill="${ivory}" stroke="none" cx="60" cy="56" rx="32" ry="21"/>
+      ${star(60,34,9)}
+      ${pair('<g stroke="none"><ellipse fill="#ff9da3" cx="37" cy="63" rx="6" ry="3.6"/><ellipse fill="#152757" cx="46" cy="54" rx="5" ry="7.4"/><circle fill="white" cx="47" cy="51" r="2.1"/></g>')}
+      <path d="M54 62q3 6 6 0 3 6 6 0" fill="none" stroke-width="2.5"/>
+      ${i===6?'<ellipse cx="60" cy="10" rx="30" ry="7" fill="none" stroke="#ffe66a" stroke-width="4"/>':""}`;
+    const size = [.54,.64,.71,.78,.85,.93,1][i];
+    return `<svg viewBox="0 0 120 104" aria-hidden="true" focusable="false">
+      <defs><radialGradient id="${id}" cx=".4" cy=".25" r=".75">
+        <stop stop-color="${i===6?"#715ceb":"#fff"}"/><stop offset=".58" stop-color="${i?fur:ivory}"/><stop offset="1" stop-color="${i?shade:"#8acde8"}"/>
+      </radialGradient></defs>
+      <g transform="translate(60 78) scale(${size}) translate(-60 -78)" stroke="${edge}" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.4">${i?kitten():egg}</g>
+    </svg>`;
+  }
   function available() {
     return G.phase === "menu" && !$("menuWrap").classList.contains("hidden") &&
       !mp.roomCode && !mp.autoJoin && !pcSession && !window.RunCrew?.connected &&
@@ -45,6 +81,9 @@
             <button id="xbSettings" type="button" aria-label="遊戲設定" aria-haspopup="dialog"></button>
           </header>
           <i class="xbGlimmer"></i><i class="xbGlimmer"></i>
+          <button id="xbPet" type="button" hidden aria-haspopup="dialog" aria-controls="xbPetBook">
+            <span id="xbPetIcon"></span><b>我的寵物</b>
+          </button>
         </div>
         <div class="xbActions">
           <button id="xbPlay" type="button">
@@ -100,6 +139,25 @@
         <p class="xbTeamNote">分隊後自動套用對應的彩繪。躲貓貓則在遊戲中上色。</p>
         <div id="xbTeams" class="xbOutfits"></div>
       </section>
+      <dialog id="xbPetBook" aria-labelledby="xbPetTitle">
+        <header><h2 id="xbPetTitle">我的寵物</h2>
+          <button type="button" id="xbPetClose" aria-label="關閉寵物圖鑑"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
+        </header>
+        <div class="xbPetScroll">
+          <div class="xbPetSky" aria-live="polite">
+            <div id="xbPetArt"></div>
+            <div><h3><span id="xbPetName"></span><small id="xbPetState"></small></h3>
+              <div id="xbPetStars"></div>
+              <div class="xbPetMeter" aria-hidden="true"><i id="xbPetFill"></i></div>
+              <div id="xbPetNext"></div>
+            </div>
+          </div>
+          <h3 class="xbPetHeading">成長圖鑑 <small>點圖看各階段</small></h3>
+          <div id="xbPetSteps" role="group" aria-label="預覽寵物成長階段"></div>
+          <p>單人冒險每顆星只算一次。孵化後，牠會指向 3 公尺內漏掉的星星。玩躲貓貓時，鬼看不到牠。</p>
+        </div>
+        <button type="button" id="xbPetEquip"></button>
+      </dialog>
       <dialog id="xbPrefs" aria-labelledby="xbPrefsTitle">
         <h2 id="xbPrefsTitle">遊戲設定</h2>
         <label>遊戲聲音<input type="checkbox" data-setting="btnSound"></label>
@@ -142,6 +200,76 @@
     const pref = id => panel.querySelector('[data-setting="'+id+'"]');
     pref("detail").innerHTML = $("detail").innerHTML;
 
+    const petButton = $("xbPet"), book = $("xbPetBook"), steps = $("xbPetSteps"), equip = $("xbPetEquip");
+    let preview = null;
+    function refreshPet() {
+      if (home.hidden) return;
+      const data = window.StarPet?.read();
+      petButton.hidden = !data;
+      if (!data) return;
+      const {stars, stage, names, thresholds, equipped} = data;
+      if (petButton.dataset.stage !== String(stage)) {
+        petButton.dataset.stage = stage;
+        $("xbPetIcon").innerHTML = petPortrait(stage,"xbPetBadge");
+      }
+      petButton.setAttribute("aria-label","我的寵物，"+names[stage]+"，累積 "+stars+" 星");
+      if (!book.open) return;
+      if (!steps.children.length) names.forEach((name,i) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.dataset.petStage = i;
+        item.innerHTML = petPortrait(i,"xbPetStep"+i)+"<b></b><small></small>";
+        item.querySelector("b").textContent = name;
+        item.querySelector("small").textContent = i ? "★ "+thresholds[i].toLocaleString("en-US") : "初始";
+        item.onclick = () => {
+          preview = preview === i ? null : i;
+          refreshPet();
+        };
+        steps.append(item);
+      });
+      const show = preview ?? stage, current = show === stage;
+      const target = (current ? thresholds[stage+1] : thresholds[show]) ?? thresholds[stage];
+      const remain = target - stars;
+      $("xbPetArt").innerHTML = petPortrait(show,"xbPetLarge");
+      $("xbPetName").textContent = names[show];
+      $("xbPetState").textContent = current ? "目前" : "預覽";
+      $("xbPetStars").textContent = "★ "+stars.toLocaleString("en-US")+(remain>0?" / "+target.toLocaleString("en-US"):" 星");
+      $("xbPetFill").style.width = (remain>0 ? stars/target*100 : 100)+"%";
+      $("xbPetNext").textContent = remain>0 ? "再集 "+remain+" 星"+(current ? stage ? "進化為"+names[stage+1] : "就能孵化" : "解鎖") :
+        current ? "已達最高階段！" : "已解鎖這個階段";
+      [...steps.children].forEach((el,i) => {
+        el.classList.toggle("xbPetGrown",i<=stage);
+        el.setAttribute("aria-pressed", String(i===show));
+        if (i===stage) el.setAttribute("aria-current","step");
+        else el.removeAttribute("aria-current");
+      });
+      if (runSoloData.name) {
+        equip.setAttribute("aria-pressed",String(equipped));
+        equip.textContent = equipped ? "已攜帶・跟隨中" : "讓寵物跟隨";
+      } else {
+        equip.removeAttribute("aria-pressed");
+        equip.textContent = "先取名，再設定跟隨 ›";
+      }
+    }
+    petButton.onclick = () => {
+      if (!available() || home.hidden || !identity.hidden) return;
+      preview = null;
+      book.showModal();
+      book.querySelector(".xbPetScroll").scrollTop = 0;
+      refreshPet();
+    };
+    $("xbPetClose").onclick = () => book.close();
+    equip.onclick = () => {
+      if (!runSoloData.name) {
+        book.close();
+        $("xbProfile").click();
+        return;
+      }
+      window.StarPet.equip(!window.StarPet.read().equipped);
+      refreshPet();
+    };
+    window.addEventListener("starpetchange",refreshPet);
+
     function updateSound() {
       sound.setAttribute("aria-pressed", String(soundOn));
       pref("btnSound").checked = soundOn;
@@ -165,6 +293,7 @@
       playLabel.textContent = progress.junction ? "續玩・選路" : restart ? "再度出發" : progress.cleared || progress.entry || runSoloData.trail(n) ? "繼續冒險" : "開始冒險";
       levelLabel.textContent = "1-"+n+"　"+runSoloData.courses[n][1];
       stage.setAttribute("aria-label", levelLabel.textContent+"，選擇角色與查看進度");
+      refreshPet();
       updateSound();
     }
     function labelLobby() {

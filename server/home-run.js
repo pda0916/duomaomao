@@ -129,7 +129,8 @@ window.createRunDesk=function(options){
     const state={
       type:"room",rules:r.rules,code:r.code,invite:r.invite,rev:r.rev,level:r.level,host:r.host,
       phase:r.phase,round:r.round,action:r.action,
-      people:Array.from(r.people.values(),({id,name,hero,art,artRev})=>r.rules>=8?{id,name,hero,artRev:art?artRev:0}:{id,name}),
+      people:Array.from(r.people.values(),({id,name,hero,art,artRev,pet})=>r.rules>=8?
+        {id,name,hero,artRev:art?artRev:0,...(pet>=0?{pet}:{})}:{id,name}),
       taken:[...r.taken.values()],killed:[...r.killed],out:[...r.out]
     };
     if(r.rules>=trailRules)state.starGoal=starGoal(r);
@@ -279,6 +280,7 @@ window.createRunDesk=function(options){
     const id="p"+(++r.serial);
     const hero=validHero(r,m.hero)?m.hero:0;
     const p=c.runner={id,name,hero,keyCapable,room:r,link:c,ready:false,seq:-1,takeReplies:new Map(),artRev:0};
+    p.pet=r.rules>=bossGateRules&&int(m.pet,0,6)?m.pet:-1;
     r.people.set(id,p);
     if(!r.host){
       r.host=id;
@@ -349,6 +351,13 @@ window.createRunDesk=function(options){
       return;
     }
     if(m.round!==r.round)return;
+    if(m.op==="pet"){
+      if(r.rules<bossGateRules||(r.phase!=="lobby"&&r.phase!=="play")||
+          !int(m.pet,-1,6)||m.pet===p.pet||now<(p.petAt||0))return;
+      p.petAt=now+1000;
+      p.pet=m.pet;
+      r.rev++;snapshot(r);return;
+    }
     if(m.op==="hero"){
       if(r.phase!=="lobby"||!validHero(r,m.hero)||p.hero===m.hero)return;
       selectHero(p,m.hero);

@@ -5350,6 +5350,7 @@
   function collect(r,mine=true){
     // Pickups stay hidden through respawns. Award each threshold once, even at full starting lives.
     r.stars++;
+    window.StarPet?.collect(r);
     const bonus=lifeStars(r)%starsPerLife===0;
     const route=r.explore&&r.goal>20;
     const play=mine&&pickupCue(r);

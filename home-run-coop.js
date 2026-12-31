@@ -19,6 +19,18 @@
   function owner(){return !!room&&room.me===room.ownerId}
   function selectedHero(){return window.runHeroes?.index??0}
   function myHero(){return room?.people.find(p=>p.id===room.me)?.hero}
+  const wornPet=()=>window.StarPet?.worn()??-1;
+  let announcedPet=-1,petRetries=0;
+  // The pet is cosmetic. Send only a changed stage, never the owner's
+  // progress or a pet position. Limit retries for desks without pet support.
+  function syncPet(){
+    const stage=wornPet();
+    if(stage!==announcedPet){announcedPet=stage;petRetries=3}
+    if(!petRetries)return;
+    if((room.people.find(p=>p.id===room.me)?.pet??-1)===stage){petRetries=0;return}
+    petRetries--;
+    message("pet",{pet:stage});
+  }
   function message(op,extra={},motion=false){
     link?.send({op,round:room?.round,...extra},motion);
   }
@@ -223,8 +235,10 @@
     link=session;
     // An invite can arrive before the directory does. Never negotiate down
     // to a free-choice room. The desk checks the same capability on join.
+    announcedPet=wornPet();petRetries=0;
     link.send({
       op:host?"create":"join",hero,name,rules,assist:true,sharedKeys:true,
+      ...(announcedPet>=0?{pet:announcedPet}:{}),
       starGoal:runSoloData.total,strongBoss:true,clearGates:true,bossGate:true,
       ...(host?{entry,listed:true}:{code:target.code,invite:target.invite})
     });
@@ -327,6 +341,7 @@
   function recover(){
     if(!room)return;
     syncArt();
+    if(room.phase==="lobby"||room.phase==="play")syncPet();
     if(room.phase==="lobby")syncHero();
     if(room.phase==="loading"&&course&&course.prepared)message("ready");
     if(lastCommand&&performance.now()-lastCommand>1800){
@@ -666,6 +681,7 @@
     place(r){RunFriends.place(r,room,friends)},
     step(dx,dz,ignore){return friends.step(course,dx,dz,ignore)},
     frameView(dt,watching,low,high){friends.frameView(dt,watching,low,high)},
+    visitPets(visit){if(room?.phase==="play")friends?.visitPets(visit)},
     roamPlayers(){
       const people=[];
       if(!room||!friends)return people;

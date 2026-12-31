@@ -133,6 +133,7 @@
         ids.add(person.id);
         let p=peers.get(person.id);
         if(!p)peers.set(person.id,p=add(person,colors[i%colors.length]));
+        p.pet=Number.isInteger(person.pet)&&person.pet>=0&&person.pet<=6?person.pet:-1;
         // A drawing can arrive after the first pose. Keep this runner's
         // animation, aim, fade and material instances through the update.
         if(p.art!==person.art){
@@ -218,6 +219,11 @@
     const previous=playerPos.clone();
     function active(p){
       return p.seen&&!(p.flags&(DOWN|OUT))&&time-p.at<2.4;
+    }
+    function visitPets(visit){
+      for(const [id,p] of peers){
+        if(p.pet>=0&&p.kid.group.visible&&active(p))visit(id,p.pet,p.kid.group);
+      }
     }
     // Only limit voluntary steps that increase the separation. Do not
     // move either runner to a network position or cancel vertical physics.
@@ -483,7 +489,7 @@
       for(const [id,p] of peers)remove(id,p);
     }
     roster(people);
-    return {move,shoot,roster,position,free,separate,tick,dispose,step,rejoin,frameView};
+    return {move,shoot,roster,position,free,separate,tick,dispose,step,rejoin,frameView,visitPets};
   }
   window.RunFriends={create,place};
 })();
