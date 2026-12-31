@@ -1,15 +1,26 @@
-// Run node tests/solo-maps.cjs. Local touch controls with two isolated players.
+// Run node tests/solo-maps.cjs. Local touch controls, no public rooms.
 const run=require('./grenade.cjs')
 const assert=require('node:assert/strict')
 function hooks(){
   return {
-    home:()=>goMenu(),
     state:()=>({
       view:document.querySelector('.homeGrid').dataset.view,
-      rounded:player.ghost.scale.x>1,paintable:player.head.children[0].material===paintParts.head.material,
-      current:currentBase,mode:G.mode,classic:$('classicMapName').textContent,
-      battle:$('soloMapName').textContent,room:mp.roomCode,roomMap:mp.mapName,roomBattle:!!mp.battle
+      room:mp.roomCode,roomMap:mp.mapName,
+      players:mp.players.length,bots:mp.players.filter(p=>p.bot).map(p=>p.slot)
     }),
+    // Replace only the connection handshake. Use the real Create, room,
+    // empty slot, team, map and start controls with an isolated host.
+    localRoom:()=>{
+      pcEnter=()=>{
+        Object.assign(mp,{myId:'a',hostId:'a',isHost:true,welcomed:true,phase:'lobby',
+          transport:'test',roomCode:'2468',battle:homeBattle(),shuffleMap:homeShuffle(),
+          players:[{id:'a',host:true,slot:0,name:mpName(),style:myStyle}]})
+        mpSetSeekerIds(['a'])
+        useHostMap(homeMapId())
+        mpShowRoomBox()
+        renderMpPlayers()
+      }
+    },
     // Set up a different kind of room without exposing a game switch in its lobby.
     switchMode:on=>{duelChoice(on);adoptHomeGame(on);renderMpPlayers();mpBroadcast(mpLobbyMsg())},
     host:epoch=>{
@@ -25,57 +36,13 @@ function hooks(){
 async function scenario({pages,a,b,send,epoch,both}){
   const p=pages[0],tap=(sel,page=p)=>page.locator(sel).tap({timeout:12000})
   const tab=(i,page=p)=>tap('nav [data-page="'+i+'"]',page)
-  const choice=(mode,id)=>'#'+mode+'MapPicker button[data-map="'+id+'"]'
-  const classic='#classicMapChange',battle='#soloMapChange'
+  const choice=id=>'#mpRoomMapPicker button[data-map="'+id+'"]'
   const game=async key=>{
     const before=(await a('state')).view
     await tap('#gameShelf button[data-game="'+key+'"]')
     assert.equal((await a('state')).view,before,'selecting a game must keep the active tab')
-    if(before==='1'){
-      assert.equal(await p.locator(classic).isVisible(),key==='hide')
-      assert.equal(await p.locator(battle).isVisible(),key==='battle')
-    }
+    assert(await p.isHidden('nav [data-page="1"]')&&await p.isHidden('.soloPanel'))
   }
-  await tab(1)
-  await game('hide')
-  await tap(classic)
-  await tap('#classicMapPicker .randomMap')
-  assert.match((await a('state')).classic,/隨機/)
-  await tap(classic)
-  assert.equal(await p.locator('#classicMapPicker button').count(),15)
-  assert.equal(await p.locator('#classicMapPicker .bigFields').count(),0)
-  assert.equal(await p.locator(classic).getAttribute('aria-expanded'),'true')
-  assert.equal((await a('state')).view,'1')
-  await tap(choice('classic','chronocat'))
-  assert.equal((await a('state')).classic,'小叮噹')
-  assert(await p.locator('#classicMapPicker').isHidden())
-  await game('battle')
-  await tap(battle)
-  assert.equal(await p.locator('#soloMapPicker button').count(),21)
-  await tap(choice('solo','chronocat'))
-  assert.equal((await a('state')).battle,'小叮噹')
-  await tap(battle)
-  await tap(choice('solo','park'))
-  await game('hide')
-  await tap(classic)
-  await tap(choice('classic','office2'))
-  const chosen=await a('state')
-  assert.equal(chosen.view,'1')
-  assert.equal(chosen.classic,'辦公室')
-  assert.equal(chosen.battle,'雨林遺跡')
-  assert(await p.locator('#classicMapPicker').isHidden())
-  await p.evaluate(()=>localStorage.setItem('hideSeekName','Test a'))
-  await p.reload()
-  await tab(1)
-  const saved=await a('state')
-  assert.equal(saved.classic,chosen.classic);assert.equal(saved.battle,chosen.battle)
-  await tap(classic)
-  assert.equal(await p.locator(choice('classic','office2')).getAttribute('aria-pressed'),'true')
-  await game('battle')
-  await tap(battle)
-  assert(await p.locator('#classicMapPicker').isHidden())
-  await tab(2)
-  assert.equal((await a('state')).view,'2')
   const filter=key=>'#mapFilters [data-filter="'+key+'"]'
   const card=id=>'#mapChips [data-map="'+id+'"]'
   const visible=()=>p.locator('#mapChips button:visible').count()
@@ -87,6 +54,25 @@ async function scenario({pages,a,b,send,epoch,both}){
     assert.equal(await visible(),0)
     assert(!(await a('state')).room,'selecting a map must not create a room')
   }
+  for(const page of pages)await page.locator('#bootCover').waitFor({state:'detached'})
+  await game('hide')
+  await tap('#quickMap')
+  await tap(card('office2'))
+  await returned('辦公室')
+  await game('battle')
+  await tab(2)
+  await tap(card('park'))
+  await returned('雨林遺跡')
+  await p.evaluate(()=>localStorage.setItem('hideSeekName','Test a'))
+  await p.reload()
+  await p.locator('#bootCover').waitFor({state:'detached'})
+  await returned('雨林遺跡')
+  await game('hide')
+  await returned('辦公室')
+  await tab(2)
+  assert.equal(await p.getAttribute(card('office2'),'aria-pressed'),'true')
+  await game('battle')
+  assert.equal(await p.getAttribute(card('park'),'aria-pressed'),'true')
   assert.equal(await visible(),20)
   await game('hide')
   assert.equal(await visible(),14)
@@ -106,7 +92,6 @@ async function scenario({pages,a,b,send,epoch,both}){
       await p.locator(card(id)).screenshot({path:process.env.SOLO_MAP_PREVIEW})
     const src=await img.getAttribute('src')
     assert(src.startsWith('data:image/'))
-    assert.equal(src,await p.locator(choice('solo',id)+' img').getAttribute('src'))
     posters.add(src)
   }
   assert.equal(posters.size,11)
@@ -118,10 +103,12 @@ async function scenario({pages,a,b,send,epoch,both}){
   await tap(card('market'))
   await returned('鐘樓小鎮')
   assert.equal(await p.locator(card('market')).getAttribute('aria-pressed'),'true')
-  assert.equal((await a('state')).battle,'鐘樓小鎮')
-  assert.equal((await a('state')).classic,'辦公室')
   await tap('#quickMap')
   await tap('#catalogShuffle')
+  await returned('隨機地圖')
+  await game('hide')
+  await returned('辦公室')
+  await game('battle')
   await returned('隨機地圖')
   await tap('#quickMap')
   await tap(card('market')+' img')
@@ -141,17 +128,6 @@ async function scenario({pages,a,b,send,epoch,both}){
   await tab(2)
   assert.equal(await visible(),20)
   console.log('PASS catalog returns to multiplayer, fixed and random picks, filters and separate game choices')
-  await tab(1)
-  assert(await p.locator('#soloMapPicker').isHidden())
-  await game('hide')
-  for(const [btn,mode] of [['#btnHideMode','hide'],['#btnSeekMode','seek']]){
-    await tap(btn)
-    const state=await a('state')
-    assert(!state.rounded&&state.paintable)
-    assert.equal(state.current,'office2');assert.equal(state.mode,mode)
-    await a('home')
-  }
-  console.log('PASS inline pickers, saved selections, separate map page and both classic roles')
   // Exercise every draw bucket instead of hoping the new map comes up.
   assert.deepEqual(await p.evaluate(()=>{
     const random=Math.random
@@ -167,33 +143,56 @@ async function scenario({pages,a,b,send,epoch,both}){
       })
     }finally{Math.random=random}
   }),[[14,true],[20,true]])
-  await tap(classic)
-  await tap('#classicMapPicker .randomMap')
-  let prev=(await a('state')).current
-  for(const btn of ['#btnSeekMode','#btnHideMode']){
-    await tap(btn)
-    const next=(await a('state')).current
-    assert.notEqual(next,prev)
-    assert(await p.evaluate(()=>!battleOnly(currentBase)))
-    prev=next
-    await a('home')
+  // A player can create a room alone, add a bot and start either game.
+  await tab(0)
+  await a('localRoom')
+  for(const [mode,id,name] of [['hide','office2','辦公室'],['battle','market','鐘樓小鎮']]){
+    await game(mode)
+    await returned(name)
+    assert(await p.isVisible('#mpBotHint'))
+    await tap('#mpCreate')
+    await p.locator('#mpRoomBox.show').waitFor()
+    assert.equal((await a('state')).players,1)
+    assert.equal(await p.innerText('#mpRoomMapName'),name)
+    assert(await p.isDisabled('#mpStart'))
+    assert.equal(await p.locator('#mpPlayers button.mpEmpty').count(),7)
+    await tap('#mpPlayers button.mpEmpty[aria-label*="第 4 格"]')
+    assert.deepEqual((await a('state')).bots,[3])
+    assert(await p.isEnabled('#mpStart'))
+    assert.match(await p.innerText('#mpStart'),/1 位電腦/)
+    await tap('#mpRoomMap')
+    assert.equal(await p.locator('#mpRoomMapPicker button').count(),mode==='battle'?21:15)
+    assert.equal(await p.getAttribute(choice(id),'aria-pressed'),'true')
+    assert.equal(await p.locator('#mpRoomMapPicker .bigFields').count(),mode==='battle'?1:0)
+    assert(await p.evaluate(()=>[...document.querySelectorAll('#mpRoomMapPicker [data-map] img')].every(img=>{
+      const id=img.closest('[data-map]').dataset.map
+      return img.src===document.querySelector('#mapChips [data-map="'+id+'"] img').src
+    })))
+    await tap('#mpRoomMapPicker .randomMap')
+    assert(await p.isHidden('#mpRoomMapPicker'))
+    assert.match(await p.innerText('#mpRoomMapName'),/隨機/)
+    await tap('#mpStart')
+    await p.waitForFunction(()=>G.multi&&mp.phase!=='lobby')
+    assert.equal(await p.evaluate(()=>!!duel),mode==='battle')
+    assert.notEqual(await p.evaluate(()=>currentBase),id)
+    if(mode==='hide')assert(await p.evaluate(()=>!battleOnly(currentBase)))
+    await p.evaluate(()=>mpBackToLobbyLocal())
+    await p.locator('#mpCreate').waitFor()
   }
-  await game('battle')
-  await tap(battle)
-  await tap('#soloMapPicker .randomMap')
-  for(const btn of ['#soloGhost','#soloHuman']){
-    await tap(btn)
-    await p.waitForFunction(()=>mp.soloBattle&&duel)
-    const next=(await a('state')).current
-    assert.notEqual(next,prev)
-    prev=next
-    await p.evaluate(()=>{leaveSoloBattle();goMenu()})
-  }
-  console.log('PASS random map picks, both solo modes and roles')
+  console.log('PASS single host starts either multiplayer game with a bot and a random room map')
   await b('setup',{host:false,map:'home',epoch})
   await a('host',epoch)
   await send(a,b)
   await both('drain')
+  await tab(0)
+  assert(await pages[1].isDisabled('#mpRoomMap'))
+  assert.equal(await pages[1].locator('#mpPlayers button.mpEmpty').count(),0)
+  await tap('#mpRoomMap')
+  await tap(choice('park'))
+  assert(await p.isHidden('#mpRoomMapPicker'))
+  assert.equal((await a('state')).view,'0')
+  await send(a,b)
+  assert.equal(await pages[1].innerText('#mpRoomMapName'),'雨林遺跡')
   await tab(2,pages[1])
   assert.equal(await pages[1].locator('#mapChips button:visible:disabled').count(),20)
   await a('switchMode',false)
@@ -225,24 +224,5 @@ async function scenario({pages,a,b,send,epoch,both}){
   assert.equal(await pages[1].locator('#catalogShuffle').getAttribute('aria-pressed'),'false')
   await both('drain')
   console.log('PASS guest read-only, host mode limits, host selection synced')
-  await a('switchMode',false)
-  await send(a,b)
-  await both('drain')
-  const before=await both('state')
-  assert(before.every(s=>!s.roomBattle&&s.roomMap===before[0].roomMap))
-  for(const [i,page] of pages.entries()){
-    await tab(1,page)
-    await tap(classic,page)
-    await tap(choice('classic','vale'),page)
-    const now=await (i?b:a)('state')
-    assert.equal(now.view,'1')
-    for(const key of ['room','roomMap','current'])assert.equal(now[key],before[i][key],key)
-    assert(!((await (i?b:a)('drain')).some(m=>m.type==='lobby'||m.type==='pcCommand')))
-    await tap('#btnHideMode',page)
-    const playing=await (i?b:a)('state')
-    assert.equal(playing.current,'vale')
-    assert(playing.rounded&&playing.paintable)
-  }
-  console.log('PASS host and guest change solo maps locally, selection applies after leaving room')
 }
 run(hooks,scenario).catch(err=>{console.error(err);process.exitCode=1})

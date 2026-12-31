@@ -149,7 +149,7 @@ async function run(){
     await open()
     await navPending
     await finish()
-    assert(await p.isVisible("#btnHideMode"))
+    assert(await p.isVisible("#mpCreate"))
     assert(!await p.evaluate(()=>!!GameAssets.navigation))
     if(process.env.BOOT_SCREENSHOT)await p.screenshot({path:process.env.BOOT_SCREENSHOT})
     release()

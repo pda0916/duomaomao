@@ -2,7 +2,19 @@
    Each row can stretch independently; profile, progress and play are live UI. */
 #menuWrap.xbFront > .card, #menuWrap.xbLauncher .homeHero > svg,
 #menuWrap.xbLauncher #gameShelf, #xiaobaiHome[hidden], #xiaobaiHome [hidden],
-#menuWrap.xbTeam .homeGrid nav [data-page="1"] { display:none!important }
+#menuWrap.xbTeam .homeGrid nav [data-page="1"],
+#menuWrap.xbLauncher[data-home-game="adventure"]:not(.xbTeam) .homeGrid nav :is([data-page="0"],[data-page="2"]),
+#menuWrap[data-xb-entry="records"] .homeGrid nav { display:none!important }
+#xbBoards {display:none}
+#menuWrap[data-xb-entry="records"] #xbBoards {
+  display:grid;grid-template-columns:1.2fr 1fr 1.1fr;gap:4px;padding:5px;
+  background:#0d162e;border:1px solid #889fc63b;border-radius:18px;
+}
+#menuWrap #xbBoards button {
+  min-width:0;min-height:44px;padding:4px 0;border:0;border-radius:13px;
+  font:800 clamp(12px,3.6vw,16px) system-ui;color:#c9ddf6;background:transparent;touch-action:manipulation;
+}
+#menuWrap #xbBoards button[aria-pressed="true"] {background:#87efd5;color:#10213b}
 #menuWrap.xbLauncher .homeHero {
   max-width:550px; justify-content:flex-start; padding:10px 12px; gap:12px;
 }
@@ -91,7 +103,7 @@
 @keyframes xbShine {0%,29%,100% {opacity:0;transform:rotate(-40deg) scale(.2)} 14% {opacity:1; transform:rotate(25deg) scale(1.15)}}
 #xiaobaiHome .xbActions {
   container-type:inline-size;position:relative;min-height:0;
-  display:grid;grid-template-rows:26% 12.5% 19% 12.5% 28.5%;
+  display:grid;grid-template-rows:26% 13% 19% 28% 14%;
   font-weight:900;align-items:center;
 }
 #xiaobaiHome #xbPlay {
@@ -117,13 +129,23 @@
   width:95%;height:100%;padding-bottom:1%;font-size:4.55vw;font-size:4.55cqw;font-weight:760;
   border-radius:20px;text-shadow:0 2px 2px #030a27;line-height:1.16;letter-spacing:.025em;
 }
-#xbStage svg {width:.88em;fill:#85f7eb}
+#xbStage span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#xbStage small {font-size:.78em;flex:none;color:#99fff1;border-left:1px solid #cbe9ff65;padding-left:.65em}
+#xbStage svg {width:.88em;fill:#85f7eb;flex:none}
 #xbStage svg:last-child {width:.5em}
+#xiaobaiHome #xbRecords {
+  margin:auto;display:flex;align-items:center;justify-content:center;gap:.52em;
+  width:78%;height:93%;border-radius:999px;color:#def5ff;letter-spacing:.06em;
+  font:800 4.55cqw system-ui;border:1px solid #69ceff70;
+  background:linear-gradient(#214f8b,#102d61);box-shadow:inset 0 2px #a4e6ff25,0 2px 4px #001136;
+}
+#xbRecords svg {width:1.28em;fill:none;stroke:#8ffaf1;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#menuWrap:has(#mpGoChat.unread) #xbRecords::after {content:"";width:.58em;height:.58em;background:#ff4d6a;border:2px solid #fff;border-radius:50%}
 #xiaobaiHome .xbRow {
   width:94%;height:99%;margin:auto;display:grid;gap:1.1%;grid-template-columns:1fr 1fr;
 }
 #xiaobaiHome .xbRow.xbExtras {width:96.5%}
-#xiaobaiHome .xbRow button,#xiaobaiHome .xbActions h2 {
+#xiaobaiHome .xbRow button {
   background-image:var(--xb-art);background-repeat:no-repeat;
   background-size:calc(89800% / var(--w)) calc(175200% / var(--h));
   background-position:calc(100% * var(--x) / (898 - var(--w))) calc(100% * var(--y) / (1752 - var(--h)));
@@ -131,7 +153,6 @@
 }
 #xbLevels {--x:28;--y:1276;--w:417;--h:144}
 #xbCoop {--x:453;--y:1276;--w:417;--h:144}
-#xiaobaiHome .xbActions h2 {margin:0 auto;width:75%;height:74%;--x:113;--y:1430;--w:672;--h:71}
 #xbHide {--x:16;--y:1511;--w:430;--h:214}
 #xbBattle {--x:452;--y:1511;--w:430;--h:214}
 #xbPrefs {
@@ -242,7 +263,7 @@
   #xiaobaiHome .xbFrame {height:min(100%,52vw,700px);width:min(100%,206dvh,1230px);grid-template-columns:49fr 51fr;grid-template-rows:100%;align-items:center;border-radius:22px}
   #xiaobaiHome .xbSky {width:100%;height:100%}
   #xiaobaiHome .xbSky:after {display:none}
-  #xiaobaiHome .xbActions {height:100%;align-content:center;background:linear-gradient(150deg,#133f79,#031837);grid-template-rows:23% 13% 17% 12% 26%}
+  #xiaobaiHome .xbActions {height:100%;align-content:center;background:linear-gradient(150deg,#133f79,#031837);grid-template-rows:23% 13% 18% 29% 15%}
   #xiaobaiHome #xbProfile {font-size:2.25cqw}
   #xbProfile .xbFace {width:6.2cqw}
 }

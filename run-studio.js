@@ -146,7 +146,12 @@
       if(!state?.dirty&&!draft)return fn();
       ask("這次的修改還沒儲存，要放棄嗎？","放棄修改",()=>{interrupted.delete(hero);fn()});
     }
-    function back(){discard(leave)}
+    function back(){
+      discard(()=>{
+        leave();
+        if(next)document.dispatchEvent(new Event("runstartcancel"));
+      });
+    }
     root.oncancel=e=>{
       e.preventDefault();
       if(notice.hidden)back();

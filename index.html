@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-513" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-514" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-513">
+<meta name="build-version" content="1219-514">
 <meta name="description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -354,8 +354,8 @@ if(navigator.onLine!==false){
   #mpStart:disabled { opacity:.55; cursor:not-allowed; }
   #mpStart.hasPlayers { animation:mpStartPulse .85s ease-in-out infinite alternate; }
   @keyframes mpStartPulse {
-    from { filter:brightness(1); transform:scale(1); box-shadow:0 0 0 0 rgba(255,217,122,.0),0 8px 22px rgba(0,0,0,.35); }
-    to { filter:brightness(1.28); transform:scale(1.025); box-shadow:0 0 0 5px rgba(255,217,122,.75),0 0 30px rgba(255,196,64,.95); }
+    from { filter:brightness(1); box-shadow:0 0 0 0 rgba(255,217,122,.0),0 8px 22px rgba(0,0,0,.35); }
+    to { filter:brightness(1.15); box-shadow:0 0 0 3px rgba(255,217,122,.6),0 0 22px rgba(255,196,64,.65); }
   }
   #mpStatus { font-size:13px; color:#bfe8d8; line-height:1.6; margin:10px 0 0; }
   #mpStatus:empty, #mpRoomBox.show ~ #mpStatus:not(.err) { display:none; }
@@ -565,7 +565,7 @@ if(navigator.onLine!==false){
     // Keep the cover up until the launcher can paint. A slow or missing
     // homepage must never lock the player out of the underlying game.
     let launch,timeout;
-    if(homeReady){
+    if(homeReady&&!invite){
       launch=await Promise.race([homeReady,new Promise(done=>{timeout=setTimeout(done,2000)})]);
       clearTimeout(timeout);
     }
@@ -574,6 +574,7 @@ if(navigator.onLine!==false){
     cover.remove();
     for(const fn of callbacks.splice(0))fn();
     if(launch)launch();
+    else if(invite&&homeReady)homeReady.then(mount=>mount?.());
   }
   function attach(file,url,global){
     return new Promise((resolve,reject)=>{
@@ -604,7 +605,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-513","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-514","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -618,7 +619,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-513").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-514").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -626,8 +627,8 @@ if(navigator.onLine!==false){
   }
   window.assetBoot={invite,requireDownloads,ready:false,menuReady,failed:()=>problem(true),
     whenReady(fn){if(this.ready)fn();else callbacks.push(fn)}};
-  // 房間邀請、伺服器的房間頁和指定關卡的連結均略過首頁。
-  if(!invite&&window.self===window.top&&
+  // 邀請直接進大廳，非同步備妥返回首頁的入口。指定關卡和嵌入頁維持原流程。
+  if(window.self===window.top&&
      !["roam","homeTrial","homeExplore","homeStar"].some(key=>query.get(key)==="1")){
     const build=document.querySelector('meta[name="build-version"]').content;
     homeReady=new Promise(resolve=>{
@@ -832,7 +833,6 @@ if(navigator.onLine!==false){
 #mpPlayers button,#mpPlayers .mpBotAvatar{touch-action:manipulation}
 #ruleInfo{font-size:13px;line-height:1.5;color:#ddeaff}
 .gameBrief{font-size:14px;line-height:1.5;color:#e2ebff;text-align:left;letter-spacing:0}
-#soloBattleRules,#soloHideRules{margin-top:13px}
 .gameGoal{display:flex;gap:8px;align-items:center;color:#fff;font-weight:800}
 .gameGoal b{display:inline-flex;align-items:center;gap:5px;color:#ffcf71;white-space:nowrap}
 .gameGoal svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -1535,7 +1535,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   <button type="button" class="g1" data-game="battle" aria-pressed="false"><svg viewBox="0 0 160 106" aria-hidden="true"><use href="#lobbyArt-art1"/></svg><span>水槍對戰</span><span class="check" aria-hidden="true">✓</span></button>
   <button type="button" class="g2" id="adventureEntry" data-game="adventure" aria-pressed="false" disabled><svg viewBox="0 0 160 106" aria-hidden="true"><use href="#lobbyArt-art2"/></svg><span>小白大冒險</span><small id="runBest">1-1　我家</small><span class="check" aria-hidden="true">✓</span></button>
 </div>
-<div class="homeGrid" data-view="1" aria-busy="true"><div class="playColumn"><nav aria-label="遊戲大廳"><button type="button" data-page="0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2q0-5 8-5t8 5v2M17 5q6 3 0 6m2 4q4 1 3 6"/></svg>多人</button><button type="button" data-page="1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21v-2q0-5 8-5t8 5v2"/></svg>單人</button><button type="button" data-page="2"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>地圖</button><button type="button" data-page="3" id="mpGoChat" aria-controls="lobbyHub"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-7l-6 4zM8 13v-2m4 2V7m4 6V9"/></svg>紀錄與聊天</button><button type="button" data-page="4" aria-controls="siegeHome"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 1h2v2c7-5 10 5 17 0v12c-7 5-10-5-17 0v8H3Z"/></svg>闖關</button></nav>
+<div class="homeGrid" data-view="0" aria-busy="true"><div class="playColumn"><nav aria-label="遊戲大廳"><button type="button" data-page="0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2q0-5 8-5t8 5v2M17 5q6 3 0 6m2 4q4 1 3 6"/></svg>多人</button><button type="button" data-page="1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21v-2q0-5 8-5t8 5v2"/></svg>單人</button><button type="button" data-page="2"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>地圖</button><button type="button" data-page="3" id="mpGoChat" aria-controls="lobbyHub"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-7l-6 4zM8 13v-2m4 2V7m4 6V9"/></svg>紀錄與聊天</button><button type="button" data-page="4" aria-controls="siegeHome"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 1h2v2c7-5 10 5 17 0v12c-7 5-10-5-17 0v8H3Z"/></svg>闖關</button></nav>
 <div id="homeWait" role="status">正在啟動遊戲…</div>
 <section class="homePanel" id="runMode" aria-label="小白大冒險" hidden>
   <section id="runHeroes" aria-label="選擇角色" hidden>
@@ -1719,6 +1719,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <div role="status" hidden></div>
         </div>
         <button class="mpBtn" id="mpCreate" type="button">建立房間</button>
+        <p id="mpBotHint" class="mpHint">一個人也能玩，開房後點空位加入電腦。</p>
         <div id="mpRoomListWrap">
           <div class="roomHeading">
             <span>加入房間 <b id="mpRoomCount"></b></span>
@@ -1738,46 +1739,14 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
           <div id="mpPlayers"></div>
           <div class="mpCodeBox"><span class="mpCodeTag"># 房間號碼</span><div id="mpRoomCode">----</div></div>
           <p id="mpAlive" style="margin:4px 0 0;font-size:13px;font-weight:800;color:#8ef0b3;text-align:center"></p>
-          <button class="mpBtn" id="mpStart" type="button">開始多人遊戲</button>
+          <button class="mpBtn" id="mpStart" type="button">開始遊戲</button>
           <button class="mpBtn ghost" id="mpLeave" type="button">離開房間</button>
         </div>
-        <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
+        <div id="arenaWait" role="status" hidden>房間連線尚未就緒，請確認網路後重試。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-513</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-514</p>
 
-      </section><section class="homePanel soloPanel" style="margin-top:14px" aria-label="單人模式">
-          <h2>單人模式</h2>
-          <section id="soloBattle" class="soloMode" aria-labelledby="soloBattleTitle">
-            <div class="soloMatch">
-              <h3 id="soloBattleTitle"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><path d="m3 3 4.5 1L19 15.5 15.5 19 4 7.5 3 3ZM14 20.5l6.5-6.5M17.5 17.5l4 4M14.5 7l3-3L21 3l-1 4.5-3 3M9.5 17 8 18.5 5.5 16 7 14.5M3.5 14l6.5 6.5M6.5 17.5l-4 4"/></svg>水槍對戰</h3>
-              <select id="soloSize" aria-label="對戰人數">
-                <option value="1">1 對 1</option><option value="2">2 對 2</option>
-                <option value="3" selected>3 對 3</option><option value="4">4 對 4</option>
-              </select>
-            </div>
-            <button id="soloMapChange" class="soloMapChange" aria-expanded="false" aria-controls="soloMapPicker" type="button"><img id="soloMapPhoto" alt=""><span><b id="soloMapName"></b><small id="soloMapDesc"></small></span><span>換地圖</span></button>
-            <div id="soloMapPicker" hidden aria-label="單人對戰地圖"></div>
-            <p id="soloLineup" aria-live="polite"></p>
-            <div class="soloSides">
-              <button type="button" id="soloHuman" class="asHuman"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 21v-1.5a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6V21"/></svg>加入人隊</button>
-              <button type="button" id="soloGhost" class="asGhost"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><path d="M4 21V10a8 8 0 0 1 16 0v11l-4-3-4 3-4-3z"/><path d="M9.3 9.5V11m5.4-1.5V11"/></svg>加入鬼隊</button>
-            </div>
-            <div id="soloBattleRules"></div>
-          </section>
-          <section class="soloMode" aria-labelledby="soloClassicTitle">
-            <div class="soloMatch">
-              <h3 id="soloClassicTitle"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5M8 9.5V11m5-1.5V11"/></svg>躲貓貓</h3>
-              <span>3 人 1 鬼</span>
-            </div>
-            <button id="classicMapChange" class="soloMapChange" aria-expanded="false" aria-controls="classicMapPicker" type="button"><img id="classicMapPhoto" alt=""><span><b id="classicMapName"></b><small id="classicMapDesc"></small></span><span>換地圖</span></button>
-            <div id="classicMapPicker" hidden aria-label="單人躲貓貓地圖"></div>
-            <div class="soloSides">
-              <button type="button" id="btnHideMode" class="asHuman"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 21v-1.5a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6V21"/></svg>我來躲</button>
-              <button type="button" id="btnSeekMode" class="asGhost"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><path d="M4 21V10a8 8 0 0 1 16 0v11l-4-3-4 3-4-3z"/><path d="M9.3 9.5V11m5.4-1.5V11"/></svg>我來找</button>
-            </div>
-            <div id="soloHideRules"></div>
-          </section>
-        </section></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
+      </section><input type="hidden" id="soloSize" value="3"></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖 <small id="mapTotal"></small></h2>
           <div id="mapFilters" role="group" aria-label="地圖分類">
             <button type="button" data-filter="all" aria-pressed="true">全部</button>
@@ -2180,7 +2149,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 </dialog>
 <dialog id="runPicker" aria-labelledby="runPickerTitle">
   <header><h2 id="runPickerTitle">單人選關</h2><span id="runClearCount"></span><button type="button" id="runCancel" aria-label="關閉">×</button></header>
-  <p id="runTreeHint">新關卡要在遊戲裡跳上平台。<br>已過關可點選重玩，進行中請回首頁續玩。</p>
+  <p id="runTreeHint">點「進行中」續玩，已過關可重玩。<br>新關卡要在遊戲裡跳上分岔平台。</p>
   <div id="runCourseList" role="region" aria-label="關卡清單" tabindex="0">
   <button type="button" id="runLoop" hidden></button>
   <button type="button" class="runChoice" id="runHome">
@@ -2318,7 +2287,6 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 .soloMode svg{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .soloMatch svg{color:#9df2d8}
 .soloMatch span{color:#bccbea;font-size:14px;font-weight:700;padding-right:6px}
-#soloSize{background:#273758;color:#fff;font-family:inherit;font-weight:800;font-size:16px;border-radius:10px;border:1px solid #587298;padding:6px 9px;min-height:36px;cursor:pointer}
 .soloMode p{margin:7px 0 12px;font-size:14px;color:#dbe6ff;line-height:1.4}
 .soloSides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .soloSides button{justify-content:center;min-width:0;min-height:48px;padding:8px 4px;border:none;border-radius:12px;font-family:inherit;font-weight:900;font-size:16px;line-height:1.3;cursor:pointer}
@@ -2346,7 +2314,6 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 @media(min-width:800px){
   #menuWrap .homeGrid[data-view="1"]{display:block}
   #menuWrap .homeGrid[data-view="1"] #mapSection{display:none}
-  #menuWrap .homeGrid[data-view="1"] .soloPanel{display:block;max-width:600px;margin-inline:auto!important}
   #menuWrap .homeGrid[data-view="2"]{display:block;max-width:1020px}
   #menuWrap .homeGrid[data-view="2"] .mapCards{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
   #menuWrap .homeGrid[data-view="2"] [data-group="general"] .mapPick img{height:auto;aspect-ratio:2}
@@ -2384,7 +2351,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 .soloMapChange span:last-child::after{content:"";display:inline-block;width:6px;height:6px;margin:0 3px 3px 7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .soloMapChange[aria-expanded="true"] span:last-child::after{transform:rotate(225deg);margin-bottom:0}
 #menuWrap .soloMapChange[aria-expanded="true"]{border-color:#ffca61}
-#soloMapPicker[hidden],#classicMapPicker[hidden],#mpRoomMapPicker[hidden]{display:none!important}
+#mpRoomMapPicker[hidden]{display:none!important}
 #menuWrap .randomMap{width:100%;min-height:46px;margin:8px 0;border-radius:14px;border:1px solid #60ddc5;background:#1d4252;color:#a5ffeb;font-family:inherit;font-size:16px;font-weight:800}
 #menuWrap .randomMap[aria-pressed=true]{background:#88f4da;color:#11223c}
 #menuWrap .randomMap:disabled{opacity:.45}
@@ -2397,7 +2364,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 #menuWrap .fieldChoices span{display:block;padding:6px 1px}
 #menuWrap .fieldChoices small{display:block;color:#95f1d5;margin:-2px 0 6px;font-size:12px}
 #menuWrap .bigFields span{font-size:15px}
-#mpRoomMapPicker>strong,#soloMapPicker>strong{display:block;font-size:14px;margin:10px 0 6px;color:#ffdb91}
+#mpRoomMapPicker>strong{display:block;font-size:14px;margin:10px 0 6px;color:#ffdb91}
 #menuWrap .homeGrid[data-view="1"] #quickMap{display:none}
 #menuWrap .soloMode{scroll-margin-top:10px}
 #menuWrap .homeGrid[data-view="0"]:has(#mpRoomBox.show) #quickMap{display:none}
@@ -2560,7 +2527,10 @@ body.homeRun #hud #btnClimb.reachable{box-shadow:0 0 0 3px #ffdf80,0 0 14px #ffb
 #runCourseList{position:relative;flex:1 1 0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;
   padding:2px 16px 16px;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#a4b4dd84 transparent}
 #runPicker::backdrop{background:#060d21b8}
-#menuWrap[data-home-game="adventure"] :is(#mapSection,#quickMap,.soloPanel,#mpSection){display:none!important}
+#menuWrap[data-home-game="adventure"] :is(#mapSection,#quickMap,#mpSection){display:none!important}
+#menuWrap:not([data-home-game="adventure"]) nav [data-page="1"] {display:none!important}
+#menuWrap #mpBotHint{margin:7px 0 0;text-align:center;color:#9aebdf;font-size:clamp(12px,3.5vw,14px)}
+#menuWrap #mpCreate:disabled + #mpBotHint,#mpSection:has(#mpRoomBox.show) #mpBotHint{display:none}
 #menuWrap[data-home-game="adventure"] .homeGrid{display:block;max-width:600px;margin-inline:auto}
 #menuWrap[data-home-game="adventure"] .homeGrid[data-view="2"]{max-width:900px}
 #runMode [hidden],#runStatus:empty{display:none!important}
@@ -2992,12 +2962,9 @@ body.homeRun #hud #btnAction svg{width:59%;height:29%;pointer-events:none;filter
 #gameShelf svg{flex:1;min-height:0;width:94%;filter:drop-shadow(0 4px 3px #05112a42)}
 #gameShelf [aria-pressed=true]{border:2px solid #87f5dc;box-shadow:inset 0 0 0 2px #0b455077,0 0 12px #65ffc336}
 #gameShelf .check{position:absolute;top:5px;right:5px;background:#95ffe1;color:#092e37;width:19px;height:19px;border-radius:50%;font:900 14px/19px system-ui;text-shadow:none}
-#gameShelf [aria-pressed=false] .check,#menuWrap:not([data-home-game="battle"]) #soloBattle,
-#menuWrap:not([data-home-game="battle"]) #mapFilters,#menuWrap[data-home-game="battle"] [aria-labelledby="soloClassicTitle"]{display:none}
+#gameShelf [aria-pressed=false] .check,#menuWrap:not([data-home-game="battle"]) #mapFilters{display:none}
 #gameShelf button:active:enabled{transform:scale(.97)}
 #gameShelf button:focus-visible{outline:3px solid white;outline-offset:2px}
-#menuWrap .soloPanel .soloMode{margin-top:0}
-#menuWrap .soloPanel>h2{display:none}
 #menuWrap nav{margin-bottom:8px}
 @media(max-width:799px){
   #menuWrap #quickMap{min-height:46px;margin-bottom:8px}
@@ -3058,10 +3025,10 @@ function markHomeGame(game,remember=true){
     if(!/^玩家[1-9][0-9]$/.test(saved)||localStorage.getItem("hideSeekChosenNumber")===saved)name.value=saved;
   }catch{}
   function pick(page){
+    if(page==="1")page="0";
     grid.dataset.view=page;
     tabs.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.page===page)));
     document.getElementById("mpSection").hidden=page!=="0";
-    grid.querySelector(".soloPanel").hidden=page!=="1";
     document.getElementById("lobbyHub").hidden=page!=="3";
   }
   const preview=e=>{
@@ -24463,12 +24430,12 @@ const MenuNarration=(()=>{
   const tabs=["menuMulti","menuSolo","menuMaps","menuRecords"];
   const heroes=["menuWhite","menuCat","menuJump","menuStar"];
   const buttons={
-    xbBattle:"menuBattle",xbHide:"menuHide",xbStage:"menuRun",xbLevels:"menuRoute",xbCoop:"menuMulti",
+    xbBattle:"menuBattle",xbHide:"menuHide",xbStage:"menuRun",xbLevels:"menuRoute",xbCoop:"menuMulti",xbRecords:"menuRecords",
     mpCreate:"menuCreate",runCreate:"menuCreate",mpRefreshRooms:"menuRefresh",runRefresh:"menuRefresh",
     mpStart:"menuStart",runStart:"menuStart",mpLeave:"menuLeave",runLeave:"menuLeave",runClose:"menuLeave",
     runShare:"menuShare",runCopy:"menuShare",mpAvatarBtn:"menuAvatar",mpAvatarRemove:"menuClearAvatar",
     installHome:"menuInstall",installNow:"menuInstall",installCopy:"menuShare",
-    quickMap:"menuMaps",mpRoomMap:"menuMaps",classicMapChange:"menuMaps",soloMapChange:"menuMaps",runStage:"menuMaps",
+    quickMap:"menuMaps",mpRoomMap:"menuMaps",runStage:"menuMaps",
     runContinue:"menuRoute",runFindStep:"menuRoute",runRetry:"menuRefresh",
     rankRefresh:"menuRefresh",rankPrev:"menuBook",rankNext:"menuBook",
     mpChatState:"menuVisitors",visitAll:"menuVisitors",visitOnline:"menuVisitors",visitOffline:"menuVisitors",
@@ -24489,7 +24456,7 @@ const MenuNarration=(()=>{
       return {id,selected:()=>room?RunCrew.room?.level===course:runLobby.level===course};
     }
     // 單人偏好和房主選擇可以不同。房間依畫面上的設定判斷，避免報出被拒絕的地圖。
-    if((mp.roomCode||pcSession)&&!el.closest("#classicMapPicker,#soloMapPicker")){
+    if(mp.roomCode||pcSession){
       return {id,selected:()=>{
         if(!pcManager()||mp.phase!=="lobby")return false;
         const view=pcLobbyView();
@@ -24509,7 +24476,7 @@ const MenuNarration=(()=>{
     if(el.matches("[data-filter]"))return "menuMaps";
     if(el.id==="mpRoomMap"&&!pcManager())return;
     if(el.id==="mpChatSend"&&!$("mpChatInput").value.trim())return;
-    if(el.matches('[aria-expanded="true"]:is(#classicMapChange,#soloMapChange,#mpChatState,#visitSearchBtn)')||
+    if(el.matches('[aria-expanded="true"]:is(#mpChatState,#visitSearchBtn)')||
        (el.id==="mpRoomMap"&&!$("mpRoomMapPicker").hidden)||
        (el.id==="mpEmojiBtn"&&!$("mpEmojiPanel").hidden))return "menuClose";
     return buttons[el.id];
@@ -25848,13 +25815,12 @@ function goMenu(){
 // 大廳的遊戲偏好獨立於每場結束、斷線清理時會重設的 mp.battle。
 function homeAdventure(){return $("menuWrap").dataset.homeGame==="adventure"}
 function homeBattle(){return $("menuWrap").dataset.homeGame==="battle"}
-function homeMapId(){return (homeBattle()?soloMapId:pendingClassicMap)||sharedMapId}
+function homeMapId(){return homeBattle()&&soloMapId||sharedMapId}
 function homeShuffle(){return homeBattle()?shuffleMaps.solo:shuffleMaps.classic}
 function adoptHomeGame(battle){
   if(!homeAdventure()&&homeBattle()===battle)return;
   markHomeGame(battle?"battle":"hide");
   $("paintNote").hidden=battle;
-  closeSoloMaps();
   renderMapChips();
   mpRenderRoomList();
   selectRankBoard();
@@ -25888,7 +25854,6 @@ $("gameShelf").addEventListener("click",event=>{
   }
   if(G.phase!=="menu"||window.HomeRun?.active)return;
   if(adventure){
-    closeSoloMaps();
     markHomeGame("adventure",false);
     if(!wasAdventure)runLobby.level=1;
     runTab(Number(document.querySelector(".homeGrid").dataset.view));
@@ -26400,10 +26365,8 @@ window.runStudio=(()=>{
   }
   function battlePage(){
     const view=document.querySelector(".homeGrid").dataset.view;
-    teams.hidden=!homeBattle()||!["0","1"].includes(view);
+    teams.hidden=!homeBattle()||view!=="0";
     if(teams.hidden)return;
-    const anchor=view==="0"?$("mpCreate"):$("soloLineup");
-    if(teams.nextElementSibling!==anchor)anchor.before(teams);
     playerBook.refreshHeroArt();
     update();
   }
@@ -26467,10 +26430,12 @@ window.runStudio=(()=>{
       console.error("Role editor",error);
       failed=true;
     }finally{
-      opening=false;clearTimeout(resetHint);
-      if(profile){
-        if(session===id&&profile.active())profile.notice(failed?"無法開啟彩繪，請重試。":"");
-      }else if(failed)notice("無法開啟彩繪，請重試。");else update();
+      if(session===id){
+        opening=false;clearTimeout(resetHint);
+        if(profile){
+          if(profile.active())profile.notice(failed?"無法開啟彩繪，請重試。":"");
+        }else if(failed)notice("無法開啟彩繪，請重試。");else update();
+      }
     }
   }
   function ensure(next){
@@ -26482,6 +26447,8 @@ window.runStudio=(()=>{
     button.onclick=()=>edit(null,Number(button.dataset.teamArt));
   function interrupt(){
     session++;
+    opening=false;
+    clearTimeout(resetHint);
     $("runStudio")?.interrupt?.();
   }
   document.addEventListener("homegamechange",battlePage);
@@ -26532,33 +26499,28 @@ function drawSoloTree(container,won=runSoloData.records(),current=runSoloData.pr
       button.type="button";
       // The tree can start a run or replay a clear. New maps can only
       // be entered by landing on a destination in the 3D world.
-      button.disabled=locked||(!done&&n!==1);
+      const saved=locked?null:runSoloData.trail(n);
+      const inProgress=n===current&&(n!==1||!!saved)&&!done&&!locked;
+      button.disabled=locked||(!done&&n!==1&&!inProgress);
       button.dataset.course=n;
       button.dataset.state=locked?"locked":done?"cleared":"available";
       if(n===current){
         step=button;
         button.classList.add("current");
         button.setAttribute("aria-current","step");
-        if(button.disabled){
-          group.tabIndex=-1;
-          group.setAttribute("role","group");
-          group.setAttribute("aria-label","目前進度，第 "+n+" 關，"+name+"。回單人首頁按續玩。");
-        }
       }
       button.innerHTML='<img alt="" draggable="false"><b></b><strong></strong><small><span class="runStatus"></span></small>';
       button.querySelector("img").src=thumb(n);
       button.querySelector("b").textContent="1-"+n;
       button.querySelector("strong").textContent=name;
       const status=button.querySelector(".runStatus");
-      const inProgress=n===current&&n!==1&&!done&&!locked;
-      const saved=locked?null:runSoloData.trail(n);
       const stars=Math.max(done?.stars||0,runSoloData.starCount(saved));
-      status.textContent=locked?"未解鎖":done?"已過關":"未過關";
+      status.textContent=locked?"未解鎖":done?"已過關":inProgress?"進行中":"未過關";
       const mission=n===2?"3 把鑰匙":n===3?"3 把鑰匙＋20 星":"";
       const note=locked?(mission||"通過 "+missing.join("、")+" 解鎖"):
         n===1&&done&&runSoloData.homeRoutes(done)!==runSoloData.BOTH?"任務 1/2 · 補任務":
-        done?"★ "+stars+"/"+total+" · 續玩":saved?"★ "+stars+"/"+total+" · 進行中":
-        n===1?"從這裡出發":inProgress?"進行中 · 回首頁續玩":"從分岔平台跳入";
+        done?"★ "+stars+"/"+total+" · 重玩":saved&&(inProgress||n===1)?"★ "+stars+"/"+total+" · 續玩":
+        n===1?"從這裡出發":inProgress?"點此續玩":"從分岔平台跳入";
       button.querySelector("small").append(" "+note);
       let bossLabel="";
       if(!locked){
@@ -26575,8 +26537,18 @@ function drawSoloTree(container,won=runSoloData.records(),current=runSoloData.pr
       }
       button.setAttribute("aria-label",["第 "+n+" 關",name,status.textContent,bossLabel,note].filter(Boolean).join("，"));
       if(!button.disabled)button.onclick=()=>{
-        if(n!==1&&!runSoloData.records()[n])return;
         if(!runSoloData.canPlay(n))return;
+        if(inProgress){
+          if(runSoloData.progress().n!==n||runSoloData.records()[n]){
+            if(picker?.open)HomeRun.open();
+            else updateRunBadge();
+            return;
+          }
+          if(picker?.open)picker.close();
+          openAdventure("start");
+          return;
+        }
+        if(n!==1&&!runSoloData.records()[n])return;
         if(picker?.open)picker.close();
         openAdventure("branch",n);
       };
@@ -26595,7 +26567,9 @@ $("runFindStep").onclick=()=>{
 };
 function updateRunBadge(){
   const {courses,last,total,startingLives,read,progress}=runSoloData;
-  const first=read(),{n,cleared,entry,loop}=progress(first);
+  const first=read(),state=progress(first),{cleared,loop,junction:atGate}=state;
+  const restart=runSoloData.tree&&loop&&!atGate;
+  const n=restart?1:state.n,entry=restart?null:state.entry;
   const won=runSoloData.records(),clears=Object.keys(won).length,stars=Object.values(won).reduce((sum,v)=>sum+v.stars,0);
   $("adventureEntry").classList.toggle("complete",clears>0);
   $("runBest").textContent=clears===last?"全過關 ★ "+stars+"/"+last*total:clears?"單人 "+clears+"/"+last+" ★"+stars:"1-1　我家";
@@ -26634,7 +26608,6 @@ function updateRunBadge(){
   if(runSoloData.tree){
     $("runFirstMap").removeAttribute("aria-haspopup");
     $("runFirstMap").removeAttribute("aria-controls");
-    const atGate=progress(first).junction;
     const visit=runSoloData.trail(n);
     const resume=visit&&!visit.done&&!loop;
     $("runSolo").textContent=atGate?"續玩・選路":loop?"再度出發":clears||resume?"續玩":"從我家出發";
@@ -26655,7 +26628,7 @@ function updateRunBadge(){
     }else if(n===1&&routes!==runSoloData.BOTH){
       $("runFirstStats").textContent=!routes?"3 把鑰匙走密道\n加 20 星開雨林":routes===runSoloData.OFFICE?"3 把鑰匙＋20 星\n走密道開雨林":"3 把鑰匙走密道開辦公室";
     }
-    $("runStepAction").textContent=clears||resume?"續玩":"出發";
+    $("runStepAction").textContent=atGate?"選路":restart?"再度出發":clears||resume?"續玩":"出發";
     $("runFirstMap").setAttribute("aria-label",$("runStepAction").textContent+"，"+name);
     drawSoloTree($("runTree"),won,n);
   }
@@ -26666,7 +26639,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-513";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-514";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -28636,8 +28609,6 @@ function beginClimbContact(t){
 }
 $("btnJump").addEventListener("pointerdown",function(e){ e.preventDefault(); pressJump(); });
 $("btnClimb").addEventListener("pointerdown",function(e){ e.preventDefault(); pressClimb(); });
-$("btnSeekMode").addEventListener("click",()=>{if(requirePlayName(startSeek))startSeek()});
-$("btnHideMode").addEventListener("click",()=>{if(requirePlayName(startHide))startHide()});
 // 多人結算保留原房，單人結算維持重玩與主選單。
 function setEndButtons(inRoom){
   $("btnAgain").hidden=inRoom;
@@ -28659,7 +28630,7 @@ $("btnEndMenu").addEventListener("click",function(){
 });
 $("btnMenu").addEventListener("click",function(){
   if(mp.soloBattle){leaveSoloBattle();return}
-  if(G.multi){ mpLeaveRoom("已離開多人房間，回到單人選單。"); }
+  if(G.multi){ mpLeaveRoom("已離開房間。"); }
   goMenu();
 });
 $("btnSound").addEventListener("click",function(){
@@ -29412,7 +29383,7 @@ function closeCamo(){
    只保留內建地圖（我家/大房子/辦公室等），沒有編輯與上傳模式。
    選到的地圖存在這台裝置，下次開啟沿用；多人時由房主選、同步給朋友。 */
 // 單人對戰另外記住地圖，不把專用地圖寫進一般地圖選項。
-var sharedMapId="home",soloMapId=null,pendingClassicMap=null;
+var sharedMapId="home",soloMapId=null;
 function fieldByName(name){return Object.values(stationMaps).find(w=>w.name===name)}
 // 本機選圖偏好與房間設定分開。房間只同步隨機開關，載入與結算仍使用實際地圖。
 let previousSoloField=null;
@@ -29427,15 +29398,7 @@ function classicField(){
   if(shuffleMaps.classic)applyMap(drawMap(false,currentBase),null);
   else if(currentBase!==selectedMapId||deferredSelection===selectedMapId||battleOnly(currentBase))restoreSharedMap();
 }
-function syncSoloMap(){
-  for(const [prefix,id] of [["solo",soloMapId||sharedMapId],["classic",pendingClassicMap||sharedMapId]]){
-    const w=shuffleMaps[prefix]?{name:"🎲 隨機地圖",thumb:shufflePoster}:stationMaps[id];
-    $(prefix+"MapName").textContent=w.name;
-    $(prefix+"MapDesc").textContent=shuffleMaps[prefix]?"每局重新抽選":w.battleOnly?w.tag:"一般地圖";
-    $(prefix+"MapPhoto").src=w.thumb;
-  }
-}
-// The same thumbnail grid serves the room, solo and adventure pickers.
+// Room and adventure pickers share the thumbnail grid.
 function mapChoiceGrid(items,picked,choose,key="map"){
   const row=document.createElement("div");
   row.className="fieldChoices"+(items[0]?.battleOnly?" bigFields":"");
@@ -29461,8 +29424,7 @@ function mapChoiceGrid(items,picked,choose,key="map"){
   return row;
 }
 function roomMapChoices(box,battle,picked,choose){
-  const key=box.id==="mpRoomMapPicker"?"room":battle?"solo":"classic";
-  const random=key==="room"?pcLobbyView().shuffleMap:shuffleMaps[key];
+  const random=pcLobbyView().shuffleMap;
   if(random)picked=null;
   box.replaceChildren();
   const roll=document.createElement("button");
@@ -29480,57 +29442,11 @@ function roomMapChoices(box,battle,picked,choose){
   if(battle)add("對戰專用　38 × 30 公尺",all.filter(w=>w.battleOnly));
   add("一般地圖",all.filter(w=>!w.battleOnly));
 }
-function closeSoloMaps(){
-  for(const prefix of ["solo","classic"]){
-    const picker=$(prefix+"MapPicker");
-    if(picker.hidden)continue;
-    picker.hidden=true;
-    $(prefix+"MapChange").setAttribute("aria-expanded","false");
-  }
-}
 function rememberSoloBattle(id){
   soloMapId=id;
   prepareGameAssets(true,id);
   try{localStorage.setItem("soloBattleMap",id)}catch{}
 }
-function bindSoloMaps(prefix,battle){
-  const trigger=$(prefix+"MapChange"),picker=$(prefix+"MapPicker");
-  trigger.onclick=()=>{
-    const open=picker.hidden;
-    closeSoloMaps();
-    if(!open)return;
-    const picked=(battle?soloMapId:pendingClassicMap)||sharedMapId;
-    roomMapChoices(picker,battle,picked,w=>{
-      shuffleMaps[prefix]=!w;
-      if(!w){
-        closeSoloMaps();renderMapChips();
-        trigger.focus({preventScroll:true});return;
-      }
-      if(!mapAllowed(w.id,battle))return;
-      closeSoloMaps();
-      if(battle){
-        rememberSoloBattle(w.id);
-        renderMapChips();
-      }else{
-        // 房內選單人地圖只記在本機，離房後才套用，不送房主的換圖指令。
-        if(mp.roomCode||pcSession){
-          pendingClassicMap=w.id;
-          persistMaps();
-          syncSoloMap();
-        }else selectMap(w.id);
-      }
-      trigger.focus({preventScroll:true});
-      trigger.scrollIntoView({block:"center"});
-    });
-    picker.hidden=false;
-    trigger.setAttribute("aria-expanded","true");
-    const section=trigger.closest(".soloMode");
-    if(picker.getBoundingClientRect().bottom>$("menuWrap").getBoundingClientRect().bottom)
-      section.scrollIntoView({block:"start"});
-  };
-}
-bindSoloMaps("solo",true);
-bindSoloMaps("classic",false);
 function useHostMap(id){
   if(!mapAllowed(id,mp.battle))id=sharedMapId;
   if(!mp.battle)sharedMapId=id;
@@ -29545,7 +29461,7 @@ function restoreSharedMap(){
 
 var MAP_STORE_KEY="hideSeekMaps.v2";
 function persistMaps(){
-  try{ localStorage.setItem(MAP_STORE_KEY, JSON.stringify({ selected:pendingClassicMap||sharedMapId })); return true; }
+  try{ localStorage.setItem(MAP_STORE_KEY, JSON.stringify({ selected:sharedMapId })); return true; }
   catch(e){ return false; }
 }
 function loadMaps(){
@@ -29633,7 +29549,7 @@ function syncMapChips(){
   const key=[room,canEdit,battle,picked,random].join("|");
   if(box.dataset.state===key)return;
   box.dataset.state=key;
-  $("mapStatus").textContent=!room?"":!canEdit?"房間地圖由房主選擇。":
+  $("mapStatus").textContent=!room?"選好地圖後，回到「多人」建立房間。":!canEdit?"房間地圖由房主選擇。":
     view.battle?"點選地圖即可更換房間地圖。":"躲貓貓房間只能選一般地圖。";
   $("battleMapHint").textContent="水槍對戰";
   for(const pick of box.querySelectorAll(".mapPick")){
@@ -29669,11 +29585,9 @@ function pickCatalogMap(id){
     rememberSoloBattle(id);
     renderMapChips();
   }else selectMap(id);
-  // Only the map catalogue routes to multiplayer. Inline solo pickers stay put.
   if(document.querySelector(".homeGrid").dataset.view==="2")runTab(0);
 }
 function renderMapChips(){
-  syncSoloMap();
   const preview=$("quickMap"),thumb=preview.querySelector("img");
   const picked=homeShuffle()?{name:"隨機地圖",thumb:shufflePoster}:stationMaps[homeMapId()];
   preview.querySelector("strong").textContent=picked.name;
@@ -29880,9 +29794,10 @@ function mpSetBusy(busy){
   const button=$("mpCreate");
   const creating=busy&&pcSession?.code==="";
   const joined=pcSession&&mp.welcomed&&mp.roomCode;
-  button.disabled=creating||!!joined;
-  button.setAttribute("aria-busy",String(creating));
-  button.textContent=creating?"建立中，請稍候…":joined?"已在房間 "+mp.roomCode:"建立房間";
+  const joining=busy&&!!pcSession?.code&&!joined;
+  button.disabled=creating||joining||!!joined;
+  button.setAttribute("aria-busy",String(creating||joining));
+  button.textContent=creating?"建立中，請稍候…":joining?"加入中，請稍候…":joined?"已在房間 "+mp.roomCode:"建立房間";
 }
 function mpCurrentMapName(){
   var um=mp.isHost&&stationMaps[currentBase]||selectedUserMap();
@@ -30215,7 +30130,7 @@ function mpEnsurePeer(cb){
       var q=mpPeerQueue; mpPeerQueue=[]; q.forEach(function(f){ try{ f(); }catch(e){} }); return; }
     if(i>=cdns.length){
       mpPeerLoading=false; mpSetBusy(false); mpPeerQueue=[];
-      mpStatus("連線元件載入失敗（peerjs-cdn）：網路可能擋住了連線元件。請換網路或重新整理再試，或先玩單人模式。",true);
+      mpStatus("連線元件載入失敗，請檢查網路後重新整理。",true);
       mpAutoJoinFail("連線元件載入失敗（peerjs-cdn），可能是網路擋住了。請檢查網路後重新點一次朋友傳的連結。");
       return;
     }
@@ -30257,11 +30172,7 @@ function mpCleanupPeer(){
   const resetMap=mp.soloBattle||selectedMapId!==sharedMapId||battleOnly(currentBase);
   mp.battle=false;mp.soloBattle=false;mp.soloPauseMs=0;
   $("mpRoomMapPicker").hidden=true;
-  if(pendingClassicMap){
-    const id=pendingClassicMap;
-    pendingClassicMap=null;
-    selectMap(id);
-  }else if(resetMap)restoreSharedMap();
+  if(resetMap)restoreSharedMap();
   mp.hostId=null; mp.hostEpoch=0; mp.hostTimersStarted=false; mp.guestPingStarted=false; mp.hostStaleToastAt=0; mp.hostSeenAt=0;
   mp.clockOffsetMs=null; mp.clockRttMs=null; mp.clockHostId=null;
   mpClearRemotes();
@@ -30272,7 +30183,17 @@ function mpCleanupPeer(){
   mpSyncMapInfo();
   renderMpPlayers();
 }
+function clearRoomInvite(){
+  try{
+    const url=new URL(location.href),hash=new URLSearchParams(url.hash.slice(1));
+    if(!url.searchParams.has("room")&&!hash.has("room"))return;
+    url.searchParams.delete("room");
+    if(hash.has("room")){hash.delete("room");url.hash=hash.toString();}
+    history.replaceState(history.state,"",url.href);
+  }catch{}
+}
 function mpLeaveRoom(msg){
+  clearRoomInvite();
   clearTimeout(mp.paintDue);mp.paintSent=null;mp.listingPhotos=null;
   stopMapBgm();
   if(mp.roomCode&&(mp.phase==="end"||mp.isHost)){
@@ -30842,7 +30763,13 @@ function mpRenderRoomList(){
     const action=actions[state],host=r.hostName||"房主",mode=r.battle?"對戰":"躲貓貓";
     const map=r.mapName||"隨機地圖";
     const btn=mpRoomCard({code,host,map,mode,action,state,disabled,players:r.players,capacity:8});
-    btn.onclick=()=>mpJoinRoom(code,false);
+    btn.onclick=()=>{
+      if(mp.roomCode||pcSession){
+        showRoomNotice("加入其他房間",mp.welcomed||mp.isHost?mp.roomCode:null);
+        return;
+      }
+      mpJoinRoom(code,false);
+    };
     fragment.append(btn);
   }
   box.dataset.rooms=summary;
@@ -30914,7 +30841,7 @@ function mpLobbyRefresh(){
   mpRenderRoomList();mpChatUpdateState();pcIndicator();mpChatSync();
 }
 function mpSetMenuHidden(hidden){
-  if(hidden){runStudio.interrupt();closeRoomNotice();MenuNarration.stop();closeSoloMaps()}
+  if(hidden){runStudio.interrupt();closeRoomNotice();MenuNarration.stop()}
   $("menuWrap").classList.toggle("hidden",hidden);
   if(!hidden&&G.phase==="menu")runStudio.update();
   if(mpLobbyPaused===hidden)return;
@@ -32026,8 +31953,7 @@ function mpRelayCreate(code){
       if(!mp.players.some(function(pl){return pl.id===mp.myId;})) mp.players=[{ id:mp.myId, name:mpName(), host:true, weaponKit:1, role:"seeker", avatar:myAvatar||null }];
       mpSetBusy(false); mpShowRoomBox(); renderMpPlayers();
       mpAliveSet("✅ 房間 "+code+" 等待朋友加入中（中繼連線正常，請保持畫面開啟）");
-      mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+code+"。朋友在首頁下方房間列表重新整理後點你的房間加入；等 1 位朋友加入即可開始。")
-        :"房間建立好了！朋友在首頁下方房間列表重新整理後點你的房間加入；至少 2 人才能開始。");
+      mpStatus((mp.codeChangedFrom?"房間號碼已換成 "+code+"。":"房間建立好了！")+"等朋友加入，或點空位加入電腦。");
       mp.codeChangedFrom=null;
       mpRelayHostPresence();
       mpStartHostTimers();
@@ -32096,7 +32022,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-513）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-514）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -32904,7 +32830,7 @@ function mpTryCreate(code){
   if(mp.createTimer) clearTimeout(mp.createTimer);
   mp.createTimer=setTimeout(function(){
     if(mp.peer!==peer||mp.myId) return;
-    mpStatus("建立房間逾時：連不上連線伺服器。請檢查網路後再按一次「建立房間」，或先玩單人模式。",true);
+    mpStatus("建立房間逾時，請檢查網路後再按一次「建立房間」。",true);
     mpCleanupPeer();
   },16000);
   peer.on("open",function(id){
@@ -32923,8 +32849,7 @@ function mpTryCreate(code){
     mpSetBusy(false);
     mpShowRoomBox();
     renderMpPlayers();
-    mpStatus(mp.codeChangedFrom?("房間號碼 "+mp.codeChangedFrom+" 已被占用，已自動換成 "+mp.roomCode+"。朋友在首頁下方房間列表重新整理後點你的房間加入；等 1 位朋友加入即可開始。")
-      :"房間建立好了！把加入連結傳給朋友，等 1 位朋友加入即可開始；如果沒有朋友加入，也可以直接按開始跟電腦玩。");
+    mpStatus((mp.codeChangedFrom?"房間號碼已換成 "+mp.roomCode+"。":"房間建立好了！")+"等朋友加入，或點空位加入電腦。");
     mp.codeChangedFrom=null;
     /* 同時註冊舊版前綴 id：朋友還開著舊版時用舊前綴也連得進來。
        舊 id 被占用就忽略（不影響新版加入）。 */
@@ -32964,7 +32889,7 @@ function mpTryCreate(code){
       }
       return;
     }
-    mpStatus("建立房間失敗："+mpErrText(err)+"。請檢查網路後再按一次「建立房間」，或先玩單人模式。",true);
+    mpStatus("建立房間失敗，"+mpErrText(err)+"。請檢查網路後再按一次「建立房間」。",true);
     mpCleanupPeer();
   });
   peer.on("disconnected",function(){
@@ -33083,7 +33008,7 @@ function mpJoinRetryOrFail(code,reason){
     setTimeout(function(){ mp.retryPending=false; mpDoJoin(code,nextPrefix); },1500);
     return;
   }
-  mpStatus(reason+"請確認房主還在房間裡，再重新整理房間列表點房間加入；也可以先玩單人模式。",true);
+  mpStatus(reason+"請確認房主還在房間裡，按「更新」再點房間加入。",true);
   mpCleanupPeer();
   mp.autoJoin=auto;
   mpAutoJoinFail(reason+"房間可能已結束，請請朋友重新建立房間、再傳一次連結。");
@@ -33093,7 +33018,7 @@ function mpHostGone(){
   var inGame=G.multi;
   mpCleanupPeer();
   G.multi=false; G.mpRole=null; G.mpFound=false;
-  mpStatus("房主離開了，房間已結束。可以自己建立房間邀請朋友，或先玩單人模式。",true);
+  mpStatus("房主離開了，房間已結束。可以建立新房間，或加入其他房間。",true);
   if(inGame) goMenu();
 }
 function mpPaintSnapshot(set){
@@ -33391,7 +33316,7 @@ function mpPlayerLeft(id){
     }
   }else if(gone){
     mpStatus(mp.players.length<2
-      ? gone.name+" 離開了房間。目前只有你：可以等 1 位朋友加入，或直接按開始跟電腦玩。"
+      ? gone.name+" 離開了房間。可以等朋友加入，或點空位加入電腦。"
       : gone.name+" 離開了房間。目前 "+mp.players.length+" 人，可以開始遊戲。");
   }
 }
@@ -33876,8 +33801,9 @@ function renderMpPlayers(){
     : seekerCount<1 ? "還沒有鬼，點一位人員「設定鬼」"
 
     : hiderCount<1 ? "請設定人隊成員或點空位加電腦"
-    : "✨ 開始多人遊戲（"+players.length+" 人・"+seekerCount+" 個鬼"+(botCount?"，含電腦 "+botCount:"")+"）✨";
-  if(battle&&canStart)startBtn.textContent="⚔️ 開始對戰（"+players.length+" 人）";
+    : "開始躲貓貓（"+players.length+" 人・"+seekerCount+" 個鬼）";
+  if(battle&&canStart)startBtn.textContent="開始對戰（"+players.length+" 人）";
+  if(canStart&&botCount===players.length-1)startBtn.textContent=(battle?"開始對戰":"開始躲貓貓")+"（和 "+botCount+" 位電腦玩）";
 }
 /* ---- 遠端玩家人物 ---- */
 function mpNameSprite(name){
@@ -36555,8 +36481,7 @@ function showHideRules(container,solo){
     </details>
   </article>`;
 }
-showBattleRules($("soloBattleRules"));
-showHideRules($("soloHideRules"),true);
+
 function grenadeArc(origin,end,lift,u,out){
   out.lerpVectors(origin,end,u);
   out.y+=4*lift*u*(1-u);
@@ -38225,25 +38150,6 @@ function duelHud(){
 }
 
 // 單人局沿用對戰規則與電腦控制，所有角色在本機模擬，不建立房間。
-function soloLineup(){
-  const n=Number($("soloSize").value);
-  $("soloLineup").textContent=n===1?"你和 1 名電腦對手單挑。":"你和 "+(n-1)+" 名電腦隊友，迎戰 "+n+" 名電腦。";
-}
-$("soloSize").addEventListener("change",soloLineup);
-soloLineup();
-async function chooseSoloTeam(ghost){
-  if(!requirePlayName(()=>chooseSoloTeam(ghost)))return;
-  const field=shuffleMaps.solo?drawMap(true,previousSoloField||currentBase):soloMapId||sharedMapId;
-  if(shuffleMaps.solo)prepareGameAssets(true,field);
-  if(plannedField?.id===field&&plannedField.loading){
-    ensureAudio();
-    await plannedField.loading;
-    if(G.phase!=="menu"||plannedField?.id!==field||document.querySelector(".soloPanel").hidden)return;
-  }
-  startSoloBattle(ghost,field);
-}
-$("soloHuman").onclick=()=>chooseSoloTeam(false);
-$("soloGhost").onclick=()=>chooseSoloTeam(true);
 function startSoloBattle(ghost,field=shuffleMaps.solo?drawMap(true,previousSoloField||currentBase):soloMapId||sharedMapId){
   ensureAudio();
   if(mp.roomCode||mp.transport||mp.peer||G.multi)mpLeaveRoom("");
@@ -38265,7 +38171,7 @@ function leaveSoloBattle(){
   mpLeaveRoom("");
 
   goMenu();
-  document.querySelector('#menuWrap [data-page="1"]').click();
+  runTab(0);
 }
 function mpHostStart(){
   if(pcCommand("start"))return;
@@ -38742,13 +38648,6 @@ function mpBackToLobbyLocal(){
   mpLeaveRoom("");
   mp.resumeId=null;
   mp.codeChangedFrom=null;
-  try{
-    var url=new URL(location.href);
-    url.searchParams.delete("room");
-    var hash=new URLSearchParams(url.hash.slice(1));
-    if(hash.has("room")){hash.delete("room");url.hash=hash.toString();}
-    history.replaceState(history.state,"",url.href);
-  }catch(e){}
 
   applySelectedMap();
   goMenu();
@@ -38800,7 +38699,7 @@ $("mpChatInput").addEventListener("keyup",function(e){ e.stopPropagation(); });
 mpChatRender();
 $("mpRefreshRooms").addEventListener("click",mpRefreshRoomList);
 $("mpLeave").addEventListener("click",function(){
-  mpLeaveRoom("已離開房間。可以建立新房間、加入別人的房間，或玩單人模式。");
+  mpLeaveRoom("已離開房間。可以建立新房間，或加入其他房間。");
 });
 function startSelectedRoom(){
   if(pcManager()&&mp.phase==="lobby"&&!pcSession?.prep&&pcLobbyView().shuffleMap){
@@ -38850,10 +38749,10 @@ $("mpName").addEventListener("keydown",function(e){
   }else mpCreateRoom();
 });
 $("autoJoinHome").addEventListener("click",function(){
-  mp.autoJoin=false;
-  mpCleanupPeer();   /* 取消加入要真的停掉重試，不要在背景一直連 */
-  mpAutoJoinHide();
-  mpStatus("已回到首頁。可以自己建立房間，或在下方房間列表重新整理後點房間加入，或玩單人模式。");
+  mpLeaveRoom("");
+  mpStatus("");
+  assetBoot.inviteCancelled=true;
+  $("xbBack")?.click();
 });
 /* 朋友點加入連結進來（?room=房間碼 或 #room=房間碼）：
    先還原或產生預設暱稱，讓新玩家也能直接加入。 */
@@ -40534,7 +40433,7 @@ function followView(dt){
     setTimeout(function(){updateRotate();if(typeof saveControls==="function")saveControls();if(typeof fitCamera==="function")fitCamera();},120);
   }
   /* 手機從主畫面以獨立視窗開啟，遊戲內只同步直式與可用空間。 */
-  ["btnSeekMode","btnHideMode","soloHuman","soloGhost","mpStart","btnAgain","adventureEntry"].forEach(function(id){
+  ["mpStart","btnAgain","adventureEntry"].forEach(function(id){
     var el=$(id);if(el)el.addEventListener("click",function(){if(isTouch())goPortrait();});
   });
   function syncFs(){document.body.classList.toggle("is-fullscreen",!!(document.fullscreenElement||document.webkitFullscreenElement));}
@@ -40570,21 +40469,20 @@ window.assetBoot?.whenReady?.(()=>{
 <script>
 (()=>{
 if(!window.gameReady){window.assetBoot?.failed();return}
-const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],panels=['#mpSection','.soloPanel','#mapSection','#lobbyHub'].map(s=>grid.querySelector(s)),log=document.getElementById('mpChatLog')
+const grid=document.querySelector('.homeGrid'),buttons=[...grid.querySelectorAll('nav button')],log=document.getElementById('mpChatLog')
 const chatButton=document.getElementById('mpGoChat')
 
 function show(i){
  if(i===4)return
 
  const adventure=homeAdventure()
+ if(i===1&&(!adventure||document.getElementById("menuWrap").classList.contains("xbTeam")))i=0
  if(window.RunCrew?.connected&&i!==0&&i!==3){
    if(String(i)!==grid.dataset.view)showRoomNotice("切換分頁",RunCrew.room?.code)
    return
  }
  if(pendingRunInvite&&!adventure)consumeRunInvite()
  const multiplayer=i===0
- if(!adventure&&i===1&&!homeShuffle()&&!mp.roomCode)prepareGameAssets(homeBattle(),homeMapId());
- if(i!==1)closeSoloMaps()
  if(i!==3){
    document.getElementById("mpEmojiPanel").hidden=true
  }
@@ -40592,9 +40490,8 @@ function show(i){
  if(i===3)playerBook.openRecords()
  if(!adventure&&(i===2||multiplayer)){filterMapChips("all");syncMapChips()}
  buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))
- panels[0].hidden=adventure||!multiplayer
- panels[1].hidden=adventure||i!==1
- panels[3].hidden=i!==3
+ document.getElementById('mpSection').hidden=adventure||!multiplayer
+ document.getElementById('lobbyHub').hidden=i!==3
  const siege=document.getElementById("siegeHome")
  siege.hidden=i!==4
  if(i===4&&!siege.dataset.loading){
@@ -40667,23 +40564,23 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
    $("runTrial").querySelector("small").textContent="任選路線，找齊 "+runSoloData.total+" 顆星　·　試玩不存檔"
  }
  $("runTrial").hidden=!runPreview
+ markHomeGame("adventure",false)
  show(1)
- $("adventureEntry").click()
  requestAnimationFrame(()=>(runPreview?$("runTrial"):$("runSolo")).scrollIntoView({block:"center"}))
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-513" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-513" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-513" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-513" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-513">
-<link data-boot-src="run-studio.css?v=1219-513">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-513" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-513" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-513" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-514" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-514" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-514" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-514" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-514">
+<link data-boot-src="run-studio.css?v=1219-514">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-514" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-514" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-514" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-513" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-514" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -40692,7 +40589,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-513";
+  var BUILD="1219-514";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

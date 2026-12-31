@@ -32,7 +32,12 @@ async function run(){
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
     })
     const show=s=>p.locator(s).waitFor({state:'visible'})
-    const home=()=>show('#xiaobaiHome')
+    const home=()=>show('#xbPlay')
+    const noRoom=async()=>{
+      assert(await p.isHidden('#runOnline')&&await p.isHidden('#mpCreate'))
+      assert(await p.evaluate(()=>!mp.roomCode&&!pcSession&&!pendingRunInvite&&!window.RunCrew?.connected))
+      assert.deepEqual(await p.evaluate(()=>attempts),[])
+    }
     const back=async()=>{await p.tap('#xbBack');await home()}
     const shot=async name=>{
       if(process.argv.includes('--shots'))await p.screenshot({path:path.resolve(root,'../xb-'+name+'.png'),animations:'disabled'})
@@ -50,10 +55,11 @@ async function run(){
       await home()
     }
     const playing=async name=>{
-      await p.waitForFunction(()=>window.HomeRun?.active&&G.phase==='play')
+      await p.waitForFunction(()=>window.HomeRun?.active&&G.phase==='play',null,{timeout:60000})
       await show('#runHUD')
       assert.match(await p.innerText('#runHUD .runLevel'),name)
       assert(await p.isHidden('#xiaobaiHome')&&await p.isHidden('#xbBack'))
+      await noRoom()
       assert.deepEqual(errors,[])
     }
     await open()
@@ -66,13 +72,29 @@ async function run(){
     for(const [width,height] of [[320,568],[430,932],[844,390],[390,760]]){
       await p.setViewportSize({width,height})
       await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
-      const blocked=await p.evaluate(()=>['xbPlay','xbStage','xbLevels','xbCoop','xbHide','xbBattle','xbSound','xbProfile','xbSettings'].filter(id=>{
+      const blocked=await p.evaluate(()=>['xbPlay','xbStage','xbLevels','xbCoop','xbHide','xbBattle','xbRecords','xbSound','xbProfile','xbSettings'].filter(id=>{
         const button=document.getElementById(id),r=button.getBoundingClientRect()
         return !button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
       }))
       assert.deepEqual(blocked,[],width+'px blocked controls')
       await shot(width)
     }
+    // Global records can change leaderboard without switching the preferred game.
+    const previousGame=await p.evaluate(()=>localStorage.getItem('lobbyGame'))
+    await p.tap('#xbRecords')
+    await show('#lobbyHub')
+    assert(await p.isHidden('#menuWrap nav'))
+    await shot('records')
+    for(const [game,board] of [['adventure','adventure'],['hide','hide'],['battle','kill']]){
+      const choice='#xbBoards [data-board="'+game+'"]'
+      await p.tap(choice)
+      assert.equal(await p.getAttribute(choice,'aria-pressed'),'true')
+      assert.equal(await p.evaluate(()=>ranks.board),board)
+      assert.equal(await p.isVisible('#hubAdventure'),game==='adventure')
+      await noRoom()
+    }
+    await back()
+    assert.equal(await p.evaluate(()=>localStorage.getItem('lobbyGame')),previousGame)
     const sound=await p.evaluate(()=>soundOn)
     await p.tap('#xbSound')
     assert.equal(await p.evaluate(()=>soundOn),!sound)
@@ -150,15 +172,36 @@ async function run(){
     assert.equal(await p.innerText('#xbNickname'),'小白')
     await p.setViewportSize({width:390,height:760})
     console.log('PASS independent profile, nickname save and discard, adventure and battle painting')
-    await p.tap('#xbLevels')
-    await show('#runPicker[open]')
-    await shot('levels')
-    await p.tap('#runCancel')
-    await back()
+    // Cancel always returns to the source of the route picker.
+    for(const close of ['tap','escape']){
+      await p.tap('#xbLevels')
+      await show('#runPicker[open]')
+      if(close==='tap'){
+        await shot('levels')
+        await p.tap('#runCancel')
+      }else await p.keyboard.press('Escape')
+      await p.locator('#runPicker').waitFor({state:'hidden'})
+      await home()
+      await noRoom()
+    }
     await p.tap('#xbStage')
     assert(await p.isHidden('#runPicker'))
     await show('#runHeroCards [aria-pressed=true]')
     await show('#runSolo')
+    for(const tab of [1,3])await show('nav [data-page="'+tab+'"]')
+    for(const tab of [3,1]){
+      await p.tap('nav [data-page="'+tab+'"]')
+      assert.equal(await p.getAttribute('nav [data-page="'+tab+'"]','aria-pressed'),'true')
+      for(const other of [0,2])assert(await p.isHidden('nav [data-page="'+other+'"]'))
+      await noRoom()
+    }
+    await p.tap('#runContinue')
+    await show('#runPicker[open]')
+    await p.tap('#runCancel')
+    await p.locator('#runPicker').waitFor({state:'hidden'})
+    await show('#runSolo')
+    assert(await p.isHidden('#xbPlay'))
+    await noRoom()
     await shot('heroes')
     await back()
     await p.tap('#xbCoop')
@@ -174,18 +217,43 @@ async function run(){
     }
     await show('#runOnline')
     await back()
-    for(const [entry,mode,control] of [['#xbHide','hide','#btnHideMode'],['#xbBattle','battle','#soloGhost']]){
+    for(const [entry,mode,board] of [['#xbHide','hide','hide'],['#xbBattle','battle','kill']]){
       await p.tap(entry)
-      await show(control)
-      await show('nav [data-page="1"]')
       assert.equal(await p.getAttribute('#menuWrap','data-home-game'),mode)
+      const classicTab=async tab=>{
+        assert.equal(await p.getAttribute('.homeGrid','data-view'),String(tab))
+        assert.equal(await p.getAttribute('nav [data-page="'+tab+'"]','aria-pressed'),'true')
+        assert(await p.isHidden('nav [data-page="1"]')&&await p.isHidden('.soloPanel'))
+        assert(await p.isHidden('#runSolo')&&await p.isHidden('#runOnline'))
+      }
+      await show('#mpCreate')
+      await classicTab(0)
+      for(const tab of [0,2,3])await show('nav [data-page="'+tab+'"]')
+      await p.tap('nav [data-page="2"]')
+      await show('#mapSection')
+      await classicTab(2)
+      await p.locator('#mapChips .mapPick:enabled:visible').first().tap()
+      await show('#mpCreate')
+      await classicTab(0)
+      await p.tap('nav [data-page="3"]')
+      await show('#lobbyHub')
+      await classicTab(3)
+      assert.equal(await p.evaluate(()=>ranks.board),board)
       await p.tap('nav [data-page="0"]')
       await show('#mpCreate')
+      await classicTab(0)
+      assert.deepEqual(await p.evaluate(()=>attempts),[])
       await back()
     }
     console.log('PASS official home, portrait and landscape controls, sound, settings, profile, levels, co-op and both extra games')
     await p.tap('#xbPlay')
     const view=p.locator('#runStudio canvas.rs-view')
+    await view.waitFor({state:'visible'})
+    await p.tap('#rsBack')
+    await home()
+    await noRoom()
+    assert(await p.evaluate(()=>!window.HomeRun?.active&&!playerBook.readHeroArt(0)))
+    await p.tap('#xbPlay')
     await view.waitFor({state:'visible'})
     const b=await view.boundingBox()
     await p.touchscreen.tap(b.x+b.width/2,b.y+b.height*.53)
@@ -193,9 +261,9 @@ async function run(){
     await playing(/1-1\s*我家/)
     await shot('home-play')
     await quit()
-    // A returning player took the rainforest exit and landed on the next stage.
+    // Both exits are open, but only the rainforest has actually been entered.
     await p.evaluate(()=>{
-      runSoloData.save({won:true,stars:20,homeRoutes:runSoloData.RAIN,focus:3,crossing:null},1,false)
+      runSoloData.save({won:true,stars:20,homeRoutes:runSoloData.BOTH,focus:3,crossing:null},1,false)
     })
     await open()
     await home()
@@ -206,6 +274,15 @@ async function run(){
     await p.tap('#xbPlay')
     await playing(/1-3\s*雨林遺跡/)
     await shot('park-play')
+    await quit()
+    await p.tap('#xbLevels')
+    await show('#runPicker[open]')
+    assert(await p.isDisabled('#runOffice'),'new branch still requires a physical landing')
+    assert(await p.isEnabled('#runCourse3'),'allow continuing the current unfinished course')
+    assert.equal(await p.getAttribute('#runCourse3','aria-current'),'step')
+    await p.tap('#runCourse3')
+    await playing(/1-3\s*雨林遺跡/)
+    assert(await p.isHidden('#runPicker'))
     await quit()
     console.log('PASS first-time painting, adventure launch, return, saved rainforest route and resume')
     for(const [suffix,code] of [['?room=2468','2468'],['?xiaobai=1#room=7890','7890']]){

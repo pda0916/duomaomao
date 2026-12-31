@@ -351,7 +351,13 @@ async function main() {
       else await fresh.tap(selector);
     };
     const tab=n=>'#menuWrap nav [data-page="'+n+'"]';
+    const checkRoomLobby=async()=>{
+      assert.equal(await fresh.getAttribute(".homeGrid","data-view"),"0");
+      assert(await fresh.isVisible(tab(0))&&await fresh.isHidden(tab(1)));
+      assert(await fresh.isVisible("#mpCreate"));
+    };
     await launch("#xbBattle","menuBattleFun");
+    await checkRoomLobby();
     // Browsing categories should only announce the menu. The battle catalogue
     // offers every map, so check each actual selection against its audio offset.
     await expectVoice(tab(2),"menuMapsFun");
@@ -382,9 +388,10 @@ async function main() {
     await fresh.waitForFunction(n=>voiceLog.started.length>n,beforeMap,{timeout:4000});
     assert.deepEqual(await fresh.evaluate(n=>voiceLog.started.slice(n),beforeMap),["menuMap_taipei"]);
     await launch("#xbHide","menuHideFun");
-    await expectVoice(tab(1),"menuSoloFun");
-    await expectVoice("#classicMapChange","menuMapsFun");
-    await expectVoice('#classicMapPicker [data-map="office2"]',"menuMap_office2");
+    await checkRoomLobby();
+    await expectVoice(tab(2),"menuMapsFun");
+    await expectVoice('#mapChips [data-map="office2"]',"menuMap_office2");
+    await checkRoomLobby();
     // First “小白大冒險，全力衝刺吧！”, then “小白，跳起來收集星星！”.
     const adventure="#xbStage svg:first-child",beforeRun=await fresh.evaluate(()=>voiceLog.started.length);
     await launch(adventure,"menuRunFun");
@@ -399,10 +406,16 @@ async function main() {
       await launch(adventure,id);
     }
     assert.deepEqual(await fresh.evaluate(n=>voiceLog.started.slice(n),beforeRun),["menuRunFun","menuRun","menuRunFun"]);
+    // Only Adventure's progress screen has a solo tab. Separate the two
+    // variants with real hero taps so the cue deduplication stays active.
+    await expectVoice(tab(1),"menuSoloFun");
     await expectVoice('#runHeroCards [data-hero="3"]',"menuStar");
     await fresh.tap("#rsBack");
     await expectVoice('#runHeroCards [data-hero="0"]',"menuWhite");
     await fresh.tap("#rsBack");
+    await expectVoice(tab(1),"menuSolo");
+    assert(await fresh.isHidden(tab(2)));
+    await launch("#xbCoop","menuMultiFun");
     await expectVoice(tab(2),"menuMaps");
     // Adventure uses numbered courses rather than station IDs. Selecting a
     // course also changes the visible tab; its name must still be heard once.
@@ -413,9 +426,10 @@ async function main() {
     console.log("PASS 20 offline map names, browsing, shuffle, rapid picks and adventure courses");
     await expectVoice(tab(3),"menuRecordsFun");
     await expectVoice("#mpEmojiBtn","menuEmoji");
-    await expectVoice(tab(0),"menuMultiFun");
+    await expectVoice(tab(0),"menuMulti");
+    await launch("#xbRecords","menuRecords");
     await launch("#xbHide","menuHide");
-    await fresh.evaluate(()=>runTab(0));
+    await checkRoomLobby();
     // A rapid second tap must cancel the first hint before decoding it.
     const recent=await fresh.evaluate(()=>{
       const n=voiceLog.started.length;
@@ -427,7 +441,7 @@ async function main() {
     assert.deepEqual(await fresh.evaluate(n=>voiceLog.started.slice(n),recent),["menuRefresh"]);
     const count=await fresh.evaluate(()=>{
       $("runVoice").click();
-      document.querySelector('nav [data-page="1"]').click();
+      document.querySelector('nav [data-page="2"]').click();
       return voiceLog.started.length;
     });
     await launch("#xbBattle");
@@ -441,7 +455,6 @@ async function main() {
     await fresh.evaluate(()=>{$("btnSound").click();document.querySelector('nav [data-page="0"]').click()});
     await fresh.waitForTimeout(180);
     assert.equal(await fresh.evaluate(()=>voiceLog.started.length),count,"synthetic click must stay silent");
-    await expectVoice(tab(1),"menuSolo");
     await launch("#xbBattle","menuBattle"); // muted clicks never consume a variant
     await launch("#xbHide","menuHideFun");
     assert.equal(await fresh.evaluate(()=>{mpSetMenuHidden(true);return voiceLog.active()}),0,"leaving the lobby cuts off hints");

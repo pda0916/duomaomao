@@ -5,12 +5,13 @@ const maps=['harbor','market','canyon','park','bunker','taipei']
 
 function hooks({at}){
   const check=(ok,detail)=>{if(!ok)throw Error(currentBase+': '+detail)}
-  function chooseSolo(id){
-    document.querySelector('#menuWrap [data-page="1"]').click()
-    if($('soloMapPicker').hidden)$('soloMapChange').click()
-    const choice=$('soloMapPicker').querySelector('button[data-map="'+id+'"]')
-    check(choice&&!choice.disabled,'missing solo choice '+id)
+  function chooseBattleMap(id){
+    document.querySelector('#gameShelf button[data-game="battle"]').click()
+    runTab(2)
+    const choice=$('mapChips').querySelector('button[data-map="'+id+'"]')
+    check(choice&&!choice.disabled,'missing battle choice '+id)
     choice.click()
+    check(homeBattle()&&homeMapId()===id&&document.querySelector('.homeGrid').dataset.view==='0','battle map did not return to multiplayer')
   }
   function inspect(){
     check(duel&&G.phase==='seekPhase'&&mp.battle,'battle failed to start')
@@ -112,9 +113,9 @@ function hooks({at}){
     },
     solo:({id,ghost})=>{
       $('mpName').value='Test a'
-      chooseSolo(id)
+      chooseBattleMap(id)
       $('soloSize').value='4'
-      $(ghost?'soloGhost':'soloHuman').click()
+      startSoloBattle(ghost,homeMapId())
       check(mp.soloBattle&&!!mpIsSeekerId(mp.myId)===ghost,'wrong solo team')
       return inspect()
     },
@@ -133,7 +134,8 @@ function hooks({at}){
     },
     classic:({id,seek})=>{
       if(mp.soloBattle)leaveSoloBattle()
-      chooseSolo(id)
+      chooseBattleMap(id)
+      document.querySelector('#gameShelf button[data-game="hide"]').click()
       if(seek)startSeek()
       else startHide()
       check($('detail').value===prefs.detail&&moonLight.shadow.mapSize.x===2048,'arena settings leaked')
@@ -143,8 +145,8 @@ function hooks({at}){
     },
     sharedSolo:()=>{
       const classic=sharedMapId
-      chooseSolo('office2')
-      startSoloBattle(true)
+      chooseBattleMap('office2')
+      startSoloBattle(true,homeMapId())
       check(currentBase==='office2','shared arena unavailable')
       leaveSoloBattle()
       check(currentBase===classic,'solo setting leaked to classic')

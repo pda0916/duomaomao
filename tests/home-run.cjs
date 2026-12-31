@@ -48,9 +48,14 @@ async function run(){
     const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
     const tap=id=>p.locator('#'+id).tap()
     const game=async (name,action='runSolo')=>{
-      if(name==='adventure')await p.tap('nav [data-page="1"]')
       await p.locator('#gameShelf button[data-game='+name+']').tap()
-      if(name!=='adventure')return
+      if(name!=='adventure'){
+        assert.equal(await p.getAttribute('#menuWrap','data-home-game'),name)
+        assert.equal(await p.getAttribute('nav [data-page="0"]','aria-pressed'),'true')
+        assert(await p.isVisible('#mpCreate')&&await p.isHidden('nav [data-page="1"]'))
+        return
+      }
+      await p.tap('nav [data-page="1"]')
       await p.waitForSelector('#runSolo')
       assert.equal(await p.getAttribute('#adventureEntry','aria-pressed'),'true')
       for(const n of [0,1,2,3]){
@@ -58,8 +63,7 @@ async function run(){
         assert(await button.isVisible())
         assert.equal(await button.getAttribute('aria-pressed'),String(n===1))
       }
-      assert(await p.isHidden('#runPicker')&&await p.isHidden('#soloBattle'))
-      assert(await p.isHidden('#btnHideMode')&&await p.isHidden('#mpSection'))
+      assert(await p.isHidden('#runPicker')&&await p.isHidden('#mpSection'))
       await tap(action)
     }
     const step=(count=1)=>p.evaluate(count=>{
@@ -1113,17 +1117,16 @@ async function run(){
       await p.keyboard.press('Space')
       assert((await step(3)).air)
     }
+    // Enter the public multiplayer lobby, then start the simulation offline.
     await game('hide')
-    await p.tap('nav [data-page="1"]')
-    await tap('btnHideMode')
+    await p.evaluate(()=>startHide())
     const hide=await step()
     assert(!hide.playing&&hide.mode==='hide'&&hide.phase==='hidePhase'&&hide.map==='office2')
     assert(await p.isHidden('#runHUD')&&await p.isVisible('#btnDrawMain'))
     await checkOriginalInput()
     await quit()
     await game('battle')
-    await p.tap('nav [data-page="1"]')
-    await tap('soloHuman')
+    await p.evaluate(()=>startSoloBattle(false,homeMapId()))
     await p.waitForFunction(()=>mp.soloBattle&&!!duel)
     assert(!(await step()).playing)
     assert(await p.isHidden('#runHUD')&&await p.isVisible('#battleHUD'))
@@ -1131,7 +1134,7 @@ async function run(){
     await checkOriginalInput()
     await quit()
     assert.deepEqual(errors,[])
-    console.log('PASS original solo hide-and-seek and water battle still launch with their own HUDs')
+    console.log('PASS multiplayer entries after adventure and independent classic HUDs and controls')
   }finally{await browser.close()}
 }
 run().catch(error=>{console.error(error);process.exitCode=1})

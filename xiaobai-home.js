@@ -21,7 +21,7 @@
   // Only the boot sequence may mount the launcher. A late download cannot
   // take focus back from a player who already entered the fallback lobby.
   window.assetBoot.launcher = Promise.all([styleReady, art.decode()]).then(() => () => {
-    if (available()) mount();
+    if (assetBoot.invite || available()) mount();
   }, () => {
     css.remove();
   });
@@ -31,6 +31,7 @@
     const header = card.querySelector(".homeHero"), grid = card.querySelector(".homeGrid");
     const home = document.createElement("section");
     home.id = "xiaobaiHome";
+    home.hidden = true;
     home.setAttribute("aria-label", "小白大冒險");
     home.innerHTML = `
       <div class="xbFrame">
@@ -52,17 +53,20 @@
           </button>
           <button id="xbStage" type="button">
             <svg viewBox="0 0 24 30" aria-hidden="true"><path fill-rule="evenodd" d="M12 29S1 17 1 11a11 11 0 1 1 22 0c0 6-11 18-11 18Zm0-13a5 5 0 1 0 0-10 5 5 0 1 0 0 10Z"/></svg>
-            <span></span><svg viewBox="0 0 14 22" aria-hidden="true"><path d="m3 3 8 8-8 8" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span></span><small>單人進度</small><svg viewBox="0 0 14 22" aria-hidden="true"><path d="m3 3 8 8-8 8" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <div class="xbRow">
             <button id="xbLevels" type="button" aria-label="選擇關卡" aria-haspopup="dialog"></button>
             <button id="xbCoop" type="button" aria-label="好友合作"></button>
           </div>
-          <h2 aria-label="更多玩法"></h2>
           <div class="xbRow xbExtras">
             <button id="xbHide" type="button" aria-label="躲貓貓"></button>
             <button id="xbBattle" type="button" aria-label="水槍大戰"></button>
           </div>
+          <button id="xbRecords" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14q2 0 2 2v11q0 2-2 2h-9l-6 4v-4q-1-1-1-2V5q0-2 2-2ZM8 13v-2m4 2V7m4 6V9"/></svg>
+            紀錄與聊天
+          </button>
         </div>
       </div>
       <section id="xbIdentity" aria-labelledby="xbIdentityTitle" hidden>
@@ -109,6 +113,26 @@
     back.innerHTML = '<svg viewBox="0 0 16 24" aria-hidden="true"><path d="M13 3 4 12l9 9" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>首頁';
     header.prepend(back);
     menu.append(home);
+    const boards = document.createElement("div");
+    boards.id = "xbBoards";
+    boards.setAttribute("role","group");
+    boards.setAttribute("aria-label","選擇遊戲紀錄");
+    $("visitPanel").after(boards);
+    function selectBoard(game) {
+      for (const button of boards.children) button.setAttribute("aria-pressed",String(button.dataset.board===game));
+      markHomeGame(game,false);
+    }
+    for (const [game,title] of [["adventure","小白大冒險"],["hide","躲貓貓"],["battle","水槍大戰"]]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.board = game;
+      button.textContent = title;
+      button.onclick = () => {
+        selectBoard(game);
+        playerBook.openRecords();
+      };
+      boards.append(button);
+    }
 
     const panel = $("xbPrefs"), sound = $("xbSound"), stage = $("xbStage");
     const frame = home.querySelector(".xbFrame"), identity = $("xbIdentity"), input = $("xbName");
@@ -135,22 +159,32 @@
       const progress = runSoloData.progress();
       const restart = progress.loop && !progress.junction;
       const n = restart ? 1 : progress.n;
-      playLabel.textContent = restart ? "再度出發" : progress.cleared || progress.entry || runSoloData.trail(n) ? "繼續冒險" : "開始冒險";
+      playLabel.textContent = progress.junction ? "續玩・選路" : restart ? "再度出發" : progress.cleared || progress.entry || runSoloData.trail(n) ? "繼續冒險" : "開始冒險";
       levelLabel.textContent = "1-"+n+"　"+runSoloData.courses[n][1];
       stage.setAttribute("aria-label", levelLabel.textContent+"，選擇角色與查看進度");
       updateSound();
     }
     function labelLobby() {
-      header.querySelector("h1").textContent = menu.classList.contains("xbTeam") ? "好友合作" :
-        homeAdventure() ? "小白大冒險" : homeBattle() ? "水槍大戰" : "躲貓貓";
+      // Background tabs may receive the team invite only on becoming visible.
+      if (pendingRunInvite && homeAdventure()) menu.classList.add("xbTeam");
+      header.querySelector("h1").textContent = menu.dataset.xbEntry === "records" ? "紀錄與聊天" :
+        menu.classList.contains("xbTeam") ? "好友合作" :
+        homeAdventure() ? "單人冒險" : homeBattle() ? "水槍大戰" : "躲貓貓";
     }
     function showHome() {
+      // A team link may still be waiting for its scripts, or have failed to load.
+      // Back cancels that intent. Never leave a connected room behind the player.
+      if (pendingRunInvite && G.phase === "menu" && !window.RunCrew?.connected) consumeRunInvite();
       if (!available()) {
         showRoomNotice("回到首頁", mp.roomCode || window.RunCrew?.room?.code);
         return;
       }
       // Also invalidate any outstanding async map or co-op request.
       runStudio.interrupt();
+      clearRoomInvite();
+      // Do not keep the room search running behind the title screen.
+      markHomeGame("adventure",false);
+      delete menu.dataset.xbEntry;
       menu.classList.remove("xbTeam");
       identity.hidden = true;
       frame.hidden = false;
@@ -160,9 +194,10 @@
       home.hidden = false;
       refresh();
     }
-    function enter(game, page) {
+    function enter(game, page, source = "") {
       if (home.hidden || !identity.hidden || !available()) return false;
       home.hidden = true;
+      menu.dataset.xbEntry = source;
       menu.classList.remove("xbFront");
       menu.classList.toggle("xbTeam", game === "adventure" && page === 0);
       if (menu.dataset.homeGame !== game) {
@@ -177,15 +212,30 @@
       return true;
     }
     $("xbPlay").onclick = () => {
-      if (enter("adventure",1)) $("runSolo").click();
+      if (enter("adventure",1,"play")) $("runSolo").click();
     };
-    $("xbStage").onclick = () => enter("adventure",1);
+    $("xbStage").onclick = () => enter("adventure",1,"progress");
     $("xbLevels").onclick = () => {
-      if (enter("adventure",1)) $("runContinue").click();
+      if (enter("adventure",1,"levels")) $("runContinue").click();
+    };
+    // Only explicit cancellation backs out. A programmatic close starts a course.
+    const cancelLevels = () => {
+      if (menu.dataset.xbEntry === "levels") showHome();
+    };
+    $("runCancel").addEventListener("click",cancelLevels);
+    $("runPicker").addEventListener("cancel",cancelLevels);
+    document.addEventListener("runstartcancel",() => {
+      if (menu.dataset.xbEntry === "play") showHome();
+      else if (menu.dataset.xbEntry === "levels") $("runContinue").click();
+    });
+    $("xbRecords").onclick = () => {
+      if (home.hidden || !identity.hidden || !available()) return;
+      selectBoard("adventure");
+      enter("adventure",3,"records");
     };
     $("xbCoop").onclick = () => enter("adventure",0);
-    $("xbBattle").onclick = () => enter("battle",1);
-    $("xbHide").onclick = () => enter("hide",1);
+    $("xbBattle").onclick = () => enter("battle",0);
+    $("xbHide").onclick = () => enter("hide",0);
     // Work on a draft until Save. The shared nickname selects the save slot,
     // so never load another player's progress on each keystroke.
     const nameDraft = () => runSoloData.normalizeName(input.value);
@@ -332,6 +382,9 @@
       if (available() && records.some(r => r.oldValue?.split(/\s+/).includes("hidden"))) showHome();
     }).observe(menu,{attributes:true,attributeOldValue:true,attributeFilter:["class"]});
     menu.classList.add("xbLauncher");
-    showHome();
+    if (assetBoot.invite && !assetBoot.inviteCancelled) {
+      menu.classList.toggle("xbTeam", homeAdventure());
+      labelLobby();
+    } else showHome();
   }
 })();

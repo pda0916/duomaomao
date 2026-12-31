@@ -84,8 +84,8 @@ async function main(){
     async function lobby(){
       await p.goto(url,{timeout:90000})
       await p.waitForSelector('#bootCover',{state:'detached'})
-      await p.tap('nav [data-page="1"]')
       await p.tap('#adventureEntry')
+      await p.tap('nav [data-page="1"]')
     }
     const tap=s=>p.tap('#runStudio '+s)
     const screenshot=async name=>{
@@ -194,7 +194,8 @@ async function main(){
     assert.equal(await p.evaluate(()=>playerBook.readHeroArt(2)),null)
     assert.equal(await p.evaluate(()=>runHeroes.index),3,'cancel keeps selected hero')
     await p.tap('[data-game="battle"]')
-    await p.tap('nav [data-page="0"]')
+    assert.equal(await p.getAttribute('.homeGrid','data-view'),'0')
+    assert(await p.isHidden('nav [data-page="1"]')&&await p.isHidden('.soloPanel'))
     const drawTeam=async i=>{
       await p.tap('[data-team-art="'+i+'"]')
       await p.waitForSelector('#rsSave:enabled')
@@ -213,9 +214,7 @@ async function main(){
     assert.notEqual(human.torso,human.head)
     assert.equal(human.legL,human.torso)
     assert.equal(await p.evaluate(()=>playerBook.readHeroArt(5)),null)
-    await p.tap('nav [data-page="1"]')
-    await p.waitForSelector('#soloBattle #battleDraw')
-    await screenshot('solo')
+    await p.waitForSelector('#mpSection #battleDraw')
     await drawTeam(5)
     assert.equal(await p.locator('#runStudio [data-part]').count(),3)
     await tap('.rs-colors button:nth-child(2)')
@@ -241,13 +240,22 @@ async function main(){
     await fits()
     await tap('#rsBack')
     for(const id of [5,4]){
-      await p.tap(id===5?'#soloGhost':'#soloHuman')
+      // Exercise multiplayer outfit selection and cleanup without a public room.
+      await p.evaluate(id=>{
+        Object.assign(mp,{isHost:true,myId:'local',battle:true,phase:'lobby',players:[
+          {id:'local',slot:0,name:mpName(),host:true,style:myStyle},
+          {id:'friend',slot:1,name:'隊友',style:'U'}
+        ]})
+        mpSetSeekerIds([id===5?'local':'friend'])
+        mpHostStart()
+      },id)
       await p.waitForFunction(()=>!!duel&&!paintParts.torso.pending)
+      assert(await p.evaluate(()=>G.multi&&!mp.soloBattle))
       assert.equal(await p.evaluate(()=>player.ghost.visible),id===5)
       if(id===5)assert(await p.evaluate(()=>player.ghostPaint.torso.material.map===paintParts.torso.tex))
       else assert.equal(await p.evaluate(()=>paintParts.torso.solid),human.torso)
-      await p.evaluate(()=>leaveSoloBattle())
-      await p.waitForSelector('#menuWrap:not(.hidden)')
+      await p.evaluate(()=>mpBackToLobbyLocal())
+      await p.waitForSelector('#mpSection #battleDraw')
       assert(await p.evaluate(()=>player.ghostPaint.torso.material.map==null&&paintParts.torso.tex.offset.x===0))
     }
     await drawTeam(5)
@@ -258,7 +266,7 @@ async function main(){
     assert.deepEqual(await p.evaluate(()=>playerBook.readHeroArt(4)),human)
     await p.tap('[data-game="hide"]')
     assert(!await p.isVisible('#battleDraw'))
-    console.log('PASS both battle lobbies, team-specific save and live rendering, reset and mode isolation')
+    console.log('PASS multiplayer battle lobby, team-specific save and live rendering, reset and mode isolation')
     await checkCrown(p)
     assert.deepEqual(errors,[])
     console.log('PASS separate designs after reload, re-edit, cancel empty and switch hero')

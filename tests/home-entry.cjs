@@ -40,6 +40,9 @@ async function run(){
       localStorage.setItem('hideSeekName','小白')
       window.attempts=[]
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
+      // An unpainted co-op guest sees the real editor before joining.
+      // Cancel through its Back button without requiring a WebGL context.
+      window.createRunPaintModel=()=>({setTools(){},dispose(){}})
       window.NoGpu=class{
         constructor(){this.shadowMap={};this.domElement=document.createElement('canvas')}
         setSize(w,h){this.domElement.width=w;this.domElement.height=h}
@@ -55,6 +58,14 @@ async function run(){
       await p.waitForFunction(()=>window.gameReady&&window.assetBoot.ready)
       await p.locator('#bootCover').waitFor({state:'detached'})
     }
+    async function classicLobby(game){
+      await p.locator('#mpCreate').waitFor({state:'visible'})
+      assert.equal(await p.getAttribute('#menuWrap','data-home-game'),game)
+      assert.equal(await p.getAttribute('.homeGrid','data-view'),'0')
+      assert.equal(await p.getAttribute('nav [data-page="0"]','aria-pressed'),'true')
+      assert(await p.isHidden('nav [data-page="1"]')&&await p.isHidden('.soloPanel'))
+      for(const tab of [0,2,3])assert(await p.isVisible('nav [data-page="'+tab+'"]'))
+    }
     for(const suffix of ['', '?cover=2', '?comic=1','?xiaobai=1']){
       await open(suffix)
       await p.locator('#xbPlay').waitFor({state:'visible'})
@@ -68,9 +79,7 @@ async function run(){
       assert.deepEqual(await p.evaluate(()=>attempts),[])
     }
     await p.tap('#xbBattle')
-    assert(await p.isVisible('#soloGhost'))
-    await p.tap('nav [data-page="0"]')
-    assert(await p.isVisible('#mpCreate'))
+    await classicLobby('battle')
     // A cached battle preference must not take over the main adventure screen.
     await open('')
     await p.locator('#xbPlay').waitFor({state:'visible'})
@@ -81,12 +90,20 @@ async function run(){
       failed=false
       await open('')
       assert(failed,'did not request '+missing)
-      await p.locator('#soloGhost').waitFor({state:'visible'})
+      await classicLobby('battle')
       assert(await p.isHidden('#xiaobaiHome'))
-      assert.equal(await p.getAttribute('nav [data-page="1"]','aria-pressed'),'true')
       assert.equal(await p.getAttribute('#gameShelf [data-game="battle"]','aria-pressed'),'true')
+      await p.tap('#gameShelf [data-game="hide"]')
+      await classicLobby('hide')
+      await p.tap('#gameShelf [data-game="battle"]')
+      await classicLobby('battle')
+      // Even without the launcher the Adventure shelf must expose solo play.
       await p.tap('#adventureEntry')
+      await p.tap('nav [data-page="1"]')
       await p.locator('#runSolo').waitFor({state:'visible'})
+      assert(await p.isHidden('#runOnline'))
+      await p.tap('#gameShelf [data-game="battle"]')
+      await classicLobby('battle')
     }
     missing=''
     console.log('PASS fallback lobby remains usable when JS, CSS or artwork cannot load')
@@ -97,11 +114,27 @@ async function run(){
       assert(await p.isHidden('#xiaobaiHome'))
       assert.deepEqual(await p.evaluate(()=>attempts),[])
     }
-    for(const [suffix,code] of [['?room=2468','2468'],['?comic=1#room=7890','7890']]){
+    for(const [suffix,code] of [['?room=2468&from=chat','2468'],['?comic=1&from=chat#room=7890&keep=yes','7890']]){
       await open(suffix)
       assert(await p.isHidden('#xiaobaiHome'))
       assert.equal(await p.getAttribute('nav [data-page="0"]','aria-pressed'),'true')
+      assert(await p.isHidden('nav [data-page="1"]')&&await p.isHidden('.soloPanel'))
       assert.deepEqual(await p.evaluate(()=>attempts),[[code,true]])
+      await p.locator('#autoJoinHome').waitFor({state:'visible'})
+      // The launcher is allowed to arrive after auto-join starts. It must
+      // attach the back control without replacing the invitation screen.
+      await p.locator('#xbBack').waitFor({state:'visible'})
+      assert(await p.isHidden('#xiaobaiHome'))
+      await p.tap('#autoJoinHome')
+      await p.locator('#xbPlay').waitFor({state:'visible'})
+      assert(await p.isHidden('#autoJoinOverlay'))
+      const url=new URL(p.url()),hash=new URLSearchParams(url.hash.slice(1))
+      assert(!url.searchParams.has('room')&&!hash.has('room'))
+      assert.equal(url.searchParams.get('from'),'chat')
+      if(suffix.includes('#room'))assert.equal(hash.get('keep'),'yes')
+      await p.reload({timeout:45000})
+      await p.locator('#xbPlay').waitFor({state:'visible'})
+      assert.deepEqual(await p.evaluate(()=>attempts),[])
     }
     await open('?run=2468.1234567890abcdef')
     await p.locator('#runOnline').waitFor({state:'visible'})
@@ -109,9 +142,16 @@ async function run(){
     assert.equal(await p.getAttribute('#adventureEntry','aria-pressed'),'true')
     assert.equal(await p.getAttribute('nav [data-page="0"]','aria-pressed'),'true')
     assert.deepEqual(await p.evaluate(()=>attempts),[])
+    await p.locator('#xbBack').waitFor({state:'visible'})
+    assert(await p.isHidden('#xiaobaiHome'))
+    assert(await p.isHidden('nav [data-page="1"]'))
+    await p.tap('#rsBack')
+    await p.tap('#xbBack')
+    await p.locator('#xbPlay').waitFor({state:'visible'})
+    assert(!new URL(p.url()).searchParams.has('run'))
     assert.deepEqual(comicRequests,[])
     assert.deepEqual(errors,[])
-    console.log('PASS legacy level links and direct room and co-op invitations')
+    console.log('PASS legacy levels, direct invitations, cancellation, return to home and reload')
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

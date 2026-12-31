@@ -17,8 +17,13 @@ const errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 await p.goto('https://localhost/',{timeout:35000})
 await p.waitForSelector('#bootCover',{state:'detached',timeout:12000})
-assert(await p.isVisible('#btnHideMode'))
-await p.tap('nav [data-page="0"]')
+const checkRoomEntry=async()=>{
+  assert.equal(await p.getAttribute('.homeGrid','data-view'),'0')
+  assert.equal(await p.getAttribute('nav [data-page="0"]','aria-pressed'),'true')
+  assert(await p.isVisible('#mpCreate'))
+  assert(await p.isHidden('nav [data-page="1"]')&&await p.isHidden('.soloPanel'))
+}
+await checkRoomEntry()
 const shot=async id=>{
  if(process.env.HOME_SHOTS)await p.screenshot({path:process.env.HOME_SHOTS+id+'.png'})
 }
@@ -93,6 +98,7 @@ for(const [width,height,visible] of [[320,510,1],[360,580,2],[390,675,2]]){
   assert((await p.locator('#pcHealth').boundingBox()).y<(await p.locator('#mpCreate').boundingBox()).y)
 }
 await game('battle')
+await checkRoomEntry()
 assert(!await p.isVisible('#lobbyHub'))
 assert.equal(await p.textContent('#mpRoomCount'),'（1）')
 assert.equal(await cards.count(),1)
@@ -233,6 +239,7 @@ await game('battle')
 await p.reload()
 await p.waitForSelector('#bootCover',{state:'detached',timeout:12000})
 assert.equal(await p.getAttribute('#gameShelf [data-game=battle]','aria-pressed'),'true')
+await checkRoomEntry()
 await checkHub(true)
 assert.deepEqual(errors,[])
 console.log('PASS compact lobby, map thumbnail, rooms, game switches, adventure ranks, paging and personal clears')
