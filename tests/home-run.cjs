@@ -29,6 +29,7 @@ async function run(){
     })
     await p.addInitScript(()=>{
       localStorage.setItem('hideSeekName','測試小白')
+      localStorage.setItem('homeRun.hero.測試小白','0')
       localStorage.setItem('hideSeekMaps.v2',JSON.stringify({selected:'office2'}))
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
       window.NoGpu=class{

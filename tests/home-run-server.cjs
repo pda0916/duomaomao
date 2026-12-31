@@ -643,7 +643,7 @@ async function test(){
   teammate.request('leave')
   await listed([])
   console.log('PASS host-only lobby level changes, stable invitations and roster, signed listing, round and phase checks')
-  assert.equal(published.at(-1).runRules,15)
+  assert.equal(published.at(-1).runRules,16)
   const patrols=[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10]
   const guardians=[0,24,26,28,30,34,36,38,40,42,46,48,50,52,54,60,62,64,68,72,80]
   for(const rules of [9,10,11,12,13,14])for(let level=1;level<=20;level++){
@@ -1074,5 +1074,83 @@ async function test(){
   }
   assert.equal(runs.status().length,0)
   console.log('PASS owner loss closes the assist in lobby, during loading timeout and in play without transferring save ownership')
+  const bossGate={...assist,rules:16,bossGate:true}
+  const gate=[1.25,.75,-1.5]
+  for(let level=1;level<=20;level++){
+    const host=connect('求援'),guest=connect('支援')
+    // Include both a full-star legacy save and a brand-new zero-star run.
+    host.request('create',{...bossGate,entry:{...entry,level,bits:(level%2?'f':'0').repeat(30),keys:3}})
+    const code=host.latest().code
+    for(const legacy of [assist,{...bossGate,bossGate:undefined}]){
+      const old=connect('舊客端')
+      old.request('join',{...legacy,code})
+      expectError(old,true)
+    }
+    guest.request('join',{...bossGate,code})
+    host.request('start')
+    ready(host,guest)
+    const max=guardians[level]*2
+    assert.equal(guest.latest().bossHP,max)
+    assert.equal(guest.latest().bossGate,true)
+    assert.equal(guest.latest().gate,undefined)
+    const hit={round:1,index:-1,n:1,gate}
+    const win={round:1,points:1000,pos:gate}
+    host.request('hit',hit)
+    guest.request('win',win)
+    assert(!guest.latest('hit'),'even 120 stars cannot bypass the third key')
+    guest.request('take',{round:1,kind:'key',index:2})
+    host.request('win',win)
+    assert.equal(guest.latest().phase,'play','keys alone must not win')
+    for(let n=1;n<max;n++){
+      now+=20
+      host.request('hit',{...hit,n})
+    }
+    assert.equal(guest.latest('hit').hp,1)
+    for(const bad of [undefined,[0,-1,0],[0,20,0],[0,0,90],[0,0],['0',0,0]]){
+      guest.request('hit',{...hit,gate:bad})
+      guest.request('win',win)
+      assert.equal(guest.latest('hit').hp,1)
+      assert.equal(guest.latest().phase,'play')
+    }
+    guest.request('hit',hit)
+    host.request('hit',{...hit,n:max,gate:[2,0,3]})
+    for(const c of [host,guest]){
+      assert.equal(c.latest('hit').hp,0)
+      assert.deepEqual(c.latest('hit').gate,gate,'a second shot cannot move the passage')
+      c.request('sync')
+      assert.deepEqual(c.latest().gate,gate)
+    }
+    for(const pos of [undefined,[1.25,0,-1.5],[2,.75,-1.5],[1.25,.75,-1.1]]){
+      guest.request('win',{...win,pos})
+      assert.equal(guest.latest().phase,'play','only the new passage counts')
+    }
+    if(level===20){
+      for(const c of [guest,host])c.request('out',{round:1})
+      host.request('retry',{round:1})
+      ready(host,guest)
+      assert.equal(guest.latest().bossHP,max)
+      assert.equal(guest.latest().gate,undefined)
+      guest.request('win',{...win,round:2})
+      assert.equal(guest.latest().phase,'play')
+    }else{
+      guest.request('win',win)
+      assert.equal(host.latest().won,true)
+      assert.deepEqual(host.latest().gate,gate)
+    }
+    guest.request('leave');host.request('leave')
+    tick(2100)
+  }
+  const resumedHost=connect('接續'),resumedGuest=connect('訪客')
+  resumedHost.request('create',{...bossGate,entry:{...entry,keys:7,gate}})
+  resumedGuest.request('join',{...bossGate,code:resumedHost.latest().code})
+  resumedHost.request('start')
+  ready(resumedHost,resumedGuest)
+  assert.equal(resumedGuest.latest().bossHP,0)
+  assert.deepEqual(resumedGuest.latest().gate,gate)
+  resumedGuest.request('win',{round:1,points:1000,pos:gate})
+  assert.equal(resumedHost.latest().won,true)
+  resumedGuest.request('leave');resumedHost.request('leave')
+  assert.equal(runs.status().length,0)
+  console.log('PASS all 20 assists: keys before boss, one grounded gate, stale/duplicate hits, retries, resumes and guest exit')
 }
 test().catch(err=>{console.error(err);process.exitCode=1})

@@ -7,7 +7,7 @@ const {once}=require('node:events')
 const {chromium}=require('playwright-core')
 const {boot,read,args}=require('../server/run.cjs')
 const {testKey,namespace,relay,mobile}=require('./room-rematch.cjs')
-const rules=15,goal=120,arrival=96,healthScale=2
+const rules=16,goal=120,legacyArrival=96,healthScale=2
 
 const tap=(p,id)=>p.locator('#'+id).tap()
 const pageTab=(p,n)=>p.locator('nav [data-page="'+n+'"]')
@@ -106,6 +106,7 @@ async function phone(browser,broker,name,viewport,errors){
   // these two clients into the real launcher on a clean local navigation.
   for(const file of ['xiaobai-home.js','xiaobai-home.css','assets/xiaobai-menu.webp'])
     await p.route('https://localhost/'+file+'*',r=>r.fulfill({path:path.resolve(__dirname,'..',file)}))
+  await p.evaluate(name=>localStorage.setItem('homeRun.hero.'+name,'0'),name)
   await p.reload({timeout:45000})
   await p.waitForSelector('#xbCoop')
   await p.evaluate(()=>{
@@ -364,7 +365,7 @@ async function test(desk,a,b){
     assert(await p.evaluate(()=>!window.pendingDrawing&&!$('runStudio')?.open))
     assert(await p.evaluate(()=>RunCrew.sharedKeys&&RunCrew.assist))
     const text=await p.innerText('#runWaitingRoom .gameGoal')
-    assert.match(text,/3 把鑰匙.*密道.*房主/)
+    assert.match(text,/3 把鑰匙.*魔王.*密道.*房主/)
   })
   const others=await b.evaluate(()=>RunCrew.room)
   assert.equal(others.host,me)
@@ -442,21 +443,17 @@ async function test(desk,a,b){
     })
 
     const [x,y]=await both(roster)
-    assert(x.enhanced&&y.enhanced&&x.secret.length===2&&y.secret.length===2)
+    assert(x.enhanced&&y.enhanced&&x.secret.length===0&&y.secret.length===0)
     assert.equal(x.stars.length,goal)
     assert.deepEqual(await both(p=>p.evaluate(()=>[runState().goal,RunCrew.starGoal])),[[goal,goal],[goal,goal]])
     assert.equal(x.foes.length,await a.evaluate(()=>runPatrolCount(runState().number)))
     assert.equal(x.loot.length,await a.evaluate(()=>RunCrew.maxAmmo))
     assert.deepEqual(x,y,'All clients must see identical pickups, stars, ghosts and bosses')
     await both(async p=>{
-      assert(await p.evaluate(()=>RunCrew.strongBoss&&RunCrew.clearGates&&RunCrew.assist&&runState().sharedKeys))
+      assert(await p.evaluate(()=>RunCrew.strongBoss&&RunCrew.clearGates&&RunCrew.assist&&RunCrew.bossGate&&runState().sharedKeys))
       assert.equal(await p.evaluate(()=>runState().journey.count),keys)
       assert((await p.innerText('#gateGuide')).includes('全隊 '+keys+'/3'))
     })
-    for(const [gx,gy,gz] of x.secret)for(const [sx,sy,sz] of x.stars){
-      assert(Math.abs(sy-.3-gy)>1.2||Math.hypot(sx-gx,sz-gz)>=2.8-1e-6,
-        'A co-op star is too close to a secret passage')
-    }
     assert.equal(x.boss,await a.evaluate(()=>runGuardians[runState().number].legacyMax)*healthScale)
     await both(async p=>assert(await p.evaluate(stars=>{
       // Either seat may choose 小白, including after changing hosts.
@@ -489,10 +486,11 @@ async function test(desk,a,b){
     // Both the full-star route and the early exit must wait for a real gate
     // crossing. The arriving runner can be either the guest or the host.
     await both(async p=>assert(await p.evaluate(()=>G.phase==='play'&&!G.won&&RunCrew.room.phase==='play')))
-    for(const index of [0,1,2])await take(runner,'key',index)
     await both(async p=>{
       assert.equal(await p.evaluate(()=>runState().journey.count),3)
       assert.equal(await p.evaluate(()=>RunCrew.room.phase),'play')
+      assert.equal(await p.evaluate(()=>runState().boss.hp),0)
+      assert.deepEqual(await p.evaluate(()=>runState().journey.gates),[await p.evaluate(()=>RunCrew.room.gate)])
     })
     assert.match(await runner.innerText('#gateGuide'),/全隊 3\/3\s+密道開啟/)
     const id=await runner.evaluate(()=>RunCrew.room.me)
@@ -506,6 +504,16 @@ async function test(desk,a,b){
   }
   async function victory(){
     await gather(goal)
+    await both(async p=>assert(await p.evaluate(()=>!runState().boss.active&&runState().journey.gates.length===0),
+      'A full star trail cannot trigger the boss or unlock the passage'))
+    for(const index of [0,1,2])await take(a,'key',index)
+    await both(p=>wait(p,()=>runState().boss.active&&runState().journey.gates.length===0))
+    assert.match(await a.innerText('#gateGuide'),/全隊 3\/3\s+打魔王/)
+    const max=await a.evaluate(()=>runState().boss.max)
+    for(let hp=max;hp>0;hp-=20){
+      await a.evaluate(count=>{for(let n=0;n<count;n++)RunCrew.bossHit()},Math.min(hp,20))
+      await both(p=>wait(p,remain=>runState().boss.hp===remain,Math.max(0,hp-20)))
+    }
     await throughGate(a)
     await both(p=>wait(p,()=>RunCrew.room?.phase==='result'&&G.phase==='end'&&G.won))
     await both(p=>p.waitForSelector('#endWrap:not(.hidden)'))
@@ -662,7 +670,15 @@ async function test(desk,a,b){
   await officeVictory()
   async function officeVictory(){
     await both(p=>p.evaluate(()=>{runState().immunity=999}))
-    await gather(arrival)
+    // Two real key contacts before any combat, no star threshold.
+    for(const [p,i] of [[a,0],[b,1]]){
+      await stand(p,...await p.evaluate(i=>{
+        const {x,y,z}=runState().journey.keys[i]
+        return [x,y,z]
+      },i))
+      await both(c=>wait(c,i=>runState().journey.keys[i].taken,i))
+    }
+    await both(async p=>assert(await p.evaluate(()=>runState().stars<96&&runState().journey.gates.length===0)))
     const officeHP=26*healthScale
     await both(p=>wait(p,max=>runState().boss?.active&&runState().boss.hp===max,officeHP))
     // A late pursuit packet during a jump must not move the marked impact.
@@ -692,15 +708,9 @@ async function test(desk,a,b){
     assert.deepEqual(await both(p=>p.evaluate(()=>runState().lives)),lives.map(n=>n+1))
     console.log('PASS v'+rules+' two shooters, new office guardian, shared damage, one life reward')
     {
-      // Move each runner onto a different office key. Let actual contact
-      // request the pickup and wait for the authoritative reply on both.
-      for(const [p,i] of [[a,0],[b,1]]){
-        await stand(p,...await p.evaluate(i=>{
-          const {x,y,z}=runState().journey.keys[i]
-          return [x,y,z]
-        },i))
-        await both(c=>wait(c,i=>runState().journey.keys[i].taken,i))
-      }
+      const gates=await both(p=>p.evaluate(()=>runState().journey.gates))
+      assert.deepEqual(gates[0],gates[1])
+      assert.equal(gates[0].length,1,'Simultaneous hits must produce one common exit')
       await throughGate(b)
       const collected=await both(p=>p.evaluate(()=>runState().stars))
       assert.equal(collected[0],collected[1])
@@ -737,14 +747,18 @@ async function test(desk,a,b){
   await both(p=>wait(p,()=>RunCrew.room?.people.length===2&&RunCrew.room.level===20))
   await tap(a,'runStart')
   await both(p=>playing(p,20))
-  const finale=await layout(arrival,1)
+  const finale=await layout(legacyArrival,1)
   assert.equal(finale,468)
   await both(p=>p.evaluate(()=>{runState().immunity=999}))
-  await both(p=>wait(p,()=>runState().boss.hp===0&&!runState().boss.active&&runState().journey.keys[1].taken))
+  await both(p=>wait(p,()=>runState().boss.hp===runState().boss.max&&!runState().boss.active&&runState().journey.keys[1].taken))
   await a.evaluate(()=>{runState().foes[19].obj.visible=false;RunCrew.kill(19)})
   await wait(b,()=>!runState().foes[19].obj.visible)
   {
     await take(a,'key',0)
+    await take(b,'key',2)
+    await both(p=>wait(p,()=>runState().boss.active))
+    await a.evaluate(()=>RunCrew.bossHit())
+    await both(p=>wait(p,()=>runState().boss.hp===runState().boss.max-1))
     await take(b,'ammo',0)
     await take(a,'bonus',0)
     const before=await a.evaluate(()=>({round:RunCrew.room.round,markers:runState().markers}))
@@ -765,7 +779,7 @@ async function test(desk,a,b){
       })
       assert.deepEqual(r,{round:before.round+1,seed:finale,markers:before.markers,stars:stars.length,keys:0,lives:3,restored:true})
       assert.deepEqual(await collected(p),stars)
-      await wait(p,max=>runState().boss.active&&runState().boss.hp===max,80*healthScale)
+      await wait(p,max=>!runState().boss.active&&runState().boss.hp===max&&!runState().journey.gates.length,80*healthScale)
     })
     console.log('PASS team wipe stays in 1-20, restores exact stars without life awards and resets boss, keys, loot and patrols')
   }

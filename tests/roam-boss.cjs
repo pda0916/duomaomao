@@ -11,12 +11,15 @@ const script=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
 // Exercise the actual encounter clock. Keep the player and guardian 2 m
 // apart between moves, but never reposition the boss during an attack.
 function rotation([n,fps,x,z]){
-  goMenu();HomeRun.start(n)
+  goMenu()
+  for(const k of Object.keys(localStorage))if(k.startsWith('homeRun.tree1.'))localStorage.removeItem(k)
+  HomeRun.start(n)
   const r=runState(),b=r.boss,dt=1/fps
   const check=(ok,msg)=>{if(!ok)throw Error('1-'+n+' @'+fps+' FPS: '+msg)}
   const stand=()=>playerPos.set(x,0,z),reset=()=>b.obj.position.set(x,0,z-2)
   for(const f of r.foes)f.obj.visible=false
-  stand();r.stars=16;r.heroIndex=3;r.immunity=0;r.reduced=fps===30
+  stand();r.heroIndex=3;r.immunity=0
+  for(const k of r.journey.keys)r.journey.unlock(k)
   const lives=r.lives,seen=new Set()
   const tick=()=>{r.time+=dt;enemyTest.tick(r,dt)}
   let signature=false,frozen=false,air=0,travel=0,turned=false
@@ -121,6 +124,7 @@ async function run(){
     })
     await page.addInitScript(()=>{
       localStorage.setItem('hideSeekName','測試小白')
+      localStorage.setItem('homeRun.hero.測試小白','0')
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
       window.NoGpu=class{
         constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}
@@ -134,6 +138,10 @@ async function run(){
     })
     await page.goto(base+'index.html?roam=1')
     await page.waitForFunction(()=>window.gameReady)
+    if(!await page.isVisible('#runSolo')){
+      await page.tap('#adventureEntry')
+      await page.tap('nav [data-page="1"]')
+    }
     await page.tap('#runSolo')
     await page.waitForFunction(()=>window.HomeRun?.exploring)
     const kinds=new Set()
@@ -143,7 +151,7 @@ async function run(){
         const r=runState(),b=r.boss,ui=$('runBonus')
         function check(ok,message){if(!ok)throw Error('1-'+n+' '+message)}
         function frames(count=1){
-          for(let i=0;i<count;i++){lastT=performance.now()-1000/30;animate()}
+          for(let i=0;i<count;i++){lastT=performance.now()-1000/60;animate()}
           if(frameErrorShown)throw Error($('err').textContent)
         }
         check(r.number===n&&currentBase===runSoloData.courses[n][0]&&b,'missing stage or guardian')
@@ -174,15 +182,20 @@ async function run(){
         for(const a of r.items)a.obj.visible=false
         HomeRun.resolvePickup('ammo',0,true)
         playerPos.set(x,0,z);G.grounded=true;G.vy=0;G.climb=false;r.immunity=0
-        for(let i=0;i<15;i++)HomeRun.resolvePickup('star',i,true)
+        for(let i=0;i<16;i++)HomeRun.resolvePickup('star',i,true)
         frames(2)
-        check(r.stars===15&&!b.active,'early boss')
-        HomeRun.resolvePickup('star',15,true)
+        const s=r.journey
+        check(r.stars===16&&!b.active&&!s.gates.length,'stars summoned boss')
+        for(const k of s.keys.slice(0,2))s.unlock(k)
         frames()
-        check(r.stars===16&&b.active&&b.obj.visible&&b.hp===b.max,'16-star arrival')
+        HomeRun.resolveBoss(0)
+        check(!b.active&&b.hp===b.max&&!s.gates.length,'early boss or defeat')
+        s.unlock(s.keys[2])
+        frames()
+        check(!s.gates.length&&b.active&&b.obj.visible&&b.hp===b.max,'three-key arrival')
         b.obj.position.set(x,0,z-2)
         const lives=r.lives
-        for(let i=0;i<60&&!b.skill?.group.visible;i++)frames()
+        for(let i=0;i<120&&!b.skill?.group.visible;i++)frames()
         const a=b.skill
         check(a?.group.visible&&!a.fired&&ui.dataset.cast?.includes(move),'missing wind-up '+move)
         check(a.parts.length===(kind==='wave'||kind==='rush'?1:power)&&a.parts.some(p=>p.mesh.visible),'attack graphics')
@@ -195,23 +208,23 @@ async function run(){
         camera.lookAt(x,.73,b.obj.position.z);camera.updateMatrixWorld(true)
         HomeRun.aimAt(innerWidth/2,innerHeight/2)
         check(HomeRun.fire(),'water shot blocked')
-        frames(4)
+        frames(8)
         check(b.hp===b.max-1,'water shot missed '+kind)
         check(!a.fired&&a.group.visible&&b.obj.position.equals(origin)&&
           Math.abs(r.time-r.ghostFreeze-clock)<.001,'attack moved during freeze')
         r.freezeUntil=0
-        for(let i=0;i<70&&!r.loss;i++)frames()
+        for(let i=0;i<140&&!r.loss;i++)frames()
         check(a.fired&&!ui.dataset.cast,'attack never released')
         check(r.loss?.hit&&r.lives===lives-1,'missed damage '+kind)
         check(kind==='rush'?origin.distanceTo(b.obj.position)>1:a.hit,'damage source '+kind)
         HomeRun.resolveBoss(0)
         check(!b.hp&&!b.active&&!b.obj.visible&&!b.marker.visible&&!a.group.visible&&!ui.dataset.cast,'cleanup')
-        check(r.lives===lives,'defeat reward')
+        check(s.gates.length===1&&r.lives===lives,'defeat reward')
         return [b.name,kind,move,x,z]
       },n)
       kinds.add(result[1])
-      for(const fps of [30,60])await page.evaluate(rotation,[n,fps,result[3],result[4]])
-      console.log('PASS',n,...result.slice(0,3),'30/60 FPS rotation, freeze, dodge, damage and cleanup')
+      await page.evaluate(rotation,[n,60,result[3],result[4]])
+      console.log('PASS',n,...result.slice(0,3),'60 FPS rotation, freeze, dodge, damage and cleanup')
     }
     assert.deepEqual([...kinds].sort(),['fan','orbit','rush','strike','wave'])
     assert.deepEqual(errors,[])

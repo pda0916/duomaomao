@@ -47,16 +47,28 @@ function install(){
       relics:r.journey.keys.map(k=>!k.obj.visible),keys:r.journey.count}
   }
   window.leave=()=>{HomeRun.exit(false);stopMapBgm();G.phase=G.mode='menu'}
-  window.clearHome=()=>{
+  window.clearHome=(reload=false)=>{
     const r=runState(),s=r.journey
     for(const [i,k] of s.keys.entries()){
       if(!k.obj.visible)continue
       land(k.x,k.y,k.z);advance(10)
       if(k.obj.visible)throw Error('Missed key '+i)
     }
-    if(s.count!==3||r.junction)throw Error('Before gate')
-    land(...s.gates[0]);advance(50)
-    if(!r.junction||!G.won||!runSoloData.read(1).won)throw Error('Physical gate did not finish')
+    if(s.count!==3||r.junction||!r.boss.active||s.gates.length)throw Error('Before gate')
+    const spot=r.bossGateAt()
+    HomeRun.resolveBoss(0)
+    const saved=runSoloData.trail(1)
+    if(!saved?.boss||s.gates.length!==1||!saved.gate?.every((v,i)=>spot[i]===v))throw Error('Missing death location')
+    if(reload){
+      const lives=r.lives
+      leave()
+      HomeRun.start(1)
+      const restored=runState()
+      if(restored.lives!==lives||restored.boss.hp||restored.journey.count!==3||
+         !restored.journey.gates[0]?.every((v,i)=>spot[i]===v))throw Error('Restoring changed gate, keys or rewards')
+    }
+    land(...spot);advance(50)
+    if(!runState().junction||!G.won||!runSoloData.read(1).won)throw Error('Physical gate did not finish')
     return runSoloData.read(1).roam120Best
   }
 }
@@ -135,7 +147,7 @@ async function run(){
       // the count, item flags, inventory, progress record or victory state.
       for(let i=0;i<r.items.length;i++)HomeRun.resolvePickup('star',i,true)
       advance(180)
-      const snap=snapshot(),time=clearHome()
+      const snap=snapshot(),time=clearHome(true)
       leave()
       return {time,seed:snap.seed,stars:snap.eaten.length}
     })

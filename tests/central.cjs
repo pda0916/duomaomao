@@ -22,6 +22,7 @@ function install(){
   window.api={
     view:()=>({status:$("mpStatus").textContent,health:$("pcHealth").textContent,mode:mp.battle,players:mp.players.map(p=>[p.name,p.role,p.host]),phase:mp.phase,room:mp.roomCode,connected:mp.welcomed,active:!!pcSession?.link,ready:pcSession?.link?.direct(),server:mp.hostId,manager:pcManager(),ping:mp.relaySample?.ms,rooms:Object.keys(mpRooms),map:mp.mapName,err:mp.isHost,duel:!!duel,kills:duel?.kills,hp:duel?.hp,rev:duel?.rev,id:mp.myId,used:duel?.throws,received:moves.length,count:states.length}),
     create:([name,game])=>{
+      localStorage.setItem("homeRun.hero."+name,"0")
       $('gameShelf').querySelector('button[data-game="'+game+'"]').click()
       if(name==='P0')myAvatar=document.createElement('canvas').toDataURL('image/jpeg')
       $("mpName").value=name;$("mpCreate").click()
@@ -64,7 +65,7 @@ function install(){
     lobbyView:()=>({bots:Array.from(document.querySelectorAll('#mpPlayers .mpBotTag'),el=>+el.parentElement.style.order),
       photos:document.querySelectorAll('#mpPlayers img.mpAva').length,pending:pcSession.edits?.length,compact}),
     clearBot:()=>document.querySelector('#mpPlayers .mpBotAvatar').click(),
-    join:([name,code])=>{$("mpName").value=name;mpJoinRoom(code,false)},
+    join:([name,code])=>{localStorage.setItem("homeRun.hero."+name,"0");$("mpName").value=name;mpJoinRoom(code,false)},
     start:()=>$("mpStart").click(),map:()=>selectMap("yangmei"),
     add:n=>mpAddBot(n),seeker:i=>mpSetSeeker(mp.players[i].id),
     fake:()=>mpSend({type:'pcCommand',op:'mode',value:false}),

@@ -6,6 +6,10 @@
   const {courses,last,total,startingLives,read,save,continuation,progress:soloProgress}=runSoloData;
   const starsPerLife=20,rainStars=20,roundsPerRefill=30,waterRefill=60;
   const bossAt=r=>r.team?Math.floor(r.goal*.8):16;
+  // Older co-op rooms and the free-search preview still use the star goal.
+  const bossReady=r=>r.bossGate?r.journey.count===3:r.stars>=bossAt(r);
+  const gateReady=r=>r.journey?.count===3&&(!r.bossGate||r.boss.hp===0&&r.journey.gates.length===1);
+  const huntingBoss=r=>r.bossGate&&r.journey.count===3&&r.boss.hp>0;
   const pickupReach=.56,sofaSeat=onItem("windowseat",0,.669,.28);
   const ghostContact=.305,stompReach=ghostContact+.05;
   const starReach=r=>r.heroIndex===0 ? .9 : pickupReach;
@@ -29,7 +33,7 @@
       // Quick reactions expire with the action. Never queue them behind instructions.
       const reaction=reactions.has(id);
       if(reaction&&channel.current)return;
-      if(r.sharedKeys&&id==="key2"&&channel.current?.id==="key1")stop();
+      if((r.sharedKeys||r.bossGate)&&id==="key2"&&channel.current?.id==="key1")stop();
       // Never play a delayed request for missing relics after the portal opens.
       if(id==="portal"&&(channel.current?.id==="findKeys"||channel.pending?.id==="findKeys")){
         if(channel.current?.id==="findKeys")stop();
@@ -121,7 +125,9 @@
       return;
     }
     if(level.explore){
-      const goal=level.sharedKeys?' · 合作密道</b><br>全隊分頭找齊 3 把鑰匙，任一隊員站穩在密道光圈內，全隊一起過關。':
+      const goal=level.bossGate?(level.sharedKeys?' · 合作密道</b><br>全隊分頭收齊 3 把鑰匙，合力擊敗魔王。任一隊員站穩在魔王倒下處的光圈內，全隊一起過關。':
+        ' · 密道探險</b><br>找齊「'+level.journey.token+'」× 3，擊敗魔王後，站進魔王倒下處的光圈過關。'):
+        level.sharedKeys?' · 合作密道</b><br>全隊分頭找齊 3 把鑰匙，任一隊員站穩在密道光圈內，全隊一起過關。':
         level.branch?' · 密道探險</b><br>找齊「'+level.journey.token+'」× 3，站穩在光圈內即可過關。':
         ' · 自由尋星</b><br>不限時，找齊 '+level.goal+' 顆星就過關。';
       box.innerHTML='<div class="gameBrief"><b>'+level.name+goal+'點上方按鈕可以開關路線。滑動轉身，連跳或貼牆按「爬」。'+
@@ -130,7 +136,7 @@
         '<br>遇到幽靈可以繞開、踩掉或射擊。'+(level.heroIndex===3?'星寶被撞不扣命。':'被撞會少一條命，重生保留星星。')+
         (level.preview?'試玩不影響正式進度。':'<br>每把水槍補 '+waterRefill+' 發，剩彈可帶到下一關。撿到翅膀後連按跳躍飛行，拿到時鐘可暫停幽靈。')+
         '<br>吸星範圍 '+starReach(level)+' 公尺，飛行 '+powerSeconds(level,"wings")+' 秒。沿路連吃星星，音效會跟著變化。每 '+starsPerLife+' 顆加 1 命，進度可帶到下一關。'+
-        '<br>收集 '+bossAt(level)+' 星會引來'+level.boss.name+'（'+level.boss.max+' 滴血）。看到「'+level.boss.spec.move+'」就'+dodgeHints[level.boss.spec.kind]+'。飛撲時離開紅圈，翻滾時往兩旁閃，光波靠近時跳起來。魔王現身時可無限補射，擊敗加 1 命。'+(level.gateRun?'也可繞開魔王去走密道。':'也能直接收齊剩下的星星。')+'</div>';
+        '<br>'+(level.bossGate?'收齊 3 把鑰匙':'收集 '+bossAt(level)+' 星')+'會引來'+level.boss.name+'（'+level.boss.max+' 滴血）。看到「'+level.boss.spec.move+'」就'+dodgeHints[level.boss.spec.kind]+'。飛撲時離開紅圈，翻滾時往兩旁閃，光波靠近時跳起來。魔王現身時可無限補射，擊敗加 1 命。'+(level.bossGate?'':level.gateRun?'也可繞開魔王去走密道。':'也能直接收齊剩下的星星。')+'</div>';
       return;
     }
     if(level.trial){
@@ -1601,10 +1607,15 @@
     r.boss={name,hp:max,max,obj,glow,marker,meter,active:false,next:0,impact:0,flash:0,
       attack:0,struck:-Infinity,hasStep:obj.children.some(m=>m.userData.bossJoint?.step)};
   }
-  function resolveBoss(hp){
+  function resolveBoss(hp,gate){
     const r=level,b=r?.boss;
-    if(r?.assist&&r.team.room?.phase==="loading"&&b&&hp===0){b.hp=0;return}
-    if(r?.explore)return RoamGhosts.damage(r,hp);
+    if(r?.assist&&r.team.room?.phase==="loading"&&b&&hp===0){
+      if(r.bossGate){
+        if(r.journey.count===3&&restoreGate(r,gate))guideToExit(r);
+      }else b.hp=0;
+      return;
+    }
+    if(r?.explore)return RoamGhosts.damage(r,hp,gate);
     if(!b||!Number.isInteger(hp)||hp<0||hp>=b.hp)return;
     b.hp=hp;
     b.flash=r.time+.084;
@@ -2724,21 +2735,26 @@
         b.castAt=t+1.32-.024*r.number;
       }
     }
-    function damage(r,hp){
+    function damage(r,hp,gate){
       const b=r.boss;
       if(!b||!Number.isInteger(hp)||hp<0||hp>=b.hp)return;
+      if(r.bossGate&&(!bossReady(r)||!r.team&&!b.active))return;
       b.hp=hp;b.flash=r.time+.11;
       if(!hp){
         b.active=b.obj.visible=b.marker.visible=false;
         stopCast(b);
-        // The guardian and the three-key portal are independent achievements.
+        if(r.bossGate){
+          openBossGate(r,r.team&&validGate(gate)?gate:r.bossGateAt());
+          guideToExit(r);
+        }
         if((r.branch||r.assistOwner&&r.resume?.name===runSoloData.name)&&read(r.number).bossDefeated!==true)
           save({bossDefeated:true},r.number);
         grantPower(r,"life");
         voice.say("defeat");
         burst(b.obj.position.clone(),gold,32,1.65);pulse(r,b.obj.position,0xffd43e);
         if(!window.DetailAudio?.cue?.("chest",1))sfxFound();
-        tip("擊敗"+b.name+"！獎勵一條命",2.1);
+        tip("擊敗"+b.name+"！獎勵一條命"+(r.bossGate?"\n密道已開啟，站進光圈過關":""),2.8);
+        if(r.bossGate)rememberTrail(r,true);
         showAmmo(r);
       }
       bonusLabel();
@@ -2769,6 +2785,13 @@
         }
         if(best<.2)break;
       }
+      // A final relic may sit in a narrow alcove with no room for a boss
+      // nearby. Use the nearest roomy patrol lane, still outside spawn.
+      if(r.bossGate&&!Number.isFinite(best))for(const [x,y,z] of r.patrols){
+        const d=Math.hypot(x-target.x,z-target.z);
+        if(d<1.6||d>=best||r.inSpawn(x,y,z)||!open(x,y,z,.39,1.5))continue;
+        p.set(x,y,z);best=d;
+      }
       if(!Number.isFinite(best))return false;
       b.active=b.obj.visible=b.marker.visible=true;
       b.obj.rotation.y=Math.atan2(target.x-p.x,target.z-p.z);
@@ -2778,6 +2801,7 @@
       burst(p.clone(),gold,16,1.2);
       if(!b.awake){
         b.awake=true;
+        if(r.bossGate&&r.seekingKeys)r.nextRoute=0;
         voice.say("boss");
         armExplorer(r);showAmmo(r);bonusLabel();
         tip("",0);
@@ -2788,7 +2812,7 @@
     }
     function king(r,players,t,dt){
       const b=r.boss;
-      if(!b?.hp||r.stars<bossAt(r)||!players.length)return;
+      if(!b?.hp||!bossReady(r)||!players.length)return;
       const p=b.obj.position;
       if(!b.active){
         if(t<b.next)return;
@@ -2906,7 +2930,7 @@
         }
       }
       if(frozen){
-        if(r.stars>=bossAt(r)&&r.boss?.hp&&!r.boss.active&&players.length)king(r,players,t,0);
+        if(r.boss?.hp&&!r.boss.active&&players.length)king(r,players,t,0);
         return;
       }
       water(r,players,t,dt);
@@ -3345,7 +3369,7 @@
     r.remindAt=enabled?Infinity:r.time+15;
     btn.setAttribute("aria-pressed",String(enabled));
     btn.querySelector("small").textContent=enabled?(r.gateRun&&r.journey?.count===3?"隱藏路線":r.gateRun?"關閉":"關閉提示"):"顯示路線";
-    btn.setAttribute("aria-label",(enabled?"關閉":"顯示")+(r.seekingKeys?"密道":"星星")+"路線");
+    btn.setAttribute("aria-label",(enabled?"關閉":"顯示")+(r.seekingKeys?huntingBoss(r)?"魔王":gateReady(r)?"密道":"鑰匙":"星星")+"路線");
     r.trail.visible=enabled;
     r.nextRoute=0;
     if(enabled)routeToStar(r,playerPos);
@@ -3355,11 +3379,12 @@
   };
   function keyGuide(r){
     const btn=$("gateGuide"),count=r.journey.count;
-    const progress="全隊 "+count+"/3\n"+(count===3?"密道開啟":"還缺 "+(3-count)+" 把");
+    const hunt=huntingBoss(r);
+    const progress="全隊 "+count+"/3\n"+(hunt?"打魔王":count===3?"密道開啟":"還缺 "+(3-count)+" 把");
     btn.classList.toggle("teamKeys",r.sharedKeys);
-    btn.querySelector("b").textContent=r.sharedKeys?progress:count===3?"密道":count+"/3";
+    btn.querySelector("b").textContent=r.sharedKeys?progress:hunt?"魔王":count===3?"密道":count+"/3";
     btn.setAttribute("aria-pressed",String(!!r.seekingKeys));
-    const action=r.seekingKeys&&r.stars<r.goal?"切換至星星路線":count===3?"指引前往密道":
+    const action=r.seekingKeys&&r.stars<r.goal?"切換至星星路線":hunt?"指引前往魔王":count===3?"指引前往密道":
       "尋找"+r.journey.token+(r.sharedKeys?"":"，已收集 "+count+" / 3");
     btn.setAttribute("aria-label",r.sharedKeys?"鑰匙"+progress+"，"+action:action);
     r.nextRoute=0;
@@ -3369,7 +3394,7 @@
     if(!r?.gateRun||G.phase!=="play"||r.loss||r.waiting)return;
     r.seekingKeys=r.stars===r.goal||!r.seekingKeys;
     keyGuide(r);setGuide(r,true);
-    tip(!r.seekingKeys?"跟著箭頭找星星":r.journey.count===3?"跟著箭頭前往密道":"跟著箭頭找"+r.journey.token+(r.stars<r.goal?"，再點鑰匙切回尋星":""),1.8);
+    tip(!r.seekingKeys?"跟著箭頭找星星":huntingBoss(r)?"擊敗"+r.boss.name+"開啟密道":r.journey.count===3?"跟著箭頭前往密道":"跟著箭頭找"+r.journey.token+(r.stars<r.goal?"，再點鑰匙切回尋星":""),1.8);
   };
   // Some maps have several *separate* raised walks, even at equal heights.
   // Build a small navigation layer for each connected deck, using the same
@@ -3486,7 +3511,9 @@
       while(j<path.length&&Math.abs(path[j][2]-y)<.01)j++;
       if(j===i){result.push(a=path[i++]);continue}
       const end=path[j-1],section=path.slice(i,j);
-      const onFloor=gates.filter(g=>Math.abs(g[1]-y)<.09);
+      // A guardian can fall on top of the very star we're guiding to.
+      // Star mode already suspends the dwell timer, so don't block that goal.
+      const onFloor=gates.filter(([x,h,z])=>Math.abs(h-y)<.09&&Math.hypot(end[0]-x,end[1]-z)>.84);
       const crosses=onFloor.length&&section.some(([x,z],k)=>{
         const [u,v]=k?section[k-1]:a,dx=x-u,dz=z-v;
         return onFloor.some(([gx,,gz])=>{
@@ -3531,7 +3558,14 @@
     let best=Infinity,index=-1,path,hint;
     const candidates=[];
     const secrets=r.seekingKeys?r.journey:null;
-    const spots=!secrets?r.spots:secrets.count===3?[["密道",...secrets.gates[0]]]:
+    const boss=secrets&&huntingBoss(r)?r.boss:null;
+    if(boss&&!boss.active){
+      r.trail.count=0;r.turn=[p.x,p.z];r.bend=-1;
+      r.nextRoute=r.time+.36;r.routedAt=p.clone();
+      $("starGuide").querySelector("b").textContent="魔王即將登場";
+      return;
+    }
+    const spots=!secrets?r.spots:boss?[["魔王",...boss.obj.position.toArray()]]:gateReady(r)?[["密道",...secrets.gates[0]]]:
       secrets.keys.map(({name,x,y,z})=>[name,x,y,z]);
     for(const [i,[,x,y,z,entry]] of spots.entries()){
       if(secrets?secrets.count<3&&!secrets.keys[i].obj.visible:r.items[i].taken)continue;
@@ -3560,7 +3594,7 @@
       if(d<best){best=d;index=i;path=route;hint=via?.hint}
     }
     if(index<0)return;
-    if(!secrets&&r.clearGates&&r.journey?.count===3)path=aroundGates(r,nav,start,path);
+    if(!secrets&&r.clearGates&&gateReady(r))path=aroundGates(r,nav,start,path);
     if(secrets)r.keyTarget=index;else r.target=index;
     const [name,x,y,z,entry]=spots[index],dist=Math.hypot(x-p.x,z-p.z);
     // Grid search ends at the edge of tall furniture. Mark the last jump
@@ -3752,6 +3786,7 @@
       return {x,y,z,obj,name:spec.places[i]};
     });
     const gates=points.slice(3,5),ports=gates.map(xyz=>group(xyz)),sign=kit();
+    ports[0].visible=!r.bossGate;
     sign.cylinder(dark,0,.014,0,.398,.018,32);
     rim(sign,.03,.337,.011,ivory);
     rim(sign,.035,.386,.019,tint);
@@ -3830,7 +3865,7 @@
       spring.scale.y=r.reduced ? .34 : state.pressed ? .19 : .34*bounceScale(time-state.rebound);
       wheel.rotation.y=-.56*t;twin.rotation.y=.56*t;
       fan.rotation.y=-5*t;stream.rotation.y=3*t;stream.position.y=.066*Math.sin(5*t);
-      if(state.count===3){
+      if(!r.bossGate&&state.count===3){
         ports[0].visible=false;ports[1].visible=true;
         trophy.position.y=.82+.05*Math.sin(2*t);
         trophy.rotation.y=t*1.35;trophy.scale.setScalar(state.rewarded?.67:1);
@@ -3839,12 +3874,57 @@
     return {keys,gates,update};
   }
 
+  function validGate(gate){
+    return Array.isArray(gate)&&gate.length===3&&gate.every(Number.isFinite)&&
+      Math.abs(gate[0])<=19&&gate[1]>=0&&gate[1]<=14&&Math.abs(gate[2])<=19;
+  }
+  // A mid-leap hit drops the portal onto the same floor under the guardian.
+  // If a lift, spring or shortcut would carry the player away, move only
+  // as far as the closest safe place to stand on that surface.
+  function bossGateAt(r){
+    const {x,y,z}=r.boss.obj.position;
+    const floor=supportHeight(x,z,y+.06,true);
+    const [vx,vy,vz]=r.journey.vent.base;
+    function candidate(a,b){
+      const h=standingFloor(a,floor,b);
+      if(h===null||!validGate([a,h,b])||bedAt(r.journey,{x:a,y:h,z:b})||
+         Math.abs(vy-h)<.09&&Math.hypot(vx-a,vz-b)<.52||
+         r.doors?.some(([u,v,w])=>Math.abs(v-h)<.26&&Math.hypot(u-a,w-b)<.62))return;
+      return [a,h,b];
+    }
+    const direct=candidate(x,z);
+    if(direct)return direct;
+    for(let step=1;step<=12;step++)for(let i=0;i<16;i++){
+      const angle=i*Math.PI/8;
+      const spot=candidate(x+.1*step*Math.cos(angle),z+.1*step*Math.sin(angle));
+      if(spot)return spot;
+    }
+    // The level start is always reachable, even on a malformed map.
+    return r.checkpoint.slice(0,3);
+  }
+  function openBossGate(r,gate){
+    const state=r.journey;
+    state.gates=[gate.slice()];
+    state.show=HomeRunArt.openPassage(r,state.gates);
+    state.show(r.time,-1,0);
+    state.refreshKeys?.();
+    state.message="";
+  }
+  function restoreGate(r,gate){
+    if(!validGate(gate)||standingFloor(...gate)===null)return false;
+    r.boss.hp=0;
+    openBossGate(r,gate);
+    return true;
+  }
   function secretCrossing(r,state,entry,treasure,reward){
-    const show=HomeRunArt.openPassage(r,state.gates),dwell=.65;
+    if(r.bossGate)state.gates=[];
+    else state.show=HomeRunArt.openPassage(r,state.gates);
+    const dwell=.65;
     let inside=-1,entered=0,reminded=false;
     return (p,t)=>{
+      if(!gateReady(r))return;
+      const show=state.show;
       const gate=state.gates.findIndex(([x,y,z])=>Math.abs(p.y-y)<.09&&Math.hypot(p.x-x,p.z-z)<.395);
-      if(state.count!==3)return;
       if(gate<0||G.climb||!G.grounded){inside=-1;reminded=false;show(t,-1,0);return}
       if(r.gateRun&&r.trail.visible&&!r.seekingKeys&&r.stars<r.goal){
         inside=-1;show(t,-1,0);
@@ -3907,6 +3987,7 @@
     function summary(){
       const where=keys.filter(k=>k.obj.visible).map(k=>k.name).join("、");
       return "<br>"+name+"　"+(where?token+" "+state.count+"/3　還可到"+where+"尋找":
+        r.bossGate?(r.boss.hp?"擊敗"+r.boss.name+"開啟密道":"密道已開啟，走進光圈過關"):
         "到"+places[3]+"的光圈停留"+(r.gateRun?"即可過關":"，可往返"+treasure))+(state.rewarded?"（已領獎）":"")+
         "。<br>踏過箭頭加速，跳起落回跳床就能彈上"+route.ledge+"，走上風扇就能飛上"+state.vent.name+"。";
     }
@@ -3915,7 +3996,7 @@
       burst(k.obj.position.clone(),spec.accent,12,.6);
       if(!window.DetailAudio?.cue?.("chest",.84))tone(530,940,.13,"sine",.11);
       const next=keys.find(q=>q.obj.visible);
-      state.message=next?token+" "+state.count+"/3　再找找"+next.name:
+      state.message=next?token+" "+state.count+"/3　再找找"+next.name:r.bossGate?"":
         "密道已開啟！走進"+places[3]+"的金色光圈";
     }
     function update(p,dt){
@@ -3941,9 +4022,9 @@
 
   function adventureHelp(r){
     if(!r.journey)return "";
-    return (r.house?'<br>跳起落回跳床或沙發上的小白標記就會彈起，走上風扇直達冰箱頂，地毯可加速。<br>星光密道　'+(r.house.rewarded?'已發現星光基地！':'鑰匙 '+r.house.count+'/3　到電視櫃、沙發和冰箱找鑰匙，再站到電視前的星星光圈。'):r.journey.summary())+
-      (r.branch&&r.house?"<br>走電視密道就能開啟辦公室。想一起開啟雨林遺跡，進光圈前還要收齊 20 顆星。點右上角鑰匙可切換尋星與找密道。":
-        r.branch?"<br>點右上角鑰匙可切換尋星與找密道。集齊 3 個信物，站在光圈內片刻即可過關。岔路可自己選，兩邊都通過才會合。":
+    return (r.house?'<br>跳起落回跳床或沙發上的小白標記就會彈起，走上風扇直達冰箱頂，地毯可加速。<br>星光密道　'+(r.bossGate?'鑰匙 '+r.house.count+'/3　到電視櫃、沙發和冰箱找鑰匙。':r.house.rewarded?'已發現星光基地！':'鑰匙 '+r.house.count+'/3　到電視櫃、沙發和冰箱找鑰匙，再站到電視前的星星光圈。'):r.journey.summary())+
+      (r.branch&&r.house?"<br>通關就能開啟辦公室。想一起開啟雨林遺跡，進光圈前還要收齊 20 顆星。點右上角鑰匙可切換尋星與任務路線。":
+        r.branch?"<br>點右上角鑰匙可切換尋星與任務路線。岔路可自己選，兩邊都通過才會合。":
         r.sharedKeys?"<br>點右上角鑰匙可切換密道和星星路線。"+(r.journey.count===3?"全隊已集齊 3 把鑰匙。":"全隊還缺 "+(3-r.journey.count)+" 把鑰匙。"):
         r.team?"<br>密道收集和獎勵各自計算。":"");
   }
@@ -4036,7 +4117,7 @@
         c.lineTo(540,302);c.fill();
       }
       c.textAlign="center";c.font="bold 44px sans-serif";c.fillStyle="#fff6c7";
-      c.fillText(count===3?"星光密道開啟":"星光密道",256,82);
+      c.fillText(count===3?r.bossGate&&r.boss.hp?"擊敗魔王":"星光密道開啟":"星光密道",256,82);
       for(let i=0;i<3;i++){
         const x=148+108*i;
         c.beginPath();c.arc(x,157,41,0,tau);
@@ -4194,7 +4275,7 @@
     state.refreshKeys=()=>{
       drawScreen(screen.image.getContext("2d"),state.count,keys.map(k=>!k.obj.visible));
       screen.needsUpdate=true;
-      loft.visible=state.count===3;
+      loft.visible=!r.bossGate&&state.count===3;
     };
     function unlock(key){
       key.obj.visible=false;state.count++;
@@ -4202,7 +4283,7 @@
       burst(key.obj.getWorldPosition(new T.Vector3()),gold,11,.61);
       if(!window.DetailAudio?.cue?.("chest",1))tone(530,940,.13,"sine",.11);
       if(state.count===3){
-        state.message=r.branch?(r.stars>=rainStars?"鑰匙和 20 星到手！走電視密道開兩條路":"鑰匙集齊！走電視密道開辦公室\n想開雨林，進光圈前再集 "+(rainStars-r.stars)+" 星"):"鑰匙集齊！站上電視前的星星光圈";
+        state.message=r.bossGate?"":"鑰匙集齊！站上電視前的星星光圈";
       }else{
         const next=keys.find(k=>k.obj.visible);
         state.message="拿到鑰匙 "+state.count+" / 3　再找找"+next.name;
@@ -4303,7 +4384,9 @@
   }
   function keyProgress(r){
     const count=r.journey.count;
-    if(!r.waiting)voice.say(count===1?"key1":count===2?"key2":r.gateRun?"portal":"bonus");
+    if(r.bossGate&&count===3){
+      if(!r.waiting)r.journey.message="鑰匙集齊！擊敗"+r.boss.name+"開啟密道";
+    }else if(!r.waiting)voice.say(count===1?"key1":count===2?"key2":r.gateRun?"portal":"bonus");
     if(!r.gateRun)return;
     if(count===3)guideToExit(r);
     else keyGuide(r);
@@ -4340,10 +4423,10 @@
     if(!r.trail.visible&&r.time>=r.remindAt){
       r.remindAt=Infinity;
       $("starGuide").classList.add("guideReady");
-      if(r.tip<=0)tip("點「顯示路線」"+(r.seekingKeys?"繼續找密道":"找附近的星星"),2);
+        if(r.tip<=0)tip("點「顯示路線」找"+(!r.seekingKeys?"附近的星星":huntingBoss(r)?"魔王":gateReady(r)?"密道":r.journey.token),2);
     }
     if(r.trail.visible&&(r.stars<r.goal||r.gateRun)){
-      if(!r.nextRoute||(r.time>=r.nextRoute&&p.distanceToSquared(r.routedAt)>.01))routeToStar(r,p);
+      if(!r.nextRoute||(r.time>=r.nextRoute&&(r.seekingKeys&&huntingBoss(r)||p.distanceToSquared(r.routedAt)>.01)))routeToStar(r,p);
       // Advance past short turns without waiting for the next path search.
       while(r.bend>=0&&r.bend+1<r.bends.length&&Math.hypot(r.turn[0]-p.x,r.turn[1]-p.z)<.23)
         r.turn=r.bends[++r.bend];
@@ -4482,9 +4565,9 @@
   }
   // A save point is not a new spawn zone. Patrols, level geometry and the
   // normal respawn checkpoint must all be built from the original map.
-  function safeFooting(r,x,y,z,yaw,entering){
+  function standingFloor(x,y,z){
     const w=WALK_RADIUS+.01;
-    if(![x,y,z,yaw].every(Number.isFinite)||Math.abs(x)+w>ROOM.x||Math.abs(z)+w>ROOM.z||y+BODY_HEIGHT>ROOM.h)return null;
+    if(![x,y,z].every(Number.isFinite)||Math.abs(x)+w>ROOM.x||Math.abs(z)+w>ROOM.z||y+BODY_HEIGHT>ROOM.h)return null;
     const floor=supportHeight(x,z,y+.045,true);
     if(Math.abs(y-floor)>.04||overheadCeiling(x,z,floor)<floor)return null;
     for(const b of MESH_COLLIDERS){
@@ -4496,6 +4579,11 @@
       }
       return null;
     }
+    return floor;
+  }
+  function safeFooting(r,x,y,z,yaw,entering){
+    const floor=standingFloor(x,y,z);
+    if(floor===null||!Number.isFinite(yaw))return null;
     const near=([a,h,b])=>Math.abs(floor-h)<.22&&Math.hypot(x-a,z-b)<.73;
     if(r.journey.gates.some(near)||near(r.journey.vent.base)||bedAt(r.journey,{x,y:floor,z}))return null;
     // A cleared visit starts a new key hunt. Don't land on a fresh key
@@ -4522,7 +4610,7 @@
     // The original seed and collected star IDs belong to the player. A
     // defeated boss, an open passage and spent supplies belong to this try.
     const ammo=Math.max(r.heroIndex===1?15:0,r.carry?.ammo??0);
-    return {...data,pos:null,keys:0,boss:false,stock:{
+    return {...data,pos:null,keys:0,boss:false,gate:undefined,stock:{
       lives:startingLives,credit:data.stock.credit,score:data.stock.score,ammo,unarmed:!ammo,used:0
     }};
   }
@@ -4547,7 +4635,9 @@
         k.obj.visible=false;r.journey.count++;
       }
       r.journey.refreshKeys?.();
-      if(t.boss)r.boss.hp=0;
+      // Old trails could record an unrelated star-triggered defeat. Keep
+      // their collectibles, but only restore a passage from this attempt.
+      if(t.boss&&t.keys===7)restoreGate(r,t.gate);
       const stock=t.stock;
       if(stock&&[stock.lives,stock.credit,stock.ammo,stock.score,stock.used].every(v=>Number.isSafeInteger(v)&&v>=0)){
         r.lives=stock.lives||startingLives;r.credit=stock.credit%starsPerLife;
@@ -4579,7 +4669,7 @@
       }
     }
     if(t||r.stars)r.intro="接續探索　★ "+r.stars+" / "+r.goal+"\n"+
-      (r.journey.count===3?"密道已開啟，站進光圈即可過關":r.journey.token+" "+r.journey.count+" / 3　跟著箭頭找信物");
+      (huntingBoss(r)?"擊敗"+r.boss.name+"開啟密道":gateReady(r)?"密道已開啟，站進光圈即可過關":r.journey.token+" "+r.journey.count+" / 3　跟著箭頭找信物");
     return state.pos;
   }
   function rememberTrail(r,force=false,done=false){
@@ -4603,6 +4693,7 @@
     for(const digit of digits)bits+=digit.toString(16);
     const elapsed=s.elapsed===null||s.elapsed+r.time>86400?null:Math.ceil((s.elapsed+r.time)*100)/100;
     let data={seed:r.seed,bits,at:Date.now(),pos:s.pos||null,keys,boss,done,elapsed};
+    if(!done&&boss&&r.bossGate&&gateReady(r))data.gate=r.journey.gates[0];
     if(!done){
       const powers={};
       for(const kind of timedPowers){
@@ -4812,9 +4903,10 @@
       const bit=1<<(i&3);
       if(!(digits[i>>2]&bit)){digits[i>>2]|=bit;missing--}
     }
+    const boss=!!(active&&t.boss&&t.keys===7&&validGate(t.gate));
     return {level:n,seed:t?.seed??(Math.random()*4294967296>>>0),
       bits:digits.map(x=>x.toString(16)).join(""),keys:active?t.keys:0,
-      boss:t?!!(active&&t.boss):!old.won&&old.bossDefeated===true};
+      boss,...(boss?{gate:t.gate}:{})};
   }
   function continueSolo(){
     const {n,entry,junction,loop}=soloProgress();
@@ -4877,6 +4969,8 @@
     level.assistOwner=assistOwner;
     level.sharedKeys=level.enhanced&&!!team?.sharedKeys;
     level.gateRun=level.branch||level.sharedKeys;
+    level.bossGate=level.branch||!!(level.sharedKeys&&team.bossGate);
+    if(level.bossGate)level.bossGateAt=bossGateAt.bind(null,level);
     if(level.branch&&!crossing&&runSoloData.name)
       level.resume={name:runSoloData.name,saved:retry??runSoloData.trail(number),next:0};
     level.goal=explore?(team?.starGoal??total):10;
@@ -4900,13 +4994,14 @@
         level.journey.token+" × 3 開啟"+expeditions[number].name);
       if(level.sharedKeys){
         level.seekingKeys=true;
-        level.intro="全隊找齊 3 把鑰匙"+(number===1?"":"（"+level.journey.token+"）")+"\n一人站進密道光圈，全隊過關！";
+        level.intro="全隊找齊 3 把鑰匙"+(number===1?"":"（"+level.journey.token+"）")+
+          (level.bossGate?"\n合力擊敗魔王，一人進密道全隊過關！":"\n一人站進密道光圈，全隊過關！");
       }
       if(level.branch){
         if(!crossing&&!freePick)runSoloData.remember(number,carry);
         level.seekingKeys=true;
-        level.intro=number===1?"拿 3 把鑰匙，走電視密道開辦公室\n沿路吃到 20 星，還能開雨林":
-          "找齊「"+level.journey.token+"」× 3，站進光圈過關！";
+        level.intro=number===1?"拿 3 把鑰匙，擊敗魔王走密道開辦公室\n沿路吃到 20 星，還能開雨林":
+          "找齊「"+level.journey.token+"」× 3，擊敗魔王走密道過關！";
         if(level.towerRoof)level.intro+="\n爬上 101，屋頂有信物和 3 顆星";
       }
     }
@@ -5004,7 +5099,7 @@
         courses[r.newRoutes===runSoloData.OFFICE?2:3][1]);
       if(j.pads.length===1)j.label="跳上平台前往"+courses[j.pads[0].n][1];
     }else if(j.pads[0].n===1){
-      j.label=runSoloData.homeRoutes(read())===runSoloData.OFFICE?"跳回我家，帶 3 把鑰匙和 20 星走密道":"跳回我家，找 3 把鑰匙走密道";
+      j.label=runSoloData.homeRoutes(read())===runSoloData.OFFICE?"跳回我家，集 20 星和 3 把鑰匙打魔王":"跳回我家，找 3 把鑰匙打魔王";
     }
     sign.querySelector("span").textContent=j.label;
     const gift=r.departure.gift;
@@ -5127,7 +5222,7 @@
   function finish(won){
     const r=level;
     if(G.phase!=="play")return;
-    if(won&&r.gateRun&&(!r.gateClear||r.journey.count!==3))return;
+    if(won&&r.gateRun&&(!r.gateClear||!gateReady(r)))return;
     if(r.team){
       if(won&&r.sharedKeys)r.flagScore=1000;
       r.waiting=true;stopInput();sight.hidden=true;
@@ -5218,7 +5313,7 @@
     }
     let saved=false;
     if(r.assistOwner&&r.resume.name===runSoloData.name&&runSoloData.canPlay(r.number)){
-      if(won&&r.journey.count===3){
+      if(won&&gateReady(r)){
         const old=read(r.number);
         const record={won:true,stars:Math.max(old.stars||0,r.stars),treasure:!!old.treasure||r.treasure};
         r.gateClear=r.journey.reward||"magnet";
@@ -5232,7 +5327,7 @@
       updateRunBadge();
     }
     const title=r.number===last?"全隊破關！":r.name+"・全隊過關！";
-    const achievement=r.sharedKeys?"全隊集齊 3 把鑰匙，穿過密道":"全隊收齊 "+r.goal+" 顆星";
+    const achievement=r.bossGate?"全隊集齊 3 把鑰匙，擊敗魔王，穿過密道":r.sharedKeys?"全隊集齊 3 把鑰匙，穿過密道":"全隊收齊 "+r.goal+" 顆星";
     const retry=r.sharedKeys?"重玩本關保留全隊星星，每人 3 條命。魔王回滿血，鑰匙、寶箱和道具重新出現。":"全隊可以重新挑戰，每人 3 條命。";
     const onward=r.assist?(r.assistOwner?(saved?(r.number===last?"已記錄破關進度":"回首頁按「續玩」選擇下個關卡"):"無法儲存房主進度"):
       "成功協助房主過關，你的單人進度不變。"):"累計 "+r.score+" 分　·　"+(r.number===last?"下一輪 ":"下一關 ")+r.lives+" 命"+(r.ammo?"　·　剩 "+r.ammo+" 發":"");
@@ -5937,7 +6032,7 @@
       }
       state.unlock(key);
       keyProgress(r);
-      state.message=state.count===3?"全隊鑰匙 3/3！密道已開啟\n一人站進光圈，全隊過關！":
+      state.message=state.count===3?r.bossGate?"全隊鑰匙 3/3！合力擊敗"+r.boss.name+"開啟密道":"全隊鑰匙 3/3！密道已開啟\n一人站進光圈，全隊過關！":
         (mine?"你":"隊友")+"找到"+state.token+"！全隊還缺 "+(3-state.count)+" 把鑰匙";
       return;
     }
@@ -5950,7 +6045,7 @@
       if(kind==="star"){
         if(r.sharedKeys&&r.waiting&&!r.fallen&&!r.gateClear){
           // A same-stage retry replays the team's prior star claims while
-          // loading. They count towards the boss, never a second life bonus.
+          // loading. They do not count towards a second life bonus.
           r.stars++;
           if(r.assistOwner)r.restoredStars=r.stars;
           hud();
@@ -5966,8 +6061,8 @@
           if(r.gateRun){
             guideToExit(r);
             const missing=3-r.journey.count;
-            if(r.goal<=20)voice.say(missing?"findKeys":"guideGate");
-            tip(r.goal+" 星集滿！"+(missing?"還缺「"+r.journey.token+"」× "+missing:"跟著箭頭站進光圈過關"),2.5);
+            if(r.goal<=20&&!huntingBoss(r))voice.say(missing?"findKeys":"guideGate");
+            tip(r.goal+" 星集滿！"+(missing?"還缺「"+r.journey.token+"」× "+missing:huntingBoss(r)?"擊敗魔王開啟密道":"跟著箭頭站進光圈過關"),2.5);
           }else if(!r.team)finish(true);
         }else if(mine&&r.streak>=3)tip("★ "+r.streak+" 連吃！　還有 "+(r.goal-r.stars)+" 顆",1.1);
         else if(mine||!(r.time-r.lastStarAt<1.35))tip((mine?"★ ":"隊友找到 ")+r.spots[index][0]+"　還有 "+(r.goal-r.stars)+" 顆",1.25);
@@ -6417,16 +6512,18 @@
     }
     if(r.loss){advanceLoss(r,dt);return}
     r.time+=dt;
-    if(r.enhanced&&!r.preview){
+    if(r.enhanced&&!r.preview&&(!window.assetBoot?.requireDownloads||window.GameAssets?.narration)){
       if(!r.voiceIntro&&r.time>=.7){
-        r.voiceIntro=true;
-        if(!r.sharedKeys||!r.journey.count)voice.say("map"+r.number);
+        r.voiceIntro=r.time;
+        if(r.bossGate&&gateReady(r))voice.say("guideGate");
+        else if(huntingBoss(r))voice.say("boss");
+        else if(r.bossGate&&r.journey.count)voice.say("key"+r.journey.count);
+        else if(!r.gateRun||!r.journey.count)voice.say("map"+r.number);
       }
-      if(!r.voiceGoal&&r.time>=7){
+      if(!r.voiceGoal&&r.time>=7&&r.time-r.voiceIntro>=4){
         r.voiceGoal=true;
-        if(r.sharedKeys){if(!r.journey.count)voice.say("route")}
+        if(r.gateRun){if(!r.journey.count)voice.say("route")}
         else if(r.team&&r.stars<10)voice.say(r.goal>20?"teamTrail":"team");
-        else if(r.branch&&r.number===1&&!r.journey.count&&r.stars<r.goal)voice.say("route");
       }
     }
     if(r.aimUntil&&r.time>=r.aimUntil)centerAim();

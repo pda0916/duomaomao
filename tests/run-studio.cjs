@@ -66,6 +66,7 @@ async function main(){
     p.setDefaultTimeout(45000)
     await p.addInitScript(()=>{
       localStorage.setItem('hideSeekName','遊戲彩繪測試')
+      localStorage.setItem('homeRun.hero.遊戲彩繪測試','0')
       window.WebSocket=class{constructor(){this.readyState=3} close(){}}
       window.NoGpu=class{
         constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}

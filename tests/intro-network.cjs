@@ -60,7 +60,7 @@ async function adventure(p){
     }
     const friend={send(){}}
     window.addFriend=()=>desk.handle(friend,{op:"join",name:"Guest",rules:RunCrew.room.rules,starGoal:RunCrew.starGoal,strongBoss:RunCrew.strongBoss,clearGates:RunCrew.clearGates,
-      code:RunCrew.room.code,invite:RunCrew.room.invite})
+      assist:true,sharedKeys:true,bossGate:true,code:RunCrew.room.code,invite:RunCrew.room.invite})
     window.friendReady=()=>desk.handle(friend,{op:"ready",round:RunCrew.room.round})
   })
   await p.tap("#runCreate")
@@ -102,6 +102,7 @@ async function run(){
         setPixelRatio(){}setSize(){}render(){}
       }
       localStorage.setItem("hideSeekName","Host")
+      localStorage.setItem("homeRun.hero.Host","0")
     })
     await p.goto("https://localhost/",{waitUntil:"commit"})
     await p.waitForFunction(()=>window.assetBoot?.ready&&window.MapIntro,null,{timeout:95000})

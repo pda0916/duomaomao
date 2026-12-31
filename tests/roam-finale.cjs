@@ -28,6 +28,7 @@ async function run(){
     await page.clock.install({time:new Date(start)})
     await page.addInitScript(()=>{
       localStorage.setItem('hideSeekName','測試小白')
+      localStorage.setItem('homeRun.hero.測試小白','0')
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
       window.NoGpu=class{
         constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}
@@ -42,6 +43,10 @@ async function run(){
     })
     await page.goto(base+'index.html?roam=1')
     await page.waitForFunction(()=>window.gameReady)
+    if(!await page.isVisible('#runSolo')){
+      await page.tap('#adventureEntry')
+      await page.tap('nav [data-page="1"]')
+    }
     await page.tap('#runSolo')
     await page.waitForFunction(()=>window.HomeRun?.exploring)
     await page.clock.pauseAt(new Date(start+120000))
@@ -49,16 +54,16 @@ async function run(){
       const result=await page.evaluate(n=>{
         if(runState().number!==n){goMenu();HomeRun.start(n)}
         const r=runState()
-        if(r.number!==n||r.stars!==0||!r.explore)throw Error('wrong start')
+        if(r.number!==n||![0,120].includes(r.stars)||!r.explore)throw Error('wrong start')
         const frames=count=>{
-          for(let i=0;i<count;i++){lastT=performance.now()-1000/30;animate()}
+          for(let i=0;i<count;i++){lastT=performance.now()-1000/60;animate()}
           if(frameErrorShown)throw Error($('err').textContent)
         }
         frames(4)
         if(r.items.length!==120||r.goal!==120)throw Error('wrong star trail')
-        const lives=r.lives
+        const lives=r.lives,newLives=(120-r.stars)/20
         for(let i=0;i<120;i++)HomeRun.resolvePickup('star',i,true)
-        if(G.won||r.stars!==120||!r.seekingKeys||r.lives!==lives+6)throw Error('full trail should grant six lives but not skip the gate')
+        if(G.won||r.stars!==120||!r.seekingKeys||r.lives!==lives+newLives)throw Error('full trail should grant lives once but not skip the gate')
         const stand=(position,ticks)=>{
           playerPos.fromArray(position);player.group.position.copy(playerPos)
           G.grounded=true;G.airJump=G.climb=false
@@ -66,11 +71,12 @@ async function run(){
           r.floor=r.prevY=playerPos.y;r.airTime=0;r.immunity=60
           frames(ticks)
         }
-        for(const {x,y,z} of r.journey.keys)stand([x,y,z],5)
-        if(r.journey.count!==3||G.won)throw Error('three relics should unlock the gate')
-        stand(r.journey.gates[0],25)
+        for(const {x,y,z} of r.journey.keys)stand([x,y,z],10)
+        if(r.journey.count!==3||G.won||!r.boss.active||r.journey.gates.length)throw Error('three relics should summon the guardian')
+        HomeRun.resolveBoss(0)
+        stand(r.journey.gates[0],50)
         if(!r.gateClear)throw Error('gate hold failed')
-        frames(27) // endGame reveals the settled result after 700 ms of game time.
+        frames(54) // endGame reveals the settled result after 700 ms of game time.
         const record=runSoloData.read(n)
         return [G.phase,G.won,record.won,record.stars,r.score,$('endText').textContent]
       },n)

@@ -28,7 +28,10 @@ function trail(value,now){
     const [x,y,z,yaw]=pos
     if(![x,y,z,yaw].every(Number.isFinite)||Math.abs(x)>200||y< -10||y>100||Math.abs(z)>200||Math.abs(yaw)>7)return null
   }
-  return {seed,bits,at,pos,keys,boss,done,elapsed}
+  const gate=value.gate;
+  const validGate=boss&&keys===7&&Array.isArray(gate)&&gate.length===3&&gate.every(Number.isFinite)&&
+    Math.abs(gate[0])<=200&&gate[1]>=-10&&gate[1]<=100&&Math.abs(gate[2])<=200;
+  return {seed,bits,at,pos,keys,boss,done,elapsed,...(validGate?{gate}:{})}
 }
 function starCount(bits){
   let count=0

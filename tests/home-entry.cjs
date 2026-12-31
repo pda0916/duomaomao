@@ -38,6 +38,7 @@ async function run(){
     })
     await p.addInitScript(()=>{
       localStorage.setItem('hideSeekName','小白')
+      localStorage.setItem('homeRun.hero.小白','0')
       window.attempts=[]
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
       window.NoGpu=class{

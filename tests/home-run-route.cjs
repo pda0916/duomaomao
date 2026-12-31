@@ -136,9 +136,12 @@ async function followHome(p,fps,preview){
       check(r.stars>=20&&r.goal===120&&(preview||r.house.count===3),'continuous route')
       walkTrailStars(fps,frame,check,!preview)
       if(!preview){
+        check(r.boss.active&&!r.journey.gates.length,'boss blocks Home gate')
+        r.boss.obj.position.fromArray(r.cabinet.portal)
+        HomeRun.resolveBoss(0)
         checkOpenPassages(check)
         if(r.stars!==120||r.house.count!==3||G.won||r.junction||runSoloData.read(1).won)
-          throw Error('120 stars and 3 keys must still require the TV circle '+JSON.stringify(log))
+          throw Error('120 stars and 3 keys must still require the boss circle '+JSON.stringify(log))
         drive(.25,-3.25,1) // Clear the stool beside the repositioned tea table.
         const [x,,z]=r.house.gates[0]
         drive(x,z)
@@ -427,7 +430,10 @@ async function hqLastStar(p){
       s.update(p,1/60)
     }
     for(let i=0;i<r.items.length;i++)if(i!==last)HomeRun.resolvePickup('star',i,true)
-    check(s.count===3&&r.stars===119&&r.seekingKeys,'gate did not open')
+    HomeRun.beforeMove(1/60);updatePlayer(1/60);updateTimers(1/60);updateCamera(1/60)
+    check(s.count===3&&r.stars===119&&r.seekingKeys&&r.boss.active&&!s.gates.length,'boss not active')
+    r.boss.obj.position.fromArray(s.points[3])
+    HomeRun.resolveBoss(0)
     p.set(.85,0,4.6);r.floor=0
     $('gateGuide').click()
     const [,x,,z]=r.spots[last],path=[[p.x,p.z],...r.bends],[gx,,gz]=s.gates[0]
@@ -488,7 +494,9 @@ function secretStage([n,fps,cleared,high,starsCollected=false]){
     return false
   }
   if(!starsCollected){
-    check(s.count===0&&r.stars===0,'fresh stage')
+    // The return from Office keeps the exact stars and last safe position
+    // from the first Home clear. Keys and guardian belong to this new visit.
+    check(s.count===0&&!r.boss.active&&!s.gates.length&&r.stars===(returning?prior.stars:0),'entry progress')
     tick()
     pressJump()
     for(let i=0;i<fps*1.6;i++){
@@ -513,10 +521,13 @@ function secretStage([n,fps,cleared,high,starsCollected=false]){
     check(s.count===0&&r.stars>=20&&r.stars<120,'rainforest stars without keys')
     pending()
   }
-  const [x,y,z]=s.gates[high?1:0]
+  // The old entrances must not clear the stage. Once the boss falls, use
+  // the actual new entrance for the movement and dwell test.
+  const landmark=r.house?[r.cabinet.portal,r.cabinet.loft]:s.points.slice(3,5)
+  let [x,y,z]=landmark[high?1:0]
   const inside=()=>G.grounded&&!G.climb&&Math.abs(p.y-y)<.09&&Math.hypot(p.x-x,p.z-z)<.395
   const enter=()=>approach(x,y,z,inside,high?[.68,.49]:[1.1,.8,.62])
-  check(s.gates[0][1]<=s.gates[1][1]&&Math.abs(supportHeight(x,z,y+.06,true)-y)<.065,'entrance surface')
+  check(!s.gates.length&&Math.abs(supportHeight(x,z,y+.06,true)-y)<.065,'old entrance surface')
   // On the second branch order, play Taipei continuously from its actual
   // spawn to the upper gate. No placement helpers or synthetic pickups.
   const taipei=n===7&&high
@@ -580,7 +591,14 @@ function secretStage([n,fps,cleared,high,starsCollected=false]){
   }
   check(s.count===3&&!inside(),'approach after three keepsakes')
   pending()
+  for(let i=0;i<fps&&!r.boss.active;i++)tick()
+  check(r.boss.active&&r.boss.hp===r.boss.max&&!s.gates.length,'only the boss appears')
+  if(taipei)r.boss.obj.position.set(x,y,z)
+  const spot=r.bossGateAt()
+  HomeRun.resolveBoss(0)
   checkOpenPassages(check)
+  ;[x,y,z]=s.gates[0]
+  check(spot.every((v,i)=>v===s.gates[0][i])&&Math.abs(supportHeight(x,z,y+.06,true)-y)<.065,'boss gate at walkable spot')
   if(n===11){
     $('gateGuide').click()
     check(!r.seekingKeys&&r.trail.visible&&enter(),'stand in HQ entrance while looking for stars')
@@ -1030,8 +1048,8 @@ async function run(){
     await p.addInitScript(()=>{
       window.checkOpenPassages=check=>{
         const r=runState(),s=r.journey
-        check(s.count===3&&s.gates.length===2,'both entrances open')
-        const gates=s.gates.concat(r.doors||[])
+        check(s.count===3&&!r.boss.hp&&s.gates.length===1,'single boss entrance')
+        const gates=r.doors||[]
         for(const [i,[name,x,y,z]] of r.spots.entries()){
           const pos=r.items[i].obj.position
           check(Math.hypot(x-pos.x,z-pos.z)<1e-5,'star anchor mismatch '+i)
@@ -1110,6 +1128,7 @@ async function run(){
       // frame-rate pass filled all of its branch records.
       if(new URLSearchParams(location.search).has('freshCampaign'))localStorage.clear()
       localStorage.setItem('hideSeekName','測試小白')
+      localStorage.setItem('homeRun.hero.測試小白','0')
       localStorage.setItem('homeRun.1',JSON.stringify({won:true,stars:5,seconds:4.5}))
       localStorage.setItem('hideSeekMaps.v2',JSON.stringify({selected:'office2'}))
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}

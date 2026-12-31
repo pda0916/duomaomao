@@ -7,8 +7,8 @@ const ua="Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605
 const mime={html:"text/html",js:"text/javascript",css:"text/css",json:"application/json",webp:"image/webp"}
 async function scenario(browser,mode){
  const invite=mode==="invite",errors=[],requests=[]
- const target=invite?"assets/navigation.json":mode==="audio"?"detail-audio.js":"assets/yangmei.pack"
- let release,arrive,valid=invite||mode==="broken"
+ const target=invite?"assets/navigation.json":mode==="audio"?"detail-audio.js":mode==="early"?"assets/narration.pack":"assets/yangmei.pack"
+ let release,arrive,valid=invite||mode==="broken"||mode==="early"
  const gate=new Promise(r=>release=r),arrived=new Promise(r=>arrive=r)
  const server=createServer(async(req,res)=>{
    const file=new URL(req.url,"http://localhost").pathname.slice(1)||"index.html"
@@ -40,6 +40,8 @@ async function scenario(browser,mode){
    }
    // In-app browsers can lack persistent storage or pause animation frames.
    if(mode==="invite")Object.defineProperty(window,"caches",{get(){throw Error("no cache")}})
+   localStorage.setItem('hideSeekName','小白')
+   localStorage.setItem('homeRun.hero.小白','0')
    const raf=requestAnimationFrame.bind(window)
    window.requestAnimationFrame=f=>mode==="invite"||f.name==="animate"?0:raf(f)
    window.WebSocket=class{constructor(){this.readyState=3}close(){}}
@@ -66,33 +68,42 @@ async function scenario(browser,mode){
      return
    }
    await Promise.race([arrived,new Promise((_,reject)=>setTimeout(()=>reject(Error("No "+target)),50000).unref())])
-   await wait(()=>document.querySelector("#bootPercent"))
-   assert(await p.isVisible("#bootCover"))
-   assert.match(await p.innerText("#bootPercent"),/^\d{1,2}%$/)
-   assert(!await p.evaluate(()=>!!window.assetBoot.ready))
-   const visible=selector=>p.locator(selector).evaluate(el=>{
-     const r=el.getBoundingClientRect()
-     return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&r.height>0
-   })
-   assert(await visible("#bootPercent"))
-   if(mode==="pack"){
-     await wait(()=>parseInt(document.getElementById("bootPercent").textContent,10)>0)
-     if(process.env.BOOT_SCREENSHOT)await p.screenshot({path:process.env.BOOT_SCREENSHOT})
-   }
-   release()
-   if(!invite){
-     await wait(()=>document.querySelector("#bootRetry:not([hidden])"))
-     assert(await visible("#bootRetry"))
+   if(mode==="audio"){
+     assert(await p.isVisible("#bootCover"))
+     assert.match(await p.innerText("#bootPercent"),/^\d{1,2}%$/)
      assert(!await p.evaluate(()=>!!window.assetBoot.ready))
+     release()
+     await wait(()=>document.querySelector("#bootRetry:not([hidden])"))
      assert(!await p.evaluate(()=>percentages.includes(100)))
-     assert.notEqual(await p.innerText("#bootPercent"),"100%")
-     const done=requests.filter(f=>f==="assets/harbor.bin").length
      valid=true
      await p.tap("#bootRetry")
-     await wait(()=>window.assetBoot.ready)
-     if(mode==="pack")assert.equal(requests.filter(f=>f==="assets/harbor.bin").length,done,"retry re-fetched a completed field")
+   }else{
+     await wait(()=>window.assetBoot.ready&&!document.querySelector("#bootCover"))
+     assert(await p.evaluate(()=>!GameAssets.backgroundReady&&GameAssets.essentialBytes<1000000))
+     assert(await p.isVisible("#xbHide"))
+     if(mode==="early"){
+       // Selecting a game aborts map prefetch, but must not cancel live instructions.
+       await p.tap("#xbHide")
+       await p.evaluate(()=>{GameAssets.cancel(); window.mpLobbyPaused=true})
+       release()
+       await wait(()=>!!GameAssets.narration?.clips.guideGate)
+       assert.equal(requests.filter(f=>f===target).length,1)
+       assert(!await p.evaluate(()=>!!GameAssets.backgroundReady))
+       assert.deepEqual(errors,[])
+       console.log("PASS fast entry retains narration while map preloading is paused")
+       return
+     }
+     release()
+     if(mode==="pack"){
+       const end=Date.now()+20000
+       while(requests.filter(f=>f===target).length<2&&Date.now()<end)await p.waitForTimeout(100)
+       assert(requests.filter(f=>f===target).length>=2)
+       valid=true
+     }
    }
-   await wait(()=>window.assetBoot.ready&&!document.querySelector("#bootCover"))
+   // The download of the whole optional library can take longer than startup.
+   await p.waitForFunction(()=>!!(window.assetBoot.ready&&window.GameAssets?.backgroundReady&&window.SceneBank&&window.WaterBank),null,{polling:200,timeout:240000})
+   const visible=selector=>p.isVisible(selector)
    assert(await p.evaluate(()=>!!(window.gameReady&&window.GameAssets?.navigation&&window.Arena&&window.WifiOffline)))
    assert(await p.evaluate(()=>!window.Wifi&&!window.WifiGame&&!window.WifiLink&&!window.WifiQR&&!window.HomeRunWifi))
    const percents=await p.evaluate(()=>percentages)
@@ -122,7 +133,7 @@ async function scenario(browser,mode){
      const {ids,light,material}=GameAssets.finishes
      return [new Set(ids).size,light.width,light.height,material.width,material.height]
    }),[20,1920,1536,1024,1024])
-   for(const file of ["detail-audio.js","scene-bank.js","water-bank.js","map-intro.css","wifi-offline.js","home-run-coop.js","xiaobai-home.js","xiaobai-home.css"])
+   for(const file of ["detail-audio.js","scene-bank.js","water-bank.js","map-intro.css","wifi-offline.js","xiaobai-home.js","xiaobai-home.css"])
      assert(requests.includes(file),"missing "+file)
    if(invite){
      // A retired Wi-Fi link must leave the regular lobby accessible even with
@@ -136,13 +147,14 @@ async function scenario(browser,mode){
    }else{
      await p.tap("#xbHide")
      assert.equal(await p.getAttribute("#menuWrap","data-home-game"),"hide")
-     for(const n of [1,2,0]){
+     assert(await p.isHidden('nav button[data-page="1"]'))
+     for(const n of [2,0]){
        await p.tap('nav button[data-page="'+n+'"]')
        assert.equal(await p.locator(".homeGrid").getAttribute("data-view"),String(n))
      }
    }
    assert.deepEqual(errors,[])
-   console.log("PASS",mode,"320 x 510,",percents.length,"progress updates;",expected.length,"data files and game scripts available before entry")
+   console.log("PASS",mode,"320 x 510,",percents.length,"progress updates;",expected.length,"files ready in background after entry")
  }catch(e){
    console.error(mode,await p.evaluate(()=>[window.gameReady,window.assetBoot?.ready,document.getElementById("bootLabel")?.textContent,document.getElementById("bootSize")?.textContent,window.percentages.slice(-6)]),errors.slice(0,2),requests.slice(-8))
    throw e
@@ -151,7 +163,7 @@ async function scenario(browser,mode){
 async function run(){
  const browser=await chromium.launch({channel:"msedge",args:["--enable-unsafe-swiftshader","--mute-audio","--disable-background-networking","--no-proxy-server","--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"]})
  try{
-   for(const mode of ["audio","pack","invite","broken"])await scenario(browser,mode)
+   for(const mode of ["early","audio","pack","invite","broken"])await scenario(browser,mode)
  }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

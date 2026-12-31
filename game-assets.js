@@ -30,7 +30,7 @@
     ["marvelhq.pack",196685,"b82b18048ba0e082cd844db28a32d2a9af677fd32d20ed6ccd9b3973bc251dc5"],
     ["marvelspace.pack",111083,"858bb355933696a708f886c0e7525aa4023c5c6ac31784e917349a6655c75a1d"],
     ["mugen.pack",1067371,"b77ab1527443ddff8207ecf182397964cad4e357a3069097890d4a17c9e3cc52"],
-    ["narration.pack",15995666,"21bad9a1c2ce57cf02ed944251cf558fa481d30724a2ba12bd78dc71685ae96d"],
+    ["narration.pack",15898992,"2849975e2308b894710e3f79703a2199887a4c61105444bb923bc52206106f6d"],
     ["office2.pack",1564566,"d1e5d8e59b76abd2093ee4afe267db78b3d73bb8079e0b8e6487f23aa0540fd5"],
     ["onepiece.pack",1595543,"32877c3d75c4ccb52e50088683775c3ff0c3532c3644f3945e655f2bb3457f7b"],
     ["sanctuary.pack",327488,"502fa208ba2477b43a567d79d721be74ff6484ba413e025786a87bba61f56796"],
@@ -72,18 +72,18 @@
   // Bootstrap HTML and game-assets.js are already running at this point.
   const modules=[
     ["arena.js",8571,"82e346760b856b6134cddcdbd21a8ab9e1fd90e13a21147a3bb4d50aaa477c8f"],
-    ["wifi-offline.js",3737,"caafd46b17c0f3a487b111c1faf11ae5d547d8b44a6826b29fe58b4a2af6c605"],
+    ["wifi-offline.js",3780,"c28b6a68cf254b637249fc6a5c794b77a3f31f26107056a6dd9edbe4c48f2a12"],
     ["scene-audio.js",18937,"6ab9e633aed1a43877783ef1bda5efbeca3b8bd76183c4325083685098c2ae54"],
     ["scene-bank.js",4549840,"8fcd349c8d3262906d09ab00487ee1b09202c6f8cac39c9ca3741bc5bac7402e"],
     ["water-bank.js",514030,"730a837b5129216969a992812fcbda8f9cac77a3b9ca32045d5eab4ec77e45b1"],
     ["detail-audio.js",256299,"a9e49225d6122c22f70b0d504ff75286f53332290fbf5ae537c368d5f1d56377"],
-    ["home-run-art.js",150041,"7a5d32efc96bbe56b80a92fed2633f6f064a5af76fc0a3f3374dbf47883e7f34"],
-    ["home-run.js",336021,"0ad2376051265e12f154140351c7b994a773b3a5e6e3f0f0db11fe24000668f5"],
+    ["home-run-art.js",150069,"84dd27c0dfe6f7d4f67d0a1d2461c847fd63472e8a83672b9341f4ee004007f4"],
+    ["home-run.js",341274,"7ba63f9e33789cbc14a7019af486dd1f2bea3dbdbde6efeb5669d70ec8a29304"],
     ["home-run-link.js",5384,"8d2456b6fbbdc5e5aa9c40527815e67abe1d98eda712b92f5b4ca88a38379622"],
     ["home-run-friends.js",21974,"e2d64426aa4de80f8c70f90fe3b1521070f90b983115404a912d0d20aeb0789e"],
-    ["home-run-coop.js",31095,"4be779bda5a75ed58f9940e5f0cad769667bbd3496c4b81c8791eb11d0931a5b"],
+    ["home-run-coop.js",31581,"70aa2084ac67c029af0260f1a7b0feb534da920900cdd86c79cea984b44f7134"],
     ["run-paint-model.js",21677,"8242175d4d09acba46a9010141388edf3fb06adeb71b46b672fabae12d3dd761"],
-    ["run-studio.js",15938,"9da7be436f95d58f78d8fe4fb657ed0c81145d9e4c528d23fba3b8231cf144ab"],
+    ["run-studio.js",16065,"33b405f502a14d08ac6a80d4efb8c986fd2bc254397dc87a21d75fe2fb53f579"],
     ["run-studio.css",8968,"d633943937bfe73e3ba2dc06288e534983ebf30fa0e444e6625a9f1afa3064d6"],
     ["intro-views.js",3340,"cf2bdfa6b57742a0710023028f479b1078066ec8ca2bce4f2c5b9e32e6457f06"],
     ["intro-hero.js",2486,"a6c5353d597ef56dae09290aa72f275d56b7574f8e7014214f44101b17098d23"],
@@ -94,7 +94,16 @@
   const shellBytes=modules.reduce((n,row)=>n+row[1],0);
   api.totalBytes=api.bytes+shellBytes;
   api.scriptURL=file=>scriptURLs.get(file);
-  async function shell(progress){
+  // The lobby needs only its startup tags. Other scripts are loaded by
+  // the game that uses them, or saved by the offline worker after launch.
+  const essential=new Set([...(globalThis.document?.querySelectorAll?.("[data-boot-src]")||[])].map(el=>el.dataset.bootSrc.split("?")[0]));
+  const deferred=new Set(["scene-bank.js","water-bank.js","scene-audio.js"]);
+  const startup=modules.filter(([name])=>essential.has(name)&&!deferred.has(name));
+  api.essentialBytes=startup.reduce((sum,row)=>sum+row[1],0);
+  api.deferred=file=>deferred.has(file);
+  api.prepareShell=progress=>shell(progress,startup,api.essentialBytes);
+  api.prepareBanks=()=>shell(()=>{},modules.filter(([name])=>deferred.has(name)));
+  async function shell(progress,selection=modules,total=api.totalBytes){
     const scope=new URL("./",location.href);
     const build=document.querySelector('meta[name="build-version"]').content;
     const prefix="duomaomao-wifi:"+scope.href+":",key=prefix+build;
@@ -105,7 +114,7 @@
       if(old)prior=await caches.open(old);
     }catch{}
     const pending=new Map();
-    const report=()=>progress(done+[...pending.values()].reduce((sum,n)=>sum+n,0),api.totalBytes,"download");
+    const report=()=>progress(done+[...pending.values()].reduce((sum,n)=>sum+n,0),total,"download");
     async function verify(response,file,size,hash,touch){
       if(!response?.ok)return null;
       const type=file.endsWith(".css")?"text/css":"text/javascript";
@@ -130,7 +139,7 @@
     }
     // Reuse the worker's exact URL keys. Blob URLs allow WebViews without
     // service workers to start the verified bytes without a second download.
-    const queue=modules.slice();
+    const queue=selection.slice();
     async function next(){
       while(queue.length){
         const [file,size,hash]=queue.shift(),url=new URL(file+"?v="+build,scope);
@@ -320,6 +329,35 @@
     }finally{clearTimeout(timer)}
   }
   const active=new Set();
+  async function prepareNarration(blob){
+    const size=new DataView(await blob.slice(0,4).arrayBuffer()).getUint32(0,true);
+    const meta=JSON.parse(await blob.slice(4,4+size).text());
+    if(meta.format!==1||!meta.clips)throw Error("Invalid narration metadata");
+    api.narration={audio:blob.slice(4+size),clips:meta.clips};
+  }
+  // Opening a room or a map pauses bulk caching. Current instructions
+  // are still useful in play, so they have their own resumable request.
+  let speech;
+  async function warmVoice(){
+    const file=all.find(([name])=>name==="narration.pack");
+    if(!file||api.narration||speech||document.hidden)return;
+    const ctl=speech=new AbortController(),{signal}=ctl;
+    const stop=()=>ctl.abort();
+    let timeout;
+    const touch=()=>{clearTimeout(timeout);timeout=setTimeout(stop,12000)};
+    window.addEventListener("offline",stop);
+    touch();
+    try{
+      const cache=await cacheReady;
+      const prefix=cache?await prefixFromCache(cache,fileURL(file),file[1],signal).catch(()=>new Blob()):new Blob();
+      const blob=await load(file,signal,{persist:!!cache,boot:true,prefix,progress:touch,priority:"low"});
+      if(blob&&!signal.aborted)await prepareNarration(blob);
+    }catch{}finally{
+      window.removeEventListener("offline",stop);
+      clearTimeout(timeout);
+      speech=null;
+    }
+  }
   let bulk=null;
   api.cancel=()=>{
     bulk?.abort();
@@ -328,7 +366,7 @@
   };
   // Count validated entries and resumable prefixes first. In a private
   // WebView, keep only compressed fallbacks for files that cannot be saved.
-  api.downloadAll=async(progress,boot=false)=>{
+  api.downloadAll=async(progress,boot=false,background=false)=>{
     if(!compressed&&!boot||bulk)return false;
     const ctl=bulk=new AbortController(),{signal}=ctl;
     let done=0,reported=0,timer;
@@ -341,12 +379,7 @@
     async function prepareShared(file,blob){
       if(boot&&file===files[0])api.navigation=JSON.parse(await blob.text());
       if(boot&&file[0]==="narration.pack"&&!api.narration){
-        const size=new DataView(await blob.slice(0,4).arrayBuffer()).getUint32(0,true);
-        const meta=JSON.parse(await blob.slice(4,4+size).text());
-        if(meta.format!==1||!meta.clips)throw Error("Invalid narration metadata");
-        // Keep the compressed clips in the preloaded blob. Only decode the current cue.
-        api.narration={audio:blob.slice(4+size),clips:meta.clips};
-        return;
+        return prepareNarration(blob);
       }
       if(boot&&file[0]==="foley.pack"&&!api.effectsHD){
         const size=new DataView(await blob.slice(0,4).arrayBuffer()).getUint32(0,true);
@@ -375,7 +408,12 @@
       const cache=await cacheReady;
       if(!cache&&!boot)return false;
       const missing=[];
-      for(const file of all){
+      // Bring instructions and reusable effects online before optional maps.
+      const order=["narration.pack","navigation.json","foley.pack","finishes.pack","cinema.pack"];
+      const priority=([name])=>{const i=order.indexOf(name);return i<0?order.length:i};
+      const entries=background?all.slice().sort((a,b)=>priority(a)-priority(b)):all;
+      for(const file of entries){
+        if(background&&file[0]==="narration.pack"&&api.narration){done+=file[1];continue}
         touch();
         const local=await load(file,signal,{localOnly:true});
         if(local){
@@ -394,7 +432,7 @@
       for(const {file,prefix} of missing){
         const before=done-prefix.size;
         const progress=bytes=>report(before+bytes,"download");
-        const blob=await load(file,signal,{progress,persist:!!cache,prefix,priority:boot?"high":"low",boot});
+        const blob=await load(file,signal,{progress,persist:!!cache,prefix,priority:boot&&!background?"high":"low",boot});
         if(!blob||signal.aborted)return false;
         await prepareShared(file,blob);
         done=before+file[1];
@@ -409,7 +447,44 @@
     }
   };
   api.cancelDownload=()=>bulk?.abort();
-  // The boot gate verified and saved every vista. Decode only the current
+  // A map selected by a player cancels bulk work. Resume the unfinished
+  // files from verified prefixes once that request has finished.
+  let scheduled,working=false,finished=false,idle,delay=1800;
+  const pause=()=>{clearTimeout(scheduled);if(working)bulk?.abort()};
+  function queue(ms=350){
+    if(!idle||finished||working)return;
+    clearTimeout(scheduled);
+    scheduled=setTimeout(runBackground,ms);
+  }
+  async function runBackground(){
+    if(finished||working||document.hidden)return;
+    if(!api.narration){
+      await warmVoice();
+      if(working||finished||document.hidden)return;
+      if(speech){queue(1000);return}
+    }
+    if(current||active.size||bulk||!idle()){queue(3000);return}
+    working=true;
+    try{
+      finished=await api.downloadAll(null,true,true);
+      if(finished)api.backgroundReady=true;
+    }finally{
+      working=false;
+      if(!finished&&!document.hidden&&navigator.onLine!==false){
+        queue(delay);delay=Math.min(30000,delay*2);
+      }
+    }
+  }
+  api.startBackground=canLoad=>{
+    if(idle)return;
+    idle=canLoad;
+    const resume=()=>{delay=1800;queue(100)};
+    window.addEventListener("online",resume);
+    window.addEventListener("pageshow",resume);
+    document.addEventListener("visibilitychange",()=>document.hidden?pause():resume());
+    queue(150);
+  };
+  // Decode only the current
   // scene and (when needed) the next scene. No fetch during a round.
   // The junction uses the startup cache only. Decode just the destinations on
   // screen, never a second level's 3D world or the other frames in the reel.
@@ -458,7 +533,9 @@
     const progress=station?()=>{clearTimeout(idle);idle=setTimeout(stop,4500)}:undefined;
     try{
       const aborted=new Promise(resolve=>ctl.signal.addEventListener("abort",()=>resolve(null),{once:true}));
-      const blob=await Promise.race([load(file,ctl.signal,{progress}),aborted]);
+      const cache=await cacheReady;
+      const prefix=cache?await prefixFromCache(cache,fileURL(file),file[1],ctl.signal).catch(()=>new Blob()):null;
+      const blob=await Promise.race([load(file,ctl.signal,{progress,persist:!!cache,prefix,priority:"high",boot:true}),aborted]);
       return ctl.signal.aborted?null:blob;
     }catch{return null}
     finally{

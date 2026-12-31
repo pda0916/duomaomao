@@ -130,6 +130,7 @@ async function run(){
     })
     await page.addInitScript(()=>{
       localStorage.setItem('hideSeekName','家具測試')
+      localStorage.setItem('homeRun.hero.家具測試','0')
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
       window.NoGpu=class{
         constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}

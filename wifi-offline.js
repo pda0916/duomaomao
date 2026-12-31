@@ -77,7 +77,7 @@
   window.WifiOffline = { prepare, ready };
   if (!window.isSecureContext || !("serviceWorker" in navigator)) return;
   window.assetBoot.whenReady(() => {
-    // The startup download has already verified the scripts, maps and audio.
+    // Let the lobby save its optional audio modules before scanning the shell.
     // Complete the offline shell without blocking the lobby or starting a second map download.
     let saved = false;
     async function saveShell() {
@@ -88,6 +88,6 @@
     window.addEventListener("online", saveShell);
     window.addEventListener("pageshow", saveShell);
     document.addEventListener("visibilitychange", saveShell);
-    setTimeout(saveShell, 0);
+    Promise.resolve(window.GameAssets?.banksReady).finally(saveShell);
   });
 })();

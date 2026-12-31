@@ -79,6 +79,25 @@ async function run(){
       assert.deepEqual(blocked,[],width+'px blocked controls')
       await shot(width)
     }
+    assert.equal(await p.textContent('#xbNickname'),'')
+    await p.setViewportSize({width:320,height:510})
+    for(const id of ['xbPlay','xbLevels','xbCoop','xbHide','xbBattle']){
+      await p.tap('#'+id)
+      await show('#playName')
+      assert.equal(await p.inputValue('#playNick'),'')
+      assert.equal(await p.locator('#playChoices [aria-pressed=true]').count(),0)
+      await p.fill('#playNick','新玩家')
+      assert(await p.isDisabled('#playName [type=submit]'))
+      await p.tap('#playChoices button:nth-child(4)')
+      assert.match(await p.innerText('#playAbility'),/星寶.*不扣命/)
+      assert(await p.isEnabled('#playName [type=submit]'))
+      if(id==='xbPlay')await shot('first-role')
+      await p.tap('#cancelProfile')
+      await home()
+      assert.equal(await p.textContent('#xbNickname'),'')
+      await noRoom()
+    }
+    await p.setViewportSize({width:390,height:760})
     // Global records can change leaderboard without switching the preferred game.
     const previousGame=await p.evaluate(()=>localStorage.getItem('lobbyGame'))
     await p.tap('#xbRecords')
@@ -113,7 +132,7 @@ async function run(){
       assert.equal(await p.evaluate(()=>G.phase),'menu')
     }
     const nameState=()=>p.evaluate(()=>[mpName(),runSoloData.name,localStorage.getItem('hideSeekName')])
-    const original=await p.innerText('#xbNickname')
+    const original=await p.textContent('#xbNickname')
     await p.tap('#xbProfile')
     await identity()
     assert.equal(await p.inputValue('#xbName'),original)
@@ -133,6 +152,7 @@ async function run(){
     await shot('identity')
     await p.setViewportSize({width:320,height:510})
     await shot('identity-small')
+    for(const word of ['吸星','補給','三段跳','無敵'])assert((await p.innerText('#xbHeroes')).includes(word))
     const [chooser]=await Promise.all([p.waitForEvent('filechooser'),p.tap('#xbAvatar')])
     await chooser.setFiles(path.join(root,'assets/xiaobai-menu.webp'))
     await show('#xbAvatar img')
@@ -175,6 +195,12 @@ async function run(){
     // Cancel always returns to the source of the route picker.
     for(const close of ['tap','escape']){
       await p.tap('#xbLevels')
+      if(close==='tap'){
+        await show('#playName')
+        assert.equal(await p.inputValue('#playNick'),'小白')
+        await p.tap('#playChoices button:first-child')
+        await p.tap('#playName [type=submit]')
+      }
       await show('#runPicker[open]')
       if(close==='tap'){
         await shot('levels')

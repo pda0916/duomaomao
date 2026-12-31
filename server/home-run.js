@@ -32,7 +32,7 @@ window.createRunDesk=function(options){
     p.art=null;
   }
   const roamRules=9,doubleRules=10,guardianRules=11,trailRules=12,strongRules=13,gateRules=14,assistRules=15;
-  const keyCount=3;
+  const bossGateRules=16,keyCount=3;
   // Rules 14 clients can still have the original star-only course logic.
   // Negotiate in the lobby, then freeze the objective throughout loading,
   // play and result, including after a disconnect or a host transfer.
@@ -41,7 +41,8 @@ window.createRunDesk=function(options){
   }
   // Keep pre-trail rooms playable with their original pickup indices.
   const starGoal=r=>r.rules>=trailRules?120:r.rules>=doubleRules?20:10;
-  const bossReady=r=>r.stars>=starGoal(r)*4/5;
+  const allKeys=r=>r.taken.has("key:0")&&r.taken.has("key:1")&&r.taken.has("key:2");
+  const bossReady=r=>r.rules>=bossGateRules?allKeys(r):r.stars>=starGoal(r)*4/5;
   const roamBosses={5:12,10:18,15:24,20:30};
   const guardians=[0,24,26,28,30,34,36,38,40,42,46,48,50,52,54,60,62,64,68,72,80];
   const roamPatrols=[0,3,4,5,6,7,7,7,7,8,8,8,8,9,9,9,9,9,9,10,10];
@@ -60,12 +61,19 @@ window.createRunDesk=function(options){
   const int=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
   // Copy only the owner's bounded checkpoint fields. No guest progress,
   // local save keys or other profile data are needed for this room.
-  function assistEntry(entry){
+  function assistEntry(entry,rules){
     if(!entry||typeof entry!=="object")return null;
     const {level,seed,bits,keys,boss}=entry;
     if(!int(level,1,lastLevel(assistRules))||!int(seed,0,0xffffffff)||
        typeof bits!=="string"||!/^[0-9a-f]{30}$/.test(bits)||
        !int(keys,0,(1<<keyCount)-1)||typeof boss!=="boolean")return null;
+    // An older trail can contain a star-triggered defeat without all keys
+    // or without a landing. Preserve what was collected, not a free exit.
+    if(rules>=bossGateRules){
+      if(boss&&keys===(1<<keyCount)-1&&validGate(entry.gate))
+        return {level,seed,bits,keys,boss,gate:entry.gate.slice()};
+      return {level,seed,bits,keys,boss:false};
+    }
     return {level,seed,bits,keys,boss};
   }
   function restoreClaims(r){
@@ -79,6 +87,12 @@ window.createRunDesk=function(options){
   }
   const coord=v=>Number.isFinite(v)&&Math.abs(v)<=256;
   const vector=v=>Array.isArray(v)&&v.length===3&&v.every(coord);
+  // As for pickups, runners resolve scenery locally. Only admit positions
+  // within the playable world's extents and keep a single agreed landing.
+  const validGate=v=>vector(v)&&Math.abs(v[0])<=19&&Math.abs(v[2])<=19&&v[1]>=0&&v[1]<=14;
+  function atGate(gate,pos){
+    return gate&&vector(pos)&&Math.abs(gate[1]-pos[1])<.09&&Math.hypot(gate[0]-pos[0],gate[2]-pos[2])<.395;
+  }
   function pursuit(r,p,hunt){
     // Only the first active runner can correct pursuit positions. These
     // compact centimetre samples can never revive a defeated enemy or take HP.
@@ -121,6 +135,11 @@ window.createRunDesk=function(options){
     if(r.rules>=trailRules)state.starGoal=starGoal(r);
     if(r.rules>=strongRules)state.strongBoss=true;
     if(r.rules>=gateRules)state.clearGates=true;
+    if(r.rules>=bossGateRules){
+      state.bossGate=true;
+      const gate=r.phase==="lobby"?r.entry.gate:r.gate;
+      if(gate)state.gate=gate;
+    }
     if(r.sharedKeys){
       state.sharedKeys=true;
       if(r.phase!=="lobby")state.seedRound=r.seedRound;
@@ -216,6 +235,7 @@ window.createRunDesk=function(options){
     r.limits=courseLimits(r.rules,r.level);
     r.bossMax=r.limits.bossHP;
     r.bossHP=resume&&r.entry.boss?0:r.bossMax;
+    r.gate=resume?r.entry.gate:undefined;
     r.cracked=new Map();
     for(const p of r.people.values()){p.ready=false;p.seq=-1;p.takeReplies.clear();p.hits=new Set()}
     changed(r);
@@ -226,16 +246,17 @@ window.createRunDesk=function(options){
     // Some cached clients copy the directory's rules number into an invite
     // request without implementing that course. Require the actual capacity.
     const keyCapable=m.rules>=gateRules&&m.sharedKeys===true;
-    if(!int(m.rules,3,assistRules)||m.rules>=trailRules&&m.starGoal!==starGoal(m)||
+    if(!int(m.rules,3,bossGateRules)||m.rules>=trailRules&&m.starGoal!==starGoal(m)||
         m.rules>=strongRules&&m.strongBoss!==true||m.rules>=gateRules&&m.clearGates!==true||
-        (m.assist===true)!==(m.rules===assistRules)||m.rules===assistRules&&!keyCapable)
+        (m.assist===true)!==(m.rules>=assistRules)||m.rules>=assistRules&&!keyCapable||
+        (m.bossGate===true)!==(m.rules>=bossGateRules))
       return error(c,"小白大冒險已更新，請重新整理網頁再加入。",true);
     const name=typeof m.name==="string"?m.name.trim().normalize("NFC"):"";
     if(!name||name.length>12||!name.isWellFormed()||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name))
       return error(c,"請輸入有效暱稱",true);
     let r;
     if(m.op==="create"){
-      const entry=m.assist===true?assistEntry(m.entry):null;
+      const entry=m.assist===true?assistEntry(m.entry,m.rules):null;
       if(m.assist===true&&!entry)return error(c,"請先確認自己的冒險進度，再開啟援助房間。",true);
       const level=entry?entry.level:m.level;
       if(!int(level,1,lastLevel(m.rules)))return error(c,"請選擇關卡",true);
@@ -391,12 +412,25 @@ window.createRunDesk=function(options){
       const key=index+":"+n;
       const hp=boss?r.bossHP:r.killed.has(index)?0:3-(r.cracked.get(index)||0);
       const reply={type:"hit",id,round,index,n,hp};
+      if(boss&&r.gate)reply.gate=r.gate;
       if(p.hits.has(key)||!hp)return send(c,reply);
+      if(boss&&hp===1&&r.rules>=bossGateRules){
+        // Freeze the guardian's landing on the final shooter's device for
+        // hits, late acknowledgements, re-syncs and the owner's save.
+        if(!validGate(m.gate))return;
+        r.gate=reply.gate=m.gate.slice();
+      }
       p.hits.add(key);
       reply.hp--;r.rev++;
       if(boss)r.bossHP=reply.hp;
       else if(reply.hp)r.cracked.set(index,3-reply.hp);
       else r.killed.add(index); // simultaneous hits from different shooters
+      if(boss&&r.gate){
+        // Include all three claims in one snapshot. A missing key packet
+        // cannot strand a teammate at a defeated boss with no passage.
+        broadcast(r,reply);
+        return snapshot(r);
+      }
       return broadcast(r,reply);
     }
     if(m.op==="kill"){
@@ -414,13 +448,14 @@ window.createRunDesk=function(options){
       // The entering player can be any active teammate. Claims remain
       // team-owned even if their original collector has since disconnected.
       if(r.sharedKeys){
-        for(let i=0;i<keyCount;i++)if(!r.taken.has("key:"+i))return;
+        if(!allKeys(r))return;
+        if(r.rules>=bossGateRules&&(r.bossHP!==0||!atGate(r.gate,m.pos)))return;
       }else if(r.rules>=roamRules||r.bossHP)return;
       finish(r,id,m.points);
     }
   }
   return {
-    rules:assistRules,handle,leave,listing,has:code=>rooms.has(code),
+    rules:bossGateRules,handle,leave,listing,has:code=>rooms.has(code),
     tick(now){for(const r of rooms.values())expire(r,now)},
     status(){return Array.from(rooms.values(),r=>({
       mode:"adventure",phase:r.phase,level:r.level,people:r.people.size,bots:0,score:r.result?.points||0

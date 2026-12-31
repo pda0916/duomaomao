@@ -50,6 +50,13 @@ function testTrails(sync,expected,stamps){
   assert.deepEqual(send({2:full})[2],full)
   assert.deepEqual(send({2:{...full,elapsed:1}})[2],{...full,elapsed:null})
 
+  const opened={...full,boss:true,keys:7,gate:[1.25,.65,-3.1],at:at+1}
+  assert.deepEqual(send({4:opened},original)[4],opened)
+  assert.deepEqual(send()[4].gate,opened.gate)
+  for(const invalid of [{boss:false},{keys:3},{gate:[0,NaN,0]},{gate:[0,0,240]},{gate:[0,0]}]){
+    const value={...opened,...invalid,at:at+2}
+    assert.equal(send({4:value})[4].gate,undefined)
+  }
   // A full sync fits within one 44,000-byte relay chunk, including 20 clears.
   const rows=Object.fromEntries(Array.from({length:20},(_,i)=>[i+1,{...full,at:at+5}]))
   const bare=sync(guest,name,{_heroArt:true,_trails:rows})

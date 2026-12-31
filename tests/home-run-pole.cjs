@@ -27,6 +27,7 @@ async function test(browser,width,height){
   })
   await p.addInitScript(()=>{
     localStorage.setItem('hideSeekName','測試小白')
+    localStorage.setItem('homeRun.hero.測試小白','0')
     window.WebSocket=class{constructor(){this.readyState=3}close(){}}
     window.NoGpu=class{
       constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}

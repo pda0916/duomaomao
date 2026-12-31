@@ -9,6 +9,7 @@ const game=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
 
 function exercise({n,route}){
   goMenu()
+  for(const k of Object.keys(localStorage))if(k.startsWith('homeRun.tree1.'))localStorage.removeItem(k)
   const log=[],voice=window.HomeRunNarration,say=voice.say
   voice.say=function(id,...args){
     log.push(id)
@@ -25,10 +26,10 @@ function exercise({n,route}){
       check(!r.gateClear&&!G.won&&!count('win')&&G.phase==='play',label)
     }
     function frames(amount){
-      for(let i=0;i<amount;i++){lastT=performance.now()-1000/30;animate()}
+      for(let i=0;i<amount;i++){lastT=performance.now()-1000/60;animate()}
       check(!frameErrorShown,'script error')
     }
-    function stand([x,y,z],amount=6){
+    function stand([x,y,z],amount=12){
       playerPos.set(x,y,z);player.group.position.copy(playerPos)
       moveVel.x=moveVel.z=G.jumpT=G.vy=G.airVX=G.airVZ=0
       G.climb=G.airJump=false;G.grounded=true
@@ -67,18 +68,18 @@ function exercise({n,route}){
       check(count("pop")===1,"no line on a miss");
     }
     const s=r.journey,missingKey=route==='starsFirst'
-    const gate=s.gates[missingKey?1:0]
+    check(s.gates.length===0&&!r.boss.active,'no initial passage')
     function collectKey(i){
       const {x,y,z}=s.keys[i]
       stand([x,y,z])
-      check(s.count===i+1&&count('key1')===1&&count('key2')===Number(i>=1)&&count('portal')===Number(i===2),'key '+(i+1))
+      check(s.count===i+1&&count('key1')===1&&count('key2')===Number(i>=1)&&!count('portal')&&count('boss')===Number(i===2),'key '+(i+1))
       stillPlaying('picking up a key should not complete a stage')
     }
     collectKey(0)
     collectKey(1)
     if(!missingKey)collectKey(2)
     if(route==='keysOnly'){
-      check(r.stars===0&&!['boss','ten','chain','sixty','hundred','allStars'].some(count),'unexpected star progress')
+      check(r.stars===0&&!['ten','chain','sixty','hundred','allStars'].some(count),'unexpected star progress')
     }else{
       stand(r.checkpoint)
       check(r.goal===120&&r.items.length===120,'route size')
@@ -90,7 +91,7 @@ function exercise({n,route}){
         if(i===119){
           check(r.seekingKeys&&r.trail.visible,'full stars must restore the exit guide')
           const hint=$('runTip').textContent
-          check(hint.includes('120 星集滿')&&hint.includes(missingKey?'還缺「'+s.token+'」× 1':'跟著箭頭站進光圈過關'),'ending hint '+hint)
+          check(hint.includes('120 星集滿')&&hint.includes(missingKey?'還缺「'+s.token+'」× 1':'擊敗魔王開啟密道'),'ending hint '+hint)
         }
         frames(2)
         check(r.stars===i+1,'duplicate star')
@@ -99,17 +100,22 @@ function exercise({n,route}){
         check(r.streak===i+1&&count('chain')===chains,'chain dispatch and milestone priority')
         check(count('sixty')===Number(i>=59)&&count('hundred')===Number(i>=99)&&count('allStars')===Number(i>=119),'60, 100 and 120-star milestones')
         check(r.lives===startLives+Math.floor((i+1)/20),'life reward for each 20 stars')
-        check(count('boss')===Number(i>=15),'guardian')
-        if(i===15)check(r.boss.active,'guardian not present')
+        check(count('boss')===Number(!missingKey)&&r.boss.active===!missingKey,'guardian depends on keys')
         check(!count('guideGate')&&!count('findKeys'),'must not overlap allStars with a second voice')
         stillPlaying('stars alone should not complete a stage')
       }
       if(missingKey){
-        stand(gate,26)
+        check(!s.gates.length,'early passage')
         stillPlaying('gate must stay locked with only two relics')
         collectKey(2)
       }
     }
+    check(!s.gates.length&&r.boss.active&&!count('defeat'),'boss before passage')
+    const spot=r.bossGateAt()
+    HomeRun.resolveBoss(0)
+    HomeRun.resolveBoss(0)
+    const gate=s.gates[0]
+    check(gate&&s.gates.length===1&&gate.every((v,i)=>v===spot[i])&&count('defeat')===1,'defeat opens one gate')
     // A short visit must not count toward the next attempt. Use the live
     // game clock so a delayed browser frame cannot shorten the hold check.
     stand(gate,13)
@@ -118,7 +124,7 @@ function exercise({n,route}){
     stand(gate,1)
     stillPlaying('gate entry')
     const entered=r.time
-    for(let i=0;i<24&&!G.won;i++){
+    for(let i=0;i<50&&!G.won;i++){
       frames(1)
       if(r.time-entered<.65)stillPlaying('gate cleared before 0.65 seconds')
     }
@@ -149,6 +155,7 @@ async function run(){
     })
     await page.addInitScript(()=>{
       localStorage.setItem('hideSeekName','旁白測試')
+      localStorage.setItem('homeRun.hero.旁白測試','0')
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
       window.NoGpu=class{
         constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}
@@ -162,6 +169,10 @@ async function run(){
     })
     await page.goto(base+'index.html?roam=1')
     await page.waitForFunction(()=>window.gameReady)
+    if(!await page.isVisible('#runSolo')){
+      await page.tap('#adventureEntry')
+      await page.tap('nav [data-page="1"]')
+    }
     await page.tap('#runSolo')
     await page.waitForFunction(()=>window.HomeRun?.exploring)
     assert(await page.evaluate(()=>typeof window.HomeRunNarration?.say==='function'),'missing narration module')
@@ -169,7 +180,7 @@ async function run(){
     console.log('PASS 20 solo openings, water gun, wings, keys, portal, chains, 10/60/100/120-star voice events, guardian, exit hint and timed gate victory')
     await page.setViewportSize({width:390,height:675})
     for(let n=1;n<=20;n++)await page.evaluate(exercise,{n,route:'starsFirst'})
-    console.log('PASS 20 solo missing-relic hints, locked gates, alternate exits and interrupted holds')
+    console.log('PASS 20 solo missing-relic hints, guardian gates and interrupted holds')
     for(const n of [1,2])await page.evaluate(exercise,{n,route:'keysOnly'})
     const warnings=await page.evaluate(()=>{
       const voice=window.HomeRunNarration,say=voice.say

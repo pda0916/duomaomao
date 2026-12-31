@@ -131,8 +131,9 @@ async function checkExpeditions(p){
       for(const i of [2,0,1]){
         stand(s.points[i]);check(!s.keys[i].obj.visible,'pickup '+i)
       }
-      check(s.count===3,'three')
-      stand(entry);framesFor(26)
+      check(s.count===3&&!s.gates.length&&r.boss.active,'guardian after three relics')
+      HomeRun.resolveBoss(0)
+      stand(s.gates[0]);framesFor(26)
       check(s.rewarded&&(n===20?G.phase==='end':!!r.junction)&&G.won&&r.departure.gift===s.reward,'secret clear')
       const end=r.score
       framesFor(22)
@@ -145,7 +146,7 @@ async function checkExpeditions(p){
     seen.add(data.token)
   }
   assert.equal(seen.size,19);assert.deepEqual(problems,[])
-  console.log('PASS 19 themed secrets, 57 relics, 38 gate surfaces, 57 movement devices, buffs, scouts and FX')
+  console.log('PASS 19 guardian gates, 57 relics, 57 movement devices, buffs, scouts and FX')
 }
 
 // Use a single visible star in the open starting lane, leaving the ordinary
@@ -314,7 +315,7 @@ async function checkBranches(p,shot){
     }
     r.lives=2
     hit()
-    if(r.lives!==1||G.phase!=='play'||!r.treasure||r.boss.hp!==r.boss.max-4||ctl.count!==1||
+    if(r.lives!==1||G.phase!=='play'||!r.treasure||r.boss.hp!==r.boss.max||ctl.count!==1||
        r.pickups.some(q=>!q.taken||q.obj.visible))throw Error('ordinary respawn lost progress')
     const atContact=hit(),saved=runSoloData.trail(1)
     if(saved.keys||saved.boss||saved.pos||saved.stock.used||saved.stock.treasure||saved.stock.lives!==3||
@@ -331,6 +332,9 @@ async function checkBranches(p,shot){
        r.boss.hp!==r.boss.max||r.treasure||!r.chest.visible||r.pickups.some(q=>q.taken||!q.obj.visible)||
        HomeRun.canFly||playerPos.distanceTo(new THREE.Vector3(...r.checkpoint))>.05)throw Error('same-stage retry')
     standOn([-4.3,0,-3.92]);standOn([.46,.669,-5.8]);standOn([-4.3,0,5.1])
+    if(!r.boss.active||r.journey.gates.length)throw Error("missing boss")
+    HomeRun.resolveBoss(0)
+    framesFor(2)
     if(!$('starGuide').querySelector("b").textContent.startsWith('密道'))throw Error("route to gate")
     standOn(r.journey.gates[0]);framesFor(55)
   },state[3])
@@ -340,7 +344,7 @@ async function checkBranches(p,shot){
   assert(await p.isHidden('#runNext'))
   assert.deepEqual(await p.evaluate(()=>[runSoloData.records()[1].homeRoutes,runState().routes]),[1,[2]])
   await p.evaluate(()=>goMenu())
-  assert.equal(await p.getAttribute(node(1),'data-boss'),'pending')
+  assert.equal(await p.getAttribute(node(1),'data-boss'),'defeated')
   assert.equal(await p.getAttribute(node(1),'data-state'),'cleared')
   assert.equal(await p.getAttribute(node(2),'data-state'),'available')
   assert.equal(await p.getAttribute(node(3),'data-state'),'locked')
@@ -416,8 +420,8 @@ async function checkBranches(p,shot){
     }
     const keys=()=>{
       stand([-4.3,0,-3.92]);stand([.46,.669,-5.8])
-      stand(s.gates[0],30)
-      check(s.count===2,'locked gate')
+      stand(r.cabinet.portal,30)
+      check(s.count===2&&!s.gates.length&&!r.boss.active,'locked gate')
       unfinished()
       stand([-4.3,0,5.1])
       check(s.count===3,'missing keys')
@@ -436,6 +440,9 @@ async function checkBranches(p,shot){
       keys()
     }
     if(!r.seekingKeys)$('gateGuide').click()
+    check(r.boss.active&&!s.gates.length,'missing boss fight')
+    HomeRun.resolveBoss(0)
+    framesFor(2)
     check($('starGuide').querySelector('b').textContent.startsWith('密道'),'missing portal guide')
     stand(s.gates[0],18)
     unfinished()
@@ -484,6 +491,7 @@ async function run(){
     })
     await p.addInitScript(()=>{
       localStorage.setItem('hideSeekName','測試小白')
+      localStorage.setItem('homeRun.hero.測試小白','0')
       localStorage.setItem('homeRun.1',JSON.stringify({won:true,stars:5,seconds:4.5}))
       localStorage.setItem('hideSeekMaps.v2',JSON.stringify({selected:'office2'}))
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
@@ -528,7 +536,7 @@ async function run(){
         if(linked<80)fail('only '+linked+'/100 trail stars have a nearby trail neighbour')
       }
       window.framesFor=(n=1)=>{
-        for(let i=0;i<n;i++){lastT=performance.now()-1000/30;animate()}
+        for(let i=0;i<n*2;i++){lastT=performance.now()-1000/60;animate()}
         if(frameErrorShown)throw Error($('err').textContent)
       }
       // No jump or steering input. One contact must carry the player to
@@ -709,21 +717,7 @@ async function run(){
             if(r.seekingKeys)$('gateGuide').click()
             check(G.phase==='play'&&r.target>=0&&!r.items[r.target].taken&&r.turn.every(Number.isFinite),'wrong next star '+name)
           }
-          if(r.stars<16)check(!r.boss.active,'early boss')
-          if(r.stars>=16&&r.stars<120){
-            check(r.boss.active||r.boss.hp===0,'boss arrival')
-            if(r.boss.hp===r.boss.max){
-              check($('runBonus').textContent.includes(r.boss.name)&&!r.unarmed,'boss name or blaster')
-              HomeRun.resolveBoss(r.boss.hp-1)
-              check(r.boss.hp===r.boss.max-1&&$('runBonus').textContent.includes(r.boss.hp+'/'+r.boss.max),'boss damage')
-            }
-            if(n%2===0&&r.boss.hp){
-              const lives=r.lives
-              HomeRun.resolveBoss(0)
-              HomeRun.resolveBoss(0)
-              check(!r.boss.active&&!r.boss.obj.visible&&r.lives===lives+1,'single boss reward')
-            }
-          }
+          if(r.journey.count<3)check(!r.boss.active,'early boss')
         }
         check(r.stars===120&&!G.won&&!r.junction&&G.phase==='play','stars must not finish the stage')
         check(r.trail.visible&&r.seekingKeys,'missing relic route after full stars')
@@ -733,11 +727,19 @@ async function run(){
         const s=r.journey
         for(const key of s.keys)if(key.obj.visible)stand(key.x,key.y,key.z)
         check(s.count===3&&!G.won&&!r.junction,'need three relics and a separate gate crossing')
+        check(r.boss.active&&!s.gates.length&&$('runBonus').textContent.includes(r.boss.name)&&!r.unarmed,'boss name or blaster')
+        HomeRun.resolveBoss(r.boss.hp-1)
+        check(r.boss.hp===r.boss.max-1&&$('runBonus').textContent.includes(r.boss.hp+'/'+r.boss.max),'boss damage')
+        const lives=r.lives
+        HomeRun.resolveBoss(0)
+        HomeRun.resolveBoss(0)
+        framesFor(2)
+        check(!r.boss.active&&!r.boss.obj.visible&&r.lives===lives+1,'single boss reward')
         check($('starGuide').querySelector('b').textContent.startsWith('密道'),'missing portal route')
         const gateArt=r.root.getObjectByName('openPassage0')
         check(gateArt&&gateArt.position.distanceTo(new THREE.Vector3(...s.gates[0]))<.001,'portal alignment')
         const before=runSoloData.read(n)
-        check((before.bossDefeated===true)===(n%2===0)&&!before.won,'defeat count independent of clear')
+        check(before.bossDefeated===true&&!before.won,'defeat count independent of clear')
         stand(...s.gates[0]);framesFor(8)
         const meter=gateArt.children.find(m=>m.geometry?.type==='RingGeometry')
         check(gateArt.visible&&meter?.visible&&meter.geometry.drawRange.count>0&&!G.won,'portal timer')
@@ -746,12 +748,12 @@ async function run(){
           'completion '+JSON.stringify([s.gates[0],playerPos.toArray(),G.phase,G.grounded,r.stars,r.gateClear,s.count]))
         const record=runSoloData.read(n)
         check(record.stars===120&&record.roam120Best>0&&!record.roam20Best&&record.won,'record')
-        check(record.bossDefeated===(n%2===0),'clear changed boss history')
+        check(record.bossDefeated===true,'clear changed boss history')
         if(n===1)check(record.homeRoutes===3&&r.routes.join(',')==='2,3','both missions in one run')
         if(n===20)goMenu()
       },n)
       if(n<20){
-        await p.evaluate(jumpExit,[0,30])
+        await p.evaluate(jumpExit,[0,60])
         await p.evaluate(()=>{
           // jumpExit has verified the carried bonus. Expire it before the
           // first frame so magnets can't grab stars during the spawn checks.

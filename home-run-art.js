@@ -640,7 +640,7 @@
       const t=r.reduced?0:time,cam=motes&&camera.matrixWorld.elements;
       let lit=0,particles=0;
       for(let i=0;i<points.length;i++){
-        if(i<3&&r.journey?.keys[i].obj.visible!==true||i===4&&!unlocked)continue;
+        if(i<3&&r.journey?.keys[i].obj.visible!==true||i===4&&!unlocked||r.bossGate&&(i===3||i===4))continue;
         const p=points[i],x=p[0],y=p[1],z=p[2];
         const exit=i===4,gate=i===3||exit;
         const breath=r.reduced?0:Math.sin(t*2.1+i*1.7);

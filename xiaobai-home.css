@@ -87,6 +87,7 @@
 #xiaobaiHome .xbFace img {display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;border:3px solid #122955}
 #xbNickname {position:relative;display:block;top:-2%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:900;text-shadow:0 2px 2px #0008}
 #xbNickname.xbLong {font-size:.82em}
+#xbNickname:empty::before {content:"暱稱";color:#fff2bd}
 #xbProfile .xbEditLabel {
   display:flex;align-items:center;gap:.21em;flex:none;white-space:nowrap;position:relative;top:-2%;
   color:#122049;font-size:.78em;font-weight:900;padding:.45em .55em;border-radius:99px;
@@ -252,6 +253,14 @@
 .xbOutfits .xbChosen:after {content:"✓";position:absolute;top:-6px;right:-4px;background:#ffe773;border:2px solid #513724;
   color:#142454;font-size:14px;line-height:1.45;width:1.45em;text-align:center;border-radius:50%;text-shadow:none}
 #xbTeams {margin-bottom:10px}
+#xbIdentity .xbOutfits button {flex-wrap:wrap;column-gap:3%;row-gap:3px}
+#xbIdentity .xbOutfits strong {
+  width:100%;padding:6px 4px;border-radius:11px;background:#06143496;
+  font-weight:700;font-size:clamp(12px,3.5vw,14px);line-height:1.42;color:#f7faff;text-align:left;text-wrap:pretty;
+}
+#xbHeroes strong {min-height:calc(2.84em + 12px)}
+#xbTeams strong {text-align:center}
+.xbTeamNote {color:#bdddfa;font-weight:600;font-size:13px;margin:0 2px 10px;line-height:1.5}
 @media(max-height:660px) {
   #xbIdentity {padding:10px 12px}
   #xbIdentity header {margin-bottom:8px}

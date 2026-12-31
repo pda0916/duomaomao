@@ -88,15 +88,16 @@
             <div><input id="xbName" maxlength="12" type="text" placeholder="輸入暱稱" autocomplete="off" enterkeyhint="done" aria-describedby="xbNameNote">
             <button id="xbSaveName" type="submit">儲存</button></div>
           </div>
-          <p id="xbNameNote">進度和彩繪跟著暱稱儲存，改回原名就能找回。</p>
+          <p id="xbNameNote"></p>
           <p id="xbNameStatus" role="status"></p>
         </form>
         <div class="xbBrushTitle"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M10 17C13 11 23 1 27 2c2 3-8 15-14 18Zm-2 1c-6 1-2 7-7 9 7 2 13-1 11-6Z" fill="#ffcf48" stroke="#fff4aa" stroke-width="1.4" stroke-linejoin="round"/></svg>
-          <h3>角色彩繪</h3><span id="xbBrushNote" role="status"></span>
+          <h3>選角與彩繪</h3><span id="xbBrushNote" role="status"></span>
         </div>
         <h4>小白大冒險<span id="xbEquipped"></span></h4>
         <div id="xbHeroes" class="xbOutfits"></div>
         <h4>水槍大戰</h4>
+        <p class="xbTeamNote">分隊後自動套用對應的彩繪。躲貓貓則在遊戲中上色。</p>
         <div id="xbTeams" class="xbOutfits"></div>
       </section>
       <dialog id="xbPrefs" aria-labelledby="xbPrefsTitle">
@@ -147,10 +148,11 @@
     }
     function refresh() {
       if (home.hidden) return;
-      const name = mpName();
+      const name = runSoloData.name;
       $("xbNickname").textContent = name;
       $("xbNickname").classList.toggle("xbLong", name.length > 5);
-      $("xbProfile").setAttribute("aria-label", name+"，改名與角色彩繪");
+      $("xbProfile").setAttribute("aria-label", name ? name+"，改名與角色彩繪" : "設定暱稱與角色");
+      $("xbProfile").querySelector(".xbEditLabel").lastChild.nodeValue = name ? "改名・彩繪" : "取名・選角";
       for (const photo of home.querySelectorAll(".xbFace img")) {
         photo.hidden = !myAvatar;
         if (myAvatar) photo.src = myAvatar;
@@ -212,13 +214,18 @@
       card.scrollTop = 0;
       return true;
     }
-    $("xbPlay").onclick = () => {
+    // 先完成暱稱與選角再離開首頁，取消不會跳到房間或誤開冒險。
+    const launch = action => () => {
+      if (home.hidden || !identity.hidden || !available()) return;
+      if (requirePlayName(action)) action();
+    };
+    $("xbPlay").onclick = launch(() => {
       if (enter("adventure",1,"play")) $("runSolo").click();
-    };
-    $("xbStage").onclick = () => enter("adventure",1,"progress");
-    $("xbLevels").onclick = () => {
+    });
+    $("xbStage").onclick = launch(() => enter("adventure",1,"progress"));
+    $("xbLevels").onclick = launch(() => {
       if (enter("adventure",1,"levels")) $("runContinue").click();
-    };
+    });
     // Only explicit cancellation backs out. A programmatic close starts a course.
     const cancelLevels = () => {
       if (menu.dataset.xbEntry === "levels") showHome();
@@ -234,9 +241,9 @@
       selectBoard("adventure");
       enter("adventure",3,"records");
     };
-    $("xbCoop").onclick = () => enter("adventure",0);
-    $("xbBattle").onclick = () => enter("battle",0);
-    $("xbHide").onclick = () => enter("hide",0);
+    $("xbCoop").onclick = launch(() => enter("adventure",0));
+    $("xbBattle").onclick = launch(() => enter("battle",0));
+    $("xbHide").onclick = launch(() => enter("hide",0));
     // Work on a draft until Save. The shared nickname selects the save slot,
     // so never load another player's progress on each keystroke.
     const nameDraft = () => runSoloData.normalizeName(input.value);
@@ -270,7 +277,9 @@
       }
       const caption = document.createElement("span");
       caption.append(name, document.createElement("small"));
-      button.append(caption);
+      const description = document.createElement("strong");
+      description.textContent = hero ? hero.skill+"・"+hero.detail : (i === 4 ? "加入人隊時使用" : "加入鬼隊時使用");
+      button.append(caption, description);
       button.onclick = () => {
         if (!profile.active()) {
           nameStatus("請先儲存暱稱，再開始彩繪。",true);
@@ -285,12 +294,12 @@
     const outfits = Array.from({length:6}, (_,i) => makeOutfit(i));
     function refreshOutfits() {
       if (identity.hidden || home.hidden) return;
-      $("xbEquipped").textContent = "使用中・"+runHeroes.list[runHeroes.index].name;
+      $("xbEquipped").textContent = runHeroes.chosen ? "使用中・"+runHeroes.list[runHeroes.index].name : "選一位冒險夥伴";
       outfits.forEach((button,i) => {
         const art = playerBook.readHeroArt(i);
         const done = i < 4 ? !!art : !isDefaultBattleArt(art);
         button.dataset.painted = done ? "yes" : "no";
-        button.classList.toggle("xbChosen", i === runHeroes.index);
+        button.classList.toggle("xbChosen", runHeroes.chosen && i === runHeroes.index);
         button.querySelector("small").textContent = done ? "已彩繪" : i < 4 ? "待彩繪" : "預設造型";
         runStudio.preview(button,i,done ? art : null);
       });
@@ -300,6 +309,7 @@
     $("xbProfile").onclick = () => {
       if (!available() || home.hidden) return;
       input.value = runSoloData.name;
+      $("xbNameNote").textContent = formerNameHint() || "進度和彩繪跟著暱稱儲存，改回原名就能找回。";
       nameStatus("");
       profile.notice("");
       frame.hidden = true;

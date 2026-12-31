@@ -25,6 +25,7 @@ async function run(){
     await page.goto('https://localhost/')
     await page.tap('nav [data-page="0"]')
     await page.locator('#mpName').fill('房主測試')
+    await page.evaluate(()=>{mpEnsureName();runHeroes.select(0)})
     const button=page.locator('#mpCreate')
     const battle=page.locator('#gameShelf [data-game=battle]')
     const notice=page.locator('dialog#roomNotice[open]')

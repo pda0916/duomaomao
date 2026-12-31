@@ -264,6 +264,8 @@ async function run(){
       await p.addInitScript(()=>{
         window.RTCPeerConnection=undefined
         localStorage.setItem('hideSeekName','Test A')
+        localStorage.setItem('homeRun.hero.Test A','0')
+        localStorage.setItem('homeRun.hero.Test B','0')
         window.NoGpu=class{constructor(){this.domElement=document.createElement("canvas");this.shadowMap={}}setPixelRatio(){}setSize(){}render(){}}
         const raf=window.requestAnimationFrame.bind(window)
         window.requestAnimationFrame=f=>f.name==='animate'?0:raf(f)

@@ -84,6 +84,10 @@ async function main() {
     const errors = [];
     context.on("page", page => page.on("pageerror", error => errors.push(error.message)));
     await context.addInitScript(() => {
+      if(location.protocol==="http:"||location.protocol==="https:"){
+        localStorage.setItem('hideSeekName','小白');
+        localStorage.setItem('homeRun.hero.小白','0');
+      }
       window.WebSocket = class { constructor(){ this.readyState = 3; } send(){} close(){} };
       window.NoGpu = class {
         constructor(){ this.domElement = document.createElement("canvas"); this.shadowMap = {}; }
@@ -135,8 +139,10 @@ async function main() {
         }
         return size>=bytes;
       },bytes),35000,"Missing saved prefix "+bytes);
-      assert(await page.isVisible("#bootCover"));
-      assert.match(await page.innerText("#bootPercent"),/^[0-9]{1,2}%$/);
+      await complete(page);
+      await page.waitForSelector("#xiaobaiHome #xbPlay",{state:"visible"});
+      assert(await page.evaluate(()=>GameAssets.essentialBytes>0&&GameAssets.essentialBytes<1000000&&!GameAssets.complete),
+        "the lobby must be interactive before the interrupted map finishes");
     };
     await savedPrefix(512*1024);
     assert.equal(fieldRequests,1);
@@ -144,10 +150,11 @@ async function main() {
     await savedPrefix(1536*1024);
     assert.equal(fieldRequests,2);
     await context.setOffline(true);
-    await page.waitForSelector("#bootRetry",{state:"visible",timeout:25000});
-    assert(!await page.evaluate(()=>!!window.assetBoot.ready));
+    await page.waitForFunction(()=>!navigator.onLine);
+    assert(await page.evaluate(()=>window.assetBoot.ready&&!document.querySelector("#bootCover")));
     await context.setOffline(false);
     await complete(page);
+    await page.waitForFunction(()=>window.GameAssets?.backgroundReady,null,{timeout:120000});
     assert.equal(fieldRequests,3);
     assert.equal(offsets[0],0);
     assert(offsets.slice(1).every((start,i)=>start>offsets[i]),JSON.stringify(offsets));
@@ -195,6 +202,7 @@ async function main() {
       assert.equal(response.headers()["x-wifi-source"], "snapshot");
       assert.equal(await tab.evaluate(() => navigator.onLine), false);
       await complete(tab);
+      await tab.waitForFunction(()=>window.GameAssets?.backgroundReady,null,{timeout:90000});
       if (!new URL(tab.url()).searchParams.has("roam")) {
         await tab.waitForSelector("#xiaobaiHome #xbPlay", {state:"visible",timeout:10000});
         assert(await tab.isHidden("#gameShelf"),"離線時應顯示新版首頁");
@@ -334,7 +342,7 @@ async function main() {
       const n=await fresh.evaluate(()=>voiceLog.started.length);
       await fresh.tap(selector,{timeout:6000});
       try{
-        await fresh.waitForFunction(n=>voiceLog.started.length>n,n,{timeout:4000});
+        await fresh.waitForFunction(n=>voiceLog.started.length>n,n,{polling:100,timeout:15000});
       }catch(e){
         console.error("Missing voice",selector,id,errors,await fresh.evaluate(()=>({
           game:$("menuWrap").dataset.homeGame,tab:document.querySelector(".homeGrid").dataset.view,

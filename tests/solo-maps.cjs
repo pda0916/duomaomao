@@ -63,7 +63,7 @@ async function scenario({pages,a,b,send,epoch,both}){
   await tab(2)
   await tap(card('park'))
   await returned('雨林遺跡')
-  await p.evaluate(()=>localStorage.setItem('hideSeekName','Test a'))
+  await p.evaluate(()=>{localStorage.setItem('hideSeekName','Test a');localStorage.setItem('homeRun.hero.Test a','0')})
   await p.reload()
   await p.locator('#bootCover').waitFor({state:'detached'})
   await returned('雨林遺跡')

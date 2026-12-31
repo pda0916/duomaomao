@@ -92,6 +92,7 @@ async function run(){
     page.on('pageerror',e=>errors.push(e.message))
     await page.addInitScript(()=>{
       localStorage.setItem('hideSeekName','小白')
+      localStorage.setItem('homeRun.hero.小白','0')
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
       window.NoGpu=class{
         constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}

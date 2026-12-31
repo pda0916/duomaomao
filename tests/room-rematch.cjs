@@ -82,6 +82,7 @@ async function mobile(browser,broker,name,viewport,errors){
     }
     window.NoGpu=class{constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}setPixelRatio(){}setSize(){}render(){}}
     localStorage.setItem('hideSeekName',name)
+    localStorage.setItem('homeRun.hero.'+name,'0')
   },{broker,name})
   await page.goto('https://localhost/',{timeout:45000})
   // The infinite Start pulse never passes Playwright's stability check.

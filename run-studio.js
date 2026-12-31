@@ -267,6 +267,8 @@
       try{
         model=createRunPaintModel({canvas:view,index:i,art:draft?.art||source,onChange:change});
         configure();
+        const h=role(i);
+        hint.textContent=battle?"分到"+h.name+"時自動套用這套彩繪":h.skill+"・"+h.detail;
         if(draft)hint.textContent="已接續上一場前還沒畫完的造型";
       }catch(err){
         console.error("Editor preview",err);

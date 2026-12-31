@@ -12,7 +12,7 @@
   let link,room,course,friends,seq=0,lastPose=null,hostName="",creating=null;
   let timer,lastCommand=0,nextPose=0,repeatPose=0,started=0,settled=0,clock=0,followId;
   const received=new Map(),pendingKills=new Set(),pendingTakes=new Map(),claimedKeys=new Set();
-  const rules=15,pendingHits=new Map();
+  const rules=16,pendingHits=new Map();
   const compatible=card=>card.rules===rules&&card.assist===true;
   let bossHits=0,bossHP=Infinity;
   function status(value){$("runStatus").textContent=value}
@@ -225,7 +225,7 @@
     // to a free-choice room. The desk checks the same capability on join.
     link.send({
       op:host?"create":"join",hero,name,rules,assist:true,sharedKeys:true,
-      starGoal:runSoloData.total,strongBoss:true,clearGates:true,
+      starGoal:runSoloData.total,strongBoss:true,clearGates:true,bossGate:true,
       ...(host?{entry,listed:true}:{code:target.code,invite:target.invite})
     });
     timer=setInterval(recover,1250);
@@ -281,7 +281,7 @@
         '<article class="gameBrief"><strong>小白大冒險</strong><div class="gameGoal"><b>2～4 人合作</b><span id="runTeamGoal"></span></div></article>'+
         '<div class="mpPlayersHead"><span>隊員 <b id="runSeats"></b></span></div><div id="runPlayers"></div>'+invite+controls+'</section>';
     }
-    $("runTeamGoal").textContent="全隊集齊 3 把鑰匙或信物，任一人站進密道就過關。只更新房主的進度。";
+    $("runTeamGoal").textContent="全隊找齊 3 把鑰匙或信物，擊敗魔王。任一人站進魔王倒下處的密道，全隊就過關。只更新房主進度。";
     $("runSeats").textContent=room.people.length+" / 4";
     $("runPlayers").replaceChildren();
     stageInfoFor(room.level,owner()?"我的進度":"房主進度");
@@ -336,7 +336,7 @@
     if(room.phase!=="play"||!course)return;
     if(course.waiting&&!room.out.includes(room.me)){
       if(course.fallen)message("out");
-      else if(api.sharedKeys&&course.gateClear)message("win",{points:course.flagScore});
+      else if(course.gateClear&&course.exitPose)message("win",{points:course.flagScore,pos:course.exitPose});
       message("sync");
     }
     if(pendingTakes.size&&(!course.waiting||course.stars===course.goal&&!course.fallen)){
@@ -373,26 +373,28 @@
     pendingKills.add(index);
     message("kill",{index});
   }
-  function hit(index,n){
-    const event={index,n};
+  function hit(index,n,gate){
+    const event={index,n,gate};
     pendingHits.set(index+":"+n,event);
     message("hit",event);
   }
   function bossHit(){
     if(!course?.boss?.active||course.waiting||course.fallen||bossHP<=0||bossHits>=course.boss.max)return;
-    ++bossHits;
-    hit(-1,bossHits);
+    // A teammate may have scored the previous hit before its reply arrived.
+    // Every shot can be the last one. Retain its landing through retries.
+    hit(-1,++bossHits,course.bossGateAt());
   }
-  function damage(index,hp){
+  function damage(index,hp,gate){
     if(!Number.isInteger(hp)||hp<0)return;
     if(index===-1){
-      if(!course.boss)return;
+      if(!course.boss||claimedKeys.size<3)return;
       // A delayed packet or an older snapshot cannot heal a defeated boss.
       room.bossHP=Math.min(bossHP,hp);
+      if(!hp&&gate)room.gate=gate;
       if(hp>=bossHP)return;
       bossHP=hp;
       if(!hp)for(const [key,event] of pendingHits)if(event.index===-1)pendingHits.delete(key);
-      HomeRun.resolveBoss(hp);
+      HomeRun.resolveBoss(hp,gate);
     }else{
       const f=course.foes[index];
       if(!f?.armored)return;
@@ -460,7 +462,7 @@
       return;
     }
     if(m.type==="room"){
-      if(!compatible(m)||m.starGoal!==runSoloData.total||m.strongBoss!==true||m.clearGates!==true||
+      if(!compatible(m)||m.starGoal!==runSoloData.total||m.strongBoss!==true||m.clearGates!==true||!m.bossGate||
           m.sharedKeys!==true||m.ownerId!==m.host||!m.people.some(p=>p.id===m.ownerId)||
           !Number.isInteger(m.seed)||m.seed<0||m.seed>0xffffffff||
           (room&&(m.level!==room.level||m.seed!==room.seed||m.ownerId!==room.ownerId)))
@@ -480,7 +482,7 @@
     else if(m.type==="take")resolveTake(m);
     else if(m.type==="hit"){
       if(m.id===room.me)pendingHits.delete(m.index+":"+m.n);
-      damage(m.index,m.hp);
+      damage(m.index,m.hp,m.gate);
     }
     else if(m.type==="kill")hideFoe(m.index);
     else if(m.type==="out")gone(m.id);
@@ -527,13 +529,13 @@
       prepare(m);
       // A partially refreshed phone might still be running an older course.
       // Leave before acknowledging readiness if its finish gate disagrees.
-      if(!course.sharedKeys||course.goal!==runSoloData.total||course.items.length!==course.goal||
+      if(!course.sharedKeys||typeof course.bossGateAt!=="function"||course.goal!==runSoloData.total||course.items.length!==course.goal||
           m.phase==="loading"&&m.bossHP!==0&&m.bossHP!==(course.boss?.max??0))
         return leave("關卡資料版本不同，請重新整理網頁再加入。");
     }
     if(changed)friends.roster(dressedPeople());
     for(const claim of m.taken)resolveTake(claim);
-    if(m.bossHP!==undefined)damage(-1,m.bossHP);
+    if(m.bossHP!==undefined)damage(-1,m.bossHP,m.gate);
     for(const [index,count] of m.cracked||[])damage(index,3-count);
     for(const index of m.killed){pendingKills.delete(index);hideFoe(index)}
     for(const id of m.out)gone(id);
@@ -609,7 +611,8 @@
   }
   function finish(won,points){
     if(won){
-      message("win",{points});
+      course.exitPose=playerPos.toArray();
+      message("win",{points,pos:course.exitPose});
       info.textContent="正在結算…";
     }else{
       document.body.classList.add("runWatching");
@@ -692,6 +695,7 @@
     get sharedKeys(){return room?.sharedKeys===true},
     get strongBoss(){return room?.strongBoss===true},
     get clearGates(){return room?.clearGates===true},
+    get bossGate(){return room?.bossGate===true},
     get assist(){return room?.assist===true},
     get assistOwner(){return api.assist&&owner()&&!!hostName&&hostName===runSoloData.name},
     get seed(){return room?.seed},
