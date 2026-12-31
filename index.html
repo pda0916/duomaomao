@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-507" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-508" data-global="Arena"></script>
 <title>躲貓貓</title>
-<meta name="build-version" content="1219-507">
+<meta name="build-version" content="1219-508">
 <meta name="description" content="把自己畫成牆壁躲過鬼、揪朋友打水槍，或跟小白收集星星挑戰魔王！手機點開就能玩。" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -595,7 +595,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-507","GameAssets");
+      if(!window.GameAssets?.prepareAll)await attach("game-assets.js","game-assets.js?v=1219-508","GameAssets");
       if(!await GameAssets.prepareAll(progress)){problem(false);return}
       progress(GameAssets.totalBytes,GameAssets.totalBytes,"start");
       await Promise.all(modules());
@@ -609,7 +609,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-507").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-508").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1616,8 +1616,10 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
       <h2 id="recordTitle"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v5a6 6 0 1 1-12 0zM6 5H2v2q0 4 5 4m11-6h4v2q0 4-5 4M12 14v6m-5 1h10"/></svg>遊戲紀錄</h2>
       <div id="recordIdentity"><bdi id="recordName"></bdi><small id="bookStatus" role="status"></small></div>
       <section id="hubAdventure" aria-label="小白大冒險已通關紀錄">
-        <div id="hubSummary"><span>單人已通關</span><strong id="hubClears"></strong><b id="hubStars"></b></div>
-        <ul id="clearedCourses" aria-label="已通關關卡"></ul>
+        <details id="clearedDetails">
+          <summary id="hubSummary"><span>我的通關紀錄</span><strong id="hubClears"></strong><b id="hubStars"></b></summary>
+          <ul id="clearedCourses" aria-label="已通關關卡"></ul>
+        </details>
       </section>
       <details id="myBook">
         <summary>我的多人戰績</summary>
@@ -1634,9 +1636,15 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         <span id="perfectTitle">🏆 完美躲藏</span>
         <span id="killTitle" hidden>🎯 完美擊殺</span>
       </div>
+      <div id="adventureRanks" hidden>
+        <div id="adventureStanding" hidden><span id="adventureMine"></span><span id="adventureTotal"></span></div>
+        <p>先比通關數，再比總星數，平手並列。</p>
+      </div>
       <div id="rankStatus" role="status">排行榜載入中…</div>
       <div id="perfectList" class="rankList"></div>
       <div id="killList" class="rankList" hidden></div>
+      <div id="adventureList" class="rankList" hidden></div>
+      <p id="adventureJoinHint" hidden>其他玩家通過任一單人關卡，連線同步後就會出現在這裡。</p>
       <div id="rankPages" hidden>
         <button type="button" id="rankPrev">上一頁</button><span id="rankPage"></span><button type="button" id="rankNext">下一頁</button>
       </div>
@@ -1714,7 +1722,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>多人連線元件尚未就緒，可先玩單人模式。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-507</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-508</p>
 
       </section><section class="homePanel soloPanel" style="margin-top:14px" aria-label="單人模式">
           <h2>單人模式</h2>
@@ -1977,7 +1985,10 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   #menuWrap #recordTitle{display:flex;align-items:center;gap:8px;margin:0 0 10px}
   #recordTitle svg,#hubStars{color:#ffd47a}
   #lobbyHub :is(#hubAdventure,#myBook,#rankPanel)[hidden]{display:none!important}
-  #hubSummary{display:flex;align-items:center;gap:10px;font-size:clamp(13px,3.8vw,16px);font-weight:800}
+  #hubSummary{display:flex;align-items:center;gap:clamp(5px,2vw,10px);font-size:clamp(13px,3.8vw,16px);font-weight:800;min-height:46px;cursor:pointer;color:#87ecd5;list-style:none;border-top:1px solid #ffffff24}
+  #hubSummary::-webkit-details-marker{display:none}
+  #hubSummary::after{content:"";width:7px;height:7px;transform:rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0;margin:-4px 4px 0}
+  #clearedDetails[open] #hubSummary::after{transform:rotate(225deg);margin-top:4px}
   #clearedCourses{list-style:none;margin:10px 0 0;padding:0;max-height:min(42vh,360px);max-height:min(42dvh,360px);overflow-y:auto;touch-action:pan-y}
   #clearedCourses li{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:44px;border-top:1px solid #ffffff1a;font:700 clamp(13px,3.7vw,16px) system-ui}
   #clearedCourses small{display:block;color:#bdd0f4;font-size:12px;line-height:1.5}
@@ -1996,6 +2007,25 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   #rankStatus:not(:empty){padding:22px 0 8px;color:#c4d2ef;font-size:14px;text-align:center}
   .rankList{--accent:#81efd0;font-variant-numeric:tabular-nums}
   #killList{--accent:#ffd37c}
+  #adventureStanding:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:linear-gradient(110deg,#4a327c,#253d69);border:1px solid #bdadff56;font-size:14px;font-weight:800}
+  #adventureMine strong{color:#ffdc83;font-size:17px;margin-left:8px}
+  #adventureTotal{color:#e3deff;font-size:13px}
+  #adventureRanks p,#adventureJoinHint{margin:9px 0 0;color:#bfceec;font-size:13px;line-height:1.6}
+  #adventureList :is(.rankHead,.rankRow){grid-template-columns:34px minmax(0,1fr) 40px 58px;gap:6px;padding:0 6px}
+  #adventureList .rankHead span:nth-last-child(-n+2),#adventureList .rankValue,#adventureList .rankStars{text-align:right}
+  #adventureList .rankRow{min-height:55px}
+  #adventureList .rankValue{font-size:18px}
+  #adventureList .rankStars{color:#ffdb7e;white-space:nowrap;font-size:15px}
+  #adventureList .isMe{background:linear-gradient(115deg,#194957,#1c3850);border-radius:12px;box-shadow:inset 0 0 0 1.5px #7fe8cf;border-bottom-color:transparent}
+  #adventureList .isMe .rankName{color:#9df9e1}
+  #adventureList .rankName small{display:inline-block;vertical-align:middle;margin-left:4px;background:#81efd0;color:#16354b;font-size:11px;padding:1px 4px;border-radius:5px}
+  @media(max-width:360px){
+    #menuWrap #rankTitle{font-size:17px}
+    #adventureList :is(.rankHead,.rankRow){grid-template-columns:30px minmax(0,1fr) 30px 51px;gap:4px;padding:0 4px}
+    #adventureList .rankPlayer{gap:6px}
+    #adventureList .visitIcon{flex-basis:28px;height:28px}
+    #adventureList .rankName,#adventureList .rankStars{font-size:14px}
+  }
   .rankHead,.rankRow{display:grid;align-items:center;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;padding:0 9px}
   .rankHead{margin:15px 0 6px;color:#b7c8ea;font:700 13px system-ui,sans-serif}
   .rankHead span:first-child,.rankNumber{text-align:center}
@@ -2030,7 +2060,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   @media(max-width:360px){.rankHead,.rankRow{padding:0 4px;gap:5px}.rankName{font-size:15px}.rankValue{font-size:18px}}
   #perfectTabs{font-weight:800;font-size:17px;margin:8px 0;color:#81efd0}
   #perfectTabs #killTitle{color:#ffd37c}
-  #perfectList[hidden],#killList[hidden],#killAward[hidden]{display:none}
+  #perfectList[hidden],#killList[hidden],#killAward[hidden],#adventureList[hidden],#adventureRanks[hidden],#perfectTabs[hidden]{display:none}
   .killCard{border-radius:16px;border:1px solid #ffffff21;background:linear-gradient(115deg,#263354,#111b34);padding:12px 14px;color:#fff;text-align:left}
   #killAward{margin:14px 0 4px;border-color:#ffd37c88;background:linear-gradient(125deg,#3b3040,#161d36)}
   .killHead,.killEntry,.killPlayer,.killFace{display:flex;align-items:center}
@@ -25787,7 +25817,7 @@ function adoptHomeGame(battle){
   closeSoloMaps();
   renderMapChips();
   mpRenderRoomList();
-  showKillTab(battle);
+  selectRankBoard();
   document.dispatchEvent(new Event("homegamechange"));
 }
 function showRoomNotice(action,code){
@@ -26505,7 +26535,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-507";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-508";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -26603,13 +26633,14 @@ async function openAdventure(action,course){
 $("adventureEntry").disabled=false;
 updateRunBadge();
 const ranks={board:"hide",page:0,visible:false,dirty:true,request:"",timer:0,revision:""};
+const rankLists={hide:"perfectList",kill:"killList",adventure:"adventureList"};
 function pauseRanks(){
   clearTimeout(ranks.timer);
   ranks.request="";ranks.dirty=true;
   $("rankRefresh").disabled=false;
 }
 function requestRanks(){
-  if(!ranks.visible||!mpLobbyActive||!ranks.dirty||ranks.request)return;
+  if(!ranks.visible||!mpLobbyActive||!ranks.dirty||ranks.request||document.querySelector(".homeGrid").dataset.view!=="3")return;
   if(!pcInbox||!mpChatAnyReady()){
     $("rankStatus").textContent="連線後會自動更新";
     return;
@@ -26617,8 +26648,10 @@ function requestRanks(){
   const request=ranks.request=Arena.random();
   ranks.dirty=false;
   $("rankRefresh").disabled=true;
-  if(!$(ranks.board==="kill"?"killList":"perfectList").childElementCount)$("rankStatus").textContent="排行榜載入中…";
-  mpChatPublish({kind:"rankReq",from:mpChatId,board:ranks.board,page:ranks.page,request},Arena.root+"post");
+  if(!$(rankLists[ranks.board]).childElementCount)$("rankStatus").textContent="排行榜載入中…";
+  const message={kind:"rankReq",from:mpChatId,board:ranks.board,page:ranks.page,request};
+  if(ranks.board==="adventure")message.name=runSoloData.name;
+  mpChatPublish(message,Arena.root+"post");
   ranks.timer=setTimeout(()=>{
     if(ranks.request!==request)return;
     ranks.request="";$("rankRefresh").disabled=false;
@@ -26630,8 +26663,8 @@ function reloadRanks(page){
   ranks.page=page;
   requestRanks();
 }
-function renderRanks({kind,page,total,rows}){
-  const kill=kind==="kill",box=$(kill?"killList":"perfectList");
+function renderRanks({kind,page,total,rows,me}){
+  const adventure=kind==="adventure",kill=kind==="kill",box=$(rankLists[kind]);
   const span=(text,cls)=>{
     const el=document.createElement("span");
     el.textContent=text;
@@ -26639,17 +26672,31 @@ function renderRanks({kind,page,total,rows}){
     return el;
   };
   ranks.page=page;
-  $("rankStatus").textContent=total?"":kill?"還沒有人在多人對戰中取得擊殺":"還沒有人成功躲到時間結束";
+  $("rankStatus").textContent=total?"":adventure?"還沒有人通關，快來搶第一名！":kill?"還沒有人在多人對戰中取得擊殺":"還沒有人成功躲到時間結束";
+  $("adventureJoinHint").hidden=!adventure||total!==1;
+  if(adventure){
+    const mine=$("adventureMine");
+    mine.textContent="我的排名";
+    const place=document.createElement("strong");
+    place.textContent=me?"第 "+me.rank+" 名":"尚未上榜";
+    mine.append(place);
+    $("adventureTotal").textContent="共 "+total+" 人";
+    $("adventureStanding").hidden=false;
+  }
   box.replaceChildren();
   if(total){
     const head=document.createElement("div");
     head.className="rankHead";
-    head.append(span("名次"),span("暱稱"),span(kill?"累計擊殺":"成功躲藏"));
+    head.append(span("名次"),span("暱稱"),span(adventure?"通關":kill?"累計擊殺":"成功躲藏"));
+    if(adventure)head.append(span("總星數"));
     box.append(head);
   }
-  for(const {rank,name,count,avatar} of rows){
-    const row=document.createElement("div"),value=span(count,"rankValue"),unit=document.createElement("small");
-    unit.textContent=kill?"殺":"次";value.append(unit);
+  for(const {rank,name,count,stars,avatar} of rows){
+    const row=document.createElement("div"),value=span(count,"rankValue");
+    if(!adventure){
+      const unit=document.createElement("small");
+      unit.textContent=kill?"殺":"次";value.append(unit);
+    }
     row.className="rankRow";row.dataset.rank=rank;
     const person=span("","rankPlayer");
     person.innerHTML=visitAvatar(name);
@@ -26659,8 +26706,16 @@ function renderRanks({kind,page,total,rows}){
       img.onload=()=>icon.replaceChildren(img);
       img.src=avatar;
     }
-    person.append(span(name,"rankName"));
+    const label=span(name,"rankName");
+    label.dir="auto";
+    if(adventure&&name===me?.name){
+      row.classList.add("isMe");
+      const mark=document.createElement("small");
+      mark.textContent="我";label.append(mark);
+    }
+    person.append(label);
     row.append(span(rank,"rankNumber"),person,value);
+    if(adventure)row.append(span("★ "+stars,"rankStars"));
     box.append(row);
   }
   const pages=Math.ceil(total/10);
@@ -26684,21 +26739,29 @@ function receiveRanks(m){
   ranks.request="";$("rankRefresh").disabled=false;
   renderRanks(data);
 }
-function showKillTab(on){
-  ranks.board=on?"kill":"hide";
-  $("killList").hidden=!on;
-  $("perfectList").hidden=on;
-  $("killTitle").hidden=!on;
-  $("perfectTitle").hidden=on;
+function selectRankBoard(){
+  const adventure=homeAdventure(),kill=homeBattle();
+  ranks.board=adventure?"adventure":kill?"kill":"hide";
+  ranks.revision="";
+  $("rankTitle").textContent=adventure?"小白大冒險排行榜":"多人累計排行榜";
+  $("perfectTabs").hidden=adventure;
+  $("killTitle").hidden=!kill;
+  $("perfectTitle").hidden=kill||adventure;
+  $("adventureRanks").hidden=!adventure;
+  $("adventureStanding").hidden=true;
+  $("adventureJoinHint").hidden=true;
+  for(const [board,id] of Object.entries(rankLists)){
+    $(id).hidden=board!==ranks.board;
+    $(id).replaceChildren();
+  }
   $("rankPages").hidden=true;
-  $(on?"killList":"perfectList").replaceChildren();
   $("rankStatus").textContent="排行榜載入中…";
   reloadRanks(0);
 }
 $("rankRefresh").onclick=()=>reloadRanks(ranks.page);
 $("rankPrev").onclick=()=>reloadRanks(ranks.page-1);
 $("rankNext").onclick=()=>reloadRanks(ranks.page+1);
-showKillTab(homeBattle());
+selectRankBoard();
 if(window.IntersectionObserver)new IntersectionObserver(([entry])=>{
   ranks.visible=entry.isIntersecting;
   if(ranks.visible)requestRanks();
@@ -31902,7 +31965,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-507）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-508）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -32106,6 +32169,8 @@ const playerBook=(()=>{
     $("recordName").textContent=name;
     $("myStats").replaceChildren();
     $("myBook").open=false;
+    $("clearedDetails").open=false;
+    if(ranks.board==="adventure"&&homeAdventure())selectRankBoard();
     updateRunBadge();
     artChanged();
     queue();
@@ -32114,7 +32179,8 @@ const playerBook=(()=>{
   function openRecords(){
     const adventure=homeAdventure();
     $("hubAdventure").hidden=!adventure;
-    $("myBook").hidden=$("rankPanel").hidden=adventure;
+    $("myBook").hidden=adventure;
+    selectRankBoard();
     $("paintNote").hidden=homeBattle();
     updateRunBadge();
     queue(!adventure&&$("myBook").open);
@@ -38489,7 +38555,7 @@ function mpOnEnd(seekerWon,title,text,leaders){
   $("endWrap").classList.add("hidden"); /* 結算畫面等揭曉拉近＋拍照完才出現，不能先蓋住 */
   var _ww=$("winnerShotWrap"); _ww.hidden=true; if(typeof winnerFxReset==="function")winnerFxReset(_ww); winnerZoom=null;
   // 舊版房主未附名單時，取本機已收到的最後比分。明確傳 null 表示全場零擊殺。
-  if(pcSession&&!mp.soloBattle)showKillTab(homeBattle());
+  if(pcSession&&!mp.soloBattle)selectRankBoard();
   if(duel)showKillAward(leaders===undefined?duelLeaders():leaders);
   var _win=duel?null:mpWinners(seekerWon), _shotMs=duel?0:showWinnerShots(_win.list,_win.perfect);
   const delay=_shotMs?_shotMs+250:700;
@@ -40474,17 +40540,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-507" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-507" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-507" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-507" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-507">
-<link data-boot-src="run-studio.css?v=1219-507">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-507" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-507" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-507" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-508" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-508" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-508" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-508" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-508">
+<link data-boot-src="run-studio.css?v=1219-508">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-508" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-508" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-508" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-507" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-508" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -40493,7 +40559,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-507";
+  var BUILD="1219-508";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

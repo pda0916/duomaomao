@@ -47,6 +47,40 @@ function namedRecords(db,serializeArt){
   const board=db.prepare('SELECT kind,points FROM scores WHERE name=?')
   const names=db.prepare('SELECT name FROM named_progress UNION SELECT id FROM named_totals UNION SELECT name FROM scores ORDER BY 1')
   let revision=0
+  // Build the public totals once from existing saves. Only changed saves
+  // need recounting, and paging never reads drawings or full progress.
+  const adventure=new Map()
+  let ordered=null,adventureRevision=0
+  function updateAdventure(name,data){
+    let count=0,stars=0
+    for(let n=1;n<=20;n++){
+      const stage=data?.[n]
+      if(stage?.won!==true)continue
+      count++
+      if(bounded(stage.stars,120))stars+=stage.stars
+    }
+    const old=adventure.get(name)
+    if(!count||old?.count===count&&old.stars===stars)return
+    adventure.set(name,{name,count,stars})
+    ordered=null
+    adventureRevision++
+  }
+  for(const {name,data} of db.prepare('SELECT name,data FROM named_progress WHERE json_valid(data)').iterate()){
+    if(name&&nickname(name)===name)updateAdventure(name,JSON.parse(data))
+  }
+  function adventurePage(page,viewer){
+    if(!ordered){
+      ordered=[...adventure.values()].sort((a,b)=>b.count-a.count||b.stars-a.stars||
+        (a.name<b.name?-1:a.name>b.name?1:0))
+      for(let i=0;i<ordered.length;i++){
+        const row=ordered[i],prev=ordered[i-1]
+        row.rank=prev&&prev.count===row.count&&prev.stars===row.stars?prev.rank:i+1
+      }
+    }
+    const total=ordered.length,own=adventure.get(nickname(viewer))
+    page=Math.min(page,Math.max(0,Math.ceil(total/10)-1))
+    return {kind:'adventure',page,total,rows:ordered.slice(page*10,page*10+10),me:own?{...own}:null}
+  }
   function attach(owner,name){
     const rows=pending.all(owner)
     if(!rows.length)return
@@ -116,10 +150,16 @@ function namedRecords(db,serializeArt){
       data[n]=result
     }
     const after=JSON.stringify(data)
-    if(after!==before){put.run(name,after);revision++}
+    if(after!==before){
+      put.run(name,after)
+      updateAdventure(name,data)
+      revision++
+    }
     return data
   }
   return {
+    adventurePage,
+    get adventureRevision(){return adventureRevision},
     request(owner,op,slot,art){
       const name=nickname(slot)
       if(!name)return null

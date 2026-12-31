@@ -134,12 +134,19 @@ async function run(){
     assert.equal(await app.innerText('#recordName'),'彩色貓')
     assert.equal(await app.innerText('#hubClears'),'3 / 20 關')
     assert.equal(await app.innerText('#hubStars'),'★ 35')
+    await app.tap('#hubSummary')
     const rows=await app.locator('#clearedCourses li').allInnerTexts()
     assert.equal(rows.length,3)
     assert.match(rows[0],/1-1\s+我家/)
     assert.match(rows[1],/1-3\s+雨林遺跡/)
     assert.match(rows[2],/1-5\s+楊梅夜市/)
     assert.match(rows[2],/舊版 20 星最快 95\.0 秒/)
+    await app.tap('#hubSummary')
+    const showBoard=()=>app.evaluate(()=>$('rankPanel').scrollIntoView({block:'start'}))
+    await showBoard()
+    await wait(app,()=>document.querySelector('#adventureList .isMe .rankStars')?.textContent==='★ 35')
+    assert.match(await app.innerText('#adventureMine'),/第 1 名/)
+    assert(await app.isVisible('#adventureJoinHint'))
     // On a second phone, resume on the last cleared island and jump to the
     // unfinished branch. Never drop the player into a new map from the menu.
     assert.deepEqual(await app.evaluate(()=>{
@@ -156,9 +163,14 @@ async function run(){
     await synced(app)
     await rename(app,'測試')
     assert.equal(await app.innerText('#hubClears'),'0 / 20 關')
+    await showBoard()
+    await wait(app,()=>!$('adventureStanding').hidden&&$('adventureMine').textContent.includes('尚未上榜'))
+    assert.equal(await app.locator('#adventureList .isMe').count(),0)
     assert(await app.evaluate(()=>!runSoloData.read().won&&!playerBook.readSlots()[0]))
     await app.evaluate(()=>runSoloData.save({won:true,stars:5},1))
     await synced(app)
+    await wait(app,()=>$('adventureMine').textContent.includes('第 2 名'))
+    assert(await app.isHidden('#adventureJoinHint'))
     await rename(app,'彩色貓')
     assert.equal(await app.innerText('#hubStars'),'★ 103')
     assert.equal(await app.innerText('#hubClears'),'11 / 20 關')
@@ -182,8 +194,17 @@ async function run(){
     // Opening one destination is not a clear of that destination. A second
     // device must land on its platform, and may finish the other mission.
     await rename(source,'雙任務')
+    await showBoard()
+    await wait(app,()=>document.querySelectorAll('#adventureList .rankRow').length===2)
     await source.evaluate(()=>runSoloData.save({won:true,stars:4,homeRoutes:1,bossDefeated:false}))
     await synced(source)
+    // A clear on the other phone refreshes this board without a manual tap.
+    await wait(app,()=>document.querySelectorAll('#adventureList .rankRow').length===3)
+    assert.deepEqual(await app.locator('#adventureList .rankRow').evaluateAll(list=>list.map(row=>[
+      row.querySelector('.rankName').firstChild.textContent,row.dataset.rank,
+      row.querySelector('.rankValue').textContent,row.querySelector('.rankStars').textContent
+    ])),[['彩色貓','1','11','★ 103'],['測試','2','1','★ 5'],['雙任務','3','1','★ 4']])
+    console.log('PASS signed adventure ranks, own place, nickname switch and live clear from another client')
     await rename(app,'雙任務')
     const routes=page=>page.evaluate(()=>{
       const s=runSoloData,won=s.records()
@@ -208,6 +229,7 @@ async function run(){
       const r=runSoloData.records()[1]
       return [r.stars,r.roam120Best,r.homeRoutes,$('hubStars').textContent]
     }),[120,210.5,3,'★ 120'])
+    await app.tap('#hubSummary')
     assert.match(await app.innerText('#clearedCourses'),/120 星最快 210\.5 秒/)
     assert.match(await app.innerText('#clearedCourses'),/120\/120/)
     console.log('PASS 120-star record shown on a second phone without losing the two exits')

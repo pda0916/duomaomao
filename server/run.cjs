@@ -82,6 +82,11 @@ function openVisits(file){
     ON CONFLICT(kind,name) DO UPDATE SET points=scores.points+excluded.points`)
   // Scores use nicknames. Never assign a shared nickname to a single portrait.
   const rankPlayers=db.prepare('SELECT player FROM visits WHERE name=? LIMIT 2')
+  function rankedPlayer(row){
+    const matches=rankPlayers.all(row.name)
+    const avatar=matches.length===1&&photo(matches[0].player)
+    return avatar?{...row,avatar}:{...row}
+  }
   const countScores=db.prepare('SELECT count(*) AS n FROM scores WHERE kind=?')
   // Use by_score for paging and count only strictly higher scores for tied ranks.
   const getScores=db.prepare(`SELECT name,points AS count,
@@ -162,15 +167,17 @@ function openVisits(file){
         return inserted
       }catch(e){db.exec('ROLLBACK');throw e}
     },
-    scorePage(kind,page=0){
-      if((kind!=='hide'&&kind!=='kill')||!Number.isSafeInteger(page)||page<0)return null
+    scorePage(kind,page=0,viewer){
+      if(!Number.isSafeInteger(page)||page<0)return null
+      if(kind==='adventure'){
+        const board=records.named.adventurePage(page,viewer)
+        board.rows=board.rows.map(rankedPlayer)
+        return board
+      }
+      if(kind!=='hide'&&kind!=='kill')return null
       const total=countScores.get(kind).n
       page=Math.min(page,Math.max(0,Math.ceil(total/10)-1))
-      return {kind,page,total,rows:getScores.all(kind,page*10).map(row=>{
-        const matches=rankPlayers.all(row.name)
-        const avatar=matches.length===1&&photo(matches[0].player)
-        return avatar?{...row,avatar}:{...row}
-      })}
+      return {kind,page,total,rows:getScores.all(kind,page*10).map(rankedPlayer)}
     },
     saveChat(m){
       if(m?.kind!=='msg'||!valid(m.from)||typeof m.id!=='string'||!/^[a-zA-Z0-9_-]{1,110}$/.test(m.id)||
@@ -280,13 +287,16 @@ async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
     const visits=openVisits(testKey?(visitFile||':memory:'):path.join(dir,'players.sqlite'))
     browser.once('disconnected',()=>visits.close())
     await page.exposeBinding('privateProfile',({frame},token,op,slot,art)=>{
-      if(frame===page.mainFrame())return visits.profile(token,op,slot,art)
+      if(frame!==page.mainFrame())return
+      const before=visits.named.adventureRevision
+      const result=visits.profile(token,op,slot,art)
+      return {result,adventureChanged:before!==visits.named.adventureRevision}
     })
     await page.exposeBinding('recordScores',({frame},round,rows,detail)=>{
       if(frame===page.mainFrame())return visits.recordScores(round,rows,detail)
     })
-    await page.exposeBinding('scorePage',({frame},kind,n)=>{
-      if(frame===page.mainFrame())return visits.scorePage(kind,n)
+    await page.exposeBinding('scorePage',({frame},kind,n,viewer)=>{
+      if(frame===page.mainFrame())return visits.scorePage(kind,n,viewer)
     })
     await page.exposeBinding('saveChat',({frame},message)=>{
       if(frame===page.mainFrame())return visits.saveChat(message)

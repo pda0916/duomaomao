@@ -135,12 +135,13 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
   }
   async function ranks(m,now){
     const {board,page,request}=m;
-    if(rankBudget<=0||!["hide","kill"].includes(board)||!Number.isSafeInteger(page)||page<0||page>1000000||
+    if(rankBudget<=0||!["hide","kill","adventure"].includes(board)||!Number.isSafeInteger(page)||page<0||page>1000000||
        typeof request!=="string"||!/^[a-f0-9]{32}$/.test(request))return;
     const token="rank:"+m.from+":"+request;
     if(recent.has(token))return;
     recent.set(token,now);rankBudget--;
-    const result=await window.scorePage(board,page);
+    const viewer=board==="adventure"&&typeof m.name==="string"&&m.name.length<=12?m.name:"";
+    const result=await window.scorePage(board,page,viewer);
     if(result)await signed("text/"+m.from,JSON.stringify({kind:"rankPage",request,result}));
   }
   async function finishScores(code,m){
@@ -420,12 +421,18 @@ window.startDesk=async function(identity,brokers,limit,presenceTopic){
     c.relay(JSON.stringify({resumed:true}));
     room.api.resume(id);offerDirect(c,Date.now());
   }
-  let profileBudget=12;
+  let profileBudget=12,adventureNotice;
   async function profileRequest(c,req){
     if(c.profileUsed||profileBudget<=0)return;
     c.profileUsed=true;profileBudget--;
     try{
-      const result=await window.privateProfile(req.token,req.op,req.slot,req.art);
+      const {result,adventureChanged}=await window.privateProfile(req.token,req.op,req.slot,req.art);
+      // Coalesce concurrent clears. Only the board revision is public.
+      if(adventureChanged&&!adventureNotice)adventureNotice=setTimeout(()=>{
+        adventureNotice=null;
+        signed("text/all",JSON.stringify({kind:"rankChanged",board:"adventure",revision:A.random()}))
+          .catch(()=>console.error("rank notification unavailable"));
+      },500);
       if(!c.closed)c.relay(JSON.stringify({profileResult:result}));
     }finally{setTimeout(()=>{if(!c.room)detach(c,false)},2500)}
   }

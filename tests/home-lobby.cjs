@@ -156,12 +156,74 @@ await p.evaluate(()=>{
 await game('adventure')
 assert.equal(await p.getAttribute('.homeGrid','data-view'),'3')
 assert(await p.isVisible('#hubAdventure'))
-assert(!await p.isVisible('#rankPanel'))
+assert(await p.isVisible('#rankPanel'))
+assert.equal(await p.innerText('#rankTitle'),'小白大冒險排行榜')
+assert.equal(await p.evaluate(()=>ranks.board),'adventure')
+assert(!await p.isVisible('#clearedCourses'))
+await p.tap('#clearedDetails summary')
+assert(await p.isVisible('#clearedCourses'))
 assert.equal(await p.locator('#clearedCourses li').count(),3)
 assert.equal(await p.innerText('#hubStars'),'★ 25')
+await p.tap('#clearedDetails summary')
 await checkPresence()
 await shot('hub-adventure')
+// Use the real refresh, page and reply handlers without opening a connection.
+const me={rank:11,name:'小白',count:3,stars:25}
+const leaders=['十二個字的暱稱也要看得清','湯圓','小傑','阿明','小藍','咪咪','糯米','彩色貓','小宇','跳跳']
+  .map((name,i)=>({name,rank:i+1,count:20-i,stars:2400-i*120}))
+const rankReply=async(button,page,rows,total)=>{
+  const sent=await p.evaluate(({button,page,rows,total,me})=>{
+    const old=[window.Arena,pcInbox,mpChatAnyReady,mpChatPublish]
+    let message
+    try{
+      window.Arena??={root:'fixture/',random:()=>crypto.randomUUID().replaceAll('-','')}
+      pcInbox='fixture/inbox'
+      mpChatAnyReady=()=>true
+      mpChatPublish=m=>{message=m;return 1}
+      ranks.visible=true
+      $(button).click()
+      if(message)receiveRanks({kind:'rankPage',request:message.request,
+        result:{kind:'adventure',page,total,rows,me}})
+      return message
+    }finally{[window.Arena,pcInbox,mpChatAnyReady,mpChatPublish]=old}
+  },{button,page,rows,total,me:total?me:null})
+  assert.deepEqual([sent.kind,sent.board,sent.name,sent.page],['rankReq','adventure',me.name,page])
+  return sent.request
+}
+const firstRequest=await rankReply('rankRefresh',0,leaders,11)
+const adventurers=p.locator('#adventureList .rankRow')
+assert.equal(await adventurers.count(),10)
+assert.match(await adventurers.first().textContent(),/十二個字的暱稱也要看得清/)
+assert.match(await adventurers.first().locator('.rankValue').textContent(),/20/)
+assert.match(await adventurers.first().locator('.rankStars').textContent(),/2,?400/)
+assert.match(await p.innerText('#adventureMine'),/第\s*11\s*名/)
+assert(await p.isDisabled('#rankPrev'))
+for(const [width,height] of [[320,510],[390,675]]){
+  await p.setViewportSize({width,height})
+  await p.evaluate(()=>$('rankPanel').scrollIntoView({block:'start'}))
+  assert(await p.locator('#rankPanel,.rankHead,#adventureList .rankRow').evaluateAll(
+    els=>els.every(el=>el.scrollWidth<=el.clientWidth+1)))
+  await shot('ranks-adventure-'+width)
+}
+await rankReply('rankNext',1,[me],11)
+await p.evaluate(request=>receiveRanks({kind:'rankPage',request,
+  result:{kind:'adventure',page:0,total:0,rows:[],me:null}}),firstRequest)
+assert.equal(await adventurers.count(),1)
+assert.match(await p.textContent('#adventureList .isMe'),/小白.*3.*25/)
+assert.equal(await p.innerText('#rankPage'),'2 / 2')
+assert(await p.isDisabled('#rankNext'))
+await p.evaluate(()=>$('perfectSection').scrollIntoView({block:'start'}))
+await shot('ranks-adventure-mine')
+await rankReply('rankPrev',0,[],0)
+assert.equal(await adventurers.count(),0)
+assert(!await p.isVisible('#rankPages'))
+assert.match(await p.innerText('#adventureMine'),/尚未上榜/)
+await shot('ranks-adventure-empty')
 await game('hide')
+assert(!await p.isVisible('#adventureMine'))
+assert(!await p.isVisible('#adventureList'))
+assert.equal(await p.evaluate(()=>ranks.board),'hide')
+assert.equal(await p.innerText('#rankTitle'),'多人累計排行榜')
 await p.evaluate(()=>{
   renderRanks({kind:'hide',page:0,total:4,rows:['小白','湯圓','小傑','阿明'].map((name,i)=>({name,rank:i+1,count:30-i*6}))})
   $('rankPanel').scrollIntoView({block:'start'})
@@ -173,6 +235,6 @@ await p.waitForSelector('#bootCover',{state:'detached',timeout:12000})
 assert.equal(await p.getAttribute('#gameShelf [data-game=battle]','aria-pressed'),'true')
 await checkHub(true)
 assert.deepEqual(errors,[])
-console.log('PASS compact lobby, map thumbnail, room counts, join, rejoin, bot seats, spectate, full, expiry, random map')
+console.log('PASS compact lobby, map thumbnail, rooms, game switches, adventure ranks, paging and personal clears')
 }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
