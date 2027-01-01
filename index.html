@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-531" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-532" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-531">
+<meta name="build-version" content="1219-532">
 <meta name="description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -637,7 +637,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-531","GameAssets");
+      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-532","GameAssets");
       progress(0,GameAssets.essentialBytes,"check");
       if(!await GameAssets.prepareShell(progress)){problem(false);return}
       progress(GameAssets.essentialBytes,GameAssets.essentialBytes,"start");
@@ -652,7 +652,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-531").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-532").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1812,7 +1812,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>房間連線尚未就緒，請確認網路後重試。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-531</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-532</p>
 
       </section><input type="hidden" id="soloSize" value="3"></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖 <small id="mapTotal"></small></h2>
@@ -2269,7 +2269,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 </dialog>
 <dialog id="runPicker" aria-labelledby="runPickerTitle">
   <header><h2 id="runPickerTitle">單人選關</h2><span id="runClearCount"></span><button type="button" id="runCancel" aria-label="關閉">×</button></header>
-  <p id="runTreeHint">點地圖直接挑戰，或從我家一路闖關。<br>本次成績只留在這個頁面，重新整理後歸零。</p>
+  <p id="runTreeHint">點地圖直接挑戰，或從我家一路闖關。<br>進度與夥伴跟著暱稱儲存。</p>
   <div id="runCourseList" role="region" aria-label="關卡清單" tabindex="0">
   <button type="button" id="runLoop" hidden></button>
   <button type="button" class="runChoice" id="runHome">
@@ -23337,7 +23337,7 @@ function createGameNarrator(audible,cancelScheduled){
   }
   async function play(cue){
     current=cue;
-    const ctx=audioCtx,pack=window.GameAssets.narration;
+    const ctx=audioCtx,pack=cue.pack||window.GameAssets.narration;
     try{
       const alt=cue.id+"Fun",hasAlt=!!pack.clips[alt];
       const fun=hasAlt&&!playedFun.has(cue.id);
@@ -24483,7 +24483,7 @@ const MenuNarration=(()=>{
   const tabs=["menuMulti","menuSolo","menuMaps","menuRecords"];
   const heroes=["menuWhite","menuCat","menuJump","menuStar"];
   const buttons={
-    xbBattle:"menuBattle",xbHide:"menuHide",xbStage:"menuRun",xbLevels:"menuRoute",xbMissions:"menuBook",xbRecords:"menuRecords",
+    xbBattle:"menuBattle",xbHide:"menuHide",xbLevels:"menuRoute",xbMissions:"menuBook",xbRecords:"menuRecords",
     mpCreate:"menuCreate",mpRefreshRooms:"menuRefresh",
     mpStart:"menuStart",mpLeave:"menuLeave",
     mpAvatarBtn:"menuAvatar",mpAvatarRemove:"menuClearAvatar",
@@ -26040,8 +26040,9 @@ const runSoloData=(()=>{
   }
   function remember(n,carry){
     if(!canPlay(n))return;
-    const change={focus:n,crossing:null};
-    if(carry)change.branchStock={...read().branchStock,[n]:carry};
+    // A retry may carry only lives. Fill in the same defaults as a fresh course.
+    const entry=carry?{lives:startingLives,credit:0,score:0,ammo:0,...carry}:null;
+    const change={started:true,focus:n,crossing:null,branchStock:{[n]:entry}};
     return save(change,1,false);
   }
   function normalizeName(value){
@@ -26065,10 +26066,116 @@ const runSoloData=(()=>{
     legacy=localStorage.getItem("dm.bindOld.1")||"";
   }catch{}
   const session=new Map();
+  const kinds=["snow","boo","bolt","drake"];
+  const key=()=>"dm.campaign.1."+name;
+  let ownerId=0,version=0,dirty=false,synced=false,stamp=0,pending=null,timer;
+  function hasAlly(kind){return !!read().allies?.includes(kind)}
+  function recruit(kind){
+    if(!kinds.includes(kind)||hasAlly(kind))return false;
+    return save({started:true,allies:[...read().allies||[],kind]},1,false);
+  }
+  // Keep campaign records separate from retired courses and never send avatar data.
+  function snapshot(){
+    const {started,n,entry,junction}=progress();
+    const wins={};
+    for(const [i,r] of session)if(r.won){
+      const row=wins[i]={won:true,stars:r.stars,seconds:Math.max(.001,r.seconds),
+        treasure:!!r.treasure,bossDefeated:!!r.bossDefeated};
+      if(i===1&&r.homeRoutes)row.homeRoutes=r.homeRoutes;
+      if(r.roam120Best)row.roam120Best=r.roam120Best;
+    }
+    return {started,focus:n,carry:entry,crossing:!!junction,allies:kinds.filter(hasAlly),records:wins};
+  }
+  function cache(){
+    if(!name)return;
+    try{localStorage.setItem(key(),JSON.stringify({version,dirty,...snapshot()}))}catch{}
+  }
+  function restore(data){
+    if(!canPlay(data?.focus)||!Number.isSafeInteger(data.version)||data.version<0||
+       !Array.isArray(data.allies)||!data.records)return false;
+    const n=data.focus,carry=data.carry||null;
+    session.clear();
+    for(let i=1;i<=last;i++){
+      const r=data.records[i];
+      if(r?.won)session.set(i,r);
+    }
+    session.set(1,{...read(),started:!!data.started,focus:n,allies:kinds.filter(k=>data.allies.includes(k)),
+      branchStock:{[n]:carry},crossing:data.crossing&&read(n).won?{from:n,carry}:null});
+    version=data.version;
+    return true;
+  }
+  function schedule(ms){
+    clearTimeout(timer);
+    if(name)timer=setTimeout(()=>sync(),ms);
+  }
+  async function sync(){
+    if(!name||!assetBoot.ready||document.hidden||G.multi||!navigator.onLine)return;
+    if(pending)return pending;
+    const owner=ownerId;
+    pending=(async()=>{
+      // A save may overtake a read or a previous save. Only acknowledge the exact
+      // snapshot sent. A conflicting device keeps its cursor, benefits union on the server.
+      for(let attempt=0;attempt<3;attempt++){
+        const sent=stamp,write=dirty?{expect:version,update:snapshot()}:null;
+        const result=await playerBook.campaign(name,write);
+        if(owner!==ownerId)return;
+        if(result.name!==name||!result.campaign)throw Error("campaign");
+        const remote=result.campaign;
+        if(sent!==stamp){
+          if(write&&!result.conflict)version=remote.version;
+          cache();
+          continue;
+        }
+        if(result.conflict){
+          const local=snapshot();
+          if(!restore(remote))throw Error("conflict");
+          if(!remote.started)restore({...local,version:remote.version});
+          else{
+            const all=new Set([...read().allies,...local.allies]);
+            session.set(1,{...read(),allies:[...all]});
+            for(const [id,r] of Object.entries(local.records)){
+              const old=read(+id);
+              const full=Math.min(old.roam120Best||Infinity,r.roam120Best||Infinity);
+              session.set(+id,{...old,...r,stars:Math.max(old.stars||0,r.stars),seconds:Math.min(old.seconds||Infinity,r.seconds),
+                bossDefeated:old.bossDefeated||r.bossDefeated,treasure:old.treasure||r.treasure,
+                homeRoutes:old.homeRoutes|r.homeRoutes,roam120Best:Number.isFinite(full)?full:undefined});
+            }
+          }
+          cache();
+          continue;
+        }
+        if(remote.version<version||!restore(remote))throw Error("old campaign");
+        dirty=false;synced=true;
+        cache();
+        if(G.phase==="menu"){
+          updateRunBadge();
+          document.dispatchEvent(new Event("runprogresschange"));
+        }
+        return;
+      }
+    })().catch(()=>{}).finally(()=>{
+      if(owner===ownerId){
+        pending=null;
+        if(dirty||!synced)schedule(30000);
+      }
+    });
+    return pending;
+  }
+  async function ready(){
+    if(!name||synced||dirty||!navigator.onLine)return;
+    await Promise.race([sync(),new Promise(resolve=>setTimeout(resolve,4500))]);
+  }
   function setName(next){
     const normalized=normalizeName(next);
-    if(name!==normalized)session.clear();
-    name=normalized;
+    if(!ownerId||name!==normalized){
+      ownerId++;name=normalized;
+      session.clear();version=stamp=0;dirty=synced=false;pending=null;
+      if(name)try{
+        const data=JSON.parse(localStorage.getItem(key()));
+        if(restore(data))dirty=!!data.dirty;
+      }catch{}
+      schedule(100);
+    }
     if(!owner&&name&&!(unclaimed&&isGeneratedNickname(name)&&savedNickname()!==name)){
       try{
         owner=localStorage.getItem(ownerKey)||name;
@@ -26079,12 +26186,17 @@ const runSoloData=(()=>{
   }
   setName(name);
   const suffix=()=>owner===name?"":".name."+name;
-  // A route and its rewards last only for this page. Never load old saves,
-  // submit a score or write a per-frame trail to device storage.
+  assetBoot.whenReady(()=>schedule(100));
+  window.addEventListener("online",()=>schedule(100));
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(dirty||G.phase==="menu"))schedule(100)});
   function read(number=1){return session.get(number)||{}}
   function save(change,number=1,notify=true){
     if(!canPlay(number))return false;
     session.set(number,{...read(number),...change});
+    if(name&&read().started){
+      stamp++;dirty=true;synced=false;
+      cache();schedule(100);
+    }
     if(notify&&(change.won||change.bossDefeated===true))document.dispatchEvent(new Event("runrecord"));
     return true;
   }
@@ -26098,11 +26210,11 @@ const runSoloData=(()=>{
     const cleared=Object.keys(records()).length;
     const n=canPlay(best.focus)?best.focus:1;
     const junction=best.crossing?.from===n?best.crossing:null;
-    return {n,cleared,junction,entry:junction?.carry??continuation(n,best),loop:cleared===last};
+    return {started:!!best.started,synced,n,cleared,junction,entry:junction?.carry??continuation(n,best),loop:cleared===last&&n===last};
   }
   function thumb(n){return stationMaps[courses[n][0]].thumb}
   return {courses,last,total,startingLives,read,save,continuation,progress,thumb,records,normalizeName,setName,suffix,legacy,
-    tree,parents,treeRows,canPlay,exits,remember,
+    tree,parents,treeRows,canPlay,exits,remember,hasAlly,recruit,ready,
     homeRoutes,OFFICE,RAIN,BOTH,get name(){return name}};
 })();
 // Both studios use the same palette, tool icons and locally drawn stickers.
@@ -27165,7 +27277,7 @@ function updateCourseRecords(won,clears,stars,last,total){
   $("hubGoal").textContent="/ "+last*total;
   $("hubClearBar").style.setProperty("--score",scoreFraction(clears,last));
   $("hubStarBar").style.setProperty("--score",scoreFraction(stars,last*total));
-  scoreLabel($("hubSummary"),"本次冒險，已過 "+clears+" / "+last+" 關，"+stars+" 顆星，展開或收合關卡");
+  scoreLabel($("hubSummary"),"冒險紀錄，已過 "+clears+" / "+last+" 關，"+stars+" 顆星，展開或收合關卡");
   const list=$("clearedCourses");
   // Do not decode a grid of thumbnails on startup or on every pickup.
   if(!$("clearedDetails").open||$("hubAdventure").hidden)return;
@@ -27230,7 +27342,7 @@ function updateRunBadge(){
   $("runFirstMap").removeAttribute("aria-controls");
   $("runSolo").textContent=atGate?"跳台選路":loop?"再度出發":n===1?"從我家出發":"挑戰 "+runCode(n);
   $("runCheckpoint").textContent=atGate?"選路":loop?"全破":n===1?"起點":"挑戰";
-  $("runMissionHint").textContent="可直接點選任一關。重新整理後，本次進度與道具會清空。";
+  $("runMissionHint").textContent="可直接點選任一關，下次會從上次關卡或選路平台接續。";
   $("runFirstStats").textContent=window.RunMissions?.info(n)?.brief||runPatrolLabel(n);
   if(atGate){
     const paths=runSoloData.exits(n,won);
@@ -27246,7 +27358,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-531";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-532";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -27281,7 +27393,10 @@ async function openAdventure(action,course){
     const scripts=[runScript("home-run-art",window.HomeRunArt),runScript("home-run",window.HomeRun),
       runScript("run-cast",window.RunCast),runScript("run-events",window.RunEvents),
       runScript("run-missions",window.RunMissions)];
+    const owner=runSoloData.name;
+    if(action!=="trial")scripts.push(runSoloData.ready());
     await Promise.all(scripts);
+    if(owner!==runSoloData.name)return;
     if(seq!==openingLevel||G.phase!=="menu"||mp.roomCode||pcSession)return;
     if(document.hidden)return;
     $("runStatus").textContent="";
@@ -31378,8 +31493,9 @@ var mpLobbyPaused=false,mpLobbyTimer=0,mpPlayingName="";
 var mpLobbyActive=false;
 // 建立連線時只收房間公告，不在背景載入聊天、排行榜及玩家名單。
 var recordDirectory=false;
+var campaignRequests=0;
 function recordIdle(){return !document.hidden&&!G.multi&&mpLobbyActive&&G.phase==="menu"}
-function mpNeedsDirectory(){return !!window.siegeConnecting||!!pcSession&&!pcSession.link||recordDirectory&&recordIdle()}
+function mpNeedsDirectory(){return campaignRequests>0||!!window.siegeConnecting||!!pcSession&&!pcSession.link||recordDirectory&&recordIdle()}
 function mpSyncLobbyFeeds(){
   for(const ws of Object.values(mpDiscSockets)){
     if(ws?._mpReady&&ws.readyState===1)mpLobbySubscribe(ws);
@@ -31458,12 +31574,12 @@ function mpSetMenuHidden(hidden){
 }
 var discoveryWaiting=false;
 function mpStartDiscovery(){
-  if(!assetBoot.ready||homeAdventure()&&!mpLobbyActive&&!pcSession&&!mp.roomCode)return;
+  if(!assetBoot.ready||homeAdventure()&&!mpLobbyActive&&!pcSession&&!mp.roomCode&&!campaignRequests)return;
   if(!pcInbox){discoveryWaiting=true;return}
   MP_BROKERS.forEach(function(url,idx){ mpDiscConnect(url,idx); });
 }
 function mpDiscConnect(url,idx){
-  if(homeAdventure()&&!mpLobbyActive&&!pcSession&&!mp.roomCode)return;
+  if(homeAdventure()&&!mpLobbyActive&&!pcSession&&!mp.roomCode&&!campaignRequests)return;
   if(mpDiscSockets[idx]?.readyState<=1)return;
   var ws;
   try{ ws=new WebSocket(url,"mqtt"); }catch(e){ setTimeout(function(){mpDiscConnect(url,idx);},5000); return; }
@@ -31875,6 +31991,7 @@ async function syncLobbyPortrait(){
     lobbyPortrait.sent=pcDirectory.pub;
 }
 function mpChatPublishPresence(via){
+  if(!mpLobbyActive&&homeAdventure()&&!G.multi&&!pcSession&&!mp.roomCode)return;
   const name=mpLobbyPaused?mpPlayingName:mpName();
   if(name)mpChatPublish({kind:"presence",from:mpChatId,ts:Date.now(),name},null,via);
   if(mpLobbyActive)mpChatUpdateState();
@@ -32621,7 +32738,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-531）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-532）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -32644,12 +32761,35 @@ const playerBook=(()=>{
     }catch{return ""}
     return secret;
   }
-  const active=()=>mpLobbyActive&&!G.multi&&!pcSession?.prep&&pcDirectory&&Date.now()-pcDirectory.at<11000;
+  const active=op=>(op==="campaign"?campaignRequests>0:mpLobbyActive)&&!G.multi&&!pcSession?.prep&&pcDirectory&&Date.now()-pcDirectory.at<11000;
+  async function campaign(name,write){
+    const rev=revision;
+    campaignRequests++;
+    try{
+      mpStartDiscovery();mpSyncLobbyFeeds();
+      const until=Date.now()+6000;
+      while(!active("campaign")||!pcReadySocket({})){
+        if(Date.now()>until||document.hidden||G.multi||revision!==rev)throw Error("offline");
+        if(pcInbox&&!Object.values(mpDiscSockets).some(ws=>ws.readyState<=1))throw Error("unreachable");
+        await new Promise(resolve=>setTimeout(resolve,100));
+      }
+      if(revision!==rev||name!==runSoloData.name)throw Error("changed");
+      return await request("campaign",name,write);
+    }finally{
+      campaignRequests--;mpSyncLobbyFeeds();
+      if(!campaignRequests&&homeAdventure()&&!mpLobbyActive&&!mpNeedsDirectory()&&!pcSession&&!mp.roomCode&&!requests.size){
+        for(const ws of Object.values(mpDiscSockets)){
+          ws._refreshClose=true;
+          try{ws.close()}catch{}
+        }
+      }
+    }
+  }
   async function request(op,slot,art,credential=token()){
-    if(!active()||!credential)throw Error("offline");
+    if(!active(op)||!credential)throw Error("offline");
     const version=revision;
     const info=pcDirectory,local=await Arena.keys(),key=await Arena.derive(local,info.pub);
-    if(!active()||version!==revision)throw Error("paused");
+    if(!active(op)||version!==revision)throw Error("paused");
     const id=pcInbox.slice(-33,-1)+"/"+Arena.random(),topic=Arena.root+"out/"+id;
     return new Promise((resolve,reject)=>{
       const finish=(result,received=false)=>{
@@ -32660,7 +32800,7 @@ const playerBook=(()=>{
       let sent=false;
       const link=new Arena.Link(false,id,key,bytes=>{
         const ws=pcReadySocket({link});
-        if(version===revision&&active()&&ws)Arena.publish(ws,Arena.root+"in/"+id,bytes);
+        if(version===revision&&active(op)&&ws)Arena.publish(ws,Arena.root+"in/"+id,bytes);
       },data=>{
         const m=JSON.parse(data);
         if(m.challenge&&!sent){
@@ -32978,7 +33118,7 @@ const playerBook=(()=>{
     if(e.key===tokenKey&&e.newValue!==secret)setName(runSoloData.name,true);
     if(heroes.some(i=>e.key===heroKey(i)))artChanged();
   });
-  return {token,sync,toggle,onLobby,setName,openRecords,readSlots,readHeroArt,saveHeroArt,refreshHeroArt,
+  return {token,campaign,sync,toggle,onLobby,setName,openRecords,readSlots,readHeroArt,saveHeroArt,refreshHeroArt,
     receive:(topic,data,ws)=>requests.get(topic)?.receive(data,ws)};
 })();
 
@@ -41215,17 +41355,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-531" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-531" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-531" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-531" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-531">
-<link data-boot-src="run-studio.css?v=1219-531">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-531" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-531" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-531" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-532" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-532" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-532" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-532" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-532">
+<link data-boot-src="run-studio.css?v=1219-532">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-532" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-532" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-532" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-531" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-532" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -41234,7 +41374,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-531";
+  var BUILD="1219-532";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

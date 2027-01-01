@@ -38,7 +38,19 @@ async function run(){
         }
       }
       window.sockets=[]
-      window.WebSocket=class{constructor(url){sockets.push(url);this.readyState=3}close(){}}
+      window.traffic=[]
+      window.WebSocket=class{
+        constructor(url){
+          sockets.push(url)
+          this.readyState=1
+          // Acknowledge MQTT connection only. The directory never replies.
+          queueMicrotask(()=>{this.onopen();this.onmessage({data:new Uint8Array([32,2,0,0])})})
+        }
+        send(packet){
+          if([3,8].includes(packet[0]>>4))traffic.push(new TextDecoder().decode(packet))
+        }
+        close(){this.readyState=3;this.onclose?.()}
+      }
       window.NoGpu=class{
         constructor(){this.shadowMap={};this.domElement=document.createElement('canvas')}
         setSize(w,h){this.domElement.width=w;this.domElement.height=h}
@@ -49,13 +61,22 @@ async function run(){
       const frame=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=f=>f.name==='animate'?0:frame(f)
     })
-    async function fresh(){
+    async function solo(){
       await page.locator('#xbPlay').waitFor()
       assert(await page.evaluate(()=>!!window.Arena&&!!pcInbox&&!mpLobbyActive&&!window.RunCrew&&!window.RunLink))
-      assert.equal(await page.locator('#xbCoop,#runOnline,#runCreate').count(),0)
+      assert.equal(await page.locator('#xbStage,#xbCoop,#runOnline,#runCreate').count(),0)
+      await page.waitForFunction(()=>traffic.some(p=>p.includes(mpLobbyTopic())))
+      assert(await page.evaluate(()=>sockets.every(url=>MP_BROKERS.includes(url))&&traffic.some(p=>p.includes(pcInbox+'+'))))
+      assert(await page.evaluate(()=>!pcSession&&!mp.roomCode&&!Object.keys(mpRooms).length&&!chatHistory.request&&
+        traffic.every(p=>!p.includes(mpChatTopic())&&!p.includes(Arena.root+'text/')&&!p.includes(Arena.root+'post'))))
+      assert.deepEqual(await page.evaluate(()=>saveAccess),[])
+    }
+    async function fresh(){
+      await solo()
+      assert.equal(await page.innerText('#xbPlay'),'開始冒險')
       assert.deepEqual(await page.evaluate(()=>runSoloData.records()),{})
       assert.equal(await page.evaluate(()=>runSoloData.progress().n),1)
-      assert.deepEqual(await page.evaluate(()=>[sockets,saveAccess]),[[],[]])
+      assert.equal(await page.evaluate(()=>runSoloData.hasAlly('snow')),false)
     }
     await page.goto(base+'?run=2468.1234567890abcdef',{timeout:120000})
     await fresh()
@@ -72,27 +93,56 @@ async function run(){
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
     await page.waitForFunction(()=>document.getElementById('xbQuestList').scrollTop>0)
     await cdp.detach()
+    // Wait for inertial scrolling to settle so a tap isn't consumed braking it.
+    await page.locator('#xbQuestList').evaluate(element=>new Promise(resolve=>{
+      let y=element.scrollTop,still=0
+      function check(){
+        still=y===element.scrollTop?still+1:0
+        y=element.scrollTop
+        if(still>5)resolve()
+        else requestAnimationFrame(check)
+      }
+      requestAnimationFrame(check)
+    }))
     await page.tap('#xbQuestClose')
+    await page.locator('#xbQuestBook').waitFor({state:'hidden'})
     await page.tap('#xbLevels')
     await page.locator('#runPicker[open]').waitFor()
     assert.equal(await page.locator('#runPicker button[data-course]:enabled').count(),20)
     await page.tap('#runCancel')
     await fresh()
     await page.evaluate(()=>{
-      runSoloData.save({won:true,stars:28,homeRoutes:runSoloData.BOTH},1)
+      runSoloData.recruit('snow')
+      runSoloData.save({won:true,stars:28,seconds:55,homeRoutes:runSoloData.BOTH},1)
       runSoloData.remember(2,null)
     })
     assert.equal(await page.evaluate(()=>runSoloData.progress().n),2)
-    assert.deepEqual(await page.evaluate(()=>[sockets,saveAccess]),[[],[]])
+    await solo()
     await page.reload({timeout:120000})
+    async function resumed(){
+      await solo()
+      assert.match(await page.innerText('#xbPlay'),/繼續冒險\s*1-2\s*辦公室/)
+      assert.deepEqual(await page.evaluate(()=>[runSoloData.progress().n,runSoloData.records()[1].stars,runSoloData.hasAlly('snow')]),[2,28,true])
+    }
+    async function rename(name){
+      await page.tap('#xbProfile')
+      await page.fill('#xbName',name)
+      await page.tap('#xbSaveName')
+      await page.tap('#xbIdentityBack')
+      assert.equal(await page.innerText('#xbNickname'),name)
+    }
+    await resumed()
+    await rename('新玩家')
     await fresh()
+    await rename('小白')
+    await resumed()
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.tree1.1')).stars),100)
     // Positive control. The same instrumented browser can still open a lobby.
     await page.tap('#xbRecords')
-    await page.waitForFunction(()=>mpLobbyActive&&sockets.length>0)
+    await page.waitForFunction(()=>mpLobbyActive&&traffic.some(p=>p.includes(mpChatTopic())))
     assert.equal(await page.locator('#xbBoards button').count(),2)
     assert.deepEqual(errors,[])
-    console.log('PASS Adventure ignores old invites and saves, all stages accessible, reload resets progress, only classic lobby connects')
+    console.log('PASS retired invites and saves ignored, all stages accessible, progress by nickname, solo directory without lobby chat')
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

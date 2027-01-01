@@ -105,7 +105,7 @@ function records(db,key){
       const raw=profile(token)
       if(!raw)return op==='claim'?{error:'invalid'}:null
       const id=owner(raw)
-      if(op==='progress'||op==='heroArt'||op==='heroSave'||(op==='stats'&&slot!==undefined))
+      if(op==='campaign'||op==='progress'||op==='heroArt'||op==='heroSave'||(op==='stats'&&slot!==undefined))
         return named.request(id,op,slot,art)
       if(op==='issue')return issue(id,slot)
       if(op==='claim')return claim(token,raw,id,slot,art)

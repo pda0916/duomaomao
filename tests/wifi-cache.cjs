@@ -206,6 +206,8 @@ async function main() {
       await tab.waitForFunction(()=>window.GameAssets?.backgroundReady,null,{timeout:90000});
       if (!new URL(tab.url()).searchParams.has("roam")) {
         await tab.waitForSelector("#xiaobaiHome #xbPlay", {state:"visible",timeout:10000});
+        assert.equal(await tab.locator("#xbStage").count(),0);
+        assert.equal(await tab.innerText("#xbPlay"),"開始冒險");
         assert(await tab.isHidden("#gameShelf"),"離線時應顯示新版首頁");
       }
       assert.deepEqual(errors, []);
@@ -406,17 +408,25 @@ async function main() {
     await expectVoice('#mapChips [data-map="office2"]',"menuMap_office2");
     await checkRoomLobby();
     // First “小白大冒險，全力衝刺吧！”, then “小白，跳起來收集星星！”.
-    const adventure="#xbStage svg:first-child",beforeRun=await fresh.evaluate(()=>voiceLog.started.length);
-    await launch(adventure,"menuRunFun");
-    // The card closes on entry. Repeat the same cue while it is still playing
-    // without hitting Back, which intentionally stops the current line.
+    // The new Play button starts a run directly. Use the fallback game shelf
+    // to exercise both menu cues and the solo character picker.
+    const beforeRun=await fresh.evaluate(()=>{
+      $("adventureEntry").click();
+      return voiceLog.started.length;
+    });
+    const announceAdventure=async n=>{
+      await fresh.evaluate(()=>MenuNarration.explain($("adventureEntry")));
+      await fresh.waitForFunction(n=>voiceLog.started.length===n,beforeRun+n,{timeout:7000});
+    };
+    await announceAdventure(1);
+    // A duplicate request must not interrupt the line currently playing.
     assert.equal(await fresh.evaluate(()=>{
-      MenuNarration.explain($("xbStage"));
+      MenuNarration.explain($("adventureEntry"));
       return voiceLog.active();
     }),1);
-    for(const id of ["menuRun","menuRunFun"]){
+    for(const n of [2,3]){
       await fresh.waitForFunction(()=>voiceLog.active()===0,null,{timeout:7000});
-      await launch(adventure,id);
+      await announceAdventure(n);
     }
     assert.deepEqual(await fresh.evaluate(n=>voiceLog.started.slice(n),beforeRun),["menuRunFun","menuRun","menuRunFun"]);
     // Only Adventure's progress screen has a solo tab. Separate the two
@@ -609,14 +619,29 @@ async function main() {
     await fresh.tap("#rsSave");
     await fresh.waitForFunction(()=>window.HomeRun?.exploring&&audioCtx?.state==="running");
     const played=await fresh.evaluate(async()=>{
-      const ctx=audioCtx,decode=ctx.decodeAudioData.bind(ctx),decoded=new WeakSet();
+      const ctx=audioCtx,decode=ctx.decodeAudioData.bind(ctx),decoded=new WeakMap();
       const started=[],stopped=[],times=[];
       const original=AudioBufferSourceNode.prototype.start;
       const stop=AudioBufferSourceNode.prototype.stop;
-      const sizes=new Set(Object.values(GameAssets.narration.clips).map(x=>x[1]));
+      // Track both offline voice packs by clip offset. Other sound effects can
+      // share the same byte length, so count only the actual narration buffers.
+      const packs=[GameAssets.narration,GameAssets.missionVoice];
+      for(const {audio,clips} of packs){
+        const names=new Map(Object.entries(clips).map(([key,[offset]])=>[offset,key]));
+        audio.slice=function(start,...args){
+          const part=Blob.prototype.slice.call(this,start,...args);
+          part.arrayBuffer=async function(){
+            const bytes=await Blob.prototype.arrayBuffer.call(this);
+            decoded.set(bytes,names.get(start));
+            return bytes;
+          };
+          return part;
+        };
+      }
       ctx.decodeAudioData=function(bytes,...rest){
-        if(!sizes.has(bytes.byteLength))return decode(bytes,...rest);
-        return decode(bytes,...rest).then(buffer=>{decoded.add(buffer);return buffer});
+        const id=decoded.get(bytes);
+        if(!id)return decode(bytes,...rest);
+        return decode(bytes,...rest).then(buffer=>{decoded.set(buffer,id);return buffer});
       };
       AudioBufferSourceNode.prototype.start=function(...args){
         if(decoded.has(this.buffer)){
@@ -630,8 +655,9 @@ async function main() {
         return stop.apply(this,args);
       };
       try{
-        for(let i=0;i<36;i++){lastT=performance.now()-1000/30;animate()}
+        for(let i=0;i<72;i++){lastT=performance.now()-1000/60;animate()}
         for(let i=0;!started.length&&i<100;i++)await new Promise(res=>setTimeout(res,25));
+        if(decoded.get(started[0]?.buffer)!=="mission1")throw Error("Missing offline mission 1 introduction");
         const intro=started.length;
         HomeRunNarration.say("water");
         settings();
@@ -707,6 +733,7 @@ async function main() {
         observations.push(started.filter(s=>!stopped.includes(s)).length);
         return observations;
       }finally{
+        for(const {audio} of packs)delete audio.slice;
         ctx.decodeAudioData=decode;
         AudioBufferSourceNode.prototype.start=original;
         AudioBufferSourceNode.prototype.stop=stop;
@@ -723,6 +750,9 @@ async function main() {
       let take;
       RunMissions.start=api=>{take=api.star;return start(api)};
       try{HomeRun.start(1)}finally{RunMissions.start=start}
+      // Advance beyond the mission opening before testing short pickup cues.
+      for(let i=0;i<45;i++)HomeRun.tick(1/60);
+      HomeRunNarration.stop();
       const {audio,clips}=GameAssets.narration,requests=[];
       const names=new Map(Object.entries(clips).map(([id,[start]])=>[start,id]));
       audio.slice=function(start,...args){

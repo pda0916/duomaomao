@@ -53,11 +53,7 @@
         <div class="xbActions">
           <button id="xbPlay" type="button">
             <svg viewBox="0 0 28 32" aria-hidden="true"><path d="M2 4Q2 0 6 2L25 13.5Q29 16 25 18.5L6 30Q2 32 2 28Z"/></svg>
-            <b>開始冒險</b>
-          </button>
-          <button id="xbStage" type="button">
-            <svg viewBox="0 0 24 30" aria-hidden="true"><path fill-rule="evenodd" d="M12 29S1 17 1 11a11 11 0 1 1 22 0c0 6-11 18-11 18Zm0-13a5 5 0 1 0 0-10 5 5 0 1 0 0 10Z"/></svg>
-            <span></span><small>本次冒險</small><svg viewBox="0 0 14 22" aria-hidden="true"><path d="m3 3 8 8-8 8" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span><b>開始冒險</b><small hidden></small></span>
           </button>
           <div class="xbRow">
             <button id="xbLevels" type="button" aria-label="選擇關卡" aria-haspopup="dialog"></button>
@@ -128,7 +124,7 @@
         <p>點任務直接挑戰，完成後魔王就會現身。</p>
         <div id="xbQuestTabs" role="group" aria-label="選擇篇章"></div>
         <div id="xbQuestList"></div>
-        <small>單人遊玩，重新整理或關閉頁面後不保留進度。</small>
+        <small id="xbCampaignStatus">第一次從我家出發，之後接續上次關卡。</small>
       </dialog>
       <dialog id="xbPetBook" aria-labelledby="xbPetTitle">
         <header><h2 id="xbPetTitle">我的寵物</h2>
@@ -217,9 +213,9 @@
       boards.append(button);
     }
 
-    const panel = $("xbPrefs"), sound = $("xbSound"), stage = $("xbStage");
+    const panel = $("xbPrefs"), sound = $("xbSound");
     const frame = home.querySelector(".xbFrame"), identity = $("xbIdentity"), input = $("xbName");
-    const playLabel = $("xbPlay").querySelector("b"), levelLabel = stage.querySelector("span");
+    const playLabel = $("xbPlay").querySelector("b"), destination = $("xbPlay").querySelector("small");
     const pref = id => panel.querySelector('[data-setting="'+id+'"]');
     pref("detail").innerHTML = $("detail").innerHTML;
     pref("moveStyle").innerHTML = $("moveStyle").innerHTML;
@@ -561,10 +557,13 @@
       $("xbRemovePhoto").hidden = !myAvatar;
       const progress = runSoloData.progress();
       const restart = progress.loop && !progress.junction;
-      const n = restart ? 1 : progress.n;
-      playLabel.textContent = progress.junction ? "跳台選路" : restart ? "再度出發" : n>1 ? "再次挑戰" : "開始冒險";
-      levelLabel.textContent = runCode(n)+"　"+runSoloData.courses[n][1];
-      stage.setAttribute("aria-label", levelLabel.textContent+"，選擇角色與查看進度");
+      const resume = !!progress.started && !restart;
+      playLabel.textContent = resume ? "繼續冒險" : restart ? "再度出發" : "開始冒險";
+      destination.textContent = resume ? runCode(progress.n)+" "+runSoloData.courses[progress.n][1]+(progress.junction?"・選路":"") : "";
+      $("xbCampaignStatus").textContent = !name ? "第一次從我家出發，之後接續上次關卡。" :
+        progress.synced ? "冒險進度與夥伴已依暱稱同步。" : "進度依暱稱保留，連上伺服器後自動同步。";
+      destination.hidden = !resume;
+      playLabel.parentElement.classList.toggle("xbContinue",resume);
       refreshPet();
       updateSound();
     }
@@ -613,7 +612,6 @@
     $("xbPlay").onclick = launch(() => {
       if (enter("adventure",1,"play")) $("runSolo").click();
     });
-    $("xbStage").onclick = launch(() => enter("adventure",1,"progress"));
     $("xbLevels").onclick = launch(() => {
       if (enter("adventure",1,"levels")) $("runContinue").click();
     });
@@ -654,8 +652,8 @@
         for(const ally of RunMissions.party(n)){
           const badge=document.createElement("em");
           badge.dataset.ally=ally.kind;
-          badge.textContent=ally.name+" "+ally.skill;
-          badge.setAttribute("aria-label",ally.name+"，"+ally.help);
+          badge.textContent=ally.name+" "+(runSoloData.hasAlly(ally.kind)?ally.skill:"完成任務加入");
+          badge.setAttribute("aria-label",badge.textContent+"，"+ally.help);
           party.append(badge);
         }
         b.querySelector("span").append(party);
@@ -753,7 +751,7 @@
     $("xbProfile").onclick = () => {
       if (!available() || home.hidden) return;
       input.value = runSoloData.name;
-      $("xbNameNote").textContent = formerNameHint() || "彩繪依暱稱保留。更換暱稱會清空本次冒險進度。";
+      $("xbNameNote").textContent = formerNameHint() || "進度、夥伴和彩繪跟著暱稱儲存，換回原名就能接續。";
       nameStatus("");
       profile.notice("");
       frame.hidden = true;
@@ -838,6 +836,15 @@
       if (available() && records.some(r => r.oldValue?.split(/\s+/).includes("hidden"))) showHome();
     }).observe(menu,{attributes:true,attributeOldValue:true,attributeFilter:["class"]});
     menu.classList.add("xbLauncher");
+    document.addEventListener("runprogresschange",()=>{
+      if(!home.hidden)refresh();
+      if(questBook.open&&!tabs.hidden&&window.RunMissions){
+        const scroll=questList.scrollTop;
+        const chapter=[...tabs.children].findIndex(b=>b.getAttribute("aria-pressed")==="true");
+        if(chapter>=0)showChapter(chapter);
+        questList.scrollTop=scroll;
+      }
+    });
     if (assetBoot.invite && !assetBoot.inviteCancelled) {
       labelLobby();
     } else showHome();

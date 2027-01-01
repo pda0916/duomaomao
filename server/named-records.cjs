@@ -16,6 +16,43 @@ const bounded=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max
 const plain=value=>value!==null&&typeof value==='object'&&
   (Object.getPrototypeOf(value)===Object.prototype||Object.getPrototypeOf(value)===null)
 
+// The mission campaign never imports a retired tree save. The current landing
+// point is replaceable, while earned allies and personal bests are cumulative.
+const campaignAllies=['snow','boo','bolt','drake']
+const emptyCampaign=()=>({version:0,started:false,focus:1,carry:null,crossing:false,allies:[],records:{}})
+const validTime=t=>Number.isFinite(t)&&t>0&&t<=86400
+function mergeCampaign(previous,update){
+  if(!plain(update)||update.started!==true||!bounded(update.focus,20)||!update.focus||
+     typeof update.crossing!=='boolean'||!plain(update.records)||!Array.isArray(update.allies)||
+     update.allies.length>4||update.allies.some(k=>!campaignAllies.includes(k)))return null
+  const {focus,crossing}=update
+  const allies=[...new Set([...previous.allies,...update.allies])]
+  let carry=null
+  if(update.carry!==null){
+    if(!plain(update.carry))return null
+    const {lives,credit,score,ammo,gift}=update.carry
+    if(!bounded(lives,999)||!lives||!bounded(credit,19)||!bounded(score,99999999)||!bounded(ammo,99999)||
+       (gift!==undefined&&!['magnet','speed','wings','shield'].includes(gift)))return null
+    carry={lives,credit,score,ammo}
+    if(gift)carry.gift=gift
+  }
+  const records={...previous.records}
+  for(const [id,row] of Object.entries(update.records)){
+    if(!/^(?:[1-9]|1[0-9]|20)$/.test(id)||!plain(row)||row.won!==true||!bounded(row.stars,120)||
+       !validTime(row.seconds)||typeof row.treasure!=='boolean'||typeof row.bossDefeated!=='boolean')return null
+    const old=records[id]||{}
+    const next={won:true,stars:Math.max(row.stars,old.stars??0),seconds:Math.min(row.seconds,old.seconds??Infinity),
+      treasure:old.treasure===true||row.treasure,bossDefeated:old.bossDefeated===true||row.bossDefeated}
+    if(row.homeRoutes!==undefined&&(id!=='1'||!bounded(row.homeRoutes,3)||!row.homeRoutes))return null
+    if(old.homeRoutes||row.homeRoutes)next.homeRoutes=(old.homeRoutes??0)|(row.homeRoutes??0)
+    if(row.roam120Best!==undefined&&(row.stars!==120||!validTime(row.roam120Best)))return null
+    if(row.roam120Best||old.roam120Best)next.roam120Best=Math.min(row.roam120Best??Infinity,old.roam120Best??Infinity)
+    records[id]=next
+  }
+  if(crossing&&!records[focus]?.won)return null
+  return {version:previous.version+1,started:true,focus,carry,crossing,allies,records}
+}
+
 // Whitelist the small resume payload separately from cleared-course scores.
 function trail(value,now){
   if(!plain(value))return null
@@ -60,6 +97,7 @@ function namedRecords(db,serializeArt){
   db.exec('BEGIN IMMEDIATE')
   try{
     db.exec('CREATE TABLE IF NOT EXISTS named_progress(name TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID')
+    db.exec('CREATE TABLE IF NOT EXISTS named_campaign(name TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID')
     db.exec('CREATE TABLE IF NOT EXISTS named_trails(name TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID')
     // Shared adventure and battle drawings are neither private hide-and-seek outfits
     // nor exported scores. Keep them out of the progress JSON and mirror.
@@ -74,6 +112,9 @@ function namedRecords(db,serializeArt){
     db.exec('COMMIT')
   }catch(error){db.exec('ROLLBACK');throw error}
   const get=db.prepare('SELECT data FROM named_progress WHERE name=?')
+  const getCampaign=db.prepare('SELECT data FROM named_campaign WHERE name=?')
+  const insertCampaign=db.prepare('INSERT OR IGNORE INTO named_campaign VALUES(?,?)')
+  const replaceCampaign=db.prepare('UPDATE named_campaign SET data=? WHERE name=? AND data=?')
   const put=db.prepare('INSERT OR REPLACE INTO named_progress VALUES(?,?)')
   const getTrails=db.prepare('SELECT data FROM named_trails WHERE name=?')
   const putTrails=db.prepare('INSERT OR REPLACE INTO named_trails VALUES(?,?)')
@@ -86,8 +127,27 @@ function namedRecords(db,serializeArt){
   const add=db.prepare('INSERT INTO named_totals VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id,mode) DO UPDATE SET '+
     counters.map(k=>k+'='+k+'+excluded.'+k).join(','))
   const board=db.prepare('SELECT kind,points FROM scores WHERE name=?')
-  const names=db.prepare('SELECT name FROM named_progress UNION SELECT id FROM named_totals UNION SELECT name FROM scores ORDER BY 1')
+  const names=db.prepare('SELECT name FROM named_progress UNION SELECT name FROM named_campaign UNION SELECT id FROM named_totals UNION SELECT name FROM scores ORDER BY 1')
   let revision=0
+  function campaign(name,request){
+    const before=getCampaign.get(name)?.data
+    const current=before===undefined?emptyCampaign():JSON.parse(before)
+    if(request==null)return {name,campaign:current,conflict:false}
+    if(!plain(request)||!bounded(request.expect,Number.MAX_SAFE_INTEGER))return null
+    if(request.expect!==current.version)return {name,campaign:current,conflict:true}
+    const next=mergeCampaign(current,request.update)
+    if(!next)return null
+    // Compare the original row in SQLite too, in case a second connection
+    // committed a newer checkpoint while we were validating the request.
+    const json=JSON.stringify(next)
+    const saved=before===undefined?insertCampaign.run(name,json):replaceCampaign.run(json,name,before)
+    if(!saved.changes)return campaignConflict(name)
+    revision++
+    return {name,campaign:next,conflict:false}
+  }
+  function campaignConflict(name){
+    return {name,campaign:JSON.parse(getCampaign.get(name).data),conflict:true}
+  }
   // Build the public totals once from existing saves. Only changed saves
   // need recounting, and paging never reads drawings or full progress.
   const adventure=new Map()
@@ -216,6 +276,7 @@ function namedRecords(db,serializeArt){
     request(owner,op,slot,art){
       const name=nickname(slot)
       if(!name)return null
+      if(op==='campaign')return campaign(name,art)
       if(op==='progress'){
         const result={name,epoch:progressEpoch,progress:progress(name,art)}
         if(plain(art)&&art._epoch===progressEpoch&&plain(art._trails))result.trails=trails(name,art._trails)
@@ -249,7 +310,12 @@ function namedRecords(db,serializeArt){
     changed(){revision++},
     get revision(){return revision},
     snapshot(){
-      return {format:'duomaomao.records.v1',players:names.all().map(({name})=>({name,...stats(name),progress:progress(name)}))}
+      return {format:'duomaomao.records.v1',players:names.all().map(({name})=>{
+        const player={name,...stats(name),progress:progress(name)}
+        const row=getCampaign.get(name)
+        if(row)player.campaign=JSON.parse(row.data)
+        return player
+      })}
     }
   }
 }

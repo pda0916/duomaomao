@@ -29,6 +29,7 @@
     ["marvelcity.pack",235888,"5785ad64158642cb7fc61ecff8fa60960aee322f579e9470043dd1cdbb34192c"],
     ["marvelhq.pack",196685,"b82b18048ba0e082cd844db28a32d2a9af677fd32d20ed6ccd9b3973bc251dc5"],
     ["marvelspace.pack",111083,"858bb355933696a708f886c0e7525aa4023c5c6ac31784e917349a6655c75a1d"],
+    ["missions.pack",1772858,"9a7a2ccd71116911abefbab3dbc8cb6d115c8714863a73f428c0a50a04811860"],
     ["mugen.pack",1067371,"b77ab1527443ddff8207ecf182397964cad4e357a3069097890d4a17c9e3cc52"],
     ["narration.pack",16110858,"a30014ab352ca6127b558bf01d8e906c1e2f694aaed32575ef6b19f86464cbd9"],
     ["office2.pack",1564566,"d1e5d8e59b76abd2093ee4afe267db78b3d73bb8079e0b8e6487f23aa0540fd5"],
@@ -78,8 +79,8 @@
     ["water-bank.js",514030,"730a837b5129216969a992812fcbda8f9cac77a3b9ca32045d5eab4ec77e45b1"],
     ["detail-audio.js",256299,"a9e49225d6122c22f70b0d504ff75286f53332290fbf5ae537c368d5f1d56377"],
     ["home-run-art.js",150073,"e30293e5ca8744f2191714e758049099b92b7134e8704d6a2ea4f0045c6b34f4"],
-    ["home-run.js",325519,"38407020af11ab028f5fec3479990b7f30696fef22d2969aaf83e2a55a63a7c9"],
-    ["run-missions.js",38951,"5881e7f9d25c363cfa8a1895707a415cebe2b8c40f02616894bb5f68d466c392"],
+    ["home-run.js",326161,"1d7c070faba8fff2635f6428a9e744e3ba1722e3f143f6104e3a7d70d835d31d"],
+    ["run-missions.js",39251,"56b5122683bf516566329fac1d2764b4b9f23c5d7b772d2c3fbf7d688b1b75b7"],
     ["run-cast.js",20275,"93a3294f0e3947ea0a867998cb7a64dee351ef95bdb1202d2ae06e148263a8de"],
     ["run-events.js",21086,"0cdd4b58054898b501ae6f245196b96eebe5ae1da8a609cd9f306710cd8bfbbd"],
     ["run-paint-model.js",21677,"8242175d4d09acba46a9010141388edf3fb06adeb71b46b672fabae12d3dd761"],
@@ -329,19 +330,21 @@
     }finally{clearTimeout(timer)}
   }
   const active=new Set();
-  async function prepareNarration(blob){
+  const speechPacks=new Map([["narration.pack","narration"],["missions.pack","missionVoice"]]);
+  async function prepareNarration(blob,key){
     const size=new DataView(await blob.slice(0,4).arrayBuffer()).getUint32(0,true);
     const meta=JSON.parse(await blob.slice(4,4+size).text());
     if(meta.format!==1||!meta.clips)throw Error("Invalid narration metadata");
-    api.narration={audio:blob.slice(4+size),clips:meta.clips};
+    api[key]={audio:blob.slice(4+size),clips:meta.clips};
   }
   // Opening a room or a map pauses bulk caching. Current instructions
   // are still useful in play, so they have their own resumable request.
-  let speech;
-  async function warmVoice(){
-    const file=all.find(([name])=>name==="narration.pack");
-    if(!file||api.narration||speech||document.hidden)return;
-    const ctl=speech=new AbortController(),{signal}=ctl;
+  const speech=new Set();
+  async function warmVoice(filename){
+    const file=all.find(([name])=>name===filename),key=speechPacks.get(filename);
+    if(!file||api[key]||speech.has(key)||document.hidden)return;
+    speech.add(key);
+    const ctl=new AbortController(),{signal}=ctl;
     const stop=()=>ctl.abort();
     let timeout;
     const touch=()=>{clearTimeout(timeout);timeout=setTimeout(stop,12000)};
@@ -351,13 +354,14 @@
       const cache=await cacheReady;
       const prefix=cache?await prefixFromCache(cache,fileURL(file),file[1],signal).catch(()=>new Blob()):new Blob();
       const blob=await load(file,signal,{persist:!!cache,boot:true,prefix,progress:touch,priority:"low"});
-      if(blob&&!signal.aborted)await prepareNarration(blob);
+      if(blob&&!signal.aborted)await prepareNarration(blob,key);
     }catch{}finally{
       window.removeEventListener("offline",stop);
       clearTimeout(timeout);
-      speech=null;
+      speech.delete(key);
     }
   }
+  api.warmMissions=()=>warmVoice("missions.pack");
   let bulk=null;
   api.cancel=()=>{
     bulk?.abort();
@@ -378,9 +382,8 @@
     };
     async function prepareShared(file,blob){
       if(boot&&file===files[0])api.navigation=JSON.parse(await blob.text());
-      if(boot&&file[0]==="narration.pack"&&!api.narration){
-        return prepareNarration(blob);
-      }
+      const key=speechPacks.get(file[0]);
+      if(boot&&key&&!api[key])return prepareNarration(blob,key);
       if(boot&&file[0]==="foley.pack"&&!api.effectsHD){
         const size=new DataView(await blob.slice(0,4).arrayBuffer()).getUint32(0,true);
         const meta=JSON.parse(await blob.slice(4,4+size).text());
@@ -409,11 +412,12 @@
       if(!cache&&!boot)return false;
       const missing=[];
       // Bring instructions and reusable effects online before optional maps.
-      const order=["narration.pack","navigation.json","foley.pack","finishes.pack","cinema.pack"];
+      const order=["missions.pack","narration.pack","navigation.json","foley.pack","finishes.pack","cinema.pack"];
       const priority=([name])=>{const i=order.indexOf(name);return i<0?order.length:i};
       const entries=background?all.slice().sort((a,b)=>priority(a)-priority(b)):all;
       for(const file of entries){
-        if(background&&file[0]==="narration.pack"&&api.narration){done+=file[1];continue}
+        const key=speechPacks.get(file[0]);
+        if(background&&key&&api[key]){done+=file[1];continue}
         touch();
         const local=await load(file,signal,{localOnly:true});
         if(local){
@@ -458,10 +462,11 @@
   }
   async function runBackground(){
     if(finished||working||document.hidden)return;
-    if(!api.narration){
-      await warmVoice();
+    if(!api.missionVoice||!api.narration){
+      // The compact introductions can be ready before the larger effects library.
+      await Promise.all([api.warmMissions(),warmVoice("narration.pack")]);
       if(working||finished||document.hidden)return;
-      if(speech){queue(1000);return}
+      if(speech.size){queue(1000);return}
     }
     if(current||active.size||bulk||!idle()){queue(3000);return}
     working=true;

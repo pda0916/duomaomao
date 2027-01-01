@@ -85,6 +85,25 @@ async function scenario(browser,mode){
        // Selecting a game aborts map prefetch, but must not cancel live instructions.
        await p.tap("#xbHide")
        await p.evaluate(()=>{GameAssets.cancel(); window.mpLobbyPaused=true})
+       // The small adventure bank must decode even with the large narrator
+       // still blocked, and the level's own warm-up must share the request.
+       await p.evaluate(()=>GameAssets.warmMissions())
+       await wait(()=>!!GameAssets.missionVoice)
+       const durations=await p.evaluate(async()=>{
+         const {audio,clips}=GameAssets.missionVoice
+         const ctx=new AudioContext(),lengths=[]
+         try{
+           for(let n=1;n<=20;n++){
+             const [at,bytes]=clips['mission'+n]
+             const sample=await ctx.decodeAudioData(await audio.slice(at,at+bytes,'audio/mpeg').arrayBuffer())
+             lengths.push(sample.duration)
+           }
+         }finally{await ctx.close()}
+         return lengths
+       })
+       assert(durations.every(s=>s>1&&s<12))
+       assert.equal(requests.filter(f=>f==="assets/missions.pack").length,1)
+       console.log("PASS independent cached bank with 20 decodable mission clips")
        release()
        await wait(()=>!!GameAssets.narration?.clips.guideGate)
        assert.equal(requests.filter(f=>f===target).length,1)

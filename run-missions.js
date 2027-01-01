@@ -6,21 +6,21 @@
     ['幽靈大掃除','消滅 6 隻幽靈，重新啟動印表機。'],
     ['森林的祝福','收集 30 顆星星，喚醒樹冠上的森林精靈。'],
     ['法老的詛咒','找回 3 隻聖甲蟲，按順序點亮石碑。'],
-    ['消失的晚餐','帶回香腸、鹽酥雞和西瓜汁，打敗 5 隻貪吃鬼。'],
+    ['消失的晚餐','找齊香腸、鹽酥雞和西瓜汁，打敗 5 隻貪吃鬼，送餐給小朋友。'],
     ['停止的時間','找回 3 個金懷錶，將鐘樓校到指定時刻。'],
     ['登頂挑戰','收集 40 顆星星，穿過空橋，在觀景臺升旗。'],
     ['機器人大救援','收集 3 個鋼齒輪修好鐵豆，護送它到控制室。'],
     ['最後防線','保護中央能量水晶，擊退 3 波幽靈。'],
-    ['時光大混亂','找回時光沙漏，進入隧道，60 秒內收集 20 顆星星。'],
+    ['時光大混亂','找回時光沙漏，進入隧道後 60 秒內收集 20 顆星星。'],
     ['能量危機','啟動 3 座能源裝置，消滅 8 隻守衛幽靈。'],
     ['城市大救援','救出 5 位受困市民，帶他們到安全區。'],
     ['太空求生','修補 3 處氧氣外洩點，再啟動太空船。'],
     ['神祕的蛋','找回 3 顆蛋，保護牠們 30 秒，等火球孵化。'],
-    ['傳說中的寶藏','打倒 8 隻海盜幽靈，拼好藏寶圖，找出真寶箱。'],
+    ['傳說中的寶藏','打倒 8 隻海盜幽靈，跟著拼好的藏寶圖找出真寶箱。'],
     ['擂臺爭霸','在擂臺接連打敗 3 位身懷絕技的挑戰者。'],
     ['天空的試煉','穿越 5 個空中光圈，收集 50 顆星星，敲響神殿之鐘。'],
     ['神偷追捕令','蒐集 3 條線索，從人群中找出幽靈小偷。'],
-    ['列車危機','拆除 3 顆定時炸彈，救出 4 位乘客，拉下緊急煞車。'],
+    ['列車危機','拆除 3 顆定時炸彈，護送 4 位乘客到安全區，拉下緊急煞車。'],
     ['最後的封印','消滅 15 隻幽靈，收集 60 星，解除三層封印，救回小雪。']
   ].map(row=>row&&({title:row[0],brief:row[1]}))
   const css=`
@@ -51,16 +51,16 @@
   const xyz=([x,y,z])=>({x,y,z})
   // One roster for the quest book, the in-game help and the actors on the map.
   const allies=[
-    {kind:'snow',name:'小雪',skill:'補命',joins:[1,20],
+    {kind:'snow',name:'小雪',skill:'補命',unlock:1,joins:[1,20],
       help:'幫忙找寶箱，低於 3 命時補 1 命，每關一次。'},
-    {kind:'boo',name:'阿飄',skill:'冰凍',stages:[4,9,18,20],cooldown:14,range:2.4,
+    {kind:'boo',name:'阿飄',skill:'冰凍',unlock:4,cooldown:14,range:2.4,
       help:'提示方向，冰凍 2.4 公尺內的幽靈 2.5 秒，冷卻 14 秒。'},
-    {kind:'bolt',name:'鐵豆',skill:'雷射',stages:[8,9,11,13,20],joins:[8],range:6,cooldown:2,damage:1,
+    {kind:'bolt',name:'鐵豆',skill:'雷射',unlock:8,joins:[8],range:6,cooldown:2,damage:1,
       help:'距離魔王 6 公尺內，每 2 秒發射雷射，扣 1 滴血。'},
-    {kind:'drake',name:'火球',skill:'噴火',stages:[14,15,17,19,20],joins:[14],range:3.5,cooldown:3,damage:2,
+    {kind:'drake',name:'火球',skill:'噴火',unlock:14,joins:[14],range:3.5,cooldown:3,damage:2,
       help:'距離魔王 3.5 公尺內，每 3 秒噴火，扣 2 滴血。'}
   ]
-  const party=n=>allies.filter(a=>!a.stages||a.stages.includes(n))
+  const party=n=>allies.filter(a=>a.unlock===n||runSoloData.hasAlly(a.kind))
   // All four skills share one unlit batch. The level owns both resources.
   function companionFx(api){
     const T=THREE,geo=new T.BufferGeometry()
@@ -383,6 +383,7 @@
       obj.userData.companion=kind
       for(const marker of obj.userData.questMarkers||[])marker.visible=false
       const friend={obj,kind,ally:allies.find(a=>a.kind===kind),ready:0}
+      if(friend.ally?.unlock===n&&runSoloData.recruit(kind))tip(friend.ally.name+'加入隊伍！',2.25)
       friends.push(friend)
       return friend
     }
@@ -812,7 +813,8 @@
       fx.tick(dt)
     }
     setup()
-    for(const ally of party(n))if(!ally.joins?.includes(n))companion(ally.kind)
+    // Story encounters already supply that actor. Never spawn a second copy.
+    for(const ally of party(n))if(runSoloData.hasAlly(ally.kind)&&!ally.joins?.includes(n))companion(ally.kind)
     // The first run teaches where the gun is. Later combat rooms can be
     // entered directly, even without ammunition carried from earlier rooms.
     if([2,5,11,15,20].includes(n))r.missionSupply=true
@@ -829,6 +831,7 @@
         }
       }
       if(tasks.every(q=>q.met)){
+        if(n===4&&!runSoloData.hasAlly('boo'))companion('boo')
         done=true;activeAction=null;act.hidden=true
         events.dispose();panel.hidden=true
         api.complete()

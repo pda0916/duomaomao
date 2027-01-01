@@ -1,5 +1,5 @@
-// Portrait, offline, fixed 60 Hz mission ticks. Skip travel and keep enemies
-// stationary so attack ranges, cover and cooldowns can be checked separately.
+// Portrait, offline, fixed 60 Hz. Recruitment uses real mission and collision
+// ticks but skips travel. Skill checks isolate ranges, cover and cooldowns.
 const fs=require('node:fs'),path=require('node:path')
 const root=path.resolve(__dirname,'..')
 const {chromium}=require(require.resolve('playwright-core',{paths:[root]}))
@@ -8,6 +8,54 @@ const html=require('./painted-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(
 const game=fs.readFileSync(path.join(root,'home-run.js'),'utf8').replace('window.HomeRun={',`
   window.companionTest={state:()=>level,floorChoices,standingFloor,coverLimit,grantPower,enemies}
   window.HomeRun={`)
+
+// Run in the isolated browser context. No precooked quest flags or grants.
+function recruitment({n,earned,kind}){
+  const check=(ok,label)=>{if(!ok)throw Error(runCode(n)+' '+label)}
+  if(HomeRun.active)HomeRun.exit(false)
+  stopMapBgm();G.phase=G.mode='menu'
+  HomeRun.start(n)
+  const r=companionTest.state(),m=r.mission
+  const party=r.root.getObjectByName('chapter-mission')
+  const actors=id=>party.children.filter(o=>o.visible&&o.userData.companion===id).length
+  const kinds=['snow','boo','bolt','drake']
+  const expect=(ids,phase)=>{
+    for(const id of kinds){
+      check(!!runSoloData.hasAlly(id)===ids.includes(id),phase+' saved '+id)
+      check(actors(id)===Number(ids.includes(id)),phase+' active '+id+' x'+actors(id))
+    }
+  }
+  r.heroIndex=3
+  const step=()=>HomeRun.tick(1/60)
+  step()
+  expect(earned,'entry')
+  if(!kind)return 'retained '+(earned.join(', ')||'no free allies')
+  const use=document.querySelector('#chapterQuest .questAction')
+  let interacted=false
+  for(let frame=0;!m.done&&frame<2200;frame++){
+    const enemy=r.foes.find(f=>f.questEnemy&&f.obj.visible)
+    const target=enemy?.obj.position||m.target()
+    if(target){
+      playerPos.copy(target)
+      if(enemy)playerPos.y+=.455
+      G.grounded=!enemy;G.vy=0;G.climb=false
+      r.prevY=playerPos.y+.1;r.floor=target.y
+    }
+    step()
+    if(!use.hidden){
+      check(!runSoloData.hasAlly(kind)&&!actors(kind),'recruited before interaction')
+      use.click()
+      interacted=true
+      if(n===8)check(!m.done&&runSoloData.hasAlly(kind)&&actors(kind)===1,'missing repaired robot before escort')
+    }
+    if(!m.done&&!interacted&&!earned.includes(kind))
+      check(!runSoloData.hasAlly(kind)&&!actors(kind),'premature recruit '+kind)
+  }
+  check(m.done,'mission incomplete: '+m.hint())
+  if(n===1||n===8)check(interacted,'skipped rescue/repair action')
+  expect([...earned,kind],'after mission')
+  return (earned.includes(kind)?'replayed without duplicating ':'recruited ')+kind
+}
 
 async function run(){
   const browser=await chromium.launch({channel:process.env.CHANNEL||'msedge',
@@ -39,17 +87,31 @@ async function run(){
       const frame=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=fn=>fn.name==='animate'?0:frame(fn)
     })
-    await page.goto(base+'index.html?openExternalBrowser=1',{timeout:120000})
-    await page.waitForFunction(()=>window.gameReady,null,{timeout:120000})
-    for(const name of ['home-run-art','run-cast','run-events','run-missions','home-run'])
-      await page.addScriptTag({url:base+name+'.js'})
+    async function boot(){
+      if(page.url().startsWith(base))await page.evaluate(()=>{localStorage.clear();sessionStorage.clear()})
+      await page.goto(base+'index.html?openExternalBrowser=1',{timeout:120000})
+      await page.waitForFunction(()=>window.gameReady,null,{timeout:120000})
+      for(const name of ['home-run-art','run-cast','run-events','run-missions','home-run'])
+        await page.addScriptTag({url:base+name+'.js'})
+    }
+    await boot()
+    const earned=[]
+    for(const [n,kind] of [[20],[1,'snow'],[4,'boo'],[8,'bolt'],[14,'drake'],[4,'boo'],[15]]){
+      const result=await page.evaluate(recruitment,{n,kind,earned})
+      if(kind&&!earned.includes(kind))earned.push(kind)
+      console.log('PASS',n,result)
+    }
+    // Keep the robot out of the dragon-only damage test and vice versa.
+    const grants={3:['snow'],4:['boo'],11:['bolt'],15:['drake'],20:['snow','boo','bolt']}
     for(const n of [1,3,4,11,15,20]){
-      const result=await page.evaluate(n=>{
+      if(n===1||n===15)await boot()
+      const result=await page.evaluate(({n,allies})=>{
         const {state,floorChoices,standingFloor,coverLimit,grantPower,enemies}=companionTest
         const check=(ok,label)=>{if(!ok)throw Error(runCode(n)+' '+label)}
         if(HomeRun.active)HomeRun.exit(false)
         stopMapBgm()
         G.phase=G.mode='menu'
+        for(const kind of allies)runSoloData.recruit(kind)
         HomeRun.start(n)
         let r=state()
         r.time=10;r.immunity=0;r.heroIndex=0
@@ -196,7 +258,7 @@ async function run(){
         step(361)
         check(b.active&&b.hp===1&&!r.journey.gates.length,'companions took the last HP or opened the gate')
         return (n===11?'Bolt':n===15?'Drake':'Bolt + Drake')+' attack, range, cover, cooldown and last HP'
-      },n)
+      },{n,allies:grants[n]||[]})
       console.log('PASS',n,result)
     }
     if(errors.length)throw Error(errors.join('\n'))

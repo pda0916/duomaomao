@@ -30,7 +30,9 @@
     function say(id){
       const r=level;
       if(!audible(r))return;
-      const clips=window.GameAssets?.narration?.clips;
+      const mission=id.startsWith("mission");
+      const pack=mission?window.GameAssets?.missionVoice:window.GameAssets?.narration;
+      const clips=pack?.clips;
       const line=lines[id];
       const result=id==="win"||id==="retry"||id==="teamRetry";
       if(id==="win")id=!r.branch?"finish":r.number===last?"final":"win";
@@ -38,7 +40,7 @@
       if(!clips?.[clip])return;
       // Quick reactions expire with the action. Never queue them behind instructions.
       const reaction=reactions.has(id);
-      if(reaction&&channel.current)return;
+      if(reaction&&(channel.current||r.mission&&!r.voiceIntro&&r.time<.7))return;
       if((r.bossGate)&&id==="key2"&&channel.current?.id==="key1")stop();
       // Never play a delayed request for missing relics after the portal opens.
       if(id==="portal"&&(channel.current?.id==="findKeys"||channel.pending?.id==="findKeys")){
@@ -46,7 +48,7 @@
         else channel.pending=null;
       }
       const priority=result?5:id==="boss"||id==="defeat"?4:
-        id.startsWith("map")||id==="portal"||id==="bonus"||id==="findKeys"||id==="guideGate"?3:
+        mission||id.startsWith("map")||id==="portal"||id==="bonus"||id==="findKeys"||id==="guideGate"?3:
         id==="route"||id==="half"||id==="ten"||id==="chain"?1:2;
       const now=performance.now();
       if(!result){
@@ -54,7 +56,7 @@
         if(now-(history.get(id)??-Infinity)<(id==="chain"?11000:18000))return;
         history.set(id,now);
       }
-      const cue={id:clip,level:r,priority,shuffle:id==="chain",until:now+(reaction?900:4500)};
+      const cue={id:clip,pack,level:r,priority,shuffle:id==="chain",until:now+(reaction?900:4500)};
       if(channel.current){
         if(priority>=4||priority>channel.current.priority&&priority>=3)stop();
         else{
@@ -64,7 +66,16 @@
       }
       channel.play(cue);
     }
-    return {say,stop};
+    function introduce(r){
+      if(r.voiceIntro||r.time<.7)return;
+      // Wait for this small bank independently of the main narrator. Never
+      // read a stale objective halfway through a mission or after muting.
+      if(r.mission.done||r.time>12||!soundOn||!runVoiceEnabled()){r.voiceIntro=r.time;return}
+      if(!audible(r)||!window.GameAssets?.missionVoice)return;
+      r.voiceIntro=r.time;
+      say("mission"+r.number);
+    }
+    return {say,stop,introduce};
   })();
   function tip(message,seconds=2){
     $("runTip").textContent=message;
@@ -131,11 +142,12 @@
       return;
     }
     if(level.explore){
+      const allies=level.mission?RunMissions.party(level.number):[];
       const goal=level.mission?' · '+RunMissions.info(level.number).title+'</b><br>'+RunMissions.info(level.number).brief+'擊敗魔王後，站進光圈過關。':
         ' · 自由尋星</b><br>找齊 '+level.goal+' 顆星就過關。';
       box.innerHTML='<div class="gameBrief"><b>'+level.name+goal+'點上方按鈕可以開關路線。滑動轉身，連跳或貼牆按「爬」。'+
         adventureHelp(level)+
-        (level.mission?'<br><b>夥伴自動支援</b>'+RunMissions.party(level.number).map(a=>'<br>'+a.name+'　'+a.help).join(''):'')+
+        (allies.length?'<br><b>冒險夥伴</b>'+allies.map(a=>'<br>'+a.name+(runSoloData.hasAlly(a.kind)?'　':'（完成任務加入）')+a.help).join(''):'')+
         '<br>遇到幽靈可以繞開、踩掉或射擊。'+(level.heroIndex===3?'星寶被撞不扣命。':'被撞會少一條命，重生保留星星。')+
         (level.preview?'試玩不影響正式進度。':'<br>每把水槍補 '+waterRefill+' 發，剩彈可帶到下一關。撿到翅膀後連按跳躍飛行，拿到時鐘可暫停幽靈。')+
         '<br>吸星範圍 '+starReach(level)+' 公尺，飛行 '+powerSeconds(level,"wings")+' 秒。沿路連吃星星，音效會跟著變化。每 '+starsPerLife+' 顆加 1 命，進度可帶到下一關。'+
@@ -4848,11 +4860,14 @@
       level.intro="沿路收齊 "+level.goal+" 星過關！"+(number===1?"3 把鑰匙可開啟電視密道":
         level.journey.token+" × 3 開啟"+expeditions[number].name);
       if(level.branch){
-        if(!crossing&&!freePick)runSoloData.remember(number,carry);
+        if(!crossing)runSoloData.remember(number,carry);
         level.seekingKeys=true;
         const info=RunMissions.info(number);
         level.intro=(number===20?"幽冥王封印了小雪！":info.title)+"\n"+info.brief;
-        if(!crossing)level.mission=installMission(level);
+        if(!crossing){
+          window.GameAssets?.warmMissions?.();
+          level.mission=installMission(level);
+        }
       }
     }
     spawn();
@@ -5045,7 +5060,7 @@
     r.routes=runSoloData.exits(r.number,wins);
     if(r.gateClear)carry.gift=r.gateClear;
     r.departure=carry;
-    if(!r.freePick)saved=saved&&save({focus:r.number,crossing:r.number===last?null:{from:r.number,carry}},1,false);
+    saved=saved&&save({focus:r.number,crossing:r.number===last?null:{from:r.number,carry}},1,false);
     return saved;
   }
   function finish(won){
@@ -5080,7 +5095,7 @@
       hud();
       if(!r.explore)record.bestFlag=Math.max(old.bestFlag||0,r.flagScore);
       const carry=nextEntry(r);
-      // Free picks earn real course records without skipping or rolling back the main run.
+      // A manually chosen stage becomes the new checkpoint too.
       let saved;
       if(r.branch){
         saved=saveCampaign(r,record,old,carry);
@@ -6255,8 +6270,8 @@
       faceShot(r);
     if(r.loss){advanceLoss(r,dt);return}
     r.time+=dt;
-    if(r.enhanced&&!r.preview&&(!window.assetBoot?.requireDownloads||window.GameAssets?.narration)){
-      if(r.mission){if(!r.voiceIntro&&r.time>=.7){r.voiceIntro=r.time;r.voiceGoal=true;if(r.number===1)voice.say("map1")}}
+    if(r.mission)voice.introduce(r);
+    else if(r.enhanced&&!r.preview&&(!window.assetBoot?.requireDownloads||window.GameAssets?.narration)){
       if(!r.voiceIntro&&r.time>=.7){
         r.voiceIntro=r.time;
         if(r.bossGate&&gateReady(r))voice.say("guideGate");

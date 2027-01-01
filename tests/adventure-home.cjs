@@ -66,15 +66,17 @@ async function run(){
     await home()
     // LINE can add openExternalBrowser=1. No opt-in parameter should be needed.
     assert(!new URL(p.url()).searchParams.has('xiaobai'))
-    assert.match(await p.innerText('#xbPlay'),/開始冒險/)
-    assert.match(await p.innerText('#xbStage'),/1-1\s*我家/)
+    assert.equal(await p.locator('#xbStage').count(),0)
+    assert.equal(await p.innerText('#xbPlay'),'開始冒險')
+    assert.deepEqual(await p.locator('.xbActions button').evaluateAll(rows=>rows.map(b=>b.id)),
+      ['xbPlay','xbLevels','xbMissions','xbHide','xbBattle','xbRecords'])
     await shot('first')
-    for(const [width,height] of [[320,568],[430,932],[844,390],[390,760]]){
+    for(const [width,height] of [[320,510],[320,568],[430,932],[844,390],[390,760]]){
       await p.setViewportSize({width,height})
       await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
-      const blocked=await p.evaluate(()=>['xbPlay','xbStage','xbLevels','xbMissions','xbHide','xbBattle','xbRecords','xbSound','xbProfile','xbSettings'].filter(id=>{
+      const blocked=await p.evaluate(()=>['xbPlay','xbLevels','xbMissions','xbHide','xbBattle','xbRecords','xbSound','xbProfile','xbSettings'].filter(id=>{
         const button=document.getElementById(id),r=button.getBoundingClientRect()
-        return !button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        return r.bottom>innerHeight+.5||!button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
       }))
       assert.deepEqual(blocked,[],width+'px blocked controls')
       await shot(width)
@@ -229,43 +231,33 @@ async function run(){
       await home()
       await noRoom()
     }
-    await p.tap('#xbStage')
-    assert(await p.isHidden('#runPicker'))
-    await show('#runHeroCards [aria-pressed=true]')
-    await show('#runSolo')
-    // Progress keeps its own editor. Cancelling must not consume first-play painting.
-    await p.tap('#runHeroCards [data-hero="2"]')
-    await show('#runStudio .rs-view')
+    // Change characters in the profile. Cancel keeps the current choice.
+    await p.tap('#xbProfile')
+    await identity()
+    assert.match(await editor('[data-xb-hero="2"]'),/跳跳/)
     await p.tap('#rsBack')
-    await show('#runSolo')
+    await identity()
     assert(await p.evaluate(()=>!playerBook.readHeroArt(2)&&runHeroes.index===0))
-    await show('nav [data-page="1"]')
-    for(const other of [0,2,3])assert(await p.isHidden('nav [data-page="'+other+'"]'))
+    await p.tap('#xbIdentityBack')
+    await home()
     await noRoom()
-    await p.tap('#runContinue')
-    await show('#runPicker[open]')
-    await p.tap('#runCancel')
-    await p.locator('#runPicker').waitFor({state:'hidden'})
-    await show('#runSolo')
-    assert(await p.isHidden('#xbPlay'))
-    await noRoom()
-    await shot('heroes')
-    await back()
     assert.equal(await p.locator('#xbCoop,#runCreate,#runOnline').count(),0)
     await p.tap('#xbMissions')
     await show('#xbQuestBook[open]')
     await show('#xbQuestList button:first-of-type')
     assert.equal(await p.locator('#xbQuestTabs button').count(),4)
+    const recruits={1:'小雪 完成任務加入',4:'阿飄 完成任務加入',8:'鐵豆 完成任務加入',14:'火球 完成任務加入'}
+    const badges=()=>p.locator('#xbQuestList button').evaluateAll(rows=>rows.map(row=>
+      Array.from(row.querySelectorAll('.xbParty em'),b=>b.textContent)))
     for(let chapter=1;chapter<=4;chapter++){
       await p.locator('#xbQuestTabs button').nth(chapter-1).tap()
       assert.deepEqual(await p.locator('#xbQuestList b').evaluateAll(rows=>rows.map(b=>b.innerText.split(' ')[0])),
         [1,2,3,4,5].map(k=>chapter+'-'+k))
       assert((await p.locator('#xbQuestList small').allTextContents()).every(t=>t.length>4))
-      const badges=await p.locator('#xbQuestList .xbParty').evaluateAll(rows=>rows.map(row=>
-        Array.from(row.children,b=>b.textContent)))
-      assert.equal(badges.length,5)
-      assert(badges.every(row=>row.includes('小雪 補命')))
-      if(chapter===4)assert.deepEqual(badges[4],['小雪 補命','阿飄 冰凍','鐵豆 雷射','火球 噴火'])
+      assert.deepEqual(await badges(),[1,2,3,4,5].map(k=>{
+        const recruit=recruits[(chapter-1)*5+k]
+        return recruit?[recruit]:[]
+      }))
     }
     await shot('missions')
     await p.tap('#xbQuestClose')
@@ -308,6 +300,7 @@ async function run(){
     await home()
     await noRoom()
     assert(await p.evaluate(()=>!window.HomeRun?.active&&!playerBook.readHeroArt(0)))
+    assert.equal(await p.innerText('#xbPlay'),'開始冒險')
     await p.tap('#xbPlay')
     await view.waitFor({state:'visible'})
     const b=await view.boundingBox()
@@ -316,17 +309,22 @@ async function run(){
     await playing(/1-1\s*我家/)
     await shot('home-play')
     await quit()
-    // Mission selection can start a new course immediately. Cleared
-    // routes exist only for this page, while cosmetics outlive a reload.
-    await p.evaluate(()=>runSoloData.save({won:true,stars:20,homeRoutes:runSoloData.BOTH,focus:3,crossing:null},1,false))
+    assert.match(await p.innerText('#xbPlay'),/繼續冒險\s*1-1\s*我家/)
+    // The checkpoint, course result and rescued companion survive a reload.
+    await p.evaluate(()=>{
+      runSoloData.recruit('snow')
+      runSoloData.save({won:true,stars:20,seconds:62,homeRoutes:runSoloData.BOTH},1)
+      runSoloData.remember(3,null)
+    })
     await open()
     await home()
     assert.equal(await p.innerText('#xbNickname'),'小白')
-    assert.match(await p.innerText('#xbPlay'),/開始冒險/)
-    assert.match(await p.innerText('#xbStage'),/1-1\s*我家/)
-    assert.deepEqual(await p.evaluate(()=>runSoloData.records()),{})
+    assert.match(await p.innerText('#xbPlay'),/繼續冒險\s*1-3\s*雨林遺跡/)
+    assert.equal(await p.evaluate(()=>runSoloData.records()[1].stars),20)
     await shot('return')
     await p.tap('#xbMissions')
+    await show('#xbQuestList button:first-of-type')
+    assert.deepEqual(await badges(),[1,2,3,4,5].map(n=>n===4?['小雪 補命',recruits[4]]:['小雪 補命']))
     await p.tap('#xbQuestList button:nth-of-type(3)')
     await playing(/1-3\s*雨林遺跡/)
     await shot('park-play')
@@ -351,7 +349,7 @@ async function run(){
     assert(await p.isHidden('#runStudio'))
     await open('?xiaobai=1')
     await home()
-    assert.match(await p.innerText('#xbStage'),/1-1\s*我家/)
+    assert(await p.isVisible('#xbLevels'))
     assert.equal(await p.locator('#xiaobaiHome').count(),1)
     assert.deepEqual(errors,[])
     console.log('PASS room invitations bypass the menu, retired co-op links start in single player')
