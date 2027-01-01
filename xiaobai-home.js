@@ -146,6 +146,7 @@
           </div>
           <h3 class="xbPetHeading">成長圖鑑 <small>點圖換裝・未解鎖可預覽</small></h3>
           <div id="xbPetSteps" role="group" aria-label="更換或預覽飛行寵物"></div>
+          <p id="xbPetPaintHint" role="status">點「彩繪」就能把這隻的配色和圖案套用到全部造型。</p>
           <p>選最高階，星星越多，寵物越大。集滿 50 星孵化後，會幫你找 3 公尺內的星星。躲貓貓的鬼看不到牠。</p>
         </div>
         <div class="xbTopActions"><button type="button" id="xbTopEdit">彩繪</button><button type="button" id="xbPetEquip"></button></div>
@@ -178,8 +179,19 @@
             </div>
           </div>
         </div>
-        <small>彩繪依暱稱保存在這個瀏覽器</small>
-        <button type="button" id="xbTopSave">儲存並裝備</button>
+        <small>依暱稱存於此瀏覽器・全部含未解鎖造型</small>
+        <div class="xbPaintActions">
+          <button type="button" id="xbTopSave">只存這隻</button>
+          <button type="button" id="xbTopAll">套用全部</button>
+        </div>
+      </dialog>
+      <dialog id="xbPetReplace" aria-labelledby="xbReplaceTitle" aria-describedby="xbReplaceNote">
+        <h2 id="xbReplaceTitle">套用到全部 7 種造型？</h2>
+        <p id="xbReplaceNote">其他造型的彩繪會被取代。未解鎖的造型也會沿用這份彩繪。</p>
+        <div class="xbPaintActions">
+          <button type="button" id="xbReplaceCancel" autofocus>取消</button>
+          <button type="button" id="xbReplaceApply">確定套用</button>
+        </div>
       </dialog>
       <dialog id="xbPrefs" aria-labelledby="xbPrefsTitle">
         <h2 id="xbPrefsTitle">遊戲設定</h2>
@@ -288,6 +300,7 @@
       const remain = target - stars;
       $("xbPetArt").replaceChildren(petPortrait(show));
       $("xbTopEdit").disabled = preview!==null || !runSoloData.name;
+      $("xbPetPaintHint").textContent=preview!==null?"解鎖後就能換上這個造型。":"點「彩繪」可將配色和圖案套用到全部造型。";
       $("xbPetName").textContent = names[show];
       $("xbPetState").textContent = preview!==null ? "預覽" : appearance===stage ? "自動成長" : "固定造型";
       $("xbPetStars").textContent = "★ "+stars.toLocaleString("en-US")+(remain>0?" / "+target.toLocaleString("en-US"):" 星");
@@ -537,11 +550,21 @@
       snapshot();draft=PetArt.design(model);back=false;choose("fill");
     };
     $("xbTopCancel").onclick=()=>studio.close();
-    $("xbTopSave").onclick=()=>{
+    function savePet(all){
       if(touches.size)return;
-      if(!StarPet.paint(model,draft,owner)){tip.textContent="未儲存，請確認暱稱、空間或減少筆畫";return}
+      if(!StarPet.paint(model,draft,owner,all)){tip.textContent="未儲存，請確認暱稱、空間或減少筆畫";return}
       studio.close();
+      $("xbPetPaintHint").textContent=all?"✓ 已套用到全部 7 種造型，包含未解鎖的寵物。":"✓ 已儲存這隻寵物的彩繪。";
+    }
+    const replace=$("xbPetReplace");
+    $("xbTopSave").onclick=()=>savePet(false);
+    $("xbTopAll").onclick=()=>{
+      if(touches.size)return;
+      if(StarPet.read().names.some((_,i)=>i!==model&&StarPet.art(i)))replace.showModal();
+      else savePet(true);
     };
+    $("xbReplaceCancel").onclick=()=>replace.close();
+    $("xbReplaceApply").onclick=()=>{replace.close();savePet(true)};
 
     function updateSound() {
       sound.setAttribute("aria-pressed", String(soundOn));

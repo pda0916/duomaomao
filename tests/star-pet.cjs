@@ -87,7 +87,7 @@ async function main(){
   assert.equal(await p.evaluate(()=>StarPet.worn()),-1)
   // Reproduce a 1,055-star player choosing the 50-star look on a short phone.
   await p.evaluate(()=>{
-    for(let i=1;i<=9;i++)runSoloData.save({won:true,stars:i<9?120:95},i,false)
+    for(let i=1;i<=9;i++)runSoloData.save({started:true,won:true,seconds:60,stars:i<9?120:95},i,false)
     document.dispatchEvent(new Event("runprogresschange"))
   })
   const look=()=>p.evaluate(()=>{
@@ -179,6 +179,42 @@ async function main(){
   assert.equal(await p.evaluate(()=>StarPet.art(0)),null)
   await p.tap("#xbTopEdit");await p.tap("#xbTopReset");await p.tap("#xbTopCancel")
   assert.deepEqual(await p.evaluate(()=>StarPet.art(1)),saved)
+  // Reopen a single legacy drawing, then use the actual mobile actions.
+  await p.tap("#xbTopEdit")
+  for(const id of ["#xbTopSave","#xbTopAll"]){
+    const box=await p.locator(id).boundingBox()
+    assert(box.height>=44&&box.y+box.height<=510&&box.x>=0&&box.x+box.width<=320)
+  }
+  await p.tap("#xbTopAll")
+  assert.match(await p.innerText("#xbPetPaintHint"),/已套用/)
+  const checkAll=async()=>p.evaluate(original=>{
+    for(let i=0;i<7;i++){
+      const d=StarPet.art(i)
+      if(!PetArt.valid(d)||d.colors.join()!==original.colors.join()||d.lines.length!==3)throw Error("missing shared paint "+i)
+      const [stamp,front,back]=d.lines
+      if(stamp.stamp!==0||front.back||!back.back||back.brush[0]!=="#9f67ff")throw Error("wrong side "+i)
+      const icon=document.querySelector('[data-pet-stage="'+i+'"] canvas')
+      if(icon.toDataURL()!==PetArt.portrait(i,d).toDataURL())throw Error("stale thumbnail "+i)
+    }
+    const halo=StarPet.art(6).lines[0]
+    if(halo.x!==128||halo.y!==103||halo.size>=original.lines[0].size)throw Error("halo stamp alignment "+JSON.stringify(halo))
+  },saved)
+  await checkAll()
+  await shot("shared-pets")
+  assert.deepEqual(await look(),[1055,4,1,1,1])
+  await p.tap('[data-pet-stage="0"]')
+  await p.tap("#xbTopEdit");await p.tap("#xbTopReset");await p.tap("#xbTopSave")
+  assert.equal(await p.evaluate(()=>StarPet.art(0).lines.length),0)
+  assert.deepEqual(await p.evaluate(()=>StarPet.art(1)),saved)
+  await p.tap('[data-pet-stage="1"]')
+  await p.tap("#xbTopEdit");await p.tap("#xbTopAll")
+  await shot("replace")
+  await p.tap("#xbReplaceCancel")
+  assert.equal(await p.evaluate(()=>StarPet.art(0).lines.length),0)
+  await p.tap("#xbTopAll");await p.tap("#xbReplaceApply")
+  await checkAll()
+  assert(await p.evaluate(()=>!StarPet.paint(6,StarPet.art(1),runSoloData.name,true)&&!StarPet.paint(1,StarPet.art(1),"別人",true)))
+  console.log("PASS seven fitted designs, locked previews, independent edits and replacement confirmation")
   await p.tap('[data-pet-stage="5"]')
   assert.equal(await p.innerText("#xbPetState"),"預覽")
   assert.deepEqual(await look(),[1055,4,1,1,1])
@@ -193,6 +229,7 @@ async function main(){
   await p.setViewportSize({width:390,height:675})
   await p.tap("#xbPet")
   assert.equal(await p.innerText("#xbPetName"),"小寵物")
+  await checkAll()
   assert.deepEqual(await p.evaluate(()=>StarPet.art(1)),saved)
   assert.equal(await p.evaluate(k=>localStorage.getItem(k),previousKey),previousArt)
   await shot("switched")
@@ -234,6 +271,20 @@ async function main(){
   })
   assert.deepEqual(await look(),[200,2,2,2,2])
   assert.equal(await p.evaluate(()=>StarPet.art(1)),null)
+  await p.evaluate(()=>{
+    const d=PetArt.design(),owner=runSoloData.name
+    d.lines=[{back:true,erase:[13,49,63,120,229]},{back:false,stamp:1,size:42,x:87,y:85,angle:30}]
+    if(!StarPet.paint(2,d,owner,true))throw Error("save juvenile")
+    const preview=StarPet.art(6)
+    if(!PetArt.valid(preview)||preview.lines[0].erase[0]!==10||preview.lines[1].angle!==30)throw Error("scale eraser and sticker")
+    if(!StarPet.paint(0,StarPet.art(0),owner,true)||JSON.stringify(StarPet.art(2))!==JSON.stringify(d))throw Error("lossy reapply")
+    const set=Storage.prototype.setItem
+    try{
+      Storage.prototype.setItem=()=>{throw Error("quota")}
+      if(StarPet.paint(2,PetArt.design(),owner,true))throw Error("write failure")
+    }finally{Storage.prototype.setItem=set}
+    if(JSON.stringify(StarPet.art(2))!==JSON.stringify(d))throw Error("failed save lost original")
+  })
   await p.evaluate(()=>{runSoloData.setName("試玩小星");document.dispatchEvent(new Event("runprogresschange"))})
   assert.deepEqual(await look(),[1055,4,1,1,1])
   await p.tap('[data-pet-stage="0"]')
@@ -265,13 +316,12 @@ async function main(){
     check(a.read().stars===0&&a.worn()===0,"isolated progress")
     a.equip(false);d.setName("試玩小星")
     check(a.worn()===6,"independent equipment")
-    for(const k of Object.keys(localStorage))if(k.startsWith("homeRun.tree1."))localStorage.removeItem(k)
-    d.save({won:true,stars:40},1,false)
-    d.saveTrail(1,{seed:456,bits:"f".repeat(12)+"1"+"0".repeat(17),at:Date.now(),elapsed:2,keys:0,boss:false,done:false})
+    // The current campaign carries completed stars between levels.
+    for(let i=2;i<=20;i++)d.save({won:false,stars:0},i,false)
+    d.save({started:true,won:true,stars:49,focus:2,homeRoutes:d.BOTH},1,false)
     document.dispatchEvent(new Event("runprogresschange"))
-    check(a.read().stars===49&&a.worn()===0,"no double credit from trail and clear")
-    // A cleared course resumes on the branch selector. Start this test in the level.
-    d.save({won:false,stars:0},1,false)
+    a.collect({branch:true,stars:49,number:1})
+    check(a.read().stars===49&&a.worn()===0,"no double credit on replay")
   })
   console.log("PASS touch, seven stages, boundaries, equip reload, two names and no double credit")
   await p.tap("#xbPet");assert.match(await p.innerText("#xbPetNext"),/1 星/);await shot("egg");await p.tap("#xbPetClose")
@@ -282,7 +332,7 @@ async function main(){
     window.MapIntro?.stop()
     const r=getLevel(),dt=1/60
     window.drawTest=()=>{lastT=performance.now()-dt*1000;animate();check(!frameErrorShown,"frame error")}
-    check(r.stars===49,"trail resume "+r.stars)
+    check(r.number===2&&StarPet.read().stars===49,"campaign resume "+r.number)
     const start=r.items.find(s=>!s.taken)
     start.obj.position.copy(playerPos);start.y=start.obj.position.y+=BODY_CENTER
     drawTest()
@@ -312,6 +362,7 @@ async function main(){
     for(let i=0;i<18;i++)StarPet.frame(dt,camera)
     check(scene.getObjectByName("star-scent")?.visible,"missing hint")
     StarPet.wear(0);StarPet.frame(dt,camera)
+    check(scene.getObjectByName("star-pet-0")?.children[0].material.map?.image?.width===512,"shared egg ink on 3D pet")
     check(scene.getObjectByName("star-pet-0")?.visible&&scene.getObjectByName("star-scent")?.visible,"egg look keeps earned hint")
     StarPet.wear(1);StarPet.frame(dt,camera)
     check(r.stars===count&&!nearby.taken,"do not auto-loot")
@@ -344,7 +395,7 @@ async function main(){
     for(const s of found)s.obj.visible=true
     for(let i=0;i<4;i++)drawTest()
   })
-  console.log("PASS real first map pickup, hatch, following, hints, walls, no auto-pickup or collision")
+  console.log("PASS real office pickup, hatch, following, hints, walls, no auto-pickup or collision")
   await shot("hatch")
   await p.evaluate(()=>{
     goMenu()

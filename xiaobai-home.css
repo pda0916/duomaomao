@@ -402,7 +402,7 @@
   border-radius:99px;color:#fff4af;font-weight:900;text-shadow:0 1px 2px #04122b;
 }
 @media(min-aspect-ratio:1/1) {#xiaobaiHome #xbPet {font-size:1.88cqw}}
-#xbPetBook,#xbTopPaint {
+#xbPetBook,#xbTopPaint,#xbPetReplace {
   width:min(94vw,410px);max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 12px);
   max-height:95vh;max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 20px);
   margin:auto;
@@ -412,7 +412,7 @@
   border:2px solid #98ceff;box-shadow:inset 0 2px 1px #d1f1ff36,0 15px 48px #00112baa;
 }
 #xbPetBook[open],#xbTopPaint[open] {display:flex;flex-direction:column}
-#xbPetBook::backdrop,#xbTopPaint::backdrop {background:#020f2fc2}
+#xbPetBook::backdrop,#xbTopPaint::backdrop,#xbPetReplace::backdrop {background:#020f2fc2}
 #xbPetBook header {display:flex;justify-content:space-between;align-items:center;flex:none;min-height:52px}
 #xbPetBook :is(h2,h3,p) {margin:0;font-weight:850}
 #xbPetBook h2 {font-size:1.46em;text-shadow:0 2px 2px #03153a}
@@ -462,7 +462,7 @@
 #xbPetSteps [aria-pressed=true] {background:linear-gradient(#92522c,#512957);border-color:#ffe483;box-shadow:inset 0 0 0 1px #ffe483}
 #xbPetBook p {font:650 1em/1.5 system-ui;color:#cee6ff;margin:10px 1px 4px}
 .xbTopActions {display:grid;grid-template-columns:23% 1fr;gap:7px;flex:none}
-#xbPetBook #xbTopEdit,#xbPetBook #xbPetEquip,#xbTopPaint #xbTopSave {
+#xbPetBook #xbTopEdit,#xbPetBook #xbPetEquip,#xbTopPaint .xbPaintActions button,#xbPetReplace button {
   display:flex;align-items:center;justify-content:center;flex:none;gap:12px;
   margin-top:9px;height:46px;min-height:44px;border-radius:16px;
   background:linear-gradient(#ffec71,#ffb31d);box-shadow:0 3px #d4630a;
@@ -484,7 +484,13 @@
   width:42px;height:42px;min-height:42px;border-radius:50%;background:#091e4699;border:1px solid var(--edge);
   display:grid;place-items:center;font-size:18px;padding:0
 }
-#xbTopPaint #xbTopSave {flex:none;background:linear-gradient(#aaffec,#54ebc9);box-shadow:0 3px #108985;margin-top:6px}
+#xbPetBook #xbPetPaintHint {color:#8dffed}
+.xbPaintActions {display:grid;grid-template-columns:1fr 1.2fr;gap:9px;flex:none}
+#xbPetReplace {padding:18px;overflow:auto}
+#xbPetReplace h2 {font-size:1.36em;margin:0;color:#ffec98}
+#xbPetReplace p {line-height:1.6;margin:9px 0;color:#e4efff;font-size:1.08em}
+#xbTopPaint .xbPaintActions button,#xbPetReplace button {margin-top:6px;touch-action:manipulation;background:linear-gradient(#aaffec,#54ebc9);box-shadow:0 3px #108985}
+#xbTopPaint .xbPaintActions #xbTopSave,#xbPetReplace #xbReplaceCancel {background:#203962;color:#eaf5ff;border:1px solid #88addc;box-shadow:0 3px #061635}
 .xbTopBody {display:flex;flex-direction:column;min-height:0;overflow:auto;overscroll-behavior:contain;text-align:center;touch-action:pan-y}
 .xbTopBody > :not(.xbTopView) {flex:none}
 #xbTopPaint #xbTopTip {font-size:1em;margin:4px 0 1px;color:#ffe29a;line-height:1.5}
