@@ -6,13 +6,14 @@ const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
 const html=require('./painted-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
 const script=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
-  .replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')
+  .replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={resolveBoss,resolvePickup,start')
 
 async function run(){
   const browser=await chromium.launch({channel:'msedge',args:['--mute-audio','--disable-background-networking']})
   try{
     const page=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block',
       viewport:{width:390,height:844},deviceScaleFactor:1,reducedMotion:'no-preference'})
+    page.setDefaultTimeout(120000)
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
     await page.route('**/*',r=>{
@@ -21,14 +22,21 @@ async function run(){
       const file=new URL(url).pathname.split('/').pop()
       if(file==='index.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:html})
       if(file==='home-run.js')return r.fulfill({contentType:'text/javascript',body:script})
-      if(file==='home-run-art.js')return r.fulfill({path:path.join(root,file)})
+      if(['home-run-art.js','run-cast.js','run-events.js','run-missions.js'].includes(file))return r.fulfill({path:path.join(root,file)})
       return r.abort()
     })
     const start=Date.now()
     await page.clock.install({time:new Date(start)})
     await page.addInitScript(()=>{
       localStorage.setItem('hideSeekName','測試小白')
-      localStorage.setItem('homeRun.hero.測試小白','0')
+      // These tests isolate the battle and exit. Objective progression is
+      // covered separately. Completing a mission switches both gate flags.
+      window.completeMission=r=>{
+        if(!r.mission||r.mission.done)throw Error('unexpected mission state')
+        r.mission.dispose()
+        r.mission={...r.mission,done:true}
+        r.journey.count=3
+      }
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
       window.NoGpu=class{
         constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}
@@ -47,6 +55,7 @@ async function run(){
       await page.tap('#adventureEntry')
       await page.tap('nav [data-page="1"]')
     }
+    await page.evaluate(()=>runHeroes.select(0))
     await page.tap('#runSolo')
     await page.waitForFunction(()=>window.HomeRun?.exploring)
     await page.clock.pauseAt(new Date(start+120000))
@@ -71,8 +80,10 @@ async function run(){
           r.floor=r.prevY=playerPos.y;r.airTime=0;r.immunity=60
           frames(ticks)
         }
-        for(const {x,y,z} of r.journey.keys)stand([x,y,z],10)
-        if(r.journey.count!==3||G.won||!r.boss.active||r.journey.gates.length)throw Error('three relics should summon the guardian')
+        if(r.boss.active||r.journey.gates.length)throw Error('full trail bypassed mission')
+        completeMission(r)
+        frames(10)
+        if(r.journey.count!==3||G.won||!r.boss.active||r.journey.gates.length)throw Error('mission should summon the guardian')
         HomeRun.resolveBoss(0)
         stand(r.journey.gates[0],50)
         if(!r.gateClear)throw Error('gate hold failed')

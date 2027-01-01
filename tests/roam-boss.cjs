@@ -6,20 +6,19 @@ const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
 const html=require('./painted-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
 const script=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
   .replace('return {setup,dress,tick,damage};','return {setup,dress,tick,damage,startShow,showTick,open,exposed};')
-  .replace('window.HomeRun={start','window.runState=()=>level;window.enemyTest=RoamGhosts;window.HomeRun={start')
+  .replace('window.HomeRun={start','window.runState=()=>level;window.enemyTest=RoamGhosts;window.HomeRun={resolveBoss,resolvePickup,start')
 
 // Exercise the actual encounter clock. Keep the player and guardian 2 m
 // apart between moves, but never reposition the boss during an attack.
 function rotation([n,fps,x,z]){
   goMenu()
-  for(const k of Object.keys(localStorage))if(k.startsWith('homeRun.tree1.'))localStorage.removeItem(k)
   HomeRun.start(n)
   const r=runState(),b=r.boss,dt=1/fps
-  const check=(ok,msg)=>{if(!ok)throw Error('1-'+n+' @'+fps+' FPS: '+msg)}
+  const check=(ok,msg)=>{if(!ok)throw Error(runCode(n)+' @'+fps+' FPS: '+msg)}
   const stand=()=>playerPos.set(x,0,z),reset=()=>b.obj.position.set(x,0,z-2)
   for(const f of r.foes)f.obj.visible=false
   stand();r.heroIndex=3;r.immunity=0
-  for(const k of r.journey.keys)r.journey.unlock(k)
+  completeMission(r)
   const lives=r.lives,seen=new Set()
   const tick=()=>{r.time+=dt;enemyTest.tick(r,dt)}
   let signature=false,frozen=false,air=0,travel=0,turned=false
@@ -110,12 +109,11 @@ function rotation([n,fps,x,z]){
 // guardian after setup. A warning alone is insufficient, the shot must land.
 function terrain({n,start,target,perch}){
   goMenu()
-  for(const k of Object.keys(localStorage))if(k.startsWith('homeRun.tree1.'))localStorage.removeItem(k)
   HomeRun.start(n)
   const r=runState(),b=r.boss,p=b.obj.position
-  function check(ok,msg){if(!ok)throw Error('1-'+n+' terrain '+target+': '+msg)}
+  function check(ok,msg){if(!ok)throw Error(runCode(n)+' terrain '+target+': '+msg)}
   for(const f of r.foes)f.obj.visible=false
-  for(const k of r.journey.keys)r.journey.unlock(k)
+  completeMission(r)
   r.heroIndex=0;r.immunity=0
   playerPos.set(...target)
   p.set(...start)
@@ -155,6 +153,7 @@ async function run(){
   try{
     const page=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block',
       viewport:{width:390,height:844},deviceScaleFactor:1,reducedMotion:'reduce'})
+    page.setDefaultTimeout(120000)
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
     await page.route('**/*',r=>{
@@ -163,12 +162,19 @@ async function run(){
       const file=new URL(url).pathname.split('/').pop()
       if(file==='index.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:html})
       if(file==='home-run.js')return r.fulfill({contentType:'text/javascript',body:script})
-      if(file==='home-run-art.js')return r.fulfill({path:path.join(root,file)})
+      if(['home-run-art.js','run-cast.js','run-events.js','run-missions.js'].includes(file))return r.fulfill({path:path.join(root,file)})
       return r.abort()
     })
     await page.addInitScript(()=>{
       localStorage.setItem('hideSeekName','測試小白')
-      localStorage.setItem('homeRun.hero.測試小白','0')
+      // These tests isolate the battle and exit. Objective progression is
+      // covered separately. Completing a mission switches both gate flags.
+      window.completeMission=r=>{
+        if(!r.mission||r.mission.done)throw Error('unexpected mission state')
+        r.mission.dispose()
+        r.mission={...r.mission,done:true}
+        r.journey.count=3
+      }
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
       window.NoGpu=class{
         constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}
@@ -186,6 +192,7 @@ async function run(){
       await page.tap('#adventureEntry')
       await page.tap('nav [data-page="1"]')
     }
+    await page.evaluate(()=>runHeroes.select(0))
     await page.tap('#runSolo')
     await page.waitForFunction(()=>window.HomeRun?.exploring)
     for(const test of [
@@ -204,7 +211,7 @@ async function run(){
       const result=await page.evaluate(n=>{
         if(n>1){goMenu();HomeRun.start(n)}
         const r=runState(),b=r.boss,ui=$('runBonus')
-        function check(ok,message){if(!ok)throw Error('1-'+n+' '+message)}
+        function check(ok,message){if(!ok)throw Error(runCode(n)+' '+message)}
         function frames(count=1){
           for(let i=0;i<count;i++){lastT=performance.now()-1000/60;animate()}
           if(frameErrorShown)throw Error($('err').textContent)
@@ -247,7 +254,10 @@ async function run(){
         check(!b.active&&b.hp===b.max&&!s.gates.length,'early boss or defeat')
         s.unlock(s.keys[2])
         frames()
-        check(!s.gates.length&&b.active&&b.obj.visible&&b.hp===b.max,'three-key arrival')
+        check(!s.gates.length&&!b.active&&b.hp===b.max,'legacy keys bypassed mission')
+        completeMission(r)
+        frames()
+        check(!s.gates.length&&b.active&&b.obj.visible&&b.hp===b.max,'mission arrival')
         b.obj.position.set(x,0,z-2)
         const lives=r.lives
         for(let i=0;i<120&&!b.skill?.group.visible;i++)frames()

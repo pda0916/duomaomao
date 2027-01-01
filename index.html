@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-528" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-530" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-528">
+<meta name="build-version" content="1219-530">
 <meta name="description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -526,7 +526,7 @@ if(navigator.onLine!==false){
   <path fill="#ffd177" d="M83 0L87 10 98 14 87 18 83 29 79 18 68 14 79 10Z"/>
 </svg>
 <h1>小白大冒險</h1>
-<div class="bootGames">找齊鑰匙 ・ 挑戰魔王 ・ 探索密道</div>
+<div class="bootGames">完成任務 ・ 挑戰魔王 ・ 探索密道</div>
 <div class="bootRow"><span id="bootLabel" role="status">正在準備首頁</span><strong id="bootPercent">0%</strong></div>
 <div id="bootTrack" role="progressbar" aria-labelledby="bootLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="bootFill"></div></div>
 <p id="bootSize">已儲存的檔案會直接使用</p>
@@ -537,7 +537,7 @@ if(navigator.onLine!==false){
 (()=>{
   const get=id=>document.getElementById(id),cover=get("bootCover");
   const query=new URLSearchParams(location.search);
-  const invite=query.has("room")||query.has("run")||new URLSearchParams(location.hash.slice(1)).has("room");
+  const invite=query.has("room")||new URLSearchParams(location.hash.slice(1)).has("room");
   const requireDownloads=true;
   const label=get("bootLabel"),size=get("bootSize"),retry=get("bootRetry"),hint=get("bootHint");
   const callbacks=[];
@@ -600,6 +600,8 @@ if(navigator.onLine!==false){
         try{await banks()}finally{resolve()}
       },100);
     });
+    // Enter solo before lobby callbacks can start directory or chat connections.
+    if(!invite&&(launch||directCourse))markHomeGame("adventure",false);
     for(const fn of callbacks.splice(0))fn();
     if(launch)launch();
     else if(invite&&homeReady)homeReady.then(mount=>mount?.());
@@ -635,7 +637,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-528","GameAssets");
+      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-530","GameAssets");
       progress(0,GameAssets.essentialBytes,"check");
       if(!await GameAssets.prepareShell(progress)){problem(false);return}
       progress(GameAssets.essentialBytes,GameAssets.essentialBytes,"start");
@@ -650,7 +652,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-528").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-530").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -659,8 +661,8 @@ if(navigator.onLine!==false){
   window.assetBoot={invite,requireDownloads,ready:false,menuReady,failed:()=>problem(true),
     whenReady(fn){if(this.ready)fn();else callbacks.push(fn)}};
   // 邀請直接進大廳，非同步備妥返回首頁的入口。指定關卡和嵌入頁維持原流程。
-  if(window.self===window.top&&
-     !["roam","homeTrial","homeExplore","homeStar"].some(key=>query.get(key)==="1")){
+  const directCourse=["roam","homeTrial","homeExplore","homeStar"].some(key=>query.get(key)==="1");
+  if(window.self===window.top&&!directCourse){
     const build=document.querySelector('meta[name="build-version"]').content;
     homeReady=new Promise(resolve=>{
       const script=document.createElement("script");
@@ -679,9 +681,7 @@ if(navigator.onLine!==false){
 (function(){
   document.addEventListener("touchmove", function(e){
     if(e.defaultPrevented || !e.cancelable || e.target.matches("input[type=range]")) return;
-    const list=e.target.closest("#runRoomList");
-    const panel = list&&list.scrollHeight>list.clientHeight?list:
-      e.target.closest("#mpChatLog, #mpRoomList, .card, #optionScroll, #installBody, #runCourseList, #xbPrefs, #xbIdentity");
+    const panel = e.target.closest("#mpChatLog, #mpRoomList, .card, #optionScroll, #installBody, #runCourseList, #xbPrefs, #xbIdentity, #xbQuestList");
     const canScroll = panel && (panel.scrollHeight > panel.clientHeight || panel.scrollWidth > panel.clientWidth);
     if(!canScroll || e.target.closest("canvas")){
       e.preventDefault();
@@ -1620,7 +1620,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
     <div id="runHeroSkill" role="status" aria-live="polite" aria-atomic="true"></div>
   </section>
   <div id="runModes" class="soloMode" hidden>
-    <button type="button" id="runTrial" hidden><span>1-1　我家　·　橫向試玩</span><strong>開始跑跳　›</strong><small>建議橫拿手機，試玩不影響存檔</small></button>
+    <button type="button" id="runTrial" hidden><span>1-1　我家　·　橫向試玩</span><strong>開始跑跳　›</strong><small>建議橫拿手機試玩</small></button>
     <div class="soloMatch"><h3><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 21V4c5-5 9 5 15 0v10c-6 5-10-5-15 0"/></svg>單人進度</h3><span id="runStarsBest" title="各關最高星數合計"></span></div>
     <div id="runProgress"><span id="runCleared"></span><div id="runTrack" aria-hidden="true"><div></div></div></div>
     <button type="button" class="soloMapChange" id="runFirstMap" aria-label="查看單人關卡" aria-describedby="runCheckpoint runFirstName runFirstStats" aria-haspopup="dialog" aria-controls="runPicker">
@@ -1632,6 +1632,18 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
       <button type="button" class="asHuman" id="runSolo">從我家出發</button>
       <button type="button" id="runContinue" aria-haspopup="dialog" aria-controls="runPicker">查看關卡</button>
     </div>
+      <section id="hubAdventure" aria-label="小白大冒險本次通關">
+        <details id="clearedDetails">
+          <summary id="hubSummary">
+            <svg class="scoreHero" viewBox="0 0 160 106" aria-hidden="true"><use href="#lobbyArt-art2"/></svg>
+            <span class="recordMeters">
+              <span class="scoreMeter"><svg class="scoreIcon" aria-hidden="true"><use href="#score-flag"/></svg><small>通關</small><strong id="hubClears"></strong><i id="hubClearBar"></i></span>
+              <span class="scoreMeter"><svg class="scoreIcon" aria-hidden="true"><use href="#score-star"/></svg><small>星星</small><b id="hubStars"></b><small id="hubGoal"></small><i id="hubStarBar"></i></span>
+            </span>
+          </summary>
+          <ul id="clearedCourses" aria-label="已通關關卡"></ul>
+        </details>
+      </section>
     <section id="runTrail" aria-labelledby="runTrailTitle" hidden>
       <div class="trailHead">
         <h3 id="runTrailTitle"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v4M5 16v-2q0-2 2-2h10q2 0 2 2v2"/></svg>密道路線</h3>
@@ -1641,24 +1653,22 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
       <div id="runTree"></div>
     </section>
     <article class="gameBrief">
-      <div class="gameGoal"><b>密道探險</b><span>集齊 3 件信物，站進光圈過關</span></div>
+      <div class="gameGoal"><b>密道探險</b><span>完成各關任務，挑戰魔王</span></div>
       <dl><dt>跳躍</dt><dd id="runJumpRule">連按兩下二段跳，貼牆按爬</dd>
-      <dt>路線</dt><dd>找齊 3 把鑰匙或信物，打敗魔王，再走進密道。跳上平台選下一關。</dd>
+      <dt>路線</dt><dd>完成任務後，打敗魔王，再走進密道。跳上平台選下一關。</dd>
       <dt>射擊</dt><dd>撿水槍補 60 發，按住連射，剩彈可跨關</dd>
       <dt id="runLifeTitle">加命</dt><dd id="runLifeRule">每 20 顆星或 1 萬分加 1 命</dd></dl>
       <details><summary>闖關技巧</summary><dl>
       <dt>小鬼</dt><dd>白鬼巡邏、紅鬼追人、藍鬼射水球、綠鬼跳躍、紫鬼隱形、金鬼守寶箱。可以踩掉或繞過。</dd>
-      <dt>尋星</dt><dd>每關有 120 顆星。小白能吸取 0.9 公尺內的星星，其他角色為 0.56 公尺。點右上角鑰匙切換尋星或找密道。</dd>
+      <dt>尋星</dt><dd>每關有 120 顆星。小白能吸取 0.9 公尺內的星星，其他角色為 0.56 公尺。跟著導引尋星或完成任務。</dd>
       <dt>尋寶</dt><dd>路過就能撿道具，寶箱有隨機獎勵。</dd>
       <dt>道具</dt><dd>盾牌、加速鞋各 30 秒，磁鐵 45 秒，翅膀 48 秒內可連按跳躍飛行，時鐘讓幽靈暫停 15 秒。愛心加 1 命。</dd>
-      <dt>魔王</dt><dd>第 3 把鑰匙到手，魔王就會現身。閃開地面預警，按住水槍連射。魔王倒下的位置會出現密道。</dd>
+      <dt>魔王</dt><dd>完成所有指定任務，魔王就會現身。閃開地面預警，按住水槍連射。魔王倒下的位置會出現密道。</dd>
       <dt>重生</dt><dd>保留這局拿到的星星。生命用完可以從本關重玩。</dd>
       </dl></details>
     </article>
   </div>
-  <button type="button" id="runRefresh" hidden>更新房間</button>
   <div id="runStatus" role="status"></div>
-  <div id="runOnline" hidden></div>
   <button type="button" id="runRetry" hidden>重新載入</button>
 </section>
 <section id="siegeHome" hidden aria-label="彩境大冒險"></section>
@@ -1707,18 +1717,6 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         <h2 id="recordTitle" aria-label="遊戲紀錄"><svg class="scoreIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#score-crown"/></svg> 我的紀錄</h2>
         <bdi id="recordName"></bdi><small id="bookStatus" role="status"></small>
       </div>
-      <section id="hubAdventure" aria-label="小白大冒險已通關紀錄">
-        <details id="clearedDetails">
-          <summary id="hubSummary">
-            <svg class="scoreHero" viewBox="0 0 160 106" aria-hidden="true"><use href="#lobbyArt-art2"/></svg>
-            <span class="recordMeters">
-              <span class="scoreMeter"><svg class="scoreIcon" aria-hidden="true"><use href="#score-flag"/></svg><small>通關</small><strong id="hubClears"></strong><i id="hubClearBar"></i></span>
-              <span class="scoreMeter"><svg class="scoreIcon" aria-hidden="true"><use href="#score-star"/></svg><small>星星</small><b id="hubStars"></b><small id="hubGoal"></small><i id="hubStarBar"></i></span>
-            </span>
-          </summary>
-          <ul id="clearedCourses" aria-label="已通關關卡"></ul>
-        </details>
-      </section>
       <details id="myBook">
         <summary aria-label="我的對局戰績"><span id="bookChart"></span></summary>
         <div id="myStats" role="status"></div>
@@ -1733,14 +1731,9 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         <h2 id="rankTitle">累計戰績排行榜</h2>
         <button type="button" id="rankRefresh" aria-label="更新排行榜"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>更新</button>
       </div>
-      <div id="adventureRanks" role="group" aria-label="先比通關數，再比總星數，平手並列" hidden>
-        <div id="adventureStanding" hidden><span id="adventureMine"></span><span id="adventureTotal"></span></div>
-      </div>
       <div id="rankStatus" role="status">排行榜載入中…</div>
       <div id="perfectList" class="rankList"></div>
       <div id="killList" class="rankList" hidden></div>
-      <div id="adventureList" class="rankList" hidden></div>
-      <p id="adventureJoinHint" hidden>其他玩家通過任一單人關卡，連線同步後就會出現在這裡。</p>
       <div id="rankPages" hidden>
         <button type="button" id="rankPrev">上一頁</button><span id="rankPage"></span><button type="button" id="rankNext">下一頁</button>
       </div>
@@ -1819,7 +1812,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>房間連線尚未就緒，請確認網路後重試。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-528</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-530</p>
 
       </section><input type="hidden" id="soloSize" value="3"></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖 <small id="mapTotal"></small></h2>
@@ -2048,18 +2041,18 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   #menuWrap #lobbyHub .homePanel{margin:0!important;min-width:0}
   /* Personal records and leaderboards share the same score symbols. */
   #lobbyHub :is(#hubAdventure,#myBook,#rankPanel)[hidden]{display:none!important}
-  #lobbyHub .scoreIcon{width:20px;height:20px;display:block;flex:none;vertical-align:middle}
+  :is(#lobbyHub,#hubAdventure) .scoreIcon{width:20px;height:20px;display:block;flex:none;vertical-align:middle}
   #menuWrap #lobbyHub #perfectSection{padding:12px;background:linear-gradient(145deg,#233259,#192440);font-variant-numeric:tabular-nums}
   #menuWrap #lobbyHub #recordTitle{margin:0}
   #recordName{font-size:18px;color:#fff}
   #recordIdentity{padding:0 4px;gap:4px 7px}
   #recordIdentity #bookStatus{margin-left:auto;font-size:12px;color:#a3e3dc}
-  #perfectSection summary{display:flex;align-items:center;cursor:pointer;min-height:64px;gap:8px;color:#eaf2ff;list-style:none;border-radius:15px;padding:11px 10px;box-shadow:inset 0 1px #ffffff2b}
-  #perfectSection summary::-webkit-details-marker{display:none}
-  #perfectSection summary:focus-visible{outline:2px solid #83ffe5;outline-offset:2px}
-  #perfectSection summary::after{content:"";width:8px;height:8px;flex:none;transform:rotate(45deg);border:solid #d2ddff;border-width:0 2.5px 2.5px 0;margin:-4px 4px 0}
-  #perfectSection [open]>summary::after{transform:rotate(225deg);margin-top:4px}
-  #perfectSection #hubSummary{background:radial-gradient(ellipse at 10% 90%,#7660c6,transparent 60%),linear-gradient(120deg,#523b94,#272e60 70%);gap:2px}
+  :is(#perfectSection,#hubAdventure) summary{display:flex;align-items:center;cursor:pointer;min-height:64px;gap:8px;color:#eaf2ff;list-style:none;border-radius:15px;padding:11px 10px;box-shadow:inset 0 1px #ffffff2b}
+  :is(#perfectSection,#hubAdventure) summary::-webkit-details-marker{display:none}
+  :is(#perfectSection,#hubAdventure) summary:focus-visible{outline:2px solid #83ffe5;outline-offset:2px}
+  :is(#perfectSection,#hubAdventure) summary::after{content:"";width:8px;height:8px;flex:none;transform:rotate(45deg);border:solid #d2ddff;border-width:0 2.5px 2.5px 0;margin:-4px 4px 0}
+  :is(#perfectSection,#hubAdventure) [open]>summary::after{transform:rotate(225deg);margin-top:4px}
+  #hubAdventure #hubSummary{background:radial-gradient(ellipse at 10% 90%,#7660c6,transparent 60%),linear-gradient(120deg,#523b94,#272e60 70%);gap:2px}
   .scoreHero{display:block;width:32%;max-width:124px;filter:drop-shadow(0 3px 4px #17104d66)}
   .recordMeters{display:grid;gap:9px;flex:1;min-width:0;margin:0 10px 0 0}
   .scoreMeter{display:flex;align-items:center;gap:3px 6px;flex-wrap:wrap;color:#92ffe2;font:bold 17px/1.15 system-ui}
@@ -2101,7 +2094,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   #lobbyHub .recordEmpty{grid-column:1/-1;flex-direction:row;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;color:#c8d8ef}
   @media(max-width:350px){
     #menuWrap #lobbyHub #perfectSection{padding:10px}
-    #perfectSection summary{gap:5px;padding:10px 6px}
+    :is(#perfectSection,#hubAdventure) summary{gap:5px;padding:10px 6px}
     .scoreResults{gap:9px}
     #clearedCourses{gap:5px}
     .scoreCourse{padding:5px 6px}
@@ -2116,22 +2109,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   #rankStatus:not(:empty){padding:22px 0 8px;color:#c4d2ef;font-size:14px;text-align:center}
   .rankList{--accent:#81efd0;font-variant-numeric:tabular-nums}
   #killList{--accent:#ffd37c}
-  #adventureStanding:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:linear-gradient(110deg,#4a327c,#253d69);border:1px solid #bdadff56;font-size:14px;font-weight:800}
-  #adventureMine strong{color:#ffdc83;font-size:17px;margin-left:8px}
-  #adventureTotal{color:#e3deff;font-size:13px}
-  #adventureJoinHint{margin:9px 0 0;color:#bfceec;font-size:13px;line-height:1.6}
-  #adventureList :is(.rankHead,.rankRow){grid-template-columns:34px minmax(0,1fr) 40px 58px;gap:6px;padding:0 6px}
-  #adventureList .rankHead span:nth-last-child(-n+2),#adventureList .rankValue,#adventureList .rankStars{text-align:right}
-  #adventureList .rankRow{min-height:55px}
-  #adventureList .rankValue{font-size:18px}
-  #adventureList .rankStars{color:#ffdb7e;white-space:nowrap;font-size:15px}
-  @media(max-width:360px){
-    #menuWrap #rankTitle{font-size:17px}
-    #adventureList :is(.rankHead,.rankRow){grid-template-columns:30px minmax(0,1fr) 30px 51px;gap:4px;padding:0 4px}
-    #adventureList .rankPlayer{gap:6px}
-    #adventureList .visitIcon{flex-basis:28px;height:28px}
-    #adventureList .rankName,#adventureList .rankStars{font-size:14px}
-  }
+  @media(max-width:360px){#menuWrap #rankTitle{font-size:17px}}
   .rankHead,.rankRow{display:grid;align-items:center;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;padding:0 9px}
   .rankHead{margin:15px 0 6px;color:#b7c8ea;font:700 13px system-ui,sans-serif}
   .rankHead span:first-child,.rankNumber{text-align:center}
@@ -2166,14 +2144,12 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   #menuWrap #lobbyHub #rankTop{gap:8px;margin-bottom:6px}
   #menuWrap #lobbyHub #rankTitle{flex:1;line-height:1.2;margin:0}
   #rankTop #perfectTabs .scoreIcon{width:24px;height:24px}
-  #adventureStanding span{display:flex;align-items:center;gap:5px}
-  #adventureStanding #adventureMine strong{margin:0}
-  #adventureList .rankHead span:nth-last-child(-n+2),.rankHead span:last-child{justify-self:end}
+  .rankHead span:last-child{justify-self:end}
   .rankHead span:first-child{justify-self:center}
   #lobbyHub .rankHead{margin:10px 0 4px}
   #lobbyHub .rankHead .scoreIcon{width:16px;height:16px}
   #lobbyHub .rankHead span{display:flex;align-items:center;gap:3px;white-space:nowrap}
-  #lobbyHub .rankHead span:first-child svg,#adventureList .rankHead span:nth-last-child(-n+2) svg{display:none}
+  #lobbyHub .rankHead span:first-child svg{display:none}
   #lobbyHub #recordTitle{display:flex;align-items:center;gap:6px;font-size:16px;white-space:nowrap}
   #lobbyHub #recordTitle svg{width:21px;height:21px}
   .courseCaption{color:white;font:800 13px/1.35 system-ui;overflow-wrap:anywhere}
@@ -2186,11 +2162,9 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   #lobbyHub .scoreMeter{gap:3px 4px}
   #lobbyHub .scoreMeter small{font-size:12px}
   #lobbyHub .recordEmpty{white-space:normal;font-size:13px}
-  #lobbyHub #adventureStanding{font-size:14px;padding:9px 8px}
   @media(max-width:360px){
     #lobbyHub .scoreMeter{font-size:14px}
     #lobbyHub .recordMeters{margin-right:2px}
-    #lobbyHub #adventureStanding{font-size:12px}
     #lobbyHub .scoreMeter .scoreIcon{width:16px;height:16px}
   }
   .rankName{flex:1}
@@ -2200,7 +2174,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   .rankList .isMe .rankName{color:#9df9e1}
   .rankList .isMe .rankName small{display:inline-block;vertical-align:middle;margin-left:4px;background:#81efd0;color:#16354b;font-size:11px;padding:1px 4px;border-radius:5px}
 
-  #perfectList[hidden],#killList[hidden],#killAward[hidden],#adventureList[hidden],#adventureRanks[hidden],#perfectTabs[hidden]{display:none}
+  #perfectList[hidden],#killList[hidden],#killAward[hidden],#perfectTabs[hidden]{display:none}
   .killCard{border-radius:16px;border:1px solid #ffffff21;background:linear-gradient(115deg,#263354,#111b34);padding:12px 14px;color:#fff;text-align:left}
   #killAward{margin:14px 0 4px;border-color:#ffd37c88;background:linear-gradient(125deg,#3b3040,#161d36)}
   .killHead,.killEntry,.killPlayer,.killFace{display:flex;align-items:center}
@@ -2293,13 +2267,9 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
     </button>
   </form>
 </dialog>
-<dialog id="runReady" aria-labelledby="runLoadingName">
-  <b>正在準備關卡</b><h2 id="runLoadingName"></h2><p>大家準備好就出發，最多等 20 秒。</p>
-  <button type="button" id="runClose">離開房間</button>
-</dialog>
 <dialog id="runPicker" aria-labelledby="runPickerTitle">
   <header><h2 id="runPickerTitle">單人選關</h2><span id="runClearCount"></span><button type="button" id="runCancel" aria-label="關閉">×</button></header>
-  <p id="runTreeHint">點「進行中」續玩，已過關可重玩。<br>新關卡要在遊戲裡跳上分岔平台。</p>
+  <p id="runTreeHint">點地圖直接挑戰，或從我家一路闖關。<br>本次成績只留在這個頁面，重新整理後歸零。</p>
   <div id="runCourseList" role="region" aria-label="關卡清單" tabindex="0">
   <button type="button" id="runLoop" hidden></button>
   <button type="button" class="runChoice" id="runHome">
@@ -2352,23 +2322,23 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 @media(max-height:620px){#menuWrap:has([data-view="4"]) .homeHero{padding:4px 0}#menuWrap:has([data-view="4"]) .homeHero svg{height:40px}}
 #menuWrap nav{display:flex;background:#10172f;border-radius:18px;padding:5px;gap:4px;margin-bottom:14px}
 #menuWrap nav button,#quickMap{display:flex;align-items:center;justify-content:center;gap:8px;background:none;color:#c4cdea;font-family:inherit;font-weight:800;font-size:16px;border:none;min-height:50px;flex:1;border-radius:14px;cursor:pointer;position:relative}
-#menuWrap nav [aria-pressed=true],#menuWrap :is(#mpCreate,#runCreate.mpBtn),#menuWrap #mpChatSend{background:#81efd0;color:#122538;box-shadow:none}
+#menuWrap nav [aria-pressed=true],#menuWrap #mpCreate.mpBtn,#menuWrap #mpChatSend{background:#81efd0;color:#122538;box-shadow:none}
 #menuWrap nav #mpGoChat{position:relative;white-space:nowrap;font-size:clamp(11px,3.25vw,14px);padding-inline:0}
 #mpGoChat.unread:after{content:attr(data-unread);position:absolute;right:0;top:1px;background:#ffaf67;color:#28182b;min-width:20px;height:20px;box-sizing:border-box;padding:0 5px;border-radius:12px;box-shadow:0 0 0 2px #1d2945;font:900 12px/20px system-ui;text-align:center;pointer-events:none}
 #menuWrap .homePanel{border:1px solid #ffffff22;border-radius:22px;background:#1d2847;padding:20px;text-align:left;margin:0!important;min-width:0}
 #menuWrap .homePanel h2,#menuWrap .mpChatHead{font-size:21px;margin:0 0 14px;color:#fff}
 #menuWrap :is(#mpSection,[data-view="0"] #runMode){padding:12px}
 #menuWrap .mpAvaRow{display:flex;align-items:center;gap:9px;margin:0}
-#menuWrap #mpProfile #mpName,#menuWrap :is(#mpCreate,#runCreate.mpBtn){min-height:48px;padding:9px 12px;border-radius:14px}
+#menuWrap #mpProfile #mpName,#menuWrap #mpCreate.mpBtn{min-height:48px;padding:9px 12px;border-radius:14px}
 #menuWrap #mpAvatarBtn{width:48px;height:48px}
 #menuWrap #mpName{min-width:0;flex:1;font-size:16px;border:1px solid #465679;background:#131d36}
 #menuWrap #mpAvatarBtn{border-color:#95a7cd}
-#menuWrap :is(#mpCreate,#runCreate.mpBtn){width:100%;border:none}
-#menuWrap :is(#mpCreate,#runCreate.mpBtn):disabled{opacity:1;background:#293b53;color:#bfcedf}
+#menuWrap #mpCreate.mpBtn{width:100%;border:none}
+#menuWrap #mpCreate.mpBtn:disabled{opacity:1;background:#293b53;color:#bfcedf}
 #menuWrap #mpCreate[aria-busy="true"]{background:#24574f;color:#b8ffea;cursor:progress}
 :is(#mpRoomListWrap,#runMode .runFind){border-top:1px solid #ffffff22;margin-top:12px;padding-top:2px}
 :is(#mpRoomListWrap,#runMode .runFind) .roomHeading{display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:900}
-#mpRoomCount,#runRoomCount{font-size:15px;color:#8ce6d1}
+#mpRoomCount{font-size:15px;color:#8ce6d1}
 #mpRoomMap{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:12px 14px;border:none;border-radius:16px;background:#121b33;color:#fff;font-family:inherit;text-align:left;cursor:pointer;margin-bottom:12px}
 #mpRoomMapInfo{flex:1;min-width:0;display:block}
 #mpRoomMapInfo strong{display:block;font-size:20px;line-height:1.2}
@@ -2380,27 +2350,27 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
 #menuWrap .mpPlayer{padding:9px 11px;border-radius:13px;background:rgba(255,255,255,.08)}
 #menuWrap .mpPlayer .mpAva,#menuWrap .mpPlayer .mpAvaDef{width:44px;height:44px;font-size:22px}
 #menuWrap .mpPlayer .mpWait{color:#bccbea;font-weight:800;font-size:14px;padding:10px 2px 2px}
-#menuWrap :is(#mpRefreshRooms,.roomHeading #runRefresh){display:flex;align-items:center;gap:5px;min-height:44px;padding:0 3px 0 12px;border:0;background:none;color:#b6c7e8;font:700 14px system-ui;cursor:pointer}
-#menuWrap :is(#mpRoomList,#runRoomList){max-height:360px;overflow:auto;touch-action:pan-y}
+#menuWrap #mpRefreshRooms{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 3px 0 12px;border:0;background:none;color:#b6c7e8;font:700 14px system-ui;cursor:pointer}
+#menuWrap #mpRoomList{max-height:360px;overflow:auto;touch-action:pan-y}
 #menuWrap #mpRoomList .mpHint{margin:0 0 6px;color:#bacbe6;font-size:14px}
-:is(#menuWrap,#runRoomList) .mpRoomCard{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:0;padding:9px;border-radius:15px;border:1px solid #394e72;background:#121e39;color:white;font-family:inherit;cursor:pointer}
-:is(#menuWrap,#runRoomList) .mpRoomCard+.mpRoomCard{margin-top:8px}
-:is(#menuWrap,#runRoomList) .mpRoomCard:active:not(:disabled){transform:scale(.985)}
-:is(#menuWrap,#runRoomList) .mpRoomCard:disabled{cursor:default}
-:is(#menuWrap,#runRoomList) .mpRoomCardImg{flex:none;width:23%;max-width:86px;height:53px;border-radius:9px;object-fit:cover;background:#233657}
-:is(#menuWrap,#runRoomList) .mpRoomCardInfo{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
-:is(#menuWrap,#runRoomList) .mpRoomCardTop{display:flex;align-items:baseline;gap:6px}
-:is(#menuWrap,#runRoomList) .mpRoomCardTop strong,:is(#menuWrap,#runRoomList) .mpRoomCardSub .mapName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-:is(#menuWrap,#runRoomList) .mpRoomCardTop strong{font-size:17px;line-height:1.4}
-:is(#menuWrap,#runRoomList) .mpRoomCardTop small,:is(#menuWrap,#runRoomList) .mpRoomCardTag small{flex:none;white-space:nowrap;font:700 12px system-ui;color:#bbcae6}
-:is(#menuWrap,#runRoomList) .mpRoomCardSub{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:#c7d4ee;white-space:nowrap}
-:is(#menuWrap,#runRoomList) .mpRoomCardTag{flex:none;display:grid;gap:2px;text-align:center;color:#86f3d0;font-size:16px;font-weight:900}
-:is(#menuWrap,#runRoomList) .mpRoomCardTag[data-state="watch"]{color:#ffcd81}
-:is(#menuWrap,#runRoomList) .mpRoomCard:disabled .mpRoomCardTag{color:#bac8e0}
+#menuWrap .mpRoomCard{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:0;padding:9px;border-radius:15px;border:1px solid #394e72;background:#121e39;color:white;font-family:inherit;cursor:pointer}
+#menuWrap .mpRoomCard+.mpRoomCard{margin-top:8px}
+#menuWrap .mpRoomCard:active:not(:disabled){transform:scale(.985)}
+#menuWrap .mpRoomCard:disabled{cursor:default}
+#menuWrap .mpRoomCardImg{flex:none;width:23%;max-width:86px;height:53px;border-radius:9px;object-fit:cover;background:#233657}
+#menuWrap .mpRoomCardInfo{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
+#menuWrap .mpRoomCardTop{display:flex;align-items:baseline;gap:6px}
+#menuWrap .mpRoomCardTop strong,#menuWrap .mpRoomCardSub .mapName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#menuWrap .mpRoomCardTop strong{font-size:17px;line-height:1.4}
+#menuWrap .mpRoomCardTop small,#menuWrap .mpRoomCardTag small{flex:none;white-space:nowrap;font:700 12px system-ui;color:#bbcae6}
+#menuWrap .mpRoomCardSub{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:#c7d4ee;white-space:nowrap}
+#menuWrap .mpRoomCardTag{flex:none;display:grid;gap:2px;text-align:center;color:#86f3d0;font-size:16px;font-weight:900}
+#menuWrap .mpRoomCardTag[data-state="watch"]{color:#ffcd81}
+#menuWrap .mpRoomCard:disabled .mpRoomCardTag{color:#bac8e0}
 @media(max-width:345px){
-  :is(#menuWrap,#runRoomList) .mpRoomCard{gap:7px;padding:8px}
-  :is(#menuWrap,#runRoomList) .mpRoomCardImg{width:20%;height:48px}
-  :is(#menuWrap,#runRoomList) .mpRoomCardTop strong{font-size:16px}
+  #menuWrap .mpRoomCard{gap:7px;padding:8px}
+  #menuWrap .mpRoomCardImg{width:20%;height:48px}
+  #menuWrap .mpRoomCardTop strong{font-size:16px}
 }
 #menuWrap #mpVersion{text-align:right;color:#b7c3e2}
 #menuWrap #mapSection h2,#menuWrap #mapChips h3{display:flex;gap:7px;align-items:center}
@@ -2678,7 +2648,7 @@ body.homeRun #hud #btnClimb.reachable{box-shadow:0 0 0 3px #ffdf80,0 0 14px #ffb
   padding:2px 16px 16px;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#a4b4dd84 transparent}
 #runPicker::backdrop{background:#060d21b8}
 #menuWrap[data-home-game="adventure"] :is(#mapSection,#quickMap,#mpSection){display:none!important}
-#menuWrap[data-home-game="adventure"] nav [data-page="2"],
+#menuWrap[data-home-game="adventure"] nav :is([data-page="0"],[data-page="2"],[data-page="3"]),
 #menuWrap:not([data-home-game="adventure"]) nav [data-page="1"] {display:none!important}
 #menuWrap #mpBotHint{margin:7px 0 0;text-align:center;color:#9aebdf;font-size:clamp(12px,3.5vw,14px)}
 #menuWrap #mpCreate:disabled + #mpBotHint,#mpSection:has(#mpRoomBox.show) #mpBotHint{display:none}
@@ -2828,12 +2798,8 @@ body.homeTrial #runHUD #runBonus.jumping{left:50%;top:calc(var(--runTop) + 45px)
   #roomNotice[open]{animation:roomAppear .18s ease-out}
   @keyframes roomAppear{from{opacity:0;transform:scale(.94) translateY(8px)}}
 }
-#runReady{width:min(85vw,340px);padding:18px;border:1px solid #566a91;border-radius:20px;background:#1d2847;color:white;text-align:center}
-#runReady::backdrop{background:#040826bd}
-#runReady h2{font-size:21px;color:#90f9d9;margin:12px 0}
-#runReady p{font-size:14px;color:#dbe6ff}
-#runOnline :is(.runWide,.runInvite button,input),#runRetry,#runClose,#runRefresh{color:inherit;font:800 16px/1.3 system-ui;outline-offset:2px;border-radius:15px;border:1px solid #69759c96;background:#111b38;min-width:0;min-height:46px;padding:10px 12px;touch-action:manipulation;box-sizing:border-box}
-#runRefresh{font-size:14px;border:none;color:#a2efd9;background:#2a3a5a;padding:7px 12px;min-height:42px}
+#runRetry{color:inherit;font:800 16px/1.3 system-ui;outline-offset:2px;border-radius:15px;border:1px solid #69759c96;background:#111b38;min-width:0;min-height:46px;padding:10px 12px;touch-action:manipulation;box-sizing:border-box}
+
 #runModes .gameBrief{margin-top:14px}
 #runModes #runStarsBest{color:#ffda87;font-variant-numeric:tabular-nums;padding:0}
 #runProgress{display:flex;align-items:center;gap:10px;margin:2px 0;color:#9df2d8;font-size:13px;font-weight:800}
@@ -2933,78 +2899,9 @@ body.homeTrial #runHUD #runBonus.jumping{left:50%;top:calc(var(--runTop) + 45px)
   :is(#runMode,#runPicker) .trailNode{width:calc(100% - 6px);min-height:96px}
   #runModes #runFirstMap #runStepAction{font-size:13px}
 }
-#menuWrap #runStage{cursor:default;box-sizing:border-box}
-#menuWrap #runStage > span:nth-child(2){min-width:0;flex:1}
-#menuWrap #runStageAction{font-size:12px;flex:none;border-radius:7px;background:#255451;color:#b1ffe5;padding:4px 6px}
-#runStage span:last-child::after{display:none}
-body.runTogether #endWrap #btnEndMenu[hidden]{display:none!important}
-#runStage b{word-break:keep-all;overflow-wrap:anywhere}
-#runStagePhoto{flex:none}
-@media(max-width:369px){
-  #runStagePhoto{width:48px;height:42px}
-  #runStage b{font-size:14px;line-height:1.25}
-  #menuWrap #runStage{gap:7px}
-}
-#runMode #runOnline .runPrimary{border:0;background:#81efd0;color:#0b342f}
-#runMode .runNote{font-size:14px;line-height:1.4;margin:7px 0;color:#c3d4ee}
-@media(max-width:360px){#runMode .soloMapChange img{width:48px;height:42px}#runMode .soloMapChange{gap:6px}#runMode .soloMapChange b{font-size:14px}#runMode .soloMatch span{font-size:12px}#runMode .soloSides button{font-size:14px}}
-#runMode .runLine{gap:8px;margin:9px 0}
-#runMode .runLine input{flex:1;width:100%}
-#runMode .runLine label{font-weight:750;font-size:15px;color:#bbcaf2}
-#runMode .runWide{display:block;width:100%;margin-top:12px}
-#runMode .runRoomTitle{margin:14px 0 7px;color:#97fbe1;font-size:16px;font-weight:800}
-#runMode .runHelp,#runMode #runStatus{font-size:14px;line-height:1.6;margin-top:12px;color:#ced8fb}
-#runMode #runStatus{color:#ffda91;font-weight:800;text-align:center}
-#runMode .runInvite button{flex:1;white-space:nowrap;padding-inline:6px}
-#runMode .runRoomTitle{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
-#runMode .runRoomTitle #runRoomCode{color:#becde8;font:700 13px system-ui}
-#runMode .runRoomTitle #runRoomCode::before{content:"#"}
-#runMode .runPlayer{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid #b9c5fa22}
-#runMode .runPlayer i{font:850 14px/26px system-ui;border-radius:9px;text-align:center;color:#131a38;width:26px;background:#8fefdf}
-#runMode .runPlayer b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#runMode .runPlayer span{font-size:13px;font-weight:800;color:#ffda91}
-#runMode .runSetup{margin-top:12px;border-top:1px solid #ffffff22}
-#runMode #runCreate.mpBtn{font-size:17px;touch-action:manipulation}
-#runMode .runHostSetup{padding:10px;border:1px solid #72eed16b;background:linear-gradient(140deg,#19445180,#0c182f99);border-radius:18px}
-#runHostTitle{font:900 16px/1.3 system-ui;color:#93f6d5}
-#menuWrap .runHostSetup #runStage{margin:8px 0 0;background:#121e38}
-#menuWrap .runHostSetup #runCreate{margin-top:9px}
-#runMode .runHostSetup+.runFind{border-top:0;margin-top:6px}
-#menuWrap .homeGrid[data-view="0"] #runDraw{color:#ecf4ff;font-size:16px}
+#runMode #runStatus{font-size:14px;line-height:1.6;margin-top:12px;color:#ffda91;font-weight:800;text-align:center}
 #menuWrap.xbLauncher #battleDraw{display:none}
-@media(max-width:365px){#runMode .runHostSetup{padding:7px}#runMode .runFind .roomHeading{font-size:15px}}
-#runMode #runRoomList .mpRoomCard:disabled{opacity:1}
-#menuWrap #runWaitingRoom #runStage{margin-top:0;background:#121b33;padding:12px;opacity:1}
-#runWaitingRoom #runStageName{font-size:18px}
-#runWaitingRoom .gameBrief{padding:12px;border-radius:16px;background:#0d1937;margin-bottom:12px}
-#runWaitingRoom .gameBrief strong{display:block;font-size:17px;margin-bottom:6px}
-#runWaitingRoom .gameGoal{font-size:13px;text-wrap:pretty}
-#runWaitingRoom :is(.runWide,.runInvite button){font-weight:900}
-#runRoomList a.mpRoomCard{box-sizing:border-box;text-decoration:none;touch-action:manipulation;-webkit-touch-callout:default}
-#runMode #runRoomList small{margin:0;opacity:1}
-#runMode .runEmpty{color:#c1cde5;font-size:14px;line-height:1.55}
-#runMode #runLinkText{width:100%;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
-@media(max-width:365px){
-  #menuWrap #runWaitingRoom{padding:10px}
-  #menuWrap #runWaitingRoom #runStage{padding:10px 8px}
-  #runWaitingRoom #runStageName{font-size:15px}
-  #runWaitingRoom .gameBrief{padding:9px}
-  #runWaitingRoom .gameGoal{font-size:12px}
-  #runMode .runInvite button{font-size:14px}
-  #runRoomList .mpRoomCardTop{gap:4px}
-  #runRoomList .mpRoomCardSub{font-size:12px}
-}
-#runMode #runLeave{background:#7d2339;border-color:#b2525c}
-#runTeamInfo{position:absolute;bottom:calc(9px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:5px 9px;border-radius:14px;font-size:12px;font-weight:800;background:#142447e0;color:#aaffeb;white-space:nowrap;pointer-events:none}
-@media(max-height:600px){body.runTogether:not(.runWatching) #runTeamInfo{left:11px;bottom:calc(6px + env(safe-area-inset-bottom));transform:none;padding:3px 8px}}
-body.runWatching :is(#joy,#btnAction,#btnJump,#btnClimb,#runSight,#runRecenter){display:none!important}
-body.runWatching #runTeamInfo{bottom:12%;font-size:16px;padding:9px 18px}
-body.runWaiting #hud{pointer-events:none}
-body.runTogether #endWrap #runNext:not([hidden]){display:block;width:100%}
-body.runTogether #endWrap #runNext:disabled{opacity:.8}
-body.runTogether #endWrap #btnAgain[hidden]+#btnEndMenu{width:100%}
-body.runTogether #endWrap #runBackRoom:not([hidden]){width:100%;font-size:15px;margin-top:8px;background:none;border:0;color:#cdfbf2}
-@media(max-height:570px){#runMode .runLine{margin:6px 0}#runMode .runPlayer{padding:5px}#runModes .gameBrief{margin-top:9px}}
+@media(max-height:570px){#runModes .gameBrief{margin-top:9px}}
 #runPicker header{display:flex;flex:none;align-items:center;justify-content:space-between;padding:10px 16px}
 #runPicker h2{font-size:21px;color:#fff;margin:0}
 #runClearCount{margin:0 auto 0 12px;font-size:14px;font-weight:800;color:#92f5db;font-variant-numeric:tabular-nums}
@@ -3137,7 +3034,7 @@ body.homeRun #hud #btnAction svg{width:59%;height:29%;pointer-events:none;filter
   #menuWrap .homeGrid nav button,#menuWrap .homeGrid nav [data-page="2"]{min-height:44px;flex-direction:column;font-size:13px;gap:1px;padding:2px 0}
   #menuWrap nav svg{width:18px;height:18px}
   #menuWrap #quickMap{margin-bottom:5px;min-height:44px}
-  #menuWrap :is(#mpCreate,#runCreate.mpBtn),#menuWrap #mpProfile #mpName{min-height:44px;padding-block:6px}
+  #menuWrap #mpCreate.mpBtn,#menuWrap #mpProfile #mpName{min-height:44px;padding-block:6px}
   #menuWrap .mpRoomCardImg{height:44px}
   #menuWrap .mpRoomCard{padding:6px}
 }
@@ -24586,10 +24483,10 @@ const MenuNarration=(()=>{
   const tabs=["menuMulti","menuSolo","menuMaps","menuRecords"];
   const heroes=["menuWhite","menuCat","menuJump","menuStar"];
   const buttons={
-    xbBattle:"menuBattle",xbHide:"menuHide",xbStage:"menuRun",xbLevels:"menuRoute",xbCoop:"menuMulti",xbRecords:"menuRecords",
-    mpCreate:"menuCreate",runCreate:"menuCreate",mpRefreshRooms:"menuRefresh",runRefresh:"menuRefresh",
-    mpStart:"menuStart",runStart:"menuStart",mpLeave:"menuLeave",runLeave:"menuLeave",runClose:"menuLeave",
-    runShare:"menuShare",runCopy:"menuShare",mpAvatarBtn:"menuAvatar",mpAvatarRemove:"menuClearAvatar",
+    xbBattle:"menuBattle",xbHide:"menuHide",xbStage:"menuRun",xbLevels:"menuRoute",xbMissions:"menuBook",xbRecords:"menuRecords",
+    mpCreate:"menuCreate",mpRefreshRooms:"menuRefresh",
+    mpStart:"menuStart",mpLeave:"menuLeave",
+    mpAvatarBtn:"menuAvatar",mpAvatarRemove:"menuClearAvatar",
     installHome:"menuInstall",installNow:"menuInstall",installCopy:"menuShare",
     quickMap:"menuMaps",mpRoomMap:"menuMaps",
     runContinue:"menuRoute",runFindStep:"menuRoute",runRetry:"menuRefresh",
@@ -24655,7 +24552,7 @@ const MenuNarration=(()=>{
       if(!audible())return;
       if(el.dataset.game&&el.dataset.game!==$("menuWrap").dataset.homeGame)return;
       if(el.dataset.page&&el.dataset.page!==document.querySelector(".homeGrid").dataset.view)return;
-      // 合作房需等房主換關確認，沿用同一個取消計時器和語音截止時間。
+      // 對戰房需等房主換圖確認，沿用同一個取消計時器和語音截止時間。
       if(choice&&!choice.selected()){timer=setTimeout(announce,80);return}
       channel.play({id,until});
     },75);
@@ -24685,7 +24582,7 @@ menuRoot.addEventListener("keydown",e=>{
 },true);
 $("autoJoinHome").addEventListener("click",menuFeedback,true);
 $("perfectViewer").addEventListener("click",menuFeedback,true);
-for(const id of ["runPicker","runReady","roomNotice"])$(id).addEventListener("click",menuFeedback,true);
+for(const id of ["runPicker","roomNotice"])$(id).addEventListener("click",menuFeedback,true);
 
 function pausePageMusic(){
   stopCombatAudio();stopMapBgm();
@@ -25967,7 +25864,6 @@ function startHide(){
 function goMenu(){
   window.MapIntro?.stop();
   if(window.HomeRun?.active)HomeRun.exit();
-  window.RunCrew?.onMenu();
   if(window.Chapter?.active)window.Chapter.exit();
   stopMapBgm();
   resetCommon();
@@ -26014,10 +25910,6 @@ $("gameShelf").addEventListener("click",event=>{
   const button=event.target.closest("button[data-game]");
   if(!button||button.disabled)return;
   const adventure=button.dataset.game==="adventure",wasAdventure=homeAdventure();
-  if(window.RunCrew?.connected){
-    if(!adventure)showRoomNotice("切換遊戲",RunCrew.room?.code);
-    return;
-  }
   if(!adventure&&!wasAdventure&&homeBattle()===(button.dataset.game==="battle"))return;
   if(mp.roomCode||pcSession){
     showRoomNotice("切換遊戲",mp.welcomed||mp.isHost?mp.roomCode:null);return;
@@ -26025,7 +25917,7 @@ $("gameShelf").addEventListener("click",event=>{
   if(G.phase!=="menu"||window.HomeRun?.active)return;
   if(adventure){
     markHomeGame("adventure",false);
-    runTab(Number(document.querySelector(".homeGrid").dataset.view));
+    runTab(1);
     document.dispatchEvent(new Event("homegamechange"));
     return;
   }
@@ -26045,34 +25937,7 @@ $("runTrial").onclick=()=>{
 $("runContinue").onclick=()=>openAdventure("resume");
 $("runFirstMap").onclick=()=>openAdventure(runSoloData.tree?"start":"resume");
 $("runRetry").onclick=()=>runTab(Number(document.querySelector(".homeGrid").dataset.view));
-// A share opens the same co-op picker as a tap, after nickname and lobby setup.
-let pendingRunInvite=null;
-function consumeRunInvite(){
-  if(!pendingRunInvite)return;
-  pendingRunInvite=null;
-  const url=new URL(location.href);
-  url.searchParams.delete("run");
-  try{history.replaceState(history.state,"",url.href)}catch{}
-}
-function enterRunInvite(){
-  const query=new URLSearchParams(location.search);
-  if(!query.has("run")||query.has("room")||mp.roomCode||pcSession)return;
-  if(document.hidden){
-    document.addEventListener("visibilitychange",enterRunInvite,{once:true});
-    return;
-  }
-  const match=/^([1-9]\d{3})\.([0-9a-f]{16})$/.exec(query.get("run"));
-  pendingRunInvite=match?{code:match[1],invite:match[2]}:{};
-  $("adventureEntry").click();
-  runTab(0);
-}
-function closeRunModes(){
-  consumeRunInvite();
-  if(window.RunCrew?.connected)RunCrew.leave();
-}
-$("runClose").onclick=closeRunModes;
-$("runReady").oncancel=e=>{e.preventDefault();closeRunModes()};
-// 名稱、合作模式共用血量、經典鬼王造型或地圖公仔的識別碼。
+// 地圖公仔的識別碼。
 window.runBosses={
   5:["夜市貪吃鬼",20,"glutton"],6:["機械鬼王",24,"mech"],
   7:["武道鬼王",28,"martial"],8:["機械鬼王",32,"mech"],9:["無限城大魔王",36,"overlord"],
@@ -26116,9 +25981,10 @@ function runPatrolCount(n){return runPatrolCounts[n]}
 function runPatrolLabel(n,goal=runSoloData.total){
   return goal+" 星 · "+runPatrolCount(n)+" 隻小鬼 · 魔王 "+runGuardians[n].name;
 }
+// Internal course IDs remain stable across maps, indicators and in-memory routes.
+window.runCode=n=>(1+Math.floor((n-1)/5))+"-"+(1+(n-1)%5);
 const runSoloData=(()=>{
-  const tree=new URLSearchParams(location.search).get("classicRun")!=="1";
-  const epoch="tree1",KEY=tree?"homeRun."+epoch+".":"homeRun.course.",total=120,startingLives=3;
+  const tree=true,total=120,startingLives=3;
   const courses=[
     null,["home","我家","前跳上吧台，滑動畫面環看"],
     ["office2","辦公室","跳上數字鍵，小心 2 號鍵"],
@@ -26141,7 +26007,7 @@ const runSoloData=(()=>{
     ["mugen","無限列車","爬上站房，跳上車頂"],
     ["infinity","無限城","穿越三層迴廊，沿路收集星星"]
   ];
-  const last=courses.length-1,clock=10;
+  const last=courses.length-1;
   const treeRows=[[1],[2,3],[4,5],[6],[7,8],[9,10],[11],[12,13],[14,15],[16],[17,18],[19],[20]];
   const prerequisites=[[]],ordered=treeRows.flat();
   for(const [i,row] of treeRows.entries()){
@@ -26149,32 +26015,31 @@ const runSoloData=(()=>{
     row.forEach((id,col)=>prerequisites[id]=row.length>1&&prev.length>1?[prev[col]]:prev);
   }
   const parents=n=>prerequisites[n]||[];
-  // Existing tree saves already had both exits. Only a new clear creates
-  // an explicit set of destinations. A partial clear must survive a merge.
   const OFFICE=1,RAIN=2,BOTH=OFFICE|RAIN;
   function homeRoutes(record){
     if(!record?.won)return 0;
-    if(record.homeRoutes===undefined)return BOTH;
     return [OFFICE,RAIN,BOTH].includes(record.homeRoutes)?record.homeRoutes:0;
   }
-  function canPlay(n,won){
-    if(tree&&(n===2||n===3))return !!(homeRoutes(won?won[1]:read(1))&(n===2?OFFICE:RAIN));
-    return Number.isInteger(n)&&n>=1&&n<=last&&parents(n).every(p=>(won?won[p]:read(p))?.won);
+  function canPlay(n){
+    return Number.isInteger(n)&&n>=1&&n<=last;
   }
-  // Follow this branch until the paths rejoin. If the other branch is
-  // incomplete, offer its first reachable gap instead of skipping the gate.
+  // All stages are selectable. Jump pads still follow the campaign's branches.
   function exits(n,won=records()){
-    const open=ordered.filter(i=>canPlay(i,won)),next=open.filter(i=>parents(i).includes(n));
-    if(n===last&&won[last])return [1];
-    const todo=open.filter(i=>!won[i]),direct=next.filter(i=>!won[i]);
-    if(direct.length)return direct;
-    if(todo.length)return [todo[0]];
-    // The first branch may be complete while the second mission is still locked.
-    if(n!==1&&won[1]&&homeRoutes(won[1])!==BOTH)return [1];
-    return next.length?next:[1];
+    if(n===last)return [1];
+    const available=i=>i===2||i===3
+      ? !!(homeRoutes(won[1])&(i===2?OFFICE:RAIN))
+      : parents(i).every(p=>won[p]);
+    const open=ordered.filter(available);
+    const next=open.filter(i=>parents(i).includes(n)&&!won[i]);
+    if(next.length)return next;
+    const gap=open.find(i=>!won[i]);
+    if(gap)return [gap];
+    if(n!==1&&homeRoutes(won[1])!==BOTH)return [1];
+    const repeat=open.filter(i=>parents(i).includes(n));
+    return repeat.length?repeat:[1];
   }
   function remember(n,carry){
-    if(!tree||!canPlay(n))return;
+    if(!canPlay(n))return;
     const change={focus:n,crossing:null};
     if(carry)change.branchStock={...read().branchStock,[n]:carry};
     return save(change,1,false);
@@ -26190,8 +26055,7 @@ const runSoloData=(()=>{
   try{
     name=normalizeName(savedNickname());
     owner=localStorage.getItem(ownerKey)||"";
-    if(!owner&&!name&&(localStorage.getItem("dm.outfits.1")||localStorage.getItem("dm.profile.1")||
-       localStorage.getItem("homeRun.1")||Object.keys(localStorage).some(k=>/^homeRun\.course\.\d+$/.test(k)))){
+    if(!owner&&!name&&(localStorage.getItem("dm.outfits.1")||localStorage.getItem("dm.profile.1"))){
       localStorage.setItem("dm.unclaimed.1","1");
     }
     unclaimed=localStorage.getItem("dm.unclaimed.1")==="1";
@@ -26200,8 +26064,11 @@ const runSoloData=(()=>{
     }
     legacy=localStorage.getItem("dm.bindOld.1")||"";
   }catch{}
+  const session=new Map();
   function setName(next){
-    name=normalizeName(next);
+    const normalized=normalizeName(next);
+    if(name!==normalized)session.clear();
+    name=normalized;
     if(!owner&&name&&!(unclaimed&&isGeneratedNickname(name)&&savedNickname()!==name)){
       try{
         owner=localStorage.getItem(ownerKey)||name;
@@ -26212,216 +26079,30 @@ const runSoloData=(()=>{
   }
   setName(name);
   const suffix=()=>owner===name?"":".name."+name;
-  // Keep every map's original storage slot. A new slot avoids overwriting a
-  // high score if the update is interrupted or a second tab still has the old UI.
-  // A phone with old clears but no saved name can replay those courses immediately.
-  // Wait for an explicit nickname before assigning them to a public record.
-  const localOnly=()=>!owner&&unclaimed;
-  function key(n){return KEY+(tree?n:n===clock?20:n>clock&&n<=20?n-1:n)+(localOnly()?"":suffix())}
-  function read(number=1){
-    if(!name)return {};
-    try{
-      const data=JSON.parse(localStorage.getItem(key(number)));
-      if(tree){
-        if(data||number!==1)return data||{};
-        // The new campaign never imports old results, only the runner's outfit.
-        const old=JSON.parse(localStorage.getItem("homeRun.course.1"+(localOnly()?"":suffix())));
-        return old?{slot:old.slot,heroSlots:old.heroSlots}:{};
-      }
-      // The campaign holds *entry* rewards. Preserve the old station's entry
-      // for 1-11 and offer the same starting stock when visiting the new 1-10.
-      if(number===1&&data?.entries&&!data.clockCourse){
-        const old=data.entries;
-        data.entries={...old};
-        for(let n=clock+1;n<=20;n++){
-          if(old[n-1])data.entries[n]=old[n-1];
-          else delete data.entries[n];
-        }
-        data.clockCourse=true;
-      }
-      // Preserve the previous room's record separately, including its choice of outfit.
-      return data||(number===1&&!suffix()?{slot:JSON.parse(localStorage.getItem("homeRun.1"))?.slot}:{});
-    }catch{return {}}
-  }
+  // A route and its rewards last only for this page. Never load old saves,
+  // submit a score or write a per-frame trail to device storage.
+  function read(number=1){return session.get(number)||{}}
   function save(change,number=1,notify=true){
-    if(!name)return false;
-    try{
-      const data={...read(number),...change};
-      if(number===1)data.clockCourse=true;
-      localStorage.setItem(key(number),JSON.stringify(data));
-      if(notify&&(change.won||change.bossDefeated===true))document.dispatchEvent(new Event("runrecord"));
-      return true;
-    }catch{return false}
-  }
-  // Small, per-course snapshots stay separate from clears and from the
-  // first course's much larger outfit/branch data. One hex digit per four stars.
-  const trailKey=n=>KEY+"trail."+key(n).slice(KEY.length);
-  function cleanTrail(t){
-    if(!t||!Number.isInteger(t.seed)||t.seed<0||t.seed>0xffffffff||
-       typeof t.bits!=="string"||!/^[0-9a-f]{30}$/.test(t.bits)||
-       !Number.isSafeInteger(t.at)||t.at<=0||t.at>Date.now()+300000||
-       !Number.isInteger(t.keys)||t.keys<0||t.keys>7||
-       typeof t.boss!=="boolean"||typeof t.done!=="boolean"||
-       !(t.elapsed===null||Number.isFinite(t.elapsed)&&t.elapsed>=0&&t.elapsed<=86400))return null;
-    const {seed,bits,at,keys,boss,done,elapsed}=t;
-    const pos=Array.isArray(t.pos)&&t.pos.length===4&&t.pos.every(Number.isFinite)&&
-      Math.abs(t.pos[0])<=200&&t.pos[1]>=-10&&t.pos[1]<=100&&Math.abs(t.pos[2])<=200&&Math.abs(t.pos[3])<=7?t.pos:null;
-    const gate=t.gate;
-    const validGate=boss&&keys===7&&Array.isArray(gate)&&gate.length===3&&gate.every(Number.isFinite)&&
-      Math.abs(gate[0])<=200&&gate[1]>=-10&&gate[1]<=100&&Math.abs(gate[2])<=200;
-    return {seed,bits,at,pos,keys,boss,done,elapsed,...(validGate?{gate}:{})};
-  }
-  function trail(n){
-    if(!tree||!name)return null;
-    try{
-      const data=JSON.parse(localStorage.getItem(trailKey(n))),t=cleanTrail(data);
-      if(t&&data.stock&&!t.done)t.stock=data.stock;
-      return t;
-    }catch{return null}
-  }
-  function starCount(t){
-    let count=0;
-    if(t)for(const digit of t.bits)count+=[0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4][parseInt(digit,16)];
-    return count;
-  }
-  function combineTrails(remote,local){
-    if(!remote||!local)return remote||local;
-    if(remote.seed!==local.seed){
-      const diff=starCount(local)-starCount(remote);
-      return diff>0||diff===0&&local.at>remote.at?local:remote;
-    }
-    const newest=local.at>remote.at?local:remote;
-    let bits="";
-    for(let i=0;i<30;i++)bits+=(parseInt(local.bits[i],16)|parseInt(remote.bits[i],16)).toString(16);
-    const uncertain=bits!==newest.bits||remote.at===local.at&&remote.elapsed!==local.elapsed;
-    const result={...newest,bits,elapsed:uncertain?null:newest.elapsed};
-    if(remote.at===local.at&&local.stock&&!result.done)result.stock=local.stock;
-    return result;
-  }
-  function saveTrail(n,data){
-    if(!tree||!name)return false;
-    try{
-      const old=trail(n);
-      if(old&&old.at===data.at)data.at++;
-      localStorage.setItem(trailKey(n),JSON.stringify(combineTrails(old,data)));
-      return true;
-    }catch{return false}
-  }
-  function syncTrails(){
-    const result={};
-    for(let n=1;n<=last;n++){
-      const t=cleanTrail(trail(n));
-      if(t&&canPlay(n))result[n]=t;
-    }
-    return result;
-  }
-  function mergeTrails(remote){
-    if(!tree||!remote)return;
-    let latest=0,focus=0;
-    for(let n=1;n<=last;n++){
-      const incoming=cleanTrail(remote[n]);
-      if(!incoming||!canPlay(n))continue;
-      const local=trail(n);
-      const merged=combineTrails(incoming,local);
-      if(JSON.stringify(merged)!==JSON.stringify(local)){
-        localStorage.setItem(trailKey(n),JSON.stringify(merged));
-        if(merged.at>(local?.at||0)&&merged.at>latest&&!merged.done&&!read(n).won){
-          latest=merged.at;focus=n;
-        }
-      }
-    }
-    // Follow a later actual visit on another device, never a free-pick replay.
-    const held=read().focus;
-    if(focus&&focus!==held&&latest>(trail(held||1)?.at||0))remember(focus,null);
-  }
-  function continuation(n=2,best=read()){
-    if(tree)return best.branchStock?.[n]??null;
-    if(!best.won||best.officeEntry===null)return null;
-    if(n===2)return best.officeEntry??{lives:startingLives,credit:0,score:0};
-    // A completed two-course save continues directly at the first new map.
-    if(n===3&&!best.entries)return best.nextRound;
-    // The former finale unlocked a new round. Carry that win into chapter 8.
-    if(n===8&&best.entries&&!best.entries[8])return best.nextRound;
-    return best.entries?.[n];
-  }
-  function progress(best=read()){
-    if(tree){
-      const won=records(),cleared=Object.keys(won).length;
-      // A new device can resume at a cleared junction, never inside a
-      // previously unvisited stage. Only an actual landing records entry.
-      const n=canPlay(best.focus,won)?best.focus:ordered.filter(i=>won[i]).at(-1)||1;
-      const backHome=n===1&&best.focus===1&&best.crossing===null&&best.branchStock?.[1]&&homeRoutes(won[1])!==BOTH;
-      const junction=won[n]&&n!==last&&!backHome?(best.crossing?.from===n?best.crossing:{from:n}):null;
-      return {n,cleared,junction,entry:junction?.carry??continuation(n,best),loop:cleared===last};
-    }
-    const office=continuation(2,best);
-    if(!office)return {n:1,cleared:0,entry:null};
-    // An existing run can have a gap at the new map. Keep later maps
-    // playable without awarding a free clear or losing the saved next round.
-    const missing=best.entries?.[clock+1]&&!read(clock).won?clock:0;
-    if(best.entries?.[last]&&best.nextRound){
-      if(missing)return {n:clock,cleared:last-1,entry:continuation(clock,best),missing,replay:true};
-      return {n:1,cleared:last,entry:best.nextRound,loop:true};
-    }
-    for(let n=last;n>=3;n--){
-      const entry=continuation(n,best);
-      if(entry)return {n,cleared:n-1-(missing?1:0),entry,missing};
-    }
-    return {n:2,cleared:1,entry:office};
-  }
-  // Sync only clears and guardian victories. Inventory and attempts stay local.
-  function bestRecord(n,a,b={}){
-    const stars=Math.min(total,Math.max(0,a.stars|0,b.stars|0));
-    const bestFlag=Math.min(5000,Math.max(0,a.bestFlag|0,b.bestFlag|0));
-    const seconds=Math.min(...[a.seconds,b.seconds].filter(x=>Number.isFinite(x)&&x>0));
-    const result={won:true,stars,bestFlag,treasure:!!(a.treasure||b.treasure)};
-    if(tree&&n===1)result.homeRoutes=homeRoutes(a)|homeRoutes(b);
-    if(tree&&(typeof a.bossDefeated==="boolean"||typeof b.bossDefeated==="boolean"))
-      result.bossDefeated=a.bossDefeated===true||b.bossDefeated===true;
-    if(Number.isFinite(seconds))result.seconds=seconds;
-    // The two layouts have independent records. A new high star count
-    // cannot promote a partial run's time into a full-route record.
-    for(const [count,field] of [[20,"roam20Best"],[total,"roam120Best"]]){
-      const fullTime=Math.min(...[a,b].filter(r=>r.stars>=count).map(r=>r[field]).filter(x=>Number.isFinite(x)&&x>0));
-      if(stars>=count&&Number.isFinite(fullTime))result[field]=fullTime;
-    }
-    return result;
+    if(!canPlay(number))return false;
+    session.set(number,{...read(number),...change});
+    if(notify&&(change.won||change.bossDefeated===true))document.dispatchEvent(new Event("runrecord"));
+    return true;
   }
   function records(){
-    const result={},run=tree?null:progress();
-    for(let i=1;i<=last;i++){
-      const data=read(i);
-      if(tree?data.won&&canPlay(i,result):data.won||(i!==run.missing&&i<=run.cleared+(run.missing?1:0)))result[i]=bestRecord(i,data);
-    }
-    return result;
+    const won={};
+    for(const [id,record] of session)if(record.won)won[id]=record;
+    return won;
   }
-  // Keep the route graph and its cleared count strictly win-only. A player
-  // can defeat the guardian, then leave without ever crossing the portal.
-  function syncResults(){
-    const results=records();
-    for(let n=1;n<=last;n++)if(!results[n]&&canPlay(n,results)&&read(n).bossDefeated===true)
-      results[n]={bossDefeated:true};
-    return results;
-  }
-  function merge(results){
-    for(let i=1;i<=last;i++){
-      const remote=results[i];
-      if(!remote||tree&&!canPlay(i))continue;
-      const old=read(i);
-      if(remote.won!==true){
-        if(tree&&remote.bossDefeated===true&&old.bossDefeated!==true&&!save({bossDefeated:true},i,false))
-          throw Error("storage");
-        continue;
-      }
-      const record=bestRecord(i,old,remote);
-      if(Object.keys(record).every(k=>old[k]===record[k]))continue;
-      if(i===1&&!old.won&&!old.officeEntry)record.officeEntry=null;
-      if(!save(record,i,false))throw Error("storage");
-    }
+  function continuation(n=2,best=read()){return best.branchStock?.[n]??null}
+  function progress(best=read()){
+    const cleared=Object.keys(records()).length;
+    const n=canPlay(best.focus)?best.focus:1;
+    const junction=best.crossing?.from===n?best.crossing:null;
+    return {n,cleared,junction,entry:junction?.carry??continuation(n,best),loop:cleared===last};
   }
   function thumb(n){return stationMaps[courses[n][0]].thumb}
-  return {courses,last,total,startingLives,read,save,continuation,progress,thumb,records,syncResults,merge,normalizeName,setName,suffix,localOnly,legacy,epoch,tree,parents,treeRows,canPlay,exits,remember,
-    trail,saveTrail,starCount,syncTrails,mergeTrails,
+  return {courses,last,total,startingLives,read,save,continuation,progress,thumb,records,normalizeName,setName,suffix,legacy,
+    tree,parents,treeRows,canPlay,exits,remember,
     homeRoutes,OFFICE,RAIN,BOTH,get name(){return name}};
 })();
 // Both studios use the same palette, tool icons and locally drawn stickers.
@@ -26890,8 +26571,7 @@ const T=THREE,cache=new Map(),sin=Math.sin,cos=Math.cos;
   return {create,design,face,portrait,valid,part};
 })();
 
-// Personal companion. Derive milestones from the same stage records as
-// resume. No separate wallet, per-pickup writes, or new account identity.
+// Companion milestones follow this page’s cleared stages and current run.
 window.StarPet=(()=>{
   const thresholds=Object.freeze([0,50,200,500,1000,2000,2400]);
   const names=Object.freeze(["神祕蛋","小寵物","幼年期","成長期","完全體","傳說型態","星空神獸"]);
@@ -26938,7 +26618,7 @@ window.StarPet=(()=>{
     for(let n=1;n<=runSoloData.last;n++){
       const record=runSoloData.read(n);
       const best=record.won?record.stars|0:0;
-      counts[n]=Math.min(runSoloData.total,Math.max(best,runSoloData.starCount(runSoloData.trail(n))));
+      counts[n]=Math.min(runSoloData.total,best);
       stars+=counts[n];
     }
     stage=stageOf(stars);
@@ -26970,13 +26650,13 @@ window.StarPet=(()=>{
   window.addEventListener("storage",e=>{
     const newArt=!e.key||e.key.startsWith("dm.starPet.fly.");
     if(newArt)paintVersion++;
-    if(newArt||e.key===key()||e.key===lookKey()||e.key.startsWith("homeRun."+runSoloData.epoch+".")){
+    if(newArt||e.key===key()||e.key===lookKey()){
       if(G.phase==="menu")sync();
     }
   });
   let flash=0,toast;
   function collect(r){
-    if(!r.resume||r.resume.name!==runSoloData.name||r.preview)return;
+    if(!r.branch||r.preview)return;
     ensure();
     if(!name||!(r.stars>counts[r.number]&&r.stars<=runSoloData.total))return;
     stars+=r.stars-counts[r.number];counts[r.number]=r.stars;
@@ -27145,8 +26825,7 @@ window.StarPet=(()=>{
     side.set(1,0,0).applyQuaternion(view.quaternion);side.y=0;side.normalize();
     ahead.set(side.z,0,-side.x);
     if(!G.hiddenSpot||duel||run)follow(null,worn(),player.group);
-    if(run)window.RunCrew?.visitPets?.(follow);
-    else if(G.multi){
+    if(!run&&G.multi){
       const round=mp.lastStart?.round;
       if(round!=null)for(const id in mp.remotes){
         const r=mp.remotes[id];
@@ -27200,8 +26879,7 @@ window.runHeroes=(()=>{
     button.setAttribute("aria-label",h.name+"，"+h.skill+"，"+h.detail);
     button.innerHTML=portrait(h,i)+h.name;
     button.addEventListener("click",()=>{
-      if(window.HomeRun?.active||window.RunCrew?.connected&&RunCrew.room?.phase!=="lobby")return;
-      if(homeAdventure()&&document.querySelector(".homeGrid").dataset.view==="0"){select(i);return}
+      if(window.HomeRun?.active)return;
       runStudio.edit(null,i);
     });
     cards.append(button);return button;
@@ -27298,9 +26976,7 @@ window.runStudio=(()=>{
       }
     }
     if($("runHeroes").hidden)return;
-    const coop=homeAdventure()&&document.querySelector(".homeGrid").dataset.view==="0";
-    label.textContent=coop?"選擇角色":opening?"準備畫筆…":"點角色就能彩繪";
-    $("runDraw").querySelector("svg").style.display=coop?"none":"";
+    label.textContent=opening?"準備畫筆…":"點角色就能彩繪";
     let count=0;
     for(const card of $("runHeroCards").children){
       const i=Number(card.dataset.hero),art=playerBook.readHeroArt(i),done=!!art;
@@ -27309,15 +26985,12 @@ window.runStudio=(()=>{
       if(done)count++;
       const h=runHeroes.list[i],status=done?"已彩繪":"待彩繪";
       card.dataset.painted=done?"yes":"no";
-      if(coop)card.removeAttribute("aria-haspopup");
-      else card.setAttribute("aria-haspopup","dialog");
-      card.setAttribute("aria-label",(coop?["選擇角色",h.name,h.skill,h.detail]:[h.name,h.skill,h.detail,status,"開啟彩繪"]).join("，"));
+      card.setAttribute("aria-label",[h.name,h.skill,h.detail,status,"開啟彩繪"].join("，"));
       let tag=card.querySelector("small");
       if(!tag){tag=document.createElement("small");card.append(tag)}
-      tag.hidden=coop;
-      tag.textContent=coop?"":status;
+      tag.textContent=status;
     }
-    hint.textContent=coop?"":count+" / 4 已完成";
+    hint.textContent=count+" / 4 已完成";
   }
   let resetHint;
   function notice(text){
@@ -27330,7 +27003,7 @@ window.runStudio=(()=>{
   async function edit(next,index=runHeroes.index,profile=null){
     const battle=index===4||index===5;
     const allowed=()=>G.phase==="menu"&&(profile?profile.active():battle?homeBattle()&&!teams.hidden:
-      homeAdventure()&&(!window.RunCrew?.connected||RunCrew.room?.phase==="lobby"));
+      homeAdventure());
     if(opening||$("runStudio")?.open||!allowed())return;
     if(!requirePlayName(()=>edit(next,index,profile),false))return;
     const name=runSoloData.name,id=++session;
@@ -27375,7 +27048,7 @@ window.runStudio=(()=>{
 // Both views use the same routes and the same per-nickname unlock checks.
 function drawSoloTree(container,won=runSoloData.records(),current=runSoloData.progress().n){
   const picker=container.closest("#runPicker");
-  const {treeRows,parents,canPlay,thumb,courses,total}=runSoloData;
+  const {treeRows,parents,thumb,courses,total}=runSoloData;
   const map=document.createDocumentFragment(),focus=container.contains(document.activeElement)&&document.activeElement.dataset.course;
   let step=null;
   if(picker){
@@ -27399,7 +27072,7 @@ function drawSoloTree(container,won=runSoloData.records(),current=runSoloData.pr
         const x=point(treeRows[i-1],from),y=point(row,n);
         const line=document.createElementNS(svg.namespaceURI,"path");
         line.setAttribute("d","M"+x+" 0 C"+x+" 18 "+y+" 8 "+y+" 26");
-        if(won[from]&&(from!==1||canPlay(n,won)))line.setAttribute("class","lit");
+        if(won[from]&&(from!==1||(runSoloData.homeRoutes(won[1])&(n===2?runSoloData.OFFICE:runSoloData.RAIN))))line.setAttribute("class","lit");
         svg.append(line);
       }
       map.append(svg);
@@ -27408,18 +27081,12 @@ function drawSoloTree(container,won=runSoloData.records(),current=runSoloData.pr
     group.className="trailRow";
     for(const n of row){
       const button=document.createElement("button");
-      const done=won[n],locked=!canPlay(n,won),name=courses[n][1];
-      const missing=parents(n).filter(p=>!won[p]).map(p=>"1-"+p);
+      const done=won[n],name=courses[n][1];
       button.className=picker?"trailNode runChoice":"trailNode";
       if(picker)button.id=n===1?"runHome":n===2?"runOffice":"runCourse"+n;
       button.type="button";
-      // The tree can start a run or replay a clear. New maps can only
-      // be entered by landing on a destination in the 3D world.
-      const saved=locked?null:runSoloData.trail(n);
-      const inProgress=n===current&&(n!==1||!!saved)&&!done&&!locked;
-      button.disabled=locked||(!done&&n!==1&&!inProgress);
       button.dataset.course=n;
-      button.dataset.state=locked?"locked":done?"cleared":"available";
+      button.dataset.state=done?"cleared":"available";
       if(n===current){
         step=button;
         button.classList.add("current");
@@ -27427,44 +27094,23 @@ function drawSoloTree(container,won=runSoloData.records(),current=runSoloData.pr
       }
       button.innerHTML='<img alt="" draggable="false"><b></b><strong></strong><small><span class="runStatus"></span></small>';
       button.querySelector("img").src=thumb(n);
-      button.querySelector("b").textContent="1-"+n;
+      button.querySelector("b").textContent=runCode(n);
       button.querySelector("strong").textContent=name;
       const status=button.querySelector(".runStatus");
-      const stars=Math.max(done?.stars||0,runSoloData.starCount(saved));
-      status.textContent=locked?"未解鎖":done?"已過關":inProgress?"進行中":"未過關";
-      const mission=n===2?"3 把鑰匙":n===3?"3 把鑰匙＋20 星":"";
-      const note=locked?(mission||"通過 "+missing.join("、")+" 解鎖"):
-        n===1&&done&&runSoloData.homeRoutes(done)!==runSoloData.BOTH?"任務 1/2 · 補任務":
-        done?"★ "+stars+"/"+total+" · 重玩":saved&&(inProgress||n===1)?"★ "+stars+"/"+total+" · 續玩":
-        n===1?"從這裡出發":inProgress?"點此續玩":"從分岔平台跳入";
+      status.textContent=done?"本次已過":"挑戰";
+      const info=window.RunMissions?.info(n);
+      const note=done?"★ "+done.stars+"/"+total:info?.title||runGuardians[n].name;
       button.querySelector("small").append(" "+note);
-      let bossLabel="";
-      if(!locked){
-        const defeated=(done||runSoloData.read(n)).bossDefeated;
-        const unknown=done&&defeated===undefined;
-        button.dataset.boss=defeated?"defeated":unknown?"unknown":"pending";
-        bossLabel=defeated?"魔王已擊敗":unknown?"魔王無紀錄":"魔王未擊敗";
-        const tag=document.createElement("span");
-        tag.className="trailBoss";
-        tag.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18 1 6l6.5 4L12 3l4.5 7L23 6l-2 12zm1 1.5h16V22H4z"/></svg>';
-        tag.append(bossLabel);
-        button.append(tag);
-        button.title=runGuardians[n].name+" · "+bossLabel;
-      }
-      button.setAttribute("aria-label",["第 "+n+" 關",name,status.textContent,bossLabel,note].filter(Boolean).join("，"));
-      if(!button.disabled)button.onclick=()=>{
-        if(!runSoloData.canPlay(n))return;
-        if(inProgress){
-          if(runSoloData.progress().n!==n||runSoloData.records()[n]){
-            if(picker?.open)HomeRun.open();
-            else updateRunBadge();
-            return;
-          }
-          if(picker?.open)picker.close();
-          openAdventure("start");
-          return;
-        }
-        if(n!==1&&!runSoloData.records()[n])return;
+      const defeated=runSoloData.read(n).bossDefeated;
+      button.dataset.boss=defeated?"defeated":"pending";
+      const tag=document.createElement("span");
+      tag.className="trailBoss";
+      tag.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18 1 6l6.5 4L12 3l4.5 7L23 6l-2 12zm1 1.5h16V22H4z"/></svg>';
+      tag.append(runGuardians[n].name);
+      button.append(tag);
+      button.title=info?.brief||runGuardians[n].name;
+      button.setAttribute("aria-label",[runCode(n),name,status.textContent,note,button.title].join("，"));
+      button.onclick=()=>{
         if(picker?.open)picker.close();
         openAdventure("branch",n);
       };
@@ -27519,7 +27165,7 @@ function updateCourseRecords(won,clears,stars,last,total){
   $("hubGoal").textContent="/ "+last*total;
   $("hubClearBar").style.setProperty("--score",scoreFraction(clears,last));
   $("hubStarBar").style.setProperty("--score",scoreFraction(stars,last*total));
-  scoreLabel($("hubSummary"),"我的通關紀錄，已過 "+clears+" / "+last+" 關，"+stars+" 顆星，展開或收合關卡");
+  scoreLabel($("hubSummary"),"本次冒險，已過 "+clears+" / "+last+" 關，"+stars+" 顆星，展開或收合關卡");
   const list=$("clearedCourses");
   // Do not decode a grid of thumbnails on startup or on every pickup.
   if(!$("clearedDetails").open||$("hubAdventure").hidden)return;
@@ -27533,14 +27179,14 @@ function updateCourseRecords(won,clears,stars,last,total){
   }
   for(const [id,r] of Object.entries(won)){
     const row=document.createElement("li"),scene=document.createElement("div"),img=new Image(),tag=document.createElement("span");
-    const time=r.roam120Best||r.roam20Best||r.seconds;
-    const clock=time&&(r.roam120Best?total+" 星最快 ":r.roam20Best?"舊版 20 星最快 ":"歷史 ")+time.toFixed(1)+" 秒";
+    const time=r.roam120Best||r.seconds;
+    const clock=time&&(r.roam120Best?total+" 星最快 ":"本次 ")+time.toFixed(1)+" 秒";
     const badges=[clock,r.treasure&&"寶箱",r.bossDefeated&&"魔王已擊敗"].filter(Boolean);
-    scoreLabel(row,["1-"+id+"　"+runSoloData.courses[id][1],"星星 "+r.stars+"/"+total,...badges].join("，"));
+    scoreLabel(row,[runCode(id)+"　"+runSoloData.courses[id][1],"星星 "+r.stars+"/"+total,...badges].join("，"));
     scene.className="scoreScene";
     img.src=runSoloData.thumb(id);
     img.loading="lazy";img.decoding="async";img.alt=runSoloData.courses[id][1];
-    tag.textContent="1-"+id;scene.append(img,tag);
+    tag.textContent=runCode(id);scene.append(img,tag);
     if(r.treasure)scene.append(scoreIcon("chest"));
     if(r.bossDefeated)scene.append(scoreIcon("crown"));
     const metrics=document.createElement("div");
@@ -27551,7 +27197,7 @@ function updateCourseRecords(won,clears,stars,last,total){
     metrics.append(scoreMetric("star",r.stars+"/"+total,"收集 "+r.stars+" 顆星"));
     if(clock){
       const best=scoreMetric("clock",time.toFixed(1)+"″",clock);
-      if(r.roam120Best||r.roam20Best)best.prepend(scoreMetric("star",r.roam120Best?total:20,"計時目標"));
+      if(r.roam120Best)best.prepend(scoreMetric("star",total,"計時目標"));
       metrics.append(best);
     }
     row.style.setProperty("--score",scoreFraction(r.stars,total));
@@ -27561,55 +27207,38 @@ function updateCourseRecords(won,clears,stars,last,total){
 }
 $("clearedDetails").ontoggle=()=>{if($("clearedDetails").open)updateRunBadge()};
 function updateRunBadge(){
-  const {courses,last,total,startingLives,read,progress}=runSoloData;
+  const {courses,last,total,read,progress}=runSoloData;
   const first=read(),state=progress(first),{cleared,loop,junction:atGate}=state;
   const restart=runSoloData.tree&&loop&&!atGate;
-  const n=restart?1:state.n,entry=restart?null:state.entry;
+  const n=restart?1:state.n;
   const won=runSoloData.records(),clears=Object.keys(won).length,stars=Object.values(won).reduce((sum,v)=>sum+v.stars,0);
   $("adventureEntry").classList.toggle("complete",clears>0);
   $("runBest").textContent=clears===last?"全過關 ★ "+stars+"/"+last*total:clears?"單人 "+clears+"/"+last+" ★"+stars:"1-1　我家";
   updateCourseRecords(won,clears,stars,last,total);
   if($("runModes").hidden)return;
-  $("runContinue").textContent=runSoloData.tree?"路線圖":entry?"繼續進度":"查看關卡";
-  $("runStarsBest").textContent="歷來 ★ "+stars+" / "+last*total;
+  $("runContinue").textContent="自由選關";
+  $("runStarsBest").textContent="本次 ★ "+stars+" / "+last*total;
   $("runCleared").textContent=loop?"本輪全通關 "+last+"/"+last:"本輪已過 "+cleared+"/"+last+" 關";
   const track=$("runTrack");
   track.style.setProperty("--levels",last);
   track.firstElementChild.style.width=100*cleared/last+"%";
   const [,name]=courses[n];
   $("runFirstPhoto").src=runSoloData.thumb(n);
-  $("runCheckpoint").textContent=runSoloData.tree?(won[n]?"重玩":clears?"接續":"起點"):loop?"下一輪":entry?"接續":clears?"重新開始":"起點";
-  $("runFirstName").textContent="1-"+n+" "+name;
-  $("runFirstStats").textContent=(entry?.lives??startingLives)+" 命 · "+runPatrolLabel(n)+
-    (entry?" · "+(entry.score||0).toLocaleString("zh-TW")+" 分":"");
-  $("runTrail").hidden=!runSoloData.tree;
-  if(runSoloData.tree){
-    $("runFirstMap").removeAttribute("aria-haspopup");
-    $("runFirstMap").removeAttribute("aria-controls");
-    const visit=runSoloData.trail(n);
-    const resume=visit&&!visit.done&&!loop;
-    $("runSolo").textContent=atGate?"續玩・選路":loop?"再度出發":clears||resume?"續玩":"從我家出發";
-    $("runCheckpoint").textContent=atGate?"選路":loop?"全破":clears||resume?"接續":"起點";
-    const routes=runSoloData.homeRoutes(won[1]);
-    $("runMissionHint").textContent=routes===runSoloData.BOTH?"兩路都過關後會合，點已過關的地圖可接著收集星星。":
-      routes===runSoloData.OFFICE?"回我家集齊 3 把鑰匙和 20 星，打敗魔王後走密道開啟雨林遺跡。":
-      routes===runSoloData.RAIN?"回我家集齊 3 把鑰匙，打敗魔王後走密道開啟辦公室。":
-      "找齊 3 把鑰匙，擊敗魔王，走密道開啟辦公室。進光圈前收集至少 20 星，還能開啟雨林遺跡。";
-    if(atGate){
-      const paths=runSoloData.exits(n,won);
-      $("runFirstStats").textContent=paths.length>1?"跳上平台選擇下一關":paths[0]===1?"跳回我家補任務":"跳上平台前往"+courses[paths[0]][1];
-    }
-    else if(resume){
-      const found=(visit.keys&1)+((visit.keys>>1)&1)+(visit.keys>>2);
-      $("runFirstStats").textContent="★ "+runSoloData.starCount(visit)+" / "+total+"　"+
-        (found===3?"密道已開啟":(n===1?"鑰匙":"信物")+" "+found+" / 3");
-    }else if(n===1&&routes!==runSoloData.BOTH){
-      $("runFirstStats").textContent=!routes?"集 3 把鑰匙打魔王\n加 20 星開雨林":routes===runSoloData.OFFICE?"3 把鑰匙＋20 星\n打魔王開雨林":"集 3 把鑰匙打魔王開辦公室";
-    }
-    $("runStepAction").textContent=atGate?"選路":restart?"再度出發":clears||resume?"續玩":"出發";
-    $("runFirstMap").setAttribute("aria-label",$("runStepAction").textContent+"，"+name);
-    drawSoloTree($("runTree"),won,n);
-  }
+  $("runFirstName").textContent=runCode(n)+" "+name;
+  $("runTrail").hidden=false;
+  $("runFirstMap").removeAttribute("aria-haspopup");
+  $("runFirstMap").removeAttribute("aria-controls");
+  $("runSolo").textContent=atGate?"跳台選路":loop?"再度出發":n===1?"從我家出發":"挑戰 "+runCode(n);
+  $("runCheckpoint").textContent=atGate?"選路":loop?"全破":n===1?"起點":"挑戰";
+  $("runMissionHint").textContent="可直接點選任一關。重新整理後，本次進度與道具會清空。";
+  $("runFirstStats").textContent=window.RunMissions?.info(n)?.brief||runPatrolLabel(n);
+  if(atGate){
+    const paths=runSoloData.exits(n,won);
+    $("runFirstStats").textContent=paths.length>1?"跳上平台選擇下一關":"跳上平台前往"+courses[paths[0]][1];
+  }else if(n===1)$("runFirstStats").textContent="找齊 3 把鑰匙，救出小雪。進光圈前集 20 星可另開雨林岔路。";
+  $("runStepAction").textContent=atGate?"選路":"出發";
+  $("runFirstMap").setAttribute("aria-label",$("runStepAction").textContent+"，"+name);
+  drawSoloTree($("runTree"),won,n);
 }
 let openingLevel=0;
 const runLoads=new Map();
@@ -27617,7 +27246,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-528";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-530";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -27628,58 +27257,35 @@ function runScript(name,ready){
 function runPage(i){
   ++openingLevel;
   runStudio.battlePage();
-  if(window.RunCrew?.connected){
-    $("runMode").hidden=i!==0;
-    return;
-  }
-  const on=homeAdventure()&&i!==3;
-  $("runHeroes").hidden=!on||i===2;
-  if(!$("runHeroes").hidden){
-    runHeroes.refresh();
-    runStudio.update();
-    playerBook.refreshHeroArt();
-  }
-  // Both multiplayer lobbies share the same photo and saved name.
-  const profile=$("mpProfile"),parent=on&&i===0?$("runMode"):$("mpSection");
-  if(profile.parentElement!==parent)parent.prepend(profile);
+  const on=homeAdventure()&&i===1;
+  $("runHeroes").hidden=!on;
+  if(on){runHeroes.refresh();runStudio.update()}
   $("runMode").hidden=!on;
-  $("runOnline").hidden=true;
   $("runTrial").disabled=$("runSolo").disabled=$("runContinue").disabled=false;
   $("runStatus").textContent="";
   $("runRetry").hidden=true;
-  $("runModes").hidden=!on||i!==1;
-
-  if(!on)return;
-  if(i===1){
-
-    updateRunBadge();
-  }else{
-
-    $("runRefresh").hidden=true;
-    openAdventure("team");
-  }
+  $("runModes").hidden=!on;
+  if(on)updateRunBadge();
 }
 async function openAdventure(action,course){
-  if(!homeAdventure()||G.phase!=="menu"||mp.roomCode||pcSession||window.HomeRun?.active||window.RunCrew?.connected)return;
-  const team=action==="team",seq=++openingLevel;
+  if(!homeAdventure()||G.phase!=="menu"||mp.roomCode||pcSession||window.HomeRun?.active)return;
+  const seq=++openingLevel;
   const play=action==="start"||action==="resume"||action==="trial"||action==="branch";
-  if(play&&!requirePlayName(()=>openAdventure(action,course)))return;
-  if(play&&action!=="resume"&&!runStudio.ensure(()=>openAdventure(action,course)))return;
-  $("runTrial").disabled=$("runSolo").disabled=$("runContinue").disabled=play;
+  if(!play)return;
+  if(!requirePlayName(()=>openAdventure(action,course)))return;
+  if(action!=="resume"&&!runStudio.ensure(()=>openAdventure(action,course)))return;
+  $("runTrial").disabled=$("runSolo").disabled=$("runContinue").disabled=true;
   $("runStatus").textContent="準備中…";
-  if(play)ensureAudio();
+  ensureAudio();
   try{
-    const scripts=[runScript("home-run-art",window.HomeRunArt),runScript("home-run",window.HomeRun)];
-    if(team)scripts.push(runScript("home-run-friends",window.RunFriends),runScript("home-run-coop",window.RunCrew));
-    if(action==="team")scripts.push(runScript("home-run-link",window.RunLink));
-
+    const scripts=[runScript("home-run-art",window.HomeRunArt),runScript("home-run",window.HomeRun),
+      runScript("run-cast",window.RunCast),runScript("run-events",window.RunEvents),
+      runScript("run-missions",window.RunMissions)];
     await Promise.all(scripts);
     if(seq!==openingLevel||G.phase!=="menu"||mp.roomCode||pcSession)return;
-    if(document.hidden&&play)return;
+    if(document.hidden)return;
     $("runStatus").textContent="";
-    if(team){
-      RunCrew.open(pendingRunInvite);consumeRunInvite();
-    }else if(action==="resume")HomeRun.open();
+    if(action==="resume")HomeRun.open();
     else if(action==="branch")HomeRun.selectCourse(course);
     else if(action==="start"&&runSoloData.tree)HomeRun.continueSolo();
     else if(action==="trial")HomeRun.start(1,null,currentBase,null,homeStarPreview?"star":homeExplorePreview?"explore":true);
@@ -27697,7 +27303,7 @@ async function openAdventure(action,course){
 $("adventureEntry").disabled=false;
 updateRunBadge();
 const ranks={board:"hide",page:0,visible:false,dirty:true,request:"",timer:0,revision:""};
-const rankLists={hide:"perfectList",kill:"killList",adventure:"adventureList"};
+const rankLists={hide:"perfectList",kill:"killList"};
 function pauseRanks(){
   clearTimeout(ranks.timer);
   ranks.request="";ranks.dirty=true;
@@ -27714,7 +27320,6 @@ function requestRanks(){
   $("rankRefresh").disabled=true;
   if(!$(rankLists[ranks.board]).childElementCount)$("rankStatus").textContent="排行榜載入中…";
   const message={kind:"rankReq",from:mpChatId,board:ranks.board,page:ranks.page,request};
-  if(ranks.board==="adventure")message.name=runSoloData.name;
   mpChatPublish(message,Arena.root+"post");
   ranks.timer=setTimeout(()=>{
     if(ranks.request!==request)return;
@@ -27728,7 +27333,7 @@ function reloadRanks(page){
   requestRanks();
 }
 function renderRanks({kind,page,total,rows,me}){
-  const adventure=kind==="adventure",kill=kind==="kill",box=$(rankLists[kind]);
+  const kill=kind==="kill",box=$(rankLists[kind]);
   const span=(text,cls)=>{
     const el=document.createElement("span");
     el.textContent=text;
@@ -27736,23 +27341,12 @@ function renderRanks({kind,page,total,rows,me}){
     return el;
   };
   ranks.page=page;
-  $("rankStatus").textContent=total?"":adventure?"還沒有人通關，快來搶第一名！":kill?"還沒有人在水槍大戰中取得擊殺":"還沒有人成功躲到時間結束";
-  $("adventureJoinHint").hidden=!adventure||total!==1;
-  if(adventure){
-    const mine=$("adventureMine");
-    const place=document.createElement("strong");
-    place.textContent=me?"#"+me.rank:"—";
-    mine.replaceChildren(scoreIcon("crown"),"我的排名",place);
-    scoreLabel(mine,me?"第 "+me.rank+" 名":"尚未上榜");
-    $("adventureTotal").replaceChildren(scoreIcon("players"),total+" 人上榜");
-    scoreLabel($("adventureTotal"),"共 "+total+" 人");
-    $("adventureStanding").hidden=false;
-  }
+  $("rankStatus").textContent=total?"":kill?"還沒有人在水槍大戰中取得擊殺":"還沒有人成功躲到時間結束";
   box.replaceChildren();
   // Keep the same scale when paging beyond the leaders.
   const pageMax=Math.max(1,...rows.map(row=>row.count));
   ranks.peak=page?Math.max(ranks.peak||1,pageMax):pageMax;
-  const peak=adventure?runSoloData.last:ranks.peak;
+  const peak=ranks.peak;
   if(total){
     const head=document.createElement("div");
     head.className="rankHead";
@@ -27761,13 +27355,12 @@ function renderRanks({kind,page,total,rows,me}){
       col.append(scoreIcon(icon),title);return col;
     };
     head.append(column("crown","名次"),column("players","暱稱"),
-      column(adventure?"flag":kind,adventure?"通關":kill?"累計擊殺":"成功躲藏"));
-    if(adventure)head.append(column("star","總星數"));
+      column(kind,kill?"累計擊殺":"成功躲藏"));
     box.append(head);
   }
   for(const {rank,name,count,stars,avatar} of rows){
     const row=document.createElement("div"),value=span(count,"rankValue");
-    scoreLabel(value,(adventure?"通關 ":kill?"累計擊殺 ":"成功躲藏 ")+count);
+    scoreLabel(value,(kill?"累計擊殺 ":"成功躲藏 ")+count);
     row.style.setProperty("--score",scoreFraction(count,peak));
     row.className="rankRow";row.dataset.rank=rank;
     const person=span("","rankPlayer");
@@ -27780,7 +27373,7 @@ function renderRanks({kind,page,total,rows,me}){
     }
     const label=span(name,"rankName");
     label.dir="auto";
-    if(name===(adventure?me?.name:runSoloData.name)){
+    if(name===runSoloData.name){
       row.classList.add("isMe");
       const mark=document.createElement("small");
       mark.textContent="✓";mark.setAttribute("aria-label","我");label.append(mark);
@@ -27788,7 +27381,6 @@ function renderRanks({kind,page,total,rows,me}){
     person.append(label);
     const gauge=span("","rankMeter");gauge.setAttribute("aria-hidden","true");label.append(gauge);
     row.append(span(rank,"rankNumber"),person,value);
-    if(adventure)row.append(scoreLabel(span(stars,"rankStars"),"總星數 "+stars));
     box.append(row);
   }
   const pages=Math.ceil(total/10);
@@ -27813,16 +27405,12 @@ function receiveRanks(m){
   renderRanks(data);
 }
 function selectRankBoard(){
-  const adventure=homeAdventure(),kill=homeBattle();
-  ranks.board=adventure?"adventure":kill?"kill":"hide";
+  const kill=homeBattle();
+  ranks.board=kill?"kill":"hide";
   ranks.revision="";
-  $("rankTitle").textContent=adventure?"小白大冒險排行榜":"累計戰績排行榜";
-  $("perfectTabs").hidden=adventure;
+  $("rankTitle").textContent="累計戰績排行榜";
   $("killTitle").hidden=!kill;
-  $("perfectTitle").hidden=kill||adventure;
-  $("adventureRanks").hidden=!adventure;
-  $("adventureStanding").hidden=true;
-  $("adventureJoinHint").hidden=true;
+  $("perfectTitle").hidden=kill;
   for(const [board,id] of Object.entries(rankLists)){
     $(id).hidden=board!==ranks.board;
     $(id).replaceChildren();
@@ -30962,7 +30550,7 @@ function savedNickname(){
 function formerNameHint(){
   try{
     const old=localStorage.getItem("hideSeekName")||"";
-    if(!savedNickname()&&isGeneratedNickname(old))return "輸入原暱稱「"+old+"」就能接續舊進度。";
+    if(!savedNickname()&&isGeneratedNickname(old))return "輸入原暱稱「"+old+"」就能使用原本的彩繪。";
   }catch{}
   return "";
 }
@@ -30973,7 +30561,6 @@ function restoreNickname(){
 function mpEnsureName(){
   const value=$("mpName").value=runSoloData.normalizeName($("mpName").value);
   try{
-    // 未取名時保留舊紀錄，使用者輸入原暱稱就能回到原來的存檔。
     if(value){
       localStorage.setItem("hideSeekName",value);
       if(/^玩家[1-9][0-9]$/.test(value))localStorage.setItem("hideSeekChosenNumber",value);
@@ -31729,7 +31316,6 @@ function mpRoomCard({code,host,map,mode,action,state,disabled,players,capacity,t
   return btn;
 }
 function mpRenderRoomList(){
-  if(homeAdventure())window.RunCrew?.refreshRooms();
   const box=$("mpRoomList");
   if(!box||$("menuWrap").classList.contains("hidden"))return;
   const now=Date.now(),rooms=[],battle=homeBattle();
@@ -31792,8 +31378,8 @@ var mpLobbyPaused=false,mpLobbyTimer=0,mpPlayingName="";
 var mpLobbyActive=false;
 // 建立連線時只收房間公告，不在背景載入聊天、排行榜及玩家名單。
 var recordDirectory=false;
-function recordIdle(){return !document.hidden&&!G.multi&&(G.phase==="menu"||G.phase==="end"||G.mode==="adventure"&&window.HomeRun?.choosing)}
-function mpNeedsDirectory(){return !!window.RunLink?.connecting||!!window.siegeConnecting||!!pcSession&&!pcSession.link||recordDirectory&&recordIdle()}
+function recordIdle(){return !document.hidden&&!G.multi&&mpLobbyActive&&G.phase==="menu"}
+function mpNeedsDirectory(){return !!window.siegeConnecting||!!pcSession&&!pcSession.link||recordDirectory&&recordIdle()}
 function mpSyncLobbyFeeds(){
   for(const ws of Object.values(mpDiscSockets)){
     if(ws?._mpReady&&ws.readyState===1)mpLobbySubscribe(ws);
@@ -31841,6 +31427,7 @@ function mpSyncLobbyActivity(){
   }
   mpSyncLobbyFeeds();
   if(active){
+    mpStartDiscovery();
     playerBook.onLobby();
     mpLobbyTimer=setInterval(mpLobbyRefresh,3000);
     mpChatUpdateState();pcIndicator();requestRanks();
@@ -31871,11 +31458,12 @@ function mpSetMenuHidden(hidden){
 }
 var discoveryWaiting=false;
 function mpStartDiscovery(){
-  if(!assetBoot.ready)return;
+  if(!assetBoot.ready||homeAdventure()&&!mpLobbyActive&&!pcSession&&!mp.roomCode)return;
   if(!pcInbox){discoveryWaiting=true;return}
   MP_BROKERS.forEach(function(url,idx){ mpDiscConnect(url,idx); });
 }
 function mpDiscConnect(url,idx){
+  if(homeAdventure()&&!mpLobbyActive&&!pcSession&&!mp.roomCode)return;
   if(mpDiscSockets[idx]?.readyState<=1)return;
   var ws;
   try{ ws=new WebSocket(url,"mqtt"); }catch(e){ setTimeout(function(){mpDiscConnect(url,idx);},5000); return; }
@@ -31909,7 +31497,6 @@ function mpDiscConnect(url,idx){
         if(pcInbox&&topic.startsWith(pcInbox)){
           if(topic!==pcSession?.topic)playerBook.receive(topic,pkt.subarray(off),ws);
           if(topic===window.siegeRoute?.topic)window.siegeRoute.link.receive(pkt.subarray(off),ws);
-          if(topic===window.RunLink?.topic)window.RunLink.receive(pkt.subarray(off),ws);
           if(topic===pcSession?.topic)pcSession.link?.receive(pkt.subarray(off),ws);
           continue;
         }
@@ -33034,7 +32621,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-528）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-530）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -33057,7 +32644,7 @@ const playerBook=(()=>{
     }catch{return ""}
     return secret;
   }
-  const active=()=>(mpLobbyActive||recordDirectory&&recordIdle())&&!G.multi&&!pcSession?.prep&&pcDirectory&&Date.now()-pcDirectory.at<11000;
+  const active=()=>mpLobbyActive&&!G.multi&&!pcSession?.prep&&pcDirectory&&Date.now()-pcDirectory.at<11000;
   async function request(op,slot,art,credential=token()){
     if(!active()||!credential)throw Error("offline");
     const version=revision;
@@ -33065,9 +32652,10 @@ const playerBook=(()=>{
     if(!active()||version!==revision)throw Error("paused");
     const id=pcInbox.slice(-33,-1)+"/"+Arena.random(),topic=Arena.root+"out/"+id;
     return new Promise((resolve,reject)=>{
-      const finish=result=>{
+      const finish=(result,received=false)=>{
         clearTimeout(timeout);requests.delete(topic);link.close();
-        if(result&&version===revision)resolve(result);else reject(Error("unavailable"));
+        if(version===revision&&(result||received&&op==="heroArt"&&result===null))resolve(result);
+        else reject(Error("unavailable"));
       };
       let sent=false;
       const link=new Arena.Link(false,id,key,bytes=>{
@@ -33078,7 +32666,7 @@ const playerBook=(()=>{
         if(m.challenge&&!sent){
           sent=true;
           link.relay(JSON.stringify({profileRequest:m.challenge,token:credential,op,slot,art}));
-        }else if("profileResult" in m)finish(m.profileResult);
+        }else if("profileResult" in m)finish(m.profileResult,true);
       });
       const timeout=setTimeout(()=>finish(null),10000);
       requests.set(topic,link);
@@ -33154,22 +32742,19 @@ const playerBook=(()=>{
     if(art?.hat===false){art={...art};delete art.hat}
     if(!runSoloData.name||!heroes.includes(index)||!validArt(index,art))throw Error("Invalid hero art");
     localStorage.setItem(heroKey(index),JSON.stringify({art,pending:true}));
-    queue(false,true);
+    queue();
     artChanged();
   }
   function refreshHeroArt(){
     if(!runSoloData.name||Date.now()-lastArtRefresh<2000)return;
     lastArtRefresh=Date.now();
-    queue(false,true);
+    queue();
   }
-  async function syncHeroArt(version,name,stamps){
+  async function syncHeroArt(version,name){
     let nextRequest=0;
     for(const index of heroes){
       if(version!==revision)return;
       const item=heroSlot(index),upload=item?.pending;
-      if(!upload&&(!stamps?.[index]||stamps[index]===item?.stamp))continue;
-      // Older servers understand progress but have no drawing storage.
-      if(!stamps)return false;
       // The room directory replenishes four profile requests per second.
       // Pace only multi-drawing transfers, never the first or a single save.
       const delay=nextRequest-performance.now();
@@ -33181,6 +32766,7 @@ const playerBook=(()=>{
       nextRequest=performance.now()+260;
       const result=upload?await request("heroSave",name,{index,art:item.art}):await request("heroArt",name,{index});
       if(version!==revision)return;
+      if(!upload&&(!result||item?.stamp===result.stamp))continue;
       if(result.name!==name||result.index!==index||!result.stamp||!upload&&!validArt(index,result.art))throw Error("hero art");
       // Ignore an old response if the player painted again while in flight.
       if(heroSlot(index)!==item)continue;
@@ -33189,32 +32775,13 @@ const playerBook=(()=>{
     }
     return true;
   }
-  function queue(stats=false,art=false){
+  function queue(stats=false){
     if(!runSoloData.name){status.textContent="請先在首頁設定暱稱";return}
-    if(runSoloData.localOnly()&&!stats&&!art){status.textContent="舊進度保留在手機，請先在首頁輸入暱稱";return}
     if(stats)statsWanted=true;
     generation++;recordRetry=0;recordDirectory=true;
     status.textContent="等待同步";
     // A finish event fires just before the result overlay. Defer until the round is idle.
     setTimeout(()=>{if(recordDirectory&&recordIdle()){mpSyncLobbyFeeds();sync()}},0);
-  }
-  // A freshly typed nickname may have newer progress on a second phone.
-  // Share the normal record request. A slow connection must not strand the
-  // lobby or open a room on behalf of a different player.
-  let progressRevision=-1;
-  function awaitProgress(){
-    if(progressRevision===revision||!recordDirectory||!active()||!recordIdle()||runSoloData.localOnly())
-      return Promise.resolve();
-    return new Promise(resolve=>{
-      const done=()=>{
-        document.removeEventListener("runprogresschange",done);
-        clearTimeout(timer);
-        resolve();
-      };
-      const timer=setTimeout(done,3000);
-      document.addEventListener("runprogresschange",done);
-      syncRecords();
-    });
   }
   async function syncRecords(){
     if(!recordDirectory||syncing||!recordIdle()||!active()||Date.now()<recordRetry)return;
@@ -33223,18 +32790,6 @@ const playerBook=(()=>{
     syncing=true;
     status.textContent="同步中…";
     try{
-      const shareProgress=runSoloData.tree&&!runSoloData.localOnly();
-      const results=shareProgress?{...runSoloData.syncResults(),_epoch:runSoloData.epoch,_trails:runSoloData.syncTrails()}:{};
-      const data=await request("progress",name,{...results,_heroArt:true});
-      if(version!==revision)return;
-      if(data.name!==name||data.epoch!==runSoloData.epoch||!data.progress)throw Error("progress");
-      if(shareProgress){
-        runSoloData.merge(data.progress);
-        runSoloData.mergeTrails(data.trails);
-        updateRunBadge();
-        progressRevision=version;
-        document.dispatchEvent(new Event("runprogresschange"));
-      }
       const bind=name===legacy;
       if(statsWanted||bind){
         const summary=await request("stats",name,bind?true:undefined);
@@ -33247,11 +32802,10 @@ const playerBook=(()=>{
         showStats(summary);
         if(id===generation)statsWanted=false;
       }
-      const artSynced=await syncHeroArt(version,name,data.heroStamps);
+      await syncHeroArt(version,name);
       if(version!==revision)return;
       if(id===generation){
-        status.textContent=!artSynced?"角色彩繪已存於本機，等待伺服器更新":runSoloData.localOnly()?"請輸入暱稱以同步舊進度":
-          runSoloData.tree?"已同步至伺服器":"舊版試玩進度只存於本機";
+        status.textContent="對戰資料與彩繪已同步";
         recordDirectory=false;
         mpSyncLobbyFeeds();
       }
@@ -33290,7 +32844,6 @@ const playerBook=(()=>{
     $("myBook").open=false;
     $("clearedDetails").open=false;
     $("clearedCourses").replaceChildren();
-    if(ranks.board==="adventure"&&homeAdventure())selectRankBoard();
     updateRunBadge();
     artChanged();
     queue();
@@ -33298,13 +32851,11 @@ const playerBook=(()=>{
     if(mpLobbyActive)onLobby();
   }
   function openRecords(){
-    const adventure=homeAdventure();
-    $("hubAdventure").hidden=!adventure;
-    $("myBook").hidden=adventure;
+    $("myBook").hidden=false;
     selectRankBoard();
     updateRunBadge();
-    if(!adventure&&!$("myBook").open)$("myBook").open=true;
-    else queue(!adventure);
+    if(!$("myBook").open)$("myBook").open=true;
+    else queue(true);
   }
   $("myBook").ontoggle=()=>{
     if($("myBook").open){
@@ -33312,7 +32863,6 @@ const playerBook=(()=>{
       queue(true);
     }
   };
-  document.addEventListener("runrecord",()=>queue());
   const pending=()=>Object.values(readSlots()).some(item=>item.pending);
   function cacheRemote(slots,merge){
     if(!Array.isArray(slots))throw Error("Missing outfits");
@@ -33428,7 +32978,7 @@ const playerBook=(()=>{
     if(e.key===tokenKey&&e.newValue!==secret)setName(runSoloData.name,true);
     if(heroes.some(i=>e.key===heroKey(i)))artChanged();
   });
-  return {token,sync,toggle,onLobby,setName,awaitProgress,openRecords,readSlots,readHeroArt,saveHeroArt,refreshHeroArt,
+  return {token,sync,toggle,onLobby,setName,openRecords,readSlots,readHeroArt,saveHeroArt,refreshHeroArt,
     receive:(topic,data,ws)=>requests.get(topic)?.receive(data,ws)};
 })();
 
@@ -39821,9 +39371,7 @@ $("mpName").addEventListener("keydown",function(e){
   if(e.key!=="Enter"||e.isComposing||e.keyCode===229)return;
   e.preventDefault();
   if(e.repeat)return;
-  if(homeAdventure()){
-    if(!$("runOnline").hidden&&!window.RunCrew?.connected)$("runCreate")?.click();
-  }else mpCreateRoom();
+  if(!homeAdventure())mpCreateRoom();
 });
 $("autoJoinHome").addEventListener("click",function(){
   mpLeaveRoom("");
@@ -39926,7 +39474,6 @@ function resolvePlayerPoseCollision(){
 // Only voluntary movement is constrained in co-op. Moving platforms,
 // wall contact, pushing and gravity keep using their own collision paths.
 function walkPlayerBy(dx,dz,ignore){
-  if(G.mode==="adventure"&&window.RunCrew?.playing)return RunCrew.step(dx,dz,ignore);
   movePlayerBy(dx,dz,ignore);
   return 1;
 }
@@ -40877,7 +40424,7 @@ function settings(){
   window.MapIntro?.stop();
   if(!activePlay()||!$("options").hidden)return;
   $("options").classList.toggle("seekAimPrefs",!duel&&isSeekerRole());
-  stopInput();paused=!window.RunCrew?.playing&&(!G.multi||mp.soloBattle);pausedAt=performance.now();
+  stopInput();paused=!G.multi||mp.soloBattle;pausedAt=performance.now();
   if(paused)stopCombatAudio();
   if(duel)$("crosshair").classList.remove("waterAim");
   $("fullHint").hidden=true;
@@ -41579,13 +41126,8 @@ function show(i){
  if(i===4)return
 
  const adventure=homeAdventure()
- if(adventure&&i===2)i=0
- if(i===1&&(!adventure||document.getElementById("menuWrap").classList.contains("xbTeam")))i=0
- if(window.RunCrew?.connected&&i!==0&&i!==3){
-   if(String(i)!==grid.dataset.view)showRoomNotice("切換分頁",RunCrew.room?.code)
-   return
- }
- if(pendingRunInvite&&!adventure)consumeRunInvite()
+ if(adventure)i=1
+ else if(i===1)i=0
  const multiplayer=i===0
  if(i!==3){
    document.getElementById("mpEmojiPanel").hidden=true
@@ -41654,7 +41196,6 @@ new MutationObserver(changes=>{
 assetBoot.whenReady(()=>{
  show(pcSession||assetBoot.invite?0:Number(grid.dataset.view))
 })
-assetBoot.whenReady(enterRunInvite)
 const runPreview=homeStarPreview||homeExplorePreview||new URLSearchParams(location.search).get("homeTrial")==="1"
 if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.whenReady(()=>{
  if(assetBoot.invite||pcSession||mp.roomCode)return
@@ -41674,17 +41215,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-528" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-528" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-528" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-528" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-528">
-<link data-boot-src="run-studio.css?v=1219-528">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-528" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-528" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-528" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-530" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-530" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-530" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-530" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-530">
+<link data-boot-src="run-studio.css?v=1219-530">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-530" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-530" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-530" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-528" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-530" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -41693,10 +41234,10 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-528";
+  var BUILD="1219-530";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
-    if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */
+    if(inGame()) return; /* 遊戲中不強制重載打斷 */
     try{
       var u=new URL(location.href);
       u.searchParams.set("__vcheck", Date.now().toString(36));

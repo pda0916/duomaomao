@@ -53,8 +53,7 @@
           tag.textContent=ours?"我方起點":"對方起點";
         }
       }else{
-        get(".miHero span").textContent="1-"+number+"　"+name;
-        if(owner&&$("runReady").open)$("runReady").appendChild(panel);
+        get(".miHero span").textContent=runCode(number)+"　"+name;
       }
       if(!owner){
         stopInput();

@@ -1036,7 +1036,7 @@
         round(margin+1,y-font*.52+1,tag-2,font*1.04-2,font*.24,pal.deep);
         c.textAlign="center";c.textBaseline="middle";c.fillStyle="#fff6cf";
         c.font="900 "+font*.71+"px system-ui,sans-serif";
-        c.fillText("1-"+n,margin+tag*.5,y,tag-4);
+        c.fillText(runCode(n),margin+tag*.5,y,tag-4);
         c.textAlign="left";c.font="900 "+font+"px system-ui,sans-serif";
         c.shadowColor="#050a1c";c.shadowOffsetY=3;c.shadowBlur=6;
         c.fillStyle="#fff";c.fillText(name,margin+tag+margin*.8,y,W-tag-2.8*margin);

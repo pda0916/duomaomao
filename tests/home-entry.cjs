@@ -33,14 +33,24 @@ async function run(){
         if(rel===missing){failed=true;return r.abort()}
         return r.fulfill({path:path.join(root,rel)})
       }
-      if(/^(home-run|run-studio|run-paint-model)[\w-]*\.(js|css|html|svg)$/.test(file))return r.fulfill({path:path.join(root,file)})
+      if(/^(home-run|run-studio|run-paint-model|run-events|run-cast|run-missions)[\w-]*\.(js|css|html|svg)$/.test(file))return r.fulfill({path:path.join(root,file)})
       return r.abort()
     })
     await p.addInitScript(()=>{
       localStorage.setItem('hideSeekName','小白')
       localStorage.setItem('homeRun.hero.小白','0')
+      localStorage.setItem('homeRun.tree1.1','{"won":true,"focus":15,"stars":100}')
+      window.saveAccess=[]
+      for(const op of ['setItem','getItem','removeItem']){
+        const native=Storage.prototype[op]
+        Storage.prototype[op]=function(key,...args){
+          if(key.startsWith('homeRun.')&&!key.startsWith('homeRun.hero.'))saveAccess.push(key)
+          return native.call(this,key,...args)
+        }
+      }
+      window.sockets=[]
       window.attempts=[]
-      window.WebSocket=class{constructor(){this.readyState=3}close(){}}
+      window.WebSocket=class{constructor(url){sockets.push(url);this.readyState=3}close(){}}
       window.NoGpu=class{
         constructor(){this.shadowMap={};this.domElement=document.createElement('canvas')}
         setSize(w,h){this.domElement.width=w;this.domElement.height=h}
@@ -137,22 +147,21 @@ async function run(){
       assert.deepEqual(await p.evaluate(()=>attempts),[])
     }
     await open('?run=2468.1234567890abcdef')
-    // A default hero must reach the actual co-op transport without the studio.
-    await p.waitForFunction(()=>window.RunCrew?.connected&&window.RunLink?.connecting)
+    // Retired co-op invitations no longer connect, even with an old save.
+    await p.locator('#xbPlay').waitFor({state:'visible'})
+    assert.equal(await p.locator('#runOnline,#xbCoop').count(),0)
+    assert(await p.evaluate(()=>!window.RunCrew&&!window.RunLink))
     assert(await p.evaluate(()=>!playerBook.readHeroArt(runHeroes.index)))
     assert(await p.isHidden('#runStudio'))
-    assert(await p.isHidden('#xiaobaiHome'))
-    assert.equal(await p.getAttribute('#adventureEntry','aria-pressed'),'true')
-    assert.equal(await p.getAttribute('nav [data-page="0"]','aria-pressed'),'true')
+    assert.deepEqual(await p.evaluate(()=>runSoloData.records()),{})
+    await p.evaluate(()=>runSoloData.save({won:true,stars:29},1))
+    assert.deepEqual(await p.evaluate(()=>saveAccess),[])
     assert.deepEqual(await p.evaluate(()=>attempts),[])
-    await p.locator('#xbBack').waitFor({state:'visible'})
-    assert(await p.isHidden('#xiaobaiHome'))
-    assert(await p.isHidden('nav [data-page="1"]'))
-    await p.evaluate(()=>RunCrew.leave())
-    await p.locator('#runOnline .runHostSetup #runCreate').waitFor({state:'visible'})
-    await p.tap('#xbBack')
+    assert.deepEqual(await p.evaluate(()=>sockets),[])
+    await open('')
     await p.locator('#xbPlay').waitFor({state:'visible'})
-    assert(!new URL(p.url()).searchParams.has('run'))
+    assert.deepEqual(await p.evaluate(()=>runSoloData.records()),{})
+    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.tree1.1')).stars),100)
     assert.deepEqual(comicRequests,[])
     assert.deepEqual(errors,[])
     console.log('PASS legacy levels, direct invitations, cancellation, return to home and reload')

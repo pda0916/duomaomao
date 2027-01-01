@@ -1,5 +1,4 @@
-// Exercise the multiplayer barriers without downloading packs or requiring GPU
-// throughput. Use the real room handlers and co-op desk.
+// Exercise multiplayer readiness and the single-player adventure entry offline.
 const assert=require('node:assert/strict')
 const path=require('node:path')
 const {chromium}=require('playwright-core')
@@ -43,46 +42,24 @@ async function central(p){
 
 async function adventure(p){
   await p.tap("#adventureEntry")
-  await p.tap('nav [data-page="0"]')
-  await p.waitForSelector('#runCreate')
-  await p.evaluate(async()=>{
-    await runScript("server/home-run",window.createRunDesk)
-    const desk=createRunDesk({limit:4,busy:()=>false,change(){},drop(){},offer(){}})
-    campaignTransport.directory=()=>({at:Date.now(),runs:desk.listing(),runRules:desk.rules})
-    RunLink.connect=fn=>{
-      const c={send:x=>queueMicrotask(()=>fn(JSON.parse(x)))}
-      window.localRunner=c
-      // Match RunLink's first send after directory negotiation.
-      return {send:m=>{
-        const {prepare,...packet}=m
-        desk.handle(c,prepare?Object.assign(packet,prepare(campaignTransport.directory())):packet)
-      },close:()=>desk.leave(c),direct:()=>false}
-    }
-    const friend={send(){}}
-    window.addFriend=()=>desk.handle(friend,{op:"join",name:"Guest",rules:RunCrew.room.rules,starGoal:RunCrew.starGoal,strongBoss:RunCrew.strongBoss,clearGates:RunCrew.clearGates,
-      assist:true,sharedKeys:true,bossGate:true,code:RunCrew.room.code,invite:RunCrew.room.invite})
-    window.friendReady=()=>desk.handle(friend,{op:"ready",round:RunCrew.room.round})
-  })
-  await p.tap("#runCreate")
-  await p.waitForFunction(()=>RunCrew.room?.phase==="lobby")
-  await p.evaluate(()=>addFriend())
-  await p.tap("#runStart")
-  await p.waitForFunction(()=>window.localRunner.runner.ready)
-  assert.deepEqual(await p.evaluate(()=>[MapIntro.active,$("mapIntro").dataset.kind,RunCrew.room.phase,HomeRun.waiting]),[true,"C","loading",true])
-  await p.touchscreen.tap(170,245)
-  assert.deepEqual(await p.evaluate(()=>[MapIntro.active,RunCrew.room.phase,HomeRun.waiting,$("runReady").open]),[false,"loading",true,true])
-  await p.evaluate(()=>friendReady())
-  await p.waitForFunction(()=>RunCrew.room.phase==="play")
-  assert.deepEqual(await p.evaluate(()=>[MapIntro.active,HomeRun.waiting,$("runReady").open,RunCrew.room.people.length]),[false,false,false,2])
-  console.log("PASS co-op: real desk sees readiness with intro playing, tap returns to waiting, play requires both players")
+  await p.tap("#runSolo")
+  await p.waitForFunction(()=>window.HomeRun?.active&&G.phase==="play")
+  const {level,...state}=await p.evaluate(()=>({
+    waiting:HomeRun.waiting,multi:G.multi,session:!!pcSession,room:!!mp.roomCode,
+    lobby:!!document.querySelector("#runOnline,#runReady,#runCreate"),
+    loaded:!!(window.RunCrew||window.RunLink||window.createRunDesk),
+    level:document.querySelector(".runLevel").textContent
+  }))
+  assert.match(level,/1-1.*我家/)
+  assert.deepEqual(state,{waiting:false,multi:false,session:false,room:false,lobby:false,loaded:false})
+  console.log("PASS adventure 1-1 starts offline without a co-op room or a readiness barrier")
 }
 
 async function run(){
   const b=await chromium.launch({channel:"msedge",args:["--mute-audio","--enable-unsafe-swiftshader","--disable-background-networking"]})
   try{
     const p=await b.newPage({viewport:{width:340,height:566},isMobile:true,hasTouch:true,serviceWorkers:"block"})
-    // Enter the room as a returning player. First-use painting is covered by
-    // home-run-online; an unfinished drawing would stop before this barrier.
+    // Seed an existing drawing and use the standard lobby directly.
     const html=require('./painted-lobby.cjs')().replaceAll("new THREE.WebGLRenderer(","new window.NoGpu(")
     const errors=[]
     p.on("pageerror",e=>{errors.push(e.message);console.error(e.message.slice(0,220))})
@@ -91,15 +68,17 @@ async function run(){
       if(u.origin!=="https://localhost")return r.abort()
       const f=u.pathname.slice(1)||"index.html"
       if(f==="index.html")return r.fulfill({contentType:"text/html; charset=utf-8",body:html})
-      if(f==="game-assets.js"||f.startsWith("assets/"))return r.abort()
-      if(!/^(index\.html|(?:vendor\/qr\.min|server\/home-run|[a-z-]+)\.(?:js|css)|assets\/[a-z0-9]+\.(?:pack|bin|json))$/.test(f))return r.abort()
+      if(f==="game-assets.js"||f==="xiaobai-home.js"||!/^[-a-z]+\.(?:js|css)$/.test(f))return r.abort()
       return r.fulfill({path:path.join(__dirname,"..",f)})
     })
     await p.addInitScript(()=>{
       window.WebSocket=class{constructor(){this.readyState=3}close(){}}
       window.NoGpu=class{
         constructor(){this.domElement=document.createElement("canvas");this.shadowMap={}}
-        setPixelRatio(){}setSize(){}render(){}
+        setPixelRatio(n){this.ratio=n}
+        getPixelRatio(){return this.ratio}
+        setSize(w,h){this.domElement.width=w;this.domElement.height=h}
+        render(){}
       }
       localStorage.setItem("hideSeekName","Host")
       localStorage.setItem("homeRun.hero.Host","0")

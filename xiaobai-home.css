@@ -2,12 +2,11 @@
    Each row can stretch independently; profile, progress and play are live UI. */
 #menuWrap.xbFront > .card, #menuWrap.xbLauncher .homeHero > svg,
 #menuWrap.xbLauncher #gameShelf, #xiaobaiHome[hidden], #xiaobaiHome [hidden],
-#menuWrap.xbTeam .homeGrid nav [data-page="1"],
-#menuWrap.xbLauncher[data-home-game="adventure"]:not(.xbTeam) .homeGrid nav :is([data-page="0"],[data-page="2"]),
+#menuWrap[data-home-game="adventure"] .homeGrid nav :is([data-page="0"],[data-page="2"]),
 #menuWrap[data-xb-entry="records"] .homeGrid nav { display:none!important }
 #xbBoards {display:none}
 #menuWrap[data-xb-entry="records"] #xbBoards {
-  display:grid;grid-template-columns:1.2fr 1fr 1.1fr;gap:4px;padding:5px;
+  display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:5px;
   background:#0d162e;border:1px solid #889fc63b;border-radius:18px;
 }
 #menuWrap #xbBoards button {
@@ -159,7 +158,49 @@
   border-radius:12% / 28%;
 }
 #xbLevels {--x:28;--y:1276;--w:417;--h:144}
-#xbCoop {--x:453;--y:1276;--w:417;--h:144}
+#xiaobaiHome #xbMissions {
+  margin:1% 1% 3%;display:flex;gap:3%;align-items:center;justify-content:center;
+  border:2.5px solid #071740;border-radius:11% / 30%;
+  background:linear-gradient(#c2fff7,#60ebdf 31%,#21ccb9 76%,#17adba);
+  box-shadow:inset 0 3px 1px white,inset 0 -4px #008baab0,0 3px 0 #0b1233;
+  color:#07194d;font-size:6cqw;font-weight:900;text-shadow:0 .05em white;
+}
+#xbMissions svg{height:82%;width:25%;transform:rotate(-9deg)}
+#xbQuestBook {
+  margin:auto;width:min(94vw,480px);height:min(90dvh,760px);max-height:90dvh;
+  padding:14px 12px;background:linear-gradient(155deg,#254b94,#102650 42%,#0e1939);
+  color:#f3f9ff;border:2px solid #86bdfd;border-radius:24px;
+  box-shadow:0 15px 64px #00123d9e;
+}
+#xbQuestBook[open]{display:flex;flex-direction:column;gap:8px}
+#xbQuestBook::backdrop{background:#030b28bd}
+#xbQuestBook header{display:flex;align-items:center;justify-content:space-between}
+#xbQuestTitle{font-size:23px;margin:0 4px}
+#xbQuestBook p{margin:0 4px;font-size:14px;line-height:1.5;color:#dfefff}
+#xbQuestBook>small{text-align:center;color:#c4d3f3;font-size:12px;line-height:1.4}
+#xbQuestBook #xbQuestClose{width:38px;height:38px;background:#0a193c;border-radius:50%;font:700 28px/1 system-ui}
+#xbQuestTabs[hidden]{display:none}
+#xbQuestTabs{display:grid;gap:5px;grid-template-columns:repeat(4,1fr)}
+#xbQuestTabs button{padding:8px 0;border:1px solid #88c1ff80;border-radius:12px;background:#122450;font:800 14px system-ui}
+#xbQuestTabs button[aria-pressed="true"]{background:#ffd554;color:#33190a}
+#xbQuestList{overflow:auto;min-height:0;flex:1;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y}
+#xbQuestList h3{margin:3px 2px 8px;color:#acfff0;font-size:18px}
+#xbQuestBook #xbQuestList button {
+  width:100%;text-align:left;display:flex;align-items:center;gap:10px;touch-action:pan-y;
+  background:linear-gradient(110deg,#293e75,#182957);padding:6px;margin:0 0 6px;
+  border-radius:14px;border:1px solid #80bdff50;
+}
+#xbQuestList span{flex:1;display:grid;line-height:1.32;gap:1px;text-wrap:pretty}
+#xbQuestList img{display:block;width:23%;height:71px;border-radius:9px;object-fit:cover}
+#xbQuestList b{color:#a4f3ff;font-size:13px}
+#xbQuestList strong{font-size:17px;font-weight:900;color:#ffe181}
+#xbQuestList small{font-size:13.5px;font-weight:650;color:#e7f0ff}
+#xbQuestList i{font:700 24px/1 system-ui;color:#74fcd8}
+@media(max-height:475px) {
+ #xbQuestBook{gap:4px;padding:6px 10px}
+ #xbQuestBook p{display:none}
+ #xbQuestTabs button{padding:4px}
+}
 #xbHide {--x:16;--y:1511;--w:430;--h:214}
 #xbBattle {--x:452;--y:1511;--w:430;--h:214}
 #xbPrefs {

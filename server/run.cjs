@@ -288,9 +288,7 @@ async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
     browser.once('disconnected',()=>visits.close())
     await page.exposeBinding('privateProfile',({frame},token,op,slot,art)=>{
       if(frame!==page.mainFrame())return
-      const before=visits.named.adventureRevision
-      const result=visits.profile(token,op,slot,art)
-      return {result,adventureChanged:before!==visits.named.adventureRevision}
+      return {result:visits.profile(token,op,slot,art)}
     })
     await page.exposeBinding('recordScores',({frame},round,rows,detail)=>{
       if(frame===page.mainFrame())return visits.recordScores(round,rows,detail)
@@ -320,7 +318,7 @@ async function boot({testKey,namespace,brokers,errors=[],visitFile}={}){
     await page.exposeBinding('chapterDB',({frame},name,data)=>{
       if(frame===page.mainFrame())return visits.chapter(name,data)
     })
-    for(const f of ['siege-world.js','server/siege.js','server/adventure.js','server/home-run.js','server/controller.js'])await page.addScriptTag({content:read(f)})
+    for(const f of ['siege-world.js','server/siege.js','server/adventure.js','server/controller.js'])await page.addScriptTag({content:read(f)})
     await page.evaluate(args=>window.startDesk(...args),[identity,relay,roomsMax,testKey?namespace+'chat':'duomaomao/pda0916/chat'])
     return {browser,page,errors,named:visits.named}
   }catch(err){await browser.close();throw err}

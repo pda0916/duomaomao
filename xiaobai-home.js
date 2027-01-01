@@ -1,5 +1,4 @@
-// The underlying lobby owns the player, rooms, preferences
-// and save files. Use its entry points even for the one-tap adventure launch.
+// Solo progress lasts for this page. Nicknames and artwork are shared with the lobby.
 (() => {
   "use strict";
   const source = new URL(document.currentScript.src);
@@ -18,8 +17,7 @@
   }
   function available() {
     return G.phase === "menu" && !$("menuWrap").classList.contains("hidden") &&
-      !mp.roomCode && !mp.autoJoin && !pcSession && !window.RunCrew?.connected &&
-      !window.HomeRun?.active && !pendingRunInvite;
+      !mp.roomCode && !mp.autoJoin && !pcSession && !window.HomeRun?.active;
   }
   // Only the boot sequence may mount the launcher. A late download cannot
   // take focus back from a player who already entered the fallback lobby.
@@ -59,11 +57,23 @@
           </button>
           <button id="xbStage" type="button">
             <svg viewBox="0 0 24 30" aria-hidden="true"><path fill-rule="evenodd" d="M12 29S1 17 1 11a11 11 0 1 1 22 0c0 6-11 18-11 18Zm0-13a5 5 0 1 0 0-10 5 5 0 1 0 0 10Z"/></svg>
-            <span></span><small>單人進度</small><svg viewBox="0 0 14 22" aria-hidden="true"><path d="m3 3 8 8-8 8" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span></span><small>本次冒險</small><svg viewBox="0 0 14 22" aria-hidden="true"><path d="m3 3 8 8-8 8" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <div class="xbRow">
             <button id="xbLevels" type="button" aria-label="選擇關卡" aria-haspopup="dialog"></button>
-            <button id="xbCoop" type="button" aria-label="好友合作"></button>
+            <button id="xbMissions" type="button" aria-haspopup="dialog" aria-controls="xbQuestBook">
+              <svg viewBox="0 0 64 64" aria-hidden="true">
+                <g stroke="#10205a" stroke-width="3" stroke-linejoin="round">
+                  <path d="M8 8Q10 5 17 6L53 8L57 55Q54 59 47 59L13 56Q8 56 8 52Z" fill="#5045b9"/>
+                  <path d="M14 45L53 46V55L14 54Q7 50 14 45" fill="#fff0bc"/>
+                  <path d="M7 49L8 10Q8 5 15 5L55 8V46L13 44Q9 44 7 49Z" fill="#9550e7"/>
+                  <path d="M7 49L8 10Q8 5 17 5L16 44Q8 44 7 49" fill="#60cdff"/>
+                  <path d="M36 11L40 20L51 22L43 30L44 39L35 34L26 38L28 28L21 21L31 20Z" fill="#ffdf40"/>
+                  <path d="M22 49L31 49V61L26 58L21 61Z" fill="#ff575d"/>
+                </g>
+                <path d="M20 10L31 11M43 12L50 13" fill="none" stroke="#ffbcfd" stroke-linecap="round" stroke-width="3"/>
+              </svg>任務圖鑑
+            </button>
           </div>
           <div class="xbRow xbExtras">
             <button id="xbHide" type="button" aria-label="躲貓貓"></button>
@@ -111,6 +121,15 @@
         <p class="xbTeamNote">分隊後自動套用對應的彩繪。躲貓貓則在遊戲中上色。</p>
         <div id="xbTeams" class="xbOutfits"></div>
       </section>
+      <dialog id="xbQuestBook" aria-labelledby="xbQuestTitle">
+        <header><h2 id="xbQuestTitle">任務圖鑑</h2>
+          <button type="button" id="xbQuestClose" aria-label="關閉任務圖鑑">×</button>
+        </header>
+        <p>點任務直接挑戰，完成後魔王就會現身。</p>
+        <div id="xbQuestTabs" role="group" aria-label="選擇篇章"></div>
+        <div id="xbQuestList"></div>
+        <small>單人遊玩，重新整理或關閉頁面後不保留進度。</small>
+      </dialog>
       <dialog id="xbPetBook" aria-labelledby="xbPetTitle">
         <header><h2 id="xbPetTitle">我的寵物</h2>
           <button type="button" id="xbPetClose" aria-label="關閉成長圖鑑"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
@@ -185,7 +204,7 @@
       for (const button of boards.children) button.setAttribute("aria-pressed",String(button.dataset.board===game));
       markHomeGame(game,false);
     }
-    for (const [game,title] of [["adventure","小白大冒險"],["hide","躲貓貓"],["battle","水槍大戰"]]) {
+    for (const [game,title] of [["hide","躲貓貓"],["battle","水槍大戰"]]) {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.board = game;
@@ -543,34 +562,27 @@
       const progress = runSoloData.progress();
       const restart = progress.loop && !progress.junction;
       const n = restart ? 1 : progress.n;
-      playLabel.textContent = progress.junction ? "續玩・選路" : restart ? "再度出發" : progress.cleared || progress.entry || runSoloData.trail(n) ? "繼續冒險" : "開始冒險";
-      levelLabel.textContent = "1-"+n+"　"+runSoloData.courses[n][1];
+      playLabel.textContent = progress.junction ? "跳台選路" : restart ? "再度出發" : n>1 ? "再次挑戰" : "開始冒險";
+      levelLabel.textContent = runCode(n)+"　"+runSoloData.courses[n][1];
       stage.setAttribute("aria-label", levelLabel.textContent+"，選擇角色與查看進度");
       refreshPet();
       updateSound();
     }
     function labelLobby() {
-      // Background tabs may receive the team invite only on becoming visible.
-      if (pendingRunInvite && homeAdventure()) menu.classList.add("xbTeam");
       header.querySelector("h1").textContent = menu.dataset.xbEntry === "records" ? "紀錄與聊天" :
-        menu.classList.contains("xbTeam") ? "好友合作" :
         homeAdventure() ? "單人冒險" : homeBattle() ? "水槍大戰" : "躲貓貓";
     }
     function showHome() {
-      // A team link may still be waiting for its scripts, or have failed to load.
-      // Back cancels that intent. Never leave a connected room behind the player.
-      if (pendingRunInvite && G.phase === "menu" && !window.RunCrew?.connected) consumeRunInvite();
       if (!available()) {
-        showRoomNotice("回到首頁", mp.roomCode || window.RunCrew?.room?.code);
+        showRoomNotice("回到首頁", mp.roomCode);
         return;
       }
-      // Also invalidate any outstanding async map or co-op request.
+      // Cancel any pending map request.
       runStudio.interrupt();
       clearRoomInvite();
       // Do not keep the room search running behind the title screen.
       markHomeGame("adventure",false);
       delete menu.dataset.xbEntry;
-      menu.classList.remove("xbTeam");
       identity.hidden = true;
       frame.hidden = false;
       if (home.hidden || grid.dataset.view !== "1") runTab(1);
@@ -584,10 +596,7 @@
       home.hidden = true;
       menu.dataset.xbEntry = source;
       menu.classList.remove("xbFront");
-      menu.classList.toggle("xbTeam", game === "adventure" && page === 0);
       if (menu.dataset.homeGame !== game) {
-        // Selecting Adventure opens the current tab. Avoid connecting to a team
-        // lobby or loading the map picker on the way to single player.
         if (game === "adventure" && Number(grid.dataset.view) !== page) runTab(page);
         $("gameShelf").querySelector('[data-game="'+game+'"]').click();
       }
@@ -620,14 +629,57 @@
     });
     $("xbRecords").onclick = () => {
       if (home.hidden || !identity.hidden || !available()) return;
-      selectBoard("adventure");
-      enter("adventure",3,"records");
+      selectBoard("hide");
+      enter("hide",3,"records");
     };
-    $("xbCoop").onclick = launch(() => enter("adventure",0));
+    const questBook = $("xbQuestBook"), questList = $("xbQuestList"), tabs = $("xbQuestTabs");
+    const chapters = ["幽靈入侵","神祕的時空裂縫","英雄的誕生","最終決戰"];
+    function showChapter(chapter) {
+      [...tabs.children].forEach((tab,i)=>tab.setAttribute("aria-pressed",String(i===chapter)));
+      const heading=document.createElement("h3");
+      heading.textContent=chapters[chapter];
+      questList.replaceChildren(heading);
+      const wins=runSoloData.records();
+      for(let n=chapter*5+1;n<=chapter*5+5;n++) {
+        const info=RunMissions.info(n);
+        const b=document.createElement("button");
+        b.type="button";
+        b.innerHTML='<img alt=""><span><b></b><strong></strong><small></small></span><i aria-hidden="true">›</i>';
+        b.querySelector("img").src=runSoloData.thumb(n);
+        b.querySelector("b").textContent=runCode(n)+" "+runSoloData.courses[n][1]+(wins[n]?"　✓":"");
+        b.querySelector("strong").textContent=info.title;
+        b.querySelector("small").textContent=info.brief;
+        b.onclick=()=>{
+          questBook.close();
+          launch(()=>{if(enter("adventure",1,"play"))openAdventure("branch",n)})();
+        };
+        questList.append(b);
+      }
+      questList.scrollTop=0;
+    }
+    chapters.forEach((name,i)=>{
+      const b=document.createElement("button");
+      b.type="button";
+      b.textContent="第"+(i+1)+"篇";
+      b.setAttribute("aria-label",b.textContent+"　"+name);
+      b.onclick=()=>showChapter(i);
+      tabs.append(b);
+    });
+    $("xbMissions").onclick=async()=>{
+      tabs.hidden=true;
+      questList.textContent="準備任務中…";
+      questBook.showModal();
+      try{
+        await runScript("run-missions",window.RunMissions);
+        if(!questBook.open)return;
+        tabs.hidden=false;
+        showChapter(Math.floor((runSoloData.progress().n-1)/5));
+      }catch{questList.textContent="無法載入任務，請重新開啟圖鑑。"}
+    };
+    $("xbQuestClose").onclick=()=>questBook.close();
     $("xbBattle").onclick = launch(() => enter("battle",0));
     $("xbHide").onclick = launch(() => enter("hide",0));
-    // Work on a draft until Save. The shared nickname selects the save slot,
-    // so never load another player's progress on each keystroke.
+    // Keep edits in a draft so typing cannot clear the current run or switch artwork.
     const nameDraft = () => runSoloData.normalizeName(input.value);
     const profile = {
       active: () => available() && !home.hidden && !identity.hidden && !!runSoloData.name && nameDraft() === runSoloData.name,
@@ -691,7 +743,7 @@
     $("xbProfile").onclick = () => {
       if (!available() || home.hidden) return;
       input.value = runSoloData.name;
-      $("xbNameNote").textContent = formerNameHint() || "進度和彩繪跟著暱稱儲存，改回原名就能找回。";
+      $("xbNameNote").textContent = formerNameHint() || "彩繪依暱稱保留。更換暱稱會清空本次冒險進度。";
       nameStatus("");
       profile.notice("");
       frame.hidden = true;
@@ -769,7 +821,7 @@
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) panel.close();
     };
     document.addEventListener("homegamechange", labelLobby);
-    // Sync completion may update the last checkpoint while the menu is open.
+    // Refresh the current chapter after a run.
     const changes = new MutationObserver(refresh);
     for (const id of ["runBest","mpAvatarBtn"]) changes.observe($(id),{childList:true});
     new MutationObserver(records => {
@@ -777,7 +829,6 @@
     }).observe(menu,{attributes:true,attributeOldValue:true,attributeFilter:["class"]});
     menu.classList.add("xbLauncher");
     if (assetBoot.invite && !assetBoot.inviteCancelled) {
-      menu.classList.toggle("xbTeam", homeAdventure());
       labelLobby();
     } else showHome();
   }

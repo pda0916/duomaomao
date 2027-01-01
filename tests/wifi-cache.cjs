@@ -12,8 +12,9 @@ async function main() {
   const prefix = "/duomaomao/";
   const worker = fs.readFileSync(path.join(__dirname, "../wifi-sw.js"), "utf8");
   const assets = JSON.parse(worker.match(/const files = (\[[\s\S]*?\]);/)[1]).filter(f => f !== "index.html");
-  const retired = ["wifi.js","wifi-game.js","wifi-link.js","wifi.css","wifi-qr.js","vendor/qr.min.js","home-run-wifi.js","server/home-run.js"];
+  const retired = ["wifi.js","wifi-game.js","wifi-link.js","wifi.css","wifi-qr.js","vendor/qr.min.js","home-run-wifi.js","server/home-run.js","home-run-coop.js","home-run-link.js","home-run-friends.js"];
   for (const name of retired) assert(!assets.includes(name), "unexpected client download: " + name);
+  for (const name of ["run-cast.js","run-events.js","run-missions.js"]) assert(assets.includes(name),"missing offline adventure script: "+name);
   const files = new Map();
   const nav=fs.readFileSync(path.join(__dirname,"../assets/navigation.json"));
   for (const name of ["index.html", "wifi-sw.js", ...assets]) {
@@ -427,22 +428,22 @@ async function main() {
     await fresh.tap("#rsBack");
     await expectVoice(tab(1),"menuSolo");
     assert(await fresh.isHidden(tab(2)));
-    await launch("#xbCoop","menuMultiFun");
-    assert.match(await fresh.innerText(tab(0)),/房間/);
-    await expectVoice('#runHeroCards [data-hero="1"]',"menuCat");
-    assert(await fresh.isHidden("#runStudio"));
-    assert.match(await fresh.innerText("#runHeroSkill"),/補給/);
-    await expectVoice('#runHeroCards [data-hero="2"]',"menuJump");
-    assert(await fresh.isHidden("#runStudio"));
-    assert.match(await fresh.innerText("#runHeroSkill"),/三段跳/);
+    assert.equal(await fresh.locator('#xbCoop, #runOnline, #runStagePicker, #runCatalog, button#runStage').count(),0);
+    for(const [hero,clip] of [[1,"menuCat"],[2,"menuJump"]]){
+      await expectVoice('#runHeroCards [data-hero="'+hero+'"]',clip);
+      await fresh.tap("#rsBack");
+    }
     assert(await fresh.isHidden(tab(2)));
-    assert.equal(await fresh.locator('#runStagePicker, #runCatalog, button#runStage').count(),0);
-    console.log("PASS 20 offline map names, browsing, shuffle, rapid picks and fixed co-op progress");
+    console.log("PASS 20 offline map names, browsing, shuffle, rapid picks and four solo hero voices");
+    // Room, chat and record cues now belong to the other games only.
+    await launch("#xbHide","menuHide");
+    await checkRoomLobby();
+    await expectVoice(tab(0),"menuMultiFun");
     await expectVoice(tab(3),"menuRecordsFun");
     await expectVoice("#mpEmojiBtn","menuEmoji");
     await expectVoice(tab(0),"menuMulti");
     await launch("#xbRecords","menuRecords");
-    await launch("#xbHide","menuHide");
+    await launch("#xbHide","menuHideFun");
     await checkRoomLobby();
     // A rapid second tap must cancel the first hint before decoding it.
     const recent=await fresh.evaluate(()=>{
@@ -470,7 +471,7 @@ async function main() {
     await fresh.waitForTimeout(180);
     assert.equal(await fresh.evaluate(()=>voiceLog.started.length),count,"synthetic click must stay silent");
     await launch("#xbBattle","menuBattle"); // muted clicks never consume a variant
-    await launch("#xbHide","menuHideFun");
+    await launch("#xbHide","menuHide");
     assert.equal(await fresh.evaluate(()=>{mpSetMenuHidden(true);return voiceLog.active()}),0,"leaving the lobby cuts off hints");
     console.log("PASS offline touch narration for game cards, tabs, maps, heroes, chat, mute and screen changes");
 
@@ -715,10 +716,13 @@ async function main() {
     assert.deepEqual(played,[1,1,1,false,1,2,2,3,3,4,4,4,1,0],"opening, shared mute, unmute, cooldown and stale playback");
     console.log("PASS offline narration playback, mode switches, mute, priority and late decoding for all three games");
 
-    // Check which recordings the adventure actually requests, including a
-    // teammate's pickup and a second local star inside the cooldown.
+    // Use the same solo pickup handler as the random star rewards. Check
+    // both a duplicate reward and another star during the voice cooldown.
     const selected=await fresh.evaluate(()=>{
-      HomeRun.start(1);
+      const start=RunMissions.start;
+      let take;
+      RunMissions.start=api=>{take=api.star;return start(api)};
+      try{HomeRun.start(1)}finally{RunMissions.start=start}
       const {audio,clips}=GameAssets.narration,requests=[];
       const names=new Map(Object.entries(clips).map(([id,[start]])=>[start,id]));
       audio.slice=function(start,...args){
@@ -729,11 +733,12 @@ async function main() {
         const voice=HomeRunNarration;
         voice.say("map1");
         voice.stop();
-        HomeRun.resolvePickup("star",0,false);
-        if(requests.length!==1)throw Error("Unexpected teammate star narration");
-        HomeRun.resolvePickup("star",1,true);
+        take(0);
         voice.stop();
-        HomeRun.resolvePickup("star",2,true);
+        take(0);
+        if(HomeRun.homeCamera.stars!==1)throw Error("Duplicate reward");
+        take(1);
+        if(HomeRun.homeCamera.stars!==2)throw Error("Second reward missing");
         voice.say("bump");
         voice.say("boss");
         voice.say("win");
