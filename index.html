@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-532" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-533" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-532">
+<meta name="build-version" content="1219-533">
 <meta name="description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -637,7 +637,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-532","GameAssets");
+      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-533","GameAssets");
       progress(0,GameAssets.essentialBytes,"check");
       if(!await GameAssets.prepareShell(progress)){problem(false);return}
       progress(GameAssets.essentialBytes,GameAssets.essentialBytes,"start");
@@ -652,7 +652,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-532").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-533").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1621,9 +1621,8 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   </section>
   <div id="runModes" class="soloMode" hidden>
     <button type="button" id="runTrial" hidden><span>1-1　我家　·　橫向試玩</span><strong>開始跑跳　›</strong><small>建議橫拿手機試玩</small></button>
-    <div class="soloMatch"><h3><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 21V4c5-5 9 5 15 0v10c-6 5-10-5-15 0"/></svg>單人進度</h3><span id="runStarsBest" title="各關最高星數合計"></span></div>
-    <div id="runProgress"><span id="runCleared"></span><div id="runTrack" aria-hidden="true"><div></div></div></div>
-    <button type="button" class="soloMapChange" id="runFirstMap" aria-label="查看單人關卡" aria-describedby="runCheckpoint runFirstName runFirstStats" aria-haspopup="dialog" aria-controls="runPicker">
+    <span id="runCleared" hidden></span>
+    <button type="button" class="soloMapChange" id="runFirstMap" aria-label="查看單人關卡" aria-describedby="runCleared runCheckpoint runFirstName runFirstStats" aria-haspopup="dialog" aria-controls="runPicker">
       <img alt="" id="runFirstPhoto">
       <span><b><em id="runCheckpoint"></em><strong id="runFirstName"></strong></b><small id="runFirstStats"></small></span>
       <span id="runStepAction" aria-hidden="true"></span>
@@ -1812,7 +1811,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>房間連線尚未就緒，請確認網路後重試。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-532</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-533</p>
 
       </section><input type="hidden" id="soloSize" value="3"></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖 <small id="mapTotal"></small></h2>
@@ -2268,8 +2267,11 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
   </form>
 </dialog>
 <dialog id="runPicker" aria-labelledby="runPickerTitle">
-  <header><h2 id="runPickerTitle">單人選關</h2><span id="runClearCount"></span><button type="button" id="runCancel" aria-label="關閉">×</button></header>
-  <p id="runTreeHint">點地圖直接挑戰，或從我家一路闖關。<br>進度與夥伴跟著暱稱儲存。</p>
+  <header><h2 id="runPickerTitle">選擇關卡</h2><button type="button" id="runCancel" aria-label="關閉">×</button></header>
+  <div id="runTreeHint">
+    <div id="runProgress"><span id="runClearCount"></span><span id="runStarsBest" title="各關星數合計"></span></div>
+    <div id="runTrack" aria-hidden="true"><div></div></div>
+  </div>
   <div id="runCourseList" role="region" aria-label="關卡清單" tabindex="0">
   <button type="button" id="runLoop" hidden></button>
   <button type="button" class="runChoice" id="runHome">
@@ -2801,9 +2803,9 @@ body.homeTrial #runHUD #runBonus.jumping{left:50%;top:calc(var(--runTop) + 45px)
 #runRetry{color:inherit;font:800 16px/1.3 system-ui;outline-offset:2px;border-radius:15px;border:1px solid #69759c96;background:#111b38;min-width:0;min-height:46px;padding:10px 12px;touch-action:manipulation;box-sizing:border-box}
 
 #runModes .gameBrief{margin-top:14px}
-#runModes #runStarsBest{color:#ffda87;font-variant-numeric:tabular-nums;padding:0}
-#runProgress{display:flex;align-items:center;gap:10px;margin:2px 0;color:#9df2d8;font-size:13px;font-weight:800}
-#runTrack{flex:1;background:#364b71;border-radius:4px;overflow:hidden;height:8px;position:relative}
+#runStarsBest{color:#ffda87}
+#runProgress{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 6px;color:#9df2d8;font:800 14px/1.3 system-ui;font-variant-numeric:tabular-nums}
+#runTrack{background:#354c73;border-radius:5px;overflow:hidden;height:8px;position:relative}
 #runTrack div{height:100%;background:linear-gradient(90deg,#51c7fc,#7cf1ca)}
 #runTrack::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(100% - 2px),#1d2847 0) 0 0/calc(100% / var(--levels)) 100%}
 #runFirstMap b{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;line-height:1.3}
@@ -2813,7 +2815,7 @@ body.homeTrial #runHUD #runBonus.jumping{left:50%;top:calc(var(--runTop) + 45px)
 @media(max-width:360px){
   #menuWrap #runFirstMap{gap:7px;padding:7px}
   #runFirstPhoto{width:48px;height:44px}
-  #runModes #runStarsBest,#runProgress{font-size:12px}
+  #runProgress{font-size:13px}
   #runFirstMap b{font-size:14px}
   #runFirstMap small{font-size:11.5px}
 }
@@ -2838,13 +2840,13 @@ body.homeTrial #runHUD #runBonus.jumping{left:50%;top:calc(var(--runTop) + 45px)
 #runFindStep{font:800 13px system-ui;min-height:44px;padding:0 4px 0 7px;color:#96f1dc;background:none;border:0;touch-action:manipulation}
 #runTrail p{margin:0 0 13px;font-size:13px;line-height:1.55;color:#c8d5ef}
 #runTrail p b{color:#ffda87}
-#runTreeHint{display:none;font:700 13px/1.5 system-ui;color:#d6e5ff;margin:0;padding:0 14px 10px;flex:none}
-#runPicker.treePicker #runTreeHint{display:block}
+#runTreeHint{margin:0 16px 12px;padding:10px 12px;flex:none;border-radius:14px;background:#0e1e40;border:1px solid #668cbb70}
+#runPicker.treePicker{background:linear-gradient(160deg,#17467c,#10254a 48%,#091932);border-color:#68bcffaa}
+#runPicker.treePicker header{padding-block:8px}
 @media(max-width:360px){
   #runPicker.treePicker header{padding:7px 12px}
   #runPicker.treePicker h2{font-size:18px}
-  #runPicker.treePicker #runClearCount{font-size:13px;margin-left:6px}
-  #runPicker.treePicker #runTreeHint{padding:0 12px 9px;font-size:12px}
+  #runPicker.treePicker #runTreeHint{margin:0 12px 9px;padding:8px 10px}
 }
 .trailRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-items:center}
 /* A drag starting on a locked card must reach the picker's scroll surface. */
@@ -2904,7 +2906,6 @@ body.homeTrial #runHUD #runBonus.jumping{left:50%;top:calc(var(--runTop) + 45px)
 @media(max-height:570px){#runModes .gameBrief{margin-top:9px}}
 #runPicker header{display:flex;flex:none;align-items:center;justify-content:space-between;padding:10px 16px}
 #runPicker h2{font-size:21px;color:#fff;margin:0}
-#runClearCount{margin:0 auto 0 12px;font-size:14px;font-weight:800;color:#92f5db;font-variant-numeric:tabular-nums}
 #runPicker button{font:inherit;cursor:pointer;touch-action:manipulation;color:inherit;-webkit-tap-highlight-color:transparent}
 #runPicker #runCancel{width:44px;height:44px;border:0;border-radius:50%;font-size:28px;line-height:1;background:#ffffff13;color:#cad4f8}
 #runPicker:not(.treePicker) .runChoice{display:grid;grid-template-columns:62px minmax(0,1fr) 18px;align-items:center;width:100%;gap:10px;background:#141c3a;
@@ -27120,6 +27121,7 @@ window.runStudio=(()=>{
     if(!requirePlayName(()=>edit(next,index,profile),false))return;
     const name=runSoloData.name,id=++session;
     opening=true;
+    const endLoad=next&&!battle&&!profile?window.beginAdventureLoad?.("paint"):null;
     if(profile)profile.notice("準備畫筆…");else notice("準備畫筆…");
     let failed=false;
     try{
@@ -27131,6 +27133,7 @@ window.runStudio=(()=>{
       console.error("Role editor",error);
       failed=true;
     }finally{
+      endLoad?.(failed);
       if(session===id){
         opening=false;clearTimeout(resetHint);
         if(profile){
@@ -27165,7 +27168,7 @@ function drawSoloTree(container,won=runSoloData.records(),current=runSoloData.pr
   let step=null;
   if(picker){
     picker.classList.add("treePicker");
-    $("runPickerTitle").textContent="單人路線圖";
+    updateRouteStats(won);
     picker.setAttribute("aria-describedby","runTreeHint");
     container.setAttribute("aria-label","密道與關卡進度");
     if(container.contains($("runLoop")))map.append($("runLoop"));
@@ -27318,6 +27321,14 @@ function updateCourseRecords(won,clears,stars,last,total){
   list.replaceChildren(fragment);
 }
 $("clearedDetails").ontoggle=()=>{if($("clearedDetails").open)updateRunBadge()};
+function updateRouteStats(won){
+  const {last,total}=runSoloData;
+  const stars=Object.values(won).reduce((sum,v)=>sum+v.stars,0);
+  $("runStarsBest").textContent="★ "+stars+" / "+last*total;
+  const track=$("runTrack");
+  track.style.setProperty("--levels",last);
+  track.firstElementChild.style.width=100*Object.keys(won).length/last+"%";
+}
 function updateRunBadge(){
   const {courses,last,total,read,progress}=runSoloData;
   const first=read(),state=progress(first),{cleared,loop,junction:atGate}=state;
@@ -27329,11 +27340,7 @@ function updateRunBadge(){
   updateCourseRecords(won,clears,stars,last,total);
   if($("runModes").hidden)return;
   $("runContinue").textContent="自由選關";
-  $("runStarsBest").textContent="本次 ★ "+stars+" / "+last*total;
   $("runCleared").textContent=loop?"本輪全通關 "+last+"/"+last:"本輪已過 "+cleared+"/"+last+" 關";
-  const track=$("runTrack");
-  track.style.setProperty("--levels",last);
-  track.firstElementChild.style.width=100*cleared/last+"%";
   const [,name]=courses[n];
   $("runFirstPhoto").src=runSoloData.thumb(n);
   $("runFirstName").textContent=runCode(n)+" "+name;
@@ -27358,7 +27365,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-532";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-533";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -27379,6 +27386,12 @@ function runPage(i){
   $("runModes").hidden=!on;
   if(on)updateRunBadge();
 }
+function cancelAdventureLoad(){
+  ++openingLevel;
+  runStudio.interrupt();
+  $("runStatus").textContent="";
+  $("runTrial").disabled=$("runSolo").disabled=$("runContinue").disabled=false;
+}
 async function openAdventure(action,course){
   if(!homeAdventure()||G.phase!=="menu"||mp.roomCode||pcSession||window.HomeRun?.active)return;
   const seq=++openingLevel;
@@ -27388,8 +27401,10 @@ async function openAdventure(action,course){
   if(action!=="resume"&&!runStudio.ensure(()=>openAdventure(action,course)))return;
   $("runTrial").disabled=$("runSolo").disabled=$("runContinue").disabled=true;
   $("runStatus").textContent="準備中…";
-  ensureAudio();
+  const endLoad=window.beginAdventureLoad?.(action,course);
+  let failed=false;
   try{
+    ensureAudio();
     const scripts=[runScript("home-run-art",window.HomeRunArt),runScript("home-run",window.HomeRun),
       runScript("run-cast",window.RunCast),runScript("run-events",window.RunEvents),
       runScript("run-missions",window.RunMissions)];
@@ -27407,11 +27422,13 @@ async function openAdventure(action,course){
     else HomeRun.start(1);
   }catch(error){
     if(seq!==openingLevel)return;
+    failed=true;
     console.error("Adventure",error);
     if(window.HomeRun?.active)goMenu();
     $("runStatus").textContent="載入失敗，請確認網路後再試。";
     $("runRetry").hidden=false;
   }finally{
+    endLoad?.(failed);
     if(seq===openingLevel)$("runTrial").disabled=$("runSolo").disabled=$("runContinue").disabled=false;
   }
 }
@@ -32738,7 +32755,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-532）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-533）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -41355,17 +41372,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-532" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-532" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-532" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-532" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-532">
-<link data-boot-src="run-studio.css?v=1219-532">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-532" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-532" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-532" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-533" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-533" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-533" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-533" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-533">
+<link data-boot-src="run-studio.css?v=1219-533">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-533" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-533" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-533" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-532" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-533" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -41374,7 +41391,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-532";
+  var BUILD="1219-533";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

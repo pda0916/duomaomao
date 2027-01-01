@@ -80,6 +80,11 @@
             紀錄與聊天
           </button>
         </div>
+        <div id="xbDeparture" hidden>
+          <span aria-hidden="true">★</span>
+          <strong role="status"></strong>
+          <button type="button">取消</button>
+        </div>
       </div>
       <section id="xbIdentity" aria-labelledby="xbIdentityTitle" hidden>
         <header>
@@ -609,12 +614,64 @@
       if (home.hidden || !identity.hidden || !available()) return;
       if (requirePlayName(action)) action();
     };
-    $("xbPlay").onclick = launch(() => {
-      if (enter("adventure",1,"play")) $("runSolo").click();
+    // Adventure dialogs live on the document top layer. Keep the title behind
+    // them, including during asynchronous painting, script and checkpoint loads.
+    const departure=$("xbDeparture"), cancel=departure.querySelector("button");
+    const actions=frame.querySelector(".xbActions"), sky=frame.querySelector(".xbSky");
+    let release=null;
+    window.beginAdventureLoad=(action,course)=>{
+      if(home.hidden||frame.hidden||!menu.classList.contains("xbFront"))return;
+      release?.();
+      actions.inert=sky.inert=true;
+      menu.classList.add("xbDeparting");
+      const label=departure.querySelector("strong");
+      label.textContent=action==="paint"?"準備畫筆中…":action==="resume"?"準備路線圖…":
+        action==="branch"?"前往 "+runCode(course)+"…":"準備冒險中…";
+      cancel.textContent="取消";
+      departure.classList.remove("xbFailed");
+      const show=()=>{
+        departure.hidden=false;
+        frame.classList.add("xbWaiting");
+      };
+      // Cached launches can complete in the same frame. Don't blink a spinner.
+      const timer=setTimeout(show,180);
+      function close(){
+        if(release!==close)return;
+        clearTimeout(timer);
+        release=null;
+        menu.classList.remove("xbDeparting");
+        frame.classList.remove("xbWaiting");
+        departure.hidden=true;
+        actions.inert=sky.inert=false;
+      }
+      release=close;
+      cancel.onclick=()=>{
+        close();
+        cancelAdventureLoad();
+        showHome();
+      };
+      return failed=>{
+        if(release!==close)return;
+        clearTimeout(timer);
+        if(failed){
+          label.textContent=action==="paint"?"畫筆載入失敗":"載入失敗，請重試";
+          cancel.textContent="返回";
+          departure.classList.add("xbFailed");
+          show();
+        }else if(window.HomeRun?.active){
+          // The main render loop is already scheduled. Reveal its first game
+          // frame instead of exposing the previously rendered menu camera.
+          requestAnimationFrame(close);
+        }else close();
+      };
+    };
+    const explore=(action,course)=>launch(()=>{
+      if(release||home.hidden||!identity.hidden||!available())return;
+      menu.dataset.xbEntry=action==="resume"?"levels":"play";
+      openAdventure(action,course);
     });
-    $("xbLevels").onclick = launch(() => {
-      if (enter("adventure",1,"levels")) $("runContinue").click();
-    });
+    $("xbPlay").onclick = explore("start");
+    $("xbLevels").onclick = explore("resume");
     // Only explicit cancellation backs out. A programmatic close starts a course.
     const cancelLevels = () => {
       if (menu.dataset.xbEntry === "levels") showHome();
@@ -623,7 +680,7 @@
     $("runPicker").addEventListener("cancel",cancelLevels);
     document.addEventListener("runstartcancel",() => {
       if (menu.dataset.xbEntry === "play") showHome();
-      else if (menu.dataset.xbEntry === "levels") $("runContinue").click();
+      else if (menu.dataset.xbEntry === "levels") openAdventure("resume");
     });
     $("xbRecords").onclick = () => {
       if (home.hidden || !identity.hidden || !available()) return;
@@ -659,7 +716,7 @@
         b.querySelector("span").append(party);
         b.onclick=()=>{
           questBook.close();
-          launch(()=>{if(enter("adventure",1,"play"))openAdventure("branch",n)})();
+          explore("branch",n)();
         };
         questList.append(b);
       }

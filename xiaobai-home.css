@@ -2,7 +2,7 @@
    The four action rows can stretch independently. */
 #menuWrap.xbFront > .card, #menuWrap.xbLauncher .homeHero > svg,
 #menuWrap.xbLauncher #gameShelf, #xiaobaiHome[hidden], #xiaobaiHome [hidden],
-#menuWrap[data-home-game="adventure"] .homeGrid nav :is([data-page="0"],[data-page="2"]),
+#menuWrap.xbLauncher[data-home-game="adventure"] .homeGrid nav,
 #menuWrap[data-xb-entry="records"] .homeGrid nav { display:none!important }
 #xbBoards {display:none}
 #menuWrap[data-xb-entry="records"] #xbBoards {
@@ -46,6 +46,29 @@
 }
 #xiaobaiHome button:focus-visible,#menuWrap #xbBack:focus-visible {outline:3px solid #ffff9b;outline-offset:-3px}
 #xiaobaiHome button:active {transform:scale(.965)}
+/* The scene becomes active just before the first render. Keep the existing
+   title opaque until that frame and leave the old lobby out of the transition. */
+#menuWrap.xbFront.xbDeparting.hidden{display:flex!important;pointer-events:none}
+#xiaobaiHome .xbWaiting #xbPlay{visibility:hidden}
+#xiaobaiHome .xbWaiting .xbActions>:not(#xbPlay){opacity:.55}
+#xbDeparture{
+  position:absolute;z-index:3;left:6.5%;right:6.5%;top:57.2%;height:11.4%;
+  display:flex;align-items:center;justify-content:space-between;gap:2%;padding:0 3% 0 5%;
+  color:#081e48;background:linear-gradient(#fff681,#ffcd30 56%,#ffab13);
+  border:2px solid #051b44;border-radius:99px;
+  box-shadow:inset 0 3px #fffce3,inset 0 -4px #f68906,0 4px 0 #001537;
+}
+#xbDeparture strong{font:900 clamp(15px,5.2cqw,29px)/1.2 system-ui;white-space:nowrap}
+#xbDeparture>span{font:900 8cqw/1 system-ui;color:#104181}
+#xiaobaiHome #xbDeparture button{
+  color:#fff;background:linear-gradient(#295593,#103569);border:2px solid #fff5ae;
+  border-radius:99px;min-width:22%;height:66%;min-height:min(44px,90%);
+  font:800 clamp(13px,4.3cqw,23px)/1 system-ui;
+}
+@media(prefers-reduced-motion:no-preference){
+  #xbDeparture:not(.xbFailed)>span{animation:xbLoadStar 1.4s linear infinite}
+}
+@keyframes xbLoadStar{to{transform:rotate(1turn)}}
 #xiaobaiHome .xbFrame {
   position:relative;overflow:hidden;width:min(100%,62vh,580px);height:min(100%,222vw,1180px);
   width:min(100%,62dvh,580px);
