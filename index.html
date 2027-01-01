@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-523" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-524" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-523">
+<meta name="build-version" content="1219-524">
 <meta name="description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -635,7 +635,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-523","GameAssets");
+      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-524","GameAssets");
       progress(0,GameAssets.essentialBytes,"check");
       if(!await GameAssets.prepareShell(progress)){problem(false);return}
       progress(GameAssets.essentialBytes,GameAssets.essentialBytes,"start");
@@ -650,7 +650,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-523").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-524").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1819,7 +1819,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>房間連線尚未就緒，請確認網路後重試。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-523</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-524</p>
 
       </section><input type="hidden" id="soloSize" value="3"></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖 <small id="mapTotal"></small></h2>
@@ -26419,113 +26419,264 @@ const runSoloData=(()=>{
     trail,saveTrail,starCount,syncTrails,mergeTrails,
     homeRoutes,OFFICE,RAIN,BOTH,get name(){return name}};
 })();
+// Both studios use the same palette, tool icons and locally drawn stickers.
+const StudioArt=(()=>{
+  const paths={
+    back:"M15 5 8 12l7 7",undo:"M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12h-2",
+    redo:"M16 5l5 5-5 5m5-5H10a6 6 0 0 0 0 12h2",
+    brush:"m7 15 11-12q3-2 4 1L11 18ZM7 15c-4 0-2 4-5 6 5 1 8 0 9-3Z",
+    sticker:"M12 2c6 0 10 4 10 10l-10 10C-1 22-1 2 12 2Zm0 20v-5c0-3 2-5 5-5h5M8 9v1m5-3v1m-6 5q1 2 3 2",
+    rotate:"M3 7v6h6M21 17v-6h-6M3 13a9 9 0 0 1 16-7M21 11A9 9 0 0 1 5 18",
+    fill:"m9 4 9 9-7 7L2 11Zm-5 9h13M7 2l5 5m8 9q-4 5 0 6 4-1 0-6Z",
+    erase:"m3 13 10-10 8 8-10 10H8l-5-5Zm4-4 8 8m-5 4h11",
+    clear:"M3 6h18m-13 0V3h8v3M6 6l1 15h10l1-15m-8 4v7m4-7v7",
+    ok:"m4 12 5 5L20 6"
+  };
+  const icon=id=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[id]+'"/></svg>';
+  // Draw each die-cut decal once at texture resolution. No OS emoji font or downloads.
+  const decals=[
+    ["愛心","#ff7196","#f51d61","M50 87Q-7 47 17 23Q32 7 50 29Q68 7 83 23Q107 47 50 87Z","M25 38Q25 28 35 28"],
+    ["閃電","#fff06d","#ff9615","M52 9H75L58 37H84L34 91L44 56H19Z","M51 20L37 42"],
+    ["肉球","#ffacc8","#f35291","M20 69C19 60 31 56 37 46C45 36 55 36 63 46C69 56 81 60 80 69Q79 85 50 77Q21 85 20 69ZM34 10a10 13 0 1 0 .01 0M65 10a10 13 0 1 0 .01 0M14 32a9 11 0 1 0 .01 0M86 32a9 11 0 1 0 .01 0","M32 64l7-6"],
+    ["流星","#ffeb53","#ff9217","M38 24L48 43L70 46L54 61L58 82L38 72L18 82L22 61L7 46L28 43Z","M38 36L32 48"],
+    ["月亮","#fff578","#ffa91a","M60 11A40 40 0 1 0 90 61Q37 72 60 11Z","M39 24Q29 29 26 40"],
+    ["彩虹","#ff6791","#ff3e70","M7 74a43 43 0 0 1 86 0H63a13 13 0 0 0-26 0Z",""],
+    ["草莓","#ff7784","#f42649","M50 92C21 78 2 32 33 29Q50 29 67 29C98 32 79 78 50 92Z","M32 45L33 48M49 57l1 3M64 43l-1 3M39 66l2 2M57 72l-1 1"],
+    ["蝴蝶結","#dd90ff","#803af4","M50 44C5 1 5 48 17 74Q22 86 50 59Q78 86 83 74C95 48 95 1 50 44Z","M23 40l-1 9"],
+    ["火箭","#afefff","#2083fa","M20 52L33 39L45 39Q60 13 89 11Q87 40 61 55L61 67L48 80L46 63L37 54Z","M65 29l10-6"],
+    ["星球","#cb9ffe","#712ae6","M50 12a38 38 0 1 0 .1 0Z","M29 32Q34 25 42 24"]
+  ];
+  function decal(i){
+    const c=document.createElement("canvas");
+    c.width=c.height=192;
+    const g=c.getContext("2d"),[,top,bottom,d,shine]=decals[i];
+    g.scale(1.92,1.92);g.lineCap=g.lineJoin="round";
+    function line(path,color,w){
+      g.lineWidth=w;g.strokeStyle=color;g.stroke(new Path2D(path));
+    }
+    function paint(path,color,w=0){
+      if(w)line(path,"#fff",w);
+      g.fillStyle=color;g.fill(new Path2D(path));
+    }
+    if(i===3){
+      ["#f45576","#ffbb24","#23d8ff"].forEach((s,n)=>{
+        const y=16+n*13,path="M45 54Q61 "+y+" 87 "+y;
+        line(path,"white",18);line(path,s,12);
+      });
+    }
+    if(i===8)paint("M34 63L14 71L24 73L11 91L33 80L31 88L44 70Z","#ff9227",7);
+    const gradient=g.createLinearGradient(0,18,0,87);
+    gradient.addColorStop(0,top);gradient.addColorStop(1,bottom);
+    paint(d,gradient,8);
+    if(i===5){
+      ["#ffde47","#6af8c6","#70aeff"].forEach((s,j)=>{
+        const r=31-j*8;line("M"+(50-r)+" 74a"+r+" "+r+" 0 0 1 "+2*r+" 0",s,8);
+      });
+    }
+    if(i===6)paint("M50 19Q37 11 30 14L37 26L22 31L45 33L50 42L57 33L78 31L64 23L69 13Q60 12 50 19Z","#43ca74",5);
+    if(i===7)paint("M50 40a11 12 0 1 0 .1 0Z","#ffdc44",4);
+    if(i===8)paint("M63 31a7 7 0 1 0 .1 0Z","#143478",5);
+    if(i===9){
+      const ring="M15 55C-32 100 131 32 82 39";
+      line(ring,"#fff",12);line(ring,"#ffce47",7);
+    }
+    if(shine)line(shine,"#ffffffbf",5);
+    return c;
+  }
+  const colors=[["紅色","#ff375e"],["橘色","#ff8730"],["黃色","#ffcf27"],["綠色","#94dc3a"],["薄荷","#16d2b1"],["藍色","#337dff"],["紫色","#9f67ff"],["粉紅","#ff78ca"],["黑色","#1b2440"]];
+  const tools={fill:"填色",brush:"畫筆",sticker:"貼紙",rotate:"旋轉"};
+  return {paths,icon,decals,decal,colors,tools};
+})();
+// Stickers and eraser strokes live in the same ordered layer as the pen.
+// Keep the original array format for older pen drawings.
+const TopInk=(()=>{
+  const stamps=[3,0,1,2,4,5,6,7,8,9],images=[];
+  const point=v=>Number.isInteger(v)&&v>=0&&v<=255;
+  function valid(a){
+    if(!a||typeof a!=="object")return false;
+    if(a.erase!==undefined){
+      const l=a.erase;
+      return Array.isArray(l)&&l.length>=3&&l.length<=2049&&l.length%2===1&&l[0]>=2&&l[0]<=42&&l.every(point);
+    }
+    return Number.isInteger(a.stamp)&&a.stamp>=0&&a.stamp<stamps.length&&point(a.x)&&point(a.y)&&
+      Number.isFinite(a.size)&&a.size>=16&&a.size<=184&&Number.isFinite(a.angle)&&Math.abs(a.angle)<=360;
+  }
+  function draw(ctx,a){
+    ctx.save();
+    if(a.erase){
+      const l=a.erase;
+      ctx.globalCompositeOperation="destination-out";ctx.lineWidth=l[0];ctx.strokeStyle="#000";
+      ctx.beginPath();ctx.moveTo(l[1],l[2]);ctx.lineTo(l[1]+.01,l[2]);
+      for(let k=3;k<l.length;k+=2)ctx.lineTo(l[k],l[k+1]);
+      ctx.stroke();
+    }else{
+      const img=images[a.stamp]??=StudioArt.decal(stamps[a.stamp]);
+      ctx.translate(a.x,a.y);ctx.rotate(a.angle*Math.PI/180);
+      ctx.drawImage(img,-a.size/2,-a.size/2,a.size,a.size);
+    }
+    ctx.restore();
+  }
+  return {stamps,valid,draw};
+})();
 // Shared paint coordinates for the collection, finger drawing and spinning 3D face.
 const PetArt=(()=>{
   const T=THREE,cache=new Map(),heights=[.092,.133,.171,.209,.253,.303,.357];
-  const palettes=[
-    ["#27cde7","#e7f6ff","#1770ed"],["#ff9c18","#ffed67","#1267bd"],
-    ["#00c996","#6bfff4","#103b92"],["#1682ef","#4ae5ff","#f04a40"],
-    ["#7654e9","#fa80df","#3437a0"],["#f13732","#ffbf26","#77163e"],
-    ["#322595","#ffc538","#00bcde"]
-  ];
-  function design(i){return {colors:palettes[i].slice(),lines:[]}}
+  function design(){return {colors:["#ffffff","#ffffff","#ffffff"],lines:[]}}
+  function bladeCount(i){return 3+i}
+  const patterns=new Map();
+  // The cutting edge, finger-drawing mask and 3D rim use the same outline.
+  // Each swept wing has one outer tip and a gap before the next wing.
+  function wings(i){
+    if(patterns.has(i))return patterns.get(i);
+    const n=bladeCount(i),step=2*Math.PI/n,span=Math.min(step,1.75);
+    const outline=Array.from({length:n},(_,k)=>{
+      const polar=(r,t)=>{
+        const a=step*k+span*t;
+        return new T.Vector2(r*Math.sin(a),-r*Math.cos(a));
+      };
+      return [polar(61,-.44),polar(92,-.40),polar(112,-.23),polar(119,.05),
+              polar(124,.39),polar(101,.22),polar(86,.33),polar(61,.23)];
+    });
+    patterns.set(i,outline);
+    return outline;
+  }
+  function part(i,x,y){
+    x-=128;y-=128;
+    const r=Math.hypot(x,y);
+    if(r<=48)return 2;
+    if(r<=74)return 0;
+    for(const [k,points] of wings(i).entries()){
+      let inside=false,prev=points[points.length-1];
+      for(const p of points){
+        if((p.y>y)!==(prev.y>y)&&x<(prev.x-p.x)*(y-p.y)/(prev.y-p.y)+p.x)inside=!inside;
+        prev=p;
+      }
+      if(inside)return 3+k;
+    }
+    return r<=81?1:-1;
+  }
   const isColor=value=>typeof value==="string"&&/^#[a-f\d]{6}$/i.test(value);
   function valid(d){
     return Array.isArray(d?.colors)&&d.colors.length===3&&d.colors.every(isColor)&&
-      Array.isArray(d.lines)&&d.lines.length<=120&&d.lines.every(a=>Array.isArray(a)&&
-      a.length>=4&&a.length%2===0&&isColor(a[0])&&a[1]>=2&&a[1]<=42&&
-      a.slice(1).every(v=>Number.isInteger(v)&&v>=0&&v<=255));
+      (d.wings===undefined||Array.isArray(d.wings)&&d.wings.length<=9&&d.wings.every(v=>v===null||isColor(v)))&&
+      Array.isArray(d.lines)&&d.lines.length<=120&&d.lines.every(a=>{
+        if(!Array.isArray(a))return TopInk.valid(a);
+        return a.length>=4&&a.length%2===0&&isColor(a[0])&&a[1]>=2&&a[1]<=42&&
+          a.slice(1).every(v=>Number.isInteger(v)&&v>=0&&v<=255);
+      });
   }
   function surface(){
     const c=document.createElement("canvas");c.width=c.height=256;
     c.setAttribute("aria-hidden","true");return c;
   }
+  let paintLayer;
   function face(i,d=design(i),canvas=surface()){
     const ctx=canvas.getContext("2d"),[shell,blade,gem]=d.colors;
-    const navy="#0b1745",silver="#b9d5f6",gold="#ffca45",n=3+i;
     ctx.clearRect(0,0,256,256);
     ctx.save();ctx.translate(128,128);ctx.lineJoin="round";
-    function shape(fill,stroke=navy,w=4){
-      ctx.fillStyle=fill;ctx.fill();
-      if(w){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke()}
+    function coat(tint,r){
+      ctx.fillStyle=tint;ctx.fill();
+      const shine=ctx.createLinearGradient(-r*.4,-r,r*.4,r);
+      shine.addColorStop(0,"#ffffff88");shine.addColorStop(.36,"#ffffff00");
+      shine.addColorStop(.62,"#00000000");shine.addColorStop(1,"#00000020");
+      ctx.fillStyle=shine;ctx.fill();
+      ctx.strokeStyle="#00000055";ctx.lineWidth=3;ctx.stroke();
     }
-    function ring(r,...style){ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);shape(...style)}
-    function plate(points,...style){
+    function ring(r,tint){
+      ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);coat(tint,r);
+      ctx.beginPath();ctx.arc(0,0,r-3,0,Math.PI*2);
+      ctx.strokeStyle="#ffffff8c";ctx.lineWidth=2;ctx.stroke();
+    }
+    ring(81,blade);
+    for(const [k,wing] of wings(i).entries()){
       ctx.beginPath();
-      for(let p=0;p<points.length;p+=2)ctx.lineTo(points[p],points[p+1]);
-      ctx.closePath();shape(...style);
+      for(const p of wing)ctx.lineTo(p.x,p.y);
+      ctx.closePath();coat(d.wings?.[k]||blade,120);
+      ctx.beginPath();
+      for(const p of wing.slice(1,5))ctx.lineTo(p.x*.94,p.y*.94);
+      ctx.lineTo(wing[2].x*.82,wing[2].y*.82);
+      ctx.fillStyle="#00000016";ctx.fill();
     }
-    function sheen(tint,size){
-      const grad=ctx.createLinearGradient(0,-size,0,size);
-      for(const [p,c] of [[0,"#fff"],[.18,tint],[.6,tint],[1,navy]])grad.addColorStop(p,c);
-      return grad;
-    }
-    ring(96,sheen(silver,96));ring(85,navy);
-    for(let k=0;k<n;k++){
-      ctx.save();ctx.rotate(k*2*Math.PI/n+.24);
-      const w=Math.min(68,330/n);
-      plate([-w,-62,-w*.7,-107,4,-122,w,-94,w*.53,-92,w*.86,-64,0,-49],sheen(shell,120));
-      plate([-w*.52,-101,4,-115,w*.57,-99,2,-101,-w*.56,-79],blade,navy,2);
-      plate([-w*.7,-104,4,-121,w*.51,-105,5,-111],"#fff9",null,0);
-      if(i>=2)plate([0,-95,w*.4,-90,w*.6,-66,0,-75],silver,navy,2);
-      ctx.restore();
-    }
-    ring(73,sheen(i>=5?gold:silver,74));ring(64,sheen(shell,66));ring(51,navy);
-    for(let j=0;j<n;j++){
-      ctx.save();ctx.rotate(j*2*Math.PI/n);
-      plate([-8,-57,0,-65,10,-57,0,-53],blade,navy,1.4);ctx.restore();
-    }
-    ring(43,sheen(gem,43),blade,5);
-    const tips=i===0?4:i===6?8:5,p=[];
-    for(let j=0;j<tips*2;j++){
-      const a=j*Math.PI/tips,r=j%2?16:35;
-      p.push(Math.sin(a)*r,-Math.cos(a)*r);
-    }
-    plate(p,sheen(gold,48),"#fff4a3",2.4);
-    ring(9,gem,"#fff",2);
+    ring(74,shell);ring(48,gem);
     ctx.restore();
-    // Clip ink to the metal silhouette, including the spaces between blades.
-    ctx.save();ctx.globalCompositeOperation="source-atop";ctx.lineCap=ctx.lineJoin="round";
-    for(const a of d.lines){
+    // Erasing must reveal each blade's own paint without cutting holes.
+    if(d.lines.length){
+      paintLayer??=surface();
+      drawInk(paintLayer.getContext("2d"),d.lines);
+      ctx.save();ctx.globalCompositeOperation="source-atop";
+      ctx.drawImage(paintLayer,0,0);ctx.restore();
+    }
+    return canvas;
+  }
+  function drawInk(ctx,lines){
+    ctx.clearRect(0,0,256,256);
+    ctx.save();ctx.lineCap=ctx.lineJoin="round";
+    for(const a of lines){
+      if(!Array.isArray(a)){TopInk.draw(ctx,a);continue}
       ctx.lineWidth=a[1];ctx.strokeStyle=a[0];ctx.beginPath();ctx.moveTo(a[2],a[3]);
       ctx.lineTo(a[2]+.01,a[3]);
       for(let u=4;u<a.length;u+=2)ctx.lineTo(a[u],a[u+1]);
       ctx.stroke();
     }
-    ctx.restore();return canvas;
+    ctx.restore();
   }
   function portrait(i,d){
-    const c=surface(),ctx=c.getContext("2d"),top=face(i,d),size=.78+.035*i;
+    const c=surface(),ctx=c.getContext("2d"),top=face(i,d),size=.63+.06*i;
     ctx.translate(128,134);ctx.scale(size,size);ctx.translate(-128,-128);
-    ctx.strokeStyle="#081139";ctx.lineJoin="round";ctx.lineWidth=6;
+    ctx.strokeStyle="#777";ctx.lineJoin="round";ctx.lineWidth=4;
     const layer=(w,y,h,bottom,color)=>{
       const g=ctx.createLinearGradient(128-w,0,128+w,0);
-      g.addColorStop(0,"#182659");g.addColorStop(.38,color);g.addColorStop(.76,color);g.addColorStop(1,"#1a265c");
+      g.addColorStop(0,"#aaa");g.addColorStop(.38,color);g.addColorStop(.66,color);g.addColorStop(1,"#999");
       ctx.beginPath();ctx.moveTo(128-w,y);ctx.lineTo(128-bottom,y+h);
       ctx.quadraticCurveTo(128,y+h+bottom*.78,128+bottom,y+h);
       ctx.lineTo(128+w,y);ctx.closePath();ctx.fillStyle=g;ctx.fill();ctx.stroke();
     };
-    layer(43,177,60,6,"#ffdc5d");layer(72,151,43,33,d.colors[0]);
-    layer(91,106,46,74,"#97b5de");layer(98,101,31,86,d.colors[1]);
-    for(let y=21;y>=5;y-=4)ctx.drawImage(top,0,y,256,176);
+    layer(34,177,60,6,d.colors[2]);layer(69,151,43,33,d.colors[0]);
+    layer(80,106,46,68,d.colors[1]);
+    // Project the visible side walls without repeating ink along their edges.
+    for(const [k,wing] of wings(i).entries()){
+      for(let j=0;j<wing.length;j++){
+        const p=wing[j],q=wing[(j+1)%wing.length];
+        if(p.x<=q.x)continue;
+        const py=93+p.y*176/256,qy=93+q.y*176/256;
+        ctx.beginPath();ctx.moveTo(128+p.x,py);ctx.lineTo(128+q.x,qy);
+        ctx.lineTo(128+q.x,qy+17);ctx.lineTo(128+p.x,py+17);ctx.closePath();
+        ctx.fillStyle=d.wings?.[k]||d.colors[1];ctx.fill();
+        ctx.fillStyle=qy>py?"#00000048":"#00000028";ctx.fill();
+        ctx.lineWidth=1.5;ctx.strokeStyle="#00000045";ctx.stroke();
+      }
+    }
+    ctx.drawImage(top,0,5,256,176);
     return c;
   }
   function build(i,d){
     const parts=[],[shell,blade,gem]=d.colors;
-    function band(y,h,up,down,tone,sides=24){
-      const g=new T.CylinderGeometry(up,down,h,sides).translate(0,y+h/2,0);
+    function add(g,tone){
       const colors=new Float32Array(g.attributes.position.count*3),c=new T.Color(tone);
       for(let j=0;j<colors.length;j+=3)c.toArray(colors,j);
       g.setAttribute("color",new T.BufferAttribute(colors,3));parts.push(g);
     }
-    band(0,30,22,5,"#ffc438",10);band(30,12,41,21,gem,12);
-    band(42,24,68,43,shell,12);band(66,9,75,68,blade);
-    band(75,15,87,76,"#1b2850");band(90,12,96,88,"#cedffd");
-    band(102,16,93,96,shell);band(118,8,95,92,blade);
+    function band(y,h,up,down,tone,sides=24,open=false){
+      add(new T.CylinderGeometry(up,down,h,sides,1,open).translate(0,y+h/2,0),tone);
+    }
+    band(0,30,22,5,gem,10);band(30,12,41,21,gem,12);
+    band(42,24,65,41,shell,12);band(66,9,72,65,blade);
+    band(75,15,75,72,shell);band(90,12,81,75,blade);
+    band(102,25,81,81,shell,24,true);
+    // Keep only sides and bottoms. The shared painted cap closes the top.
+    for(const [k,outline] of wings(i).entries()){
+      const rim=new T.ExtrudeGeometry(new T.Shape(outline),{depth:25,bevelEnabled:false});
+      const indices=[];
+      for(let j=0;j<rim.attributes.normal.count;j+=3){
+        if(rim.attributes.normal.getZ(j)>-.5)indices.push(j,j+1,j+2);
+      }
+      rim.setIndex(indices);
+      add(rim.rotateX(Math.PI/2).translate(0,127,0),d.wings?.[k]||blade);
+    }
     const geometry=T.BufferGeometryUtils.mergeGeometries(parts);
-    const material=new T.MeshLambertMaterial({vertexColors:true,emissive:0x080918});
+    const material=new T.MeshLambertMaterial({vertexColors:true,emissive:0x090909});
     const texture=new T.CanvasTexture(face(i,d));texture.colorSpace=T.SRGBColorSpace;
-    const cap=new T.PlaneGeometry(240,240).rotateX(-Math.PI/2).translate(0,127,0);
+    const cap=new T.PlaneGeometry(256,256).rotateX(-Math.PI/2).translate(0,127,0);
     const finish=new T.MeshBasicMaterial({map:texture,alphaTest:.44,side:T.DoubleSide,toneMapped:false});
     return {geometry,material,texture,cap,finish,refs:0};
   }
@@ -26557,7 +26708,7 @@ const PetArt=(()=>{
     animate(0);
     return {root,animate,dispose,height:heights[stage]};
   }
-  return {create,design,face,portrait,valid};
+  return {create,design,face,portrait,valid,bladeCount,part};
 })();
 
 // Personal companion. Derive milestones from the same stage records as
@@ -27287,7 +27438,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-523";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-524";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -32704,7 +32855,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-523）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-524）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -41344,17 +41495,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-523" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-523" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-523" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-523" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-523">
-<link data-boot-src="run-studio.css?v=1219-523">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-523" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-523" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-523" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-524" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-524" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-524" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-524" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-524">
+<link data-boot-src="run-studio.css?v=1219-524">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-524" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-524" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-524" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-523" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-524" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -41363,7 +41514,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-523";
+  var BUILD="1219-524";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

@@ -1,70 +1,7 @@
 // 小白大冒險 · 角色彩繪。Only the saved textures leave this editor.
 (()=>{
   "use strict";
-  const paths={
-    back:"M15 5 8 12l7 7",undo:"M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12h-2",
-    redo:"M16 5l5 5-5 5m5-5H10a6 6 0 0 0 0 12h2",
-    brush:"m7 15 11-12q3-2 4 1L11 18ZM7 15c-4 0-2 4-5 6 5 1 8 0 9-3Z",
-    sticker:"M12 2c6 0 10 4 10 10l-10 10C-1 22-1 2 12 2Zm0 20v-5c0-3 2-5 5-5h5M8 9v1m5-3v1m-6 5q1 2 3 2",
-    rotate:"M3 7v6h6M21 17v-6h-6M3 13a9 9 0 0 1 16-7M21 11A9 9 0 0 1 5 18",
-    fill:"m9 4 9 9-7 7L2 11Zm-5 9h13M7 2l5 5m8 9q-4 5 0 6 4-1 0-6Z",
-    erase:"m3 13 10-10 8 8-10 10H8l-5-5Zm4-4 8 8m-5 4h11",
-    clear:"M3 6h18m-13 0V3h8v3M6 6l1 15h10l1-15m-8 4v7m4-7v7",
-    ok:"m4 12 5 5L20 6"
-  };
-  const icon=id=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[id]+'"/></svg>';
-  // Draw each die-cut decal once at texture resolution. No OS emoji font or downloads.
-  const decals=[
-    ["愛心","#ff7196","#f51d61","M50 87Q-7 47 17 23Q32 7 50 29Q68 7 83 23Q107 47 50 87Z","M25 38Q25 28 35 28"],
-    ["閃電","#fff06d","#ff9615","M52 9H75L58 37H84L34 91L44 56H19Z","M51 20L37 42"],
-    ["肉球","#ffacc8","#f35291","M20 69C19 60 31 56 37 46C45 36 55 36 63 46C69 56 81 60 80 69Q79 85 50 77Q21 85 20 69ZM34 10a10 13 0 1 0 .01 0M65 10a10 13 0 1 0 .01 0M14 32a9 11 0 1 0 .01 0M86 32a9 11 0 1 0 .01 0","M32 64l7-6"],
-    ["流星","#ffeb53","#ff9217","M38 24L48 43L70 46L54 61L58 82L38 72L18 82L22 61L7 46L28 43Z","M38 36L32 48"],
-    ["月亮","#fff578","#ffa91a","M60 11A40 40 0 1 0 90 61Q37 72 60 11Z","M39 24Q29 29 26 40"],
-    ["彩虹","#ff6791","#ff3e70","M7 74a43 43 0 0 1 86 0H63a13 13 0 0 0-26 0Z",""],
-    ["草莓","#ff7784","#f42649","M50 92C21 78 2 32 33 29Q50 29 67 29C98 32 79 78 50 92Z","M32 45L33 48M49 57l1 3M64 43l-1 3M39 66l2 2M57 72l-1 1"],
-    ["蝴蝶結","#dd90ff","#803af4","M50 44C5 1 5 48 17 74Q22 86 50 59Q78 86 83 74C95 48 95 1 50 44Z","M23 40l-1 9"],
-    ["火箭","#afefff","#2083fa","M20 52L33 39L45 39Q60 13 89 11Q87 40 61 55L61 67L48 80L46 63L37 54Z","M65 29l10-6"],
-    ["星球","#cb9ffe","#712ae6","M50 12a38 38 0 1 0 .1 0Z","M29 32Q34 25 42 24"]
-  ];
-  function decal(i){
-    const c=document.createElement("canvas");
-    c.width=c.height=192;
-    const g=c.getContext("2d"),[,top,bottom,d,shine]=decals[i];
-    g.scale(1.92,1.92);g.lineCap=g.lineJoin="round";
-    function line(path,color,w){
-      g.lineWidth=w;g.strokeStyle=color;g.stroke(new Path2D(path));
-    }
-    function paint(path,color,w=0){
-      if(w)line(path,"#fff",w);
-      g.fillStyle=color;g.fill(new Path2D(path));
-    }
-    if(i===3){
-      ["#f45576","#ffbb24","#23d8ff"].forEach((s,n)=>{
-        const y=16+n*13,path="M45 54Q61 "+y+" 87 "+y;
-        line(path,"white",18);line(path,s,12);
-      });
-    }
-    if(i===8)paint("M34 63L14 71L24 73L11 91L33 80L31 88L44 70Z","#ff9227",7);
-    const gradient=g.createLinearGradient(0,18,0,87);
-    gradient.addColorStop(0,top);gradient.addColorStop(1,bottom);
-    paint(d,gradient,8);
-    if(i===5){
-      ["#ffde47","#6af8c6","#70aeff"].forEach((s,j)=>{
-        const r=31-j*8;line("M"+(50-r)+" 74a"+r+" "+r+" 0 0 1 "+2*r+" 0",s,8);
-      });
-    }
-    if(i===6)paint("M50 19Q37 11 30 14L37 26L22 31L45 33L50 42L57 33L78 31L64 23L69 13Q60 12 50 19Z","#43ca74",5);
-    if(i===7)paint("M50 40a11 12 0 1 0 .1 0Z","#ffdc44",4);
-    if(i===8)paint("M63 31a7 7 0 1 0 .1 0Z","#143478",5);
-    if(i===9){
-      const ring="M15 55C-32 100 131 32 82 39";
-      line(ring,"#fff",12);line(ring,"#ffce47",7);
-    }
-    if(shine)line(shine,"#ffffffbf",5);
-    return c;
-  }
-  const colors=[["紅色","#ff375e"],["橘色","#ff8730"],["黃色","#ffcf27"],["綠色","#94dc3a"],["薄荷","#16d2b1"],["藍色","#337dff"],["紫色","#9f67ff"],["粉紅","#ff78ca"],["黑色","#1b2440"]];
-  const tools={fill:"填色",brush:"畫筆",sticker:"貼紙",rotate:"旋轉"};
+  const {paths,icon,decals,decal,colors,tools}=StudioArt;
   const hints={fill:"選好顏色，點一下角色就能上色",brush:"在身上畫畫，轉個身也能畫背面",erase:"滑過要擦掉的地方",sticker:"點身體貼上，再拖曳或雙指縮放",rotate:"滑動角色轉一圈，看看你的作品"};
   const parts=[["頭部","head"],["身體","torso"],["雙手","armL","armR"],["雙腳","legL","legR"]];
   const ghostParts=[["幽靈身體","torso"],["左手","armL"],["右手","armR"]];
