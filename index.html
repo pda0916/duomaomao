@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-526" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-527" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-526">
+<meta name="build-version" content="1219-527">
 <meta name="description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -635,7 +635,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-526","GameAssets");
+      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-527","GameAssets");
       progress(0,GameAssets.essentialBytes,"check");
       if(!await GameAssets.prepareShell(progress)){problem(false);return}
       progress(GameAssets.essentialBytes,GameAssets.essentialBytes,"start");
@@ -650,7 +650,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-526").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-527").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1819,7 +1819,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>房間連線尚未就緒，請確認網路後重試。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-526</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-527</p>
 
       </section><input type="hidden" id="soloSize" value="3"></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖 <small id="mapTotal"></small></h2>
@@ -24867,7 +24867,8 @@ function collide(pos, r, feetY, ignore){
       }
       /* 走上低階梯輔助：一小階自動走上去（一般樓梯 16 公分、太空站反應爐階梯 20 公分，
          所以門檻 22 公分；以前 17 公分，反應爐第一階就走不上去）。
-         空中只在腳已接近頂面（5 公分內）才站上邊緣，避免從側面穿越桌子/隔板再被吸上頂面。
+         空中只在腳已接近頂面（5 公分內）且腳底有支撐時才能落地。
+         若用身體側邊的接觸點判斷，擦過沙發鈕扣或平台邊緣會反覆重置落速，讓人懸空。
          箱子/桌子等較高障礙物用二段跳跳上去，或按「爬」爬上去。
          頂面邊條/唇口（例如二層平台金邊高出平台 6.5 公分）站立面比它低一點也准跨過去，
          不然會被邊條擋在樓梯頂進不了二層；9 公分內的小唇口直接跨。 */
@@ -24875,8 +24876,10 @@ function collide(pos, r, feetY, ignore){
       // Step assistance must not turn the take-off into a grounded frame.
       if(pos===playerPos && !G.climb && G.jumpT<=0 && maxY>feetY+0.02 &&
          !(G.mode==="adventure" && HomeRun.exploring && !G.grounded && G.vy>0) &&
-         ((G.grounded && maxY<=feetY+WALK_STEP_HEIGHT) || (!G.grounded && maxY<=feetY+0.05)) &&
-         (supportHeight(nx,nz,maxY+0.01,precise)>=maxY-0.09 || (side&&c.standable&&c.mesh.geometry.type==="CylinderGeometry") || maxY<=feetY+0.09)){
+         (G.grounded
+           ? maxY<=feetY+WALK_STEP_HEIGHT && (maxY<=feetY+0.09 || (side&&c.standable&&c.mesh.geometry.type==="CylinderGeometry") ||
+             supportHeight(nx,nz,maxY+0.01,precise)>=maxY-0.09)
+           : maxY<=feetY+0.05 && supportHeight(pos.x,pos.z,maxY+0.01,precise)>=maxY-0.09)){
         var overhead=false;
         for(var j=0;j<list.length;j++){
           var o=list[j];
@@ -27612,7 +27615,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-526";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-527";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -33029,7 +33032,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-526）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-527）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -41669,17 +41672,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-526" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-526" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-526" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-526" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-526">
-<link data-boot-src="run-studio.css?v=1219-526">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-526" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-526" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-526" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-527" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-527" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-527" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-527" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-527">
+<link data-boot-src="run-studio.css?v=1219-527">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-527" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-527" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-527" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-526" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-527" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -41688,7 +41691,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-526";
+  var BUILD="1219-527";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

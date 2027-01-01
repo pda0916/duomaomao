@@ -63,6 +63,18 @@ async function checkSeat(p,fps){
     step(1.21,.669,-5.75)
     step(.46,.669,-5.8)
     check(!key.obj.visible&&r.house.count===1&&$('starCount').textContent===r.stars+' / 120','duplicate on return')
+    // Isolate feet contact before updateTimers can launch the sofa spring.
+    // Brush a backrest button, land by the pillow, then miss the front edge.
+    for(const [x,z,top] of [[.46,-6.165,.6685],[.91,-6.10,.6685],[.46,-5.44,0]]){
+      playerPos.set(x,1.43,z)
+      G.grounded=false
+      G.vy=-.25
+      for(let i=0;i<fps;i++){
+        updatePlayer(dt)
+        if(G.grounded)check(Math.abs(playerPos.y-top)<.002,'grounded without foot support')
+      }
+      check(G.grounded&&Math.abs(playerPos.y-top)<.002,'did not settle on seat or floor')
+    }
     HomeRun.restart()
   },fps)
 }

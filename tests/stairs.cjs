@@ -35,7 +35,8 @@ function install(){
         stairs:[[[-5,-2.6,-5.72,.9],[5,-2.6,-5.72,.9],[2.5,6.05,2.93,.9]]]
       },
       hunter:{
-        points:[[-5,0,5.2],[0,2.52,-5]],
+        // Begin in the aisle beside the display figure, outside its footprint.
+        points:[[-6.45,0,5.2],[0,2.52,-5]],
         pairs:[[0,1],[1,0]],
         stairs:[[[-5,1.05,-2.85,1.22],[5,1.05,-2.85,1.22]]]
       },
@@ -50,9 +51,9 @@ function install(){
         stairs:[[[-8.6,-3.14,-5.48,.7],[8.6,-3.14,-5.48,.7]]]
       },
       home:{
-        points:[[-2,0,0],[2.51,1.977,3.88]],
+        points:[[-2,0,0],[4.71,1.977,3.8]],
         pairs:[[0,1],[1,0]],
-        stairs:[[[2.51,-.154,3.689,.675]]]
+        stairs:[[[4.71,-.154,3.689,.675]]]
       },
       onepiece:{
         points:[[-3,0,1],[1,2.05,6.35]],
@@ -131,8 +132,8 @@ function install(){
       // Walk to a ground-level patrol point just behind the top step. The
       // normal swing radius reaches the hider, but the stairs block the hit.
       reset(mode)
-      const groundStop=makeFreeSpot(2.4,4.6,0)
-      const bot=(G.multi?multiBot:soloBot)([2.4,0,5.6],goal,1/rate,false,groundStop)
+      const groundStop=makeFreeSpot(goal.x,4.6,0)
+      const bot=(G.multi?multiBot:soloBot)([goal.x,0,5.6],goal,1/rate,false,groundStop)
       let swung=false
       for(let i=0;i<rate*5&&!bot.caught()&&!bot.done();i++){
         bot.tick()
