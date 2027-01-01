@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-524" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-525" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-524">
+<meta name="build-version" content="1219-525">
 <meta name="description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -635,7 +635,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-524","GameAssets");
+      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-525","GameAssets");
       progress(0,GameAssets.essentialBytes,"check");
       if(!await GameAssets.prepareShell(progress)){problem(false);return}
       progress(GameAssets.essentialBytes,GameAssets.essentialBytes,"start");
@@ -650,7 +650,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-524").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-525").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1819,7 +1819,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>房間連線尚未就緒，請確認網路後重試。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-524</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-525</p>
 
       </section><input type="hidden" id="soloSize" value="3"></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖 <small id="mapTotal"></small></h2>
@@ -26489,7 +26489,7 @@ const StudioArt=(()=>{
 })();
 // Stickers and eraser strokes live in the same ordered layer as the pen.
 // Keep the original array format for older pen drawings.
-const TopInk=(()=>{
+const PetInk=(()=>{
   const stamps=[3,0,1,2,4,5,6,7,8,9],images=[];
   const point=v=>Number.isInteger(v)&&v>=0&&v<=255;
   function valid(a){
@@ -26518,208 +26518,382 @@ const TopInk=(()=>{
   }
   return {stamps,valid,draw};
 })();
-// Shared paint coordinates for the collection, finger drawing and spinning 3D face.
+// A pet has six fill regions. The two sides use the same spot colours but
+// independent brush and sticker layers. All positions are in 256px paint space.
 const PetArt=(()=>{
-  const T=THREE,cache=new Map(),heights=[.092,.133,.171,.209,.253,.303,.357];
-  function design(){return {colors:["#ffffff","#ffffff","#ffffff"],lines:[]}}
-  function bladeCount(i){return 3+i}
-  const patterns=new Map();
-  // The cutting edge, finger-drawing mask and 3D rim use the same outline.
-  // Each swept wing has one outer tip and a gap before the next wing.
-  function wings(i){
-    if(patterns.has(i))return patterns.get(i);
-    const n=bladeCount(i),step=2*Math.PI/n,span=Math.min(step,1.75);
-    const outline=Array.from({length:n},(_,k)=>{
-      const polar=(r,t)=>{
-        const a=step*k+span*t;
-        return new T.Vector2(r*Math.sin(a),-r*Math.cos(a));
-      };
-      return [polar(61,-.44),polar(92,-.40),polar(112,-.23),polar(119,.05),
-              polar(124,.39),polar(101,.22),polar(86,.33),polar(61,.23)];
-    });
-    patterns.set(i,outline);
-    return outline;
-  }
-  function part(i,x,y){
-    x-=128;y-=128;
-    const r=Math.hypot(x,y);
-    if(r<=48)return 2;
-    if(r<=74)return 0;
-    for(const [k,points] of wings(i).entries()){
-      let inside=false,prev=points[points.length-1];
-      for(const p of points){
-        if((p.y>y)!==(prev.y>y)&&x<(prev.x-p.x)*(y-p.y)/(prev.y-p.y)+p.x)inside=!inside;
-        prev=p;
-      }
-      if(inside)return 3+k;
-    }
-    return r<=81?1:-1;
-  }
-  const isColor=value=>typeof value==="string"&&/^#[a-f\d]{6}$/i.test(value);
+  function design(){return {colors:Array(6).fill("#ffffff"),lines:[]}}
+  const isColor=v=>typeof v==="string"&&/^#[a-f\d]{6}$/i.test(v);
   function valid(d){
-    return Array.isArray(d?.colors)&&d.colors.length===3&&d.colors.every(isColor)&&
-      (d.wings===undefined||Array.isArray(d.wings)&&d.wings.length<=9&&d.wings.every(v=>v===null||isColor(v)))&&
+    return Array.isArray(d?.colors)&&d.colors.length===6&&d.colors.every(isColor)&&
       Array.isArray(d.lines)&&d.lines.length<=120&&d.lines.every(a=>{
-        if(!Array.isArray(a))return TopInk.valid(a);
-        return a.length>=4&&a.length%2===0&&isColor(a[0])&&a[1]>=2&&a[1]<=42&&
-          a.slice(1).every(v=>Number.isInteger(v)&&v>=0&&v<=255);
+        if(!a||typeof a.back!=="boolean")return false;
+        if(!a.brush)return PetInk.valid(a);
+        const b=a.brush;
+        return Array.isArray(b)&&b.length>=4&&b.length<=2050&&b.length%2===0&&
+          isColor(b[0])&&b[1]>=2&&b[1]<=42&&b.slice(1).every(v=>Number.isInteger(v)&&v>=0&&v<=255);
       });
   }
-  function surface(){
-    const c=document.createElement("canvas");c.width=c.height=256;
+  function surface(size=256){
+    const c=document.createElement("canvas");c.width=c.height=size;
     c.setAttribute("aria-hidden","true");return c;
   }
-  let paintLayer;
-  function face(i,d=design(i),canvas=surface()){
-    const ctx=canvas.getContext("2d"),[shell,blade,gem]=d.colors;
-    ctx.clearRect(0,0,256,256);
-    ctx.save();ctx.translate(128,128);ctx.lineJoin="round";
-    function coat(tint,r){
-      ctx.fillStyle=tint;ctx.fill();
-      const shine=ctx.createLinearGradient(-r*.4,-r,r*.4,r);
-      shine.addColorStop(0,"#ffffff88");shine.addColorStop(.36,"#ffffff00");
-      shine.addColorStop(.62,"#00000000");shine.addColorStop(1,"#00000020");
-      ctx.fillStyle=shine;ctx.fill();
-      ctx.strokeStyle="#00000055";ctx.lineWidth=3;ctx.stroke();
-    }
-    function ring(r,tint){
-      ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);coat(tint,r);
-      ctx.beginPath();ctx.arc(0,0,r-3,0,Math.PI*2);
-      ctx.strokeStyle="#ffffff8c";ctx.lineWidth=2;ctx.stroke();
-    }
-    ring(81,blade);
-    for(const [k,wing] of wings(i).entries()){
-      ctx.beginPath();
-      for(const p of wing)ctx.lineTo(p.x,p.y);
-      ctx.closePath();coat(d.wings?.[k]||blade,120);
-      ctx.beginPath();
-      for(const p of wing.slice(1,5))ctx.lineTo(p.x*.94,p.y*.94);
-      ctx.lineTo(wing[2].x*.82,wing[2].y*.82);
-      ctx.fillStyle="#00000016";ctx.fill();
-    }
-    ring(74,shell);ring(48,gem);
-    ctx.restore();
-    // Erasing must reveal each blade's own paint without cutting holes.
-    if(d.lines.length){
-      paintLayer??=surface();
-      drawInk(paintLayer.getContext("2d"),d.lines);
-      ctx.save();ctx.globalCompositeOperation="source-atop";
-      ctx.drawImage(paintLayer,0,0);ctx.restore();
+  function inkLayer(d,back,canvas=surface()){
+    const g=canvas.getContext("2d");
+    g.clearRect(0,0,256,256);
+    g.lineCap=g.lineJoin="round";
+    for(const a of d.lines){
+      if(a.back!==back)continue;
+      if(!a.brush){PetInk.draw(g,a);continue}
+      const b=a.brush;
+      g.lineWidth=b[1];g.strokeStyle=b[0];g.beginPath();
+      g.moveTo(b[2],b[3]);g.lineTo(b[2]+.01,b[3]);
+      for(let j=4;j<b.length;j+=2)g.lineTo(b[j],b[j+1]);
+      g.stroke();
     }
     return canvas;
   }
-  function drawInk(ctx,lines){
-    ctx.clearRect(0,0,256,256);
-    ctx.save();ctx.lineCap=ctx.lineJoin="round";
-    for(const a of lines){
-      if(!Array.isArray(a)){TopInk.draw(ctx,a);continue}
-      ctx.lineWidth=a[1];ctx.strokeStyle=a[0];ctx.beginPath();ctx.moveTo(a[2],a[3]);
-      ctx.lineTo(a[2]+.01,a[3]);
-      for(let u=4;u<a.length;u+=2)ctx.lineTo(a[u],a[u+1]);
-      ctx.stroke();
+  // The editor, collection and both sides of the animated mesh project from
+  // the same origin. Scale the drawing surface up for the smallest hatchling.
+  function layout(i){
+    return {s:[1.24,1.03,.98,.93,.88,.83,.79][i],cy:[128,123,128,128,129,130,138][i]};
+  }
+  const poses=new Map();
+  function silhouette(i,back){
+    const key=2*i+Number(back);
+    if(poses.has(key))return poses.get(key);
+    const pieces=[];
+    const add=(zone,path,mirror=1,width=2.7)=>pieces.push({zone,path,mirror,width});
+    function oval(zone,x,y,w,h,angle=0){
+      const p=new Path2D();p.ellipse(x,y,w,h,angle,0,2*Math.PI);add(zone,p,1,1.9);
     }
-    ctx.restore();
+    function star(x,y,r){
+      const p=new Path2D();
+      for(let j=0;j<10;j++){
+        const a=j*Math.PI/5,t=r*(j%2?.53:1);
+        p.lineTo(x+t*Math.sin(a),y-t*Math.cos(a));
+      }
+      p.closePath();add(4,p,1,2.3);
+    }
+    if(!i){
+      add(0,new Path2D("M0-88C-42-88-71-18-71 16C-71 60-40 88 0 88S71 60 71 16C71-18 42-88 0-88Z"));
+      for(const side of [-1,1]){
+        oval(1,side*33,-43,9,12,.42*side);
+        oval(1,side*44,46,9,10,.28*side);
+      }
+      add(4,new Path2D("M-71-4Q0 13 71-4L72 13Q0 31-72 13Z"));
+      star(0,7,28);
+    }else{
+      if(i>=2&&!back){
+        add(5,new Path2D("M38 55Q98 83 99 32Q105 25 111 34Q110 96 39 71Z"));
+        star(105,33,17);
+      }
+      for(const s of [-1,1]){
+        const side=(back?-s:s)<0?2:3;
+        const w=104+6*i;
+        const p=new Path2D();p.moveTo(56,8);
+        p.bezierCurveTo(78,1,w-13,-6,w,-12-i*4);
+        p.quadraticCurveTo(w+5,10,w-13,18);
+        if(i>=2)p.quadraticCurveTo(w-11,32,w-28,34);
+        if(i>=4)p.quadraticCurveTo(w-29,45,w-45,45);
+        p.quadraticCurveTo(69,53,56,25);p.closePath();add(side,p,s);
+        if(i>=2){
+          add(0,new Path2D("M25-57Q43-82 62-88Q76-93 76-68L72-30Z"),s);
+          add(5,new Path2D("M46-58Q56-71 65-74Q69-66 64-45Z"),s,1.6);
+        }else add(5,new Path2D("M1-60Q-2-78-21-83Q-22-69-12-62Z"),s);
+        oval(1,s*31,83,18,13,-s*.24);
+      }
+      add(0,new Path2D("M0-69C55-69 84-34 84 10C84 62 49 88 0 88S-84 62-84 10C-84-34-55-69 0-69Z"));
+      if(!back){
+        oval(1,0,9,71,58);
+        for(const s of [-1,1])oval(5,s*45,17,11,5.8);
+        star(0,-39,17);
+      }else{
+        star(0,-12,23);
+        if(i>=2){
+          add(5,new Path2D("M6 48Q16 40 8 24Q-3 10-14 23Q-19 32-11 46Q-2 59 6 48Z"));
+          star(0,28,18);
+        }
+      }
+      if(i>=5){
+        add(4,new Path2D("M-25-65L-32-94L-13-83L0-103L13-83L32-94L25-65Q0-59-25-65Z"));
+        add(5,new Path2D("M0-88L7-79L0-70L-7-79Z"),1,1.4);
+      }
+      if(i===6){
+        const halo=new Path2D();
+        halo.ellipse(0,-115,56,10,0,0,2*Math.PI);
+        halo.moveTo(48,-115);halo.ellipse(0,-115,48,4,0,0,2*Math.PI,true);
+        add(4,halo,1,1.65);
+      }
+    }
+    poses.set(key,pieces);
+    return pieces;
+  }
+  let hit,overlay;
+  function part(i,x,y,back=false){
+    hit??=surface(1).getContext("2d");
+    const {s,cy}=layout(i),pieces=silhouette(i,back);
+    for(let j=pieces.length-1;j>=0;j--){
+      const p=pieces[j];
+      if(hit.isPointInPath(p.path,p.mirror*(x-128)/s,(y-cy)/s))return p.zone;
+    }
+    return -1;
+  }
+  function face(i,d=design(),canvas=surface(),back=false,zoom=1){
+    const g=canvas.getContext("2d"),{s,cy}=layout(i);
+    g.clearRect(0,0,canvas.width,canvas.height);
+    g.save();g.scale(canvas.width/256,canvas.height/256);
+    g.translate(128,128);g.scale(zoom,zoom);g.translate(-128,-128);
+    function coords(){g.translate(128,cy);g.scale(s,s)}
+    g.save();coords();g.lineJoin=g.lineCap="round";
+    const light=g.createRadialGradient(-23,-39,3,0,3,106);
+    light.addColorStop(0,"#ffffff58");light.addColorStop(.54,"#ffffff00");
+    light.addColorStop(.82,"#35436617");light.addColorStop(1,"#1a2b542f");
+    for(const {zone,path,mirror,width} of silhouette(i,back)){
+      g.save();g.scale(mirror,1);
+      g.fillStyle=d.colors[zone];g.fill(path);
+      g.fillStyle=light;g.fill(path);
+      g.lineWidth=width;g.strokeStyle="#1a234a99";g.stroke(path);
+      g.restore();
+    }
+    g.restore();
+    if(d.lines.length){
+      g.save();g.globalCompositeOperation="source-atop";
+      g.drawImage(inkLayer(d,back,overlay??=surface()),0,0);
+      g.restore();
+    }
+    if(i&&!back){
+      // Keep the expression legible, even under a sticker.
+      coords();
+      for(const side of [-1,1]){
+        const x=side*27;
+        g.fillStyle="#171930";g.beginPath();g.ellipse(x,0,10,14,0,0,Math.PI*2);g.fill();
+        g.fillStyle="#fff";g.beginPath();g.arc(x-2,-5,3.6,0,Math.PI*2);g.fill();
+      }
+      g.lineCap="round";g.lineWidth=4;g.strokeStyle="#171930";
+      g.beginPath();g.moveTo(-10,13);g.quadraticCurveTo(-6,23,0,14);g.quadraticCurveTo(6,23,10,13);g.stroke();
+    }
+    g.restore();
+    return canvas;
   }
   function portrait(i,d){
-    const c=surface(),ctx=c.getContext("2d"),top=face(i,d),size=.63+.06*i;
-    ctx.translate(128,134);ctx.scale(size,size);ctx.translate(-128,-128);
-    ctx.strokeStyle="#777";ctx.lineJoin="round";ctx.lineWidth=4;
-    const layer=(w,y,h,bottom,color)=>{
-      const g=ctx.createLinearGradient(128-w,0,128+w,0);
-      g.addColorStop(0,"#aaa");g.addColorStop(.38,color);g.addColorStop(.66,color);g.addColorStop(1,"#999");
-      ctx.beginPath();ctx.moveTo(128-w,y);ctx.lineTo(128-bottom,y+h);
-      ctx.quadraticCurveTo(128,y+h+bottom*.78,128+bottom,y+h);
-      ctx.lineTo(128+w,y);ctx.closePath();ctx.fillStyle=g;ctx.fill();ctx.stroke();
-    };
-    layer(34,177,60,6,d.colors[2]);layer(69,151,43,33,d.colors[0]);
-    layer(80,106,46,68,d.colors[1]);
-    // Project the visible side walls without repeating ink along their edges.
-    for(const [k,wing] of wings(i).entries()){
-      for(let j=0;j<wing.length;j++){
-        const p=wing[j],q=wing[(j+1)%wing.length];
-        if(p.x<=q.x)continue;
-        const py=93+p.y*176/256,qy=93+q.y*176/256;
-        ctx.beginPath();ctx.moveTo(128+p.x,py);ctx.lineTo(128+q.x,qy);
-        ctx.lineTo(128+q.x,qy+17);ctx.lineTo(128+p.x,py+17);ctx.closePath();
-        ctx.fillStyle=d.wings?.[k]||d.colors[1];ctx.fill();
-        ctx.fillStyle=qy>py?"#00000048":"#00000028";ctx.fill();
-        ctx.lineWidth=1.5;ctx.strokeStyle="#00000045";ctx.stroke();
-      }
-    }
-    ctx.drawImage(top,0,5,256,176);
-    return c;
+    return face(i,d,surface(),false,[.57,.68,.74,.8,.87,.94,1][i]);
   }
-  function build(i,d){
-    const parts=[],[shell,blade,gem]=d.colors;
-    function add(g,tone){
-      const colors=new Float32Array(g.attributes.position.count*3),c=new T.Color(tone);
-      for(let j=0;j<colors.length;j+=3)c.toArray(colors,j);
-      g.setAttribute("color",new T.BufferAttribute(colors,3));parts.push(g);
+const T=THREE,cache=new Map(),sin=Math.sin,cos=Math.cos;
+  // Measure each silhouette in its resting pose. A bigger crest or a
+  // different wing shape must not make the next stage look smaller.
+  const heights=[.092,.133,.171,.209,.253,.303,.357];
+  // Project the two sides of the editor in the resting pose. The ink then
+  // travels with paws, wings and tail instead of sliding as the pet moves.
+  function paintMaterial(d){
+    const mat=new T.MeshLambertMaterial({vertexColors:true,emissive:0x090909});
+    if(!d.lines.length)return mat;
+    const atlas=document.createElement("canvas");
+    atlas.width=512;atlas.height=256;
+    const ctx=atlas.getContext("2d");
+    ctx.drawImage(inkLayer(d,false),0,0);
+    ctx.drawImage(inkLayer(d,true),256,0);
+    mat.map=new T.CanvasTexture(atlas);
+    mat.map.colorSpace=T.SRGBColorSpace;
+    mat.customProgramCacheKey=()=>"flying-pet-ink-v1";
+    mat.onBeforeCompile=shader=>{
+      const side="varying float petSide;\n";
+      shader.vertexShader=side+shader.vertexShader.replace("#include <begin_vertex>",
+        "#include <begin_vertex>\npetSide = normal.z;");
+      shader.fragmentShader=side+shader.fragmentShader
+        .replace("#include <map_fragment>","")
+        .replace("#include <color_fragment>",`
+          #include <color_fragment>
+          if(vMapUv.y >= 0.0){
+            vec2 uvPet=clamp(vMapUv,vec2(.002),vec2(.998));
+            uvPet.x=petSide>=0.0 ? .5*uvPet.x : 1.0-.5*uvPet.x;
+            vec4 inkPet=texture2D(map,uvPet);
+            // Ink covers rather than tints the fill. A soft seam prevents
+            // the reverse pattern bleeding around the silhouette.
+            diffuseColor.rgb=mix(diffuseColor.rgb,inkPet.rgb,inkPet.a*smoothstep(0.0,.12,abs(petSide)));
+          }`);
+    };
+    return mat;
+  }
+  function build(stage,d){
+    const [fur,face,left,right,crest,trim]=d.colors;
+    const {s:scale,cy}=layout(stage);
+    const eyes=0x191921;
+    // Local dimensions in millimetres. The whole face is carried a little
+    // above the equator so it stays readable in the overhead adventure view.
+    const parts=[],moving=[],sides=[-1,1],color=new T.Color();
+    function add(shape,tint,x,y,z,joint){
+      const n=shape.attributes.position.count,colors=new Float32Array(3*n);
+      color.set(tint);
+      for(let i=0;i<n;i++)color.toArray(colors,3*i);
+      shape.setAttribute("color",new T.BufferAttribute(colors,3));
+      shape.translate(x,y,z);
+      if(d.lines.length){
+        const uv=new T.BufferAttribute(new Float32Array(2*n),2),p=shape.attributes.position;
+        // Black eyes, catchlights and the mouth are always on top.
+        for(let i=0;i<n;i++)uv.setXY(i,(128+scale*p.getX(i))/256,
+          typeof tint==="number"?-1:1-(cy-scale*p.getY(i))/256);
+        shape.setAttribute("uv",uv);
+      }else shape.deleteAttribute("uv");
+      parts.push(shape);
+      moving.push(joint);
     }
-    function band(y,h,up,down,tone,sides=24,open=false){
-      add(new T.CylinderGeometry(up,down,h,sides,1,open).translate(0,y+h/2,0),tone);
-    }
-    band(0,30,22,5,gem,10);band(30,12,41,21,gem,12);
-    band(42,24,65,41,shell,12);band(66,9,72,65,blade);
-    band(75,15,75,72,shell);band(90,12,81,75,blade);
-    band(102,25,81,81,shell,24,true);
-    // Keep only sides and bottoms. The shared painted cap closes the top.
-    for(const [k,outline] of wings(i).entries()){
-      const rim=new T.ExtrudeGeometry(new T.Shape(outline),{depth:25,bevelEnabled:false});
-      const indices=[];
-      for(let j=0;j<rim.attributes.normal.count;j+=3){
-        if(rim.attributes.normal.getZ(j)>-.5)indices.push(j,j+1,j+2);
+    function oval(tint,x,y,z,w,h,d,roll=0,yaw=0,joint=0,n=8,m=5,taper=0){
+      const g=new T.SphereGeometry(1,n,m);
+      if(taper){
+        const p=g.attributes.position;
+        for(let i=0;i<p.count;i++){
+          const k=1-taper*p.getY(i);
+          p.setXYZ(i,p.getX(i)*k,p.getY(i),p.getZ(i)*k);
+        }
+        g.computeVertexNormals();
       }
-      rim.setIndex(indices);
-      add(rim.rotateX(Math.PI/2).translate(0,127,0),d.wings?.[k]||blade);
+      add(g.scale(w,h,d).rotateZ(roll).rotateY(yaw),tint,x,y,z,joint);
+    }
+    function ring(tint,y,r,t,z=0,tilt=0){
+      add(new T.TorusGeometry(r,t,5,22).rotateX(Math.PI/2+tilt),tint,0,y,z);
+    }
+    function star(x,y,z,r,back=false,joint=0){
+      const p=[0,0,r*.37],idx=[];
+      for(let j=0;j<2;j++)for(let i=0;i<10;i++){
+        const a=i*Math.PI/5,d=r*(i%2?.52:1)*(j?1:.84);
+        p.push(d*sin(a),d*cos(a),j?-r*.2:r*.15);
+        if(!j){
+          const u=1+i,v=1+(i+1)%10;
+          idx.push(0,v,u,u,v,v+10,u,v+10,u+10);
+        }
+      }
+      const g=new T.BufferGeometry();
+      g.setAttribute("position",new T.Float32BufferAttribute(p,3));
+      g.setIndex(idx);g.computeVertexNormals();
+      add(g.rotateX(-.28).rotateY(back?Math.PI:0),crest,x,y,z,joint);
+    }
+    if(!stage){
+      oval(fur,0,0,0,70,88,70,0,0,0,16,12,.18);
+      ring(crest,-8,70,5);
+      for(const s of sides){
+        star(0,-4,s*75,29,s<0);
+        for(const angle of [.67,1.56,2.47]){
+          const a=s*angle;
+          oval(face,52*sin(a),45,52*cos(a),11,12,5,0,a);
+          oval(face,59*sin(a),-47,59*cos(a),13,12,7,0,a);
+        }
+      }
+    }else{
+      const baby=stage===1;
+      oval(fur,0,-10,0,84,79,74,0,0,0,16,12);
+      oval(face,0,-9,37,72,61,48,0,0,0,16,10);
+      for(const s of sides){
+        // Each wing grows another flight feather as the pet evolves.
+        for(let i=0;i<(stage>=4?3:stage>=2?2:1);i++){
+          const l=26+stage*5-i*7;
+          oval(s<0?left:right,
+            s*(65+l*.65),-3+stage*3-i*16,-16,15,l,14,-s*(1.04+i*.37),0,2,9,6,.32);
+        }
+        if(baby)oval(trim,s*15,63,0,10,24,9,-s*.57);
+        else{
+          oval(fur,s*51,52,-3,25,34+stage*2,23,-s*.37,0,0,10,7,.6);
+          oval(trim,s*56,58,12,13,19+stage,10,-s*.37,0,0,8,6,.5);
+        }
+        // Paws tucked under the round belly.
+        oval(face,s*31,-80,22,18,14,23,s*.28);
+        oval(eyes,s*27,0,80,10,14,7,0,s*.26,1,10,7);
+        oval(0xffffff,s*27-2,5,86,3.7,4,2,0,0,1,6,4);
+        oval(trim,s*44,-15,73,11,6,5,0,s*.42);
+        oval(eyes,s*5,-14,85,6,2.2,2,s*.37);
+      }
+      star(0,39,70,18);
+      star(0,11,-73,24,true);
+      if(stage>=2){
+        oval(trim,0,-42,-78,13,13,41,0,0,3);
+        oval(trim,0,-33,-112,16,16,22,0,0,3);
+        star(0,-28,-129,21,true,3);
+      }
+      if(stage>=4){
+        for(const s of sides){
+          oval(crest,s*33,28,-59,5,5,5);
+          oval(crest,s*47,6,-60,4,4,4);
+        }
+      }
+      if(stage>=5){
+        ring(crest,69,26,5);
+        for(let i=-1;i<=1;i++)oval(crest,i*18,78,-2,10,i?15:23,12,-i*.4,0,0,8,6,.45);
+        oval(trim,0,78,11,6,8,6);
+      }
+      if(stage===6)ring(crest,115,56,4,-2,.12);
     }
     const geometry=T.BufferGeometryUtils.mergeGeometries(parts);
-    const material=new T.MeshLambertMaterial({vertexColors:true,emissive:0x090909});
-    const texture=new T.CanvasTexture(face(i,d));texture.colorSpace=T.SRGBColorSpace;
-    const cap=new T.PlaneGeometry(256,256).rotateX(-Math.PI/2).translate(0,127,0);
-    const finish=new T.MeshBasicMaterial({map:texture,alphaTest:.44,side:T.DoubleSide,toneMapped:false});
-    return {geometry,material,texture,cap,finish,refs:0};
+    if(stage){
+      // Joint deltas stay in the shared buffer. Each pet has its own three
+      // animation weights, with no vertex uploads during a frame.
+      const p=geometry.attributes.position,deltas=[1,2,3].map(()=>new T.Float32BufferAttribute(new Float32Array(p.count*3),3));
+      let at=0;
+      for(let i=0;i<parts.length;i++){
+        const end=at+parts[i].attributes.position.count,j=moving[i];
+        for(;at<end;at++){
+          if(j===1)deltas[0].setY(at,-.91*p.getY(at));
+          if(j===2)deltas[1].setY(at,.51*Math.max(0,Math.abs(p.getX(at))-61));
+          if(j===3)deltas[2].setX(at,.77*Math.max(0,-p.getZ(at)-63));
+        }
+      }
+      geometry.morphTargetsRelative=true;
+      geometry.morphAttributes.position=deltas;
+    }
+    const bounds=new T.Box3().setFromBufferAttribute(geometry.attributes.position);
+    return {geometry,unit:heights[stage]/(bounds.max.y-bounds.min.y),base:-bounds.min.y,
+      material:paintMaterial(d),refs:0};
   }
   function create(stage,custom){
-    const key=custom?"mine"+stage:stage;
-    let data=cache.get(key);
-    if(!data){data=build(stage,custom||design(stage));cache.set(key,data)}
+    stage=Math.min(6,Math.max(0,stage|0));
+    // Teammates share their unpainted model. The owner keeps a separate
+    // material, so switching nicknames can never carry over another design.
+    let data=custom?null:cache.get(stage);
+    if(!data){
+      data=build(stage,custom||design(stage));
+      if(!custom)cache.set(stage,data);
+    }
     data.refs++;
-    const root=new T.Group(),body=new T.Mesh(data.geometry,data.material),cap=new T.Mesh(data.cap,data.finish);
+    const root=new T.Group(),body=new T.Mesh(data.geometry,data.material);
     root.name="star-pet-"+stage;
-    root.userData.noCollider=body.userData.noCollider=cap.userData.noCollider=true;
-    body.raycast=cap.raycast=()=>{};
-    body.add(cap);root.add(body);body.scale.setScalar(heights[stage]/127);
+    body.userData.noCollider=root.userData.noCollider=true;
+    body.raycast=()=>{};
+    root.add(body);
+    const mm=data.unit;
     const phase=(body.id%23)*.272;
     function animate(t,speed=0,hint=false){
-      const u=t+phase,call=hint?.5+.5*Math.sin(u*11):0;
-      body.position.y=call*.026;
-      body.rotation.set(.045*Math.sin(u*3.5)-speed*.12,u*(1.8+stage*.24),.08*Math.sin(u*3)+call*.14,"ZXY");
+      const u=t+phase,breath=sin(u*3.2),call=hint?.5+.5*sin(u*11):0;
+      body.scale.setScalar(mm*(1+.012*breath+.05*call));
+      body.position.y=mm*(data.base+call*9);
+      body.rotation.set(.055*breath-.18*speed+.24*call,.08*sin(u*1.9),.075*sin(u*3.2)+call*.12);
+      if(!stage)return;
+      const m=body.morphTargetInfluences;
+      m[0]=Math.max(0,1-Math.abs((u%3.42)-2)/.12);
+      m[1]=sin(u*12.5)*(.56+.32*speed+.1*call);
+      m[2]=sin(u*4.8)*.88;
     }
     function dispose(){
       if(!data)return;
       root.removeFromParent();
       if(--data.refs===0){
-        for(const item of [data.geometry,data.material,data.cap,data.finish,data.texture])item.dispose();
-        cache.delete(key);
+        data.geometry.dispose();data.material.map?.dispose();data.material.dispose();
+        if(!custom)cache.delete(stage);
       }
       data=null;
     }
     animate(0);
     return {root,animate,dispose,height:heights[stage]};
   }
-  return {create,design,face,portrait,valid,bladeCount,part};
+  return {create,design,face,portrait,valid,part};
 })();
 
 // Personal companion. Derive milestones from the same stage records as
 // resume. No separate wallet, per-pickup writes, or new account identity.
 window.StarPet=(()=>{
   const thresholds=Object.freeze([0,50,200,500,1000,2000,2400]);
-  const names=Object.freeze(["初星號","疾風翼","碧海旋","雷神環","幻影刃","烈焰王","星空霸主"]);
+  const names=Object.freeze(["神祕蛋","小寵物","幼年期","成長期","完全體","傳說型態","星空神獸"]);
   const counts=new Uint8Array(runSoloData.last+1);
   const key=()=> "dm.starPet.off."+runSoloData.name;
   const lookKey=()=> "dm.starPet.look."+runSoloData.name;
-  const artKey=i=>"dm.starPet.top."+i+"."+runSoloData.name;
+  const artKey=i=>"dm.starPet.fly."+i+"."+runSoloData.name;
   let paintVersion=0;
   function art(i){
     if(!runSoloData.name||!valid(i))return null;
@@ -26789,7 +26963,7 @@ window.StarPet=(()=>{
   document.addEventListener("runprogresschange",sync);
   document.addEventListener("runrecord",sync);
   window.addEventListener("storage",e=>{
-    const newArt=!e.key||e.key.startsWith("dm.starPet.top.");
+    const newArt=!e.key||e.key.startsWith("dm.starPet.fly.");
     if(newArt)paintVersion++;
     if(newArt||e.key===key()||e.key===lookKey()||e.key.startsWith("homeRun."+runSoloData.epoch+".")){
       if(G.phase==="menu")sync();
@@ -26943,7 +27117,7 @@ window.StarPet=(()=>{
     const yaw=star?angle+.82*Math.sin(Math.atan2(star.obj.position.x-p.x,star.obj.position.z-p.z)-angle):angle;
     const a=yaw-pet.rotation.y;
     pet.rotation.y=first?yaw:pet.rotation.y+Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-9*step));
-    pet.rotation.x=.42;
+    pet.rotation.x=-.42;
     pet.scale.setScalar(height/f.height);
     f.animate(clock,speed,!!star);
     pet.visible=true;
@@ -27438,7 +27612,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-524";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-525";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -32855,7 +33029,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-524）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-525）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -41495,17 +41669,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-524" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-524" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-524" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-524" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-524">
-<link data-boot-src="run-studio.css?v=1219-524">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-524" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-524" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-524" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-525" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-525" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-525" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-525" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-525">
+<link data-boot-src="run-studio.css?v=1219-525">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-525" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-525" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-525" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-524" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-525" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -41514,7 +41688,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-524";
+  var BUILD="1219-525";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()||window.RunCrew?.connected) return; /* 遊戲中不強制重載打斷 */

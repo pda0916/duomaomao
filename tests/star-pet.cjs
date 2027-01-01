@@ -36,44 +36,48 @@ async function main(){
     return r.fulfill({path:src})
   })
   const shot=async name=>{if(output)await p.screenshot({path:path.join(output,name+".png"),animations:"disabled"})}
+  const previousKey="dm.starPet.top.1.試玩小星",newKey="dm.starPet.fly.1.試玩小星"
+  const previousArt=JSON.stringify({colors:["#27cde7","#e7f6ff","#1770ed"],lines:[["#ff375e",12,64,128,192,128]]})
+  await p.addInitScript(({previousKey,previousArt})=>{
+    if(!sessionStorage.getItem("seededTop")){
+      localStorage.setItem(previousKey,previousArt)
+      sessionStorage.setItem("seededTop","1")
+    }
+  },{previousKey,previousArt})
   await p.goto(base)
   await p.locator("#xbPet").waitFor({state:"visible"})
   await shot("home")
   await p.tap("#xbPet")
-  assert.equal(await p.innerText("#xbPetName"),"初星號")
+  assert.equal(await p.innerText("#xbPetName"),"神祕蛋")
   assert.equal(await p.locator("#xbPetSteps [data-pet-stage]").count(),7)
+  assert.equal(await p.evaluate(()=>StarPet.art(1)),null,"ignore old spinning top art")
   await p.evaluate(()=>{
     // Inspect the rendered faces and the actual collection icons, including
     // locked previews. An empty palette alone won't catch pre-painted trim.
     function whiteArea(canvas,label){
       const data=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data
-      let area=0,bright=0
+      let area=0,bright=0,tinted=0
       for(let k=0;k<data.length;k+=4){
         if(data[k+3]<128)continue
         const r=data[k],g=data[k+1],b=data[k+2]
-        if(Math.max(r,g,b)-Math.min(r,g,b)>20)throw Error("pre-painted "+label)
+        // Keep the eyes, outlines and shading. Reject saturated patches of fur.
+        if(Math.max(r,g,b)>165&&Math.max(r,g,b)-Math.min(r,g,b)>42)tinted++
         if(Math.min(r,g,b)>210)bright++
         area++
       }
-      if(!area||bright<area*.5)throw Error("empty or dark "+label)
-      return area
+      if(!area||bright<area*.42||tinted>area*.02)throw Error("expected white "+label+" "+JSON.stringify({area,bright,tinted}))
     }
-    let previous=0
+    const names=["神祕蛋","小寵物","幼年期","成長期","完全體","傳說型態","星空神獸"]
     for(let i=0;i<7;i++){
-      const d=PetArt.design(i)
-      if(!PetArt.valid(d)||d.lines.length||d.colors.some(c=>c.toLowerCase()!=="#ffffff"))throw Error("default paint "+i)
-      if(PetArt.bladeCount(i)!==i+3)throw Error("blade count "+i)
-      whiteArea(PetArt.face(i,d),"face "+i)
-      const area=whiteArea(document.querySelector('#xbPetSteps [data-pet-stage="'+i+'"] canvas'),"portrait "+i)
-      if(area<=previous)throw Error("portrait not growing "+i+": "+previous+" -> "+area)
-      previous=area
+      const d=PetArt.design(i),step=document.querySelector('#xbPetSteps [data-pet-stage="'+i+'"]')
+      if(!PetArt.valid(d)||d.lines.length||d.colors.length!==6||d.colors.some(c=>c.toLowerCase()!=="#ffffff"))throw Error("default paint "+i)
+      if(!step.textContent.includes(names[i]))throw Error("stage name "+i)
+      whiteArea(step.querySelector("canvas"),"portrait "+i)
     }
   })
-  // Previous saves had no per-wing entries and stored strokes as flat arrays.
-  assert(await p.evaluate(()=>PetArt.valid({colors:["#27cde7","#e7f6ff","#1770ed"],lines:[["#ff375e",12,64,128,192,128]]})))
-  console.log("PASS all seven blank white tops and increasing visible portrait sizes")
+  console.log("PASS seven blank white pet portraits, old toy artwork ignored")
   await p.tap('[data-pet-stage="6"]')
-  assert.equal(await p.innerText("#xbPetName"),"星空霸主")
+  assert.equal(await p.innerText("#xbPetName"),"星空神獸")
   assert(await p.isDisabled("#xbTopEdit"))
   assert.equal(await p.evaluate(()=>StarPet.worn()),0)
   await shot("book")
@@ -95,7 +99,7 @@ async function main(){
   await p.tap('[data-pet-stage="1"]')
   assert.deepEqual(await look(),[1055,4,1,1,1])
   assert.equal(await p.innerText("#xbPetState"),"固定造型")
-  assert.equal(await p.innerText("#xbPetEquip"),"疾風翼・跟隨中")
+  assert.equal(await p.innerText("#xbPetEquip"),"小寵物・跟隨中")
   assert.equal(await p.locator("#xbPetSteps [aria-current]").getAttribute("data-pet-stage"),"1")
   assert.match(await p.innerText("#xbPetNext"),/945 星/)
   await shot("small")
@@ -120,12 +124,12 @@ async function main(){
   await p.tap("#xbTopTools button:first-child")
   await p.tap('#xbTopColors button[aria-label="綠色"]')
   await touch(128,128)
-  const core=await artwork()
-  assert(core!==blank,"tap fills core")
+  const coloredFace=await artwork()
+  assert(coloredFace!==blank,"tap fills face")
   await p.tap('#xbTopColors button[aria-label="藍色"]')
-  await touch(128,28)
+  await p.tap('#xbTopFill button[data-part="0"]')
   const filled=await artwork()
-  assert(filled!==core,"one blade painted")
+  assert(filled!==coloredFace,"body colored separately")
   await p.tap("#xbTopTools button:nth-child(3)")
   await compact()
   await p.tap("#xbTopStamps button:first-child")
@@ -150,15 +154,28 @@ async function main(){
   assert(await artwork()===blank,"reset clears ink and fill")
   await p.tap("#xbTopUndo")
   assert(await artwork()===painted,"undo restores ink and fill")
-  await shot("top-edit")
+  const flip=()=>p.tap("#xbTopTools button:nth-child(4)")
+  await flip()
+  const blankBack=await artwork()
+  assert(blankBack!==painted,"turned to back")
+  await p.tap("#xbTopTools button:nth-child(2)")
+  await p.tap('#xbTopColors button[aria-label="紫色"]')
+  await stroke(94,162)
+  const paintedBack=await artwork()
+  assert(paintedBack!==blankBack,"ink on back")
+  await flip()
+  assert(await artwork()===painted,"back stroke never paints the face")
+  await shot("pet-edit")
   await p.tap("#xbTopSave")
   const saved=await p.evaluate(()=>StarPet.art(1))
-  assert.equal(saved.colors[2],"#94dc3a")
-  assert.deepEqual([0,1,2,3].map(i=>saved.wings?.[i]||saved.colors[1]),["#337dff","#ffffff","#ffffff","#ffffff"])
-  assert.equal(saved.lines.length,2)
+  assert.deepEqual(saved.colors,["#337dff","#94dc3a","#ffffff","#ffffff","#ffffff","#ffffff"])
+  assert.deepEqual(saved.lines.map(l=>l.back),[false,false,true])
   assert.equal(saved.lines[0].stamp,0)
-  assert.equal(saved.lines[1][0],"#ff375e")
-  assert(saved.lines[1].length>=6)
+  assert.equal(saved.lines[1].brush[0],"#ff375e")
+  assert(saved.lines[1].brush.length>=6)
+  assert.equal(saved.lines[2].brush[0],"#9f67ff")
+  assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),newKey),saved)
+  assert.equal(await p.evaluate(k=>localStorage.getItem(k),previousKey),previousArt)
   assert.equal(await p.evaluate(()=>StarPet.art(0)),null)
   await p.tap("#xbTopEdit");await p.tap("#xbTopReset");await p.tap("#xbTopCancel")
   assert.deepEqual(await p.evaluate(()=>StarPet.art(1)),saved)
@@ -175,8 +192,9 @@ async function main(){
   assert.deepEqual(await look(),[1055,4,1,1,1])
   await p.setViewportSize({width:390,height:675})
   await p.tap("#xbPet")
-  assert.equal(await p.innerText("#xbPetName"),"疾風翼")
+  assert.equal(await p.innerText("#xbPetName"),"小寵物")
   assert.deepEqual(await p.evaluate(()=>StarPet.art(1)),saved)
+  assert.equal(await p.evaluate(k=>localStorage.getItem(k),previousKey),previousArt)
   await shot("switched")
   await p.tap("#xbTopEdit")
   assert(await artwork()===painted,"reloaded paint renders identically")
@@ -196,16 +214,18 @@ async function main(){
   assert(await artwork()!==painted)
   await p.tap("#xbTopUndo")
   assert(await artwork()===painted,"undo entire sticker transform")
-  // Touching the screen after rotating the artwork still targets the same blade.
-  await p.tap("#xbTopTools button:nth-child(4)")
-  for(let k=0;k<3;k++)await p.tap("#xbTurnRight")
-  await p.tap("#xbTopTools button:first-child")
-  await p.tap('#xbTopColors button[aria-label="藍色"]')
-  await touch(228,128)
-  assert(await artwork()===painted,"rotation preserves blade hit testing")
-  console.log("PASS compact layout, two-finger edit, rotated fill")
+  await flip()
+  assert(await artwork()===paintedBack,"reloaded back renders identically")
+  await p.tap("#xbTopTools button:nth-child(2)")
+  await p.tap("#xbTopEraser")
+  await stroke(108,148)
+  assert(await artwork()!==paintedBack,"erased the back")
+  await flip()
+  assert(await artwork()===painted,"erasing back preserves front")
+  console.log("PASS compact layout, two-finger edit, independent front and back")
   await p.tap("#xbTopCancel")
-  console.log("PASS core, individual blade, sticker, brush, erase, reset, undo/redo and save")
+  assert.deepEqual(await p.evaluate(()=>StarPet.art(1)),saved)
+  console.log("PASS body and face fills, sticker, brush, erase, reset, undo/redo and save")
   await p.evaluate(()=>{
     runSoloData.setName("造型測試")
     runSoloData.save({won:true,stars:120},1,false)
@@ -296,14 +316,25 @@ async function main(){
     StarPet.wear(1);StarPet.frame(dt,camera)
     check(r.stars===count&&!nearby.taken,"do not auto-loot")
     const pet=scene.getObjectByName("star-pet-1"),old=pet.position.clone()
-    const disk=pet.children[0],angle=disk.rotation.y
-    const pixel=disk.children[0].material.map.image.getContext("2d").getImageData(128,128,1,1).data
-    const brush=StarPet.art(1).lines[1][0]
-    check([0,1,2].every(k=>pixel[k]===parseInt(brush.slice(1+2*k,3+2*k),16))&&pixel[3]===255,"3D custom ink")
+    const body=pet.children[0],ink=body.material.map.image,colors=body.geometry.attributes.color
+    const art=StarPet.art(1)
+    check(ink.width===512&&ink.height===256,"both pet faces on 3D texture")
+    for(const [i,line] of art.lines.slice(1).entries()){
+      const pixel=ink.getContext("2d").getImageData(128+256*i,128,1,1).data
+      check([0,1,2].every(k=>pixel[k]===parseInt(line.brush[0].slice(1+2*k,3+2*k),16))&&pixel[3]===255,"3D custom ink side "+i)
+    }
+    for(const hex of art.colors.slice(0,2)){
+      const target=new THREE.Color(hex)
+      let found=false
+      for(let j=0;j<colors.count&&!found;j++){
+        found=Math.abs(colors.getX(j)-target.r)+Math.abs(colors.getY(j)-target.g)+Math.abs(colors.getZ(j)-target.b)<.02
+      }
+      check(found,"3D fill "+hex)
+    }
     player.group.position.x+=.65
     for(let i=0;i<18;i++)StarPet.frame(dt,camera)
     check(pet.position.distanceTo(old)>.48,"follow")
-    check(disk.rotation.y!==angle,"spinning")
+    check(pet.position.y>player.group.position.y+.04,"flying above the ground")
     player.group.position.x-=.65
     nearby.taken=true;StarPet.frame(dt,camera)
     check(!scene.getObjectByName("star-scent").visible,"taken star")
@@ -337,7 +368,8 @@ async function main(){
     // Compare the real mesh bounds including each model's own scale. Check
     // several frames of each transition, not just the size on the last frame.
     runSoloData.setName("成長測試")
-    let last=0,lastRadius=0
+    const heights=[.092,.133,.171,.209,.253,.303,.357]
+    let last=0
     for(const [i,num] of [0,50,200,500,1000,2000,2400].entries()){
       for(let level=1;level<=20;level++)
         runSoloData.save({won:true,stars:Math.max(0,Math.min(120,num-(level-1)*120))},level,false)
@@ -348,29 +380,27 @@ async function main(){
       const initial=pet.scale.x
       for(let j=0;j<31;j++)draw()
       const halfway=pet.scale.x
-      for(let j=0;j<36;j++)draw()
+      const wings=[]
+      for(let j=0;j<36;j++){
+        draw()
+        if(i)wings.push(body.morphTargetInfluences[1])
+      }
+      if(i)check(Math.max(...wings)-Math.min(...wings)>.7,"flying pet flaps wings "+i)
       if(i)check(initial<halfway&&halfway<pet.scale.x,"smooth growth "+i)
       const height=(box.max.y-box.min.y)*body.scale.y*pet.scale.y
       check(height>last*1.12&&height<BODY_HEIGHT,"distinct stage size "+height)
+      check(Math.abs(height-heights[i])<heights[i]*.02,"original stage height "+i+": "+height)
       last=height
-      // Count the physical blade tips in the merged mesh, ignoring repeated
-      // vertices from the top, bottom and edge triangles of each blade.
-      const {position,color}=body.geometry.attributes
-      let radius=0
-      for(let j=0;j<position.count;j++){
-        radius=Math.max(radius,Math.hypot(position.getX(j),position.getZ(j)))
+      check(pet.position.y>player.group.position.y+.04,"airborne "+i)
+      check(!body.material.map,"no ink from another nickname "+i)
+      const {color}=body.geometry.attributes
+      let white=0
+      for(let j=0;j<color.count;j++){
         const r=color.getX(j),g=color.getY(j),b=color.getZ(j)
-        check(Math.max(r,g,b)-Math.min(r,g,b)<.15,"unpainted 3D trim "+i)
+        check(Math.max(r,g,b)<.25||Math.max(r,g,b)-Math.min(r,g,b)<.15,"unpainted 3D fur "+i)
+        if(Math.min(r,g,b)>.85)white++
       }
-      const tips=new Set()
-      for(let j=0;j<position.count;j++){
-        const x=position.getX(j),z=position.getZ(j)
-        if(Math.hypot(x,z)>radius*.98)tips.add(Math.round(x)+","+Math.round(z))
-      }
-      check(tips.size===i+3,"3D blade tips "+i+": "+tips.size)
-      const scaledRadius=radius*body.scale.x*pet.scale.x
-      check(scaledRadius>lastRadius,"3D blade radius "+i)
-      lastRadius=scaledRadius
+      check(white>color.count*.25,"white 3D pet "+i)
     }
     check(last>.34,"final companion")
     a.wear(1)
@@ -399,7 +429,7 @@ async function main(){
     a.reset();check(!scene.getObjectByName("star-companions"),"cleanup")
   })
   assert.deepEqual(errors,[])
-  console.log("PASS hide roles, ghost view, spectating, battle, invalid updates and cleanup")
+  console.log("PASS white flying pet meshes, growth, wings, hide roles, ghost view, spectating, battle, invalid updates and cleanup")
  }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

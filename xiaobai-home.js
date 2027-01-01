@@ -49,7 +49,7 @@
           </header>
           <i class="xbGlimmer"></i><i class="xbGlimmer"></i>
           <button id="xbPet" type="button" hidden aria-haspopup="dialog" aria-controls="xbPetBook">
-            <span id="xbPetIcon"></span><b>戰鬥陀螺</b>
+            <span id="xbPetIcon"></span><b>我的寵物</b>
           </button>
         </div>
         <div class="xbActions">
@@ -112,8 +112,8 @@
         <div id="xbTeams" class="xbOutfits"></div>
       </section>
       <dialog id="xbPetBook" aria-labelledby="xbPetTitle">
-        <header><h2 id="xbPetTitle">戰鬥陀螺</h2>
-          <button type="button" id="xbPetClose" aria-label="關閉陀螺圖鑑"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
+        <header><h2 id="xbPetTitle">我的寵物</h2>
+          <button type="button" id="xbPetClose" aria-label="關閉成長圖鑑"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
         </header>
         <div class="xbPetScroll">
           <div class="xbPetSky" aria-live="polite">
@@ -124,42 +124,37 @@
               <div id="xbPetNext"></div>
             </div>
           </div>
-          <h3 class="xbPetHeading">陀螺圖鑑 <small>點圖換裝・未解鎖可預覽</small></h3>
-          <div id="xbPetSteps" role="group" aria-label="更換或預覽戰鬥陀螺"></div>
-          <p>選最高階會自動成長。累積 50 星後，陀螺會指向 3 公尺內漏掉的星星。躲貓貓的鬼看不到它。</p>
+          <h3 class="xbPetHeading">成長圖鑑 <small>點圖換裝・未解鎖可預覽</small></h3>
+          <div id="xbPetSteps" role="group" aria-label="更換或預覽飛行寵物"></div>
+          <p>選最高階，星星越多，寵物越大。集滿 50 星孵化後，會幫你找 3 公尺內的星星。躲貓貓的鬼看不到牠。</p>
         </div>
         <div class="xbTopActions"><button type="button" id="xbTopEdit">彩繪</button><button type="button" id="xbPetEquip"></button></div>
       </dialog>
       <dialog id="xbTopPaint" aria-labelledby="xbTopTitle">
         <header>
           <button type="button" id="xbTopCancel" aria-label="取消彩繪">${StudioArt.icon("back")}</button>
-          <h2 id="xbTopTitle">陀螺彩繪</h2>
+          <h2 id="xbTopTitle">寵物彩繪</h2>
           <button type="button" id="xbTopUndo" aria-label="復原">${StudioArt.icon("undo")}</button>
           <button type="button" id="xbTopRedo" aria-label="重做">${StudioArt.icon("redo")}</button>
         </header>
         <div class="xbTopBody">
           <p id="xbTopTip" role="status"></p>
           <div class="xbTopView">
-            <canvas id="xbTopFace" width="256" height="256" aria-label="陀螺彩繪區"></canvas>
-            <span id="xbWingCount"></span>
+            <canvas id="xbTopFace" width="512" height="512" aria-label="寵物彩繪區"></canvas>
+            <span id="xbPetSide"></span>
             <button type="button" id="xbTopReset" aria-label="清空彩繪">${StudioArt.icon("clear")}</button>
           </div>
           <div class="xbTopPanel">
             <div id="xbTopTools" role="group" aria-label="彩繪工具"></div>
             <div id="xbTopColors" role="group" aria-label="調色盤"><input type="color" aria-label="自選顏色" id="xbTopPicker"></div>
             <div id="xbTopStamps" role="group" aria-label="選擇貼紙" hidden></div>
-            <div id="xbTopFill" role="group" aria-label="指定部位">
-              <button type="button">主體</button><button type="button">全部刀翼</button><button type="button">核心</button>
-            </div>
+            <div id="xbTopFill" role="group" aria-label="指定部位"></div>
             <div class="xbTopSize" id="xbTopBrush" hidden>
               <button type="button" id="xbTopEraser">${StudioArt.icon("erase")}橡皮擦</button>
               <span></span><input aria-label="筆刷粗細" type="range" id="xbTopSize" min="2" max="42" value="12"><span></span>
             </div>
             <div class="xbTopSize" id="xbTopScale" hidden>
               <label for="xbStampSize">貼紙大小</label><input type="range" id="xbStampSize" min="16" max="184" value="68">
-            </div>
-            <div id="xbTopRotate" hidden>
-              <button type="button" id="xbTurnLeft">向左轉</button><button type="button" id="xbTurnHome">回正</button><button type="button" id="xbTurnRight">向右轉</button>
             </div>
           </div>
         </div>
@@ -175,11 +170,11 @@
         <label>搖桿操作<select data-setting="moveStyle"></select></label>
         <button id="xbClose" type="button">完成</button>
       </dialog>`;
-    const back = document.createElement("button");
-    back.id = "xbBack";
-    back.type = "button";
-    back.innerHTML = '<svg viewBox="0 0 16 24" aria-hidden="true"><path d="M13 3 4 12l9 9" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>首頁';
-    header.prepend(back);
+    const homeBack = document.createElement("button");
+    homeBack.id = "xbBack";
+    homeBack.type = "button";
+    homeBack.innerHTML = '<svg viewBox="0 0 16 24" aria-hidden="true"><path d="M13 3 4 12l9 9" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>首頁';
+    header.prepend(homeBack);
     menu.append(home);
     const boards = document.createElement("div");
     boards.id = "xbBoards";
@@ -247,7 +242,7 @@
         petButton.dataset.stage = appearance;
         $("xbPetIcon").replaceChildren(petPortrait(appearance));
       }
-      petButton.setAttribute("aria-label","戰鬥陀螺，"+names[appearance]+"，累積 "+stars+" 星");
+      petButton.setAttribute("aria-label","飛行寵物，"+names[appearance]+"，累積 "+stars+" 星");
       if (!book.open) return;
       if (!steps.children.length) names.forEach((name,i) => {
         const item = document.createElement("button");
@@ -316,22 +311,20 @@
       window.StarPet.equip(!window.StarPet.read().equipped);
     };
     window.addEventListener("starpetchange",refreshPet);
-    // Edits are local to the selected shape until Save. Old brush-only drawings
-    // are valid history entries too. Never mutate a stroke after committing it.
+    // Keep drawings and undo history local to the selected stage until Save.
     const studio=$("xbTopPaint"),face=$("xbTopFace"),picker=$("xbTopPicker"),tip=$("xbTopTip");
     const tools=$("xbTopTools"),palette=$("xbTopColors"),stickers=$("xbTopStamps"),scale=$("xbStampSize");
     const touches=new Map(),hints={
-      fill:"選好顏色，點選主體、核心或任一片刀翼",
+      fill:"選好顏色，再點要上色的部位",
       brush:"用手指畫線，滑動下方圓點調整粗細",
       erase:"滑過筆跡或貼紙，露出底下的填色",
-      sticker:"點一下蓋章，拖曳移動，雙指縮放或轉向",
-      rotate:"滑動陀螺轉向，再選畫筆繼續畫"
+      sticker:"點一下蓋章，拖曳移動，雙指縮放或轉向"
     };
-    let draft,model,owner,tool,ink,stamp,angle,gesture,selected,scaling;
+    let draft,model,owner,tool,ink,stamp,back,gesture,selected,scaling;
     const history=[],redo=[];
     function render(){
-      PetArt.face(model,draft,face);
-      face.style.transform="rotate("+angle+"rad)";
+      PetArt.face(model,draft,face,back);
+      $("xbPetSide").textContent=back?"背面":"正面";
       $("xbTopUndo").disabled=!history.length;
       $("xbTopRedo").disabled=!redo.length;
     }
@@ -346,40 +339,33 @@
       stickers.hidden=$("xbTopScale").hidden=tool!=="sticker";
       $("xbTopFill").hidden=tool!=="fill";
       $("xbTopBrush").hidden=!brush;
-      $("xbTopRotate").hidden=tool!=="rotate";
       picker.value=ink;
       render();
     }
     function snapshot(){
-      history.push({colors:draft.colors.slice(),wings:draft.wings?.slice(),lines:draft.lines.slice()});
+      history.push({back,data:{colors:draft.colors.slice(),lines:draft.lines.slice()}});
       if(history.length>40)history.shift();
       redo.length=0;
     }
     function restore(from,to){
       if(touches.size||!from.length)return;
-      to.push(draft);draft=from.pop();selected=-1;scaling=false;configure();
+      to.push({back,data:draft});
+      ({back,data:draft}=from.pop());selected=-1;scaling=false;configure();
     }
     function fill(part){
-      if(part<0)return;
-      if(part>=3){
-        if((draft.wings?.[part-3]||draft.colors[1])===ink)return;
-        snapshot();
-        draft.wings??=Array(PetArt.bladeCount(model)).fill(null);
-        draft.wings[part-3]=ink;
-      }else{
-        if(draft.colors[part]===ink&&!(part===1&&draft.wings))return;
-        snapshot();draft.colors[part]=ink;
-        if(part===1)delete draft.wings;
-      }
+      if(part<0||draft.colors[part]===ink)return;
+      snapshot();draft.colors[part]=ink;
       render();
     }
     function choose(mode){
       if(touches.size)return;
-      tool=mode;selected=-1;scaling=false;configure();
+      if(mode==="rotate")back=!back;
+      else tool=mode;
+      selected=-1;scaling=false;configure();
     }
     for(const [mode,label] of Object.entries(StudioArt.tools)){
       const b=document.createElement("button");
-      b.type="button";b.dataset.mode=mode;b.innerHTML=StudioArt.icon(mode)+label;
+      b.type="button";b.dataset.mode=mode;b.innerHTML=StudioArt.icon(mode)+(mode==="rotate"?"翻面":label);
       b.onclick=()=>choose(mode);tools.append(b);
     }
     function pick(value){
@@ -394,10 +380,21 @@
       b.onclick=()=>pick(value);picker.before(b);
     }
     picker.oninput=()=>pick(picker.value);
-    for(const [k,b] of [...$("xbTopFill").children].entries())b.onclick=()=>{if(!touches.size)fill(k)};
+    function setupParts(){
+      const panel=$("xbTopFill");
+      panel.replaceChildren();
+      const parts=model?["身體","臉和腳","左翅膀","右翅膀","星飾","細節"]:["蛋殼","斑點",null,null,"星飾"];
+      parts.forEach((label,k)=>{
+        if(!label)return;
+        const b=document.createElement("button");
+        b.type="button";b.textContent=label;b.dataset.part=k;
+        b.onclick=()=>{if(!touches.size)fill(k)};
+        panel.append(b);
+      });
+    }
     function setupStamps(){
       if(stickers.children.length)return;
-      TopInk.stamps.forEach((i,k)=>{
+      PetInk.stamps.forEach((i,k)=>{
         const b=document.createElement("button");
         b.type="button";b.value=k;b.setAttribute("aria-label",StudioArt.decals[i][0]);
         b.append(StudioArt.decal(i));
@@ -412,28 +409,15 @@
       model=StarPet.read().appearance;
       draft=StarPet.art(model)||PetArt.design(model);
       $("xbTopTitle").textContent=StarPet.read().names[model]+"彩繪";
-      $("xbWingCount").textContent=PetArt.bladeCount(model)+" 片刀翼";
-      history.length=redo.length=0;angle=stamp=0;scale.value="68";
+      history.length=redo.length=0;back=false;stamp=0;scale.value="68";
       touches.clear();gesture=null;ink=StudioArt.colors[4][1];
-      setupStamps();choose("fill");studio.showModal();studio.querySelector(".xbTopBody").scrollTop=0;
+      setupParts();setupStamps();choose("fill");studio.showModal();studio.querySelector(".xbTopBody").scrollTop=0;
     };
     const clamp=(v,min=0,max=255)=>Math.max(min,Math.min(max,Math.round(v)));
-    // Invert the display rotation so that the same coordinates work for
-    // filling, freehand, sticker positioning and the spinning in-game mesh.
     function coords(e){
-      const rect=face.getBoundingClientRect(),s=256/face.clientWidth;
-      const dx=(e.clientX-rect.left-rect.width/2)*s,dy=(e.clientY-rect.top-rect.height/2)*s;
-      const cos=Math.cos(angle),sin=Math.sin(angle);
-      return {x:128+dx*cos+dy*sin,y:128+dy*cos-dx*sin,dx,dy};
+      const r=face.getBoundingClientRect();
+      return {x:256*(e.clientX-r.left)/r.width,y:256*(e.clientY-r.top)/r.height};
     }
-    function turn(a){
-      if(touches.size)return;
-      angle=a%(2*Math.PI);
-      face.style.transform="rotate("+angle+"rad)";
-    }
-    $("xbTurnLeft").onclick=()=>turn(angle-Math.PI/6);
-    $("xbTurnRight").onclick=()=>turn(angle+Math.PI/6);
-    $("xbTurnHome").onclick=()=>turn(0);
     function hasSpace(){
       if(draft.lines.length<120)return true;
       tip.textContent="已畫滿 120 筆，請先復原或清空";return false;
@@ -441,7 +425,7 @@
     function stampIndex(x,y){
       for(let k=draft.lines.length-1;k>=0;k--){
         const a=draft.lines[k];
-        if(a.stamp!=null&&Math.hypot(a.x-x,a.y-y)<Math.max(12,a.size*.44))return k;
+        if(a.back===back&&a.stamp!=null&&Math.hypot(a.x-x,a.y-y)<Math.max(12,a.size*.44))return k;
       }
       return -1;
     }
@@ -472,10 +456,9 @@
     face.onpointerdown=e=>{
       if(e.button!==0||touches.size>=(tool==="sticker"?2:1))return;
       e.preventDefault();
-      const p=coords(e),x=clamp(p.x),y=clamp(p.y),part=PetArt.part(model,x,y);
+      const p=coords(e),x=clamp(p.x),y=clamp(p.y),part=PetArt.part(model,x,y,back);
       if(tool==="fill"){if(!touches.size)fill(part);return}
-      if(tool==="rotate")gesture={dx:p.dx,dy:p.dy,angle};
-      else if(tool==="sticker"){
+      if(tool==="sticker"){
         if(!touches.size){
           const existing=stampIndex(x,y);
           if(existing<0&&(part<0||!hasSpace()))return;
@@ -484,7 +467,7 @@
             selected=existing;scale.value=draft.lines[selected].size;
           }else{
             selected=draft.lines.length;
-            draft.lines.push({stamp,x,y,size:Number(scale.value),angle:0});
+            draft.lines.push({back,stamp,x,y,size:Number(scale.value),angle:0});
           }
         }
       }else{
@@ -492,7 +475,7 @@
         snapshot();
         const line=[Number($("xbTopSize").value),x,y];
         if(tool==="brush")line.unshift(ink);
-        draft.lines.push(tool==="erase"?{erase:line}:line);
+        draft.lines.push(tool==="erase"?{back,erase:line}:{back,brush:line});
         gesture={line};
       }
       touches.set(e.pointerId,p);face.setPointerCapture(e.pointerId);
@@ -502,12 +485,7 @@
     face.onpointermove=e=>{
       if(!touches.has(e.pointerId))return;
       const p=coords(e);touches.set(e.pointerId,p);
-      if(tool==="rotate"){
-        const {dx,dy}=gesture;
-        angle=gesture.angle+(Math.hypot(dx,dy)<18?(p.dx-dx)*.02:
-          Math.atan2(p.dy,p.dx)-Math.atan2(dy,dx));
-        face.style.transform="rotate("+angle+"rad)";
-      }else if(tool==="sticker"){
+      if(tool==="sticker"){
         const [a,b]=touches.values();
         if(b){
           const size=clamp(gesture.size*Math.hypot(b.x-a.x,b.y-a.y)/gesture.dist,16,184);
@@ -516,7 +494,7 @@
           updateStamp({size,angle:Math.round(gesture.angle+turn)%360});
         }else{
           const x=clamp(a.x+gesture.dx),y=clamp(a.y+gesture.dy);
-          if(PetArt.part(model,x,y)>=0)updateStamp({x,y});
+          if(PetArt.part(model,x,y,back)>=0)updateStamp({x,y});
         }
       }else trace(p);
     };
@@ -536,7 +514,7 @@
     };
     $("xbTopReset").onclick=()=>{
       if(touches.size)return;
-      snapshot();draft=PetArt.design(model);turn(0);choose("fill");
+      snapshot();draft=PetArt.design(model);back=false;choose("fill");
     };
     $("xbTopCancel").onclick=()=>studio.close();
     $("xbTopSave").onclick=()=>{
@@ -758,7 +736,7 @@
       mpSetAvatar("");
       nameStatus("已移除大頭照");
     };
-    back.onclick = showHome;
+    homeBack.onclick = showHome;
     sound.onclick = () => $("btnSound").click();
     window.addEventListener("runvoicechange", updateSound);
     $("xbSettings").onclick = () => {
