@@ -916,7 +916,7 @@
       drift(dt);pose();
       rig.visible=true;
       coat.quaternion.copy(kid.body.quaternion);coat.position.copy(kid.body.position);
-      const wave=r.reduced?0:Math.sin(4*t),flying=t<r.wingsUntil;
+      const wave=r.reduced?0:Math.sin(4*t),flying=r.permanentWings||t<r.wingsUntil;
       const beat=r.reduced?0:Math.sin(t*(grounded?7:16));
       const y=kid.torso.position.y;
       for(let i=0;i<2;i++){

@@ -507,7 +507,7 @@
           cool=1
           if(duel)tip(['疾風鬼會突進！','躍擊鬼會跳躍！','鐵甲鬼需要命中三次！'][wave])
         }
-        if(!r.ammo)grant('water')
+        if(!r.infiniteAmmo&&!r.ammo)grant('water')
         for(const f of foes()){
           const v=f.obj.position
           f.obj.userData.animate(r.time)
@@ -570,7 +570,7 @@
         limit=Math.max(0,limit-dt)
         for(const obj of stars)if(obj.visible){
           obj.rotation.y+=dt*2
-          if(distance(obj.position,p)<(r.magnetUntil>r.time?1.8:.92)&&api.clear({x:obj.position.x,y:0,z:obj.position.z})){
+          if(distance(obj.position,p)<=Math.max(r.starReach,r.magnetUntil>r.time?1.8:.92)&&api.clear({x:obj.position.x,y:0,z:obj.position.z})){
             obj.visible=false;taken++;pop(obj.position);r.nextRoute=0
           }
         }
@@ -844,7 +844,7 @@
     function tick(dt){
       if(disposed)return
       if(!done){
-        if(r.missionSupply&&!r.ammo){grant('water');r.missionSupply=false}
+        if(r.missionSupply&&!r.infiniteAmmo&&!r.ammo){grant('water');r.missionSupply=false}
         updateTasks(dt)
         if(!done)events.tick(dt)
       }

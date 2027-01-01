@@ -12,7 +12,7 @@
   const huntingBoss=r=>r.bossGate&&bossReady(r)&&r.boss.hp>0;
   const pickupReach=.56,sofaSeat=onItem("windowseat",0,.669,.28);
   const ghostContact=.305,stompReach=ghostContact+.05;
-  const starReach=r=>r.heroIndex===0 ? .9 : pickupReach;
+  const hasAmmo=r=>r.infiniteAmmo||r.ammo>0;
   const ammoReward="子彈 +"+roundsPerRefill+" 發";
   const poleHeight=3.6,maxFlagScore=5000,scorePerLife=10000;
   const gold=[0xffb425,0xffef83,0xffffff],aqua=[0x64ecd5,0xd9faff,0xffffff];
@@ -149,8 +149,9 @@
         adventureHelp(level)+
         (allies.length?'<br><b>冒險夥伴</b>'+allies.map(a=>'<br>'+a.name+(runSoloData.hasAlly(a.kind)?'　':'（完成任務加入）')+a.help).join(''):'')+
         '<br>遇到幽靈可以繞開、踩掉或射擊。'+(level.heroIndex===3?'星寶被撞不扣命。':'被撞會少一條命，重生保留星星。')+
-        (level.preview?'試玩不影響正式進度。':'<br>每把水槍補 '+waterRefill+' 發，剩彈可帶到下一關。撿到翅膀後連按跳躍飛行，拿到時鐘可暫停幽靈。')+
-        '<br>吸星範圍 '+starReach(level)+' 公尺，飛行 '+powerSeconds(level,"wings")+' 秒。沿路連吃星星，音效會跟著變化。每 '+starsPerLife+' 顆加 1 命，進度可帶到下一關。'+
+        (level.preview?'試玩不影響正式進度。':level.infiniteAmmo?'<br>無限子彈，按住發射鍵或 E 就能連射。':'<br>每把水槍補 '+waterRefill+' 發，剩彈可帶到下一關。')+
+        (level.permanentWings?'跳跳有永久翅膀，按住飛行鍵或空白鍵升空，放開緩降。':'撿到翅膀後連按跳躍可飛行 '+powerSeconds(level,"wings")+' 秒。')+
+        '<br>吸星範圍 '+level.starReach+' 公尺，拿到時鐘可暫停幽靈。沿路連吃星星，音效會跟著變化。每 '+starsPerLife+' 顆加 1 命，進度可帶到下一關。'+
         '<br>'+(level.bossGate?'完成本關任務':'收集 '+bossAt(level)+' 星')+'會引來'+level.boss.name+'（'+level.boss.max+' 滴血）。看到「'+level.boss.spec.move+'」就'+dodgeHints[level.boss.spec.kind]+'。飛撲時離開紅圈，翻滾時往兩旁閃，光波靠近時跳起來。魔王現身時可無限補射，擊敗加 1 命。'+(level.bossGate?'':level.gateRun?'也可繞開魔王去走密道。':'也能直接收齊剩下的星星。')+'</div>';
       return;
     }
@@ -158,7 +159,7 @@
       box.innerHTML='<div class="gameBrief"><b>1-1　我家 · 橫向試玩</b><br>向右跑，上下推搖桿可走進前後兩條路。按跳躍再按一次就能二段跳。從上方踩小鬼，或繞到牠背後。<br>走進藍色風道會滑到客廳。沿途收集十顆星，跳落沙發上的金圈，彈起後往右推，碰到旗桿就過關。<br>這次試玩不會改變正式進度。</div>';
       return;
     }
-    box.innerHTML='<div class="gameBrief"><b>'+(runCode(level.number)+'　'+level.name)+'</b>　勾勾是重生點。'+'<br>每罐補 '+roundsPerRefill+' 發，剩餘子彈可累加並帶到下一關。輕點瞄準，滑動視角或閒置 2 秒回正。點按單發，按住發射鍵或 E 連發，拖曳發射鍵微調。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。'+(level.heroIndex===2?'連按三下可三段跳':'連按兩下可二段跳')+'，貼牆按「爬」後往上推。<br>跳起來落在床面才會彈，落在金圈彈得最高。彈起後推向旗桿。彈向旗桿後不能連跳，第一次碰桿就計分，最高 '+maxFlagScore+' 分。<br>'+(level.heroIndex===3?'碰到小鬼或魔王攻擊都不扣命。掉落會回到重生點，保留星星與子彈。':'每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，'+(level.team?'全隊命用完從第一關重來。':'命用完可從本關起點重玩，恢復 '+startingLives+' 條命。'))+'</div>';
+    box.innerHTML='<div class="gameBrief"><b>'+(runCode(level.number)+'　'+level.name)+'</b>　勾勾是重生點。'+'<br>每罐補 '+roundsPerRefill+' 發，剩餘子彈可累加並帶到下一關。輕點瞄準，滑動視角或閒置 2 秒回正。點按單發，按住發射鍵或 E 連發，拖曳發射鍵微調。射程 8 公尺，不能穿牆。<br>左手移動，右手滑動環看、雙指縮放。'+(level.permanentWings?'按住飛行升空':'連按兩下可二段跳')+'，貼牆按「爬」後往上推。<br>跳起來落在床面才會彈，落在金圈彈得最高。彈起後推向旗桿。彈向旗桿後不能連跳，第一次碰桿就計分，最高 '+maxFlagScore+' 分。<br>'+(level.heroIndex===3?'碰到小鬼或魔王攻擊都不扣命。掉落會回到重生點，保留星星與子彈。':'每 '+scorePerLife+' 分或 '+starsPerLife+' 顆星各加 1 命，跨關累積。命數不足 '+startingLives+' 時寶箱可補 1 命。掉落或撞鬼從勾勾繼續，'+(level.team?'全隊命用完從第一關重來。':'命用完可從本關起點重玩，恢復 '+startingLives+' 條命。'))+'</div>';
     const balance=document.createElement("b");
     balance.textContent="累計 "+level.score+" 分　★ "+lifeStars(level)%starsPerLife+" / "+starsPerLife;
     box.firstElementChild.append(document.createElement("br"),balance);
@@ -3341,11 +3342,13 @@
   }
   function grantPower(r,kind,chest=false){
     const name=powers[kind][0],seconds=powerSeconds(r,kind);
-    if(r.time>0&&kind!=="life")voice.say(kind);
+    const permanent=(kind==="water"&&r.infiniteAmmo)||(kind==="wings"&&r.permanentWings);
+    if(r.time>0&&kind!=="life"&&!permanent)voice.say(kind);
     const clock=r.time;
     let message=name+" "+seconds+" 秒";
     if(kind==="water"){
-      armExplorer(r);refillAmmo(r);message="水槍 +"+waterRefill+" 發　按住連射";
+      armExplorer(r);refillAmmo(r);
+      message=r.infiniteAmmo?"無限子彈　按住連射":"水槍 +"+waterRefill+" 發　按住連射";
     }else if(kind==="life"){
       r.lifeRewards++;r.lives++;hud();message="愛心 +1 命";
     }else if(kind==="shield"){
@@ -3355,8 +3358,8 @@
       if(!(clock<r.freezeUntil))r.freezeStart=clock;
       r.freezeUntil=clock+seconds;
     }
-    else r[kind+"Until"]=r.time+seconds;
-    if(kind==="wings")message+="　連按跳躍升空";
+    else if(!permanent)r[kind+"Until"]=r.time+seconds;
+    if(kind==="wings")message=r.permanentWings?"永久翅膀　按住飛行升空":message+"　連按跳躍升空";
     burst(playerPos.clone(),chest?gold:aqua,14,.91);
     pulse(r,playerPos,0x83ffeb);
     if(!window.DetailAudio?.cue?.(chest?"chest":"life",1))tone(640,1230,.16,"sine",.16);
@@ -3372,6 +3375,7 @@
     r.powerRefresh=r.time+.2;
     const labels=[];
     for(const k of timedPowers){
+      if(k==="wings"&&r.permanentWings){labels.push("永久翅膀");continue}
       const t=Math.ceil(r[k+"Until"]-r.time);
       if(t>0)labels.push(powers[k][0]+" "+t+"s");
     }
@@ -4509,7 +4513,11 @@
       m.rotateY(.5*Math.sin(r.time*2+i));
       m.scale.setScalar((i<20?1.74:1.30)*(r.enhanced?clamp(m.position.distanceTo(camera.position)/1.85,.12,1):1));
       const horizontal=Math.hypot(p.x-m.position.x,p.z-m.position.z);
-      const inReach=horizontal<=starReach(r)+1e-6&&Math.abs(p.y+BODY_CENTER-m.position.y)<=.43;
+      // Use the resting height for Xiaobai so the bobbing animation cannot
+      // change the pickup boundary. Still check cover before granting a star.
+      const inReach=r.heroIndex===0
+        ? horizontal*horizontal+(p.y+BODY_CENTER-s.y)**2<=r.starReach**2+1e-6
+        : horizontal<=pickupReach+1e-6&&Math.abs(p.y+BODY_CENTER-m.position.y)<=.43;
       const magnet=r.time<r.magnetUntil&&horizontal<=2.6&&Math.abs(p.y+BODY_CENTER-s.y)<=1.1;
       if(!inReach&&!magnet)continue;
       if((!inReach||r.boosted)&&!clearStarPath(p,m.position))continue;
@@ -4700,7 +4708,7 @@
     eyeTilt=eyeSm=0;
     camTargetY=null;
     specSnap=true;
-    r.prevY=r.floor=y;r.edge=0;r.poleStop=null;r.flagFlight=null;r.extraJump=false;
+    r.prevY=r.floor=y;r.edge=0;r.poleStop=null;r.flagFlight=null;
     r.manual=false;r.firedAt=-1;
     r.follow={dx:0,dz:-.45,angle:.54,y:y+.22,d:clamp(5.1/clamp(camera.aspect,.46,.78),7.1,10.3)};
     if(r.trial){
@@ -4828,7 +4836,9 @@
     level={root,previous,office,number,difficulty:number>10?number-1:number,carry,name,freePick,waiting:false,native:number>=3,items:[],foes:[],slides:[],time:0,stars:0,
       heroIndex,boosted:true,
       clearGates:true,
-      ammo:Math.max(heroIndex===1?15:0,Number.isFinite(carry?.ammo)?Math.ceil(carry.ammo):0),
+      // Keep permanent abilities on the active hero, never in the shared carry.
+      starReach:heroIndex===0?2:pickupReach,infiniteAmmo:heroIndex===1,permanentWings:heroIndex===2&&explore,
+      ammo:Math.max(0,Number.isFinite(carry?.ammo)?Math.ceil(carry.ammo):0),
       shots:[],shotKills:0,fireAt:0,warningAt:0,airTime:0,
       lives:carry?.lives??startingLives,credit:carry?.credit??0,score:carry?.score??0,flagScore:0,pole:null,bonusFor:0,stomps:0,
       treasure:false,checkpoint:office?[0,1,0]:[-3,3.42,26.1],at:0,shown:new Set(),tip:0};
@@ -4841,7 +4851,7 @@
     level.gateRun=level.bossGate=level.branch;
     if(level.bossGate)level.bossGateAt=bossGateAt.bind(null,level);
     level.goal=explore?total:10;
-    level.unarmed=!!explore&&!level.ammo;
+    level.unarmed=!!explore&&!hasAmmo(level);
     setStage(level);
     scene.add(root);
     decorate();
@@ -5118,7 +5128,8 @@
       text=(r.gateClear?"密道通關":r.explore?"尋星完成":r.flagScore===maxFlagScore?"登頂":"旗桿")+" +"+r.flagScore+" 分　·　累計 "+r.score+" 分\n"+text;
       text+="\n"+current.toFixed(1)+" 秒　·　"+(saved?(r.gateClear?"下一關獎勵 "+powers[r.gateClear][0]+" "+powers[r.gateClear][1]+" 秒":r.explore&&record.roam120Best?"滿星最快 "+record.roam120Best.toFixed(1)+" 秒":"最高 ★ "+best+"/"+r.goal):"本次未能儲存");
       text+="\n"+(bonus?"獎勵 +"+bonus+" 命　":"")+"再 "+(scorePerLife-r.score%scorePerLife)+" 分或 "+(starsPerLife-carry.credit)+" 星 +1 命";
-      if(r.ammo)text+="　·　剩 "+r.ammo+" 發";
+      if(r.infiniteAmmo)text+="　·　無限子彈";
+      else if(r.ammo)text+="　·　剩 "+r.ammo+" 發";
     }else{
 
       text="累計 "+r.score+" 分　·　"+text+(r.branch?"\n本關重來，恢復 "+startingLives+" 條命，任務與星星重新計算。":"\n從 "+runCode(r.number)+" "+r.name+" 的起點重玩，恢復 "+startingLives+" 條命。");
@@ -5218,6 +5229,12 @@
     }
     const playing=!r.loss&&!r.waiting&&!r.fallen;
     if(!playing)return;
+    // Only the permanent wings sustain lift. Preserve launch pads, normal
+    // collision checks, and the gravity-driven jump between route platforms.
+    if(r.permanentWings&&!G.grounded&&!G.climb&&!r.windFlight&&!r.flagFlight&&!r.pole){
+      if(flightPointer!==null||keys[" "])G.vy=Math.max(G.vy,2.35);
+      else G.vy=Math.max(G.vy,-1.8);
+    }
     if(playing)releaseArm(r);
     if(playing&&r.windFlight)steerLift(r,dt);
     const t=r.time+dt;
@@ -5575,8 +5592,8 @@
     if(drag&&r.time>=drag.repeatAt){
       const first=!drag.repeating;
       drag.repeating=true;
-      if(first||r.ammo||r.boss?.active)fire();
-    }else if(keys.e&&(r.ammo||r.boss?.active))fire();
+      if(first||hasAmmo(r)||r.boss?.active)fire();
+    }else if(keys.e&&(hasAmmo(r)||r.boss?.active))fire();
   }
 
   // Slab intersection returns the entry distance, or Infinity on a miss.
@@ -5664,7 +5681,7 @@
       return;
     }
     sight.hidden=false;
-    const onTarget=!!(r.ammo||r.boss?.active)&&sightRay(r);
+    const onTarget=!!(hasAmmo(r)||r.boss?.active)&&sightRay(r);
     if(r.ready!==onTarget){
       r.ready=onTarget;
       sight.classList.toggle("onTarget",onTarget);
@@ -5723,18 +5740,18 @@
     showAmmo(r);
   }
   function refillAmmo(r){
-    r.ammo+=r.explore?waterRefill:roundsPerRefill;
+    if(!r.infiniteAmmo)r.ammo+=r.explore?waterRefill:roundsPerRefill;
     showAmmo(r);
   }
   function showAmmo(r){
     // Anyone reaching the arena can keep fighting even after the last
     // can is gone or when a teammate took every refill.
-    const freeShot=!r.ammo&&r.boss?.active;
-    r.counter.textContent=freeShot?"魔王戰":r.ammo+" 發";
-    r.counter.previousElementSibling.textContent=r.ammo?"連發":"發射";
+    const loaded=hasAmmo(r),freeShot=!loaded&&r.boss?.active;
+    r.counter.textContent=r.infiniteAmmo?"∞ 無限":freeShot?"魔王戰":r.ammo+" 發";
+    r.counter.previousElementSibling.textContent=loaded?"連發":"發射";
     const button=$("btnAction");
-    button.classList.toggle("empty",!r.ammo&&!freeShot);
-    button.classList.toggle("runLow",r.ammo>0&&r.ammo<=5);
+    button.classList.toggle("empty",!loaded&&!freeShot);
+    button.classList.toggle("runLow",!r.infiniteAmmo&&r.ammo>0&&r.ammo<=5);
   }
   function supplies(r){
     r.blaster=HomeRunArt.blaster();
@@ -5769,7 +5786,7 @@
   function fire(){
     const r=level;
     if(!canAim()||r.time<r.fireAt)return false;
-    if(!r.ammo&&!r.boss?.active){
+    if(!hasAmmo(r)&&!r.boss?.active){
       voice.say("empty");
       tip(r.explore?"撿水槍補 "+waterRefill+" 發":"撿藍色閃電罐，"+ammoReward,1.4);
       tone(220,82,.05,"triangle",.12);
@@ -5790,11 +5807,11 @@
     // Also test the short segment from the shoulder. A muzzle sticking
     // through a wall must not start the shot on the far side.
     const blocked=blockedMuzzle(from);
-    r.fireAt=r.time+(r.ammo ? .18 : .34);
+    r.fireAt=r.time+(hasAmmo(r) ? .18 : .34);
     r.bolt.position.copy(from);r.bolt.lookAt(aimVector.copy(from).add(dir));r.bolt.visible=true;
     r.shots.push({from,dir,blocked,start:r.time,travel:0});
     // Charge the shooter once at launch, even if the shot misses or hits a wall.
-    if(r.ammo>0){
+    if(!r.infiniteAmmo&&r.ammo>0){
       r.ammo--;
       showAmmo(r);
     }
@@ -6183,7 +6200,6 @@
     return true;
   }
   function launchFlag(r,spring){
-    r.extraJump=false;
     const pad=r.finishPad,d=padOffset(r);
     const height=spring?lerp(3.70,1.95,clamp((d-.21)/(pad.r-.21),0,1)):.90;
     // On a short runway, soften horizontal stick movement during the
@@ -6309,7 +6325,7 @@
       return;
     }
     const p=playerPos;
-    if(G.climb||G.grounded){r.floor=p.y;r.extraJump=false}
+    if(G.climb||G.grounded)r.floor=p.y;
     if(r.explore)return exploreTick(r,p,dt);
     // A running jump can clear multiple stair risers. Let the normal
     // landing physics catch the player while a real step is underfoot.
@@ -6327,7 +6343,7 @@
       else m.rotation.set(-.42,.6*Math.sin(r.time*2+i),0);
       m.scale.setScalar(1.91);
       const distance=Math.hypot(p.x-m.position.x,p.z-m.position.z);
-      if(distance<=starReach(r)+1e-6&&p.y<=m.position.y+.65&&p.y+BODY_HEIGHT*1.55>=m.position.y-.35&&
+      if(distance<=r.starReach+1e-6&&p.y<=m.position.y+.65&&p.y+BODY_HEIGHT*1.55>=m.position.y-.35&&
         (!r.boosted||clearStarPath(p,m.position))){
         pickup(r,"star",i);
       }
@@ -6574,7 +6590,6 @@
     get finaleMusic(){return !!level?.finaleMusic},
     armJump(){
       if(level.junction)level.junction.jumped=true;
-      level.extraJump=level.heroIndex===2&&!level.trial;
       // A release and a tap may arrive in the same frame. Drop only stale
       // ground momentum on a mat. Directional jumps keep their normal run-up.
       if(!level.junction&&inputVector().mag<=.03&&
@@ -6582,8 +6597,6 @@
         moveVel.x=moveVel.z=0;
       }
     },
-    get thirdJump(){return !!level?.extraJump&&!G.grounded&&!G.climb&&!G.airJump&&!level.flagFlight&&!level.pole},
-    useThirdJump(){if(!this.thirdJump)return false;level.extraJump=false;return true},
     get nearPole(){return atFinish(level)&&!G.climb&&G.grounded},
     get springReady(){return !!level?.finishPad&&!level.boss?.hp&&padOffset(level)<=level.finishPad.r},
     get flagFlight(){return !!level?.flagFlight},
@@ -6598,7 +6611,8 @@
     get riding(){return !!level?.ride},
     get windFlight(){return !!level?.windFlight},
     bufferJump(){if(level?.trial&&G.vy<0)level.buffer=.12},
-    get canFly(){return !!level&&!level.junction&&level.time<level.wingsUntil},
+    get permanentFlight(){return !!level?.permanentWings&&!level.junction&&!level.eventRoom&&!level.loss&&!level.waiting&&!level.flagFlight&&!level.pole},
+    get canFly(){return this.permanentFlight||!!level&&!level.junction&&level.time<level.wingsUntil},
     get gravity(){return level?.windFlight?.gravity??(level?.junction?9.8:this.canFly?5.1:level?.explore&&level.number===13?6.35:9.8)},
     get groundBoost(){return level?.enhanced&&!level.junction?(level.time<level.speedUntil?1.5:level.journey?.boost??1):1},
     get flightSpeed(){return level?.junction?1.15:level?.flagFlight?.speed??(level?.trial?1.82:level?.explore?level.pace*this.groundBoost:1)},

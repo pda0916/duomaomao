@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-534" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-535" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-534">
+<meta name="build-version" content="1219-535">
 <meta name="description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -637,7 +637,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-534","GameAssets");
+      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-535","GameAssets");
       progress(0,GameAssets.essentialBytes,"check");
       if(!await GameAssets.prepareShell(progress)){problem(false);return}
       progress(GameAssets.essentialBytes,GameAssets.essentialBytes,"start");
@@ -652,7 +652,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-534").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-535").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1655,11 +1655,11 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
       <div class="gameGoal"><b>密道探險</b><span>完成各關任務，挑戰魔王</span></div>
       <dl><dt>跳躍</dt><dd id="runJumpRule">連按兩下二段跳，貼牆按爬</dd>
       <dt>路線</dt><dd>完成任務後，打敗魔王，再走進密道。跳上平台選下一關。</dd>
-      <dt>射擊</dt><dd>撿水槍補 60 發，按住連射，剩彈可跨關</dd>
+      <dt>射擊</dt><dd id="runFireRule">撿水槍補 60 發，按住連射，剩彈可跨關</dd>
       <dt id="runLifeTitle">加命</dt><dd id="runLifeRule">每 20 顆星或 1 萬分加 1 命</dd></dl>
       <details><summary>闖關技巧</summary><dl>
       <dt>小鬼</dt><dd>白鬼巡邏、紅鬼追人、藍鬼射水球、綠鬼跳躍、紫鬼隱形、金鬼守寶箱。可以踩掉或繞過。</dd>
-      <dt>尋星</dt><dd>每關有 120 顆星。小白能吸取 0.9 公尺內的星星，其他角色為 0.56 公尺。跟著導引尋星或完成任務。</dd>
+      <dt>尋星</dt><dd>每關有 120 顆星。小白能吸取 2 公尺內的星星，其他角色為 0.56 公尺。跟著導引尋星或完成任務。</dd>
       <dt>尋寶</dt><dd>路過就能撿道具，寶箱有隨機獎勵。</dd>
       <dt>道具</dt><dd>盾牌、加速鞋各 30 秒，磁鐵 45 秒，翅膀 48 秒內可連按跳躍飛行，時鐘讓幽靈暫停 15 秒。愛心加 1 命。</dd>
       <dt>魔王</dt><dd>完成所有指定任務，魔王就會現身。閃開地面預警，按住水槍連射。魔王倒下的位置會出現密道。</dd>
@@ -1811,7 +1811,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>房間連線尚未就緒，請確認網路後重試。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-534</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-535</p>
 
       </section><input type="hidden" id="soloSize" value="3"></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖 <small id="mapTotal"></small></h2>
@@ -26972,9 +26972,9 @@ window.StarPet=(()=>{
 // Keep the preferred costume on this device, independent of stage progress.
 window.runHeroes=(()=>{
   const list=[
-    {name:"小白",skill:"吸星",detail:"收集身旁 0.9 公尺內的星星",accent:"#ffdf80",shade:"#aa6827",rim:"#efa127"},
-    {name:"橘喵",skill:"補給",detail:"每關開場至少有 15 發子彈",accent:"#ffbf8a",shade:"#bd4929",rim:"#f57232"},
-    {name:"跳跳",skill:"三段跳",detail:"起跳後可再跳兩次，輕鬆探索高處",accent:"#e3c1ff",shade:"#8146bd",rim:"#af79ec"},
+    {name:"小白",skill:"吸星",detail:"自動收集 2 公尺內的所有星星",accent:"#ffdf80",shade:"#aa6827",rim:"#efa127"},
+    {name:"橘喵",skill:"無限子彈",detail:"開場就有水槍，按住即可連射",accent:"#ffbf8a",shade:"#bd4929",rim:"#f57232"},
+    {name:"跳跳",skill:"永久翅膀",detail:"按住「飛行」升空，放開緩降",accent:"#e3c1ff",shade:"#8146bd",rim:"#af79ec"},
     {name:"星寶",skill:"無敵",detail:"被打不扣命，掉落會回到重生點",accent:"#ffbedb",shade:"#bc3976",rim:"#f76199"}
   ];
   const cards=$("runHeroCards"),skill=$("runHeroSkill");
@@ -27024,7 +27024,8 @@ window.runHeroes=(()=>{
     const h=list[index],title=document.createElement("b");
     skill.style.setProperty("--accent",h.accent);
     title.textContent=h.skill;skill.replaceChildren(title,h.detail);
-    $("runJumpRule").textContent=index===2?"連按三下三段跳，貼牆按爬":"連按兩下二段跳，貼牆按爬";
+    $("runJumpRule").textContent=index===2?"永久翅膀，按住飛行升空，放開緩降":"連按兩下二段跳，貼牆按爬";
+    $("runFireRule").textContent=index===1?"無限子彈，按住「發射」即可連射":"撿水槍補 60 發，按住連射，剩彈可跨關";
     $("runLifeTitle").textContent=index===3?"無敵":"加命";
     $("runLifeRule").textContent=index===3?"掉落回重生點，星星和子彈保留":"每 20 顆星或 1 萬分加 1 命";
   }
@@ -27385,7 +27386,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-534";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-535";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -29132,11 +29133,10 @@ function pressJump(){
     if(G.mode==="adventure")HomeRun.armJump();
     G.grounded=false; G.airJump=true; G.vy=Math.sqrt(2*9.8*0.90); G.standTimer=0;
     G.airVX=moveVel.x*0.85; G.airVZ=moveVel.z*0.85;
-  }else if(G.airJump||(G.mode==="adventure"&&HomeRun.useThirdJump())){
-    const third=!G.airJump;
+  }else if(G.airJump){
     G.airJump=false; G.vy=Math.sqrt(2*9.8*0.75); G.standTimer=0;
     G.airVX=moveVel.x*0.85; G.airVZ=moveVel.z*0.85;
-    burst(new THREE.Vector3(playerPos.x,playerPos.y+0.03,playerPos.z),[third?0xd4afff:0xbceeff,0xffffff],10,0.8);
+    burst(new THREE.Vector3(playerPos.x,playerPos.y+0.03,playerPos.z),[0xbceeff,0xffffff],10,0.8);
   }else{
     if(G.mode==="adventure")HomeRun.bufferJump();
     return;
@@ -29317,7 +29317,22 @@ function beginClimbContact(t){
   if(!window.DetailAudio?.cue("climb"))sfxStep();
   burst(new THREE.Vector3(playerPos.x,playerPos.y+0.04,playerPos.z),[0xffffff,0xa8e6c8],6,0.55);
 }
-$("btnJump").addEventListener("pointerdown",function(e){ e.preventDefault(); pressJump(); });
+let flightPointer=null;
+$("btnJump").addEventListener("pointerdown",function(e){
+  e.preventDefault();
+  if(G.mode==="adventure"&&HomeRun.permanentFlight&&!paused&&flightPointer===null){
+    flightPointer=e.pointerId;
+    try{this.setPointerCapture(e.pointerId)}catch{}
+  }
+  pressJump();
+});
+function releaseFlight(e){if(flightPointer===e.pointerId)flightPointer=null}
+for(const event of ["pointerup","pointercancel"])window.addEventListener(event,releaseFlight,true);
+$("btnJump").addEventListener("lostpointercapture",releaseFlight);
+for(const event of ["blur","pagehide"])window.addEventListener(event,()=>{
+  flightPointer=null;
+  if(G.mode==="adventure")keys[" "]=false;
+});
 $("btnClimb").addEventListener("pointerdown",function(e){ e.preventDefault(); pressClimb(); });
 // 多人結算保留原房，單人結算維持重玩與主選單。
 function setEndButtons(inRoom){
@@ -32776,7 +32791,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-534）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-535）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -40120,11 +40135,11 @@ function updatePrompt(){
   const onPole=G.mode==="adventure"&&(HomeRun.onPole||HomeRun.flagFlight);
   const nearPole=G.mode==="adventure"&&HomeRun.nearPole;
   $("btnClimb").style.display=showMoveBtns&&!onPole&&!nearPole?"block":"none";
-  const third=G.mode==="adventure"&&HomeRun.thirdJump;
-  var jump=$("btnJump"), caption=onPole?"空中":nearPole?"起跳":G.grounded?"跳躍":G.airJump?"二段跳":third?"三段跳":"空中";
+  const flying=G.mode==="adventure"&&HomeRun.canFly&&!G.climb;
+  var jump=$("btnJump"), caption=onPole?"空中":nearPole?"起跳":flying?"飛行":G.grounded?"跳躍":G.airJump?"二段跳":"空中";
   if(jump.textContent!==caption) jump.textContent=caption;
-  jump.classList.toggle("air",!!(!G.grounded&&(G.airJump||third)));
-  jump.classList.toggle("spent",!G.grounded&&!G.airJump&&!third);
+  jump.classList.toggle("air",!!(!G.grounded&&(G.airJump||flying)));
+  jump.classList.toggle("spent",!G.grounded&&!G.airJump&&!flying);
   var climbBtn=$("btnClimb"), climbCaption=G.climb?"放手":"爬";
   if(climbBtn.textContent!==climbCaption) climbBtn.textContent=climbCaption;
   climbBtn.classList.toggle("on",!!G.climb);
@@ -40529,6 +40544,7 @@ function tickTasks(dt){
   }
 }
 function stopInput(){
+  flightPointer=null;
   clearWaterInputs();
   moveVel.x=0;moveVel.z=0;
   if(G.mode==="adventure")window.HomeRun?.cancelAim?.();
@@ -41393,17 +41409,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-534" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-534" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-534" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-534" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-534">
-<link data-boot-src="run-studio.css?v=1219-534">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-534" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-534" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-534" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-535" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-535" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-535" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-535" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-535">
+<link data-boot-src="run-studio.css?v=1219-535">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-535" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-535" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-535" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-534" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-535" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -41412,7 +41428,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-534";
+  var BUILD="1219-535";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

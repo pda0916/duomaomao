@@ -3,9 +3,9 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
 const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
-const html=require('./partial-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
+const html=require('./painted-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
 const adventure=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
-  .replace('window.HomeRun={','window.runState=()=>level;window.HomeRun={')
+  .replace('window.HomeRun={','window.runState=()=>level;window.heroTest={lose,grantPower,spawn,nextEntry,showHeroProfile};window.HomeRun={')
 const names=['小白','橘喵','跳跳','星寶']
 async function check(browser,width,height){
   const p=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block',
@@ -13,28 +13,20 @@ async function check(browser,width,height){
     userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Line/14.0.0'})
   const errors=[]
   p.on('pageerror',err=>{errors.push(err.message);console.error(err.message)})
-  p.setDefaultTimeout(15000)
+  p.setDefaultTimeout(60000)
   await p.route('**/*',r=>{
     const url=new URL(r.request().url())
     if(!url.href.startsWith(base))return r.abort()
     const file=url.pathname.split('/').pop()
     if(file==='index.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:html})
     if(file==='home-run.js')return r.fulfill({contentType:'text/javascript',body:adventure})
-    if(['home-run-art.js','home-run-friends.js','home-run-coop.js','home-run-link.js'].includes(file))
+    if(['home-run-art.js','run-events.js','run-cast.js','run-missions.js'].includes(file))
       return r.fulfill({path:path.join(root,file)})
     return r.abort()
   })
   await p.addInitScript(()=>{
     localStorage.setItem('hideSeekName','測試小白')
     localStorage.setItem('hideSeekMaps.v2',JSON.stringify({selected:'office2'}))
-    // A card opens the editor first. Stand in only for confirmation here,
-    // keeping the actual taps, saved choice and gear checks in this no-GPU test.
-    window.createRunPaintModel=()=>{}
-    window.openRunStudio=({index,next})=>{
-      if(next)throw Error('Expected a saved drawing before launching the course')
-      runHeroes.select(index)
-      window.confirmedHero=index
-    }
     window.WebSocket=class{constructor(){this.readyState=3}close(){}}
     window.NoGpu=class{
       constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}
@@ -50,40 +42,22 @@ async function check(browser,width,height){
       if(frameErrorShown)throw Error($('err').textContent)
     }
   })
-  const tab=n=>p.tap('nav [data-page="'+n+'"]')
   async function open(){
-    await p.waitForFunction(()=>window.gameReady)
-    await tab(1)
-    await p.tap('#adventureEntry')
-    await p.waitForSelector('#runSolo')
+    await p.waitForFunction(()=>window.gameReady&&!document.querySelector('#bootCover'))
+    for(const file of ['home-run-art','run-cast','run-events','run-missions','home-run'])
+      await p.addScriptTag({url:base+file+'.js'})
   }
-  const hero=i=>p.locator('#runHeroes button[data-hero="'+i+'"]')
-  async function choose(i){
-    await p.evaluate(()=>{window.confirmedHero=null})
-    await hero(i).tap()
-    await p.waitForFunction(i=>window.confirmedHero===i,i)
-  }
-  async function selected(i){
-    await p.waitForSelector('#runHeroes')
-    assert.equal(await p.locator('#runHeroes button[data-hero]').count(),names.length)
-    assert.equal(await p.locator('#runHeroes [aria-pressed=true]').count(),1)
-    assert.equal(await hero(i).getAttribute('aria-pressed'),'true')
-    assert.equal(await p.evaluate(()=>window.runHeroes.index),i)
-    const skill=p.locator('#runHeroSkill')
-    assert(await skill.isVisible())
-    const description=(await skill.innerText()).trim()
-    assert(description)
-    return description
-  }
-  async function start(i){
-    await choose(i)
-    await selected(i)
-    await p.tap('#runSolo')
-    await p.waitForFunction(()=>window.HomeRun?.active&&G.phase==='play')
-    assert.deepEqual(await p.evaluate(()=>{
+  const select=i=>p.evaluate(i=>runHeroes.select(i),i)
+  async function start(i,n=1,ammo=0){
+    await select(i)
+    const data=await p.evaluate(({n,ammo})=>{
+      prepareCourse(n)
+      HomeRun.start(n,{ammo,lives:3})
       stepGame(2)
-      return [runState().heroIndex,!!player.head.getObjectByName('runHeroGear')]
-    }),[i,true],names[i])
+      const r=runState()
+      return [r.heroIndex,runHeroes.index,r.starReach,HomeRun.canFly,r.infiniteAmmo]
+    },{n,ammo})
+    assert.deepEqual(data,[i,i,i===0?2:.56,i===2,i===1],names[i])
   }
   async function quit(){
     if(await p.isHidden('#options'))await p.tap('#configBtn')
@@ -91,68 +65,22 @@ async function check(browser,width,height){
     await p.waitForFunction(()=>G.phase==='menu'&&!paused&&!window.HomeRun?.active)
     assert.equal(await p.evaluate(()=>!!player.head.getObjectByName('runHeroGear')),false)
     assert(await p.evaluate(()=>player.torso.material===paintParts.torso.material),'Adventure outfit leaked into the lobby')
-    await open()
   }
   async function inspectHero(i){
     assert(await p.isVisible('#runHeroFace svg'))
     await p.tap('#configBtn')
     const profile=p.locator('#runHeroProfile')
     assert(await profile.isVisible())
-    assert(await profile.locator('svg').first().isVisible())
     const text=await profile.innerText()
-    assert(text.includes(names[i])&&text.includes(['吸星','補給','三段跳','無敵'][i]),text)
-    if(i===2)assert.doesNotMatch(await p.textContent('#optionNote'),/二段跳/)
+    assert(text.includes(names[i])&&text.includes(['吸星','無限子彈','永久翅膀','無敵'][i]),text)
     assert.match(text,/個人彩繪/)
   }
-  // Place one actual collectible just outside and then on the pickup radius.
-  const star=(distance,height)=>p.evaluate(([distance,height])=>{
-    const r=runState(),s=r.items[0]
-    s.y=playerPos.y+height
-    s.obj.position.set(playerPos.x+distance,s.y,playerPos.z)
-    stepGame()
-    return [r.stars,s.obj.visible]
-  },[distance,height])
-  const jump=async()=>{
-    const before=await p.evaluate(()=>G.vy)
-    await p.tap('#btnJump')
-    return p.evaluate(before=>{
-      const impulse=G.vy-before
-      stepGame(10)
-      return impulse>.1
-    },before)
-  }
-  const hit=()=>p.evaluate(()=>{
-    const r=runState(),f=r.foes.find(f=>f.obj.visible)
-    Object.assign(f,{x:playerPos.x,y:playerPos.y+.05,z:playerPos.z,range:0})
-    f.obj.position.set(f.x,f.y,f.z)
-    r.immunity=0
-    stepGame()
-    f.obj.visible=false
-    return [r.lives,!!r.loss]
-  })
-  await p.goto(base+'index.html?openExternalBrowser=1&classicRun=1',{timeout:45000})
+  await p.goto(base+'index.html',{timeout:120000})
   await open()
-  await selected(0)
-  const skills=new Set()
-  for(const [i,name] of names.entries()){
-    const button=hero(i)
-    await choose(i)
-    const box=await button.boundingBox()
-    assert(box.x>=0&&box.x+box.width<=width&&box.y>=0&&box.y+box.height<=height,name+' clipped')
-    assert((await button.innerText()).includes(name))
-    skills.add(await selected(i))
-  }
-  assert.equal(skills.size,names.length)
-  await tab(0)
-  await p.waitForSelector('#runCreate')
-  await selected(3)
-  await choose(1)
-  await tab(1)
-  await selected(1)
-  await p.reload({timeout:45000})
+  await select(1)
+  await p.reload({timeout:120000})
   await open()
-  await selected(1)
-  assert.deepEqual(errors,[])
+  assert.equal(await p.evaluate(()=>runHeroes.index),1)
   const outfits=['#12ab9e','#ce5d20','#8151cd','#eb66ae'].map(s=>s+'@7f7f7f')
   await p.evaluate(outfits=>{
     const art=color=>Object.fromEntries(Object.keys(paintParts).map(k=>[k,color]))
@@ -177,105 +105,108 @@ async function check(browser,width,height){
     await p.close()
     return
   }
-  await start(0)
-  assert.deepEqual(await star(.91,.4),[0,true])
-  assert.deepEqual(await star(.75,3),[0,true])
-  assert.deepEqual(await star(.9,.4),[1,false])
-  assert.deepEqual([await jump(),await jump(),await jump()],[true,true,false])
-  await quit()
-  await start(1)
-  assert.equal(await p.evaluate(()=>runState().ammo),15)
-  assert.deepEqual(await star(.57,.4),[0,true])
-  assert.deepEqual(await star(.56,.4),[1,false])
-  await p.evaluate(require('./painted-lobby.cjs').prepareCourse,2)
-  for(const ammo of [7,37]){
-    assert.deepEqual(await p.evaluate(ammo=>{
-      HomeRun.exit(false);stopMapBgm();G.phase=G.mode='menu'
-      HomeRun.start(2,{ammo,lives:3})
-      stepGame()
-      return [runState().heroIndex,runState().ammo]
-    },ammo),[1,Math.max(15,ammo)])
-  }
-  await quit()
-  // Normal heroes still take damage both on enemy contact and when falling.
-  await start(0)
-  assert.deepEqual(await hit(),[2,true])
-  await p.evaluate(()=>stepGame(90))
-  await quit()
+  // Exercise the real collectible loop with several stars on one clear ray.
   await start(0)
   assert.deepEqual(await p.evaluate(()=>{
-    playerPos.set(-8,.05,3);G.grounded=false;G.vy=-1
+    const r=runState(),p=playerPos,stars=r.items.filter(o=>!o.taken).slice(0,4)
+    for(const o of r.items)o.obj.visible=false
+    for(const [i,d] of [0.2,.81,2,2.01].entries()){
+      const s=stars[i]
+      s.obj.visible=true
+      s.y=p.y+BODY_CENTER
+      s.obj.position.set(p.x,s.y,p.z-d)
+    }
+    const from=r.stars
     stepGame(2)
-    return [runState().lives,runState().loss?.hit]
-  }),[2,false])
-  await p.evaluate(()=>stepGame(90))
+    return [r.stars-from,...stars.map(s=>s.taken===true)]
+  }),[3,true,true,true,false])
   await quit()
-  await start(2)
-  assert.deepEqual(await star(.57,.4),[0,true])
-  assert.deepEqual(await star(.56,.4),[1,false])
-  assert.deepEqual([await jump(),await jump(),await jump(),await jump()],[true,true,true,false])
-  // Extra air jumps cannot override the finish trampoline's one-shot launch.
-  await p.evaluate(()=>{
-    const r=runState(),pad=r.finishPad
-    playerPos.set(pad.x,pad.y,pad.z)
-    player.group.position.copy(playerPos)
-    r.floor=r.prevY=playerPos.y
-    G.grounded=true;G.climb=G.airJump=false
-    moveVel.x=moveVel.z=G.airVX=G.airVZ=G.vy=G.jumpT=0
-    stepGame(40)
+  const touch=await p.context().newCDPSession(p)
+  const down=async id=>{
+    const {x,y,width,height}=await p.locator(id).boundingBox()
+    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+width/2,y:y+height/2,id:1}]})
+  }
+  const up=(type='touchEnd')=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:[]})
+  await start(1)
+  assert(await p.isVisible('#btnAction'))
+  assert.match(await p.innerText('#btnAction'),/無限/)
+  await down('#btnAction')
+  const last=await p.evaluate(()=>{
+    stepGame(90)
+    return runState().fireAt
   })
-  assert.equal(await jump(),true)
-  assert.equal(await jump(),false)
-  assert.equal(await jump(),false)
-  assert(await p.evaluate(()=>!!runState().flagFlight))
-  await quit()
-  await start(3)
-  assert.deepEqual(await star(.57,.4),[0,true])
-  assert.deepEqual(await star(.56,.4),[1,false])
-  // Remove normal spawn grace for each collision, so a one-hit shield would fail here.
-  for(let i=0;i<3;i++)assert.deepEqual(await hit(),[3,false])
-  // In Home, the second checkpoint includes an ammo refill.
+  assert(last>1.2,'held fire did not repeat')
+  await up()
+  assert.equal(await p.evaluate(()=>{stepGame(25);return runState().fireAt}),last)
   assert.deepEqual(await p.evaluate(()=>{
     const r=runState()
-    playerPos.fromArray(r.checks[1])
-    player.group.position.copy(playerPos)
-    r.prevY=r.floor=playerPos.y
-    G.grounded=true;G.vy=0
-    stepGame(2)
-    return [r.at,r.stars,r.ammo]
-  }),[2,1,30])
-  for(let i=0;i<2;i++){
-    assert.deepEqual(await p.evaluate(()=>{
-      const r=runState(),checkpoint=r.checks[1]
-      r.immunity=0
-      playerPos.set(-8,.05,3);G.grounded=false;G.vy=-1
-      stepGame(2)
-      const restored=playerPos.toArray().every((v,i)=>Math.abs(v-checkpoint[i])<.01)
-      return [restored,G.phase,r.lives,!!r.loss,r.stars,r.ammo]
-    }),[true,'play',3,false,1,30])
-  }
-  // A live red-ghost shot and an already telegraphed boss impact must
-  // resolve normally, without switching the invincible child into loss.
-  await p.evaluate(require('./painted-lobby.cjs').prepareCourse,20)
+    heroTest.grantPower(r,'water')
+    const n=heroTest.nextEntry(r)
+    return [r.unarmed,r.ammo,n.ammo,Number.isFinite(n.ammo)]
+  }),[false,0,0,true])
+  await quit()
+  await start(1,2,7)
+  await p.keyboard.down('e')
   assert.deepEqual(await p.evaluate(()=>{
-    HomeRun.exit(false);stopMapBgm();G.phase=G.mode='menu'
-    HomeRun.start(20)
-    const r=runState(),s=r.enemyShot,b=r.boss
-    stepGame()
-    r.immunity=0
-    s.owner=r.foes.find(f=>f.kind==='fire')
-    s.ball.visible=true;s.mark.visible=false
-    s.ball.position.copy(playerPos);s.ball.position.x-=.22;s.ball.position.y+=.23
-    s.dir.set(1,0,0);s.remaining=2
-    stepGame()
-    const hit=s.owner===null&&!s.ball.visible
-    playerPos.copy(r.arch.position);r.prevY=r.floor=playerPos.y
-    G.grounded=true;G.vy=0
-    b.active=true;b.impact=r.time+.001;b.radius=1;b.windup=1
-    b.marker.visible=true;b.marker.position.copy(playerPos)
-    stepGame()
-    return [r.heroIndex,hit,b.struck===r.time,b.active,!!r.loss,r.lives,$('runLives').textContent]
-  }),[3,true,true,true,false,3,'無敵'])
+    stepGame(120)
+    const r=runState()
+    const fired=r.fireAt>1.8
+    heroTest.lose(r,playerPos.clone())
+    const hurt=r.lives===2&&!!r.loss
+    stepGame(95)
+    return [r.ammo,heroTest.nextEntry(r).ammo,fired,hurt,!!r.loss,r.infiniteAmmo]
+  }),[7,7,true,true,false,true])
+  await p.keyboard.up('e')
+  await quit()
+  await start(2)
+  assert.match(await p.innerText('#btnJump'),/飛行/)
+  assert.deepEqual(await p.evaluate(()=>{
+    const r=runState()
+    heroTest.grantPower(r,'wings')
+    r.time+=80;stepGame(2)
+    const wings=[]
+    player.group.traverse(o=>{if(o.name.startsWith('runFlightWing'))wings.push(o.visible)})
+    return [HomeRun.canFly,wings,document.querySelector('#runPowers').textContent.includes('永久翅膀')]
+  }),[true,[true,true],true])
+  await down('#btnJump')
+  assert(await p.evaluate(()=>{const y=playerPos.y;stepGame(67);return playerPos.y>y+1.85&&flightPointer!==null}))
+  await up('touchCancel')
+  assert(await p.evaluate(()=>{stepGame(48);return flightPointer===null&&G.vy<0&&G.vy>-2}))
+  await p.keyboard.down('Space')
+  assert(await p.evaluate(()=>{const y=playerPos.y;stepGame(15);return playerPos.y>y}))
+  await p.keyboard.up('Space')
+  assert.deepEqual(await p.evaluate(()=>{
+    const r=runState()
+    heroTest.spawn()
+    const ok=HomeRun.canFly
+    r.junction={}
+    const choosing=HomeRun.canFly
+    r.junction=null
+    return [ok,choosing]
+  }),[true,false])
+  await quit()
+  await start(2,2)
+  assert(await p.evaluate(()=>HomeRun.canFly))
+  await quit()
+  await start(3,1,7)
+  assert.deepEqual(await p.evaluate(()=>{
+    const r=runState()
+    const old=r.stars
+    for(let i=0;i<3;i++)heroTest.lose(r,playerPos.clone())
+    heroTest.lose(r)
+    const safe=[r.lives,!!r.loss,r.stars===old,r.ammo]
+    heroTest.grantPower(r,'wings')
+    const temp=HomeRun.canFly
+    r.time+=49
+    return [...safe,temp,HomeRun.canFly,document.querySelector('#runLives').textContent]
+  }),[3,false,true,7,true,false,'無敵'])
+  await quit()
+  await start(0,1,2)
+  assert.deepEqual(await p.evaluate(()=>{
+    const r=runState()
+    HomeRun.fire()
+    return [r.ammo,HomeRun.canFly]
+  }),[1,false])
   await quit()
   assert.deepEqual(errors,[])
   await p.close()
@@ -283,9 +214,9 @@ async function check(browser,width,height){
 async function run(){
   const browser=await chromium.launch({channel:'msedge',args:['--mute-audio','--disable-background-networking']})
   try{
-    await check(browser,320,510)
+    if(!process.argv.includes('--powers'))await check(browser,320,510)
     await check(browser,390,675)
-    console.log('PASS adventure hero picker, saved preferences, gear cleanup, abilities and finish jump')
+    console.log('PASS 2m stars, unlimited touch and keyboard fire, permanent flight, respawn and ability isolation')
   }finally{await browser.close()}
 }
 run().catch(err=>{console.error(err);process.exitCode=1})

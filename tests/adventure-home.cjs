@@ -173,7 +173,7 @@ async function run(){
     }),'Touch targets or profile overflow')
     await p.tap('#xbStickModes [value="classic"]')
     assert.equal(await p.inputValue('#moveStyle'),'classic')
-    for(const word of ['吸星','補給','三段跳','無敵'])assert((await p.innerText('#xbHeroes')).includes(word))
+    for(const word of ['2 公尺','無限子彈','永久翅膀','無敵'])assert((await p.innerText('#xbHeroes')).includes(word))
     const [chooser]=await Promise.all([p.waitForEvent('filechooser'),p.tap('#xbAvatar')])
     await chooser.setFiles(path.join(root,'assets/xiaobai-menu.webp'))
     await show('#xbAvatar img')
