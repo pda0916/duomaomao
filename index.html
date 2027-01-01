@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-537" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-538" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-537">
+<meta name="build-version" content="1219-538">
 <meta name="description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -637,7 +637,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-537","GameAssets");
+      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-538","GameAssets");
       progress(0,GameAssets.essentialBytes,"check");
       if(!await GameAssets.prepareShell(progress)){problem(false);return}
       progress(GameAssets.essentialBytes,GameAssets.essentialBytes,"start");
@@ -652,7 +652,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-537").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-538").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1811,7 +1811,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>房間連線尚未就緒，請確認網路後重試。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-537</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-538</p>
 
       </section><input type="hidden" id="soloSize" value="3"></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖 <small id="mapTotal"></small></h2>
@@ -2260,9 +2260,13 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
     </div>
     <h2 id="roomNoticeTitle"></h2>
     <p id="roomNoticeText"></p>
+    <button type="button" id="roomNoticeLeave" hidden>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg>
+      離開房間並回首頁
+    </button>
     <button type="submit" id="roomNoticeOK" autofocus>
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5 11-11"/></svg>
-      知道了
+      <span>知道了</span>
     </button>
   </form>
 </dialog>
@@ -2782,19 +2786,32 @@ body.homeTrial #runHUD #runBonus.jumping{left:50%;top:calc(var(--runTop) + 45px)
 }
 #roomNotice h2{margin:0;font-size:clamp(21px,6.3vw,24px);line-height:1.4;font-weight:900;letter-spacing:.03em}
 #roomNoticeText{margin:6px 0 20px;color:#d2e3ff;font-size:clamp(14px,4vw,16px);line-height:1.55;font-weight:500}
-#roomNoticeOK{
+#roomNoticeOK,#roomNoticeLeave:not([hidden]){
   display:flex;align-items:center;justify-content:center;gap:7px;min-height:50px;width:100%;
   font:inherit;font-size:18px;font-weight:900;border:0;border-radius:15px;cursor:pointer;touch-action:manipulation;
   color:#0c2a40;background:linear-gradient(#91f9dc,#68e6c6);box-shadow:inset 0 1px 0 #d9fffa,0 4px 0 #288a86
 }
-#roomNoticeOK:active{transform:translateY(2px);box-shadow:0 2px 0 #288a86}
-#roomNoticeOK:focus-visible{outline:3px solid white;outline-offset:4px}
+#roomNoticeLeave[hidden]{display:none}
+#roomNotice #roomNoticeLeave:not([hidden]){
+  background:linear-gradient(#fff575,#ffbc24);color:#102557;
+  box-shadow:inset 0 2px #fffbc1,0 4px #cb6907;margin-bottom:14px;
+}
+#roomNoticeLeave:not([hidden]) + #roomNoticeOK{
+  background:#21395c;color:#c6f9f2;border:1.5px solid #77ced3;box-shadow:none;font-size:17px;
+}
+#roomNoticeLeave:not([hidden]) + #roomNoticeOK svg{display:none}
+#roomNotice button:active{transform:translateY(2px)}
+#roomNotice button:focus-visible{outline:3px solid white;outline-offset:3px}
 @media(max-height:480px),(max-width:350px){
   #roomNotice form{padding:10px 14px 18px}
   #roomNotice .roomMascot{width:160px;margin-bottom:6px}
   #roomNoticeCode{line-height:29px;font-size:15px}
   #roomNoticeText{margin:4px 0 14px}
-  #roomNoticeOK{min-height:46px}
+  #roomNoticeOK,#roomNoticeLeave:not([hidden]){min-height:46px}
+}
+@media(max-height:390px){
+  #roomNotice .roomMascot{width:122px}
+  #roomNoticeText{margin:2px 0 10px}
 }
 @media(prefers-reduced-motion:no-preference){
   #roomNotice[open]{animation:roomAppear .18s ease-out}
@@ -25897,13 +25914,26 @@ function adoptHomeGame(battle){
   selectRankBoard();
   document.dispatchEvent(new Event("homegamechange"));
 }
-function showRoomNotice(action,code){
-  const notice=$("roomNotice");
+function showRoomNotice(action,code,returnHome=false){
+  const notice=$("roomNotice"),leave=$("roomNoticeLeave");
+  const canLeave=returnHome&&!!code&&code===mp.roomCode;
   $("roomNoticeCode").textContent=code?"#"+code:"•••";
-  $("roomNoticeTitle").textContent=code?"還在房間裡喔！":"房間連線中";
-  $("roomNoticeText").textContent=code?"請先離開房間，再"+action+"。":"正在連線，請稍候。";
+  $("roomNoticeTitle").textContent=canLeave?"要離開房間嗎？":code?"還在房間裡喔！":"房間連線中";
+  const handoff=canLeave&&pcSession&&pcManager()&&mp.players.some(p=>!p.bot&&p.id!==mp.myId);
+  $("roomNoticeText").textContent=canLeave?(handoff?"離開後，會由其他玩家接任房主。":"離開後會回到遊戲首頁。"):
+    code?"請先離開房間，再"+action+"。":"正在連線，請稍候。";
+  $("roomNoticeOK").querySelector("span").textContent=canLeave?"留在房間":"知道了";
+  leave.hidden=!canLeave;
+  const session=pcSession;
+  leave.onclick=canLeave?()=>{
+    if(!notice.open||G.phase!=="menu"||mp.roomCode!==code||pcSession!==session){closeRoomNotice();return}
+    leaveRoomForHome();
+  }:null;
   if(!notice.open)notice.showModal();
 }
+$("roomNotice").addEventListener("close",()=>{
+  if(!$("roomNotice").open)$("roomNoticeLeave").onclick=null;
+});
 function closeRoomNotice(){
   const notice=$("roomNotice");
   if(notice.open)notice.close();
@@ -27545,7 +27575,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-537";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-538";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -32950,7 +32980,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-537）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-538）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -39727,12 +39757,13 @@ $("mpName").addEventListener("keydown",function(e){
   if(e.repeat)return;
   if(!homeAdventure())mpCreateRoom();
 });
-$("autoJoinHome").addEventListener("click",function(){
+function leaveRoomForHome(){
   mpLeaveRoom("");
   mpStatus("");
   assetBoot.inviteCancelled=true;
   $("xbBack")?.click();
-});
+}
+$("autoJoinHome").addEventListener("click",leaveRoomForHome);
 /* 朋友點加入連結進來（?room=房間碼 或 #room=房間碼）：
    還原手動儲存的暱稱，新玩家先完成取名與選角。 */
 (function(){
@@ -41570,17 +41601,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-537" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-537" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-537" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-537" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-537">
-<link data-boot-src="run-studio.css?v=1219-537">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-537" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-537" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-537" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-538" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-538" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-538" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-538" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-538">
+<link data-boot-src="run-studio.css?v=1219-538">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-538" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-538" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-538" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-537" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-538" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -41589,7 +41620,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-537";
+  var BUILD="1219-538";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

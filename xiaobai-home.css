@@ -25,11 +25,19 @@
 }
 #menuWrap.xbLauncher .homeHero h1 { font-size:clamp(18px,5vw,24px);letter-spacing:.02em }
 #menuWrap #xbBack {
-  border:1px solid #8bdaff63; background:#133962; color:#bcf4ff;
-  touch-action:manipulation; border-radius:14px; padding:0 13px; min-height:42px;
-  display:flex; align-items:center; gap:6px; font:800 16px system-ui;cursor:pointer;flex:none;
+  border:1.5px solid #fff4a7;background:linear-gradient(#fff780,#ffc126);color:#102557;
+  box-shadow:inset 0 2px 0 #fffbc1,0 3px 0 #ce6d0a,0 4px 12px #020b2f66;
+  touch-action:manipulation;border-radius:15px;padding:0 14px;min-height:46px;
+  display:flex;align-items:center;gap:6px;font:900 clamp(16px,4.6vw,18px) system-ui;cursor:pointer;flex:none;
 }
-#menuWrap #xbBack svg {width:11px;height:18px}
+#menuWrap #xbBack svg {width:21px;height:21px}
+#menuWrap #xbBack:active {transform:translateY(2px);box-shadow:0 1px 0 #ce6d0a}
+#menuWrap.xbLauncher .homeHero.hasInstall h1 {font-size:clamp(16px,5vw,24px);white-space:nowrap}
+@media(max-width:385px){
+  #menuWrap.xbLauncher .homeHero.hasInstall {padding-inline:9px;gap:7px}
+  #menuWrap.xbLauncher .hasInstall #xbBack {padding-inline:10px}
+  #menuWrap.xbLauncher .hasInstall #installHome svg {display:none}
+}
 #xiaobaiHome {
   --xb-art:url("assets/xiaobai-menu.webp");
   background:radial-gradient(ellipse at top,#267fda,#0a3576 48%,#021432 90%);
@@ -44,7 +52,8 @@
   min-width:0;min-height:0;cursor:pointer;appearance:none;touch-action:manipulation;
   -webkit-tap-highlight-color:transparent;transition:transform .12s;box-shadow:none;
 }
-#xiaobaiHome button:focus-visible,#menuWrap #xbBack:focus-visible {outline:3px solid #ffff9b;outline-offset:-3px}
+#xiaobaiHome button:focus-visible {outline:3px solid #ffff9b;outline-offset:-3px}
+#menuWrap #xbBack:focus-visible {outline:3px solid #fff;outline-offset:3px}
 #xiaobaiHome button:active {transform:scale(.965)}
 /* The scene becomes active just before the first render. Keep the existing
    title opaque until that frame and leave the old lobby out of the transition. */

@@ -206,7 +206,7 @@
     const homeBack = document.createElement("button");
     homeBack.id = "xbBack";
     homeBack.type = "button";
-    homeBack.innerHTML = '<svg viewBox="0 0 16 24" aria-hidden="true"><path d="M13 3 4 12l9 9" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>首頁';
+    homeBack.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.6 2.7a2.2 2.2 0 0 1 2.8 0L23 11a1.3 1.3 0 0 1-1.7 2l-1.1-.9v7.4a2 2 0 0 1-2 2h-4.1v-7H9.9v7H5.8a2 2 0 0 1-2-2v-7.4l-1.1.9A1.3 1.3 0 0 1 1 11z"/></svg>回首頁';
     header.prepend(homeBack);
     menu.append(home);
     const boards = document.createElement("div");
@@ -606,7 +606,7 @@
     }
     function showHome() {
       if (!available()) {
-        showRoomNotice("回到首頁", mp.roomCode);
+        showRoomNotice("回到首頁", mp.welcomed || mp.isHost ? mp.roomCode : null, true);
         return;
       }
       // Cancel any pending map request.

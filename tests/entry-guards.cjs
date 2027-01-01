@@ -62,8 +62,12 @@ async function run(){
       await p.tap(selector)
       await p.locator('#roomNotice[open]').waitFor()
       assert.deepEqual(await snapshot(),before,selector+' changed the active room')
+      const canLeave=selector==='#xbBack'&&before[2]
+      assert.equal(await p.isVisible('#roomNoticeLeave'),canLeave)
+      assert.equal(await p.innerText('#roomNoticeOK'),canLeave?'留在房間':'知道了')
       await p.tap('#roomNoticeOK')
       await p.locator('#roomNotice').waitFor({state:'hidden'})
+      assert.deepEqual(await snapshot(),before)
     }
     await open()
     const games=[['#xbHide','hide'],['#xbBattle','battle']]
@@ -87,10 +91,43 @@ async function run(){
           delete mpRooms['4321']
         })
       }
+      assert.equal(await p.innerText('#xbBack'),'回首頁')
+      assert((await p.locator('#xbBack').boundingBox()).height>=44)
+      const host=game==='hide'
+      await p.evaluate(host=>{
+        Object.assign(mp,{roomCode:'2928',welcomed:true,myId:'a',players:[
+          {id:'a',host,name:'小白',slot:0},{id:'b',host:!host,name:'朋友',slot:1}]})
+        window.left=[]
+        pcSession={link:{direct:()=>false,relay:m=>left.push(m),close:()=>left.push('closed')}}
+        mpShowRoomBox()
+        history.replaceState({},'','?room=2928')
+        localStorage.setItem('duomaomaoSession','test')
+      },host)
+      await p.locator('#xbBack').scrollIntoViewIfNeeded()
+      if(process.argv.includes('--shots'))await p.screenshot({path:path.join(root,'../back-'+game+'.png')})
+      await p.tap('#xbBack')
+      await p.keyboard.press('Escape')
+      await p.locator('#roomNotice').waitFor({state:'hidden'})
+      await p.tap('#xbBack')
+      await p.touchscreen.tap(5,6)
+      await p.locator('#roomNotice').waitFor({state:'hidden'})
+      assert.deepEqual(await p.evaluate(()=>left),[])
+      await p.tap('#xbBack')
+      await p.locator('#roomNoticeLeave').waitFor()
+      assert.equal(await p.innerText('#roomNoticeCode'),'#2928')
+      assert.equal((await p.innerText('#roomNoticeText')).includes('接任房主'),host)
+      assert(await p.locator('#roomNotice').evaluate(el=>el.scrollHeight<=el.clientHeight+1))
+      if(process.argv.includes('--shots'))await p.screenshot({path:path.join(root,'../leave-'+game+'.png'),animations:'disabled'})
+      await p.tap('#roomNoticeLeave')
+      await p.locator('#xbPlay').waitFor()
+      assert.deepEqual(await p.evaluate(()=>[left,mp.roomCode,pcSession,mp.welcomed,location.search,
+        localStorage.getItem('duomaomaoSession'),$('roomNotice').open]),[['leave','closed'],null,null,false,'',null,false])
+      await p.tap(entry)
       await p.tap('#xbBack')
       await p.locator('#xbPlay').waitFor()
+      if(host)await p.setViewportSize({width:390,height:720})
     }
-    console.log('PASS multiplayer entry, room and pending connection retained across room-card and Back taps')
+    console.log('PASS host and guest, stay, Escape, backdrop, direct leave, invite cleanup and pending connection guards')
 
     // The last selection was battle. Block the launcher and exercise the base lobby.
     fallback=true

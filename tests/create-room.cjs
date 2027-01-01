@@ -32,7 +32,8 @@ async function run(){
     const blocked=async target=>{
       await target.tap()
       await notice.waitFor({timeout:2500})
-      assert.equal(await notice.locator('button').count(),1)
+      assert.equal(await notice.locator('button:visible').count(),1)
+      assert(await notice.locator('#roomNoticeLeave').isHidden())
       assert.equal(await battle.getAttribute('aria-pressed'),'false')
     }
     const dismiss=async escape=>{
