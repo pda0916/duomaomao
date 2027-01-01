@@ -135,6 +135,7 @@
         ' · 自由尋星</b><br>找齊 '+level.goal+' 顆星就過關。';
       box.innerHTML='<div class="gameBrief"><b>'+level.name+goal+'點上方按鈕可以開關路線。滑動轉身，連跳或貼牆按「爬」。'+
         adventureHelp(level)+
+        (level.mission?'<br><b>夥伴自動支援</b>'+RunMissions.party(level.number).map(a=>'<br>'+a.name+'　'+a.help).join(''):'')+
         '<br>遇到幽靈可以繞開、踩掉或射擊。'+(level.heroIndex===3?'星寶被撞不扣命。':'被撞會少一條命，重生保留星星。')+
         (level.preview?'試玩不影響正式進度。':'<br>每把水槍補 '+waterRefill+' 發，剩彈可帶到下一關。撿到翅膀後連按跳躍飛行，拿到時鐘可暫停幽靈。')+
         '<br>吸星範圍 '+starReach(level)+' 公尺，飛行 '+powerSeconds(level,"wings")+' 秒。沿路連吃星星，音效會跟著變化。每 '+starsPerLife+' 顆加 1 命，進度可帶到下一關。'+
@@ -2385,14 +2386,14 @@
         // A solo scout notices motion on its own lane, never through a
         // table, upstairs, at point-blank range or during another charge.
         const delta=playerPos[axis]-p[axis],across=axis==="x"?"z":"x";
-        if(t>=s.ready&&t>=(r.nextScout??0)&&!r.waiting&&!r.boss.active&&!sheltered(r,playerPos)&&
+        if(t>=s.ready&&t+(f.iceDelay||0)>=(r.nextScout??0)&&!r.waiting&&!r.boss.active&&!sheltered(r,playerPos)&&
             Math.abs(delta)>.62&&Math.abs(delta)<1.85+.26*difficulty&&Math.abs(playerPos.y-f.y)<.42&&
             Math.abs(playerPos[across]-p[across])<.55&&exposed(p,playerPos)){
           dir=Math.sign(delta);
           const travel=Math.min(travelLimit,Math.abs(delta)+.08,range+dir*(mid-p[axis]));
           if(travel>=Math.min(.54,range*1.5)){
             s.at=t;s.from=p[axis];s.distance=dir*travel;age=0;
-            s.ready=t+6.6-1.4*difficulty;r.nextScout=t+3.2-.68*difficulty;
+            s.ready=t+6.6-1.4*difficulty;r.nextScout=t+(f.iceDelay||0)+3.2-.68*difficulty;
             // Resume at the stop point, heading back along the same lane.
             const a=Math.asin(clamp((s.from+s.distance-mid)/range,-1,1));
             s.offset=(dir>0?Math.PI-a:a)-(t+end)*pace/range-f.z-f.index;
@@ -2451,7 +2452,7 @@
         if(t<s.ready)return;
         s.ready=t+.3;
         for(const f of r.foes){
-          if(f.kind!=="fire"||!f.obj.visible)continue;
+          if(f.kind!=="fire"||!f.obj.visible||f.iceUntil>r.time)continue;
           pos.copy(f.obj.position);pos.y+=.35;
           const victim=nearest(r,pos,players,4.5);
           if(!victim)continue;
@@ -2465,7 +2466,7 @@
         }
         if(!s.owner)return;
       }
-      if(!s.owner.obj.visible){clearEnemyShot(s);return}
+      if(!s.owner.obj.visible||(mark.visible&&s.owner.iceUntil>r.time)){clearEnemyShot(s);return}
       if(mark.visible){
         pos.copy(s.owner.obj.position);pos.y+=.36;
         const left=Math.max(0,s.launch-t);
@@ -2952,11 +2953,19 @@
       const t=now-r.ghostFreeze;
       const players=[playerPos];
       r.rushClock=(r.rushClock||0)+(r.eventRush&&!frozen?dt*.45:0);
+      // Pause only the affected patrols. Their motion is a function of
+      // absolute time, including rushes and the shared time-stop item.
+      const patrolClock=t+r.rushClock;
+      const elapsed=Math.max(0,patrolClock-(r.lastPatrolClock??0));
+      r.lastPatrolClock=patrolClock;
       for(const f of r.foes){
         if(!f.obj.visible)continue;
-        if(!frozen&&!f.questEnemy){
-          if(f.scout)scoutPatrol(r,f,t+r.rushClock);
-          else patrol(r,f,t+r.rushClock,dt*(r.eventRush?1.45:1),players);
+        const iced=f.iceUntil>now;
+        if(iced&&!f.questEnemy)f.iceDelay=(f.iceDelay||0)+elapsed;
+        if(!frozen&&!iced&&!f.questEnemy){
+          const local=patrolClock-(f.iceDelay||0);
+          if(f.scout)scoutPatrol(r,f,local);
+          else patrol(r,f,local,dt*(r.eventRush?1.45:1),players);
         }
         const p=f.obj.position;
         if(r.waiting||f.faded||playerPos.y+BODY_HEIGHT<p.y+.04||playerPos.y>p.y+.59)continue;
@@ -2972,7 +2981,7 @@
           pulse(r,p,0x66faff);burst(p.clone(),aqua,16,1);
           if(!window.DetailAudio?.cue?.("stomp",1))sfxPop();
           tip("踩到小鬼！",1.1);
-        }else if(!frozen&&!f.scout?.skipHit&&!r.immunity&&r.heroIndex!==3){
+        }else if(!frozen&&!iced&&!f.scout?.skipHit&&!r.immunity&&r.heroIndex!==3){
           lose(r,p);return;
         }
       }
@@ -4415,6 +4424,11 @@
     const root=add(new THREE.Group(),0,0,0),p=playerPos;
     root.name="chapter-mission";
     const vec=o=>new THREE.Vector3(o.x,o.y,o.z);
+    const aim=new THREE.Vector3(),direction=new THREE.Vector3();
+    function unobstructed(a,b){
+      const length=direction.subVectors(b,a).length();
+      return length<.001||coverLimit(a,direction.normalize(),length)>=length-.001;
+    }
     const api={r,p,root,tip,
       spawn(kind,pos){
         const obj=RunCast.make(kind);
@@ -4430,7 +4444,21 @@
         return clearStarPath(o,vec(to).add(new THREE.Vector3(0,.29,0)))&&
           Math.abs(supportHeight(to.x,to.z,o.y+.15,true)-o.y)<.20;
       },
-      hitBoss:()=>resolveBoss(r.boss.hp-1),
+      canAssist(from,to){
+        aim.copy(p);aim.y+=BODY_CENTER;
+        return unobstructed(aim,from)&&unobstructed(aim,to)&&unobstructed(from,to);
+      },
+      hitBoss:damage=>resolveBoss(Math.max(1,r.boss.hp-damage)),
+      heal(){
+        if(r.heroIndex===3||r.lives<=0||r.lives>=startingLives)return false;
+        grantPower(r,"life");
+        return true;
+      },
+      skillSound(kind){
+        if(kind==="bolt")tone(850,300,.11,"sine",.052);
+        if(kind==="drake")tone(250,64,.26,"triangle",.073);
+        if(kind==="boo")tone(570,1090,.22,"sine",.055);
+      },
       damage:pos=>{if(!r.loss&&!r.immunity&&r.heroIndex!==3)lose(r,pos)},
       guide:()=>guideToExit(r),
       complete(){

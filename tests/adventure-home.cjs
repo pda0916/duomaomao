@@ -261,6 +261,11 @@ async function run(){
       assert.deepEqual(await p.locator('#xbQuestList b').evaluateAll(rows=>rows.map(b=>b.innerText.split(' ')[0])),
         [1,2,3,4,5].map(k=>chapter+'-'+k))
       assert((await p.locator('#xbQuestList small').allTextContents()).every(t=>t.length>4))
+      const badges=await p.locator('#xbQuestList .xbParty').evaluateAll(rows=>rows.map(row=>
+        Array.from(row.children,b=>b.textContent)))
+      assert.equal(badges.length,5)
+      assert(badges.every(row=>row.includes('小雪 補命')))
+      if(chapter===4)assert.deepEqual(badges[4],['小雪 補命','阿飄 冰凍','鐵豆 雷射','火球 噴火'])
     }
     await shot('missions')
     await p.tap('#xbQuestClose')

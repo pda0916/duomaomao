@@ -196,6 +196,14 @@
 #xbQuestList strong{font-size:17px;font-weight:900;color:#ffe181}
 #xbQuestList small{font-size:13.5px;font-weight:650;color:#e7f0ff}
 #xbQuestList i{font:700 24px/1 system-ui;color:#74fcd8}
+#xbQuestList .xbParty{display:flex;flex-wrap:wrap;gap:3px 5px;margin-top:4px}
+#xbQuestList .xbParty em{
+  font:750 12px/1.4 system-ui;white-space:nowrap;padding:2px 7px;
+  border-radius:8px;background:#0f1c44;color:#ffb2d2;box-shadow:inset 0 0 0 1px #ffffff1f;
+}
+#xbQuestList em[data-ally=boo]{color:#81efff}
+#xbQuestList em[data-ally=bolt]{color:#a5caff}
+#xbQuestList em[data-ally=drake]{color:#ffc18d}
 @media(max-height:475px) {
  #xbQuestBook{gap:4px;padding:6px 10px}
  #xbQuestBook p{display:none}

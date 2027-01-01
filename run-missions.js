@@ -49,6 +49,197 @@
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z,a.y-b.y)
   const forward=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z)
   const xyz=([x,y,z])=>({x,y,z})
+  // One roster for the quest book, the in-game help and the actors on the map.
+  const allies=[
+    {kind:'snow',name:'小雪',skill:'補命',joins:[1,20],
+      help:'幫忙找寶箱，低於 3 命時補 1 命，每關一次。'},
+    {kind:'boo',name:'阿飄',skill:'冰凍',stages:[4,9,18,20],cooldown:14,range:2.4,
+      help:'提示方向，冰凍 2.4 公尺內的幽靈 2.5 秒，冷卻 14 秒。'},
+    {kind:'bolt',name:'鐵豆',skill:'雷射',stages:[8,9,11,13,20],joins:[8],range:6,cooldown:2,damage:1,
+      help:'距離魔王 6 公尺內，每 2 秒發射雷射，扣 1 滴血。'},
+    {kind:'drake',name:'火球',skill:'噴火',stages:[14,15,17,19,20],joins:[14],range:3.5,cooldown:3,damage:2,
+      help:'距離魔王 3.5 公尺內，每 3 秒噴火，扣 2 滴血。'}
+  ]
+  const party=n=>allies.filter(a=>!a.stages||a.stages.includes(n))
+  // All four skills share one unlit batch. The level owns both resources.
+  function companionFx(api){
+    const T=THREE,geo=new T.BufferGeometry()
+    // Six frozen targets plus three concurrent casts peak at 868 vertices.
+    const pos=new T.BufferAttribute(new Float32Array(896*3),3)
+    const rgba=new T.BufferAttribute(new Float32Array(896*4),4)
+    const idx=new T.BufferAttribute(new Uint16Array(2048),1)
+    for(const attr of [pos,rgba,idx])attr.setUsage(T.DynamicDrawUsage)
+    geo.setAttribute('position',pos);geo.setAttribute('color',rgba);geo.setIndex(idx)
+    const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,
+      depthWrite:false,side:T.DoubleSide,forceSinglePass:true,toneMapped:false,fog:false}))
+    mesh.name='companion-skills';mesh.userData.noCollider=mesh.userData.distant=true
+    mesh.visible=mesh.frustumCulled=false;mesh.raycast=()=>{}
+    api.root.add(mesh)
+    const [white,rose,pink,ice,cyan,blue,red,orange,gold]=
+      [0xfffef4,0xed2069,0xff92be,0xbffbff,0x24ddff,0x165cff,0xff341c,0xff8913,0xffe450].map(c=>new T.Color(c))
+    const right=new T.Vector3(1,0,0),up=new T.Vector3(0,1,0),view=new T.Vector3(0,0,1)
+    const axis=new T.Vector3(),side=new T.Vector3(),center=new T.Vector3(),anchor=new T.Vector3()
+    const tau=Math.PI*2,clamp01=t=>Math.max(0,Math.min(1,t))
+    const heart=[0,.30,.32,.66,.64,.71,.91,.53,1,.24,.92,-.08,.70,-.38,0,-1,
+      -.70,-.38,-.92,-.08,-1,.24,-.91,.53,-.64,.71,-.32,.66,0,.30]
+    let count=0,indices=0,reduced=false
+    function vertex(x,y,z,c,a){
+      pos.setXYZ(count,x,y,z);rgba.setXYZW(count++,c.r,c.g,c.b,a)
+    }
+    function screen(o,x,y,c,a){
+      vertex(o.x+x*right.x+y*up.x,o.y+x*right.y+y*up.y,o.z+x*right.z+y*up.z,c,a)
+    }
+    function triangle(i,j,k){idx.setXYZ(indices,i,j,k);indices+=3}
+    function stitch(){
+      const i=count-4
+      triangle(i,i+1,i+2);triangle(i+2,i+1,i+3)
+    }
+    function spark(o,x,y,w,h,angle,c,a){
+      const u=Math.cos(angle),v=Math.sin(angle)
+      screen(o,x-v*h,y+u*h,c,a)
+      screen(o,x-u*w,y-v*w,c,a)
+      screen(o,x+u*w,y+v*w,white,a)
+      screen(o,x+v*h,y-u*h,c,a)
+      stitch()
+    }
+    function glow(o,r,c,a){
+      const start=count
+      screen(o,0,0,c,a)
+      for(let i=0;i<=12;i++){
+        screen(o,r*Math.cos(i*tau/12),r*Math.sin(i*tau/12),c,0)
+        if(i)triangle(start,count-2,count-1)
+      }
+    }
+    function rim(o,n,angle,y,r,w,h,c1,c2,a,b){
+      for(let i=0;i<=n;i++){
+        const u=angle+i*tau/n,x=Math.cos(u),z=Math.sin(u)
+        vertex(o.x+x*r,o.y+y,o.z+z*r,c1,a)
+        vertex(o.x+x*(r+w),o.y+y+h,o.z+z*(r+w),c2,b)
+        if(i)stitch()
+      }
+    }
+    function heal(o,t){
+      const a=clamp01(4*(1-t)),r=.34+(reduced?0:.15*t)
+      rim(o,20,0,-.14,r,.028,.018,white,pink,a,a)
+      rim(o,20,0,-.12,r+.028,.055,.18,rose,pink,.65*a,0)
+      for(let j=-1;j<=1;j++){
+        const u=reduced?.57:clamp01((t-.08*(j+1))*1.18)
+        const fade=reduced?a:Math.min(a,5*u,5*(1-u))
+        const x=j*.28+(reduced?0:.042*Math.sin(6*u+j)),y=.17+.57*u+(j===0?.13:0)
+        const s=(j===0?.104:.079)*Math.min(1,2*fade)
+        for(let layer=0;layer<2;layer++){
+          const start=count,w=layer?s:s*1.18
+          screen(o,x,y,layer?pink:white,fade)
+          for(let i=0;i<heart.length;i+=2){
+            screen(o,x+w*heart[i],y+w*heart[i+1],layer?rose:white,fade)
+            if(i)triangle(start,count-2,count-1)
+          }
+        }
+        spark(o,x-.53*s,y+.34*s,.16*s,.24*s,-.6,white,fade)
+      }
+    }
+    function frost(o,t){
+      const a=clamp01((1-t)*6),turn=reduced?0:t*1.3
+      const r=.346-(reduced?0:.119*clamp01(1-t*15)**2)
+      rim(o,6,turn,-.15,r,-.033,.26,cyan,ice,.65*a,0)
+      rim(o,6,turn,-.17,r,.025,.05,blue,white,a,a)
+      for(let i=0;i<6;i++){
+        const angle=turn+i*tau/6,u=reduced?.32:(i*.383+t*1.75)%1
+        center.set(o.x+r*Math.cos(angle),o.y-.12+u*.49,o.z+r*Math.sin(angle))
+        spark(center,0,0,.037,.074,.21*Math.sin(angle),cyan,a*(1-u*u))
+      }
+      // Three crossing crystalline facets form a six-point snowflake.
+      for(let i=0;i<3;i++)spark(o,0,.52,.021,.115,turn+i*tau/6,cyan,a)
+    }
+    function strike(from,to,t,fire){
+      axis.subVectors(to,from)
+      side.crossVectors(view,axis)
+      if(side.lengthSq()<1e-6)side.copy(right)
+      else side.normalize()
+      const pulse=clamp01((.65-t)*5),reach=reduced?1:clamp01(t*(fire?5:12))
+      const u=reduced?0:t,n=fire?14:1
+      // Camera-facing ribbons follow the exact endpoints in three dimensions.
+      if(pulse>0)for(let layer=-1;layer<3;layer++){
+        const c=fire?(layer<=0?red:layer===1?orange:gold):(layer<=0?blue:layer===1?cyan:white)
+        const width=(layer<=0?1:layer===1?.47:.21)*(.45+.55*pulse)
+        const alpha=(layer<=0?(fire?.96:.75):layer===1?.92:1)*pulse
+        for(let i=0;i<=n;i++){
+          const f=i/n,k=reach*f
+          center.copy(from).addScaledVector(axis,k)
+          let w=.108*width
+          if(fire){
+            const wave=Math.sin(f*18-u*24)
+            center.y+=Math.sin(f*Math.PI)*(.066+.035*wave)
+            w=width*(.047+.16*f)*(.92+.18*wave+.13*Math.sin(42*f-u*33))
+          }
+          // Two soft-edged wings around a narrow, solid core.
+          const left=layer===0?0:w,right=layer===-1?0:w
+          vertex(center.x-left*side.x,center.y-left*side.y,center.z-left*side.z,c,layer===-1?0:alpha)
+          vertex(center.x+right*side.x,center.y+right*side.y,center.z+right*side.z,c,layer===0?0:alpha)
+          if(i)stitch()
+        }
+      }
+      if(fire&&pulse>0&&!reduced)for(let i=0;i<5;i++){
+        const f=(i*.2+t*1.8)%1
+        center.copy(from).addScaledVector(axis,reach*f)
+        spark(center,.086*Math.sin(i*5),.045+.29*f*f,.025,.063,.36,orange,pulse*(1-f*f))
+      }
+      const hit=reduced?.38:clamp01((t-(fire?.2:.08))/(fire?.8:.92))
+      const fade=clamp01((1-t)*2.2)
+      center.copy(from).addScaledVector(axis,reach)
+      glow(center,fire?.44:.35,fire?red:blue,fade)
+      glow(center,fire?.23:.16,fire?gold:ice,fade)
+      if(reduced||!hit)return
+      for(let i=0;i<10;i++){
+        const angle=i*2.4,r=(.11+hit*(.32+.14*(i%3)))*(fire?.69:1)
+        const x=-Math.sin(angle)*r,y=Math.cos(angle)*r+(fire?.58*hit:0)
+        spark(to,x,y,.031*fade,(fire?.068:.154)*fade,fire?angle*.25:angle,fire?(i%2?orange:gold):cyan,fade)
+      }
+    }
+    const slots=Array.from({length:9},()=>({from:new T.Vector3(),to:new T.Vector3(),age:0,life:0}))
+    let nextIce=0,active=false
+    function play(kind,from,to,foe=null){
+      const i=kind==='snow'?0:kind==='bolt'?1:kind==='drake'?2:3+nextIce++%6
+      const s=slots[i]
+      s.from.copy(from);s.to.copy(to);s.age=0;s.foe=foe
+      s.life=i===0?.98:i===1?.38:i===2?.56:2.5
+      if(!i&&api.p)anchor.copy(api.p)
+      active=true
+    }
+    function tick(dt){
+      if(!active)return
+      reduced=api.r.reduced
+      if(typeof camera!=='undefined'&&camera.matrixWorld){
+        right.setFromMatrixColumn(camera.matrixWorld,0);up.setFromMatrixColumn(camera.matrixWorld,1)
+        view.setFromMatrixColumn(camera.matrixWorld,2)
+      }
+      count=indices=0
+      for(let i=slots.length-1;i>=0;i--){
+        const s=slots[i]
+        if(!s.life)continue
+        s.age+=dt
+        if(s.age>=s.life||(s.foe&&(!s.foe.obj.visible||!(s.foe.iceUntil>api.r.time)))){
+          s.life=0;s.foe=null;continue
+        }
+        const t=s.age/s.life
+        if(i>=3)frost(s.to,t)
+        else if(i)strike(s.from,s.to,t,i===2)
+        else{
+          center.copy(s.to)
+          if(api.p)center.sub(anchor).add(api.p)
+          heal(center,t)
+        }
+      }
+      geo.setDrawRange(0,indices)
+      active=mesh.visible=indices>0
+      if(active)pos.needsUpdate=rgba.needsUpdate=idx.needsUpdate=true
+    }
+    function reset(){
+      for(const s of slots){s.life=0;s.foe=null}
+      nextIce=0;active=mesh.visible=false;geo.setDrawRange(0,0)
+    }
+    return {play,tick,reset}
+  }
   function start(api){
     const {r,p,root,tip,spawn,grant,pop}=api,T=THREE,n=r.number
     const panel=document.createElement('div'),style=document.createElement('style')
@@ -191,7 +382,7 @@
       obj.visible=true
       obj.userData.companion=kind
       for(const marker of obj.userData.questMarkers||[])marker.visible=false
-      const friend={obj,kind}
+      const friend={obj,kind,ally:allies.find(a=>a.kind===kind),ready:0}
       friends.push(friend)
       return friend
     }
@@ -289,7 +480,7 @@
         obj.visible=true
         obj.position.copy(rays[(wave*3+Math.floor(i*rays.length/3))%rays.length])
         obj.scale.setScalar(duel?1.24:1)
-        f.cracked=0;f.armored=duel&&wave===2;f.age=0
+        f.cracked=0;f.armored=duel&&wave===2;f.age=0;f.iceUntil=0
         pop(obj.position)
       }
       task.tick=dt=>{
@@ -319,7 +510,7 @@
         for(const f of foes()){
           const v=f.obj.position
           f.obj.userData.animate(r.time)
-          if(r.freezeUntil>r.time)continue
+          if(r.freezeUntil>r.time||f.iceUntil>r.time)continue
           f.age+=dt
           const goal=duel&&distance(p,center)<3?p:center
           const gap=Math.hypot(goal.x-v.x,goal.z-v.z)||.001
@@ -549,10 +740,56 @@
     function companion(kind){
       return escort(kind,actor(kind,entry,.69))
     }
-    let aidAt=5,secretAt=8
+    const fx=companionFx(api),from=new T.Vector3(),to=new T.Vector3()
+    let chestAt=8,guideAt=8
+    function assist(friend){
+      const {ally:a,kind,obj}=friend
+      if(!a||r.time<friend.ready||r.loss||r.waiting||!r.lives||r.eventRoom||r.gateClear)return
+      const b=r.boss
+      if(b?.hp===0)return
+      if(kind==='snow'){
+        if(api.heal()){
+          friend.ready=Infinity
+          to.copy(p);to.y+=.36
+          fx.play(kind,obj.position,to)
+          tip('小雪幫你補了 1 命！',1.8)
+        }
+        return
+      }
+      // Idle scans run at most ten times a second. Each helper keeps its
+      // own cooldown, including when both attackers join the final battle.
+      friend.ready=r.time+.1
+      // The robot's chest jewel and the dragon's mouth use the cast
+      // model's centimetres. Include the floating offset and escort scale.
+      from.set(0,kind==='bolt'?18:36,kind==='bolt'?12:kind==='drake'?19:0)
+      obj.children[0].localToWorld(from)
+      if(kind==='boo'){
+        if(r.freezeUntil>r.time)return
+        let count=0
+        for(const f of r.foes){
+          if(!f.obj.visible||f.faded||f.iceUntil>r.time||p.distanceToSquared(f.obj.position)>a.range*a.range)continue
+          to.copy(f.obj.position);to.y+=.24
+          if(!api.canAssist(from,to))continue
+          f.iceUntil=r.time+2.5
+          fx.play(kind,from,to,f)
+          if(++count===6)break
+        }
+        if(!count)return
+        if(r.tip<=0)tip('阿飄冰凍了 '+count+' 隻幽靈！',1.4)
+      }else{
+        if(!done||!b?.active||b.hp<=1||!b.obj.visible||p.distanceToSquared(b.obj.position)>a.range*a.range)return
+        to.copy(b.obj.position);to.y+=.66-.24*(b.tuck||0)
+        if(!api.canAssist(from,to))return
+        fx.play(kind,from,to)
+        api.hitBoss(a.damage)
+      }
+      api.skillSound(kind)
+      friend.ready=r.time+a.cooldown
+    }
     function support(dt){
       const b=r.boss
-      friends.forEach(({obj,kind},i)=>{
+      friends.forEach((friend,i)=>{
+        const {obj,kind}=friend
         const pos=obj.position,flying=!['citizen','kid'].includes(kind)
         const a=camYaw+(i%2?-1:1)*(.96-.35*Math.floor(i/2)),d=.56+.22*i
         const x=p.x+d*Math.sin(a),z=p.z+d*Math.cos(a)
@@ -560,27 +797,22 @@
         const y=p.y+(flying?.43+.07*Math.sin(r.time*3+i):0)
         pos.lerp(new T.Vector3(x,y,z),distance(p,pos)>3?1:factor)
         obj.rotation.y=forward(pos,b.active?b.obj.position:p)
-        if(kind==='snow'&&r.time>secretAt&&!r.treasure&&r.chest.visible&&distance(p,r.chest.position)<2.2){
-          secretAt=r.time+20;tip('小雪：喵！附近有寶箱！')
+        if(kind==='snow'&&r.time>chestAt&&!r.treasure&&r.chest.visible&&distance(p,r.chest.position)<2.2){
+          chestAt=r.time+20;tip('小雪：喵！附近有寶箱！')
           pop(r.chest.position)
         }
-        if(kind==='boo'&&!done&&r.time>secretAt){
+        if(kind==='boo'&&!done&&r.time>guideAt&&r.tip<=0){
           const next=target()
           if(next)tip('阿飄：我打聽到了！快去找'+next.name)
           else tip('阿飄：跟著地面箭頭找星星！')
-          secretAt=r.time+28
+          guideAt=r.time+28
         }
-        if((kind==='bolt'||kind==='drake')&&b.active&&b.hp>1&&r.time>aidAt&&distance(b.obj.position,p)<4&&api.clear(b.obj.position)){
-          aidAt=r.time+2.4
-          pop(b.obj.position);api.hitBoss()
-        }
+        assist(friend)
       })
+      fx.tick(dt)
     }
     setup()
-    if(n>1&&n<20)companion('snow')
-    if([4,9,18,20].includes(n))companion('boo')
-    if([9,11,13,20].includes(n))companion('bolt')
-    if([15,17,19,20].includes(n))companion('drake')
+    for(const ally of party(n))if(!ally.joins?.includes(n))companion(ally.kind)
     // The first run teaches where the gun is. Later combat rooms can be
     // entered directly, even without ammunition carried from earlier rooms.
     if([2,5,11,15,20].includes(n))r.missionSupply=true
@@ -624,7 +856,7 @@
     function dispose(){
       if(disposed)return
       disposed=true
-      events.dispose();panel.remove();style.remove()
+      fx.reset();events.dispose();panel.remove();style.remove()
       // Patrol clones are excluded from disposal. Mission actors own their
       // meshes, so put them back under the scene's normal disposal traversal.
       for(const f of r.foes)if(f.questEnemy)root.add(f.obj)
@@ -632,5 +864,5 @@
     refreshPanel()
     return {tick,target,hint,dispose,get done(){return done}}
   }
-  window.RunMissions={info:n=>catalog[n],start}
+  window.RunMissions={info:n=>catalog[n],party,start}
 })()

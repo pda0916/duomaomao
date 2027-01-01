@@ -649,6 +649,16 @@
         b.querySelector("b").textContent=runCode(n)+" "+runSoloData.courses[n][1]+(wins[n]?"　✓":"");
         b.querySelector("strong").textContent=info.title;
         b.querySelector("small").textContent=info.brief;
+        const party=document.createElement("span");
+        party.className="xbParty";
+        for(const ally of RunMissions.party(n)){
+          const badge=document.createElement("em");
+          badge.dataset.ally=ally.kind;
+          badge.textContent=ally.name+" "+ally.skill;
+          badge.setAttribute("aria-label",ally.name+"，"+ally.help);
+          party.append(badge);
+        }
+        b.querySelector("span").append(party);
         b.onclick=()=>{
           questBook.close();
           launch(()=>{if(enter("adventure",1,"play"))openAdventure("branch",n)})();
