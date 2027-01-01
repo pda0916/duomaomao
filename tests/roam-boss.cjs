@@ -12,7 +12,7 @@ const script=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
 // apart between moves, but never reposition the boss during an attack.
 function rotation([n,fps,x,z]){
   goMenu()
-  HomeRun.start(n)
+  startTestCourse(n)
   const r=runState(),b=r.boss,dt=1/fps
   const check=(ok,msg)=>{if(!ok)throw Error(runCode(n)+' @'+fps+' FPS: '+msg)}
   const stand=()=>playerPos.set(x,0,z),reset=()=>b.obj.position.set(x,0,z-2)
@@ -109,7 +109,7 @@ function rotation([n,fps,x,z]){
 // guardian after setup. A warning alone is insufficient, the shot must land.
 function terrain({n,start,target,perch}){
   goMenu()
-  HomeRun.start(n)
+  startTestCourse(n)
   const r=runState(),b=r.boss,p=b.obj.position
   function check(ok,msg){if(!ok)throw Error(runCode(n)+' terrain '+target+': '+msg)}
   for(const f of r.foes)f.obj.visible=false
@@ -209,7 +209,7 @@ async function run(){
     const kinds=new Set()
     for(let n=1;n<=20;n++){
       const result=await page.evaluate(n=>{
-        if(n>1){goMenu();HomeRun.start(n)}
+        if(n>1){goMenu();startTestCourse(n)}
         const r=runState(),b=r.boss,ui=$('runBonus')
         function check(ok,message){if(!ok)throw Error(runCode(n)+' '+message)}
         function frames(count=1){

@@ -187,6 +187,7 @@ async function check(browser,width,height){
   assert.equal(await p.evaluate(()=>runState().ammo),15)
   assert.deepEqual(await star(.57,.4),[0,true])
   assert.deepEqual(await star(.56,.4),[1,false])
+  await p.evaluate(require('./painted-lobby.cjs').prepareCourse,2)
   for(const ammo of [7,37]){
     assert.deepEqual(await p.evaluate(ammo=>{
       HomeRun.exit(false);stopMapBgm();G.phase=G.mode='menu'
@@ -255,6 +256,7 @@ async function check(browser,width,height){
   }
   // A live red-ghost shot and an already telegraphed boss impact must
   // resolve normally, without switching the invincible child into loss.
+  await p.evaluate(require('./painted-lobby.cjs').prepareCourse,20)
   assert.deepEqual(await p.evaluate(()=>{
     HomeRun.exit(false);stopMapBgm();G.phase=G.mode='menu'
     HomeRun.start(20)

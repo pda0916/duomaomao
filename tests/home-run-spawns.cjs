@@ -40,7 +40,7 @@ async function run(){
  const report=await p.evaluate(n=>{
    if(n>1) HomeRun.exit(false)
    stopMapBgm(); G.phase=G.mode='menu'; runHeroes.select(0)
-   HomeRun.start(n)
+   startTestCourse(n)
    const r=runState();HomeRun.tick(1/60)
    function sample(x,y,z){
      const h=supportHeight(x,z,y+.09,true),head=overheadCeiling(x,z,y)

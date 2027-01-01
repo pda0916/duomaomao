@@ -8,7 +8,7 @@ const base='https://localhost/duomaomao/'
 function checkMap({id,mode,stage}){
   const verify=(ok,reason)=>{if(!ok)throw Error(mode+' '+id+' '+reason)}
   if(stage){
-    if(stage!==1)HomeRun.start(stage)
+    if(stage!==1)startTestCourse(stage)
     verify(HomeRun.exploring&&G.mode==='adventure','wrong course')
   }else{
     mp.battle=mode==='battle'

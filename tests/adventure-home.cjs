@@ -213,6 +213,7 @@ async function run(){
     assert.equal(await p.innerText('#xbNickname'),'小白')
     await p.setViewportSize({width:390,height:760})
     console.log('PASS independent profile, nickname save and discard, adventure and battle painting')
+    const playable=()=>p.locator('#runPicker button[data-course]:enabled').evaluateAll(rows=>rows.map(b=>Number(b.dataset.course)))
     // Cancel always returns to the source of the route picker.
     for(const close of ['tap','escape']){
       await p.tap('#xbLevels')
@@ -223,7 +224,11 @@ async function run(){
         await p.tap('#playName [type=submit]')
       }
       await show('#runPicker[open]')
+      assert.deepEqual(await playable(),[1])
+      assert.equal(await p.locator('#runPicker button[data-state="locked"]:disabled').count(),19)
       if(close==='tap'){
+        await p.evaluate(()=>document.getElementById('runOffice').click())
+        assert(await p.isVisible('#runPicker[open]'))
         await shot('levels')
         await p.tap('#runCancel')
       }else await p.keyboard.press('Escape')
@@ -251,6 +256,8 @@ async function run(){
       Array.from(row.querySelectorAll('.xbParty em'),b=>b.textContent)))
     for(let chapter=1;chapter<=4;chapter++){
       await p.locator('#xbQuestTabs button').nth(chapter-1).tap()
+      assert.deepEqual(await p.locator('#xbQuestList button').evaluateAll(rows=>rows.map(b=>!b.disabled)),
+        [chapter===1,false,false,false,false])
       assert.deepEqual(await p.locator('#xbQuestList b').evaluateAll(rows=>rows.map(b=>b.innerText.split(' ')[0])),
         [1,2,3,4,5].map(k=>chapter+'-'+k))
       assert((await p.locator('#xbQuestList small').allTextContents()).every(t=>t.length>4))
@@ -325,19 +332,22 @@ async function run(){
     await p.tap('#xbMissions')
     await show('#xbQuestList button:first-of-type')
     assert.deepEqual(await badges(),[1,2,3,4,5].map(n=>n===4?['小雪 補命',recruits[4]]:['小雪 補命']))
+    assert.deepEqual(await p.locator('#xbQuestList button').evaluateAll(rows=>rows.map(b=>!b.disabled)),
+      [true,true,true,false,false])
     await p.tap('#xbQuestList button:nth-of-type(3)')
     await playing(/1-3\s*雨林遺跡/)
     await shot('park-play')
     await quit()
     await p.tap('#xbLevels')
     await show('#runPicker[open]')
-    assert.equal(await p.locator('#runPicker button[data-course]:enabled').count(),20)
+    assert.deepEqual(await playable(),[1,2,3])
+    assert.equal(await p.locator('#runPicker button[data-state="locked"]:disabled').count(),17)
     assert.match(await p.innerText('#runCourse20 b'),/4-5/)
     await p.tap('#runCourse3')
     await playing(/1-3\s*雨林遺跡/)
     assert(await p.isHidden('#runPicker'))
     await quit()
-    console.log('PASS first-time painting, adventure launch, return, rainforest free selection and replay')
+    console.log('PASS first-time painting, home-only start, quest and picker locks, rainforest unlock and replay')
     for(const [suffix,code] of [['?room=2468','2468'],['?xiaobai=1#room=7890','7890']]){
       await open(suffix)
       assert(await p.isHidden('#xiaobaiHome'))

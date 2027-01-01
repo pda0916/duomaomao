@@ -56,7 +56,7 @@ async function check(p,nick,continued){
   })
   assert.equal(state.n,continued?4:1)
   assert.equal(state.started,continued)
-  assert.equal(state.cleared,continued?1:0)
+  assert.equal(state.cleared,continued?2:0)
   assert.equal(state.snow,continued)
   if(continued){
     for(const [key,value] of Object.entries(stock))assert.equal(state.entry[key],value,key)
@@ -86,9 +86,11 @@ async function run(){
     const first=await phone(browser,broker,errors)
     await check(first,name,false)
     await first.evaluate(stock=>{
-      runSoloData.remember(4,stock)
+      runSoloData.remember(1,null)
       runSoloData.recruit('snow')
-      runSoloData.save({won:true,stars:22,seconds:31,treasure:false,bossDefeated:true},1)
+      runSoloData.save({won:true,stars:22,seconds:31,treasure:false,bossDefeated:true,homeRoutes:3},1)
+      runSoloData.save({won:true,stars:10,seconds:39,bossDefeated:true},2)
+      runSoloData.remember(4,stock)
     },stock)
     await check(first,name,true)
     const stored=nick=>server.named.snapshot().players.find(row=>row.name===nick)?.campaign
@@ -110,7 +112,7 @@ async function run(){
     // a new ally. Preserve the new route and both devices' achievements.
     await first.context().setOffline(true)
     await first.evaluate(()=>{
-      runSoloData.remember(8,{lives:3})
+      runSoloData.remember(3,{lives:3})
       runSoloData.recruit('bolt')
       runSoloData.save({won:true,stars:100,seconds:35},1)
     })

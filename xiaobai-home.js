@@ -126,7 +126,7 @@
         <header><h2 id="xbQuestTitle">任務圖鑑</h2>
           <button type="button" id="xbQuestClose" aria-label="關閉任務圖鑑">×</button>
         </header>
-        <p>點任務直接挑戰，完成後魔王就會現身。</p>
+        <p>點已解鎖的任務開始挑戰，完成後魔王就會現身。</p>
         <div id="xbQuestTabs" role="group" aria-label="選擇篇章"></div>
         <div id="xbQuestList"></div>
         <small id="xbCampaignStatus">第一次從我家出發，之後接續上次關卡。</small>
@@ -696,7 +696,7 @@
       questList.replaceChildren(heading);
       const wins=runSoloData.records();
       for(let n=chapter*5+1;n<=chapter*5+5;n++) {
-        const info=RunMissions.info(n);
+        const info=RunMissions.info(n),locked=runSoloData.lockHint(n,wins);
         const b=document.createElement("button");
         b.type="button";
         b.innerHTML='<img alt=""><span><b></b><strong></strong><small></small></span><i aria-hidden="true">›</i>';
@@ -714,7 +714,14 @@
           party.append(badge);
         }
         b.querySelector("span").append(party);
-        b.onclick=()=>{
+        if(locked){
+          b.disabled=true;
+          b.querySelector("i").textContent="🔒";
+          const hint=document.createElement("small");
+          hint.className="xbLockHint";
+          hint.textContent="未解鎖 · "+locked;
+          b.querySelector("span").append(hint);
+        }else b.onclick=()=>{
           questBook.close();
           explore("branch",n)();
         };

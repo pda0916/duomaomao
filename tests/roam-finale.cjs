@@ -61,7 +61,7 @@ async function run(){
     await page.clock.pauseAt(new Date(start+120000))
     async function win(n){
       const result=await page.evaluate(n=>{
-        if(runState().number!==n){goMenu();HomeRun.start(n)}
+        if(runState().number!==n){goMenu();startTestCourse(n)}
         const r=runState()
         if(r.number!==n||![0,120].includes(r.stars)||!r.explore)throw Error('wrong start')
         const frames=count=>{

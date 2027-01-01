@@ -49,6 +49,7 @@ async function setup(){
       stopMapBgm()
       G.phase=G.mode='menu'
       started.length=stopped.length=0
+      prepareCourse(n)
       HomeRun.start(n)
       if(!missionTest.state()?.mission)throw Error('Missing mission '+n)
     },

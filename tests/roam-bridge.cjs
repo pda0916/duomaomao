@@ -62,7 +62,7 @@ async function run(){
     ]){
       const trace=await p.evaluate(([name,start,n=3,relic=false])=>{
         goMenu()
-        HomeRun.start(n)
+        startTestCourse(n)
         const r=runState(),quest=r.journey
         const i=relic?quest.keys.findIndex(k=>k.name===name):r.spots.findIndex(([label])=>label===name)
         const log=[],pos=playerPos,guide=$('starGuide')

@@ -218,6 +218,13 @@
 #xbQuestList strong{font-size:17px;font-weight:900;color:#ffe181}
 #xbQuestList small{font-size:13.5px;font-weight:650;color:#e7f0ff}
 #xbQuestList i{font:700 24px/1 system-ui;color:#74fcd8}
+#xbQuestBook #xbQuestList button:disabled{
+  background:#112244;opacity:1;border-color:#88a6c448;cursor:default;pointer-events:none;
+}
+#xbQuestList button:disabled img{filter:grayscale(.75);opacity:.65}
+#xbQuestList button:disabled i{font-size:15px}
+#xbQuestList button:disabled strong{color:#e0e9fb}
+#xbQuestList .xbLockHint{font-size:13px;color:#ffdc89;font-weight:800;margin-top:3px}
 #xbQuestList .xbParty{display:flex;flex-wrap:wrap;gap:3px 5px;margin-top:4px}
 #xbQuestList .xbParty em{
   font:750 12px/1.4 system-ui;white-space:nowrap;padding:2px 7px;

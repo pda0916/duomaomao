@@ -12,7 +12,7 @@ function ride({n,count}){
   HomeRun.exit(false)
   stopMapBgm()
   G.phase=G.mode="menu"
-  HomeRun.start(n)
+  startTestCourse(n)
   const r=runState()
   if(r.slides.length!==count)throw Error("Unexpected board count in course "+n)
   for(const [i,s] of r.slides.entries()){

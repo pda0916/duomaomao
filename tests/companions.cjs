@@ -14,6 +14,7 @@ function recruitment({n,earned,kind}){
   const check=(ok,label)=>{if(!ok)throw Error(runCode(n)+' '+label)}
   if(HomeRun.active)HomeRun.exit(false)
   stopMapBgm();G.phase=G.mode='menu'
+  prepareCourse(n)
   HomeRun.start(n)
   const r=companionTest.state(),m=r.mission
   const party=r.root.getObjectByName('chapter-mission')
@@ -112,6 +113,7 @@ async function run(){
         stopMapBgm()
         G.phase=G.mode='menu'
         for(const kind of allies)runSoloData.recruit(kind)
+        prepareCourse(n)
         HomeRun.start(n)
         let r=state()
         r.time=10;r.immunity=0;r.heroIndex=0

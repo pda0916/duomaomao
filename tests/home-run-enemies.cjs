@@ -17,7 +17,7 @@ function checkRoster(){
     const rank=n>10?n-1:n
     if(n>1){
       HomeRun.exit(false)
-      stopMapBgm();G.phase=G.mode="menu";HomeRun.start(n)
+      stopMapBgm();G.phase=G.mode="menu";startTestCourse(n)
     }
     const r=testPatrols.current(),kinds=new Set(r.foes.map(f=>f.kind))
     for(const [kind,first] of Object.entries(unlock))ensure(kinds.has(kind)===(rank>=first),"Wrong "+kind+" on "+n)
@@ -135,7 +135,7 @@ function checkShot(fps){
 }
 
 function checkBoss(fps){
-  HomeRun.exit(false);stopMapBgm();G.phase=G.mode="menu";HomeRun.start(20)
+  HomeRun.exit(false);stopMapBgm();G.phase=G.mode="menu";startTestCourse(20)
   const r=testPatrols.current(),b=r.boss,pad=r.finishPad
   const check=(ok,msg)=>{if(!ok)throw Error(msg+" @ "+fps+" fps")}
   for(const f of r.foes)f.obj.visible=false
@@ -199,7 +199,7 @@ async function run(){
     await p.evaluate(checkRoster)
     await p.evaluate(checkShot,30)
     await p.evaluate(()=>{
-      HomeRun.exit(false);stopMapBgm();G.phase=G.mode="menu";HomeRun.start(20)
+      HomeRun.exit(false);stopMapBgm();G.phase=G.mode="menu";startTestCourse(20)
     })
     await p.evaluate(checkShot,60)
     for(const fps of [30,60])await p.evaluate(checkBoss,fps)

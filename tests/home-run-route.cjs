@@ -292,7 +292,7 @@ async function supplyRoutes(p,landing=false){
         // A resumed trail restores the previous loot seed instead of this test's seed.
         for(const k of Object.keys(localStorage))if(k.startsWith('homeRun.tree1.trail.'))localStorage.removeItem(k)
         const seed=window.routeSeed=landing?(fps===30?44:12001):(fps===30?12:688)
-        HomeRun.start(n)
+        startTestCourse(n)
         const r=runState(),p=playerPos,dt=1/fps
         let label='setup',walks=0,drops=0
         const check=(ok,msg)=>{
@@ -453,7 +453,7 @@ async function hqLastStar(p){
   await p.tap('#runSolo')
   await p.waitForFunction(()=>window.HomeRun?.exploring&&G.phase==='play')
   await p.evaluate(()=>{
-    goMenu();HomeRun.start(11)
+    goMenu();startTestCourse(11)
     const r=runState(),s=r.journey,p=playerPos
     const check=(ok,msg)=>{if(!ok)throw Error('HQ 119/120 '+msg)}
     const last=r.spots.findIndex(([,x,y,z])=>Math.hypot(x-4.5,y,z+1.9)<.05)
@@ -717,7 +717,7 @@ async function truckRoutes(page){
     for(const side of [-1,1]){
       goMenu()
       window.routeSeed=12
-      HomeRun.start(8)
+      startTestCourse(8)
       const r=runState(),p=playerPos,dt=1/fps
       const truck=activeStation.cover.find(c=>c.type==='truck'&&Math.sign(c.x)===side)
       function check(ok,why){
@@ -809,7 +809,7 @@ async function safeStarts(p){
         // saves its seed on exit and would override the next Office seed.
         for(const k of Object.keys(localStorage))if(k.startsWith('homeRun.tree1.trail.'))localStorage.removeItem(k)
         window.routeSeed=seed
-        HomeRun.start(n)
+        startTestCourse(n)
         const r=runState(),dt=1/fps,lives=r.lives,[x,y,z]=r.checkpoint
         const fail=why=>{throw Error('Spawn '+n+' seed '+seed+' @'+fps+' FPS t='+r.time.toFixed(3)+' '+why)}
         if(!r.explore||r.team||r.preview||r.heroIndex!==0||r.number!==n||r.seed!==seed||
@@ -848,7 +848,7 @@ async function canyonMat(p){
       const stick=await p.evaluate(fps=>{
         goMenu()
         window.routeSeed=12
-        HomeRun.start(4)
+        startTestCourse(4)
         const r=runState(),bed=r.journey.beds[0],[x,y,z]=bed.base
         playerPos.set(x+.16,y,z+1.25)
         player.group.position.copy(playerPos)
@@ -927,7 +927,7 @@ async function springRoutes(p){
     const data=await p.evaluate(n=>{
       goMenu()
       window.routeSeed=12
-      HomeRun.start(n)
+      startTestCourse(n)
       const r=runState(),p=playerPos,s=r.journey,issues=[]
       if(r.number!==n||!r.enhanced||s.beds.length!==(n===1?2:1))throw Error('Wrong spring count '+n)
       for(const bed of s.beds){
@@ -996,7 +996,7 @@ async function fanRoutes(p){
         const fps=60
         goMenu()
         window.routeSeed=12
-        HomeRun.start(n)
+        startTestCourse(n)
         const r=runState(),p=playerPos,dt=1/fps,vent=r?.journey?.vent
         function check(ok,msg){
           if(!ok)throw Error('Fan '+n+' '+(vent?.name||'')+' @'+fps+' FPS '+msg+' at '+p.toArray()+' '+JSON.stringify(vent))
@@ -2118,7 +2118,7 @@ async function run(){
     for(const fps of rates.slice().reverse())await p.evaluate(fps=>{
       for(const [n,x,y,z,dest] of [[1,5.95,1.69,-3.24,2.39],[2,-7,2.02,-9.94,2.84]]){
         HomeRun.exit(false);stopMapBgm();G.phase=G.mode='menu'
-        HomeRun.start(n)
+        startTestCourse(n)
         const r=runState()
         for(const dx of [0,.69]){
           playerPos.set(x+dx,y+.65,z)
@@ -2149,7 +2149,7 @@ async function run(){
       // after the route has cleared its guards and regular collectibles.
       for(let n=1;n<=20;n++){
         HomeRun.exit(false);stopMapBgm();G.phase=G.mode='menu'
-        HomeRun.start(n,{ammo:60,credit:16,lives:3})
+        startTestCourse(n,{ammo:60,credit:16,lives:3})
         const r=runState(),s=r.bonus
         for(const f of [...r.foes,...r.items,...r.pickups])f.obj.visible=false
         playerPos.set(...s.origin);player.group.position.copy(playerPos)

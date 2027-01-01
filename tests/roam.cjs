@@ -87,7 +87,7 @@ async function checkExpeditions(p){
   const seen=new Set(),problems=[]
   for(let n=2;n<=20;n++){
     const data=await p.evaluate(n=>{
-      goMenu();HomeRun.start(n);framesFor(2)
+      goMenu();startTestCourse(n);framesFor(2)
       const r=runState(),s=r.journey,issues=[]
       function check(ok,msg){if(!ok)issues.push([msg,...playerPos.toArray().map(v=>+v.toFixed(2))])}
       function stand(pos){
@@ -227,7 +227,7 @@ async function checkFullStick(p){
   const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
   for(const n of [1,2,7,10]){
     const left=await p.evaluate(n=>{
-      goMenu();HomeRun.start(n);framesFor(2)
+      goMenu();startTestCourse(n);framesFor(2)
       const b=$('joy').getBoundingClientRect()
       return {x:b.left+b.width/2,y:b.top+b.height/2,id:1}
     },n)

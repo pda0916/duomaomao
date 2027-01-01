@@ -4,7 +4,7 @@
   "use strict";
   if(window.HomeRun)return;
   const {courses,last,total,startingLives,read,save,continuation,progress:soloProgress}=runSoloData;
-  const starsPerLife=20,rainStars=20,roundsPerRefill=30,waterRefill=60;
+  const starsPerLife=20,roundsPerRefill=30,waterRefill=60;
   const bossAt=r=>16;
   // Route progress and collectible counts never bypass a chapter mission.
   const bossReady=r=>r.bossGate?!!r.mission?.done:r.stars>=bossAt(r);
@@ -138,7 +138,7 @@
   function help(box){
     showHeroProfile();
     if(level.junction){
-      box.innerHTML='<div class="gameBrief"><b>密道選路</b><br>推搖桿對準前方的平台，按跳躍落在想去的關卡。掉下去不扣命。也可以回到首頁自由選關。</div>';
+      box.innerHTML='<div class="gameBrief"><b>密道選路</b><br>推搖桿對準前方的平台，按跳躍落在想去的關卡。掉下去不扣命。也可以回首頁選擇已解鎖的關卡。</div>';
       return;
     }
     if(level.explore){
@@ -4782,7 +4782,6 @@
     const {n:current,loop,entry:carry}=progress;
     if(runSoloData.tree){
       $("runLoop").hidden=true;
-      $("runClearCount").textContent="已過 "+progress.cleared+" / "+last+" 關";
       const newest=drawSoloTree(courseList);
       picker.showModal();
       if(newest){
@@ -4803,7 +4802,7 @@
     start(n,entry,currentBase,null,false,false,junction);
   }
   function selectCourse(n){
-    if(!Number.isInteger(n)||n<1||n>last)return;
+    if(!runSoloData.canPlay(n))return;
     if(picker.open)picker.close();
     start(n,null,currentBase,null,false,true);
   }
@@ -4811,6 +4810,7 @@
   $("runOffice").onclick=()=>selectCourse(2);
   function start(number=1,carry=null,previous=currentBase,team=null,trial=false,freePick=false,crossing=null){
     if(team||level||G.phase!=="menu"||mp.roomCode||pcSession)return;
+    if(!runSoloData.canPlay(number))return;
     if(!runStudio.ensure(()=>start(number,carry,previous,team,trial,freePick,crossing)))return;
     ensureAudio();
     cancelGameAssets();
@@ -5050,7 +5050,7 @@
     record.bossDefeated=old.bossDefeated===true||r.boss?.hp===0;
     if(r.number===1){
       const previous=runSoloData.homeRoutes(old);
-      const earnedRoutes=runSoloData.OFFICE|(r.stars>=rainStars?runSoloData.RAIN:0);
+      const earnedRoutes=runSoloData.earnedRoutes(r.stars);
       record.homeRoutes=previous|earnedRoutes;
       r.newRoutes=earnedRoutes&~previous;
     }

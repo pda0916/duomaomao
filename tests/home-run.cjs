@@ -860,7 +860,7 @@ async function run(){
     // 1-15 starts on a refill. Neither the pickup nor the sight owns the trigger.
     for(const [width,height] of [[320,510],[393,852]]){
       await p.setViewportSize({width,height})
-      await p.evaluate(()=>HomeRun.start(15,{lives:3,ammo:109}))
+      await p.evaluate(()=>startTestCourse(15,{lives:3,ammo:109}))
       const trigger=()=>p.evaluate(()=>{
         const r=runState()
         return {at:r.firedAt,held:!!r.drag,rounds:r.ammo,active:r.bolt.visible}
@@ -938,7 +938,7 @@ async function run(){
     // Warehouse, looking down the row of crates from the pallet after the lookout.
     for(const [width,height] of [[320,510],[390,844]]){
       await p.setViewportSize({width,height})
-      await p.evaluate(()=>HomeRun.start(8,{lives:3,ammo:262}))
+      await p.evaluate(()=>startTestCourse(8,{lives:3,ammo:262}))
       await homePosition([2.34,.69,1.24])
       await p.evaluate(()=>{
         const r=runState()
@@ -1060,7 +1060,7 @@ async function run(){
     await p.addScriptTag({url:base+'home-run-friends.js'})
     for(const [width,height] of [[320,510],[390,844]]){
       await p.setViewportSize({width,height})
-      await p.evaluate(()=>HomeRun.start(7,{lives:3,ammo:0}))
+      await p.evaluate(()=>startTestCourse(7,{lives:3,ammo:0}))
       await homePosition([0,.55,1])
       await p.evaluate(()=>{
         const r=runState(),people=['a','b','c','d'].map(id=>({id,name:id}))

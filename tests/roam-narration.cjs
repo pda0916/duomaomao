@@ -16,7 +16,7 @@ function exercise({n,route}){
     return say.call(this,id,...args)
   }
   try{
-    HomeRun.start(n)
+    startTestCourse(n)
     const r=runState()
     function check(ok,label){
       if(!ok)throw Error('Stage '+n+' '+route+' '+label+' '+JSON.stringify({t:r?.time,stars:r?.stars,keys:r?.journey?.count,log}))

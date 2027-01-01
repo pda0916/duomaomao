@@ -108,7 +108,16 @@ async function run(){
     await page.locator('#xbQuestBook').waitFor({state:'hidden'})
     await page.tap('#xbLevels')
     await page.locator('#runPicker[open]').waitFor()
-    assert.equal(await page.locator('#runPicker button[data-course]:enabled').count(),20)
+    assert.deepEqual(await page.locator('#runPicker button[data-course]:enabled').evaluateAll(nodes=>nodes.map(b=>+b.dataset.course)),[1])
+    assert.match(await page.innerText('#runCourse3'),/1-1 集 20 星過關/)
+    // Neither a direct selection nor a stale pointer may skip the first stage.
+    assert.deepEqual(await page.evaluate(async()=>{
+      runSoloData.remember(20,{lives:9})
+      HomeRun.selectCourse(20)
+      HomeRun.start(20)
+      await openAdventure("branch",20)
+      return [document.getElementById("runPicker").open,runSoloData.progress().n,G.phase]
+    }),[true,1,'menu'])
     await page.tap('#runCancel')
     await fresh()
     await page.evaluate(()=>{
@@ -134,6 +143,16 @@ async function run(){
     await resumed()
     await rename('新玩家')
     await fresh()
+    await page.evaluate(()=>{
+      localStorage.setItem('dm.campaign.1.舊選關', JSON.stringify({
+        version:2,started:true,focus:17,carry:{lives:7},crossing:false,records:{},allies:['snow']
+      }))
+    })
+    await rename('舊選關')
+    assert.deepEqual(await page.evaluate(()=>{
+      const {n,entry}=runSoloData.progress()
+      return [n,entry,runSoloData.hasAlly('snow'),runSoloData.canPlay(17)]
+    }),[1,null,true,false])
     await rename('小白')
     await resumed()
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('homeRun.tree1.1')).stars),100)
@@ -142,7 +161,7 @@ async function run(){
     await page.waitForFunction(()=>mpLobbyActive&&traffic.some(p=>p.includes(mpChatTopic())))
     assert.equal(await page.locator('#xbBoards button').count(),2)
     assert.deepEqual(errors,[])
-    console.log('PASS retired invites and saves ignored, all stages accessible, progress by nickname, solo directory without lobby chat')
+    console.log('PASS retired invites ignored, locked starts blocked, stale focus corrected, nickname isolation and directory')
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

@@ -39,10 +39,12 @@ async function run(){
  for (const file of ['home-run-art','run-cast','run-events','run-missions','home-run']) await p.addScriptTag({url:base+file+'.js'})
  const stages=process.env.STAGES?.split(',').map(Number)||Array.from({length:20},(_,i)=>i+1)
  for(const n of stages){
+   if(process.env.STAGES)await p.evaluate(n=>prepareCourse(n),n)
    const result=await p.evaluate(n=>{
      const check=(condition,note)=>{if(!condition)throw Error(runCode(n)+' '+note)}
      if(HomeRun.active)HomeRun.exit(false)
      stopMapBgm(); G.phase=G.mode='menu'
+     check(runSoloData.canPlay(n),'locked after clearing previous stages')
      HomeRun.start(n)
      const r=runState(),m=r.mission,hp=r.boss.hp
      const hud=document.querySelector('#chapterQuest')
@@ -113,9 +115,23 @@ async function run(){
      check(!r.journey.gates.length,'portal before defeat')
      missionHit(0)
      check(!r.boss.hp&&r.journey.gates.length===1,'no passage')
+     // Open both branches on the real first clear, so the full run can visit
+     // every stage without seeding any completion records.
+     if(n===1){
+       for(const star of r.items){
+         if(r.stars>=20)break
+         if(!star.taken){land(star.obj.position,-.3);step()}
+       }
+       check(r.stars>=20,'collect stars before entering the portal')
+     }
      land(new THREE.Vector3(...r.journey.gates[0]))
      for(let i=0;i<55&&!r.junction&&G.phase==='play';i++)step()
      check(n===20?G.won&&G.phase==='end':r.junction&&r.junction.pads.length>0,'exit')
+     if(n<20)check(r.junction.pads.every(pad=>runSoloData.canPlay(pad.n)),'locked jump destination')
+     for(const [merge,a,b] of [[6,4,5],[11,9,10],[16,14,15],[19,17,18]]){
+       const won=runSoloData.records()
+       check(runSoloData.canPlay(merge)===!!(won[a]&&won[b]),'branch gate '+runCode(merge))
+     }
      check(!document.querySelector('#chapterQuest'),'panel cleanup')
      check(localStorage.getItem('homeRun.tree1.1')==='{"won":true,"stars":120}','data modified')
      return [runCode(n),RunMissions.info(n).title,r.stomps,r.stars,frames]

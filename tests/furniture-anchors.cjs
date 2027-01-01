@@ -35,7 +35,7 @@ function checkLayout(){
     goMenu()
     const original=defaultItemState
     defaultItemState=base=>Object.assign(original(base),overrides)
-    try{HomeRun.start(n)}finally{defaultItemState=original}
+    try{startTestCourse(n)}finally{defaultItemState=original}
     const r=runState()
     check(r?.number===n&&r.enhanced,'stage '+n)
     r.immunity=300

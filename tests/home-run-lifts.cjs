@@ -12,7 +12,7 @@ function verify(n){
   HomeRun.exit(false)
   stopMapBgm()
   G.phase=G.mode="menu"
-  HomeRun.start(n)
+  startTestCourse(n)
   const r=runState(),counts=[0,0],near=(a,b)=>Math.abs(a-b)<.0001
   function check(ok,message){if(!ok)throw Error("Course "+n+" "+message)}
   for(const s of r.decks){
