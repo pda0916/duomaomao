@@ -347,6 +347,15 @@ function scan(id) {
     unsupported.push({name:s.name,color:s.color,type:s.type,at:s.box.min.toArray().map(round),size:[x,y,z].map(round),nearest,gap:round(min)})
   }
   if (!fixture && (!faces || !checked || !root.visible)) throw Error('Empty map geometry: '+id)
+  if (!fixture) {
+    // WebGL adds merged decorations to the furniture before collision setup.
+    // Rebuild the same layout with those details, including when running headless.
+    const landings = SURFACES.length, blockers = MESH_COLLIDERS.length
+    addFineProps(root,id)
+    applyMap(id,null,true)
+    if (SURFACES.length!==landings || MESH_COLLIDERS.length!==blockers)
+      throw Error(id+' scenery changed landing faces or colliders')
+  }
   return {id,meshes,triangles,faces,checked,conflicts,duplicates,unsupported,details}
 }
 

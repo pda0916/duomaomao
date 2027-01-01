@@ -4,8 +4,10 @@ const fs=require('node:fs'),path=require('node:path')
 const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
 const html=require('./painted-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
+  .replace('  switchWorld(base);','  switchWorld(base);addFineProps(activeStation.root,base);')
 const game=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
   .replace('r.seed=r.team?.seed??','r.seed=r.team?.seed??12??')
+  .replace('function starRoutes(r){','function starRoutes(r){r.landmarks=r.spots.slice();')
   .replace('window.HomeRun={start','window.runState=()=>level;window.HomeRun={start')
 
 function checkLayout(){
@@ -16,10 +18,14 @@ function checkLayout(){
   function pos(obj){return obj.getWorldPosition(new THREE.Vector3())}
   function pad(xyz,x,z,label){at({x:xyz[0],z:xyz[2]},x,z,label)}
   function star(r,name,x,z){
-    const i=r.spots.findIndex(spot=>spot[0]===name)
+    // The route planner moves stars away from keys. Test the authored
+    // furniture offset first, then the relocated collectible in the scene.
+    const i=r.landmarks.findIndex(spot=>spot[0]===name)
     check(i>=0,'missing '+name)
-    pad(r.spots[i].slice(1),x,z,name+' route')
-    at(pos(r.items[i].obj),x,z,name+' star')
+    pad(r.landmarks[i].slice(1),x,z,name+' route')
+    const [label,a,,b]=r.spots[i]
+    check(label==='探索小徑'&&Math.hypot(a-x,b-z)>.01,name+' star should move off key area')
+    at(pos(r.items[i].obj),a,b,name+' star')
   }
   function support(id,x,y,z){
     check(MESH_COLLIDERS.some(c=>c.itemId===id&&x>=c.minX-.02&&x<=c.maxX+.02&&
@@ -43,17 +49,20 @@ function checkLayout(){
   at(pos(drawer),-1.22,-2.341,'drawer')
   at(keys[0],-1.22,-2.616,'drawer trigger')
   at(pos(keys[0].obj),-1.22,-2.426,'key on handle')
-  pad(gates[0],-1.99,-2.856,'TV portal')
+  check(r.bossGate&&gates.length===0,'gate opened before boss')
+  pad(r.cabinet.portal,-1.99,-2.856,'TV portal')
   const tv=r.root.getObjectByName('homeRun-tv2')
   at(pos(tv.children.find(o=>o.isMesh)),-2,-1.887,'TV screen')
   star(r,'電視櫃左端',-3.2,-1.976)
   support('tv2',-3.2,.587,-1.976)
   star(r,'窗邊沙發',.28,-4)
   at(keys[1],.28,-4,'sofa trigger')
+  check(activeStation.root.getObjectByName('windowseat').getObjectByName('fine-home'),'missing sofa details')
+  check(Math.abs(supportHeight(.28,-4.45,1.4,true)-.6685)<.002,'floating rotated sofa')
   pad(beds[1].base,.28,-4,'sofa spring')
   pad(vent.base,1.158,1.605,'fan')
   pad(vent.target,1.158,2.705,'fan landing')
-  pad(gates[1],.898,2.985,'fridge portal')
+  pad(r.cabinet.loft,.898,2.985,'fridge portal')
   at(keys[2],-.192,2.83,'fridge key')
   const dt=1/60
   function tick(x,y,z){

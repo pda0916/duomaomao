@@ -46,13 +46,20 @@ async function freeHome(p){
 // at the key, nor should a second visit duplicate the key.
 async function checkSeat(p,fps){
   await p.evaluate(fps=>{
+    // NoGpu normally skips the ornament meshes that WebGL adds before
+    // building landing faces. Include them when testing actual jumps.
+    addFineProps(activeStation.root,'home')
+    applyMap('home',null,false,true)
     const r=runState(),key=r.house.keys[1],dt=1/fps
+    function tick(){
+      HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt)
+    }
     function step(x,y,z){
       playerPos.set(x,y,z)
       G.grounded=true;G.climb=G.airJump=false
       G.vy=G.airVX=G.airVZ=moveVel.x=moveVel.z=0
       r.prevY=r.floor=y;r.airTime=0
-      HomeRun.beforeMove(dt);updatePlayer(dt);updateTimers(dt)
+      tick()
     }
     const check=(ok,msg)=>{if(!ok)throw Error('Window sofa @'+fps+' FPS '+msg+' '+playerPos.toArray())}
     step(.46,0,-5.3)
@@ -63,6 +70,20 @@ async function checkSeat(p,fps){
     step(1.21,.669,-5.75)
     step(.46,.669,-5.8)
     check(!key.obj.visible&&r.house.count===1&&$('starCount').textContent===r.stars+' / 120','duplicate on return')
+    // Jump beside the spring, including the seam by the purple pillow.
+    // The shadow must stay on the upholstery even at the top of the jump.
+    check(activeStation.root.getObjectByName('windowseat').getObjectByName('fine-home'),'missing details')
+    for(const [x,z,y] of [[.91,-6.10,.6685],[.94,-5.75,.625],[.90,-5.85,.6685]]){
+      step(x,y,z)
+      pressJump()
+      let peak=playerPos.y
+      for(let i=0;i<fps;i++){
+        tick()
+        peak=Math.max(peak,playerPos.y)
+        check(r.shadow.visible&&r.shadow.position.y<.70,'shadow above cushion')
+      }
+      check(peak>1.45&&G.grounded&&Math.abs(playerPos.y-.6685)<.002,'failed to land on cushion after jump')
+    }
     // Isolate feet contact before updateTimers can launch the sofa spring.
     // Brush a backrest button, land by the pillow, then miss the front edge.
     for(const [x,z,top] of [[.46,-6.165,.6685],[.91,-6.10,.6685],[.46,-5.44,0]]){
