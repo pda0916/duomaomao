@@ -23,13 +23,19 @@
     const audible=r=>r===level&&r?.enhanced&&!r.preview&&voiceReady();
     const channel=createGameNarrator(audible);
     const {stop}=channel;
-    const reactions=new Set(["bump","fall","empty","stomp","pop","chest","chain"]);
+    const reactions=new Set(["bump","fall","empty","stomp","pop","chest","chain","star"]);
+    // Keep the event's priority and cooldown, but play the selected take
+    // instead of alternating with the legacy "Fun" recording.
+    const lines={map1:"runStart",star:"runStar",bump:"runHit",boss:"runBoss",win:"runWin"};
     function say(id){
       const r=level;
       if(!audible(r))return;
+      const clips=window.GameAssets?.narration?.clips;
+      const line=lines[id];
       const result=id==="win"||id==="retry"||id==="teamRetry";
       if(id==="win")id=!r.branch?"finish":r.number===last?"final":"win";
-      if(!window.GameAssets?.narration?.clips[id])return;
+      const clip=clips?.[line]?line:id;
+      if(!clips?.[clip])return;
       // Quick reactions expire with the action. Never queue them behind instructions.
       const reaction=reactions.has(id);
       if(reaction&&channel.current)return;
@@ -48,7 +54,7 @@
         if(now-(history.get(id)??-Infinity)<(id==="chain"?11000:18000))return;
         history.set(id,now);
       }
-      const cue={id,level:r,priority,shuffle:id==="chain",until:now+(reaction?900:4500)};
+      const cue={id:clip,level:r,priority,shuffle:id==="chain",until:now+(reaction?900:4500)};
       if(channel.current){
         if(priority>=4||priority>channel.current.priority&&priority>=3)stop();
         else{
@@ -5440,6 +5446,7 @@
     if(milestone)voice.say(milestone);
     else if(bonus)voice.say("life");
     else if(route&&mine&&r.streak%5===0&&r.stars!==10)voice.say("chain");
+    else if(mine&&r.enhanced&&!r.waiting&&r.stars!==10&&r.stars!==r.goal)voice.say("star");
     if(bonus){
       r.lives++;
       r.bonusFor=2;

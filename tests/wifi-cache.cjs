@@ -289,8 +289,10 @@ async function main() {
     for(const id of guns)matchLines.add(id);
     const starLines=["chain","chain2","chain3","chain4","chain5","chain6","sixty","hundred","allStars","teamTrail"];
     for(const id of starLines)assert(narration.includes(id),"missing star narration "+id);
+    const adventureLines=["runStart","runStar","runHit","runBoss","runWin"];
+    for(const id of adventureLines)assert(narration.includes(id),"missing adventure narration "+id);
     // Keep checking the original non-match contents without limiting new voice packs.
-    assert.equal(required.filter(id=>!matchLines.has(id)).length,124+popLines.length+maps.length+starLines.length);
+    assert.equal(required.filter(id=>!matchLines.has(id)).length,124+popLines.length+maps.length+starLines.length+adventureLines.length);
     assert.equal(required.filter(id=>id.startsWith("menu")).length,40+maps.length);
     assert(narration.includes("bump"),"missing hit warning");
     for(const id of ["ten","guideGate","findKeys"])assert(narration.includes(id),"missing portal narration "+id);
@@ -712,6 +714,36 @@ async function main() {
     });
     assert.deepEqual(played,[1,1,1,false,1,2,2,3,3,4,4,4,1,0],"opening, shared mute, unmute, cooldown and stale playback");
     console.log("PASS offline narration playback, mode switches, mute, priority and late decoding for all three games");
+
+    // Check which recordings the adventure actually requests, including a
+    // teammate's pickup and a second local star inside the cooldown.
+    const selected=await fresh.evaluate(()=>{
+      HomeRun.start(1);
+      const {audio,clips}=GameAssets.narration,requests=[];
+      const names=new Map(Object.entries(clips).map(([id,[start]])=>[start,id]));
+      audio.slice=function(start,...args){
+        requests.push(names.get(start));
+        return Blob.prototype.slice.call(this,start,...args);
+      };
+      try{
+        const voice=HomeRunNarration;
+        voice.say("map1");
+        voice.stop();
+        HomeRun.resolvePickup("star",0,false);
+        if(requests.length!==1)throw Error("Unexpected teammate star narration");
+        HomeRun.resolvePickup("star",1,true);
+        voice.stop();
+        HomeRun.resolvePickup("star",2,true);
+        voice.say("bump");
+        voice.say("boss");
+        voice.say("win");
+        return requests;
+      }finally{
+        delete audio.slice;
+        goMenu();
+      }
+    });
+    assert.deepEqual(selected,adventureLines,"adventure voice selection and star cooldown");
 
     // 確認含版號及不含版號的請求皆拿到原檔。
     for (const file of assets) {
