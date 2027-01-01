@@ -177,8 +177,29 @@ async function test(){
   assert.equal(readArt(guest,0,next),null)
   assert.equal(readArt('',0),null)
   const trails=testTrails(sync,expected,stamps)
+  const pet={model:2,slot:7,design:{colors:Array(6).fill('#45ffa0'),lines:[
+    {back:false,brush:['#abcdef',2,128,130]},{back:true,erase:[12,90,40]},
+    {back:true,stamp:9,x:180,y:0,angle:-10,size:62}]}}
+  const query=(known={},save)=>db.profile(guest,'petArt',name,{known,save})
+  assert.deepEqual(query(),{name,stamps:{},item:null})
+  assert.equal(db.profile('','petArt',name,{known:{}}),null)
+  for(const bad of [{...pet,model:7},{...pet,slot:1},{...pet,slot:-1},{...pet,design:{}},
+    ...[{brush:['#abcdef',2,128,256]},{erase:[7,2]},{stamp:10,x:1,y:1,size:55,angle:0}].map(line=>
+      ({...pet,design:{...pet.design,lines:[{...line,back:true}]}}))])
+    assert.equal(query({},bad),null)
+  const petInitial=query({},pet)
+  assert.deepEqual(query().item,pet)
+  assert.deepEqual(query(petInitial.stamps).item,null)
+  assert.equal(query({},pet).conflict,true)
+  const override={...pet,slot:2}
+  const both=query(petInitial.stamps,override)
+  assert.deepEqual(query(petInitial.stamps).item,override)
+  assert.deepEqual(Object.keys(query(both.stamps,pet).stamps),['7'])
+  assert.deepEqual(db.profile(other,'petArt',next,{known:{}}).stamps,{})
   db.close();db=null
   db=openVisits(file)
+  assert.deepEqual(db.profile(other,'petArt',name,{known:{}}).item,pet)
+  console.log('PASS nickname pet stamps, storage, validation, replace-all and stale saves')
   assert.deepEqual(sync(other,name,{_trails:{}}),{...expected,trails})
   assert.deepEqual(drawings.map((_,i)=>readArt(guest,i).art),drawings)
   assert.deepEqual(db.profile(original,'list').slots,[{slot:0,art}])

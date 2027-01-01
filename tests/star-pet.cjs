@@ -36,7 +36,7 @@ async function main(){
     return r.fulfill({path:src})
   })
   const shot=async name=>{if(output)await p.screenshot({path:path.join(output,name+".png"),animations:"disabled"})}
-  const previousKey="dm.starPet.top.1.試玩小星",newKey="dm.starPet.fly.1.試玩小星"
+  const previousKey="dm.starPet.top.1.試玩小星",newKey="dm.starPet.fly.sync.試玩小星"
   const previousArt=JSON.stringify({colors:["#27cde7","#e7f6ff","#1770ed"],lines:[["#ff375e",12,64,128,192,128]]})
   await p.addInitScript(({previousKey,previousArt})=>{
     if(!sessionStorage.getItem("seededTop")){
@@ -174,7 +174,7 @@ async function main(){
   assert.equal(saved.lines[1].brush[0],"#ff375e")
   assert(saved.lines[1].brush.length>=6)
   assert.equal(saved.lines[2].brush[0],"#9f67ff")
-  assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),newKey),saved)
+  assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).custom[1],newKey),saved)
   assert.equal(await p.evaluate(k=>localStorage.getItem(k),previousKey),previousArt)
   assert.equal(await p.evaluate(()=>StarPet.art(0)),null)
   await p.tap("#xbTopEdit");await p.tap("#xbTopReset");await p.tap("#xbTopCancel")

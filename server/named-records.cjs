@@ -89,6 +89,33 @@ function mergeTrail(old,next){
   return latest
 }
 
+// Validate the same six fills and front/back tools as the flying pet editor.
+// A slot is bounded independently so a full set never needs one large packet.
+function petDrawing(item){
+  const color=v=>typeof v==='string'&&/^#[a-f\d]{6}$/i.test(v)
+  const point=n=>bounded(n,255)
+  const {model,design}=item
+  if(!bounded(model,6)||!plain(design)||!Array.isArray(design.colors)||design.colors.length!==6||
+     !design.colors.every(color)||!Array.isArray(design.lines)||design.lines.length>120)return null
+  const lines=[]
+  for(const a of design.lines){
+    if(!plain(a)||typeof a.back!=='boolean')return null
+    const {back,brush,erase,stamp,x,y,size,angle}=a
+    if(brush!==undefined||erase!==undefined){
+      const draw=brush!==undefined,b=draw?brush:erase,k=draw?1:0
+      if(!Array.isArray(b)||b.length<3+k||b.length>2049+k||(b.length-k)%2!==1||
+         (draw&&!color(b[0]))||b[k]<2||b[k]>42||!b.slice(k).every(point))return null
+      lines.push(draw?{back,brush}:{back,erase})
+    }else{
+      if(!bounded(stamp,9)||!point(x)||!point(y)||!Number.isFinite(size)||size<16||size>184||
+         !Number.isFinite(angle)||Math.abs(angle)>360)return null
+      lines.push({back,stamp,x,y,size,angle})
+    }
+  }
+  const json=JSON.stringify({model,design:{colors:design.colors,lines}})
+  return json.length<=80100?json:null
+}
+
 function namedRecords(db,serializeArt){
   // Keep the old matches schema readable by previous servers. Historical
   // matches have no nickname. Freeze only their counters once, then let the
@@ -103,6 +130,8 @@ function namedRecords(db,serializeArt){
     // nor exported scores. Keep them out of the progress JSON and mirror.
     db.exec('CREATE TABLE IF NOT EXISTS named_hero_art(name TEXT,hero INTEGER,stamp TEXT NOT NULL,art TEXT NOT NULL,'+
       'PRIMARY KEY(name,hero)) WITHOUT ROWID')
+    db.exec('CREATE TABLE IF NOT EXISTS named_pet_art(name TEXT,slot INTEGER,stamp TEXT NOT NULL,art TEXT NOT NULL,'+
+      'PRIMARY KEY(name,slot)) WITHOUT ROWID')
     for(const table of ['legacy_totals','named_totals']){
       db.exec('CREATE TABLE IF NOT EXISTS '+table+' (id TEXT,mode TEXT,'+
         counters.map(k=>k+' INTEGER NOT NULL').join(',')+',PRIMARY KEY(id,mode)) WITHOUT ROWID')
@@ -121,6 +150,35 @@ function namedRecords(db,serializeArt){
   const stamps=db.prepare('SELECT hero,stamp FROM named_hero_art WHERE name=?')
   const drawing=db.prepare('SELECT stamp,art FROM named_hero_art WHERE name=? AND hero=?')
   const saveDrawing=db.prepare('INSERT OR REPLACE INTO named_hero_art VALUES(?,?,?,?)')
+  const petStamps=db.prepare('SELECT slot,stamp FROM named_pet_art WHERE name=? ORDER BY slot DESC')
+  const getPet=db.prepare('SELECT art FROM named_pet_art WHERE name=? AND slot=?')
+  const putPet=db.prepare('INSERT OR REPLACE INTO named_pet_art VALUES(?,?,?,?)')
+  const clearPets=db.prepare('DELETE FROM named_pet_art WHERE name=?')
+  function petRequest(name,art){
+    if(!plain(art)||!plain(art.known))return null
+    const rows=petStamps.all(name)
+    const stamps=Object.fromEntries(rows.map(r=>[r.slot,r.stamp]))
+    const changed=rows.find(r=>art.known[r.slot]!==r.stamp)
+    if(art.save===undefined){
+      const item=changed?{slot:changed.slot,...JSON.parse(getPet.get(name,changed.slot).art)}:null
+      return {name,stamps,item}
+    }
+    if(!plain(art.save))return null
+    const {slot,model}=art.save
+    if(!bounded(slot,7)||(slot!==7&&slot!==model))return null
+    // Do not overwrite changes made since the client's last read.
+    if(changed||Object.keys(art.known).length!==rows.length)return {name,conflict:true}
+    const json=petDrawing(art.save)
+    if(!json)return null
+    const stamp=crypto.createHash('sha256').update(json).digest('base64url')
+    db.exec('BEGIN IMMEDIATE')
+    try{
+      if(slot===7)clearPets.run(name)
+      putPet.run(name,slot,stamp,json)
+      db.exec('COMMIT')
+    }catch(e){db.exec('ROLLBACK');throw e}
+    return {name,stamps:slot===7?{7:stamp}:{...stamps,[slot]:stamp}}
+  }
   const pending=db.prepare('SELECT * FROM legacy_totals WHERE id=?')
   const consume=db.prepare('DELETE FROM legacy_totals WHERE id=?')
   const read=db.prepare('SELECT mode,'+counters.join(',')+' FROM named_totals WHERE id=?')
@@ -277,6 +335,7 @@ function namedRecords(db,serializeArt){
       const name=nickname(slot)
       if(!name)return null
       if(op==='campaign')return campaign(name,art)
+      if(op==='petArt')return petRequest(name,art)
       if(op==='progress'){
         const result={name,epoch:progressEpoch,progress:progress(name,art)}
         if(plain(art)&&art._epoch===progressEpoch&&plain(art._trails))result.trails=trails(name,art._trails)

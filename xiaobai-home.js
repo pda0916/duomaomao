@@ -147,6 +147,7 @@
           <h3 class="xbPetHeading">成長圖鑑 <small>點圖換裝・未解鎖可預覽</small></h3>
           <div id="xbPetSteps" role="group" aria-label="更換或預覽飛行寵物"></div>
           <p id="xbPetPaintHint" role="status">點「彩繪」就能把這隻的配色和圖案套用到全部造型。</p>
+          <small id="xbPetSync" role="status"></small>
           <p>選最高階，星星越多，寵物越大。集滿 50 星孵化後，會幫你找 3 公尺內的星星。躲貓貓的鬼看不到牠。</p>
         </div>
         <div class="xbTopActions"><button type="button" id="xbTopEdit">彩繪</button><button type="button" id="xbPetEquip"></button></div>
@@ -179,7 +180,7 @@
             </div>
           </div>
         </div>
-        <small>依暱稱存於此瀏覽器・全部含未解鎖造型</small>
+        <small>彩繪會依暱稱同步，換手機輸入同名即可取回</small>
         <div class="xbPaintActions">
           <button type="button" id="xbTopSave">只存這隻</button>
           <button type="button" id="xbTopAll">套用全部</button>
@@ -330,6 +331,7 @@
       if (!available() || home.hidden || !identity.hidden) return;
       preview = null;
       book.showModal();
+      StarPet.queueArt();
       book.querySelector(".xbPetScroll").scrollTop = 0;
       refreshPet();
     };
@@ -344,6 +346,9 @@
       window.StarPet.equip(!window.StarPet.read().equipped);
     };
     window.addEventListener("starpetchange",refreshPet);
+    window.addEventListener("petartstatus",()=>{
+      $("xbPetSync").textContent=StarPet.artStatus;
+    });
     // Keep drawings and undo history local to the selected stage until Save.
     const studio=$("xbTopPaint"),face=$("xbTopFace"),picker=$("xbTopPicker"),tip=$("xbTopTip");
     const tools=$("xbTopTools"),palette=$("xbTopColors"),stickers=$("xbTopStamps"),scale=$("xbStampSize");

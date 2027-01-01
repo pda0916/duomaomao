@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-536" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-537" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-536">
+<meta name="build-version" content="1219-537">
 <meta name="description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -637,7 +637,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-536","GameAssets");
+      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-537","GameAssets");
       progress(0,GameAssets.essentialBytes,"check");
       if(!await GameAssets.prepareShell(progress)){problem(false);return}
       progress(GameAssets.essentialBytes,GameAssets.essentialBytes,"start");
@@ -652,7 +652,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-536").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-537").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1811,7 +1811,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>房間連線尚未就緒，請確認網路後重試。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-536</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-537</p>
 
       </section><input type="hidden" id="soloSize" value="3"></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖 <small id="mapTotal"></small></h2>
@@ -26725,24 +26725,33 @@ window.StarPet=(()=>{
   const lookKey=()=> "dm.starPet.look."+runSoloData.name;
   const artKey=i=>"dm.starPet.fly."+i+"."+runSoloData.name;
   let paintVersion=0;
-  // Save one shared original and only the individually edited exceptions.
-  // One storage write commits the full set or leaves the old artwork intact.
-  function sharedArt(){
-    const raw=localStorage.getItem(artKey("all"));
-    if(!raw||raw.length>650000)return null;
-    const set=JSON.parse(raw);
-    return valid(set?.model)&&PetArt.valid(set.design)&&set.custom&&typeof set.custom==="object"?set:null;
+  // Slots 0–6 are individual looks, 7 is the original shared drawing.
+  // Store the drawing and its outbox together. Never upload the default white
+  // render, or re-import superseded browser-only drawings over a server copy.
+  const emptySet=()=>({model:null,design:null,custom:{},known:null,pending:[]});
+  const slots=[7,0,1,2,3,4,5,6];
+  function loadSet(raw=localStorage.getItem(artKey("sync"))){
+    if(raw)return JSON.parse(raw);
+    const set=emptySet();
+    function legacy(i){
+      try{return JSON.parse(localStorage.getItem(artKey(i)))}catch{return null}
+    }
+    const old=legacy("all");
+    if(valid(old?.model)&&PetArt.valid(old.design)){
+      set.model=old.model;set.design=old.design;
+    }
+    for(let i=0;i<7;i++){
+      const d=set.design?old.custom?.[i]:legacy(i);
+      if(PetArt.valid(d))set.custom[i]=d;
+    }
+    return set;
   }
   function art(i){
     if(!runSoloData.name||!valid(i))return null;
     try{
-      const set=sharedArt();
-      if(set)return PetArt.valid(set.custom[i])?set.custom[i]:PetArt.fit(set.design,set.model,i);
-      const raw=localStorage.getItem(artKey(i));
-      if(raw&&raw.length<=80000){
-        const d=JSON.parse(raw);
-        if(PetArt.valid(d))return d;
-      }
+      const set=loadSet();
+      if(PetArt.valid(set.custom[i]))return set.custom[i];
+      if(valid(set.model)&&PetArt.valid(set.design))return PetArt.fit(set.design,set.model,i);
     }catch{}
     return null;
   }
@@ -26752,22 +26761,131 @@ window.StarPet=(()=>{
     const raw=JSON.stringify(d);
     if(raw.length>80000)return false;
     try{
-      const set=sharedArt();
+      const set=loadSet();
       if(all){
         // Reapplying an unchanged preview must not repeatedly round or crop
         // the original artwork as the pet grows.
-        const same=set&&raw===JSON.stringify(PetArt.fit(set.design,set.model,i));
-        const next=same?{...set,custom:{}}:{model:i,design:d,custom:{}};
-        localStorage.setItem(artKey("all"),JSON.stringify(next));
-      }else if(set){
+        const same=set.design&&raw===JSON.stringify(PetArt.fit(set.design,set.model,i));
+        if(!same){set.model=i;set.design=d}
+        set.custom={};set.pending=[7];set.imports=[];
+      }else{
         set.custom[i]=d;
-        localStorage.setItem(artKey("all"),JSON.stringify(set));
-      }else localStorage.setItem(artKey(i),raw);
+        if(set.imports)set.imports=set.imports.filter(k=>k!==i);
+        if(!set.pending.includes(i))set.pending.push(i);
+      }
+      localStorage.setItem(artKey("sync"),JSON.stringify(set));
     }catch{return false}
     paintVersion++;
     wear(i);
+    queueArt(50);
     return true;
   }
+  let timer,flight=false,queued=false,artOwner="",artStatus="";
+  function report(text){
+    artStatus=text;
+    window.dispatchEvent(new Event("petartstatus"));
+  }
+  function queueArt(delay=180){
+    clearTimeout(timer);
+    artOwner=runSoloData.name;
+    if(!artOwner){queued=false;report("");return}
+    queued=true;
+    report(navigator.onLine?"正在同步寵物彩繪…":"離線中，連線後自動同步");
+    timer=setTimeout(syncArt,delay);
+  }
+  async function syncArt(){
+    const owner=runSoloData.name;
+    if(flight||!owner||!assetBoot.ready||document.hidden||!navigator.onLine)return;
+    if(G.multi||G.phase!=="menu"){timer=setTimeout(syncArt,5000);return}
+    const key=artKey("sync");
+    flight=true;queued=false;
+    try{
+      let raw=localStorage.getItem(key);
+      const set=loadSet(raw);
+      const current=()=>owner===runSoloData.name&&localStorage.getItem(key)===raw;
+      await playerBook.petArt(owner,async send=>{
+        // Only fetch changed slots, one bounded packet per request. Do not
+        // expose a partially downloaded set to the gallery or 3D scene.
+        let next=0;
+        async function exchange(payload){
+          if(next>performance.now())await new Promise(resolve=>setTimeout(resolve,next-performance.now()));
+          if(!current()||G.multi||document.hidden)throw Error("paused");
+          next=performance.now()+280;
+          const answer=await send(payload);
+          if(!current()||answer?.name!==owner||!answer.stamps)throw Error("retry");
+          return answer;
+        }
+        const known={...set.known};
+        let modified=false;
+        for(let n=0;n<=slots.length;n++){
+          const {stamps,item}=await exchange({known});
+          if(!set.known){
+            // A pre-sync browser may seed an empty server once. On another
+            // phone existing server drawings take precedence over legacy data.
+            if(!Object.keys(stamps).length){
+              const local=slots.filter(i=>i===7?set.design:set.custom[i]);
+              set.imports=local.filter(i=>!set.pending.includes(i));
+              set.pending=local;
+            }
+            set.known={};
+          }
+          // A different phone might finish the first import while this one
+          // retries. Only deliberate edits may replace that server copy.
+          if(set.imports?.length&&slots.some(i=>known[i]!==stamps[i])){
+            set.pending=set.pending.filter(i=>!set.imports.includes(i));
+            set.imports=[];
+          }
+          for(const i of slots)if(!stamps[i]){
+            delete known[i];
+            if(set.pending.includes(i))continue;
+            if(i===7&&set.design){set.model=set.design=null;modified=true}
+            if(i!==7&&set.custom[i]){delete set.custom[i];modified=true}
+          }
+          if(item){
+            const {slot,model,design}=item;
+            if(!slots.includes(slot)||!valid(model)||(slot!==7&&slot!==model)||!PetArt.valid(design)||!stamps[slot])throw Error("bad pet");
+            if(!set.pending.includes(7)&&!set.pending.includes(slot)){
+              if(slot===7){set.model=model;set.design=design}
+              else set.custom[slot]=design;
+              modified=true;
+            }
+            known[slot]=stamps[slot];
+          }
+          if(slots.every(i=>known[i]===stamps[i]))break;
+          if(!item||n===slots.length)throw Error("incomplete");
+        }
+        set.known=known;
+        function commit(){
+          const snapshot=JSON.stringify(set);
+          if(snapshot!==raw)localStorage.setItem(key,snapshot);
+          raw=snapshot;
+          if(modified){modified=false;paintVersion++;changed()}
+        }
+        commit();
+        while(set.pending.length){
+          const slot=set.pending[0],model=slot===7?set.model:slot;
+          const design=slot===7?set.design:set.custom[slot];
+          const result=await exchange({known:set.known,save:{slot,model,design}});
+          if(!result.stamps[slot])throw Error("not saved");
+          set.known=result.stamps;set.pending.shift();
+          if(set.imports)set.imports=set.imports.filter(i=>i!==slot);
+          commit();
+        }
+      });
+      if(current())report("寵物彩繪已依暱稱同步");
+    }catch{
+      if(!queued&&owner===runSoloData.name){
+        report("尚未同步，稍後自動重試");
+        timer=setTimeout(syncArt,20000);
+      }
+    }finally{
+      flight=false;
+      if(queued){clearTimeout(timer);timer=setTimeout(syncArt,100)}
+    }
+  }
+  assetBoot.whenReady(()=>queueArt());
+  window.addEventListener("online",()=>queueArt());
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)queueArt()});
   const stageOf=stars=>thresholds.reduce((n,v,i)=>stars>=v?i:n,0);
   let name=null,stars=0,stage=0,equipped=false,preferred=null;
   // The highest unlocked look follows growth. Keep a smaller look pinned
@@ -26811,7 +26929,7 @@ window.StarPet=(()=>{
     }catch{}
     equip(true);
   }
-  function sync(){refresh();changed()}
+  function sync(){refresh();changed();if(name!==artOwner)queueArt()}
   document.addEventListener("runprogresschange",sync);
   document.addEventListener("runrecord",sync);
   window.addEventListener("storage",e=>{
@@ -27008,7 +27126,7 @@ window.StarPet=(()=>{
     container.visible=true;
   }
   function hide(){container.visible=false}
-  return {read,worn,equip,wear,art,paint,collect,frame,hide,reset,ping,reply,receive};
+  return {read,worn,equip,wear,art,paint,queueArt,get artStatus(){return artStatus},collect,frame,hide,reset,ping,reply,receive};
 })();
 // Keep the preferred costume on this device, independent of stage progress.
 window.runHeroes=(()=>{
@@ -27427,7 +27545,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-536";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-537";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -32832,7 +32950,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-536）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-537）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -32855,8 +32973,10 @@ const playerBook=(()=>{
     }catch{return ""}
     return secret;
   }
-  const active=op=>(op==="campaign"?campaignRequests>0:mpLobbyActive)&&!G.multi&&!pcSession?.prep&&pcDirectory&&Date.now()-pcDirectory.at<11000;
-  async function campaign(name,write){
+  const active=op=>((op==="campaign"||op==="petArt")?campaignRequests>0:mpLobbyActive)&&!G.multi&&!pcSession?.prep&&pcDirectory&&Date.now()-pcDirectory.at<11000;
+  const campaign=(name,write)=>withDirectory(name,()=>request("campaign",name,write));
+  const petArt=(name,work)=>withDirectory(name,()=>work(payload=>request("petArt",name,payload)));
+  async function withDirectory(name,work){
     const rev=revision;
     campaignRequests++;
     try{
@@ -32868,7 +32988,7 @@ const playerBook=(()=>{
         await new Promise(resolve=>setTimeout(resolve,100));
       }
       if(revision!==rev||name!==runSoloData.name)throw Error("changed");
-      return await request("campaign",name,write);
+      return await work();
     }finally{
       campaignRequests--;mpSyncLobbyFeeds();
       if(!campaignRequests&&homeAdventure()&&!mpLobbyActive&&!mpNeedsDirectory()&&!pcSession&&!mp.roomCode&&!requests.size){
@@ -33212,7 +33332,7 @@ const playerBook=(()=>{
     if(e.key===tokenKey&&e.newValue!==secret)setName(runSoloData.name,true);
     if(heroes.some(i=>e.key===heroKey(i)))artChanged();
   });
-  return {token,campaign,sync,toggle,onLobby,setName,openRecords,readSlots,readHeroArt,saveHeroArt,refreshHeroArt,
+  return {token,campaign,petArt,sync,toggle,onLobby,setName,openRecords,readSlots,readHeroArt,saveHeroArt,refreshHeroArt,
     receive:(topic,data,ws)=>requests.get(topic)?.receive(data,ws)};
 })();
 
@@ -41450,17 +41570,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-536" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-536" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-536" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-536" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-536">
-<link data-boot-src="run-studio.css?v=1219-536">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-536" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-536" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-536" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-537" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-537" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-537" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-537" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-537">
+<link data-boot-src="run-studio.css?v=1219-537">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-537" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-537" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-537" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-536" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-537" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -41469,7 +41589,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-536";
+  var BUILD="1219-537";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */
