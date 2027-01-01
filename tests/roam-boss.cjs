@@ -5,7 +5,7 @@ const {chromium}=require('playwright-core')
 const root=path.resolve(__dirname,'..'),base='https://localhost/duomaomao/'
 const html=require('./painted-lobby.cjs')().replaceAll('new THREE.WebGLRenderer(','new window.NoGpu(')
 const script=fs.readFileSync(path.join(root,'home-run.js'),'utf8')
-  .replace('return {setup,dress,tick,damage};','return {setup,dress,tick,damage,startShow,showTick};')
+  .replace('return {setup,dress,tick,damage};','return {setup,dress,tick,damage,startShow,showTick,open,exposed};')
   .replace('window.HomeRun={start','window.runState=()=>level;window.enemyTest=RoamGhosts;window.HomeRun={start')
 
 // Exercise the actual encounter clock. Keep the player and guardian 2 m
@@ -106,6 +106,50 @@ function rotation([n,fps,x,z]){
   check(!b.show.group.visible&&!b.obj.visible&&!b.marker.visible&&!$('runBonus').dataset.cast,'stale attack on defeat')
 }
 
+// Leave the player still and the real colliders intact. Do not reposition the
+// guardian after setup. A warning alone is insufficient, the shot must land.
+function terrain({n,start,target,perch}){
+  goMenu()
+  for(const k of Object.keys(localStorage))if(k.startsWith('homeRun.tree1.'))localStorage.removeItem(k)
+  HomeRun.start(n)
+  const r=runState(),b=r.boss,p=b.obj.position
+  function check(ok,msg){if(!ok)throw Error('1-'+n+' terrain '+target+': '+msg)}
+  for(const f of r.foes)f.obj.visible=false
+  for(const k of r.journey.keys)r.journey.unlock(k)
+  r.heroIndex=0;r.immunity=0
+  playerPos.set(...target)
+  p.set(...start)
+  b.active=b.awake=b.obj.visible=b.marker.visible=true
+  b.castAt=b.safeUntil=0
+  HomeRun.resolveBoss(b.max-2)
+  const lives=r.lives
+  check(enemyTest.open(...start,.39,1.5),'invalid initial position')
+  check(Math.abs(supportHeight(target[0],target[2],target[1]+.05,true)-target[1])<.01,'missing landing')
+  check(!enemyTest.exposed(p,playerPos,true,.48),'initial shot not blocked')
+  if(perch)check(enemyTest.exposed(p,playerPos,true),'expected eye line above the book')
+  let arrivals=0,flank=0,warned=false
+  for(let i=0;i<60*8&&!r.loss;i++){
+    const prev=p.clone()
+    r.time+=1/60;enemyTest.tick(r,1/60)
+    check(!r.inSpawn(p.x,p.y,p.z)&&enemyTest.open(p.x,p.y,p.z,.39,1.5),'entered cover or spawn')
+    check(b.hp===b.max-2-arrivals&&b.active&&b.obj.visible,'health or visibility changed during pursuit')
+    if(prev.distanceTo(p)>.04){
+      arrivals++
+      check(n===20&&Math.abs(p.y-playerPos.y)<.01,'unexpected reposition')
+      check(p.distanceTo(playerPos)>=1.59&&b.marker.visible&&b.safeUntil>r.time+1,'unsafe arrival')
+      HomeRun.resolveBoss(b.hp-1)
+      check(b.hp===b.max-3,'arrival granted immunity')
+    }
+    flank=Math.max(flank,Math.abs(p.x-start[0]))
+    if(b.skill?.group.visible&&!b.skill.fired){
+      check(enemyTest.exposed(p,playerPos,true,.48),'wound up into solid cover')
+      warned=true
+    }
+  }
+  check(n===20?arrivals===1:!arrivals&&(perch||flank>1),'did not navigate the obstruction')
+  check(warned&&r.loss?.hit&&r.lives===lives-1,'stationary player was never hit')
+}
+
 async function run(){
   const browser=await chromium.launch({channel:'msedge',args:['--mute-audio','--disable-background-networking']})
   try{
@@ -144,6 +188,17 @@ async function run(){
     }
     await page.tap('#runSolo')
     await page.waitForFunction(()=>window.HomeRun?.exploring)
+    for(const test of [
+      {n:10,start:[-2.34,0,12.95],target:[-2.34,0,15.9]},
+      {n:10,start:[-2.34,0,12.95],target:[-2.34,.93,13.8],perch:true},
+      {n:20,start:[-3.7,0,-1.67],target:[-5.31,1.9,-1.67]},
+    ]){
+      await page.evaluate(terrain,test)
+      console.log('PASS',test.n,test.target,'60 FPS pursuit around cover and across floors')
+    }
+    assert.deepEqual(errors,[])
+    if(process.argv.includes('--terrain'))return
+    await page.evaluate(()=>{goMenu();HomeRun.start(1)})
     const kinds=new Set()
     for(let n=1;n<=20;n++){
       const result=await page.evaluate(n=>{

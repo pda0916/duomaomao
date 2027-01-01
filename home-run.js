@@ -2122,8 +2122,8 @@
     // In a low corridor a jumping player's feet can graze the neighbouring
     // floor's hit box. Contact still needs an unobstructed line through space.
     const rayOrigin=new THREE.Vector3(),rayDirection=new THREE.Vector3();
-    function exposed(pos,target,big=false){
-      rayOrigin.copy(pos);rayOrigin.y+=big ? .68 : .32;
+    function exposed(pos,target,big=false,height=big ? .68 : .32){
+      rayOrigin.copy(pos);rayOrigin.y+=height;
       rayDirection.copy(target);rayDirection.y+=BODY_CENTER;
       const span=rayDirection.sub(rayOrigin).length();
       return span<.001||coverLimit(rayOrigin,rayDirection.normalize(),span)>=span;
@@ -2282,6 +2282,72 @@
       obj.rotation.y=Math.atan2(dx,dz);
       p.set(x,y,z);
       return true;
+    }
+    // A visible head is not necessarily a clear shot. The orb leaves the
+    // lower part of the rig, and a ground wave cannot reach another floor.
+    const orbHeight=.48;
+    function attackLane(b,p,target){
+      const dy=Math.abs(target.y-p.y),kind=b.spec.kind;
+      if(dy>1.25||!exposed(p,target,true))return false;
+      if(kind==="orbit"||kind==="fan")return exposed(p,target,true,orbHeight);
+      return kind==="strike"||dy<.24;
+    }
+    // Find a short way round furniture. Search only when a direct step fails,
+    // and stop at the first firing lane, rather than planning to the player's
+    // feet. A cardinal step is shorter than the boss's diameter. Actual travel
+    // still goes through follow() every frame, including after network fixes.
+    function flank(r,b,target){
+      const p=b.obj.position;
+      const search=b.search??={queue:[{x:p.x,y:p.y,z:p.z,i:0,j:0}],head:0,seen:new Set([0])};
+      const {queue,seen}=search,origin=queue[0];
+      // Spread the bounded search over several phone frames. A host
+      // correction can change the starting cell while a search is pending.
+      if(flat(p,origin)>.01||Math.abs(p.y-origin.y)>.01){b.search=null;return null}
+      const limit=Math.min(search.head+8,96);
+      while(search.head<queue.length&&search.head<limit){
+        const from=queue[search.head++];
+        for(let k=1;k<=4;k++){
+          const [dx,dz]=directions[k],i=from.i+dx,j=from.j+dz,key=i*256+j;
+          if(seen.has(key))continue;
+          seen.add(key);
+          const x=p.x+i*.46,z=p.z+j*.46,y=supportHeight(x,z,from.y+.224,true);
+          if(Math.abs(from.y-y)>.235||r.inSpawn(x,y,z)||!open(x,y,z,.39,1.5))continue;
+          const next={x,y,z,i,j,from};
+          if(flat(next,target)<6.2&&attackLane(b,next,target)){
+            const path=[];
+            for(let step=next;step.from;step=step.from)path.push(step);
+            b.search=null;
+            return path;
+          }
+          queue.push(next);
+        }
+      }
+      if(search.head>=queue.length||search.head>=96)b.search=null;
+      return null;
+    }
+    function pursue(r,b,target,t,travel,lane){
+      const p=b.obj.position;
+      if(b.path){
+        const step=b.path.at(-1);
+        if(flat(p,step)>.5||Math.abs(step.y-p.y)>.235)b.path=null;
+        else if(flat(p,step)<.01){
+          b.path.pop();
+          if(!b.path.length)b.path=null;
+        }
+      }
+      if(!b.path){
+        if(flat(p,target)>.02&&follow(r,b.obj,target,travel,true)){b.search=null;return true}
+        if(lane&&flat(p,target)<3.3)return true;
+        if(!b.search){
+          if(t<(b.replanAt||0)||Math.abs(p.y-target.y)>1.25)return false;
+          b.replanAt=t+.6;
+        }
+        b.path=flank(r,b,target);
+      }
+      if(!b.path)return false;
+      if(follow(r,b.obj,b.path.at(-1),travel,true))return true;
+      b.path=null;
+      return false;
     }
     // Attach warnings to the ghost so shooting or stomping hides both.
     function dressScout(r,f){
@@ -2672,7 +2738,7 @@
         if(!valid)return;
         s.duration=.32;
       }else{
-        s.origin.y+=.48;
+        s.origin.y+=orbHeight;
         for(const [i,part] of s.parts.entries()){
           const angle=s.yaw+(kind==="orbit"?2*Math.PI*i/count:(i-(count-1)/2)*.315);
           part.dir.set(Math.sin(angle),(target.y+BODY_CENTER-s.origin.y)/d,Math.cos(angle)).normalize();
@@ -2759,8 +2825,9 @@
       }
       bonusLabel();
     }
-    function appear(r,b,target,t){
-      const p=b.obj.position;
+    function appear(r,b,target,t,players){
+      const p=b.obj.position,previous=b.active?p.clone():null;
+      const clear=(x,y,z)=>!players.some(q=>Math.abs(q.y-y)<1.6&&Math.hypot(q.x-x,q.z-z)<1.59);
       let best=Infinity;
       // In solo, favour the visible centre over spawning just off the phone
       // screen behind a table. Co-op must not depend on any player's camera.
@@ -2772,7 +2839,7 @@
           const offset=i<16?i*Math.PI/8:front[i-16]*Math.PI/32;
           const a=(r.team?0:-Math.PI/2-camYaw)+offset,x=target.x+distance*Math.cos(a),z=target.z+distance*Math.sin(a);
           const y=supportHeight(x,z,target.y+.22,true);
-          if(r.inSpawn(x,y,z)||!open(x,y,z,.39,1.5))continue;
+          if(r.inSpawn(x,y,z)||!clear(x,y,z)||!open(x,y,z,.39,1.5))continue;
           let score=Math.abs(target.y-y)+Math.abs(3.1-distance);
           if(screen){
             screen.set(x,y+.77,z).project(camera);
@@ -2780,23 +2847,25 @@
             score+=Math.abs(screen.z)>1?4:Math.min(4,Math.abs(screen.x)+edge*4);
           }
           if(score>=best)continue;
-          const cost=score+(exposed({x,y,z},target,true)?0:5);
+          const lane=attackLane(b,{x,y,z},target);
+          if(previous&&(!lane||Math.hypot(previous.x-x,previous.y-y,previous.z-z)<.9))continue;
+          const cost=score+(lane?0:9);
           if(cost<best){p.set(x,y,z);best=cost}
         }
         if(best<.2)break;
       }
       // A final relic may sit in a narrow alcove with no room for a boss
       // nearby. Use the nearest roomy patrol lane, still outside spawn.
-      if(r.bossGate&&!Number.isFinite(best))for(const [x,y,z] of r.patrols){
+      if(!b.active&&r.bossGate&&!Number.isFinite(best))for(const [x,y,z] of r.patrols){
         const d=Math.hypot(x-target.x,z-target.z);
-        if(d<1.6||d>=best||r.inSpawn(x,y,z)||!open(x,y,z,.39,1.5))continue;
+        if(d<1.6||d>=best||r.inSpawn(x,y,z)||!clear(x,y,z)||!open(x,y,z,.39,1.5))continue;
         p.set(x,y,z);best=d;
       }
       if(!Number.isFinite(best))return false;
       b.active=b.obj.visible=b.marker.visible=true;
       b.obj.rotation.y=Math.atan2(target.x-p.x,target.z-p.z);
       b.castAt=t+1.68;
-      b.safeUntil=t+1.35;b.blocked=0;
+      b.safeUntil=t+1.35;b.blocked=0;b.path=b.search=null;b.replanAt=0;
       b.marker.position.copy(p);b.marker.position.y+=.034;
       burst(p.clone(),gold,16,1.2);
       if(!b.awake){
@@ -2817,11 +2886,14 @@
       if(!b.active){
         if(t<b.next)return;
         b.next=t+.55;
-        if(!appear(r,b,players[0],t))return;
+        if(!appear(r,b,players[0],t,players))return;
       }
       // Finish an existing cast even when everyone has just respawned.
       const target=nearest(r,p,players);
-      if(target&&t>=b.castAt&&!b.skill?.group.visible&&!b.show?.group.visible){
+      const busy=b.skill?.group.visible||b.show?.group.visible;
+      const lane=target&&!busy&&t>=b.safeUntil&&attackLane(b,p,target);
+      if(!target||busy||lane)b.path=b.search=null;
+      if(lane&&t>=b.castAt){
         delete $("runBonus").dataset.cast;
         b.castAt=t+.32;
         if(!b.turn)windUp(r,b,target,t);
@@ -2830,7 +2902,8 @@
           const step=b.turn||1;
           if(step===1)b.opener=opener(r,b,flat(p,target));
           const kind=combo[(b.opener+step-1)%3];
-          if(startShow(r,b,target,t,kind)||kind!=="pulse"&&startShow(r,b,target,t,"pulse")){
+          if(Math.abs(p.y-target.y)<.28&&
+             (startShow(r,b,target,t,kind)||kind!=="pulse"&&startShow(r,b,target,t,"pulse"))){
             b.turn=(step+1)%4;
           }else if(b.turn){
             // Use the ranged move on high shelves rather than running
@@ -2870,8 +2943,8 @@
       if(t<b.safeUntil||r.loss)return;
       const speed=1.1+r.number*.025+(1-b.hp/b.max)*.23;
       // Leave space for a dodge, but don't idle on the far side of a wall.
-      const closing=target&&(flat(p,target)>1.52||!exposed(p,target,true));
-      const moved=casting||!closing||follow(r,b.obj,target,dt*speed,true);
+      const closing=target&&(flat(p,target)>1.52||!lane);
+      const moved=casting||!closing||pursue(r,b,target,t,dt*speed,lane);
       if(!casting&&target&&!closing){
         // Back out of a close landing before lining up the next attack.
         // Try the reverse of the checked lane when the centres coincide.
@@ -2884,12 +2957,14 @@
         b.obj.rotation.y=Math.atan2(target.x-p.x,target.z-p.z);
       }
       b.marker.position.copy(p);b.marker.position.y+=.034;
-      b.blocked=!target||casting||(moved&&Math.abs(p.y-target.y)<(closing?1.45:.68)&&flat(p,target)<8)?0:b.blocked+dt;
+      // A few steps back and forth against the same corner are not progress.
+      // Allow more time for a real detour, but cap the entire pursuit too.
+      b.blocked=!target||casting||lane&&flat(p,target)<3.3?0:b.blocked+dt;
       // Don't phase through furniture. If the team leaves a floor or closes
       // off a lane, announce a new arrival with the same safe warning ring.
-      if(b.blocked>2.6){
+      if(b.blocked>(moved||b.search?3.4:1.25)){
         b.blocked=0;
-        if(appear(r,b,target,t))return;
+        if(appear(r,b,target,t,players))return;
       }
       if(flat(p,playerPos)>.54)b.disengage=false;
       if(!b.disengage&&(!casting||b.spec.kind==="rush"&&t>=s.launch)&&!r.immunity&&!r.waiting&&

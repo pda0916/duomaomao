@@ -13,41 +13,8 @@
     document.head.append(css);
   });
   const $ = id => document.getElementById(id);
-  // Each instance owns its paint servers. A closed dialog must not hide
-  // the gradients used by the little companion on the title screen.
-  function petPortrait(i, id) {
-    const fur = ["#87e8ef","#ffcc62","#4ce0bb","#4ac4ff","#9190ff","#ffae32","#1b3279"][i];
-    const shade = ["#4c8ede","#f29844","#189ca2","#296be4","#5446c4","#ed6937","#0b1657"][i];
-    const edge = "#122456", gold = "#ffbf26", ivory = "#fff8df";
-    const star = (x,y,r) => `<path transform="translate(${x} ${y}) scale(${r/10})" fill="${gold}" stroke="#af530d" stroke-width="1.4" d="M0-10 3-4 10-3 5 2 6 9 0 6-6 9-5 2-10-3-3-4Z"/><path transform="translate(${x} ${y}) scale(${r/10})" stroke="#fff988" stroke-width="2" fill="none" d="M-6-2-2-3 0-7"/> `;
-    const wing = i === 6 ? "#75ffdf" : i === 5 ? "#fff082" : "#def6ff";
-    const pair = content => content + '<g transform="translate(120 0) scale(-1 1)">'+content+'</g>';
-    const wings = i===1 || i>=4 ? pair(`<path fill="${wing}" d="M36 58Q17 55 5 39Q-1 58 13 64Q8 74 21 75Q20 84 37 83Z"/><path fill="${i===6?"#ba8bff":fur}" stroke="none" d="M30 68Q17 64 12 54Q15 66 30 72M30 74Q22 73 17 68Q19 75 30 78"/>`) : "";
-    const crown = i>=5 ? `<path fill="${gold}" d="M47 25 42 9 53 16 60 5 67 16 78 9 73 25Z"/><path fill="#ff4d77" stroke-width="1.8" d="m60 12 4 5-4 5-4-5Z"/>` : "";
-    const coat = 'url(#'+id+')';
-    const egg = `<path fill="${coat}" d="M60 9C38 9 25 45 25 65A35 33 0 0 0 95 65C95 45 82 9 60 9Z"/>
-      <g stroke="none" fill="#29c8df"><ellipse cx="51" cy="32" rx="7" ry="10" transform="rotate(24 51 32)"/><circle cx="78" cy="43" r="5"/><circle cx="48" cy="79" r="6"/><circle cx="76" cy="76" r="4"/></g>
-      <path fill="${gold}" d="M25 49Q60 61 95 49L97 60Q60 74 23 60Z"/>${star(60,59,15)}`;
-    const kitten = () => `${wings}
-      ${i>1?`<path d="M76 85Q99 94 106 71" fill="none" stroke-width="12"/><path d="M76 85Q99 94 106 71" fill="none" stroke="${fur}" stroke-width="7"/>${star(105,71,10)}`:""}
-      <ellipse fill="${coat}" cx="60" cy="76" rx="25" ry="21"/>
-      <ellipse fill="${ivory}" stroke="none" cx="60" cy="82" rx="15" ry="13"/>
-      ${pair(`<ellipse cx="42" cy="91" rx="10" ry="8" fill="${fur}"/><ellipse cx="39" cy="78" rx="8" ry="9" fill="${ivory}"/>`)}
-      ${i>1?`<path fill="${coat}" d="M24 41Q19 23 24 11Q38 14 46 23Q60 19 74 23Q82 14 96 11Q101 23 96 41C113 95 7 95 24 41Z"/>
-        ${pair('<path d="M27 19Q26 27 28 34L39 26Z" fill="#ff9aaa" stroke="none"/>')}${crown}`:
-        `<path fill="${coat}" d="M53 16Q49 10 47 8Q59 5 66 16C112 21 115 83 60 83S8 21 53 16Z"/>`}
-      <ellipse fill="${ivory}" stroke="none" cx="60" cy="56" rx="32" ry="21"/>
-      ${star(60,34,9)}
-      ${pair('<g stroke="none"><ellipse fill="#ff9da3" cx="37" cy="63" rx="6" ry="3.6"/><ellipse fill="#152757" cx="46" cy="54" rx="5" ry="7.4"/><circle fill="white" cx="47" cy="51" r="2.1"/></g>')}
-      <path d="M54 62q3 6 6 0 3 6 6 0" fill="none" stroke-width="2.5"/>
-      ${i===6?'<ellipse cx="60" cy="10" rx="30" ry="7" fill="none" stroke="#ffe66a" stroke-width="4"/>':""}`;
-    const size = [.54,.64,.71,.78,.85,.93,1][i];
-    return `<svg viewBox="0 0 120 104" aria-hidden="true" focusable="false">
-      <defs><radialGradient id="${id}" cx=".4" cy=".25" r=".75">
-        <stop stop-color="${i===6?"#715ceb":"#fff"}"/><stop offset=".58" stop-color="${i?fur:ivory}"/><stop offset="1" stop-color="${i?shade:"#8acde8"}"/>
-      </radialGradient></defs>
-      <g transform="translate(60 78) scale(${size}) translate(-60 -78)" stroke="${edge}" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.4">${i?kitten():egg}</g>
-    </svg>`;
+  function petPortrait(i) {
+    return PetArt.portrait(i,StarPet.art(i)||PetArt.design(i));
   }
   function available() {
     return G.phase === "menu" && !$("menuWrap").classList.contains("hidden") &&
@@ -82,7 +49,7 @@
           </header>
           <i class="xbGlimmer"></i><i class="xbGlimmer"></i>
           <button id="xbPet" type="button" hidden aria-haspopup="dialog" aria-controls="xbPetBook">
-            <span id="xbPetIcon"></span><b>我的寵物</b>
+            <span id="xbPetIcon"></span><b>戰鬥陀螺</b>
           </button>
         </div>
         <div class="xbActions">
@@ -130,6 +97,11 @@
           <p id="xbNameNote"></p>
           <p id="xbNameStatus" role="status"></p>
         </form>
+        <section class="xbStickPanel" aria-labelledby="xbStickTitle">
+          <h3 id="xbStickTitle"><svg viewBox="0 0 28 26" aria-hidden="true"><path fill="#8fd3ff" d="M12 9h4v10h-4z"/><circle cx="14" cy="7" r="6" fill="#ffbd38"/><circle cx="12" cy="5" r="2" fill="#fff3ac"/><path fill="#42c1f4" d="M4 15h20l3 5v3q0 2-3 2H4q-3 0-3-2v-3z"/><path fill="#b7eaff" d="M4 15h20l3 5H1z"/><ellipse cx="14" cy="17" rx="4" ry="1.6" fill="#186aae"/></svg>搖桿操作<small>三款遊戲共用</small></h3>
+          <div id="xbStickModes" role="group" aria-labelledby="xbStickTitle" aria-describedby="xbStickHint"></div>
+          <p id="xbStickHint" aria-live="polite"></p>
+        </section>
         <div class="xbBrushTitle"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M10 17C13 11 23 1 27 2c2 3-8 15-14 18Zm-2 1c-6 1-2 7-7 9 7 2 13-1 11-6Z" fill="#ffcf48" stroke="#fff4aa" stroke-width="1.4" stroke-linejoin="round"/></svg>
           <h3>選角與彩繪</h3><span id="xbBrushNote" role="status"></span>
         </div>
@@ -140,8 +112,8 @@
         <div id="xbTeams" class="xbOutfits"></div>
       </section>
       <dialog id="xbPetBook" aria-labelledby="xbPetTitle">
-        <header><h2 id="xbPetTitle">我的寵物</h2>
-          <button type="button" id="xbPetClose" aria-label="關閉寵物圖鑑"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
+        <header><h2 id="xbPetTitle">戰鬥陀螺</h2>
+          <button type="button" id="xbPetClose" aria-label="關閉陀螺圖鑑"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
         </header>
         <div class="xbPetScroll">
           <div class="xbPetSky" aria-live="polite">
@@ -152,11 +124,26 @@
               <div id="xbPetNext"></div>
             </div>
           </div>
-          <h3 class="xbPetHeading">成長圖鑑 <small>點圖換造型・未解鎖可預覽</small></h3>
-          <div id="xbPetSteps" role="group" aria-label="更換或預覽寵物造型"></div>
-          <p>選已解鎖的最高階，寵物就會自動成長。單人冒險每顆星只算一次。孵化後，牠會指向 3 公尺內漏掉的星星。玩躲貓貓時，鬼看不到牠。</p>
+          <h3 class="xbPetHeading">陀螺圖鑑 <small>點圖換裝・未解鎖可預覽</small></h3>
+          <div id="xbPetSteps" role="group" aria-label="更換或預覽戰鬥陀螺"></div>
+          <p>選最高階會自動成長。累積 50 星後，陀螺會指向 3 公尺內漏掉的星星。躲貓貓的鬼看不到它。</p>
         </div>
-        <button type="button" id="xbPetEquip"></button>
+        <div class="xbTopActions"><button type="button" id="xbTopEdit">彩繪</button><button type="button" id="xbPetEquip"></button></div>
+      </dialog>
+      <dialog id="xbTopPaint" aria-labelledby="xbTopTitle">
+        <header><button type="button" id="xbTopCancel">取消</button><h2 id="xbTopTitle">陀螺彩繪</h2><button type="button" id="xbTopUndo">復原</button></header>
+        <div class="xbTopBody">
+          <canvas id="xbTopFace" width="256" height="256" aria-label="陀螺彩繪區"></canvas>
+          <p id="xbTopTip" role="status"></p>
+          <div id="xbTopTools" role="group" aria-label="彩繪工具">
+            <button type="button">主體</button><button type="button">刀翼</button>
+            <button type="button">核心</button><button type="button">畫筆</button>
+          </div>
+          <div id="xbTopColors"><input type="color" aria-label="自選顏色" id="xbTopPicker"></div>
+          <div class="xbTopSize"><label for="xbTopSize">筆刷粗細</label><input type="range" id="xbTopSize" min="2" max="38" value="12"><button type="button" id="xbTopReset">重設</button></div>
+          <small>彩繪依暱稱保存在這個瀏覽器。</small>
+        </div>
+        <button type="button" id="xbTopSave">儲存並裝備</button>
       </dialog>
       <dialog id="xbPrefs" aria-labelledby="xbPrefsTitle">
         <h2 id="xbPrefsTitle">遊戲設定</h2>
@@ -164,6 +151,7 @@
         <label>語音解說<input type="checkbox" data-setting="runVoice"></label>
         <label>背景音樂<input type="range" min="0" max="100" step="5" data-setting="musicVolume"><output></output></label>
         <label>畫質<select data-setting="detail"></select></label>
+        <label>搖桿操作<select data-setting="moveStyle"></select></label>
         <button id="xbClose" type="button">完成</button>
       </dialog>`;
     const back = document.createElement("button");
@@ -199,6 +187,29 @@
     const playLabel = $("xbPlay").querySelector("b"), levelLabel = stage.querySelector("span");
     const pref = id => panel.querySelector('[data-setting="'+id+'"]');
     pref("detail").innerHTML = $("detail").innerHTML;
+    pref("moveStyle").innerHTML = $("moveStyle").innerHTML;
+    const stickHints = {
+      classic:"小白大冒險會朝移動方向跑。躲貓貓和水槍大戰左右推可橫移。",
+      strafe:"左右推橫移，下拉倒退，人物一直朝前。右手滑動畫面轉向。",
+      turn:"左右推原地轉身，斜推邊走邊轉。瞄準、按住發射或爬牆時改為橫移。"
+    };
+    const stickButtons = Array.from($("moveStyle").options,option=>{
+      const button=document.createElement("button");
+      button.type="button";
+      button.value=option.value;
+      button.textContent=option.textContent;
+      button.onclick=()=>MoveStyle.set(option.value);
+      $("xbStickModes").append(button);
+      return button;
+    });
+    function refreshStick(){
+      const style=MoveStyle.get();
+      for(const button of stickButtons)button.setAttribute("aria-pressed",String(button.value===style));
+      $("xbStickHint").textContent=stickHints[style];
+      pref("moveStyle").value=style;
+    }
+    window.addEventListener("movestylechange",refreshStick);
+    refreshStick();
 
     const petButton = $("xbPet"), book = $("xbPetBook"), steps = $("xbPetSteps"), equip = $("xbPetEquip");
     let preview = null;
@@ -208,17 +219,20 @@
       petButton.hidden = !data;
       if (!data) return;
       const {stars, stage, appearance, names, thresholds, equipped} = data;
-      if (petButton.dataset.stage !== String(appearance)) {
+      const paintId=runSoloData.name+"|"+data.paintVersion;
+      const artId=paintId+"|"+appearance;
+      if (petButton.paintId !== artId) {
+        petButton.paintId = artId;
         petButton.dataset.stage = appearance;
-        $("xbPetIcon").innerHTML = petPortrait(appearance,"xbPetBadge");
+        $("xbPetIcon").replaceChildren(petPortrait(appearance));
       }
-      petButton.setAttribute("aria-label","我的寵物，"+names[appearance]+"，累積 "+stars+" 星");
+      petButton.setAttribute("aria-label","戰鬥陀螺，"+names[appearance]+"，累積 "+stars+" 星");
       if (!book.open) return;
       if (!steps.children.length) names.forEach((name,i) => {
         const item = document.createElement("button");
         item.type = "button";
         item.dataset.petStage = i;
-        item.innerHTML = petPortrait(i,"xbPetStep"+i)+"<b></b><small></small>";
+        item.innerHTML = "<b></b><small></small>";
         item.querySelector("b").textContent = name;
         item.querySelector("small").textContent = i ? "★ "+thresholds[i].toLocaleString("en-US") : "初始";
         item.onclick = () => {
@@ -236,13 +250,19 @@
       const show = preview ?? appearance;
       const target = thresholds[preview ?? (stage+1)] ?? thresholds[stage];
       const remain = target - stars;
-      $("xbPetArt").innerHTML = petPortrait(show,"xbPetLarge");
+      $("xbPetArt").replaceChildren(petPortrait(show));
+      $("xbTopEdit").disabled = preview!==null || !runSoloData.name;
       $("xbPetName").textContent = names[show];
       $("xbPetState").textContent = preview!==null ? "預覽" : appearance===stage ? "自動成長" : "固定造型";
       $("xbPetStars").textContent = "★ "+stars.toLocaleString("en-US")+(remain>0?" / "+target.toLocaleString("en-US"):" 星");
       $("xbPetFill").style.width = (remain>0 ? stars/target*100 : 100)+"%";
-      $("xbPetNext").textContent = remain>0 ? "再集 "+remain+" 星"+(preview!==null ? "解鎖" : stage ? "解鎖"+names[stage+1] : "就能孵化") : "已解鎖全部造型！";
+      $("xbPetNext").textContent = remain>0 ? "再集 "+remain+" 星解鎖"+(preview!==null ? "" : names[stage+1]) : "已解鎖全部造型！";
       [...steps.children].forEach((el,i) => {
+        if(el.paintId!==paintId){
+          el.paintId=paintId;
+          el.querySelector("canvas")?.remove();
+          el.prepend(petPortrait(i));
+        }
         el.classList.toggle("xbPetGrown",i<=stage);
         el.setAttribute("aria-label",names[i]+(i>stage ? "，未解鎖，點選預覽" : i===appearance && equipped ? "，跟隨中" : "，點選換上"));
         el.setAttribute("aria-pressed", String(i===show));
@@ -275,6 +295,75 @@
       window.StarPet.equip(!window.StarPet.read().equipped);
     };
     window.addEventListener("starpetchange",refreshPet);
+    // The editor always works on a fresh draft. Closing it discards unsaved ink.
+    const studio=$("xbTopPaint"),face=$("xbTopFace"),picker=$("xbTopPicker"),tip=$("xbTopTip");
+    const tools=[...$("xbTopTools").children],swatches=[];
+    let draft,model,owner,pen=null,tool=3,ink="#ffffff",history=[];
+    function drawTop(){
+      PetArt.face(model,draft,face);
+      $("xbTopUndo").disabled=!history.length;
+      tools.forEach((button,k)=>button.setAttribute("aria-pressed",String(tool===k)));
+      swatches.forEach(button=>button.setAttribute("aria-pressed",String(button.value===ink)));
+      picker.value=ink;
+      tip.textContent=tool===3?"用手指在陀螺上畫圖":"點選顏色，替"+tools[tool].textContent+"上色";
+    }
+    function snapshot(){
+      history.push({colors:draft.colors.slice(),lines:draft.lines.slice()});
+      if(history.length>40)history.shift();
+    }
+    function pick(value){
+      if(pen!==null)return;
+      ink=value;
+      if(tool<3&&draft.colors[tool]!==ink){snapshot();draft.colors[tool]=ink}
+      drawTop();
+    }
+    for(const [label,value] of [["白","#ffffff"],["黑","#101333"],["紅","#ff3357"],["金","#ffca36"],["綠","#10dda2"],["藍","#207dff"],["紫","#bf6bff"]]){
+      const b=document.createElement("button");
+      b.type="button";b.value=value;b.style.backgroundColor=value;
+      b.setAttribute("aria-label",label+"色");b.onclick=()=>pick(value);
+      picker.before(b);swatches.push(b);
+    }
+    picker.onchange=()=>pick(picker.value);
+    tools.forEach((button,k)=>button.onclick=()=>{
+      if(pen!==null)return;
+      tool=k;if(k<3)ink=draft.colors[k];drawTop();
+    });
+    $("xbTopEdit").onclick=()=>{
+      owner=runSoloData.name;
+      if(!owner||preview!==null)return;
+      model=StarPet.read().appearance;
+      draft=StarPet.art(model)||PetArt.design(model);
+      $("xbTopTitle").textContent=StarPet.read().names[model]+"彩繪";
+      tool=3;ink="#ffffff";history=[];pen=null;
+      drawTop();studio.showModal();studio.querySelector(".xbTopBody").scrollTop=0;
+    };
+    function trace(e){
+      if(pen!==e.pointerId)return;
+      const r=face.getBoundingClientRect(),a=draft.lines[draft.lines.length-1];
+      const pixel=n=>Math.max(0,Math.min(255,Math.round(n*256)));
+      const x=pixel((e.clientX-r.left)/r.width),y=pixel((e.clientY-r.top)/r.height);
+      if(a.length>=4&&Math.hypot(x-a[a.length-2],y-a[a.length-1])<1.5)return;
+      if(a.length<2050)a.push(x,y);
+      PetArt.face(model,draft,face);
+    }
+    face.onpointerdown=e=>{
+      if(e.button!==0||pen!==null)return;
+      if(draft.lines.length>=120){tip.textContent="已畫滿 120 筆，可復原或重設";return}
+      e.preventDefault();tool=3;pen=e.pointerId;face.setPointerCapture(pen);
+      snapshot();draft.lines.push([ink,Number($("xbTopSize").value)]);trace(e);drawTop();
+    };
+    face.onpointermove=trace;
+    face.onpointerup=face.onpointercancel=face.onlostpointercapture=e=>{
+      if(e.pointerId===pen){if(e.type==="pointerup")trace(e);pen=null}
+    };
+    $("xbTopUndo").onclick=()=>{if(pen===null&&history.length){draft=history.pop();if(tool<3)ink=draft.colors[tool];drawTop()}};
+    $("xbTopReset").onclick=()=>{if(pen===null){snapshot();draft=PetArt.design(model);tool=3;drawTop()}};
+    $("xbTopCancel").onclick=()=>studio.close();
+    $("xbTopSave").onclick=()=>{
+      if(pen!==null)return;
+      if(!StarPet.paint(model,draft,owner)){tip.textContent="未儲存，請確認暱稱、空間或減少筆畫";return}
+      studio.close();
+    };
 
     function updateSound() {
       sound.setAttribute("aria-pressed", String(soundOn));
@@ -508,6 +597,7 @@
     };
     panel.onchange = e => {
       const id = e.target.dataset.setting;
+      if (id === "moveStyle") MoveStyle.set(e.target.value);
       if (id === "btnSound" || id === "runVoice") $(id).click();
       if (id === "detail") {
         $("detail").value = e.target.value;
