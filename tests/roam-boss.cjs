@@ -17,17 +17,61 @@ function rotation([n,fps,x,z]){
   const check=(ok,msg)=>{if(!ok)throw Error(runCode(n)+' @'+fps+' FPS: '+msg)}
   const stand=()=>playerPos.set(x,0,z),reset=()=>b.obj.position.set(x,0,z-2)
   for(const f of r.foes)f.obj.visible=false
-  stand();r.heroIndex=3;r.immunity=0
+  stand();r.heroIndex=3;r.immunity=0;r.reduced=false
   completeMission(r)
   const lives=r.lives,seen=new Set()
   const tick=()=>{r.time+=dt;enemyTest.tick(r,dt)}
-  let signature=false,frozen=false,air=0,travel=0,turned=false
+  let signature=false,frozen=false,air=0,travel=0,turned=false,art=null,reprise=false
+  let firstDelay,firstDuration,firstRadius
   for(let i=0;i<fps*45;i++){
     if(!b.skill?.group.visible&&!b.show?.group.visible)reset()
     tick()
     const s=b.show
     if(b.skill?.group.visible){
       check(!s?.group.visible,'overlapping attack animations')
+      const a=b.skill,fx=a.art.group
+      check(fx.parent===a.group&&fx.visible&&fx.name&&fx.children.length,'missing themed attack')
+      if(!art){
+        art=fx;firstDelay=a.delay;firstDuration=a.duration;firstRadius=a.parts[0].mesh.scale.x
+      }
+      check(fx===art,'attack assets recreated')
+      if(a.alt&&!a.fired&&!reprise){
+        const hint=$('runBonus').dataset.cast
+        check(seen.size===1&&hint&&!hint.includes(b.spec.move),'missing alternate telegraph')
+        check(a.delay>firstDelay,'shortened reaction time')
+        check(a.parts.some(part=>part.delay>0)||a.duration!==firstDuration||
+          a.parts[0].mesh.scale.x!==firstRadius,'unchanged pattern')
+        const target=playerPos.clone()
+        const clock=r.time-r.ghostFreeze
+        r.freezeStart=r.time;r.freezeUntil=r.time+.2
+        for(let f=0;f<fps*.15;f++)tick()
+        check(!a.fired&&Math.abs(r.time-r.ghostFreeze-clock)<1e-5&&target.equals(playerPos),'reprise freeze')
+        reprise=true
+      }
+      if(a.volley){
+        const [batch,cues]=fx.children
+        check(batch.count===a.parts.filter(part=>part.mesh.visible).length,'invisible projectile')
+        check(cues.count===a.parts.filter(part=>part.mesh.visible&&part.reach>1.05&&
+          r.time-r.ghostFreeze-a.launch<part.delay).length,'wrong firing direction count')
+        for(const part of a.parts)if(part.mesh.visible){
+          const age=r.time-r.ghostFreeze-a.launch-part.delay
+          const distance=a.origin.distanceTo(part.mesh.position)
+          check(distance<part.reach&&distance<=.56+Math.max(0,age)*a.speed+1e-6,'shot outran its release')
+        }
+      }else if(b.spec.kind==='strike'){
+        for(const part of a.parts)if(part.valid){
+          const age=r.time-r.ghostFreeze-a.launch-part.delay
+          check(part.mesh.visible===(age<.32),'stale or missing impact marker')
+          if(part.mesh.visible)check(part.landed===(age>=0),'impact outside of marked time')
+        }
+      }
+      if(i%10===0){
+        fx.updateMatrixWorld(true)
+        fx.traverseVisible(m=>{
+          check(m.matrixWorld.elements.every(Number.isFinite),'invalid attack transform')
+          if(m.isInstancedMesh)check(m.instanceMatrix.array.every(Number.isFinite),'invalid projectile')
+        })
+      }
       signature=true
     }
     if(!s?.group.visible){
@@ -59,7 +103,7 @@ function rotation([n,fps,x,z]){
       }
     }
   }
-  check(frozen&&['leap','roll','pulse'].every(m=>seen.has(m)),'rotation '+[...seen])
+  check(reprise&&frozen&&['leap','roll','pulse'].every(m=>seen.has(m)),'rotation '+[...seen])
   check(air>.2&&travel>1&&turned,'missing jump or roll '+[air,travel,turned])
   check(!b.show.offset.position.length()&&!b.obj.rotation.x&&b.obj.scale.y===b.show.scale,'pose not reset')
   check(!r.loss&&r.lives===lives&&!b.show.group.visible,'invincible hero damaged or stuck cast')
@@ -103,6 +147,7 @@ function rotation([n,fps,x,z]){
   }
   HomeRun.resolveBoss(0)
   check(!b.show.group.visible&&!b.obj.visible&&!b.marker.visible&&!$('runBonus').dataset.cast,'stale attack on defeat')
+  return art.name
 }
 
 // Leave the player still and the real colliders intact. Do not reposition the
@@ -206,7 +251,7 @@ async function run(){
     assert.deepEqual(errors,[])
     if(process.argv.includes('--terrain'))return
     await page.evaluate(()=>{goMenu();HomeRun.start(1)})
-    const kinds=new Set()
+    const kinds=new Set(),themes=new Set()
     for(let n=1;n<=20;n++){
       const result=await page.evaluate(n=>{
         if(n>1){goMenu();startTestCourse(n)}
@@ -288,10 +333,12 @@ async function run(){
         return [b.name,kind,move,x,z]
       },n)
       kinds.add(result[1])
-      await page.evaluate(rotation,[n,60,result[3],result[4]])
-      console.log('PASS',n,...result.slice(0,3),'60 FPS rotation, freeze, dodge, damage and cleanup')
+      const theme=await page.evaluate(rotation,[n,60,result[3],result[4]])
+      themes.add(theme)
+      console.log('PASS',n,...result.slice(0,3),theme,'60 FPS rotation, reprise, freeze, dodge, damage and cleanup')
     }
     assert.deepEqual([...kinds].sort(),['fan','orbit','rush','strike','wave'])
+    assert.equal(themes.size,20)
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 }

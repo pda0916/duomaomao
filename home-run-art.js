@@ -3133,12 +3133,451 @@
     };
     return root;
   }
+  // Layer the anticipation and release over the normal pose, which resets
+  // the joints each frame. Neither the aiming root nor the collision box tilts.
+  function castPose(root,n,s,t){
+    const age=t-s.launch,load=T.MathUtils.smoothstep((t-s.start)/s.delay,0,.88);
+    const wind=load*(1-T.MathUtils.smoothstep(age,-.12,.055));
+    const strike=load*T.MathUtils.smoothstep(age,-.1,.06)*(1-T.MathUtils.smoothstep(age,.09,.48));
+    const hand=s.alt?-1:1;
+    const swing=hand*Math.sin((t-s.start)*pi*5)*wind;
+    if(n<10){
+      const model=root.children[0],left=model.children[1],right=model.children[2];
+      switch(n){
+        case 1: // Hug, compress and rebound.
+          model.scale.y*=1-.14*wind+.07*strike;
+          left.rotation.z+=.87*wind;right.rotation.z-=.87*wind;break;
+        case 2:
+          left.rotation.x+=.56*swing;right.rotation.x-=.56*swing;
+          model.rotation.y=.13*swing;break;
+        case 3:
+          model.scale.x*=1+.19*wind;
+          model.scale.z*=1+.18*wind;model.rotation.x+=.18*strike;break;
+        case 4:
+          model.rotation.y=hand*(.34*wind-.24*strike);
+          right.rotation.x-=.73*wind;left.rotation.z-=.62*wind;break;
+        case 5:
+          model.rotation.z=.14*swing;
+          model.rotation.y=hand*(.62*wind-.36*strike);break;
+        case 6:
+          left.rotation.z-=wind;right.rotation.z+=.6*wind;
+          model.rotation.z=.16*hand*wind;break;
+        case 7:
+          model.position.y+=.13*wind;
+          left.rotation.z-=.8*wind;right.rotation.z+=.8*wind;break;
+        case 8:
+          right.rotation.x-=1.12*wind;
+          model.rotation.x+=.23*strike;break;
+        case 9:
+          left.rotation.x+=.81*wind;model.rotation.y=-.39*wind;
+          model.rotation.x+=.29*strike;break;
+      }
+      return;
+    }
+    for(const m of root.children){
+      const joint=m.userData.bossJoint;
+      if(!joint||joint.step)continue;
+      const side=Math.sign(m.position.x),lead=side===hand;
+      switch(n){
+        case 10:m.rotateZ(side*(.6*wind-.4*strike));break;
+        case 11:m.rotateX(.8*wind-.64*strike);break;
+        case 12:m.rotateX(-.9*wind+.71*strike);break;
+        case 13:m.rotateX(lead?-1.2*wind:.34*strike);break;
+        case 14:m.rotateZ(side*.36*swing);break;
+        case 15:m.rotateY(-side*.62*wind);m.rotateX(-.7*strike);break;
+        case 16:m.rotateY(hand*(.68*wind-.36*strike));break;
+        case 17:m.rotateZ(side*1.08*wind);break;
+        case 18:m.rotateX(lead?-.58*wind:.28*wind);m.rotateZ(.48*swing);break;
+        case 19:m.rotateX(lead?.67*swing-.95*strike:-.67*swing);break;
+        case 20:m.rotateY(side*(.82*wind-.64*strike));m.rotateZ(.55*swing);break;
+      }
+    }
+  }
+  // A lightweight pair of shared meshes per target. The red circle remains
+  // authoritative, including where a target is rejected by cover or stairs.
+  function strikeArt(n,color,count){
+    const group=new T.Group(),prop=kit(),impact=kit();
+    const keys=n===2,cargo=n===8,quake=n===12;
+    const ink=0x172346,white=0xfffada,amber=0xffb821;
+    group.name=keys?"typing":cargo?"cargoDrop":quake?"upheaval":"cannonade";
+    group.userData.noCollider=true;
+    if(keys){
+      // Sculpted return key with a bent arrow on top and a glowing switch.
+      prop.box(ink,0,.13,0,.83,.26,.72,.055);
+      prop.box(color,0,.23,0,.80,.12,.69,.047);
+      prop.box(white,0,.30,0,.73,.085,.62,.037);
+      prop.box(ink,.178,.348,-.038,.079,.014,.226);
+      prop.box(ink,.023,.348,.058,.383,.014,.078);
+      for(const side of [-1,1]){
+        prop.add(new T.BoxGeometry(.205,.014,.075).rotateY(-side*.74),ink,-.159,.348,.058+side*.063);
+        prop.box(color,0,.114,side*.362,.28,.048,.012);
+      }
+    }else if(cargo){
+      // Ribbed steel freight box, striped spreader and twin lifting slings.
+      prop.box(0x146184,0,.21,0,.91,.41,.56);
+      for(const side of [-1,1]){
+        for(let j=-3;j<=3;j++)prop.box(0x34a7bd,j*.115,.21,side*.286,.054,.37,.024);
+        prop.box(ink,0,.222,side*.31,.39,.18,.015);
+        for(let j=-1;j<=1;j++)
+          prop.add(new T.BoxGeometry(.062,.161,.012).rotateZ(-.42),color,j*.115,.222,side*.323);
+        prop.box(color,0,.207+side*.193,0,.958,.052,.625);
+        prop.box(0xf37620,side*.445,.2,0,.057,.407,.617);
+        prop.add(new T.CylinderGeometry(.015,.015,.51,6).rotateZ(side*.95),ink,side*.204,.571,0);
+      }
+      prop.cylinder(ink,0,.78,0,.021,.17,6);
+      prop.box(color,0,.847,0,.186,.143,.14,.025);
+      prop.add(new T.CylinderGeometry(.046,.046,.157,8).rotateX(pi/2),ink,0,.847,0);
+    }else if(quake){
+      // Leave the centre open. Each tilted shard has a dark foot and a
+      // luminous, irregular tip like fractured stone lit up from below.
+      for(let j=0;j<7;j++){
+        const a=j*2*pi/7,h=.36+.095*(j%4);
+        const x=Math.sin(a),z=Math.cos(a);
+        prop.add(new T.CylinderGeometry(.125,.176,h*.7,5).rotateX(.34).rotateY(a),
+          0x24505a,.40*x,h*.29,.40*z);
+        prop.add(new T.ConeGeometry(.154,h*.5,5).rotateX(.34).rotateY(a),
+          j%2?0xcaff70:color,(.40+h*.139)*x,h*.79,(.40+h*.139)*z);
+      }
+    }else{
+      // Naval shell with a brass collar, coal-black core and a lit fuse.
+      prop.add(new T.SphereGeometry(.243,12,8),ink,0,.245,0);
+      prop.add(new T.TorusGeometry(.246,.019,6,16).rotateX(pi/2),amber,0,.245,0);
+      prop.add(new T.SphereGeometry(.054,7,5),white,-.111,.359,.154);
+      prop.cylinder(amber,0,.486,0,.075,.065,10);
+      prop.add(new T.CylinderGeometry(.019,.018,.14,6).rotateZ(.54),0xd6823b,-.033,.565,0);
+      prop.add(new T.OctahedronGeometry(.083),0xff5231,-.066,.626,0);
+      prop.add(new T.ConeGeometry(.057,.26,5).rotateZ(.35),0xffe949,-.101,.743,0);
+    }
+    for(let j=0;j<10;j++){
+      const a=j*pi/5,x=Math.sin(a),z=Math.cos(a);
+      const ray=quake?new T.DodecahedronGeometry(j%2 ? .067:.092):
+        new T.OctahedronGeometry(.07).scale(.74,keys ? .56:1.5,keys?2.5:1.25);
+      impact.add(ray.rotateX(-.48).rotateY(a),j%2?color:quake?0x415260:white,
+        x*.79,.10+.19*(j%3),z*.79);
+    }
+    const material=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
+    const body=prop.bake(),burst=impact.bake(),targets=[];
+    for(let i=0;i<count;i++){
+      const anchor=new T.Group(),item=new T.Mesh(body,material),bits=new T.Mesh(burst,material);
+      anchor.add(item,bits);group.add(anchor);targets.push({anchor,item,bits});
+    }
+    function update(s,wind,elapsed,reduced){
+      for(let i=0;i<count;i++){
+        const part=s.parts[i],mark=part.mesh,{anchor,item,bits}=targets[i];
+        const age=elapsed-(part.delay||0);
+        anchor.visible=mark.visible&&age<.32;
+        if(!anchor.visible)continue;
+        anchor.position.copy(mark.position);
+        anchor.rotation.y=s.yaw;
+        anchor.scale.setScalar(mark.scale.x);
+        const u=Math.max(0,age/.32),fade=1-u*u;
+        const drop=T.MathUtils.smoothstep(age,keys?-.19:cargo?-.36:-.49,0);
+        const motion=reduced ? .3:1;
+        if(keys){
+          const type=reduced?0:Math.sin(pi*T.MathUtils.clamp(wind*3-i,0,1));
+          item.position.y=(.8*motion+.16-.37*type)*(1-drop)+.24*Math.sin(pi*u)*motion;
+          item.scale.set(fade,fade*(1-.61*drop*(1-u)**6-.22*type),fade);
+          item.rotation.x=.19*(1-drop)*motion;
+        }else if(cargo){
+          item.position.y=(.18+motion*(.56+.35*Math.sin(pi*wind)))*(1-drop)+.38*u*u*motion;
+          item.rotation.z=.088*(1-drop)*Math.sin(2*pi*wind)*motion;
+          item.scale.setScalar(fade);
+        }else if(quake){
+          item.rotation.y=i*1.7;
+          item.scale.set(.67+.33*drop,(age<0 ? .11+.16*wind:fade)*(.35+.65*motion),.67+.33*drop);
+        }else{
+          const arc=(1-drop)*motion;
+          item.position.set((i-2)*.14*arc,.23*(1-drop)+arc*(1.22+.4*Math.sin(pi*drop)),-.48*arc);
+          item.rotation.z=arc*(i%2?-1:1);
+          item.scale.setScalar(Math.max(0,1-2*u));
+        }
+        bits.visible=age>=0&&!reduced;
+        if(bits.visible){
+          const radius=(.65+.57*u)*fade;
+          bits.scale.set(radius,(keys ? .29:.92)*fade,radius);
+          bits.position.y=(quake ? .48:keys ? .08:.21)*4*u*(1-u);
+        }
+      }
+    }
+    return {group,update};
+  }
+  // All missiles in one draw. Local +Z follows the real firing direction,
+  // so a tail stays behind its hit point even on an uphill or radial shot.
+  function volleyArt(n,color,count){
+    const group=new T.Group(),k=kit(),white=0xfffcef,ink=0x14224f;
+    group.name=({3:"bubble",4:"sun",5:"seed",10:"clock",14:"flare",17:"beam",20:"crescent"})[n];
+    const ball=(c,x,y,z,r,d=r)=>k.add(new T.SphereGeometry(r,r<.06?8:12,r<.06?5:8).scale(1,1,d/r),c,x,y,z);
+    const rim=(c,z,r,w)=>k.add(new T.TorusGeometry(r,w,5,20),c,0,0,z);
+    const tail=(c,x,y,z,r,len)=>k.add(new T.ConeGeometry(r,len,7).rotateX(-pi/2),c,x,y,z);
+    const gem=(c,x,y,z,w,d)=>k.add(new T.OctahedronGeometry(w).scale(1,1,d/w),c,x,y,z);
+    let spin=5;
+    if(n===3){
+      // A green glass pearl with two little bubbles caught in its wake.
+      ball(0x0b966e,0,0,0,.133);
+      ball(color,0,0,.027,.127);
+      rim(0xc2ff8d,.046,.121,.012);
+      ball(white,-.046,.055,.126,.032,.014);
+      ball(0xdaffb7,.002,.077,.122,.014);
+      ball(0x83ffcf,.082,-.041,-.147,.05);
+      ball(white,.096,-.026,-.107,.014);
+      ball(0x31dfdb,-.059,.039,-.222,.029);
+      spin=3;
+    }else if(n===4){
+      // Gold wheel with alternating solar rays and a hot white centre.
+      for(let i=0;i<12;i++){
+        const a=i*pi/6;
+        k.add(new T.ConeGeometry(.035,i%2?.065:.096,4).rotateZ(a),
+          i%2?0xff7914:color,-.123*Math.sin(a),.123*Math.cos(a),0);
+      }
+      ball(0xf55a23,0,0,0,.111,.069);
+      rim(color,.015,.101,.018);
+      ball(0xfff266,0,0,.039,.086,.068);
+      ball(white,0,0,.075,.055,.042);
+      tail(color,0,0,-.131,.063,.204);
+      spin=4;
+    }else if(n===5){
+      // Dark teardrop seed inside a red dart with striped rind fins.
+      for(let i=0;i<3;i++){
+        const a=i*2*pi/3,x=Math.sin(a),y=Math.cos(a);
+        for(const [c,r,w] of [[0x118055,.107,.033],[0x9eff66,.084,.038]]){
+          k.add(new T.BoxGeometry(w,.06,.147).rotateX(-.56).rotateZ(-a),c,r*x,r*y,-.102);
+        }
+      }
+      ball(color,0,0,0,.111,.132);
+      rim(0xfff6b7,-.04,.099,.013);
+      ball(ink,0,0,.09,.063,.079);
+      ball(white,-.019,.019,.16,.014);
+      spin=8;
+    }else if(n===10){
+      // The gold case tips gently as the little clock flies.
+      ball(ink,0,0,0,.139,.08);
+      rim(0xffb222,.026,.126,.019);
+      k.add(new T.CylinderGeometry(.116,.116,.017,24).rotateX(pi/2),0xecfcff,0,0,.078);
+      for(let i=0;i<12;i++){
+        const a=i*pi/6;
+        k.add(new T.BoxGeometry(.013,i%3?.015:.028,.009).rotateZ(a),0x1486c9,-.098*Math.sin(a),.098*Math.cos(a),.09);
+      }
+      k.box(ink,0,.035,.097,.016,.078,.01);
+      k.add(new T.BoxGeometry(.018,.071,.011).rotateZ(-2.12),ink,.025,-.015,.099);
+      ball(0xff6538,0,0,.107,.02);
+      k.box(0xffb222,0,.149,0,.052,.03,.045);
+      tail(color,0,0,-.149,.081,.22);
+    }else if(n===14){
+      ball(0xf33a19,0,0,0,.13);
+      ball(color,0,0,.058,.119,.088);
+      ball(0xffeb52,0,0,.105,.081,.058);
+      ball(white,0,0,.135,.049,.037);
+      tail(0xff6122,0,0,-.182,.11,.334);
+      for(let i=0;i<5;i++){
+        const a=i*2*pi/5;
+        tail(i%2?0xffb212:0xf33719,.087*Math.sin(a),.087*Math.cos(a),-.105,.057,.23+i*.032);
+      }
+      spin=10;
+    }else if(n===17){
+      gem(color,0,0,-.054,.126,.232);
+      gem(white,0,0,.042,.096,.162);
+      rim(0x33dfb5,-.034,.125,.015);
+      rim(0xf5ff91,-.116,.098,.009);
+      for(let i=-1;i<=1;i+=2)gem(0xdeff67,i*.102,0,-.16,.031,.151);
+      spin=7;
+    }else{
+      // A curved ruby blade with a pale cutting edge around a dark pearl.
+      const arc=new T.Shape();
+      arc.moveTo(.082,.143);
+      arc.bezierCurveTo(-.226,.23,-.226,-.23,.082,-.143);
+      arc.bezierCurveTo(-.079,-.097,-.079,.097,.082,.143);
+      const blade=new T.ExtrudeGeometry(arc,{depth:.044,curveSegments:12,bevelEnabled:false});
+      k.add(blade.clone().scale(1.06,1.06,1).translate(-.006,0,-.027),white,0,0,0);
+      k.add(blade.translate(0,0,-.019),color,0,0,0);
+      ball(0x5c093e,.052,0,0,.08);
+      gem(0xff164f,.052,0,.044,.065,.084);
+      gem(white,.052,0,.111,.021,.026);
+      tail(0xde105e,.052,0,-.141,.067,.22);
+      spin=6;
+    }
+    // Bake a soft highlight so even the darkest map keeps a clear outline.
+    const geometry=k.bake(),{normal,color:rgb}=geometry.attributes;
+    for(let i=0;i<rgb.count;i++){
+      const light=.74+.26*(.74*normal.getZ(i)+.57*normal.getY(i)-.35*normal.getX(i));
+      rgb.setXYZ(i,rgb.getX(i)*light,rgb.getY(i)*light,rgb.getZ(i)*light);
+    }
+    const batch=new T.InstancedMesh(geometry,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}),count);
+    const pose=new T.Object3D();
+    batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    batch.frustumCulled=false;batch.raycast=()=>{};batch.count=0;
+    group.userData.noCollider=batch.userData.noCollider=true;
+    geometry.addEventListener("dispose",()=>batch.dispose());
+    // Short chevrons point along the *locked* line of each upcoming shot.
+    // Clip them against the exact same cover distance as the projectile.
+    const tip=kit();
+    for(const side of [-1,1]){
+      tip.add(new T.BoxGeometry(.067,.022,.18).rotateY(-side*.66),0xe92b47,side*.049,0,0);
+      tip.add(new T.BoxGeometry(.034,.025,.143).rotateY(-side*.66),white,side*.043,0,.018);
+    }
+    const cues=new T.InstancedMesh(tip.bake(),batch.material,count);
+    cues.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    cues.frustumCulled=false;
+    cues.geometry.addEventListener("dispose",()=>cues.dispose());
+    group.add(batch,cues);
+    function update(s,wind,elapsed,reduced){
+      let j=0,hints=0;
+      for(let i=0;i<count;i++){
+        const part=s.parts[i],{mesh,dir}=part;
+        if(!mesh.visible)continue;
+        const age=elapsed-(part.delay||0);
+        const phase=reduced?0:spin*(Math.min(age,0)*.3+Math.max(age,0));
+        const roll=n===10?.31*Math.sin(phase+i):phase+i*2.4;
+        pose.position.copy(mesh.position);
+        pose.rotation.set(-Math.atan2(dir.y,Math.hypot(dir.x,dir.z)),Math.atan2(dir.x,dir.z),roll,"YXZ");
+        pose.scale.setScalar(mesh.scale.x);
+        pose.updateMatrix();
+        batch.setMatrixAt(j++,pose.matrix);
+        if(age<0&&part.reach>1.05){
+          pose.position.copy(s.origin).addScaledVector(dir,.91);
+          pose.rotation.z=0;pose.scale.setScalar(1);pose.updateMatrix();
+          cues.setMatrixAt(hints++,pose.matrix);
+        }
+      }
+      cues.count=hints;cues.visible=hints>0;
+      if(hints)cues.instanceMatrix.needsUpdate=true;
+      batch.count=j;
+      if(j)batch.instanceMatrix.needsUpdate=true;
+    }
+    return {group,update};
+  }
+  // All radii here are fractions of the collision ring. Bake the themed
+  // rim once and scale it with that ring, including on slower devices.
+  function waveArt(n,color){
+    const group=new T.Group(),k=kit(),white=0xfffadd;
+    group.name=({1:"cotton",6:"chime",13:"voltage",18:"shadow"})[n];
+    const count=n===6?12:n===1?18:24;
+    for(let i=0;i<count;i++){
+      const a=2*pi*i/count,x=Math.sin(a),z=Math.cos(a);
+      function trim(g,c,r,h){k.add(g.rotateY(a),c,r*x,h,r*z)}
+      if(n===1){
+        // Scalloped tufts with a biscuit-coloured underside.
+        trim(new T.SphereGeometry(1,8,5).scale(.145,.091,.088),0xffbd73,.913,.048);
+        trim(new T.SphereGeometry(1,8,5).scale(.12,i%2?.123:.17,.064),white,.93,.092);
+        trim(new T.OctahedronGeometry(.034),0xffdb76,.954,i%2?.28:.35);
+      }else if(n===6){
+        const major=i%3===0;
+        trim(new T.BoxGeometry(.075,.04,.18),0x89352a,.885,.032);
+        trim(new T.BoxGeometry(.04,.05,.13),white,.886,.06);
+        trim(new T.OctahedronGeometry(.068).scale(1,major?3:1,.77),major?0xffc129:color,.94,.15);
+        if(major)trim(new T.TorusGeometry(.096,.017,5,12),white,.91,.22);
+      }else if(n===13){
+        // Jagged arcing electricity between blue crystal terminals.
+        trim(new T.OctahedronGeometry(.054).scale(.7,2,.8),0x4995ff,.94,.076);
+        const h=i%3===0?.36:.21;
+        trim(new T.BoxGeometry(.031,h,.022).rotateZ(.41),white,.93,h*.5);
+        trim(new T.BoxGeometry(.028,h*.63,.026).rotateZ(-.84),0x5bfcff,.93,h*.99);
+      }else{
+        trim(new T.ConeGeometry(.081,.36,5).rotateZ(-.91),0x532387,.92,.116);
+        trim(new T.ConeGeometry(.045,.32,5).rotateZ(-.91),0xeabaff,.952,.157);
+        if(i%3===0)trim(new T.OctahedronGeometry(.046).scale(1,2,1),0xff6eb6,.914,.35);
+      }
+    }
+    const rim=k.finish(group,false).children[0];
+    function update(s,wind,elapsed,reduced){
+      const ring=s.parts[0].mesh;
+      group.position.copy(ring.position);
+      const r=ring.scale.x,u=Math.max(0,elapsed/s.duration);
+      const beat=n===6?Math.floor(12*u)*pi/6:n===18?-3*u:n===1?u:1.6*u;
+      rim.rotation.y=s.yaw+(reduced?0:beat*(s.alt?-1:1));
+      const lift=reduced?.58:elapsed<0?.12+.48*wind:1+.22*Math.sin(u*pi*(n===6?4:7));
+      rim.scale.set(r,lift,r);
+    }
+    return {group,update};
+  }
+  // The telegraphed strip is the full checked route. Build a separate crest
+  // that rides the actual guardian. Local +Z runs towards the target.
+  function rushArt(n,color){
+    const group=new T.Group(),body=kit(),trail=kit(),road=kit(),white=0xfffbe8;
+    group.name=({7:"cloud",9:"magma",11:"jet",16:"comet",19:"frost"})[n];
+    for(const side of [-1,1]){
+      for(let i=0;i<5;i++){
+        const h=.15+i*.126,z=-.08-(i%3)*.11;
+        trail.add(new T.ConeGeometry(.036,.64+i*.14,5).rotateX(-pi/2),
+          i%2?white:color,side*(.33+.045*Math.sin(i)),h,z-.35);
+      }
+      for(let i=0;i<4;i++){
+        road.add(new T.BoxGeometry(.19,.015,.035).rotateY(side*.69),white,.076*side,0,(i+.44)/4);
+      }
+      if(n===7){
+        for(let i=0;i<5;i++){
+          const a=.86*i;
+          body.add(new T.SphereGeometry(.125-i*.011,9,6),i%2?0x92f9fa:white,
+            side*(.38+.144*Math.sin(a)),.1+.17*(1-Math.cos(a)),.32-.13*i);
+        }
+        body.add(new T.TorusGeometry(.185,.026,6,18,1.64*pi).rotateZ(side*.67),color,side*.41,.41,.22);
+      }else if(n===9){
+        const a=side*.53;
+        body.add(new T.CylinderGeometry(.31,.27,.12,6).rotateX(pi/2).rotateY(a),0x552633,side*.22,.34,.375);
+        body.add(new T.CylinderGeometry(.255,.255,.126,6).rotateX(pi/2).rotateY(a),color,side*.24,.34,.411);
+        body.add(new T.OctahedronGeometry(.118).scale(1,1.65,1),0xffeb78,side*.26,.34,.48);
+      }else if(n===11){
+        for(let i=0;i<3;i++){
+          const x=side*(.275+i*.087);
+          body.add(new T.ConeGeometry(.087,.72-i*.09,6).rotateX(-1.9),i===1?white:color,x,.46,-.45);
+          body.add(new T.TorusGeometry(.095,.019,6,12),white,x,.36,-.18);
+        }
+        body.add(new T.TorusGeometry(.27,.026,6,24),color,side*.31,.38,.31);
+      }else if(n===16){
+        for(let i=0;i<6;i++){
+          const a=i*.47;
+          body.add(new T.ConeGeometry(.09,.38+i*.074,5).rotateZ(-side*.59).rotateX(-.63),
+            i%2?0xff7325:0xffdf32,side*(.25+.18*Math.sin(a)),.03+i*.12,.19-.05*i);
+        }
+        body.add(new T.SphereGeometry(.131,9,6),white,side*.39,.45,.32);
+      }else{
+        // A pair of flying ice fans.
+        for(let i=-2;i<=2;i++){
+          const a=i*.42;
+          body.add(new T.OctahedronGeometry(.079).scale(.77,1,3.75).rotateX(-a),
+            i%2?white:color,side*.37,.38+.27*Math.sin(a),.21+.27*Math.cos(a));
+        }
+      }
+    }
+    const crest=body.finish(new T.Group(),false),wake=trail.finish(new T.Group(),false);
+    const arrows=road.finish(new T.Group(),false);
+    group.add(crest,wake,arrows);
+    function update(s,wind,elapsed,reduced,p){
+      const strip=s.parts[0].mesh;
+      group.position.copy(s.origin);
+      group.rotation.y=s.yaw;
+      const d=p.distanceTo(s.origin);
+      arrows.visible=elapsed<0;
+      arrows.position.y=.065;
+      arrows.scale.set(1,1,strip.scale.z);
+      crest.position.set(0,0,d);
+      const v=elapsed<0?.32+.66*wind:1;
+      crest.scale.set(v,v,v);
+      if(!reduced){
+        const t=elapsed<0?wind:1+elapsed*3;
+        crest.position.y=.033*Math.sin(9*t);
+        crest.rotation.z=.11*Math.sin(5*t);
+      }
+      wake.visible=!reduced&&d>.02;
+      wake.position.z=d;
+      wake.scale.z=Math.min(d*.68,1);
+    }
+    return {group,update};
+  }
+  function signature(n,{kind,color},count){
+    const art=kind==="wave"?waveArt(n,color):kind==="rush"?rushArt(n,color):
+      kind==="strike"?strikeArt(n,color,count):volleyArt(n,color,count);
+    art.group.traverse(o=>{
+      o.userData.noCollider=true;
+      o.raycast=()=>{};
+    });
+    return art;
+  }
   // One unlit batch per fight. Local +Z points down the attack lane. The
   // caller supplies the combat clock so freezing a cast freezes every trail.
-  function bossShow(color){
+  function bossShow(color,n){
     const group=new T.Group(),geo=new T.BufferGeometry();
     group.name="bossShow";group.visible=false;group.userData.noCollider=true;
-    const capacity=640; // Five 57-pair strips and fourteen sparks at peak.
+    const capacity=720; // Five 57-pair strips plus up to 14 eight-vertex sparks.
     const xyz=new T.BufferAttribute(new Float32Array(capacity*3),3);
     const rgba=new T.BufferAttribute(new Float32Array(capacity*4),4);
     const idx=new T.BufferAttribute(new Uint16Array(capacity*3),1);
@@ -3187,12 +3626,31 @@
       band(z,r+w,.012,hue,.75*strength,r+2*w,0,hue,0);
       band(z,r,.027,glint,.76*strength,r-.09,height,hue,0);
     }
-    // Alternating diamond-shaped embers lift off the rim on impact.
+    // Repeat the guardian's motif on the shared physical attacks. Keep
+    // these embers short-lived and anchored to the actual contact edge.
     function sparks(z,r,u,height,alpha){
       for(let i=0;i<sides;i+=4){
         const t=(u+.071*i)%1,dx=sine[i],dz=cosine[i];
         const x=dx*r,v=z+dz*r,y=.055+height*t;
         const w=(.022+.035*(1-t))*alpha;
+        if(n===2||n===8||n===12||n===15){
+          const width=w*1.42;
+          point(x+dz*width,y,v-dx*width,tint,alpha);
+          point(x-dz*width,y,v+dx*width,tint,alpha);
+          point(x+dz*width,y+.105,v-dx*width,white,alpha*(1-t));
+          point(x-dz*width,y+.105,v+dx*width,light,alpha*(1-t));
+          stitch();continue;
+        }
+        if(n===13||n===18||n===19||n===20){
+          const side=n===18||n===20?-1:1;
+          for(let j=0;j<4;j++){
+            const offset=side*(j%2?.075:-.045),h=y+j*.09;
+            point(x+dz*offset,h,v-dx*offset,white,alpha*(1-t));
+            point(x+dz*(offset+w*1.7),h,v-dx*(offset+w*1.7),tint,alpha*(1-t));
+            if(j)stitch();
+          }
+          continue;
+        }
         point(x,y-.05,v,tint,0);
         point(x+dz*w,y,v-dx*w,light,alpha*(1-t));
         point(x-dz*w,y,v+dx*w,white,alpha*(1-t));
@@ -3222,7 +3680,7 @@
       for(let side=-1;side<=1;side+=2){
         // Tapered blades spin about the same transverse axis as the roll.
         for(let i=0;i<=20;i++){
-          const f=i/20,a=4*pi*u-4.3*f+side*1.12;
+          const f=i/20,a=(3+n%4)*pi*u-(3.7+n%5*.3)*f+side*1.12;
           const y=Math.cos(a),v=Math.sin(a),x=side*(.32+.19*f);
           point(x,.52+y*.42,z+v*.42,white,1-f*f);
           point(x+side*.11*(1-f),.52+y*.59,z+v*.59,tint,1-f*f);
@@ -3237,7 +3695,7 @@
         }
       }
     }
-    function update(kind,phase,u,distance,radius,reduced){
+    function update(kind,phase,u,distance,radius,reduced,height){
       count=indices=0;
       const warn=phase==="warn",active=phase==="active",fade=1-u;
       if(kind==="roll"){
@@ -3251,6 +3709,10 @@
         band(distance,radius*.91,0,white,1,radius,0,red,1);
         band(distance,radius,0,ink,.92,radius+.09,0,red,0);
         band(distance,timer,.012,orange,1,timer+.047,.012,white,1);
+        if(active&&!reduced){
+          const lift=4*height*u*(1-u);
+          band(distance*u,.34,lift,white,.86,.54,lift+.08,tint,0);
+        }
       }else if(warn){
         wave(0,.55,.85,.19+.31*u,true);
         if(!reduced)sparks(0,.72-.17*u,u,.56,.76);
@@ -3267,5 +3729,5 @@
     }
     return {group,update};
   }
-  window.HomeRunArt = {kit, guardian, bossShow, heroGear, heroSuit, runnerFX, pickupModel, relicNames, relic, landmarkLight, openPassage, junction, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, jumpMark, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
+  window.HomeRunArt = {kit, guardian, signature, castPose, bossShow, heroGear, heroSuit, runnerFX, pickupModel, relicNames, relic, landmarkLight, openPassage, junction, clockFigure, pipePark, celebration, monarch, secretDeck, parcel, plinth, cabinet, ammo, blaster, fireHold, sightPose, firePose, waterBolt, star, goal, book, chest, arrow, jumpMark, pad, finishPad, platform, shuttle, challengeDeck, bridge, block, sign, checkpoint, folder, key, ruler, copier};
 })();

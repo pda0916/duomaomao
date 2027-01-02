@@ -2502,27 +2502,36 @@
     }
     // One reusable set of effect meshes per encounter. The shared pursuit
     // clock also stops wind-ups and projectiles while the clock pickup runs.
-    function makeSkill(b){
+    const reprise=[null,"柔棉巨浪","直排連敲","雙翼泡泡","日輪展翼","瓜籽掃射",
+      "鐘擺二拍","穿雲加速","巨箱重壓","熔岩蓄衝","時針連射","脈衝快攻",
+      "裂地雙翼","雷霆急浪","扇火齊放","十字砲擊","擂台二段","雙層星陣",
+      "暗影回音","疾風連步","弦月三連"];
+    // One encounter owns one reusable rig. All timings (including delayed
+    // hits) use the same pausable clock as the guardian.
+    function makeSkill(b,n){
       const {kind,power,color}=b.spec;
       const volley=kind==="orbit"||kind==="fan",rush=kind==="rush";
       const count=volley||kind==="strike"?power:1;
       const group=add(new THREE.Group(),0,0,0);
       group.visible=false;
-      const geo=volley?new THREE.IcosahedronGeometry(.103,1):
+      const geo=volley?null:
         rush?new THREE.PlaneGeometry(.87,1).rotateX(-Math.PI/2):
         new THREE.RingGeometry(.84,1,44).rotateX(-Math.PI/2);
-      const material=new THREE.MeshBasicMaterial({color,toneMapped:false,side:THREE.DoubleSide,
+      const material=volley?null:new THREE.MeshBasicMaterial({color,toneMapped:false,side:THREE.DoubleSide,
         transparent:true,depthWrite:false});
-      const warning=new THREE.MeshBasicMaterial({color:0xff4626,toneMapped:false,transparent:true,opacity:.27,depthWrite:false});
       const fill=kind==="strike"?new THREE.CircleGeometry(.86,30).rotateX(-Math.PI/2):null;
       const parts=[];
       for(let i=0;i<count;i++){
-        const mesh=new THREE.Mesh(geo,material);
-        if(fill)mesh.add(new THREE.Mesh(fill,warning));
+        const mesh=volley?new THREE.Group():new THREE.Mesh(geo,fill&&i?material.clone():material);
+        if(fill)mesh.add(new THREE.Mesh(fill,new THREE.MeshBasicMaterial({
+          color:0xff4626,toneMapped:false,transparent:true,opacity:.27,depthWrite:false})));
         group.add(mesh);
-        parts.push({mesh,dir:new THREE.Vector3(),reach:0});
+        const fillMesh=mesh.children[0];
+        parts.push({mesh,fillMesh,dir:new THREE.Vector3(),reach:0,delay:0});
       }
-      return {group,parts,material,volley,origin:new THREE.Vector3(),end:new THREE.Vector3()};
+      const art=HomeRunArt.signature(n,b.spec,count);
+      group.add(art.group);
+      return {group,parts,material,volley,art,origin:new THREE.Vector3(),end:new THREE.Vector3()};
     }
     function stopCast(b){
       if(b.skill)b.skill.group.visible=false;
@@ -2535,13 +2544,13 @@
       }
       delete $("runBonus").dataset.cast;
     }
-    // Each guardian opens with its own move, then mixes in three physical
-    // attacks. Different stages lead the combination with different moves.
+    // Alternate signature and physical attacks, preserving all three basic
+    // dodges. Rotate the opener so that standing still won't loop one pair.
     const combo=["leap","roll","pulse"];
     function opener(r,b,d){
       // Close a long gap with a roll, punish crowding with a ground wave.
       // Separate similar moves such as a rush and a roll.
-      const i=d>3.3?1:d<1.7?2:(r.number-1)%3;
+      const i=d>3.3?1:d<1.7?2:(r.number-1+(b.round||0))%3;
       if((i===2&&b.spec.kind==="wave")||(i===1&&b.spec.kind==="rush"))return 0;
       return i;
     }
@@ -2582,7 +2591,7 @@
       if(!b.active||b.skill?.group.visible||b.show?.group.visible||!b.hp||
          d>6.2||Math.abs(target.y-p.y)>.68||sheltered(r,target)||!exposed(p,target,true))return false;
       if(!b.show){
-        const fx=HomeRunArt.bossShow(b.spec.color);
+        const fx=HomeRunArt.bossShow(b.spec.color,r.number);
         fx.group.visible=false;
         r.root.add(fx.group);
         // Translate the rotating mesh about its tucked centre. The root
@@ -2632,7 +2641,7 @@
         if(s.kind==="pulse")combatSound("shield",p,.4,.74);
         tone(s.kind==="leap"?180:490,s.kind==="leap"?570:95,.31,"triangle",.13);
       }
-      s.update(s.kind,s.phase,phaseTime,s.distance,s.radius,r.reduced);
+      s.update(s.kind,s.phase,phaseTime,s.distance,s.radius,r.reduced,s.height);
       const vulnerable=!warn&&!s.hit&&!r.immunity&&!r.waiting&&!r.loss&&r.heroIndex!==3&&!sheltered(r,playerPos);
       const wind=warn?phaseTime:1-recover;
       let hit=false;
@@ -2673,7 +2682,7 @@
         // turn that same overlap into a second, unannounced contact hit.
         b.disengage=flat(p,playerPos)<.55;
         stopCast(b);
-        b.castAt=t+(b.turn===0?1.24:.59)-.013*r.number;
+        b.castAt=t+(b.turn===0?1.24:.72)-.013*r.number;
       }
     }
     function windUp(r,b,target,t){
@@ -2681,10 +2690,12 @@
       const d=flat(p,target);
       if(d<.6||d>(kind==="wave"||kind==="rush"?power:6.2)||
         Math.abs(p.y-target.y)>(kind==="wave"||kind==="rush"?.36:1.25)||!exposed(p,target,true))return;
-      const s=b.skill??=makeSkill(b);
+      const n=r.number,s=b.skill??=makeSkill(b,n);
+      const alt=(b.casts||0)%2===1;
+      s.alt=alt;
       s.origin.copy(p);
       s.start=t;
-      s.delay=r.number<6?1.16:.96;
+      s.delay=(n<6?1.16:.96)+(alt?.12:0);
       s.launch=t+s.delay;
       s.speed=2.45+.05*r.number;
       s.hit=s.fired=false;
@@ -2705,37 +2716,55 @@
         const strip=s.parts[0].mesh;
         strip.position.lerpVectors(p,s.end,.5);strip.position.y+=.044;
         strip.rotation.y=s.yaw;strip.scale.z=length;
-        s.duration=length/5.4;
+        s.duration=length/5.4+(alt?.17:0);
+        s.travel=0;
       }else if(kind==="wave"){
         const ring=s.parts[0].mesh;
         ring.position.copy(p);ring.position.y+=.08;
-        s.duration=power/s.speed;
+        s.duration=power/s.speed+(alt?.24:0);
+        s.lastRadius=.65;
       }else if(kind==="strike"){
         let valid=0;
-        for(const [i,{mesh}] of s.parts.entries()){
-          const side=(i-(count-1)/2)*1.07;
-          const x=target.x+dz*side,z=target.z-dx*side;
+        s.duration=.32;
+        for(const [i,part] of s.parts.entries()){
+          const {mesh}=part,k=i-(count-1)/2;
+          // First volley marks a broadside. The reprise types a line,
+          // drops a single larger container, splits a V or fires a cross.
+          const side=alt&&n===2?0:alt&&n===15&&Math.abs(k)===2?0:k*1.07;
+          const ahead=!alt?0:n===2?k*1.05:n===12?Math.abs(k)*.84:n===15&&Math.abs(k)===2?k*.55:0;
+          const x=target.x+dz*side+dx*ahead,z=target.z-dx*side+dz*ahead;
           const y=supportHeight(x,z,target.y+.08,true);
           mesh.position.set(x,y+.043,z);
-          mesh.visible=Math.abs(target.y-y)<1.25&&open(x,y,z,.12,.36)&&exposed(p,mesh.position,true);
-          if(mesh.visible)valid++;
-          mesh.scale.setScalar(count===1?1.22:.73);
+          part.valid=mesh.visible=Math.abs(target.y-y)<1.25&&!sheltered(r,mesh.position)&&
+            open(x,y,z,.12,.36)&&exposed(p,mesh.position,true);
+          part.delay=!alt?0:n===2?i*.22:Math.abs(k)*.235;
+          part.landed=false;
+          if(mesh.visible){valid++;s.duration=Math.max(s.duration,.32+part.delay)}
+          mesh.scale.setScalar(count===1?(alt?1.44:1.22):.73);
         }
         if(!valid)return;
-        s.duration=.32;
       }else{
         s.origin.y+=orbHeight;
+        s.duration=0;
         for(const [i,part] of s.parts.entries()){
-          const angle=s.yaw+(kind==="orbit"?2*Math.PI*i/count:(i-(count-1)/2)*.315);
+          const k=i-(count-1)/2;
+          // Aim once. On alternate volleys bubbles close in, seeds sweep
+          // across, fire splits, and radial projectiles leave in pairs.
+          const spread=alt?(n===3?.54:n===5?.26:.40):.315;
+          const angle=s.yaw+(kind==="orbit"?2*Math.PI*i/count:k*spread);
+          const pair=Math.min(i,count-i);
+          part.delay=!alt?0:n===3?(1-Math.abs(k))*.36:n===5?i*.13:n===14?Math.abs(k)*.16:
+            n===4?pair*.16:n===10?i*.086:n===17?(i%2)*.35:(pair%3)*.21;
           part.dir.set(Math.sin(angle),(target.y+BODY_CENTER-s.origin.y)/d,Math.cos(angle)).normalize();
           part.reach=coverLimit(s.origin,part.dir,6.5);
+          s.duration=Math.max(s.duration,part.delay+6.5/s.speed);
           part.mesh.visible=true;
         }
-        s.duration=6.5/s.speed;
       }
+      b.casts=(b.casts||0)+1;
       s.group.visible=true;
       if(b.spec.figure)b.attack++;
-      $("runBonus").dataset.cast=move+" · "+dodgeHints[kind];
+      $("runBonus").dataset.cast=(alt?reprise[n]:move)+" · "+dodgeHints[kind];
       tone(240,570,.28,"triangle",.12);
     }
     function cast(r,b,t,dt){
@@ -2746,40 +2775,62 @@
         s.fired=true;
         delete $("runBonus").dataset.cast;
         tone(370,85,.19,"triangle",.17);
-        if(kind==="strike")for(const {mesh} of s.parts){
-          if(mesh.visible)burst(mesh.position.clone(),[color,0xffffff],8,.9);
-        }
       }
       const amount=clamp(elapsed/s.duration,0,1);
-      s.material.color.setHex(charging&&!s.volley?0xff4d41:color);
-      s.material.opacity=kind==="rush"?.49:charging?.68+.29*wind:1;
+      if(s.material&&kind!=="strike"){
+        s.material.color.setHex(charging?0xff4d41:color);
+        s.material.opacity=kind==="rush"?.49:charging?.68+.29*wind:1;
+      }
       const canHit=!charging&&!s.hit&&!r.waiting&&!r.immunity&&!r.loss&&r.heroIndex!==3&&!sheltered(r,playerPos);
       let touched=false;
       if(kind==="wave"){
-        const radius=charging?.65+.35*wind:.65+(power-.65)*amount;
+        // A soft accelerating swell, clock beats, a lightning front or a
+        // lingering shadow. Monotonic progress keeps the rim dodgeable.
+        const progress=!s.alt?amount:r.number===1?amount*(.55+.45*amount):
+          r.number===6?amount-.049*Math.sin(amount*4*Math.PI):
+          r.number===13?amount*(1.52-.52*amount):amount+.09*Math.sin(amount*2*Math.PI);
+        const radius=charging?1-.35*wind:.65+(power-.65)*progress;
         s.parts[0].mesh.scale.setScalar(radius);
         const gap=flat(p,playerPos);
-        touched=canHit&&Math.abs(playerPos.y-p.y)<.25&&gap<radius+.11&&gap>radius*.84-.11&&exposed(p,playerPos,true);
+        touched=canHit&&Math.abs(playerPos.y-p.y)<.25&&gap<radius+.11&&gap>Math.min(s.lastRadius,radius*.84)-.11&&exposed(p,playerPos,true);
+        if(!charging)s.lastRadius=radius;
       }else if(kind==="rush"){
-        if(!charging)follow(r,b.obj,s.end,dt*5.4,true);
+        if(!charging){
+          const u=amount;
+          const progress=!s.alt?u:r.number===7?u*(.45+.55*u):r.number===9?u*u:
+            r.number===11?u*(1.55-.55*u):r.number===16?u+.10*Math.sin(2*Math.PI*u):u-.05*Math.sin(4*Math.PI*u);
+          const travel=progress*s.origin.distanceTo(s.end);
+          follow(r,b.obj,s.end,travel-s.travel,true);
+          s.travel=travel;
+        }
       }else if(kind==="strike"){
-        for(const {mesh} of s.parts){
+        for(const part of s.parts){
+          const {mesh}=part,age=elapsed-part.delay;
+          mesh.visible=part.valid&&age<.32;
           if(!mesh.visible)continue;
+          mesh.material.color.setHex(age<0?0xff4d41:color);
+          part.fillMesh.material.opacity=age<0?.18+.33*clamp(1+age/.42,0,1):.21;
+          if(age<0)continue;
+          if(!part.landed){
+            part.landed=true;
+            if(!r.reduced)burst(mesh.position.clone(),[color,0xffffff],8,.9);
+          }
           const h=mesh.position;
           if(canHit&&flat(h,playerPos)<mesh.scale.x&&Math.abs(h.y-playerPos.y)<.34&&
             exposed(p,playerPos,true))touched=true;
         }
       }else{
-        for(const {mesh,dir,reach} of s.parts){
-          const distance=charging?wind*.56:.56+elapsed*s.speed;
+        for(const {mesh,dir,reach,delay} of s.parts){
+          const age=elapsed-delay,distance=age<0?wind*.56:.56+age*s.speed;
           mesh.visible=distance<reach;
           if(!mesh.visible)continue;
           mesh.scale.setScalar(charging?.45+.55*wind:1);
           mesh.position.copy(s.origin).addScaledVector(dir,distance);
-          if(canHit&&flat(mesh.position,playerPos)<.255&&mesh.position.y>playerPos.y-.06&&
+          if(canHit&&age>=0&&flat(mesh.position,playerPos)<.255&&mesh.position.y>playerPos.y-.06&&
             mesh.position.y<playerPos.y+BODY_HEIGHT+.06)touched=true;
         }
       }
+      s.art.update(s,wind,elapsed,r.reduced,p);
       if(touched){s.hit=true;lose(r,p)}
       if(amount===1){
         stopCast(b);
@@ -2880,20 +2931,21 @@
       if(lane&&t>=b.castAt){
         delete $("runBonus").dataset.cast;
         b.castAt=t+.32;
-        if(!b.turn)windUp(r,b,target,t);
-        if(b.skill?.group.visible)b.turn=1;
+        if(b.turn%2===0)windUp(r,b,target,t);
+        if(b.skill?.group.visible)b.turn++;
         else{
-          const step=b.turn||1;
+          const step=Math.floor(b.turn/2)+1;
           if(step===1)b.opener=opener(r,b,flat(p,target));
           const kind=combo[(b.opener+step-1)%3];
           if(Math.abs(p.y-target.y)<.28&&
              (startShow(r,b,target,t,kind)||kind!=="pulse"&&startShow(r,b,target,t,"pulse"))){
-            b.turn=(step+1)%4;
+            b.turn=step*2%6;
+            if(!b.turn)b.round=(b.round||0)+1;
           }else if(b.turn){
             // Use the ranged move on high shelves rather than running
             // indefinitely into the edge of a different floor.
             windUp(r,b,target,t);
-            if(b.skill?.group.visible)b.turn=(step+1)%4;
+            if(b.skill?.group.visible)b.turn=step*2%6;
           }
         }
       }
@@ -2917,6 +2969,8 @@
           for(const glow of b.glow)glow.setHex(tint);
         }
       }else b.obj.userData.pose(t,wind,strike,clamp((b.flash-r.time)*9,0,1),r.reduced);
+      if(!show&&casting&&s.group.visible&&!r.reduced)
+        HomeRunArt.castPose(b.obj,r.number,s,t);
       b.marker.scale.setScalar(t<b.safeUntil?1.6:1+.08*Math.sin(6*t));
       if(show){
         b.marker.position.copy(p);
