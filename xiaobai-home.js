@@ -1,4 +1,4 @@
-// Solo progress lasts for this page. Nicknames and artwork are shared with the lobby.
+// The title and lobby share nickname-based progress and artwork.
 (() => {
   "use strict";
   const source = new URL(document.currentScript.src);
@@ -879,6 +879,17 @@
       return button;
     }
     const outfits = Array.from({length:6}, (_,i) => makeOutfit(i));
+    function syncNote(){
+      const name=runSoloData.name;
+      if(identity.hidden||home.hidden||!name||nameDraft()!==name)return;
+      const progress=runSoloData.progress(), pet=StarPet.artState, art=playerBook.artState;
+      const failed=art==="retry"||pet==="retry"||runSoloData.syncFailed;
+      const ready=art==="ready"&&pet==="ready"&&progress.synced;
+      $("xbNameNote").textContent=!navigator.onLine?"目前離線，連線後會自動同步。":
+        failed?"同步尚未完成，會自動重試。也可以再按一次儲存。":
+        ready?"✓ 已同步「"+name+"」・通關 "+progress.cleared+"/"+runSoloData.last+"・夥伴 "+(runSoloData.read().allies||[]).length+" 位":
+        "正在載入「"+name+"」的進度、夥伴和角色、寵物彩繪…";
+    }
     function refreshOutfits() {
       if (identity.hidden || home.hidden) return;
       $("xbEquipped").textContent = runHeroes.chosen ? "使用中・"+runHeroes.list[runHeroes.index].name : "選一位冒險夥伴";
@@ -887,11 +898,16 @@
         const done = i < 4 ? !!art : !isDefaultBattleArt(art);
         button.dataset.painted = done ? "yes" : "no";
         button.classList.toggle("xbChosen", runHeroes.chosen && i === runHeroes.index);
-        button.querySelector("small").textContent = done ? "已彩繪" : i < 4 ? "待彩繪" : "預設造型";
+        button.querySelector("small").textContent = done ? "已彩繪" : playerBook.loading(i) ? "載入中…" : i < 4 ? "待彩繪" : "預設造型";
         runStudio.preview(button,i,done ? art : null);
       });
     }
     document.addEventListener("runartchange", refreshOutfits);
+    document.addEventListener("profilesync",()=>{refreshOutfits();syncNote()});
+    document.addEventListener("runprogresschange",syncNote);
+    window.addEventListener("petartstatus",syncNote);
+    window.addEventListener("offline",syncNote);
+    window.addEventListener("online",syncNote);
     document.addEventListener("runherochange", refreshOutfits);
     $("xbProfile").onclick = () => {
       if (!available() || home.hidden) return;
@@ -905,6 +921,7 @@
       refresh();
       refreshOutfits();
       playerBook.refreshHeroArt();
+      syncNote();
       $("xbIdentityBack").focus({preventScroll:true});
     };
     $("xbIdentityBack").onclick = () => {
@@ -914,7 +931,11 @@
     $("xbIdentity").addEventListener("keydown", e => {
       if (e.key === "Escape" && !e.isComposing) $("xbIdentityBack").click();
     });
-    input.oninput = () => nameStatus("");
+    input.oninput = () => {
+      nameStatus("");
+      $("xbNameNote").textContent="按「儲存」載入這個暱稱的遊戲紀錄和彩繪。";
+      syncNote();
+    };
     $("xbNameForm").onsubmit = e => {
       e.preventDefault();
       const name = nameDraft();
@@ -925,12 +946,14 @@
       }
       input.value = name;
       input.blur();
+      const same=name===runSoloData.name;
       $("mpName").value = name;
       $("mpName").dispatchEvent(new Event("change",{bubbles:true}));
       refresh();
       refreshOutfits();
-      playerBook.refreshHeroArt();
-      nameStatus("✓ 已儲存暱稱");
+      if(same)playerBook.reload();
+      nameStatus("");
+      syncNote();
     };
     $("xbAvatar").onclick = () => $("xbPhotoFile").click();
     $("xbPhotoFile").onchange = e => {

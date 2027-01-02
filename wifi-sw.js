@@ -1,7 +1,7 @@
 "use strict";
 
 // 首頁自動準備。不同部署目錄和版本各自保存完整遊戲。
-const BUILD = "1219-544";
+const BUILD = "1219-545";
 const scope = self.registration.scope;
 const prefix = "duomaomao-wifi:" + scope + ":";
 const cacheName = prefix + BUILD;
@@ -33,7 +33,7 @@ const hashes = {
   "map-intro.js": "59b76a3209f85b9fc5de33af3361f91db644992951eb3ee65e1f86413d5774cd",
   "map-intro.css": "55ea6c6b615d4406400a8b93dba2901bc8ae4f7e158ae81bf96be4fc41592871",
   "xiaobai-home.css": "5259b2f5e2c1b02ab1d13b035e09e7b2b71bb90d920547fa2c743ab0c1d79f27",
-  "xiaobai-home.js": "c3b71865bbed79e84fa253b267255183a884c25879e16776d4c4cca5580aa20d",
+  "xiaobai-home.js": "b9ab52276f050177067374a50670ffb4c5a6c6c685d508c6b9ed0f87108aa62a",
   "assets/xiaobai-menu.webp": "34c25d54e5819e2f13acd770e1ae266f22cd31242936284666e08bda1015f549"
 };
 const urls = files.map(file => new URL(file.endsWith(".webp") ? file : file + "?v=" + BUILD, scope).href);

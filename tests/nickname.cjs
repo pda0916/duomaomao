@@ -27,7 +27,8 @@ const blank=async()=>{
 const choose=async i=>{
   await p.tap('#playChoices button:nth-child('+(i+1)+')')
   assert.equal(await p.getAttribute('#playChoices button:nth-child('+(i+1)+')','aria-pressed'),'true')
-  assert((await p.innerText('#playAbility')).includes(['收集','子彈','再跳','不扣命'][i]))
+  assert.equal(await p.innerText('#playChoices button:nth-child('+(i+1)+') small'),['吸星','無限子彈','永久翅膀','無敵'][i])
+  assert((await p.innerText('#playAbility')).includes(['收集','連射','飛行','不扣命'][i]))
 }
 await blank()
 assert(!await p.evaluate(()=>localStorage.getItem('hideSeekName')))

@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-544" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-545" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-544">
+<meta name="build-version" content="1219-545">
 <meta name="description" content="幫小白和寵物畫上新造型，從我家出發，沿路收星星、找鑰匙、挑戰魔王。20 關等你來闖！" />
 <meta property="og:type" content="video.other" />
 <meta property="og:locale" content="zh_TW" />
@@ -649,7 +649,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-544","GameAssets");
+      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-545","GameAssets");
       progress(0,GameAssets.essentialBytes,"check");
       if(!await GameAssets.prepareShell(progress)){problem(false);return}
       progress(GameAssets.essentialBytes,GameAssets.essentialBytes,"start");
@@ -664,7 +664,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-544").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-545").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1824,7 +1824,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>房間連線尚未就緒，請確認網路後重試。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-544</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-545</p>
 
       </section><input type="hidden" id="soloSize" value="3"></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖 <small id="mapTotal"></small></h2>
@@ -26153,7 +26153,7 @@ const runSoloData=(()=>{
   const session=new Map();
   const kinds=["snow","boo","bolt","drake"];
   const key=()=>"dm.campaign.1."+name;
-  let ownerId=0,version=0,dirty=false,synced=false,stamp=0,pending=null,timer;
+  let ownerId=0,version=0,dirty=false,synced=false,stamp=0,pending=null,timer,syncFailed=false;
   function hasAlly(kind){return !!read().allies?.includes(kind)}
   function recruit(kind){
     if(!kinds.includes(kind)||hasAlly(kind))return false;
@@ -26231,7 +26231,7 @@ const runSoloData=(()=>{
           continue;
         }
         if(remote.version<version||!restore(remote))throw Error("old campaign");
-        dirty=false;synced=true;
+        dirty=false;synced=true;syncFailed=false;
         cache();
         if(G.phase==="menu"){
           updateRunBadge();
@@ -26242,7 +26242,12 @@ const runSoloData=(()=>{
     })().catch(()=>{}).finally(()=>{
       if(owner===ownerId){
         pending=null;
-        if(dirty||!synced)schedule(30000);
+        if(dirty||!synced){
+          const retry=syncFailed?30000:5000;
+          syncFailed=true;
+          document.dispatchEvent(new Event("profilesync"));
+          schedule(retry);
+        }
       }
     });
     return pending;
@@ -26255,7 +26260,7 @@ const runSoloData=(()=>{
     const normalized=normalizeName(next);
     if(!ownerId||name!==normalized){
       ownerId++;name=normalized;
-      session.clear();version=stamp=0;dirty=synced=false;pending=null;
+      session.clear();version=stamp=0;dirty=synced=syncFailed=false;pending=null;
       if(name)try{
         const data=JSON.parse(localStorage.getItem(key()));
         if(restore(data))dirty=!!data.dirty;
@@ -26301,6 +26306,8 @@ const runSoloData=(()=>{
   function thumb(n){return stationMaps[courses[n][0]].thumb}
   return {courses,last,total,startingLives,read,save,continuation,progress,thumb,records,normalizeName,setName,suffix,legacy,
     tree,parents,treeRows,canPlay,exits,remember,hasAlly,recruit,ready,
+    reload(){synced=syncFailed=false;schedule(100)},
+    get syncFailed(){return syncFailed},
     homeRoutes,earnedRoutes,lockHint,OFFICE,RAIN,BOTH,get name(){return name}};
 })();
 // Both studios use the same palette, tool icons and locally drawn stickers.
@@ -26851,8 +26858,9 @@ window.StarPet=(()=>{
     queueArt(50);
     return true;
   }
-  let timer,flight=false,queued=false,artOwner="",artStatus="";
-  function report(text){
+  let timer,flight=false,queued=false,artOwner="",artStatus="",artState="";
+  function report(text,state="waiting"){
+    artState=state;
     artStatus=text;
     window.dispatchEvent(new Event("petartstatus"));
   }
@@ -26943,10 +26951,10 @@ window.StarPet=(()=>{
           commit();
         }
       });
-      if(current())report("寵物彩繪已依暱稱同步");
+      if(current())report("寵物彩繪已依暱稱同步","ready");
     }catch{
       if(!queued&&owner===runSoloData.name){
-        report("尚未同步，稍後自動重試");
+        report("尚未同步，稍後自動重試","retry");
         timer=setTimeout(syncArt,20000);
       }
     }finally{
@@ -27197,7 +27205,7 @@ window.StarPet=(()=>{
     container.visible=true;
   }
   function hide(){container.visible=false}
-  return {read,worn,equip,wear,art,paint,queueArt,get artStatus(){return artStatus},collect,frame,hide,reset,ping,reply,receive};
+  return {read,worn,equip,wear,art,paint,queueArt,get artStatus(){return artStatus},get artState(){return artState},collect,frame,hide,reset,ping,reply,receive};
 })();
 // Keep the preferred costume on this device, independent of stage progress.
 window.runHeroes=(()=>{
@@ -27370,9 +27378,14 @@ window.runStudio=(()=>{
     if(profile)profile.notice("準備畫筆…");else notice("準備畫筆…");
     let failed=false;
     try{
-      await Promise.all([!battle&&runScript("home-run-art",window.HomeRunArt),
+      await Promise.all([playerBook.waitForArt(index),!battle&&runScript("home-run-art",window.HomeRunArt),
         runScript("run-paint-model",window.createRunPaintModel),runScript("run-studio",window.openRunStudio)]);
       if(!allowed()||session!==id||runSoloData.name!==name)return;
+      if(next&&!profile&&!battle&&runHeroes.index===index&&playerBook.readHeroArt(index)){
+        opening=false;
+        next();
+        return;
+      }
       window.openRunStudio({index,name,next});
     }catch(error){
       console.error("Role editor",error);
@@ -27616,7 +27629,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-544";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-545";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -31777,8 +31790,8 @@ var mpLobbyActive=false;
 // 建立連線時只收房間公告，不在背景載入聊天、排行榜及玩家名單。
 var recordDirectory=false;
 var campaignRequests=0;
-function recordIdle(){return !document.hidden&&!G.multi&&mpLobbyActive&&G.phase==="menu"}
-function mpNeedsDirectory(){return campaignRequests>0||!!window.siegeConnecting||!!pcSession&&!pcSession.link||recordDirectory&&recordIdle()}
+function recordIdle(){return assetBoot.ready&&!document.hidden&&navigator.onLine&&!G.multi&&!pcSession?.prep&&G.phase==="menu"}
+function mpNeedsDirectory(){return campaignRequests>0||!!window.siegeConnecting||!!pcSession&&!pcSession.link}
 function mpSyncLobbyFeeds(){
   for(const ws of Object.values(mpDiscSockets)){
     if(ws?._mpReady&&ws.readyState===1)mpLobbySubscribe(ws);
@@ -31850,6 +31863,7 @@ function mpSetMenuHidden(hidden){
   }
   mpSyncLobbyActivity();
   if(!hidden){
+    if(recordDirectory)playerBook.sync();
     mpChatPublishPresence();
     if(mp.phase==="lobby"&&mp.roomCode){mpSyncMapInfo();renderMpPlayers()}
     else syncMapChips();
@@ -33021,7 +33035,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-544）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-545）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -33044,7 +33058,10 @@ const playerBook=(()=>{
     }catch{return ""}
     return secret;
   }
-  const active=op=>((op==="campaign"||op==="petArt")?campaignRequests>0:mpLobbyActive)&&!G.multi&&!pcSession?.prep&&pcDirectory&&Date.now()-pcDirectory.at<11000;
+  // The solo title has no lobby presence. Use the same short-lived private
+  // connection for all nickname data without joining chat or opening a room.
+  const namedOps=new Set(["campaign","petArt","heroArt","heroSave","stats"]);
+  const active=op=>(namedOps.has(op)?campaignRequests>0:mpLobbyActive)&&!G.multi&&!pcSession?.prep&&pcDirectory&&Date.now()-pcDirectory.at<11000;
   const campaign=(name,write)=>withDirectory(name,()=>request("campaign",name,write));
   const petArt=(name,work)=>withDirectory(name,()=>work(payload=>request("petArt",name,payload)));
   async function withDirectory(name,work){
@@ -33141,7 +33158,26 @@ const playerBook=(()=>{
   const heroes=[0,1,2,3,4,5],cachedHeroes=[],parts=["head","torso","armL","armR","legL","legR"];
   const heroKey=i=>"dm.heroArt.1."+i+"."+runSoloData.name;
   const artChanged=()=>document.dispatchEvent(new Event("runartchange"));
-  let lastArtRefresh=0;
+  let lastArtRefresh=0,retryTimer,artState="";
+  const checked=new Set();
+  function signal(state){
+    artState=state;
+    document.dispatchEvent(new Event("profilesync"));
+  }
+  function waitForArt(index){
+    if(!runSoloData.name||readHeroArt(index)||checked.has(index)||!recordIdle()||!recordDirectory||recordRetry)return;
+    const version=revision;
+    return new Promise(resolve=>{
+      const finish=()=>{
+        clearTimeout(timeout);document.removeEventListener("profilesync",check);resolve();
+      };
+      function check(){
+        if(version!==revision||checked.has(index)||artState!=="waiting")finish();
+      }
+      const timeout=setTimeout(finish,6000);
+      document.addEventListener("profilesync",check);
+    });
+  }
   function heroSlot(index){
     const raw=localStorage.getItem(heroKey(index));
     if(cachedHeroes[index]?.raw!==raw){
@@ -33171,31 +33207,36 @@ const playerBook=(()=>{
     artChanged();
   }
   function refreshHeroArt(){
-    if(!runSoloData.name||Date.now()-lastArtRefresh<2000)return;
-    lastArtRefresh=Date.now();
-    queue();
+    if(!runSoloData.name||syncing||Date.now()-lastArtRefresh<15000)return;
+    checked.clear();queue();
   }
-  async function syncHeroArt(version,name){
+  async function syncHeroArt(version,name,id){
     let nextRequest=0;
     for(const index of heroes){
-      if(version!==revision)return;
+      if(version!==revision||id!==generation)return;
       const item=heroSlot(index),upload=item?.pending;
+      // A local edit only needs its own upload. Resume interrupted transfers
+      // at the first unchecked slot, never re-send the whole wardrobe.
+      if(!upload&&checked.has(index))continue;
       // The room directory replenishes four profile requests per second.
       // Pace only multi-drawing transfers, never the first or a single save.
       const delay=nextRequest-performance.now();
       if(delay>0){
         await new Promise(resolve=>setTimeout(resolve,delay));
-        if(version!==revision)return;
+        if(version!==revision||id!==generation)return;
         if(heroSlot(index)!==item)continue;
       }
-      nextRequest=performance.now()+260;
+      nextRequest=performance.now()+365;
       const result=upload?await request("heroSave",name,{index,art:item.art}):await request("heroArt",name,{index});
-      if(version!==revision)return;
-      if(!upload&&(!result||item?.stamp===result.stamp))continue;
+      if(version!==revision||(!upload&&id!==generation))return;
+      if(!upload&&(!result||item?.stamp===result.stamp)){
+        checked.add(index);signal("waiting");continue;
+      }
       if(result.name!==name||result.index!==index||!result.stamp||!upload&&!validArt(index,result.art))throw Error("hero art");
       // Ignore an old response if the player painted again while in flight.
       if(heroSlot(index)!==item)continue;
       localStorage.setItem(heroKey(index),JSON.stringify({art:upload?item.art:result.art,stamp:result.stamp}));
+      checked.add(index);signal("waiting");
       if(!upload)artChanged();
     }
     return true;
@@ -33204,17 +33245,46 @@ const playerBook=(()=>{
     if(!runSoloData.name){status.textContent="請先在首頁設定暱稱";return}
     if(stats)statsWanted=true;
     generation++;recordRetry=0;recordDirectory=true;
+    clearTimeout(retryTimer);
+    signal("waiting");
     status.textContent="等待同步";
     // A finish event fires just before the result overlay. Defer until the round is idle.
     setTimeout(()=>{if(recordDirectory&&recordIdle()){mpSyncLobbyFeeds();sync()}},0);
   }
   async function syncRecords(){
-    if(!recordDirectory||syncing||!recordIdle()||!active()||Date.now()<recordRetry)return;
+    if(!recordDirectory||syncing||!recordIdle()||Date.now()<recordRetry)return;
     const version=revision,id=generation,name=runSoloData.name;
     if(!name)return;
     syncing=true;
+    signal("waiting");
     status.textContent="同步中…";
     try{
+      await withDirectory(name,async()=>{
+        if(id!==generation)return;
+        await transfer();
+      });
+      if(version===revision&&id===generation){
+        lastArtRefresh=Date.now();
+        recordDirectory=false;
+        status.textContent="對戰資料與彩繪已同步";
+        signal("ready");
+      }
+    }catch{
+      if(version===revision&&id===generation){
+        status.textContent="尚未同步，稍後自動重試";
+        if(statsWanted)$("myStats").textContent="暫時讀不到戰績。";
+        recordRetry=Date.now()+15000;
+        clearTimeout(retryTimer);
+        retryTimer=setTimeout(syncRecords,15100);
+        signal("retry");
+      }
+    }finally{
+      if(version===revision){
+        syncing=false;
+        if(id!==generation)syncRecords();
+      }
+    }
+    async function transfer(){
       const bind=name===legacy;
       if(statsWanted||bind){
         const summary=await request("stats",name,bind?true:undefined);
@@ -33227,26 +33297,22 @@ const playerBook=(()=>{
         showStats(summary);
         if(id===generation)statsWanted=false;
       }
-      await syncHeroArt(version,name);
-      if(version!==revision)return;
-      if(id===generation){
-        status.textContent="對戰資料與彩繪已同步";
-        recordDirectory=false;
-        mpSyncLobbyFeeds();
-      }
-    }catch{
-      if(version===revision&&id===generation){
-        status.textContent="尚未同步，稍後自動重試";
-        if(statsWanted)$("myStats").textContent="暫時讀不到戰績。";
-        recordRetry=Date.now()+30000;
-      }
-    }finally{
-      if(version===revision){
-        syncing=false;
-        if(id!==generation)syncRecords();
-      }
+      await syncHeroArt(version,name,id);
     }
   }
+  function resumeRecords(){
+    if(recordDirectory){
+      recordRetry=0;
+      syncRecords();
+    }
+  }
+  assetBoot.whenReady(()=>setTimeout(resumeRecords,0));
+  window.addEventListener("online",resumeRecords);
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden)return;
+    if(recordDirectory)resumeRecords();
+    else if(recordIdle())refreshHeroArt();
+  });
   function setName(name,force=false){
     if(!force&&localKey&&name===runSoloData.name)return;
     revision++;
@@ -33260,6 +33326,7 @@ const playerBook=(()=>{
     localKey="dm.outfits.1"+suffix;tokenKey="dm.profile.1"+suffix;linkedKey="dm.linked.1"+suffix;
     secret="";busy=refresh=syncing=statsWanted=recordDirectory=false;
     retryAt=recordRetry=lastArtRefresh=0;
+    checked.clear();clearTimeout(retryTimer);artState="";
     dirty=pending();
     $("recordName").textContent=name;
     $("myStats").replaceChildren();
@@ -33276,6 +33343,7 @@ const playerBook=(()=>{
     if(mpLobbyActive)onLobby();
   }
   function openRecords(){
+    if(Date.now()-lastArtRefresh>=15000)checked.clear();
     $("myBook").hidden=false;
     selectRankBoard();
     updateRunBadge();
@@ -33403,7 +33471,10 @@ const playerBook=(()=>{
     if(e.key===tokenKey&&e.newValue!==secret)setName(runSoloData.name,true);
     if(heroes.some(i=>e.key===heroKey(i)))artChanged();
   });
-  return {token,campaign,petArt,sync,toggle,onLobby,setName,openRecords,readSlots,readHeroArt,saveHeroArt,refreshHeroArt,
+  return {token,campaign,petArt,sync,toggle,onLobby,setName,openRecords,readSlots,readHeroArt,saveHeroArt,refreshHeroArt,waitForArt,
+    get artState(){return artState},
+    loading:i=>artState==="waiting"&&!checked.has(i)&&!readHeroArt(i)&&navigator.onLine,
+    reload(){runSoloData.reload();StarPet.queueArt();checked.clear();queue()},
     receive:(topic,data,ws)=>requests.get(topic)?.receive(data,ws)};
 })();
 
@@ -41642,17 +41713,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-544" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-544" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-544" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-544" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-544">
-<link data-boot-src="run-studio.css?v=1219-544">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-544" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-544" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-544" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-545" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-545" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-545" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-545" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-545">
+<link data-boot-src="run-studio.css?v=1219-545">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-545" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-545" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-545" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-544" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-545" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -41661,7 +41732,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-544";
+  var BUILD="1219-545";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

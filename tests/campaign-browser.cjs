@@ -12,7 +12,7 @@ const stock={lives:3,credit:0,score:40,ammo:5}
 
 // Keep the actual title screen open throughout. No visit to the room list,
 // records page or manual sync action should be needed for a saved nickname.
-async function phone(browser,broker,errors){
+async function phone(browser,broker,errors,initial=name){
   const {kty,x,y,crv}=testKey
   const lib=read('arena.js').replace(/const signingKey=.*?;/,'const signingKey='+JSON.stringify({kty,x,y,crv})+';')
     .replace('duomaomao/pda0916/pc1/',namespace)
@@ -44,7 +44,7 @@ async function phone(browser,broker,errors){
     window.NoGpu=class{constructor(){this.domElement=document.createElement('canvas');this.shadowMap={}}setPixelRatio(){}setSize(){}render(){}}
     if(!localStorage.getItem('hideSeekName'))localStorage.setItem('hideSeekName',name)
     localStorage.setItem('homeRun.hero.'+name,'0')
-  },{broker,name})
+  },{broker,name:initial})
   await p.goto('https://localhost/',{timeout:45000})
   return p
 }
@@ -97,15 +97,66 @@ async function run(){
     assert.equal(stored(name).focus,4)
     assert.equal(stored(name).records[1].stars,22)
     assert.deepEqual(stored(name).allies,['snow'])
-    const second=await phone(browser,broker,errors)
+    const paint=await first.evaluate(()=>{
+      const drawings=Array.from({length:6},(_,i)=>Object.fromEntries(
+        ['head','torso','armL','armR','legL','legR'].map(k=>[k,'#00ff00@aa00d'+i])))
+      // Exercise a drawing that spans several relay packets.
+      const canvas=document.createElement('canvas')
+      canvas.width=canvas.height=256
+      const ctx=canvas.getContext('2d'),img=ctx.createImageData(256,256)
+      for(let i=0;i<img.data.length;i+=4){
+        img.data[i]=img.data[i+1]=img.data[i+2]=(i*313^(i>>7)*4521)&255
+        img.data[i+3]=255
+      }
+      ctx.putImageData(img,0,0)
+      const jpg=canvas.toDataURL('image/jpeg',.89)
+      drawings[0].head=drawings[0].torso=drawings[0].armL=jpg
+      drawings[3].hat=true
+      drawings.forEach((art,i)=>playerBook.saveHeroArt(i,art))
+      return drawings
+    })
+    assert(JSON.stringify(paint[0]).length>88000)
+    const all=p=>p.evaluate(()=>Array.from({length:6},(_,i)=>playerBook.readHeroArt(i)))
+    const artReady=p=>wait(p,()=>playerBook.artState==='ready')
+    await artReady(first)
+    assert(await first.evaluate(()=>!mpLobbyActive&&!mp.roomCode))
+    const second=await phone(browser,broker,errors,other)
+    await check(second,other,false)
+    await second.tap('#xbProfile')
+    const rename=async nick=>{
+      await second.fill('#xbName',nick)
+      await second.tap('#xbSaveName')
+    }
+    await rename(name)
+    await second.evaluate(()=>playerBook.waitForArt(0))
+    assert((await all(second))[0]?.head===paint[0].head)
+    await wait(second,()=>document.querySelector('#xbNameNote').textContent.includes('已同步'))
+    assert.deepEqual(await all(second),paint)
+    assert.equal(await second.locator('#xbHeroes [data-painted=yes],#xbTeams [data-painted=yes]').count(),6)
+    assert(await second.evaluate(()=>!mpLobbyActive&&!mp.roomCode))
+    await rename(other)
+    await rename(name)
+    await artReady(second)
+    assert.deepEqual(await all(second),paint)
+    await second.tap('#xbIdentityBack')
+    console.log('PASS title only, six drawings, nickname submit and rapid switch')
     assert.notEqual(first.context(),second.context())
     await check(second,name,true)
     assert.notEqual(await first.evaluate(()=>playerBook.token()),await second.evaluate(()=>playerBook.token()))
+    const changed={...paint[2],head:'#abcdfe@666666'}
+    await first.evaluate(art=>playerBook.saveHeroArt(2,art),changed)
+    await artReady(first)
+    await second.tap('#xbProfile')
+    await rename(name)
+    await artReady(second)
+    assert.deepEqual((await all(second))[2],changed)
     await second.reload({timeout:45000})
     await check(second,name,true)
     await second.evaluate(nick=>playerBook.setName(nick),other)
     await check(second,other,false)
     assert.equal(stored(other),undefined)
+    await artReady(second)
+    assert.deepEqual(await all(second),Array(6).fill(null))
     await second.evaluate(nick=>playerBook.setName(nick),name)
     await check(second,name,true)
     // One device advances to the route choice while a stale offline copy gets
