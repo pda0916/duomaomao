@@ -124,6 +124,7 @@ function namedRecords(db,serializeArt){
   db.exec('BEGIN IMMEDIATE')
   try{
     db.exec('CREATE TABLE IF NOT EXISTS named_progress(name TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID')
+    db.exec('CREATE TABLE IF NOT EXISTS named_settings(name TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID')
     db.exec('CREATE TABLE IF NOT EXISTS named_campaign(name TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID')
     db.exec('CREATE TABLE IF NOT EXISTS named_trails(name TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID')
     // Shared adventure and battle drawings are neither private hide-and-seek outfits
@@ -141,6 +142,41 @@ function namedRecords(db,serializeArt){
     db.exec('COMMIT')
   }catch(error){db.exec('ROLLBACK');throw error}
   const get=db.prepare('SELECT data FROM named_progress WHERE name=?')
+  // Each field carries its own revision. Old installations may fill gaps,
+  // but a stale cache cannot roll back another device's choices.
+  const getSettings=db.prepare('SELECT data FROM named_settings WHERE name=?')
+  const putSettings=db.prepare('INSERT OR REPLACE INTO named_settings VALUES(?,?)')
+  const options={
+    hero:v=>bounded(v,3), petLook:v=>v===null||bounded(v,6), petOff:v=>typeof v==='boolean',
+    style:v=>['U','X'].includes(v), moveStyle:v=>['classic','strafe','turn'].includes(v),
+    joy:v=>bounded(v,135)&&v>=70, key:v=>bounded(v,125)&&v>=80,
+    sensitivity:v=>bounded(v,180)&&v>=40, listen:v=>['phone','phones'].includes(v),
+    map:v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(v)
+  }
+  options.battleMap=options.map
+  for(const k of ['assist','autoFire','runVoice'])options[k]=v=>typeof v==='boolean'
+  for(const k of ['music','motionVolume','battleVolume','ambientVolume'])options[k]=v=>bounded(v,100)
+  for(const k of ['detail','arenaDetail'])options[k]=v=>['low','medium','high'].includes(v)
+  function settings(name,edit){
+    const row=getSettings.get(name)
+    const data=row?JSON.parse(row.data):{values:{},versions:{}}
+    const conflicts=[]
+    if(edit!==undefined){
+      if(!plain(edit)||!plain(edit.patch)||!plain(edit.base))return null
+      let changed=false
+      for(const [k,v] of Object.entries(edit.patch)){
+        if(!Object.hasOwn(options,k)||!options[k](v)||!bounded(edit.base[k],Number.MAX_SAFE_INTEGER))return null
+        const ver=data.versions[k]||0
+        if(data.values[k]===v)continue
+        if(edit.base[k]!==ver){conflicts.push(k);continue}
+        data.values[k]=v
+        data.versions[k]=ver+1
+        changed=true
+      }
+      if(changed)putSettings.run(name,JSON.stringify(data))
+    }
+    return {name,...data,conflicts,heroStamps:Object.fromEntries(stamps.all(name).map(r=>[r.hero,r.stamp]))}
+  }
   const getCampaign=db.prepare('SELECT data FROM named_campaign WHERE name=?')
   const insertCampaign=db.prepare('INSERT OR IGNORE INTO named_campaign VALUES(?,?)')
   const replaceCampaign=db.prepare('UPDATE named_campaign SET data=? WHERE name=? AND data=?')
@@ -335,6 +371,7 @@ function namedRecords(db,serializeArt){
       const name=nickname(slot)
       if(!name)return null
       if(op==='campaign')return campaign(name,art)
+      if(op==='settings')return settings(name,art)
       if(op==='petArt')return petRequest(name,art)
       if(op==='progress'){
         const result={name,epoch:progressEpoch,progress:progress(name,art)}

@@ -91,6 +91,26 @@ async function test(){
   prev.exec('DROP TABLE legacy_totals; DROP TABLE named_totals; DROP TABLE named_progress; DROP TABLE named_trails')
   prev.close()
   db=openVisits(file)
+  const settings=(token,nick,patch,base)=>db.profile(token,'settings',nick,patch&&{patch,base})
+  const edit={hero:3,petLook:0,petOff:false,moveStyle:'turn',music:0,autoFire:false}
+  const fresh=Object.fromEntries(Object.keys(edit).map(k=>[k,0]))
+  const saved=settings(original,name,edit,fresh)
+  assert.deepEqual(saved.values,edit)
+  db.close()
+  db=openVisits(file)
+  assert.deepEqual(settings(guest,name),saved)
+  assert.deepEqual(settings(guest,'另一位').values,{})
+  const upgrade=settings(guest,name,{hero:1,petLook:null},saved.versions)
+  assert.equal(upgrade.values.hero,1)
+  const delayed=settings(original,name,{hero:0,petOff:true},saved.versions)
+  assert.deepEqual(delayed.conflicts,['hero'])
+  assert.deepEqual(delayed.values,{...edit,hero:1,petOff:true,petLook:null})
+  for(const patch of [{hero:4},{petLook:7},{music:101},{joy:0},{moveStyle:'bad'},{token:original},{map:'../private'},{key:110,style:'z'}]){
+    assert.equal(settings(original,name,patch,Object.fromEntries(Object.keys(patch).map(k=>[k,0]))),null)
+  }
+  assert.deepEqual(settings(original,name).values,delayed.values)
+  assert(!JSON.stringify(db.named.snapshot()).includes('moveStyle'))
+  console.log('PASS nickname settings survive restart, stale edits, invalid data and name isolation')
   const stats=(token,nick,adopt)=>db.profile(token,'stats',nick,adopt)
   const epoch='tree1'
   const sync=(token,nick,value)=>db.profile(token,'progress',nick,value&&{_epoch:epoch,...value})

@@ -177,7 +177,7 @@ async function run(){
     const [chooser]=await Promise.all([p.waitForEvent('filechooser'),p.tap('#xbAvatar')])
     await chooser.setFiles(path.join(root,'assets/xiaobai-menu.webp'))
     await show('#xbAvatar img')
-    assert(await p.evaluate(()=>myAvatar.startsWith('data:image/jpeg')&&myAvatar===localStorage.getItem('hideSeekAvatar')))
+    assert(await p.evaluate(()=>myAvatar.startsWith('data:image/jpeg')&&myAvatar===localStorage.getItem('dm.avatar.1.小白')))
     await p.tap('#xbRemovePhoto')
     assert(await p.isHidden('#xbAvatar img'))
     assert.equal(await p.locator('#xbIdentity [data-xb-hero]').count(),4)

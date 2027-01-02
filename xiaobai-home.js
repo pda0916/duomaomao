@@ -121,7 +121,8 @@
             <div><input id="xbName" maxlength="12" type="text" placeholder="輸入暱稱" autocomplete="off" enterkeyhint="done" aria-describedby="xbNameNote">
             <button id="xbSaveName" type="submit">儲存</button></div>
           </div>
-          <p id="xbNameNote"></p>
+          <p id="xbNameNote" role="status"></p>
+          <p>同名玩家能讀寫同一份紀錄，請用不重複的暱稱。</p>
           <p id="xbNameStatus" role="status"></p>
         </form>
         <section class="xbStickPanel" aria-labelledby="xbStickTitle">
@@ -887,8 +888,8 @@
       const ready=art==="ready"&&pet==="ready"&&progress.synced;
       $("xbNameNote").textContent=!navigator.onLine?"目前離線，連線後會自動同步。":
         failed?"同步尚未完成，會自動重試。也可以再按一次儲存。":
-        ready?"✓ 已同步「"+name+"」・通關 "+progress.cleared+"/"+runSoloData.last+"・夥伴 "+(runSoloData.read().allies||[]).length+" 位":
-        "正在載入「"+name+"」的進度、夥伴和角色、寵物彩繪…";
+        ready?"✓ 已同步「"+name+"」・通關 "+progress.cleared+"/"+runSoloData.last+"・夥伴 "+(runSoloData.read().allies||[]).length+" 位・彩繪與設定已同步":
+        "正在載入「"+name+"」的進度、夥伴、角色、寵物與設定…";
     }
     function refreshOutfits() {
       if (identity.hidden || home.hidden) return;
@@ -912,7 +913,7 @@
     $("xbProfile").onclick = () => {
       if (!available() || home.hidden) return;
       input.value = runSoloData.name;
-      $("xbNameNote").textContent = formerNameHint() || "進度、夥伴和彩繪跟著暱稱儲存，換回原名就能接續。";
+      $("xbNameNote").textContent = formerNameHint() || "儲存暱稱後，會載入進度、夥伴、選角、彩繪與設定。";
       nameStatus("");
       profile.notice("");
       frame.hidden = true;

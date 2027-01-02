@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-545" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-546" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-545">
+<meta name="build-version" content="1219-546">
 <meta name="description" content="幫小白和寵物畫上新造型，從我家出發，沿路收星星、找鑰匙、挑戰魔王。20 關等你來闖！" />
 <meta property="og:type" content="video.other" />
 <meta property="og:locale" content="zh_TW" />
@@ -649,7 +649,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-545","GameAssets");
+      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-546","GameAssets");
       progress(0,GameAssets.essentialBytes,"check");
       if(!await GameAssets.prepareShell(progress)){problem(false);return}
       progress(GameAssets.essentialBytes,GameAssets.essentialBytes,"start");
@@ -664,7 +664,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-545").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-546").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1824,7 +1824,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>房間連線尚未就緒，請確認網路後重試。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-545</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-546</p>
 
       </section><input type="hidden" id="soloSize" value="3"></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖 <small id="mapTotal"></small></h2>
@@ -26995,6 +26995,7 @@ window.StarPet=(()=>{
     ensure();
     if(!name)return;
     equipped=!!on;
+    nicknameSettings?.change({petOff:!equipped});
     try{if(on)localStorage.removeItem(key());else localStorage.setItem(key(),"1")}catch{}
     changed();
   }
@@ -27002,6 +27003,7 @@ window.StarPet=(()=>{
     ensure();
     if(!name||!valid(i)||i>stage)return;
     preferred=i===stage?null:i;
+    nicknameSettings?.change({petLook:preferred});
     try{
       if(preferred===null)localStorage.removeItem(lookKey());
       else localStorage.setItem(lookKey(),String(preferred));
@@ -27249,11 +27251,12 @@ window.runHeroes=(()=>{
     });
     cards.append(button);return button;
   });
-  function select(i){
+  function select(i,restoring=false){
     if(!Number.isInteger(i)||!list[i])return;
     index=i;
     chosen=!!runSoloData.name;
     if(chosen)try{localStorage.setItem(key,String(i))}catch{}
+    if(chosen&&!restoring)nicknameSettings?.change({hero:i});
     render();
     document.dispatchEvent(new Event("runherochange"));
   }
@@ -27629,7 +27632,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-545";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-546";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -30484,6 +30487,7 @@ function selectMap(id){
     else applySelectedMap();
   }
   persistMaps();
+  nicknameSettings?.change({map:sharedMapId});
   renderMapChips();
   var um=selectedUserMap();
   if(typeof mp!=="undefined"&&mp.roomCode){
@@ -30561,6 +30565,7 @@ function pickCatalogMap(id){
     renderMapChips();showToast("每局隨機抽選地圖");
   }else if(battle){
     rememberSoloBattle(id);
+    nicknameSettings?.change({battleMap:id});
     renderMapChips();
   }else selectMap(id);
   if(document.querySelector(".homeGrid").dataset.view==="2")runTab(0);
@@ -31045,8 +31050,16 @@ const playProfile=(()=>{
 function requirePlayName(next,choose=true){return playProfile.request(next,choose)}
 /* 大頭照：暱稱旁圓圈拍照/上傳，裁正方形壓成小圖存本機，
    顯示在首頁、遊戲上方圖示與名單，多人同步小圖給其他玩家 */
-var myAvatar="";
-try{ var _av=localStorage.getItem("hideSeekAvatar")||""; if(mpValidAvatar(_av)) myAvatar=_av; }catch(e){}
+var myAvatar="",avatarOwner=savedNickname();
+function localAvatarKey(name){return "dm.avatar.1."+name}
+try{
+  const legacy=localStorage.getItem("hideSeekAvatar");
+  if(mpValidAvatar(legacy)&&!localStorage.getItem(localAvatarKey(avatarOwner)))
+    localStorage.setItem(localAvatarKey(avatarOwner),legacy);
+  localStorage.removeItem("hideSeekAvatar");
+  const saved=localStorage.getItem(localAvatarKey(avatarOwner));
+  if(mpValidAvatar(saved))myAvatar=saved;
+}catch{}
 function mpValidAvatar(a){
   return typeof a==="string"&&a.length<=40000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a);
 }
@@ -31059,7 +31072,10 @@ function mpRenderMyAvatar(){
 }
 function mpSetAvatar(a){
   myAvatar=mpValidAvatar(a)?a:"";
-  try{ if(myAvatar) localStorage.setItem("hideSeekAvatar",myAvatar); else localStorage.removeItem("hideSeekAvatar"); }catch(e){}
+  try{
+    const key=localAvatarKey(avatarOwner);
+    if(myAvatar)localStorage.setItem(key,myAvatar);else localStorage.removeItem(key);
+  }catch{}
   mpRenderMyAvatar();
   refreshChatPortrait(mpChatId,myAvatar||null);
   onlineRendered="";onlineRender();
@@ -31074,9 +31090,10 @@ function mpSetAvatar(a){
 }
 function mpAvatarFromFile(file,report=mpStatus){
   if(!file) return;
-  var url=URL.createObjectURL(file), img=new Image();
+  var url=URL.createObjectURL(file), img=new Image(),owner=avatarOwner;
   img.onload=function(){
     URL.revokeObjectURL(url);
+    if(owner!==avatarOwner)return;
     var side=Math.min(img.naturalWidth,img.naturalHeight);
     if(!side){ report("這張照片讀不到，請換一張試試。",true); return; }
     var sx=(img.naturalWidth-side)/2, sy=(img.naturalHeight-side)/2;
@@ -33035,7 +33052,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-545）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-546）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -33060,7 +33077,7 @@ const playerBook=(()=>{
   }
   // The solo title has no lobby presence. Use the same short-lived private
   // connection for all nickname data without joining chat or opening a room.
-  const namedOps=new Set(["campaign","petArt","heroArt","heroSave","stats"]);
+  const namedOps=new Set(["campaign","petArt","heroArt","heroSave","stats","settings"]);
   const active=op=>(namedOps.has(op)?campaignRequests>0:mpLobbyActive)&&!G.multi&&!pcSession?.prep&&pcDirectory&&Date.now()-pcDirectory.at<11000;
   const campaign=(name,write)=>withDirectory(name,()=>request("campaign",name,write));
   const petArt=(name,work)=>withDirectory(name,()=>work(payload=>request("petArt",name,payload)));
@@ -33266,7 +33283,7 @@ const playerBook=(()=>{
       if(version===revision&&id===generation){
         lastArtRefresh=Date.now();
         recordDirectory=false;
-        status.textContent="對戰資料與彩繪已同步";
+        status.textContent="對戰資料、彩繪與設定已同步";
         signal("ready");
       }
     }catch{
@@ -33285,6 +33302,13 @@ const playerBook=(()=>{
       }
     }
     async function transfer(){
+      const stamps=await nicknameSettings.sync(name,edit=>request("settings",name,edit));
+      if(version!==revision||id!==generation)return;
+      if(stamps)for(const i of heroes){
+        const item=heroSlot(i);
+        if(!item?.pending&&(!item&&!stamps[i]||item?.stamp&&item.stamp===stamps[i]))checked.add(i);
+        else checked.delete(i);
+      }
       const bind=name===legacy;
       if(statsWanted||bind){
         const summary=await request("stats",name,bind?true:undefined);
@@ -33322,6 +33346,13 @@ const playerBook=(()=>{
     }
     runSoloData.setName(name);
     runHeroes.refresh();
+    if(avatarOwner!==name){
+      avatarOwner=name;
+      let saved="";
+      try{saved=localStorage.getItem(localAvatarKey(name))||""}catch{}
+      mpSetAvatar(saved);
+    }
+    nicknameSettings?.switchTo();
     const suffix=runSoloData.suffix();
     localKey="dm.outfits.1"+suffix;tokenKey="dm.profile.1"+suffix;linkedKey="dm.linked.1"+suffix;
     secret="";busy=refresh=syncing=statsWanted=recordDirectory=false;
@@ -33471,7 +33502,7 @@ const playerBook=(()=>{
     if(e.key===tokenKey&&e.newValue!==secret)setName(runSoloData.name,true);
     if(heroes.some(i=>e.key===heroKey(i)))artChanged();
   });
-  return {token,campaign,petArt,sync,toggle,onLobby,setName,openRecords,readSlots,readHeroArt,saveHeroArt,refreshHeroArt,waitForArt,
+  return {token,campaign,petArt,sync,queueSettings:queue,toggle,onLobby,setName,openRecords,readSlots,readHeroArt,saveHeroArt,refreshHeroArt,waitForArt,
     get artState(){return artState},
     loading:i=>artState==="waiting"&&!checked.has(i)&&!readHeroArt(i)&&navigator.onLine,
     reload(){runSoloData.reload();StarPet.queueArt();checked.clear();queue()},
@@ -40745,7 +40776,7 @@ window.MoveStyle={
   set(style){
     if(!moveStyles.includes(style))return;
     prefs.moveStyle=style;
-    saveControls();
+    saveControls("moveStyle");
     window.dispatchEvent(new Event("movestylechange"));
   }
 };
@@ -40756,7 +40787,8 @@ function runVoiceEnabled(){return prefs.runVoice!==false}
 function notifyRunVoice(){
   window.dispatchEvent(new CustomEvent("runvoicechange",{detail:soundOn&&runVoiceEnabled()}));
 }
-function saveControls(){
+function saveControls(edited){
+  if(typeof edited==="string")nicknameSettings?.change({[edited]:prefs[edited]});
   var joy=prefs.joy/100,key=prefs.key/100,style=document.documentElement.style;
   var narrow=innerHeight<=480;
   var width=innerWidth-34,joyW=(joyEl.offsetWidth||parseFloat(getComputedStyle(joyEl).width)||148)*joy,keyW=((parseFloat(getComputedStyle($("btnJump")).width)||84)+104+10)*key;
@@ -40810,20 +40842,22 @@ function applyRenderBudget(crowded){
   if(renderer.shadowMap.enabled!==hadShadows)scene.traverse(function(m){if(m.material)m.material.needsUpdate=true;});
   fitCamera();
 }
-$("aimSensitivity").oninput=function(){prefs.sensitivity=+this.value;saveControls()};
-$("aimAssist").onchange=function(){prefs.assist=this.checked;saveControls();if(duel)updateAimGuide()};
-$("aimFire").onchange=function(){prefs.autoFire=this.checked;saveControls();if(duel)updateAimGuide()};
-$("listen").onchange=function(){prefs.listen=this.value;saveControls()};
+$("aimSensitivity").oninput=function(){prefs.sensitivity=+this.value;saveControls("sensitivity")};
+$("aimAssist").onchange=function(){prefs.assist=this.checked;saveControls("assist");if(duel)updateAimGuide()};
+$("aimFire").onchange=function(){prefs.autoFire=this.checked;saveControls("autoFire");if(duel)updateAimGuide()};
+$("listen").onchange=function(){prefs.listen=this.value;saveControls("listen")};
 for(const id of ["motionVolume","battleVolume","ambientVolume"]){
-  $(id).oninput=function(){prefs[id]=+this.value;saveControls()};
+  $(id).oninput=function(){prefs[id]=+this.value;saveControls(id)};
 }
-$("musicVolume").oninput=function(){prefs.music=+this.value;changeMusicVolume();saveControls()};
-$("runVoice").onchange=function(){prefs.runVoice=this.checked;saveControls();notifyRunVoice()};
-$("joySize").oninput=function(){prefs.joy=+this.value;saveControls();};
-$("keySize").oninput=function(){prefs.key=+this.value;saveControls();};
-$("detail").onchange=function(){prefs[detailKey()]=this.value;saveControls();quality();};
+$("musicVolume").oninput=function(){prefs.music=+this.value;changeMusicVolume();saveControls("music")};
+$("runVoice").onchange=function(){prefs.runVoice=this.checked;saveControls("runVoice");notifyRunVoice()};
+$("joySize").oninput=function(){prefs.joy=+this.value;saveControls("joy");};
+$("keySize").oninput=function(){prefs.key=+this.value;saveControls("key");};
+$("detail").onchange=function(){prefs[detailKey()]=this.value;saveControls(detailKey());quality();};
 $("resetPrefs").onclick=function(){
-  prefs=defaultPrefs();changeMusicVolume();saveControls();quality();notifyRunVoice();
+  prefs=defaultPrefs();
+  nicknameSettings?.change(Object.fromEntries(Object.entries(prefs).filter(([k])=>!k.endsWith("Version"))));
+  changeMusicVolume();saveControls();quality();notifyRunVoice();
   window.dispatchEvent(new Event("movestylechange"));
   $("netDebug").checked=false;mpShowNetwork();
 };
@@ -41085,7 +41119,7 @@ function setMove(n){   /* 五種姿勢，由左到右一排：站立/殭屍/趴�
 [0,1,2,3,4].forEach(function(n){ var b=$("poseBtn"+n); if(b) b.onclick=function(){ ensureAudio(); sfxPop(); setMove(n); if(paintMode&&paintFrontZoom)setPoseTray(false); }; });
 /* 姿勢列左邊 U版/X版：直接切換人物造型，保護色保留，多人靠狀態同步給朋友看 */
 ["U","X"].forEach(function(v){ var b=$("styleBtn"+v); if(b) b.onclick=function(){
-  ensureAudio(); sfxPop(); applyMyStyle(v);
+  ensureAudio(); sfxPop(); applyMyStyle(v);nicknameSettings?.change({style:myStyle});
   showToast("人物造型換成「"+v+"版」",1300);
   try{ if(mp&&mp.phase&&mp.phase!=="lobby"&&mp.phase!=="end")
     sendPlayerMotion(); }catch(e){}
@@ -41605,6 +41639,105 @@ function followView(dt){
 
 
 initMaps();
+// Only explicit edits become pending. A new browser never publishes its defaults.
+// Keep device credentials, private disguise slots and sessions out of this cache.
+var nicknameSettings=(()=>{
+  const controls=Object.keys(defaultPrefs()).filter(k=>!k.endsWith("Version"));
+  const key=name=>"dm.settings.1."+name;
+  let current=null,timer;
+  function persist(){
+    if(current?.name)try{localStorage.setItem(key(current.name),JSON.stringify(current))}catch{}
+  }
+  function change(fields){
+    if(!current?.name||current.name!==runSoloData.name)return;
+    Object.assign(current.pending,fields);
+    persist();
+    clearTimeout(timer);
+    timer=setTimeout(()=>playerBook.queueSettings(),180);
+  }
+  function apply(reset){
+    const {name,values,pending}=current,all={...values,...pending};
+    if(all.hero!==undefined&&(!runHeroes.chosen||runHeroes.index!==all.hero))runHeroes.select(all.hero,true);
+    let updatePet=false;
+    for(const [field,id,off] of [["petOff","off",true],["petLook","look",false]]){
+      if(!(field in all))continue;
+      const storage="dm.starPet."+id+"."+name,v=off?(all[field]?"1":null):all[field]===null?null:String(all[field]);
+      try{
+        if(localStorage.getItem(storage)===v)continue;
+        if(v===null)localStorage.removeItem(storage);else localStorage.setItem(storage,v);
+        updatePet=true;
+      }catch{}
+    }
+    if(updatePet)document.dispatchEvent(new Event("runprogresschange"));
+    if(reset||all.style&&myStyle!==all.style)applyMyStyle(all.style||"U");
+    const defaults=defaultPrefs();
+    let altered=false;
+    for(const k of controls){
+      const value=all[k]??(reset?defaults[k]:prefs[k]);
+      if(prefs[k]!==value){prefs[k]=value;altered=true}
+    }
+    if(altered){
+      saveControls();quality();changeMusicVolume();notifyRunVoice();
+      window.dispatchEvent(new Event("movestylechange"));
+    }
+    if(!mp.roomCode&&!pcSession&&(reset||all.map||all.battleMap)){
+      const hide=mapAllowed(all.map,false)?all.map:reset?"home":sharedMapId;
+      const battle=mapAllowed(all.battleMap,true)?all.battleMap:reset?hide:soloMapId;
+      if(sharedMapId!==hide||soloMapId!==battle){
+        if(sharedMapId!==hide)deferredSelection=hide;
+        sharedMapId=selectedMapId=hide;soloMapId=battle;
+        persistMaps();
+        try{localStorage.setItem("soloBattleMap",battle)}catch{}
+        renderMapChips();
+      }
+    }
+  }
+  function switchTo(){
+    const name=runSoloData.name,first=!current;
+    if(current?.name===name)return;
+    clearTimeout(timer);
+    current={name,values:{},versions:{},pending:{}};
+    try{
+      const saved=name&&JSON.parse(localStorage.getItem(key(name)));
+      if(saved&&saved.name===name&&saved.values&&saved.versions&&saved.pending)current=saved;
+      else if(name){
+        const seed=current.pending;
+        if(runHeroes.chosen)seed.hero=runHeroes.index;
+        if(localStorage.getItem("dm.starPet.off."+name)==="1")seed.petOff=true;
+        const i=localStorage.getItem("dm.starPet.look."+name);
+        if(i!==null&&/^[0-6]$/.test(i))seed.petLook=Number(i);
+        // Only the original browser's saved nickname owns legacy global choices.
+        if(first&&name===savedNickname()){
+          const defaults=defaultPrefs();
+          for(const k of controls)if(prefs[k]!==defaults[k])seed[k]=prefs[k];
+          if(myStyle==="X")seed.style=myStyle;
+          if(localStorage.getItem(MAP_STORE_KEY))seed.map=sharedMapId;
+          if(localStorage.getItem("soloBattleMap"))seed.battleMap=soloMapId;
+        }
+      }
+    }catch{}
+    persist();
+    apply(!first);
+  }
+  async function sync(name,send){
+    const state=current;
+    if(!name||state?.name!==name)throw Error("nickname changed");
+    clearTimeout(timer);
+    const patch={...state.pending},base={};
+    for(const k of Object.keys(patch))base[k]=state.versions[k]||0;
+    const result=await send({patch,base});
+    if(current!==state)return;
+    if(result?.name!==name||!result.versions||!result.values)throw Error("settings unavailable");
+    for(const k of Object.keys(patch))if(state.pending[k]===patch[k])delete state.pending[k];
+    state.versions=result.versions;
+    state.values=result.values;
+    persist();
+    if(G.phase==="menu"&&!G.multi)apply(false);
+    return result.heroStamps;
+  }
+  return {switchTo,change,sync};
+})();
+nicknameSettings.switchTo();
 goMenu();
 saveControls();quality();
 camera.position.set(3.6,3.0,4.4);
@@ -41713,17 +41846,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-545" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-545" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-545" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-545" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-545">
-<link data-boot-src="run-studio.css?v=1219-545">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-545" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-545" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-545" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-546" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-546" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-546" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-546" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-546">
+<link data-boot-src="run-studio.css?v=1219-546">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-546" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-546" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-546" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-545" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-546" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -41732,7 +41865,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-545";
+  var BUILD="1219-546";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

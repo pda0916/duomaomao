@@ -112,6 +112,12 @@ async function run(){
       const jpg=canvas.toDataURL('image/jpeg',.89)
       drawings[0].head=drawings[0].torso=drawings[0].armL=jpg
       drawings[3].hat=true
+      runHeroes.select(3)
+      StarPet.equip(false)
+      MoveStyle.set('strafe')
+      const volume=document.getElementById('musicVolume')
+      volume.value='0'
+      volume.dispatchEvent(new Event('input'))
       drawings.forEach((art,i)=>playerBook.saveHeroArt(i,art))
       return drawings
     })
@@ -132,6 +138,8 @@ async function run(){
     assert((await all(second))[0]?.head===paint[0].head)
     await wait(second,()=>document.querySelector('#xbNameNote').textContent.includes('已同步'))
     assert.deepEqual(await all(second),paint)
+    const choices=p=>p.evaluate(()=>[runHeroes.index,runHeroes.chosen,StarPet.read().equipped,MoveStyle.get(),prefs.music])
+    assert.deepEqual(await choices(second),[3,true,false,'strafe',0])
     assert.equal(await second.locator('#xbHeroes [data-painted=yes],#xbTeams [data-painted=yes]').count(),6)
     assert(await second.evaluate(()=>!mpLobbyActive&&!mp.roomCode))
     await rename(other)
@@ -157,8 +165,17 @@ async function run(){
     assert.equal(stored(other),undefined)
     await artReady(second)
     assert.deepEqual(await all(second),Array(6).fill(null))
+    assert.deepEqual(await choices(second),[0,true,true,'classic',75])
     await second.evaluate(nick=>playerBook.setName(nick),name)
     await check(second,name,true)
+    await artReady(second)
+    assert.deepEqual(await choices(second),[3,true,false,'strafe',0])
+    await second.evaluate(()=>{StarPet.equip(true);MoveStyle.set("turn");runHeroes.select(2);playerBook.reload()})
+    await artReady(second)
+    await first.evaluate(()=>playerBook.reload())
+    await artReady(first)
+    assert.deepEqual(await choices(first),[2,true,true,'turn',0])
+    console.log('PASS cross-device hero, pet, muted music, move style and nickname isolation')
     // One device advances to the route choice while a stale offline copy gets
     // a new ally. Preserve the new route and both devices' achievements.
     await first.context().setOffline(true)
