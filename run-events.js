@@ -28,6 +28,9 @@
   #runEncounter i[hidden]{display:none}
   #runEncounter b{font:inherit}
   #runEncounter:not(:disabled):after{content:"›";font:bold 19px/.76 system-ui}
+  /* On the shadow the gold prompt is part of its nameplate. Keep the
+     native button in the tab order for keyboard and screen reader users. */
+  #runEncounter.onShadow:not(:focus-visible){clip-path:inset(100%);pointer-events:none}
   @media(max-width:520px) and (orientation:portrait){
     #runEncounter{bottom:calc(35px + 118px * var(--joyScale,1) + env(safe-area-inset-bottom,0px));left:10px;transform:none;padding:10px;font-size:12px}
   }
@@ -70,11 +73,17 @@
     document.getElementById('runHUD').append(prompt)
     const spots=r.spots.map(([name,x,y,z],i)=>({name,x,y,z,i}))
     const placed=[]
-    let disposed=false,action=null,dialog=null,spent=0,elapsed=0,refresh=0
+    let disposed=false,action=null,tapTarget=null,dialog=null,spent=0,elapsed=0,refresh=0
     let active=null,visitor=null,pending=true,offered=false
     const time=()=>Math.max(0,Math.ceil(active.end-elapsed))
     const nearby=(o,reach=.93)=>dist(p,o)<reach&&Math.abs(p.y-o.y)<.64&&clear(o)
-    function promptFor(message,point,onClick) {
+    function promptFor(message,point,onClick,target=null) {
+      if(tapTarget!==target){
+        tapTarget?.setReady(false)
+        tapTarget=target
+        tapTarget?.setReady(true)
+        prompt.classList.toggle('onShadow',!!target)
+      }
       offered=!!message
       action=onClick
       const show=!!point&&!action
@@ -84,8 +93,35 @@
       if(show) arrow.style.transform='rotate('+(Math.atan2(point.x-p.x,p.z-point.z)+(window.camYaw||0))+'rad)'
       if(text.textContent!==message) text.textContent=message
     }
-    prompt.onclick=()=>{
-      if(!disposed&&!r.loss&&!r.eventRoom&&!window.paused&&action) action()
+    function interact(){
+      if(!disposed&&!r.loss&&!r.waiting&&!r.eventRoom&&!window.paused&&action)return action()
+    }
+    prompt.onclick=interact
+    // Visitors deliberately have no raycast or collider. Test only the
+    // offered actor, in CSS pixels, without affecting weapon targeting.
+    function tap(x,y,camera,rect){
+      if(!tapTarget||disposed||!tapTarget.model.visible||!rect.width||!rect.height)return false
+      camera.updateMatrixWorld()
+      const base=tapTarget.model.getWorldPosition(new T.Vector3())
+      function project(height){
+        const v=base.clone()
+        v.y+=height
+        v.applyMatrix4(camera.matrixWorldInverse)
+        if(-v.z<camera.near||-v.z>camera.far)return null
+        const unit=rect.height*camera.projectionMatrix.elements[5]/(-2*v.z)
+        v.applyMatrix4(camera.projectionMatrix)
+        return {x:rect.left+(v.x+1)*rect.width/2,y:rect.top+(1-v.y)*rect.height/2,unit}
+      }
+      const badge=project(tapTarget.badge.position.y)
+      const size=tapTarget.badge.scale
+      if(badge&&Math.abs(x-badge.x)<=Math.max(26,badge.unit*size.x/2+6)&&
+         Math.abs(y-badge.y)<=Math.max(22,badge.unit*size.y/2+6))return !!interact()
+      const foot=project(.08),head=project(.53)
+      if(!foot||!head)return false
+      const dx=head.x-foot.x,dy=head.y-foot.y
+      const t=Math.max(0,Math.min(1,((x-foot.x)*dx+(y-foot.y)*dy)/(dx*dx+dy*dy||1)))
+      const radius=Math.max(22,(foot.unit+(head.unit-foot.unit)*t)*.19+7)
+      return Math.hypot(x-foot.x-dx*t,y-foot.y-dy*t)<=radius&&!!interact()
     }
     // The dialog only opens on an explicit interaction. Dropping its reference
     // before invoking an award prevents a mobile tap from spending twice.
@@ -209,8 +245,31 @@
     function actor(kind,name,spot=site()) {
       const model=api.spawn(kind,spot)
       group.add(model)
-      label(model,name)
+      label(model,name).name='visitor-nameplate'
       return model
+    }
+    function shadowTarget(model){
+      const name=model.getObjectByName('visitor-nameplate'),canvas=document.createElement('canvas')
+      canvas.width=384;canvas.height=224
+      const c=canvas.getContext('2d')
+      c.lineJoin='round';c.lineWidth=10;c.strokeStyle='#fff3aa';c.fillStyle='#192049'
+      c.beginPath();c.roundRect(12,10,360,172,46);c.fill();c.stroke()
+      c.fillStyle='#ffe398';c.font='900 48px system-ui';c.textAlign='center';c.textBaseline='middle'
+      c.fillText('影子小白',192,54)
+      const gold=c.createLinearGradient(0,88,0,187)
+      gold.addColorStop(0,'#fff59b');gold.addColorStop(1,'#ffb133')
+      c.fillStyle=gold;c.beginPath();c.roundRect(20,87,344,88,37);c.fill()
+      c.beginPath();c.moveTo(158,166);c.lineTo(192,213);c.lineTo(226,166);c.fill()
+      c.fillStyle='#44200a';c.font='900 55px system-ui'
+      c.fillText('點我挑戰',214,128)
+      c.beginPath();c.moveTo(57,108);c.lineTo(89,131);c.lineTo(57,154);c.fill()
+      const map=new T.CanvasTexture(canvas)
+      map.colorSpace=T.SRGBColorSpace
+      const badge=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false,toneMapped:false}))
+      badge.scale.set(.8,.8*canvas.height/canvas.width,1)
+      badge.position.y=.96
+      model.add(badge);badge.visible=false
+      return {model,badge,setReady(on){badge.visible=on;name.visible=!on}}
     }
     function animate(obj,face=true){
       obj.userData.animate?.(elapsed)
@@ -398,7 +457,15 @@
       const shadow=kind==='shadow',nurse=kind==='nurse'
       const model=actor(kind,shadow?'影子小白':nurse?'露露':'星星爺爺')
       const pos=model.position,samples=[]
+      const target=shadow?shadowTarget(model):null
       let challenge=null
+      function startChallenge(){
+        if(challenge||active||!model.visible||r.stars>=r.goal||!nearby(pos,1.1))return false
+        challenge={base:r.stars,n:Math.min(5,r.goal-r.stars),end:elapsed+20}
+        promptFor('影子 ★0/'+challenge.n+' 20s')
+        tip('影子小白跟上來了！20 秒內收集 '+challenge.n+' 顆星星。',2.6)
+        return true
+      }
       return {model,tick(){
         if(challenge){
           // Replay a short trail of real positions, including jumps.
@@ -424,11 +491,7 @@
           grant('life');tip('露露送你一顆愛心！+1 命',2.1)
           model.visible=false;visitor=null
         }else if(!shadow&&!action)promptFor('找爺爺問路',null,()=>{if(nearby(pos,1.1))shop(true)})
-        else if(shadow&&!active&&r.stars<r.goal)promptFor('挑戰影子',null,()=>{
-          if(!nearby(pos,1.1))return
-          challenge={base:r.stars,n:Math.min(5,r.goal-r.stars),end:elapsed+20}
-          tip('影子小白跟上來了！20 秒內收集 '+challenge.n+' 顆星星。',2.6)
-        })
+        else if(shadow&&!active&&r.stars<r.goal)promptFor('挑戰影子小白',null,startChallenge,target)
       },get busy(){return !!challenge}}
     }
     const makers={gold,rain,shop:()=>stopover('shop'),mimic,rush,vault:()=>stopover('vault')}
@@ -459,7 +522,7 @@
       // Geometry and material disposal is shared with the owning level.
       group.visible=false
     }
-    return {tick,dispose}
+    return {tick,dispose,tap,get canTap(){return !!tapTarget&&!disposed}}
   }
   window.RunEvents={start}
 })()

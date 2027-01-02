@@ -865,7 +865,8 @@
       for(const f of r.foes)if(f.questEnemy)root.add(f.obj)
     }
     refreshPanel()
-    return {tick,target,hint,dispose,get done(){return done}}
+    return {tick,target,hint,dispose,get done(){return done},
+      get canTap(){return !done&&events.canTap},tap:events.tap}
   }
   window.RunMissions={info:n=>catalog[n],party,start}
 })()

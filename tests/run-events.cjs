@@ -133,6 +133,16 @@ async function main(){
       for(let i=0;i<3;i++){fox.approach('fox');fox.tick(29)}
       check(fox.powers.includes('water')&&fox.r.stars===3,'fox chase')
       fox.finish()
+      for(const number of [4,8,12,16,20]){
+        const s=make(number)
+        s.approach('shadow')
+        check(s.prompt.classList.contains('onShadow'),'missing shadow prompt on stage '+number)
+        s.p.x+=2
+        s.prompt.click()
+        s.tick(2)
+        check(s.prompt.hidden&&!s.prompt.classList.contains('onShadow'),'shadow prompt still active out of reach')
+        s.finish()
+      }
       const shadow=make(4)
       shadow.approach('shadow');shadow.prompt.click()
       shadow.p.x+=1;shadow.tick(29)

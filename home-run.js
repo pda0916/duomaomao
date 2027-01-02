@@ -5768,7 +5768,15 @@
   function centerAim(){
     if(level?.aimUntil&&!level.drag)setSight();
   }
+  function tapVisitor(x,y){
+    const r=level;
+    if(!r?.mission?.canTap||G.phase!=="play"||paused||r.drag||r.loss||r.waiting||
+       r.eventRoom||r.junction||r.pole||r.flagFlight)return false;
+    return r.mission.tap(x,y,camera,renderer.domElement.getBoundingClientRect());
+  }
   function aimAt(x,y){
+    // A nearby visitor can be tapped even before the player finds a gun.
+    if(tapVisitor(x,y))return;
     if(!canAim()||level.drag)return;
     const u=x/innerWidth,v=y/innerHeight;
     // Ignore stray edge taps but preserve exact taps on a visible enemy
@@ -6845,7 +6853,7 @@
     // Retry from the entry snapshot. Never bank pickups from the failed attempt.
     changeTo(level.number,G.won?level.carry:{...level.carry,lives:startingLives});
   }
-  window.HomeRun={start,open,continueSolo,selectCourse,fire,aimAt,centerAim,beginAim,cancelAim,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
+  window.HomeRun={start,open,continueSolo,selectCourse,fire,aimAt,tapVisitor,centerAim,beginAim,cancelAim,exit,restart,help,tick,view,beforeMove,lateJump,poleAction,
     celebrate,courseNames:()=>courses.slice(1).map(c=>c[1]),
     courseThumb:runSoloData.thumb,
     get waiting(){return !!level?.waiting},
