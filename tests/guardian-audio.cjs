@@ -14,17 +14,18 @@ async function decodeBank(){
   soundOn=prefs.runVoice=true
   const ctx=ensureAudio()
   await ctx.resume()
-  const effects=new Set(),speakers=new Set()
+  const effects=new Set(),speakers=new Set(),ids=new Map()
   let end=0
   for(const [id,[start,length]] of Object.entries(clips).sort((a,b)=>a[1][0]-b[1][0])){
     if(start!==end||!Number.isInteger(length)||length<=0||start+length>audio.size)throw Error('Invalid clip offsets '+id)
     end=start+length
+    ids.set(start,id)
     const bytes=await audio.slice(start,end).arrayBuffer()
     if(/^fx([1-9]|1\d|2[01])$/.test(id)){
       effects.add(String(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))))
     }else{
       const role=/^v([1-9]|1\d|20)_[0-6]$/.exec(id)
-      if(!role||[1,16].includes(+role[1]))throw Error('Unexpected clip '+id)
+      if(!role)throw Error('Unexpected clip '+id)
       speakers.add(role[1])
     }
     try{
@@ -33,12 +34,41 @@ async function decodeBank(){
         throw Error('empty or bad duration')
     }catch(e){throw Error(id+' '+e.message)}
   }
-  if(end!==audio.size||effects.size!==21||speakers.size!==18)throw Error('Incomplete bank or duplicate effects')
+  if(end!==audio.size||effects.size!==21||speakers.size!==20)throw Error('Incomplete bank or duplicate effects')
+  for(const n of [1,16])for(let i=0;i<7;i++){
+    if(!clips['v'+n+'_'+i])throw Error('Missing dialogue for stage '+n+' line '+i)
+  }
+  // Follow each actual slice all the way to source.start(). Different MP3s
+  // frequently have exactly the same length, so identify clips by offset.
+  const tagged=new WeakMap(),played=battle.played=[]
+  const slice=audio.slice.bind(audio),decode=ctx.decodeAudioData.bind(ctx),source=ctx.createBufferSource.bind(ctx)
+  audio.slice=(start,...args)=>{
+    const part=slice(start,...args),read=part.arrayBuffer.bind(part)
+    part.arrayBuffer=async()=>{
+      const bytes=await read()
+      tagged.set(bytes,ids.get(start))
+      return bytes
+    }
+    return part
+  }
+  ctx.decodeAudioData=async(bytes,...args)=>{
+    const buffer=await decode(bytes,...args)
+    if(tagged.has(bytes))tagged.set(buffer,tagged.get(bytes))
+    return buffer
+  }
+  ctx.createBufferSource=()=>{
+    const node=source(),start=node.start.bind(node)
+    node.start=(...args)=>{
+      start(...args)
+      if(tagged.has(node.buffer))played.push(tagged.get(node.buffer))
+    }
+    return node
+  }
   return Object.keys(clips).length
 }
 
-async function office(){
-  const check=(ok,why)=>{if(!ok)throw Error(why)}
+async function encounter(n){
+  const check=(ok,why)=>{if(!ok)throw Error('Stage '+n+': '+why)}
   const meter=$('runBonus'),line=$('bossLine')
   function fits(el){
     const box=el.getBoundingClientRect()
@@ -51,51 +81,74 @@ async function office(){
     if(angry)check(getComputedStyle(meter,'::before').content.includes('狂暴'),'missing rage label')
     return line.textContent
   }
-  startTestCourse(2)
+  const {played}=battle,prefix='v'+n+'_'
+  played.length=0
+  prefs.runVoice=true
+  notifyRunVoice()
+  startTestCourse(n)
   const r=battle.state()
+  check(r?.number===n,'stage did not start')
   check(line.hidden,'stale caption before encounter')
-  const ctx=ensureAudio(),source=ctx.createBufferSource.bind(ctx),played=[]
-  const decode=ctx.decodeAudioData.bind(ctx),introSize=GameAssets.guardians.clips.v2_0[1]
-  let greeting
-  ctx.decodeAudioData=async(bytes,...args)=>{
-    const match=bytes.byteLength===introSize
-    const buffer=await decode(bytes,...args)
-    if(match)greeting=buffer
-    return buffer
+  async function waitForClip(i){
+    const id=prefix+i
+    for(let k=0;k<200&&(!r.bossFX?.[21]||!played.includes(id));k++)await new Promise(done=>setTimeout(done,10))
+    check(played.includes(id),'missing '+id+' in '+played)
   }
-  ctx.createBufferSource=()=>{
-    const node=source(),start=node.start.bind(node)
-    node.start=(...args)=>{played.push(node.buffer);return start(...args)}
-    return node
-  }
-  // Skip the office errands only. Let the real adventure loop spawn the boss.
+  // Skip mission errands only. Let the real adventure loop spawn the boss.
   r.mission.dispose()
   r.mission={...r.mission,done:true}
   r.journey.count=3
   HomeRun.tick(1/60)
   HomeRun.tick(1/60)
   const intro=caption(false)
-  for(let i=0;i<200&&(!r.bossFX?.[21]||!played.includes(greeting));i++)await new Promise(done=>setTimeout(done,10))
-  check(r.bossFX?.[2]&&r.bossFX[21],'missing signature or transition audio')
-  check(greeting&&played.includes(greeting)&&intro.includes('誰准你打卡的'),'office male clip did not play')
-  prefs.runVoice=false
-  notifyRunVoice()
+  await waitForClip(0)
+  check(r.bossFX?.[n]&&r.bossFX[21],'missing signature or transition audio')
+  if(n===2){
+    check(intro.includes('誰准你打卡的'),'office intro caption')
+    prefs.runVoice=false
+    notifyRunVoice()
+  }
   battle.resolveBoss(r.boss.max/2)
   HomeRun.tick(1/60)
-  check(!HomeRunNarration.busy&&played.includes(r.bossFX[21]),'voice mute suppressed FX or left speech active')
-  check(caption(true)!==intro,'muted rage caption did not replace intro')
-  // Leave the protected spawn. Pick a normal patrol point on the office floor.
-  const floor=r.patrols.find(([x,y,z])=>y<.05&&!r.inSpawn(x,y,z,2.1))
-  check(floor,'missing floor')
-  playerPos.set(...floor)
+  if(n===2)check(!HomeRunNarration.busy&&!played.includes(prefix+4)&&played.includes('fx21'),'voice mute suppressed FX or left speech active')
+  else await waitForClip(4)
+  check(caption(true)!==intro,'rage caption did not replace intro')
+  // As in roam-boss.cjs choose a clear attack lane. Random patrol points
+  // can be in other rooms, so waiting there may never exercise the sound.
+  const spawn=playerPos.clone()
+  function lane(){
+    for(let x=-ROOM.x+1;x<ROOM.x-1;x+=.5)for(let z=-ROOM.z+3;z<ROOM.z-1;z+=.5){
+      if(r.doors?.some(([a,,c])=>Math.hypot(a-x,c-z)<1))continue
+      if(MESH_COLLIDERS.some(o=>o.maxY>.05&&o.minY<2.1&&o.minX<x+.54&&o.maxX>x-.54&&
+        o.minZ<z+.95&&o.maxZ>z-2.55))continue
+      if([-.5,0,1,2].every(d=>!r.inSpawn(x,0,z-d,2.1)&&Math.abs(supportHeight(x,z-d,.12,true))<.05))return [x,z]
+    }
+    throw Error('No clear floor on stage '+n)
+  }
+  const [x,z]=lane()
+  playerPos.set(x,0,z)
+  r.boss.obj.position.set(x,0,z-2)
   G.grounded=true;G.vy=0;G.climb=false;r.immunity=0;r.heroIndex=3
   for(const f of r.foes)f.obj.visible=false
   for(const a of r.pickups)a.obj.visible=false
-  for(let step=0;step<600&&!played.includes(r.bossFX[2]);step++)HomeRun.tick(1/60)
-  check(played.includes(r.bossFX[2]),'missing effect on attack launch')
-  check(played.filter(x=>x===r.bossFX[21]).length===1,'repeated rage sound')
-  HomeRun.exit(false)
-  check(line.hidden&&!meter.classList.contains('bossRage'),'stale dialogue on exit')
+  for(let step=0;step<600&&!played.includes('fx'+n);step++)HomeRun.tick(1/60)
+  check(played.includes('fx'+n),'missing effect on attack launch')
+  check(played.filter(x=>x==='fx21').length===1,'missing or repeated rage sound')
+  if(n!==2){
+    // Stay clear of the newly opened exit and wait for the reward prompt.
+    playerPos.copy(spawn)
+    battle.resolveBoss(0)
+    check(!r.boss.active&&r.tip>0&&line.hidden,'defeat interrupted the reward prompt')
+    for(let step=0;step<360&&line.hidden;step++){
+      HomeRun.tick(1/60)
+      check(!(r.tip>0&&!line.hidden),'dialogue covered the reward prompt')
+    }
+    check(!line.hidden&&line.textContent.includes(r.boss.name)&&!line.classList.contains('angry'),'missing defeat caption')
+    await waitForClip(6)
+  }
+  check(played.every(id=>id.startsWith(prefix)||id==='fx21'||id==='fx'+n),'unexpected stage clip '+played)
+  goMenu()
+  check(line.hidden&&!meter.classList.contains('bossRage')&&!HomeRunNarration.busy,'stale dialogue on exit')
 }
 
 async function run(){
@@ -133,10 +186,10 @@ async function run(){
     await p.waitForFunction(()=>window.gameReady&&window.GameAssets?.warmGuardians)
     for(const file of ['home-run-art','run-cast','run-events','run-missions','home-run'])
       await p.addScriptTag({url:base+file+'.js'})
-    console.log('PASS',await p.evaluate(decodeBank),'clips, 21 distinct effects, 18 voiced roles')
-    await p.evaluate(office)
+    console.log('PASS',await p.evaluate(decodeBank),'clips, 21 distinct effects, 20 voiced roles')
+    for(const n of [1,2,16])await p.evaluate(encounter,n)
     assert.deepEqual(errors,[])
-    console.log('PASS 320×510 office encounter, muted rage caption, HP meter and exit')
+    console.log('PASS 320×510 stages 1, 2, 16, intro, rage and defeat speech, voice mute, attack FX, HP meter and exit')
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})
