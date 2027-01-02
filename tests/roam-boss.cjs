@@ -15,6 +15,7 @@ function rotation([n,fps,x,z]){
   startTestCourse(n)
   const r=runState(),b=r.boss,dt=1/fps
   const check=(ok,msg)=>{if(!ok)throw Error(runCode(n)+' @'+fps+' FPS: '+msg)}
+  check(b.hp===b.max&&!b.enraged&&!$('runBonus').classList.contains('bossRage'),'rage carried into replay')
   const stand=()=>playerPos.set(x,0,z),reset=()=>b.obj.position.set(x,0,z-2)
   for(const f of r.foes)f.obj.visible=false
   stand();r.heroIndex=3;r.immunity=0;r.reduced=false
@@ -148,6 +149,101 @@ function rotation([n,fps,x,z]){
   HomeRun.resolveBoss(0)
   check(!b.show.group.visible&&!b.obj.visible&&!b.marker.visible&&!$('runBonus').dataset.cast,'stale attack on defeat')
   return art.name
+}
+
+// Cross half health after launch. The first cast was already telegraphed
+// and must finish exactly as warned before any new hazards appear.
+function rage([n,x,z]){
+  goMenu()
+  startTestCourse(n)
+  const r=runState(),b=r.boss,ui=$('runBonus'),kind=b.spec.kind,dt=1/60
+  const check=(ok,msg)=>{if(!ok)throw Error(runCode(n)+' rage '+kind+': '+msg)}
+  const tick=()=>{r.time+=dt;enemyTest.tick(r,dt)}
+  for(const f of r.foes)f.obj.visible=false
+  playerPos.set(x,0,z)
+  r.heroIndex=3;r.immunity=0
+  completeMission(r)
+  const lives=r.lives,half=b.max/2
+  const nextCast=()=>{
+    for(let i=0;i<240&&!b.skill?.group.visible;i++){
+      if(b.active)b.obj.position.set(x,0,z-2)
+      tick()
+      check(!b.show?.group.visible,'unexpected physical attack before signature')
+    }
+    const a=b.skill
+    check(a?.group.visible&&!a.fired&&ui.dataset.cast,'missing telegraph')
+    return a
+  }
+  const opening=nextCast(),count=opening.parts.length,launch=opening.launch,end=launch+opening.duration
+  HomeRun.resolveBoss(half+1)
+  check(b.hp===half+1&&!b.enraged&&!ui.classList.contains('bossRage'),'early transition')
+  for(let i=0;i<120&&r.time<launch+.05;i++)tick()
+  check(opening.fired&&opening.group.visible,'expected a live first strike')
+  HomeRun.resolveBoss(half)
+  check(b.hp===half&&b.enraged&&ui.classList.contains('bossRage')&&
+    b.marker.material.color.getHex()===0xff5038,'missed transition at half')
+  check(b.skill===opening&&opening.group.visible,'interrupted an attack')
+  for(let i=0;i<300&&opening.group.visible;i++){
+    check(!opening.rage&&opening.parts.length===count&&opening.launch===launch&&
+      opening.launch+opening.duration===end,'previous cast changed')
+    tick()
+  }
+  check(!opening.group.visible&&Math.abs(r.time-end)<dt+.001,'first cast cut short')
+  const s=nextCast(),turn=b.turn
+  check(s.rage&&s.delay>=.6,'missing rage attack or warning too short')
+  HomeRun.resolveBoss(half-1)
+  check(b.enraged&&b.turn===turn&&b.skill===s&&ui.classList.contains('bossRage'),'retriggered on next hit')
+  if(kind==='wave')check(!s.echo.visible,'wave echo arrived too early')
+  else if(kind==='rush')check(s.echo.visible,'missing charge impact warning')
+  else check(s.parts.length===count+(kind==='orbit'?4:2),'missing extra hazards')
+  const before=r.time-r.ghostFreeze
+  r.freezeStart=r.time;r.freezeUntil=r.time+.25
+  for(let i=0;i<12;i++)tick()
+  check(!s.fired&&Math.abs(r.time-r.ghostFreeze-before)<1e-5,'rage ignored freeze')
+  let echo=false,active=false
+  for(let i=0;i<360&&s.group.visible;i++){
+    tick()
+    if(!s.fired)continue
+    active=true
+    if(s.echo?.visible&&r.time-r.ghostFreeze>s.launch+s.echoStart){
+      check(s.echo.scale.x>.45&&s.echo.scale.x<=s.echoRadius+.001,'invalid echo radius')
+      if(s.echo.scale.x<s.echoRadius-.05)echo=true
+    }
+    check(!r.inSpawn(b.obj.position.x,b.obj.position.y,b.obj.position.z),'entered spawn')
+    if(s.volley)check(s.art.group.children[0].count===s.parts.filter(p=>p.mesh.visible).length,'hidden missiles')
+  }
+  check(active&&!s.group.visible,'rage attack did not finish')
+  if(kind==='wave'||kind==='rush')check(echo,'missing secondary ring')
+  check(!r.loss&&r.lives===lives,'invincible player hit')
+  // Repeat a signature in isolation. Defeat it while a hazard is live so
+  // the cleanup check cannot pass just because its animation has expired.
+  b.turn=0
+  const final=nextCast()
+  check(final.rage,'lost rage on repeat')
+  if(kind==='wave'){
+    // Odd stages clear the initial rim, then land in the path of the echo.
+    // Even stages take the first hit. Remove the death animation's immunity
+    // to verify that the same attack cannot take another life on its echo.
+    r.heroIndex=0
+    if(n%2)playerPos.y=1.32
+    for(let i=0;i<300&&final.group.visible;i++){
+      tick()
+      if(final.parts[0].mesh.scale.x>2.6)playerPos.y=0
+      if(n%2){
+        if(!r.loss)continue
+        check(final.echo.visible&&Math.abs(final.echo.scale.x-2)<.29,'hit outside echo')
+        break
+      }
+      if(r.loss)r.loss=null
+      if(final.echo.visible&&final.echo.scale.x>2.6)break
+    }
+    check(final.hit&&r.lives===lives-1&&final.echo.visible,'expected one hit across both waves')
+  }
+  for(let i=0;i<120&&!final.fired;i++)tick()
+  check(final.fired&&final.group.visible,'no live attack before defeat')
+  HomeRun.resolveBoss(0)
+  check(!b.hp&&!b.enraged&&!ui.classList.contains('bossRage')&&!ui.dataset.cast&&
+    !b.marker.visible&&!b.obj.visible&&!final.group.visible&&r.journey.gates.length===1,'cleanup')
 }
 
 // Leave the player still and the real colliders intact. Do not reposition the
@@ -333,9 +429,10 @@ async function run(){
         return [b.name,kind,move,x,z]
       },n)
       kinds.add(result[1])
+      await page.evaluate(rage,[n,result[3],result[4]])
       const theme=await page.evaluate(rotation,[n,60,result[3],result[4]])
       themes.add(theme)
-      console.log('PASS',n,...result.slice(0,3),theme,'60 FPS rotation, reprise, freeze, dodge, damage and cleanup')
+      console.log('PASS',n,...result.slice(0,3),theme,'60 FPS rotation, reprise, rage, freeze, dodge, damage and cleanup')
     }
     assert.deepEqual([...kinds].sort(),['fan','orbit','rush','strike','wave'])
     assert.equal(themes.size,20)

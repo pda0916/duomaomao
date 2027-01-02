@@ -75,7 +75,113 @@
       r.voiceIntro=r.time;
       say("mission"+r.number);
     }
-    return {say,stop,introduce};
+    function banter(r,id){
+      const pack=window.GameAssets?.guardians;
+      if(audible(r)&&!channel.current&&pack?.clips[id])
+        channel.play({id,pack,level:r,priority:1,volume:.92,until:performance.now()+850});
+    }
+    return {say,stop,introduce,banter,get busy(){return !!channel.current},
+      cutBanter(){if(channel.current&&channel.current.pack===window.GameAssets?.guardians)stop()}};
+  })();
+  // Entrance, signature, movement, aside, half health, rage, defeat.
+  // Subtitles also work offline, with muted speech or without a recorded line.
+  const guardians=(()=>{
+    const script=[
+      ["誰吵我睡午覺？","抱枕，壓扁他！","棉花滿天飛！","我的床會彈喔！","這下睡不著啦！","再送你一床被子！","五分鐘，再睡五分鐘。"],
+      ["誰准你打卡的？","這份，退回重寫！","開會，不准溜！","報表交了沒？","全體留下來加班！","鍵盤都敲壞啦！","我先請個假。"],
+      ["呱！誰踩我的荷葉？","泡泡來囉！","接招吧，呱！","你也很會跳嘛！","本大王氣到鼓起來啦！","看我的泡泡雨！","呱，我漏氣了。"],
+      ["誰敢驚動法老？","日輪，升起吧！","黃沙，聽我號令！","別碰朕的王冠！","烈日，照亮全城！","沙漠由我作主！","王冠，歪了。"],
+      ["來喔，西瓜免錢！","吃瓜記得吐籽！","這顆包甜啦！","要不要切一盤？","接好啦！","瓜籽大放送！","今天提早收攤。"],
+      ["慢了整整一秒。","時間到，敲鐘！","滴答，滴答！","你又遲到了。","發條，全部上緊！","時鐘也要加速！","唉，我的零件。"],
+      ["歡迎來到雲端。","注意前方氣流。","請繫好安全帶。","風景還不錯吧？","強風警報，升級！","下一站，天空！","電梯，往下了。"],
+      ["請戴安全帽！","貨櫃，放！","吊鉤，往左一點！","底下的，借過！","全場加快搬運！","這箱特別重喔！","收工，吃便當。"],
+      ["誰敢闖我的堡壘？","翻滾吧！","我的盾很燙！","你身上有冰塊嗎？","爐火，開到最大！","別想把我澆熄！","好涼快啊。"],
+      ["新發明，試用一下！","時光倒轉！","這個按鈕別碰！","咦，說明書呢？","糟糕，機器暴走啦！","再轉快一點！","保固過期了。"],
+      ["目標上線，收到。","啟動推進器。","發射！","電量還夠嗎？","解除功率限制！","引擎全開！","電池，借我一下。"],
+      ["地板，撐得住嗎？","我，砸！","地震，來啦！","別戳我的肚子！","我真的生氣啦！","地板要裂開了！","誰來修地板？"],
+      ["雷聲，為我開路！","閃電，來吧！","聽見雷聲了嗎？","這錘子有點重。","暴風雨，降臨吧！","讓天空震動！","今天，放晴了。"],
+      ["誰把冷氣打開了？","火球，出發！","哈啾！著火啦！","給我一杯冰水！","我要噴火啦！","烤得恰恰好！","只剩一點煙了。"],
+      ["全員，甲板集合！","準備開砲！","船長說了算！","別弄濕我的船！","所有砲門，打開！","左舷，右舷，齊射！","救生圈在哪裡？"],
+      ["來，陪我練兩招！","熱身完畢！","這拳夠快吧？","你也挺有一套！","好，換我認真了！","接得住這招嗎？","下次再比一場！"],
+      ["靜下來，聽風。","凝聚星光。","氣息，別亂。","你心跳太快了。","讓星空甦醒！","光，無所不在！","我要去打坐了。"],
+      ["噓，這裡要安靜。","翻到最後一頁。","影子，在你腳下。","這段你讀過嗎？","禁書，解封！","黑夜，吞下光吧！","故事，結束了。"],
+      ["敢跟風比速度嗎？","看清楚了嗎？","別眨眼！","還差我半步！","我要超車啦！","連風都追不上！","可惡，差一秒！"],
+      ["客人，終於到了。","月光，起舞吧。","今晚，還很長。","你在找出口嗎？","血月，照亮全城！","最後一支舞！","天，居然亮了。"]
+    ];
+    const box=$("bossLine");
+    function clear(r){
+      box.hidden=true;
+      r.line=null;
+      voice.cutBanter();
+    }
+    function event(r,index){
+      if(!r.enhanced||r.preview||r.loss||r.waiting)return;
+      if(index===4||index===6)clear(r);
+      r.line={index,until:0};
+    }
+    function tick(r){
+      const b=r.boss;
+      if(!b?.awake||!r.enhanced||r.preview||r.waiting)return;
+      if(r.line?.until){
+        if(r.time>=r.line.until||r.tip>0){box.hidden=true;r.line=null}
+        return;
+      }
+      if(!r.line&&b.active&&r.time>=b.nextQuip&&!(r.time<r.freezeUntil)){
+        const order=b.enraged?[5,2,1,3]:[1,3,2];
+        event(r,order[b.quip++%order.length]);
+      }
+      const cue=r.line;
+      if(!cue||r.tip>0||voice.busy||r.time<r.freezeUntil&&b.active)return;
+      if(cue.index!==6&&!b.active){clear(r);return}
+      box.classList.toggle("angry",b.enraged);
+      box.firstElementChild.textContent=b.name;
+      box.lastElementChild.textContent=script[r.number-1][cue.index];
+      box.hidden=false;
+      voice.banter(r,"v"+r.number+"_"+cue.index);
+      cue.until=r.time+2.65;
+      b.nextQuip=r.time+(b.enraged?4.3:5.5);
+    }
+    // Only decode this encounter's signature and transition, never in the
+    // attack loop. A late decode may populate the cache but cannot play.
+    function warm(r){
+      const a=window.GameAssets;
+      if(r.preview||!a)return;
+      Promise.resolve(a.warmGuardians?.()).then(async()=>{
+        const ctx=audioCtx,bank=a.guardians;
+        if(!ctx||!bank||r!==level||r.fxContext===ctx)return;
+        r.fxContext=ctx;r.bossFX={};
+        for(const n of [r.number,21]){
+          const [at,len]=bank.clips["fx"+n]||[];
+          if(!len)continue;
+          try{
+            const bytes=await bank.audio.slice(at,at+len).arrayBuffer();
+            const buffer=await ctx.decodeAudioData(bytes);
+            if(level!==r||r.fxContext!==ctx)return;
+            r.bossFX[n]=buffer;
+          }catch{} // Use the existing synthesizer if this codec isn't available.
+        }
+      }).catch(()=>{});
+    }
+    function fx(r,n=r.number){
+      const ctx=audioCtx,buffer=r.bossFX?.[n];
+      if(!buffer||ctx!==r.fxContext)return false;
+      if(r!==level||!soundOn||ctx?.state!=="running"||paused||document.hidden)return true;
+      const source=ctx.createBufferSource(),gain=ctx.createGain();
+      source.buffer=buffer;
+      source.playbackRate.value=n!==21&&r.boss.enraged?1.12:1;
+      gain.gain.value=voice.busy ? .48 : .72;
+      source.connect(gain);gain.connect(soundOutput(ctx,"motion"));
+      const playing=r.playingFX??=new Set();
+      playing.add(source);
+      source.onended=()=>{playing.delete(source);source.disconnect();gain.disconnect()};
+      source.start();
+      return true;
+    }
+    function dispose(r){
+      clear(r);
+      for(const source of r.playingFX||[])source.stop();
+    }
+    return {clear,event,tick,warm,fx,dispose};
   })();
   function tip(message,seconds=2){
     $("runTip").textContent=message;
@@ -87,6 +193,7 @@
     const label=$("runBonus");
     label.classList.remove("jumping");
     label.classList.toggle("bossMeter",!!level.boss?.active);
+    label.classList.toggle("bossRage",!!level.boss?.active&&!!level.boss.enraged);
     if(level.boss?.active){
       const {name,hp,max}=level.boss;
       label.classList.remove("gained");
@@ -94,7 +201,8 @@
       if(level.boss.spec){
         const title=document.createElement("b");
         title.textContent=name;
-        label.style.setProperty("--boss-hue","#"+level.boss.spec.color.toString(16).padStart(6,"0"));
+        const hue=level.boss.enraged?0xff5038:level.boss.spec.color;
+        label.style.setProperty("--boss-hue","#"+hue.toString(16).padStart(6,"0"));
         label.replaceChildren(title," "+hp+"/"+max);
       }else label.textContent=name+" "+hp+"/"+max;
       return;
@@ -2222,7 +2330,7 @@
       // and pose belong to the fight, leaving the display in the level intact.
       const obj=add(figure?HomeRunArt.monarch(figure,r.world.home):HomeRunArt.guardian(r.number),0,0,0);
       obj.visible=false;
-      const b=r.boss={name,hp:max,max,spec,obj,active:false,flash:0,next:0,blocked:0,turn:0};
+      const b=r.boss={name,hp:max,max,spec,obj,active:false,enraged:false,flash:0,next:0,blocked:0,turn:0};
       if(figure){
         obj.scale.setScalar(.90);
         b.glow=obj.children.map(m=>m.material.emissive).filter(Boolean);
@@ -2500,18 +2608,21 @@
         clearEnemyShot(s);burst(pos.clone(),aqua,6,.4);
       }
     }
-    // One reusable set of effect meshes per encounter. The shared pursuit
-    // clock also stops wind-ups and projectiles while the clock pickup runs.
     const reprise=[null,"柔棉巨浪","直排連敲","雙翼泡泡","日輪展翼","瓜籽掃射",
       "鐘擺二拍","穿雲加速","巨箱重壓","熔岩蓄衝","時針連射","脈衝快攻",
       "裂地雙翼","雷霆急浪","扇火齊放","十字砲擊","擂台二段","雙層星陣",
       "暗影回音","疾風連步","弦月三連"];
-    // One encounter owns one reusable rig. All timings (including delayed
-    // hits) use the same pausable clock as the guardian.
+    const fury=[null,"棉花雙浪","鍵盤風暴","泡泡夾擊","雙重日輪","瓜籽風暴",
+      "午夜雙鐘","落雷俯衝","三箱封路","熔岩爆衝","輪轉時陣","脈衝爆裂",
+      "斷層崩裂","雷鳴雙浪","火雨交鋒","連環轟炸","氣爆突擊","天際星雨",
+      "暗影雙環","疾風震地","血月亂舞"];
+    // Capture the phase at the start of an attack. Taking a hit mid-cast
+    // must not change an already marked impact or redirect a projectile.
     function makeSkill(b,n){
       const {kind,power,color}=b.spec;
       const volley=kind==="orbit"||kind==="fan",rush=kind==="rush";
-      const count=volley||kind==="strike"?power:1;
+      const rage=b.enraged,extra=rage?(kind==="orbit"?4:2):0;
+      const count=volley||kind==="strike"?power+extra:1;
       const group=add(new THREE.Group(),0,0,0);
       group.visible=false;
       const geo=volley?null:
@@ -2531,7 +2642,15 @@
       }
       const art=HomeRunArt.signature(n,b.spec,count);
       group.add(art.group);
-      return {group,parts,material,volley,art,origin:new THREE.Vector3(),end:new THREE.Vector3()};
+      let echo=null;
+      if(rage&&(kind==="wave"||rush)){
+        echo=new THREE.Mesh(new THREE.RingGeometry(.84,1,48).rotateX(-Math.PI/2),
+          new THREE.MeshBasicMaterial({color:0xff5038,side:THREE.DoubleSide,transparent:true,
+            depthWrite:false,toneMapped:false}));
+        echo.userData.noCollider=true;echo.raycast=()=>{};
+        group.add(echo);
+      }
+      return {group,parts,material,volley,art,rage,echo,origin:new THREE.Vector3(),end:new THREE.Vector3()};
     }
     function stopCast(b){
       if(b.skill)b.skill.group.visible=false;
@@ -2601,6 +2720,7 @@
         b.show={...fx,offset,scale:b.obj.scale.y,origin:new THREE.Vector3(),end:new THREE.Vector3()};
       }
       const s=b.show,rank=(r.number-1)/19,rage=b.hp<=b.max/2;
+      s.rage=b.enraged;
       s.kind=kind;s.hit=false;s.fired=false;s.landed=false;s.last=0;
       s.origin.copy(p);s.end.copy(p);s.height=s.distance=0;
       const yaw=Math.atan2(target.x-p.x,target.z-p.z);
@@ -2638,8 +2758,10 @@
       if(!warn&&!s.fired){
         s.fired=true;
         delete $("runBonus").dataset.cast;
-        if(s.kind==="pulse")combatSound("shield",p,.4,.74);
-        tone(s.kind==="leap"?180:490,s.kind==="leap"?570:95,.31,"triangle",.13);
+        if(!guardians.fx(r)){
+          if(s.kind==="pulse")combatSound("shield",p,.4,.74);
+          tone(s.kind==="leap"?180:490,s.kind==="leap"?570:95,.31,"triangle",.13);
+        }
       }
       s.update(s.kind,s.phase,phaseTime,s.distance,s.radius,r.reduced,s.height);
       const vulnerable=!warn&&!s.hit&&!r.immunity&&!r.waiting&&!r.loss&&r.heroIndex!==3&&!sheltered(r,playerPos);
@@ -2690,7 +2812,9 @@
       const d=flat(p,target);
       if(d<.6||d>(kind==="wave"||kind==="rush"?power:6.2)||
         Math.abs(p.y-target.y)>(kind==="wave"||kind==="rush"?.36:1.25)||!exposed(p,target,true))return;
-      const n=r.number,s=b.skill??=makeSkill(b,n);
+      const n=r.number;
+      if(b.skill?.rage!==b.enraged)b.skill=makeSkill(b,n);
+      const s=b.skill;
       const alt=(b.casts||0)%2===1;
       s.alt=alt;
       s.origin.copy(p);
@@ -2699,6 +2823,7 @@
       s.launch=t+s.delay;
       s.speed=2.45+.05*r.number;
       s.hit=s.fired=false;
+      s.parts[0].mesh.visible=s.art.group.visible=true;
       s.yaw=Math.atan2(target.x-p.x,target.z-p.z);
       const dx=Math.sin(s.yaw),dz=Math.cos(s.yaw);
       b.obj.rotation.y=s.yaw;
@@ -2730,17 +2855,31 @@
           const {mesh}=part,k=i-(count-1)/2;
           // First volley marks a broadside. The reprise types a line,
           // drops a single larger container, splits a V or fires a cross.
-          const side=alt&&n===2?0:alt&&n===15&&Math.abs(k)===2?0:k*1.07;
-          const ahead=!alt?0:n===2?k*1.05:n===12?Math.abs(k)*.84:n===15&&Math.abs(k)===2?k*.55:0;
+          let side=alt&&n===2?0:alt&&n===15&&Math.abs(k)===2?0:k*1.07;
+          let ahead=!alt?0:n===2?k*1.05:n===12?Math.abs(k)*.84:n===15&&Math.abs(k)===2?k*.55:0;
+          part.delay=!alt?0:n===2?i*.22:Math.abs(k)*.235;
+          if(s.rage){
+            // A keyboard cross, flanking crates, a widening fissure or
+            // two crossing lines of shells. All targets lock before launch.
+            const rank=Math.abs(k),sign=alt?-1:1;
+            if(n===2){
+              side=rank===2?0:k*1.2;ahead=rank===2?k*.60:0;part.delay=rank*.21;
+            }else if(n===8){
+              side=k*1.45;ahead=sign*rank*.66;part.delay=rank*.35;
+            }else if(n===12){
+              side=k*1.08;ahead=sign*rank*.68;part.delay=rank*.19;
+            }else{
+              side=k*1.02;ahead=sign*(rank%2?k:-k)*.53;part.delay=(i%3)*.22;
+            }
+          }
           const x=target.x+dz*side+dx*ahead,z=target.z-dx*side+dz*ahead;
           const y=supportHeight(x,z,target.y+.08,true);
           mesh.position.set(x,y+.043,z);
           part.valid=mesh.visible=Math.abs(target.y-y)<1.25&&!sheltered(r,mesh.position)&&
             open(x,y,z,.12,.36)&&exposed(p,mesh.position,true);
-          part.delay=!alt?0:n===2?i*.22:Math.abs(k)*.235;
           part.landed=false;
           if(mesh.visible){valid++;s.duration=Math.max(s.duration,.32+part.delay)}
-          mesh.scale.setScalar(count===1?(alt?1.44:1.22):.73);
+          mesh.scale.setScalar(count===1?(alt?1.44:1.22):s.rage&&n===8?1:.73);
         }
         if(!valid)return;
       }else{
@@ -2750,21 +2889,44 @@
           const k=i-(count-1)/2;
           // Aim once. On alternate volleys bubbles close in, seeds sweep
           // across, fire splits, and radial projectiles leave in pairs.
-          const spread=alt?(n===3?.54:n===5?.26:.40):.315;
+          const spread=s.rage?(n===3?.44:n===5?.32:.30):alt?(n===3?.54:n===5?.26:.40):.315;
           const angle=s.yaw+(kind==="orbit"?2*Math.PI*i/count:k*spread);
           const pair=Math.min(i,count-i);
           part.delay=!alt?0:n===3?(1-Math.abs(k))*.36:n===5?i*.13:n===14?Math.abs(k)*.16:
             n===4?pair*.16:n===10?i*.086:n===17?(i%2)*.35:(pair%3)*.21;
+          if(s.rage){
+            // Split fans and spirals into readable bursts. Keep a gap for
+            // sidesteps instead of shrinking it to fit every extra shot.
+            const j=alt?count-1-i:i;
+            if(n===3)part.delay=(2-Math.abs(k))*.22;
+            if(n===5)part.delay=j*.12;
+            if(n===14)part.delay=(i%2)*.41;
+            if(n===4)part.delay=(pair%2)*.39;
+            if(n===10)part.delay=j*.066;
+            if(n===17)part.delay=(j%3)*.22;
+            if(n===20)part.delay=(pair%4)*.19;
+          }
           part.dir.set(Math.sin(angle),(target.y+BODY_CENTER-s.origin.y)/d,Math.cos(angle)).normalize();
           part.reach=coverLimit(s.origin,part.dir,6.5);
           s.duration=Math.max(s.duration,part.delay+6.5/s.speed);
           part.mesh.visible=true;
         }
       }
+      s.primaryDuration=s.duration;
+      if(s.echo){
+        const rush=kind==="rush";
+        s.echoStart=rush?s.duration+.18:.94;
+        s.echoRadius=rush?1.38+n*.036:power;
+        s.echoSpan=rush?.64:s.duration;
+        s.echo.position.copy(rush?s.end:p);s.echo.position.y+=.075;
+        s.echoLast=.46;
+        s.duration=s.echoStart+s.echoSpan;
+      }
       b.casts=(b.casts||0)+1;
       s.group.visible=true;
       if(b.spec.figure)b.attack++;
-      $("runBonus").dataset.cast=(alt?reprise[n]:move)+" · "+dodgeHints[kind];
+      const hint=s.echo?(kind==="rush"?"閃開落點":"跳兩次"):dodgeHints[kind];
+      $("runBonus").dataset.cast=(s.rage?fury[n]:alt?reprise[n]:move)+" · "+hint;
       tone(240,570,.28,"triangle",.12);
     }
     function cast(r,b,t,dt){
@@ -2774,9 +2936,11 @@
       if(!charging&&!s.fired){
         s.fired=true;
         delete $("runBonus").dataset.cast;
-        tone(370,85,.19,"triangle",.17);
+        if(!guardians.fx(r))tone(370,85,.19,"triangle",.17);
       }
-      const amount=clamp(elapsed/s.duration,0,1);
+      const amount=clamp(elapsed/s.primaryDuration,0,1);
+      const primary=elapsed<=s.primaryDuration;
+      if(s.echo)s.art.group.visible=s.parts[0].mesh.visible=primary;
       if(s.material&&kind!=="strike"){
         s.material.color.setHex(charging?0xff4d41:color);
         s.material.opacity=kind==="rush"?.49:charging?.68+.29*wind:1;
@@ -2792,7 +2956,7 @@
         const radius=charging?1-.35*wind:.65+(power-.65)*progress;
         s.parts[0].mesh.scale.setScalar(radius);
         const gap=flat(p,playerPos);
-        touched=canHit&&Math.abs(playerPos.y-p.y)<.25&&gap<radius+.11&&gap>Math.min(s.lastRadius,radius*.84)-.11&&exposed(p,playerPos,true);
+        touched=primary&&canHit&&Math.abs(playerPos.y-p.y)<.25&&gap<radius+.11&&gap>Math.min(s.lastRadius,radius*.84)-.11&&exposed(p,playerPos,true);
         if(!charging)s.lastRadius=radius;
       }else if(kind==="rush"){
         if(!charging){
@@ -2830,9 +2994,27 @@
             mesh.position.y<playerPos.y+BODY_HEIGHT+.06)touched=true;
         }
       }
+      if(s.echo){
+        // A second, separately timed front. A rush advertises its impact
+        // point throughout the charge. A blocked rush can't explode ahead.
+        const age=elapsed-s.echoStart,rush=kind==="rush";
+        const reached=!rush||primary||flat(s.end,p)<.12;
+        s.echo.visible=reached&&(rush||age>=0);
+        const u=clamp(age/s.echoSpan,0,1);
+        const radius=.46+(s.echoRadius-.46)*u;
+        s.echo.scale.setScalar(age<0?s.echoRadius:radius);
+        s.echo.material.opacity=age<0?.52:1;
+        s.echo.material.color.setHex(age<0?0xff382e:0xff8e24);
+        if(s.echo.visible&&age>=0&&canHit&&Math.abs(playerPos.y-p.y)<.25){
+          const gap=flat(s.echo.position,playerPos);
+          if(gap<radius+.11&&gap>Math.min(s.echoLast,radius*.84)-.11&&exposed(p,playerPos,true,.12))
+            touched=true;
+        }
+        s.echoLast=radius;
+      }
       s.art.update(s,wind,elapsed,r.reduced,p);
       if(touched){s.hit=true;lose(r,p)}
-      if(amount===1){
+      if(elapsed>=s.duration){
         stopCast(b);
         s.fired=false;
         b.castAt=t+1.32-.024*r.number;
@@ -2843,7 +3025,18 @@
       if(!b||!Number.isInteger(hp)||hp<0||hp>=b.hp)return;
       if(r.bossGate&&(!bossReady(r)||!b.active))return;
       b.hp=hp;b.flash=r.time+.11;
+      if(hp&&!b.enraged&&hp<=b.max/2){
+        b.enraged=true;
+        b.turn=0;
+        b.marker.material.color.setHex(0xff5038);
+        if(!r.reduced)burst(b.obj.position.clone(),[0xff583a,0xffb340],12,1);
+        if(!guardians.fx(r,21))tone(115,465,.45,"triangle",.17);
+        b.quip=0;
+        b.nextQuip=r.time+4.3;
+        guardians.event(r,4);
+      }
       if(!hp){
+        b.enraged=false;
         b.active=b.obj.visible=b.marker.visible=false;
         stopCast(b);
         if(r.bossGate){
@@ -2852,6 +3045,7 @@
         }
         grantPower(r,"life");
         voice.say("defeat");
+        guardians.event(r,6);
         burst(b.obj.position.clone(),gold,32,1.65);pulse(r,b.obj.position,0xffd43e);
         if(!window.DetailAudio?.cue?.("chest",1))sfxFound();
         tip("擊敗"+b.name+"！獎勵一條命"+(r.bossGate?"\n密道已開啟，站進光圈過關":""),2.8);
@@ -2907,6 +3101,10 @@
         b.awake=true;
         if(r.bossGate&&r.seekingKeys)r.nextRoute=0;
         voice.say("boss");
+        b.quip=0;
+        b.nextQuip=r.time+5.5;
+        guardians.warm(r);
+        guardians.event(r,0);
         armExplorer(r);showAmmo(r);bonusLabel();
         tip("",0);
         $("runBonus").dataset.cast="魔王登場 · 擊敗 +1 命";
@@ -2971,7 +3169,8 @@
       }else b.obj.userData.pose(t,wind,strike,clamp((b.flash-r.time)*9,0,1),r.reduced);
       if(!show&&casting&&s.group.visible&&!r.reduced)
         HomeRunArt.castPose(b.obj,r.number,s,t);
-      b.marker.scale.setScalar(t<b.safeUntil?1.6:1+.08*Math.sin(6*t));
+      const pulse=b.enraged?1.14+.10*Math.sin(10*t):1+.08*Math.sin(6*t);
+      b.marker.scale.setScalar(t<b.safeUntil?1.6:r.reduced?(b.enraged?1.14:1):pulse);
       if(show){
         b.marker.position.copy(p);
         b.marker.position.y=s.origin.y+.034;
@@ -4930,6 +5129,7 @@
         level.intro=(number===20?"幽冥王封印了小雪！":info.title)+"\n"+info.brief;
         if(!crossing){
           window.GameAssets?.warmMissions?.();
+          guardians.warm(level);
           level.mission=installMission(level);
         }
       }
@@ -5131,6 +5331,7 @@
     const r=level;
     if(G.phase!=="play")return;
     if(won&&r.gateRun&&(!r.gateClear||!gateReady(r)))return;
+    guardians.dispose(r);
     r.mission?.dispose();
     if(won||r.branch)voice.say(won?"win":"retry");
     const current=Math.floor(r.time*10)/10;
@@ -5329,6 +5530,7 @@
   function lose(r,ghost=null){
     // Ignore damage, but keep enemy movement, stomps and boss attacks active.
     if(r.heroIndex===3&&ghost)return;
+    guardians.clear(r);
     if(!r.explore&&r.boss?.active){
       r.boss.active=r.boss.marker.visible=false;
       r.boss.impact=0;
@@ -6373,6 +6575,7 @@
     }
     if(r.bonusFor>0&&(r.bonusFor-=dt)<=0)bonusLabel();
     if(r.tip>0&&(r.tip-=dt)<=0)$("runTip").textContent="";
+    guardians.tick(r);
     if(r.ride){
       r.ring.visible=r.shadow.visible=false;
       updateEffects(r);
@@ -6562,8 +6765,13 @@
   function exit(restoreMap=true){
     const r=level;
     if(!r)return;
+    if(r.explore){
+      $("runBonus").classList.remove("bossRage");
+      delete $("runBonus").dataset.cast;
+    }
     r.mission?.dispose();
     voice.stop();
+    guardians.dispose(r);
     r.stopCelebration?.();
     r.runnerFX?.dispose();
     window.MapIntro?.stop();

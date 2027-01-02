@@ -44,9 +44,9 @@ const phoneInstall=(()=>{
   return app;
 })();
 </script>
-<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-539" data-global="Arena"></script>
+<script id="arenaLoader" type="text/plain" data-boot-src="arena.js?v=1219-540" data-global="Arena"></script>
 <title>小白大冒險</title>
-<meta name="build-version" content="1219-539">
+<meta name="build-version" content="1219-540">
 <meta name="description" content="和小白探索 20 個關卡，收集星星、挑戰魔王，還能揪朋友玩躲貓貓和水槍大戰！" />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="zh_TW" />
@@ -637,7 +637,7 @@ if(navigator.onLine!==false){
     label.textContent="正在檢查遊戲檔案";
     watch();
     try{
-      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-539","GameAssets");
+      if(!window.GameAssets?.prepareShell)await attach("game-assets.js","game-assets.js?v=1219-540","GameAssets");
       progress(0,GameAssets.essentialBytes,"check");
       if(!await GameAssets.prepareShell(progress)){problem(false);return}
       progress(GameAssets.essentialBytes,GameAssets.essentialBytes,"start");
@@ -652,7 +652,7 @@ if(navigator.onLine!==false){
     if(started)return;
     started=true;
     if(!requireDownloads){
-      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-539").catch(()=>{});
+      if(!window.GameAssets?.navigation)attach("game-assets.js","game-assets.js?v=1219-540").catch(()=>{});
       Promise.allSettled(modules()).then(release);
       return;
     }
@@ -1083,6 +1083,7 @@ body.fighting.preparing #hud:not(.battleOut) #aimGuide{
       <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M24 6a12 12 0 1 0 4 10M24 2v7h-7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 9 22 23 16 20 10 23Z" fill="#ffdb72"/></svg>
     </button>
     <div id="runTip" role="status"></div>
+    <div id="bossLine" hidden><b></b><span></span></div>
     <div id="runSight" aria-hidden="true" hidden>
       <svg viewBox="-20 -20 40 40" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
         <circle cx="0" cy="0" r="9" opacity=".67" stroke-width="1.25"/>
@@ -1811,7 +1812,7 @@ body.fighting #crosshair.waterAim.focused{width:24px;height:24px}
         </div>
         <div id="arenaWait" role="status" hidden>房間連線尚未就緒，請確認網路後重試。<button type="button">重新載入</button></div>
         <p id="mpStatus"></p>
-        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-539</p>
+        <p class="mpHint" id="mpVersion" style="font-size:11px;opacity:.65;margin:2px 0 0">連線版本 1219-540</p>
 
       </section><input type="hidden" id="soloSize" value="3"></div><section id="mapSection" class="homePanel" aria-label="地圖選擇">
           <h2>選擇地圖 <small id="mapTotal"></small></h2>
@@ -2683,6 +2684,25 @@ body.homeExplore #runBonus.bossMeter{top:calc(var(--runTop) + 84px);left:10px;tr
   background:linear-gradient(90deg,var(--boss-hue) var(--hp),#35324a var(--hp)) left bottom/100% 4px no-repeat,#15182df5;
   border-color:var(--boss-hue);border-radius:9px;box-shadow:0 2px 8px #0b0e2933}
 body.homeExplore #runBonus.bossMeter:before{content:"♛";color:var(--boss-hue);font-size:15px}
+body.homeExplore #runBonus.bossMeter.bossRage:before{content:"狂暴";font-size:11px;font-weight:900;color:#ffcf72}
+body.homeExplore #runBonus.bossMeter.bossRage{border-color:#ff735c;color:#fff7dd;box-shadow:0 0 9px #ff482890;background-color:#481728;padding-inline:5px;gap:3px}
+body.homeExplore #runBonus.bossMeter.bossRage b{font-size:11px}
+#bossLine:not([hidden]){position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--runTop) + 115px);
+  display:flex;align-items:center;gap:7px;box-sizing:border-box;width:max-content;max-width:96%;border-radius:15px;
+  padding:4px 10px 4px 4px;background:#121728eb;border:1px solid #ffce7899;box-shadow:0 2px 5px #0e0f2633;
+  font-size:clamp(12px,3.5vw,15px);line-height:1.3;color:#fff;pointer-events:none}
+#bossLine b{border-radius:11px;padding:2px 7px;color:#32182a;background:#ffdb83;white-space:nowrap;font-size:.9em;text-shadow:none}
+#bossLine.angry{border-color:#ff8160;background:#43152bf2}
+#bossLine.angry b{background:#ff9369}
+#runPowers:not([hidden])~#bossLine:not([hidden]){top:calc(var(--runTop) + 146px)}
+#bossLine:not([hidden]) span{font-weight:750}
+@media(max-width:360px){
+  body.homeExplore #runBonus.bossMeter.bossRage{font-size:11px;width:51vw}
+  body.homeExplore #runBonus.bossMeter.bossRage b{font-size:10px}
+}
+@media(max-height:490px){
+  #runPowers:not([hidden])~#bossLine:not([hidden]){left:auto;right:6px;transform:none;max-width:73%;top:calc(var(--runTop) + 115px)}
+}
 body.homeExplore #runBonus.bossMeter b{flex:1;white-space:nowrap}
 body.homeExplore #runBonus.bossMeter:after{content:attr(data-cast);position:absolute;left:calc(100% + 6px);font-size:clamp(10px,3.15vw,12px);
   background:#711a31ed;color:#ffefc5;border:1px solid #ff9a76;padding:5px 8px;border-radius:9px;white-space:nowrap}
@@ -27575,7 +27595,7 @@ function runScript(name,ready){
   if(ready)return;
   if(!runLoads.has(name))runLoads.set(name,new Promise((ok,fail)=>{
     const script=document.createElement("script");
-    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-539";
+    script.src=window.GameAssets?.scriptURL?.(name+".js")||name+".js?v=1219-540";
     const timer=setTimeout(()=>script.onerror(),15000);
     script.onload=()=>{clearTimeout(timer);ok()};
     script.onerror=()=>{clearTimeout(timer);script.remove();runLoads.delete(name);fail(Error(name))};
@@ -32980,7 +33000,7 @@ function mpRelayJoin(code){
         : "加入失敗（relay-no-host）：找不到房間 "+code+"，房主可能還沒建好房、已離開，或房間已關閉。";
       mpStatus(reason+"請確認房主已建立房間並保持畫面開啟，再重新整理房間列表點房間加入。",true);
       var a=mp.autoJoin; mpCleanupPeer(); mp.autoJoin=a;
-      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-539）。");
+      mpAutoJoinFail(reason+"請朋友重新建立房間、再傳一次新連結（兩邊都要刷新到連線版本 1219-540）。");
     },14000);
   },function(){
     mpStatus("中繼連線失敗，改用點對點連線加入……",true);
@@ -41601,17 +41621,17 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 })
 })()
 </script>
-<script type="text/plain" data-boot-src="water-bank.js?v=1219-539" data-global="WaterBank"></script>
-<script type="text/plain" data-boot-src="scene-audio.js?v=1219-539" data-global="SceneAudio"></script>
-<script type="text/plain" data-boot-src="scene-bank.js?v=1219-539" data-global="SceneBank"></script>
-<script type="text/plain" data-boot-src="detail-audio.js?v=1219-539" data-global="DetailAudio"></script>
-<link data-boot-src="map-intro.css?v=1219-539">
-<link data-boot-src="run-studio.css?v=1219-539">
-<script type="text/plain" data-boot-src="intro-views.js?v=1219-539" data-global="IntroViews"></script>
-<script type="text/plain" data-boot-src="intro-hero.js?v=1219-539" data-global="IntroHero"></script>
-<script type="text/plain" data-boot-src="map-intro.js?v=1219-539" data-global="MapIntro"></script>
+<script type="text/plain" data-boot-src="water-bank.js?v=1219-540" data-global="WaterBank"></script>
+<script type="text/plain" data-boot-src="scene-audio.js?v=1219-540" data-global="SceneAudio"></script>
+<script type="text/plain" data-boot-src="scene-bank.js?v=1219-540" data-global="SceneBank"></script>
+<script type="text/plain" data-boot-src="detail-audio.js?v=1219-540" data-global="DetailAudio"></script>
+<link data-boot-src="map-intro.css?v=1219-540">
+<link data-boot-src="run-studio.css?v=1219-540">
+<script type="text/plain" data-boot-src="intro-views.js?v=1219-540" data-global="IntroViews"></script>
+<script type="text/plain" data-boot-src="intro-hero.js?v=1219-540" data-global="IntroHero"></script>
+<script type="text/plain" data-boot-src="map-intro.js?v=1219-540" data-global="MapIntro"></script>
 
-<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-539" data-global="WifiOffline"></script>
+<script type="text/plain" data-boot-src="wifi-offline.js?v=1219-540" data-global="WifiOffline"></script>
 
 <script>if(window.gameReady)window.assetBoot?.menuReady()</script>
 
@@ -41620,7 +41640,7 @@ if(runPreview||new URLSearchParams(location.search).get("roam")==="1")assetBoot.
 <script>
 /* 自動檢查新版：開啟時抓最新版比對版本號，有新版自動重新載入一次（避免快取舊畫面） */
 (function(){
-  var BUILD="1219-539";
+  var BUILD="1219-540";
   function inGame(){ return document.getElementById("menuWrap").classList.contains("hidden"); }
   function check(){
     if(inGame()) return; /* 遊戲中不強制重載打斷 */

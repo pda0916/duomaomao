@@ -23,6 +23,7 @@
     ["cinema.pack",1600406,"9e4d395d0730c9afae13962c3d748dc13bd6f69fcbb25b29e033a01ccac61c62"],
     ["finishes.pack",2239961,"0b1ae01c3d9f3bc8c16c51293587923deac50c3fe1d723c344cc45dddd657cd6"],
     ["foley.pack",1645851,"5510f0c82eb8fb65422ea403d194830009d39823c44afaf87ed4fc4e0830e515"],
+    ["guardians.pack",2290903,"022d7dbd23eee5650696ef56cb91619770252e765f8fa9953daedbc09a1ed147"],
     ["home.pack",1279626,"edb627d69acc669cb48586244c511af5f349d156657f79f57b3081f5c82ee7ef"],
     ["hunter.pack",237553,"7c9376c198cd1084b103d1f9f4dd9fd48ebacbaa28f0f900ecb6bb880c4cefdc"],
     ["infinity.pack",559094,"cb808f3aee4c05805788a212f3dccf6b5cd65833bc5db728c190c65616d2cf90"],
@@ -79,7 +80,7 @@
     ["water-bank.js",514030,"730a837b5129216969a992812fcbda8f9cac77a3b9ca32045d5eab4ec77e45b1"],
     ["detail-audio.js",256299,"a9e49225d6122c22f70b0d504ff75286f53332290fbf5ae537c368d5f1d56377"],
     ["home-run-art.js",171712,"6e2d64469abff0ecaba66a05139df114f457a9f43402efa774c59ccdb66c28ca"],
-    ["home-run.js",330575,"7cfc0bbb48b2e1bf84cf5936754f40ecaa74a90d70c46dabd60fd273dac8880b"],
+    ["home-run.js",342113,"3b1063a6f473aad5ece2ea6406dcaafde3396842c2c8b71f16f080a002bb5bea"],
     ["run-missions.js",39306,"97bf940b374072790a898c70b3365526be566f32351d8aee188e46efb16120f6"],
     ["run-cast.js",20275,"93a3294f0e3947ea0a867998cb7a64dee351ef95bdb1202d2ae06e148263a8de"],
     ["run-events.js",21086,"0cdd4b58054898b501ae6f245196b96eebe5ae1da8a609cd9f306710cd8bfbbd"],
@@ -330,7 +331,7 @@
     }finally{clearTimeout(timer)}
   }
   const active=new Set();
-  const speechPacks=new Map([["narration.pack","narration"],["missions.pack","missionVoice"]]);
+  const speechPacks=new Map([["narration.pack","narration"],["missions.pack","missionVoice"],["guardians.pack","guardians"]]);
   async function prepareNarration(blob,key){
     const size=new DataView(await blob.slice(0,4).arrayBuffer()).getUint32(0,true);
     const meta=JSON.parse(await blob.slice(4,4+size).text());
@@ -362,6 +363,7 @@
     }
   }
   api.warmMissions=()=>warmVoice("missions.pack");
+  api.warmGuardians=()=>warmVoice("guardians.pack");
   let bulk=null;
   api.cancel=()=>{
     bulk?.abort();
@@ -412,7 +414,7 @@
       if(!cache&&!boot)return false;
       const missing=[];
       // Bring instructions and reusable effects online before optional maps.
-      const order=["missions.pack","narration.pack","navigation.json","foley.pack","finishes.pack","cinema.pack"];
+      const order=["missions.pack","narration.pack","navigation.json","foley.pack","guardians.pack","finishes.pack","cinema.pack"];
       const priority=([name])=>{const i=order.indexOf(name);return i<0?order.length:i};
       const entries=background?all.slice().sort((a,b)=>priority(a)-priority(b)):all;
       for(const file of entries){
