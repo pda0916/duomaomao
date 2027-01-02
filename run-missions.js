@@ -25,25 +25,40 @@
   ].map(row=>row&&({title:row[0],brief:row[1]}))
   const css=`
   #chapterQuest{position:absolute;left:9px;top:calc(var(--runTop) + 83px);pointer-events:none;
-    max-width:min(68vw,326px);font:800 clamp(12px,3vw,15px)/1.4 system-ui;letter-spacing:.02em;
+    max-width:min(66vw,294px);font:800 clamp(12px,3.2vw,15px)/1.38 system-ui;letter-spacing:.01em;
     color:#fff;display:flex;align-items:flex-start;flex-direction:column;gap:4px;text-shadow:none}
   #chapterQuest button{display:block;color:inherit;font:inherit;text-align:left;cursor:pointer;pointer-events:auto;
     padding:6px 10px;touch-action:manipulation;background:#171c3ee8;border:1px solid #f7d18480;
     border-left:3px solid #ffc953;border-radius:7px 14px 14px 7px;box-shadow:0 2px 5px #05021f4d}
   #chapterQuest[hidden],#chapterQuest [hidden]{display:none!important}
   #chapterQuest strong{color:#ffde7d;display:block}
+  #chapterQuest #missionFold{max-width:100%;min-width:10em;background:linear-gradient(125deg,#172a51f5,#111532ef);padding:7px 10px}
+  #missionFold strong{display:flex;justify-content:space-between;gap:10px}
+  #missionFold small{color:#d4e4ff;font-size:.92em}
+  #missionFold .questHow{color:#92ffe0}
+  #chapterQuest #missionFold.received{border-color:#ffda7c;box-shadow:0 0 9px #ffb93675}
+  #missionFold .questPickup{color:#ffe797}
+  #chapterQuest.showAll{max-height:calc(100% - var(--runTop) - 256px - env(safe-area-inset-bottom,0px))}
+  #chapterQuest:not(.showAll) .questList{display:none}
+  #chapterQuest .questList:not(:empty){order:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+    touch-action:pan-y;pointer-events:auto;background:#101a36ed;border:1px solid #92bbde80;
+    border-radius:12px;padding:7px;box-sizing:border-box;width:100%}
+  #chapterQuest .questList p{margin:0 2px 6px;color:#fff4d5}
+  #chapterQuest .questList .sideQuest{color:#9af2ff;border-bottom:1px solid #82c8ee55;padding:0 0 6px}
+  #chapterQuest .questList button{width:100%;margin-top:3px;padding:6px 8px;touch-action:pan-y}
+  #chapterQuest .questList button:disabled{opacity:1;color:#c1cee2;border-color:#8296b54d}
   #chapterQuest button span{display:block;white-space:pre-line}
   #chapterQuest button[aria-pressed=true]{color:#8dffdb;background:#123441f2}
   #chapterQuest .questAction:not([hidden]){background:linear-gradient(#ffe59a,#ffb53b);border:1px solid #fff3c9;
     border-radius:17px;padding:9px 14px;color:#412032}
   #chapterQuest .questAction:active{transform:scale(.96)}
   #runHUD:has(#chapterQuest:not([hidden])) #runPowers{left:auto;right:7px;justify-content:end;max-width:29vw}
-  body.homeExplore #runHUD:has(#chapterQuest:not([hidden])) #runTip{top:calc(var(--runTop) + 157px);padding:5px 9px;font-size:13px}
+  body.homeExplore #runHUD:has(#chapterQuest:not([hidden])) #runTip{top:calc(var(--runTop) + 185px);padding:5px 9px;font-size:13px}
   body.homeExplore #runHUD:has(#chapterQuest.showAll,.questAction:not([hidden])) #runTip{display:none}
   @media(max-height:560px){
-    #chapterQuest{font-size:11px;max-width:33vw}
-    #chapterQuest button{padding:4px 7px}
-    body.homeExplore #runHUD:has(#chapterQuest:not([hidden])) #runTip{top:calc(var(--runTop) + 87px);left:57%;max-width:37vw;font-size:11px}
+    #chapterQuest{font-size:11px}
+    #chapterQuest button,#chapterQuest #missionFold{padding:4px 7px}
+    body.homeExplore #runHUD:has(#chapterQuest:not([hidden])) #runTip{top:calc(var(--runTop) + 166px);font-size:11px}
   }
   `
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z,a.y-b.y)
@@ -246,12 +261,16 @@
     style.textContent=css
     document.head.append(style)
     panel.id='chapterQuest'
-    panel.innerHTML='<button type="button" id="missionFold"><strong></strong><span></span></button><div></div><button class="questAction" hidden></button>'
+    panel.innerHTML='<button type="button" id="missionFold" aria-controls="missionSteps"><strong><b></b><small></small></strong><span class="questPickup" role="status"></span><span class="questProgress"></span><span class="questHow"></span></button><div class="questList" id="missionSteps"></div><button class="questAction" hidden></button>'
     document.getElementById('runHUD').append(panel)
     const [fold,list,act]=panel.children
+    const progress=fold.querySelector('.questProgress'),how=fold.querySelector('.questHow')
+    const pickup=fold.querySelector('.questPickup'),side=document.createElement('p')
+    side.className='sideQuest'
+    fold.querySelector('b').textContent=catalog[n].title
     const tasks=[],entities=[],friends=[],markers=[]
     let done=false,disposed=false,expanded=false,choice=null,lastRows='',activeAction=null
-    let refresh=0,events,limit=0,timed=0
+    let refresh=0,events,limit=0,timed=0,receipt='',receivedAt=-Infinity,collectedAll=false
     const kills=()=>r.stomps+r.shotKills
     const pts=(r.expedition?.points||[]).map(xyz)
     const spot=i=>xyz(r.spots[i].slice(1))
@@ -307,10 +326,24 @@
       if(message)tip(message,2.25)
       choice=null;r.nextRoute=0
     }
+    // Keep the result and the next instruction together. Ambient hints,
+    // companions and star streaks share runTip and can overwrite each other.
+    function received(what,count,total,unit,finish='集齊了！'){
+      const left=total-count
+      collectedAll=!left
+      receipt='✓ '+what+' '+count+'/'+total+' · '+(left?'還差 '+left+' '+unit:finish)
+      choice=null
+      receivedAt=r.time
+      refresh=0
+    }
+    function keyFound(key){
+      received(key.name+'鑰匙',r.journey.count,r.journey.keys.length,'把')
+    }
+    const place=pos=>r.expedition?.places[pts.indexOf(pos)]||''
     function add(name,goal,get,where,after=[],label=null){
       const task={name,goal,get,where,after,label,met:false}
       task.ready=()=>after.every(q=>q.met)
-      task.line=()=>label?label():name+(goal>1?'　'+Math.min(goal,get())+' / '+goal:'')
+      task.line=()=>task.label?task.label():name+(goal>1?'　'+Math.min(goal,get())+' / '+goal:'')
       tasks.push(task)
       return task
     }
@@ -318,6 +351,8 @@
       const obj=make(kind,pos)
       const q=add(name,1,()=>+q.hit,()=>fixed(pos,opts.nav||name),after)
       q.hit=false;q.obj=obj;q.pos=pos
+      q.how=()=>opts.how||(opts.use?(place(pos)?'到'+place(pos):'靠近後')+'點「'+opts.use+'」':
+        opts.hold?'在'+place(pos)+'站穩 '+opts.hold+' 秒':'走到'+place(pos)+'的金圈裡')
       q.tick=dt=>{
         // A rescued actor has already changed from objective to companion.
         if(q.hit)return
@@ -327,7 +362,8 @@
         const finish=()=>{
           if(q.hit)return
           q.hit=true;obj.visible=false
-          next(opts.msg||name+' ✓',pos)
+          next(opts.pickup?'':opts.msg||name+' ✓',pos)
+          opts.pickup?.()
           opts.onTaken?.(obj)
         }
         if(opts.use)action(opts.use,finish)
@@ -339,13 +375,20 @@
       }
       return q
     }
-    function pickupGroup(name,where,kind,after=[],hold=0){
+    function pickupGroup(name,where,kind,what,unit,hold=0){
       const objects=where.map(pos=>make(kind,pos))
       let count=0
+      const remaining=()=>objects.findIndex(o=>!o.userData.claimed)
       const task=add(name,where.length,()=>count,()=>{
-        const i=objects.findIndex(o=>o.visible)
+        const i=remaining()
         return i<0?null:fixed(where[i],name)
-      },after)
+      })
+      task.how=()=>{
+        const at=place(where[remaining()])
+        if(kind==='ring')return '到'+at+'跳起穿過光圈'
+        if(hold)return '到'+at+'站穩 '+hold+' 秒'
+        return '到'+at+'拿'+what
+      }
       task.tick=dt=>objects.forEach((obj,i)=>{
         obj.visible=task.ready()&&!obj.userData.claimed
         if(!obj.visible)return
@@ -359,15 +402,18 @@
           }
         }
         obj.userData.claimed=true;obj.visible=false;count++
-        next(name+'　'+count+' / '+where.length,where[i])
+        received(what,count,where.length,unit,hold||kind==='ring'?'完成了！':undefined)
+        next('',where[i])
       })
       return task
     }
     function enemies(goal,name='消滅幽靈'){
-      return add(name,goal,kills,()=>{
+      const task=add(name,goal,kills,()=>{
         const foe=nearest(r.foes.filter(f=>f.obj.visible&&!f.faded))
         return foe?fixed(foe.obj.position,'幽靈'):null
       })
+      task.how=()=>r.unarmed?'跳起來踩幽靈的頭':'踩幽靈的頭或用水槍射擊'
+      return task
     }
     function nearest(foes){
       let best=Infinity,chosen
@@ -377,7 +423,11 @@
       }
       return chosen
     }
-    const stars=goal=>add('收集星星',goal,()=>r.stars,()=>null)
+    function stars(goal){
+      const task=add('收集星星',goal,()=>r.stars,()=>null)
+      task.how=()=>'靠近星星，再收集 '+(goal-r.stars)+' 顆'
+      return task
+    }
     function escort(kind,obj=actor(kind,entry)){
       obj.visible=true
       obj.userData.companion=kind
@@ -396,6 +446,7 @@
         const nearest=candidates.sort((a,b)=>distance(a.position,p)-distance(b.position,p))[0]
         return nearest?fixed(nearest.position,name):fixed(to,'安全區')
       },prereq,()=>name+' '+saved+'/'+clients.length+'　跟隨 '+clients.filter(o=>o.userData.follows).length)
+      task.how=()=>clients.some(o=>o.userData.follows)?'帶到'+(place(to)||'起點')+'的旗子旁':'走近讓他跟你走，再帶到旗子旁'
       task.tick=()=>{
         home.visible=task.ready()&&!task.met
         clients.forEach((o,i)=>{
@@ -421,26 +472,46 @@
     }
     function target(){return current()?.where()||null}
     function hint(){return current()?.line()||catalog[n].brief}
+    function instruction(){return current()?.how()||catalog[n].brief}
     api.target=target
     function refreshPanel(){
       const focus=current()
       if(!focus)return
+      const showReceipt=r.time-receivedAt<3.6
+      const step=focus.how()
+      const extra=expanded?events.brief:''
       const rows=tasks.map(t=>(t.met?'✓ ':t.ready()?'◆ ':'◇ ')+t.line())
-      const key=rows.join('|')+'|'+expanded+'|'+tasks.indexOf(focus)
+      const key=rows.join('|')+'|'+expanded+'|'+tasks.indexOf(focus)+'|'+step+'|'+(showReceipt?receipt:'')+'|'+extra
       if(key===lastRows)return
       lastRows=key
-      fold.firstChild.textContent=(expanded?'▴ ':'▾ ')+catalog[n].title
+      fold.querySelector('small').textContent=expanded?'收起 ▴':'說明 ▾'
       fold.setAttribute('aria-expanded',String(expanded))
-      fold.lastChild.textContent=expanded?'':focus.line()
+      fold.classList.toggle('received',showReceipt)
+      const message=showReceipt?receipt:''
+      if(pickup.textContent!==message)pickup.textContent=message
+      // Keep custom progress (e.g. a thief's identifying clue) beside the count.
+      progress.textContent=showReceipt&&!collectedAll&&!focus.label?'':focus.line()
+      how.textContent='➜ '+step
       panel.classList.toggle('showAll',expanded)
-      list.replaceChildren()
-      if(expanded)tasks.forEach((t,i)=>{
-        const b=document.createElement('button')
-        b.textContent=rows[i]
+      if(!expanded)return
+      if(!list.childElementCount){
+        const summary=document.createElement('p')
+        summary.textContent=catalog[n].brief
+        list.append(side,summary)
+        for(const t of tasks){
+          const b=t.button=document.createElement('button')
+          b.type='button'
+          b.onclick=()=>{choice=t;receivedAt=-Infinity;expanded=false;refreshPanel();api.guide()}
+          list.append(b)
+        }
+      }
+      side.hidden=!extra
+      if(extra)side.textContent='加碼挑戰　'+extra
+      tasks.forEach((t,i)=>{
+        const b=t.button
+        if(b.textContent!==rows[i])b.textContent=rows[i]
         b.disabled=t.met||!t.ready()
         b.setAttribute('aria-pressed',String(t===focus))
-        b.onclick=()=>{choice=t;expanded=false;refreshPanel();api.guide();tip(t.line())}
-        list.append(b)
       })
     }
     fold.onclick=()=>{expanded=!expanded;refreshPanel()}
@@ -467,6 +538,11 @@
       },after,()=>!started?'前往'+title+(duel?'挑戰':''):
         duel?'挑戰'+['疾風鬼','躍擊鬼','鐵甲鬼','完成'][wave]+' '+wave+'/3':
         (hatch?'孵化 '+Math.floor(elapsed)+'/30s':'防守 '+wave+'/3 波')+' ♥'+health)
+      task.how=()=>{
+        if(!started)return duel?'走到擂臺旗子旁開始挑戰':hatch?'走近精靈蛋，守護 30 秒':'走近水晶，守住 3 波攻擊'
+        if(duel)return ['避開突進，轉身射擊','等牠落下時瞄準射擊','對準鐵甲鬼，連打 3 下'][wave]
+        return hatch?'打腳下有紅圈的鬼，保護蛋':'快打紅圈幽靈，別讓牠碰水晶'
+      }
       function summon(i){
         if(!pool[i]){
           const obj=RunCast.make('boo')
@@ -490,7 +566,7 @@
         if(!started){
           if(!close(center,1.18))return
           started=true;cool=.85;health=4;wave=elapsed=0;if(pool[0])pool[0].round=0
-          grant('water');next('守住紅圈！用水槍瞄準幽靈',center)
+          grant('water');next('用水槍瞄準腳下有紅圈的幽靈！',center)
           return
         }
         elapsed+=dt;cool-=dt
@@ -557,6 +633,7 @@
         const s=stars.filter(s=>s.visible).sort((a,b)=>distance(p,a.position)-distance(p,b.position))[0]
         return s?fixed(s.position,'時光星'):null
       },[after],()=>limit?'吃星星 '+Math.min(count(),20)+'/20　'+Math.ceil(limit)+' 秒':'進入時光隧道')
+      task.how=()=>limit?'追著時光星跑，時間到可重試':'靠近時鐘，60 秒內收集 20 星'
       task.tick=dt=>{
         start.visible=task.ready()&&!limit
         if(!task.ready())return
@@ -586,6 +663,7 @@
       let hour=1
       const q=add('調整鐘樓',1,()=>+(hour===answer),()=>fixed(at,'鐘樓'),[after],
         ()=>'鐘樓 '+hour+' 時　目標 '+answer+' 時')
+      q.how=()=>'到鐘樓點「撥快一小時」'
       q.tick=()=>{
         clock.visible=q.ready()&&hour<answer
         if(clock.visible&&close(at,1.04))action('撥快一小時',()=>{
@@ -597,11 +675,12 @@
     }
     function thiefHunt(){
       const clues=['戴紫色帽子','眼睛有黑面罩','胸前有黃星星']
-      const count=pickupGroup('蒐集線索',pts.slice(0,3),18)
+      const count=pickupGroup('蒐集線索',pts.slice(0,3),18,'紫晶墜','個')
       const places=[pts[3],entry,pts[4]],correct=r.seed%3
       const crowd=places.map((pos,i)=>make(i===correct?'thief':i===(correct+1)%3?'citizen':'merchant',pos))
       let index=0,caught=false
       const q=add('抓住小偷',1,()=>+caught,()=>fixed(places[index],'嫌疑人 '+(index+1)),[count],()=>caught?'抓到小偷':'找紫帽、黑面罩、黃星')
+      q.how=()=>'看準特徵，走近點「指認這一位」'
       count.label=()=>count.get()+' / 3 線索　'+(clues[count.get()-1]||'調查紫晶墜')
       q.tick=()=>{
         crowd.forEach((o,i)=>{
@@ -625,6 +704,7 @@
       let count=0,hold=0
       const q=add('拆彈',3,()=>count,()=>fixed(pts[count],'炸彈'),[],
         ()=>count===3?'拆彈成功':'拆彈 '+count+'/3　'+(timed?Math.ceil(timed)+' 秒':'靠近啟動'))
+      q.how=()=>timed?'站在炸彈旁 2 秒，別離開':'到'+place(pts[count])+'，靠近後站穩 2 秒'
       q.tick=dt=>{
         bombs.forEach((o,i)=>o.visible=i>=count)
         if(!timed){
@@ -652,8 +732,10 @@
       switch(n){
         case 1:{
           const keys=add('尋找鑰匙',3,()=>r.journey.count,()=>r.journey.keys.find(k=>k.obj.visible))
+          const keySteps={電視櫃:'靠近電視櫃，等抽屜打開',沙發:'跳上沙發拿鑰匙',冰箱:'走到冰箱旁拿鑰匙'}
+          keys.how=()=>keySteps[keys.where()?.name]||'去神明桌前救小雪'
           const loc=spot(Math.max(0,r.spots.findIndex(a=>a[0]==='神明桌前'))),cage=actor('cage',loc)
-          const rescue=involved('救出小雪',loc,'snow',[keys],{use:'打開籠子',msg:'小雪加入隊伍！',onTaken(obj){
+          const rescue=involved('救出小雪',loc,'snow',[keys],{use:'打開籠子',how:'到神明桌前點「打開籠子」',msg:'小雪加入隊伍！',onTaken(obj){
             cage.visible=false;escort('snow',obj)
           }})
           rescue.obj.visible=true
@@ -666,43 +748,48 @@
           involved('喚醒森林精靈',pts[4],'sprite',[stars(30)],{use:'獻上星光',msg:'森林精靈醒來了！'})
           break
         case 4:{
-          let last=pickupGroup('黃金聖甲蟲',first,4)
+          let last=pickupGroup('黃金聖甲蟲',first,4,'聖甲蟲','隻')
           for(const [i,index] of [3,0,4].entries())last=involved('點亮石碑 '+(i+1),pts[index],'tablet',[last],{hold:.55})
           break
         }
         case 5:{
-          const food=['西瓜汁','鹽酥雞','香腸'].map((label,i)=>involved(label,pts[i],['juice','chicken','sausage'][i]))
+          let meals=0
+          const food=['西瓜汁','鹽酥雞','香腸'].map((label,i)=>involved(label,pts[i],['juice','chicken','sausage'][i],[],{
+            how:'到'+place(pts[i])+'拿'+label,pickup:()=>received(label,++meals,3,'份')
+          }))
           involved('送晚餐給小朋友',pts[3],'kid',[...food,enemies(5,'打敗貪吃鬼')],{msg:'謝謝你！總算可以吃晚餐了'})
           break
         }
-        case 6:clockPuzzle(pickupGroup('金懷錶',first,6));break
+        case 6:clockPuzzle(pickupGroup('金懷錶',first,6,'金懷錶','個'));break
         case 7:{
           const bridge=involved('穿過玻璃空橋',pts[1],'seal')
           involved('觀景臺升旗',pts[4],'flag',[bridge,stars(40)],{use:'升起旗幟'})
           break
         }
         case 8:{
-          const cog=pickupGroup('鋼齒輪',first,8)
-          const robot=involved('修復鐵豆',pts[3],'bolt',[cog],{use:'安裝齒輪',onTaken:o=>escort('bolt',o)})
-          involved('護送到控制室',pts[4],'flag',[robot],{msg:'鐵豆安全抵達！',hold:1})
+          const cog=pickupGroup('鋼齒輪',first,8,'鋼齒輪','個')
+          const robot=involved('修復鐵豆',pts[3],'bolt',[cog],{use:'安裝齒輪',how:'靠近鐵豆，點「安裝齒輪」',onTaken:o=>escort('bolt',o)})
+          involved('護送到控制室',pts[4],'flag',[robot],{msg:'鐵豆安全抵達！',hold:1,how:'帶鐵豆到旗子旁站穩 1 秒'})
           break
         }
         case 9:battle(pts[4],'defend');break
-        case 10:starSprint(involved('取回時光沙漏',pts[2],10));break
-        case 11:pickupGroup('啟動能源',first,11,[],1);enemies(8,'擊敗守衛');break
+        case 10:starSprint(involved('取回時光沙漏',pts[2],10,[],{pickup:()=>received('時光沙漏',1,1,'個')}));break
+        case 11:pickupGroup('啟動能源',first,11,'啟動能源','座',1);enemies(8,'擊敗守衛');break
         case 12:deliver('救援市民','citizen',pts.slice(0,5),entry);break
         case 13:{
-          const leaks=pickupGroup('修補氧氣管',first,'valve',[],1.6)
+          const leaks=pickupGroup('修補氧氣管',first,'valve','修補氧氣管','處',1.6)
           involved('啟動太空船',pts[4],'lever',[leaks],{use:'啟動引擎'})
           break
         }
-        case 14:battle(pts[3],'hatch',[pickupGroup('尋找精靈蛋',first,'egg')]);break
+        case 14:battle(pts[3],'hatch',[pickupGroup('尋找精靈蛋',first,'egg','精靈蛋','顆')]);break
         case 15:{
           const pirates=enemies(8,'海盜幽靈')
+          pirates.how=()=>'每打倒 2 隻海盜，就拿到 1 張圖'
           pirates.label=()=>'海盜 '+Math.min(8,kills())+'/8　藏寶圖 '+Math.min(4,Math.floor(kills()/2))+'/4'
           const real=r.seed%3
           const boxes=first.map(a=>make('chest',a))
           const q=add('找出真正寶箱',1,()=>+q.found,()=>fixed(first[real],r.expedition.places[real]),[pirates])
+          q.how=()=>'到'+place(first[real])+'打開寶箱'
           q.found=false
           q.tick=()=>boxes.forEach((o,i)=>{
             o.visible=q.ready()&&!o.userData.empty&&!q.found
@@ -715,7 +802,7 @@
         }
         case 16:battle(pts[1],'duel');break
         case 17:{
-          const rings=pickupGroup('跳過光圈',pts.slice(0,5),'ring')
+          const rings=pickupGroup('跳過光圈',pts.slice(0,5),'ring','穿過光圈','個')
           involved('敲響神殿之鐘',xyz(r.expedition.landing),17,[rings,stars(50)],{use:'敲鐘'})
           break
         }
@@ -728,7 +815,7 @@
         case 20:{
           const king=actor('king',pts[4],1.33),cage=actor('cage',pts[4])
           king.position.x+=.68
-          const seals=pickupGroup('解除封印',[pts[3],pts[1],pts[2]],'seal',[],.75)
+          const seals=pickupGroup('解除封印',[pts[3],pts[1],pts[2]],'seal','解除封印','層',.75)
           const snow=involved('救回小雪',pts[4],'snow',[seals,enemies(15),stars(60)],{
             use:'解開最後的鎖',msg:'小雪回來了！夥伴們一起上！',
             onTaken(o){escort('snow',o);king.visible=cage.visible=false;grant('shield')}
@@ -834,7 +921,7 @@
         if(n===4&&!runSoloData.hasAlly('boo'))companion('boo')
         done=true;activeAction=null;act.hidden=true
         events.dispose();panel.hidden=true
-        api.complete()
+        api.complete(receivedAt===r.time?receipt:'')
       }else if(r.time>=refresh){
         refresh=r.time+.085
         refreshPanel()
@@ -865,7 +952,7 @@
       for(const f of r.foes)if(f.questEnemy)root.add(f.obj)
     }
     refreshPanel()
-    return {tick,target,hint,dispose,get done(){return done},
+    return {tick,target,hint,instruction,keyFound,dispose,get done(){return done},
       get canTap(){return !done&&events.canTap},tap:events.tap}
   }
   window.RunMissions={info:n=>catalog[n],party,start}

@@ -54,9 +54,13 @@ async function run(){
      check(!runSoloData.read(1).stars||n!==1,'old save imported')
      missionHit(0)
      check(r.boss.hp===hp&&!r.boss.active&&!r.journey.gates.length,'guard early hit')
+     const how=hud.querySelector('.questHow'),receipt=hud.querySelector('.questPickup')
+     check(how.innerText.includes(m.instruction())&&m.instruction().length>3,'no opening instruction')
      hud.firstChild.click()
-     check(hud.children[1].childElementCount>0,'missing checklist')
+     const list=hud.querySelector('#missionSteps')
+     check(list.innerText.includes(RunMissions.info(n).brief)&&list.querySelector('button'),'missing explanation')
      hud.firstChild.click()
+     check(!list.getClientRects().length,'checklist did not close')
      const step=()=>HomeRun.tick(1/60)
      const land=(pos,y=0)=>{
        playerPos.copy(pos);playerPos.y+=y
@@ -68,6 +72,7 @@ async function run(){
      while(!m.done&&frames++<3900){
        check(!r.boss.active&&!r.gateClear,'boss / gate before completion')
        const target=m.target(),label=m.hint()
+       check(m.instruction()&&!/undefined|null|NaN/.test(m.instruction()),'missing step for '+label)
        const enemy=r.foes.find(f=>f.questEnemy&&f.obj.visible)
        if(enemy){
          land(enemy.obj.position,.455)
@@ -80,9 +85,11 @@ async function run(){
        }
        step()
        const use=hud.querySelector('.questAction')
+       if(n===8&&receipt.textContent.includes('3/3'))check(how.textContent.includes('安裝齒輪')||how.textContent.includes('旗子'),'missing repair guidance')
        if(n===1&&r.journey.count===3&&!checkKeys){
          checkKeys=true;missionHit(0)
          check(!m.done&&!r.boss.active&&r.boss.hp===hp,'third key bypassed rescue')
+         check(receipt.innerText.includes('3/3')&&how.innerText.includes('打開籠子')&&how.innerText.includes('神明桌'),'missing rescue guidance')
        }
        if(!use.hidden){
          const before=m.hint()
@@ -137,6 +144,27 @@ async function run(){
      return [runCode(n),RunMissions.info(n).title,r.stomps,r.stars,frames]
    },n)
    console.log('PASS',...result)
+ }
+ if(!process.env.STAGES){
+   // A short portrait viewport needs room for the joystick and the whole task list.
+   await p.setViewportSize({width:320,height:480})
+   await p.evaluate(()=>{
+     if(HomeRun.active)HomeRun.exit(false)
+     G.phase=G.mode='menu';startTestCourse(5)
+   })
+   const fold=p.locator('#missionFold'),list=p.locator('#missionSteps')
+   await fold.tap()
+   const box=await list.boundingBox()
+   if(!box||box.y+box.height>(await p.locator('#joy').boundingBox()).y)throw Error('checklist covered joystick')
+   const cdp=await p.context().newCDPSession(p)
+   const touch=(type,dy)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:dy?[{x:box.x+40,y:box.y+dy}]:[]})
+   await touch('touchStart',box.height-10)
+   for(let i=1;i<=6;i++)await touch('touchMove',box.height-10-(box.height-20)*i/6)
+   await touch('touchEnd')
+   await p.waitForFunction(()=>document.querySelector('#missionSteps').scrollTop>0,null,{timeout:3000})
+   await fold.tap()
+   if(await list.isVisible())throw Error('list reopened after touch scroll')
+   console.log('PASS 320x480 touch scroll, checklist and joystick separation')
  }
  if(errors.length)throw Error(errors.join('\n'))
  }finally{await browser.close()}

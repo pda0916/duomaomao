@@ -55,17 +55,19 @@ async function main(){
           check(!r.eventRush&&!r.eventRoom,'leftover event state')
           check(foes.every(f=>f.obj.children[0].material===f.mat),'patrol material leak')
         }
-        return {p,r,take,tick,actor,approach,finish,foes,powers,prompt,root,messages}
+        return {p,r,take,tick,actor,approach,finish,foes,powers,prompt,root,messages,run}
       }
     })
     await page.evaluate(()=>{
       const a=make(2)
       a.tick(245)
       check(a.prompt.textContent.includes('黃金幽靈'),'gold event')
+      check(a.run.brief.includes('20 秒'),'gold explanation')
       check(a.foes[0].obj.children[0].material===a.foes[0].mat,'quest enemy tinted')
       check(a.foes[1].obj.children[0].material!==a.foes[1].mat,'gold visible')
       a.foes[1].obj.visible=false;a.tick(20)
       check(a.r.stars===8,'eight stars once')
+      check(!a.run.brief,'gold explanation after event')
       a.finish()
       const b=make(2)
       b.tick(245)
@@ -145,11 +147,13 @@ async function main(){
       }
       const shadow=make(4)
       shadow.approach('shadow');shadow.prompt.click()
+      check(shadow.run.brief.includes('5 顆星星'),'missing shadow instructions')
       shadow.p.x+=1;shadow.tick(29)
       check(shadow.actor('shadow').position.x===shadow.p.x,'shadow echoes movement')
       for(let i=0;i<5;i++)shadow.take(i)
       shadow.tick()
       check(shadow.powers.includes('wings'),'shadow victory')
+      check(!shadow.run.brief,'stale shadow explanation')
       shadow.finish()
       const timeout=make(2)
       timeout.tick(660)

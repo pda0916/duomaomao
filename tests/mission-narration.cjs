@@ -15,7 +15,7 @@ async function setup(){
     audio:{slice:i=>({arrayBuffer:async()=>({voiceId:ids[i]})})}
   })
   const voices=pack(Array.from({length:20},(_,i)=>'mission'+(i+1)))
-  const old=pack(['map1','runStart','route','star','boss','runBoss'])
+  const old=pack(['map1','runStart','route','star','boss','runBoss','key1','key2','portal','bonus'])
   a.missionVoice=voices
   a.narration=old
   soundOn=prefs.runVoice=true
@@ -23,7 +23,7 @@ async function setup(){
   await ctx.resume()
   const decoded=new WeakMap(),started=[],stopped=[]
   const decode=ctx.decodeAudioData.bind(ctx),source=ctx.createBufferSource.bind(ctx)
-  let hold=false,release
+  let hold=false,release,playing
   ctx.decodeAudioData=async(data,...args)=>{
     if(!data.voiceId)return decode(data,...args)
     if(hold)await new Promise(done=>{release=done})
@@ -34,7 +34,7 @@ async function setup(){
   ctx.createBufferSource=()=>{
     const s=source(),start=s.start.bind(s),stop=s.stop.bind(s)
     s.start=(...args)=>{
-      if(decoded.has(s.buffer))started.push(decoded.get(s.buffer))
+      if(decoded.has(s.buffer)){playing=s;started.push(decoded.get(s.buffer))}
       return start(...args)
     }
     s.stop=(...args)=>{
@@ -57,6 +57,11 @@ async function setup(){
       for(let i=0;i<frames;i++)HomeRun.tick(1/60)
       await new Promise(done=>setTimeout(done,0))
       return started.slice()
+    },
+    finishLine(){
+      // Trigger the real queue handoff without waiting five seconds per clip.
+      const end=playing?.onended
+      if(end){playing.onended=null;playing.stop();end()}
     },
     hold(){hold=true},
     release(){hold=false;release()},
@@ -108,6 +113,44 @@ async function run(){
       assert.deepEqual(heard,[[],['mission'+n],['mission'+n]],'level '+n+' intro')
     }
     console.log('PASS 20 unique mission introductions, one per start, no legacy opening')
+    for(const fast of [false,true]){
+      const keys=await p.evaluate(async fast=>{
+        const {start,state,step,finishLine,stopped}=missionTest
+        start(1)
+        const r=state()
+        r.heroIndex=3
+        for(const item of r.items)item.obj.visible=false
+        await step(60)
+        if(!fast)finishLine()
+        // Deliberately visit the fridge before the drawer. Narration must
+        // count actual pickups, not use a fixed voice for each location.
+        const history=[]
+        if(fast)document.querySelector('#missionFold').click()
+        for(const i of [2,0,1]){
+          const {x,y,z,name}=r.journey.keys[i]
+          playerPos.set(x,y,z)
+          G.grounded=true;G.climb=false;G.vy=0
+          r.prevY=r.floor=y
+          const heard=await step(10)
+          if(r.journey.count!==history.length+1)throw Error('Missed key at '+i)
+          const acquired=document.querySelector('.questPickup'),todo=document.querySelector('.questHow')
+          const left=3-r.journey.count
+          if(!acquired.getClientRects().length||!acquired.innerText.includes(name+'鑰匙 '+r.journey.count+'/3')||
+            !acquired.innerText.includes(left?'還差 '+left+' 把':'集齊'))throw Error('Incorrect key receipt '+acquired.textContent)
+          if(!todo.innerText.includes(['電視櫃','沙發','打開籠子'][history.length]))throw Error('Wrong next step '+todo.innerText)
+          history.push(heard)
+        }
+        if(r.mission.done||r.boss.active||r.journey.gates.length)throw Error('Skipped rescue')
+        if(fast&&stopped.includes('mission1'))throw Error('Key interrupted the mission intro')
+        if(!fast&&(!stopped.includes('key1')||!stopped.includes('key2')))throw Error('Obsolete key count still playing')
+        finishLine()
+        history.push(await step(1))
+        return history
+      },fast)
+      const intro=['mission1'],one=[...intro,'key1'],two=[...one,'key2']
+      assert.deepEqual(keys,fast?[intro,intro,intro,intro]:[one,two,two,two],'key narration, fast='+fast)
+    }
+    console.log('PASS house key narration, no stale cues or premature portal before rescuing Snow')
     const checks=await p.evaluate(async()=>{
       const {state,start,step,lose,voices,old,stopped}=missionTest
       const out={}

@@ -76,6 +76,8 @@ async function main(){
       await page.touchscreen.tap(x,y)
       assert.match(await status(),/影子 ★0\/5/,'tap on '+(armed?'label':'body'))
       if(armed)assert.ok(await page.evaluate(()=>Math.abs(runState().sightX*innerWidth-260)<1),'label moved aim')
+      await page.locator('#missionFold').tap()
+      assert.match(await page.locator('#missionSteps').innerText(),/影子小白.*20 秒.*5 顆星星.*翅膀/,'challenge instructions available in task list')
       await page.evaluate(()=>HomeRun.exit(false))
       assert.equal(await page.locator('#runEncounter').count(),0)
     }

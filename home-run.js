@@ -75,12 +75,20 @@
       r.voiceIntro=r.time;
       say("mission"+r.number);
     }
+    function houseKey(count){
+      // A fast player can collect all three during the opening explanation.
+      // Discard just the obsolete counts, leaving the introduction alone.
+      const counts=cue=>cue?.id==="key1"||cue?.id==="key2";
+      if(counts(channel.pending))channel.pending=null;
+      if(counts(channel.current))stop();
+      if(count<3)say("key"+count);
+    }
     function banter(r,id){
       const pack=window.GameAssets?.guardians;
       if(audible(r)&&!channel.current&&pack?.clips[id])
         channel.play({id,pack,level:r,priority:1,volume:.92,until:performance.now()+850});
     }
-    return {say,stop,introduce,banter,get busy(){return !!channel.current},
+    return {say,stop,introduce,houseKey,banter,get busy(){return !!channel.current},
       cutBanter(){if(channel.current&&channel.current.pack===window.GameAssets?.guardians)stop()}};
   })();
   // Entrance, signature, movement, aside, half health, rage, defeat.
@@ -3717,7 +3725,7 @@
     if(!r?.gateRun||G.phase!=="play"||r.loss||r.waiting)return;
     r.seekingKeys=r.stars===r.goal||!r.seekingKeys;
     keyGuide(r);setGuide(r,true);
-    if(r.mission){tip(r.seekingKeys?(r.mission.done?"跟著箭頭前進":r.mission.hint()):"跟著箭頭找星星",1.6);return}
+    if(r.mission){tip(r.seekingKeys?(r.mission.done?"跟著箭頭前進":r.mission.instruction()):"跟著箭頭找星星",1.6);return}
     tip(!r.seekingKeys?"跟著箭頭找星星":huntingBoss(r)?"擊敗"+r.boss.name+"開啟密道":r.journey.count===3?"跟著箭頭前往密道":"跟著箭頭找"+r.journey.token+(r.stars<r.goal?"，再點鑰匙切回尋星":""),1.8);
   };
   // Some maps have several *separate* raised walks, even at equal heights.
@@ -4331,7 +4339,11 @@
   }
 
   function adventureHelp(r){
-    if(r.mission)return '<br>點左上任務列切換目標，點右上切換尋星。'+(r.house?'鑰匙藏在電視櫃、沙發和冰箱旁。進入光圈前集滿 20 星，可多選雨林路線。':'');
+    if(r.mission){
+      const step=r.mission.done?'':'<br><b>現在要做什麼？</b>　'+r.mission.hint()+'<br>'+r.mission.instruction()+
+        '。點左上「說明」查看步驟，點可進行的步驟就有路線。';
+      return step+'<br>點右上按鈕可切換尋星。'+(r.house?'靠近電視櫃抽屜、跳上沙發、走到冰箱旁，各拿一把鑰匙。集齊後到神明桌前救小雪。進入光圈前集滿 20 星，可多選雨林路線。':'');
+    }
     if(!r.journey)return "";
     return (r.house?'<br>跳起落回跳床或沙發上的小白標記就會彈起，走上風扇直達冰箱頂，地毯可加速。<br>星光密道　'+(r.bossGate?'鑰匙 '+r.house.count+'/3　到電視櫃、沙發和冰箱找鑰匙。':r.house.rewarded?'已發現星光基地！':'鑰匙 '+r.house.count+'/3　到電視櫃、沙發和冰箱找鑰匙，再站到電視前的星星光圈。'):r.journey.summary());
   }
@@ -4424,7 +4436,9 @@
         c.lineTo(540,302);c.fill();
       }
       c.textAlign="center";c.font="bold 44px sans-serif";c.fillStyle="#fff6c7";
-      c.fillText(count===3?r.bossGate&&r.boss.hp?"擊敗魔王":"星光密道開啟":"星光密道",256,82);
+      const rescue=r.bossGate&&count===3&&!r.mission?.done;
+      const fight=r.bossGate&&count===3&&!rescue&&r.boss.hp>0;
+      c.fillText(count!==3?"星光密道":rescue?"鑰匙集齊了！":fight?"擊敗魔王":"星光密道開啟",256,82);
       for(let i=0;i<3;i++){
         const x=148+108*i;
         c.beginPath();c.arc(x,157,41,0,tau);
@@ -4435,7 +4449,7 @@
         c.lineTo(8,24);c.moveTo(0,13);c.lineTo(7,13);c.stroke();c.restore();
       }
       c.fillStyle="white";c.font="bold 26px sans-serif";
-      c.fillText(count===3?"站上光圈，出發！":"抽屜　沙發　冰箱",256,243);
+      c.fillText(count!==3?"抽屜　沙發　冰箱":rescue?"去神明桌前救小雪":fight?"打贏魔王，開啟密道":"站上光圈，出發！",256,243);
     }
     const screen=paint(512,300,c=>drawScreen(c,0));
     // Match the furniture frame without inserting temporary moving pieces
@@ -4589,6 +4603,11 @@
       state.refreshKeys();
       burst(key.obj.getWorldPosition(new T.Vector3()),gold,11,.61);
       if(!window.DetailAudio?.cue?.("chest",1))tone(530,940,.13,"sine",.11);
+      if(r.mission){
+        r.mission.keyFound(key);
+        if(!r.waiting)voice.houseKey(state.count);
+        return;
+      }
       if(state.count===3){
         state.message=r.bossGate?"":"鑰匙集齊！站上電視前的星星光圈";
       }else{
@@ -4730,9 +4749,10 @@
       },
       damage:pos=>{if(!r.loss&&!r.immunity&&r.heroIndex!==3)lose(r,pos)},
       guide:()=>guideToExit(r),
-      complete(){
+      complete(lastPickup){
         r.journey.count=3;
-        r.journey.message="任務完成！"+r.boss.name+" 即將現身";
+        r.journey.refreshKeys?.();
+        r.journey.message=(lastPickup?lastPickup+"\n":"")+"任務完成！"+r.boss.name+" 即將現身";
         guideToExit(r);
         if(!r.reduced)G.shakeT=.35;
         tone(345,855,.38,"triangle",.15);

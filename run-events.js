@@ -74,7 +74,11 @@
     const spots=r.spots.map(([name,x,y,z],i)=>({name,x,y,z,i}))
     const placed=[]
     let disposed=false,action=null,tapTarget=null,dialog=null,spent=0,elapsed=0,refresh=0
-    let active=null,visitor=null,pending=true,offered=false
+    let active=null,visitor=null,pending=true,offered=false,brief=''
+    function explain(message,seconds){
+      brief=message
+      tip(message,seconds)
+    }
     const time=()=>Math.max(0,Math.ceil(active.end-elapsed))
     const nearby=(o,reach=.93)=>dist(p,o)<reach&&Math.abs(p.y-o.y)<.64&&clear(o)
     function promptFor(message,point,onClick,target=null) {
@@ -301,7 +305,7 @@
       body.material=mat
       const pos=target.obj.position
       model.position.copy(pos)
-      tip('黃金幽靈！20 秒內踩倒或射中牠，送你 8 顆星。',2.8)
+      explain('黃金幽靈！20 秒內踩倒或射中牠，送你 8 顆星。',2.8)
       return {model,end:elapsed+20,clear(){
         if(body.material===mat)body.material=old
         mat.dispose()
@@ -331,7 +335,7 @@
       })
       const pose=new T.Object3D()
       pose.scale.setScalar(1.47)
-      tip('星星雨！快跑到落點，收集額外的星星。',2.4)
+      explain('星星雨！14 秒內跑到星星落下的地方收集。',2.4)
       return {end:elapsed+14,clear(){
         for(const batch of batches){batch.visible=false;batch.dispose()}
       },tick(){
@@ -361,7 +365,7 @@
       if(!r.foes.some(f=>!f.questEnemy&&f.obj.visible))return rain()
       let lives=r.lives
       r.eventRush=true
-      tip('幽靈暴走！撐過 12 秒不掉命，就能獲得盾牌。',2.8)
+      explain('幽靈暴走！撐過 12 秒不掉命，就能獲得盾牌。',2.8)
       return {end:elapsed+12,clear(){r.eventRush=false},tick(){
         if(r.lives<lives)return end('幽靈恢復正常了')
         lives=r.lives
@@ -379,7 +383,7 @@
         plate.rotation.x=-Math.PI/2;plate.position.y=.04
         model.add(plate)
       }
-      tip(hidden?'找找發亮的機關，裡面藏著一間密室。':'神祕商人來了！用星星換道具。',2.4)
+      explain(hidden?'走近發亮的星光機關，點「進入密室」選寶物。':'走近神祕商人，點「交易」用星星換道具。',2.4)
       return {model,end:elapsed+42,tick(){
         if(!time())return end()
         animate(model)
@@ -430,7 +434,7 @@
     function mimic(){
       const {model,run}=chase(false)
       const real=actor('chest','寶箱')
-      tip('兩個寶箱，有一個會逃跑！',2.5)
+      explain('真假寶箱！追上會跑的寶箱，拿加速鞋和星星。',2.5)
       return {model,end:elapsed+35,clear(){real.visible=false},tick(){
         if(!time())return end()
         if(real.visible){
@@ -463,7 +467,7 @@
         if(challenge||active||!model.visible||r.stars>=r.goal||!nearby(pos,1.1))return false
         challenge={base:r.stars,n:Math.min(5,r.goal-r.stars),end:elapsed+20}
         promptFor('影子 ★0/'+challenge.n+' 20s')
-        tip('影子小白跟上來了！20 秒內收集 '+challenge.n+' 顆星星。',2.6)
+        explain('影子小白跟上來了！20 秒內收集 '+challenge.n+' 顆星星，就能拿到翅膀。',2.6)
         return true
       }
       return {model,tick(){
@@ -522,7 +526,8 @@
       // Geometry and material disposal is shared with the owning level.
       group.visible=false
     }
-    return {tick,dispose,tap,get canTap(){return !!tapTarget&&!disposed}}
+    return {tick,dispose,tap,get canTap(){return !!tapTarget&&!disposed},
+      get brief(){return !disposed&&(active||visitor?.busy)?brief:''}}
   }
   window.RunEvents={start}
 })()
