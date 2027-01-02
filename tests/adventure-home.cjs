@@ -69,12 +69,12 @@ async function run(){
     assert.equal(await p.locator('#xbStage').count(),0)
     assert.equal(await p.innerText('#xbPlay'),'開始冒險')
     assert.deepEqual(await p.locator('.xbActions button').evaluateAll(rows=>rows.map(b=>b.id)),
-      ['xbPlay','xbLevels','xbMissions','xbHide','xbBattle','xbRecords'])
+      ['xbPlay','xbLevels','xbMissions','xbHide','xbBattle','xbRecords','xbTrailer'])
     await shot('first')
     for(const [width,height] of [[320,510],[320,568],[430,932],[844,390],[390,760]]){
       await p.setViewportSize({width,height})
       await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
-      const blocked=await p.evaluate(()=>['xbPlay','xbLevels','xbMissions','xbHide','xbBattle','xbRecords','xbSound','xbProfile','xbSettings'].filter(id=>{
+      const blocked=await p.evaluate(()=>['xbPlay','xbLevels','xbMissions','xbHide','xbBattle','xbRecords','xbTrailer','xbSound','xbProfile','xbSettings'].filter(id=>{
         const button=document.getElementById(id),r=button.getBoundingClientRect()
         return r.bottom>innerHeight+.5||!button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
       }))

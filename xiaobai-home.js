@@ -79,6 +79,12 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14q2 0 2 2v11q0 2-2 2h-9l-6 4v-4q-1-1-1-2V5q0-2 2-2ZM8 13v-2m4 2V7m4 6V9"/></svg>
             紀錄與聊天
           </button>
+          <button id="xbTrailer" type="button" aria-haspopup="dialog" aria-controls="xbTrailerDialog" aria-label="播放小白大冒險遊戲預告，30 秒">
+            <img src="${new URL('assets/xiaobai-share-30.jpg',source).href}" alt="" decoding="async" fetchpriority="low">
+            <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="#07183fc9" stroke="white" stroke-width="2"/><path d="M15 12Q15 10 17 11L30 19Q31.5 20 30 21L17 29Q15 30 15 28Z" fill="#ffdc49"/></svg>
+            <span>小白大冒險<small>遊戲預告</small></span>
+            <b>0:30</b>
+          </button>
         </div>
         <div id="xbDeparture" hidden>
           <span aria-hidden="true">★</span>
@@ -86,6 +92,16 @@
           <button type="button">取消</button>
         </div>
       </div>
+      <dialog id="xbTrailerDialog" aria-labelledby="xbTrailerTitle">
+        <header>
+          <h2 id="xbTrailerTitle">小白大冒險 <small>遊戲預告</small></h2>
+          <button type="button" id="xbTrailerClose" aria-label="關閉預告" autofocus>×</button>
+        </header>
+        <video id="xbTrailerVideo" aria-labelledby="xbTrailerTitle" controls playsinline preload="none">
+          <track kind="captions" srclang="zh-TW" label="繁體中文">
+        </video>
+        <p id="xbTrailerError" role="status" hidden>影片暫時無法播放，請確認網路連線後再試。</p>
+      </dialog>
       <section id="xbIdentity" aria-labelledby="xbIdentityTitle" hidden>
         <header>
           <button type="button" id="xbIdentityBack"><svg viewBox="0 0 20 24" aria-hidden="true"><path d="m14 4-8 8 8 8" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>首頁</button>
@@ -232,6 +248,43 @@
     }
 
     const panel = $("xbPrefs"), sound = $("xbSound");
+    const trailerButton = $("xbTrailer"), trailer = $("xbTrailerDialog");
+    const video = $("xbTrailerVideo"), videoError = $("xbTrailerError");
+    const captions = video.querySelector("track");
+    // Keep the game's jump shortcut and page-level touch guard off native controls.
+    trailerButton.onkeydown = trailer.onkeydown = e => e.stopPropagation();
+    video.addEventListener("touchmove", e => e.stopPropagation(), {passive:true});
+    trailerButton.onclick = () => {
+      videoError.hidden = true;
+      trailer.showModal();
+      video.muted = !soundOn;
+      video.poster = new URL("assets/xiaobai-trailer-30.jpg", source).href;
+      captions.src = new URL("assets/xiaobai-trailer-30.vtt", source).href;
+      video.src = new URL("assets/xiaobai-trailer-30.mp4", source).href;
+      // Some in-app browsers require another tap on the native controls.
+      video.play()?.catch(() => {});
+    };
+    video.onerror = () => {
+      if (trailer.open && video.error) videoError.hidden = false;
+    };
+    function stopTrailer() {
+      if (!video.hasAttribute("src")) return;
+      video.pause();
+      video.removeAttribute("poster");
+      captions.removeAttribute("src");
+      video.removeAttribute("src");
+      video.load();
+    }
+    $("xbTrailerClose").onclick = () => trailer.close();
+    trailer.onclick = e => { if (e.target === trailer) trailer.close() };
+    trailer.onclose = () => { if (!trailer.open) stopTrailer() };
+    window.addEventListener("pagehide", () => {
+      if (trailer.open) trailer.close();
+      stopTrailer();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && trailer.open) video.pause();
+    });
     const frame = home.querySelector(".xbFrame"), identity = $("xbIdentity"), input = $("xbName");
     const playLabel = $("xbPlay").querySelector("b"), destination = $("xbPlay").querySelector("small");
     const pref = id => panel.querySelector('[data-setting="'+id+'"]');
@@ -925,6 +978,7 @@
     const changes = new MutationObserver(refresh);
     for (const id of ["runBest","mpAvatarBtn"]) changes.observe($(id),{childList:true});
     new MutationObserver(records => {
+      if (trailer.open && (home.hidden || menu.classList.contains("hidden"))) trailer.close();
       if (available() && records.some(r => r.oldValue?.split(/\s+/).includes("hidden"))) showHome();
     }).observe(menu,{attributes:true,attributeOldValue:true,attributeFilter:["class"]});
     menu.classList.add("xbLauncher");
